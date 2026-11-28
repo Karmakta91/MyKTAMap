@@ -585,7 +585,8 @@
         });
       }
       let traverse = false;
-      for (let n = 0; n < sorties.length && !traverse && masse > 0; n++) {
+      const n0 = masse > 0 ? 0 : sorties.length;
+      for (let n = n0; n < sorties.length && !traverse; n++) {
         if (marque[sorties[n]] === tour) continue;
         let autre = false;
         file.length = 0;
