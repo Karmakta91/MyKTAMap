@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.34.0 (additionner des structures, panneaux d'outils au téléphone)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Additionner des structures et les fondus des panneaux d'outils travaillent sur l'appareil, sans réseau. Les hachures des zones inaccessibles en Vue carte et sur la carte de l'accueil sont dessinées par l'app : aucune tuile ni aucun fichier en plus. Les données structurées de la page, lues par les moteurs de recherche, ne décrivent plus d'offre à 0 € (sans effet sur le réseau).
+
 ### v2.33.1 (correctifs de détection et de la carte de l'accueil)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** La case « Masquer les crédits des cartes » retire aussi la ligne du bas de la carte de l'accueil (domaine contacté, crédit, tuiles gardées) : un affichage en moins, rien ne change sur le réseau. Les réglages de la détection (Remplir au clic, case des bandes) restent sur l'appareil.
