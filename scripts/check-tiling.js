@@ -242,7 +242,8 @@ t("⚠️ « off » sur une image > 4096² avertit l'utilisateur",
   t("🔢 le plan-config fait autorité : une version d'origine « plan » n'est pas écrasée",
     MAIN.indexOf("_dejaLa.versionSrc === \"plan\"") >= 0);
   // ⚠️ Le désaccord de données n'est PAS une erreur (`index.json` est rempli à la main) : c'est le cas de preuve.
-  t("📄 le repo montre bien les deux sources qui divergent (le cas qui a servi de preuve)",
+  // Il vit dans le relevé fictif suivi (data/test) ; sans lui (relevé retiré du dépôt), rien à montrer.
+  if (fs.existsSync("data/test/plan-config.json")) t("📄 le repo montre bien les deux sources qui divergent (le cas qui a servi de preuve)",
     (function () {
       try {
         const idx = JSON.parse(fs.readFileSync("data/index.json", "utf8"));
