@@ -39,7 +39,32 @@
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
   · taille: S · id: test-appareil-photos-export`
 
+- **Vérifier le plan : bout coupé du réseau par un mur** — depuis le correctif des jonctions (51ace966), l'itinéraire refuse un lien de jonction
+  imparfaite qui traverse un mur en ligne ou une zone inaccessible ; mais 🔗 Raccords et Vérifier le plan (C5, `KtaRaccords.detecter`) voient
+  toujours ce bout comme raccordé : l'auteur n'apprend pas que l'itinéraire ne passe plus là. Cas rare (vu au lot niveaux-jonctions, 24/11/2026).
+  `qui: Claude · action: signaler dans Vérifier le plan un bout dont le seul lien est coupé (mêmes obstacles que
+  pathfinder.js > _lienCoupe) · fini: cas fictif signalé, check-verifier-plan rouge puis vert · depuis: 24/11/2026 · taille: S
+  · id: verifier-plan-bout-coupe`
+
+- **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
+  est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'`. Décision KARMA 29/11/2026 : retirer
+  le repli, le bouton « Ouvrir / Enregistrer » suffit (pas de reproduction sous WebKit).
+  `qui: Claude · action: retirer le repli iframe, garder le bouton · fini: plus d'iframe blob dans le repli, checkup
+  · depuis: 24/11/2026 · taille: XS · id: safari-ancien-apercu-pdf`
+
 ## Ensuite
+
+- **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
+  intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
+  appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
+  `qui: Claude · action: topo, lot commun avec detection-cadre-pointilles · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
+  · id: detection-contour-milieu-trait`
+
+- **Détection : cadre de page et pointillés** — « Tout le plan » prend le cadre de la page et l'habillage (un front
+  fait le tour de l'image, mur en 3D) ; un pilier cerné de pointillés ne sort ni en pilier ni en front. Cas
+  fictifs : liseré noir de 2 px autour de l'image ; carrés de 3 × 3 px tous les 7 px autour d'un pilier.
+  `qui: Claude · action: topo, lot commun avec detection-contour-milieu-trait · fini: cadre écarté, pointillés fermés, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
+  · id: detection-cadre-pointilles`
 
 - **Sol abaissé qui débouche sur le niveau du dessous** — décidé 14/11 (après le lot 4 de la masse au sol) : en 3D, le
   plafond de la galerie du dessous s'ouvre et l'on descend à pied (comme la pente) ; itinéraire seulement par tracé
@@ -48,6 +73,12 @@
   · id: sol-abaisse-niveau-dessous`
 
 ## Plus tard
+
+- **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
+  au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
+  calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
+  `qui: Claude · action: corriger quand un geste de recalage local existera · fini: export identique à la carte avec un calage des prefs · depuis: 21/11/2026 · taille: XS
+  · id: export-calage-local`
 
 - **AI_CONTEXT : remplacer les ~540 emoji de bouton par le nom du bouton dans tout le fichier** — le lexique en tête
   (généré par `check-lexique-icones.js`) suffit en attendant ; une fois les noms écrits, le lexique ne garde que
@@ -136,35 +167,3 @@
   · taille: XS · id: fond-carte-rotation-barre`
 
 ## Entrant
-
-- **Vérifier le plan : bout coupé du réseau par un mur** — depuis le correctif des jonctions (51ace966), l'itinéraire refuse un lien de jonction
-  imparfaite qui traverse un mur en ligne ou une zone inaccessible ; mais 🔗 Raccords et Vérifier le plan (C5, `KtaRaccords.detecter`) voient
-  toujours ce bout comme raccordé : l'auteur n'apprend pas que l'itinéraire ne passe plus là. Cas rare (vu au lot niveaux-jonctions, 24/11/2026).
-  `qui: Claude · action: signaler dans Vérifier le plan un bout dont le seul lien est coupé (mêmes obstacles que
-  pathfinder.js > _lienCoupe) · fini: cas fictif signalé, check-verifier-plan rouge puis vert · depuis: 24/11/2026 · taille: S
-  · id: verifier-plan-bout-coupe`
-
-- **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
-  est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'` (🔬 hypothèse, vu au lot
-  visionneuse-pdf, 24/11/2026). Le bouton « Ouvrir / Enregistrer » reste. Défaut antérieur au lot.
-  `qui: Claude · action: reproduire sous WebKit puis topo · fini: repli lisible ou retiré au profit du bouton, checkup · depuis: 24/11/2026 · taille: S
-  · id: safari-ancien-apercu-pdf`
-
-- **Détection : cadre de page et pointillés** — « Tout le plan » prend le cadre de la page et l'habillage (un front
-  fait le tour de l'image, mur en 3D) ; un pilier cerné de pointillés ne sort ni en pilier ni en front. Cas
-  fictifs : liseré noir de 2 px autour de l'image ; carrés de 3 × 3 px tous les 7 px autour d'un pilier.
-  `qui: Claude · action: topo après le lot fronts en passe mixte · fini: cadre écarté, pointillés fermés, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-cadre-pointilles`
-
-- **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
-  au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
-  calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
-  `qui: Claude · action: corriger quand un geste de recalage local existera · fini: export identique à la carte avec un calage des prefs · depuis: 21/11/2026 · taille: XS
-  · id: export-calage-local`
-
-- **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
-  intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
-  appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
-  `qui: Claude · action: topo après le lot remplir · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-contour-milieu-trait`
-
