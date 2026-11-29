@@ -679,6 +679,7 @@
       nodeLevels: [],   // nodeLevels[i] = Set<number|"transit">
       bouts:      new Set(),  // 1er et dernier sommets des tracés
       boutsLibres: new Set(), // ceux qui ne touchent aucun autre tracé (_boutsLibres) : seuls à avoir la tolérance
+      boutsCoupes: [],        // bouts libres dont tout lien de jonction est coupé par un obstacle dur (enrichissement)
       traces:     [],         // traces[i] = indices des tracés qui passent par le nœud i (sommets intérieurs voisins)
       noeudsTrace: []         // noeudsTrace[r][k] = nœud du k-ième sommet du tracé r (raccordsTraces.js)
     };
@@ -1192,6 +1193,15 @@
       const v = dmin.get(idx);
       return v === undefined || d <= v + MARGE_PLUS_PROCHE_PX;
     }
+    // Lien d'un bout libre refusé par _lienCoupe (vers un autre tracé), le plus court gardé : lu après la pose pour
+    // graph.boutsCoupes. Aucun effet sur les liens posés.
+    const coupes = new Map();   // bout → { vers, d, niveaux }
+    function _noterCoupe(idx, memeTrace, vers, d, niveaux) {
+      if (!bouts.has(idx) || memeTrace) return;
+      const v = coupes.get(idx);
+      if (!v || d < v.d) coupes.set(idx, { vers: { x: vers.x, y: vers.y }, d: d, niveaux: niveaux });
+    }
+    const relies = new Set();   // bouts qui ont reçu un lien des étapes 2 ou 3
     const propT = [];
     for (let i = 0; i < segs.length; i++) {
       const segA = segs[i];
@@ -1230,11 +1240,15 @@
           const proj = _projectOnSegment(ep.point, b1, b2);
 
           // t ∈ ]0,05 ; 0,95[ : évite le double comptage avec les croisements aux extrémités.
-          if (proj.dist < PROXIMITY_TOLERANCE && proj.t > 0.05 && proj.t < 0.95 &&
-              !_lienCoupe(graph, ep.point, proj, [_mlOn ? segB.level : 0])) {
-            propT.push({ ep: ep.nodeIdx, j: j, proj: proj });
-            _noterProche(ep.nodeIdx, _memeTrace(graph, ep.nodeIdx, segB.a) && _memeTrace(graph, ep.nodeIdx, segB.b),
-                         proj.dist);
+          if (proj.dist < PROXIMITY_TOLERANCE && proj.t > 0.05 && proj.t < 0.95) {
+            const memeT = _memeTrace(graph, ep.nodeIdx, segB.a) && _memeTrace(graph, ep.nodeIdx, segB.b);
+            const nivT = [_mlOn ? segB.level : 0];
+            if (!_lienCoupe(graph, ep.point, proj, nivT)) {
+              propT.push({ ep: ep.nodeIdx, j: j, proj: proj });
+              _noterProche(ep.nodeIdx, memeT, proj.dist);
+            } else {
+              _noterCoupe(ep.nodeIdx, memeT, proj, proj.dist, nivT);
+            }
           }
         }
       }
@@ -1290,13 +1304,19 @@
         const unBout = bouts.has(idxA) || bouts.has(idxB);
         if (!unBout && (d > PROXIMITE_INTERIEURS_PX || _memeTrace(graph, idxA, idxB))) continue;
         // Au-dessus du seuil de fusion (sinon déjà fusionnés au build).
-        if (d > SPATIAL_MERGE_THRESHOLD && d < PROXIMITY_TOLERANCE &&
-            !_lienCoupe(graph, pA, pB, _niveauxCommuns(graph, idxA, idxB, _mlOn))) {
-          propE.push({ a: idxA, b: idxB, d: d, bout: unBout });
-          if (unBout) {
+        if (d > SPATIAL_MERGE_THRESHOLD && d < PROXIMITY_TOLERANCE) {
+          const nivE = _niveauxCommuns(graph, idxA, idxB, _mlOn);
+          if (!_lienCoupe(graph, pA, pB, nivE)) {
+            propE.push({ a: idxA, b: idxB, d: d, bout: unBout });
+            if (unBout) {
+              const meme = _memeTrace(graph, idxA, idxB);
+              _noterProche(idxA, meme, d);
+              _noterProche(idxB, meme, d);
+            }
+          } else if (unBout) {
             const meme = _memeTrace(graph, idxA, idxB);
-            _noterProche(idxA, meme, d);
-            _noterProche(idxB, meme, d);
+            _noterCoupe(idxA, meme, pB, d, nivE);
+            _noterCoupe(idxB, meme, pA, d, nivE);
           }
         }
       }
@@ -1313,6 +1333,7 @@
       _addEdge(graph, projIdx, segB.a, Math.hypot(b1.x - proj.x, b1.y - proj.y), segB.level);
       _addEdge(graph, projIdx, segB.b, Math.hypot(b2.x - proj.x, b2.y - proj.y), segB.level);
       _poser(pr.j, projIdx, proj.t);
+      relies.add(pr.ep);
       nbProximites++;
     }
     for (let k = 0; k < propE.length; k++) {
@@ -1321,8 +1342,16 @@
       if (pr.bout && !((bouts.has(pr.a) && _assezProche(pr.a, pr.d)) ||
                        (bouts.has(pr.b) && _assezProche(pr.b, pr.d)))) continue;
       _addEdge(graph, pr.a, pr.b, pr.d);
+      relies.add(pr.a);
+      relies.add(pr.b);
       nbEndpoints++;
     }
+    // Bout libre resté sans lien alors qu'un autre tracé est à portée, derrière un obstacle dur : l'itinéraire
+    // s'arrête là (lu par Vérifier le plan, Pathfinder.controle.boutsCoupes).
+    graph.boutsCoupes = [];
+    coupes.forEach(function(c, idx) {
+      if (!relies.has(idx)) graph.boutsCoupes.push({ noeud: idx, vers: c.vers, d: c.d, niveaux: c.niveaux });
+    });
 
     // ── 4. Chaînage le long d'un segment : ses nœuds posés, reliés de proche en proche (ordre de t) ──
     // 🩸 Chaque nœud posé n'était relié qu'aux DEUX extrémités du segment (l'arête d'origine reste) : entre deux
@@ -2343,6 +2372,111 @@
     return graph;
   }
 
+  // Bouts libres de `roads` dont tout lien de jonction imparfaite est coupé par un obstacle dur de `obstacles`
+  // (forme de obstaclesDe) : le même enrichissement que l'itinéraire, aucune règle recopiée. `pois` : POI entre
+  // niveaux (défaut : ceux du plan ouvert). → [{ road, bout (0 premier sommet, 1 dernier), point, vers, d, niveau }].
+  // 🩸 Graphe construit sur le voisinage des bouts seulement : un lien refusé fait moins de PROXIMITY_TOLERANCE, donc
+  // un bout coupé a un obstacle à cette distance ; on garde ces bouts, les tracés et obstacles à portée d'eux. Tout
+  // ce qui décide de leur sort (bout libre, candidats, plus proche) est dans ce voisinage. Sans ce tri, le graphe
+  // complet coûtait autant qu'un itinéraire (~9 s mesurées : 10 000 tracés, 1 000 zones inaccessibles).
+  function _boutsCoupesDe(roads, obstacles, pois) {
+    if (!Array.isArray(roads) || !roads.length || !Array.isArray(obstacles) || !obstacles.length) return [];
+    const types = ["principal", "secondaire", "chemin"], tol = PROXIMITY_TOLERANCE + 1, pas = GRILLE_ENRICH_PX;
+    function _boite(pts) {
+      const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (!p || !isFinite(p.x) || !isFinite(p.y)) continue;
+        if (p.x < b.x0) b.x0 = p.x;
+        if (p.x > b.x1) b.x1 = p.x;
+        if (p.y < b.y0) b.y0 = p.y;
+        if (p.y > b.y1) b.y1 = p.y;
+      }
+      return b.x0 <= b.x1 ? b : null;
+    }
+    function _indexer(boites) {
+      const g = new Map();
+      boites.forEach(function(b, i) {
+        if (b) _cellulesDe(b.x0, b.y0, b.x1, b.y1, pas, function(k) {
+          let l = g.get(k);
+          if (!l) g.set(k, l = []);
+          l.push(i);
+        });
+      });
+      return g;
+    }
+    function _touche(g, boites, b, rappel) {   // éléments indexés dont la boîte coupe la boîte `b`
+      const vus = new Set();
+      _cellulesDe(b.x0, b.y0, b.x1, b.y1, pas, function(k) {
+        const l = g.get(k);
+        if (l) for (let n = 0; n < l.length; n++) {
+          const i = l[n], c = boites[i];
+          if (vus.has(i) || c.x1 < b.x0 || c.x0 > b.x1 || c.y1 < b.y0 || c.y0 > b.y1) continue;
+          vus.add(i);
+          rappel(i);
+        }
+      });
+    }
+    const autour = function(p) { return { x0: p.x - tol, y0: p.y - tol, x1: p.x + tol, y1: p.y + tol }; };
+    const boitesObs = obstacles.map(function(o) { return o && Array.isArray(o.points) ? _boite(o.points) : null; });
+    const gObs = _indexer(boitesObs);
+    const gardes = roads.filter(function(r) {
+      return r && Array.isArray(r.points) && r.points.length >= 2 &&
+        (r.type === "jonction" || types.indexOf(r.type) >= 0);
+    });
+    // 1. Bouts à risque : un obstacle à portée de lien.
+    const risques = [], obsVus = new Set();
+    // Boîte gardée : le segment du bout, élargie de la portée. 🩸 Un croisement n'importe où sur ce segment relie le
+    // bout à un autre tracé (étape 1) : il n'est alors plus libre, ce tracé doit être dans le voisinage.
+    gardes.forEach(function(r) {
+      const n = r.points.length;
+      [[r.points[0], r.points[1]], [r.points[n - 1], r.points[n - 2]]].forEach(function(x) {
+        const p = x[0];
+        if (!p || !isFinite(p.x) || !isFinite(p.y)) return;
+        let pres = false;
+        _touche(gObs, boitesObs, autour(p), function(i) { pres = true; obsVus.add(i); });
+        if (!pres) return;
+        const b = _boite(x) || autour(p);
+        risques.push({ x0: b.x0 - tol, y0: b.y0 - tol, x1: b.x1 + tol, y1: b.y1 + tol });
+      });
+    });
+    if (!risques.length) return [];
+    // 2. Tracés dont un segment passe à portée d'un bout à risque ; obstacles à portée de l'un d'eux.
+    const gRisque = _indexer(risques);
+    const sous = gardes.filter(function(r) {
+      for (let i = 1; i < r.points.length; i++) {
+        const b = _boite([r.points[i - 1], r.points[i]]);
+        if (!b) continue;
+        let oui = false;
+        _touche(gRisque, risques, b, function() { oui = true; });
+        if (oui) return true;
+      }
+      return false;
+    });
+    // 🩸 Tous les obstacles qui touchent un segment gardé, pas seulement ceux près des bouts : un segment coupé loin
+    // du bout sort du graphe complet, il ne doit pas rester candidat ici.
+    sous.forEach(function(r) {
+      for (let i = 1; i < r.points.length; i++) {
+        const b = _boite([r.points[i - 1], r.points[i]]);
+        if (b) _touche(gObs, boitesObs, b, function(k) { obsVus.add(k); });
+      }
+    });
+    const sousObs = obstacles.filter(function(_o, i) { return obsVus.has(i); });
+    const graph = _buildGraph(sous, types, sousObs, [], 0);
+    _enrichirGrapheAvecCroisements(graph, pois === undefined ? _poisJonctionDuPlan() : pois, { corde: false });
+    const out = [];
+    graph.boutsCoupes.forEach(function(c) {
+      const tr = graph.traces[c.noeud];
+      const road = tr && tr.length === 1 ? sous[tr[0]] : null;
+      if (!road) return;
+      const p = graph.nodes[c.noeud], a = road.points[0], z = road.points[road.points.length - 1];
+      const bout = Math.hypot(z.x - p.x, z.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? 1 : 0;
+      out.push({ road: road, bout: bout, point: { x: p.x, y: p.y }, vers: c.vers, d: c.d,
+        niveau: c.niveaux.length ? c.niveaux[0] : 0 });
+    });
+    return out;
+  }
+
   // Calage LECTURE SEULE (ne mute pas le graphe, contrairement à _insertVirtualNode).
   // → { segIdx, seg, projection:{x,y}, t, dist } | null.
   function snapPointToGraph(graph, p) {
@@ -2433,7 +2567,9 @@
       TOLERANCE_ZONE_COUT_M: TOLERANCE_ZONE_COUT_M,
       toleranceZonePx: _toleranceZonePx,
       traverseesTrace: _traverseesTrace,
-      projeter: _projectOnSegment
+      projeter: _projectOnSegment,
+      // boutsCoupes(roads, obstacles[, pois]) → bouts libres que l'itinéraire n'accroche pas à cause d'un obstacle dur
+      boutsCoupes: _boutsCoupesDe
     },
     computeRoute:      computeRoute,
     computeRouteOnRoads: computeRouteOnRoads,   // roads fournies (plan non chargé)

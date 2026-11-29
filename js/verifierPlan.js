@@ -6,9 +6,9 @@
 
 // verifierPlan.js — « Vérifier le plan » (Éditeur de données) : contrôles des données du plan ouvert (session et
 // calques), liste groupée par gravité, revue sur la carte (bandeau Précédent / Suivant), fiche, « Vu, normal ».
-// Contrôles : C1 tracé coupé par un obstacle dur, C2 passage entre niveaux sans raccord validé, C3 tracé jonction mal
-// posé, C4 objets en double, C5 écarts du réseau (KtaRaccords), C6 contour fermé dégénéré ou qui se recoupe, C7 hors
-// de l'image, C8 niveau inconnu, C9 type absent de la légende, C10 sommets en double (dédoublonnage, compte seul),
+// Contrôles : C1 tracé coupé par un obstacle dur (ou bout qu'il isole), C2 passage entre niveaux sans raccord validé,
+// C3 tracé jonction mal posé, C4 objets en double, C5 écarts du réseau (KtaRaccords), C6 contour fermé dégénéré ou qui
+// se recoupe, C7 hors de l'image, C8 niveau inconnu, C9 type hors légende, C10 sommets en double (compte seul),
 // C12 tracé qui traverse une zone à coût ; renvoi C11 (liaisons vers un plan absent) au gestionnaire des liaisons.
 // ⚠️ contrat : C1, C3, C12 lisent les tests du graphe (Pathfinder.controle), C5 KtaRaccords.detecter, C9
 // ktaResolveStyle, C10 ktaDedupliquerFichier (tableEditor.js) : jamais une copie, sinon deux vérités.
@@ -40,6 +40,9 @@ window.KtaVerifierPlan = (function () {
   // C2 sur un niveau INTERMÉDIAIRE sans raccord : le pathfinder traverse ce niveau sans y déboucher (puits de 0 à 2
   // sans sortie au 1), l'itinéraire n'est pas trompé (décision produit).
   const GRAVITE_C2_TRAVERSE = "info";
+  // C1 « lien » : le tracé n'est pas coupé, c'est son bout qui n'est pas raccordé (souvent un cul-de-sac voulu contre
+  // le mur ; sinon « Vu, normal » ou galerie condamnée) (décision produit).
+  const GRAVITE_C1_LIEN = "revoir";
   const ORDRE_CONTROLES = ["C1", "C2", "C3", "C12", "C4", "C5", "C6", "C8", "C7", "C9", "C10"];
   // C4 : champs hors comparaison « identiques en tout » (identité, date, provenance) ; un champ `_…` est interne.
   // polygon, origOpacity, origFillOpacity : affichage des registres de calque (utils.js, _ktaDataPolygons et
@@ -153,6 +156,43 @@ window.KtaVerifierPlan = (function () {
     // l'itinéraire, il ne fait que taire C1 (décision produit).
     return _traversees(d, seulement, "C1", d.planOuvert ? C.obstaclesDuPlan() : C.obstaclesDe(d.zones, d.structures))
       .filter(function (e) { return !(e.autre && e.autre.condamne === true); });
+  }
+
+  // ── C1, motif « lien » : bout libre que l'itinéraire n'accroche pas à cause d'un obstacle dur ──────────
+  // Un autre tracé est à portée de jonction, mais tout lien possible traverse une zone bloquante ou un mur en ligne :
+  // l'itinéraire s'arrête au bout (pathfinder.js > _lienCoupe) alors que le dessin semble raccordé (Raccords se tait,
+  // son graphe ignore les obstacles). Gravité « revoir », pas « bloquant » : le tracé lui-même n'est pas coupé.
+  // ⚠️ contrat : la liste vient de Pathfinder.controle.boutsCoupes (le même enrichissement que l'itinéraire) ; ici on
+  // ne fait que nommer l'obstacle. Hors passe légère et hors saisie (bloquants, _verifierSaisie) : C1 seul y va.
+  function _c1Liens(d) {
+    const C = _ctl();
+    if (!C || typeof C.boutsCoupes !== "function") return [];
+    const obstacles = d.planOuvert ? C.obstaclesDuPlan() : C.obstaclesDe(d.zones, d.structures);
+    if (!obstacles.length) return [];
+    // Tracés jonction compris : un bout de galerie où arrive une jonction n'est pas libre (même graphe que l'itinéraire).
+    const roads = (d.roads || []).filter(function (r) {
+      return !!(r && r.type !== "itinerary" && !r._preview && Array.isArray(r.points) && r.points.length >= 2);
+    });
+    const coupes = C.boutsCoupes(roads, obstacles, d.planOuvert ? undefined : []).filter(function (b) {
+      return _galerie(b.road);   // bout d'un tracé jonction : C3
+    });
+    if (!coupes.length) return [];
+    const prep = C.preparer(obstacles), grille = C.grilleZones(prep.polys), out = [];
+    coupes.forEach(function (b) {
+      const p = b.point, q = b.vers, n = d.multiLevel ? b.niveau : 0;
+      const zones = C.zonesQuiBloquent(p, q, n, C.zonesCandidates(grille, p, q)).map(function (z) {
+        return { o: z.objet, f: "zones" };
+      });
+      const murs = C.mursQuiCoupent(p, q, n, prep.grille).map(function (m) { return { o: m.mur, f: "structures" }; });
+      const obst = zones.concat(murs).filter(function (x) { return !(x.o && x.o.condamne === true); })[0];
+      if (!obst) return;   // tous condamnés : voulu (même règle que _c1)
+      const bx = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      _etendre(bx, p); _etendre(bx, q);
+      out.push({ controle: "C1", gravite: GRAVITE_C1_LIEN, cle: "C1|" + _identite(b.road) + "|lien" + b.bout,
+        motif: "lien", bout: b.bout, niveau: n, objet: b.road, famille: "roads", autre: obst.o,
+        autreFamille: obst.f, distPx: b.d, ancre: { x: p.x, y: p.y }, boite: _boite(p, 40) });
+    });
+    return out;
   }
 
   // ── C12 : tracé qui traverse une zone à coût (Comblé, effondrement) ──────────
@@ -750,8 +790,8 @@ window.KtaVerifierPlan = (function () {
     const d = donnees || collecter();
     const vus = new Set((opts && Array.isArray(opts.vus)) ? opts.vus : _vusDuPlan());
     const objs = _objets(d);
-    const tous = _c1(d).concat(_c2(d), _c3(d), _c12(d), _c4(d, objs), _c5(d, !donnees), _c6(objs), _c7(d, objs), _c8(d, objs),
-      _c9(d, objs), _c10(objs));
+    const tous = _c1(d).concat(_c1Liens(d), _c2(d), _c3(d), _c12(d), _c4(d, objs), _c5(d, !donnees), _c6(objs),
+      _c7(d, objs), _c8(d, objs), _c9(d, objs), _c10(objs));
     return {
       liste: _trier(tous.filter(function (c) { return !vus.has(c.cle); })),
       vus: _trier(tous.filter(function (c) { return vus.has(c.cle); }))
@@ -1102,7 +1142,9 @@ window.KtaVerifierPlan = (function () {
   function _libelle(c) {
     const objet = _nomObjet(c.famille, c.objet);
     let detail = "";
-    if (c.controle === "C1" || c.controle === "C12") {
+    if (c.controle === "C1" && c.motif === "lien") {
+      detail = _t("verif.c1.lien", { d: _distTexte(c.distPx), obstacle: _nomObjet(c.autreFamille, c.autre) });
+    } else if (c.controle === "C1" || c.controle === "C12") {
       const obst = _nomObjet(c.autreFamille, c.autre);
       detail = c.motif === "zone"
         ? _t("verif." + c.controle.toLowerCase() + ".zone", { obstacle: obst, d: _distTexte(c.longueurPx) })

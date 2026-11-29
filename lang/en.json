@@ -6345,6 +6345,7 @@
   "verif.c12.zone": "crosses {obstacle} over {d}: the route avoids it if it can, otherwise goes through",
   "verif.c1.mur": "crosses {obstacle}",
   "verif.c1.auBord": "at the edge: often a drawing to redo",
+  "verif.c1.lien": "end {d} from a gallery, but {obstacle} lies between: the route stops here",
   "verif.c2.aucun": "no confirmed connection on level {n}: the passage does not lead there",
   "verif.c2.traverse": "level {n} crossed without a connection (normal if the passage does not open there)",
   "verif.c2.perdu": "the level {n} connection no longer touches any gallery: routes ignore it",

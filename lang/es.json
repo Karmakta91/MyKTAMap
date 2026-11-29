@@ -6345,6 +6345,7 @@
   "verif.c12.zone": "atraviesa {obstacle} a lo largo de {d}: el itinerario lo evita si puede, si no pasa por él",
   "verif.c1.mur": "cruza {obstacle}",
   "verif.c1.auBord": "en el borde: suele ser un dibujo que rehacer",
+  "verif.c1.lien": "extremo a {d} de una galería, pero {obstacle} está entre ambos: el itinerario se detiene aquí",
   "verif.c2.aucun": "ningún empalme validado en el nivel {n}: el paso no lleva allí",
   "verif.c2.traverse": "nivel {n} atravesado sin empalme (normal si el paso no desemboca allí)",
   "verif.c2.perdu": "el empalme del nivel {n} ya no toca ninguna galería: el itinerario lo ignora",

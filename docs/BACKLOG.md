@@ -39,12 +39,6 @@
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
   · taille: S · id: test-appareil-photos-export`
 
-- **Vérifier le plan : bout coupé du réseau par un mur** — depuis le correctif des jonctions (51ace966), l'itinéraire refuse un lien de jonction
-  imparfaite qui traverse un mur en ligne ou une zone inaccessible ; mais 🔗 Raccords et Vérifier le plan (C5, `KtaRaccords.detecter`) voient
-  toujours ce bout comme raccordé : l'auteur n'apprend pas que l'itinéraire ne passe plus là. Cas rare (vu au lot niveaux-jonctions, 24/11/2026).
-  `qui: Claude · action: signaler dans Vérifier le plan un bout dont le seul lien est coupé (mêmes obstacles que
-  pathfinder.js > _lienCoupe) · fini: cas fictif signalé, check-verifier-plan rouge puis vert · depuis: 24/11/2026 · taille: S
-  · id: verifier-plan-bout-coupe`
 
 - **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
   est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'`. Décision KARMA 29/11/2026 : retirer

@@ -6345,6 +6345,7 @@
   "verif.c12.zone": "traverse {obstacle} sur {d} : l'itinéraire l'évite s'il peut, sinon il y passe",
   "verif.c1.mur": "croise {obstacle}",
   "verif.c1.auBord": "au bord : souvent un dessin à reprendre",
+  "verif.c1.lien": "bout à {d} d'une galerie, mais {obstacle} est entre les deux : l'itinéraire s'arrête là",
   "verif.c2.aucun": "aucun raccord validé au niveau {n} : le passage n'y mène pas",
   "verif.c2.traverse": "niveau {n} traversé sans raccord (normal si le passage n'y débouche pas)",
   "verif.c2.perdu": "le raccord du niveau {n} ne touche plus aucune galerie : l'itinéraire l'ignore",

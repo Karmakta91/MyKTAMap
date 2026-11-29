@@ -7,7 +7,8 @@
  * 🔒 Ce qu'il garantit d'abord : l'outil et l'itinéraire disent la même chose. Pour chaque tracé, les segments que
  * C1 déclare coupés sont exactement ceux que le graphe de l'itinéraire écarte (Pathfinder.grapheDeTraces avec les
  * obstacles) ; sinon l'outil annonce une coupure que l'itinéraire n'a pas, ou en tait une.
- * Puis : cas positifs et négatifs de C1 (zone dure, zone souple, mur en ligne, pilier, niveaux, « au bord »), C2
+ * Puis : cas positifs et négatifs de C1 (zone dure, zone souple, mur en ligne, pilier, niveaux, « au bord », bout
+ * isolé par un obstacle : même cul-de-sac que le graphe), C2
  * (raccord manquant, perdu, puits d'aération, plan à un niveau), C3 (même niveau, bout en l'air), « vu, normal »,
  * table unique des types de zone durs (aucun test `"inaccessible"` écrit à part dans l'itinéraire) ; C4 (piliers
  * posés comme la détection, deux fois ; morceaux d'un ✂️ jamais en double ; doublons d'un calque : couche Leaflet
@@ -218,6 +219,105 @@ function casCondamne(condamne, mutation) {
   const wc = bac({ roads: [R("rd_cc", "principal", [[0, 0], [260, 0]])], zones: [comble] });
   t("condamnée : le champ ne vaut que pour C1 — une zone Comblé qui le porte reste signalée en C12",
     de(analyse(wc).liste, "C12").length === 1, de(analyse(wc).liste, "C12").map(c => c.cle));
+}
+
+// ── 3 ter. C1 « lien » : bout libre que l'itinéraire n'accroche pas à cause d'un obstacle dur ──
+// Le bout de rd_lb est à 8 px de la galerie rd_la, un mur en ligne (ou une zone dure) entre les deux : le graphe refuse
+// le lien (pathfinder.js > _lienCoupe), les Raccords se taisent (leur graphe ignore les obstacles). `mutation` :
+// falsification sur verifierPlan.js.
+function casLien(opts, mutation) {
+  opts = opts || {};
+  const la = R("rd_la", "principal", [[0, 0], [200, 0]]);
+  const lb = R("rd_lb", "chemin", [[100, 50], [100, 8]]);
+  const roads = [la, lb];
+  if (opts.autre) roads.push(R("rd_lc", "chemin", [[90, 10], [90, 60]]));   // un lien possible du même côté
+  const mur = R("st_lien", "mur-ligne", [[80, 4], [120, 4]], opts.condamne ? { condamne: true } : {});
+  const zone = R("zn_lien", "inaccessible", [[80, 2], [120, 2], [120, 6], [80, 6]]);
+  const w = bac({ roads: roads, zones: opts.zone ? [zone] : [], structures: opts.sansObstacle || opts.zone ? [] : [mur] },
+    null, null, mutation);
+  const l = de(analyse(w).liste, "C1").filter(c => c.motif === "lien");
+  return { w: w, l: l, roads: roads };
+}
+{
+  const r = casLien(), c = r.l[0];
+  t("C1 lien : bout derrière un mur en ligne → signalé, mur nommé", r.l.length === 1 && c.autre.uid === "st_lien" &&
+    c.objet.uid === "rd_lb", r.l.map(x => x.cle));
+  t("C1 lien : gravité « revoir », clé C1|uid|lien<bout>, distance 8 px",
+    !!c && c.gravite === "revoir" && c.cle === "C1|rd_lb|lien1" && Math.abs(c.distPx - 8) < 0.01, c && c.cle);
+  // 🔒 Même vérité que l'itinéraire : le bout signalé n'a qu'une arête dans le graphe avec obstacles, plus d'une sans.
+  const deg = (inclure) => {
+    const g = r.w.Pathfinder.grapheDeTraces(r.roads, { includeZones: inclure });
+    const i = g.nodes.findIndex(n => Math.hypot(n.x - 100, n.y - 8) < 0.01);
+    return i < 0 ? -1 : (g.edges[i] || []).length;
+  };
+  t("🔒 C1 lien = graphe : le bout est en cul-de-sac pour l'itinéraire, raccordé sans le mur",
+    deg(true) === 1 && deg(false) > 1, { avec: deg(true), sans: deg(false) });
+  const z = casLien({ zone: true });
+  t("C1 lien : bout derrière une zone inaccessible → signalé, zone nommée",
+    z.l.length === 1 && z.l[0].autre.uid === "zn_lien", z.l.map(x => x.cle));
+  t("C1 lien : sans obstacle → rien (le bout est raccordé)", casLien({ sansObstacle: true }).l.length === 0);
+  t("C1 lien : un autre lien possible du même côté → rien (l'itinéraire passe)", casLien({ autre: true }).l.length === 0,
+    casLien({ autre: true }).l.map(x => x.cle));
+  t("C1 lien : mur condamné → rien", casLien({ condamne: true }).l.length === 0);
+  const bl = r.w.KtaVerifierPlan.bloquants.C1(r.w.KtaVerifierPlan.collecter());
+  t("C1 lien : hors passe légère (bloquants.C1 ne le renvoie pas)", !bl.some(x => x.motif === "lien"),
+    bl.map(x => x.cle));
+  t("C1 lien : Raccords ne propose rien (le trou que ce motif comble)",
+    de(analyse(r.w).liste, "C5").length === 0, de(analyse(r.w).liste, "C5").map(x => x.cle));
+  // Une jonction arrive sur le bout : il n'est pas libre, l'itinéraire passe par elle → rien.
+  const jn = R("rd_jn", "jonction", [[100, 8], [100, 120]], { fromLevel: 0, toLevel: 1 });
+  const g1 = R("rd_j1", "principal", [[100, 120], [200, 120]], { level: 1 });
+  const lv = r => Object.assign({}, r, { level: 0 });
+  const wj = bac({ roads: [lv(R("rd_la", "principal", [[0, 0], [200, 0]])), lv(R("rd_lb", "chemin", [[100, 50],
+    [100, 8]])), jn, g1], structures: [lv(R("st_lien", "mur-ligne", [[80, 4], [120, 4]]))] }, { multiLevel: true });
+  t("C1 lien : une jonction posée sur le bout → rien (le bout n'est pas libre)",
+    de(analyse(wj).liste, "C1").filter(c => c.motif === "lien").length === 0,
+    de(analyse(wj).liste, "C1").map(c => c.cle));
+  // 🔒 Le voisinage des bouts (boutsCoupes) dit la même chose que le graphe complet de l'itinéraire, sur des réseaux
+  // fictifs denses : un bout sur quatre posé à 8 px d'un tracé, derrière un mur en ligne ; murs et zones au hasard.
+  const ecarts = [];
+  let total = 0;
+  for (let s = 1; s <= 8; s++) {
+    let g = s * 7919;
+    const rnd = () => (g = (g * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const ml = s % 2 === 0, niv = () => (ml ? { level: Math.floor(rnd() * 2) } : {});
+    const dd = { roads: [], zones: [], structures: [] };
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * 1500, y = rnd() * 1500, pts = [[x, y]];
+      for (let k = 1; k < 2 + Math.floor(rnd() * 3); k++) {
+        pts.push([pts[k - 1][0] + (rnd() - 0.5) * 300, pts[k - 1][1] + (rnd() - 0.5) * 300]);
+      }
+      const r0 = R("rd_s" + i, ["principal", "secondaire", "chemin"][i % 3], pts, niv());
+      dd.roads.push(r0);
+      if (rnd() < 0.25) {
+        const a = r0.points[0], b = r0.points[1], L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const lvl = ml ? { level: r0.level } : {};
+        dd.roads.push(R("rd_t" + i, "chemin", [[mx - uy * 60, my + ux * 60], [mx - uy * 8, my + ux * 8]], lvl));
+        dd.structures.push(R("st_t" + i, "mur-ligne", [[mx - uy * 4 - ux * 20, my + ux * 4 - uy * 20],
+          [mx - uy * 4 + ux * 20, my + ux * 4 + uy * 20]], lvl));
+      }
+    }
+    for (let i = 0; i < 40; i++) {
+      const x = rnd() * 1500, y = rnd() * 1500, a = rnd() * Math.PI, l = 20 + rnd() * 200;
+      dd.structures.push(R("st_s" + i, "mur-ligne", [[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]], niv()));
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = rnd() * 1500, y = rnd() * 1500, w = 10 + rnd() * 60;
+      dd.zones.push(R("zn_s" + i, "inaccessible", [[x, y], [x + w, y], [x + w, y + w], [x, y + w]], niv()));
+    }
+    const ws = bac(dd, { multiLevel: ml }), C = ws.Pathfinder.controle;
+    const cle = p => p.x.toFixed(3) + "," + p.y.toFixed(3);
+    const loc = C.boutsCoupes(dd.roads, C.obstaclesDe(dd.zones, dd.structures), []).map(b => cle(b.point)).sort();
+    const gc = ws.Pathfinder.grapheDeTraces(dd.roads, { includeZones: true });
+    const tout = gc.boutsCoupes.map(b => cle(gc.nodes[b.noeud])).sort();
+    total += tout.length;
+    if (loc.join(";") !== tout.join(";")) ecarts.push({ graine: s, voisinage: loc.length, complet: tout.length });
+  }
+  t("🔒 C1 lien : voisinage des bouts = graphe complet de l'itinéraire (8 réseaux fictifs, " + total + " bouts coupés)",
+    ecarts.length === 0 && total > 50, ecarts);
+  const casse = casLien({}, ["const coupes = C.boutsCoupes(", "const coupes = [] || C.boutsCoupes("]);
+  t("🔒 falsification C1 lien : sans Pathfinder.controle.boutsCoupes, le cas positif disparaît", casse.l.length === 0);
 }
 
 // ── 4. C2 : passage entre niveaux sans raccord validé ──
