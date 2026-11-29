@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.33.1` (25/11/2026)
+## 📦 Version courante — `v2.34.0` (28/11/2026)
 
-> 🗺️ **v2.33.1** (micro-version pour la mise à jour du pro, contenu de la v2.33.0 et ses correctifs) **— Fonds de carte IGN, plan en haute résolution, crédits des cartes** : à côté d'OpenStreetMap, deux fonds **IGN** (vue aérienne, plan IGN, en France) se choisissent dans les réglages de la Vue carte, le panneau du bouton carte et « Plans & filtres de la carte » de l'accueil, et valent pour la Vue carte, le fond sous le plan, la carte de l'accueil et le briefing Secours ; hors couverture, la tuile OpenStreetMap prend la place ; hors ligne, OpenStreetMap seul. Un **crédit discret** des données s'affiche sur la Vue carte et le fond sous le plan, masquable dans Configuration › Affichage. **« Régénérer en haute résolution »** (📊 Éditeur de données) crée un **nouveau plan** ×2, ×3 ou ×4 à partir des données vectorielles, sur fond uni ou redessiné, ancien scan en calque au choix, photos copiées ; le plan d'origine reste intact. La **« Vue OSM » s'appelle « Vue carte »**. Case décochée, le **briefing pompiers** ne demande plus aucune tuile. **« Garder les deux »** à l'import donne ses photos à la copie du plan. « Recaler sur un autre scan » convertit aussi le point précis, les accroches des raccords et la fin des rampes.
+> ➕ **v2.34.0 — Additionner des structures, panneaux d'outils lisibles au téléphone** : **« Additionner »** (outil 🏛️ Structures et 📊 Éditeur de données) fond en une seule structure les morceaux d'un pilier coupé par un trait du plan — on touche la première, ses voisines, Valider ; écart comblé jusqu'à 6 px de l'image, même type et même niveau, la première garde son nom et son identité, un seul ⏪ rend les morceaux. **Détecter les piliers** ne retire plus que les bandes qui relient deux masses (un pilier allongé reste entier). Au téléphone, un **fondu** signale les boutons cachés plus bas dans les panneaux d'outils, et une rubrique **« Outils »** sépare les types des outils dans Tracés, Zones et Structures. En **Vue carte** et sur la carte de l'accueil, les zones inaccessibles sont **hachurées** comme sur le plan. En lecture seule, un calque n'offre plus « Modifier ».
 
 ---
 
@@ -220,7 +220,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (162 modules)
+## 🟢 L'application : modules JS (163 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -299,6 +299,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `selectionMulti.js` | Sélection de N objets (clic, type, zone) pour une conversion, une suppression ou un changement de niveau en lot |
 | `selectionZone.js` | Sélection par zone dessinée (outil ♦️ Surface), suppression et niveau en lot de la sélection |
 | `ajusterSommets.js` | Ajuster une forme dessinée : déplacer, ajouter ou supprimer un sommet par appui long, couper un tracé à un sommet |
+| `additionnerStructures.js` | Additionner des structures : fondre en une des structures en surface voisines du même type, séparées par un trait (écart comblé jusqu'à la tolérance) |
 | `calqueSession.js` | Rapatrier un calque de données entier dans la session pour le corriger |
 | `profondeurNiveaux.js` | Niveaux en hauteur : table sol / hauteur / écart (⚙️ et Générateur) et profil en long d'un itinéraire |
 | `osmMesure.js` | Mesure de distance et de surface dans la Vue OSM (lat/lng, sans calibrage du plan) |
@@ -532,6 +533,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-audit-domaine.js` | Périmètre de garantie de l'audit réseau dérivé de `location.origin` au lieu des deux domaines écrits en dur | pre-commit |
 | `check-audit-html.js` | Page d'audit réseau `.html` qui n'est plus le rendu exact de son `.md` | pre-commit |
 | `check-backlog.js` | Rien : avertit d'un `docs/BACKLOG.md` mal formé (sections, plafond de Maintenant, métadonnées) | pre-commit (consultatif) |
+| `check-classement-doc.js` | Fichier `.md` / `.html` / `.svg` ajouté, supprimé ou renommé que le site de doc ne classe plus (inventaire du dépôt doc voisin, présent sur le poste ; muet sans lui, donc en CI) | pre-commit |
 | `check-calage-projection.js` | Calage A / B (C) faux : plan tangent inexact ou modèle historique modifié, confrontés à une géodésie indépendante | pre-commit |
 | `check-calque-session.js` | Calque rapatrié en session verrouillé sans sa copie, ou copie non défensive | pre-commit |
 | `check-calques-groupe.js` | Calque ajouté à un groupe (`layerEditor`…) retiré par `calque.remove()` : il reste dans le groupe (calques morts, mémoire, fantômes au ≡) | pre-commit |
@@ -606,6 +608,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-verifier-plan.js` | « Vérifier le plan » qui ne dit plus la même chose que l'itinéraire (segments coupés), contrôles C1 à C10 ou « vu, normal » cassés (C4 à C10 éprouvés par falsification), test de zone dure écrit hors de la table unique, C12 cassé | pre-commit |
 | `check-verifier-plan-auto.js` | Passe légère de Vérifier le plan qui compte autre chose que les bloquants de la liste, lit d'autres contrôles que C1 à C3, tourne pendant le splash, ou ne s'abandonne pas quand le moteur lève ; fin du Générateur (`--cout` : 20 034 objets fictifs, plus longue tranche < 50 ms) | pre-commit |
 | `check-detection.js` | Moteur de détection des structures qui ne retrouve plus les formes (aire exacte, couleurs, bruit), laisse passer moucheté ou contours creux, coupe ou double une masse entre deux blocs, perd un front (couleur d'un pilier, ergots, raccord entre blocs) ; galeries en tracés coupées « en étoile », en doublon du réseau existant, à travers un pilier posé ou mal accrochées ; worker | pre-commit |
+| `check-additionner.js` | « Additionner » qui laisse un trait entre deux morceaux de pilier, soude à travers un passage, mêle deux types, une ligne ou deux niveaux, garde un trou, ou perd l'identité (uid de la première, traces de suppression, une étape ⏪, événement) | pre-commit |
 | `check-zones-cout.js` | Zone Comblé ou effondrée devenue bloquante, plus évitée quand un autre chemin existe, traversée sans le dire, distance gonflée par son coût, ou `inaccessible` plus dure | pre-commit |
 | `check-popups-natives.js` | `alert` / `confirm` / `prompt` natifs (cliquet à 0) | pre-commit |
 | `check-portee-reglages.js` | Réglage global rangé dans la config du plan, ou réglage rapatrié inatteignable depuis l'accueil | pre-commit |
@@ -713,6 +716,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-enchainer-traces.js` | Tracés et lignes de Structures enchaînés en retouchant le dernier point (vrais clics) : outil armé, boucle sur le 1er point, double clic sans zoom, ✅ garde l'outil, ⏪ rouvre ; zone, pilier, pilier à bras et jonction inchangés |
 | `smoke/checkup-affiner-contours.js` | Case « Affiner les contours » de la fenêtre Détecter : cochée par défaut, retenue après rechargement, carré au trait bruité rempli en rectangle aux angles droits (case cochée) ou en dent de scie comme avant (décochée) ; Chromium et WebKit |
 | `smoke/checkup-ajuster-sommets.js` | Ajuster une forme par appui long (déplacer, ajouter, supprimer un sommet) sur les 4 familles, souris et doigt, Chromium et WebKit, carte tournée comprise |
+| `smoke/checkup-additionner.js` | Additionner trois piliers coupés par des traits dans l'outil Structures (toucher, toucher, Valider), refus d'un type différent et d'un écart, une étape ⏪ qui rend les trois, lecture seule refusée, Éditeur de données ; Chromium et WebKit |
 | `smoke/checkup-ajuster-zone-vaste.js` | Ajuster les sommets d'une grande forme (masse au sol, eau, côtés longs) et d'un pilier, à deux zooms, souris et doigt : sommet déplacé, sommet né sur le contour loin du milieu d'un côté |
 | `smoke/checkup-raccourcis.js` | Fiche des raccourcis : chaque ligne affichée (carte 2D, actions globales, vue 3D) jouée et son effet vérifié, téléphone compris, Chromium et WebKit |
 | `smoke/checkup-mesure-annulable.js` | Mesure 📐 annulable (⏪ / ⏩) tant que l'outil est armé, entrées purgées à sa fermeture, pile partagée avec une zone, vue 3D comprise, Chromium et WebKit |
@@ -729,6 +733,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-osm-taille-icones.js` | « Adapter la taille des icônes au zoom » sur les deux cartes OSM, coût du zoom |
 | `smoke/checkup-ouvertures-enchainees.js` | Ouvertures de plan enchaînées sans erreur de page |
 | `smoke/checkup-panneaux-geometrie.js` | Panneaux d'outils du mode plan utilisables au pixel, 4 formats d'écran |
+| `smoke/checkup-flyout-defilement.js` | Panneaux d'outils au téléphone (Chromium et WebKit, iPhone SE portrait et paysage, grand téléphone, thème clair) : fondus de défilement haut et bas justes, dernier bouton sous le doigt, rubrique « Outils », liste qui change et rotation |
 | `smoke/checkup-pastille-horsligne.js` | Pastille « hors-ligne » de l'accueil : coût et états |
 | `smoke/checkup-cycle-sw.js` | Cycle de vie du Service Worker : inscription après l'entrée, correctif sans bump, « Mettre à jour », poids |
 | `smoke/checkup-police-emoji.js` | Police « KTA Emoji » chargée et employée (toast, médaille du Profil, `<option>`, légende du PNG, panneau de la vue 3D), jamais pour un chiffre ou une lettre, sans requête externe ; Chromium et WebKit |
@@ -895,6 +900,18 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.34.0 (28/11/2026) — Additionner des structures, panneaux d'outils au téléphone (branche `Karma_dev`)
+
+> Écart avec la prod v2.33.1.
+
+- 📜 **Panneaux d'outils : on voit qu'il reste des boutons plus bas** (`js/interface.js > _suivreIndicesDefilement`, `js/fondOsmPlan.js`, `css/style.css` § Sidebar flyout, `lang/*.json` `ui.flyout.outils`, `ui.md` §96, `checkup-flyout-defilement.js`) : au doigt, la barre de défilement n'apparaît qu'au geste, et rien ne disait que Structures (types, types personnalisés, ➕, Détecter, Additionner, Terminer, Effacer) continuait sous le bord. Fondu en bas tant qu'il reste du contenu caché, en haut sous l'en-tête une fois défilé, aucun quand tout tient ; il ne prend jamais le toucher et s'éteint en bas de liste. Tous les panneaux de la barre et celui du Fond de carte. Tracés, Zones et Structures : séparateur + rubrique « Outils » avant les outils (ordre inchangé). Corrigés au passage : boutons défilés visibles au-dessus de l'en-tête collant (bande du padding), bas du panneau sous la barre d'état après une rotation (sa hauteur change en transition), panneau Fond de carte sous la barre d'état en paysage.
+- ➕ **Additionner des structures** (`js/additionnerStructures.js`, `js/interface.js`, `js/tableEditor.js`, `lang/*.json` `addit.*`, guides, `AI_CONTEXT.md`, `plans-loader.md` § Additionner, `community-server-line.md` §3, `check-additionner.js`, `checkup-additionner.js`) : un pilier traversé par un trait du dessin sortait en deux ou trois morceaux séparés par l'épaisseur du trait. Bouton de l'outil Structures et carte de l'📊 Éditeur de données : on touche la première, puis ses voisines, Valider. Écart comblé jusqu'à 6 px de l'image (réglable de 1 à 20), refus au-delà (une galerie n'est jamais comblée), même type et même niveau, structures en surface, contour extérieur seul. La première garde uid, nom et description ; les autres partent avec leur trace de suppression ; textes perdus confirmés avant ; un seul ⏪. Union par bords reprise de `galerieEmprise.js`, avec des ponts entre bords en face. Événement `mktm:objets-additionnes` pour une extension.
+- 🔎 **Détecter les piliers : seules les bandes qui relient deux masses sont retirées** (`js/ktaDetection.js > _bandesCadre`, `plans-loader.md` § Bandes, `check-detection.js`) : case « Retirer les bandes » cochée, un pilier allongé partait en éclats et le cou d'un pilier en haltère était effacé. Un tronçon n'est plus effacé que s'il relie deux masses ou sort du bloc ; un bout libre le garde (pilier de 800 × 150 px entier), un cou plus épais que 0,4 × ses masses reste, une bande fine entre deux piliers part toujours.
+- 🗺️ **Vue carte : zones inaccessibles hachurées comme sur le plan** (`js/osmView.js > _hachuresZone`, `js/osmHomePreview.js > _urlHachures`, `js/styleResolver.js`, `rendering-leaflet.md`, `check-style-canon.js`) : l'aplat orange des zones ⛔ sur le fond de carte laisse la place aux hachures du plan (raies sombres sur voile rouge à 45°), dans la fenêtre Vue carte (motif canvas du canon, opacité 0,6) et sur la carte de l'accueil (motif SVG équivalent, déclaré une fois). Une couleur d'objet ou choisie dans la Légende prime toujours (aplat de cette couleur).
+- 🔒 **Lecture seule : plus de « Modifier » sur un calque** (`js/filterPanel.js > rapatrierCalque`, `js/calqueSession.js > rapatrier`, `session-data.md`, `check-calque-session.js`, `checkup-calque-effacer.js`) : un membre sans droit de modification voyait encore « Modifier » sur la ligne d'un calque, qui passait alors en session (copies envoyées à la synchro). Le bouton est absent, « Restaurer » reste ; Raccords et Vérifier le plan sont refusés par la même garde, et `CalqueSession.rapatrier` refuse en dernier rempart.
+- 🔎 **Référencement : données structurées sans offre à 0 €** (`index.html`) : le JSON-LD ne décrit plus l'application par un bloc « Offer » ; « isAccessibleForFree » dit déjà qu'elle est libre d'accès.
+- 🛡️ **Garde-fou : un fichier de doc que le site ne classe plus est refusé au commit** (`scripts/check-classement-doc.js`, `.githooks/pre-commit`, `infra-versioning.md`) : un `.md` / `.html` / `.svg` ajouté, supprimé ou renommé est classé avec l'inventaire du générateur de doc voisin ; muet sans lui (CI, contributeur).
 
 #### v2.33.1 (25/11/2026) — Micro-version : correctifs de la v2.33.0 (branche `Karma_dev`)
 
@@ -10391,6 +10408,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🗺️ **v2.33.1 — Fonds de carte IGN, plan en haute résolution, crédits des cartes** (micro-version de la v2.33.0 et ses correctifs) : à côté d'OpenStreetMap, deux fonds **IGN** (vue aérienne, plan IGN, en France) se choisissent dans les réglages de la Vue carte, le panneau du bouton carte et « Plans & filtres de la carte » de l'accueil, et valent pour la Vue carte, le fond sous le plan, la carte de l'accueil et le briefing Secours ; hors couverture, la tuile OpenStreetMap prend la place ; hors ligne, OpenStreetMap seul. Un **crédit discret** des données s'affiche sur la Vue carte et le fond sous le plan, masquable dans Configuration › Affichage. **« Régénérer en haute résolution »** (📊 Éditeur de données) crée un **nouveau plan** ×2, ×3 ou ×4 à partir des données vectorielles, sur fond uni ou redessiné, ancien scan en calque au choix, photos copiées ; le plan d'origine reste intact. La **« Vue OSM » s'appelle « Vue carte »**. Case décochée, le **briefing pompiers** ne demande plus aucune tuile. **« Garder les deux »** à l'import donne ses photos à la copie du plan. « Recaler sur un autre scan » convertit aussi le point précis, les accroches des raccords et la fin des rampes.
 
 > 📄 **v2.32.0 — Visionneuse PDF hors ligne, tags au nom libre et icônes changées dans l'app, GPS dès l'ajout d'un point** : les PDF du Mode Histoire et du Carnet s'affichent **dans l'app**, page après page, hors ligne et sur iPhone ; **tous** les PDF d'un plan ZIP sont enregistrés, avec « Ouvrir / Enregistrer » (partage iPhone). **« Créer un nouveau tag »** prend un nom libre qui devient une icône personnalisée de la Légende, et **« Personnaliser la légende »** change son image depuis l'appareil ou rend modifiables les anciens tags courts du plan, régénération comprise. Les **coordonnées GPS** s'affichent dès « Ajouter un point ». L'itinéraire ne raccorde plus deux galeries **à travers un mur** ; un écart négatif entre niveaux est signalé. **Remplir un front** calcule hors du fil principal (plus de gel) et va jusqu'au bout des traits épais ; « Télécharger le plan » suit la loi du terrain ; la case V2 du Générateur est dite recommandée (indispensable pour OSM).
 

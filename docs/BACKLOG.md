@@ -34,11 +34,6 @@
 
 ## Maintenant
 
-- **Certificats TLS : renouvellement de dev et pro** — contrôlés le 23/11/2026 : tous valides (TLS 1.3), mais dev et pro
-  expirent le 03/01/2027 sans avoir jamais été renouvelés (certbot agit à 30 jours, vers le 04/12). Sur le VPS :
-  `certbot certificates`, minuteur certbot, `certbot renew --dry-run`. Alerte posée : sonde horaire en échec à 20 jours.
-  `qui: KARMA · action: dry-run certbot sur le VPS, puis Claude recontrôle les dates le 05/12 · fini: dev et pro à une nouvelle
-  échéance (avril 2027) · depuis: 23/11/2026 · taille: XS · id: certificats-tls`
 - **Test appareil : photos et export** — réimport d'une session ZIP ; refus au-delà de 5 photos ; analyse d'un gros
   plan depuis l'accueil (Safari ≥ 16.4) ; export image d'un plan tuilé hors-ligne.
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
@@ -51,17 +46,6 @@
   jonction ; Vérifier le plan signale l'absence de raccord. QCM d'abord : quand ça perce, sens de −1, proposer le tracé.
   `qui: Claude · action: QCM puis lot · fini: descente 3D prouvée, raccord signalé · depuis: 14/11/2026 · taille: M
   · id: sol-abaisse-niveau-dessous`
-- **Référencement de doc.myktamap.fr** — un sitemap ne liste que son propre domaine : la doc doit publier son
-  `sitemap.xml` (pages publiques, depuis le manifeste) et un `robots.txt` avec sa ligne Sitemap, rien sous `/interne/`.
-  `qui: Claude · action: lot dans MyKTAMap-doc (générateur), relecture KARMA avant publication publique
-  · fini: sitemap et robots servis sur doc.myktamap.fr, aucune page interne listée · depuis: 16/11/2026 · taille: S
-  · id: referencement-doc`
-- **Détecter : bandes retirées seulement entre deux masses** — ✅ vérifié 25/11/2026 : tout tronçon régulier plus de
-  4 × plus long qu'épais est effacé (piliers allongés en éclats, cous mordus) ; case de débrayage livrée. Règle décidée :
-  n'effacer qu'un tronçon qui relie deux masses ou sort du bloc (un cou entre deux masses reste coupé : à trancher).
-  `qui: Claude · action: lot moteur (ktaDetection.js > _bandesCadre) · fini: pilier 800 × 150 entier case cochée,
-  scène bleue toujours 54/54 sans bande posée, check-detection vert · depuis: 25/11/2026 · taille: M
-  · id: detect-bandes-fines`
 
 ## Plus tard
 
@@ -129,6 +113,27 @@
   du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
+- **Détection : chaîne de masses reliées par deux cous épais** — trois masses reliées par deux cous gardés (épais)
+  sont lues comme un pilier traversé par une bande : 4 morceaux, la masse du milieu rongée. Forme rare sur carrière.
+  🔬 reproduit en scène de test le 27/11/2026 (`js/ktaDetection.js > _bandesCadre`), demande un critère de direction.
+  `qui: Claude · action: juger un cou par la direction de la bande, pas par le seul rapport d'épaisseur
+  · fini: scène trois masses dans check-detection.js, 3 morceaux intacts · depuis: 27/11/2026 · taille: S
+  · id: detection-chaine-masses`
+- **Détection : deux piliers parallèles reliés par une bande restent soudés** — le pré-filtre « pilier compact »
+  saute toute la composante, la bande n'est jamais examinée. 🔬 cause probable, vue en scène de test le 27/11/2026.
+  `qui: Claude · action: limiter le pré-filtre pilier compact aux composantes sans étranglement
+  · fini: scène deux piliers parallèles dans check-detection.js, 2 morceaux · depuis: 27/11/2026 · taille: S
+  · id: detection-pilier-compact-soude`
+- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
+  l'annulation ou un pilier mal détecté d'un seul tenant.
+  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
+  · depuis: 27/11/2026 · taille: S · id: structures-couper`
+- **Panneau Fond de carte : quelques px sous la barre d'état après une rotation** — il se replace au resize seulement,
+  sans suivre la transition de hauteur de la barre d'état (les panneaux de groupe la suivent, `_suivreBarresFlyout`).
+  🔬 relevé par le lot flyout-defilement le 27/11/2026, non mesuré sur appareil.
+  `qui: Claude · action: brancher fondOsmPlan.js > _placerPanneau sur le même suivi des barres
+  · fini: checkup-flyout-defilement étendu à une rotation panneau Fond de carte ouvert, vert · depuis: 28/11/2026
+  · taille: XS · id: fond-carte-rotation-barre`
 
 ## Entrant
 

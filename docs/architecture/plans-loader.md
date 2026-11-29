@@ -991,30 +991,40 @@ les galeries → tracés » plus bas.
   rend son cerne aux fronts ; les traits loin des piliers ne bougent pas.
 - **Limites connues** : piliers collés fusionnés (retouche dans l'aperçu) ; petit contour creux (intérieur ≤
   `trouMax`) pris pour une masse ; un contour creux de la couleur d'un front sort comme un front fermé ; case
-  « Retirer les bandes » cochée : un pilier d'épaisseur régulière plus de 4 × plus long qu'épais est pris pour une
-  bande et sort en éclats (pilier cerné de 800 × 150 px : 4 éclats d'environ 60 px, à pleine et à mi-résolution ;
-  entier jusqu'à 500 px de long), et le cou étroit d'une masse (épaisseur qui chute de plus de 30 %) fait un tronçon à
-  part, effacé par disques : morsures rondes dans les deux bouts ; un pilier traversé par une bande peut sortir en
-  deux morceaux.
+  « Retirer les bandes » cochée : un cou étroit (sous `BANDE_COU` de ses masses) est effacé par disques, avec des
+  morsures rondes là où son tronçon entrait dans les masses (cou de 60 px entre masses de 200 : un quart de chaque
+  masse) ; une chaîne de trois masses reliées par deux cous épais est prise pour un pilier traversé par une bande :
+  cous effacés, masse du milieu rongée (garde-fou : 4 morceaux) ; une bande d'impasse (un bout libre, sous 20 × son épaisseur) reste une masse ; deux grands piliers parallèles reliés par
+  une bande forment une composante compacte que le filtre saute (bande gardée, piliers soudés).
 - ⚠️ **Bandes** (décision produit) : une bande de galerie (ou un mur levé en trait) de la couleur des piliers, plus
   épaisse que l'ouverture, se soudait aux piliers qu'elle touche. Après l'ouverture, `_retirerBandes` examine les
   composantes ALLONGÉES ou PEU REMPLIES (les piliers compacts sont sautés : sur tout le bloc, le coût montait jusqu'à
   +146 %), chacune dans son cadre : distance au bord (chanfrein 3-4), squelette, branches découpées en TRONÇONS où
   l'épaisseur reste à 30 % de sa moyenne courante (une bande qui traverse un pilier donne une seule branche).
-  Un tronçon d'écart-type < 20 % de sa moyenne et plus long que 4 × son épaisseur est un trait : effacé (disque de
-  rayon = distance au bord). Un bout qui entre dans un pilier ou sort par le bord du bloc rend une épaisseur à la
-  longueur (la transition est hors du tronçon) ; un bout libre ne rend rien. Option `bandes: false` : sans le
-  critère. ⚠️ **Case « Retirer les bandes de la couleur des piliers »** (décision produit) : dans le bandeau, à
+  Un tronçon d'écart-type < 20 % de sa moyenne et plus long que 4 × son épaisseur est un CANDIDAT (un bout qui
+  entre dans un pilier ou sort par le bord du bloc rend une épaisseur à la longueur : la transition est hors du
+  tronçon). Il n'est effacé (disque de rayon = distance au bord) que s'il **relie deux masses ou sort du bloc** :
+  au-delà de chaque bout, le squelette mène à une zone plus épaisse de 30 % (une masse) ou au bord du bloc. Un bout
+  **libre** (pointe, impasse) garde le tronçon : un pilier allongé reste entier (800 × 150 px, à pleine et à
+  mi-résolution), sauf au-delà de 20 × son épaisseur (`BANDE_LIBRE` : mur isolé levé en trait, 43 × dans le
+  garde-fou). Entre deux masses, un **cou** reste si son épaisseur moyenne dépasse 0,4 × celle de la plus fine des
+  deux (`BANDE_COU`) et que la bande ne ressort d'aucune des deux : une autre sortie fine qui file sur 2 épaisseurs,
+  ou touche une autre masse ou le bord, fait d'elle une bande qui traverse (scène bleue : des bandes de 9 px y sont
+  à 0,64 de piliers de 14 px). Seuil mesuré sur le garde-fou : cou de 60 px entre masses de 200 à 0,32 (effacé),
+  80 px à 0,42 (gardé) ; bande entre deux piliers de 100 px séparée jusqu'à 36 px, soudée dès 44 px. 🩸 Plus bas,
+  une bande épaisse entre deux piliers les soude ; plus haut, des cous sont effacés et mordus. Option
+  `bandes: false` : sans le critère. ⚠️ **Case « Retirer les bandes de la couleur des piliers »** (décision produit) : dans le bandeau, à
   l'étape des couleurs et dans l'aperçu (`detectionStructures.js > _bandesActif` → `reglages.bandes`), cochée par
-  défaut (comportement des plans existants) ; décochée, piliers allongés et cous étroits restent entiers (ci-dessus,
-  « Limites connues »). Ligne d'aide visible dans l'aperçu : « Décochez si vos galeries ne sont pas de la couleur des
-  piliers. » Changer la case recalcule l'aperçu sur les blocs gardés, sans relire l'image. Retenue sur l'appareil
+  défaut ; décochée, cous étroits et bandes restent dans les masses (ci-dessus, « Limites connues »). Ligne d'aide
+  visible dans l'aperçu : « Décochez si vos galeries ne sont pas de la couleur des piliers. » Changer la case recalcule l'aperçu sur les blocs gardés, sans relire l'image. Retenue sur l'appareil
   pour tous les plans (`myktamap_detect_bandes_v1`, `"0"` = décochée), comme « Affiner les contours ». Le Générateur
   passe par le même parcours. Ni Remplir au clic, ni les galeries, ni le suivi d'un front ne passent par ce filtre ;
   les fronts d'une passe mixte en dépendent seulement par les masses retirées de leur couleur (`_masseDuTrait`).
-  🩸 Remonté sur un plan aux galeries blanches : le filtre n'y a rien à retirer et ne fait que découper. Règle plus
-  fine (n'effacer qu'un tronçon qui relie deux masses ou sort du bloc) : backlog `detect-bandes-fines`. Scène fabriquée : 54 piliers sur 54 sans curseur (37 sans le critère), aucune bande posée.
-  Surcoût mesuré (iPhone émulé ×4) : +11 à +21 % sans bande, +50 à +76 % quand des bandes sont soudées.
+  🩸 Sur un plan aux galeries blanches, le filtre n'a rien à retirer : décocher évite tout calcul inutile. Scène
+  fabriquée : 54 piliers sur 54 sans curseur (37 sans le critère, 41 sans la traversée), aucune bande posée.
+  Surcoût mesuré (iPhone émulé ×4) : +11 à +21 % sans bande, +50 à +76 % quand des bandes sont soudées ; la règle
+  des bouts et des cous y ajoute environ 5 % sur les scènes à bandes (Node, scène bleue × 16) et retire 20 % sur un
+  pilier allongé (plus de tronçon effacé).
 - **Mesure** (iPhone 13 émulé, processeur ×4, plan fabriqué de 8 192 × 8 192 px, 2 916 piliers, 18/11/2026) :
   rectangle 2 048² ≈ 1,1 s ; 4 096² ≈ 3,4 s ; tout le plan ≈ 12 s en pleine résolution, ≈ 2,6 s à l'échelle 0,5 ;
   2 916 piliers sur 2 916. Fil principal : tâche la plus longue ≈ 180 ms en blocs de 2 048 (lecture du bloc), ≈ 85 ms
@@ -1340,3 +1350,61 @@ squelette) : compléter un plan à moitié tracé, en tracés routables, sans do
   contourné, accroche exacte ; contre-épreuves sans bouchage, sans obstacle, sans existant) ·
   `scripts/smoke/checkup-galeries.js` (fenêtres distinctes, aperçu, réglages, Valider en une étape ⏪, Éditeur de
   données et Remplir ; Chromium et WebKit) · `checkup-detection-generateur.js` (calque « Tracés détectés »).
+
+## ➕ Additionner des structures — fondre en une des structures voisines
+
+Décisions de KARMA du 27/11/2026. Cas d'origine : sur un plan scanné, un pilier d'un seul tenant traversé par des
+traits du dessin sort de la détection (ou d'un dessin à la main) en deux ou trois piliers voisins, séparés par
+l'épaisseur du trait. `js/additionnerStructures.js` (`window.KtaAdditionner`), moteur pur testé en Node et interface.
+
+- **Où** : bouton « Additionner des structures » de l'outil Structures (hors vue 3D) et carte du même nom dans l'📊
+  Éditeur de données (plan affiché). Sur des structures déjà posées, de la session ; jamais dans la fenêtre Détecter.
+  Une structure d'un calque est refusée avec la marche à suivre (Filtres › Calques › Modifier).
+- **Le mode** (modèle du pot de peinture de Remplir au clic) : bandeau `.kta-iti-floater` (aucune fiche ne s'ouvre au
+  toucher, `utils.js > _modeClicCarteActif`), inscrit au registre des modes (`interface.js > ktaInscrireModeClic` :
+  armer un autre outil le ferme). On touche la première structure (contour doré), puis chaque voisine (pointillé
+  bleu) ; re-toucher en retire une (la première retirée : la suivante devient la première). Refus dit tout de suite au
+  toucher : autre type, autre niveau, structure en ligne, trop loin de la sélection. Valider (actif à partir de deux)
+  ou Annuler ; Échap ferme (le bandeau fait passer Échap avant la carte : le mode le prend lui-même). Une structure
+  annulée ou supprimée pendant le mode quitte la sélection (`kta:donneesPlanChange`).
+- **Tolérance** : en **px de l'image** (coordonnées du plan), **6 par défaut**, réglable de 1 à 20 dans le bandeau
+  (oubliée à la fermeture). Une galerie est bien plus large : jamais de soudure à travers un passage.
+- **Règles** (⚠️ contrat) : structures **en surface** seulement (`isStructurePolylineType`), **même type**, **même
+  niveau** (`level`, absent = 0). Écart jusqu'à la tolérance comblé, chevauchement accepté ; au-delà : refus « ne
+  touche pas » avec l'écart, rien de modifié. **Trou intérieur perdu** : seul le contour extérieur reste (un rond au
+  milieu est en général un texte du plan) (décision produit).
+- **Géométrie** (`unir`) : formes prises de proche en proche (la suivante = la plus proche de l'union déjà faite,
+  refus `ecart` au-delà de la tolérance). Union de deux formes = union par bords de `galerieEmprise.js > _parois`
+  étendue aux formes non convexes (point dans la forme par parité) : chaque bord coupé aux croisements et aux bords
+  confondus, un morceau gardé si le point juste dehors n'est dans aucune autre pièce, morceau confondu avec un bord de
+  même sens d'une pièce précédente écarté ; morceaux chaînés en anneaux (nœuds à 1e-4 px ; à un nœud double, virage
+  le plus à droite : deux formes qui ne se touchent qu'en un coin donnent un seul anneau) ; l'anneau d'aire positive
+  la plus grande est le résultat. Les **pièces** : les deux formes et des **ponts** — pour chaque paire de bords (un de
+  chaque forme) qui ne se touchent pas, l'enveloppe convexe des parties qui se font **face** (pied de la
+  perpendiculaire sur l'autre bord) à moins de la tolérance : de part et d'autre d'un trait, le pont est la bande du
+  trait, sans débord aux bouts ni effet sur un chevauchement. Si le contour laisse dehors un sommet (formes qui ne se
+  rejoignent qu'en biais, coin contre coin), on recommence avec des ponts généraux (parties à moins de la tolérance,
+  en face ou non). Sommets alignés retirés, arrondi au centième de px. Contrôle final : chaque sommet d'origine est
+  dans le résultat ou à moins de la tolérance de son bord, sinon refus `forme`.
+  🩸 Aimanter les sommets d'une forme sur le bord de l'autre (approche d'abord prévue) ne suffit pas : un coin aimanté
+  sans son voisin penche tout le bord, la bande reste à moitié (cas mesuré : cadre en quatre barres).
+- **Écriture** (`preparer` puis `appliquer`) : la **première** touchée garde `uid`, `nom`, `description` et ses autres
+  champs, prend le contour et est horodatée (`KtaUid.touch`) ; les autres sont retirées par `setStructures`, leur
+  **trace de suppression** posée par `HistoryManager.record` (synchro). UN instantané, UNE étape ⏪ (« Additionner N
+  structures »), `SessionPersist.save`. Textes perdus : tout nom ou description non vide d'une absorbée différent de
+  celui de la première est listé dans `ktaConfirm` (`#kta-addit-confirm`, exclue de la coupure des modes : Annuler
+  laisse la sélection). 🔒 Lecture seule : ni ouverture, ni Valider, ni `appliquer` (`ktaEditionRefusee`).
+- **Validation des relevés** (extension) : rien de propre ici ; la première est une modification, les absorbées des
+  suppressions, jugées par le serveur comme toute écriture (proposition, suppression demandée).
+- **Rattachements** : photos, favoris et liaisons ne visent que des points (rien à rattacher). Pour une extension qui
+  tient des données par uid (commentaires) : événement `mktm:objets-additionnes` `{ famille, uid, absorbes }` après
+  l'écriture (`community-server-line.md` §3).
+- **Hors de l'outil** : couper une structure (backlog `structures-couper`), fusion des traits bout à bout (fronts), option
+  côté détection.
+- Garde-fous : `scripts/check-additionner.js` (trois rectangles à 3 px → un rectangle exact, trait en biais, contours
+  dentelés, écart de 20 px et galerie de 40 px refusés, chevauchement exact, cadre → contour extérieur seul, coins,
+  types / lignes / niveaux refusés, textes perdus ; dans un `vm` avec ktaUid.js et historyManager.js : uid gardé,
+  traces de suppression, une étape ⏪ qui rend les trois, événement après l'écriture, lecture seule) ·
+  `check-extensions.js` (événement) · `scripts/smoke/checkup-additionner.js` (vrais boutons et clics : outil
+  Structures, refus du mur et du pilier lointain, retirer et remettre, Valider, ⏪, Éditeur de données, confirmation
+  des textes perdus, lecture seule, Échap ; Chromium et WebKit).

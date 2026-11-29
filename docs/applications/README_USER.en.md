@@ -1079,9 +1079,21 @@ A single **Undo** in the history removes everything just added. What is already 
 
 **Refine outlines** (a box in the same banner, ticked at first): on a poor-quality map, the uneven line gave sawtooth pillars. With the box ticked, each outline found by **Fill on tap** or by the detection is smoothed, and a nearly rectangular pillar comes out as a true rectangle, straight sides and right angles, even when it sits at an angle; a round or irregular pillar keeps its shape, just smoothed. The smoothing follows the map's scale (about 25 cm). Untick it to get the raw outline back, to the pixel; your choice is remembered on the device. Structures already placed do not change.
 
-**Remove strips of the pillar colour** (a box in the banner, at the colours step and in the preview, ticked at first): the detection erases what looks like a strip, a line of the pillar colour much longer than it is wide (a gallery coloured like the pillars, a wall drawn as a line), so that the pillars it touches are not welded together. But a very elongated pillar (more than four times longer than thick) then comes out in pieces, and a mass with a narrow neck is nibbled on both sides. **Untick it if your galleries are not the colour of the pillars**: the preview is recalculated at once and those pillars stay whole. Your choice is remembered on the device. Fill on tap and Detect galleries are not affected.
+**Remove strips of the pillar colour** (a box in the banner, at the colours step and in the preview, ticked at first): the detection erases what looks like a strip, a line of the pillar colour much longer than it is wide (a gallery coloured like the pillars, a wall drawn as a line), so that the pillars it touches are not welded together. Only a strip that links two pillars, or that runs out of the frame, is erased: an elongated pillar stays whole, and the neck of a dumbbell-shaped mass stays if it is thick enough (at least 0.4 times the thickness of the masses it links); narrower, it is removed and both masses are nibbled. **Untick it if your galleries are not the colour of the pillars**: the preview is recalculated at once and nothing is removed. Your choice is remembered on the device. Fill on tap and Detect galleries are not affected.
 
 **In the Generator**, at the **Data layers** step (Advanced mode), the **Detect pillars and fronts** button does the same on the plan image **before** generating it, while editing it, or in **Update the map**. A window shows the image: eyedropper, frame or whole plan, preview and sliders as on the map; the analysis reads the image at full resolution. What you add goes into a **Detected structures** layer of the generated plan, already aligned with the image even when the white margins are trimmed. What is already in a layer of the plan is not added twice. On a very large image, a phone may run out of memory, as for tiling.
+
+### Add structures together
+
+A pillar drawn in one piece but crossed by a line of the drawing sometimes comes out as two or three pieces, split by the thickness of the line (detection or hand drawing). The **Add structures together** button of the **🏛️ Structures** group (also in the **📊 Data editor**) merges them into one:
+
+1. Tap the **first** structure (gold outline): it keeps its name, description and identity.
+2. Tap each **neighbour** to add to it (blue dashes). Tapping a selected structure again removes it.
+3. **Confirm**: a single structure covers the pieces and the line that split them. **Cancel** (or Esc) leaves without changing anything.
+
+A gap of up to **6 image pixels** is filled (adjustable from 1 to 20 in the banner, **Gap filled** field); overlapping structures are accepted too. Beyond that, the banner says "Not touching" with the gap, and nothing is changed: a gallery, much wider, is never filled. Only **area** structures (pillars, walls, your own area types) **of the same type** and **on the same level** can be added together; a front, an arch or another type is refused with the reason. A hole in the middle of the result is lost: only the outer outline remains (a circle in the middle is usually text written on the plan).
+
+If a neighbour has a name or description different from the first one, a window tells you what will be lost before writing. A single **Undo** in the history brings back the original structures. A structure from a **layer** must first be copied into the session: **🔄 Edit** (≡ Filters, layer's row). On a read-only plan, the tool is refused.
 
 ---
 
