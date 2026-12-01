@@ -1574,7 +1574,8 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
       w.PLAN_CONFIG = { dataLayers: [{ id: "c1", file: "c1.json" }] };
       w.dataLayerGroups = { c1: { __id: "c1" } };
       // Objets du fichier chargés sur la carte (index des traces de copie, CalqueSession.calqueDesTraces).
-      w.ktaCalquesDesRoadsEmbarquees = () => fic.roads.filter((o) => o.uid).map((o) => ({ uid: o.uid, calque: "c1" }));
+      w.ktaCalquesDesRoadsEmbarquees = () => (opts && opts.nonCharge ? [] : fic.roads)
+        .filter((o) => o.uid).map((o) => ({ uid: o.uid, calque: "c1" }));
       w._fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(fic))) });
       const surCarte = { c1: true };
       w.map = { hasLayer: (g) => !!surCarte[g.__id], removeLayer: (g) => { surCarte[g.__id] = false; },
@@ -1698,11 +1699,25 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
       t("🩸 appareil neuf : le calque vidé ailleurs passe en modification vide, l'original n'est plus affiché",
         C.w.CalqueSession.estRapatrie("c1") && C.surCarte.c1 === false && C.roads().length === 0,
         JSON.stringify({ rapatrie: C.w.CalqueSession.estRapatrie("c1"), surCarte: C.surCarte.c1 }));
+      // 🔒 Traces livrées AVANT le chargement des calques sur la carte : rangées en traces ORDINAIRES (lues par les
+      // exports). La relecture du fichier les range en traces de copie, puis vide le calque.
+      const G = appareil(S, { nonCharge: true });
+      G.heure(1300).recevoir();
+      const avantVerif = G.w.KtaUid.getTombstones().length;
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+      t("🔒 traces reçues avant le chargement des calques : rangées en traces de copie à la relecture du fichier",
+        avantVerif === 2 && G.w.KtaUid.getTombstones().length === 0 && G.w.KtaUid.getTracesCopie().length === 2,
+        JSON.stringify({ avantVerif, ordinaires: G.w.KtaUid.getTombstones().length }));
+      t("🩸 …et le calque vidé ailleurs passe en modification vide", G.w.CalqueSession.estRapatrie("c1") && G.surCarte.c1 === false);
       const D = appareil(S);
       D.w.KtaUid.setTracesCopie([{ uid: X, deletedAt: 1100, calque: "c1" }]);
       const v = await D.w.CalqueSession.verifierCalquesVides();
       t("un objet du fichier sans trace : rien ne change (calque d'origine affiché)",
         v.length === 0 && !D.w.CalqueSession.estRapatrie("c1") && D.surCarte.c1 === true);
+      D.w.KtaUid.setTombstones([{ uid: Y, deletedAt: 50 }, { uid: "pt_ailleurs", deletedAt: 2000 }]);
+      await D.w.CalqueSession.verifierCalquesVides();
+      t("trace ordinaire antérieure à l'objet du fichier, ou hors fichier : reste ordinaire",
+        D.w.KtaUid.getTombstones().length === 2 && !D.w.CalqueSession.estRapatrie("c1"));
       const E = appareil(S, { fic: { roads: FIC.roads.concat([{ type: "chemin", points: [] }]) } });
       E.w.KtaUid.setTracesCopie([{ uid: X, deletedAt: 1100, calque: "c1" }, { uid: Y, deletedAt: 1100, calque: "c1" }]);
       t("un objet du fichier sans uid : rien ne change",

@@ -2069,8 +2069,12 @@ qui ne l'a jamais passé en modification ne reçoit que leurs traces, aucune cop
 rien). `CalqueSession.verifierCalquesVides()` relit alors le fichier du calque (asynchrone) : si **chacun** de ses
 objets est visé par une trace de copie valable (même règle que la recopie), le calque passe **en modification vide**,
 comme chez ceux qui l'ont vidé (original masqué, aucune copie créée, rien à envoyer). Un objet du fichier sans uid ou
-sans trace : rien ne change. Appelée à l'arrivée de traces (`appliquerChangements`) et en fin de restauration
-(`appliquerVerrous`) ; plan changé ou calque passé en modification pendant la lecture : rien n'est décidé. Limite :
+sans trace : rien ne change. Le fichier est lu une fois par plan ouvert (index uid → date). 🔒 À l'ouverture du plan,
+la synchro peut livrer ces traces avant que les calques ne soient chargés sur la carte : rangées alors en traces
+**ordinaires** (lues par les exports, donc dangereuses à une fusion de calques), elles sont rangées en traces de copie
+par cette relecture dès qu'elles visent, valables, un objet du fichier. Appelée à l'arrivée de traces
+(`appliquerChangements`) et en fin de restauration (`appliquerVerrous`) ; plan changé ou calque passé en modification
+pendant la lecture : rien n'est décidé. Limite :
 un fichier de calque sans uid ne peut pas être vérifié, le calque d'origine reste affiché. Garde-fou :
 `check-extensions.js` § 6 ter sexies (deux appareils et un appareil neuf face à un modèle du serveur).
 

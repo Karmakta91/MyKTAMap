@@ -794,43 +794,78 @@ window.CalqueSession = (function () {
   // 🩸 Toutes les copies d'un calque supprimées sur d'autres appareils : un appareil qui ne l'a jamais passé en
   // modification (appareil neuf) ne reçoit que leurs traces, aucune copie marquée — resynchroniser n'en déduit rien et
   // le calque d'origine restait affiché, alors que « Modifier » aurait donné un calque vide. Le fichier est relu
-  // (asynchrone) : si CHACUN de ses objets est visé par une trace de copie valable (règle de _copierFichier), le
-  // calque passe en modification VIDE, comme chez ceux qui l'ont vidé — aucune copie créée, rien à envoyer. Un objet
-  // sans uid ou sans trace suffit à ne rien changer. Appelée à la restauration (appliquerVerrous) et à l'arrivée de
-  // traces (ktaExtensions.js > appliquerChangements). → Promise<[ids passés en modification]>, jamais rejetée.
+  // (asynchrone, une fois par fichier : index uid → date) : si CHACUN de ses objets est visé par une trace de copie
+  // valable (règle de _copierFichier), le calque passe en modification VIDE, comme chez ceux qui l'ont vidé — aucune
+  // copie créée, rien à envoyer. Un objet sans uid ou sans trace suffit à ne rien changer.
+  // 🔒 🩸 À l'ouverture du plan, la synchro peut livrer ces traces AVANT que les calques ne soient chargés sur la carte
+  // (calqueDesTraces vide) : elles sont alors rangées en traces ORDINAIRES, lues par les exports — et une fusion de
+  // calques détruirait l'original. Une trace ordinaire valable sur l'uid d'un objet du fichier est donc rangée ici en
+  // trace de copie de ce calque. Appelée à la restauration (appliquerVerrous) et à l'arrivée de traces
+  // (ktaExtensions.js > appliquerChangements). → Promise<[ids passés en modification]>, jamais rejetée.
   const _verifEnCours = {};
+  let _index = { pc: null, fichiers: new Map() };   // file → Promise<{ objets: [{ uid, maj }], n, sansUid }>
+  function _indexFichier(pc, file) {
+    if (_index.pc !== pc) _index = { pc: pc, fichiers: new Map() };
+    const m = _index.fichiers;
+    if (!m.has(file)) {
+      const p = fetch(file).then(function (r) { return r.json(); }).then(function (json) {
+        const out = { objets: [], n: 0, sansUid: 0 };
+        FAMILLES.forEach(function (fam) {
+          _depuisCalque(json || {}, fam).forEach(function (o) {
+            if (!o || typeof o !== "object") return;
+            out.n++;
+            if (typeof o.uid === "string" && o.uid) out.objets.push({ uid: o.uid, maj: Number(o.updatedAt) || 0 });
+            else out.sansUid++;
+          });
+        });
+        return out;
+      });
+      p.catch(function () { if (m.get(file) === p) m.delete(file); });
+      m.set(file, p);
+    }
+    return m.get(file);
+  }
   function verifierCalquesVides() {
+    const K = window.KtaUid;
     const pc = window.PLAN_CONFIG;
     const planId = window._currentLoadedPlanId;
     const arr = (pc && Array.isArray(pc.dataLayers)) ? pc.dataLayers : [];
+    const ordinaires = (K && typeof K.getTombstones === "function") ? K.getTombstones().length : 0;
     const cands = arr.filter(function (d) {
       return d && typeof d.id === "string" && d.id && d.file && !_verifEnCours[d.id] && !estRapatrie(d.id) &&
-        _aDesTraces(d.id) && compterCopie(d.id) === 0;
+        (_aDesTraces(d.id) || ordinaires > 0) && compterCopie(d.id) === 0;
     });
     if (!cands.length) return Promise.resolve([]);
     return Promise.all(cands.map(function (d) {
       _verifEnCours[d.id] = true;
-      return fetch(d.file)
-        .then(function (r) { return r.json(); })
-        .then(function (json) {
+      return _indexFichier(pc, d.file)
+        .then(function (idx) {
           // Plan changé, ou calque passé en modification pendant la lecture : rien à décider.
           if (window.PLAN_CONFIG !== pc || window._currentLoadedPlanId !== planId) return null;
           if (estRapatrie(d.id) || compterCopie(d.id) > 0) return null;
-          const traces = _tracesValables(d.id);
-          let n = 0, vide = true;
-          FAMILLES.forEach(function (fam) {
-            _depuisCalque(json || {}, fam).forEach(function (o) {
-              if (!o || typeof o !== "object") return;
-              n++;
-              const uid = (typeof o.uid === "string" && o.uid) ? o.uid : null;
-              if (!uid || !traces.has(uid) || traces.get(uid) < (Number(o.updatedAt) || 0)) vide = false;
-            });
+          const copies = _tracesValables(d.id);
+          const T = _restitutions[d.id] || 0;
+          const ord = new Map();
+          if (K && typeof K.getTombstones === "function") K.getTombstones().forEach(function (t) { ord.set(t.uid, t.deletedAt); });
+          const aRanger = [];
+          let vide = idx.n > 0 && idx.sansUid === 0;
+          idx.objets.forEach(function (o) {
+            let del = copies.get(o.uid);
+            if (del === undefined && ord.has(o.uid) && ord.get(o.uid) >= o.maj && ord.get(o.uid) > T) {
+              del = ord.get(o.uid);
+              aRanger.push({ uid: o.uid, d: del });
+            }
+            if (del === undefined || del < o.maj) vide = false;
           });
-          if (!n || !vide) return null;
+          if (aRanger.length && K && typeof K.tombstoneCopie === "function") {
+            aRanger.forEach(function (x) { K.tombstoneCopie(x.uid, d.id, x.d); });
+            _log(aRanger.length + " trace(s) ordinaire(s) rangee(s) en traces de copie du calque « " + d.id + " »");
+          }
+          if (!vide) { if (aRanger.length) _persister(); return null; }
           _rapatries.push(d.id);
           _masquer(d.id);
           _persister();
-          _log("calque « " + d.id + " » vide ailleurs (" + n + " objet(s) supprime(s)) : en modification, vide");
+          _log("calque « " + d.id + " » vide ailleurs (" + idx.n + " objet(s) supprime(s)) : en modification, vide");
           return d.id;
         })
         .catch(function (e) {
