@@ -22,7 +22,9 @@
  * cou étroit retiré, cou épais gardé (contre-épreuve sans règle du cou), bande fine entre deux piliers allongés
  * effacée et piliers entiers (contre-épreuve : cou toujours gardé → soudés), deux piliers parallèles reliés par une
  * bande séparés (contre-épreuve sans l'étranglement), chaîne coudée de trois masses à cous épais entière
- * (contre-épreuve sans la direction) ; front et mur en trait de la couleur
+ * (contre-épreuve sans la direction) ; cadre de page (liseré de 2 px) écarté des fronts, pilier cerné de pointillés
+ * sorti en pilier ou en front fermé, ligne de points ouverte et trame ignorées (contre-épreuves sans le cadre, sans
+ * les anneaux de points) ; front et mur en trait de la couleur
  * des piliers (contre-épreuve sans la limite du bout libre : mur posé en pilier) ; pipette sur un trait de 2 px,
  * un coin de pilier, le fond ; scènes « fond blanc »
  * (piliers blancs ou gris clair cernés d'un trait, taille maximale, contre-épreuve sans elle) ; plan au trait (piliers
@@ -1066,6 +1068,64 @@ function verifierFronts() {
   t("passe mixte sur petits blocs (128 px, marge 64) : mêmes 2 traits entiers après raccord, 1 pilier, pas de cerne",
     r.masses.length === 1 && murs(r) && r.traits.length === 2, bilanMx(r));
 
+  // ── Cadre de page et pointillés (même planche que la passe mixte, exemples pris comme dans l'app) ──
+  // Liseré noir de 2 px autour de l'image : « Tout le plan » n'en fait pas un front (mur en 3D tout autour).
+  // Pilier cerné de pointillés (carrés 3 × 3 tous les 7 px) : les points sont reliés en anneau, le pilier sort ; seul
+  // un anneau FERMÉ est relié : une ligne de points ouverte (limite, galerie en projection) et une trame de points
+  // (grille 6 × 6) ne deviennent rien.
+  const planche = (cadre, points) => {
+    const im = image(400, 300).rect(20, 120, 360, 3, NOIR).rect(20, 163, 360, 3, NOIR)
+      .anneau(180, 130, 46, 26, 3, NOIR);
+    if (cadre) im.anneau(0, 0, 400, 300, 2, NOIR);
+    if (points) {
+      for (let x = 60; x <= 109; x += 7) im.rect(x, 200, 3, 3, NOIR).rect(x, 235, 3, 3, NOIR);
+      for (let y = 200; y <= 235; y += 7) im.rect(60, y, 3, 3, NOIR).rect(109, y, 3, 3, NOIR);
+      for (let x = 150; x <= 350; x += 7) im.rect(x, 270, 3, 3, NOIR);   // ligne de points ouverte
+      for (let x = 250; x <= 285; x += 7) for (let y = 195; y <= 230; y += 7) im.rect(x, y, 3, 3, NOIR);   // trame
+    }
+    return im;
+  };
+  const passeSur = (im, o) => {
+    const exP = exempleFenetre(im, 200, 143), exF = exempleFenetre(im, 100, 121, { nature: "trait" });
+    const dd = D.reglagesDepuisExemples({ a: [exP], f: [exF] }, { a: "masse", f: "trait" });
+    const cl = [{ id: "a", couleurs: [exP.rgb], tolerance: dd.tolerances.a },
+      { id: "f", nature: "trait", couleurs: [exF.rgb], tolerance: dd.tolerances.f }];
+    return (o.M || D).detecter({ lireBloc: lecteur(im), region: { x: 0, y: 0, w: im.W, h: im.H },
+      limites: { w: im.W, h: im.H }, classes: o.frontSeul ? cl.slice(1) : cl,
+      reglages: Object.assign({ aireMax: dd.tailleMax * dd.tailleMax }, D.reglagesPourTaille(dd.taille), o.r || {}) });
+  };
+  const auBordImg = tr => tr.points.every(p => p.x <= 8 || p.y <= 8 || p.x >= 392 || p.y >= 292);
+  for (const [nom, o] of [["", {}], [" sur petits blocs (128 px, marge 64)", { r: { bloc: 128, marge: 64 } }]]) {
+    const rc = await passeSur(planche(true, false), o);
+    t("cadre de page (liseré de 2 px)" + nom + " : aucun front au bord de l'image, les 2 traits de la galerie " +
+      "entiers, 1 pilier", rc.traits.length === 2 && murs(rc) && rc.masses.length === 1 &&
+      !rc.traits.some(auBordImg), bilanMx(rc));
+  }
+  r = await passeSur(planche(true, false), { frontSeul: true });
+  t("cadre de page, exemple de front seul : aucun front au bord de l'image (galerie et cerne du pilier gardés)",
+    !r.traits.some(auBordImg) && murs(r) && r.traits.length === 3, bilanMx(r));
+  r = await passeSur(planche(true, false), { M: sabote([["if (nc >= CERNE_PART * L) return;", ""]]) });
+  t("contre-épreuve : sans la règle du cadre, le liseré sort en front au bord de l'image",
+    r.traits.some(auBordImg), bilanMx(r));
+  const dansPointilles = b => proche(b, [63, 203, 109, 235], 2);
+  r = await passeSur(planche(false, true), {});
+  t("pilier cerné de pointillés (passe mixte) : sort en pilier, son anneau n'est pas un front, la ligne de points " +
+    "ouverte ne donne rien", r.masses.length === 2 && r.masses.some(m => dansPointilles(boiteDe(m))) &&
+    r.traits.length === 2 && murs(r), bilanMx(r));
+  r = await passeSur(planche(false, true), { frontSeul: true });
+  const anneauPt = r.traits.filter(tr => proche(bornes(tr), [61.5, 201.5, 110.5, 236.5], 2));
+  t("pilier cerné de pointillés, exemple de front seul : un front fermé autour du pilier, rien sur la ligne ouverte",
+    anneauPt.length === 1 && Math.hypot(anneauPt[0].points[0].x - anneauPt[0].points.at(-1).x,
+      anneauPt[0].points[0].y - anneauPt[0].points.at(-1).y) < 0.01 &&
+    !r.traits.some(tr => bornes(tr)[1] >= 265) && !r.traits.some(tr => bornes(tr)[0] >= 245), bilanMx(r));
+  r = await passeSur(planche(false, true), { M: sabote([["_comblerTrous(m, W, H, trouMax, true)",
+    "_comblerTrous(m, W, H, trouMax, false)"]]) });
+  t("contre-épreuve : pointillés non reliés côté masses, le pilier cerné de pointillés ne sort pas (" +
+    r.masses.length + " pilier)", !r.masses.some(m => dansPointilles(boiteDe(m))), bilanMx(r));
+  r = await passeSur(planche(false, true), { frontSeul: true,
+    M: sabote([["_tracerSegments(T, W, H, _anneaux(_pointsDuMasque(T, W, H)), 1);", ""]]) });
+  t("contre-épreuve : pointillés non reliés côté traits, aucun front autour du pilier",
+    !r.traits.some(tr => proche(bornes(tr), [61.5, 201.5, 110.5, 236.5], 2)), bilanMx(r));
 
   // Pilier blanc touché au centre, fenêtre au fond lu GRIS (plan au trait serré) : le seuil tiré de l'écart au fond
   // tombait sous le bruit et la composante n'était qu'un lambeau du pilier.
