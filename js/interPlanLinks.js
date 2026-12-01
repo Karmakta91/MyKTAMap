@@ -1474,7 +1474,7 @@
 
   // NIVEAU d'un point de session changé (editor.js > afficherFormulaire) : le snapshot `level` d'un côté sert à
   // l'arrivée par le portail (bascule sur le niveau du point cible) ; périmé, il ouvrirait l'ancien étage.
-  // 🩸 Un ⏪ ne repasse pas ici : le resync du chargement (_resyncSnapshotsForPlan) rattrape au plan suivant.
+  // Un ⏪ / ⏩ qui rend un autre niveau au point repasse ici (historyManager.js > _liaisonsSuivent).
   function onPointLevelChanged(planId, point) {
     if (!planId || !point) return 0;
     const lvl = Number.isInteger(point.level) ? point.level : 0;
