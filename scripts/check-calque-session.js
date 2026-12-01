@@ -163,6 +163,8 @@ const CALQUE = {
       p.roads.concat(p.zones, p.structures, p.data).every(function (o) { return o._srcCalque === undefined; }));
     t("🧹 export : l'instant du rapatriement `_srcCalqueDepuis` aussi",
       p.roads.concat(p.zones, p.structures, p.data).every(function (o) { return o._srcCalqueDepuis === undefined; }));
+    t("🧹 export : la date de l'objet du fichier `_srcCalqueMaj` aussi",
+      p.roads.concat(p.zones, p.structures, p.data).every(function (o) { return o._srcCalqueMaj === undefined; }));
     t("export : la session n'est pas alteree par l'export",
       m.CS.compterCopie("sig") === 4 && m.CS.estRapatrie("sig") === true);
   }

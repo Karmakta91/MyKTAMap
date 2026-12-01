@@ -320,6 +320,7 @@
     if (!objs.every(function (o) { return o._srcCalque === objs[0]._srcCalque; })) {
       delete neuf._srcCalque;
       delete neuf._srcCalqueDepuis;
+      delete neuf._srcCalqueMaj;
       delete neuf._srcCalqueAjout;
     } else if (!objs.every(function (o) { return o._srcCalqueAjout === objs[0]._srcCalqueAjout; })) {
       delete neuf._srcCalqueAjout;   // copies et ajouts mêlés : traité en copie

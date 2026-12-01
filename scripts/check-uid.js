@@ -337,6 +337,16 @@ t("ktaUid est précaché (sw.js)", /"\.\/js\/ktaUid\.js"/.test(SW));
     KU.setTracesCopie([{ uid: "pt_n_nnnnnn", deletedAt: 3, calque: "c" }, { uid: "x", deletedAt: 1 }, { uid: "pt_v_vvvvvv", deletedAt: 1, calque: "" }]);
     t("setTracesCopie : entrées sans calque ignorées, l'uid quitte les traces ordinaires",
       copies().join() === "pt_n_nnnnnn@c" && traces().length === 0);
+    // Trace redatée pour l'emporter sur une copie intacte reçue : `renvoi` survit à la sauvegarde et à la fusion.
+    KU.tombstoneCopie("pt_n_nnnnnn", "c", 4, 50);
+    const rv = () => JSON.stringify(KU.getTracesCopie().find((x) => x.uid === "pt_n_nnnnnn"));
+    t("tombstoneCopie(…, renvoi) : instant de renvoi exposé (renvoi)", rv() === JSON.stringify({ uid: "pt_n_nnnnnn", deletedAt: 4, calque: "c", renvoi: 50 }));
+    KU.setTracesCopie(KU.getTracesCopie());
+    t("setTracesCopie(getTracesCopie()) : `renvoi` relu (sauvegarde locale)", JSON.parse(rv()).renvoi === 50);
+    KU.remplacerTraces([{ uid: "pt_n_nnnnnn", deletedAt: 6 }]);
+    t("remplacerTraces : `renvoi` gardé, date fusionnée", JSON.parse(rv()).renvoi === 50 && JSON.parse(rv()).deletedAt === 6);
+    KU.tombstoneCopie("pt_n_nnnnnn", "c", 7);
+    t("trace de copie posée sans renvoi : pas de champ `renvoi`", !("renvoi" in JSON.parse(rv())));
     KU.setTracesCopie([{ uid: "pt_w_wwwwww", deletedAt: Date.now() - 91 * 864e5, calque: "c" }]);
     t("purge : une trace de copie de 91 jours part aussi", KU.purge() === 1 && copies().length === 0);
 
