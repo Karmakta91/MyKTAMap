@@ -351,10 +351,13 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   export ; le droit de l'envoyer est celui d'envoyer des objets (« modifier »). Règle complète :
   `session-data.md` §Rapatrier. Garde-fous : `check-extensions.js`, `check-calque-session.js`.
 - **Copie de calque supprimée** : 🔒 trace de COPIE, jamais dans un fichier (même raison : la fusion de calques
-  détruirait l'original). Sortant, `changementsDepuis(ts).tracesCopie = [{ uid, deletedAt }]` (après `ts`), à
-  envoyer au serveur comme des traces (même forme) — ⚠️ jamais dans un fichier écrit par l'extension (fichier de
+  détruirait l'original). Sortant, `changementsDepuis(ts).tracesCopie = [{ uid, deletedAt }]` (après `ts` ; une
+  trace **redatée** pour l'emporter sur une copie intacte reçue y figure tant que son instant de renvoi est après
+  `ts`, même si son `deletedAt` ne l'est pas), à envoyer au serveur comme des traces (même forme) — ⚠️ jamais dans un fichier écrit par l'extension (fichier de
   secours compris). Entrant, rien de nouveau : une trace de `lot.tombstones` qui vise une copie marquée d'ici ou
-  un objet d'un fichier de calque du plan est rangée en trace de copie par l'app. Elle tombe à la restitution du
+  un objet d'un fichier de calque du plan est rangée en trace de copie par l'app ; valable, elle l'emporte sur une
+  copie jamais retouchée même plus récente (copies concurrentes de deux appareils hors ligne), et des traces qui
+  vident tout un calque le font passer en modification vide sur un appareil qui ne l'avait pas. Elle tombe à la restitution du
   calque ; ses uids rejoignent alors la note `uids` de la restitution. Sans extension : clé présente, liste
   locale seulement. Règle : `session-data.md` §Restitution partagée. Garde-fous : `check-extensions.js`,
   `check-calque-session.js`, `check-uid.js`.
