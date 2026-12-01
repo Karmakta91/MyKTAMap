@@ -261,6 +261,21 @@
     a.forEach(function(o, uid) { if (!b.has(uid)) _tracer(o, uid, ctx); });
   }
 
+  // Après undo / redo : la liaison d'un portail suit le niveau RENDU à son point (lot de niveau, fiche), comme au
+  // geste lui-même (InterPlanLinks.onPointLevelChanged : réécrite et annoncée) — sinon l'arrivée par le portail
+  // ouvrirait l'étage annulé jusqu'au rechargement du plan. Seuls les points de session portent une liaison.
+  function _liaisonsSuivent(avantRetour) {
+    const IPL = window.InterPlanLinks, planId = window._currentLoadedPlanId;
+    if (!avantRetour || !Array.isArray(avantRetour.editorPoints) || !planId
+        || !IPL || typeof IPL.onPointLevelChanged !== "function" || typeof window.getEditorPoints !== "function") return;
+    const niv = function(o) { return Number.isInteger(o.level) ? o.level : 0; };
+    const avant = new Map();
+    avantRetour.editorPoints.forEach(function(o) { if (o && o.uid) avant.set(o.uid, niv(o)); });
+    (window.getEditorPoints() || []).forEach(function(o) {
+      if (o && o.uid && avant.has(o.uid) && avant.get(o.uid) !== niv(o)) IPL.onPointLevelChanged(planId, o);
+    });
+  }
+
   // ── Record / undo / redo ──────────
   // record(label, beforeState?, category?)
   //   beforeState : instantané AVANT la mutation ; omis → état COURANT (record() appelé après la mutation).
@@ -324,6 +339,7 @@
     const currentState = _captureState(entry.category);
     _applyState(entry.snapshot);
     try { _tracerRetour(currentState); } catch(e) { console.warn("[HistoryManager] traces (undo) :", e); }
+    try { _liaisonsSuivent(currentState); } catch(e) { console.warn("[HistoryManager] liaisons (undo) :", e); }
     // État COURANT poussé sur redo avec le même label et la même catégorie (« ↩ Annulé : <label> »).
     redoStack.push({ label: entry.label, category: entry.category, snapshot: currentState, ts: Date.now() });
     if (redoStack.length > MAX_HISTORY) redoStack.shift();
@@ -341,6 +357,7 @@
     const currentState = _captureState(entry.category);
     _applyState(entry.snapshot);
     try { _tracerRetour(currentState); } catch(e) { console.warn("[HistoryManager] traces (redo) :", e); }
+    try { _liaisonsSuivent(currentState); } catch(e) { console.warn("[HistoryManager] liaisons (redo) :", e); }
     undoStack.push({ label: entry.label, category: entry.category, snapshot: currentState, ts: Date.now() });
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     _showToast(_t("history.redone") + entry.label);

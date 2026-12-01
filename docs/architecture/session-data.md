@@ -1878,7 +1878,8 @@ nCalque, nJonctions, { familles? })` ouvre `ktaConfirm` : la liste de la fiche (
 sélectionné), une case par famille, le bouton compte les objets dont le niveau change (0 = désactivé). Jonctions (tracé
 `jonction`, POI jonction) **jamais** dans le lot : écartées par `preparer` et par `dansZone` (rendues à part,
 `jonctions`), comptées dans la fenêtre avec les objets de calque. Portails gardés dans le lot
-(`preparer(items, true)`) : leur liaison suit par `InterPlanLinks.onPointLevelChanged`. `niveauLot({ famille: [obj] },
+(`preparer(items, true)`) : leur liaison suit par `InterPlanLinks.onPointLevelChanged`, y compris au ⏪ / ⏩
+(`historyManager.js > _liaisonsSuivent` : tout point dont le niveau rendu change repasse par la liaison). `niveauLot({ famille: [obj] },
 niveau)` : 🔒 lecture seule refusée ; **un** instantané, mutation **en place** par `KtaConvertir.poserNiveau` (règle
 unique de la fiche et du Tableur : zone sur plusieurs niveaux, seul son niveau d'origine est remplacé ; `KtaUid.touch`,
 donc la synchro voit partir), objet déjà au niveau sauté, une écriture par famille touchée, `RoadGraph.invalidate`,
