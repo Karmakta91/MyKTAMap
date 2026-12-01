@@ -483,6 +483,13 @@
   //   Un tronçon s'arrête où l'épaisseur s'écarte de plus de BANDE_RUPTURE de sa moyenne courante (entrée dans un
   //   pilier) ; on n'efface jamais au-delà, le pilier n'est pas entamé.
   const BANDE_ECART = 0.2, BANDE_LONGUEUR = 4, BANDE_RUPTURE = 0.3, BANDE_LIBRE = 20, BANDE_COU = 0.4;
+  const BANDE_SENS = Math.SQRT1_2;   // cos 45°
+  // Le pixel j est-il, vu du pixel i (cadre de largeur W), dans la direction (ux, uy) à BANDE_SENS près ?
+  function _dansLeSens(i, j, W, ux, uy) {
+    const vx = (j % W) - (i % W), vy = Math.floor(j / W) - Math.floor(i / W);
+    const n = Math.hypot(vx, vy) * Math.hypot(ux, uy);
+    return n > 0 && (vx * ux + vy * uy) >= BANDE_SENS * n;
+  }
   function _distance(m, W, H) {   // chanfrein 3-4 (unités : 3 par pixel), 0 hors masse
     const d = new Int32Array(W * H);
     for (let i = 0; i < W * H; i++) d[i] = m[i] ? 1e6 : 0;
@@ -522,7 +529,8 @@
         if (qy < H - 1 && m[q + W] && !vu[q + W]) { vu[q + W] = 1; px.push(q + W); }
       }
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1, L = Math.max(bw, bh), aire = px.length;
-      if (!(L > 3 * (aire / L) || aire < 0.5 * bw * bh)) continue;   // pilier compact : rien à chercher
+      // pilier compact et sans étranglement : rien à chercher
+      if (!(L > 3 * (aire / L) || aire < 0.5 * bw * bh) && !_etranglee(px, W, x0, y0, bw, bh)) continue;
       // cadre de la composante, 1 px de marge
       const cw = bw + 2, chh = bh + 2, c = new Uint8Array(cw * chh);
       px.forEach(function (q) { const qx = q % W, qy = (q - qx) / W; c[(qy - y0 + 1) * cw + (qx - x0 + 1)] = 1; });
@@ -530,6 +538,28 @@
       px.forEach(function (q) { const qx = q % W, qy = (q - qx) / W; m[q] = c[(qy - y0 + 1) * cw + (qx - x0 + 1)]; });
     }
     return retires;
+  }
+  // Étranglement d'une composante (pixels `px` du bloc de largeur W, boîte x0, y0, bw × bh) : une rangée ou une
+  // colonne la coupe en plusieurs morceaux (deux piliers parallèles reliés par une bande, un U). Mesure : somme des
+  // étendues (premier → dernier pixel) des rangées, puis des colonnes, rapportée à l'aire ; 1 pour un rectangle, un
+  // L, un disque, un polygone convexe.
+  // 🩸 Compacte au sens de sa boîte (pas allongée, aire ≥ moitié de la boîte), une telle composante était sautée : la
+  //   bande qui relie les deux piliers n'était jamais examinée, piliers soudés.
+  const ETRANGLEMENT = 1.15;
+  function _etranglee(px, W, x0, y0, bw, bh) {
+    const rMin = new Int32Array(bh).fill(bw), rMax = new Int32Array(bh).fill(-1);
+    const cMin = new Int32Array(bw).fill(bh), cMax = new Int32Array(bw).fill(-1);
+    for (let k = 0; k < px.length; k++) {
+      const q = px[k], qx = q % W, x = qx - x0, y = (q - qx) / W - y0;
+      if (x < rMin[y]) rMin[y] = x;
+      if (x > rMax[y]) rMax[y] = x;
+      if (y < cMin[x]) cMin[x] = y;
+      if (y > cMax[x]) cMax[x] = y;
+    }
+    let sr = 0, sc = 0;
+    for (let y = 0; y < bh; y++) if (rMax[y] >= 0) sr += rMax[y] - rMin[y] + 1;
+    for (let x = 0; x < bw; x++) if (cMax[x] >= 0) sc += cMax[x] - cMin[x] + 1;
+    return Math.max(sr, sc) > ETRANGLEMENT * px.length;
   }
   // Une composante dans son cadre (W × H), placé en (ox, oy) dans un bloc Wb × Hb.
   function _bandesCadre(m, W, H, ox, oy, Wb, Hb) {
@@ -565,8 +595,13 @@
     // parcours ne s'étend plus que dans la masse : il ne va pas chercher plus loin une masse plus épaisse.
     // → { ancre, masse (0 : ancré au bord seulement), traverse }. Rien trouvé = bout libre.
     // traverse : une autre sortie fine quitte la masse et file sur 2 épaisseurs, ou touche une autre masse ou le
-    //   bord : la bande continue de l'autre côté. Les ergots d'une masse (coins, bosses) s'éteignent avant.
-    const auDela = function (i, seuil, moy) {
+    //   bord, DANS LA DIRECTION du tronçon (ux, uy : vers l'extérieur du bout i) : la bande continue de l'autre côté.
+    //   Les ergots d'une masse (coins, bosses) s'éteignent avant.
+    // ⚠️ contrat (décision produit) : une sortie qui part à plus de 45° de la direction du tronçon (BANDE_SENS, mesuré
+    //   du bout i au dernier point du parcours de la sortie) est un autre cou de la masse, pas la suite de la bande : une chaîne
+    //   coudée de masses reliées par des cous épais reste une seule masse, intacte. 🩸 Une chaîne ALIGNÉE est, vue
+    //   d'une masse, une bande qui la traverse : ses cous sont effacés (limite connue, plans-loader.md).
+    const auDela = function (i, seuil, moy, ux, uy) {
       tour++;
       let ancre = auBord(i, bordDe(i)), masse = 0;
       file.length = 0;
@@ -600,7 +635,7 @@
             file.push(v);
           });
         }
-        traverse = autre || file.length >= 2 * moy;
+        traverse = (autre || file.length >= 2 * moy) && _dansLeSens(i, file[file.length - 1], W, ux, uy);
       }
       return { ancre: ancre, masse: masse, traverse: traverse };
     };
@@ -619,7 +654,9 @@
       if (!(moy > 0 && ecart <= BANDE_ECART * moy && L + rendu > BANDE_LONGUEUR * moy)) return;
       tourPris++;
       for (let j = a; j < b; j++) pris[ch[j]] = tourPris;
-      const seuil = (1 + BANDE_RUPTURE) * moy, g = auDela(ch[a], seuil, moy), d = auDela(ch[b - 1], seuil, moy);
+      const ux = (ch[b - 1] % W) - (ch[a] % W), uy = Math.floor(ch[b - 1] / W) - Math.floor(ch[a] / W);
+      const seuil = (1 + BANDE_RUPTURE) * moy, g = auDela(ch[a], seuil, moy, -ux, -uy);
+      const d = auDela(ch[b - 1], seuil, moy, ux, uy);
       if (!(g.ancre && d.ancre) && L <= BANDE_LIBRE * moy) return;   // bout libre : pilier allongé, pointe
       if (g.masse && d.masse && !g.traverse && !d.traverse && moy > BANDE_COU * Math.min(g.masse, d.masse)) return;
       for (let j = a; j < b; j++) effacer(ch[j]);
