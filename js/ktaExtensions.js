@@ -1106,6 +1106,8 @@
   // restitutions de calque faites ici après ts ([{ calque, avant, uids }], CalqueSession.restitutionsDepuis).
   // ⚠️ Une restitution n'est PAS une trace : l'extension ne doit jamais la changer en suppression des uids.
   // `tracesCopie` ([{ uid, deletedAt }]) : suppressions de COPIES de calque, à envoyer comme des traces (même forme).
+  // ⚠️ Une trace REDATÉE (copie intacte écartée à la réception) y figure tant que son instant de renvoi est après `ts`,
+  // même si son `deletedAt` (date de la copie écartée) ne l'est pas.
   // 🔒 Jamais dans un fichier (fichier de secours compris) : une trace sur l'uid d'une copie, passée par la fusion de
   // calques, détruirait l'objet du calque (KtaUid, traces de copie).
   // `planId` (facultatif) : plan du registre que l'appelant croit ouvert.
@@ -1124,7 +1126,7 @@
       structures:   f(window.getStructures && window.getStructures()),
       tombstones:   (window.KtaUid ? window.KtaUid.getTombstones() : []).filter(function (t) { return t.deletedAt > seuil; }),
       tracesCopie:  (window.KtaUid && typeof window.KtaUid.getTracesCopie === "function" ? window.KtaUid.getTracesCopie() : [])
-                      .filter(function (t) { return t.deletedAt > seuil; })
+                      .filter(function (t) { return t.deletedAt > seuil || (typeof t.renvoi === "number" && t.renvoi > seuil); })
                       .map(function (t) { return { uid: t.uid, deletedAt: t.deletedAt }; }),
       restitutions: (window.CalqueSession && typeof window.CalqueSession.restitutionsDepuis === "function")
                       ? window.CalqueSession.restitutionsDepuis(seuil) : []
@@ -1606,9 +1608,17 @@
     local.tombstones.concat(distant.tombstones).forEach(function (t) {
       if (t && typeof t.uid === "string" && typeof t.deletedAt === "number") traces.set(t.uid, Math.max(traces.get(t.uid) || 0, t.deletedAt));
     });
+    // Copie de calque jamais retouchée visée par une trace de copie (CalqueSession.trancherCopiesIntactes) : retirée, sa
+    // trace redatée à la date de la copie et renvoyée (le serveur garde la plus récente des deux).
+    const tranchees = (CSx && typeof CSx.trancherCopiesIntactes === "function") ? CSx.trancherCopiesIntactes(r, traces) : [];
+    tranchees.forEach(function (x) { traces.set(x.uid, Math.max(x.deletedAt, x.updatedAt)); });
     const fusionnees = Array.from(traces, function (e) { return { uid: e[0], deletedAt: e[1] }; });
     if (typeof window.KtaUid.remplacerTraces === "function") window.KtaUid.remplacerTraces(fusionnees, calqueDe);
     else window.KtaUid.setTombstones(fusionnees);
+    if (tranchees.length && typeof window.KtaUid.tombstoneCopie === "function") {
+      const renvoi = Date.now();
+      tranchees.forEach(function (x) { window.KtaUid.tombstoneCopie(x.uid, x.calque, Math.max(x.deletedAt, x.updatedAt), renvoi); });
+    }
     // L'objet EN COURS de dessin est retrouvé par son uid après réécriture (sinon le clic suivant en démarre
     // un nouveau).
     const enCours = function (getter) { const o = typeof window[getter] === "function" ? window[getter]() : null; return o && o.uid ? o.uid : null; };
@@ -1663,12 +1673,17 @@
     if (recalerCalques || (rest && rest.change)) {
       try { CS.resynchroniser(); } catch (e) { console.warn("[Extensions] calques en modification :", e); }
     }
+    // Traces reçues : un calque jamais passé en modification ici peut avoir été vidé ailleurs (relecture asynchrone
+    // de son fichier, CalqueSession.verifierCalquesVides).
+    if (distant.tombstones.length && cle && typeof CS.verifierCalquesVides === "function") {
+      try { CS.verifierCalquesVides(); } catch (e) { console.warn("[Extensions] calques vidés ailleurs :", e); }
+    }
     if (!rien && window.SessionPersist && typeof window.SessionPersist.save === "function") window.SessionPersist.save({ force: true });
     // Le plan ouvert a changé : les statistiques (cache par plan du profil) se recalculent.
     if (!rien) {
       try { window.dispatchEvent(new CustomEvent("mktm:changements-appliques")); } catch (e) { /* rien */ }
     }
-    return { fusionnes: r.fusionnes, supprimes: r.supprimes,
+    return { fusionnes: r.fusionnes, supprimes: r.supprimes + tranchees.length,
       calques: { retires: rest ? rest.retires : 0, gardes: rest ? rest.gardes : 0 } };
   }
 

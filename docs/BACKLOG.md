@@ -92,16 +92,6 @@
   `qui: Claude · action: une fonction commune (Blob, download, partage iOS) et y passer les exports
   · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
   · id: telechargement-commun-ios`
-- **Calque : copie jamais retouchée contre trace de copie** — deux appareils hors ligne qui passent le même calque
-  en modification gardent des copies concurrentes (le plus récent gagne). Règle à la réception, cf
-  `docs/architecture/session-data.md` (limites de « Repasser en modification »).
-  `qui: Claude · action: marquer la date de l'objet du fichier sur chaque copie, la trace l'emporte sur une copie
-  intacte · fini: scénario deux appareils hors ligne vert · depuis: 08/11/2026 · taille: M
-  · id: calque-copie-contre-trace`
-- **Calque d'origine sur un appareil neuf** — toutes les copies supprimées ailleurs : il ne reçoit que des traces,
-  voit le calque d'origine tant qu'il n'a pas cliqué « Modifier » (qui donne alors un calque vide).
-  `qui: Claude · action: masquer le calque si des traces de copie le vident (vérification asynchrone du fichier)
-  · fini: appareil neuf sans calque fantôme · depuis: 08/11/2026 · taille: S · id: calque-origine-appareil-neuf`
 - **⏪ du niveau en lot et liaisons des portails** — le niveau en lot fait suivre la liaison d'un portail
   (`InterPlanLinks.onPointLevelChanged`), mais ⏪ ne la remet pas à l'ancien niveau (point remis, liaison non).
   `qui: Claude · action: inclure les instantanés de liaison dans l'entrée d'historique du lot · fini: ⏪ remet point

@@ -2017,8 +2017,9 @@ Sur un plan ☁️, le calque rapatrié par un compte est vu « en modification 
 | Trace de copie | Où | Pourquoi |
 |---|---|---|
 | Posée | `historyManager.js > _tracer` : objet marqué `_srcCalque`, ou objet sans marque dont l'uid est celui d'un objet chargé d'un fichier de calque du plan (`CalqueSession.calqueDesTraces`) | toute suppression passe par `record` (gomme, clic, sélection, Tableur) ; ⏪ la retire |
-| Envoyée | `changementsDepuis(ts).tracesCopie` (`[{ uid, deletedAt }]`, envoyée comme une trace) | le serveur la garde comme une trace ; les autres appareils retirent leur copie |
+| Envoyée | `changementsDepuis(ts).tracesCopie` (`[{ uid, deletedAt }]`, envoyée comme une trace) : celles datées après `ts`, et celles **redatées** dont l'instant de renvoi (`renvoi`) est après `ts` | le serveur la garde comme une trace ; les autres appareils retirent leur copie |
 | Reçue | `appliquerChangements` : une trace dont l'uid est une copie marquée d'ici ou un objet d'un fichier de calque (index lu avant la fusion) est rangée en trace de copie (`KtaUid.remplacerTraces`) | une trace reçue ne dit pas ce qu'elle vise |
+| Gagne sur une copie intacte | `CalqueSession.trancherCopiesIntactes`, à chaque réception (§ Copies concurrentes) | une copie jamais retouchée ne vaut que l'objet du fichier |
 | Gardée | sauvegarde LOCALE de la session (`tracesCopie`) | elle tient au redémarrage |
 | **Jamais** | `getTombstones()` (lu par l'export de session, le fichier « non envoyé » de l'extension, l'import), `exporterCalque`, l'export du profil (`profileExportImport.js` la retire) | fusion de calques = original détruit |
 | Tombe | `restituer(id)` (ses uids rejoignent la note `uids`, pour un serveur qui ne lit pas l'objet chiffré), `appliquerRestitutions` (calque restitué à T, trace ≤ T), « Effacer la session », nouveau rapatriement seulement si elle est **caduque** (antérieure à l'objet du fichier, ou à une restitution connue du calque) | l'objet du fichier revient |
@@ -2036,13 +2037,46 @@ gagne »). Règle (décision produit) :
 | Tous les objets visés par une trace | calque en modification **vide**, comme chez celui qui les a supprimés |
 | Après une restitution (locale ou reçue) | les traces sont tombées : tout revient, suppressions comprises (inchangé) |
 
-Plan local ou extension sans la prise : pas de relecture, le reste s'applique (100 % local). Limites : sur un plan
-d'extension hors ligne, « Recopier » quand même peut faire revenir des objets supprimés ailleurs dont la trace
-n'est pas encore arrivée ici (la question le dit) ; deux appareils qui passent le
-calque en modification au même instant, chacun avant d'avoir reçu les suppressions de l'autre (les deux hors ligne),
-peuvent encore créer des copies concurrentes — la règle du plus récent s'applique alors à elles. Un appareil qui n'a
-jamais eu de copie voit le calque d'origine tant qu'il ne l'a pas passé en modification, même si toutes ses copies ont
-été supprimées ailleurs. Garde-fou : `check-calque-session.js` §4 quinquies.
+Plan local ou extension sans la prise : pas de relecture, le reste s'applique (100 % local). Limite : sur un plan
+d'extension hors ligne, « Recopier » quand même recrée les objets supprimés ailleurs dont la trace n'est pas encore
+arrivée ici (la question le dit) ; ce sont alors des copies intactes, que la trace retire à son arrivée (§ Copies
+concurrentes). Garde-fou : `check-calque-session.js` §4 quinquies.
+
+**Copies concurrentes** (deux appareils hors ligne passent le même calque en modification, chacun avant d'avoir reçu
+les suppressions de l'autre). Chacun date ses copies de **son** rapatriement : sans règle, une suppression faite sur
+l'un perdait contre la copie jamais retouchée de l'autre, rapatriée après (« le plus récent gagne », au serveur comme
+sur l'appareil), et l'objet revenait chez tous. Chaque copie porte donc la date de l'objet du fichier
+(`_srcCalqueMaj`, 0 s'il n'en a pas) à côté de `_srcCalqueDepuis` ; une copie est **intacte** tant que son
+`updatedAt` vaut `_srcCalqueDepuis` (aucune retouche ; un ajout intégré ne l'est jamais). À chaque réception
+(`ktaExtensions.js > appliquerChangements`, après la fusion) :
+
+| Copie (reçue ou d'ici) visée par une trace de copie | Sort |
+|---|---|
+| intacte, trace valable (`deletedAt` ≥ `_srcCalqueMaj` et > dernière restitution connue du calque) | **retirée**, même plus récente que la trace ; la trace est **redatée** à la date de la copie et marquée à renvoyer (`KtaUid.tombstoneCopie(uid, calque, date, renvoi)`) |
+| intacte, trace caduque (antérieure à l'objet du fichier, ou à une restitution) | gardée (règle commune) |
+| retouchée | règle commune : la plus récente des deux gagne (une retouche après la suppression la défait) |
+| sans `_srcCalqueMaj` (rapatriée avant cette règle) | règle commune |
+
+Pourquoi redater : le serveur de l'extension garde la version la plus récente ; une copie intacte arrivée après la
+trace l'y a remplacée, et les autres appareils la recevraient encore. Redatée à la date de la copie, pas à
+maintenant (une retouche faite ailleurs après cette copie doit encore gagner), la trace peut tomber sous le curseur
+d'envoi de l'extension : `changementsDepuis(ts)` la rend tant que son instant de renvoi est après `ts`. Un appareil
+qui reçoit la trace avant d'envoyer sa copie intacte la retire sans l'envoyer. Limite : horloges des appareils
+(comme toute la synchro).
+
+**Calque vidé ailleurs, appareil neuf.** Toutes les copies d'un calque supprimées sur d'autres appareils : un appareil
+qui ne l'a jamais passé en modification ne reçoit que leurs traces, aucune copie marquée (`resynchroniser` n'en déduit
+rien). `CalqueSession.verifierCalquesVides()` relit alors le fichier du calque (asynchrone) : si **chacun** de ses
+objets est visé par une trace de copie valable (même règle que la recopie), le calque passe **en modification vide**,
+comme chez ceux qui l'ont vidé (original masqué, aucune copie créée, rien à envoyer). Un objet du fichier sans uid ou
+sans trace : rien ne change. Le fichier est lu une fois par plan ouvert (index uid → date). 🔒 À l'ouverture du plan,
+la synchro peut livrer ces traces avant que les calques ne soient chargés sur la carte : rangées alors en traces
+**ordinaires** (lues par les exports, donc dangereuses à une fusion de calques), elles sont rangées en traces de copie
+par cette relecture dès qu'elles visent, valables, un objet du fichier. Appelée à l'arrivée de traces
+(`appliquerChangements`) et en fin de restauration (`appliquerVerrous`) ; plan changé ou calque passé en modification
+pendant la lecture : rien n'est décidé. Limite :
+un fichier de calque sans uid ne peut pas être vérifié, le calque d'origine reste affiché. Garde-fou :
+`check-extensions.js` § 6 ter sexies (deux appareils et un appareil neuf face à un modèle du serveur).
 
 Les deux listes de `KtaUid` sont disjointes : un uid tracé comme copie le reste (`tombstone`, `setTombstones` ne l'en sortent pas). Le Tableur et l'import « Ajouter » sur plan partagé la lisent pour ne pas ressusciter la copie. Plan local (sans serveur) : même trace, sans risque (jamais dans un fichier), utile au Tableur et à l'import. Limite : sur un appareil qui n'a jamais eu la copie et dont le fichier de calque ne porte pas l'uid (fichier sans uid, ou ajout intégré jamais exporté), une trace reçue est rangée en trace ordinaire — elle ne vise alors aucun objet de fichier connu.
 
@@ -2122,7 +2156,7 @@ sont restitués et les objets dessinés à la main versés dans le plan quittent
                     "aEnvoyer": { "sig": { "avant": 1760000000000, "uids": ["rd_…"] } } }
 ```
 
-Les **objets** vivent déjà dans `roads`/`zones`/`structures`/`editorPoints`, marqués `_srcCalque` (et `_srcCalqueDepuis`, instant du rapatriement ; `_srcCalqueAjout` sur un ajout intégré). `restitutions` / `aEnvoyer` n'existent que sur un plan d'extension (§Restitution partagée) ; chaque clé est omise vide, `null` si tout l'est → **zéro octet** pour qui ne s'en sert pas. Les traces de copie vivent à côté, dans la clé `tracesCopie` de la sauvegarde (`[{ uid, deletedAt, calque }]`, tenue par `KtaUid`).
+Les **objets** vivent déjà dans `roads`/`zones`/`structures`/`editorPoints`, marqués `_srcCalque` (et `_srcCalqueDepuis`, instant du rapatriement ; `_srcCalqueMaj`, date de l'objet du fichier copié ; `_srcCalqueAjout` sur un ajout intégré). `restitutions` / `aEnvoyer` n'existent que sur un plan d'extension (§Restitution partagée) ; chaque clé est omise vide, `null` si tout l'est → **zéro octet** pour qui ne s'en sert pas. Les traces de copie vivent à côté, dans la clé `tracesCopie` de la sauvegarde (`[{ uid, deletedAt, calque, renvoi? }]`, tenue par `KtaUid` ; `renvoi` = instant où une trace a été redatée, § Copies concurrentes).
 
 **Garde-fou** : `scripts/check-calque-session.js` (pré-commit bloquant) — le vrai module chargé dans un `vm` (avec le vrai `historyManager.js` pour l'intégration d'ajouts et son annulation), câblage de l'import de session et de la fenêtre d'ajouts compris. Il tient aussi le contrat de `convertirObjet.js` envers les points : jamais convertis, et appliqués par le Tableur seulement par l'accès que l'appelant fournit (`appliquerTableau`, `opts.acces`), en place (`_srcCalque` survit).
 
