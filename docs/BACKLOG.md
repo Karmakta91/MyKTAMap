@@ -51,14 +51,8 @@
 - **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
   intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
   appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
-  `qui: Claude · action: topo, lot commun avec detection-cadre-pointilles · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
+  `qui: Claude · action: topo · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
   · id: detection-contour-milieu-trait`
-
-- **Détection : cadre de page et pointillés** — « Tout le plan » prend le cadre de la page et l'habillage (un front
-  fait le tour de l'image, mur en 3D) ; un pilier cerné de pointillés ne sort ni en pilier ni en front. Cas
-  fictifs : liseré noir de 2 px autour de l'image ; carrés de 3 × 3 px tous les 7 px autour d'un pilier.
-  `qui: Claude · action: topo, lot commun avec detection-contour-milieu-trait · fini: cadre écarté, pointillés fermés, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-cadre-pointilles`
 
 - **Sol abaissé qui débouche sur le niveau du dessous** — décidé 14/11 (après le lot 4 de la masse au sol) : en 3D, le
   plafond de la galerie du dessous s'ouvre et l'on descend à pied (comme la pente) ; itinéraire seulement par tracé
@@ -138,17 +132,6 @@
   du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
-- **Détection : chaîne de masses reliées par deux cous épais** — trois masses reliées par deux cous gardés (épais)
-  sont lues comme un pilier traversé par une bande : 4 morceaux, la masse du milieu rongée. Forme rare sur carrière.
-  🔬 reproduit en scène de test le 27/11/2026 (`js/ktaDetection.js > _bandesCadre`), demande un critère de direction.
-  `qui: Claude · action: juger un cou par la direction de la bande, pas par le seul rapport d'épaisseur
-  · fini: scène trois masses dans check-detection.js, 3 morceaux intacts · depuis: 27/11/2026 · taille: S
-  · id: detection-chaine-masses`
-- **Détection : deux piliers parallèles reliés par une bande restent soudés** — le pré-filtre « pilier compact »
-  saute toute la composante, la bande n'est jamais examinée. 🔬 cause probable, vue en scène de test le 27/11/2026.
-  `qui: Claude · action: limiter le pré-filtre pilier compact aux composantes sans étranglement
-  · fini: scène deux piliers parallèles dans check-detection.js, 2 morceaux · depuis: 27/11/2026 · taille: S
-  · id: detection-pilier-compact-soude`
 - **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
   l'annulation ou un pilier mal détecté d'un seul tenant.
   `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable

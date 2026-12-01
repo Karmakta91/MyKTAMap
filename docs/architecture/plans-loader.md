@@ -989,17 +989,37 @@ les galeries → tracés » plus bas.
   couché à 90 % au moins (`CERNE_PART`) dans le halo d'une masse GARDÉE (dilatée de `ecartMasse` + `TRAIT_FIN` + 1 px)
   est écarté. Les fronts varient donc avec les curseurs de taille, mais seulement par ces contours : un pilier écarté
   rend son cerne aux fronts ; les traits loin des piliers ne bougent pas.
+  ⚠️ (décision produit) **Le cadre de la page n'est pas un front** (il faisait un mur tout autour du plan en 3D) : un
+  chemin couché à 90 % au moins à moins de `CADRE_BORD` (6 px du plan, 3 px de bloc au moins) d'un côté du bloc qui
+  est le bord du plan est écarté (`_traitsBloc`, côtés connus par `bords`). 🩸 Un cadre en retrait du bord (marge de
+  page) et l'habillage (cartouche, légende encadrée) restent des fronts, à retirer dans l'aperçu.
+- ⚠️ **Pointillés** (décision produit) : un pilier cerné de points (carrés ou ronds pleins, réguliers) ne sortait ni
+  en pilier (chaque point, trou compact de la masse claire, était comblé : le pilier se fondait au fond) ni en front
+  (chaque point, bout de trait trop court, était du bruit). Les points d'un anneau FERMÉ sont reliés (`_anneaux`) :
+  côté masses dans `_comblerTrous` (option `relier`, détection seulement ; les points sont ses trous, sans parcours de
+  plus), l'anneau est tracé dans le masque et ses points ne sont pas comblés ; côté traits, avant la fermeture
+  (`_pointsDuMasque`). Point = composante pleine (≥ moitié de sa boîte), presque carrée, ≤ `PT_COTE` 10 px de bloc ;
+  liens vers les 2 plus proches (≤ 3 × son côté + 2 px et ≤ 2 × le plus proche), mutuels, de tailles comparables ;
+  anneau = chaque point à 2 liens, ≥ `PT_MIN` 6 points, liens réguliers (≤ 2,5 × le plus court). Une ligne de points
+  OUVERTE (limite, galerie en projection, texte) et une trame (point qui a plus de 2 voisins à 1,15 × son 2e : grille)
+  ne deviennent rien. Garde-fou : pilier cerné de carrés de 3 px tous les 7, sorti en pilier (passe mixte, son anneau
+  n'est pas un front) ou en front fermé (exemple de front seul). Essais hors garde-fou : pas de 6 à 12 px, points de
+  2 à 4 px, coins irréguliers, à pleine et à mi-résolution ; seule exception, points de 3 px tous les 7 à
+  mi-résolution (lus sur 1 à 2 px) : l'anneau ne se ferme pas côté masses et sort en front fermé.
 - **Limites connues** : piliers collés fusionnés (retouche dans l'aperçu) ; petit contour creux (intérieur ≤
   `trouMax`) pris pour une masse ; un contour creux de la couleur d'un front sort comme un front fermé ; case
   « Retirer les bandes » cochée : un cou étroit (sous `BANDE_COU` de ses masses) est effacé par disques, avec des
   morsures rondes là où son tronçon entrait dans les masses (cou de 60 px entre masses de 200 : un quart de chaque
-  masse) ; une chaîne de trois masses reliées par deux cous épais est prise pour un pilier traversé par une bande :
-  cous effacés, masse du milieu rongée (garde-fou : 4 morceaux) ; une bande d'impasse (un bout libre, sous 20 × son épaisseur) reste une masse ; deux grands piliers parallèles reliés par
-  une bande forment une composante compacte que le filtre saute (bande gardée, piliers soudés).
+  masse) ; une chaîne ALIGNÉE de masses reliées par des cous épais est, vue de la masse du milieu, une bande qui la
+  traverse : cous effacés, masse du milieu rongée (3 masses de 200 px, cous de 100 : 4 morceaux ; une chaîne coudée
+  reste entière, ci-dessous) ; une bande d'impasse (un bout libre, sous 20 × son épaisseur) reste une masse.
 - ⚠️ **Bandes** (décision produit) : une bande de galerie (ou un mur levé en trait) de la couleur des piliers, plus
   épaisse que l'ouverture, se soudait aux piliers qu'elle touche. Après l'ouverture, `_retirerBandes` examine les
-  composantes ALLONGÉES ou PEU REMPLIES (les piliers compacts sont sautés : sur tout le bloc, le coût montait jusqu'à
-  +146 %), chacune dans son cadre : distance au bord (chanfrein 3-4), squelette, branches découpées en TRONÇONS où
+  composantes ALLONGÉES, PEU REMPLIES ou ÉTRANGLÉES (`_etranglee` : la somme des étendues des rangées, ou des
+  colonnes, dépasse 1,15 × l'aire, `ETRANGLEMENT` — deux piliers parallèles reliés par une bande, un U ; 1 pour un
+  rectangle, un L, un disque). Les piliers compacts sont sautés (sur tout le bloc, le coût montait jusqu'à +146 % ; le
+  test d'étranglement n'ajoute rien de mesurable, plan fabriqué de 3 000 × 3 000 px, 2 401 piliers). Chacune dans son
+  cadre : distance au bord (chanfrein 3-4), squelette, branches découpées en TRONÇONS où
   l'épaisseur reste à 30 % de sa moyenne courante (une bande qui traverse un pilier donne une seule branche).
   Un tronçon d'écart-type < 20 % de sa moyenne et plus long que 4 × son épaisseur est un CANDIDAT (un bout qui
   entre dans un pilier ou sort par le bord du bloc rend une épaisseur à la longueur : la transition est hors du
@@ -1009,8 +1029,11 @@ les galeries → tracés » plus bas.
   mi-résolution), sauf au-delà de 20 × son épaisseur (`BANDE_LIBRE` : mur isolé levé en trait, 43 × dans le
   garde-fou). Entre deux masses, un **cou** reste si son épaisseur moyenne dépasse 0,4 × celle de la plus fine des
   deux (`BANDE_COU`) et que la bande ne ressort d'aucune des deux : une autre sortie fine qui file sur 2 épaisseurs,
-  ou touche une autre masse ou le bord, fait d'elle une bande qui traverse (scène bleue : des bandes de 9 px y sont
-  à 0,64 de piliers de 14 px). Seuil mesuré sur le garde-fou : cou de 60 px entre masses de 200 à 0,32 (effacé),
+  ou touche une autre masse ou le bord, **dans la direction du tronçon** (à 45° près, `BANDE_SENS`, du bout du tronçon
+  au dernier point du parcours de la sortie, `_dansLeSens`), fait d'elle une bande qui traverse (scène bleue : des
+  bandes de 9 px y sont à 0,64 de piliers de 14 px). Une sortie qui part de côté est un autre cou : trois masses de
+  200 px reliées en coude par deux cous de 100 restent une masse entière (avant : 4 morceaux, masse du milieu
+  rongée). Seuil mesuré sur le garde-fou : cou de 60 px entre masses de 200 à 0,32 (effacé),
   80 px à 0,42 (gardé) ; bande entre deux piliers de 100 px séparée jusqu'à 36 px, soudée dès 44 px. 🩸 Plus bas,
   une bande épaisse entre deux piliers les soude ; plus haut, des cous sont effacés et mordus. Option
   `bandes: false` : sans le critère. ⚠️ **Case « Retirer les bandes de la couleur des piliers »** (décision produit) : dans le bandeau, à
