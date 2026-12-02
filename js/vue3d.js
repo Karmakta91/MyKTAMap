@@ -12831,9 +12831,13 @@
         // Descente aussitôt après une remontée : la remontée suivante attend deux fois plus (pas de pompage).
         if (d.monte) d.requis = Math.min(DENSITE.stablesMax, d.requis * 2);
         d.cran++; d.monte = false; e.sale = true;
+        e.renderer.setPixelRatio(_densiteCible());
       }
     } else if (med < Math.max(DENSITE.seuilBasMs, DENSITE.facteurBas * base) && d.cran > 0) {
-      if (++d.bas >= d.requis) { d.cran--; d.bas = 0; d.monte = true; e.sale = true; }
+      if (++d.bas >= d.requis) {
+        d.cran--; d.bas = 0; d.monte = true; e.sale = true;
+        e.renderer.setPixelRatio(_densiteCible());
+      }
     } else d.bas = 0;
   }
 
