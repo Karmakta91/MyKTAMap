@@ -17251,6 +17251,138 @@ async function sectionGestesDoigt(nav) {
   }
 }
 
+// ── Réglages légers du rendu (KTA_V3D_SEUL=reglages) : carte graphique par défaut, densité adaptative sous charge
+// simulée (descend puis remonte), densité relue au changement d'écran, panneaux de POI taillés au texte et canvas
+// source libérés après envoi au GPU. ───────────────────────────────────────────────────────────────────────────────
+async function sectionReglagesLegers(nav) {
+  const nom = "§ réglages ";
+  console.log("§ réglages — powerPreference, densité adaptative, panneaux de POI");
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2,
+    serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () {
+      return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+        window.PlanRegistry.getAll().length > 0;
+    }, 20000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+      const tous = window.PlanRegistry.getAll();
+      const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+      window.__pret = false;
+      Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    });
+    await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+    await page.waitForTimeout(1500);
+    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    const a = await page.evaluate(async function () {
+      const m = document.getElementById("kta-session-modal");
+      if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+      if (window.getTrackingActif()) window.stopTracking();
+      const K = window.KtaVue3D, W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+      const C = window.APP_CONFIG, sc = C.scale;
+      const vide = function () { return []; };
+      window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.getAllEmbeddedStructures = vide;
+      C.multiLevel = false;
+      window.setPlanRenduVue3D(null, "structures");
+      const P = function (x, z) { return { x: W / 2 + x * sc, y: H / 2 + z * sc }; };
+      window.setRoads([]); window.setZones([]); window.setStructures([]);
+      window.setEditorPoints([
+        Object.assign({ id: "r1", nom: "Salle", uid: "pt_rl_1", level: C.activeLevel, tags: ["salle"] }, P(3, 1)),
+        Object.assign({ id: "r2", nom: "Grande salle des piliers effondrés du carrefour nord", uid: "pt_rl_2",
+          level: C.activeLevel, tags: ["puits"] }, P(4, -2)),
+        Object.assign({ id: "r3", nom: "Point sans icone", uid: "pt_rl_3", level: C.activeLevel,
+          tags: ["inconnu-rl"] }, P(5, 3))
+      ]);
+      window.KtaGalerie.invalider();
+      await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90, niveau: C.activeLevel } });
+      for (let i = 0; i < 6; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+      const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas");
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+      const s = K.etat();
+      return { pref: gl.getContextAttributes().powerPreference, dpr: window.devicePixelRatio, densite: s.densite,
+        cran: s.densiteCran };
+    });
+    verifier(a.pref === "default", nom + "powerPreference = default (carte dédiée non réveillée)", a);
+    verifier(a.dpr === 2 && a.densite === 2 && a.cran === 0, nom + "écran ×2 : densité de départ 2", a);
+    // Charge simulée : chaque image arrive après 35 ms de travail (le rAF est enveloppé), la vue tourne en continu.
+    await page.evaluate(function () {
+      window.__rafOrig = window.requestAnimationFrame;
+      window.requestAnimationFrame = function (cb) {
+        return window.__rafOrig.call(window, function (ts) {
+          const t0 = performance.now(); while (performance.now() - t0 < 35) { /* charge */ }
+          cb(ts);
+        });
+      };
+    });
+    await page.keyboard.down("ArrowRight");
+    let bas = null;
+    for (let i = 0; i < 40 && !(bas && bas.densiteCran >= 1); i++) {
+      await page.waitForTimeout(250);
+      bas = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
+    }
+    verifier(bas && bas.densiteCran >= 1 && bas.densite < 2 && bas.densite >= 1.25,
+      nom + "sous charge (35 ms par image) : la densité descend d'un cran (2 → 1,5)", bas);
+    for (let i = 0; i < 80 && !(bas && bas.densiteCran >= 2); i++) {
+      await page.waitForTimeout(250);
+      bas = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
+    }
+    verifier(bas && bas.densite === 1.25, nom + "toujours en charge : 1,25, jamais en dessous", bas);
+    await page.waitForTimeout(3000);
+    const plancher = await page.evaluate(function () { return window.KtaVue3D.etat().densite; });
+    verifier(plancher === 1.25, nom + "le plancher tient après 3 s de charge", { plancher: plancher });
+    // Charge levée : remontée d'un cran à la fois, sans dépasser 2.
+    await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
+    let haut = null;
+    for (let i = 0; i < 80 && !(haut && haut.densite === 2); i++) {
+      await page.waitForTimeout(250);
+      haut = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
+    }
+    await page.keyboard.up("ArrowRight");
+    verifier(haut && haut.densite === 2 && haut.densiteCran === 0, nom + "charge levée : la densité remonte à 2", haut);
+    // Fenêtre passée sur un autre écran : la densité est relue (plafond 2 : un écran ×3 reste à 2).
+    const dpr = await page.evaluate(async function () {
+      const r = [];
+      for (const v of [1, 1.5, 3, 2]) {
+        Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: function () { return v; } });
+        window.KtaVue3D.etat();
+        await new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
+        r.push([v, window.KtaVue3D.etat().densite]);
+      }
+      return r;
+    });
+    verifier(JSON.stringify(dpr) === JSON.stringify([[1, 1], [1.5, 1.5], [3, 2], [2, 2]]),
+      nom + "dpr 1 / 1,5 / 3 / 2 : densité relue (1, 1,5, 2, 2)", dpr);
+    // Panneaux de POI : canvas libérés, cartes coupées au texte.
+    const pan = await page.evaluate(async function () {
+      for (let i = 0; i < 40; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+      const e = window.KtaVue3D.etat();
+      const poi = e.panneaux.filter(function (p) { return /^(Salle|Grande salle|Point sans)/.test(p.nom); });
+      return { n: poi.length, parts: poi.map(function (p) { return [p.nom.slice(0, 8), p.part]; }),
+        libres: poi.filter(function (p) { return p.canvasLibere; }).length };
+    });
+    verifier(pan.n >= 3 && pan.libres === pan.n,
+      nom + "panneaux de POI : canvas source libéré (0 x 0) après l'envoi au GPU, panneau toujours dessiné", pan);
+    const part = function (d) { const q = pan.parts.find(function (x) { return x[0] === d; }); return q ? q[1] : 0; };
+    verifier(part("Salle") > 0 && part("Salle") < 0.6 && part("Grande s") > part("Salle") && part("Grande s") <= 1,
+      nom + "panneaux de POI : carte coupée à la largeur du texte (nom court plus étroit que nom long, jamais > 512)", pan);
+    verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 4));
+    await page.evaluate(function () { return window.KtaVue3D.fermer(); }).catch(function () {});
+  } catch (err) {
+    pb("exception du harnais (réglages) : " + (err && err.message));
+  } finally {
+    await ctx.close();
+  }
+}
+
 // ── Case « Boutons de zoom » de l'accueil (config.js > ktaBoutonsZoom, vue3d.js > _majBoutonsIncl) ───────────────────
 // PC 1200 × 800, relevé fictif, préférence décochée (défaut) : en vue d'édition, + − ▲ ▼ cachés (zoomVisible et
 // inclinaisonVisible faux), ⌖ montré caméra détachée et qui la ramène, molette, = / - et PageUp zooment et inclinent
@@ -17457,7 +17589,7 @@ async function sectionCaseBoutonsZoom(nav) {
       SEUL === "solfiltre" ||
       SEUL === "entremeles" || SEUL === "zonejonction" || SEUL === "puits-dessus" || SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
-      SEUL === "jonction-piliers" || SEUL === "caseZoom" ||
+      SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
       SEUL === "mkmg" || SEUL === "mkmgmasse") {
       ouvert = true;
@@ -24015,6 +24147,7 @@ async function sectionCaseBoutonsZoom(nav) {
     if (!SEUL || SEUL === "jonction-tremie") await sectionJonctionTremie(nav);
     if (!SEUL || SEUL === "jonction-piliers") await sectionJonctionPiliers(nav);
     if (!SEUL || SEUL === "caseZoom") await sectionCaseBoutonsZoom(nav);
+    if (!SEUL || SEUL === "reglages") await sectionReglagesLegers(nav);
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);

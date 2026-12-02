@@ -2850,10 +2850,11 @@
       lignes[2] = d + "…";
     }
     const H = Math.max((url ? ICONE : LIGNE) + 2 * PAD, lignes.length * LIGNE + 2 * PAD);
-    // Sans icône (membre, repère) : carte coupée à la largeur du texte, même taille de lettres (userData.part).
-    const L = o.sansIcone ? Math.min(W, Math.ceil(Math.max.apply(null, lignes.map(function (l) {
+    // Carte coupée à la largeur du texte (icône, étoile ou ↕ comprises), même taille de lettres (userData.part).
+    const L = Math.min(W, Math.ceil(Math.max.apply(null, lignes.map(function (l) {
       return ctx.measureText(l).width;
-    }).concat([0])) + xTexte + PAD + 4)) : W;
+    }).concat([0])) + xTexte + PAD + 4 + (favori ? ETOILE : 0) +
+      (passage && !url ? 36 : 0)));
     cv.width = L; cv.height = H;
     const arrondi = function (x, y, w, h, r) {
       ctx.beginPath();
@@ -2896,6 +2897,11 @@
     dessiner(null);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    // Canvas source libéré une fois la texture envoyée au GPU (le dessin est final : seul le chargement de l'icône
+    // le refait, avant cette libération). 🩸 Après une perte de contexte les tuiles sont reconstruites : aucun
+    // panneau d'avant n'est renvoyé au GPU depuis ce canvas vidé.
+    const liberer = function () { tex.onUpdate = function () { cv.width = cv.height = 0; tex.onUpdate = null; }; };
+    if (!url) liberer();
     const mat = new THREE.SpriteMaterial({ map: tex, fog: true, depthWrite: false, depthTest: false,
       transparent: true });
     const sp = new THREE.Sprite(mat);
@@ -2924,6 +2930,14 @@
       img.addEventListener("load", function () {
         if (!_e || !mat.map) return;
         dessiner(img);
+        liberer();
+        tex.needsUpdate = true;
+        _e.sale = true;
+      });
+      // Icône introuvable : le panneau reste tel qu'il est (sans icône), son canvas est libéré après envoi au GPU.
+      img.addEventListener("error", function () {
+        if (!_e || !mat.map) return;
+        liberer();
         tex.needsUpdate = true;
         _e.sale = true;
       });
@@ -12680,6 +12694,7 @@
     _placerCamera();
     e.renderer.render(e.scene, e.camera);
     e.images++;
+    _mesurerImage(ts, dt);
     if (e.compteur) {
       e.compteurN++;
       if (ts - e.compteurT0 > 1000) {
@@ -12690,8 +12705,51 @@
     }
   }
 
+  // Densité adaptative : paliers de rendu sous le plafond (2 par défaut), descendus quand la médiane du temps entre
+  // deux images dessinées d'affilée dépasse DENSITE.seuilMs sur DENSITE.fenetre images, remontés d'un cran après
+  // DENSITE.stables fenêtres nettement sous DENSITE.seuilBasMs. Jamais sous 1,25 ; un écran à 30 Hz y descend aussi.
+  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 12 };
+
+  // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
+  function _densiteCible() {
+    const e = _e, d = e.dens, dpr = window.devicePixelRatio || 1, base = Math.min(dpr, e.densiteMax || 2);
+    const palier = d && d.cran > 0 ? DENSITE.paliers[d.cran - 1] : Infinity;
+    return Math.max(Math.min(base, palier), Math.min(base, 1));
+  }
+
+  // Appelée à chaque image dessinée (dt = durée du tick en s). Seules les images dessinées sur deux ticks successifs
+  // comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
+  function _mesurerImage(ts, dt) {
+    const e = _e;
+    const d = e.dens || (e.dens = { cran: 0, ms: [], dernierTs: 0, bas: 0, requis: DENSITE.stables, monte: false });
+    const suite = d.dernierTs > 0 && ts - d.dernierTs <= dt * 1000 + 1 && dt < 0.1;
+    d.dernierTs = ts;
+    if (!suite || document.hidden) { d.ms.length = 0; return; }
+    d.ms.push(dt * 1000);
+    if (d.ms.length < DENSITE.fenetre) return;
+    const tri = d.ms.slice().sort(function (a, b) { return a - b; });
+    const med = tri[tri.length >> 1];
+    d.ms.length = 0;
+    d.mediane = med;
+    if (med > DENSITE.seuilMs) {
+      d.bas = 0;
+      if (d.cran < DENSITE.paliers.length && _densiteCible() > DENSITE.paliers[d.cran]) {
+        // Descente aussitôt après une remontée : la remontée suivante attend deux fois plus (pas de pompage).
+        if (d.monte) d.requis = Math.min(DENSITE.stablesMax, d.requis * 2);
+        d.cran++; d.monte = false; e.sale = true;
+      }
+    } else if (med < DENSITE.seuilBasMs && d.cran > 0) {
+      if (++d.bas >= d.requis) { d.cran--; d.bas = 0; d.monte = true; e.sale = true; }
+    } else d.bas = 0;
+  }
+
   function _redimensionner() {
     const e = _e, w = e.cv.clientWidth, h = e.cv.clientHeight;
+    const dens = _densiteCible();
+    if (dens !== e.renderer.getPixelRatio()) {
+      e.renderer.setPixelRatio(dens);
+      e.sale = true;
+    }
     if (!w || !h || (w === e.w && h === e.h)) return;
     e.w = w; e.h = h;
     e.renderer.setSize(w, h, false);
@@ -15107,7 +15165,7 @@
       _monterDom(!!o.stats);
       try {
         _e.renderer = new THREE.WebGLRenderer({ canvas: _e.cv, stencil: true, antialias: (window.devicePixelRatio || 1) < 2,
-          powerPreference: "high-performance" });
+          powerPreference: "default" });
       } catch (err) {
         console.warn("[Vue3D] WebGL indisponible :", err && err.message);
         _demonter("indisponible");
@@ -15115,7 +15173,8 @@
         return false;
       }
       // Densité plafonnée : au-delà de 2, le coût de remplissage (x 2,25 de 2 à 3) ne se voit pas à l'œil.
-      _e.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.densiteMax > 0 ? o.densiteMax : 2));
+      _e.densiteMax = o.densiteMax > 0 ? o.densiteMax : 2;
+      _e.renderer.setPixelRatio(_densiteCible());
       // Tons compressés : une face claire (pilier doré) éclairée de près ne sature pas en aplat.
       _e.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       _monterScene();
@@ -15513,6 +15572,7 @@
       fonduPresent: !!e.fondu && !!e.fondu.parentNode && !e.fondu.hidden,
       bandeauNiveau: e.bandeauNiveau && !e.bandeauNiveau.hidden ? e.bandeauNiveau.textContent : null,
       pos: { x: e.pos.x, y: e.pos.y }, cap: e.cap, butees: e.butees, images: e.images,
+      densite: e.renderer.getPixelRatio(), densiteCran: e.dens ? e.dens.cran : 0,
       niveauEdition: e.boiteNiveauEdition ? { visible: !e.boiteNiveauEdition.hidden,
         texte: e.niveauEditionValeur.textContent, haut: !e.niveauEditionHaut.disabled,
         bas: !e.niveauEditionBas.disabled } : null,
@@ -15533,6 +15593,8 @@
           haloXZ: sp.userData.halo ? [sp.userData.halo.position.x, sp.userData.halo.position.z] : null,
           opacite: +sp.material.opacity.toFixed(2), echelle: +sp.scale.x.toFixed(2), fond: sp.userData.fond,
           icone: !!sp.userData.poi.icone, masque: !!sp.userData.poi.masque, lie: !!sp.userData.poi.lie,
+          part: +(sp.userData.part || 1).toFixed(3),
+          canvasLibere: !!sp.userData.texPanneau && sp.userData.texPanneau.image.width === 0,
           passage: !!sp.userData.poi.passage,
           boite: sp.userData.poi.ecran ? ["x", "y", "w", "h"].map(function (c) {
             return +sp.userData.poi.ecran[c].toFixed(1);
