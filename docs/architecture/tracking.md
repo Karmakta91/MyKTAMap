@@ -1968,8 +1968,18 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   bouton de déplacement passe en libre ; en suivi, glisser sur la scène ne règle que le regard haut / bas (le
   cap reste celui de l'appareil). Un écart de cap sous 2° (bruit de la boussole) ne redessine pas ; un vrai virage
   est suivi jusqu'à 0,2° près.
-- **Rendu en pause** : la boucle `requestAnimationFrame` tourne, mais ne dessine que si quelque chose a bougé
-  (`_e.sale`) ; immobile, aucune image (le checkup le mesure, boussole qui tremble comprise).
+- **Rendu en pause** : la boucle `requestAnimationFrame` tourne à chaque image, mais ne dessine que si quelque
+  chose a bougé (`_e.sale`) ; immobile, aucune image (le checkup le mesure, boussole qui tremble comprise). Elle ne
+  refait pas non plus la scène pour rien : tuiles, voisins et volumes (`_gererTuiles`, `_gererVoisins`,
+  `_gererVolumes`) ne sont revus que si `_sceneARefaire` le dit — scène changée (`_etatScene` : objets remplacés par
+  `_reindexer` ou `_voisinsPreparer`, niveau, mode, vue, geste, rayon de la scène, voisin du dessus caché en vue
+  d'édition, objet libéré hors de ces fonctions, `_sceneChangee`), tuile ou voisin à portée encore à construire,
+  centre de la scène à plus de `SEUIL_SCENE` (0,5 m : 3 % de la plus courte portée, dans le noir du brouillard) de
+  sa dernière revue, ou centre arrêté ailleurs (au repos, aucune tuile manquante). 🪜 (`_majPassage`) et galerie
+  inclinée (`_suivrePente`) : dès que la place bouge, au cm. Le reste de l'image (données en attente, équipe,
+  guidage, mini-carte, taille) tourne toujours, chacun avec sa propre garde. 🩸 Toute dépendance nouvelle de ces fonctions
+  entre dans `_etatScene`, sinon la vue reste figée sur l'ancienne scène tant qu'on ne bouge pas. Filet :
+  `checkup-vue-3d.js` § boucle au repos (`KTA_V3D_SEUL=repos`, `KTA_V3D_TEL=1` : processeur ralenti × 4).
 - **Vue d'édition** (nom de code `plongee` ; décision produit : comme une carte) : caméra au **recul** `e.recul` du point visé (2 m devant
   soi), 18,4 m par défaut, de 6 à 150 m (`RECUL`) ; inclinaison 15° à 85° (60° par défaut). **Zoom** (`zoomer(f)`,
   un cran = × 1,15) : molette (vers l'avant = plus près, un cran par 100 px de défilement, en continu au pavé

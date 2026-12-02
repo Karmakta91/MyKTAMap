@@ -62,6 +62,10 @@
   const PORTEE = window.V3D_PORTEE || { min: 15, max: 100, defaut: 30 };
   const TUILE = 16;                 // m : côté d'une tuile de géométrie
   const TUILES_PAR_IMAGE = 3;       // tuiles construites au plus par image après l'ouverture (pas d'à-coup)
+  // m : en marchant, tuiles, voisins et volumes ne sont revus qu'à ce pas du centre de la scène (_sceneARefaire).
+  // 0,5 m = 3 % de la plus courte portée (15 m) ; une tuile entre en portée là où le brouillard est déjà noir complet :
+  // ce retard ne se voit pas. La place arrêtée, la scène est revue aussitôt (aucune tuile manquante au repos).
+  const SEUIL_SCENE = 0.5;
   const HAUTEUR_DEFAUT = 2;         // m, comme ⛏️ Volume exploité
   const HAUTEUR_REGLAGE = { min: 1.5, max: 20 };  // m, bornes du réglage ⛏️ (20 m : rarement au-delà, décision produit)
   const HAUTEUR_PAS_FIN = 5;                      // m : pas de 0,1 m jusque-là, 0,5 m au-delà (160 touches sinon)
@@ -2290,11 +2294,19 @@
     _sceneGreffe();
     e.itiRefaits++;
     e.msIti = performance.now() - t0;
+    _sceneChangee();
     e.sale = true;
+  }
+
+  // Un objet de la scène libéré ou refait hors de _gererTuiles / _gererVoisins / _gererVolumes : la boucle les
+  // repasse à l'image suivante (_sceneARefaire), même immobile. Repasser pour rien ne coûte qu'une image.
+  function _sceneChangee() {
+    if (_e) _e.revScene = (_e.revScene || 0) + 1;
   }
 
   function _libererTuile(t) {
     if (!t.obj) return;
+    _sceneChangee();
     t.obj.traverse(function (o) {
       // 🩸 Un Sprite partage la géométrie de three.js : ne jamais la libérer, seulement sa texture. Un halo de danger
       // partage celle de la vue (userData.partage), libérée à la fermeture.
@@ -4912,6 +4924,7 @@
 
   function _libererVoisin(v) {
     const e = _e;
+    _sceneChangee();
     v.tuiles.forEach(function (t) { if (t.obj && t.obj.parent === e.scene) _libererTuile(t); t.obj = null; });
     if (v.plans) { e.scene.remove(v.plans.sol, v.plans.plafond); v.plans = null; }   // géométrie : celle de e.sol
     (v.volumes || []).forEach(_libererVolume);
@@ -5167,18 +5180,21 @@
 
   // À chaque image (et `tout` pour une mesure) : tuiles des voisins à portée construites, seulement quand celles du
   // niveau actif sont toutes posées (e.construitesImage), montrées, cachées ou jetées comme les siennes.
+  // e.voisinsReste : une tuile ou un volume d'un voisin à portée attend encore (la boucle revient à l'image suivante).
   function _gererVoisins(tout) {
     const e = _e;
+    e.voisinsReste = false;
     if (!e.voisins || !e.voisins.length) return;
     const c = _centreScene(), rVue = _rayonScene(), rGarde = rVue + 2 * TUILE;
     const t0 = performance.now();
-    let n = tout ? 0 : (e.construitesImage ? VOISINS_PAR_IMAGE : 0);
+    let n = tout ? 0 : (e.construitesImage ? VOISINS_PAR_IMAGE : 0), reste = false;
     e.voisins.forEach(function (v) {
       const cache = _voisinCache(v);
       v.tuiles.forEach(function (t) {
         const d = _distTuile(t, c.x, c.z);
         if (d <= rVue && !cache) {
           if (!t.obj && (tout || n < VOISINS_PAR_IMAGE)) { _construireTuileVoisin(v, t); n++; }
+          if (!t.obj) reste = true;
           if (t.obj && !t.obj.visible) { t.obj.visible = true; e.sale = true; }
         } else if (d > rGarde) {
           if (t.obj) { _libererTuile(t); e.sale = true; }
@@ -5190,6 +5206,7 @@
         const d = Math.max(0, Math.hypot(vol.cx - c.x, vol.cz - c.z) - vol.r);
         if (d <= rVue && !cache) {
           if (!vol.obj && (tout || n < VOISINS_PAR_IMAGE)) { _construireVolumeVoisin(v, vol); n++; }
+          if (!vol.obj) reste = true;
           if (vol.obj && !vol.obj.visible) { vol.obj.visible = true; e.sale = true; }
         } else if (d > rGarde) {
           if (vol.obj) _libererVolume(vol);
@@ -5198,6 +5215,7 @@
         }
       });
     });
+    e.voisinsReste = reste;
     e.msVoisins += performance.now() - t0;
   }
 
@@ -6786,6 +6804,7 @@
   function _libererVolume(v) {
     const e = _e;
     if (!v.obj) return;
+    _sceneChangee();
     // 🩸 Après une perte du contexte, la scène a été remontée : un objet de l'ancienne n'est jamais libéré
     // (dispose() effacerait sur le nouveau contexte des objets qui n'en sont pas).
     if (v.obj.parent === e.scene) {
@@ -9007,17 +9026,19 @@
   }
 
   // Tuiles proches du centre de la scène (_centreScene) construites (toutes à l'ouverture, puis quelques-unes par
-  // image), lointaines jetées.
+  // image), lointaines jetées. e.tuilesReste : une tuile à portée attend encore (la boucle revient à l'image suivante).
   function _gererTuiles(tout) {
     const e = _e, c = _centreScene(), px = c.x, pz = c.z;
+    _boucle().tuiles++;
     const rVue = _rayonScene();
     const rGarde = rVue + 2 * TUILE;
-    let construites = 0;
+    let construites = 0, reste = false;
     const t0 = performance.now();
     e.tuiles.forEach(function (t) {
       const d = _distTuile(t, px, pz);
       if (d <= rVue) {
         if (!t.obj && (tout || construites < TUILES_PAR_IMAGE)) { _construireTuile(t); _voilerTuile(t); construites++; }
+        if (!t.obj) reste = true;
         if (t.obj && !t.obj.visible) { t.obj.visible = true; e.sale = true; }
       } else if (d > rGarde) {
         if (t.obj) { _libererTuile(t); e.sale = true; }
@@ -9027,6 +9048,7 @@
     });
     if (construites) e.msTuiles += performance.now() - t0;
     e.construitesImage = construites;
+    e.tuilesReste = reste;
   }
 
   // Distance (m) de (px, pz) au carré d'une tuile (0 dedans).
@@ -10003,6 +10025,7 @@
   // Niveaux proposés : ceux des passages à moins de PASSAGE m, le plus proche d'abord.
   function _ciblesProches() {
     const e = _e;
+    _boucle().cibles++;
     if (e.mode !== "libre" || !e.passages || !e.passages.length) return [];
     const loin = function (p) { return Math.hypot(p.x - e.pos.x, p.y - e.pos.y) / e.sc; };
     const liste = e.passages.map(function (p) { return { p: p, d: loin(p) }; })
@@ -12612,10 +12635,62 @@
 
   // ── Boucle ─────────────────────────────────────────────────────────────────────────────────────────
 
+  // Compteurs de la boucle (checkup : etat().boucle) : appels de _gererTuiles et de _ciblesProches, images où la
+  // scène a été revue (refaites), temps JS du corps de l'image (rendu compris quand il a lieu).
+  function _boucle() {
+    const e = _e;
+    return e.boucle || (e.boucle = { images: 0, ms: 0, tuiles: 0, cibles: 0, refaites: 0 });
+  }
+
+  // ⚠️ contrat : la boucle tourne à chaque image, mais tuiles, voisins, volumes (_sceneARefaire), 🪜 et galerie
+  // inclinée (_imageCorps) ne sont revus que si ce dont ils dépendent a changé. Hors de la place : les objets que
+  // remplace une réindexation (_reindexer : données, filtres, niveau, rendu, reprise du contexte) ou les voisins
+  // (_voisinsPreparer), le niveau, le mode, la vue, le geste, le rayon de la scène (portée, recul, limite), le
+  // voisin du dessus caché en vue d'édition (_voisinCache) et tout objet libéré hors de ces fonctions (_sceneChangee).
+  // 🩸 Une dépendance nouvelle de _gererTuiles, _gererVoisins, _gererVolumes, _majPassage ou _suivrePente va dans
+  // _etatScene, sinon la vue reste figée sur l'ancienne scène tant qu'on ne bouge pas.
+  const CLES_SCENE = ["r", "tuiles", "voisins", "volumes", "passages", "pentes", "niveau", "mode", "vue", "geste",
+    "estompe", "rev"];
+
+  function _etatScene() {
+    const e = _e, c = _centreScene();
+    return { x: c.x, z: c.z, px: e.pos.x, py: e.pos.y, r: _rayonScene(), tuiles: e.tuiles, voisins: e.voisins,
+      volumes: e.volPassages, passages: e.passages, pentes: e.pentes, niveau: e.niveau, mode: e.mode, vue: e.vue,
+      geste: !!e.geste, estompe: e.vue === "plongee" ? _estomper() : null, rev: e.revScene || 0 };
+  }
+
+  function _memeScene(a, b) {
+    if (!a) return false;
+    for (let i = 0; i < CLES_SCENE.length; i++) if (a[CLES_SCENE[i]] !== b[CLES_SCENE[i]]) return false;
+    return true;
+  }
+
+  // Tuiles, voisins et volumes à revoir : scène changée (_memeScene), une tuile ou un voisin à portée qui attend
+  // encore (construits quelques-uns par image), centre de la scène à plus de SEUIL_SCENE de sa dernière revue, ou
+  // centre arrêté (le même qu'à l'image d'avant) ailleurs qu'à sa dernière revue : au repos, la scène est exacte.
+  function _sceneARefaire() {
+    const e = _e, s = _etatScene(), g = e.sceneTuiles, p = e.scenePrec;
+    e.scenePrec = s;
+    let refaire = !!e.tuilesReste || !!e.voisinsReste || !_memeScene(g, s);
+    if (!refaire) {
+      const d = Math.hypot(s.x - g.x, s.z - g.z);
+      refaire = d > SEUIL_SCENE || (d > 0 && !!p && p.x === s.x && p.z === s.z);
+    }
+    if (refaire) e.sceneTuiles = s;
+    return refaire;
+  }
+
   function _image(ts) {
     const e = _e;
     if (!e) return;
     e.raf = requestAnimationFrame(_image);
+    const b = _boucle(), t0 = performance.now();
+    _imageCorps(e, ts);
+    b.images++;
+    b.ms += performance.now() - t0;
+  }
+
+  function _imageCorps(e, ts) {
     const dt = e.tsPrec ? Math.min(0.1, (ts - e.tsPrec) / 1000) : 0;
     e.tsPrec = ts;
     const k = e.touches;
@@ -12646,8 +12721,14 @@
     if (e.geste) _majGeste(dt);
     _majDonnees();
     if (e.dessin) _majDessin();
-    _suivrePente();
-    _majPassage();
+    // Galerie inclinée franchie et 🪜 : relus dès que la place bouge (au cm, sans seuil : l'hystérésis de la pente
+    // est de 0,3 m, le 🪜 se montre à 2 m) ou que la scène a changé ; immobile, rien.
+    const s0 = _etatScene(), sp = e.scenePas;
+    if (!_memeScene(sp, s0) || s0.px !== sp.px || s0.py !== sp.py || e.passageSig === null) {
+      e.scenePas = s0;
+      _suivrePente();
+      _majPassage();
+    }
     const niv = _niveauCourant();
     // Pendant un geste, la scène attend sa bascule (au noir). Niveau changé hors passage (tracker en suivi, niveau
     // de la carte) : même fondu, sans descente ; tracker au bout d'une galerie inclinée vers ce niveau : sans fondu
@@ -12678,9 +12759,12 @@
     }
     if (e.rondsChange) { e.rondsChange = false; _majRonds(); }
     if (e.distTotChange) { e.distTotChange = false; _majDistTot(); }
-    _gererTuiles(false);
-    _gererVoisins(false);
-    _gererVolumes();
+    if (_sceneARefaire()) {
+      _boucle().refaites++;
+      _gererTuiles(false);
+      _gererVoisins(false);
+      _gererVolumes();
+    } else e.construitesImage = 0;
     _majBandeauNiveau(ts);
     _majEquipe();
     _publierPosition();
@@ -15466,6 +15550,7 @@
         libelle: e.boussole ? e.boussole.getAttribute("aria-label") : "",
         inclinaisonVisible: !!e.boutonsIncl && !e.boutonsIncl.hidden },
       niveau: e.niveau, niveauLibre: Number.isInteger(e.niveauLibre) ? e.niveauLibre : null,
+      boucle: Object.assign({}, _boucle()),
       reindexations: e.reindexations, reindex: e.mesReindex || null, cacheNiveaux: _etatCacheNiveaux(),
       itiRefaits: e.itiRefaits,
       msIti: +e.msIti.toFixed(1),
