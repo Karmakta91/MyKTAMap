@@ -253,6 +253,10 @@ async function calculer(page) {
 async function partieItineraire(page) {
   await page.evaluate(function () {
     const P = window.__pj, E = P.E;
+    // 🩸 Cas du forfait = plan SANS profondeurs de niveaux : celles du relevé fictif (s'il en porte) remplaceraient le
+    // forfait par leur vraie différence. Neutralisées le temps de cette partie, rendues à la fin.
+    window.__profPlan = window.getProfondeurNiveau;
+    window.getProfondeurNiveau = function () { return null; };
     try { localStorage.removeItem("myktamap_route_avoid_" + (window._currentLoadedPlanId || "default")); } catch (e) {}
     window.itineraireAjouterWaypoint(P.x - 30 * E, P.y, "A");
     window.itineraireAjouterWaypoint(P.x + E, P.y + 30 * E, "B");
@@ -294,6 +298,7 @@ async function partieItineraire(page) {
     p.tags = ["jpe"];
     window.renderEditorPoints();
     const b = document.getElementById("kta-iti-close"); if (b) b.click();
+    window.getProfondeurNiveau = window.__profPlan;
   });
   await page.waitForTimeout(300);
 }
