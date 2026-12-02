@@ -529,13 +529,14 @@
   const RECALCUL_LIBRE = { ecartM: 8, tenirMs: 2000, entreMs: 5000, repriseM: 8 };
   // Survol de l'itinéraire (_majSurvol). ⚠️ contrat (décision produit) : ×1 = `vitesse` m/s, le double d'une marche
   // rapide (5,4 km/h) et à peu près l'allure du pavé de la vue (VITESSE) : 1 km se survole en 5 à 6 min, 1 min 30 en
-  // ×4. À une étape (virage du guidage, changement de niveau, étape, arrivée, POI danger à moins de `danger` m du
-  // trajet), de `avant` m avant à `apres` m après : `lente` m/s × √fois (le pas d'un marcheur en ×1, la consigne reste
-  // lisible 2 s au moins en ×4) ; freinage et relance à `frein` m/s². Regard `regard` m devant sur le trajet, tourné à
+  // ×4, 45 s en ×8 (grandes distances). À une étape (virage du guidage, changement de niveau, étape, arrivée, POI
+  // danger à moins de `danger` m du trajet), de `avant` m avant à `apres` m après : `lente` m/s × √fois, jamais plus de
+  // `lenteMax` (le pas d'un marcheur en ×1 ; en ×4 comme en ×8 la consigne reste lisible 2 s au moins) ; freinage et
+  // relance à `frein` m/s². Regard `regard` m devant sur le trajet, tourné à
   // `virage` /s (× √fois) ; yeux baissés de `tangage` rad pour voir le ruban. `bout` m : en deçà du départ ou de
   // l'arrivée, le survol repart du départ ; `fondu` m : départ plus loin que cela = fondu au noir.
-  const SURVOL = { vitesse: 3, fois: [1, 2, 4], lente: 1.5, avant: 5, apres: 2, frein: 6, regard: 3, virage: 4,
-    tangage: -0.1, danger: 5, bout: 2, fondu: 1 };
+  const SURVOL = { vitesse: 3, fois: [1, 2, 4, 8], lente: 1.5, lenteMax: 3, avant: 5, apres: 2, frein: 6, regard: 3,
+    virage: 4, tangage: -0.1, danger: 5, bout: 2, fondu: 1 };
   // ⚠️ contrat (décision produit) : `n` appuis vers le bas (▼ du pavé, ↓ / S, coup bref du joystick vers le bas) en
   // moins de `ms`, sans autre commande de déplacement entre deux → `kta:vue3dCode` (detail.code = "bas6"). Coup de
   // joystick : relâché moins de `coup` ms après la sortie de la zone morte, toujours à plus de `angle`° de l'avant.
@@ -11552,6 +11553,7 @@
     e.guidageForce = false;
     const g = _lireGuidage();
     _majBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau);
+    _veillerSurvol();
     _majBarreSurvol();
     _majChevrons(g.chevrons);
     const cible = g.chevrons ? g.chevrons.sCible : null;
@@ -11746,7 +11748,9 @@
   // itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas). La caméra parcourt le
   // ruban à hauteur d'homme, regard dans le sens de la marche, en mode LIBRE : la place avance par e.pos, donc tuiles,
   // voisins, 🪜, galerie inclinée (_suivrePente : la caméra monte ou descend, la scène change de niveau au milieu),
-  // chute d'une masse au sol (_chuteDepuis) et place montrée à l'équipe suivent comme à la marche. Passage par un POI
+  // chute d'une masse au sol (_chuteDepuis) suivent comme à la marche. ⚠️ contrat (décision produit) : la place
+  // survolée n'est JAMAIS montrée à l'équipe (on n'est pas là où est la caméra : _publierPosition la retire pendant
+  // le survol, la publication reprend à l'arrêt). Passage par un POI
   // jonction (`via` du trajet) : le geste d'un passage (_lancerGeste), reprise au premier point du niveau d'arrivée.
   // Pas de règle du pas : le trajet est sur des tracés. Consignes : celles du guidage (ItiGuidage.construire pour les
   // étapes, ItiGuidage.apercu pour le bandeau, montré même 🪧 décoché) ; un POI danger près du trajet passe en tête du
@@ -11754,9 +11758,34 @@
   // Lancé depuis la place si elle est sur le trajet (à son niveau, hors des `bout` m des extrémités), sinon du départ.
   // ⚠️ contrat (décision produit) : toucher la scène ou le joystick, une touche ou un bouton de déplacement, Échap
   // ou ■ arrêtent le survol et rendent la main LÀ OÙ L'ON EST (on s'arrête pour regarder un endroit ; « Survoler »
-  // reprend de là). Arrêté aussi par 🚨, un itinéraire changé ou effacé, la vue d'édition, le suivi, une place
-  // déplacée par autre chose (recherche, favori, 🪜), la perte du contexte WebGL ; la fermeture le jette.
+  // reprend de là). Arrêté aussi par une urgence ou le Secours ouverts par n'importe quel chemin (_urgenceEnCours), un
+  // itinéraire changé ou effacé, la vue d'édition, le suivi, une place déplacée par autre chose (recherche, favori,
+  // 🪜), la perte du contexte WebGL ; la fermeture le jette. Une autre fenêtre de l'app par-dessus la vue (≡ Filtres,
+  // Aide, confirmation : _recouverte) le met en pause.
   // Aucun recalcul automatique pendant le survol (_recalerLibre).
+
+  // ⚠️ contrat (décision produit) : urgence ou Secours en cours, quel que soit le chemin qui les a ouverts (🚨 de la
+  // vue ou de l'en-tête, commande vocale, raccourci du Mode Secours, alerte d'urgence reçue, extension) — lus à leur
+  // ÉTAT, jamais bouton par bouton : itinéraire d'urgence, Mode Secours ouvert, fenêtre de la Sortie d'urgence,
+  // « Je suis perdu », Affichage XL, alerte de niveau urgence affichée. → nom de l'état, ou null.
+  function _urgenceEnCours() {
+    const w = window, S = w.SecoursMode, XL = w.EmergencyMode, L = w.LostMode, r = _itineraire();
+    if (r && r.urgence) return "itineraire";
+    if (S && typeof S.isOpen === "function" && S.isOpen()) return "secours";
+    if (document.getElementById("kta-sortie-urgence-modal")) return "sortie";
+    if (L && typeof L.isActive === "function" && L.isActive()) return "perdu";
+    if (XL && typeof XL.isActif === "function" && XL.isActif()) return "xl";
+    return document.querySelector(".kta-alert-level-emergency") ? "alerte" : null;
+  }
+
+  // Lu à la cadence du guidage pendant le survol : urgence → arrêt ; autre fenêtre par-dessus la vue → pause.
+  function _veillerSurvol() {
+    const e = _e, sv = e.survol;
+    if (!sv) return;
+    const u = _urgenceEnCours();
+    if (u) { e.survolUrgence = u; _arreterSurvol("urgence"); return; }
+    if (!sv.pause && _recouverte()) pauseSurvol(true);
+  }
 
   function _survolDispo() {
     const e = _e, road = _itineraire(), G = window.ItiGuidage;
@@ -11871,11 +11900,11 @@
     e.tangage += (yeux - e.tangage) * k;
   }
 
-  // Vitesse voulue (m/s) à l'abscisse du survol : pleine loin des étapes, SURVOL.lente × √fois dans la fenêtre d'une
-  // étape, freinage et relance bornés. Retient l'étape en cours (sv.etape), le danger en cours (sv.danger) et, par
+  // Vitesse voulue (m/s) à l'abscisse du survol : pleine loin des étapes, SURVOL.lente × √fois (au plus
+  // SURVOL.lenteMax) dans la fenêtre d'une étape, freinage et relance bornés. Retient l'étape en cours (sv.etape), le danger en cours (sv.danger) et, par
   // étape, qu'elle a été vue et la plus grande vitesse voulue dans sa fenêtre (checkup).
   function _vitesseSurvol(sv) {
-    const e = _e, sc = e.sc, lente = SURVOL.lente * Math.sqrt(sv.fois);
+    const e = _e, sc = e.sc, lente = Math.min(SURVOL.lenteMax, SURVOL.lente * Math.sqrt(sv.fois));
     let v = SURVOL.vitesse * sv.fois, ici = null, danger = null, dIci = Infinity, dDanger = Infinity;
     const dans = [];
     for (let i = 0; i < sv.etapes.length; i++) {
@@ -11906,7 +11935,7 @@
   // → true si le survol est lancé.
   function lancerSurvol() {
     const e = _e;
-    if (!e || e.survol || e.geste || !_survolDispo()) return false;
+    if (!e || e.survol || e.geste || !_survolDispo() || _urgenceEnCours()) return false;
     const road = _itineraire(), plan = _preparerSurvol(road);
     if (!plan) return false;
     _fermerFiche();
@@ -11969,7 +11998,10 @@
     if (e.perdu) { _arreterSurvol("contexte"); return; }
     if (e.mode !== "libre" || e.vue === "plongee") { _arreterSurvol("vue"); return; }
     const road = _itineraire();
-    if (road !== sv.road || road.points !== sv.pts) { _arreterSurvol("itineraire"); return; }
+    if (road !== sv.road || road.points !== sv.pts) {
+      _arreterSurvol(road && road.urgence ? "urgence" : "itineraire");
+      return;
+    }
     if (sv.attente || e.geste || _enChute()) return;
     if (Math.abs(e.pos.x - sv.x) > 1e-6 || Math.abs(e.pos.y - sv.y) > 1e-6) { _arreterSurvol("deplace"); return; }
     if (sv.pause) { sv.v = 0; return; }
@@ -12011,7 +12043,7 @@
     return true;
   }
 
-  // Barre du survol (_e.barreSurvol) : « Survoler » seul, puis pause ou reprise, ×1 ×2 ×4, ■ pendant le survol ;
+  // Barre du survol (_e.barreSurvol) : « Survoler » seul, puis pause ou reprise, ×1 ×2 ×4 ×8, ■ pendant le survol ;
   // cachée sans itinéraire et en vue d'édition. Refaite quand son état change ; le focus clavier y reste.
   function _majBarreSurvol() {
     const e = _e, b = e.barreSurvol;
@@ -12061,7 +12093,7 @@
       sM: sv ? +(sv.s / e.sc).toFixed(2) : null, departM: sv ? +(sv.depart / e.sc).toFixed(2) : null,
       totalM: sv ? +(sv.total / e.sc).toFixed(2) : null, vitesse: sv ? +sv.v.toFixed(2) : 0,
       etape: sv && sv.etape ? sv.etape.type : null, danger: sv && sv.danger ? sv.danger.nom : null,
-      sauts: sv ? sv.sauts.length : 0, etapes: sv ? _etapesSurvol(sv) : [],
+      sauts: sv ? sv.sauts.length : 0, etapes: sv ? _etapesSurvol(sv) : [], urgence: e.survolUrgence || null,
       boutons: b ? Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
         return x.dataset.v3d + (x.dataset.fois || "") + (x.getAttribute("aria-pressed") === "true" ? "*" : "");
       }) : [] };
@@ -12934,6 +12966,11 @@
   function _publierPosition() {
     const e = _e;
     if (e.mode !== "libre" || !e.libreBouge) {
+      if (e.publiee) { e.publiee = null; _prisePresence(null); }
+      return;
+    }
+    // Survol de l'itinéraire : on n'est pas là où est la caméra, la place est retirée jusqu'à l'arrêt.
+    if (e.survol) {
       if (e.publiee) { e.publiee = null; _prisePresence(null); }
       return;
     }
@@ -16478,7 +16515,7 @@
     greffer: greffer,
     viser: viser,
     allerA: allerA,
-    // Survol de l'itinéraire : lancer() → true s'il part ; pause([oui]) ; vitesse(1 | 2 | 4) ; arreter().
+    // Survol de l'itinéraire : lancer() → true s'il part ; pause([oui]) ; vitesse(1 | 2 | 4 | 8) ; arreter().
     survol: { lancer: lancerSurvol, pause: pauseSurvol, vitesse: vitesseSurvol,
       arreter: function () { return _arreterSurvol("api"); } },
     // Niveau de la scène : undefined vue fermée, null plan à un niveau. Lu par 📏 et ⛏️ (groupe 📐) : la mesure

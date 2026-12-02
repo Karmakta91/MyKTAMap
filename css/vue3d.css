@@ -425,7 +425,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 
 /* Survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, à hauteur d'yeux seulement (la grille + − ▲ ▼
    de la vue d'édition y est alors cachée). « Survoler » écrit en clair ; pendant le survol, pause ou reprise, ×1 ×2
-   ×4 (la vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. */
+   ×4 ×8 (la vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. */
 .kta-v3d-survol {
   position: absolute; right: 10px; bottom: max(14px, env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: var(--kta-v3d-ecart);

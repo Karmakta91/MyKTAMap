@@ -709,10 +709,11 @@ Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si 
 
 - Dès qu'un itinéraire est calculé, le bouton **Survoler** apparaît en bas à droite de la vue (à hauteur d'yeux ; pas en ✏️ Édition, ni pendant une sortie d'urgence).
 - La vue avance le long du ruban, à hauteur d'homme, en regardant devant. Elle descend ou monte une galerie inclinée ; devant un puits ou un escalier, l'écran passe au noir et elle repart à l'autre niveau.
-- **Vitesse** : ×1, ×2 ou ×4. **Pause** et **reprise** avec le bouton à gauche des vitesses.
+- **Vitesse** : ×1, ×2, ×4 ou ×8. **Pause** et **reprise** avec le bouton à gauche des vitesses.
 - Elle **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet ; le bandeau donne alors la consigne (et « Danger sur le trajet » en premier). La consigne s'affiche pendant le survol même si 🪧 Guidage est décoché.
 - **Arrêter** : touche la scène, bouge le joystick, appuie sur une touche de déplacement, Échap ou le bouton carré. Tu restes **là où tu es**, en libre, pour regarder autour de toi ; **Survoler** reprend de cet endroit (à l'arrivée, il repart du départ).
-- Le survol s'arrête aussi si l'itinéraire change, si tu ouvres 🚨 ou passes en ✏️ Édition. Le tracker ne bouge pas.
+- Le survol s'arrête aussi si l'itinéraire change, si tu passes en ✏️ Édition, et dès qu'une urgence s'ouvre (🚨, Mode Secours, alerte d'urgence), d'où qu'elle vienne. Une autre fenêtre ouverte par-dessus (≡ Filtres, aide) le met en pause.
+- Le tracker ne bouge pas, et l'endroit survolé n'est **pas** montré à ton équipe : tu n'y es pas. À l'arrêt, ta place en libre est de nouveau montrée « en vue 3D », comme d'habitude.
 
 #### 🚨 Dangers, favoris et sortie d'urgence
 

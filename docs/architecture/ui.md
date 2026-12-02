@@ -2666,7 +2666,7 @@ icônes.
 - **Survol de l'itinéraire** (`.kta-v3d-survol`, `vue3d.js > _majBarreSurvol`) : barre en bas à droite, à hauteur
   d'yeux seulement (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, les deux ne se montrent jamais ensemble),
   hors du pavé (bas, centre) et de la boussole (bas, gauche). Sans survol : un bouton écrit « ▶ Survoler », montré
-  seulement avec un itinéraire. Pendant : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 (la vitesse en cours
+  seulement avec un itinéraire. Pendant : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 ×8 (la vitesse en cours
   au liseré et au texte dorés, `aria-pressed`), ■ (`square`) ; boutons carrés de la vue, cible de 44 px, tous nommés
   (`vue3d.survol.*`). Contrats : `tracking.md` § Vue 3D › Survol de l'itinéraire.
 - **Passages entre niveaux** : boîte 🪜 à gauche, au milieu, boutons écrits « ▼ -1 · Nom (moyen) », coupés à la

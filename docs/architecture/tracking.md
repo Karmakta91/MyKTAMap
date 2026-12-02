@@ -2566,15 +2566,15 @@ Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on l
   `.kta-v3d-survol`), montré quand un itinéraire est calculé (`_survolDispo` : `_itineraire()`, donc jamais quand
   une greffe coupe l'itinéraire), à hauteur d'yeux ; caché en vue d'édition et pour un guidage **d'urgence**
   (`road.urgence` : on sort, on ne prépare pas). Relu à la cadence du guidage (`_majGuidage`) et à chaque action.
-  Pendant le survol, la barre devient : pause ou reprise, ×1 ×2 ×4 (`aria-pressed`), ■. Ces boutons agissent au
+  Pendant le survol, la barre devient : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■. Ces boutons agissent au
   `click` (la barre est refaite sous le doigt) ; le focus clavier reste sur le bouton de même rôle.
 - **Caméra** (décision produit) : à hauteur d'homme, sur le ruban, en mode **libre** — le survol ne fait que poser
   `e.pos` à l'abscisse `s` du trajet (`ItiGuidage.pointA`), une image à la fois, AVANT le reste de la boucle
   (`_imageCorps`). ⚠️ contrat : tout ce qui suit la place suit donc le survol sans code à part — tuiles, voisins et
   volumes (`_sceneARefaire`), 🪜 (`_majPassage`), **galerie inclinée** (`_suivrePente` : la caméra descend ou monte
   sur la pente, la scène passe au niveau d'en face au milieu, sans fondu), chatière et masse au sol (`_placerCamera`),
-  chute ou montée d'un front de masse (`_chuteDepuis`, tirée de `_pas` ; le survol attend la fin de la chute), place
-  montrée à l'équipe (`_publierPosition`). Aucune règle du pas : le trajet est sur des tracés. Regard :
+  chute ou montée d'un front de masse (`_chuteDepuis`, tirée de `_pas` ; le survol attend la fin de la chute).
+  Aucune règle du pas : le trajet est sur des tracés. Regard :
   `SURVOL.regard` = 3 m devant sur le trajet (cap et pente du sol jusque-là, `_regardSurvol` ; yeux baissés de
   0,1 rad pour voir le ruban), tourné en douceur (`SURVOL.virage`), pris d'un coup au départ et à l'arrivée d'un
   passage.
@@ -2588,12 +2588,13 @@ Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on l
   plus de 1 m ou à un autre niveau. « Survoler » après un arrêt reprend donc où l'on s'est arrêté ; à l'arrivée, il
   repart du départ.
 - **Vitesse** (décision produit) : ×1 = 3 m/s (le double d'une marche rapide, l'allure du pavé de la vue), ×2 = 6,
-  ×4 = 12 m/s ; choix gardé d'un survol à l'autre tant que la vue reste ouverte. 1 km : 5 à 6 min en ×1, 1 min 30
-  en ×4. Tant qu'une tuile à portée attend (`e.tuilesReste`), le survol avance au pas : la scène d'abord.
+  ×4 = 12, ×8 = 24 m/s (grandes distances) ; choix gardé d'un survol à l'autre tant que la vue reste ouverte. 1 km :
+  5 à 6 min en ×1, 1 min 30 en ×4, 45 s en ×8. Tant qu'une tuile à portée attend (`e.tuilesReste`), le survol avance au pas : la scène d'abord.
 - **Étapes** (`_preparerSurvol`) : les consignes de `ItiGuidage.construire(road)` — virage, branche, demi-tour
   (un croisement « tout droit » ne ralentit pas), changement de niveau, étape, arrivée — et les **POI danger**
   montrés par les filtres à moins de 5 m du trajet de leur niveau (`ItiGuidage.projeter(…, niveau)`). De 5 m avant
-  à 2 m après une étape : 1,5 m/s × √vitesse (1,5 / 2,1 / 3 m/s), freinage et relance à 6 m/s². ⚠️ contrat : aucun
+  à 2 m après une étape : 1,5 m/s × √vitesse, plafonné à 3 m/s (1,5 / 2,1 / 3 / 3 m/s : en ×8 comme en ×4 la
+  consigne reste lisible plus de 2 s, mesuré 2,2 à 2,4 s), freinage et relance à 6 m/s². ⚠️ contrat : aucun
   texte ni calcul du guidage copié — le bandeau est celui du guidage (`_lireGuidage` → `ItiGuidage.apercu` à
   l'abscisse du survol), **montré pendant le survol même 🪧 Guidage décoché**, chevrons compris. Près d'un danger,
   `_bandeauSurvol` met « Danger sur le trajet : nom » en tête (triangle, liseré rouge du bandeau d'écart) et la
@@ -2602,16 +2603,29 @@ Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on l
 - **Arrêt** (décision produit) : toucher la scène ou la zone du joystick (écouteur en capture sur la vue ; le
   toucher n'ouvre pas la fiche de ce qu'il vise, `_toucher`), une touche ou un bouton de déplacement, Échap (avant
   la fermeture de la vue) ou ■ arrêtent le survol et rendent la main **là où l'on est**, en libre : on s'arrête pour
-  regarder un endroit, pas pour revenir au départ. Arrêté aussi par 🚨 (avant l'ouverture de la Sortie d'urgence),
-  un itinéraire changé ou effacé, la vue d'édition, le passage en suivi, une place déplacée par autre chose
+  regarder un endroit, pas pour revenir au départ. Arrêté aussi par un itinéraire changé ou effacé, la vue d'édition, le passage en suivi, une place déplacée par autre chose
   (recherche, favori, 🪜 touché), la perte du contexte WebGL ; la fermeture le jette. Arrivée atteinte : toast
   `vue3d.survol.fin`. **Pause** : l'abscisse est figée, la consigne reste, la boucle est au repos.
+- **Urgence et Secours** (décision produit) : le survol est coupé par leur **état**, pas bouton par bouton —
+  `_urgenceEnCours`, lu à la cadence du guidage (`_veillerSurvol`, 250 ms) : itinéraire d'urgence (`road.urgence`),
+  `SecoursMode.isOpen()`, fenêtre de la Sortie d'urgence (`#kta-sortie-urgence-modal`), `LostMode.isActive()`,
+  `EmergencyMode.isActif()` (Affichage XL), alerte de niveau urgence affichée (`.kta-alert-level-emergency`). Sont
+  ainsi couverts : 🚨 de la vue (qui arrête aussi d'elle-même, avant l'ouverture) et de l'en-tête, commande vocale
+  (`voiceCommand.js` : Sortie d'urgence, Mode Secours), tuile du menu Tracker ouvert depuis la vue, raccourcis du
+  Mode Secours, recherche → assigner, alerte reçue (`alertChecker.js`), sortie d'urgence tracée par une extension.
+  « Survoler » est refusé tant que l'état dure. 🩸 Un nouvel écran d'urgence doit entrer dans `_urgenceEnCours`.
+  Toute **autre** fenêtre de l'app par-dessus la vue (`_recouverte` : ≡ Filtres, Aide, confirmation) met le survol
+  en **pause**.
+- **Équipe** (décision produit) : la place survolée n'est jamais publiée (`_publierPosition` : retirée dès le
+  lancement, on n'est pas là où est la caméra) ; à l'arrêt ou à l'arrivée, la publication reprend comme pour toute
+  place libre (« en vue 3D »).
 - Aucun recalcul automatique pendant le survol (`_recalerLibre`) ; le tracker, le niveau actif de la carte et le
   réglage du guidage ne sont pas touchés. À la fermeture, « Je suis ici ? » se pose comme après une marche en libre.
 - État : `etat().survol` (`dispo`, `actif`, `pause`, `fois`, `sM`, `totalM`, `vitesse`, `etape`, `danger`,
   `etapes`, `fin`) ; API `KtaVue3D.survol.lancer() / pause([oui]) / vitesse(n) / arreter()`.
 - Preuve : `checkup-vue-3d.js`, `KTA_V3D_SEUL=survol` (réseau fictif à 2 niveaux : croisement, danger, virage,
-  galerie inclinée, virage, puits, arrivée), Chromium et WebKit.
+  galerie inclinée, virage, puits, arrivée ; survol complet en ×8, états d'urgence, place jamais publiée), Chromium
+  et WebKit.
 
 ### Ajuster une forme en vue d'édition (décision du 04/11/2026)
 

@@ -64,16 +64,20 @@ dont c'est le même chiffre).
 |---|---|---|
 | 1 | Lancement | Un bouton « Survoler » dans la vue 3D, visible seulement quand un itinéraire est calculé ; rien ailleurs |
 | 2 | Caméra | À hauteur d'homme, regard dans le sens de la marche, le long du ruban ; elle suit la montée et la descente d'un changement de niveau |
-| 3 | Contrôles | Vitesse ×1 / ×2 / ×4, pause, reprise ; toucher l'écran ou une touche de déplacement arrête le survol et rend la main |
+| 3 | Contrôles | Vitesse ×1 / ×2 / ×4 (puis ×8, ligne 5), pause, reprise ; toucher l'écran ou une touche de déplacement arrête le survol et rend la main |
 | 4 | Étapes | Aux virages du guidage, changements de niveau et POI de danger : ralentir et afficher la consigne, avec les textes et le calcul du guidage |
 
-Choix faits à la livraison, à valider : ×1 = 3 m/s (le double d'une marche rapide ; 1 km en 5 à 6 min, 1 min 30 en
-×4) ; à l'arrêt la main est rendue **là où l'on est** (on s'arrête pour regarder un endroit), et « Survoler » reprend
-de cette place tant qu'elle est sur le trajet, sinon du départ ; le bouton n'existe ni en vue d'édition ni pour un
-guidage d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché ; un POI jonction se franchit
-derrière le fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; la place
-survolée est montrée à l'équipe comme toute place libre (« en vue 3D »). Détail : `tracking.md` § Vue 3D › Survol
-de l'itinéraire.
+| 5 | Vitesse ×8 (retour du 02/12/2026) | Une quatrième vitesse, 24 m/s, pour les grandes distances ; le ralenti aux étapes reste lisible (3 m/s au plus, plus de 2 s par consigne) |
+| 6 | Équipe (retour du 02/12/2026) | La place survolée n'est pas publiée (on n'est pas là où est la caméra) ; la publication normale reprend à l'arrêt |
+| 7 | Urgence, Secours (retour du 02/12/2026) | Coupé par leur état, quel que soit le chemin qui les ouvre, pas bouton par bouton |
+
+Choix de la livraison, validés par KARMA le 02/12/2026 : ×1 = 3 m/s (le double d'une marche rapide ; 1 km en 5 à
+6 min) ; à l'arrêt la main est rendue **là où l'on est** (on s'arrête pour regarder un endroit), et « Survoler »
+reprend de cette place tant qu'elle est sur le trajet, sinon du départ ; texte « Danger sur le trajet » propre au
+survol (le guidage ne connaît pas les dangers) ; le bouton n'existe ni en vue d'édition ni pour un guidage
+d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché. Un POI jonction se franchit derrière le
+fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; une fenêtre ordinaire
+par-dessus la vue met le survol en pause. Détail : `tracking.md` § Vue 3D › Survol de l'itinéraire.
 
 ## Décisions de KARMA (QCM du 02/11/2026) : mode mixte, dangers, favoris, équipe
 

@@ -709,10 +709,11 @@ To prepare a trip: the view goes along the route for you, as if you were walking
 
 - As soon as a route is calculated, the **Fly through** button appears at the bottom right of the view (at eye level; not in ✏️ Edit, nor during an emergency exit).
 - The view moves along the strip, at eye height, looking ahead. It walks down or up a sloping tunnel; at a shaft or stairs, the screen goes black and it carries on at the other level.
-- **Speed**: ×1, ×2 or ×4. **Pause** and **resume** with the button left of the speeds.
+- **Speed**: ×1, ×2, ×4 or ×8. **Pause** and **resume** with the button left of the speeds.
 - It **slows down** at the turns announced by the guidance, at level changes, at stops and near a **danger** point close to the route; the banner then gives the instruction (with “Hazard on the route” first). The instruction shows during the fly-through even if 🪧 Guidance is unticked.
 - **Stop**: touch the scene, move the joystick, press a move key, Esc or the square button. You stay **where you are**, in free mode, to look around; **Fly through** carries on from that spot (at the destination, it starts again from the start).
-- The fly-through also stops if the route changes, if you open 🚨 or switch to ✏️ Edit. The tracker does not move.
+- The fly-through also stops if the route changes, if you switch to ✏️ Edit, and as soon as an emergency opens (🚨, Rescue mode, emergency alert), wherever it comes from. Another window opened on top (≡ Filters, help) pauses it.
+- The tracker does not move, and the spot you fly over is **not** shown to your team: you are not there. Once stopped, your free spot is shown “in 3D view” again, as usual.
 
 #### 🚨 Dangers, favourites and emergency exit
 
