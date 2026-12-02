@@ -15,7 +15,7 @@
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
 //   placerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre d'un add-on,
 //   _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
-//   allerA(choix) (« Y aller en 3D » : résultat de la recherche, pris par SearchPoints.prendreChoix),
+//   allerA(choix) (résultat de la recherche, pris par SearchPoints.prendreChoix : la vue se tourne vers lui),
 //   raccourcis() (touches et gestes, lus par shortcutsCheatsheet.js), altitude(x, y) / entremeles() (relevés du
 //   checkup : sol en pente, niveaux entremêlés) } ;
 //   code « six vers le bas » : kta:vue3dCode ;
@@ -40,8 +40,8 @@
 // ktaSignalerDonneesPlan), empreinte relue après la rafale, scène refaite sur place (_majDonnees). Guidage : bandeau,
 // chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre), survol de l'itinéraire (_majSurvol) ; toucher
 // un POI ouvre sa fiche de la carte (_ouvrirFiche, « Y aller » : origineItineraire). En
-// libre, un tracker choisi comme départ depuis la vue y amène la place (placerSurTracker) ; un tracker recalé (« 📍 Je
-// suis ici ») ne la bouge pas (trackerRecale).
+// libre, un tracker choisi comme départ depuis la vue y amène la place (placerSurTracker), « 📍 Je suis ici » d'une
+// fiche la pose au point (trackerRecale).
 // ⚠️ contrat : hauteur = celle DU NIVEAU affiché (config.js > getNiveauVertical / setHauteurNiveau), la même que
 // ⛏️ Volume exploité, réglée aussi en 3D ; un changement de niveau (passage 🪜, suivi) reprend la sienne (_reindexer).
 // ⚠️ contrat : déplacement à hauteur d'yeux = règle du pas, jamais une copie (tracking.js >
@@ -11975,7 +11975,7 @@
   }
 
   // Survol arrêté : la place reste où elle est, en libre. `raison` : "fin" (arrivée atteinte), "toucher", "commande",
-  // "echap", "bouton", "urgence", "itineraire", "vue", "deplace", "contexte", "api". → true s'il tournait.
+  // "echap", "bouton", "urgence", "itineraire", "vue", "deplace", "contexte", "api", "recherche". → true s'il tournait.
   function _arreterSurvol(raison) {
     const e = _e, sv = e && e.survol;
     if (!sv) return false;
@@ -12692,18 +12692,18 @@
     return out;
   }
 
-  // ── « Y aller en 3D » : résultat de la recherche (🔍 de la colonne, Ctrl/Cmd+K) ──────────────────────────────
+  // ── Résultat de la recherche (🔍 de la rangée du haut, Ctrl/Cmd+K) : se tourner vers lui ───────────────────────
   // ⚠️ contrat (décision produit) : fenêtre, portée et filtres de la recherche de la carte (searchPoints.js) ;
   // le résultat choisi est pris par la vue (SearchPoints.prendreChoix, posé à l'ouverture, retiré à la fermeture) : la
-  // carte dessous ne bouge pas. La vue passe en libre (le tracker ne bouge pas), prend le niveau de l'objet s'il n'est
-  // pas sur le sien (niveau de la 3D seul, comme ▲ ▼ de la vue d'édition, derrière le geste d'un passage), se place
-  // devant lui et ouvre sa fiche : fiche du point, ou fiche de l'objet comme un toucher, même réglage 🗂️ coupé (le
-  // choix est explicite). Cible : le point précis d'un POI (KtaPoiPrecis.cible), le milieu d'un tracé ou d'une
-  // structure en ligne (à mi-longueur), le centre des sommets d'une zone ou d'une structure (celui de la carte).
-  // Vue d'édition : la place à ALLER.recul[0] m de la cible, cap gardé, caméra rattachée (elle vise 2 m devant la
-  // place : la cible au centre). Hauteur d'yeux : la première place libre (_coince, structures comprises) à
-  // ALLER.recul m, du côté d'où l'on vient d'abord, face à la cible ; aucune : le point libre le plus proche.
-  // Une greffe qui coupe les fiches (jeu) refuse : 🔍 caché, choix refusé avec un toast, la carte ne bouge pas.
+  // carte dessous ne bouge pas. La vue NE se déplace PAS (cohérence avec le guidage : « Y aller » part d'où l'on est) :
+  // place, niveau et mode gardés, la caméra pivote vers la cible (cap seulement, même loin ou derrière un mur ; caméra
+  // rattachée en vue d'édition), puis sa fiche s'ouvre : fiche du point, ou fiche de l'objet comme un toucher, même
+  // réglage 🗂️ coupé (le choix est explicite). En suivi, le cap est celui de l'appareil : le regard reste tenu vers la
+  // cible tant que cette fiche est ouverte (e.regard, _lireTracker), le suivi continue. Objet d'un autre niveau : pivot
+  // vers sa position en plan, le bandeau du niveau le dit (_annoncerAutreNiveau). Cible : le point précis d'un POI
+  // (KtaPoiPrecis.cible), le milieu d'un tracé ou d'une structure en ligne (à mi-longueur), le centre des sommets
+  // d'une zone ou d'une structure (celui de la carte). « 📍 Je suis ici » de la fiche, lui, y pose la vue
+  // (trackerRecale → _placerPres). Une greffe qui coupe les fiches (jeu) refuse : 🔍 caché, choix refusé avec un toast.
   const ALLER = { recul: [2, 3.5, 5, 8], directions: 12 };
   const FAMILLE_RECHERCHE = { road: "roads", zone: "zones", structure: "structures" };
 
@@ -12768,7 +12768,16 @@
     return { x: x / pts.length, y: y / pts.length };
   }
 
-  // Place devant la cible t (px plan) → { x, y, cap }.
+  // Cap (°) de la place vers t (px plan) ; null si t est sous les pieds (cap gardé).
+  function _capVers(t) {
+    const e = _e, dx = t.x - e.pos.x, dy = t.y - e.pos.y;
+    if (Math.hypot(dx, dy) < 0.05 * e.sc) return null;
+    return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+  }
+
+  // Place devant la cible t (px plan) → { x, y, cap }. Vue d'édition : à ALLER.recul[0] m, cap gardé (la caméra vise
+  // 2 m devant la place : la cible au centre). Hauteur d'yeux : la première place libre (_coince, structures comprises)
+  // à ALLER.recul m, du côté d'où l'on vient d'abord, face à la cible ; aucune : le point libre le plus proche.
   function _placeDevant(t) {
     const e = _e, sc = e.sc;
     if (e.vue === "plongee") {
@@ -12801,8 +12810,8 @@
     return true;
   }
 
-  // c : { kind ("point" | "road" | "zone" | "structure"), item, layerId } (le choix de la recherche). → true si la vue
-  // y va (geste de niveau compris : la fiche s'ouvre à l'arrivée).
+  // c : { kind ("point" | "road" | "zone" | "structure"), item, layerId } (le choix de la recherche, un favori). → true
+  // si la vue s'est tournée vers l'objet (fiche ouverte ou non : objet masqué).
   function allerA(c) {
     const e = _e;
     if (!e || !c || !c.item || e.geste) return false;
@@ -12819,6 +12828,43 @@
     const n = _niveauCible(o), autre = Number.isInteger(n) && n !== e.niveau;
     _fermerFiche();
     _ajusterAnnuler();
+    _arreterSurvol("recherche");   // le survol reprendrait le regard à l'image suivante
+    _rattacher();
+    const cap = _capVers(t);
+    if (cap !== null) e.cap = cap;
+    e.recherche = { allees: (e.recherche ? e.recherche.allees : 0) + 1, kind: c.kind, cible: { x: t.x, y: t.y },
+      niveau: e.niveau, niveauObjet: Number.isInteger(n) ? n : null, autreNiveau: autre,
+      place: { x: e.pos.x, y: e.pos.y }, cap: e.cap, fiche: false, masque: false };
+    e.sale = true;
+    e.recherche.fiche = !!(f ? _ouvrirFicheObjet(_objetVu(f, o)) : _ouvrirFiche(o));
+    e.regard = e.mode === "suivi" && cap !== null && e.fiche ? { x: t.x, y: t.y, fiche: e.fiche } : null;
+    console.log("[Vue3D] recherche : regard vers " + c.kind + (autre ? " (niveau " + n + ")" : ""));
+    if (autre) _annoncerAutreNiveau(n);
+    // Objet masqué (filtre, calque, niveau décoché) : sa fiche se fermera à la première relecture (_majFicheObjet).
+    else if (f && !_retrouver((e.vus && e.vus[f]) || [], o)) {
+      e.recherche.masque = true;
+      _toast(_t("vue3d.rechercheMasque"), "info");
+    }
+    return true;
+  }
+
+  // Objet choisi sur un autre niveau que celui de la vue : le bandeau du niveau (le même qu'après un passage) le dit,
+  // la vue reste sur le sien.
+  function _annoncerAutreNiveau(n) {
+    const e = _e;
+    _annoncerNiveau();
+    if (!e.bandeauNiveau) return;
+    e.bandeauNiveau.textContent = _t("vue3d.rechercheAutreNiveau", { n: _fmtNiveau(n), ici: _fmtNiveau(e.niveau) });
+    e.bandeauNiveauFin = performance.now() + 2 * GESTE.bandeau;
+  }
+
+  // Pose la vue en libre devant t (px plan, _placeDevant) au niveau n (null : le sien), derrière le geste d'un passage
+  // s'il change (niveau de la 3D seul, comme ▲ ▼ de la vue d'édition) ; apres(place) à l'arrivée. → false si refusé
+  // (geste déjà en cours).
+  function _placerPres(t, n, apres) {
+    const e = _e;
+    if (!e || e.geste) return false;
+    const autre = Number.isInteger(n) && n !== e.niveau;
     const arriver = function () {
       if (_e !== e) return;   // vue fermée (ou rouverte) pendant le geste
       const cfg = window.APP_CONFIG || {};
@@ -12829,23 +12875,16 @@
       }
       if (autre) {
         e.changementsNiveau++;
-        console.log("[Vue3D] recherche : niveau " + n);
+        console.log("[Vue3D] placée au niveau " + n);
         _reindexer();
       }
       _rattacher();
       const p = _placeDevant(t);
       e.pos.x = p.x; e.pos.y = p.y; e.cap = p.cap;
-      e.aBouge = true; e.libreBouge = true; e.sortie = null;
+      e.sortie = null;
       if (autre) { _majPassage(); _annoncerNiveau(); }
-      e.recherche = { allees: (e.recherche ? e.recherche.allees : 0) + 1, kind: c.kind, cible: { x: t.x, y: t.y },
-        niveau: e.niveau, place: { x: p.x, y: p.y }, fiche: false, masque: false };
       e.sale = true;
-      e.recherche.fiche = !!(f ? _ouvrirFicheObjet(_objetVu(f, o)) : _ouvrirFiche(o));
-      // Objet masqué (filtre, calque, niveau décoché) : la vue y est, sa fiche se fermerait à la première relecture.
-      if (f && !_retrouver((e.vus && e.vus[f]) || [], o)) {
-        e.recherche.masque = true;
-        _toast(_t("vue3d.rechercheMasque"), "info");
-      }
+      if (apres) apres(p);
     };
     if (autre && _gesteAnime) _lancerGeste(_auDessus(n, e.niveau) ? 1 : -1, arriver);
     else arriver();
@@ -12873,28 +12912,25 @@
   }
 
   // Le tracker vient d'être recalé pendant la vue (tracking.js > _notifierRecalage : « 📍 Je suis ici » d'une fiche,
-  // « Ici » de « D'où pars-tu ? », Secours). ⚠️ contrat (décision produit) : la place NE bouge PAS — on dit où est le
-  // tracker, pas où regarder ; seule la question « Je suis ici ? » de la fermeture est retirée tant qu'on n'avance
-  // pas (on vient de dire où l'on est). En suivi, un « Je suis ici » (`opts.dansGalerie`) passe en libre à cet
-  // instant, avant toute image (la vue ne lit pas le tracker recalé), toast à l'appui ; on revient au suivi par le
-  // bouton habituel. Un autre recalage en suivi (Secours) se laisse suivre. Fermée : rien. → true si la place reste.
-  function trackerRecale(opts) {
+  // « Ici » de « D'où pars-tu ? », Secours…) ; pt : { x, y (px plan, le point du recalage), niveau (null : plan à un
+  // niveau) }. ⚠️ contrat (décision produit) : « 📍 Je suis ici » d'une fiche (`opts.dansGalerie`, fiche ouverte par
+  // la recherche ou par un toucher, bulle de l'urgence) POSE la vue au point : en libre, première place libre devant
+  // lui et à son niveau (_placerPres, derrière le geste d'un passage s'il change) ; en suivi, rien à faire, la vue suit
+  // le tracker recalé (place et niveau, fondu du suivi). Un autre recalage ne déplace pas la place (« Ici » : le
+  // tracker vient d'elle ; Secours). Dans tous les cas, la question « Je suis ici ? » de la fermeture est retirée tant
+  // qu'on n'avance pas (on vient de dire où l'on est). Fermée : rien. → true si la vue est posée au point.
+  function trackerRecale(opts, pt) {
     const e = _e;
     if (!e) return false;
-    if (e.mode === "suivi") {
-      if (!(opts && opts.dansGalerie)) return false;
-      // Niveau tenu comme après un passage 🪜 : en libre, la vue garderait sinon le niveau actif de la carte.
-      const cfg = window.APP_CONFIG || {};
-      if (Number.isInteger(e.niveau)) {
-        e.niveauLibre = e.niveau;
-        e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
-      }
-      e.libreBouge = false;
-      _passerEnLibre();
-      _toast(_t("vue3d.libreApresRecalage"), "success");
-    }
     e.aBouge = false;
-    return true;
+    if (e.mode === "suivi" || !(opts && opts.dansGalerie)) return false;
+    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return false;
+    const n = Number.isInteger(pt.niveau) && e.niveau !== null ? pt.niveau : null;
+    return _placerPres({ x: pt.x, y: pt.y }, n, function () {
+      // La place est au tracker (à un pas près) : ni « Je suis ici ? », ni pseudo « 3D » pour l'équipe.
+      e.aBouge = false; e.libreBouge = false;
+      console.log("[Vue3D] « Je suis ici » : vue posée au point");
+    });
   }
 
   // Le tracker est choisi comme départ DEPUIS la vue (« D'où pars-tu ? » → « Ma dernière position ») : en mode libre,
@@ -12999,6 +13035,8 @@
 
   function _lireTracker() {
     const e = _e;
+    // Regard tenu vers un résultat de la recherche (allerA) tant que sa fiche est ouverte ; sinon, la boussole.
+    if (e.regard && e.regard.fiche !== e.fiche) e.regard = null;
     if (typeof window.getTrackingPosition !== "function") return;
     const p = window.getTrackingPosition();
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
@@ -13013,7 +13051,11 @@
     }
     // Cap : le bruit de la boussole (écart < BRUIT_CAP) ne relance pas le rendu ; un vrai virage se suit jusqu'au
     // bout (à 0,2° près), puis la vue se repose. Sans ce seuil, on redessinait à chaque image en restant immobile.
-    if (typeof window.getPlanRelHeading === "function") {
+    if (e.regard) {
+      const c = _capVers(e.regard);
+      if (c !== null && Math.abs(((c - e.cap + 540) % 360) - 180) > 0.2) { e.cap = c; e.sale = true; }
+      e.virage = false;
+    } else if (typeof window.getPlanRelHeading === "function") {
       const c = Number(window.getPlanRelHeading());
       if (Number.isFinite(c)) {
         const dc = ((c - e.cap + 540) % 360) - 180, adc = Math.abs(dc);
@@ -16024,9 +16066,9 @@
           (Number.isFinite(e.ecartLibre) ? +e.ecartLibre.toFixed(2) : -1) },
       dessin: _etatDessin(),
       fichesObjets: { voulu: _fichesObjets(), bouton: e.boutonFiches ? e.boutonFiches.getAttribute("aria-pressed") : null },
-      // Dernier « Y aller en 3D » (allerA) et 🔍 de la rangée du haut montré ou non.
+      // Dernier résultat de la recherche (allerA), regard tenu en suivi et 🔍 de la rangée du haut montré ou non.
       recherche: Object.assign({ haut: !!(e.boutonRechercheHaut && !e.boutonRechercheHaut.hidden),
-        preneur: !!e.rendreRecherche }, e.recherche || { allees: 0 }),
+        preneur: !!e.rendreRecherche, regard: !!e.regard }, e.recherche || { allees: 0 }),
       fiche: e.fiche && e.fiche.objet ? { famille: e.fiche.famille, uid: e.fiche.objet.uid || null,
         type: e.fiche.objet.type, session: e.fiche.session, registre: e.fiche.registre,
         note: !!e.fiche.boite.querySelector(".kta-note-popup-textarea"),

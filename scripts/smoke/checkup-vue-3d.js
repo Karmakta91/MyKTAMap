@@ -12372,19 +12372,24 @@ async function sectionTexturesSol(nav) {
   }
 }
 
-// ── 43. 🔍 Recherche depuis la vue 3D (vue3d.js > allerA, _choixRecherche ; searchPoints.js > prendreChoix) ─────────
-// Pointeur fin (1200 × 800), relevé fictif vidé, plan à deux niveaux simulé (0 et −1) : un pilier, une zone, un tracé
+// ── 43. 🔍 Recherche depuis la vue 3D (vue3d.js > allerA, _choixRecherche, trackerRecale ; searchPoints.js >
+// prendreChoix) ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// Pointeur fin (1200 × 800), relevé fictif vidé, plan à deux niveaux simulé (0 et −1) : un pilier, une zone, deux tracés
 // au 0, un tracé au −1, un POI au 0 avec point précis, un POI au −1 (tous fictifs, en mémoire). 🔍 à hauteur d'yeux dans
 // la rangée du haut, à gauche de ⚙️, même gabarit, colonne cachée ; rangée sur une ligne sans débord ni chevauchement au
 // téléphone (390 × 844) et en paysage bas (852 × 393) ; en vue d'édition, en tête de colonne juste au-dessus de 🗺️ (et
 // plus dans la rangée). Ctrl+K ouvre la fenêtre de la
-// carte AU-DESSUS de la vue ; Échap la ferme sans rien changer. Choisir un résultat (vrai clic dans la fenêtre) : vue
-// en libre devant l'objet, face à lui (hauteur d'yeux) ou centrée sur lui (vue d'édition), niveau changé derrière le
-// geste, fiche ouverte (point : son nom ; tracé, zone, structure : sa famille et son uid), tracker, niveau actif et
-// carte immobiles. Greffe qui coupe les fiches : 🔍 caché, choix refusé. Vue fermée : la recherche reprend la carte.
+// carte AU-DESSUS de la vue ; Échap la ferme sans rien changer. Choisir un résultat (vrai clic dans la fenêtre) : place,
+// niveau et mode de la vue inchangés, caméra tournée vers la cible (objet d'un autre niveau : vers sa position en plan,
+// bandeau du niveau), fiche ouverte (point : son nom ; tracé, zone, structure : sa famille et son uid), tracker, niveau
+// actif et carte immobiles ; vue d'édition : place gardée, caméra rattachée. « Y aller » de cette fiche : départ de la
+// place de la 3D en libre, du tracker en suivi (vue restée en suivi, regard tenu tant que la fiche est ouverte).
+// « 📍 Je suis ici » de cette fiche : libre → tracker recalé et vue posée devant le point, à son niveau (−1, derrière
+// le geste) ; suivi → la vue suit le tracker recalé. Greffe qui coupe les fiches : 🔍 caché, choix refusé. Vue fermée :
+// la recherche reprend la carte.
 async function sectionRecherche3D(nav) {
   const nom = "§ 43 ";
-  console.log("§ 43 — 🔍 recherche depuis la vue 3D (y aller en 3D)");
+  console.log("§ 43 — 🔍 recherche depuis la vue 3D (se tourner vers l'objet, Y aller, Je suis ici)");
   const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
   const page = await ctx.newPage();
   const erreurs = [];
@@ -12435,6 +12440,7 @@ async function sectionRecherche3D(nav) {
         points: [P(-14, 8), P(-10, 8), P(-10, 12), P(-14, 12)] }]);
       window.setRoads([{ uid: "rd_re_0", type: "principal", level: 0, label: "Tracé recherche fictif",
         points: [P(-20, -20), P(-20, 0)] },
+        { uid: "rd_re_axe", type: "principal", level: 0, points: [P(-30, 0), P(30, 0)] },
         { uid: "rd_re_m1", type: "principal", level: -1, points: [P(20, 10), P(20, 20)] }]);
       window.setEditorPoints([
         Object.assign({ id: "Repère recherche alpha fictif", nom: "Repère recherche alpha fictif", uid: "pt_re_a",
@@ -12464,6 +12470,9 @@ async function sectionRecherche3D(nav) {
         const c = window.map.getCenter();
         return { pos: e.pos ? rel(e.pos) : null, cap: e.cap, niveau: e.niveau, mode: e.mode, vue: e.vue, fiche: e.fiche,
           recherche: e.recherche, actif: window.APP_CONFIG.activeLevel, tracker: tr ? rel(tr) : null,
+          bouge: e.aBouge, bandeauNiveau: e.bandeauNiveau,
+          texteAutre: window.I18n.t("vue3d.rechercheAutreNiveau", { n: window.ktaFormatNiveau(-1),
+            ici: window.ktaFormatNiveau(0) }),
           trackerNiveau: window.getTrackerLevel(), carte: [+c.lat.toFixed(3), +c.lng.toFixed(3)],
           modale: !!document.getElementById("kta-search-modal") };
       });
@@ -12496,6 +12505,10 @@ async function sectionRecherche3D(nav) {
     const angle = function (a, b) { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return d; };
     const capVers = function (de, a) {
       return (Math.atan2(a[0] - de[0], -(a[1] - de[1])) * 180 / Math.PI + 360) % 360;
+    };
+    // Places relues au cm (__reRel arrondit à 2 décimales).
+    const memePlace = function (a, b, tol) {
+      return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) <= (tol || 0.015);
     };
 
     // 1. Bouton : dans la rangée du haut à hauteur d'yeux (à gauche de ⚙️), au-dessus de 🗺️ en vue d'édition.
@@ -12620,65 +12633,157 @@ async function sectionRecherche3D(nav) {
     nom + "Échap sans choix : fenêtre fermée, vue, place, mode et carte inchangés, vue toujours ouverte",
       { av: av, ap: ap, ouverte: await page.evaluate(function () { return window.KtaVue3D.etat().ouvert; }) });
 
-    // 3. POI du même niveau, à point précis : place devant le point précis, face à lui, fiche, tracker immobile.
+    // 3. POI du même niveau, à point précis (libre) : la vue ne bouge pas (place, niveau, mode), la caméra pivote vers
+    // le point précis, sa fiche s'ouvre ; tracker et carte immobiles.
     const a0 = await lire();
     const okA = await choisir("recherche alpha", "point");
     const a1 = await lire();
-    const dA = Math.hypot(a1.pos[0] - 16, a1.pos[1] - 3);
-    verifier(okA && !a1.modale && a1.mode === "libre" && a1.fiche && a1.fiche.nom === "Repère recherche alpha fictif" &&
-      a1.recherche.kind === "point" && dA >= 1.9 && dA <= 8.1 &&
-      angle(a1.cap, capVers(a1.pos, [16, 3])) < 2 && a1.niveau === 0 &&
+    verifier(okA && !a1.modale && a1.mode === a0.mode && a1.mode === "libre" && a1.fiche &&
+      a1.fiche.nom === "Repère recherche alpha fictif" && a1.recherche.kind === "point" &&
+      memePlace(a1.pos, a0.pos) && a1.niveau === 0 && angle(a1.cap, capVers(a1.pos, [16, 3])) < 1 &&
+      angle(a0.cap, capVers(a0.pos, [16, 3])) > 20 && !a1.recherche.autreNiveau && !a1.bouge &&
       JSON.stringify(a1.tracker) === JSON.stringify(a0.tracker) && a1.trackerNiveau === 0 &&
       JSON.stringify(a1.carte) === JSON.stringify(a0.carte),
-    nom + "POI choisi : vue en libre devant son point précis (" + dA.toFixed(1) + " m), face à lui, sa fiche ; " +
+    nom + "POI choisi : place, niveau et mode inchangés, caméra tournée vers son point précis, sa fiche ; " +
       "tracker et carte immobiles", { a0: a0, a1: a1 });
 
-    // 4. POI d'un autre niveau : geste, niveau de la 3D au −1, fiche ; niveau actif et tracker au 0.
+    // 4. POI d'un autre niveau : pas de geste ni de changement de niveau, pivot vers sa position en plan, bandeau
+    // « au niveau −1 », sa fiche ; niveau actif et tracker au 0.
     const okB = await choisir("recherche beta", "point");
-    await attendreGeste();
+    await page.waitForTimeout(300);
     const bb = await lire();
-    const dB = Math.hypot(bb.pos[0] + 15, bb.pos[1] + 15);
-    verifier(okB && bb.niveau === -1 && bb.fiche && bb.fiche.nom === "Repère recherche beta fictif" && dB <= 8.1 &&
-      bb.actif === 0 && bb.trackerNiveau === 0 && JSON.stringify(bb.tracker) === JSON.stringify(a0.tracker) &&
-      bb.recherche.niveau === -1,
-    nom + "POI du −1 : la 3D passe au −1 (geste), place devant lui, sa fiche ; niveau actif et tracker au 0", bb);
+    verifier(okB && bb.niveau === 0 && memePlace(bb.pos, a0.pos) && angle(bb.cap, capVers(bb.pos, [-15, -15])) < 1 &&
+      bb.fiche && bb.fiche.nom === "Repère recherche beta fictif" && bb.recherche.autreNiveau === true &&
+      bb.recherche.niveauObjet === -1 && bb.bandeauNiveau === bb.texteAutre && bb.texteAutre.indexOf("{") < 0 &&
+      bb.actif === 0 && bb.trackerNiveau === 0 && JSON.stringify(bb.tracker) === JSON.stringify(a0.tracker),
+    nom + "POI du −1 : la vue reste au 0 et à sa place, tournée vers lui, bandeau « " + bb.texteAutre + " », sa " +
+      "fiche ; niveau actif et tracker au 0", bb);
 
-    // 5. Tracé, zone, structure (retour au 0) : fiche de l'objet, comme un toucher.
+    // 5. Tracé, zone, structure : fiche de l'objet comme un toucher, caméra tournée vers son milieu, place gardée.
     const obj = {};
     for (const q of [["Tracé recherche fictif", "road"], ["Zone recherche fictive", "zone"],
       ["Pilier recherche fictif", "structure"]]) {
       const ok = await choisir(q[0], q[1]);
-      await attendreGeste();
       const f = await lire();
       obj[q[1]] = ok && f.fiche ? { famille: f.fiche.famille, uid: f.fiche.uid, niveau: f.niveau, pos: f.pos,
         cap: f.cap, kind: f.recherche.kind, tracker: f.tracker, carte: f.carte, masque: f.recherche.masque } : null;
     }
     const cib = { road: [-20, -10], zone: [-12, 10], structure: [12, -10] };
-    const faceA = function (k) { const o = obj[k]; return !!o && angle(o.cap, capVers(o.pos, cib[k])) < 2; };
-    verifier(!!obj.road && obj.road.famille === "roads" && obj.road.uid === "rd_re_0" && obj.road.niveau === 0 &&
+    const faceA = function (k) {
+      const o = obj[k];
+      return !!o && angle(o.cap, capVers(o.pos, cib[k])) < 1 && memePlace(o.pos, a0.pos) && o.niveau === 0;
+    };
+    verifier(!!obj.road && obj.road.famille === "roads" && obj.road.uid === "rd_re_0" &&
       obj.road.kind === "road" && faceA("road") && !obj.road.masque &&
       !!obj.zone && obj.zone.famille === "zones" && obj.zone.uid === "zn_re_z" && faceA("zone") &&
       !!obj.structure && obj.structure.famille === "structures" && obj.structure.uid === "st_re_p" &&
       faceA("structure") &&
       JSON.stringify(obj.structure.tracker) === JSON.stringify(a0.tracker) &&
       JSON.stringify(obj.structure.carte) === JSON.stringify(a0.carte),
-    nom + "tracé (retour au 0), zone, pilier : fiche de l'objet, place face à son milieu, tracker et carte immobiles",
-      obj);
-    // Pilier : place hors du pilier (première place libre), à 2 m au moins de son centre.
-    const dS = obj.structure ? Math.hypot(obj.structure.pos[0] - 12, obj.structure.pos[1] + 10) : 0;
-    verifier(dS >= 2.9, nom + "pilier : la place n'est pas dans le pilier (" + dS.toFixed(1) + " m de son centre)", dS);
+    nom + "tracé, zone, pilier : fiche de l'objet, place gardée, caméra tournée vers son milieu, tracker et carte " +
+      "immobiles", obj);
 
-    // 6. Vue d'édition : place à 2 m de la cible, cap gardé (la caméra vise la cible).
+    // 6. Vue d'édition : place gardée, cap tourné vers la cible, caméra rattachée, fiche.
     await ouvrirVue(true);
     const e0 = await lire();
     await choisir("recherche alpha", "point");
     const e1 = await lire();
-    const ecart = e1.pos ? [+(e1.pos[0] - 16).toFixed(2), +(e1.pos[1] - 3).toFixed(2)] : null;
     const vise = await page.evaluate(function () { return window.KtaVue3D.etat().camera.vise; });
-    verifier(e1.vue === "plongee" && e1.cap === e0.cap && e1.fiche &&
-      e1.fiche.nom === "Repère recherche alpha fictif" &&
-      Math.abs(Math.hypot(ecart[0], ecart[1]) - 2) < 0.05 && vise === null,
-    nom + "vue d'édition : place à 2 m devant le point précis, cap gardé, caméra rattachée, fiche", { e0, e1, vise });
+    verifier(e1.vue === "plongee" && memePlace(e1.pos, e0.pos) && angle(e1.cap, capVers(e1.pos, [16, 3])) < 1 &&
+      e1.fiche && e1.fiche.nom === "Repère recherche alpha fictif" && vise === null,
+    nom + "vue d'édition : place gardée, cap tourné vers le point précis, caméra rattachée, fiche", { e0, e1, vise });
+
+    // 6 bis. « Y aller » de la fiche ouverte par la recherche : départ de la place de la 3D en libre (ni du point, ni
+    // du tracker) ; en suivi, du tracker, la vue restant en suivi, regard tenu vers la cible tant que la fiche est
+    // ouverte, rendu à la boussole quand elle se ferme.
+    const yAller = async function () {
+      await page.evaluate(function () {
+        window.setRoads(window.getRoads().filter(function (r) { return r.type !== "itinerary"; }));
+      });
+      await page.locator("#kta-vue3d .kta-v3d-fiche .kta-popup-btn-aller").click();
+      await page.waitForTimeout(300);
+      if (await page.locator("#kta-iti-confirm-ok").count()) await page.locator("#kta-iti-confirm-ok").click();
+      await attendre(page, function () {
+        return window.getRoads().some(function (r) { return r.type === "itinerary"; });
+      }, 8000).catch(function () {});
+      return page.evaluate(function () {
+        const r = window.getRoads().find(function (x) { return x.type === "itinerary"; });
+        return r ? window.__reRel(r.waypoints[0]) : null;
+      });
+    };
+    await ouvrirVue(false);
+    await page.evaluate(function () {
+      const P = window.__reP(-10, 0);
+      window.KtaVue3D.placer(P.x, P.y, 0);
+    });
+    await page.waitForTimeout(200);
+    const y0 = await lire();
+    await choisir("recherche alpha", "point");
+    const wpL = await yAller();
+    const y1 = await lire();
+    verifier(y0.mode === "libre" && !!wpL && Math.hypot(wpL[0] + 10, wpL[1]) < 0.05 && memePlace(y1.pos, y0.pos) &&
+      JSON.stringify(y1.tracker) === JSON.stringify(y0.tracker),
+    nom + "« Y aller » (libre) : l'itinéraire part de la place de la 3D (−10, 0), ni du point ni du tracker ; " +
+      "tracker non recalé", { y0: y0, wp0: wpL, y1: y1 });
+    await page.evaluate(async function () {
+      window.KtaVue3D.suivre();
+      for (let i = 0; i < 30; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+    });
+    const s0 = await lire();
+    await choisir("recherche alpha", "point");
+    await page.waitForTimeout(500);
+    const s1 = await lire();
+    const wpS = await yAller();
+    const s2 = await lire();
+    await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      if (K.etat().fiche) document.querySelector('#kta-vue3d [data-v3d="ficheFermer"]').click();
+      for (let i = 0; i < 4; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+    });
+    const s3 = await lire();
+    verifier(s0.mode === "suivi" && s1.mode === "suivi" && s1.fiche && s1.recherche.regard &&
+      angle(s1.cap, capVers(s1.pos, [16, 3])) < 1 && memePlace(s1.pos, s0.pos) && s1.niveau === s0.niveau,
+    nom + "suivi : la recherche laisse la vue en suivi, à sa place, regard tenu vers la cible (fiche ouverte)",
+      { s0: s0, s1: s1 });
+    verifier(!!wpS && Math.hypot(wpS[0] - s0.tracker[0], wpS[1] - s0.tracker[1]) < 0.05 && s2.mode === "suivi" &&
+      !s3.recherche.regard,
+    nom + "« Y aller » (suivi) : l'itinéraire part du tracker, vue toujours en suivi ; fiche fermée : regard rendu",
+      { wp0: wpS, s2: s2, s3: s3 });
+
+    // 6 ter. « 📍 Je suis ici » de la fiche ouverte par la recherche. Libre, POI du −1 : tracker recalé au −1, vue
+    // posée près du point, au −1 (derrière le geste), face à lui ; fermer ne pose pas « Je suis ici ? ».
+    // Suivi, POI du 0 : la vue reste en suivi et suit le tracker recalé au point. Itinéraire de 6 bis effacé : un
+    // recalage le ferait replanifier (fenêtre par-dessus la vue).
+    await page.evaluate(function () {
+      window.setRoads(window.getRoads().filter(function (r) { return r.type !== "itinerary"; }));
+    });
+    await ouvrirVue(false);
+    const j0 = await lire();
+    await choisir("recherche beta", "point");
+    await page.locator("#kta-vue3d .kta-v3d-fiche .kta-popup-btn-here").click();
+    await attendreGeste();
+    const j1 = await lire();
+    const dJ = j1.pos ? Math.hypot(j1.pos[0] + 15, j1.pos[1] + 15) : 99;
+    verifier(j0.niveau === 0 && j1.trackerNiveau === -1 && Math.hypot(j1.tracker[0] + 15, j1.tracker[1] + 15) < 10 &&
+      j1.niveau === -1 && j1.mode === "libre" && dJ <= 8.1 &&
+      angle(j1.cap, capVers(j1.pos, [-15, -15])) < 2 && !j1.fiche && !j1.bouge && j1.actif === 0,
+    nom + "« Je suis ici » (recherche, POI du −1) : tracker recalé au −1, vue posée à " + dJ.toFixed(1) +
+      " m du point, au −1, face à lui ; fiche fermée", { j0: j0, j1: j1 });
+    await page.evaluate(async function () {
+      window.KtaVue3D.suivre();
+      window.recalerTrackerSurPoint(window.__reP(0, 0).x, window.__reP(0, 0).y, 0);
+      for (let i = 0; i < 40; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+    });
+    await attendreGeste();   // le suivi repasse du −1 au 0 derrière son fondu
+    const k0 = await lire();
+    await choisir("recherche alpha", "point");
+    await page.locator("#kta-vue3d .kta-v3d-fiche .kta-popup-btn-here").click();
+    await page.waitForTimeout(900);
+    const k1 = await lire();
+    verifier(k0.mode === "suivi" && k1.mode === "suivi" && Math.hypot(k1.tracker[0] - 16, k1.tracker[1] - 3) < 4 &&
+      memePlace(k1.pos, k1.tracker, 0.05) && !k1.fiche && !k1.bouge,
+    nom + "« Je suis ici » (recherche, suivi) : la vue reste en suivi et rejoint le tracker recalé au point",
+      { k0: k0, k1: k1 });
 
     // 7. Greffe qui coupe les fiches (jeu) : 🔍 caché, choix refusé (vue et carte immobiles).
     const g = await page.evaluate(async function () {
@@ -15089,8 +15194,8 @@ async function luminanceCapture(page, x0, y0, x1, y1) {
 // ── 56. ⭐ Favoris et ↶ Annuler / Rétablir de la rangée du haut (vue3d.js > _ouvrirMenuHaut, _allerFavori,
 // _historique, _majRangeeSerree ; KTA_V3D_SEUL=menusHaut) ──────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, un niveau : une galerie, un POI fictif mis en favori. À hauteur d'yeux : ⭐ montré, ↶ caché ;
-// ⭐ déplie la liste sous lui (icône du point, dans l'écran) ; un favori = un résultat 🔍 (allerA : la vue y va, menu
-// fermé). Vue d'édition : ⭐ et ↶ montrés ; ↶ déplie Annuler / Rétablir grisés selon l'historique ; Annuler retire
+// ⭐ déplie la liste sous lui (icône du point, dans l'écran) ; un favori = un résultat 🔍 (allerA : la vue se tourne
+// vers lui sans bouger, sa fiche s'ouvre, menu fermé). Vue d'édition : ⭐ et ↶ montrés ; ↶ déplie Annuler / Rétablir grisés selon l'historique ; Annuler retire
 // l'objet enregistré, le menu reste, Rétablir le rend ; Échap ferme le menu, la vue reste ; ⚙️ ferme le menu. Au
 // téléphone (390 × 844), vue d'édition : rangée sur une ligne, sans toucher la pastille suivi / libre.
 async function sectionMenusHaut(nav) {
@@ -15117,17 +15222,23 @@ async function sectionMenusHaut(nav) {
       const img = m.querySelector("img.kta-v3d-menu-icone");
       const geo = { dessous: r.top >= b.bottom, dansEcran: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
         icone: !!img && !!img.getAttribute("src") };
+      const e0 = window.KtaVue3D.etat(), av = { x: e0.pos.x, y: e0.pos.y, niveau: e0.niveau };
       window.__mhClic('.kta-v3d-menu-haut [data-v3d="favori"]');
       await window.__fxImages(30);
-      const e = window.KtaVue3D.etat();
-      return { yeux: yeux, liste: liste, geo: geo, apres: { menu: e.menusHaut.ouvert, rech: e.recherche } };
+      const e = window.KtaVue3D.etat(), c = e.recherche && e.recherche.cible;
+      const vers = c ? (Math.atan2(c.x - e.pos.x, -(c.y - e.pos.y)) * 180 / Math.PI + 360) % 360 : null;
+      return { yeux: yeux, liste: liste, geo: geo, apres: { menu: e.menusHaut.ouvert, rech: e.recherche,
+        bouge: Math.hypot(e.pos.x - av.x, e.pos.y - av.y), niveau: e.niveau === av.niveau, fiche: !!e.fiche,
+        ecartCap: vers === null ? null : Math.abs(((e.cap - vers) % 360 + 540) % 360 - 180) } };
     });
     verifier(a.yeux.favoris && !a.yeux.historique, nom + "hauteur d'yeux : ⭐ montré, ↶ caché", a.yeux);
     verifier(a.liste.ouvert === "favoris" && a.liste.lignes.length === 1 && a.liste.lignes[0].texte === "Repère fictif" &&
       a.geo.dessous && a.geo.dansEcran && a.geo.icone, nom + "⭐ déplie la liste des favoris sous lui, icône du point",
       { liste: a.liste, geo: a.geo });
-    verifier(!a.apres.menu && !!a.apres.rech && a.apres.rech.allees === 1 && a.apres.rech.kind === "point",
-      nom + "un favori : la vue y va comme un résultat 🔍, menu fermé", a.apres);
+    verifier(!a.apres.menu && !!a.apres.rech && a.apres.rech.allees === 1 && a.apres.rech.kind === "point" &&
+      a.apres.bouge < 1e-6 && a.apres.niveau && a.apres.fiche && a.apres.ecartCap !== null && a.apres.ecartCap < 1,
+      nom + "un favori : comme un résultat 🔍, la vue se tourne vers lui sans bouger, sa fiche s'ouvre, menu fermé",
+      a.apres);
     const b = await page.evaluate(async function () {
       const K = window.KtaVue3D, H = window.HistoryManager;
       if (K.etat().vue !== "plongee") K.basculerVue();
@@ -20794,10 +20905,12 @@ async function sectionSurvol(nav) {
       verifier(Math.hypot(ya2.pos.x - BB.x, ya2.pos.y - BB.y) < 0.01 && (hautN ? ya2.niveau === 1 : true) && ya2.mode === "libre",
         "« Ici » : la 3D ne bouge pas (elle y est déjà)", ya2);
 
-      // ── 10b. Depuis la 3D en libre, choisir la position du tracker amène la 3D dessus ; la recaler, non ────────
-      // (retour terrain : « Y aller » → « Ma dernière position » laissait la 3D où elle était ; « Je suis ici » d'une
-      // fiche téléportait la 3D à la position ajustée du tracker, souvent hors de la galerie.) Fermer ensuite ne
-      // demande pas « Je suis ici ? ». « Me repositionner » : picker sur la carte, la 3D se rouvre au point choisi.
+      // ── 10b. Depuis la 3D en libre, choisir la position du tracker amène la 3D dessus ; « Je suis ici » la pose
+      // devant le point ────────────────────────────────────────────────────────────────────────────────────────────
+      // (« Y aller » → « Ma dernière position » laissait la 3D où elle était ; « Je suis ici » d'une fiche pose la 3D
+      // à la première place libre devant le point, jamais sur la position ajustée du tracker, qui pouvait tomber hors
+      // de la galerie.) Fermer ensuite ne demande pas « Je suis ici ? ». « Me repositionner » : picker sur la carte, la
+      // 3D se rouvre au point choisi.
       const dist = function (a, b) { return (a && b) ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity; };
       // Ferme la vue en guettant « Je suis ici ? » : une question laissée ouverte bloquerait le harnais (Non).
       const fermerSansQuestion = function () {
@@ -20875,9 +20988,10 @@ async function sectionSurvol(nav) {
         (hautN ? ", à son niveau 0" : "") + ", cap gardé", md);
       verifier(md.wp0 && dist(md.wp0, TR) < 0.5 && (hautN ? md.wp0.level === 0 : true) && dist(md.tr, TR) < 0.01 &&
         (hautN ? md.trN === 0 : true), "l'itinéraire part du tracker, tracker non recalé", md);
-      // b. « 📍 Je suis ici » d'une fiche ouverte en 3D, tracker ACTIF, libre à 10 m du POI : le tracker est mis dans
-      // la galerie (0,6 m sous le POI), la 3D ne bouge pas ; fermer ne pose pas « Je suis ici ? ». Puis, vue fermée,
-      // le même recalage pose le tracker au même point (comportement de la carte inchangé).
+      // b. « 📍 Je suis ici » d'une fiche ouverte par un toucher en 3D, tracker ACTIF, libre à 10 m du POI : le tracker
+      // est mis dans la galerie (0,6 m sous le POI) et la 3D est posée devant le POI (première place libre, face à
+      // lui) ; fermer ne pose pas « Je suis ici ? ». Puis, vue fermée, le même recalage pose le tracker au même point
+      // (comportement de la carte inchangé).
       const SALLE = pt(0, 7, 0.6);
       await page.evaluate(function (a) {
         window.setRoads(window.getRoads().filter(function (r) { return r.type !== "itinerary"; }));
@@ -20893,14 +21007,19 @@ async function sectionSurvol(nav) {
       await page.waitForTimeout(400);
       const ji = await page.evaluate(function () {
         const e = window.KtaVue3D.etat();
-        return { pos: e.pos, niveau: e.niveau, mode: e.mode, fiche: e.fiche, bouge: e.aBouge, actif: window.getTrackingActif(),
+        return { pos: e.pos, niveau: e.niveau, cap: e.cap, mode: e.mode, fiche: e.fiche, bouge: e.aBouge,
+          libreBouge: e.libreBouge, actif: window.getTrackingActif(),
           tr: window.getTrackingPosition(), trN: window.getTrackerLevel() };
       });
       // Le POI est à 0,6 m de l'axe du principal : déjà dans la galerie de la 3D, le tracker va sur lui.
       verifier(ici0 === 1 && ji.actif && ji.mode === "libre" && dist(ji.tr, SALLE) < 0.01,
         "« Je suis ici » sur un POI déjà dans la galerie : tracker sur le POI", ji);
-      verifier(dist(ji.pos, pt(0, -3, 0)) < 0.01 && dist(ji.pos, ji.tr) > 1 && !ji.fiche && !ji.bouge,
-        "la 3D ne bouge pas (pas de téléportation au tracker), fiche refermée", ji);
+      const capSalle = ji.pos ? (Math.atan2(SALLE.x - ji.pos.x, -(SALLE.y - ji.pos.y)) * 180 / Math.PI + 360) % 360 : 0;
+      verifier(dist(ji.pos, SALLE) <= 8.1 * G.sc && dist(ji.pos, pt(0, -3, 0)) > G.sc &&
+        Math.abs(((ji.cap - capSalle) % 360 + 540) % 360 - 180) < 2 && (hautN ? ji.niveau === 0 : true) &&
+        !ji.fiche && !ji.bouge && !ji.libreBouge,
+        "la 3D est posée devant le POI (" + (dist(ji.pos, SALLE) / G.sc).toFixed(1) + " m), face à lui, fiche refermée",
+        ji);
       const fq1 = await fermerSansQuestion();
       verifier(!fq1.question && fq1.recale === false && fq1.ouvert === false,
         "fermer juste après : pas de « Je suis ici ? » (on vient de dire où l'on est)", fq1);
@@ -20909,9 +21028,8 @@ async function sectionSurvol(nav) {
         return window.getTrackingPosition();
       }, SALLE);
       verifier(dist(ferme, ji.tr) < 0.01, "vue fermée : « Je suis ici » pose le tracker au même point", ferme);
-      // Suivi (décision produit) : « Je suis ici » (recalage `dansGalerie`, celui du bouton de la fiche) passe la vue
-      // en libre à cet instant, sans la bouger ; toast success ; le tracker est recalé (POI à 3 m de l'axe → sur
-      // l'axe). Le bouton du suivi la ramène ensuite au tracker.
+      // Suivi (décision produit) : « Je suis ici » (recalage `dansGalerie`, celui du bouton de la fiche) laisse la vue
+      // en suivi ; elle rejoint le tracker recalé (POI à 3 m de l'axe → sur l'axe).
       const suivi = await page.evaluate(function (a) {
         const K = window.KtaVue3D, G = window.OOMGuard, show = G.showToast, toasts = [];
         G.showToast = function (t, type) { toasts.push({ t: t, type: type }); return show.apply(G, arguments); };
@@ -20922,32 +21040,21 @@ async function sectionSurvol(nav) {
         }).then(function () {
           const e0 = K.etat(), avant = { x: e0.pos.x, y: e0.pos.y, mode: e0.mode, niveau: e0.niveau };
           window.recalerTrackerSurPoint(a.ici.x, a.ici.y, 0, { dansGalerie: true });
-          const e1 = K.etat(), tout = { x: e1.pos.x, y: e1.pos.y, mode: e1.mode };
-          return att(400).then(function () {
-            const e = K.etat(), r = { avant: avant, tout: tout, apres: { x: e.pos.x, y: e.pos.y, mode: e.mode,
-              niveau: e.niveau, bouge: e.aBouge }, tr: window.getTrackingPosition(), toasts: toasts.slice(),
-              texte: window.I18n.t("vue3d.libreApresRecalage") };
-            K.basculerSuivi();
-            return att(500).then(function () {
-              const e2 = K.etat();
-              r.retour = { x: e2.pos.x, y: e2.pos.y, mode: e2.mode };
-              G.showToast = show;
-              return K.fermer().then(function () { return r; });
-            });
+          return att(800).then(function () {
+            const e = K.etat(), r = { avant: avant, apres: { x: e.pos.x, y: e.pos.y, mode: e.mode,
+              niveau: e.niveau, bouge: e.aBouge }, tr: window.getTrackingPosition(), toasts: toasts.slice() };
+            G.showToast = show;
+            return K.fermer().then(function () { return r; });
           });
         });
       }, { ici: pt(0, -10, 3) });
-      verifier(suivi.avant.mode === "suivi" && suivi.tout.mode === "libre" && suivi.apres.mode === "libre",
-        "suivi : « Je suis ici » passe la vue en libre à cet instant", suivi);
-      verifier(dist(suivi.apres, suivi.avant) < 0.01 && dist(suivi.tout, suivi.avant) < 0.01 &&
-        suivi.apres.niveau === suivi.avant.niveau && !suivi.apres.bouge,
-        "suivi : la position 3D ne change pas (ni tout de suite, ni aux images suivantes), niveau gardé", suivi);
+      verifier(suivi.avant.mode === "suivi" && suivi.apres.mode === "suivi",
+        "suivi : « Je suis ici » laisse la vue en suivi", suivi);
       verifier(dist(suivi.tr, pt(0, -10, 0)) < 0.01, "suivi : tracker recalé dans la galerie (POI à 3 m → axe)",
         suivi.tr);
-      verifier(suivi.toasts.some(function (t) { return t.type === "success" && t.t === suivi.texte; }) &&
-        suivi.texte !== "vue3d.libreApresRecalage", "suivi : toast success « mode libre »", suivi.toasts);
-      verifier(suivi.retour.mode === "suivi" && dist(suivi.retour, suivi.tr) < 0.01,
-        "bouton du suivi : la vue repart sur le tracker recalé", suivi.retour);
+      verifier(dist(suivi.apres, suivi.tr) < 0.01 && dist(suivi.avant, suivi.tr) > G.sc &&
+        suivi.apres.niveau === suivi.avant.niveau && !suivi.apres.bouge,
+        "suivi : la vue rejoint le tracker recalé au point, niveau gardé", suivi);
       // c. « Me repositionner » : la 3D se ferme pour le picker « Où es-tu ? » ; une fois le point choisi (niveau
       // demandé si un autre niveau passe à moins de 10 m : on prend le 1), le tracker est recalé là et la 3D se
       // ROUVRE en libre, au point et au niveau choisis, cap gardé ; l'itinéraire en part ; fermer : pas de question.
