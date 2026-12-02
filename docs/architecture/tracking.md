@@ -1378,10 +1378,12 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 - **Rendu léger** (`vue3d.js > ouvrir`, `_densiteCible`, `_mesurerImage`, `_redimensionner`) : le moteur demande
   `powerPreference: "default"` (la carte dédiée d'un portable n'est pas réveillée). Densité de rendu = densité de
   l'écran **relue à chaque image** (fenêtre passée sur un autre écran), plafonnée à 2 (`densiteMax`), puis cran
-  adaptatif : médiane du temps entre deux images dessinées d'affilée au-dessus de 25 ms sur 30 images → 1,5, puis
-  1,25 (jamais moins) ; remontée d'un cran après 3 fenêtres sous 18 ms (6, 12 si la remontée vient d'échouer : pas de
-  pompage). Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un écran
-  à 30 Hz y descend aussi (pas de lecture de la fréquence). `etat().densite` / `densiteCran`. Panneaux de POI
+  adaptatif : médiane du temps entre deux images dessinées d'affilée au-dessus de 25 ms sur 30 images **et** de
+  1,5 × la période de base de l'appareil (plus petit p10 des 10 dernières fenêtres, plafonnée à 34 ms) → 1,5, puis 1,25 (jamais moins) ;
+  remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12 si la remontée vient d'échouer : pas de
+  pompage). Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
+  affichage plafonné à 30 Hz (économie d'énergie iOS) a une base de 33 ms : il ne descend que sous charge réelle
+  (≥ 50 ms). `etat().densite` / `densiteCran` / `densiteBaseMs`. Panneaux de POI
   (`_panneau`) : carte coupée à la largeur du texte (`userData.part`), canvas source vidé (0 x 0) par
   `texture.onUpdate` une fois envoyé au GPU, après l'icône chargée ; rien ne le redessine ensuite (couleurs : jetons
   sombres lus une fois par vue ; nom : celui du POI ; un changement de données refait le panneau, canvas neuf).

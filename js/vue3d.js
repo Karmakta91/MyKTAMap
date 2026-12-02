@@ -12706,9 +12706,14 @@
   }
 
   // Densité adaptative : paliers de rendu sous le plafond (2 par défaut), descendus quand la médiane du temps entre
-  // deux images dessinées d'affilée dépasse DENSITE.seuilMs sur DENSITE.fenetre images, remontés d'un cran après
-  // DENSITE.stables fenêtres nettement sous DENSITE.seuilBasMs. Jamais sous 1,25 ; un écran à 30 Hz y descend aussi.
-  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 12 };
+  // deux images dessinées d'affilée dépasse DENSITE.seuilMs sur DENSITE.fenetre images ET DENSITE.facteurHaut fois la
+  // période de base de l'appareil, remontés d'un cran après DENSITE.stables fenêtres sous max(seuilBasMs,
+  // facteurBas × base). La base = le plus petit des p10 des DENSITE.memoire dernières fenêtres : un appareil dont
+  // l'image est plafonnée à 30 Hz (économie d'énergie) a une base de 33 ms et ne descend pas sans charge réelle.
+  // Base plafonnée à 34 ms (aucun affichage n'est plus lent que 30 Hz) : un appareil chargé dès l'ouverture, sans
+  // image rapide à mesurer, descend quand même. Jamais sous 1,25.
+  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 12,
+    memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34 };
 
   // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
   function _densiteCible() {
@@ -12721,7 +12726,8 @@
   // comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
   function _mesurerImage(ts, dt) {
     const e = _e;
-    const d = e.dens || (e.dens = { cran: 0, ms: [], dernierTs: 0, bas: 0, requis: DENSITE.stables, monte: false });
+    const d = e.dens || (e.dens = { cran: 0, ms: [], dernierTs: 0, bas: 0, requis: DENSITE.stables, monte: false,
+      bases: [] });
     const suite = d.dernierTs > 0 && ts - d.dernierTs <= dt * 1000 + 1 && dt < 0.1;
     d.dernierTs = ts;
     if (!suite || document.hidden) { d.ms.length = 0; return; }
@@ -12731,14 +12737,18 @@
     const med = tri[tri.length >> 1];
     d.ms.length = 0;
     d.mediane = med;
-    if (med > DENSITE.seuilMs) {
+    d.bases.push(tri[Math.floor(tri.length / 10)]);
+    if (d.bases.length > DENSITE.memoire) d.bases.shift();
+    const base = Math.min(DENSITE.baseMax, Math.min.apply(null, d.bases));
+    d.base = base;
+    if (med > DENSITE.seuilMs && med > DENSITE.facteurHaut * base) {
       d.bas = 0;
       if (d.cran < DENSITE.paliers.length && _densiteCible() > DENSITE.paliers[d.cran]) {
         // Descente aussitôt après une remontée : la remontée suivante attend deux fois plus (pas de pompage).
         if (d.monte) d.requis = Math.min(DENSITE.stablesMax, d.requis * 2);
         d.cran++; d.monte = false; e.sale = true;
       }
-    } else if (med < DENSITE.seuilBasMs && d.cran > 0) {
+    } else if (med < Math.max(DENSITE.seuilBasMs, DENSITE.facteurBas * base) && d.cran > 0) {
       if (++d.bas >= d.requis) { d.cran--; d.bas = 0; d.monte = true; e.sale = true; }
     } else d.bas = 0;
   }
@@ -15573,6 +15583,7 @@
       bandeauNiveau: e.bandeauNiveau && !e.bandeauNiveau.hidden ? e.bandeauNiveau.textContent : null,
       pos: { x: e.pos.x, y: e.pos.y }, cap: e.cap, butees: e.butees, images: e.images,
       densite: e.renderer.getPixelRatio(), densiteCran: e.dens ? e.dens.cran : 0,
+      densiteBaseMs: e.dens && e.dens.base ? +e.dens.base.toFixed(1) : null,
       niveauEdition: e.boiteNiveauEdition ? { visible: !e.boiteNiveauEdition.hidden,
         texte: e.niveauEditionValeur.textContent, haut: !e.niveauEditionHaut.disabled,
         bas: !e.niveauEditionBas.disabled } : null,

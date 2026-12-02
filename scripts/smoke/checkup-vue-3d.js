@@ -17318,7 +17318,7 @@ async function sectionReglagesLegers(nav) {
       window.__rafOrig = window.requestAnimationFrame;
       window.requestAnimationFrame = function (cb) {
         return window.__rafOrig.call(window, function (ts) {
-          const t0 = performance.now(); while (performance.now() - t0 < 35) { /* charge */ }
+          const t0 = performance.now(); while (performance.now() - t0 < 60) { /* charge */ }
           cb(ts);
         });
       };
@@ -17330,7 +17330,7 @@ async function sectionReglagesLegers(nav) {
       bas = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
     }
     verifier(bas && bas.densiteCran >= 1 && bas.densite < 2 && bas.densite >= 1.25,
-      nom + "sous charge (35 ms par image) : la densité descend d'un cran (2 → 1,5)", bas);
+      nom + "sous charge (60 ms par image, dès l'ouverture) : la densité descend d'un cran (2 → 1,5)", bas);
     for (let i = 0; i < 80 && !(bas && bas.densiteCran >= 2); i++) {
       await page.waitForTimeout(250);
       bas = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
@@ -17361,6 +17361,42 @@ async function sectionReglagesLegers(nav) {
     });
     verifier(JSON.stringify(dpr) === JSON.stringify([[1, 1], [1.5, 1.5], [3, 2], [2, 2]]),
       nom + "dpr 1 / 1,5 / 3 / 2 : densité relue (1, 1,5, 2, 2)", dpr);
+    // Affichage plafonné à 30 Hz (économie d'énergie) : image toutes les 33 ms SANS charge, la densité ne bouge pas ;
+    // même base avec 27 ms de travail en plus (intervalle de 60 ms) : elle descend. Vue rouverte : base neuve.
+    await page.evaluate(async function () {
+      await window.KtaVue3D.fermer();
+      const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+      await window.KtaVue3D.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90, niveau: window.APP_CONFIG.activeLevel } });
+      window.__charge = 0;
+      window.requestAnimationFrame = function (cb) {
+        return setTimeout(function () {
+          const t0 = performance.now(); while (performance.now() - t0 < window.__charge) { /* charge */ }
+          cb(performance.now());
+        }, 33);
+      };
+    });
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(14000);
+    const v30 = await page.evaluate(function () {
+      const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
+    });
+    verifier(v30.densite === 2 && v30.cran === 0 && v30.base > 28,
+      nom + "30 Hz plafonné sans charge (33 ms) : la densité reste 2, base mesurée ~33 ms", v30);
+    await page.evaluate(function () { window.__charge = 27; });
+    let v60 = null;
+    for (let i = 0; i < 60 && !(v60 && v60.cran >= 1); i++) {
+      await page.waitForTimeout(500);
+      v60 = await page.evaluate(function () {
+        const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
+      });
+    }
+    await page.waitForTimeout(400);
+    v60 = await page.evaluate(function () {
+      const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
+    });
+    await page.keyboard.up("ArrowRight");
+    verifier(v60 && v60.cran >= 1 && v60.densite < 2, nom + "base 33 ms + charge (60 ms par image) : elle descend", v60);
+    await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
     // Panneaux de POI : canvas libérés, cartes coupées au texte.
     const pan = await page.evaluate(async function () {
       for (let i = 0; i < 40; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
