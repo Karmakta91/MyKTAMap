@@ -703,6 +703,17 @@ Dónde y cómo se dibuja un paso:
 - En **seguimiento**, es la indicación de tu tracker (una vista previa desde el tracker si el guiado del mapa está desactivado). En **libre**, es una **vista previa** calculada desde donde estás en 3D (el guiado real sigue al tracker); si te apartas del trayecto en libre, el itinerario se recalcula solo desde tu lugar en 3D, sin mover el tracker, y en seguimiento la banda ofrece, como en el mapa, **Recalcular desde aquí**, **Estoy aquí** o **Ignorar**. Sin anuncios de voz.
 - **⚪ Círculos en las intersecciones**: si la opción está marcada para este plano (⚙️ Configuración › 🎨 Visualización), los círculos del mapa también se colocan en el suelo en 3D, de su color, en el nivel mostrado.
 
+#### ▶️ Sobrevolar el itinerario
+
+Para preparar una salida: la vista recorre el itinerario por ti, como si lo caminaras.
+
+- En cuanto hay un itinerario calculado, el botón **Sobrevolar** aparece abajo a la derecha de la vista (a la altura de los ojos; no en ✏️ Edición, ni durante una salida de emergencia).
+- La vista avanza por la cinta, a la altura de una persona, mirando hacia delante. Baja o sube una galería inclinada; ante un pozo o una escalera, la pantalla pasa a negro y sigue en el otro nivel.
+- **Velocidad**: ×1, ×2 o ×4. **Pausa** y **reanudar** con el botón a la izquierda de las velocidades.
+- **Reduce la velocidad** en los giros que anuncia el guiado, en los cambios de nivel, en las etapas y cerca de un punto de **peligro** próximo al trayecto; el aviso da entonces la indicación (y «Peligro en el trayecto» primero). La indicación se muestra durante el sobrevuelo aunque 🪧 Guiado esté desmarcado.
+- **Detener**: toca la escena, mueve el joystick, pulsa una tecla de desplazamiento, Esc o el botón cuadrado. Te quedas **donde estás**, en modo libre, para mirar alrededor; **Sobrevolar** continúa desde ese sitio (en la llegada, vuelve a empezar desde la salida).
+- El sobrevuelo también se detiene si el itinerario cambia, si abres 🚨 o pasas a ✏️ Edición. El tracker no se mueve.
+
 #### 🚨 Peligros, favoritos y salida de emergencia
 
 - ![](../../icon/danger.png) **Peligro**: un borde rojo y un **halo rojo en el suelo**, visible incluso muy cerca, cuando su cartel se desvanece.

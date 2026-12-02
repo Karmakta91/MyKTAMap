@@ -703,6 +703,17 @@ Where and how a way through is drawn:
 - In **follow** mode it is your tracker's instruction (a preview from the tracker if the map's guidance is off). In **free** mode it is a **preview** worked out from where you are in 3D (real guidance still follows the tracker); if you stray from the route in free mode, the route is recalculated on its own from your 3D spot, without moving the tracker, and in follow mode the banner offers, as on the map, **Recompute from here**, **I am here** or **Ignore**. No voice announcements.
 - **⚪ Circles at intersections**: if the option is ticked for this map (⚙️ Settings › 🎨 Display), the map's circles are laid on the ground in 3D too, in their colour, on the level shown.
 
+#### ▶️ Flying through the route
+
+To prepare a trip: the view goes along the route for you, as if you were walking it.
+
+- As soon as a route is calculated, the **Fly through** button appears at the bottom right of the view (at eye level; not in ✏️ Edit, nor during an emergency exit).
+- The view moves along the strip, at eye height, looking ahead. It walks down or up a sloping tunnel; at a shaft or stairs, the screen goes black and it carries on at the other level.
+- **Speed**: ×1, ×2 or ×4. **Pause** and **resume** with the button left of the speeds.
+- It **slows down** at the turns announced by the guidance, at level changes, at stops and near a **danger** point close to the route; the banner then gives the instruction (with “Hazard on the route” first). The instruction shows during the fly-through even if 🪧 Guidance is unticked.
+- **Stop**: touch the scene, move the joystick, press a move key, Esc or the square button. You stay **where you are**, in free mode, to look around; **Fly through** carries on from that spot (at the destination, it starts again from the start).
+- The fly-through also stops if the route changes, if you open 🚨 or switch to ✏️ Edit. The tracker does not move.
+
 #### 🚨 Dangers, favourites and emergency exit
 
 - ![](../../icon/danger.png) **Danger**: a red outline and a **red halo on the floor**, visible even up close, when its sign fades out.

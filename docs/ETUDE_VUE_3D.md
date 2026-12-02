@@ -58,6 +58,23 @@ Choix faits à la livraison du lot de cohérence, à valider : 🧭 pour le suiv
 sens dans l'app), ⛏️ pour la hauteur (↕ dit « passages entre niveaux » dans la légende ; ⛏️ = Volume exploité,
 dont c'est le même chiffre).
 
+## Décisions de KARMA (QCM du 02/12/2026) : survol de l'itinéraire
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Lancement | Un bouton « Survoler » dans la vue 3D, visible seulement quand un itinéraire est calculé ; rien ailleurs |
+| 2 | Caméra | À hauteur d'homme, regard dans le sens de la marche, le long du ruban ; elle suit la montée et la descente d'un changement de niveau |
+| 3 | Contrôles | Vitesse ×1 / ×2 / ×4, pause, reprise ; toucher l'écran ou une touche de déplacement arrête le survol et rend la main |
+| 4 | Étapes | Aux virages du guidage, changements de niveau et POI de danger : ralentir et afficher la consigne, avec les textes et le calcul du guidage |
+
+Choix faits à la livraison, à valider : ×1 = 3 m/s (le double d'une marche rapide ; 1 km en 5 à 6 min, 1 min 30 en
+×4) ; à l'arrêt la main est rendue **là où l'on est** (on s'arrête pour regarder un endroit), et « Survoler » reprend
+de cette place tant qu'elle est sur le trajet, sinon du départ ; le bouton n'existe ni en vue d'édition ni pour un
+guidage d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché ; un POI jonction se franchit
+derrière le fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; la place
+survolée est montrée à l'équipe comme toute place libre (« en vue 3D »). Détail : `tracking.md` § Vue 3D › Survol
+de l'itinéraire.
+
 ## Décisions de KARMA (QCM du 02/11/2026) : mode mixte, dangers, favoris, équipe
 
 KARMA a montré un relevé réel où une galerie débouche sur une chambre à piliers bordée de fronts de taille : le mode

@@ -2663,6 +2663,12 @@ icônes.
   ne pose rien (avalé, comme sur la carte). Groupe grisé : le refus de la carte (`ktaEditionRefusee`), pas de panneau.
   Aperçu au sol de l'objet en cours (ruban, sommets, rond doré du 1er sommet) et étiquette de la mesure en panneau
   (liseré rouge de la mesure de la carte). Contrats : `tracking.md` § Vue 3D › Dessiner en vue d'édition.
+- **Survol de l'itinéraire** (`.kta-v3d-survol`, `vue3d.js > _majBarreSurvol`) : barre en bas à droite, à hauteur
+  d'yeux seulement (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, les deux ne se montrent jamais ensemble),
+  hors du pavé (bas, centre) et de la boussole (bas, gauche). Sans survol : un bouton écrit « ▶ Survoler », montré
+  seulement avec un itinéraire. Pendant : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 (la vitesse en cours
+  au liseré et au texte dorés, `aria-pressed`), ■ (`square`) ; boutons carrés de la vue, cible de 44 px, tous nommés
+  (`vue3d.survol.*`). Contrats : `tracking.md` § Vue 3D › Survol de l'itinéraire.
 - **Passages entre niveaux** : boîte 🪜 à gauche, au milieu, boutons écrits « ▼ -1 · Nom (moyen) », coupés à la
   largeur (`.kta-v3d-btn-passage`, 72 % de l'écran au plus) ; le nom entier au libellé accessible. Changement de
   niveau derrière un **voile** (`.kta-v3d-fondu` : fond des jetons sombres posé par la vue en

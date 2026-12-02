@@ -703,6 +703,17 @@ Où et comment un passage se dessine :
 - En **suivi**, c'est la consigne de ton tracker (un aperçu depuis le tracker si le guidage de la carte est coupé). En **libre**, c'est un **aperçu** calculé depuis l'endroit où tu es en 3D (le guidage réel, lui, suit le tracker) ; si tu t'écartes du trajet en libre, l'itinéraire est recalculé tout seul depuis ta place en 3D, sans bouger le tracker, et en suivi le bandeau propose, comme sur la carte, **Recalculer d'ici**, **Je suis ici** ou **Ignorer**. Pas d'annonce vocale.
 - **⚪ Ronds aux intersections** : si l'option est cochée pour ce plan (⚙️ Configuration › 🎨 Affichage), les ronds de la carte sont posés au sol en 3D aussi, à leur couleur, au niveau affiché.
 
+#### ▶️ Survoler l'itinéraire
+
+Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si tu le marchais.
+
+- Dès qu'un itinéraire est calculé, le bouton **Survoler** apparaît en bas à droite de la vue (à hauteur d'yeux ; pas en ✏️ Édition, ni pendant une sortie d'urgence).
+- La vue avance le long du ruban, à hauteur d'homme, en regardant devant. Elle descend ou monte une galerie inclinée ; devant un puits ou un escalier, l'écran passe au noir et elle repart à l'autre niveau.
+- **Vitesse** : ×1, ×2 ou ×4. **Pause** et **reprise** avec le bouton à gauche des vitesses.
+- Elle **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet ; le bandeau donne alors la consigne (et « Danger sur le trajet » en premier). La consigne s'affiche pendant le survol même si 🪧 Guidage est décoché.
+- **Arrêter** : touche la scène, bouge le joystick, appuie sur une touche de déplacement, Échap ou le bouton carré. Tu restes **là où tu es**, en libre, pour regarder autour de toi ; **Survoler** reprend de cet endroit (à l'arrivée, il repart du départ).
+- Le survol s'arrête aussi si l'itinéraire change, si tu ouvres 🚨 ou passes en ✏️ Édition. Le tracker ne bouge pas.
+
 #### 🚨 Dangers, favoris et sortie d'urgence
 
 - ![](../../icon/danger.png) **Danger** : un liseré rouge et un **halo rouge au sol**, visible même tout près, quand son panneau s'efface.

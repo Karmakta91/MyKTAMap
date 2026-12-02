@@ -60,9 +60,6 @@
   `qui: Claude · action: QCM puis lot · fini: descente 3D prouvée, raccord signalé · depuis: 14/11/2026 · taille: M
   · id: sol-abaisse-niveau-dessous`
 
-- **Vue 3D : survol de l'itinéraire avant de partir** — la caméra parcourt le ruban de l'itinéraire calculé, pour
-  préparer une sortie (piste de l'audit 3D du 02/12, retenue par KARMA, essai du modèle Fable).
-  `qui: Claude · action: QCM (vitesse, déclenchement, arrêt, pause) puis lot · fini: survol joué de bout en bout, checkup-vue-3d le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-survol-itineraire`
 - **Vue 3D : brouillard d'exploration** — seul ce que la trace a parcouru est éclairé ; éteint par défaut et
   désactivable, coupé en Secours et en urgence. QCM : où l'activer, quelle trace (sortie en cours, Carnet, au choix),
   silhouette ou noir, itinéraire / guidage / danger toujours visibles.
