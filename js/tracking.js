@@ -718,9 +718,9 @@ function _basculerNiveauSiTraversee(m) {
 // Hook émis à CHAQUE recalage (clic carte, « Je suis ici », arrivée de portail via recalerTrackerSurPoint).
 // source : "click" | "point". Consommateurs : interfaceItineraire.js (window._onTrackerRecale : replanifie et valide
 // les étapes), InterPlanRoute (re-propose la traversée sur le portail de sortie) et la vue 3D ouverte
-// (KtaVue3D.trackerRecale(opts) : sa place ne bouge pas, décision produit ; en suivi, un « Je suis ici »
-// (`opts.dansGalerie`) la passe en libre, un autre recalage se laisse suivre ; fermée, rien). Les trois lisent l'état
-// du tracker déjà posé.
+// (KtaVue3D.trackerRecale(opts, { x, y, niveau }) : un « Je suis ici » (`opts.dansGalerie`) y pose la vue libre, au
+// point et à son niveau, décision produit ; en suivi elle suit le tracker recalé ; fermée, rien). Les trois lisent
+// l'état du tracker déjà posé.
 function _notifierRecalage(x, y, source, opts) {
   if (typeof window._onTrackerRecale === "function") {
     try { window._onTrackerRecale(x, y, source, opts); }
@@ -731,7 +731,8 @@ function _notifierRecalage(x, y, source, opts) {
     catch(e) { console.warn("[Tracking] hook recalage portail échoué :", e); }
   }
   if (window.KtaVue3D && typeof window.KtaVue3D.trackerRecale === "function") {
-    try { window.KtaVue3D.trackerRecale(opts); }
+    const multi = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+    try { window.KtaVue3D.trackerRecale(opts, { x: x, y: y, niveau: multi ? trackerLevel : null }); }
     catch(e) { console.warn("[Tracking] hook recalage vue 3D échoué :", e); }
   }
 }
@@ -1321,7 +1322,7 @@ function _positionDansGalerie(x, y, niveau) {
 // pas une sortie terrain). La source reste "point" pour les consommateurs du hook (validation d'étape comprise). `opts.sansReplan` : voir Mode Secours.
 // `opts.dansGalerie` (« Je suis ici » d'un POI) : position ajustée dans la galerie (_positionDansGalerie) ; l'ancre
 // de timeline et la vue portent la position ajustée. Sans lui (portail, picker « Où es-tu ? », Secours, 3D) :
-// coordonnées exactes. La vue 3D ouverte en suivi passe en libre sur un recalage `dansGalerie`.
+// coordonnées exactes. La vue 3D ouverte en libre se pose au point sur un recalage `dansGalerie`.
 // `opts.icone` {x, y} : « Je suis ici » d'un POI à point précis (x, y = le point précis) ; une étape ou un portail
 // posés sur l'icône se valident aussi (interfaceItineraire.js > _onTrackerRecale, interPlanRoute.js).
 // 🩸 Le hook _notifierRecalage reçoit TOUJOURS les coordonnées du point : la validation d'étape et la reprise du

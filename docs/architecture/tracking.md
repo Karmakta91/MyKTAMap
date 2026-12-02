@@ -2546,16 +2546,21 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   hook) ; la place vient à la position **réelle** du tracker et à son niveau (`niveauLibre`, comme après un passage
   🪜), cap gardé, `aBouge` et `libreBouge` remis à faux (plus de pseudo « 3D » pour l'équipe, pas de « Je suis ici ? »
   à la fermeture tant qu'on n'avance pas).
-- **Un tracker recalé pendant la 3D ne la déplace pas** (`KtaVue3D.trackerRecale(opts)`, appelé par `tracking.js >
-  _notifierRecalage` ; décision produit, retour terrain) : « 📍 Je suis ici » d'une fiche ouverte en 3D recale le
-  tracker comme sur la carte (dans la galerie de la 3D, depuis le point précis d'un POI qui en a un, § Recalage dans
-  la galerie), mais la place 3D reste ; `aBouge`
-  est remis à faux (pas de « Je suis ici ? » à la fermeture). **En suivi**, ce « Je suis ici » (`opts.dansGalerie`)
-  passe la vue en **libre** à cet instant, avant toute image (elle ne lit donc jamais le tracker recalé), niveau
-  affiché tenu (`niveauLibre`), toast success `vue3d.libreApresRecalage` ; le bouton du suivi l'y ramène. Un autre
-  recalage en suivi (Mode Secours, sans `dansGalerie`) se laisse suivre. « Me repositionner » : la vue se ferme pour le picker puis se **rouvre**
-  (`ouvrir({ depart })`) au point et au niveau choisis, cap gardé. En suivi, rien de plus (elle suit déjà) ; vue
-  fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
+- **« 📍 Je suis ici » d'une fiche pose la 3D au point** (`KtaVue3D.trackerRecale(opts, { x, y, niveau })`, appelé
+  par `tracking.js > _notifierRecalage` ; décision produit du 02/12/2026) :
+  le bouton d'une fiche ouverte en 3D (par un toucher ou par la recherche) recale le tracker comme sur la carte (dans
+  la galerie de la 3D, depuis le point précis d'un POI qui en a un, § Recalage dans la galerie) **et** pose la vue au
+  point : en **libre**, à la première place libre devant lui et face à lui (`_placerPres` → `_placeDevant`, la règle
+  de la recherche d'avant : 2, 3,5, 5 puis 8 m, `_coince`), jamais sur la position ajustée du tracker (qui pouvait
+  tomber hors de la galerie dessinée) ; à son niveau (`niveauLibre`), derrière le geste d'un passage s'il change.
+  `aBouge` et `libreBouge` remis à faux à l'arrivée (pas de « Je suis ici ? » à la fermeture, pas de pseudo « 3D »
+  pour l'équipe). En **suivi**, la vue reste en suivi : elle rejoint d'elle-même le tracker recalé (lissage de
+  `_lireTracker`, saut au-delà de 10 m) et son niveau (fondu du suivi) — plus de passage en libre ni de toast. Le
+  recalage est reconnu par `opts.dansGalerie` (bouton de la fiche, bulle de point du mode urgence) ; les autres ne
+  déplacent pas la place : « Ici » de « D'où pars-tu ? » (le tracker vient de la place 3D), Secours (statut sur place,
+  arrivée d'intervention), picker « Où es-tu ? », liaison ; tous retirent la question de la fermeture. « Me
+  repositionner » : la vue se ferme pour le picker puis se **rouvre** (`ouvrir({ depart })`) au point et au niveau
+  choisis, cap gardé. Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
 
 ### Survol de l'itinéraire (QCM du 02/12/2026)
 
@@ -2608,7 +2613,7 @@ Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on l
   toucher n'ouvre pas la fiche de ce qu'il vise, `_toucher`), une touche ou un bouton de déplacement, Échap (avant
   la fermeture de la vue) ou ■ arrêtent le survol et rendent la main **là où l'on est**, en libre : on s'arrête pour
   regarder un endroit, pas pour revenir au départ. Arrêté aussi par un itinéraire changé ou effacé, la vue d'édition, le passage en suivi, une place déplacée par autre chose
-  (recherche, favori, 🪜 touché), la perte du contexte WebGL ; la fermeture le jette. Arrivée atteinte : toast
+  (« Je suis ici », 🪜 touché), une recherche ou un favori, la perte du contexte WebGL ; la fermeture le jette. Arrivée atteinte : toast
   `vue3d.survol.fin`. **Pause** : l'abscisse est figée, la consigne reste, la boucle est au repos.
 - **Urgence et Secours** (décision produit) : le survol est coupé par leur **état**, pas bouton par bouton —
   `_urgenceEnCours`, lu à la cadence du guidage (`_veillerSurvol`, 250 ms) : itinéraire d'urgence (`road.urgence`),
@@ -2911,7 +2916,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   (`KTA_V3D_SEUL=entremeles`), § 51 (`=zonejonction`), § 53 (`=jonction-tremie`) et § 54
   (`=jonction-piliers` : structures des deux niveaux à cheval sur la zone, vues du 0 et du +1).
 
-### Rechercher et y aller en 3D (QCM du 08/11/2026)
+### Rechercher depuis la 3D (QCM du 08/11/2026 ; sans déplacement, décision du 02/12/2026)
 
 - **Même fenêtre, même portée** : 🔍 (rangée du haut, dans les deux vues, `ui.md` § Vue 3D) et Ctrl/Cmd+K ouvrent la
   recherche de la carte (`searchPoints.js` : points, tracés, zones, structures, mêmes filtres), au-dessus de la vue.
@@ -2920,22 +2925,37 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   (posée par `_brancher`, retirée par `_demonter`), le résultat choisi va à `fn({ kind, item, layerId, label })` ;
   `true` = pris, la carte dessous ne bouge pas. Sans preneur (vue fermée), la recherche montre le résultat sur la
   carte comme avant. Un seul preneur.
-- **« Y aller en 3D »** (`vue3d.js > allerA`) : la vue passe en **libre** (le tracker ne bouge pas), prend le niveau
-  de l'objet s'il n'est pas sur le sien (`niveauLibre`, comme ▲ ▼ de la vue d'édition ; derrière le geste d'un
-  passage, `_lancerGeste`) — le niveau de la vue s'il est l'un des siens (zone ou POI sur plusieurs niveaux), le
-  départ d'un tracé jonction —, se place devant la cible et ouvre la fiche : fiche du point (`_ouvrirFiche`) ou de
+- **Le résultat choisi ne déplace pas la vue** (`vue3d.js > allerA` ; décision produit du 02/12/2026, cohérence
+  avec le guidage : « Y aller » doit partir d'où l'on est, pas du point cherché) : place, niveau et mode gardés, la
+  caméra **pivote** vers la cible (`_capVers` : cap seulement, même loin ou derrière un mur ; caméra rattachée en vue
+  d'édition), puis la fiche s'ouvre : fiche du point (`_ouvrirFiche`, avec « Y aller », « 📍 Je suis ici »…) ou de
   l'objet comme un toucher (`_ouvrirFicheObjet`), même si le réglage 🗂️ Fiches est coupé (le choix est explicite).
   Cible : le point précis d'un POI (`KtaPoiPrecis.cible`), le milieu d'un tracé ou d'une structure en ligne (à
   mi-longueur), le centre des sommets d'une zone ou d'une structure (celui de la carte). L'objet est relu tel que la
-  vue le lit (`_retrouver` : un POI de calque lu par la recherche dans le fichier du calque).
-- **Place** (`_placeDevant`) : en vue d'édition, à 2 m de la cible, cap gardé, caméra rattachée (elle vise 2 m devant
-  la place : la cible au centre de l'écran). À hauteur d'yeux, la première place libre (`_coince`, structures
-  comprises) à 2, 3,5, 5 puis 8 m, du côté d'où l'on vient d'abord, face à la cible ; aucune : le point libre le plus
-  proche (`_pointLibre`). La place peut être hors de vue de la cible (pas de test de ligne de vue).
-- Objet masqué (filtre, calque, niveau décoché) : la vue s'y place, un toast le dit, la fiche d'objet se ferme à la
-  première relecture (`_majFicheObjet`). Une greffe qui coupe les fiches (jeu) : 🔍 caché, choix refusé avec un toast.
-  « Je suis ici ? » à la fermeture le propose comme après un déplacement.
-- Garde-fou : `checkup-vue-3d.js > sectionRecherche3D` (`KTA_V3D_SEUL=recherche`) ; la 2D :
+  vue le lit (`_retrouver` : un POI de calque lu par la recherche dans le fichier du calque). Un survol en cours
+  s'arrête (raison `recherche`). Un favori de ⭐ passe par le même chemin.
+- **En suivi**, le cap est celui de l'appareil : le regard est **tenu** vers la cible (`e.regard`, relu par
+  `_lireTracker` à la place de la boussole, recalculé depuis la place qui avance) tant que cette fiche est ouverte ;
+  la vue reste en suivi. Fiche fermée (✕, Échap, « Y aller », « Je suis ici »…), la boussole reprend.
+- **Objet d'un autre niveau** (`_niveauCible` : le niveau de la vue s'il est l'un des siens — zone ou POI sur
+  plusieurs niveaux —, sinon le sien, le départ d'un tracé jonction) : pivot vers sa position en plan, la vue reste
+  sur son niveau ; le bandeau du niveau le dit (`_annoncerAutreNiveau`, `vue3d.rechercheAutreNiveau`, « Au niveau
+  −1 : la vue reste au niveau 0 », 4 s). Une fiche d'objet d'un autre niveau se ferme à la première relecture, comme
+  celle d'un objet masqué ; celle d'un POI reste. Pour y aller : « 📍 Je suis ici » (la vue s'y pose, § Vue 3D) ou
+  « Y aller ».
+- **« Y aller » de cette fiche** : `origineItineraire()` comme pour un toucher — libre, de la place de la 3D (celle
+  d'où l'on cherchait), tracker non recalé ; suivi, du tracker ; tracker arrêté, « D'où pars-tu ? ».
+- **Place devant un point** (`_placeDevant`, servie par `_placerPres` à « 📍 Je suis ici ») : en vue d'édition, à 2 m
+  de la cible, cap gardé, caméra rattachée (elle vise 2 m devant la place : la cible au centre de l'écran). À hauteur
+  d'yeux, la première place libre (`_coince`, structures comprises) à 2, 3,5, 5 puis 8 m, du côté d'où l'on vient
+  d'abord, face à la cible ; aucune : le point libre le plus proche (`_pointLibre`). La place peut être hors de vue
+  de la cible (pas de test de ligne de vue).
+- Objet masqué (filtre, calque, niveau décoché) : la vue se tourne vers lui, un toast le dit, la fiche d'objet se
+  ferme à la première relecture (`_majFicheObjet`). Une greffe qui coupe les fiches (jeu) : 🔍 caché, choix refusé
+  avec un toast. La place ne bougeant pas, la fermeture ne pose pas « Je suis ici ? » pour une recherche.
+- Garde-fou : `checkup-vue-3d.js > sectionRecherche3D` (`KTA_V3D_SEUL=recherche` : pivot, autre niveau, « Y aller »
+  en libre et en suivi, « Je suis ici » en libre au −1 et en suivi), § 10b du parcours complet (« Je suis ici » d'une
+  fiche touchée), `sectionMenusHaut` (favori) ; la 2D :
   `checkup-raccourcis.js` (Ctrl+K) et le dernier point de la section (vue fermée, la carte reprend le choix).
 
 ### Mini-carte (QCM du 09/11/2026)
@@ -3031,8 +3051,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   recale et part de la position 3D, la 3D ne bouge pas. La 3D suit un tracker fixé depuis elle (§ 10b) : recalage
   pendant la vue → place sur le tracker à son niveau ; 3D à 10 m sur l'autre niveau, « Y aller » → « Ma dernière
   position » → 3D sur le tracker (niveau 0, cap gardé), itinéraire parti de là, tracker non recalé ; « Je suis ici »
-  d'une fiche (tracker actif) → tracker ajusté dans la galerie, 3D à cette position ajustée, fermer sans « Je suis
-  ici ? » ; « Me repositionner » → vue fermée, picker, niveau 1 choisi → vue rouverte en libre au point et au niveau 1,
+  d'une fiche touchée (tracker actif, libre) → tracker ajusté dans la galerie, 3D posée devant le POI, face à lui,
+  fermer sans « Je suis ici ? » ; en suivi → vue restée en suivi, sur le tracker recalé ; « Me repositionner » → vue fermée, picker, niveau 1 choisi → vue rouverte en libre au point et au niveau 1,
   cap gardé, tracker et itinéraire au point, fermer sans question. Mixte (§ 11), sur une galerie fictive qui
   débouche sur une chambre (fronts et six piliers) : tube avant la chambre, aucune paroi dans la chambre ni à travers
   une structure, bout ouvert, eau du tube découpée et eau de la chambre entière, POI de la chambre à sa place et POI du

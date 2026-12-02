@@ -80,6 +80,23 @@ d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché
 fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; une fenêtre ordinaire
 par-dessus la vue met le survol en pause. Détail : `tracking.md` § Vue 3D › Survol de l'itinéraire.
 
+## Décisions de KARMA (02/12/2026) : rechercher sans se déplacer, « Je suis ici » pose la vue
+
+Cohérence avec le guidage : « Y aller » doit partir d'où l'on est, pas du point qu'on vient de chercher.
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Résultat de 🔍 (ou un favori ⭐) | **Plus de téléportation** : place et niveau de la vue gardés ; la caméra pivote vers la cible (cap seulement, même loin ou derrière un mur), puis sa fiche s'ouvre (la même, avec « Y aller » et « 📍 Je suis ici ») |
+| 2 | « Y aller » depuis cette fiche | Départ de la position de la vue 3D (`origineItineraire` : en libre la place de la 3D, en suivi le tracker) |
+| 3 | « 📍 Je suis ici » d'une fiche, partout (recherche ou toucher) | Recale le tracker (comme avant) **et** place la vue 3D au point, niveau compris (derrière le geste d'un passage), à la première place libre près de lui ; inverse la règle « le recalage ne bouge pas la place » |
+
+Choix de la livraison, à valider : en **suivi**, la recherche laisse la vue en suivi et tient le regard vers la cible
+tant que sa fiche est ouverte (la boussole reprend ensuite) ; « Je suis ici » en suivi ne passe plus en libre : la
+vue rejoint le tracker recalé (elle suit le tracker, qui est au point). Objet d'un **autre niveau** : pivot vers sa
+position en plan, signalé par le bandeau du niveau (« Au niveau −1 : la vue reste au niveau 0 ») ; la vue ne change
+pas de niveau. La bulle de point du mode urgence (même bouton « Je suis ici ») pose aussi la vue ; « Ici » de
+« D'où pars-tu ? », Secours, picker et liaisons ne la déplacent pas. Détail : `tracking.md` § Vue 3D.
+
 ## Décisions de KARMA (QCM du 02/11/2026) : mode mixte, dangers, favoris, équipe
 
 KARMA a montré un relevé réel où une galerie débouche sur une chambre à piliers bordée de fronts de taille : le mode
@@ -293,7 +310,8 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   aperçu marqué en libre) ; chevrons dorés au sol vers la prochaine consigne.
 - **Fiche d'un POI** : toucher son panneau ouvre sa fiche de la carte (Je suis ici, Y aller, Itinéraire, favori,
   photos, liaisons ; ▼ Descendre / ▲ Monter pour un POI jonction) ; « Y aller » part de la position 3D en libre, du tracker en suivi ; tracker arrêté, « D'où
-  pars-tu ? » propose d'abord « Ici ».
+  pars-tu ? » propose d'abord « Ici ». « 📍 Je suis ici » recale le tracker et pose la vue devant le point (libre).
+- **🔍 Rechercher** : la vue se tourne vers le résultat et ouvre sa fiche, sans se déplacer.
 - **Outils de mesure** : `etat()` (tuiles, triangles, appels, contexte vivant, bandeau, chevrons, fiche…),
   `mesurer({ images })`, `placer(x, y, cap)`, `origineItineraire()`.
 
