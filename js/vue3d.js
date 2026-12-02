@@ -38,8 +38,8 @@
 // ne suit aucun filtre et se redessine à `kta:itineraireChange` (road.js). Données du plan changées pendant la vue
 // (session, calque rapatrié ou restitué, annulation, légende) : `kta:donneesPlanChange` (utils.js >
 // ktaSignalerDonneesPlan), empreinte relue après la rafale, scène refaite sur place (_majDonnees). Guidage : bandeau,
-// chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre), survol de l'itinéraire (_majSurvol) ; toucher un POI ouvre sa fiche de la carte
-// (_ouvrirFiche, « Y aller » : origineItineraire). En
+// chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre), survol de l'itinéraire (_majSurvol) ; toucher
+// un POI ouvre sa fiche de la carte (_ouvrirFiche, « Y aller » : origineItineraire). En
 // libre, un tracker choisi comme départ depuis la vue y amène la place (placerSurTracker) ; un tracker recalé (« 📍 Je
 // suis ici ») ne la bouge pas (trackerRecale).
 // ⚠️ contrat : hauteur = celle DU NIVEAU affiché (config.js > getNiveauVertical / setHauteurNiveau), la même que
@@ -11835,7 +11835,8 @@
   }
 
   // Regard du survol : cap du trajet devant son abscisse (° plan) et pente du sol jusque-là (rad, > 0 = ça monte :
-  // galerie inclinée, talus d'une masse au sol), borné au prochain passage et à l'arrivée ; null au bout (regard gardé).
+  // galerie inclinée, talus d'une masse au sol), borné au prochain passage et à l'arrivée ; null au bout (regard
+  // gardé).
   function _regardSurvol(sv) {
     const sc = _e.sc, G = window.ItiGuidage;
     let fin = sv.total;
