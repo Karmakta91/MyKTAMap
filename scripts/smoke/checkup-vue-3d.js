@@ -19093,7 +19093,8 @@ async function sectionSurvol(nav) {
           titres: Array.prototype.map.call(document.querySelectorAll("#kta-vue3d [data-v3d]"), function (b) { return b.title; }),
           // ⚙️ : « Réglages de la vue », suivi d'une mention quand un réglage n'est pas celui par défaut.
           attendus: ["vue3d.fermer", window.FilterPanel.nbActifs() > 0 ? "filter.badge.actifs" : "filter.badge.aucun",
-            "ui.refonte.counter_sortie_title", "vue3d.reglages", "vue3d.recherche", "ui.group.favoris", "ui.group.history",
+            "ui.refonte.counter_sortie_title", "vue3d.reglages", "vue3d.survol.lancerAide", "vue3d.recherche",
+            "ui.group.favoris", "ui.group.history",
             "vue3d.tournerGauche", "vue3d.avancer", "vue3d.tournerDroite", "vue3d.pasGauche", "vue3d.reculer",
             "vue3d.pasDroite", "vue3d.zoomPlus", "vue3d.inclinaisonPlus", "vue3d.zoomMoins", "vue3d.inclinaisonMoins",
             "vue3d.surPlace", "vue3d.niveauEditionHaut", "vue3d.niveauEditionBas", "ui.refonte.btn_sidebar_collapse",
@@ -23213,8 +23214,8 @@ async function sectionSurvol(nav) {
         return r;
       }, { ox: MX.ox, oz: MX.oz, sc: MX.sc });
       verifier(JSON.stringify(TU.rangee) === JSON.stringify(["aide", "favoris", "fermer", "filtres", "historique",
-        "recherche", "reglages", "urgence"]) &&
-        TU.dansTuile.every(Boolean), "rangée du haut : ✕, ≡, 🚨, ❓, ⚙️, 🔍, ⭐, ↶ ; suivi, vue, hauteur, rendu, " +
+        "recherche", "reglages", "survol", "urgence"]) &&
+        TU.dansTuile.every(Boolean), "rangée du haut : ✕, ≡, 🚨, ❓, ⚙️, 🔍, ⭐, ↶, Survoler ; suivi, vue, hauteur, rendu, " +
         "boussole et guidage " +
         "dans la tuile, écrits en clair", TU);
       verifier(TU.ferme0 === false && TU.ouverte.ouvert && TU.ouverte.sous && TU.ouverte.droite && !TU.ouverte.pleinEcran &&
