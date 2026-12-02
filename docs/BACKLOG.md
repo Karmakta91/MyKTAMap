@@ -60,6 +60,37 @@
   `qui: Claude · action: QCM puis lot · fini: descente 3D prouvée, raccord signalé · depuis: 14/11/2026 · taille: M
   · id: sol-abaisse-niveau-dessous`
 
+- **Vue 3D : survol de l'itinéraire avant de partir** — la caméra parcourt le ruban de l'itinéraire calculé, pour
+  préparer une sortie (piste de l'audit 3D du 02/12, retenue par KARMA, essai du modèle Fable).
+  `qui: Claude · action: QCM (vitesse, déclenchement, arrêt, pause) puis lot · fini: survol joué de bout en bout, checkup-vue-3d le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-survol-itineraire`
+- **Vue 3D : brouillard d'exploration** — seul ce que la trace a parcouru est éclairé ; éteint par défaut et
+  désactivable, coupé en Secours et en urgence. QCM : où l'activer, quelle trace (sortie en cours, Carnet, au choix),
+  silhouette ou noir, itinéraire / guidage / danger toujours visibles.
+  `qui: Claude · action: QCM puis lot · fini: brouillard réglable, coupé en urgence, checkup-vue-3d le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-brouillard-exploration`
+- **Vue 3D : capture de la vue en PNG** — ✅ vérifié 02/12 : aucune capture dans vue3d.js. Partager une vue,
+  l'insérer dans un compte rendu (repli partage iPhone, cf telechargement-commun-ios).
+  `qui: Claude · action: topo puis lot · fini: PNG de la vue téléchargé, Chromium et WebKit · depuis: 02/12/2026 · taille: S · id: vue3d-capture-png`
+- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
+  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie`
+- **Vue 3D : photos d'un POI** — vignette sur le panneau du POI proche, comme en 2D (faible coût, réutilise les photos
+  de la fiche).
+  `qui: Claude · action: topo puis lot · fini: vignette visible au plus près, mémoire bornée · depuis: 02/12/2026 · taille: S · id: vue3d-photos-poi`
+- **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
+  modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
+  `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
+- **Vue 3D : filtre changé sans tout reconstruire** — un filtre coché refait toute la scène (236 à 734 ms en iPhone
+  émulé) ; ne refaire que les tuiles, pas le modèle ni la grille (piège : objets empruntés entre niveaux).
+  `qui: Claude · action: lot (modèle fort) · fini: clic de filtre sous 150 ms en émulé, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-filtres-sans-reindexer`
+- **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
+  par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
+  `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
+- **Vue 3D : version des données au lieu de l'empreinte** — le hachage de tous les objets à chaque rafale de
+  kta:donneesPlanChange (60 ms au téléphone) ; compteur posé par ktaSignalerDonneesPlan, empreinte en repli.
+  `qui: Claude · action: lot · fini: rafale sans changement sans hachage, checkup vert · depuis: 02/12/2026 · taille: S · id: vue3d-version-donnees`
+- **Vue 3D : découper vue3d.js** — 930 Ko lus en entier à la première ouverture ; textures peintes, dessin et
+  mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
+  `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
+
 ## Plus tard
 
 - **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
