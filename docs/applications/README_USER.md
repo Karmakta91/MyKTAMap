@@ -707,7 +707,7 @@ Où et comment un passage se dessine :
 
 Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si tu le marchais.
 
-- Dès qu'un itinéraire est calculé, le bouton **Survoler** apparaît en bas à droite de la vue (à hauteur d'yeux ; pas en ✏️ Édition, ni pendant une sortie d'urgence).
+- Dès qu'un itinéraire est calculé, l'icône **Survoler** (un clap de cinéma) apparaît en haut, entre 🔍 et ⚙️ (à hauteur d'yeux ; pas en ✏️ Édition, ni pendant une sortie d'urgence, ni pendant un jeu). Pendant le survol, ses commandes sont en bas à droite.
 - La vue avance le long du ruban, à hauteur d'homme, en regardant devant. Elle descend ou monte une galerie inclinée ; devant un puits ou un escalier, l'écran passe au noir et elle repart à l'autre niveau.
 - **Vitesse** : ×1, ×2, ×4 ou ×8. **Pause** et **reprise** avec le bouton à gauche des vitesses.
 - Elle **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet ; le bandeau donne alors la consigne (et « Danger sur le trajet » en premier). La consigne s'affiche pendant le survol même si 🪧 Guidage est décoché.

@@ -53,12 +53,15 @@
 .kta-v3d-haut > .kta-v3d-urgence { order: 3; }
 .kta-v3d-haut > .kta-aide-ctx-btn { order: 4; }
 .kta-v3d-haut > .kta-v3d-btn-reglages { order: 5; }
-.kta-v3d-haut > .kta-v3d-recherche { order: 6; }
+.kta-v3d-haut > .kta-v3d-survol-haut { order: 6; }
+.kta-v3d-haut > .kta-v3d-recherche { order: 7; }
+/* Survol en cours : l'icône reste, enfoncée (liseré doré, comme ⚙️ ouvert). */
+.kta-v3d-btn.kta-v3d-survol-haut[aria-pressed="true"] { border-color: var(--kta-accent); }
 /* Rangée qui ne tient pas sur une ligne (vue3d.js > _majRangeeSerree) : écart de 2 px ; les zones de toucher de deux
    voisins se recouvrent alors de 4 px (décision produit : une ligne plutôt que deux). */
 .kta-v3d-haut.kta-v3d-haut-serre { gap: 2px; }
-.kta-v3d-haut > .kta-v3d-favoris { order: 7; }
-.kta-v3d-haut > .kta-v3d-historique { order: 8; }
+.kta-v3d-haut > .kta-v3d-favoris { order: 8; }
+.kta-v3d-haut > .kta-v3d-historique { order: 9; }
 /* Menu vertical de ⭐ et ↶ (vue3d.js > _ouvrirMenuHaut), posé sous son bouton : la boîte de la tuile ⚙️, une ligne
    écrite par choix (zone de toucher de 44 px), défile si la liste des favoris est longue. */
 .kta-v3d-menu-haut {
@@ -423,9 +426,10 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
   border: 1px solid var(--kta-bordure); background: var(--kta-surface); box-shadow: var(--kta-v3d-ombre);
 }
 
-/* Survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, à hauteur d'yeux seulement (la grille + − ▲ ▼
-   de la vue d'édition y est alors cachée). « Survoler » écrit en clair ; pendant le survol, pause ou reprise, ×1 ×2
-   ×4 ×8 (la vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. */
+/* Commandes du survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, pendant le survol seulement
+   (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, jamais en même temps) — pause ou reprise, ×1 ×2 ×4 ×8 (la
+   vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. Le lancement est l'icône de la rangée du
+   haut (.kta-v3d-survol-haut). */
 .kta-v3d-survol {
   position: absolute; right: 10px; bottom: max(14px, env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: var(--kta-v3d-ecart);

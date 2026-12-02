@@ -707,7 +707,7 @@ Dónde y cómo se dibuja un paso:
 
 Para preparar una salida: la vista recorre el itinerario por ti, como si lo caminaras.
 
-- En cuanto hay un itinerario calculado, el botón **Sobrevolar** aparece abajo a la derecha de la vista (a la altura de los ojos; no en ✏️ Edición, ni durante una salida de emergencia).
+- En cuanto hay un itinerario calculado, el icono **Sobrevolar** (una claqueta) aparece arriba, entre 🔍 y ⚙️ (a la altura de los ojos; no en ✏️ Edición, ni durante una salida de emergencia, ni durante un juego). Durante el sobrevuelo, sus controles están abajo a la derecha.
 - La vista avanza por la cinta, a la altura de una persona, mirando hacia delante. Baja o sube una galería inclinada; ante un pozo o una escalera, la pantalla pasa a negro y sigue en el otro nivel.
 - **Velocidad**: ×1, ×2, ×4 o ×8. **Pausa** y **reanudar** con el botón a la izquierda de las velocidades.
 - **Reduce la velocidad** en los giros que anuncia el guiado, en los cambios de nivel, en las etapas y cerca de un punto de **peligro** próximo al trayecto; el aviso da entonces la indicación (y «Peligro en el trayecto» primero). La indicación se muestra durante el sobrevuelo aunque 🪧 Guiado esté desmarcado.

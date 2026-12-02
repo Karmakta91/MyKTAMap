@@ -39,7 +39,8 @@
 // ⛏️ grisé si multi-niveau ; Échap : tuile puis vue ; panneau de POI sombre en thème clair, borné de près ;
 // rendu en pause. Boucle au repos (KTA_V3D_SEUL=repos) : immobile, ni tuiles ni 🪜 revus ; chaque source qui doit
 // refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition).
-// Survol de l'itinéraire (KTA_V3D_SEUL=survol) : bouton, survol complet sur 2 niveaux, vitesses, pause, arrêts,
+// Survol de l'itinéraire (KTA_V3D_SEUL=survol) : icône de la rangée du haut (entre 🔍 et ⚙️, absente sous une greffe,
+// rangée du téléphone sur une ligne), survol complet sur 2 niveaux, vitesses, pause, arrêts,
 // consignes du guidage et danger aux étapes, tuiles à portée.
 // Homogène à la 2D (PC, téléphone, paysage) : boutons du haut à la taille du ≡ de la barre 2D (± 1 px), mêmes
 // icônes (☰ 🚨 ⚙️ ❓), cibles ≥ 44 px, pastille de mode ; interrupteurs de la tuile à Entrée et Espace, focus visible.
@@ -17906,6 +17907,24 @@ async function sectionSurvol(nav) {
             return [Math.round(q.width), Math.round(q.height), x.getAttribute("aria-label") || ""];
           }) };
       };
+      // Rangée du haut : boutons montrés de gauche à droite (data-v3d, « aide » pour ❓), icône « Survoler » (taille,
+      // nom, icône, enfoncée), nombre de lignes, débordement à gauche et chevauchement de la pastille de mode.
+      S.haut = function () {
+        const h = document.querySelector("#kta-vue3d .kta-v3d-haut"), b = h.querySelector('[data-v3d="survol"]');
+        const vus = Array.prototype.filter.call(h.children, function (x) { return !x.hidden && x.offsetWidth > 0; })
+          .map(function (x) { return { nom: x.dataset.v3d || "aide", r: x.getBoundingClientRect() }; })
+          .sort(function (p, q) { return p.r.left - q.r.left; });
+        const ind = document.querySelector("#kta-vue3d .kta-v3d-mode-indic").getBoundingClientRect();
+        const rb = b.getBoundingClientRect(), voisin = h.querySelector('[data-v3d="reglages"]').getBoundingClientRect();
+        return { ordre: vus.map(function (v) { return v.nom; }).join(), cache: b.hidden,
+          taille: [Math.round(rb.width), Math.round(rb.height)],
+          voisin: [Math.round(voisin.width), Math.round(voisin.height)], nom: b.getAttribute("aria-label"),
+          titre: b.title, icone: !!b.querySelector("svg.kta-ico-clapperboard"), enfonce: b.getAttribute("aria-pressed"),
+          lignes: new Set(vus.map(function (v) { return Math.round(v.r.top); })).size,
+          gauche: vus.length ? Math.round(vus[0].r.left) : null, pastille: Math.round(ind.right),
+          droite: vus.length ? Math.round(window.innerWidth - vus[vus.length - 1].r.right) : null,
+          largeur: window.innerWidth };
+      };
       // Consignes du guidage sur ce trajet (texte de l'action, abscisse en m) : ce que le bandeau doit dire.
       S.consignes = function () {
         const G = window.ItiGuidage, g = G.construire(S.iti());
@@ -17977,10 +17996,10 @@ async function sectionSurvol(nav) {
       };
       await S.pause(400);
       await S.pose();
-      const sans = { etat: K.etat().survol, barre: S.barre() };
+      const sans = { etat: K.etat().survol, barre: S.barre(), haut: S.haut() };
       const n = await S.activer();
       await S.pause(600);
-      const avec = { etat: K.etat().survol, barre: S.barre(), points: n };
+      const avec = { etat: K.etat().survol, barre: S.barre(), haut: S.haut(), points: n };
       // Place libre bougée avant le survol : publiée (« en vue 3D »), comme toute place libre.
       K.placer(d.x, d.y, 90);
       await S.pause(400);
@@ -17995,14 +18014,16 @@ async function sectionSurvol(nav) {
         lancer: window.I18n.t("vue3d.survol.lancer"), danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }),
         fin: window.I18n.t("vue3d.survol.fin"), reprendre: window.I18n.t("vue3d.survol.reprendre") };
     });
-    verifier(A.sans.etat.dispo === false && A.sans.barre.cache && A.sans.etat.boutons.length === 0,
+    verifier(A.sans.etat.dispo === false && A.sans.barre.cache && A.sans.haut.cache &&
+      A.sans.haut.ordre.indexOf("survol") < 0 && A.sans.etat.boutons.length === 0,
       nom + "sans itinéraire : pas de bouton « Survoler »", A.sans);
-    verifier(A.avec.etat.dispo && !A.avec.barre.cache && A.avec.etat.boutons.join() === "survol" &&
-      A.avec.barre.texte === A.lancer && !A.avec.etat.actif,
+    verifier(A.avec.etat.dispo && !A.avec.haut.cache && A.avec.barre.cache && A.avec.etat.boutons.join() === "survol" &&
+      A.avec.haut.nom === A.lancer && !!A.avec.haut.titre && A.avec.haut.icone && !A.avec.etat.actif,
     nom + "itinéraire calculé (" + A.avec.points + " points) : bouton « " + A.lancer + " » montré", A.avec);
-    verifier(A.avec.barre.droite >= 8 && A.avec.barre.bas >= 8 && !A.avec.barre.surPave &&
-      A.avec.barre.cibles.every(function (c) { return c[1] >= 44 && c[2]; }),
-    nom + "bouton en bas à droite, hors du pavé, cible de 44 px, nommé", A.avec.barre);
+    verifier(A.avec.haut.ordre.indexOf("recherche,survol,reglages") >= 0 && A.avec.haut.lignes === 1 &&
+      A.avec.haut.taille.join() === A.avec.haut.voisin.join() && A.avec.haut.enfonce === "false",
+    nom + "icône dans la rangée du haut, entre 🔍 et ⚙️ (" + A.avec.haut.ordre + "), au gabarit de ses voisins (" +
+      A.avec.haut.taille.join(" × ") + " px)", A.avec.haut);
     verifier(A.edition.vue === "plongee" && A.edition.etat === false && A.retour === true,
       nom + "vue d'édition : bouton caché, rendu à hauteur d'yeux", A.edition);
     const attendues = A.consignes.filter(function (c) { return c.type !== "toutDroit"; });
@@ -18020,6 +18041,11 @@ async function sectionSurvol(nav) {
     verifier(dep.survol.actif && dep.survol.departM === 0 && dep.mode === "libre" &&
       dep.survol.boutons.join() === "survolPause,survolVitesse1*,survolVitesse2,survolVitesse4,survolVitesse8,survolArret",
     nom + "clic sur « Survoler » : survol lancé du départ, pause · ×1 ×2 ×4 ×8 · ■ montrés", dep);
+    const hv = await page.evaluate(function () { return [window.__sv.haut(), window.__sv.barre()]; });
+    verifier(hv[0].enfonce === "true" && !hv[0].cache && hv[0].ordre.indexOf("recherche,survol,reglages") >= 0 &&
+      !hv[1].cache && hv[1].droite >= 8 && hv[1].bas >= 8 && !hv[1].surPave &&
+      hv[1].cibles.length === 6 && hv[1].cibles.every(function (c) { return c[0] === c[1] && c[1] >= 30 && c[2]; }),
+    nom + "pendant le survol : icône enfoncée, commandes en bas à droite hors du pavé, carrées, nommées", hv);
     await page.click('#kta-vue3d [data-v3d="survolVitesse"][data-fois="8"]');
     const V = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv;
@@ -18282,6 +18308,38 @@ async function sectionSurvol(nav) {
     verifier(uc.fenetre.lance && uc.fenetre.actif && uc.fenetre.pause,
       nom + "fenêtre ordinaire par-dessus la vue : survol en pause, pas arrêté", uc.fenetre);
 
+    // 6 ter. Greffe (un jeu en cours : KtaVue3D.greffer) : icône retirée, « Survoler » refusé ; posée en plein
+    // survol, elle l'arrête ; retirée, l'icône revient. L'icône enfoncée arrête le survol.
+    const gf = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, r = {};
+      let deg = K.greffer({ nom: "v3d-survol-jeu", scene: function () {} });
+      await S.pause(500);
+      r.pose = !!deg; r.dispo = K.etat().survol.dispo; r.ordre = S.haut().ordre; r.refuse = K.survol.lancer() === false;
+      deg();
+      await S.pause(500);
+      r.retour = K.etat().survol.dispo;
+      r.lance = K.survol.lancer();
+      await S.pause(400);
+      deg = K.greffer({ nom: "v3d-survol-jeu", scene: function () {} });
+      await S.pause(500);
+      const s = K.etat().survol;
+      r.actif = s.actif; r.fin = s.fin && s.fin.raison; r.dispoVol = s.dispo; r.barre = S.barre().cache;
+      deg();
+      await S.pause(500);
+      r.retour2 = K.etat().survol.dispo;
+      return r;
+    });
+    verifier(gf.pose && gf.dispo === false && gf.ordre.indexOf("survol") < 0 && gf.refuse && gf.retour === true,
+      nom + "jeu en cours (greffe) : icône « Survoler » absente, survol refusé ; greffe retirée : icône rendue", gf);
+    verifier(gf.lance && gf.actif === false && gf.fin === "greffe" && gf.dispoVol === false && gf.barre && gf.retour2,
+      nom + "jeu lancé en plein survol : survol coupé, icône et commandes retirées", gf);
+    await lancer();
+    await page.click('#kta-vue3d .kta-v3d-haut [data-v3d="survol"]');
+    await page.waitForTimeout(150);
+    const ih = await etatSurvol();
+    verifier(!ih.actif && ih.fin.raison === "bouton" && ih.dispo && !ih.enfonce,
+      nom + "icône enfoncée touchée pendant le survol : survol arrêté", { fin: ih.fin.raison, enfonce: ih.enfonce });
+
     // 7. 🪧 Guidage décoché : pas de bandeau au repos, bandeau montré pendant le survol, retiré après.
     const gu = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, r = {};
@@ -18312,6 +18370,31 @@ async function sectionSurvol(nav) {
       K.gesteAnime(false);
       await window.__sv.pause(500);
     });
+
+    // 7 bis. Téléphone (393 × 852, joystick) : la rangée du haut tient sur une ligne avec l'icône, rien ne déborde ni
+    // ne touche la pastille de mode ; pendant le survol, les commandes du bas tiennent dans l'écran.
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.waitForTimeout(500);
+    const tl = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, r = { repos: S.haut() };
+      K.survol.lancer();
+      await S.pause(500);
+      K.survol.pause(true);
+      await S.pause(300);
+      r.vol = S.haut(); r.barre = S.barre();
+      return r;
+    });
+    if (CAPTURES) await capture(page, "survol-tel-rangee-du-haut");
+    await page.evaluate(function () { window.KtaVue3D.survol.arreter(); });
+    const tient = function (h) {
+      return h.lignes === 1 && h.gauche >= h.pastille && h.droite >= 8 && h.ordre.indexOf("recherche,survol,reglages") >= 0;
+    };
+    verifier(tient(tl.repos) && tient(tl.vol) && tl.barre.gauche >= 0 && tl.barre.droite >= 8,
+      nom + "téléphone 393 px : rangée du haut sur une ligne avec l'icône (" + tl.repos.ordre + "), à " +
+      (tl.repos.gauche - tl.repos.pastille) + " px de la pastille, commandes du bas dans l'écran",
+      { repos: tl.repos, vol: tl.vol, barre: tl.barre });
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.waitForTimeout(300);
 
     // 8. Joystick : un doigt posé dans sa zone arrête le survol.
     const jo = await page.evaluate(async function () {

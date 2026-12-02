@@ -2562,11 +2562,15 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on le marchait. `vue3d.js > lancerSurvol`,
 `_majSurvol`, `_poserSurvol`, `_vitesseSurvol`, `_majBarreSurvol` ; constantes `SURVOL`.
 
-- **Bouton « Survoler »** (décision produit) : dans la vue seulement, en bas à droite (`_e.barreSurvol`,
-  `.kta-v3d-survol`), montré quand un itinéraire est calculé (`_survolDispo` : `_itineraire()`, donc jamais quand
-  une greffe coupe l'itinéraire), à hauteur d'yeux ; caché en vue d'édition et pour un guidage **d'urgence**
-  (`road.urgence` : on sort, on ne prépare pas). Relu à la cadence du guidage (`_majGuidage`) et à chaque action.
-  Pendant le survol, la barre devient : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■. Ces boutons agissent au
+- **Icône « Survoler »** (décision produit) : dans la vue seulement, petite icône de la **rangée du haut**, entre
+  🔍 et ⚙️ (`_e.boutonSurvol`, `.kta-v3d-survol-haut`, icône `clapperboard`, au gabarit de ses voisines), montrée
+  quand un itinéraire est calculé (`_survolDispo`), à hauteur d'yeux ; cachée en vue d'édition, pour un guidage
+  **d'urgence** (`road.urgence` : on sort, on ne prépare pas) et **sous une greffe** (`e.greffe` : un jeu en cours,
+  `KtaVue3D.greffer`, quel que soit l'add-on). Une greffe posée en plein survol l'arrête (raison « greffe »). Relue
+  à la cadence du guidage (`_majGuidage`) et à chaque action ; la rangée est remesurée quand elle paraît ou
+  disparaît (`_majRangeeSerree` : une ligne au téléphone). Pendant le survol, l'icône reste, **enfoncée**
+  (`aria-pressed`, liseré doré) : la toucher l'arrête ; les **commandes** sont en bas à droite (`_e.barreSurvol`,
+  `.kta-v3d-survol`, cachée hors survol) : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■. Tous agissent au
   `click` (la barre est refaite sous le doigt) ; le focus clavier reste sur le bouton de même rôle.
 - **Caméra** (décision produit) : à hauteur d'homme, sur le ruban, en mode **libre** — le survol ne fait que poser
   `e.pos` à l'abscisse `s` du trajet (`ItiGuidage.pointA`), une image à la fois, AVANT le reste de la boucle

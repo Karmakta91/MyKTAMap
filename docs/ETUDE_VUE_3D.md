@@ -69,6 +69,7 @@ dont c'est le même chiffre).
 
 | 5 | Vitesse ×8 (retour du 02/12/2026) | Une quatrième vitesse, 24 m/s, pour les grandes distances ; le ralenti aux étapes reste lisible (3 m/s au plus, plus de 2 s par consigne) |
 | 6 | Équipe (retour du 02/12/2026) | La place survolée n'est pas publiée (on n'est pas là où est la caméra) ; la publication normale reprend à l'arrêt |
+| 8 | Emplacement (retour du 02/12/2026) | Le bouton devient une petite icône de la rangée du haut, entre la recherche et les réglages ; jamais montrée pendant un jeu (add-on greffé), survol coupé si le jeu démarre ; les commandes du survol restent en bas à droite |
 | 7 | Urgence, Secours (retour du 02/12/2026) | Coupé par leur état, quel que soit le chemin qui les ouvre, pas bouton par bouton |
 
 Choix de la livraison, validés par KARMA le 02/12/2026 : ×1 = 3 m/s (le double d'une marche rapide ; 1 km en 5 à

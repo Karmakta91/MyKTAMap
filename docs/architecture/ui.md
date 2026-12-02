@@ -2663,10 +2663,13 @@ icônes.
   ne pose rien (avalé, comme sur la carte). Groupe grisé : le refus de la carte (`ktaEditionRefusee`), pas de panneau.
   Aperçu au sol de l'objet en cours (ruban, sommets, rond doré du 1er sommet) et étiquette de la mesure en panneau
   (liseré rouge de la mesure de la carte). Contrats : `tracking.md` § Vue 3D › Dessiner en vue d'édition.
-- **Survol de l'itinéraire** (`.kta-v3d-survol`, `vue3d.js > _majBarreSurvol`) : barre en bas à droite, à hauteur
-  d'yeux seulement (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, les deux ne se montrent jamais ensemble),
-  hors du pavé (bas, centre) et de la boussole (bas, gauche). Sans survol : un bouton écrit « ▶ Survoler », montré
-  seulement avec un itinéraire. Pendant : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 ×8 (la vitesse en cours
+- **Survol de l'itinéraire** (`vue3d.js > _majBarreSurvol`) : lancement par une icône de la **rangée du haut**
+  (`.kta-v3d-survol-haut`, `clapperboard`, `order` 6 : entre 🔍, passé à 7, et ⚙️ ; ⭐ 8, ↶ 9), au gabarit de la
+  rangée, nommée « Survoler », montrée seulement avec un itinéraire, à hauteur d'yeux, hors greffe (jeu) ; enfoncée
+  (liseré doré) pendant le survol. Avec elle la rangée compte 8 boutons au téléphone à hauteur d'yeux : elle tient
+  sur une ligne en écart serré (`kta-v3d-haut-serre`, mesuré à 393 px). Commandes (`.kta-v3d-survol`) : barre en bas
+  à droite, pendant le survol seulement, à hauteur d'yeux (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, les
+  deux ne se montrent jamais ensemble), hors du pavé (bas, centre) et de la boussole (bas, gauche) : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 ×8 (la vitesse en cours
   au liseré et au texte dorés, `aria-pressed`), ■ (`square`) ; boutons carrés de la vue, cible de 44 px, tous nommés
   (`vue3d.survol.*`). Contrats : `tracking.md` § Vue 3D › Survol de l'itinéraire.
 - **Passages entre niveaux** : boîte 🪜 à gauche, au milieu, boutons écrits « ▼ -1 · Nom (moyen) », coupés à la

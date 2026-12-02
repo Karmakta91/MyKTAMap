@@ -11744,8 +11744,9 @@
   }
 
   // ── Survol de l'itinéraire (préparer une sortie) ─────────────────────────────────────────────────────
-  // ⚠️ contrat (décision produit) : « Survoler », en bas à droite de la vue à hauteur d'yeux, n'existe que si un
-  // itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas). La caméra parcourt le
+  // ⚠️ contrat (décision produit) : « Survoler », petite icône de la rangée du haut entre 🔍 et ⚙️, à hauteur d'yeux,
+  // n'existe que si un itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas ; jamais
+  // sous une greffe : un jeu en cours, KtaVue3D.greffer — une greffe posée en plein survol l'arrête). La caméra parcourt le
   // ruban à hauteur d'homme, regard dans le sens de la marche, en mode LIBRE : la place avance par e.pos, donc tuiles,
   // voisins, 🪜, galerie inclinée (_suivrePente : la caméra monte ou descend, la scène change de niveau au milieu),
   // chute d'une masse au sol (_chuteDepuis) suivent comme à la marche. ⚠️ contrat (décision produit) : la place
@@ -11789,8 +11790,8 @@
 
   function _survolDispo() {
     const e = _e, road = _itineraire(), G = window.ItiGuidage;
-    return !!road && !road.urgence && e.vue !== "plongee" && !!G && typeof G.construire === "function" &&
-      typeof G.pointA === "function";
+    return !!road && !road.urgence && e.vue !== "plongee" && !e.greffe && !!G &&
+      typeof G.construire === "function" && typeof G.pointA === "function";
   }
 
   // Trajet préparé : abscisses (px) et niveau de chaque point (règle d'ItiGuidage.construire : transit = null),
@@ -11996,6 +11997,7 @@
     const e = _e, sv = e.survol;
     if (commande) { _arreterSurvol("commande"); return; }
     if (e.perdu) { _arreterSurvol("contexte"); return; }
+    if (e.greffe) { _arreterSurvol("greffe"); return; }
     if (e.mode !== "libre" || e.vue === "plongee") { _arreterSurvol("vue"); return; }
     const road = _itineraire();
     if (road !== sv.road || road.points !== sv.pts) {
@@ -12043,24 +12045,31 @@
     return true;
   }
 
-  // Barre du survol (_e.barreSurvol) : « Survoler » seul, puis pause ou reprise, ×1 ×2 ×4 ×8, ■ pendant le survol ;
-  // cachée sans itinéraire et en vue d'édition. Refaite quand son état change ; le focus clavier y reste.
+  // Icône « Survoler » de la rangée du haut (_e.boutonSurvol : cachée sans itinéraire, en vue d'édition, sous une
+  // greffe ; enfoncée pendant le survol, où elle l'arrête) et barre du survol en bas à droite (_e.barreSurvol : pause
+  // ou reprise, ×1 ×2 ×4 ×8, ■, pendant le survol seulement). Barre refaite quand son état change ; le focus clavier
+  // y reste.
   function _majBarreSurvol() {
     const e = _e, b = e.barreSurvol;
     if (!b) return;
     const sv = e.survol, dispo = !!sv || _survolDispo();
-    const sig = !dispo ? "" : !sv ? "repos" : ["vol", sv.pause ? 1 : 0, sv.fois].join("|");
+    // Icône de la rangée du haut : montrée avec un itinéraire survolable, enfoncée pendant le survol (elle l'arrête).
+    const h = e.boutonSurvol;
+    if (h && (h.hidden !== !dispo || (h.getAttribute("aria-pressed") === "true") !== !!sv)) {
+      const titre = _t(sv ? "vue3d.survol.arreter" : "vue3d.survol.lancerAide");
+      h.hidden = !dispo;
+      h.setAttribute("aria-pressed", sv ? "true" : "false");
+      h.title = titre;
+      _majRangeeSerree();
+    }
+    const sig = !sv ? "" : ["vol", sv.pause ? 1 : 0, sv.fois].join("|");
     if (sig === e.barreSurvolSig) return;
     e.barreSurvolSig = sig;
     const actif = document.activeElement, focus = actif && b.contains(actif)
       ? actif.dataset.v3d + "|" + (actif.dataset.fois || "") : null;
     b.textContent = "";
-    b.hidden = !dispo;
-    if (!dispo) return;
-    if (!sv) {
-      _bouton(b, "kta-v3d-btn-mode kta-v3d-survol-lancer", _t("vue3d.survol.lancer"), _t("vue3d.survol.lancerAide"),
-        "survol", "play");
-    } else {
+    b.hidden = !sv;
+    if (sv) {
       _bouton(b, "kta-v3d-survol-btn", "", _t(sv.pause ? "vue3d.survol.reprendre" : "vue3d.survol.pause"),
         "survolPause", sv.pause ? "play" : "pause");
       SURVOL.fois.forEach(function (n) {
@@ -12088,15 +12097,16 @@
 
   function _etatSurvol() {
     const e = _e, sv = e.survol, b = e.barreSurvol;
-    return { dispo: !!b && !b.hidden, actif: !!sv, lances: e.survols || 0, fin: e.survolFin || null,
+    const h = e.boutonSurvol, vu = !!h && !h.hidden;
+    return { dispo: vu, enfonce: vu && h.getAttribute("aria-pressed") === "true", actif: !!sv, lances: e.survols || 0, fin: e.survolFin || null,
       pause: !!sv && sv.pause, attente: !!sv && sv.attente, fois: sv ? sv.fois : e.survolFois || 1,
       sM: sv ? +(sv.s / e.sc).toFixed(2) : null, departM: sv ? +(sv.depart / e.sc).toFixed(2) : null,
       totalM: sv ? +(sv.total / e.sc).toFixed(2) : null, vitesse: sv ? +sv.v.toFixed(2) : 0,
       etape: sv && sv.etape ? sv.etape.type : null, danger: sv && sv.danger ? sv.danger.nom : null,
       sauts: sv ? sv.sauts.length : 0, etapes: sv ? _etapesSurvol(sv) : [], urgence: e.survolUrgence || null,
-      boutons: b ? Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
+      boutons: !sv ? (vu ? ["survol"] : []) : Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
         return x.dataset.v3d + (x.dataset.fois || "") + (x.getAttribute("aria-pressed") === "true" ? "*" : "");
-      }) : [] };
+      }) };
   }
 
   // ── Itinéraire sur une galerie inclinée ───────────────────────────────────────────────────────────────
@@ -13380,6 +13390,11 @@
     e.boutonReglages = _bouton(haut, "kta-v3d-btn-reglages", "", _t("vue3d.reglages"), "reglages", "settings");
     e.boutonReglages.setAttribute("aria-expanded", "false");
     e.boutonReglages.setAttribute("aria-controls", "kta-v3d-reglages");
+    // Survol de l'itinéraire (décision produit) : petite icône entre 🔍 et ⚙️, montrée par _majBarreSurvol.
+    e.boutonSurvol = _bouton(haut, "kta-v3d-survol-haut", "", _t("vue3d.survol.lancerAide"), "survol", "clapperboard");
+    e.boutonSurvol.setAttribute("aria-label", _t("vue3d.survol.lancer"));
+    e.boutonSurvol.setAttribute("aria-pressed", "false");
+    e.boutonSurvol.hidden = true;
     // 🔍 La recherche de la carte (allerA) à hauteur d'yeux, à gauche de ⚙️ (décision produit) ; en vue d'édition, celle
     // de la tête de la colonne d'outils (_monterOutils). Montrée par _majRechercheHaut.
     e.boutonRechercheHaut = _bouton(haut, "kta-v3d-recherche", "", _t("vue3d.recherche"), "recherche", "search");
@@ -13679,7 +13694,7 @@
     niv.hidden = true;
     ov.appendChild(niv);
     e.boiteNiveaux = niv;
-    // Survol de l'itinéraire (_majBarreSurvol), en bas à droite ; vide et cachée sans itinéraire.
+    // Commandes du survol de l'itinéraire (_majBarreSurvol), en bas à droite ; vide et cachée hors survol.
     const survol = document.createElement("div");
     survol.className = "kta-v3d-survol";
     survol.setAttribute("role", "group");
@@ -14796,7 +14811,7 @@
       else if (a === "place") surPlace();
       else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
-      else if (a === "survol") { ev.preventDefault(); lancerSurvol(); }
+      else if (a === "survol") { ev.preventDefault(); if (!_arreterSurvol("bouton")) lancerSurvol(); }
       else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
       else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
       else if (a === "survolArret") { ev.preventDefault(); _arreterSurvol("bouton"); }
