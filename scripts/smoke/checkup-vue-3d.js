@@ -18564,6 +18564,24 @@ async function sectionSurvol(nav) {
       window.__v3dEditionVraie = window.getPlanEditionVue3D;
       window.getPlanEditionVue3D = function () { return null; };
     });
+    // 🩸 Les sections attendent les défauts du moteur (rendu Mixte, galeries de 2 m, 2 m de roche par niveau franchi,
+    // sans sols saisis). Le relevé fictif peut porter les siens dans son plan-config (plan.vue3dRendu,
+    // niveauxHauteur, niveauxProfondeur) : ils gagnaient sur les défauts dans toutes les scènes posées par le test
+    // (_currentLoadedPlanId changé ne suffit pas : getHauteurNiveau() sans planId lit le plan ouvert). Relus une fois
+    // ici (cascade choix retenu → plan-config, couverte aussi par checkup-rendu-3d-defaut.js), puis mis de côté.
+    const cfg3d = await page.evaluate(function () {
+      const pl = window.PLAN_CONFIG.plan, r = { rendu: pl.vue3dRendu || null, h0: pl.niveauxHauteur || null,
+        pref: window.getPlanRenduVue3D(), lu: window.getRenduVue3D(), hLu: window.getHauteurNiveau(0) };
+      window.__v3dCfgPlan = { vue3dRendu: pl.vue3dRendu, niveauxHauteur: pl.niveauxHauteur,
+        niveauxProfondeur: pl.niveauxProfondeur };
+      delete pl.vue3dRendu; delete pl.niveauxHauteur; delete pl.niveauxProfondeur;
+      r.apres = { rendu: window.getRenduVue3D(), h0: window.getHauteurNiveau(0) };
+      return r;
+    });
+    verifier((cfg3d.pref !== null || cfg3d.lu === (cfg3d.rendu || "mixte")) &&
+      (!cfg3d.h0 || !(cfg3d.h0["0"] > 0) || cfg3d.hLu === cfg3d.h0["0"]) &&
+      cfg3d.apres.rendu === (cfg3d.pref || "mixte") && cfg3d.apres.h0 === 2,
+      "relevé fictif : rendu et hauteur de son plan-config lus, puis mis de côté (sections sur les défauts)", cfg3d);
     verifier(await page.evaluate(function () { return !window.KtaVue3D && !document.getElementById("kta-vue3d-css"); }),
       "KtaVue3D absent tant qu'on ne l'a pas demandé");
 
