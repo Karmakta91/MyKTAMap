@@ -37,7 +37,8 @@
 // ≡ ouvre le ≡ Filtres de la carte (état partagé dans les deux sens : zone, structure, calque, type de tracé), pastille ;
 // 🚨 = Sortie d'urgence ; toasts sous la rangée ; ✕ au coin haut droit au téléphone ; ❓ ouvre l'aide de la 3D ;
 // ⛏️ grisé si multi-niveau ; Échap : tuile puis vue ; panneau de POI sombre en thème clair, borné de près ;
-// rendu en pause.
+// rendu en pause. Boucle au repos (KTA_V3D_SEUL=repos) : immobile, ni tuiles ni 🪜 revus ; chaque source qui doit
+// refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition).
 // Homogène à la 2D (PC, téléphone, paysage) : boutons du haut à la taille du ≡ de la barre 2D (± 1 px), mêmes
 // icônes (☰ 🚨 ⚙️ ❓), cibles ≥ 44 px, pastille de mode ; interrupteurs de la tuile à Entrée et Espace, focus visible.
 // Interrupteur 🪧 Guidage (§ 22) : bandeau et chevrons masqués, ruban gardé, urgence affichée, retenu ; coché, il
@@ -3815,6 +3816,228 @@ async function capturesChatiereMasse(page) {
     window.setZones([]);
     window.setEditorPoints([]);
   });
+}
+
+// ── Boucle au repos (KTA_V3D_SEUL=repos ; vue3d.js > _image, _sceneARefaire) : relevé FICTIF en mémoire, 2 niveaux
+// de piliers sur 240 m (couloirs libres le long des tracés), puits 0 ↔ 1, voisins montrés, tuiles de 16 m. Immobile
+// (libre, puis suivi avec une boussole qui tremble), ni _gererTuiles ni _ciblesProches ne tournent ; temps JS d'une
+// image au repos relevé. Chaque source qui doit refaire la scène la refait : place posée loin et tout près (🪜 du
+// puits à 1 m, plus à 10 m), pas de 0,3 m, marche au clavier (moins d'appels que d'images), tracker déplacé en suivi,
+// filtre de structures, pilier ajouté (signal des données), niveau actif changé, portée, vue d'édition (point visé
+// déplacé, zoom). Après chacune : aucune tuile manquante ni de trop (_ecartTuiles), puis de nouveau rien au repos. ──
+async function sectionBoucleRepos(page) {
+  // KTA_V3D_TEL=1 : processeur ralenti × 4 (Chromium) le temps de la section, pour le temps d'une image au repos.
+  let cdp = null;
+  if (TEL) {
+    try {
+      cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    } catch (err) { cdp = null; }
+  }
+  const R = await page.evaluate(async function () {
+    const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale, PID = "v3d-checkup-boucle-repos";
+    const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
+    const P = function (x, z) { return { x: (ox + x) * sc, y: (oz + z) * sc }; };
+    const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+    const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    const images = async function (n) {
+      for (let i = 0; i < n; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+    };
+    const ecart = function () { return K.etat().portee.tuiles; };
+    // Tuiles du niveau posées, puis celles des voisins (2 par image, après celles du niveau) : plus aucun appel de
+    // _gererTuiles sur 3 images (borné : une scène qui ne se pose jamais reste comptée par repos()).
+    const pose = async function () {
+      for (let i = 0; i < 600 && (ecart().manquantes || ecart().hors); i++) await images(1);
+      let calme = 0, n = K.etat().boucle.tuiles;
+      for (let i = 0; i < 600 && calme < 3; i++) {
+        await images(1);
+        const m = K.etat().boucle.tuiles;
+        calme = m === n ? calme + 1 : 0;
+        n = m;
+      }
+      return ecart();
+    };
+    // n images sans rien toucher : appels de _gererTuiles et de _ciblesProches, temps JS moyen d'une image.
+    const repos = async function (n) {
+      const b0 = K.etat().boucle;
+      await images(n);
+      const b1 = K.etat().boucle, im = b1.images - b0.images;
+      return { images: im, tuiles: b1.tuiles - b0.tuiles, cibles: b1.cibles - b0.cibles,
+        ms: im ? +((b1.ms - b0.ms) / im).toFixed(3) : null };
+    };
+    const compter = function () { const b = K.etat().boucle; return { tuiles: b.tuiles, cibles: b.cibles }; };
+    const av = { ml: C.multiLevel, dispo: C.availableLevels, vis: C.visibleLevels, actif: C.activeLevel,
+      r: window.getAllEmbeddedRoads, z: window.getAllEmbeddedZones, p: window.getAllEmbeddedPoints,
+      s: window.getAllEmbeddedStructures, id: window._currentLoadedPlanId, smart: C.smartNav,
+      rendu: window.getPlanRenduVue3D(), pts: window.getEditorPoints().slice(), roads: window.getRoads().slice(),
+      st: window.getStructures().slice(), zn: window.getZones().slice(), cap: window.getPlanRelHeading };
+    const vide = function () { return []; };
+    window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+    window.getAllEmbeddedStructures = vide;
+    window.__v3dReleve.aligner();
+    window._currentLoadedPlanId = PID;
+    if (K.etat().ouvert !== false) await K.fermer();
+    C.multiLevel = true; C.availableLevels = [0, 1]; C.visibleLevels = [0, 1]; C.activeLevel = 0; C.smartNav = false;
+    const st = [], roads = [];
+    [0, 1].forEach(function (n) {
+      for (let i = 0; i < 30; i++) {
+        for (let j = 0; j < 30; j++) {
+          const x = -120 + i * 8 + 2, z = -120 + j * 8 + 2;
+          if ((z < 4 && z + 2 > -2) || (x < 4 && x + 2 > -2)) continue;
+          st.push({ uid: "st_br_" + n + "_" + i + "_" + j, type: "pilier-1", level: n, points: rect(x, z, x + 2, z + 2) });
+        }
+      }
+      roads.push({ uid: "rd_br_x" + n, type: "principal", level: n, points: [P(-120, 1), P(120, 1)] });
+      roads.push({ uid: "rd_br_z" + n, type: "principal", level: n, points: [P(1, -120), P(1, 120)] });
+    });
+    window.setStructures(st);
+    window.setRoads(roads);
+    window.setZones([]);
+    window.setEditorPoints([{ id: "pt_br_puits", uid: "pt_br_puits", nom: "Puits fictif", level: 0, tags: ["jpe"],
+      updatedAt: 1000, x: P(1, 1).x, y: P(1, 1).y, niveaux: [0, 1], accroches: [{ level: 1, x: P(1, 1).x, y: P(1, 1).y }] }]);
+    window.ktaSetActiveLevel(0);
+    window.setPlanRenduVue3D(null, "mixte");
+    window.KtaGalerie.invalider();
+    const out = {};
+    const d = P(12, 1);
+    await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "pave", tuiles: true, distanceVue: 30 });
+    K.reglerNiveauxVus("voisins");
+    K.gesteAnime(false);
+    await pause(400);
+    out.ouverture = await pose();
+    out.reposLibre = await repos(90);
+    // Suivi : tracker posé à la place, boussole qui tremble de ± 0,9° (sous le seuil du cap).
+    let k = 0;
+    window.getPlanRelHeading = function () { k++; return 90 + (k % 2 ? 0.9 : -0.9); };
+    window.recalerTrackerSurPoint(d.x, d.y, 0);
+    if (!window.getTrackingActif()) window.startTracking();
+    K.suivre();
+    await pause(800);
+    await pose();
+    out.reposSuivi = Object.assign(await repos(90), { mode: K.etat().mode });
+    // Tracker déplacé de 30 m en suivi : la scène suit (place lissée puis posée), tuiles reposées.
+    let c0 = compter();
+    const t = P(42, 1);
+    window.recalerTrackerSurPoint(t.x, t.y, 0);
+    await pause(600);
+    const ecTracker = await pose();
+    let c1 = compter();
+    out.tracker = { mode: K.etat().mode, ecart: ecTracker, tuiles: c1.tuiles - c0.tuiles,
+      dx: +((K.etat().pos.x - t.x) / sc).toFixed(3), repos: await repos(60) };
+    window.getPlanRelHeading = av.cap;
+    window.stopTracking();
+    // Place posée à 1 m du puits (🪜 montré), puis à 10 m (caché) : la boîte suit la place.
+    const pp = P(2, 1);
+    K.placer(pp.x, pp.y, 90);
+    await images(4);
+    const pres = K.etat().passage;
+    K.placer(d.x, d.y, 90);
+    await images(4);
+    out.passage = { pres: pres, loin: K.etat().passage, repos: await repos(60) };
+    // Pas de 0,3 m (sous le seuil) : la scène est revue une fois la place posée, puis plus rien.
+    c0 = compter();
+    const p3 = P(12.3, 1);
+    K.placer(p3.x, p3.y, 90);
+    await images(10);
+    c1 = compter();
+    out.petitPas = { tuiles: c1.tuiles - c0.tuiles, ecart: ecart(), repos: await repos(60) };
+    // Marche au clavier (▲ tenu 1,5 s le long du couloir) : moins d'appels que d'images, tuiles posées à l'arrêt.
+    const b0 = K.etat().boucle, x0 = K.etat().pos.x;
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowUp", key: "ArrowUp", bubbles: true }));
+    await pause(1500);
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: "ArrowUp", key: "ArrowUp", bubbles: true }));
+    const b1 = K.etat().boucle;
+    out.marche = { images: b1.images - b0.images, tuiles: b1.tuiles - b0.tuiles, cibles: b1.cibles - b0.cibles,
+      metres: +((K.etat().pos.x - x0) / sc).toFixed(2), ecart: await pose(), repos: await repos(60) };
+    // Filtre de structures (≡) : la scène est refaite, puis rendue.
+    K.placer(d.x, d.y, 90);
+    await pose();
+    const sAvant = K.etat().compte.structures;
+    window.FilterPanel.setFilters({ structTypes: new Set(["mur"]) });
+    await pause(300);
+    const sFiltre = K.etat().compte.structures, ecFiltre = await pose();
+    window.FilterPanel.setFilters({ structTypes: null });
+    await pause(300);
+    out.filtre = { avant: sAvant, filtre: sFiltre, retour: K.etat().compte.structures, ecart: ecFiltre,
+      ecartRetour: await pose(), repos: await repos(60) };
+    // Pilier ajouté à portée (signal des données) : compté, construit, puis rien au repos.
+    const ri = K.etat().reindexations;
+    window.setStructures(window.getStructures().concat([
+      { uid: "st_br_neuf", type: "pilier-1", level: 0, points: rect(14, 5, 15, 6) }]));
+    for (let i = 0; i < 120 && K.etat().reindexations === ri; i++) await images(1);
+    out.donnees = { reindex: K.etat().reindexations - ri, structures: K.etat().compte.structures - sAvant,
+      ecart: await pose(), repos: await repos(60) };
+    // Niveau actif changé depuis la carte : la scène passe au niveau 1, tuiles posées, puis rien au repos.
+    c0 = compter();
+    window.ktaSetActiveLevel(1);
+    for (let i = 0; i < 60 && K.etat().niveau !== 1; i++) await images(1);
+    const ecNiveau = await pose();
+    c1 = compter();
+    out.niveau = { niveau: K.etat().niveau, ecart: ecNiveau, tuiles: c1.tuiles - c0.tuiles, repos: await repos(60) };
+    window.ktaSetActiveLevel(0);
+    for (let i = 0; i < 60 && K.etat().niveau !== 0; i++) await images(1);
+    await pose();
+    // Portée 30 → 60 m : plus de tuiles montrées, aucune manquante.
+    const mAvant = ecart().montrees;
+    K.reglerPortee(60);
+    out.portee = { avant: mAvant, ecart: await pose(), repos: await repos(60) };
+    K.reglerPortee(30);
+    await pose();
+    // Vue d'édition : point visé déplacé de 0,3 m puis de 40 m, zoom arrière ; tuiles posées à chaque fois.
+    K.basculerVue();
+    await pose();
+    K.panner(0.3, 0);
+    await images(10);
+    const ecPan = ecart();
+    K.panner(40, 0);
+    const ecPanLoin = await pose();
+    K.zoomer(0.4);
+    out.edition = { vue: K.etat().vue, pan: ecPan, panLoin: ecPanLoin, zoom: await pose(), repos: await repos(60) };
+    K.basculerVue();
+    await K.fermer();
+    window.effacerReglagesNiveaux(PID);
+    window.getAllEmbeddedRoads = av.r; window.getAllEmbeddedZones = av.z; window.getAllEmbeddedPoints = av.p;
+    window.getAllEmbeddedStructures = av.s; window._currentLoadedPlanId = av.id;
+    window.__v3dReleve.aligner();
+    C.multiLevel = av.ml; C.availableLevels = av.dispo; C.visibleLevels = av.vis; C.activeLevel = av.actif;
+    C.smartNav = av.smart;
+    window.setPlanRenduVue3D(null, av.rendu);
+    window.setRoads(av.roads); window.setStructures(av.st); window.setZones(av.zn); window.setEditorPoints(av.pts);
+    window.ktaSetActiveLevel(av.actif || 0);
+    window.KtaGalerie.invalider();
+    return out;
+  });
+  if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(function () { /* page fermée */ });
+  console.log("§ boucle au repos" + (cdp ? " (processeur ralenti × 4)" : ""));
+  const zero = function (q) { return q.manquantes === 0 && q.hors === 0; };
+  const calme = function (q) { return q.tuiles === 0 && q.cibles === 0; };
+  console.log("  📏 temps JS d'une image au repos : libre " + R.reposLibre.ms + " ms, suivi " + R.reposSuivi.ms +
+    " ms (" + R.reposLibre.images + " / " + R.reposSuivi.images + " images)");
+  verifier(zero(R.ouverture) && R.ouverture.montrees > 0, "ouverture : tuiles à portée posées", R.ouverture);
+  verifier(calme(R.reposLibre), "immobile en libre : ni _gererTuiles ni _ciblesProches (" + R.reposLibre.tuiles +
+    " et " + R.reposLibre.cibles + " appels en " + R.reposLibre.images + " images)", R.reposLibre);
+  verifier(R.reposSuivi.mode === "suivi" && calme(R.reposSuivi), "immobile en suivi, boussole qui tremble : " +
+    R.reposSuivi.tuiles + " et " + R.reposSuivi.cibles + " appels en " + R.reposSuivi.images + " images", R.reposSuivi);
+  verifier(R.tracker.mode === "suivi" && Math.abs(R.tracker.dx) < 0.05 && zero(R.tracker.ecart) &&
+    R.tracker.tuiles > 0 && calme(R.tracker.repos),
+  "tracker déplacé de 30 m en suivi : la vue le suit, tuiles reposées, puis rien au repos", R.tracker);
+  verifier(R.passage.pres.visible && R.passage.pres.haut === 1 && !R.passage.loin.visible && calme(R.passage.repos),
+    "🪜 du puits montré à 1 m, caché à 10 m, puis rien au repos", R.passage);
+  verifier(R.petitPas.tuiles >= 1 && R.petitPas.tuiles <= 3 && zero(R.petitPas.ecart) && calme(R.petitPas.repos),
+    "pas de 0,3 m : scène revue une fois posée (" + R.petitPas.tuiles + " appel(s)), puis rien", R.petitPas);
+  verifier(R.marche.metres > 3 && R.marche.tuiles < R.marche.images && zero(R.marche.ecart) && calme(R.marche.repos),
+    "marche de " + R.marche.metres + " m : " + R.marche.tuiles + " appels de _gererTuiles pour " + R.marche.images +
+    " images, tuiles posées à l'arrêt", R.marche);
+  verifier(R.filtre.filtre < R.filtre.avant && R.filtre.retour === R.filtre.avant && zero(R.filtre.ecart) &&
+    zero(R.filtre.ecartRetour) && calme(R.filtre.repos), "filtre de structures : scène refaite, puis rendue", R.filtre);
+  verifier(R.donnees.reindex >= 1 && R.donnees.structures === 1 && zero(R.donnees.ecart) && calme(R.donnees.repos),
+    "pilier ajouté pendant la vue : compté et posé, puis rien au repos", R.donnees);
+  verifier(R.niveau.niveau === 1 && R.niveau.tuiles > 0 && zero(R.niveau.ecart) && calme(R.niveau.repos),
+    "niveau actif changé : scène du niveau 1, tuiles posées, puis rien au repos", R.niveau);
+  verifier(R.portee.ecart.montrees > R.portee.avant && zero(R.portee.ecart) && calme(R.portee.repos),
+    "portée 30 → 60 m : " + R.portee.avant + " → " + R.portee.ecart.montrees + " tuiles montrées", R.portee);
+  verifier(R.edition.vue === "plongee" && zero(R.edition.pan) && zero(R.edition.panLoin) && zero(R.edition.zoom) &&
+    calme(R.edition.repos), "vue d'édition : point visé déplacé (0,3 m, 40 m) et zoom, tuiles posées", R.edition);
 }
 
 // ── Changement de niveau sur un relevé lourd (KTA_V3D_SEUL=cacheniveaux ; vue3d.js > _cacheNiveau) : relevé FICTIF
@@ -17551,6 +17774,11 @@ async function sectionCaseBoutonsZoom(nav) {
       await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionCacheNiveaux(page);
+    } else if (SEUL === "repos") {
+      ouvert = true;
+      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
+      await sectionBoucleRepos(page);
     } else if (SEUL === "chatieremasse") {
       ouvert = true;
       await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
@@ -21191,6 +21419,7 @@ async function sectionCaseBoutonsZoom(nav) {
       await sectionMasseSol(page);
       await sectionChatiereMasse(page);
       await sectionCacheNiveaux(page);
+      await sectionBoucleRepos(page);
       await sectionFrontTrace(page);
       await sectionMonteeCamera(page);
       await sectionMurPlafond(page);
