@@ -39,6 +39,8 @@
 // ⛏️ grisé si multi-niveau ; Échap : tuile puis vue ; panneau de POI sombre en thème clair, borné de près ;
 // rendu en pause. Boucle au repos (KTA_V3D_SEUL=repos) : immobile, ni tuiles ni 🪜 revus ; chaque source qui doit
 // refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition).
+// Survol de l'itinéraire (KTA_V3D_SEUL=survol) : bouton, survol complet sur 2 niveaux, vitesses, pause, arrêts,
+// consignes du guidage et danger aux étapes, tuiles à portée.
 // Homogène à la 2D (PC, téléphone, paysage) : boutons du haut à la taille du ≡ de la barre 2D (± 1 px), mêmes
 // icônes (☰ 🚨 ⚙️ ❓), cibles ≥ 44 px, pastille de mode ; interrupteurs de la tuile à Entrée et Espace, focus visible.
 // Interrupteur 🪧 Guidage (§ 22) : bandeau et chevrons masqués, ruban gardé, urgence affichée, retenu ; coché, il
@@ -17763,6 +17765,568 @@ async function sectionCaseBoutonsZoom(nav) {
   }
 }
 
+// ── Survol de l'itinéraire (KTA_V3D_SEUL=survol ; vue3d.js > lancerSurvol, _majSurvol, _majBarreSurvol) : relevé
+// FICTIF en mémoire, 2 niveaux — galerie du niveau 0 avec un croisement et un POI danger, virage, galerie inclinée
+// vers le −1, virage, puits (POI jonction) qui remonte au 0, arrivée. « Survoler » absent sans itinéraire et en vue
+// d'édition, présent avec ; survol complet au vrai clic, relevé image par image (abscisse jamais en recul, niveaux
+// 0 → −1 → 0, pente suivie, tuiles à portée, vitesse tenue dans la fenêtre de chaque étape, consigne du guidage lue
+// au bandeau, danger en tête) ; ×1 / ×2 / ×4 mesurées ; pause (boucle au repos) et reprise ; arrêt au toucher (place
+// gardée, aucune fiche), reprise depuis la place ; arrêt au clavier, Échap, ■, 🚨, vue d'édition, itinéraire effacé,
+// joystick, perte du contexte WebGL, fermeture en vol ; bandeau montré 🪧 décoché. KTA_V3D_CAPTURES : captures. ──
+async function sectionSurvol(nav) {
+  const nom = "§ survol ";
+  console.log("§ survol — survol de l'itinéraire (réseau fictif à 2 niveaux)");
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  const proche = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= tol; };
+  const zero = function (q) { return !!q && q.manquantes === 0 && q.hors === 0; };
+  const etatSurvol = function () { return page.evaluate(function () { return window.KtaVue3D.etat().survol; }); };
+  const lancer = async function () {
+    await page.click('#kta-vue3d [data-v3d="survol"]');
+    await page.waitForTimeout(150);
+  };
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () {
+      return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+        window.PlanRegistry.getAll().length > 0;
+    }, 20000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+      const tous = window.PlanRegistry.getAll();
+      const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+      window.__pret = false;
+      Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    });
+    await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+    await page.waitForTimeout(1500);
+    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    // Réseau fictif (m depuis le centre de l'image) et aides de la section (window.__sv).
+    const A = await page.evaluate(async function () {
+      const m = document.getElementById("kta-session-modal");
+      if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+      if (window.getTrackingActif()) window.stopTracking();
+      const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale, PID = "v3d-checkup-survol";
+      const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
+      const P = function (x, z, n) {
+        const o = { x: (ox + x) * sc, y: (oz + z) * sc };
+        if (Number.isInteger(n)) o.level = n;
+        return o;
+      };
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      const vide = function () { return []; };
+      window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.getAllEmbeddedStructures = vide;
+      window.__v3dReleve.aligner();
+      window._currentLoadedPlanId = PID;
+      C.multiLevel = true; C.availableLevels = [-1, 0]; C.visibleLevels = [-1, 0]; C.activeLevel = 0; C.smartNav = false;
+      try { localStorage.removeItem("myktamap_guidage_v1"); } catch (err) { /* réglage « Auto » par défaut */ }
+      const st = [];
+      const pilier = function (n, x, z) {
+        st.push({ uid: "st_sv_" + st.length, type: "pilier-1", level: n, points: rect(x, z, x + 2, z + 2) });
+      };
+      for (let x = -58; x <= 38; x += 8) { pilier(0, x, -5); pilier(0, x, 3); }
+      for (let z = 6; z <= 22; z += 8) { pilier(0, 16, z); pilier(0, 22, z); }
+      for (let x = -28; x <= 44; x += 8) { if (x !== 20) pilier(-1, x, 56); pilier(-1, x, 62); }
+      for (let z = 64; z <= 96; z += 8) { pilier(0, 46, z); pilier(0, 52, z); }
+      window.setStructures(st);
+      window.setZones([]);
+      window.setRoads([
+        { uid: "rd_sv_a", type: "principal", level: 0, points: [P(-60, 0), P(40, 0)] },
+        { uid: "rd_sv_b", type: "secondaire", level: 0, points: [P(-20, 0), P(-20, -30)] },
+        { uid: "rd_sv_c", type: "secondaire", level: 0, points: [P(20, 0), P(20, 30)] },
+        { uid: "rd_sv_j", type: "jonction", level: 0, fromLevel: 0, toLevel: -1, points: [P(20, 30), P(20, 42)] },
+        { uid: "rd_sv_d", type: "principal", level: -1, points: [P(20, 42), P(20, 60)] },
+        { uid: "rd_sv_f", type: "principal", level: -1, points: [P(-30, 60), P(50, 60)] },
+        { uid: "rd_sv_e", type: "principal", level: 0, points: [P(50, 60), P(50, 100)] }
+      ]);
+      const acc = P(50, 60), haut = P(50, 66);
+      window.setEditorPoints([
+        Object.assign({ id: "pt_sv_danger", uid: "pt_sv_danger", nom: "Éboulis fictif", level: 0, tags: ["danger"] },
+          P(0, 1.2)),
+        Object.assign({ id: "pt_sv_puits", uid: "pt_sv_puits", nom: "Puits fictif", level: -1, niveaux: [-1, 0],
+          tags: ["jpe"], accroches: [{ level: -1, x: acc.x, y: acc.y }, { level: 0, x: haut.x, y: haut.y }] }, P(50, 60))
+      ]);
+      window.effacerReglagesNiveaux(PID);
+      window.setPlanProfondeurs(PID, { "0": -25, "-1": -30 });
+      window.setPlanHauteursNiveaux(PID, { "0": 2.5, "-1": 2.5 });
+      window.ktaSetActiveLevel(0);
+      window.setPlanRenduVue3D(null, "mixte");
+      window.KtaGalerie.invalider();
+      const S = window.__sv = { P: P, sc: sc, ox: ox, oz: oz };
+      S.pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      S.images = async function (n) {
+        for (let i = 0; i < n; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+      };
+      S.ecart = function () { return K.etat().portee.tuiles; };
+      // Tuiles posées (niveau puis voisins) : plus aucun appel de _gererTuiles sur 3 images.
+      S.pose = async function () {
+        for (let i = 0; i < 600 && (S.ecart().manquantes || S.ecart().hors); i++) await S.images(1);
+        let calme = 0, n = K.etat().boucle.tuiles;
+        for (let i = 0; i < 600 && calme < 3; i++) {
+          await S.images(1);
+          const k = K.etat().boucle.tuiles;
+          calme = k === n ? calme + 1 : 0;
+          n = k;
+        }
+        return S.ecart();
+      };
+      S.rel = function (q) { return [+(q.x / sc - ox).toFixed(2), +(q.y / sc - oz).toFixed(2)]; };
+      S.iti = function () {
+        return (window.getRoads() || []).find(function (x) { return x && x.type === "itinerary"; }) || null;
+      };
+      S.activer = async function () {
+        const wps = [Object.assign({ source: "search", label: "Départ fictif" }, P(-50, 0, 0)),
+          Object.assign({ source: "search", label: "Arrivée fictive" }, P(50, 95, 0))];
+        const res = await window.Pathfinder.computeRoute(wps, {});
+        window.itineraireActiverRoad({ type: "itinerary", points: res.path, waypoints: wps,
+          raccords: res.raccords || [], carrefours: res.carrefours || [] });
+        return res.path.length;
+      };
+      S.effacer = function () {
+        window.setRoads(window.getRoads().filter(function (r) { return r.type !== "itinerary"; }));
+      };
+      S.barre = function () {
+        const b = document.querySelector("#kta-vue3d .kta-v3d-survol"), r = b.getBoundingClientRect();
+        const pad = document.querySelector("#kta-vue3d .kta-v3d-pad");
+        const rp = pad ? pad.getBoundingClientRect() : null;
+        return { cache: b.hidden, texte: b.textContent.trim(), droite: Math.round(window.innerWidth - r.right),
+          bas: Math.round(window.innerHeight - r.bottom), gauche: Math.round(r.left),
+          surPave: !!rp && r.left < rp.right && r.right > rp.left && r.top < rp.bottom && r.bottom > rp.top,
+          cibles: Array.prototype.map.call(b.querySelectorAll("button"), function (x) {
+            const q = x.getBoundingClientRect();
+            return [Math.round(q.width), Math.round(q.height), x.getAttribute("aria-label") || ""];
+          }) };
+      };
+      // Consignes du guidage sur ce trajet (texte de l'action, abscisse en m) : ce que le bandeau doit dire.
+      S.consignes = function () {
+        const G = window.ItiGuidage, g = G.construire(S.iti());
+        return g.consignes.map(function (c) {
+          return { type: c.type, sM: +(c.s / g.echelle).toFixed(2), action: G.texteAction(c) };
+        });
+      };
+      // Survol relevé image par image jusqu'à sa fin (ou `max` s) : recul de l'abscisse, niveaux traversés, tuiles
+      // manquantes ou de trop (plus long retard, en m parcourus : la scène est revue tous les 0,5 m de déplacement,
+      // vue3d.js > SEUIL_SCENE), pente, vitesse, textes du bandeau lus dans la fenêtre de chaque étape.
+      S.suivre = async function (max) {
+        const r = { images: 0, recul: 0, niveaux: [], retardM: 0, manqueMax: 0, horsMax: 0, vMax: 0,
+          dyMin: 0, dyMax: 0, pente: false, textes: {}, alertes: {}, sous: {}, sMax: 0, sauts: 0, gestes: 0 };
+        const t0 = performance.now();
+        let sPrec = -1, sRetard = null;
+        while (performance.now() - t0 < max * 1000) {
+          await S.images(1);
+          const s = K.etat(), v = s.survol;
+          if (!v.actif) break;
+          r.images++;
+          if (v.sM < sPrec - 0.01) r.recul++;
+          if (sPrec >= 0 && v.sM > sPrec + 3) r.sauts++;
+          sPrec = v.sM;
+          r.sMax = Math.max(r.sMax, v.sM);
+          r.sautsPrevus = v.sauts;
+          if (r.niveaux[r.niveaux.length - 1] !== s.niveau) r.niveaux.push(s.niveau);
+          const t = s.portee.tuiles;
+          if (!t.manquantes && !t.hors) sRetard = null;
+          else if (sRetard === null) sRetard = v.sM;
+          else r.retardM = Math.max(r.retardM, +(v.sM - sRetard).toFixed(2));
+          r.manqueMax = Math.max(r.manqueMax, t.manquantes);
+          r.horsMax = Math.max(r.horsMax, t.hors);
+          r.vMax = Math.max(r.vMax, v.vitesse);
+          if (s.pente.sur) { r.pente = true; r.dyMin = Math.min(r.dyMin, s.pente.dy); r.dyMax = Math.max(r.dyMax, s.pente.dy); }
+          if (!s.bandeau.affiche) continue;
+          const alerte = document.querySelector("#kta-vue3d .kta-v3d-bandeau").classList.contains("kta-v3d-guid-alerte");
+          v.etapes.forEach(function (et) {
+            if (v.sM < et.sM - 5 || v.sM > et.sM + 2) return;
+            const k = et.type + "@" + et.sM;
+            (r.textes[k] = r.textes[k] || []).indexOf(s.bandeau.principal) < 0 && r.textes[k].push(s.bandeau.principal);
+            (r.sous[k] = r.sous[k] || []).indexOf(s.bandeau.sous) < 0 && r.sous[k].push(s.bandeau.sous);
+            r.alertes[k] = r.alertes[k] || alerte;
+          });
+        }
+        r.ms = Math.round(performance.now() - t0);
+        return r;
+      };
+      // Vitesse moyenne (m/s) de l'abscisse sur `ms`.
+      S.vitesse = async function (ms) {
+        const a = K.etat().survol.sM, t = performance.now();
+        await S.pause(ms);
+        return +((K.etat().survol.sM - a) / ((performance.now() - t) / 1000)).toFixed(2);
+      };
+      const d = P(-50, 0);
+      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "pave", tuiles: true });
+      K.reglerNiveauxVus("voisins");
+      await S.pause(400);
+      await S.pose();
+      const sans = { etat: K.etat().survol, barre: S.barre() };
+      const n = await S.activer();
+      await S.pause(600);
+      const avec = { etat: K.etat().survol, barre: S.barre(), points: n };
+      K.basculerVue();
+      await S.pause(500);
+      const edition = { etat: K.etat().survol.dispo, vue: K.etat().vue };
+      K.basculerVue();
+      await S.pause(500);
+      return { sans: sans, avec: avec, edition: edition, retour: K.etat().survol.dispo, consignes: S.consignes(),
+        lancer: window.I18n.t("vue3d.survol.lancer"), danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }),
+        fin: window.I18n.t("vue3d.survol.fin"), reprendre: window.I18n.t("vue3d.survol.reprendre") };
+    });
+    verifier(A.sans.etat.dispo === false && A.sans.barre.cache && A.sans.etat.boutons.length === 0,
+      nom + "sans itinéraire : pas de bouton « Survoler »", A.sans);
+    verifier(A.avec.etat.dispo && !A.avec.barre.cache && A.avec.etat.boutons.join() === "survol" &&
+      A.avec.barre.texte === A.lancer && !A.avec.etat.actif,
+    nom + "itinéraire calculé (" + A.avec.points + " points) : bouton « " + A.lancer + " » montré", A.avec);
+    verifier(A.avec.barre.droite >= 8 && A.avec.barre.bas >= 8 && !A.avec.barre.surPave &&
+      A.avec.barre.cibles.every(function (c) { return c[1] >= 44 && c[2]; }),
+    nom + "bouton en bas à droite, hors du pavé, cible de 44 px, nommé", A.avec.barre);
+    verifier(A.edition.vue === "plongee" && A.edition.etat === false && A.retour === true,
+      nom + "vue d'édition : bouton caché, rendu à hauteur d'yeux", A.edition);
+    const attendues = A.consignes.filter(function (c) { return c.type !== "toutDroit"; });
+    verifier(attendues.map(function (c) { return c.type; }).join() === "virage,niveau,virage,niveau,arrivee" &&
+      A.consignes.some(function (c) { return c.type === "toutDroit"; }),
+    nom + "trajet fictif : croisement tout droit, virage, pente, virage, puits, arrivée", A.consignes);
+    if (CAPTURES) await capture(page, "survol-0-bouton");
+
+    // 1. Survol complet au vrai clic, en ×4, passages animés (fondu, descente).
+    await lancer();
+    const dep = await page.evaluate(function () {
+      const K = window.KtaVue3D, s = K.etat();
+      return { survol: s.survol, mode: s.mode, pos: window.__sv.rel(s.pos), tangage: s.camera && s.camera.tangage };
+    });
+    verifier(dep.survol.actif && dep.survol.departM === 0 && dep.mode === "libre" &&
+      dep.survol.boutons.join() === "survolPause,survolVitesse1*,survolVitesse2,survolVitesse4,survolArret",
+    nom + "clic sur « Survoler » : survol lancé du départ, pause · ×1 ×2 ×4 · ■ montrés", dep);
+    await page.click('#kta-vue3d [data-v3d="survolVitesse"][data-fois="4"]');
+    const V = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv;
+      const r = await S.suivre(150);
+      await S.pause(300);
+      const s = K.etat(), pile = document.getElementById("kta-toasts");
+      return { rel: r, fin: s.survol.fin, actif: s.survol.actif, pos: S.rel(s.pos), niveau: s.niveau, mode: s.mode,
+        vue: s.vue, ecart: await S.pose(), boutons: K.etat().survol.boutons, toast: pile ? pile.textContent : "",
+        bandeau: K.etat().bandeau, franchies: s.pente.franchies };
+    });
+    const R = V.rel, fin = V.fin || {};
+    console.log("  📏 survol complet ×4 : " + fin.totalM + " m en " + (fin.ms / 1000).toFixed(1) + " s, " + R.images +
+      " images, vitesse max " + R.vMax + " m/s, tuiles en retard au plus " + R.manqueMax + " manquante(s) et " +
+      R.horsMax + " de trop, sur " + R.retardM + " m au plus");
+    verifier(!V.actif && fin.raison === "fin" && proche(fin.sM, fin.totalM, 0.01) && proche(fin.totalM, 195, 1.5),
+      nom + "survol joué de bout en bout (" + fin.sM + " / " + fin.totalM + " m)", fin);
+    verifier(proche(V.pos[0], 50, 0.05) && proche(V.pos[1], 95, 0.05) && V.niveau === 0 && V.mode === "libre" &&
+      V.vue === "yeux", nom + "à l'arrivée : place sur l'arrivée, niveau 0, mode libre", V);
+    verifier(R.recul === 0 && R.sauts === 1 && R.sautsPrevus === 1,
+      nom + "abscisse jamais en recul, un seul saut (le puits)", { recul: R.recul, sauts: R.sauts });
+    verifier(R.niveaux.join() === "0,-1,0", nom + "niveaux traversés : 0 → −1 → 0", R.niveaux);
+    verifier(R.pente && R.dyMin < -2 && R.dyMax > 2 && V.franchies >= 1,
+      nom + "galerie inclinée : la caméra descend (sol de " + R.dyMax + " à " + R.dyMin + " m autour de la bascule)",
+      { dyMin: R.dyMin, dyMax: R.dyMax, franchies: V.franchies });
+    verifier(R.retardM <= 1 && zero(V.ecart),
+      nom + "tuiles à portée pendant le survol (revues en " + R.retardM + " m au plus) et après (0 / 0)",
+      { retardM: R.retardM, manqueMax: R.manqueMax, horsMax: R.horsMax, apres: V.ecart });
+    const types = (fin.etapes || []).map(function (e) { return e.type; }).join();
+    verifier(types === "danger,virage,niveau,virage,niveau,arrivee" &&
+      fin.etapes.every(function (e) { return e.vue && e.vMax !== null && e.vMax <= 3.01; }) && R.vMax > 11,
+    nom + "étapes (danger, virage, pente, virage, puits, arrivée) : ralenti à 3 m/s au plus en ×4, " + R.vMax +
+      " m/s entre elles", fin.etapes);
+    // Consigne du guidage lue au bandeau dans la fenêtre de chaque étape.
+    const lus = function (k) { return (R.textes[k] || []).join(" | ").toLowerCase(); };
+    const cles = Object.keys(R.textes);
+    const manque = attendues.filter(function (c) {
+      const k = cles.filter(function (x) {
+        return x.split("@")[0] === (c.type === "niveau" || c.type === "arrivee" ? c.type : "virage") &&
+          Math.abs(Number(x.split("@")[1]) - c.sM) < 1;
+      })[0];
+      return !k || lus(k).indexOf(c.action.toLowerCase()) < 0;
+    });
+    verifier(manque.length === 0, nom + "consigne du guidage affichée à chaque étape (virages, pente, puits, arrivée)",
+      { manque: manque, lus: R.textes });
+    const kd = cles.filter(function (x) { return x.indexOf("danger@") === 0; })[0];
+    verifier(!!kd && R.textes[kd].indexOf(A.danger) >= 0 && R.alertes[kd] === true &&
+      (R.sous[kd] || []).some(function (x) { return !!x; }),
+    nom + "POI danger près du trajet : « " + A.danger + " » en tête du bandeau (liseré d'alerte), consigne dessous",
+    { textes: R.textes[kd], sous: R.sous[kd], alerte: R.alertes[kd] });
+    verifier(V.boutons.join() === "survol" && V.toast.indexOf(A.fin) >= 0,
+      nom + "fin : bouton « Survoler » rendu, toast « " + A.fin + " »", { boutons: V.boutons, toast: V.toast });
+
+    // 2. Vitesses ×1 / ×2 / ×4 (passages sans geste pour la suite) ; relancé de l'arrivée = du départ.
+    await page.evaluate(function () { window.KtaVue3D.gesteAnime(false); });
+    await lancer();
+    const d2 = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv;
+      K.survol.pause(true);
+      await S.pose();
+      const s = K.etat();
+      K.survol.pause(false);
+      return { departM: s.survol.departM, sM: s.survol.sM, pos: S.rel(s.pos), niveau: s.niveau, fois: s.survol.fois };
+    });
+    verifier(d2.departM === 0 && d2.sM < 6 && proche(d2.pos[0], -50 + d2.sM, 0.05) && proche(d2.pos[1], 0, 0.05) &&
+      d2.niveau === 0, nom + "relancé depuis l'arrivée : repart du départ", d2);
+    verifier(d2.fois === 4, nom + "vitesse choisie gardée d'un survol à l'autre (×4)", d2);
+    const vit = {};
+    for (const f of [1, 2, 4]) {
+      await page.click('#kta-vue3d [data-v3d="survolVitesse"][data-fois="' + f + '"]');
+      vit[f] = await page.evaluate(async function () {
+        const K = window.KtaVue3D, v = await window.__sv.vitesse(900);
+        return { v: v, boutons: K.etat().survol.boutons.join(), sM: K.etat().survol.sM };
+      });
+    }
+    console.log("  📏 vitesses mesurées : ×1 " + vit[1].v + " m/s, ×2 " + vit[2].v + " m/s, ×4 " + vit[4].v + " m/s");
+    verifier(proche(vit[1].v, 3, 0.4) && proche(vit[2].v, 6, 0.8) && proche(vit[4].v, 12, 1.6) && vit[4].sM < 33,
+      nom + "vitesses ×1 / ×2 / ×4 = 3 / 6 / 12 m/s", vit);
+    verifier(vit[1].boutons.indexOf("survolVitesse1*") >= 0 && vit[2].boutons.indexOf("survolVitesse2*") >= 0 &&
+      vit[4].boutons.indexOf("survolVitesse4*") >= 0, nom + "vitesse en cours marquée sur son bouton", vit);
+
+    // 3. Pause (boucle au repos, tuiles posées) puis reprise, aux vrais boutons.
+    await page.click('#kta-vue3d [data-v3d="survolVitesse"][data-fois="1"]');
+    await page.click('#kta-vue3d [data-v3d="survolPause"]');
+    const pa = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, a = K.etat().survol;
+      const ecart = await S.pose();
+      const b0 = K.etat().boucle;
+      await S.images(40);
+      const b1 = K.etat().boucle, b = K.etat().survol;
+      return { pause: b.pause, actif: b.actif, s0: a.sM, s1: b.sM, ecart: ecart, tuiles: b1.tuiles - b0.tuiles,
+        cibles: b1.cibles - b0.cibles, boutons: b.boutons.join(), nomBouton: S.barre().cibles[0][2],
+        bandeau: K.etat().bandeau.affiche };
+    });
+    verifier(pa.pause && pa.actif && pa.s0 === pa.s1 && zero(pa.ecart) && pa.nomBouton === A.reprendre && pa.bandeau,
+      nom + "pause : abscisse figée à " + pa.s1 + " m, tuiles posées, bouton « " + A.reprendre + " », consigne gardée", pa);
+    verifier(pa.tuiles === 0 && pa.cibles === 0, nom + "en pause, la boucle est au repos (ni tuiles ni 🪜 revus)", pa);
+    await page.click('#kta-vue3d [data-v3d="survolPause"]');
+    const re = await page.evaluate(async function () {
+      const K = window.KtaVue3D, a = K.etat().survol.sM;
+      await window.__sv.pause(600);
+      const b = K.etat().survol;
+      return { pause: b.pause, dM: +(b.sM - a).toFixed(2) };
+    });
+    verifier(!re.pause && re.dM > 1, nom + "reprise : le survol repart (" + re.dM + " m en 0,6 s)", re);
+
+    // 4. Arrêt au toucher de la scène : place gardée, mode libre, aucune fiche ; « Survoler » reprend de là.
+    const boite = await page.locator("#kta-vue3d canvas.kta-v3d-canvas").boundingBox();
+    const avantToucher = await page.evaluate(function () { return window.KtaVue3D.etat().survol.sM; });
+    await page.mouse.click(boite.x + boite.width / 2, boite.y + boite.height * 0.45);
+    await page.waitForTimeout(400);
+    const to = await page.evaluate(function () {
+      const K = window.KtaVue3D, S = window.__sv, s = K.etat();
+      const p = window.ItiGuidage.pointA(window.ItiGuidage.construire(S.iti()), s.survol.fin.sM * S.sc);
+      return { actif: s.survol.actif, fin: s.survol.fin.raison, sM: s.survol.fin.sM, mode: s.mode, fiche: s.fiche,
+        ecartPlace: +(Math.hypot(s.pos.x - p.x, s.pos.y - p.y) / S.sc).toFixed(3), boutons: s.survol.boutons.join(),
+        aBouge: s.aBouge };
+    });
+    verifier(!to.actif && to.fin === "toucher" && to.sM >= avantToucher && to.ecartPlace < 0.01 && to.mode === "libre" &&
+      to.fiche === null && to.boutons === "survol",
+    nom + "toucher la scène : survol arrêté, main rendue là où l'on est (" + to.sM + " m), aucune fiche ouverte", to);
+    await lancer();
+    const rp = await etatSurvol();
+    verifier(rp.actif && proche(rp.departM, to.sM, 0.3), nom + "« Survoler » depuis une place sur le trajet : reprend de là (" +
+      rp.departM + " m)", { departM: rp.departM, arret: to.sM });
+
+    // 5. Arrêts : touche de déplacement (qui avance aussitôt), Échap (la vue reste), ■, vue d'édition.
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(250);
+    await page.keyboard.up("ArrowUp");
+    const cl = await page.evaluate(function () {
+      const s = window.KtaVue3D.etat();
+      return { actif: s.survol.actif, fin: s.survol.fin.raison, sM: s.survol.fin.sM, x: window.__sv.rel(s.pos)[0] };
+    });
+    verifier(!cl.actif && cl.fin === "commande" && cl.x > cl.sM - 50,
+      nom + "touche ▲ : survol arrêté, la marche reprend la main (place à " + (cl.x + 50).toFixed(2) + " m, arrêt à " +
+      cl.sM + " m)", cl);
+    await lancer();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    const ec = await page.evaluate(function () {
+      const s = window.KtaVue3D.etat();
+      return { ouvert: s.ouvert !== false, actif: s.survol && s.survol.actif, fin: s.survol && s.survol.fin.raison };
+    });
+    verifier(ec.ouvert && !ec.actif && ec.fin === "echap", nom + "Échap : arrête le survol, la vue reste ouverte", ec);
+    await lancer();
+    await page.click('#kta-vue3d [data-v3d="survolArret"]');
+    await page.waitForTimeout(150);
+    const bt = await etatSurvol();
+    verifier(!bt.actif && bt.fin.raison === "bouton" && bt.boutons.join() === "survol", nom + "■ : survol arrêté", bt.fin);
+    await lancer();
+    const ed = await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      K.basculerVue();
+      await window.__sv.pause(300);
+      const s = K.etat().survol, r = { actif: s.actif, fin: s.fin.raison, dispo: s.dispo };
+      K.basculerVue();
+      await window.__sv.pause(400);
+      return r;
+    });
+    verifier(!ed.actif && ed.fin === "vue" && !ed.dispo, nom + "vue d'édition pendant le survol : arrêté, barre cachée", ed);
+
+    // 6. 🚨 Sortie d'urgence (prise remplacée le temps du test) : le survol s'arrête avant qu'elle ne s'ouvre.
+    await page.evaluate(function () {
+      window.__svUrg = { vraie: window.SortieUrgence, n: 0, actif: null };
+      window.SortieUrgence = { demandeLaCarte: function () { return false; }, declencher: function () {
+        window.__svUrg.n++;
+        window.__svUrg.actif = window.KtaVue3D.etat().survol.actif;
+      } };
+    });
+    await lancer();
+    await page.click('#kta-vue3d [data-v3d="urgence"]');
+    await page.waitForTimeout(150);
+    const ur = await page.evaluate(function () {
+      const u = window.__svUrg, s = window.KtaVue3D.etat().survol;
+      window.SortieUrgence = u.vraie;
+      return { n: u.n, actifALOuverture: u.actif, actif: s.actif, fin: s.fin.raison };
+    });
+    verifier(ur.n === 1 && ur.actifALOuverture === false && !ur.actif && ur.fin === "urgence",
+      nom + "🚨 : survol coupé avant l'ouverture de la Sortie d'urgence", ur);
+
+    // 7. 🪧 Guidage décoché : pas de bandeau au repos, bandeau montré pendant le survol, retiré après.
+    const gu = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, r = {};
+      document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
+      document.querySelector('#kta-vue3d [data-v3d="guidage"]').dispatchEvent(new PointerEvent("pointerdown",
+        { bubbles: true, pointerId: 41 }));
+      document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
+      await S.pause(500);
+      r.coupe = window.getVue3DGuidage() === false;
+      r.repos = K.etat().bandeau.affiche;
+      r.lance = K.survol.lancer();
+      await S.pause(600);
+      r.vol = K.etat().bandeau.affiche;
+      r.texte = K.etat().bandeau.principal;
+      K.survol.arreter();
+      await S.pause(500);
+      r.apres = K.etat().bandeau.affiche;
+      window.setVue3DGuidage(true);
+      return r;
+    });
+    verifier(gu.coupe && gu.repos === false && gu.lance && gu.vol === true && !!gu.texte && gu.apres === false,
+      nom + "🪧 Guidage décoché : la consigne est montrée pendant le survol seulement", gu);
+    await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      await K.fermer();
+      const d = window.__sv.P(-50, 0);
+      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "joystick", tuiles: true });
+      K.gesteAnime(false);
+      await window.__sv.pause(500);
+    });
+
+    // 8. Joystick : un doigt posé dans sa zone arrête le survol.
+    const jo = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, r = { lance: K.survol.lancer() };
+      await S.pause(500);
+      r.sM = K.etat().survol.sM;
+      const z = document.querySelector("#kta-vue3d .kta-v3d-stick-zone"), q = z.getBoundingClientRect();
+      const o = { bubbles: true, cancelable: true, pointerId: 77, pointerType: "touch", isPrimary: true,
+        clientX: q.left + q.width / 2, clientY: q.top + q.height / 2 };
+      z.dispatchEvent(new PointerEvent("pointerdown", o));
+      await S.images(2);
+      z.dispatchEvent(new PointerEvent("pointerup", o));
+      await S.images(2);
+      const s = K.etat().survol;
+      r.actif = s.actif; r.fin = s.fin.raison;
+      return r;
+    });
+    verifier(jo.lance && jo.sM > 0 && !jo.actif && jo.fin === "toucher", nom + "doigt posé dans la zone du joystick : survol arrêté", jo);
+
+    // 9. Itinéraire effacé pendant le survol : arrêté, bouton retiré ; recalculé : bouton rendu.
+    const it = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, r = { lance: K.survol.lancer() };
+      await S.pause(400);
+      S.effacer();
+      await S.pause(500);
+      const s = K.etat().survol;
+      r.actif = s.actif; r.fin = s.fin.raison; r.dispo = s.dispo;
+      await S.activer();
+      await S.pause(600);
+      r.retour = K.etat().survol.dispo;
+      return r;
+    });
+    verifier(it.lance && !it.actif && it.fin === "itineraire" && it.dispo === false && it.retour === true,
+      nom + "itinéraire effacé pendant le survol : arrêté, bouton retiré puis rendu au recalcul", it);
+
+    // 10. Contexte WebGL perdu pendant le survol : coupé ; repris : un survol repart.
+    const pe = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, r = { lance: K.survol.lancer() };
+      await S.pause(400);
+      const gl = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas").getContext("webgl2");
+      const ext = gl && gl.getExtension("WEBGL_lose_context");
+      r.ext = !!ext;
+      if (!ext) return r;
+      ext.loseContext();
+      await S.pause(400);
+      const s = K.etat().survol;
+      r.actif = s.actif; r.fin = s.fin.raison;
+      ext.restoreContext();
+      await S.pause(1200);
+      r.ouvert = K.etat().ouvert !== false;
+      r.relance = K.survol.lancer();
+      const a = K.etat().survol.sM;
+      await S.pause(700);
+      r.dM = +(K.etat().survol.sM - a).toFixed(2);
+      K.survol.arreter();
+      r.ecart = await S.pose();
+      return r;
+    });
+    verifier(pe.lance && pe.ext && !pe.actif && pe.fin === "contexte",
+      nom + "contexte WebGL perdu : survol coupé", pe);
+    verifier(pe.ouvert && pe.relance && pe.dM > 0.5 && zero(pe.ecart),
+      nom + "contexte repris : un survol repart (" + pe.dM + " m), tuiles posées à l'arrêt", pe);
+
+    if (CAPTURES) {
+      // Captures du survol (réseau fictif) : en pause à des abscisses choisies, au PC puis au téléphone.
+      const prises = [["1-depart", 6], ["2-danger", 47], ["3-virage", 67], ["4-pente", 104], ["5-niveau-bas", 120],
+        ["6-virage-bas", 128], ["7-puits", 157], ["8-apres-puits", 166], ["9-arrivee", 192]];
+      for (const tel of [false, true]) {
+        await page.evaluate(async function (t) {
+          const K = window.KtaVue3D;
+          await K.fermer();
+          const d = window.__sv.P(-50, 0);
+          const pile = document.getElementById("kta-toasts");
+          if (pile) pile.textContent = "";
+          await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: t ? "joystick" : "pave", tuiles: true });
+          K.gesteAnime(true);
+          await window.__sv.pause(600);
+        }, tel);
+        if (tel) await page.setViewportSize({ width: 393, height: 852 });
+        await page.waitForTimeout(500);
+        await page.evaluate(function () { window.KtaVue3D.survol.lancer(); window.KtaVue3D.survol.vitesse(2); });
+        for (const q of prises) {
+          await page.evaluate(async function (cible) {
+            const K = window.KtaVue3D, S = window.__sv;
+            for (let i = 0; i < 4000 && K.etat().survol.actif && K.etat().survol.sM < cible; i++) await S.images(1);
+            K.survol.pause(true);
+            await S.pose();
+            await S.pause(350);
+          }, q[1]);
+          await capture(page, "survol-" + (tel ? "tel-" : "pc-") + q[0]);
+          await page.evaluate(function () { window.KtaVue3D.survol.pause(false); });
+        }
+        await page.evaluate(function () { window.KtaVue3D.survol.arreter(); });
+      }
+      await page.setViewportSize({ width: 1200, height: 800 });
+    }
+
+    // 11. Fermeture pendant le survol : rien ne reste.
+    const fe = await page.evaluate(async function () {
+      const K = window.KtaVue3D, r = { lance: K.survol.lancer() };
+      await window.__sv.pause(300);
+      r.actif = K.etat().survol.actif;
+      await K.fermer();
+      await window.__sv.pause(300);
+      r.ouvert = K.etat().ouvert;
+      r.barre = !!document.querySelector(".kta-v3d-survol");
+      return r;
+    });
+    verifier(fe.lance && fe.actif && fe.ouvert === false && !fe.barre, nom + "vue fermée pendant le survol : fermeture propre", fe);
+    verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 4));
+  } catch (err) {
+    pb(nom + "exception : " + (err && err.message));
+  } finally {
+    await ctx.close();
+  }
+}
+
 (async function main() {
   const lancement = { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] };
   const nav = await lancerNavigateur(chromium, lancement);
@@ -17848,7 +18412,7 @@ async function sectionCaseBoutonsZoom(nav) {
       SEUL === "solfiltre" ||
       SEUL === "entremeles" || SEUL === "zonejonction" || SEUL === "puits-dessus" || SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
-      SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" ||
+      SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
       SEUL === "mkmg" || SEUL === "mkmgmasse") {
       ouvert = true;
@@ -24413,6 +24977,7 @@ async function sectionCaseBoutonsZoom(nav) {
     if (!SEUL || SEUL === "jonction-piliers") await sectionJonctionPiliers(nav);
     if (!SEUL || SEUL === "caseZoom") await sectionCaseBoutonsZoom(nav);
     if (!SEUL || SEUL === "reglages") await sectionReglagesLegers(nav);
+    if (!SEUL || SEUL === "survol") await sectionSurvol(nav);
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);

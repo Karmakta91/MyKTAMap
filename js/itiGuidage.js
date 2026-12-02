@@ -13,7 +13,8 @@
 // Règles : un croisement se dit, même tout droit ; un virage SANS croisement ne se dit pas (un seul chemin,
 // suivre la galerie suffit) ; l'angle se mesure sur quelques mètres (le dessin tremble) ; les événements
 // proches fusionnent ; TOUJOURS en mètres, jamais « la 3e à gauche ».
-// Expose window.ItiGuidage : construire(road, {scale, pois}) · projeter(guide, p, sMin, sMax) → {s, dist, x, y}
+// Expose window.ItiGuidage : construire(road, {scale, pois}) · projeter(guide, p, sMin, sMax[, niveau]) →
+//   {s, dist, x, y}
 //   · texteAction · longueurRaccordsPx · alerteRaccord → {distM, role, label}|null · ouvrirFeuilleDeRoute ·
 //   onPosition(pos) (tracking.js, chaque pas) · rafraichir · etat() · apercu(pos, {cap, sPrec}) (sans toucher
 //   l'état : vue 3D en mode libre) · getPref/setPref("auto"|"jamais") · agir("recalculer"|"ici"|"ignorer"[, {apres}])
@@ -1062,7 +1063,9 @@
 
   // ── Export ──
   G.construire           = construire;
-  G.projeter             = function(guide, p, sMin, sMax) { return guide ? _projeter(guide.ch, p, sMin, sMax) : null; };
+  G.projeter             = function(guide, p, sMin, sMax, niveau) {
+    return guide ? _projeter(guide.ch, p, sMin, sMax, niveau) : null;
+  };
   G.pointA               = function(guide, s) { return guide ? _pointA(guide.ch, s) : null; };
   G.texteAction          = texteAction;
   G.icone                = _icone;

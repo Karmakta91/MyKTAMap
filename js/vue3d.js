@@ -38,7 +38,7 @@
 // ne suit aucun filtre et se redessine à `kta:itineraireChange` (road.js). Données du plan changées pendant la vue
 // (session, calque rapatrié ou restitué, annulation, légende) : `kta:donneesPlanChange` (utils.js >
 // ktaSignalerDonneesPlan), empreinte relue après la rafale, scène refaite sur place (_majDonnees). Guidage : bandeau,
-// chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre) ; toucher un POI ouvre sa fiche de la carte
+// chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre), survol de l'itinéraire (_majSurvol) ; toucher un POI ouvre sa fiche de la carte
 // (_ouvrirFiche, « Y aller » : origineItineraire). En
 // libre, un tracker choisi comme départ depuis la vue y amène la place (placerSurTracker) ; un tracker recalé (« 📍 Je
 // suis ici ») ne la bouge pas (trackerRecale).
@@ -527,6 +527,15 @@
   // un regard dans une galerie voisine ne recalcule rien) ; 2 s ≈ 5 m de marche au pas de la vue (on s'est engagé
   // ailleurs, ce n'est pas un écart d'un instant) ; 5 s bornent le coût d'un calcul sur un grand plan.
   const RECALCUL_LIBRE = { ecartM: 8, tenirMs: 2000, entreMs: 5000, repriseM: 8 };
+  // Survol de l'itinéraire (_majSurvol). ⚠️ contrat (décision produit) : ×1 = `vitesse` m/s, le double d'une marche
+  // rapide (5,4 km/h) et à peu près l'allure du pavé de la vue (VITESSE) : 1 km se survole en 5 à 6 min, 1 min 30 en
+  // ×4. À une étape (virage du guidage, changement de niveau, étape, arrivée, POI danger à moins de `danger` m du
+  // trajet), de `avant` m avant à `apres` m après : `lente` m/s × √fois (le pas d'un marcheur en ×1, la consigne reste
+  // lisible 2 s au moins en ×4) ; freinage et relance à `frein` m/s². Regard `regard` m devant sur le trajet, tourné à
+  // `virage` /s (× √fois) ; yeux baissés de `tangage` rad pour voir le ruban. `bout` m : en deçà du départ ou de
+  // l'arrivée, le survol repart du départ ; `fondu` m : départ plus loin que cela = fondu au noir.
+  const SURVOL = { vitesse: 3, fois: [1, 2, 4], lente: 1.5, avant: 5, apres: 2, frein: 6, regard: 3, virage: 4,
+    tangage: -0.1, danger: 5, bout: 2, fondu: 1 };
   // ⚠️ contrat (décision produit) : `n` appuis vers le bas (▼ du pavé, ↓ / S, coup bref du joystick vers le bas) en
   // moins de `ms`, sans autre commande de déplacement entre deux → `kta:vue3dCode` (detail.code = "bas6"). Coup de
   // joystick : relâché moins de `coup` ms après la sortie de la zone morte, toujours à plus de `angle`° de l'avant.
@@ -932,8 +941,9 @@
 
   // Sol sous la place : dénivelé de la galerie inclinée qui la porte (m) ; sinon le dessus d'une masse au sol
   // (_solMasse) ; 0 ailleurs. ⚠️ contrat (décision produit) : jonction et masse superposées, la jonction d'abord.
-  function _solPlace() {
-    const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, q = _surPente(x, z, 0);
+  function _solPlace() { return _solEn(_e.pos.x / _e.sc, _e.pos.y / _e.sc); }
+  function _solEn(x, z) {
+    const q = _surPente(x, z, 0);
     return q ? q.dy : _solMasse(x, z);
   }
 
@@ -9664,23 +9674,27 @@
     if (_enChute()) return false;
     const s0 = e.vue === "plongee" ? 0 : _solPlace();
     const ok = _pasSurPlace(m, angle);
-    if (ok && e.vue !== "plongee") {
-      const s1 = _solPlace();
-      if (s0 - s1 > MASSE.marche) {
-        const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
-        e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
-        e.chutes = (e.chutes || 0) + 1;
-        e.derniereChute = { h: +h.toFixed(3), d: +d.toFixed(3) };
-        e.sale = true;
-      } else if (s1 - s0 > MASSE.marche) {
-        const h = s1 - s0, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], MASSE.chute[0] + 0.1 * h));
-        e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, monte: true, b0: e.baisse || 0 };
-        e.montees = (e.montees || 0) + 1;
-        e.derniereMontee = { h: +h.toFixed(3), d: +d.toFixed(3) };
-        e.sale = true;
-      }
-    }
+    if (ok && e.vue !== "plongee") _chuteDepuis(s0);
     return ok;
+  }
+
+  // Place déplacée depuis un sol à `s0` m (_pas, survol de l'itinéraire) : chute ou montée lancée si le sol a changé
+  // de plus de MASSE.marche (contrat de _pas).
+  function _chuteDepuis(s0) {
+    const e = _e, s1 = _solPlace();
+    if (s0 - s1 > MASSE.marche) {
+      const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
+      e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
+      e.chutes = (e.chutes || 0) + 1;
+      e.derniereChute = { h: +h.toFixed(3), d: +d.toFixed(3) };
+      e.sale = true;
+    } else if (s1 - s0 > MASSE.marche) {
+      const h = s1 - s0, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], MASSE.chute[0] + 0.1 * h));
+      e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, monte: true, b0: e.baisse || 0 };
+      e.montees = (e.montees || 0) + 1;
+      e.derniereMontee = { h: +h.toFixed(3), d: +d.toFixed(3) };
+      e.sale = true;
+    }
   }
 
   // Chute en cours ? (finie : effacée, l'amorti commence).
@@ -10178,6 +10192,7 @@
   // ⚠️ contrat (utils.js > _modeClicCarteActif) : un outil de la carte armé hors du dessin de la vue (armé en 2D,
   // ✏️ fermé, vue à hauteur d'yeux) n'ouvre aucune fiche non plus ; le toucher est consommé sans rien poser.
   function _toucher(cx, cy) {
+    if (_e.survolToucheT && performance.now() - _e.survolToucheT < TAPE.ms + 200) return true;
     const e = _e, A = _ajusteur();
     // Insertion de sommets ouverte (＋ au sommet) : le toucher est un point, rien d'autre (ni fiche, ni outil).
     if (A && A.insertionEnCours() && _dessinPermis()) return _insererAuSol(cx, cy);
@@ -11517,14 +11532,16 @@
       const tr = e.mode === "suivi" && typeof window.getTrackingPosition === "function"
         ? window.getTrackingPosition() : null;
       const depuis = tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? tr : e.pos;
-      ap = G.apercu(depuis, { cap: e.cap, sPrec: e.apS, niveau: e.niveau === null ? undefined : e.niveau });
+      // Survol : son abscisse fait foi (trajet qui repasse au même endroit).
+      ap = G.apercu(depuis, { cap: e.cap, sPrec: e.survol ? e.survol.s : e.apS,
+        niveau: e.niveau === null ? undefined : e.niveau });
       if (!ap || !ap.visible) ap = null;
     }
     e.apS = ap ? ap.s : undefined;
     if (e.mode === "libre" && typeof G.apercu === "function") e.ecartLibre = ap ? ap.distM : Infinity;
     if (!_permisGreffe("guidage")) return { bandeau: null, chevrons: null };
     const src = reel || ap;
-    if (!_guidageMontre() && !(src && src.urgence)) return { bandeau: null, chevrons: null };
+    if (!_guidageMontre() && !e.survol && !(src && src.urgence)) return { bandeau: null, chevrons: null };
     return { bandeau: src, chevrons: src && Number.isFinite(src.s) && Number.isFinite(src.sCible) ? src : null };
   }
 
@@ -11534,7 +11551,8 @@
     e.guidageT = ts;
     e.guidageForce = false;
     const g = _lireGuidage();
-    _majBandeau(g.bandeau);
+    _majBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau);
+    _majBarreSurvol();
     _majChevrons(g.chevrons);
     const cible = g.chevrons ? g.chevrons.sCible : null;
     if (cible !== e.mcCible) { e.mcCible = cible; if (e.mc) e.mc.sale = true; }
@@ -11550,7 +11568,7 @@
   function _recalerLibre(ts) {
     const e = _e, R = RECALCUL_LIBRE, road = _itineraire();
     const permis = e.mode === "libre" && e.libreBouge && e.vue !== "plongee" && !e.geste && !!road && !road.secours &&
-      typeof window.itineraireReplanifierDepuis === "function";
+      !e.survol && typeof window.itineraireReplanifierDepuis === "function";
     if (!permis || e.recalcul.enCours || !(e.ecartLibre > R.ecartM)) { e.recalcul.depuis = 0; return; }
     const der = e.recalcul.dernier;
     if (der && der.niveau === e.niveau && Math.hypot(e.pos.x - der.x, e.pos.y - der.y) / e.sc < R.repriseM) return;
@@ -11602,7 +11620,7 @@
       : { visible: false };
     if (!g) { b.hidden = true; b.textContent = ""; _majSousHaut(); return; }
     b.textContent = "";
-    b.classList.toggle("kta-v3d-guid-alerte", g.mode === "ecart" || g.mode === "demi");
+    b.classList.toggle("kta-v3d-guid-alerte", g.mode === "ecart" || g.mode === "demi" || g.mode === "danger");
     b.classList.toggle("kta-v3d-guid-urgence", !!g.urgence);
     const ic = document.createElement("span");
     ic.className = "kta-v3d-guid-icone";
@@ -11721,6 +11739,331 @@
     e.chevrons.matrixAutoUpdate = false;
     e.scene.add(e.chevrons);
     e.sale = true;
+  }
+
+  // ── Survol de l'itinéraire (préparer une sortie) ─────────────────────────────────────────────────────
+  // ⚠️ contrat (décision produit) : « Survoler », en bas à droite de la vue à hauteur d'yeux, n'existe que si un
+  // itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas). La caméra parcourt le
+  // ruban à hauteur d'homme, regard dans le sens de la marche, en mode LIBRE : la place avance par e.pos, donc tuiles,
+  // voisins, 🪜, galerie inclinée (_suivrePente : la caméra monte ou descend, la scène change de niveau au milieu),
+  // chute d'une masse au sol (_chuteDepuis) et place montrée à l'équipe suivent comme à la marche. Passage par un POI
+  // jonction (`via` du trajet) : le geste d'un passage (_lancerGeste), reprise au premier point du niveau d'arrivée.
+  // Pas de règle du pas : le trajet est sur des tracés. Consignes : celles du guidage (ItiGuidage.construire pour les
+  // étapes, ItiGuidage.apercu pour le bandeau, montré même 🪧 décoché) ; un POI danger près du trajet passe en tête du
+  // bandeau, la consigne dessous (_bandeauSurvol).
+  // Lancé depuis la place si elle est sur le trajet (à son niveau, hors des `bout` m des extrémités), sinon du départ.
+  // ⚠️ contrat (décision produit) : toucher la scène ou le joystick, une touche ou un bouton de déplacement, Échap
+  // ou ■ arrêtent le survol et rendent la main LÀ OÙ L'ON EST (on s'arrête pour regarder un endroit ; « Survoler »
+  // reprend de là). Arrêté aussi par 🚨, un itinéraire changé ou effacé, la vue d'édition, le suivi, une place
+  // déplacée par autre chose (recherche, favori, 🪜), la perte du contexte WebGL ; la fermeture le jette.
+  // Aucun recalcul automatique pendant le survol (_recalerLibre).
+
+  function _survolDispo() {
+    const e = _e, road = _itineraire(), G = window.ItiGuidage;
+    return !!road && !road.urgence && e.vue !== "plongee" && !!G && typeof G.construire === "function" &&
+      typeof G.pointA === "function";
+  }
+
+  // Trajet préparé : abscisses (px) et niveau de chaque point (règle d'ItiGuidage.construire : transit = null),
+  // sauts (passages par un POI jonction : de s0, dernier point du niveau quitté, à s1, premier du niveau d'arrivée),
+  // étapes triées { s, type ("virage" | "niveau" | "etape" | "arrivee" | "danger"), nom }. null : trajet inutilisable.
+  function _preparerSurvol(road) {
+    const e = _e, G = window.ItiGuidage, guide = G.construire(road);
+    if (!guide || !(guide.longueurPx > 0)) return null;
+    const pts = road.points, defaut = Number.isInteger(road.level) ? road.level : 0, cum = [0], niv = [];
+    pts.forEach(function (q, i) {
+      if (i) cum.push(cum[i - 1] + Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y));
+      niv.push(e.niveau === null ? 0 : Number.isInteger(q.level) ? q.level
+        : q.level === undefined && !q.via ? defaut : null);
+    });
+    const sauts = [];
+    let dernier = -1;
+    for (let i = 0; i < pts.length; i++) {
+      if (niv[i] === null) continue;
+      if (dernier >= 0 && niv[i] !== niv[dernier]) {
+        let via = false;
+        for (let k = dernier + 1; k < i; k++) via = via || !!pts[k].via;
+        if (via) sauts.push({ s0: cum[dernier], s1: cum[i], de: niv[dernier], vers: niv[i] });
+      }
+      dernier = i;
+    }
+    const etapes = [];
+    guide.consignes.forEach(function (c) {
+      const tourne = c.type === "virage" || c.type === "branche" || c.type === "demiTour";
+      if (!tourne && c.type !== "niveau" && c.type !== "etape" && c.type !== "arrivee") return;
+      let s = c.s;
+      // Consigne de niveau d'un passage : dite à son entrée (la caméra ne parcourt pas le puits).
+      sauts.forEach(function (j) { if (s > j.s0 && s <= j.s1) s = j.s0; });
+      etapes.push({ s: s, type: tourne ? "virage" : c.type, nom: "" });
+    });
+    // POI danger montrés par les filtres, à moins de SURVOL.danger m du trajet de leur niveau.
+    _pointsMontres().filter(_estDanger).forEach(function (p) {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
+      const n = e.niveau === null ? undefined : Number.isInteger(p.level) ? p.level : 0;
+      const pr = G.projeter(guide, p, undefined, undefined, n);
+      if (!pr || pr.dist > SURVOL.danger * e.sc) return;
+      etapes.push({ s: pr.s, type: "danger", nom: String(p.nom || p.name || "") });
+    });
+    etapes.sort(function (a, b) { return a.s - b.s; });
+    return { guide: guide, cum: cum, niv: niv, sauts: sauts, etapes: etapes, total: guide.longueurPx };
+  }
+
+  // Niveau du trajet à l'abscisse s : celui du segment qui la porte, null dans un changement de niveau.
+  function _niveauSurvol(sv, s) {
+    const cum = sv.cum;
+    let lo = 0, hi = cum.length - 1;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (cum[m] <= s) lo = m; else hi = m;
+    }
+    return sv.niv[lo] !== null && sv.niv[lo] === sv.niv[hi] ? sv.niv[lo] : null;
+  }
+
+  // Scène passée au niveau n (tenu comme après 🪜 : niveauLibre). → true si elle a changé.
+  function _survolAuNiveau(n) {
+    const e = _e, cfg = window.APP_CONFIG || {};
+    if (e.niveau === null || !Number.isInteger(n) || n === e.niveau) return false;
+    e.niveauLibre = n;
+    e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
+    e.changementsNiveau++;
+    console.log("[Vue3D] survol : passage au niveau " + n);
+    _reindexer();
+    _majPassage();
+    _annoncerNiveau();
+    e.sale = true;
+    return true;
+  }
+
+  // Regard du survol : cap du trajet devant son abscisse (° plan) et pente du sol jusque-là (rad, > 0 = ça monte :
+  // galerie inclinée, talus d'une masse au sol), borné au prochain passage et à l'arrivée ; null au bout (regard gardé).
+  function _regardSurvol(sv) {
+    const sc = _e.sc, G = window.ItiGuidage;
+    let fin = sv.total;
+    sv.sauts.forEach(function (j) { if (j.s0 > sv.s + 0.2 * sc && j.s0 < fin) fin = j.s0; });
+    const s2 = Math.min(sv.s + SURVOL.regard * sc, fin);
+    if (s2 - sv.s < 0.2 * sc) return null;
+    const a = G.pointA(sv.guide, sv.s), b = G.pointA(sv.guide, s2);
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    if (d < 1e-6) return null;
+    return { cap: (Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI + 360) % 360,
+      pente: Math.atan2(_solEn(b.x / sc, b.y / sc) - _solEn(a.x / sc, a.y / sc), d / sc) };
+  }
+
+  // Place posée à l'abscisse du survol. `net` (départ, arrivée d'un passage) : regard pris d'un coup, sans chute ;
+  // sinon cap et yeux tournés vers le regard en `dt` s (les yeux suivent la pente du sol, baissés de SURVOL.tangage),
+  // chute ou montée d'une masse au sol comme à la marche.
+  function _poserSurvol(sv, net, dt) {
+    const e = _e, p = window.ItiGuidage.pointA(sv.guide, sv.s), sol0 = _solPlace();
+    e.pos.x = p.x; e.pos.y = p.y;
+    e.aBouge = true; e.libreBouge = true;
+    e.sale = true;
+    sv.x = p.x; sv.y = p.y;
+    // Filet : galerie inclinée dont la bascule n'a pas joué (_suivrePente) — le trajet fait foi.
+    if (_survolAuNiveau(_niveauSurvol(sv, sv.s))) net = true;
+    else if (!net) _chuteDepuis(sol0);
+    const r = _regardSurvol(sv);
+    if (!r) return;
+    const yeux = Math.max(-0.8, Math.min(0.8, SURVOL.tangage + r.pente));
+    if (net) { e.cap = r.cap; e.tangage = yeux; return; }
+    const k = 1 - Math.exp(-(dt || 0) * SURVOL.virage * Math.sqrt(sv.fois));
+    e.cap = (e.cap + (((r.cap - e.cap + 540) % 360) - 180) * k + 360) % 360;
+    e.tangage += (yeux - e.tangage) * k;
+  }
+
+  // Vitesse voulue (m/s) à l'abscisse du survol : pleine loin des étapes, SURVOL.lente × √fois dans la fenêtre d'une
+  // étape, freinage et relance bornés. Retient l'étape en cours (sv.etape), le danger en cours (sv.danger) et, par
+  // étape, qu'elle a été vue et la plus grande vitesse voulue dans sa fenêtre (checkup).
+  function _vitesseSurvol(sv) {
+    const e = _e, sc = e.sc, lente = SURVOL.lente * Math.sqrt(sv.fois);
+    let v = SURVOL.vitesse * sv.fois, ici = null, danger = null, dIci = Infinity, dDanger = Infinity;
+    const dans = [];
+    for (let i = 0; i < sv.etapes.length; i++) {
+      const et = sv.etapes[i], d = (et.s - sv.s) / sc, hors = d >= 0 ? d - SURVOL.avant : -d - SURVOL.apres;
+      if (hors > 0) { v = Math.min(v, Math.sqrt(lente * lente + 2 * SURVOL.frein * hors)); continue; }
+      v = Math.min(v, lente);
+      et.vue = true;
+      dans.push(et);
+      if (Math.abs(d) < dIci) { ici = et; dIci = Math.abs(d); }
+      if (et.type === "danger" && Math.abs(d) < dDanger) { danger = et; dDanger = Math.abs(d); }
+    }
+    dans.forEach(function (et) { et.vMax = Math.max(et.vMax || 0, v); });
+    if (ici !== sv.etape || danger !== sv.danger) e.guidageForce = true;
+    sv.etape = ici; sv.danger = danger;
+    return v;
+  }
+
+  // Bandeau pendant le survol : la consigne du guidage, sauf près d'un POI danger — le danger en tête (triangle,
+  // liseré rouge), la consigne en dessous.
+  function _bandeauSurvol(b) {
+    const sv = _e.survol, d = sv && sv.danger;
+    if (!d) return b;
+    return { apercu: true, mode: "danger", icone: "", picto: _ico("triangle-alert"),
+      principal: d.nom ? _t("vue3d.survol.danger", { nom: d.nom }) : _t("vue3d.survol.dangerSansNom"),
+      sous: b ? b.principal || "" : "", fleche: null, urgence: false, actions: [], resume: b ? b.resume : null };
+  }
+
+  // → true si le survol est lancé.
+  function lancerSurvol() {
+    const e = _e;
+    if (!e || e.survol || e.geste || !_survolDispo()) return false;
+    const road = _itineraire(), plan = _preparerSurvol(road);
+    if (!plan) return false;
+    _fermerFiche();
+    _basculerReglages(false);
+    _passerEnLibre();
+    const sc = e.sc, G = window.ItiGuidage;
+    let s0 = 0;
+    const ap = typeof G.apercu === "function"
+      ? G.apercu(e.pos, { niveau: e.niveau === null ? undefined : e.niveau }) : null;
+    if (ap && ap.visible && ap.mode === "guide" && ap.s > SURVOL.bout * sc && ap.s < plan.total - SURVOL.bout * sc) {
+      s0 = ap.s;
+      plan.sauts.forEach(function (j) { if (s0 > j.s0 && s0 < j.s1) s0 = e.niveau === j.de ? j.s0 : j.s1; });
+    }
+    plan.sauts.forEach(function (j) { j.fait = j.s0 < s0 - 1e-6; });
+    const sv = e.survol = Object.assign(plan, { road: road, pts: road.points, s: s0, depart: s0,
+      fois: e.survolFois || 1, pause: false, attente: true, v: 0, etape: null, danger: null, x: e.pos.x, y: e.pos.y,
+      t0: performance.now() });
+    // Niveau du départ : celui de la place si l'on repart d'elle, sinon celui du premier point situé du trajet.
+    let nDep = s0 > 0 ? e.niveau : null;
+    for (let i = 0; i < sv.niv.length && nDep === null; i++) nDep = sv.niv[i];
+    const p0 = G.pointA(sv.guide, s0);
+    const loin = Math.hypot(p0.x - e.pos.x, p0.y - e.pos.y) / sc > SURVOL.fondu ||
+      (e.niveau !== null && Number.isInteger(nDep) && nDep !== e.niveau);
+    const arriver = function () {
+      if (_e !== e || e.survol !== sv) return;
+      sv.attente = false;
+      _survolAuNiveau(nDep);
+      _poserSurvol(sv, true);
+    };
+    e.survols = (e.survols || 0) + 1;
+    console.log("[Vue3D] survol de l'itinéraire lancé" + (s0 > 0 ? " depuis la place" : " depuis le départ"));
+    if (loin && _gesteAnime) _lancerGeste(0, arriver); else arriver();
+    e.guidageForce = true;
+    _majBarreSurvol();
+    return true;
+  }
+
+  // Survol arrêté : la place reste où elle est, en libre. `raison` : "fin" (arrivée atteinte), "toucher", "commande",
+  // "echap", "bouton", "urgence", "itineraire", "vue", "deplace", "contexte", "api". → true s'il tournait.
+  function _arreterSurvol(raison) {
+    const e = _e, sv = e && e.survol;
+    if (!sv) return false;
+    e.survol = null;
+    e.survolFois = sv.fois;
+    e.survolFin = { raison: raison, sM: +(sv.s / e.sc).toFixed(2), totalM: +(sv.total / e.sc).toFixed(2),
+      ms: Math.round(performance.now() - sv.t0), etapes: _etapesSurvol(sv) };
+    // Le toucher qui arrête n'ouvre pas la fiche de ce qu'il y a dessous (_toucher).
+    if (raison === "toucher") e.survolToucheT = performance.now();
+    e.guidageForce = true;
+    if (raison === "fin") _toast(_t("vue3d.survol.fin"), "success");
+    _majBarreSurvol();
+    console.log("[Vue3D] survol arrêté (" + raison + ")");
+    return true;
+  }
+
+  // Une image du survol (dt s). `commande` : une touche, un bouton ou le joystick demande un déplacement.
+  function _majSurvol(dt, commande) {
+    const e = _e, sv = e.survol;
+    if (commande) { _arreterSurvol("commande"); return; }
+    if (e.perdu) { _arreterSurvol("contexte"); return; }
+    if (e.mode !== "libre" || e.vue === "plongee") { _arreterSurvol("vue"); return; }
+    const road = _itineraire();
+    if (road !== sv.road || road.points !== sv.pts) { _arreterSurvol("itineraire"); return; }
+    if (sv.attente || e.geste || _enChute()) return;
+    if (Math.abs(e.pos.x - sv.x) > 1e-6 || Math.abs(e.pos.y - sv.y) > 1e-6) { _arreterSurvol("deplace"); return; }
+    if (sv.pause) { sv.v = 0; return; }
+    // La scène d'abord : tant qu'une tuile à portée attend, on avance au pas.
+    sv.v = e.tuilesReste ? Math.min(_vitesseSurvol(sv), SURVOL.lente) : _vitesseSurvol(sv);
+    const s = sv.s + sv.v * dt * e.sc;
+    const saut = sv.sauts.filter(function (j) { return !j.fait; })[0];
+    if (saut && s >= saut.s0) {
+      sv.s = saut.s0;
+      _poserSurvol(sv, false, dt);
+      saut.fait = true;
+      const arriver = function () {
+        if (_e !== e || e.survol !== sv) return;
+        sv.s = saut.s1;
+        _survolAuNiveau(saut.vers);
+        _poserSurvol(sv, true);
+      };
+      if (_gesteAnime) _lancerGeste(_auDessus(saut.vers, saut.de) ? 1 : -1, arriver); else arriver();
+      return;
+    }
+    sv.s = Math.min(s, sv.total);
+    _poserSurvol(sv, false, dt);
+    if (sv.s >= sv.total) _arreterSurvol("fin");
+  }
+
+  function pauseSurvol(oui) {
+    const sv = _e && _e.survol;
+    if (!sv) return false;
+    sv.pause = oui === undefined ? !sv.pause : !!oui;
+    _majBarreSurvol();
+    return true;
+  }
+
+  function vitesseSurvol(fois) {
+    const sv = _e && _e.survol, n = Number(fois);
+    if (!sv || SURVOL.fois.indexOf(n) < 0) return false;
+    sv.fois = n;
+    _majBarreSurvol();
+    return true;
+  }
+
+  // Barre du survol (_e.barreSurvol) : « Survoler » seul, puis pause ou reprise, ×1 ×2 ×4, ■ pendant le survol ;
+  // cachée sans itinéraire et en vue d'édition. Refaite quand son état change ; le focus clavier y reste.
+  function _majBarreSurvol() {
+    const e = _e, b = e.barreSurvol;
+    if (!b) return;
+    const sv = e.survol, dispo = !!sv || _survolDispo();
+    const sig = !dispo ? "" : !sv ? "repos" : ["vol", sv.pause ? 1 : 0, sv.fois].join("|");
+    if (sig === e.barreSurvolSig) return;
+    e.barreSurvolSig = sig;
+    const actif = document.activeElement, focus = actif && b.contains(actif)
+      ? actif.dataset.v3d + "|" + (actif.dataset.fois || "") : null;
+    b.textContent = "";
+    b.hidden = !dispo;
+    if (!dispo) return;
+    if (!sv) {
+      _bouton(b, "kta-v3d-btn-mode kta-v3d-survol-lancer", _t("vue3d.survol.lancer"), _t("vue3d.survol.lancerAide"),
+        "survol", "play");
+    } else {
+      _bouton(b, "kta-v3d-survol-btn", "", _t(sv.pause ? "vue3d.survol.reprendre" : "vue3d.survol.pause"),
+        "survolPause", sv.pause ? "play" : "pause");
+      SURVOL.fois.forEach(function (n) {
+        const f = _bouton(b, "kta-v3d-survol-btn kta-v3d-survol-fois", _t("vue3d.survol.fois", { n: n }),
+          _t("vue3d.survol.vitesse", { n: n }), "survolVitesse");
+        f.dataset.fois = String(n);
+        f.setAttribute("aria-pressed", sv.fois === n ? "true" : "false");
+      });
+      _bouton(b, "kta-v3d-survol-btn", "", _t("vue3d.survol.arreter"), "survolArret", "square");
+    }
+    if (focus === null) return;
+    const cible = Array.prototype.filter.call(b.querySelectorAll("[data-v3d]"), function (x) {
+      return x.dataset.v3d + "|" + (x.dataset.fois || "") === focus;
+    })[0] || b.querySelector("[data-v3d]");
+    if (cible) cible.focus();
+  }
+
+  function _etapesSurvol(sv) {
+    const sc = _e.sc;
+    return sv.etapes.map(function (et) {
+      return { type: et.type, sM: +(et.s / sc).toFixed(2), vue: !!et.vue,
+        vMax: et.vMax === undefined ? null : +et.vMax.toFixed(2) };
+    });
+  }
+
+  function _etatSurvol() {
+    const e = _e, sv = e.survol, b = e.barreSurvol;
+    return { dispo: !!b && !b.hidden, actif: !!sv, lances: e.survols || 0, fin: e.survolFin || null,
+      pause: !!sv && sv.pause, attente: !!sv && sv.attente, fois: sv ? sv.fois : e.survolFois || 1,
+      sM: sv ? +(sv.s / e.sc).toFixed(2) : null, departM: sv ? +(sv.depart / e.sc).toFixed(2) : null,
+      totalM: sv ? +(sv.total / e.sc).toFixed(2) : null, vitesse: sv ? +sv.v.toFixed(2) : 0,
+      etape: sv && sv.etape ? sv.etape.type : null, danger: sv && sv.danger ? sv.danger.nom : null,
+      sauts: sv ? sv.sauts.length : 0, etapes: sv ? _etapesSurvol(sv) : [],
+      boutons: b ? Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
+        return x.dataset.v3d + (x.dataset.fois || "") + (x.getAttribute("aria-pressed") === "true" ? "*" : "");
+      }) : [] };
   }
 
   // ── Itinéraire sur une galerie inclinée ───────────────────────────────────────────────────────────────
@@ -12699,6 +13042,7 @@
     const av = (k.av ? 1 : 0) - (k.ar ? 1 : 0), lat = (k.dr ? 1 : 0) - (k.ga ? 1 : 0);
     const rot = (k.td ? 1 : 0) - (k.tg ? 1 : 0);
     e.rapide = !!rapide && !!(av || lat);
+    if (e.survol) _majSurvol(dt, !!(av || lat || rot || (e.stick && e.stick.m > 0)));
     if (av || lat || rot) _passerEnLibre();
     if (av || lat) _rattacher();
     if (rot && !_enChute()) { e.cap = (e.cap + rot * ROTATION * dt + 360) % 360; e.sale = true; }
@@ -13297,6 +13641,14 @@
     niv.hidden = true;
     ov.appendChild(niv);
     e.boiteNiveaux = niv;
+    // Survol de l'itinéraire (_majBarreSurvol), en bas à droite ; vide et cachée sans itinéraire.
+    const survol = document.createElement("div");
+    survol.className = "kta-v3d-survol";
+    survol.setAttribute("role", "group");
+    survol.setAttribute("aria-label", _t("vue3d.survol.groupe"));
+    survol.hidden = true;
+    ov.appendChild(survol);
+    e.barreSurvol = survol;
     _monterOutils(ov);
     // 🎮 Add-ons visibles (manifeste sans `secret`, allumés dans Configuration › Add-ons) : dernière ligne de la tuile,
     // masquée tant qu'il n'y en a aucun (la rangée du haut tient sur une ligne au téléphone, décision produit).
@@ -13312,6 +13664,7 @@
     _majHauteur();
     if (window.FilterPanel && typeof window.FilterPanel.majBadge === "function") window.FilterPanel.majBadge();
     _majSousHaut();
+    _majBarreSurvol();
   }
 
   // ── Tuile des réglages (⚙️) ─────────────────────────────────────────────────────────────────────────
@@ -14305,6 +14658,7 @@
   // 🚨 = le bouton de l'en-tête (SortieUrgence.declencher). Sans position connue du tracker, elle se demande sur la
   // carte 2D : la vue se ferme d'abord, sinon le pointeur « Où es-tu ? » resterait sous elle.
   function _urgence() {
+    _arreterSurvol("urgence");
     const S = window.SortieUrgence;
     if (!S || typeof S.declencher !== "function") {
       if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
@@ -14404,6 +14758,10 @@
       else if (a === "place") surPlace();
       else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
+      else if (a === "survol") { ev.preventDefault(); lancerSurvol(); }
+      else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
+      else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
+      else if (a === "survolArret") { ev.preventDefault(); _arreterSurvol("bouton"); }
       // Entrée / Espace sur un bouton qui agit au pointerdown (bascules de la tuile, − / +, passages) : le navigateur
       // n'envoie qu'un click. 🩸 Un toucher envoie pointerdown PUIS click : ce click-là est ignoré (même bouton,
       // pointerdown récent), sinon la bascule jouerait deux fois.
@@ -14424,7 +14782,7 @@
         a === "ficheVoir" || a === "outil" || a === "planSol" || a === "recherche" || a === "place" ||
         a === "guidAction" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
-        a === "favori" ||
+        a === "favori" || a === "survol" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
         a === "outilsPlier" || a === "tracker") return;
       // Au doigt, + / − et inclinaison attendent le click : un doigt de pincement posé dessus n'agit pas (_brancher,
       // geste de la scène).
@@ -14438,6 +14796,11 @@
     });
     on(window, "pointerup", relacher);
     on(window, "pointercancel", relacher);
+    // Survol : un toucher sur la scène ou dans la zone du joystick l'arrête (le geste continue : regard, joystick).
+    on(e.ov, "pointerdown", function (ev) {
+      if (!e.survol || (ev.target !== e.cv && !(e.stickZone && e.stickZone.contains(ev.target)))) return;
+      _arreterSurvol("toucher");
+    }, true);
     // Toucher ailleurs que dans la tuile ou sur ⚙️ : la tuile se ferme (le toucher garde son effet).
     on(e.ov, "pointerdown", function (ev) {
       const t = e.tuileReglages;
@@ -14748,6 +15111,7 @@
         if (e.tuileReglages && !e.tuileReglages.hidden) { _basculerReglages(false); return; }
         if (e.reglageHauteur && !e.reglageHauteur.hidden) { _basculerReglageHauteur(); return; }
         if (_dessinActif()) { _desarmerDessin(); return; }
+        if (_arreterSurvol("echap")) return;
         if (_fermerFiche()) return;
         fermer();
         return;
@@ -14808,6 +15172,7 @@
     on(e.cv, "webglcontextlost", function (ev) {
       ev.preventDefault();
       console.warn("[Vue3D] contexte WebGL perdu : attente de la reprise");
+      _arreterSurvol("contexte");
       e.perdu = true;
       e.msPerdu = 0;
       relacher();
@@ -15303,6 +15668,7 @@
     const e = _e;
     if (!e) return;
     _derniereFermeture = raison || "utilisateur";
+    e.survol = null;
     if (e.greffe) _degreffer(_derniereFermeture === "utilisateur" ? "fermeture" : _derniereFermeture);
     if (e.raf) cancelAnimationFrame(e.raf);
     clearInterval(e.minuterie);
@@ -15599,6 +15965,7 @@
       boutonRendu: _texteIco(e.boutonRendu),
       bandeau: Object.assign({ affiche: !!e.bandeau && !e.bandeau.hidden }, e.bandeauEtat),
       chevrons: e.nChevrons, chevronsVisibles: !!e.chevrons && !!e.chevrons.parent,
+      survol: _etatSurvol(),
       recalcul: { enCours: e.recalcul.enCours, n: e.recalcul.n, echecs: e.recalcul.echecs, ms: e.recalcul.ms,
         raison: e.recalcul.raison, ecartM: e.ecartLibre === null || e.ecartLibre === undefined ? null :
           (Number.isFinite(e.ecartLibre) ? +e.ecartLibre.toFixed(2) : -1) },
@@ -16110,6 +16477,9 @@
     greffer: greffer,
     viser: viser,
     allerA: allerA,
+    // Survol de l'itinéraire : lancer() → true s'il part ; pause([oui]) ; vitesse(1 | 2 | 4) ; arreter().
+    survol: { lancer: lancerSurvol, pause: pauseSurvol, vitesse: vitesseSurvol,
+      arreter: function () { return _arreterSurvol("api"); } },
     // Niveau de la scène : undefined vue fermée, null plan à un niveau. Lu par 📏 et ⛏️ (groupe 📐) : la mesure
     // compte le niveau de la vue, pas forcément le niveau actif de la carte (passage 🪜, suivi).
     niveauVue: function () { return _e ? _e.niveau : undefined; },
