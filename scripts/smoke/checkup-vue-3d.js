@@ -39,11 +39,15 @@
 // ⛏️ grisé si multi-niveau ; Échap : tuile puis vue ; panneau de POI sombre en thème clair, borné de près ;
 // rendu en pause. Boucle au repos (KTA_V3D_SEUL=repos) : immobile, ni tuiles ni 🪜 revus ; chaque source qui doit
 // refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition).
-// Survol de l'itinéraire (KTA_V3D_SEUL=survol) : icône de la rangée du haut (entre 🔍 et ⚙️, absente sous une greffe,
-// rangée du téléphone sur une ligne), survol complet sur 2 niveaux, vitesses, pause, arrêts,
+// Survol de l'itinéraire (KTA_V3D_SEUL=survol) : icône Tracker de la rangée du haut à hauteur d'yeux (entre 🔍 et ⚙️,
+// absente sous une greffe, rangée du téléphone sur une ligne), survol lancé par la tuile de son menu (grisée sans
+// itinéraire), survol complet sur 2 niveaux, vitesses, pause, arrêts,
 // consignes du guidage et danger aux étapes, tuiles à portée. Survol vu d'en haut en vue d'édition
-// (KTA_V3D_SEUL=survolEdition) : icône et tuile du menu Tracker sans fermer la vue, flèche suivie par la caméra, zoom
+// (KTA_V3D_SEUL=survolEdition) : ni clap ni Tracker en haut, tuile du menu Tracker de la colonne sans fermer la vue,
+// flèche suivie par la caméra, zoom
 // et inclinaison gardés, niveau suivi, toucher = pause, « Reprendre » recentre, arrêts, place jamais publiée.
+// « Ma position » du menu Tracker (KTA_V3D_SEUL=maposition) : la vue reste ouverte et revient au tracker, à hauteur
+// d'yeux (place, niveau, cap) comme en vue d'édition (zoom et inclinaison gardés) ; sans position : message.
 // Homogène à la 2D (PC, téléphone, paysage) : boutons du haut à la taille du ≡ de la barre 2D (± 1 px), mêmes
 // icônes (☰ 🚨 ⚙️ ❓), cibles ≥ 44 px, pastille de mode ; interrupteurs de la tuile à Entrée et Espace, focus visible.
 // Interrupteur 🪧 Guidage (§ 22) : bandeau et chevrons masqués, ruban gardé, urgence affichée, retenu ; coché, il
@@ -245,9 +249,13 @@ async function homogene(page, nom) {
     const ecarts = tailles.filter(function (t) {
       return Math.abs(t.w - barre.width) > 1 || Math.abs(t.h - barre.width) > 1;
     });
+    // Rangée serrée (css/vue3d.css > .kta-v3d-haut-serre, décision produit : une ligne plutôt que deux) : les zones
+    // de toucher de deux voisins se recouvrent de 4 px ; chacune garde 40 px à elle en largeur, 44 px en hauteur.
+    const rangeeSerree = q("#kta-vue3d .kta-v3d-haut").classList.contains("kta-v3d-haut-serre");
     const sonder = function (b) {
       const rb = b.getBoundingClientRect(), cx = rb.left + rb.width / 2, cy = rb.top + rb.height / 2;
-      return [[21, 0], [-21, 0], [0, 21], [0, -21]].every(function (d) {
+      const dx = rangeeSerree && b.parentNode.classList.contains("kta-v3d-haut") ? 17 : 21;
+      return [[dx, 0], [-dx, 0], [0, 21], [0, -21]].every(function (d) {
         const el = document.elementFromPoint(cx + d[0], cy + d[1]);
         return !!el && (el === b || b.contains(el));
       });
@@ -8459,18 +8467,18 @@ async function sectionColonneEdition(nav) {
       const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
       const out = {};
       // 🧭 : le menu Tracker de la carte, par-dessus la vue.
-      q('[data-v3d="tracker"]').click();
+      q('.kta-v3d-outils [data-v3d="tracker"]').click();
       for (let i = 0; i < 20 && !document.querySelector(".kta-tracker-modal-overlay"); i++) await pause(50);
       const ov = document.querySelector(".kta-tracker-modal-overlay");
       const boite = ov && ov.querySelector(".kta-tracker-modal-box").getBoundingClientRect();
       const dessus = boite && document.elementFromPoint(boite.left + boite.width / 2, boite.top + boite.height / 2);
       const carte = ov ? Array.prototype.map.call(ov.querySelectorAll(".kta-tracker-modal-tile[data-carte]"),
         function (t) { return t.querySelector(".kta-tracker-modal-tile-label").textContent; }) : [];
-      const maPos = window.I18n.t("ui.subaction.maPosition");
+      const maPos = window.I18n.t("ui.subaction.maPosition"), recal = window.I18n.t("ui.subaction.recalage");
       out.menu = { ouvert: !!ov, dessus: !!dessus && !!dessus.closest(".kta-tracker-modal-overlay"),
-        carte: carte.length, maPos: carte.indexOf(maPos) >= 0 };
+        carte: carte.length, maPos: carte.indexOf(maPos) >= 0, recalage: carte.indexOf(recal) >= 0 };
       const tuile = ov && Array.prototype.filter.call(ov.querySelectorAll(".kta-tracker-modal-tile[data-carte]"),
-        function (t) { return t.querySelector(".kta-tracker-modal-tile-label").textContent === maPos; })[0];
+        function (t) { return t.querySelector(".kta-tracker-modal-tile-label").textContent === recal; })[0];
       if (tuile) tuile.click();
       for (let i = 0; i < 40 && K.etat().ouvert !== false; i++) await pause(50);
       out.apres = { vue3d: K.etat().ouvert, menu: !!document.querySelector(".kta-tracker-modal-overlay") };
@@ -8486,12 +8494,12 @@ async function sectionColonneEdition(nav) {
     verifier(!!r.fiche && r.fiche.droite <= r.fiche.colonne - 4 && r.fiche.gauche >= 0 && r.fiche.fermer && r.fiche.bord,
       "colonne d'édition : la fiche d'un POI s'ouvre à gauche de la colonne, ✕ et bord droit atteignables",
       { fiche: r.fiche, panneau: r.panneau });
-    // Tuiles de carte : 🧭 boussole, 🗺️ plan orienté, 📍 recalage, 🎯 ma position, ⛑️ perdu (🎬 Replay et 🔥 Heatmap :
-    // fonctionnalités optionnelles, éteintes ici).
-    verifier(r.menu.ouvert && r.menu.dessus && r.menu.carte === 5 && r.menu.maPos && r.apres.vue3d === false &&
-      !r.apres.menu,
-      "colonne d'édition : 🧭 ouvre le menu Tracker par-dessus la vue (5 tuiles de carte marquées) ; 🎯 Ma position " +
-      "ferme la 3D", r);
+    // Tuiles de carte : 🧭 boussole, 🗺️ plan orienté, 📍 recalage, ⛑️ perdu (🎬 Replay et 🔥 Heatmap : fonctionnalités
+    // optionnelles, éteintes ici). 🎯 Ma position n'en est pas une : elle agit dans la vue (§ ma position).
+    verifier(r.menu.ouvert && r.menu.dessus && r.menu.carte === 4 && !r.menu.maPos && r.menu.recalage &&
+      r.apres.vue3d === false && !r.apres.menu,
+      "colonne d'édition : 🧭 ouvre le menu Tracker par-dessus la vue (4 tuiles de carte marquées, pas 🎯 Ma " +
+      "position) ; 📍 Recalage ferme la 3D", r);
     verifier(erreurs.length === 0, "colonne d'édition : aucune erreur de page", erreurs.slice(0, 3));
   } finally {
     await ctx.close();
@@ -12822,10 +12830,11 @@ async function sectionRecherche3D(nav) {
     const b1 = await rangee();
     verifier(!!b1.recherche && !b1.colonne && !b1.sol && b1.outils === 0 && b1.texte === "" && b1.svg === "search" && b1.aria === b1.cle &&
       b1.titre === b1.cle && b1.cle !== "vue3d.recherche" && b1.etat.haut && b1.etat.preneur &&
-      !!b1.reglages && b1.recherche.d <= b1.reglages.x && b1.reglages.x - b1.recherche.d <= 12 &&
+      !!b1.reglages && b1.recherche.d <= b1.reglages.x &&
+      b1.reglages.x - b1.recherche.d <= b1.reglages.w + 2 * 12 &&
       b1.recherche.y === b1.reglages.y && b1.recherche.w === b1.reglages.w && b1.recherche.h === b1.reglages.h,
-    nom + "hauteur d'yeux : 🔍 dans la rangée du haut, juste à gauche de ⚙️, même gabarit ; colonne, 🗺️ et outils " +
-      "cachés ; libellé du dictionnaire", b1);
+    nom + "hauteur d'yeux : 🔍 dans la rangée du haut, à gauche de ⚙️ (l'icône Tracker seule entre les deux), même " +
+      "gabarit ; colonne, 🗺️ et outils cachés ; libellé du dictionnaire", b1);
     for (const vp of [{ width: 390, height: 844 }, { width: 852, height: 393 }]) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(300);
@@ -12850,7 +12859,7 @@ async function sectionRecherche3D(nav) {
           bas: Math.round(b.bottom), d: Math.round(b.right) };
       };
       const sol = document.querySelector('#kta-vue3d [data-v3d="planSol"]');
-      const trk = document.querySelector('#kta-vue3d [data-v3d="tracker"]');
+      const trk = document.querySelector('#kta-vue3d .kta-v3d-outils [data-v3d="tracker"]');
       const rangee = document.querySelector("#kta-vue3d .kta-v3d-haut").getBoundingClientRect();
       return { recherche: r('.kta-v3d-outils [data-v3d="recherche"]'), sol: r('[data-v3d="planSol"]'),
         haut: r('.kta-v3d-haut [data-v3d="recherche"]'), reglages: r('[data-v3d="reglages"]'),
@@ -18369,10 +18378,12 @@ function releveSurvolFictif() {
         return [Math.round(q.width), Math.round(q.height), x.getAttribute("aria-label") || ""];
       }) };
   };
-  // Rangée du haut : boutons montrés de gauche à droite (data-v3d, « aide » pour ❓), icône « Survoler » (taille,
-  // nom, icône, enfoncée), nombre de lignes, débordement à gauche et chevauchement de la pastille de mode.
+  // Rangée du haut : boutons montrés de gauche à droite (data-v3d, « aide » pour ❓), icône Tracker (taille, nom,
+  // icône, celle du bouton de la carte), clap du survol (plus aucun), nombre de lignes, débordement à gauche et
+  // chevauchement de la pastille de mode.
   S.haut = function () {
-    const h = document.querySelector("#kta-vue3d .kta-v3d-haut"), b = h.querySelector('[data-v3d="survol"]');
+    const h = document.querySelector("#kta-vue3d .kta-v3d-haut"), b = h.querySelector('[data-v3d="tracker"]');
+    const carte = window._groupes.tracker.btnPrincipal;
     const vus = Array.prototype.filter.call(h.children, function (x) { return !x.hidden && x.offsetWidth > 0; })
       .map(function (x) { return { nom: x.dataset.v3d || "aide", r: x.getBoundingClientRect() }; })
       .sort(function (p, q) { return p.r.left - q.r.left; });
@@ -18381,8 +18392,9 @@ function releveSurvolFictif() {
     return { ordre: vus.map(function (v) { return v.nom; }).join(), cache: b.hidden,
       taille: [Math.round(rb.width), Math.round(rb.height)],
       voisin: [Math.round(voisin.width), Math.round(voisin.height)], nom: b.getAttribute("aria-label"),
-      titre: b.title, icone: !!b.querySelector("svg.kta-ico-clapperboard"), enfonce: b.getAttribute("aria-pressed"),
-      grisee: b.classList.contains("kta-v3d-inactif") && b.getAttribute("aria-disabled") === "true",
+      titre: b.title, icone: !!b.querySelector("svg.kta-ico-navigation"),
+      commeCarte: !!carte.querySelector("svg.kta-ico-navigation") && b.title === carte.title,
+      clap: !!h.querySelector('[data-v3d="survol"], svg.kta-ico-clapperboard'),
       lignes: new Set(vus.map(function (v) { return Math.round(v.r.top); })).size,
       gauche: vus.length ? Math.round(vus[0].r.left) : null, pastille: Math.round(ind.right),
       droite: vus.length ? Math.round(window.innerWidth - vus[vus.length - 1].r.right) : null,
@@ -18397,10 +18409,49 @@ function releveSurvolFictif() {
   };
 }
 
+// Boutons du menu Tracker de la vue : rangée du haut (hauteur d'yeux) et colonne d'outils (vue d'édition).
+const TRACKER_HAUT = '#kta-vue3d .kta-v3d-haut [data-v3d="tracker"]';
+const TRACKER_COLONNE = '#kta-vue3d .kta-v3d-outils [data-v3d="tracker"]';
+
+// Menu Tracker ouvert sur la vue par son bouton `sel` (vrai clic), tuile nommée par la clé i18n `cle` relevée puis
+// cliquée (vrai clic) ; `sansClic` : menu refermé sans la toucher.
+async function tuileTracker(page, sel, cle, sansClic) {
+  await page.click(sel);
+  await page.waitForSelector(".kta-tracker-modal-overlay", { timeout: 5000 });
+  const libelle = await page.evaluate(function (k) { return window.I18n.t(k); }, cle);
+  const r = await page.evaluate(function (lib) {
+    const ov = document.querySelector(".kta-tracker-modal-overlay");
+    const b = ov.querySelector(".kta-tracker-modal-box").getBoundingClientRect();
+    const d = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    const tuiles = Array.prototype.slice.call(ov.querySelectorAll(".kta-tracker-modal-tile"));
+    const t = tuiles.filter(function (x) {
+      return x.querySelector(".kta-tracker-modal-tile-label").textContent.indexOf(lib) === 0;
+    })[0];
+    const a = t && t.querySelector(".kta-tracker-modal-tile-aide");
+    return { dessus: !!d && !!d.closest(".kta-tracker-modal-overlay"), tuiles: tuiles.length, vue: !!t,
+      vue3d: window.KtaVue3D.etat().ouvert !== false,
+      carte: t ? t.getAttribute("data-carte") : null, active: !!t && t.classList.contains("kta-actif"),
+      grisee: !!t && t.classList.contains("kta-inactif") && t.getAttribute("aria-disabled") === "true",
+      raison: a ? a.textContent : "", orange: !!a && a.classList.contains("kta-tx-warn") };
+  }, libelle);
+  if (sansClic || !r.vue) await page.evaluate(function () { window._fermerTrackerModal(); });
+  else {
+    // Clic à la souris, au centre de la tuile : une tuile grisée (aria-disabled) reste touchable, elle dit pourquoi.
+    const t = page.locator(".kta-tracker-modal-tile", { hasText: libelle });
+    await t.scrollIntoViewIfNeeded();
+    const q = await t.boundingBox();
+    await page.mouse.click(q.x + q.width / 2, q.y + q.height / 2);
+  }
+  await page.waitForTimeout(150);
+  r.menu = await page.evaluate(function () { return !!document.querySelector(".kta-tracker-modal-overlay"); });
+  return r;
+}
+
 // ── Survol de l'itinéraire (KTA_V3D_SEUL=survol ; vue3d.js > lancerSurvol, _majSurvol, _majBarreSurvol) : relevé
 // FICTIF en mémoire, 2 niveaux — galerie du niveau 0 avec un croisement et un POI danger, virage, galerie inclinée
-// vers le −1, virage, puits (POI jonction) qui remonte au 0, arrivée. « Survoler » absent sans itinéraire, présent avec
-// (en vue d'édition aussi : § survolEdition) ; survol complet au vrai clic, relevé image par image (abscisse jamais
+// vers le −1, virage, puits (POI jonction) qui remonte au 0, arrivée. Icône Tracker dans la rangée du haut (plus de
+// clap), tuile « Survoler » de son menu grisée sans itinéraire, lançable avec
+// (en vue d'édition : § survolEdition) ; survol complet au vrai clic, relevé image par image (abscisse jamais
 // en recul, niveaux 0 → −1 → 0, pente suivie, tuiles à portée, vitesse tenue dans la fenêtre de chaque étape, consigne du guidage lue
 // au bandeau au moins 2 s, danger en tête, place jamais publiée à l'équipe) ; ×1 / ×2 / ×4 / ×8 mesurées ; pause
 // (boucle au repos) et reprise ; arrêt au toucher (place gardée, aucune fiche), reprise depuis la place ; arrêt au
@@ -18420,10 +18471,8 @@ async function sectionSurvol(nav) {
   const proche = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= tol; };
   const zero = function (q) { return !!q && q.manquantes === 0 && q.hors === 0; };
   const etatSurvol = function () { return page.evaluate(function () { return window.KtaVue3D.etat().survol; }); };
-  const lancer = async function () {
-    await page.click('#kta-vue3d [data-v3d="survol"]');
-    await page.waitForTimeout(150);
-  };
+  // Survol lancé comme l'utilisateur : icône Tracker de la rangée du haut, puis la tuile « Survoler l'itinéraire ».
+  const lancer = async function () { return tuileTracker(page, TRACKER_HAUT, "ui.subaction.survol"); };
   try {
     await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
     await attendre(page, function () {
@@ -18520,26 +18569,48 @@ async function sectionSurvol(nav) {
       S.pub.appels.length = 0;
       K.basculerVue();
       await S.pause(500);
-      const edition = { etat: K.etat().survol.dispo, vue: K.etat().vue };
+      const edition = { etat: K.etat().survol.dispo, vue: K.etat().vue, haut: S.haut() };
       K.basculerVue();
       await S.pause(500);
       return { sans: sans, avec: avec, edition: edition, retour: K.etat().survol.dispo, consignes: S.consignes(),
-        lancer: window.I18n.t("vue3d.survol.lancer"), danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }),
+        hautRetour: S.haut(), tracker: window.I18n.t("ui.group.tracker"),
+        danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }),
         fin: window.I18n.t("vue3d.survol.fin"), reprendre: window.I18n.t("vue3d.survol.reprendre"),
         sansIti: window.I18n.t("survol2d.sansItineraire") };
     });
-    verifier(A.sans.etat.dispo === false && A.sans.barre.cache && !A.sans.haut.cache && A.sans.haut.grisee &&
-      A.sans.haut.titre === A.sansIti && A.sans.etat.boutons.length === 0,
-      nom + "sans itinéraire : icône « Survoler » montrée grisée (son titre dit pourquoi), pas de barre", A.sans);
-    verifier(A.avec.etat.dispo && !A.avec.haut.cache && A.avec.barre.cache && A.avec.etat.boutons.join() === "survol" &&
-      A.avec.haut.nom === A.lancer && !!A.avec.haut.titre && A.avec.haut.icone && !A.avec.etat.actif,
-    nom + "itinéraire calculé (" + A.avec.points + " points) : bouton « " + A.lancer + " » montré", A.avec);
-    verifier(A.avec.haut.ordre.indexOf("recherche,survol,reglages") >= 0 && A.avec.haut.lignes === 1 &&
-      A.avec.haut.taille.join() === A.avec.haut.voisin.join() && A.avec.haut.enfonce === "false",
-    nom + "icône dans la rangée du haut, entre 🔍 et ⚙️ (" + A.avec.haut.ordre + "), au gabarit de ses voisins (" +
-      A.avec.haut.taille.join(" × ") + " px)", A.avec.haut);
-    verifier(A.edition.vue === "plongee" && A.edition.etat === true && A.retour === true,
-      nom + "vue d'édition : bouton montré aussi (survol vu d'en haut, § survolEdition)", A.edition);
+    verifier(A.sans.etat.dispo === false && A.sans.etat.montre && A.sans.barre.cache && !A.sans.haut.cache &&
+      !A.sans.haut.clap && A.sans.etat.boutons.length === 0,
+      nom + "sans itinéraire : icône Tracker montrée, plus de clap, survol indisponible, pas de barre", A.sans);
+    verifier(A.avec.etat.dispo && !A.avec.haut.cache && A.avec.barre.cache && A.avec.etat.boutons.length === 0 &&
+      A.avec.haut.nom === A.tracker && A.avec.haut.titre === A.tracker && A.avec.haut.icone &&
+      A.avec.haut.commeCarte && !A.avec.haut.clap && !A.avec.etat.actif,
+    nom + "itinéraire calculé (" + A.avec.points + " points) : icône « " + A.tracker + " » (celle de la carte, même " +
+      "nom), pas de clap, survol disponible", A.avec);
+    verifier(A.avec.haut.ordre.indexOf("recherche,tracker,reglages") >= 0 && A.avec.haut.lignes === 1 &&
+      A.avec.haut.taille.join() === A.avec.haut.voisin.join(),
+    nom + "icône Tracker dans la rangée du haut, entre 🔍 et ⚙️ (" + A.avec.haut.ordre + "), au gabarit de ses " +
+      "voisins (" + A.avec.haut.taille.join(" × ") + " px)", A.avec.haut);
+    verifier(A.edition.vue === "plongee" && A.edition.etat === true && A.retour === true && A.edition.haut.cache &&
+      !A.edition.haut.clap && A.edition.haut.ordre.indexOf("tracker") < 0 && !A.hautRetour.cache,
+      nom + "vue d'édition : ni clap ni Tracker dans la rangée du haut (" + A.edition.haut.ordre + "), survol " +
+      "disponible (§ survolEdition) ; retour à hauteur d'yeux : icône Tracker rendue", A.edition);
+    // Sans itinéraire : la tuile du menu Tracker est grisée, la raison en orange dessous ; la toucher la redit.
+    await page.evaluate(async function () { window.__sv.effacer(); await window.__sv.pause(500); });
+    const ts0 = await tuileTracker(page, TRACKER_HAUT, "ui.subaction.survol", true);
+    const ts1 = await tuileTracker(page, TRACKER_HAUT, "ui.subaction.survol");
+    const ts2 = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, pile = document.getElementById("kta-toasts");
+      const r = { actif: K.etat().survol.actif, ouvert: K.etat().ouvert !== false, toast: pile ? pile.textContent : "" };
+      await S.activer();
+      await S.pause(600);
+      return r;
+    });
+    verifier(ts0.dessus && ts0.vue3d && ts0.tuiles >= 8 && ts0.vue && ts0.grisee && ts0.raison === A.sansIti &&
+      ts0.orange && ts0.carte === null && !ts0.menu,
+      nom + "icône Tracker touchée : menu Tracker complet par-dessus la vue (" + ts0.tuiles + " tuiles) ; sans " +
+      "itinéraire, tuile « Survoler » grisée, « " + A.sansIti + " » en orange", ts0);
+    verifier(!ts1.menu && !ts2.actif && ts2.ouvert && ts2.toast.indexOf(A.sansIti) >= 0,
+      nom + "tuile grisée touchée : rien ne part, la vue reste, le toast dit pourquoi", { tuile: ts1, apres: ts2 });
     const attendues = A.consignes.filter(function (c) { return c.type !== "toutDroit"; });
     verifier(attendues.map(function (c) { return c.type; }).join() === "virage,niveau,virage,niveau,arrivee" &&
       A.consignes.some(function (c) { return c.type === "toutDroit"; }),
@@ -18547,19 +18618,21 @@ async function sectionSurvol(nav) {
     if (CAPTURES) await capture(page, "survol-0-bouton");
 
     // 1. Survol complet au vrai clic, en ×8, passages animés (fondu, descente).
-    await lancer();
+    const tl0 = await lancer();
+    verifier(tl0.dessus && tl0.vue && !tl0.grisee && tl0.raison === "" && !tl0.active && tl0.carte === null && !tl0.menu,
+      nom + "itinéraire calculé : tuile « Survoler » du menu Tracker active (ni grisée ni marquée carte)", tl0);
     const dep = await page.evaluate(function () {
       const K = window.KtaVue3D, s = K.etat();
       return { survol: s.survol, mode: s.mode, pos: window.__sv.rel(s.pos), tangage: s.camera && s.camera.tangage };
     });
     verifier(dep.survol.actif && dep.survol.departM === 0 && dep.mode === "libre" &&
       dep.survol.boutons.join() === "survolPause,survolVitesse1*,survolVitesse2,survolVitesse4,survolVitesse8,survolArret",
-    nom + "clic sur « Survoler » : survol lancé du départ, pause · ×1 ×2 ×4 ×8 · ■ montrés", dep);
+    nom + "tuile « Survoler » touchée : survol de la vue lancé du départ, pause · ×1 ×2 ×4 ×8 · ■ montrés", dep);
     const hv = await page.evaluate(function () { return [window.__sv.haut(), window.__sv.barre()]; });
-    verifier(hv[0].enfonce === "true" && !hv[0].cache && hv[0].ordre.indexOf("recherche,survol,reglages") >= 0 &&
+    verifier(!hv[0].cache && !hv[0].clap && hv[0].ordre.indexOf("recherche,tracker,reglages") >= 0 &&
       !hv[1].cache && hv[1].droite >= 8 && hv[1].bas >= 8 && !hv[1].surPave &&
       hv[1].cibles.length === 6 && hv[1].cibles.every(function (c) { return c[0] === c[1] && c[1] >= 30 && c[2]; }),
-    nom + "pendant le survol : icône enfoncée, commandes en bas à droite hors du pavé, carrées, nommées", hv);
+    nom + "pendant le survol : icône Tracker gardée, commandes en bas à droite hors du pavé, carrées, nommées", hv);
     await page.click('#kta-vue3d [data-v3d="survolVitesse"][data-fois="8"]');
     const V = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv;
@@ -18567,7 +18640,8 @@ async function sectionSurvol(nav) {
       await S.pause(300);
       const s = K.etat(), pile = document.getElementById("kta-toasts");
       return { rel: r, fin: s.survol.fin, actif: s.survol.actif, pos: S.rel(s.pos), niveau: s.niveau, mode: s.mode,
-        vue: s.vue, ecart: await S.pose(), boutons: K.etat().survol.boutons, toast: pile ? pile.textContent : "",
+        vue: s.vue, ecart: await S.pose(), boutons: K.etat().survol.boutons, dispo: K.etat().survol.dispo,
+        toast: pile ? pile.textContent : "",
         bandeau: K.etat().bandeau, franchies: s.pente.franchies, pub: { avant: S.pub.avant,
           appels: S.pub.appels.slice() } };
     });
@@ -18623,8 +18697,9 @@ async function sectionSurvol(nav) {
       (R.sous[kd] || []).some(function (x) { return !!x; }),
     nom + "POI danger près du trajet : « " + A.danger + " » en tête du bandeau (liseré d'alerte), consigne dessous",
     { textes: R.textes[kd], sous: R.sous[kd], alerte: R.alertes[kd] });
-    verifier(V.boutons.join() === "survol" && V.toast.indexOf(A.fin) >= 0,
-      nom + "fin : bouton « Survoler » rendu, toast « " + A.fin + " »", { boutons: V.boutons, toast: V.toast });
+    verifier(V.boutons.length === 0 && V.dispo && V.toast.indexOf(A.fin) >= 0,
+      nom + "fin : commandes retirées, survol de nouveau disponible, toast « " + A.fin + " »",
+      { boutons: V.boutons, toast: V.toast });
 
     // 2. Vitesses ×1 / ×2 / ×4 / ×8 (passages sans geste pour la suite) ; relancé de l'arrivée = du départ.
     await page.evaluate(function () { window.KtaVue3D.gesteAnime(false); });
@@ -18690,10 +18765,10 @@ async function sectionSurvol(nav) {
       const p = window.ItiGuidage.pointA(window.ItiGuidage.construire(S.iti()), s.survol.fin.sM * S.sc);
       return { actif: s.survol.actif, fin: s.survol.fin.raison, sM: s.survol.fin.sM, mode: s.mode, fiche: s.fiche,
         ecartPlace: +(Math.hypot(s.pos.x - p.x, s.pos.y - p.y) / S.sc).toFixed(3), boutons: s.survol.boutons.join(),
-        aBouge: s.aBouge };
+        dispo: s.survol.dispo, aBouge: s.aBouge };
     });
     verifier(!to.actif && to.fin === "toucher" && to.sM >= avantToucher && to.ecartPlace < 0.01 && to.mode === "libre" &&
-      to.fiche === null && to.boutons === "survol",
+      to.fiche === null && to.boutons === "" && to.dispo,
     nom + "toucher la scène : survol arrêté, main rendue là où l'on est (" + to.sM + " m), aucune fiche ouverte", to);
     await lancer();
     const rp = await etatSurvol();
@@ -18723,7 +18798,8 @@ async function sectionSurvol(nav) {
     await page.click('#kta-vue3d [data-v3d="survolArret"]');
     await page.waitForTimeout(150);
     const bt = await etatSurvol();
-    verifier(!bt.actif && bt.fin.raison === "bouton" && bt.boutons.join() === "survol", nom + "■ : survol arrêté", bt.fin);
+    verifier(!bt.actif && bt.fin.raison === "bouton" && bt.boutons.length === 0 && bt.dispo,
+      nom + "■ : survol arrêté", bt.fin);
     await lancer();
     const ed = await page.evaluate(async function () {
       const K = window.KtaVue3D;
@@ -18824,13 +18900,14 @@ async function sectionSurvol(nav) {
     verifier(uc.fenetre.lance && uc.fenetre.actif && uc.fenetre.pause,
       nom + "fenêtre ordinaire par-dessus la vue : survol en pause, pas arrêté", uc.fenetre);
 
-    // 6 ter. Greffe (un jeu en cours : KtaVue3D.greffer) : icône retirée, « Survoler » refusé ; posée en plein
-    // survol, elle l'arrête ; retirée, l'icône revient. L'icône enfoncée arrête le survol.
+    // 6 ter. Greffe (un jeu en cours : KtaVue3D.greffer) : tuile « Survoler » retirée, survol refusé ; posée en plein
+    // survol, elle l'arrête ; retirée, le survol revient. La tuile du menu Tracker arrête le survol en cours.
     const gf = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, r = {};
       let deg = K.greffer({ nom: "v3d-survol-jeu", scene: function () {} });
       await S.pause(500);
-      r.pose = !!deg; r.dispo = K.etat().survol.dispo; r.ordre = S.haut().ordre; r.refuse = K.survol.lancer() === false;
+      r.pose = !!deg; r.dispo = K.etat().survol.dispo; r.montre = K.etat().survol.montre; r.ordre = S.haut().ordre;
+      r.proposee = K.survol.proposee(); r.refuse = K.survol.lancer() === false;
       deg();
       await S.pause(500);
       r.retour = K.etat().survol.dispo;
@@ -18845,16 +18922,17 @@ async function sectionSurvol(nav) {
       r.retour2 = K.etat().survol.dispo;
       return r;
     });
-    verifier(gf.pose && gf.dispo === false && gf.ordre.indexOf("survol") < 0 && gf.refuse && gf.retour === true,
-      nom + "jeu en cours (greffe) : icône « Survoler » absente, survol refusé ; greffe retirée : icône rendue", gf);
+    verifier(gf.pose && gf.dispo === false && gf.montre === false && gf.proposee === false && gf.refuse &&
+      gf.retour === true,
+      nom + "jeu en cours (greffe) : tuile « Survoler » retirée, survol refusé ; greffe retirée : survol rendu", gf);
     verifier(gf.lance && gf.actif === false && gf.fin === "greffe" && gf.dispoVol === false && gf.barre && gf.retour2,
-      nom + "jeu lancé en plein survol : survol coupé, icône et commandes retirées", gf);
+      nom + "jeu lancé en plein survol : survol coupé, commandes retirées", gf);
     await lancer();
-    await page.click('#kta-vue3d .kta-v3d-haut [data-v3d="survol"]');
-    await page.waitForTimeout(150);
+    const ih0 = await tuileTracker(page, TRACKER_HAUT, "ui.subaction.survol");
     const ih = await etatSurvol();
-    verifier(!ih.actif && ih.fin.raison === "bouton" && ih.dispo && !ih.enfonce,
-      nom + "icône enfoncée touchée pendant le survol : survol arrêté", { fin: ih.fin.raison, enfonce: ih.enfonce });
+    verifier(ih0.vue && ih0.active && !ih.actif && ih.fin.raison === "api" && ih.dispo && ih.boutons.length === 0,
+      nom + "pendant le survol : la tuile du menu Tracker est marquée active et l'arrête (■ de la barre aussi)",
+      { tuile: ih0, fin: ih.fin.raison });
 
     // 7. 🪧 Guidage décoché : pas de bandeau au repos, bandeau montré pendant le survol, retiré après.
     const gu = await page.evaluate(async function () {
@@ -18887,7 +18965,7 @@ async function sectionSurvol(nav) {
       await window.__sv.pause(500);
     });
 
-    // 7 bis. Téléphone (393 × 852, joystick) : la rangée du haut tient sur une ligne avec l'icône, rien ne déborde ni
+    // 7 bis. Téléphone (393 × 852, joystick) : la rangée du haut tient sur une ligne avec l'icône Tracker, rien ne déborde ni
     // ne touche la pastille de mode ; pendant le survol, les commandes du bas tiennent dans l'écran.
     await page.setViewportSize({ width: 393, height: 852 });
     await page.waitForTimeout(500);
@@ -18903,10 +18981,11 @@ async function sectionSurvol(nav) {
     if (CAPTURES) await capture(page, "survol-tel-rangee-du-haut");
     await page.evaluate(function () { window.KtaVue3D.survol.arreter(); });
     const tient = function (h) {
-      return h.lignes === 1 && h.gauche >= h.pastille && h.droite >= 8 && h.ordre.indexOf("recherche,survol,reglages") >= 0;
+      return h.lignes === 1 && h.gauche >= h.pastille && h.droite >= 8 &&
+        h.ordre.indexOf("recherche,tracker,reglages") >= 0;
     };
     verifier(tient(tl.repos) && tient(tl.vol) && tl.barre.gauche >= 0 && tl.barre.droite >= 8,
-      nom + "téléphone 393 px : rangée du haut sur une ligne avec l'icône (" + tl.repos.ordre + "), à " +
+      nom + "téléphone 393 px : rangée du haut sur une ligne avec l'icône Tracker (" + tl.repos.ordre + "), à " +
       (tl.repos.gauche - tl.repos.pastille) + " px de la pastille, commandes du bas dans l'écran",
       { repos: tl.repos, vol: tl.vol, barre: tl.barre });
     await page.setViewportSize({ width: 1200, height: 800 });
@@ -18944,7 +19023,7 @@ async function sectionSurvol(nav) {
       return r;
     });
     verifier(it.lance && !it.actif && it.fin === "itineraire" && it.dispo === false && it.retour === true,
-      nom + "itinéraire effacé pendant le survol : arrêté, bouton retiré puis rendu au recalcul", it);
+      nom + "itinéraire effacé pendant le survol : arrêté, survol indisponible puis rendu au recalcul", it);
 
     // 10. Contexte WebGL perdu pendant le survol : coupé ; repris : un survol repart.
     const pe = await page.evaluate(async function () {
@@ -19030,7 +19109,7 @@ async function sectionSurvol(nav) {
 
 // ── Survol vu d'en haut, en vue d'édition (KTA_V3D_SEUL=survolEdition ; vue3d.js > lancerSurvol, _majSurvolHaut,
 // _poserSurvolHaut, _survolDoigtLeve ; interface.js > tuile « Survoler l'itinéraire ») : même réseau FICTIF que
-// § survol. Icône « Survoler » montrée en Édition ; lancé au vrai clic et depuis la tuile du menu Tracker sans fermer
+// § survol. Ni clap ni Tracker dans la rangée du haut en Édition ; lancé au vrai clic sur la tuile du menu Tracker de la colonne, sans fermer
 // la vue (à hauteur d'yeux aussi : le survol 3D) ; flèche qui avance sur le trajet, caméra qui la suit (écart au
 // centre de l'écran), zoom et inclinaison gardés (changés en vol : gardés aussi), place et tracker immobiles, place
 // jamais publiée ; ralenti aux étapes, niveaux 0 → −1 → 0 ; toucher et glisser = pause sans fiche, « Reprendre »
@@ -19050,11 +19129,9 @@ async function sectionSurvolEdition(nav) {
   const vue = function () { return page.evaluate(function () { return window.__sv.vue(); }); };
   const BARRE = "survolPause,survolVitesse1*,survolVitesse2,survolVitesse4,survolVitesse8,survolArret";
   // Menu Tracker ouvert par le 🧭 de la vue, tuile « Survoler l'itinéraire » relevée puis cliquée (vrai clic).
-  // `api` : par window.ouvrirMenuTracker (à hauteur d'yeux, la vue n'a pas de bouton 🧭 : il est dans la colonne
-  // d'édition).
-  const tuile = async function (api) {
-    if (api) await page.evaluate(function () { window.ouvrirMenuTracker(); });
-    else await page.click('#kta-vue3d [data-v3d="tracker"]');
+  // `yeux` : par l'icône Tracker de la rangée du haut (hauteur d'yeux) ; sinon par le 🧭 de la colonne d'édition.
+  const tuile = async function (yeux) {
+    await page.click(yeux ? TRACKER_HAUT : TRACKER_COLONNE);
     await page.waitForSelector(".kta-tracker-modal-overlay", { timeout: 5000 });
     await page.waitForTimeout(400);
     const libelle = await page.evaluate(function () { return window.I18n.t("ui.subaction.survol"); });
@@ -19103,8 +19180,8 @@ async function sectionSurvolEdition(nav) {
         return { vue: s.vue, ouvert: s.ouvert !== false, mode: s.mode, niveau: s.niveau, recul: s.portee.recul,
           incl: s.inclinaison, cap: s.cap, place: S.rel(s.pos), vise: s.camera.vise, fiche: s.fiche || null,
           actif: v.actif, haut: v.haut, pause: v.pause, raison: v.raisonPause, sM: v.sM, departM: v.departM,
-          ecart: v.ecartCentrePx, marqueur: v.marqueur, fin: v.fin, boutons: v.boutons.join(), titre: v.titre,
-          dispo: v.dispo, enfonce: v.enfonce, urgence: v.urgence,
+          ecart: v.ecartCentrePx, marqueur: v.marqueur, fin: v.fin, boutons: v.boutons.join(),
+          dispo: v.dispo, urgence: v.urgence,
           fleche: v.marqueur ? [+(v.marqueur.x - S.ox).toFixed(2), +(v.marqueur.z - S.oz).toFixed(2)] : null,
           tracker: JSON.stringify(window.getTrackingPosition()) };
       };
@@ -19166,25 +19243,30 @@ async function sectionSurvolEdition(nav) {
       S.pub.appels.length = 0;
       const t = function (k) { return window.I18n.t("vue3d.survol." + k); };
       return { sans: sans, avec: { vue: S.vue(), haut: S.haut(), barre: S.barre(), points: n }, pubAvant: S.pub.avant,
-        aide: t("lancerAideEdition"), aideYeux: t("lancerAide"), reprendre: t("reprendreEdition"),
+        reprendre: t("reprendreEdition"), sansIti: window.I18n.t("survol2d.sansItineraire"),
         arreter: t("arreterEdition"), fin: t("finEdition"),
         danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }), arrivee: [50, 95] };
     });
-    verifier(A.sans.vue.vue === "plongee" && !A.sans.haut.cache && A.sans.haut.grisee && !A.sans.vue.dispo,
-      nom + "sans itinéraire : icône « Survoler » grisée en Édition", A.sans.vue);
-    verifier(A.avec.vue.vue === "plongee" && A.avec.vue.dispo && !A.avec.haut.cache && A.avec.haut.icone &&
-      A.avec.haut.lignes === 1 && A.avec.haut.titre === A.aide && A.aide !== A.aideYeux && A.avec.barre.cache,
-    nom + "itinéraire calculé : icône clap montrée en Édition, son aide dit le survol vu d'en haut (" +
-      A.avec.haut.ordre + ")", A.avec);
+    verifier(A.sans.vue.vue === "plongee" && A.sans.haut.cache && !A.sans.haut.clap &&
+      A.sans.haut.ordre.indexOf("tracker") < 0 && !A.sans.vue.dispo,
+      nom + "sans itinéraire, en Édition : ni clap ni Tracker dans la rangée du haut (" + A.sans.haut.ordre +
+      "), survol indisponible", A.sans);
+    verifier(A.avec.vue.vue === "plongee" && A.avec.vue.dispo && A.avec.haut.cache && !A.avec.haut.clap &&
+      A.avec.haut.ordre.indexOf("tracker") < 0 && A.avec.haut.lignes === 1 && A.avec.barre.cache,
+    nom + "itinéraire calculé, en Édition : toujours ni clap ni Tracker en haut (" + A.avec.haut.ordre +
+      "), survol disponible", A.avec);
 
-    // 1. Lancement au vrai clic sur l'icône : la vue d'édition reste, la flèche est posée au départ.
-    await page.click('#kta-vue3d .kta-v3d-haut [data-v3d="survol"]');
-    await page.waitForTimeout(200);
+    // 1. Lancement au vrai clic sur la tuile du menu Tracker de la colonne : la vue d'édition reste, la flèche est
+    // posée au départ.
+    const T0 = await tuileTracker(page, TRACKER_COLONNE, "ui.subaction.survol");
+    await page.waitForTimeout(100);
     const dep = await vue();
+    verifier(T0.dessus && T0.vue && !T0.grisee && T0.carte === null && !T0.menu,
+      nom + "🧭 de la colonne : menu Tracker par-dessus la vue, tuile « Survoler » lançable", T0);
     const mq = dep.marqueur || {}, fl = dep.fleche || [];
     verifier(dep.actif && dep.haut && dep.vue === "plongee" && dep.ouvert && dep.mode === "libre" &&
-      dep.boutons === BARRE && dep.enfonce && dep.departM === 0,
-    nom + "clic sur l'icône en Édition : survol lancé vu d'en haut, la vue d'édition reste, pause · ×1 ×2 ×4 ×8 · ■",
+      dep.boutons === BARRE && dep.departM === 0,
+    nom + "tuile « Survoler » en Édition : survol lancé vu d'en haut, la vue d'édition reste, pause · ×1 ×2 ×4 ×8 · ■",
     dep);
     verifier(mq.dansScene === true && proche(fl[0], -150 + dep.sM, 0.05) && proche(fl[1], 0, 0.05) && mq.cap !== null &&
       proche(mq.cap, 90, 1) && mq.taille > 0.3 && dep.ecart !== null && dep.ecart < 2,
@@ -19240,7 +19322,7 @@ async function sectionSurvolEdition(nav) {
     verifier(R.niveaux.join() === "0,-1,0" && F.niveau === 0 && fin.niveaux.join() === "-1,0",
       nom + "le niveau de la scène suit la flèche (" + R.niveaux.join(" → ") + ") et reste celui de l'arrivée",
       R.niveaux);
-    verifier(F.vue === "plongee" && F.marqueur === null && F.boutons === "survol" && F.toast.indexOf(A.fin) >= 0 &&
+    verifier(F.vue === "plongee" && F.marqueur === null && F.boutons === "" && F.dispo && F.toast.indexOf(A.fin) >= 0 &&
       !!F.viseRel && proche(F.viseRel[0], A.arrivee[0], 0.05) && proche(F.viseRel[1], A.arrivee[1], 0.05),
     nom + "arrivée : flèche retirée, la vue reste en Édition sur l'arrivée, « " + A.fin + " »", F);
     verifier(R.places.length === 1 && F.place.join() === A.avec.vue.place.join() && F.tracker === A.avec.vue.tracker,
@@ -19267,7 +19349,8 @@ async function sectionSurvolEdition(nav) {
     const T3 = await tuile(true);
     verifier(T3.vue === 1 && T3.apres.ouvert && T3.apres.vue === "yeux" && T3.apres.actif && !T3.apres.haut &&
       !T3.carte2d,
-    nom + "tuile du menu Tracker, vue à hauteur d'yeux : la vue reste ouverte, survol 3D à hauteur d'homme", T3);
+    nom + "icône Tracker de la rangée du haut, à hauteur d'yeux : tuile « Survoler », la vue reste ouverte, survol " +
+      "3D à hauteur d'homme", T3);
     await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, d = S.P(-150, 0);
       K.survol.arreter();
@@ -19427,7 +19510,7 @@ async function sectionSurvolEdition(nav) {
     await page.click('#kta-vue3d [data-v3d="survolArret"]');
     await page.waitForTimeout(200);
     const bt = await vue();
-    verifier(!bt.actif && bt.fin.raison === "bouton" && bt.boutons === "survol" && bt.vue === "plongee",
+    verifier(!bt.actif && bt.fin.raison === "bouton" && bt.boutons === "" && bt.dispo && bt.vue === "plongee",
       nom + "■ : survol arrêté, on reste en Édition", bt.fin);
 
     // 8. Urgence (lue à son état) et greffe : le survol vu d'en haut est coupé comme l'autre.
@@ -19533,15 +19616,165 @@ async function sectionSurvolEdition(nav) {
       return v;
     }, cv);
     const tient = function (h) {
-      return h.lignes === 1 && h.gauche >= h.pastille && h.droite >= 8 && h.ordre.indexOf("survol") >= 0;
+      return h.lignes === 1 && h.gauche >= h.pastille && h.droite >= 8 && h.ordre.indexOf("tracker") < 0 && !h.clap;
     };
     verifier(tl.lance && tient(tl.repos) && tient(tl.vol) && tl.barre.gauche >= 0 && tl.barre.droite >= 8 &&
       tl.barre.bas >= 0 && tl.dessous.length === 0 && tl.vue.haut && tl.vue.ecart < 2,
-    nom + "téléphone 393 px, Édition : rangée du haut sur une ligne avec l'icône (" + tl.repos.ordre +
+    nom + "téléphone 393 px, Édition : rangée du haut sur une ligne, sans clap ni Tracker (" + tl.repos.ordre +
       "), commandes du survol dans l'écran, sur aucun autre bouton", tl);
     verifier(tp.pause && tp.raison === "toucher" && tp.fiche === null && tp.actif,
       nom + "téléphone : un doigt posé sur la vue met en pause, sans fiche", tp);
     await page.setViewportSize({ width: 1200, height: 800 });
+    verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 3));
+  } finally {
+    await ctx.close();
+  }
+}
+
+// ── « Ma position » du menu Tracker ouvert sur la vue (KTA_V3D_SEUL=maposition ; vue3d.js > allerSurTracker,
+// interface.js, tuile maPosition) : relevé FICTIF de § survol (2 niveaux). Place déplacée à la main, tracker recalé
+// ailleurs sur l'autre niveau : la tuile (vrai clic) ne ferme pas la vue ; à hauteur d'yeux, la place vient au
+// tracker, à son niveau, regard dans le cap du téléphone, mode libre gardé ; en vue d'édition, la vue détachée
+// revient sur le tracker, zoom et inclinaison gardés ; un survol en cours est arrêté ; sans position : message, vue
+// ouverte, place inchangée. ──
+async function sectionMaPosition(nav) {
+  const nom = "§ ma position ";
+  console.log("§ ma position — « Ma position » du menu Tracker, sans quitter la vue 3D (réseau fictif à 2 niveaux)");
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  const proche = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= tol; };
+  const releve = function () { return page.evaluate(function () { return window.__sv.ou(); }); };
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () {
+      return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+        window.PlanRegistry.getAll().length > 0;
+    }, 20000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+      const tous = window.PlanRegistry.getAll();
+      const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+      window.__pret = false;
+      Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    });
+    await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+    await page.waitForTimeout(1500);
+    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(releveSurvolFictif);
+    // 1. Hauteur d'yeux : place menée à la main sur le niveau 0, tracker recalé au niveau −1, cap du téléphone 200°.
+    const A = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, P = S.P, d = P(-150, 0);
+      S.ou = function () {
+        const s = K.etat(), t = window.getTrackingPosition();
+        return { ouvert: s.ouvert !== false, vue: s.vue, mode: s.mode, niveau: s.niveau, cap: Math.round(s.cap),
+          place: S.rel(s.pos), tracker: t ? S.rel(t) : null, niveauTracker: window.getTrackerLevel(),
+          vise: s.camera.vise, recul: s.portee.recul, incl: s.inclinaison, survol: s.survol.actif,
+          fin: s.survol.fin ? s.survol.fin.raison : null,
+          menu: !!document.querySelector(".kta-tracker-modal-overlay"),
+          alerte: !!document.getElementById("kta-confirm-oui") };
+      };
+      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "pave", tuiles: true });
+      K.reglerNiveauxVus("voisins");
+      K.gesteAnime(false);
+      await S.pause(500);
+      const t = P(40, 60);
+      window.recalerTrackerSurPoint(t.x, t.y, -1, {});
+      window.__capVrai = window.getPlanRelHeading;
+      window.getPlanRelHeading = function () { return 200; };
+      const m = P(-120, 0);
+      K.placer(m.x, m.y, 90);
+      await S.pause(400);
+      return { avant: S.ou(), indispo: window.I18n.t("tracker.maPosition.indispo") };
+    });
+    verifier(A.avant.ouvert && A.avant.vue !== "plongee" && A.avant.mode === "libre" && A.avant.niveau === 0 &&
+      proche(A.avant.place[0], -120, 0.05) && proche(A.avant.tracker[0], 40, 0.05) &&
+      proche(A.avant.tracker[1], 60, 0.05) && A.avant.niveauTracker === -1,
+      nom + "départ : place menée à la main à " + A.avant.place.join(" ; ") + " m (niveau 0), tracker à " +
+      (A.avant.tracker || []).join(" ; ") + " m (niveau −1)", A.avant);
+    const T1 = await tuileTracker(page, TRACKER_HAUT, "ui.subaction.maPosition");
+    await page.waitForTimeout(500);
+    const Y = await releve();
+    verifier(T1.dessus && T1.vue && T1.carte === null && !T1.menu,
+      nom + "hauteur d'yeux : tuile « Ma position » du menu Tracker, non marquée carte", T1);
+    verifier(Y.ouvert && Y.vue === A.avant.vue && Y.mode === "libre" && proche(Y.place[0], 40, 0.02) &&
+      proche(Y.place[1], 60, 0.02) && Y.niveau === -1 && Y.cap === 200 && !Y.alerte,
+      nom + "hauteur d'yeux : la vue reste ouverte, même vue et mode libre gardé, place au tracker (" +
+      Y.place.join(" ; ") + " m), niveau −1, regard dans le cap du téléphone (" + Y.cap + "°)", Y);
+    // 2. Vue d'édition : place et vue déplacées à la main, zoom et inclinaison changés ; tracker recalé au niveau 0.
+    const B = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, P = S.P;
+      K.basculerVue();
+      await S.pause(500);
+      const m = P(0, 60), t = P(-100, 0);
+      K.placer(m.x, m.y);
+      K.zoomer(0.7); K.incliner(10);
+      K.panner(25, 12);
+      await S.pause(400);
+      window.recalerTrackerSurPoint(t.x, t.y, 0, {});
+      await S.pause(300);
+      return S.ou();
+    });
+    const T2 = await tuileTracker(page, TRACKER_COLONNE, "ui.subaction.maPosition");
+    await page.waitForTimeout(500);
+    const E = await releve();
+    verifier(B.vue === "plongee" && B.vise !== null && proche(B.place[0], 0, 0.05) && B.niveauTracker === 0,
+      nom + "vue d'édition : place menée à la main, vue détachée de la place, tracker ailleurs (niveau 0)", B);
+    verifier(T2.vue && T2.carte === null && E.ouvert && E.vue === "plongee" && E.mode === B.mode &&
+      proche(E.place[0], -100, 0.02) && proche(E.place[1], 0, 0.02) && E.niveau === 0 && E.vise === null &&
+      E.recul === B.recul && E.incl === B.incl && E.cap === B.cap && !E.alerte,
+      nom + "vue d'édition : la vue reste ouverte en Édition, recentrée sur le tracker (" + E.place.join(" ; ") +
+      " m, niveau 0), zoom (" + E.recul + " m) et inclinaison (" + E.incl + "°) gardés", { tuile: T2, apres: E });
+    // 3. Survol en cours : il tenait la caméra, « Ma position » l'arrête puis pose la place.
+    const C = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, P = S.P, r = {};
+      await S.activer();
+      await S.pause(600);
+      const m = P(-150, 0);
+      K.placer(m.x, m.y);
+      r.lance = K.survol.lancer();
+      await S.pause(600);
+      r.vol = K.etat().survol.actif;
+      r.retour = K.allerSurTracker();
+      await S.pause(300);
+      r.apres = S.ou();
+      S.effacer();
+      return r;
+    });
+    verifier(C.lance && C.vol && C.retour === true && !C.apres.survol && C.apres.fin === "api" &&
+      proche(C.apres.place[0], -100, 0.02) && C.apres.ouvert,
+      nom + "survol en cours : arrêté, la vue revient au tracker", C);
+    // 4. Sans position connue : le message de la carte, la vue reste ouverte, la place ne bouge pas.
+    await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, m = S.P(-60, 0);
+      K.placer(m.x, m.y);
+      await S.pause(300);
+      window.__posVraie = window.getTrackingPosition;
+      window.getTrackingPosition = function () { return null; };
+    });
+    const T3 = await tuileTracker(page, TRACKER_COLONNE, "ui.subaction.maPosition");
+    await page.waitForTimeout(400);
+    const N = await page.evaluate(function () {
+      const K = window.KtaVue3D, S = window.__sv, s = K.etat(), ok = document.getElementById("kta-confirm-oui");
+      const vu = !!ok && ok.offsetWidth > 0, ov = vu ? ok.closest(".kta-readme-modal-overlay") : null;
+      const q = vu ? ok.getBoundingClientRect() : null;
+      const sous = vu ? document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2) : null;
+      const r = { ouvert: s.ouvert !== false, vue: s.vue, place: S.rel(s.pos), alerte: vu && sous === ok,
+        texte: !!ov && ov.textContent.indexOf(window.I18n.t("tracker.maPosition.indispo")) >= 0,
+        retour: K.allerSurTracker() };
+      if (vu) ok.click();
+      window.getTrackingPosition = window.__posVraie;
+      window.getPlanRelHeading = window.__capVrai;
+      return r;
+    });
+    verifier(T3.vue && N.ouvert && N.vue === "plongee" && proche(N.place[0], -60, 0.05) && N.alerte && N.texte &&
+      N.retour === false,
+      nom + "sans position : « " + A.indispo + " », la vue reste ouverte, la place ne bouge pas", N);
     verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 3));
   } finally {
     await ctx.close();
@@ -19795,7 +20028,7 @@ async function sectionCapture(nav) {
       SEUL === "entremeles" || SEUL === "zonejonction" || SEUL === "puits-dessus" || SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
       SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
-      SEUL === "survolEdition" ||
+      SEUL === "survolEdition" || SEUL === "maposition" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
       SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "capture") {
       ouvert = true;
@@ -20273,7 +20506,7 @@ async function sectionCapture(nav) {
           titres: Array.prototype.map.call(document.querySelectorAll("#kta-vue3d [data-v3d]"), function (b) { return b.title; }),
           // ⚙️ : « Réglages de la vue », suivi d'une mention quand un réglage n'est pas celui par défaut.
           attendus: ["vue3d.fermer", window.FilterPanel.nbActifs() > 0 ? "filter.badge.actifs" : "filter.badge.aucun",
-            "ui.refonte.counter_sortie_title", "vue3d.reglages", "vue3d.survol.lancerAide", "vue3d.recherche",
+            "ui.refonte.counter_sortie_title", "vue3d.reglages", "ui.group.tracker", "vue3d.recherche",
             "ui.group.favoris", "ui.group.history",
             "vue3d.tournerGauche", "vue3d.avancer", "vue3d.tournerDroite", "vue3d.pasGauche", "vue3d.reculer",
             "vue3d.pasDroite", "vue3d.zoomPlus", "vue3d.inclinaisonPlus", "vue3d.zoomMoins", "vue3d.inclinaisonMoins",
@@ -24390,8 +24623,8 @@ async function sectionCapture(nav) {
         return r;
       }, { ox: MX.ox, oz: MX.oz, sc: MX.sc });
       verifier(JSON.stringify(TU.rangee) === JSON.stringify(["aide", "favoris", "fermer", "filtres", "historique",
-        "recherche", "reglages", "survol", "urgence"]) &&
-        TU.dansTuile.every(Boolean), "rangée du haut : ✕, ≡, 🚨, ❓, ⚙️, 🔍, ⭐, ↶, Survoler ; suivi, vue, hauteur, rendu, " +
+        "recherche", "reglages", "tracker", "urgence"]) &&
+        TU.dansTuile.every(Boolean), "rangée du haut : ✕, ≡, 🚨, ❓, ⚙️, 🔍, ⭐, ↶, Tracker ; suivi, vue, hauteur, rendu, " +
         "boussole et guidage " +
         "dans la tuile, écrits en clair", TU);
       verifier(TU.ferme0 === false && TU.ouverte.ouvert && TU.ouverte.sous && TU.ouverte.droite && !TU.ouverte.pleinEcran &&
@@ -26360,6 +26593,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "reglages") await sectionReglagesLegers(nav);
     if (!SEUL || SEUL === "survol") await sectionSurvol(nav);
     if (!SEUL || SEUL === "survolEdition") await sectionSurvolEdition(nav);
+    if (!SEUL || SEUL === "maposition") await sectionMaPosition(nav);
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);
