@@ -104,6 +104,192 @@
     };
   }
 
+  // ── Crans des réglages ──────────────────────
+  // Sensibilité et allure se règlent en crans nommés. `ancien` = valeur du comptage à seuil fixe (norme avec
+  // gravité, délai entre deux pas) : c'est elle qui est enregistrée sur l'appareil. Le comptage par pics en déduit
+  // son plancher (m/s² au-dessus du repos, signal filtré) et sa fenêtre d'intervalles entre deux pas.
+  const CRANS_SENSIBILITE = Object.freeze([
+    Object.freeze({ id: "ultra",    ancien: 11.2, plancher: 0.6 }),
+    Object.freeze({ id: "tres",     ancien: 12,   plancher: 0.9 }),
+    Object.freeze({ id: "sensible", ancien: 13,   plancher: 1.3 }),
+    Object.freeze({ id: "peu",      ancien: 14.5, plancher: 1.8 }),
+    Object.freeze({ id: "pas",      ancien: 16,   plancher: 2.5 })
+  ]);
+  const CRANS_ALLURE = Object.freeze([
+    Object.freeze({ id: "lente",   ancien: 600, intervalleMinMs: 450, intervalleMaxMs: 1700 }),
+    Object.freeze({ id: "normale", ancien: 400, intervalleMinMs: 330, intervalleMaxMs: 1500 }),
+    Object.freeze({ id: "rapide",  ancien: 300, intervalleMinMs: 250, intervalleMaxMs: 1250 })
+  ]);
+  // Écart toléré entre une valeur enregistrée et son cran ; au-delà, le réglage est « Personnalisé ».
+  const TOLERANCE_CRAN = Object.freeze({ sensibilite: 0.25, allure: 30 });
+
+  function _cran(crans, valeur, tolerance) {
+    const v = Number(valeur);
+    let mieux = null;
+    crans.forEach(function (c) {
+      const e = Math.abs(c.ancien - v);
+      if (e <= tolerance && (!mieux || e < Math.abs(mieux.ancien - v))) mieux = c;
+    });
+    return mieux ? mieux.id : null;
+  }
+  // → id du cran, ou null (« Personnalisé »).
+  function cranSensibilite(seuil) { return _cran(CRANS_SENSIBILITE, seuil, TOLERANCE_CRAN.sensibilite); }
+  function cranAllure(delaiMs) { return _cran(CRANS_ALLURE, delaiMs, TOLERANCE_CRAN.allure); }
+
+  // Valeur lue sur la ligne brisée qui passe par les crans (champ `cle`), prolongée aux deux bouts : un réglage
+  // « Personnalisé » garde un sens pour le comptage par pics.
+  function _entreCrans(crans, valeur, cle) {
+    const tri = crans.slice().sort(function (a, b) { return a.ancien - b.ancien; });
+    let i = 0;
+    while (i < tri.length - 2 && valeur > tri[i + 1].ancien) i++;
+    const a = tri[i], b = tri[i + 1];
+    return a[cle] + (valeur - a.ancien) * (b[cle] - a[cle]) / (b.ancien - a.ancien);
+  }
+  const _borner = function (v, min, max) { return Math.min(max, Math.max(min, v)); };
+
+  // Réglages du comptage par pics pour un seuil et un délai du comptage à seuil fixe.
+  function reglagesPics(seuil, delaiMs) {
+    const s = Number.isFinite(Number(seuil)) ? Number(seuil) : 13;
+    const d = Number.isFinite(Number(delaiMs)) ? Number(delaiMs) : 400;
+    return {
+      plancher: _borner(_entreCrans(CRANS_SENSIBILITE, s, "plancher"), 0.3, 6),
+      intervalleMinMs: _borner(_entreCrans(CRANS_ALLURE, d, "intervalleMinMs"), 200, 1200),
+      intervalleMaxMs: _borner(_entreCrans(CRANS_ALLURE, d, "intervalleMaxMs"), 700, 4000)
+    };
+  }
+
+  // ── Comptage par pics ──────────────────────
+  // Norme des trois axes (indépendante de l'orientation du téléphone) moins sa moyenne lente (gravité et biais du
+  // capteur), lissée par un passe-bas ; un pas candidat = une bosse qui passe au-dessus du seuil puis redescend
+  // nettement. Le seuil suit la force des derniers pas, jamais sous le plancher réglé. Une marche n'est comptée
+  // qu'au troisième pas d'une série régulière (les deux premiers sont alors rendus d'un coup) ; un choc isolé, des
+  // bosses trop rapprochées (secousse) ou trop espacées ne font pas de pas.
+  // 🩸 Bosses rapprochées et de force voisine = secousse : la série en cours est annulée. Sans cela, un téléphone
+  // secoué à 4 Hz se lit comme une marche à 2 pas par seconde (un pic sur deux).
+  const PICS = Object.freeze({
+    tauReposMs: 1000,        // moyenne lente : gravité et biais
+    coupureHz: 3,            // passe-bas : la marche vit sous 3 Hz
+    partDuPic: 0.45,         // seuil = cette part de la force moyenne des derniers pas
+    seuilMax: 4,             // plafond du seuil adaptatif (m/s²)
+    relache: 0.3,            // la bosse se termine sous cette part du seuil
+    oubliMs: 2500,           // sans candidat pendant ce temps, le seuil revient au plancher
+    regularite: 0.45,        // écart toléré entre deux intervalles pour confirmer une marche
+    confirmer: 3,            // pas d'une série régulière avant de compter
+    chocMax: 12,             // au-dessus, ce n'est pas un pas (m/s²)
+    partSecousse: 0.6,       // bosse rapprochée d'au moins cette part de la précédente = secousse
+    dtMaxMs: 100             // écart borné entre deux échantillons (onglet figé)
+  });
+
+  function creer(reglages) {
+    let plancher, intervalleMinMs, intervalleMaxMs;
+    function regler(r) {
+      if (!r) return;
+      if (Number.isFinite(Number(r.plancher))) plancher = Number(r.plancher);
+      if (Number.isFinite(Number(r.intervalleMinMs))) intervalleMinMs = Number(r.intervalleMinMs);
+      if (Number.isFinite(Number(r.intervalleMaxMs))) intervalleMaxMs = Number(r.intervalleMaxMs);
+    }
+    regler(reglagesPics(13, 400));
+    regler(reglages);
+
+    const freq = _suiviFrequence(), cadence = _suiviCadence();
+    let c, tPrec, repos, filtre, arme, pic, tPic, picMoyen, tCandidat, picCandidat, intervalle, serie, enMarche;
+    function razCompteurs() {
+      c = { echantillons: 0, candidats: 0, pas: 0, picMax: 0,
+            rejets: { rapproche: 0, secousse: 0, choc: 0, isole: 0, irregulier: 0 } };
+      freq.raz(); cadence.raz();
+    }
+    function raz() {
+      tPrec = null; repos = 0; filtre = 0; arme = false; pic = 0; tPic = 0; picMoyen = 0;
+      tCandidat = null; picCandidat = 0; intervalle = 0; serie = 0; enMarche = false;
+      razCompteurs();
+    }
+    raz();
+
+    function seuilCourant() { return _borner(PICS.partDuPic * picMoyen, plancher, Math.max(plancher, PICS.seuilMax)); }
+
+    // Une bosse vient de se terminer (sommet à tc, force p) → nombre de pas à rendre.
+    function candidat(tc, p) {
+      c.candidats++;
+      if (p > c.picMax) c.picMax = p;
+      if (p > PICS.chocMax) { c.rejets.choc++; serie = 0; enMarche = false; tCandidat = tc; picCandidat = p; return 0; }
+      const ecart = tCandidat === null ? Infinity : tc - tCandidat;
+      if (ecart < intervalleMinMs) {
+        // Petite bosse juste après un pas (seconde bosse du même pas) : ignorée, le pas précédent reste le repère.
+        if (p < PICS.partSecousse * picCandidat) { c.rejets.rapproche++; return 0; }
+        c.rejets.secousse++;
+        serie = 0; enMarche = false; tCandidat = tc; picCandidat = p;
+        return 0;
+      }
+      const precedent = intervalle;
+      tCandidat = tc; picCandidat = p;
+      picMoyen = picMoyen ? 0.8 * picMoyen + 0.2 * p : p;
+      if (ecart > intervalleMaxMs) {
+        if (serie > 0 && serie < PICS.confirmer) c.rejets.isole += serie;
+        serie = 1; enMarche = false; intervalle = 0;
+        return 0;
+      }
+      intervalle = ecart;
+      if (enMarche) { c.pas++; cadence.pas(tc); return 1; }
+      if (serie >= 2 && precedent > 0 && Math.abs(ecart - precedent) > PICS.regularite * precedent) {
+        // Rythme cassé avant confirmation : la série repart de ses deux derniers candidats.
+        c.rejets.irregulier += serie - 1;
+        serie = 2;
+        return 0;
+      }
+      serie++;
+      if (serie < PICS.confirmer) return 0;
+      enMarche = true;
+      c.pas += serie;
+      for (let i = serie - 1; i >= 0; i--) cadence.pas(tc - i * ecart);
+      const rendus = serie;
+      serie = 0;
+      return rendus;
+    }
+
+    function echantillon(tMs, ax, ay, az, tCapteurMs) {
+      const t = Number.isFinite(tCapteurMs) ? tCapteurMs : tMs;
+      const m = Math.sqrt(ax * ax + ay * ay + az * az);
+      freq.voir(t);
+      c.echantillons++;
+      if (tPrec === null) { tPrec = t; repos = m; filtre = 0; return 0; }
+      const dt = _borner(t - tPrec, 1, PICS.dtMaxMs);
+      tPrec = t;
+      repos += (m - repos) * (1 - Math.exp(-dt / PICS.tauReposMs));
+      filtre += (m - repos - filtre) * (1 - Math.exp(-dt * 2 * Math.PI * PICS.coupureHz / 1000));
+      // Longtemps sans candidat : la force des pas d'avant ne dit plus rien, et la marche est finie.
+      if (tCandidat !== null && t - tCandidat > PICS.oubliMs && !arme) {
+        picMoyen = 0;
+        if (serie > 0 && serie < PICS.confirmer) c.rejets.isole += serie;
+        serie = 0; enMarche = false; intervalle = 0;
+      }
+      const seuil = seuilCourant();
+      if (!arme) {
+        if (filtre > seuil) { arme = true; pic = filtre; tPic = t; }
+        return 0;
+      }
+      if (filtre > pic) { pic = filtre; tPic = t; }
+      if (filtre >= PICS.relache * seuil) return 0;
+      arme = false;
+      return candidat(tPic, pic);
+    }
+
+    return {
+      echantillon: echantillon,
+      regler: regler,
+      etat: function () {
+        const cad = tPrec === null ? 0 : cadence.valeur(tPrec);
+        return { algo: "pics", hz: freq.hz(), cadence: cad, seuil: seuilCourant(), plancher: plancher,
+                 intervalleMinMs: intervalleMinMs, intervalleMaxMs: intervalleMaxMs, repos: repos,
+                 picMoyen: picMoyen, normeMax: c.picMax, enMarche: enMarche, serie: serie,
+                 echantillons: c.echantillons, candidats: c.candidats, pas: c.pas,
+                 rejets: { rapproche: c.rejets.rapproche, secousse: c.rejets.secousse, choc: c.rejets.choc,
+                           isole: c.rejets.isole, irregulier: c.rejets.irregulier } };
+      },
+      raz: raz,
+      razCompteurs: razCompteurs
+    };
+  }
+
   // ── Traces ──────────────────────
   // Trace enregistrée → [{ t, ax, ay, az }] (t en ms depuis le début, accélérations en m/s²). Rend [] si la trace
   // n'est pas lisible.
@@ -133,7 +319,9 @@
     return pas;
   }
 
-  const api = { creerAncien: creerAncien, rejouer: rejouer, traceVersEchantillons: traceVersEchantillons,
+  const api = { creerAncien: creerAncien, creer: creer, PICS: PICS, CRANS_SENSIBILITE: CRANS_SENSIBILITE,
+                CRANS_ALLURE: CRANS_ALLURE, cranSensibilite: cranSensibilite, cranAllure: cranAllure,
+                reglagesPics: reglagesPics, rejouer: rejouer, traceVersEchantillons: traceVersEchantillons,
                 TRACE: TRACE };
   racine.KtaPodometre = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

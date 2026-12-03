@@ -15,6 +15,7 @@
 //          _getPlanRelHeading (offset Nord du plan). La boussole veut le Nord vrai, l'icône et les pas le plan.
 //          🩸 La rotation CSS de l'icône est CUMULÉE hors [0, 360] (sinon saut arrière au passage du Nord).
 //          🩸 Le seuil de pas se compare à accelerationIncludingGravity (~9,81 au repos) : jamais < 10.
+//          🩸 Deux comptages des pas (js/ktaPodometre.js) : seuil fixe par défaut, pics derrière un réglage.
 //          🩸 Listeners window gardés par flag : initOrientation/initMotion peuvent être rappelés.
 // Garde-fous : check-tracking-defaults.js, check-position-confirmee.js · Doc : docs/architecture/tracking.md
 // =========================
@@ -65,6 +66,7 @@ function initTracking() {
   position.y = APP_CONFIG.startY;
   stepCount  = 0;
   if (_podoAncien) _podoAncien.raz();
+  if (_podoPics) _podoPics.raz();
   direction  = 0;
   tracking   = false;
   // 🩸 Le suivi est coupé ici SANS stopTracking() : on prévient quand même la carte orientée, sinon son bouton
@@ -586,18 +588,53 @@ function initOrientation() {
 // Le comptage vit dans js/ktaPodometre.js (calcul pur, rejoué par scripts/check-podometre.js) ; ici, seulement le
 // capteur et l'avance. ⚠️ Le seuil se compare à la norme AVEC gravité (~9,81 au repos) : un seuil < 10 compte des
 // pas à l'arrêt.
+// Deux comptages : à seuil fixe (par défaut) et par pics (`APP_CONFIG.podoNouveau`, éteint à l'usine). Sensibilité et
+// allure sont un seul réglage (stepThreshold, stepCooldown) : le comptage par pics en déduit les siens
+// (KtaPodometre.reglagesPics).
 let _podoAncien = null;
+let _podoPics   = null;
+let _podoActif  = null;
+let _podoSeuilVu = null, _podoDelaiVu = null;
+let _podoCapteurLentDit = false;
 function _detecteurPas() {
-  if (!_podoAncien) {
-    _podoAncien = window.KtaPodometre.creerAncien({ seuil: APP_CONFIG.stepThreshold, delaiMs: APP_CONFIG.stepCooldown });
+  const K = window.KtaPodometre;
+  const pics = APP_CONFIG.podoNouveau === true;
+  let det;
+  if (pics) {
+    if (!_podoPics) _podoPics = K.creer(K.reglagesPics(APP_CONFIG.stepThreshold, APP_CONFIG.stepCooldown));
+    det = _podoPics;
+  } else {
+    if (!_podoAncien) _podoAncien = K.creerAncien({ seuil: APP_CONFIG.stepThreshold, delaiMs: APP_CONFIG.stepCooldown });
+    det = _podoAncien;
   }
-  return _podoAncien;
+  const change = det !== _podoActif;
+  // Comptage changé en cours de route : le nouveau repart de zéro (pas de série à moitié confirmée d'une autre fois).
+  if (change && pics) det.raz();
+  if (change || _podoSeuilVu !== APP_CONFIG.stepThreshold || _podoDelaiVu !== APP_CONFIG.stepCooldown) {
+    _podoSeuilVu = APP_CONFIG.stepThreshold;
+    _podoDelaiVu = APP_CONFIG.stepCooldown;
+    det.regler(pics ? K.reglagesPics(_podoSeuilVu, _podoDelaiVu) : { seuil: _podoSeuilVu, delaiMs: _podoDelaiVu });
+  }
+  _podoActif = det;
+  return det;
 }
 // Compteurs de diagnostic du comptage en cours (fréquence du capteur, cadence, candidats, rejets) ; null tant
 // qu'aucun échantillon n'a été lu. Lu par js/podoAssistant.js.
 window.ktaPodoEtat = function() {
-  return _podoAncien ? _podoAncien.etat() : null;
+  return _podoActif ? _podoActif.etat() : null;
 };
+// Le comptage par pics a besoin d'un capteur assez rapide pour voir le sommet d'un pas : sous 25 Hz, on le dit, une
+// fois.
+function _signalerCapteurLent(det) {
+  if (_podoCapteurLentDit || det !== _podoPics) return;
+  const e = det.etat();
+  if (e.echantillons < 200 || !(e.hz > 0) || e.hz >= 25) return;
+  _podoCapteurLentDit = true;
+  console.warn("[Tracking] Capteur de mouvement lent :", e.hz.toFixed(1), "Hz");
+  if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
+    window.OOMGuard.showToast(window.I18n.t("tracker.toast.capteurLent", { hz: Math.round(e.hz) }), "warn");
+  }
+}
 
 function initMotion() {
   if (_motionListenerAttached) return;
@@ -609,17 +646,19 @@ function initMotion() {
     const acc = event.accelerationIncludingGravity;
     const now = Date.now();
 
-    // ⚠️ Le comptage à seuil fixe décide sur l'heure de réception (`now`) ; l'horodatage du capteur ne sert qu'aux
-    // compteurs de diagnostic (js/ktaPodometre.js).
+    // ⚠️ Le comptage à seuil fixe décide sur l'heure de réception (`now`), l'horodatage du capteur ne lui sert
+    // qu'aux compteurs de diagnostic ; le comptage par pics décide sur l'horodatage du capteur (insensible aux
+    // événements reçus en rafale) et peut rendre plusieurs pas d'un coup (début de marche rattrapé).
     const det = _detecteurPas();
-    det.regler({ seuil: APP_CONFIG.stepThreshold, delaiMs: APP_CONFIG.stepCooldown });
     const n = det.echantillon(now, acc.x, acc.y, acc.z, event.timeStamp);
 
     // 🩸 Log limité à 1/s : devicemotion tire à 50-60 Hz et chasserait du tampon de debug.js (300 entrées) les
     // warn/error utiles en quelques secondes.
     if (!window._lastMagnitudeLog || (now - window._lastMagnitudeLog) >= 1000) {
       window._lastMagnitudeLog = now;
-      console.log("[Tracking] Magnitude :", det.etat().norme.toFixed(2));
+      const e = det.etat();
+      console.log("[Tracking] Magnitude :", (e.algo === "pics" ? e.repos : e.norme).toFixed(2));
+      _signalerCapteurLent(det);
     }
 
     for (let i = 0; i < n; i++) {
@@ -842,6 +881,8 @@ function _pushTimelinePoint(type, extra) {
 function startTracking() {
   tracking = true;
   _navSegIdx = -1;
+  // Comptage par pics : chaque départ confirme sa propre marche (le comptage à seuil fixe n'a pas d'état à vider).
+  if (_podoPics) _podoPics.raz();
   // Graphe du réseau construit HORS du chemin chaud (croisements en O(N²) : sinon à-coup au 1er pas).
   if (APP_CONFIG.smartNav === true && window.RoadGraph &&
       typeof window.RoadGraph.getGraph === "function") {

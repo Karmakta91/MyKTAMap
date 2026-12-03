@@ -34,11 +34,13 @@
 
   // Détecteur de l'enregistreur : le comptage en service, avec les réglages de l'appareil.
   function _nouveauDetecteur() {
-    const c = window.APP_CONFIG || {};
+    const c = window.APP_CONFIG || {}, K = window.KtaPodometre;
+    const pics = c.podoNouveau === true;
     return {
-      comptage: "ancien",
+      comptage: pics ? "pics" : "ancien",
       reglages: { seuil: c.stepThreshold, delaiMs: c.stepCooldown },
-      det: window.KtaPodometre.creerAncien({ seuil: c.stepThreshold, delaiMs: c.stepCooldown })
+      det: pics ? K.creer(K.reglagesPics(c.stepThreshold, c.stepCooldown))
+                : K.creerAncien({ seuil: c.stepThreshold, delaiMs: c.stepCooldown })
     };
   }
 

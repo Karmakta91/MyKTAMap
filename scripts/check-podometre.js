@@ -11,8 +11,14 @@
 //      témoin) : le sortir de tracking.js n'a rien changé ;
 //   2. ses résultats sur chaque cas restent ceux du relevé de référence (REFERENCE) : ils disent ce que le
 //      comptage par défaut sait faire et ne sait pas faire ;
-//   3. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
-//   4. le format des traces de capteurs se relit.
+//   3. le comptage par pics, au cran d'usine et sans toucher au réglage : marche à ± 5 % quels que soient
+//      l'allure et le portage, au plus 1 faux pas à l'arrêt (secousses, manipulations, balancement), premier pas
+//      rendu au troisième avec les deux précédents, insensible au biais du capteur, à sa fréquence et aux rafales ;
+//      ses limites connues (marche très douce : cran plus sensible ; pas lent à deux bosses fortes : allure Lente)
+//      sont écrites et tenues ;
+//   4. les crans nommés : valeurs, rattachement d'un réglage enregistré, « Personnalisé » au-delà de la tolérance ;
+//   5. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
+//   6. le format des traces de capteurs se relit.
 // Traces RÉELLES (hors Git) : node scripts/check-podometre.js <dossier>  rejoue chaque fichier .json du dossier
 //   (format de l'enregistreur, docs/ETUDE_PRECISION_TRACKER_SEANCE.md) et compare les pas comptés à `pasReels`. Dossier
 //   conseillé : ~/kta-traces-podometre/ (jamais dans un dépôt).
@@ -113,6 +119,8 @@ const CAS = [
     }, []) },
   { id: "forte-douce", nom: "Marche soutenue puis lente, sans pause", graine: 19,
     phases: [{ duree: 20, f: 2.0, A: 5.5 }, { duree: 20, f: 1.3, A: 1.8, h: 0.5 }] },
+  { id: "deux-bosses", nom: "Pas lent à deux bosses fortes (1,0 pas/s, ±2,5)", graine: 22,
+    phases: [{ duree: 60, f: 1.0, A: 2.5, h: 0.9 }] },
   { id: "capteur-30hz", nom: "Marche normale, capteur à 30 Hz", graine: 20, hz: 30,
     phases: [{ duree: 60, f: 1.8, A: 3.5 }] },
   { id: "rafales", nom: "Marche normale, événements par paquets de 250 ms", graine: 21, rafaleMs: 250,
@@ -157,12 +165,19 @@ function decaler(ech) {
 function compterAncien(ech, seuil, delaiMs) {
   return P.rejouer(P.creerAncien({ seuil: seuil, delaiMs: delaiMs }), ech);
 }
+// Comptage par pics réglé par les crans (ids de CRANS_SENSIBILITE et CRANS_ALLURE).
+function detecteurPics(sensibilite, allure) {
+  const s = P.CRANS_SENSIBILITE.find(function (c) { return c.id === (sensibilite || "sensible"); });
+  const a = P.CRANS_ALLURE.find(function (c) { return c.id === (allure || "normale"); });
+  return P.creer(P.reglagesPics(s.ancien, a.ancien));
+}
+function compterPics(ech, sensibilite, allure) { return P.rejouer(detecteurPics(sensibilite, allure), ech); }
 
 // Relevé de référence du comptage à seuil fixe, réglages d'usine (13 / 400 ms) puis seuil abaissé (11 / 400 ms).
 const REFERENCE = {
   "normale": [88, 108], "soutenue": [126, 126], "main": [0, 102], "poche": [108, 108], "lente": [0, 72],
   "courbe": [0, 61], "escalier": [42, 44], "alterne": [61, 72], "forte-douce": [40, 66],
-  "capteur-30hz": [74, 108], "rafales": [95, 108], "immobile": [0, 0], "biais": [0, 0], "secoue": [40, 40],
+  "deux-bosses": [60, 120], "capteur-30hz": [74, 108], "rafales": [95, 108], "immobile": [0, 0], "biais": [0, 0], "secoue": [40, 40],
   "manipule": [12, 12], "gestes": [12, 18], "balance": [0, 60]
 };
 
@@ -182,16 +197,31 @@ function banc() {
       const tem = temoinAncien(ech, x[0], x[1]);
       if (tem.length !== x[2].length || tem.some(function (v, i) { return v !== x[2][i]; })) identique = false;
     });
-    lignes.push({ cas: cas, vrais: s.pas, a13: a13.length, a11: a11.length });
+    lignes.push({ cas: cas, vrais: s.pas, a13: a13.length, a11: a11.length,
+      pics: compterPics(ech).length, picsTres: compterPics(ech, "tres").length });
   });
-  t("comptage à seuil fixe : mêmes pas, aux mêmes instants, que la boucle d'origine (17 cas × 3 réglages)",
-    identique);
+  t("comptage à seuil fixe : mêmes pas, aux mêmes instants, que la boucle d'origine (" + CAS.length +
+    " cas × 3 réglages)", identique);
 
-  console.log("\n  Cas fabriqué                                            vrais   13/400   11/400");
+  console.log("\n  Seuil fixe : usine (13 / 400 ms) et seuil abaissé (11 / 400 ms). Pics : crans Sensible (usine) et");
+  console.log("  Très sensible, allure Normale.");
+  console.log("  Cas fabriqué                                         vrais  fixe 13  fixe 11     pics  pics très");
   lignes.forEach(function (l) {
-    console.log("  " + (l.cas.nom + " ".repeat(56)).slice(0, 56) + String(l.vrais).padStart(5) +
-      String(l.a13).padStart(9) + String(l.a11).padStart(9));
+    console.log("  " + (l.cas.nom + " ".repeat(52)).slice(0, 52) + String(l.vrais).padStart(6) +
+      String(l.a13).padStart(9) + String(l.a11).padStart(9) + String(l.pics).padStart(9) +
+      String(l.picsTres).padStart(11));
   });
+  const marche = lignes.filter(function (l) { return !l.cas.arret; });
+  const somme = function (liste, f) { return liste.reduce(function (s, l) { return s + f(l); }, 0); };
+  const vrais = somme(marche, function (l) { return l.vrais; });
+  const pct = function (cle) {
+    return Math.round(somme(marche, function (l) { return Math.abs(l[cle] - l.vrais); }) / vrais * 1000) / 10;
+  };
+  const faux = function (cle) { return somme(lignes.filter(function (l) { return l.cas.arret; }), function (l) { return l[cle]; }); };
+  console.log("  Marche, écart absolu cumulé : fixe 13 = " + pct("a13") + " % · fixe 11 = " + pct("a11") + " % · pics = " +
+    pct("pics") + " % · pics très = " + pct("picsTres") + " %");
+  console.log("  Arrêt, faux pas cumulés     : fixe 13 = " + faux("a13") + " · fixe 11 = " + faux("a11") + " · pics = " +
+    faux("pics") + " · pics très = " + faux("picsTres"));
   console.log("");
   const ecarts = lignes.filter(function (l) {
     const ref = REFERENCE[l.cas.id];
@@ -208,6 +238,114 @@ function banc() {
     par.secoue.a13 >= 20 && par.manipule.a13 >= 10);
   t("seuil abaissé : la marche en main est comptée, le balancement du bras à l'arrêt aussi",
     Math.abs(par.main.a11 - par.main.vrais) <= 0.1 * par.main.vrais && par.balance.a11 >= 20);
+
+  // ── Comptage par pics ──
+  const LIMITES = { "courbe": true, "deux-bosses": true };
+  const horsTol = lignes.filter(function (l) {
+    if (l.cas.arret) return l.pics > 1;
+    return !LIMITES[l.cas.id] && Math.abs(l.pics - l.vrais) > 0.05 * l.vrais;
+  }).map(function (l) { return l.cas.id + " : " + l.pics + " pour " + l.vrais; });
+  t("pics, cran d'usine, sans toucher au réglage : marche à ± 5 %, au plus 1 faux pas à l'arrêt", horsTol.length === 0,
+    horsTol);
+  t("pics : aucun pas pour un téléphone secoué, manipulé ou balancé (le seuil fixe en compte " +
+    (par.secoue.a13 + par.manipule.a13 + par.balance.a11) + ")",
+    par.secoue.pics === 0 && par.manipule.pics === 0 && par.balance.pics === 0);
+  t("pics : le même cran compte la marche en main, lente et soutenue (le seuil fixe d'usine en manque " +
+    (par.main.vrais + par.lente.vrais) + ")",
+    Math.abs(par.main.pics - par.main.vrais) <= 3 && Math.abs(par.lente.pics - par.lente.vrais) <= 4 &&
+    Math.abs(par.soutenue.pics - par.soutenue.vrais) <= 3);
+  t("limite connue : marche très douce (courbé) sous le plancher d'usine, comptée au cran Très sensible",
+    par.courbe.pics <= 3 && Math.abs(par.courbe.picsTres - par.courbe.vrais) <= 3, par.courbe);
+  t("pics, cran Très sensible : au plus 3 faux pas sur 20 petits à-coups", par.gestes.picsTres <= 3, par.gestes.picsTres);
+  const bosses = decaler(fabriquer(CAS.find(function (c) { return c.id === "deux-bosses"; })).ech);
+  const nNormale = compterPics(bosses, "sensible", "normale").length, nLente = compterPics(bosses, "sensible", "lente").length;
+  t("limite connue : pas lent à deux bosses fortes compté en trop à l'allure Normale (" + nNormale +
+    " pour 60), juste à l'allure Lente (" + nLente + ")", nNormale > 66 && Math.abs(nLente - 60) <= 3);
+}
+
+function comportementPics() {
+  // Démarrage : rien pendant deux pas, trois pas rendus d'un coup au troisième.
+  const s = fabriquer({ graine: 61, bruit: 0.1, phases: [{ duree: 3 }, { duree: 10, f: 1.8, A: 3.5 }] });
+  const d = detecteurPics(), ech = decaler(s.ech), rendus = [];
+  ech.forEach(function (e) { const n = d.echantillon(e.t, e.ax, e.ay, e.az, e.t); if (n) rendus.push([e.t - ech[0].t, n]); });
+  t("pics : premier rendu = 3 pas d'un coup (les deux premiers rattrapés), puis un par un",
+    rendus.length > 3 && rendus[0][1] === 3 && rendus.slice(1).every(function (r) { return r[1] === 1; }), rendus.slice(0, 4));
+  t("pics : ce premier rendu arrive moins de 2 s après le début de la marche", rendus[0][0] - 3000 < 2000, rendus[0]);
+  t("pics : en marche, un pas est rendu moins de 250 ms après son sommet", (function () {
+    const ecarts = [];
+    for (let i = 2; i < rendus.length; i++) ecarts.push(rendus[i][0] - rendus[i - 1][0]);
+    return ecarts.every(function (x) { return Math.abs(x - 1000 / 1.8) < 120; });
+  })());
+  // Un pas isolé, puis deux : jamais comptés.
+  const iso = fabriquer({ graine: 62, bruit: 0.1, phases: [{ duree: 3 }, { duree: 0.56, f: 1.8, A: 3.5 }, { duree: 4 },
+    { duree: 1.12, f: 1.8, A: 3.5 }, { duree: 4 }] });
+  const dIso = detecteurPics();
+  t("pics : un pas isolé ou deux pas ne sont pas comptés (écartés : " + P.rejouer(dIso, decaler(iso.ech)).length + " pas)",
+    dIso.etat().pas === 0 && dIso.etat().rejets.isole >= 2, dIso.etat().rejets);
+  // Biais du capteur : la marche en main compte pareil quel que soit le repos lu.
+  const comptes = [9.6, 9.81, 10.1].map(function (repos) {
+    return compterPics(decaler(fabriquer({ graine: 13, repos: repos, phases: [{ duree: 60, f: 1.7, A: 2.4 }] }).ech)).length;
+  });
+  t("pics : insensible au biais du capteur (repos lu à 9,6 / 9,81 / 10,1 : " + comptes.join(" / ") + " pas)",
+    Math.max.apply(null, comptes) - Math.min.apply(null, comptes) <= 1);
+  const fixe = [9.6, 10.1].map(function (repos) {
+    return compterAncien(decaler(fabriquer({ graine: 13, repos: repos, phases: [{ duree: 60, f: 1.7, A: 2.4 }] }).ech), 12, 400).length;
+  });
+  t("… alors que le seuil fixe en dépend (seuil 12 : " + fixe.join(" contre ") + " pas)", Math.abs(fixe[0] - fixe[1]) > 20);
+  // Orientation : téléphone à plat, debout ou de biais.
+  const orient = [0, 1, 2].map(function (k) {
+    const e = fabriquer({ graine: 11, phases: [{ duree: 30, f: 1.8, A: 3.5 }] }).ech.map(function (x) {
+      return k === 0 ? x : k === 1 ? { t: x.t, ax: x.az, ay: x.ax, az: x.ay } : { t: x.t, ax: -x.ay, ay: x.az, az: -x.ax };
+    });
+    return compterPics(decaler(e)).length;
+  });
+  t("pics : indépendant de l'orientation du téléphone (" + orient.join(" / ") + " pas)", orient[0] === orient[1] && orient[1] === orient[2]);
+  // Horodatage du capteur : les rafales ne changent rien.
+  const cas = CAS.find(function (c) { return c.id === "rafales"; });
+  const avec = fabriquer(cas), sans = fabriquer(Object.assign({}, cas, { rafaleMs: 0 }));
+  t("pics : décide sur l'horodatage du capteur, les événements en rafale ne changent rien",
+    compterPics(decaler(avec.ech)).join() === compterPics(decaler(sans.ech)).join());
+  // Compteurs.
+  const dn = detecteurPics();
+  P.rejouer(dn, decaler(fabriquer(CAS[1]).ech));
+  const e = dn.etat();
+  t("pics, compteurs : fréquence, cadence, seuil adapté au-dessus du plancher (marche soutenue), marche en cours",
+    e.algo === "pics" && Math.abs(e.hz - 60) < 1 && Math.abs(e.cadence - 2.1) < 0.2 && e.seuil > e.plancher &&
+    e.seuil <= P.PICS.seuilMax && e.enMarche === true && e.pas === 126, e);
+  const dsec = detecteurPics();
+  P.rejouer(dsec, decaler(fabriquer(CAS.find(function (c) { return c.id === "secoue"; })).ech));
+  t("pics, compteurs : les secousses sont comptées comme écartées", dsec.etat().rejets.secousse > 20 && dsec.etat().pas === 0);
+  dn.raz();
+  t("pics : remise à zéro complète", dn.etat().pas === 0 && dn.etat().enMarche === false && dn.etat().seuil === dn.etat().plancher);
+}
+
+function crans() {
+  const S = P.CRANS_SENSIBILITE, A = P.CRANS_ALLURE;
+  t("crans : 5 sensibilités et 3 allures, du plus sensible au moins sensible",
+    S.map(function (c) { return c.id; }).join() === "ultra,tres,sensible,peu,pas" &&
+    A.map(function (c) { return c.id; }).join() === "lente,normale,rapide");
+  t("crans : le cran d'usine vaut les réglages d'usine du seuil fixe (13 et 400 ms)",
+    S[2].ancien === 13 && A[1].ancien === 400);
+  t("crans : valeurs du seuil fixe dans les bornes de saisie (10 à 30, 300 à 3000 ms)",
+    S.every(function (c) { return c.ancien >= 10 && c.ancien <= 30; }) &&
+    A.every(function (c) { return c.ancien >= 300 && c.ancien <= 3000; }));
+  t("crans : plus sensible = seuil et plancher plus bas",
+    S.every(function (c, i) { return i === 0 || (c.ancien > S[i - 1].ancien && c.plancher > S[i - 1].plancher); }));
+  t("un réglage enregistré sur un cran, ou tout près, porte son nom",
+    P.cranSensibilite(13) === "sensible" && P.cranSensibilite(12.1) === "tres" && P.cranSensibilite(16) === "pas" &&
+    P.cranAllure(400) === "normale" && P.cranAllure(620) === "lente" && P.cranAllure(300) === "rapide");
+  t("un réglage loin de tout cran est « Personnalisé »",
+    P.cranSensibilite(12.5) === null && P.cranSensibilite(20) === null && P.cranSensibilite(10.5) === null &&
+    P.cranAllure(500) === null && P.cranAllure(1500) === null);
+  const r = P.reglagesPics(13, 400);
+  t("réglages des pics au cran d'usine : plancher 1,3 m/s², pas espacés de 330 à 1500 ms",
+    r.plancher === 1.3 && r.intervalleMinMs === 330 && r.intervalleMaxMs === 1500, r);
+  t("réglages des pics pour un réglage « Personnalisé » : entre les crans voisins, bornés aux extrêmes",
+    P.reglagesPics(12.5, 500).plancher > 0.9 && P.reglagesPics(12.5, 500).plancher < 1.3 &&
+    P.reglagesPics(12.5, 500).intervalleMinMs > 330 && P.reglagesPics(12.5, 500).intervalleMinMs < 450 &&
+    P.reglagesPics(30, 3000).plancher <= 6 && P.reglagesPics(10, 300).plancher >= 0.3 &&
+    P.reglagesPics(30, 3000).intervalleMinMs <= 1200);
+  t("réglages illisibles : ceux d'usine", P.reglagesPics(undefined, "x").plancher === 1.3);
 }
 
 function diagnostic() {
@@ -266,8 +404,8 @@ function rejouerDossier(dossier) {
   catch (e) { console.error("❌ dossier illisible : " + dossier); process.exit(2); }
   if (!fichiers.length) { console.log("Aucune trace .json dans " + dossier); return; }
   console.log("Traces rejouées : " + fichiers.length + "\n");
-  console.log("  fichier                              portage  allure     réels  13/400   écart");
-  let somme = 0, sommeAbs = 0;
+  console.log("  fichier                              portage  allure     réels   fixe   écart     pics   écart");
+  let somme = 0, sommeAbs = 0, sommePics = 0;
   fichiers.forEach(function (nom) {
     let trace = null;
     try { trace = JSON.parse(fs.readFileSync(path.join(dossier, nom), "utf8")); } catch (e) { trace = null; }
@@ -276,13 +414,18 @@ function rejouerDossier(dossier) {
     const reels = Number(trace.pasReels) || 0;
     const r = (trace.reglages || {});
     const n = compterAncien(ech, Number(r.seuil) || 13, Number(r.delaiMs) || 400).length;
-    const ecart = reels ? Math.round((n - reels) / reels * 1000) / 10 + " %" : (n + " faux pas");
+    const seuil = Number(r.seuil) || 13, delai = Number(r.delaiMs) || 400;
+    const np = P.rejouer(P.creer(P.reglagesPics(seuil, delai)), ech).length;
+    const ecart = function (x) { return (reels ? Math.round((x - reels) / reels * 1000) / 10 + " %" : "faux pas").padStart(8); };
     console.log("  " + (nom + " ".repeat(37)).slice(0, 37) + (String(trace.portage || "?") + "        ").slice(0, 9) +
-      (String(trace.allure || "?") + "          ").slice(0, 10) + String(reels).padStart(6) + String(n).padStart(8) +
-      "   " + ecart);
-    somme += reels; sommeAbs += Math.abs(n - reels);
+      (String(trace.allure || "?") + "          ").slice(0, 10) + String(reels).padStart(6) + String(n).padStart(7) +
+      ecart(n) + String(np).padStart(9) + ecart(np));
+    somme += reels; sommeAbs += Math.abs(n - reels); sommePics += Math.abs(np - reels);
   });
-  if (somme) console.log("\n  Écart absolu cumulé : " + Math.round(sommeAbs / somme * 1000) / 10 + " % des pas réels");
+  if (somme) {
+    console.log("\n  Écart absolu cumulé : seuil fixe " + Math.round(sommeAbs / somme * 1000) / 10 + " % · pics " +
+      Math.round(sommePics / somme * 1000) / 10 + " % des pas réels (réglages de chaque trace)");
+  }
 }
 
 module.exports = { signaux: { CAS: CAS, fabriquer: fabriquer, decaler: decaler, versTrace: versTrace } };
@@ -290,6 +433,8 @@ module.exports = { signaux: { CAS: CAS, fabriquer: fabriquer, decaler: decaler, 
 if (require.main === module) {
   if (process.argv[2]) { rejouerDossier(path.resolve(process.argv[2])); process.exit(0); }
   banc();
+  comportementPics();
+  crans();
   diagnostic();
   traces();
   if (echecs) { console.error("\n❌ [check-podometre] " + echecs + " contrôle(s) en échec."); process.exit(1); }

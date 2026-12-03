@@ -947,12 +947,32 @@ const PODO_BORNES = {
 // Les trois réglages de podomètre sont GLOBAUX (`app_user_prefs`) : un seul écrivain (Réglages, setGlobalPodometre)
 // et un seul lecteur (_appliquerPodometreGlobal). startX/startY restent par plan (setPlanTracking).
 const PODO_CLES = ["stepLength", "stepThreshold", "stepCooldown"];
+// Options du comptage des pas, GLOBALES elles aussi (`app_user_prefs`), avec leur valeur d'usine. ⚠️ contrat : une
+// option absente des préférences vaut sa valeur d'usine ; tout ce qui change le comportement du tracker est éteint
+// à l'usine. Écrivain : setGlobalPodoOption ; lecteur : _appliquerPodometreGlobal.
+//   podoNouveau : comptage par pics (js/ktaPodometre.js > creer) à la place du comptage à seuil fixe.
+const PODO_OPTIONS = Object.freeze({ podoNouveau: false });
 function _appliquerPodometreGlobal(cible, saved) {
   PODO_CLES.forEach(function (k) {
     const v = Number(saved && saved[k]);
     const b = PODO_BORNES[k];
     if (Number.isFinite(v) && v >= b.min && v <= b.max) cible[k] = v;
   });
+  Object.keys(PODO_OPTIONS).forEach(function (k) {
+    cible[k] = (saved && typeof saved[k] === "boolean") ? saved[k] : PODO_OPTIONS[k];
+  });
+}
+// `valeur` : booléen, ou null pour revenir à l'usine (clé retirée des préférences).
+function setGlobalPodoOption(cle, valeur) {
+  if (!Object.prototype.hasOwnProperty.call(PODO_OPTIONS, cle)) return false;
+  if (valeur !== null && typeof valeur !== "boolean") return false;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { saved = {}; }
+  if (valeur === null) delete saved[cle]; else saved[cle] = valeur;
+  if (window.APP_CONFIG) window.APP_CONFIG[cle] = valeur === null ? PODO_OPTIONS[cle] : valeur;
+  try { localStorage.setItem("app_user_prefs", JSON.stringify(saved)); } catch (e) {}
+  console.log("[Config] 👣 option du podomètre " + cle + " →", valeur);
+  return true;
 }
 function setGlobalPodometre(patch) {
   if (!patch || typeof patch !== "object") return false;
@@ -1032,6 +1052,8 @@ function appliquerTrackingPerPlan() {
 window.setPlanTracking         = setPlanTracking;
 window.appliquerTrackingPerPlan = appliquerTrackingPerPlan;
 window.setGlobalPodometre      = setGlobalPodometre;
+window.setGlobalPodoOption     = setGlobalPodoOption;
+window.KTA_PODO_OPTIONS        = PODO_OPTIONS;
 
 // 🩸 Même contrainte pour la nav intelligente : une fois l'id du plan connu.
 function appliquerSmartNavPerPlan() {

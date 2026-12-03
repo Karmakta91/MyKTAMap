@@ -74,6 +74,21 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
     const c2 = b.win.buildAppConfigFromPlan(piege);
     t("🩸 le réglage global PRIME sur l'usine à chaque reconstruction de config (tous les plans)", c2.stepLength === 0.9 && c2.stepThreshold === 16 && c2.stepCooldown === USINE.stepCooldown);
     t("null = retour à l'usine et clé retirée", b.win.setGlobalPodometre({ stepLength: null }) === true && !("stepLength" in JSON.parse(b.mem.app_user_prefs)));
+    // Options du comptage des pas : globales, éteintes à l'usine, jamais lues dans un plan.
+    const O = b.win.KTA_PODO_OPTIONS || {};
+    t("options du comptage des pas : déclarées avec leur valeur d'usine, le nouveau comptage éteint", O.podoNouveau === false);
+    const piegeOpt = { plan: {}, tracking: { podoNouveau: true, podoLongGalerie: true, podoCadence: true, podoApprendre: false } };
+    const c3 = b.win.buildAppConfigFromPlan(piegeOpt);
+    t("🩸 un plan-config ne peut allumer aucune option du comptage des pas",
+      Object.keys(O).every(function (k) { return c3[k] === O[k]; }));
+    t("setGlobalPodoOption : refuse une clé inconnue ou une valeur non booléenne",
+      b.win.setGlobalPodoOption("stepLength", true) === false && b.win.setGlobalPodoOption("podoNouveau", 1) === false);
+    t("setGlobalPodoOption : écrit dans app_user_prefs, relu à chaque reconstruction de config",
+      b.win.setGlobalPodoOption("podoNouveau", true) === true && JSON.parse(b.mem.app_user_prefs).podoNouveau === true &&
+      b.win.buildAppConfigFromPlan(piegeOpt).podoNouveau === true);
+    t("setGlobalPodoOption(null) : retour à l'usine, clé retirée",
+      b.win.setGlobalPodoOption("podoNouveau", null) === true && !("podoNouveau" in JSON.parse(b.mem.app_user_prefs)) &&
+      b.win.buildAppConfigFromPlan(piegeOpt).podoNouveau === false);
     t("setPlanTracking ne pose PLUS de podomètre par plan (startX/Y restent par plan)",
       b.win.setPlanTracking("p1", { stepLength: 0.8 }) === false && b.win.setPlanTracking("p1", { startX: 5, startY: 6 }) === true &&
       !("stepLength" in JSON.parse(b.mem["myktamap_plan_prefs_p1"])));

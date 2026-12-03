@@ -20636,3 +20636,10 @@ button.kta-cfg-ligne-action {
 .kta-podo-ligne > span { flex: 2 1 0; }
 .kta-podo-etat { color: var(--kta-texte); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .kta-podo-note { color: var(--kta-texte-3); line-height: 1.4; }
+
+/* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
+.kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }
+.kta-cfg-sous-titre {
+  margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--kta-bordure);
+  font-size: 12px; font-weight: 700; color: var(--kta-texte-2);
+}

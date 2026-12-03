@@ -9,7 +9,10 @@
 // `devicemotion`, l'horloge de la page et l'horodatage de chaque événement suivant le signal.
 //   réglages d'usine : l'app compte exactement ce que compte le banc Node, et avance d'autant · compteurs de
 //   diagnostic · bouton « Diagnostic des pas » seulement en mode debug · enregistreur : capteurs, repères, pas
-//   réels, fichier sans position ni plan, relu par le banc.
+//   réels, fichier sans position ni plan, relu par le banc · sensibilité et allure en crans nommés, réglage
+//   enregistré loin d'un cran = « Personnalisé » gardé tel quel · « Nouveau comptage des pas » : éteint à l'usine,
+//   allumé il compte comme le banc (départ au troisième pas, rien à l'arrêt secoué), éteint tout redevient comme
+//   avant, le choix survit au rechargement.
 // Captures : $PODO_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-podometre.js
 "use strict";
 
@@ -316,6 +319,167 @@ async function sectionDiagnostic(page) {
   verifier(ferme.jete === null && !ferme.panneau, "Jeter vide l'enregistrement, Fermer retire le panneau", ferme);
 }
 
+// Ouvre les Réglages, lit la section « Détection des pas », applique `gestes` ({ id: valeur } pour un select,
+// { id: true|false } pour une case), referme.
+async function reglages(page, gestes) {
+  return page.evaluate(async function (gestes) {
+    const S = window.__pd;
+    window.afficherConfig();
+    await S.pause(300);
+    const lire = function () {
+      const sel = function (id) {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        return { balise: el.tagName, valeur: el.value, choisi: el.options ? el.options[el.selectedIndex].textContent : null,
+          options: el.options ? Array.prototype.map.call(el.options, function (o) { return o.textContent; }) : null,
+          valeurs: el.options ? Array.prototype.map.call(el.options, function (o) { return o.value; }) : null };
+      };
+      const coche = function (id) { const el = document.getElementById(id); return el ? el.checked : null; };
+      return { sens: sel("cfg_stepThreshold"), allure: sel("cfg_stepCooldown"), longueur: sel("cfg_stepLength"),
+        nouveau: coche("cfg_podoNouveau"), galerie: coche("cfg_podoLongGalerie"),
+        cadence: coche("cfg_podoCadence"), apprendre: coche("cfg_podoApprendre") };
+    };
+    const avant = lire();
+    Object.keys(gestes || {}).forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (typeof gestes[id] === "boolean") { if (el.checked !== gestes[id]) el.click(); }
+      else { el.value = String(gestes[id]); el.dispatchEvent(new Event("change", { bubbles: true })); }
+    });
+    await S.pause(150);
+    const apres = lire();
+    const x = document.querySelector("#kta-cfg-modal .kta-panneau-close"); if (x) x.click();
+    await S.pause(200);
+    const m = document.getElementById("kta-cfg-modal"); if (m) m.remove();
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { prefs = {}; }
+    const C = window.APP_CONFIG;
+    return { avant: avant, apres: apres, prefs: prefs,
+      conf: { seuil: C.stepThreshold, delai: C.stepCooldown, longueur: C.stepLength, nouveau: C.podoNouveau,
+        galerie: C.podoLongGalerie, cadence: C.podoCadence, apprendre: C.podoApprendre } };
+  }, gestes || {});
+}
+
+async function sectionCrans(nav) {
+  console.log("§ Sensibilité et allure en crans nommés");
+  const page = await ouvrirPage(nav, { width: 1200, height: 800 });
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "lang", "fr.json"), "utf8"));
+  const r = await reglages(page, {});
+  const a = r.avant;
+  verifier(a.sens && a.sens.balise === "SELECT" && a.sens.options.length === 5 && a.allure.balise === "SELECT" &&
+    a.allure.options.length === 3, "deux listes : 5 sensibilités, 3 allures", { sens: a.sens, allure: a.allure });
+  verifier(a.sens.choisi === fr["config.steps.sens.sensible"] && a.sens.valeur === "13" &&
+    a.allure.choisi === fr["config.steps.allure.normale"] && a.allure.valeur === "400",
+    "appareil neuf : « " + a.sens.choisi + " » et « " + a.allure.choisi + " », soit les valeurs d'usine (13, 400 ms)",
+    { sens: a.sens.valeur, allure: a.allure.valeur });
+  verifier(a.sens.options.concat(a.allure.options).every(function (o) { return !/\d/.test(o); }),
+    "aucun chiffre dans les libellés des crans", a.sens.options.concat(a.allure.options));
+  verifier(a.sens.options.join("|") === ["ultra", "tres", "sensible", "peu", "pas"].map(function (k) {
+    return fr["config.steps.sens." + k]; }).join("|"), "ordre : du plus sensible au moins sensible", a.sens.options);
+  verifier(a.nouveau === false && r.conf.nouveau === false, "« Nouveau comptage des pas » : éteint à l'usine",
+    { case: a.nouveau, conf: r.conf.nouveau });
+  verifier(Object.keys(r.prefs).filter(function (k) { return /^podo|^step/.test(k); }).length === 0,
+    "ouvrir et fermer les Réglages n'écrit aucun réglage de podomètre", r.prefs);
+
+  const c = await reglages(page, { cfg_stepThreshold: 12, cfg_stepCooldown: 600 });
+  verifier(c.conf.seuil === 12 && c.conf.delai === 600 && c.prefs.stepThreshold === 12 && c.prefs.stepCooldown === 600,
+    "choisir « Très sensible » et « Lente » : seuil 12 et délai 600 ms enregistrés pour tous les plans",
+    { conf: c.conf, prefs: c.prefs });
+  const c2 = await reglages(page, {});
+  verifier(c2.avant.sens.choisi === fr["config.steps.sens.tres"] && c2.avant.allure.choisi === fr["config.steps.allure.lente"],
+    "Réglages rouverts : les crans choisis sont affichés", { sens: c2.avant.sens.choisi, allure: c2.avant.allure.choisi });
+  await page.context().close();
+
+  // Réglage enregistré loin de tout cran, et un autre tout près d'un cran.
+  const page2 = await ouvrirPage(nav, { width: 1200, height: 800 }, { stepThreshold: 12.5, stepCooldown: 410 });
+  const p = await reglages(page2, {});
+  verifier(p.avant.sens.choisi === fr["config.steps.perso"] && p.avant.sens.options.length === 6 &&
+    p.avant.sens.valeur === "12.5" && p.conf.seuil === 12.5 && p.prefs.stepThreshold === 12.5,
+    "seuil enregistré à 12,5 (entre deux crans) : « Personnalisé », valeur gardée telle quelle",
+    { sens: p.avant.sens, conf: p.conf.seuil });
+  verifier(p.avant.allure.choisi === fr["config.steps.allure.normale"] && p.avant.allure.options.length === 3 &&
+    p.conf.delai === 410 && p.prefs.stepCooldown === 410,
+    "délai enregistré à 410 ms (tout près d'un cran) : « Normale », valeur non réécrite", { allure: p.avant.allure, conf: p.conf.delai });
+  const s = signal("normale");
+  const r12 = await page2.evaluate(async function (lignes) {
+    const S = window.__pd; await S.partir(); S.jouer(lignes); const m = S.mesure(); window.stopTracking(); return m;
+  }, s.lignes);
+  const att = compteNode(P.creerAncien({ seuil: 12.5, delaiMs: 410 }), s.ech);
+  verifier(r12.pas === att, "« Personnalisé » : l'app compte avec la valeur enregistrée (" + r12.pas + " pas = banc à 12,5 / 410 ms)",
+    { pas: r12.pas, attendu: att });
+  const q = await reglages(page2, { cfg_stepThreshold: 14.5 });
+  const q2 = await reglages(page2, {});
+  verifier(q.conf.seuil === 14.5 && q2.avant.sens.options.length === 5 && q2.avant.sens.choisi === fr["config.steps.sens.peu"],
+    "choisir un cran remplace le réglage personnalisé, qui n'est plus proposé", { conf: q.conf.seuil, options: q2.avant.sens.options });
+  await page2.context().close();
+}
+
+function detecteurPicsUsine() { return P.creer(P.reglagesPics(13, 400)); }
+
+async function sectionNouveau(nav) {
+  console.log("§ « Nouveau comptage des pas » — allumé, éteint");
+  const page = await ouvrirPage(nav, { width: 1200, height: 800 });
+  const on = await reglages(page, { cfg_podoNouveau: true });
+  verifier(on.apres.nouveau === true && on.conf.nouveau === true && on.prefs.podoNouveau === true,
+    "case cochée : réglage enregistré sur l'appareil", { conf: on.conf, prefs: on.prefs });
+  for (const id of ["normale", "main", "lente", "secoue", "manipule", "rafales"]) {
+    const r = await rejouerCas(page, id);
+    const attendu = compteNode(detecteurPicsUsine(), r.signal.ech);
+    verifier(r.pas === attendu && (r.signal.cas.arret ? r.pas === 0 : Math.abs(r.pas - r.signal.vrais) <= 0.05 * r.signal.vrais),
+      "« " + r.signal.cas.nom + " » : " + r.pas + " pas dans l'app = " + attendu + " au banc (" + r.signal.vrais + " réels)",
+      { pas: r.pas, attendu: attendu, vrais: r.signal.vrais });
+    if (id === "normale") {
+      verifier(!!r.etat && r.etat.algo === "pics" && r.etat.enMarche === true && Math.abs(r.etat.hz - 60) < 2,
+        "compteurs : comptage par pics, marche en cours, 60 Hz", r.etat);
+      verifier(Math.abs(-r.dy - attendu * 0.7 * 4.9) < 400 && Math.abs(r.dx) < 0.01 && r.dy < 0,
+        "le tracker avance d'un pas de 0,7 m par pas compté", { dy: r.dy });
+    }
+  }
+  // Départ : rien pendant deux pas, trois pas d'un coup au troisième.
+  const dep = SIG.fabriquer({ graine: 61, bruit: 0.1, phases: [{ duree: 2 }, { duree: 4, f: 1.8, A: 3.5 }] });
+  const lignes = dep.ech.map(function (e) { return [e.t, e.ax, e.ay, e.az, e.t]; });
+  const d = await page.evaluate(async function (lignes) {
+    const S = window.__pd; await S.partir();
+    const vus = [];
+    S.jouer(lignes, function (i) { const n = window.getStepCount(); if (!vus.length || vus[vus.length - 1][1] !== n) vus.push([Math.round(lignes[i][0]), n]); });
+    window.stopTracking();
+    return vus;
+  }, lignes);
+  verifier(d.length >= 3 && d[0][1] === 0 && d[1][1] === 3 && d[2][1] === 4,
+    "départ : compteur à 0, puis 3 d'un coup au troisième pas (à " + (d[1] && d[1][0] - 2000) + " ms du début de la marche), puis un par un",
+    d.slice(0, 4));
+
+  // Le choix survit au rechargement de la page.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await attendre(page, function () { return !!window.PlanRegistry && window.PlanRegistry.getAll().length > 0; }, 20000);
+  await page.waitForTimeout(1000);
+  const boot = await page.evaluate(function () {
+    const tous = window.PlanRegistry.getAll();
+    const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+    window.__pret = false;
+    Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    return true;
+  });
+  await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+  const apresReload = await page.evaluate(function () { return window.APP_CONFIG.podoNouveau; });
+  verifier(boot && apresReload === true, "page rechargée, plan rouvert : le nouveau comptage est toujours allumé", apresReload);
+  await page.context().close();
+
+  // Éteint : tout redevient comme avant.
+  const page2 = await ouvrirPage(nav, { width: 1200, height: 800 }, { podoNouveau: true });
+  const etait = await page2.evaluate(function () { return window.APP_CONFIG.podoNouveau; });
+  const off = await reglages(page2, { cfg_podoNouveau: false });
+  verifier(etait === true && off.conf.nouveau === false && off.prefs.podoNouveau === false,
+    "case décochée : le comptage habituel est rétabli", { etait: etait, conf: off.conf, prefs: off.prefs });
+  for (const id of ["normale", "secoue"]) {
+    const r = await rejouerCas(page2, id);
+    const attendu = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), r.signal.ech);
+    verifier(r.pas === attendu && r.etat.algo === "ancien",
+      "éteint, « " + r.signal.cas.nom + " » : " + r.pas + " pas = comptage à seuil fixe du banc", { pas: r.pas, attendu: attendu });
+  }
+  await page2.context().close();
+}
+
 async function sectionTelephone(nav) {
   console.log("§ Téléphone 390×844 — panneau de diagnostic");
   const page = await ouvrirPage(nav, { width: 390, height: 844 });
@@ -342,6 +506,8 @@ async function sectionTelephone(nav) {
     const page = await sectionUsine(nav);
     await sectionDiagnostic(page);
     await page.context().close();
+    await sectionCrans(nav);
+    await sectionNouveau(nav);
     await sectionTelephone(nav);
   } catch (e) {
     problemes.push("exception : " + (e && e.stack || e));
