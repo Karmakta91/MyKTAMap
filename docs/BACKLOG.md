@@ -54,9 +54,6 @@
   `qui: Claude · action: topo · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
   · id: detection-contour-milieu-trait`
 
-- **Vue 3D : capture de la vue en PNG** — ✅ vérifié 02/12 : aucune capture dans vue3d.js. Partager une vue,
-  l'insérer dans un compte rendu (repli partage iPhone, cf telechargement-commun-ios).
-  `qui: Claude · action: topo puis lot · fini: PNG de la vue téléchargé, Chromium et WebKit · depuis: 02/12/2026 · taille: S · id: vue3d-capture-png`
 - **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
   `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android

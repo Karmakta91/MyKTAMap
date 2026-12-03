@@ -83,6 +83,8 @@
 // deux textures (proche, lointaine), pixels bornés.
 // Mini-carte et bandeau de guidage au téléphone (59, KTA_V3D_SEUL=mcbandeau) : à droite du bandeau en paysage bas,
 // sous lui en portrait dès la rotation, ResizeObserver débranché à la fermeture.
+// Capture de la vue en PNG (KTA_V3D_SEUL=capture : § capture, Chromium puis WebKit) : ligne du panneau ⚙️, fichier
+// téléchargé, dimensions du canvas, scène lisible, aucun preserveDrawingBuffer permanent.
 // Tuile ⚙️ au doigt en paysage bas : un glisser posé sur une ligne la fait défiler (KTA_V3D_SEUL=tuile).
 // Vignette photo du POI le plus proche (KTA_V3D_SEUL=photosPoi) : une seule, sur le plus proche, retirée et libérée
 // en s'éloignant, POI sans photo inchangé, greffe et vue d'édition dézoomée sans vignette, mémoire sur 20 allers-retours.
@@ -19544,6 +19546,136 @@ async function sectionSurvolEdition(nav) {
   }
 }
 
+// Capture de la vue (KTA_V3D_SEUL=capture) : clic réel sur la ligne du panneau ⚙️ → un PNG téléchargé au nom daté,
+// aux dimensions du canvas, scène lisible (pas noire), toast de succès ; aucun preserveDrawingBuffer permanent ;
+// la vue reste vivante après la capture. Joué sous chaque moteur (Chromium, WebKit s'il est installé).
+async function sectionCapture(nav) {
+  const moteur = nav.browserType().name();
+  const nom = "§ capture (" + moteur + ") ";
+  console.log("§ capture — PNG de la vue 3D, " + moteur);
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block",
+    acceptDownloads: true });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () {
+      return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+        window.PlanRegistry.getAll().length > 0;
+    }, 20000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+      const tous = window.PlanRegistry.getAll();
+      const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+      window.__pret = false;
+      Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    });
+    await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+    await page.waitForTimeout(1500);
+    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    const a = await page.evaluate(async function () {
+      const m = document.getElementById("kta-session-modal");
+      if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+      if (window.getTrackingActif()) window.stopTracking();
+      const K = window.KtaVue3D, W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+      const C = window.APP_CONFIG, sc = C.scale;
+      const vide = function () { return []; };
+      window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.getAllEmbeddedStructures = vide;
+      C.multiLevel = false;
+      window.setPlanRenduVue3D(null, "structures");
+      const P = function (x, z) { return { x: W / 2 + x * sc, y: H / 2 + z * sc }; };
+      window.setRoads([{ id: "c1", uid: "rd_cap_1", points: [P(-6, 0), P(8, 0)], level: C.activeLevel, type: "galerie" }]);
+      window.setZones([]); window.setStructures([]);
+      window.setEditorPoints([Object.assign({ id: "c2", nom: "Salle", uid: "pt_cap_1", level: C.activeLevel,
+        tags: ["salle"] }, P(4, 1))]);
+      window.KtaGalerie.invalider();
+      await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90, niveau: C.activeLevel } });
+      for (let i = 0; i < 8; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+      const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas");
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+      return { pdb: gl.getContextAttributes().preserveDrawingBuffer, w: cv.width, h: cv.height };
+    });
+    verifier(a.pdb === false, nom + "pas de preserveDrawingBuffer permanent", a);
+    await page.click('#kta-vue3d [data-v3d="reglages"]');
+    await page.waitForTimeout(200);
+    const vis = await page.evaluate(function () {
+      const b = document.querySelector('#kta-vue3d [data-v3d="capturer"]');
+      const r = b && b.getBoundingClientRect(), t = document.getElementById("kta-v3d-reglages");
+      return { present: !!b, visible: !!r && r.width > 0 && r.height > 0, ico: !!(b && b.querySelector("svg.kta-ico")),
+        texte: b ? b.textContent.trim() : "", dansTuile: !!(b && t && t.contains(b)),
+        haut: !!document.querySelector('#kta-vue3d .kta-v3d-haut [data-v3d="capturer"]') };
+    });
+    verifier(vis.present && vis.visible && vis.ico && vis.dansTuile && !vis.haut && /\S/.test(vis.texte),
+      nom + "ligne « Capturer la vue » dans le panneau ⚙️ (icône + texte), pas dans la rangée du haut", vis);
+    const [dl] = await Promise.all([
+      page.waitForEvent("download", { timeout: 15000 }),
+      page.click('#kta-vue3d [data-v3d="capturer"]')
+    ]);
+    const nomPng = dl.suggestedFilename();
+    verifier(/^myktamap-vue3d-\d{8}-\d{6}\.png$/.test(nomPng), nom + "nom du fichier daté", nomPng);
+    const chemin = await dl.path();
+    const octets = require("fs").readFileSync(chemin);
+    const signe = octets.slice(0, 8).toString("hex") === "89504e470d0a1a0a";
+    const larg = octets.readUInt32BE(16), haut = octets.readUInt32BE(20);
+    verifier(signe && larg === a.w && haut === a.h, nom + "PNG valide aux dimensions du canvas (" + a.w + "×" +
+      a.h + ")", { signe: signe, larg: larg, haut: haut });
+    const px = await page.evaluate(async function (b64) {
+      const img = new Image();
+      await new Promise(function (ok, ko) { img.onload = ok; img.onerror = ko; img.src = "data:image/png;base64," + b64; });
+      const c = document.createElement("canvas");
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let clair = 0;
+      const couleurs = new Set();
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] + d[i + 1] + d[i + 2] > 30) clair++;
+        if (i % 4096 === 0) couleurs.add(d[i] + "," + d[i + 1] + "," + d[i + 2]);
+      }
+      return { part: +(clair / (d.length / 4)).toFixed(3), couleurs: couleurs.size };
+    }, octets.toString("base64"));
+    verifier(px.part > 0.02 && px.couleurs > 3, nom + "scène lisible : pixels non noirs et plusieurs couleurs", px);
+    await page.waitForTimeout(400);
+    const apres = await page.evaluate(function () {
+      const t = document.body.innerText;
+      return { toast: /myktamap-vue3d-\d{8}-\d{6}\.png/.test(t), actif: !!window.KtaVue3D.etat(),
+        pdb: (function () {
+          const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas");
+          const gl = cv.getContext("webgl2") || cv.getContext("webgl");
+          return gl.getContextAttributes().preserveDrawingBuffer;
+        })() };
+    });
+    verifier(apres.toast && apres.actif && apres.pdb === false,
+      nom + "toast de succès avec le nom, vue toujours vivante, tampon non conservé", apres);
+    // iPhone simulé : la feuille de partage reçoit le fichier PNG (nom daté), sans téléchargement.
+    await page.evaluate(function () {
+      window.__partage = null;
+      window.ktaEstIos = function () { return true; };
+      navigator.canShare = function () { return true; };
+      navigator.share = function (d) {
+        window.__partage = { n: d.files.length, nom: d.files[0].name, type: d.files[0].type, taille: d.files[0].size };
+        return Promise.resolve();
+      };
+    });
+    await page.click('#kta-vue3d [data-v3d="capturer"]');
+    await attendre(page, function () { return !!window.__partage; }, 5000);
+    const part = await page.evaluate(function () { return window.__partage; });
+    verifier(part && part.n === 1 && /^myktamap-vue3d-\d{8}-\d{6}\.png$/.test(part.nom) && part.type === "image/png" &&
+      part.taille > 1000, nom + "iPhone simulé : feuille de partage avec le PNG", part);
+    await page.evaluate(function () { return window.KtaVue3D.fermer(); });
+    verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 3));
+  } finally {
+    await ctx.close();
+  }
+}
+
 (async function main() {
   const lancement = { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] };
   const nav = await lancerNavigateur(chromium, lancement);
@@ -19650,7 +19782,7 @@ async function sectionSurvolEdition(nav) {
       SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
       SEUL === "survolEdition" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
-      SEUL === "mkmg" || SEUL === "mkmgmasse") {
+      SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "capture") {
       ouvert = true;
     } else if (SEUL === "saut" || SEUL === "solniveaux") {
       ouvert = true;
@@ -26216,6 +26348,13 @@ async function sectionSurvolEdition(nav) {
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);
+    if (!SEUL || SEUL === "capture") {
+      await sectionCapture(nav);
+      const wk = await lancerNavigateur.lancerMoteur("webkit");
+      if (wk) {
+        try { await sectionCapture(wk); } finally { await wk.close(); }
+      } else console.log("  ℹ️ WebKit absent : § capture jouée sous Chromium seul");
+    }
     if (!SEUL || SEUL === "mkmgniveaux") await sectionMkmgNiveaux(nav);
     if (!SEUL || SEUL === "mkmg") await sectionMkmgArsenal(nav);
     if (!SEUL || SEUL === "mkmgmasse") await sectionMkmgMasse(nav);

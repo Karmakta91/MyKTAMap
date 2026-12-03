@@ -417,6 +417,43 @@ window.ktaEstIos = function() {
   } catch (e) { return false; }
 };
 
+// ── Enregistrer un fichier généré (Blob) : feuille de partage sur iPhone, sinon téléchargement ──────────
+// ⚠️ contrat : window.ktaEnregistrerFichier(blob, nom, surOk) — à appeler dans le geste (clic) : navigator.share et
+// window.open exigent une activation, un .then() avant eux la perdrait sur iOS. `surOk` est appelé quand le fichier
+// est parti (partagé ou lien cliqué), jamais si la feuille de partage est fermée sans choix.
+// iPhone / iPad : feuille de partage avec le fichier (Enregistrer dans Fichiers…), le lien `download` d'un Blob étant
+// capricieux dans la PWA posée sur l'écran d'accueil ; ailleurs lien `download` ; sans attribut `download`, le
+// fichier s'ouvre dans un nouvel onglet. Le partage refusé (hors geste, non supporté) retombe sur le lien.
+window.ktaEnregistrerFichier = function(blob, nom, surOk) {
+  const ok = function() { if (typeof surOk === "function") surOk(); };
+  const lien = function() {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    if ("download" in a) {
+      a.href = url; a.download = nom; a.style.display = "none";
+      document.body.appendChild(a); a.click(); a.remove();
+      ok();
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+    // Délai large : l'onglet ouvert lit encore l'URL après le retour de window.open.
+    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+  };
+  let fichier = null;
+  try { fichier = new File([blob], nom, { type: blob.type }); } catch (e) { fichier = null; }
+  let partageable = false;
+  try {
+    partageable = window.ktaEstIos() && !!fichier && typeof navigator.share === "function" &&
+                  typeof navigator.canShare === "function" && navigator.canShare({ files: [fichier] });
+  } catch (e) { partageable = false; }
+  if (!partageable) { lien(); return; }
+  navigator.share({ files: [fichier], title: nom }).then(ok).catch(function(err) {
+    if (err && err.name === "AbortError") return;   // feuille fermée par l'utilisateur
+    console.warn("[Utils] partage du fichier impossible, téléchargement :", err);
+    lien();
+  });
+};
+
 // ── Documents PDF (Mode Histoire, Carnet) : type, nom, contenu, et action « Ouvrir / Enregistrer » ──────────
 // 🩸 Un Blob sans type `application/pdf` (fichier extrait d'un ZIP, copie ancienne) : iframe qui télécharge au lieu
 // d'afficher, fichier enregistré sans extension. Toujours passer par ktaBlobPdf avant createObjectURL.
