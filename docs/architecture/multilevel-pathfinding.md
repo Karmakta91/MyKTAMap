@@ -811,6 +811,36 @@ Décision de KARMA (QCM du 11/11/2026, `docs/ETUDE_REMBLAIS.md` § 8 et 11, lot 
   abaissé, talus, inter-plans, guidage, zones à coût inchangées), `scripts/smoke/checkup-comble-itineraire.js`
   (masse-sol, vrais registres).
 
+### Sol abaissé qui débouche sur le niveau du dessous
+
+Une masse au sol de part négative dont la case **Débouche en dessous** est cochée (`debouche: true`,
+`data-formats.md`) perce jusqu'au niveau du dessous. Une seule lecture : `masseSol.js > debouche(zone)` →
+`{ niveau, dessous, profondeur }` (profondeur = dénivelé des deux sols) ; carte, fiche, exports, Vérifier le plan et
+vue 3D passent par elle.
+
+- **Itinéraire** (décision produit) : la case ne crée aucun passage. Le graphe ne change de niveau que par un tracé
+  `jonction` (§ 26.5) : le **raccord** d'un débouché est un tracé jonction entre ses deux niveaux dont un sommet est
+  dans le contour ou dont un segment le coupe (`masseSol.js > estRaccord`, `raccordDebouche`). Sans lui, pas de
+  passage. Le coût de la traversée reste celui d'un sol abaissé (×1, § Masse au sol).
+- **Raccord proposé puis validé** (comme les raccords d'un passage entre niveaux, § 26.11) : la fiche dit s'il y a un
+  raccord ; sinon **Proposer un raccord** (`zones.js > ktaProposerRaccordDebouche`) calcule un tracé
+  (`masseSol.js > proposerRaccord` : galerie du niveau la plus proche du haut — rayon de 5 m de
+  `KtaPoiJonction.proposerRaccords` —, haut et bas de la première pente posée ou centre du contour, galerie du niveau
+  du dessous la plus proche du bas), le montre en aperçu et ne le crée qu'après validation
+  (`KtaConvertir.creerRaccordDebouche` : tracé jonction de session, uid, une entrée ⏪). Un niveau sans galerie à
+  portée : dit, rien n'est proposé.
+- **Vue 3D** : le raccord d'un débouché n'est **pas** une galerie inclinée (`galerieEmprise.js > pente` rend `null`
+  pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `tracking.md` § Vue 3D › Sol
+  abaissé qui débouche.
+- **Carte** (`zones.js > ktaMarquesDebouche`, géométrie de `masseSol.js > marquesDebouche`) : sur le niveau de la
+  zone, motif en losanges du canon (`ktaStyleOptsZone` → `opts.debouche`, aplat plus dense là où il n'y a pas de
+  motif), flèche ↓ et étiquette du niveau atteint ; son niveau masqué et celui du dessous affiché : le contour de
+  l'ouverture en pointillé, sans fond. Zones de calque : les deux jeux sont posés, `utils.js >
+  _filtreNiveauSurPolygonData` montre celui du niveau affiché. Légende (in-app et export) : une ligne « Sol abaissé
+  qui débouche en dessous » dès qu'une zone débouche (`ktaEchantillonType(…, { debouche: true })`). Export image et
+  PDF : mêmes marques (`exporter.js > _marquesDebouche`). KMZ et GeoJSON portent le champ, sans marque.
+- Garde-fous : `check-masse-sol.js` § 5 ter, `scripts/smoke/checkup-debouche.js`.
+
 ### Table unique des types de zone durs
 
 `pathfinder.js > TYPES_ZONES_DURS` (exposée `Pathfinder.TYPES_ZONES_DURS`, test `Pathfinder.estZoneDure(type)`) est la
@@ -842,6 +872,8 @@ déclarés coupés sont exactement ceux que `grapheDeTraces(…, { includeZones:
 | **C1** tracé coupé | Chaque segment de galerie (tout type sauf jonction et itinéraire) contre les obstacles durs de son niveau (plan ouvert : `controle.obstaclesDuPlan`, la collecte même de l'itinéraire ; données fournies : `obstaclesDe` ; puis `preparer`), zones candidates par une grille de leurs boîtes (`controle.grilleZones`, 128 px, filtre exact). Un constat par paire (tracé, obstacle) ; zone : longueur du tracé dans la zone (`longueurDansPolygone`) ; mur : point de croisement. **Au bord** sous 0,5 m (`BORD_M` ; plan sans échelle : 10 px/m supposés, `ECHELLE_SANS_CALAGE`) : longueur dans la zone, ou distance du croisement au bout du tracé le plus proche. Obstacle marqué **galerie condamnée** (`condamne: true`) : paire retirée par `_c1` (l'avertissement à la saisie aussi), l'obstacle bloque toujours l'itinéraire. **Motif « lien »** (`_c1Liens`) : bout libre de galerie à portée de jonction d'un autre tracé, mais dont tout lien traverse un obstacle dur — l'itinéraire s'y arrête alors que le dessin paraît raccordé, et C5 se tait (graphe des Raccords sans obstacle). Liste de `Pathfinder.controle.boutsCoupes` (le même enrichissement que l'itinéraire, aucune règle recopiée ; graphe construit sur le **voisinage** des bouts qu'un obstacle dur approche — leur segment élargi de la portée, les tracés et obstacles qui le touchent —, égal au graphe complet sur des réseaux fictifs denses, `check-verifier-plan.js` § 3 ter ; sans ce tri, autant qu'un itinéraire : ~9 s sur 10 000 tracés et 1 000 zones inaccessibles, ~3 s avec) ; l'outil ne fait que nommer l'obstacle (`zonesQuiBloquent` / `mursQuiCoupent` sur le lien refusé). Obstacle condamné : rien. Hors passe légère et hors avertissement à la saisie | Bloquant ; **À revoir** pour le motif « lien » (le tracé n'est pas coupé, souvent un cul-de-sac voulu contre le mur, décision produit) |
 | **C2** passage sans raccord | POI qui relie des niveaux (`KtaPoiJonction.estJonction`) avec un moyen de passage (pas le puits d'aération) : pour chaque niveau, aucun raccord validé (`accroches`), ou aucun qui retombe à `PROXIMITY_TOLERANCE` (15 px) d'une galerie de ce niveau (« perdu », comme `_injecterJonctionsPoi` qui l'ignore). Le nombre de galeries que `proposerRaccords` proposerait est affiché | Bloquant au niveau de départ ou d'arrivée ; **Info** pour un niveau intermédiaire sans raccord, marqué « traversé » (le pathfinder le traverse sans y déboucher : l'itinéraire n'est pas trompé, décision produit) |
 | **C3** tracé jonction mal posé | `fromLevel` = `toLevel`, ou un bout à plus de `PROXIMITY_TOLERANCE` de toute galerie de son niveau (le graphe ne le raccroche à rien) | Bloquant |
+| **C13** sol abaissé qui débouche sans raccord | Zone `masse-sol` dont `debouche` vaut vrai : aucun tracé jonction ne la relie au niveau du dessous (`KtaMasseSol.raccordDebouche`, la règle de la fiche et de la 3D) ; motif « sans effet » quand la case ne débouche sur rien (`KtaMasseSol.debouche` nul : zone sur plusieurs niveaux, aucun niveau dessous) | À revoir ; **Info** pour « sans effet » |
+| **C14** niveaux entremêlés | Écart négatif entre deux niveaux qui se suivent (`getPlanNiveauxVerticaux`, plan ouvert seulement) : les deux niveaux et l'écart. Constat sans objet (`niveaux`), la carte reste entière ; rien sur la carte 2D | Info |
 | **C12** tracé qui traverse une zone Comblé ou effondrée | Même parcours que C1 (`_traversees`), sur les zones à coût que lit le graphe (`controle.zonesCoutDuPlan` / `zonesCoutDe`) : un constat par paire, longueur dans la zone, « au bord » sous 0,5 m. Ce n'est pas une erreur : l'itinéraire l'évite s'il peut et dit quand il y passe ; on confirme la galerie ou on corrige la zone (décision produit) | À revoir |
 | **C4** objets en double | Même famille, même type, même niveau (`level`, `niveaux`, bouts d'une jonction), même géométrie au **cm** près (échelle du plan, sinon 10 px/m) ; contour fermé : départ et sens quelconques ; point : même position, même tag, même nom. Table de hachage des empreintes, un constat par groupe (clé `C4|uid|uid…` triés). `identiques` : égaux en tout hors `uid`, `updatedAt`, `id`, `layerId`, champs `_…` et champs d'affichage des registres de calque (`polygon`, `origOpacity`, `origFillOpacity`) ; 🩸 la comparaison (`_stable`) ne descend que dans les tableaux et les objets simples, cycles gardés : une couche Leaflet compte comme un jeton fixe (deux doublons d'un calque faisaient déborder la pile). 🩸 Arrondi : deux copies de part et d'autre d'une frontière (écart < 1 cm) ne sont pas vues. Les deux morceaux d'un ✂️ (`ajusterSommets.js > _couper`) partagent un sommet mais pas leur géométrie : jamais en double | À revoir |
 | **C5** écart du réseau | `KtaRaccords.detecter()` tel quel (plan ouvert seulement). Bandeau : **Raccorder** (`KtaRaccords.raccorder`, son historique et le rapatriement d'un calque) ; **Vu, normal** = `KtaRaccords.ignorer` (une seule mémoire, celle de la carte Raccords, qui reste, décision 10a) | À revoir |
@@ -868,7 +900,7 @@ ignorée. Seulement pour le plan ouvert : des données passées à `analyser(don
 cache. C10 (~40 ms sur le même jeu) n'en a pas besoin. Éprouvé par `check-verifier-plan.js` §13 bis (compte des
 appels, 3 falsifications) et le checkup (2 ouvertures = 1 appel, modification = 2, « Vu, normal » = 0 de plus).
 
-C2, C3 et C8 ne valent qu'en plan multi-niveau. **Vu, normal** : clé `contrôle|identité[|identité|détail]`
+C2, C3, C8, C13 et C14 ne valent qu'en plan multi-niveau. **Vu, normal** : clé `contrôle|identité[|identité|détail]`
 (identité = `uid`, sinon empreinte du type et des sommets au dixième de px) dans la pref du plan `verifVus` (`config.js >
 get/setPlanVerifVus`), sur l'appareil seulement. Modifier l'objet ne fait pas revenir le constat ; 🩸 un objet de
 calque sans `uid` revient s'il est redessiné. **Saisie** : à chaque `kta:donneesPlanChange` (tracés, zones,
@@ -1005,7 +1037,7 @@ Chaque niveau a un **sol** (la profondeur ci-dessus), une **hauteur de galerie**
 dessus. Ce sont les données que la jonction en pente, les niveaux voisins en 3D et l'entremêlement consomment.
 
 **⚠️ Contrat — un seul accès** : `config.js > getNiveauVertical(niveau, planId)` →
-`{ niveau, solM, hauteurM, plafondM, ecartM, sourceHauteur }`. `getPlanNiveauxVerticaux(planId, niveaux?)` rend la
+`{ niveau, solM, hauteurM, plafondM, ecartM, sourceHauteur, plancherM, sourcePlancher }`. `getPlanNiveauxVerticaux(planId, niveaux?)` rend la
 liste du haut vers le bas. Personne ne relit `niveauxProfondeur` / `niveauxHauteur` à la main
 (`check-niveaux-verticaux.js` le vérifie pour la hauteur).
 
@@ -1016,6 +1048,13 @@ liste du haut vers le bas. Personne ne relit `niveauxProfondeur` / `niveauxHaute
 | `plafondM` | `solM + hauteurM`, `null` sans sol |
 | `ecartM` | `sol(n + 1) − plafond(n)`, `null` si un des deux sols manque ; **négatif = entremêlé** d'autant |
 | `sourceHauteur` | `"pref"`, `"plan"` ou `"defaut"` |
+| `plancherM` | épaisseur de roche sous le sol du niveau, **réglée** : pref du niveau (`niveauxPlancher`) → plan-config (`plan.niveauxPlancher`) → 2 m ; `sourcePlancher` de même |
+
+**Le plancher n'est pas une seconde vérité** (décision produit) : il ne sert que là où les sols ne disent rien. Entre
+deux niveaux dont les sols sont renseignés, la roche est l'écart du niveau du dessous ; sinon `galerieEmprise.js >
+denivele` compte, par niveau franchi, la hauteur du niveau du dessous plus le plancher du niveau du dessus (2 m par
+défaut : la valeur d'avant le réglage, aucun plan ne bouge). `denivele` est son seul lecteur : galerie inclinée,
+niveaux voisins de la 3D, puits et escaliers, sol abaissé qui débouche.
 
 **Une seule vérité verticale : le sol et la hauteur. L'écart n'est jamais stocké** (décision produit). Le
 garder à côté des sols ferait deux vérités qui se contredisent ; le stocker à la place des sols ferait bouger les
@@ -1029,7 +1068,9 @@ plafond ni écart ; l'itinéraire lit toujours `getProfondeurNiveau`, inchangé.
 des appelants est rangé sous la clé `"0"`.
 
 **Saisie** — une seule table (`profondeurNiveaux.js > tableHtml / brancherTable / lireTable`), colonnes Sol /
-Hauteur / Écart / Sans :
+Hauteur / Écart / Plancher / Sans. Le champ Plancher se saisit tant que le sol du niveau ou de celui du dessous
+manque ; avec les deux, il montre l'écart du niveau du dessous, en lecture (le réglage est gardé, `data-regle`).
+`setPlanPlanchersNiveaux` ne garde en pref que ce qui diffère du plan ; `effacerReglagesNiveaux` le retire aussi :
 - **Générateur** : sous la case multi-niveau, cinq niveaux proposés (0 à −25 m, 5 m d'un sol au suivant, galeries
   de 2 m, donc écart 3 m), un plan rouvert repris tel quel (`null` et trous compris). Écrit `niveauxProfondeur` et
   `niveauxHauteur` ; plan à un niveau : la hauteur seule, écrite seulement si elle diffère de 2 m.
@@ -1044,7 +1085,8 @@ Hauteur / Écart / Sans :
 **Consommateurs** : la vue 3D prend la hauteur du niveau affiché à l'ouverture et à chaque changement de niveau
 (`vue3d.js > _prendreHauteurDuNiveau`, appelé par `_reindexer`) ; ⛏️ Volume exploité celle du niveau mesuré ; la
 galerie inclinée d'un tracé jonction (`galerieEmprise.js > pente`, `denivele`) les sols des deux niveaux qu'elle
-relie (repli sans sols : une hauteur de galerie et 2 m de roche par niveau franchi, `ROCHE_SANS_SOLS_M` ; avec sols,
+relie (repli sans sols : une hauteur de galerie et le plancher réglé du niveau du dessus par niveau franchi, 2 m par
+défaut ; avec sols,
 l'écart saisi fait foi, négatif compris) et leurs deux hauteurs ; les **niveaux voisins**
 de la vue 3D (`vue3d.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
 à l'autre à leur altitude réelle (`_etenduePassage`) ; l'**entremêlement** (écart négatif) : union des vides des

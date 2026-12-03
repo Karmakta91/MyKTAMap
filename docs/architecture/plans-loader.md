@@ -405,8 +405,9 @@ Checkup : `scripts/smoke/checkup-rognage.js` (pixel lu dans les tuiles du ZIP, C
 
 Sous la case multi-niveau, la table de `profondeurNiveaux.js` (la même que ⚙️ Réglages) : `_plannerRendreNiveaux`
 la refait quand la case change (table multi-niveau mise de côté dans `_plannerNiveauxGardes`, rendue si on
-recoche), `_preRemplirFormulaire` la remplit d'un plan rouvert, `_genererZip` écrit `plan.niveauxProfondeur` et
-`plan.niveauxHauteur` (`_plannerLireNiveaux`). L'écart n'est jamais écrit. Format : `data-formats.md` ; contrat :
+recoche), `_preRemplirFormulaire` la remplit d'un plan rouvert, `_genererZip` écrit `plan.niveauxProfondeur`,
+`plan.niveauxHauteur` et `plan.niveauxPlancher` (les planchers qui diffèrent de 2 m seulement ; `_plannerLireNiveaux`).
+L'écart n'est jamais écrit. Format : `data-formats.md` ; contrat :
 `multilevel-pathfinding.md` § Hauteur et écart par niveau ; checkup : `checkup-niveaux-verticaux.js`.
 
 #### 58.6 Pour étendre
