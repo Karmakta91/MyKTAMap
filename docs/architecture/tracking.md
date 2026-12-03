@@ -2989,8 +2989,9 @@ filtres, pente du sol, bandeau à refaire).
   (`_niveauxMontres` lit `visibleLevels`). Checkup § 46
   (`KTA_V3D_SEUL=estomper`), § 46 bis (`=transparence`), § 48 (`=fantome`).
 - **Capture de la vue** (ligne « Capturer la vue » du panneau ⚙️, `capturer`, pas dans la rangée du haut) : PNG du
-  canvas WebGL seul, sans les boutons ; nom `myktamap-vue3d-AAAAMMJJ-HHMMSS.png`. La scène est rendue puis `toBlob`
-  appelé dans la même tâche (le tampon d'un contexte sans `preserveDrawingBuffer` est vidé après l'image montrée :
+  canvas WebGL seul, sans les boutons ; nom `myktamap-vue3d-AAAAMMJJ-HHMMSS.png`. La scène est rendue puis lue aussitôt,
+  en SYNCHRONE (`toDataURL` → Blob, pas `toBlob` dont le rappel tardif ferait refuser le partage iOS)
+  (le tampon d'un contexte sans `preserveDrawingBuffer` est vidé après l'image montrée :
   jamais `preserveDrawingBuffer: true`, coût permanent). Agit au `click` (le partage iOS exige une activation, que le
   toucher ne donne qu'au relâchement). Enregistrement par `utils.js > ktaEnregistrerFichier(blob, nom, surOk)` :
   feuille de partage avec le fichier sur iPhone / iPad (`canShare({files})`), sinon lien `download` ; toast de succès.

@@ -15281,10 +15281,11 @@
 
   // ── Capture de la vue en PNG ──────────────────────────────────────────────────────────────────────
   // ⚠️ contrat : l'image est celle du canvas WebGL seul (sans boutons ni bandeaux). Le tampon d'un contexte sans
-  // preserveDrawingBuffer est vidé une fois l'image montrée : la scène est donc rendue ICI, puis toBlob est appelé
-  // dans la même tâche (il copie le tampon tout de suite). Aucun coût permanent, contrairement à
-  // preserveDrawingBuffer: true. Agit au click (jamais au pointerdown) : navigator.share, utilisé sur iPhone par
-  // ktaEnregistrerFichier, exige une activation que le toucher ne donne qu'à son relâchement.
+  // preserveDrawingBuffer est vidé une fois l'image montrée : la scène est donc rendue ICI et lue aussitôt. Aucun coût
+  // permanent, contrairement à preserveDrawingBuffer: true. Agit au click (jamais au pointerdown) : navigator.share,
+  // utilisé sur iPhone par ktaEnregistrerFichier, exige une activation que le toucher ne donne qu'à son relâchement.
+  // 🩸 Lecture SYNCHRONE (toDataURL → Blob), pas toBlob : son rappel arrive plus tard, et iOS peut alors refuser le
+  // partage (activation expirée) et retomber sur le lien d'un Blob, celui qui est capricieux dans la PWA.
   function capturer() {
     const e = _e;
     if (!e || !e.renderer || e.perdu || !e.cv) return false;
@@ -15295,12 +15296,13 @@
     try {
       _placerCamera();
       e.renderer.render(e.scene, e.camera);
-      e.cv.toBlob(function (blob) {
-        if (!blob || typeof window.ktaEnregistrerFichier !== "function") { echec(); return; }
-        window.ktaEnregistrerFichier(blob, nom, function () {
-          _toast(_t("vue3d.capturee", { name: nom }), "success");
-        });
-      }, "image/png");
+      const url = e.cv.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1));
+      const octets = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+      if (!octets.length || typeof window.ktaEnregistrerFichier !== "function") { echec(); return false; }
+      window.ktaEnregistrerFichier(new Blob([octets], { type: "image/png" }), nom, function () {
+        _toast(_t("vue3d.capturee", { name: nom }), "success");
+      });
     } catch (err) {
       console.warn("[Vue3D] capture impossible :", err && err.message);
       echec();
