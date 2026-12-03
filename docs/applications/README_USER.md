@@ -842,7 +842,7 @@ Sous la consigne, un encart dit **🏁 la destination** (avec son niveau s'il n'
 Pour préparer une sortie sans quitter la carte : un **marqueur doré** parcourt l'itinéraire à ta place, et la carte le suit.
 
 - Dès qu'un itinéraire est calculé, la tuile **▶️ Survoler l'itinéraire** apparaît dans le menu **🧭 Tracker** (section Outils). Elle n'y est pas pendant une sortie d'urgence, le Mode Secours ou une alerte d'urgence.
-- Le marqueur part du **départ de l'itinéraire**. La carte **zoome de près** et reste centrée sur lui ; pince ou utilise la molette pour changer le zoom, le survol continue.
+- Le marqueur part de **ta position** si le tracker est sur le trajet (suivi en cours ou 📍 Je suis ici posé), sinon du **départ de l'itinéraire** ; le tracker, lui, ne bouge pas. Sur un plan sans échelle, la tuile est grisée et dit pourquoi (⚙️ Réglages › échelle). La carte **zoome de près** et reste centrée sur lui ; pince ou utilise la molette pour changer le zoom, le survol continue.
 - Les **commandes** sont dans le bandeau du guidage, en haut de la carte : pause ou reprise, **×1, ×2, ×4, ×8**, et le bouton carré pour arrêter. Le bandeau donne la consigne de l'endroit survolé, même sans tracker et même si 🪧 Guidage est coupé.
 - Le marqueur **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet (« Danger sur le trajet » passe alors en premier). Ce sont les mêmes vitesses et les mêmes annonces qu'en vue 3D.
 - **Toucher ou déplacer la carte met le survol en pause** : regarde autour, puis touche **Reprendre**, la carte revient sur le marqueur et le survol repart.

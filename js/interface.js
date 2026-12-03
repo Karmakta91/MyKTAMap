@@ -1084,6 +1084,7 @@ function _creerTuileTracker(sub) {
       tile.classList.toggle("kta-actif", e === "on");
       tile.classList.toggle("kta-pause", e === "pause");
       tile.classList.toggle("kta-inactif", e === "off");
+      if (e === "off") tile.setAttribute("aria-disabled", "true");
     } catch(e) {}
   }
   const ic = document.createElement("span");
@@ -2519,20 +2520,28 @@ function initInterface() {
       },
       {
         // Survol de l'itinéraire sur la carte (itiSurvolCarte.js) : le pendant de l'icône « Survoler » de la vue
-        // 3D. Montrée seulement avec un itinéraire calculé, hors urgence ; en cours, la tuile l'arrête.
+        // 3D. Montrée seulement avec un itinéraire calculé, hors urgence ; en cours, la tuile l'arrête. Plan sans
+        // échelle : tuile grisée, la raison sous son nom et au toucher.
         icone: window.ktaIcone("clapperboard"),
         titre: window.I18n.t("ui.subaction.survol"),
         carte: true,
         section: "outils",
         visible: function() {
           const S = window.ItiSurvolCarte;
-          return !!S && (S.actif() || S.disponible());
+          return !!S && (S.actif() || S.proposee());
         },
-        isActive: function() { return !!(window.ItiSurvolCarte && window.ItiSurvolCarte.actif()); },
+        etat: function() {
+          const S = window.ItiSurvolCarte;
+          return S.actif() ? "on" : S.raison() ? "off" : "";
+        },
+        dynamicAide: function() {
+          const S = window.ItiSurvolCarte, r = S.actif() ? null : S.raison();
+          return r ? window.I18n.t(r) : "";
+        },
         onClick: function() {
           const S = window.ItiSurvolCarte;
           if (!S) return;
-          if (!S.arreter()) S.lancer();
+          if (!S.arreter()) S.lancer();   // sans échelle : lancer() refuse et dit pourquoi
         }
       },
       {

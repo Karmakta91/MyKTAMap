@@ -12,7 +12,8 @@
 //   marqueur, PC et téléphone) · ×1 ×2 ×4 ×8 · ralenti et annonce aux étapes, danger en tête · niveau actif qui suit
 //   (0 → −1 → 0) et reste celui de l'arrivée · toucher ou déplacer la carte = pause, Reprendre recentre · molette et
 //   pincement = zoom sans pause · rotation seulement en plan orienté · urgence = arrêt et refus · fenêtre
-//   par-dessus = pause · itinéraire effacé = arrêt · tracker jamais déplacé, rien de publié.
+//   par-dessus = pause · itinéraire effacé = arrêt · tracker jamais déplacé, rien de publié · départ depuis le
+//   tracker s'il est sur le trajet à son niveau, sinon du début · plan sans échelle : tuile grisée, raison dite.
 // Captures : $SV2D_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-survol-2d.js
 "use strict";
 
@@ -131,9 +132,12 @@ async function ouvrirPage(nav, taille) {
     };
     S.tracker = function () {
       const X = window.KtaExtensions;
+      // Position publiable sans son horodatage (il change à chaque lecture).
+      const pub = X && typeof X.positionTracker === "function" ? X.positionTracker() : null;
+      if (pub) delete pub.ts;
       return JSON.stringify({ p: window.getTrackingPosition(), e: window.getTrackingPositionEtat(),
         n: window.getTrackerLevel(), actif: window.getTrackingActif(),
-        pub: X && typeof X.positionTracker === "function" ? X.positionTracker() : null });
+        pub: pub });
     };
     // Tuile de la fenêtre Tracker : présente ? (fenêtre ouverte puis refermée)
     S.tuile = function () {
@@ -143,7 +147,10 @@ async function ouvrirPage(nav, taille) {
         return x.querySelector(".kta-tracker-modal-tile-label").textContent.indexOf(nom) === 0;
       })[0];
       const r = { vue: !!t, active: !!t && t.classList.contains("kta-actif"), carte: !!t && t.dataset.carte === "1",
-        icone: !!t && !!t.querySelector("svg") };
+        icone: !!t && !!t.querySelector("svg"), grisee: !!t && t.classList.contains("kta-inactif"),
+        aria: t ? t.getAttribute("aria-disabled") : null,
+        aide: t && t.querySelector(".kta-tracker-modal-tile-aide")
+          ? t.querySelector(".kta-tracker-modal-tile-aide").textContent : "" };
       const x = document.querySelector(".kta-tracker-modal-close"); if (x) x.click();
       return r;
     };
@@ -529,6 +536,59 @@ async function sectionPc(nav) {
   });
   verifier(U.itineraire.lance && !U.itineraire.actif && U.itineraire.fin === "urgence" && !U.itineraire.dispo && !U.itineraire.tuile,
     "itinéraire devenu guidage d'urgence : survol coupé, tuile retirée", U.itineraire);
+
+  // 11. Départ comme en vue 3D : depuis le tracker s'il est sur le trajet à son niveau, sinon du début
+  const D = await page.evaluate(async function () {
+    const S = window.__s2, K = window.ItiSurvolCarte, r = {};
+    const essai = async function (cle, x, z, n) {
+      S.effacer();
+      const q = S.P(x, z);
+      window.recalerTrackerSurPoint(q.x, q.y, n);
+      await S.pause(400);
+      await S.activer();
+      await S.pause(400);
+      window.ktaSetActiveLevel(0);
+      const avant = S.tracker(), o = { confirmee: window.getTrackingPositionEtat().confirmee, lance: K.lancer() };
+      await S.pause(600);
+      const e = K.etat();
+      o.departM = e.departM; o.sM = e.sM; o.rel = S.rel(e.pos); o.intact = S.tracker() === avant;
+      o.trackerRel = S.rel(window.getTrackingPosition()); o.niveauTracker = window.getTrackerLevel();
+      K.arreter();
+      r[cle] = o;
+    };
+    await essai("sur", -100, 0, 0);
+    await essai("hors", -100, 20, 0);
+    await essai("autreNiveau", -100, 0, -1);
+    return r;
+  });
+  verifier(D.sur.confirmee && D.sur.lance && Math.abs(D.sur.departM - 50) < 0.5 && D.sur.sM >= 50 && D.sur.rel[0] >= -100.5 &&
+    D.sur.intact, "tracker posé sur le trajet à son niveau : le survol part de lui (" + D.sur.departM +
+    " m du début), tracker intact", D.sur);
+  verifier(D.hors.confirmee && D.hors.lance && D.hors.departM === 0 && D.hors.intact,
+    "tracker à 20 m du trajet : le survol part du début de l'itinéraire", D.hors);
+  verifier(D.autreNiveau.lance && D.autreNiveau.departM === 0 && D.autreNiveau.niveauTracker === -1 && D.autreNiveau.intact,
+    "tracker à l'aplomb du trajet mais à un autre niveau : départ du début", D.autreNiveau);
+
+  // 12. Plan sans échelle : tuile montrée, grisée, raison dite ; lancement refusé
+  const E = await page.evaluate(async function () {
+    const S = window.__s2, K = window.ItiSurvolCarte, C = window.APP_CONFIG, sc = C.scale, r = {};
+    C.scale = 0;
+    r.tuile = S.tuile(); r.etat = { dispo: K.etat().dispo, proposee: K.etat().proposee, raison: K.etat().raison };
+    r.lance = K.lancer();
+    await S.pause(300);
+    r.attendu = window.I18n.t("survol2d.sansEchelle");
+    r.toast = document.body.textContent.split(r.attendu).length - 1;
+    r.marqueur = !!document.querySelector(".kta-survol-marqueur");
+    C.scale = sc;
+    r.rendue = S.tuile();
+    return r;
+  });
+  verifier(E.tuile.vue && E.tuile.grisee && E.tuile.aria === "true" && E.tuile.aide === E.attendu && !E.tuile.active &&
+    E.etat.proposee && !E.etat.dispo && E.etat.raison === "survol2d.sansEchelle",
+    "plan sans échelle : tuile montrée, grisée (aria-disabled), la raison sous son nom", E);
+  verifier(E.lance === false && !E.marqueur && E.toast >= 1, "plan sans échelle : lancement refusé, raison en toast", E);
+  verifier(E.rendue.vue && !E.rendue.grisee && E.rendue.aria === null && E.rendue.aide === "",
+    "échelle revenue : tuile normale", E.rendue);
   await page.context().close();
 }
 
