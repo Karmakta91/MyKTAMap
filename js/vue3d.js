@@ -4564,7 +4564,8 @@
     e.camera.rotation.order = "YXZ";
     e.scene.add(e.camera);
     e.mats = _materiaux();
-    e.texCiel = null;   // 🩸 refaite avec la scène (reprise du contexte) : jamais celle de l'ancien contexte
+    // 🩸 refaits avec la scène (reprise du contexte) : jamais ceux de l'ancien contexte
+    e.texCiel = null; e.matCiel = null;
     e.plaques = new Map();   // contenu (nom, 2ᵉ ligne, variante) → texture d'une plaque (_texPlaque), de cette scène
     // Sol et plafond : un carré qui suit la position, plus grand que le rayon de scène ; carré unité mis à
     // l'échelle (_appliquerPortee), la répétition du grain suit.
@@ -4952,6 +4953,7 @@
     e.placesPassage = new Map();
     let tq = performance.now();
     e.volPassages = _volumesDuNiveau(d).concat(_puitsTraversants());
+    _majConduits();
     mes.volumes = performance.now() - tq; mes.faces = e.msFaces;
     tq = performance.now();
     e.plaquesParoi = new Set(e.volPassages.filter(function (v) { return v.forme === "plaque" && v.point; })
@@ -5191,7 +5193,7 @@
     // Disque de ciel (puits de surface) : jamais au-dessus d'une coupe.
     if (Number.isFinite(vol.coupe[1])) {
       vol.obj.children.filter(function (o) { return o.userData.famille === "ciel"; })
-        .forEach(function (o) { vol.obj.remove(o); if (o.material) o.material.dispose(); });
+        .forEach(function (o) { vol.obj.remove(o); o.geometry.dispose(); });   // matériau : celui de la vue
     }
     vol.obj.position.y = v.dy;
     vol.obj.userData.voisin = v.niveau;
@@ -5284,6 +5286,7 @@
     const e = _e, voulus = _niveauxMontres(), sig = _sigVoisins(), gardes = [];
     // Réfection voulue (hauteur, 🧱, cartes) : rien de gardé ne resservira.
     _purgerCachesNiveau(tout);
+    _majConduits();
     (e.voisins || []).forEach(function (v) {
       const a = voulus.indexOf(v.niveau) >= 0 ? _altitudeVoisin(v.niveau) : null;
       const hv = a ? _hauteurDuNiveau(v.niveau) : 0;
@@ -5834,9 +5837,9 @@
   // vide derrière elle, ni ceux posés dans une zone jonction (sa chambre en pente la remplace). `out` : morceaux
   // dessinés [x0, z0, x1, z1, y0, y1] (relevé du checkup).
   function _paroiEntre(lot, x0, z0, x1, z1, h, col, out) {
-    const e = _e, L = e.entre || [];
+    const e = _e, L = e.entre || [], C = _conduitsTraversant();
     const zones = !e.galerie && (e.pentes || []).some(function (p) { return p.zones && p.zones.length; });
-    if (!L.length && !zones) {
+    if (!L.length && !zones && !C.length) {
       _paroiY(lot, [x0, z0], [x1, z1], 0, h, col);
       if (out) out.push([x0, z0, x1, z1, 0, h]);
       return;
@@ -5870,6 +5873,10 @@
         });
       });
     }
+    C.forEach(function (c) {
+      const a = c.ring;
+      for (let k = 0, j = a.length - 1; k < a.length; j = k++) couper(a[j][0], a[j][1], a[k][0], a[k][1]);
+    });
     ts.sort(function (a, b) { return a - b; });
     const ox = dz / l * 0.02, oz = -dx / l * 0.02;   // vers l'extérieur de la galerie (paroi : intérieur à gauche)
     let prec = null;
@@ -5893,6 +5900,16 @@
         });
         garde = r.filter(function (g) { return g[1] - g[0] > ENTRE.eps; });
         e.paroisCoupees = (e.paroisCoupees || 0) + 1;
+      });
+      // Dans l'emprise d'un conduit qui traverse la tranche (_conduitsTraversant) : rien sur sa hauteur.
+      C.forEach(function (c) {
+        if (!garde.length || !_dansRing(c.ring, mx, mz)) return;
+        const r = [];
+        garde.forEach(function (g) {
+          if (c.y0 > g[0] + ENTRE.eps) r.push([g[0], Math.min(g[1], c.y0)]);
+          if (c.y1 < g[1] - ENTRE.eps) r.push([Math.max(g[0], c.y1), g[1]]);
+        });
+        garde = r.filter(function (g) { return g[1] - g[0] > ENTRE.eps; });
       });
       const cle = JSON.stringify(garde);
       if (prec && prec.cle === cle && Math.abs(prec.t1 - t0) < 1e-9) { prec.t1 = t1; continue; }
@@ -6283,8 +6300,10 @@
     const mat = mode === "fantomeYeux" ? "yeux" : mode;
     obj.traverse(function (o) {
       if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-      // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout).
-      if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau") return;
+      // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout). Disque de ciel : le
+      // jour ne s'estompe pas.
+      if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau" ||
+          o.userData.famille === "ciel") return;
       const base = o.userData.matOrigine || o.material;
       if (mode) { o.userData.matOrigine = base; o.material = _matEstompe(base, mat); }
       else if (o.userData.matOrigine) { o.material = base; delete o.userData.matOrigine; }
@@ -6866,10 +6885,28 @@
   // trou (aucune bouche ne le fait : _volumesDuNiveau). Plafond de M au-dessus de notre sol (entremêlés) : rien.
   // 🩸 Les sols montrés entre M et nous ont le même bit que celui de M : en « Tous », le fond du puits est noir.
   function _puitsTraversants() {
+    const e = _e, l = _niveauxEdition(), i = l.indexOf(e.niveau), vus = _niveauxMontres();
+    return _puitsOuvertsSous().map(function (q) {
+      // Sols des niveaux montrés entre M et nous, troués sur l'emprise (contrat ci-dessus).
+      const entre = vus.filter(function (n) { return l.indexOf(n) > i && l.indexOf(n) < l.indexOf(q.M); })
+        .map(function (n) { return _altitudeVoisin(n).dy; });
+      return { genre: "poi", tag: q.tag, moyen: q.moyen, forme: q.forme, traverse: q.M, point: q.src, ext: {},
+        sol: true, plafond: true, ciel: true, grille: false, echelons: q.moyen === "echelons", passage: false,
+        fond: q.yb, pied: vus.indexOf(q.M) >= 0 ? q.aM : q.yb, solsEntre: entre, cote: 0, appui: null,
+        a: q.a, b: q.b, x: q.x, y: q.y, ramene: q.ramene, dir: q.dir, cx: q.cx, cz: q.cz,
+        r: Math.hypot(q.a, q.b) + VOLUME.marge + VOLUME.cadre };
+    });
+  }
+
+  // Puits ouverts au jour posés sur un niveau M au-dessous du niveau en cours (e.niveau : celui de la scène, ou un
+  // voisin en construction) et qui le traversent → [{ M, src, tag, moyen, forme, aM (sol de M), yb (plafond de M ; m,
+  // repère du niveau en cours), place de _carre (a, b, dir, cx, cz), x, y (px), ramene }]. Plafond de M au-dessus de
+  // notre sol (entremêlés) : aucun.
+  function _puitsOuvertsSous() {
     const e = _e, J = window.KtaPoiJonction, G = window.KtaGalerie, N = e.niveau, out = [];
     const l = _niveauxEdition(), i = l.indexOf(N);
     if (!J || !G || i < 0 || i === l.length - 1) return out;
-    const montres = _pointsMontres(), vus = _niveauxMontres();
+    const montres = _pointsMontres();
     l.slice(i + 1).forEach(function (M) {
       const aM = _altitudeVoisin(M).dy, yb = aM + _hauteurDuNiveau(M);
       if (yb > ENTRE.eps) return;
@@ -6881,17 +6918,56 @@
         const forme = moyen === "escalier" ? "escalier" : "puits";
         const dim = forme === "escalier" ? VOLUME.escalier : [VOLUME.puits, VOLUME.puits];
         const pl = G.placePassage(src, M, e.rendu) || { x: p.x, y: p.y, ang: 0 };
-        // Sols des niveaux montrés entre M et nous, troués sur l'emprise (contrat ci-dessus).
-        const entre = vus.filter(function (n) { return l.indexOf(n) > i && l.indexOf(n) < l.indexOf(M); })
-          .map(function (n) { return _altitudeVoisin(n).dy; });
-        out.push({ genre: "poi", tag: tag, moyen: moyen, forme: forme, traverse: M, point: src, ext: {},
-          sol: true, plafond: true, ciel: true, grille: false, echelons: moyen === "echelons", passage: false,
-          fond: yb, pied: vus.indexOf(M) >= 0 ? aM : yb, solsEntre: entre, cote: 0, appui: null,
+        out.push({ M: M, src: src, tag: tag, moyen: moyen, forme: forme, aM: aM, yb: yb,
           a: dim[0] / 2, b: dim[1] / 2, x: pl.x, y: pl.y, ramene: !!pl.ramene,
           dir: pl.ang + (forme === "escalier" && pl.entree === 1 ? Math.PI : 0),
-          cx: pl.x / e.sc, cz: pl.y / e.sc, r: Math.hypot(dim[0], dim[1]) / 2 + VOLUME.marge + VOLUME.cadre });
+          cx: pl.x / e.sc, cz: pl.y / e.sc });
       });
     });
+    return out;
+  }
+
+  // ⚠️ contrat : un conduit qui traverse la roche d'un niveau (bouche au bit GABARIT.conduit) coupe les parois de
+  // tube de ce niveau sur son emprise, sur la hauteur qu'il y occupe (_paroiEntre) : une galerie qui ne couvre qu'une
+  // partie de l'emprise ne le ferme pas. Les sols et plafonds le sont par le gabarit (_matsVoisins) ; une paroi est
+  // verticale, le gabarit ne la cache que vue par la bouche : elle est coupée dans la géométrie.
+  // Conduits ouverts dans le plafond du niveau de la scène (`vols` : ses volumes) → [{ ring (m), y0, y1 (m, repère de
+  // la scène) }]. Aération, puits et escalier (reliés, fermés ou ouverts au jour) ; un accès comblé n'a pas de conduit.
+  function _conduitsRoche(vols) {
+    const h = _e.hauteur, out = [];
+    (vols || []).forEach(function (v) {
+      if (v.genre !== "poi" || !v.plafond || Number.isInteger(v.traverse)) return;
+      if (v.acces && !v.ferme && !v.ciel) return;
+      const ring = v.forme === "rond" ? _cercle(v, v.a) : _carre(v), S = _sommetPlafond(v, ring);
+      if (S.roche) out.push({ ring: ring, y0: h, y1: S.cime });
+    });
+    return out;
+  }
+
+  // Conduits relus (volumes du niveau de la scène refaits, voisins refaits : altitudes, réglage « Niveaux »).
+  function _majConduits() {
+    const e = _e;
+    e.conduitsRoche = _conduitsRoche(e.volPassages);
+    e.conduitsMemo = null;
+  }
+
+  // Conduits qui traversent la tranche du niveau en cours (e.niveau ; un voisin sous _construireTuileVoisin, à
+  // e.dyContexte au-dessus de la scène) → [{ ring (m), y0, y1 (m, repère de ce niveau) }] : puits ouverts au jour des
+  // niveaux du dessous (toute la hauteur), conduits du niveau de la scène dans un voisin du dessus.
+  function _conduitsTraversant() {
+    const e = _e, n = e.niveau;
+    if (!Number.isInteger(n)) return [];
+    const memo = e.conduitsMemo || (e.conduitsMemo = new Map()), dy = n === e.sceneNiveau ? 0 : e.dyContexte || 0;
+    const cle = n + "|" + dy + "|" + e.hauteur;
+    if (memo.has(cle)) return memo.get(cle);
+    const out = _puitsOuvertsSous().map(function (q) { return { ring: _carre(q), y0: 0, y1: e.hauteur }; });
+    if (n !== e.sceneNiveau) {
+      (e.conduitsRoche || []).forEach(function (c) {
+        const y0 = Math.max(0, c.y0 - dy), y1 = Math.min(e.hauteur, c.y1 - dy);
+        if (y1 - y0 > ENTRE.eps) out.push({ ring: c.ring, y0: y0, y1: y1 });
+      });
+    }
+    memo.set(cle, out);
     return out;
   }
 
@@ -7029,7 +7105,8 @@
     if (v.obj.parent === e.scene) {
       v.obj.traverse(function (o) {
         if (o.geometry && !o.isSprite) o.geometry.dispose();
-        // Texture du ciel : celle de la vue (_e.texCiel) ; un panneau (plaque unie) a la sienne.
+        // Un panneau (plaque unie) a sa texture ; le disque de ciel (maillage) rend sa géométrie ci-dessus, son
+        // matériau est celui de la vue (_jour).
         if (o.isSprite && o.material) {
           if (o.userData.poi && (o.userData.texPanneau || o.material.map)) {
             (o.userData.texPanneau || o.material.map).dispose();
@@ -7094,8 +7171,12 @@
       [ring[3][0], y, ring[3][1]], [0, 1, 0], col || BLANC);
   }
 
-  // Disque de ciel (sommet d'un puits de surface ouvert) : dégradé clair, non éclairé, une texture pour la vue.
+  // Disque de ciel (sommet d'un puits de surface ouvert) : dégradé clair, non éclairé, une texture et un matériau
+  // pour la vue (_jour).
   const COULEURS_CIEL = ["#fdfbf3", "#d5e2ee"];   // couleurs de la scène (jour au bout du puits), pas de l'UI
+  // `plein` : part du côté du conduit que le disque occupe ; `echelle` m : retrait depuis la paroi quand une échelle
+  // la longe (ses montants sont à 0,15 m, _echellePuits) ; `sous` m : sous le sommet du conduit.
+  const JOUR = { plein: 0.95, echelle: 0.17, sous: 0.05 };
   function _texCiel() {
     const n = 64, cv = document.createElement("canvas");
     cv.width = n; cv.height = n;
@@ -7108,6 +7189,33 @@
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
+  }
+
+  // Disque de ciel posé dans le groupe g : centre (x, z), diamètre d (m), sommet du conduit à `cime`.
+  // ⚠️ contrat : maillage HORIZONTAL, non éclairé, hors brouillard, vu d'en bas comme d'en haut (vue d'édition), qui
+  // tient entre les montants d'une échelle (JOUR.echelle). 🩸 Un sprite fait face à la caméra : regardé en biais, il
+  // basculait dans le conduit et les montants de l'échelle, noirs à cette distance, le tranchaient d'un bord net.
+  // 🩸 Profondeur plafonnée au plan lointain et maillage jamais écarté par le champ : camera.far suit la portée, un
+  // conduit plus haut qu'elle perdrait son jour, et ce plan, oblique par rapport au disque, le couperait d'un trait.
+  function _jour(g, x, z, d, cime) {
+    const e = _e;
+    if (!e.texCiel) e.texCiel = _texCiel();
+    if (!e.matCiel) {
+      e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false, toneMapped: false,
+        transparent: true, side: THREE.DoubleSide });
+      e.matCiel.onBeforeCompile = function (sh) {
+        sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
+          "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
+      };
+    }
+    const geo = new THREE.PlaneGeometry(d, d);
+    geo.rotateX(Math.PI / 2);
+    const me = new THREE.Mesh(geo, e.matCiel);
+    me.position.set(x, cime - JOUR.sous, z);
+    me.renderOrder = 2;
+    me.frustumCulled = false;
+    me.userData.famille = "ciel";
+    g.add(me);
   }
 
   function _construireVolume(v) {
@@ -7181,6 +7289,7 @@
     if (v.sol) { murs(fond, 0); _quadPlat(lots.sol, ring, 0); }
     if (v.plafond) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
     if (trav) {
+      _paroisDansRoche(lots.parois, ring, 0, h);
       (v.solsEntre || []).forEach(function (y) {
         _quadPlat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
@@ -7200,15 +7309,8 @@
       }
     }
     if (v.ciel) {
-      if (!e.texCiel) e.texCiel = _texCiel();
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.texCiel, fog: false, depthWrite: false,
-        toneMapped: false, transparent: true }));
-      const c = Q(0, 0), r = 2 * Math.min(a, b) * 0.95;
-      sp.position.set(c[0], cime - 0.05, c[1]);
-      sp.scale.set(r, r, 1);
-      sp.renderOrder = 2;
-      sp.userData.famille = "ciel";
-      g.add(sp);
+      const c = Q(0, 0), cote = Math.min(a, b);
+      _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
     if (v.passage) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
@@ -7216,6 +7318,47 @@
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
       [[-a2, a2, -b2, -b1], [-a2, a2, b1, b2], [-a2, -a1, -b1, b1], [a1, a2, -b1, b1]].forEach(function (r) {
         _quadPlat(lots.lumineux, _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), y, or);
+      });
+    }
+  }
+
+  // Parois du contour `ring` (m) de y0 à y1, là seulement où il passe dans la roche du niveau en cours (hors de son
+  // vide, _videDe) : le puits ouvert d'un niveau du dessous à cheval sur une galerie y reste un conduit fermé du côté
+  // de la roche, ouvert du côté de la galerie (sa paroi de tube est coupée sur l'emprise : _conduitsTraversant).
+  // Rendu structures (vide partout) : rien. Bords du vide cherchés à CONDUIT.fin m près le long de chaque côté.
+  const CONDUIT = { pas: 0.1, fin: 0.002 };
+  function _paroisDansRoche(lot, ring, y0, y1) {
+    const e = _e, V = _videDe(e.niveau), sc = e.sc;
+    if (V.partout) return;
+    const roche = function (p, q, t) {
+      return !V.vide((p[0] + (q[0] - p[0]) * t) * sc, (p[1] + (q[1] - p[1]) * t) * sc);
+    };
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k], q = ring[(k + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (l < 1e-6) continue;
+      const n = Math.max(1, Math.ceil(l / CONDUIT.pas)), bornes = [0];
+      let avant = roche(p, q, 0.5 / n);
+      const etats = [avant];
+      for (let i = 1; i < n; i++) {
+        const ici = roche(p, q, (i + 0.5) / n);
+        if (ici !== avant) {
+          // Bord du vide entre deux sondes : par dichotomie.
+          let a = (i - 0.5) / n, b = (i + 0.5) / n;
+          while ((b - a) * l > CONDUIT.fin) {
+            const m = (a + b) / 2;
+            if (roche(p, q, m) === avant) a = m; else b = m;
+          }
+          bornes.push((a + b) / 2);
+          etats.push(ici);
+          avant = ici;
+        }
+      }
+      bornes.push(1);
+      etats.forEach(function (dansRoche, i) {
+        if (!dansRoche) return;
+        const t0 = bornes[i], t1 = bornes[i + 1];
+        _paroiY(lot, [p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0],
+          [p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1], y0, y1);
       });
     }
   }
@@ -7233,8 +7376,8 @@
   // ou roche, jusqu'à VOLUME.long au-dessus du plafond du plus haut (le jour est au-delà), bouche au bit
   // GABARIT.conduit : aucun sol ni plafond du dessus ne ferme le ciel. Sans niveau au-dessus : VOLUME.long. Même
   // sommet vu d'un niveau qu'il traverse (_puitsTraversants).
-  // 🩸 Les parois des tubes d'un voisin ne lisent pas le gabarit : une galerie du dessus qui ne couvre qu'une partie
-  // de l'emprise reste visible là où elle coupe le conduit (fermé, sans trou).
+  // Une galerie du dessus qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit : ses parois de tube sont
+  // coupées sur l'emprise (_conduitsRoche).
   function _sommetPlafond(v, ring) {
     const e = _e, h = e.hauteur, L = VOLUME.long, X = v.ext || {};
     const base = Number.isFinite(X.haut) ? Math.max(X.haut, h) : h;
@@ -7737,15 +7880,7 @@
     const e = _e, h = e.hauteur, S = _sommetPlafond(v, ring), cime = S.cime;
     for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[k], ring[(k + 1) % ring.length], h, cime);
     _dessus(S.roche ? lots.plafondConduit : lots.plafond, ring, h, BLANC);
-    if (!e.texCiel) e.texCiel = _texCiel();
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.texCiel, fog: false, depthWrite: false,
-      toneMapped: false, transparent: true }));
-    const r = 2 * v.a * 0.95;
-    sp.position.set(v.cx, cime - 0.05, v.cz);
-    sp.scale.set(r, r, 1);
-    sp.renderOrder = 2;
-    sp.userData.famille = "ciel";
-    g.add(sp);
+    _jour(g, v.cx, v.cz, 2 * v.a * JOUR.plein, cime);
   }
 
   // pe : bassin rond creusé dans le sol (bouche au sol), parois jusqu'au fond, margelle basse, eau à −DIM_ACCES.eau.
@@ -11479,23 +11614,34 @@
 
   // ── Plan au sol (🗺️ de la colonne d'outils, vue d'édition) : l'image du plan sous la scène, pour dessiner dessus ──
   // ⚠️ contrat (décision produit) : interrupteur de la colonne, coupé par défaut, gardé tant que la vue est ouverte.
-  // Une seule texture carrée (PLAN_SOL.px côté : 1024 au doigt, 2048 au pointeur fin) qui couvre le carré de sol
-  // (2,4 × le rayon de scène) autour de la place, posée à une position fixe et redessinée quand on s'en écarte d'un
-  // quart ou que le recul change l'emprise de plus d'un quart. Source : les images que la carte a déjà (overlays du
-  // fond, direct ou tuiles V1 : leur <img> chargé) ; plan tuilé V2 : tiling.js > ktaDessinerRegionTuiles (tuiles du
-  // ZIP en mémoire ou du cache, au niveau le moins détaillé qui suffit). Rien n'est téléchargé de plus.
+  // DEUX textures carrées, posées à une place fixe et redessinées quand on s'en écarte d'un quart (place ou emprise) :
+  // la PROCHE, nette, suit le cadrage seul (_cotePlanProche : le recul, jamais la portée) ; la LOINTAINE, grossière,
+  // dessinée dessous, couvre ce qui se voit au-delà (_empriseLoin : le rayon vu case 🛡️ cochée, tout le plan case
+  // décochée — elle n'est alors peinte qu'une fois par niveau). 🩸 Une seule texture ne peut pas être nette de près et
+  // aller jusqu'à l'horizon : étendue à la portée « Tout le plan » elle tombait à moins d'un pixel par mètre, tenue au
+  // cadrage elle laissait le sol nu au-delà de ~70 m en vue rasante.
+  // ⚠️ contrat (mémoire bornée) : côté en pixels plafonné par l'appareil (`px` proche, `pxLoin` lointaine : doigt,
+  // pointeur fin) et par le plan lui-même — `surEch` fois sa densité (APP_CONFIG.scale), au-delà la texture n'apporte
+  // rien : un plan peu dense coûte moins qu'avec une seule texture. Lointaine : `loinMax` m de côté au plus (plan
+  // plus grand : elle suit la place, comme la proche).
+  // Source : les images que la carte a déjà (overlays du fond, direct ou tuiles V1 : leur <img> chargé) ; plan tuilé
+  // V2 : tiling.js > ktaDessinerRegionTuiles (tuiles du ZIP en mémoire ou du cache, au niveau le moins détaillé qui
+  // suffit : fin pour la proche, grossier pour la lointaine). Rien n'est téléchargé de plus.
   // ⚠️ contrat (décision produit) : offert à TOUS les niveaux. Un niveau ≠ 0 qui a ses calques image (Générateur,
   // `imageLayers[].level`, map.js > window._ktaImageOverlays) montre ceux-là, calés comme sur la carte ; sinon le plan
   // de base. Un calque jamais posé sur la carte (niveau masqué en 2D) est lu depuis son URL, déjà servie au plan.
   // 🩸 Posé 6 mm au-dessus du sol et départagé par la profondeur seule, le plan perdait contre le sol sous WebKit (le
   // grain calcaire restait seul à l'écran : précision de profondeur trop courte à 18 m de recul). ⚠️ contrat : il se
-  // dessine juste après le sol (ORDRE_SOL < `ordre` < tout le reste), sans test ni écriture de profondeur, troué par
-  // les bouches des passages comme lui ; tout ce qui vient ensuite (tracés, zones, structures) passe dessus par la
-  // profondeur du sol.
+  // dessine juste après le sol (ORDRE_SOL < `ordreLoin` < `ordre` < tout le reste), sans test ni écriture de
+  // profondeur, troué par les bouches des passages comme lui ; tout ce qui vient ensuite (tracés, zones, structures)
+  // passe dessus par la profondeur du sol. Sans profondeur, camera.far (la diagonale du plan, case 🛡️ décochée) ne
+  // lui coûte aucune précision.
   // 🩸 Sous WebKit sans anticrénelage (écran dense : iPhone), la première image qui montre une texture tout juste tirée
   // d'un canvas la montre absente ou noire, les suivantes sont justes ; or la vue ne redessine qu'au mouvement : le plan
   // restait invisible, vue immobile. `reprises` : images redessinées d'office après chaque nouvelle texture.
-  const PLAN_SOL = { pxFin: 2048, pxDoigt: 1024, y: 0, ecart: 0.25, ordre: -0.5, reprises: 2 };
+  const PLAN_SOL = { pxFin: 2048, pxDoigt: 1024, pxLoinFin: 1024, pxLoinDoigt: 512, pxMin: 256, surEch: 2, y: 0,
+    ecart: 0.25, ordre: -0.45, ordreLoin: -0.5, reprises: 2, parRecul: 1.3, demiMin: 12, loinMax: 1200 };
+  const COUCHES_SOL = ["sol", "solLoin"];   // états dans e.dessin : texture proche, texture lointaine
 
   // Calques image propres au niveau de la vue (le niveau 0 garde le plan de base : ses calques sont des surcouches).
   function _calquesNiveauSol() {
@@ -11549,22 +11695,25 @@
     const e = _e, d = e && e.dessin;
     if (!d) return false;
     d.planSol = oui === undefined ? !d.planSol : !!oui;
-    if (!d.planSol) _libererPlanSol();
+    if (!d.planSol) _libererPlansSol();
     _majSolActif();
     d.sig = null;
     e.sale = true;
     return d.planSol;
   }
 
-  function _libererPlanSol() {
-    const e = _e, d = e.dessin, s = d && d.sol;
+  // Texture `cle` du plan au sol ("sol" | "solLoin") libérée ; une peinture en cours est abandonnée (jeton).
+  function _libererPlanSol(cle) {
+    const e = _e, d = e.dessin, s = d && d[cle];
     if (!s) return;
     s.jeton++;
     if (s.mesh) { e.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); }
     if (s.tex) s.tex.dispose();
-    d.sol = { jeton: s.jeton };
+    d[cle] = { jeton: s.jeton };
     e.sale = true;
   }
+
+  function _libererPlansSol() { COUCHES_SOL.forEach(_libererPlanSol); }
 
   // Overlays du fond posés par la carte (tiling.js : direct, tuiles V1) dont l'image est chargée.
   function _imagesFond() {
@@ -11578,35 +11727,63 @@
     return out;
   }
 
-  // Rayon (m) couvert par le plan au sol : celui de _rayonVue, portée plafonnée à celle de la case 🛡️ cochée
-  // (e.porteeVoulue, bornée à PORTEE.max).
-  // ⚠️ contrat (décision produit) : le plan affiché ne tient pas compte de la limite, mais de ce qui est à l'écran.
-  // Son emprise suit le cadrage — le recul en vue d'édition, le champ proche à hauteur d'yeux —, jamais la portée de
-  // construction : case décochée (« Tout le plan »), la même texture (PLAN_SOL.pxFin / pxDoigt px) couvrait tout le
-  // plan, et le niveau de tuiles V2 choisi d'après elle (ktaDessinerRegionTuiles) devenait le plus grossier — plan
-  // illisible au même cadrage. Les structures, elles, restent construites sans plafond.
+  // Rayon (m) que la texture lointaine couvre case 🛡️ cochée (_empriseLoin) : celui de _rayonVue, portée plafonnée à
+  // celle de la case (e.porteeVoulue, bornée à PORTEE.max).
   function _rayonPlanSol() {
     const e = _e, d = Math.min(e.distance, e.porteeVoulue || PORTEE.defaut);
     return e.vue === "plongee" ? Math.max(d * 1.4, e.recul * SOL_PAR_RECUL) : d;
   }
 
-  // À chaque image (_majDessin) : plan au sol voulu et permis → texture (re)faite si la place ou l'emprise ont bougé.
+  // Côté (m) de la texture proche : ce que le cadrage montre de près, PLAN_SOL.parRecul fois le recul de part et
+  // d'autre du point visé (tout l'écran vu d'aplomb), jamais moins de PLAN_SOL.demiMin m.
+  // ⚠️ contrat (décision produit, checkup-plan-sol-portee.js) : ni la portée ni la case 🛡️ n'y entrent.
+  function _cotePlanProche() {
+    return 2 * Math.max(PLAN_SOL.parRecul * _e.recul, PLAN_SOL.demiMin);
+  }
+
+  // Emprise de la texture lointaine → { cx, cz, cote (m), fixe }. Case 🛡️ cochée : le carré de sol vu
+  // (2,4 × _rayonPlanSol), autour de la place. Décochée (« Tout le plan ») : le carré qui contient l'image du plan,
+  // à sa place une fois pour toutes (`fixe`) ; plan plus grand que PLAN_SOL.loinMax : ce côté, autour de la place.
+  function _empriseLoin(c) {
+    const e = _e, C = window.APP_CONFIG || {};
+    if (_limitee()) return { cx: c.x, cz: c.z, cote: 2.4 * _rayonPlanSol(), fixe: false };
+    const w = (C.imageWidth || 0) / e.sc, h = (C.imageHeight || 0) / e.sc, plan = Math.max(w, h);
+    if (!(plan > 0) || plan > PLAN_SOL.loinMax) return { cx: c.x, cz: c.z, cote: PLAN_SOL.loinMax, fixe: false };
+    return { cx: w / 2, cz: h / 2, cote: plan, fixe: true };
+  }
+
+  // Côté (px) d'une texture qui couvre `cote` m : PLAN_SOL.surEch fois la densité du plan, bornée par `max`.
+  function _pxPlanSol(cote, max) {
+    const e = _e, lim = Math.min(max, e.renderer.capabilities.maxTextureSize || 2048);
+    return Math.max(Math.min(PLAN_SOL.pxMin, lim), Math.min(lim, Math.ceil(cote * e.sc * PLAN_SOL.surEch)));
+  }
+
+  // À chaque image (_majDessin) : plan au sol voulu et permis → chaque texture (re)faite si sa place, son emprise ou
+  // le niveau ont changé. Vue immobile : rien.
   function _majPlanSol() {
     const e = _e, d = e.dessin;
     const voulu = d.planSol && _dessinPermis();
-    if (!voulu) { if (d.sol && d.sol.mesh) _libererPlanSol(); return; }
-    const c = _centreScene(), s = d.sol || (d.sol = { jeton: 0 }), cote = 2.4 * _rayonPlanSol(), px = c.x, pz = c.z;
-    if (s.enCours) return;
-    if (s.reprises > 0) { s.reprises--; e.sale = true; }
-    if (s.mesh && s.niveau === e.niveau && Math.hypot(px - s.cx, pz - s.cz) < s.cote * PLAN_SOL.ecart &&
-        Math.abs(cote - s.cote) < s.cote * PLAN_SOL.ecart) return;
-    _dessinerPlanSol(px, pz, cote);
+    if (!voulu) { if (COUCHES_SOL.some(function (k) { return d[k] && d[k].mesh; })) _libererPlansSol(); return; }
+    const c = _centreScene(), L = _empriseLoin(c);
+    [{ cle: "sol", cx: c.x, cz: c.z, cote: _cotePlanProche(), fixe: false },
+      { cle: "solLoin", cx: L.cx, cz: L.cz, cote: L.cote, fixe: L.fixe }].forEach(function (q) {
+      const s = d[q.cle] || (d[q.cle] = { jeton: 0 });
+      if (s.enCours) return;
+      if (s.reprises > 0) { s.reprises--; e.sale = true; }
+      const place = q.fixe ? Math.hypot(q.cx - s.cx, q.cz - s.cz) < 1e-6
+        : Math.hypot(q.cx - s.cx, q.cz - s.cz) < s.cote * PLAN_SOL.ecart;
+      if (s.mesh && s.niveau === e.niveau && place && Math.abs(q.cote - s.cote) < s.cote * PLAN_SOL.ecart) return;
+      _dessinerPlanSol(q);
+    });
   }
 
-  function _dessinerPlanSol(cx, cz, cote) {
-    const e = _e, d = e.dessin, s = d.sol, jeton = ++s.jeton, sc = e.sc;
-    const fin = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
-    const N = Math.min(fin ? PLAN_SOL.pxFin : PLAN_SOL.pxDoigt, e.renderer.capabilities.maxTextureSize || 2048);
+  // Texture `q.cle` ("sol" : proche ; "solLoin" : lointaine) peinte sur le carré de `q.cote` m centré en
+  // (q.cx, q.cz), puis posée à son ordre de rendu.
+  function _dessinerPlanSol(q) {
+    const e = _e, d = e.dessin, s = d[q.cle], jeton = ++s.jeton, sc = e.sc, cx = q.cx, cz = q.cz, cote = q.cote;
+    const fin = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches), loin = q.cle === "solLoin";
+    const N = _pxPlanSol(cote, loin ? (fin ? PLAN_SOL.pxLoinFin : PLAN_SOL.pxLoinDoigt)
+      : fin ? PLAN_SOL.pxFin : PLAN_SOL.pxDoigt);
     const cv = document.createElement("canvas");
     cv.width = cv.height = N;
     const ctx = cv.getContext("2d");
@@ -11651,12 +11828,12 @@
         stencilWrite: true, stencilRef: 1, stencilFuncMask: 1, stencilFunc: THREE.NotEqualStencilFunc });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(cx, PLAN_SOL.y, cz);
-      mesh.renderOrder = PLAN_SOL.ordre;
-      mesh.userData.famille = "planSol";
+      mesh.renderOrder = loin ? PLAN_SOL.ordreLoin : PLAN_SOL.ordre;
+      mesh.userData.famille = loin ? "planSolLoin" : "planSol";
       e.scene.add(mesh);
       Object.assign(s, { mesh: mesh, tex: tex, cx: cx, cz: cz, cote: cote, px: N, ok: !!(r && r.ok),
         v2: v2, niveau: niveau, calques: (r && r.calques) || 0, tuiles: r && r.tuiles, z: r ? r.z : undefined,
-        ms: performance.now() - t0, faits: (s.faits || 0) + 1,
+        fixe: !!q.fixe, ms: performance.now() - t0, faits: (s.faits || 0) + 1,
         reprises: PLAN_SOL.reprises });
       e.sale = true;
     });
@@ -11682,10 +11859,16 @@
       ajusteMenu: e.ajusteMenu ? { visible: !e.ajusteMenu.b.hidden, ecran: e.ajusteMenu.b.getBoundingClientRect() }
         : null,
       ajustements: Object.assign({}, e.ajustements), ronds: Object.assign({}, d.ronds || {}),
-      planSol: d.sol && d.sol.mesh ? { px: d.sol.px, cote: +d.sol.cote.toFixed(1), ok: d.sol.ok, v2: d.sol.v2,
-        tuiles: d.sol.tuiles || null, z: d.sol.z, ms: Math.round(d.sol.ms), faits: d.sol.faits, niveau: d.sol.niveau,
-        calques: d.sol.calques,
-        octets: d.sol.px * d.sol.px * 4 } : { voulu: !!d.planSol } };
+      planSol: _etatPlanSol(d.sol) || { voulu: !!d.planSol }, planSolLoin: _etatPlanSol(d.solLoin) };
+  }
+
+  // Relevé d'une texture du plan au sol (checkup), null si elle n'est pas posée. `octets` : ses pixels (RVBA), sans
+  // les niveaux de réduction que la carte graphique en tire (un tiers de plus).
+  function _etatPlanSol(s) {
+    if (!s || !s.mesh) return null;
+    return { px: s.px, cote: +s.cote.toFixed(1), ok: s.ok, v2: s.v2, tuiles: s.tuiles || null, z: s.z,
+      ms: Math.round(s.ms), faits: s.faits, niveau: s.niveau, calques: s.calques, fixe: !!s.fixe,
+      centre: [+s.cx.toFixed(2), +s.cz.toFixed(2)], octets: s.px * s.px * 4 };
   }
 
   // Objet fini depuis la vue : la reconstruction qui suit ne refait que les tuiles qu'il peut toucher (_reprendreTuiles).
@@ -11740,7 +11923,7 @@
     _ajusterFermerMenu();
     _desarmerDessin();
     d.permis = false;
-    if (e.scene) { _libererApercu(); _libererPlanSol(); }
+    if (e.scene) { _libererApercu(); _libererPlansSol(); }
   }
 
   // ── Guidage de l'itinéraire : bandeau et chevrons (js/itiGuidage.js, aucun calcul de chemin ici) ──────────
@@ -15616,7 +15799,7 @@
       e.marqueursIti = null; e.ronds = null; e.distTot = null; e.geoMarqueur = null; e.itiPentes = null;
       if (e.dessin) {   // aperçu et plan au sol refaits à l'image suivante (même règle : rien de l'ancien contexte)
         e.dessin.apercu = null; e.dessin.etiquettes = []; e.dessin.apSig = null;
-        e.dessin.sol = e.dessin.sol ? { jeton: e.dessin.sol.jeton + 1 } : null;
+        COUCHES_SOL.forEach(function (k) { e.dessin[k] = e.dessin[k] ? { jeton: e.dessin[k].jeton + 1 } : null; });
       }
       _monterScene();
       _reindexer();
@@ -16119,6 +16302,7 @@
       if (e.matsTrous) Object.keys(e.matsTrous).forEach(function (k) { e.matsTrous[k].dispose(); });
       if (e.matsEstompes) e.matsEstompes.forEach(function (m) { m.dispose(); });
       if (e.texCiel) e.texCiel.dispose();
+      if (e.matCiel) e.matCiel.dispose();
       if (e.icones) e.icones.forEach(function (t) { t.dispose(); });
       if (e.plaques) e.plaques.forEach(function (t) { t.tex.dispose(); t.mat.dispose(); });
       _libererChevrons();
