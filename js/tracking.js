@@ -720,8 +720,18 @@ function _avancerSurGraphe() {
   // Cap en repère PLAN, comme _avancerRaster et RoadGraph.
   const headingDeg = _getPlanRelHeading();
   const rad        = headingDeg * Math.PI / 180;
-  const rawX = position.x + distance * Math.sin(rad);
-  const rawY = position.y - distance * Math.cos(rad);
+  let rawX = position.x + distance * Math.sin(rad);
+  let rawY = position.y - distance * Math.cos(rad);
+
+  // « Avancer le long de la galerie » (`APP_CONFIG.podoLongGalerie`, éteint à l'usine) : déjà calé sur un segment
+  // et cap à moins de 60° de son axe → le pas avance de toute sa longueur le long du segment, au lieu d'être
+  // raccourci par la projection. Jamais sur une jonction entre niveaux (un pas n'y mesure rien d'horizontal).
+  if (APP_CONFIG.podoLongGalerie === true && _navSegIdx >= 0 && typeof window.RoadGraph.axeSegment === "function") {
+    const axe = window.RoadGraph.axeSegment(_navSegIdx);
+    const le = (axe && axe.level !== "transit")
+      ? window.KtaPodometre.pasLeLongDe(position, axe.a, axe.b, headingDeg, distance) : null;
+    if (le) { rawX = le.x; rawY = le.y; }
+  }
 
   // Le cap départage les branches aux croisements.
   const m = window.RoadGraph.matchPosition(rawX, rawY, _navSegIdx, headingDeg);

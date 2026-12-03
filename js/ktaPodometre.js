@@ -6,8 +6,10 @@
 
 // ktaPodometre.js — comptage des pas à partir de l'accéléromètre : calcul PUR (ni DOM, ni horloge, ni réglage lu
 // ailleurs). Chargé par index.html (tracking.js, podoAssistant.js) et par Node (scripts/check-podometre.js).
-// Expose : KtaPodometre = { creerAncien, rejouer, traceVersEchantillons, TRACE }.
+// Expose : KtaPodometre = { creerAncien, creer, PICS, CRANS_SENSIBILITE, CRANS_ALLURE, cranSensibilite, cranAllure,
+//   reglagesPics, pasLeLongDe, ECART_GALERIE_MAX_DEG, rejouer, traceVersEchantillons, TRACE }.
 //   creerAncien({ seuil, delaiMs }) → détecteur à seuil fixe sur la norme AVEC gravité (le comptage par défaut).
+//   creer({ plancher, intervalleMinMs, intervalleMaxMs }) → détecteur par pics (section « Comptage par pics »).
 //   Un détecteur : echantillon(tMs, ax, ay, az[, tMesureMs]) → nombre de pas à appliquer (0..n) · regler(reglages)
 //   · etat() → compteurs de diagnostic · raz() (détection et compteurs) · razCompteurs().
 // ⚠️ contrat : tous les temps sont en millisecondes, jamais en nombre d'échantillons (la fréquence du capteur varie).
@@ -290,6 +292,30 @@
     };
   }
 
+  // ── Pas le long d'une galerie ──────────────────────
+  // Position brute d'un pas quand le tracker est calé sur un segment de tracé [a, b] : le pas avance de TOUTE sa
+  // longueur le long du segment, dans le sens que donne le cap, au lieu d'être projeté (une projection raccourcit
+  // le pas du cosinus de l'écart entre le cap et la galerie : 13 % perdus à 30°). Passé le bout du segment, le
+  // reste du pas part dans le cap, pour que le calage choisisse la branche suivante.
+  // ⚠️ contrat : coordonnées plan (y vers le bas), cap en degrés (0 = haut du plan, 90 = droite), `distance` en
+  //   pixels. Rend { x, y, ecartDeg, dehors } ou null quand la règle ne s'applique pas (segment nul, écart d'au
+  //   moins `ecartMaxDeg` : on tourne ou on traverse, l'appelant garde le pas dans le cap).
+  const ECART_GALERIE_MAX_DEG = 60;
+  function pasLeLongDe(pos, a, b, capDeg, distance, ecartMaxDeg) {
+    const dx = b.x - a.x, dy = b.y - a.y, longueur = Math.hypot(dx, dy);
+    if (!(longueur > 1e-6) || !Number.isFinite(capDeg) || !(distance > 0)) return null;
+    const ux = dx / longueur, uy = dy / longueur;
+    const rad = capDeg * Math.PI / 180, cx = Math.sin(rad), cy = -Math.cos(rad);
+    const cos = ux * cx + uy * cy;
+    const ecartDeg = Math.acos(Math.min(1, Math.abs(cos))) * 180 / Math.PI;
+    if (ecartDeg >= (Number.isFinite(ecartMaxDeg) ? ecartMaxDeg : ECART_GALERIE_MAX_DEG)) return null;
+    const sens = cos >= 0 ? 1 : -1;
+    const s = (pos.x - a.x) * ux + (pos.y - a.y) * uy + sens * distance;
+    if (s >= 0 && s <= longueur) return { x: a.x + ux * s, y: a.y + uy * s, ecartDeg: ecartDeg, dehors: false };
+    const bout = s < 0 ? a : b, reste = s < 0 ? -s : s - longueur;
+    return { x: bout.x + cx * reste, y: bout.y + cy * reste, ecartDeg: ecartDeg, dehors: true };
+  }
+
   // ── Traces ──────────────────────
   // Trace enregistrée → [{ t, ax, ay, az }] (t en ms depuis le début, accélérations en m/s²). Rend [] si la trace
   // n'est pas lisible.
@@ -321,7 +347,8 @@
 
   const api = { creerAncien: creerAncien, creer: creer, PICS: PICS, CRANS_SENSIBILITE: CRANS_SENSIBILITE,
                 CRANS_ALLURE: CRANS_ALLURE, cranSensibilite: cranSensibilite, cranAllure: cranAllure,
-                reglagesPics: reglagesPics, rejouer: rejouer, traceVersEchantillons: traceVersEchantillons,
+                reglagesPics: reglagesPics, pasLeLongDe: pasLeLongDe,
+                ECART_GALERIE_MAX_DEG: ECART_GALERIE_MAX_DEG, rejouer: rejouer, traceVersEchantillons: traceVersEchantillons,
                 TRACE: TRACE };
   racine.KtaPodometre = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

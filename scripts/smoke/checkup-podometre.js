@@ -12,7 +12,9 @@
 //   réels, fichier sans position ni plan, relu par le banc · sensibilité et allure en crans nommés, réglage
 //   enregistré loin d'un cran = « Personnalisé » gardé tel quel · « Nouveau comptage des pas » : éteint à l'usine,
 //   allumé il compte comme le banc (départ au troisième pas, rien à l'arrêt secoué), éteint tout redevient comme
-//   avant, le choix survit au rechargement.
+//   avant, le choix survit au rechargement · « Avancer le long de la galerie » : éteint, le pas est projeté (13 %
+//   perdus à 30° d'écart) ; allumé, il avance entier, sauf en travers, hors navigation intelligente, et il prend
+//   toujours la branche au bout de la galerie.
 // Captures : $PODO_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-podometre.js
 "use strict";
 
@@ -480,6 +482,100 @@ async function sectionNouveau(nav) {
   await page2.context().close();
 }
 
+async function sectionGalerie(nav) {
+  console.log("§ « Avancer le long de la galerie » — navigation intelligente, galerie fictive droite puis coudée");
+  const page = await ouvrirPage(nav, { width: 1200, height: 800 });
+  const s = signal("poche");                       // comptage d'usine : un pas par pas réel sur ce signal
+  const nPas = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), s.ech);
+  // Galerie vers la droite du plan (cap 90) de 100 m, puis une branche qui monte (cap 0) au bout.
+  await page.evaluate(function () {
+    const S = window.__pd, C = window.APP_CONFIG, sc = C.scale;
+    S.g = { x0: S.centre.x - 20 * sc, x1: S.centre.x + 80 * sc, y: S.centre.y, sc: sc };
+    window.setRoads([
+      { uid: "rd_pd_a", type: "principal", points: [{ x: S.g.x0, y: S.g.y }, { x: S.g.x1, y: S.g.y }] },
+      { uid: "rd_pd_b", type: "principal", points: [{ x: S.g.x1, y: S.g.y }, { x: S.g.x1, y: S.g.y - 40 * sc }] }
+    ]);
+    if (window.RoadGraph) window.RoadGraph.invalidate();
+    // Cap en repère plan voulu → cap boussole simulé (Nord du plan et angle d'écran retirés).
+    S.cap = function (planDeg) {
+      const ecart = window.getPlanRelHeading() - (window.__capBoussole || 0);
+      const boussole = ((planDeg - ecart) % 360 + 360) % 360;
+      window.__capBoussole = boussole;
+      const ev = new Event("deviceorientationabsolute");
+      Object.defineProperty(ev, "webkitCompassHeading", { value: boussole });
+      window.dispatchEvent(ev);
+      return window.getPlanRelHeading();
+    };
+    // Suivi lancé à `xm` mètres du début de la galerie, cap donné, signal rejoué → avance en mètres.
+    S.marcher = async function (xm, capDeg, lignes, smartNav) {
+      C.smartNav = smartNav !== false;
+      if (window.getTrackingActif()) window.stopTracking();
+      await window.requestPermission();
+      window.startTracking();
+      window.recalerTrackerSurPoint(S.g.x0 + xm * sc, S.g.y, 0);
+      const cap = S.cap(capDeg);
+      // Un premier pas cale le tracker sur la galerie ; la mesure part de là.
+      S.jouer(lignes);
+      const p = window.getTrackingPosition();
+      return { cap: Math.round(cap * 10) / 10, pas: window.getStepCount(),
+        dx: (p.x - (S.g.x0 + xm * sc)) / sc, dy: (p.y - S.g.y) / sc };
+    };
+  });
+  const marcher = function (xm, cap, lignes, smartNav) {
+    return page.evaluate(function (a) { return window.__pd.marcher(a.xm, a.cap, a.lignes, a.smartNav); },
+      { xm: xm, cap: cap, lignes: lignes || s.lignes.slice(0, 2400), smartNav: smartNav });
+  };
+  // 40 s de marche : assez pour mesurer, pas assez pour atteindre le bout de la galerie.
+  const n40 = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), s.ech.slice(0, 2400));
+  const L = n40 * 0.7;
+  const cos = function (deg) { return Math.cos(deg * Math.PI / 180); };
+  verifier(nPas === s.vrais && n40 >= 60, "signal de marche : " + n40 + " pas en 40 s, soit " + L.toFixed(1) + " m de pas");
+
+  const off30 = await marcher(5, 120);
+  verifier(off30.cap === 120 && off30.pas === n40 && Math.abs(off30.dx - L * cos(30)) < 0.2 && Math.abs(off30.dy) < 0.05,
+    "éteint, téléphone tourné de 30° : " + off30.dx.toFixed(1) + " m avancés pour " + L.toFixed(1) + " m de pas (projection, " +
+    Math.round((1 - off30.dx / L) * 100) + " % perdus)", off30);
+
+  const on = await reglages(page, { cfg_podoLongGalerie: true });
+  verifier(on.avant.galerie === false && on.conf.galerie === true && on.prefs.podoLongGalerie === true,
+    "case « Avancer le long de la galerie » : éteinte à l'usine, cochée elle s'enregistre sur l'appareil",
+    { avant: on.avant.galerie, conf: on.conf, prefs: on.prefs });
+  const on30 = await marcher(5, 120);
+  verifier(on30.pas === n40 && Math.abs(on30.dx - L) < 0.2 && Math.abs(on30.dy) < 0.05,
+    "allumé, tourné de 30° : " + on30.dx.toFixed(1) + " m avancés pour " + L.toFixed(1) + " m de pas (plus rien de perdu)", on30);
+  const on0 = await marcher(5, 90);
+  verifier(Math.abs(on0.dx - L) < 0.2, "allumé, téléphone droit : " + on0.dx.toFixed(1) + " m (inchangé)", on0);
+  const onRetour = await marcher(70, 290);
+  verifier(Math.abs(onRetour.dx + L) < 0.2 && Math.abs(onRetour.dy) < 0.05,
+    "allumé, dans l'autre sens tourné de 20° : " + onRetour.dx.toFixed(1) + " m", onRetour);
+  const on70 = await marcher(5, 160);
+  verifier(Math.abs(on70.dx - L * cos(70)) < 0.2,
+    "allumé, cap à 70° de la galerie (en travers) : projection gardée (" + on70.dx.toFixed(1) + " m)", on70);
+  const libre = await marcher(5, 120, null, false);
+  verifier(Math.abs(libre.dx - L * Math.sin(120 * Math.PI / 180)) < 0.2 && Math.abs(libre.dy - L * 0.5) < 0.2,
+    "allumé mais navigation intelligente coupée : le pas reste libre, dans le cap", libre);
+
+  // Bout de galerie : 10 m avant le coude, puis on tourne dans la branche.
+  const coude = await page.evaluate(async function (lignes) {
+    const S = window.__pd, sc = S.g.sc;
+    const avant = await S.marcher(90, 110, lignes.slice(0, 900), true);
+    S.cap(0);
+    S.jouer(lignes.slice(900, 1800));
+    const p = window.getTrackingPosition();
+    window.stopTracking();
+    return { avant: avant, x: (p.x - S.g.x1) / sc, y: (S.g.y - p.y) / sc };
+  }, s.lignes);
+  const nA = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), s.ech.slice(0, 900));
+  const nB = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), s.ech.slice(900, 1800));
+  verifier(nA * 0.7 > 12 && Math.abs(coude.avant.dx - 10) < 0.8,
+    "allumé, bout de la galerie : le tracker s'arrête au coude (" + coude.avant.dx.toFixed(1) + " m pour 10 m de galerie, " +
+    (nA * 0.7).toFixed(1) + " m de pas)", coude.avant);
+  verifier(Math.abs(coude.x) < 0.3 && Math.abs(coude.y - nB * 0.7) < 1.5,
+    "… puis prend la branche quand on tourne : " + coude.y.toFixed(1) + " m dans la branche pour " + (nB * 0.7).toFixed(1) + " m de pas",
+    coude);
+  await page.context().close();
+}
+
 async function sectionTelephone(nav) {
   console.log("§ Téléphone 390×844 — panneau de diagnostic");
   const page = await ouvrirPage(nav, { width: 390, height: 844 });
@@ -508,6 +604,7 @@ async function sectionTelephone(nav) {
     await page.context().close();
     await sectionCrans(nav);
     await sectionNouveau(nav);
+    await sectionGalerie(nav);
     await sectionTelephone(nav);
   } catch (e) {
     problemes.push("exception : " + (e && e.stack || e));

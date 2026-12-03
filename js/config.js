@@ -951,7 +951,8 @@ const PODO_CLES = ["stepLength", "stepThreshold", "stepCooldown"];
 // option absente des préférences vaut sa valeur d'usine ; tout ce qui change le comportement du tracker est éteint
 // à l'usine. Écrivain : setGlobalPodoOption ; lecteur : _appliquerPodometreGlobal.
 //   podoNouveau : comptage par pics (js/ktaPodometre.js > creer) à la place du comptage à seuil fixe.
-const PODO_OPTIONS = Object.freeze({ podoNouveau: false });
+//   podoLongGalerie : avec la navigation intelligente, le pas avance de toute sa longueur le long du tracé.
+const PODO_OPTIONS = Object.freeze({ podoNouveau: false, podoLongGalerie: false });
 function _appliquerPodometreGlobal(cible, saved) {
   PODO_CLES.forEach(function (k) {
     const v = Number(saved && saved[k]);

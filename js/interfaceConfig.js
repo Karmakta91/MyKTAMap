@@ -1028,7 +1028,8 @@ function _bindReglagesImmediats() {
     });
   });
   // Options du comptage des pas : globales, appliquées au pas suivant.
-  [["cfg_podoNouveau", "podoNouveau", "config.steps.nouveau"]].forEach(function (p) {
+  [["cfg_podoNouveau", "podoNouveau", "config.steps.nouveau"],
+   ["cfg_podoLongGalerie", "podoLongGalerie", "config.steps.galerie"]].forEach(function (p) {
     on(p[0], function (el) {
       if (typeof window.setGlobalPodoOption === "function") window.setGlobalPodoOption(p[1], !!el.checked);
       _cfgToast(window.I18n.t(el.checked ? p[2] + "On" : p[2] + "Off"), "success");
@@ -1280,6 +1281,13 @@ function afficherConfig() {
             <span class="kta-perf-ultra-text">
               <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.nouveau")}</span>
               <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.nouveauAide")}</span>
+            </span>
+          </label>
+          <label class="kta-perf-ultra-row">
+            <input type="checkbox" id="cfg_podoLongGalerie" ${c.podoLongGalerie === true ? "checked" : ""}>
+            <span class="kta-perf-ultra-text">
+              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.galerie")}</span>
+              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.galerieAide")}</span>
             </span>
           </label>
           ${c.debugMode === true ? `<div class="kta-kmz-pt-actions" style="margin-top:8px;">

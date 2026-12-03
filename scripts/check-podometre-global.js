@@ -76,7 +76,7 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
     t("null = retour à l'usine et clé retirée", b.win.setGlobalPodometre({ stepLength: null }) === true && !("stepLength" in JSON.parse(b.mem.app_user_prefs)));
     // Options du comptage des pas : globales, éteintes à l'usine, jamais lues dans un plan.
     const O = b.win.KTA_PODO_OPTIONS || {};
-    t("options du comptage des pas : déclarées avec leur valeur d'usine, le nouveau comptage éteint", O.podoNouveau === false);
+    t("options du comptage des pas : déclarées avec leur valeur d'usine, le nouveau comptage éteint", O.podoNouveau === false && O.podoLongGalerie === false);
     const piegeOpt = { plan: {}, tracking: { podoNouveau: true, podoLongGalerie: true, podoCadence: true, podoApprendre: false } };
     const c3 = b.win.buildAppConfigFromPlan(piegeOpt);
     t("🩸 un plan-config ne peut allumer aucune option du comptage des pas",

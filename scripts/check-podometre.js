@@ -17,8 +17,10 @@
 //      ses limites connues (marche très douce : cran plus sensible ; pas lent à deux bosses fortes : allure Lente)
 //      sont écrites et tenues ;
 //   4. les crans nommés : valeurs, rattachement d'un réglage enregistré, « Personnalisé » au-delà de la tolérance ;
-//   5. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
-//   6. le format des traces de capteurs se relit.
+//   5. avancer le long de la galerie : pas entier jusqu'à 60° d'écart entre le cap et le tracé (une projection en
+//      perd 13 % à 30°), les deux sens, reste du pas dans le cap passé le bout, rien au-delà de 60° ;
+//   6. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
+//   7. le format des traces de capteurs se relit.
 // Traces RÉELLES (hors Git) : node scripts/check-podometre.js <dossier>  rejoue chaque fichier .json du dossier
 //   (format de l'enregistreur, docs/ETUDE_PRECISION_TRACKER_SEANCE.md) et compare les pas comptés à `pasReels`. Dossier
 //   conseillé : ~/kta-traces-podometre/ (jamais dans un dépôt).
@@ -348,6 +350,40 @@ function crans() {
   t("réglages illisibles : ceux d'usine", P.reglagesPics(undefined, "x").plancher === 1.3);
 }
 
+function galerie() {
+  const a = { x: 0, y: 0 }, b = { x: 1000, y: 0 };   // galerie vers la droite du plan (cap 90)
+  const pres = function (v, w) { return Math.abs(v - w) < 1e-6; };
+  const pas = function (pos, cap, d) { return P.pasLeLongDe(pos, a, b, cap, d === undefined ? 10 : d); };
+  t("galerie : cap dans l'axe, le pas avance de sa longueur", pres(pas({ x: 100, y: 0 }, 90).x, 110));
+  const ecarts = [10, 20, 30, 45, 59].map(function (e) { return pas({ x: 100, y: 0 }, 90 + e).x; });
+  t("galerie : pas ENTIER à 10, 20, 30, 45 et 59° d'écart (" + ecarts.join(" / ") + ")",
+    ecarts.every(function (x) { return pres(x, 110); }));
+  // Référence : la projection du pas dans le cap, comme le calage seul.
+  const projete = [10, 20, 30, 45].map(function (e) { return Math.round(1000 * Math.cos(e * Math.PI / 180)) / 10; });
+  t("… là où la projection n'en garde que " + projete.join(" / ") + " % (13 % perdus à 30°)",
+    projete[2] === 86.6 && projete[3] === 70.7);
+  t("galerie : à 60° d'écart et au-delà (virage, traversée), la règle ne s'applique pas",
+    pas({ x: 100, y: 0 }, 150) === null && pas({ x: 100, y: 0 }, 180) === null && pas({ x: 100, y: 0 }, 0) === null &&
+    P.ECART_GALERIE_MAX_DEG === 60);
+  t("galerie : dans l'autre sens aussi (cap 270 et 300)",
+    pres(pas({ x: 100, y: 0 }, 270).x, 90) && pres(pas({ x: 100, y: 0 }, 300).x, 90));
+  const cote = pas({ x: 100, y: 3 }, 100);
+  t("galerie : une position à côté de l'axe est ramenée dessus", pres(cote.x, 110) && pres(cote.y, 0) && cote.dehors === false);
+  const bout = pas({ x: 995, y: 0 }, 120);
+  t("galerie : passé le bout, le reste du pas part dans le cap (5 px sur 10)",
+    bout.dehors === true && pres(bout.x, 1000 + 5 * Math.sin(120 * Math.PI / 180)) &&
+    pres(bout.y, -5 * Math.cos(120 * Math.PI / 180)), bout);
+  const debut = pas({ x: 4, y: 0 }, 270);
+  t("galerie : pareil au début du segment", debut.dehors === true && pres(debut.x, -6) && pres(debut.y, 0), debut);
+  let pos = { x: 0, y: 0 };
+  for (let i = 0; i < 100; i++) { const r = pas(pos, 120, 7); pos = { x: r.x, y: r.y }; }
+  t("galerie : 100 pas à 30° d'écart = 100 longueurs de pas (700 px, contre 606 projetés)", pres(pos.x, 700) && pres(pos.y, 0), pos);
+  const oblique = P.pasLeLongDe({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 300, y: -400 }, 20, 50);
+  t("galerie oblique : le pas suit le segment", pres(oblique.x, 30) && pres(oblique.y, -40), oblique);
+  t("galerie : segment nul, cap illisible ou pas nul → rien",
+    P.pasLeLongDe({ x: 0, y: 0 }, a, a, 90, 10) === null && pas({ x: 0, y: 0 }, NaN) === null && pas({ x: 0, y: 0 }, 90, 0) === null);
+}
+
 function diagnostic() {
   const s = fabriquer(CAS[0]), ech = decaler(s.ech);
   const d = P.creerAncien({ seuil: 11, delaiMs: 400 });
@@ -435,6 +471,7 @@ if (require.main === module) {
   banc();
   comportementPics();
   crans();
+  galerie();
   diagnostic();
   traces();
   if (echecs) { console.error("\n❌ [check-podometre] " + echecs + " contrôle(s) en échec."); process.exit(1); }

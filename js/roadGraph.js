@@ -11,6 +11,7 @@
 //   getGraph(opts) → { nodes, edges, segments, buckets, nodeLevels } | null
 //   snap(x, y, opts) → { segIdx, seg, projection, t, dist } | null
 //   matchPosition(rawX, rawY, prevSegIdx, headingDeg) → cf plus bas
+//   axeSegment(segIdx) → { a, b, level } | null (extrémités d'un segment du graphe)
 //   invalidate() (force un rebuild) · isReady() · stats() → { nodes, segments, sig }
 // opts : { allowedTypes?: string[], includeZones?: bool }, transmis à Pathfinder.
 // Doc : docs/architecture/tracking.md
@@ -259,10 +260,23 @@
     return off;
   }
 
+  // Extrémités d'un segment du graphe (coordonnées plan) et son niveau (entier ou "transit"), ou null si l'indice
+  // ne désigne plus rien (graphe refait). Lu par tracking.js pour avancer le long de la galerie.
+  function axeSegment(segIdx) {
+    const g = getGraph();
+    if (!g || !Array.isArray(g.segments) || !Number.isInteger(segIdx) || segIdx < 0 || segIdx >= g.segments.length) {
+      return null;
+    }
+    const seg = g.segments[segIdx], a = g.nodes[seg.a], b = g.nodes[seg.b];
+    if (!a || !b) return null;
+    return { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, level: seg.level };
+  }
+
   window.RoadGraph = {
     getGraph:      getGraph,
     snap:          snap,
     matchPosition: matchPosition,
+    axeSegment:    axeSegment,
     invalidate:    invalidate,
     isReady:       isReady,
     stats:         stats
