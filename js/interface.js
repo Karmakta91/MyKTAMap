@@ -2532,7 +2532,8 @@ function initInterface() {
         // (pas de `carte: true`) et lance le survol DE LA VUE (KtaVue3D.survol : vu d'en haut en Édition, à hauteur
         // d'yeux sinon). Grisée sans itinéraire (raison dessous et au toucher), cachée en urgence ; en cours, elle
         // l'arrête. À hauteur d'yeux, c'est le seul lancement du survol de la vue.
-        icone: window.ktaIcone("clapperboard"),
+        // ⚠️ contrat (décision produit) : jamais le clap, qui est l'icône du Replay dans ce même menu.
+        icone: window.ktaIcone("telescope"),
         titre: window.I18n.t("ui.subaction.survol"),
         section: "outils",
         visible: function() {
