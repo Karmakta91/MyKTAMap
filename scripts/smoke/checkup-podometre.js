@@ -1,0 +1,356 @@
+#!/usr/bin/env node
+/* eslint-disable no-console */
+// =====================================================================
+// checkup-podometre.js — checkup (pas un hook) du comptage des pas dans l'app réelle (js/ktaPodometre.js,
+// js/tracking.js > initMotion, js/podoAssistant.js, ⚙️ Réglages › Détection des pas)
+// =====================================================================
+// Sur le plan listé par `data/index.json` (le relevé fictif s'il y est), structures et tracés vidés en mémoire.
+// Les capteurs sont SIMULÉS : les signaux fabriqués de scripts/check-podometre.js sont rejoués en événements
+// `devicemotion`, l'horloge de la page et l'horodatage de chaque événement suivant le signal.
+//   réglages d'usine : l'app compte exactement ce que compte le banc Node, et avance d'autant · compteurs de
+//   diagnostic · bouton « Diagnostic des pas » seulement en mode debug · enregistreur : capteurs, repères, pas
+//   réels, fichier sans position ni plan, relu par le banc.
+// Captures : $PODO_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-podometre.js
+"use strict";
+
+const { chromium } = require("playwright");
+const lancerNavigateur = require("./navigateur.js");
+const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
+const fs = require("fs");
+const path = require("path");
+require("./server.js");
+const P = require("../../js/ktaPodometre.js");
+const SIG = require("../check-podometre.js").signaux;
+
+const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
+const SHOTS = process.env.PODO_SHOTS || "";
+const LS_PREGATES = {
+  "myktamap_unlock_v1": "89e39e7658b8352ab93330b78ccc32db93c90dbc3a5d364ac0c3fbde38b8f4ae",
+  "myktamap_terms_accepted_v1": "2",
+  "myktamap_alert_seen_offline-precache-2026-06": "2026-06-13T12:00:00Z",
+  "myktamap_tutorial_seen_v1": "1"
+};
+
+let okN = 0;
+const problemes = [];
+function verifier(cond, msg, detail) {
+  if (cond) { okN++; console.log("  ✅ " + msg); return; }
+  problemes.push(msg);
+  console.log("  ❌ " + msg + (detail === undefined ? "" : " — " + JSON.stringify(detail)));
+}
+
+// Signal fabriqué d'un cas du banc → lignes [t, ax, ay, az, tRecu] à rejouer dans la page.
+function signal(id) {
+  const cas = SIG.CAS.find(function (c) { return c.id === id; });
+  const s = SIG.fabriquer(cas);
+  return { cas: cas, vrais: s.pas, ech: s.ech,
+    lignes: s.ech.map(function (e) { return [e.t, e.ax, e.ay, e.az, e.tRecu === undefined ? e.t : e.tRecu]; }) };
+}
+// Ce que le banc Node compte sur ce signal, horloge décalée comme dans la page.
+function compteNode(det, ech) { return P.rejouer(det, SIG.decaler(ech)).length; }
+
+async function ouvrirPage(nav, taille, prefs) {
+  const ctx = await nav.newContext({ viewport: taille, serviceWorkers: "block",
+    hasTouch: taille.width < 600, deviceScaleFactor: taille.width < 600 ? 2 : 1 });
+  // 🩸 Sans ces permissions, tracking.js > requestPermission ne pose aucun écouteur de capteur sous Chromium.
+  await ctx.grantPermissions(["accelerometer", "gyroscope", "magnetometer"], { origin: BASE });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (a) {
+    for (const k in a.ls) { try { localStorage.setItem(k, a.ls[k]); } catch (e) { /* stockage refusé */ } }
+    if (a.prefs && !localStorage.getItem("__podo_seme")) {
+      localStorage.setItem("app_user_prefs", JSON.stringify(a.prefs));
+      localStorage.setItem("__podo_seme", "1");
+    }
+  }, { ls: LS_PREGATES, prefs: prefs || null });
+  page.on("console", function (m) {
+    const t = m.text();
+    if (m.type() === "error" && !/version\.json|ping\.html|live-config|favicon|Licence-pro|404/i.test(t)) {
+      problemes.push("console : " + t); console.log("  ❌ console : " + t);
+    }
+    if (/\[I18n\] Clé manquante/.test(t)) { problemes.push("i18n : " + t); console.log("  ❌ i18n : " + t); }
+  });
+  page.on("pageerror", function (e) { problemes.push("pageerror : " + e.message); console.log("  ❌ pageerror : " + e.message); });
+  await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+  await attendre(page, function () {
+    return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+      window.PlanRegistry.getAll().length > 0;
+  }, 20000);
+  await page.waitForTimeout(1500);
+  await page.evaluate(function () {
+    const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+    const tous = window.PlanRegistry.getAll();
+    const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+    window.__pret = false;
+    Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+  });
+  await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+  await attendre(page, function () {
+    return !document.getElementById("splashOverlay") && !document.getElementById("kta-rideau-boot");
+  }, 30000);
+  await page.waitForTimeout(1500);
+  // Terrain vide (ni structure ni tracé : aucun pas refusé) et aides (window.__pd).
+  await page.evaluate(function () {
+    const m = document.getElementById("kta-session-modal");
+    if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+    if (window.getTrackingActif()) window.stopTracking();
+    const C = window.APP_CONFIG;
+    const vide = function () { return []; };
+    window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+    window.getAllEmbeddedStructures = vide;
+    window._ktaDataPolygons = []; window._ktaDataStructurePolygons = [];
+    C.multiLevel = false; C.smartNav = false;
+    window.setStructures([]); window.setZones([]); window.setRoads([]);
+    const S = window.__pd = { centre: { x: window.PLAN_CONFIG.plan.imageWidth / 2, y: window.PLAN_CONFIG.plan.imageHeight / 2 } };
+    S.pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    // Rejoue des lignes [t, ax, ay, az, tRecu] : horloge de la page = tRecu, horodatage de l'événement = t.
+    // L'horloge simulée ne recule jamais d'un rejeu au suivant (10 s d'écart entre deux signaux).
+    S.avance = 0;
+    // `surIndice` (facultatif) : fonction(i) appelée avant chaque ligne (un geste au milieu du signal).
+    S.jouer = function (lignes, surIndice) {
+      const vraiNow = Date.now, base = vraiNow.call(Date) + S.avance, t0 = performance.now() + S.avance;
+      let courant = 0;
+      S.avance += lignes[lignes.length - 1][4] - lignes[0][0] + 10000;
+      Date.now = function () { return base + courant; };
+      try {
+        for (let i = 0; i < lignes.length; i++) {
+          const l = lignes[i];
+          if (surIndice) surIndice(i);
+          courant = l[4] - lignes[0][0];
+          const ev = new DeviceMotionEvent("devicemotion", {
+            accelerationIncludingGravity: { x: l[1], y: l[2], z: l[3] },
+            rotationRate: { alpha: 1.5, beta: -2, gamma: 0.25 } });
+          Object.defineProperty(ev, "timeStamp", { value: t0 + l[0] - lignes[0][0] });
+          window.dispatchEvent(ev);
+        }
+      } finally { Date.now = vraiNow; }
+    };
+    // Suivi lancé au centre du plan, compteur à zéro.
+    S.partir = async function () {
+      if (window.getTrackingActif()) window.stopTracking();
+      const ok = await window.requestPermission();
+      window.startTracking();
+      window.recalerTrackerSurPoint(S.centre.x, S.centre.y, 0);
+      return ok;
+    };
+    S.mesure = function () {
+      const p = window.getTrackingPosition();
+      return { pas: window.getStepCount(), dx: p.x - S.centre.x, dy: p.y - S.centre.y,
+        etat: window.ktaPodoEtat ? window.ktaPodoEtat() : null };
+    };
+  });
+  return page;
+}
+
+async function capture(page, nom) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS, nom + ".png") });
+}
+
+// Rejoue un cas dans la page, suivi lancé → { pas, dx, dy, etat }.
+async function rejouerCas(page, id) {
+  const s = signal(id);
+  const r = await page.evaluate(async function (lignes) {
+    const S = window.__pd;
+    const perm = await S.partir();
+    S.jouer(lignes);
+    const m = S.mesure();
+    m.perm = perm;
+    return m;
+  }, s.lignes);
+  r.signal = s;
+  return r;
+}
+
+async function sectionUsine(nav) {
+  console.log("§ Réglages d'usine — le comptage par défaut, dans l'app");
+  const page = await ouvrirPage(nav, { width: 1200, height: 800 });
+  const conf = await page.evaluate(function () {
+    const C = window.APP_CONFIG;
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { prefs = {}; }
+    return { seuil: C.stepThreshold, delai: C.stepCooldown, longueur: C.stepLength, echelle: C.scale,
+      clesPodo: Object.keys(prefs).filter(function (k) { return /^podo|^step/.test(k); }),
+      module: !!window.KtaPodometre && !!window.KtaPodoAssistant };
+  });
+  verifier(conf.module && conf.seuil === 13 && conf.delai === 400 && conf.longueur === 0.7 &&
+    conf.clesPodo.length === 0, "appareil neuf : seuil 13, délai 400 ms, pas de 0,7 m, aucune préférence écrite", conf);
+
+  for (const id of ["normale", "main", "secoue", "rafales"]) {
+    const r = await rejouerCas(page, id);
+    const attendu = compteNode(P.creerAncien({ seuil: conf.seuil, delaiMs: conf.delai }), r.signal.ech);
+    verifier(r.perm === true && r.pas === attendu,
+      "« " + r.signal.cas.nom + " » : " + r.pas + " pas dans l'app = " + attendu + " au banc (" + r.signal.vrais +
+      " réels)", { pas: r.pas, attendu: attendu });
+    // Cap 0 : chaque pas monte de longueur × échelle pixels.
+    const dyAttendu = -attendu * conf.longueur * conf.echelle;
+    verifier(Math.abs(r.dy - dyAttendu) < 0.01 && Math.abs(r.dx) < 0.01,
+      "… et le tracker avance d'autant (" + Math.round(-r.dy / conf.echelle * 10) / 10 + " m)",
+      { dy: r.dy, attendu: dyAttendu, dx: r.dx });
+    if (id === "normale") {
+      const e = r.etat;
+      verifier(!!e && e.algo === "ancien" && Math.abs(e.hz - 60) < 2 && e.pas === attendu && e.seuil === 13 &&
+        e.echantillons === r.signal.ech.length, "compteurs de diagnostic : comptage à seuil fixe, 60 Hz, " +
+        e.pas + " pas, " + e.candidats + " candidats", e);
+    }
+  }
+  const prefsApres = await page.evaluate(function () {
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { prefs = {}; }
+    window.stopTracking();
+    return Object.keys(prefs).filter(function (k) { return /^podo|^step/.test(k); });
+  });
+  verifier(prefsApres.length === 0, "marcher n'écrit aucun réglage de podomètre", prefsApres);
+  return page;
+}
+
+async function sectionDiagnostic(page) {
+  console.log("§ Diagnostic des pas et enregistreur de capteurs");
+  // Bouton des Réglages : absent hors mode debug.
+  const sans = await page.evaluate(async function () {
+    window.afficherConfig();
+    await window.__pd.pause(300);
+    const vu = !!document.getElementById("cfg_podo_diag");
+    const x = document.querySelector("#kta-cfg-modal .kta-panneau-close"); if (x) x.click();
+    await window.__pd.pause(200);
+    return { vu: vu, modale: !!document.getElementById("kta-cfg-modal") };
+  });
+  verifier(sans.vu === false, "hors mode debug : pas de bouton « Diagnostic des pas » dans les Réglages", sans);
+  if (sans.modale) await page.evaluate(function () { const m = document.getElementById("kta-cfg-modal"); if (m) m.remove(); });
+
+  const avec = await page.evaluate(async function () {
+    window.APP_CONFIG.debugMode = true;
+    window.afficherConfig();
+    await window.__pd.pause(300);
+    const b = document.getElementById("cfg_podo_diag");
+    if (!b) return { vu: false };
+    b.click();
+    await window.__pd.pause(300);
+    const p = document.getElementById("kta-podo-diag");
+    return { vu: true, panneau: !!p, modale: !!document.getElementById("kta-cfg-modal"),
+      texte: p ? p.querySelector("#kta-podo-valeurs").textContent : "",
+      boutons: p ? Array.prototype.map.call(p.querySelectorAll("[data-podo]"), function (x) { return x.getAttribute("data-podo"); }) : [] };
+  });
+  verifier(avec.vu && avec.panneau && !avec.modale, "mode debug : le bouton ouvre le panneau, les Réglages se ferment", avec);
+  verifier(avec.boutons.indexOf("demarrer") >= 0 && avec.boutons.indexOf("fermer") >= 0,
+    "panneau : Enregistrer et Fermer proposés", avec.boutons);
+  await capture(page, "diag-1-repos");
+
+  // Enregistrement : 20 s de marche fabriquée, deux repères, arrêt, pas réels, export intercepté.
+  const s = signal("poche");
+  const lignes = s.lignes.slice(0, 1200);
+  const enr = await page.evaluate(async function (lignes) {
+    const S = window.__pd, A = window.KtaPodoAssistant;
+    const avant = { suivi: window.getTrackingActif(), pos: JSON.stringify(window.getTrackingPosition()),
+      pas: window.getStepCount(), timeline: window.getTrackingTimeline().length };
+    document.getElementById("kta-podo-portage").value = "poche";
+    document.getElementById("kta-podo-allure").value = "soutenue";
+    document.querySelector('#kta-podo-diag [data-podo="demarrer"]').click();
+    await S.pause(300);
+    const demarre = A.enregistrement();
+    if (!demarre) return { demarre: null, panneau: document.getElementById("kta-podo-diag").textContent };
+    S.jouer(lignes, function (i) {
+      if (i === 600 || i === 1199) document.querySelector('#kta-podo-diag [data-podo="repere"]').click();
+    });
+    await S.pause(700);
+    const enCours = document.getElementById("kta-podo-enr-etat").textContent;
+    const valeurs = document.getElementById("kta-podo-valeurs").textContent;
+    document.querySelector('#kta-podo-diag [data-podo="arreter"]').click();
+    await S.pause(200);
+    const fini = A.enregistrement();
+    // Sans le nombre de pas réels : refus.
+    const captures = [];
+    const vrai = window.ktaEnregistrerFichier;
+    window.ktaEnregistrerFichier = function (blob, nom, ok) { captures.push({ blob: blob, nom: nom }); if (ok) ok(); };
+    document.querySelector('#kta-podo-diag [data-podo="exporter"]').click();
+    const sansNombre = captures.length;
+    document.getElementById("kta-podo-pas-reels").value = "36";
+    document.querySelector('#kta-podo-diag [data-podo="exporter"]').click();
+    window.ktaEnregistrerFichier = vrai;
+    const texte = captures.length ? await captures[0].blob.text() : "";
+    const apres = { suivi: window.getTrackingActif(), pos: JSON.stringify(window.getTrackingPosition()),
+      pas: window.getStepCount(), timeline: window.getTrackingTimeline().length };
+    return { demarre: demarre, enCours: enCours, valeurs: valeurs, fini: fini, sansNombre: sansNombre,
+      nom: captures.length ? captures[0].nom : "", type: captures.length ? captures[0].blob.type : "",
+      texte: texte, avant: avant, apres: apres,
+      stockage: Object.keys(localStorage).filter(function (k) { return /capteur|trace|podo/i.test(k) && k !== "__podo_seme"; }) };
+  }, lignes);
+  verifier(!!enr.demarre && enr.demarre.etat === "actif", "Enregistrer : l'enregistrement démarre", enr.demarre);
+  verifier(!!enr.fini && enr.fini.etat === "fini" && enr.fini.echantillons === lignes.length && enr.fini.reperes === 2,
+    "Arrêter : " + (enr.fini && enr.fini.echantillons) + " mesures gardées, 2 repères", enr.fini);
+  verifier(/1200/.test(enr.enCours) && enr.valeurs.length > 20, "panneau : état de l'enregistrement et compteurs affichés",
+    { enCours: enr.enCours, valeurs: enr.valeurs });
+  verifier(enr.sansNombre === 0, "sans le nombre de pas réels : pas de fichier", enr.sansNombre);
+  let trace = null;
+  try { trace = JSON.parse(enr.texte); } catch (e) { trace = null; }
+  verifier(!!trace && /^kta-capteurs-\d{8}-\d{4}-poche-soutenue\.json$/.test(enr.nom) && enr.type === "application/json",
+    "fichier JSON nommé par date, portage et allure (" + enr.nom + ")", { nom: enr.nom, type: enr.type });
+  if (trace) {
+    const cles = Object.keys(trace).sort().join(",");
+    verifier(cles === "allure,comptage,debut,diagnostic,ech,hzMoyen,navigateur,pasApp,pasReels,portage,reglages,reperes,v",
+      "trace : champs du format, ni position, ni cap, ni plan", cles);
+    verifier(trace.v === 1 && trace.pasReels === 36 && trace.portage === "poche" && trace.allure === "soutenue" &&
+      trace.ech.length === lignes.length && trace.ech[5].length === 7 && Math.abs(trace.hzMoyen - 60) < 1 &&
+      trace.reperes.length === 2 && trace.reperes[0][1] === "10" && trace.reperes[1][1] === "20",
+      "trace : version, pas réels, portage, allure, mesures à 7 colonnes (rotation comprise), 60 Hz, repères 10 et 20",
+      { v: trace.v, n: trace.ech.length, col: trace.ech[5], hz: trace.hzMoyen, reperes: trace.reperes });
+    const relu = P.traceVersEchantillons(trace);
+    const auBanc = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), relu);
+    verifier(trace.pasApp.length > 0 && Math.abs(trace.pasApp.length - auBanc) <= 1,
+      "trace relue par le banc : " + auBanc + " pas, l'app en avait compté " + trace.pasApp.length,
+      { app: trace.pasApp.length, banc: auBanc });
+    verifier(!/"(x|y|lat|lng|plan|planId|cap|heading)"\s*:/.test(enr.texte), "aucune clé de position dans le fichier");
+  }
+  verifier(JSON.stringify(enr.avant) === JSON.stringify(enr.apres),
+    "enregistrer ne déplace pas le tracker et n'écrit rien dans la timeline", { avant: enr.avant, apres: enr.apres });
+  verifier(enr.stockage.length === 0, "rien n'est écrit dans le stockage de l'appareil", enr.stockage);
+  await capture(page, "diag-2-fini");
+  const ferme = await page.evaluate(async function () {
+    document.querySelector('#kta-podo-diag [data-podo="jeter"]').click();
+    const jete = window.KtaPodoAssistant.enregistrement();
+    document.querySelector('#kta-podo-diag [data-podo="fermer"]').click();
+    await window.__pd.pause(100);
+    window.APP_CONFIG.debugMode = false;
+    return { jete: jete, panneau: !!document.getElementById("kta-podo-diag") };
+  });
+  verifier(ferme.jete === null && !ferme.panneau, "Jeter vide l'enregistrement, Fermer retire le panneau", ferme);
+}
+
+async function sectionTelephone(nav) {
+  console.log("§ Téléphone 390×844 — panneau de diagnostic");
+  const page = await ouvrirPage(nav, { width: 390, height: 844 });
+  const g = await page.evaluate(async function () {
+    window.KtaPodoAssistant.ouvrirDiagnostic();
+    await window.__pd.pause(200);
+    const p = document.getElementById("kta-podo-diag").getBoundingClientRect();
+    const btn = Array.prototype.map.call(document.querySelectorAll("#kta-podo-diag button"), function (b) {
+      const r = b.getBoundingClientRect(); return { l: Math.round(r.width), h: Math.round(r.height) };
+    });
+    return { gauche: p.left, droite: p.right, bas: p.bottom, largeur: window.innerWidth, hauteur: window.innerHeight,
+      boutons: btn };
+  });
+  verifier(g.gauche >= 0 && g.droite <= g.largeur && g.bas <= g.hauteur, "panneau entier dans l'écran", g);
+  verifier(g.boutons.every(function (b) { return b.h >= 40 && b.l >= 40; }), "boutons d'au moins 40 px", g.boutons);
+  await capture(page, "tel-diag");
+  await page.evaluate(function () { window.KtaPodoAssistant.fermerDiagnostic(); });
+  await page.context().close();
+}
+
+(async function main() {
+  const nav = await lancerNavigateur(chromium);
+  try {
+    const page = await sectionUsine(nav);
+    await sectionDiagnostic(page);
+    await page.context().close();
+    await sectionTelephone(nav);
+  } catch (e) {
+    problemes.push("exception : " + (e && e.stack || e));
+    console.log("  ❌ exception : " + (e && e.stack || e));
+  }
+  await nav.close();
+  console.log("");
+  console.log(okN + " vérification(s) passée(s), " + problemes.length + " problème(s)");
+  if (problemes.length) { console.log("❌ CHECKUP ROUGE — comptage des pas"); process.exit(1); }
+  console.log("🎉 CHECKUP VERT — comptage des pas");
+  process.exit(0);
+})();

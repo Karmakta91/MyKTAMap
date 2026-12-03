@@ -1023,6 +1023,12 @@ function _bindReglagesImmediats() {
       if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, patch);
     });
   });
+  // Diagnostic des pas (mode debug) : la fenêtre se ferme, le panneau reste au-dessus de la carte.
+  const diag = document.getElementById("cfg_podo_diag");
+  if (diag) diag.addEventListener("click", function () {
+    _cfgFermer();
+    if (window.KtaPodoAssistant) window.KtaPodoAssistant.ouvrirDiagnostic();
+  });
   const home = document.getElementById("cfg_globaux_home");
   if (home) home.addEventListener("click", function () {
     _cfgFermer();
@@ -1241,6 +1247,9 @@ function afficherConfig() {
             <label class="kta-cfg-label">${window.I18n.t("config.steps.cooldown")}</label>
             <input class="kta-cfg-input" id="cfg_stepCooldown" type="number" min="300" max="3000" step="50" value="${c.stepCooldown}">
           </div>
+          ${c.debugMode === true ? `<div class="kta-kmz-pt-actions" style="margin-top:8px;">
+            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_diag" type="button">${window.ktaIcone("bug")} ${window.I18n.t("config.steps.diagBtn")}</button>
+          </div>` : ""}
         </div>
 
         <div class="kta-aide-section">

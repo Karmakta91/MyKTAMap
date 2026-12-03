@@ -36,7 +36,6 @@ let _navSegIdx = -1;
 
 let markerPosition;
 let polyline;
-let lastStepTime = 0;
 let stepCount = 0;
 
 // Niveau du tracker (multi-niveau) : pris sur activeLevel au démarrage, au recalage clic carte sur le niveau choisi
@@ -65,7 +64,7 @@ function initTracking() {
   position.x = APP_CONFIG.startX;
   position.y = APP_CONFIG.startY;
   stepCount  = 0;
-  lastStepTime = 0;
+  if (_podoAncien) _podoAncien.raz();
   direction  = 0;
   tracking   = false;
   // 🩸 Le suivi est coupé ici SANS stopTracking() : on prévient quand même la carte orientée, sinon son bouton
@@ -584,6 +583,22 @@ function initOrientation() {
 }
 
 // ── Mouvement (détection de pas) ──────────────────────
+// Le comptage vit dans js/ktaPodometre.js (calcul pur, rejoué par scripts/check-podometre.js) ; ici, seulement le
+// capteur et l'avance. ⚠️ Le seuil se compare à la norme AVEC gravité (~9,81 au repos) : un seuil < 10 compte des
+// pas à l'arrêt.
+let _podoAncien = null;
+function _detecteurPas() {
+  if (!_podoAncien) {
+    _podoAncien = window.KtaPodometre.creerAncien({ seuil: APP_CONFIG.stepThreshold, delaiMs: APP_CONFIG.stepCooldown });
+  }
+  return _podoAncien;
+}
+// Compteurs de diagnostic du comptage en cours (fréquence du capteur, cadence, candidats, rejets) ; null tant
+// qu'aucun échantillon n'a été lu. Lu par js/podoAssistant.js.
+window.ktaPodoEtat = function() {
+  return _podoAncien ? _podoAncien.etat() : null;
+};
+
 function initMotion() {
   if (_motionListenerAttached) return;
   _motionListenerAttached = true;
@@ -594,30 +609,23 @@ function initMotion() {
     const acc = event.accelerationIncludingGravity;
     const now = Date.now();
 
-    let magnitude = Math.sqrt(
-      acc.x * acc.x +
-      acc.y * acc.y +
-      acc.z * acc.z
-    );
-
-    magnitude = Math.round(magnitude * 10) / 10;
+    // ⚠️ Le comptage à seuil fixe décide sur l'heure de réception (`now`) ; l'horodatage du capteur ne sert qu'aux
+    // compteurs de diagnostic (js/ktaPodometre.js).
+    const det = _detecteurPas();
+    det.regler({ seuil: APP_CONFIG.stepThreshold, delaiMs: APP_CONFIG.stepCooldown });
+    const n = det.echantillon(now, acc.x, acc.y, acc.z, event.timeStamp);
 
     // 🩸 Log limité à 1/s : devicemotion tire à 50-60 Hz et chasserait du tampon de debug.js (300 entrées) les
     // warn/error utiles en quelques secondes.
     if (!window._lastMagnitudeLog || (now - window._lastMagnitudeLog) >= 1000) {
       window._lastMagnitudeLog = now;
-      console.log("[Tracking] Magnitude :", magnitude.toFixed(2));
+      console.log("[Tracking] Magnitude :", det.etat().norme.toFixed(2));
     }
 
-    // ⚠️ La magnitude inclut la gravité (~9,81 au repos) : un seuil < 10 compte des pas à l'arrêt.
-    if (
-      magnitude > APP_CONFIG.stepThreshold &&
-      (now - lastStepTime) > APP_CONFIG.stepCooldown
-    ) {
+    for (let i = 0; i < n; i++) {
       stepCount++;
       console.log("[Tracking] 👣 Pas détecté :", stepCount);
       avancer();
-      lastStepTime = now;
     }
   });
 }

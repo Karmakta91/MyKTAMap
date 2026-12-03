@@ -220,7 +220,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (165 modules)
+## 🟢 L'application : modules JS (167 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -282,7 +282,9 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `mapBearing.js` | Rotation d'une carte Leaflet, une instance par carte : plan orienté pendant le suivi et rotation manuelle à deux doigts avec bouton nord sur la carte 2D, rotation manuelle seule pour les cartes OSM (`creerRotationManuelle`) ; pane intercalaire `.kta-rotate-pane` |
 | `map.js` | Carte Leaflet du plan (CRS.Simple), catalogue `TAGS_BUILTIN`, `_iconMap`, calques, filtre de niveau |
 | `fichePleinEcran.js` | Fiches des points, tracés, zones et structures en plein écran au téléphone : la popup Leaflet posée dans une fenêtre qui défile (réglage d'appareil) |
+| `ktaPodometre.js` | Comptage des pas à partir de l'accéléromètre : calcul pur (détecteur, compteurs de diagnostic, relecture des traces de capteurs), chargé aussi par Node pour le banc de rejeu |
 | `tracking.js` | Tracker podométrique sans GPS : position, cap, recalage, map-matching, timeline du parcours |
+| `podoAssistant.js` | Outils autour du comptage des pas : panneau de diagnostic (mode debug) et enregistreur de traces de capteurs, sans position ni plan |
 
 ### ✏️ Annotations et outils de mesure
 
@@ -602,6 +604,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-plan-folders.js` | Dossiers de « Mes plans » qui perdent un plan ou appliquent mal les étiquettes | pre-commit |
 | `check-plan-offline.js` | Hors-ligne d'un plan serveur lu d'un drapeau au lieu du cache dédié réel | pre-commit |
 | `check-plan-tags.js` | Étiquettes de plan normalisées différemment par les écrivains de plan-config | pre-commit |
+| `check-podometre.js` | Comptage des pas : banc de rejeu sur signaux fabriqués (marche, arrêts, secousses), comptage par défaut inchangé pas pour pas, compteurs de diagnostic, format des traces ; rejoue aussi un dossier de traces réelles hors Git | pre-commit |
 | `check-podometre-global.js` | Réglage de podomètre lu dans un plan-config au lieu du réglage global de l'appareil | pre-commit |
 | `check-poi-jonction.js` | POI entre niveaux (`jes` / `jpe` / `jps`) compté comme sortie de surface, jonctions absentes du graphe | pre-commit |
 | `check-niveaux-verticaux.js` | Géométrie verticale des niveaux (sol, hauteur de galerie, écart avec le dessus) : plan sans la donnée changé, pref locale qui ne gagne plus, écart stocké, consommateur qui relit les tables au lieu de `getNiveauVertical` | pre-commit |
@@ -747,6 +750,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-plan-folders.js` | Mode Dossiers de « Mes plans » au pixel |
 | `smoke/checkup-plan-oriente.js` | Mode « plan orienté » : la vue tournée affiche tout au bon endroit |
 | `smoke/checkup-poi-jonction.js` | POI entre niveaux : raccords proposés et validés, itinéraire |
+| `smoke/checkup-podometre.js` | Comptage des pas dans l'app, capteurs simulés : réglages d'usine = le banc Node pas pour pas, compteurs de diagnostic, enregistreur de capteurs (fichier sans position ni plan) |
 | `smoke/checkup-point-precis.js` | Point précis d'un POI : pose depuis la fiche, pointillé 2D, session, itinéraire |
 | `smoke/checkup-masse-sol.js` | Masse au sol : motif par part comblée sur la carte, légende, fiche (crans, ⏪, passage en Remblais), Tableur, KMZ relu |
 | `smoke/checkup-masse-non-exploitee.js` | Sorte d'une masse au sol : choix Remblai / Masse non exploitée dans la fiche (visible en positif, caché en négatif même avant d'appliquer), ⏪ / ↪, retrouvée au rechargement, motif de blocs distinct sur la carte, ligne de légende, champ retiré en négatif, aller-retour KMZ ; capture avec `NE_SHOTS=<dossier>` |
