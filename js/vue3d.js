@@ -11604,23 +11604,34 @@
 
   // ── Plan au sol (🗺️ de la colonne d'outils, vue d'édition) : l'image du plan sous la scène, pour dessiner dessus ──
   // ⚠️ contrat (décision produit) : interrupteur de la colonne, coupé par défaut, gardé tant que la vue est ouverte.
-  // Une seule texture carrée (PLAN_SOL.px côté : 1024 au doigt, 2048 au pointeur fin) qui couvre le carré de sol
-  // (2,4 × le rayon de scène) autour de la place, posée à une position fixe et redessinée quand on s'en écarte d'un
-  // quart ou que le recul change l'emprise de plus d'un quart. Source : les images que la carte a déjà (overlays du
-  // fond, direct ou tuiles V1 : leur <img> chargé) ; plan tuilé V2 : tiling.js > ktaDessinerRegionTuiles (tuiles du
-  // ZIP en mémoire ou du cache, au niveau le moins détaillé qui suffit). Rien n'est téléchargé de plus.
+  // DEUX textures carrées, posées à une place fixe et redessinées quand on s'en écarte d'un quart (place ou emprise) :
+  // la PROCHE, nette, suit le cadrage seul (_cotePlanProche : le recul, jamais la portée) ; la LOINTAINE, grossière,
+  // dessinée dessous, couvre ce qui se voit au-delà (_empriseLoin : le rayon vu case 🛡️ cochée, tout le plan case
+  // décochée — elle n'est alors peinte qu'une fois par niveau). 🩸 Une seule texture ne peut pas être nette de près et
+  // aller jusqu'à l'horizon : étendue à la portée « Tout le plan » elle tombait à moins d'un pixel par mètre, tenue au
+  // cadrage elle laissait le sol nu au-delà de ~70 m en vue rasante.
+  // ⚠️ contrat (mémoire bornée) : côté en pixels plafonné par l'appareil (`px` proche, `pxLoin` lointaine : doigt,
+  // pointeur fin) et par le plan lui-même — `surEch` fois sa densité (APP_CONFIG.scale), au-delà la texture n'apporte
+  // rien : un plan peu dense coûte moins qu'avec une seule texture. Lointaine : `loinMax` m de côté au plus (plan
+  // plus grand : elle suit la place, comme la proche).
+  // Source : les images que la carte a déjà (overlays du fond, direct ou tuiles V1 : leur <img> chargé) ; plan tuilé
+  // V2 : tiling.js > ktaDessinerRegionTuiles (tuiles du ZIP en mémoire ou du cache, au niveau le moins détaillé qui
+  // suffit : fin pour la proche, grossier pour la lointaine). Rien n'est téléchargé de plus.
   // ⚠️ contrat (décision produit) : offert à TOUS les niveaux. Un niveau ≠ 0 qui a ses calques image (Générateur,
   // `imageLayers[].level`, map.js > window._ktaImageOverlays) montre ceux-là, calés comme sur la carte ; sinon le plan
   // de base. Un calque jamais posé sur la carte (niveau masqué en 2D) est lu depuis son URL, déjà servie au plan.
   // 🩸 Posé 6 mm au-dessus du sol et départagé par la profondeur seule, le plan perdait contre le sol sous WebKit (le
   // grain calcaire restait seul à l'écran : précision de profondeur trop courte à 18 m de recul). ⚠️ contrat : il se
-  // dessine juste après le sol (ORDRE_SOL < `ordre` < tout le reste), sans test ni écriture de profondeur, troué par
-  // les bouches des passages comme lui ; tout ce qui vient ensuite (tracés, zones, structures) passe dessus par la
-  // profondeur du sol.
+  // dessine juste après le sol (ORDRE_SOL < `ordreLoin` < `ordre` < tout le reste), sans test ni écriture de
+  // profondeur, troué par les bouches des passages comme lui ; tout ce qui vient ensuite (tracés, zones, structures)
+  // passe dessus par la profondeur du sol. Sans profondeur, camera.far (la diagonale du plan, case 🛡️ décochée) ne
+  // lui coûte aucune précision.
   // 🩸 Sous WebKit sans anticrénelage (écran dense : iPhone), la première image qui montre une texture tout juste tirée
   // d'un canvas la montre absente ou noire, les suivantes sont justes ; or la vue ne redessine qu'au mouvement : le plan
   // restait invisible, vue immobile. `reprises` : images redessinées d'office après chaque nouvelle texture.
-  const PLAN_SOL = { pxFin: 2048, pxDoigt: 1024, y: 0, ecart: 0.25, ordre: -0.5, reprises: 2 };
+  const PLAN_SOL = { pxFin: 2048, pxDoigt: 1024, pxLoinFin: 1024, pxLoinDoigt: 512, pxMin: 256, surEch: 2, y: 0,
+    ecart: 0.25, ordre: -0.45, ordreLoin: -0.5, reprises: 2, parRecul: 1.3, demiMin: 12, loinMax: 1200 };
+  const COUCHES_SOL = ["sol", "solLoin"];   // états dans e.dessin : texture proche, texture lointaine
 
   // Calques image propres au niveau de la vue (le niveau 0 garde le plan de base : ses calques sont des surcouches).
   function _calquesNiveauSol() {
@@ -11674,22 +11685,25 @@
     const e = _e, d = e && e.dessin;
     if (!d) return false;
     d.planSol = oui === undefined ? !d.planSol : !!oui;
-    if (!d.planSol) _libererPlanSol();
+    if (!d.planSol) _libererPlansSol();
     _majSolActif();
     d.sig = null;
     e.sale = true;
     return d.planSol;
   }
 
-  function _libererPlanSol() {
-    const e = _e, d = e.dessin, s = d && d.sol;
+  // Texture `cle` du plan au sol ("sol" | "solLoin") libérée ; une peinture en cours est abandonnée (jeton).
+  function _libererPlanSol(cle) {
+    const e = _e, d = e.dessin, s = d && d[cle];
     if (!s) return;
     s.jeton++;
     if (s.mesh) { e.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); }
     if (s.tex) s.tex.dispose();
-    d.sol = { jeton: s.jeton };
+    d[cle] = { jeton: s.jeton };
     e.sale = true;
   }
+
+  function _libererPlansSol() { COUCHES_SOL.forEach(_libererPlanSol); }
 
   // Overlays du fond posés par la carte (tiling.js : direct, tuiles V1) dont l'image est chargée.
   function _imagesFond() {
@@ -11703,35 +11717,63 @@
     return out;
   }
 
-  // Rayon (m) couvert par le plan au sol : celui de _rayonVue, portée plafonnée à celle de la case 🛡️ cochée
-  // (e.porteeVoulue, bornée à PORTEE.max).
-  // ⚠️ contrat (décision produit) : le plan affiché ne tient pas compte de la limite, mais de ce qui est à l'écran.
-  // Son emprise suit le cadrage — le recul en vue d'édition, le champ proche à hauteur d'yeux —, jamais la portée de
-  // construction : case décochée (« Tout le plan »), la même texture (PLAN_SOL.pxFin / pxDoigt px) couvrait tout le
-  // plan, et le niveau de tuiles V2 choisi d'après elle (ktaDessinerRegionTuiles) devenait le plus grossier — plan
-  // illisible au même cadrage. Les structures, elles, restent construites sans plafond.
+  // Rayon (m) que la texture lointaine couvre case 🛡️ cochée (_empriseLoin) : celui de _rayonVue, portée plafonnée à
+  // celle de la case (e.porteeVoulue, bornée à PORTEE.max).
   function _rayonPlanSol() {
     const e = _e, d = Math.min(e.distance, e.porteeVoulue || PORTEE.defaut);
     return e.vue === "plongee" ? Math.max(d * 1.4, e.recul * SOL_PAR_RECUL) : d;
   }
 
-  // À chaque image (_majDessin) : plan au sol voulu et permis → texture (re)faite si la place ou l'emprise ont bougé.
+  // Côté (m) de la texture proche : ce que le cadrage montre de près, PLAN_SOL.parRecul fois le recul de part et
+  // d'autre du point visé (tout l'écran vu d'aplomb), jamais moins de PLAN_SOL.demiMin m.
+  // ⚠️ contrat (décision produit, checkup-plan-sol-portee.js) : ni la portée ni la case 🛡️ n'y entrent.
+  function _cotePlanProche() {
+    return 2 * Math.max(PLAN_SOL.parRecul * _e.recul, PLAN_SOL.demiMin);
+  }
+
+  // Emprise de la texture lointaine → { cx, cz, cote (m), fixe }. Case 🛡️ cochée : le carré de sol vu
+  // (2,4 × _rayonPlanSol), autour de la place. Décochée (« Tout le plan ») : le carré qui contient l'image du plan,
+  // à sa place une fois pour toutes (`fixe`) ; plan plus grand que PLAN_SOL.loinMax : ce côté, autour de la place.
+  function _empriseLoin(c) {
+    const e = _e, C = window.APP_CONFIG || {};
+    if (_limitee()) return { cx: c.x, cz: c.z, cote: 2.4 * _rayonPlanSol(), fixe: false };
+    const w = (C.imageWidth || 0) / e.sc, h = (C.imageHeight || 0) / e.sc, plan = Math.max(w, h);
+    if (!(plan > 0) || plan > PLAN_SOL.loinMax) return { cx: c.x, cz: c.z, cote: PLAN_SOL.loinMax, fixe: false };
+    return { cx: w / 2, cz: h / 2, cote: plan, fixe: true };
+  }
+
+  // Côté (px) d'une texture qui couvre `cote` m : PLAN_SOL.surEch fois la densité du plan, bornée par `max`.
+  function _pxPlanSol(cote, max) {
+    const e = _e, lim = Math.min(max, e.renderer.capabilities.maxTextureSize || 2048);
+    return Math.max(Math.min(PLAN_SOL.pxMin, lim), Math.min(lim, Math.ceil(cote * e.sc * PLAN_SOL.surEch)));
+  }
+
+  // À chaque image (_majDessin) : plan au sol voulu et permis → chaque texture (re)faite si sa place, son emprise ou
+  // le niveau ont changé. Vue immobile : rien.
   function _majPlanSol() {
     const e = _e, d = e.dessin;
     const voulu = d.planSol && _dessinPermis();
-    if (!voulu) { if (d.sol && d.sol.mesh) _libererPlanSol(); return; }
-    const c = _centreScene(), s = d.sol || (d.sol = { jeton: 0 }), cote = 2.4 * _rayonPlanSol(), px = c.x, pz = c.z;
-    if (s.enCours) return;
-    if (s.reprises > 0) { s.reprises--; e.sale = true; }
-    if (s.mesh && s.niveau === e.niveau && Math.hypot(px - s.cx, pz - s.cz) < s.cote * PLAN_SOL.ecart &&
-        Math.abs(cote - s.cote) < s.cote * PLAN_SOL.ecart) return;
-    _dessinerPlanSol(px, pz, cote);
+    if (!voulu) { if (COUCHES_SOL.some(function (k) { return d[k] && d[k].mesh; })) _libererPlansSol(); return; }
+    const c = _centreScene(), L = _empriseLoin(c);
+    [{ cle: "sol", cx: c.x, cz: c.z, cote: _cotePlanProche(), fixe: false },
+      { cle: "solLoin", cx: L.cx, cz: L.cz, cote: L.cote, fixe: L.fixe }].forEach(function (q) {
+      const s = d[q.cle] || (d[q.cle] = { jeton: 0 });
+      if (s.enCours) return;
+      if (s.reprises > 0) { s.reprises--; e.sale = true; }
+      const place = q.fixe ? Math.hypot(q.cx - s.cx, q.cz - s.cz) < 1e-6
+        : Math.hypot(q.cx - s.cx, q.cz - s.cz) < s.cote * PLAN_SOL.ecart;
+      if (s.mesh && s.niveau === e.niveau && place && Math.abs(q.cote - s.cote) < s.cote * PLAN_SOL.ecart) return;
+      _dessinerPlanSol(q);
+    });
   }
 
-  function _dessinerPlanSol(cx, cz, cote) {
-    const e = _e, d = e.dessin, s = d.sol, jeton = ++s.jeton, sc = e.sc;
-    const fin = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
-    const N = Math.min(fin ? PLAN_SOL.pxFin : PLAN_SOL.pxDoigt, e.renderer.capabilities.maxTextureSize || 2048);
+  // Texture `q.cle` ("sol" : proche ; "solLoin" : lointaine) peinte sur le carré de `q.cote` m centré en
+  // (q.cx, q.cz), puis posée à son ordre de rendu.
+  function _dessinerPlanSol(q) {
+    const e = _e, d = e.dessin, s = d[q.cle], jeton = ++s.jeton, sc = e.sc, cx = q.cx, cz = q.cz, cote = q.cote;
+    const fin = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches), loin = q.cle === "solLoin";
+    const N = _pxPlanSol(cote, loin ? (fin ? PLAN_SOL.pxLoinFin : PLAN_SOL.pxLoinDoigt)
+      : fin ? PLAN_SOL.pxFin : PLAN_SOL.pxDoigt);
     const cv = document.createElement("canvas");
     cv.width = cv.height = N;
     const ctx = cv.getContext("2d");
@@ -11776,12 +11818,12 @@
         stencilWrite: true, stencilRef: 1, stencilFuncMask: 1, stencilFunc: THREE.NotEqualStencilFunc });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(cx, PLAN_SOL.y, cz);
-      mesh.renderOrder = PLAN_SOL.ordre;
-      mesh.userData.famille = "planSol";
+      mesh.renderOrder = loin ? PLAN_SOL.ordreLoin : PLAN_SOL.ordre;
+      mesh.userData.famille = loin ? "planSolLoin" : "planSol";
       e.scene.add(mesh);
       Object.assign(s, { mesh: mesh, tex: tex, cx: cx, cz: cz, cote: cote, px: N, ok: !!(r && r.ok),
         v2: v2, niveau: niveau, calques: (r && r.calques) || 0, tuiles: r && r.tuiles, z: r ? r.z : undefined,
-        ms: performance.now() - t0, faits: (s.faits || 0) + 1,
+        fixe: !!q.fixe, ms: performance.now() - t0, faits: (s.faits || 0) + 1,
         reprises: PLAN_SOL.reprises });
       e.sale = true;
     });
@@ -11807,10 +11849,16 @@
       ajusteMenu: e.ajusteMenu ? { visible: !e.ajusteMenu.b.hidden, ecran: e.ajusteMenu.b.getBoundingClientRect() }
         : null,
       ajustements: Object.assign({}, e.ajustements), ronds: Object.assign({}, d.ronds || {}),
-      planSol: d.sol && d.sol.mesh ? { px: d.sol.px, cote: +d.sol.cote.toFixed(1), ok: d.sol.ok, v2: d.sol.v2,
-        tuiles: d.sol.tuiles || null, z: d.sol.z, ms: Math.round(d.sol.ms), faits: d.sol.faits, niveau: d.sol.niveau,
-        calques: d.sol.calques,
-        octets: d.sol.px * d.sol.px * 4 } : { voulu: !!d.planSol } };
+      planSol: _etatPlanSol(d.sol) || { voulu: !!d.planSol }, planSolLoin: _etatPlanSol(d.solLoin) };
+  }
+
+  // Relevé d'une texture du plan au sol (checkup), null si elle n'est pas posée. `octets` : ses pixels (RVBA), sans
+  // les niveaux de réduction que la carte graphique en tire (un tiers de plus).
+  function _etatPlanSol(s) {
+    if (!s || !s.mesh) return null;
+    return { px: s.px, cote: +s.cote.toFixed(1), ok: s.ok, v2: s.v2, tuiles: s.tuiles || null, z: s.z,
+      ms: Math.round(s.ms), faits: s.faits, niveau: s.niveau, calques: s.calques, fixe: !!s.fixe,
+      centre: [+s.cx.toFixed(2), +s.cz.toFixed(2)], octets: s.px * s.px * 4 };
   }
 
   // Objet fini depuis la vue : la reconstruction qui suit ne refait que les tuiles qu'il peut toucher (_reprendreTuiles).
@@ -11865,7 +11913,7 @@
     _ajusterFermerMenu();
     _desarmerDessin();
     d.permis = false;
-    if (e.scene) { _libererApercu(); _libererPlanSol(); }
+    if (e.scene) { _libererApercu(); _libererPlansSol(); }
   }
 
   // ── Guidage de l'itinéraire : bandeau et chevrons (js/itiGuidage.js, aucun calcul de chemin ici) ──────────
@@ -15569,7 +15617,7 @@
       e.marqueursIti = null; e.ronds = null; e.distTot = null; e.geoMarqueur = null; e.itiPentes = null;
       if (e.dessin) {   // aperçu et plan au sol refaits à l'image suivante (même règle : rien de l'ancien contexte)
         e.dessin.apercu = null; e.dessin.etiquettes = []; e.dessin.apSig = null;
-        e.dessin.sol = e.dessin.sol ? { jeton: e.dessin.sol.jeton + 1 } : null;
+        COUCHES_SOL.forEach(function (k) { e.dessin[k] = e.dessin[k] ? { jeton: e.dessin[k].jeton + 1 } : null; });
       }
       _monterScene();
       _reindexer();

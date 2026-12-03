@@ -77,7 +77,8 @@
 // (molette, Maj + molette, + / −, = / -, pincement, tuiles qui suivent le recul).
 // Colonne d'outils en vue d'édition seulement (PC, téléphone, paysage ; absente pendant le jeu, qui ne chevauche aucune
 // commande à ces tailles) ; au doigt en paysage bas, contre le bord droit, entre la rangée du haut et ⌖
-// (KTA_V3D_SEUL=colonne : cette vérification seule). Plan au sol sur écran dense, vue immobile (image, V1, V2).
+// (KTA_V3D_SEUL=colonne : cette vérification seule). Plan au sol sur écran dense, vue immobile (image, V1, V2) :
+// deux textures (proche, lointaine), pixels bornés.
 // Mini-carte et bandeau de guidage au téléphone (59, KTA_V3D_SEUL=mcbandeau) : à droite du bandeau en paysage bas,
 // sous lui en portrait dès la rotation, ResizeObserver débranché à la fermeture.
 // Tuile ⚙️ au doigt en paysage bas : un glisser posé sur une ligne la fait défiler (KTA_V3D_SEUL=tuile).
@@ -7790,7 +7791,8 @@ async function sectionCameraPixels(page) {
   });
   const avecPlan = await mesure();
   await capture(page, "camera-1-plan-au-sol");
-  // Dézoomé à 150 m : le plan au sol est redessiné à la nouvelle emprise (2,4 × le rayon) et reste vu.
+  // Dézoomé à 150 m : la texture proche est redessinée à son nouveau côté (2,6 × le recul), la lointaine à la
+  // nouvelle emprise vue (2,4 × le rayon), et le plan reste vu.
   const loin = await page.evaluate(async function () {
     const K = window.KtaVue3D, cote0 = K.etat().dessin.planSol.cote;
     K.zoomer(1000);
@@ -7799,16 +7801,25 @@ async function sectionCameraPixels(page) {
       await new Promise(function (ok) { requestAnimationFrame(ok); });
     }
     const e = K.etat();
-    return { recul: e.portee.recul, rayon: e.portee.rayonVue, cote0: cote0, cote: e.dessin.planSol && e.dessin.planSol.cote };
+    for (let i = 0; i < 300; i++) {
+      const l = K.etat().dessin.planSolLoin;
+      if (l && l.cote >= 2 * e.portee.rayonVue) break;
+      await new Promise(function (ok) { requestAnimationFrame(ok); });
+    }
+    const f = K.etat().dessin;
+    return { recul: e.portee.recul, rayon: e.portee.rayonVue, cote0: cote0, cote: f.planSol && f.planSol.cote,
+      coteLoin: f.planSolLoin && f.planSolLoin.cote };
   });
   const avecPlanLoin = await mesure();
   await capture(page, "camera-1b-plan-au-sol-150m");
   await page.evaluate(function () { window.KtaVue3D.zoomer(18.4 / window.KtaVue3D.etat().portee.recul); });
   const ecartLoin = Math.abs(avecPlanLoin.r - sansPlan.r) + Math.abs(avecPlanLoin.g - sansPlan.g) +
     Math.abs(avecPlanLoin.b - sansPlan.b);
-  verifier(loin.recul === 150 && loin.cote >= 2 * loin.rayon && ecartLoin > 30,
-    "🗺️ plan au sol à 150 m de recul : redessiné sur l'emprise vue (" + Math.round(loin.cote || 0) + " m de côté), " +
-    "visible à l'écran", { loin: loin, pixels: avecPlanLoin, sansPlan: sansPlan });
+  verifier(loin.recul === 150 && Math.abs(loin.cote - 2.6 * loin.recul) < 0.5 && loin.coteLoin >= 2 * loin.rayon &&
+    ecartLoin > 30,
+    "🗺️ plan au sol à 150 m de recul : texture proche de " + Math.round(loin.cote || 0) + " m de côté, lointaine sur " +
+    "l'emprise vue (" + Math.round(loin.coteLoin || 0) + " m), visible à l'écran",
+    { loin: loin, pixels: avecPlanLoin, sansPlan: sansPlan });
   await page.evaluate(function () {
     document.querySelector('#kta-vue3d [data-v3d="planSol"]').click();
     window.KtaVue3D.basculerTextures();
@@ -8738,16 +8749,24 @@ async function sectionPlanSolEcranDense(nav) {
         for (let i = 0; i < 300 && !(K.etat().dessin.planSol && K.etat().dessin.planSol.px); i++) {
           await new Promise(function (ok) { requestAnimationFrame(ok); });
         }
+        for (let i = 0; i < 300 && !K.etat().dessin.planSolLoin; i++) {
+          await new Promise(function (ok) { requestAnimationFrame(ok); });
+        }
         for (let i = 0; i < 10; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
-        return K.etat().dessin.planSol;
+        return Object.assign({ loin: K.etat().dessin.planSolLoin }, K.etat().dessin.planSol);
       });
       const avec = await pixels();
       await capture(page, "plan-sol-dense-" + mode);
       await page.evaluate(async function () { await window.KtaVue3D.fermer(); });
       const ecart = Math.abs(avec[0] - sans[0]) + Math.abs(avec[1] - sans[1]) + Math.abs(avec[2] - sans[2]);
-      verifier(!!etat && etat.ok && etat.px === 1024 && etat.v2 === (mode === "v2") && ecart > 30,
+      // Mémoire bornée au doigt : texture proche de 1024 px au plus, lointaine de 512 px au plus (5 Mo de pixels à
+      // elles deux, contre 4 pour l'ancienne texture unique), moins sur un plan peu dense.
+      const octets = etat && etat.loin ? etat.octets + etat.loin.octets : null;
+      verifier(!!etat && etat.ok && etat.px >= 256 && etat.px <= 1024 && !!etat.loin && etat.loin.ok &&
+        etat.loin.px <= 512 && octets <= 5 * 1048576 && etat.v2 === (mode === "v2") && ecart > 30,
         "🗺️ plan au sol, écran dense (×3, tactile), vue immobile, fond " + mode + " : visible dès l'interrupteur " +
-        "(texture de 1024 px, " + (etat && etat.octets ? Math.round(etat.octets / 1048576) : "?") + " Mo)",
+        "(proche " + (etat && etat.px) + " px, lointaine " + (etat && etat.loin && etat.loin.px) + " px, " +
+        (octets ? (octets / 1048576).toFixed(1) : "?") + " Mo de pixels)",
         { sans: sans, avec: avec, etat: etat });
     };
     for (const mode of ["image", "v1", "v2"]) await essai(mode);
@@ -9511,12 +9530,14 @@ async function sectionDessin(page) {
     const solVisible = !bSol().hidden;
     const tex0 = K.etat().dessin.textures;
     bSol().click();
-    for (let i = 0; i < 100 && !(K.etat().dessin.planSol && K.etat().dessin.planSol.px); i++) await images(1);
+    for (let i = 0; i < 100 && !(K.etat().dessin.planSol && K.etat().dessin.planSol.px &&
+      K.etat().dessin.planSolLoin); i++) await images(1);
     await images(3);
-    const ps = K.etat().dessin.planSol, tex1 = K.etat().dessin.textures;
+    const ps = K.etat().dessin.planSol, psLoin = K.etat().dessin.planSolLoin, tex1 = K.etat().dessin.textures;
     bSol().click();
     await images(2);
-    r.planSol = { moins1Visible: r.solMoins1, visible: solVisible, plan: ps, textures: [tex0, tex1, K.etat().dessin.textures],
+    r.planSol = { moins1Visible: r.solMoins1, visible: solVisible, plan: ps, loin: psLoin,
+      textures: [tex0, tex1, K.etat().dessin.textures],
       presse: bSol().getAttribute("aria-pressed"), coupe: K.etat().dessin.planSol };
 
     // ── Rendu galerie : armer une structure passe en mixte (on voit ce qu'on dessine), toast ──
@@ -9683,10 +9704,12 @@ async function sectionDessin(page) {
     "greffe fiches: false : ni barre ni sommet (outil armé compris) ; retirée, la barre revient", r.greffe);
   verifier(r.lecture.grise && !r.lecture.panneau && !r.lecture.arme,
     "lecture seule : 🏛️ grisé comme sur la carte, pas de panneau, aucun outil armé", r.lecture);
-  verifier(r.planSol.moins1Visible && r.planSol.visible && r.planSol.plan && r.planSol.plan.ok && r.planSol.plan.px >= 1024 &&
-    r.planSol.textures[1] === r.planSol.textures[0] + 1 && r.planSol.textures[2] === r.planSol.textures[0] &&
+  verifier(r.planSol.moins1Visible && r.planSol.visible && r.planSol.plan && r.planSol.plan.ok &&
+    r.planSol.plan.px >= 256 && !!r.planSol.loin && r.planSol.loin.ok && r.planSol.loin.cote > r.planSol.plan.cote &&
+    r.planSol.textures[1] === r.planSol.textures[0] + 2 && r.planSol.textures[2] === r.planSol.textures[0] &&
     r.planSol.presse === "false" && r.planSol.coupe && r.planSol.coupe.voulu === false,
-    "plan au sol 🗺️ : visible au −1, au 0 une texture du fond (une de plus), libérée une fois coupé", r.planSol);
+    "plan au sol 🗺️ : visible au −1, au 0 deux textures du fond (proche et lointaine, deux de plus), libérées une " +
+    "fois coupé", r.planSol);
   verifier(r.parcours.length === 2 && r.parcours.every(function (x) { return x.cree && !x.abandon; }),
     "parcours normal (Galerie puis Mixte) : pilier armé depuis la colonne, 3 sommets, fermé, vue fermée → aucun toast « abandonné »",
     r.parcours);

@@ -2133,8 +2133,8 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   retenus tant que la vue est ouverte (repartent du défaut à la réouverture). ⚠️ contrat : une greffe qui interdit la
   vue d'édition (`ctx.regler({ plongee: false })`) refuse aussi le zoom (`zoomer` rend le recul inchangé). Deux rayons
   en vue d'édition. **Rayon vu** (`_rayonVue`) : max(1,4 × portée, 2,3 m par mètre de recul) — carré de sol et de
-  plafond (2,4 × le rayon), plan au sol 🗺️ (même emprise case 🛡️ cochée ; jamais la portée « Tout le plan »,
-  cf. ci-dessous) et brouillard (compté depuis la caméra : du recul + 30 % du
+  plafond (2,4 × le rayon), texture lointaine du plan au sol 🗺️ (même emprise case 🛡️ cochée ; tout le plan case
+  décochée, cf. ci-dessous) et brouillard (compté depuis la caméra : du recul + 30 % du
   rayon au recul + rayon + 2 m ; `camera.far` = fin du brouillard + 10 m) : pas de bord noir en dézoomant ; 345 m à
   150 m de recul. **Rayon construit** (`_rayonScene`) : le même, mais la part du recul plafonnée à 100 m
   (`RAYON_RECUL_MAX`, atteint vers 43 m de recul) — tuiles, volumes, panneaux de POI, lampes des membres. Au-delà,
@@ -2887,20 +2887,26 @@ filtres, pente du sol, bandeau à refaire).
 - **🗺️ Plan au sol** (décision produit : livré si la mémoire suit) : interrupteur de la barre, coupé par défaut, gardé
   tant que la vue est ouverte, offert à **tous les niveaux** : un niveau ≠ 0 qui a ses calques image
   (`imageLayers[].level`, `window._ktaImageOverlays`) montre ceux-là (calés comme sur la carte, lus depuis leur URL
-  s'ils ne sont pas posés), sinon le plan de base ; changer de niveau la redessine. Une texture
-  carrée (1024 px au doigt, 2048 au pointeur fin), à une place fixe, redessinée à un quart d'écart (place ou
-  emprise). ⚠️ contrat (décision produit) : le plan affiché ne tient pas compte de la limite, mais de ce qui est à
-  l'écran — son emprise (`_rayonPlanSol`) suit le cadrage (recul en vue d'édition, champ proche à hauteur d'yeux), la
-  portée plafonnée à celle de la case cochée, jamais la portée de construction. 🩸 Tirée de la portée, case décochée,
-  la même texture couvrait tout le plan et le niveau de tuiles V2 tombait au plus grossier : 20 → 0,8 px/m (relevé
-  fictif), 0,16 px/m et z −3 (plan V2 de 3,8 km) au même cadrage (`checkup-plan-sol-portee.js`). Limite connue : en
-  vue d'édition rasante, portée « Tout le plan », le plan au sol s'arrête à ~70 m alors que les structures vont
-  jusqu'à l'horizon ; source : les `<img>` du fond déjà chargés par la carte (direct, tuiles V1), plan V2 :
-  `ktaDessinerRegionTuiles` (tuiles du ZIP ou du cache, niveau le moins détaillé qui suffit). Libérée coupée, à la
-  fermeture et à la perte du contexte. Centrée sur le centre de la scène (le point visé, caméra détachée). ⚠️ contrat :
-  dessinée juste après le sol (`ORDRE_SOL` −0,6 < `PLAN_SOL.ordre` −0,5 < le reste), sans test ni écriture de
-  profondeur, trouée par les bouches comme le sol : tracés, zones et structures passent dessus par la profondeur du sol
-  (🩸 posée 6 mm au-dessus et départagée par la profondeur, elle dépendait de la précision du tampon de profondeur).
+  s'ils ne sont pas posés), sinon le plan de base ; changer de niveau le redessine. **Deux textures** carrées
+  (`PLAN_SOL`), posées à une place fixe et redessinées à un quart d'écart (place ou emprise) ; vue immobile, rien.
+  **Proche**, nette, centrée sur le point visé : 1,3 × le recul de part et d'autre, 12 m au moins
+  (`_cotePlanProche`). ⚠️ contrat (décision produit) : elle suit le cadrage seul, ni la portée ni la case 🛡️ n'y
+  entrent — même netteté au même cadrage, même niveau de tuiles V2 (`checkup-plan-sol-portee.js`). **Lointaine**,
+  grossière, dessinée dessous (`_empriseLoin`) : case cochée, le carré de sol vu (2,4 × `_rayonPlanSol` : le rayon
+  vu, portée de la case) autour du point visé ; case décochée (« Tout le plan »), le carré qui contient l'image du
+  plan, peint une fois par niveau et jamais repeint en se déplaçant ; plan de plus de 1 200 m : 1 200 m autour du
+  point visé (limite connue : sol nu au-delà de 600 m). 🩸 Une seule texture ne peut pas être nette de près et aller
+  jusqu'à l'horizon : étendue à la portée « Tout le plan », 20 → 0,8 px/m (relevé fictif) et niveau de tuiles le plus
+  grossier ; tenue au cadrage, sol nu au-delà de ~70 m en vue rasante. ⚠️ contrat (mémoire bornée) : côté en pixels
+  plafonné par l'appareil (proche 1024 au doigt, 2048 au pointeur fin ; lointaine 512 et 1024) et par le plan — deux
+  fois sa densité (`APP_CONFIG.scale`), 256 px au moins : un plan peu dense coûte moins que l'ancienne texture unique
+  (mesures : `ETUDE_VUE_3D.md`). Source : les `<img>` du fond déjà chargés par la carte (direct, tuiles V1), plan V2 :
+  `ktaDessinerRegionTuiles` (tuiles du ZIP ou du cache, niveau le moins détaillé qui suffit : fin pour la proche,
+  grossier pour la lointaine). Libérées coupé, à la fermeture et à la perte du contexte. ⚠️ contrat : dessinées juste
+  après le sol (`ORDRE_SOL` −0,6 < lointaine −0,5 < proche −0,45 < le reste), sans test ni écriture de profondeur,
+  trouées par les bouches comme le sol : tracés, zones et structures passent dessus par la profondeur du sol (🩸 posé
+  6 mm au-dessus et départagé par la profondeur, le plan dépendait de la précision du tampon de profondeur ; sans
+  profondeur, `camera.far` à la diagonale du plan ne lui coûte rien).
 - **Sol et plafond noirs 🧱 coupé** (décision produit, `_grainSol`) : carré qui suit et pièces des galeries noirs,
   sans carte ni relief, dans les trois rendus ; allumé, le sol damé et le ciel de carrière (§ Sol et ciel de
   carrière). Le matériau change, rien n'est reconstruit, et rien n'est dessiné tant que 🧱 reste coupé.
@@ -3246,7 +3252,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   au 0, sommets à 3 cm, une reconstruction, visé ; glisser, pincer, deux doigts, molette, Maj + molette → aucun sommet ;
   annulé ; mur fermé par ✅, mur en ligne, zone, tracé (aucune reconstruction pendant), aimantation, mesure de 10 m et
   son étiquette ; sortie de la vue d'édition (objet de 2 sommets abandonné), Échap, fermeture (objet de 3 sommets gardé) ;
-  greffe `fiches: false` ; lecture seule ; plan au sol (visible au −1, une texture au 0, libérée) ; rendu galerie →
+  greffe `fiches: false` ; lecture seule ; plan au sol (visible au −1, deux textures au 0, libérées) ; rendu galerie →
   mixte ; même pilier à la souris sur la carte : mêmes champs, sommets, historique.
   Mesures 📏 ⛏️ (§ 40, `=mesures`, souris et doigt, tracés fictifs au 0 et au −1, vue au −1, carte au 0) : absentes à
   hauteur d'yeux, dans 📐 en vue d'édition ; panneau 📏 par-dessus la vue (`elementFromPoint`), niveau de la vue seul
@@ -3260,7 +3266,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   pan de 68 m → tuiles et panneau lointain construits là, place restée ; recul 150 m → panneau réduit à son icône de 28 px, fiche
   ouverte de loin à taille normale, tuiles posées, bord de l'écran vu sur la scène, le sol nu ou le noir du brouillard (inclinaison
   par défaut et rasante), tap d'un outil armé posé au sol à 5 cm (centre et haut de l'écran) ; bornes 6 / 150 m aux
-  boutons (grisés), à la molette et au pincement ; plan au sol redessiné sur 2,4 × le rayon vu à 150 m et vu à l'écran ; outil armé : glisser ne pose rien, le tap suivant pose sous le doigt (5 cm) ; bandeau (2
+  boutons (grisés), à la molette et au pincement ; plan au sol redessiné à 150 m (proche sur 2,6 × le recul, lointaine sur 2,4 × le rayon vu) et vu à l'écran ; outil armé : glisser ne pose rien, le tap suivant pose sous le doigt (5 cm) ; bandeau (2
   sommets, 3e, surface, désarmé caché, sans chevaucher boussole, joystick, pavé ni zoom) ; angle droit → « 90° » comme
   la carte ; survol (pilier, cavage fermé) en édition, bloqué à hauteur d'yeux, place dégagée au retour ; plan au sol
   au point visé et vu à l'écran (pixels d'une capture) ; 🧱 coupé : sol et plafond noirs (trois rendus), plan au sol visible dessus, parois de galerie à la couleur de légende

@@ -559,7 +559,8 @@ Sans plafond, le budget de 33 ms est perdu (médiane 50 ms, 29 s de saccades). *
 suit le rayon construit, pas le recul (appels comptés par objet dans le champ de la caméra : ~2 maillages par tuile,
 les panneaux sont une vingtaine). Médiane à 150 m sous le budget (21 à 27 ms) ; le p95 le frôle ou le dépasse sur un
 poste chargé. 80 m est le repli si un vrai iPhone peine. Tas JS 87 à 111 Mo dans tous les cas (arrondi de Chromium,
-non discriminant). Le plan au sol garde 1 024 px au doigt : à 150 m, 828 m de côté, ~0,8 m par pixel.
+non discriminant). Plan au sol au doigt, à 150 m : texture proche de 1 024 px sur 390 m (~0,4 m par pixel),
+lointaine de 512 px sur 828 m.
 
 ### Tout le plan (case 🛡️ « Limiter la portée » décochée, décision du 06/11/2026)
 
@@ -731,7 +732,7 @@ redessins dus au déplacement de la carte (moveend / zoomend sous la décimation
 | Coût | Aperçu au sol pendant l'objet, une reconstruction à sa fin ; tuiles loin de l'objet reprises |
 | Fermeture au doigt | Choix du lot : rond doré de 0,3 m autour du 1er sommet, en mètres (24 px d'écran fermaient un mur de 0,4 m au 4e coin) ; zoomer agrandit la cible |
 | Rendu galerie | Choix du lot : armer une structure passe en mixte (retenu), avec un toast — on voit ce qu'on dessine, sans réglage caché |
-| Plan au sol | Livré (mémoire mesurée ci-dessous) : 🗺️ de la barre, coupé par défaut, niveau 0 seulement |
+| Plan au sol | Livré (mémoire mesurée ci-dessous) : 🗺️ de la barre, coupé par défaut, à tous les niveaux ; deux textures, proche nette et lointaine grossière |
 | Greffe | `fiches: false` coupe aussi le dessin (`addons.md`) |
 
 ### Mesures du dessin (`KTA_V3D_PERF=dessin KTA_V3D_TEL=1`, plan dense synthétique, Chromium, processeur × 4)
@@ -741,7 +742,21 @@ redessins dus au déplacement de la carte (moveend / zoomend sous la décimation
 | Sommet posé (geste de la carte + aperçu, sans reconstruction) | 3 à 10 ms | 2 à 5 ms |
 | Fermeture d'un pilier → scène refaite (visible) | 0,35 à 0,39 s | 0,41 à 0,53 s |
 | Dont relecture des données (index, empreinte) | ~0,2 s + 0,06 à 0,08 s | ~0,3 s + 0,06 à 0,08 s |
-| Plan au sol (1024 px) | 4 Mo de texture, dessin 4 à 7 ms, tas JS et images par seconde inchangés | idem |
+| Plan au sol (deux textures) | dessin 5 à 8 ms chacune (image directe), tas JS et images par seconde inchangés | idem |
+
+Plan au sol, pixels des textures (RVBA, sans les niveaux de réduction : un tiers de plus) en iPhone émulé (393 × 852
+× 3, processeur × 4, Chromium), recul par défaut (18,4 m) puis au plus près (6 m), contre 4,2 Mo et 10 px/m pour la
+texture unique d'avant, quel que soit le plan :
+
+| Plan | Proche (px · px/m) | Lointaine | Pixels |
+|---|---|---|---|
+| Relevé fictif (6,25 px/m) | 599 · 12,5 puis 301 · 12,5 | 512 px | 2,5 puis 1,4 Mo |
+| V2 fictif à 5 px/m | 479 · 10 puis 256 · 10,7 | 512 px | 2,0 puis 1,3 Mo |
+| V2 fictif à 40 px/m | 1 024 · 21 puis 1 024 · 43 | 512 px | 5,2 Mo (plafond au doigt) |
+
+Au pointeur fin (1 400 × 850) : 4,3 Mo sur les deux premiers plans (16 Mo avant), 18,1 Mo sur le plan dense, à
+80 px/m au plus près (20 avant). Peinture d'une texture sur un plan V2, processeur × 4 : 30 à 250 ms (tuiles lues
+du cache), hors du fil de l'image. Non mesuré : un vrai iPhone, la mémoire réelle de la carte graphique.
 
 La reprise des tuiles (32 sur 32 hors de l'objet) ne gagne que ~45 ms : le reste est la relecture des 13 700 objets
 du plan (collecte, grille des volumes, index, empreinte), pas les tuiles. Non mesuré : un vrai iPhone ; un plan tuilé V2
