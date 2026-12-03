@@ -111,6 +111,12 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
     /config\.steps\.titre[\s\S]{0,200}kta-cfg-scope-global[\s\S]{0,80}config\.scope\.badgeGlobal/.test(UI) &&
     /_cfgGroupeDebut\("config\.group\.navTracker", "mixte"\)/.test(UI));
   t("le chargeur ne lit plus tracking.stepLength / stepThreshold / stepCooldown", !/tracking\.step(Length|Threshold|Cooldown)\s*\?\?|_reglagePodometre\(/.test(CFG));
+  // 🩸 Si la carte recopie ces trois clés du plan (ou d'un littéral) sur APP_CONFIG après config.js, le réglage
+  // global est perdu à chaque ouverture de plan, et le seuil d'un vieux plan-config revient.
+  for (const F of ["js/map.js", "js/main.js"]) {
+    t("🩸 " + F + " ne réécrit pas le podomètre après le chargeur (ni depuis le plan, ni en dur)",
+      !/tracking\??\.step(Length|Threshold|Cooldown)|step(Length|Threshold|Cooldown)\s*:/.test(sansCommentaires(lire(F))));
+  }
   for (const l of ["fr", "en", "es"]) {
     const d = JSON.parse(lire("lang/" + l + ".json"));
     t("🌍 " + l + " : gen.tracking.taillePas/seuil/cooldown retirés, badge de portée présent",
