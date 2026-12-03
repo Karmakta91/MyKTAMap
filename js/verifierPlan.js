@@ -321,7 +321,10 @@ window.KtaVerifierPlan = (function () {
       if (!PJ.moyen((Array.isArray(p.tags) && p.tags[0]) || "")) return;
       const niveaux = PJ.niveaux(p), acc = PJ.accroches(p);
       const bas = niveaux[0], haut = niveaux[niveaux.length - 1];
+      // POI qui raccorde un sol abaissé qui débouche : la zone est son raccord à ses deux niveaux (poiJonction.js).
+      const db = typeof PJ.debouche === "function" ? PJ.debouche(p) : null;
       niveaux.forEach(function (n) {
+        if (db && (n === db.d.niveau || n === db.d.dessous)) return;
         const an = acc.filter(function (a) { return a.level === n; });
         let motif = null;
         if (!an.length) motif = "aucun";
@@ -396,7 +399,7 @@ window.KtaVerifierPlan = (function () {
       } else if (typeof M.releveDessous === "function" && M.releveDessous(z, { traces: d.roads || [],
         zones: d.zones || [], structures: d.structures || [] }) === false) {
         out.push(_constat("C13", e, "borgne", { dessous: db.dessous, cle: "C13|" + _identite(z) + "|borgne" }));
-      } else if (!M.raccordDebouche(z, d.roads || [])) {
+      } else if (!M.raccordDebouche(z, d.roads || [], d.points || [])) {
         out.push(_constat("C13", e, "sansRaccord", { dessous: db.dessous }));
       }
     });

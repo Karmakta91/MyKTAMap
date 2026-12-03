@@ -379,13 +379,84 @@
     return false;
   }
 
-  // Raccord d'un sol abaissé qui débouche (session et calques), ou null. `traces` (facultatif) : la liste à lire.
-  function raccordDebouche(zone, traces) {
+  // Raccord d'un sol abaissé qui débouche (session et calques), ou null : le tracé jonction qui le relie, sinon le
+  // POI de passage posé dans son contour (poiRaccord). `traces`, `points` (facultatifs) : les listes à lire.
+  function raccordDebouche(zone, traces, points) {
     const d = debouche(zone);
     if (!d) return null;
     const l = traces || _traces();
     for (let i = 0; i < l.length; i++) if (estRaccord(l[i], zone, d)) return l[i];
+    return poiRaccord(zone, points);
+  }
+
+  // ⚠️ contrat (décision produit) : un POI de passage entre niveaux AVEC moyen (escalier, puits à échelons, puits
+  // sans échelon : KtaPoiJonction.TAGS_ENTRE_NIVEAUX ; jamais un puits d'aération ni un accès de surface) posé DANS
+  // le contour d'un sol abaissé qui débouche, à l'un de ses deux niveaux, est raccordé d'office aux deux : la zone
+  // sert de raccord, sans tracé à valider et sans le rayon des raccords. poiJonction.js (niveaux, accroches) lit
+  // cette règle : la vue 3D (🪜), l'itinéraire, la fiche et Vérifier le plan (C13) la suivent. Hors d'un débouché,
+  // rien ne change pour un POI de passage.
+  function _poiDansDebouche(p, zone, d) {
+    const J = window.KtaPoiJonction, tag = p && Array.isArray(p.tags) && p.tags[0] ? String(p.tags[0]) : "";
+    if (!J || !tag || J.TAGS_ENTRE_NIVEAUX.indexOf(tag) < 0 || !J.moyen(tag)) return false;
+    if (typeof p.x !== "number" || typeof p.y !== "number") return false;
+    const nv = [Number.isInteger(p.level) ? p.level : 0].concat(Array.isArray(p.niveaux) ? p.niveaux : []);
+    if (nv.indexOf(d.niveau) < 0 && nv.indexOf(d.dessous) < 0) return false;
+    const P = zone.points || [];
+    return P.length >= 3 && _dansPx(P, p.x, p.y);
+  }
+  function _points() {
+    const lire = function (f) { try { return (typeof f === "function" ? f() : []) || []; } catch (e) { return []; } };
+    return lire(window.getEditorPoints).concat(lire(window.getAllEmbeddedPoints));
+  }
+
+  // POI de passage qui raccorde le débouché de `zone` (contrat ci-dessus), ou null.
+  function poiRaccord(zone, points) {
+    const d = debouche(zone);
+    if (!d) return null;
+    const l = points || _points();
+    for (let i = 0; i < l.length; i++) if (l[i] && _poiDansDebouche(l[i], zone, d)) return l[i];
     return null;
+  }
+
+  // Débouché dont le POI `p` est le raccord, parmi `zones` (session et calques par défaut) → { zone, d } | null.
+  function deboucheDuPoi(p, zones) {
+    const J = window.KtaPoiJonction, tag = p && Array.isArray(p.tags) && p.tags[0] ? String(p.tags[0]) : "";
+    if (!J || !tag || J.TAGS_ENTRE_NIVEAUX.indexOf(tag) < 0) return null;
+    const lire = function (f) { try { return (typeof f === "function" ? f() : []) || []; } catch (e) { return []; } };
+    const l = zones || lire(window.getZones).concat(lire(window.getAllEmbeddedZones));
+    for (let i = 0; i < l.length; i++) {
+      if (!l[i] || l[i].debouche !== true) continue;
+      const d = debouche(l[i]);
+      if (d && _poiDansDebouche(p, l[i], d)) return { zone: l[i], d: d };
+    }
+    return null;
+  }
+
+  // Raccords d'itinéraire du POI `p` qui raccorde le débouché { zone, d } : à chacun des deux niveaux, le point d'une
+  // galerie tracée le plus proche du POI, parmi les galeries qui passent dans le contour ou à moins du rayon des
+  // raccords (poiJonction.js > rayon) de lui — la distance se compte depuis la ZONE, pas depuis le POI. Un niveau
+  // sans galerie à portée n'a pas de raccord : l'itinéraire ne circule que sur des tracés. → [{ level, x, y }].
+  function accrochesPoi(p, zone, d) {
+    const J = window.KtaPoiJonction, P = zone.points || [], out = [];
+    const marge = J && typeof J.rayon === "function" ? J.rayon().px : 0;
+    const traces = _traces();
+    [d.niveau, d.dessous].forEach(function (n) {
+      let best = null;
+      traces.forEach(function (r) {
+        if (!r || r._preview || r.type === "jonction" || r.type === "itinerary") return;
+        if ((Number.isInteger(r.level) ? r.level : 0) !== n || !Array.isArray(r.points)) return;
+        for (let i = 0; i + 1 < r.points.length; i++) {
+          const a = r.points[i], b = r.points[i + 1], vx = b.x - a.x, vy = b.y - a.y, l = vx * vx + vy * vy;
+          const t = l > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l)) : 0;
+          const q = { x: a.x + t * vx, y: a.y + t * vy }, dist = Math.hypot(q.x - p.x, q.y - p.y);
+          if (best && dist >= best.d) continue;
+          if (!_dansPx(P, q.x, q.y) && _ecart([q, q], false, P) > marge) continue;
+          best = { level: n, x: q.x, y: q.y, d: dist };
+        }
+      });
+      if (best) out.push({ level: n, x: best.x, y: best.y });
+    });
+    return out;
   }
 
   // Débouché dont le tracé jonction `r` est le raccord, parmi `zones` (session et calques par défaut) → { zone, d }.
@@ -495,6 +566,7 @@
     suivreBords: suivreBords, rampes: rampes,
     chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,
     estRaccord: estRaccord, deboucheDuTrace: deboucheDuTrace, proposerRaccord: proposerRaccord,
-    marquesDebouche: marquesDebouche, releveDessous: releveDessous };
+    marquesDebouche: marquesDebouche, releveDessous: releveDessous, poiRaccord: poiRaccord,
+    deboucheDuPoi: deboucheDuPoi, accrochesPoi: accrochesPoi };
   window.ktaDeboucheZone = debouche;
 })();

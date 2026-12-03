@@ -1358,14 +1358,18 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     let etat = "";
     if (d) {
       const prof = d.profondeur > 0 ? window.formatDistance(d.profondeur, 1) : "";
-      const raccord = !!M.raccordDebouche(o);
+      const lien = M.raccordDebouche(o), raccord = !!lien;
+      // Raccord par un POI de passage posé dans le contour (masseSol.js > poiRaccord), pas par un tracé jonction.
+      const parPoi = raccord && Array.isArray(lien.tags) && window.KtaPoiJonction
+        ? window.KtaPoiJonction.moyen(String(lien.tags[0] || "")) : null;
       const borgne = typeof M.releveDessous === "function" && M.releveDessous(o) === false;
       etat = '<div class="kta-note-popup-debouche-etat' + (borgne ? " kta-note-popup-debouche-alerte" : "") + '"' +
         (borgne ? ' data-kta-borgne="1"' : "") + '>' +
         _esc(borgne ? window.I18n.t("masseSol.debouche.borgne", { niveau: window.ktaFormatNiveau(d.dessous) })
           : window.I18n.t("masseSol.debouche.atteint", { niveau: window.ktaFormatNiveau(d.dessous), m: prof })) +
         '</div><div class="kta-note-popup-debouche-etat' + (raccord ? "" : " kta-note-popup-debouche-alerte") + '">' +
-        _esc(window.I18n.t(raccord ? "masseSol.debouche.raccordOk" : "masseSol.debouche.raccordAucun")) + '</div>' +
+        _esc(parPoi ? window.I18n.t("masseSol.debouche.raccordPoi", { moyen: window.I18n.t("vue3d.moyen." + parPoi) })
+          : window.I18n.t(raccord ? "masseSol.debouche.raccordOk" : "masseSol.debouche.raccordAucun")) + '</div>' +
         (edit && !raccord ? '<div class="kta-popup-actions kta-note-popup-actions">' +
           '<button class="kta-popup-btn kta-note-popup-debouche-proposer" type="button">' +
           _esc(window.I18n.t("masseSol.debouche.proposer")) + '</button></div>' : "");
