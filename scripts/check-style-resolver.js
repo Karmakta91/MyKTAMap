@@ -113,9 +113,17 @@ t("jonction a son tirete", R("traces", "jonction").dashArray === "10 6");
     N({ type: "masse-sol", comble: 0.5 }) === false &&
     N({ type: "masse-sol", comble: 0.5, nature: "autre" }) === false &&
     N({ type: "remblais", nature: "non-exploitee" }) === false && N(null) === false);
-  t("ktaStyleOptsZone : part et nature d'une masse, rien pour un autre type",
+  t("ktaStyleOptsZone : part, nature et débouché d'une masse, rien pour un autre type",
     JSON.stringify(w3.ktaStyleOptsZone({ type: "masse-sol", comble: 0.25, nature: "non-exploitee" })) ===
-    JSON.stringify({ comble: 0.25, nonExploitee: true }) && w3.ktaStyleOptsZone({ type: "eau" }) === undefined);
+    JSON.stringify({ comble: 0.25, nonExploitee: true, debouche: false }) &&
+    w3.ktaStyleOptsZone({ type: "eau" }) === undefined);
+  // Débouché : lu par le getter unique (masseSol.js > debouche, ici simulé), jamais le champ en direct.
+  w3.ktaDeboucheZone = function (z) { return z.debouche === true ? { niveau: 0, dessous: -1 } : null; };
+  t("ktaStyleOptsZone : `debouche` suit ktaDeboucheZone ; aplat du débouché plus dense (0,7 contre 0,5)",
+    w3.ktaStyleOptsZone({ type: "masse-sol", comble: -0.5, debouche: true }).debouche === true &&
+    w3.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.7 &&
+    w3.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.5);
+  delete w3.ktaDeboucheZone;
 }
 
 // ── 🩸 Objet NEUF à chaque appel : un consommateur qui mute ne doit contaminer personne ──

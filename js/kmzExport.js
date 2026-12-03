@@ -847,6 +847,8 @@
       }
       // Masse non exploitée : `nature` (absente = remblai à la relecture).
       if (extra && extra.nature) parts.push('<Data name="mkm:nature"><value>' + extra.nature + '</value></Data>');
+      // Sol abaissé qui débouche sur le niveau du dessous (absent = sol abaissé ordinaire à la relecture).
+      if (extra && extra.debouche) parts.push('<Data name="mkm:debouche"><value>1</value></Data>');
       // Zone ou mur en ligne déclaré « galerie volontairement condamnée » (verifierPlan.js) : C1 se tait.
       if (extra && extra.condamne) parts.push('<Data name="mkm:condamne"><value>1</value></Data>');
       // Masse au sol : rampes (bords bas, indices des sommets du contour : « 0,2 » ; fin en WGS84 : « 0:2.31;48.85 »).
@@ -923,6 +925,8 @@
       if (typeof window.ktaMasseNonExploitee === "function" && window.ktaMasseNonExploitee(zone)) {
         extra.nature = "non-exploitee";
       }
+      // Case cochée sur une part négative : transportée telle quelle (la profondeur se recalcule à la relecture).
+      if (zone.type === "masse-sol" && zone.debouche === true && Number(zone.comble) < 0) extra.debouche = true;
       if (zone.type === "masse-sol" && window.KtaMasseSol) {
         extra.rampes = window.KtaMasseSol.rampesValides(zone).map(function (b) {
           const r = (zone.rampes || []).filter(function (q) { return q && q.bord === b; })[0];

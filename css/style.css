@@ -19109,6 +19109,21 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   height: 14px; }
 .kta-legende-rampe svg { width: 16px; height: 16px; stroke-width: 3; }
 .leaflet-interactive.kta-rampe-chevron, .kta-rampe-chevron { pointer-events: none; }
+/* Sol abaissé qui débouche : marques de la carte (zones.js > ktaMarquesDebouche). L'étiquette est posée sur le papier
+   du plan, qui ne suit pas le thème : couleurs fixes, liseré clair comme les chevrons de pente. */
+.kta-debouche-fleche, .kta-debouche-ouverture, .kta-debouche-lisere, .kta-debouche-apercu { pointer-events: none; }
+.kta-debouche-etiquette {
+  pointer-events: none; white-space: nowrap; font-size: 13px; font-weight: 700; line-height: 18px; color: #3a2c12;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
+}
+.kta-note-popup-debouche { margin-top: 8px; }
+.kta-note-popup-debouche[hidden] { display: none; }
+.kta-note-popup-debouche-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kta-note-popup .kta-note-popup-debouche-case input {
+  width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 0 !important;
+}
+.kta-note-popup-debouche-etat { margin-top: 4px; color: var(--kta-texte-2); font-size: 12px; line-height: 1.4; }
+.kta-note-popup-debouche-alerte { color: var(--kta-avert); }
 .kta-note-popup-comble .kta-note-popup-actions { margin-top: 6px; }
 .kta-note-popup-comble-appliquer {
   background: rgba(140, 180, 255, 0.14);

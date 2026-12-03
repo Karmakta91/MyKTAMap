@@ -325,6 +325,8 @@
           if (name === "mkm:copie") { out.copie = (valEl.textContent || "").trim() === "1"; continue; }
           // Galerie volontairement condamnée (zone, mur en ligne) : symétrique de kmzExport.
           if (name === "mkm:condamne") { out.condamne = (valEl.textContent || "").trim() === "1"; continue; }
+          // Sol abaissé qui débouche : symétrique de kmzExport (reposé sur une part négative seulement).
+          if (name === "mkm:debouche") { out.debouche = (valEl.textContent || "").trim() === "1"; continue; }
           // Masse au sol : part comblée (décimale signée : négative = sol abaissé), gardée si c'est un nombre non nul
           // d'au moins −1 (≥ 1 gardé : la fiche propose Comblé).
           // Masse non exploitée : seule valeur reconnue (toute autre = remblai, rien n'est écrit).
@@ -494,6 +496,7 @@
             if (_mkmData.condamne) _zn.condamne = true;
             if (zoneType === "masse-sol" && _mkmData.comble !== null) _zn.comble = _mkmData.comble;
             if (zoneType === "masse-sol" && _mkmData.nature && !(_mkmData.comble < 0)) _zn.nature = _mkmData.nature;
+            if (zoneType === "masse-sol" && _mkmData.debouche && _mkmData.comble < 0) _zn.debouche = true;
             if (zoneType === "masse-sol" && _mkmData.rampes) {
               _zn.rampes = _mkmData.rampes.map(function(r) {
                 if (!r.finLL || !Number.isFinite(r.finLL.lat) || !Number.isFinite(r.finLL.lng)) return { bord: r.bord };

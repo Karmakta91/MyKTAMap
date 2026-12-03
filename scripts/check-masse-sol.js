@@ -408,6 +408,127 @@ function charger(win, fichiers) {
       J([{ bord: 0 }, { bord: 2, fin: { x: 150, y: 250 } }]));
   }
 
+  // ── 5 ter. Sol abaissé qui débouche : getter unique (masseSol.js > debouche), case, raccord, échanges ──
+  {
+    const w = contexte({ multiLevel: true, availableLevels: [-1, 0, 2], scale: 10 });
+    const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }];
+    let zones = [{ uid: "zn_d", type: "masse-sol", level: 0, comble: -0.5, points: pts }];
+    let roads = [{ uid: "rd_0", type: "principal", level: 0, points: [{ x: -200, y: 30 }, { x: 10, y: 30 }] },
+      { uid: "rd_m1", type: "principal", level: -1, points: [{ x: 90, y: -200 }, { x: 90, y: 200 }] }];
+    const notes = [];
+    w.getZones = () => zones; w.setZones = (l) => { zones = l; };
+    w.getRoads = () => roads; w.setRoads = (l) => { roads = l; };
+    w.getStructures = () => []; w.setStructures = () => {};
+    w.HistoryManager = { captureState: () => ({}), record: (lbl) => notes.push(lbl) };
+    w.KtaUid = { touch: (o) => { o.updatedAt = (o.updatedAt || 0) + 1; }, ensure: (o) => { o.uid = o.uid || "rd_neuf"; },
+      getTombstones: () => [], getTracesCopie: () => [] };
+    // Dénivelé fictif : 5 m par niveau franchi (galerieEmprise.js > denivele dans l'app).
+    w.KtaGalerie = { denivele: (a, b) => (b - a) * 5 };
+    w.getNiveauVertical = () => ({ hauteurM: 2 });
+    charger(w, ["js/styleResolver.js", "js/poiJonction.js", "js/masseSol.js", "js/convertirObjet.js",
+      "js/kmzExport.js", "js/geojsonExport.js"]);
+    const M = w.KtaMasseSol, C = w.KtaConvertir, z = () => zones[0];
+    t("débouché : rien sans le champ (aucun plan existant ne change), getter exposé (ktaDeboucheZone)",
+      M.debouche(z()) === null && w.ktaDeboucheZone === M.debouche && w.ktaStyleOptsZone(z()).debouche === false);
+    t("fiche : case cochée → `debouche: true`, horodaté, une entrée ⏪ ; recochée : rien à annuler",
+      C.changerDebouche(z(), true) && z().debouche === true && z().updatedAt === 1 && notes.length === 1 &&
+      !C.changerDebouche(z(), true));
+    const d = M.debouche(z());
+    t("débouché : niveau du dessous = le plus grand niveau du plan sous le sien, profondeur = dénivelé",
+      d && d.niveau === 0 && d.dessous === -1 && d.profondeur === 5 && M.niveauDessous(2) === 0 &&
+      M.niveauDessous(-1) === null, d);
+    t("débouché : la masse de la carte (fiche, itinéraire) descend au sol du dessous (−5 m, plus −½ × 2 m)",
+      M.masseCarte(z()).m.H === -5 && w.ktaStyleOptsZone(z()).debouche === true);
+    t("débouché : sans effet sur plusieurs niveaux, sans niveau dessous, en part positive, hors multi-niveau",
+      M.debouche(Object.assign({}, z(), { niveaux: [0, 2] })) === null &&
+      M.debouche(Object.assign({}, z(), { level: -1 })) === null &&
+      M.debouche(Object.assign({}, z(), { comble: 0.5 })) === null &&
+      (function () { w.APP_CONFIG.multiLevel = false; const r = M.debouche(z()); w.APP_CONFIG.multiLevel = true; return r; })() === null);
+    const jonction = (a, b, de, vers) => ({ type: "jonction", fromLevel: de, toLevel: vers, points: [a, b] });
+    t("raccord : tracé jonction entre les deux niveaux qui touche le contour (sommet dedans ou segment qui coupe)",
+      M.estRaccord(jonction({ x: -20, y: 30 }, { x: 50, y: 30 }, 0, -1), z(), d) &&
+      M.estRaccord(jonction({ x: -20, y: 30 }, { x: 150, y: 30 }, -1, 0), z(), d) &&
+      !M.estRaccord(jonction({ x: -20, y: 90 }, { x: 150, y: 90 }, 0, -1), z(), d) &&
+      !M.estRaccord(jonction({ x: -20, y: 30 }, { x: 50, y: 30 }, 0, 2), z(), d) &&
+      !M.estRaccord({ type: "principal", level: 0, points: [{ x: -20, y: 30 }, { x: 50, y: 30 }] }, z(), d) &&
+      M.raccordDebouche(z()) === null);
+    const p = M.proposerRaccord(z());
+    t("raccord proposé (jamais écrit) : de la galerie du niveau au centre, puis à la galerie du dessous",
+      p && p.fromLevel === 0 && p.toLevel === -1 && p.manque.length === 0 && p.points.length === 3 &&
+      p.points[0].x === 10 && p.points[1].x === 50 && p.points[2].x === 90 && roads.length === 2, p);
+    C.ajouterRampe(z(), 3);
+    const pr = M.proposerRaccord(z());
+    t("raccord proposé avec une pente : par le haut (milieu du bord bas) puis le bout de la descente",
+      pr.points.length === 3 && pr.points[0].x === 0 && pr.points[0].y === 30 && pr.points[1].x === 100 &&
+      pr.points[2].x === 90, pr.points);
+    const cree = C.creerRaccordDebouche(p.points, p.fromLevel, p.toLevel);
+    t("raccord validé : tracé jonction créé (uid, date, ⏪), premier point au niveau de départ, reconnu ensuite",
+      cree && roads.length === 3 && cree.type === "jonction" && cree.fromLevel === 0 && cree.toLevel === -1 &&
+      !!cree.uid && cree.updatedAt === 1 && M.raccordDebouche(z()) === cree &&
+      M.deboucheDuTrace(cree).zone === z() && M.deboucheDuTrace(roads[0]) === null);
+    roads = roads.slice(0, 1);
+    const ps = M.proposerRaccord(z());
+    t("raccord proposé : un niveau sans galerie à portée est dit (manque), rien à créer", J(ps.manque) === "[-1]", ps);
+    const mq = M.marquesDebouche(z(), 10);
+    t("marques : flèche ↓ (hampe et pointe) dans le contour, ancre de l'étiquette à sa droite",
+      mq && mq.fleche.length === 2 && mq.fleche[0][1].y > mq.fleche[0][0].y && mq.ancre.x > mq.fleche[0][0].x &&
+      M.marquesDebouche(Object.assign({}, z(), { debouche: undefined }), 10) === null);
+    t("fiche : une part positive retire le champ ; décochée : champ retiré (jamais false)",
+      C.changerComble(z(), 0.5) && z().debouche === undefined && C.changerComble(z(), -0.5) &&
+      !C.changerDebouche(Object.assign(z(), { comble: 0.5 }), true) && (z().comble = -0.5, true) &&
+      C.changerDebouche(z(), true) && C.changerDebouche(z(), false) && !("debouche" in z()));
+    const sR = w.ktaResolveStyle;
+    t("canon : aplat du débouché plus dense que celui d'un sol abaissé (exports, KMZ), clés internes retirées",
+      sR("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.7 &&
+      sR("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.5 &&
+      !("_flatFillOpacityDb" in sR("zones", "masse-sol", { debouche: true })));
+    // Échanges : KMZ, GeoJSON, SIG.
+    const KE = w.KmzExport, GJ = w.GeojsonExport;
+    const tr = KE.buildTransformCalib({
+      pointA: { x: 300, y: 2700, lat: 46.5, lng: 3.0 },
+      pointB: { x: 3600, y: 400, lat: 46.50845, lng: 3.02631 },
+      pointC: { x: 3500, y: 2800, lat: 46.49840, lng: 3.02560 }
+    });
+    w.APP_CONFIG.imageHeight = 3000;
+    const data = { editorPoints: [], roads: [], structures: [], zones: [
+      { type: "masse-sol", level: 0, comble: -0.5, debouche: true, points: carre(1000, 1000, 50), description: "Debouche" },
+      { type: "masse-sol", level: 0, comble: -0.5, points: carre(1500, 1000, 50), description: "CreuxSimple" },
+      { type: "masse-sol", level: 0, comble: 0.5, debouche: true, points: carre(2000, 1000, 50), description: "PositifIgnore" }
+    ] };
+    const inc = { points: false, roads: false, zones: true, structures: false, jonctions: false, itineraire: false };
+    const kml = KE.genererKml({ transform: tr, planName: "Test", include: inc, levels: null, data: data });
+    const pm = kml.split("<Placemark>").slice(1), pmDe = (txt) => pm.find(q => q.indexOf(txt) >= 0) || "";
+    t("KMZ : mkm:debouche sur le sol abaissé coché, absent sans la case et sur une part positive",
+      pmDe("Debouche").indexOf('mkm:debouche"><value>1<') >= 0 && pmDe("CreuxSimple").indexOf("mkm:debouche") < 0 &&
+      pmDe("PositifIgnore").indexOf("mkm:debouche") < 0);
+    const ki = lire("js/kmzImport.js");
+    t("KMZ relu : mkm:debouche reposé sur une masse au sol de part négative seulement",
+      /name === "mkm:debouche"/.test(ki) &&
+      /zoneType === "masse-sol" && _mkmData\.debouche && _mkmData\.comble < 0\) _zn\.debouche = true/.test(ki));
+    const fc = GJ.generer({ transform: tr, epsg: 4326, planName: "Test", include: inc, levels: null, data: data });
+    t("GeoJSON : propriété debouche sur le seul sol abaissé coché",
+      fc.features.filter(x => x.properties.debouche === true).length === 1 &&
+      fc.features.filter(x => x.properties.debouche === true)[0].properties.comble === -0.5);
+    w.KmzExport = Object.assign({}, KE, { gpsToPlan: (t2, lat, lng) => ({ x: lng * 1000, y: lat * 1000 }) });
+    charger(w, ["js/sigImport.js"]);
+    const S = w.SigImport;
+    const polyD = (h, db) => ({ props: { type: "ms", h: h, debouche: db },
+      coords: [{ lat: 1, lng: 1 }, { lat: 1, lng: 2 }, { lat: 2, lng: 2 }, { lat: 2, lng: 1 }] });
+    const rD = S.ingest({ points: [], lignes: [], polygones: [polyD("-0,5", true), polyD("-0,5", "oui"),
+      polyD("0,5", true), polyD("-0,5", "non")] }, {},
+    { cleType: "type", mapZones: S.proposerMapping(["ms"], "zones"), cleComble: "h" });
+    t("SIG : colonne « debouche » (vrai, oui) posée sur un sol abaissé, jamais sur une part positive",
+      rD.zones[0].debouche === true && rD.zones[1].debouche === true && !("debouche" in rD.zones[2]) &&
+      !("debouche" in rD.zones[3]));
+    const u = lire("js/utils.js"), te = lire("js/tableEditor.js");
+    t("zone embarquée : registre et getAllEmbeddedZones gardent `debouche`, marques dessinées",
+      /debouche:\s+\(zone\.type === "masse-sol" && zone\.debouche === true\) \? true : undefined/.test(u) &&
+      /if \(e\.debouche === true\) out\.debouche = true;/.test(u) &&
+      /window\.ktaMarquesDebouche\(zone, layer, style\.color, "dessous"\)/.test(u));
+    t("Tableur : `debouche` n'est pas une colonne (case de la fiche), retiré quand la part passe en positif",
+      /set\.delete\("debouche"\);/.test(te) && /if \(v > 0\) delete p\.debouche;/.test(te));
+  }
+
   // ── 6. Copies champ par champ et défauts du Générateur (lecture du code) ──
   {
     const u = lire("js/utils.js");
