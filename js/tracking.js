@@ -59,6 +59,52 @@ function _marquerPositionConfirmee(ts) {
   _positionConfirmeeTs = (typeof ts === "number") ? ts : Date.now();
 }
 
+// ── Tronçon entre deux « Je suis ici » ──────────────────────
+// Deux « Je suis ici » sur un point, des pas comptés entre les deux : la seule mesure de terrain où l'utilisateur
+// dit où il est aux deux bouts. Elle sert au calibrage de la longueur de pas et à la longueur proposée
+// (js/podoAssistant.js), qui écoutent `kta:trackerRecalage`.
+// ⚠️ contrat de l'événement (window, CustomEvent) : detail = { source: "point" | "click", teleport: bool,
+//   troncon: null | { de: {x, y, niveau}, a: {x, y, niveau}, pas, propre, motif, longueurPas, dureeMs } }.
+//   `propre` faux = le tronçon ne mesure rien de sûr ; `motif` dit pourquoi : "arret" (suivi coupé en route),
+//   "verrou" (navigation intelligente changée en route), "niveau" (changement de niveau), "reglage" (comptage ou
+//   taille de pas changés en route). Un clic sur la carte, une téléportation, un retour au départ ou une timeline
+//   restaurée ferment le tronçon sans rien émettre de mesurable.
+// 🩸 Les pas comptés sont les pas DÉTECTÉS (un pas refusé par un pilier a été marché) : lus avant la remise à zéro
+//   du compteur par le recalage.
+let _troncon = null;
+function _signatureComptage() {
+  return [APP_CONFIG.stepLength, APP_CONFIG.stepThreshold, APP_CONFIG.stepCooldown, APP_CONFIG.podoNouveau === true,
+          APP_CONFIG.podoLongGalerie === true, APP_CONFIG.podoCadence === true].join("|");
+}
+function _tronconOuvrir() {
+  _troncon = { de: { x: position.x, y: position.y, niveau: trackerLevel }, t: Date.now(), pas: 0, motif: null,
+               verrou: APP_CONFIG.smartNav === true, comptage: _signatureComptage() };
+}
+function _tronconSalir(motif) {
+  if (_troncon && !_troncon.motif) _troncon.motif = motif;
+}
+function _tronconPas() {
+  if (!_troncon) return;
+  _troncon.pas++;
+  if ((APP_CONFIG.smartNav === true) !== _troncon.verrou) _tronconSalir("verrou");
+}
+// Ferme le tronçon en cours sur la position courante → sa mesure, ou null s'il n'y en avait pas.
+function _tronconFermer() {
+  const tr = _troncon;
+  _troncon = null;
+  if (!tr) return null;
+  if (!tr.motif && tr.comptage !== _signatureComptage()) tr.motif = "reglage";
+  if (!tr.motif && tr.de.niveau !== trackerLevel) tr.motif = "niveau";
+  return { de: tr.de, a: { x: position.x, y: position.y, niveau: trackerLevel }, pas: tr.pas, propre: !tr.motif,
+           motif: tr.motif, longueurPas: APP_CONFIG.stepLength, dureeMs: Date.now() - tr.t };
+}
+function _emettreRecalage(source, teleport, troncon) {
+  try {
+    window.dispatchEvent(new CustomEvent("kta:trackerRecalage",
+      { detail: { source: source, teleport: teleport === true, troncon: troncon || null } }));
+  } catch(e) { console.warn("[Tracking] événement de recalage non émis :", e); }
+}
+
 // ── Init ──────────────────────
 function initTracking() {
   // Reset complet : la carte a pu changer (changement de plan).
@@ -69,6 +115,7 @@ function initTracking() {
   if (_podoPics) _podoPics.raz();
   direction  = 0;
   tracking   = false;
+  _troncon   = null;
   // 🩸 Le suivi est coupé ici SANS stopTracking() : on prévient quand même la carte orientée, sinon son bouton
   // « Recentrer » (posé dans le body, hors carte) survit au plan quitté.
   if (window.MapBearing) { try { window.MapBearing.onTrackingChange(false); } catch(e) {} }
@@ -134,6 +181,7 @@ function _recalerSurClic(x, y, niveau) {
   // ⚠️ `src: "click"` : un clic carte libre corrige une position fausse, il ne raconte pas un trajet → jamais
   // compté dans la distance estimée (décision produit : seul « Je suis ici » sur un point compte).
   _pushTimelinePoint("recalage", { src: "click" });
+  _troncon = null;   // un clic corrige une position, il ne borne aucun trajet mesurable
 
   // Le mode recalage se désactive après le clic (retour au tracker normal) : UI via interface.js, et rotation
   // réappliquée tout de suite (sinon icône figée jusqu'au prochain deviceorientation).
@@ -149,6 +197,7 @@ function _recalerSurClic(x, y, niveau) {
   }
   // Replanification d'itinéraire.
   _notifierRecalage(x, y, "click");
+  _emettreRecalage("click", false, null);
 }
 
 // ── Rotation de l'icône du tracker ──────────────────────
@@ -663,6 +712,7 @@ function initMotion() {
 
     for (let i = 0; i < n; i++) {
       stepCount++;
+      _tronconPas();
       console.log("[Tracking] 👣 Pas détecté :", stepCount);
       avancer();
     }
@@ -681,9 +731,18 @@ function avancer() {
 }
 
 // Navigation à l'estime (PDR) pure, arrêtée seulement par piliers, murs et fronts (_pasBloqueParStructure).
+// Longueur du pas en mètres. « Adapter la longueur du pas à ma cadence » (`APP_CONFIG.podoCadence`, éteint à
+// l'usine) : la taille réglée vaut à la cadence de référence, un pas plus rapide est plus long, un pas plus lent
+// plus court (KtaPodometre.longueurSelonCadence, bornée). Sans cadence connue : la taille réglée.
+function _longueurPas() {
+  const L0 = APP_CONFIG.stepLength;
+  if (APP_CONFIG.podoCadence !== true || !_podoActif) return L0;
+  return window.KtaPodometre.longueurSelonCadence(L0, _podoActif.etat().cadence, APP_CONFIG.podoCadenceRef);
+}
+
 function _avancerRaster() {
   const scale = APP_CONFIG.scale;
-  const pasMetre = APP_CONFIG.stepLength;
+  const pasMetre = _longueurPas();
 
   let distance = pasMetre * scale;
 
@@ -716,7 +775,7 @@ function _avancerRaster() {
 // _avancerRaster, qui recalcule la MÊME position brute (position n'a pas bougé).
 function _avancerSurGraphe() {
   const scale      = APP_CONFIG.scale;
-  const distance   = APP_CONFIG.stepLength * scale;
+  const distance   = _longueurPas() * scale;
   // Cap en repère PLAN, comme _avancerRaster et RoadGraph.
   const headingDeg = _getPlanRelHeading();
   const rad        = headingDeg * Math.PI / 180;
@@ -766,6 +825,7 @@ function _basculerNiveauSiTraversee(m) {
   if (typeof window.ktaSetActiveLevel !== "function") return;
 
   window.ktaSetActiveLevel(m.level, { source: "nav-jonction" });
+  _tronconSalir("niveau");
   console.log("[Tracking] Jonction franchie → niveau", m.level);
 
   if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
@@ -918,6 +978,7 @@ function startTracking() {
 function stopTracking() {
   tracking = false;
   _navSegIdx = -1;
+  _tronconSalir("arret");   // des pas peuvent être marchés sans être comptés jusqu'au prochain départ
   _resetRotationTrackerMarker();
   // La vue revient droite, même si le réglage « plan orienté » reste ON (repris au prochain Play).
   if (window.MapBearing) { try { window.MapBearing.onTrackingChange(false); } catch(e) {} }
@@ -957,6 +1018,7 @@ function resetTrackingPosition() {
   _positionConfirmeeTs = null;
   _navSegIdx = -1;
   stepCount = 0;
+  _troncon = null;
 
   if (polyline) {
     polyline.setLatLngs([]);
@@ -1297,6 +1359,7 @@ window.setTrackingTimeline = function(timeline, startTs) {
   });
   _trackingTimeline = cleaned;
   _trackingStartTs  = (typeof startTs === "number") ? startTs : null;
+  _troncon = null;
   // 🩸 Plafond appliqué AU RESTORE aussi : un payload cumulé ou ancien peut injecter 50k+ entrées (OOM au boot).
   if (_trackingTimeline.length > MAX_TIMELINE_ENTRIES) {
     console.warn("[Tracking] Restore timeline trop grande :", _trackingTimeline.length, "→ décimation");
@@ -1413,6 +1476,11 @@ window.recalerTrackerSurPoint = function(x, y, level, opts) {
   _marquerPositionConfirmee();
   _navSegIdx = -1;
   if (polyline) polyline.setLatLngs([]);
+  // Tronçon depuis le « Je suis ici » précédent, fermé sur la position posée ; une téléportation n'en borne aucun.
+  const _teleport = !!(opts && opts.teleport);
+  let _tronconFerme = null;
+  if (_teleport) _troncon = null;
+  else { _tronconFerme = _tronconFermer(); _tronconOuvrir(); }
   stepCount = 0;
   const _ancre = _pushTimelinePoint(
     "recalage",
@@ -1434,6 +1502,7 @@ window.recalerTrackerSurPoint = function(x, y, level, opts) {
   if (window.kta_vibrate) window.kta_vibrate.light();
   // Replanification + validation d'étape (coordonnées exactes d'un point).
   _notifierRecalage(x, y, "point", opts);   // opts.sansReplan : cf Mode Secours (étape validée)
+  _emettreRecalage("point", _teleport, _tronconFerme);
 };
 
 // ── Niveau d'un recalage sur la carte (plan multi-niveau) ──────────────────────

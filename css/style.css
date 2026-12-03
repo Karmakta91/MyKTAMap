@@ -20599,12 +20599,20 @@ button.kta-cfg-ligne-action {
 /* ── Diagnostic des pas (js/podoAssistant.js) ──
    Panneau flottant, hors du conteneur de carte (ne tourne pas), sous les fenêtres : la carte reste lisible et
    utilisable pendant un enregistrement de capteurs. */
-.kta-podo-diag {
+.kta-podo-pile {
   position: fixed;
   left: 8px;
   bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   width: min(280px, calc(100vw - 16px));
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
   z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kta-podo-pile:empty { display: none; }
+.kta-podo-diag {
   background: var(--kta-surface);
   border: 1px solid var(--kta-bordure);
   border-left: 3px solid var(--kta-interaction);
@@ -20636,6 +20644,7 @@ button.kta-cfg-ligne-action {
 .kta-podo-ligne > span { flex: 2 1 0; }
 .kta-podo-etat { color: var(--kta-texte); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .kta-podo-note { color: var(--kta-texte-3); line-height: 1.4; }
+.kta-podo-texte { margin: 0 0 8px; line-height: 1.45; color: var(--kta-texte); white-space: pre-line; }
 
 /* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
 .kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }

@@ -7,7 +7,8 @@
 // ktaPodometre.js — comptage des pas à partir de l'accéléromètre : calcul PUR (ni DOM, ni horloge, ni réglage lu
 // ailleurs). Chargé par index.html (tracking.js, podoAssistant.js) et par Node (scripts/check-podometre.js).
 // Expose : KtaPodometre = { creerAncien, creer, PICS, CRANS_SENSIBILITE, CRANS_ALLURE, cranSensibilite, cranAllure,
-//   reglagesPics, pasLeLongDe, ECART_GALERIE_MAX_DEG, rejouer, traceVersEchantillons, TRACE }.
+//   reglagesPics, conseillerCrans, CALIBRAGE, mesurerLongueur, longueurSelonCadence, CADENCE, pasLeLongDe, ECART_GALERIE_MAX_DEG,
+//   rejouer, traceVersEchantillons, TRACE }.
 //   creerAncien({ seuil, delaiMs }) → détecteur à seuil fixe sur la norme AVEC gravité (le comptage par défaut).
 //   creer({ plancher, intervalleMinMs, intervalleMaxMs }) → détecteur par pics (section « Comptage par pics »).
 //   Un détecteur : echantillon(tMs, ax, ay, az[, tMesureMs]) → nombre de pas à appliquer (0..n) · regler(reglages)
@@ -292,6 +293,93 @@
     };
   }
 
+  // ── Calibrage : quel cran compte juste ? ──────────────────────
+  // Une marche enregistrée dont on connaît le nombre de pas est rejouée à chaque cran de sensibilité (et, si aucun
+  // ne compte juste à l'allure réglée, aux autres allures) ; le cran conseillé est celui qui compte au plus près.
+  // À égalité : le cran le plus proche de celui déjà réglé (le plus petit changement qui compte juste ; le réglage
+  // en service s'il en fait partie), dans l'allure déjà réglée.
+  // `echantillons` : [{ t, ax, ay, az }] · `opts` : { pics (bool : comptage par pics), delaiMs (allure réglée),
+  //   seuil (sensibilité réglée) }.
+  // → { actuel (pas comptés avec le réglage en service), conseil: { sens, allure, seuil, delaiMs, n } | null,
+  //     fiable (le conseil compte à 10 % près, ou à 1 pas près), cadence (pas/s de la marche, 0 si inconnue),
+  //     grille: [{ sens, allure, n }] }.
+  // `distanceMinM`, `pasMinLongueur` : en dessous, « d'un point à un autre » ne mesure pas assez juste ;
+  // `longueurMin`, `longueurMax` : hors de là, ce n'est pas un pas (échelle du plan ou points à revoir).
+  const CALIBRAGE = Object.freeze({ pasMin: 10, pasMax: 300, tolerance: 0.1, distanceMinM: 50, pasMinLongueur: 60,
+                                    longueurMin: 0.35, longueurMax: 1.1 });
+  // Mètres par pas compté sur un trajet de longueur connue. `regles` : { distanceMinM, pasMinLongueur,
+  // longueurMin, longueurMax }. → { ok, m, raison: null | "pas" | "distance" | "invraisemblable" }.
+  function mesurerLongueur(distanceM, pas, regles) {
+    const r = regles || CALIBRAGE, d = Number(distanceM), n = Number(pas);
+    const m = (n > 0 && d > 0) ? d / n : 0;
+    if (!(n >= r.pasMinLongueur)) return { ok: false, m: m, raison: "pas" };
+    if (!(d >= r.distanceMinM)) return { ok: false, m: m, raison: "distance" };
+    if (!(m >= r.longueurMin && m <= r.longueurMax)) return { ok: false, m: m, raison: "invraisemblable" };
+    return { ok: true, m: m, raison: null };
+  }
+  function _compter(echantillons, pics, seuil, delaiMs) {
+    const det = pics ? creer(reglagesPics(seuil, delaiMs)) : creerAncien({ seuil: seuil, delaiMs: delaiMs });
+    return rejouer(det, echantillons);
+  }
+  function conseillerCrans(echantillons, pasReels, opts) {
+    const o = opts || {}, pics = o.pics === true;
+    const vide = { actuel: 0, conseil: null, fiable: false, cadence: 0, grille: [] };
+    const reels = Math.round(Number(pasReels));
+    if (!Array.isArray(echantillons) || echantillons.length < 2 || !(reels >= CALIBRAGE.pasMin) ||
+        reels > CALIBRAGE.pasMax) return vide;
+    const delaiRegle = Number.isFinite(Number(o.delaiMs)) ? Number(o.delaiMs) : 400;
+    const seuilRegle = Number.isFinite(Number(o.seuil)) ? Number(o.seuil) : 13;
+    const allureReglee = cranAllure(delaiRegle);
+    const tol = Math.max(1, CALIBRAGE.tolerance * reels);
+    const grille = [];
+    // Rang du cran de sensibilité le plus proche du réglage en service.
+    let rangRegle = 0;
+    CRANS_SENSIBILITE.forEach(function (c, i) {
+      if (Math.abs(c.ancien - seuilRegle) < Math.abs(CRANS_SENSIBILITE[rangRegle].ancien - seuilRegle)) rangRegle = i;
+    });
+    // Meilleur cran de sensibilité pour un délai donné : au plus près du compte, puis au plus près du réglage.
+    function meilleur(allureId, delaiMs) {
+      let l = null;
+      CRANS_SENSIBILITE.forEach(function (c, i) {
+        const pas = _compter(echantillons, pics, c.ancien, delaiMs);
+        grille.push({ sens: c.id, allure: allureId, n: pas.length });
+        const x = { cran: c, pas: pas, ecart: Math.abs(pas.length - reels), loin: Math.abs(i - rangRegle) };
+        if (!l || x.ecart < l.ecart || (x.ecart === l.ecart && x.loin <= l.loin)) l = x;
+      });
+      return { sens: l.cran.id, allure: allureId, seuil: l.cran.ancien, delaiMs: delaiMs, n: l.pas.length,
+               ecart: l.ecart, pas: l.pas };
+    }
+    let conseil = meilleur(allureReglee, delaiRegle);
+    if (conseil.ecart > tol) {
+      CRANS_ALLURE.forEach(function (a) {
+        if (a.id === allureReglee) return;
+        const c = meilleur(a.id, a.ancien);
+        if (c.ecart < conseil.ecart) conseil = c;
+      });
+    }
+    // Cadence : un intervalle par instant distinct (les pas rattrapés au départ portent le même instant).
+    const instants = conseil.pas.filter(function (v, i, liste) { return i === 0 || v !== liste[i - 1]; });
+    const cadence = instants.length >= 3
+      ? (instants.length - 1) * 1000 / (instants[instants.length - 1] - instants[0]) : 0;
+    return { actuel: _compter(echantillons, pics, seuilRegle, delaiRegle).length,
+             conseil: { sens: conseil.sens, allure: conseil.allure, seuil: conseil.seuil, delaiMs: conseil.delaiMs,
+                        n: conseil.n },
+             fiable: conseil.ecart <= tol, cadence: cadence, grille: grille };
+  }
+
+  // ── Longueur de pas selon la cadence ──────────────────────
+  // Modèle linéaire usuel de la navigation à l'estime : la taille réglée vaut à la cadence de référence ; à cadence
+  // plus haute le pas s'allonge, à cadence plus basse il raccourcit, dans des bornes. Cadence inconnue (0) ou
+  // référence illisible : la taille réglée.
+  const CADENCE = Object.freeze({ reference: 1.8, pente: 0.35, min: 0.6, max: 1.3, refMin: 0.5, refMax: 3.5 });
+  function longueurSelonCadence(longueur, cadence, reference) {
+    const L0 = Number(longueur), f = Number(cadence);
+    let f0 = Number(reference);
+    if (!(f0 >= CADENCE.refMin && f0 <= CADENCE.refMax)) f0 = CADENCE.reference;
+    if (!(f > 0) || !Number.isFinite(L0)) return L0;
+    return L0 * _borner(1 + CADENCE.pente * (f - f0) / f0, CADENCE.min, CADENCE.max);
+  }
+
   // ── Pas le long d'une galerie ──────────────────────
   // Position brute d'un pas quand le tracker est calé sur un segment de tracé [a, b] : le pas avance de TOUTE sa
   // longueur le long du segment, dans le sens que donne le cap, au lieu d'être projeté (une projection raccourcit
@@ -347,7 +435,9 @@
 
   const api = { creerAncien: creerAncien, creer: creer, PICS: PICS, CRANS_SENSIBILITE: CRANS_SENSIBILITE,
                 CRANS_ALLURE: CRANS_ALLURE, cranSensibilite: cranSensibilite, cranAllure: cranAllure,
-                reglagesPics: reglagesPics, pasLeLongDe: pasLeLongDe,
+                reglagesPics: reglagesPics, conseillerCrans: conseillerCrans, CALIBRAGE: CALIBRAGE,
+                mesurerLongueur: mesurerLongueur,
+                longueurSelonCadence: longueurSelonCadence, CADENCE: CADENCE, pasLeLongDe: pasLeLongDe,
                 ECART_GALERIE_MAX_DEG: ECART_GALERIE_MAX_DEG, rejouer: rejouer, traceVersEchantillons: traceVersEchantillons,
                 TRACE: TRACE };
   racine.KtaPodometre = api;

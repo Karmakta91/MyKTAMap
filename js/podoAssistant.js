@@ -9,7 +9,9 @@
 //     candidats, rejets), ouvert depuis ⚙️ Réglages › Détection des pas en mode debug ;
 //   · enregistreur de traces de capteurs : accélérations et rotations horodatées, repères posés à la main, nombre
 //     de pas réels saisi à la fin, fichier JSON enregistré par window.ktaEnregistrerFichier.
-// Expose : window.KtaPodoAssistant = { ouvrirDiagnostic, fermerDiagnostic, enregistrement }.
+//   · calibrage guidé : « marche 20 pas » (sensibilité) et « d'un point à un autre » (taille du pas).
+// Expose : window.KtaPodoAssistant = { ouvrirDiagnostic, fermerDiagnostic, enregistrement, calibrerPas,
+//   calibrerLongueur, annulerCalibrage, calibrage }.
 // ⚠️ contrat : une trace ne contient NI position, NI cap, NI identifiant ou nom de plan (format : KtaPodometre.TRACE,
 //   docs/ETUDE_PRECISION_TRACKER_SEANCE.md). Elle reste en mémoire jusqu'à l'export, jamais dans le stockage de l'appareil.
 // 🩸 L'export part du clic lui-même : une attente avant ktaEnregistrerFichier perd l'activation sur iPhone.
@@ -27,6 +29,18 @@
   let _minuterie = null;
   // Enregistrement : null au repos ; { etat: "actif" | "fini", … } sinon.
   let _enr = null;
+
+  // Les panneaux s'empilent en bas à gauche de la carte, hors du conteneur de carte (ils ne tournent pas).
+  function _pile() {
+    let pile = document.getElementById("kta-podo-pile");
+    if (!pile) {
+      pile = document.createElement("div");
+      pile.id = "kta-podo-pile";
+      pile.className = "kta-podo-pile";
+      document.body.appendChild(pile);
+    }
+    return pile;
+  }
 
   function _toast(msg, type) {
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") window.OOMGuard.showToast(msg, type);
@@ -253,7 +267,7 @@
     boite.setAttribute("role", "region");
     boite.setAttribute("aria-label", t("podo.diag.titre"));
     boite.addEventListener("click", _clic);
-    document.body.appendChild(boite);
+    _pile().appendChild(boite);
     _rendre();
     _minuterie = setInterval(_rafraichir, 500);
   }
@@ -266,9 +280,287 @@
     if (boite) boite.remove();
   }
 
+  // ── Calibrage ──────────────────────
+  // Deux gestes, ouverts depuis ⚙️ Réglages › Détection des pas, dans un panneau posé sur la carte :
+  //   « Marche 20 pas » → sensibilité (et allure) : la marche est enregistrée en mémoire puis rejouée à chaque cran
+  //     (KtaPodometre.conseillerCrans) ; rien n'est gardé après le résultat ;
+  //   « D'un point à un autre » → taille du pas : distance sur le réseau entre deux « Je suis ici », divisée par les
+  //     pas comptés entre les deux (événement kta:trackerRecalage de tracking.js).
+  // ⚠️ contrat : rien ne change sans le bouton « Appliquer ».
+  const ID_CAL = "kta-podo-calib";
+  const DUREE_MAX_PAS_MS = 2 * 60 * 1000;
+  let _cal = null;
+  let _minuterieCal = null;
+
+  function _libelleCran(sens, allure) {
+    return t("config.steps.sens." + sens) + " · " + t("config.steps.allure." + allure);
+  }
+  function _metres(v) { return _nombre(v, 2) + " m"; }
+
+  // Tracés du plan ouvert (session et calques), sans l'itinéraire calculé ni un aperçu.
+  function _traces() {
+    const lire = function (f) {
+      try { return (typeof window[f] === "function" && window[f]()) || []; } catch (e) { return []; }
+    };
+    return lire("getRoads").concat(lire("getAllEmbeddedRoads")).filter(function (r) {
+      return r && r.type !== "itinerary" && !r._preview && Array.isArray(r.points);
+    });
+  }
+
+  // Distance entre deux positions du plan : le long du réseau de tracés quand il les relie, sinon à vol d'oiseau.
+  // → { m, src: "reseau" | "vol" }. 🩸 Le calcul de chemin reconstruit son graphe : jamais dans le geste d'un
+  // recalage (l'appelant le diffère), et pas au-delà de RESEAU_MAX_POINTS sommets.
+  const RESEAU_MAX_POINTS = 20000;
+  function _distance(de, a) {
+    const echelle = Number(window.APP_CONFIG && window.APP_CONFIG.scale);
+    const sc = echelle > 0 ? echelle : 1;
+    const vol = { m: Math.hypot(a.x - de.x, a.y - de.y) / sc, src: "vol" };
+    const P = window.Pathfinder;
+    if (!P || typeof P.computeRouteOnRoads !== "function") return vol;
+    const roads = _traces();
+    const points = roads.reduce(function (s, r) { return s + r.points.length; }, 0);
+    if (!roads.length || points > RESEAU_MAX_POINTS) return vol;
+    try {
+      const res = P.computeRouteOnRoads([{ x: de.x, y: de.y }, { x: a.x, y: a.y }], roads, {});
+      const m = res && Number.isFinite(res.totalDistance) ? res.totalDistance / sc : 0;
+      // Chemin démesuré devant la ligne droite : galerie mal reliée, la mesure ne vaut rien.
+      if (m > 0 && m <= vol.m * 30 + 1) return { m: m, src: "reseau" };
+    } catch (e) { /* hors réseau ou sans chemin : vol d'oiseau */ }
+    return vol;
+  }
+
+  function _finCalibrage() {
+    if (_cal && _cal.type === "pas") window.removeEventListener("devicemotion", _calMouvement);
+    _cal = null;
+    clearInterval(_minuterieCal);
+    _minuterieCal = null;
+    const boite = document.getElementById(ID_CAL);
+    if (boite) boite.remove();
+  }
+
+  function _ouvrirCalibrage(cal) {
+    _finCalibrage();
+    _cal = cal;
+    const boite = document.createElement("div");
+    boite.id = ID_CAL;
+    boite.className = "kta-podo-diag";
+    boite.setAttribute("role", "region");
+    boite.setAttribute("aria-label", t("podo.cal.titre"));
+    boite.addEventListener("click", _calClic);
+    _pile().appendChild(boite);
+    _calRendre();
+    _minuterieCal = setInterval(_calRafraichir, 500);
+  }
+
+  // « Marche 20 pas » : échantillons gardés en mémoire le temps du geste.
+  function _calMouvement(event) {
+    const c = _cal;
+    if (!c || c.type !== "pas" || c.etape !== "marche") return;
+    const acc = event.accelerationIncludingGravity;
+    if (!acc || acc.x === null || acc.x === undefined) return;
+    const ts = Number.isFinite(event.timeStamp) ? event.timeStamp : performance.now();
+    if (c.t0 === null) c.t0 = ts;
+    if (ts - c.t0 > DUREE_MAX_PAS_MS) { _calFiniDeMarcher(); return; }
+    c.ech.push({ t: ts, ax: acc.x || 0, ay: acc.y || 0, az: acc.z || 0 });
+    c.vus += c.det.echantillon(ts, acc.x || 0, acc.y || 0, acc.z || 0, ts);
+  }
+
+  function _calDemarrerPas() {
+    const perm = (typeof window.requestPermission === "function") ? window.requestPermission() : Promise.resolve(true);
+    Promise.resolve(perm).then(function (ok) {
+      if (!_cal || _cal.type !== "pas") return;
+      if (ok === false) { _toast(t("podo.diag.capteursRefuses"), "warn"); return; }
+      const d = _nouveauDetecteur();
+      _cal.etape = "marche"; _cal.ech = []; _cal.t0 = null; _cal.vus = 0; _cal.det = d.det;
+      window.addEventListener("devicemotion", _calMouvement);
+      _calRendre();
+    });
+  }
+
+  function _calFiniDeMarcher() {
+    if (!_cal || _cal.type !== "pas" || _cal.etape !== "marche") return;
+    window.removeEventListener("devicemotion", _calMouvement);
+    _cal.etape = "saisie";
+    _calRendre();
+  }
+
+  function _calResultatPas() {
+    const c = _cal, K = window.KtaPodometre, conf = window.APP_CONFIG || {};
+    const champ = document.getElementById("kta-podo-cal-pas");
+    const reels = champ ? parseInt(champ.value, 10) : NaN;
+    if (!(reels >= K.CALIBRAGE.pasMin) || reels > K.CALIBRAGE.pasMax) {
+      _toast(t("podo.cal.pasBornes", { min: K.CALIBRAGE.pasMin, max: K.CALIBRAGE.pasMax }), "warn");
+      return;
+    }
+    c.reels = reels;
+    c.resultat = K.conseillerCrans(c.ech, reels, { pics: conf.podoNouveau === true, seuil: conf.stepThreshold,
+                                                   delaiMs: conf.stepCooldown });
+    c.ech = [];   // la marche enregistrée ne sert plus
+    c.etape = "resultat";
+    _calRendre();
+  }
+
+  // Le conseil change-t-il quelque chose au réglage en service ?
+  function _conseilChange(r) {
+    const conf = window.APP_CONFIG || {};
+    return !!r.conseil && (r.conseil.seuil !== conf.stepThreshold || r.conseil.delaiMs !== conf.stepCooldown);
+  }
+
+  function _calAppliquerPas() {
+    const r = _cal && _cal.resultat;
+    if (!r || !r.conseil) return;
+    if (_conseilChange(r)) {
+      window.setGlobalPodometre({ stepThreshold: r.conseil.seuil, stepCooldown: r.conseil.delaiMs });
+      _toast(t("podo.cal.applique", { cran: _libelleCran(r.conseil.sens, r.conseil.allure) }), "success");
+    }
+    if (r.fiable && r.cadence > 0 && typeof window.setGlobalPodoCadenceRef === "function") {
+      window.setGlobalPodoCadenceRef(r.cadence);
+    }
+    _finCalibrage();
+  }
+
+  // « D'un point à un autre » : chaque « Je suis ici » passe ici.
+  function _calSurRecalage(ev) {
+    const c = _cal, d = ev.detail || {};
+    if (!c || c.type !== "longueur" || c.etape === "resultat" || c.etape === "calcul") return;
+    if (d.source !== "point" || d.teleport) { c.etape = "depart"; c.note = "perdu"; _calRendre(); return; }
+    const tr = d.troncon;
+    if (c.etape === "depart" || !tr) { c.etape = "marche"; c.note = null; _calRendre(); return; }
+    const K = window.KtaPodometre;
+    if (!tr.propre) { c.etape = "marche"; c.note = "motif." + tr.motif; _calRendre(); return; }
+    c.etape = "calcul";
+    _calRendre();
+    // Hors du geste : le recalage lance déjà la replanification de l'itinéraire.
+    setTimeout(function () {
+      if (_cal !== c) return;
+      const dist = _distance(tr.de, tr.a);
+      const mesure = K.mesurerLongueur(dist.m, tr.pas, K.CALIBRAGE);
+      c.mesure = { distanceM: dist.m, src: dist.src, pas: tr.pas, m: mesure.m, ok: mesure.ok, raison: mesure.raison };
+      if (mesure.ok) c.etape = "resultat";
+      else { c.etape = "marche"; c.note = "refus." + mesure.raison; }
+      _calRendre();
+    }, 60);
+  }
+
+  function _calAppliquerLongueur() {
+    const m = _cal && _cal.mesure;
+    if (!m || !m.ok) return;
+    const L = Math.round(m.m * 100) / 100;
+    if (window.setGlobalPodometre({ stepLength: L })) _toast(t("podo.cal.longueurAppliquee", { l: _metres(L) }), "success");
+    _finCalibrage();
+  }
+
+  function _bouton(action, cle, classe, icone) {
+    return '<button type="button" class="kta-btn ' + classe + ' kta-btn-small" data-podo-cal="' + action + '">' +
+      (icone ? window.ktaIcone(icone) + " " : "") + window.ktaEsc(t(cle)) + "</button>";
+  }
+  function _para(texte) { return '<p class="kta-podo-texte">' + window.ktaEsc(texte) + "</p>"; }
+
+  function _calRendre() {
+    const boite = document.getElementById(ID_CAL), c = _cal;
+    if (!boite || !c) return;
+    const conf = window.APP_CONFIG || {};
+    let corps = "", boutons = "";
+    if (c.type === "pas") {
+      if (c.etape === "pret") {
+        corps = _para(t("podo.cal.pas.consigne"));
+        boutons = _bouton("annuler", "podo.cal.annuler", "kta-btn-ghost") +
+                  _bouton("demarrer", "podo.cal.pas.demarrer", "kta-btn-primary", "play");
+      } else if (c.etape === "marche") {
+        corps = _para(t("podo.cal.pas.marche")) + '<div class="kta-podo-etat" id="kta-podo-cal-etat"></div>';
+        boutons = _bouton("annuler", "podo.cal.annuler", "kta-btn-ghost") +
+                  _bouton("fini", "podo.cal.pas.fini", "kta-btn-primary", "check");
+      } else if (c.etape === "saisie") {
+        corps = '<label class="kta-podo-ligne"><span>' + window.ktaEsc(t("podo.cal.pas.combien")) + "</span>" +
+          '<input id="kta-podo-cal-pas" class="kta-cfg-input" type="number" inputmode="numeric" min="10" max="300"' +
+          ' value="20"></label>';
+        boutons = _bouton("annuler", "podo.cal.annuler", "kta-btn-ghost") +
+                  _bouton("resultat", "podo.cal.pas.voir", "kta-btn-primary");
+      } else {
+        const r = c.resultat;
+        corps = _para(t("podo.cal.pas.actuel", { n: r.actuel, reels: c.reels }));
+        if (!r.conseil) {
+          corps += _para(t("podo.cal.pas.illisible"));
+          boutons = _bouton("annuler", "podo.cal.fermer", "kta-btn-primary");
+        } else if (!_conseilChange(r)) {
+          corps += _para(t(r.fiable ? "podo.cal.pas.juste" : "podo.cal.pas.aucun", { n: r.conseil.n, reels: c.reels }));
+          boutons = _bouton("appliquer-pas", "podo.cal.fermer", "kta-btn-primary");
+        } else {
+          corps += _para(t(r.fiable ? "podo.cal.pas.conseil" : "podo.cal.pas.conseilFaible",
+            { cran: _libelleCran(r.conseil.sens, r.conseil.allure), n: r.conseil.n, reels: c.reels }));
+          boutons = _bouton("annuler", "podo.cal.garder", "kta-btn-ghost") +
+                    _bouton("appliquer-pas", "podo.cal.appliquer", "kta-btn-primary", "check");
+        }
+      }
+    } else {
+      const K = window.KtaPodometre.CALIBRAGE;
+      if (c.etape === "depart") {
+        corps = (c.note === "perdu" ? _para(t("podo.cal.lg.perdu")) : "") +
+          _para(t("podo.cal.lg.consigne", { m: K.distanceMinM, pas: K.pasMinLongueur })) +
+          '<div class="kta-podo-etat" id="kta-podo-cal-etat"></div>';
+        boutons = _bouton("annuler", "podo.cal.annuler", "kta-btn-ghost");
+      } else if (c.etape === "marche") {
+        corps = (c.note ? _para(t("podo.cal.lg." + c.note, c.mesure ? { m: Math.round(c.mesure.distanceM),
+            pas: c.mesure.pas, min: K.distanceMinM, pasMin: K.pasMinLongueur, l: _metres(c.mesure.m) } : {})) : "") +
+          _para(t("podo.cal.lg.marche")) + '<div class="kta-podo-etat" id="kta-podo-cal-etat"></div>';
+        boutons = _bouton("annuler", "podo.cal.annuler", "kta-btn-ghost");
+      } else if (c.etape === "calcul") {
+        corps = _para(t("podo.cal.lg.calcul"));
+      } else {
+        const m = c.mesure;
+        corps = _para(t(m.src === "reseau" ? "podo.cal.lg.resultat" : "podo.cal.lg.resultatVol",
+          { m: Math.round(m.distanceM), pas: m.pas, l: _metres(m.m), actuel: _metres(conf.stepLength) }));
+        boutons = _bouton("annuler", "podo.cal.garder", "kta-btn-ghost") +
+                  _bouton("appliquer-longueur", "podo.cal.appliquer", "kta-btn-primary", "check");
+      }
+    }
+    boite.innerHTML =
+      '<div class="kta-podo-tete"><span>' + window.ktaIcone("footprints") + " " +
+        window.ktaEsc(t(c.type === "pas" ? "podo.cal.pas.titre" : "podo.cal.lg.titre")) +
+        '</span><button type="button" class="kta-podo-fermer" data-podo-cal="annuler" aria-label="' +
+        window.ktaEsc(t("podo.cal.annuler")) + '">' + window.ktaIcone("x") + "</button></div>" +
+      corps + (boutons ? '<div class="kta-podo-ligne">' + boutons + "</div>" : "");
+    _calRafraichir();
+  }
+
+  function _calRafraichir() {
+    const etat = document.getElementById("kta-podo-cal-etat"), c = _cal;
+    if (!etat || !c) return;
+    if (c.type === "pas") { etat.textContent = t("podo.cal.pas.comptes", { n: c.vus || 0 }); return; }
+    const suivi = typeof window.getTrackingActif === "function" && window.getTrackingActif();
+    if (!suivi) { etat.textContent = t("podo.cal.lg.suiviArrete"); return; }
+    etat.textContent = c.etape === "marche"
+      ? t("podo.cal.pas.comptes", { n: typeof window.getStepCount === "function" ? window.getStepCount() : 0 })
+      : t("podo.cal.lg.suiviActif");
+  }
+
+  function _calClic(ev) {
+    const b = ev.target.closest("[data-podo-cal]");
+    if (!b) return;
+    const quoi = b.getAttribute("data-podo-cal");
+    if (quoi === "annuler") _finCalibrage();
+    else if (quoi === "demarrer") _calDemarrerPas();
+    else if (quoi === "fini") _calFiniDeMarcher();
+    else if (quoi === "resultat") _calResultatPas();
+    else if (quoi === "appliquer-pas") _calAppliquerPas();
+    else if (quoi === "appliquer-longueur") _calAppliquerLongueur();
+  }
+
+  window.addEventListener("kta:trackerRecalage", _calSurRecalage);
+  // Plan quitté : un calibrage en cours n'a plus de sens (autre échelle, autres points).
+  window.addEventListener("mktm:plan-ferme", function () { _finCalibrage(); });
+
   window.KtaPodoAssistant = {
     ouvrirDiagnostic: ouvrirDiagnostic,
     fermerDiagnostic: fermerDiagnostic,
+    calibrerPas: function () { _ouvrirCalibrage({ type: "pas", etape: "pret", ech: [], vus: 0 }); },
+    calibrerLongueur: function () { _ouvrirCalibrage({ type: "longueur", etape: "depart", note: null }); },
+    annulerCalibrage: _finCalibrage,
+    // État du calibrage en cours (checkup) : null au repos.
+    calibrage: function () {
+      return _cal ? { type: _cal.type, etape: _cal.etape, note: _cal.note || null, vus: _cal.vus || 0,
+                      resultat: _cal.resultat || null, mesure: _cal.mesure || null } : null;
+    },
     // État de l'enregistrement en cours (checkup) : null au repos.
     enregistrement: function () {
       return _enr ? { etat: _enr.etat, echantillons: _enr.ech.length, pas: _enr.pasApp.length,

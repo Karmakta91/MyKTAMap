@@ -952,7 +952,11 @@ const PODO_CLES = ["stepLength", "stepThreshold", "stepCooldown"];
 // à l'usine. Écrivain : setGlobalPodoOption ; lecteur : _appliquerPodometreGlobal.
 //   podoNouveau : comptage par pics (js/ktaPodometre.js > creer) à la place du comptage à seuil fixe.
 //   podoLongGalerie : avec la navigation intelligente, le pas avance de toute sa longueur le long du tracé.
-const PODO_OPTIONS = Object.freeze({ podoNouveau: false, podoLongGalerie: false });
+//   podoCadence : la longueur du pas suit la cadence (KtaPodometre.longueurSelonCadence).
+const PODO_OPTIONS = Object.freeze({ podoNouveau: false, podoLongGalerie: false, podoCadence: false });
+// Cadence de marche de référence (pas par seconde), mesurée par le calibrage « marche 20 pas » ; sert à
+// `podoCadence`. Globale, bornée ; absente = PODO_CADENCE_REF.usine.
+const PODO_CADENCE_REF = Object.freeze({ usine: 1.8, min: 0.5, max: 3.5 });
 function _appliquerPodometreGlobal(cible, saved) {
   PODO_CLES.forEach(function (k) {
     const v = Number(saved && saved[k]);
@@ -962,6 +966,19 @@ function _appliquerPodometreGlobal(cible, saved) {
   Object.keys(PODO_OPTIONS).forEach(function (k) {
     cible[k] = (saved && typeof saved[k] === "boolean") ? saved[k] : PODO_OPTIONS[k];
   });
+  const ref = Number(saved && saved.podoCadenceRef);
+  cible.podoCadenceRef = (ref >= PODO_CADENCE_REF.min && ref <= PODO_CADENCE_REF.max) ? ref : PODO_CADENCE_REF.usine;
+}
+// `valeur` : pas par seconde dans les bornes, ou null pour revenir à l'usine.
+function setGlobalPodoCadenceRef(valeur) {
+  const v = Number(valeur);
+  if (valeur !== null && !(v >= PODO_CADENCE_REF.min && v <= PODO_CADENCE_REF.max)) return false;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { saved = {}; }
+  if (valeur === null) delete saved.podoCadenceRef; else saved.podoCadenceRef = Math.round(v * 100) / 100;
+  if (window.APP_CONFIG) window.APP_CONFIG.podoCadenceRef = valeur === null ? PODO_CADENCE_REF.usine : saved.podoCadenceRef;
+  try { localStorage.setItem("app_user_prefs", JSON.stringify(saved)); } catch (e) {}
+  return true;
 }
 // `valeur` : booléen, ou null pour revenir à l'usine (clé retirée des préférences).
 function setGlobalPodoOption(cle, valeur) {
@@ -1054,6 +1071,7 @@ window.setPlanTracking         = setPlanTracking;
 window.appliquerTrackingPerPlan = appliquerTrackingPerPlan;
 window.setGlobalPodometre      = setGlobalPodometre;
 window.setGlobalPodoOption     = setGlobalPodoOption;
+window.setGlobalPodoCadenceRef = setGlobalPodoCadenceRef;
 window.KTA_PODO_OPTIONS        = PODO_OPTIONS;
 
 // 🩸 Même contrainte pour la nav intelligente : une fois l'id du plan connu.

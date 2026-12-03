@@ -1029,7 +1029,8 @@ function _bindReglagesImmediats() {
   });
   // Options du comptage des pas : globales, appliquées au pas suivant.
   [["cfg_podoNouveau", "podoNouveau", "config.steps.nouveau"],
-   ["cfg_podoLongGalerie", "podoLongGalerie", "config.steps.galerie"]].forEach(function (p) {
+   ["cfg_podoLongGalerie", "podoLongGalerie", "config.steps.galerie"],
+   ["cfg_podoCadence", "podoCadence", "config.steps.cadence"]].forEach(function (p) {
     on(p[0], function (el) {
       if (typeof window.setGlobalPodoOption === "function") window.setGlobalPodoOption(p[1], !!el.checked);
       _cfgToast(window.I18n.t(el.checked ? p[2] + "On" : p[2] + "Off"), "success");
@@ -1044,6 +1045,14 @@ function _bindReglagesImmediats() {
       const r = _cfgValider(p[0], el.value); _cfgMarquerChamp(el, r.ok, r); if (!r.ok) return;
       const patch = {}; patch[p[1]] = r.v;
       if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, patch);
+    });
+  });
+  // Calibrage guidé : la fenêtre se ferme, le panneau reste au-dessus de la carte.
+  [["cfg_podo_calib_pas", "calibrerPas"], ["cfg_podo_calib_longueur", "calibrerLongueur"]].forEach(function (p) {
+    const b = document.getElementById(p[0]);
+    if (b) b.addEventListener("click", function () {
+      _cfgFermer();
+      if (window.KtaPodoAssistant) window.KtaPodoAssistant[p[1]]();
     });
   });
   // Diagnostic des pas (mode debug) : la fenêtre se ferme, le panneau reste au-dessus de la carte.
@@ -1275,6 +1284,10 @@ function afficherConfig() {
             </select>
           </div>
           <div class="kta-cfg-aide-ligne">${window.I18n.t("config.steps.cransAide")}</div>
+          <div class="kta-kmz-pt-actions" style="margin-top:8px;">
+            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_calib_pas" type="button">${window.ktaIcone("footprints")} ${window.I18n.t("config.steps.calibPas")}</button>
+            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_calib_longueur" type="button">${window.ktaIcone("ruler")} ${window.I18n.t("config.steps.calibLongueur")}</button>
+          </div>
           <div class="kta-cfg-sous-titre">${window.ktaIcone("sparkles")} ${window.I18n.t("config.steps.essaiTitre")}</div>
           <label class="kta-perf-ultra-row" style="margin-top:0;">
             <input type="checkbox" id="cfg_podoNouveau" ${c.podoNouveau === true ? "checked" : ""}>
@@ -1288,6 +1301,13 @@ function afficherConfig() {
             <span class="kta-perf-ultra-text">
               <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.galerie")}</span>
               <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.galerieAide")}</span>
+            </span>
+          </label>
+          <label class="kta-perf-ultra-row">
+            <input type="checkbox" id="cfg_podoCadence" ${c.podoCadence === true ? "checked" : ""}>
+            <span class="kta-perf-ultra-text">
+              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.cadence")}</span>
+              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.cadenceAide")}</span>
             </span>
           </label>
           ${c.debugMode === true ? `<div class="kta-kmz-pt-actions" style="margin-top:8px;">

@@ -19,8 +19,11 @@
 //   4. les crans nommés : valeurs, rattachement d'un réglage enregistré, « Personnalisé » au-delà de la tolérance ;
 //   5. avancer le long de la galerie : pas entier jusqu'à 60° d'écart entre le cap et le tracé (une projection en
 //      perd 13 % à 30°), les deux sens, reste du pas dans le cap passé le bout, rien au-delà de 60° ;
-//   6. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
-//   7. le format des traces de capteurs se relit.
+//   6. calibrage : une marche de 20 pas rejouée à chaque cran donne le plus petit changement qui compte juste (ou
+//      dit qu'aucun ne le fait), la cadence de la marche ; mètres par pas d'un trajet connu, refusés s'il est trop
+//      court ou invraisemblable ; longueur du pas selon la cadence, bornée ;
+//   7. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
+//   8. le format des traces de capteurs se relit.
 // Traces RÉELLES (hors Git) : node scripts/check-podometre.js <dossier>  rejoue chaque fichier .json du dossier
 //   (format de l'enregistreur, docs/ETUDE_PRECISION_TRACKER_SEANCE.md) et compare les pas comptés à `pasReels`. Dossier
 //   conseillé : ~/kta-traces-podometre/ (jamais dans un dépôt).
@@ -384,6 +387,60 @@ function galerie() {
     P.pasLeLongDe({ x: 0, y: 0 }, a, a, 90, 10) === null && pas({ x: 0, y: 0 }, NaN) === null && pas({ x: 0, y: 0 }, 90, 0) === null);
 }
 
+// Marche de `n` pas entre deux arrêts de 2 s (le geste « marche 20 pas »).
+function marcheDe(n, f, A, h) {
+  return decaler(fabriquer({ graine: 71, phases: [{ duree: 2 }, { duree: n / f, f: f, A: A, h: h }, { duree: 2 }] }).ech);
+}
+
+function calibrage() {
+  const conseil = function (f, A, h, pics, seuil, delai) {
+    return P.conseillerCrans(marcheDe(20, f, A, h), 20, { pics: pics, seuil: seuil || 13, delaiMs: delai || 400 });
+  };
+  const n1 = conseil(1.8, 3.5, 0.35, false);
+  t("calibrage, seuil fixe, marche normale : " + n1.actuel + " pas comptés pour 20 → conseille « tres » (le cran le plus proche qui compte juste)",
+    n1.actuel < 20 && n1.conseil.sens === "tres" && n1.conseil.allure === "normale" && n1.conseil.n === 20 && n1.fiable, n1.conseil);
+  const n2 = conseil(1.7, 2.4, 0.35, false);
+  t("calibrage, seuil fixe, téléphone en main : 0 compté → conseille « ultra »", n2.actuel === 0 && n2.conseil.sens === "ultra" && n2.fiable, n2.conseil);
+  const n3 = conseil(1.8, 3.5, 0.35, true);
+  t("calibrage, pics, marche normale : le réglage en service compte juste, il est gardé",
+    n3.actuel === 20 && n3.conseil.sens === "sensible" && n3.conseil.seuil === 13 && n3.conseil.delaiMs === 400 && n3.fiable, n3.conseil);
+  const n4 = conseil(1.0, 1.2, 0.5, true);
+  t("calibrage, pics, marche très douce : 0 compté → conseille « tres »", n4.actuel === 0 && n4.conseil.sens === "tres" && n4.conseil.n === 20, n4.conseil);
+  const n5 = conseil(1.0, 1.2, 0.5, false);
+  t("calibrage, seuil fixe, marche très douce : aucun cran ne compte juste, c'est dit (au mieux " + n5.conseil.n + " pour 20)",
+    n5.fiable === false && n5.conseil.n < 18, n5.conseil);
+  const n6 = conseil(1.8, 3.5, 0.35, false, 16, 400);
+  t("calibrage depuis « pas du tout sensible » : remonte au premier cran qui compte juste",
+    n6.actuel === 0 && n6.conseil.n === 20 && n6.conseil.sens === "tres", n6.conseil);
+  t("calibrage : cadence de la marche mesurée (1,8 et 1,0 pas/s : " + n3.cadence.toFixed(2) + " et " + n4.cadence.toFixed(2) + ")",
+    Math.abs(n3.cadence - 1.8) < 0.1 && Math.abs(n4.cadence - 1.0) < 0.1 && Math.abs(n1.cadence - 1.8) < 0.1);
+  t("calibrage : la grille donne le compte de chaque cran essayé", n3.grille.length >= 5 &&
+    n3.grille.every(function (g) { return typeof g.sens === "string" && Number.isInteger(g.n); }));
+  t("calibrage : nombre de pas hors bornes ou marche vide → pas de conseil",
+    P.conseillerCrans(marcheDe(20, 1.8, 3.5), 5, {}).conseil === null && P.conseillerCrans([], 20, {}).conseil === null &&
+    P.conseillerCrans(marcheDe(20, 1.8, 3.5), 301, {}).conseil === null);
+
+  const L = P.mesurerLongueur(82, 131);
+  t("taille du pas : 82 m pour 131 pas = " + L.m.toFixed(3) + " m par pas", L.ok && Math.abs(L.m - 0.626) < 0.001 && L.raison === null);
+  t("taille du pas : moins de 60 pas, moins de 50 m → refusé, avec la raison",
+    P.mesurerLongueur(82, 59).raison === "pas" && P.mesurerLongueur(49, 80).raison === "distance" &&
+    P.mesurerLongueur(82, 59).ok === false);
+  t("taille du pas : résultat hors de 0,35 à 1,1 m → invraisemblable (échelle du plan ou points à revoir)",
+    P.mesurerLongueur(200, 100).raison === "invraisemblable" && P.mesurerLongueur(60, 200).raison === "invraisemblable" &&
+    P.mesurerLongueur(110, 100).ok === true && P.mesurerLongueur(60, 171).ok === true);
+  t("taille du pas : valeurs illisibles → refusé", P.mesurerLongueur(NaN, 100).ok === false && P.mesurerLongueur(80, 0).ok === false);
+
+  const C = P.CADENCE, lc = P.longueurSelonCadence;
+  t("longueur selon la cadence : à la cadence de référence, la taille réglée", lc(0.7, 1.8, 1.8) === 0.7);
+  t("longueur selon la cadence : plus vite = plus long, plus lent = plus court (2,1 pas/s : " + lc(0.7, 2.1, 1.8).toFixed(3) +
+    " m, 1,2 pas/s : " + lc(0.7, 1.2, 1.8).toFixed(3) + " m)",
+    Math.abs(lc(0.7, 2.1, 1.8) - 0.7 * (1 + 0.35 * 0.3 / 1.8)) < 1e-9 && lc(0.7, 1.2, 1.8) < 0.7 && lc(0.7, 1.2, 1.8) > 0.6);
+  t("longueur selon la cadence : bornée (× " + C.min + " à × " + C.max + ")",
+    Math.abs(lc(0.7, 30, 1.8) - 0.7 * C.max) < 1e-9 && lc(0.7, 0.01, 1.8) >= 0.7 * C.min);
+  t("longueur selon la cadence : cadence inconnue → taille réglée ; référence illisible → 1,8",
+    lc(0.7, 0, 1.8) === 0.7 && lc(0.7, 1.8, NaN) === 0.7 && lc(0.7, 1.8, 99) === 0.7);
+}
+
 function diagnostic() {
   const s = fabriquer(CAS[0]), ech = decaler(s.ech);
   const d = P.creerAncien({ seuil: 11, delaiMs: 400 });
@@ -472,6 +529,7 @@ if (require.main === module) {
   comportementPics();
   crans();
   galerie();
+  calibrage();
   diagnostic();
   traces();
   if (echecs) { console.error("\n❌ [check-podometre] " + echecs + " contrôle(s) en échec."); process.exit(1); }
