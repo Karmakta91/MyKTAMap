@@ -11525,16 +11525,27 @@
     // ⭐ comme 🔍 (un favori s'ouvre comme un résultat) ; ↶ avec la colonne d'outils (vue d'édition).
     const f = e.boutonFavoris, h = e.boutonHistorique;
     const cacheF = !window.Favoris || cache, cacheH = !window.HistoryManager || !_dessinPermis();
-    const change = (f && f.hidden !== cacheF) || (h && h.hidden !== cacheH);
+    // 🧭 à hauteur d'yeux seulement (en vue d'édition : celui de la colonne d'outils), sous la même permission
+    // qu'elle. ⚠️ contrat : jamais caché par une urgence, son menu porte le guidage. Nom et état lus sur le bouton de
+    // la carte, jamais recalculés.
+    const t = e.boutonTrackerHaut;
+    const trk = window._groupes && window._groupes.tracker && window._groupes.tracker.btnPrincipal;
+    const cacheT = !trk || e.vue === "plongee" || !_permisGreffe("fiches");
+    if (t && trk) {
+      if (t.title !== trk.title) { t.title = trk.title; t.setAttribute("aria-label", trk.title); }
+      t.classList.toggle("kta-group-mode-actif", trk.classList.contains("kta-group-mode-actif"));
+    }
+    const change = (f && f.hidden !== cacheF) || (h && h.hidden !== cacheH) || (t && t.hidden !== cacheT);
     if (f && f.hidden !== cacheF) f.hidden = cacheF;
     if (h && h.hidden !== cacheH) h.hidden = cacheH;
+    if (t && t.hidden !== cacheT) t.hidden = cacheT;
     if (change) _majRangeeSerree();
     if (e.menuHaut && e.menuHaut.bouton.hidden) _fermerMenuHaut();
   }
 
   // (décision produit) La rangée du haut tient sur une ligne. Au téléphone en vue d'édition (↶ en plus), elle touchait
   // la pastille suivi / libre : l'écart entre ses boutons passe alors à 2 px (kta-v3d-haut-serre), seulement si elle
-  // ne tient pas. Encore trop large (↶, ⭐ et « Survoler » ensemble) : ses boutons rétrécissent juste assez pour
+  // ne tient pas. Encore trop large (↶ et ⭐ ensemble) : ses boutons rétrécissent juste assez pour
   // tenir à droite de la pastille, jamais sous RANGEE_MIN px. Mesuré quand un bouton apparaît ou disparaît, et au
   // redimensionnement.
   const RANGEE_MIN = 30;
@@ -12780,11 +12791,11 @@
     return !!S && S.disponible(_itineraire()) && !e.greffe;
   }
 
-  // ⚠️ contrat (décision produit) : l'icône « Survoler » est toujours dans la rangée du haut, GRISÉE sans itinéraire
-  // calculé (la toucher dit pourquoi) ; cachée seulement sous une greffe (un jeu) et pour un guidage d'urgence.
+  // ⚠️ contrat (décision produit) : la tuile « Survoler » du menu Tracker ouvert sur la vue est toujours là, GRISÉE
+  // sans itinéraire calculé (la raison sous son nom) ; cachée seulement sous une greffe (un jeu) et en urgence.
   function _survolPropose() {
     const e = _e, r = _itineraire();
-    return !!window.ItiSurvol && !e.greffe && !(r && r.urgence);
+    return !!window.ItiSurvol && !e.greffe && !(r && r.urgence) && !_urgenceEnCours();
   }
 
   // Trajet préparé (itiSurvol.js > preparer) avec les POI danger montrés par les filtres de la vue.
@@ -13102,29 +13113,16 @@
     return true;
   }
 
-  // Icône « Survoler » de la rangée du haut (_e.boutonSurvol : cachée sans itinéraire et sous une greffe ; enfoncée
-  // pendant le survol, où elle l'arrête ; son aide dit le survol de la vue où l'on est) et barre du survol en bas à
-  // droite (_e.barreSurvol : pause ou reprise, ×1 ×2 ×4 ×8, ■, pendant le survol seulement). Barre refaite quand son
-  // état change ; le focus clavier y reste.
+  // Barre du survol en bas à droite (_e.barreSurvol : pause ou reprise, ×1 ×2 ×4 ×8, ■, pendant le survol
+  // seulement ; le lancement est la tuile « Survoler » du menu Tracker). Barre refaite quand son état change ; le
+  // focus clavier y reste.
   function _majBarreSurvol() {
     const e = _e, b = e.barreSurvol;
     if (!b) return;
-    const sv = e.survol, dispo = !!sv || _survolDispo(), haut = sv ? sv.haut : e.vue === "plongee";
-    const montre = !!sv || _survolPropose();
-    // Icône de la rangée du haut : grisée sans itinéraire survolable, enfoncée pendant le survol (elle l'arrête).
-    const h = e.boutonSurvol, sigHaut = [montre ? 1 : 0, dispo ? 1 : 0, sv ? 1 : 0, haut ? 1 : 0].join("|");
-    if (h && sigHaut !== e.boutonSurvolSig) {
-      e.boutonSurvolSig = sigHaut;
-      h.hidden = !montre;
-      h.classList.toggle("kta-v3d-inactif", !dispo);
-      if (dispo) h.removeAttribute("aria-disabled"); else h.setAttribute("aria-disabled", "true");
-      h.setAttribute("aria-pressed", sv ? "true" : "false");
-      h.title = !dispo ? _t("survol2d.sansItineraire")
-        : _t("vue3d.survol." + (sv ? "arreter" : "lancerAide") + (haut ? "Edition" : ""));
-    }
-    // Rangée remesurée quand le nombre de ses boutons change : l'icône montrée ou cachée ici, et ❓, posé après
-    // coup par interfaceDocs.js.
-    const nb = h ? Array.prototype.filter.call(h.parentNode.children, function (x) { return !x.hidden; }).length : 0;
+    const sv = e.survol, haut = sv ? sv.haut : e.vue === "plongee";
+    // Rangée du haut remesurée quand le nombre de ses boutons change : ❓ y est posé après coup par interfaceDocs.js.
+    const r = e.boutonReglages;
+    const nb = r ? Array.prototype.filter.call(r.parentNode.children, function (x) { return !x.hidden; }).length : 0;
     if (nb !== e.rangeeNb) { e.rangeeNb = nb; _majRangeeSerree(); }
     const sig = !sv ? "" : ["vol", sv.pause ? 1 : 0, sv.fois, haut ? 1 : 0].join("|");
     if (sig === e.barreSurvolSig) return;
@@ -13155,14 +13153,19 @@
     if (cible) cible.focus();
   }
 
+  // Tuile « Survoler » du menu Tracker ouvert sur la vue (interface.js) : proposée ou non, et ce qui l'empêche (clé
+  // i18n, null si rien).
+  function _survolMontre() { return !!_e && (!!_e.survol || _survolPropose()); }
+  function _survolRaison() { return !_e || _e.survol || _survolDispo() ? null : "survol2d.sansItineraire"; }
+
   function _etapesSurvol(sv) { return window.ItiSurvol.etapes(sv, _e.sc); }
 
   function _etatSurvol() {
     const e = _e, sv = e.survol, b = e.barreSurvol;
-    const h = e.boutonSurvol, montre = !!h && !h.hidden, vu = montre && !h.classList.contains("kta-v3d-inactif");
+    // montre : la tuile du menu Tracker est proposée ; dispo : elle lancerait (ou arrêterait) un survol.
+    const montre = _survolMontre(), vu = montre && _survolRaison() === null;
     const haut = !!sv && sv.haut, mq = haut && sv.marqueur ? sv.marqueur : null;
-    return { dispo: vu, montre: montre, enfonce: vu && h.getAttribute("aria-pressed") === "true", actif: !!sv,
-      lances: e.survols || 0, fin: e.survolFin || null, titre: h ? h.title : "",
+    return { dispo: vu, montre: montre, actif: !!sv, lances: e.survols || 0, fin: e.survolFin || null,
       // Survol vu d'en haut : flèche (m dans la scène, cap du trajet, demi-longueur), son écart au centre de la vue.
       haut: haut, raisonPause: sv ? sv.raisonPause : null, ecartCentrePx: _ecartMarqueurSurvol(sv),
       marqueur: mq ? { x: +mq.position.x.toFixed(3), y: +mq.position.y.toFixed(3), z: +mq.position.z.toFixed(3),
@@ -13173,7 +13176,7 @@
       totalM: sv ? +(sv.total / e.sc).toFixed(2) : null, vitesse: sv ? +sv.v.toFixed(2) : 0,
       etape: sv && sv.etape ? sv.etape.type : null, danger: sv && sv.danger ? sv.danger.nom : null,
       sauts: sv ? sv.sauts.length : 0, etapes: sv ? _etapesSurvol(sv) : [], urgence: e.survolUrgence || null,
-      boutons: !sv ? (vu ? ["survol"] : []) : Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
+      boutons: !sv ? [] : Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
         return x.dataset.v3d + (x.dataset.fois || "") + (x.getAttribute("aria-pressed") === "true" ? "*" : "");
       }) };
   }
@@ -14502,11 +14505,12 @@
     e.boutonReglages = _bouton(haut, "kta-v3d-btn-reglages", "", _t("vue3d.reglages"), "reglages", "settings");
     e.boutonReglages.setAttribute("aria-expanded", "false");
     e.boutonReglages.setAttribute("aria-controls", "kta-v3d-reglages");
-    // Survol de l'itinéraire (décision produit) : petite icône entre 🔍 et ⚙️, montrée par _majBarreSurvol.
-    e.boutonSurvol = _bouton(haut, "kta-v3d-survol-haut", "", _t("vue3d.survol.lancerAide"), "survol", "clapperboard");
-    e.boutonSurvol.setAttribute("aria-label", _t("vue3d.survol.lancer"));
-    e.boutonSurvol.setAttribute("aria-pressed", "false");
-    e.boutonSurvol.hidden = true;
+    // 🧭 Menu Tracker de la carte à hauteur d'yeux (décision produit), entre 🔍 et ⚙️ : le même, complet
+    // (_ouvrirTracker) ; le survol de l'itinéraire se lance par sa tuile. En vue d'édition, c'est le 🧭 de la colonne
+    // d'outils. ⚠️ contrat : même icône et même nom que le bouton Tracker de la carte. Montré par _majRechercheHaut.
+    e.boutonTrackerHaut = _bouton(haut, "kta-v3d-tracker-haut", "", _t("ui.group.tracker"), "tracker", "navigation");
+    e.boutonTrackerHaut.setAttribute("aria-haspopup", "dialog");
+    e.boutonTrackerHaut.hidden = true;
     // 🔍 La recherche de la carte (allerA) à hauteur d'yeux, à gauche de ⚙️ (décision produit) ; en vue d'édition, celle
     // de la tête de la colonne d'outils (_monterOutils). Montrée par _majRechercheHaut.
     e.boutonRechercheHaut = _bouton(haut, "kta-v3d-recherche", "", _t("vue3d.recherche"), "recherche", "search");
@@ -15970,13 +15974,6 @@
       else if (a === "place") surPlace();
       else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
-      else if (a === "survol") {
-        ev.preventDefault();
-        // Grisée (aucun itinéraire) : la toucher dit pourquoi.
-        if (!_arreterSurvol("bouton")) {
-          if (_survolDispo()) lancerSurvol(); else _toast(_t("survol2d.sansItineraire"), "warn");
-        }
-      }
       else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
       else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
       else if (a === "survolArret") { ev.preventDefault(); _arreterSurvol("bouton"); }
@@ -16000,7 +15997,7 @@
         a === "ficheVoir" || a === "outil" || a === "planSol" || a === "recherche" || a === "place" ||
         a === "guidAction" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
-        a === "favori" || a === "survol" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
+        a === "favori" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
         a === "outilsPlier" || a === "tracker" || a === "capturer") return;
       // Au doigt, + / − et inclinaison attendent le click : un doigt de pincement posé dessus n'agit pas (_brancher,
       // geste de la scène).
@@ -17745,11 +17742,12 @@
     viser: viser,
     allerA: allerA,
     // Survol de l'itinéraire, à hauteur d'yeux ou vu d'en haut selon la vue : lancer() → true s'il part ;
-    // pause([oui]) ; vitesse(1 | 2 | 4 | 8) ; arreter() ; actif() ; propose() : vue ouverte et survol possible.
+    // pause([oui]) ; vitesse(1 | 2 | 4 | 8) ; arreter() ; actif() ; proposee() : vue ouverte, hors greffe et hors
+    // urgence ; raison() : clé i18n de ce qui empêche de lancer (aucun itinéraire calculé), null sinon.
     survol: { lancer: lancerSurvol, pause: function (oui) { return pauseSurvol(oui); }, vitesse: vitesseSurvol,
       arreter: function () { return _arreterSurvol("api"); },
       actif: function () { return !!(_e && _e.survol); },
-      propose: function () { return !!_e && (!!_e.survol || (_survolDispo() && !_urgenceEnCours())); } },
+      proposee: _survolMontre, raison: _survolRaison },
     // Niveau de la scène : undefined vue fermée, null plan à un niveau. Lu par 📏 et ⛏️ (groupe 📐) : la mesure
     // compte le niveau de la vue, pas forcément le niveau actif de la carte (passage 🪜, suivi).
     niveauVue: function () { return _e ? _e.niveau : undefined; },

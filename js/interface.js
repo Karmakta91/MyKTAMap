@@ -2530,28 +2530,31 @@ function initInterface() {
         // Survol de l'itinéraire. Sur la carte : itiSurvolCarte.js (plan sans échelle : tuile grisée, la raison sous
         // son nom et au toucher). ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas
         // (pas de `carte: true`) et lance le survol DE LA VUE (KtaVue3D.survol : vu d'en haut en Édition, à hauteur
-        // d'yeux sinon). Grisée sans itinéraire (raison dessous), cachée en urgence ; en cours, elle l'arrête.
+        // d'yeux sinon). Grisée sans itinéraire (raison dessous et au toucher), cachée en urgence ; en cours, elle
+        // l'arrête. À hauteur d'yeux, c'est le seul lancement du survol de la vue.
         icone: window.ktaIcone("clapperboard"),
         titre: window.I18n.t("ui.subaction.survol"),
         section: "outils",
         visible: function() {
           const V = _survolVue3D(), S = window.ItiSurvolCarte;
-          return V ? V.propose() : !!S && (S.actif() || S.proposee());
+          return V ? V.proposee() : !!S && (S.actif() || S.proposee());
         },
         etat: function() {
           const V = _survolVue3D(), S = window.ItiSurvolCarte;
-          if (V) return V.actif() ? "on" : "";
+          if (V) return V.actif() ? "on" : V.raison() ? "off" : "";
           return S.actif() ? "on" : S.raison() ? "off" : "";
         },
         aideAlerte: true,
         dynamicAide: function() {
-          const S = window.ItiSurvolCarte, r = _survolVue3D() || S.actif() ? null : S.raison();
+          const S = _survolVue3D() || window.ItiSurvolCarte, r = S.actif() ? null : S.raison();
           return r ? window.I18n.t(r) : "";
         },
         onClick: function() {
-          const S = _survolVue3D() || window.ItiSurvolCarte;
-          if (!S) return;
-          if (!S.arreter()) S.lancer();   // carte sans échelle : lancer() refuse et dit pourquoi
+          const V = _survolVue3D(), S = V || window.ItiSurvolCarte;
+          if (!S || S.arreter()) return;
+          // Carte : lancer() refuse et dit pourquoi ; vue 3D : la raison est dite ici.
+          const r = V ? V.raison() : null;
+          if (r) window.OOMGuard.showToast(window.I18n.t(r), "warn"); else S.lancer();
         }
       },
       {

@@ -53,10 +53,10 @@
 .kta-v3d-haut > .kta-v3d-urgence { order: 3; }
 .kta-v3d-haut > .kta-aide-ctx-btn { order: 4; }
 .kta-v3d-haut > .kta-v3d-btn-reglages { order: 5; }
-.kta-v3d-haut > .kta-v3d-survol-haut { order: 6; }
+.kta-v3d-haut > .kta-v3d-tracker-haut { order: 6; }
 .kta-v3d-haut > .kta-v3d-recherche { order: 7; }
-/* Survol en cours : l'icône reste, enfoncée (liseré doré, comme ⚙️ ouvert). */
-.kta-v3d-btn.kta-v3d-survol-haut[aria-pressed="true"] { border-color: var(--kta-accent); }
+/* Tracker en marche : liseré doré, comme ⚙️ ouvert (classe lue sur le bouton de la carte). */
+.kta-v3d-btn.kta-v3d-tracker-haut.kta-group-mode-actif { border-color: var(--kta-accent); }
 /* Rangée qui ne tient pas sur une ligne (vue3d.js > _majRangeeSerree) : écart de 2 px ; les zones de toucher de deux
    voisins se recouvrent alors de 4 px (décision produit : une ligne plutôt que deux). */
 .kta-v3d-haut.kta-v3d-haut-serre { gap: 2px; }
@@ -300,7 +300,7 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
 html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 .kta-vue3d:focus { outline: none; }
 /* 📍 tracker éteint : grisé sans opacité (texte-3, désaturé), toujours touchable pour dire pourquoi. */
-.kta-v3d-btn.kta-v3d-inactif { color: var(--kta-texte-3); filter: grayscale(1); }
+.kta-v3d-btn.kta-v3d-inactif { color: var(--kta-texte-3); filter: grayscale(1); cursor: default; }
 
 .kta-v3d-stats {
   position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px;
@@ -338,8 +338,6 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 }
 /* Borne atteinte : grisé sans opacité. */
 .kta-v3d-btn:disabled { color: var(--kta-texte-3); cursor: default; }
-/* Grisé mais touchable : le toucher dit pourquoi (icône Survoler sans itinéraire). */
-.kta-v3d-btn.kta-v3d-inactif { color: var(--kta-texte-3); cursor: default; }
 .kta-v3d-reglages .kta-v3d-btn[aria-pressed]:disabled::before { border-color: var(--kta-texte-3); background: transparent; }
 
 /* Rose des vents (icon/compass.svg, tournée par vue3d.js > _majBoussole) en bas à gauche, hors du pavé, sur la
@@ -430,7 +428,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 
 /* Commandes du survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, pendant le survol seulement —
    pause ou reprise, ×1 ×2 ×4 ×8 (la vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. Le
-   lancement est l'icône de la rangée du haut (.kta-v3d-survol-haut). En vue d'édition, ce coin est celui de la grille
+   lancement est la tuile « Survoler » du menu Tracker. En vue d'édition, ce coin est celui de la grille
    + − ▲ ▼ et de ⌖ : pendant le survol (.kta-v3d-en-survol), ils montent d'un rang au-dessus de la barre. */
 .kta-v3d-survol {
   position: absolute; right: 10px; bottom: max(14px, env(safe-area-inset-bottom));
