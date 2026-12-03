@@ -4,19 +4,25 @@
 // checkup-debouche.js — checkup (Playwright) : sol abaissé qui débouche sur le niveau du dessous
 // =====================================================================
 // Relevé FICTIF, scène semée en mémoire (rien lu ni écrit dans data/, calques du relevé mis de côté) : une galerie
-// au niveau 0, une galerie au niveau −1 qui passe dessous, une masse au sol de part négative à cheval sur les deux,
-// avec une pente posée. Puis :
+// au niveau 0, deux galeries au niveau −1 qui passent dessous, une masse au sol de part négative à cheval sur les
+// deux, avec une pente posée. Puis :
 // A. Donnée et carte : sans la case, rien ne change (ni débouché, ni marque, motif du sol abaissé) ; la case de la
 //    fiche pose `debouche` (⏪ l'annule), cachée pour une part positive ; motif en losanges distinct, flèche ↓ et
 //    étiquette du niveau atteint ; niveau de la zone masqué, celui du dessous affiché : contour pointillé seul.
+//    Cran négatif choisi SANS « Appliquer », puis case cochée : part et débouché écrits en un geste, fiche ouverte ;
+//    part illisible : refus dit dans la fiche, rien d'écrit. Rien de relevé au niveau du dessous sous le contour :
+//    avertissement « puits borgne » dans la fiche. Aucun niveau dessous, zone sur plusieurs niveaux : la case n'a
+//    aucun effet (ni fiche, ni carte, ni 3D).
 // B. Raccord et itinéraire : sans tracé jonction, aucun chemin entre les deux niveaux ; « Proposer un raccord » montre
 //    un aperçu, rien n'est écrit avant validation ; validé, l'itinéraire passe ; la fiche le dit.
-// C. Vérifier le plan : C13 (débouché sans raccord) avant, plus après ; C14 (niveaux entremêlés) seulement quand un
-//    écart est négatif.
-// D. Vue 3D, dans les trois rendus : descente à pied par la pente, scène passée au niveau du dessous à mi-profondeur
-//    sans saut de caméra, sortie dans la galerie du dessous, remontée à pied jusqu'au niveau de départ ; vu d'en bas,
-//    le plafond est ouvert sur le contour (rayons) et intact à côté ; vu d'en haut, le fond est le sol du dessous.
-//    Sans pente : chute, puis la scène passe au niveau du dessous.
+// C. Vérifier le plan : C13 (débouché sans raccord, ou puits borgne) avant, plus après ; C14 (niveaux entremêlés)
+//    seulement quand un écart est négatif.
+// D. Vue 3D, dans les trois rendus : descente à pied par la pente, scène passée au niveau du dessous sans saut de
+//    caméra, sortie dans la galerie du dessous, remontée à pied jusqu'au niveau de départ ; vu d'en bas, le plafond
+//    est ouvert sur le contour (rayons) et intact à côté ; vu d'en haut, le fond est le sol du dessous.
+//    Trou sans pente : chute jusqu'au sol du dessous, marche libre ensuite (jamais enfermé) ; au-dessus de la roche
+//    du dessous, fond borgne à la part réglée, d'où l'on ressort ; pilier du dessus dans le trou : roche jusqu'au sol
+//    du dessous, il arrête le pas en bas ; pilier du dessous sous le trou : monte au plafond du dessus.
 // E. Plancher : sans sols, la profondeur est la hauteur du niveau du dessous plus le plancher (2 m par défaut, la
 //    valeur d'avant) ; le plancher réglé change la roche traversée.
 // F. Niveaux entremêlés : aucune roche entre les deux, le débouché reste praticable.
@@ -79,18 +85,27 @@ function poserAides(page) {
       P: P, img: img,
       pause: function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); },
       rect: function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; },
-      // Scène : galerie du niveau 0 d'ouest en est jusqu'au bord de la zone, galerie du −1 du nord au sud sous son
-      // bout est ; zone de 14 × 4 m au niveau 0, pente posée sur son bord ouest, qui atteint le fond à x = 4.
-      semer: function (zone) {
+      // Scène : galerie du niveau 0 d'ouest en est jusqu'au bord de la zone ; au −1, une galerie du nord au sud sous
+      // son bout est et une d'ouest en est sous toute sa longueur (depuis x = `ouest`, −8 par défaut ; `est` : bout
+      // est de la galerie du niveau 0, −5 par défaut) ; zone de
+      // 14 × 4 m au niveau 0, pente posée sur son bord ouest, qui atteint le fond à x = 4. `dessous` (facultatif) :
+      // les tracés du −1 à la place.
+      semer: function (zone, opts) {
+        const o = opts || {};
         window.HistoryManager.reset();
-        window.setStructures([]); window.setEditorPoints([]);
-        window.setRoads([
-          { uid: "rd_db_0", type: "principal", level: 0, points: [P(-30, 0), P(-5, 0)] },
-          { uid: "rd_db_m1", type: "principal", level: -1, points: [P(6, -20), P(6, 20)] }
-        ]);
+        window.setStructures(o.structures || []); window.setEditorPoints([]);
+        window.setRoads([{ uid: "rd_db_0", type: "principal", level: 0,
+          points: [P(-30, 0), P(o.est === undefined ? -5 : o.est, 0)] }].concat(
+          o.dessous || [
+            { uid: "rd_db_m1", type: "principal", level: -1, points: [P(6, -20), P(6, 20)] },
+            { uid: "rd_db_m1b", type: "principal", level: -1,
+              points: [P(o.ouest === undefined ? -8 : o.ouest, 0), P(6, 0)] }
+          ]));
         window.setZones([Object.assign({ uid: "zn_db", type: "masse-sol", comble: -0.5, level: 0,
           points: window.__db.rect(-6, -2, 8, 2), rampes: [{ bord: 3, fin: P(4, 0) }] }, zone || {})]);
+        if (window.KtaGalerie && window.KtaGalerie.invalider) window.KtaGalerie.invalider();
       },
+      carre: function (cx, cz, r) { return window.__db.rect(cx - r, cz - r, cx + r, cz + r); },
       zone: function () { return window.getZones().find(function (z) { return z.uid === "zn_db"; }); },
       // Carte cadrée sur la scène (une fiche ouverte la déplace).
       cadrer: function () {
@@ -119,15 +134,23 @@ function poserAides(page) {
         }
         return { refus: refus, saut: +saut.toFixed(3) };
       },
+      // Avance par pas de `pas` m jusqu'à la première chute (n pas au plus), puis ne bouge plus. → pas faits.
+      jusquaChute: async function (pas, n) {
+        const K = window.KtaVue3D, avant = K.etat().masses.chutes;
+        let i = 0;
+        for (; i < n && K.etat().masses.chutes === avant; i++) { K.avancer(pas); await img(); }
+        return i;
+      },
       rayon: function (x, z, y0, dir) {
         const p = P(x, z), r = window.KtaVue3D.rayon(p.x, p.y, y0, dir);
-        return r && r.vu ? { y: r.vu.y, mat: r.vu.mat, famille: r.vu.famille, voisin: r.vu.voisin } : null;
+        return r && r.vu ? { y: r.vu.y, dist: r.vu.dist, mat: r.vu.mat, famille: r.vu.famille,
+          voisin: r.vu.voisin } : null;
       },
-      ouvrir3d: async function (rendu, x, z, cap) {
+      ouvrir3d: async function (rendu, x, z, cap, niveau) {
         const K = window.KtaVue3D;
         if (K.etat().ouvert !== false) await K.fermer();
         window.setPlanRenduVue3D(null, rendu);
-        window.ktaSetActiveLevel(0);
+        window.ktaSetActiveLevel(niveau || 0);
         const p = P(x, z);
         await K.ouvrir({ depart: { x: p.x, y: p.y, cap: cap }, distanceVue: 30 });
         await window.__db.pause(400);
@@ -370,6 +393,215 @@ function poserAides(page) {
       a5.dessous.surBord < a5.niveau.surBord * 0.6,
       "export image, niveau du dessous seul : contour pointillé de l'ouverture, ni fond ni flèche", a5);
 
+    // ── A bis. Le geste de la fiche : cran négatif choisi SANS « Appliquer », puis la case ──
+    await page.evaluate(async function () {
+      const D = window.__db;
+      D.semer({ comble: 0.5 });
+      D.cadrer();
+      await D.pause(400);
+    });
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche d'une masse au sol de part positive ouverte");
+    await page.waitForTimeout(400);
+    const POP = ".leaflet-popup-content ";
+    const g0 = await page.evaluate(function () {
+      return document.querySelector(".leaflet-popup-content .kta-note-popup-debouche").hidden;
+    });
+    await page.locator(POP + '.kta-note-popup-comble-crans input[value="-0.75"]').check();
+    const g1 = await page.evaluate(function () {
+      const z = window.__db.zone();
+      return { montre: !document.querySelector(".leaflet-popup-content .kta-note-popup-debouche").hidden,
+        part: z.comble, debouche: z.debouche };
+    });
+    await page.locator(POP + ".kta-note-popup-debouche-cb").click();
+    await page.waitForTimeout(700);
+    const g2 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, z = D.zone();
+      const racine = document.querySelector(".leaflet-popup-content");
+      const cb = racine && racine.querySelector(".kta-note-popup-debouche-cb");
+      const cran = racine && racine.querySelector('.kta-note-popup-comble-crans input[value="-0.75"]');
+      const r = { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'), coche: !!cb && cb.checked,
+        cran: !!cran && cran.checked, proposer: !!racine && !!racine.querySelector(".kta-note-popup-debouche-proposer"),
+        part: z.comble, champ: z.debouche, debouche: M.debouche(z) };
+      window.HistoryManager.undo();
+      await D.pause(300);
+      r.annule = D.zone().comble === 0.5 && D.zone().debouche === undefined;
+      window.HistoryManager.redo();
+      await D.pause(300);
+      r.refait = D.zone().comble === -0.75 && D.zone().debouche === true;
+      return r;
+    });
+    verifier(g0 === true && g1.montre && g1.part === 0.5 && g1.debouche === undefined,
+      "cran −¾ choisi sans « Appliquer » : la case paraît, rien n'est encore écrit", [g0, g1]);
+    verifier(g2.ouverte && g2.coche && g2.cran && g2.proposer && g2.part === -0.75 && g2.champ === true &&
+      g2.debouche && g2.debouche.dessous === -1,
+      "case cochée sans avoir appliqué : part −¾ et débouché écrits, fiche ouverte, case cochée, « Proposer un " +
+      "raccord » à portée", g2);
+    verifier(g2.annule && g2.refait, "un seul ⏪ rend la part d'avant et retire le débouché ; ⏩ remet les deux", g2);
+    // Part illisible : refus dit dans la fiche, qui reste ouverte ; rien d'écrit.
+    await page.evaluate(async function () {
+      const D = window.__db;
+      D.semer({ comble: -0.5 });
+      D.cadrer();
+      await D.pause(400);
+    });
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du sol abaissé rouverte");
+    await page.waitForTimeout(400);
+    await page.locator(POP + '.kta-note-popup-comble-crans input[value="autre"]').check();
+    await page.locator(POP + ".kta-note-popup-comble-autre").fill("-3");
+    await page.locator(POP + ".kta-note-popup-debouche-cb").click();
+    await page.waitForTimeout(500);
+    const g3 = await page.evaluate(function () {
+      const racine = document.querySelector(".leaflet-popup-content"), z = window.__db.zone();
+      const cb = racine && racine.querySelector(".kta-note-popup-debouche-cb");
+      const st = racine && racine.querySelector(".kta-note-popup-status");
+      const r = { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'), coche: !!cb && cb.checked,
+        statut: st && st.style.display !== "none" ? st.textContent : "", part: z.comble, champ: z.debouche,
+        histoire: window.HistoryManager.canUndo ? window.HistoryManager.canUndo() : null };
+      window.map.closePopup();
+      return r;
+    });
+    verifier(g3.ouverte && !g3.coche && g3.statut.length > 10 && g3.part === -0.5 && g3.champ === undefined,
+      "part illisible (−3) puis case : refus dit dans la fiche, qui reste ouverte, case remise, rien d'écrit", g3);
+
+    // ── A ter. Y a-t-il un dessous ici ? (masseSol.js > releveDessous : fiche, Vérifier le plan, vue 3D) ──
+    const h0 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, P = D.P, o = {};
+      const loin = [{ uid: "rd_db_loin", type: "principal", level: -1, points: [P(40, -20), P(40, 20)] }];
+      D.semer({ debouche: true });
+      o.galerie = M.releveDessous(D.zone());
+      D.semer({ debouche: true }, { dessous: loin });
+      o.rien = M.releveDessous(D.zone());
+      o.c13 = D.constats("C13");
+      o.debouche = !!M.debouche(D.zone());
+      // Un tracé jonction ne prouve rien ; une zone du niveau du dessous qui recoupe le contour suffit.
+      window.setRoads(window.getRoads().concat([{ uid: "rd_db_j", type: "jonction", fromLevel: 0, toLevel: -1,
+        points: [P(-8, 0), P(0, 0)] }]));
+      o.jonction = M.releveDessous(D.zone());
+      window.setZones(window.getZones().concat([{ uid: "zn_db_eau", type: "eau", level: -1,
+        points: D.rect(7, -1, 12, 1) }]));
+      o.zone = M.releveDessous(D.zone());
+      o.sansCase = M.releveDessous({ type: "masse-sol", comble: -0.5, level: 0, points: D.rect(-6, -2, 8, 2) });
+      D.semer({ debouche: true }, { dessous: loin,
+        structures: [{ uid: "st_db_r", type: "pilier-1", level: -1, points: D.carre(0, 0, 0.5) }] });
+      o.structure = M.releveDessous(D.zone());
+      D.semer({ debouche: true }, { dessous: loin });
+      D.cadrer();
+      await D.pause(400);
+      return o;
+    });
+    verifier(h0.galerie === true && h0.rien === false && h0.debouche && h0.jonction === false && h0.zone === true &&
+      h0.structure === true && h0.sansCase === null,
+      "dessous relevé : vrai sur une galerie du −1, faux sans rien (un tracé jonction ne compte pas), vrai avec une " +
+      "zone ou un pilier du −1 sous le contour, sans objet hors débouché", h0);
+    verifier(h0.c13.length === 1 && h0.c13[0].motif === "borgne" && h0.c13[0].gravite === "revoir",
+      "Vérifier le plan : C13 « rien de relevé sous le contour, puits borgne » à la place du raccord", h0.c13);
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du débouché sans rien dessous ouverte");
+    await page.waitForTimeout(400);
+    const h1 = await page.evaluate(function () {
+      const racine = document.querySelector(".leaflet-popup-content");
+      const etats = Array.from(racine.querySelectorAll(".kta-note-popup-debouche-etat")).map(function (e) {
+        return { t: e.textContent, alerte: e.classList.contains("kta-note-popup-debouche-alerte"),
+          borgne: e.getAttribute("data-kta-borgne") === "1" };
+      });
+      const cb = racine.querySelector(".kta-note-popup-debouche-cb");
+      const metres = racine.querySelector(".kta-note-popup-comble-metres");
+      const r = { etats: etats, coche: !!cb && cb.checked, metres: metres ? metres.textContent : "" };
+      return r;
+    });
+    verifier(h1.coche && h1.etats.length >= 1 && h1.etats[0].borgne && h1.etats[0].alerte && /-1/.test(h1.etats[0].t) &&
+      /borgne/.test(h1.etats[0].t) && !/rejoint/i.test(h1.metres),
+      "fiche : case toujours proposée et cochée, avertissement « rien de relevé au niveau −1… puits borgne »", h1);
+    await capture(page, "a5-fiche-puits-borgne");
+    await page.evaluate(function () { window.map.closePopup(); });
+    for (const rendu of ["structures", "mixte"]) {
+      const h2 = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        D.semer({ debouche: true, rampes: undefined },
+          { dessous: [{ uid: "rd_db_loin", type: "principal", level: -1, points: [D.P(40, -20), D.P(40, 20)] }] });
+        await D.ouvrir3d(rendu, -9, 0, 90);
+        const e = K.etat();
+        o.masse = e.debouches.masses[0]; o.pans = e.debouches.pans;
+        o.fond = D.rayon(2, 0.5, 1, [0, -1, 0]);
+        await D.marcher(0.25, 20);
+        await D.pause(900);
+        o.dedans = D.lire();
+        K.tourner(180);
+        await D.marcher(0.25, 30);
+        await D.pause(900);
+        o.sorti = D.lire();
+        await K.fermer();
+        return o;
+      }, rendu);
+      verifier(h2.masse && h2.masse.aucun === true && h2.pans.percees === 0 && h2.pans.borgnes > 0 &&
+        h2.fond && proche(h2.fond.y, -2.5, 0.1),
+        "3D " + rendu + ", rien de relevé dessous : puits borgne, aucune case percée, fond à la part réglée (−2,5 m)",
+        [h2.masse, h2.pans, h2.fond]);
+      verifier(h2.dedans.n === 0 && proche(h2.dedans.sol, -2.5) && h2.dedans.fr === 0 && h2.sorti.n === 0 &&
+        h2.sorti.sol === 0 && h2.sorti.x < -6,
+        "3D " + rendu + ", puits borgne : on y tombe sans changer de niveau et on en ressort à pied (jamais enfermé)",
+        [h2.dedans, h2.sorti]);
+    }
+
+    // ── A quater. Aucun dessous : la case n'a aucun effet (plan à un niveau, niveau le plus bas, zone sur plusieurs
+    // niveaux) : creux à la part réglée, rien d'autre ──
+    const n0 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, K = window.KtaVue3D, C = window.APP_CONFIG, o = {};
+      const releve = async function (zone, niveau, x, z) {
+        const r = {};
+        D.semer(Object.assign({ debouche: true, rampes: undefined }, zone),
+          { structures: [{ uid: "st_db_n", type: "pilier-1", level: niveau, points: D.carre(2, 0, 0.5) }] });
+        D.cadrer();
+        await D.pause(400);
+        const zn = D.zone();
+        r.debouche = M.debouche(zn); r.releve = M.releveDessous(zn); r.couches = D.couches();
+        r.style = window.ktaStyleOptsZone(zn).debouche; r.c13 = D.constats("C13").map(function (k) { return k.motif; });
+        r.fondCarte = M.masseCarte(zn).m.H;
+        let html = "";
+        window.map.eachLayer(function (l) {
+          const c = window.ktaHtmlFiche(l);
+          if (typeof c === "string" && c.indexOf('data-kta-uid="zn_db"') >= 0) html = c;
+        });
+        r.caseFiche = /kta-note-popup-debouche/.test(html);
+        await D.ouvrir3d("structures", x, z, 90, niveau);
+        const e = K.etat();
+        r.niveau = e.niveau; r.debouches = e.debouches.masses.length; r.dessines = e.debouches.dessines;
+        r.piliers = e.debouches.piliers; r.plongeants = e.debouches.plongeants; r.fonds = e.masses.fonds;
+        r.fond = D.rayon(0, 0.5, 1, [0, -1, 0]);
+        await D.marcher(0.25, 20);
+        await D.pause(900);
+        r.dedans = D.lire();
+        await K.fermer();
+        return r;
+      };
+      o.bas = await releve({ level: -1 }, -1, -9, 0);
+      o.multi = await releve({ level: 0, niveaux: [-1, 0] }, 0, -9, 0);
+      C.multiLevel = false;
+      o.unNiveau = { debouche: M.debouche(Object.assign({}, D.zone(), { niveaux: undefined })) };
+      C.multiLevel = true;
+      window.ktaSetActiveLevel(0);
+      return o;
+    });
+    verifier(n0.bas.debouche === null && n0.bas.releve === null && n0.bas.style === false && !n0.bas.caseFiche &&
+      n0.bas.couches.etiquettes.length === 0 && !n0.bas.couches["kta-debouche-fleche"] && proche(n0.bas.fondCarte, -1),
+      "niveau le plus bas, `debouche: true` : aucun débouché, ni case dans la fiche, ni marque sur la carte, fond à la " +
+      "part réglée (−½ de 2 m)", n0.bas);
+    verifier(n0.bas.niveau === -1 && n0.bas.debouches === 0 && n0.bas.dessines === 0 && n0.bas.piliers === 0 &&
+      n0.bas.plongeants.length === 0 && proche(n0.bas.fonds[0], -1) && n0.bas.fond && proche(n0.bas.fond.y, -1, 0.1) &&
+      n0.bas.dedans.n === -1 && proche(n0.bas.dedans.sol, -1) && n0.bas.dedans.fr === 0,
+      "3D, niveau le plus bas : simple creux de 1 m, ni trou, ni pilier prolongé, ni changement de niveau", n0.bas);
+    verifier(n0.multi.debouche === null && n0.multi.style === false && !n0.multi.caseFiche &&
+      n0.multi.couches.etiquettes.length === 0 && n0.multi.c13.join() === "sansEffet" && n0.multi.debouches === 0 &&
+      n0.multi.dessines === 0 && n0.multi.piliers === 0 && proche(n0.multi.fonds[0], -2.5) &&
+      n0.multi.dedans.n === 0 && n0.multi.dedans.fr === 0 && n0.unNiveau.debouche === null,
+      "zone sur plusieurs niveaux (et plan à un niveau) : débouché ignoré, creux à la part réglée (−2,5 m), « sans " +
+      "effet » dans Vérifier le plan", [n0.multi, n0.unNiveau]);
+    await page.evaluate(async function () {
+      const D = window.__db;
+      D.semer({ debouche: true });
+      D.cadrer();
+      await D.pause(400);
+    });
+
     // ── B. Raccord et itinéraire, C. Vérifier le plan ──
     const b0 = await page.evaluate(async function () {
       const D = window.__db;
@@ -458,12 +690,13 @@ function poserAides(page) {
     for (const rendu of ["structures", "mixte", "galerie"]) {
       const d = await page.evaluate(async function (rendu) {
         const D = window.__db, K = window.KtaVue3D, o = {};
+        D.semer({ debouche: true });
         await D.ouvrir3d(rendu, -12, 0, 90);
         const e = K.etat();
         o.rendu = e.rendu; o.debouches = e.debouches; o.fonds = e.masses.fonds; o.bornes = e.masses.bornes;
         o.voisin = (e.voisins.niveaux[0] || {}).dy;
         // Vu d'en haut : dans le contour, le regard descend sous le sol du niveau, jusqu'au sol du dessous au fond.
-        o.hautRampe = D.rayon(-5, 1.5, 1, [0, -1, 0]); o.hautFond = D.rayon(6, 1.5, 1, [0, -1, 0]);
+        o.hautRampe = D.rayon(-5, 1.5, 1, [0, -1, 0]); o.hautFond = D.rayon(6, 0.5, 1, [0, -1, 0]);
         o.hautHors = D.rayon(-8, 0.6, 1, [0, -1, 0]);
         o.descente = await D.marcher(0.25, 110);
         o.plateau = D.lire();
@@ -500,8 +733,13 @@ function poserAides(page) {
       verifier((!d.basDedans || d.basDedans.y > 4.9) && d.basHors && proche(d.basHors.y, 2, 0.05),
         t + "vu d'en bas : plafond ouvert sur le contour, plafond à 2 m dans la galerie à côté", [d.basDedans, d.basHors]);
       if (rendu !== "structures") {
-        verifier(d.descente.refus > 0 && d.plateau.x < 8 && d.pansBas.pans.tranche > 0 && d.pansBas.pans.ouverts > 0,
-          t + "bord du fond : roche là où le −1 n'a pas de vide (le pas s'y arrête), ouvert sur sa galerie", d.pansBas.pans);
+        verifier(d.descente.refus > 0 && d.plateau.x < 8 && d.pansBas.pans.borgnes > 0 && d.pansBas.pans.marches > 0 &&
+          d.pansBas.pans.percees > 0,
+          t + "au fond, la règle du pas est celle du −1 (paroi de sa galerie) ; le trou ne perce qu'au-dessus de son " +
+          "vide (cases borgnes au-dessus de sa roche, marches de roche entre les deux)", d.pansBas.pans);
+      } else {
+        verifier(d.pansBas.pans.borgnes === 0 && d.pansBas.pans.percees > 0 && d.pansBas.masses[0].tout === true,
+          t + "vide partout au niveau du dessous : tout le contour perce", d.pansBas.pans);
       }
       verifier(d.versNord.refus === 0 && proche(d.nord.z, -6, 0.1) && d.nord.n === -1,
         t + "on sort du débouché dans la galerie du −1", d.nord);
@@ -530,21 +768,145 @@ function poserAides(page) {
         await capture(page, "d3-3d-vu-du-dessous");
       }
     }
-    // Sans pente : puits droit. On y tombe, puis la scène passe au niveau du dessous.
-    const d2 = await page.evaluate(async function () {
+    // Trou sans pente (le plancher percé), zone large qui couvre un pilier du niveau 0 et un pilier du −1 ; un
+    // autre pilier du niveau 0 hors du contour. Rendu structures : vide partout, tout le contour perce.
+    const t1 = await page.evaluate(async function () {
       const D = window.__db, K = window.KtaVue3D, o = {};
       if (K.etat().ouvert !== false) await K.fermer();
-      D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -2, 8, 2) });
-      await D.ouvrir3d("mixte", -9, 0, 90);
+      D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -6, 8, 6) }, { structures: [
+        { uid: "st_db_h", type: "pilier-1", level: 0, points: D.carre(0, -4, 1) },
+        { uid: "st_db_b", type: "pilier-1", level: -1, points: D.carre(3, 4, 1) },
+        { uid: "st_db_x", type: "pilier-1", level: 0, points: D.carre(-10, 4, 1) }] });
+      await D.ouvrir3d("structures", -9, 0, 90);
+      const e0 = K.etat();
+      o.haut = { piliers: e0.debouches.piliers, plongeants: e0.debouches.plongeants, masse: e0.debouches.masses[0] };
+      // Vu du niveau 0 : son pilier descend jusqu'au sol du −1 (face à 2 m, à −3 puis −4,8 m) ; celui du −1 monte
+      // jusqu'à son plafond (face à 1,5 m, à +2 puis +4,8 m).
+      o.hautPilier = [D.rayon(-3, -4, -3, [1, 0, 0]), D.rayon(-3, -4, -4.8, [1, 0, 0])];
+      o.hautMonte = [D.rayon(0.5, 4, 2, [1, 0, 0]), D.rayon(0.5, 4, 4.8, [1, 0, 0])];
       await D.marcher(0.25, 16);
-      await D.pause(900);
+      await D.pause(1200);
       o.tombe = D.lire();
-      await D.marcher(0.25, 4);
-      o.apres = D.lire();
+      const e1 = K.etat(), p0 = { x: e1.pos.x, y: e1.pos.y };
+      o.bas = { piliers: e1.debouches.piliers, plongeants: e1.debouches.plongeants, masse: e1.debouches.masses[0],
+        voisin: (e1.voisins.niveaux[0] || {}).dy };
+      // Quatre directions depuis le point de chute : 3 m chacune, sans refus.
+      o.dirs = {};
+      for (const cap of [0, 90, 180, 270]) {
+        K.placer(p0.x, p0.y, cap);
+        await D.pause(100);
+        const a = D.lire(), m = await D.marcher(0.25, 12), b = D.lire();
+        o.dirs[cap] = { refus: m.refus, d: +Math.hypot(b.x - a.x, b.z - a.z).toFixed(2), n: b.n, sol: b.sol };
+      }
+      // Vu du −1 : le pilier du niveau 0 est de la roche du sol (0) au plafond du niveau 0 (10 m), dessiné par le
+      // niveau actif ; le pilier du −1 monte aussi jusque-là.
+      o.basPilier = [1, 3.5, 8, 9.8].map(function (y) { return D.rayon(-3, -4, y, [1, 0, 0]); });
+      o.basMonte = [1, 3.5, 8, 9.8].map(function (y) { return D.rayon(0.5, 4, y, [1, 0, 0]); });
+      // Collision au −1 : le pilier du niveau 0 pris dans le trou arrête le pas ; celui hors du contour, non.
+      K.placer(D.P(-4, -4).x, D.P(-4, -4).y, 90);
+      await D.pause(100);
+      o.bute = await D.marcher(0.25, 20);
+      o.buteA = D.lire();
+      K.placer(D.P(-13, 4).x, D.P(-13, 4).y, 90);
+      await D.pause(100);
+      o.passe = await D.marcher(0.25, 20);
+      o.passeA = D.lire();
+      K.placer(D.P(-2, 0).x, D.P(-2, 0).y, 60);
+      await D.pause(900);
       return o;
     });
-    verifier(d2.tombe.chutes === 1 && d2.apres.n === -1 && d2.apres.sol === 0,
-      "3D sans pente : puits droit, on y tombe et la scène passe au niveau −1", d2);
+    await capture(page, "t1-trou-vu-du-dessous");
+    const face = function (l, dist) { return l.every(function (r) { return r && proche(r.dist, dist, 0.06); }); };
+    verifier(t1.haut.masse && t1.haut.masse.tout === true && t1.haut.piliers >= 1 && face(t1.hautPilier, 2),
+      "trou, vu du niveau 0 : son pilier pris dans le contour descend en roche jusqu'au sol du −1", [t1.haut, t1.hautPilier]);
+    verifier(face(t1.hautMonte, 1.5) && t1.hautMonte.every(function (r) { return r.voisin === -1; }),
+      "trou, vu du niveau 0 : le pilier du −1 sous le trou monte jusqu'au plafond du niveau 0", t1.hautMonte);
+    verifier(t1.tombe.chutes === 1 && t1.tombe.n === -1 && t1.tombe.sol === 0 && proche(t1.tombe.cam, 1.6) &&
+      t1.tombe.fr === 1,
+      "trou sans pente : on y tombe, caméra à hauteur d'yeux sur le sol du −1, scène passée au −1", t1.tombe);
+    verifier([0, 90, 180, 270].every(function (c) {
+      const q = t1.dirs[c];
+      return q.refus === 0 && proche(q.d, 3, 0.05) && q.n === -1 && q.sol === 0;
+    }), "au −1 après la chute : marche libre dans les quatre directions (3 m chacune, aucun refus)", t1.dirs);
+    verifier(t1.bas.plongeants.join() === "0" && t1.bas.piliers >= 2 && face(t1.basPilier, 2) &&
+      t1.basPilier.every(function (r) { return r.voisin === null; }),
+      "vu du −1 : le pilier du niveau 0 est de la roche de notre sol à son plafond (0 → 10 m), dessiné par le −1",
+      [t1.bas, t1.basPilier]);
+    verifier(face(t1.basMonte, 1.5),
+      "vu du −1 : son pilier sous le trou monte jusqu'au plafond du niveau 0 (10 m)", t1.basMonte);
+    verifier(t1.bute.refus > 0 && t1.buteA.x < -1 && t1.buteA.x > -2 && t1.passe.refus === 0 && t1.passeA.x > -9,
+      "au −1 : on bute contre le pilier du niveau 0 pris dans le trou ; celui hors du contour ne gêne pas",
+      [t1.bute, t1.buteA, t1.passe, t1.passeA]);
+    await page.evaluate(async function () {
+      const D = window.__db, K = window.KtaVue3D;
+      await D.ouvrir3d("structures", -9, 0, 90);
+      K.placer(D.P(-7.5, 0).x, D.P(-7.5, 0).y, 80);
+      await D.pause(900);
+    });
+    await capture(page, "t2-trou-vu-du-dessus");
+
+    // Petit trou (2 × 2 m) dans la galerie du niveau 0, au-dessus de celle du −1 : après la chute, SANS bouger, la
+    // scène est au −1 ; on en sort ensuite sans refus.
+    for (const rendu of ["structures", "mixte", "galerie"]) {
+      const t0 = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        if (K.etat().ouvert !== false) await K.fermer();
+        D.semer({ debouche: true, rampes: undefined, points: D.rect(2, -1, 4, 1) }, { est: 6 });
+        await D.ouvrir3d(rendu, -3, 0, 90);
+        o.pas = await D.jusquaChute(0.25, 40);
+        await D.pause(1500);
+        o.immobile = D.lire();
+        o.sortie = await D.marcher(0.25, 10);
+        o.apres = D.lire();
+        return o;
+      }, rendu);
+      verifier(t0.immobile.chutes === 1 && t0.immobile.n === -1 && t0.immobile.sol === 0 && proche(t0.immobile.cam, 1.6) &&
+        t0.immobile.x > 1.9 && t0.immobile.x < 4,
+        "petit trou en " + rendu + " : après la chute, sans bouger, on est au sol du −1 (scène passée au −1)", t0.immobile);
+      verifier(t0.sortie.refus === 0 && t0.apres.x > 4.2 && t0.apres.n === -1 && t0.apres.sol === 0,
+        "petit trou en " + rendu + " : le premier pas sort du contour sans refus", [t0.sortie, t0.apres]);
+    }
+
+    // Même trou en mixte et en galerie, la galerie du −1 commençant à x = −2 : à l'ouest le trou est au-dessus de sa
+    // roche (fond borgne), à l'est il perce. On tombe deux fois, puis on marche dans le réseau du −1.
+    for (const rendu of ["mixte", "galerie"]) {
+      const t2 = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        if (K.etat().ouvert !== false) await K.fermer();
+        D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -6, 8, 6) }, { ouest: -2 });
+        await D.ouvrir3d(rendu, -9, 0, 90);
+        o.pans = K.etat().debouches.pans;
+        o.fondBorgne = D.rayon(-4, 0, 1, [0, -1, 0]); o.fondPerce = D.rayon(3, 0, 1, [0, -1, 0]);
+        await D.marcher(0.25, 16);
+        await D.pause(1200);
+        o.borgne = D.lire();
+        await D.marcher(0.25, 16);
+        await D.pause(1200);
+        o.perce = D.lire();
+        // Jamais enfermé : jusqu'à la galerie nord-sud du −1, puis loin vers le nord.
+        await D.marcher(0.25, 60);
+        K.placer(D.P(6, 0).x, D.P(6, 0).y, 0);
+        o.nord = await D.marcher(0.25, 40);
+        o.loin = D.lire();
+        o.plafondOuvert = D.rayon(3, 0, 1, [0, 1, 0]); o.plafondRoche = D.rayon(6, -12, 1, [0, 1, 0]);
+        K.placer(D.P(4, 0).x, D.P(4, 0).y, 270);
+        await D.pause(900);
+        return o;
+      }, rendu);
+      const t = "trou en " + rendu + " : ";
+      verifier(t2.pans.borgnes > 0 && t2.pans.percees > 0 && t2.pans.marches > 0 && t2.fondBorgne &&
+        proche(t2.fondBorgne.y, -2.5, 0.1) && t2.fondPerce && proche(t2.fondPerce.y, -5, 0.1),
+        t + "au-dessus de la roche du −1 le fond est borgne (−2,5 m), au-dessus de sa galerie il perce (−5 m)",
+        [t2.pans, t2.fondBorgne, t2.fondPerce]);
+      verifier(t2.borgne.n === 0 && proche(t2.borgne.sol, -2.5) && t2.borgne.chutes === 1 && t2.perce.n === -1 &&
+        t2.perce.sol === 0 && t2.perce.chutes === 2 && proche(t2.perce.cam, 1.6),
+        t + "chute sur le fond borgne (niveau 0), puis dans la partie percée jusqu'au sol du −1", [t2.borgne, t2.perce]);
+      verifier(t2.nord.refus === 0 && t2.loin.n === -1 && proche(t2.loin.z, -10, 0.1) && t2.loin.sol === 0,
+        t + "jamais enfermé : on marche dans le réseau du −1 (10 m vers le nord sans refus)", [t2.nord, t2.loin]);
+      verifier((!t2.plafondOuvert || t2.plafondOuvert.y > 4.9) && t2.plafondRoche && proche(t2.plafondRoche.y, 2, 0.05),
+        t + "vu du −1 : plafond ouvert sous la partie percée, intact ailleurs", [t2.plafondOuvert, t2.plafondRoche]);
+      if (rendu === "mixte") await capture(page, "t3-trou-mixte-vu-du-dessous");
+    }
 
     // ── E. Plancher : la table des niveaux des réglages du plan ──
     const e0 = await page.evaluate(async function () {
