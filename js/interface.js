@@ -2595,9 +2595,14 @@ _setGroupeModeActif("tracker", isTracking, null);
       {
         icone: window.ktaIcone("locate-fixed"),
         titre: window.I18n.t("ui.subaction.maPosition"),
-        carte: true,
         section: "suivi",
-        onClick: function() { _centrerSurMaPosition(); }
+        // ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas (pas de `carte: true`) :
+        // la vue revient à la position du tracker, dans sa vue et son mode (KtaVue3D.allerSurTracker).
+        onClick: function() {
+          const V = window.KtaVue3D, ouverte = !!V && typeof V.niveauVue === "function" && V.niveauVue() !== undefined;
+          if (!ouverte) _centrerSurMaPosition();
+          else if (!V.allerSurTracker()) window.ktaAlerte(window.I18n.t("tracker.maPosition.indispo"));
+        }
       },
       // Suspendre le verrou sur tracé sans passer par les Réglages (ex. sortie de galerie hors plan).
       {

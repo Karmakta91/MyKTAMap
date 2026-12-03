@@ -13,8 +13,8 @@
 //   zoomer(facteur), panner(dx, dz), surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%),
 //   reglerFaisceau(°), reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
-//   placerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre d'un add-on,
-//   _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
+//   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
+//   d'un add-on, _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
 //   allerA(choix) (résultat de la recherche, pris par SearchPoints.prendreChoix : la vue se tourne vers lui),
 //   raccourcis() (touches et gestes, lus par shortcutsCheatsheet.js), altitude(x, y) / entremeles() (relevés du
 //   checkup : sol en pente, niveaux entremêlés) } ;
@@ -14029,6 +14029,27 @@
     return true;
   }
 
+  // « Ma position » du menu Tracker ouvert sur la vue (interface.js) : la vue RESTE ouverte, dans sa vue et son mode,
+  // et revient à la position réelle du tracker (décision produit). En libre, la place y est posée, à son niveau
+  // (placerSurTracker), regard dans le cap du téléphone s'il est connu, à hauteur d'yeux seulement ; en suivi, elle
+  // y est déjà. Dans les deux vues, la caméra détachée (vue d'édition déplacée à la main) revient sur la place, zoom
+  // et inclinaison gardés. Un survol en cours est arrêté : il tenait la caméra. → false sans position connue.
+  function allerSurTracker() {
+    const e = _e;
+    if (!e || typeof window.getTrackingPosition !== "function") return false;
+    const p = window.getTrackingPosition();
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+    _arreterSurvol("api");
+    if (e.mode === "libre") {
+      placerSurTracker();
+      const c = typeof window.getPlanRelHeading === "function" ? Number(window.getPlanRelHeading()) : NaN;
+      if (e.vue !== "plongee" && Number.isFinite(c)) e.cap = (c % 360 + 360) % 360;
+    }
+    surPlace();
+    e.sale = true;
+    return true;
+  }
+
   function _trackerActif() {
     return typeof window.getTrackingActif === "function" && window.getTrackingActif() === true;
   }
@@ -17736,7 +17757,8 @@
     reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,
     reglerEstomper: reglerEstomper, altitude: altitude, entremeles: entremeles, rayon: rayon,
-    origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, trackerRecale: trackerRecale,
+    origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, allerSurTracker: allerSurTracker,
+    trackerRecale: trackerRecale,
     charge: function () { return !!THREE; },
     greffer: greffer,
     viser: viser,
