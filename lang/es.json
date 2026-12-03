@@ -6751,6 +6751,7 @@
   "masseSol.appliquer": "Aplicar la parte rellena",
   "masseSol.autreAide": "Parte de la altura de la galería, p. ej. 0,9; negativa para un suelo más bajo, p. ej. −0,5",
   "masseSol.autre": "Otra",
+  "masseSol.signe": "Invertir el signo (negativo: suelo más bajo)",
   "masseSol.label": "Parte rellena",
   "masseSol.nature.titre": "Tipo",
   "masseSol.nature.remblai": "Relleno",

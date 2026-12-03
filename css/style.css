@@ -19086,6 +19086,12 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   /* 🩸 .leaflet-popup-content input impose width: 100 % !important : la saisie libre reste dans la ligne des crans. */
   width: 5em !important; flex: 0 0 auto; margin-top: 0 !important; padding: 2px 6px !important;
 }
+/* ± collé au champ « Autre » : le clavier décimal d'un téléphone n'a pas de « − ». */
+.kta-note-popup .kta-note-popup-comble-signe {
+  flex: 0 0 auto; min-width: 32px; min-height: 28px; margin-left: -8px; padding: 2px 8px; border-radius: 5px;
+  background: transparent; border: 1px solid var(--kta-interaction); color: var(--kta-interaction);
+  font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer;
+}
 .kta-note-popup-comble-metres { margin-top: 4px; color: var(--kta-texte-3); }
 /* Sorte d'une masse au sol (utils.js > _natureHtml) : Remblai / Masse non exploitée, cachée pour une part négative. */
 .kta-note-popup-nature { margin-top: 8px; }

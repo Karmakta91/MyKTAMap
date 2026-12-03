@@ -6751,6 +6751,7 @@
   "masseSol.appliquer": "Appliquer la part comblée",
   "masseSol.autreAide": "Part de la hauteur de galerie, ex. 0,9 ; négative pour un sol plus bas, ex. −0,5",
   "masseSol.autre": "Autre",
+  "masseSol.signe": "Inverser le signe (négatif : sol plus bas)",
   "masseSol.label": "Part comblée",
   "masseSol.nature.titre": "Sorte",
   "masseSol.nature.remblai": "Remblai",

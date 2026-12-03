@@ -6751,6 +6751,7 @@
   "masseSol.appliquer": "Apply fill level",
   "masseSol.autreAide": "Share of the gallery height, e.g. 0.9; negative for a lower floor, e.g. −0.5",
   "masseSol.autre": "Other",
+  "masseSol.signe": "Flip the sign (negative: lowered floor)",
   "masseSol.label": "Fill level",
   "masseSol.nature.titre": "Kind",
   "masseSol.nature.remblai": "Backfill",
