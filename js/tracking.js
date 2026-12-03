@@ -358,6 +358,8 @@ function _dansPolygone(pts, x, y) {
 
 // `niveau` (facultatif) : niveau testé à la place de celui du tracker (vue 3D, qui se déplace sans lui).
 // `avecPerso` (facultatif) : compter aussi les types personnalisés (vue 3D) ; le tracker ne le passe jamais.
+// `garder` (facultatif, lot seulement) : fonction(structure) → false pour l'ignorer (vue 3D : les seules structures
+// d'un autre niveau qui traversent un sol abaissé qui débouche).
 function _pasBloqueParStructure(x0, y0, x1, y1, niveau, avecPerso) {
   return _segmentsBloquesParStructure([[x0, y0, x1, y1]], niveau, avecPerso)[0];
 }
@@ -365,7 +367,7 @@ function _pasBloqueParStructure(x0, y0, x1, y1, niveau, avecPerso) {
 // Même règle pour un lot de segments [[x0, y0, x1, y1], …] → tableau de booléens (true = refusé). L'index n'est
 // relu qu'une fois par lot : la vue 3D, qui juge une quinzaine de segments par pas (largeur du corps), passe par un
 // lot, pas par quinze appels (sources, exclusions des calques en modification et index relus à chaque appel).
-function _segmentsBloquesParStructure(segments, niveau, avecPerso) {
+function _segmentsBloquesParStructure(segments, niveau, avecPerso, garder) {
   const lvl = Number.isInteger(niveau) ? niveau : trackerLevel;
   const multi = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
   const enCours = (typeof window.getCurrentStructure === "function") ? window.getCurrentStructure() : null;
@@ -378,11 +380,12 @@ function _segmentsBloquesParStructure(segments, niveau, avecPerso) {
   // dans l'index (cache par identité de liste).
   const exclus = (typeof window.ktaCalquesEnModification === "function") ? window.ktaCalquesEnModification() : [];
   return segments.map(function(sg) {
-    return _segmentBloque(index, sg[0], sg[1], sg[2], sg[3], lvl, multi, enCours, avecPerso === true, exclus);
+    return _segmentBloque(index, sg[0], sg[1], sg[2], sg[3], lvl, multi, enCours, avecPerso === true, exclus,
+      typeof garder === "function" ? garder : null);
   });
 }
 
-function _segmentBloque(index, x0, y0, x1, y1, lvl, multi, enCours, avecPerso, exclus) {
+function _segmentBloque(index, x0, y0, x1, y1, lvl, multi, enCours, avecPerso, exclus, garder) {
   const sx0 = Math.min(x0, x1), sx1 = Math.max(x0, x1), sy0 = Math.min(y0, y1), sy1 = Math.max(y0, y1);
   const vus = new Set();
   for (let k = 0; k < index.length; k++) {
@@ -400,6 +403,7 @@ function _segmentBloque(index, x0, y0, x1, y1, lvl, multi, enCours, avecPerso, e
           const poly = _formeObstacle(s.type, avecPerso);
           if (poly === undefined) continue;
           if (multi && (Number.isInteger(s.level) ? s.level : 0) !== lvl) continue;
+          if (garder && !garder(s)) continue;
           const pts = s.points;
           if (pts.length < (poly ? 3 : 2)) continue;
           if (poly) {

@@ -963,17 +963,27 @@
   // les zones qui bouchent (galerieEmprise.js > ZONES_BOUCHENT) : règle par point. L'itinéraire lit le même sol
   // (KtaMasseSol.sol). Sur une rampe, la marche ralentit au-delà de 15° (_ralentiMasse, jusqu'à ½ à 30°).
   // Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionMasseSol.
-  // ⚠️ contrat (décision produit) — sol abaissé qui DÉBOUCHE (masseSol.js > debouche, case de la fiche) : son fond
-  // est le sol du niveau du dessous (profondeur D = dénivelé des deux sols, plus de borne), le plafond de ce niveau
-  // est ouvert sur son contour (trou du gabarit), ses bords sont de la roche du sol jusqu'à ce plafond puis ouverts là
-  // où le niveau du dessous a un vide (_pansDebouche : l'union des vides, comme les niveaux entremêlés). Il est
-  // dessiné par le niveau actif s'il est l'un de ses deux niveaux (le sien : m.decale = 0 ; celui du dessous, qui
-  // l'EMPRUNTE : m.decale = D, sol = D + sol de la masse, de 0 au pied à D en haut), sinon par le voisin qui le porte
-  // (_debouchesEmpruntes, _horsDebouchesActifs : jamais en double). On le descend et on le remonte à pied par ses
-  // pentes posées ; sans pente c'est un puits droit (chute). Dans son contour, la règle du pas ignore les parois de
-  // tube (_bloqueDebouche : le contour entier est un vide) ; à mi-profondeur la scène passe à l'autre niveau, sans
-  // fondu (_suivreDebouche, comme une galerie inclinée). Un niveau du dessous entremêlé (D < sa hauteur) : aucune
-  // roche, tout le bord suit l'union des vides. Garde-fou : scripts/smoke/checkup-debouche.js.
+  // ⚠️ contrat (décision produit) — sol abaissé qui DÉBOUCHE (masseSol.js > debouche, case de la fiche) : un TROU
+  // DANS LE PLANCHER. Le sol du niveau de la zone est ouvert sur tout le contour ; le trou ne PERCE jusqu'au sol du
+  // niveau du dessous (profondeur D = dénivelé des deux sols) que là où ce niveau a un VIDE (_videDe : l'union des
+  // vides, par case de la grille de la masse : _percesDe) ; au-dessus de sa roche, il s'arrête à la part réglée,
+  // bornée comme un sol abaissé ordinaire (d.borgne : puits borgne). Rien de relevé au niveau du dessous sous le
+  // contour (masseSol.js > releveDessous, la règle de la fiche) : borgne partout, dans tous les rendus.
+  // Dessin : le plafond et le sol du niveau du dessous sont découpés sur les cases percées seulement ; roche du
+  // plancher autour du trou (bords du contour et marches entre cases percées et borgnes), jamais de paroi propre au
+  // débouché sous le plafond du dessous hors de la limite de son vide (_pansDebouche). Il est dessiné par le niveau
+  // actif s'il est l'un de ses deux niveaux (le sien : m.decale = 0 ; celui du dessous, qui l'EMPRUNTE : m.decale = D),
+  // sinon par le voisin qui le porte (_debouchesEmpruntes, _horsDebouchesActifs : jamais en double).
+  // Marche : y tomber pose sur le sol du niveau du dessous, où la règle du pas est celle de ce niveau, sans rien
+  // d'ajouté (une case percée est dans son vide : jamais d'enfermement) ; une pente posée se descend et se remonte à
+  // pied. Au niveau de la zone, dans le contour, la règle du pas ignore les parois de tube (_bloqueDebouche). La
+  // scène passe à l'autre niveau quand les pieds franchissent d.bascule (le plafond du dessous, au moins la
+  // mi-profondeur), sans fondu (_suivreDebouche) ; le fond borgne reste au niveau de la zone.
+  // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont le centre est dans une
+  // partie percée descend en roche pleine jusqu'au sol du dessous, où elle arrête le pas (_plongeantsDe) ; une
+  // structure du niveau du dessous sous le trou monte jusqu'au plafond du niveau de la zone (_etendueDebouche).
+  // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
+  // Garde-fou : scripts/smoke/checkup-debouche.js.
   const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
   // pas des maillages : masseSol.js (KtaMasseSol), la règle partagée avec la fiche et l'itinéraire.
   // Ruban d'un tracé sur une masse au sol (_rubanSol) : marche (m) au-delà de laquelle on cherche un front, nombre de
@@ -998,7 +1008,8 @@
     // Rampes et leurs fins : dans la clé, une rampe posée, retirée ou dont la fin bouge refait la masse ; le débouché
     // (case, profondeur, côté) aussi.
     const db = _deboucheDe(z);
-    const sig = JSON.stringify(Array.isArray(z.rampes) ? z.rampes : []) + (db ? "|" + db.D + ":" + db.decale : "");
+    const sig = JSON.stringify(Array.isArray(z.rampes) ? z.rampes : []) +
+      (db ? "|" + db.D + ":" + db.decale + ":" + db.borgne : "");
     if (C.has(z.points) && (!C.get(z.points) || C.get(z.points).sigRampes === sig)) return C.get(z.points);
     const ring = _anneau(z.points, e.sc);
     let m = null;
@@ -1018,22 +1029,129 @@
       });
       m.rampes = window.KtaMasseSol.rampes(z, e.sc);
       m.sigRampes = sig;
+      if (db) m.perces = _percesDe(z, db.dessous);
     }
     C.set(z.points, m);
     return m;
   }
 
+  // Grille d'une masse (contour `ring` en m) → { x0, z0, x1, z1, pas, nx, nz }. Budget : 2 triangles par case
+  // (≈ w × d / pas²) + 2 par pan (≈ périmètre / pas) ≤ 90 % de MASSE.triMax (les cases découpées au contour en
+  // ajoutent un peu) → plus petit pas qui tient, jamais sous MASSE.pas.
+  function _grilleMasse(ring) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, per = 0;
+    ring.forEach(function (q, i) {
+      const r = ring[(i + 1) % ring.length];
+      per += Math.hypot(r[0] - q[0], r[1] - q[1]);
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]);
+    });
+    const w = x1 - x0, d = z1 - z0, T = MASSE.triMax * 0.9;
+    const pas = Math.max(MASSE.pas, (2 * per + Math.sqrt(4 * per * per + 8 * T * w * d)) / (2 * T));
+    return { x0: x0, z0: z0, x1: x1, z1: z1, pas: pas, nx: Math.max(1, Math.ceil(w / pas)),
+      nz: Math.max(1, Math.ceil(d / pas)) };
+  }
+
+  // Bornes de la case (i, j) d'une grille : les mêmes nombres pour deux cases voisines (aucun jour entre elles).
+  function _caseDe(g, i, j) {
+    const X = function (k) { return k >= g.nx ? g.x1 : g.x0 + k * g.pas; };
+    const Z = function (k) { return k >= g.nz ? g.z1 : g.z0 + k * g.pas; };
+    return [X(i), Z(j), X(i + 1), Z(j + 1)];
+  }
+
+  // Découpe (Sutherland-Hodgman) de l'anneau par la case [x0, x1] × [z0, z1] (convexe : l'anneau peut être concave).
+  function _decouperCase(ring, x0, z0, x1, z1) {
+    let p = ring;
+    const bords = [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]];
+    for (let b = 0; b < 4 && p.length; b++) {
+      const ax = bords[b][0], v = bords[b][1], s = bords[b][2], q = [];
+      for (let i = 0; i < p.length; i++) {
+        const A = p[i], B = p[(i + 1) % p.length], ia = (A[ax] - v) * s >= 0, ib = (B[ax] - v) * s >= 0;
+        if (ia) q.push(A);
+        if (ia !== ib) {
+          const t = (v - A[ax]) / (B[ax] - A[ax]);
+          const c = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+          c[ax] = v;
+          q.push(c);
+        }
+      }
+      p = q;
+    }
+    return p;
+  }
+
+  // Cases PERCÉES d'un sol abaissé qui débouche (contrat : DEBOUCHE), les mêmes dans tout contexte (niveau de la
+  // zone, niveau du dessous, voisin) : grille de la masse, une case est percée si le niveau du dessous a un vide à
+  // son centre (lu à la demande). → { ring, x0…z1, pas, nx, nz, cases, V, aucun (borgne partout), tout }. En cache
+  // par contour, état des données et rendu.
+  function _percesDe(z, dessous) {
+    const e = _e, cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.rendu;
+    if (!e.percesCache || e.percesCache.cle !== cle) e.percesCache = { cle: cle, parPoints: new Map() };
+    const C = e.percesCache.parPoints;
+    let p = C.get(z.points);
+    if (p && p.dessous === dessous) return p;
+    const ring = _anneau(z.points, e.sc), M = window.KtaMasseSol, V = _videDe(dessous);
+    const aucun = !!M && typeof M.releveDessous === "function" && M.releveDessous(z) === false;
+    p = Object.assign(_grilleMasse(ring), { ring: ring, dessous: dessous, V: V, aucun: aucun,
+      tout: !aucun && V.partout, polys: null });
+    p.cases = new Uint8Array(p.nx * p.nz);
+    C.set(z.points, p);
+    return p;
+  }
+
+  function _perceCase(p, i, j) {
+    if (p.aucun) return false;
+    if (p.tout) return true;
+    const k = i * p.nz + j;
+    if (!p.cases[k]) {
+      const c = _caseDe(p, i, j), sc = _e.sc;
+      p.cases[k] = p.V.vide((c[0] + c[2]) / 2 * sc, (c[1] + c[3]) / 2 * sc) ? 1 : 2;
+    }
+    return p.cases[k] === 1;
+  }
+
+  // Le trou perce-t-il en (x, z) m (la place supposée dans le contour) ?
+  function _perce(p, x, z) {
+    if (p.aucun || p.tout) return p.tout;
+    return _perceCase(p, Math.max(0, Math.min(p.nx - 1, Math.floor((x - p.x0) / p.pas))),
+      Math.max(0, Math.min(p.nz - 1, Math.floor((z - p.z0) / p.pas))));
+  }
+
+  // Contours (m) des cases percées, découpées au contour de la zone : les trous du plafond et du sol du niveau du
+  // dessous (_masseSol) ; le contour entier si tout perce.
+  function _polysPerces(p) {
+    if (p.polys) return p.polys;
+    const out = [];
+    if (p.tout) out.push(p.ring);
+    else if (!p.aucun) {
+      for (let i = 0; i < p.nx; i++) {
+        for (let j = 0; j < p.nz; j++) {
+          if (!_perceCase(p, i, j)) continue;
+          const c = _caseDe(p, i, j), poly = _decouperCase(p.ring, c[0], c[1], c[2], c[3]);
+          if (poly.length >= 3) out.push(poly);
+        }
+      }
+    }
+    p.polys = out;
+    return out;
+  }
+
   // Débouché de la zone `z` vu du niveau du contexte (le sien ou celui du dessous) → { niveau, dessous, D (m),
   // hDessous (hauteur du niveau du dessous), roche (m de roche entre son plafond et le sol du niveau, ≥ 0), decale
-  // (0 au niveau de la zone, D à celui du dessous), autre (l'autre niveau) } | null.
+  // (0 au niveau de la zone, D à celui du dessous), autre (l'autre niveau), borgne (fond du trou au-dessus de la
+  // roche du dessous, m ≤ 0 : la part réglée, jamais plus bas que le plafond du dessous + MASSE.margeDessous),
+  // bascule (m > 0 : profondeur des pieds où la scène change de niveau) } | null.
   function _deboucheDe(z) {
     const e = _e, M = window.KtaMasseSol;
     if (!z || z.debouche !== true || !M || typeof M.debouche !== "function" || !Number.isInteger(e.niveau)) return null;
     const d = M.debouche(z);
     if (!d || !(d.profondeur > 0) || (e.niveau !== d.niveau && e.niveau !== d.dessous)) return null;
-    const hD = _hauteurDuNiveau(d.dessous), ici = e.niveau === d.niveau;
-    return { niveau: d.niveau, dessous: d.dessous, D: d.profondeur, hDessous: hD,
-      roche: Math.max(0, d.profondeur - hD), decale: ici ? 0 : d.profondeur, autre: ici ? d.dessous : d.niveau };
+    const hD = _hauteurDuNiveau(d.dessous), ici = e.niveau === d.niveau, D = d.profondeur;
+    const c = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z) : -0.5;
+    const hN = ici ? e.hauteur : _hauteurDuNiveau(d.niveau);
+    return { niveau: d.niveau, dessous: d.dessous, D: D, hDessous: hD, hNiveau: hN,
+      roche: Math.max(0, D - hD), decale: ici ? 0 : D, autre: ici ? d.dessous : d.niveau,
+      borgne: Math.min(0, Math.max(Math.max(-1, c) * hN, -D + hD + MASSE.margeDessous)),
+      bascule: Math.max(D / 2, D - hD) };
   }
 
   // Zone `z` d'un autre niveau qui débouche sur `niveau` (masseSol.js > debouche) ?
@@ -1060,19 +1178,124 @@
     return out.filter(_horsTrace);
   }
 
-  // Voisin : sans les sols abaissés qui débouchent sur le niveau actif (il les dessine, contrat : DEBOUCHE).
+
+  // Voisin : sans les sols abaissés qui débouchent sur le niveau actif ni les structures qui y plongent (il les
+  // dessine, contrat : DEBOUCHE).
   function _horsDebouchesActifs(d) {
     const N = _e.niveau;
     d.zones = d.zones.filter(function (z) { return !_deboucheVers(z, N); });
+    d.structures = d.structures.filter(function (s) { return !_plongeIci(s); });
   }
 
-  // Masse d'un débouché (le sien ou emprunté) qui contient la place (x, z m), ou null.
+  // Masse d'un débouché du niveau de la scène (le sien, m.decale = 0) qui contient la place (x, z m), ou null : la
+  // règle du pas propre au contour (_bloqueDebouche) ne vaut qu'au niveau de la zone.
   function _dansDebouche(x, z) {
     const l = (_e && _e.masses) || [];
     for (let i = 0; i < l.length; i++) {
       const m = l[i];
-      if (m.debouche && x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && _dansRing(m.ring, x, z)) return m;
+      if (m.debouche && !m.decale && x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && _dansRing(m.ring, x, z)) {
+        return m;
+      }
     }
+    return null;
+  }
+
+  // Masse d'un débouché sous la place (x, z m) : le sien, ou un emprunté là où il perce (au-dessus de la roche du
+  // niveau du dessous, le trou n'existe pas pour lui) ; null sinon.
+  function _masseDebouche(x, z) {
+    const l = (_e && _e.masses) || [];
+    for (let i = 0; i < l.length; i++) {
+      const m = l[i];
+      if (!m.debouche || x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
+      if (!m.decale || _perce(m.perces, x, z)) return m;
+    }
+    return null;
+  }
+
+  // Sols abaissés qui débouchent, vus par les filtres de type et de calque de la carte → [{ z, d }] ; relus à chaque
+  // _reindexer (e.zonesDb).
+  function _zonesDebouche() {
+    const e = _e, M = window.KtaMasseSol;
+    if (e.zonesDb) return e.zonesDb;
+    const f = window._ktaRuntimeFilters || {}, g = window.dataLayerGroups || {}, map = window.map, out = [];
+    e.zonesDb = out;
+    if (!M || typeof M.debouche !== "function" || (f.zoneTypes instanceof Set && !f.zoneTypes.has("masse-sol"))) {
+      return out;
+    }
+    const voir = function (liste, session) {
+      liste.forEach(function (z) {
+        if (!z || z.debouche !== true || !_horsTrace(z)) return;
+        const calque = session ? "editor" : z.layerId;
+        if (calque && g[calque] && map && typeof map.hasLayer === "function" && !map.hasLayer(g[calque])) return;
+        const d = M.debouche(z);
+        if (d && d.profondeur > 0 && Array.isArray(z.points)) out.push({ z: z, d: d });
+      });
+    };
+    voir(_tab(window.getZones), true);
+    voir(_tab(window.getAllEmbeddedZones), false);
+    return out;
+  }
+
+  // Structure `s` (objet de la session, d'un calque ou de l'index du tracker) prise dans la partie PERCÉE d'un
+  // débouché (contrat : DEBOUCHE) → { z, d } | null. Elle est du niveau de la zone ou de celui du dessous, en volume
+  // (ni ligne, ni arc, ni pilier à bras : posé à la main sur un sol qui n'existe plus), son centre est dans le
+  // contour et le trou perce à son centre ou à l'un de ses sommets. Jamais en rendu galerie (aucune structure).
+  // En cache par objet, jusqu'au prochain _reindexer.
+  function _structureDansTrou(s) {
+    const e = _e;
+    if (e.rendu === "galerie" || !s || !Array.isArray(s.points) || s.points.length < 3) return null;
+    if (!e.dansTrou) e.dansTrou = new WeakMap();
+    if (e.dansTrou.has(s)) return e.dansTrou.get(s);
+    let r = null;
+    const L = _zonesDebouche();
+    if (L.length && s.type !== "arc" && s.type !== "pilier-bras" && !_estLigne(s.type)) {
+      const lvl = Number.isInteger(s.level) ? s.level : 0, c = _centreM(s.points, e.sc);
+      for (let i = 0; i < L.length && !r; i++) {
+        const d = L[i].d;
+        if (lvl !== d.niveau && lvl !== d.dessous) continue;
+        const p = _percesDe(L[i].z, d.dessous);
+        if (c[0] < p.x0 || c[0] > p.x1 || c[1] < p.z0 || c[1] > p.z1 || !_dansRing(p.ring, c[0], c[1])) continue;
+        const perce = _perce(p, c[0], c[1]) || s.points.some(function (q) {
+          const x = q.x / e.sc, z = q.y / e.sc;
+          return _dansRing(p.ring, x, z) && _perce(p, x, z);
+        });
+        if (perce) r = L[i];
+      }
+    }
+    e.dansTrou.set(s, r);
+    return r;
+  }
+
+  // Structure du niveau du dessus qui plonge, par un débouché, jusqu'au sol du niveau de la scène ?
+  function _plongeIci(s) {
+    const t = _structureDansTrou(s);
+    return !!t && t.d.dessous === _e.niveau && (Number.isInteger(s.level) ? s.level : 0) === t.d.niveau;
+  }
+
+  // Structure du niveau du dessous qui monte, par un débouché du niveau de la scène, jusqu'à son plafond ?
+  function _monteIci(s) {
+    const t = _structureDansTrou(s);
+    return !!t && t.d.niveau === _e.niveau && (Number.isInteger(s.level) ? s.level : 0) === t.d.dessous;
+  }
+
+  // Structures du niveau du dessus qui plongent jusqu'au sol de `niveau` : dessinées par lui et bloquantes avec lui
+  // (contrat : DEBOUCHE). Filtres de la carte appliqués.
+  function _plongeantsDe(niveau) {
+    if (_e.rendu === "galerie" || niveau !== _e.niveau || !_zonesDebouche().length) return [];
+    return _filtrer(_tab(window.getStructures), _tab(window.getAllEmbeddedStructures), "structTypes", function (o) {
+      return o.type;
+    }).filter(_horsTrace).filter(_plongeIci);
+  }
+
+  // Étendue verticale [bas, haut] (m, repère du niveau du contexte) d'une structure prise dans un débouché (contrat :
+  // DEBOUCHE), ou null : au niveau du dessous, du sol jusqu'au plafond du niveau de la zone (la structure du dessus
+  // qui plonge, celle du dessous qui monte) ; au niveau de la zone, sa structure descend au sol du dessous.
+  function _etendueDebouche(s) {
+    const e = _e, t = _structureDansTrou(s);
+    if (!t) return null;
+    const D = t.d.profondeur;
+    if (e.niveau === t.d.dessous) return [0, D + _hauteurDuNiveau(t.d.niveau)];
+    if (e.niveau === t.d.niveau && (Number.isInteger(s.level) ? s.level : 0) === t.d.niveau) return [-D, e.hauteur];
     return null;
   }
 
@@ -1114,9 +1337,14 @@
     return out;
   }
 
-  // Sol (m, négatif pour un sol abaissé) de la masse `m` en (x, z) m, la place supposée dans son contour. Débouché
-  // emprunté (m.decale = D) : de 0 au pied à D en haut, au-dessus du sol du niveau de la scène.
-  function _solMasseDe(m, x, z) { return (m.decale || 0) + window.KtaMasseSol.sol(m, x, z); }
+  // Sol (m, négatif pour un sol abaissé) de la masse `m` en (x, z) m, la place supposée dans son contour. Débouché :
+  // là où il ne perce pas, jamais plus bas que son fond borgne ; emprunté (m.decale = D), de 0 au pied à D en haut,
+  // au-dessus du sol du niveau de la scène.
+  function _solMasseDe(m, x, z) {
+    const s = window.KtaMasseSol.sol(m, x, z);
+    if (!m.perces) return (m.decale || 0) + s;
+    return m.decale + (_perce(m.perces, x, z) ? s : Math.max(s, m.debouche.borgne));
+  }
 
   // Sol (m) des masses au sol du niveau sous (x, z) m : le plus haut des remblais s'il y en a, sinon le plus bas des
   // sols abaissés, 0 hors de toute masse.
@@ -1129,6 +1357,8 @@
     for (let i = 0; i < l.length; i++) {
       const m = l[i];
       if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
+      // Débouché emprunté : il n'existe pour ce niveau que là où il perce (son fond borgne est dans le plancher).
+      if (m.decale && !_perce(m.perces, x, z)) continue;
       const s = _solMasseDe(m, x, z);
       if (s > haut) { haut = s; mh = m; }
       if (s < bas) { bas = s; mb = m; }
@@ -1161,6 +1391,15 @@
     if (O) lot.ombre = Object.assign({}, O, { sol: fond });
     try { _prisme(lot, ring, fond, y1, col, dessus, m, u0); } finally { if (O) lot.ombre = O; }
     _e.piedsMasse = (_e.piedsMasse || 0) + 1;
+  }
+
+  // Prisme d'une structure prise dans un débouché, de y0 à y1 (_etendueDebouche) : ombre de contact du lot posée à
+  // ses deux bouts le temps de ce prisme. Compté dans e.piliersDebouche (checkup).
+  function _prismeEtendu(lot, ring, y0, y1, col, m) {
+    const O = lot.ombre;
+    if (O) lot.ombre = Object.assign({}, O, { sol: y0, plafond: y1 });
+    try { _prisme(lot, ring, y0, y1, col, true, m); } finally { if (O) lot.ombre = O; }
+    _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
   }
 
   // Vide restant (m) au-dessus d'une masse en (x, z) m ; Infinity hors masse, sur un sol abaissé (plus de vide que le
@@ -1222,20 +1461,16 @@
   // texturé 🧱). `pans` (facultatif) { lot, col, tex, motif } : les pans dans un autre lot que le dessus (remblai : le
   // dessus en sol damé, la coupe en terre et cailloux, _masseSol). Rend le nombre de triangles posés.
   function _maillageMasse(lot, m, col, tex, motif, pans) {
-    const w = m.x1 - m.x0, d = m.z1 - m.z0;
-    // Budget : 2 triangles par case (≈ w × d / pas²) + 2 par pan (≈ périmètre / pas) ≤ 90 % de MASSE.triMax (les cases
-    // découpées au contour en ajoutent un peu) → plus petit pas qui tient, jamais sous MASSE.pas.
-    let per = 0;
-    m.ring.forEach(function (q, i) {
-      const r = m.ring[(i + 1) % m.ring.length];
-      per += Math.hypot(r[0] - q[0], r[1] - q[1]);
-    });
-    const T = MASSE.triMax * 0.9;
-    const pas = Math.max(MASSE.pas, (2 * per + Math.sqrt(4 * per * per + 8 * T * w * d)) / (2 * T));
-    const nx = Math.max(1, Math.ceil(w / pas)), nz = Math.max(1, Math.ceil(d / pas));
+    // Débouché : la grille de ses cases percées (_percesDe, la même formule) ; le sol de chaque case suit SA classe
+    // (percée : la pente jusqu'au sol du dessous ; borgne : jamais sous d.borgne), marche verticale entre les deux.
+    const g = m.perces || _grilleMasse(m.ring), pas = g.pas, nx = g.nx, nz = g.nz, db = m.debouche;
     const mt = motif || REMBLAIS.m, P = pans || { lot: lot, col: col, tex: tex, motif: mt };
     const lp = P.lot, mp = P.motif || REMBLAIS.m, avant = lot.p.length + (lp !== lot ? lp.p.length : 0);
-    const H = function (x, z) { return _solMasseDe(m, x, z); };
+    const solCase = function (perce, x, z) {
+      const v = window.KtaMasseSol.sol(m, x, z);
+      return m.decale + (perce ? v : Math.max(v, db.borgne));
+    };
+    let H = function (x, z) { return _solMasseDe(m, x, z); };
     const uv = function (a, b, c) {
       return tex ? [a[0] / mt, a[2] / mt, b[0] / mt, b[2] / mt, c[0] / mt, c[2] / mt] : undefined;
     };
@@ -1256,24 +1491,6 @@
       if (cy < 0) { cx = -cx; cy = -cy; cz = -cz; }
       lot.tri(a, b, c, [cx / l, cy / l, cz / l], ombre(cy / l), uv(a, b, c));
     };
-    // Découpe (Sutherland-Hodgman) de l'anneau par la case [x0, x1] × [z0, z1] (convexe : l'anneau peut être concave).
-    const decouper = function (x0, z0, x1, z1) {
-      let p = m.ring;
-      const bords = [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]];
-      for (let b = 0; b < 4 && p.length; b++) {
-        const ax = bords[b][0], v = bords[b][1], s = bords[b][2], q = [];
-        for (let i = 0; i < p.length; i++) {
-          const A = p[i], B = p[(i + 1) % p.length], ia = (A[ax] - v) * s >= 0, ib = (B[ax] - v) * s >= 0;
-          if (ia) q.push(A);
-          if (ia !== ib) {
-            const t = (v - A[ax]) / (B[ax] - A[ax]);
-            q.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
-          }
-        }
-        p = q;
-      }
-      return p;
-    };
     // Galerie : une case toute dans la roche (aucun coin dans l'emprise) n'est pas dessinée — vue d'en haut, la masse
     // ne déborde pas du tube de plus d'une case ; ce qui dépasse reste derrière les parois.
     const G = window.KtaGalerie, sc = _e.sc, niv = _e.niveau === null ? undefined : _e.niveau;
@@ -1284,12 +1501,31 @@
         !G.dedans(x1 * sc, z1 * sc, niv) && !G.dedans(x0 * sc, z1 * sc, niv) &&
         !G.dedans((x0 + x1) / 2 * sc, (z0 + z1) / 2 * sc, niv);
     };
+    const R = db ? _e.pansDebouche || (_e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0, marches: 0,
+      percees: 0, borgnes: 0 }) : null;
+    const ciel = db ? Math.min(m.decale, m.decale - db.D + db.hDessous) : 0;
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
-        const x0 = m.x0 + i * pas, z0 = m.z0 + j * pas, x1 = Math.min(m.x1, x0 + pas), z1 = Math.min(m.z1, z0 + pas);
+        const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
         if (dansRoche(x0, z0, x1, z1)) continue;
-        const poly = decouper(x0, z0, x1, z1);
+        const poly = _decouperCase(m.ring, x0, z0, x1, z1);
         if (poly.length < 3) continue;
+        if (db) {
+          const perce = _perceCase(m.perces, i, j);
+          H = function (x, z) { return solCase(perce, x, z); };
+          if (perce) R.percees++; else R.borgnes++;
+          // Marche : côté de la case borgne partagé avec une case percée, de la roche du plancher (au plus bas le
+          // plafond du niveau du dessous) jusqu'au fond borgne, tournée vers le trou.
+          for (let k = 0; !perce && k < poly.length; k++) {
+            const A = poly[k], B = poly[(k + 1) % poly.length];
+            const cote = A[0] === x0 && B[0] === x0 ? [i - 1, j, -1, 0] : A[0] === x1 && B[0] === x1 ? [i + 1, j, 1, 0]
+              : A[1] === z0 && B[1] === z0 ? [i, j - 1, 0, -1] : A[1] === z1 && B[1] === z1 ? [i, j + 1, 0, 1] : null;
+            if (!cote || cote[0] < 0 || cote[0] >= nx || cote[1] < 0 || cote[1] >= nz) continue;
+            if (!_perceCase(m.perces, cote[0], cote[1])) continue;
+            if (_bandeDebouche(P, A, B, Math.max(ciel, solCase(true, A[0], A[1])), H(A[0], A[1]),
+              Math.max(ciel, solCase(true, B[0], B[1])), H(B[0], B[1]), [cote[2], 0, cote[3]])) R.marches++;
+          }
+        }
         const v3 = poly.map(function (q) { return [q[0], H(q[0], q[1]), q[1]]; });
         let tris;
         if (poly.length === 3 || poly.length === 4) tris = poly.length === 3 ? [[0, 1, 2]] : [[0, 1, 2], [0, 2, 3]];
@@ -1303,7 +1539,7 @@
       }
     }
     // Sol abaissé qui débouche : ses bords suivent la roche et l'union des vides (_pansDebouche).
-    if (m.debouche) _pansDebouche(P, m, pas);
+    if (m.debouche) _pansDebouche(P, m, pas, solCase);
     // Pans : le long de chaque bord, du sol (0) au dessus calculé (ou au fond, tournés vers l'intérieur, pour un sol
     // abaissé) ; nuls (talus) là où le bord est ouvert.
     for (let i = 0; !m.debouche && i < m.ring.length; i++) {
@@ -1329,50 +1565,55 @@
     return (lot.p.length + (lp !== lot ? lp.p.length : 0) - avant) / 9;
   }
 
-  // Bords d'un sol abaissé qui débouche (contrat : DEBOUCHE), par morceaux de `pas` m, dans le lot des pans `P`
-  // ({ lot, col, tex, motif }). Repère du contexte : b = sol du niveau de la zone (m.decale), fond = b − D (sol du
-  // niveau du dessous), ciel = fond + sa hauteur. Par morceau, le sol local s (masse) et, dehors, le vide du niveau du
-  // dessous (sonde à DEBOUCHE.sonde m du bord) :
-  //   roche  [max(ciel, s), b]   : toujours une paroi (la roche entre les deux niveaux), tournée vers le creux ;
-  //   tranche [s, min(ciel, b)]  : paroi seulement là où le niveau du dessous n'a PAS de vide dehors ;
-  //   flanc  [fond, s]           : le corps de la pente, vu du niveau du dessous, là où il a un vide dehors.
-  // Relevé dans e.pansDebouche ({ roche, tranche, ouverts, flanc } : morceaux), lu par etat().debouches.
-  function _pansDebouche(P, m, pas) {
-    const e = _e, d = m.debouche, b = m.decale, fond = b - d.D, ciel = Math.min(b, fond + d.hDessous);
-    const V = _videDe(d.dessous), mp = P.motif || REMBLAIS.m, cp = P.tex ? P.col
+  // Bande verticale d'un débouché entre A et B ([x, z] m), de [basA, hautA] à [basB, hautB], normale `nn`, dans le
+  // lot des pans `P` ({ lot, col, tex, motif }). → false si elle est nulle.
+  function _bandeDebouche(P, A, B, basA, hautA, basB, hautB, nn) {
+    if (hautA - basA < DEBOUCHE.eps && hautB - basB < DEBOUCHE.eps) return false;
+    const mp = P.motif || REMBLAIS.m, cp = P.tex ? P.col
       : { r: P.col.r * MASSE.ombreMin, g: P.col.g * MASSE.ombreMin, b: P.col.b * MASSE.ombreMin };
-    const R = e.pansDebouche || (e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0 });
     const su = function (a, q, c) {
       return P.tex ? [a[0] / mp + a[2] / mp, a[1] / mp, q[0] / mp + q[2] / mp, q[1] / mp, c[0] / mp + c[2] / mp,
         c[1] / mp] : undefined;
     };
+    const A0 = [A[0], basA, A[1]], B0 = [B[0], basB, B[1]], B1 = [B[0], Math.max(basB, hautB), B[1]];
+    const A1 = [A[0], Math.max(basA, hautA), A[1]];
+    P.lot.tri(A0, B0, A1, nn, cp, su(A0, B0, A1));
+    P.lot.tri(B0, B1, A1, nn, cp, su(B0, B1, A1));
+    return true;
+  }
+
+  // Bords d'un sol abaissé qui débouche (contrat : DEBOUCHE), par morceaux de `pas` m, dans le lot des pans `P`
+  // ({ lot, col, tex, motif }). Repère du contexte : b = sol du niveau de la zone (m.decale), fond = b − D (sol du
+  // niveau du dessous), ciel = fond + sa hauteur. Par morceau, la classe de la case juste dedans et son sol s :
+  //   borgne : paroi [s, b], le bord d'un sol abaissé ordinaire ;
+  //   percée : roche [max(ciel, s), b], le plancher traversé, toujours ; tranche [s, ciel] seulement là où le niveau
+  //            du dessous n'a PAS de vide juste dehors (la limite de son vide : sa propre règle du pas y arrête) ;
+  //            flanc [fond, s], le corps de la pente vu du niveau du dessous.
+  // Relevé dans e.pansDebouche ({ roche, tranche, ouverts, flanc, marches, percees, borgnes }), lu par
+  // etat().debouches.
+  function _pansDebouche(P, m, pas, solCase) {
+    const e = _e, d = m.debouche, b = m.decale, fond = b - d.D, ciel = Math.min(b, fond + d.hDessous);
+    const V = m.perces.V, R = e.pansDebouche;
     for (let i = 0; i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
       const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
       if (l < 1e-6) continue;
       const k = Math.max(1, Math.ceil(l / pas)), n = [-dz / l, 0, dx / l];   // vers l'intérieur (sens positif)
       for (let j = 0; j < k; j++) {
-        const ax = p[0] + dx * j / k, az = p[1] + dz * j / k;
-        const bx = p[0] + dx * (j + 1) / k, bz = p[1] + dz * (j + 1) / k;
-        const sa = Math.max(fond, Math.min(b, _solMasseDe(m, ax, az)));
-        const sb = Math.max(fond, Math.min(b, _solMasseDe(m, bx, bz)));
-        const ox = (ax + bx) / 2 + dz / l * DEBOUCHE.sonde, oz = (az + bz) / 2 - dx / l * DEBOUCHE.sonde;
-        const vide = V.partout || V.vide(ox * e.sc, oz * e.sc);
-        // Bande [bas, haut] à chaque bout du morceau (hauteurs propres à A et à B), normale `nn`.
-        const bande = function (basA, hautA, basB, hautB, nn) {
-          if (hautA - basA < DEBOUCHE.eps && hautB - basB < DEBOUCHE.eps) return false;
-          const A0 = [ax, basA, az], B0 = [bx, basB, bz], B1 = [bx, Math.max(basB, hautB), bz];
-          const A1 = [ax, Math.max(basA, hautA), az];
-          P.lot.tri(A0, B0, A1, nn, cp, su(A0, B0, A1));
-          P.lot.tri(B0, B1, A1, nn, cp, su(B0, B1, A1));
-          return true;
-        };
-        if (bande(Math.max(ciel, sa), b, Math.max(ciel, sb), b, n)) R.roche++;
-        if (!vide) { if (bande(sa, ciel, sb, ciel, n)) R.tranche++; }
-        else {
-          if (ciel - Math.min(sa, sb) > DEBOUCHE.eps) R.ouverts++;
-          if (bande(fond, sa, fond, sb, [-n[0], 0, -n[2]])) R.flanc++;
+        const A = [p[0] + dx * j / k, p[1] + dz * j / k], B = [p[0] + dx * (j + 1) / k, p[1] + dz * (j + 1) / k];
+        const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
+        const perce = _perce(m.perces, mx + n[0] * DEBOUCHE.sonde, mz + n[2] * DEBOUCHE.sonde);
+        const sa = Math.min(b, solCase(perce, A[0], A[1])), sb = Math.min(b, solCase(perce, B[0], B[1]));
+        if (!perce) {
+          if (_bandeDebouche(P, A, B, sa, b, sb, b, n)) R.roche++;
+          continue;
         }
+        if (_bandeDebouche(P, A, B, Math.max(ciel, sa), b, Math.max(ciel, sb), b, n)) R.roche++;
+        const ox = mx - n[0] * DEBOUCHE.sonde, oz = mz - n[2] * DEBOUCHE.sonde;
+        if (V.partout || V.vide(ox * e.sc, oz * e.sc)) {
+          if (ciel - Math.min(sa, sb) > DEBOUCHE.eps) R.ouverts++;
+        } else if (_bandeDebouche(P, A, B, sa, ciel, sb, ciel, n)) R.tranche++;
+        if (_bandeDebouche(P, A, B, fond, Math.min(sa, ciel), fond, Math.min(sb, ciel), [-n[0], 0, -n[2]])) R.flanc++;
       }
     }
   }
@@ -1398,22 +1639,31 @@
     const e = _e, t0 = performance.now(), m = _masseDe(z);
     if (!m) return;
     // Sol abaissé : le sol du niveau (ou du voisin construit) est troué sur le contour, comme la bouche d'un puits.
-    if (m.H < 0 && trous) {
+    if (m.H < 0 && !m.debouche && trous) {
       const bit = (e.bitsPlans || { sol: GABARIT.sol }).sol;
       _dessus(trous[bit] || (trous[bit] = new Lot()), m.ring, 0, BLANC);
     }
-    // Débouché (contrat : DEBOUCHE) : le plafond du niveau du dessous s'ouvre sur le contour, et son sol (le fond de
-    // la masse le remplace) ; emprunté, c'est le plafond du contexte et le sol du niveau du dessus.
+    // Débouché (contrat : DEBOUCHE) : le sol du niveau de la zone est ouvert sur tout le contour ; le plafond et le
+    // sol du niveau du dessous (le fond de la masse le remplace) seulement sur les cases percées. Emprunté : le
+    // contexte est le niveau du dessous.
     if (m.debouche && trous) {
       const d = m.debouche, ici = e.bitsPlans || { sol: GABARIT.sol, plafond: GABARIT.plafond };
-      const trou = function (bit, y) { if (bit) _dessus(trous[bit] || (trous[bit] = new Lot()), m.ring, y, BLANC); };
-      const autre = _bitsPlansDe(d.autre);
+      const trou = function (bit, y, polys) {
+        if (!bit) return;
+        const lot = trous[bit] || (trous[bit] = new Lot());
+        polys.forEach(function (poly) { _dessus(lot, poly, y, BLANC); });
+      };
+      const autre = _bitsPlansDe(d.autre), perces = _polysPerces(m.perces);
       if (m.decale) {
-        trou(ici.plafond, e.hauteur);
-        if (autre) trou(autre.sol, m.decale);
-      } else if (autre) {
-        trou(autre.plafond, -d.D + d.hDessous);
-        trou(autre.sol, -d.D);
+        trou(ici.plafond, e.hauteur, perces);
+        trou(ici.sol, 0, perces);
+        if (autre) trou(autre.sol, m.decale, [m.ring]);
+      } else {
+        trou(ici.sol, 0, [m.ring]);
+        if (autre) {
+          trou(autre.plafond, -d.D + d.hDessous, perces);
+          trou(autre.sol, -d.D, perces);
+        }
       }
       e.debouchesDessines = (e.debouchesDessines || 0) + 1;
     }
@@ -1459,19 +1709,21 @@
     return true;
   }
 
-  // Sol abaissé qui débouche (contrat : DEBOUCHE) : passé la mi-profondeur (plus DEBOUCHE.hyst), la scène passe au
-  // niveau d'en face, à la même place, sans fondu ni geste ; jamais pendant une chute (elle finit dans son repère).
-  // Le niveau est tenu comme après 🪜 (niveauLibre). → true si basculé.
+  // Sol abaissé qui débouche (contrat : DEBOUCHE) : les pieds passés sous d.bascule (plus DEBOUCHE.hyst), la scène
+  // passe au niveau d'en face, à la même place, sans fondu ni geste ; jamais pendant une chute (elle finit dans son
+  // repère). Le niveau est tenu comme après 🪜 (niveauLibre). Arrivé au niveau du dessous, une place que sa règle
+  // jugerait coincée (bord d'une case percée) est ramenée au point libre le plus proche. → true si basculé.
   function _suivreDebouche() {
     const e = _e;
     if (e.mode !== "libre" || e.geste || e.vue === "plongee" || !Number.isInteger(e.niveau) || _enChute()) return false;
     const x = e.pos.x / e.sc, z = e.pos.y / e.sc;
     if (_surPente(x, z, 0)) return false;
-    const m = _dansDebouche(x, z);
+    const m = _masseDebouche(x, z);
     if (!m) return false;
     const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
     // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
-    if (m.decale ? s <= -d.D / 2 + hy : s >= -d.D / 2 - hy) return false;
+    if (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) return false;
+    const descend = !m.decale;
     const cfg = window.APP_CONFIG || {};
     e.niveauLibre = d.autre;
     e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
@@ -1479,6 +1731,7 @@
     e.debouchesFranchis = (e.debouchesFranchis || 0) + 1;
     console.log("[Vue3D] sol abaissé qui débouche : passage au niveau " + d.autre);
     _reindexer();
+    if (descend) _degager();
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
@@ -2329,7 +2582,10 @@
       } else if (_estLigne(s.type)) {
         _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m);
       } else {
-        _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
+        // Prise dans un débouché (contrat : DEBOUCHE) : une seule géométrie sur toute son étendue.
+        const ed = _etendueDebouche(s);
+        if (ed) _prismeEtendu(lot, _anneau(s.points, sc), ed[0], ed[1], col, m);
+        else _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
       }
       if (!pente) _structureSurTremie(lot, s, hs, col, m);
     }
@@ -5094,8 +5350,14 @@
     e.pentes = _pentesDuNiveau(e.niveau, d.jonctions);
     // Zones jonction du niveau : leurs structures des autres niveaux sont dessinées et bloquent avec lui.
     if (!e.galerie) d.structures = d.structures.concat(_structuresEmpruntees(e.niveau, e.pentes));
-    // Sols abaissés du niveau du dessus qui débouchent ici : dessinés par le niveau actif (contrat : DEBOUCHE).
+    // Sols abaissés du niveau du dessus qui débouchent ici : dessinés par le niveau actif, avec les structures de ce
+    // niveau qui plongent jusqu'à notre sol (contrat : DEBOUCHE).
+    e.zonesDb = null; e.dansTrou = null;
     d.zones = d.zones.concat(_debouchesEmpruntes(e.niveau));
+    const plongeants = _plongeantsDe(e.niveau);
+    d.structures = d.structures.concat(plongeants);
+    e.plongeNiveaux = plongeants.map(function (s) { return Number.isInteger(s.level) ? s.level : 0; })
+      .filter(function (n, i, t) { return t.indexOf(n) === i; });
     e.structPente = new Map(); e.paroisCoupees = 0; e.zonesPente = 0;
     e.pansDebouche = null; e.debouchesDessines = 0;
     if (!reprise) e.piliersBras = null;   // relevé des piliers à bras (_pilierBras) : tuiles reprises gardées
@@ -5113,6 +5375,7 @@
     // Masses au sol du niveau (sol, talus, seuils) : après le modèle du rendu et la grille des structures (bords
     // fermés).
     e.massesCache = null; e.trianglesMasses = 0; e.trianglesMasseMax = 0; e.msMasses = 0; e.piedsMasse = 0;
+    e.piliersDebouche = 0;
     e.masses = _massesDuNiveau();
     e.massesNiveau = e.niveau;
     e.volumesIti = _volumesIti(d.zones);
@@ -6258,15 +6521,17 @@
     return k;
   }
 
-  // Règle du pas dans un sol abaissé qui débouche (contrat : DEBOUCHE), pour un pas qui en part ou y arrive : son
-  // contour entier est un vide (pas de paroi de tube), seules arrêtent les structures du niveau de la scène et les
-  // zones qui bouchent ; une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDe), jamais
-  // dans la roche. → -1 (couloir coupé, arrivée dans la roche ou hors plan) ou rayons bloqués à l'arrivée.
+  // Règle du pas dans un sol abaissé qui débouche, au niveau de la zone (contrat : DEBOUCHE), pour un pas qui en
+  // part ou y arrive : son contour entier est un vide (pas de paroi de tube), seules arrêtent les structures du
+  // niveau de la scène, celles du niveau du dessous qui montent par le trou (_monteIci) et les zones qui bouchent ;
+  // une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDe), jamais dans la roche.
+  // → -1 (couloir coupé, arrivée dans la roche ou hors plan) ou rayons bloqués à l'arrivée.
   function _bloqueDebouche(x0, y0, x1, y1, ux, uy) {
     const e = _e, r = RAYON_CORPS * e.sc, fx = x1 + ux * r, fy = y1 + uy * r, segs = [];
     const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
     if (pc && (fx < 0 || fy < 0 || fx > pc.imageWidth || fy > pc.imageHeight)) return -1;
-    if (!_dansDebouche(x1 / e.sc, y1 / e.sc)) {
+    const m1 = _dansDebouche(x1 / e.sc, y1 / e.sc), md = m1 || _dansDebouche(x0 / e.sc, y0 / e.sc);
+    if (!m1) {
       const V = _videDe(e.niveau);
       if (!V.partout && !V.vide(x1, y1)) return -1;
     }
@@ -6281,9 +6546,10 @@
     const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
     const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
     const a = e.galerie || typeof S !== "function" ? [] : S(segs, n, true);
+    const b = e.galerie || typeof S !== "function" || !md ? [] : S(segs, md.debouche.dessous, true, _monteIci);
     let k = 0;
     for (let i = 0; i < segs.length; i++) {
-      if (!(z[i] || a[i])) continue;
+      if (!(z[i] || a[i] || b[i])) continue;
       if (i < nRails) return -1;
       k++;
     }
@@ -10217,6 +10483,10 @@
     if (performance.now() - c.t0 >= c.d * 1000) {
       e.chute = null;
       if (!c.monte) e.atterri = performance.now();
+      // 🩸 La bascule de niveau d'un débouché attend la fin de la chute (_suivreDebouche) : sans cette marque, elle
+      // ne serait relue qu'au pas suivant ; immobile au fond, la scène resterait celle du niveau quitté, dont la
+      // règle refuse un pas qui sort du contour.
+      e.finChute = true;
       e.sale = true;
       return false;
     }
@@ -10488,6 +10758,12 @@
         const p = window.KtaGalerie.paroisBloquent(segs, n);
         r = r.map(function (b, i) { return b || p[i]; });
       }
+      // Structures du niveau du dessus qui plongent jusqu'à notre sol par un débouché (_plongeantsDe).
+      (_e.plongeNiveaux || []).forEach(function (o) {
+        if (typeof window.ktaSegmentsBloquesParStructure !== "function") return;
+        const q = window.ktaSegmentsBloquesParStructure(segs, o, true, _plongeIci);
+        r = r.map(function (b, i) { return b || q[i]; });
+      });
       // Structures d'un niveau entremêlé qui montent dans notre tranche (_niveauxQuiBloquent).
       (_e.autresBloquent || []).forEach(function (o) {
         if (typeof window.ktaSegmentsBloquesParStructure !== "function") return;
@@ -13838,10 +14114,11 @@
     _majDonnees();
     if (e.dessin) _majDessin();
     // Galerie inclinée franchie et 🪜 : relus dès que la place bouge (au cm, sans seuil : l'hystérésis de la pente
-    // est de 0,3 m, le 🪜 se montre à 2 m) ou que la scène a changé ; immobile, rien.
+    // est de 0,3 m, le 🪜 se montre à 2 m), que la scène a changé ou qu'une chute vient de finir ; immobile, rien.
     const s0 = _etatScene(), sp = e.scenePas;
-    if (!_memeScene(sp, s0) || s0.px !== sp.px || s0.py !== sp.py || e.passageSig === null) {
+    if (!_memeScene(sp, s0) || s0.px !== sp.px || s0.py !== sp.py || e.passageSig === null || e.finChute) {
       e.scenePas = s0;
+      e.finChute = false;
       if (!_suivrePente()) _suivreDebouche();
       _majPassage();
     }
@@ -16881,10 +17158,12 @@
       // decale = D), dessins, bords posés, bascules de scène.
       debouches: { masses: (e.masses || []).filter(function (m) { return !!m.debouche; }).map(function (m) {
         return { uid: m.z.uid || null, D: +m.debouche.D.toFixed(3), decale: +m.decale.toFixed(3),
-          roche: +m.debouche.roche.toFixed(3), autre: m.debouche.autre };
+          roche: +m.debouche.roche.toFixed(3), autre: m.debouche.autre, borgne: +m.debouche.borgne.toFixed(3),
+          bascule: +m.debouche.bascule.toFixed(3), aucun: m.perces.aucun, tout: m.perces.tout };
       }), dessines: e.debouchesDessines || 0, pans: Object.assign({}, e.pansDebouche || {}),
-      franchis: e.debouchesFranchis || 0,
-      dedans: !!_dansDebouche(e.pos.x / e.sc, e.pos.y / e.sc) },
+      franchis: e.debouchesFranchis || 0, piliers: e.piliersDebouche || 0,
+      plongeants: (e.plongeNiveaux || []).slice(),
+      dedans: !!_masseDebouche(e.pos.x / e.sc, e.pos.y / e.sc) },
       plaques: e.plaques ? { n: e.plaques.size, octets: Array.from(e.plaques.values()).reduce(function (s, t) {
         return s + t.octets;
       }, 0), noms: Array.from(e.plaques.values()).map(function (t) { return t.nom; }),
