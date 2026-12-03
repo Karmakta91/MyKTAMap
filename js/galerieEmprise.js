@@ -260,6 +260,11 @@
     if (!sc || !r || r.type !== "jonction" || !Array.isArray(r.points)) return null;
     if (!Number.isInteger(r.fromLevel) || !Number.isInteger(r.toLevel) || r.fromLevel === r.toLevel) return null;
     if (r.fromLevel !== niveau && r.toLevel !== niveau) return null;
+    // ⚠️ contrat (décision produit) : le raccord d'un sol abaissé qui débouche (masseSol.js > deboucheDuTrace) n'est
+    // pas une galerie inclinée : la masse porte la descente (son sol, ses pentes posées), le tracé ne sert que
+    // l'itinéraire.
+    if (window.KtaMasseSol && typeof window.KtaMasseSol.deboucheDuTrace === "function" &&
+        window.KtaMasseSol.deboucheDuTrace(r)) return null;
     let pts = r.points.filter(function (q) { return q && Number.isFinite(q.x) && Number.isFinite(q.y); })
       .map(function (q) { return [q.x, q.y]; });
     if (pts.length < 2) return null;
@@ -378,6 +383,7 @@
         mel(o.points.length); mel(o.level); mel(ty.length);
         for (let k = 0; k < ty.length; k++) mel(ty.codePointAt(k));
         if (Array.isArray(o.niveaux)) o.niveaux.forEach(mel);   // zone sur plusieurs niveaux
+        if (o.debouche === true) mel(7);   // sol abaissé qui débouche : son raccord n'est plus une galerie inclinée
         const p = o.points[0], q = o.points[o.points.length - 1];
         if (p && q) { mel(p.x * 10); mel(p.y * 10); mel(q.x * 10); mel(q.y * 10); }
       }
