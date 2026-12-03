@@ -55,6 +55,13 @@
   · fini: menu, fiche et 2D livrés, checkups masse-sol et debouche verts, après le merge v2.35.1
   · depuis: 03/12/2026 · taille: L · id: sol-relief-outil`
 
+- **Tracker : précision de la détection de pas** — seuil fixe sur une norme qui contient la gravité (tout ou rien
+  selon l'allure et le portage, faux pas à l'arrêt) et pas raccourci du cosinus cap / galerie en navigation
+  intelligente. Pistes classées, protocole de mesure, mode qui apprend : `docs/ETUDE_PRECISION_TRACKER.md`.
+  `qui: KARMA · action: relevé de référence T1 et T2 de l étude puis choix du premier lot
+  · fini: ordre des lots tranché, questions de l étude répondues · depuis: 03/12/2026 · taille: M
+  · id: tracker-precision-pas`
+
 - **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
   intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
   appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
