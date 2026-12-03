@@ -752,8 +752,9 @@
   // ── Sol abaissé qui débouche sur le niveau du dessous (fiche : case « Débouche en dessous ») ──────────
   // ⚠️ contrat : `debouche: true` écrit seulement pour une part < 0 ; décoché, le champ est RETIRÉ (aucun plan existant
   // ne change). Lecture : masseSol.js > debouche, jamais le champ en direct. Même objet muté (uid, touch), une
-  // entrée ⏪.
-  function changerDebouche(obj, oui) {
+  // entrée ⏪. `part` (facultatif, case cochée seulement) : part négative choisie dans la fiche sans avoir été
+  // appliquée ; elle est écrite dans le même geste (même entrée ⏪), comme changerComble l'aurait fait.
+  function changerDebouche(obj, oui, part) {
     // 🔒 lecture seule
     if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
     if (!obj || obj.type !== "masse-sol") return false;
@@ -763,11 +764,14 @@
     const idx = _indexDe(liste, obj);
     if (idx < 0) return _introuvable("zones");
     const cible = liste[idx];
-    const comble = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(cible) : 0.5;
-    if (cible.type !== "masse-sol" || (oui && !(comble < 0))) return false;
-    if ((cible.debouche === true) === !!oui) return false;   // rien à annuler
+    const actuelle = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(cible) : 0.5;
+    const v = Number(part), poser = !!oui && part !== undefined && part !== null && _combleValide(v) && v < 0 &&
+      v !== actuelle;
+    if (cible.type !== "masse-sol" || (oui && !((poser ? v : actuelle) < 0))) return false;
+    if ((cible.debouche === true) === !!oui && !poser) return false;   // rien à annuler
     const avant = (window.HistoryManager && window.HistoryManager.captureState)
       ? window.HistoryManager.captureState("zones") : null;
+    if (poser) { cible.comble = v; delete cible.nature; }
     if (oui) cible.debouche = true; else delete cible.debouche;
     if (window.KtaUid) window.KtaUid.touch(cible);
     ecrire(liste);

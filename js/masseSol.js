@@ -20,7 +20,8 @@
 //   chevrons(zone, sc) → [[{ x, y }…]] (px du plan) : chevrons de pente et marque de fin ;
 //   debouche(zone) → { niveau, dessous, profondeur } | null : sol abaissé qui débouche (contrat plus bas), aussi
 //   window.ktaDeboucheZone ; niveauDessous(n) ; raccordDebouche(zone) → tracé jonction qui le relie | null ;
-//   proposerRaccord(zone) → tracé jonction proposé ; marquesDebouche(zone, sc) → flèche ↓ et ancre de l'étiquette.
+//   proposerRaccord(zone) → tracé jonction proposé ; marquesDebouche(zone, sc) → flèche ↓ et ancre de l'étiquette ;
+//   releveDessous(zone) → quelque chose de relevé au niveau du dessous sous le contour (sinon puits borgne).
 // ⚠️ contrat (décision produit, révision du 15/11/2026, docs/ETUDE_REMBLAIS.md) : SANS rampe, la masse est à pleine
 // hauteur du cran partout (sol = H dans tout le contour), ses bords sont des FRONTS verticaux (vue3d.js >
 // _masseBloque : monter bloqué, descendre = chute). Une RAMPE monte linéairement de son bord bas (0) jusqu'à sa fin
@@ -273,15 +274,69 @@
     const a = r.fromLevel, b = r.toLevel;
     if (!((a === d.niveau && b === d.dessous) || (a === d.dessous && b === d.niveau))) return false;
     const P = zone.points || [];
-    if (P.length < 3) return false;
-    for (let i = 0; i < r.points.length; i++) {
-      const q = r.points[i];
+    return P.length >= 3 && _touche(r.points, P, false);
+  }
+
+  // Un sommet de la ligne ou du contour `pts` est dans le contour `P`, ou un de ses segments le coupe (px du plan).
+  function _touche(pts, P, ferme) {
+    const n = pts.length, k = ferme ? n : n - 1;
+    for (let i = 0; i < n; i++) {
+      const q = pts[i];
       if (q && _dansPx(P, q.x, q.y)) return true;
-      if (i + 1 < r.points.length) {
-        for (let j = 0; j < P.length; j++) {
-          if (_croise(q, r.points[i + 1], P[j], P[(j + 1) % P.length])) return true;
-        }
+    }
+    for (let i = 0; i < k; i++) {
+      for (let j = 0; j < P.length; j++) {
+        if (_croise(pts[i], pts[(i + 1) % n], P[j], P[(j + 1) % P.length])) return true;
       }
+    }
+    return false;
+  }
+
+  // ⚠️ contrat (décision produit) : y a-t-il quelque chose de RELEVÉ au niveau du dessous sous le contour d'un sol
+  // abaissé qui débouche ? Un seul recouvrement suffit, sans seuil : un tracé de ce niveau (hors tracé jonction : le
+  // raccord ne prouve rien) dont un sommet est dans le contour ou qui le coupe, l'emprise des galeries de ce niveau
+  // (galerieEmprise.js > dedans, aux sommets, aux milieux des côtés et au centre), ou une zone ou une structure
+  // (pilier, mur, front) de ce niveau qui recoupe le contour. Sans rien : le trou s'arrête dans la roche (puits
+  // borgne) — la fiche, Vérifier le plan et la vue 3D lisent cette seule règle. `sources` (facultatif) :
+  // { traces, zones, structures } à lire à la place de la session et des calques. → true | false, null si la zone
+  // ne débouche pas.
+  function releveDessous(zone, sources) {
+    const d = debouche(zone);
+    if (!d) return null;
+    const P = zone.points || [], src = sources || {};
+    if (P.length < 3) return false;
+    const lire = function (f) { try { return (typeof f === "function" ? f() : []) || []; } catch (e) { return []; } };
+    const niv = function (o) { return Number.isInteger(o.level) ? o.level : 0; };
+    const traces = src.traces || _traces();
+    for (let i = 0; i < traces.length; i++) {
+      const r = traces[i];
+      if (!r || r._preview || r.type === "jonction" || r.type === "itinerary" || niv(r) !== d.dessous) continue;
+      if (Array.isArray(r.points) && r.points.length >= 2 && _touche(r.points, P, false)) return true;
+    }
+    const G = window.KtaGalerie;
+    if (G && typeof G.dedans === "function") {
+      const c = _centre(zone), sondes = c ? [c] : [];
+      P.forEach(function (q, i) {
+        const s = P[(i + 1) % P.length];
+        sondes.push(q, { x: (q.x + s.x) / 2, y: (q.y + s.y) / 2 });
+      });
+      for (let i = 0; i < sondes.length; i++) {
+        try { if (G.dedans(sondes[i].x, sondes[i].y, d.dessous)) return true; } catch (e) { break; }
+      }
+    }
+    const zones = src.zones || lire(window.getZones).concat(lire(window.getAllEmbeddedZones));
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (!z || z === zone || !Array.isArray(z.points) || z.points.length < 3) continue;
+      const nv = typeof window.ktaNiveauxObjet === "function" ? window.ktaNiveauxObjet(z) : [niv(z)];
+      if (nv.indexOf(d.dessous) < 0) continue;
+      if (_touche(z.points, P, true) || _dansPx(z.points, P[0].x, P[0].y)) return true;
+    }
+    const structures = src.structures || lire(window.getStructures).concat(lire(window.getAllEmbeddedStructures));
+    for (let i = 0; i < structures.length; i++) {
+      const s = structures[i];
+      if (!s || !Array.isArray(s.points) || s.points.length < 2 || niv(s) !== d.dessous) continue;
+      if (_touche(s.points, P, s.points.length > 2)) return true;
     }
     return false;
   }
@@ -402,6 +457,6 @@
     suivreBords: suivreBords, rampes: rampes,
     chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,
     estRaccord: estRaccord, deboucheDuTrace: deboucheDuTrace, proposerRaccord: proposerRaccord,
-    marquesDebouche: marquesDebouche };
+    marquesDebouche: marquesDebouche, releveDessous: releveDessous };
   window.ktaDeboucheZone = debouche;
 })();

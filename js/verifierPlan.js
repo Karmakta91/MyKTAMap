@@ -379,7 +379,9 @@ window.KtaVerifierPlan = (function () {
   // ── C13 : sol abaissé qui débouche sans raccord ──────────
   // L'itinéraire ne change de niveau que par un tracé jonction : un débouché que rien ne relie se voit et se marche en
   // 3D mais reste hors de l'itinéraire (décision produit). Case cochée sans effet (zone sur plusieurs niveaux, aucun
-  // niveau dessous, dénivelé nul) : dite aussi, en information.
+  // niveau dessous, dénivelé nul) : dite aussi, en information. Rien de relevé au niveau du dessous sous le contour
+  // (masseSol.js > releveDessous, la règle de la fiche) : puits borgne, dit à la place du raccord (qui n'aurait pas
+  // de sens).
   function _c13(d) {
     const M = window.KtaMasseSol;
     if (!M || typeof M.debouche !== "function" || !d.multiLevel) return [];
@@ -391,6 +393,9 @@ window.KtaVerifierPlan = (function () {
       if (!db) {
         out.push(_constat("C13", e, "sansEffet",
           { gravite: GRAVITE_C13_SANS_EFFET, cle: "C13|" + _identite(z) + "|effet" }));
+      } else if (typeof M.releveDessous === "function" && M.releveDessous(z, { traces: d.roads || [],
+        zones: d.zones || [], structures: d.structures || [] }) === false) {
+        out.push(_constat("C13", e, "borgne", { dessous: db.dessous, cle: "C13|" + _identite(z) + "|borgne" }));
       } else if (!M.raccordDebouche(z, d.roads || [])) {
         out.push(_constat("C13", e, "sansRaccord", { dessous: db.dessous }));
       }

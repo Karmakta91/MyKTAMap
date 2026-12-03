@@ -1341,6 +1341,9 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   // raccordDebouche) avec « Proposer un raccord » (zones.js > ktaProposerRaccordDebouche : aperçu, puis validation).
   // ⚠️ Cachée pour une part positive (aussi en direct), et absente quand le débouché n'a pas de sens : plan à un
   // niveau, zone sur plusieurs niveaux, aucun niveau dessous. Lecture seule : l'état seul, s'il débouche.
+  // ⚠️ contrat (décision produit) : la case suit les niveaux DÉCLARÉS du plan ; la fiche dit ensuite ce que la
+  // géométrie donne (masseSol.js > releveDessous) : « Rejoint le niveau… » si quelque chose est relevé au niveau du
+  // dessous sous le contour, sinon l'avertissement du puits borgne (le trou s'arrête dans la roche).
   function _deboucheHtml(o, v, edit) {
     const M = window.KtaMasseSol;
     if (!M || typeof M.debouche !== "function") return "";
@@ -1353,8 +1356,11 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     if (d) {
       const prof = d.profondeur > 0 ? window.formatDistance(d.profondeur, 1) : "";
       const raccord = !!M.raccordDebouche(o);
-      etat = '<div class="kta-note-popup-debouche-etat">' +
-        _esc(window.I18n.t("masseSol.debouche.atteint", { niveau: window.ktaFormatNiveau(d.dessous), m: prof })) +
+      const borgne = typeof M.releveDessous === "function" && M.releveDessous(o) === false;
+      etat = '<div class="kta-note-popup-debouche-etat' + (borgne ? " kta-note-popup-debouche-alerte" : "") + '"' +
+        (borgne ? ' data-kta-borgne="1"' : "") + '>' +
+        _esc(borgne ? window.I18n.t("masseSol.debouche.borgne", { niveau: window.ktaFormatNiveau(d.dessous) })
+          : window.I18n.t("masseSol.debouche.atteint", { niveau: window.ktaFormatNiveau(d.dessous), m: prof })) +
         '</div><div class="kta-note-popup-debouche-etat' + (raccord ? "" : " kta-note-popup-debouche-alerte") + '">' +
         _esc(window.I18n.t(raccord ? "masseSol.debouche.raccordOk" : "masseSol.debouche.raccordAucun")) + '</div>' +
         (edit && !raccord ? '<div class="kta-popup-actions kta-note-popup-actions">' +
@@ -1431,7 +1437,9 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     // Sol abaissé qui débouche : sa profondeur est le dénivelé jusqu'au sol du dessous, dit par le bloc du débouché.
     const db = v < 0 && window.KtaMasseSol && typeof window.KtaMasseSol.debouche === "function" &&
       window.KtaMasseSol.debouche(o);
-    if (db && db.profondeur > 0) return window.I18n.t("masseSol.metresDebouche", { m: f(db.profondeur) });
+    if (db && db.profondeur > 0 && window.KtaMasseSol.releveDessous(o) !== false) {
+      return window.I18n.t("masseSol.metresDebouche", { m: f(db.profondeur) });
+    }
     if (mh.m < 0) return window.I18n.t("masseSol.metresBas", { m: f(-mh.m), h: f(mh.h) });
     if (typeof window.ktaMasseNonExploitee === "function" && window.ktaMasseNonExploitee(o)) {
       return window.I18n.t("masseSol.metresNe", { m: f(mh.m), h: f(mh.h) });
@@ -1652,15 +1660,16 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
       // propose Comblé à partir de 1 (décision produit : un remblai jusqu'au ciel EST un Comblé). Saisie illisible,
       // nulle ou sous −1 (sol abaissé de plus d'une hauteur de niveau) : refusée DANS la fiche, qui reste ouverte.
       const cbBtn = popupRoot.querySelector(".kta-note-popup-comble-appliquer");
+      const cbAutre = popupRoot.querySelector(".kta-note-popup-comble-autre");
+      // Part choisie dans la fiche (cran coché ou « Autre »), appliquée ou non ; NaN si illisible.
+      const lireComble = function () {
+        const r = popupRoot.querySelector('.kta-note-popup-comble-crans input[type="radio"]:checked');
+        if (!r) return NaN;
+        if (r.value !== "autre") return Number(r.value);
+        return Number(String(cbAutre ? cbAutre.value : "").trim().replace(",", ".").replace("−", "-"));
+      };
       if (cbBtn && opts.convertir && window.KtaConvertir && window.KtaConvertir.changerComble) {
-        const cbAutre = popupRoot.querySelector(".kta-note-popup-comble-autre");
         const cbMetres = popupRoot.querySelector(".kta-note-popup-comble-metres");
-        const lireComble = function () {
-          const r = popupRoot.querySelector('.kta-note-popup-comble-crans input[type="radio"]:checked');
-          if (!r) return NaN;
-          if (r.value !== "autre") return Number(r.value);
-          return Number(String(cbAutre ? cbAutre.value : "").trim().replace(",", ".").replace("−", "-"));
-        };
         const natureBloc = popupRoot.querySelector(".kta-note-popup-nature");
         const deboucheBloc = popupRoot.querySelector(".kta-note-popup-debouche");
         const majMetres = function () {
@@ -1730,19 +1739,37 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
         });
       });
       // Sol abaissé : « Débouche en dessous » appliqué au clic ; popup fermée AVANT le setteur (il re-rend la famille).
+      // ⚠️ contrat (décision produit) : cocher applique d'abord la part négative CHOISIE dans la fiche, même sans
+      // « Appliquer la part comblée » (un geste, une entrée ⏪), puis le débouché ; la fiche reste ouverte (« Proposer
+      // le raccord » suit). Jamais de fermeture muette : part illisible ou plan en lecture seule = refus dit DANS la
+      // fiche, case remise ; setteur qui refuse = fiche rouverte et raison dite.
       const dbCase = popupRoot.querySelector(".kta-note-popup-debouche-cb");
       if (dbCase && opts.convertir && window.KtaConvertir && window.KtaConvertir.changerDebouche) {
         dbCase.addEventListener("change", function () {
           const obj = opts.convertir.obj, oui = dbCase.checked, ll = _ficheLatLng();
-          try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
-          if (window.KtaConvertir.changerDebouche(obj, oui)) {
-            if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
-              const cle = oui ? "masseSol.debouche.toastOui" : "masseSol.debouche.toastNon";
-              window.OOMGuard.showToast(window.I18n.t(cle), "success");
-            }
-            // La fiche reste ouverte : « Proposer le raccord » suit dans la même fiche.
-            window.ktaRouvrirFicheZone(obj, ll);
+          const statut = popupRoot.querySelector(".kta-note-popup-status");
+          const refuser = function (texte) {
+            dbCase.checked = !oui;
+            if (statut && texte) { statut.textContent = texte; statut.style.display = ""; }
+          };
+          const part = oui ? lireComble() : undefined;
+          if (oui && !(Number.isFinite(part) && part < 0 && part >= -1)) {
+            return refuser(window.I18n.t(Number.isFinite(part) && part < -1 ? "masseSol.tropBas"
+              : "masseSol.debouche.partInvalide"));
           }
+          if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee(true)) {
+            return refuser(window.I18n.t("masseSol.debouche.lectureSeule"));
+          }
+          try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
+          const fait = window.KtaConvertir.changerDebouche(obj, oui, part);
+          if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
+            const cle = !fait ? "masseSol.debouche.refus"
+              : oui ? "masseSol.debouche.toastOui" : "masseSol.debouche.toastNon";
+            window.OOMGuard.showToast(window.I18n.t(cle), fait ? "success" : "warn", fait ? undefined
+              : { important: true });
+          }
+          // La fiche reste ouverte : « Proposer le raccord » suit dans la même fiche.
+          window.ktaRouvrirFicheZone(obj, ll);
         });
       }
       const dbProposer = popupRoot.querySelector(".kta-note-popup-debouche-proposer");

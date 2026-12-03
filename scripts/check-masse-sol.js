@@ -478,6 +478,52 @@ function charger(win, fichiers) {
       !C.changerDebouche(Object.assign(z(), { comble: 0.5 }), true) && (z().comble = -0.5, true) &&
       C.changerDebouche(z(), true) && C.changerDebouche(z(), false) && !("debouche" in z()));
     const sR = w.ktaResolveStyle;
+    // Part choisie dans la fiche sans « Appliquer », puis case cochée : part et débouché en une entrée ⏪.
+    {
+      const avant = notes.length;
+      z().comble = 0.5; delete z().debouche;
+      t("fiche : case cochée avec une part négative non appliquée → part et `debouche` écrits, une entrée ⏪",
+        C.changerDebouche(z(), true, -0.75) && z().comble === -0.75 && z().debouche === true &&
+        notes.length === avant + 1);
+      t("fiche : part positive, nulle ou sous −1 passée avec la case → refus, rien d'écrit",
+        (z().comble = 0.5, delete z().debouche, true) && !C.changerDebouche(z(), true, 0.5) &&
+        !C.changerDebouche(z(), true, 0) && !C.changerDebouche(z(), true, -3) && z().comble === 0.5 &&
+        !("debouche" in z()) && notes.length === avant + 1);
+      z().comble = -0.5;
+    }
+    // Y a-t-il un dessous ici ? (releveDessous : la règle de la fiche, de Vérifier le plan et de la vue 3D)
+    {
+      z().debouche = true;
+      const dessous = [{ type: "principal", level: -1, points: [{ x: 90, y: -200 }, { x: 90, y: 200 }] }];
+      const loin = [{ type: "principal", level: -1, points: [{ x: 900, y: -200 }, { x: 900, y: 200 }] }];
+      const jonction = [{ type: "jonction", fromLevel: 0, toLevel: -1, points: [{ x: -50, y: 30 }, { x: 50, y: 30 }] }];
+      const autreNiveau = [{ type: "principal", level: 2, points: [{ x: 50, y: -50 }, { x: 50, y: 90 }] }];
+      t("dessous relevé : un tracé du niveau du dessous qui coupe le contour suffit",
+        M.releveDessous(z(), { traces: dessous, zones: [] }) === true &&
+        (roads = roads.concat(dessous), M.releveDessous(z()) === true) &&
+        (roads = roads.filter(function (r) { return r !== dessous[0]; }), M.releveDessous(z()) === false));
+      t("dessous relevé : faux sans rien sous le contour ; un tracé jonction ou un autre niveau ne comptent pas",
+        M.releveDessous(z(), { traces: loin, zones: [], structures: [] }) === false &&
+        M.releveDessous(z(), { traces: jonction.concat(autreNiveau), zones: [] }) === false);
+      t("dessous relevé : une zone du niveau du dessous qui recoupe (ou contient) le contour suffit",
+        M.releveDessous(z(), { traces: [], zones: [{ type: "eau", level: -1,
+          points: [{ x: 80, y: 20 }, { x: 300, y: 20 }, { x: 300, y: 40 }, { x: 80, y: 40 }] }] }) === true &&
+        M.releveDessous(z(), { traces: [], zones: [{ type: "eau", level: -1,
+          points: [{ x: -500, y: -500 }, { x: 500, y: -500 }, { x: 500, y: 500 }, { x: -500, y: 500 }] }] }) === true &&
+        M.releveDessous(z(), { traces: [], zones: [{ type: "eau", level: 0,
+          points: [{ x: 80, y: 20 }, { x: 300, y: 20 }, { x: 300, y: 40 }, { x: 80, y: 40 }] }, z()] }) === false);
+      t("dessous relevé : une structure du niveau du dessous sous le contour suffit (pilier, mur en ligne)",
+        M.releveDessous(z(), { traces: [], zones: [], structures: [{ type: "pilier-1", level: -1,
+          points: [{ x: 40, y: 20 }, { x: 60, y: 20 }, { x: 60, y: 40 }, { x: 40, y: 40 }] }] }) === true &&
+        M.releveDessous(z(), { traces: [], zones: [], structures: [{ type: "mur-ligne", level: -1,
+          points: [{ x: -50, y: 30 }, { x: 50, y: 30 }] }] }) === true &&
+        M.releveDessous(z(), { traces: [], zones: [], structures: [{ type: "pilier-1", level: 0,
+          points: [{ x: 40, y: 20 }, { x: 60, y: 20 }, { x: 60, y: 40 }, { x: 40, y: 40 }] }] }) === false);
+      t("dessous relevé : sans objet (null) quand la zone ne débouche pas",
+        M.releveDessous(Object.assign({}, z(), { debouche: undefined })) === null &&
+        M.releveDessous(Object.assign({}, z(), { level: -1 })) === null);
+      delete z().debouche;
+    }
     t("canon : aplat du débouché plus dense que celui d'un sol abaissé (exports, KMZ), clés internes retirées",
       sR("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.7 &&
       sR("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.5 &&
