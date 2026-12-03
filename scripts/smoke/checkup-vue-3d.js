@@ -19613,6 +19613,17 @@ async function sectionCapture(nav) {
     });
     verifier(vis.present && vis.visible && vis.ico && vis.dansTuile && !vis.haut && /\S/.test(vis.texte),
       nom + "ligne « Capturer la vue » dans le panneau ⚙️ (icône + texte), pas dans la rangée du haut", vis);
+    // 🩸 Toast relevé à l'appel, pas lu à l'écran : il peut être masqué (réglage des notifications laissé par une
+    // section précédente) ou déjà reparti le temps de lire le PNG.
+    await page.evaluate(function () {
+      const G = window.OOMGuard, orig = G.showToast;
+      window.__toastsCapture = [];
+      window.__toastOrig = orig;
+      G.showToast = function (m, type) {
+        window.__toastsCapture.push({ m: String(m), type: type });
+        return orig.apply(G, arguments);
+      };
+    });
     const [dl] = await Promise.all([
       page.waitForEvent("download", { timeout: 15000 }),
       page.click('#kta-vue3d [data-v3d="capturer"]')
@@ -19644,8 +19655,10 @@ async function sectionCapture(nav) {
     verifier(px.part > 0.02 && px.couleurs > 3, nom + "scène lisible : pixels non noirs et plusieurs couleurs", px);
     await page.waitForTimeout(400);
     const apres = await page.evaluate(function () {
-      const t = document.body.innerText;
-      return { toast: /myktamap-vue3d-\d{8}-\d{6}\.png/.test(t), actif: !!window.KtaVue3D.etat(),
+      const ts = window.__toastsCapture || [];
+      if (window.__toastOrig) { window.OOMGuard.showToast = window.__toastOrig; window.__toastOrig = null; }
+      const vu = ts.some(function (x) { return x.type === "success" && /myktamap-vue3d-\d{8}-\d{6}\.png/.test(x.m); });
+      return { toast: vu, actif: !!window.KtaVue3D.etat(),
         pdb: (function () {
           const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas");
           const gl = cv.getContext("webgl2") || cv.getContext("webgl");
@@ -20273,7 +20286,7 @@ async function sectionCapture(nav) {
             "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
             "vue3d.guidageMontrer", "vue3d.fichesMontrer",
             "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
-            "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.addons"].map(function (k) {
+            "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.capturerAide", "vue3d.addons"].map(function (k) {
             const t = window.I18n.t(k, { n: window.FilterPanel.nbActifs() });
             return t;
           }) };
