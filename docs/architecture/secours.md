@@ -249,6 +249,8 @@ couleurIdx auto-cyclique au create d'équipe (`s.groupes.length % PALETTE.length
 
 Pattern : `_hideModalForMap` (display:none) → floater bottom rouge avec instruction + actions → `map.on("click")` listener → `_finishMapMode` (cleanup + restore modale via _showModalAfterMap + _switchView("edit")).
 
+⚠️ **Choix sur la carte depuis la vue 3D** : le Mode Secours s'ouvre par-dessus la vue 3D (commande vocale « mode secours », alerte reçue) ; tous ses choix sur la carte (point, victime à préciser, zone, tracés) passent par `_hideModalForMap`, qui met la carte 2D au premier plan (`utils.js > ktaCarteAuPremierPlan` : la vue se ferme, sans se rouvrir), sinon consigne et clic resteraient sous la vue. Même règle pour « Choisir sur la carte » de « Je suis perdu » (`lostMode.js`, ouvert par le raccourci du Mode Secours) et pour le choix de position de la Sortie d'urgence (`sortieUrgence.js > _modePickerCarte`, voir `tracking.md` § La règle, côté consommateurs). Preuve : `scripts/smoke/checkup-urgence-vue3d.js`.
+
 **POINT** (`_startDefiningPoint`) : `map.once("click")` auto-cleanup. Capture {x, y, level} via `APP_CONFIG.activeLevel`. Plan→latlng via convention `imageHeight - y`.
 
 **POLYGON** (`_startDefiningZonePolygon`) : multi-clic. Preview L.polyline dashed rouge mise à jour à chaque sommet ajouté. Double-clic = ferme (min 3 sommets). Floater compte les sommets.

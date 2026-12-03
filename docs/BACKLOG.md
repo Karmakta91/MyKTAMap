@@ -48,10 +48,6 @@
 
 ## Ensuite
 
-- **Sortie d'urgence à la voix sans position : la vue 3D cache le choix sur la carte** — lancée à la voix vue 3D
-  ouverte et sans position connue, la sortie d'urgence ouvre son choix de position sur la carte 2D, derrière la vue
-  (aucun état lisible : le survol ne la voit pas non plus). Fermer la vue 3D quand la sortie a besoin de la carte.
-  `qui: Claude · action: topo puis lot · fini: choix de position visible depuis la vue 3D, survol coupé · depuis: 02/12/2026 · taille: S · id: urgence-voix-vue3d-carte`
 - **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
   intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
   appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
@@ -137,5 +133,11 @@
   `qui: Claude · action: brancher fondOsmPlan.js > _placerPanneau sur le même suivi des barres
   · fini: checkup-flyout-defilement étendu à une rotation panneau Fond de carte ouvert, vert · depuis: 28/11/2026
   · taille: XS · id: fond-carte-rotation-barre`
+- **Bouton 🎤 : libellés en clés brutes au démarrage** — commande vocale activée, le bouton est créé avant le
+  chargement des dictionnaires : `aria-label` et `title` restent `voice.mic.aria` / `voice.mic.title` (console :
+  clés manquantes), jamais réétiquetés (`voiceCommand.js > _injectMicButton`), relevé le 03/12/2026.
+  `qui: Claude · action: réétiqueter le bouton quand les dictionnaires sont prêts · fini: checkup voix activée au
+  démarrage, libellés traduits, aucune clé manquante en console · depuis: 03/12/2026 · taille: XS
+  · id: voix-micro-cles-brutes`
 
 ## Entrant

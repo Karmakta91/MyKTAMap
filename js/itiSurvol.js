@@ -45,13 +45,15 @@
   // ⚠️ contrat (décision produit) : urgence ou Secours en cours, quel que soit le chemin qui les a ouverts (🚨 de la
   // carte, de la vue 3D ou de l'en-tête, commande vocale, raccourci du Mode Secours, alerte d'urgence reçue,
   // extension) — lus à leur ÉTAT, jamais bouton par bouton : itinéraire d'urgence (`road`), Mode Secours ouvert,
-  // fenêtre de la Sortie d'urgence, « Je suis perdu », Affichage XL, alerte de niveau urgence affichée.
+  // fenêtre de la Sortie d'urgence ou son choix de position sur la carte (floater `data-kta-urgence`, utils.js >
+  // ktaDemanderPositionCarte), « Je suis perdu », Affichage XL, alerte de niveau urgence affichée.
   // → nom de l'état, ou null. 🩸 Un nouvel écran d'urgence doit entrer ici : il coupe le survol des deux rendus.
   function urgenceEnCours(road) {
     const w = window, S = w.SecoursMode, XL = w.EmergencyMode, L = w.LostMode;
     if (road && road.urgence) return "itineraire";
     if (S && typeof S.isOpen === "function" && S.isOpen()) return "secours";
     if (document.getElementById("kta-sortie-urgence-modal")) return "sortie";
+    if (document.querySelector("#kta-pos-floater[data-kta-urgence]")) return "position";
     if (L && typeof L.isActive === "function" && L.isActive()) return "perdu";
     if (XL && typeof XL.isActif === "function" && XL.isActif()) return "xl";
     return document.querySelector(".kta-alert-level-emergency") ? "alerte" : null;

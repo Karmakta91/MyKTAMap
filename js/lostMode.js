@@ -968,6 +968,8 @@
     document.getElementById("kta-lost-click-mode").addEventListener("click", function() {
       const modalEl = document.getElementById("kta-lost-modal");
       if (modalEl) modalEl.style.display = "none";
+      // Ouverte depuis le Mode Secours par-dessus la vue 3D : la carte du clic passe devant (vue fermée).
+      if (typeof window.ktaCarteAuPremierPlan === "function") window.ktaCarteAuPremierPlan();
       _activerClicCarte(function(pos) {
         if (modalEl) modalEl.style.display = "";
         _selectionnerPosition(pos);

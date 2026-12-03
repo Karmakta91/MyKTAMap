@@ -10,7 +10,8 @@
 // formatSurface, polygonArea[M2], GPS parse/format), fenêtres chartées (window.ktaConfirm, window.ktaAlerte),
 // cohérence échelle ↔ géoréf, popups de note (attacherNotePopup) et de point (buildPointPopupHtml), sélecteur
 // de niveau d'un objet de session (ktaNiveauxProposes, ktaOptionsNiveauHtml, ktaSignalerNiveauObjet),
-// picker « Où es-tu ? », transparence des tuiles (ktaTileExt, ktaDetecterAlpha), rendu des data layers
+// picker « Où es-tu ? », carte 2D au premier plan (ktaCarteAuPremierPlan), transparence des tuiles (ktaTileExt,
+// ktaDetecterAlpha), rendu des data layers
 // (ajouterPointsDepuisJSON) et garde des modes clic-carte (_modeClicCarteActif).
 // Dépend de : APP_CONFIG / PLAN_CONFIG, Leaflet (window.map), window.I18n, window.ktaEsc (langManager.js).
 // 🩸 Coordonnées : TOUJOURS convertCoord(x, y) = [imageHeight - y, x] ; l'inverse est (lat, lng) → (lng, h - lat).
@@ -928,6 +929,20 @@ window._modeClicCarteActif = function() {
 // 🩸 Les autres modes clic-carte tombent AVANT d'armer, sinon le même tap pose un sommet ou ouvre une fiche.
 // ⚠️ Icône du floater : `opts.ico` (nom js/ktaIcones.js, SVG), sinon `opts.icone` (texte, outil pas encore
 // passé en SVG), sinon le clic sur la carte.
+// ⚠️ contrat : `opts.urgence` (choix d'un écran d'urgence) → le floater porte `data-kta-urgence` : c'est l'ÉTAT lu
+// par itiSurvol.js > urgenceEnCours ; il disparaît avec le floater (choix fait, Annuler, Échap, autre picker).
+// Carte 2D au premier plan pour un choix sur la carte : une vue 3D ouverte se ferme, sinon floater et carte restent
+// sous elle (z-index des modales). ⚠️ contrat : la vue est démontée AVANT le retour, SANS « Je suis ici ? » (vue3d.js
+// > fermer({ question: false }) : jamais de question bloquante au-dessus d'un choix d'urgence armé, tracker jamais
+// recalé ; la carte se place là où était la vue). Ne la rouvre pas.
+window.ktaCarteAuPremierPlan = function() {
+  const V = window.KtaVue3D;
+  if (!V || typeof V.niveauVue !== "function" || V.niveauVue() === undefined || typeof V.fermer !== "function") {
+    return Promise.resolve(false);
+  }
+  return Promise.resolve(V.fermer({ question: false })).catch(function() { return false; });
+};
+
 let _posPickHandler = null;
 let _posPickChoixOuvert = false;   // fenêtre de niveau ouverte : un 2e clic n'en ouvre pas une autre
 function _posPickOnKey(e) { if (e && e.key === "Escape") _posPickAnnuler(); }
@@ -998,6 +1013,7 @@ window.ktaDemanderPositionCarte = function(onPick, opts) {
   const fl = document.createElement("div");
   fl.id = "kta-pos-floater";
   fl.className = "kta-iti-floater kta-pos-floater";
+  if (opts.urgence === true) fl.setAttribute("data-kta-urgence", "1");
   fl.innerHTML =
     '<span class="kta-iti-floater-icon"></span>' +
     '<span class="kta-iti-floater-msg"></span>' +
