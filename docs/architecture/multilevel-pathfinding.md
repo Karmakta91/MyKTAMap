@@ -820,10 +820,12 @@ vue 3D passent par elle.
 
 - **Y a-t-il un dessous ici ?** (décision produit) : la case suit les niveaux **déclarés** du plan
   (`niveauDessous`), sans seuil géométrique. `masseSol.js > releveDessous(zone[, { traces, zones, structures }])` dit ensuite si
-  quelque chose est **relevé** au niveau du dessous sous le contour — un seul recouvrement suffit : un tracé de ce
-  niveau (hors tracé jonction) dont un sommet est dans le contour ou qui le coupe, l'emprise de ses galeries
-  (`KtaGalerie.dedans` aux sommets, milieux des côtés et centre), ou une de ses zones ou de ses structures (pilier,
-  mur, front) qui recoupe le contour. Faux :
+  quelque chose est **relevé** au niveau du dessous sous le contour — un seul recouvrement suffit, et un niveau relevé en
+  structures seules (aucun tracé) compte autant qu'un autre : un tracé de ce niveau (hors tracé jonction) dont un
+  sommet est dans le contour ou qui le coupe ; l'emprise de ses galeries (`KtaGalerie.dedans`, sondée sur toute la
+  surface : grille de 0,5 m, 48 sondes de côté au plus) ; une de ses zones qui recoupe ou contient le contour ; une
+  de ses structures (pilier, mur, front, arc, type perso ; session et calques) qui le recoupe, le contient ou passe
+  à moins de 10 m de lui (`RELEVE.proche` : le vide entre des piliers est relevé par eux). Faux :
   **puits borgne** — la fiche l'écrit en avertissement à la place de « Rejoint le niveau… », Vérifier le plan le
   liste (C13, motif `borgne`), la vue 3D ne perce nulle part. `null` : la zone ne débouche pas.
 
@@ -838,6 +840,16 @@ vue 3D passent par elle.
   du dessous la plus proche du bas), le montre en aperçu et ne le crée qu'après validation
   (`KtaConvertir.creerRaccordDebouche` : tracé jonction de session, uid, une entrée ⏪). Un niveau sans galerie à
   portée : dit, rien n'est proposé.
+- **POI de passage dans le contour** (décision produit) : un POI entre niveaux **avec moyen** (`jes`, `jpe`, `jps` ;
+  jamais `pa` ni un accès de surface) posé dans le contour d'un débouché, à l'un de ses deux niveaux, est raccordé
+  **d'office** aux deux : la zone sert de raccord, sans champ `niveaux`, sans raccord validé et sans le rayon de 5 m
+  (`masseSol.js > poiRaccord`, `deboucheDuPoi`). `KtaPoiJonction.niveaux` porte alors les deux niveaux (le POI est
+  un passage partout où cette règle est lue) ; `raccordDebouche(zone[, traces, points])` le rend à défaut de tracé
+  jonction : la fiche l'écrit, C13 ne dit plus « sans raccord », C2 ne réclame pas de raccord à ces deux niveaux.
+  L'itinéraire l'emprunte par `KtaPoiJonction.accrochesItineraire` (`masseSol.js > accrochesPoi` : à chaque niveau,
+  le point d'une galerie tracée le plus proche du POI parmi celles qui passent dans le contour ou à moins de 5 m de
+  lui) ; un niveau sans galerie tracée reste sans itinéraire. `accroches` (raccords validés) ne change pas : la
+  place du POI en 3D reste la sienne. Hors d'un débouché, rien ne change pour un POI de passage.
 - **Vue 3D** : le raccord d'un débouché n'est **pas** une galerie inclinée (`galerieEmprise.js > pente` rend `null`
   pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `tracking.md` § Vue 3D › Sol
   abaissé qui débouche.
