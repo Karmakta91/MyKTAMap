@@ -154,14 +154,16 @@ lat] }` en WGS84 quelle que soit la projection ; relue par l'import SIG, `sigImp
 sommet inséré avant : l'indice avance ; sommet né sur le bord de la rampe : elle garde la première moitié ; sommet
 supprimé à un bout de son bord : le segment disparaît, la rampe aussi. La fin, en coordonnées du plan, ne bouge pas
 (voulu).
-→ **Sol abaissé qui débouche** : `"debouche": true` sur une zone `masse-sol` de part **négative** = son sol descend
-jusqu'au sol du niveau du dessous et le plafond de ce niveau s'ouvre sur son contour. Champ facultatif : absent = sol
+→ **Sol abaissé qui débouche** : `"debouche": true` sur une zone `masse-sol` de part **négative** = un trou dans le
+plancher, qui perce jusqu'au sol du niveau du dessous là où ce niveau a quelque chose de relevé (`masseSol.js >
+releveDessous` ; sinon puits borgne à la part réglée). Champ facultatif : absent = sol
 abaissé ordinaire, aucun plan existant ne change ; jamais `false` (décoché = champ retiré). Lecture **unique** :
 `masseSol.js > debouche(zone)` (aussi `window.ktaDeboucheZone`) → `{ niveau, dessous, profondeur }`, ou `null` quand
 le champ n'a pas d'effet : part positive, plan à un niveau, zone sur plusieurs niveaux, aucun niveau du plan sous le
 sien, dénivelé nul. `dessous` = le plus grand niveau de `availableLevels` sous celui de la zone ; `profondeur` = le
 dénivelé des deux sols (`galerieEmprise.js > denivele`), qui remplace la part × hauteur partout où la masse est lue
-(`masseCarte`, vue 3D). Écrit par la fiche (`KtaConvertir.changerDebouche`, une entrée ⏪, uid touché) ; retiré quand
+(`masseCarte`, vue 3D). Écrit par la fiche (`KtaConvertir.changerDebouche`, une entrée ⏪, uid touché ; la part
+négative choisie sans avoir été appliquée est écrite dans le même geste) ; retiré quand
 la part passe en positif (fiche, Tableur) ou que la zone change de type. Pas une colonne du Tableur. Gardé par la
 session, les calques (`_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:debouche` = 1), GeoJSON (propriété
 `debouche`), import SIG (colonne `debouche` : vrai, 1, oui ; part négative seulement). L'itinéraire ne lit pas ce

@@ -1585,25 +1585,49 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau), sauf
   s'il débouche (ci-dessous).
   **Sol abaissé qui débouche** (case de la fiche, `masseSol.js > debouche` ; décision produit, contrat dans
-  `vue3d.js` § `DEBOUCHE`) : son fond est le **sol du niveau du dessous** (profondeur D = dénivelé des deux sols,
-  `_deboucheDe`, sans borne). Dessiné par le niveau actif s'il est l'un de ses deux niveaux, sinon par le voisin qui
-  le porte, jamais en double : au niveau de la zone, la masse elle-même (`m.decale` = 0) ; au niveau du dessous, la
-  masse **empruntée** (`_debouchesEmpruntes`, `m.decale` = D : sol de 0 au pied à D en haut, `_solMasseDe`), et le
-  voisin du dessus ne la dessine plus (`_horsDebouchesActifs`). Trous du gabarit (`_masseSol`) : sol du niveau de la
-  zone, plafond et sol du niveau du dessous sur le contour (bits du contexte, `_bitsPlansDe` ; entre deux voisins,
-  rien : même limite que les entremêlés). Bords (`_pansDebouche`, par morceaux) : **roche** du sol jusqu'au plafond
-  du dessous, toujours une paroi ; dans la **tranche** du niveau du dessous, paroi seulement là où il n'a pas de vide
-  dehors (`_videDe` : l'union des vides) ; **flanc** de la pente là où il en a un. Relevé : `etat().debouches`.
-  **Pas** : dans le contour, ni paroi de tube ni règle du vide (le plafond est ouvert) : structures du niveau de la
-  scène et zones qui bouchent seulement (`_bloqueDebouche`) ; on en sort vers un vide du niveau de la scène, jamais
-  dans la roche. On descend et l'on remonte **à pied** par les pentes posées (règles de la masse : ralenti, fronts) ;
-  sans pente, puits droit, on y chute. Passé la mi-profondeur (± `DEBOUCHE.hyst`), la scène passe à l'autre niveau
-  sans fondu, à la même place (`_suivreDebouche`, mode libre à hauteur d'yeux, jamais pendant une chute ; la caméra
-  ne saute pas : les deux scènes dessinent le même creux, décalé du dénivelé). Le tracé jonction qui sert de raccord
-  à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul). **Niveaux entremêlés** (D inférieur à la
-  hauteur du niveau du dessous) : aucune roche, tout le bord suit l'union des vides. 🩸 Limites : la mini-carte et le
-  survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins coupés) ne montre pas l'autre niveau
-  au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois rendus).
+  `vue3d.js` § `DEBOUCHE`) : un **trou dans le plancher**. Le sol du niveau de la zone est ouvert sur tout le
+  contour ; le trou ne **perce** jusqu'au sol du niveau du dessous (profondeur D = dénivelé des deux sols,
+  `_deboucheDe`) que là où ce niveau a un **vide** (`_videDe` : l'union des vides, jugée par case de la grille de la
+  masse, `_percesDe`, la même dans tout contexte). Au-dessus de sa roche, il s'arrête à la part réglée, bornée comme
+  un sol abaissé ordinaire (`d.borgne` : **puits borgne**, dont on ressort par ses fronts). Rien de relevé au niveau
+  du dessous sous le contour (`masseSol.js > releveDessous`, la règle de la fiche et de Vérifier le plan) : borgne
+  partout, dans les trois rendus. Aucun niveau dessous, zone sur plusieurs niveaux : pas de débouché du tout, le sol
+  abaissé ordinaire.
+  Dessiné par le niveau actif s'il est l'un de ses deux niveaux, sinon par le voisin qui le porte, jamais en double :
+  au niveau de la zone, la masse elle-même (`m.decale` = 0) ; au niveau du dessous, la masse **empruntée**
+  (`_debouchesEmpruntes`, `m.decale` = D : sol de 0 au pied d'une pente à D en haut, `_solMasseDe`), qui n'existe
+  pour lui que sur les cases percées (`_masseSous`, `_masseDebouche`), et le voisin du dessus ne la dessine plus
+  (`_horsDebouchesActifs`). Trous du gabarit (`_masseSol`) : sol du niveau de la zone sur le contour entier ; plafond
+  et sol du niveau du dessous sur les **cases percées** seulement (`_polysPerces` ; bits du contexte, `_bitsPlansDe` ;
+  entre deux voisins, rien : même limite que les entremêlés). Parois (`_pansDebouche` le long du contour, marches de
+  `_maillageMasse` entre une case borgne et une case percée) : **roche** du plancher, du plafond du dessous au sol de
+  la zone, toujours ; sous ce plafond, une **tranche** seulement à la limite du vide du niveau du dessous (là où sa
+  propre règle du pas arrête déjà) et le **flanc** d'une pente. Relevé : `etat().debouches` (`pans.percees`,
+  `borgnes`, `marches`, `masses[].aucun` / `tout`).
+  **Pas** : tomber dans la partie percée pose sur le sol du niveau du dessous, où la règle du pas est **celle de ce
+  niveau, sans rien d'ajouté** — une case percée est dans son vide, la masse empruntée n'y bloque ni n'enferme
+  jamais ; à l'arrivée, une place que cette règle jugerait coincée est ramenée au point libre le plus proche
+  (`_degager`). Au niveau de la zone, dans le contour : ni paroi de tube ni règle du vide, structures de la scène et
+  zones qui bouchent seulement (`_bloqueDebouche`) ; on en sort vers un vide du niveau de la scène. On descend et
+  l'on remonte **à pied** par les pentes posées (règles de la masse : ralenti, fronts). La scène passe à l'autre
+  niveau quand les pieds franchissent `d.bascule` (le plafond du niveau du dessous, au moins la mi-profondeur,
+  ± `DEBOUCHE.hyst`), sans fondu, à la même place (`_suivreDebouche`, mode libre à hauteur d'yeux ; jamais pendant
+  une chute, mais relue dès qu'elle finit, `e.finChute`, sans attendre un pas — 🩸 sinon, immobile au fond, la scène
+  reste celle du niveau quitté, dont la règle refuse un pas qui sort du contour ; la caméra ne saute pas : les deux scènes dessinent le même creux, décalé du dénivelé) ; le fond borgne
+  reste au niveau de la zone.
+  **Piliers** (rendus à structures ; `_structureDansTrou` : structure en volume — ni ligne, ni arc, ni pilier à
+  bras — dont le centre est dans le contour, le trou perçant à son centre ou à l'un de ses sommets) : celle du niveau
+  de la zone **descend en roche pleine jusqu'au sol du dessous** ; le niveau du dessous actif la dessine lui-même de
+  son sol au plafond du niveau de la zone et elle y arrête le pas (`_plongeantsDe`, `_juger` par le filtre `garder`
+  de `tracking.js > ktaSegmentsBloquesParStructure` ; le voisin ne la dessine plus). Celle du niveau du dessous sous
+  le trou **monte jusqu'au plafond du niveau de la zone** (`_etendueDebouche`, dans tout contexte) et arrête le pas
+  dans le contour (`_monteIci`). 🩸 Limite : un pilier que le contour ne mord que par un coin (centre dehors) n'est
+  pas prolongé, son coin reste en surplomb vu d'en bas.
+  Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
+  **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
+  vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la
+  mini-carte et le survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins coupés) ne montre pas
+  l'autre niveau au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois rendus).
   ⚠️ contrat : un pilier, un mur ou un front posé dans un sol abaissé est **une** géométrie qui descend jusqu'au fond
   (`_prismePied` : même nuance, coordonnées de texture calées au monde, ombre de contact au nouveau pied ; niveau actif
   seulement, un voisin montré garde son pied au sol du niveau).

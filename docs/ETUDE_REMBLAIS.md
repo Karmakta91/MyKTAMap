@@ -18,10 +18,23 @@ seulement là où il n'en reste plus.
 
 QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
 - **Perce explicite** : case « Débouche en dessous » dans la fiche d'une masse au sol de part négative
-  (`debouche: true`). Cochée, le sol descend jusqu'au sol du niveau du dessous et le plafond de celui-ci s'ouvre. Rien
-  d'automatique : case décochée par défaut, aucun plan existant ne change. Lecture unique `masseSol.js > debouche`.
-- **3D** : vu d'en bas, une ouverture dans le plafond ; on descend et l'on remonte à pied par les pentes posées,
-  comme les pentes existantes. La scène passe d'un niveau à l'autre à mi-profondeur, sans fondu.
+  (`debouche: true`). Rien d'automatique : case décochée par défaut, aucun plan existant ne change. Lecture unique
+  `masseSol.js > debouche`. Cocher applique d'abord la part négative choisie dans la fiche, même sans « Appliquer la
+  part comblée » (un geste, une entrée ⏪), et la fiche reste ouverte ; un refus se dit dans la fiche.
+- **Modèle : un trou dans le plancher.** Le sol du niveau de la zone et le plafond du niveau du dessous sont
+  découpés ; y tomber pose sur le sol du dessous, où l'on marche par les règles de ce niveau, sans jamais être
+  enfermé ; une pente posée se descend et se remonte à pied. La scène change de niveau quand les pieds passent le
+  plafond du dessous (au moins la mi-profondeur), sans fondu.
+- **Y a-t-il un dessous ici ? (règle hybride)** : la case est proposée d'après les niveaux **déclarés** du plan,
+  sans seuil géométrique. La fiche dit ensuite ce que la géométrie donne (`masseSol.js > releveDessous`, un seul
+  recouvrement suffit : tracé, emprise de galerie, zone ou structure du niveau du dessous) : « Rejoint le niveau… », sinon
+  l'avertissement « rien de relevé… puits borgne », repris par Vérifier le plan (C13). En 3D le trou ne perce que là
+  où le dessous est **vide** (union des vides) ; au-dessus de sa roche il s'arrête à la part réglée (puits borgne,
+  dont on ressort).
+- **Aucun dessous** (plan à un niveau, niveau le plus bas) ou zone sur plusieurs niveaux : la case, même présente
+  dans la donnée, ne fait rien — un creux à sa part réglée, ni trou, ni pilier prolongé, ni marque.
+- **Piliers** : ceux du niveau de la zone pris dans le trou descendent en roche pleine jusqu'au sol du dessous (on
+  bute dessus en bas) ; ceux du niveau du dessous sous le trou montent jusqu'au plafond du niveau de la zone.
 - **Itinéraire** : seulement par un tracé jonction, **proposé puis validé** par l'utilisateur (comme les raccords des
   passages entre niveaux) ; sans tracé, pas de passage. « Vérifier le plan » signale un débouché sans raccord (C13).
 - **Épaisseur du plancher** : réglage par niveau (Générateur et réglages du plan, à côté de l'écart et de la
@@ -35,7 +48,8 @@ QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
   Styles par le canon, exports image comme à l'écran.
 - **Limites** : le volume exploité compte encore la part × hauteur, pas la profondeur du débouché ; la mini-carte 3D
   et le survol de l'itinéraire ne le connaissent pas ; KMZ et GeoJSON portent le champ sans la flèche ; pas une
-  colonne du Tableur.
+  colonne du Tableur ; un pilier que le contour ne mord que par un coin n'est pas prolongé ; l'itinéraire et la
+  fiche comptent la profondeur entière même pour un puits borgne (la fiche le signale).
 - Code : `masseSol.js`, `vue3d.js` § `DEBOUCHE`, `zones.js > ktaMarquesDebouche`, `verifierPlan.js` (C13, C14).
   Doc : `multilevel-pathfinding.md` § Sol abaissé qui débouche, `tracking.md` § Vue 3D, `data-formats.md`.
 
