@@ -429,7 +429,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   couleur ni profondeur : sol et plafond ne se dessinent pas dans la bouche, on voit dans le puits (contexte créé avec
   `stencil: true`). Escalier : 10 marches pleines sur 2,5 m, (hauteur + 0,4 m) en tout ; échelle : échelons de 40 cm
   tous les 0,3 m, deux montants ; aération : barreaux croisés tous les 15 cm, 25 cm au-dessus du plafond ; ciel :
-  sprite clair non éclairé, sans brouillard, au sommet ; cadre doré de 8 cm à 12 cm de la bouche. Rampe : ruban de
+  disque horizontal clair non éclairé, sans brouillard, au sommet (visible au-delà de la portée) ; cadre doré de 8 cm à 12 cm de la bouche. Rampe : ruban de
   1 m, incliné du sol au plafond (vers le haut) ou du sol à −hauteur dans une tranchée ouverte (vers le bas).
   Construits à portée (`_gererVolumes`, règle des tuiles), libérés au loin ; aucune collision. **Aucune paroi de tube
   dans un volume** : l'emprise d'un passage (bouche et cadre, part ouverte d'une galerie inclinée) qui chevauche un tube est une pièce

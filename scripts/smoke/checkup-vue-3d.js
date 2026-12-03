@@ -130,7 +130,8 @@
 // Puits ouvert au jour sous un niveau du dessus (56, =puits-ciel) : conduit jusqu'au-dessus du plus haut niveau, ciel
 // au sommet, rien en travers du rayon vertical, avec et sans galerie au-dessus ; aération et puits relié inchangés ; vu
 // du +1, il le traverse (rayon vers le haut jusqu'au ciel, vers le bas par le trou jusqu'au sol du 0 s'il est montré) ;
-// galerie du +1 à cheval sur l'emprise : sa paroi de tube coupée, conduit fermé côté roche (rayons horizontaux).
+// galerie du +1 à cheval sur l'emprise : sa paroi de tube coupée, conduit fermé côté roche (rayons horizontaux) ;
+// disque de ciel regardé en biais : aucun bord net (pixels d'une capture), visible au-delà de la portée.
 // Jonction de niveaux (53, =jonction-tremie) : zone jonction d'un calque qui porte la pente en mixte et structures, trémie
 // au-dessus de la montée (rayons verticaux à chaque pas, en montant et en descendant, 4 écarts, avec et sans zone).
 // Structures dans une trémie (54, =jonction-piliers) : pilier, mur et front du +1 à cheval sur la zone jonction
@@ -14634,7 +14635,7 @@ async function sectionPuitsDessus(nav) {
 // (jpe, 0 ↔ +1) en (25, 0) sous la galerie. Écart du +1 : +1 m (sol à 3 m), puis +4 m (sol à 6 m).
 // Puits ouvert : conduit jusqu'à VOLUME.long au-dessus du plafond du +1 (au moins au-dessus du nôtre), bouche au bit
 // GABARIT.conduit, disque de ciel au sommet, et le rayon vertical depuis le fond du puits ne touche rien d'autre que
-// les échelons (ni sol ni plafond du +1 en travers) : le jour se voit avec et sans galerie au-dessus. Témoins : comme
+// les échelons avant ce disque (ni sol ni plafond du +1 en travers) : le jour se voit avec et sans galerie au-dessus. Témoins : comme
 // § 52 (aération : roche sur 6 m ; puits relié : débouche au sol du +1). Trois rendus, « Voisins » puis « Le mien ».
 // Vu du +1 (_puitsTraversants), scène en (0, 0) : volume `traverse` = 0 des deux puits ouverts, du plafond du 0 (du
 // sol du 0 en « Voisins » : échelons) à 6 m au-dessus du plafond du +1, ciel au sommet ; rayon vers le haut depuis le
@@ -14725,7 +14726,7 @@ async function sectionPuitsCiel(nav) {
           const dy = 2 + ecart, h = r.h, cimeJour = Math.max(h, dy + 2) + 6;
           const jour = function (v) {
             return !!v && v.construit && !!v.conduit && v.conduit.roche === true && pr(v.conduit.cime, cimeJour) &&
-              v.cielVu === true && v.haut === null;
+              v.cielVu === true && !!v.haut && v.haut.famille === "ciel" && pr(v.haut.y, cimeJour - 0.05);
           };
           verifier(jour(r.peoG),
             k + "puits ouvert sous la galerie du +1 : conduit jusqu'à " + cimeJour + " m, ciel au sommet, rien du +1 " +
@@ -14798,7 +14799,7 @@ async function sectionPuitsCiel(nav) {
             const v = o.v;
             return r1.niveau === 1 && !!v && v.traverse === 0 && v.construit && v.passage === false && v.cielVu &&
               !!v.conduit && v.conduit.jour === true && pr(v.conduit.cime, r1.h + 6) && pr(v.yMax, r1.h + 6, 0.02) &&
-              pr(v.yMin, vus === "voisins" ? solM : fond, 0.02) && o.haut === null &&
+              pr(v.yMin, vus === "voisins" ? solM : fond, 0.02) && !!o.haut && o.haut.famille === "ciel" &&
               (vus === "voisins" ? !!o.bas && o.bas.voisin === 0 && pr(o.bas.y, solM, 0.05) : o.bas === null);
           };
           // Fond vu en « Voisins » : le sol du 0 ou le ruban de sa galerie posé dessus (3 cm).
@@ -14828,6 +14829,75 @@ async function sectionPuitsCiel(nav) {
         }
       }
     }
+    // Disque de ciel regardé en biais (vue3d.js > _jour), pixels d'une capture : debout dans l'emprise du puits, à
+    // 0,35 m de son axe, regard levé au maximum (glisser de 250 px). Disque = pixels clairs et froids (bleu ≥ rouge ;
+    // la pierre éclairée est jaune). Bord net = plus grand saut de luminance entre deux pixels voisins, cherché du
+    // centre du disque vers la gauche, la droite, le haut et le bas : le dégradé du disque donne le même saut des
+    // quatre côtés (à quelques unités près, quelle que soit sa taille à l'écran), un disque tranché (montant de
+    // l'échelle, plan lointain) saute de plus de 100 d'un seul côté. Depuis le fond (puits sous la roche) et depuis le
+    // +1 que le puits traverse (échelons jusqu'au sommet) ; puis portée de 15 m sous un conduit de 26 m : le jour
+    // reste visible au-delà du plan lointain.
+    const biais = async function (x, niveau, ecart, portee) {
+      await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        window.setPlanProfondeurs(window._currentLoadedPlanId, { "0": -45, "1": -45 + 2 + q.ecart });
+        await window.__fxOuvrir(q.x, 0, 90, q.niveau, "mixte");
+        K.reglerPortee(q.portee);
+        await window.__fxImages(60);
+      }, { x: x, niveau: niveau, ecart: ecart, portee: portee });
+      await page.mouse.move(600, 400);
+      await page.mouse.down();
+      await page.mouse.move(600, 275, { steps: 4 });
+      await page.mouse.move(600, 150, { steps: 4 });
+      await page.mouse.up();
+      await page.evaluate(function () { return window.__fxImages(30); });
+      const b64 = (await page.screenshot({ type: "png" })).toString("base64");
+      return page.evaluate(function (b) {
+        return new Promise(function (ok) {
+          const img = new Image();
+          img.onload = function () {
+            const c = document.createElement("canvas"), W = img.width, H = Math.round(img.height / 2);
+            c.width = W; c.height = img.height;
+            const g = c.getContext("2d");
+            g.drawImage(img, 0, 0);
+            const d = g.getImageData(0, 0, W, H).data;
+            const L = function (x, y) { const i = (y * W + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3; };
+            let sx = 0, sy = 0, n = 0;
+            for (let y = 0; y < H; y++) {
+              for (let x = Math.round(W * 0.25); x < Math.round(W * 0.73); x++) {
+                const i = (y * W + x) * 4;
+                if (d[i + 2] > 200 && d[i + 2] >= d[i] - 4) { sx += x; sy += y; n++; }
+              }
+            }
+            if (!n) { ok({ n: 0 }); return; }
+            const cx = Math.round(sx / n), cy = Math.round(sy / n), sauts = { g: 0, d: 0, h: 0, b: 0 };
+            for (let k = 1; k < 120; k++) {
+              if (cx - k > 0) sauts.g = Math.max(sauts.g, Math.abs(L(cx - k, cy) - L(cx - k + 1, cy)));
+              if (cx + k < W) sauts.d = Math.max(sauts.d, Math.abs(L(cx + k, cy) - L(cx + k - 1, cy)));
+              if (cy - k > 0) sauts.h = Math.max(sauts.h, Math.abs(L(cx, cy - k) - L(cx, cy - k + 1)));
+              if (cy + k < H) sauts.b = Math.max(sauts.b, Math.abs(L(cx, cy + k) - L(cx, cy + k - 1)));
+            }
+            Object.keys(sauts).forEach(function (k) { sauts[k] = Math.round(sauts[k]); });
+            ok({ n: n, centre: [cx, cy], sauts: sauts });
+          };
+          img.src = "data:image/png;base64," + b;
+        });
+      }, b64);
+    };
+    const doux = function (m) {
+      if (!m || !(m.n > 100)) return false;
+      const l = [m.sauts.g, m.sauts.d, m.sauts.h, m.sauts.b];
+      return Math.max.apply(null, l) - Math.min.apply(null, l) <= 25;
+    };
+    const mFond = await biais(-15.35, 0, 1, 30);
+    verifier(doux(mFond), nom + "disque de ciel vu en biais depuis le fond : aucun bord net (sauts de luminance " +
+      "égaux à 25 près sur ses quatre côtés)", mFond);
+    const mTrav = await biais(14.6, 1, 1, 30);
+    verifier(doux(mTrav), nom + "disque de ciel vu en biais depuis le +1 traversé : aucun bord net (sauts de " +
+      "luminance égaux à 25 près sur ses quatre côtés)", mTrav);
+    const mLoin = await biais(-15.35, 0, 16, 15);
+    verifier(doux(mLoin), nom + "portée 15 m, conduit de 26 m : le disque de ciel reste visible au-delà du plan " +
+      "lointain, sans bord net", mLoin);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } catch (err) {
     pb(nom + "exception du harnais : " + (err && err.message));

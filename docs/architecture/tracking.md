@@ -1881,7 +1881,12 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   niveaux montrés entre M et nous sont troués au même bit que celui de M : fond du puits noir (checkup § 56,
   `KTA_V3D_SEUL=puits-ciel`). Rien au-dessus : 6 m qui se perdent dans le noir. L'arrivée d'un passage (raccord
   validé, sinon le POI ramené en galerie) n'en dépend pas (§ 44). Puits de surface (`peo`, `eso` au plus haut de leurs niveaux, `pa` partout) : plafond seulement, sans 🪜 ;
-  disque de ciel (sprite clair non éclairé) au sommet de `peo` / `eso`. Cadre doré au sol d'un passage. Un tracé
+  disque de ciel au sommet de `peo` / `eso` / `ps` (`_jour`) : maillage horizontal clair, non éclairé, hors
+  brouillard, vu aussi d'en haut en vue d'édition, qui tient entre les montants d'une échelle. 🩸 Un sprite fait
+  face à la caméra : regardé en biais il basculait dans le conduit, et les montants de l'échelle, noirs à cette
+  distance, le tranchaient d'un bord net. ⚠️ contrat : sa profondeur est plafonnée au plan lointain et il n'est jamais
+  écarté par le champ — `camera.far` suit la portée, le jour d'un conduit plus haut qu'elle reste visible (checkup
+  § 56 : pixels d'une capture en biais). Cadre doré au sol d'un passage. Un tracé
   `jonction` (filtre de son type respecté) devient une **galerie inclinée** (ci-dessus). ⚠️ contrat : les
   **bouches** marquent le gabarit (stencil, `boucheSol` = 1, `bouchePlafond` = 2, `renderOrder` −1, ni couleur ni
   profondeur) et les matériaux du sol et du plafond (plan unique et pièces des tubes) ne se dessinent pas là

@@ -100,12 +100,6 @@
   `qui: Claude · action: réécrire les citations de bouton d'AI_CONTEXT.md par leur nom, lexique régénéré
   · fini: classerDoc ne relève plus d'emoji de bouton hors lexique · depuis: 09/11/2026 · taille: M
   · id: ai-context-noms-boutons`
-- **Vue 3D, puits ouvert : disque de ciel coupé vu en biais** — regardé de biais depuis le fond ou depuis un niveau
-  traversé, le disque de ciel du sommet est coupé net par un bord vertical (même sprite que le puits sur son niveau).
-  🔬 vu en capture sur plan réel le 09/11/2026, cause non cherchée.
-  `qui: Claude · action: trouver ce qui tranche le sprite (gabarit, plan de coupe, taille) et le corriger
-  · fini: capture en biais sans bord net, checkup § 56 vert · depuis: 09/11/2026 · taille: S
-  · id: vue3d-puits-disque-ciel`
 - **Téléchargement de fichier commun, repli partage iPhone** — une vingtaine de modules recopient le même lien Blob
   + `download` (secoursMode, sessionExporter, refonteInterface…), aucun ne passe par `navigator.share` sur iOS, où le
   lien d'un Blob est capricieux dans la PWA installée. ✅ vérifié 09/11/2026 (grep) ; modèle : `js/debug.js`.

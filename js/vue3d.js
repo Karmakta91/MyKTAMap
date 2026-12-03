@@ -4564,7 +4564,8 @@
     e.camera.rotation.order = "YXZ";
     e.scene.add(e.camera);
     e.mats = _materiaux();
-    e.texCiel = null;   // 🩸 refaite avec la scène (reprise du contexte) : jamais celle de l'ancien contexte
+    // 🩸 refaits avec la scène (reprise du contexte) : jamais ceux de l'ancien contexte
+    e.texCiel = null; e.matCiel = null;
     e.plaques = new Map();   // contenu (nom, 2ᵉ ligne, variante) → texture d'une plaque (_texPlaque), de cette scène
     // Sol et plafond : un carré qui suit la position, plus grand que le rayon de scène ; carré unité mis à
     // l'échelle (_appliquerPortee), la répétition du grain suit.
@@ -5192,7 +5193,7 @@
     // Disque de ciel (puits de surface) : jamais au-dessus d'une coupe.
     if (Number.isFinite(vol.coupe[1])) {
       vol.obj.children.filter(function (o) { return o.userData.famille === "ciel"; })
-        .forEach(function (o) { vol.obj.remove(o); if (o.material) o.material.dispose(); });
+        .forEach(function (o) { vol.obj.remove(o); o.geometry.dispose(); });   // matériau : celui de la vue
     }
     vol.obj.position.y = v.dy;
     vol.obj.userData.voisin = v.niveau;
@@ -6299,8 +6300,10 @@
     const mat = mode === "fantomeYeux" ? "yeux" : mode;
     obj.traverse(function (o) {
       if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-      // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout).
-      if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau") return;
+      // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout). Disque de ciel : le
+      // jour ne s'estompe pas.
+      if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau" ||
+          o.userData.famille === "ciel") return;
       const base = o.userData.matOrigine || o.material;
       if (mode) { o.userData.matOrigine = base; o.material = _matEstompe(base, mat); }
       else if (o.userData.matOrigine) { o.material = base; delete o.userData.matOrigine; }
@@ -7102,7 +7105,8 @@
     if (v.obj.parent === e.scene) {
       v.obj.traverse(function (o) {
         if (o.geometry && !o.isSprite) o.geometry.dispose();
-        // Texture du ciel : celle de la vue (_e.texCiel) ; un panneau (plaque unie) a la sienne.
+        // Un panneau (plaque unie) a sa texture ; le disque de ciel (maillage) rend sa géométrie ci-dessus, son
+        // matériau est celui de la vue (_jour).
         if (o.isSprite && o.material) {
           if (o.userData.poi && (o.userData.texPanneau || o.material.map)) {
             (o.userData.texPanneau || o.material.map).dispose();
@@ -7167,8 +7171,12 @@
       [ring[3][0], y, ring[3][1]], [0, 1, 0], col || BLANC);
   }
 
-  // Disque de ciel (sommet d'un puits de surface ouvert) : dégradé clair, non éclairé, une texture pour la vue.
+  // Disque de ciel (sommet d'un puits de surface ouvert) : dégradé clair, non éclairé, une texture et un matériau
+  // pour la vue (_jour).
   const COULEURS_CIEL = ["#fdfbf3", "#d5e2ee"];   // couleurs de la scène (jour au bout du puits), pas de l'UI
+  // `plein` : part du côté du conduit que le disque occupe ; `echelle` m : retrait depuis la paroi quand une échelle
+  // la longe (ses montants sont à 0,15 m, _echellePuits) ; `sous` m : sous le sommet du conduit.
+  const JOUR = { plein: 0.95, echelle: 0.17, sous: 0.05 };
   function _texCiel() {
     const n = 64, cv = document.createElement("canvas");
     cv.width = n; cv.height = n;
@@ -7181,6 +7189,33 @@
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
+  }
+
+  // Disque de ciel posé dans le groupe g : centre (x, z), diamètre d (m), sommet du conduit à `cime`.
+  // ⚠️ contrat : maillage HORIZONTAL, non éclairé, hors brouillard, vu d'en bas comme d'en haut (vue d'édition), qui
+  // tient entre les montants d'une échelle (JOUR.echelle). 🩸 Un sprite fait face à la caméra : regardé en biais, il
+  // basculait dans le conduit et les montants de l'échelle, noirs à cette distance, le tranchaient d'un bord net.
+  // 🩸 Profondeur plafonnée au plan lointain et maillage jamais écarté par le champ : camera.far suit la portée, un
+  // conduit plus haut qu'elle perdrait son jour, et ce plan, oblique par rapport au disque, le couperait d'un trait.
+  function _jour(g, x, z, d, cime) {
+    const e = _e;
+    if (!e.texCiel) e.texCiel = _texCiel();
+    if (!e.matCiel) {
+      e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false, toneMapped: false,
+        transparent: true, side: THREE.DoubleSide });
+      e.matCiel.onBeforeCompile = function (sh) {
+        sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
+          "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
+      };
+    }
+    const geo = new THREE.PlaneGeometry(d, d);
+    geo.rotateX(Math.PI / 2);
+    const me = new THREE.Mesh(geo, e.matCiel);
+    me.position.set(x, cime - JOUR.sous, z);
+    me.renderOrder = 2;
+    me.frustumCulled = false;
+    me.userData.famille = "ciel";
+    g.add(me);
   }
 
   function _construireVolume(v) {
@@ -7274,15 +7309,8 @@
       }
     }
     if (v.ciel) {
-      if (!e.texCiel) e.texCiel = _texCiel();
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.texCiel, fog: false, depthWrite: false,
-        toneMapped: false, transparent: true }));
-      const c = Q(0, 0), r = 2 * Math.min(a, b) * 0.95;
-      sp.position.set(c[0], cime - 0.05, c[1]);
-      sp.scale.set(r, r, 1);
-      sp.renderOrder = 2;
-      sp.userData.famille = "ciel";
-      g.add(sp);
+      const c = Q(0, 0), cote = Math.min(a, b);
+      _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
     if (v.passage) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
@@ -7852,15 +7880,7 @@
     const e = _e, h = e.hauteur, S = _sommetPlafond(v, ring), cime = S.cime;
     for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[k], ring[(k + 1) % ring.length], h, cime);
     _dessus(S.roche ? lots.plafondConduit : lots.plafond, ring, h, BLANC);
-    if (!e.texCiel) e.texCiel = _texCiel();
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.texCiel, fog: false, depthWrite: false,
-      toneMapped: false, transparent: true }));
-    const r = 2 * v.a * 0.95;
-    sp.position.set(v.cx, cime - 0.05, v.cz);
-    sp.scale.set(r, r, 1);
-    sp.renderOrder = 2;
-    sp.userData.famille = "ciel";
-    g.add(sp);
+    _jour(g, v.cx, v.cz, 2 * v.a * JOUR.plein, cime);
   }
 
   // pe : bassin rond creusé dans le sol (bouche au sol), parois jusqu'au fond, margelle basse, eau à −DIM_ACCES.eau.
@@ -16051,6 +16071,7 @@
       if (e.matsTrous) Object.keys(e.matsTrous).forEach(function (k) { e.matsTrous[k].dispose(); });
       if (e.matsEstompes) e.matsEstompes.forEach(function (m) { m.dispose(); });
       if (e.texCiel) e.texCiel.dispose();
+      if (e.matCiel) e.matCiel.dispose();
       if (e.icones) e.icones.forEach(function (t) { t.dispose(); });
       if (e.plaques) e.plaques.forEach(function (t) { t.tex.dispose(); t.mat.dispose(); });
       _libererChevrons();
