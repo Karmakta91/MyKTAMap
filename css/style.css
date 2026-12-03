@@ -19844,6 +19844,25 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
 .kta-guid-actions:not(:empty) { padding: 0 10px 10px; }
 .kta-guid-btn { flex: 1 1 auto; min-height: 40px; font-size: 13px; }
 
+/* Survol de l'itinéraire sur la carte (itiGuidage.js > _peindreCommandes, itiSurvolCarte.js) : ses commandes dans
+   la rangée d'actions du bandeau, sur UNE ligne au téléphone comme au PC — pause ou reprise, ×1 ×2 ×4 ×8 (la vitesse
+   en cours au liseré doré), ■. Danger près du trajet : liseré et icône rouges. */
+.kta-guid-survol .kta-guid-actions { flex-wrap: nowrap; gap: 4px; padding: 0 8px 8px; }
+.kta-guid-survol-btn {
+  flex: 1 1 0; min-width: 0; min-height: var(--kta-cible-toucher); padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
+}
+.kta-guid-survol-btn[aria-pressed="true"] { border-color: var(--kta-accent); color: var(--kta-accent-texte); }
+.kta-guid-bandeau.kta-guid-danger { border-color: var(--kta-erreur); }
+.kta-guid-bandeau.kta-guid-danger .kta-guid-icone { color: var(--kta-erreur); }
+/* Marqueur du survol : rond doré cerné de sombre, halo ; sans prise pour le pointeur (la carte dessous reste
+   touchable : un toucher met le survol en pause). */
+.kta-survol-marqueur {
+  box-sizing: border-box; border-radius: 50%; pointer-events: none;
+  background: var(--kta-accent); border: 3px solid var(--kta-sur-accent);
+  box-shadow: 0 0 0 4px var(--kta-accent-bord), 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
 /* Alerte écart / demi-tour : orange (même famille que les avertissements). */
 .kta-guid-bandeau.kta-guid-alerte-on { border-color: #ff9933; background: rgba(46, 31, 18, 0.97); }
 .kta-guid-bandeau.kta-guid-alerte-on .kta-guid-icone { color: #ff9933; }

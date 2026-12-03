@@ -536,8 +536,9 @@ const ASSETS_TO_CACHE = [
   "./js/interfaceItineraire.js",
   // Guidage de l'itinéraire (consignes, feuille de route, bandeau)
   "./js/itiGuidage.js",
-  // Survol de l'itinéraire : règle commune
+  // Survol de l'itinéraire : règle commune (vue 3D et carte) puis survol de la carte
   "./js/itiSurvol.js",
+  "./js/itiSurvolCarte.js",
   // Module issu d'interface.js — calibrage
   // échelle + reset complet + mise à jour douce + helpers ping
   "./js/interfaceMaintenance.js",

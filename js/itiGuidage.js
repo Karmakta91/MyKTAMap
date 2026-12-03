@@ -18,7 +18,8 @@
 //   · texteAction · longueurRaccordsPx · alerteRaccord → {distM, role, label}|null · ouvrirFeuilleDeRoute ·
 //   onPosition(pos) (tracking.js, chaque pas) · rafraichir · etat() · apercu(pos, {cap, sPrec}) (sans toucher
 //   l'état : vue 3D en mode libre) · getPref/setPref("auto"|"jamais") · agir("recalculer"|"ici"|"ignorer"[, {apres}])
-//   · rendreEncart(conteneur, resume) (encart « reste » : _resume, bandeau 2D, vue 3D, écran XL).
+//   · rendreEncart(conteneur, resume) (encart « reste » : _resume, bandeau 2D, vue 3D, écran XL)
+//   · survol(fournisseur | null) (survol de la carte : le bandeau parle pour lui, itiSurvolCarte.js).
 // ⚠️ Cap : degrés, 0 = haut du plan, sens horaire (= tracking.js) ; écart sortie − entrée > 0 = DROITE.
 // Garde-fou : scripts/check-guidage.js · Doc : docs/architecture/tracking.md §Guidage
 // =========================
@@ -750,12 +751,15 @@
     });
     // La croix ÉTEINT le guidage (réglage « Jamais », tuile 🪧 à off) ; la tuile le rallume.
     _el.querySelector(".kta-guid-fermer").addEventListener("click", function() {
+      if (_survolEtat()) return;   // croix cachée pendant un survol (■ l'arrête)
       setPref("jamais");
       _toast(_t("guid.toast.masque"), "info");
     });
     _el.querySelector(".kta-guid-actions").addEventListener("click", function(ev) {
       const b = ev.target.closest && ev.target.closest("[data-guid-action]");
       if (b) _action(b.getAttribute("data-guid-action"));
+      const c = ev.target.closest && ev.target.closest("[data-guid-survol]");
+      if (c && _survol && typeof _survol.agir === "function") _survol.agir(c.getAttribute("data-guid-survol"));
     });
     return _el;
   }
@@ -930,31 +934,43 @@
   }
 
   function _rendu(r) {
-    const el = _creerBandeau();
     const urgence = !!(_road && _road.urgence);
     const cap = (typeof window.getPlanRelHeading === "function") ? window.getPlanRelHeading() : null;
     const tx = _textes(r, _guide, urgence, cap);
-    const icone = tx.icone, principal = tx.principal, sous = tx.sous, fleche = tx.fleche, actions = tx.actions;
-    const picto = tx.picto;
-
     const resume = _resume(_guide, _road, r.s, r.mode === "rejoindre" ? r.distM : 0, _niveauTracker());
+    _peindre({ mode: r.mode, icone: tx.icone, principal: tx.principal, sous: tx.sous, actions: tx.actions,
+               fleche: tx.fleche, urgence: urgence, picto: tx.picto, s: r.s, sCible: r.sCible, resume: resume });
+  }
+
+  // Bandeau peint depuis un état prêt (consigne du suivi : _rendu ; survol de la carte : _renduSurvol).
+  // `v.commandes` (survol seulement) : boutons { id, label, titre, ico, presse } rendus à la place des actions
+  // d'écart, croix cachée ; `v.danger` : liseré rouge.
+  function _peindre(v) {
+    const el = _creerBandeau();
+    const icone = v.icone, principal = v.principal, sous = v.sous, fleche = v.fleche, actions = v.actions || [];
+    const picto = v.picto, urgence = v.urgence, resume = v.resume, commandes = v.commandes || null;
 
     // `s` / `sCible` (px le long du trajet) : position et prochaine consigne, pour les chevrons de la vue 3D.
     _etat = {
-      visible: true, mode: r.mode, icone: icone, principal: principal, sous: sous, actions: actions,
-      fleche: fleche, urgence: urgence, picto: picto, s: r.s, sCible: r.sCible, resume: resume
+      visible: true, mode: v.mode, icone: icone, principal: principal, sous: sous, actions: actions,
+      fleche: fleche, urgence: urgence, picto: picto, s: v.s, sCible: v.sCible, resume: resume,
+      survol: !!commandes
     };
 
-    const cle = [r.mode, icone, principal, sous, fleche, urgence, picto,
-                 actions.map(function(a) { return a.id; }).join(), resume ? resume.texte : ""].join("|");
+    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto,
+                 actions.map(function(a) { return a.id; }).join(), resume ? resume.texte : "",
+                 commandes ? commandes.map(function(c) { return c.id + (c.ico || "") + (c.presse ? "*" : ""); }).join() : "",
+                 v.danger ? "danger" : ""].join("|");
     el.style.display = "";
     if (cle === _dernierRendu) return;
     _dernierRendu = cle;
 
-    el.classList.toggle("kta-guid-alerte-on", r.mode === "ecart" || r.mode === "demi");
+    el.classList.toggle("kta-guid-alerte-on", v.mode === "ecart" || v.mode === "demi");
     el.classList.toggle("kta-guid-urgence", urgence);
+    el.classList.toggle("kta-guid-survol", !!commandes);
+    el.classList.toggle("kta-guid-danger", !!v.danger);
     const ic = el.querySelector(".kta-guid-icone");
-    if (picto) ic.innerHTML = picto; else ic.textContent = icone;   // picto : SVG de nombres seuls
+    if (picto) ic.innerHTML = picto; else ic.textContent = icone;   // picto : SVG de nombres seuls ou de ktaIcones.js
     ic.style.transform = (fleche !== null) ? "rotate(" + fleche + "deg)" : "";
     el.querySelector(".kta-guid-principal").textContent = principal;
     const sEl = el.querySelector(".kta-guid-sous");
@@ -963,20 +979,66 @@
     const corps = el.querySelector(".kta-guid-corps");
     corps.title = _t("guid.bandeau.ouvrir");
     const fermer = el.querySelector(".kta-guid-fermer");
-    // Pas de croix en sortie d'urgence.
-    fermer.style.display = urgence ? "none" : "";
+    // Pas de croix en sortie d'urgence, ni pendant un survol (elle couperait le guidage : ■ arrête le survol).
+    fermer.style.display = (urgence || commandes) ? "none" : "";
     fermer.title = _t("guid.bandeau.fermer");
     fermer.setAttribute("aria-label", _t("guid.bandeau.fermer"));
     _rendreEncart(el.querySelector(".kta-guid-resume"), resume);
-    el.querySelector(".kta-guid-actions").innerHTML = actions.map(function(a, i) {
+    const zone = el.querySelector(".kta-guid-actions");
+    if (commandes) { _peindreCommandes(zone, commandes); return; }
+    zone.innerHTML = actions.map(function(a, i) {
       return '<button type="button" class="kta-btn ' + (i === 0 ? "kta-btn-primary" : "kta-btn-ghost") +
              ' kta-guid-btn" data-guid-action="' + a.id + '">' + _esc(a.label) + '</button>';
     }).join("");
   }
 
+  // Commandes du survol dans la rangée d'actions du bandeau. Refaites sous le doigt : le focus clavier reste sur le
+  // bouton de même identifiant.
+  function _peindreCommandes(zone, commandes) {
+    const actif = document.activeElement;
+    const focus = actif && zone.contains(actif) ? actif.getAttribute("data-guid-survol") : null;
+    zone.innerHTML = commandes.map(function(c) {
+      return '<button type="button" class="kta-btn kta-btn-ghost kta-guid-btn kta-guid-survol-btn" data-guid-survol="' +
+             _esc(c.id) + '" title="' + _esc(c.titre) + '" aria-label="' + _esc(c.titre) + '"' +
+             (c.presse === undefined ? "" : ' aria-pressed="' + (c.presse ? "true" : "false") + '"') + '>' +
+             (c.ico ? window.ktaIcone(c.ico) : _esc(c.label)) + '</button>';
+    }).join("");
+    if (focus === null) return;
+    const cible = zone.querySelector('[data-guid-survol="' + focus + '"]') || zone.querySelector("[data-guid-survol]");
+    if (cible) cible.focus();
+  }
+
+  // ── Survol de la carte (itiSurvolCarte.js) ──
+  // ⚠️ contrat : tant que le fournisseur posé par G.survol(f) rend un état, le bandeau parle pour LUI — la consigne
+  // qu'on lirait à l'abscisse du survol (apercu : ni progression, ni alerte, ni position du tracker touchées), montrée
+  // même sans suivi et réglée sur « Jamais », ses commandes à la place des actions d'écart. État du fournisseur :
+  // { pos: {x, y}, s, niveau, danger: texte | "", commandes: [...] }, `f.agir(id)` rappelé au clic d'une commande.
+  let _survol = null;
+  function _survolEtat() {
+    if (!_survol) return null;
+    try { return _survol() || null; } catch(e) { return null; }
+  }
+
+  function _renduSurvol(sv) {
+    const ap = apercu(sv.pos, { sPrec: sv.s, niveau: Number.isInteger(sv.niveau) ? sv.niveau : undefined });
+    if (!ap || !ap.visible) return false;
+    const v = { mode: ap.mode, icone: ap.icone, principal: ap.principal, sous: ap.sous, actions: [], fleche: ap.fleche,
+                urgence: false, picto: ap.picto, s: ap.s, sCible: ap.sCible, resume: ap.resume,
+                commandes: sv.commandes || [] };
+    if (sv.danger) {
+      // Danger en tête, la consigne dessous (le guidage ne connaît pas les dangers).
+      v.mode = "danger"; v.danger = true; v.sous = ap.principal; v.principal = sv.danger; v.fleche = null;
+      v.icone = ""; v.picto = window.ktaIcone("triangle-alert");
+    }
+    _peindre(v);
+    return true;
+  }
+
   function _maj(posForcee) {
     const road = _roadActive();
     if (road !== _road) _reinitialiser(road);
+    const sv = road ? _survolEtat() : null;
+    if (sv && _renduSurvol(sv)) return;
     const urgence = !!(road && road.urgence);
     // En sortie d'urgence, affiché même réglé sur « Jamais » : l'utilisateur vient de demander le chemin.
     const voulu = !!(road && _guide && (_suiviActif() || _positionConfirmee()) &&
@@ -1084,6 +1146,8 @@
   G.agir                 = _action;                      // "recalculer" | "ici" | "ignorer" (boutons d'écart)
   G.setPref              = setPref;
   G.rendreEncart         = _rendreEncart;                // même encart dans la vue 3D et l'écran XL
+  // Survol de la carte : fournisseur d'état (ou null pour rendre la main au guidage), cf _renduSurvol.
+  G.survol               = function(f) { _survol = (typeof f === "function") ? f : null; _dernierRendu = ""; _maj(); };
 
   window.ItiGuidage = G;
   console.log("[ItiGuidage] Module chargé");

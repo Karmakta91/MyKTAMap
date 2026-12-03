@@ -456,7 +456,7 @@ Le bouton **🧭 Tracker** (ou le voyant 🧭 de la barre du bas) ouvre une **mo
 | Section | Tuiles |
 |---|---|
 | **Suivi** | ▶️ / ⏹️ Démarrer / arrêter · 📍 Mode recalage · 🎯 Ma position (recentre la carte sur toi) · 🔓 Suspendre le verrou sur tracé |
-| **Outils** | 🧭 Boussole · 🗺️ Calculer un itinéraire · 🪧 Guidage de l'itinéraire · 🔃 Plan orienté |
+| **Outils** | 🧭 Boussole · 🗺️ Calculer un itinéraire · 🪧 Guidage de l'itinéraire · 🔃 Plan orienté · ▶️ Survoler l'itinéraire (quand un itinéraire est calculé) |
 | **Urgence** (fond rouge) | ⛑️ Je suis perdu · 🔆 Affichage XL · 🚑 Mode Secours — voir 🆘 En cas d'urgence sous terre |
 
 Navigation intelligente (verrou sur tracé), plan orienté, itinéraire via plusieurs plans, replay et heatmap sont des options désactivées par défaut → 🔭 Pour aller plus loin.
@@ -836,6 +836,22 @@ Sous la consigne, un encart dit **🏁 la destination** (avec son niveau s'il n'
 **Le ✕ du bandeau coupe le guidage** ; la tuile **🪧 Guidage de l'itinéraire** du menu Tracker le rallume, sans recalcul.
 
 > 🚨 En **sortie d'urgence**, le bandeau n'a pas de ✕ et s'affiche même guidage coupé ; en cas d'écart, il propose **Sortie la plus proche d'ici**. L'Affichage XL reprend la consigne en gros.
+
+### ▶️ Survoler l'itinéraire sur la carte
+
+Pour préparer une sortie sans quitter la carte : un **marqueur doré** parcourt l'itinéraire à ta place, et la carte le suit.
+
+- Dès qu'un itinéraire est calculé, la tuile **▶️ Survoler l'itinéraire** apparaît dans le menu **🧭 Tracker** (section Outils). Elle n'y est pas pendant une sortie d'urgence, le Mode Secours ou une alerte d'urgence.
+- Le marqueur part du **départ de l'itinéraire**. La carte **zoome de près** et reste centrée sur lui ; pince ou utilise la molette pour changer le zoom, le survol continue.
+- Les **commandes** sont dans le bandeau du guidage, en haut de la carte : pause ou reprise, **×1, ×2, ×4, ×8**, et le bouton carré pour arrêter. Le bandeau donne la consigne de l'endroit survolé, même sans tracker et même si 🪧 Guidage est coupé.
+- Le marqueur **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet (« Danger sur le trajet » passe alors en premier). Ce sont les mêmes vitesses et les mêmes annonces qu'en vue 3D.
+- **Toucher ou déplacer la carte met le survol en pause** : regarde autour, puis touche **Reprendre**, la carte revient sur le marqueur et le survol repart.
+- Sur un plan à plusieurs niveaux, le **niveau affiché suit le marqueur** ; à la fin, la carte reste sur le niveau de l'arrivée.
+- La carte ne tourne que si **🔃 Plan orienté** est activé : le trajet est alors vers le haut. Sinon, le nord reste en haut.
+- Le survol s'arrête à l'arrivée, si l'itinéraire change ou si tu prends un outil de dessin, et dès qu'une urgence s'ouvre. Une fenêtre ouverte par-dessus la carte le met en pause.
+- Le **tracker ne bouge pas** et rien n'est montré à ton équipe : tu n'es pas là où est le marqueur.
+
+Pour le voir comme si tu y étais : 🧊 Vue 3D › ▶️ Survoler l'itinéraire.
 
 ### 🚫 Préférences d'évitement
 

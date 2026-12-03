@@ -456,7 +456,7 @@ The **🧭 Tracker** button (or the 🧭 light in the bottom bar) opens a **full
 | Section | Tiles |
 |---|---|
 | **Tracking** | ▶️ / ⏹️ Start / stop · 📍 Realignment mode · 🎯 My position (re-centres the map on you) · 🔓 Suspend trace lock |
-| **Tools** | 🧭 Compass · 🗺️ Compute a route · 🪧 Itinerary guidance · 🔃 Oriented map |
+| **Tools** | 🧭 Compass · 🗺️ Compute a route · 🪧 Itinerary guidance · 🔃 Oriented map · ▶️ Fly through the route (when a route is calculated) |
 | **Emergency** (red background) | ⛑️ I'm lost · 🔆 XL display · 🚑 Rescue mode — see 🆘 In an emergency underground |
 
 Smart navigation (trace lock), oriented map, route across multiple plans, replay and heatmap are options turned off by default → 🔭 Going further.
@@ -836,6 +836,22 @@ Under the instruction, a strip shows **🏁 the destination** (with its level if
 **The banner's ✕ turns guidance off**; the **🪧 Itinerary guidance** tile of the Tracker menu turns it back on, without recomputing.
 
 > 🚨 During an **emergency exit**, the banner has no ✕ and shows even with guidance off; if you stray, it offers **Nearest exit from here**. The XL display repeats the instruction in large print.
+
+### ▶️ Flying through the route on the map
+
+To prepare a trip without leaving the map: a **golden marker** goes along the route for you, and the map follows it.
+
+- As soon as a route is calculated, the **▶️ Fly through the route** tile appears in the **🧭 Tracker** menu (Tools section). It is not there during an emergency exit, Rescue mode or an emergency alert.
+- The marker starts from the **start of the route**. The map **zooms in close** and stays centred on it; pinch or use the wheel to change the zoom, the fly-through carries on.
+- The **controls** are in the guidance banner, at the top of the map: pause or resume, **×1, ×2, ×4, ×8**, and the square button to stop. The banner gives the instruction for the spot flown over, even without the tracker and even if 🪧 Guidance is off.
+- The marker **slows down** at the turns announced by the guidance, at level changes, at stops and near a **danger** point close to the route (“Hazard on the route” then comes first). Same speeds and same announcements as in the 3D view.
+- **Touching or moving the map pauses the fly-through**: look around, then touch **Resume**; the map comes back to the marker and the fly-through carries on.
+- On a map with several levels, the **level shown follows the marker**; at the end, the map stays on the destination's level.
+- The map only turns if **🔃 Oriented map** is on: the route then points up. Otherwise north stays up.
+- The fly-through stops at the destination, if the route changes or if you pick a drawing tool, and as soon as an emergency opens. A window opened over the map pauses it.
+- The **tracker does not move** and nothing is shown to your team: you are not where the marker is.
+
+To see it as if you were there: 🧊 3D view › ▶️ Flying through the route.
 
 ### 🚫 Avoidance preferences
 

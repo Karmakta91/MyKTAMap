@@ -456,7 +456,7 @@ El botón **🧭 Tracker** (o el indicador 🧭 de la barra de abajo) abre una *
 | Sección | Fichas |
 |---|---|
 | **Seguimiento** | ▶️ / ⏹️ Iniciar / detener · 📍 Modo recolocación · 🎯 Mi posición (vuelve a centrar el mapa en ti) · 🔓 Suspender el bloqueo en trazado |
-| **Herramientas** | 🧭 Brújula · 🗺️ Calcular una ruta · 🪧 Guiado del itinerario · 🔃 Mapa orientado |
+| **Herramientas** | 🧭 Brújula · 🗺️ Calcular una ruta · 🪧 Guiado del itinerario · 🔃 Mapa orientado · ▶️ Sobrevolar el itinerario (cuando hay un itinerario calculado) |
 | **Emergencia** (fondo rojo) | ⛑️ Estoy perdido · 🔆 Vista XL · 🚑 Modo Rescate — ver 🆘 En caso de emergencia bajo tierra |
 
 Navegación inteligente (bloqueo en trazado), mapa orientado, itinerario a través de varios mapas, replay y mapa de calor son opciones desactivadas por defecto → 🔭 Para ir más lejos.
@@ -836,6 +836,22 @@ Bajo la indicación, un recuadro muestra **🏁 el destino** (con su nivel si no
 **La ✕ del aviso desactiva el guiado**; la ficha **🪧 Guiado del itinerario** del menú del Tracker lo vuelve a activar, sin recalcular.
 
 > 🚨 En **salida de emergencia**, el aviso no tiene ✕ y se muestra aunque el guiado esté desactivado; si te desvías, propone **Salida más cercana desde aquí**. La visualización XL repite la indicación en grande.
+
+### ▶️ Sobrevolar el itinerario en el mapa
+
+Para preparar una salida sin dejar el mapa: un **marcador dorado** recorre el itinerario por ti, y el mapa lo sigue.
+
+- En cuanto hay un itinerario calculado, la tesela **▶️ Sobrevolar el itinerario** aparece en el menú **🧭 Tracker** (sección Herramientas). No está durante una salida de emergencia, el Modo Rescate o una alerta de emergencia.
+- El marcador sale del **inicio del itinerario**. El mapa **se acerca** y queda centrado en él; pellizca o usa la rueda para cambiar el zoom, el sobrevuelo continúa.
+- Los **mandos** están en el aviso del guiado, arriba del mapa: pausa o reanudar, **×1, ×2, ×4, ×8**, y el botón cuadrado para detener. El aviso da la indicación del lugar sobrevolado, incluso sin tracker y aunque 🪧 Guiado esté desactivado.
+- El marcador **frena** en los giros anunciados por el guiado, en los cambios de nivel, en las etapas y cerca de un punto de **peligro** próximo al trayecto («Peligro en el trayecto» pasa entonces primero). Mismas velocidades y mismos anuncios que en la vista 3D.
+- **Tocar o mover el mapa pone el sobrevuelo en pausa**: mira alrededor y toca **Reanudar**; el mapa vuelve al marcador y el sobrevuelo sigue.
+- En un plano de varios niveles, el **nivel mostrado sigue al marcador**; al final, el mapa se queda en el nivel de la llegada.
+- El mapa solo gira si **🔃 Mapa orientado** está activado: el trayecto queda hacia arriba. Si no, el norte sigue arriba.
+- El sobrevuelo se detiene en la llegada, si el itinerario cambia o si tomas una herramienta de dibujo, y en cuanto se abre una emergencia. Una ventana abierta sobre el mapa lo pone en pausa.
+- El **tracker no se mueve** y no se muestra nada a tu equipo: no estás donde está el marcador.
+
+Para verlo como si estuvieras allí: 🧊 Vista 3D › ▶️ Sobrevolar el itinerario.
 
 ### 🚫 Preferencias de evitación
 

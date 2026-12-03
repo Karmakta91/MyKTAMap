@@ -220,7 +220,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (164 modules)
+## 🟢 L'application : modules JS (165 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -431,6 +431,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `interfaceItineraire.js` | Modale itinéraire : étapes, vitesse, pauses, évitements, calcul et aperçu |
 | `itiGuidage.js` | Guidage de l'itinéraire : consignes « dans X m, tourner à gauche » |
 | `itiSurvol.js` | Survol de l'itinéraire, règle commune à la vue 3D et à la carte : trajet préparé, vitesses, ralenti aux étapes, niveau à l'abscisse, état d'urgence |
+| `itiSurvolCarte.js` | Survol de l'itinéraire sur la carte 2D : marqueur qui parcourt le trajet, carte qui le suit, commandes dans le bandeau du guidage |
 | `interfaceMaintenance.js` | Calibrage d'échelle, réinitialisation complète, mise à jour du code seul |
 | `northPicker.js` | Calibrage du Nord du plan en 2 clics |
 | `interfaceConfig.js` | Modale ⚙️ Réglages du plan, Perf ULTRA, multi-niveau, géoréférencement, niveau de travail |
@@ -692,6 +693,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-fiche-titre.js` | Titre et pastille de la fiche d'un tracé, d'une zone, d'un pilier : suivent le nom et la couleur de la légende |
 | `smoke/checkup-filtres-niveaux.js` | Section Niveaux de la modale Filtres, thèmes sombre et clair |
 | `smoke/checkup-guidage.js` | Guidage d'itinéraire dans l'app réelle au format téléphone (rendu, tracker, écran XL) |
+| `smoke/checkup-survol-2d.js` | Survol de l'itinéraire sur la carte, réseau fictif à 2 niveaux, PC puis téléphone (tuile Tracker, marqueur suivi, commandes au bandeau, étapes, niveau, pause au toucher, plan orienté, urgence, tracker intact) |
 | `smoke/checkup-recaler-niveau.js` | « Dans quel niveau es-tu ? » au recalage sur la carte et au picker « Où es-tu ? » (plan multi-niveau) |
 | `smoke/checkup-home-scroll.js` | Accueil atteignable en petite fenêtre PC |
 | `smoke/checkup-icone-defaut.js` | Icône d'un point sans tag quand le plan-config déclare l'ancien pin par défaut |
@@ -906,6 +908,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 > Écart avec la prod v2.33.1.
 
+- ▶️ **Survoler l'itinéraire sur la carte** (`js/itiSurvolCarte.js`, `js/itiSurvol.js`, `js/itiGuidage.js > survol`, `_renduSurvol`, `_peindre`, `js/mapBearing.js > survol`, `js/interface.js` tuile Tracker, `js/vue3d.js`, `css/style.css`, `lang/*.json` `survol2d.*`, aide, guides, `tracking.md` § Survol de l'itinéraire — règle commune et carte 2D, `checkup-survol-2d.js`) : le survol de la vue 3D existe aussi en 2D. Avec un itinéraire calculé, la tuile **Survoler l'itinéraire** du menu 🧭 Tracker fait parcourir le trajet à un marqueur doré ; la carte zoome de près et le suit, le niveau affiché suit le marqueur et reste celui de l'arrivée, la carte ne tourne que si 🔃 Plan orienté est activé. Commandes dans le bandeau du guidage (pause ou reprise, ×1 ×2 ×4 ×8, arrêt) ; toucher ou déplacer la carte met en pause, Reprendre recentre ; pincer change le zoom sans rien arrêter. Mêmes vitesses, même ralenti et mêmes annonces aux étapes qu'en 3D (virages du guidage, changements de niveau, points danger) : la règle commune est sortie de `vue3d.js` dans `itiSurvol.js`, la 3D ne change pas. Pas pendant une urgence ni le Secours (ils l'arrêtent) ; le tracker ne bouge pas, rien n'est montré à l'équipe.
 - 🧊 **Vue 3D : rechercher ne téléporte plus, « 📍 Je suis ici » y amène** (`js/vue3d.js > allerA`, `_placerPres`, `trackerRecale`, `_lireTracker`, `js/tracking.js > _notifierRecalage`, `lang/*.json` `vue3d.recherche*`, aide, guides, `tracking.md` § Vue 3D, `ETUDE_VUE_3D.md`, `checkup-vue-3d.js` `KTA_V3D_SEUL=recherche` et `=menusHaut`) : un résultat de 🔍 (ou un favori ⭐) ne déplace plus la vue — place, niveau et mode gardés, la caméra se tourne vers l'objet, même loin ou derrière un mur, et sa fiche s'ouvre ; en suivi, la vue reste en suivi et garde le regard sur lui tant que la fiche est ouverte. Un objet d'un autre niveau : la vue se tourne vers sa position sur le plan, le bandeau du niveau le dit. « Y aller » part donc bien d'où l'on est (avant, la vue était posée sur la cible et l'itinéraire partait du point lui-même). « 📍 Je suis ici » d'une fiche (touchée ou trouvée par 🔍) recale le tracker comme avant **et** pose la vue devant le point, face à lui, à son niveau (derrière le geste d'un passage) ; en suivi, la vue reste en suivi et rejoint le tracker recalé (elle ne passe plus en libre).
 - 🧊 **Vue 3D : survoler l'itinéraire avant de partir** (`js/vue3d.js > lancerSurvol`, `_majSurvol`, `_majBarreSurvol`, `js/itiGuidage.js > projeter`, `css/vue3d.css`, `lang/*.json` `vue3d.survol.*`, guides, `tracking.md` § Vue 3D › Survol, `ui.md` § Vue 3D, `ETUDE_VUE_3D.md`, `checkup-vue-3d.js` `KTA_V3D_SEUL=survol`) : avec un itinéraire calculé, l'icône **Survoler** de la rangée du haut (entre 🔍 et ⚙️ ; absente pendant un jeu) fait parcourir le trajet à la caméra, à hauteur d'homme, regard dans le sens de la marche — galerie inclinée descendue à pied, puits franchi derrière le fondu d'un passage. Vitesse ×1 / ×2 / ×4 / ×8 (3, 6, 12, 24 m/s), pause et reprise ; elle ralentit aux virages du guidage, aux changements de niveau, aux étapes et près d'un POI danger, la consigne du guidage au bandeau (le danger en tête). Toucher la scène, une touche de déplacement, Échap ou ■ l'arrêtent et rendent la main là où l'on est ; Survoler reprend de là. Coupé par toute urgence ou le Mode Secours, d'où qu'ils s'ouvrent (lus à leur état), un itinéraire changé, la vue d'édition et la perte du contexte ; une autre fenêtre par-dessus le met en pause. Le tracker ne bouge pas et la place survolée n'est jamais montrée à l'équipe.
 - 🧊 **Vue 3D plus légère** (`js/vue3d.js > ouvrir`, `_densiteCible`, `_mesurerImage`, `_panneau`, `tracking.md` § Vue 3D, `checkup-vue-3d.js` `KTA_V3D_SEUL=reglages`) : carte graphique en `powerPreference: default`, densité de rendu relue au changement d'écran et abaissée (2 → 1,5 → 1,25) sous charge puis remontée, panneaux de POI coupés au texte avec canvas source libéré après envoi au GPU.

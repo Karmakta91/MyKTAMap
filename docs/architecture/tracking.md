@@ -1158,6 +1158,16 @@ Le mode s'éteint tout seul si : le tracking s'arrête, un mode « clic carte »
 
 Le redressement est **immédiat** (pas animé) quand le mode devient inapplicable : ce qui vient de le désactiver, c'est souvent un outil qui attend un clic — redresser en 2 s laisserait l'utilisateur cliquer pendant la rotation.
 
+#### Survol de l'itinéraire — le cap du trajet
+
+`MapBearing.survol(cap)` (appelé à chaque image par `itiSurvolCarte.js`) tient le cap à la place du téléphone :
+la vue tourne **seulement si le mode est choisi** et applicable (`_applicable` : ni suspension, ni outil à clic,
+ni mode plein écran) — **sans exiger le suivi**, seule différence avec `isActive()`. Cap du trajet pris tel quel
+(pas de lissage `ALPHA` : il ne tremble pas), vitesse de rotation toujours plafonnée. Tant qu'il est tenu,
+`onHeading` et `onStep` ne touchent pas la vue (la carte suit le marqueur, pas le tracker). `survol(null)` : fin —
+le cap du téléphone reprend la main si le suivi tourne, sinon `reset()`. Mode non choisi : rien ne tourne, un angle
+manuel tient. Preuve : `checkup-survol-2d.js`.
+
 #### Rotation manuelle (deux doigts, bouton nord)
 
 Sans tracker, la carte 2D tourne aussi **à la main**, avec le même pane, le même patch des gestes, le même pan manuel, le même canvas élargi et le même culling. `MapBearing` sait qui tient l'angle : `getSource()` rend `null` (vue droite), `"manuel"` ou `"cap"`.
@@ -1308,6 +1318,10 @@ demi-tours en 350 m sous 4 m de bruit).
 
 ### Frontières
 
+- **Survol de la carte** : `ItiGuidage.survol(fournisseur)` — tant que le fournisseur rend un état, `_maj` peint le
+  bandeau pour lui (`_renduSurvol` → `_peindre`, le même peintre que la consigne du suivi) : consigne d'`apercu` à
+  l'abscisse du survol, commandes dans `.kta-guid-actions`, croix cachée. Détail : § Survol de l'itinéraire — règle
+  commune et carte 2D.
 - **Urgence** : `road.urgence = true` (posé par la sortie d'urgence via `itineraireYAller(…, { urgence })`,
   gardé par la replanification) → pas de croix, affiché même réglé sur « Jamais », « Recalculer » =
   `SortieUrgence.relancerDepuis(pos)`. L'écran XL lit `ItiGuidage.etat()` dans son `_tick`.
@@ -1349,6 +1363,84 @@ demi-tours en 350 m sous 4 m de bruit).
   sélecteur y traçait l'étape, écrasait son itinéraire et l'enregistrait dans sa session.
 - **Non couverts** : itinéraires du Mode Secours (`secoursMode.js`) — ils créent leurs roads sans `raccords` /
   `carrefours`.
+
+## ▶️ Survol de l'itinéraire — règle commune et carte 2D
+
+Préparer une sortie : parcourir l'itinéraire calculé comme si on le marchait. Deux rendus, une seule règle :
+la vue 3D (caméra, § Vue 3D › Survol de l'itinéraire) et la carte (marqueur, ci-dessous).
+
+### Règle commune — `js/itiSurvol.js` (`window.ItiSurvol`)
+
+Chargé au démarrage (`index.html`, après `itiGuidage.js`) ; `vue3d.js`, chargé à la demande, le trouve déjà là.
+Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
+
+- `REGLES` (décision produit) : ×1 = 3 m/s, vitesses ×1 ×2 ×4 ×8 ; à une étape, de 5 m avant à 2 m après : 1,5 m/s
+  × √vitesse, plafonné à 3 m/s (1,5 / 2,1 / 3 / 3 m/s), freinage et relance à 6 m/s² ; POI danger retenu à moins de
+  5 m du trajet ; `bout` = 2 m (en deçà d'un bout, on repart du départ).
+- `disponible(road)` : itinéraire calculé, jamais un guidage d'urgence (`road.urgence`).
+- `urgenceEnCours(road)` → nom de l'état ou `null` : itinéraire d'urgence, `SecoursMode.isOpen()`, fenêtre de la
+  Sortie d'urgence (`#kta-sortie-urgence-modal`), `LostMode.isActive()`, `EmergencyMode.isActif()`, alerte de niveau
+  urgence affichée (`.kta-alert-level-emergency`). L'urgence se lit à son **état**, jamais bouton par bouton.
+  🩸 Un nouvel écran d'urgence doit entrer ici : il coupe le survol des deux rendus.
+- `preparer(road, { sc, niveaux, dangers })` → trajet préparé `{ guide, cum, niv, sauts, etapes, total }` : niveau de
+  chaque point (règle d'`ItiGuidage.construire`, transit = `null`), **sauts** (passage par un POI jonction, points
+  `via` : de `s0`, dernier point du niveau quitté, à `s1`, premier du niveau d'arrivée), **étapes** triées — consignes
+  d'`ItiGuidage.construire` (virage, branche, demi-tour ; un croisement « tout droit » ne ralentit pas ; changement
+  de niveau, dit à l'entrée du passage ; étape ; arrivée) et POI danger de `dangers` (la liste que le rendu montre,
+  avec SES filtres) projetés sur le trajet de leur niveau.
+- `depart(plan, apercu, niveau, sc)` : abscisse de départ (aperçu du guidage depuis la place du rendu, hors des
+  `bout` m ; `null` = du départ), passages déjà derrière marqués faits.
+- `vitesse(sv, sc)` : vitesse voulue à l'abscisse, étape et danger en cours retenus sur `sv`.
+- `avancer(sv, dt, sc)` : avance l'abscisse d'une image ; rend le passage atteint (abscisse arrêtée à son entrée) —
+  au rendu de jouer le changement de niveau et de reprendre à `saut.s1`.
+- `niveauA(plan, s)` (`null` dans un changement de niveau) ; `niveauAffiche(plan, s)` (carte : niveau quitté jusqu'à
+  mi-chemin d'un tracé jonction, niveau d'arrivée ensuite) ; `devant(sv, sc, m)` (points et cap du trajet `m` m
+  devant, borné au prochain passage et à l'arrivée) ; `etapes(sv, sc)` (relevé des checkups) ; `texteDanger(etape)`
+  (« Danger sur le trajet : nom », clés `vue3d.survol.danger*`, seul texte propre au survol).
+- ⚠️ contrat : aucun texte ni calcul du guidage copié ; la consigne montrée est celle d'`ItiGuidage.apercu` à
+  l'abscisse du survol.
+
+### Survol sur la carte — `js/itiSurvolCarte.js` (`window.ItiSurvolCarte`, QCM du 02/12/2026)
+
+- **Lancement** (décision produit) : tuile **Survoler l'itinéraire** de la fenêtre Tracker (`interface.js`, section
+  Outils, icône `clapperboard`, `carte: true`), montrée par son `visible()` seulement quand `disponible()` :
+  itinéraire calculé, plan à l'échelle (les vitesses sont en mètres), ni guidage d'urgence ni état d'urgence. Survol
+  en cours : la tuile est active et l'arrête. Refusé (toast `survol2d.outil`) si un outil à clic sur la carte est
+  armé (`_modeClicCarteActif`) — le niveau qui suit le marqueur fermerait le dessin en cours.
+- **Marqueur** : `L.marker` non interactif (`.kta-survol-marqueur`, rond doré), posé à l'abscisse `s` par
+  `ItiGuidage.pointA`, toujours depuis le **départ** de l'itinéraire. ⚠️ contrat (décision produit) : il est fictif —
+  le tracker n'est jamais déplacé, rien n'est publié à l'équipe (la présence lit le tracker), aucun recalcul.
+- **Carte** : zoom rapproché posé une fois au départ (le petit côté montre `CARTE.largeurM` = 40 m, borné par le
+  plan), puis il appartient à l'utilisateur ; la carte est recentrée dès que le marqueur s'écarte du centre de plus
+  de 2 px (`setView` sans animation). 🩸 Pas de recentrage pendant un pincement (deux doigts) ni pendant l'animation
+  d'un zoom (`map._animatingZoom`) : Leaflet tient le centre, la carte rattrape le marqueur ensuite.
+- **Rotation** (décision produit) : seulement si le mode « plan orienté » est choisi — `MapBearing.survol(cap)` à
+  chaque image, cap du trajet 3 m devant (`ItiSurvol.devant`) ; § Mode « plan orienté ». Sinon la vue reste comme
+  elle est (nord en haut, ou son angle manuel).
+- **Niveau** (décision produit) : `ItiSurvol.niveauAffiche` → `ktaSetActiveLevel(n, { source: "survol" })` quand il
+  change (tracé jonction : à mi-chemin ; POI jonction : le marqueur saute de `s0` à `s1`, le puits ne se parcourt
+  pas sur un plan). Rien n'est remis à la fin : la carte reste sur le niveau de l'arrivée.
+- **Pause** (décision produit, différent de la 3D où toucher arrête) : un toucher ou un glisser d'un doigt sur la
+  carte (écouteurs `pointer*` en capture, posés sur la carte du survol et retirés à son arrêt ; contrôles Leaflet
+  exclus) met en pause, raison `toucher` ; deux doigts et la molette changent le zoom sans rien arrêter. Une fenêtre
+  de l'app par-dessus la carte (`_recouverte`, lu toutes les 250 ms) : pause, raison `fenetre`. **Reprendre**
+  recentre sur le marqueur au zoom courant et repart.
+- **Commandes** (décision produit) : dans le **bandeau du guidage** (`#kta-guid-bandeau`, rangée
+  `.kta-guid-actions`, là où vivent déjà les boutons d'écart) — pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■ ;
+  une ligne, au téléphone comme au PC, sous l'en-tête et entre les colonnes de boutons : le marqueur, au centre de
+  la carte, n'est jamais dessous. Pas de bandeau flottant `.kta-iti-floater` : cette classe déclare un outil à clic
+  (fiches fermées, plan orienté suspendu). `ItiGuidage.survol(fournisseur)` : tant que le fournisseur rend un état,
+  le bandeau montre la consigne d'`apercu` à l'abscisse du survol (ni progression, ni alerte du guidage touchées),
+  même sans suivi et réglé sur « Jamais » ; croix cachée (elle couperait le guidage) ; danger proche : son texte en
+  tête, liseré rouge (`.kta-guid-danger`), la consigne dessous. `ItiGuidage.etat().survol` le signale.
+- **Arrêt** : arrivée (toast `survol2d.fin`), ■, la tuile, itinéraire changé ou effacé, plan changé, outil à clic
+  armé, urgence (`ItiSurvol.urgenceEnCours`, lu toutes les 250 ms ; lancement refusé tant qu'elle dure). Le marqueur
+  est retiré, le bandeau rendu au guidage, le cap rendu (`MapBearing.survol(null)`) ; vitesse gardée d'un survol à
+  l'autre.
+- État : `ItiSurvolCarte.etat()` (`dispo`, `actif`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`, `vitesse`,
+  `etape`, `danger`, `etapes`, `pos`, `cap`, `tourne`, `ecartCentrePx`, `zoom`, `fin`, `urgence`) ; API
+  `lancer() / pause([oui]) / vitesse(n) / arreter() / disponible() / actif()`.
+- Preuve : `scripts/smoke/checkup-survol-2d.js` (réseau fictif à 2 niveaux, PC puis téléphone).
 
 ## 🧊 Vue 3D — `js/vue3d.js`
 
@@ -2565,7 +2657,12 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 ### Survol de l'itinéraire (QCM du 02/12/2026)
 
 Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on le marchait. `vue3d.js > lancerSurvol`,
-`_majSurvol`, `_poserSurvol`, `_vitesseSurvol`, `_majBarreSurvol` ; constantes `SURVOL`.
+`_majSurvol`, `_poserSurvol`, `_vitesseSurvol`, `_majBarreSurvol` ; constantes `SURVOL` (regard, virage, fondu : ce
+qui est propre à la caméra). La règle qui ne dépend pas du rendu — trajet préparé, vitesses, ralenti aux étapes,
+niveau à l'abscisse, départ, état d'urgence — vit dans `js/itiSurvol.js`, partagée avec le survol de la carte
+(§ Survol de l'itinéraire — règle commune et carte 2D) ; `_preparerSurvol`, `_niveauSurvol`, `_vitesseSurvol`,
+`_regardSurvol`, `_urgenceEnCours` et `_etapesSurvol` n'y ajoutent que ce que la vue sait (POI danger montrés par ses
+filtres, pente du sol, bandeau à refaire).
 
 - **Icône « Survoler »** (décision produit) : dans la vue seulement, petite icône de la **rangée du haut**, entre
   🔍 et ⚙️ (`_e.boutonSurvol`, `.kta-v3d-survol-haut`, icône `clapperboard`, au gabarit de ses voisines), montrée
@@ -2593,13 +2690,13 @@ Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on l
   niveau quitté, le geste d'un passage (`_lancerGeste` : fondu, descente ou montée), bascule au noir au premier
   point du niveau d'arrivée ; la caméra ne parcourt pas le puits.
 - **Départ** : de la place si elle est sur le trajet à son niveau (`ItiGuidage.apercu`, mode « guide », à plus de
-  `SURVOL.bout` = 2 m des deux bouts), sinon du départ de l'itinéraire, derrière un fondu au noir si l'on en est à
+  `ItiSurvol.REGLES.bout` = 2 m des deux bouts), sinon du départ de l'itinéraire, derrière un fondu au noir si l'on en est à
   plus de 1 m ou à un autre niveau. « Survoler » après un arrêt reprend donc où l'on s'est arrêté ; à l'arrivée, il
   repart du départ.
 - **Vitesse** (décision produit) : ×1 = 3 m/s (le double d'une marche rapide, l'allure du pavé de la vue), ×2 = 6,
   ×4 = 12, ×8 = 24 m/s (grandes distances) ; choix gardé d'un survol à l'autre tant que la vue reste ouverte. 1 km :
   5 à 6 min en ×1, 1 min 30 en ×4, 45 s en ×8. Tant qu'une tuile à portée attend (`e.tuilesReste`), le survol avance au pas : la scène d'abord.
-- **Étapes** (`_preparerSurvol`) : les consignes de `ItiGuidage.construire(road)` — virage, branche, demi-tour
+- **Étapes** (`ItiSurvol.preparer`) : les consignes de `ItiGuidage.construire(road)` — virage, branche, demi-tour
   (un croisement « tout droit » ne ralentit pas), changement de niveau, étape, arrivée — et les **POI danger**
   montrés par les filtres à moins de 5 m du trajet de leur niveau (`ItiGuidage.projeter(…, niveau)`). De 5 m avant
   à 2 m après une étape : 1,5 m/s × √vitesse, plafonné à 3 m/s (1,5 / 2,1 / 3 / 3 m/s : en ×8 comme en ×4 la
@@ -2622,7 +2719,8 @@ Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on l
   ainsi couverts : 🚨 de la vue (qui arrête aussi d'elle-même, avant l'ouverture) et de l'en-tête, commande vocale
   (`voiceCommand.js` : Sortie d'urgence, Mode Secours), tuile du menu Tracker ouvert depuis la vue, raccourcis du
   Mode Secours, recherche → assigner, alerte reçue (`alertChecker.js`), sortie d'urgence tracée par une extension.
-  « Survoler » est refusé tant que l'état dure. 🩸 Un nouvel écran d'urgence doit entrer dans `_urgenceEnCours`.
+  « Survoler » est refusé tant que l'état dure. 🩸 Un nouvel écran d'urgence doit entrer dans
+  `ItiSurvol.urgenceEnCours`.
   Toute **autre** fenêtre de l'app par-dessus la vue (`_recouverte` : ≡ Filtres, Aide, confirmation) met le survol
   en **pause**.
 - **Équipe** (décision produit) : la place survolée n'est jamais publiée (`_publierPosition` : retirée dès le

@@ -1294,6 +1294,11 @@ function _ouvrirTrackerModal(groupId) {
                         : (grp.sousActionsConfig || []).slice())
     .filter(function(a) {
       return !a.optionnel || !!(window.APP_CONFIG && window.APP_CONFIG[a.optionnel] === true);
+    })
+    // ⚠️ `visible()` : tuile montrée seulement quand elle a un sens (relu à chaque ouverture).
+    .filter(function(a) {
+      if (typeof a.visible !== "function") return true;
+      try { return !!a.visible(); } catch(e) { return false; }
     });
 
   const overlay = document.createElement("div");
@@ -2510,6 +2515,24 @@ function initInterface() {
             window.OOMGuard.showToast(actif ? window.I18n.t("guid.toast.on")
                                             : window.I18n.t("guid.toast.off"), "info");
           }
+        }
+      },
+      {
+        // Survol de l'itinéraire sur la carte (itiSurvolCarte.js) : le pendant de l'icône « Survoler » de la vue
+        // 3D. Montrée seulement avec un itinéraire calculé, hors urgence ; en cours, la tuile l'arrête.
+        icone: window.ktaIcone("clapperboard"),
+        titre: window.I18n.t("ui.subaction.survol"),
+        carte: true,
+        section: "outils",
+        visible: function() {
+          const S = window.ItiSurvolCarte;
+          return !!S && (S.actif() || S.disponible());
+        },
+        isActive: function() { return !!(window.ItiSurvolCarte && window.ItiSurvolCarte.actif()); },
+        onClick: function() {
+          const S = window.ItiSurvolCarte;
+          if (!S) return;
+          if (!S.arreter()) S.lancer();
         }
       },
       {
