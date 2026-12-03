@@ -426,10 +426,10 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
   border: 1px solid var(--kta-bordure); background: var(--kta-surface); box-shadow: var(--kta-v3d-ombre);
 }
 
-/* Commandes du survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, pendant le survol seulement
-   (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, jamais en même temps) — pause ou reprise, ×1 ×2 ×4 ×8 (la
-   vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. Le lancement est l'icône de la rangée du
-   haut (.kta-v3d-survol-haut). */
+/* Commandes du survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, pendant le survol seulement —
+   pause ou reprise, ×1 ×2 ×4 ×8 (la vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. Le
+   lancement est l'icône de la rangée du haut (.kta-v3d-survol-haut). En vue d'édition, ce coin est celui de la grille
+   + − ▲ ▼ et de ⌖ : pendant le survol (.kta-v3d-en-survol), ils montent d'un rang au-dessus de la barre. */
 .kta-v3d-survol {
   position: absolute; right: 10px; bottom: max(14px, env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: var(--kta-v3d-ecart);
@@ -556,6 +556,15 @@ html.kta-vue3d-ouverte .kta-group-flyout, html.kta-vue3d-ouverte .kta-group-flyo
 /* Grille cachée (case « Boutons de zoom » décochée, config.js > ktaBoutonsZoom) : ⌖ prend sa place en bas à droite.
    ⚠️ contrat : ⌖ suit la grille dans le DOM (vue3d.js, construction des boutons du bas), sinon `~` ne l'atteint pas. */
 .kta-v3d-incl[hidden] ~ .kta-v3d-btn.kta-v3d-place { bottom: max(14px, env(safe-area-inset-bottom)); }
+.kta-vue3d.kta-v3d-edition.kta-v3d-en-survol .kta-v3d-incl {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--kta-v3d-taille) + var(--kta-v3d-ecart));
+}
+.kta-vue3d.kta-v3d-edition.kta-v3d-en-survol .kta-v3d-btn.kta-v3d-place {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 3 * var(--kta-v3d-taille) + 3 * var(--kta-v3d-ecart));
+}
+.kta-vue3d.kta-v3d-edition.kta-v3d-en-survol .kta-v3d-incl[hidden] ~ .kta-v3d-btn.kta-v3d-place {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--kta-v3d-taille) + var(--kta-v3d-ecart));
+}
 /* Vue plongeante (décision produit) : le joystick n'occupe que le coin bas gauche, au-dessus de la boussole ;
    ailleurs, un doigt déplace la caméra. */
 .kta-vue3d.kta-v3d-edition .kta-v3d-stick-zone { top: auto; height: 180px; width: min(50%, 200px); }

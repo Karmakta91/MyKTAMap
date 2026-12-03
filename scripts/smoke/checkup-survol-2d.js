@@ -201,8 +201,9 @@ async function sectionPc(nav) {
   });
   verifier(!A.sans.tuile.vue && !A.sans.dispo && A.sans.lance === false,
     "sans itinéraire : pas de tuile « Survoler l'itinéraire », lancement refusé", A.sans);
-  verifier(A.avec.tuile.vue && A.avec.dispo && !A.avec.tuile.active && A.avec.tuile.carte && A.avec.tuile.icone,
-    "itinéraire calculé : la tuile paraît dans la fenêtre Tracker (icône, agit sur la carte)", A.avec);
+  // Pas de `data-carte` : ouverte depuis la vue 3D, la tuile ne la ferme pas (elle y lance le survol de la vue).
+  verifier(A.avec.tuile.vue && A.avec.dispo && !A.avec.tuile.active && !A.avec.tuile.carte && A.avec.tuile.icone,
+    "itinéraire calculé : la tuile paraît dans la fenêtre Tracker (icône, ne ferme pas une vue 3D ouverte)", A.avec);
   verifier(!A.bandeau.vu, "avant le survol, sans suivi ni position confirmée : aucun bandeau", A.bandeau);
 
   // 2. Lancement au vrai clic sur la tuile

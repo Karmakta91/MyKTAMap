@@ -1065,6 +1065,13 @@ function _installFocusNav(container, opts) {
   });
 }
 
+// Survol de l'itinéraire de la vue 3D quand elle est ouverte (KtaVue3D.survol), sinon null : la tuile « Survoler »
+// du menu Tracker agit alors sur la carte.
+function _survolVue3D() {
+  const V = window.KtaVue3D;
+  return V && V.survol && typeof V.niveauVue === "function" && V.niveauVue() !== undefined ? V.survol : null;
+}
+
 function _creerTuileTracker(sub) {
   const tile = document.createElement("button");
   tile.type = "button";
@@ -2519,29 +2526,30 @@ function initInterface() {
         }
       },
       {
-        // Survol de l'itinéraire sur la carte (itiSurvolCarte.js) : le pendant de l'icône « Survoler » de la vue
-        // 3D. Montrée seulement avec un itinéraire calculé, hors urgence ; en cours, la tuile l'arrête. Plan sans
-        // échelle : tuile grisée, la raison sous son nom et au toucher.
+        // Survol de l'itinéraire. Sur la carte : itiSurvolCarte.js (plan sans échelle : tuile grisée, la raison sous
+        // son nom et au toucher). ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas
+        // (pas de `carte: true`) et lance le survol DE LA VUE (KtaVue3D.survol : vu d'en haut en Édition, à hauteur
+        // d'yeux sinon). Montrée seulement avec un itinéraire calculé, hors urgence ; en cours, la tuile l'arrête.
         icone: window.ktaIcone("clapperboard"),
         titre: window.I18n.t("ui.subaction.survol"),
-        carte: true,
         section: "outils",
         visible: function() {
-          const S = window.ItiSurvolCarte;
-          return !!S && (S.actif() || S.proposee());
+          const V = _survolVue3D(), S = window.ItiSurvolCarte;
+          return V ? V.propose() : !!S && (S.actif() || S.proposee());
         },
         etat: function() {
-          const S = window.ItiSurvolCarte;
+          const V = _survolVue3D(), S = window.ItiSurvolCarte;
+          if (V) return V.actif() ? "on" : "";
           return S.actif() ? "on" : S.raison() ? "off" : "";
         },
         dynamicAide: function() {
-          const S = window.ItiSurvolCarte, r = S.actif() ? null : S.raison();
+          const S = window.ItiSurvolCarte, r = _survolVue3D() || S.actif() ? null : S.raison();
           return r ? window.I18n.t(r) : "";
         },
         onClick: function() {
-          const S = window.ItiSurvolCarte;
+          const S = _survolVue3D() || window.ItiSurvolCarte;
           if (!S) return;
-          if (!S.arreter()) S.lancer();   // sans échelle : lancer() refuse et dit pourquoi
+          if (!S.arreter()) S.lancer();   // carte sans échelle : lancer() refuse et dit pourquoi
         }
       },
       {

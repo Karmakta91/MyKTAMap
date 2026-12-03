@@ -530,8 +530,8 @@
   // Survol de l'itinéraire (_majSurvol) : ce qui est propre à la caméra. Vitesses, ralenti aux étapes et distances du
   // trajet : itiSurvol.js > REGLES, la règle commune avec la carte 2D. Regard `regard` m devant sur le trajet, tourné
   // à `virage` /s (× √fois) ; yeux baissés de `tangage` rad pour voir le ruban ; `fondu` m : départ plus loin que cela
-  // = fondu au noir.
-  const SURVOL = { regard: 3, virage: 4, tangage: -0.1, fondu: 1 };
+  // = fondu au noir. Vu d'en haut : demi-longueur de la flèche = `fleche` × recul de la caméra, `flecheMin` m au moins.
+  const SURVOL = { regard: 3, virage: 4, tangage: -0.1, fondu: 1, fleche: 0.04, flecheMin: 0.3 };
   // ⚠️ contrat (décision produit) : `n` appuis vers le bas (▼ du pavé, ↓ / S, coup bref du joystick vers le bas) en
   // moins de `ms`, sans autre commande de déplacement entre deux → `kta:vue3dCode` (detail.code = "bas6"). Coup de
   // joystick : relâché moins de `coup` ms après la sortie de la zone morte, toujours à plus de `angle`° de l'avant.
@@ -10722,8 +10722,8 @@
   }
 
   // 🧭 Le menu Tracker de la carte, par son bouton de la barre 2D. Une tuile qui agit sur la carte (`data-carte`,
-  // interface.js > _creerTuileTracker) ferme d'abord la vue 3D ; les autres (suivi, itinéraire, guidage, verrou)
-  // agissent dans la vue (décision produit).
+  // interface.js > _creerTuileTracker) ferme d'abord la vue 3D ; les autres (suivi, itinéraire, guidage, verrou,
+  // survol de l'itinéraire : celui de la vue, lancerSurvol) agissent dans la vue (décision produit).
   function _ouvrirTracker() {
     const g = window._groupes && window._groupes.tracker;
     if (!g || !g.btnPrincipal) return false;
@@ -10840,18 +10840,28 @@
 
   // (décision produit) La rangée du haut tient sur une ligne. Au téléphone en vue d'édition (↶ en plus), elle touchait
   // la pastille suivi / libre : l'écart entre ses boutons passe alors à 2 px (kta-v3d-haut-serre), seulement si elle
-  // ne tient pas. Mesuré quand un bouton apparaît ou disparaît, et au redimensionnement.
+  // ne tient pas. Encore trop large (↶, ⭐ et « Survoler » ensemble) : ses boutons rétrécissent juste assez pour
+  // tenir à droite de la pastille, jamais sous RANGEE_MIN px. Mesuré quand un bouton apparaît ou disparaît, et au
+  // redimensionnement.
+  const RANGEE_MIN = 30;
   function _majRangeeSerree() {
     const e = _e, haut = e && e.boutonRechercheHaut && e.boutonRechercheHaut.parentNode;
     if (!haut || !e.indicMode) return;
     haut.classList.remove("kta-v3d-haut-serre");
+    haut.style.removeProperty("--kta-v3d-taille");
     const vus = Array.prototype.filter.call(haut.children, function (b) { return !b.hidden && b.offsetWidth > 0; });
     if (!vus.length) return;
     const gauche = Math.min.apply(null, vus.map(function (b) { return b.getBoundingClientRect().left; }));
     const ip = e.indicMode.getBoundingClientRect();
     const touche = ip.width > 0 && gauche < ip.right + 2 && haut.getBoundingClientRect().top < ip.bottom;
     const lignes = new Set(vus.map(function (b) { return Math.round(b.getBoundingClientRect().top); })).size;
-    if (touche || lignes > 1) haut.classList.add("kta-v3d-haut-serre");
+    if (!touche && lignes <= 1) return;
+    haut.classList.add("kta-v3d-haut-serre");
+    const r = haut.getBoundingClientRect(), n = vus.length, plein = vus[0].offsetWidth;
+    const ecart = parseFloat(getComputedStyle(haut).columnGap) || 0;
+    const place = r.right - (ip.width > 0 && r.top < ip.bottom ? ip.right + 4 : 10);
+    const cote = Math.floor((place - ecart * (n - 1)) / n);
+    if (cote < plein) haut.style.setProperty("--kta-v3d-taille", Math.max(RANGEE_MIN, cote) + "px");
   }
 
   // ── Menus de la rangée du haut (⭐, ↶) : un seul ouvert, sous son bouton, jamais avec la tuile ⚙️ ──
@@ -11766,7 +11776,9 @@
     if (!reel && typeof G.apercu === "function") {
       const tr = e.mode === "suivi" && typeof window.getTrackingPosition === "function"
         ? window.getTrackingPosition() : null;
-      const depuis = tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? tr : e.pos;
+      // Survol vu d'en haut : la consigne se lit depuis la flèche, pas depuis la place (elle n'avance pas).
+      const fleche = e.survol && e.survol.haut ? e.survol.pos : null;
+      const depuis = fleche || (tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? tr : e.pos);
       // Survol : son abscisse fait foi (trajet qui repasse au même endroit).
       ap = G.apercu(depuis, { cap: e.cap, sPrec: e.survol ? e.survol.s : e.apS,
         niveau: e.niveau === null ? undefined : e.niveau });
@@ -11978,9 +11990,10 @@
   }
 
   // ── Survol de l'itinéraire (préparer une sortie) ─────────────────────────────────────────────────────
-  // ⚠️ contrat (décision produit) : « Survoler », petite icône de la rangée du haut entre 🔍 et ⚙️, à hauteur d'yeux,
-  // n'existe que si un itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas ; jamais
-  // sous une greffe : un jeu en cours, KtaVue3D.greffer — une greffe posée en plein survol l'arrête). La caméra parcourt le
+  // ⚠️ contrat (décision produit) : « Survoler », petite icône de la rangée du haut entre 🔍 et ⚙️, n'existe que si
+  // un itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas ; jamais sous une
+  // greffe : un jeu en cours, KtaVue3D.greffer — une greffe posée en plein survol l'arrête). À hauteur d'yeux, la
+  // caméra parcourt le
   // ruban à hauteur d'homme, regard dans le sens de la marche, en mode LIBRE : la place avance par e.pos, donc tuiles,
   // voisins, 🪜, galerie inclinée (_suivrePente : la caméra monte ou descend, la scène change de niveau au milieu),
   // chute d'une masse au sol (_chuteDepuis) suivent comme à la marche. ⚠️ contrat (décision produit) : la place
@@ -11994,10 +12007,18 @@
   // ⚠️ contrat (décision produit) : toucher la scène ou le joystick, une touche ou un bouton de déplacement, Échap
   // ou ■ arrêtent le survol et rendent la main LÀ OÙ L'ON EST (on s'arrête pour regarder un endroit ; « Survoler »
   // reprend de là). Arrêté aussi par une urgence ou le Secours ouverts par n'importe quel chemin (_urgenceEnCours), un
-  // itinéraire changé ou effacé, la vue d'édition, le suivi, une place déplacée par autre chose (recherche, favori,
+  // itinéraire changé ou effacé, un changement de vue, le suivi, une place déplacée par autre chose (recherche, favori,
   // 🪜), la perte du contexte WebGL ; la fermeture le jette. Une autre fenêtre de l'app par-dessus la vue (≡ Filtres,
   // Aide, confirmation : _recouverte) le met en pause.
   // Aucun recalcul automatique pendant le survol (_recalerLibre).
+  // ⚠️ contrat (décision produit) : lancé en vue d'édition, le survol se regarde d'EN HAUT (sv.haut) sans la quitter.
+  // Une flèche dorée (celle de la mini-carte, _marqueurSurvol) parcourt le ruban, tournée vers la marche ; la caméra
+  // d'édition la suit par son point visé (e.vise), zoom, inclinaison et cap restent ceux de l'utilisateur. La PLACE
+  // n'avance pas (avatar, « Je suis ici ? », tracker : rien ne bouge). Le niveau de la scène suit la flèche comme sur
+  // la carte (itiSurvol.js > niveauAffiche, sans geste de passage) et reste celui de l'arrivée. Toucher ou déplacer
+  // la vue met en PAUSE (on regarde autour ; le toucher n'ouvre rien), « Reprendre » ramène la vue sur la flèche ;
+  // pincer, la molette, incliner et tourner la vue ne l'arrêtent pas. Marcher (pavé, clavier, joystick) l'arrête.
+  // Changer de vue (édition ↔ hauteur d'yeux) arrête le survol, dans les deux sens.
 
   // ⚠️ contrat (décision produit) : urgence ou Secours en cours, lus à leur ÉTAT (itiSurvol.js > urgenceEnCours, la
   // même règle que le survol de la carte). → nom de l'état, ou null.
@@ -12009,12 +12030,12 @@
     if (!sv) return;
     const u = _urgenceEnCours();
     if (u) { e.survolUrgence = u; _arreterSurvol("urgence"); return; }
-    if (!sv.pause && _recouverte()) pauseSurvol(true);
+    if (!sv.pause && _recouverte()) pauseSurvol(true, "fenetre");
   }
 
   function _survolDispo() {
     const e = _e, S = window.ItiSurvol;
-    return !!S && S.disponible(_itineraire()) && e.vue !== "plongee" && !e.greffe;
+    return !!S && S.disponible(_itineraire()) && !e.greffe;
   }
 
   // Trajet préparé (itiSurvol.js > preparer) avec les POI danger montrés par les filtres de la vue.
@@ -12097,13 +12118,26 @@
     _fermerFiche();
     _basculerReglages(false);
     _passerEnLibre();
+    // Un survol de la carte resté en pause sous la vue : un seul survol à la fois.
+    if (window.ItiSurvolCarte && window.ItiSurvolCarte.actif()) window.ItiSurvolCarte.arreter();
     const sc = e.sc, G = window.ItiGuidage;
     const ap = typeof G.apercu === "function"
       ? G.apercu(e.pos, { niveau: e.niveau === null ? undefined : e.niveau }) : null;
     const s0 = window.ItiSurvol.depart(plan, ap, e.niveau, sc);
     const sv = e.survol = Object.assign(plan, { road: road, pts: road.points, s: s0, depart: s0,
       fois: e.survolFois || 1, pause: false, attente: true, v: 0, etape: null, danger: null, x: e.pos.x, y: e.pos.y,
-      t0: performance.now() });
+      t0: performance.now(), haut: e.vue === "plongee", raisonPause: null });
+    e.survols = (e.survols || 0) + 1;
+    if (sv.haut) {
+      Object.assign(sv, { attente: false, cap: null, pos: null, doigts: new Map(), pince: false, niveaux: [] });
+      sv.marqueur = _marqueurSurvol();
+      _poserSurvolHaut(sv);
+      console.log("[Vue3D] survol de l'itinéraire lancé vu d'en haut, " +
+        (s0 > 0 ? "depuis la place" : "depuis le départ"));
+      e.guidageForce = true;
+      _majBarreSurvol();
+      return true;
+    }
     // Niveau du départ : celui de la place si l'on repart d'elle, sinon celui du premier point situé du trajet.
     let nDep = s0 > 0 ? e.niveau : null;
     for (let i = 0; i < sv.niv.length && nDep === null; i++) nDep = sv.niv[i];
@@ -12116,7 +12150,6 @@
       _survolAuNiveau(nDep);
       _poserSurvol(sv, true);
     };
-    e.survols = (e.survols || 0) + 1;
     console.log("[Vue3D] survol de l'itinéraire lancé" + (s0 > 0 ? " depuis la place" : " depuis le départ"));
     if (loin && _gesteAnime) _lancerGeste(0, arriver); else arriver();
     e.guidageForce = true;
@@ -12124,31 +12157,154 @@
     return true;
   }
 
-  // Survol arrêté : la place reste où elle est, en libre. `raison` : "fin" (arrivée atteinte), "toucher", "commande",
-  // "echap", "bouton", "urgence", "itineraire", "vue", "deplace", "contexte", "api", "recherche". → true s'il tournait.
+  // Survol arrêté : la place reste où elle est, en libre ; vu d'en haut, la flèche est retirée, la vue et le niveau
+  // restent où ils sont. `raison` : "fin" (arrivée atteinte), "toucher", "commande", "echap", "bouton", "urgence",
+  // "itineraire", "vue", "deplace", "contexte", "greffe", "api", "recherche". → true s'il tournait.
   function _arreterSurvol(raison) {
     const e = _e, sv = e && e.survol;
     if (!sv) return false;
     e.survol = null;
     e.survolFois = sv.fois;
-    e.survolFin = { raison: raison, sM: +(sv.s / e.sc).toFixed(2), totalM: +(sv.total / e.sc).toFixed(2),
-      ms: Math.round(performance.now() - sv.t0), etapes: _etapesSurvol(sv) };
+    _retirerMarqueurSurvol(sv);
+    e.survolFin = { raison: raison, haut: sv.haut, sM: +(sv.s / e.sc).toFixed(2),
+      totalM: +(sv.total / e.sc).toFixed(2), ms: Math.round(performance.now() - sv.t0), etapes: _etapesSurvol(sv),
+      niveaux: sv.haut ? sv.niveaux.slice() : [] };
     // Le toucher qui arrête n'ouvre pas la fiche de ce qu'il y a dessous (_toucher).
     if (raison === "toucher") e.survolToucheT = performance.now();
     e.guidageForce = true;
-    if (raison === "fin") _toast(_t("vue3d.survol.fin"), "success");
+    if (raison === "fin") _toast(_t(sv.haut ? "vue3d.survol.finEdition" : "vue3d.survol.fin"), "success");
     _majBarreSurvol();
     console.log("[Vue3D] survol arrêté (" + raison + ")");
     return true;
   }
 
-  // Une image du survol (dt s). `commande` : une touche, un bouton ou le joystick demande un déplacement.
-  function _majSurvol(dt, commande) {
+  // ── Survol vu d'en haut (vue d'édition) : flèche au sol, caméra qui la suit ──
+
+  // Flèche dorée de la mini-carte (_peindreMiniCarte, même tracé), couchée au sol, liseré sombre dessous. Dessinée
+  // par-dessus la scène (ni profondeur ni brouillard) : un pilier ou un voile ne la cachent jamais.
+  function _marqueurSurvol() {
+    const e = _e, j = _jetonsSombres(), g = new THREE.Group(), f = new THREE.Shape();
+    f.moveTo(0, 1); f.lineTo(0.7, -0.75); f.lineTo(0, -0.35); f.lineTo(-0.7, -0.75); f.closePath();
+    const geo = new THREE.ShapeGeometry(f);
+    geo.rotateX(-Math.PI / 2);   // pointe vers −z : le haut du plan, cap 0
+    [[j.fond, 1.4, 9998], [j.accent, 1, 9999]].forEach(function (c) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0]), fog: false,
+        depthTest: false, depthWrite: false, transparent: true, toneMapped: false, side: THREE.DoubleSide }));
+      m.scale.setScalar(c[1]);
+      m.renderOrder = c[2];
+      g.add(m);
+    });
+    g.userData.famille = "survol";
+    e.scene.add(g);
+    return g;
+  }
+
+  function _retirerMarqueurSurvol(sv) {
+    const g = sv && sv.marqueur;
+    if (!g) return;
+    sv.marqueur = null;
+    g.children[0].geometry.dispose();
+    g.children.forEach(function (m) { m.material.dispose(); });
+    if (g.parent) g.parent.remove(g);
+    if (_e) _e.sale = true;
+  }
+
+  // Flèche à sa place, tournée du cap du trajet, à taille d'écran à peu près constante (elle grandit avec le recul).
+  function _tailleMarqueurSurvol() { return Math.max(SURVOL.flecheMin, _e.recul * SURVOL.fleche); }
+  function _placerMarqueurSurvol(sv) {
+    const e = _e, g = sv.marqueur, x = sv.pos.x / e.sc, z = sv.pos.y / e.sc;
+    const k = _tailleMarqueurSurvol(), cap = (sv.cap || 0) * Math.PI / 180;
+    const y = _solEn(x, z) + 0.05;
+    if (g.position.x === x && g.position.y === y && g.position.z === z && g.scale.x === k &&
+        g.rotation.y === -cap) return;
+    g.position.set(x, y, z);
+    g.rotation.set(0, -cap, 0);
+    g.scale.setScalar(k);
+    e.sale = true;
+  }
+
+  // Flèche posée à l'abscisse du survol : niveau de la scène mis à celui du trajet, cap lu devant elle, point visé
+  // de la caméra ramené dessus.
+  // 🩸 La caméra vise le sol de référence (y = 0, _placerCamera) ; sur une galerie inclinée ou une masse au sol, la
+  // flèche est plus bas ou plus haut : le point visé est décalé le long du regard pour qu'elle reste au centre.
+  function _poserSurvolHaut(sv) {
+    const e = _e, S = window.ItiSurvol, p = window.ItiGuidage.pointA(sv.guide, sv.s);
+    sv.pos = { x: p.x, y: p.y };
+    const n = S.niveauAffiche(sv, sv.s);
+    if (_survolAuNiveau(n)) sv.niveaux.push(n);
+    const d = S.devant(sv, e.sc, SURVOL.regard);
+    if (d) sv.cap = d.cap;
+    _placerMarqueurSurvol(sv);
+    const cap = e.cap * Math.PI / 180, k = sv.marqueur.position.y / Math.tan(e.inclinaison * Math.PI / 180);
+    const vx = p.x / e.sc + Math.sin(cap) * k, vz = p.y / e.sc - Math.cos(cap) * k;
+    if (!e.vise || e.vise.x !== vx || e.vise.z !== vz) {
+      e.vise = { x: vx, z: vz };
+      _majBoutonPlace();
+      e.sale = true;
+    }
+  }
+
+  // Écart à l'écran (px) entre la flèche et le centre de la vue, que vise la caméra ; null sans survol vu d'en haut.
+  function _ecartMarqueurSurvol(sv) {
+    const e = _e;
+    if (!sv || !sv.haut || !sv.marqueur || !e.cv) return null;
+    const v = sv.marqueur.position.clone().project(e.camera);
+    return +Math.hypot(v.x * e.cv.clientWidth / 2, v.y * e.cv.clientHeight / 2).toFixed(1);
+  }
+
+  // Une image du survol vu d'en haut. Rien n'attend les tuiles : la scène se remplit autour du point visé, comme
+  // quand on déplace la vue.
+  function _majSurvolHaut(sv, dt) {
+    const e = _e, S = window.ItiSurvol;
+    if (e.geste) return;
+    // En pause, la boucle est au repos : seule la taille de la flèche suit le zoom.
+    if (sv.pause) {
+      sv.v = 0;
+      if (sv.marqueur.scale.x !== _tailleMarqueurSurvol()) _placerMarqueurSurvol(sv);
+      return;
+    }
+    sv.v = _vitesseSurvol(sv);
+    // Passage par un POI jonction : la flèche reprend au premier point du niveau d'arrivée (le puits ne se parcourt
+    // pas vu d'en haut), le niveau suit dans _poserSurvolHaut.
+    const saut = S.avancer(sv, dt, e.sc);
+    if (saut) sv.s = saut.s1;
+    _poserSurvolHaut(sv);
+    if (sv.s >= sv.total) _arreterSurvol("fin");
+  }
+
+  // Doigts posés sur la scène pendant le survol vu d'en haut (règle de la carte, itiSurvolCarte.js) : un toucher ou
+  // un glisser d'un doigt met en pause, deux doigts (pincer, incliner, tourner) ne l'arrêtent pas.
+  function _survolDoigtPose(ev) {
+    const sv = _e.survol;
+    // 🩸 Un lâcher perdu (iOS) laisserait un doigt compté : un toucher `isPrimary` est le premier de sa série.
+    if (ev.pointerType === "touch" && ev.isPrimary) { sv.doigts.clear(); sv.pince = false; }
+    sv.doigts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (sv.doigts.size >= 2) sv.pince = true;
+  }
+  function _survolDoigtBouge(ev) {
+    const sv = _e && _e.survol, d = sv && sv.haut && sv.doigts.get(ev.pointerId);
+    if (!d || sv.pince || sv.pause) return;
+    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) >= TAPE.bouge) pauseSurvol(true, "toucher");
+  }
+  function _survolDoigtLeve(ev) {
+    const sv = _e && _e.survol;
+    if (!sv || !sv.haut || !sv.doigts.delete(ev.pointerId)) return;
+    const pince = sv.pince;
+    if (sv.doigts.size === 0) sv.pince = false;
+    if (pince || sv.pause || ev.type !== "pointerup") return;
+    // Le toucher qui met en pause n'ouvre pas la fiche de ce qu'il y a dessous et ne pose aucun sommet (_toucher).
+    _e.survolToucheT = performance.now();
+    pauseSurvol(true, "toucher");
+  }
+
+  // Une image du survol (dt s). `commande` : une touche, un bouton ou le joystick demande un déplacement ; `tourne` :
+  // une touche tourne le regard (à hauteur d'yeux, c'est reprendre la main ; vu d'en haut, la vue tourne, c'est tout).
+  function _majSurvol(dt, commande, tourne) {
     const e = _e, sv = e.survol;
-    if (commande) { _arreterSurvol("commande"); return; }
+    if (commande || (tourne && !sv.haut)) { _arreterSurvol("commande"); return; }
     if (e.perdu) { _arreterSurvol("contexte"); return; }
     if (e.greffe) { _arreterSurvol("greffe"); return; }
-    if (e.mode !== "libre" || e.vue === "plongee") { _arreterSurvol("vue"); return; }
+    if (e.mode !== "libre" || (e.vue === "plongee") !== sv.haut) { _arreterSurvol("vue"); return; }
     const road = _itineraire();
     if (road !== sv.road || road.points !== sv.pts) {
       _arreterSurvol(road && road.urgence ? "urgence" : "itineraire");
@@ -12156,6 +12312,7 @@
     }
     if (sv.attente || e.geste || _enChute()) return;
     if (Math.abs(e.pos.x - sv.x) > 1e-6 || Math.abs(e.pos.y - sv.y) > 1e-6) { _arreterSurvol("deplace"); return; }
+    if (sv.haut) { _majSurvolHaut(sv, dt); return; }
     if (sv.pause) { sv.v = 0; return; }
     // La scène d'abord : tant qu'une tuile à portée attend, on avance au pas.
     const S = window.ItiSurvol;
@@ -12176,10 +12333,14 @@
     if (sv.s >= sv.total) _arreterSurvol("fin");
   }
 
-  function pauseSurvol(oui) {
+  // `oui` absent : bascule. `raison` de la pause : "bouton" (défaut), "toucher", "fenetre". Reprise vue d'en haut :
+  // la vue revient sur la flèche, au zoom et à l'inclinaison courants.
+  function pauseSurvol(oui, raison) {
     const sv = _e && _e.survol;
     if (!sv) return false;
     sv.pause = oui === undefined ? !sv.pause : !!oui;
+    sv.raisonPause = sv.pause ? raison || "bouton" : null;
+    if (sv.haut && !sv.pause) _poserSurvolHaut(sv);
     _majBarreSurvol();
     return true;
   }
@@ -12192,32 +12353,38 @@
     return true;
   }
 
-  // Icône « Survoler » de la rangée du haut (_e.boutonSurvol : cachée sans itinéraire, en vue d'édition, sous une
-  // greffe ; enfoncée pendant le survol, où elle l'arrête) et barre du survol en bas à droite (_e.barreSurvol : pause
-  // ou reprise, ×1 ×2 ×4 ×8, ■, pendant le survol seulement). Barre refaite quand son état change ; le focus clavier
-  // y reste.
+  // Icône « Survoler » de la rangée du haut (_e.boutonSurvol : cachée sans itinéraire et sous une greffe ; enfoncée
+  // pendant le survol, où elle l'arrête ; son aide dit le survol de la vue où l'on est) et barre du survol en bas à
+  // droite (_e.barreSurvol : pause ou reprise, ×1 ×2 ×4 ×8, ■, pendant le survol seulement). Barre refaite quand son
+  // état change ; le focus clavier y reste.
   function _majBarreSurvol() {
     const e = _e, b = e.barreSurvol;
     if (!b) return;
-    const sv = e.survol, dispo = !!sv || _survolDispo();
+    const sv = e.survol, dispo = !!sv || _survolDispo(), haut = sv ? sv.haut : e.vue === "plongee";
     // Icône de la rangée du haut : montrée avec un itinéraire survolable, enfoncée pendant le survol (elle l'arrête).
-    const h = e.boutonSurvol;
-    if (h && (h.hidden !== !dispo || (h.getAttribute("aria-pressed") === "true") !== !!sv)) {
-      const titre = _t(sv ? "vue3d.survol.arreter" : "vue3d.survol.lancerAide");
+    const h = e.boutonSurvol, sigHaut = [dispo ? 1 : 0, sv ? 1 : 0, haut ? 1 : 0].join("|");
+    if (h && sigHaut !== e.boutonSurvolSig) {
+      e.boutonSurvolSig = sigHaut;
       h.hidden = !dispo;
       h.setAttribute("aria-pressed", sv ? "true" : "false");
-      h.title = titre;
-      _majRangeeSerree();
+      h.title = _t("vue3d.survol." + (sv ? "arreter" : "lancerAide") + (haut ? "Edition" : ""));
     }
-    const sig = !sv ? "" : ["vol", sv.pause ? 1 : 0, sv.fois].join("|");
+    // Rangée remesurée quand le nombre de ses boutons change : l'icône montrée ou cachée ici, et ❓, posé après
+    // coup par interfaceDocs.js.
+    const nb = h ? Array.prototype.filter.call(h.parentNode.children, function (x) { return !x.hidden; }).length : 0;
+    if (nb !== e.rangeeNb) { e.rangeeNb = nb; _majRangeeSerree(); }
+    const sig = !sv ? "" : ["vol", sv.pause ? 1 : 0, sv.fois, haut ? 1 : 0].join("|");
     if (sig === e.barreSurvolSig) return;
     e.barreSurvolSig = sig;
+    // Vue d'édition : la grille + − ▲ ▼ et ⌖ montent au-dessus de la barre (css/vue3d.css > .kta-v3d-en-survol).
+    e.ov.classList.toggle("kta-v3d-en-survol", !!sv);
     const actif = document.activeElement, focus = actif && b.contains(actif)
       ? actif.dataset.v3d + "|" + (actif.dataset.fois || "") : null;
     b.textContent = "";
     b.hidden = !sv;
     if (sv) {
-      _bouton(b, "kta-v3d-survol-btn", "", _t(sv.pause ? "vue3d.survol.reprendre" : "vue3d.survol.pause"),
+      _bouton(b, "kta-v3d-survol-btn", "",
+        _t(!sv.pause ? "vue3d.survol.pause" : haut ? "vue3d.survol.reprendreEdition" : "vue3d.survol.reprendre"),
         "survolPause", sv.pause ? "play" : "pause");
       window.ItiSurvol.REGLES.fois.forEach(function (n) {
         const f = _bouton(b, "kta-v3d-survol-btn kta-v3d-survol-fois", _t("vue3d.survol.fois", { n: n }),
@@ -12225,7 +12392,8 @@
         f.dataset.fois = String(n);
         f.setAttribute("aria-pressed", sv.fois === n ? "true" : "false");
       });
-      _bouton(b, "kta-v3d-survol-btn", "", _t("vue3d.survol.arreter"), "survolArret", "square");
+      _bouton(b, "kta-v3d-survol-btn", "", _t(haut ? "vue3d.survol.arreterEdition" : "vue3d.survol.arreter"),
+        "survolArret", "square");
     }
     if (focus === null) return;
     const cible = Array.prototype.filter.call(b.querySelectorAll("[data-v3d]"), function (x) {
@@ -12239,7 +12407,14 @@
   function _etatSurvol() {
     const e = _e, sv = e.survol, b = e.barreSurvol;
     const h = e.boutonSurvol, vu = !!h && !h.hidden;
-    return { dispo: vu, enfonce: vu && h.getAttribute("aria-pressed") === "true", actif: !!sv, lances: e.survols || 0, fin: e.survolFin || null,
+    const haut = !!sv && sv.haut, mq = haut && sv.marqueur ? sv.marqueur : null;
+    return { dispo: vu, enfonce: vu && h.getAttribute("aria-pressed") === "true", actif: !!sv,
+      lances: e.survols || 0, fin: e.survolFin || null, titre: h ? h.title : "",
+      // Survol vu d'en haut : flèche (m dans la scène, cap du trajet, demi-longueur), son écart au centre de la vue.
+      haut: haut, raisonPause: sv ? sv.raisonPause : null, ecartCentrePx: _ecartMarqueurSurvol(sv),
+      marqueur: mq ? { x: +mq.position.x.toFixed(3), y: +mq.position.y.toFixed(3), z: +mq.position.z.toFixed(3),
+        cap: sv.cap, taille: +mq.scale.x.toFixed(3), dansScene: mq.parent === e.scene } : null,
+      niveaux: haut ? sv.niveaux.slice() : [],
       pause: !!sv && sv.pause, attente: !!sv && sv.attente, fois: sv ? sv.fois : e.survolFois || 1,
       sM: sv ? +(sv.s / e.sc).toFixed(2) : null, departM: sv ? +(sv.depart / e.sc).toFixed(2) : null,
       totalM: sv ? +(sv.total / e.sc).toFixed(2) : null, vitesse: sv ? +sv.v.toFixed(2) : 0,
@@ -13273,7 +13448,7 @@
     const av = (k.av ? 1 : 0) - (k.ar ? 1 : 0), lat = (k.dr ? 1 : 0) - (k.ga ? 1 : 0);
     const rot = (k.td ? 1 : 0) - (k.tg ? 1 : 0);
     e.rapide = !!rapide && !!(av || lat);
-    if (e.survol) _majSurvol(dt, !!(av || lat || rot || (e.stick && e.stick.m > 0)));
+    if (e.survol) _majSurvol(dt, !!(av || lat || (e.stick && e.stick.m > 0)), !!rot);
     if (av || lat || rot) _passerEnLibre();
     if (av || lat) _rattacher();
     if (rot && !_enChute()) { e.cap = (e.cap + rot * ROTATION * dt + 360) % 360; e.sale = true; }
@@ -15032,11 +15207,18 @@
     });
     on(window, "pointerup", relacher);
     on(window, "pointercancel", relacher);
-    // Survol : un toucher sur la scène ou dans la zone du joystick l'arrête (le geste continue : regard, joystick).
+    // Survol : un toucher sur la scène ou dans la zone du joystick l'arrête (le geste continue : regard, joystick) ;
+    // vu d'en haut, la scène touchée le met en pause (_survolDoigtLeve), le joystick l'arrête en marchant.
     on(e.ov, "pointerdown", function (ev) {
-      if (!e.survol || (ev.target !== e.cv && !(e.stickZone && e.stickZone.contains(ev.target)))) return;
+      const sv = e.survol;
+      if (!sv) return;
+      if (sv.haut) { if (ev.target === e.cv) _survolDoigtPose(ev); return; }
+      if (ev.target !== e.cv && !(e.stickZone && e.stickZone.contains(ev.target))) return;
       _arreterSurvol("toucher");
     }, true);
+    on(window, "pointermove", _survolDoigtBouge, true);
+    on(window, "pointerup", _survolDoigtLeve, true);
+    on(window, "pointercancel", _survolDoigtLeve, true);
     // Toucher ailleurs que dans la tuile ou sur ⚙️ : la tuile se ferme (le toucher garde son effet).
     on(e.ov, "pointerdown", function (ev) {
       const t = e.tuileReglages;
@@ -15904,6 +16086,7 @@
     const e = _e;
     if (!e) return;
     _derniereFermeture = raison || "utilisateur";
+    _retirerMarqueurSurvol(e.survol);
     e.survol = null;
     if (e.greffe) _degreffer(_derniereFermeture === "utilisateur" ? "fermeture" : _derniereFermeture);
     if (e.raf) cancelAnimationFrame(e.raf);
@@ -16721,9 +16904,12 @@
     greffer: greffer,
     viser: viser,
     allerA: allerA,
-    // Survol de l'itinéraire : lancer() → true s'il part ; pause([oui]) ; vitesse(1 | 2 | 4 | 8) ; arreter().
-    survol: { lancer: lancerSurvol, pause: pauseSurvol, vitesse: vitesseSurvol,
-      arreter: function () { return _arreterSurvol("api"); } },
+    // Survol de l'itinéraire, à hauteur d'yeux ou vu d'en haut selon la vue : lancer() → true s'il part ;
+    // pause([oui]) ; vitesse(1 | 2 | 4 | 8) ; arreter() ; actif() ; propose() : vue ouverte et survol possible.
+    survol: { lancer: lancerSurvol, pause: function (oui) { return pauseSurvol(oui); }, vitesse: vitesseSurvol,
+      arreter: function () { return _arreterSurvol("api"); },
+      actif: function () { return !!(_e && _e.survol); },
+      propose: function () { return !!_e && (!!_e.survol || (_survolDispo() && !_urgenceEnCours())); } },
     // Niveau de la scène : undefined vue fermée, null plan à un niveau. Lu par 📏 et ⛏️ (groupe 📐) : la mesure
     // compte le niveau de la vue, pas forcément le niveau actif de la carte (passage 🪜, suivi).
     niveauVue: function () { return _e ? _e.niveau : undefined; },
