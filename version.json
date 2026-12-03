@@ -1,8 +1,8 @@
 {
-  "version": "v2.34.0",
-  "released": "2026-11-28",
+  "version": "v2.35.0",
+  "released": "2026-12-03",
   "notes": [
-    "➕ Nouveau dans Structures : « Additionner » fond en une seule structure les morceaux d'un pilier coupé par un trait du plan, détecté ou dessiné ; la première garde son nom, et un seul retour arrière rend les morceaux.",
-    "📜 Au téléphone, un fondu montre qu'il reste des boutons plus bas dans les panneaux d'outils ; en Vue carte, les zones inaccessibles sont hachurées comme sur le plan."
+    "▶️ Survoler l'itinéraire avant de partir : en vue 3D à hauteur d'homme ou vu d'en haut en Édition, ou sur la carte depuis le menu Tracker ; le survol ralentit et annonce les virages, les changements de niveau et les dangers.",
+    "🧊 En vue 3D, rechercher un point ne déplace plus la vue, le point le plus proche montre sa photo et ⚙️ enregistre la vue en image ; une masse au sol peut maintenant déboucher sur le niveau du dessous, qu'on rejoint à pied."
   ]
 }
