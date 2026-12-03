@@ -191,6 +191,10 @@
   // Dé-chevauchement des panneaux à l'écran (_desencombrer) : grille de `cellule` px, `marge` px entre deux panneaux.
   // À hauteur d'yeux, seuls les panneaux à plus de `loinYeux` m peuvent être masqués (ceux de près ne bougent pas).
   const DESENCOMBRE = { cellule: 64, marge: 4, loinYeux: 12 };
+  // Vignette photo du POI le plus proche (_majVignette) : `px` côté long de l'image réduite (cadre compris), `part`
+  // hauteur rapportée à la largeur pleine d'un panneau (PANNEAU.l, avant sa coupe au texte), `ecart` part de sa
+  // hauteur laissée au-dessus du panneau, `garde` avance du POI déjà montré (pas de clignotement entre deux POI).
+  const VIGNETTE = { px: 256, cadre: 6, part: 0.45, ecart: 0.06, garde: 0.85 };
   const BRUIT_CAP = 2;              // ° : en suivi, un écart de cap plus petit (boussole) ne redessine pas
   const HAUTEUR_MUR = 0.98;         // vue d'édition : un mur passe sous pilier et front (_echelleMurs)
   // Sable calcaire : teinte de base du sol et des marches. Couleur de la scène, pas de la charte de l'UI.
@@ -3304,6 +3308,7 @@
       }
     });
     _desencombrer(candidats, W, H);
+    _majVignette();
   }
 
   // Dé-chevauchement : par groupe (POI ; membres et repères), du plus prioritaire au moins prioritaire — membre
@@ -3415,6 +3420,169 @@
     }
     sp.material.map = tex;
     sp.material.needsUpdate = true;
+  }
+
+  // ── Vignette photo du POI le plus proche ────────────────────────────────────────────────────────────
+  // ⚠️ contrat (décision produit) : UNE vignette à la fois, au-dessus du panneau du POI le plus proche du centre de la
+  // scène (_centreScene : soi à hauteur d'yeux, le point visé en plongée) parmi les panneaux de POI montrés — pas
+  // réduits à l'icône, pas masqués par le dé-chevauchement ; les panneaux sont ceux du niveau de la vue. Image : la
+  // première photo de sa fiche (photos.js > getPhotosForPointRef, même ordre que la fiche 2D), « 1/n » s'il y en a
+  // plusieurs ; un POI sans photo garde son panneau tel quel. Toucher la vignette ouvre la fiche (même userData.poi
+  // que le panneau, _panneauVise). Coupée sous une greffe qui coupe les fiches (ctx.regler({ fiches: false })).
+  // Mémoire bornée : image réduite à VIGNETTE.px, canvas libéré après envoi au GPU, texture libérée dès que le POI
+  // n'est plus le plus proche et à la fermeture ; aucune photo lue tant qu'aucun panneau de POI n'est montré.
+  // 🩸 Lecture IndexedDB asynchrone : un jeton écarte une réponse arrivée après un changement de POI ou la fermeture.
+  // 🩸 Reprise du contexte WebGL : _monterScene repart d'un état neuf, jamais dispose() de l'ancienne texture.
+
+  // État neuf de la vignette ; `avant` (reprise du contexte) : jeton et compteurs gardés.
+  function _vignetteNeuve(avant) {
+    const a = avant || {};
+    return { sp: null, cle: null, jeton: (a.jeton || 0) + 1, n: 0, sans: new Set(),
+      lectures: a.lectures || 0, posees: a.posees || 0, liberees: a.liberees || 0 };
+  }
+
+  // Clé des photos d'un POI : plan, uid, nom (la fiche lit sous l'uid puis sous le nom) ; null sans identité.
+  function _clePhotos(p) {
+    if (!p || (!p.uid && !p.id)) return null;
+    return (window._currentLoadedPlanId || "default") + "|" + (p.uid || "") + "|" + String(p.id || "");
+  }
+
+  // À chaque image où les panneaux sont revus (_majPanneaux, après le dé-chevauchement) : choisit le POI, charge ou
+  // libère sa vignette, la pose au-dessus de son panneau (centre du sprite décalé : « au-dessus » à l'écran, vue
+  // plongeante comprise), à son opacité et proportionnée à lui.
+  function _majVignette() {
+    const e = _e, V = e.vignette;
+    if (!V) return;
+    let cible = null;
+    if (_permisGreffe("fiches") && window.MyKTAMapPhotos) {
+      const c = _centreScene();
+      let best = Infinity, cour = null, dCour = Infinity;
+      e.panneaux.forEach(function (sp) {
+        const u = sp.userData.poi;
+        if (u.genre !== "poi" || !sp.visible || u.icone || u.masque || !sp.parent || !_montreDansScene(sp.parent)) {
+          return;
+        }
+        const d = Math.hypot(sp.position.x - c.x, sp.position.z - c.z);
+        if (d < best) { best = d; cible = sp; }
+        if (V.cle && _clePhotos(u.point) === V.cle) { cour = sp; dCour = d; }
+      });
+      if (cour && dCour * VIGNETTE.garde <= best) cible = cour;
+    }
+    const cle = cible ? _clePhotos(cible.userData.poi.point) : null;
+    if (cle !== V.cle) {
+      _libererVignette();
+      V.cle = cle;
+      if (cle) _chargerVignette(cible.userData.poi.point, cle);
+    }
+    const s = V.sp;
+    if (!s) return;
+    const f = cible.userData.part || 1, h = cible.scale.x / f * VIGNETTE.part;
+    s.position.copy(cible.position);
+    s.scale.set(h / s.userData.ratio, h, 1);
+    s.center.set(0.5, -(cible.scale.y / 2 / h + VIGNETTE.ecart));
+    s.material.opacity = cible.material.opacity;
+    s.userData.poi = cible.userData.poi;
+    s.visible = true;
+  }
+
+  // Première photo de la fiche du POI, réduite puis posée (_poserVignette) ; aucune : retenu (V.sans) jusqu'à ce que
+  // les photos du plan changent (mktm:photos-changees).
+  function _chargerVignette(p, cle) {
+    const e = _e, V = e.vignette, Ph = window.MyKTAMapPhotos, jeton = ++V.jeton;
+    if (V.sans.has(cle)) return;
+    const planId = window._currentLoadedPlanId || "default";
+    const lire = p.uid && typeof Ph.getPhotosForPointRef === "function"
+      ? Ph.getPhotosForPointRef(planId, { uid: p.uid, id: p.id }) : Ph.getPhotosForPoint(planId, String(p.id || ""));
+    V.lectures++;
+    Promise.resolve(lire).then(function (arr) {
+      if (_e !== e || V.jeton !== jeton) return null;
+      if (!arr || !arr.length || !arr[0].blob) { V.sans.add(cle); return null; }
+      return _reduirePhoto(arr[0].blob).then(function (cv) {
+        if (!cv) return;
+        if (_e !== e || V.jeton !== jeton) { cv.width = cv.height = 0; return; }
+        _poserVignette(cv, arr.length);
+      });
+    }).catch(function (err) { console.warn("[Vue3D] photo du POI :", err && err.message); });
+  }
+
+  // Photo → canvas d'au plus VIGNETTE.px de côté : cadre arrondi à la couleur du liseré du panneau (posé à l'image
+  // suivante, _majVignette), « 1/n » en pastille. L'URL blob: est révoquée dès l'image décodée.
+  function _reduirePhoto(blob) {
+    return new Promise(function (ok) {
+      const url = URL.createObjectURL(blob), img = new Image();
+      const fin = function (cv) { try { URL.revokeObjectURL(url); } catch (err) { /* déjà révoquée */ } ok(cv); };
+      img.addEventListener("load", function () {
+        const B = VIGNETTE.cadre, iw = img.naturalWidth, ih = img.naturalHeight;
+        if (!iw || !ih) { fin(null); return; }
+        const k = (VIGNETTE.px - 2 * B) / Math.max(iw, ih);
+        const w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
+        const cv = document.createElement("canvas");
+        cv.width = w + 2 * B; cv.height = h + 2 * B;
+        cv.getContext("2d").drawImage(img, B, B, w, h);
+        fin(cv);
+      });
+      img.addEventListener("error", function () { fin(null); });
+      img.src = url;
+    });
+  }
+
+  // Cadre et compteur dessinés autour de l'image déjà réduite, puis sprite dans la scène (hors des tuiles : il ne
+  // part pas avec elles). Canvas libéré une fois la texture envoyée au GPU.
+  function _poserVignette(cv, n) {
+    const e = _e, V = e.vignette, coul = _jetonsSombres(), ctx = cv.getContext("2d");
+    const B = VIGNETTE.cadre, W = cv.width, H = cv.height, r = 14;
+    const cible = Array.from(e.panneaux).find(function (sp) { return _clePhotos(sp.userData.poi.point) === V.cle; });
+    const arrondi = function (x, y, w, h, rr) {
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + h, rr); ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath();
+    };
+    // Coins arrondis : l'image garde sa place, le dehors du cadre est effacé, puis le liseré par-dessus.
+    ctx.globalCompositeOperation = "destination-in";
+    arrondi(B / 2, B / 2, W - B, H - B, r); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineWidth = B; ctx.strokeStyle = (cible && cible.userData.poi.bord) || coul.accent; ctx.stroke();
+    if (n > 1) {
+      ctx.font = "600 24px 'KTA Emoji', system-ui, -apple-system, sans-serif";
+      const t = "1/" + n, tw = ctx.measureText(t).width, ph = 34, pw = tw + 20;
+      arrondi(W - B - 6 - pw, H - B - 6 - ph, pw, ph, ph / 2);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = coul.surface; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = coul.texte; ctx.textBaseline = "middle";
+      ctx.fillText(t, W - B - 6 - pw + 10, H - B - 6 - ph / 2 + 1);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.name = "vignette-photo";
+    tex.onUpdate = function () { cv.width = cv.height = 0; tex.onUpdate = null; };
+    const mat = new THREE.SpriteMaterial({ map: tex, fog: true, depthWrite: false, depthTest: false,
+      transparent: true });
+    const sp = new THREE.Sprite(mat);
+    sp.renderOrder = 11;
+    sp.visible = false;
+    sp.userData.ratio = H / W;
+    sp.userData.vignette = true;
+    e.scene.add(sp);
+    V.sp = sp;
+    V.n = n;
+    V.posees++;
+    e.sigDesencombre = null;   // les panneaux sont revus à l'image suivante, la vignette y est placée
+    e.sale = true;
+  }
+
+  // Retire la vignette (sprite, matériau, texture) ; toute lecture en cours est écartée (jeton).
+  function _libererVignette() {
+    const e = _e, V = e && e.vignette;
+    if (!V) return;
+    V.jeton++;
+    V.cle = null;
+    V.n = 0;
+    if (!V.sp) return;
+    if (V.sp.parent) V.sp.parent.remove(V.sp);
+    if (V.sp.material.map) V.sp.material.map.dispose();
+    V.sp.material.dispose();
+    V.sp = null;
+    V.liberees++;
+    e.sale = true;
   }
 
   // ── Scène ──────────────────────────────────────────────────────────────────────────────────────────
@@ -4556,6 +4724,7 @@
     e.panneaux = new Set();
     e.panneauxGen = 0;
     e.icones = new Map();
+    e.vignette = _vignetteNeuve(e.vignette);
     e.sigDesencombre = null;
     e.scene = new THREE.Scene();
     e.scene.background = new THREE.Color(0x000000);
@@ -10618,6 +10787,9 @@
   function _panneauVise() {
     const e = _e, sprites = [];
     e.panneaux.forEach(function (sp) { if (sp.parent && _montreDansScene(sp)) sprites.push(sp); });
+    // Vignette photo (_majVignette) : même userData.poi que son panneau, le toucher ouvre la même fiche.
+    const vg = e.vignette && e.vignette.sp;
+    if (vg && vg.visible && vg.parent && vg.userData.poi) sprites.push(vg);
     const hit = sprites.length ? e.rayon.intersectObjects(sprites, false)[0] || null : null;
     if (hit || !e.viseEcran) return hit;
     let best = null, d = PANNEAU_REDUIT.toucher;
@@ -15430,6 +15602,13 @@
     if (e.mc) _brancherMiniCarte(on);
     on(e.ov, "pointerout", function (ev) { if (ev.target.dataset && ev.target.dataset.v3d) relacher(); });
     on(window, "resize", _majRangeeSerree);
+    // Photos ajoutées, supprimées ou rattachées : la vignette est relue à l'image suivante (_majVignette).
+    on(window, "mktm:photos-changees", function () {
+      if (!e.vignette) return;
+      e.vignette.sans.clear();
+      _libererVignette();
+      e.sigDesencombre = null;
+    });
     on(e.curseurPortee, "input", function () { reglerPortee(e.curseurPortee.value); });
     on(e.curseurLampe, "input", function () { reglerLampe(e.curseurLampe.value); });
     on(e.curseurFaisceau, "input", function () { reglerFaisceau(e.curseurFaisceau.value); });
@@ -16284,6 +16463,7 @@
     _quitterDessin();
     _fermerFiche();
     _libererMiniCarte();
+    _libererVignette();
     document.documentElement.classList.remove("kta-vue3d-ouverte");
     document.documentElement.style.removeProperty("--kta-v3d-sous-haut");
     document.documentElement.style.removeProperty("--kta-v3d-sous-rangee");
@@ -16685,6 +16865,7 @@
             (e.cv.clientHeight || 0)).toFixed(1) };
       }),
       desencombre: e.desencombre ? Object.assign({}, e.desencombre) : null,
+      vignette: _etatVignette(),
       murDecale: e.mats.murs.polygonOffset === true,
       // Recul en profondeur du sol (SOL_RECULE) et des matériaux posés dessus, plans de la caméra (checkup § 45).
       profondeur: (function () {
@@ -16731,6 +16912,23 @@
       msOuverture: Math.round(e.msOuverture || 0), msIndex: Math.round(e.msIndex), msTuiles: Math.round(e.msTuiles),
       msFaces: +(e.msFaces || 0).toFixed(2), facesStructures: e.facesStructures || 0
     };
+  }
+
+  // Vignette photo (checkup) : POI, nombre de photos, place à l'écran (centre de l'image, décalée au-dessus du
+  // panneau), taille en px CSS, compteurs de lectures, de vignettes posées et libérées.
+  function _etatVignette() {
+    const e = _e, V = e.vignette;
+    if (!V) return null;
+    const s = V.sp, r = { cle: V.cle, n: V.n, visible: !!s && s.visible && !!s.parent, lectures: V.lectures,
+      posees: V.posees, liberees: V.liberees, sans: V.sans.size, nom: s && s.userData.poi ? s.userData.poi.nom : null };
+    if (!r.visible) return r;
+    const haut = new THREE.Vector3().setFromMatrixColumn(e.camera.matrixWorld, 1);
+    const h = s.scale.y, centre = s.position.clone().addScaledVector(haut, (0.5 - s.center.y) * h);
+    const c = _ecran(centre), b = _ecran(s.position.clone().addScaledVector(haut, -s.center.y * h));
+    r.ecran = c;
+    r.hPx = c && b ? +Math.abs(b.y - c.y).toFixed(1) * 2 : null;
+    r.opacite = +s.material.opacity.toFixed(2);
+    return r;
   }
 
   // Joystick (checkup) : zone et anneau en px de la page, débattement, vitesse relative, direction, course.

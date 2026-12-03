@@ -84,6 +84,8 @@
 // Mini-carte et bandeau de guidage au téléphone (59, KTA_V3D_SEUL=mcbandeau) : à droite du bandeau en paysage bas,
 // sous lui en portrait dès la rotation, ResizeObserver débranché à la fermeture.
 // Tuile ⚙️ au doigt en paysage bas : un glisser posé sur une ligne la fait défiler (KTA_V3D_SEUL=tuile).
+// Vignette photo du POI le plus proche (KTA_V3D_SEUL=photosPoi) : une seule, sur le plus proche, retirée et libérée
+// en s'éloignant, POI sans photo inchangé, greffe et vue d'édition dézoomée sans vignette, mémoire sur 20 allers-retours.
 // Case « Boutons de zoom » de l'accueil (§ case zoom, KTA_V3D_SEUL=caseZoom) : décochée, + − ▲ ▼ cachés en vue
 // d'édition, ⌖ gardé, molette et clavier zooment ; changée vue ouverte, appliquée aussitôt.
 // Dessin : premier toucher d'un outil armé posé, au sol sous le doigt (jamais sur le dessus d'un pilier), au point
@@ -11616,6 +11618,238 @@ async function sectionPassageFicheCalque(nav) {
   }
 }
 
+// ── Vignette photo du POI le plus proche (KTA_V3D_SEUL=photosPoi ; vue3d.js > _majVignette) ─────────────────────────
+// Relevé FICTIF en mémoire, photos de test dessinées dans la page (jamais une vraie photo). POI A (3 photos) devant,
+// POI B (sans photo) derrière : vignette sur A seulement (« 1/3 », au-dessus de son panneau, image ≤ 256 px, canvas
+// libéré), toucher = fiche de A ; vers B : vignette retirée, texture libérée (compteur du moteur revenu), panneau de B
+// inchangé ; retour vers A : relue ; photo ajoutée à B (mktm:photos-changees) : vignette sur B ; greffe qui coupe les
+// fiches : aucune ; vue d'édition dézoomée (icônes seules) : aucune ; 20 allers-retours : textures et tas stables ;
+// fermeture : texture libérée.
+async function sectionPhotosPoi(nav) {
+  const nom = "§ photos POI ";
+  console.log("§ photos POI — vignette de la première photo sur le panneau du POI le plus proche");
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  try {
+    await page.addInitScript(function (ls) {
+      for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+    }, LS_PREGATES);
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () {
+      return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+        window.PlanRegistry.getAll().length > 0;
+    }, 20000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+      const tous = window.PlanRegistry.getAll();
+      const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+      window.__pret = false;
+      Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    });
+    await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const m = document.getElementById("kta-session-modal");
+      if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+      if (window.getTrackingActif()) window.stopTracking();
+    });
+    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    const prep = await page.evaluate(async function () {
+      const C = window.APP_CONFIG, sc = C.scale;
+      const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+      const ox = W / 2 / sc, oz = H / 2 / sc;
+      const P = function (x, z) { return { x: (ox + x) * sc, y: (oz + z) * sc }; };
+      window.getPlanEditionVue3D = function () { return null; };
+      const vide = function () { return []; };
+      window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.getAllEmbeddedStructures = vide;
+      window.__v3dReleve.aligner();
+      window._currentLoadedPlanId = "v3d-checkup-photos";
+      C.multiLevel = false;
+      window.setPlanRenduVue3D(null, "structures");
+      window.setStructures([]); window.setZones([]); window.setRoads([]);
+      window.setEditorPoints([
+        Object.assign({ id: "Photo fictive A", nom: "Photo fictive A", uid: "pt_ph_a", tags: ["salle"] }, P(0, -5)),
+        Object.assign({ id: "Sans photo B", nom: "Sans photo B", uid: "pt_ph_b", tags: ["salle"] }, P(0, 5))
+      ]);
+      window.KtaGalerie.invalider();
+      window.__phP = P;
+      // Photo de test : dégradé et cases dessinés ici (jamais une vraie photo), 800 × 600.
+      window.__photoTest = function (teinte) {
+        const cv = document.createElement("canvas");
+        cv.width = 800; cv.height = 600;
+        const g = cv.getContext("2d"), d = g.createLinearGradient(0, 0, 800, 600);
+        d.addColorStop(0, "hsl(" + teinte + ",70%,40%)"); d.addColorStop(1, "hsl(" + (teinte + 60) + ",70%,60%)");
+        g.fillStyle = d; g.fillRect(0, 0, 800, 600);
+        g.fillStyle = "#ffffff";
+        for (let i = 0; i < 8; i++) g.fillRect(i * 100 + 20, (i % 2) * 300 + 100, 60, 60);
+        return new Promise(function (ok) { cv.toBlob(ok, "image/jpeg", 0.85); });
+      };
+      const Ph = window.MyKTAMapPhotos;
+      await Ph.init();
+      await Ph.deletePhotosForPlan("v3d-checkup-photos");
+      for (let i = 0; i < 3; i++) await Ph.addPhoto("v3d-checkup-photos", "pt_ph_a", await window.__photoTest(i * 90));
+      return { n: await Ph.countPhotosForPoint("v3d-checkup-photos", "pt_ph_a") };
+    });
+    verifier(prep.n === 3, nom + "3 photos de test rangées sous le POI A", prep);
+    const images = function (n) {
+      return page.evaluate(async function (k) {
+        for (let i = 0; i < k; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
+      }, n || 6);
+    };
+    // Attend que la vignette ait fini de se charger ou d'être retirée (lecture IDB + décodage).
+    const lire = async function () {
+      await images(4);
+      await page.waitForTimeout(250);
+      await images(4);
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat();
+        const pn = function (n) {
+          return e.panneaux.filter(function (s) { return s.nom === n; }).map(function (s) {
+            return { visible: s.visible, ecran: s.ecran, echelle: s.echelle, part: s.part, icone: s.icone,
+              boite: s.boite };
+          })[0] || null;
+        };
+        return { v: e.vignette, a: pn("Photo fictive A"), b: pn("Sans photo B"), textures: e.textures,
+          fiche: e.fiche, nPanneaux: e.panneaux.length };
+      });
+    };
+    const aller = async function (x, z) {
+      await page.evaluate(function (q) {
+        const P = window.__phP(q[0], q[1]);
+        window.KtaVue3D.placer(P.x, P.y, 0);
+      }, [x, z]);
+      return lire();
+    };
+    await page.evaluate(async function () {
+      const K = window.KtaVue3D, P = window.__phP(0, -1);
+      await K.ouvrir({ depart: { x: P.x, y: P.y, cap: 0 }, commandes: "pave" });
+    });
+    await images(10);
+    const t0 = performance.now();
+    let r = await lire();
+    const a1 = r;
+    verifier(!!r.v && r.v.visible && r.v.nom === "Photo fictive A" && r.v.n === 3,
+      nom + "près de A (4 m, B à 6 m) : vignette sur A, 3 photos comptées", r.v);
+    await capture(page, "photos-poi-yeux");
+    verifier(!!r.v.ecran && !!r.a && r.a.visible && r.v.ecran.y < r.a.ecran.y && Math.abs(r.v.ecran.x - r.a.ecran.x) < 2,
+      nom + "vignette au-dessus du panneau de A, centrée sur lui", { v: r.v.ecran, a: r.a && r.a.ecran });
+    const tailles = await page.evaluate(function () {
+      // Taille de l'image envoyée au GPU : lue sur la texture (le canvas, lui, est vidé après l'envoi).
+      let ctxV = null;
+      const deg = window.KtaVue3D.greffer({ nom: "v3d-photos-sonde", scene: function (c) { ctxV = c; } });
+      if (deg) deg();
+      let sp = null;
+      ctxV.camera.parent.traverse(function (o) { if (o.userData && o.userData.vignette) sp = o; });
+      const tex = sp && sp.material.map;
+      const props = tex && ctxV.renderer && ctxV.renderer.properties ? ctxV.renderer.properties.get(tex) : null;
+      return { trouve: !!sp, nom: tex ? tex.name : null, canvasLibere: !!tex && tex.image.width === 0,
+        envoyee: !!props && !!props.__webglTexture, sprites: (function () {
+          let n = 0;
+          ctxV.camera.parent.traverse(function (o) { if (o.userData && o.userData.vignette) n++; });
+          return n;
+        })() };
+    });
+    verifier(tailles.trouve && tailles.sprites === 1 && tailles.canvasLibere,
+      nom + "une seule vignette dans la scène, canvas libéré après envoi au GPU", tailles);
+    verifier(r.v.posees === 1 && r.v.lectures >= 1 && r.b && r.b.visible,
+      nom + "une lecture, une vignette posée ; panneau de B montré sans vignette", r.v);
+    // Toucher la vignette (au-dessus du panneau) : fiche de A.
+    await page.mouse.click(r.v.ecran.x, r.v.ecran.y);
+    await page.waitForTimeout(400);
+    const f = await page.evaluate(function () { return window.KtaVue3D.etat().fiche; });
+    verifier(!!f && f.nom === "Photo fictive A", nom + "toucher la vignette ouvre la fiche de A", f);
+    await page.evaluate(function () { const b = document.querySelector('#kta-vue3d [data-v3d="ficheFermer"]'); if (b) b.click(); });
+    await images(4);
+    // Vers B (sans photo).
+    const avantB = r.b;
+    r = await aller(0, 3.5);
+    verifier(!r.v.visible && r.v.liberees === 1 && r.v.sans === 1,
+      nom + "près de B (sans photo) : vignette retirée et libérée, B retenu sans photo", r.v);
+    verifier(r.textures === a1.textures - 1, nom + "texture libérée : compteur du moteur revenu (" + a1.textures +
+      " → " + r.textures + ")", { avant: a1.textures, apres: r.textures });
+    verifier(!!r.b && r.b.part === avantB.part && r.nPanneaux === a1.nPanneaux,
+      nom + "panneau de B inchangé (même coupe au texte, mêmes panneaux)", { avant: avantB, apres: r.b });
+    // Retour vers A : relue.
+    r = await aller(0, -1);
+    verifier(r.v.visible && r.v.nom === "Photo fictive A" && r.v.posees === 2 && r.textures === a1.textures,
+      nom + "retour près de A : vignette relue, textures comme au départ", { v: r.v, textures: r.textures });
+    // Photo ajoutée à B : mktm:photos-changees, vignette sur B (1 photo, sans compteur).
+    await page.evaluate(async function () {
+      await window.MyKTAMapPhotos.addPhoto("v3d-checkup-photos", "pt_ph_b", await window.__photoTest(200));
+    });
+    r = await aller(0, 3.5);
+    verifier(r.v.visible && r.v.nom === "Sans photo B" && r.v.n === 1 && r.v.sans === 0,
+      nom + "photo ajoutée à B : vignette sur B (événement mktm:photos-changees)", r.v);
+    // Greffe qui coupe les fiches : aucune vignette ; retirée : revient.
+    await page.evaluate(function () {
+      window.__phDeg = window.KtaVue3D.greffer({ nom: "v3d-photos-greffe", scene: function (c) {
+        c.regler({ fiches: false });
+      } });
+    });
+    const g1 = await lire();
+    await page.evaluate(function () { if (window.__phDeg) window.__phDeg(); });
+    const g2 = await lire();
+    verifier(!g1.v.visible && g2.v.visible, nom + "greffe qui coupe les fiches : aucune vignette ; retirée : revient",
+      { pendant: g1.v, apres: g2.v });
+    // Vue d'édition : au zoom de départ, vignette sur le POI le plus proche du point visé ; dézoomée jusqu'aux
+    // icônes seules : aucune.
+    await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    const p1 = await lire();
+    await capture(page, "photos-poi-edition");
+    await page.evaluate(function () { for (let i = 0; i < 12; i++) window.KtaVue3D.zoomer(1.5); });
+    await images(6);
+    const p2 = await lire();
+    verifier(p1.v.visible, nom + "vue d'édition au zoom de départ : vignette montrée", p1.v);
+    verifier(!!p2.a && !!p2.b && p2.a.icone && p2.b.icone && !p2.v.visible,
+      nom + "vue d'édition dézoomée (icônes seules) : aucune vignette", { v: p2.v, a: p2.a, b: p2.b });
+    await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    // 20 allers-retours : textures et tas stables (Chromium : performance.memory).
+    await aller(0, -1);
+    const m0 = await page.evaluate(function () {
+      if (window.gc) window.gc();
+      return { textures: window.KtaVue3D.etat().textures,
+        tas: performance.memory ? performance.memory.usedJSHeapSize : null };
+    });
+    for (let i = 0; i < 20; i++) { await aller(0, 3.5); await aller(0, -1); }
+    const m1 = await page.evaluate(async function () {
+      await new Promise(function (ok) { setTimeout(ok, 300); });
+      if (window.gc) window.gc();
+      const e = window.KtaVue3D.etat();
+      return { textures: e.textures, tas: performance.memory ? performance.memory.usedJSHeapSize : null,
+        posees: e.vignette.posees, liberees: e.vignette.liberees };
+    });
+    const dTas = m0.tas && m1.tas ? (m1.tas - m0.tas) / 1048576 : null;
+    console.log("  ℹ️ 20 allers-retours : textures " + m0.textures + " → " + m1.textures + ", tas " +
+      (dTas === null ? "non mesuré" : (dTas >= 0 ? "+" : "") + dTas.toFixed(2) + " Mo") + ", vignettes posées " +
+      m1.posees + ", libérées " + m1.liberees + ", " + Math.round(performance.now() - t0) + " ms");
+    verifier(m1.textures === m0.textures && m1.posees - m1.liberees === 1 && (dTas === null || dTas < 8),
+      nom + "20 allers-retours : textures revenues, une seule vignette vivante, tas stable", { m0: m0, m1: m1 });
+    // Fermeture : la texture de la vignette est libérée (dispose espionné sur la texture nommée).
+    const fin = await page.evaluate(async function () {
+      let ctxV = null;
+      const deg = window.KtaVue3D.greffer({ nom: "v3d-photos-fin", scene: function (c) { ctxV = c; } });
+      if (deg) deg();
+      let tex = null;
+      ctxV.camera.parent.traverse(function (o) { if (o.userData && o.userData.vignette) tex = o.material.map; });
+      let libere = false;
+      if (tex) { const d = tex.dispose.bind(tex); tex.dispose = function () { libere = true; d(); }; }
+      await window.KtaVue3D.fermer({ question: false });
+      return { tex: !!tex, libere: libere };
+    });
+    verifier(fin.tex && fin.libere, nom + "fermeture : texture de la vignette libérée", fin);
+    await page.evaluate(function () { return window.MyKTAMapPhotos.deletePhotosForPlan("v3d-checkup-photos"); });
+    verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.stack || err));
+  } finally {
+    await ctx.close();
+  }
+}
+
 // ── 37. Réglage ⚙️ « Fiches » (config.js > getVue3DFichesObjets, vue3d.js > _toucher) ───────────────────────────────
 // Défaut selon le pointeur (fin : ouvert ; grossier, téléphone émulé sous Chromium : coupé) ; coupé : toucher un
 // pilier, une zone ou un tracé n'ouvre rien, un panneau de POI ouvre sa fiche ; ouvert : la fiche du pilier ; bascule
@@ -19406,7 +19640,7 @@ async function sectionSurvolEdition(nav) {
       await sectionDessin(page);
       if (CAPTURES) await capturesDessin(page);
     } else if (SEUL === "sol" || SEUL === "ajuster" || SEUL === "poi" || SEUL === "precis" ||
-      SEUL === "fiches" || SEUL === "gestes" || SEUL === "colonne" || SEUL === "limiter" || SEUL === "panneaux" ||
+      SEUL === "fiches" || SEUL === "photosPoi" || SEUL === "gestes" || SEUL === "colonne" || SEUL === "limiter" || SEUL === "panneaux" ||
       SEUL === "passagecalque" || SEUL === "mesures" || SEUL === "tuile" || SEUL === "recherche" ||
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
       SEUL === "estomper" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
@@ -25954,6 +26188,7 @@ async function sectionSurvolEdition(nav) {
       for (const mode of ["souris", "doigt"]) await sectionMesures3D(nav, mode);
     }
     if (!SEUL || SEUL === "fiches") await sectionFichesReglage(nav);
+    if (!SEUL || SEUL === "photosPoi") await sectionPhotosPoi(nav);
     if (!SEUL || SEUL === "limiter") await sectionLimiterPortee(nav);
     if (!SEUL || SEUL === "panneaux") await sectionPanneauxDezoom(nav);
     if (!SEUL || SEUL === "gestes") await sectionGestesDoigt(nav);
