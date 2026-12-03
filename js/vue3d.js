@@ -859,11 +859,19 @@
         const pl = window.KtaGalerie.placePassage(p, niveau, _e.rendu);
         const pied = pl && pl.niche ? window.KtaGalerie.PASSAGE.escalier[0] / 2 * _e.sc : 0;
         const ici = pl ? { x: pl.x - Math.cos(pl.ang) * pied, y: pl.y - Math.sin(pl.ang) * pied } : p;
+        // POI qui raccorde un sol abaissé qui débouche (masseSol.js > deboucheDuPoi) : en bas, le passage est au POI
+        // (le fond du trou) et monte au bord du trou, côté sol du niveau de la zone ; en haut, il est à ce bord et
+        // descend au POI.
+        const db = typeof J.debouche === "function" ? J.debouche(p) : null;
+        const bord = db ? _bordDebouche(db.zone, db.d, p.x / _e.sc, p.y / _e.sc, Infinity) : null;
         const cibles = nv.filter(function (n) { return n !== niveau; }).map(function (n) {
+          if (db && bord && n === db.d.niveau && niveau === db.d.dessous) return { niveau: n, x: bord.x, y: bord.y };
+          if (db && n === db.d.dessous && niveau === db.d.niveau) return { niveau: n, x: p.x, y: p.y };
           const a = raccord(n);
           return { niveau: n, x: a ? a.x : Number.NaN, y: a ? a.y : Number.NaN };
         });
-        out.push({ x: ici.x, y: ici.y, poi: p, cibles: cibles });
+        if (db && bord && niveau === db.d.niveau) out.push({ x: bord.x, y: bord.y, poi: p, cibles: cibles });
+        else out.push({ x: ici.x, y: ici.y, poi: p, cibles: cibles });
       });
     }
     return out;
@@ -965,10 +973,13 @@
   // Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionMasseSol.
   // ⚠️ contrat (décision produit) — sol abaissé qui DÉBOUCHE (masseSol.js > debouche, case de la fiche) : un TROU
   // DANS LE PLANCHER. Le sol du niveau de la zone est ouvert sur tout le contour ; le trou ne PERCE jusqu'au sol du
-  // niveau du dessous (profondeur D = dénivelé des deux sols) que là où ce niveau a un VIDE (_videDe : l'union des
-  // vides, par case de la grille de la masse : _percesDe) ; au-dessus de sa roche, il s'arrête à la part réglée,
-  // bornée comme un sol abaissé ordinaire (d.borgne : puits borgne). Rien de relevé au niveau du dessous sous le
-  // contour (masseSol.js > releveDessous, la règle de la fiche) : borgne partout, dans tous les rendus.
+  // niveau du dessous (profondeur D = dénivelé des deux sols) que là où ce niveau a un VIDE (_videDebouche, par case
+  // de la grille de la masse : _percesDe) ; au-dessus de sa roche, il s'arrête à la part réglée, bornée comme un sol
+  // abaissé ordinaire (d.borgne : puits borgne). Seul le rendu galerie a de la roche hors de ses tubes ; en mixte et
+  // en structures, et à un niveau sans aucun tracé (relevé en structures seules), le dessous est vide partout sauf
+  // dans ses structures, qui restent pleines : tout le contour perce, sans tracé ni raccord à dessiner. Rien de
+  // relevé au niveau du dessous sous le contour (masseSol.js > releveDessous, la règle de la fiche) : borgne partout,
+  // dans tous les rendus.
   // Dessin : le plafond et le sol du niveau du dessous sont découpés sur les cases percées seulement ; roche du
   // plancher autour du trou (bords du contour et marches entre cases percées et borgnes), jamais de paroi propre au
   // débouché sous le plafond du dessous hors de la limite de son vide (_pansDebouche). Il est dessiné par le niveau
@@ -979,9 +990,10 @@
   // pied. Au niveau de la zone, dans le contour, la règle du pas ignore les parois de tube (_bloqueDebouche). La
   // scène passe à l'autre niveau quand les pieds franchissent d.bascule (le plafond du dessous, au moins la
   // mi-profondeur), sans fondu (_suivreDebouche) ; le fond borgne reste au niveau de la zone.
-  // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont le centre est dans une
-  // partie percée descend en roche pleine jusqu'au sol du dessous, où elle arrête le pas (_plongeantsDe) ; une
-  // structure du niveau du dessous sous le trou monte jusqu'au plafond du niveau de la zone (_etendueDebouche).
+  // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont une partie est
+  // au-dessus du trou percé descend entière en roche pleine jusqu'au sol du dessous, où elle arrête le pas
+  // (_plongeantsDe) ; une structure du niveau du dessous dont le centre est sous le trou monte jusqu'au plafond du
+  // niveau de la zone (_etendueDebouche).
   // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
   // Garde-fou : scripts/smoke/checkup-debouche.js.
   const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
@@ -1089,7 +1101,7 @@
     const C = e.percesCache.parPoints;
     let p = C.get(z.points);
     if (p && p.dessous === dessous) return p;
-    const ring = _anneau(z.points, e.sc), M = window.KtaMasseSol, V = _videDe(dessous);
+    const ring = _anneau(z.points, e.sc), M = window.KtaMasseSol, V = _videDebouche(dessous);
     const aucun = !!M && typeof M.releveDessous === "function" && M.releveDessous(z) === false;
     p = Object.assign(_grilleMasse(ring), { ring: ring, dessous: dessous, V: V, aucun: aucun,
       tout: !aucun && V.partout, polys: null });
@@ -1238,9 +1250,13 @@
 
   // Structure `s` (objet de la session, d'un calque ou de l'index du tracker) prise dans la partie PERCÉE d'un
   // débouché (contrat : DEBOUCHE) → { z, d } | null. Elle est du niveau de la zone ou de celui du dessous, en volume
-  // (ni ligne, ni arc, ni pilier à bras : posé à la main sur un sol qui n'existe plus), son centre est dans le
-  // contour et le trou perce à son centre ou à l'un de ses sommets. Jamais en rendu galerie (aucune structure).
-  // En cache par objet, jusqu'au prochain _reindexer.
+  // (ni ligne, ni arc, ni pilier à bras : posé à la main sur un sol qui n'existe plus). Jamais en rendu galerie
+  // (aucune structure). En cache par objet, jusqu'au prochain _reindexer.
+  // ⚠️ contrat (décision produit) : une structure du niveau de la ZONE est prise dès qu'une PARTIE d'elle est
+  // au-dessus du trou percé (contour et structure se recoupent, ou l'un contient l'autre) : elle descend ENTIÈRE,
+  // même à cheval sur le bord ou centrée hors du contour — vue d'en bas, aucune structure du dessus ne reste
+  // suspendue. Une structure du niveau du DESSOUS ne monte que si son centre est dans le contour (à cheval, elle
+  // dresserait un pilier fantôme sur le sol du niveau de la zone, hors du trou).
   function _structureDansTrou(s) {
     const e = _e;
     if (e.rendu === "galerie" || !s || !Array.isArray(s.points) || s.points.length < 3) return null;
@@ -1250,20 +1266,43 @@
     const L = _zonesDebouche();
     if (L.length && s.type !== "arc" && s.type !== "pilier-bras" && !_estLigne(s.type)) {
       const lvl = Number.isInteger(s.level) ? s.level : 0, c = _centreM(s.points, e.sc);
+      const S = s.points.map(function (q) { return [q.x / e.sc, q.y / e.sc]; });
       for (let i = 0; i < L.length && !r; i++) {
         const d = L[i].d;
         if (lvl !== d.niveau && lvl !== d.dessous) continue;
         const p = _percesDe(L[i].z, d.dessous);
-        if (c[0] < p.x0 || c[0] > p.x1 || c[1] < p.z0 || c[1] > p.z1 || !_dansRing(p.ring, c[0], c[1])) continue;
-        const perce = _perce(p, c[0], c[1]) || s.points.some(function (q) {
-          const x = q.x / e.sc, z = q.y / e.sc;
-          return _dansRing(p.ring, x, z) && _perce(p, x, z);
+        if (p.aucun) continue;
+        const centre = c[0] >= p.x0 && c[0] <= p.x1 && c[1] >= p.z0 && c[1] <= p.z1 && _dansRing(p.ring, c[0], c[1]);
+        if (!centre && lvl !== d.niveau) continue;
+        // Places de la structure au-dessus du contour : son centre, ses sommets, les milieux de ses côtés ; sommets
+        // du contour sous elle ; croisements de leurs côtés.
+        const places = centre ? [c] : [];
+        S.forEach(function (q, k) {
+          const t = S[(k + 1) % S.length];
+          [q, [(q[0] + t[0]) / 2, (q[1] + t[1]) / 2]].forEach(function (v) {
+            if (_dansRing(p.ring, v[0], v[1])) places.push(v);
+          });
         });
-        if (perce) r = L[i];
+        p.ring.forEach(function (q) { if (_dansRing(S, q[0], q[1])) places.push(q); });
+        for (let k = 0; k < S.length; k++) {
+          for (let j = 0; j < p.ring.length; j++) {
+            const x = _croisement(S[k], S[(k + 1) % S.length], p.ring[j], p.ring[(j + 1) % p.ring.length]);
+            if (x) places.push(x);
+          }
+        }
+        if (places.some(function (v) { return p.tout || _perce(p, v[0], v[1]); })) r = L[i];
       }
     }
     e.dansTrou.set(s, r);
     return r;
+  }
+
+  // Point de croisement des segments [a, b] et [c, d] ([x, z] m), ou null (parallèles ou disjoints).
+  function _croisement(a, b, c, d) {
+    const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+    if (Math.abs(den) < 1e-12) return null;
+    const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + rz * t] : null;
   }
 
   // Structure du niveau du dessus qui plonge, par un débouché, jusqu'au sol du niveau de la scène ?
@@ -5910,6 +5949,17 @@
       : function (x, y) { return m.dedans(x, y); } };
   }
 
+  // Vide du niveau n pour un sol abaissé qui débouche (contrat : DEBOUCHE) → { partout, vide(x, y px) }. Seul le
+  // rendu galerie a de la roche hors de ses tubes : l'emprise de son modèle. Mixte et structures dessinent sol et
+  // plafond sur tout le plan (les tubes du mixte sont des parois, pas un volume fermé) : vide partout, sauf dans les
+  // structures, qui restent pleines (_structureDansTrou). Niveau sans aucun tracé (relevé en structures seules) :
+  // pas de modèle, vide partout dans les trois rendus.
+  function _videDebouche(n) {
+    const e = _e, G = window.KtaGalerie, m = e.rendu === "galerie" && G ? G.modele(n) : null;
+    if (!m || !m.pieces.length) return { partout: true, vide: function () { return true; } };
+    return { partout: false, vide: function (x, y) { return m.dedans(x, y); } };
+  }
+
   // Niveau actif et niveaux montrés : altitude de leur sol au-dessus de celui du niveau actif, hauteur, côté.
   function _montresAlt() {
     const e = _e;
@@ -6524,7 +6574,7 @@
   // Règle du pas dans un sol abaissé qui débouche, au niveau de la zone (contrat : DEBOUCHE), pour un pas qui en
   // part ou y arrive : son contour entier est un vide (pas de paroi de tube), seules arrêtent les structures du
   // niveau de la scène, celles du niveau du dessous qui montent par le trou (_monteIci) et les zones qui bouchent ;
-  // une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDe), jamais dans la roche.
+  // une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDebouche), jamais dans la roche.
   // → -1 (couloir coupé, arrivée dans la roche ou hors plan) ou rayons bloqués à l'arrivée.
   function _bloqueDebouche(x0, y0, x1, y1, ux, uy) {
     const e = _e, r = RAYON_CORPS * e.sc, fx = x1 + ux * r, fy = y1 + uy * r, segs = [];
@@ -6532,7 +6582,7 @@
     if (pc && (fx < 0 || fy < 0 || fx > pc.imageWidth || fy > pc.imageHeight)) return -1;
     const m1 = _dansDebouche(x1 / e.sc, y1 / e.sc), md = m1 || _dansDebouche(x0 / e.sc, y0 / e.sc);
     if (!m1) {
-      const V = _videDe(e.niveau);
+      const V = _videDebouche(e.niveau);
       if (!V.partout && !V.vide(x1, y1)) return -1;
     }
     if (x1 !== x0 || y1 !== y0) {
@@ -10851,13 +10901,61 @@
     e.niveauEditionBas.disabled = i >= l.length - 1;
   }
 
+  // ⚠️ contrat (décision produit) — REMONTER d'un débouché sans pente ni passage : au niveau du dessous, dans la
+  // partie percée, à moins de PASSAGE m d'un bord du trou, la boîte 🪜 propose de remonter (_ciblesProches) ; le
+  // toucher pose sur le sol du niveau de la zone, juste au bord, côté extérieur (_bordDebouche), scène passée à ce
+  // niveau, par le geste des passages. Ni tracé ni POI requis ; l'itinéraire n'en sait rien.
+  // Place libre (px du plan) sur le sol du niveau de la zone `z` (débouché `d`), à REMONTEE.dehors m hors du
+  // contour, en face du point du bord percé le plus proche de (x, zz) m, à `max` m au plus → { x, y, d (m) } | null.
+  // Libre : hors de tout contour qui débouche, de toute structure de ce niveau et de toute zone qui bouche, dans
+  // l'emprise de ses tubes en rendu galerie, dans l'image du plan.
+  const REMONTEE = { dehors: 0.7, pas: 0.5 };
+  function _bordDebouche(z, d, x, zz, max) {
+    const e = _e, sc = e.sc, G = window.KtaGalerie, p = _percesDe(z, d.dessous), ring = p.ring, cand = [];
+    if (p.aucun || ring.length < 3) return null;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) continue;
+      const nx = dz / l, nz = -dx / l;   // vers l'extérieur (anneau en sens positif)
+      const tp = Math.max(0, Math.min(1, ((x - a[0]) * dx + (zz - a[1]) * dz) / (l * l)));
+      const k = Math.max(1, Math.ceil(l / REMONTEE.pas)), ts = [tp];
+      for (let j = 0; j <= k; j++) ts.push(j / k);
+      ts.forEach(function (t) {
+        const bx = a[0] + dx * t, bz = a[1] + dz * t, dist = Math.hypot(bx - x, bz - zz);
+        if (dist <= max) cand.push({ bx: bx, bz: bz, x: bx + nx * REMONTEE.dehors, z: bz + nz * REMONTEE.dehors,
+          ix: bx - nx * DEBOUCHE.sonde, iz: bz - nz * DEBOUCHE.sonde, d: dist });
+      });
+    }
+    cand.sort(function (u, v) { return u.d - v.d; });
+    const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan, S = window.ktaSegmentsBloquesParStructure;
+    const mod = e.rendu === "galerie" && G ? G.modele(d.niveau) : null;
+    const trous = _zonesDebouche().map(function (o) { return _percesDe(o.z, o.d.dessous).ring; });
+    for (let i = 0; i < cand.length; i++) {
+      const c = cand[i], px = c.x * sc, py = c.z * sc;
+      if (!_perce(p, c.ix, c.iz)) continue;
+      if (pc && (px < 0 || py < 0 || px > pc.imageWidth || py > pc.imageHeight)) continue;
+      if (trous.some(function (r) { return _dansRing(r, c.x, c.z); })) continue;
+      // Rendu galerie : la place et un corps autour d'elle dans l'emprise des tubes (sinon le premier pas bute).
+      if (mod && mod.pieces.length && (!mod.dedans(px, py) || _rayons([], px, py, RAYON_CORPS * sc).some(function (r) {
+        return !mod.dedans(r[2], r[3]);
+      }))) continue;
+      if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu)) continue;
+      if (e.rendu !== "galerie" && typeof S === "function") {
+        const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
+        if (S(segs, d.niveau, true).some(Boolean)) continue;
+      }
+      return { x: px, y: py, d: c.d };
+    }
+    return null;
+  }
+
   // Niveaux proposés : ceux des passages à moins de PASSAGE m, le plus proche d'abord.
   function _ciblesProches() {
     const e = _e;
     _boucle().cibles++;
-    if (e.mode !== "libre" || !e.passages || !e.passages.length) return [];
+    if (e.mode !== "libre") return [];
     const loin = function (p) { return Math.hypot(p.x - e.pos.x, p.y - e.pos.y) / e.sc; };
-    const liste = e.passages.map(function (p) { return { p: p, d: loin(p) }; })
+    const liste = (e.passages || []).map(function (p) { return { p: p, d: loin(p) }; })
       .filter(function (q) { return q.d <= PASSAGE; }).sort(function (a, b) { return a.d - b.d; });
     const vus = {}, out = [];
     liste.forEach(function (q) {
@@ -10867,6 +10965,15 @@
         out.push({ niveau: c.niveau, x: c.x, y: c.y, depuis: q.p, proche: q.d <= PASSAGE });
       });
     });
+    // Au fond d'un débouché emprunté, près d'un bord du trou : remonter au niveau de la zone (contrat : REMONTEE),
+    // si aucun passage proche n'y mène déjà.
+    if (e.vue !== "plongee" && Number.isInteger(e.niveau)) {
+      const x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _masseDebouche(x, z);
+      if (m && m.decale && !vus[m.debouche.niveau] && _solMasseDe(m, x, z) < MASSE.marche) {
+        const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, PASSAGE);
+        if (b) out.push({ niveau: m.debouche.niveau, x: b.x, y: b.y, depuis: null, proche: true, bord: true });
+      }
+    }
     return out;
   }
 
@@ -10927,6 +11034,10 @@
   // Bouton d'un passage, nommé (« ▼ -1 · Nom du puits (échelle) ») : `court` à l'écran (nom coupé à 22 signes),
   // `long` au titre et au libellé accessible. POI sans nom : le moyen seul.
   function _textePassage(c) {
+    if (c.bord) {
+      const t = _t("vue3d.passageBord", { fleche: "▲", n: _fmtNiveau(c.niveau) });
+      return { court: t, long: t };
+    }
     const poi = c.depuis && c.depuis.poi, J = window.KtaPoiJonction;
     const moyen = _t("vue3d.moyen." + ((poi && J && J.moyen(_premierTag(poi))) || "trace"));
     const nom = poi ? String(poi.nom || poi.name || poi.id || "") : "";
@@ -15800,7 +15911,9 @@
     }
     if (a === "niveauHaut" || a === "niveauBas") { changerNiveau(a === "niveauHaut" ? "haut" : "bas"); return true; }
     if (a === "niveau") {
-      _allerNiveau(e.passageCibles && e.passageCibles.liste[Number(b.dataset.indice)]);
+      // Cible relue au toucher : le bord d'un débouché suit la place (contrat : REMONTEE).
+      const c = e.passageCibles && e.passageCibles.liste[Number(b.dataset.indice)];
+      if (c) changerNiveau(c.niveau);
       return true;
     }
     if (a === "suivre") { basculerSuivi(); return true; }
@@ -17086,6 +17199,7 @@
       passage: { visible: !!e.boiteNiveaux && !e.boiteNiveaux.hidden,
         haut: e.passageCibles && e.passageCibles.haut ? e.passageCibles.haut.niveau : null,
         bas: e.passageCibles && e.passageCibles.bas ? e.passageCibles.bas.niveau : null,
+        bord: !!(e.passageCibles && e.passageCibles.haut && e.passageCibles.haut.bord),
         liste: e.passageCibles ? e.passageCibles.liste.map(function (c) { return c.niveau; }) : [] },
       boutonRendu: _texteIco(e.boutonRendu),
       bandeau: Object.assign({ affiche: !!e.bandeau && !e.bandeau.hidden }, e.bandeauEtat),

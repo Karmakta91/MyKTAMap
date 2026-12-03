@@ -1298,7 +1298,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   }
 
   // Masse au sol : « Part comblée » (champ `comble`, absent = ½) — crans −¾ −½ −¼ (sol abaissé) ¼ ½ ¾ ou « Autre »
-  // (valeur libre, signée), avec les
+  // (valeur libre, signée ; bouton ± collé au champ : le clavier décimal d'un téléphone n'a pas de « − »), avec les
   // mètres de remblai d'après la hauteur du niveau (styleResolver.js > ktaMetresComble), appliqués par un bouton (un
   // geste, une entrée ⏪ : KtaConvertir.changerComble). Lecture seule (zone embarquée, plan en lecture) : la valeur
   // seule. Une valeur ≥ 1 propose de passer en Comblé (le gestionnaire du bouton, plus bas).
@@ -1328,6 +1328,9 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                  (autre ? _esc(window.ktaTexteComble(v)) : "") + '" aria-label="' +
                  _esc(window.I18n.t("masseSol.autreAide")) + '" title="' +
                  _esc(window.I18n.t("masseSol.autreAide")) + '">' +
+               '<button class="kta-popup-btn kta-note-popup-comble-signe" type="button" title="' +
+                 _esc(window.I18n.t("masseSol.signe")) + '" aria-label="' + _esc(window.I18n.t("masseSol.signe")) +
+                 '">±</button>' +
              '</div>' + metres +
              '<div class="kta-popup-actions kta-note-popup-actions">' +
                '<button class="kta-popup-btn kta-note-popup-comble-appliquer" type="button">' +
@@ -1355,14 +1358,18 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     let etat = "";
     if (d) {
       const prof = d.profondeur > 0 ? window.formatDistance(d.profondeur, 1) : "";
-      const raccord = !!M.raccordDebouche(o);
+      const lien = M.raccordDebouche(o), raccord = !!lien;
+      // Raccord par un POI de passage posé dans le contour (masseSol.js > poiRaccord), pas par un tracé jonction.
+      const parPoi = raccord && Array.isArray(lien.tags) && window.KtaPoiJonction
+        ? window.KtaPoiJonction.moyen(String(lien.tags[0] || "")) : null;
       const borgne = typeof M.releveDessous === "function" && M.releveDessous(o) === false;
       etat = '<div class="kta-note-popup-debouche-etat' + (borgne ? " kta-note-popup-debouche-alerte" : "") + '"' +
         (borgne ? ' data-kta-borgne="1"' : "") + '>' +
         _esc(borgne ? window.I18n.t("masseSol.debouche.borgne", { niveau: window.ktaFormatNiveau(d.dessous) })
           : window.I18n.t("masseSol.debouche.atteint", { niveau: window.ktaFormatNiveau(d.dessous), m: prof })) +
         '</div><div class="kta-note-popup-debouche-etat' + (raccord ? "" : " kta-note-popup-debouche-alerte") + '">' +
-        _esc(window.I18n.t(raccord ? "masseSol.debouche.raccordOk" : "masseSol.debouche.raccordAucun")) + '</div>' +
+        _esc(parPoi ? window.I18n.t("masseSol.debouche.raccordPoi", { moyen: window.I18n.t("vue3d.moyen." + parPoi) })
+          : window.I18n.t(raccord ? "masseSol.debouche.raccordOk" : "masseSol.debouche.raccordAucun")) + '</div>' +
         (edit && !raccord ? '<div class="kta-popup-actions kta-note-popup-actions">' +
           '<button class="kta-popup-btn kta-note-popup-debouche-proposer" type="button">' +
           _esc(window.I18n.t("masseSol.debouche.proposer")) + '</button></div>' : "");
@@ -1691,6 +1698,19 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
             const ra = popupRoot.querySelector('.kta-note-popup-comble-crans input[value="autre"]');
             if (ra) ra.checked = true;
             majMetres();
+          });
+        }
+        // ± : inverse le signe de la saisie libre (champ vide : « − » posé, prêt à recevoir les chiffres), coche
+        // « Autre », met les mètres à jour ; le champ garde la main, donc le clavier numérique.
+        const cbSigne = popupRoot.querySelector(".kta-note-popup-comble-signe");
+        if (cbSigne && cbAutre) {
+          cbSigne.addEventListener("click", function () {
+            const t = String(cbAutre.value || "").trim();
+            cbAutre.value = /^[-−]/.test(t) ? t.replace(/^[-−]\s*/, "") : "−" + t;
+            const ra = popupRoot.querySelector('.kta-note-popup-comble-crans input[value="autre"]');
+            if (ra) ra.checked = true;
+            majMetres();
+            cbAutre.focus();
           });
         }
         cbBtn.addEventListener("click", function () {

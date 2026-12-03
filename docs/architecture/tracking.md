@@ -1587,8 +1587,12 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   **Sol abaissé qui débouche** (case de la fiche, `masseSol.js > debouche` ; décision produit, contrat dans
   `vue3d.js` § `DEBOUCHE`) : un **trou dans le plancher**. Le sol du niveau de la zone est ouvert sur tout le
   contour ; le trou ne **perce** jusqu'au sol du niveau du dessous (profondeur D = dénivelé des deux sols,
-  `_deboucheDe`) que là où ce niveau a un **vide** (`_videDe` : l'union des vides, jugée par case de la grille de la
-  masse, `_percesDe`, la même dans tout contexte). Au-dessus de sa roche, il s'arrête à la part réglée, bornée comme
+  `_deboucheDe`) que là où ce niveau a un **vide** (`_videDebouche`, jugé par case de la grille de la masse,
+  `_percesDe`, la même dans tout contexte). Seul le rendu **galerie** a de la roche hors de ses tubes (l'emprise de
+  son modèle) ; en **mixte** et en **structures** (sol et plafond sur tout le plan, les tubes du mixte sont des
+  parois), et à un niveau **sans aucun tracé** (relevé en structures seules, dans les trois rendus), le dessous est
+  vide partout sauf dans ses structures, qui restent pleines : tout le contour perce, sans tracé ni raccord à
+  dessiner. Au-dessus de la roche (rendu galerie), il s'arrête à la part réglée, bornée comme
   un sol abaissé ordinaire (`d.borgne` : **puits borgne**, dont on ressort par ses fronts). Rien de relevé au niveau
   du dessous sous le contour (`masseSol.js > releveDessous`, la règle de la fiche et de Vérifier le plan) : borgne
   partout, dans les trois rendus. Aucun niveau dessous, zone sur plusieurs niveaux : pas de débouché du tout, le sol
@@ -1616,13 +1620,25 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   reste celle du niveau quitté, dont la règle refuse un pas qui sort du contour ; la caméra ne saute pas : les deux scènes dessinent le même creux, décalé du dénivelé) ; le fond borgne
   reste au niveau de la zone.
   **Piliers** (rendus à structures ; `_structureDansTrou` : structure en volume — ni ligne, ni arc, ni pilier à
-  bras — dont le centre est dans le contour, le trou perçant à son centre ou à l'un de ses sommets) : celle du niveau
-  de la zone **descend en roche pleine jusqu'au sol du dessous** ; le niveau du dessous actif la dessine lui-même de
+  bras) : celle du niveau de la zone dont **une partie** est au-dessus du trou percé (contour et structure se
+  recoupent, ou l'un contient l'autre : à cheval sur le bord ou centrée dehors comprise) **descend entière en roche
+  pleine jusqu'au sol du dessous** — vue d'en bas, aucune n'est suspendue ; le niveau du dessous actif la dessine lui-même de
   son sol au plafond du niveau de la zone et elle y arrête le pas (`_plongeantsDe`, `_juger` par le filtre `garder`
-  de `tracking.js > ktaSegmentsBloquesParStructure` ; le voisin ne la dessine plus). Celle du niveau du dessous sous
-  le trou **monte jusqu'au plafond du niveau de la zone** (`_etendueDebouche`, dans tout contexte) et arrête le pas
-  dans le contour (`_monteIci`). 🩸 Limite : un pilier que le contour ne mord que par un coin (centre dehors) n'est
-  pas prolongé, son coin reste en surplomb vu d'en bas.
+  de `tracking.js > ktaSegmentsBloquesParStructure` ; le voisin ne la dessine plus). Celle du niveau du dessous dont
+  le centre est sous le trou **monte jusqu'au plafond du niveau de la zone** (`_etendueDebouche`, dans tout contexte)
+  et arrête le pas dans le contour (`_monteIci`) ; à cheval, centre dehors, elle garde sa hauteur (elle dresserait
+  un pilier fantôme sur le sol du niveau de la zone, hors du trou).
+  **Remonter** (décision produit ; contrat `REMONTEE`) : sans pente ni passage, le trou n'est plus un aller simple.
+  Au niveau du dessous, dans la partie percée, à moins de `PASSAGE` (2 m) d'un bord du trou, la boîte des passages
+  (🪜) propose « remonter au bord du trou » (`_ciblesProches`, cible `bord`, relue à chaque toucher) ; le toucher,
+  par le geste des passages, pose sur le sol du niveau de la zone à `REMONTEE.dehors` (0,7 m) hors du contour, en
+  face du point du bord le plus proche (`_bordDebouche` : jamais dans un contour qui débouche, une structure de ce
+  niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; le point suivant le long du bord
+  sinon). Ni tracé ni POI requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages.
+  **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
+  `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
+  au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
+  est à ce bord et descend au POI.
   Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
   **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
   vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la

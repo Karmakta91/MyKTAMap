@@ -12,7 +12,7 @@
 //    Cran négatif choisi SANS « Appliquer », puis case cochée : part et débouché écrits en un geste, fiche ouverte ;
 //    part illisible : refus dit dans la fiche, rien d'écrit. Rien de relevé au niveau du dessous sous le contour :
 //    avertissement « puits borgne » dans la fiche. Aucun niveau dessous, zone sur plusieurs niveaux : la case n'a
-//    aucun effet (ni fiche, ni carte, ni 3D).
+//    aucun effet (ni fiche, ni carte, ni 3D). Bouton ± de la saisie « Autre » : inverse le signe, part appliquée.
 // B. Raccord et itinéraire : sans tracé jonction, aucun chemin entre les deux niveaux ; « Proposer un raccord » montre
 //    un aperçu, rien n'est écrit avant validation ; validé, l'itinéraire passe ; la fiche le dit.
 // C. Vérifier le plan : C13 (débouché sans raccord, ou puits borgne) avant, plus après ; C14 (niveaux entremêlés)
@@ -21,8 +21,15 @@
 //    caméra, sortie dans la galerie du dessous, remontée à pied jusqu'au niveau de départ ; vu d'en bas, le plafond
 //    est ouvert sur le contour (rayons) et intact à côté ; vu d'en haut, le fond est le sol du dessous.
 //    Trou sans pente : chute jusqu'au sol du dessous, marche libre ensuite (jamais enfermé) ; au-dessus de la roche
-//    du dessous, fond borgne à la part réglée, d'où l'on ressort ; pilier du dessus dans le trou : roche jusqu'au sol
-//    du dessous, il arrête le pas en bas ; pilier du dessous sous le trou : monte au plafond du dessus.
+//    du dessous (rendu galerie), fond borgne à la part réglée, d'où l'on ressort ; en mixte, tout le contour perce
+//    (aucune dalle sous le plafond du dessus) ; pilier du dessus dans le trou, à cheval sur son bord ou centré
+//    dehors : roche jusqu'au sol du dessous, il arrête le pas en bas ; pilier du dessous sous le trou : monte au
+//    plafond du dessus. Niveau du dessous relevé en structures seules (session, puis calque du plan), sans aucun
+//    tracé : fiche « Rejoint », pas de C13 borgne, le trou perce dans les trois rendus, piliers pleins.
+//    Remonter : au fond d'un trou sans pente, près d'un bord, la boîte 🪜 propose de remonter ; le toucher pose
+//    sur le sol du niveau du dessus, hors du contour et hors des piliers ; loin du bord, rien.
+//    POI de passage (puits à échelons) posé dans le contour : raccordé d'office aux deux niveaux (fiche, C13, C2),
+//    🪜 qui descend et remonte sans tracé, itinéraire là où des galeries sont tracées ; puits d'aération : jamais.
 // E. Plancher : sans sols, la profondeur est la hauteur du niveau du dessous plus le plancher (2 m par défaut, la
 //    valeur d'avant) ; le plancher réglé change la roche traversée.
 // F. Niveaux entremêlés : aucune roche entre les deux, le débouché reste praticable.
@@ -106,6 +113,14 @@ function poserAides(page) {
         if (window.KtaGalerie && window.KtaGalerie.invalider) window.KtaGalerie.invalider();
       },
       carre: function (cx, cz, r) { return window.__db.rect(cx - r, cz - r, cx + r, cz + r); },
+      // Niveau −1 relevé en structures seules : trois piliers et un front, aucun tracé.
+      piliersBas: function () {
+        const D = window.__db;
+        return [{ uid: "st_db_s1", type: "pilier-1", level: -1, points: D.carre(-3, 0, 0.8) },
+          { uid: "st_db_s2", type: "pilier-1", level: -1, points: D.carre(5, 3, 0.8) },
+          { uid: "st_db_s3", type: "pilier-1", level: -1, points: D.carre(1, -12, 0.8) },
+          { uid: "st_db_s4", type: "front-1", level: -1, points: [D.P(-9, -9), D.P(-2, -8), D.P(10, -8.5)] }];
+      },
       zone: function () { return window.getZones().find(function (z) { return z.uid === "zn_db"; }); },
       // Carte cadrée sur la scène (une fiche ouverte la déplace).
       cadrer: function () {
@@ -191,6 +206,11 @@ function poserAides(page) {
     const ctx = await nav.newContext({ viewport: { width: 1300, height: 850 }, serviceWorkers: "block" });
     const page = await ctx.newPage();
     page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+    // Calque de données fictif, servi comme celui d'un plan livré en ZIP (structures embarquées, lecture seule).
+    let calque = { points: [], structures: [] };
+    await page.route("**/__checkup/calque-debouche.json", function (r) {
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify(calque) });
+    });
     await page.addInitScript(function (ls) {
       for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
     }, LS_PREGATES);
@@ -211,6 +231,7 @@ function poserAides(page) {
     const depart = await page.evaluate(async function () {
       const C = window.APP_CONFIG, vide = function () { return []; };
       window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.__dbStructuresCalque = window.getAllEmbeddedStructures;
       window.getAllEmbeddedStructures = vide;
       window._ktaDataStructurePolygons = []; window._ktaDataPolygons = [];
       if (window.dataLayerGroups) {
@@ -462,6 +483,48 @@ function poserAides(page) {
     });
     verifier(g3.ouverte && !g3.coche && g3.statut.length > 10 && g3.part === -0.5 && g3.champ === undefined,
       "part illisible (−3) puis case : refus dit dans la fiche, qui reste ouverte, case remise, rien d'écrit", g3);
+
+    // Bouton ± collé à la saisie « Autre » (clavier décimal d'un téléphone : pas de « − »).
+    await page.evaluate(async function () {
+      const D = window.__db;
+      D.semer({ comble: 0.5 });
+      D.cadrer();
+      await D.pause(400);
+    });
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche de la masse au sol ouverte (bouton ±)");
+    await page.waitForTimeout(400);
+    await page.locator(POP + ".kta-note-popup-comble-autre").fill("0,6");
+    const s0 = await page.evaluate(function () {
+      const racine = document.querySelector(".leaflet-popup-content");
+      const b = racine.querySelector(".kta-note-popup-comble-signe"), i = racine.querySelector(".kta-note-popup-comble-autre");
+      const lire = function () {
+        return { v: i.value, autre: racine.querySelector('.kta-note-popup-comble-crans input[value="autre"]').checked,
+          metres: racine.querySelector(".kta-note-popup-comble-metres").textContent,
+          case: !racine.querySelector(".kta-note-popup-debouche").hidden, main: document.activeElement === i };
+      };
+      const r = { bouton: !!b, texte: b && b.textContent, titre: b && b.title, nom: b && b.getAttribute("aria-label"),
+        clavier: i.getAttribute("inputmode"), avant: lire() };
+      b.click(); r.moins = lire();
+      b.click(); r.plus = lire();
+      i.value = ""; b.click(); r.vide = lire();
+      i.value = "0,6"; b.click(); r.fin = lire();
+      return r;
+    });
+    verifier(s0.bouton && s0.texte === "±" && s0.titre.length > 5 && s0.nom === s0.titre && s0.clavier === "decimal",
+      "saisie « Autre » : bouton ± collé au champ (titre et nom accessibles), clavier décimal gardé", s0);
+    verifier(s0.moins.v === "−0,6" && s0.moins.autre && s0.moins.case && /plus bas/.test(s0.moins.metres) &&
+      s0.moins.main && s0.plus.v === "0,6" && !s0.plus.case && s0.plus.metres !== s0.moins.metres &&
+      s0.vide.v === "−" && s0.fin.v === "−0,6",
+      "± : 0,6 → −0,6 (« Autre » coché, mètres du sol abaissé, case du débouché montrée, champ gardé), puis 0,6 ; " +
+      "champ vide : « − » prêt à saisir", s0);
+    await page.locator(POP + ".kta-note-popup-comble-appliquer").click();
+    await page.waitForTimeout(600);
+    const s1 = await page.evaluate(function () {
+      const r = { part: window.__db.zone().comble };
+      window.map.closePopup();
+      return r;
+    });
+    verifier(s1.part === -0.6, "± puis « Appliquer la part comblée » : part −0,6 écrite", s1);
 
     // ── A ter. Y a-t-il un dessous ici ? (masseSol.js > releveDessous : fiche, Vérifier le plan, vue 3D) ──
     const h0 = await page.evaluate(async function () {
@@ -732,14 +795,14 @@ function poserAides(page) {
         t + "au niveau −1, le débouché est emprunté (décalé du dénivelé) et dessiné par lui", d.pansBas.masses);
       verifier((!d.basDedans || d.basDedans.y > 4.9) && d.basHors && proche(d.basHors.y, 2, 0.05),
         t + "vu d'en bas : plafond ouvert sur le contour, plafond à 2 m dans la galerie à côté", [d.basDedans, d.basHors]);
-      if (rendu !== "structures") {
+      if (rendu === "galerie") {
         verifier(d.descente.refus > 0 && d.plateau.x < 8 && d.pansBas.pans.borgnes > 0 && d.pansBas.pans.marches > 0 &&
           d.pansBas.pans.percees > 0,
           t + "au fond, la règle du pas est celle du −1 (paroi de sa galerie) ; le trou ne perce qu'au-dessus de son " +
           "vide (cases borgnes au-dessus de sa roche, marches de roche entre les deux)", d.pansBas.pans);
       } else {
         verifier(d.pansBas.pans.borgnes === 0 && d.pansBas.pans.percees > 0 && d.pansBas.masses[0].tout === true,
-          t + "vide partout au niveau du dessous : tout le contour perce", d.pansBas.pans);
+          t + "vide partout au niveau du dessous (hors de ses structures) : tout le contour perce", d.pansBas.pans);
       }
       verifier(d.versNord.refus === 0 && proche(d.nord.z, -6, 0.1) && d.nord.n === -1,
         t + "on sort du débouché dans la galerie du −1", d.nord);
@@ -867,9 +930,9 @@ function poserAides(page) {
         "petit trou en " + rendu + " : le premier pas sort du contour sans refus", [t0.sortie, t0.apres]);
     }
 
-    // Même trou en mixte et en galerie, la galerie du −1 commençant à x = −2 : à l'ouest le trou est au-dessus de sa
-    // roche (fond borgne), à l'est il perce. On tombe deux fois, puis on marche dans le réseau du −1.
-    for (const rendu of ["mixte", "galerie"]) {
+    // Même trou en galerie, la galerie du −1 commençant à x = −2 : à l'ouest le trou est au-dessus de sa roche (fond
+    // borgne), à l'est il perce. On tombe deux fois, puis on marche dans le réseau du −1.
+    for (const rendu of ["galerie"]) {
       const t2 = await page.evaluate(async function (rendu) {
         const D = window.__db, K = window.KtaVue3D, o = {};
         if (K.etat().ouvert !== false) await K.fermer();
@@ -905,8 +968,357 @@ function poserAides(page) {
         t + "jamais enfermé : on marche dans le réseau du −1 (10 m vers le nord sans refus)", [t2.nord, t2.loin]);
       verifier((!t2.plafondOuvert || t2.plafondOuvert.y > 4.9) && t2.plafondRoche && proche(t2.plafondRoche.y, 2, 0.05),
         t + "vu du −1 : plafond ouvert sous la partie percée, intact ailleurs", [t2.plafondOuvert, t2.plafondRoche]);
+    }
+    // Mixte, tube étroit du −1 sous un trou large, piliers autour (sol et plafond du −1 dessinés sur tout le plan) :
+    // tout le contour perce — aucune case borgne, donc aucune dalle ni marche suspendue sous le plafond du niveau 0.
+    // Piliers du niveau 0 : dans le trou (centre dedans), à cheval sur son bord est, centré dehors mais qui mord au
+    // sud, hors du contour.
+    for (const rendu of ["mixte", "structures"]) {
+      const t3 = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        if (K.etat().ouvert !== false) await K.fermer();
+        D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -6, 8, 6) }, {
+          dessous: [{ uid: "rd_db_etroit", type: "principal", level: -1, points: [D.P(1, -20), D.P(1, 20)] }],
+          structures: [
+            { uid: "st_db_b1", type: "pilier-1", level: -1, points: D.carre(-3, 0, 0.8) },
+            { uid: "st_db_h1", type: "pilier-1", level: 0, points: D.carre(-3, -4, 0.8) },
+            { uid: "st_db_h2", type: "pilier-1", level: 0, points: D.carre(8.3, 0, 1) },
+            { uid: "st_db_h3", type: "pilier-1", level: 0, points: D.rect(3, 5.5, 6, 9) },
+            { uid: "st_db_h4", type: "pilier-1", level: 0, points: D.carre(-12, 6, 1) }] });
+        // Vu du niveau 0 : le pilier à cheval descend sous son sol jusqu'au sol du −1.
+        await D.ouvrir3d(rendu, -9, 0, 90);
+        o.hautCheval = [-1, -3, -4.8].map(function (y) { return D.rayon(5, 0, y, [1, 0, 0]); });
+        await D.ouvrir3d(rendu, 5, 0, 90, -1);
+        const e = K.etat();
+        o.masse = e.debouches.masses[0]; o.pans = e.debouches.pans; o.plongeants = e.debouches.plongeants;
+        // Vu du −1 : regard vers le haut depuis le sol, sur une grille du contour (hors piliers) : rien sous le
+        // plafond du niveau 0 (10 m au-dessus du sol du −1).
+        o.ciel = [];
+        for (let x = -5.5; x <= 7; x += 1.25) {
+          for (let z = -1.75; z <= 5; z += 1.25) {
+            if (Math.abs(x + 3) < 1.2 && Math.abs(z) < 1.2) continue;
+            if (x > 2.6 && z > 5) continue;
+            const r = D.rayon(x, z, 0.1, [0, 1, 0]);
+            if (r && r.y < 9.9) o.ciel.push({ x: x, z: z, y: r.y, mat: r.mat });
+          }
+        }
+        // Roche pleine du sol du −1 au plafond du niveau 0 : à cheval (face à x = 7,3), centré dehors (face à
+        // z = 5,5), dans le trou ; le pilier hors du contour n'existe pas au −1.
+        const hs = [0.5, 1.5, 4, 8, 9.8];
+        o.cheval = hs.map(function (y) { return D.rayon(5, 0, y, [1, 0, 0]); });
+        o.mord = hs.map(function (y) { return D.rayon(4.5, 3, y, [0, 0, 1]); });
+        o.hors = [0.5, 1.5].map(function (y) { return D.rayon(-12, 3, y, [0, 0, 1]); });
+        // Collision au −1 : on bute contre le pilier à cheval, dedans comme sur sa partie hors du contour (place
+        // posée : à l'ouverture, le mixte ramène dans le tube du −1).
+        K.placer(D.P(5, 0).x, D.P(5, 0).y, 90);
+        await D.pause(100);
+        o.bute = await D.marcher(0.25, 20);
+        o.buteA = D.lire();
+        K.placer(D.P(11.5, 0.5).x, D.P(11.5, 0.5).y, 270);
+        await D.pause(100);
+        o.buteDehors = await D.marcher(0.25, 20);
+        o.buteDehorsA = D.lire();
+        K.placer(D.P(4, -3).x, D.P(4, -3).y, 250);
+        await D.pause(900);
+        return o;
+      }, rendu);
+      const t = "trou large en " + rendu + " : ";
+      const face = function (l, dist) { return l.every(function (r) { return r && proche(r.dist, dist, 0.06); }); };
+      verifier(t3.masse && t3.masse.tout === true && t3.pans.borgnes === 0 && t3.pans.marches === 0 &&
+        t3.pans.percees > 0 && t3.ciel.length === 0,
+        t + "tout le contour perce (aucune case borgne ni marche) ; vu du −1, rien sous le plafond du niveau 0 dans " +
+        "le trou (aucune dalle suspendue)", [t3.masse, t3.pans, t3.ciel.slice(0, 4)]);
+      verifier(face(t3.cheval, 2.3) && face(t3.mord, 2.5) && face(t3.hautCheval, 2.3) &&
+        t3.hors.every(function (r) { return !r || r.dist > 5; }),
+        t + "pilier du niveau 0 à cheval sur le bord, et pilier centré dehors qui mord dans le trou : roche pleine du " +
+        "sol du −1 au plafond du niveau 0 (aucun pilier suspendu) ; le pilier hors du contour ne descend pas",
+        [t3.cheval, t3.mord, t3.hautCheval, t3.hors]);
+      verifier(t3.bute.refus > 0 && t3.buteA.x < 7.3 && t3.buteA.x > 6 && t3.buteDehors.refus > 0 &&
+        t3.buteDehorsA.x > 9.3 && t3.buteDehorsA.x < 10.6,
+        t + "au −1, le pilier à cheval arrête le pas des deux côtés (dans le trou et hors du contour)",
+        [t3.bute, t3.buteA, t3.buteDehors, t3.buteDehorsA]);
       if (rendu === "mixte") await capture(page, "t3-trou-mixte-vu-du-dessous");
     }
+
+    // ── D bis. Niveau du dessous relevé en STRUCTURES SEULES (aucun tracé au −1) : piliers et front en session,
+    // puis embarqués dans un calque du plan. Fiche « Rejoint », pas de C13 borgne, le trou perce dans les trois
+    // rendus, piliers pleins ; contour au-dessus du vide entre les piliers : relevé aussi ; loin de tout : borgne. ──
+    for (const source of ["session", "calque"]) {
+      if (source === "calque") {
+        calque = { points: [], structures: await page.evaluate(function () { return window.__db.piliersBas(); }) };
+        await page.evaluate(async function () {
+          const D = window.__db;
+          if (window.KtaVue3D.etat().ouvert !== false) await window.KtaVue3D.fermer();
+          window.getAllEmbeddedStructures = window.__dbStructuresCalque;
+          window.__dbCalque = L.layerGroup().addTo(window.map);
+          window.ajouterPointsDepuisJSON("/__checkup/calque-debouche.json", window.__dbCalque);
+          for (let i = 0; i < 40 && window.getAllEmbeddedStructures().length < 4; i++) await D.pause(100);
+        });
+      }
+      const u0 = await page.evaluate(async function (a) {
+        const D = window.__db, M = window.KtaMasseSol, K = window.KtaVue3D, o = {};
+        if (K.etat().ouvert !== false) await K.fermer();
+        const st = a.source === "session" ? D.piliersBas() : [];
+        const semer = function (points) {
+          D.semer({ debouche: true, rampes: undefined, points: points }, { dessous: [], structures: st });
+        };
+        // Loin de toute structure du −1 (plus de 10 m) : rien de relevé ; au-dessus du vide entre les piliers ;
+        // puis au-dessus de plusieurs piliers.
+        semer(D.rect(-6, 30, 8, 34));
+        o.loin = { releve: M.releveDessous(D.zone()), c13: D.constats("C13").map(function (k) { return k.motif; }) };
+        semer(D.rect(0, -2, 3, 2));
+        o.entre = { releve: M.releveDessous(D.zone()), c13: D.constats("C13").map(function (k) { return k.motif; }) };
+        semer(D.rect(-6, -6, 8, 6));
+        o.embarquees = window.getAllEmbeddedStructures().length; o.session = window.getStructures().length;
+        o.traces = window.getRoads().filter(function (r) { return r.level === -1; }).length;
+        o.pieces = window.KtaGalerie.modele(-1).pieces.length;
+        o.releve = M.releveDessous(D.zone());
+        o.c13 = D.constats("C13").map(function (k) { return k.motif; });
+        D.cadrer();
+        await D.pause(400);
+        return o;
+      }, { source: source });
+      const s = "−1 en structures seules (" + source + ") : ";
+      verifier(u0.traces === 0 && u0.pieces === 0 && (source === "session" ? u0.session === 4 && u0.embarquees === 0
+        : u0.embarquees === 4 && u0.session === 0),
+        s + "aucun tracé au −1 (modèle de galerie vide), 4 structures " +
+        (source === "session" ? "en session" : "embarquées dans un calque du plan"), u0);
+      verifier(u0.releve === true && u0.c13.join() === "sansRaccord" && u0.entre.releve === true &&
+        u0.entre.c13.join() === "sansRaccord" && u0.loin.releve === false && u0.loin.c13.join() === "borgne",
+        s + "dessous relevé sous le contour (piliers dessous, ou vide entre eux) : pas de C13 borgne, seulement le " +
+        "raccord de l'itinéraire ; contour loin de tout : puits borgne", u0);
+      verifier(await ouvrirFiche(page, "zn_db"), s + "fiche du débouché ouverte");
+      await page.waitForTimeout(400);
+      const u1 = await page.evaluate(function () {
+        const racine = document.querySelector(".leaflet-popup-content");
+        const r = { etats: Array.from(racine.querySelectorAll(".kta-note-popup-debouche-etat")).map(function (e) {
+          return { t: e.textContent, borgne: e.getAttribute("data-kta-borgne") === "1" };
+        }), metres: racine.querySelector(".kta-note-popup-comble-metres").textContent };
+        window.map.closePopup();
+        return r;
+      });
+      verifier(u1.etats.length >= 1 && !u1.etats[0].borgne && /rejoint/i.test(u1.etats[0].t) &&
+        !u1.etats.some(function (e) { return /borgne/.test(e.t); }),
+        s + "fiche « Rejoint le niveau −1 », sans avertissement de puits borgne", u1);
+      if (source === "session") await capture(page, "u1-fiche-structures-seules");
+      for (const rendu of ["structures", "mixte", "galerie"]) {
+        const u2 = await page.evaluate(async function (rendu) {
+          const D = window.__db, K = window.KtaVue3D, o = {};
+          await D.ouvrir3d(rendu, -9, 0, 90);
+          const e = K.etat();
+          o.masse = e.debouches.masses[0]; o.pans = e.debouches.pans;
+          await D.marcher(0.25, 16);
+          await D.pause(1200);
+          o.tombe = D.lire();
+          // Vers l'est : le pilier du −1 (face à x = −3,8) arrête le pas ; il monte jusqu'au plafond du niveau 0.
+          o.est = await D.marcher(0.25, 24);
+          o.estA = D.lire();
+          o.pilier = [1, 4, 8, 9.8].map(function (y) { return D.rayon(-4.5, 0, y, [1, 0, 0]); });
+          // Entre les piliers : marche libre (3 m vers le sud, puis 3 m vers l'est).
+          K.placer(D.P(1, -3).x, D.P(1, -3).y, 180);
+          await D.pause(100);
+          o.sud = await D.marcher(0.25, 12);
+          K.tourner(-90);
+          o.libre = await D.marcher(0.25, 12);
+          o.libreA = D.lire();
+          K.placer(D.P(-5, -4).x, D.P(-5, -4).y, 110);
+          await D.pause(900);
+          return o;
+        }, rendu);
+        const t = s + rendu + " : ";
+        verifier(u2.masse && u2.masse.aucun === false && u2.masse.tout === true && u2.pans.borgnes === 0 &&
+          u2.pans.percees > 0,
+          t + "le trou perce sur tout le contour (aucune case borgne)", [u2.masse, u2.pans]);
+        verifier(u2.tombe.chutes === 1 && u2.tombe.n === -1 && u2.tombe.sol === 0 && proche(u2.tombe.cam, 1.6),
+          t + "on tombe jusqu'au sol du −1 (scène passée au −1)", u2.tombe);
+        if (rendu === "galerie") {
+          verifier(u2.est.refus === 0 && u2.sud.refus === 0 && u2.libre.refus === 0,
+            t + "aucune structure dans ce rendu : marche libre au −1 (jamais enfermé)", [u2.est, u2.estA, u2.libreA]);
+        } else {
+          verifier(u2.est.refus > 0 && u2.estA.x < -3.8 && u2.estA.x > -5 && u2.estA.n === -1 &&
+            u2.pilier.every(function (r) { return r && proche(r.dist, 0.7, 0.06); }),
+            t + "le pilier du −1 sous le trou reste plein : il arrête le pas et monte jusqu'au plafond du niveau 0",
+            [u2.est, u2.estA, u2.pilier]);
+          verifier(u2.sud.refus === 0 && u2.libre.refus === 0 && u2.libreA.n === -1 && u2.libreA.sol === 0,
+            t + "entre les piliers, marche libre au −1 (jamais enfermé)", [u2.sud, u2.libre, u2.libreA]);
+        }
+        if (rendu === "mixte") await capture(page, "u2-structures-seules-" + source + "-vu-du-dessous");
+      }
+      // Contour loin de tout : puits borgne dans les trois rendus (aucune case percée).
+      const u3 = await page.evaluate(async function (a) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        const st = a.source === "session" ? D.piliersBas() : [];
+        for (const rendu of ["structures", "mixte", "galerie"]) {
+          if (K.etat().ouvert !== false) await K.fermer();
+          D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, 30, 8, 34) }, { dessous: [], structures: st });
+          await D.ouvrir3d(rendu, -9, 32, 90);
+          const e = K.etat();
+          o[rendu] = { aucun: e.debouches.masses[0] && e.debouches.masses[0].aucun, percees: e.debouches.pans.percees,
+            borgnes: e.debouches.pans.borgnes };
+        }
+        await K.fermer();
+        return o;
+      }, { source: source });
+      verifier(["structures", "mixte", "galerie"].every(function (r) {
+        return u3[r].aucun === true && u3[r].percees === 0 && u3[r].borgnes > 0;
+      }), s + "contour loin de tout relevé du −1 : puits borgne dans les trois rendus", u3);
+      if (source === "calque") {
+        await page.evaluate(function () {
+          window.map.removeLayer(window.__dbCalque);
+          window._ktaDataStructurePolygons = [];
+          window.getAllEmbeddedStructures = function () { return []; };
+        });
+      }
+    }
+
+    // ── D ter. Remonter d'un trou sans pente : invite au bord (boîte 🪜), sans tracé ni POI ──
+    for (const rendu of ["structures", "mixte", "galerie"]) {
+      const r0 = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        if (K.etat().ouvert !== false) await K.fermer();
+        // Un pilier du niveau 0 juste hors du bord ouest, en face de la chute : la place d'arrivée l'évite.
+        D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -6, 8, 6) }, { dessous: [],
+          structures: D.piliersBas().concat([{ uid: "st_db_bord", type: "pilier-1", level: 0,
+            points: D.rect(-7.6, 1.6, -6.2, 3) }]) });
+        await D.ouvrir3d(rendu, -9, 0, 90);
+        o.haut = K.etat().passage;
+        await D.marcher(0.25, 16);
+        await D.pause(1500);
+        o.tombe = D.lire();
+        const lireBoite = function () {
+          const p = K.etat().passage;
+          return { visible: p.visible, haut: p.haut, bord: p.bord,
+            textes: Array.prototype.map.call(document.querySelectorAll("#kta-vue3d .kta-v3d-niveaux button"),
+              function (b) { return b.textContent + " | " + b.title; }) };
+        };
+        o.auBord = lireBoite();
+        // Loin de tout bord (plus de 2 m) : rien.
+        K.placer(D.P(2, -2).x, D.P(2, -2).y, 90);
+        await D.pause(300);
+        o.loin = lireBoite();
+        // Bord ouest, en face du pilier du niveau 0 : l'invite revient ; toucher.
+        K.placer(D.P(-5.5, 2.3).x, D.P(-5.5, 2.3).y, 270);
+        await D.pause(300);
+        o.pres = lireBoite();
+        const b = document.querySelector("#kta-vue3d .kta-v3d-niveaux button");
+        if (b) b.click();
+        await D.pause(3500);
+        o.remonte = D.lire();
+        o.apres = K.etat().passage;
+        o.marche = await D.marcher(0.25, 8);
+        o.fin = D.lire();
+        return o;
+      }, rendu);
+      const t = "remonter en " + rendu + " : ";
+      verifier(!r0.haut.visible && r0.tombe.n === -1 && r0.tombe.sol === 0 && r0.auBord.visible &&
+        r0.auBord.haut === 0 && r0.auBord.bord && r0.auBord.textes.length === 1 && /remonter/i.test(r0.auBord.textes[0]),
+        t + "au fond du trou, près du bord : la boîte des passages propose de remonter au niveau 0", [r0.tombe, r0.auBord]);
+      verifier(!r0.loin.visible && r0.pres.visible && r0.pres.bord,
+        t + "loin de tout bord, aucune invite ; elle revient près d'un autre bord", [r0.loin, r0.pres]);
+      const dansPilier = r0.remonte.x > -7.6 - 0.2 && r0.remonte.x < -6.2 + 0.2 && r0.remonte.z > 1.6 - 0.2 &&
+        r0.remonte.z < 3 + 0.2;
+      const dansTrou = r0.remonte.x > -6 && r0.remonte.x < 8 && r0.remonte.z > -6 && r0.remonte.z < 6;
+      verifier(r0.remonte.n === 0 && r0.remonte.sol === 0 && proche(r0.remonte.cam, 1.6) && !dansTrou &&
+        (rendu === "galerie" || !dansPilier) && !r0.apres.visible,
+        t + "toucher : sur le sol du niveau 0, hors du contour" + (rendu === "galerie" ? "" : " et hors du pilier") +
+        ", scène passée au niveau 0, invite retirée", [r0.remonte, r0.apres]);
+      verifier(r0.marche.refus === 0 && r0.fin.n === 0 && r0.fin.sol === 0,
+        t + "libre de marcher au niveau 0 (2 m sans refus)", [r0.marche, r0.fin]);
+    }
+
+    // ── D quater. POI de passage posé dans le contour : la zone est son raccord ──
+    const q0 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, J = window.KtaPoiJonction, K = window.KtaVue3D, o = {};
+      if (K.etat().ouvert !== false) await K.fermer();
+      const poser = function (tag, traces) {
+        D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -6, 8, 6) },
+          { dessous: traces ? undefined : [], structures: D.piliersBas() });
+        const p = D.P(-4.5, 3);
+        window.setEditorPoints([{ id: "pj_db", nom: "Puits du trou", x: p.x, y: p.y, tags: [tag], level: -1 }]);
+        if (window.RoadGraph && window.RoadGraph.invalidate) window.RoadGraph.invalidate();
+        return window.getEditorPoints()[0];
+      };
+      const lire = function (p) {
+        const r = M.raccordDebouche(D.zone());
+        return { niveaux: J.niveaux(p), jonction: J.estJonction(p), champ: p.niveaux === undefined,
+          raccord: !!r && r === M.poiRaccord(D.zone()) && r.id === "pj_db",
+          c13: D.constats("C13").map(function (k) { return k.motif; }),
+          c2: D.constats("C2").map(function (k) { return k.motif + ":" + k.niveaux; }),
+          acc: J.accrochesItineraire(p).map(function (a) { return a.level; }), valides: J.accroches(p).length };
+      };
+      // Puits d'aération : jamais un raccord. Puits à échelons, −1 sans aucun tracé : raccord, sans itinéraire.
+      o.aeration = lire(poser("pa", false));
+      o.sansTrace = lire(poser("jpe", false));
+      o.itiSansTrace = await D.itineraire();
+      // Galeries tracées aux deux niveaux : l'itinéraire passe par le POI.
+      o.avecTraces = lire(poser("jpe", true));
+      o.iti = await D.itineraire();
+      window.setEditorPoints([]);
+      if (window.RoadGraph && window.RoadGraph.invalidate) window.RoadGraph.invalidate();
+      o.itiSansPoi = await D.itineraire();
+      poser("jpe", false);
+      D.cadrer();
+      await D.pause(400);
+      return o;
+    });
+    verifier(q0.aeration.niveaux.join() === "-1" && !q0.aeration.raccord && q0.aeration.c13.join() === "sansRaccord",
+      "puits d'aération dans le contour : jamais un raccord (un seul niveau, C13 « sans raccord »)", q0.aeration);
+    verifier(q0.sansTrace.niveaux.join() === "-1,0" && q0.sansTrace.jonction && q0.sansTrace.champ &&
+      q0.sansTrace.raccord && q0.sansTrace.c13.length === 0 && q0.sansTrace.c2.length === 0 &&
+      q0.sansTrace.valides === 0 && q0.sansTrace.acc.join() === "0" &&
+      (q0.itiSansTrace.ok === false || q0.itiSansTrace.niveaux.indexOf(-1) < 0),
+      "puits à échelons dans le contour, −1 sans tracé : relié d'office aux deux niveaux (aucun champ écrit), " +
+      "raccord du débouché, ni C13 ni C2 ; aucun itinéraire au −1 sans galerie tracée", [q0.sansTrace, q0.itiSansTrace]);
+    verifier(q0.avecTraces.acc.join() === "0,-1" && q0.iti.ok && q0.iti.niveaux.join() === "0,-1" &&
+      q0.itiSansPoi.ok === false,
+      "galeries tracées aux deux niveaux : l'itinéraire passe du niveau 0 au −1 par le POI ; sans lui, non",
+      [q0.avecTraces, q0.iti, q0.itiSansPoi]);
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du débouché raccordé par un POI ouverte");
+    await page.waitForTimeout(400);
+    const q1 = await page.evaluate(function () {
+      const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche");
+      const r = { etats: Array.from(bloc.querySelectorAll(".kta-note-popup-debouche-etat")).map(function (e) {
+        return { t: e.textContent, alerte: e.classList.contains("kta-note-popup-debouche-alerte") };
+      }), bouton: !!bloc.querySelector(".kta-note-popup-debouche-proposer") };
+      window.map.closePopup();
+      return r;
+    });
+    verifier(q1.etats.length === 2 && !q1.etats[1].alerte && /passage/.test(q1.etats[1].t) &&
+      /échelle/.test(q1.etats[1].t) && !q1.bouton,
+      "fiche : « le passage posé dans ce contour (échelle) relie les deux niveaux », sans bouton de raccord", q1);
+    for (const rendu of ["structures", "mixte", "galerie"]) {
+      const q2 = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        // En haut, au bord du trou en face du POI (dans le tube du niveau 0 en rendu galerie) : 🪜 ▼ ; il pose au
+        // POI, au fond.
+        const zz = rendu === "galerie" ? 0.5 : 3;
+        await D.ouvrir3d(rendu, -7.2, zz, 90);
+        K.placer(D.P(-7.2, zz).x, D.P(-7.2, zz).y, 90);
+        await D.pause(300);
+        o.haut = K.etat().passage;
+        o.lance = K.changerNiveau("bas");
+        await D.pause(3500);
+        o.fond = D.lire();
+        o.bas = K.etat().passage;
+        o.texte = Array.prototype.map.call(document.querySelectorAll("#kta-vue3d .kta-v3d-niveaux button"),
+          function (b) { return b.textContent; }).join(" / ");
+        o.relance = K.changerNiveau("haut");
+        await D.pause(3500);
+        o.retour = D.lire();
+        o.marche = await D.marcher(0.25, 4);
+        await K.fermer();
+        return o;
+      }, rendu);
+      const t = "POI de passage dans le trou, " + rendu + " : ";
+      verifier(q2.haut.visible && q2.haut.bas === -1 && q2.lance && q2.fond.n === -1 && q2.fond.sol === 0 &&
+        Math.hypot(q2.fond.x + 4.5, q2.fond.z - 3) < 1,
+        t + "du bord du trou, le 🪜 descend au POI, sur le sol du −1", [q2.haut, q2.fond]);
+      verifier(q2.bas.visible && q2.bas.haut === 0 && !q2.bas.bord && /échelle/.test(q2.texte) && q2.relance &&
+        q2.retour.n === 0 && q2.retour.sol === 0 && q2.retour.x < -6 && q2.marche.refus === 0,
+        t + "au fond, le 🪜 remonte par lui : sur le sol du niveau 0, hors du contour, libre de marcher",
+        [q2.bas, q2.texte, q2.retour, q2.marche]);
+    }
+    await page.evaluate(function () { window.setEditorPoints([]); });
 
     // ── E. Plancher : la table des niveaux des réglages du plan ──
     const e0 = await page.evaluate(async function () {

@@ -96,6 +96,9 @@
 (raccords validés, un par galerie où le passage débouche). Absents = le seul `level`. Gardés par la session, le
 Générateur (calques), le Tableur (`niveaux` éditable, `accroches` en lecture), l'export anonymisé ; KMZ / GPX /
 GeoJSON : `niveaux` seulement (les raccords sont des pixels du plan). Voir `multilevel-pathfinding.md` §26.11.
+Sans ces champs, un `jes` / `jpe` / `jps` posé dans le contour d'un sol abaissé qui débouche relie d'office les deux
+niveaux de ce débouché (règle lue, rien n'est écrit dans le point : `multilevel-pathfinding.md` § Sol abaissé qui
+débouche).
 
 → **Point précis** (`js/poiPrecis.js`, tout POI sauf un passage entre niveaux) : `"precis": { "x": 4851, "y": 2004 }`
 = le vrai lieu (le mur d'une plaque…), en px du plan, au niveau du POI ; `x`, `y` du POI restent la place de

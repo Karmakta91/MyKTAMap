@@ -1522,7 +1522,8 @@
     const moyen = PJ.moyen(tag);
     if (!moyen || (moyen === "corde" && !(ctx && ctx.corde))) return null;
     const niveaux = PJ.niveaux(p);
-    const acc = PJ.accroches(p);
+    // Raccords de l'itinéraire : validés, ou donnés par le débouché que le POI raccorde (poiJonction.js).
+    const acc = typeof PJ.accrochesItineraire === "function" ? PJ.accrochesItineraire(p) : PJ.accroches(p);
     if (niveaux.length < 2 || !acc.length) return null;
     return { tag: tag, moyen: moyen, niveaux: niveaux, acc: acc };
   }
