@@ -30,6 +30,11 @@
   // deçà, c'est un toucher) ; `veilleMs` : cadence de la veille (urgence, fenêtre par-dessus) et du bandeau.
   const CARTE = { largeurM: 40, capM: 3, suivrePx: 2, tapePx: 8, veilleMs: 250 };
 
+  // Flèche dorée de la mini-carte de la vue 3D (vue3d.js > _peindreMiniCarte), même tracé : le marqueur dit le sens
+  // de la marche. 🩸 La rotation se pose sur le <svg> ENFANT, jamais sur l'icône que Leaflet place en `transform`.
+  const FLECHE = '<svg class="kta-survol-fleche" viewBox="-12 -12 24 24" aria-hidden="true">' +
+    '<path d="M0 -10 L7 7.5 L0 3.5 L-7 7.5 Z"/></svg>';
+
   let _sv = null;        // survol en cours
   let _fois = 1;         // vitesse gardée d'un survol à l'autre
   let _fin = null;       // dernier arrêt : { raison, sM, totalM, ms, etapes }
@@ -147,6 +152,9 @@
     }
     const d = S.devant(sv, sv.sc, CARTE.capM);
     if (d) sv.cap = d.cap;
+    const svg = sv.marqueur.getElement() && sv.marqueur.getElement().querySelector(".kta-survol-fleche");
+    // Cap du plan (0 = haut) : la carte est dessinée plan en haut ; en plan orienté, le pane la tourne avec elle.
+    if (svg && sv.cap !== null) svg.style.transform = "rotate(" + sv.cap.toFixed(1) + "deg)";
     // Cap inconnu (trajet plus court que le regard) : NaN tient la vue sans la tourner ; null y mettrait fin.
     sv.tourne = !!(window.MapBearing && typeof window.MapBearing.survol === "function" &&
       window.MapBearing.survol(sv.cap === null ? Number.NaN : sv.cap));
@@ -272,7 +280,8 @@
       s: s0, depart: s0, fois: _fois, pause: false, raisonPause: null, v: 0, etape: null, danger: null, cap: null, tourne: false,
       doigts: new Map(), pince: false, niveaux: [], t: 0, veilleT: 0, t0: performance.now(), pos: null });
     sv.marqueur = window.L.marker(_latlng(window.ItiGuidage.pointA(sv.guide, s0)), {
-      icon: window.L.divIcon({ className: "kta-survol-marqueur", iconSize: [26, 26], iconAnchor: [13, 13] }),
+      icon: window.L.divIcon({ className: "kta-survol-marqueur", html: FLECHE, iconSize: [30, 30],
+        iconAnchor: [15, 15] }),
       interactive: false, keyboard: false, zIndexOffset: 10000
     }).addTo(carte);
     // Zoom rapproché, une fois : ensuite il appartient à l'utilisateur.

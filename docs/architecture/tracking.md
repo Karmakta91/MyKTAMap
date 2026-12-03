@@ -1409,7 +1409,7 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
   (`dynamicAide`, `survol2d.sansEchelle`) et en toast au toucher ; `raison()` rend la clé du motif, `disponible()` =
   proposée et sans raison. Survol en cours : la tuile est active et l'arrête. Refusé (toast `survol2d.outil`) si un outil à clic sur la carte est
   armé (`_modeClicCarteActif`) — le niveau qui suit le marqueur fermerait le dessin en cours.
-- **Marqueur** : `L.marker` non interactif (`.kta-survol-marqueur`, rond doré), posé à l'abscisse `s` par
+- **Marqueur** : `L.marker` non interactif (`.kta-survol-marqueur`, la flèche dorée de la mini-carte 3D tournée vers la marche, sur son `<svg>` enfant), posé à l'abscisse `s` par
   `ItiGuidage.pointA`. **Départ** (décision produit, comme en 3D) : de la place du tracker si elle veut dire
   quelque chose (suivi en cours ou position confirmée, `_placeTracker`) et qu'elle est sur le trajet à son niveau,
   hors des 2 m des bouts (`ItiGuidage.apercu` → `ItiSurvol.depart`, mêmes règles de passage) ; sinon du début de
