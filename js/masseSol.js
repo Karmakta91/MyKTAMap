@@ -17,7 +17,10 @@
 //   rampesValides(zone) → indices des bords bas (`zone.rampes` = [{ bord, fin? }], un bord au plus une fois) ;
 //   suivreBords(zone, op, i, n) → les rampes suivent leur segment quand le contour change d'indices ;
 //   rampes(zone, sc) → [{ bord, ax, az, bx, bz, nx, nz, L, fin }] (m) ;
-//   chevrons(zone, sc) → [[{ x, y }…]] (px du plan) : chevrons de pente et marque de fin.
+//   chevrons(zone, sc) → [[{ x, y }…]] (px du plan) : chevrons de pente et marque de fin ;
+//   debouche(zone) → { niveau, dessous, profondeur } | null : sol abaissé qui débouche (contrat plus bas), aussi
+//   window.ktaDeboucheZone ; niveauDessous(n) ; raccordDebouche(zone) → tracé jonction qui le relie | null ;
+//   proposerRaccord(zone) → tracé jonction proposé ; marquesDebouche(zone, sc) → flèche ↓ et ancre de l'étiquette.
 // ⚠️ contrat (décision produit, révision du 15/11/2026, docs/ETUDE_REMBLAIS.md) : SANS rampe, la masse est à pleine
 // hauteur du cran partout (sol = H dans tout le contour), ses bords sont des FRONTS verticaux (vue3d.js >
 // _masseBloque : monter bloqué, descendre = chute). Une RAMPE monte linéairement de son bord bas (0) jusqu'à sa fin
@@ -211,14 +214,180 @@
     return { ring: ring, H: H, ouverts: [], fermes: 0, rampes: rampes(zone, sc) };
   }
 
+  // ── Sol abaissé qui débouche sur le niveau du dessous ──────────────────────────────────────────────────────────
+  // ⚠️ contrat (décision produit) : `debouche: true` sur une zone `masse-sol` de part NÉGATIVE, posée sur UN niveau
+  // d'un plan multi-niveau : son sol descend jusqu'au sol du niveau du dessous (le plus grand numéro de niveau du plan
+  // sous le sien) et le plafond de celui-ci s'ouvre sur son contour. Profondeur = dénivelé des deux sols
+  // (galerieEmprise.js > denivele : sols saisis, sinon hauteur du niveau du dessous + plancher réglé), à la place de
+  // la part × hauteur. Champ absent, part positive, zone sur plusieurs niveaux, plan à un niveau, aucun niveau dessous
+  // ou dénivelé nul : null, la zone reste un sol abaissé ordinaire (aucun plan existant ne change). Personne ne relit
+  // `debouche` en direct : carte, fiche, exports, vue 3D, Vérifier le plan passent par ici.
+  // L'itinéraire ne change de niveau que par un tracé jonction (raccordDebouche) : sans lui, pas de passage.
+  function _niveauxDuPlan() {
+    const c = window.APP_CONFIG || {};
+    return c.multiLevel === true && Array.isArray(c.availableLevels) ? c.availableLevels.filter(Number.isInteger) : [];
+  }
+
+  function niveauDessous(n) {
+    let best = null;
+    _niveauxDuPlan().forEach(function (v) { if (v < n && (best === null || v > best)) best = v; });
+    return best;
+  }
+
+  function debouche(zone) {
+    if (!zone || zone.type !== "masse-sol" || zone.debouche !== true) return null;
+    if (typeof window.ktaCombleZone !== "function" || !(window.ktaCombleZone(zone) < 0)) return null;
+    const nv = typeof window.ktaNiveauxObjet === "function" ? window.ktaNiveauxObjet(zone)
+      : [Number.isInteger(zone.level) ? zone.level : 0];
+    if (nv.length !== 1) return null;
+    const dessous = niveauDessous(nv[0]), G = window.KtaGalerie;
+    if (dessous === null) return null;
+    const d = G && typeof G.denivele === "function" ? G.denivele(dessous, nv[0]) : null;
+    if (d !== null && !(d > 0.05)) return null;
+    return { niveau: nv[0], dessous: dessous, profondeur: d };
+  }
+
+  function _dansPx(pts, x, y) {
+    let r = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const p = pts[i], q = pts[j];
+      if ((p.y > y) !== (q.y > y) && x < (q.x - p.x) * (y - p.y) / (q.y - p.y) + p.x) r = !r;
+    }
+    return r;
+  }
+  function _croise(a, b, c, d) {
+    const o = function (p, q, r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); };
+    const o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
+    return ((o1 > 0) !== (o2 > 0)) && ((o3 > 0) !== (o4 > 0));
+  }
+  function _traces() {
+    const lire = function (f) { try { return (typeof f === "function" ? f() : []) || []; } catch (e) { return []; } };
+    return lire(window.getRoads).concat(lire(window.getAllEmbeddedRoads));
+  }
+
+  // Tracé `r` raccord du débouché `d` de `zone` : tracé jonction entre ses deux niveaux dont un sommet est dans le
+  // contour ou dont un segment le coupe.
+  function estRaccord(r, zone, d) {
+    if (!r || r.type !== "jonction" || r._preview || !d) return false;
+    if (!Array.isArray(r.points) || r.points.length < 2) return false;
+    const a = r.fromLevel, b = r.toLevel;
+    if (!((a === d.niveau && b === d.dessous) || (a === d.dessous && b === d.niveau))) return false;
+    const P = zone.points || [];
+    if (P.length < 3) return false;
+    for (let i = 0; i < r.points.length; i++) {
+      const q = r.points[i];
+      if (q && _dansPx(P, q.x, q.y)) return true;
+      if (i + 1 < r.points.length) {
+        for (let j = 0; j < P.length; j++) {
+          if (_croise(q, r.points[i + 1], P[j], P[(j + 1) % P.length])) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Raccord d'un sol abaissé qui débouche (session et calques), ou null. `traces` (facultatif) : la liste à lire.
+  function raccordDebouche(zone, traces) {
+    const d = debouche(zone);
+    if (!d) return null;
+    const l = traces || _traces();
+    for (let i = 0; i < l.length; i++) if (estRaccord(l[i], zone, d)) return l[i];
+    return null;
+  }
+
+  // Débouché dont le tracé jonction `r` est le raccord, parmi `zones` (session et calques par défaut) → { zone, d }.
+  function deboucheDuTrace(r, zones) {
+    if (!r || r.type !== "jonction") return null;
+    const lire = function (f) { try { return (typeof f === "function" ? f() : []) || []; } catch (e) { return []; } };
+    const l = zones || lire(window.getZones).concat(lire(window.getAllEmbeddedZones));
+    for (let i = 0; i < l.length; i++) {
+      const d = debouche(l[i]);
+      if (d && estRaccord(r, l[i], d)) return { zone: l[i], d: d };
+    }
+    return null;
+  }
+
+  // Haut et bas d'un débouché, en px du plan : avec une pente, le milieu de son bord bas (au sol du niveau) et le bout
+  // de sa descente ; sans pente, le centre du contour pour les deux (puits droit).
+  function _hautBas(zone, sc) {
+    const r = rampes(zone, sc)[0];
+    if (r) {
+      const hx = (r.ax + r.bx) / 2, hz = (r.az + r.bz) / 2;
+      return { haut: { x: hx * sc, y: hz * sc }, bas: { x: (hx + r.nx * r.L) * sc, y: (hz + r.nz * r.L) * sc } };
+    }
+    const c = _centre(zone);
+    return c ? { haut: c, bas: c } : null;
+  }
+  function _centre(zone) {
+    const P = (zone && zone.points) || [];
+    if (P.length < 3) return null;
+    let x = 0, y = 0;
+    P.forEach(function (q) { x += q.x / P.length; y += q.y / P.length; });
+    if (_dansPx(P, x, y)) return { x: x, y: y };
+    // Contour concave dont le centre tombe dehors : le milieu de la première corde intérieure trouvée.
+    for (let i = 0; i < P.length; i++) {
+      for (let j = i + 2; j < P.length; j++) {
+        const mx = (P[i].x + P[j].x) / 2, my = (P[i].y + P[j].y) / 2;
+        if (_dansPx(P, mx, my)) return { x: mx, y: my };
+      }
+    }
+    return { x: x, y: y };
+  }
+
+  // Tracé jonction PROPOSÉ pour un débouché (jamais écrit ici : la fiche le montre, l'utilisateur valide) : de la
+  // galerie du niveau la plus proche du haut (rayon des raccords de POI, poiJonction.js > proposerRaccords) au haut,
+  // au bas, puis à la galerie du niveau du dessous la plus proche du bas. → { fromLevel, toLevel, points, manque:
+  // [niveaux sans galerie à portée], rayon } | null (pas un débouché).
+  function proposerRaccord(zone) {
+    const d = debouche(zone), sc = Number((window.APP_CONFIG || {}).scale);
+    if (!d) return null;
+    const hb = _hautBas(zone, sc > 0 ? sc : 1), J = window.KtaPoiJonction;
+    if (!hb || !J || typeof J.proposerRaccords !== "function") return null;
+    const pres = function (p, n) {
+      const r = J.proposerRaccords(p.x, p.y, [n]);
+      return { g: (r.parNiveau[String(n)] || [])[0] || null, rayon: r.rayon };
+    };
+    const h = pres(hb.haut, d.niveau), b = pres(hb.bas, d.dessous), pts = [], manque = [];
+    const pousser = function (q) {
+      const der = pts[pts.length - 1];
+      if (q && !(der && Math.hypot(der.x - q.x, der.y - q.y) < 0.5)) pts.push({ x: q.x, y: q.y });
+    };
+    if (h.g) pousser(h.g); else manque.push(d.niveau);
+    pousser(hb.haut); pousser(hb.bas);
+    if (b.g) pousser(b.g); else manque.push(d.dessous);
+    return { fromLevel: d.niveau, toLevel: d.dessous, points: pts, manque: manque, rayon: h.rayon };
+  }
+
+  // Marques de carte d'un débouché (px du plan) : flèche ↓ en polylignes (hampe et pointe, haute de la moitié du plus
+  // petit côté de la zone, entre 1,5 et 5 m ; 12 px par mètre sans échelle) et ancre de l'étiquette du niveau atteint,
+  // juste à droite. → { fleche, ancre, taille } | null.
+  function marquesDebouche(zone, sc) {
+    const c = _centre(zone);
+    if (!c || !debouche(zone)) return null;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    zone.points.forEach(function (q) {
+      x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+    });
+    const e = sc > 0 ? sc : 12;
+    const t = Math.max(1.5 * e, Math.min(5 * e, Math.min(x1 - x0, y1 - y0) * 0.5)), a = t * 0.35;
+    return {
+      fleche: [
+        [{ x: c.x, y: c.y - t / 2 }, { x: c.x, y: c.y + t / 2 }],
+        [{ x: c.x - a, y: c.y + t / 2 - a }, { x: c.x, y: c.y + t / 2 }, { x: c.x + a, y: c.y + t / 2 - a }]
+      ],
+      ancre: { x: c.x + a + t * 0.15, y: c.y }, taille: t
+    };
+  }
+
   // Masse d'une zone de la carte (fiche, itinéraire) : hauteur du niveau (styleResolver.js > ktaMetresComble) →
-  // { m, h (hauteur du niveau, m), sc } | null.
+  // { m, h (hauteur du niveau, m), sc } | null. Sol abaissé qui débouche : sa profondeur est le dénivelé (debouche).
   function masseCarte(zone) {
     const sc = (window.APP_CONFIG || {}).scale;
     if (!zone || !(sc > 0) || typeof window.ktaMetresComble !== "function") return null;
     const c = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(zone) : 0.5;
     const mc = window.ktaMetresComble(zone, Math.max(-1, Math.min(1, c)));
-    const m = masse(zone, sc, mc.m);
+    const d = debouche(zone);
+    const m = masse(zone, sc, d && d.profondeur > 0 ? -d.profondeur : mc.m);
     return m ? { m: m, h: mc.h, sc: sc } : null;
   }
 
@@ -231,5 +400,8 @@
   window.KtaMasseSol = { PENTE: PENTE, PAS: PAS, sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
     masseCarte: masseCarte, atteinteZone: atteinteZone, rampesValides: rampesValides,
     suivreBords: suivreBords, rampes: rampes,
-    chevrons: chevrons };
+    chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,
+    estRaccord: estRaccord, deboucheDuTrace: deboucheDuTrace, proposerRaccord: proposerRaccord,
+    marquesDebouche: marquesDebouche };
+  window.ktaDeboucheZone = debouche;
 })();

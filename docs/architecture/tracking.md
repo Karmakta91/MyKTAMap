@@ -1573,7 +1573,28 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   son contour par le gabarit, comme la bouche d'un puits ; fond, pentes et pans prennent le **sol de pierre du niveau**
   (matériau des sols des galeries sans gabarit, `_matsPente`, coordonnées en m / `SOL.m`, grain HD compris) ; en
   galerie, le fond passe sous les parois jusqu'au contour. ⚠️ contrat : jamais plus bas que le plafond du niveau du
-  dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau).
+  dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau), sauf
+  s'il débouche (ci-dessous).
+  **Sol abaissé qui débouche** (case de la fiche, `masseSol.js > debouche` ; décision produit, contrat dans
+  `vue3d.js` § `DEBOUCHE`) : son fond est le **sol du niveau du dessous** (profondeur D = dénivelé des deux sols,
+  `_deboucheDe`, sans borne). Dessiné par le niveau actif s'il est l'un de ses deux niveaux, sinon par le voisin qui
+  le porte, jamais en double : au niveau de la zone, la masse elle-même (`m.decale` = 0) ; au niveau du dessous, la
+  masse **empruntée** (`_debouchesEmpruntes`, `m.decale` = D : sol de 0 au pied à D en haut, `_solMasseDe`), et le
+  voisin du dessus ne la dessine plus (`_horsDebouchesActifs`). Trous du gabarit (`_masseSol`) : sol du niveau de la
+  zone, plafond et sol du niveau du dessous sur le contour (bits du contexte, `_bitsPlansDe` ; entre deux voisins,
+  rien : même limite que les entremêlés). Bords (`_pansDebouche`, par morceaux) : **roche** du sol jusqu'au plafond
+  du dessous, toujours une paroi ; dans la **tranche** du niveau du dessous, paroi seulement là où il n'a pas de vide
+  dehors (`_videDe` : l'union des vides) ; **flanc** de la pente là où il en a un. Relevé : `etat().debouches`.
+  **Pas** : dans le contour, ni paroi de tube ni règle du vide (le plafond est ouvert) : structures du niveau de la
+  scène et zones qui bouchent seulement (`_bloqueDebouche`) ; on en sort vers un vide du niveau de la scène, jamais
+  dans la roche. On descend et l'on remonte **à pied** par les pentes posées (règles de la masse : ralenti, fronts) ;
+  sans pente, puits droit, on y chute. Passé la mi-profondeur (± `DEBOUCHE.hyst`), la scène passe à l'autre niveau
+  sans fondu, à la même place (`_suivreDebouche`, mode libre à hauteur d'yeux, jamais pendant une chute ; la caméra
+  ne saute pas : les deux scènes dessinent le même creux, décalé du dénivelé). Le tracé jonction qui sert de raccord
+  à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul). **Niveaux entremêlés** (D inférieur à la
+  hauteur du niveau du dessous) : aucune roche, tout le bord suit l'union des vides. 🩸 Limites : la mini-carte et le
+  survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins coupés) ne montre pas l'autre niveau
+  au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois rendus).
   ⚠️ contrat : un pilier, un mur ou un front posé dans un sol abaissé est **une** géométrie qui descend jusqu'au fond
   (`_prismePied` : même nuance, coordonnées de texture calées au monde, ombre de contact au nouveau pied ; niveau actif
   seulement, un voisin montré garde son pied au sol du niveau).
@@ -2880,7 +2901,8 @@ filtres, pente du sol, bandeau à refaire).
   `_niveauxMontres` : vide, il voilait le sol du niveau actif sur du noir — checkup § 57, `KTA_V3D_SEUL=solfiltre`),
   modèle et hauteur du
   voisin, groupe décalé de son **altitude** (`_altitudeVoisin` : `KtaGalerie.denivele`, sols et hauteurs du lot A, repli
-  sans sols d'une hauteur de galerie et 2 m de roche par niveau franchi, comme la galerie inclinée ; jamais du mauvais
+  sans sols d'une hauteur de galerie et du plancher réglé du niveau (2 m par défaut) par niveau franchi, comme la
+  galerie inclinée ; jamais du mauvais
   côté, au pire à la
   même altitude). Mixte et structures : sol et plafond d'un seul tenant au voisin aussi (`_placerVoisins`). Sans
   panneaux de POI (dessinés sans test de profondeur pour rester lisibles, ils se liraient à travers la roche et se

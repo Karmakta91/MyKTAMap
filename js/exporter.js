@@ -1977,6 +1977,47 @@
       ctx.drawImage(img, sc(x) - half, sc(y) - half, size, size);
     }
 
+    // Marques d'un sol abaissé qui débouche, comme sur la carte (zones.js > ktaMarquesDebouche, même géométrie :
+    // masseSol.js > marquesDebouche) : "niveau" = flèche ↓ et niveau atteint ; "dessous" = contour de l'ouverture au
+    // plafond en pointillé, seulement si le niveau du dessous est exporté.
+    function _marquesDebouche(z, s, quoi) {
+      const M = window.KtaMasseSol, d = M && typeof M.debouche === "function" ? M.debouche(z) : null;
+      if (!d || !s || !Array.isArray(z.points) || z.points.length < 3) return;
+      const trait = function (pts, w, couleur, tirets) {
+        ctx.save();
+        ctx.beginPath();
+        pts.forEach(function (q, i) { if (i) ctx.lineTo(sc(q.x), sc(q.y)); else ctx.moveTo(sc(q.x), sc(q.y)); });
+        ctx.strokeStyle = couleur; ctx.lineWidth = w * scale; ctx.lineCap = "round"; ctx.lineJoin = "round";
+        if (tirets) ctx.setLineDash(tirets.map(function (v) { return v * scale; }));
+        ctx.stroke();
+        ctx.restore();
+      };
+      if (quoi === "dessous") {
+        if (!opts.ann.levels || !opts.ann.levels.has(d.dessous)) return;
+        const tour = z.points.concat([z.points[0]]);
+        trait(tour, 5, "rgba(255,255,255,0.7)");
+        trait(tour, 2.5, s.color, [2, 6]);
+        return;
+      }
+      const m = M.marquesDebouche(z, Number(window.APP_CONFIG && window.APP_CONFIG.scale));
+      if (!m) return;
+      // Épaisseur bornée par la taille de la flèche (à l'échelle native, elle ne fait que quelques pixels) ; liserés
+      // clairs d'abord, traits ensuite : le liseré de la pointe ne recouvre pas la hampe.
+      const ep = Math.max(1, Math.min(3.5, m.taille / 6));
+      m.fleche.forEach(function (pts) { trait(pts, ep * 2, "rgba(255,255,255,0.8)"); });
+      m.fleche.forEach(function (pts) { trait(pts, ep, s.color); });
+      const texte = typeof window.ktaFormatNiveau === "function" ? window.ktaFormatNiveau(d.dessous)
+        : String(d.dessous);
+      ctx.save();
+      ctx.font = "700 " + Math.round(13 * scale) + 'px "KTA Emoji", sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 3 * scale; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineJoin = "round";
+      ctx.strokeText(texte, sc(m.ancre.x), sc(m.ancre.y));
+      ctx.fillStyle = s.color;
+      ctx.fillText(texte, sc(m.ancre.x), sc(m.ancre.y));
+      ctx.restore();
+    }
+
     // ── Zones (avant les tracés) ──
     // ⚠️ contrat (décision produit) : la zone jonction (`pente`) part avec les tracés jonction, pas avec les cases
     // de zones : présente si « Tracés » est coché, comme le tracé jonction (qui n'a pas de case à lui).
@@ -1997,6 +2038,9 @@
         .sort(function(a, b) {
           return (ordre[a.type] ?? 99) - (ordre[b.type] ?? 99);
         });
+      // Sols abaissés qui débouchent, leur niveau non exporté mais celui du dessous oui : contour de l'ouverture.
+      zones.filter(function(z) { return !!opts.ann.zones && filtreZ[z.type] !== false && !_itemPasseLevels(z); })
+        .forEach(function(z) { _marquesDebouche(z, _styleZoneExp(z.type, z), "dessous"); });
       for (const z of triees) {
         if (!z.points || z.points.length < 3) continue;
         const s = _styleZoneExp(z.type, z);
@@ -2016,6 +2060,7 @@
         ctx.lineJoin = "round";
         ctx.stroke();
         ctx.restore();
+        _marquesDebouche(z, s, "niveau");
       }
     }
 
@@ -2267,9 +2312,16 @@
       [...drawnZones].sort(function(a, b) {
         return (ordreZ[a.type] ?? 99) - (ordreZ[b.type] ?? 99);
       }).forEach(function(z) {
-        if (!_itemPasseLevels(z)) return;
+        if (!_itemPasseLevels(z)) {
+          _poser(function () { _marquesDebouche(z, _styleCanvas("zones", z.type, "remblais", z), "dessous"); });
+          return;
+        }
         if (z.type === "pente" && !jonctionGardee) return;
-        _poser(function () { _drawPolygon(z.points || [], _styleCanvas("zones", z.type, "remblais", z)); });
+        _poser(function () {
+          const sz = _styleCanvas("zones", z.type, "remblais", z);
+          _drawPolygon(z.points || [], sz);
+          _marquesDebouche(z, sz, "niveau");
+        });
         _diagAdv.embZones++;
       });
 
@@ -2768,6 +2820,16 @@
       if (_sNe && (!LC || LC.isVisible("zones", "masse-sol") !== false)) {
         lignes.push({ label: window.I18n.t("masseSol.nature.nonExploitee"), fillColor: _sNe.fillColor,
           borderColor: _sNe.color, fillOpacity: _sNe.fillOpacity });
+      }
+      // Sol abaissé qui débouche : sa ligne dès qu'une zone débouche (aplat plus dense, comme sur l'image).
+      const _db = (typeof window.ktaDeboucheZone === "function") &&
+        [].concat(window.getZones ? window.getZones() || [] : [],
+          window.getAllEmbeddedZones ? window.getAllEmbeddedZones() || [] : [])
+          .some(z => !!window.ktaDeboucheZone(z));
+      const _sDb = _db ? window.ktaResolveStyle("zones", "masse-sol", { flat: true, debouche: true }) : null;
+      if (_sDb && (!LC || LC.isVisible("zones", "masse-sol") !== false)) {
+        lignes.push({ label: window.I18n.t("masseSol.debouche.legende"), fillColor: _sDb.fillColor,
+          borderColor: _sDb.color, fillOpacity: _sDb.fillOpacity });
       }
       if (LC) {
         LC.listCustomEntries("zones")

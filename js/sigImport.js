@@ -633,6 +633,14 @@
     return v === "true" || v === "1" || v === "oui" || v === "yes" || v === "si";
   }
 
+  // Sol abaissé qui débouche (colonne « debouche » de l'export GeoJSON) : vrai, 1, oui, true. Part négative seulement.
+  function deboucheDe(props) {
+    const k = props ? _trouverCle(props, "debouche") : null;
+    if (!k || props[k] == null) return false;
+    const v = String(props[k]).trim().toLowerCase();
+    return v === "true" || v === "1" || v === "oui" || v === "yes" || v === "si";
+  }
+
   function combleDe(props, cle) {
     if (!cle || !props) return null;
     const k = _trouverCle(props, cle);
@@ -940,6 +948,7 @@
         const c = combleDe(z.props, cleComble);
         if (c !== null) o.comble = c;
         if (natureDe(z.props) && !(c !== null && c < 0)) o.nature = "non-exploitee";
+        if (c !== null && c < 0 && deboucheDe(z.props)) o.debouche = true;
         const rp = rampesDe(z.props, pts.length, g2p);
         if (rp) o.rampes = rp;
       }
@@ -1251,6 +1260,7 @@
     proposerMapping:    proposerMapping,
     combleDe:           combleDe,   // part comblée lue dans la colonne de hauteur (masse au sol)
     natureDe:           natureDe,   // masse non exploitée lue dans la colonne « nature »
+    deboucheDe:         deboucheDe, // sol abaissé qui débouche lu dans la colonne « debouche »
     condamneDe:         condamneDe, // galerie volontairement condamnée (colonne « condamne »)
     rampesDe:           rampesDe,   // rampes lues dans la colonne `rampes` (masse au sol, export GeoJSON de l'app)
     compterPolygonesDefaut: compterPolygonesDefaut,   // polygones rangés dans le type par défaut

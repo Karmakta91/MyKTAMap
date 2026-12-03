@@ -9,7 +9,10 @@
 // Contrôles : C1 tracé coupé par un obstacle dur (ou bout qu'il isole), C2 passage entre niveaux sans raccord validé,
 // C3 tracé jonction mal posé, C4 objets en double, C5 écarts du réseau (KtaRaccords), C6 contour fermé dégénéré ou qui
 // se recoupe, C7 hors de l'image, C8 niveau inconnu, C9 type hors légende, C10 sommets en double (compte seul),
-// C12 tracé qui traverse une zone à coût ; renvoi C11 (liaisons vers un plan absent) au gestionnaire des liaisons.
+// C12 tracé qui traverse une zone à coût, C13 sol abaissé qui débouche sans tracé jonction (masseSol.js >
+// raccordDebouche, la règle de la fiche et de la vue 3D), C14 niveaux entremêlés (écart négatif, config.js >
+// getPlanNiveauxVerticaux ; constat sans objet : `niveaux`) ; renvoi C11 (liaisons vers un plan absent) au
+// gestionnaire des liaisons.
 // ⚠️ contrat : C1, C3, C12 lisent les tests du graphe (Pathfinder.controle), C5 KtaRaccords.detecter, C9
 // ktaResolveStyle, C10 ktaDedupliquerFichier (tableEditor.js) : jamais une copie, sinon deux vérités.
 // Moteur PUR : analyser(donnees?) → { liste, vus } ; sans argument, le plan ouvert (collecter()). C4, C6 à C10 sont
@@ -36,18 +39,22 @@ window.KtaVerifierPlan = (function () {
   // C12 n'est pas une erreur : un tracé posé exprès à travers un Comblé dit que ça passe (l'itinéraire l'évite
   // seulement) ; il est à confirmer (décision produit).
   const CONTROLES = { C1: "bloquant", C2: "bloquant", C3: "bloquant", C4: "revoir", C5: "revoir", C6: "revoir",
-    C7: "info", C8: "revoir", C9: "info", C10: "info", C12: "revoir" };
+    C7: "info", C8: "revoir", C9: "info", C10: "info", C12: "revoir", C13: "revoir", C14: "info" };
+  // C13 « sans effet » : la case est cochée mais rien ne débouche (zone sur plusieurs niveaux, aucun niveau dessous) ;
+  // l'itinéraire n'est pas trompé.
+  const GRAVITE_C13_SANS_EFFET = "info";
   // C2 sur un niveau INTERMÉDIAIRE sans raccord : le pathfinder traverse ce niveau sans y déboucher (puits de 0 à 2
   // sans sortie au 1), l'itinéraire n'est pas trompé (décision produit).
   const GRAVITE_C2_TRAVERSE = "info";
   // C1 « lien » : le tracé n'est pas coupé, c'est son bout qui n'est pas raccordé (souvent un cul-de-sac voulu contre
   // le mur ; sinon « Vu, normal » ou galerie condamnée) (décision produit).
   const GRAVITE_C1_LIEN = "revoir";
-  const ORDRE_CONTROLES = ["C1", "C2", "C3", "C12", "C4", "C5", "C6", "C8", "C7", "C9", "C10"];
+  const ORDRE_CONTROLES = ["C1", "C2", "C3", "C13", "C12", "C4", "C5", "C6", "C8", "C7", "C14", "C9", "C10"];
   // C4 : champs hors comparaison « identiques en tout » (identité, date, provenance) ; un champ `_…` est interne.
   // polygon, origOpacity, origFillOpacity : affichage des registres de calque (utils.js, _ktaDataPolygons et
   // _ktaDataStructurePolygons), pas des données.
-  const HORS_COMPARAISON = { uid: 1, updatedAt: 1, id: 1, layerId: 1, polygon: 1, origOpacity: 1, origFillOpacity: 1 };
+  const HORS_COMPARAISON = { uid: 1, updatedAt: 1, id: 1, layerId: 1, polygon: 1, origOpacity: 1, origFillOpacity: 1,
+    marques: 1 };
   const SAISIE_MS = 700;               // rafale de rendus (dessin, annulation) : une vérification à la fin
 
   let _liste = [];
@@ -367,6 +374,44 @@ window.KtaVerifierPlan = (function () {
       });
     });
     return out;
+  }
+
+  // ── C13 : sol abaissé qui débouche sans raccord ──────────
+  // L'itinéraire ne change de niveau que par un tracé jonction : un débouché que rien ne relie se voit et se marche en
+  // 3D mais reste hors de l'itinéraire (décision produit). Case cochée sans effet (zone sur plusieurs niveaux, aucun
+  // niveau dessous, dénivelé nul) : dite aussi, en information.
+  function _c13(d) {
+    const M = window.KtaMasseSol;
+    if (!M || typeof M.debouche !== "function" || !d.multiLevel) return [];
+    const out = [];
+    (d.zones || []).forEach(function (z) {
+      if (!z || z.type !== "masse-sol" || z.debouche !== true) return;
+      if (!Array.isArray(z.points) || z.points.length < 3) return;
+      const e = { o: z, f: "zones" }, db = M.debouche(z);
+      if (!db) {
+        out.push(_constat("C13", e, "sansEffet",
+          { gravite: GRAVITE_C13_SANS_EFFET, cle: "C13|" + _identite(z) + "|effet" }));
+      } else if (!M.raccordDebouche(z, d.roads || [])) {
+        out.push(_constat("C13", e, "sansRaccord", { dessous: db.dessous }));
+      }
+    });
+    return out;
+  }
+
+  // ── C14 : niveaux entremêlés ──────────
+  // Écart négatif entre deux niveaux qui se suivent (le plafond de celui du dessous monte au-dessus du sol de celui du
+  // dessus) : voulu ou erreur de saisie, à savoir dans les deux cas (la vue 3D unit leurs vides). Plan ouvert
+  // seulement (`d.verticaux` pour des données fournies). Constat sans objet : `niveaux` = [dessus, dessous].
+  function _c14(d) {
+    if (!d.multiLevel) return [];
+    const l = Array.isArray(d.verticaux) ? d.verticaux
+      : (d.planOuvert && typeof window.getPlanNiveauxVerticaux === "function" ? window.getPlanNiveauxVerticaux() : []);
+    const w = (d.image && d.image.w) || 0, h = (d.image && d.image.h) || 0;
+    return l.filter(function (v) { return v && Number.isFinite(v.ecartM) && v.ecartM < 0; }).map(function (v) {
+      return { controle: "C14", gravite: CONTROLES.C14, cle: "C14|" + (v.niveau + 1) + "|" + v.niveau, motif: "ecart",
+        niveau: v.niveau + 1, niveaux: [v.niveau + 1, v.niveau], ecartM: v.ecartM, objet: {}, famille: "niveaux",
+        ancre: null, boite: { x0: 0, y0: 0, x1: w, y1: h } };
+    });
   }
 
   // ── Objets du plan (C4, C6 à C10) ──────────
@@ -790,8 +835,8 @@ window.KtaVerifierPlan = (function () {
     const d = donnees || collecter();
     const vus = new Set((opts && Array.isArray(opts.vus)) ? opts.vus : _vusDuPlan());
     const objs = _objets(d);
-    const tous = _c1(d).concat(_c1Liens(d), _c2(d), _c3(d), _c12(d), _c4(d, objs), _c5(d, !donnees), _c6(objs),
-      _c7(d, objs), _c8(d, objs), _c9(d, objs), _c10(objs));
+    const tous = _c1(d).concat(_c1Liens(d), _c2(d), _c3(d), _c13(d), _c12(d), _c4(d, objs), _c5(d, !donnees),
+      _c6(objs), _c7(d, objs), _c14(d), _c8(d, objs), _c9(d, objs), _c10(objs));
     return {
       liste: _trier(tous.filter(function (c) { return !vus.has(c.cle); })),
       vus: _trier(tous.filter(function (c) { return vus.has(c.cle); }))
@@ -1140,6 +1185,11 @@ window.KtaVerifierPlan = (function () {
 
   // Ligne d'un constat : objet, puis ce qui ne va pas.
   function _libelle(c) {
+    if (c.controle === "C14") {
+      const m = typeof window.formatDistance === "function" ? window.formatDistance(-c.ecartM, 1) : -c.ecartM + " m";
+      return { objet: _t("verif.c14.objet", { haut: _fmtNiv(c.niveaux[0]), bas: _fmtNiv(c.niveaux[1]) }),
+        detail: _t("verif.c14.ecart", { m: m, bas: _fmtNiv(c.niveaux[1]), haut: _fmtNiv(c.niveaux[0]) }) };
+    }
     const objet = _nomObjet(c.famille, c.objet);
     let detail = "";
     if (c.controle === "C1" && c.motif === "lien") {
@@ -1158,6 +1208,8 @@ window.KtaVerifierPlan = (function () {
       detail = c.motif === "meme"
         ? _t("verif.c3.meme", { n: _fmtNiv(c.niveau) })
         : _t("verif.c3.bout", { n: _fmtNiv(c.niveau), d: _distTexte(c.distPx) });
+    } else if (c.controle === "C13") {
+      detail = _t("verif.c13." + c.motif, { n: _fmtNiv(c.dessous) });
     } else if (c.controle === "C4") {
       detail = _t("verif.c4." + c.motif, { n: c.copies });
     } else if (c.controle === "C5") {
@@ -1212,7 +1264,7 @@ window.KtaVerifierPlan = (function () {
       couches.push(L.polyline(_latlngs(c.segment),
         Object.assign({ weight: 4, dashArray: "6 4", className: "kta-verif-obstacle" }, base)));
     }
-    if (Array.isArray(c.objet.points)) {
+    if (c.objet && Array.isArray(c.objet.points)) {
       const style = Object.assign({ weight: 6, opacity: 0.55, className: "kta-verif-objet" }, base);
       couches.push(c.famille === "zones" || (c.famille === "structures" && _ferme({ f: c.famille, o: c.objet }))
         ? L.polygon(_latlngs(c.objet.points), Object.assign({ fill: false }, style))

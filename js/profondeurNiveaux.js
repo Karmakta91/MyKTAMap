@@ -5,13 +5,15 @@
  */
 
 // =====================================================================
-// profondeurNiveaux.js — niveaux en hauteur (saisie : sol, hauteur, écart) + profil en long d'un itinéraire
+// profondeurNiveaux.js — niveaux en hauteur (saisie : sol, hauteur, écart, plancher) + profil en long d'un itinéraire
 // =====================================================================
 // Un niveau est un entier (-1, 0, +1) ; ce module saisit son SOL (profondeur, m) et sa HAUTEUR de galerie, et
-// montre l'ÉCART avec le niveau du dessus (calculé, jamais stocké : config.js > getNiveauVertical).
+// montre l'ÉCART avec le niveau du dessus (calculé, jamais stocké : config.js > getNiveauVertical). PLANCHER :
+// épaisseur de roche sous le sol du niveau, saisie seulement là où les sols ne la donnent pas (sol de ce niveau ou
+// de celui du dessous non renseigné) ; avec deux sols, le champ montre l'écart du niveau du dessous, en lecture.
 // ⚠️ Référence = la SURFACE, négatif vers le bas (décision produit) : niveau 0 à -25 m par défaut,
 //   5 m entre étages. Stockage et cascade dans config.js (getPlanProfondeurs / setPlanProfondeurs,
-//   setPlanHauteursNiveaux) ; ici l'interface et le calcul du profil seulement.
+//   setPlanHauteursNiveaux, setPlanPlanchersNiveaux) ; ici l'interface et le calcul du profil seulement.
 // ⚠️ contrat : la même table sert ⚙️ (ouvrirSaisie) et le Générateur (tableHtml / brancherTable / lireTable) :
 //   saisir un écart déplace le sol du niveau ET ceux du dessous (config.js > ecartVersProfondeurs).
 // 🩸 Une jonction coûte aussi sa différence de profondeur (pathfinder.js > _poidsSegment), sinon un
@@ -35,6 +37,7 @@
     return l.sort(function (a, b) { return b - a; });   // du haut vers le bas
   }
   function _defautH() { return Number(window.HAUTEUR_GALERIE_DEFAUT) > 0 ? Number(window.HAUTEUR_GALERIE_DEFAUT) : 2; }
+  function _defautPl() { return Number(window.PLANCHER_NIVEAU_DEFAUT) > 0 ? Number(window.PLANCHER_NIVEAU_DEFAUT) : 2; }
   function _nombre(el) {
     const v = Number.parseFloat(String(el && el.value || "").replace(",", "."));
     return Number.isFinite(v) ? v : null;
@@ -42,10 +45,11 @@
 
   // ── Table partagée (⚙️ et Générateur) ──────────────────────────────
   // `profondeurs` = { "<n>": nombre|null } (absent = non renseigné), `hauteurs` = { "<n>": m }.
-  // opts.mono : plan à un niveau, seule la hauteur se saisit (sol, écart et « sans » masqués).
+  // opts.mono : plan à un niveau, seule la hauteur se saisit (sol, écart, plancher et « sans » masqués).
+  // opts.planchers = { "<n>": m } (absent = défaut).
   function tableHtml(niveaux, profondeurs, hauteurs, opts) {
     const o = opts || {};
-    const t = profondeurs || {}, h = hauteurs || {};
+    const t = profondeurs || {}, h = hauteurs || {}, pl = o.planchers || {};
     const tri = niveaux.slice().sort(function (a, b) { return b - a; });
     const entete =
       '<div class="kta-prof-ligne kta-prof-entete" aria-hidden="true">' +
@@ -53,6 +57,7 @@
         '<span class="kta-prof-col kta-prof-col-sol">' + _esc(_t("prof.col.sol")) + '</span>' +
         '<span class="kta-prof-col">' + _esc(_t("prof.col.hauteur")) + '</span>' +
         '<span class="kta-prof-col kta-prof-col-ecart">' + _esc(_t("prof.col.ecart")) + '</span>' +
+        '<span class="kta-prof-col kta-prof-col-pl">' + _esc(_t("prof.col.plancher")) + '</span>' +
         '<span class="kta-prof-col kta-prof-col-sans">' + _esc(_t("prof.col.sans")) + '</span>' +
       '</div>';
     const lignes = tri.map(function (n) {
@@ -61,6 +66,7 @@
       const sol = (k in t && Number.isFinite(t[k])) ? t[k] : "";
       const haut = Number(h[k]) > 0 ? Number(h[k]) : _defautH();
       const nom = n > 0 ? "+" + n : String(n);
+      const regle = Number(pl[k]) > 0 ? Number(pl[k]) : _defautPl();
       return '<div class="kta-prof-ligne" data-ligne="' + k + '">' +
                '<span class="kta-prof-niv">' + nom + '</span>' +
                '<input type="number" class="kta-cfg-input kta-prof-val" data-niv="' + k + '" step="0.5" ' +
@@ -71,6 +77,9 @@
                '<input type="number" class="kta-cfg-input kta-prof-ecart" data-ecart="' + k + '" step="0.1" ' +
                  'aria-label="' + _esc(_t("prof.col.ecart") + " " + nom) + '" title="' + _esc(_t("prof.ecartTitre")) +
                  '">' +
+               '<input type="number" class="kta-cfg-input kta-prof-pl" data-pl="' + k + '" step="0.1" min="0.1" ' +
+                 'data-regle="' + _esc(regle) + '" aria-label="' + _esc(_t("prof.col.plancher") + " " + nom) +
+                 '" value="' + _esc(regle) + '">' +
                '<label class="kta-prof-sans" title="' + _esc(_t("prof.sansTitre")) + '">' +
                  '<input type="checkbox" data-sans="' + k + '"' + (sansProf ? " checked" : "") +
                  ' aria-label="' + _esc(_t("prof.sans") + " " + nom) + '">' +
@@ -80,9 +89,10 @@
     return '<div class="kta-prof-table' + (o.mono ? " kta-prof-mono" : "") + '">' + entete + lignes + '</div>';
   }
 
-  // Lecture : sols (vide = absent, jamais 0 ; « sans » = null) et hauteurs (> 0 seulement).
+  // Lecture : sols (vide = absent, jamais 0 ; « sans » = null), hauteurs (> 0 seulement) et planchers réglés (> 0 ;
+  // un champ en lecture, donné par les sols, rend le réglage gardé dans `data-regle`).
   function lireTable(racine) {
-    const profondeurs = {}, hauteurs = {};
+    const profondeurs = {}, hauteurs = {}, planchers = {};
     racine.querySelectorAll(".kta-prof-ligne[data-ligne]").forEach(function (l) {
       const k = l.getAttribute("data-ligne");
       const cb = l.querySelector("[data-sans]");
@@ -92,8 +102,13 @@
       else if (sol !== null) profondeurs[k] = sol;
       const h = _nombre(l.querySelector(".kta-prof-h"));
       if (h !== null && h > 0) hauteurs[k] = h;
+      const champ = l.querySelector(".kta-prof-pl");
+      if (champ) {
+        const p = champ.disabled ? Number(champ.getAttribute("data-regle")) : _nombre(champ);
+        if (Number.isFinite(p) && p > 0) planchers[k] = p;
+      }
     });
-    return { profondeurs: profondeurs, hauteurs: hauteurs };
+    return { profondeurs: profondeurs, hauteurs: hauteurs, planchers: planchers };
   }
 
   // Écarts recalculés depuis les sols et les hauteurs (sauf le champ en cours de frappe) ; un écart n'est
@@ -112,6 +127,21 @@
           return lu.hauteurs[c] || _defautH();
         }).ecartM : null;
       el.value = v === null || el.disabled ? "" : String(v);
+    });
+    // Plancher : donné par les sols (écart du niveau du dessous) dès que ce niveau et celui du dessous en ont un,
+    // sinon le réglage, saisissable.
+    racine.querySelectorAll(".kta-prof-pl").forEach(function (el) {
+      const k = el.getAttribute("data-pl"), dessous = String(Number(k) - 1);
+      const parSols = Number.isFinite(lu.profondeurs[k]) && Number.isFinite(lu.profondeurs[dessous]);
+      if (!el.disabled) el.setAttribute("data-regle", el.value);
+      el.disabled = parSols;
+      el.title = _t(parSols ? "prof.plancherParSols" : "prof.plancherTitre");
+      if (!parSols) { if (el !== sauf) el.value = el.getAttribute("data-regle") || String(_defautPl()); return; }
+      const v = (typeof window.calculerNiveauVertical === "function")
+        ? window.calculerNiveauVertical(Number(dessous), lu.profondeurs, function (c) {
+          return lu.hauteurs[c] || _defautH();
+        }).ecartM : null;
+      el.value = v === null ? "" : String(v);
     });
     _majIncoherences(racine, lu);
   }
@@ -183,6 +213,7 @@
         return;
       }
       if (el.classList.contains("kta-prof-val") || el.classList.contains("kta-prof-h")) _majEcarts(racine, null);
+      if (el.classList.contains("kta-prof-pl")) el.setAttribute("data-regle", el.value);
     });
     // « Sans profondeur » grise le sol et l'écart (sinon la valeur semble encore compter).
     racine.addEventListener("change", function (ev) {
@@ -212,6 +243,10 @@
     niveaux.forEach(function (n) {
       hauteurs[String(n)] = (typeof window.getHauteurNiveau === "function") ? window.getHauteurNiveau(n) : _defautH();
     });
+    const planchers = {};
+    niveaux.forEach(function (n) {
+      planchers[String(n)] = (typeof window.getPlancherNiveau === "function") ? window.getPlancherNiveau(n) : _defautPl();
+    });
     const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
 
     const modal = document.createElement("div");
@@ -227,7 +262,8 @@
         '<div class="kta-readme-modal-corps">' +
           '<p class="kta-prof-hint">' + _esc(_t(mono ? "prof.hintMono" : "prof.hint")) + '</p>' +
           (vierge && !mono ? '<p class="kta-prof-hint kta-prof-propose">' + _esc(_t("prof.propose")) + '</p>' : "") +
-          '<div id="kta-prof-table">' + tableHtml(mono ? [0] : niveaux, sols, hauteurs, { mono: mono }) + '</div>' +
+          '<div id="kta-prof-table">' + tableHtml(mono ? [0] : niveaux, sols, hauteurs,
+            { mono: mono, planchers: planchers }) + '</div>' +
           (mono ? "" : '<p class="kta-prof-hint kta-prof-avert">⚠️ ' + _esc(_t("prof.avert")) + '</p>') +
           '<div class="kta-prof-actions">' +
             '<button class="kta-btn kta-btn-ghost kta-btn-small" id="kta-prof-plan" type="button" title="' +
@@ -267,6 +303,9 @@
       // Plan à un niveau : seules les hauteurs se saisissent, les sols restent ce qu'ils étaient.
       if (!mono && typeof window.setPlanProfondeurs === "function") window.setPlanProfondeurs(null, lu.profondeurs);
       if (typeof window.setPlanHauteursNiveaux === "function") window.setPlanHauteursNiveaux(null, lu.hauteurs);
+      if (!mono && typeof window.setPlanPlanchersNiveaux === "function") {
+        window.setPlanPlanchersNiveaux(null, lu.planchers);
+      }
       fermer();
     });
   }

@@ -1,0 +1,686 @@
+#!/usr/bin/env node
+/* eslint-disable no-console */
+// =====================================================================
+// checkup-debouche.js — checkup (Playwright) : sol abaissé qui débouche sur le niveau du dessous
+// =====================================================================
+// Relevé FICTIF, scène semée en mémoire (rien lu ni écrit dans data/, calques du relevé mis de côté) : une galerie
+// au niveau 0, une galerie au niveau −1 qui passe dessous, une masse au sol de part négative à cheval sur les deux,
+// avec une pente posée. Puis :
+// A. Donnée et carte : sans la case, rien ne change (ni débouché, ni marque, motif du sol abaissé) ; la case de la
+//    fiche pose `debouche` (⏪ l'annule), cachée pour une part positive ; motif en losanges distinct, flèche ↓ et
+//    étiquette du niveau atteint ; niveau de la zone masqué, celui du dessous affiché : contour pointillé seul.
+// B. Raccord et itinéraire : sans tracé jonction, aucun chemin entre les deux niveaux ; « Proposer un raccord » montre
+//    un aperçu, rien n'est écrit avant validation ; validé, l'itinéraire passe ; la fiche le dit.
+// C. Vérifier le plan : C13 (débouché sans raccord) avant, plus après ; C14 (niveaux entremêlés) seulement quand un
+//    écart est négatif.
+// D. Vue 3D, dans les trois rendus : descente à pied par la pente, scène passée au niveau du dessous à mi-profondeur
+//    sans saut de caméra, sortie dans la galerie du dessous, remontée à pied jusqu'au niveau de départ ; vu d'en bas,
+//    le plafond est ouvert sur le contour (rayons) et intact à côté ; vu d'en haut, le fond est le sol du dessous.
+//    Sans pente : chute, puis la scène passe au niveau du dessous.
+// E. Plancher : sans sols, la profondeur est la hauteur du niveau du dessous plus le plancher (2 m par défaut, la
+//    valeur d'avant) ; le plancher réglé change la roche traversée.
+// F. Niveaux entremêlés : aucune roche entre les deux, le débouché reste praticable.
+// G. Plan sans la case : sol abaissé borné au-dessus du plafond du niveau du dessous, comme avant.
+// KTA_CAPTURES=<dossier hors dépôt> : captures de la carte, de la fiche et de la vue 3D.
+// Usage : node scripts/smoke/checkup-debouche.js (SMOKE_PORT pour une autre copie de travail)
+// Garde-fou logique associé : scripts/check-masse-sol.js · doc : docs/architecture/tracking.md § Vue 3D,
+// multilevel-pathfinding.md § Sol abaissé qui débouche
+// =====================================================================
+"use strict";
+
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+const lancerNavigateur = require("./navigateur.js");
+const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
+const server = require("./server.js");
+
+const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
+const CAPTURES = process.env.KTA_CAPTURES || null;
+const LS_PREGATES = {
+  "myktamap_unlock_v1": "89e39e7658b8352ab93330b78ccc32db93c90dbc3a5d364ac0c3fbde38b8f4ae",
+  "myktamap_terms_accepted_v1": "2",
+  "myktamap_alert_seen_offline-precache-2026-06": "2026-06-13T12:00:00Z",
+  "myktamap_tutorial_seen_v1": "1"
+};
+
+const problemes = [];
+function pb(m) { problemes.push(m); console.log("  ❌ " + m); }
+function ok(m) { console.log("  ✅ " + m); }
+function verifier(c, m, d) { if (c) ok(m); else pb(m + (d !== undefined ? " " + JSON.stringify(d) : "")); }
+async function capture(page, nom) {
+  if (CAPTURES) await page.screenshot({ path: path.join(CAPTURES, nom + ".png") });
+}
+const proche = (a, b, tol) => Number.isFinite(a) && Math.abs(a - b) <= (tol === undefined ? 0.05 : tol);
+
+function ouvrirFiche(page, uid) {
+  return page.evaluate(function (uid) {
+    let cible = null;
+    window.map.eachLayer(function (l) {
+      const c = window.ktaHtmlFiche(l);
+      if (!cible && typeof c === "string" && c.indexOf('data-kta-uid="' + uid + '"') >= 0) cible = l;
+    });
+    if (!cible) return false;
+    cible.openPopup(cible.getBounds().getCenter());
+    return true;
+  }, uid);
+}
+
+// Aides posées dans la page : repère de la scène (m autour du centre de l'image), marche, relevés.
+function poserAides(page) {
+  return page.evaluate(function () {
+    const C = window.APP_CONFIG, sc = C.scale;
+    const cx = Math.round(C.imageWidth / 2), cy = Math.round(C.imageHeight / 2);
+    const P = function (x, z) { return { x: cx + x * sc, y: cy + z * sc }; };
+    const img = function () {
+      return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { r(); }); }); });
+    };
+    window.__db = {
+      P: P, img: img,
+      pause: function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); },
+      rect: function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; },
+      // Scène : galerie du niveau 0 d'ouest en est jusqu'au bord de la zone, galerie du −1 du nord au sud sous son
+      // bout est ; zone de 14 × 4 m au niveau 0, pente posée sur son bord ouest, qui atteint le fond à x = 4.
+      semer: function (zone) {
+        window.HistoryManager.reset();
+        window.setStructures([]); window.setEditorPoints([]);
+        window.setRoads([
+          { uid: "rd_db_0", type: "principal", level: 0, points: [P(-30, 0), P(-5, 0)] },
+          { uid: "rd_db_m1", type: "principal", level: -1, points: [P(6, -20), P(6, 20)] }
+        ]);
+        window.setZones([Object.assign({ uid: "zn_db", type: "masse-sol", comble: -0.5, level: 0,
+          points: window.__db.rect(-6, -2, 8, 2), rampes: [{ bord: 3, fin: P(4, 0) }] }, zone || {})]);
+      },
+      zone: function () { return window.getZones().find(function (z) { return z.uid === "zn_db"; }); },
+      // Carte cadrée sur la scène (une fiche ouverte la déplace).
+      cadrer: function () {
+        const H = window.APP_CONFIG.imageHeight, p0 = P(-12, -9), p1 = P(14, 9);
+        window.map.closePopup();
+        window.map.fitBounds([[H - p1.y, p0.x], [H - p0.y, p1.x]], { animate: false });
+      },
+      lire: function () {
+        const e = window.KtaVue3D.etat();
+        return { x: +(e.pos.x / sc - cx / sc).toFixed(2), z: +(e.pos.y / sc - cy / sc).toFixed(2), n: e.niveau,
+          sol: e.masses.sol, cam: e.cameraY, fr: e.debouches.franchis, chutes: e.masses.chutes };
+      },
+      // n pas de `pas` m ; s'arrête à 3 refus. Relève le plus grand saut de hauteur de caméra d'un pas à l'autre.
+      marcher: async function (pas, n) {
+        const K = window.KtaVue3D;
+        let refus = 0, saut = 0, cam = K.etat().cameraY;
+        for (let i = 0; i < n; i++) {
+          const niv = K.etat().niveau;
+          if (!K.avancer(pas)) { refus++; if (refus > 2) break; }
+          await img();
+          const e = K.etat();
+          // D'un niveau à l'autre, le repère change du dénivelé : la hauteur se compare dans le monde.
+          const dy = e.niveau === niv ? 0 : window.KtaGalerie.denivele(niv, e.niveau);
+          saut = Math.max(saut, Math.abs(e.cameraY + dy - cam));
+          cam = e.cameraY;
+        }
+        return { refus: refus, saut: +saut.toFixed(3) };
+      },
+      rayon: function (x, z, y0, dir) {
+        const p = P(x, z), r = window.KtaVue3D.rayon(p.x, p.y, y0, dir);
+        return r && r.vu ? { y: r.vu.y, mat: r.vu.mat, famille: r.vu.famille, voisin: r.vu.voisin } : null;
+      },
+      ouvrir3d: async function (rendu, x, z, cap) {
+        const K = window.KtaVue3D;
+        if (K.etat().ouvert !== false) await K.fermer();
+        window.setPlanRenduVue3D(null, rendu);
+        window.ktaSetActiveLevel(0);
+        const p = P(x, z);
+        await K.ouvrir({ depart: { x: p.x, y: p.y, cap: cap }, distanceVue: 30 });
+        await window.__db.pause(400);
+      },
+      couches: function () {
+        const n = {};
+        window.map.eachLayer(function (l) {
+          const k = l.options && l.options.className;
+          if (k && /debouche/.test(k)) n[k] = (n[k] || 0) + 1;
+        });
+        n.etiquettes = Array.from(document.querySelectorAll(".kta-debouche-etiquette")).map(function (e) {
+          return e.textContent;
+        });
+        return n;
+      },
+      itineraire: async function () {
+        try {
+          const a = P(-28, 0), b = P(6, 18);
+          const r = await window.Pathfinder.computeRoute([{ x: a.x, y: a.y, level: 0 }, { x: b.x, y: b.y, level: -1 }], {});
+          return { ok: true, niveaux: r.path.map(function (p) { return p.level; }).filter(function (v, i, t) {
+            return Number.isInteger(v) && t.indexOf(v) === i;
+          }) };
+        } catch (e) { return { ok: false, message: String(e && e.message) }; }
+      },
+      constats: function (controle) {
+        return window.KtaVerifierPlan.analyser().liste.filter(function (k) { return k.controle === controle; })
+          .map(function (k) { return { motif: k.motif, gravite: k.gravite, cle: k.cle, niveaux: k.niveaux || null }; });
+      }
+    };
+  });
+}
+
+(async function main() {
+  if (CAPTURES) fs.mkdirSync(CAPTURES, { recursive: true });
+  const nav = await lancerNavigateur(chromium);
+  const erreurs = [];
+  try {
+    const ctx = await nav.newContext({ viewport: { width: 1300, height: 850 }, serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+    await page.addInitScript(function (ls) {
+      for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+    }, LS_PREGATES);
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2500);
+    await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
+    await page.getByText("Relevé fictif de test", { exact: false }).first().click();
+    await attendre(page, function () {
+      return !!window.PLAN_CONFIG && !!window.map && !!window.KtaConvertir && !!window.HistoryManager &&
+        typeof window.setZones === "function" && !!window.KtaMasseSol;
+    }, 60000);
+    await page.waitForTimeout(3000);
+    await page.evaluate(function () {
+      const m = document.getElementById("kta-session-modal");
+      if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+    });
+    // Scène isolée : calques du relevé mis de côté, deux niveaux, réglages des niveaux propres au checkup.
+    const depart = await page.evaluate(async function () {
+      const C = window.APP_CONFIG, vide = function () { return []; };
+      window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
+      window.getAllEmbeddedStructures = vide;
+      window._ktaDataStructurePolygons = []; window._ktaDataPolygons = [];
+      if (window.dataLayerGroups) {
+        Object.keys(window.dataLayerGroups).forEach(function (k) {
+          if (k !== "editor" && window.map.hasLayer(window.dataLayerGroups[k])) window.map.removeLayer(window.dataLayerGroups[k]);
+        });
+      }
+      C.multiLevel = true; C.availableLevels = [-1, 0]; C.visibleLevels = [-1, 0]; C.smartNav = false;
+      window.effacerReglagesNiveaux(null);
+      window.setPlanProfondeurs(null, { "0": -26, "-1": -31 });
+      window.setPlanHauteursNiveaux(null, { "0": 5, "-1": 2 });
+      window.ktaSetActiveLevel(0);
+      const charge = await window.ktaChargerVue3D();
+      return { charge: charge, echelle: C.scale, vertical: window.getNiveauVertical(0) };
+    });
+    verifier(depart.charge && depart.echelle > 0, "scène prête (plan à l'échelle, vue 3D chargée)", depart);
+    await poserAides(page);
+
+    // ── A. Donnée et carte ──
+    const a0 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol;
+      D.semer();
+      const z = D.zone();
+      D.cadrer();
+      await D.pause(500);
+      let motif = null;
+      window.map.eachLayer(function (l) {
+        const c = window.ktaHtmlFiche(l);
+        if (typeof c === "string" && c.indexOf('data-kta-uid="zn_db"') >= 0) motif = l.options.fillColor;
+      });
+      window.__dbMotifAvant = motif;
+      return { debouche: M.debouche(z), couches: D.couches(), opts: window.ktaStyleOptsZone(z),
+        motif: motif instanceof CanvasPattern, fond: M.masseCarte(z).m.H, dessous: M.niveauDessous(0) };
+    });
+    verifier(a0.debouche === null && a0.opts.debouche === false && a0.motif && a0.couches.etiquettes.length === 0 &&
+      Object.keys(a0.couches).length === 1 && proche(a0.fond, -2.5),
+      "sans la case : pas de débouché, aucune marque, motif du sol abaissé, fond à −½ de la hauteur (2,5 m)", a0);
+    await capture(page, "a1-carte-sans-case");
+
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du sol abaissé ouverte");
+    await page.waitForTimeout(400);
+    const a1 = await page.evaluate(function () {
+      const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche");
+      const cb = bloc && bloc.querySelector(".kta-note-popup-debouche-cb");
+      return { bloc: !!bloc, cache: !!bloc && bloc.hidden, coche: !!cb && cb.checked,
+        texte: bloc ? bloc.textContent.trim() : "" };
+    });
+    verifier(a1.bloc && !a1.cache && !a1.coche && a1.texte === "Débouche en dessous",
+      "fiche : case « Débouche en dessous », décochée, sans autre texte", a1);
+    // Part positive cochée (sans appliquer) : la case se cache ; revenue en négatif, elle revient.
+    const a2 = await page.evaluate(function () {
+      const racine = document.querySelector(".leaflet-popup-content");
+      const bloc = racine.querySelector(".kta-note-popup-debouche");
+      const cran = function (v) {
+        const r = racine.querySelector('.kta-note-popup-comble-crans input[value="' + v + '"]');
+        r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true }));
+        return bloc.hidden;
+      };
+      return { positif: cran("0.5"), negatif: cran("-0.5") };
+    });
+    verifier(a2.positif === true && a2.negatif === false, "fiche : case cachée pour une part positive, montrée en négatif", a2);
+    await capture(page, "a2-fiche-case");
+    await page.evaluate(function () {
+      const cb = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche-cb");
+      cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.waitForTimeout(600);
+    const a3 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, z = D.zone();
+      let motif = null;
+      window.map.eachLayer(function (l) {
+        const c = window.ktaHtmlFiche(l);
+        if (typeof c === "string" && c.indexOf('data-kta-uid="zn_db"') >= 0) motif = l.options.fillColor;
+      });
+      const r = { champ: z.debouche, maj: typeof z.updatedAt === "number", debouche: M.debouche(z), couches: D.couches(),
+        motif: motif instanceof CanvasPattern && motif !== window.__dbMotifAvant, fond: M.masseCarte(z).m.H,
+        plat: window.ktaResolveStyle("zones", "masse-sol", Object.assign({ flat: true }, window.ktaStyleOptsZone(z))).fillOpacity,
+        platSans: window.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity };
+      window.HistoryManager.undo();
+      await D.pause(300);
+      r.annule = D.zone().debouche === undefined && M.debouche(D.zone()) === null && D.couches().etiquettes.length === 0;
+      window.HistoryManager.redo();
+      await D.pause(300);
+      r.refait = D.zone().debouche === true;
+      // Part passée en positif par la fiche : le champ part avec elle.
+      window.KtaConvertir.changerComble(D.zone(), 0.5);
+      r.positif = D.zone().debouche === undefined;
+      window.HistoryManager.undo();
+      await D.pause(300);
+      r.retour = D.zone().debouche === true && D.zone().comble === -0.5;
+      return r;
+    });
+    verifier(a3.champ === true && a3.maj && a3.debouche && a3.debouche.niveau === 0 && a3.debouche.dessous === -1 &&
+      proche(a3.debouche.profondeur, 5) && proche(a3.fond, -5),
+      "case cochée : `debouche: true`, niveau 0 → −1, profondeur 5 m (dénivelé des sols), fond de la masse à −5 m", a3);
+    verifier(a3.motif && a3.couches["kta-debouche-fleche"] === 2 && a3.couches.etiquettes.join() === "-1" &&
+      a3.plat > a3.platSans,
+      "carte : motif distinct (losanges), flèche ↓, étiquette du niveau atteint ; aplat des exports plus dense", a3);
+    verifier(a3.annule && a3.refait && a3.positif && a3.retour,
+      "⏪ retire la case, ⏩ la remet ; une part positive retire le champ (⏪ le rend)", a3);
+    await page.evaluate(function () { window.__db.cadrer(); });
+    await page.waitForTimeout(500);
+    await capture(page, "a3-carte-debouche");
+    await page.evaluate(function () { window.afficherLegende(); });
+    await page.waitForSelector("#kta-legende-modal");
+    const a3l = await page.evaluate(function () {
+      const l = Array.from(document.querySelectorAll("#kta-legende-modal .kta-legende-ligne")).find(function (x) {
+        return /Sol abaissé qui débouche/.test(x.textContent);
+      });
+      const trait = l && l.querySelector(".kta-legende-trait");
+      const r = { ligne: !!l, image: !!trait && /url\(/.test(trait.getAttribute("style") || "") };
+      window.afficherLegende();   // bascule : referme
+      return r;
+    });
+    verifier(a3l.ligne && a3l.image, "légende : ligne « Sol abaissé qui débouche en dessous », échantillon en losanges", a3l);
+    const a4 = await page.evaluate(async function () {
+      const D = window.__db, C = window.APP_CONFIG;
+      C.visibleLevels = [-1];
+      window.renderZones();
+      await D.pause(300);
+
+      let plein = 0, tirets = null;
+      window.map.eachLayer(function (l) {
+        const c = window.ktaHtmlFiche(l);
+        if (typeof c === "string" && c.indexOf('data-kta-uid="zn_db"') >= 0) plein++;
+        if (l.options && l.options.className === "kta-debouche-ouverture") tirets = l.options.dashArray;
+      });
+      const r = { plein: plein, tirets: tirets, couches: D.couches() };
+      C.visibleLevels = [-1, 0];
+      window.renderZones();
+      await D.pause(300);
+      r.apres = D.couches();
+      return r;
+    });
+    verifier(a4.plein === 0 && a4.tirets === "2 6" && a4.couches["kta-debouche-ouverture"] === 1 &&
+      a4.couches.etiquettes.length === 0 && !a4.apres["kta-debouche-ouverture"] && a4.apres.etiquettes.length === 1,
+      "niveau 0 masqué, −1 affiché : contour pointillé de l'ouverture seul, sans fond ni flèche ; les deux affichés : " +
+      "la zone et sa flèche", a4);
+
+    // Export image (pipeline commun PNG / PDF) : flèche et étiquette sur le niveau de la zone ; niveau du dessous
+    // seul : contour pointillé, sans fond. Pixels lus sur fond blanc, à la couleur du contour (canon).
+    const a5 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, z = D.zone(), sc = window.APP_CONFIG.scale;
+      const trait = window.ktaResolveStyle("zones", "masse-sol", { flat: true }).color;
+      const rvb = [1, 3, 5].map(function (i) { return parseInt(trait.slice(i, i + 2), 16); });
+      const rendre = async function (niveaux) {
+        const cv = await window.MyKTAMapExporterGenererCanvas({ ann: { points: false, roads: false, zones: true,
+          structures: false, levels: niveaux ? new Set(niveaux) : null }, scale: 1, bg: "white",
+        includeImgLayers: false, dataLayers: {} });
+        const ctx = cv.getContext("2d"), k = cv.width / window.APP_CONFIG.imageWidth;
+        const px = function (p) {
+          const d = ctx.getImageData(Math.round(p.x * k), Math.round(p.y * k), 1, 1).data;
+          return [d[0], d[1], d[2]];
+        };
+        const est = function (p) { const c = px(p); return Math.abs(c[0] - rvb[0]) + Math.abs(c[1] - rvb[1]) + Math.abs(c[2] - rvb[2]) < 40; };
+        const blanc = function (p) { const c = px(p); return c[0] > 245 && c[1] > 245 && c[2] > 245; };
+        // Hampe de la flèche, au quart de sa hauteur (loin de la pointe).
+        const m = M.marquesDebouche(z, sc);
+        const c = { x: m.fleche[0][0].x, y: m.fleche[0][0].y + (m.fleche[0][1].y - m.fleche[0][0].y) / 4 };
+        // Point du fond de la zone loin de toute marque, et bord de la zone compté sur son côté nord.
+        const fond = D.P(-3, 1.2);
+        let surBord = 0;
+        for (let x = -5.5; x <= 7.5; x += 0.05) if (est(D.P(x, -2))) surBord++;
+        return { fleche: est(c), fondBlanc: blanc(fond), surBord: surBord };
+      };
+      return { tous: await rendre(null), dessous: await rendre([-1]), niveau: await rendre([0]) };
+    });
+    verifier(a5.tous.fleche && !a5.tous.fondBlanc && a5.niveau.fleche && !a5.niveau.fondBlanc,
+      "export image : zone peinte (aplat) et flèche ↓ à la couleur du contour sur le niveau de la zone", a5);
+    verifier(!a5.dessous.fleche && a5.dessous.fondBlanc && a5.dessous.surBord > 20 &&
+      a5.dessous.surBord < a5.niveau.surBord * 0.6,
+      "export image, niveau du dessous seul : contour pointillé de l'ouverture, ni fond ni flèche", a5);
+
+    // ── B. Raccord et itinéraire, C. Vérifier le plan ──
+    const b0 = await page.evaluate(async function () {
+      const D = window.__db;
+      return { iti: await D.itineraire(), c13: D.constats("C13"), c14: D.constats("C14"),
+        raccord: !!window.KtaMasseSol.raccordDebouche(D.zone()) };
+    });
+    verifier(!b0.iti.ok && !b0.raccord, "sans tracé jonction : aucun itinéraire du niveau 0 au −1", b0.iti);
+    verifier(b0.c13.length === 1 && b0.c13[0].motif === "sansRaccord" && b0.c13[0].gravite === "revoir" &&
+      b0.c14.length === 0,
+      "Vérifier le plan : C13 « débouche sans raccord » (à revoir) ; pas de C14 quand les niveaux ne s'entremêlent pas", b0);
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du débouché ouverte");
+    await page.waitForTimeout(400);
+    const b1 = await page.evaluate(function () {
+      const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche");
+      const etats = Array.from(bloc.querySelectorAll(".kta-note-popup-debouche-etat")).map(function (e) {
+        return { t: e.textContent, alerte: e.classList.contains("kta-note-popup-debouche-alerte") };
+      });
+      const metres = document.querySelector(".leaflet-popup-content .kta-note-popup-comble-metres");
+      return { etats: etats, bouton: !!bloc.querySelector(".kta-note-popup-debouche-proposer"),
+        metres: metres ? metres.textContent : "" };
+    });
+    verifier(b1.etats.length === 2 && /-1/.test(b1.etats[0].t) && /5/.test(b1.etats[0].t) && b1.etats[1].alerte &&
+      b1.bouton && /5/.test(b1.metres),
+      "fiche : niveau atteint et profondeur, « aucun tracé jonction » en avertissement, bouton « Proposer un raccord »", b1);
+    await capture(page, "b1-fiche-debouche");
+    await page.evaluate(function () {
+      document.querySelector(".leaflet-popup-content .kta-note-popup-debouche-proposer").click();
+    });
+    await page.waitForSelector("#kta-confirm-oui", { timeout: 5000 }).catch(function () {});
+    const b2 = await page.evaluate(function () {
+      return { fenetre: !!document.getElementById("kta-confirm-oui"), apercu: window.__db.couches()["kta-debouche-apercu"] || 0,
+        jonctions: window.getRoads().filter(function (r) { return r.type === "jonction"; }).length };
+    });
+    verifier(b2.fenetre && b2.apercu === 1 && b2.jonctions === 0,
+      "raccord proposé : aperçu sur la carte et question, rien d'écrit avant la validation", b2);
+    await capture(page, "b2-raccord-propose");
+    await page.evaluate(function () { document.getElementById("kta-confirm-non").click(); });
+    await page.waitForTimeout(400);
+    const b3 = await page.evaluate(function () {
+      return { apercu: window.__db.couches()["kta-debouche-apercu"] || 0,
+        jonctions: window.getRoads().filter(function (r) { return r.type === "jonction"; }).length };
+    });
+    verifier(b3.apercu === 0 && b3.jonctions === 0, "raccord refusé : aperçu retiré, aucun tracé créé", b3);
+    await page.evaluate(function () { window.ktaProposerRaccordDebouche(window.__db.zone()); });
+    await page.waitForSelector("#kta-confirm-oui", { timeout: 5000 }).catch(function () {});
+    await page.evaluate(function () { document.getElementById("kta-confirm-oui").click(); });
+    await page.waitForTimeout(600);
+    const b4 = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol;
+      const j = window.getRoads().filter(function (r) { return r.type === "jonction"; });
+      const r = { n: j.length, de: j[0] && j[0].fromLevel, vers: j[0] && j[0].toLevel, uid: !!(j[0] && j[0].uid),
+        maj: !!(j[0] && typeof j[0].updatedAt === "number"), raccord: !!M.raccordDebouche(D.zone()),
+        iti: await D.itineraire(), c13: D.constats("C13"), pente: j[0] ? window.KtaGalerie.pente(j[0], 0) : "?" };
+      return r;
+    });
+    verifier(b4.n === 1 && b4.de === 0 && b4.vers === -1 && b4.uid && b4.maj && b4.raccord,
+      "raccord validé : un tracé jonction 0 → −1 en session (uid, date), reconnu comme raccord du débouché", b4);
+    verifier(b4.iti.ok && b4.iti.niveaux.join() === "0,-1", "avec le raccord : l'itinéraire passe du niveau 0 au −1", b4.iti);
+    verifier(b4.c13.length === 0 && b4.pente === null,
+      "Vérifier le plan : plus de C13 ; le raccord n'est pas une galerie inclinée de la 3D (la masse porte la descente)", b4);
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du débouché rouverte");
+    await page.waitForTimeout(400);
+    const b5 = await page.evaluate(function () {
+      const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche");
+      const r = { alerte: !!bloc.querySelector(".kta-note-popup-debouche-alerte"),
+        bouton: !!bloc.querySelector(".kta-note-popup-debouche-proposer") };
+      window.map.closePopup();
+      return r;
+    });
+    verifier(!b5.alerte && !b5.bouton, "fiche : raccord présent, plus d'avertissement ni de bouton", b5);
+    const b6 = await page.evaluate(async function () {
+      const D = window.__db;
+      window.HistoryManager.undo();
+      await D.pause(300);
+      const r = { jonctions: window.getRoads().filter(function (q) { return q.type === "jonction"; }).length,
+        iti: (await D.itineraire()).ok };
+      window.HistoryManager.redo();
+      await D.pause(300);
+      r.refait = window.getRoads().filter(function (q) { return q.type === "jonction"; }).length;
+      return r;
+    });
+    verifier(b6.jonctions === 0 && b6.iti === false && b6.refait === 1,
+      "⏪ retire le raccord (l'itinéraire ne passe plus), ⏩ le remet", b6);
+
+    // ── D. Vue 3D : descente, bascule, remontée, ouverture vue d'en bas ──
+    for (const rendu of ["structures", "mixte", "galerie"]) {
+      const d = await page.evaluate(async function (rendu) {
+        const D = window.__db, K = window.KtaVue3D, o = {};
+        await D.ouvrir3d(rendu, -12, 0, 90);
+        const e = K.etat();
+        o.rendu = e.rendu; o.debouches = e.debouches; o.fonds = e.masses.fonds; o.bornes = e.masses.bornes;
+        o.voisin = (e.voisins.niveaux[0] || {}).dy;
+        // Vu d'en haut : dans le contour, le regard descend sous le sol du niveau, jusqu'au sol du dessous au fond.
+        o.hautRampe = D.rayon(-5, 1.5, 1, [0, -1, 0]); o.hautFond = D.rayon(6, 1.5, 1, [0, -1, 0]);
+        o.hautHors = D.rayon(-8, 0.6, 1, [0, -1, 0]);
+        o.descente = await D.marcher(0.25, 110);
+        o.plateau = D.lire();
+        await D.pause(300);
+        o.pansBas = K.etat().debouches;
+        // Vu d'en bas : plafond ouvert sur le contour, intact dans la galerie à côté.
+        o.basDedans = D.rayon(6, 0, 1, [0, 1, 0]); o.basHors = D.rayon(6, 10, 1, [0, 1, 0]);
+        K.placer(D.P(6, 0).x, D.P(6, 0).y, 0);
+        o.versNord = await D.marcher(0.25, 24);
+        o.nord = D.lire();
+        K.placer(D.P(6, -6).x, D.P(6, -6).y, 180);
+        await D.marcher(0.25, 24);
+        o.revenu = D.lire();
+        K.tourner(90);
+        o.montee = await D.marcher(0.25, 110);
+        o.sommet = D.lire();
+        return o;
+      }, rendu);
+      const t = "3D " + rendu + " : ";
+      verifier(d.rendu === rendu && d.debouches.masses.length === 1 && proche(d.debouches.masses[0].D, 5) &&
+        proche(d.debouches.masses[0].roche, 3) && d.debouches.masses[0].decale === 0 && proche(d.fonds[0], -5) &&
+        d.bornes[0] === false && d.debouches.dessines >= 1 && d.debouches.pans.roche > 0,
+        t + "débouché dessiné, fond à −5 m (sol du −1, sans borne), 3 m de roche jusqu'à son plafond", d.debouches);
+      verifier(d.hautRampe && d.hautRampe.y < -0.1 && d.hautFond && proche(d.hautFond.y, -5, 0.1) &&
+        d.hautHors && d.hautHors.y > -0.05,
+        t + "vu d'en haut : sol du niveau troué sur le contour, fond au sol du niveau du dessous, sol intact à côté",
+        [d.hautRampe, d.hautFond, d.hautHors]);
+      verifier(d.plateau.n === -1 && d.plateau.fr === 1 && d.plateau.sol === 0 && d.plateau.x > 4 &&
+        d.plateau.chutes === 0 && proche(d.plateau.cam, 1.6),
+        t + "descente à pied par la pente jusqu'au sol du niveau −1 (scène passée au −1, aucune chute)", d.plateau);
+      verifier(d.descente.saut < 0.3, t + "caméra continue à la bascule de niveau (aucun saut de hauteur)", d.descente);
+      verifier(d.pansBas.masses.length === 1 && proche(d.pansBas.masses[0].decale, 5) && d.pansBas.masses[0].autre === 0,
+        t + "au niveau −1, le débouché est emprunté (décalé du dénivelé) et dessiné par lui", d.pansBas.masses);
+      verifier((!d.basDedans || d.basDedans.y > 4.9) && d.basHors && proche(d.basHors.y, 2, 0.05),
+        t + "vu d'en bas : plafond ouvert sur le contour, plafond à 2 m dans la galerie à côté", [d.basDedans, d.basHors]);
+      if (rendu !== "structures") {
+        verifier(d.descente.refus > 0 && d.plateau.x < 8 && d.pansBas.pans.tranche > 0 && d.pansBas.pans.ouverts > 0,
+          t + "bord du fond : roche là où le −1 n'a pas de vide (le pas s'y arrête), ouvert sur sa galerie", d.pansBas.pans);
+      }
+      verifier(d.versNord.refus === 0 && proche(d.nord.z, -6, 0.1) && d.nord.n === -1,
+        t + "on sort du débouché dans la galerie du −1", d.nord);
+      verifier(d.sommet.n === 0 && d.sommet.fr === 2 && d.sommet.sol === 0 && d.sommet.x < -6.5 && d.montee.saut < 0.3,
+        t + "remontée à pied : scène revenue au niveau 0, sortie dans sa galerie", [d.sommet, d.montee]);
+      if (rendu === "mixte" && CAPTURES) {
+        await page.evaluate(async function () {
+          const D = window.__db, K = window.KtaVue3D;
+          K.placer(D.P(-9, 0).x, D.P(-9, 0).y, 90);
+          await D.pause(900);
+        });
+        await capture(page, "d1-3d-haut-de-la-pente");
+        await page.evaluate(async function () {
+          const D = window.__db, K = window.KtaVue3D;
+          K.placer(D.P(-6.2, 0).x, D.P(-6.2, 0).y, 90);
+          await D.marcher(0.25, 60);
+          await D.pause(900);
+        });
+        await capture(page, "d2-3d-dans-la-pente");
+        await page.evaluate(async function () {
+          const D = window.__db, K = window.KtaVue3D;
+          await D.marcher(0.25, 60);
+          K.placer(D.P(6, 6).x, D.P(6, 6).y, 0);
+          await D.pause(900);
+        });
+        await capture(page, "d3-3d-vu-du-dessous");
+      }
+    }
+    // Sans pente : puits droit. On y tombe, puis la scène passe au niveau du dessous.
+    const d2 = await page.evaluate(async function () {
+      const D = window.__db, K = window.KtaVue3D, o = {};
+      if (K.etat().ouvert !== false) await K.fermer();
+      D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -2, 8, 2) });
+      await D.ouvrir3d("mixte", -9, 0, 90);
+      await D.marcher(0.25, 16);
+      await D.pause(900);
+      o.tombe = D.lire();
+      await D.marcher(0.25, 4);
+      o.apres = D.lire();
+      return o;
+    });
+    verifier(d2.tombe.chutes === 1 && d2.apres.n === -1 && d2.apres.sol === 0,
+      "3D sans pente : puits droit, on y tombe et la scène passe au niveau −1", d2);
+
+    // ── E. Plancher : la table des niveaux des réglages du plan ──
+    const e0 = await page.evaluate(async function () {
+      const D = window.__db, K = window.KtaVue3D, o = {};
+      if (K.etat().ouvert !== false) await K.fermer();
+      window.ProfondeurNiveaux.ouvrirSaisie();
+      await D.pause(300);
+      const racine = document.getElementById("kta-prof-table");
+      const champ = function (k) { return racine.querySelector('.kta-prof-pl[data-pl="' + k + '"]'); };
+      const lu = function (k) { return { lecture: champ(k).disabled, valeur: champ(k).value }; };
+      o.colonne = !!racine.querySelector(".kta-prof-col-pl");
+      o.parSols = lu("0"); o.bas = lu("-1");
+      // Sol du −1 vidé : le plancher du 0 n'est plus donné par les sols, il se saisit.
+      const sol = racine.querySelector('.kta-prof-val[data-niv="-1"]');
+      sol.value = ""; sol.dispatchEvent(new Event("input", { bubbles: true }));
+      o.sansSol = lu("0");
+      champ("0").value = "3.5"; champ("0").dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("kta-prof-ok").click();
+      await D.pause(300);
+      const v = window.getNiveauVertical(0);
+      o.ecrit = { plancher: v.plancherM, source: v.sourcePlancher, denivele: window.KtaGalerie.denivele(-1, 0) };
+      window.setPlanPlanchersNiveaux(null, {});
+      window.setPlanProfondeurs(null, { "0": -26, "-1": -31 });
+      o.remis = window.getNiveauVertical(0).plancherM;
+      return o;
+    });
+    verifier(e0.colonne && e0.parSols.lecture && Number(e0.parSols.valeur) === 3 && !e0.bas.lecture &&
+      Number(e0.bas.valeur) === 2,
+      "réglages du plan : colonne Plancher ; deux sols renseignés : l'écart du niveau du dessous (3 m), en lecture ; " +
+      "sans niveau dessous : le réglage (2 m), saisissable", e0);
+    verifier(!e0.sansSol.lecture && Number(e0.sansSol.valeur) === 2 && e0.ecrit.plancher === 3.5 &&
+      e0.ecrit.source === "pref" && proche(e0.ecrit.denivele, 5.5) && e0.remis === 2,
+      "réglages du plan : sans le sol du dessous, le plancher se saisit ; 3,5 m validé : retenu sur l'appareil, " +
+      "dénivelé 2 + 3,5 m", e0);
+
+    // ── E. Plancher réglé, F. Niveaux entremêlés, G. Sans la case ──
+    const e1 = await page.evaluate(async function () {
+      const D = window.__db, K = window.KtaVue3D, o = {};
+      const mesure = async function () {
+        if (K.etat().ouvert !== false) await K.fermer();
+        await D.ouvrir3d("mixte", -12, 0, 90);
+        const e = K.etat(), m = e.debouches.masses[0] || {};
+        return { D: m.D, roche: m.roche, voisin: (e.voisins.niveaux[0] || {}).dy, pans: e.debouches.pans };
+      };
+      if (K.etat().ouvert !== false) await K.fermer();
+      D.semer({ debouche: true });
+      window.setPlanProfondeurs(null, {});
+      o.vertical = window.getNiveauVertical(0);
+      o.defaut = await mesure();
+      window.setPlanPlanchersNiveaux(null, { "0": 3.5 });
+      o.regle = await mesure();
+      o.source = window.getNiveauVertical(0).sourcePlancher;
+      window.setPlanPlanchersNiveaux(null, {});
+      o.remis = await mesure();
+      // Entremêlés : le plafond du −1 (−27,5 + 2) monte 0,5 m au-dessus du sol du 0.
+      window.setPlanProfondeurs(null, { "0": -26, "-1": -27.5 });
+      o.ecart = window.getNiveauVertical(-1).ecartM;
+      o.entre = await mesure();
+      o.c14 = D.constats("C14");
+      o.descente = await D.marcher(0.25, 110);
+      o.fond = D.lire();
+      if (K.etat().ouvert !== false) await K.fermer();
+      // Sans la case : −¾ de 5 m = −3,75 m, borné au plafond du −1 (−5 + 2) + 0,3 m, comme avant.
+      window.setPlanProfondeurs(null, { "0": -26, "-1": -31 });
+      D.semer({ comble: -0.75 });
+      await D.ouvrir3d("mixte", -12, 0, 90);
+      const e = K.etat();
+      o.sans = { fonds: e.masses.fonds, bornes: e.masses.bornes, debouches: e.debouches.masses.length,
+        dessines: e.debouches.dessines, c14: D.constats("C14").length, c13: D.constats("C13").length };
+      await D.marcher(0.25, 110);
+      o.sansFond = D.lire();
+      await K.fermer();
+      return o;
+    });
+    verifier(e1.vertical.solM === null && e1.vertical.plancherM === 2 && e1.vertical.sourcePlancher === "defaut" &&
+      proche(e1.defaut.D, 4) && proche(e1.defaut.roche, 2) && proche(e1.defaut.voisin, -4),
+      "plancher par défaut (2 m, sols non renseignés) : profondeur 4 m = hauteur du −1 + 2 m, voisin à −4 m (valeurs " +
+      "d'avant le réglage)", e1.defaut);
+    verifier(proche(e1.regle.D, 5.5) && proche(e1.regle.roche, 3.5) && proche(e1.regle.voisin, -5.5) &&
+      e1.source === "pref" && proche(e1.remis.D, 4),
+      "plancher réglé à 3,5 m : 3,5 m de roche à traverser, niveau du dessous à −5,5 m ; remis au défaut : 4 m",
+      [e1.regle, e1.remis]);
+    verifier(proche(e1.ecart, -0.5) && proche(e1.entre.D, 1.5) && e1.entre.roche === 0 && !e1.entre.pans.roche &&
+      e1.c14.length === 1 && e1.c14[0].gravite === "info" && e1.c14[0].niveaux.join() === "0,-1",
+      "niveaux entremêlés (écart −0,5 m) : C14 dans Vérifier le plan (0 et −1), débouché de 1,5 m sans roche", e1);
+    verifier(e1.fond.n === -1 && e1.fond.sol === 0 && e1.fond.chutes === 0 && e1.descente.saut < 0.3,
+      "niveaux entremêlés : descente à pied jusqu'au sol du −1, sans saut", [e1.fond, e1.descente]);
+    verifier(proche(e1.sans.fonds[0], -2.7) && e1.sans.bornes[0] === true && e1.sans.debouches === 0 &&
+      e1.sans.dessines === 0 && e1.sans.c13 === 0 && e1.sans.c14 === 0 && e1.sansFond.n === 0 && e1.sansFond.fr === 0,
+      "sans la case : sol abaissé borné au-dessus du plafond du −1 (−2,7 m), on reste au niveau 0, aucun constat",
+      [e1.sans, e1.sansFond]);
+
+    // Fenêtre « Vérifier le plan » : les deux contrôles s'y lisent, la ligne des niveaux entremêlés (sans objet) se
+    // touche sans erreur et se range en « Vu, normal ».
+    await page.evaluate(function () {
+      const D = window.__db;
+      window.setPlanProfondeurs(null, { "0": -26, "-1": -27.5 });
+      D.semer({ debouche: true });
+      window.KtaVerifierPlan.ouvrir();
+    });
+    await attendre(page, function () { return !!document.getElementById("kta-verif-modal"); }, 5000);
+    const f1 = await page.evaluate(function () {
+      const m = document.getElementById("kta-verif-modal");
+      const lignes = Array.from(m.querySelectorAll("[data-verif-i]")).map(function (e) {
+        return { i: e.getAttribute("data-verif-i"), t: e.textContent };
+      });
+      return { controles: Array.from(m.querySelectorAll(".kta-verif-controle")).map(function (e) { return e.textContent; }),
+        c13: lignes.filter(function (l) { return /sans tracé jonction/.test(l.t); }),
+        c14: lignes.filter(function (l) { return /écart négatif/.test(l.t); }) };
+    });
+    verifier(f1.c13.length === 1 && f1.c14.length === 1 && /Niveaux 0 et -1/.test(f1.c14[0].t) && /0[.,]5/.test(f1.c14[0].t) &&
+      f1.controles.some(function (t) { return /débouche sans raccord/.test(t); }) &&
+      f1.controles.some(function (t) { return /Niveaux entremêlés/.test(t); }),
+      "fenêtre Vérifier le plan : « débouche sans raccord » et « Niveaux entremêlés » (niveaux 0 et −1, écart 0,5 m)", f1);
+    if (f1.c14.length) {
+      await page.click('#kta-verif-modal [data-verif-i="' + f1.c14[0].i + '"]');
+      await page.waitForTimeout(600);
+      const f2 = await page.evaluate(async function () {
+        const b = document.getElementById("kta-verif-bandeau"), r = { bandeau: !!b };
+        r.info = b ? b.querySelector(".kta-verif-info").textContent : "";
+        if (b) b.querySelector('[data-verif="vu"]').click();
+        await window.__db.pause(500);
+        r.apres = window.__db.constats("C14").length;
+        r.retablis = window.KtaVerifierPlan.retablirTout();
+        r.revenu = window.__db.constats("C14").length;
+        window.KtaVerifierPlan.fermer();
+        window.setPlanProfondeurs(null, { "0": -26, "-1": -31 });
+        return r;
+      });
+      verifier(f2.bandeau && /écart négatif/.test(f2.info) && f2.apres === 0 && f2.retablis === 1 && f2.revenu === 1,
+        "niveaux entremêlés : ligne touchée (bandeau, aucune erreur), « Vu, normal » la range, Rétablir la rend", f2);
+    }
+
+    verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 3));
+  } catch (e) {
+    pb("exception du harnais : " + (e && e.stack));
+  } finally {
+    await nav.close();
+    server.close();
+  }
+  console.log("");
+  if (problemes.length) {
+    console.log("❌ CHECKUP ROUGE — " + problemes.length + " problème(s)");
+    process.exit(1);
+  }
+  console.log("🎉 CHECKUP VERT — sol abaissé qui débouche : case, carte, raccord, itinéraire, Vérifier le plan, vue 3D.");
+  process.exit(0);
+})();

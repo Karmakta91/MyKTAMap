@@ -181,7 +181,8 @@
   // en 3D ; la pente va du sol du niveau de départ au sol du niveau d'arrivée, répartie sur la longueur 2D du tracé
   // (rien à saisir). Dénivelé = sol(arrivée) − sol(départ) (config.js > getNiveauVertical) quand les deux sols sont
   // renseignés (l'écart saisi fait foi, négatif compris) ; sinon, par niveau franchi, la hauteur de galerie du niveau
-  // du dessous plus ROCHE_SANS_SOLS_M de roche, dans le sens des numéros (plan sans réglage : 4 m par niveau).
+  // du dessous plus le plancher du niveau du dessus (config.js > getNiveauVertical().plancherM, réglé par niveau),
+  // dans le sens des numéros (plan sans réglage : 4 m par niveau).
   // Hauteur sous plafond :
   // interpolée de celle du niveau de départ à celle du niveau d'arrivée. Vue d'un niveau, la galerie part
   // TOUJOURS de son bout (y = 0 au sol du niveau) : t ∈ [0, 1] le long du tracé, sol à dY·t, plafond à
@@ -191,14 +192,16 @@
   // Lue par vue3d.js (volume, caméra, pas, itinéraire) : une seule règle.
   // m : épaisseur de roche entre deux niveaux quand leurs sols manquent (décision produit) : sans elle, la bouche
   // d'un puits s'ouvrait directement sur le niveau du dessous (trou noir en « Le mien », aucune paroi). Une seule
-  // règle pour la galerie inclinée, les niveaux voisins et les passages de la 3D (tous lisent denivele).
+  // règle pour la galerie inclinée, les niveaux voisins, les passages de la 3D et le sol abaissé qui débouche (tous
+  // lisent denivele). Repli quand config.js ne répond pas ; sinon le plancher réglé du niveau (`plancher`).
   const ROCHE_SANS_SOLS_M = 2;
 
   function _vertical(n) {
     const f = window.getNiveauVertical;
     const v = typeof f === "function" ? f(n) : null;
     return { sol: v && Number.isFinite(v.solM) ? v.solM : null,
-      h: v && Number.isFinite(v.hauteurM) && v.hauteurM > 0 ? v.hauteurM : 2 };
+      h: v && Number.isFinite(v.hauteurM) && v.hauteurM > 0 ? v.hauteurM : 2,
+      plancher: v && Number.isFinite(v.plancherM) && v.plancherM > 0 ? v.plancherM : ROCHE_SANS_SOLS_M };
   }
 
   // Largeur (m) de la galerie du niveau `niveau` dont l'axe passe au plus près de (x, y) px, à moins de
@@ -239,7 +242,7 @@
     const va = _vertical(a), vb = _vertical(b);
     if (va.sol !== null && vb.sol !== null) return vb.sol - va.sol;
     let d = 0;
-    for (let n = Math.min(a, b); n < Math.max(a, b); n++) d += _vertical(n).h + ROCHE_SANS_SOLS_M;
+    for (let n = Math.min(a, b); n < Math.max(a, b); n++) d += _vertical(n).h + _vertical(n + 1).plancher;
     return b > a ? d : -d;
   }
 
@@ -257,6 +260,11 @@
     if (!sc || !r || r.type !== "jonction" || !Array.isArray(r.points)) return null;
     if (!Number.isInteger(r.fromLevel) || !Number.isInteger(r.toLevel) || r.fromLevel === r.toLevel) return null;
     if (r.fromLevel !== niveau && r.toLevel !== niveau) return null;
+    // ⚠️ contrat (décision produit) : le raccord d'un sol abaissé qui débouche (masseSol.js > deboucheDuTrace) n'est
+    // pas une galerie inclinée : la masse porte la descente (son sol, ses pentes posées), le tracé ne sert que
+    // l'itinéraire.
+    if (window.KtaMasseSol && typeof window.KtaMasseSol.deboucheDuTrace === "function" &&
+        window.KtaMasseSol.deboucheDuTrace(r)) return null;
     let pts = r.points.filter(function (q) { return q && Number.isFinite(q.x) && Number.isFinite(q.y); })
       .map(function (q) { return [q.x, q.y]; });
     if (pts.length < 2) return null;
@@ -375,6 +383,7 @@
         mel(o.points.length); mel(o.level); mel(ty.length);
         for (let k = 0; k < ty.length; k++) mel(ty.codePointAt(k));
         if (Array.isArray(o.niveaux)) o.niveaux.forEach(mel);   // zone sur plusieurs niveaux
+        if (o.debouche === true) mel(7);   // sol abaissé qui débouche : son raccord n'est plus une galerie inclinée
         const p = o.points[0], q = o.points[o.points.length - 1];
         if (p && q) { mel(p.x * 10); mel(p.y * 10); mel(q.x * 10); mel(q.y * 10); }
       }

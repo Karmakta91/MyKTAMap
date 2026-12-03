@@ -58,12 +58,6 @@
   `qui: Claude · action: topo · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
   · id: detection-contour-milieu-trait`
 
-- **Sol abaissé qui débouche sur le niveau du dessous** — décidé 14/11 (après le lot 4 de la masse au sol) : en 3D, le
-  plafond de la galerie du dessous s'ouvre et l'on descend à pied (comme la pente) ; itinéraire seulement par tracé
-  jonction ; Vérifier le plan signale l'absence de raccord. QCM d'abord : quand ça perce, sens de −1, proposer le tracé.
-  `qui: Claude · action: QCM puis lot · fini: descente 3D prouvée, raccord signalé · depuis: 14/11/2026 · taille: M
-  · id: sol-abaisse-niveau-dessous`
-
 - **Vue 3D : capture de la vue en PNG** — ✅ vérifié 02/12 : aucune capture dans vue3d.js. Partager une vue,
   l'insérer dans un compte rendu (repli partage iPhone, cf telechargement-commun-ios).
   `qui: Claude · action: topo puis lot · fini: PNG de la vue téléchargé, Chromium et WebKit · depuis: 02/12/2026 · taille: S · id: vue3d-capture-png`

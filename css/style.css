@@ -19109,6 +19109,21 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   height: 14px; }
 .kta-legende-rampe svg { width: 16px; height: 16px; stroke-width: 3; }
 .leaflet-interactive.kta-rampe-chevron, .kta-rampe-chevron { pointer-events: none; }
+/* Sol abaissé qui débouche : marques de la carte (zones.js > ktaMarquesDebouche). L'étiquette est posée sur le papier
+   du plan, qui ne suit pas le thème : couleurs fixes, liseré clair comme les chevrons de pente. */
+.kta-debouche-fleche, .kta-debouche-ouverture, .kta-debouche-lisere, .kta-debouche-apercu { pointer-events: none; }
+.kta-debouche-etiquette {
+  pointer-events: none; white-space: nowrap; font-size: 13px; font-weight: 700; line-height: 18px; color: #3a2c12;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
+}
+.kta-note-popup-debouche { margin-top: 8px; }
+.kta-note-popup-debouche[hidden] { display: none; }
+.kta-note-popup-debouche-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kta-note-popup .kta-note-popup-debouche-case input {
+  width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 0 !important;
+}
+.kta-note-popup-debouche-etat { margin-top: 4px; color: var(--kta-texte-2); font-size: 12px; line-height: 1.4; }
+.kta-note-popup-debouche-alerte { color: var(--kta-avert); }
 .kta-note-popup-comble .kta-note-popup-actions { margin-top: 6px; }
 .kta-note-popup-comble-appliquer {
   background: rgba(140, 180, 255, 0.14);
@@ -19136,7 +19151,7 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-ligne.kta-prof-incoherent .kta-prof-niv { color: var(--kta-avert); }
 /* Table sol / hauteur / écart (⚙️ et Générateur) : grille pour que les colonnes s'alignent sur l'en-tête. */
 .kta-prof-ligne {
-  display: grid; grid-template-columns: 38px repeat(3, minmax(0, 1fr)) 34px; align-items: center; gap: 6px;
+  display: grid; grid-template-columns: 38px repeat(4, minmax(0, 1fr)) 34px; align-items: center; gap: 6px;
   padding: 6px 8px; margin-bottom: 5px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--kta-bordure);
@@ -19145,14 +19160,17 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-niv {
   flex: 0 0 44px; font-weight: 700; font-size: 13px; color: var(--kta-accent-texte); text-align: center;
 }
-.kta-prof-val, .kta-prof-h, .kta-prof-ecart { width: 100%; min-width: 0; box-sizing: border-box; }
+.kta-prof-val, .kta-prof-h, .kta-prof-ecart, .kta-prof-pl { width: 100%; min-width: 0; box-sizing: border-box; }
 .kta-prof-val:disabled, .kta-prof-ecart:disabled { opacity: 0.35; }
+/* Plancher donné par les sols : valeur lue, pas saisie (elle sert : texte plein, bord en tirets). */
+.kta-prof-pl:disabled { color: var(--kta-texte-3); border-style: dashed; }
 .kta-prof-entete { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
 .kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
 .kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
+.kta-prof-mono .kta-prof-pl, .kta-prof-mono .kta-prof-col-pl,
 .kta-prof-mono .kta-prof-col-sol, .kta-prof-mono .kta-prof-col-ecart,
 .kta-prof-mono .kta-prof-col-sans { display: none; }
 .kta-prof-unite { font-size: 12px; color: var(--kta-texte-3); }

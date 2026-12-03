@@ -14,6 +14,31 @@ sur un même niveau, la hauteur de vide varie du tout au tout, et l'on marche tr
 remblai partiel par une pente douce, marcher dessus sous le ciel, ramper là où il reste peu de vide, et buter
 seulement là où il n'en reste plus.
 
+## Décision de KARMA (02 et 03/12/2026) — sol abaissé qui débouche
+
+QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
+- **Perce explicite** : case « Débouche en dessous » dans la fiche d'une masse au sol de part négative
+  (`debouche: true`). Cochée, le sol descend jusqu'au sol du niveau du dessous et le plafond de celui-ci s'ouvre. Rien
+  d'automatique : case décochée par défaut, aucun plan existant ne change. Lecture unique `masseSol.js > debouche`.
+- **3D** : vu d'en bas, une ouverture dans le plafond ; on descend et l'on remonte à pied par les pentes posées,
+  comme les pentes existantes. La scène passe d'un niveau à l'autre à mi-profondeur, sans fondu.
+- **Itinéraire** : seulement par un tracé jonction, **proposé puis validé** par l'utilisateur (comme les raccords des
+  passages entre niveaux) ; sans tracé, pas de passage. « Vérifier le plan » signale un débouché sans raccord (C13).
+- **Épaisseur du plancher** : réglage par niveau (Générateur et réglages du plan, à côté de l'écart et de la
+  hauteur, cascade pref → plan-config → 2 m). Il remplace la constante de 2 m de roche entre deux niveaux sans sols
+  et donne la roche que le débouché traverse ; avec deux sols renseignés, l'écart reste la seule vérité (le champ le
+  montre en lecture). Mesuré : sans réglage, la profondeur et l'altitude du niveau du dessous sont celles d'avant.
+- **Niveaux entremêlés** (écart négatif) : une ligne dans « Vérifier le plan » (C14 : niveaux, écart) ; la 3D garde
+  l'union des vides (aucune roche entre eux), le débouché y reste praticable. Rien sur la carte 2D.
+- **2D** : sur son niveau, motif en losanges et flèche ↓ avec le niveau atteint ; sur le niveau du dessous, contour
+  de l'ouverture en pointillé ; la fiche dit le niveau atteint ; une ligne de légende dès qu'une zone débouche.
+  Styles par le canon, exports image comme à l'écran.
+- **Limites** : le volume exploité compte encore la part × hauteur, pas la profondeur du débouché ; la mini-carte 3D
+  et le survol de l'itinéraire ne le connaissent pas ; KMZ et GeoJSON portent le champ sans la flèche ; pas une
+  colonne du Tableur.
+- Code : `masseSol.js`, `vue3d.js` § `DEBOUCHE`, `zones.js > ktaMarquesDebouche`, `verifierPlan.js` (C13, C14).
+  Doc : `multilevel-pathfinding.md` § Sol abaissé qui débouche, `tracking.md` § Vue 3D, `data-formats.md`.
+
 ## Décision de KARMA (15/11/2026, soir) — masse non exploitée
 
 QCM du 15/11 au soir (1a 2a 3a 4a). Une masse au sol a désormais une **sorte** : **remblai** (défaut, ce qu'elle

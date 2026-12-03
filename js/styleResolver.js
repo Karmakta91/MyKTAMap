@@ -11,6 +11,8 @@
 //   autres vecteurs : l'ordre d'empilement zones < structures tient). opts.flat = true → aplat de repli
 //   (export bitmap, KMZ, fond OSM, pastilles). opts.comble (−1 à 1, absent = ½) → densité des grains de `masse-sol`.
 //   opts.nonExploitee → masse non exploitée : même sable, appareil de blocs sans grains (aplat plus dense en flat).
+//   opts.debouche → sol abaissé qui débouche sur le niveau du dessous : même sable, quadrillage en losanges (aplat
+//   plus dense en flat).
 // · ktaStyleBuiltins(cat) → clés built-in · ktaSwatchColor · ktaTypeSwatchHtml · ktaLabelAvecPastille
 // · ktaCombleZone(zone) → part comblée d'une masse au sol (absent = ½) · KTA_ORDRE_ZONES (empilement des zones)
 // · ktaMasseNonExploitee(zone) → masse non exploitée ? · ktaStyleOptsZone(zone) → opts de ktaResolveStyle d'une zone
@@ -58,14 +60,18 @@
       // Masse NON EXPLOITÉE (`nature: "non-exploitee"`, part > 0 : ktaMasseNonExploitee) : même sable, appareil de
       // blocs (`blocs`) au trait `grain`, sans grains ni galets, quelle que soit la part ; aplat plus dense
       // (`_flatFillOpacityNe`) là où il n'y a pas de motif (export PNG, KMZ, fond OSM, pastille).
+      // Sol abaissé qui DÉBOUCHE (masseSol.js > debouche, `opts.debouche`) : même sable, quadrillage en losanges
+      // (`losanges`, deux familles de traits à 45°) au trait `grain`, sans grains : une ouverture, pas un creux ;
+      // aplat `_flatFillOpacityDb` là où il n'y a pas de motif.
       "masse-sol": {
         color: "#6b5532", fillColor: "#c9b48c", fillOpacity: 1, weight: 3, opacity: 1, dashArray: "4 3",
         _flatFill: "#c9b48c", _flatFillOpacity: 0.5,
         _motif: { genre: "grains", fondOpacite: 0.5, grain: "#45361f", galet: "#efe6d0", creux: "#f7f1e3", tuile: 48,
           cases: [11, 10],
           rGrain: 1.4, rGalet: 2.6, partGalets: 0.3, plafond: 0.85,
-          blocs: { haut: 12, long: 24, trait: 1.3, opacite: 0.8 } },
-        _flatFillOpacityNe: 0.85
+          blocs: { haut: 12, long: 24, trait: 1.3, opacite: 0.8 },
+          losanges: { pas: 12, trait: 1.2, opacite: 0.75 } },
+        _flatFillOpacityNe: 0.85, _flatFillOpacityDb: 0.7
       },
       // Zone jonction (salle dont le sol monte d'un niveau à l'autre). ⚠️ contrat (décision produit) : sa couleur
       // EST celle du tracé jonction (`_couleurDe`, couleur choisie comprise) : changer l'une change l'autre. Les
@@ -232,7 +238,27 @@
     g.stroke();
     g.globalAlpha = 1;
   }
-  // `part` : genre "grains" seulement (_partGrains) ; la clé du cache la porte ("ne" = blocs, masse non exploitée).
+  // Tuile de losanges (sol abaissé qui débouche) : deux familles de traits à 45°, espacées de `pas` px le long des
+  // axes ; la tuile (m.tuile, multiple de `pas`) se raccorde sans couture.
+  function _tuileLosanges(c, g, fond, m) {
+    const T = m.tuile, b = m.losanges;
+    c.width = T; c.height = T;
+    g.globalAlpha = m.fondOpacite;
+    g.fillStyle = fond;
+    g.fillRect(0, 0, T, T);
+    g.globalAlpha = b.opacite;
+    g.strokeStyle = m.grain;
+    g.lineWidth = b.trait;
+    g.beginPath();
+    for (let k = -T; k <= 2 * T; k += b.pas) {
+      g.moveTo(k, 0); g.lineTo(k + T, T);
+      g.moveTo(k, 0); g.lineTo(k - T, T);
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+  // `part` : genre "grains" seulement (_partGrains) ; la clé du cache la porte ("ne" = blocs, masse non exploitée ;
+  // "db" = losanges, sol abaissé qui débouche).
   function _motifCanvas(cle, fond, m, part) {
     const k = m.genre === "grains" ? cle + "@" + part : cle;
     if (Object.prototype.hasOwnProperty.call(_motifs, k)) return _motifs[k];
@@ -243,7 +269,9 @@
         const c = document.createElement("canvas");
         const g = c.getContext && c.getContext("2d");
         if (g && typeof g.createPattern === "function") {
-          if (part === "ne") _tuileBlocs(c, g, fond, m); else _tuileGrains(c, g, fond, m, part);
+          if (part === "ne") _tuileBlocs(c, g, fond, m);
+          else if (part === "db") _tuileLosanges(c, g, fond, m);
+          else _tuileGrains(c, g, fond, m, part);
           motif = g.createPattern(c, "repeat");
         }
       } else if (typeof document !== "undefined" && document && typeof document.createElement === "function") {
@@ -277,9 +305,10 @@
 
   // Échantillon de légende d'un type à grains : la tuile du cran ½ en image (data:), OPAQUE — fond composé sur le
   // papier du plan : sur une surface sombre de l'interface, le sable translucide sortait brun foncé. null sans canvas.
+  // `genre` : "ne" (blocs, masse non exploitée), "db" (losanges, sol abaissé qui débouche), sinon les grains.
   const _echantillons = {};
-  function _echantillonGrains(cle, fond, m, ne) {
-    const k = ne ? cle + "@ne" : cle;
+  function _echantillonGrains(cle, fond, m, genre) {
+    const k = genre ? cle + "@" + genre : cle;
     if (Object.prototype.hasOwnProperty.call(_echantillons, k)) return _echantillons[k];
     let url = null;
     try {
@@ -287,7 +316,9 @@
         const c = document.createElement("canvas");
         const g = c.getContext && c.getContext("2d");
         if (g && typeof c.toDataURL === "function") {
-          if (ne) _tuileBlocs(c, g, fond, m); else _tuileGrains(c, g, fond, m, _partGrains(m, 0.5));
+          if (genre === "ne") _tuileBlocs(c, g, fond, m);
+          else if (genre === "db") _tuileLosanges(c, g, fond, m);
+          else _tuileGrains(c, g, fond, m, _partGrains(m, 0.5));
           g.globalCompositeOperation = "destination-over";
           g.fillStyle = "#ffffff";
           g.fillRect(0, 0, c.width, c.height);
@@ -367,6 +398,8 @@
       }
       const ne = !!(opts && opts.nonExploitee) && s._flatFillOpacityNe !== undefined;
       if (ne) s._flatFillOpacity = s._flatFillOpacityNe;
+      const db = !!(opts && opts.debouche) && s._flatFillOpacityDb !== undefined;
+      if (db) s._flatFillOpacity = s._flatFillOpacityDb;
       if (plat && s._flatFill) {
         s.fillColor   = s._flatFill;
         s.fillOpacity = (s._flatFillOpacity !== undefined) ? s._flatFillOpacity : s.fillOpacity;
@@ -376,7 +409,8 @@
       _appliquerOverride(categorie, cle, s);
       if (!plat && s._motif && s.fillColor === fondCanon) {
         const part = s._motif.genre !== "grains" ? undefined
-          : (ne && s._motif.blocs) ? "ne" : _partGrains(s._motif, opts && opts.comble);
+          : (ne && s._motif.blocs) ? "ne" : (db && s._motif.losanges) ? "db"
+            : _partGrains(s._motif, opts && opts.comble);
         const motif = _motifCanvas(cle, fondCanon, s._motif, part);
         if (motif) {
           s.fillColor = motif;
@@ -385,7 +419,8 @@
           s.fillOpacity = s._flatFillOpacity;
         }
       }
-      delete s._flatFill; delete s._flatFillOpacity; delete s._flatFillOpacityNe; delete s._motif;
+      delete s._flatFill; delete s._flatFillOpacity; delete s._flatFillOpacityNe; delete s._flatFillOpacityDb;
+      delete s._motif;
       return s;
     }
     if (window.LegendCustomization && typeof window.LegendCustomization.findCustomEntry === "function") {
@@ -414,13 +449,16 @@
 
   // Image (data:) de l'échantillon d'un type à grains (masse au sol), opaque, cran ½ ; null pour tout autre type,
   // sans canvas, ou si la couleur canon est remplacée (Légende → Modifier : l'aplat choisi fait foi).
-  // `opts.nonExploitee` : l'appareil de blocs de la masse non exploitée.
+  // `opts.nonExploitee` : l'appareil de blocs de la masse non exploitée ; `opts.debouche` : les losanges du sol
+  // abaissé qui débouche.
   function ktaEchantillonType(categorie, cle, opts) {
     const t = CANON[categorie] && CANON[categorie][cle];
     if (!t || !t._motif || t._motif.genre !== "grains") return null;
     const s = ktaResolveStyle(categorie, cle, { flat: true });
     if (!s || s.fillColor !== t._flatFill) return null;
-    return _echantillonGrains(cle, t.fillColor, t._motif, !!(opts && opts.nonExploitee) && !!t._motif.blocs);
+    const genre = opts && opts.debouche && t._motif.losanges ? "db"
+      : (opts && opts.nonExploitee && t._motif.blocs ? "ne" : null);
+    return _echantillonGrains(cle, t.fillColor, t._motif, genre);
   }
 
   // Pastille HTML résolue en direct (trait ou carré bordé), à la place d'un émoji de couleur
@@ -500,10 +538,11 @@
   window.ktaMasseNonExploitee = function (zone) {
     return !!zone && zone.type === "masse-sol" && zone.nature === "non-exploitee" && window.ktaCombleZone(zone) > 0;
   };
-  // Options de ktaResolveStyle d'une zone (part et nature d'une masse au sol) : carte (zones.js) et exports.
+  // Options de ktaResolveStyle d'une zone (part, nature et débouché d'une masse au sol) : carte (zones.js) et exports.
   window.ktaStyleOptsZone = function (zone) {
     if (!zone || zone.type !== "masse-sol") return undefined;
-    return { comble: window.ktaCombleZone(zone), nonExploitee: window.ktaMasseNonExploitee(zone) };
+    return { comble: window.ktaCombleZone(zone), nonExploitee: window.ktaMasseNonExploitee(zone),
+      debouche: typeof window.ktaDeboucheZone === "function" && !!window.ktaDeboucheZone(zone) };
   };
   window.ktaCombleValide = function (v) { return Number.isFinite(v) && v !== 0 && v >= -1 && v < 1; };
   // Part comblée en texte : « ¼ », « ½ », « ¾ » (« −¼ »… pour un sol abaissé) pour les crans, sinon la valeur (0,9

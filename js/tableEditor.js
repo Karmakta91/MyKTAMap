@@ -771,6 +771,8 @@
     // 🩸 L'identité n'est pas éditable : une cellule `uid` permettrait de casser l'identité d'un objet.
     set.delete("uid");
     set.delete("updatedAt");
+    // « Débouche en dessous » d'un sol abaissé : une case de la fiche (KtaConvertir.changerDebouche), pas une colonne.
+    set.delete("debouche");
     if (_niveauxPlan()) set.add("level");   // multi-niveau : toujours là, même sans aucun `level` (0 par défaut)
     // Masse au sol : la part comblée a sa colonne, même si aucune zone ne la porte encore (absente = ½).
     // Sorte (remblai / masse non exploitée) : sa colonne aussi, absente = remblai.
@@ -1233,6 +1235,7 @@
           if (!(v > 0) && window.KtaConvertir && window.KtaConvertir.poserNature) {
             window.KtaConvertir.poserNature(p, "remblai");   // sorte sans objet sous 0 (même règle que la fiche)
           }
+          if (v > 0) delete p.debouche;   // débouché sans objet au-dessus de 0 (même règle que la fiche)
           _toucher(p);
           _modifie = true;
         }

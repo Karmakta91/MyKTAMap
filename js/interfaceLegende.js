@@ -311,6 +311,17 @@ function _ktaLegendeCorps(src, opts) {
   if (_echNe && _avecNe && _visible("zones", "masse-sol")) {
     contenuZones += `<div class="kta-legende-ligne"><span class="kta-legende-trait" style="background:url(${_echNe}) center/28px; height:14px; border:2px dashed ${_couleurTrait("zones", "masse-sol")};"></span><span class="kta-legende-label">${window.I18n.t("masseSol.nature.nonExploitee")}</span></div>`;
   }
+  // Sol abaissé qui débouche (losanges, ktaEchantillonType { debouche }) : seulement si une zone débouche
+  // (masseSol.js > debouche), même règle que la masse non exploitée.
+  const _echDb = typeof window.ktaEchantillonType === "function"
+    ? window.ktaEchantillonType("zones", "masse-sol", { debouche: true }) : null;
+  const _avecDb = typeof window.ktaDeboucheZone === "function" &&
+    [].concat(typeof window.getZones === "function" ? (window.getZones() || []) : [],
+      typeof window.getAllEmbeddedZones === "function" ? (window.getAllEmbeddedZones() || []) : [])
+      .some(z => !!window.ktaDeboucheZone(z));
+  if (_echDb && _avecDb && _visible("zones", "masse-sol")) {
+    contenuZones += `<div class="kta-legende-ligne"><span class="kta-legende-trait" style="background:url(${_echDb}) center/28px; height:14px; border:2px dashed ${_couleurTrait("zones", "masse-sol")};"></span><span class="kta-legende-label">${window.I18n.t("masseSol.debouche.legende")}</span></div>`;
+  }
   contenuZones += _ligneZone("remblais");
   contenuZones += _ligneZone("effondrement");
   // Inaccessible : fond hachuré, traité à part.
