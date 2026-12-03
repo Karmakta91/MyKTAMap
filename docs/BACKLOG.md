@@ -48,6 +48,13 @@
 
 ## Ensuite
 
+- **Sol et relief : la masse au sol devient un outil à part** — entrée « Sol et relief » sous les POI et au-dessus
+  des zones (Sol relevé / Sol abaissé, même objet masse-sol, aucune migration), fiche en étapes, dessin 2D allégé
+  (voile, grains clairsemés, liseré). Maquette et décisions du 03/12/2026 ; QCM des détails avant le lot.
+  `qui: Claude · action: QCM des détails (libellés, crans en mètres, C1 réglable) puis lot
+  · fini: menu, fiche et 2D livrés, checkups masse-sol et debouche verts, après le merge v2.35.1
+  · depuis: 03/12/2026 · taille: L · id: sol-relief-outil`
+
 - **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
   intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
   appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
