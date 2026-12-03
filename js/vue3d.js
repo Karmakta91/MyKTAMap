@@ -4952,6 +4952,7 @@
     e.placesPassage = new Map();
     let tq = performance.now();
     e.volPassages = _volumesDuNiveau(d).concat(_puitsTraversants());
+    _majConduits();
     mes.volumes = performance.now() - tq; mes.faces = e.msFaces;
     tq = performance.now();
     e.plaquesParoi = new Set(e.volPassages.filter(function (v) { return v.forme === "plaque" && v.point; })
@@ -5284,6 +5285,7 @@
     const e = _e, voulus = _niveauxMontres(), sig = _sigVoisins(), gardes = [];
     // Réfection voulue (hauteur, 🧱, cartes) : rien de gardé ne resservira.
     _purgerCachesNiveau(tout);
+    _majConduits();
     (e.voisins || []).forEach(function (v) {
       const a = voulus.indexOf(v.niveau) >= 0 ? _altitudeVoisin(v.niveau) : null;
       const hv = a ? _hauteurDuNiveau(v.niveau) : 0;
@@ -5834,9 +5836,9 @@
   // vide derrière elle, ni ceux posés dans une zone jonction (sa chambre en pente la remplace). `out` : morceaux
   // dessinés [x0, z0, x1, z1, y0, y1] (relevé du checkup).
   function _paroiEntre(lot, x0, z0, x1, z1, h, col, out) {
-    const e = _e, L = e.entre || [];
+    const e = _e, L = e.entre || [], C = _conduitsTraversant();
     const zones = !e.galerie && (e.pentes || []).some(function (p) { return p.zones && p.zones.length; });
-    if (!L.length && !zones) {
+    if (!L.length && !zones && !C.length) {
       _paroiY(lot, [x0, z0], [x1, z1], 0, h, col);
       if (out) out.push([x0, z0, x1, z1, 0, h]);
       return;
@@ -5870,6 +5872,10 @@
         });
       });
     }
+    C.forEach(function (c) {
+      const a = c.ring;
+      for (let k = 0, j = a.length - 1; k < a.length; j = k++) couper(a[j][0], a[j][1], a[k][0], a[k][1]);
+    });
     ts.sort(function (a, b) { return a - b; });
     const ox = dz / l * 0.02, oz = -dx / l * 0.02;   // vers l'extérieur de la galerie (paroi : intérieur à gauche)
     let prec = null;
@@ -5893,6 +5899,16 @@
         });
         garde = r.filter(function (g) { return g[1] - g[0] > ENTRE.eps; });
         e.paroisCoupees = (e.paroisCoupees || 0) + 1;
+      });
+      // Dans l'emprise d'un conduit qui traverse la tranche (_conduitsTraversant) : rien sur sa hauteur.
+      C.forEach(function (c) {
+        if (!garde.length || !_dansRing(c.ring, mx, mz)) return;
+        const r = [];
+        garde.forEach(function (g) {
+          if (c.y0 > g[0] + ENTRE.eps) r.push([g[0], Math.min(g[1], c.y0)]);
+          if (c.y1 < g[1] - ENTRE.eps) r.push([Math.max(g[0], c.y1), g[1]]);
+        });
+        garde = r.filter(function (g) { return g[1] - g[0] > ENTRE.eps; });
       });
       const cle = JSON.stringify(garde);
       if (prec && prec.cle === cle && Math.abs(prec.t1 - t0) < 1e-9) { prec.t1 = t1; continue; }
@@ -6866,10 +6882,28 @@
   // trou (aucune bouche ne le fait : _volumesDuNiveau). Plafond de M au-dessus de notre sol (entremêlés) : rien.
   // 🩸 Les sols montrés entre M et nous ont le même bit que celui de M : en « Tous », le fond du puits est noir.
   function _puitsTraversants() {
+    const e = _e, l = _niveauxEdition(), i = l.indexOf(e.niveau), vus = _niveauxMontres();
+    return _puitsOuvertsSous().map(function (q) {
+      // Sols des niveaux montrés entre M et nous, troués sur l'emprise (contrat ci-dessus).
+      const entre = vus.filter(function (n) { return l.indexOf(n) > i && l.indexOf(n) < l.indexOf(q.M); })
+        .map(function (n) { return _altitudeVoisin(n).dy; });
+      return { genre: "poi", tag: q.tag, moyen: q.moyen, forme: q.forme, traverse: q.M, point: q.src, ext: {},
+        sol: true, plafond: true, ciel: true, grille: false, echelons: q.moyen === "echelons", passage: false,
+        fond: q.yb, pied: vus.indexOf(q.M) >= 0 ? q.aM : q.yb, solsEntre: entre, cote: 0, appui: null,
+        a: q.a, b: q.b, x: q.x, y: q.y, ramene: q.ramene, dir: q.dir, cx: q.cx, cz: q.cz,
+        r: Math.hypot(q.a, q.b) + VOLUME.marge + VOLUME.cadre };
+    });
+  }
+
+  // Puits ouverts au jour posés sur un niveau M au-dessous du niveau en cours (e.niveau : celui de la scène, ou un
+  // voisin en construction) et qui le traversent → [{ M, src, tag, moyen, forme, aM (sol de M), yb (plafond de M ; m,
+  // repère du niveau en cours), place de _carre (a, b, dir, cx, cz), x, y (px), ramene }]. Plafond de M au-dessus de
+  // notre sol (entremêlés) : aucun.
+  function _puitsOuvertsSous() {
     const e = _e, J = window.KtaPoiJonction, G = window.KtaGalerie, N = e.niveau, out = [];
     const l = _niveauxEdition(), i = l.indexOf(N);
     if (!J || !G || i < 0 || i === l.length - 1) return out;
-    const montres = _pointsMontres(), vus = _niveauxMontres();
+    const montres = _pointsMontres();
     l.slice(i + 1).forEach(function (M) {
       const aM = _altitudeVoisin(M).dy, yb = aM + _hauteurDuNiveau(M);
       if (yb > ENTRE.eps) return;
@@ -6881,17 +6915,56 @@
         const forme = moyen === "escalier" ? "escalier" : "puits";
         const dim = forme === "escalier" ? VOLUME.escalier : [VOLUME.puits, VOLUME.puits];
         const pl = G.placePassage(src, M, e.rendu) || { x: p.x, y: p.y, ang: 0 };
-        // Sols des niveaux montrés entre M et nous, troués sur l'emprise (contrat ci-dessus).
-        const entre = vus.filter(function (n) { return l.indexOf(n) > i && l.indexOf(n) < l.indexOf(M); })
-          .map(function (n) { return _altitudeVoisin(n).dy; });
-        out.push({ genre: "poi", tag: tag, moyen: moyen, forme: forme, traverse: M, point: src, ext: {},
-          sol: true, plafond: true, ciel: true, grille: false, echelons: moyen === "echelons", passage: false,
-          fond: yb, pied: vus.indexOf(M) >= 0 ? aM : yb, solsEntre: entre, cote: 0, appui: null,
+        out.push({ M: M, src: src, tag: tag, moyen: moyen, forme: forme, aM: aM, yb: yb,
           a: dim[0] / 2, b: dim[1] / 2, x: pl.x, y: pl.y, ramene: !!pl.ramene,
           dir: pl.ang + (forme === "escalier" && pl.entree === 1 ? Math.PI : 0),
-          cx: pl.x / e.sc, cz: pl.y / e.sc, r: Math.hypot(dim[0], dim[1]) / 2 + VOLUME.marge + VOLUME.cadre });
+          cx: pl.x / e.sc, cz: pl.y / e.sc });
       });
     });
+    return out;
+  }
+
+  // ⚠️ contrat : un conduit qui traverse la roche d'un niveau (bouche au bit GABARIT.conduit) coupe les parois de
+  // tube de ce niveau sur son emprise, sur la hauteur qu'il y occupe (_paroiEntre) : une galerie qui ne couvre qu'une
+  // partie de l'emprise ne le ferme pas. Les sols et plafonds le sont par le gabarit (_matsVoisins) ; une paroi est
+  // verticale, le gabarit ne la cache que vue par la bouche : elle est coupée dans la géométrie.
+  // Conduits ouverts dans le plafond du niveau de la scène (`vols` : ses volumes) → [{ ring (m), y0, y1 (m, repère de
+  // la scène) }]. Aération, puits et escalier (reliés, fermés ou ouverts au jour) ; un accès comblé n'a pas de conduit.
+  function _conduitsRoche(vols) {
+    const h = _e.hauteur, out = [];
+    (vols || []).forEach(function (v) {
+      if (v.genre !== "poi" || !v.plafond || Number.isInteger(v.traverse)) return;
+      if (v.acces && !v.ferme && !v.ciel) return;
+      const ring = v.forme === "rond" ? _cercle(v, v.a) : _carre(v), S = _sommetPlafond(v, ring);
+      if (S.roche) out.push({ ring: ring, y0: h, y1: S.cime });
+    });
+    return out;
+  }
+
+  // Conduits relus (volumes du niveau de la scène refaits, voisins refaits : altitudes, réglage « Niveaux »).
+  function _majConduits() {
+    const e = _e;
+    e.conduitsRoche = _conduitsRoche(e.volPassages);
+    e.conduitsMemo = null;
+  }
+
+  // Conduits qui traversent la tranche du niveau en cours (e.niveau ; un voisin sous _construireTuileVoisin, à
+  // e.dyContexte au-dessus de la scène) → [{ ring (m), y0, y1 (m, repère de ce niveau) }] : puits ouverts au jour des
+  // niveaux du dessous (toute la hauteur), conduits du niveau de la scène dans un voisin du dessus.
+  function _conduitsTraversant() {
+    const e = _e, n = e.niveau;
+    if (!Number.isInteger(n)) return [];
+    const memo = e.conduitsMemo || (e.conduitsMemo = new Map()), dy = n === e.sceneNiveau ? 0 : e.dyContexte || 0;
+    const cle = n + "|" + dy + "|" + e.hauteur;
+    if (memo.has(cle)) return memo.get(cle);
+    const out = _puitsOuvertsSous().map(function (q) { return { ring: _carre(q), y0: 0, y1: e.hauteur }; });
+    if (n !== e.sceneNiveau) {
+      (e.conduitsRoche || []).forEach(function (c) {
+        const y0 = Math.max(0, c.y0 - dy), y1 = Math.min(e.hauteur, c.y1 - dy);
+        if (y1 - y0 > ENTRE.eps) out.push({ ring: c.ring, y0: y0, y1: y1 });
+      });
+    }
+    memo.set(cle, out);
     return out;
   }
 
@@ -7181,6 +7254,7 @@
     if (v.sol) { murs(fond, 0); _quadPlat(lots.sol, ring, 0); }
     if (v.plafond) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
     if (trav) {
+      _paroisDansRoche(lots.parois, ring, 0, h);
       (v.solsEntre || []).forEach(function (y) {
         _quadPlat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
@@ -7220,6 +7294,47 @@
     }
   }
 
+  // Parois du contour `ring` (m) de y0 à y1, là seulement où il passe dans la roche du niveau en cours (hors de son
+  // vide, _videDe) : le puits ouvert d'un niveau du dessous à cheval sur une galerie y reste un conduit fermé du côté
+  // de la roche, ouvert du côté de la galerie (sa paroi de tube est coupée sur l'emprise : _conduitsTraversant).
+  // Rendu structures (vide partout) : rien. Bords du vide cherchés à CONDUIT.fin m près le long de chaque côté.
+  const CONDUIT = { pas: 0.1, fin: 0.002 };
+  function _paroisDansRoche(lot, ring, y0, y1) {
+    const e = _e, V = _videDe(e.niveau), sc = e.sc;
+    if (V.partout) return;
+    const roche = function (p, q, t) {
+      return !V.vide((p[0] + (q[0] - p[0]) * t) * sc, (p[1] + (q[1] - p[1]) * t) * sc);
+    };
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k], q = ring[(k + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (l < 1e-6) continue;
+      const n = Math.max(1, Math.ceil(l / CONDUIT.pas)), bornes = [0];
+      let avant = roche(p, q, 0.5 / n);
+      const etats = [avant];
+      for (let i = 1; i < n; i++) {
+        const ici = roche(p, q, (i + 0.5) / n);
+        if (ici !== avant) {
+          // Bord du vide entre deux sondes : par dichotomie.
+          let a = (i - 0.5) / n, b = (i + 0.5) / n;
+          while ((b - a) * l > CONDUIT.fin) {
+            const m = (a + b) / 2;
+            if (roche(p, q, m) === avant) a = m; else b = m;
+          }
+          bornes.push((a + b) / 2);
+          etats.push(ici);
+          avant = ici;
+        }
+      }
+      bornes.push(1);
+      etats.forEach(function (dansRoche, i) {
+        if (!dansRoche) return;
+        const t0 = bornes[i], t1 = bornes[i + 1];
+        _paroiY(lot, [p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0],
+          [p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1], y0, y1);
+      });
+    }
+  }
+
   // Sommet (m) d'un conduit ouvert dans le plafond (contour `ring`, m) → { cime, roche } ; relevé dans v.conduit.
   // ⚠️ contrat (décision produit) : niveau du dessus = le niveau lié le plus proche au-dessus (_etenduePassage) ; sans
   // niveau lié (aération d'un seul niveau ; ni accès ni puits de surface), le niveau juste au-dessus
@@ -7233,8 +7348,8 @@
   // ou roche, jusqu'à VOLUME.long au-dessus du plafond du plus haut (le jour est au-delà), bouche au bit
   // GABARIT.conduit : aucun sol ni plafond du dessus ne ferme le ciel. Sans niveau au-dessus : VOLUME.long. Même
   // sommet vu d'un niveau qu'il traverse (_puitsTraversants).
-  // 🩸 Les parois des tubes d'un voisin ne lisent pas le gabarit : une galerie du dessus qui ne couvre qu'une partie
-  // de l'emprise reste visible là où elle coupe le conduit (fermé, sans trou).
+  // Une galerie du dessus qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit : ses parois de tube sont
+  // coupées sur l'emprise (_conduitsRoche).
   function _sommetPlafond(v, ring) {
     const e = _e, h = e.hauteur, L = VOLUME.long, X = v.ext || {};
     const base = Number.isFinite(X.haut) ? Math.max(X.haut, h) : h;

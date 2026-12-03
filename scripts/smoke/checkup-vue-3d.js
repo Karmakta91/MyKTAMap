@@ -129,7 +129,8 @@
 // sous sa roche = parois sur 6 m, rien en travers (rayon vertical), coins fermés, écart +1 m et entremêlé.
 // Puits ouvert au jour sous un niveau du dessus (56, =puits-ciel) : conduit jusqu'au-dessus du plus haut niveau, ciel
 // au sommet, rien en travers du rayon vertical, avec et sans galerie au-dessus ; aération et puits relié inchangés ; vu
-// du +1, il le traverse (rayon vers le haut jusqu'au ciel, vers le bas par le trou jusqu'au sol du 0 s'il est montré).
+// du +1, il le traverse (rayon vers le haut jusqu'au ciel, vers le bas par le trou jusqu'au sol du 0 s'il est montré) ;
+// galerie du +1 à cheval sur l'emprise : sa paroi de tube coupée, conduit fermé côté roche (rayons horizontaux).
 // Jonction de niveaux (53, =jonction-tremie) : zone jonction d'un calque qui porte la pente en mixte et structures, trémie
 // au-dessus de la montée (rayons verticaux à chaque pas, en montant et en descendant, 4 écarts, avec et sans zone).
 // Structures dans une trémie (54, =jonction-piliers) : pilier, mur et front du +1 à cheval sur la zone jonction
@@ -14639,6 +14640,12 @@ async function sectionPuitsDessus(nav) {
 // sol du 0 en « Voisins » : échelons) à 6 m au-dessus du plafond du +1, ciel au sommet ; rayon vers le haut depuis le
 // +1 : rien ; vers le bas : le sol du 0 (ou son ruban) en « Voisins », rien en « Le mien ». Aération : rien au +1 ;
 // puits relié : son volume du +1 inchangé.
+// Galerie à cheval (vue3d.js > _conduitsTraversant, _paroiEntre, _paroisDansRoche) : au +1, une galerie de x = −1 à 4
+// décalée de 1,45 m, dont une paroi (z = 0,2) passe dans l'emprise du puits ouvert posé en (1, 0) au 0. Vu du 0
+// (« Voisins », mixte et galerie) : aucune paroi de tube du +1 dans l'emprise, le rayon horizontal tiré dans le conduit à
+// mi-hauteur du +1 va jusqu'à la paroi du conduit. Vu du +1 : aucune de ses parois de tube dans l'emprise, le rayon
+// tiré de sa galerie traverse l'emprise jusqu'à la paroi du conduit côté roche, le conduit est fermé côté roche
+// (rayon tiré du conduit vers la roche) ; 2 m plus loin (témoin), la paroi de tube arrête le rayon.
 async function sectionPuitsCiel(nav) {
   const nom = "§ 56 ";
   console.log("§ 56 — puits ouvert au jour sous un niveau du dessus : il traverse jusqu'au jour");
@@ -14647,11 +14654,13 @@ async function sectionPuitsCiel(nav) {
       const P = window.__fxP;
       window.setRoads([
         { uid: "rd_pc_0", type: "principal", level: 0, points: [P(-30, 0), P(30, 0)] },
-        { uid: "rd_pc_1", type: "principal", level: 1, points: [P(10, 0), P(30, 0)] }
+        { uid: "rd_pc_1", type: "principal", level: 1, points: [P(10, 0), P(30, 0)] },
+        { uid: "rd_pc_1c", type: "principal", level: 1, points: [P(-1, 1.45), P(4, 1.45)] }
       ]);
       window.setEditorPoints([
         Object.assign({ id: "Puits ouvert galerie", uid: "pt_pc_peo_g", level: 0, tags: ["peo"] }, P(15, 0)),
         Object.assign({ id: "Puits ouvert roche", uid: "pt_pc_peo_r", level: 0, tags: ["peo"] }, P(-15, 0)),
+        Object.assign({ id: "Puits ouvert à cheval", uid: "pt_pc_peo_c", level: 0, tags: ["peo"] }, P(1, 0)),
         Object.assign({ id: "Aération roche", uid: "pt_pc_pa_r", level: 0, tags: ["pa"] }, P(-5, 0)),
         Object.assign({ id: "Puits de surface roche", uid: "pt_pc_ps_r", level: 0, tags: ["ps"] }, P(-25, 0)),
         Object.assign({ id: "Puits galerie", uid: "pt_pc_jpe_g", level: 0, niveaux: [0, 1], tags: ["jpe"] }, P(25, 0))
@@ -14659,6 +14668,25 @@ async function sectionPuitsCiel(nav) {
     });
   const page = t.page;
   const pr = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= (tol || 0.011); };
+  // Galerie à cheval : parois de tube du niveau `niveau` relevées dans l'emprise du puits posé en (1, 0) (1,2 m de
+  // côté, 2 cm de marge), sur la tranche [y0, y1] (m, repère de la scène) ; rayon horizontal tiré de (x, z) vers −z ou
+  // +z à la hauteur y → sa première face.
+  await page.evaluate(function () {
+    const sc = window.APP_CONFIG.scale, P = window.__fxP;
+    const m = function (x, z) { const q = P(x, z); return [q.x / sc, q.y / sc]; };
+    window.__pcCheval = function (niveau, y0, y1) {
+      const K = window.KtaVue3D, a = m(0.42, -0.58), b = m(1.58, 0.58);
+      return K.entremeles().parois.filter(function (w) {
+        return w.niveau === niveau && w.y1 > y0 + 0.01 && w.y0 < y1 - 0.01 &&
+          Math.max(w.x0, w.x1) > a[0] && Math.min(w.x0, w.x1) < b[0] &&
+          Math.max(w.z0, w.z1) > a[1] && Math.min(w.z0, w.z1) < b[1];
+      }).length;
+    };
+    window.__pcTir = function (x, z, y, sens) {
+      const q = P(x, z), f = window.KtaVue3D.rayon(q.x, q.y, y, [0, 0, sens]).faces[0];
+      return f ? { dist: f.dist, famille: f.famille, voisin: f.voisin } : null;
+    };
+  });
   try {
     for (const ecart of [1, 4]) {
       for (const rendu of ["mixte", "structures", "galerie"]) {
@@ -14685,8 +14713,12 @@ async function sectionPuitsCiel(nav) {
               })[0];
               return v ? lire(v) : null;
             };
+            const dy1 = 2 + q.ecart;
             return { h: e.hauteur, peoG: par("peo", 15), peoR: par("peo", -15), paR: par("pa", -5),
-              psR: par("ps", -25),
+              psR: par("ps", -25), peoC: par("peo", 1),
+              cheval: { dans: window.__pcCheval(1, dy1, dy1 + 2), tubes: K.entremeles().parois.filter(function (w) {
+                return w.niveau === 1;
+              }).length, tir: window.__pcTir(1, 0.5, dy1 + 1, -1), temoin: window.__pcTir(3, 0.5, dy1 + 1, -1) },
               jpeG: par("jpe", 25) };
           }, { ecart: ecart, rendu: rendu, vus: vus });
           const k = nom + rendu + " « " + vus + " », écart " + ecart + " m : ";
@@ -14704,6 +14736,17 @@ async function sectionPuitsCiel(nav) {
           verifier(jour(r.psR),
             k + "puits de surface (ps) sous la roche du +1 : conduit jusqu'à " + cimeJour + " m, ciel au sommet, " +
             "rien du +1 en travers du rayon vertical", r.psR);
+          verifier(jour(r.peoC),
+            k + "puits ouvert sous une galerie du +1 à cheval : conduit jusqu'à " + cimeJour + " m, ciel au sommet, " +
+            "rien du +1 en travers du rayon vertical", r.peoC);
+          if (vus === "voisins" && rendu !== "structures") {
+            const c = r.cheval;
+            verifier(c.tubes > 0 && c.dans === 0 && !!c.tir && c.tir.voisin === null &&
+              c.tir.famille === "paroiPassage" && pr(c.tir.dist, 1.1, 0.03) &&
+              !!c.temoin && c.temoin.voisin === 1 && pr(c.temoin.dist, 0.3, 0.03),
+              k + "galerie du +1 à cheval : aucune de ses parois de tube dans l'emprise du conduit, rayon horizontal " +
+              "jusqu'à la paroi du conduit (1,1 m) ; témoin hors emprise : sa paroi à 0,3 m", c);
+          }
           verifier(!!r.paR && r.paR.conduit && r.paR.conduit.roche === true && pr(r.paR.conduit.cime, h + 6) &&
             r.paR.haut === null && r.paR.cielVu === false,
             k + "aération sous la roche (témoin) : conduit de 6 m, sans ciel", r.paR);
@@ -14741,9 +14784,14 @@ async function sectionPuitsCiel(nav) {
             };
             const jpe = pres(25, function (o) { return o.tag === "jpe"; })[0] || null;
             return { niveau: e.niveau, h: e.hauteur, peoG: lire(q.cG, 15), peoR: lire(q.cR, -15),
+              peoC: q.cC ? lire(q.cC, 1) : null,
+              cheval: { dans: window.__pcCheval(1, 0, e.hauteur), tubes: K.entremeles().parois.filter(function (w) {
+                return w.niveau === 1;
+              }).length, tir: window.__pcTir(1, 0.9, 1, -1), roche: window.__pcTir(1, 0, 1, -1),
+                temoin: window.__pcTir(3, 0.9, 1, -1) },
               paR: pres(-5, trav).length,
               jpe: jpe && { construit: jpe.construit, sol: jpe.sol, traverse: jpe.traverse } };
-          }, { rendu: rendu, vus: vus, cG: r.peoG.c, cR: r.peoR.c });
+          }, { rendu: rendu, vus: vus, cG: r.peoG.c, cR: r.peoR.c, cC: r.peoC ? r.peoC.c : null });
           const k1 = nom + rendu + " « " + vus + " », écart " + ecart + " m, vu du +1 : ";
           const fond = -ecart, solM = -dy;
           const traverse = function (o) {
@@ -14761,6 +14809,19 @@ async function sectionPuitsCiel(nav) {
           verifier(traverse(r1.peoR),
             k1 + "puits ouvert sous la roche : conduit de " + fond + " à " + (r1.h + 6) + " m, rayon vers le haut " +
             "jusqu'au ciel, vers le bas par le trou : " + attenduBas, r1.peoR);
+          verifier(!!r1.peoC && traverse(r1.peoC),
+            k1 + "puits ouvert sous la galerie à cheval : conduit de " + fond + " à " + (r1.h + 6) + " m, rayon vers " +
+            "le haut jusqu'au ciel, vers le bas par le trou : " + attenduBas, r1.peoC);
+          if (rendu !== "structures") {
+            const c = r1.cheval;
+            verifier(c.tubes > 0 && c.dans === 0 && !!c.tir && c.tir.famille === "paroiPassage" &&
+              pr(c.tir.dist, 1.5, 0.03) && !!c.roche && c.roche.famille === "paroiPassage" &&
+              pr(c.roche.dist, 0.6, 0.03) && !!c.temoin && c.temoin.famille !== "paroiPassage" &&
+              pr(c.temoin.dist, 0.7, 0.03),
+              k1 + "galerie à cheval : aucune paroi de tube dans l'emprise, rayon de la galerie jusqu'à la paroi du " +
+              "conduit côté roche (1,5 m), conduit fermé côté roche (0,6 m) ; témoin hors emprise : paroi de tube à " +
+              "0,7 m", c);
+          }
           verifier(r1.paR === 0, k1 + "aération (témoin) : ne traverse pas le +1", r1.paR);
           verifier(!!r1.jpe && r1.jpe.construit && r1.jpe.sol && !r1.jpe.traverse,
             k1 + "puits relié (témoin) : son volume du +1, ouvert au sol, inchangé", r1.jpe);
