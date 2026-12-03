@@ -255,6 +255,15 @@ function poserAides(page) {
       cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await page.waitForTimeout(600);
+    // La fiche reste ouverte (rouverte sur la nouvelle couche) : « Proposer le raccord » suit sans la rechercher.
+    const a2b = await page.evaluate(function () {
+      const racine = document.querySelector(".leaflet-popup-content");
+      const cb = racine && racine.querySelector(".kta-note-popup-debouche-cb");
+      return { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'), coche: !!cb && cb.checked,
+        proposer: !!racine && !!racine.querySelector(".kta-note-popup-debouche-proposer") };
+    });
+    verifier(a2b.ouverte && a2b.coche && a2b.proposer,
+      "case cochée : la fiche reste ouverte, case cochée, « Proposer le raccord » à portée", a2b);
     const a3 = await page.evaluate(async function () {
       const D = window.__db, M = window.KtaMasseSol, z = D.zone();
       let motif = null;

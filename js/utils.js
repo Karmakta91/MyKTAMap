@@ -943,6 +943,22 @@ window.ktaCarteAuPremierPlan = function() {
   return Promise.resolve(V.fermer({ question: false })).catch(function() { return false; });
 };
 
+// Fiche d'une zone rouverte après un setteur qui re-rend sa famille (la couche d'avant est détruite) : la nouvelle
+// couche est retrouvée par l'uid de l'objet (ktaExtensions.js > marquerCouche, `_ktaUid`), au même endroit. Sert aux
+// réglages de la masse au sol qui en appellent un autre dans la même fiche (part négative → « Débouche en dessous »
+// → « Proposer le raccord »). Rien si la couche n'est plus là (zone masquée, autre niveau).
+window.ktaRouvrirFicheZone = function(obj, ll) {
+  const uid = obj && obj.uid, carte = window.map;
+  if (typeof uid !== "string" || !uid || !carte || typeof carte.eachLayer !== "function") return false;
+  let trouve = null;
+  carte.eachLayer(function(l) {
+    if (!trouve && l && l._ktaUid === uid && typeof l.getPopup === "function" && l.getPopup()) trouve = l;
+  });
+  if (!trouve) return false;
+  try { trouve.openPopup(ll || undefined); } catch (e) { return false; }
+  return true;
+};
+
 let _posPickHandler = null;
 let _posPickChoixOuvert = false;   // fenêtre de niveau ouverte : un 2e clic n'en ouvre pas une autre
 function _posPickOnKey(e) { if (e && e.key === "Escape") _posPickAnnuler(); }
@@ -1539,6 +1555,12 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
         || document;
       const popupRoot = racine.querySelector(".leaflet-popup-content .kta-note-popup");
       if (!popupRoot) return;
+      // Endroit où la fiche est ouverte : elle s'y rouvre après un setteur qui re-rend la famille
+      // (ktaRouvrirFicheZone).
+      const _ficheLatLng = function() {
+        try { const p = evt && evt.popup; return p && typeof p.getLatLng === "function" ? p.getLatLng() : null; }
+        catch (er) { return null; }
+      };
       const textarea = popupRoot.querySelector(".kta-note-popup-textarea");
       const saveBtn  = popupRoot.querySelector(".kta-note-popup-save");
       const convBtn  = popupRoot.querySelector(".kta-note-popup-convertir");
@@ -1633,7 +1655,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
             if (statut) { statut.textContent = window.I18n.t(cle); statut.style.display = ""; }
             return;
           }
-          const obj = opts.convertir.obj;
+          const obj = opts.convertir.obj, llPart = _ficheLatLng();
           try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
           if (v >= 1) {
             if (typeof window.ktaConfirm !== "function") return;
@@ -1646,9 +1668,12 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
             });
             return;
           }
-          if (window.KtaConvertir.changerComble(obj, v) && window.OOMGuard &&
-              typeof window.OOMGuard.showToast === "function") {
-            window.OOMGuard.showToast(window.I18n.t("masseSol.toast", { part: window.ktaTexteComble(v) }), "success");
+          if (window.KtaConvertir.changerComble(obj, v)) {
+            if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
+              window.OOMGuard.showToast(window.I18n.t("masseSol.toast", { part: window.ktaTexteComble(v) }), "success");
+            }
+            // Fiche rouverte : une part négative y fait paraître « Débouche en dessous ».
+            window.ktaRouvrirFicheZone(obj, llPart);
           }
         });
       }
@@ -1671,12 +1696,15 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
       const dbCase = popupRoot.querySelector(".kta-note-popup-debouche-cb");
       if (dbCase && opts.convertir && window.KtaConvertir && window.KtaConvertir.changerDebouche) {
         dbCase.addEventListener("change", function () {
-          const obj = opts.convertir.obj, oui = dbCase.checked;
+          const obj = opts.convertir.obj, oui = dbCase.checked, ll = _ficheLatLng();
           try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
-          if (window.KtaConvertir.changerDebouche(obj, oui) && window.OOMGuard &&
-              typeof window.OOMGuard.showToast === "function") {
-            window.OOMGuard.showToast(window.I18n.t(oui ? "masseSol.debouche.toastOui" : "masseSol.debouche.toastNon"),
-              "success");
+          if (window.KtaConvertir.changerDebouche(obj, oui)) {
+            if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
+              const cle = oui ? "masseSol.debouche.toastOui" : "masseSol.debouche.toastNon";
+              window.OOMGuard.showToast(window.I18n.t(cle), "success");
+            }
+            // La fiche reste ouverte : « Proposer le raccord » suit dans la même fiche.
+            window.ktaRouvrirFicheZone(obj, ll);
           }
         });
       }
