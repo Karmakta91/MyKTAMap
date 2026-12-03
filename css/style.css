@@ -19136,7 +19136,7 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-ligne.kta-prof-incoherent .kta-prof-niv { color: var(--kta-avert); }
 /* Table sol / hauteur / écart (⚙️ et Générateur) : grille pour que les colonnes s'alignent sur l'en-tête. */
 .kta-prof-ligne {
-  display: grid; grid-template-columns: 38px repeat(3, minmax(0, 1fr)) 34px; align-items: center; gap: 6px;
+  display: grid; grid-template-columns: 38px repeat(4, minmax(0, 1fr)) 34px; align-items: center; gap: 6px;
   padding: 6px 8px; margin-bottom: 5px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--kta-bordure);
@@ -19145,14 +19145,17 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-niv {
   flex: 0 0 44px; font-weight: 700; font-size: 13px; color: var(--kta-accent-texte); text-align: center;
 }
-.kta-prof-val, .kta-prof-h, .kta-prof-ecart { width: 100%; min-width: 0; box-sizing: border-box; }
+.kta-prof-val, .kta-prof-h, .kta-prof-ecart, .kta-prof-pl { width: 100%; min-width: 0; box-sizing: border-box; }
 .kta-prof-val:disabled, .kta-prof-ecart:disabled { opacity: 0.35; }
+/* Plancher donné par les sols : valeur lue, pas saisie (elle sert : texte plein, bord en tirets). */
+.kta-prof-pl:disabled { color: var(--kta-texte-3); border-style: dashed; }
 .kta-prof-entete { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
 .kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
 .kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
+.kta-prof-mono .kta-prof-pl, .kta-prof-mono .kta-prof-col-pl,
 .kta-prof-mono .kta-prof-col-sol, .kta-prof-mono .kta-prof-col-ecart,
 .kta-prof-mono .kta-prof-col-sans { display: none; }
 .kta-prof-unite { font-size: 12px; color: var(--kta-texte-3); }

@@ -1119,15 +1119,22 @@ window.proposerProfondeurs  = proposerProfondeurs;
 //   ecartM   = sol du niveau n + 1 − plafond du niveau n (null si l'un des deux sols manque) ; NÉGATIF = entremêlé
 //              d'autant (−1,5 : le plafond monte 1,5 m au-dessus du sol du niveau du dessus)
 //   sourceHauteur = "pref" | "plan" | "defaut"
+//   plancherM = épaisseur de roche sous le sol du niveau, RÉGLÉE (> 0, PLANCHER_NIVEAU_DEFAUT sans réglage) ;
+//               sourcePlancher = "pref" | "plan" | "defaut". ⚠️ Elle ne sert que là où les sols ne disent rien (sol de
+//               ce niveau ou de celui du dessous non renseigné) : avec deux sols, l'épaisseur EST l'écart du niveau du
+//               dessous (galerieEmprise.js > denivele, la seule lecture : vue 3D, galerie inclinée, sol abaissé qui
+//               débouche).
 // Une seule vérité verticale : le SOL (niveauxProfondeur, que l'itinéraire lit déjà) et la HAUTEUR (niveauxHauteur).
 // L'écart n'est jamais stocké : le garder en plus des sols ferait deux vérités qui se contredisent, le stocker à la
 // place ferait bouger les sols (donc les distances de l'itinéraire) à chaque hauteur changée. Saisir un écart
 // déplace le sol du niveau et ceux du dessous (ecartVersProfondeurs).
 // Cascade de la hauteur d'un niveau : pref du niveau (`niveauxHauteur`) → ancienne pref unique du plan
 // (`hauteurGalerieM`, plus écrite, relue pour ne rien perdre) → plan-config (`plan.niveauxHauteur`) → défaut.
+// Cascade du plancher : pref du niveau (`niveauxPlancher`) → plan-config (`plan.niveauxPlancher`) → défaut.
 // 🩸 Plan à un seul niveau : le niveau `null` des appelants se range sous la clé "0".
 // Garde-fou : scripts/check-niveaux-verticaux.js
 const HAUTEUR_GALERIE_DEFAUT = 2;   // m, comme ⛏️ Volume exploité et la vue 3D
+const PLANCHER_NIVEAU_DEFAUT = 2;   // m de roche entre deux niveaux dont les sols ne sont pas renseignés
 
 function _cleNiveau(niveau) {
   const n = Number(niveau);
@@ -1173,6 +1180,31 @@ function _hauteurResolue(niveau, planId) {
 
 function getHauteurNiveau(niveau, planId) { return _hauteurResolue(niveau, planId).m; }
 
+// Planchers du plan-config. 🩸 Même limite que _hauteursDuPlan : PLAN_CONFIG ne répond que pour le plan ouvert.
+function _planchersDuPlan(planId) {
+  if (planId && window._currentLoadedPlanId && planId !== window._currentLoadedPlanId) return {};
+  const p = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+  return _tableHauteursPropre(p && p.niveauxPlancher);
+}
+
+// Plancher d'un niveau sans les prefs (plan-config, sinon défaut) : la valeur à laquelle « ↺ » revient.
+function getPlancherNiveauDuPlan(niveau, planId) {
+  const v = _planchersDuPlan(planId)[_cleNiveau(niveau)];
+  return _hauteurValide(v) ? v : PLANCHER_NIVEAU_DEFAUT;
+}
+
+function _plancherResolu(niveau, planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const k = _cleNiveau(niveau);
+  const parNiveau = _tableHauteursPropre(_readPlanPrefs(pid).niveauxPlancher)[k];
+  if (_hauteurValide(parNiveau)) return { m: parNiveau, source: "pref" };
+  const duPlan = _planchersDuPlan(planId)[k];
+  if (_hauteurValide(duPlan)) return { m: duPlan, source: "plan" };
+  return { m: PLANCHER_NIVEAU_DEFAUT, source: "defaut" };
+}
+
+function getPlancherNiveau(niveau, planId) { return _plancherResolu(niveau, planId).m; }
+
 // Calcul pur (ni prefs ni plan) : partagé par l'accès, la saisie de ⚙️ et le Générateur.
 // `profondeurs` = { "<n>": nombre|null } ; `hauteurDe(clé)` = hauteur du niveau de cette clé.
 function calculerNiveauVertical(niveau, profondeurs, hauteurDe) {
@@ -1192,6 +1224,9 @@ function getNiveauVertical(niveau, planId) {
   const r = _hauteurResolue(niveau, planId);
   const out = calculerNiveauVertical(niveau, getPlanProfondeurs(planId), function () { return r.m; });
   out.sourceHauteur = r.source;
+  const pl = _plancherResolu(niveau, planId);
+  out.plancherM = pl.m;
+  out.sourcePlancher = pl.source;
   return out;
 }
 
@@ -1205,6 +1240,8 @@ function getPlanNiveauxVerticaux(planId, niveaux) {
     Object.keys(getPlanProfondeurs(planId)).forEach(function (k) { vus[k] = 1; });
     Object.keys(_hauteursDuPlan(planId)).forEach(function (k) { vus[k] = 1; });
     Object.keys(_tableHauteursPropre(_readPlanPrefs(pid).niveauxHauteur)).forEach(function (k) { vus[k] = 1; });
+    Object.keys(_planchersDuPlan(planId)).forEach(function (k) { vus[k] = 1; });
+    Object.keys(_tableHauteursPropre(_readPlanPrefs(pid).niveauxPlancher)).forEach(function (k) { vus[k] = 1; });
     const lv = window.APP_CONFIG && window.APP_CONFIG.availableLevels;
     if (ouvert && Array.isArray(lv)) lv.forEach(function (n) { vus[String(n)] = 1; });
     liste = Object.keys(vus).filter(function (k) { return /^-?\d+$/.test(k); }).map(Number);
@@ -1266,12 +1303,29 @@ function setPlanHauteursNiveaux(planId, table) {
   return true;
 }
 
-// « ↺ Valeurs du plan » : sols et hauteurs reviennent au plan-config (prefs retirées).
+// Correction de toute la table des planchers (⚙️ Réglages du plan) : même règle que setPlanHauteursNiveaux, seul un
+// plancher qui diffère de celui du plan reste en pref.
+function setPlanPlanchersNiveaux(planId, table) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const propre = _tableHauteursPropre(table);
+  const garde = {};
+  Object.keys(propre).forEach(function (k) {
+    if (propre[k] !== getPlancherNiveauDuPlan(Number(k), planId)) garde[k] = propre[k];
+  });
+  const prefs = _readPlanPrefs(pid);
+  if (Object.keys(garde).length) prefs.niveauxPlancher = garde; else delete prefs.niveauxPlancher;
+  _writePlanPrefs(pid, prefs);
+  console.log("[Config] planchers des niveaux (plan " + pid + ") →", garde);
+  return true;
+}
+
+// « ↺ Valeurs du plan » : sols, hauteurs et planchers reviennent au plan-config (prefs retirées).
 function effacerReglagesNiveaux(planId) {
   const pid = planId || window._currentLoadedPlanId || "default";
   const prefs = _readPlanPrefs(pid);
   delete prefs.niveauxProfondeur;
   delete prefs.niveauxHauteur;
+  delete prefs.niveauxPlancher;
   delete prefs.hauteurGalerieM;
   _writePlanPrefs(pid, prefs);
   return true;
@@ -1287,6 +1341,10 @@ window.getHauteurNiveauDuPlan  = getHauteurNiveauDuPlan;
 window.setHauteurNiveau        = setHauteurNiveau;
 window.setPlanHauteursNiveaux  = setPlanHauteursNiveaux;
 window.effacerReglagesNiveaux  = effacerReglagesNiveaux;
+window.PLANCHER_NIVEAU_DEFAUT   = PLANCHER_NIVEAU_DEFAUT;
+window.getPlancherNiveau       = getPlancherNiveau;
+window.getPlancherNiveauDuPlan = getPlancherNiveauDuPlan;
+window.setPlanPlanchersNiveaux = setPlanPlanchersNiveaux;
 
 // ── Raccords ignorés (🔗 Raccords à vérifier, js/raccordsTraces.js) ──────────────────────
 // Par plan, pref `raccordsIgnores` = clés d'écart (chaînes) que l'auteur a déclarées voulues ; absente → [].

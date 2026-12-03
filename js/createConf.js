@@ -125,7 +125,7 @@ let _sigPlanLegend = null;
 // le message aussitôt affiché.
 let _sigLegendeReset = false;
 
-// ── Niveaux en hauteur (sol, hauteur, écart) : table partagée avec ⚙️ (profondeurNiveaux.js) ──
+// ── Niveaux en hauteur (sol, hauteur, écart, plancher) : table partagée avec ⚙️ (profondeurNiveaux.js) ──
 // Niveaux proposés = même plage que le runtime (config.js > availableLevels), plus ceux qu'un plan rouvert porte.
 const _PLANNER_NIVEAUX = [2, 1, 0, -1, -2];
 // Table multi-niveau mise de côté quand la case est décochée : la recocher rend les sols saisis.
@@ -136,7 +136,7 @@ function _plannerLireNiveaux() {
   if (!racine.querySelector(".kta-prof-ligne[data-ligne]")) return null;
   return window.ProfondeurNiveaux.lireTable(racine);
 }
-// `etat` = { profondeurs, hauteurs } (null : valeurs proposées ; profondeurs null : sols proposés).
+// `etat` = { profondeurs, hauteurs, planchers } (null : valeurs proposées ; profondeurs null : sols proposés).
 function _plannerRendreNiveaux(etat) {
   const racine = document.getElementById("pl_niveaux_table");
   if (!racine || !window.ProfondeurNiveaux) return;
@@ -153,7 +153,7 @@ function _plannerRendreNiveaux(etat) {
     : (typeof window.proposerProfondeurs === "function" ? window.proposerProfondeurs(niveaux) : {});
   // 🩸 Un niveau : aucun sol dans la table (un sol caché serait relu au retour en multi-niveau).
   racine.innerHTML = window.ProfondeurNiveaux.tableHtml(multi ? niveaux : [0], multi ? sols : {}, e.hauteurs || {},
-    { mono: !multi });
+    { mono: !multi, planchers: e.planchers || {} });
   window.ProfondeurNiveaux.brancherTable(racine);
 }
 
@@ -1014,7 +1014,8 @@ function afficherPlanner() {
       if (!mlCbBind.checked) { _plannerNiveauxGardes = lu; _plannerRendreNiveaux(lu); return; }
       const g = _plannerNiveauxGardes;
       if (g && lu && lu.hauteurs["0"]) g.hauteurs["0"] = lu.hauteurs["0"];
-      _plannerRendreNiveaux(g || { profondeurs: null, hauteurs: lu ? lu.hauteurs : {} });
+      _plannerRendreNiveaux(g || { profondeurs: null, hauteurs: lu ? lu.hauteurs : {},
+        planchers: lu ? lu.planchers : {} });
     });
   }
   if (mlCbBind) {
@@ -1950,7 +1951,8 @@ function _preRemplirFormulaire(config) {
   // sols, les valeurs proposées.
   const _objet = function (v) { return (v && typeof v === "object") ? v : null; };
   _plannerNiveauxGardes = null;
-  _plannerRendreNiveaux({ profondeurs: _objet(plan.niveauxProfondeur), hauteurs: _objet(plan.niveauxHauteur) });
+  _plannerRendreNiveaux({ profondeurs: _objet(plan.niveauxProfondeur), hauteurs: _objet(plan.niveauxHauteur),
+    planchers: _objet(plan.niveauxPlancher) });
 
   // Légende du plan reprise de plan.customLegend (sinon null = défaut). _appliquerPlannerMode synchronise
   // l'UI et masque le switcher.
@@ -4175,6 +4177,14 @@ async function _genererZip() {
     const _h0 = _niv && _niv.hauteurs["0"];
     if (_niv && multiLevel && Object.keys(_niv.profondeurs).length) planObj.niveauxProfondeur = _niv.profondeurs;
     if (_niv && multiLevel && Object.keys(_niv.hauteurs).length) planObj.niveauxHauteur = _niv.hauteurs;
+    // Planchers : seulement ceux qui diffèrent du défaut (JSON inchangé pour un plan qui n'y touche pas).
+    if (_niv && multiLevel) {
+      const _pl = {};
+      Object.keys(_niv.planchers || {}).forEach(function (k) {
+        if (_niv.planchers[k] !== window.PLANCHER_NIVEAU_DEFAUT) _pl[k] = _niv.planchers[k];
+      });
+      if (Object.keys(_pl).length) planObj.niveauxPlancher = _pl;
+    }
     if (_niv && !multiLevel && _h0 && _h0 !== window.HAUTEUR_GALERIE_DEFAUT) {
       planObj.niveauxHauteur = { "0": _niv.hauteurs["0"] };
     }

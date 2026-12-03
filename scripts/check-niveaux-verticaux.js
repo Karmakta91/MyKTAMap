@@ -123,6 +123,32 @@ function bac(prefsPlan, planConfig) {
     b.w.getNiveauVertical(0).hauteurM === 3 && b.w.getNiveauVertical(0).solM === -25);
 }
 
+// ── 4 bis. Plancher (roche sous le sol d'un niveau) : même cascade que la hauteur, défaut 2 m ──
+{
+  const plan = { niveauxPlancher: { "0": 3, "1": 0, "-1": "x" } };
+  let b = bac(null, plan);
+  const d = bac().w.getNiveauVertical(0);
+  t("plancher sans donnée : 2 m (défaut), source « defaut »", d.plancherM === 2 && d.sourcePlancher === "defaut", d);
+  t("plancher du plan-config lu (source « plan »), valeur invalide (0, texte) ignorée",
+    b.w.getNiveauVertical(0).plancherM === 3 && b.w.getNiveauVertical(0).sourcePlancher === "plan" &&
+    b.w.getNiveauVertical(1).plancherM === 2 && b.w.getNiveauVertical(-1).plancherM === 2);
+  b = bac({ niveauxPlancher: { "0": 1.2 } }, plan);
+  t("pref du plancher gagne sur le plan-config",
+    b.w.getNiveauVertical(0).plancherM === 1.2 && b.w.getNiveauVertical(0).sourcePlancher === "pref" &&
+    b.w.getPlancherNiveauDuPlan(0) === 3);
+  b.w.setPlanPlanchersNiveaux(null, { "0": 3, "-1": 2.5, "1": 2 });
+  t("setPlanPlanchersNiveaux : ne garde que ce qui diffère du plan (ou du défaut)",
+    JSON.stringify(b.prefs().niveauxPlancher) === JSON.stringify({ "-1": 2.5 }), b.prefs());
+  b.w.effacerReglagesNiveaux(null);
+  t("effacerReglagesNiveaux : le plancher revient au plan", !b.prefs().niveauxPlancher &&
+    b.w.getNiveauVertical(-1).plancherM === 2);
+  // Dénivelé (galerieEmprise.js > denivele) : sans sols, hauteur du niveau du dessous + plancher du niveau du dessus.
+  const src = lire("js/galerieEmprise.js");
+  t("denivele : sans sols, plancher réglé du niveau du dessus (plus de constante seule)",
+    /d \+= _vertical\(n\)\.h \+ _vertical\(n \+ 1\)\.plancher;/.test(src) &&
+    /plancher: v && Number\.isFinite\(v\.plancherM\) && v\.plancherM > 0 \? v\.plancherM : ROCHE_SANS_SOLS_M/.test(src));
+}
+
 // ── 5. Saisie d'un écart (calcul pur, partagé par ⚙️ et le Générateur) ──
 {
   const { w } = bac();
