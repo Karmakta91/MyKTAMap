@@ -537,6 +537,40 @@ function poserAides(page) {
     verifier(d2.tombe.chutes === 1 && d2.apres.n === -1 && d2.apres.sol === 0,
       "3D sans pente : puits droit, on y tombe et la scène passe au niveau −1", d2);
 
+    // ── E. Plancher : la table des niveaux des réglages du plan ──
+    const e0 = await page.evaluate(async function () {
+      const D = window.__db, K = window.KtaVue3D, o = {};
+      if (K.etat().ouvert !== false) await K.fermer();
+      window.ProfondeurNiveaux.ouvrirSaisie();
+      await D.pause(300);
+      const racine = document.getElementById("kta-prof-table");
+      const champ = function (k) { return racine.querySelector('.kta-prof-pl[data-pl="' + k + '"]'); };
+      const lu = function (k) { return { lecture: champ(k).disabled, valeur: champ(k).value }; };
+      o.colonne = !!racine.querySelector(".kta-prof-col-pl");
+      o.parSols = lu("0"); o.bas = lu("-1");
+      // Sol du −1 vidé : le plancher du 0 n'est plus donné par les sols, il se saisit.
+      const sol = racine.querySelector('.kta-prof-val[data-niv="-1"]');
+      sol.value = ""; sol.dispatchEvent(new Event("input", { bubbles: true }));
+      o.sansSol = lu("0");
+      champ("0").value = "3.5"; champ("0").dispatchEvent(new Event("input", { bubbles: true }));
+      document.getElementById("kta-prof-ok").click();
+      await D.pause(300);
+      const v = window.getNiveauVertical(0);
+      o.ecrit = { plancher: v.plancherM, source: v.sourcePlancher, denivele: window.KtaGalerie.denivele(-1, 0) };
+      window.setPlanPlanchersNiveaux(null, {});
+      window.setPlanProfondeurs(null, { "0": -26, "-1": -31 });
+      o.remis = window.getNiveauVertical(0).plancherM;
+      return o;
+    });
+    verifier(e0.colonne && e0.parSols.lecture && Number(e0.parSols.valeur) === 3 && !e0.bas.lecture &&
+      Number(e0.bas.valeur) === 2,
+      "réglages du plan : colonne Plancher ; deux sols renseignés : l'écart du niveau du dessous (3 m), en lecture ; " +
+      "sans niveau dessous : le réglage (2 m), saisissable", e0);
+    verifier(!e0.sansSol.lecture && Number(e0.sansSol.valeur) === 2 && e0.ecrit.plancher === 3.5 &&
+      e0.ecrit.source === "pref" && proche(e0.ecrit.denivele, 5.5) && e0.remis === 2,
+      "réglages du plan : sans le sol du dessous, le plancher se saisit ; 3,5 m validé : retenu sur l'appareil, " +
+      "dénivelé 2 + 3,5 m", e0);
+
     // ── E. Plancher réglé, F. Niveaux entremêlés, G. Sans la case ──
     const e1 = await page.evaluate(async function () {
       const D = window.__db, K = window.KtaVue3D, o = {};
