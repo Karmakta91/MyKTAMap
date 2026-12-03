@@ -680,7 +680,7 @@ Retour terrain (sortie 4h30). Lots A / B / C.
 #### 77.1 « Ma position » + suspension du verrou (Lot A — `interface.js`)
 
 Helpers module-scope (avant `initInterface`) + 2 sous-actions dans le flyout 🧭 Tracker :
-- **🎯 Ma position** (`_centrerSurMaPosition`) : `map.setView(convertCoord(getTrackingPosition()), max(zoom, 0))`. Marche tracker à l'arrêt (position = init / dernière).
+- **🎯 Ma position** (`_centrerSurMaPosition`) : `map.setView(convertCoord(getTrackingPosition()), max(zoom, 0))`. Marche tracker à l'arrêt (position = init / dernière). Vue 3D ouverte : la tuile agit dans la vue (`KtaVue3D.allerSurTracker`, § Vue 3D › Survol de l'itinéraire).
 - **🔓 Suspendre le verrou** (`_gererSuspensionVerrou`) : si `smartNav !== true` → alerte info ; sinon popup durées (30 s / 1 min / 10 min / ∞). `_suspendreVerrou(ms)` met `APP_CONFIG.smartNav = false` (pris au pas suivant par `avancer()`), `setTimeout` de réactivation + `setInterval` du compte-à-rebours. `_reactiverVerrou` restaure `smartNav = true` (on ne suspend que si ON).
 - **Compte-à-rebours dans la status bar** : `refonteInterface.js > _creerStatusBar` crée une stat cachée `#kta-refonte-stat-verrou` (à côté du 🧭 ON/OFF). `interface.js` la montre / cache / met à jour (val = `M:SS` ou `∞`). Clic → `_confirmerReactivationVerrou` (modale OUI / NON, feedback user).
 
@@ -1405,7 +1405,7 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
 ### Survol sur la carte — `js/itiSurvolCarte.js` (`window.ItiSurvolCarte`, QCM du 02/12/2026)
 
 - **Lancement** (décision produit) : tuile **Survoler l'itinéraire** de la fenêtre Tracker (`interface.js`, section
-  Outils, icône `clapperboard`), montrée par son `visible()` seulement quand `proposee()` :
+  Outils, icône `telescope` — le clap reste au Replay du même menu), montrée par son `visible()` seulement quand `proposee()` :
   itinéraire calculé, ni guidage d'urgence ni état d'urgence. Vue 3D ouverte, la même tuile lance le survol de la
   vue sans la fermer (pas de `carte: true` ; § Vue 3D › Survol de l'itinéraire). Plan **sans échelle** (les vitesses sont en mètres) :
   la tuile reste montrée, **grisée** (`etat()` → `off` : `.kta-inactif`, `aria-disabled`), la raison sous son nom
@@ -2762,18 +2762,22 @@ niveau à l'abscisse, départ, état d'urgence — vit dans `js/itiSurvol.js`, p
 `_regardSurvol`, `_urgenceEnCours` et `_etapesSurvol` n'y ajoutent que ce que la vue sait (POI danger montrés par ses
 filtres, pente du sol, bandeau à refaire).
 
-- **Icône « Survoler »** (décision produit) : dans la vue seulement, petite icône de la **rangée du haut**, entre
-  🔍 et ⚙️ (`_e.boutonSurvol`, `.kta-v3d-survol-haut`, icône `clapperboard`, au gabarit de ses voisines), toujours
-  montrée (`_survolPropose`), **grisée** sans itinéraire calculé (`_survolDispo` faux : `.kta-v3d-inactif`,
-  `aria-disabled`, le toucher dit pourquoi, `survol2d.sansItineraire`), dans les deux vues (son aide dit le survol de la vue où l'on
-  est) ; cachée pour un guidage
-  **d'urgence** (`road.urgence` : on sort, on ne prépare pas) et **sous une greffe** (`e.greffe` : un jeu en cours,
-  `KtaVue3D.greffer`, quel que soit l'add-on). Une greffe posée en plein survol l'arrête (raison « greffe »). Relue
-  à la cadence du guidage (`_majGuidage`) et à chaque action ; la rangée est remesurée quand le nombre de ses
-  boutons change (`_majRangeeSerree` : une ligne au téléphone). Pendant le survol, l'icône reste, **enfoncée**
-  (`aria-pressed`, liseré doré) : la toucher l'arrête ; les **commandes** sont en bas à droite (`_e.barreSurvol`,
-  `.kta-v3d-survol`, cachée hors survol) : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■. Tous agissent au
-  `click` (la barre est refaite sous le doigt) ; le focus clavier reste sur le bouton de même rôle.
+- **Lancement par le menu Tracker** (décision produit) : la vue n'a pas d'icône « Survoler ». À hauteur d'yeux, la
+  **rangée du haut** porte l'icône **Tracker**, entre 🔍 et ⚙️ (`_e.boutonTrackerHaut`, `.kta-v3d-tracker-haut`,
+  icône `navigation` et nom du bouton Tracker de la carte, au gabarit de ses voisines ; montrée par
+  `_majRechercheHaut`) : elle ouvre le menu Tracker de la carte, complet, par-dessus la vue (`_ouvrirTracker`). En
+  vue d'édition elle est cachée : le 🧭 est dans la colonne d'outils. Jamais cachée par une urgence (son menu porte
+  le guidage) ; cachée, comme 🔍 et la colonne, sous une greffe qui coupe les fiches. Le survol part de la tuile
+  « Survoler l'itinéraire » de ce menu (`interface.js`, lit `KtaVue3D.survol`) : toujours proposée
+  (`proposee()` → `_survolPropose`), **grisée** sans itinéraire calculé (`raison()` → `survol2d.sansItineraire`,
+  écrit en orange sous son nom et redit en toast au toucher) ; retirée en **urgence** (`road.urgence`,
+  `_urgenceEnCours` : on sort, on ne prépare pas) et **sous une greffe** (`e.greffe` : un jeu en cours,
+  `KtaVue3D.greffer`, quel que soit l'add-on). Une greffe posée en plein survol l'arrête (raison « greffe »).
+  Pendant le survol, la tuile est marquée active et l'arrête ; les **commandes** sont en bas à droite
+  (`_e.barreSurvol`, `.kta-v3d-survol`, cachée hors survol) : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■.
+  Tous agissent au `click` (la barre est refaite sous le doigt) ; le focus clavier reste sur le bouton de même
+  rôle. La rangée du haut est remesurée quand le nombre de ses boutons change (`_majRangeeSerree` : une ligne au
+  téléphone).
 - **Caméra** (décision produit) : à hauteur d'homme, sur le ruban, en mode **libre** — le survol ne fait que poser
   `e.pos` à l'abscisse `s` du trajet (`ItiGuidage.pointA`), une image à la fois, AVANT le reste de la boucle
   (`_imageCorps`). ⚠️ contrat : tout ce qui suit la place suit donc le survol sans code à part — tuiles, voisins et
@@ -2850,12 +2854,21 @@ filtres, pente du sol, bandeau à refaire).
   depuis la flèche, `_lireGuidage`) et commandes : la règle commune `itiSurvol.js`, aucune copie. Pendant le
   survol, la grille + − ▲ ▼ et ⌖ montent au-dessus de la barre (`.kta-v3d-en-survol`).
 - **Tuile du menu Tracker** (décision produit) : « Survoler l'itinéraire » (`interface.js`), ouverte depuis la vue
-  (🧭 de la colonne d'édition, `_ouvrirTracker`), ne porte pas `carte: true` : elle ne ferme pas la 3D et lance le
+  (icône Tracker de la rangée du haut à hauteur d'yeux, 🧭 de la colonne en édition, `_ouvrirTracker`), ne porte pas
+  `carte: true` : elle ne ferme pas la 3D et lance le
   survol **de la vue** (`KtaVue3D.survol` : vu d'en haut en édition, à hauteur d'homme sinon) ; un survol de la
   carte resté en pause sous la vue est arrêté (un seul survol à la fois). Vue fermée : le survol de la carte.
-- État : `etat().survol` (`dispo`, `actif`, `haut`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`, `vitesse`,
-  `etape`, `danger`, `etapes`, `fin`, `marqueur`, `ecartCentrePx`, `niveaux`) ; API `KtaVue3D.survol.lancer() /
-  pause([oui]) / vitesse(n) / arreter() / actif() / propose()`.
+- **« Ma position » du menu Tracker** (décision produit) : ouverte depuis la vue, la tuile ne ferme pas la 3D non
+  plus (pas de `carte: true`) : `KtaVue3D.allerSurTracker()` ramène la vue à la position réelle du tracker, dans sa
+  vue et son mode. En libre, la place y est posée, à son niveau (`placerSurTracker`), et, à hauteur d'yeux, le
+  regard prend le cap du téléphone s'il est connu (`getPlanRelHeading`) ; le mode reste libre (comme « Ma dernière
+  position » de l'itinéraire : repasser en suivi reste le geste du bouton suivi / libre). En vue d'édition, la
+  caméra détachée revient sur la place (`surPlace`), zoom et inclinaison gardés. Un survol en cours est arrêté.
+  Sans position lisible : `false`, la tuile affiche le message de la carte (`tracker.maPosition.indispo`) et la vue
+  reste ouverte. Preuve : `checkup-vue-3d.js`, `KTA_V3D_SEUL=maposition`.
+- État : `etat().survol` (`dispo`, `montre`, `actif`, `haut`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`,
+  `vitesse`, `etape`, `danger`, `etapes`, `fin`, `marqueur`, `ecartCentrePx`, `niveaux`) ; API
+  `KtaVue3D.survol.lancer() / pause([oui]) / vitesse(n) / arreter() / actif() / proposee() / raison()`.
 - Preuve : `checkup-vue-3d.js`, `KTA_V3D_SEUL=survol` (réseau fictif à 2 niveaux : croisement, danger, virage,
   galerie inclinée, virage, puits, arrivée ; survol complet en ×8, états d'urgence, place jamais publiée), Chromium
   et WebKit ; `KTA_V3D_SEUL=survolEdition` (même réseau, vue d'édition : icône, tuile du menu Tracker sans fermer

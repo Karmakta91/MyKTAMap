@@ -91,7 +91,7 @@ la carte.
 | 2 | Marqueur | La flèche dorée de la mini-carte, posée au sol, tournée vers la marche, lisible à tout zoom |
 | 3 | Règle | Mêmes commandes, vitesses, ralentis et annonces (`itiSurvol.js`) ; le niveau de la scène suit la flèche et reste celui de l'arrivée |
 | 4 | Toucher | Toucher ou déplacer la vue = pause (on regarde autour) ; « Reprendre » recentre ; pincer ou la molette ne mettent pas en pause |
-| 5 | Lancement | L'icône clap paraît aussi en Édition ; la tuile du menu Tracker, ouverte depuis la 3D, ne ferme plus la vue et lance le survol de la vue |
+| 5 | Lancement | La tuile du menu Tracker, ouverte depuis la 3D (🧭 de la colonne en Édition, icône Tracker de la rangée du haut à hauteur d'yeux), ne ferme pas la vue et lance le survol de la vue ; la vue n'a pas d'icône de survol |
 
 Choix de la livraison : changer de vue (Édition ↔ hauteur d'yeux) arrête le survol ; la place de la 3D ne bouge
 pas (la flèche n'est pas la place) ; marcher arrête, tourner la vue non ; au téléphone, la rangée du haut à 9
