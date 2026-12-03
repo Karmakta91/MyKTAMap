@@ -592,7 +592,7 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 - Pilares, muros y frentes de explotación levantados a la altura de galería del nivel (⚙️ Ajustes › 📉 Niveles, o ⛏️ Volumen explotado en un plano de un solo nivel; si no 2 m).
 - Zonas colmatadas hasta el techo, derrumbes en volumen (60 % de esa altura), excavados a lo largo de los trazados que los cruzan; agua, zonas ⛔ inaccesibles, rellenos parciales a su parte rellena.
 - Trazados e itinerario en el suelo.
-- Puntos en carteles, siempre visibles (un punto levantado dentro de un pilar se muestra contra su cara), más pequeños y pálidos a lo lejos, y difuminados muy cerca de ti para no tapar la vista.
+- Puntos en carteles, siempre visibles (un punto levantado dentro de un pilar se muestra contra su cara), más pequeños y pálidos a lo lejos, y difuminados muy cerca de ti para no tapar la vista. El punto más cercano muestra encima de su cartel la primera foto de su ficha («1/3» si tiene varias); tócala para abrir la ficha y todas sus fotos.
 
 **🛣️ Galería**
 

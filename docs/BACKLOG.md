@@ -59,9 +59,6 @@
   `qui: Claude · action: topo puis lot · fini: PNG de la vue téléchargé, Chromium et WebKit · depuis: 02/12/2026 · taille: S · id: vue3d-capture-png`
 - **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
   `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie`
-- **Vue 3D : photos d'un POI** — vignette sur le panneau du POI proche, comme en 2D (faible coût, réutilise les photos
-  de la fiche).
-  `qui: Claude · action: topo puis lot · fini: vignette visible au plus près, mémoire bornée · depuis: 02/12/2026 · taille: S · id: vue3d-photos-poi`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`

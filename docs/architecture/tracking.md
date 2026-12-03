@@ -2511,6 +2511,19 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   anneau de 0,45 à 0,7 m et disque pâle, `MeshBasicMaterial` sans compression de tons, géométrie partagée par la vue)
   qui suit la place du panneau et reste montré de près quand le panneau s'efface. **Favori**
   (`Favoris.isFav(id, uid)`) : ⭐ dorée au coin haut droit du panneau. Relus à chaque construction de tuile.
+- **Vignette photo du POI le plus proche** (`_majVignette`, décision produit) : **une seule**, au-dessus du panneau
+  du POI le plus proche du centre de la scène (soi à hauteur d'yeux, le point visé en vue d'édition), parmi les
+  panneaux de POI montrés (pas réduits à l'icône, pas masqués par le dé-chevauchement : rien en vue d'édition très
+  dézoomée) ; avance de 15 % au POI déjà montré. Image : la **première photo de sa fiche**
+  (`MyKTAMapPhotos.getPhotosForPointRef`, même ordre que la fiche 2D), réduite à 256 px de côté (cadre compris),
+  cadre arrondi à la couleur du liseré, « 1/n » s'il y en a plusieurs ; un POI sans photo garde son panneau tel quel
+  (retenu sans photo jusqu'à `mktm:photos-changees`, qui fait tout relire). Sprite à part dans la scène (centre
+  décalé : au-dessus du panneau à l'écran, vue plongeante comprise), proportionné au panneau, à son opacité ; le
+  toucher ouvre la fiche (même `userData.poi`, `_panneauVise`). Mémoire bornée : aucune photo lue tant qu'aucun
+  panneau de POI n'est montré, canvas vidé après envoi au GPU, texture libérée dès que le POI n'est plus le plus
+  proche et à la fermeture (`_libererVignette`) ; lecture IndexedDB écartée par jeton si le POI a changé entre-temps.
+  Coupée sous une greffe qui coupe les fiches. Reprise du contexte : état neuf (`_vignetteNeuve`), jamais
+  `dispose()` de l'ancienne texture. Checkup : `KTA_V3D_SEUL=photosPoi`.
 - **Membres, repères et itinéraires d'une extension** (`_majEquipe`) : ⚠️ contrat (frontière) : la vue **lit**
   `KtaPresences` (`liste`, `calques` + `reperes(nom)`, `itineraires`, masquages `personneMasquee` /
   `itineraireMasque`), ce que la prise neutre a posé sur la carte (`afficherPresences`, `afficherReperes`,

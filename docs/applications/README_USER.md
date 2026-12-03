@@ -592,7 +592,7 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 - Piliers, murs et fronts de taille dressés à la hauteur de galerie du niveau (⚙️ Réglages › 📉 Niveaux, ou ⛏️ Volume exploité sur un plan à un niveau ; 2 m sinon).
 - Zones Comblé jusqu'au plafond, effondrements en volume (60 % de cette hauteur), creusés le long des tracés qui les traversent ; eau, zones ⛔ inaccessibles, masses au sol à leur part comblée.
 - Tracés et itinéraire au sol.
-- Points en panneaux, toujours visibles (un point relevé dans un pilier s'affiche contre sa face), plus petits et plus pâles au loin, et effacés tout près de toi pour ne pas boucher la vue.
+- Points en panneaux, toujours visibles (un point relevé dans un pilier s'affiche contre sa face), plus petits et plus pâles au loin, et effacés tout près de toi pour ne pas boucher la vue. Le point le plus proche montre au-dessus de son panneau la première photo de sa fiche (« 1/3 » s'il en a plusieurs) ; touche-la pour ouvrir la fiche et toutes ses photos.
 
 **🛣️ Galerie**
 

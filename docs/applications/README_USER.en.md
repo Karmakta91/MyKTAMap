@@ -592,7 +592,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 - Pillars, walls and quarry faces raised to the level's gallery height (⚙️ Settings › 📉 Levels, or ⛏️ Mined volume on a single-level map; otherwise 2 m).
 - Filled-to-roof zones up to the ceiling, collapses in volume (60% of that height), dug along the lines that cross them; water, ⛔ inaccessible zones, partial fills at their fill level.
 - Traces and route on the floor.
-- Points as signs, always visible (a point surveyed inside a pillar shows against its face), smaller and paler further away, and faded out right next to you so they never block the view.
+- Points as signs, always visible (a point surveyed inside a pillar shows against its face), smaller and paler further away, and faded out right next to you so they never block the view. The nearest point shows the first photo from its card above its sign ("1/3" if it has several); tap it to open the card and all its photos.
 
 **🛣️ Tunnels**
 
