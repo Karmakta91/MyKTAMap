@@ -842,7 +842,7 @@ Under the instruction, a strip shows **🏁 the destination** (with its level if
 To prepare a trip without leaving the map: a **golden marker** goes along the route for you, and the map follows it.
 
 - As soon as a route is calculated, the **▶️ Fly through the route** tile appears in the **🧭 Tracker** menu (Tools section). It is not there during an emergency exit, Rescue mode or an emergency alert.
-- The marker starts from the **start of the route**. The map **zooms in close** and stays centred on it; pinch or use the wheel to change the zoom, the fly-through carries on.
+- The marker starts from **your position** if the tracker is on the route (tracking on, or 📍 I am here set), otherwise from the **start of the route**; the tracker itself does not move. On a map without a scale, the tile is greyed and says why (⚙️ Settings › scale). The map **zooms in close** and stays centred on it; pinch or use the wheel to change the zoom, the fly-through carries on.
 - The **controls** are in the guidance banner, at the top of the map: pause or resume, **×1, ×2, ×4, ×8**, and the square button to stop. The banner gives the instruction for the spot flown over, even without the tracker and even if 🪧 Guidance is off.
 - The marker **slows down** at the turns announced by the guidance, at level changes, at stops and near a **danger** point close to the route (“Hazard on the route” then comes first). Same speeds and same announcements as in the 3D view.
 - **Touching or moving the map pauses the fly-through**: look around, then touch **Resume**; the map comes back to the marker and the fly-through carries on.

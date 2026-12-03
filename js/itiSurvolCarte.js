@@ -16,7 +16,8 @@
 //   orienté » est choisi (MapBearing.survol). Le niveau actif suit le marqueur et reste celui de l'arrivée.
 // 🩸 `window.map` est remplacée à chaque plan : les écouteurs sont posés sur la carte du survol et retirés à son
 //   arrêt, jamais derrière un drapeau global.
-// Expose window.ItiSurvolCarte : disponible() · lancer() · pause([oui]) · vitesse(n) · arreter() · etat()
+// Expose window.ItiSurvolCarte : proposee() · raison() · disponible() · lancer() · pause([oui]) · vitesse(n) ·
+//   arreter() · etat()
 // Garde-fou : scripts/smoke/checkup-survol-2d.js · Doc : docs/architecture/tracking.md § Survol de l'itinéraire
 // =========================
 
@@ -59,12 +60,28 @@
     try { return !!(window._modeClicCarteActif && window._modeClicCarteActif()); } catch (e) { return false; }
   }
 
-  // ⚠️ contrat (décision produit) : proposé seulement avec un itinéraire calculé, sur un plan à l'échelle (les
-  // vitesses sont en mètres) ; jamais pour un guidage d'urgence ni pendant un état d'urgence ou le Secours.
-  function disponible() {
+  // ⚠️ contrat (décision produit) : proposé seulement avec un itinéraire calculé ; jamais pour un guidage d'urgence
+  // ni pendant un état d'urgence ou le Secours. Sur un plan sans échelle (les vitesses sont en mètres), la tuile
+  // reste montrée, grisée, et dit pourquoi : raison() → clé i18n du motif, null si rien n'empêche.
+  function proposee() {
     const S = window.ItiSurvol, road = _itineraire();
-    return !!S && !!window.map && _echelle() > 0 && typeof window.convertCoord === "function" &&
+    return !!S && !!window.map && typeof window.convertCoord === "function" &&
       S.disponible(road) && !S.urgenceEnCours(road);
+  }
+  function raison() { return _echelle() > 0 ? null : "survol2d.sansEchelle"; }
+  function disponible() { return proposee() && raison() === null; }
+
+  // Place du tracker si elle veut dire quelque chose (suivi en cours ou position confirmée ; sinon elle vaut le
+  // départ du plan) → { pos, niveau }, ou null.
+  function _placeTracker() {
+    try {
+      const e = typeof window.getTrackingPositionEtat === "function" ? window.getTrackingPositionEtat() : null;
+      if (!e || (!e.suiviActif && !e.confirmee) || typeof window.getTrackingPosition !== "function") return null;
+      const p = window.getTrackingPosition();
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+      const n = _multi() && typeof window.getTrackerLevel === "function" ? window.getTrackerLevel() : null;
+      return { pos: p, niveau: Number.isInteger(n) ? n : null };
+    } catch (err) { return null; }
   }
 
   // POI danger que la carte montre : type coché dans ≡ Filtres et calque affiché. Le niveau n'est pas filtré : il
@@ -239,14 +256,20 @@
 
   // → true si le survol est lancé.
   function lancer() {
-    if (_sv || !disponible()) return false;
+    if (_sv || !proposee()) return false;
+    if (raison()) { _toast(_t(raison()), "warn"); return false; }
     if (_outilArme()) { _toast(_t("survol2d.outil"), "warn"); return false; }
     const S = window.ItiSurvol, road = _itineraire(), sc = _echelle(), carte = window.map;
     const plan = S.preparer(road, { sc: sc, niveaux: _multi(), dangers: _dangers() });
     if (!plan) return false;
-    const s0 = S.depart(plan, null, null, sc);
+    // Départ comme en vue 3D (décision produit) : de la place du tracker si elle est sur le trajet à son niveau,
+    // hors des bouts ; sinon du début. Le tracker est lu, jamais déplacé.
+    const tr = _placeTracker(), G = window.ItiGuidage;
+    const ap = tr && typeof G.apercu === "function"
+      ? G.apercu(tr.pos, { niveau: tr.niveau === null ? undefined : tr.niveau }) : null;
+    const s0 = S.depart(plan, ap, tr ? tr.niveau : null, sc);
     const sv = _sv = Object.assign(plan, { road: road, pts: road.points, carte: carte, sc: sc, multi: _multi(),
-      s: s0, fois: _fois, pause: false, raisonPause: null, v: 0, etape: null, danger: null, cap: null, tourne: false,
+      s: s0, depart: s0, fois: _fois, pause: false, raisonPause: null, v: 0, etape: null, danger: null, cap: null, tourne: false,
       doigts: new Map(), pince: false, niveaux: [], t: 0, veilleT: 0, t0: performance.now(), pos: null });
     sv.marqueur = window.L.marker(_latlng(window.ItiGuidage.pointA(sv.guide, s0)), {
       icon: window.L.divIcon({ className: "kta-survol-marqueur", iconSize: [26, 26], iconAnchor: [13, 13] }),
@@ -261,7 +284,7 @@
     _lances++;
     _poser(sv, true);
     window.ItiGuidage.survol(_pourBandeau);
-    console.log("[ItiSurvolCarte] survol de l'itinéraire lancé");
+    console.log("[ItiSurvolCarte] survol de l'itinéraire lancé" + (s0 > 0 ? " depuis le tracker" : " depuis le départ"));
     sv.raf = requestAnimationFrame(_image);
     return true;
   }
@@ -309,7 +332,8 @@
 
   function etat() {
     const sv = _sv;
-    return { dispo: disponible(), actif: !!sv, lances: _lances, fin: _fin, urgence: _urgence,
+    return { dispo: disponible(), proposee: proposee(), raison: raison(),
+      departM: sv ? +(sv.depart / sv.sc).toFixed(2) : null, actif: !!sv, lances: _lances, fin: _fin, urgence: _urgence,
       pause: !!sv && sv.pause, raisonPause: sv ? sv.raisonPause : null, fois: sv ? sv.fois : _fois,
       sM: sv ? +(sv.s / sv.sc).toFixed(2) : null, totalM: sv ? +(sv.total / sv.sc).toFixed(2) : null,
       vitesse: sv ? +sv.v.toFixed(2) : 0, etape: sv && sv.etape ? sv.etape.type : null,
@@ -319,7 +343,7 @@
       zoom: sv ? sv.carte.getZoom() : null };
   }
 
-  window.ItiSurvolCarte = { disponible: disponible, lancer: lancer, pause: function (oui) { return pause(oui); },
+  window.ItiSurvolCarte = { proposee: proposee, raison: raison, disponible: disponible, lancer: lancer, pause: function (oui) { return pause(oui); },
     vitesse: vitesse, arreter: function () { return arreter("api"); }, etat: etat,
     actif: function () { return !!_sv; } };
   console.log("[ItiSurvolCarte] Module chargé");

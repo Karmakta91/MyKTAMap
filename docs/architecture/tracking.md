@@ -1403,12 +1403,17 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
 ### Survol sur la carte — `js/itiSurvolCarte.js` (`window.ItiSurvolCarte`, QCM du 02/12/2026)
 
 - **Lancement** (décision produit) : tuile **Survoler l'itinéraire** de la fenêtre Tracker (`interface.js`, section
-  Outils, icône `clapperboard`, `carte: true`), montrée par son `visible()` seulement quand `disponible()` :
-  itinéraire calculé, plan à l'échelle (les vitesses sont en mètres), ni guidage d'urgence ni état d'urgence. Survol
-  en cours : la tuile est active et l'arrête. Refusé (toast `survol2d.outil`) si un outil à clic sur la carte est
+  Outils, icône `clapperboard`, `carte: true`), montrée par son `visible()` seulement quand `proposee()` :
+  itinéraire calculé, ni guidage d'urgence ni état d'urgence. Plan **sans échelle** (les vitesses sont en mètres) :
+  la tuile reste montrée, **grisée** (`etat()` → `off` : `.kta-inactif`, `aria-disabled`), la raison sous son nom
+  (`dynamicAide`, `survol2d.sansEchelle`) et en toast au toucher ; `raison()` rend la clé du motif, `disponible()` =
+  proposée et sans raison. Survol en cours : la tuile est active et l'arrête. Refusé (toast `survol2d.outil`) si un outil à clic sur la carte est
   armé (`_modeClicCarteActif`) — le niveau qui suit le marqueur fermerait le dessin en cours.
 - **Marqueur** : `L.marker` non interactif (`.kta-survol-marqueur`, rond doré), posé à l'abscisse `s` par
-  `ItiGuidage.pointA`, toujours depuis le **départ** de l'itinéraire. ⚠️ contrat (décision produit) : il est fictif —
+  `ItiGuidage.pointA`. **Départ** (décision produit, comme en 3D) : de la place du tracker si elle veut dire
+  quelque chose (suivi en cours ou position confirmée, `_placeTracker`) et qu'elle est sur le trajet à son niveau,
+  hors des 2 m des bouts (`ItiGuidage.apercu` → `ItiSurvol.depart`, mêmes règles de passage) ; sinon du début de
+  l'itinéraire. ⚠️ contrat (décision produit) : il est fictif —
   le tracker n'est jamais déplacé, rien n'est publié à l'équipe (la présence lit le tracker), aucun recalcul.
 - **Carte** : zoom rapproché posé une fois au départ (le petit côté montre `CARTE.largeurM` = 40 m, borné par le
   plan), puis il appartient à l'utilisateur ; la carte est recentrée dès que le marqueur s'écarte du centre de plus
@@ -1438,8 +1443,9 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
   est retiré, le bandeau rendu au guidage, le cap rendu (`MapBearing.survol(null)`) ; vitesse gardée d'un survol à
   l'autre.
 - État : `ItiSurvolCarte.etat()` (`dispo`, `actif`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`, `vitesse`,
-  `etape`, `danger`, `etapes`, `pos`, `cap`, `tourne`, `ecartCentrePx`, `zoom`, `fin`, `urgence`) ; API
-  `lancer() / pause([oui]) / vitesse(n) / arreter() / disponible() / actif()`.
+  `etape`, `danger`, `etapes`, `pos`, `cap`, `tourne`, `ecartCentrePx`, `zoom`, `fin`, `urgence`, `proposee`,
+  `raison`, `departM`) ; API `lancer() / pause([oui]) / vitesse(n) / arreter() / proposee() / raison() /
+  disponible() / actif()`.
 - Preuve : `scripts/smoke/checkup-survol-2d.js` (réseau fictif à 2 niveaux, PC puis téléphone).
 
 ## 🧊 Vue 3D — `js/vue3d.js`

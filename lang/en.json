@@ -2690,6 +2690,7 @@
   "survol2d.vitesse": "Fly-through speed ×{n}",
   "survol2d.fin": "Fly-through finished: the marker has reached the end of the route",
   "survol2d.outil": "Finish the current tool first to fly through the route",
+  "survol2d.sansEchelle": "This map has no scale: set it in Settings → Map: scale & geolocation to fly through the route.",
   "vue3d.titre": "3D view",
   "ui.vue3d.title": "3D view: the map in relief around your position (the map, not the real gallery)",
   "vue3d.chargement": "Opening the 3D view…",
