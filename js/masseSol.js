@@ -293,13 +293,37 @@
   }
 
   // ⚠️ contrat (décision produit) : y a-t-il quelque chose de RELEVÉ au niveau du dessous sous le contour d'un sol
-  // abaissé qui débouche ? Un seul recouvrement suffit, sans seuil : un tracé de ce niveau (hors tracé jonction : le
-  // raccord ne prouve rien) dont un sommet est dans le contour ou qui le coupe, l'emprise des galeries de ce niveau
-  // (galerieEmprise.js > dedans, aux sommets, aux milieux des côtés et au centre), ou une zone ou une structure
-  // (pilier, mur, front) de ce niveau qui recoupe le contour. Sans rien : le trou s'arrête dans la roche (puits
-  // borgne) — la fiche, Vérifier le plan et la vue 3D lisent cette seule règle. `sources` (facultatif) :
+  // abaissé qui débouche ? Un seul recouvrement suffit, sans seuil, et un niveau relevé en structures seules (aucun
+  // tracé) compte autant qu'un autre : un tracé de ce niveau (hors tracé jonction : le raccord ne prouve rien) dont un
+  // sommet est dans le contour ou qui le coupe ; une zone de ce niveau qui recoupe le contour ou le contient ; une
+  // structure de ce niveau (pilier, mur, front, arc, type perso ; session et calques) qui le recoupe, le contient
+  // ou passe à moins de RELEVE.proche m de lui (le vide entre des piliers est relevé par eux : des rangées espacées
+  // de 5 à 7 m laissent tout point d'une chambre à moins de cette distance) ; l'emprise des galeries de ce niveau
+  // (galerieEmprise.js > dedans) SONDÉE SUR TOUTE LA SURFACE (grille de RELEVE.pas m, RELEVE.max sondes de côté au
+  // plus, sommets, milieux des côtés et centre compris). Sans rien : le trou s'arrête dans la roche (puits borgne) —
+  // la fiche, Vérifier le plan et la vue 3D lisent cette seule règle. `sources` (facultatif) :
   // { traces, zones, structures } à lire à la place de la session et des calques. → true | false, null si la zone
   // ne débouche pas.
+  const RELEVE = { pas: 0.5, max: 48, proche: 10 };
+  // Plus petite distance (px) entre la ligne ou le contour `A` (fermé si `fermeA`) et le contour fermé `B`, qui ne
+  // se croisent pas : celle d'un sommet de l'un à un côté de l'autre.
+  function _ecart(A, fermeA, B) {
+    const d2 = function (p, a, b) {
+      const vx = b.x - a.x, vy = b.y - a.y, l = vx * vx + vy * vy;
+      const t = l > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l)) : 0;
+      const dx = p.x - a.x - t * vx, dy = p.y - a.y - t * vy;
+      return dx * dx + dy * dy;
+    };
+    let m = Infinity;
+    const na = fermeA ? A.length : A.length - 1;
+    for (let i = 0; i < A.length; i++) {
+      for (let j = 0; j < B.length; j++) m = Math.min(m, d2(A[i], B[j], B[(j + 1) % B.length]));
+    }
+    for (let j = 0; j < B.length; j++) {
+      for (let i = 0; i < na; i++) m = Math.min(m, d2(B[j], A[i], A[(i + 1) % A.length]));
+    }
+    return Math.sqrt(m);
+  }
   function releveDessous(zone, sources) {
     const d = debouche(zone);
     if (!d) return null;
@@ -313,16 +337,21 @@
       if (!r || r._preview || r.type === "jonction" || r.type === "itinerary" || niv(r) !== d.dessous) continue;
       if (Array.isArray(r.points) && r.points.length >= 2 && _touche(r.points, P, false)) return true;
     }
-    const G = window.KtaGalerie;
-    if (G && typeof G.dedans === "function") {
-      const c = _centre(zone), sondes = c ? [c] : [];
-      P.forEach(function (q, i) {
-        const s = P[(i + 1) % P.length];
-        sondes.push(q, { x: (q.x + s.x) / 2, y: (q.y + s.y) / 2 });
-      });
-      for (let i = 0; i < sondes.length; i++) {
-        try { if (G.dedans(sondes[i].x, sondes[i].y, d.dessous)) return true; } catch (e) { break; }
-      }
+    const sc = Number((window.APP_CONFIG || {}).scale), marge = sc > 0 ? RELEVE.proche * sc : 0;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    P.forEach(function (q) {
+      x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+    });
+    const structures = src.structures || lire(window.getStructures).concat(lire(window.getAllEmbeddedStructures));
+    for (let i = 0; i < structures.length; i++) {
+      const s = structures[i];
+      if (!s || !Array.isArray(s.points) || s.points.length < 2 || niv(s) !== d.dessous) continue;
+      const ferme = s.points.length > 2;
+      if (_touche(s.points, P, ferme) || (ferme && _dansPx(s.points, P[0].x, P[0].y))) return true;
+      if (!s.points.some(function (q) {
+        return q && q.x >= x0 - marge && q.x <= x1 + marge && q.y >= y0 - marge && q.y <= y1 + marge;
+      })) continue;
+      if (_ecart(s.points, ferme, P) <= marge) return true;
     }
     const zones = src.zones || lire(window.getZones).concat(lire(window.getAllEmbeddedZones));
     for (let i = 0; i < zones.length; i++) {
@@ -332,11 +361,20 @@
       if (nv.indexOf(d.dessous) < 0) continue;
       if (_touche(z.points, P, true) || _dansPx(z.points, P[0].x, P[0].y)) return true;
     }
-    const structures = src.structures || lire(window.getStructures).concat(lire(window.getAllEmbeddedStructures));
-    for (let i = 0; i < structures.length; i++) {
-      const s = structures[i];
-      if (!s || !Array.isArray(s.points) || s.points.length < 2 || niv(s) !== d.dessous) continue;
-      if (_touche(s.points, P, s.points.length > 2)) return true;
+    const G = window.KtaGalerie;
+    if (G && typeof G.dedans === "function") {
+      const c = _centre(zone), sondes = c ? [c] : [];
+      P.forEach(function (q, i) {
+        const s = P[(i + 1) % P.length];
+        sondes.push(q, { x: (q.x + s.x) / 2, y: (q.y + s.y) / 2 });
+      });
+      const pas = Math.max(sc > 0 ? RELEVE.pas * sc : 0, (x1 - x0) / RELEVE.max, (y1 - y0) / RELEVE.max, 1e-6);
+      for (let x = x0 + pas / 2; x < x1; x += pas) {
+        for (let y = y0 + pas / 2; y < y1; y += pas) if (_dansPx(P, x, y)) sondes.push({ x: x, y: y });
+      }
+      for (let i = 0; i < sondes.length; i++) {
+        try { if (G.dedans(sondes[i].x, sondes[i].y, d.dessous)) return true; } catch (e) { break; }
+      }
     }
     return false;
   }

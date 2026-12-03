@@ -965,10 +965,13 @@
   // Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionMasseSol.
   // ⚠️ contrat (décision produit) — sol abaissé qui DÉBOUCHE (masseSol.js > debouche, case de la fiche) : un TROU
   // DANS LE PLANCHER. Le sol du niveau de la zone est ouvert sur tout le contour ; le trou ne PERCE jusqu'au sol du
-  // niveau du dessous (profondeur D = dénivelé des deux sols) que là où ce niveau a un VIDE (_videDe : l'union des
-  // vides, par case de la grille de la masse : _percesDe) ; au-dessus de sa roche, il s'arrête à la part réglée,
-  // bornée comme un sol abaissé ordinaire (d.borgne : puits borgne). Rien de relevé au niveau du dessous sous le
-  // contour (masseSol.js > releveDessous, la règle de la fiche) : borgne partout, dans tous les rendus.
+  // niveau du dessous (profondeur D = dénivelé des deux sols) que là où ce niveau a un VIDE (_videDebouche, par case
+  // de la grille de la masse : _percesDe) ; au-dessus de sa roche, il s'arrête à la part réglée, bornée comme un sol
+  // abaissé ordinaire (d.borgne : puits borgne). Seul le rendu galerie a de la roche hors de ses tubes ; en mixte et
+  // en structures, et à un niveau sans aucun tracé (relevé en structures seules), le dessous est vide partout sauf
+  // dans ses structures, qui restent pleines : tout le contour perce, sans tracé ni raccord à dessiner. Rien de
+  // relevé au niveau du dessous sous le contour (masseSol.js > releveDessous, la règle de la fiche) : borgne partout,
+  // dans tous les rendus.
   // Dessin : le plafond et le sol du niveau du dessous sont découpés sur les cases percées seulement ; roche du
   // plancher autour du trou (bords du contour et marches entre cases percées et borgnes), jamais de paroi propre au
   // débouché sous le plafond du dessous hors de la limite de son vide (_pansDebouche). Il est dessiné par le niveau
@@ -979,9 +982,10 @@
   // pied. Au niveau de la zone, dans le contour, la règle du pas ignore les parois de tube (_bloqueDebouche). La
   // scène passe à l'autre niveau quand les pieds franchissent d.bascule (le plafond du dessous, au moins la
   // mi-profondeur), sans fondu (_suivreDebouche) ; le fond borgne reste au niveau de la zone.
-  // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont le centre est dans une
-  // partie percée descend en roche pleine jusqu'au sol du dessous, où elle arrête le pas (_plongeantsDe) ; une
-  // structure du niveau du dessous sous le trou monte jusqu'au plafond du niveau de la zone (_etendueDebouche).
+  // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont une partie est
+  // au-dessus du trou percé descend entière en roche pleine jusqu'au sol du dessous, où elle arrête le pas
+  // (_plongeantsDe) ; une structure du niveau du dessous dont le centre est sous le trou monte jusqu'au plafond du
+  // niveau de la zone (_etendueDebouche).
   // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
   // Garde-fou : scripts/smoke/checkup-debouche.js.
   const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
@@ -1089,7 +1093,7 @@
     const C = e.percesCache.parPoints;
     let p = C.get(z.points);
     if (p && p.dessous === dessous) return p;
-    const ring = _anneau(z.points, e.sc), M = window.KtaMasseSol, V = _videDe(dessous);
+    const ring = _anneau(z.points, e.sc), M = window.KtaMasseSol, V = _videDebouche(dessous);
     const aucun = !!M && typeof M.releveDessous === "function" && M.releveDessous(z) === false;
     p = Object.assign(_grilleMasse(ring), { ring: ring, dessous: dessous, V: V, aucun: aucun,
       tout: !aucun && V.partout, polys: null });
@@ -1238,9 +1242,13 @@
 
   // Structure `s` (objet de la session, d'un calque ou de l'index du tracker) prise dans la partie PERCÉE d'un
   // débouché (contrat : DEBOUCHE) → { z, d } | null. Elle est du niveau de la zone ou de celui du dessous, en volume
-  // (ni ligne, ni arc, ni pilier à bras : posé à la main sur un sol qui n'existe plus), son centre est dans le
-  // contour et le trou perce à son centre ou à l'un de ses sommets. Jamais en rendu galerie (aucune structure).
-  // En cache par objet, jusqu'au prochain _reindexer.
+  // (ni ligne, ni arc, ni pilier à bras : posé à la main sur un sol qui n'existe plus). Jamais en rendu galerie
+  // (aucune structure). En cache par objet, jusqu'au prochain _reindexer.
+  // ⚠️ contrat (décision produit) : une structure du niveau de la ZONE est prise dès qu'une PARTIE d'elle est
+  // au-dessus du trou percé (contour et structure se recoupent, ou l'un contient l'autre) : elle descend ENTIÈRE,
+  // même à cheval sur le bord ou centrée hors du contour — vue d'en bas, aucune structure du dessus ne reste
+  // suspendue. Une structure du niveau du DESSOUS ne monte que si son centre est dans le contour (à cheval, elle
+  // dresserait un pilier fantôme sur le sol du niveau de la zone, hors du trou).
   function _structureDansTrou(s) {
     const e = _e;
     if (e.rendu === "galerie" || !s || !Array.isArray(s.points) || s.points.length < 3) return null;
@@ -1250,20 +1258,43 @@
     const L = _zonesDebouche();
     if (L.length && s.type !== "arc" && s.type !== "pilier-bras" && !_estLigne(s.type)) {
       const lvl = Number.isInteger(s.level) ? s.level : 0, c = _centreM(s.points, e.sc);
+      const S = s.points.map(function (q) { return [q.x / e.sc, q.y / e.sc]; });
       for (let i = 0; i < L.length && !r; i++) {
         const d = L[i].d;
         if (lvl !== d.niveau && lvl !== d.dessous) continue;
         const p = _percesDe(L[i].z, d.dessous);
-        if (c[0] < p.x0 || c[0] > p.x1 || c[1] < p.z0 || c[1] > p.z1 || !_dansRing(p.ring, c[0], c[1])) continue;
-        const perce = _perce(p, c[0], c[1]) || s.points.some(function (q) {
-          const x = q.x / e.sc, z = q.y / e.sc;
-          return _dansRing(p.ring, x, z) && _perce(p, x, z);
+        if (p.aucun) continue;
+        const centre = c[0] >= p.x0 && c[0] <= p.x1 && c[1] >= p.z0 && c[1] <= p.z1 && _dansRing(p.ring, c[0], c[1]);
+        if (!centre && lvl !== d.niveau) continue;
+        // Places de la structure au-dessus du contour : son centre, ses sommets, les milieux de ses côtés ; sommets
+        // du contour sous elle ; croisements de leurs côtés.
+        const places = centre ? [c] : [];
+        S.forEach(function (q, k) {
+          const t = S[(k + 1) % S.length];
+          [q, [(q[0] + t[0]) / 2, (q[1] + t[1]) / 2]].forEach(function (v) {
+            if (_dansRing(p.ring, v[0], v[1])) places.push(v);
+          });
         });
-        if (perce) r = L[i];
+        p.ring.forEach(function (q) { if (_dansRing(S, q[0], q[1])) places.push(q); });
+        for (let k = 0; k < S.length; k++) {
+          for (let j = 0; j < p.ring.length; j++) {
+            const x = _croisement(S[k], S[(k + 1) % S.length], p.ring[j], p.ring[(j + 1) % p.ring.length]);
+            if (x) places.push(x);
+          }
+        }
+        if (places.some(function (v) { return p.tout || _perce(p, v[0], v[1]); })) r = L[i];
       }
     }
     e.dansTrou.set(s, r);
     return r;
+  }
+
+  // Point de croisement des segments [a, b] et [c, d] ([x, z] m), ou null (parallèles ou disjoints).
+  function _croisement(a, b, c, d) {
+    const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+    if (Math.abs(den) < 1e-12) return null;
+    const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + rz * t] : null;
   }
 
   // Structure du niveau du dessus qui plonge, par un débouché, jusqu'au sol du niveau de la scène ?
@@ -5910,6 +5941,17 @@
       : function (x, y) { return m.dedans(x, y); } };
   }
 
+  // Vide du niveau n pour un sol abaissé qui débouche (contrat : DEBOUCHE) → { partout, vide(x, y px) }. Seul le
+  // rendu galerie a de la roche hors de ses tubes : l'emprise de son modèle. Mixte et structures dessinent sol et
+  // plafond sur tout le plan (les tubes du mixte sont des parois, pas un volume fermé) : vide partout, sauf dans les
+  // structures, qui restent pleines (_structureDansTrou). Niveau sans aucun tracé (relevé en structures seules) :
+  // pas de modèle, vide partout dans les trois rendus.
+  function _videDebouche(n) {
+    const e = _e, G = window.KtaGalerie, m = e.rendu === "galerie" && G ? G.modele(n) : null;
+    if (!m || !m.pieces.length) return { partout: true, vide: function () { return true; } };
+    return { partout: false, vide: function (x, y) { return m.dedans(x, y); } };
+  }
+
   // Niveau actif et niveaux montrés : altitude de leur sol au-dessus de celui du niveau actif, hauteur, côté.
   function _montresAlt() {
     const e = _e;
@@ -6524,7 +6566,7 @@
   // Règle du pas dans un sol abaissé qui débouche, au niveau de la zone (contrat : DEBOUCHE), pour un pas qui en
   // part ou y arrive : son contour entier est un vide (pas de paroi de tube), seules arrêtent les structures du
   // niveau de la scène, celles du niveau du dessous qui montent par le trou (_monteIci) et les zones qui bouchent ;
-  // une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDe), jamais dans la roche.
+  // une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDebouche), jamais dans la roche.
   // → -1 (couloir coupé, arrivée dans la roche ou hors plan) ou rayons bloqués à l'arrivée.
   function _bloqueDebouche(x0, y0, x1, y1, ux, uy) {
     const e = _e, r = RAYON_CORPS * e.sc, fx = x1 + ux * r, fy = y1 + uy * r, segs = [];
@@ -6532,7 +6574,7 @@
     if (pc && (fx < 0 || fy < 0 || fx > pc.imageWidth || fy > pc.imageHeight)) return -1;
     const m1 = _dansDebouche(x1 / e.sc, y1 / e.sc), md = m1 || _dansDebouche(x0 / e.sc, y0 / e.sc);
     if (!m1) {
-      const V = _videDe(e.niveau);
+      const V = _videDebouche(e.niveau);
       if (!V.partout && !V.vide(x1, y1)) return -1;
     }
     if (x1 !== x0 || y1 !== y0) {
