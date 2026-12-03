@@ -220,7 +220,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (163 modules)
+## 🟢 L'application : modules JS (164 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -430,6 +430,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `interfaceImportExport.js` | Import / export de session JSON, ZIP, GPX (sélecteur unique, aperçu, validation) |
 | `interfaceItineraire.js` | Modale itinéraire : étapes, vitesse, pauses, évitements, calcul et aperçu |
 | `itiGuidage.js` | Guidage de l'itinéraire : consignes « dans X m, tourner à gauche » |
+| `itiSurvol.js` | Survol de l'itinéraire, règle commune à la vue 3D et à la carte : trajet préparé, vitesses, ralenti aux étapes, niveau à l'abscisse, état d'urgence |
 | `interfaceMaintenance.js` | Calibrage d'échelle, réinitialisation complète, mise à jour du code seul |
 | `northPicker.js` | Calibrage du Nord du plan en 2 clics |
 | `interfaceConfig.js` | Modale ⚙️ Réglages du plan, Perf ULTRA, multi-niveau, géoréférencement, niveau de travail |
