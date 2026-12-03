@@ -1036,7 +1036,8 @@ Lecture : `window.getTrackingPositionEtat()` → `{ confirmee, ts, suiviActif }`
 ### La règle, côté consommateurs
 
 - **Suivi actif OU confirmée → position du tracker à l'instant T, zéro question.** Pas de seuil de fraîcheur (décision KARMA « b : pas de seuil ») : l'écart s'affiche, l'utilisateur juge.
-- **Jamais confirmée → picker partagé** `utils.js > ktaDemanderPositionCarte(onPick, {icone, texte, recaler, onCancel})`. Floater `.kta-iti-floater` (donc reconnu par `_modeClicCarteActif()` : pas de popup parasite, clic ré-émis en capture par `map.js`, **le tap porte même sur un marqueur**), les autres modes clic-carte sont éteints avant d'armer (`window._desactiverTousLesModes`, exposé par `interface.js` à cette occasion). **Le tap recale le tracker** (`recalerTrackerSurPoint`) — donc confirme la position — puis rend la main. Plan multi-niveau : même question de niveau que le clic de recalage (§ Niveau d'un recalage sur la carte) ; Annuler laisse le picker armé ; `recaler: false` ne demande rien.
+- **Jamais confirmée → picker partagé** `utils.js > ktaDemanderPositionCarte(onPick, {icone, texte, recaler, onCancel})`. Floater `.kta-iti-floater` (donc reconnu par `_modeClicCarteActif()` : pas de popup parasite, clic ré-émis en capture par `map.js`, **le tap porte même sur un marqueur**), les autres modes clic-carte sont éteints avant d'armer (`window._desactiverTousLesModes`, exposé par `interface.js` à cette occasion). **Le tap recale le tracker** (`recalerTrackerSurPoint`) — donc confirme la position — puis rend la main. Plan multi-niveau : même question de niveau que le clic de recalage (§ Niveau d'un recalage sur la carte) ; Annuler laisse le picker armé ; `recaler: false` ne demande rien. `urgence: true` (choix d'un écran d'urgence) : le floater porte `data-kta-urgence`, état lu par `ItiSurvol.urgenceEnCours` (« position »), parti avec lui (choix fait, Annuler, Échap, autre picker).
+- **Sortie d'urgence sans position** (`sortieUrgence.js > _modePickerCarte`) : quel que soit le chemin (🚨 de l'en-tête ou de la vue 3D, commande vocale, raccourci du Mode Secours), la carte passe d'abord au premier plan (`utils.js > ktaCarteAuPremierPlan` : une vue 3D ouverte se ferme, sans se rouvrir ; la fenêtre de la sortie et « Tracer » suivent sur la carte), puis le picker s'arme avec `urgence: true`. Preuve : `scripts/smoke/checkup-urgence-vue3d.js` (commande vocale par son vrai point d'entrée, reconnaissance simulée).
 - `sortieUrgence.js` : `_lancer(origine, meta)` garde `meta.mode` (`suivi` / `confirmee` / `clic`) + `ts` pour la ligne d'état de la modale ; `_tracerIndex` passe `{ origine }` à `itineraireYAller`.
 - `itineraireYAller(x, y, nom, opts)` : `opts.origine` impose l'origine. Sans elle (décision produit, QCM du
   02/11/2026), la règle est **plus stricte que l'instant T** : suivi actif → du tracker (vue 3D ouverte en mode libre :
@@ -1379,7 +1380,8 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
   5 m du trajet ; `bout` = 2 m (en deçà d'un bout, on repart du départ).
 - `disponible(road)` : itinéraire calculé, jamais un guidage d'urgence (`road.urgence`).
 - `urgenceEnCours(road)` → nom de l'état ou `null` : itinéraire d'urgence, `SecoursMode.isOpen()`, fenêtre de la
-  Sortie d'urgence (`#kta-sortie-urgence-modal`), `LostMode.isActive()`, `EmergencyMode.isActif()`, alerte de niveau
+  Sortie d'urgence (`#kta-sortie-urgence-modal`) ou son choix de position sur la carte (floater
+  `#kta-pos-floater[data-kta-urgence]`, « position »), `LostMode.isActive()`, `EmergencyMode.isActif()`, alerte de niveau
   urgence affichée (`.kta-alert-level-emergency`). L'urgence se lit à son **état**, jamais bouton par bouton.
   🩸 Un nouvel écran d'urgence doit entrer ici : il coupe le survol des deux rendus.
 - `preparer(road, { sc, niveaux, dangers })` → trajet préparé `{ guide, cum, niv, sauts, etapes, total }` : niveau de
@@ -2679,7 +2681,9 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   déplacent pas la place : « Ici » de « D'où pars-tu ? » (le tracker vient de la place 3D), Secours (statut sur place,
   arrivée d'intervention), picker « Où es-tu ? », liaison ; tous retirent la question de la fermeture. « Me
   repositionner » : la vue se ferme pour le picker puis se **rouvre** (`ouvrir({ depart })`) au point et au niveau
-  choisis, cap gardé. Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
+  choisis, cap gardé. Un choix sur la carte demandé par un écran d'urgence ouvert par-dessus la vue (Sortie
+  d'urgence sans position, quel que soit son chemin ; choix du Mode Secours ; « Choisir sur la carte » de « Je suis
+  perdu ») ferme la vue sans la rouvrir (`utils.js > ktaCarteAuPremierPlan`). Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
 
 ### Survol de l'itinéraire (QCM du 02/12/2026)
 
@@ -2741,8 +2745,8 @@ filtres, pente du sol, bandeau à refaire).
   `vue3d.survol.fin`. **Pause** : l'abscisse est figée, la consigne reste, la boucle est au repos.
 - **Urgence et Secours** (décision produit) : le survol est coupé par leur **état**, pas bouton par bouton —
   `_urgenceEnCours`, lu à la cadence du guidage (`_veillerSurvol`, 250 ms) : itinéraire d'urgence (`road.urgence`),
-  `SecoursMode.isOpen()`, fenêtre de la Sortie d'urgence (`#kta-sortie-urgence-modal`), `LostMode.isActive()`,
-  `EmergencyMode.isActif()` (Affichage XL), alerte de niveau urgence affichée (`.kta-alert-level-emergency`). Sont
+  `SecoursMode.isOpen()`, fenêtre de la Sortie d'urgence (`#kta-sortie-urgence-modal`) ou son choix de position
+  (`#kta-pos-floater[data-kta-urgence]`), `LostMode.isActive()`, `EmergencyMode.isActif()` (Affichage XL), alerte de niveau urgence affichée (`.kta-alert-level-emergency`). Sont
   ainsi couverts : 🚨 de la vue (qui arrête aussi d'elle-même, avant l'ouverture) et de l'en-tête, commande vocale
   (`voiceCommand.js` : Sortie d'urgence, Mode Secours), tuile du menu Tracker ouvert depuis la vue, raccourcis du
   Mode Secours, recherche → assigner, alerte reçue (`alertChecker.js`), sortie d'urgence tracée par une extension.
