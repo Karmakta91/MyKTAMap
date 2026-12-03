@@ -2683,7 +2683,9 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   repositionner » : la vue se ferme pour le picker puis se **rouvre** (`ouvrir({ depart })`) au point et au niveau
   choisis, cap gardé. Un choix sur la carte demandé par un écran d'urgence ouvert par-dessus la vue (Sortie
   d'urgence sans position, quel que soit son chemin ; choix du Mode Secours ; « Choisir sur la carte » de « Je suis
-  perdu ») ferme la vue sans la rouvrir (`utils.js > ktaCarteAuPremierPlan`). Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
+  perdu ») ferme la vue sans la rouvrir et sans « Je suis ici ? » (`utils.js > ktaCarteAuPremierPlan` →
+  `fermer({ question: false })` : jamais de question bloquante au-dessus d'un choix d'urgence, tracker jamais recalé,
+  carte placée là où était la vue). Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
 
 ### Survol de l'itinéraire (QCM du 02/12/2026)
 

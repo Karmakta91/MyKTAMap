@@ -7,7 +7,7 @@
 // vue3d.js — vue 3D à la première personne autour de la position du tracker, ouverte par le bouton cube de
 // la barre de droite (interface.js > _ouvrirVue3D, qui la charge à la demande avec css/vue3d.css) ; three.js
 // (lib/three/) n'est importé qu'à la première ouverture. Tout est précaché par sw.js (la 3D sert sous terre).
-// Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer() → Promise<bool recalé>, etat(o), parois(),
+// Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(), basculerTextures(),
 //   basculerTexturesHD(), incliner(deg),
 //   zoomer(facteur), panner(dx, dz), surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%),
@@ -15977,7 +15977,9 @@
 
   // Fermeture par l'utilisateur (✕, Échap, API). Suivi actif et position 3D écartée du tracker par un
   // déplacement : « Je suis ici ? » (Oui = recalage du tracker, Non = rien ne change). Rend true si recalé.
-  function fermer() {
+  // ⚠️ contrat : `opts.question === false` (choix d'urgence sur la carte, utils.js > ktaCarteAuPremierPlan) : jamais
+  // la question, tracker jamais recalé ; la carte se place quand même là où était la vue.
+  function fermer(opts) {
     const e = _e;
     if (!e) return Promise.resolve(false);
     // ⚠️ contrat : une place survolée (vue d'édition) dans un obstacle est dégagée avant « Je suis ici ? » et avant de
@@ -15993,6 +15995,7 @@
     // En suivi sans déplacement libre, la place est celle du tracker (la vue n'en garde qu'une version lissée).
     const ici = suivi && !bouge && tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? { x: tr.x, y: tr.y } : pos;
     _placerCarte(ici, niveau);
+    if (opts && opts.question === false) return Promise.resolve(false);
     if (!bouge || !actif || !tr || typeof window.recalerTrackerSurPoint !== "function" ||
         typeof window.ktaConfirm !== "function") return Promise.resolve(false);
     // Passé à un autre niveau que celui du tracker (🪜) : la question se pose aussi, et recale le niveau.

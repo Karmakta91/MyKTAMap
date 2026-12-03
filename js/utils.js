@@ -10,7 +10,8 @@
 // formatSurface, polygonArea[M2], GPS parse/format), fenêtres chartées (window.ktaConfirm, window.ktaAlerte),
 // cohérence échelle ↔ géoréf, popups de note (attacherNotePopup) et de point (buildPointPopupHtml), sélecteur
 // de niveau d'un objet de session (ktaNiveauxProposes, ktaOptionsNiveauHtml, ktaSignalerNiveauObjet),
-// picker « Où es-tu ? », carte 2D au premier plan (ktaCarteAuPremierPlan), transparence des tuiles (ktaTileExt, ktaDetecterAlpha), rendu des data layers
+// picker « Où es-tu ? », carte 2D au premier plan (ktaCarteAuPremierPlan), transparence des tuiles (ktaTileExt,
+// ktaDetecterAlpha), rendu des data layers
 // (ajouterPointsDepuisJSON) et garde des modes clic-carte (_modeClicCarteActif).
 // Dépend de : APP_CONFIG / PLAN_CONFIG, Leaflet (window.map), window.I18n, window.ktaEsc (langManager.js).
 // 🩸 Coordonnées : TOUJOURS convertCoord(x, y) = [imageHeight - y, x] ; l'inverse est (lat, lng) → (lng, h - lat).
@@ -931,14 +932,15 @@ window._modeClicCarteActif = function() {
 // ⚠️ contrat : `opts.urgence` (choix d'un écran d'urgence) → le floater porte `data-kta-urgence` : c'est l'ÉTAT lu
 // par itiSurvol.js > urgenceEnCours ; il disparaît avec le floater (choix fait, Annuler, Échap, autre picker).
 // Carte 2D au premier plan pour un choix sur la carte : une vue 3D ouverte se ferme, sinon floater et carte restent
-// sous elle (z-index des modales). ⚠️ contrat : la vue est démontée AVANT le retour (vue3d.js > fermer) ; la promesse
-// rend la réponse à « Je suis ici ? », posée seulement en suivi après un déplacement dans la vue. Ne la rouvre pas.
+// sous elle (z-index des modales). ⚠️ contrat : la vue est démontée AVANT le retour, SANS « Je suis ici ? » (vue3d.js
+// > fermer({ question: false }) : jamais de question bloquante au-dessus d'un choix d'urgence armé, tracker jamais
+// recalé ; la carte se place là où était la vue). Ne la rouvre pas.
 window.ktaCarteAuPremierPlan = function() {
   const V = window.KtaVue3D;
   if (!V || typeof V.niveauVue !== "function" || V.niveauVue() === undefined || typeof V.fermer !== "function") {
     return Promise.resolve(false);
   }
-  return Promise.resolve(V.fermer()).catch(function() { return false; });
+  return Promise.resolve(V.fermer({ question: false })).catch(function() { return false; });
 };
 
 let _posPickHandler = null;

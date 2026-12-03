@@ -13,7 +13,8 @@
 //   survol 3D en cours, commande vocale → la vue se ferme, le floater « Où es-tu ? » est au premier plan
 //   (elementFromPoint), la carte aussi, un tap sur la galerie ouvre la fenêtre de la sortie (bouton « Tracer ») ·
 //   autres choix sur la carte d'un écran d'urgence ouvert par-dessus la vue (« Je suis perdu », Mode Secours ouvert
-//   à la voix) : la vue se ferme, la carte reçoit le clic (utils.js > ktaCarteAuPremierPlan).
+//   à la voix) : la vue se ferme, la carte reçoit le clic (utils.js > ktaCarteAuPremierPlan) · suivi actif et place
+//   déplacée dans la vue : ces choix ferment la vue sans « Je suis ici ? », tracker non recalé.
 // Usage : node scripts/smoke/checkup-urgence-vue3d.js (SMOKE_PORT au choix)
 "use strict";
 
@@ -325,6 +326,87 @@ async function section(nav) {
   verifier(F.ouvertAvant && F.modale, "« mode secours » à la voix, vue 3D ouverte : fenêtre du Mode Secours devant", F);
   verifier(F.bouton && F.clic && !F.ouvert && F.floater && F.carte.devant,
     "Mode Secours, choix d'un point sur la carte : la vue se ferme, consigne et carte au premier plan", F);
+
+  // 6. Suivi actif et place déplacée dans la vue (cas où ✕ / Échap posent « Je suis ici ? ») : un choix d'urgence
+  // sur la carte ferme la vue SANS la question, tracker non recalé, choix utilisable.
+  const G = await Promise.race([page.evaluate(async function () {
+    const S = window.__uv, K = window.KtaVue3D, M = window.SecoursMode, r = {};
+    const rel = function (q) { return q ? [+(q.x / S.sc - S.ox).toFixed(2), +(q.y / S.sc - S.oz).toFixed(2)] : null; };
+    const question = function () { return !!document.getElementById("kta-confirm-oui"); };
+    const preparer = async function () {
+      if (!window.getTrackingActif()) window.startTracking();
+      const t0 = S.P(-100, 0);
+      window.recalerTrackerSurPoint(t0.x, t0.y, 0);
+      await K.ouvrir({});
+      await S.pause(1200);
+      K.placer(S.P(-80, 0).x, S.P(-80, 0).y, 90);
+      await S.pause(300);
+      return { ouvert: K.etat().ouvert, tracker: rel(window.getTrackingPosition()) };
+    };
+    const relever = async function (cle, avant, sel) {
+      let q = false;
+      for (let i = 0; i < 24; i++) { q = q || question(); await S.pause(25); }
+      // Question posée (régression) : « Non », sinon la suite resterait bloquée derrière elle.
+      const non = document.getElementById("kta-confirm-non"); if (non) non.click();
+      r[cle] = { avant: avant, question: q, ouvert: K.etat().ouvert, tracker: rel(window.getTrackingPosition()),
+        choix: sel ? S.devant(document.querySelector(sel)).devant : null,
+        carte: S.devant(window.map.getContainer(), 600, 450).devant };
+    };
+    // « Je suis perdu » → Choisir sur la carte
+    let av = await preparer();
+    window.LostMode.open();
+    await S.pause(300);
+    document.getElementById("kta-lost-click-mode").click();
+    await relever("perdu", av, null);
+    window.LostMode.close({ keepLayers: false });
+    // Mode Secours → choix d'un point sur la carte
+    av = await preparer();
+    const sc = M.create("Scénario fictif 2");
+    M.addGroupe(sc.id, "Équipe fictive", 0);
+    M.ouvrir(sc.id);
+    await S.pause(300);
+    document.querySelector('#kta-secours-modal [data-action="pick-waypoint"]').click();
+    await S.pause(300);
+    document.querySelector('#kta-secours-pick-modal [data-action="clic-carte"]').click();
+    await relever("secours", av, "#kta-secours-floater");
+    const x = document.querySelector('#kta-secours-floater [data-action="cancel"]'); if (x) x.click();
+    M.fermer();
+    M.delete(sc.id);
+    // Sortie d'urgence à la voix : suivi actif = position connue, pas de choix sur la carte ; aucune question,
+    // fenêtre de la sortie au premier plan.
+    av = await preparer();
+    S.dire("trouve la sortie");
+    await S.pause(1200);
+    const q = question();
+    const nonS = document.getElementById("kta-confirm-non"); if (nonS) nonS.click();
+    r.sortie = { avant: av, question: q, demande: window.SortieUrgence.demandeLaCarte(),
+      fenetre: S.devant(document.getElementById("kta-sortie-urgence-modal")).devant,
+      tracker: rel(window.getTrackingPosition()) };
+    const xs = document.getElementById("kta-sortie-close"); if (xs) xs.click();
+    if (K.etat().ouvert) {
+      const f = K.fermer();
+      await S.pause(300);
+      const non = document.getElementById("kta-confirm-non"); if (non) non.click();
+      await f;
+    }
+    window.stopTracking();
+    return r;
+  }), new Promise(function (ok) { setTimeout(function () { ok({ bloque: true }); }, 90000); })]);
+  if (G.bloque) {
+    verifier(false, "suivi actif et place déplacée : section bloquée (question restée ouverte ?)");
+    await page.context().close();
+    return;
+  }
+  ["perdu", "secours"].forEach(function (k) {
+    const o = G[k];
+    verifier(o.avant.ouvert && !o.question && !o.ouvert && o.carte && o.choix !== false &&
+      JSON.stringify(o.tracker) === JSON.stringify(o.avant.tracker),
+    k + ", suivi actif et place déplacée dans la vue : vue fermée sans « Je suis ici ? », tracker non recalé, " +
+      "carte au premier plan", o);
+  });
+  verifier(G.sortie.avant.ouvert && !G.sortie.question && !G.sortie.demande && G.sortie.fenetre,
+    "sortie à la voix, suivi actif : aucune question, fenêtre de la sortie au premier plan (pas de choix sur la carte)",
+    G.sortie);
   await page.evaluate(function () { window.VoiceCommand.setEnabled(false); });
   await page.context().close();
 }
