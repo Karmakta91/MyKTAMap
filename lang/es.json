@@ -2690,6 +2690,7 @@
   "survol2d.vitesse": "Velocidad del sobrevuelo ×{n}",
   "survol2d.fin": "Sobrevuelo terminado: el marcador ha llegado al final del itinerario",
   "survol2d.outil": "Termina primero la herramienta en curso para sobrevolar el itinerario",
+  "survol2d.sansItineraire": "Ningún itinerario calculado: calcula uno (menú Tracker › Calcular un itinerario) para sobrevolarlo.",
   "survol2d.sansEchelle": "Este plano no tiene escala: indícala en Ajustes → Mapa: escala y geolocalización para sobrevolar el itinerario.",
   "vue3d.titre": "Vista 3D",
   "ui.vue3d.title": "Vista 3D: el plano en relieve alrededor de tu posición (el plano, no la galería real)",

@@ -456,7 +456,7 @@ The **🧭 Tracker** button (or the 🧭 light in the bottom bar) opens a **full
 | Section | Tiles |
 |---|---|
 | **Tracking** | ▶️ / ⏹️ Start / stop · 📍 Realignment mode · 🎯 My position (re-centres the map on you) · 🔓 Suspend trace lock |
-| **Tools** | 🧭 Compass · 🗺️ Compute a route · 🪧 Itinerary guidance · 🔃 Oriented map · ▶️ Fly through the route (when a route is calculated) |
+| **Tools** | 🧭 Compass · 🗺️ Compute a route · 🪧 Itinerary guidance · 🔃 Oriented map · ▶️ Fly through the route (greyed out without a calculated route) |
 | **Emergency** (red background) | ⛑️ I'm lost · 🔆 XL display · 🚑 Rescue mode — see 🆘 In an emergency underground |
 
 Smart navigation (trace lock), oriented map, route across multiple plans, replay and heatmap are options turned off by default → 🔭 Going further.
@@ -708,7 +708,7 @@ Where and how a way through is drawn:
 
 To prepare a trip: the view goes along the route for you, as if you were walking it.
 
-- As soon as a route is calculated, the **Fly through** icon (a clapperboard) appears at the top, between 🔍 and ⚙️ (at eye level and in ✏️ Edit alike; not during an emergency exit, nor during a game). During the fly-through, its controls are at the bottom right.
+- The **Fly through** icon (a clapperboard) is at the top, between 🔍 and ⚙️ (at eye level and in ✏️ Edit alike; not during an emergency exit, nor during a game). **Greyed out** until a route is calculated: touching it tells you how to calculate one. During the fly-through, its controls are at the bottom right.
 - The view moves along the strip, at eye height, looking ahead. It walks down or up a sloping tunnel; at a shaft or stairs, the screen goes black and it carries on at the other level.
 - **Speed**: ×1, ×2, ×4 or ×8. **Pause** and **resume** with the button left of the speeds.
 - It **slows down** at the turns announced by the guidance, at level changes, at stops and near a **danger** point close to the route; the banner then gives the instruction (with “Hazard on the route” first). The instruction shows during the fly-through even if 🪧 Guidance is unticked.
@@ -844,7 +844,7 @@ Under the instruction, a strip shows **🏁 the destination** (with its level if
 
 To prepare a trip without leaving the map: a **golden marker** goes along the route for you, and the map follows it.
 
-- As soon as a route is calculated, the **▶️ Fly through the route** tile appears in the **🧭 Tracker** menu (Tools section). It is not there during an emergency exit, Rescue mode or an emergency alert.
+- The **▶️ Fly through the route** tile is in the **🧭 Tracker** menu (Tools section), **greyed out** until a route is calculated (the reason is written under it). It is not there during an emergency exit, Rescue mode or an emergency alert.
 - The marker starts from **your position** if the tracker is on the route (tracking on, or 📍 I am here set), otherwise from the **start of the route**; the tracker itself does not move. On a map without a scale, the tile is greyed and says why (⚙️ Settings › scale). The map **zooms in close** and stays centred on it; pinch or use the wheel to change the zoom, the fly-through carries on.
 - The **controls** are in the guidance banner, at the top of the map: pause or resume, **×1, ×2, ×4, ×8**, and the square button to stop. The banner gives the instruction for the spot flown over, even without the tracker and even if 🪧 Guidance is off.
 - The marker **slows down** at the turns announced by the guidance, at level changes, at stops and near a **danger** point close to the route (“Hazard on the route” then comes first). Same speeds and same announcements as in the 3D view.

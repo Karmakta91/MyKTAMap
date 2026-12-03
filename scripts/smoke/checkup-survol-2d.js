@@ -193,14 +193,15 @@ async function sectionPc(nav) {
   // 1. Tuile de la fenêtre Tracker
   const A = await page.evaluate(async function () {
     const S = window.__s2, K = window.ItiSurvolCarte;
-    const sans = { tuile: S.tuile(), dispo: K.etat().dispo, lance: K.lancer() };
+    const sans = { tuile: S.tuile(), dispo: K.etat().dispo, raison: K.etat().raison, lance: K.lancer() };
     const n = await S.activer();
     await S.pause(400);
     return { sans: sans, points: n, avec: { tuile: S.tuile(), dispo: K.etat().dispo }, zoom0: window.map.getZoom(),
       tracker: S.tracker(), bandeau: S.bandeau() };
   });
-  verifier(!A.sans.tuile.vue && !A.sans.dispo && A.sans.lance === false,
-    "sans itinéraire : pas de tuile « Survoler l'itinéraire », lancement refusé", A.sans);
+  verifier(A.sans.tuile.vue && A.sans.tuile.grisee && A.sans.tuile.aria === "true" && !A.sans.dispo &&
+    A.sans.raison === "survol2d.sansItineraire" && A.sans.lance === false,
+    "sans itinéraire : tuile « Survoler l'itinéraire » montrée grisée (raison dite), lancement refusé", A.sans);
   // Pas de `data-carte` : ouverte depuis la vue 3D, la tuile ne la ferme pas (elle y lance le survol de la vue).
   verifier(A.avec.tuile.vue && A.avec.dispo && !A.avec.tuile.active && !A.avec.tuile.carte && A.avec.tuile.icone,
     "itinéraire calculé : la tuile paraît dans la fenêtre Tracker (icône, ne ferme pas une vue 3D ouverte)", A.avec);
@@ -452,8 +453,8 @@ async function sectionPc(nav) {
     "autre fenêtre par-dessus la carte : pause, reprise au bouton", F.fenetre);
   verifier(!F.arret.actif && F.arret.fin === "bouton" && !F.arret.marqueur && !F.arret.bandeau,
     "■ : survol arrêté, marqueur retiré, bandeau rendu", F.arret);
-  verifier(!F.efface.actif && F.efface.fin === "itineraire" && !F.efface.tuile,
-    "itinéraire effacé : survol arrêté, tuile retirée", F.efface);
+  verifier(!F.efface.actif && F.efface.fin === "itineraire" && F.efface.tuile,
+    "itinéraire effacé : survol arrêté, tuile restée (grisée)", F.efface);
   await page.evaluate(function () { window.ouvrirMenuTracker(); });
   await page.getByText(await page.evaluate(function () { return window.I18n.t("ui.subaction.survol"); }),
     { exact: true }).click();

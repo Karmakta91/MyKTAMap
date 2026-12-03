@@ -2529,7 +2529,7 @@ function initInterface() {
         // Survol de l'itinéraire. Sur la carte : itiSurvolCarte.js (plan sans échelle : tuile grisée, la raison sous
         // son nom et au toucher). ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas
         // (pas de `carte: true`) et lance le survol DE LA VUE (KtaVue3D.survol : vu d'en haut en Édition, à hauteur
-        // d'yeux sinon). Montrée seulement avec un itinéraire calculé, hors urgence ; en cours, la tuile l'arrête.
+        // d'yeux sinon). Grisée sans itinéraire (raison dessous), cachée en urgence ; en cours, elle l'arrête.
         icone: window.ktaIcone("clapperboard"),
         titre: window.I18n.t("ui.subaction.survol"),
         section: "outils",

@@ -2690,6 +2690,7 @@
   "survol2d.vitesse": "Vitesse du survol ×{n}",
   "survol2d.fin": "Survol terminé : le marqueur a atteint l'arrivée de l'itinéraire",
   "survol2d.outil": "Termine d'abord l'outil en cours pour survoler l'itinéraire",
+  "survol2d.sansItineraire": "Aucun itinéraire calculé : calcule-en un (menu Tracker › Calculer un itinéraire) pour le survoler.",
   "survol2d.sansEchelle": "Ce plan n'a pas d'échelle : renseigne-la dans Réglages → Plan : échelle & géolocalisation pour survoler l'itinéraire.",
   "vue3d.titre": "Vue 3D",
   "ui.vue3d.title": "Vue 3D : le plan en relief autour de ta position (le plan, pas la galerie réelle)",

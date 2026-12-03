@@ -456,7 +456,7 @@ El botón **🧭 Tracker** (o el indicador 🧭 de la barra de abajo) abre una *
 | Sección | Fichas |
 |---|---|
 | **Seguimiento** | ▶️ / ⏹️ Iniciar / detener · 📍 Modo recolocación · 🎯 Mi posición (vuelve a centrar el mapa en ti) · 🔓 Suspender el bloqueo en trazado |
-| **Herramientas** | 🧭 Brújula · 🗺️ Calcular una ruta · 🪧 Guiado del itinerario · 🔃 Mapa orientado · ▶️ Sobrevolar el itinerario (cuando hay un itinerario calculado) |
+| **Herramientas** | 🧭 Brújula · 🗺️ Calcular una ruta · 🪧 Guiado del itinerario · 🔃 Mapa orientado · ▶️ Sobrevolar el itinerario (atenuada sin itinerario calculado) |
 | **Emergencia** (fondo rojo) | ⛑️ Estoy perdido · 🔆 Vista XL · 🚑 Modo Rescate — ver 🆘 En caso de emergencia bajo tierra |
 
 Navegación inteligente (bloqueo en trazado), mapa orientado, itinerario a través de varios mapas, replay y mapa de calor son opciones desactivadas por defecto → 🔭 Para ir más lejos.
@@ -708,7 +708,7 @@ Dónde y cómo se dibuja un paso:
 
 Para preparar una salida: la vista recorre el itinerario por ti, como si lo caminaras.
 
-- En cuanto hay un itinerario calculado, el icono **Sobrevolar** (una claqueta) aparece arriba, entre 🔍 y ⚙️ (a la altura de los ojos y también en ✏️ Edición; no durante una salida de emergencia, ni durante un juego). Durante el sobrevuelo, sus controles están abajo a la derecha.
+- El icono **Sobrevolar** (una claqueta) está arriba, entre 🔍 y ⚙️ (a la altura de los ojos y también en ✏️ Edición; no durante una salida de emergencia, ni durante un juego). **Atenuado** mientras no haya un itinerario calculado: al tocarlo, indica cómo calcular uno. Durante el sobrevuelo, sus controles están abajo a la derecha.
 - La vista avanza por la cinta, a la altura de una persona, mirando hacia delante. Baja o sube una galería inclinada; ante un pozo o una escalera, la pantalla pasa a negro y sigue en el otro nivel.
 - **Velocidad**: ×1, ×2, ×4 o ×8. **Pausa** y **reanudar** con el botón a la izquierda de las velocidades.
 - **Reduce la velocidad** en los giros que anuncia el guiado, en los cambios de nivel, en las etapas y cerca de un punto de **peligro** próximo al trayecto; el aviso da entonces la indicación (y «Peligro en el trayecto» primero). La indicación se muestra durante el sobrevuelo aunque 🪧 Guiado esté desmarcado.
@@ -844,7 +844,7 @@ Bajo la indicación, un recuadro muestra **🏁 el destino** (con su nivel si no
 
 Para preparar una salida sin dejar el mapa: un **marcador dorado** recorre el itinerario por ti, y el mapa lo sigue.
 
-- En cuanto hay un itinerario calculado, la tesela **▶️ Sobrevolar el itinerario** aparece en el menú **🧭 Tracker** (sección Herramientas). No está durante una salida de emergencia, el Modo Rescate o una alerta de emergencia.
+- La tesela **▶️ Sobrevolar el itinerario** está en el menú **🧭 Tracker** (sección Herramientas), **atenuada** mientras no haya un itinerario calculado (el motivo aparece debajo). No está durante una salida de emergencia, el Modo Rescate o una alerta de emergencia.
 - El marcador sale de **tu posición** si el tracker está en el trayecto (seguimiento activo o 📍 Estoy aquí puesto); si no, del **inicio del itinerario**; el tracker no se mueve. En un plano sin escala, la tesela aparece atenuada y dice por qué (⚙️ Ajustes › escala). El mapa **se acerca** y queda centrado en él; pellizca o usa la rueda para cambiar el zoom, el sobrevuelo continúa.
 - Los **mandos** están en el aviso del guiado, arriba del mapa: pausa o reanudar, **×1, ×2, ×4, ×8**, y el botón cuadrado para detener. El aviso da la indicación del lugar sobrevolado, incluso sin tracker y aunque 🪧 Guiado esté desactivado.
 - El marcador **frena** en los giros anunciados por el guiado, en los cambios de nivel, en las etapas y cerca de un punto de **peligro** próximo al trayecto («Peligro en el trayecto» pasa entonces primero). Mismas velocidades y mismos anuncios que en la vista 3D.

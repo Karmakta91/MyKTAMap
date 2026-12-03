@@ -338,6 +338,8 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 }
 /* Borne atteinte : grisé sans opacité. */
 .kta-v3d-btn:disabled { color: var(--kta-texte-3); cursor: default; }
+/* Grisé mais touchable : le toucher dit pourquoi (icône Survoler sans itinéraire). */
+.kta-v3d-btn.kta-v3d-inactif { color: var(--kta-texte-3); cursor: default; }
 .kta-v3d-reglages .kta-v3d-btn[aria-pressed]:disabled::before { border-color: var(--kta-texte-3); background: transparent; }
 
 /* Rose des vents (icon/compass.svg, tournée par vue3d.js > _majBoussole) en bas à gauche, hors du pavé, sur la

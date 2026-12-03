@@ -456,7 +456,7 @@ Le bouton **🧭 Tracker** (ou le voyant 🧭 de la barre du bas) ouvre une **mo
 | Section | Tuiles |
 |---|---|
 | **Suivi** | ▶️ / ⏹️ Démarrer / arrêter · 📍 Mode recalage · 🎯 Ma position (recentre la carte sur toi) · 🔓 Suspendre le verrou sur tracé |
-| **Outils** | 🧭 Boussole · 🗺️ Calculer un itinéraire · 🪧 Guidage de l'itinéraire · 🔃 Plan orienté · ▶️ Survoler l'itinéraire (quand un itinéraire est calculé) |
+| **Outils** | 🧭 Boussole · 🗺️ Calculer un itinéraire · 🪧 Guidage de l'itinéraire · 🔃 Plan orienté · ▶️ Survoler l'itinéraire (grisée sans itinéraire calculé) |
 | **Urgence** (fond rouge) | ⛑️ Je suis perdu · 🔆 Affichage XL · 🚑 Mode Secours — voir 🆘 En cas d'urgence sous terre |
 
 Navigation intelligente (verrou sur tracé), plan orienté, itinéraire via plusieurs plans, replay et heatmap sont des options désactivées par défaut → 🔭 Pour aller plus loin.
@@ -708,7 +708,7 @@ Où et comment un passage se dessine :
 
 Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si tu le marchais.
 
-- Dès qu'un itinéraire est calculé, l'icône **Survoler** (un clap de cinéma) apparaît en haut, entre 🔍 et ⚙️ (à hauteur d'yeux comme en ✏️ Édition ; pas pendant une sortie d'urgence, ni pendant un jeu). Pendant le survol, ses commandes sont en bas à droite.
+- L'icône **Survoler** (un clap de cinéma) est en haut, entre 🔍 et ⚙️ (à hauteur d'yeux comme en ✏️ Édition ; pas pendant une sortie d'urgence, ni pendant un jeu). **Grisée** tant qu'aucun itinéraire n'est calculé : la toucher dit comment en calculer un. Pendant le survol, ses commandes sont en bas à droite.
 - La vue avance le long du ruban, à hauteur d'homme, en regardant devant. Elle descend ou monte une galerie inclinée ; devant un puits ou un escalier, l'écran passe au noir et elle repart à l'autre niveau.
 - **Vitesse** : ×1, ×2, ×4 ou ×8. **Pause** et **reprise** avec le bouton à gauche des vitesses.
 - Elle **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet ; le bandeau donne alors la consigne (et « Danger sur le trajet » en premier). La consigne s'affiche pendant le survol même si 🪧 Guidage est décoché.
@@ -844,7 +844,7 @@ Sous la consigne, un encart dit **🏁 la destination** (avec son niveau s'il n'
 
 Pour préparer une sortie sans quitter la carte : un **marqueur doré** parcourt l'itinéraire à ta place, et la carte le suit.
 
-- Dès qu'un itinéraire est calculé, la tuile **▶️ Survoler l'itinéraire** apparaît dans le menu **🧭 Tracker** (section Outils). Elle n'y est pas pendant une sortie d'urgence, le Mode Secours ou une alerte d'urgence.
+- La tuile **▶️ Survoler l'itinéraire** est dans le menu **🧭 Tracker** (section Outils), **grisée** tant qu'aucun itinéraire n'est calculé (la raison est écrite dessous). Elle n'y est pas pendant une sortie d'urgence, le Mode Secours ou une alerte d'urgence.
 - Le marqueur part de **ta position** si le tracker est sur le trajet (suivi en cours ou 📍 Je suis ici posé), sinon du **départ de l'itinéraire** ; le tracker, lui, ne bouge pas. Sur un plan sans échelle, la tuile est grisée et dit pourquoi (⚙️ Réglages › échelle). La carte **zoome de près** et reste centrée sur lui ; pince ou utilise la molette pour changer le zoom, le survol continue.
 - Les **commandes** sont dans le bandeau du guidage, en haut de la carte : pause ou reprise, **×1, ×2, ×4, ×8**, et le bouton carré pour arrêter. Le bandeau donne la consigne de l'endroit survolé, même sans tracker et même si 🪧 Guidage est coupé.
 - Le marqueur **ralentit** aux virages annoncés par le guidage, aux changements de niveau, aux étapes et près d'un point **danger** proche du trajet (« Danger sur le trajet » passe alors en premier). Ce sont les mêmes vitesses et les mêmes annonces qu'en vue 3D.

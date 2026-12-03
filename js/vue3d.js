@@ -12393,6 +12393,13 @@
     return !!S && S.disponible(_itineraire()) && !e.greffe;
   }
 
+  // ⚠️ contrat (décision produit) : l'icône « Survoler » est toujours dans la rangée du haut, GRISÉE sans itinéraire
+  // calculé (la toucher dit pourquoi) ; cachée seulement sous une greffe (un jeu) et pour un guidage d'urgence.
+  function _survolPropose() {
+    const e = _e, r = _itineraire();
+    return !!window.ItiSurvol && !e.greffe && !(r && r.urgence);
+  }
+
   // Trajet préparé (itiSurvol.js > preparer) avec les POI danger montrés par les filtres de la vue.
   function _preparerSurvol(road) {
     return window.ItiSurvol.preparer(road, { sc: _e.sc, niveaux: _e.niveau !== null,
@@ -12716,13 +12723,17 @@
     const e = _e, b = e.barreSurvol;
     if (!b) return;
     const sv = e.survol, dispo = !!sv || _survolDispo(), haut = sv ? sv.haut : e.vue === "plongee";
-    // Icône de la rangée du haut : montrée avec un itinéraire survolable, enfoncée pendant le survol (elle l'arrête).
-    const h = e.boutonSurvol, sigHaut = [dispo ? 1 : 0, sv ? 1 : 0, haut ? 1 : 0].join("|");
+    const montre = !!sv || _survolPropose();
+    // Icône de la rangée du haut : grisée sans itinéraire survolable, enfoncée pendant le survol (elle l'arrête).
+    const h = e.boutonSurvol, sigHaut = [montre ? 1 : 0, dispo ? 1 : 0, sv ? 1 : 0, haut ? 1 : 0].join("|");
     if (h && sigHaut !== e.boutonSurvolSig) {
       e.boutonSurvolSig = sigHaut;
-      h.hidden = !dispo;
+      h.hidden = !montre;
+      h.classList.toggle("kta-v3d-inactif", !dispo);
+      if (dispo) h.removeAttribute("aria-disabled"); else h.setAttribute("aria-disabled", "true");
       h.setAttribute("aria-pressed", sv ? "true" : "false");
-      h.title = _t("vue3d.survol." + (sv ? "arreter" : "lancerAide") + (haut ? "Edition" : ""));
+      h.title = !dispo ? _t("survol2d.sansItineraire")
+        : _t("vue3d.survol." + (sv ? "arreter" : "lancerAide") + (haut ? "Edition" : ""));
     }
     // Rangée remesurée quand le nombre de ses boutons change : l'icône montrée ou cachée ici, et ❓, posé après
     // coup par interfaceDocs.js.
@@ -12761,9 +12772,9 @@
 
   function _etatSurvol() {
     const e = _e, sv = e.survol, b = e.barreSurvol;
-    const h = e.boutonSurvol, vu = !!h && !h.hidden;
+    const h = e.boutonSurvol, montre = !!h && !h.hidden, vu = montre && !h.classList.contains("kta-v3d-inactif");
     const haut = !!sv && sv.haut, mq = haut && sv.marqueur ? sv.marqueur : null;
-    return { dispo: vu, enfonce: vu && h.getAttribute("aria-pressed") === "true", actif: !!sv,
+    return { dispo: vu, montre: montre, enfonce: vu && h.getAttribute("aria-pressed") === "true", actif: !!sv,
       lances: e.survols || 0, fin: e.survolFin || null, titre: h ? h.title : "",
       // Survol vu d'en haut : flèche (m dans la scène, cap du trajet, demi-longueur), son écart au centre de la vue.
       haut: haut, raisonPause: sv ? sv.raisonPause : null, ecartCentrePx: _ecartMarqueurSurvol(sv),
@@ -15569,7 +15580,13 @@
       else if (a === "place") surPlace();
       else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
-      else if (a === "survol") { ev.preventDefault(); if (!_arreterSurvol("bouton")) lancerSurvol(); }
+      else if (a === "survol") {
+        ev.preventDefault();
+        // Grisée (aucun itinéraire) : la toucher dit pourquoi.
+        if (!_arreterSurvol("bouton")) {
+          if (_survolDispo()) lancerSurvol(); else _toast(_t("survol2d.sansItineraire"), "warn");
+        }
+      }
       else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
       else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
       else if (a === "survolArret") { ev.preventDefault(); _arreterSurvol("bouton"); }

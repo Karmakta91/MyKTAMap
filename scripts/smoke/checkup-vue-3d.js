@@ -18382,6 +18382,7 @@ function releveSurvolFictif() {
       taille: [Math.round(rb.width), Math.round(rb.height)],
       voisin: [Math.round(voisin.width), Math.round(voisin.height)], nom: b.getAttribute("aria-label"),
       titre: b.title, icone: !!b.querySelector("svg.kta-ico-clapperboard"), enfonce: b.getAttribute("aria-pressed"),
+      grisee: b.classList.contains("kta-v3d-inactif") && b.getAttribute("aria-disabled") === "true",
       lignes: new Set(vus.map(function (v) { return Math.round(v.r.top); })).size,
       gauche: vus.length ? Math.round(vus[0].r.left) : null, pastille: Math.round(ind.right),
       droite: vus.length ? Math.round(window.innerWidth - vus[vus.length - 1].r.right) : null,
@@ -18524,11 +18525,12 @@ async function sectionSurvol(nav) {
       await S.pause(500);
       return { sans: sans, avec: avec, edition: edition, retour: K.etat().survol.dispo, consignes: S.consignes(),
         lancer: window.I18n.t("vue3d.survol.lancer"), danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }),
-        fin: window.I18n.t("vue3d.survol.fin"), reprendre: window.I18n.t("vue3d.survol.reprendre") };
+        fin: window.I18n.t("vue3d.survol.fin"), reprendre: window.I18n.t("vue3d.survol.reprendre"),
+        sansIti: window.I18n.t("survol2d.sansItineraire") };
     });
-    verifier(A.sans.etat.dispo === false && A.sans.barre.cache && A.sans.haut.cache &&
-      A.sans.haut.ordre.indexOf("survol") < 0 && A.sans.etat.boutons.length === 0,
-      nom + "sans itinéraire : pas de bouton « Survoler »", A.sans);
+    verifier(A.sans.etat.dispo === false && A.sans.barre.cache && !A.sans.haut.cache && A.sans.haut.grisee &&
+      A.sans.haut.titre === A.sansIti && A.sans.etat.boutons.length === 0,
+      nom + "sans itinéraire : icône « Survoler » montrée grisée (son titre dit pourquoi), pas de barre", A.sans);
     verifier(A.avec.etat.dispo && !A.avec.haut.cache && A.avec.barre.cache && A.avec.etat.boutons.join() === "survol" &&
       A.avec.haut.nom === A.lancer && !!A.avec.haut.titre && A.avec.haut.icone && !A.avec.etat.actif,
     nom + "itinéraire calculé (" + A.avec.points + " points) : bouton « " + A.lancer + " » montré", A.avec);
@@ -19168,8 +19170,8 @@ async function sectionSurvolEdition(nav) {
         arreter: t("arreterEdition"), fin: t("finEdition"),
         danger: window.I18n.t("vue3d.survol.danger", { nom: "Éboulis fictif" }), arrivee: [50, 95] };
     });
-    verifier(A.sans.vue.vue === "plongee" && A.sans.haut.cache && !A.sans.vue.dispo,
-      nom + "sans itinéraire : pas d'icône « Survoler » en Édition", A.sans.vue);
+    verifier(A.sans.vue.vue === "plongee" && !A.sans.haut.cache && A.sans.haut.grisee && !A.sans.vue.dispo,
+      nom + "sans itinéraire : icône « Survoler » grisée en Édition", A.sans.vue);
     verifier(A.avec.vue.vue === "plongee" && A.avec.vue.dispo && !A.avec.haut.cache && A.avec.haut.icone &&
       A.avec.haut.lignes === 1 && A.avec.haut.titre === A.aide && A.aide !== A.aideYeux && A.avec.barre.cache,
     nom + "itinéraire calculé : icône clap montrée en Édition, son aide dit le survol vu d'en haut (" +

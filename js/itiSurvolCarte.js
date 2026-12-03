@@ -65,15 +65,18 @@
     try { return !!(window._modeClicCarteActif && window._modeClicCarteActif()); } catch (e) { return false; }
   }
 
-  // ⚠️ contrat (décision produit) : proposé seulement avec un itinéraire calculé ; jamais pour un guidage d'urgence
-  // ni pendant un état d'urgence ou le Secours. Sur un plan sans échelle (les vitesses sont en mètres), la tuile
-  // reste montrée, grisée, et dit pourquoi : raison() → clé i18n du motif, null si rien n'empêche.
+  // ⚠️ contrat (décision produit) : la tuile est toujours montrée sur un plan, sauf pour un guidage d'urgence ou
+  // pendant un état d'urgence ou le Secours. Sans itinéraire calculé, ou sur un plan sans échelle (les vitesses sont
+  // en mètres), elle est grisée et dit pourquoi : raison() → clé i18n du motif, null si rien n'empêche.
   function proposee() {
     const S = window.ItiSurvol, road = _itineraire();
-    return !!S && !!window.map && typeof window.convertCoord === "function" &&
-      S.disponible(road) && !S.urgenceEnCours(road);
+    return !!S && !!window.map && typeof window.convertCoord === "function" && !(road && road.urgence) &&
+      !S.urgenceEnCours(road);
   }
-  function raison() { return _echelle() > 0 ? null : "survol2d.sansEchelle"; }
+  function raison() {
+    if (!window.ItiSurvol.disponible(_itineraire())) return "survol2d.sansItineraire";
+    return _echelle() > 0 ? null : "survol2d.sansEchelle";
+  }
   function disponible() { return proposee() && raison() === null; }
 
   // Place du tracker si elle veut dire quelque chose (suivi en cours ou position confirmée ; sinon elle vaut le

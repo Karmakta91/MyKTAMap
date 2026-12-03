@@ -2723,8 +2723,9 @@ niveau à l'abscisse, départ, état d'urgence — vit dans `js/itiSurvol.js`, p
 filtres, pente du sol, bandeau à refaire).
 
 - **Icône « Survoler »** (décision produit) : dans la vue seulement, petite icône de la **rangée du haut**, entre
-  🔍 et ⚙️ (`_e.boutonSurvol`, `.kta-v3d-survol-haut`, icône `clapperboard`, au gabarit de ses voisines), montrée
-  quand un itinéraire est calculé (`_survolDispo`), dans les deux vues (son aide dit le survol de la vue où l'on
+  🔍 et ⚙️ (`_e.boutonSurvol`, `.kta-v3d-survol-haut`, icône `clapperboard`, au gabarit de ses voisines), toujours
+  montrée (`_survolPropose`), **grisée** sans itinéraire calculé (`_survolDispo` faux : `.kta-v3d-inactif`,
+  `aria-disabled`, le toucher dit pourquoi, `survol2d.sansItineraire`), dans les deux vues (son aide dit le survol de la vue où l'on
   est) ; cachée pour un guidage
   **d'urgence** (`road.urgence` : on sort, on ne prépare pas) et **sous une greffe** (`e.greffe` : un jeu en cours,
   `KtaVue3D.greffer`, quel que soit l'add-on). Une greffe posée en plein survol l'arrête (raison « greffe »). Relue
