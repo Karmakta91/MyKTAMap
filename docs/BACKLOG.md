@@ -84,6 +84,10 @@
 
 ## Plus tard
 
+- **Volume exploité : compter la profondeur d'un sol abaissé qui débouche** — ⚠️ doc seule (ETUDE_REMBLAIS.md,
+  limites) : le volume compte encore part × hauteur ; un débouché descend jusqu'au sol du niveau du dessous.
+  `qui: Claude · action: lire volumeExploite.js puis compter la profondeur du débouché · fini: volume d'un débouché = dénivelé des deux sols, prouvé au checkup · depuis: 03/12/2026 · taille: S · id: volume-debouche-profondeur`
+
 - **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
   au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
   calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
