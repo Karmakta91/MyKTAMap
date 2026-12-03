@@ -14136,6 +14136,18 @@
     icE.innerHTML = _ico("cloud-fog");
     e.boutonEstomper.appendChild(icE);
     e.boutonEstomper.appendChild(document.createTextNode(_t("vue3d.estomperNom")));
+    // Capture de la vue : une ligne seule en bas de la tuile (la rangée du haut tient déjà 9 boutons au téléphone).
+    const ligneC = document.createElement("div");
+    ligneC.className = "kta-v3d-reglages-ligne";
+    tuile.appendChild(ligneC);
+    e.boutonCapturer = _bouton(ligneC, "kta-v3d-btn-mode kta-v3d-btn-capturer", "", _t("vue3d.capturerAide"),
+      "capturer");
+    const icC = document.createElement("span");
+    icC.className = "kta-v3d-btn-icone";
+    icC.setAttribute("aria-hidden", "true");
+    icC.innerHTML = _ico("camera");
+    e.boutonCapturer.appendChild(icC);
+    e.boutonCapturer.appendChild(document.createTextNode(_t("vue3d.capturerNom")));
     _majNiveauxVus();
     ov.appendChild(haut);
     e.haut = haut;
@@ -15267,6 +15279,36 @@
     S.declencher();
   }
 
+  // ── Capture de la vue en PNG ──────────────────────────────────────────────────────────────────────
+  // ⚠️ contrat : l'image est celle du canvas WebGL seul (sans boutons ni bandeaux). Le tampon d'un contexte sans
+  // preserveDrawingBuffer est vidé une fois l'image montrée : la scène est donc rendue ICI, puis toBlob est appelé
+  // dans la même tâche (il copie le tampon tout de suite). Aucun coût permanent, contrairement à
+  // preserveDrawingBuffer: true. Agit au click (jamais au pointerdown) : navigator.share, utilisé sur iPhone par
+  // ktaEnregistrerFichier, exige une activation que le toucher ne donne qu'à son relâchement.
+  function capturer() {
+    const e = _e;
+    if (!e || !e.renderer || e.perdu || !e.cv) return false;
+    const d = new Date(), n2 = function (v) { return (v < 10 ? "0" : "") + v; };
+    const nom = "myktamap-vue3d-" + d.getFullYear() + n2(d.getMonth() + 1) + n2(d.getDate()) + "-" +
+      n2(d.getHours()) + n2(d.getMinutes()) + n2(d.getSeconds()) + ".png";
+    const echec = function () { _toast(_t("vue3d.captureEchec"), "error"); };
+    try {
+      _placerCamera();
+      e.renderer.render(e.scene, e.camera);
+      e.cv.toBlob(function (blob) {
+        if (!blob || typeof window.ktaEnregistrerFichier !== "function") { echec(); return; }
+        window.ktaEnregistrerFichier(blob, nom, function () {
+          _toast(_t("vue3d.capturee", { name: nom }), "success");
+        });
+      }, "image/png");
+    } catch (err) {
+      console.warn("[Vue3D] capture impossible :", err && err.message);
+      echec();
+      return false;
+    }
+    return true;
+  }
+
   // Bouton qui agit d'un coup (au pointerdown, ou au click venu du clavier) : bascules de la tuile, − / +, zoom,
   // inclinaison, passages. Rend false pour un bouton de déplacement (maintenu) ou inconnu. `ev` absent : clavier.
   function _agirBouton(a, b, ev) {
@@ -15333,6 +15375,7 @@
       if (a === "fermer") fermer();
       else if (a === "filtres") _ouvrirFiltres();
       else if (a === "reglages") _basculerReglages();
+      else if (a === "capturer") { ev.preventDefault(); capturer(); }
       else if (a === "urgence") _urgence();
       else if (a === "ficheFermer") _fermerFiche();
       else if (a === "ficheVoir") _voirSurCarte();
@@ -15377,7 +15420,7 @@
         a === "guidAction" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
         a === "favori" || a === "survol" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
-        a === "outilsPlier" || a === "tracker") return;
+        a === "outilsPlier" || a === "tracker" || a === "capturer") return;
       // Au doigt, + / − et inclinaison attendent le click : un doigt de pincement posé dessus n'agit pas (_brancher,
       // geste de la scène).
       if (ev.pointerType === "touch" && /^(zoom|incl)(Plus|Moins)$/.test(a)) { e.appui = null; return; }
