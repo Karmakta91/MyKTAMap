@@ -707,12 +707,14 @@ Dónde y cómo se dibuja un paso:
 
 Para preparar una salida: la vista recorre el itinerario por ti, como si lo caminaras.
 
-- En cuanto hay un itinerario calculado, el icono **Sobrevolar** (una claqueta) aparece arriba, entre 🔍 y ⚙️ (a la altura de los ojos; no en ✏️ Edición, ni durante una salida de emergencia, ni durante un juego). Durante el sobrevuelo, sus controles están abajo a la derecha.
+- En cuanto hay un itinerario calculado, el icono **Sobrevolar** (una claqueta) aparece arriba, entre 🔍 y ⚙️ (a la altura de los ojos y también en ✏️ Edición; no durante una salida de emergencia, ni durante un juego). Durante el sobrevuelo, sus controles están abajo a la derecha.
 - La vista avanza por la cinta, a la altura de una persona, mirando hacia delante. Baja o sube una galería inclinada; ante un pozo o una escalera, la pantalla pasa a negro y sigue en el otro nivel.
 - **Velocidad**: ×1, ×2, ×4 o ×8. **Pausa** y **reanudar** con el botón a la izquierda de las velocidades.
 - **Reduce la velocidad** en los giros que anuncia el guiado, en los cambios de nivel, en las etapas y cerca de un punto de **peligro** próximo al trayecto; el aviso da entonces la indicación (y «Peligro en el trayecto» primero). La indicación se muestra durante el sobrevuelo aunque 🪧 Guiado esté desmarcado.
 - **Detener**: toca la escena, mueve el joystick, pulsa una tecla de desplazamiento, Esc o el botón cuadrado. Te quedas **donde estás**, en modo libre, para mirar alrededor; **Sobrevolar** continúa desde ese sitio (en la llegada, vuelve a empezar desde la salida).
-- El sobrevuelo también se detiene si el itinerario cambia, si pasas a ✏️ Edición, y en cuanto se abre una emergencia (🚨, Modo Rescate, alerta de emergencia), venga de donde venga. Otra ventana abierta encima (≡ Filtros, ayuda) lo pone en pausa.
+- **En ✏️ Edición, el sobrevuelo se ve desde arriba**, sin salir de Edición: una **flecha dorada** recorre el trayecto y la vista la sigue, con tu zoom y tu inclinación (puedes cambiarlos durante el sobrevuelo: pellizco, rueda, ▲ ▼). El nivel mostrado sigue a la flecha y se queda en el de la llegada; tu lugar no se mueve. **Tocar o mover la vista pone el sobrevuelo en pausa**: mira alrededor y toca **Reanudar**; la vista vuelve a la flecha. Caminar (joystick, pad, flechas), Esc o el botón cuadrado lo detienen. Mismas velocidades, mismas ralentizaciones, mismos avisos.
+- La tesela **▶️ Sobrevolar el itinerario** del menú 🧭 Tracker, abierto desde la 3D, inicia el sobrevuelo de la vista **sin cerrarla**.
+- El sobrevuelo también se detiene si el itinerario cambia, si cambias de vista (de ✏️ Edición a la altura de los ojos, o al revés), y en cuanto se abre una emergencia (🚨, Modo Rescate, alerta de emergencia), venga de donde venga. Otra ventana abierta encima (≡ Filtros, ayuda) lo pone en pausa.
 - El tracker no se mueve, y el lugar sobrevolado **no** se muestra a tu equipo: no estás allí. Al detenerte, tu sitio en modo libre vuelve a mostrarse «en vista 3D», como siempre.
 
 #### 🚨 Peligros, favoritos y salida de emergencia

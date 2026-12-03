@@ -2018,7 +2018,7 @@ KARMA : « refondre le menu déroulé de tracker par un modal full screen plus e
 - `_ouvrirTrackerModal(groupId)` lit `_groupes[groupId].sousActionsConfig` (**zéro duplication**) et rend chaque sous-action en **tuile** (`_creerTuileTracker`) : `dynamicIcon()` (▶️/⏹️) + `isActive()` (→ `kta-actif`) **relus à l'ouverture**, exactement comme le flyout.
 - **Tap d'une tuile** = `_fermerTrackerModal()` PUIS `sub.onClick(tile)` — **même pattern « bouton détaché » que le flyout** (`_ouvrirFlyout` ferme avant d'exécuter, l.~1343). Conséquence assumée : le modal couvrant la carte/footer, **toute** action ferme le modal (recalage a besoin du clic carte, boussole/badge verrou sont sous le modal). L'état se reflète à la **réouverture**.
 - **Tuiles optionnelles** : une sous-action portant `optionnel: "<clé APP_CONFIG>"` (Replay `replayEnabled`, Heatmap `heatmapEnabled`) est filtrée **à chaque ouverture** si la clé n'est pas `=== true` → la case de ⚙️ agit sans recharger. Seule la tuile disparaît : `heatmap.js` reste chargé, le Mode Secours garde son bloc heatmap.
-- **Tuiles conditionnelles** : une sous-action portant `visible()` n'est montrée que si la fonction rend vrai, relue **à chaque ouverture** (tuile **Survoler l'itinéraire** : seulement avec un itinéraire calculé, hors urgence — `itiSurvolCarte.js > proposee` ; sans échelle elle est grisée par `etat()` → `off`, qui pose aussi `aria-disabled`, et dit pourquoi par `dynamicAide`).
+- **Tuiles conditionnelles** : une sous-action portant `visible()` n'est montrée que si la fonction rend vrai, relue **à chaque ouverture** (tuile **Survoler l'itinéraire** : seulement avec un itinéraire calculé, hors urgence — `itiSurvolCarte.js > proposee` ; sans échelle elle est grisée par `etat()` → `off`, qui pose aussi `aria-disabled`, et dit pourquoi par `dynamicAide` ; vue 3D ouverte, elle lit et lance le survol de la vue, `KtaVue3D.survol`, sans la fermer).
 - **Sections** (`_ajouterSectionTracker`) : champ `section` (`"suivi"`/`"outils"`) ajouté aux sous-actions ; **Urgence** auto-détectée via `cssClass === "kta-sous-action-urgence"` (fond rouge réutilisé). Tuile seule en fin de grille (compte impair) → `kta-tracker-modal-tile-wide` (pleine largeur). Fallback robustesse : sous-action sans section ni urgence → rangée en « outils ».
 - **Bande de statut** : `window.getTrackingActif()` (source de vérité moteur `tracking.js`, `tracking === true`) — ⚠️ **PAS** `isTracking`, qui est `let` **local à `initInterface()`** donc hors de portée des fonctions module-scope du modal (piège initial → « Suivi inactif » permanent ; même piège que `refonteInterface` cf `tracking.js:995`). + `getTrackingDistanceM` + `getStepCount`. Fermeture ✕ / clic-fond / Échap.
 
@@ -2632,7 +2632,8 @@ icônes.
   En tête **▾** replie la colonne (seul **◂** reste, `_plierOutils`), comme le bouton de la barre 2D ; retenu sur
   l'appareil (`myktamap_v3d_outils_plie_v1`) ; un panneau de groupe ouvert se ferme. Puis **🗺️ Plan au sol**, **🧭**
   (menu Tracker de la carte, complet, par le bouton de la barre 2D : `_ouvrirTracker` ; une tuile `carte: true`,
-  `data-carte` — boussole, plan orienté, recalage, ma position, replay, heatmap, perdu — ferme d'abord la 3D) et les
+  `data-carte` — boussole, plan orienté, recalage, ma position, replay, heatmap, perdu — ferme d'abord la 3D ;
+  « Survoler l'itinéraire » n'en est pas : elle lance le survol de la vue) et les
   outils. **🔍 Rechercher** est dans la rangée du haut dans les deux vues, à gauche de ⚙️, même gabarit (décision
   produit) ; caché pendant une greffe qui coupe les fiches (jeu). À sa gauche, **⭐ Favoris** (mêmes règles que 🔍) et
   **↶ Annuler / Rétablir** (avec la colonne d'outils, `_dessinPermis`) déplient chacun un menu vertical sous eux
@@ -2666,13 +2667,17 @@ icônes.
   (liseré rouge de la mesure de la carte). Contrats : `tracking.md` § Vue 3D › Dessiner en vue d'édition.
 - **Survol de l'itinéraire** (`vue3d.js > _majBarreSurvol`) : lancement par une icône de la **rangée du haut**
   (`.kta-v3d-survol-haut`, `clapperboard`, `order` 6 : entre 🔍, passé à 7, et ⚙️ ; ⭐ 8, ↶ 9), au gabarit de la
-  rangée, nommée « Survoler », montrée seulement avec un itinéraire, à hauteur d'yeux, hors greffe (jeu) ; enfoncée
+  rangée, nommée « Survoler », montrée seulement avec un itinéraire, dans les deux vues, hors greffe (jeu) ; enfoncée
   (liseré doré) pendant le survol. Avec elle la rangée compte 8 boutons au téléphone à hauteur d'yeux : elle tient
-  sur une ligne en écart serré (`kta-v3d-haut-serre`, mesuré à 393 px). Commandes (`.kta-v3d-survol`) : barre en bas
-  à droite, pendant le survol seulement, à hauteur d'yeux (la grille + − ▲ ▼ de la vue d'édition occupe ce coin, les
-  deux ne se montrent jamais ensemble), hors du pavé (bas, centre) et de la boussole (bas, gauche) : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 ×8 (la vitesse en cours
+  sur une ligne en écart serré (`kta-v3d-haut-serre`, mesuré à 393 px) ; 9 en vue d'édition (↶ et ⭐ en plus) : ses
+  boutons rétrécissent alors juste assez pour tenir à droite de la pastille de mode (`--kta-v3d-taille` posé sur la
+  rangée par `_majRangeeSerree`, 35 px à 393 px, jamais sous 30 px). Commandes (`.kta-v3d-survol`) : barre en bas
+  à droite, pendant le survol seulement ; en vue d'édition, la grille + − ▲ ▼ et ⌖, qui occupent ce coin, montent
+  d'un rang au-dessus d'elle le temps du survol (`.kta-v3d-en-survol` sur la vue). Hors du pavé (bas, centre) et de la boussole (bas, gauche) : pause ou reprise (icônes `pause` / `play`), ×1 ×2 ×4 ×8 (la vitesse en cours
   au liseré et au texte dorés, `aria-pressed`), ■ (`square`) ; boutons carrés de la vue, cible de 44 px, tous nommés
-  (`vue3d.survol.*`). Contrats : `tracking.md` § Vue 3D › Survol de l'itinéraire.
+  (`vue3d.survol.*`). En vue d'édition, le survol se regarde d'en haut : flèche dorée au sol (maillage de la
+  scène, couleurs `--kta-accent` et `--kta-fond` lues aux jetons), aides et toast propres (`vue3d.survol.*Edition`).
+  Contrats : `tracking.md` § Vue 3D › Survol de l'itinéraire.
 - **Passages entre niveaux** : boîte 🪜 à gauche, au milieu, boutons écrits « ▼ -1 · Nom (moyen) », coupés à la
   largeur (`.kta-v3d-btn-passage`, 72 % de l'écran au plus) ; le nom entier au libellé accessible. Changement de
   niveau derrière un **voile** (`.kta-v3d-fondu` : fond des jetons sombres posé par la vue en

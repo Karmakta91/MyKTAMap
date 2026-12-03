@@ -75,10 +75,27 @@ dont c'est le même chiffre).
 Choix de la livraison, validés par KARMA le 02/12/2026 : ×1 = 3 m/s (le double d'une marche rapide ; 1 km en 5 à
 6 min) ; à l'arrêt la main est rendue **là où l'on est** (on s'arrête pour regarder un endroit), et « Survoler »
 reprend de cette place tant qu'elle est sur le trajet, sinon du départ ; texte « Danger sur le trajet » propre au
-survol (le guidage ne connaît pas les dangers) ; le bouton n'existe ni en vue d'édition ni pour un guidage
+survol (le guidage ne connaît pas les dangers) ; le bouton n'existe pas pour un guidage
 d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché. Un POI jonction se franchit derrière le
 fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; une fenêtre ordinaire
 par-dessus la vue met le survol en pause. Détail : `tracking.md` § Vue 3D › Survol de l'itinéraire.
+
+### Survol en vue d'édition (QCM du 03/12/2026)
+
+Constat : en ✏️ Édition, la tuile « Survoler l'itinéraire » du menu Tracker fermait la 3D et lançait le survol de
+la carte.
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Vue | Le survol se regarde d'en haut, en restant en Édition ; la caméra d'édition garde son zoom et son inclinaison (réglables pendant) |
+| 2 | Marqueur | La flèche dorée de la mini-carte, posée au sol, tournée vers la marche, lisible à tout zoom |
+| 3 | Règle | Mêmes commandes, vitesses, ralentis et annonces (`itiSurvol.js`) ; le niveau de la scène suit la flèche et reste celui de l'arrivée |
+| 4 | Toucher | Toucher ou déplacer la vue = pause (on regarde autour) ; « Reprendre » recentre ; pincer ou la molette ne mettent pas en pause |
+| 5 | Lancement | L'icône clap paraît aussi en Édition ; la tuile du menu Tracker, ouverte depuis la 3D, ne ferme plus la vue et lance le survol de la vue |
+
+Choix de la livraison : changer de vue (Édition ↔ hauteur d'yeux) arrête le survol ; la place de la 3D ne bouge
+pas (la flèche n'est pas la place) ; marcher arrête, tourner la vue non ; au téléphone, la rangée du haut à 9
+boutons rétrécit pour tenir sur une ligne.
 
 ## Décisions de KARMA (02/12/2026) : rechercher sans se déplacer, « Je suis ici » pose la vue
 

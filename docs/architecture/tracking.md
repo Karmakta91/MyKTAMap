@@ -1403,8 +1403,9 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
 ### Survol sur la carte — `js/itiSurvolCarte.js` (`window.ItiSurvolCarte`, QCM du 02/12/2026)
 
 - **Lancement** (décision produit) : tuile **Survoler l'itinéraire** de la fenêtre Tracker (`interface.js`, section
-  Outils, icône `clapperboard`, `carte: true`), montrée par son `visible()` seulement quand `proposee()` :
-  itinéraire calculé, ni guidage d'urgence ni état d'urgence. Plan **sans échelle** (les vitesses sont en mètres) :
+  Outils, icône `clapperboard`), montrée par son `visible()` seulement quand `proposee()` :
+  itinéraire calculé, ni guidage d'urgence ni état d'urgence. Vue 3D ouverte, la même tuile lance le survol de la
+  vue sans la fermer (pas de `carte: true` ; § Vue 3D › Survol de l'itinéraire). Plan **sans échelle** (les vitesses sont en mètres) :
   la tuile reste montrée, **grisée** (`etat()` → `off` : `.kta-inactif`, `aria-disabled`), la raison sous son nom
   (`dynamicAide`, `survol2d.sansEchelle`) et en toast au toucher ; `raison()` rend la clé du motif, `disponible()` =
   proposée et sans raison. Survol en cours : la tuile est active et l'arrête. Refusé (toast `survol2d.outil`) si un outil à clic sur la carte est
@@ -2681,9 +2682,10 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   repositionner » : la vue se ferme pour le picker puis se **rouvre** (`ouvrir({ depart })`) au point et au niveau
   choisis, cap gardé. Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
 
-### Survol de l'itinéraire (QCM du 02/12/2026)
+### Survol de l'itinéraire (QCM du 02/12/2026 ; vu d'en haut en vue d'édition : QCM du 03/12/2026)
 
-Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on le marchait. `vue3d.js > lancerSurvol`,
+Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on le marchait — ou, lancé en vue d'édition,
+une flèche le parcourt et la caméra d'édition la suit (« Vu d'en haut », plus bas). `vue3d.js > lancerSurvol`,
 `_majSurvol`, `_poserSurvol`, `_vitesseSurvol`, `_majBarreSurvol` ; constantes `SURVOL` (regard, virage, fondu : ce
 qui est propre à la caméra). La règle qui ne dépend pas du rendu — trajet préparé, vitesses, ralenti aux étapes,
 niveau à l'abscisse, départ, état d'urgence — vit dans `js/itiSurvol.js`, partagée avec le survol de la carte
@@ -2693,11 +2695,12 @@ filtres, pente du sol, bandeau à refaire).
 
 - **Icône « Survoler »** (décision produit) : dans la vue seulement, petite icône de la **rangée du haut**, entre
   🔍 et ⚙️ (`_e.boutonSurvol`, `.kta-v3d-survol-haut`, icône `clapperboard`, au gabarit de ses voisines), montrée
-  quand un itinéraire est calculé (`_survolDispo`), à hauteur d'yeux ; cachée en vue d'édition, pour un guidage
+  quand un itinéraire est calculé (`_survolDispo`), dans les deux vues (son aide dit le survol de la vue où l'on
+  est) ; cachée pour un guidage
   **d'urgence** (`road.urgence` : on sort, on ne prépare pas) et **sous une greffe** (`e.greffe` : un jeu en cours,
   `KtaVue3D.greffer`, quel que soit l'add-on). Une greffe posée en plein survol l'arrête (raison « greffe »). Relue
-  à la cadence du guidage (`_majGuidage`) et à chaque action ; la rangée est remesurée quand elle paraît ou
-  disparaît (`_majRangeeSerree` : une ligne au téléphone). Pendant le survol, l'icône reste, **enfoncée**
+  à la cadence du guidage (`_majGuidage`) et à chaque action ; la rangée est remesurée quand le nombre de ses
+  boutons change (`_majRangeeSerree` : une ligne au téléphone). Pendant le survol, l'icône reste, **enfoncée**
   (`aria-pressed`, liseré doré) : la toucher l'arrête ; les **commandes** sont en bas à droite (`_e.barreSurvol`,
   `.kta-v3d-survol`, cachée hors survol) : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■. Tous agissent au
   `click` (la barre est refaite sous le doigt) ; le focus clavier reste sur le bouton de même rôle.
@@ -2736,7 +2739,7 @@ filtres, pente du sol, bandeau à refaire).
 - **Arrêt** (décision produit) : toucher la scène ou la zone du joystick (écouteur en capture sur la vue ; le
   toucher n'ouvre pas la fiche de ce qu'il vise, `_toucher`), une touche ou un bouton de déplacement, Échap (avant
   la fermeture de la vue) ou ■ arrêtent le survol et rendent la main **là où l'on est**, en libre : on s'arrête pour
-  regarder un endroit, pas pour revenir au départ. Arrêté aussi par un itinéraire changé ou effacé, la vue d'édition, le passage en suivi, une place déplacée par autre chose
+  regarder un endroit, pas pour revenir au départ. Arrêté aussi par un itinéraire changé ou effacé, un changement de vue (édition ↔ hauteur d'yeux, raison « vue »), le passage en suivi, une place déplacée par autre chose
   (« Je suis ici », 🪜 touché), une recherche ou un favori, la perte du contexte WebGL ; la fermeture le jette. Arrivée atteinte : toast
   `vue3d.survol.fin`. **Pause** : l'abscisse est figée, la consigne reste, la boucle est au repos.
 - **Urgence et Secours** (décision produit) : le survol est coupé par leur **état**, pas bouton par bouton —
@@ -2755,11 +2758,39 @@ filtres, pente du sol, bandeau à refaire).
   place libre (« en vue 3D »).
 - Aucun recalcul automatique pendant le survol (`_recalerLibre`) ; le tracker, le niveau actif de la carte et le
   réglage du guidage ne sont pas touchés. À la fermeture, « Je suis ici ? » se pose comme après une marche en libre.
-- État : `etat().survol` (`dispo`, `actif`, `pause`, `fois`, `sM`, `totalM`, `vitesse`, `etape`, `danger`,
-  `etapes`, `fin`) ; API `KtaVue3D.survol.lancer() / pause([oui]) / vitesse(n) / arreter()`.
+- **Vu d'en haut, en vue d'édition** (décision produit ; `sv.haut`, `_majSurvolHaut`, `_poserSurvolHaut`) : lancé en
+  vue d'édition, le survol ne la quitte pas. Une **flèche dorée** (`_marqueurSurvol` : le tracé de celle de la
+  mini-carte, `_peindreMiniCarte`, et du marqueur de la carte, `itiSurvolCarte.js > FLECHE` ; couchée au sol,
+  liseré sombre, dessinée par-dessus la scène, sans profondeur ni brouillard, taille liée au recul : lisible à tout
+  zoom) parcourt le ruban, tournée du cap du trajet 3 m devant (`ItiSurvol.devant`). La **caméra d'édition la suit**
+  par son point visé (`e.vise`, décalé le long du regard quand le sol de la flèche n'est pas à 0 : galerie inclinée,
+  masse au sol) ; recul, inclinaison et cap restent ceux de l'utilisateur, qui peut les changer en vol (molette,
+  pincement, ▲ ▼, touches de rotation) sans rien arrêter. ⚠️ contrat : la **place ne bouge pas** (avatar, « Je suis
+  ici ? », tracker, position publiée : rien), le survol n'attend pas les tuiles (la scène se remplit autour du
+  point visé, comme quand on déplace la vue). **Niveau** : celui de la scène suit la flèche, règle de la carte
+  (`ItiSurvol.niveauAffiche` → `_survolAuNiveau`, sans geste de passage : un POI jonction se saute, la flèche
+  reprend au premier point du niveau d'arrivée) et reste celui de l'arrivée. **Pause** (règle de la carte) :
+  toucher la scène ou la glisser d'un doigt (`_survolDoigtPose`, `_survolDoigtBouge`, `_survolDoigtLeve`, écouteurs
+  en capture ; seuil `TAPE.bouge`) met en pause — le toucher n'ouvre aucune fiche et ne pose aucun sommet ; deux
+  doigts ne l'arrêtent pas ; « Reprendre » ramène le point visé sur la flèche et le niveau à celui du trajet, au
+  zoom courant (`pauseSurvol` ; `raisonPause` : `bouton`, `toucher`, `fenetre`). **Arrêt** : arrivée (toast
+  `vue3d.survol.finEdition`), ■, Échap, l'icône, marcher (pavé, clavier, joystick : raison « commande »), changer de
+  vue, et tout ce qui arrête l'autre survol (urgence, greffe, itinéraire, suivi, recherche, contexte perdu) ; la
+  flèche est retirée, la vue et le niveau restent où ils sont. Mêmes vitesses, ralentis, bandeau (consigne lue
+  depuis la flèche, `_lireGuidage`) et commandes : la règle commune `itiSurvol.js`, aucune copie. Pendant le
+  survol, la grille + − ▲ ▼ et ⌖ montent au-dessus de la barre (`.kta-v3d-en-survol`).
+- **Tuile du menu Tracker** (décision produit) : « Survoler l'itinéraire » (`interface.js`), ouverte depuis la vue
+  (🧭 de la colonne d'édition, `_ouvrirTracker`), ne porte pas `carte: true` : elle ne ferme pas la 3D et lance le
+  survol **de la vue** (`KtaVue3D.survol` : vu d'en haut en édition, à hauteur d'homme sinon) ; un survol de la
+  carte resté en pause sous la vue est arrêté (un seul survol à la fois). Vue fermée : le survol de la carte.
+- État : `etat().survol` (`dispo`, `actif`, `haut`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`, `vitesse`,
+  `etape`, `danger`, `etapes`, `fin`, `marqueur`, `ecartCentrePx`, `niveaux`) ; API `KtaVue3D.survol.lancer() /
+  pause([oui]) / vitesse(n) / arreter() / actif() / propose()`.
 - Preuve : `checkup-vue-3d.js`, `KTA_V3D_SEUL=survol` (réseau fictif à 2 niveaux : croisement, danger, virage,
   galerie inclinée, virage, puits, arrivée ; survol complet en ×8, états d'urgence, place jamais publiée), Chromium
-  et WebKit.
+  et WebKit ; `KTA_V3D_SEUL=survolEdition` (même réseau, vue d'édition : icône, tuile du menu Tracker sans fermer
+  la vue, flèche suivie image par image, zoom et inclinaison gardés, niveaux, pause au toucher et reprise, arrêts,
+  place jamais publiée, téléphone).
 
 ### Ajuster une forme en vue d'édition (décision du 04/11/2026)
 
