@@ -1117,7 +1117,8 @@ function _creerTuileTracker(sub) {
     const aide = sub.dynamicAide();
     if (aide) {
       const a = document.createElement("span");
-      a.className = "kta-tracker-modal-tile-aide";
+      // `aideAlerte` : la ligne dit pourquoi la tuile est grisée → orange (.kta-tx-warn).
+      a.className = "kta-tracker-modal-tile-aide" + (sub.aideAlerte ? " kta-tx-warn" : "");
       a.textContent = aide;
       tile.appendChild(a);
     }
@@ -2542,6 +2543,7 @@ function initInterface() {
           if (V) return V.actif() ? "on" : "";
           return S.actif() ? "on" : S.raison() ? "off" : "";
         },
+        aideAlerte: true,
         dynamicAide: function() {
           const S = window.ItiSurvolCarte, r = _survolVue3D() || S.actif() ? null : S.raison();
           return r ? window.I18n.t(r) : "";
