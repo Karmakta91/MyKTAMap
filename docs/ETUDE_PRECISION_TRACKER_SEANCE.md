@@ -12,6 +12,19 @@
    se pose en bas à gauche de la carte : fréquence du capteur, cadence, pas comptés, candidats, écartés.
 4. Noter l'appareil, le navigateur et les réglages en service (sensibilité, allure, taille du pas).
 
+## Deux passages
+
+| Passage | Réglages › Navigation & tracker › Détection des pas | But |
+|---|---|---|
+| A. Référence | les trois cases « À l'essai » **décochées**, sensibilité et allure comme d'habitude | ce que l'app fait aujourd'hui |
+| B. À l'essai | « Nouveau comptage des pas » et « Avancer le long de la galerie » **cochées**, sensibilité « Sensible », allure « Normale » | ce que le nouveau comptage change |
+
+Faire T1 à T5 en A, puis en B, le même jour, au même endroit. « Adapter la longueur du pas à ma cadence » reste
+décochée : elle ne se juge qu'après le calibrage (voir plus bas), sur un troisième T2.
+
+Avec le nouveau comptage, le tracker ne bouge pas pendant les deux premiers pas d'une marche : il les rattrape au
+troisième. C'est voulu.
+
 ## Enregistrer une marche (à faire pour T1, T3 et T5)
 
 1. Dans le panneau, choisir où est le téléphone (en main, en poche, dans le sac) et l'allure.
@@ -36,6 +49,18 @@ Le panneau compte ses propres pas : il n'est pas nécessaire de lancer le suivi,
 Cibles : T1 ± 3 % en main à allure normale, ± 10 % ailleurs · T2 ≤ 10 % sans calibrage, ≤ 5 % après · T3 ≤ 3 faux
 pas · T4 écart ≤ 5 % du parcours, aucun piétinement · T5 : relevé seulement.
 
+## Calibrage (après le passage B)
+
+1. **Calibrer la sensibilité (20 pas)** : Démarrer, 20 pas comptés, J'ai fini, saisir 20. Noter le cran conseillé
+   et s'il est appliqué.
+2. **Calibrer la taille du pas (deux points)** : suivi lancé, « Je suis ici » sur un point, marcher jusqu'à un
+   autre point à plus de 50 m (galerie droite de préférence), « Je suis ici ». Noter les mètres par pas proposés.
+3. Refaire T2 avec la taille appliquée : l'écart doit tomber sous 5 %.
+
+« Proposer d'ajuster ma longueur de pas » est cochée d'office : au fil des sorties, chaque trajet d'au moins 50 pas
+entre deux « Je suis ici » compte ; après 5 trajets sur 2 sorties, une proposition peut apparaître (jamais
+appliquée seule). Noter si elle arrive, et sa valeur.
+
 ## Rejouer les fichiers sur l'ordinateur
 
 Ranger les fichiers dans un dossier hors de tout dépôt, par exemple `~/kta-traces-podometre/`, puis :
@@ -44,5 +69,7 @@ Ranger les fichiers dans un dossier hors de tout dépôt, par exemple `~/kta-tra
 node scripts/check-podometre.js ~/kta-traces-podometre/
 ```
 
-Le banc rejoue chaque fichier et affiche, par trace, les pas réels, les pas comptés et l'écart. Les mêmes fichiers
-servent à comparer deux réglages ou deux versions du comptage sans retourner sur le terrain.
+Le banc rejoue chaque fichier avec les deux comptages (à seuil fixe, par pics) aux réglages notés dans la trace et
+affiche, par trace, les pas réels, les pas comptés et l'écart, puis l'écart cumulé de chacun. Les mêmes fichiers
+servent à comparer deux réglages ou deux versions du comptage sans retourner sur le terrain : une trace du passage
+A suffit à juger le passage B.

@@ -606,6 +606,12 @@
     if (!_apprisActif()) return "coupe";
     if (_urgence()) return "urgence";
     if (!troncon || !troncon.propre) return "sale";
+    // Tris sans calcul d'abord : le chemin sur le réseau n'est cherché que pour un trajet qui peut faire une mesure
+    // (assez de pas, et pas plus loin à vol d'oiseau que ces pas ne peuvent porter).
+    if (!(troncon.pas >= K.APPRIS.pasMin)) return "pas";
+    const echelle = Number(window.APP_CONFIG && window.APP_CONFIG.scale) > 0 ? Number(window.APP_CONFIG.scale) : 1;
+    const volM = Math.hypot(troncon.a.x - troncon.de.x, troncon.a.y - troncon.de.y) / echelle;
+    if (volM > troncon.pas * troncon.longueurPas * K.APPRIS.kMax) return "atypique";
     const dist = _distance(troncon.de, troncon.a);
     if (dist.src !== "reseau") return "hors-reseau";
     const r = K.observation(dist.m, troncon.pas, troncon.longueurPas, Date.now(), _planCourant());
