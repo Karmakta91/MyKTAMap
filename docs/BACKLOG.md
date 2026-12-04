@@ -36,7 +36,7 @@
 
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
-  04/12/2026, avant le prochain merge main.
+  04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
   `qui: Claude · action: topo (étapes, déclencheur, relance) puis QCM et lot · fini: parcours au premier démarrage
   et relançable, checkup vert · depuis: 04/12/2026 · taille: M · id: tracker-onboarding`
 

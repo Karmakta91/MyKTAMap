@@ -579,7 +579,7 @@ Ce fichier contient la documentation utilisateur officielle de MyKTAMap. Pour r�
 6. Le point est sauvegardé automatiquement dans la session (sauvegarde automatique toutes les 1,5 s).
 7. Re-clic sur ✏️ pour sortir du mode.
 
-**Où se règle quoi** : ⚙️ Réglages du **mode plan** ne contient que ce qui concerne CE plan (échelle, géoréf, Nord, multi-niveau, tracker, ronds aux intersections, **navigation intelligente**, Performance ULTRA) ; ⚙️ Configuration de l'**accueil** porte les réglages globaux (taille des icônes au zoom, ancrage des panneaux, magnétisme + rayon, langue, thème, plans du site, notifications, carnet). ⚠️ Trois réglages globaux restent accessibles en mode plan parce qu'on les ajuste en cavité — écran allumé, vibration, batterie — et leur libellé dit « s'applique à tous tes plans ».
+**Où se règle quoi** : ⚙️ Réglages du **mode plan** ne contient que ce qui concerne CE plan (échelle, géoréf, Nord, multi-niveau, position de départ du tracker, ronds aux intersections, Performance ULTRA ; la navigation intelligente de ce plan est dans la fenêtre **Réglages du tracker**) ; ⚙️ Configuration de l'**accueil** porte les réglages globaux (taille des icônes au zoom, ancrage des panneaux, magnétisme + rayon, langue, thème, plans du site, notifications, carnet). ⚠️ Trois réglages globaux restent accessibles en mode plan parce qu'on les ajuste en cavité — écran allumé, vibration, batterie — et leur libellé dit « s'applique à tous tes plans ».
 
 **Où s'ouvrent les panneaux d'outils** : les panneaux **Tracés / Zones / Structures** s'ouvrent **centrés à l'écran**, comme le Tracker et les Filtres. ⚙️ Configuration de l'accueil → « 🪟 Ancrer les panneaux d'outils au bouton » les ancre à leur bouton — utile sur grand écran.
 
