@@ -20595,3 +20595,60 @@ button.kta-cfg-ligne-action {
 .kta-ico-titre { margin-right: 0.3em; }
 /* Dans la Documentation et l'Aide : même icône que le bouton, à la taille du texte. */
 .kta-ico-doc { width: 1.1em; height: 1.1em; vertical-align: -0.18em; }
+
+/* ── Diagnostic des pas (js/podoAssistant.js) ──
+   Panneau flottant, hors du conteneur de carte (ne tourne pas), sous les fenêtres : la carte reste lisible et
+   utilisable pendant un enregistrement de capteurs. */
+.kta-podo-pile {
+  position: fixed;
+  left: 8px;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  width: min(280px, calc(100vw - 16px));
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kta-podo-pile:empty { display: none; }
+.kta-podo-diag {
+  background: var(--kta-surface);
+  border: 1px solid var(--kta-bordure);
+  border-left: 3px solid var(--kta-interaction);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--kta-texte-2);
+  box-sizing: border-box;
+}
+.kta-podo-tete {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-weight: 700; color: var(--kta-accent-texte); margin-bottom: 6px;
+}
+.kta-podo-fermer {
+  background: none; border: 0; color: var(--kta-texte-2); cursor: pointer; padding: 4px; line-height: 0;
+  min-width: 40px; min-height: 40px;
+}
+.kta-podo-diag .kta-btn, .kta-podo-diag .kta-cfg-input { min-height: 40px; }
+.kta-podo-fermer:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
+.kta-podo-valeurs { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 8px; }
+.kta-podo-valeurs dt { color: var(--kta-texte-3); }
+.kta-podo-valeurs dd { margin: 0; color: var(--kta-texte); text-align: right; font-variant-numeric: tabular-nums; }
+.kta-podo-valeurs dd.kta-podo-vide { grid-column: 1 / -1; text-align: left; color: var(--kta-texte-3); }
+.kta-podo-enr { border-top: 1px solid var(--kta-bordure); padding-top: 6px; }
+.kta-podo-sous-titre { font-weight: 700; color: var(--kta-texte); margin-bottom: 6px; }
+.kta-podo-ligne { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.kta-podo-ligne > * { flex: 1 1 0; min-width: 0; }
+.kta-podo-ligne > span { flex: 2 1 0; }
+.kta-podo-etat { color: var(--kta-texte); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.kta-podo-note { color: var(--kta-texte-3); line-height: 1.4; }
+.kta-podo-texte { margin: 0 0 8px; line-height: 1.45; color: var(--kta-texte); white-space: pre-line; }
+
+/* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
+.kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }
+.kta-cfg-sous-titre {
+  margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--kta-bordure);
+  font-size: 12px; font-weight: 700; color: var(--kta-texte-2);
+}

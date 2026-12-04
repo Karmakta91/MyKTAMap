@@ -82,6 +82,7 @@
 | Perf, mémoire, OOM, tiling V2, ULTRA, batterie | `docs/architecture/perf-memory.md` |
 | **Tuilage** : V1 vs V2, 2 modes, déploiement + **hors-ligne** d'un plan serveur | **`docs/TILING.md`** |
 | Tracker, boussole, heading, navigation | `docs/architecture/tracking.md` |
+| **Tracker : précision des pas** (comptage par pics, sensibilité et allure en crans, avance le long de la galerie, calibrage, taille de pas proposée ; à l'essai, éteint à l'usine sauf la proposition) | `docs/ETUDE_PRECISION_TRACKER.md` (décisions, reste à faire) · `docs/architecture/tracking.md` § Détection des pas · `js/ktaPodometre.js` (calcul pur) · `js/podoAssistant.js` · `scripts/check-podometre.js` |
 | **Mode « plan orienté »** (la carte tourne pendant le suivi) | `docs/architecture/tracking.md` §plan orienté · `js/mapBearing.js` |
 | **Vue 3D** autour de sa position (bouton cube sous ≡ dans la barre de droite, mêmes filtres que la carte, joystick au téléphone, three.js à la demande) | `docs/ETUDE_VUE_3D.md` (décisions) · `docs/architecture/tracking.md` §Vue 3D · `docs/architecture/ui.md` §Vue 3D · `js/vue3d.js` |
 | **Guidage de l'itinéraire** (« dans X m, tourner à gauche », feuille de route, urgence) | `docs/ETUDE_GUIDAGE.md` (décisions) · `docs/architecture/tracking.md` §Guidage · `js/itiGuidage.js` |

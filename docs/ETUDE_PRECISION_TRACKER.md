@@ -2,14 +2,49 @@
 
 > Étude ouverte le 03/12/2026 à la demande de KARMA : comment rendre plus juste le comptage des pas (et la distance
 > qui en découle) du positionnement sans GPS. La boussole et le cap ne sont pas remis en cause ; ils n'apparaissent
-> ici que là où ils changent la distance parcourue. **Rien n'est tranché** : les pistes sont classées et chiffrées,
-> la recommandation est en fin de document, les questions pour KARMA aussi. Aucun code de l'app n'a été modifié ;
-> chaque fait de l'état actuel renvoie à `fichier > fonction` (lu sur `Karma_dev`, commit `7c693ba3`).
+> ici que là où ils changent la distance parcourue. Les pistes sont classées et chiffrées, la recommandation est en
+> fin de document. **Feuille de route validée par KARMA le 04/12/2026 ; lots 1 à 5 codés, à l'essai** : voir « Où on
+> en est » ci-dessous. Le constat du § 1 décrit le comptage à seuil fixe, qui reste le comptage par défaut ; l'état
+> actuel du code est dans `docs/architecture/tracking.md` § Détection des pas.
 >
 > Confiance : **[Certain]** = code lu ou calcul exécuté · **[Probable]** = déduction solide ou résultat connu de la
 > littérature PDR (*pedestrian dead reckoning*, navigation à l'estime du piéton) · **[Supposition]** = à vérifier
 > sur le terrain. Aucune mesure sur appareil n'a été faite pour cette étude : tout chiffre de terrain est à
 > confirmer par le protocole du § 4.
+
+## Où on en est
+
+| Lot | Contenu | État |
+|---|---|---|
+| 1 Mesurer | compteurs de diagnostic (F9), enregistreur de capteurs et banc de rejeu (M7), feuille de séance | **codé** (`js/ktaPodometre.js`, `js/podoAssistant.js`, `scripts/check-podometre.js`, `docs/ETUDE_PRECISION_TRACKER_SEANCE.md`) ; **relevé terrain T1 à T5 à faire** |
+| 2 Podomètre en module pur | F1 à F6, sensibilité et allure en crans | **codé**, derrière « Nouveau comptage des pas » (éteint à l'usine) ; l'ancien comptage reste le défaut jusqu'à l'essai terrain |
+| 3 Avance le long de la galerie | F7 | **codé**, derrière « Avancer le long de la galerie » (éteint à l'usine) |
+| 4 Calibrage guidé | M1 (deux gestes), F8 | **codé** ; F8 derrière « Adapter la longueur du pas à ma cadence » (éteint, coefficient jamais mesuré) |
+| 5 Longueur proposée | M3 (signal S1 seulement) | **codé**, « Proposer d'ajuster ma longueur de pas » (allumé à l'usine : proposition seulement) |
+
+Trouvé en route et corrigé : le réglage global du podomètre était effacé à chaque ouverture de plan
+(`map.js > initMapFromConfig` recopiait taille, seuil et délai du plan-config ou de l'usine). La sensibilité choisie
+ne tenait donc que jusqu'au plan suivant : une part du « il faut retoucher la sensibilité » venait de là.
+
+Décisions de KARMA (04/12/2026) : ancien comptage retiré **après** essai terrain (question 1) · départ au 3ᵉ pas
+avec rattrapage accepté (question 2) · mode qui apprend en **proposition seule**, avec un réglage pour le couper
+(question 4) · sensibilité en 5 crans nommés, allure en 3, taille du pas en mètres.
+
+Reste à faire, dans l'ordre :
+
+1. **Séance terrain** (KARMA) : T1 à T5 réglages à l'essai éteints (référence), puis allumés ; traces rapportées
+   et rejouées par le banc. Elle tranche le comptage par défaut, cale les constantes (`KtaPodometre.PICS`, crans) et
+   dit si F8 vaut d'être allumé.
+2. **Retrait de l'ancien comptage** si la séance le confirme (un seul chemin à maintenir).
+3. **M4, recalage au carrefour** : QCM de bornes avant tout code (question 3, toujours ouverte).
+4. Selon la séance : M5 (butée en bout de galerie), M6 (passages spéciaux), M8 (gyroscope), S2 et S3 du mode qui
+   apprend.
+
+Écarts à l'étude, assumés au codage : fenêtre d'intervalles du comptage par pics élargie vers les pas lents
+(1700 / 1500 / 1250 ms au lieu de 1667 / 1250 / 833 : une allure « Rapide » ne doit pas perdre une marche lente) ;
+compteurs de diagnostic joints à la trace de capteurs, pas à l'export de session ; une observation du mode qui
+apprend est calculée 1,5 s après le « Je suis ici » plutôt qu'à l'archivage de la sortie (même budget de 20 000
+sommets) ; le banc fabrique ses propres signaux, ses chiffres diffèrent donc de ceux du § 1.2.
 
 ## Le besoin
 
@@ -456,7 +491,7 @@ session déjà enregistrée, un script local (hors dépôt, lancé par KARMA sur
 - pour chaque paire d'ancres `src: "point"` : pas comptés, distance réseau, donc `k` (§ 3, S1) ;
 - pour chaque recalage : la longueur du saut. C'est la **mesure d'erreur historique** de l'app, gratuite.
 
-### 4.3 Rejouer des traces d'accéléromètre (proposé, non codé)
+### 4.3 Rejouer des traces d'accéléromètre (codé : `js/podoAssistant.js`, `scripts/check-podometre.js`)
 
 **Enregistreur** (M7, mode debug seulement, éteint par défaut, mémoire bornée à 30 min) : un bouton
 « Enregistrer les capteurs » ; l'utilisateur tape l'écran tous les 10 pas pour poser un
@@ -523,6 +558,8 @@ T4 reste mauvaise après le lot 5.
 
 ### Questions pour KARMA
 
+Tranchées le 04/12/2026, sauf la question 3 : voir « Où on en est ».
+
 1. Lot 2 : l'ancien détecteur reste-t-il sélectionnable après l'essai terrain, ou est-il retiré ?
    Reco : retiré (un seul chemin à maintenir).
 2. F4 : accepter que le tracker ne bouge qu'au troisième pas d'une marche (les deux premiers sont rattrapés) ?
@@ -536,9 +573,10 @@ T4 reste mauvaise après le lot 5.
 
 ## Annexe — Valeurs derrière les crans (lot voisin : sensibilité en mots, délai en allure)
 
-Le passage des deux champs en crans est un autre lot ; voici seulement les valeurs conseillées. Tout est
-[Probable] tant que T1 n'est pas fait : le cran « Normale » garde les valeurs d'usine pour ne rien changer chez
-personne.
+Valeurs conseillées par l'étude, reprises au codage sous les noms décidés par KARMA : Ultra sensible (« Très
+élevée » ci-dessous), Très sensible, Sensible (usine), Peu sensible, Pas du tout sensible. Tout est [Probable] tant
+que T1 n'est pas fait : le cran d'usine garde les valeurs d'usine pour ne rien changer chez personne. Valeurs en
+service : `docs/architecture/tracking.md` § Réglages.
 
 **Sensibilité (5 crans)**
 

@@ -133,6 +133,9 @@ node scripts/check-plan-folders.js || exit $?
 # Podometre global : le reglage global prime sur les cles d'un plan-config.
 node scripts/check-podometre-global.js || exit $?
 
+# Comptage des pas : banc de rejeu sur signaux fabriques, comptage par defaut inchange pas pour pas.
+node scripts/check-podometre.js || exit $?
+
 # Notifications : un seul goulot (OOMGuard.showToast), l'important et les erreurs survivent au silence.
 node scripts/check-notifs.js || exit $?
 
