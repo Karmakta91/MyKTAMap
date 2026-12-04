@@ -593,6 +593,26 @@
     _panneau.style.maxHeight = Math.max(120, Math.floor(bas - haut)) + "px";
   }
 
+  // 🩸 La barre d'état change de hauteur en transition à la rotation et quand on la replie : mesurée au seul
+  // `resize`, elle laissait le bas du panneau quelques px dessous (même suivi que interface.js > _suivreBarresFlyout).
+  let _roBarres = null;
+  let _imageBarres = 0;
+  function _suivreBarres() {
+    if (typeof ResizeObserver !== "function") return;
+    _roBarres = new ResizeObserver(function() {
+      if (_imageBarres) return;
+      _imageBarres = requestAnimationFrame(function() { _imageBarres = 0; _placerPanneau(); });
+    });
+    ["kta-refonte-header", "kta-refonte-statusbar"].forEach(function(id) {
+      const el = document.getElementById(id);
+      if (el) _roBarres.observe(el);
+    });
+  }
+  function _arreterBarres() {
+    if (_roBarres) { _roBarres.disconnect(); _roBarres = null; }
+    if (_imageBarres) { cancelAnimationFrame(_imageBarres); _imageBarres = 0; }
+  }
+
   function _surClicDehors(e) {
     if (!_panneau) return;
     if (_panneau.contains(e.target) || (_bouton && _bouton.contains(e.target))) return;
@@ -615,6 +635,7 @@
     document.addEventListener("pointerdown", _surClicDehors, true);
     document.addEventListener("keydown", _surTouche);
     window.addEventListener("resize", _placerPanneau);
+    _suivreBarres();
     if (_bouton) _bouton.setAttribute("aria-expanded", "true");
   }
 
@@ -627,6 +648,7 @@
     document.removeEventListener("pointerdown", _surClicDehors, true);
     document.removeEventListener("keydown", _surTouche);
     window.removeEventListener("resize", _placerPanneau);
+    _arreterBarres();
     if (_bouton) _bouton.setAttribute("aria-expanded", "false");
   }
 

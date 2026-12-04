@@ -19,13 +19,15 @@
 //   D5 Tracés / Zones / Structures : séparateur + rubrique « Outils » entre le dernier type et le premier outil ;
 //   D6 fondus peints dans la couleur du panneau (jeton --kta-surface, sombre et clair) ;
 //   D7 liste qui change (boutons ajoutés sans resize, type personnalisé ajouté panneau ouvert) et rotation : indices
-//      remis à jour.
+//      remis à jour ;
+//   D8 panneau Fond de carte : rotation et retour, replacement forcé sans effet (suit la barre d'état).
 // Usage : node scripts/smoke/checkup-flyout-defilement.js   (SMOKE_PORT pour une copie de travail, KTA_MOTEURS)
 "use strict";
 
 const lanceur = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
+const planSynthetique = require("./plan-synthetique.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);   // même port que server.js
 const LS_PREGATES = {
@@ -261,6 +263,24 @@ async function controlerFond(page, f) {
   });
   if (!pret) { pb(f.nom + " · Fond de carte : panneau introuvable"); return; }
   await controlerPanneau(page, f.nom + " · Fond de carte", ".kta-fond-osm-panneau", { theme: f.theme });
+  // La barre d'état change de hauteur en transition à la rotation : le panneau doit suivre. Preuve : après la
+  // transition, un replacement forcé (resize synthétique) ne bouge plus ni le haut ni le bas du panneau.
+  const sel = ".kta-fond-osm-panneau";
+  const stable = async function (libelle) {
+    const m1 = await page.evaluate(mesurer, sel);
+    await page.evaluate(function () { window.dispatchEvent(new Event("resize")); });
+    await page.waitForTimeout(150);
+    const m2 = await page.evaluate(mesurer, sel);
+    verifier(!m1.absent && m1.haut === m2.haut && m1.bas === m2.bas && m1.haut >= m1.barreHaut && m1.bas <= m1.barreBas,
+      f.nom + " · Fond de carte : " + libelle + " → panneau déjà à sa place (entre les barres)", { avant: [m1.haut, m1.bas], apres: [m2.haut, m2.bas], barres: [m1.barreHaut, m1.barreBas] });
+  };
+  const tourne = { width: f.vp.height, height: f.vp.width };
+  await page.setViewportSize(tourne);
+  await page.waitForTimeout(700);
+  await stable("rotation " + tourne.width + "×" + tourne.height + " panneau ouvert");
+  await page.setViewportSize(f.vp);
+  await page.waitForTimeout(700);
+  await stable("retour à " + f.vp.width + "×" + f.vp.height);
   await fermerFlyout(page);
 }
 
@@ -316,6 +336,7 @@ async function controlerDynamique(page, f) {
 
 async function jouerFormat(nav, moteur, f) {
   const ctx = await nav.newContext({ viewport: f.vp, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+  await planSynthetique.installer(ctx);
   const page = await ctx.newPage();
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
