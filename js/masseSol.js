@@ -4,8 +4,8 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// masseSol.js — sol d'une masse au sol (zone `masse-sol`), une seule règle pour la vue 3D, la fiche de la carte et
-// l'itinéraire.
+// masseSol.js — sol d'une masse au sol (zone `masse-sol` : « Sol relevé » / « Sol abaissé » de la barre), une seule
+// règle pour la vue 3D, la fiche de la carte et l'itinéraire.
 // Expose window.KtaMasseSol :
 //   PAS (m, maille des maillages et des morceaux de ruban), PENTE (tan 30°, seuil de raideur lisible) ;
 //   sol(m, x, z) → sol (m, signé comme m.H) en un point du contour ; m = { ring, H, rampes } ;
@@ -21,7 +21,8 @@
 //   debouche(zone) → { niveau, dessous, profondeur } | null : sol abaissé qui débouche (contrat plus bas), aussi
 //   window.ktaDeboucheZone ; niveauDessous(n) ; raccordDebouche(zone) → tracé jonction qui le relie | null ;
 //   proposerRaccord(zone) → tracé jonction proposé ; marquesDebouche(zone, sc) → flèche ↓ et ancre de l'étiquette ;
-//   releveDessous(zone) → quelque chose de relevé au niveau du dessous sous le contour (sinon puits borgne).
+//   releveDessous(zone) → quelque chose de relevé au niveau du dessous sous le contour (sinon puits borgne) ;
+//   titre(zone) → « Sol relevé » / « Sol abaissé » (titre de sa fiche), ou le nom donné au type dans la légende.
 // ⚠️ contrat (décision produit, révision du 15/11/2026, docs/ETUDE_REMBLAIS.md) : SANS rampe, la masse est à pleine
 // hauteur du cran partout (sol = H dans tout le contour), ses bords sont des FRONTS verticaux (vue3d.js >
 // _masseBloque : monter bloqué, descendre = chute). Une RAMPE monte linéairement de son bord bas (0) jusqu'à sa fin
@@ -561,7 +562,21 @@
     return c ? { atteinte: atteinte(c.m), H: c.m.H } : null;
   }
 
-  window.KtaMasseSol = { PENTE: PENTE, PAS: PAS, sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
+  // Titre de la fiche d'une masse au sol : « Sol relevé » / « Sol abaissé » selon le signe de sa part ; le nom donné
+  // au type dans la légende (session ou plan) prime, comme pour les boutons de la barre (interface.js > _titreType).
+  function titre(zone) {
+    const LC = window.LegendCustomization;
+    try {
+      if (LC && typeof LC.getSource === "function" && LC.getSource("zones", "masse-sol") !== "default") {
+        const l = LC.getLabel("zones", "masse-sol");
+        if (l) return l;
+      }
+    } catch (e) { /* libellé par défaut */ }
+    const bas = typeof window.ktaCombleZone === "function" && window.ktaCombleZone(zone) < 0;
+    return window.I18n.t(bas ? "ui.sol.abaisse" : "ui.sol.releve");
+  }
+
+  window.KtaMasseSol = { PENTE: PENTE, titre: titre, PAS: PAS, sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
     masseCarte: masseCarte, atteinteZone: atteinteZone, rampesValides: rampesValides,
     suivreBords: suivreBords, rampes: rampes,
     chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,

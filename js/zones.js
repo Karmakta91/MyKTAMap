@@ -126,6 +126,9 @@ function initZones() {
           currentZone.niveaux = [meta.fromLevel, meta.toLevel].sort(function(a, b) { return a - b; });
         }
       }
+      // Sol abaissé (entrée « Sol abaissé » de la barre, interface.js > _activerSol) : la masse au sol naît avec une
+      // part négative ; sol relevé : champ absent (= ½), comme toute masse au sol dessinée.
+      if (window.modeZone === "masse-sol" && window._zoneMasseSens < 0) currentZone.comble = -0.5;
       if (window.KtaUid) window.KtaUid.ensure(currentZone, "zn");
       zonesData.push(currentZone);
     }
@@ -343,6 +346,7 @@ function renderZones() {
           pente:        "🪜"
         };
         function _zonePopupTitle(t) {
+          if (t === "masse-sol" && window.KtaMasseSol) return window.KtaMasseSol.titre(_zoneRef);
           if (window.LegendCustomization && typeof window.LegendCustomization.findCustomEntry === "function") {
             if (String(t).startsWith("cust-")) {
               const e = window.LegendCustomization.findCustomEntry(t);

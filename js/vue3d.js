@@ -11445,7 +11445,7 @@
   }
   const DESSIN_AVALER = 700;          // ms : toucher qui ferme le panneau d'un groupe, avalé (comme sur la carte)
   // Ordre de la barre de droite 2D ; ✏️ « edition » = l'ajout de point (bouton seul, sans panneau : editor.js).
-  const GROUPES_DESSIN = ["mesure", "edition", "traces", "zones", "structures"];
+  const GROUPES_DESSIN = ["mesure", "edition", "traces", "sol", "zones", "structures"];
   const CAT_DESSIN = { structures: "structures", zones: "zones", roads: "traces" };
   const COULEUR_MESURE = "#ff0000";   // la mesure de la carte (measure.js : red), pas une couleur de la charte
 

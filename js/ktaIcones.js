@@ -38,6 +38,11 @@
     "m-masse-sol": '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2.4"/><ellipse cx="10" ' +
       'cy="10" rx="2" ry="1.5"/><ellipse cx="14.5" cy="15" rx="2" ry="1.5"/><circle cx="15" cy="9" r=".8"/>' +
       '<circle cx="9" cy="15.5" r=".8"/>',
+    // Sol et relief : profil de terrain (sol plat, plateau relevé, creux) ; ses deux entrées, le plateau seul (sol
+    // relevé) et le creux seul (sol abaissé), flèche du sens comprise.
+    "m-sol-relief": '<path d="M2 13h3l2-5h4l2 10h4l2-5h3"/>',
+    "m-sol-releve": '<path d="M2 19h4l2.5-7h7l2.5 7h4"/><path d="M12 8V3"/><path d="m9.5 5.5 2.5-2.5 2.5 2.5"/>',
+    "m-sol-abaisse": '<path d="M2 5h4l2.5 7h7l2.5-7h4"/><path d="M12 16v5"/><path d="m9.5 18.5 2.5 2.5 2.5-2.5"/>',
     // Pilier à bras : le carré barré de la carte (styleResolver.js > CANON.structures["pilier-bras"]).
     "m-pilier-bras": '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M5 5l14 14M19 5 5 19"/>',
     "m-pilier": '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M6 9h12M6 15h12M11 3v6M14 9v6M10 15v6"/>',
@@ -517,6 +522,12 @@
     { e: "🛣️", i: "m-galerie" },
     // Masse au sol : aucun emoji ne dit le sable ; le ⬛ suivi de son nom prend son icône (grille des zones de l'Aide).
     { e: "⬛", i: "m-masse-sol", a: /^(?:Masse au sol|Partial fill|Relleno parcial)\b/ },
+    { e: "⬛", i: "m-sol-relief", a: /^(?:Sol et relief|Floor and relief|Suelo y relieve)/ },
+    { e: "⬛", i: "m-sol-relief", b: /\| (?:Sol et relief|Floor and relief|Suelo y relieve) \|$/ },
+    { e: "⬆️", i: "m-sol-releve",
+      a: /^(?:Sol relevé|Relevé \/|Raised floor|Raised \/|Suelo elevado|Elevado \/)/ },
+    { e: "⬇️", i: "m-sol-abaisse",
+      a: /^(?:Sol abaissé|Abaissé|Lowered floor|Lowered|Suelo rebajado|Rebajado)/ },
     { e: "⬛", i: "m-zone" },
     { e: "🏛️", i: "m-pilier" },
     { e: "📐", i: "ruler" },

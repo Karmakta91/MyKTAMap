@@ -7,17 +7,18 @@
 // valeur = ½), un Remblais et une eau. Puis :
 // A. Carte : chaque masse au sol est peinte par un CanvasPattern de son cran (¼ ≠ ½ ≠ ¾, sans valeur = ½), tirets
 //    courts ; le Remblais reste un aplat ; aucune erreur de page.
-// B. Légende in-app : ligne « Masse au sol » à l'échantillon opaque (image) et contour en tirets ; bouton du groupe
-//    Zones présent.
-// C. Fiche : bloc « Part comblée » (¼ ½ ¾ Autre, ½ coché, mètres) ; ¾ appliqué (⏪ l'annule) ; « Autre » 1,2 →
-//    confirmation chartée → la zone devient un Remblais, sans `comble`.
+// B. Légende in-app : ligne « Masse au sol » à l'échantillon opaque (image) et contour en tirets ; entrées « Sol
+//    relevé » et « Sol abaissé » du groupe Sol et relief, plus de « Masse au sol » dans le groupe Zones.
+// C. Fiche (en étapes, détail : checkup-sol-relief.js) : segment Relevé / Abaissé, crans ¼ ½ ¾ Autre, ½ coché,
+//    mètres ; ¾ touché = appliqué (⏪ l'annule) ; Abaissé touché = −½ ; « Autre » −1,5 refusé, 1,2 → confirmation
+//    chartée → la zone devient un Remblais, sans `comble`.
 // D. Tableur : colonne `comble` (« ½ (défaut) » pour la zone sans valeur, lecture seule sur l'eau).
 // E. KMZ relu par l'import de l'app (DOMParser) : type masse-sol et comble 0,75 gardés, −½ (sol abaissé) aussi.
 // F. Rampes : « Placer une pente » (bord bas puis fin), chevrons, légende, ✕ et ⏪ dans la fiche.
 // G. Ajuster les sommets (prise `plan` de ajusterSommets.js) : la rampe suit son segment (insertion avant, sommet né
 //    sur son bord), disparaît avec lui (sommet supprimé) ; ⏪ remet tout.
 // Sol abaissé (part négative, deuxième rangée −¼ −½ −¾) : motif à grains clairs en creux, distinct de chaque cran
-// positif, densité qui suit |comble| ; fiche : crans −¾ −½ −¼, −½ appliqué, mètres « plus bas ».
+// positif, densité qui suit |comble| ; fiche : segment Abaissé, −½ appliqué, mètres « sous le sol ».
 // KTA_CAPTURES=<dossier hors dépôt> : captures de la carte (proche, dézoomée), de la légende, de la fiche, du Tableur.
 // Usage : node scripts/smoke/checkup-masse-sol.js (SMOKE_PORT pour une autre copie de travail)
 // Garde-fou logique associé : scripts/check-masse-sol.js · doc : docs/architecture/data-formats.md (Masse au sol)
@@ -177,16 +178,22 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
     const lg = await page.$("#kta-legende-modal .kta-readme-modal-boite, #kta-legende-modal");
     if (lg && CAPTURES) await lg.screenshot({ path: path.join(CAPTURES, "3-legende.png") });
     await page.evaluate(function () { window.afficherLegende(); });   // bascule : referme
-    // Groupe Zones en menu flottant : ses boutons n'existent qu'une fois le menu ouvert.
+    // Groupes en menu flottant : leurs boutons n'existent qu'une fois le menu ouvert.
     const bouton = await page.evaluate(function () {
-      window.ktaOuvrirOutils("zones", { vue3d: false });
-      const vu = Array.from(document.querySelectorAll(".kta-group-flyout-btn-label")).some(function (e) {
-        return e.textContent.trim() === window.I18n.t("ui.zone.masseSol");
-      });
-      window.ktaFermerOutils();
-      return vu;
+      const libelles = function (groupe) {
+        window.ktaOuvrirOutils(groupe, { vue3d: false });
+        const l = Array.from(document.querySelectorAll(".kta-group-flyout-btn-label")).map(function (e) {
+          return e.textContent.trim();
+        });
+        window.ktaFermerOutils();
+        return l;
+      };
+      const sol = libelles("sol"), zones = libelles("zones");
+      return { sol: sol.indexOf(window.I18n.t("ui.sol.releve")) >= 0 && sol.indexOf(window.I18n.t("ui.sol.abaisse")) >= 0,
+        zones: zones.indexOf(window.I18n.t("ui.zone.masseSol")) < 0 };
     });
-    verifier(bouton, "groupe Zones : bouton « Masse au sol »");
+    verifier(bouton.sol && bouton.zones,
+      "groupe Sol et relief : « Sol relevé » et « Sol abaissé » ; plus de « Masse au sol » dans le groupe Zones", bouton);
 
     // ── C. Fiche ──
     verifier(await ouvrirFiche(page, "zn_m00"), "fiche de la masse au sol sans valeur ouverte");
@@ -195,38 +202,43 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
       const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-comble");
       if (!bloc) return null;
       const r = Array.from(bloc.querySelectorAll('input[name="kta-comble"]'));
+      const s = bloc.querySelector('input[name="kta-sens"]:checked');
       return { crans: r.map(function (x) { return x.value; }), coche: (r.find(function (x) { return x.checked; }) || {}).value,
+        sens: s ? s.value : null, appliquer: !!bloc.querySelector(".kta-note-popup-comble-appliquer"),
         metres: (bloc.querySelector(".kta-note-popup-comble-metres") || {}).textContent || "" };
     });
-    const crans = ["-0.75", "-0.5", "-0.25", "0.25", "0.5", "0.75", "autre"];
-    verifier(!!c0 && JSON.stringify(c0.crans) === JSON.stringify(crans) && c0.coche === "0.5" && /≈/.test(c0.metres),
-      "fiche : crans −¾ −½ −¼ ¼ ½ ¾ Autre, ½ coché par défaut, mètres affichés", c0);
+    const crans = ["0.25", "0.5", "0.75", "autre"];
+    verifier(!!c0 && JSON.stringify(c0.crans) === JSON.stringify(crans) && c0.coche === "0.5" && c0.sens === "releve" &&
+      !c0.appliquer && /≈/.test(c0.metres),
+      "fiche : segment sur Relevé, crans ¼ ½ ¾ Autre, ½ coché par défaut, mètres affichés, pas de bouton Appliquer", c0);
     await capture(page, "4-fiche-part-comblee");
+    // Un cran touché s'applique (l'écouteur du bouton radio, comme un toucher de son libellé).
     await page.evaluate(function () {
       document.querySelector('.leaflet-popup-content .kta-note-popup-comble input[value="0.75"]').click();
-      document.querySelector(".leaflet-popup-content .kta-note-popup-comble-appliquer").click();
     });
     await page.waitForTimeout(400);
     verifier(JSON.stringify(await zoneDe(page, "zn_m00")) === JSON.stringify({ type: "masse-sol", comble: 0.75 }),
-      "fiche : ¾ appliqué");
+      "fiche : ¾ touché = appliqué");
     await page.evaluate(function () { window.HistoryManager.undo(); });
     await page.waitForTimeout(300);
-    // Sol abaissé : −½ coché, mètres « plus bas » en direct, appliqué ; ⏪ le retire.
+    // Sol abaissé : segment « Abaissé » touché → −½ (la même part, de l'autre côté du sol) ; ⏪ le retire.
     await ouvrirFiche(page, "zn_m00");
     await page.waitForTimeout(400);
+    await page.evaluate(function () {
+      document.querySelector('.leaflet-popup-content .kta-note-popup-comble input[name="kta-sens"][value="abaisse"]').click();
+    });
+    await page.waitForTimeout(500);
     const cn = await page.evaluate(function () {
       const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-comble");
-      const r = bloc.querySelector('input[value="-0.5"]');
-      r.click();
-      r.dispatchEvent(new Event("change", { bubbles: true }));
-      const m = (bloc.querySelector(".kta-note-popup-comble-metres") || {}).textContent || "";
-      bloc.querySelector(".kta-note-popup-comble-appliquer").click();
-      return { metres: m, libelle: r.parentNode.textContent.trim() };
+      if (!bloc) return null;
+      const r = bloc.querySelector('input[name="kta-comble"]:checked');
+      return { metres: (bloc.querySelector(".kta-note-popup-comble-metres") || {}).textContent || "",
+        coche: r ? r.value : null, titre: bloc.closest(".kta-note-popup").querySelector("b").textContent.trim() };
     });
     await capture(page, "4b-fiche-sol-abaisse");
-    await page.waitForTimeout(400);
     verifier(JSON.stringify(await zoneDe(page, "zn_m00")) === JSON.stringify({ type: "masse-sol", comble: -0.5 }) &&
-      /plus bas/.test(cn.metres) && cn.libelle === "−½", "fiche : −½ appliqué, « sol … plus bas » affiché", cn);
+      !!cn && /sous le sol/.test(cn.metres) && cn.coche === "-0.5" && cn.titre === "Sol abaissé",
+      "fiche : Abaissé touché → −½ appliqué, fiche restée ouverte (« Sol abaissé », « … sous le sol »)", cn);
     await page.evaluate(function () { window.HistoryManager.undo(); });
     await page.waitForTimeout(300);
     // Sous −1 : refusé dans la fiche, qui le dit.
@@ -235,8 +247,7 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
     const tb1 = await page.evaluate(function () {
       const i = document.querySelector(".leaflet-popup-content .kta-note-popup-comble-autre");
       i.value = "-1,5";
-      i.dispatchEvent(new Event("input", { bubbles: true }));
-      document.querySelector(".leaflet-popup-content .kta-note-popup-comble-appliquer").click();
+      document.querySelector(".leaflet-popup-content .kta-sol-autre-valider").click();
       const st = document.querySelector(".leaflet-popup-content .kta-note-popup-status");
       return st ? st.textContent : "";
     });
@@ -251,8 +262,7 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
     await page.evaluate(function () {
       const i = document.querySelector(".leaflet-popup-content .kta-note-popup-comble-autre");
       i.value = "1,2";
-      i.dispatchEvent(new Event("input", { bubbles: true }));
-      document.querySelector(".leaflet-popup-content .kta-note-popup-comble-appliquer").click();
+      document.querySelector(".leaflet-popup-content .kta-sol-autre-valider").click();
     });
     await page.waitForSelector("#kta-confirm-oui", { timeout: 5000 }).catch(function () {});
     const confirme = await page.evaluate(function () {

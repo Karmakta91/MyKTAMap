@@ -19077,21 +19077,70 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
 .kta-note-popup-niveaux-zone-cases { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .kta-note-popup-niveaux-zone-case { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .kta-note-popup-niveaux-zone .kta-note-popup-actions { margin-top: 6px; }
-/* Part comblée d'une masse au sol (utils.js > _combleHtml) : crans ¼ ½ ¾ / Autre, mètres de remblai. */
+/* Fiche d'un sol relevé / abaissé (zone masse-sol, utils.js > _combleHtml), en tête de la fiche : segment du sens,
+   crans (fraction en gros, mètres dessous), saisie libre, lignes repliées. Les boutons radio restent dans la page
+   (clavier, lecteurs d'écran), cachés à l'œil : leur libellé porte l'état coché et l'anneau de focus. */
 .kta-note-popup-comble { margin-top: 6px; font-size: 12px; color: var(--kta-texte-2); }
+.kta-note-popup-comble.kta-sol { margin: 6px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--kta-bordure); }
 .kta-note-popup-comble-titre { color: var(--kta-texte-2); }
-.kta-note-popup-comble-crans { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
-.kta-note-popup-comble-cran { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.kta-note-popup .kta-note-popup-comble-autre {
-  /* 🩸 .leaflet-popup-content input impose width: 100 % !important : la saisie libre reste dans la ligne des crans. */
-  width: 5em !important; flex: 0 0 auto; margin-top: 0 !important; padding: 2px 6px !important;
+.kta-sol .kta-note-popup-comble-titre { display: block; margin-top: 8px; font-weight: 700; }
+.kta-sol-sens { display: flex; border: 1px solid var(--kta-interaction); border-radius: 8px; overflow: hidden; }
+.kta-sol-sens-option { flex: 1 1 0; display: flex; cursor: pointer; }
+.kta-sol-sens-option span {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+  padding: 4px 8px; font-size: 13px; font-weight: 700; color: var(--kta-texte-2);
 }
-/* ± collé au champ « Autre » : le clavier décimal d'un téléphone n'a pas de « − ». */
-.kta-note-popup .kta-note-popup-comble-signe {
-  flex: 0 0 auto; min-width: 32px; min-height: 28px; margin-left: -8px; padding: 2px 8px; border-radius: 5px;
+.kta-sol-sens-option .kta-ico { width: 18px; height: 18px; }
+.kta-sol-sens-option input:checked + span { background: var(--kta-primaire); color: var(--kta-sur-primaire); }
+.kta-note-popup-comble-crans { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin-top: 4px; }
+.kta-note-popup-comble-cran { display: inline-flex; cursor: pointer; }
+.kta-sol-cran {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px;
+  min-height: 44px; padding: 3px 8px; border-radius: 8px; background: var(--kta-surface-2);
+  border: 1px solid var(--kta-info-bord-fort); color: var(--kta-texte); line-height: 1.15;
+}
+.kta-sol-cran strong { font-size: 16px; font-weight: 700; }
+.kta-sol-cran small { font-size: 11px; color: var(--kta-texte-3); white-space: nowrap; }
+.kta-note-popup-comble-cran input:checked + .kta-sol-cran {
+  background: var(--kta-primaire); border-color: var(--kta-interaction); color: var(--kta-sur-primaire);
+}
+.kta-note-popup-comble-cran input:checked + .kta-sol-cran small { color: var(--kta-sur-primaire); }
+/* 🩸 .leaflet-popup-content input impose width: 100 % !important : les boutons radio cachés gardent une taille nulle. */
+.kta-note-popup .kta-sol-sens-option input,
+.kta-note-popup .kta-note-popup-comble-cran input[type="radio"] {
+  position: absolute; width: 1px !important; height: 1px; margin: 0 !important; padding: 0 !important; opacity: 0;
+  pointer-events: none;
+}
+.kta-sol-sens-option input:focus-visible + span,
+.kta-note-popup-comble-cran input:focus-visible + .kta-sol-cran { outline: 2px solid var(--kta-focus); outline-offset: -2px; }
+.kta-sol-autre { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.kta-sol-autre[hidden] { display: none; }
+.kta-note-popup .kta-note-popup-comble-autre {
+  /* 🩸 .leaflet-popup-content input impose width: 100 % !important : la saisie libre garde sa largeur de quelques chiffres. */
+  width: 6em !important; flex: 0 0 auto; margin-top: 0 !important; padding: 2px 6px !important; min-height: 32px;
+}
+/* ± collé au champ « Autre » (le clavier décimal d'un téléphone n'a pas de « − ») et ✓ qui valide la saisie. */
+.kta-note-popup .kta-note-popup-comble-signe,
+.kta-note-popup .kta-sol-autre-valider {
+  flex: 0 0 auto; min-width: 36px; min-height: 32px; padding: 2px 8px; border-radius: 5px;
   background: transparent; border: 1px solid var(--kta-interaction); color: var(--kta-interaction);
   font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer;
 }
+.kta-note-popup .kta-sol-autre-valider .kta-ico { width: 16px; height: 16px; }
+/* Lignes repliées (« Itinéraire par ce trou », « Pentes ») : le résumé est la ligne, son état à droite. */
+.kta-sol-pli { margin-top: 8px; border-radius: 8px; background: var(--kta-surface-2); }
+.kta-sol-pli > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 4px 10px;
+  font-weight: 700; color: var(--kta-texte); cursor: pointer; list-style: none;
+}
+.kta-sol-pli > summary::-webkit-details-marker { display: none; }
+.kta-sol-pli > summary > span:first-child { flex: 1 1 auto; }
+.kta-sol-pli > summary::after { content: "›"; font-size: 16px; color: var(--kta-texte-3); }
+.kta-sol-pli[open] > summary::after { transform: rotate(90deg); }
+.kta-sol-pli-etat { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; color: var(--kta-texte-3); }
+.kta-sol-pli-etat .kta-ico { width: 14px; height: 14px; }
+.kta-sol-pli > :not(summary) { margin-left: 10px; margin-right: 10px; }
+.kta-sol-pli[open] { padding-bottom: 8px; }
 .kta-note-popup-comble-metres { margin-top: 4px; color: var(--kta-texte-3); }
 /* Sorte d'une masse au sol (utils.js > _natureHtml) : Remblai / Masse non exploitée, cachée pour une part négative. */
 .kta-note-popup-nature { margin-top: 8px; }
@@ -19100,13 +19149,11 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
 .kta-note-popup-nature-option { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 /* 🩸 .leaflet-popup-content input impose width: 100 % !important : un bouton radio y prenait toute la place et
    poussait son libellé sur trois lignes (« Masse non exploitée »). */
-.kta-note-popup .kta-note-popup-nature-option input,
-.kta-note-popup .kta-note-popup-comble-cran input[type="radio"] {
+.kta-note-popup .kta-note-popup-nature-option input {
   width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 0 !important;
 }
 .kta-note-popup-nature-option span { white-space: nowrap; }
 .kta-note-popup-nature-lue { margin-top: 2px; color: var(--kta-texte); }
-.kta-note-popup-rampes { margin-top: 8px; }
 .kta-note-popup-rampe { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .kta-note-popup-rampe .kta-popup-btn { min-width: 32px; min-height: 32px; padding: 4px; }
 .kta-note-popup-rampe-boutons { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
@@ -19123,20 +19170,9 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
 }
 .kta-note-popup-debouche { margin-top: 8px; }
-.kta-note-popup-debouche[hidden] { display: none; }
-.kta-note-popup-debouche-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.kta-note-popup .kta-note-popup-debouche-case input {
-  width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 0 !important;
-}
 .kta-note-popup-debouche-etat { margin-top: 4px; color: var(--kta-texte-2); font-size: 12px; line-height: 1.4; }
 .kta-note-popup-debouche-alerte { color: var(--kta-avert); }
 .kta-note-popup-comble .kta-note-popup-actions { margin-top: 6px; }
-.kta-note-popup-comble-appliquer {
-  background: rgba(140, 180, 255, 0.14);
-  border: 1px solid rgba(140, 180, 255, 0.30);
-  color: var(--kta-texte-2);
-}
-.kta-note-popup-comble-appliquer:hover { background: rgba(140, 180, 255, 0.24); }
 .kta-note-popup-zone-jonction-avis { margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--kta-texte-2); }
 .kta-note-popup-jct-statut { margin-top: 6px; font-size: 12px; line-height: 1.4; }
 body.kta-theme-light .kta-convert-source { color: #1a1f2e; }

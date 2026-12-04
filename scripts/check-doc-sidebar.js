@@ -55,6 +55,7 @@ const ATTENDUS = {
   mesure:     { fr: "Mesure",             en: "Measurement",   es: "Medición" },
   edition:    { fr: "Édition de points",  en: "Point editing", es: "Edición de puntos" },
   traces:     { fr: "Tracés",             en: "Paths",         es: "Trazados" },
+  sol:        { fr: "Sol et relief",      en: "Floor and relief", es: "Suelo y relieve" },
   zones:      { fr: "Zones",              en: "Zones",         es: "Zonas" },
   structures: { fr: "Structures",         en: "Structures",    es: "Estructuras" }
 };
