@@ -149,11 +149,5 @@
   `qui: Claude · action: brancher fondOsmPlan.js > _placerPanneau sur le même suivi des barres
   · fini: checkup-flyout-defilement étendu à une rotation panneau Fond de carte ouvert, vert · depuis: 28/11/2026
   · taille: XS · id: fond-carte-rotation-barre`
-- **Bouton 🎤 : libellés en clés brutes au démarrage** — commande vocale activée, le bouton est créé avant le
-  chargement des dictionnaires : `aria-label` et `title` restent `voice.mic.aria` / `voice.mic.title` (console :
-  clés manquantes), jamais réétiquetés (`voiceCommand.js > _injectMicButton`), relevé le 03/12/2026.
-  `qui: Claude · action: réétiqueter le bouton quand les dictionnaires sont prêts · fini: checkup voix activée au
-  démarrage, libellés traduits, aucune clé manquante en console · depuis: 03/12/2026 · taille: XS
-  · id: voix-micro-cles-brutes`
 
 ## Entrant
