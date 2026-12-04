@@ -34,6 +34,13 @@
 
 ## Maintenant
 
+- **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 (v2.36.0, dev) : sur
+  un sol en pente douce, le ruban du tracé part tout droit en l'air et traverse la paroi, alors que les chevrons du
+  guidage suivent bien le sol. À préciser : pente posée sur un sol relevé / abaissé (`_rubanSol`) ou galerie inclinée.
+  `qui: Claude · action: reproduire sur le relevé fictif (pente de masse au sol et galerie inclinée) puis lot Fable
+  · fini: ruban collé au sol sur toute pente, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S
+  · id: vue3d-ruban-pente-douce`
+
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
