@@ -321,11 +321,14 @@
     if (!moyen(tagDe(point))) {
       return '<div class="kta-popup-jonction">' + _esc(_t("poiJonction.fiche.niveaux", { liste: nv })) + '</div>';
     }
-    const n = accroches(point).length;
-    const rac = n === 0 ? _t("poiJonction.fiche.raccords0")
+    // Posé dans un sol qui débouche : la zone raccorde ses deux niveaux (accrochesItineraire), la fiche le dit au
+    // lieu d'avertir « aucun raccord ».
+    const n = accroches(point).length, db = n === 0 && _debouche(point);
+    const rac = db ? _t("poiJonction.fiche.raccordDebouche")
+              : n === 0 ? _t("poiJonction.fiche.raccords0")
               : n === 1 ? _t("poiJonction.fiche.raccords1") : _t("poiJonction.fiche.raccordsN", { n: n });
     let html = '<div class="kta-popup-jonction">' + _esc(_t("poiJonction.fiche.niveaux", { liste: nv })) +
-               ' — <span class="' + (n === 0 ? "kta-tx-warn" : "") + '">' + _esc(rac) + '</span>';
+               ' — <span class="' + (n === 0 && !db ? "kta-tx-warn" : "") + '">' + _esc(rac) + '</span>';
     if (moyen(tagDe(point)) === "corde") html += '<br>' + _esc(_t("poiJonction.fiche.corde"));
     return html + '</div>';
   }

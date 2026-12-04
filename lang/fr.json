@@ -7029,6 +7029,7 @@
   "poiJonction.fiche.niveaux": "↕️ Niveaux {liste}",
   "poiJonction.fiche.raccords0": "⚠️ aucun raccord validé : ne relie pas encore les niveaux",
   "poiJonction.fiche.raccords1": "1 raccord validé",
+  "poiJonction.fiche.raccordDebouche": "relié par le sol qui débouche",
   "poiJonction.fiche.raccordsN": "{n} raccords validés",
   "poiJonction.fiche.corde": "🧗 Hors itinéraire, sauf « équipe équipée (corde) »",
 

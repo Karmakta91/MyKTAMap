@@ -7029,6 +7029,7 @@
   "poiJonction.fiche.niveaux": "↕️ Levels {liste}",
   "poiJonction.fiche.raccords0": "⚠️ no confirmed connection: does not link the levels yet",
   "poiJonction.fiche.raccords1": "1 confirmed connection",
+  "poiJonction.fiche.raccordDebouche": "connected by the floor opening below",
   "poiJonction.fiche.raccordsN": "{n} confirmed connections",
   "poiJonction.fiche.corde": "🧗 Not used for routes unless “team equipped (rope)”",
 

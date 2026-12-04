@@ -7029,6 +7029,7 @@
   "poiJonction.fiche.niveaux": "↕️ Niveles {liste}",
   "poiJonction.fiche.raccords0": "⚠️ ninguna conexión validada: todavía no une los niveles",
   "poiJonction.fiche.raccords1": "1 conexión validada",
+  "poiJonction.fiche.raccordDebouche": "conectado por el suelo que desemboca",
   "poiJonction.fiche.raccordsN": "{n} conexiones validadas",
   "poiJonction.fiche.corde": "🧗 Fuera del itinerario, salvo «equipo equipado (cuerda)»",
 

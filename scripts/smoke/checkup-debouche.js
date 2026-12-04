@@ -1318,6 +1318,9 @@ function poserAides(page) {
     }
 
     // ── D quinquies. POI de passage posé dans le contour : la zone est son raccord ──
+    const window_t_raccordDebouche = await page.evaluate(function () {
+      return window.I18n.t("poiJonction.fiche.raccordDebouche");
+    });
     const q0 = await page.evaluate(async function () {
       const D = window.__db, M = window.KtaMasseSol, J = window.KtaPoiJonction, K = window.KtaVue3D, o = {};
       if (K.etat().ouvert !== false) await K.fermer();
@@ -1335,7 +1338,8 @@ function poserAides(page) {
           raccord: !!r && r === M.poiRaccord(D.zone()) && r.id === "pj_db",
           c13: D.constats("C13").map(function (k) { return k.motif; }),
           c2: D.constats("C2").map(function (k) { return k.motif + ":" + k.niveaux; }),
-          acc: J.accrochesItineraire(p).map(function (a) { return a.level; }), valides: J.accroches(p).length };
+          acc: J.accrochesItineraire(p).map(function (a) { return a.level; }), valides: J.accroches(p).length,
+          fiche: J.htmlFiche(p) };
       };
       // Puits d'aération : jamais un raccord. Puits à échelons, −1 sans aucun tracé : raccord, sans itinéraire.
       o.aeration = lire(poser("pa", false));
@@ -1357,9 +1361,11 @@ function poserAides(page) {
     verifier(q0.sansTrace.niveaux.join() === "-1,0" && q0.sansTrace.jonction && q0.sansTrace.champ &&
       q0.sansTrace.raccord && q0.sansTrace.c13.length === 0 && q0.sansTrace.c2.length === 0 &&
       q0.sansTrace.valides === 0 && q0.sansTrace.acc.join() === "0" &&
+      q0.sansTrace.fiche.indexOf(window_t_raccordDebouche) >= 0 && q0.sansTrace.fiche.indexOf("kta-tx-warn") < 0 &&
       (q0.itiSansTrace.ok === false || q0.itiSansTrace.niveaux.indexOf(-1) < 0),
       "puits à échelons dans le contour, −1 sans tracé : relié d'office aux deux niveaux (aucun champ écrit), " +
-      "raccord du débouché, ni C13 ni C2 ; aucun itinéraire au −1 sans galerie tracée", [q0.sansTrace, q0.itiSansTrace]);
+      "raccord du débouché, ni C13 ni C2, fiche du point « relié » sans alerte ; aucun itinéraire au −1 sans " +
+      "galerie tracée", [q0.sansTrace, q0.itiSansTrace]);
     verifier(q0.avecTraces.acc.join() === "0,-1" && q0.iti.ok && q0.iti.niveaux.join() === "0,-1" &&
       q0.itiSansPoi.ok === false,
       "galeries tracées aux deux niveaux : l'itinéraire passe du niveau 0 au −1 par le POI ; sans lui, non",
