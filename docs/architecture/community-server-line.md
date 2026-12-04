@@ -512,7 +512,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
 - **Lecture seule** (`lectureSeule`) : gardée au bouton ✏️ (`interface.js`), au clic carte de l'éditeur, aux tracés /
   zones / structures, à la fiche d'un objet (mode lecture), à `KtaConvertir` (convertir, supprimer, lot) et au
   remplacement de session du Tableur. À l'ouverture du plan, une fenêtre le dit (`ktaAnnoncerLectureSeule`) et les
-  4 outils de dessin (✏️ POI, tracés, zones, structures) sont **grisés** (`kta-outil-lecture-seule`,
+  5 outils de dessin (✏️ POI, tracés, sol et relief, zones, structures) sont **grisés** (`kta-outil-lecture-seule`,
   `aria-disabled`) : visibles, un clic rappelle le message sans ouvrir le groupe. `ktaMajOutilsLectureSeule()`
   (`interface.js`) recalcule l'état après `initInterface`, puis à `mktm:compte-changed`,
   `mktm:plans-extension-changes` et `mktm:connexion-changed` (droit perdu en cours : outil armé coupé, menu fermé).

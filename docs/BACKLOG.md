@@ -48,13 +48,6 @@
 
 ## Ensuite
 
-- **Sol et relief : la masse au sol devient un outil à part** — entrée « Sol et relief » sous les POI et au-dessus
-  des zones (Sol relevé / Sol abaissé, même objet masse-sol, aucune migration), fiche en étapes, dessin 2D allégé
-  (voile, grains clairsemés, liseré). Maquette et décisions du 03/12/2026 ; QCM des détails avant le lot.
-  `qui: Claude · action: QCM des détails (libellés, crans en mètres, C1 réglable) puis lot
-  · fini: menu, fiche et 2D livrés, checkups masse-sol et debouche verts, après le merge v2.35.1
-  · depuis: 03/12/2026 · taille: L · id: sol-relief-outil`
-
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
   enregistreur. Reste à mesurer sur le terrain, puis ancien comptage et recalage au carrefour : `docs/ETUDE_PRECISION_TRACKER.md`.
