@@ -45,9 +45,12 @@ function png() {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), morceau("IHDR", ihdr),
     morceau("IDAT", zlib.deflateSync(brut)), morceau("IEND", Buffer.alloc(0))]);
 }
-const INDEX = { plans: [{ id: "test", path: "data/test", name: "Relevé fictif de test" }] };
+const INDEX = { plans: [{ id: "test", path: "data/test", name: "Relevé fictif de test", multiLevel: true }] };
 const CONFIG = { plan: { name: "Relevé fictif de test", version: "V1", imageWidth: L, imageHeight: H, baseImage: "base.png" },
   dataLayers: [] };
+// KTA_PLAN_SYNTH_HAUTEUR=<m> : hauteur de galerie du niveau 0 portée par le plan (le relevé complet en a une autre que
+// le défaut) — pour prouver qu'un checkup ne suppose pas la hauteur.
+if (Number(process.env.KTA_PLAN_SYNTH_HAUTEUR) > 0) CONFIG.plan.niveauxHauteur = { 0: Number(process.env.KTA_PLAN_SYNTH_HAUTEUR) };
 
 // Réponse synthétique à un chemin HTTP (ex. "/data/test/base.png"), ou null : le serveur des harnais l'appelle
 // avant de lire le disque, donc tous les moteurs (Chromium, WebKit) et tous les checkups la voient, sans route à poser.
