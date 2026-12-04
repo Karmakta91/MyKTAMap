@@ -3261,8 +3261,27 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     `renderOrder` −1, famille `trou`, jamais estompés). Rendu structures (vide partout) : la surface n'est pas dessinée du
     tout (`_plansCaches`, `e.sol` / `e.plafond` / `v.plans`).
   - 🩸 Limites : entre deux voisins (« Tous »), seules les parois sont coupées (un bit par côté) ; en mixte, le sol d'un
-    seul tenant n'est troué qu'au-dessus des pièces (tubes) de l'autre niveau, pas de ses chambres ; un niveau non
-    montré (« Le mien ») n'ouvre rien (pas de trou vers le noir).
+    seul tenant n'est troué qu'au-dessus des pièces (tubes) de l'autre niveau, pas de ses chambres (la dalle ci-dessous
+    lui donne son épaisseur ailleurs) ; un niveau non montré (« Le mien ») n'ouvre rien (pas de trou vers le noir).
+- **Dalle sous le sol du dessus** (QCM du 04/12/2026, lot E, décision produit) : là où le sol du niveau du dessus passe
+  au-dessus du vide du niveau du dessous, il a l'épaisseur du **plancher réglé** du niveau du dessus
+  (`getNiveauVertical().plancherM`, 2 m par défaut), **bornée** : la face du dessous reste au moins
+  `DALLE_ENTRE.passage` = 0,7 m (`MASSE.ramper` + `MASSE.marge` : on y passe à plat ventre, l'œil sous la face)
+  au-dessus du sol du dessous ; moins de place que cela : pas de dalle (`_epDalleEntre`). **Mixte seulement** : c'est le
+  seul rendu où ce sol passait sans épaisseur au-dessus du vide du dessous (sol d'un seul tenant, troué au-dessus des
+  seuls tubes de l'autre niveau, alors que le mixte ouvre le niveau hors des tubes). En galerie, le sol du dessus est
+  déjà troué au-dessus de tout le vide du dessous (ses pièces) ; en structures, il n'est pas dessiné dans la tranche de
+  l'autre (`_plansCaches`) : rien n'y flottait (relevé par rayons, checkup § 50 bis).
+  - **Dessin** : face du dessous d'un seul tenant (matériau du plafond, au gabarit du sol qu'elle porte : trouée comme
+    lui au-dessus des tubes du dessous) — `v.plans.dalle` sous le sol d'un voisin du dessus, `e.dalle` sous celui du
+    niveau actif (`_placerVoisins`, `_placerDalleActif`, `_matDalle`) ; flancs de pierre le long des pièces du dessous,
+    de la face du dessous au sol du dessus, décollés de 2 cm vers la roche (`_flancsDalleEntre`, famille `dalleEntre` :
+    vus aux bouts ouverts des tubes, cachés ailleurs par leurs parois, jamais entre deux pièces). Entre le niveau actif
+    et un niveau montré seulement ; l'épaisseur entre dans la signature d'un voisin gardé (`_sigEntre`).
+  - **Marche** (niveau actif dessous) : hors de ses tubes, le plafond est la face du dessous (`e.dallesPas`,
+    `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` → `_oeilMasse`,
+    `_masseBloque`) : debout à 1,8 m ou plus, courbé, à plat ventre sous 1 m ; jamais arrêté par la dalle seule (0,7 m).
+    Montrée ou non, comme la collision ci-dessous. L'itinéraire de la carte ne la voit pas (entrée du backlog).
 - **Collision par tranche** (décision produit) : une structure (pilier, mur, front, type perso) d'un autre niveau dont
   la tranche recoupe la nôtre **arrête le pas** (`_niveauxQuiBloquent` → `_juger`, `ktaSegmentsBloquesParStructure`
   au niveau de la structure), montrée ou non (masquer ne retire que le dessin) ; au-dessus ou au-dessous sans
