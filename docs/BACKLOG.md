@@ -34,6 +34,18 @@
 
 ## Maintenant
 
+- **Réglages du tracker : un menu à part** — la rubrique du pas (crans, calibrage, réglages à l'essai, diagnostic)
+  se perd dans ⚙️ Configuration, très complète et peu ergonomique. La détacher dans un menu dédié (accès depuis le
+  menu 🧭 Tracker ?). Demande KARMA 04/12/2026, avant le prochain merge main.
+  `qui: Claude · action: topo (place, contenu, accès) puis QCM et lot · fini: réglages du tracker dans leur menu,
+  Configuration allégée, checkup vert · depuis: 04/12/2026 · taille: M · id: tracker-reglages-menu`
+
+- **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
+  (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
+  04/12/2026, avant le prochain merge main.
+  `qui: Claude · action: topo (étapes, déclencheur, relance) puis QCM et lot · fini: parcours au premier démarrage
+  et relançable, checkup vert · depuis: 04/12/2026 · taille: M · id: tracker-onboarding · après: tracker-reglages-menu`
+
 - **Test appareil : photos et export** — réimport d'une session ZIP ; refus au-delà de 5 photos ; analyse d'un gros
   plan depuis l'accueil (Safari ≥ 16.4) ; export image d'un plan tuilé hors-ligne.
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
