@@ -22,8 +22,13 @@
 //   6. calibrage : une marche de 20 pas rejouée à chaque cran donne le plus petit changement qui compte juste (ou
 //      dit qu'aucun ne le fait), la cadence de la marche ; mètres par pas d'un trajet connu, refusés s'il est trop
 //      court ou invraisemblable ; longueur du pas selon la cadence, bornée ;
-//   7. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
-//   8. le format des traces de capteurs se relit.
+//   7. longueur de pas apprise des trajets : observation refusée si trop courte ou atypique, médiane pondérée
+//      qui résiste à une mesure aberrante, proposition seulement avec 5 mesures sur 2 sorties et plus de 5 %
+//      d'écart, bornée (0,35 à 1,1 m, ± 30 % du réglage), pas refaite après un refus tant qu'elle ne bouge pas,
+//      plan qui s'écarte seul des autres écarté et signalé (échelle), deux plans en désaccord = rien de proposé,
+//      20 observations au plus, sans position ni nom de plan ;
+//   8. les compteurs de diagnostic (fréquence, cadence, candidats, rejets) disent vrai ;
+//   9. le format des traces de capteurs se relit.
 // Traces RÉELLES (hors Git) : node scripts/check-podometre.js <dossier>  rejoue chaque fichier .json du dossier
 //   (format de l'enregistreur, docs/ETUDE_PRECISION_TRACKER_SEANCE.md) et compare les pas comptés à `pasReels`. Dossier
 //   conseillé : ~/kta-traces-podometre/ (jamais dans un dépôt).
@@ -441,6 +446,76 @@ function calibrage() {
     lc(0.7, 0, 1.8) === 0.7 && lc(0.7, 1.8, NaN) === 0.7 && lc(0.7, 1.8, 99) === 0.7);
 }
 
+function appris() {
+  const A = P.APPRIS, H = 3600 * 1000, J = 24 * H;
+  // Observation d'un trajet de `d` mètres à `m` mètres par pas, taille réglée 0,7 m.
+  const o = function (t, plan, d, m) { return P.observation(d, Math.round(d / m), 0.7, t, plan).obs; };
+  const ok = P.observation(82, 131, 0.7, 5, "abc");
+  t("observation : 82 m pour 131 pas → 0,626 m par pas, gardée avec sa date et l'empreinte du plan",
+    ok.ok && ok.obs.m === 0.626 && ok.obs.d === 82 && ok.obs.pas === 131 && ok.obs.t === 5 && ok.obs.plan === "abc" &&
+    Object.keys(ok.obs).sort().join() === "d,m,pas,plan,t", ok.obs);
+  t("observation refusée : moins de 40 m, moins de 50 pas, ou rapport au réglage hors de 0,6 à 1,6",
+    P.observation(39, 80, 0.7).raison === "distance" && P.observation(60, 49, 0.7).raison === "pas" &&
+    P.observation(100, 80, 0.7).raison === "atypique" && P.observation(40, 100, 0.7).raison === "atypique" &&
+    P.observation(100, 80, 0.7).obs === null);
+  t("médiane pondérée : valeur du milieu, tirée par les poids, insensible à une valeur aberrante",
+    P.medianePonderee([0.9, 0.5, 0.6], [1, 1, 1]) === 0.6 && P.medianePonderee([0.5, 0.6, 0.9], [1, 1, 5]) === 0.9 &&
+    P.medianePonderee([0.58, 0.59, 0.57, 0.58, 1.05], [80, 90, 70, 100, 200]) === 0.59 && isNaN(P.medianePonderee([], [])));
+
+  const base = [o(0, "a", 80, 0.58), o(H, "a", 120, 0.585), o(J, "a", 60, 0.577), o(J + H, "a", 150, 0.588), o(2 * J, "a", 90, 0.577)];
+  const e4 = P.estimer(base.slice(0, 4), 0.7, "a");
+  t("moins de 5 mesures : rien de proposé (« peu »)", e4.proposer === false && e4.raison === "peu" && e4.n === 4, e4);
+  const memeSortie = [0, 1, 2, 3, 4, 5].map(function (i) { return o(i * 600000, "a", 80, 0.58); });
+  const e1 = P.estimer(memeSortie, 0.7, "a");
+  t("6 mesures d'une seule sortie : rien de proposé (« sorties »)", e1.proposer === false && e1.raison === "sorties" && e1.sorties === 1, e1);
+  const e5 = P.estimer(base, 0.7, "a");
+  t("5 mesures sur 3 sorties autour de 0,58 m, réglage 0,70 m : proposition de " + e5.m + " m",
+    e5.proposer === true && e5.raison === null && e5.m === 0.59 && e5.sorties === 3 && Math.abs(e5.k - 0.84) < 0.01 && !e5.bornee, e5);
+  const avecAberrante = base.concat([o(3 * J, "a", 200, 1.05)]);
+  t("une mesure aberrante (1,05 m sur 200 m) ne déplace pas la proposition", P.estimer(avecAberrante, 0.7, "a").m === 0.59,
+    P.estimer(avecAberrante, 0.7, "a"));
+  const proche = base.map(function (x, i) { return o(x.t, "a", x.d, 0.71 + i * 0.002); });
+  t("mesures à moins de 5 % du réglage : rien de proposé (« proche »)", P.estimer(proche, 0.7, "a").raison === "proche");
+  const court = base.map(function (x) { return o(x.t, "a", x.d, 0.44); });
+  const eb = P.estimer(court, 0.7, "a");
+  t("proposition bornée à 30 % du réglage (0,44 m mesurés, 0,70 réglé → " + eb.m + " m)", eb.m === 0.49 && eb.bornee === true && eb.proposer, eb);
+  const long = [0, 1, 2, 3, 4].map(function (i) { return P.observation(160, 100, 1.4, i * J, "a").obs; });
+  t("proposition jamais au-dessus de 1,1 m ni sous 0,35 m", P.estimer(long, 1.4, "a").m === 1.1 &&
+    P.estimer(base.map(function (x) { return P.observation(60, 200, 0.4, x.t, "a").obs; }), 0.4, "a").m === 0.35);
+  const refus = P.estimer(base, 0.7, "a", { m: 0.59 });
+  t("proposition refusée : pas refaite tant qu'elle ne bouge pas (« refusee »)", refus.proposer === false && refus.raison === "refusee" && refus.m === 0.59);
+  const bouge = base.map(function (x) { return o(x.t, "a", x.d, 0.63); });
+  t("… refaite si les mesures donnent autre chose (0,63 m après un refus à 0,59)", P.estimer(bouge, 0.7, "a", { m: 0.59 }).proposer === true);
+
+  // Plans : a et b d'accord, c 20 % au-dessus (échelle fausse).
+  const troisPlans = [o(0, "a", 80, 0.58), o(H, "a", 100, 0.585), o(2 * H, "a", 90, 0.575),
+    o(J, "b", 80, 0.59), o(J + H, "b", 120, 0.58), o(J + 2 * H, "b", 70, 0.585),
+    o(2 * J, "c", 90, 0.70), o(2 * J + H, "c", 110, 0.705), o(2 * J + 2 * H, "c", 80, 0.695), o(2 * J + 3 * H, "c", 150, 0.70)];
+  const ea = P.estimer(troisPlans, 0.7, "a"), ec = P.estimer(troisPlans, 0.7, "c");
+  t("plan dont les mesures s'écartent seules de plus de 10 % : écarté de l'estimation (" + ea.m + " m d'après les deux autres)",
+    ea.plansEcartes.join() === "c" && ea.n === 6 && ea.total === 10 && ea.m === 0.58 && ea.proposer === true && ea.planCourantEcarte === false, ea);
+  t("… et signalé quand c'est le plan ouvert (échelle du plan en doute, pas la longueur de pas)", ec.planCourantEcarte === true, ec);
+  const deuxPlans = troisPlans.filter(function (x) { return x.plan !== "b"; });
+  const e2 = P.estimer(deuxPlans, 0.7, "a");
+  t("deux plans en désaccord : impossible de dire lequel, rien n'est proposé (« plans »)",
+    e2.ambigu === true && e2.proposer === false && e2.raison === "plans" && e2.plansEcartes.length === 0, e2);
+  const petit = base.concat([o(3 * J, "z", 90, 0.70), o(3 * J + H, "z", 90, 0.70)]);
+  t("un plan de moins de 3 mesures n'est pas jugé", P.estimer(petit, 0.7, "a").plansEcartes.length === 0 && !P.estimer(petit, 0.7, "a").ambigu);
+  const deuxAccord = base.concat([o(3 * J, "b", 90, 0.58), o(3 * J + H, "b", 90, 0.59), o(3 * J + 2 * H, "b", 90, 0.585)]);
+  t("deux plans d'accord : proposition normale", P.estimer(deuxAccord, 0.7, "b").proposer === true && !P.estimer(deuxAccord, 0.7, "b").ambigu);
+
+  const beaucoup = [];
+  for (let i = 0; i < 27; i++) beaucoup.push(o(i * J, "a", 80, 0.58));
+  const valides = P.observationsValides(beaucoup.concat([null, { t: 1 }, { t: 2, d: -1, pas: 3, m: 1, plan: "a" }, "x"]));
+  t("stockage : " + A.obsMax + " observations au plus (les plus récentes), les mal formées jetées",
+    valides.length === A.obsMax && valides[0].t === 7 * J && valides[valides.length - 1].t === 26 * J &&
+    P.observationsValides(null).length === 0 && P.estimer(null, 0.7, "a").n === 0 && P.estimer([], 0.7).raison === "peu");
+  const h = P.empreintePlan("mon-plan-de-test");
+  t("empreinte de plan : 8 caractères hexadécimaux, stable, différente d'un plan à l'autre, sans le nom",
+    h.length === 8 && !/[^0-9a-f]/.test(h) && h === P.empreintePlan("mon-plan-de-test") && h !== P.empreintePlan("mon-plan-de-test2") &&
+    h.indexOf("plan") < 0 && P.empreintePlan(null).length === 8, h);
+}
+
 function diagnostic() {
   const s = fabriquer(CAS[0]), ech = decaler(s.ech);
   const d = P.creerAncien({ seuil: 11, delaiMs: 400 });
@@ -530,6 +605,7 @@ if (require.main === module) {
   crans();
   galerie();
   calibrage();
+  appris();
   diagnostic();
   traces();
   if (echecs) { console.error("\n❌ [check-podometre] " + echecs + " contrôle(s) en échec."); process.exit(1); }

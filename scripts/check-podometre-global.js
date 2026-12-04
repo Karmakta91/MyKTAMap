@@ -77,6 +77,8 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
     // Options du comptage des pas : globales, éteintes à l'usine, jamais lues dans un plan.
     const O = b.win.KTA_PODO_OPTIONS || {};
     t("options du comptage des pas : déclarées avec leur valeur d'usine, le nouveau comptage éteint", O.podoNouveau === false && O.podoLongGalerie === false && O.podoCadence === false);
+    t("« Proposer d'ajuster ma longueur de pas » : allumé à l'usine (il ne fait que proposer)", O.podoApprendre === true &&
+      b.win.buildAppConfigFromPlan({ plan: {}, tracking: {} }).podoApprendre === true);
     t("cadence de référence : 1,8 à l'usine, bornée, jamais lue dans un plan, null = usine",
       b.win.buildAppConfigFromPlan({ plan: {}, tracking: { podoCadenceRef: 3 } }).podoCadenceRef === 1.8 &&
       b.win.setGlobalPodoCadenceRef(9) === false && b.win.setGlobalPodoCadenceRef(1.42) === true &&

@@ -973,6 +973,15 @@ function _cfgOptionsCran(famille, crans, cran, valeur) {
   });
   return html;
 }
+// Longueur de pas proposée d'après les trajets (js/podoAssistant.js) : sa ligne d'état, et son oubli quand un réglage
+// du comptage change à la main.
+function _cfgRendreAppris() {
+  if (window.KtaPodoAssistant) window.KtaPodoAssistant.rendreAppris(document.getElementById("cfg_podo_appris"));
+}
+function _cfgOublierAppris() {
+  if (window.KtaPodoAssistant) window.KtaPodoAssistant.appris.raz();
+  _cfgRendreAppris();
+}
 // Les trois réglages de podomètre partent ENSEMBLE, depuis APP_CONFIG (validés un à un).
 function _cfgAppliquerPodometre() {
   // GLOBAL : vaut pour tous les plans (décision produit).
@@ -1025,17 +1034,22 @@ function _bindReglagesImmediats() {
       const r = _cfgValider(p[0], el.value); _cfgMarquerChamp(el, r.ok, r); if (!r.ok) return;
       APP_CONFIG[p[1]] = r.v;
       _cfgAppliquerPodometre();
+      _cfgOublierAppris();   // réglage changé à la main : il gagne sur les trajets mesurés
     });
   });
   // Options du comptage des pas : globales, appliquées au pas suivant.
   [["cfg_podoNouveau", "podoNouveau", "config.steps.nouveau"],
    ["cfg_podoLongGalerie", "podoLongGalerie", "config.steps.galerie"],
-   ["cfg_podoCadence", "podoCadence", "config.steps.cadence"]].forEach(function (p) {
+   ["cfg_podoCadence", "podoCadence", "config.steps.cadence"],
+   ["cfg_podoApprendre", "podoApprendre", "config.steps.apprendre"]].forEach(function (p) {
     on(p[0], function (el) {
       if (typeof window.setGlobalPodoOption === "function") window.setGlobalPodoOption(p[1], !!el.checked);
+      // Autre comptage ou autre règle d'avance : les trajets déjà mesurés ne valent plus.
+      if (p[1] !== "podoApprendre") _cfgOublierAppris();
       _cfgToast(window.I18n.t(el.checked ? p[2] + "On" : p[2] + "Off"), "success");
     });
   });
+  _cfgRendreAppris();
   on("cfg_smartNav", function (el) {
     if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, { smartNav: !!el.checked });
     _cfgToast(window.I18n.t(el.checked ? "config.smartnav.toastOn" : "config.smartnav.toastOff"), "info");
@@ -1288,6 +1302,14 @@ function afficherConfig() {
             <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_calib_pas" type="button">${window.ktaIcone("footprints")} ${window.I18n.t("config.steps.calibPas")}</button>
             <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_calib_longueur" type="button">${window.ktaIcone("ruler")} ${window.I18n.t("config.steps.calibLongueur")}</button>
           </div>
+          <label class="kta-perf-ultra-row" style="margin-top:10px;">
+            <input type="checkbox" id="cfg_podoApprendre" ${c.podoApprendre !== false ? "checked" : ""}>
+            <span class="kta-perf-ultra-text">
+              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.apprendre")}</span>
+              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.apprendreAide")}</span>
+            </span>
+          </label>
+          <div id="cfg_podo_appris"></div>
           <div class="kta-cfg-sous-titre">${window.ktaIcone("sparkles")} ${window.I18n.t("config.steps.essaiTitre")}</div>
           <label class="kta-perf-ultra-row" style="margin-top:0;">
             <input type="checkbox" id="cfg_podoNouveau" ${c.podoNouveau === true ? "checked" : ""}>
@@ -1882,6 +1904,7 @@ function _resetConfigExecuter() {
   if (typeof window.setGlobalPodoOption === "function") {
     Object.keys(window.KTA_PODO_OPTIONS || {}).forEach(function (k) { window.setGlobalPodoOption(k, null); });
   }
+  if (window.KtaPodoAssistant) window.KtaPodoAssistant.appris.raz();
   APP_CONFIG.startX        = usine("startX");
   APP_CONFIG.startY        = usine("startY");
   if (typeof window.appliquerSmartNavPerPlan === "function") window.appliquerSmartNavPerPlan();   // repli global

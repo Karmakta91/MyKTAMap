@@ -953,7 +953,10 @@ const PODO_CLES = ["stepLength", "stepThreshold", "stepCooldown"];
 //   podoNouveau : comptage par pics (js/ktaPodometre.js > creer) à la place du comptage à seuil fixe.
 //   podoLongGalerie : avec la navigation intelligente, le pas avance de toute sa longueur le long du tracé.
 //   podoCadence : la longueur du pas suit la cadence (KtaPodometre.longueurSelonCadence).
-const PODO_OPTIONS = Object.freeze({ podoNouveau: false, podoLongGalerie: false, podoCadence: false });
+//   podoApprendre : proposer une taille de pas d'après les trajets entre deux « Je suis ici » (js/podoAssistant.js).
+//     Allumé à l'usine (décision produit) : il ne fait que proposer, rien n'est appliqué sans accord.
+const PODO_OPTIONS = Object.freeze({ podoNouveau: false, podoLongGalerie: false, podoCadence: false,
+                                     podoApprendre: true });
 // Cadence de marche de référence (pas par seconde), mesurée par le calibrage « marche 20 pas » ; sert à
 // `podoCadence`. Globale, bornée ; absente = PODO_CADENCE_REF.usine.
 const PODO_CADENCE_REF = Object.freeze({ usine: 1.8, min: 0.5, max: 3.5 });

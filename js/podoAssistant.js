@@ -9,9 +9,10 @@
 //     candidats, rejets), ouvert depuis ⚙️ Réglages › Détection des pas en mode debug ;
 //   · enregistreur de traces de capteurs : accélérations et rotations horodatées, repères posés à la main, nombre
 //     de pas réels saisi à la fin, fichier JSON enregistré par window.ktaEnregistrerFichier.
-//   · calibrage guidé : « marche 20 pas » (sensibilité) et « d'un point à un autre » (taille du pas).
+//   · calibrage guidé : « marche 20 pas » (sensibilité) et « d'un point à un autre » (taille du pas) ;
+//   · longueur de pas proposée d'après les trajets entre deux « Je suis ici » (jamais appliquée sans accord).
 // Expose : window.KtaPodoAssistant = { ouvrirDiagnostic, fermerDiagnostic, enregistrement, calibrerPas,
-//   calibrerLongueur, annulerCalibrage, calibrage }.
+//   calibrerLongueur, annulerCalibrage, calibrage, rendreAppris, appris }.
 // ⚠️ contrat : une trace ne contient NI position, NI cap, NI identifiant ou nom de plan (format : KtaPodometre.TRACE,
 //   docs/ETUDE_PRECISION_TRACKER_SEANCE.md). Elle reste en mémoire jusqu'à l'export, jamais dans le stockage de l'appareil.
 // 🩸 L'export part du clic lui-même : une attente avant ktaEnregistrerFichier perd l'activation sur iPhone.
@@ -411,6 +412,7 @@
     if (!r || !r.conseil) return;
     if (_conseilChange(r)) {
       window.setGlobalPodometre({ stepThreshold: r.conseil.seuil, stepCooldown: r.conseil.delaiMs });
+      _apprisRaz();   // autre sensibilité = autre comptage : les mesures de longueur ne valent plus
       _toast(t("podo.cal.applique", { cran: _libelleCran(r.conseil.sens, r.conseil.allure) }), "success");
     }
     if (r.fiable && r.cadence > 0 && typeof window.setGlobalPodoCadenceRef === "function") {
@@ -446,7 +448,10 @@
     const m = _cal && _cal.mesure;
     if (!m || !m.ok) return;
     const L = Math.round(m.m * 100) / 100;
-    if (window.setGlobalPodometre({ stepLength: L })) _toast(t("podo.cal.longueurAppliquee", { l: _metres(L) }), "success");
+    if (window.setGlobalPodometre({ stepLength: L })) {
+      _apprisRaz();   // l'utilisateur vient de mesurer mieux
+      _toast(t("podo.cal.longueurAppliquee", { l: _metres(L) }), "success");
+    }
     _finCalibrage();
   }
 
@@ -550,12 +555,191 @@
   // Plan quitté : un calibrage en cours n'a plus de sens (autre échelle, autres points).
   window.addEventListener("mktm:plan-ferme", function () { _finCalibrage(); });
 
+  // ── Longueur de pas proposée d'après les trajets ──────────────────────
+  // Chaque trajet propre entre deux « Je suis ici » (kta:trackerRecalage) devient une observation gardée sur
+  // l'appareil ; quand elles s'accordent sur une autre taille de pas, l'app le PROPOSE (toast, puis ligne des
+  // Réglages › Détection des pas). Calcul : KtaPodometre.estimer.
+  // ⚠️ contrat (décision produit) : jamais appliqué sans accord ; réglage `APP_CONFIG.podoApprendre` pour couper ;
+  //   stocké à part (CLE_APPRIS, hors `app_user_prefs`) : par appareil, ni synchronisé, ni exporté avec une session
+  //   ou un plan ; ni position ni nom de plan (empreinte courte). Changer à la main la taille du pas, la sensibilité,
+  //   l'allure ou le comptage efface les mesures : elles valent pour un comptage donné.
+  // 🩸 Seule une distance SUR LE RÉSEAU fait une observation : à vol d'oiseau, un trajet coudé donnerait un pas trop
+  //   court. Urgence ou Secours en cours : ni mesure, ni proposition.
+  const CLE_APPRIS = "kta_podo_appris_v1";
+  const DELAI_OBSERVATION_MS = 1500;
+  const _plansSignales = {};
+  let _dernierDit = 0;
+
+  function _apprisLire() {
+    let brut = null;
+    try { brut = JSON.parse(localStorage.getItem(CLE_APPRIS) || "null"); } catch (e) { brut = null; }
+    const K = window.KtaPodometre;
+    return { v: 1, obs: K.observationsValides(brut && brut.obs),
+             refus: (brut && brut.refus && Number(brut.refus.m) > 0) ? { m: Number(brut.refus.m), t: Number(brut.refus.t) || 0 }
+                                                                    : null };
+  }
+  function _apprisEcrire(donnees) {
+    try { localStorage.setItem(CLE_APPRIS, JSON.stringify(donnees)); } catch (e) { /* stockage plein ou refusé */ }
+  }
+  function _planCourant() {
+    const id = window._currentLoadedPlanId;
+    return id ? window.KtaPodometre.empreintePlan(id) : "";
+  }
+  function _apprisActif() { return !window.APP_CONFIG || window.APP_CONFIG.podoApprendre !== false; }
+  function _urgence() {
+    try {
+      const iti = ((typeof window.getRoads === "function" && window.getRoads()) || [])
+        .filter(function (r) { return r && r.type === "itinerary"; })[0] || null;
+      return !!(window.ItiSurvol && typeof window.ItiSurvol.urgenceEnCours === "function" &&
+                window.ItiSurvol.urgenceEnCours(iti));
+    } catch (e) { return false; }
+  }
+
+  function _apprisEstimation() {
+    const d = _apprisLire(), conf = window.APP_CONFIG || {};
+    return { donnees: d, est: window.KtaPodometre.estimer(d.obs, conf.stepLength, _planCourant(), d.refus) };
+  }
+
+  // Trajet mesuré → observation gardée, puis proposition s'il y a lieu. → raison du refus, ou null.
+  function _apprisObserver(troncon) {
+    const K = window.KtaPodometre;
+    if (!_apprisActif()) return "coupe";
+    if (_urgence()) return "urgence";
+    if (!troncon || !troncon.propre) return "sale";
+    const dist = _distance(troncon.de, troncon.a);
+    if (dist.src !== "reseau") return "hors-reseau";
+    const r = K.observation(dist.m, troncon.pas, troncon.longueurPas, Date.now(), _planCourant());
+    if (!r.ok) return r.raison;
+    const d = _apprisLire();
+    d.obs = K.observationsValides(d.obs.concat([r.obs]));
+    _apprisEcrire(d);
+    _apprisProposer();
+    return null;
+  }
+
+  // Toast, une fois par valeur proposée ; plan dont l'échelle est en doute : dit une fois par plan et par séance.
+  function _apprisProposer() {
+    const e = _apprisEstimation().est, conf = window.APP_CONFIG || {};
+    const plan = _planCourant();
+    if (e.planCourantEcarte && !_plansSignales[plan]) {
+      _plansSignales[plan] = true;
+      _toast(t("podo.appris.toastPlan"), "warn");
+      return;
+    }
+    if (!e.proposer || e.planCourantEcarte || Math.abs(e.m - _dernierDit) < 0.005) return;
+    _dernierDit = e.m;
+    _toast(t("podo.appris.toast", { n: e.n, l: _metres(e.m), actuel: _metres(conf.stepLength) }), "success");
+  }
+
+  function _apprisSurRecalage(ev) {
+    const d = ev.detail || {};
+    if (d.source !== "point" || d.teleport || !d.troncon || !_apprisActif()) return;
+    const tr = d.troncon;
+    // Hors du geste : le recalage lance déjà la replanification de l'itinéraire.
+    setTimeout(function () { _apprisObserver(tr); }, DELAI_OBSERVATION_MS);
+  }
+
+  function _apprisAppliquer() {
+    const x = _apprisEstimation();
+    if (!x.est.proposer || x.est.planCourantEcarte) return false;
+    if (!window.setGlobalPodometre({ stepLength: x.est.m })) return false;
+    x.donnees.refus = null;
+    _apprisEcrire(x.donnees);
+    _toast(t("podo.cal.longueurAppliquee", { l: _metres(x.est.m) }), "success");
+    return true;
+  }
+  function _apprisRefuser() {
+    const x = _apprisEstimation();
+    if (!x.est.proposer) return;
+    x.donnees.refus = { m: x.est.m, t: Date.now() };
+    _apprisEcrire(x.donnees);
+  }
+  function _apprisRaz() {
+    try { localStorage.removeItem(CLE_APPRIS); } catch (e) { /* rien à retirer */ }
+    _dernierDit = 0;
+  }
+
+  // Liste lisible des mesures (date, distance, pas, mètres par pas) : ce sur quoi la proposition s'appuie.
+  function _apprisTexteMesures() {
+    const x = _apprisEstimation(), loc = window.ktaLocale ? window.ktaLocale() : "fr-FR";
+    if (!x.donnees.obs.length) return t("podo.appris.aucune");
+    return x.donnees.obs.slice().reverse().map(function (o) {
+      return t("podo.appris.ligne", {
+        date: new Date(o.t).toLocaleDateString(loc), d: Math.round(o.d), pas: o.pas, l: _nombre(o.m, 2),
+        note: x.est.plansEcartes.indexOf(o.plan) >= 0 ? t("podo.appris.ligneEcartee") : "" });
+    }).join("\n");
+  }
+
+  // Phrase d'état de la ligne des Réglages.
+  function _apprisPhrase(e) {
+    const conf = window.APP_CONFIG || {}, A = window.KtaPodometre.APPRIS;
+    if (e.planCourantEcarte) return t("podo.appris.etatPlan");
+    if (e.ambigu) return t("podo.appris.etatAmbigu");
+    if (!e.total) return t("podo.appris.aucune");
+    if (e.raison === "peu" || e.raison === "sorties") {
+      return t("podo.appris.etatPeu", { n: e.n, sorties: e.sorties, min: A.obsMinProposer, sortiesMin: A.sortiesMin });
+    }
+    const v = { n: e.n, l: _metres(e.m), actuel: _metres(conf.stepLength) };
+    if (e.raison === "proche") return t("podo.appris.etatProche", v);
+    if (e.raison === "refusee") return t("podo.appris.etatRefusee", v);
+    return t("podo.appris.etatProposer", v);
+  }
+
+  // Ligne des Réglages : état, Appliquer / Ne pas appliquer, Voir les mesures, Remettre à zéro.
+  function rendreAppris(conteneur) {
+    if (!conteneur) return;
+    const x = _apprisEstimation(), e = x.est;
+    const proposable = e.proposer && !e.planCourantEcarte;
+    const btn = function (action, cle, classe, v) {
+      return '<button type="button" class="kta-btn ' + classe + ' kta-btn-small" data-podo-appris="' + action + '">' +
+        window.ktaEsc(t(cle, v)) + "</button>";
+    };
+    conteneur.innerHTML =
+      '<div class="kta-cfg-aide-ligne" id="cfg_podo_appris_etat">' + window.ktaEsc(_apprisPhrase(e)) + "</div>" +
+      '<div class="kta-kmz-pt-actions" style="margin-top:8px;">' +
+        (proposable ? btn("appliquer", "podo.appris.appliquer", "kta-btn-primary", { l: _metres(e.m) }) +
+                      btn("refuser", "podo.appris.refuser", "kta-btn-ghost") : "") +
+        (e.raison === "refusee" ? btn("appliquer-refusee", "podo.appris.appliquer", "kta-btn-ghost", { l: _metres(e.m) }) : "") +
+        (e.total ? btn("mesures", "podo.appris.voir", "kta-btn-ghost") + btn("raz", "podo.appris.raz", "kta-btn-ghost") : "") +
+      "</div>";
+    if (conteneur.dataset.podoBranche) return;
+    conteneur.dataset.podoBranche = "1";
+    conteneur.addEventListener("click", function (ev) {
+      const b = ev.target.closest("[data-podo-appris]");
+      if (!b) return;
+      const quoi = b.getAttribute("data-podo-appris");
+      if (quoi === "appliquer") _apprisAppliquer();
+      else if (quoi === "appliquer-refusee") {
+        const d = _apprisLire(); d.refus = null; _apprisEcrire(d); _apprisAppliquer();
+      } else if (quoi === "refuser") _apprisRefuser();
+      else if (quoi === "raz") _apprisRaz();
+      else if (quoi === "mesures") { window.ktaAlerte(_apprisTexteMesures(), { titre: t("podo.appris.voir") }); return; }
+      rendreAppris(conteneur);
+      // La taille du pas affichée dans les Réglages suit ce qui vient d'être appliqué.
+      const champ = document.getElementById("cfg_stepLength");
+      if (champ && window.APP_CONFIG) champ.value = window.APP_CONFIG.stepLength;
+    });
+  }
+
+  window.addEventListener("kta:trackerRecalage", _apprisSurRecalage);
+
   window.KtaPodoAssistant = {
     ouvrirDiagnostic: ouvrirDiagnostic,
     fermerDiagnostic: fermerDiagnostic,
     calibrerPas: function () { _ouvrirCalibrage({ type: "pas", etape: "pret", ech: [], vus: 0 }); },
     calibrerLongueur: function () { _ouvrirCalibrage({ type: "longueur", etape: "depart", note: null }); },
     annulerCalibrage: _finCalibrage,
+    rendreAppris: rendreAppris,
+    // Longueur de pas apprise : état ({ obs, refus, est }), gestes des Réglages, remise à zéro (réglage changé à
+    // la main : les mesures ne valent plus).
+    appris: {
+      CLE: CLE_APPRIS,
+      etat: function () { const x = _apprisEstimation(); return { obs: x.donnees.obs, refus: x.donnees.refus, est: x.est }; },
+      observer: _apprisObserver,
+      appliquer: _apprisAppliquer,
+      refuser: _apprisRefuser,
+      raz: _apprisRaz
+    },
     // État du calibrage en cours (checkup) : null au repos.
     calibrage: function () {
       return _cal ? { type: _cal.type, etape: _cal.etape, note: _cal.note || null, vus: _cal.vus || 0,

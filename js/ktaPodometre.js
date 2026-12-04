@@ -8,7 +8,8 @@
 // ailleurs). Chargé par index.html (tracking.js, podoAssistant.js) et par Node (scripts/check-podometre.js).
 // Expose : KtaPodometre = { creerAncien, creer, PICS, CRANS_SENSIBILITE, CRANS_ALLURE, cranSensibilite, cranAllure,
 //   reglagesPics, conseillerCrans, CALIBRAGE, mesurerLongueur, longueurSelonCadence, CADENCE, pasLeLongDe, ECART_GALERIE_MAX_DEG,
-//   rejouer, traceVersEchantillons, TRACE }.
+//   APPRIS, empreintePlan, observation, observationsValides, medianePonderee, estimer, rejouer,
+//   traceVersEchantillons, TRACE }.
 //   creerAncien({ seuil, delaiMs }) → détecteur à seuil fixe sur la norme AVEC gravité (le comptage par défaut).
 //   creer({ plancher, intervalleMinMs, intervalleMaxMs }) → détecteur par pics (section « Comptage par pics »).
 //   Un détecteur : echantillon(tMs, ax, ay, az[, tMesureMs]) → nombre de pas à appliquer (0..n) · regler(reglages)
@@ -380,6 +381,126 @@
     return L0 * _borner(1 + CADENCE.pente * (f - f0) / f0, CADENCE.min, CADENCE.max);
   }
 
+  // ── Longueur de pas apprise des trajets ──────────────────────
+  // Chaque trajet entre deux « Je suis ici » donne une observation : mètres réels (sur le réseau) par pas compté.
+  // L'estimation est la médiane pondérée des dernières observations ; elle n'est PROPOSÉE qu'avec assez de mesures,
+  // sur au moins deux sorties, et un écart net avec la taille réglée. Rien ici n'applique quoi que ce soit.
+  // ⚠️ contrat : une observation = { t (ms), plan (empreinte courte, jamais un nom), d (m), pas, m (m par pas) }.
+  //   Ni position, ni identifiant lisible de plan.
+  // Un plan dont les mesures s'écartent seules de celles des autres a sans doute une échelle fausse : ses
+  // observations sont écartées de l'estimation et le plan est signalé, au lieu de tirer la taille du pas pour tous.
+  const APPRIS = Object.freeze({
+    obsMax: 20,              // observations gardées
+    distanceMinM: 40,        // trajet trop court : mesure trop grossière
+    pasMin: 50,
+    kMin: 0.6, kMax: 1.6,    // rapport à la taille réglée hors de là : trajet atypique, écarté
+    poidsMaxM: 200,          // un long trajet pèse plus, sans écraser les autres
+    obsMinProposer: 5,
+    sortiesMin: 2,
+    ecartSortieMs: 4 * 3600 * 1000,   // deux mesures séparées de plus que cela = deux sorties
+    ecartProposer: 0.05,     // en dessous, la taille réglée est bonne
+    longueurMin: 0.35, longueurMax: 1.1,
+    ecartReglageMax: 0.30,   // la proposition reste à ± 30 % de la taille réglée
+    ecartPlan: 0.10,         // un plan s'écarte des autres au-delà
+    obsMinPlan: 3,           // mesures d'un plan avant de le juger
+    ecartRefus: 0.03         // une proposition refusée n'est pas refaite à moins de cet écart
+  });
+
+  // Empreinte courte et stable d'un identifiant de plan (FNV-1a 32 bits, 8 caractères hexadécimaux).
+  function empreintePlan(id) {
+    const s = String(id === undefined || id === null ? "" : id);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return ("0000000" + (h >>> 0).toString(16)).slice(-8);
+  }
+
+  // Trajet mesuré → observation, ou la raison du refus ("pas", "distance", "atypique").
+  function observation(distanceM, pas, longueurReglee, t, plan) {
+    const d = Number(distanceM), n = Number(pas), L = Number(longueurReglee);
+    if (!(n >= APPRIS.pasMin)) return { ok: false, raison: "pas", obs: null };
+    if (!(d >= APPRIS.distanceMinM)) return { ok: false, raison: "distance", obs: null };
+    const m = d / n, k = L > 0 ? m / L : NaN;
+    if (!(k >= APPRIS.kMin && k <= APPRIS.kMax)) return { ok: false, raison: "atypique", obs: null };
+    return { ok: true, raison: null,
+             obs: { t: Number(t) || 0, plan: String(plan || ""), d: Math.round(d * 10) / 10, pas: Math.round(n),
+                    m: Math.round(m * 1000) / 1000 } };
+  }
+
+  // Observations lues du stockage : seules les bien formées sont gardées, les `obsMax` plus récentes.
+  function observationsValides(liste) {
+    if (!Array.isArray(liste)) return [];
+    return liste.filter(function (o) {
+      return o && Number.isFinite(o.t) && Number.isFinite(o.d) && o.d > 0 && Number.isFinite(o.pas) && o.pas > 0 &&
+             Number.isFinite(o.m) && o.m > 0 && typeof o.plan === "string";
+    }).sort(function (a, b) { return a.t - b.t; }).slice(-APPRIS.obsMax);
+  }
+
+  function medianePonderee(valeurs, poids) {
+    const tri = valeurs.map(function (v, i) { return { v: v, p: poids[i] }; }).sort(function (a, b) { return a.v - b.v; });
+    const total = tri.reduce(function (s, x) { return s + x.p; }, 0);
+    if (!(total > 0)) return NaN;
+    let cumul = 0;
+    for (let i = 0; i < tri.length; i++) {
+      cumul += tri[i].p;
+      if (cumul >= total / 2) return tri[i].v;
+    }
+    return tri[tri.length - 1].v;
+  }
+  function _mediane(obs) {
+    return medianePonderee(obs.map(function (o) { return o.m; }),
+                           obs.map(function (o) { return Math.min(o.d, APPRIS.poidsMaxM); }));
+  }
+
+  // Plans dont les mesures s'écartent de celles des autres. Trois plans jugeables ou plus : écart à la médiane de
+  // leurs médianes ; deux seulement en désaccord : impossible de dire lequel (`ambigu`), aucun n'est écarté.
+  function _plansEcartes(obs) {
+    const par = {};
+    obs.forEach(function (o) { (par[o.plan] = par[o.plan] || []).push(o); });
+    const juges = Object.keys(par).filter(function (p) { return par[p].length >= APPRIS.obsMinPlan; })
+      .map(function (p) { return { plan: p, m: _mediane(par[p]) }; });
+    if (juges.length < 2) return { ecartes: [], ambigu: false };
+    if (juges.length === 2) {
+      const e = Math.abs(juges[0].m / juges[1].m - 1);
+      return { ecartes: [], ambigu: e > APPRIS.ecartPlan };
+    }
+    const ms = juges.map(function (j) { return j.m; }).sort(function (a, b) { return a - b; });
+    const ref = ms.length % 2 ? ms[(ms.length - 1) / 2] : (ms[ms.length / 2 - 1] + ms[ms.length / 2]) / 2;
+    return { ecartes: juges.filter(function (j) { return Math.abs(j.m / ref - 1) > APPRIS.ecartPlan; })
+                           .map(function (j) { return j.plan; }), ambigu: false };
+  }
+
+  // Estimation à partir des observations. `longueurReglee` : taille du pas en service (m) ; `planCourant` :
+  // empreinte du plan ouvert (facultatif) ; `refus` : { m } d'une proposition déjà refusée (facultatif).
+  // → { n (mesures retenues), total, sorties, m (m par pas, bornée), brut, k (rapport à la taille réglée),
+  //     proposer, raison: null | "peu" | "sorties" | "proche" | "plans" | "refusee", bornee,
+  //     plansEcartes, planCourantEcarte, ambigu }.
+  function estimer(observations, longueurReglee, planCourant, refus) {
+    const toutes = observationsValides(observations), L = Number(longueurReglee);
+    const plans = _plansEcartes(toutes);
+    const obs = toutes.filter(function (o) { return plans.ecartes.indexOf(o.plan) < 0; });
+    let sorties = 0, prec = -Infinity;
+    obs.forEach(function (o) { if (o.t - prec > APPRIS.ecartSortieMs) sorties++; prec = o.t; });
+    const brut = obs.length ? _mediane(obs) : NaN;
+    let m = brut, bornee = false;
+    if (Number.isFinite(m) && L > 0) {
+      const min = Math.max(APPRIS.longueurMin, L * (1 - APPRIS.ecartReglageMax));
+      const max = Math.min(APPRIS.longueurMax, L * (1 + APPRIS.ecartReglageMax));
+      const b = _borner(m, min, Math.max(min, max));
+      bornee = b !== m;
+      m = Math.round(b * 100) / 100;
+    }
+    const k = (Number.isFinite(m) && L > 0) ? m / L : NaN;
+    let raison = null;
+    if (plans.ambigu) raison = "plans";
+    else if (obs.length < APPRIS.obsMinProposer) raison = "peu";
+    else if (sorties < APPRIS.sortiesMin) raison = "sorties";
+    else if (!(Math.abs(k - 1) > APPRIS.ecartProposer)) raison = "proche";
+    else if (refus && refus.m > 0 && Math.abs(m / refus.m - 1) <= APPRIS.ecartRefus) raison = "refusee";
+    return { n: obs.length, total: toutes.length, sorties: sorties, m: m, brut: brut, k: k, proposer: raison === null,
+             raison: raison, bornee: bornee, plansEcartes: plans.ecartes,
+             planCourantEcarte: !!planCourant && plans.ecartes.indexOf(planCourant) >= 0, ambigu: plans.ambigu };
+  }
+
   // ── Pas le long d'une galerie ──────────────────────
   // Position brute d'un pas quand le tracker est calé sur un segment de tracé [a, b] : le pas avance de TOUTE sa
   // longueur le long du segment, dans le sens que donne le cap, au lieu d'être projeté (une projection raccourcit
@@ -436,7 +557,9 @@
   const api = { creerAncien: creerAncien, creer: creer, PICS: PICS, CRANS_SENSIBILITE: CRANS_SENSIBILITE,
                 CRANS_ALLURE: CRANS_ALLURE, cranSensibilite: cranSensibilite, cranAllure: cranAllure,
                 reglagesPics: reglagesPics, conseillerCrans: conseillerCrans, CALIBRAGE: CALIBRAGE,
-                mesurerLongueur: mesurerLongueur,
+                mesurerLongueur: mesurerLongueur, APPRIS: APPRIS, empreintePlan: empreintePlan,
+                observation: observation, observationsValides: observationsValides,
+                medianePonderee: medianePonderee, estimer: estimer,
                 longueurSelonCadence: longueurSelonCadence, CADENCE: CADENCE, pasLeLongDe: pasLeLongDe,
                 ECART_GALERIE_MAX_DEG: ECART_GALERIE_MAX_DEG, rejouer: rejouer, traceVersEchantillons: traceVersEchantillons,
                 TRACE: TRACE };
