@@ -68,7 +68,7 @@ RUN mkdir -p /www && \
 # Image officielle nginx (Alpine, ~40 MB), version FIGÉE : un correctif de sécurité nginx = monter ce numéro
 # (Dependabot ouvre la PR, .github/dependabot.yml) puis publier l'image. 🔒 Plancher 1.31.9 / 1.30.7 :
 # CVE-2026-123007 et CVE-2026-123633 (HTTP/2, actif dans docker/nginx-docker.conf).
-FROM nginx:1.31.9-alpine
+FROM nginx:1.31.10-alpine
 
 # Métadonnées OCI (s'affichent sur GHCR/Docker Hub)
 LABEL org.opencontainers.image.title="MyKTAMap"
