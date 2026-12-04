@@ -419,7 +419,7 @@
     const d = Number(distanceM), n = Number(pas), L = Number(longueurReglee);
     if (!(n >= APPRIS.pasMin)) return { ok: false, raison: "pas", obs: null };
     if (!(d >= APPRIS.distanceMinM)) return { ok: false, raison: "distance", obs: null };
-    const m = d / n, k = L > 0 ? m / L : NaN;
+    const m = d / n, k = L > 0 ? m / L : Number.NaN;
     if (!(k >= APPRIS.kMin && k <= APPRIS.kMax)) return { ok: false, raison: "atypique", obs: null };
     return { ok: true, raison: null,
              obs: { t: Number(t) || 0, plan: String(plan || ""), d: Math.round(d * 10) / 10, pas: Math.round(n),
@@ -438,7 +438,7 @@
   function medianePonderee(valeurs, poids) {
     const tri = valeurs.map(function (v, i) { return { v: v, p: poids[i] }; }).sort(function (a, b) { return a.v - b.v; });
     const total = tri.reduce(function (s, x) { return s + x.p; }, 0);
-    if (!(total > 0)) return NaN;
+    if (!(total > 0)) return Number.NaN;
     let cumul = 0;
     for (let i = 0; i < tri.length; i++) {
       cumul += tri[i].p;
@@ -480,7 +480,7 @@
     const obs = toutes.filter(function (o) { return plans.ecartes.indexOf(o.plan) < 0; });
     let sorties = 0, prec = -Infinity;
     obs.forEach(function (o) { if (o.t - prec > APPRIS.ecartSortieMs) sorties++; prec = o.t; });
-    const brut = obs.length ? _mediane(obs) : NaN;
+    const brut = obs.length ? _mediane(obs) : Number.NaN;
     let m = brut, bornee = false;
     if (Number.isFinite(m) && L > 0) {
       const min = Math.max(APPRIS.longueurMin, L * (1 - APPRIS.ecartReglageMax));
@@ -489,7 +489,7 @@
       bornee = b !== m;
       m = Math.round(b * 100) / 100;
     }
-    const k = (Number.isFinite(m) && L > 0) ? m / L : NaN;
+    const k = (Number.isFinite(m) && L > 0) ? m / L : Number.NaN;
     let raison = null;
     if (plans.ambigu) raison = "plans";
     else if (obs.length < APPRIS.obsMinProposer) raison = "peu";

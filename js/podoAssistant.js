@@ -143,7 +143,7 @@
     const e = _enr;
     if (!e || e.etat !== "fini" || !e.ech.length) return;
     const champ = document.getElementById("kta-podo-pas-reels");
-    const pasReels = champ ? parseInt(champ.value, 10) : NaN;
+    const pasReels = champ ? Number.parseInt(champ.value, 10) : Number.NaN;
     if (!Number.isFinite(pasReels) || pasReels < 0) { _toast(t("podo.diag.pasReelsManque"), "warn"); return; }
     const nom = "kta-capteurs-" + e.debut.slice(0, 16).replace(/[-:]/g, "").replace("T", "-") + "-" + e.portage +
       "-" + e.allure + ".json";
@@ -388,7 +388,7 @@
   function _calResultatPas() {
     const c = _cal, K = window.KtaPodometre, conf = window.APP_CONFIG || {};
     const champ = document.getElementById("kta-podo-cal-pas");
-    const reels = champ ? parseInt(champ.value, 10) : NaN;
+    const reels = champ ? Number.parseInt(champ.value, 10) : Number.NaN;
     if (!(reels >= K.CALIBRAGE.pasMin) || reels > K.CALIBRAGE.pasMax) {
       _toast(t("podo.cal.pasBornes", { min: K.CALIBRAGE.pasMin, max: K.CALIBRAGE.pasMax }), "warn");
       return;

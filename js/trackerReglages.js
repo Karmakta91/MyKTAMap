@@ -63,7 +63,11 @@
   function _nomCran(famille, crans, cran) {
     if (cran === null) return t("config.steps.perso");
     const c = crans.find(function (x) { return x.id === cran; });
-    return c ? t("config.steps." + famille + "." + c.id).replace(/\s*\([^)]*\)\s*$/, "") : t("config.steps.perso");
+    if (!c) return t("config.steps.perso");
+    // Libellé sans sa précision finale entre parenthèses (« Sensible (par défaut) » → « Sensible »), sans regex à
+    // retour arrière (Sonar S8786).
+    const lib = t("config.steps." + famille + "." + c.id).trim(), i = lib.lastIndexOf("(");
+    return i > 0 && lib.endsWith(")") ? lib.slice(0, i).trimEnd() : lib;
   }
 
   function resume(section) {
