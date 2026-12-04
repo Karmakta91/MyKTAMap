@@ -509,7 +509,7 @@ async function lancerApplication() {
   // Modales orphelines du plan précédent.
   ["kta-aide-modal","kta-legende-modal","kta-cfg-modal","kta-readme-modal",
    "kta-readme-choix","kta-conv-modal","kta-planner-modal","popupChangerPlan",
-   "kta-titre-fixe"
+   "kta-titre-fixe","kta-trk-regl"
   ].forEach(function(id) {
     const el = document.getElementById(id);
     if (el) el.remove();

@@ -1140,6 +1140,75 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   color: inherit !important;
 }
 
+/* ── Fenêtre « Réglages du tracker » (js/trackerReglages.js) : voile, boîte, en-tête, croix et corps = classes de la
+   modale Tracker ; sections repliables, la valeur en cours dite sur chaque titre.
+   ⚠️ contrat : même rang que la modale Tracker (pas de z-index propre). Posée en fin de document, elle passe devant la
+   vue 3D ; les toasts (100000) restent au-dessus : chaque réglage confirme par un toast. */
+.kta-trk-regl-corps { padding-top: 10px; }
+.kta-trk-regl-section {
+  margin-bottom: 8px;
+  border: 1px solid var(--kta-bordure);
+  border-radius: 12px;
+  background: var(--kta-surface);
+}
+.kta-trk-regl-titre {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font: inherit;
+  text-align: left;
+  color: var(--kta-texte);
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.kta-trk-regl-titre:focus-visible { outline: 2px solid var(--kta-focus); outline-offset: -2px; }
+.kta-trk-regl-ico { flex: 0 0 auto; display: inline-flex; color: var(--kta-interaction); }
+.kta-trk-regl-ico > .kta-ico { width: 20px; height: 20px; }
+/* Nom et valeur sur une ligne quand elle tient, la valeur dessous sinon (téléphone). */
+.kta-trk-regl-texte {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.kta-trk-regl-nom { font-size: 15px; font-weight: 700; }
+.kta-trk-regl-valeur { font-size: 13px; color: var(--kta-texte-2); overflow-wrap: anywhere; }
+.kta-trk-regl-chevron { flex: 0 0 auto; font-size: 14px; color: var(--kta-texte-3); transition: transform .18s ease; }
+.kta-trk-regl-titre[aria-expanded="false"] .kta-trk-regl-chevron { transform: rotate(-90deg); }
+.kta-trk-regl-contenu { padding: 4px 12px 12px; border-top: 1px solid var(--kta-bordure); }
+.kta-trk-regl-contenu[hidden] { display: none; }
+.kta-trk-regl-contenu .kta-cfg-grille { margin: 10px 0 0; }
+.kta-trk-regl-contenu .kta-perf-ultra-row { margin-top: 8px; }
+.kta-trk-regl-contenu .kta-kmz-pt-actions { margin-top: 10px; }
+.kta-trk-regl-portee { display: flex; justify-content: flex-end; margin-top: 8px; }
+.kta-trk-regl-intro { margin-top: 8px; }
+.kta-trk-regl-avert {
+  margin-top: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--kta-avert);
+  background: rgba(255, 180, 80, 0.1);
+  border: 1px solid rgba(255, 180, 80, 0.3);
+  border-radius: 6px;
+}
+/* Thème clair : .kta-cfg-input est sombre hors des fenêtres .kta-readme-modal-corps (leur filet le reteint). */
+body.kta-theme-light .kta-trk-regl .kta-cfg-input {
+  background: #fff;
+  color: var(--kta-light-text);
+  border: 1px solid var(--kta-light-border-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kta-trk-regl-chevron { transition: none; }
+}
+
 /* ── Fiche des raccourcis (touche ?) : chrome .kta-readme-modal-*, sections <details>, grille de touches ── */
 .kta-cheatsheet-boite { max-width: 640px; }
 .kta-cheat-section + .kta-cheat-section { border-top: 1px solid var(--kta-bordure); }

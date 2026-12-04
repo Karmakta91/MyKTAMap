@@ -457,7 +457,7 @@ Le bouton **🧭 Tracker** (ou le voyant 🧭 de la barre du bas) ouvre une **mo
 | Section | Tuiles |
 |---|---|
 | **Suivi** | ▶️ / ⏹️ Démarrer / arrêter · 📍 Mode recalage · 🎯 Ma position (recentre la carte sur toi) · 🔓 Suspendre le verrou sur tracé |
-| **Outils** | 🧭 Boussole · 🗺️ Calculer un itinéraire · 🪧 Guidage de l'itinéraire · 🔃 Plan orienté · ▶️ Survoler l'itinéraire (grisée sans itinéraire calculé) |
+| **Outils** | 🧭 Boussole · 🗺️ Calculer un itinéraire · 🪧 Guidage de l'itinéraire · 🔃 Plan orienté · ▶️ Survoler l'itinéraire (grisée sans itinéraire calculé) · ⚙️ Réglages (les réglages du tracker, plus bas) |
 | **Urgence** (fond rouge) | ⛑️ Je suis perdu · 🔆 Affichage XL · 🚑 Mode Secours — voir 🆘 En cas d'urgence sous terre |
 
 Navigation intelligente (verrou sur tracé), plan orienté, itinéraire via plusieurs plans, replay et heatmap sont des options désactivées par défaut → 🔭 Pour aller plus loin.
@@ -768,18 +768,23 @@ Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si 
 
 ### ⚙️ Réglages du tracker
 
-Dans **⚙️ Réglages → 📍 Navigation & tracker** :
+La tuile **⚙️ Réglages** du menu Tracker ouvre la fenêtre **Réglages du tracker**. On y arrive aussi par **⚙️ Réglages → 📍 Navigation & tracker → Réglages du tracker**, et depuis la vue 3D sans la quitter : la fenêtre se pose devant.
 
-- **🧭 Position initiale du tracker** (propre à ce plan) : saisis X / Y, ou utilise **🔍 Choisir via un point** (recherche par nom, identifiant ou tag) ou **📍 Cliquer sur la carte**. Pense à sauvegarder.
-- **👣 Détection des pas** — ces réglages valent pour **tous tes plans** sur cet appareil et voyagent avec ton profil :
+Ses sections se déplient d'un appui sur leur titre, et chaque titre affiche la valeur en cours (par exemple « Pas : Sensible · Normale · 0.70 m »). Pas de bouton Appliquer : tout s'enregistre dès la modification. ✕, Échap ou un appui à côté ferment la fenêtre.
+
+- **Pas** — ces réglages valent pour **tous tes plans** sur cet appareil et voyagent avec ton profil :
   - **Taille d'un pas (m)** : environ 0,7 m.
   - **Sensibilité** : cinq crans, d'**Ultra sensible** à **Pas du tout sensible** (**Sensible** par défaut). Plus elle est haute, plus un petit mouvement compte pour un pas.
   - **Allure de marche** : **Lente**, **Normale** (par défaut) ou **Rapide**. Choisis Lente si le compteur va trop vite quand tu marches doucement, Rapide si tu marches vite.
   - Un ancien réglage qui ne tombe sur aucun cran s'affiche **Personnalisé** : il reste tel quel tant que tu ne choisis pas un cran.
+- **Calibrer** *(tous tes plans)* — les deux calibrages ferment la fenêtre (et la vue 3D) : leur panneau se pose sur la carte.
   - **Calibrer la sensibilité (20 pas)** : touche Démarrer, fais 20 pas en les comptant, touche J'ai fini. L'app te dit quel cran compte juste ; tu choisis de l'appliquer ou non.
   - **Calibrer la taille du pas (deux points)** : suivi lancé, touche « Je suis ici » sur un point, marche jusqu'à un autre point à plus de 50 m, touche « Je suis ici ». L'app propose ta taille de pas d'après la distance sur le plan.
   - **Proposer d'ajuster ma longueur de pas** (coché au départ) : au fil des sorties, l'app compare la distance entre deux « Je suis ici » aux pas comptés entre les deux, puis te propose une taille de pas. Rien n'est changé sans ton accord. Ces mesures restent sur l'appareil ; **Remettre à zéro** les efface. Si un seul plan s'écarte des autres, c'est son échelle que l'app te demande de vérifier.
-  - **À l'essai** (décochés au départ) : **Nouveau comptage des pas** (moins de pas comptés à l'arrêt, une même sensibilité pour toutes les allures ; le tracker part au troisième pas d'une marche et rattrape les deux premiers), **Avancer le long de la galerie** (avec la navigation intelligente, la distance ne dépend plus de la façon de tenir le téléphone), **Adapter la longueur du pas à ma cadence**.
+- **Navigation** *(ce plan)* — **🧭 Caler la position sur les tracés** (la navigation intelligente, voir « 🔭 Pour aller plus loin ») et ses deux tolérances, des réglages experts.
+- **À l'essai** *(tous tes plans, décochés au départ)* — **Nouveau comptage des pas** (moins de pas comptés à l'arrêt, une même sensibilité pour toutes les allures ; le tracker part au troisième pas d'une marche et rattrape les deux premiers), **Avancer le long de la galerie** (avec la navigation intelligente, la distance ne dépend plus de la façon de tenir le téléphone), **Adapter la longueur du pas à ma cadence**.
+
+La **🧭 Position initiale du tracker** (propre à ce plan) reste dans **⚙️ Réglages → 📍 Navigation & tracker** : saisis X / Y, ou utilise **🔍 Choisir via un point** (recherche par nom, identifiant ou tag) ou **📍 Cliquer sur la carte**.
 
 Tout repose sur l'**échelle** du plan (⚙️ Réglages → 📐 Plan : échelle & géolocalisation, bouton 🎯 pour la calculer d'après une mesure réelle) : vérifie-la en premier.
 
@@ -1663,10 +1668,9 @@ Pas de bouton Appliquer : chaque champ s'enregistre aussitôt (un éclair vert l
   - **Échelle**, avec **🎯** pour la calibrer (voir ci-dessous) ;
   - **🧭 Calibration du Nord**, si le haut du plan n'est pas le Nord : un angle, ou **📐 Calibrer (2 clics)** (Sud puis Nord sur la carte), **↺ Reset** pour revenir à 0. La boussole, elle, montre toujours le vrai Nord ;
   - **🌐 Géoréférencement GPS** : son état s'affiche (non géoréférencé, points A et B, A, B et C, B estimé) et **🌐 Ouvrir le géoréférencement…** ouvre sa fenêtre. Pour les points A et B : **🔍 Chercher un point** ou **📍 Cliquer carte** remplit la position sur le plan, puis tu colles les coordonnées GPS au format Google Maps (`48.856600, 2.352200`). Choisis-les **éloignés** l'un de l'autre. **Estimer B** déduit B de A, de l'échelle et du Nord : une estimation, à vérifier en Vue carte. Le **📐 Point C (optionnel)**, loin de la ligne A-B, corrige un plan déformé (assemblage étiré) pour la Vue carte, les exports et le Mode Secours. **💾 Sauvegarder le calibrage** / **🗑️ Effacer**. Sous les points, la fenêtre annonce la **précision aux coins** du calage enregistré : « Projection exacte » pour tout calage fait aujourd'hui ; « Projection approchée, ± X m » pour un plan calé avant (l'ancien calcul s'écarte de 2 à 3 m sur un plan de 1 km, jusqu'à 20 m sur 6 km). Le bouton **Recaler en projection exacte** corrige ce plan : il annonce d'abord de combien le plan et ses objets vont bouger, sans toucher aux points de calage. Rien ne change tant que tu ne l'as pas confirmé, et réenregistrer le même calage ne le modifie pas. Ce géoréférencement sert à la Vue carte, aux exports KMZ, GPX, GeoJSON et GeoTIFF et à l'import GPX. Enregistré ici, il remplace celui du plan sur cet appareil, tout de suite (fond OpenStreetMap, Mode Secours) et à chaque ouverture, et **🔄 Mettre à jour le plan** l'écrit dans le nouveau plan ; un plan régénéré ailleurs avec un autre calage ne le remplace pas (**Effacer** pour revenir à celui du plan).
-- **📍 Navigation & tracker** *(📍/🌍 selon la ligne)* :
-  - **🧭 Position initiale du tracker** *(ce plan)* : X/Y, **🔍 Choisir via un point** ou **📍 Cliquer sur la carte**. Changer le départ fait repartir le suivi de là (le parcours en cours est effacé) ;
-  - **👣 Détection des pas** *(tous les plans)* : longueur du pas (0 à 1,5 m), sensibilité et allure en crans, calibrage, proposition de taille de pas, réglages à l'essai ;
-  - **🧭 Navigation intelligente** *(ce plan)* : voir « 🔭 Pour aller plus loin ».
+- **📍 Navigation & tracker** *(ce plan)* :
+  - **🧭 Position initiale du tracker** : X/Y, **🔍 Choisir via un point** ou **📍 Cliquer sur la carte**. Changer le départ fait repartir le suivi de là (le parcours en cours est effacé) ;
+  - **Réglages du tracker** : ouvre la fenêtre des réglages du tracker (pas, calibrage, navigation intelligente, réglages à l'essai), décrite dans « ⚙️ Réglages du tracker ». Elle s'ouvre aussi par la tuile **⚙️ Réglages** du menu Tracker.
 - **🎨 Affichage** — **🎨 Fond sous le plan** *(ce plan)* : noir, blanc ou gris neutre sous les parties transparentes du plan (par défaut : celui que conseille le plan, sinon selon le thème) ; l'export image le reprend ; **⚪ Afficher les ronds aux intersections** *(ce plan)* ; **🕹️ Pavé classique dans la vue 3D** *(cet appareil seulement)* : au téléphone, les boutons ▲ ▼ ◀ ▶ ↶ ↷ à la place du joystick ; **🎤 Commandes vocales (BETA)** *(tous les plans)* : un bouton 🎤 pour piloter l'app à la voix, dis « aide » pour la liste des commandes ; disponible en français uniquement : le bouton n'apparaît que si l'app est en français. Une option que ton navigateur ne gère pas reste visible, grisée, avec la raison.
 - **🚀 Performance** *(ce plan)* — le **🚀 Mode ULTRA** pour les gros plans qui font planter le téléphone (voir « 🔭 Pour aller plus loin ») ; sur un plan multi-niveau, **🏗️ Afficher tous les niveaux au lancement**.
 - **🧩 Fonctionnalités optionnelles** — les mêmes cases que dans ⚙️ Configuration (options, mode incognito). La confidentialité se règle dans ⚙️ Configuration de l'accueil.
@@ -1734,7 +1738,7 @@ Sur un très grand plan non découpé, l'app réduit l'image pour qu'elle tienne
 
 ### 🧭 Le tracker dérive trop vite
 
-Recale ta position souvent (**📍 Je suis ici**), vérifie l'échelle (🎯 ci-dessus) et la longueur du pas (**⚙️ Réglages → 📍 Navigation & tracker**).
+Recale ta position souvent (**📍 Je suis ici**), vérifie l'échelle (🎯 ci-dessus) et la longueur du pas (**🧭 Tracker → ⚙️ Réglages → Pas**).
 
 ### 🔘 Un mode reste actif
 
@@ -1841,7 +1845,7 @@ Sur iPhone, l'option est grisée (voir « Capteur refusé » ci-dessus).
 
 Le tracker estime ta position avec **tes pas et la boussole**, ce qui **dérive** avec le temps. Si ton plan contient des **tracés de galeries**, la navigation intelligente recale en continu ta position **sur la galerie la plus proche**.
 
-**Activation** : **⚙️ Réglages** → **📍 Navigation & tracker** → **🧭 Caler la position sur les tracés**. **Désactivée par défaut**, et réglée **pour chaque plan** : elle dépend de la qualité des tracés de ce plan.
+**Activation** : **🧭 Tracker** → **⚙️ Réglages** → **Navigation** → **🧭 Caler la position sur les tracés**. **Désactivée par défaut**, et réglée **pour chaque plan** : elle dépend de la qualité des tracés de ce plan.
 
 - En avançant, ta position suit la galerie ; à un **croisement**, l'app choisit la branche qui correspond à ta direction de marche.
 - Si tu sors des galeries tracées, le tracker repasse en mode classique, puis se recale dès que tu reviens près d'un tracé.

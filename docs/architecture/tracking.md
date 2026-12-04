@@ -586,7 +586,7 @@ latérale est annulée et on tourne correctement aux croisements. **Réversible*
   signature de contenu** (compte roads session + total points + compte embedded) — pas de timer ni de hook
   fragile. API : `getGraph / snap / matchPosition / invalidate / isReady / stats`.
 - **C2 — toggle `smartNav`** : `APP_CONFIG.smartNav` (défaut OFF), persistance **GLOBALE** (`app_user_prefs`,
-  comme `showRoadIntersections`). UI : ⚙️ Configuration > « 🧭 Navigation intelligente ». `tracking.js >
+  comme `showRoadIntersections`). UI : fenêtre « Réglages du tracker » › Navigation (`js/trackerReglages.js`). `tracking.js >
   avancer()` devient un **dispatcher** : le corps historique est extrait dans `_avancerRaster()` (inchangé),
   branche ON → `_avancerSurGraphe()`.
 - **C3 — map-matching greedy** : `RoadGraph.matchPosition(rawX, rawY, prevSegIdx, headingDeg)`. Stickiness
@@ -688,11 +688,11 @@ Helpers module-scope (avant `initInterface`) + 2 sous-actions dans le flyout �
 
 `setTrackingTimeline` (restore SessionPersist + import session) : après `_rebuildTrailFromTimeline()` (qui replace déjà `position` + le marqueur sur le dernier point), on **recentre la vue** `map.setView(convertCoord(position), zoom)` **si la timeline est non vide**. Sans ça, la vue restait sur `initPosition` (fixée par `initTracking` l.62) alors que le marqueur était ailleurs → incohérence signalée terrain. **Fallback** : timeline vide → pas de recentrage (vue = initPosition). Scopé à `setTrackingTimeline` → le call `_rebuildTrailFromTimeline` de la décimation RAM (mid-session) n'est PAS impacté.
 
-#### 77.3 Tolérances réglables + garde-fous (Lot C — `roadGraph.js`, `config.js`, `interfaceConfig.js`)
+#### 77.3 Tolérances réglables + garde-fous (Lot C — `roadGraph.js`, `config.js`, `trackerReglages.js`)
 
 - **Réglables à chaud** : `APP_CONFIG.smartNavRadiusM` (tolérance latérale, m, défaut 6 — lu par `_matchRadiusPx`) + `APP_CONFIG.smartNavHeadingWeight` (poids du cap aux croisements, px/°, défaut 0.7 — nouveau helper `_headingWeight()` remplace la constante `W_HEADING_PX_PER_DEG` à l'usage ; 0 = cap ignoré, « passe » les jonctions même mal orienté). Défauts dans `DEFAULT_CONFIG`, mais **persistés PAR PLAN** depuis la v1.85.3 (`setPlanSmartNav` → `myktamap_plan_prefs_<planId>` ; la valeur globale `app_user_prefs` ne sert plus que de repli de migration), pas de reload requis. UI : groupe « 📍 Navigation & tracker » → « 🧭 Navigation intelligente » de ⚙️ Réglages, appliqué à la saisie depuis la v1.92.0.
 - **Clamps** (`_cfgValider`, à la saisie — plus de bouton Appliquer depuis v1.92.0) : `stepLength` ∈ [0 ; 1.5] m · `stepThreshold` ∈ [10 ; 30] (magnitude `√(x²+y²+z²)` avec gravité ≈ 9.8 : sous ~10 = détection permanente, > ~30 = jamais déclenché) · `stepCooldown` ∈ [300 ; 3000] ms. Bornes `min/max` sur les inputs + clamp défensif à l'apply (`Number.isFinite` → fallback valeur courante).
-- **Avertissements** ⚙️ Réglages → Navigation & Tracker : prérequis **échelle m/px** (bleu, en tête du groupe — position de départ, détection de pas et nav intelligente en dépendent) + « réglages experts » (ambre) sur Détection des pas et Verrou sur tracé.
+- **Avertissements** de la fenêtre « Réglages du tracker » : « réglages experts » (ambre) en tête des sections Pas et Navigation.
 
 #### 77.4 Confidentialité
 
@@ -910,6 +910,33 @@ Le test est structurel, pas heuristique : on regarde si l'entrée qui **précèd
 
 ---
 
+## ⚙️ Réglages du tracker (`js/trackerReglages.js`)
+
+Une fenêtre, seule interface de ces réglages : `window.KtaTrackerReglages.ouvrir([section])`. Deux entrées : la
+tuile « Réglages » du menu Tracker (`interface.js`, section Outils, sans `carte: true` : depuis la vue 3D la fenêtre
+se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglages › Navigation & tracker
+(`interfaceConfig.js`, qui se ferme). Forme et rang : `ui.md` § Réglages du tracker.
+
+| Section | Champs | Écrit par | Portée |
+|---|---|---|---|
+| Pas | taille du pas, sensibilité, allure (crans) | `setGlobalPodometre` (les trois ensemble) | tous les plans |
+| Calibrer | « marche 20 pas », « d'un point à un autre », proposition de taille de pas et son état | `KtaPodoAssistant`, `setGlobalPodoOption("podoApprendre")` | tous les plans |
+| Navigation | navigation intelligente, tolérance latérale, poids du cap | `setPlanSmartNav` | ce plan |
+| À l'essai | nouveau comptage, avance le long de la galerie, longueur selon la cadence | `setGlobalPodoOption` | tous les plans |
+| Diagnostic (mode debug) | panneau « Diagnostic des pas » | `KtaPodoAssistant.ouvrirDiagnostic` | — |
+
+- Aucun stockage propre : les clés et les écrivains sont ceux du tableau, chaque champ s'enregistre à la
+  modification. Bornes : `interfaceConfig.js > _CFG_BORNES`, par `window._ktaCfgValider` (hors bornes : champ rouge,
+  rien d'écrit).
+- Le titre de chaque section dit sa valeur (`KtaTrackerReglages.resume(section)`), relue après chaque geste dans la
+  fenêtre : crans nommés et taille du pas, proposition en attente, navigation calée ou non et sa tolérance, nombre de
+  réglages à l'essai allumés.
+- Un réglage du comptage changé à la main efface les trajets mesurés (`KtaPodoAssistant.appris.raz`).
+- 🩸 Calibrage et diagnostic posent leur panneau sur la carte : la fenêtre se ferme, et la vue 3D avec elle.
+- La position de départ (`startX` / `startY`, propre au plan), l'échelle et le Nord restent dans ⚙️ Réglages.
+- Garde-fous : `check-reglages-immediats.js` (câblage de chaque champ, un seul endroit), `check-podometre-global.js`
+  (portées), `check-prefs-survival.js`. Checkup : `scripts/smoke/checkup-tracker-reglages.js`.
+
 ## 👣 Détection des pas
 
 Chaîne : `devicemotion` → `tracking.js > initMotion` → un détecteur de `js/ktaPodometre.js` (calcul pur, chargé
@@ -963,7 +990,7 @@ reconstruction d'`APP_CONFIG`).
 ⚠️ contrat : tout ce qui change le comportement du tracker est **éteint à l'usine** ; un appareil qui ne touche à
 rien compte exactement comme avant (le banc compare le comptage à seuil fixe, pas pour pas, à la boucle d'origine).
 
-**Crans.** L'écran ⚙️ Réglages › Navigation & tracker › Détection des pas ne montre plus de chiffre pour la
+**Crans.** La fenêtre « Réglages du tracker » › Pas ne montre pas de chiffre pour la
 sensibilité et l'allure : deux listes (`KtaPodometre.CRANS_SENSIBILITE`, `CRANS_ALLURE`). La valeur enregistrée
 reste celle du comptage à seuil fixe ; le comptage par pics en déduit son plancher et sa fenêtre d'intervalles
 (`KtaPodometre.reglagesPics`, ligne brisée passant par les crans). Un seul réglage sert donc les deux comptages.
@@ -1069,7 +1096,7 @@ pas d'observation).
 
 ### Diagnostic et enregistreur de capteurs
 
-⚙️ Réglages › Détection des pas › « Diagnostic des pas » (mode debug seulement) ouvre un panneau : comptage en
+« Réglages du tracker » › Diagnostic › « Diagnostic des pas » (mode debug seulement) ouvre un panneau : comptage en
 service, fréquence mesurée du capteur, cadence, seuil, repos, pas comptés, candidats, écartés par motif
 (`détecteur.etat()`, lu par `window.ktaPodoEtat()`).
 

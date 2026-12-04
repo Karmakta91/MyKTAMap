@@ -2,7 +2,7 @@
 /* eslint-disable no-console */
 // =====================================================================
 // checkup-podometre.js — checkup (pas un hook) du comptage des pas dans l'app réelle (js/ktaPodometre.js,
-// js/tracking.js > initMotion, js/podoAssistant.js, ⚙️ Réglages › Détection des pas)
+// js/tracking.js > initMotion, js/podoAssistant.js, fenêtre « Réglages du tracker » : js/trackerReglages.js)
 // =====================================================================
 // Sur le plan listé par `data/index.json` (le relevé fictif s'il y est), structures et tracés vidés en mémoire.
 // Les capteurs sont SIMULÉS : les signaux fabriqués de scripts/check-podometre.js sont rejoués en événements
@@ -220,26 +220,26 @@ async function sectionDiagnostic(page) {
   console.log("§ Diagnostic des pas et enregistreur de capteurs");
   // Bouton des Réglages : absent hors mode debug.
   const sans = await page.evaluate(async function () {
-    window.afficherConfig();
+    window.KtaTrackerReglages.ouvrir();
     await window.__pd.pause(300);
     const vu = !!document.getElementById("cfg_podo_diag");
-    const x = document.querySelector("#kta-cfg-modal .kta-panneau-close"); if (x) x.click();
+    window.KtaTrackerReglages.fermer();
     await window.__pd.pause(200);
-    return { vu: vu, modale: !!document.getElementById("kta-cfg-modal") };
+    return { vu: vu, modale: !!document.getElementById("kta-trk-regl") };
   });
   verifier(sans.vu === false, "hors mode debug : pas de bouton « Diagnostic des pas » dans les Réglages", sans);
-  if (sans.modale) await page.evaluate(function () { const m = document.getElementById("kta-cfg-modal"); if (m) m.remove(); });
+  if (sans.modale) await page.evaluate(function () { window.KtaTrackerReglages.fermer(); });
 
   const avec = await page.evaluate(async function () {
     window.APP_CONFIG.debugMode = true;
-    window.afficherConfig();
+    window.KtaTrackerReglages.ouvrir();
     await window.__pd.pause(300);
     const b = document.getElementById("cfg_podo_diag");
     if (!b) return { vu: false };
     b.click();
     await window.__pd.pause(300);
     const p = document.getElementById("kta-podo-diag");
-    return { vu: true, panneau: !!p, modale: !!document.getElementById("kta-cfg-modal"),
+    return { vu: true, panneau: !!p, modale: !!document.getElementById("kta-trk-regl"),
       texte: p ? p.querySelector("#kta-podo-valeurs").textContent : "",
       boutons: p ? Array.prototype.map.call(p.querySelectorAll("[data-podo]"), function (x) { return x.getAttribute("data-podo"); }) : [] };
   });
@@ -328,12 +328,12 @@ async function sectionDiagnostic(page) {
   verifier(ferme.jete === null && !ferme.panneau, "Jeter vide l'enregistrement, Fermer retire le panneau", ferme);
 }
 
-// Ouvre les Réglages, lit la section « Détection des pas », applique `gestes` ({ id: valeur } pour un select,
+// Ouvre les Réglages du tracker, lit ses champs, applique `gestes` ({ id: valeur } pour un select,
 // { id: true|false } pour une case), referme.
 async function reglages(page, gestes) {
   return page.evaluate(async function (gestes) {
     const S = window.__pd;
-    window.afficherConfig();
+    window.KtaTrackerReglages.ouvrir();
     await S.pause(300);
     const lire = function () {
       const sel = function (id) {
@@ -357,9 +357,9 @@ async function reglages(page, gestes) {
     });
     await S.pause(150);
     const apres = lire();
-    const x = document.querySelector("#kta-cfg-modal .kta-panneau-close"); if (x) x.click();
+    window.KtaTrackerReglages.fermer();
     await S.pause(200);
-    const m = document.getElementById("kta-cfg-modal"); if (m) m.remove();
+    window.KtaTrackerReglages.fermer();
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { prefs = {}; }
     const C = window.APP_CONFIG;
@@ -600,12 +600,12 @@ async function sectionCalibrage(nav) {
         prefs: localStorage.getItem("app_user_prefs") || "" };
     };
     const clic = function (quoi) { document.querySelector('#kta-podo-calib [data-podo-cal="' + quoi + '"]').click(); };
-    window.afficherConfig();
+    window.KtaTrackerReglages.ouvrir();
     await S.pause(300);
     const boutons = !!document.getElementById("cfg_podo_calib_pas") && !!document.getElementById("cfg_podo_calib_longueur");
     document.getElementById("cfg_podo_calib_pas").click();
     await S.pause(300);
-    const ouvert = { panneau: !!document.getElementById("kta-podo-calib"), modale: !!document.getElementById("kta-cfg-modal"),
+    const ouvert = { panneau: !!document.getElementById("kta-podo-calib"), modale: !!document.getElementById("kta-trk-regl"),
       etape: A.calibrage().etape, texte: document.getElementById("kta-podo-calib").textContent };
     const avant = etat();
     clic("demarrer");
@@ -676,7 +676,7 @@ async function sectionCalibrage(nav) {
     const lire = function () { const c = A.calibrage(); return c ? { etape: c.etape, note: c.note, mesure: c.mesure } : null; };
     const attendreFin = async function () { for (let i = 0; i < 40 && A.calibrage() && A.calibrage().etape === "calcul"; i++) await S.pause(50); };
     const out = {};
-    window.afficherConfig(); await S.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await S.pause(300);
     document.getElementById("cfg_podo_calib_longueur").click(); await S.pause(300);
     out.ouvert = lire();
     out.consigne = document.getElementById("kta-podo-calib").textContent;
@@ -797,10 +797,10 @@ async function sectionAppris(nav) {
 
   const r0 = await reglages(page, {});
   const etat0 = await page.evaluate(async function () {
-    window.afficherConfig(); await window.__pd.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await window.__pd.pause(300);
     const e = document.getElementById("cfg_podo_appris_etat");
     const out = { etat: e ? e.textContent : null, boutons: document.querySelectorAll("#cfg_podo_appris [data-podo-appris]").length };
-    const m = document.getElementById("kta-cfg-modal"); if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); }
+    window.KtaTrackerReglages.fermer();
     await window.__pd.pause(200);
     return out;
   });
@@ -849,14 +849,14 @@ async function sectionAppris(nav) {
         boutons: Array.prototype.map.call(z.querySelectorAll("[data-podo-appris]"), function (b) { return b.getAttribute("data-podo-appris"); }) };
     };
     const clic = function (quoi) { document.querySelector('#cfg_podo_appris [data-podo-appris="' + quoi + '"]').click(); };
-    window.afficherConfig(); await S.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await S.pause(300);
     out.ligne = lire();
     clic("refuser"); out.refuse = lire(); out.refus = A.lire().refus; out.longueurRefus = window.APP_CONFIG.stepLength;
-    const m = document.getElementById("kta-cfg-modal"); m.querySelector(".kta-panneau-close").click(); await S.pause(200);
+    window.KtaTrackerReglages.fermer(); await S.pause(200);
     const avant = A.toasts().length;
     await A.trajet();
     out.toastsApresRefus = A.toasts().slice(avant);
-    window.afficherConfig(); await S.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await S.pause(300);
     out.rouvert = lire();
     clic("mesures"); await S.pause(300);
     const fen = document.querySelectorAll(".kta-readme-modal-overlay");
@@ -868,7 +868,7 @@ async function sectionAppris(nav) {
     clic("appliquer-refusee");
     out.applique = { longueur: window.APP_CONFIG.stepLength, prefs: JSON.parse(localStorage.getItem("app_user_prefs") || "{}").stepLength,
       champ: document.getElementById("cfg_stepLength").value, ligne: lire(), refus: A.lire().refus, n: A.lire().obs.length };
-    document.getElementById("kta-cfg-modal").querySelector(".kta-panneau-close").click(); await S.pause(200);
+    window.KtaTrackerReglages.fermer(); await S.pause(200);
     return out;
   });
   verifier(t3.ligne.etat.indexOf("0,74") >= 0 && t3.ligne.boutons.join() === "appliquer,refuser,mesures,raz",
@@ -886,14 +886,14 @@ async function sectionAppris(nav) {
   // 4. Remise à zéro, réglage changé à la main, case décochée.
   const t4 = await page.evaluate(async function () {
     const S = window.__pd, A = S.a, out = {};
-    const fermer = async function () { document.getElementById("kta-cfg-modal").querySelector(".kta-panneau-close").click(); await S.pause(200); };
+    const fermer = async function () { window.KtaTrackerReglages.fermer(); await S.pause(200); };
     const obs = A.lire().obs;
-    window.afficherConfig(); await S.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await S.pause(300);
     document.querySelector('#cfg_podo_appris [data-podo-appris="raz"]').click();
     out.raz = { stock: localStorage.getItem(A.CLE), etat: document.getElementById("cfg_podo_appris_etat").textContent };
     await fermer();
     A.semer(obs);
-    window.afficherConfig(); await S.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await S.pause(300);
     const champ = document.getElementById("cfg_stepLength"); champ.value = "0.7"; champ.dispatchEvent(new Event("change", { bubbles: true }));
     out.main = { stock: localStorage.getItem(A.CLE), longueur: window.APP_CONFIG.stepLength };
     A.semer(obs);
@@ -951,12 +951,12 @@ async function sectionAppris(nav) {
     await A.trajet();
     const est = window.KtaPodoAssistant.appris.etat().est;
     const toasts = A.toasts().slice(avant);
-    window.afficherConfig(); await S.pause(300);
+    window.KtaTrackerReglages.ouvrir(); await S.pause(300);
     const z = document.getElementById("cfg_podo_appris");
     const out = { est: est, toasts: toasts, etat: z.querySelector("#cfg_podo_appris_etat").textContent,
       boutons: Array.prototype.map.call(z.querySelectorAll("[data-podo-appris]"), function (b) { return b.getAttribute("data-podo-appris"); }),
       longueur: window.APP_CONFIG.stepLength };
-    document.getElementById("kta-cfg-modal").querySelector(".kta-panneau-close").click(); await S.pause(200);
+    window.KtaTrackerReglages.fermer(); await S.pause(200);
     window.stopTracking();
     return out;
   });

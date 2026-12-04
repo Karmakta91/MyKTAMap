@@ -1226,6 +1226,10 @@
   <!-- interfaceConfig.js : modale Réglages (Perf ULTRA, multi-niveau, géoréf) et contrôles M-LVL. -->
   <script src="js/interfaceConfig.js" defer></script>
 
+  <!-- trackerReglages.js : fenêtre « Réglages du tracker » (tuile du menu Tracker, ligne de ⚙️ Réglages) ;
+       APRÈS interfaceConfig.js (bornes des champs : window._ktaCfgValider). -->
+  <script src="js/trackerReglages.js" defer></script>
+
   <!-- ⚠️ filterPanel.js (remplace L.control.layers) : APRÈS interface.js (appliquerFiltreNiveau /
        appliquerFiltreRuntime) et sessionPersist.js (payload.runtimeFilters au restore). -->
   <script src="js/filterPanel.js" defer></script>
