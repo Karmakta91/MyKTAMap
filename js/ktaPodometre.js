@@ -410,7 +410,7 @@
   function empreintePlan(id) {
     const s = String(id === undefined || id === null ? "" : id);
     let h = 0x811c9dc5;
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193); }
     return ("0000000" + (h >>> 0).toString(16)).slice(-8);
   }
 
