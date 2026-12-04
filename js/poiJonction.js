@@ -193,10 +193,11 @@
            '</div>';
   }
 
-  // `ctx` = { x, y, point|null, tag(): string, level(): entier } → { lire() : { applicable, niveaux, accroches } }.
+  // `ctx` = { x, y, point|null, tag(): string, level(): entier } → { lire() : { applicable, niveaux, accroches }, rafraichir() }.
+  // ⚠️ Sans bloc (plan à un seul niveau) : mêmes méthodes, sans effet — l'éditeur appelle rafraichir() sans test.
   function brancherFormulaire(modal, ctx) {
     const bloc = modal.querySelector("#kta-poi-jonction");
-    if (!bloc) return { lire: function () { return { applicable: false }; } };
+    if (!bloc) return { lire: function () { return { applicable: false }; }, rafraichir: function () { /* rien à rafraîchir */ } };
     const zoneNiv = bloc.querySelector("#kta-poi-jonction-niveaux");
     const zoneRac = bloc.querySelector("#kta-poi-jonction-raccords");
     const zoneRay = bloc.querySelector("#kta-poi-jonction-rayon");
