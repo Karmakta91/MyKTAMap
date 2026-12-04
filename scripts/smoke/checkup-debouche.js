@@ -24,7 +24,9 @@
 //    du dessous (rendu galerie), fond borgne à la part réglée, d'où l'on ressort ; en mixte, tout le contour perce
 //    (aucune dalle sous le plafond du dessus) ; pilier du dessus dans le trou, à cheval sur son bord ou centré
 //    dehors : roche jusqu'au sol du dessous, il arrête le pas en bas ; pilier du dessous sous le trou : monte au
-//    plafond du dessus. Niveau du dessous relevé en structures seules (session, puis calque du plan), sans aucun
+//    plafond du dessus ; pilier à bras, front et mur en ligne du dessus (session, puis calque du plan) : pleins
+//    jusqu'au sol du dessous, une ligne sur sa seule partie au-dessus du trou. Niveau du dessous relevé en
+//    structures seules (session, puis calque du plan), sans aucun
 //    tracé : fiche « Rejoint », pas de C13 borgne, le trou perce dans les trois rendus, piliers pleins.
 //    Remonter : au fond d'un trou sans pente, près d'un bord, la boîte 🪜 propose de remonter ; le toucher pose
 //    sur le sol du niveau du dessus, hors du contour et hors des piliers ; loin du bord, rien.
@@ -1171,7 +1173,96 @@ function poserAides(page) {
       }
     }
 
-    // ── D ter. Remonter d'un trou sans pente : invite au bord (boîte 🪜), sans tracé ni POI ──
+    // ── D ter. Trou large au-dessus de piliers à bras, d'un front et d'un mur en ligne du niveau 0 (en session,
+    // puis embarqués dans un calque du plan, comme un plan livré en ZIP) : vus du −1, aucun ne reste suspendu sous
+    // le plafond du niveau 0 ; une ligne ne descend que sur sa partie au-dessus du trou. ──
+    const lignesHaut = function () {
+      const D = window.__db;
+      return [{ uid: "st_db_bras", type: "pilier-bras", level: 0, points: D.carre(-3, -4, 0.5) },
+        { uid: "st_db_brasx", type: "pilier-bras", level: 0, points: D.carre(-12, -4, 0.5) },
+        { uid: "st_db_front", type: "front-1", level: 0, points: [D.P(-12, 3), D.P(0, 3), D.P(14, 3)] },
+        { uid: "st_db_murl", type: "mur-ligne", level: 0, points: [D.P(4, -9), D.P(4, -2)] }];
+    };
+    for (const source of ["session", "calque"]) {
+      if (source === "calque") {
+        calque = { points: [], structures: await page.evaluate(lignesHaut) };
+        await page.evaluate(async function () {
+          const D = window.__db;
+          if (window.KtaVue3D.etat().ouvert !== false) await window.KtaVue3D.fermer();
+          window.getAllEmbeddedStructures = window.__dbStructuresCalque;
+          window.__dbCalque = L.layerGroup().addTo(window.map);
+          window.ajouterPointsDepuisJSON("/__checkup/calque-debouche.json", window.__dbCalque);
+          for (let i = 0; i < 40 && window.getAllEmbeddedStructures().length < 4; i++) await D.pause(100);
+        });
+      }
+      for (const rendu of ["structures", "mixte"]) {
+        const l1 = await page.evaluate(async function (a) {
+          const D = window.__db, K = window.KtaVue3D, o = {};
+          if (K.etat().ouvert !== false) await K.fermer();
+          D.semer({ debouche: true, rampes: undefined, points: D.rect(-6, -6, 8, 6) }, {
+            dessous: [{ uid: "rd_db_etroit", type: "principal", level: -1, points: [D.P(1, -20), D.P(1, 20)] }],
+            structures: a.source === "session" ? a.haut : [] });
+          o.embarquees = window.getAllEmbeddedStructures().length;
+          // Vu du niveau 0 : le pilier à bras et le front descendent sous son sol jusqu'au sol du −1.
+          await D.ouvrir3d(a.rendu, -9, 0, 90);
+          o.hautBras = [-1, -3, -4.8].map(function (y) { return D.rayon(-5, -4, y, [1, 0, 0]); });
+          o.hautFront = [-1, -3, -4.8].map(function (y) { return D.rayon(2, 1, y, [0, 0, 1]); });
+          await D.ouvrir3d(a.rendu, 5, 0, 90, -1);
+          const e = K.etat();
+          o.plongeants = e.debouches.plongeants; o.piliers = e.debouches.piliers;
+          // Vu du −1, du sol au plafond du niveau 0 (10 m) : pilier à bras (face à x = −3,5), front (z = 3) et mur
+          // en ligne (x = 4, visé de x = 2,5 : hors du tube du −1 en mixte) dans le trou, dessinés par le −1.
+          const hs = [0.5, 1.5, 4, 8, 9.8];
+          o.bras = hs.map(function (y) { return D.rayon(-5, -4, y, [1, 0, 0]); });
+          o.front = hs.map(function (y) { return D.rayon(2, 1, y, [0, 0, 1]); });
+          o.mur = hs.map(function (y) { return D.rayon(2.5, -4, y, [1, 0, 0]); });
+          // Hors du contour : rien au −1 (ni pilier à bras, ni front) ; le front y reste au niveau 0, une seule fois.
+          o.horsBras = [0.5, 1.5].map(function (y) { return D.rayon(-14, -4, y, [1, 0, 0]); });
+          o.horsFront = [0.5, 1.5].map(function (y) { return D.rayon(11, 1, y, [0, 0, 1]); });
+          o.horsFrontHaut = D.rayon(11, 1, 7, [0, 0, 1]);
+          // Collision au −1 : le front arrête le pas dans le trou, pas hors du contour.
+          K.placer(D.P(5, 0).x, D.P(5, 0).y, 180);
+          await D.pause(100);
+          o.bute = await D.marcher(0.25, 24);
+          o.buteA = D.lire();
+          K.placer(D.P(11, 0).x, D.P(11, 0).y, 180);
+          await D.pause(100);
+          o.passe = await D.marcher(0.25, 24);
+          o.passeA = D.lire();
+          K.placer(D.P(5, -1).x, D.P(5, -1).y, 250);
+          await D.pause(900);
+          return o;
+        }, { rendu: rendu, source: source, haut: await page.evaluate(lignesHaut) });
+        const t = "trou large au-dessus de lignes et de piliers à bras, " + source + ", " + rendu + " : ";
+        const pres = function (l, d0, d1) { return l.every(function (r) { return r && r.dist > d0 && r.dist < d1; }); };
+        verifier(pres(l1.bras, 1.3, 1.6) && l1.bras.every(function (r) { return r.voisin === null; }) &&
+          pres(l1.hautBras, 1.3, 1.6),
+          t + "pilier à bras du niveau 0 dans le trou : plein du sol du −1 au plafond du niveau 0, dessiné par le " +
+          "−1 (jamais suspendu)", [l1.bras, l1.hautBras, l1.plongeants, l1.piliers]);
+        verifier(pres(l1.front, 1.4, 2.05) && pres(l1.mur, 0.9, 1.55) && pres(l1.hautFront, 1.4, 2.05) &&
+          l1.front.concat(l1.mur).every(function (r) { return r.voisin === null; }),
+          t + "front et mur en ligne du niveau 0 : leur partie au-dessus du trou descend jusqu'au sol du −1",
+          [l1.front, l1.mur, l1.hautFront]);
+        verifier(l1.horsBras.concat(l1.horsFront).every(function (r) { return !r || r.dist > 5; }) &&
+          l1.horsFrontHaut && l1.horsFrontHaut.dist > 1.4 && l1.horsFrontHaut.dist < 2.05 &&
+          l1.horsFrontHaut.voisin === 0,
+          t + "hors du contour : ni pilier à bras ni front au −1 ; le front reste au niveau 0",
+          [l1.horsBras, l1.horsFront, l1.horsFrontHaut]);
+        verifier(l1.bute.refus > 0 && l1.buteA.z < 3 && l1.buteA.z > 1.5 && l1.passe.refus === 0 && l1.passeA.z > 5,
+          t + "au −1, le front arrête le pas dans le trou, pas hors du contour",
+          [l1.bute, l1.buteA, l1.passe, l1.passeA]);
+        if (rendu === "structures" && source === "calque") await capture(page, "l1-lignes-vu-du-dessous");
+      }
+      if (source === "calque") {
+        await page.evaluate(function () {
+          window.map.removeLayer(window.__dbCalque);
+          window._ktaDataStructurePolygons = [];
+          window.getAllEmbeddedStructures = function () { return []; };
+        });
+      }
+    }
+
+    // ── D quater. Remonter d'un trou sans pente : invite au bord (boîte 🪜), sans tracé ni POI ──
     for (const rendu of ["structures", "mixte", "galerie"]) {
       const r0 = await page.evaluate(async function (rendu) {
         const D = window.__db, K = window.KtaVue3D, o = {};
@@ -1226,7 +1317,7 @@ function poserAides(page) {
         t + "libre de marcher au niveau 0 (2 m sans refus)", [r0.marche, r0.fin]);
     }
 
-    // ── D quater. POI de passage posé dans le contour : la zone est son raccord ──
+    // ── D quinquies. POI de passage posé dans le contour : la zone est son raccord ──
     const q0 = await page.evaluate(async function () {
       const D = window.__db, M = window.KtaMasseSol, J = window.KtaPoiJonction, K = window.KtaVue3D, o = {};
       if (K.etat().ouvert !== false) await K.fermer();
