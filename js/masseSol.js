@@ -576,8 +576,8 @@
     return window.I18n.t(bas ? "ui.sol.abaisse" : "ui.sol.releve");
   }
 
-  window.KtaMasseSol = { PENTE: PENTE, titre: titre, PAS: PAS, sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
-    masseCarte: masseCarte, atteinteZone: atteinteZone, rampesValides: rampesValides,
+  window.KtaMasseSol = { PENTE: PENTE, PAS: PAS, sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
+    masseCarte: masseCarte, atteinteZone: atteinteZone, rampesValides: rampesValides, titre: titre,
     suivreBords: suivreBords, rampes: rampes,
     chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,
     estRaccord: estRaccord, deboucheDuTrace: deboucheDuTrace, proposerRaccord: proposerRaccord,

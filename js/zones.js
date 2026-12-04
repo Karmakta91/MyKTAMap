@@ -9,8 +9,8 @@
 // Expose : window.initZones, toggleZoneMode, getZones/setZones, getCurrentZone(Index), …
 // 🩸 La zone INACCESSIBLE bloque le pathfinder (segment qui traverse le polygone retiré du graphe) ; ses
 //   hachures sont un CanvasPattern (styleResolver.js) sur le canvas commun : elle passe sous les structures.
-// ⚠️ Masse au sol (`masse-sol`, sol relevé / abaissé ; liseré grené du bord : ktaLisereZone) : `comble` = part de la hauteur de galerie comblée (−1 à 1, absent =
-//   ½ ; styleResolver.js > ktaCombleZone) ; ses grains suivent cette part (ktaResolveStyle(…, { comble })). `rampes`
+// ⚠️ Masse au sol (`masse-sol`, sol relevé / abaissé ; liseré grené du bord : ktaLisereZone) : `comble` = part de la
+//   hauteur de galerie comblée (−1 à 1, absent = ½ ; styleResolver.js > ktaCombleZone) ; ses grains suivent cette part (ktaResolveStyle(…, { comble })). `rampes`
 //   = [{ bord }] : chevrons de pente pointés vers le haut, à la couleur du contour (ktaChevronsRampes, masseSol.js >
 //   chevrons) ; « Placer une pente » (ktaArmerRampe) : bandeau `.kta-iti-floater`, un toucher sur le bord bas.
 // ⚠️ Empilement : eau < masse au sol < remblais < effondrement < inaccessible < structures (structures.js >

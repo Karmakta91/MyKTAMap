@@ -666,8 +666,9 @@
   }
 
   // ── Part comblée d'une masse au sol (fiche : sens ⬆ / ⬇, crans ¼ ½ ¾ ou « Autre ») ──────────
-  // `valeur` = part de la hauteur de galerie, signée (négative = sol abaissé) ; une valeur ≥ 1 est refusée ici : la fiche propose d'abord de
-  // passer en Comblé (convertir vers `remblais`). Une valeur pour tous les niveaux d'une zone multi-niveau.
+  // `valeur` = part de la hauteur de galerie, signée (négative = sol abaissé) ; une valeur ≥ 1 est refusée ici : la
+  // fiche propose d'abord de passer en Comblé (convertir vers `remblais`). Une valeur pour tous les niveaux d'une
+  // zone multi-niveau.
   // 🩸 Même objet muté en place (uid gardé, touch pour la synchro), comme changerNiveauxZone ; rien à invalider côté
   // itinéraire : pathfinder.js refait son graphe (et le coût des masses) à chaque calcul.
   // `debouche` === false (fiche : cran touché sur un sol qui débouchait) : le champ `debouche` est retiré dans le même

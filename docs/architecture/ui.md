@@ -2928,6 +2928,9 @@ Supprimer restent dessous.
   par geste, et la fiche reste ouverte (popup fermée avant le setteur qui re-rend la famille, puis
   `ktaRouvrirFicheZone`). Ni bouton « Appliquer », ni case. Setteurs : `KtaConvertir.changerComble(obj, part, false)`
   (le `false` referme un débouché dans la même entrée), `changerDebouche(obj, true)`, `changerNature`.
+- Fiche hébergée par la **vue 3D** (`horsCarte`, `vue3d.js > _ouvrirFicheObjet`) : il n'y a pas de couche à
+  retrouver ; elle n'est pas fermée, son hôte la réécrit sur place (`emettre("popupopen")` : contenu et écouteurs
+  neufs) et rien ne s'ouvre sur la carte cachée dessous (`utils.js > _garderOuverte`).
 - Refus dits DANS la fiche, qui reste ouverte : part illisible, nulle ou sous −1 ; plan en lecture seule. Une part
   ≥ 1 propose de passer en Comblé.
 - Lecture seule (zone d'un calque, plan en lecture) : la part, la sorte, l'état du débouché et le nombre de pentes,

@@ -19081,7 +19081,9 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
    crans (fraction en gros, mètres dessous), saisie libre, lignes repliées. Les boutons radio restent dans la page
    (clavier, lecteurs d'écran), cachés à l'œil : leur libellé porte l'état coché et l'anneau de focus. */
 .kta-note-popup-comble { margin-top: 6px; font-size: 12px; color: var(--kta-texte-2); }
-.kta-note-popup-comble.kta-sol { margin: 6px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--kta-bordure); }
+.kta-note-popup-comble.kta-sol {
+  margin: 6px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--kta-bordure);
+}
 .kta-note-popup-comble-titre { color: var(--kta-texte-2); }
 .kta-sol .kta-note-popup-comble-titre { display: block; margin-top: 8px; font-weight: 700; }
 .kta-sol-sens { display: flex; border: 1px solid var(--kta-interaction); border-radius: 8px; overflow: hidden; }
@@ -19112,11 +19114,13 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   pointer-events: none;
 }
 .kta-sol-sens-option input:focus-visible + span,
-.kta-note-popup-comble-cran input:focus-visible + .kta-sol-cran { outline: 2px solid var(--kta-focus); outline-offset: -2px; }
+.kta-note-popup-comble-cran input:focus-visible + .kta-sol-cran {
+  outline: 2px solid var(--kta-focus); outline-offset: -2px;
+}
 .kta-sol-autre { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .kta-sol-autre[hidden] { display: none; }
 .kta-note-popup .kta-note-popup-comble-autre {
-  /* 🩸 .leaflet-popup-content input impose width: 100 % !important : la saisie libre garde sa largeur de quelques chiffres. */
+  /* 🩸 .leaflet-popup-content input impose width: 100 % !important : la saisie libre garde quelques chiffres de large. */
   width: 6em !important; flex: 0 0 auto; margin-top: 0 !important; padding: 2px 6px !important; min-height: 32px;
 }
 /* ± collé au champ « Autre » (le clavier décimal d'un téléphone n'a pas de « − ») et ✓ qui valide la saisie. */

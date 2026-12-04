@@ -986,7 +986,8 @@ const _plisFicheSol = { uid: null, raccord: false, pentes: false };
 
 // Fiche d'une zone rouverte après un setteur qui re-rend sa famille (la couche d'avant est détruite) : la nouvelle
 // couche est retrouvée par l'uid de l'objet (ktaExtensions.js > marquerCouche, `_ktaUid`), au même endroit. Sert aux
-// gestes de la fiche d'un sol relevé / abaissé (sens, cran, sorte), qui la laissent ouverte. Rien si la couche n'est plus là (zone masquée, autre niveau).
+// gestes de la fiche d'un sol relevé / abaissé (sens, cran, sorte), qui la laissent ouverte. Rien si la couche n'est
+// plus là (zone masquée, autre niveau).
 window.ktaRouvrirFicheZone = function(obj, ll) {
   const uid = obj && obj.uid, carte = window.map;
   if (typeof uid !== "string" || !uid || !carte || typeof carte.eachLayer !== "function") return false;
@@ -1700,6 +1701,15 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
       // de plus d'une hauteur de niveau), plan en lecture seule : refus dit DANS la fiche, qui reste ouverte ;
       // setteur qui refuse : fiche rouverte et raison dite. Une part ≥ 1 propose Comblé (un remblai jusqu'au ciel
       // EST un Comblé).
+      // Fiche gardée ouverte après un geste. Sur la carte : rouverte sur la nouvelle couche (ktaRouvrirFicheZone).
+      // ⚠️ contrat : hébergée par la vue 3D (`horsCarte`, vue3d.js > _ouvrirFicheObjet), il n'y a pas de couche à
+      // retrouver et rien ne doit s'ouvrir sur la carte cachée dessous : la fiche n'est pas fermée, son hôte la
+      // réécrit sur place (`emettre("popupopen")` rejoue ce gestionnaire : contenu et écouteurs neufs).
+      const _surPlace = !!opts.horsCarte && !!layer && typeof layer.emettre === "function";
+      const _garderOuverte = function (obj, ll) {
+        if (_surPlace) { try { layer.emettre("popupopen", evt); } catch (e) { /* fiche refermée par la vue */ } }
+        else window.ktaRouvrirFicheZone(obj, ll);
+      };
       const solBloc = popupRoot.querySelector(".kta-sol");
       if (solBloc && opts.convertir && window.KtaConvertir && window.KtaConvertir.changerComble) {
         const obj = opts.convertir.obj;
@@ -1719,10 +1729,10 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
             return;
           }
           const ll = _ficheLatLng();
-          try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
+          if (!_surPlace) { try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {} }
           if (setteur()) toast(cle, params, "success");
           else toast("masseSol.debouche.refus", undefined, "warn", { important: true });
-          window.ktaRouvrirFicheZone(obj, ll);
+          _garderOuverte(obj, ll);
         };
         // Part `v` écrite ; un sol qui débouchait ne débouche plus (même entrée ⏪).
         const appliquerPart = function (v) {
@@ -1812,14 +1822,14 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
         r.addEventListener("change", function () {
           if (!r.checked) return;
           const obj = opts.convertir.obj, ll = _ficheLatLng();
-          try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
+          if (!_surPlace) { try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {} }
           if (window.KtaConvertir.changerNature(obj, r.value) && window.OOMGuard &&
               typeof window.OOMGuard.showToast === "function") {
             const cle = r.value === "non-exploitee" ? "masseSol.nature.nonExploitee" : "masseSol.nature.remblai";
             window.OOMGuard.showToast(window.I18n.t("masseSol.nature.toast", { nature: window.I18n.t(cle) }),
               "success");
           }
-          window.ktaRouvrirFicheZone(obj, ll);
+          _garderOuverte(obj, ll);
         });
       });
       const dbProposer = popupRoot.querySelector(".kta-note-popup-debouche-proposer");

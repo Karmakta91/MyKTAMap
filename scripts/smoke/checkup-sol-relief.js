@@ -14,7 +14,8 @@
 //    un cran touché s'applique (une entrée ⏪), la fiche reste ouverte ; « Jusqu'en bas » = débouché (une entrée) ;
 //    un cran touché sur un débouché le referme et écrit la part dans la MÊME entrée ; le segment change le signe ;
 //    « Autre » : champ, ± et ✓ / Entrée, −1,5 refusé dans la fiche, 1,2 propose Comblé ; « Itinéraire par ce trou »
-//    et « Pentes (n) » repliés, leur ouverture gardée d'un geste à l'autre ; lecture seule : refus dit dans la fiche.
+//    et « Pentes (n) » repliés, leur ouverture gardée d'un geste à l'autre ; lecture seule : refus dit dans la fiche ;
+//    fiche hébergée hors de la carte (hôte de la vue 3D, simulé) : réécrite sur place, rien d'ouvert sur la carte.
 // C. Dessin 2D allégé (PC) : motif en CanvasPattern, liseré grené posé avant la zone ; export image sur fond blanc :
 //    voile léger au centre, grains du liseré au bord.
 // D. Téléphone : les cinq groupes de dessin tiennent dans la barre de droite (entre la barre du haut et la barre
@@ -393,6 +394,51 @@ async function pc(nav) {
   });
   z = await zoneDe(page, "zn_sr_r");
   verifier(/Lecture seule/.test(ro.statut) && z.comble === null, "lecture seule : cran refusé, dit dans la fiche, rien d'écrit", ro);
+
+  // Fiche hébergée hors de la carte, comme le fait la vue 3D (vue3d.js > _ouvrirFicheObjet : hôte sans couche, option
+  // `horsCarte`) : un cran touché la réécrit SUR PLACE — jamais fermée, rien d'ouvert sur la carte cachée dessous —
+  // et le geste suivant agit encore (écouteurs reposés). L'hôte est simulé ici : la vue 3D n'est pas ouverte.
+  const h = await page.evaluate(async function () {
+    if (window.map.closePopup) window.map.closePopup();
+    const zone = function () { return window.getZones().find(function (z) { return z.uid === "zn_sr_r"; }); };
+    const reg = window.ktaFicheObjetDe(zone());
+    if (!reg) return { reg: false };
+    const pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const boite = document.createElement("div");
+    boite.className = "leaflet-popup-content";
+    boite.style.cssText = "position:fixed;left:0;top:0;width:300px;visibility:hidden;";
+    document.body.appendChild(boite);
+    const hote = { h: {}, html: "", fermetures: 0,
+      bindPopup: function (html) { this.html = html; return this; },
+      on: function (t, fn) { (this.h[t] = this.h[t] || []).push(fn); return this; },
+      closePopup: function () { this.fermetures++; },
+      emettre: function (t, ev) { (this.h[t] || []).forEach(function (fn) { fn(ev); }); } };
+    const args = reg.args.slice();
+    args[3] = Object.assign({}, args[3], { horsCarte: true });
+    window.attacherNotePopup.apply(null, [hote].concat(args));
+    boite.innerHTML = hote.html;
+    hote.emettre("popupopen", { popup: { setContent: function (x) { boite.innerHTML = x; },
+      getElement: function () { return boite; } } });
+    await pause(250);
+    const lire = function () {
+      const c = boite.querySelector('input[name="kta-comble"]:checked');
+      return { part: zone().comble, coche: c ? c.value : null, fermetures: hote.fermetures,
+        popupCarte: document.querySelectorAll(".leaflet-popup").length };
+    };
+    const r = { reg: true };
+    boite.querySelector('input[name="kta-comble"][value="0.25"]').click();
+    await pause(400);
+    r.un = lire();
+    boite.querySelector('input[name="kta-comble"][value="0.75"]').click();
+    await pause(400);
+    r.deux = lire();
+    boite.remove();
+    return r;
+  });
+  verifier(h.reg && h.un.part === 0.25 && h.un.coche === "0.25" && h.un.fermetures === 0 && h.un.popupCarte === 0 &&
+    h.deux.part === 0.75 && h.deux.coche === "0.75" && h.deux.fermetures === 0 && h.deux.popupCarte === 0,
+    "fiche hébergée hors de la carte (hôte de la vue 3D, simulé) : deux crans touchés à la suite, écrits, fiche " +
+    "réécrite sur place, jamais fermée, rien d'ouvert sur la carte", h);
 
   // ── C. Dessin 2D allégé : carte, export image, « Télécharger le plan » ──
   await page.evaluate(function () { if (window.map.closePopup) window.map.closePopup(); });
