@@ -2017,6 +2017,8 @@ KARMA : « refondre le menu déroulé de tracker par un modal full screen plus e
 - Nouvelle branche **`useModal`** dans `_creerGroupeAccordeon` (sœur de `useFlyout`) : le clic sur `btnPrincipal` appelle `_toggleTrackerModal(id)`. Le groupe tracker passe `useFlyout:true` → `useModal:true`. `sousActionsConfig` reste stocké (comme pour le flyout) → réutilisé tel quel.
 - `_ouvrirTrackerModal(groupId)` lit `_groupes[groupId].sousActionsConfig` (**zéro duplication**) et rend chaque sous-action en **tuile** (`_creerTuileTracker`) : `dynamicIcon()` (▶️/⏹️) + `isActive()` (→ `kta-actif`) **relus à l'ouverture**, exactement comme le flyout.
 - **Tap d'une tuile** = `_fermerTrackerModal()` PUIS `sub.onClick(tile)` — **même pattern « bouton détaché » que le flyout** (`_ouvrirFlyout` ferme avant d'exécuter, l.~1343). Conséquence assumée : le modal couvrant la carte/footer, **toute** action ferme le modal (recalage a besoin du clic carte, boussole/badge verrou sont sous le modal). L'état se reflète à la **réouverture**.
+- **Tuile « Réglages »** (section Outils) : ouvre la fenêtre « Réglages du tracker » (`trackerReglages.js`, §
+  Réglages du tracker) ; pas de `carte: true`, elle ne ferme pas la vue 3D.
 - **Tuiles optionnelles** : une sous-action portant `optionnel: "<clé APP_CONFIG>"` (Replay `replayEnabled`, Heatmap `heatmapEnabled`) est filtrée **à chaque ouverture** si la clé n'est pas `=== true` → la case de ⚙️ agit sans recharger. Seule la tuile disparaît : `heatmap.js` reste chargé, le Mode Secours garde son bloc heatmap.
 - **Tuiles conditionnelles** : une sous-action portant `visible()` n'est montrée que si la fonction rend vrai, relue **à chaque ouverture** (tuile **Survoler l'itinéraire** : seulement avec un itinéraire calculé, hors urgence — `itiSurvolCarte.js > proposee` ; sans échelle elle est grisée par `etat()` → `off`, qui pose aussi `aria-disabled`, et dit pourquoi par `dynamicAide` ; vue 3D ouverte, elle lit et lance le survol de la vue, `KtaVue3D.survol`, sans la fermer).
 - **Sections** (`_ajouterSectionTracker`) : champ `section` (`"suivi"`/`"outils"`) ajouté aux sous-actions ; **Urgence** auto-détectée via `cssClass === "kta-sous-action-urgence"` (fond rouge réutilisé). Tuile seule en fin de grille (compte impair) → `kta-tracker-modal-tile-wide` (pleine largeur). Fallback robustesse : sous-action sans section ni urgence → rangée en « outils ».
@@ -2844,6 +2846,29 @@ Un POI est souvent posé à côté de son vrai lieu pour rester lisible (secteur
 Preuve : `scripts/smoke/checkup-point-precis.js` (Chromium et WebKit, souris et doigt) ; 3D : `checkup-vue-3d.js`
 § 39.
 
+## ⚙️ Réglages du tracker (`js/trackerReglages.js`)
+
+Les réglages du tracker (pas, calibrage, navigation intelligente, réglages à l'essai, diagnostic) ont leur fenêtre,
+hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Réglages du tracker.
+
+- **Entrées** : tuile « Réglages » du menu Tracker (section Outils) ; ligne « Réglages du tracker » de ⚙️ Réglages ›
+  Navigation & tracker (`#cfg_tracker_reglages`), qui ferme ⚙️ Réglages avant d'ouvrir la fenêtre. Cette rubrique ne
+  garde que la position de départ, propre au plan.
+- **Habillage** : celui de la modale Tracker (`.kta-tracker-modal-overlay`, `-box`, `-header`, `-close`, `-body`),
+  voile flouté, même largeur au téléphone. Styles propres : `.kta-trk-regl-*` (jetons seulement).
+- **Sections repliables** (`<button aria-expanded>` + contenu `hidden`, toujours dans le document) : Pas · Calibrer ·
+  Navigation · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle demandée par
+  `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la ligne est
+  trop étroite) et le chevron ; la portée (tous les plans / ce plan) est dite en tête du contenu.
+- ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
+  passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
+  réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.
+- **Fermeture** : ✕, clic sur le voile, Échap (écouteur en capture, arrêté : l'outil armé ou la vue 3D dessous ne
+  le reçoivent pas ; une fenêtre ouverte par-dessus, comme la liste des mesures, garde le sien). Écouteurs tenus par
+  `ModalLifecycle`. Un changement de plan retire la fenêtre (`main.js`, modales orphelines).
+- **Aide** : bouton ❓ de l'en-tête → fiche « Tracker » (`interfaceDocs.js > AIDE_PAR_MODALE`).
+- Checkup : `scripts/smoke/checkup-tracker-reglages.js` (PC, vue 3D, téléphone 390 px).
+
 ## 📱 Fiche en fenêtre (`js/fichePleinEcran.js`)
 
 Au téléphone, la fiche d'un point, tracé, zone ou structure s'ouvre dans une fenêtre centrée, comme la modale
@@ -3069,12 +3094,14 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   logs `scroll-text`, ConfAdmin `server-cog`, état du cache `gauge`).
 - **Réglages du plan** : titre `settings` ; sept rubriques (`interfaceConfig.js > _CFG_ICONES_GROUPE` : Plan `map`,
   Navigation & tracker `navigation`, Performance `rocket` en plus des quatre partagées) et leurs badges de portée
-  (ce plan `map`, tous les plans `globe`) ; sections Position initiale du tracker `locate-fixed`, Détection des pas
-  `footprints`, Navigation intelligente `magnet`, Calibration du Nord `compass`, Géoréférencement GPS `globe`,
+  (ce plan `map`, tous les plans `globe`) ; sections Position initiale du tracker `locate-fixed`, ligne Réglages du
+  tracker `settings`, Calibration du Nord `compass`, Géoréférencement GPS `globe`,
   Niveaux `m-niveaux`, Réglés depuis l'accueil `house`, Debug `bug` ; boutons Chercher un point `search`, Cliquer sur
   la carte `mouse-pointer-click` (et le bandeau du clic), Sauvegarder `save`, Effacer `trash-2`, calibrer l'échelle
   `ruler`, mode présentation `presentation`, incognito `venetian-mask`, Mode ULTRA `rocket` (ses sous-options : texte).
   Fenêtres Niveaux et Nouvelle jonction ; reflet du bouton Tracés en mode jonction `m-echelle`.
+- **Réglages du tracker** : titre et tuile du menu Tracker `settings` ; sections Pas `footprints`, Calibrer `ruler`,
+  Navigation `magnet`, À l'essai `sparkles`, Diagnostic `bug`.
 - **Fenêtres d'outils de la carte** (titre, sections, boutons) : Filtres (sections Calques d'image `image`, de données
   `layers`, Niveaux, Tags `tag`, Types de tracés / zones / structures ; Tout / Aucun `eye` / `ban`), Légende `list` et
   son éditeur `pencil` (catégories : `CATEGORY_ICONS`, `categoryIcon()` pour l'export), Distance totale `sigma`,

@@ -457,7 +457,7 @@ El botón **🧭 Tracker** (o el indicador 🧭 de la barra de abajo) abre una *
 | Sección | Fichas |
 |---|---|
 | **Seguimiento** | ▶️ / ⏹️ Iniciar / detener · 📍 Modo recolocación · 🎯 Mi posición (vuelve a centrar el mapa en ti) · 🔓 Suspender el bloqueo en trazado |
-| **Herramientas** | 🧭 Brújula · 🗺️ Calcular una ruta · 🪧 Guiado del itinerario · 🔃 Mapa orientado · ▶️ Sobrevolar el itinerario (atenuada sin itinerario calculado) |
+| **Herramientas** | 🧭 Brújula · 🗺️ Calcular una ruta · 🪧 Guiado del itinerario · 🔃 Mapa orientado · ▶️ Sobrevolar el itinerario (atenuada sin itinerario calculado) · ⚙️ Ajustes (los ajustes del tracker, más abajo) |
 | **Emergencia** (fondo rojo) | ⛑️ Estoy perdido · 🔆 Vista XL · 🚑 Modo Rescate — ver 🆘 En caso de emergencia bajo tierra |
 
 Navegación inteligente (bloqueo en trazado), mapa orientado, itinerario a través de varios mapas, replay y mapa de calor son opciones desactivadas por defecto → 🔭 Para ir más lejos.
@@ -768,18 +768,23 @@ Para preparar una salida: la vista recorre el itinerario por ti, como si lo cami
 
 ### ⚙️ Ajustes del tracker
 
-En **⚙️ Ajustes → 📍 Navegación y tracker**:
+La ficha **⚙️ Ajustes** del menú Tracker abre la ventana **Ajustes del tracker**. También se llega por **⚙️ Ajustes → 📍 Navegación y tracker → Ajustes del tracker**, y desde la vista 3D sin salir de ella: la ventana se abre delante.
 
-- **🧭 Posición inicial del tracker** (propia de este mapa): introduce X / Y, o usa **🔍 Elegir mediante un punto** (búsqueda por nombre, identificador o tag) o **📍 Hacer clic en el mapa**. No olvides guardar.
-- **👣 Detección de pasos** — estos ajustes valen para **todos tus mapas** en este dispositivo y viajan con tu perfil:
+Sus secciones se despliegan al tocar su título, y cada título muestra el valor actual (por ejemplo «Pasos: Sensible · Normal · 0.70 m»). Sin botón Aplicar: todo se guarda en cuanto lo cambias. ✕, Esc o un toque fuera cierran la ventana.
+
+- **Pasos** — estos ajustes valen para **todos tus mapas** en este dispositivo y viajan con tu perfil:
   - **Tamaño de un paso (m)**: unos 0,7 m.
   - **Sensibilidad**: cinco niveles, de **Ultrasensible** a **Nada sensible** (**Sensible** por defecto). Cuanto más alta, más cuenta como paso un movimiento pequeño.
   - **Ritmo de marcha**: **Lenta**, **Normal** (por defecto) o **Rápida**. Elige Lenta si el contador va demasiado rápido cuando caminas despacio, Rápida si caminas deprisa.
   - Un ajuste antiguo que no coincide con ningún nivel aparece como **Personalizado**: se queda tal cual hasta que elijas un nivel.
+- **Calibrar** *(todos tus mapas)* — las dos calibraciones cierran la ventana (y la vista 3D): su panel se coloca sobre el mapa.
   - **Calibrar la sensibilidad (20 pasos)**: toca Empezar, da 20 pasos contándolos, toca He terminado. La app te dice qué nivel cuenta bien; tú decides si lo aplicas.
   - **Calibrar la longitud del paso (dos puntos)**: con el seguimiento activo, toca «Estoy aquí» en un punto, camina hasta otro punto a más de 50 m, toca «Estoy aquí». La app propone tu longitud de paso según la distancia en el mapa.
   - **Proponer ajustar mi longitud de paso** (marcado al principio): a lo largo de tus salidas, la app compara la distancia entre dos «Estoy aquí» con los pasos contados entre ambos y te propone una longitud de paso. Nada cambia sin tu acuerdo. Estas medidas se quedan en el dispositivo; **Poner a cero** las borra. Si un solo mapa se aparta de los demás, la app te pide comprobar la escala de ese mapa.
-  - **En pruebas** (desmarcados al principio): **Nuevo conteo de pasos** (menos pasos contados en parado, una misma sensibilidad para todos los ritmos; el tracker arranca en el tercer paso de una marcha y recupera los dos primeros), **Avanzar a lo largo de la galería** (con la navegación inteligente, la distancia ya no depende de cómo sujetes el teléfono), **Adaptar la longitud del paso a mi cadencia**.
+- **Navegación** *(este mapa)* — **🧭 Ajustar la posición a los trazados** (la navegación inteligente, ver «🔭 Para ir más lejos») y sus dos tolerancias, que son ajustes expertos.
+- **En pruebas** *(todos tus mapas, desmarcados al principio)* — **Nuevo conteo de pasos** (menos pasos contados en parado, una misma sensibilidad para todos los ritmos; el tracker arranca en el tercer paso de una marcha y recupera los dos primeros), **Avanzar a lo largo de la galería** (con la navegación inteligente, la distancia ya no depende de cómo sujetes el teléfono), **Adaptar la longitud del paso a mi cadencia**.
+
+La **🧭 Posición inicial del tracker** (propia de este mapa) sigue en **⚙️ Ajustes → 📍 Navegación y tracker**: introduce X / Y, o usa **🔍 Elegir mediante un punto** (búsqueda por nombre, identificador o tag) o **📍 Hacer clic en el mapa**.
 
 Todo depende de la **escala** del mapa (⚙️ Ajustes → 📐 Mapa: escala y geolocalización, botón 🎯 para calcularla a partir de una medición real): compruébala primero.
 
@@ -1662,10 +1667,9 @@ Sin botón Aplicar: cada campo se guarda al momento (un destello verde lo confir
   - **Escala**, con **🎯** para calibrarla (ver más abajo);
   - **🧭 Calibración del Norte**, si la parte superior del mapa no es el Norte: un ángulo, o **📐 Calibrar (2 clics)** (Sur y luego Norte en el mapa), **↺ Restablecer** para volver a 0. La brújula siempre muestra el Norte verdadero;
   - **🌐 Georreferenciación GPS**: se muestra su estado (no georreferenciado, puntos A y B, A, B y C, B estimado) y **🌐 Abrir la georreferenciación…** abre su ventana. Para los puntos A y B: **🔍 Buscar un punto** o **📍 Haz clic en el mapa** rellena la posición en el mapa, y luego pegas las coordenadas GPS en formato Google Maps (`48.856600, 2.352200`). Elígelos **alejados** entre sí. **Estimar B** deduce B a partir de A, la escala y el Norte: una estimación, que hay que comprobar en la Vista mapa. El **📐 Punto C (opcional)**, lejos de la línea A-B, corrige un mapa deformado (ensamblaje estirado) para la Vista mapa, las exportaciones y el Modo Rescate. **💾 Guardar la calibración** / **🗑️ Borrar**. Debajo de los puntos, la ventana indica la **precisión en las esquinas** de la calibración guardada: «Proyección exacta» para cualquier calibración hecha hoy; «Proyección aproximada, ± X m» para un mapa calibrado antes (el cálculo antiguo se desvía de 2 a 3 m en un mapa de 1 km, hasta 20 m en 6 km). El botón **Recalibrar con proyección exacta** corrige ese mapa: primero indica cuánto se moverán el mapa y sus objetos, sin tocar los puntos de calibración. Nada cambia hasta que lo confirmes, y volver a guardar la misma calibración no la modifica. Esta georreferenciación sirve para la Vista mapa, las exportaciones KMZ, GPX, GeoJSON y GeoTIFF y la importación GPX. Guardada aquí, sustituye a la del plano en este dispositivo, al momento (fondo OpenStreetMap, Modo Rescate) y en cada apertura, y **🔄 Actualizar el mapa** la escribe en el nuevo plano; un plano regenerado en otro sitio con otro calibrado no la sustituye (**Borrar** para volver a la del plano).
-- **📍 Navegación y tracker** *(📍/🌍 según la línea)*:
-  - **🧭 Posición inicial del tracker** *(este mapa)*: X/Y, **🔍 Elegir mediante un punto** o **📍 Hacer clic en el mapa**. Cambiar el inicio hace que el seguimiento vuelva a empezar desde ahí (el recorrido en curso se borra);
-  - **👣 Detección de pasos** *(todos los mapas)*: longitud del paso (de 0 a 1,5 m), sensibilidad y ritmo por niveles, calibración, propuesta de longitud de paso, ajustes en pruebas;
-  - **🧭 Navegación inteligente** *(este mapa)*: ver «🔭 Para ir más lejos».
+- **📍 Navegación y tracker** *(este mapa)*:
+  - **🧭 Posición inicial del tracker**: X/Y, **🔍 Elegir mediante un punto** o **📍 Hacer clic en el mapa**. Cambiar el inicio hace que el seguimiento vuelva a empezar desde ahí (el recorrido en curso se borra);
+  - **Ajustes del tracker**: abre la ventana de los ajustes del tracker (pasos, calibración, navegación inteligente, ajustes en pruebas), descrita en «⚙️ Ajustes del tracker». También se abre con la ficha **⚙️ Ajustes** del menú Tracker.
 - **🎨 Visualización** — **🎨 Fondo bajo el mapa** *(este mapa)*: negro, blanco o gris neutro bajo las partes transparentes del mapa (por defecto: el que recomienda el mapa, si no según el tema); la exportación de imagen lo usa; **⚪ Mostrar círculos en las intersecciones** *(este mapa)*; **🕹️ Pad clásico en la vista 3D** *(solo este dispositivo)*: en el teléfono, los botones ▲ ▼ ◀ ▶ ↶ ↷ en lugar del joystick; **🎤 Comandos de voz (BETA)** *(todos los mapas)*: un botón 🎤 para manejar la app con la voz, di «ayuda» para la lista de comandos; disponible solo en francés: el botón solo aparece si la app está en francés. Una opción que tu navegador no admite sigue visible, en gris, con el motivo.
 - **🚀 Rendimiento** *(este mapa)* — el **🚀 Modo ULTRA** para los mapas grandes que hacen fallar el teléfono (ver «🔭 Para ir más lejos»); en un mapa multinivel, **🏗️ Mostrar todos los niveles al iniciar**.
 - **🧩 Funciones opcionales** — las mismas casillas que en ⚙️ Configuración (opciones, modo incógnito). La privacidad se ajusta en ⚙️ Configuración de la pantalla de inicio.
@@ -1733,7 +1737,7 @@ En un mapa muy grande no dividido, la app reduce la imagen para que quepa en mem
 
 ### 🧭 El tracker deriva demasiado rápido
 
-Recoloca tu posición a menudo (**📍 Estoy aquí**), comprueba la escala (🎯 más arriba) y la longitud del paso (**⚙️ Ajustes → 📍 Navegación y tracker**).
+Recoloca tu posición a menudo (**📍 Estoy aquí**), comprueba la escala (🎯 más arriba) y la longitud del paso (**🧭 Tracker → ⚙️ Ajustes → Pasos**).
 
 ### 🔘 Un modo sigue activo
 
@@ -1840,7 +1844,7 @@ En iPhone, la opción aparece en gris (ver «Sensor rechazado» más arriba).
 
 El tracker estima tu posición con **tus pasos y la brújula**, lo que **deriva** con el tiempo. Si tu mapa contiene **trazados de galerías**, la navegación inteligente reajusta continuamente tu posición **sobre la galería más cercana**.
 
-**Activación**: **⚙️ Ajustes** → **📍 Navegación y tracker** → **🧭 Ajustar la posición a los trazados**. **Desactivada por defecto**, y se ajusta **para cada mapa**: depende de la calidad de los trazados de ese mapa.
+**Activación**: **🧭 Tracker** → **⚙️ Ajustes** → **Navegación** → **🧭 Ajustar la posición a los trazados**. **Desactivada por defecto**, y se ajusta **para cada mapa**: depende de la calidad de los trazados de ese mapa.
 
 - Al avanzar, tu posición sigue la galería; en un **cruce**, la app elige el ramal que corresponde a tu dirección de marcha.
 - Si sales de las galerías trazadas, el tracker vuelve al modo clásico y se reajusta en cuanto vuelves cerca de un trazado.

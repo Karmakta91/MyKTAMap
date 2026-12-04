@@ -457,7 +457,7 @@ The **🧭 Tracker** button (or the 🧭 light in the bottom bar) opens a **full
 | Section | Tiles |
 |---|---|
 | **Tracking** | ▶️ / ⏹️ Start / stop · 📍 Realignment mode · 🎯 My position (re-centres the map on you) · 🔓 Suspend trace lock |
-| **Tools** | 🧭 Compass · 🗺️ Compute a route · 🪧 Itinerary guidance · 🔃 Oriented map · ▶️ Fly through the route (greyed out without a calculated route) |
+| **Tools** | 🧭 Compass · 🗺️ Compute a route · 🪧 Itinerary guidance · 🔃 Oriented map · ▶️ Fly through the route (greyed out without a calculated route) · ⚙️ Settings (the tracker settings, further down) |
 | **Emergency** (red background) | ⛑️ I'm lost · 🔆 XL display · 🚑 Rescue mode — see 🆘 In an emergency underground |
 
 Smart navigation (trace lock), oriented map, route across multiple plans, replay and heatmap are options turned off by default → 🔭 Going further.
@@ -768,18 +768,23 @@ To prepare a trip: the view goes along the route for you, as if you were walking
 
 ### ⚙️ Tracker settings
 
-In **⚙️ Settings → 📍 Navigation & tracker**:
+The **⚙️ Settings** tile of the Tracker menu opens the **Tracker settings** window. You can also reach it through **⚙️ Settings → 📍 Navigation & tracker → Tracker settings**, and from the 3D view without leaving it: the window opens in front.
 
-- **🧭 Tracker start position** (specific to this map): enter X / Y, or use **🔍 Pick via a point** (search by name, identifier or tag) or **📍 Click on the map**. Remember to save.
-- **👣 Step detection** — these settings apply to **all your maps** on this device and travel with your profile:
+Its sections unfold when you tap their title, and each title shows the current value (for example “Steps: Sensitive · Normal · 0.70 m”). No Apply button: everything is saved as you change it. ✕, Esc or a tap outside close the window.
+
+- **Steps** — these settings apply to **all your maps** on this device and travel with your profile:
   - **Step length (m)**: about 0.7 m.
   - **Sensitivity**: five levels, from **Ultra sensitive** to **Not sensitive at all** (**Sensitive** by default). The higher it is, the more a small movement counts as a step.
   - **Walking pace**: **Slow**, **Normal** (default) or **Fast**. Choose Slow if the counter runs too fast when you walk gently, Fast if you walk quickly.
   - An older setting that matches no level shows as **Custom**: it stays as it is until you pick a level.
+- **Calibrate** *(all your maps)* — both calibrations close the window (and the 3D view): their panel sits on the map.
   - **Calibrate sensitivity (20 steps)**: tap Start, take 20 steps while counting them, tap I'm done. The app tells you which level counts right; you choose whether to apply it.
   - **Calibrate step length (two points)**: with tracking on, tap “I am here” on a point, walk to another point more than 50 m away, tap “I am here”. The app suggests your step length from the distance on the map.
   - **Suggest adjusting my step length** (ticked at first): over your outings, the app compares the distance between two “I am here” taps with the steps counted in between, then suggests a step length. Nothing changes without your consent. These measurements stay on the device; **Reset** erases them. If a single map differs from the others, the app asks you to check that map's scale instead.
-  - **Being tested** (unticked at first): **New step counting** (fewer steps counted while standing still, one sensitivity for every pace; the tracker starts on the third step of a walk and catches up the first two), **Advance along the gallery** (with smart navigation, the distance no longer depends on how you hold the phone), **Adapt step length to my cadence**.
+- **Navigation** *(this map)* — **🧭 Snap position to paths** (smart navigation, see “🔭 Going further”) and its two tolerances, which are expert settings.
+- **Being tested** *(all your maps, unticked at first)* — **New step counting** (fewer steps counted while standing still, one sensitivity for every pace; the tracker starts on the third step of a walk and catches up the first two), **Advance along the gallery** (with smart navigation, the distance no longer depends on how you hold the phone), **Adapt step length to my cadence**.
+
+The **🧭 Tracker start position** (specific to this map) stays in **⚙️ Settings → 📍 Navigation & tracker**: enter X / Y, or use **🔍 Pick via a point** (search by name, identifier or tag) or **📍 Click on the map**.
 
 Everything relies on the map's **scale** (⚙️ Settings → 📐 Map: scale & geolocation, 🎯 button to compute it from a real measurement): check it first.
 
@@ -1662,10 +1667,9 @@ No Apply button: every field is saved at once (a green flash confirms it). An ou
   - **Scale**, with **🎯** to calibrate it (see below);
   - **🧭 North calibration**, if the top of the map is not North: an angle, or **📐 Calibrate (2 clicks)** (South then North on the map), **↺ Reset** to go back to 0. The compass always shows true North;
   - **🌐 GPS georeferencing**: its state is shown (not georeferenced, points A and B, A, B and C, B estimated) and **🌐 Open georeferencing…** opens its window. For points A and B: **🔍 Search a point** or **📍 Click on map** fills in the position on the map, then you paste the GPS coordinates in Google Maps format (`48.856600, 2.352200`). Pick them **far** from each other. **Estimate B** deduces B from A, the scale and North: an estimate, to be checked in the Map view. The **📐 Point C (optional)**, far from the A-B line, corrects a distorted map (stretched assembly) for the Map view, the exports and Rescue Mode. **💾 Save calibration** / **🗑️ Clear**. Below the points, the window shows the **accuracy at the corners** of the saved calibration: “Exact projection” for any calibration made today; “Approximate projection, ± X m” for a map calibrated earlier (the old calculation drifts by 2 to 3 m on a 1 km map, up to 20 m on 6 km). The **Recalibrate to exact projection** button fixes that map: it first tells you how far the map and its objects will move, without touching the calibration points. Nothing changes until you confirm, and saving the same calibration again does not alter it. This georeferencing is used by the Map view, the KMZ, GPX, GeoJSON and GeoTIFF exports and GPX import. Saved here, it replaces the map's own on this device, right away (OpenStreetMap background, Rescue mode) and every time the map opens, and **🔄 Update the map** writes it into the new map; a map regenerated elsewhere with another calibration does not replace it (**Clear** to go back to the map's).
-- **📍 Navigation & tracker** *(📍/🌍 per line)*:
-  - **🧭 Tracker start position** *(this map)*: X/Y, **🔍 Pick via a point** or **📍 Click on the map**. Changing the start restarts tracking from there (the current trail is cleared);
-  - **👣 Step detection** *(all maps)*: step length (0 to 1.5 m), sensitivity and pace levels, calibration, step length suggestion, settings being tested;
-  - **🧭 Smart navigation** *(this map)*: see “🔭 Going further”.
+- **📍 Navigation & tracker** *(this map)*:
+  - **🧭 Tracker start position**: X/Y, **🔍 Pick via a point** or **📍 Click on the map**. Changing the start restarts tracking from there (the current trail is cleared);
+  - **Tracker settings**: opens the tracker settings window (steps, calibration, smart navigation, settings being tested), described in “⚙️ Tracker settings”. It also opens from the **⚙️ Settings** tile of the Tracker menu.
 - **🎨 Display** — **🎨 Background under the map** *(this map)*: black, white or neutral grey under the transparent parts of the map (default: the one the map suggests, otherwise per theme); the image export uses it; **⚪ Show circles at intersections** *(this map)*; **🕹️ Classic pad in the 3D view** *(this device only)*: on a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick; **🎤 Voice commands (BETA)** *(all maps)*: a 🎤 button to drive the app by voice, say “help” for the list of commands; available in French only: the button only appears when the app is in French. An option your browser does not support stays visible, greyed out, with the reason.
 - **🚀 Performance** *(this map)* — **🚀 ULTRA mode** for large maps that crash the phone (see “🔭 Going further”); on a multi-level map, **🏗️ Show every level at launch**.
 - **🧩 Optional features** — the same boxes as in ⚙️ Configuration (options, incognito mode). Privacy is set in ⚙️ Configuration on the home screen.
@@ -1733,7 +1737,7 @@ On a very large map that was not split, the app shrinks the image so it fits in 
 
 ### 🧭 The tracker drifts too fast
 
-Reposition yourself often (**📍 I am here**), check the scale (🎯 above) and the step length (**⚙️ Settings → 📍 Navigation & tracker**).
+Reposition yourself often (**📍 I am here**), check the scale (🎯 above) and the step length (**🧭 Tracker → ⚙️ Settings → Steps**).
 
 ### 🔘 A mode stays active
 
@@ -1840,7 +1844,7 @@ On iPhone, the option is greyed out (see "Sensor refused" above).
 
 The tracker estimates your position from **your steps and the compass**, which **drifts** over time. If your map contains **gallery paths**, smart navigation continuously snaps your position **onto the nearest gallery**.
 
-**Turning it on**: **⚙️ Settings** → **📍 Navigation & tracker** → **🧭 Snap position to paths**. **Off by default**, and set **for each map**: it depends on how good that map's paths are.
+**Turning it on**: **🧭 Tracker** → **⚙️ Settings** → **Navigation** → **🧭 Snap position to paths**. **Off by default**, and set **for each map**: it depends on how good that map's paths are.
 
 - As you walk, your position follows the gallery; at a **junction**, the app picks the branch that matches your walking direction.
 - If you leave the drawn galleries, the tracker goes back to classic mode, then snaps again as soon as you come back near a path.
