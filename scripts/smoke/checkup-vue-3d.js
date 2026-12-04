@@ -8115,7 +8115,7 @@ async function sectionColonnePaysage(nav) {
       await capture(page, "colonne-doigt-pire-" + t.width + "x" + t.height + (t.safe ? "-safe" : ""));
       [["normal", normal], ["pire", pire]].forEach(function (x) {
         const e = x[1];
-        if (!e.colonne || !e.coarse || e.boutons < 8 || !e.vertical || e.bordDroit > 20 || e.bordDroit < 0 ||
+        if (!e.colonne || !e.coarse || e.boutons < 9 || !e.vertical || e.bordDroit > 20 || e.bordDroit < 0 ||
           !e.dansEcran || e.ecartHaut < 14 || e.ecartPlace < 14 || e.chevauche || (x[0] === "normal" && !e.tousVus)) {
           fautes.push(nom + " " + x[0] + " : " + JSON.stringify(e));
         }
@@ -8128,7 +8128,7 @@ async function sectionColonnePaysage(nav) {
     }
   }
   verifier(fautes.length === 0, "colonne d'outils au doigt en paysage bas : verticale, contre le bord droit (≤ 20 px " +
-    "hors safe area), dans l'écran, huit boutons vus (▾ 🗺️ 🧭 et les cinq outils), à 14 px au moins de la rangée du haut et de ⌖, sans chevaucher " +
+    "hors safe area), dans l'écran, neuf boutons vus (▾ 🗺️ 🧭 et les six outils), à 14 px au moins de la rangée du haut et de ⌖, sans chevaucher " +
     "grille, boussole ni bandeaux (guidage, mesure)", fautes);
 }
 
@@ -9267,7 +9267,7 @@ async function sectionDessin(page) {
     const src = window._groupes.structures.btnPrincipal;
     r.boutons = K.etat().dessin.boutons.slice();
     // Ordre de la barre de droite 2D (position dans le document des boutons de groupe).
-    r.ordre2d = ["mesure", "edition", "traces", "zones", "structures"].slice().sort(function (a, b) {
+    r.ordre2d = ["mesure", "edition", "sol", "traces", "zones", "structures"].slice().sort(function (a, b) {
       const x = window._groupes[a].btnPrincipal, y = window._groupes[b].btnPrincipal;
       return x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     });
@@ -9655,8 +9655,8 @@ async function sectionDessin(page) {
   };
   verifier(!r.yeux.barre && !r.yeux.bouton, "dessin : pas de colonne d'outils à hauteur d'yeux", r.yeux);
   verifier(r.plongee.barre && r.sansInterrupteur && JSON.stringify(r.boutons) === JSON.stringify(r.ordre2d) &&
-    JSON.stringify(r.boutons) === JSON.stringify(["mesure", "edition", "traces", "zones", "structures"]),
-    "vue d'édition : colonne 📐 🛣️ ⬛ 🏛️ toujours là, sans interrupteur 🛠️ (ordre de la barre de droite 2D)", { plongee: r.plongee, boutons: r.boutons,
+    JSON.stringify(r.boutons) === JSON.stringify(["mesure", "edition", "sol", "traces", "zones", "structures"]),
+    "vue d'édition : colonne mesure, point, sol et relief, tracés, zones, structures toujours là, sans interrupteur 🛠️ (ordre de la barre de droite 2D)", { plongee: r.plongee, boutons: r.boutons,
     ordre2d: r.ordre2d });
   verifier(r.style && r.style.w === r.style.wSrc && r.style.h === r.style.hSrc && r.style.icone && r.style.titre &&
     r.style.cible[0] === r.style.jeton && r.style.cible[1] === r.style.jeton,

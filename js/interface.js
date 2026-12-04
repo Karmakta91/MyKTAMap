@@ -827,10 +827,10 @@ function _initClickExterieur() {
 }
 
 // ── 🔒 Outils de dessin grisés en lecture seule (plan relié en droit « lire ») ──────────────────────────────
-// Les 4 groupes restent visibles mais grisés ; un clic rappelle le message (ktaEditionRefusee)
+// Les groupes de dessin restent visibles mais grisés ; un clic rappelle le message (ktaEditionRefusee)
 // sans ouvrir le groupe (écouteur de _creerGroupeAccordeon). Recalculé en fin d'initInterface,
 // par main.js après l'annonce, et sur les événements de l'extension. Sans extension : jamais grisé.
-const _KTA_GROUPES_DESSIN = ["edition", "traces", "zones", "structures"];
+const _KTA_GROUPES_DESSIN = ["edition", "sol", "traces", "zones", "structures"];
 function _majOutilsLectureSeule() {
   const ro = typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee(true);
   _KTA_GROUPES_DESSIN.forEach(function(id) {
@@ -1538,6 +1538,12 @@ function _suivreIndicesDefilement(fly) {
 }
 window.ktaIndicesDefilement = _suivreIndicesDefilement;
 
+// Entrée armée du groupe « Sol et relief » (clé `typeKey` de ses sous-actions), ou null.
+function _modeSol() {
+  if (window.modeZone === "masse-sol") return window._zoneMasseSens < 0 ? "sol-abaisse" : "sol-releve";
+  return window.modeZone === "pente" ? "pente" : null;
+}
+
 // `opts` (window.ktaOuvrirOutils, vue 3D) : { ancre (élément qui positionne le panneau et le referme au toucher, à la
 // place du bouton du groupe), vue3d (bool : sous-actions `horsVue3D` retirées, groupe en accordéon permis : 📐) }.
 function _ouvrirFlyout(groupId, opts) {
@@ -1637,6 +1643,7 @@ function _ouvrirFlyout(groupId, opts) {
   const currentMode = (function() {
     if (groupId === "traces")     return window.modeRoad      || null;
     if (groupId === "zones")      return window.modeZone      || null;
+    if (groupId === "sol")        return _modeSol();
     if (groupId === "structures") return window.modeStructure || null;
     return null;
   })();
@@ -3066,25 +3073,23 @@ _setGroupeModeActif("tracker", isTracking, null);
       }
   );
 
-  _creerGroupeAccordeon({
-    id: "traces",
-    iconePrincipale: window.ktaIcone("m-galerie"),
-    titre: window.I18n.t("ui.group.traces"),
-    sousActions: _sousActionsTraces,
-    useFlyout: true,
-    lcCat: "traces",
-    customActivator: function(customId, btn) { _activerRoute(customId, btn, _iconeType("traces", customId, "✨")); }
-  });
-
-  // Zones (polygones remplis)
-  function _activerZone(type, btnCible, iconeReflet) {
+  // Zones (polygones remplis). ⚠️ contrat : deux groupes de la barre arment une zone, « Sol et relief » (`sol` :
+  // sol relevé, sol abaissé, zone jonction) et « Zones » ; `groupe` = celui qui porte l'état actif (défaut : zones).
+  const _GROUPES_ZONE = ["sol", "zones"];
+  function _eteindreGroupesZone() {
+    _GROUPES_ZONE.forEach(function(id) {
+      const g = _groupes[id];
+      if (g) g.subActions.forEach(function(b) { b.classList.remove("kta-actif"); });
+      _setGroupeModeActif(id, false);
+    });
+  }
+  function _activerZone(type, btnCible, iconeReflet, groupe) {
     const dejaActif = window.modeZone === type;
+    const idGroupe = groupe || "zones";
     _desactiverTousLesModes();
 
     if (window.modeZone) toggleZoneMode(window.modeZone);
-    const grpZ = _groupes["zones"];
-    if (grpZ) grpZ.subActions.forEach(function(b) { b.classList.remove("kta-actif"); });
-    _setGroupeModeActif("zones", false);
+    _eteindreGroupesZone();
 
     if (dejaActif) return;
 
@@ -3095,31 +3100,28 @@ _setGroupeModeActif("tracker", isTracking, null);
       btnEl: btnCible,
       desactiverFn: function() {
         if (window.modeZone) toggleZoneMode(window.modeZone);
-        if (grpZ) grpZ.subActions.forEach(function(b) { b.classList.remove("kta-actif"); });
-        _setGroupeModeActif("zones", false);
+        _eteindreGroupesZone();
       }
     };
-    _setGroupeModeActif("zones", true, iconeReflet);
+    _setGroupeModeActif(idGroupe, true, iconeReflet);
   }
 
-  _creerGroupeAccordeon({
-    id: "zones",
-    iconePrincipale: window.ktaIcone("m-zone"),
-    titre: window.I18n.t("ui.group.zones"),
-    useFlyout: true,
-    lcCat: "zones",
-    customActivator: function(customId, btn) { _activerZone(customId, btn, _iconeType("zones", customId, "✨")); },
-    sousActions: [
+  // Sol relevé (sens 1) / sol abaissé (sens −1) : le même type `masse-sol`, dont la zone dessinée naît avec une part
+  // positive ou négative (zones.js lit `window._zoneMasseSens` à la création). Retoucher l'entrée armée l'éteint ;
+  // toucher l'autre change de sens (une zone en cours est d'abord résolue, comme à tout changement de type).
+  function _activerSol(sens, btn) {
+    const icone = window.ktaIcone(sens < 0 ? "m-sol-abaisse" : "m-sol-releve");
+    if (window.modeZone === "masse-sol" && _modeSol() !== (sens < 0 ? "sol-abaisse" : "sol-releve")) {
+      _desactiverTousLesModes();
+    }
+    window._zoneMasseSens = sens < 0 ? -1 : 1;
+    _activerZone("masse-sol", btn, icone, "sol");
+  }
+
+  // Types et outils du groupe Zones ; ses outils (Fermer, Effacer) servent aussi au groupe « Sol et relief ».
+  const _sousActionsZones = [
       { icone: "⬛", dynamicIcon: function() { return _iconeType("zones", "remblais", "⬛"); }, titre: window.I18n.t("ui.zone.remblais"), dynamicTitre: function() { return _titreType("zones", "remblais", window.I18n.t("ui.zone.remblais")); }, isTypeAction: true, typeKey: "remblais",
         onClick: function(btn) { _activerZone("remblais", btn, _iconeType("zones", "remblais", "⬛")); } },
-      // Masse au sol (remblai partiel) : aucun émoji ne dit le sable, l'icône m-masse-sol sert de repli à la pastille.
-      { icone: window.ktaIcone("m-masse-sol"), isTypeAction: true, typeKey: "masse-sol",
-        dynamicIcon: function() { return _iconeType("zones", "masse-sol", window.ktaIcone("m-masse-sol")); },
-        titre: window.I18n.t("ui.zone.masseSol"),
-        dynamicTitre: function() { return _titreType("zones", "masse-sol", window.I18n.t("ui.zone.masseSol")); },
-        onClick: function(btn) {
-          _activerZone("masse-sol", btn, _iconeType("zones", "masse-sol", window.ktaIcone("m-masse-sol")));
-        } },
       { icone: "🟥", dynamicIcon: function() { return _iconeType("zones", "effondrement", "🟥"); }, titre: window.I18n.t("ui.zone.effondrement"), dynamicTitre: function() { return _titreType("zones", "effondrement", window.I18n.t("ui.zone.effondrement")); }, isTypeAction: true, typeKey: "effondrement",
         onClick: function(btn) { _activerZone("effondrement", btn, _iconeType("zones", "effondrement", "🟥")); } },
       { icone: "🟦", dynamicIcon: function() { return _iconeType("zones", "eau", "🟦"); }, titre: window.I18n.t("ui.zone.eau"), dynamicTitre: function() { return _titreType("zones", "eau", window.I18n.t("ui.zone.eau")); }, isTypeAction: true, typeKey: "eau",
@@ -3128,22 +3130,6 @@ _setGroupeModeActif("tracker", isTracking, null);
       // court ; l'effet sur l'itinéraire passe par l'infobulle.
       { icone: "⛔", infobulleCle: "ui.zone.inaccessibleAide", titre: window.I18n.t("ui.zone.inaccessible"), dynamicTitre: function() { return _titreType("zones", "inaccessible", window.I18n.t("ui.zone.inaccessible")); }, isTypeAction: true, typeKey: "inaccessible",
         onClick: function(btn) { _activerZone("inaccessible", btn, "⛔"); } },
-      // Jonction (multi-niveau, hors vue 3D comme le tracé jonction) : « du niveau … au niveau … » d'abord, la zone
-      // les reçoit seule (zones.js, `_zonePenteMeta`). Re-clic = coupe le mode, comme les autres types.
-      ...(_isMultiLevel ? [{
-        icone: "🪜", horsVue3D: true, isTypeAction: true, typeKey: "pente",
-        dynamicIcon: function() { return _iconeType("zones", "pente", "🪜"); },
-        titre: window.I18n.t("ui.zone.pente"),
-        dynamicTitre: function() { return _titreType("zones", "pente", window.I18n.t("ui.zone.pente")); },
-        onClick: function(btn) {
-          if (window.modeZone === "pente") { _activerZone("pente", btn, "🪜"); return; }
-          if (typeof window._ouvrirCreationJonction !== "function") return;
-          window._ouvrirCreationJonction(btn, { zone: true, onOk: function(de, vers) {
-            window._zonePenteMeta = { fromLevel: de, toLevel: vers };
-            _activerZone("pente", btn, _iconeType("zones", "pente", "🪜"));
-          } });
-        }
-      }] : []),
       { icone: window.ktaIcone("check"), titre: window.I18n.t("ui.zone.fermer"),
         onClick: function() {
           if (!window.modeZone) {
@@ -3232,7 +3218,61 @@ _setGroupeModeActif("tracker", isTracking, null);
           );
         }
       }
-    ]
+  ];
+
+  // Sol et relief : le sol d'une galerie relevé (remblai, masse non exploitée : la sorte se choisit dans la fiche) ou
+  // abaissé (creux, trou qui débouche), et la zone jonction (sol qui monte d'un niveau à l'autre). Même objet
+  // `masse-sol` que la « masse au sol » des plans existants. Déclaré entre l'ajout de point et Tracés : l'ordre
+  // d'ajout fixe sa place dans la barre (et dans la colonne d'outils de la vue 3D, vue3d.js > GROUPES_DESSIN).
+  _creerGroupeAccordeon({
+    id: "sol",
+    iconePrincipale: window.ktaIcone("m-sol-relief"),
+    titre: window.I18n.t("ui.group.sol"),
+    useFlyout: true,
+    sousActions: [
+      { icone: window.ktaIcone("m-sol-releve"), titre: window.I18n.t("ui.sol.releve"),
+        infobulleCle: "ui.sol.releveAide", isTypeAction: true, typeKey: "sol-releve",
+        onClick: function(btn) { _activerSol(1, btn); } },
+      { icone: window.ktaIcone("m-sol-abaisse"), titre: window.I18n.t("ui.sol.abaisse"),
+        infobulleCle: "ui.sol.abaisseAide", isTypeAction: true, typeKey: "sol-abaisse",
+        onClick: function(btn) { _activerSol(-1, btn); } },
+      // Jonction (multi-niveau, hors vue 3D comme le tracé jonction) : « du niveau … au niveau … » d'abord, la zone
+      // les reçoit seule (zones.js, `_zonePenteMeta`). Re-clic = coupe le mode, comme les autres types.
+      ...(_isMultiLevel ? [{
+        icone: "🪜", horsVue3D: true, isTypeAction: true, typeKey: "pente",
+        dynamicIcon: function() { return _iconeType("zones", "pente", "🪜"); },
+        titre: window.I18n.t("ui.zone.pente"),
+        dynamicTitre: function() { return _titreType("zones", "pente", window.I18n.t("ui.zone.pente")); },
+        onClick: function(btn) {
+          if (window.modeZone === "pente") { _activerZone("pente", btn, "🪜", "sol"); return; }
+          if (typeof window._ouvrirCreationJonction !== "function") return;
+          window._ouvrirCreationJonction(btn, { zone: true, onOk: function(de, vers) {
+            window._zonePenteMeta = { fromLevel: de, toLevel: vers };
+            _activerZone("pente", btn, _iconeType("zones", "pente", "🪜"), "sol");
+          } });
+        }
+      }] : [])
+    ].concat(_sousActionsZones.filter(function(a) { return !a.isTypeAction; }))
+  });
+
+  _creerGroupeAccordeon({
+    id: "traces",
+    iconePrincipale: window.ktaIcone("m-galerie"),
+    titre: window.I18n.t("ui.group.traces"),
+    sousActions: _sousActionsTraces,
+    useFlyout: true,
+    lcCat: "traces",
+    customActivator: function(customId, btn) { _activerRoute(customId, btn, _iconeType("traces", customId, "✨")); }
+  });
+
+  _creerGroupeAccordeon({
+    id: "zones",
+    iconePrincipale: window.ktaIcone("m-zone"),
+    titre: window.I18n.t("ui.group.zones"),
+    useFlyout: true,
+    lcCat: "zones",
+    customActivator: function(customId, btn) { _activerZone(customId, btn, _iconeType("zones", customId, "✨")); },
+    sousActions: _sousActionsZones
   });
 
   // Structures (piliers, murs) : polygones comme les zones, mais éléments physiques du réseau.

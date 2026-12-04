@@ -14,18 +14,42 @@ sur un même niveau, la hauteur de vide varie du tout au tout, et l'on marche tr
 remblai partiel par une pente douce, marcher dessus sous le ciel, ramper là où il reste peu de vide, et buter
 seulement là où il n'en reste plus.
 
+## Décision de KARMA (03 et 04/12/2026) — Sol et relief : un outil à part, une fiche en étapes, un dessin allégé
+
+QCM des 03 et 04/12. La masse au sol était rangée comme une zone d'annotation alors qu'elle porte part, sorte,
+pentes, débouché et raccord ; son motif 2D pesait sur les grandes zones. **Même objet `masse-sol`, aucune migration
+de plan, aucun changement de format** ; la 3D, l'itinéraire, Vérifier le plan et les échanges lisent les mêmes
+données.
+- **Barre** : un groupe « Sol et relief » entre les POI et les Tracés, avec « Sol relevé » (part positive ; la
+  sorte remblai / masse non exploitée se choisit dans la fiche), « Sol abaissé » (part négative : creux, débouché)
+  et la zone jonction (un sol qui monte d'un niveau à l'autre : sa place est là). La masse au sol quitte la liste
+  des Zones ; un objet existant reste éditable, filtrable et exportable comme avant.
+- **Libellés** (décision du 04/12, par cohérence) : plus de « Masse au sol » ni de « Part comblée » à l'écran. Un
+  objet se nomme « Sol relevé » ou « Sol abaissé » selon son signe ; le type sans objet (légende, filtres, cases
+  d'export) « Sol relevé / abaissé » ; la part « Hauteur » ou « Profondeur ». Les clés de format (`masse-sol`,
+  `comble`) ne changent pas.
+- **Fiche en étapes** : segment Relevé / Abaissé ; crans ¼ ½ ¾, la fraction en gros et les mètres dessous ;
+  « Jusqu'en bas » côté abaissé = le débouché, proposé seulement si le plan déclare un niveau dessous (règle
+  hybride ci-dessous) ; « Autre » (saisie, bouton ±). Plus de bouton « Appliquer la part comblée » ni de case
+  « Débouche en dessous » : un choix s'applique au toucher, une entrée ⏪ par geste, la fiche reste ouverte.
+  « Itinéraire par ce trou » et « Pentes (n) » sont repliés ; note, niveaux, Convertir, Supprimer : inchangés, en bas.
+- **Dessin 2D allégé, fixe** (pas de réglage) : voile léger de la couleur, grains clairsemés, liseré grené au
+  bord — on voit la masse et ce qu'il y a dessous. Losanges et flèche ↓ du débouché, pointillé au niveau du
+  dessous : gardés. Exports image comme à l'écran, par le canon (`styleResolver.js`), charte inchangée.
+- Code et détail : `docs/architecture/ui.md` § Sol et relief, `rendering-leaflet.md` (canon `masse-sol`).
+
 ## Décision de KARMA (02 et 03/12/2026) — sol abaissé qui débouche
 
 QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
-- **Perce explicite** : case « Débouche en dessous » dans la fiche d'une masse au sol de part négative
-  (`debouche: true`). Rien d'automatique : case décochée par défaut, aucun plan existant ne change. Lecture unique
-  `masseSol.js > debouche`. Cocher applique d'abord la part négative choisie dans la fiche, même sans « Appliquer la
-  part comblée » (un geste, une entrée ⏪), et la fiche reste ouverte ; un refus se dit dans la fiche.
+- **Perce explicite** : cran « Jusqu'en bas » dans la fiche d'un sol abaissé (`debouche: true` ; une case
+  « Débouche en dessous » jusqu'à la fiche en étapes ci-dessus). Rien d'automatique : jamais choisi par défaut,
+  aucun plan existant ne change. Lecture unique `masseSol.js > debouche`. Le toucher l'applique (une entrée ⏪) et
+  la fiche reste ouverte ; un refus se dit dans la fiche.
 - **Modèle : un trou dans le plancher.** Le sol du niveau de la zone et le plafond du niveau du dessous sont
   découpés ; y tomber pose sur le sol du dessous, où l'on marche par les règles de ce niveau, sans jamais être
   enfermé ; une pente posée se descend et se remonte à pied. La scène change de niveau quand les pieds passent le
   plafond du dessous (au moins la mi-profondeur), sans fondu.
-- **Y a-t-il un dessous ici ? (règle hybride)** : la case est proposée d'après les niveaux **déclarés** du plan,
+- **Y a-t-il un dessous ici ? (règle hybride)** : le cran est proposé d'après les niveaux **déclarés** du plan,
   sans seuil géométrique. La fiche dit ensuite ce que la géométrie donne (`masseSol.js > releveDessous`, un seul
   recouvrement suffit : tracé, emprise de galerie sondée sur toute la surface, zone, ou structure du niveau du dessous
   sous le contour ou à moins de 10 m de lui — un niveau relevé en piliers seuls, sans tracé, compte) : « Rejoint le
@@ -34,7 +58,7 @@ QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
   niveau sans tracé ; dans l'emprise de ses tubes en rendu galerie, où il s'arrête au-dessus de la roche à la part
   réglée (puits borgne, dont on ressort). Ni tracé ni raccord à dessiner pour que le trou perce : le raccord ne sert
   qu'à l'itinéraire.
-- **Aucun dessous** (plan à un niveau, niveau le plus bas) ou zone sur plusieurs niveaux : la case, même présente
+- **Aucun dessous** (plan à un niveau, niveau le plus bas) ou zone sur plusieurs niveaux : le champ, même présent
   dans la donnée, ne fait rien — un creux à sa part réglée, ni trou, ni pilier prolongé, ni marque.
 - **Piliers** : ceux du niveau de la zone pris dans le trou descendent en roche pleine jusqu'au sol du dessous (on
   bute dessus en bas) ; ceux du niveau du dessous sous le trou montent jusqu'au plafond du niveau de la zone.

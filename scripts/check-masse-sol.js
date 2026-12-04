@@ -81,7 +81,7 @@ function charger(win, fichiers) {
     t("empilement : eau < masse au sol < remblais (Comblé) < effondrement < inaccessible",
       O.eau < O["masse-sol"] && O["masse-sol"] < O.remblais && O.remblais < O.effondrement &&
       O.effondrement < O.inaccessible);
-    t("aplat (exports, KMZ, OSM) : sable à 50 %, contour brun",
+    t("aplat (exports, KMZ, OSM) : sable léger, contour brun",
       J(w.ktaResolveStyle("zones", "masse-sol", { flat: true })).indexOf('"fillColor":"#c9b48c"') >= 0);
   }
 
@@ -525,8 +525,8 @@ function charger(win, fichiers) {
       delete z().debouche;
     }
     t("canon : aplat du débouché plus dense que celui d'un sol abaissé (exports, KMZ), clés internes retirées",
-      sR("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.7 &&
-      sR("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.5 &&
+      sR("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.32 &&
+      sR("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.2 &&
       !("_flatFillOpacityDb" in sR("zones", "masse-sol", { debouche: true })));
     // Échanges : KMZ, GeoJSON, SIG.
     const KE = w.KmzExport, GJ = w.GeojsonExport;
@@ -596,6 +596,27 @@ function charger(win, fichiers) {
       !/<option value="remblais" selected>/.test(cc));
     t("Générateur, import SIG : masse-sol en tête des polygones (1re option = type d'une valeur non reconnue)",
       /polygones: \["masse-sol", "remblais"/.test(cc));
+    // Libellés : l'objet se nomme « Sol relevé » / « Sol abaissé », le type « Sol relevé / abaissé » ; l'ancien nom et
+    // « part comblée » ne reviennent ni dans les dictionnaires, ni dans les guides, ni dans le contexte de l'Aide IA.
+    const anciens = /masses? au sol|part comblée|partial fills?|fill level|rellenos? parcial(?:es)?|parte rellena/i;
+    const restes = [];
+    ["fr", "en", "es"].forEach(function (l) {
+      const d = JSON.parse(lire("lang/" + l + ".json"));
+      Object.keys(d).forEach(function (k) { if (anciens.test(String(d[k]))) restes.push(l + ":" + k); });
+    });
+    ["README_USER.md", "README_USER.en.md", "README_USER.es.md", "AI_CONTEXT.md"].forEach(function (g) {
+      lire("docs/applications/" + g).split(/\r?\n/).forEach(function (ligne, i) {
+        if (anciens.test(ligne)) restes.push(g + ":" + (i + 1));
+      });
+    });
+    t("libellés : plus de « masse au sol » ni de « part comblée » dans les dictionnaires, les guides et l'Aide IA",
+      restes.length === 0, restes.slice(0, 12));
+    const fr = JSON.parse(lire("lang/fr.json"));
+    t("libellés : type « Sol relevé / abaissé » (légende, exports), objet « Sol relevé » / « Sol abaissé »",
+      fr["legend.label.zones.masse-sol"] === "Sol relevé / abaissé" && fr["imgexport.legLabel.masseSol"] ===
+      "Sol relevé / abaissé" && fr["ui.sol.releve"] === "Sol relevé" && fr["ui.sol.abaisse"] === "Sol abaissé" &&
+      /KtaMasseSol\.titre\(zone\)/.test(lire("js/kmzExport.js")) && /KtaMasseSol\.titre\(z\)/.test(lire("js/geojsonExport.js")) &&
+      /KtaMasseSol\.titre\(o\)/.test(lire("js/verifierPlan.js")) && /KtaMasseSol\.titre\(z\)/.test(lire("js/searchPoints.js")));
     t("Générateur : la colonne de hauteur voyage avec le mapping (cleComble)", /cleComble: \(document\.getElementById\("kta-sig-imp-comble"\)/.test(cc));
   }
 

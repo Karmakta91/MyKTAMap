@@ -524,6 +524,8 @@
     if (categorie === "zones") {
       // Zone jonction : voile léger comme sur la carte (une salle où d'autres objets restent lisibles).
       if (cle === "pente") return { width: 2, fillAlpha: 0.3 };
+      // Masse au sol : voile léger comme sur la carte (ce qu'il y a dessous reste lisible).
+      if (cle === "masse-sol") return { width: 2, fillAlpha: 0.3 };
       return { width: 2, fillAlpha: (cle === "inaccessible") ? 0.65 : 0.6 };
     }
     // Structures : front (polyline) = LineString épaisse SANS remplissage ; pilier/mur = polygone.
@@ -917,6 +919,8 @@
       else if (zone.type === "pilier-bras") nom = "Pilier à bras";
       else if (zone.type === "mur") nom = "Mur";
       else if (zone.type === "pente") nom = "🪜 Jonction";   // même nom que le tracé jonction (#zone_pente)
+      // Masse au sol : « Sol relevé » ou « Sol abaissé » selon son signe, comme sa fiche (masseSol.js > titre).
+      else if (zone.type === "masse-sol" && window.KtaMasseSol) nom = window.KtaMasseSol.titre(zone);
       else nom = _nomType(zone.type);
       const desc = zone.description ? _emitDescriptionCdata(zone.description) : '';
       const extra = multi ? { niveaux: multi.niveaux, copie: multi.copie } : {};

@@ -39,7 +39,7 @@ const LS_PREGATES = {
   "myktamap_readme_lang": "fr"
 };
 const GROUPES = ["favoris", "aide", "settings", "recherche", "charger", "save", "history", "tracker", "mesure",
-  "edition", "traces", "zones", "structures"];
+  "edition", "sol", "traces", "zones", "structures"];
 const ENTETE = ["loaderSearchBtn", "loaderOfflineHdrBtn", "loaderAlertBtn", "loaderHelpBtn", "loaderConfigBtn",
   "loaderPlansFolderNew", "loaderPlansSelect"];
 

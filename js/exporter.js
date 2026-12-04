@@ -49,7 +49,7 @@
   }
 
   // `zone` (facultatif) : part et nature d'une masse au sol (styleResolver.js > ktaStyleOptsZone ; masse non
-  // exploitée = aplat plus dense, le canvas d'export ne peint pas de motif).
+  // exploitée = aplat plus dense, le canvas d'export ne peint pas de motif ; son liseré grené : _lisereExp).
   function _styleCanvas(categorie, type, repli, zone) {
     const R = window.ktaResolveStyle;
     if (typeof R !== "function") {
@@ -1977,6 +1977,13 @@
       ctx.drawImage(img, sc(x) - half, sc(y) - half, size, size);
     }
 
+    // Liseré grené d'une masse au sol, comme sur la carte (zones.js > ktaPeindreLisere ; `s.lisere` vient du canon),
+    // peint avant la zone : son contour reste dessus. Rien pour un style sans liseré.
+    function _lisereExp(points, s) {
+      if (!s || !s.lisere || !points || typeof window.ktaPeindreLisere !== "function") return;
+      window.ktaPeindreLisere(ctx, points.map(function (q) { return { x: sc(q.x), y: sc(q.y) }; }), s, scale);
+    }
+
     // Marques d'un sol abaissé qui débouche, comme sur la carte (zones.js > ktaMarquesDebouche, même géométrie :
     // masseSol.js > marquesDebouche) : "niveau" = flèche ↓ et niveau atteint ; "dessous" = contour de l'ouverture au
     // plafond en pointillé, seulement si le niveau du dessous est exporté.
@@ -2044,6 +2051,7 @@
       for (const z of triees) {
         if (!z.points || z.points.length < 3) continue;
         const s = _styleZoneExp(z.type, z);
+        _lisereExp(z.points, s);
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(sc(z.points[0].x), sc(z.points[0].y));
@@ -2162,6 +2170,7 @@
     // `structure` : contour à la loi des structures (_contourSurfaceExp) ; sinon (zone de calque) `weight × scale`.
     function _drawPolygon(points, style, structure) {
       if (!points || points.length < 3) return;
+      _lisereExp(points, style);
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(sc(points[0].x), sc(points[0].y));
