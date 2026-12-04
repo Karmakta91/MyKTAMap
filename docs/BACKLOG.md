@@ -34,10 +34,10 @@
 
 ## Maintenant
 
-- **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 (v2.36.0, dev) : sur
-  un sol en pente douce, le ruban du tracé part tout droit en l'air et traverse la paroi, alors que les chevrons du
-  guidage suivent bien le sol. À préciser : pente posée sur un sol relevé / abaissé (`_rubanSol`) ou galerie inclinée.
-  `qui: Claude · action: reproduire sur le relevé fictif (pente de masse au sol et galerie inclinée) puis lot Fable
+- **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 : sur la pente
+  d'un sol relevé, le ruban part tout droit en l'air alors que les chevrons suivent le sol. `_rubanSol` devrait lire
+  `_solMasse` comme eux : soupçon, condition `actif` / `_masseSurSegment`, ou sol relevé créé sans `comble`.
+  `qui: Claude · action: reproduire sur le relevé fictif (sol relevé avec pente, créé par l outil Sol et relief) puis lot Fable
   · fini: ruban collé au sol sur toute pente, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S
   · id: vue3d-ruban-pente-douce`
 
