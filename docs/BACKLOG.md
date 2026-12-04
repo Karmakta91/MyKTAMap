@@ -34,6 +34,12 @@
 
 ## Maintenant
 
+- **Vue 3D : toucher la consigne du guidage n'ouvre pas la feuille de route** — signalé par KARMA le 04/12/2026 (v2.36.0) :
+  en 2D, toucher le bandeau du guidage ouvre la feuille de route (`itiGuidage.js > ouvrirFeuilleDeRoute`) ; dans
+  la 3D, la consigne affichée en haut ne réagit pas. Même geste attendu, la fenêtre devant la vue.
+  `qui: Claude · action: reproduire puis petit lot Fable · fini: toucher la consigne en 3D ouvre la feuille de route
+  devant la vue, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S · id: vue3d-guidage-feuille-route`
+
 - **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 : sur la pente
   d'un sol relevé, le ruban part tout droit en l'air alors que les chevrons suivent le sol. `_rubanSol` devrait lire
   `_solMasse` comme eux : soupçon, condition `actif` / `_masseSurSegment`, ou sol relevé créé sans `comble`.
