@@ -40,13 +40,6 @@
   `qui: Claude · action: reproduire puis petit lot Fable · fini: toucher la consigne en 3D ouvre la feuille de route
   devant la vue, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S · id: vue3d-guidage-feuille-route`
 
-- **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 : sur la pente
-  d'un sol relevé, le ruban part tout droit en l'air alors que les chevrons suivent le sol. `_rubanSol` devrait lire
-  `_solMasse` comme eux : soupçon, condition `actif` / `_masseSurSegment`, ou sol relevé créé sans `comble`.
-  `qui: Claude · action: reproduire sur le relevé fictif (sol relevé avec pente, créé par l outil Sol et relief) puis lot Fable
-  · fini: ruban collé au sol sur toute pente, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S
-  · id: vue3d-ruban-pente-douce`
-
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).

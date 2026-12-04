@@ -2751,7 +2751,9 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   ruban, liseré, chevrons et marqueurs d'étape sont posés sur le dessus du volume (`_dessusIti`) à leur hauteur
   propre ; chaque segment est coupé aux faces (`_morceauxIti`) et une contremarche verticale (`_contremarche`, ruban et
   liseré) monte le long de la face, à `ITI_FACE` (3 cm) devant elle : ni ruban dans le volume, ni rampe en l'air. Sur
-  une masse au sol, le ruban suit son sol. Refait au réglage ⛏️ de la hauteur. Tracé 2D et rubans des
+  une masse au sol, le ruban suit son sol (`_solMasse`, morceaux de `MASSE.pas` m, pente d'une rampe comprise) : la
+  hauteur d'un morceau de `_morceauxIti` est celle du volume enjambé seul (`_volumeIti`), jamais le sol d'une masse lu
+  au milieu du segment. Refait au réglage ⛏️ de la hauteur. Tracé 2D et rubans des
   tracés ordinaires inchangés. Marqueurs
   (`_majMarqueursIti`, à chaque `_reindexer`) : disque et mât de 0,6 m à chaque `road.raccords` de rôle « etape »
   (à son point sur le trajet, au niveau du point du trajet le plus proche), panneau « 🏁 » (et le nom de l'arrivée)

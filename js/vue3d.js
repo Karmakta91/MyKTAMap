@@ -2341,11 +2341,12 @@
     for (let i = 0; i < mc.length; i++) {
       const h = mc[i].h, e0 = i === 0 ? w : 0, e1 = i === mc.length - 1 ? w : 0;
       const q0 = mc[i].d0 - e0, q1 = mc[i].d1 + e1, m0 = e0 ? m : 0, m1 = e1 ? m : 0;
-      // Sur une masse au sol, le ruban suit le talus : morceaux de MASSE.pas m au plus, inclinés de bout en bout.
-      const k = _masseSurSegment(ax + ux * q0, az + uz * q0, ax + ux * q1, az + uz * q1)
-        ? Math.max(1, Math.ceil((q1 - q0) / MASSE.pas)) : 1;
+      // Sur une masse au sol, le ruban suit le talus : morceaux de MASSE.pas m au plus, inclinés de bout en bout
+      // (un segment plus court que MASSE.pas lit le sol à ses deux bouts, comme les autres).
+      const sur = _masseSurSegment(ax + ux * q0, az + uz * q0, ax + ux * q1, az + uz * q1);
+      const k = sur ? Math.max(1, Math.ceil((q1 - q0) / MASSE.pas)) : 1;
       const y = function (q) {
-        if (k === 1) return h;
+        if (!sur) return h;
         const sm = _solMasse(ax + ux * q, az + uz * q);
         return h > 0 ? Math.max(h, sm) : sm;
       };
@@ -2405,10 +2406,9 @@
     return out;
   }
 
-  // Hauteur (m) du dessus du volume sous (x, z), 0 hors volume.
-  function _dessusIti(x, z) {
-    const l = _e.volumesIti;
-    if (!l || !l.length) return _solMasse(x, z);
+  // Hauteur (m) du dessus du volume enjambé (ITI_SUR) sous (x, z), 0 hors de tout volume. Sans le sol des masses.
+  function _volumeIti(x, z) {
+    const l = _e.volumesIti || [];
     for (let i = 0; i < l.length; i++) {
       const v = l[i], a = v.ring;
       if (x < v.x0 || x > v.x1 || z < v.z0 || z > v.z1) continue;
@@ -2417,13 +2417,22 @@
         const p = a[j], q = a[k];
         if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) r = !r;
       }
-      if (r) return Math.max(v.h !== undefined ? v.h : _e.hauteur * HAUTEUR_REMBLAIS, _solMasse(x, z));
+      if (r) return v.h !== undefined ? v.h : _e.hauteur * HAUTEUR_REMBLAIS;
     }
-    return _solMasse(x, z);
+    return 0;
+  }
+
+  // Hauteur (m) où poser un repère de l'itinéraire en (x, z) : le dessus du volume enjambé, sinon le sol local
+  // (masse au sol : _solMasse, négatif dans un creux).
+  function _dessusIti(x, z) {
+    const h = _volumeIti(x, z), s = _solMasse(x, z);
+    return h > 0 ? Math.max(h, s) : s;
   }
 
   // Segment de (ax, az), direction (ux, uz), longueur L (m) coupé aux bords des volumes → [{ d0, d1, h, face }] (d en
   // m depuis le début) ; face = direction normée du bord franchi à d0 (morceaux suivants).
+  // 🩸 h = le dessus du VOLUME seul (_volumeIti), constant sur le morceau. Jamais le sol d'une masse lu au milieu :
+  // il varie le long d'une rampe, et _rubanIti le prenait pour un plancher (ruban à plat en l'air au pied de la pente).
   function _morceauxIti(ax, az, ux, uz, L) {
     const vols = _e.volumesIti || [], coupes = [], bx = ax + ux * L, bz = az + uz * L;
     const mx0 = Math.min(ax, bx), mx1 = Math.max(ax, bx), mz0 = Math.min(az, bz), mz1 = Math.max(az, bz);
@@ -2445,7 +2454,7 @@
     coupes.forEach(function (c) {
       if (c.d - d0 > 1e-6) {
         const dm = (d0 + c.d) / 2;
-        out.push({ d0: d0, d1: c.d, h: _dessusIti(ax + ux * dm, az + uz * dm), face: face });
+        out.push({ d0: d0, d1: c.d, h: _volumeIti(ax + ux * dm, az + uz * dm), face: face });
         d0 = c.d;
       }
       face = c.face || face;

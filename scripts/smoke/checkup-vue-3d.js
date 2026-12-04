@@ -3221,6 +3221,22 @@ async function sectionMasseSol(page) {
       // Jonction posée sur une masse : la galerie inclinée l'emporte.
       c.jonction = await ici(40, 5, 180);
       c.rubans = rubansRel();
+      // Itinéraire d'un segment du sol du niveau (x = −14) au plateau de la ¾ (x = −2) par sa rampe, puis d'un
+      // segment de 0,15 m sur le plateau (plus court que la maille des morceaux) : bandes claires de son ruban
+      // [x, yMin, yMax].
+      await K.fermer();
+      const tracesAvant = window.getRoads().slice(), ipts = [P(-14, 0), P(-2, 0), P(-1.85, 0)].map(function (q) {
+        return Object.assign({ level: 0 }, q);
+      });
+      window.setRoads(tracesAvant.concat([{ uid: "rd_ms_iti", type: "itinerary", level: 0, points: ipts,
+        raccords: [{ role: "depart", vers: { x: ipts[0].x, y: ipts[0].y } },
+          { role: "arrivee", label: "Arrivée fictive", vers: { x: ipts[2].x, y: ipts[2].y } }] }]));
+      await K.ouvrir({ depart: Object.assign(P(-16, 0), { cap: 90, niveau: 0 }), commandes: "pave", tuiles: false });
+      await pause(300);
+      c.iti = ((K.etat({ profilIti: true }).itineraire.profil) || []).filter(function (q) { return q[4] === 1; })
+        .map(function (q) { return [+(q[0] - ox).toFixed(3), q[2], q[3]]; });
+      await K.fermer();
+      window.setRoads(tracesAvant);
       r.cas.push(c);
     }
     // Multi-niveau : au −1, la masse ¾ (sous la ¼ du 0) ; au 0, la ¼ seule.
@@ -3471,6 +3487,20 @@ async function sectionMasseSol(page) {
       k + " : sur la rampe à 30°, le ruban suit la pente (morceaux inclinés)", pente.slice(0, 4));
     verifier(fr.length >= 1, k + " : au front est de la ¾ (sans rampe), contremarche verticale de 0 à 1,8 m au droit " +
       "du front, sans trou", { fronts: fr, n: l.filter(function (q) { return q[3] - q[2] > 0.3; }).length });
+    // Ruban de l'itinéraire (vue3d.js > _rubanIti) : à 5 cm du sol local sur tout le trajet — au sol du niveau
+    // avant la rampe, sur la pente (morceaux inclinés, coude du pied et du sommet à 9 cm près), puis sur le plateau,
+    // segment de 0,15 m compris.
+    const it = c.iti || [], ecart = function (q) { return (q[1] + q[2]) / 2 - 0.05 - solRampe(q[0]); };
+    const pied = it.filter(function (q) { return q[0] < -10.5; }), monte = it.filter(function (q) {
+      return q[0] > -9.5 && q[0] < -7.4;
+    });
+    const court = it.filter(function (q) { return q[0] > -1.99; });
+    verifier(it.length >= 20 && pied.length >= 5 && pied.every(function (q) { return Math.abs(ecart(q)) < 0.011; }) &&
+      monte.length >= 3 && court.length >= 1 && it.every(function (q) { return Math.abs(ecart(q)) < 0.09; }),
+      "itinéraire sur masse au sol, " + c.rendu + " : le ruban part du sol du niveau et suit la rampe jusqu'au " +
+      "plateau, segment de 0,15 m compris (" + it.length + " morceaux, plus grand écart au sol " +
+      it.reduce(function (m, q) { return Math.max(m, Math.abs(ecart(q))); }, 0).toFixed(3) + " m)",
+      it.filter(function (q) { return Math.abs(ecart(q)) >= 0.09; }).slice(0, 4));
   });
   ["galerie", "structures"].forEach(function (rendu) {
     const cr = R.creux[rendu], l = (cr && cr.rubans) || [], k = "tracé dans un creux, " + rendu;
