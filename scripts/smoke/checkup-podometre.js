@@ -14,7 +14,11 @@
 //   allumé il compte comme le banc (départ au troisième pas, rien à l'arrêt secoué), éteint tout redevient comme
 //   avant, le choix survit au rechargement · « Avancer le long de la galerie » : éteint, le pas est projeté (13 %
 //   perdus à 30° d'écart) ; allumé, il avance entier, sauf en travers, hors navigation intelligente, et il prend
-//   toujours la branche au bout de la galerie.
+//   toujours la branche au bout de la galerie · calibrage « marche 20 pas » : conseil du banc, rien de changé sans
+//   « Appliquer », cadence mémorisée · calibrage « d'un point à un autre » : mètres par pas sur le réseau entre deux
+//   « Je suis ici », mesures trop courtes, salies (suivi arrêté) ou perdues (clic carte, téléportation) écartées
+//   avec leur raison · « Adapter la longueur du pas à ma cadence » : éteint rien ne change, allumé le pas suit la
+//   cadence.
 // Captures : $PODO_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-podometre.js
 "use strict";
 
@@ -357,7 +361,7 @@ async function reglages(page, gestes) {
     try { prefs = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { prefs = {}; }
     const C = window.APP_CONFIG;
     return { avant: avant, apres: apres, prefs: prefs,
-      conf: { seuil: C.stepThreshold, delai: C.stepCooldown, longueur: C.stepLength, nouveau: C.podoNouveau,
+      conf: { seuil: C.stepThreshold, delai: C.stepCooldown, longueur: C.stepLength, echelle: C.scale, nouveau: C.podoNouveau,
         galerie: C.podoLongGalerie, cadence: C.podoCadence, apprendre: C.podoApprendre } };
   }, gestes || {});
 }
@@ -433,8 +437,8 @@ async function sectionNouveau(nav) {
     if (id === "normale") {
       verifier(!!r.etat && r.etat.algo === "pics" && r.etat.enMarche === true && Math.abs(r.etat.hz - 60) < 2,
         "compteurs : comptage par pics, marche en cours, 60 Hz", r.etat);
-      verifier(Math.abs(-r.dy - attendu * 0.7 * 4.9) < 400 && Math.abs(r.dx) < 0.01 && r.dy < 0,
-        "le tracker avance d'un pas de 0,7 m par pas compté", { dy: r.dy });
+      verifier(Math.abs(-r.dy - attendu * 0.7 * on.conf.echelle) < 0.01 && Math.abs(r.dx) < 0.01,
+        "le tracker avance d'un pas de 0,7 m par pas compté", { dy: r.dy, echelle: on.conf.echelle });
     }
   }
   // Départ : rien pendant deux pas, trois pas d'un coup au troisième.
@@ -576,6 +580,178 @@ async function sectionGalerie(nav) {
   await page.context().close();
 }
 
+async function sectionCalibrage(nav) {
+  console.log("§ Calibrage guidé — « marche 20 pas », « d'un point à un autre », longueur selon la cadence");
+  const page = await ouvrirPage(nav, { width: 1200, height: 800 });
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "lang", "fr.json"), "utf8"));
+  // Marche de 20 pas, téléphone en main, entre deux arrêts.
+  const m20 = SIG.fabriquer({ graine: 71, phases: [{ duree: 2 }, { duree: 20 / 1.7, f: 1.7, A: 2.4 }, { duree: 2 }] });
+  const l20 = m20.ech.map(function (e) { return [e.t, e.ax, e.ay, e.az, e.t]; });
+  const attendu = P.conseillerCrans(SIG.decaler(m20.ech), 20, { pics: false, seuil: 13, delaiMs: 400 });
+
+  const g1 = await page.evaluate(async function (lignes) {
+    const S = window.__pd, A = window.KtaPodoAssistant;
+    const etat = function () {
+      const C = window.APP_CONFIG;
+      return { seuil: C.stepThreshold, delai: C.stepCooldown, ref: C.podoCadenceRef, pos: JSON.stringify(window.getTrackingPosition()),
+        prefs: localStorage.getItem("app_user_prefs") || "" };
+    };
+    const clic = function (quoi) { document.querySelector('#kta-podo-calib [data-podo-cal="' + quoi + '"]').click(); };
+    window.afficherConfig();
+    await S.pause(300);
+    const boutons = !!document.getElementById("cfg_podo_calib_pas") && !!document.getElementById("cfg_podo_calib_longueur");
+    document.getElementById("cfg_podo_calib_pas").click();
+    await S.pause(300);
+    const ouvert = { panneau: !!document.getElementById("kta-podo-calib"), modale: !!document.getElementById("kta-cfg-modal"),
+      etape: A.calibrage().etape, texte: document.getElementById("kta-podo-calib").textContent };
+    const avant = etat();
+    clic("demarrer");
+    await S.pause(300);
+    const marche = A.calibrage().etape;
+    S.jouer(lignes);
+    await S.pause(600);
+    const vus = document.getElementById("kta-podo-cal-etat").textContent;
+    clic("fini");
+    const saisie = { etape: A.calibrage().etape, defaut: document.getElementById("kta-podo-cal-pas").value };
+    clic("resultat");
+    const res = A.calibrage();
+    const texteRes = document.getElementById("kta-podo-calib").textContent;
+    const sansAppliquer = etat();
+    clic("appliquer-pas");
+    await S.pause(100);
+    return { boutons: boutons, ouvert: ouvert, avant: avant, marche: marche, vus: vus, saisie: saisie, res: res, texteRes: texteRes,
+      sansAppliquer: sansAppliquer, apres: etat(), ferme: !document.getElementById("kta-podo-calib") && A.calibrage() === null };
+  }, l20);
+  verifier(g1.boutons && g1.ouvert.panneau && !g1.ouvert.modale && g1.ouvert.etape === "pret",
+    "Réglages : deux boutons de calibrage ; « Calibrer la sensibilité » ouvre son panneau et ferme les Réglages", g1.ouvert);
+  verifier(g1.marche === "marche" && g1.saisie.etape === "saisie" && g1.saisie.defaut === "20",
+    "Démarrer → marche → J'ai fini → saisie du nombre de pas (20 proposé)", { marche: g1.marche, saisie: g1.saisie, vus: g1.vus });
+  const r = g1.res && g1.res.resultat;
+  verifier(!!r && r.actuel === attendu.actuel && r.conseil.sens === attendu.conseil.sens && r.conseil.n === attendu.conseil.n &&
+    r.fiable === attendu.fiable && attendu.conseil.sens === "ultra",
+    "résultat = celui du banc : " + (r && r.actuel) + " pas comptés avec le réglage actuel, conseil « " + fr["config.steps.sens.ultra"] +
+    " » (" + (r && r.conseil.n) + " pour 20)", { app: r && r.conseil, banc: attendu.conseil });
+  verifier(g1.texteRes.indexOf(fr["config.steps.sens.ultra"]) >= 0 && !/11[.,]2/.test(g1.texteRes),
+    "le panneau nomme le cran, sans chiffre de seuil", g1.texteRes);
+  verifier(JSON.stringify(g1.sansAppliquer) === JSON.stringify(g1.avant),
+    "tant qu'on n'a pas touché « Appliquer » : aucun réglage changé, tracker immobile", { avant: g1.avant, apres: g1.sansAppliquer });
+  verifier(g1.apres.seuil === 11.2 && g1.apres.delai === 400 && /"stepThreshold":11.2/.test(g1.apres.prefs) && g1.ferme,
+    "« Appliquer » : sensibilité enregistrée pour tous les plans, panneau fermé", g1.apres);
+  verifier(Math.abs(g1.apres.ref - 1.7) < 0.1 && /"podoCadenceRef"/.test(g1.apres.prefs),
+    "cadence de la marche mémorisée (" + g1.apres.ref + " pas/s)", g1.apres.ref);
+
+  // Réglage qui compte déjà juste : rien à changer. Puis annulation en cours de marche.
+  const g1b = await page.evaluate(async function (lignes) {
+    const S = window.__pd, A = window.KtaPodoAssistant;
+    const clic = function (quoi) { document.querySelector('#kta-podo-calib [data-podo-cal="' + quoi + '"]').click(); };
+    A.calibrerPas(); clic("demarrer"); await S.pause(300);
+    S.jouer(lignes); clic("fini"); clic("resultat");
+    const texte = document.getElementById("kta-podo-calib").textContent;
+    const actions = Array.prototype.map.call(document.querySelectorAll("#kta-podo-calib .kta-podo-ligne [data-podo-cal]"),
+      function (b) { return b.getAttribute("data-podo-cal"); });
+    clic("appliquer-pas");
+    A.calibrerPas(); clic("demarrer"); await S.pause(300);
+    S.jouer(lignes.slice(0, 300));
+    clic("annuler");
+    return { texte: texte, actions: actions, seuil: window.APP_CONFIG.stepThreshold, annule: A.calibrage() === null && !document.getElementById("kta-podo-calib") };
+  }, l20);
+  verifier(g1b.texte.indexOf(fr["podo.cal.pas.juste"]) >= 0 && g1b.actions.length === 1 && g1b.seuil === 11.2,
+    "calibrage refait avec le bon réglage : « " + fr["podo.cal.pas.juste"] + " », un seul bouton", g1b);
+  verifier(g1b.annule, "Annuler en cours de marche : panneau fermé, rien de gardé");
+
+  // ── D'un point à un autre ── galerie fictive de 100 m, deux points à 80 m l'un de l'autre.
+  await reglages(page, { cfg_stepThreshold: 13 });
+  const s = signal("poche");
+  const n60 = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), s.ech);
+  const g2 = await page.evaluate(async function (a) {
+    const S = window.__pd, A = window.KtaPodoAssistant, C = window.APP_CONFIG, sc = C.scale;
+    const x0 = S.centre.x - 40 * sc, y = S.centre.y;
+    window.setRoads([{ uid: "rd_pd_c", type: "principal", points: [{ x: x0 - 10 * sc, y: y }, { x: x0 + 90 * sc, y: y }] }]);
+    if (window.RoadGraph) window.RoadGraph.invalidate();
+    C.smartNav = true;
+    const ici = function (m, opts) { window.recalerTrackerSurPoint(x0 + m * sc, y, 0, opts || { dansGalerie: true }); };
+    const lire = function () { const c = A.calibrage(); return c ? { etape: c.etape, note: c.note, mesure: c.mesure } : null; };
+    const attendreFin = async function () { for (let i = 0; i < 40 && A.calibrage() && A.calibrage().etape === "calcul"; i++) await S.pause(50); };
+    const out = {};
+    window.afficherConfig(); await S.pause(300);
+    document.getElementById("cfg_podo_calib_longueur").click(); await S.pause(300);
+    out.ouvert = lire();
+    out.consigne = document.getElementById("kta-podo-calib").textContent;
+    out.arrete = document.getElementById("kta-podo-cal-etat").textContent;
+    await window.requestPermission(); window.startTracking();
+    // Cap vers la droite du plan.
+    const ecart = window.getPlanRelHeading() - (window.__capBoussole || 0);
+    window.__capBoussole = ((90 - ecart) % 360 + 360) % 360;
+    const ev = new Event("deviceorientationabsolute");
+    Object.defineProperty(ev, "webkitCompassHeading", { value: window.__capBoussole });
+    window.dispatchEvent(ev);
+    ici(0); out.depart = lire();
+    // 1. Trop court : 15 s de marche.
+    S.jouer(a.lignes.slice(0, 900)); ici(20); await attendreFin(); out.court = lire();
+    // 2. Suivi arrêté en route.
+    S.jouer(a.lignes.slice(0, 300)); window.stopTracking(); window.startTracking(); S.jouer(a.lignes.slice(300, 3600));
+    ici(0); await attendreFin(); out.arret = lire();
+    // 3. Clic sur la carte en route : départ perdu.
+    S.jouer(a.lignes.slice(0, 600));
+    window.modeRecalage = true;
+    window.map.fire("click", { latlng: window.L.latLng(C.imageHeight - y, x0 + 5 * sc) });
+    await S.pause(50); out.clic = lire();
+    // 4. Téléportation : pas un départ.
+    ici(0, { teleport: true }); out.teleport = lire();
+    // 5. Mesure propre : 60 s de marche, 80 m de galerie entre les deux « Je suis ici ».
+    ici(0); out.redepart = lire();
+    S.jouer(a.lignes);
+    out.pasAvant = window.getStepCount();
+    const avant = C.stepLength;
+    ici(80); await attendreFin(); out.resultat = lire();
+    out.texte = document.getElementById("kta-podo-calib").textContent;
+    out.sansAppliquer = C.stepLength === avant;
+    document.querySelector('#kta-podo-calib [data-podo-cal="appliquer-longueur"]').click();
+    out.longueur = C.stepLength;
+    out.prefs = JSON.parse(localStorage.getItem("app_user_prefs") || "{}").stepLength;
+    out.ferme = A.calibrage() === null;
+    window.stopTracking();
+    return out;
+  }, { lignes: s.lignes });
+  verifier(g2.ouvert && g2.ouvert.etape === "depart" && /50/.test(g2.consigne) && /60/.test(g2.consigne) &&
+    g2.arrete === fr["podo.cal.lg.suiviArrete"], "panneau « Calibrer la taille du pas » : consigne (50 m, 60 pas), suivi arrêté signalé",
+    { ouvert: g2.ouvert, etat: g2.arrete });
+  verifier(g2.depart && g2.depart.etape === "marche", "premier « Je suis ici » : départ noté", g2.depart);
+  verifier(g2.court && g2.court.etape === "marche" && g2.court.note === "refus.pas",
+    "second point après 27 pas : refusé (trop court), ce point devient le départ", g2.court);
+  verifier(g2.arret && g2.arret.etape === "marche" && g2.arret.note === "motif.arret",
+    "suivi arrêté puis relancé en route : mesure écartée, raison dite", g2.arret);
+  verifier(g2.clic && g2.clic.etape === "depart" && g2.clic.note === "perdu" && g2.teleport.etape === "depart",
+    "clic sur la carte en route, puis téléportation : départ perdu, à refaire", { clic: g2.clic, teleport: g2.teleport });
+  const mes = g2.resultat && g2.resultat.mesure;
+  verifier(g2.redepart.etape === "marche" && g2.pasAvant === n60 && !!mes && g2.resultat.etape === "resultat" &&
+    mes.pas === n60 && mes.src === "reseau" && Math.abs(mes.distanceM - 80) < 0.5 && Math.abs(mes.m - 80 / n60) < 0.005,
+    "mesure propre : " + (mes && Math.round(mes.distanceM)) + " m sur le réseau pour " + (mes && mes.pas) + " pas comptés = " +
+    (mes && mes.m.toFixed(3)) + " m par pas", g2.resultat);
+  verifier(g2.sansAppliquer && g2.longueur === Math.round(80 / n60 * 100) / 100 && g2.prefs === g2.longueur && g2.ferme,
+    "rien de changé avant « Appliquer » ; ensuite taille du pas = " + g2.longueur + " m, enregistrée pour tous les plans", g2);
+
+  // ── Longueur du pas selon la cadence ──
+  await page.evaluate(function () { window.setGlobalPodometre({ stepLength: 0.7 }); window.setGlobalPodoCadenceRef(1.8);
+    window.setRoads([]); window.APP_CONFIG.smartNav = false; });
+  const rapide = signal("soutenue");
+  const nR = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), rapide.ech);
+  const sansC = await rejouerCas(page, "soutenue");
+  const c1 = await reglages(page, { cfg_podoCadence: true });
+  const avecC = await rejouerCas(page, "soutenue");
+  const facteur = 1 + P.CADENCE.pente * (2.1 - 1.8) / 1.8;
+  const echelle = await page.evaluate(function () { return window.APP_CONFIG.scale; });
+  const metres = function (r) { return Math.hypot(r.dx, r.dy) / echelle; };
+  verifier(c1.avant.cadence === false && c1.conf.cadence === true && c1.prefs.podoCadence === true,
+    "case « Adapter la longueur du pas à ma cadence » : éteinte à l'usine, cochée elle s'enregistre", c1.conf);
+  verifier(Math.abs(metres(sansC) - nR * 0.7) < 0.05,
+    "éteinte, marche soutenue : " + metres(sansC).toFixed(1) + " m pour " + nR + " pas de 0,7 m", metres(sansC));
+  verifier(Math.abs(metres(avecC) - nR * 0.7 * facteur) < 0.02 * nR * 0.7 && metres(avecC) > metres(sansC) + 2,
+    "allumée, marche soutenue (2,1 pas/s pour 1,8 de référence) : " + metres(avecC).toFixed(1) + " m (× " + facteur.toFixed(3) + " attendu)",
+    { avec: metres(avecC), sans: metres(sansC) });
+  await page.context().close();
+}
+
 async function sectionTelephone(nav) {
   console.log("§ Téléphone 390×844 — panneau de diagnostic");
   const page = await ouvrirPage(nav, { width: 390, height: 844 });
@@ -605,6 +781,7 @@ async function sectionTelephone(nav) {
     await sectionCrans(nav);
     await sectionNouveau(nav);
     await sectionGalerie(nav);
+    await sectionCalibrage(nav);
     await sectionTelephone(nav);
   } catch (e) {
     problemes.push("exception : " + (e && e.stack || e));
