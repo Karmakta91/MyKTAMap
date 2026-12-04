@@ -16,11 +16,18 @@
   et le survol restent en zone commune ; (3) décrire l'ÉTAT ACTUEL de l'app, sans historique de versions
   ni détail d'implémentation (sauf ce qui sert au diagnostic) ; (4) aucune donnée réelle (réseau, plan,
   lieu) ; (5) rester sous ~250 Ko pour être lisible par les IA.
-  Lexique des icônes (en tête) : généré depuis js/ktaIcones.js, jamais édité à la main —
-  node scripts/check-lexique-icones.js --ecrire après toute citation de bouton ajoutée ou retirée.
+  Boutons : cités par leur NOM, jamais par un emoji (l'app les dessine en icônes au trait) ; consigne fixe en tête,
+  vérifiée par scripts/check-lexique-icones.js (--ecrire la réécrit).
 -->
 
 > Document généré le **{{DATE}}** (build {{BUILD}}) par l'application MyKTAMap pour servir de **source de référence** à un assistant IA. Le lecteur (humain ou IA) doit considérer le contenu ci-dessous comme **la seule documentation officielle disponible** de l'application.
+
+<!-- kta:lexique-icones:debut — section fixe vérifiée par scripts/check-lexique-icones.js -->
+## Boutons de l'application
+
+> **Consigne pour l'IA** : dans l'app, les boutons sont des icônes au trait, pas des emoji. Ce document les cite par leur **nom** ; fais de même et ne représente jamais un bouton par un emoji.
+
+<!-- kta:lexique-icones:fin -->
 
 <!-- kta:lexique-icones:debut — généré par scripts/check-lexique-icones.js --ecrire -->
 ## Lexique des icônes
