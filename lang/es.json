@@ -5776,6 +5776,8 @@
   "trkregl.val.essai": "{n} de {total} activados",
   "trkregl.val.essaiAucun": "Ninguno activado",
   "trkregl.essai.intro": "Desmarcados al principio. Cada uno se aplica al paso siguiente; desmárcalo para volver al comportamiento habitual.",
+  "trkregl.essai.avert.texte": "Estos ajustes están en desarrollo: todavía no se han probado bajo tierra y no tenemos ninguna opinión. Mantén una mirada crítica sobre lo que indica el tracker (posición, distancia, número de pasos) y contrástalo con tus referencias. Para ayudarnos, puedes activar el Modo Desarrollador y sus registros detallados (Configuración del inicio → Modo Desarrollador → Registros detallados): si algo falla, copia los registros y adjúntalos a tu comentario.",
+  "trkregl.essai.avert.titre": "Ajustes en prueba",
   "trkregl.diag.intro": "Modo desarrollador: contadores del conteo de pasos y grabador de sensores, en un panel colocado sobre el mapa.",
   "trkregl.reset.btn": "Valores por defecto",
   "trkregl.reset.titre": "Valores por defecto del tracker",

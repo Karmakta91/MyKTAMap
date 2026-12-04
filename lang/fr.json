@@ -5776,6 +5776,8 @@
   "trkregl.val.essai": "{n} sur {total} activés",
   "trkregl.val.essaiAucun": "Aucun activé",
   "trkregl.essai.intro": "Décochés au départ. Chacun s'applique au pas suivant ; décoche-le pour revenir au comportement habituel.",
+  "trkregl.essai.avert.texte": "Ces réglages sont en cours de développement : ils n'ont encore jamais été éprouvés sous terre et nous n'avons aucun retour. Garde un regard critique sur ce que le tracker t'indique (position, distance, nombre de pas) et recoupe avec tes repères. Pour nous aider, tu peux activer le Mode Développeur et ses logs détaillés (Configuration de l'accueil → Mode Développeur → Logs détaillés) : en cas de souci, copie les logs et joins-les à ton retour.",
+  "trkregl.essai.avert.titre": "Réglages à l'essai",
   "trkregl.diag.intro": "Mode développeur : compteurs du comptage des pas et enregistreur de capteurs, dans un panneau posé sur la carte.",
   "trkregl.reset.btn": "Valeurs par défaut",
   "trkregl.reset.titre": "Valeurs par défaut du tracker",

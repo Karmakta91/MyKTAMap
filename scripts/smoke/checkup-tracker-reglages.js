@@ -266,6 +266,17 @@ async function sectionOrdinateur(nav) {
     out.essai = { config: C.podoNouveau, stock: S.prefs().podoNouveau, titre: S.section("essai").valeur,
       attendu: window.I18n.t("trkregl.val.essai", { n: 1, total: 3 }), toast: toast ? toast.textContent : null,
       zToast: toast ? z(toast) : null, zFenetre: z(S.fenetre()) };
+    // Premier réglage à l'essai coché : avertissement une seule fois, au-dessus de la fenêtre.
+    const avert = document.getElementById("kta-confirm-oui");
+    out.avert = { vu: !!avert, texte: avert ? avert.closest(".kta-readme-modal-overlay").textContent : "",
+      attendu: window.I18n.t("trkregl.essai.avert.titre"),
+      zAvert: avert ? z(avert.closest(".kta-readme-modal-overlay")) : null };
+    if (avert) avert.click();
+    await S.pause(200);
+    const galerie = document.getElementById("cfg_podoLongGalerie");
+    galerie.click(); await S.pause(200);
+    out.avert.second = !!document.getElementById("kta-confirm-oui");
+    galerie.click(); await S.pause(150);
     // Navigation intelligente : par plan.
     const avantNav = S.section("navigation").valeur;
     document.getElementById("cfg_smartNav").click();
@@ -294,6 +305,10 @@ async function sectionOrdinateur(nav) {
     "taille du pas hors bornes : champ rouge, rien d'écrit", G.horsBornes);
   verifier(G.essai.config === true && G.essai.stock === true && G.essai.titre === G.essai.attendu,
     "à l'essai : APP_CONFIG.podoNouveau, stockage, titre « " + G.essai.titre + " »", G.essai);
+  verifier(G.avert && G.avert.vu && G.avert.texte.indexOf(G.avert.attendu) >= 0 &&
+    G.avert.zAvert > G.essai.zFenetre && !G.avert.second,
+    "premier réglage à l'essai coché : avertissement (développement, aucun retour, Mode Développeur et logs), " +
+    "une seule fois, au-dessus de la fenêtre", G.avert);
   verifier(!!G.essai.toast && G.essai.zToast > G.essai.zFenetre,
     "le toast de confirmation reste au-dessus de la fenêtre (" + G.essai.zToast + " > " + G.essai.zFenetre + ")", G.essai);
   verifier(G.nav.config === true && G.nav.stockPlan === true && G.nav.global === undefined && G.nav.portee,

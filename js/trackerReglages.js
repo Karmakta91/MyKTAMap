@@ -42,6 +42,17 @@
   // point, il n'est donc pas utilisé dans cette fenêtre.
   function _metres(v, dec) { return window.KtaPodoAssistant.metres(Number(v), dec); }
 
+  // Premier réglage « à l'essai » coché sur l'appareil : un avertissement, une seule fois (décision produit du
+  // 04/12/2026) — jamais éprouvé sous terre, regard critique, Mode Développeur et logs pour remonter un souci.
+  // Au-dessus de la fenêtre (99999) : sous-modale.
+  const CLE_AVERT_ESSAI = "myktamap_essai_avert_v1";
+  function _avertirEssai() {
+    try { if (localStorage.getItem(CLE_AVERT_ESSAI) === "1") return; } catch (e) { return; }
+    if (typeof window.ktaAlerte !== "function") return;
+    try { localStorage.setItem(CLE_AVERT_ESSAI, "1"); } catch (e) {}
+    window.ktaAlerte(t("trkregl.essai.avert.texte"), { titre: t("trkregl.essai.avert.titre"), zIndex: 100001 });
+  }
+
   function _toast(msg, type) {
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") window.OOMGuard.showToast(msg, type || "info");
   }
@@ -257,6 +268,7 @@
         // Autre comptage ou autre règle d'avance : les trajets déjà mesurés ne valent plus.
         if (p[1] !== "podoApprendre") _oublierAppris();
         _toast(t(el.checked ? p[2] + "On" : p[2] + "Off"), "success");
+        if (el.checked && p[1] !== "podoApprendre") _avertirEssai();
       });
     });
     _rendreAppris();

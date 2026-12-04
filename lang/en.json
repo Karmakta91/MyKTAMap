@@ -5776,6 +5776,8 @@
   "trkregl.val.essai": "{n} of {total} on",
   "trkregl.val.essaiAucun": "None on",
   "trkregl.essai.intro": "Unticked to begin with. Each one applies from the next step; untick it to go back to the usual behaviour.",
+  "trkregl.essai.avert.texte": "These settings are still in development: they have never been tried underground yet and we have no feedback. Stay critical of what the tracker tells you (position, distance, step count) and cross-check with your landmarks. To help us, you can turn on Developer Mode and its detailed logs (home screen Configuration → Developer Mode → Verbose logs): if something goes wrong, copy the logs and attach them to your feedback.",
+  "trkregl.essai.avert.titre": "Trial settings",
   "trkregl.diag.intro": "Developer mode: step-counting counters and sensor recorder, in a panel placed over the map.",
   "trkregl.reset.btn": "Default values",
   "trkregl.reset.titre": "Tracker default values",
