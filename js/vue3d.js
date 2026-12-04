@@ -993,7 +993,9 @@
   // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont une partie est
   // au-dessus du trou percé descend entière en roche pleine jusqu'au sol du dessous, où elle arrête le pas
   // (_plongeantsDe) ; une structure du niveau du dessous dont le centre est sous le trou monte jusqu'au plafond du
-  // niveau de la zone (_etendueDebouche).
+  // niveau de la zone (_etendueDebouche). Pilier à bras compris. Structure en ligne (front, mur) du niveau de la
+  // zone : seuls ses morceaux au-dessus du trou percé descendent, le reste garde son niveau (_morceauxLigne) ; un arc
+  // de soutènement tient au plafond, il ne descend pas.
   // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
   // Garde-fou : scripts/smoke/checkup-debouche.js.
   const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
@@ -1192,11 +1194,18 @@
 
 
   // Voisin : sans les sols abaissés qui débouchent sur le niveau actif ni les structures qui y plongent (il les
-  // dessine, contrat : DEBOUCHE).
+  // dessine, contrat : DEBOUCHE) ; d'une structure en ligne, il garde les morceaux hors du trou.
   function _horsDebouchesActifs(d) {
-    const N = _e.niveau;
+    const N = _e.niveau, out = [];
     d.zones = d.zones.filter(function (z) { return !_deboucheVers(z, N); });
-    d.structures = d.structures.filter(function (s) { return !_plongeIci(s); });
+    d.structures.forEach(function (s) {
+      if (!_plongeIci(s)) { out.push(s); return; }
+      if (!_estLigne(s.type)) return;
+      _morceauxLigne(s).dehors.forEach(function (pts) {
+        out.push(Object.assign({}, s, { points: pts, _v3dHors: true, _v3dSource: s }));
+      });
+    });
+    d.structures = out;
   }
 
   // Masse d'un débouché du niveau de la scène (le sien, m.decale = 0) qui contient la place (x, z m), ou null : la
@@ -1249,9 +1258,11 @@
   }
 
   // Structure `s` (objet de la session, d'un calque ou de l'index du tracker) prise dans la partie PERCÉE d'un
-  // débouché (contrat : DEBOUCHE) → { z, d } | null. Elle est du niveau de la zone ou de celui du dessous, en volume
-  // (ni ligne, ni arc, ni pilier à bras : posé à la main sur un sol qui n'existe plus). Jamais en rendu galerie
-  // (aucune structure). En cache par objet, jusqu'au prochain _reindexer.
+  // débouché (contrat : DEBOUCHE) → { z, d } | null. Elle est du niveau de la zone ou de celui du dessous ; jamais
+  // un arc. Jamais en rendu galerie (aucune structure). En cache par objet, jusqu'au prochain _reindexer.
+  // Structure en ligne : du niveau de la zone seulement, prise si un de ses morceaux est au-dessus du trou percé
+  // (_coupesLigne). Ses morceaux posés par _plongeantsDe portent leur débouché (_v3dDedans) ; ceux que le voisin
+  // garde (_horsDebouchesActifs, _v3dHors) ne sont jamais pris.
   // ⚠️ contrat (décision produit) : une structure du niveau de la ZONE est prise dès qu'une PARTIE d'elle est
   // au-dessus du trou percé (contour et structure se recoupent, ou l'un contient l'autre) : elle descend ENTIÈRE,
   // même à cheval sur le bord ou centrée hors du contour — vue d'en bas, aucune structure du dessus ne reste
@@ -1259,12 +1270,15 @@
   // dresserait un pilier fantôme sur le sol du niveau de la zone, hors du trou).
   function _structureDansTrou(s) {
     const e = _e;
-    if (e.rendu === "galerie" || !s || !Array.isArray(s.points) || s.points.length < 3) return null;
+    if (e.rendu === "galerie" || !s || !Array.isArray(s.points) || s._v3dHors) return null;
+    if (s._v3dDedans) return s._v3dDedans;
+    const ligne = s.type !== "arc" && _estLigne(s.type);
+    if (s.points.length < (ligne ? 2 : 3)) return null;
     if (!e.dansTrou) e.dansTrou = new WeakMap();
     if (e.dansTrou.has(s)) return e.dansTrou.get(s);
     let r = null;
     const L = _zonesDebouche();
-    if (L.length && s.type !== "arc" && s.type !== "pilier-bras" && !_estLigne(s.type)) {
+    if (L.length && s.type !== "arc") {
       const lvl = Number.isInteger(s.level) ? s.level : 0, c = _centreM(s.points, e.sc);
       const S = s.points.map(function (q) { return [q.x / e.sc, q.y / e.sc]; });
       for (let i = 0; i < L.length && !r; i++) {
@@ -1272,6 +1286,10 @@
         if (lvl !== d.niveau && lvl !== d.dessous) continue;
         const p = _percesDe(L[i].z, d.dessous);
         if (p.aucun) continue;
+        if (ligne) {
+          if (lvl === d.niveau && _coupesLigne(s.points, p).dedans.length) r = L[i];
+          continue;
+        }
         const centre = c[0] >= p.x0 && c[0] <= p.x1 && c[1] >= p.z0 && c[1] <= p.z1 && _dansRing(p.ring, c[0], c[1]);
         if (!centre && lvl !== d.niveau) continue;
         // Places de la structure au-dessus du contour : son centre, ses sommets, les milieux de ses côtés ; sommets
@@ -1297,6 +1315,45 @@
     return r;
   }
 
+  // Polyligne `points` (px) coupée au contour `p` (_percesDe) → { dedans, dehors } : suites de points (px) au-dessus
+  // du trou percé, et hors de lui. Deux suites voisines partagent leur point de coupe.
+  function _coupesLigne(points, p) {
+    const sc = _e.sc, R = { dedans: [], dehors: [] };
+    let cur = null, dans = null;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1];
+      if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x)) { cur = null; continue; }
+      const A = [a.x / sc, a.y / sc], B = [b.x / sc, b.y / sc], l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (l < 1e-9) continue;
+      const ts = [0, 1];
+      for (let j = 0; j < p.ring.length; j++) {
+        const x = _croisement(A, B, p.ring[j], p.ring[(j + 1) % p.ring.length]);
+        if (x) ts.push(Math.hypot(x[0] - A[0], x[1] - A[1]) / l);
+      }
+      ts.sort(function (u, v) { return u - v; });
+      const pt = function (t) {
+        return t <= 0 ? a : t >= 1 ? b : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      };
+      for (let k = 0; k + 1 < ts.length; k++) {
+        if ((ts[k + 1] - ts[k]) * l < 1e-6) continue;
+        const t = (ts[k] + ts[k + 1]) / 2, mx = A[0] + (B[0] - A[0]) * t, mz = A[1] + (B[1] - A[1]) * t;
+        const d = mx >= p.x0 && mx <= p.x1 && mz >= p.z0 && mz <= p.z1 && _dansRing(p.ring, mx, mz) &&
+          (p.tout || _perce(p, mx, mz));
+        if (cur && dans === d) { cur.push(pt(ts[k + 1])); continue; }
+        cur = [pt(ts[k]), pt(ts[k + 1])];
+        dans = d;
+        (d ? R.dedans : R.dehors).push(cur);
+      }
+    }
+    return R;
+  }
+
+  // Morceaux (_coupesLigne) d'une structure en ligne prise dans un débouché (_structureDansTrou).
+  function _morceauxLigne(s) {
+    const t = _structureDansTrou(s);
+    return t ? _coupesLigne(s.points, _percesDe(t.z, t.d.dessous)) : { dedans: [], dehors: [s.points] };
+  }
+
   // Point de croisement des segments [a, b] et [c, d] ([x, z] m), ou null (parallèles ou disjoints).
   function _croisement(a, b, c, d) {
     const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
@@ -1318,12 +1375,22 @@
   }
 
   // Structures du niveau du dessus qui plongent jusqu'au sol de `niveau` : dessinées par lui et bloquantes avec lui
-  // (contrat : DEBOUCHE). Filtres de la carte appliqués.
+  // (contrat : DEBOUCHE). Filtres de la carte appliqués. D'une structure en ligne, ses morceaux au-dessus du trou
+  // seulement : des copies qui portent leur débouché (_v3dDedans) et gardent l'original dans _v3dSource (la visée et
+  // la fiche le retrouvent : _objetVu, _memeObjet).
   function _plongeantsDe(niveau) {
-    if (_e.rendu === "galerie" || niveau !== _e.niveau || !_zonesDebouche().length) return [];
-    return _filtrer(_tab(window.getStructures), _tab(window.getAllEmbeddedStructures), "structTypes", function (o) {
+    const out = [];
+    if (_e.rendu === "galerie" || niveau !== _e.niveau || !_zonesDebouche().length) return out;
+    _filtrer(_tab(window.getStructures), _tab(window.getAllEmbeddedStructures), "structTypes", function (o) {
       return o.type;
-    }).filter(_horsTrace).filter(_plongeIci);
+    }).filter(_horsTrace).filter(_plongeIci).forEach(function (s) {
+      if (!_estLigne(s.type)) { out.push(s); return; }
+      const t = _structureDansTrou(s);
+      _morceauxLigne(s).dedans.forEach(function (pts) {
+        out.push(Object.assign({}, s, { points: pts, _v3dDedans: t, _v3dSource: s }));
+      });
+    });
+    return out;
   }
 
   // Étendue verticale [bas, haut] (m, repère du niveau du contexte) d'une structure prise dans un débouché (contrat :
@@ -2144,13 +2211,20 @@
 
   // Mur d'épaisseur réelle le long d'une polyligne : un pavé par segment, prolongé d'une demi-épaisseur aux deux
   // bouts pour fermer les angles. `m` : texture comme _prisme, l'appareil suit la longueur parcourue.
-  function _murLigne(lot, points, sc, ep, h, col, m) {
-    const p0 = points[0];
+  // `etendue` ([y0, y1], facultatif) : morceau pris dans un débouché (_etendueDebouche), ombre de contact à ses
+  // bouts.
+  function _murLigne(lot, points, sc, ep, h, col, m, etendue) {
+    const p0 = points[0], O = lot.ombre;
     let parcouru = m && p0 ? ((p0.x / sc * 0.37 + p0.y / sc * 0.61) % m + m) % m : 0;
-    _pavesLigne(points, sc, ep).forEach(function (q) {
-      _prismePied(lot, q.ring, h, col, true, m, m ? parcouru : undefined);
-      parcouru += q.l;
-    });
+    if (etendue && O) lot.ombre = Object.assign({}, O, { sol: etendue[0], plafond: etendue[1] });
+    try {
+      _pavesLigne(points, sc, ep).forEach(function (q) {
+        if (etendue) _prisme(lot, q.ring, etendue[0], etendue[1], col, true, m, m ? parcouru : undefined);
+        else _prismePied(lot, q.ring, h, col, true, m, m ? parcouru : undefined);
+        parcouru += q.l;
+      });
+    } finally { lot.ombre = O; }
+    if (etendue) _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
   }
 
   // Pavés d'une structure en ligne (_murLigne) → [{ ring (contour de sens positif, m), l (longueur du segment, m) }].
@@ -2612,17 +2686,26 @@
       const lot = tex ? lotsTex[tex] : _estMur(s.type) ? murs : opaque;
       const hs = h;   // mur compris : ramené en vue d'édition par _echelleMurs
       const pente = _structurePente(s);
-      if (tex === "roche" && s.type === "pilier-bras" && _pilierBras(lot, s, pente, hs, col, m)) {
-        if (!pente) _structureSurTremie(lot, s, hs, col, m);
-        continue;
+      // Prise dans un débouché (contrat : DEBOUCHE) : une seule géométrie sur toute son étendue. Vue du niveau du
+      // dessous (pied à 0), elle monte jusqu'au plafond du niveau de la zone ; vue du niveau de la zone, le pied d'un
+      // pilier à bras et d'une ligne suit le fond (_fondPied).
+      const ed = pente ? null : _etendueDebouche(s), monte = ed && ed[0] === 0 ? ed : null;
+      if (tex === "roche" && s.type === "pilier-bras") {
+        const O = lot.ombre;
+        if (monte && O) lot.ombre = Object.assign({}, O, { plafond: monte[1] });
+        let fait;
+        try { fait = _pilierBras(lot, s, pente, monte ? monte[1] : hs, col, m); } finally { lot.ombre = O; }
+        if (fait) {
+          if (monte) _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
+          if (!pente) _structureSurTremie(lot, s, hs, col, m);
+          continue;
+        }
       }
       if (pente) {
         _structureSurPente(lot, s, pente, hs, col, m);
       } else if (_estLigne(s.type)) {
-        _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m);
+        _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
       } else {
-        // Prise dans un débouché (contrat : DEBOUCHE) : une seule géométrie sur toute son étendue.
-        const ed = _etendueDebouche(s);
         if (ed) _prismeEtendu(lot, _anneau(s.points, sc), ed[0], ed[1], col, m);
         else _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
       }
@@ -5397,6 +5480,7 @@
     d.structures = d.structures.concat(plongeants);
     e.plongeNiveaux = plongeants.map(function (s) { return Number.isInteger(s.level) ? s.level : 0; })
       .filter(function (n, i, t) { return t.indexOf(n) === i; });
+    e.plongeLignes = plongeants.filter(function (s) { return !!s._v3dDedans; });
     e.structPente = new Map(); e.paroisCoupees = 0; e.zonesPente = 0;
     e.pansDebouche = null; e.debouchesDessines = 0;
     if (!reprise) e.piliersBras = null;   // relevé des piliers à bras (_pilierBras) : tuiles reprises gardées
@@ -7079,9 +7163,10 @@
   // getAllEmbeddedPoints, getAllEmbeddedZones…) rendent des objets NEUFS à chaque appel, une annulation rend des
   // copies. Même uid ; sans uid (calque ancien), un POI = même id, même place et même niveau, un objet = même type et
   // même tableau de points (partagé par les copies d'un calque). La copie d'un POI jonction posée sur un autre de ses
-  // niveaux (_collecter, _v3dJonction) est ramenée à son original.
+  // niveaux (_collecter, _v3dJonction) est ramenée à son original, comme le morceau d'une structure en ligne coupée
+  // à un débouché (_v3dSource).
   function _memeObjet(a, b) {
-    a = a && a._v3dJonction || a; b = b && b._v3dJonction || b;
+    a = a && (a._v3dJonction || a._v3dSource) || a; b = b && (b._v3dJonction || b._v3dSource) || b;
     if (a === b) return true;
     if (!a || !b) return false;
     if (a.uid || b.uid) return a.uid === b.uid;
@@ -10797,6 +10882,19 @@
   // Dans les trois rendus, les zones qui bouchent (KtaGalerie.zonesBloquent : remblais, effondrement, inaccessible).
   // ⚠️ contrat : la 3D seulement ; ktaSegmentsBloquesParStructure (pas du tracker en 2D) ne lit aucune zone.
   // `depart` ({ x, y } px, facultatif) : place d'où part le pas ; une zone qui la contient ne l'arrête pas.
+  // Le segment sg ([x0, y0, x1, y1] px) coupe-t-il un morceau de ligne qui plonge jusqu'au sol du niveau
+  // (e.plongeLignes) ?
+  function _coupeLignePlongeante(sg) {
+    const l = _e.plongeLignes, a = [sg[0], sg[1]], b = [sg[2], sg[3]];
+    for (let i = 0; i < l.length; i++) {
+      const pts = l[i].points;
+      for (let k = 0; k + 1 < pts.length; k++) {
+        if (_croisement(a, b, [pts[k].x, pts[k].y], [pts[k + 1].x, pts[k + 1].y])) return true;
+      }
+    }
+    return false;
+  }
+
   function _juger(segs, depart) {
     const n = _niveauPas(), z = window.KtaGalerie.zonesBloquent(segs, n, depart, _e.rendu);
     let r;
@@ -10811,9 +10909,15 @@
       // Structures du niveau du dessus qui plongent jusqu'à notre sol par un débouché (_plongeantsDe).
       (_e.plongeNiveaux || []).forEach(function (o) {
         if (typeof window.ktaSegmentsBloquesParStructure !== "function") return;
-        const q = window.ktaSegmentsBloquesParStructure(segs, o, true, _plongeIci);
+        const q = window.ktaSegmentsBloquesParStructure(segs, o, true, function (s) {
+          return _plongeIci(s) && !_estLigne(s.type);
+        });
         r = r.map(function (b, i) { return b || q[i]; });
       });
+      // Leurs lignes (fronts, murs) : les morceaux au-dessus du trou seulement, un pas qui les coupe est refusé.
+      if ((_e.plongeLignes || []).length) {
+        r = r.map(function (b, i) { return b || _coupeLignePlongeante(segs[i]); });
+      }
       // Structures d'un niveau entremêlé qui montent dans notre tranche (_niveauxQuiBloquent).
       (_e.autresBloquent || []).forEach(function (o) {
         if (typeof window.ktaSegmentsBloquesParStructure !== "function") return;
@@ -11284,6 +11388,7 @@
   }
 
   function _objetVu(famille, o) {
+    o = o._v3dSource || o;
     return { famille: famille, obj: o, session: _tab(_lecteurs(famille)[0]).indexOf(o) >= 0 };
   }
 
