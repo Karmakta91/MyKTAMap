@@ -1619,15 +1619,22 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   une chute, mais relue dès qu'elle finit, `e.finChute`, sans attendre un pas — 🩸 sinon, immobile au fond, la scène
   reste celle du niveau quitté, dont la règle refuse un pas qui sort du contour ; la caméra ne saute pas : les deux scènes dessinent le même creux, décalé du dénivelé) ; le fond borgne
   reste au niveau de la zone.
-  **Piliers** (rendus à structures ; `_structureDansTrou` : structure en volume — ni ligne, ni arc, ni pilier à
-  bras) : celle du niveau de la zone dont **une partie** est au-dessus du trou percé (contour et structure se
+  **Piliers** (rendus à structures ; `_structureDansTrou` : toute structure sauf l'arc de soutènement, qui tient au
+  plafond) : celle du niveau de la zone dont **une partie** est au-dessus du trou percé (contour et structure se
   recoupent, ou l'un contient l'autre : à cheval sur le bord ou centrée dehors comprise) **descend entière en roche
   pleine jusqu'au sol du dessous** — vue d'en bas, aucune n'est suspendue ; le niveau du dessous actif la dessine lui-même de
   son sol au plafond du niveau de la zone et elle y arrête le pas (`_plongeantsDe`, `_juger` par le filtre `garder`
-  de `tracking.js > ktaSegmentsBloquesParStructure` ; le voisin ne la dessine plus). Celle du niveau du dessous dont
+  de `tracking.js > ktaSegmentsBloquesParStructure` ; le voisin ne la dessine plus). Le **pilier à bras** suit la
+  même règle (🧱 : ses assises montées sur toute la hauteur). Une **structure en ligne** (front, mur en ligne) du
+  niveau de la zone est coupée au contour (`_coupesLigne`, `_morceauxLigne`) : seuls ses morceaux au-dessus du trou
+  percé descendent — le niveau du dessous les dessine (copies de même `uid`, `_v3dDedans`) et un pas qui les coupe
+  y est refusé (`e.plongeLignes`, `_coupeLignePlongeante`) ; le reste garde son niveau, dessiné par le voisin
+  (`_horsDebouchesActifs`, copies `_v3dHors`) : une ligne longue ne dresse pas de mur en travers du niveau du
+  dessous. Vue de son propre niveau, la ligne descend par pavé, comme dans tout sol abaissé (`_fondPied`).
+  Une structure en volume du niveau du dessous dont
   le centre est sous le trou **monte jusqu'au plafond du niveau de la zone** (`_etendueDebouche`, dans tout contexte)
   et arrête le pas dans le contour (`_monteIci`) ; à cheval, centre dehors, elle garde sa hauteur (elle dresserait
-  un pilier fantôme sur le sol du niveau de la zone, hors du trou).
+  un pilier fantôme sur le sol du niveau de la zone, hors du trou) ; une ligne du niveau du dessous garde sa hauteur.
   **Remonter** (décision produit ; contrat `REMONTEE`) : sans pente ni passage, le trou n'est plus un aller simple.
   Au niveau du dessous, dans la partie percée, à moins de `PASSAGE` (2 m) d'un bord du trou, la boîte des passages
   (🪜) propose « remonter au bord du trou » (`_ciblesProches`, cible `bord`, relue à chaque toucher) ; le toucher,
