@@ -30,11 +30,15 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\release\merge-main.ps1
 #   ... -SkipGuards   → saute la suite de garde-fous (déjà tournée à l'instant)
 #   ... -DryRun       → montre tout, ne touche à rien
+#   ... -DataDeroge "<motif>" → ligne `Data-deroge:` ajoutée au message du merge, quand la branche apporte un
+#       changement de data/ déjà dérogé (relevé fictif) : le hook commit-msg refuserait sinon le merge. Motif
+#       écrit par KARMA seul, 5 caractères minimum.
 # =====================================================================
 [CmdletBinding()]
 param(
   [switch]$SkipGuards,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [string]$DataDeroge
 )
 
 $ErrorActionPreference = "Stop"
@@ -301,7 +305,12 @@ $releve | ForEach-Object { Write-Host "     $_" -ForegroundColor DarkGray }
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $msgMerge = Join-Path $env:TEMP ("mkm-merge-" + [guid]::NewGuid().ToString("N") + ".txt")
 $msgTag   = Join-Path $env:TEMP ("mkm-tag-" + [guid]::NewGuid().ToString("N") + ".txt")
-[System.IO.File]::WriteAllText($msgMerge, ("Merge branch '$branche' ($vJson)`n`n" + ($releve -join "`n") + "`n"), $utf8)
+$ligneData = ""
+if ($DataDeroge) {
+  if ($DataDeroge.Trim().Length -lt 5) { Stop-Net "-DataDeroge : motif de 5 caractères minimum." }
+  $ligneData = "`nData-deroge: " + $DataDeroge.Trim() + "`n"
+}
+[System.IO.File]::WriteAllText($msgMerge, ("Merge branch '$branche' ($vJson)`n`n" + ($releve -join "`n") + "`n" + $ligneData), $utf8)
 [System.IO.File]::WriteAllText($msgTag, ("MyKTAMap $vJson`n`n" + ($releve -join "`n") + "`n"), $utf8)
 & node scripts/check-noms-reels.js --message $msgMerge
 if ($LASTEXITCODE -ne 0) {
