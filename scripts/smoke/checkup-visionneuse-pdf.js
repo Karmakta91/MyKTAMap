@@ -23,7 +23,6 @@
 const { moteurs, lancerMoteur } = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
-const planSynthetique = require("./plan-synthetique.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {
@@ -135,7 +134,6 @@ async function ouvrirRecitCarnet(page) {
 
 async function nouvellePage(nav, opts, initScript) {
   const ctx = await nav.newContext(Object.assign({ viewport: { width: 1280, height: 860 } }, opts || {}));
-  await planSynthetique.installer(ctx);
   const page = await ctx.newPage();
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message).slice(0, 200)); });

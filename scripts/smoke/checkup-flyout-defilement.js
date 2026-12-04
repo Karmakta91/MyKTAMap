@@ -27,7 +27,6 @@
 const lanceur = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
-const planSynthetique = require("./plan-synthetique.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);   // même port que server.js
 const LS_PREGATES = {
@@ -336,7 +335,6 @@ async function controlerDynamique(page, f) {
 
 async function jouerFormat(nav, moteur, f) {
   const ctx = await nav.newContext({ viewport: f.vp, hasTouch: true, isMobile: true, serviceWorkers: "block" });
-  await planSynthetique.installer(ctx);
   const page = await ctx.newPage();
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });

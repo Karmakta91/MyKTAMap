@@ -68,11 +68,6 @@
 
 ## Plus tard
 
-- **Checkups qui dépendent du relevé fictif complet hors Git** — `data/test` n'est pas suivi : visionneuse PDF, légende des
-  icônes, exports des structures, export SIG échouent dans toute copie (exception JSON du harnais). Repli opt-in
-  `scripts/smoke/plan-synthetique.js` (`KTA_PLAN_SYNTH=1`) : Chromium seul ; reste WebKit et les autres checkups.
-  `qui: Claude · action: brancher le plan synthétique (Chromium et WebKit) dans ces checkups, ou suivre un relevé fictif
-  · fini: ces checkups verts dans une copie neuve · depuis: 04/12/2026 · taille: S · id: checkups-releve-fictif`
 
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
@@ -102,15 +97,7 @@
   `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
   appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
 
-- **Volume exploité : compter la profondeur d'un sol abaissé qui débouche** — ⚠️ doc seule (ETUDE_REMBLAIS.md,
-  limites) : le volume compte encore part × hauteur ; un débouché descend jusqu'au sol du niveau du dessous.
-  `qui: Claude · action: lire volumeExploite.js puis compter la profondeur du débouché · fini: volume d'un débouché = dénivelé des deux sols, prouvé au checkup · depuis: 03/12/2026 · taille: S · id: volume-debouche-profondeur`
 
-- **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
-  au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
-  calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
-  `qui: Claude · action: corriger quand un geste de recalage local existera · fini: export identique à la carte avec un calage des prefs · depuis: 21/11/2026 · taille: XS
-  · id: export-calage-local`
 
 - **Téléchargement de fichier commun, repli partage iPhone** — une vingtaine de modules recopient le même lien Blob
   + `download` (secoursMode, sessionExporter, refonteInterface…), aucun ne passe par `navigator.share` sur iOS, où le
@@ -152,3 +139,8 @@
   `qui: KARMA · action: dire si l itinéraire doit dépendre du rendu mixte, puis lot pathfinder.js (modèle mixte, phrase
   iti.masse dédiée fr/en/es) · fini: coût et annonce sous la dalle, check et checkup verts · depuis: 04/12/2026
   · taille: M · id: iti-dalle-entremeles`
+
+- **Checkup 3D § 56 : le disque de ciel mesuré a un « bord » à gauche** — `KTA_V3D_SEUL=puits-ciel`, cas portée 15 m sous un
+  conduit de 26 m : sauts de luminance 73 / 6 / 0 / 1 (limite 25). Sur la capture le disque est lisible et sans coupure ;
+  🔬 hypothèse : la mesure (120 px autour du disque) touche l'arête d'une paroi texturée. Non tranché, rien corrigé.
+  `qui: Claude · action: lire la capture du cas et durcir la mesure, ou corriger le disque si le bord est réel · fini: § 56 vert, ou défaut du disque décrit · depuis: 05/12/2026 · taille: S · id: v3d-disque-ciel-mesure`
