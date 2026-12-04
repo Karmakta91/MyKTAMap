@@ -46,11 +46,6 @@
   · taille: S · id: test-appareil-photos-export`
 
 
-- **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
-  est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'`. Décision KARMA 29/11/2026 : retirer
-  le repli, le bouton « Ouvrir / Enregistrer » suffit (pas de reproduction sous WebKit).
-  `qui: Claude · action: retirer le repli iframe, garder le bouton · fini: plus d'iframe blob dans le repli, checkup
-  · depuis: 24/11/2026 · taille: XS · id: safari-ancien-apercu-pdf`
 
 ## Ensuite
 

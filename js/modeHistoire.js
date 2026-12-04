@@ -886,15 +886,9 @@
       bloc.appendChild(window.ktaActionPdf(blob, name, url));
       wrap.appendChild(bloc);
     } else {
-      // Bouton « Ouvrir » en plus de l'iframe : si la CSP du serveur bloque l'iframe (frame-src), et pour qui
-      // préfère un onglet dédié (zoom natif, copie du texte).
+      // 🩸 Pas d'iframe sur le blob: de repli : WebKit la refuse sous `frame-ancestors 'none'` (cadre vide) ; le
+      // bouton « Ouvrir / Enregistrer » et le lien d'onglet suffisent.
       _poserActions(wrap, url, name, blob);
-      const iframe = document.createElement("iframe");
-      iframe.className = "kta-histoire-pdf-iframe";
-      iframe.src = url;
-      iframe.title = window.I18n.t("histoire.pdf.iframe.title", { name: (name || "histoire.pdf") });
-      iframe.setAttribute("allow", "fullscreen");
-      wrap.appendChild(iframe);
     }
   }
 

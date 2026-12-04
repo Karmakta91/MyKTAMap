@@ -11,7 +11,7 @@
 //   3. fermeture : aucune visionneuse ouverte, aucun canvas, document et worker libérés ;
 //   4. Carnet > Récits : même visionneuse, même nombre de pages, libérée à la fermeture de la fiche ;
 //   5. appareil sans les API du build moderne (Math.sumPrecise retiré) : pas de visionneuse, PDF.js jamais
-//      importé ; agent iPhone : bouton « Ouvrir / Enregistrer » ou lien ; PC : iframe ;
+//      importé ; bouton « Ouvrir / Enregistrer » ou lien, jamais d'iframe ;
 //   6. hors ligne (Chromium) : précache complet, réseau coupé (context.setOffline), page rechargée, Carnet :
 //      la visionneuse s'ouvre, fichiers de lib/pdfjs/ servis par le Service Worker et présents dans le cache.
 // ⚠️ WebKit sous Windows (Playwright) refuse tout Blob dans IndexedDB et la plupart des écritures du précache :
@@ -23,6 +23,7 @@
 const { moteurs, lancerMoteur } = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
+const planSynthetique = require("./plan-synthetique.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {
@@ -134,6 +135,7 @@ async function ouvrirRecitCarnet(page) {
 
 async function nouvellePage(nav, opts, initScript) {
   const ctx = await nav.newContext(Object.assign({ viewport: { width: 1280, height: 860 } }, opts || {}));
+  await planSynthetique.installer(ctx);
   const page = await ctx.newPage();
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message).slice(0, 200)); });
@@ -327,8 +329,8 @@ async function passeSansApi(nav, nom) {
     const a = await page.evaluate(actionPdf, "#kta-histoire-pdf-wrap");
     verifier(!e.present, cas.libelle + " : pas de visionneuse", e);
     verifier(e.etat && !e.etat.libChargee, cas.libelle + " : PDF.js jamais importé", e.etat);
-    if (cas.libelle === "PC") verifier(e.iframe, "PC : iframe en repli", e);
-    else verifier(a.bouton || a.lien, "agent iPhone : « Ouvrir / Enregistrer » ou lien présent", a);
+    verifier(!e.iframe, cas.libelle + " : aucune iframe de repli (blob: refusé par WebKit)", e);
+    verifier(a.bouton || a.lien, cas.libelle + " : « Ouvrir / Enregistrer » ou lien présent", a);
     await page.evaluate(function () { window.ModeHistoire.close(); });
     // 🩸 WebKit refuse l'iframe d'un blob: (le document hérite de frame-ancestors 'none') : limite de l'iframe de
     // repli, antérieure à la visionneuse, dite ici sans faire rougir le checkup.
