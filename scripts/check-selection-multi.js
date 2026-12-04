@@ -534,5 +534,38 @@ const ligne = (x, y, l) => [{ x: x, y: y }, { x: x + l, y: y }];
   });
 }
 
+// ── 9 bis. ⏪ / ⏩ du niveau en lot : la liaison du portail suit (vrai historique) ──────
+{
+  const h = contexte();
+  delete h.ctx.HistoryManager;
+  h.ctx.document.addEventListener = () => {};   // raccourcis clavier de historyManager.js, sans objet ici
+  vm.runInContext(fs.readFileSync("js/historyManager.js", "utf8"), h.ctx, { filename: "js/historyManager.js" });
+  const SZ = h.ctx.KtaSelectionZone, HM = h.ctx.HistoryManager;
+  Object.assign(h.ctx.APP_CONFIG, { multiLevel: true, activeLevel: 0, visibleLevels: [0], availableLevels: [-1, 0] });
+  h.ctx._currentLoadedPlanId = "plan_a";
+  // Liaison factice : un côté par point, au niveau que le dernier geste lui a écrit (onPointLevelChanged).
+  const cote = { pt_p: 0 }, appels = [];
+  h.ctx.InterPlanLinks = {
+    onPointLevelChanged: (planId, o) => {
+      appels.push(planId + ":" + o.uid);
+      if (o.uid in cote) cote[o.uid] = o.level || 0;
+    }
+  };
+  h.P = [{ uid: "pt_p", id: "P", x: 5, y: 5, level: 0 }, { uid: "pt_q", id: "Q", x: 9, y: 9, level: -1 }];
+  SZ.niveauLot({ editorPoints: [h.P[0]] }, -1);
+  t("niveau en lot : la liaison du portail suit le point (-1)", cote.pt_p === -1);
+  appels.length = 0;
+  HM.undo();
+  t("🩸 ⏪ du niveau en lot : point ET liaison remis à l'ancien niveau",
+    h.P[0].level === 0 && cote.pt_p === 0);
+  t("⏪ : seul le point dont le niveau a changé repasse par la liaison (planId courant)",
+    appels.length === 1 && appels[0] === "plan_a:pt_p");
+  HM.redo();
+  t("⏩ : point et liaison reviennent au niveau choisi", h.P[0].level === -1 && cote.pt_p === -1);
+  const SRC = fs.readFileSync("js/historyManager.js", "utf8");
+  t("câblage : undo ET redo appellent _liaisonsSuivent",
+    (SRC.match(/_liaisonsSuivent\(currentState\)/g) || []).length === 2);
+}
+
 console.log(ko === 0 ? "\n🎉 sélection multiple + conversion en lot : tout passe" : "\n⚠️ " + ko + " echec(s)");
 process.exit(ko === 0 ? 0 : 1);

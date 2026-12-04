@@ -12,7 +12,8 @@
 //   pour une sortie → distance à vol d'oiseau, affichée comme NON vérifiée, en fin de liste.
 // Vibration : trouvée → medium ; aucune → error.
 // Expose : window.SortieUrgence — declencher(), declencherDepuis(x, y, level, opts), isActive(), relancerDepuis(pos),
-//   demandeLaCarte() (declencher() demandera la position sur la carte : la vue 3D se ferme d'abord),
+//   demandeLaCarte() (declencher() demandera la position sur la carte ; une vue 3D ouverte se ferme d'abord,
+//   _modePickerCarte),
 //   estUneSortie(point) (règle des sorties, lue aussi par la mini-carte de la vue 3D)
 // Garde-fous : scripts/check-guidage.js, scripts/check-position-confirmee.js · Doc : docs/architecture/tracking.md
 
@@ -494,21 +495,34 @@
     });
   }
 
+  // ⚠️ contrat : le choix se joue sur la carte 2D, quel que soit le chemin qui déclenche (🚨 de l'en-tête ou de la
+  // vue 3D, commande vocale, raccourci du Mode Secours) : une vue 3D ouverte se ferme d'abord
+  // (utils.js > ktaCarteAuPremierPlan), sinon la carte du choix resterait sous elle. Elle ne se rouvre pas : la
+  // fenêtre de la sortie et son « Tracer » suivent sur la carte.
   SU._modePickerCarte = function() {
     _fermerModale();
     if (!window.map) {
       window.ktaAlerte(window.I18n.t("sortie.erreur.carteIndispo"), { type: "erreur" });
       return;
     }
+    if (typeof window.ktaCarteAuPremierPlan === "function") {
+      window.ktaCarteAuPremierPlan().then(_armerPicker);
+      return;
+    }
+    _armerPicker();
+  };
+
+  function _armerPicker() {
     // Picker partagé (utils.js) : floater « Où es-tu ? » + Annuler, clic capturé même sur un marqueur, et le tap
-    // RECALE le tracker (position confirmée pour « Tracer », Urgence XL, « Y aller »).
+    // RECALE le tracker (position confirmée pour « Tracer », Urgence XL, « Y aller »). `urgence` : le floater porte
+    // l'état lu par itiSurvol.js > urgenceEnCours (survols 2D et 3D coupés tant qu'il est là).
     if (typeof window.ktaDemanderPositionCarte === "function") {
       window.ktaDemanderPositionCarte(function(p) {
         // Niveau choisi (ou actif) : l'évacuation part d'une galerie de CE niveau, « Tracer » le garde (origine).
         const o = { x: p.x, y: p.y };
         if (Number.isInteger(p.niveau)) o.level = p.niveau;
         _lancer(o, { mode: "clic" });
-      }, { icone: "🚨", texte: window.I18n.t("sortie.pick.floater") });
+      }, { icone: "🚨", texte: window.I18n.t("sortie.pick.floater"), urgence: true });
       return;
     }
     // Repli (helper absent) : picker nu, sans floater
@@ -528,7 +542,7 @@
       _lancer({ x: x, y: y }, { mode: "clic" });
     };
     window.map.on("click", _pickHandler);
-  };
+  }
 
   SU._fermer = function() { _fermerModale(); };
 

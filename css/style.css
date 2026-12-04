@@ -19086,6 +19086,12 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   /* 🩸 .leaflet-popup-content input impose width: 100 % !important : la saisie libre reste dans la ligne des crans. */
   width: 5em !important; flex: 0 0 auto; margin-top: 0 !important; padding: 2px 6px !important;
 }
+/* ± collé au champ « Autre » : le clavier décimal d'un téléphone n'a pas de « − ». */
+.kta-note-popup .kta-note-popup-comble-signe {
+  flex: 0 0 auto; min-width: 32px; min-height: 28px; margin-left: -8px; padding: 2px 8px; border-radius: 5px;
+  background: transparent; border: 1px solid var(--kta-interaction); color: var(--kta-interaction);
+  font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer;
+}
 .kta-note-popup-comble-metres { margin-top: 4px; color: var(--kta-texte-3); }
 /* Sorte d'une masse au sol (utils.js > _natureHtml) : Remblai / Masse non exploitée, cachée pour une part négative. */
 .kta-note-popup-nature { margin-top: 8px; }
@@ -19109,6 +19115,21 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
   height: 14px; }
 .kta-legende-rampe svg { width: 16px; height: 16px; stroke-width: 3; }
 .leaflet-interactive.kta-rampe-chevron, .kta-rampe-chevron { pointer-events: none; }
+/* Sol abaissé qui débouche : marques de la carte (zones.js > ktaMarquesDebouche). L'étiquette est posée sur le papier
+   du plan, qui ne suit pas le thème : couleurs fixes, liseré clair comme les chevrons de pente. */
+.kta-debouche-fleche, .kta-debouche-ouverture, .kta-debouche-lisere, .kta-debouche-apercu { pointer-events: none; }
+.kta-debouche-etiquette {
+  pointer-events: none; white-space: nowrap; font-size: 13px; font-weight: 700; line-height: 18px; color: #3a2c12;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff;
+}
+.kta-note-popup-debouche { margin-top: 8px; }
+.kta-note-popup-debouche[hidden] { display: none; }
+.kta-note-popup-debouche-case { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kta-note-popup .kta-note-popup-debouche-case input {
+  width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 0 !important;
+}
+.kta-note-popup-debouche-etat { margin-top: 4px; color: var(--kta-texte-2); font-size: 12px; line-height: 1.4; }
+.kta-note-popup-debouche-alerte { color: var(--kta-avert); }
 .kta-note-popup-comble .kta-note-popup-actions { margin-top: 6px; }
 .kta-note-popup-comble-appliquer {
   background: rgba(140, 180, 255, 0.14);
@@ -19136,7 +19157,7 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-ligne.kta-prof-incoherent .kta-prof-niv { color: var(--kta-avert); }
 /* Table sol / hauteur / écart (⚙️ et Générateur) : grille pour que les colonnes s'alignent sur l'en-tête. */
 .kta-prof-ligne {
-  display: grid; grid-template-columns: 38px repeat(3, minmax(0, 1fr)) 34px; align-items: center; gap: 6px;
+  display: grid; grid-template-columns: 38px repeat(4, minmax(0, 1fr)) 34px; align-items: center; gap: 6px;
   padding: 6px 8px; margin-bottom: 5px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--kta-bordure);
@@ -19145,14 +19166,17 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-niv {
   flex: 0 0 44px; font-weight: 700; font-size: 13px; color: var(--kta-accent-texte); text-align: center;
 }
-.kta-prof-val, .kta-prof-h, .kta-prof-ecart { width: 100%; min-width: 0; box-sizing: border-box; }
+.kta-prof-val, .kta-prof-h, .kta-prof-ecart, .kta-prof-pl { width: 100%; min-width: 0; box-sizing: border-box; }
 .kta-prof-val:disabled, .kta-prof-ecart:disabled { opacity: 0.35; }
+/* Plancher donné par les sols : valeur lue, pas saisie (elle sert : texte plein, bord en tirets). */
+.kta-prof-pl:disabled { color: var(--kta-texte-3); border-style: dashed; }
 .kta-prof-entete { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
 .kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
 .kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
+.kta-prof-mono .kta-prof-pl, .kta-prof-mono .kta-prof-col-pl,
 .kta-prof-mono .kta-prof-col-sol, .kta-prof-mono .kta-prof-col-ecart,
 .kta-prof-mono .kta-prof-col-sans { display: none; }
 .kta-prof-unite { font-size: 12px; color: var(--kta-texte-3); }
@@ -19843,6 +19867,27 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
 .kta-guid-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; }
 .kta-guid-actions:not(:empty) { padding: 0 10px 10px; }
 .kta-guid-btn { flex: 1 1 auto; min-height: 40px; font-size: 13px; }
+
+/* Survol de l'itinéraire sur la carte (itiGuidage.js > _peindreCommandes, itiSurvolCarte.js) : ses commandes dans
+   la rangée d'actions du bandeau, sur UNE ligne au téléphone comme au PC — pause ou reprise, ×1 ×2 ×4 ×8 (la vitesse
+   en cours au liseré doré), ■. Danger près du trajet : liseré et icône rouges. */
+.kta-guid-survol .kta-guid-actions { flex-wrap: nowrap; gap: 4px; padding: 0 8px 8px; }
+.kta-guid-survol-btn {
+  flex: 1 1 0; min-width: 0; min-height: var(--kta-cible-toucher); padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
+}
+.kta-guid-survol-btn[aria-pressed="true"] { border-color: var(--kta-accent); color: var(--kta-accent-texte); }
+.kta-guid-bandeau.kta-guid-danger { border-color: var(--kta-erreur); }
+.kta-guid-bandeau.kta-guid-danger .kta-guid-icone { color: var(--kta-erreur); }
+/* Marqueur du survol : la flèche dorée de la mini-carte 3D, cernée de sombre, tournée vers la marche
+   (itiSurvolCarte.js > _poser) ; sans prise pour le pointeur (la carte dessous reste touchable : un toucher met le
+   survol en pause). */
+.kta-survol-marqueur { pointer-events: none; background: none; border: 0; }
+.kta-survol-fleche {
+  display: block; width: 100%; height: 100%; overflow: visible;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+.kta-survol-fleche path { fill: var(--kta-accent); stroke: var(--kta-fond); stroke-width: 1.5; stroke-linejoin: round; }
 
 /* Alerte écart / demi-tour : orange (même famille que les avertissements). */
 .kta-guid-bandeau.kta-guid-alerte-on { border-color: #ff9933; background: rgba(46, 31, 18, 0.97); }

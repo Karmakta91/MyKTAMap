@@ -11539,8 +11539,11 @@
     return L.latLng(lat, pt.x);
   }
 
+  // Tous les choix sur la carte passent ici (point, victime, zone, tracés) : ouverte par-dessus la vue 3D (commande
+  // vocale), la vue se ferme, sinon floater et carte resteraient sous elle (utils.js > ktaCarteAuPremierPlan).
   function _hideModalForMap() {
     if (_modal) _modal.style.display = "none";
+    if (typeof window.ktaCarteAuPremierPlan === "function") window.ktaCarteAuPremierPlan();
   }
   function _showModalAfterMap() {
     if (_modal) _modal.style.display = "";

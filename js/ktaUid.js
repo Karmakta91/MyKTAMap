@@ -163,7 +163,10 @@
   // les exports, les imports et le Tableur) ne la rend jamais ; seuls la synchro (getTracesCopie) et la
   // sauvegarde LOCALE de la session la lisent. Elle tombe à la restitution du calque (oublierTracesCopie).
   // Les deux listes restent disjointes : un uid tracé comme copie le reste.
-  let _tracesCopie = new Map();   // uid → { d: deletedAt (ms), calque }
+  // `r` (facultatif) : instant où la trace a été REDATÉE pour l'emporter sur une copie intacte reçue
+  // (CalqueSession.trancherCopiesIntactes). Sa date `d` peut alors être antérieure au dernier envoi : `r` la fait
+  // repartir (changementsDepuis la donne tant que `r` est après le seuil).
+  let _tracesCopie = new Map();   // uid → { d: deletedAt (ms), calque, r? }
 
   function _traceValide(t) {
     return !!(t && typeof t.uid === "string" && t.uid && typeof t.deletedAt === "number" && Number.isFinite(t.deletedAt));
@@ -175,10 +178,13 @@
     if (c) { c.d = d; return; }
     _traces.set(uid, d);
   }
-  function tombstoneCopie(uid, calque, ts) {
+  function _ms(x) { return typeof x === "number" && Number.isFinite(x); }
+  function tombstoneCopie(uid, calque, ts, renvoi) {
     if (typeof uid !== "string" || !uid || typeof calque !== "string" || !calque) return;
     _traces.delete(uid);
-    _tracesCopie.set(uid, { d: (typeof ts === "number" && Number.isFinite(ts)) ? ts : Date.now(), calque: calque });
+    const v = { d: _ms(ts) ? ts : Date.now(), calque: calque };
+    if (_ms(renvoi)) v.r = renvoi;
+    _tracesCopie.set(uid, v);
   }
   function untombstone(uid) { _traces.delete(uid); _tracesCopie.delete(uid); }
   function estTraceCopie(uid) { return _tracesCopie.has(uid); }
@@ -194,10 +200,14 @@
       if (_traceValide(t) && !_tracesCopie.has(t.uid)) _traces.set(t.uid, t.deletedAt);
     });
   }
-  // [{ uid, deletedAt, calque }] — synchro et sauvegarde locale seulement (🔒 jamais un fichier).
+  // [{ uid, deletedAt, calque, renvoi? }] — synchro et sauvegarde locale seulement (🔒 jamais un fichier).
   function getTracesCopie() {
     const out = [];
-    _tracesCopie.forEach(function (v, u) { out.push({ uid: u, deletedAt: v.d, calque: v.calque }); });
+    _tracesCopie.forEach(function (v, u) {
+      const t = { uid: u, deletedAt: v.d, calque: v.calque };
+      if (_ms(v.r)) t.renvoi = v.r;
+      out.push(t);
+    });
     return out;
   }
   function setTracesCopie(list) {
@@ -205,7 +215,9 @@
     (Array.isArray(list) ? list : []).forEach(function (t) {
       if (_traceValide(t) && typeof t.calque === "string" && t.calque) {
         _traces.delete(t.uid);
-        _tracesCopie.set(t.uid, { d: t.deletedAt, calque: t.calque });
+        const v = { d: t.deletedAt, calque: t.calque };
+        if (_ms(t.renvoi)) v.r = t.renvoi;
+        _tracesCopie.set(t.uid, v);
       }
     });
   }
@@ -217,9 +229,13 @@
     _tracesCopie = new Map();
     (Array.isArray(list) ? list : []).forEach(function (t) {
       if (!_traceValide(t)) return;
-      const c = (avant.get(t.uid) || {}).calque || (typeof calqueDe === "function" ? calqueDe(t.uid) : null);
-      if (typeof c === "string" && c) _tracesCopie.set(t.uid, { d: t.deletedAt, calque: c });
-      else _traces.set(t.uid, t.deletedAt);
+      const a = avant.get(t.uid) || {};
+      const c = a.calque || (typeof calqueDe === "function" ? calqueDe(t.uid) : null);
+      if (typeof c === "string" && c) {
+        const v = { d: t.deletedAt, calque: c };
+        if (_ms(a.r)) v.r = a.r;
+        _tracesCopie.set(t.uid, v);
+      } else _traces.set(t.uid, t.deletedAt);
     });
   }
   // Restitution du calque : ses traces de copie datées au plus tard de `avant` tombent. → uids retirés.

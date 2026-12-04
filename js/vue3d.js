@@ -7,15 +7,15 @@
 // vue3d.js — vue 3D à la première personne autour de la position du tracker, ouverte par le bouton cube de
 // la barre de droite (interface.js > _ouvrirVue3D, qui la charge à la demande avec css/vue3d.css) ; three.js
 // (lib/three/) n'est importé qu'à la première ouverture. Tout est précaché par sw.js (la 3D sert sous terre).
-// Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer() → Promise<bool recalé>, etat(o), parois(),
+// Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
 //   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(), basculerTextures(),
 //   basculerTexturesHD(), incliner(deg),
 //   zoomer(facteur), panner(dx, dz), surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%),
 //   reglerFaisceau(°), reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
-//   placerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre d'un add-on,
-//   _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
-//   allerA(choix) (« Y aller en 3D » : résultat de la recherche, pris par SearchPoints.prendreChoix),
+//   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
+//   d'un add-on, _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
+//   allerA(choix) (résultat de la recherche, pris par SearchPoints.prendreChoix : la vue se tourne vers lui),
 //   raccourcis() (touches et gestes, lus par shortcutsCheatsheet.js), altitude(x, y) / entremeles() (relevés du
 //   checkup : sol en pente, niveaux entremêlés) } ;
 //   code « six vers le bas » : kta:vue3dCode ;
@@ -38,10 +38,10 @@
 // ne suit aucun filtre et se redessine à `kta:itineraireChange` (road.js). Données du plan changées pendant la vue
 // (session, calque rapatrié ou restitué, annulation, légende) : `kta:donneesPlanChange` (utils.js >
 // ktaSignalerDonneesPlan), empreinte relue après la rafale, scène refaite sur place (_majDonnees). Guidage : bandeau,
-// chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre) ; toucher un POI ouvre sa fiche de la carte
-// (_ouvrirFiche, « Y aller » : origineItineraire). En
-// libre, un tracker choisi comme départ depuis la vue y amène la place (placerSurTracker) ; un tracker recalé (« 📍 Je
-// suis ici ») ne la bouge pas (trackerRecale).
+// chevrons (_lireGuidage), recalcul auto en libre (_recalerLibre), survol de l'itinéraire (_majSurvol) ; toucher
+// un POI ouvre sa fiche de la carte (_ouvrirFiche, « Y aller » : origineItineraire). En
+// libre, un tracker choisi comme départ depuis la vue y amène la place (placerSurTracker), « 📍 Je suis ici » d'une
+// fiche la pose au point (trackerRecale).
 // ⚠️ contrat : hauteur = celle DU NIVEAU affiché (config.js > getNiveauVertical / setHauteurNiveau), la même que
 // ⛏️ Volume exploité, réglée aussi en 3D ; un changement de niveau (passage 🪜, suivi) reprend la sienne (_reindexer).
 // ⚠️ contrat : déplacement à hauteur d'yeux = règle du pas, jamais une copie (tracking.js >
@@ -62,6 +62,10 @@
   const PORTEE = window.V3D_PORTEE || { min: 15, max: 100, defaut: 30 };
   const TUILE = 16;                 // m : côté d'une tuile de géométrie
   const TUILES_PAR_IMAGE = 3;       // tuiles construites au plus par image après l'ouverture (pas d'à-coup)
+  // m : en marchant, tuiles, voisins et volumes ne sont revus qu'à ce pas du centre de la scène (_sceneARefaire).
+  // 0,5 m = 3 % de la plus courte portée (15 m) ; une tuile entre en portée là où le brouillard est déjà noir complet :
+  // ce retard ne se voit pas. La place arrêtée, la scène est revue aussitôt (aucune tuile manquante au repos).
+  const SEUIL_SCENE = 0.5;
   const HAUTEUR_DEFAUT = 2;         // m, comme ⛏️ Volume exploité
   const HAUTEUR_REGLAGE = { min: 1.5, max: 20 };  // m, bornes du réglage ⛏️ (20 m : rarement au-delà, décision produit)
   const HAUTEUR_PAS_FIN = 5;                      // m : pas de 0,1 m jusque-là, 0,5 m au-delà (160 touches sinon)
@@ -187,6 +191,10 @@
   // Dé-chevauchement des panneaux à l'écran (_desencombrer) : grille de `cellule` px, `marge` px entre deux panneaux.
   // À hauteur d'yeux, seuls les panneaux à plus de `loinYeux` m peuvent être masqués (ceux de près ne bougent pas).
   const DESENCOMBRE = { cellule: 64, marge: 4, loinYeux: 12 };
+  // Vignette photo du POI le plus proche (_majVignette) : `px` côté long de l'image réduite (cadre compris), `part`
+  // hauteur rapportée à la largeur pleine d'un panneau (PANNEAU.l, avant sa coupe au texte), `ecart` part de sa
+  // hauteur laissée au-dessus du panneau, `garde` avance du POI déjà montré (pas de clignotement entre deux POI).
+  const VIGNETTE = { px: 256, cadre: 6, part: 0.45, ecart: 0.06, garde: 0.85 };
   const BRUIT_CAP = 2;              // ° : en suivi, un écart de cap plus petit (boussole) ne redessine pas
   const HAUTEUR_MUR = 0.98;         // vue d'édition : un mur passe sous pilier et front (_echelleMurs)
   // Sable calcaire : teinte de base du sol et des marches. Couleur de la scène, pas de la charte de l'UI.
@@ -523,6 +531,11 @@
   // un regard dans une galerie voisine ne recalcule rien) ; 2 s ≈ 5 m de marche au pas de la vue (on s'est engagé
   // ailleurs, ce n'est pas un écart d'un instant) ; 5 s bornent le coût d'un calcul sur un grand plan.
   const RECALCUL_LIBRE = { ecartM: 8, tenirMs: 2000, entreMs: 5000, repriseM: 8 };
+  // Survol de l'itinéraire (_majSurvol) : ce qui est propre à la caméra. Vitesses, ralenti aux étapes et distances du
+  // trajet : itiSurvol.js > REGLES, la règle commune avec la carte 2D. Regard `regard` m devant sur le trajet, tourné
+  // à `virage` /s (× √fois) ; yeux baissés de `tangage` rad pour voir le ruban ; `fondu` m : départ plus loin que cela
+  // = fondu au noir. Vu d'en haut : demi-longueur de la flèche = `fleche` × recul de la caméra, `flecheMin` m au moins.
+  const SURVOL = { regard: 3, virage: 4, tangage: -0.1, fondu: 1, fleche: 0.04, flecheMin: 0.3 };
   // ⚠️ contrat (décision produit) : `n` appuis vers le bas (▼ du pavé, ↓ / S, coup bref du joystick vers le bas) en
   // moins de `ms`, sans autre commande de déplacement entre deux → `kta:vue3dCode` (detail.code = "bas6"). Coup de
   // joystick : relâché moins de `coup` ms après la sortie de la zone morte, toujours à plus de `angle`° de l'avant.
@@ -846,11 +859,19 @@
         const pl = window.KtaGalerie.placePassage(p, niveau, _e.rendu);
         const pied = pl && pl.niche ? window.KtaGalerie.PASSAGE.escalier[0] / 2 * _e.sc : 0;
         const ici = pl ? { x: pl.x - Math.cos(pl.ang) * pied, y: pl.y - Math.sin(pl.ang) * pied } : p;
+        // POI qui raccorde un sol abaissé qui débouche (masseSol.js > deboucheDuPoi) : en bas, le passage est au POI
+        // (le fond du trou) et monte au bord du trou, côté sol du niveau de la zone ; en haut, il est à ce bord et
+        // descend au POI.
+        const db = typeof J.debouche === "function" ? J.debouche(p) : null;
+        const bord = db ? _bordDebouche(db.zone, db.d, p.x / _e.sc, p.y / _e.sc, Infinity) : null;
         const cibles = nv.filter(function (n) { return n !== niveau; }).map(function (n) {
+          if (db && bord && n === db.d.niveau && niveau === db.d.dessous) return { niveau: n, x: bord.x, y: bord.y };
+          if (db && n === db.d.dessous && niveau === db.d.niveau) return { niveau: n, x: p.x, y: p.y };
           const a = raccord(n);
           return { niveau: n, x: a ? a.x : Number.NaN, y: a ? a.y : Number.NaN };
         });
-        out.push({ x: ici.x, y: ici.y, poi: p, cibles: cibles });
+        if (db && bord && niveau === db.d.niveau) out.push({ x: bord.x, y: bord.y, poi: p, cibles: cibles });
+        else out.push({ x: ici.x, y: ici.y, poi: p, cibles: cibles });
       });
     }
     return out;
@@ -928,8 +949,9 @@
 
   // Sol sous la place : dénivelé de la galerie inclinée qui la porte (m) ; sinon le dessus d'une masse au sol
   // (_solMasse) ; 0 ailleurs. ⚠️ contrat (décision produit) : jonction et masse superposées, la jonction d'abord.
-  function _solPlace() {
-    const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, q = _surPente(x, z, 0);
+  function _solPlace() { return _solEn(_e.pos.x / _e.sc, _e.pos.y / _e.sc); }
+  function _solEn(x, z) {
+    const q = _surPente(x, z, 0);
     return q ? q.dy : _solMasse(x, z);
   }
 
@@ -949,6 +971,34 @@
   // les zones qui bouchent (galerieEmprise.js > ZONES_BOUCHENT) : règle par point. L'itinéraire lit le même sol
   // (KtaMasseSol.sol). Sur une rampe, la marche ralentit au-delà de 15° (_ralentiMasse, jusqu'à ½ à 30°).
   // Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionMasseSol.
+  // ⚠️ contrat (décision produit) — sol abaissé qui DÉBOUCHE (masseSol.js > debouche, case de la fiche) : un TROU
+  // DANS LE PLANCHER. Le sol du niveau de la zone est ouvert sur tout le contour ; le trou ne PERCE jusqu'au sol du
+  // niveau du dessous (profondeur D = dénivelé des deux sols) que là où ce niveau a un VIDE (_videDebouche, par case
+  // de la grille de la masse : _percesDe) ; au-dessus de sa roche, il s'arrête à la part réglée, bornée comme un sol
+  // abaissé ordinaire (d.borgne : puits borgne). Seul le rendu galerie a de la roche hors de ses tubes ; en mixte et
+  // en structures, et à un niveau sans aucun tracé (relevé en structures seules), le dessous est vide partout sauf
+  // dans ses structures, qui restent pleines : tout le contour perce, sans tracé ni raccord à dessiner. Rien de
+  // relevé au niveau du dessous sous le contour (masseSol.js > releveDessous, la règle de la fiche) : borgne partout,
+  // dans tous les rendus.
+  // Dessin : le plafond et le sol du niveau du dessous sont découpés sur les cases percées seulement ; roche du
+  // plancher autour du trou (bords du contour et marches entre cases percées et borgnes), jamais de paroi propre au
+  // débouché sous le plafond du dessous hors de la limite de son vide (_pansDebouche). Il est dessiné par le niveau
+  // actif s'il est l'un de ses deux niveaux (le sien : m.decale = 0 ; celui du dessous, qui l'EMPRUNTE : m.decale = D),
+  // sinon par le voisin qui le porte (_debouchesEmpruntes, _horsDebouchesActifs : jamais en double).
+  // Marche : y tomber pose sur le sol du niveau du dessous, où la règle du pas est celle de ce niveau, sans rien
+  // d'ajouté (une case percée est dans son vide : jamais d'enfermement) ; une pente posée se descend et se remonte à
+  // pied. Au niveau de la zone, dans le contour, la règle du pas ignore les parois de tube (_bloqueDebouche). La
+  // scène passe à l'autre niveau quand les pieds franchissent d.bascule (le plafond du dessous, au moins la
+  // mi-profondeur), sans fondu (_suivreDebouche) ; le fond borgne reste au niveau de la zone.
+  // Piliers (rendus à structures, _structureDansTrou) : une structure du niveau de la zone dont une partie est
+  // au-dessus du trou percé descend entière en roche pleine jusqu'au sol du dessous, où elle arrête le pas
+  // (_plongeantsDe) ; une structure du niveau du dessous dont le centre est sous le trou monte jusqu'au plafond du
+  // niveau de la zone (_etendueDebouche). Pilier à bras compris. Structure en ligne (front, mur) du niveau de la
+  // zone : seuls ses morceaux au-dessus du trou percé descendent, le reste garde son niveau (_morceauxLigne) ; un arc
+  // de soutènement tient au plafond, il ne descend pas.
+  // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
+  // Garde-fou : scripts/smoke/checkup-debouche.js.
+  const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
   // pas des maillages : masseSol.js (KtaMasseSol), la règle partagée avec la fiche et l'itinéraire.
   // Ruban d'un tracé sur une masse au sol (_rubanSol) : marche (m) au-delà de laquelle on cherche un front, nombre de
   // pas de dichotomie (0,5 m / 2^10 ≈ 0,5 mm), décollement de la contremarche vers le côté bas (m).
@@ -969,19 +1019,23 @@
     const cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.niveau + "|" + e.hauteur + "|" + e.rendu;
     if (!e.massesCache || e.massesCache.cle !== cle) e.massesCache = { cle: cle, parPoints: new Map() };
     const C = e.massesCache.parPoints;
-    // Rampes et leurs fins : dans la clé, une rampe posée, retirée ou dont la fin bouge refait la masse.
-    const sig = JSON.stringify(Array.isArray(z.rampes) ? z.rampes : []);
+    // Rampes et leurs fins : dans la clé, une rampe posée, retirée ou dont la fin bouge refait la masse ; le débouché
+    // (case, profondeur, côté) aussi.
+    const db = _deboucheDe(z);
+    const sig = JSON.stringify(Array.isArray(z.rampes) ? z.rampes : []) +
+      (db ? "|" + db.D + ":" + db.decale + ":" + db.borgne : "");
     if (C.has(z.points) && (!C.get(z.points) || C.get(z.points).sigRampes === sig)) return C.get(z.points);
     const ring = _anneau(z.points, e.sc);
     let m = null;
     if (ring.length >= 3) {
       const c = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z) : 0.5;
       let H = Math.max(-1, Math.min(1, c)) * e.hauteur, borne = false;
-      if (H < 0) {
+      if (db) H = -db.D;
+      else if (H < 0) {
         const b = _fondMasse();
         if (H < b) { H = b; borne = true; }
       }
-      m = { z: z, ring: ring, H: H, borne: borne, ouverts: [], fermes: 0,
+      m = { z: z, ring: ring, H: H, borne: borne, ouverts: [], fermes: 0, debouche: db, decale: db ? db.decale : 0,
         x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       ring.forEach(function (q) {
         m.x0 = Math.min(m.x0, q[0]); m.x1 = Math.max(m.x1, q[0]);
@@ -989,9 +1043,377 @@
       });
       m.rampes = window.KtaMasseSol.rampes(z, e.sc);
       m.sigRampes = sig;
+      if (db) m.perces = _percesDe(z, db.dessous);
     }
     C.set(z.points, m);
     return m;
+  }
+
+  // Grille d'une masse (contour `ring` en m) → { x0, z0, x1, z1, pas, nx, nz }. Budget : 2 triangles par case
+  // (≈ w × d / pas²) + 2 par pan (≈ périmètre / pas) ≤ 90 % de MASSE.triMax (les cases découpées au contour en
+  // ajoutent un peu) → plus petit pas qui tient, jamais sous MASSE.pas.
+  function _grilleMasse(ring) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, per = 0;
+    ring.forEach(function (q, i) {
+      const r = ring[(i + 1) % ring.length];
+      per += Math.hypot(r[0] - q[0], r[1] - q[1]);
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]);
+    });
+    const w = x1 - x0, d = z1 - z0, T = MASSE.triMax * 0.9;
+    const pas = Math.max(MASSE.pas, (2 * per + Math.sqrt(4 * per * per + 8 * T * w * d)) / (2 * T));
+    return { x0: x0, z0: z0, x1: x1, z1: z1, pas: pas, nx: Math.max(1, Math.ceil(w / pas)),
+      nz: Math.max(1, Math.ceil(d / pas)) };
+  }
+
+  // Bornes de la case (i, j) d'une grille : les mêmes nombres pour deux cases voisines (aucun jour entre elles).
+  function _caseDe(g, i, j) {
+    const X = function (k) { return k >= g.nx ? g.x1 : g.x0 + k * g.pas; };
+    const Z = function (k) { return k >= g.nz ? g.z1 : g.z0 + k * g.pas; };
+    return [X(i), Z(j), X(i + 1), Z(j + 1)];
+  }
+
+  // Découpe (Sutherland-Hodgman) de l'anneau par la case [x0, x1] × [z0, z1] (convexe : l'anneau peut être concave).
+  function _decouperCase(ring, x0, z0, x1, z1) {
+    let p = ring;
+    const bords = [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]];
+    for (let b = 0; b < 4 && p.length; b++) {
+      const ax = bords[b][0], v = bords[b][1], s = bords[b][2], q = [];
+      for (let i = 0; i < p.length; i++) {
+        const A = p[i], B = p[(i + 1) % p.length], ia = (A[ax] - v) * s >= 0, ib = (B[ax] - v) * s >= 0;
+        if (ia) q.push(A);
+        if (ia !== ib) {
+          const t = (v - A[ax]) / (B[ax] - A[ax]);
+          const c = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+          c[ax] = v;
+          q.push(c);
+        }
+      }
+      p = q;
+    }
+    return p;
+  }
+
+  // Cases PERCÉES d'un sol abaissé qui débouche (contrat : DEBOUCHE), les mêmes dans tout contexte (niveau de la
+  // zone, niveau du dessous, voisin) : grille de la masse, une case est percée si le niveau du dessous a un vide à
+  // son centre (lu à la demande). → { ring, x0…z1, pas, nx, nz, cases, V, aucun (borgne partout), tout }. En cache
+  // par contour, état des données et rendu.
+  function _percesDe(z, dessous) {
+    const e = _e, cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.rendu;
+    if (!e.percesCache || e.percesCache.cle !== cle) e.percesCache = { cle: cle, parPoints: new Map() };
+    const C = e.percesCache.parPoints;
+    let p = C.get(z.points);
+    if (p && p.dessous === dessous) return p;
+    const ring = _anneau(z.points, e.sc), M = window.KtaMasseSol, V = _videDebouche(dessous);
+    const aucun = !!M && typeof M.releveDessous === "function" && M.releveDessous(z) === false;
+    p = Object.assign(_grilleMasse(ring), { ring: ring, dessous: dessous, V: V, aucun: aucun,
+      tout: !aucun && V.partout, polys: null });
+    p.cases = new Uint8Array(p.nx * p.nz);
+    C.set(z.points, p);
+    return p;
+  }
+
+  function _perceCase(p, i, j) {
+    if (p.aucun) return false;
+    if (p.tout) return true;
+    const k = i * p.nz + j;
+    if (!p.cases[k]) {
+      const c = _caseDe(p, i, j), sc = _e.sc;
+      p.cases[k] = p.V.vide((c[0] + c[2]) / 2 * sc, (c[1] + c[3]) / 2 * sc) ? 1 : 2;
+    }
+    return p.cases[k] === 1;
+  }
+
+  // Le trou perce-t-il en (x, z) m (la place supposée dans le contour) ?
+  function _perce(p, x, z) {
+    if (p.aucun || p.tout) return p.tout;
+    return _perceCase(p, Math.max(0, Math.min(p.nx - 1, Math.floor((x - p.x0) / p.pas))),
+      Math.max(0, Math.min(p.nz - 1, Math.floor((z - p.z0) / p.pas))));
+  }
+
+  // Contours (m) des cases percées, découpées au contour de la zone : les trous du plafond et du sol du niveau du
+  // dessous (_masseSol) ; le contour entier si tout perce.
+  function _polysPerces(p) {
+    if (p.polys) return p.polys;
+    const out = [];
+    if (p.tout) out.push(p.ring);
+    else if (!p.aucun) {
+      for (let i = 0; i < p.nx; i++) {
+        for (let j = 0; j < p.nz; j++) {
+          if (!_perceCase(p, i, j)) continue;
+          const c = _caseDe(p, i, j), poly = _decouperCase(p.ring, c[0], c[1], c[2], c[3]);
+          if (poly.length >= 3) out.push(poly);
+        }
+      }
+    }
+    p.polys = out;
+    return out;
+  }
+
+  // Débouché de la zone `z` vu du niveau du contexte (le sien ou celui du dessous) → { niveau, dessous, D (m),
+  // hDessous (hauteur du niveau du dessous), roche (m de roche entre son plafond et le sol du niveau, ≥ 0), decale
+  // (0 au niveau de la zone, D à celui du dessous), autre (l'autre niveau), borgne (fond du trou au-dessus de la
+  // roche du dessous, m ≤ 0 : la part réglée, jamais plus bas que le plafond du dessous + MASSE.margeDessous),
+  // bascule (m > 0 : profondeur des pieds où la scène change de niveau) } | null.
+  function _deboucheDe(z) {
+    const e = _e, M = window.KtaMasseSol;
+    if (!z || z.debouche !== true || !M || typeof M.debouche !== "function" || !Number.isInteger(e.niveau)) return null;
+    const d = M.debouche(z);
+    if (!d || !(d.profondeur > 0) || (e.niveau !== d.niveau && e.niveau !== d.dessous)) return null;
+    const hD = _hauteurDuNiveau(d.dessous), ici = e.niveau === d.niveau, D = d.profondeur;
+    const c = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z) : -0.5;
+    const hN = ici ? e.hauteur : _hauteurDuNiveau(d.niveau);
+    return { niveau: d.niveau, dessous: d.dessous, D: D, hDessous: hD, hNiveau: hN,
+      roche: Math.max(0, D - hD), decale: ici ? 0 : D, autre: ici ? d.dessous : d.niveau,
+      borgne: Math.min(0, Math.max(Math.max(-1, c) * hN, -D + hD + MASSE.margeDessous)),
+      bascule: Math.max(D / 2, D - hD) };
+  }
+
+  // Zone `z` d'un autre niveau qui débouche sur `niveau` (masseSol.js > debouche) ?
+  function _deboucheVers(z, niveau) {
+    const M = window.KtaMasseSol;
+    if (!z || z.debouche !== true || !M || typeof M.debouche !== "function" || !Number.isInteger(niveau)) return false;
+    const d = M.debouche(z);
+    return !!d && d.profondeur > 0 && d.dessous === niveau;
+  }
+
+  // Sols abaissés des autres niveaux qui débouchent sur `niveau` : dessinés par lui quand il est le niveau actif
+  // (contrat : DEBOUCHE). Filtres de type et de calque de la carte ; le niveau jugé est celui où ils débouchent.
+  function _debouchesEmpruntes(niveau) {
+    const f = window._ktaRuntimeFilters || {}, g = window.dataLayerGroups || {}, map = window.map, out = [];
+    if (f.zoneTypes instanceof Set && !f.zoneTypes.has("masse-sol")) return out;
+    const vu = function (z, session) {
+      const calque = session ? "editor" : z.layerId;
+      return !(calque && g[calque] && map && typeof map.hasLayer === "function" && !map.hasLayer(g[calque]));
+    };
+    _tab(window.getZones).forEach(function (z) { if (_deboucheVers(z, niveau) && vu(z, true)) out.push(z); });
+    _tab(window.getAllEmbeddedZones).forEach(function (z) {
+      if (_deboucheVers(z, niveau) && vu(z, false)) out.push(z);
+    });
+    return out.filter(_horsTrace);
+  }
+
+
+  // Voisin : sans les sols abaissés qui débouchent sur le niveau actif ni les structures qui y plongent (il les
+  // dessine, contrat : DEBOUCHE) ; d'une structure en ligne, il garde les morceaux hors du trou.
+  function _horsDebouchesActifs(d) {
+    const N = _e.niveau, out = [];
+    d.zones = d.zones.filter(function (z) { return !_deboucheVers(z, N); });
+    d.structures.forEach(function (s) {
+      if (!_plongeIci(s)) { out.push(s); return; }
+      if (!_estLigne(s.type)) return;
+      _morceauxLigne(s).dehors.forEach(function (pts) {
+        out.push(Object.assign({}, s, { points: pts, _v3dHors: true, _v3dSource: s }));
+      });
+    });
+    d.structures = out;
+  }
+
+  // Masse d'un débouché du niveau de la scène (le sien, m.decale = 0) qui contient la place (x, z m), ou null : la
+  // règle du pas propre au contour (_bloqueDebouche) ne vaut qu'au niveau de la zone.
+  function _dansDebouche(x, z) {
+    const l = (_e && _e.masses) || [];
+    for (let i = 0; i < l.length; i++) {
+      const m = l[i];
+      if (m.debouche && !m.decale && x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && _dansRing(m.ring, x, z)) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  // Masse d'un débouché sous la place (x, z m) : le sien, ou un emprunté là où il perce (au-dessus de la roche du
+  // niveau du dessous, le trou n'existe pas pour lui) ; null sinon.
+  function _masseDebouche(x, z) {
+    const l = (_e && _e.masses) || [];
+    for (let i = 0; i < l.length; i++) {
+      const m = l[i];
+      if (!m.debouche || x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
+      if (!m.decale || _perce(m.perces, x, z)) return m;
+    }
+    return null;
+  }
+
+  // Sols abaissés qui débouchent, vus par les filtres de type et de calque de la carte → [{ z, d }] ; relus à chaque
+  // _reindexer (e.zonesDb).
+  function _zonesDebouche() {
+    const e = _e, M = window.KtaMasseSol;
+    if (e.zonesDb) return e.zonesDb;
+    const f = window._ktaRuntimeFilters || {}, g = window.dataLayerGroups || {}, map = window.map, out = [];
+    e.zonesDb = out;
+    if (!M || typeof M.debouche !== "function" || (f.zoneTypes instanceof Set && !f.zoneTypes.has("masse-sol"))) {
+      return out;
+    }
+    const voir = function (liste, session) {
+      liste.forEach(function (z) {
+        if (!z || z.debouche !== true || !_horsTrace(z)) return;
+        const calque = session ? "editor" : z.layerId;
+        if (calque && g[calque] && map && typeof map.hasLayer === "function" && !map.hasLayer(g[calque])) return;
+        const d = M.debouche(z);
+        if (d && d.profondeur > 0 && Array.isArray(z.points)) out.push({ z: z, d: d });
+      });
+    };
+    voir(_tab(window.getZones), true);
+    voir(_tab(window.getAllEmbeddedZones), false);
+    return out;
+  }
+
+  // Structure `s` (objet de la session, d'un calque ou de l'index du tracker) prise dans la partie PERCÉE d'un
+  // débouché (contrat : DEBOUCHE) → { z, d } | null. Elle est du niveau de la zone ou de celui du dessous ; jamais
+  // un arc. Jamais en rendu galerie (aucune structure). En cache par objet, jusqu'au prochain _reindexer.
+  // Structure en ligne : du niveau de la zone seulement, prise si un de ses morceaux est au-dessus du trou percé
+  // (_coupesLigne). Ses morceaux posés par _plongeantsDe portent leur débouché (_v3dDedans) ; ceux que le voisin
+  // garde (_horsDebouchesActifs, _v3dHors) ne sont jamais pris.
+  // ⚠️ contrat (décision produit) : une structure du niveau de la ZONE est prise dès qu'une PARTIE d'elle est
+  // au-dessus du trou percé (contour et structure se recoupent, ou l'un contient l'autre) : elle descend ENTIÈRE,
+  // même à cheval sur le bord ou centrée hors du contour — vue d'en bas, aucune structure du dessus ne reste
+  // suspendue. Une structure du niveau du DESSOUS ne monte que si son centre est dans le contour (à cheval, elle
+  // dresserait un pilier fantôme sur le sol du niveau de la zone, hors du trou).
+  function _structureDansTrou(s) {
+    const e = _e;
+    if (e.rendu === "galerie" || !s || !Array.isArray(s.points) || s._v3dHors) return null;
+    if (s._v3dDedans) return s._v3dDedans;
+    const ligne = s.type !== "arc" && _estLigne(s.type);
+    if (s.points.length < (ligne ? 2 : 3)) return null;
+    if (!e.dansTrou) e.dansTrou = new WeakMap();
+    if (e.dansTrou.has(s)) return e.dansTrou.get(s);
+    let r = null;
+    const L = _zonesDebouche();
+    if (L.length && s.type !== "arc") {
+      const lvl = Number.isInteger(s.level) ? s.level : 0, c = _centreM(s.points, e.sc);
+      const S = s.points.map(function (q) { return [q.x / e.sc, q.y / e.sc]; });
+      for (let i = 0; i < L.length && !r; i++) {
+        const d = L[i].d;
+        if (lvl !== d.niveau && lvl !== d.dessous) continue;
+        const p = _percesDe(L[i].z, d.dessous);
+        if (p.aucun) continue;
+        if (ligne) {
+          if (lvl === d.niveau && _coupesLigne(s.points, p).dedans.length) r = L[i];
+          continue;
+        }
+        const centre = c[0] >= p.x0 && c[0] <= p.x1 && c[1] >= p.z0 && c[1] <= p.z1 && _dansRing(p.ring, c[0], c[1]);
+        if (!centre && lvl !== d.niveau) continue;
+        // Places de la structure au-dessus du contour : son centre, ses sommets, les milieux de ses côtés ; sommets
+        // du contour sous elle ; croisements de leurs côtés.
+        const places = centre ? [c] : [];
+        S.forEach(function (q, k) {
+          const t = S[(k + 1) % S.length];
+          [q, [(q[0] + t[0]) / 2, (q[1] + t[1]) / 2]].forEach(function (v) {
+            if (_dansRing(p.ring, v[0], v[1])) places.push(v);
+          });
+        });
+        p.ring.forEach(function (q) { if (_dansRing(S, q[0], q[1])) places.push(q); });
+        for (let k = 0; k < S.length; k++) {
+          for (let j = 0; j < p.ring.length; j++) {
+            const x = _croisement(S[k], S[(k + 1) % S.length], p.ring[j], p.ring[(j + 1) % p.ring.length]);
+            if (x) places.push(x);
+          }
+        }
+        if (places.some(function (v) { return p.tout || _perce(p, v[0], v[1]); })) r = L[i];
+      }
+    }
+    e.dansTrou.set(s, r);
+    return r;
+  }
+
+  // Polyligne `points` (px) coupée au contour `p` (_percesDe) → { dedans, dehors } : suites de points (px) au-dessus
+  // du trou percé, et hors de lui. Deux suites voisines partagent leur point de coupe.
+  function _coupesLigne(points, p) {
+    const sc = _e.sc, R = { dedans: [], dehors: [] };
+    let cur = null, dans = null;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1];
+      if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x)) { cur = null; continue; }
+      const A = [a.x / sc, a.y / sc], B = [b.x / sc, b.y / sc], l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (l < 1e-9) continue;
+      const ts = [0, 1];
+      for (let j = 0; j < p.ring.length; j++) {
+        const x = _croisement(A, B, p.ring[j], p.ring[(j + 1) % p.ring.length]);
+        if (x) ts.push(Math.hypot(x[0] - A[0], x[1] - A[1]) / l);
+      }
+      ts.sort(function (u, v) { return u - v; });
+      const pt = function (t) {
+        return t <= 0 ? a : t >= 1 ? b : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      };
+      for (let k = 0; k + 1 < ts.length; k++) {
+        if ((ts[k + 1] - ts[k]) * l < 1e-6) continue;
+        const t = (ts[k] + ts[k + 1]) / 2, mx = A[0] + (B[0] - A[0]) * t, mz = A[1] + (B[1] - A[1]) * t;
+        const d = mx >= p.x0 && mx <= p.x1 && mz >= p.z0 && mz <= p.z1 && _dansRing(p.ring, mx, mz) &&
+          (p.tout || _perce(p, mx, mz));
+        if (cur && dans === d) { cur.push(pt(ts[k + 1])); continue; }
+        cur = [pt(ts[k]), pt(ts[k + 1])];
+        dans = d;
+        (d ? R.dedans : R.dehors).push(cur);
+      }
+    }
+    return R;
+  }
+
+  // Morceaux (_coupesLigne) d'une structure en ligne prise dans un débouché (_structureDansTrou).
+  function _morceauxLigne(s) {
+    const t = _structureDansTrou(s);
+    return t ? _coupesLigne(s.points, _percesDe(t.z, t.d.dessous)) : { dedans: [], dehors: [s.points] };
+  }
+
+  // Point de croisement des segments [a, b] et [c, d] ([x, z] m), ou null (parallèles ou disjoints).
+  function _croisement(a, b, c, d) {
+    const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+    if (Math.abs(den) < 1e-12) return null;
+    const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + rz * t] : null;
+  }
+
+  // Structure du niveau du dessus qui plonge, par un débouché, jusqu'au sol du niveau de la scène ?
+  function _plongeIci(s) {
+    const t = _structureDansTrou(s);
+    return !!t && t.d.dessous === _e.niveau && (Number.isInteger(s.level) ? s.level : 0) === t.d.niveau;
+  }
+
+  // Structure du niveau du dessous qui monte, par un débouché du niveau de la scène, jusqu'à son plafond ?
+  function _monteIci(s) {
+    const t = _structureDansTrou(s);
+    return !!t && t.d.niveau === _e.niveau && (Number.isInteger(s.level) ? s.level : 0) === t.d.dessous;
+  }
+
+  // Structures du niveau du dessus qui plongent jusqu'au sol de `niveau` : dessinées par lui et bloquantes avec lui
+  // (contrat : DEBOUCHE). Filtres de la carte appliqués. D'une structure en ligne, ses morceaux au-dessus du trou
+  // seulement : des copies qui portent leur débouché (_v3dDedans) et gardent l'original dans _v3dSource (la visée et
+  // la fiche le retrouvent : _objetVu, _memeObjet).
+  function _plongeantsDe(niveau) {
+    const out = [];
+    if (_e.rendu === "galerie" || niveau !== _e.niveau || !_zonesDebouche().length) return out;
+    _filtrer(_tab(window.getStructures), _tab(window.getAllEmbeddedStructures), "structTypes", function (o) {
+      return o.type;
+    }).filter(_horsTrace).filter(_plongeIci).forEach(function (s) {
+      if (!_estLigne(s.type)) { out.push(s); return; }
+      const t = _structureDansTrou(s);
+      _morceauxLigne(s).dedans.forEach(function (pts) {
+        out.push(Object.assign({}, s, { points: pts, _v3dDedans: t, _v3dSource: s }));
+      });
+    });
+    return out;
+  }
+
+  // Étendue verticale [bas, haut] (m, repère du niveau du contexte) d'une structure prise dans un débouché (contrat :
+  // DEBOUCHE), ou null : au niveau du dessous, du sol jusqu'au plafond du niveau de la zone (la structure du dessus
+  // qui plonge, celle du dessous qui monte) ; au niveau de la zone, sa structure descend au sol du dessous.
+  function _etendueDebouche(s) {
+    const e = _e, t = _structureDansTrou(s);
+    if (!t) return null;
+    const D = t.d.profondeur;
+    if (e.niveau === t.d.dessous) return [0, D + _hauteurDuNiveau(t.d.niveau)];
+    if (e.niveau === t.d.niveau && (Number.isInteger(s.level) ? s.level : 0) === t.d.niveau) return [-D, e.hauteur];
+    return null;
+  }
+
+  // Bits du gabarit des plans (sol, plafond) du niveau n vus du contexte : le niveau actif depuis un voisin, un voisin
+  // montré depuis le niveau actif ; null sinon (entre deux voisins, pas de trou : même limite que les entremêlés).
+  function _bitsPlansDe(n) {
+    const e = _e;
+    if (e.dyContexte !== undefined && e.dyContexte !== null && e.niveau !== e.sceneNiveau) {
+      return n === e.sceneNiveau ? { sol: GABARIT.sol, plafond: GABARIT.plafond } : null;
+    }
+    const v = _montresAlt().filter(function (o) { return !o.actif && o.n === n; })[0];
+    return v ? _bitsVoisin(v.dessus) : null;
   }
 
   // Plus bas permis (m, ≤ 0) pour un sol abaissé au niveau de la scène (contexte d'un voisin compris) : le plafond du
@@ -1013,15 +1435,22 @@
   function _massesDuNiveau() {
     const e = _e, out = [];
     _tab(window.getZones).concat(_tab(window.getAllEmbeddedZones)).forEach(function (z) {
-      if (!z || z.type !== "masse-sol" || !_zoneSurNiveau(z, e.niveau)) return;
+      // Les siennes, et les sols abaissés du niveau du dessus qui débouchent ici (empruntés : contrat DEBOUCHE).
+      if (!z || z.type !== "masse-sol" || !(_zoneSurNiveau(z, e.niveau) || _deboucheVers(z, e.niveau))) return;
       const m = _masseDe(z);
       if (m) out.push(m);
     });
     return out;
   }
 
-  // Sol (m, négatif pour un sol abaissé) de la masse `m` en (x, z) m, la place supposée dans son contour.
-  function _solMasseDe(m, x, z) { return window.KtaMasseSol.sol(m, x, z); }
+  // Sol (m, négatif pour un sol abaissé) de la masse `m` en (x, z) m, la place supposée dans son contour. Débouché :
+  // là où il ne perce pas, jamais plus bas que son fond borgne ; emprunté (m.decale = D), de 0 au pied à D en haut,
+  // au-dessus du sol du niveau de la scène.
+  function _solMasseDe(m, x, z) {
+    const s = window.KtaMasseSol.sol(m, x, z);
+    if (!m.perces) return (m.decale || 0) + s;
+    return m.decale + (_perce(m.perces, x, z) ? s : Math.max(s, m.debouche.borgne));
+  }
 
   // Sol (m) des masses au sol du niveau sous (x, z) m : le plus haut des remblais s'il y en a, sinon le plus bas des
   // sols abaissés, 0 hors de toute masse.
@@ -1034,6 +1463,8 @@
     for (let i = 0; i < l.length; i++) {
       const m = l[i];
       if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
+      // Débouché emprunté : il n'existe pour ce niveau que là où il perce (son fond borgne est dans le plancher).
+      if (m.decale && !_perce(m.perces, x, z)) continue;
       const s = _solMasseDe(m, x, z);
       if (s > haut) { haut = s; mh = m; }
       if (s < bas) { bas = s; mb = m; }
@@ -1068,13 +1499,23 @@
     _e.piedsMasse = (_e.piedsMasse || 0) + 1;
   }
 
+  // Prisme d'une structure prise dans un débouché, de y0 à y1 (_etendueDebouche) : ombre de contact du lot posée à
+  // ses deux bouts le temps de ce prisme. Compté dans e.piliersDebouche (checkup).
+  function _prismeEtendu(lot, ring, y0, y1, col, m) {
+    const O = lot.ombre;
+    if (O) lot.ombre = Object.assign({}, O, { sol: y0, plafond: y1 });
+    try { _prisme(lot, ring, y0, y1, col, true, m); } finally { if (O) lot.ombre = O; }
+    _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
+  }
+
   // Vide restant (m) au-dessus d'une masse en (x, z) m ; Infinity hors masse, sur un sol abaissé (plus de vide que le
   // niveau : rien ne change) ou dans une galerie inclinée (sa règle).
   function _videMasse(x, z) {
     const e = _e;
     if (!e.masses || !e.masses.length || _surPente(x, z, 0)) return Infinity;
-    const s = _solMasse(x, z);
-    return s > 0 ? e.hauteur - s : Infinity;
+    const q = _masseSous(x, z);
+    // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
+    return q.sol > 0 && !(q.m && q.m.decale) ? e.hauteur - q.sol : Infinity;
   }
 
   // Œil (m au-dessus du sol) pour un vide `v` : debout (e.oeil, abaissé à v − marge), puis ramper sous MASSE.courbe,
@@ -1126,20 +1567,16 @@
   // texturé 🧱). `pans` (facultatif) { lot, col, tex, motif } : les pans dans un autre lot que le dessus (remblai : le
   // dessus en sol damé, la coupe en terre et cailloux, _masseSol). Rend le nombre de triangles posés.
   function _maillageMasse(lot, m, col, tex, motif, pans) {
-    const w = m.x1 - m.x0, d = m.z1 - m.z0;
-    // Budget : 2 triangles par case (≈ w × d / pas²) + 2 par pan (≈ périmètre / pas) ≤ 90 % de MASSE.triMax (les cases
-    // découpées au contour en ajoutent un peu) → plus petit pas qui tient, jamais sous MASSE.pas.
-    let per = 0;
-    m.ring.forEach(function (q, i) {
-      const r = m.ring[(i + 1) % m.ring.length];
-      per += Math.hypot(r[0] - q[0], r[1] - q[1]);
-    });
-    const T = MASSE.triMax * 0.9;
-    const pas = Math.max(MASSE.pas, (2 * per + Math.sqrt(4 * per * per + 8 * T * w * d)) / (2 * T));
-    const nx = Math.max(1, Math.ceil(w / pas)), nz = Math.max(1, Math.ceil(d / pas));
+    // Débouché : la grille de ses cases percées (_percesDe, la même formule) ; le sol de chaque case suit SA classe
+    // (percée : la pente jusqu'au sol du dessous ; borgne : jamais sous d.borgne), marche verticale entre les deux.
+    const g = m.perces || _grilleMasse(m.ring), pas = g.pas, nx = g.nx, nz = g.nz, db = m.debouche;
     const mt = motif || REMBLAIS.m, P = pans || { lot: lot, col: col, tex: tex, motif: mt };
     const lp = P.lot, mp = P.motif || REMBLAIS.m, avant = lot.p.length + (lp !== lot ? lp.p.length : 0);
-    const H = function (x, z) { return _solMasseDe(m, x, z); };
+    const solCase = function (perce, x, z) {
+      const v = window.KtaMasseSol.sol(m, x, z);
+      return m.decale + (perce ? v : Math.max(v, db.borgne));
+    };
+    let H = function (x, z) { return _solMasseDe(m, x, z); };
     const uv = function (a, b, c) {
       return tex ? [a[0] / mt, a[2] / mt, b[0] / mt, b[2] / mt, c[0] / mt, c[2] / mt] : undefined;
     };
@@ -1160,24 +1597,6 @@
       if (cy < 0) { cx = -cx; cy = -cy; cz = -cz; }
       lot.tri(a, b, c, [cx / l, cy / l, cz / l], ombre(cy / l), uv(a, b, c));
     };
-    // Découpe (Sutherland-Hodgman) de l'anneau par la case [x0, x1] × [z0, z1] (convexe : l'anneau peut être concave).
-    const decouper = function (x0, z0, x1, z1) {
-      let p = m.ring;
-      const bords = [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]];
-      for (let b = 0; b < 4 && p.length; b++) {
-        const ax = bords[b][0], v = bords[b][1], s = bords[b][2], q = [];
-        for (let i = 0; i < p.length; i++) {
-          const A = p[i], B = p[(i + 1) % p.length], ia = (A[ax] - v) * s >= 0, ib = (B[ax] - v) * s >= 0;
-          if (ia) q.push(A);
-          if (ia !== ib) {
-            const t = (v - A[ax]) / (B[ax] - A[ax]);
-            q.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
-          }
-        }
-        p = q;
-      }
-      return p;
-    };
     // Galerie : une case toute dans la roche (aucun coin dans l'emprise) n'est pas dessinée — vue d'en haut, la masse
     // ne déborde pas du tube de plus d'une case ; ce qui dépasse reste derrière les parois.
     const G = window.KtaGalerie, sc = _e.sc, niv = _e.niveau === null ? undefined : _e.niveau;
@@ -1188,12 +1607,31 @@
         !G.dedans(x1 * sc, z1 * sc, niv) && !G.dedans(x0 * sc, z1 * sc, niv) &&
         !G.dedans((x0 + x1) / 2 * sc, (z0 + z1) / 2 * sc, niv);
     };
+    const R = db ? _e.pansDebouche || (_e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0, marches: 0,
+      percees: 0, borgnes: 0 }) : null;
+    const ciel = db ? Math.min(m.decale, m.decale - db.D + db.hDessous) : 0;
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
-        const x0 = m.x0 + i * pas, z0 = m.z0 + j * pas, x1 = Math.min(m.x1, x0 + pas), z1 = Math.min(m.z1, z0 + pas);
+        const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
         if (dansRoche(x0, z0, x1, z1)) continue;
-        const poly = decouper(x0, z0, x1, z1);
+        const poly = _decouperCase(m.ring, x0, z0, x1, z1);
         if (poly.length < 3) continue;
+        if (db) {
+          const perce = _perceCase(m.perces, i, j);
+          H = function (x, z) { return solCase(perce, x, z); };
+          if (perce) R.percees++; else R.borgnes++;
+          // Marche : côté de la case borgne partagé avec une case percée, de la roche du plancher (au plus bas le
+          // plafond du niveau du dessous) jusqu'au fond borgne, tournée vers le trou.
+          for (let k = 0; !perce && k < poly.length; k++) {
+            const A = poly[k], B = poly[(k + 1) % poly.length];
+            const cote = A[0] === x0 && B[0] === x0 ? [i - 1, j, -1, 0] : A[0] === x1 && B[0] === x1 ? [i + 1, j, 1, 0]
+              : A[1] === z0 && B[1] === z0 ? [i, j - 1, 0, -1] : A[1] === z1 && B[1] === z1 ? [i, j + 1, 0, 1] : null;
+            if (!cote || cote[0] < 0 || cote[0] >= nx || cote[1] < 0 || cote[1] >= nz) continue;
+            if (!_perceCase(m.perces, cote[0], cote[1])) continue;
+            if (_bandeDebouche(P, A, B, Math.max(ciel, solCase(true, A[0], A[1])), H(A[0], A[1]),
+              Math.max(ciel, solCase(true, B[0], B[1])), H(B[0], B[1]), [cote[2], 0, cote[3]])) R.marches++;
+          }
+        }
         const v3 = poly.map(function (q) { return [q[0], H(q[0], q[1]), q[1]]; });
         let tris;
         if (poly.length === 3 || poly.length === 4) tris = poly.length === 3 ? [[0, 1, 2]] : [[0, 1, 2], [0, 2, 3]];
@@ -1206,9 +1644,11 @@
         tris.forEach(function (t3) { tri(v3[t3[0]], v3[t3[1]], v3[t3[2]]); });
       }
     }
+    // Sol abaissé qui débouche : ses bords suivent la roche et l'union des vides (_pansDebouche).
+    if (m.debouche) _pansDebouche(P, m, pas, solCase);
     // Pans : le long de chaque bord, du sol (0) au dessus calculé (ou au fond, tournés vers l'intérieur, pour un sol
     // abaissé) ; nuls (talus) là où le bord est ouvert.
-    for (let i = 0; i < m.ring.length; i++) {
+    for (let i = 0; !m.debouche && i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
       const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
       if (l < 1e-6) continue;
@@ -1229,6 +1669,59 @@
       }
     }
     return (lot.p.length + (lp !== lot ? lp.p.length : 0) - avant) / 9;
+  }
+
+  // Bande verticale d'un débouché entre A et B ([x, z] m), de [basA, hautA] à [basB, hautB], normale `nn`, dans le
+  // lot des pans `P` ({ lot, col, tex, motif }). → false si elle est nulle.
+  function _bandeDebouche(P, A, B, basA, hautA, basB, hautB, nn) {
+    if (hautA - basA < DEBOUCHE.eps && hautB - basB < DEBOUCHE.eps) return false;
+    const mp = P.motif || REMBLAIS.m, cp = P.tex ? P.col
+      : { r: P.col.r * MASSE.ombreMin, g: P.col.g * MASSE.ombreMin, b: P.col.b * MASSE.ombreMin };
+    const su = function (a, q, c) {
+      return P.tex ? [a[0] / mp + a[2] / mp, a[1] / mp, q[0] / mp + q[2] / mp, q[1] / mp, c[0] / mp + c[2] / mp,
+        c[1] / mp] : undefined;
+    };
+    const A0 = [A[0], basA, A[1]], B0 = [B[0], basB, B[1]], B1 = [B[0], Math.max(basB, hautB), B[1]];
+    const A1 = [A[0], Math.max(basA, hautA), A[1]];
+    P.lot.tri(A0, B0, A1, nn, cp, su(A0, B0, A1));
+    P.lot.tri(B0, B1, A1, nn, cp, su(B0, B1, A1));
+    return true;
+  }
+
+  // Bords d'un sol abaissé qui débouche (contrat : DEBOUCHE), par morceaux de `pas` m, dans le lot des pans `P`
+  // ({ lot, col, tex, motif }). Repère du contexte : b = sol du niveau de la zone (m.decale), fond = b − D (sol du
+  // niveau du dessous), ciel = fond + sa hauteur. Par morceau, la classe de la case juste dedans et son sol s :
+  //   borgne : paroi [s, b], le bord d'un sol abaissé ordinaire ;
+  //   percée : roche [max(ciel, s), b], le plancher traversé, toujours ; tranche [s, ciel] seulement là où le niveau
+  //            du dessous n'a PAS de vide juste dehors (la limite de son vide : sa propre règle du pas y arrête) ;
+  //            flanc [fond, s], le corps de la pente vu du niveau du dessous.
+  // Relevé dans e.pansDebouche ({ roche, tranche, ouverts, flanc, marches, percees, borgnes }), lu par
+  // etat().debouches.
+  function _pansDebouche(P, m, pas, solCase) {
+    const e = _e, d = m.debouche, b = m.decale, fond = b - d.D, ciel = Math.min(b, fond + d.hDessous);
+    const V = m.perces.V, R = e.pansDebouche;
+    for (let i = 0; i < m.ring.length; i++) {
+      const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
+      const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) continue;
+      const k = Math.max(1, Math.ceil(l / pas)), n = [-dz / l, 0, dx / l];   // vers l'intérieur (sens positif)
+      for (let j = 0; j < k; j++) {
+        const A = [p[0] + dx * j / k, p[1] + dz * j / k], B = [p[0] + dx * (j + 1) / k, p[1] + dz * (j + 1) / k];
+        const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
+        const perce = _perce(m.perces, mx + n[0] * DEBOUCHE.sonde, mz + n[2] * DEBOUCHE.sonde);
+        const sa = Math.min(b, solCase(perce, A[0], A[1])), sb = Math.min(b, solCase(perce, B[0], B[1]));
+        if (!perce) {
+          if (_bandeDebouche(P, A, B, sa, b, sb, b, n)) R.roche++;
+          continue;
+        }
+        if (_bandeDebouche(P, A, B, Math.max(ciel, sa), b, Math.max(ciel, sb), b, n)) R.roche++;
+        const ox = mx - n[0] * DEBOUCHE.sonde, oz = mz - n[2] * DEBOUCHE.sonde;
+        if (V.partout || V.vide(ox * e.sc, oz * e.sc)) {
+          if (ciel - Math.min(sa, sb) > DEBOUCHE.eps) R.ouverts++;
+        } else if (_bandeDebouche(P, A, B, sa, ciel, sb, ciel, n)) R.tranche++;
+        if (_bandeDebouche(P, A, B, fond, Math.min(sa, ciel), fond, Math.min(sb, ciel), [-n[0], 0, -n[2]])) R.flanc++;
+      }
+    }
   }
 
   // Masse au sol `z` dessinée dans la tuile : texturée (🧱 : lot du remblais, terre et cailloux) ou à la couleur de la
@@ -1252,9 +1745,33 @@
     const e = _e, t0 = performance.now(), m = _masseDe(z);
     if (!m) return;
     // Sol abaissé : le sol du niveau (ou du voisin construit) est troué sur le contour, comme la bouche d'un puits.
-    if (m.H < 0 && trous) {
+    if (m.H < 0 && !m.debouche && trous) {
       const bit = (e.bitsPlans || { sol: GABARIT.sol }).sol;
       _dessus(trous[bit] || (trous[bit] = new Lot()), m.ring, 0, BLANC);
+    }
+    // Débouché (contrat : DEBOUCHE) : le sol du niveau de la zone est ouvert sur tout le contour ; le plafond et le
+    // sol du niveau du dessous (le fond de la masse le remplace) seulement sur les cases percées. Emprunté : le
+    // contexte est le niveau du dessous.
+    if (m.debouche && trous) {
+      const d = m.debouche, ici = e.bitsPlans || { sol: GABARIT.sol, plafond: GABARIT.plafond };
+      const trou = function (bit, y, polys) {
+        if (!bit) return;
+        const lot = trous[bit] || (trous[bit] = new Lot());
+        polys.forEach(function (poly) { _dessus(lot, poly, y, BLANC); });
+      };
+      const autre = _bitsPlansDe(d.autre), perces = _polysPerces(m.perces);
+      if (m.decale) {
+        trou(ici.plafond, e.hauteur, perces);
+        trou(ici.sol, 0, perces);
+        if (autre) trou(autre.sol, m.decale, [m.ring]);
+      } else {
+        trou(ici.sol, 0, [m.ring]);
+        if (autre) {
+          trou(autre.plafond, -d.D + d.hDessous, perces);
+          trou(autre.sol, -d.D, perces);
+        }
+      }
+      e.debouchesDessines = (e.debouchesDessines || 0) + 1;
     }
     const tex = e.textures === true, roche = m.H > 0 && _masseNonExploitee(z);
     let n;
@@ -1292,6 +1809,35 @@
     e.pentesFranchies++;
     console.log("[Vue3D] galerie inclinée : passage au niveau " + q.p.autre);
     _reindexer();
+    _majPassage();
+    _annoncerNiveau();
+    e.sale = true;
+    return true;
+  }
+
+  // Sol abaissé qui débouche (contrat : DEBOUCHE) : les pieds passés sous d.bascule (plus DEBOUCHE.hyst), la scène
+  // passe au niveau d'en face, à la même place, sans fondu ni geste ; jamais pendant une chute (elle finit dans son
+  // repère). Le niveau est tenu comme après 🪜 (niveauLibre). Arrivé au niveau du dessous, une place que sa règle
+  // jugerait coincée (bord d'une case percée) est ramenée au point libre le plus proche. → true si basculé.
+  function _suivreDebouche() {
+    const e = _e;
+    if (e.mode !== "libre" || e.geste || e.vue === "plongee" || !Number.isInteger(e.niveau) || _enChute()) return false;
+    const x = e.pos.x / e.sc, z = e.pos.y / e.sc;
+    if (_surPente(x, z, 0)) return false;
+    const m = _masseDebouche(x, z);
+    if (!m) return false;
+    const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
+    // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
+    if (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) return false;
+    const descend = !m.decale;
+    const cfg = window.APP_CONFIG || {};
+    e.niveauLibre = d.autre;
+    e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
+    e.changementsNiveau++;
+    e.debouchesFranchis = (e.debouchesFranchis || 0) + 1;
+    console.log("[Vue3D] sol abaissé qui débouche : passage au niveau " + d.autre);
+    _reindexer();
+    if (descend) _degager();
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
@@ -1665,13 +2211,20 @@
 
   // Mur d'épaisseur réelle le long d'une polyligne : un pavé par segment, prolongé d'une demi-épaisseur aux deux
   // bouts pour fermer les angles. `m` : texture comme _prisme, l'appareil suit la longueur parcourue.
-  function _murLigne(lot, points, sc, ep, h, col, m) {
-    const p0 = points[0];
+  // `etendue` ([y0, y1], facultatif) : morceau pris dans un débouché (_etendueDebouche), ombre de contact à ses
+  // bouts.
+  function _murLigne(lot, points, sc, ep, h, col, m, etendue) {
+    const p0 = points[0], O = lot.ombre;
     let parcouru = m && p0 ? ((p0.x / sc * 0.37 + p0.y / sc * 0.61) % m + m) % m : 0;
-    _pavesLigne(points, sc, ep).forEach(function (q) {
-      _prismePied(lot, q.ring, h, col, true, m, m ? parcouru : undefined);
-      parcouru += q.l;
-    });
+    if (etendue && O) lot.ombre = Object.assign({}, O, { sol: etendue[0], plafond: etendue[1] });
+    try {
+      _pavesLigne(points, sc, ep).forEach(function (q) {
+        if (etendue) _prisme(lot, q.ring, etendue[0], etendue[1], col, true, m, m ? parcouru : undefined);
+        else _prismePied(lot, q.ring, h, col, true, m, m ? parcouru : undefined);
+        parcouru += q.l;
+      });
+    } finally { lot.ombre = O; }
+    if (etendue) _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
   }
 
   // Pavés d'une structure en ligne (_murLigne) → [{ ring (contour de sens positif, m), l (longueur du segment, m) }].
@@ -2133,16 +2686,28 @@
       const lot = tex ? lotsTex[tex] : _estMur(s.type) ? murs : opaque;
       const hs = h;   // mur compris : ramené en vue d'édition par _echelleMurs
       const pente = _structurePente(s);
-      if (tex === "roche" && s.type === "pilier-bras" && _pilierBras(lot, s, pente, hs, col, m)) {
-        if (!pente) _structureSurTremie(lot, s, hs, col, m);
-        continue;
+      // Prise dans un débouché (contrat : DEBOUCHE) : une seule géométrie sur toute son étendue. Vue du niveau du
+      // dessous (pied à 0), elle monte jusqu'au plafond du niveau de la zone ; vue du niveau de la zone, le pied d'un
+      // pilier à bras et d'une ligne suit le fond (_fondPied).
+      const ed = pente ? null : _etendueDebouche(s), monte = ed && ed[0] === 0 ? ed : null;
+      if (tex === "roche" && s.type === "pilier-bras") {
+        const O = lot.ombre;
+        if (monte && O) lot.ombre = Object.assign({}, O, { plafond: monte[1] });
+        let fait;
+        try { fait = _pilierBras(lot, s, pente, monte ? monte[1] : hs, col, m); } finally { lot.ombre = O; }
+        if (fait) {
+          if (monte) _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
+          if (!pente) _structureSurTremie(lot, s, hs, col, m);
+          continue;
+        }
       }
       if (pente) {
         _structureSurPente(lot, s, pente, hs, col, m);
       } else if (_estLigne(s.type)) {
-        _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m);
+        _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
       } else {
-        _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
+        if (ed) _prismeEtendu(lot, _anneau(s.points, sc), ed[0], ed[1], col, m);
+        else _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
       }
       if (!pente) _structureSurTremie(lot, s, hs, col, m);
     }
@@ -2290,11 +2855,19 @@
     _sceneGreffe();
     e.itiRefaits++;
     e.msIti = performance.now() - t0;
+    _sceneChangee();
     e.sale = true;
+  }
+
+  // Un objet de la scène libéré ou refait hors de _gererTuiles / _gererVoisins / _gererVolumes : la boucle les
+  // repasse à l'image suivante (_sceneARefaire), même immobile. Repasser pour rien ne coûte qu'une image.
+  function _sceneChangee() {
+    if (_e) _e.revScene = (_e.revScene || 0) + 1;
   }
 
   function _libererTuile(t) {
     if (!t.obj) return;
+    _sceneChangee();
     t.obj.traverse(function (o) {
       // 🩸 Un Sprite partage la géométrie de three.js : ne jamais la libérer, seulement sa texture. Un halo de danger
       // partage celle de la vue (userData.partage), libérée à la fermeture.
@@ -2850,10 +3423,11 @@
       lignes[2] = d + "…";
     }
     const H = Math.max((url ? ICONE : LIGNE) + 2 * PAD, lignes.length * LIGNE + 2 * PAD);
-    // Sans icône (membre, repère) : carte coupée à la largeur du texte, même taille de lettres (userData.part).
-    const L = o.sansIcone ? Math.min(W, Math.ceil(Math.max.apply(null, lignes.map(function (l) {
+    // Carte coupée à la largeur du texte (icône, étoile ou ↕ comprises), même taille de lettres (userData.part).
+    const L = Math.min(W, Math.ceil(Math.max.apply(null, lignes.map(function (l) {
       return ctx.measureText(l).width;
-    }).concat([0])) + xTexte + PAD + 4)) : W;
+    }).concat([0])) + xTexte + PAD + 4 + (favori ? ETOILE : 0) +
+      (passage && !url ? 36 : 0)));
     cv.width = L; cv.height = H;
     const arrondi = function (x, y, w, h, r) {
       ctx.beginPath();
@@ -2896,6 +3470,11 @@
     dessiner(null);
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    // Canvas source libéré une fois la texture envoyée au GPU (le dessin est final : seul le chargement de l'icône
+    // le refait, avant cette libération). 🩸 Après une perte de contexte les tuiles sont reconstruites : aucun
+    // panneau d'avant n'est renvoyé au GPU depuis ce canvas vidé.
+    const liberer = function () { tex.onUpdate = function () { cv.width = cv.height = 0; tex.onUpdate = null; }; };
+    if (!url) liberer();
     const mat = new THREE.SpriteMaterial({ map: tex, fog: true, depthWrite: false, depthTest: false,
       transparent: true });
     const sp = new THREE.Sprite(mat);
@@ -2924,6 +3503,14 @@
       img.addEventListener("load", function () {
         if (!_e || !mat.map) return;
         dessiner(img);
+        liberer();
+        tex.needsUpdate = true;
+        _e.sale = true;
+      });
+      // Icône introuvable : le panneau reste tel qu'il est (sans icône), son canvas est libéré après envoi au GPU.
+      img.addEventListener("error", function () {
+        if (!_e || !mat.map) return;
+        liberer();
         tex.needsUpdate = true;
         _e.sale = true;
       });
@@ -3099,6 +3686,7 @@
       }
     });
     _desencombrer(candidats, W, H);
+    _majVignette();
   }
 
   // Dé-chevauchement : par groupe (POI ; membres et repères), du plus prioritaire au moins prioritaire — membre
@@ -3210,6 +3798,169 @@
     }
     sp.material.map = tex;
     sp.material.needsUpdate = true;
+  }
+
+  // ── Vignette photo du POI le plus proche ────────────────────────────────────────────────────────────
+  // ⚠️ contrat (décision produit) : UNE vignette à la fois, au-dessus du panneau du POI le plus proche du centre de la
+  // scène (_centreScene : soi à hauteur d'yeux, le point visé en plongée) parmi les panneaux de POI montrés — pas
+  // réduits à l'icône, pas masqués par le dé-chevauchement ; les panneaux sont ceux du niveau de la vue. Image : la
+  // première photo de sa fiche (photos.js > getPhotosForPointRef, même ordre que la fiche 2D), « 1/n » s'il y en a
+  // plusieurs ; un POI sans photo garde son panneau tel quel. Toucher la vignette ouvre la fiche (même userData.poi
+  // que le panneau, _panneauVise). Coupée sous une greffe qui coupe les fiches (ctx.regler({ fiches: false })).
+  // Mémoire bornée : image réduite à VIGNETTE.px, canvas libéré après envoi au GPU, texture libérée dès que le POI
+  // n'est plus le plus proche et à la fermeture ; aucune photo lue tant qu'aucun panneau de POI n'est montré.
+  // 🩸 Lecture IndexedDB asynchrone : un jeton écarte une réponse arrivée après un changement de POI ou la fermeture.
+  // 🩸 Reprise du contexte WebGL : _monterScene repart d'un état neuf, jamais dispose() de l'ancienne texture.
+
+  // État neuf de la vignette ; `avant` (reprise du contexte) : jeton et compteurs gardés.
+  function _vignetteNeuve(avant) {
+    const a = avant || {};
+    return { sp: null, cle: null, jeton: (a.jeton || 0) + 1, n: 0, sans: new Set(),
+      lectures: a.lectures || 0, posees: a.posees || 0, liberees: a.liberees || 0 };
+  }
+
+  // Clé des photos d'un POI : plan, uid, nom (la fiche lit sous l'uid puis sous le nom) ; null sans identité.
+  function _clePhotos(p) {
+    if (!p || (!p.uid && !p.id)) return null;
+    return (window._currentLoadedPlanId || "default") + "|" + (p.uid || "") + "|" + String(p.id || "");
+  }
+
+  // À chaque image où les panneaux sont revus (_majPanneaux, après le dé-chevauchement) : choisit le POI, charge ou
+  // libère sa vignette, la pose au-dessus de son panneau (centre du sprite décalé : « au-dessus » à l'écran, vue
+  // plongeante comprise), à son opacité et proportionnée à lui.
+  function _majVignette() {
+    const e = _e, V = e.vignette;
+    if (!V) return;
+    let cible = null;
+    if (_permisGreffe("fiches") && window.MyKTAMapPhotos) {
+      const c = _centreScene();
+      let best = Infinity, cour = null, dCour = Infinity;
+      e.panneaux.forEach(function (sp) {
+        const u = sp.userData.poi;
+        if (u.genre !== "poi" || !sp.visible || u.icone || u.masque || !sp.parent || !_montreDansScene(sp.parent)) {
+          return;
+        }
+        const d = Math.hypot(sp.position.x - c.x, sp.position.z - c.z);
+        if (d < best) { best = d; cible = sp; }
+        if (V.cle && _clePhotos(u.point) === V.cle) { cour = sp; dCour = d; }
+      });
+      if (cour && dCour * VIGNETTE.garde <= best) cible = cour;
+    }
+    const cle = cible ? _clePhotos(cible.userData.poi.point) : null;
+    if (cle !== V.cle) {
+      _libererVignette();
+      V.cle = cle;
+      if (cle) _chargerVignette(cible.userData.poi.point, cle);
+    }
+    const s = V.sp;
+    if (!s) return;
+    const f = cible.userData.part || 1, h = cible.scale.x / f * VIGNETTE.part;
+    s.position.copy(cible.position);
+    s.scale.set(h / s.userData.ratio, h, 1);
+    s.center.set(0.5, -(cible.scale.y / 2 / h + VIGNETTE.ecart));
+    s.material.opacity = cible.material.opacity;
+    s.userData.poi = cible.userData.poi;
+    s.visible = true;
+  }
+
+  // Première photo de la fiche du POI, réduite puis posée (_poserVignette) ; aucune : retenu (V.sans) jusqu'à ce que
+  // les photos du plan changent (mktm:photos-changees).
+  function _chargerVignette(p, cle) {
+    const e = _e, V = e.vignette, Ph = window.MyKTAMapPhotos, jeton = ++V.jeton;
+    if (V.sans.has(cle)) return;
+    const planId = window._currentLoadedPlanId || "default";
+    const lire = p.uid && typeof Ph.getPhotosForPointRef === "function"
+      ? Ph.getPhotosForPointRef(planId, { uid: p.uid, id: p.id }) : Ph.getPhotosForPoint(planId, String(p.id || ""));
+    V.lectures++;
+    Promise.resolve(lire).then(function (arr) {
+      if (_e !== e || V.jeton !== jeton) return null;
+      if (!arr || !arr.length || !arr[0].blob) { V.sans.add(cle); return null; }
+      return _reduirePhoto(arr[0].blob).then(function (cv) {
+        if (!cv) return;
+        if (_e !== e || V.jeton !== jeton) { cv.width = cv.height = 0; return; }
+        _poserVignette(cv, arr.length);
+      });
+    }).catch(function (err) { console.warn("[Vue3D] photo du POI :", err && err.message); });
+  }
+
+  // Photo → canvas d'au plus VIGNETTE.px de côté : cadre arrondi à la couleur du liseré du panneau (posé à l'image
+  // suivante, _majVignette), « 1/n » en pastille. L'URL blob: est révoquée dès l'image décodée.
+  function _reduirePhoto(blob) {
+    return new Promise(function (ok) {
+      const url = URL.createObjectURL(blob), img = new Image();
+      const fin = function (cv) { try { URL.revokeObjectURL(url); } catch (err) { /* déjà révoquée */ } ok(cv); };
+      img.addEventListener("load", function () {
+        const B = VIGNETTE.cadre, iw = img.naturalWidth, ih = img.naturalHeight;
+        if (!iw || !ih) { fin(null); return; }
+        const k = (VIGNETTE.px - 2 * B) / Math.max(iw, ih);
+        const w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
+        const cv = document.createElement("canvas");
+        cv.width = w + 2 * B; cv.height = h + 2 * B;
+        cv.getContext("2d").drawImage(img, B, B, w, h);
+        fin(cv);
+      });
+      img.addEventListener("error", function () { fin(null); });
+      img.src = url;
+    });
+  }
+
+  // Cadre et compteur dessinés autour de l'image déjà réduite, puis sprite dans la scène (hors des tuiles : il ne
+  // part pas avec elles). Canvas libéré une fois la texture envoyée au GPU.
+  function _poserVignette(cv, n) {
+    const e = _e, V = e.vignette, coul = _jetonsSombres(), ctx = cv.getContext("2d");
+    const B = VIGNETTE.cadre, W = cv.width, H = cv.height, r = 14;
+    const cible = Array.from(e.panneaux).find(function (sp) { return _clePhotos(sp.userData.poi.point) === V.cle; });
+    const arrondi = function (x, y, w, h, rr) {
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + h, rr); ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath();
+    };
+    // Coins arrondis : l'image garde sa place, le dehors du cadre est effacé, puis le liseré par-dessus.
+    ctx.globalCompositeOperation = "destination-in";
+    arrondi(B / 2, B / 2, W - B, H - B, r); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.lineWidth = B; ctx.strokeStyle = (cible && cible.userData.poi.bord) || coul.accent; ctx.stroke();
+    if (n > 1) {
+      ctx.font = "600 24px 'KTA Emoji', system-ui, -apple-system, sans-serif";
+      const t = "1/" + n, tw = ctx.measureText(t).width, ph = 34, pw = tw + 20;
+      arrondi(W - B - 6 - pw, H - B - 6 - ph, pw, ph, ph / 2);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = coul.surface; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = coul.texte; ctx.textBaseline = "middle";
+      ctx.fillText(t, W - B - 6 - pw + 10, H - B - 6 - ph / 2 + 1);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.name = "vignette-photo";
+    tex.onUpdate = function () { cv.width = cv.height = 0; tex.onUpdate = null; };
+    const mat = new THREE.SpriteMaterial({ map: tex, fog: true, depthWrite: false, depthTest: false,
+      transparent: true });
+    const sp = new THREE.Sprite(mat);
+    sp.renderOrder = 11;
+    sp.visible = false;
+    sp.userData.ratio = H / W;
+    sp.userData.vignette = true;
+    e.scene.add(sp);
+    V.sp = sp;
+    V.n = n;
+    V.posees++;
+    e.sigDesencombre = null;   // les panneaux sont revus à l'image suivante, la vignette y est placée
+    e.sale = true;
+  }
+
+  // Retire la vignette (sprite, matériau, texture) ; toute lecture en cours est écartée (jeton).
+  function _libererVignette() {
+    const e = _e, V = e && e.vignette;
+    if (!V) return;
+    V.jeton++;
+    V.cle = null;
+    V.n = 0;
+    if (!V.sp) return;
+    if (V.sp.parent) V.sp.parent.remove(V.sp);
+    if (V.sp.material.map) V.sp.material.map.dispose();
+    V.sp.material.dispose();
+    V.sp = null;
+    V.liberees++;
+    e.sale = true;
   }
 
   // ── Scène ──────────────────────────────────────────────────────────────────────────────────────────
@@ -4351,6 +5102,7 @@
     e.panneaux = new Set();
     e.panneauxGen = 0;
     e.icones = new Map();
+    e.vignette = _vignetteNeuve(e.vignette);
     e.sigDesencombre = null;
     e.scene = new THREE.Scene();
     e.scene.background = new THREE.Color(0x000000);
@@ -4359,7 +5111,8 @@
     e.camera.rotation.order = "YXZ";
     e.scene.add(e.camera);
     e.mats = _materiaux();
-    e.texCiel = null;   // 🩸 refaite avec la scène (reprise du contexte) : jamais celle de l'ancien contexte
+    // 🩸 refaits avec la scène (reprise du contexte) : jamais ceux de l'ancien contexte
+    e.texCiel = null; e.matCiel = null;
     e.plaques = new Map();   // contenu (nom, 2ᵉ ligne, variante) → texture d'une plaque (_texPlaque), de cette scène
     // Sol et plafond : un carré qui suit la position, plus grand que le rayon de scène ; carré unité mis à
     // l'échelle (_appliquerPortee), la répétition du grain suit.
@@ -4719,7 +5472,17 @@
     e.pentes = _pentesDuNiveau(e.niveau, d.jonctions);
     // Zones jonction du niveau : leurs structures des autres niveaux sont dessinées et bloquent avec lui.
     if (!e.galerie) d.structures = d.structures.concat(_structuresEmpruntees(e.niveau, e.pentes));
+    // Sols abaissés du niveau du dessus qui débouchent ici : dessinés par le niveau actif, avec les structures de ce
+    // niveau qui plongent jusqu'à notre sol (contrat : DEBOUCHE).
+    e.zonesDb = null; e.dansTrou = null;
+    d.zones = d.zones.concat(_debouchesEmpruntes(e.niveau));
+    const plongeants = _plongeantsDe(e.niveau);
+    d.structures = d.structures.concat(plongeants);
+    e.plongeNiveaux = plongeants.map(function (s) { return Number.isInteger(s.level) ? s.level : 0; })
+      .filter(function (n, i, t) { return t.indexOf(n) === i; });
+    e.plongeLignes = plongeants.filter(function (s) { return !!s._v3dDedans; });
     e.structPente = new Map(); e.paroisCoupees = 0; e.zonesPente = 0;
+    e.pansDebouche = null; e.debouchesDessines = 0;
     if (!reprise) e.piliersBras = null;   // relevé des piliers à bras (_pilierBras) : tuiles reprises gardées
     let tg = performance.now();
     // Grille des structures du niveau : par le cache (_cacheNiveau, lue seulement : _volumeContenant).
@@ -4735,6 +5498,7 @@
     // Masses au sol du niveau (sol, talus, seuils) : après le modèle du rendu et la grille des structures (bords
     // fermés).
     e.massesCache = null; e.trianglesMasses = 0; e.trianglesMasseMax = 0; e.msMasses = 0; e.piedsMasse = 0;
+    e.piliersDebouche = 0;
     e.masses = _massesDuNiveau();
     e.massesNiveau = e.niveau;
     e.volumesIti = _volumesIti(d.zones);
@@ -4744,6 +5508,7 @@
     e.placesPassage = new Map();
     let tq = performance.now();
     e.volPassages = _volumesDuNiveau(d).concat(_puitsTraversants());
+    _majConduits();
     mes.volumes = performance.now() - tq; mes.faces = e.msFaces;
     tq = performance.now();
     e.plaquesParoi = new Set(e.volPassages.filter(function (v) { return v.forme === "plaque" && v.point; })
@@ -4800,8 +5565,8 @@
   // celui juste au-dessus et celui juste au-dessous parmi ceux qui portent quelque chose, ordre de _niveauxEdition ;
   // « tous » ; « le mien » : aucun) sont construits par les MÊMES fonctions de tuile (même rendu, mêmes filtres de la
   // carte : un niveau masqué au ≡ n'est pas montré), décalés de leur altitude (KtaGalerie.denivele : sols et hauteurs
-  // de config.js > getNiveauVertical, repli sans sols d'une hauteur de galerie et 2 m de roche par niveau, comme la galerie
-  // inclinée). Ils se VOIENT et cachent ce qui est derrière eux, rien de plus : ni la règle du pas, ni la visée
+  // de config.js > getNiveauVertical, repli sans sols d'une hauteur de galerie et du plancher réglé (2 m) par niveau,
+  // comme la galerie inclinée). Ils se VOIENT et cachent ce qui est derrière eux, rien de plus : ni la règle du pas, ni la visée
   // (_pointVise), ni les passages, ni le suivi ne les lisent ; le niveau actif ne change que par un passage, une galerie
   // inclinée ou ▲▼. Sans panneaux de POI (décision produit : un panneau est dessiné par-dessus tout, sans profondeur,
   // pour rester lisible ; celui d'un autre niveau se lirait à travers la roche et se toucherait pour un objet qu'on ne
@@ -4898,6 +5663,7 @@
 
   function _libererVoisin(v) {
     const e = _e;
+    _sceneChangee();
     v.tuiles.forEach(function (t) { if (t.obj && t.obj.parent === e.scene) _libererTuile(t); t.obj = null; });
     if (v.plans) { e.scene.remove(v.plans.sol, v.plans.plafond); v.plans = null; }   // géométrie : celle de e.sol
     (v.volumes || []).forEach(_libererVolume);
@@ -4982,7 +5748,7 @@
     // Disque de ciel (puits de surface) : jamais au-dessus d'une coupe.
     if (Number.isFinite(vol.coupe[1])) {
       vol.obj.children.filter(function (o) { return o.userData.famille === "ciel"; })
-        .forEach(function (o) { vol.obj.remove(o); if (o.material) o.material.dispose(); });
+        .forEach(function (o) { vol.obj.remove(o); o.geometry.dispose(); });   // matériau : celui de la vue
     }
     vol.obj.position.y = v.dy;
     vol.obj.userData.voisin = v.niveau;
@@ -5051,6 +5817,7 @@
       // Galeries inclinées du voisin (structures le long d'elles, zones jonction qu'il dessine), vues de son niveau.
       v.pentes = _avecVoisin(v, null, function () { return _pentesDuNiveau(n, d.jonctions); });
       _horsZonesActives(d, v.pentes);
+      _horsDebouchesActifs(d);
       const plan = d.roads.filter(function (r) { return r.type !== "itinerary"; });
       v.tuiles = _indexer(Object.assign({}, d, { roads: plan, points: [] }), e.sc, e.tuilesActives ? TUILE : 0);
       e.cacheStats.rates++;
@@ -5074,6 +5841,7 @@
     const e = _e, voulus = _niveauxMontres(), sig = _sigVoisins(), gardes = [];
     // Réfection voulue (hauteur, 🧱, cartes) : rien de gardé ne resservira.
     _purgerCachesNiveau(tout);
+    _majConduits();
     (e.voisins || []).forEach(function (v) {
       const a = voulus.indexOf(v.niveau) >= 0 ? _altitudeVoisin(v.niveau) : null;
       const hv = a ? _hauteurDuNiveau(v.niveau) : 0;
@@ -5153,18 +5921,21 @@
 
   // À chaque image (et `tout` pour une mesure) : tuiles des voisins à portée construites, seulement quand celles du
   // niveau actif sont toutes posées (e.construitesImage), montrées, cachées ou jetées comme les siennes.
+  // e.voisinsReste : une tuile ou un volume d'un voisin à portée attend encore (la boucle revient à l'image suivante).
   function _gererVoisins(tout) {
     const e = _e;
+    e.voisinsReste = false;
     if (!e.voisins || !e.voisins.length) return;
     const c = _centreScene(), rVue = _rayonScene(), rGarde = rVue + 2 * TUILE;
     const t0 = performance.now();
-    let n = tout ? 0 : (e.construitesImage ? VOISINS_PAR_IMAGE : 0);
+    let n = tout ? 0 : (e.construitesImage ? VOISINS_PAR_IMAGE : 0), reste = false;
     e.voisins.forEach(function (v) {
       const cache = _voisinCache(v);
       v.tuiles.forEach(function (t) {
         const d = _distTuile(t, c.x, c.z);
         if (d <= rVue && !cache) {
           if (!t.obj && (tout || n < VOISINS_PAR_IMAGE)) { _construireTuileVoisin(v, t); n++; }
+          if (!t.obj) reste = true;
           if (t.obj && !t.obj.visible) { t.obj.visible = true; e.sale = true; }
         } else if (d > rGarde) {
           if (t.obj) { _libererTuile(t); e.sale = true; }
@@ -5176,6 +5947,7 @@
         const d = Math.max(0, Math.hypot(vol.cx - c.x, vol.cz - c.z) - vol.r);
         if (d <= rVue && !cache) {
           if (!vol.obj && (tout || n < VOISINS_PAR_IMAGE)) { _construireVolumeVoisin(v, vol); n++; }
+          if (!vol.obj) reste = true;
           if (vol.obj && !vol.obj.visible) { vol.obj.visible = true; e.sale = true; }
         } else if (d > rGarde) {
           if (vol.obj) _libererVolume(vol);
@@ -5184,6 +5956,7 @@
         }
       });
     });
+    e.voisinsReste = reste;
     e.msVoisins += performance.now() - t0;
   }
 
@@ -5260,6 +6033,17 @@
       : function (x, y) { return m.dedans(x, y); } };
   }
 
+  // Vide du niveau n pour un sol abaissé qui débouche (contrat : DEBOUCHE) → { partout, vide(x, y px) }. Seul le
+  // rendu galerie a de la roche hors de ses tubes : l'emprise de son modèle. Mixte et structures dessinent sol et
+  // plafond sur tout le plan (les tubes du mixte sont des parois, pas un volume fermé) : vide partout, sauf dans les
+  // structures, qui restent pleines (_structureDansTrou). Niveau sans aucun tracé (relevé en structures seules) :
+  // pas de modèle, vide partout dans les trois rendus.
+  function _videDebouche(n) {
+    const e = _e, G = window.KtaGalerie, m = e.rendu === "galerie" && G ? G.modele(n) : null;
+    if (!m || !m.pieces.length) return { partout: true, vide: function () { return true; } };
+    return { partout: false, vide: function (x, y) { return m.dedans(x, y); } };
+  }
+
   // Niveau actif et niveaux montrés : altitude de leur sol au-dessus de celui du niveau actif, hauteur, côté.
   function _montresAlt() {
     const e = _e;
@@ -5307,7 +6091,11 @@
     // Galeries inclinées du niveau : leurs trémies (_plansTremie, _zoneJonction) suivent les niveaux montrés.
     const tremie = !(e.pentes || []).length ? ""
       : _montresAlt().map(function (o) { return o.n + ":" + o.dy; }).join(",");
-    const sig = _sigEntre(L) + "|" + e.rendu + "|" + tremie;
+    // Débouchés du niveau (les siens, les empruntés) : leurs trous dans les plans des voisins suivent les niveaux
+    // montrés (_masseSol).
+    const deb = !(e.masses || []).some(function (m) { return !!m.debouche; }) ? ""
+      : _montresAlt().map(function (o) { return o.n + ":" + o.dy; }).join(",");
+    const sig = _sigEntre(L) + "|" + e.rendu + "|" + tremie + "|" + deb;
     e.entre = L;
     e.plansCaches = _plansCaches(L, e.hauteur);
     e.autresBloquent = _niveauxQuiBloquent();
@@ -5615,9 +6403,9 @@
   // vide derrière elle, ni ceux posés dans une zone jonction (sa chambre en pente la remplace). `out` : morceaux
   // dessinés [x0, z0, x1, z1, y0, y1] (relevé du checkup).
   function _paroiEntre(lot, x0, z0, x1, z1, h, col, out) {
-    const e = _e, L = e.entre || [];
+    const e = _e, L = e.entre || [], C = _conduitsTraversant();
     const zones = !e.galerie && (e.pentes || []).some(function (p) { return p.zones && p.zones.length; });
-    if (!L.length && !zones) {
+    if (!L.length && !zones && !C.length) {
       _paroiY(lot, [x0, z0], [x1, z1], 0, h, col);
       if (out) out.push([x0, z0, x1, z1, 0, h]);
       return;
@@ -5651,6 +6439,10 @@
         });
       });
     }
+    C.forEach(function (c) {
+      const a = c.ring;
+      for (let k = 0, j = a.length - 1; k < a.length; j = k++) couper(a[j][0], a[j][1], a[k][0], a[k][1]);
+    });
     ts.sort(function (a, b) { return a - b; });
     const ox = dz / l * 0.02, oz = -dx / l * 0.02;   // vers l'extérieur de la galerie (paroi : intérieur à gauche)
     let prec = null;
@@ -5674,6 +6466,16 @@
         });
         garde = r.filter(function (g) { return g[1] - g[0] > ENTRE.eps; });
         e.paroisCoupees = (e.paroisCoupees || 0) + 1;
+      });
+      // Dans l'emprise d'un conduit qui traverse la tranche (_conduitsTraversant) : rien sur sa hauteur.
+      C.forEach(function (c) {
+        if (!garde.length || !_dansRing(c.ring, mx, mz)) return;
+        const r = [];
+        garde.forEach(function (g) {
+          if (c.y0 > g[0] + ENTRE.eps) r.push([g[0], Math.min(g[1], c.y0)]);
+          if (c.y1 < g[1] - ENTRE.eps) r.push([Math.max(g[0], c.y1), g[1]]);
+        });
+        garde = r.filter(function (g) { return g[1] - g[0] > ENTRE.eps; });
       });
       const cle = JSON.stringify(garde);
       if (prec && prec.cle === cle && Math.abs(prec.t1 - t0) < 1e-9) { prec.t1 = t1; continue; }
@@ -5844,6 +6646,41 @@
     const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
     const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
     const a = typeof S === "function" ? S(segs, n, true) : [], b = typeof S === "function" ? S(segs, autre, true) : [];
+    let k = 0;
+    for (let i = 0; i < segs.length; i++) {
+      if (!(z[i] || a[i] || b[i])) continue;
+      if (i < nRails) return -1;
+      k++;
+    }
+    return k;
+  }
+
+  // Règle du pas dans un sol abaissé qui débouche, au niveau de la zone (contrat : DEBOUCHE), pour un pas qui en
+  // part ou y arrive : son contour entier est un vide (pas de paroi de tube), seules arrêtent les structures du
+  // niveau de la scène, celles du niveau du dessous qui montent par le trou (_monteIci) et les zones qui bouchent ;
+  // une arrivée hors du contour doit être dans un vide du niveau de la scène (_videDebouche), jamais dans la roche.
+  // → -1 (couloir coupé, arrivée dans la roche ou hors plan) ou rayons bloqués à l'arrivée.
+  function _bloqueDebouche(x0, y0, x1, y1, ux, uy) {
+    const e = _e, r = RAYON_CORPS * e.sc, fx = x1 + ux * r, fy = y1 + uy * r, segs = [];
+    const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+    if (pc && (fx < 0 || fy < 0 || fx > pc.imageWidth || fy > pc.imageHeight)) return -1;
+    const m1 = _dansDebouche(x1 / e.sc, y1 / e.sc), md = m1 || _dansDebouche(x0 / e.sc, y0 / e.sc);
+    if (!m1) {
+      const V = _videDebouche(e.niveau);
+      if (!V.partout && !V.vide(x1, y1)) return -1;
+    }
+    if (x1 !== x0 || y1 !== y0) {
+      for (let i = 0; i < RAILS.length; i++) {
+        const ox = -uy * r * RAILS[i], oy = ux * r * RAILS[i];
+        segs.push([x0 + ox, y0 + oy, fx + ox, fy + oy]);
+      }
+    }
+    const nRails = segs.length;
+    _rayons(segs, x1, y1, r);
+    const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
+    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
+    const a = e.galerie || typeof S !== "function" ? [] : S(segs, n, true);
+    const b = e.galerie || typeof S !== "function" || !md ? [] : S(segs, md.debouche.dessous, true, _monteIci);
     let k = 0;
     for (let i = 0; i < segs.length; i++) {
       if (!(z[i] || a[i] || b[i])) continue;
@@ -6032,8 +6869,10 @@
     const mat = mode === "fantomeYeux" ? "yeux" : mode;
     obj.traverse(function (o) {
       if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-      // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout).
-      if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau") return;
+      // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout). Disque de ciel : le
+      // jour ne s'estompe pas.
+      if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau" ||
+          o.userData.famille === "ciel") return;
       const base = o.userData.matOrigine || o.material;
       if (mode) { o.userData.matOrigine = base; o.material = _matEstompe(base, mat); }
       else if (o.userData.matOrigine) { o.material = base; delete o.userData.matOrigine; }
@@ -6324,9 +7163,10 @@
   // getAllEmbeddedPoints, getAllEmbeddedZones…) rendent des objets NEUFS à chaque appel, une annulation rend des
   // copies. Même uid ; sans uid (calque ancien), un POI = même id, même place et même niveau, un objet = même type et
   // même tableau de points (partagé par les copies d'un calque). La copie d'un POI jonction posée sur un autre de ses
-  // niveaux (_collecter, _v3dJonction) est ramenée à son original.
+  // niveaux (_collecter, _v3dJonction) est ramenée à son original, comme le morceau d'une structure en ligne coupée
+  // à un débouché (_v3dSource).
   function _memeObjet(a, b) {
-    a = a && a._v3dJonction || a; b = b && b._v3dJonction || b;
+    a = a && (a._v3dJonction || a._v3dSource) || a; b = b && (b._v3dJonction || b._v3dSource) || b;
     if (a === b) return true;
     if (!a || !b) return false;
     if (a.uid || b.uid) return a.uid === b.uid;
@@ -6615,10 +7455,28 @@
   // trou (aucune bouche ne le fait : _volumesDuNiveau). Plafond de M au-dessus de notre sol (entremêlés) : rien.
   // 🩸 Les sols montrés entre M et nous ont le même bit que celui de M : en « Tous », le fond du puits est noir.
   function _puitsTraversants() {
+    const e = _e, l = _niveauxEdition(), i = l.indexOf(e.niveau), vus = _niveauxMontres();
+    return _puitsOuvertsSous().map(function (q) {
+      // Sols des niveaux montrés entre M et nous, troués sur l'emprise (contrat ci-dessus).
+      const entre = vus.filter(function (n) { return l.indexOf(n) > i && l.indexOf(n) < l.indexOf(q.M); })
+        .map(function (n) { return _altitudeVoisin(n).dy; });
+      return { genre: "poi", tag: q.tag, moyen: q.moyen, forme: q.forme, traverse: q.M, point: q.src, ext: {},
+        sol: true, plafond: true, ciel: true, grille: false, echelons: q.moyen === "echelons", passage: false,
+        fond: q.yb, pied: vus.indexOf(q.M) >= 0 ? q.aM : q.yb, solsEntre: entre, cote: 0, appui: null,
+        a: q.a, b: q.b, x: q.x, y: q.y, ramene: q.ramene, dir: q.dir, cx: q.cx, cz: q.cz,
+        r: Math.hypot(q.a, q.b) + VOLUME.marge + VOLUME.cadre };
+    });
+  }
+
+  // Puits ouverts au jour posés sur un niveau M au-dessous du niveau en cours (e.niveau : celui de la scène, ou un
+  // voisin en construction) et qui le traversent → [{ M, src, tag, moyen, forme, aM (sol de M), yb (plafond de M ; m,
+  // repère du niveau en cours), place de _carre (a, b, dir, cx, cz), x, y (px), ramene }]. Plafond de M au-dessus de
+  // notre sol (entremêlés) : aucun.
+  function _puitsOuvertsSous() {
     const e = _e, J = window.KtaPoiJonction, G = window.KtaGalerie, N = e.niveau, out = [];
     const l = _niveauxEdition(), i = l.indexOf(N);
     if (!J || !G || i < 0 || i === l.length - 1) return out;
-    const montres = _pointsMontres(), vus = _niveauxMontres();
+    const montres = _pointsMontres();
     l.slice(i + 1).forEach(function (M) {
       const aM = _altitudeVoisin(M).dy, yb = aM + _hauteurDuNiveau(M);
       if (yb > ENTRE.eps) return;
@@ -6630,17 +7488,56 @@
         const forme = moyen === "escalier" ? "escalier" : "puits";
         const dim = forme === "escalier" ? VOLUME.escalier : [VOLUME.puits, VOLUME.puits];
         const pl = G.placePassage(src, M, e.rendu) || { x: p.x, y: p.y, ang: 0 };
-        // Sols des niveaux montrés entre M et nous, troués sur l'emprise (contrat ci-dessus).
-        const entre = vus.filter(function (n) { return l.indexOf(n) > i && l.indexOf(n) < l.indexOf(M); })
-          .map(function (n) { return _altitudeVoisin(n).dy; });
-        out.push({ genre: "poi", tag: tag, moyen: moyen, forme: forme, traverse: M, point: src, ext: {},
-          sol: true, plafond: true, ciel: true, grille: false, echelons: moyen === "echelons", passage: false,
-          fond: yb, pied: vus.indexOf(M) >= 0 ? aM : yb, solsEntre: entre, cote: 0, appui: null,
+        out.push({ M: M, src: src, tag: tag, moyen: moyen, forme: forme, aM: aM, yb: yb,
           a: dim[0] / 2, b: dim[1] / 2, x: pl.x, y: pl.y, ramene: !!pl.ramene,
           dir: pl.ang + (forme === "escalier" && pl.entree === 1 ? Math.PI : 0),
-          cx: pl.x / e.sc, cz: pl.y / e.sc, r: Math.hypot(dim[0], dim[1]) / 2 + VOLUME.marge + VOLUME.cadre });
+          cx: pl.x / e.sc, cz: pl.y / e.sc });
       });
     });
+    return out;
+  }
+
+  // ⚠️ contrat : un conduit qui traverse la roche d'un niveau (bouche au bit GABARIT.conduit) coupe les parois de
+  // tube de ce niveau sur son emprise, sur la hauteur qu'il y occupe (_paroiEntre) : une galerie qui ne couvre qu'une
+  // partie de l'emprise ne le ferme pas. Les sols et plafonds le sont par le gabarit (_matsVoisins) ; une paroi est
+  // verticale, le gabarit ne la cache que vue par la bouche : elle est coupée dans la géométrie.
+  // Conduits ouverts dans le plafond du niveau de la scène (`vols` : ses volumes) → [{ ring (m), y0, y1 (m, repère de
+  // la scène) }]. Aération, puits et escalier (reliés, fermés ou ouverts au jour) ; un accès comblé n'a pas de conduit.
+  function _conduitsRoche(vols) {
+    const h = _e.hauteur, out = [];
+    (vols || []).forEach(function (v) {
+      if (v.genre !== "poi" || !v.plafond || Number.isInteger(v.traverse)) return;
+      if (v.acces && !v.ferme && !v.ciel) return;
+      const ring = v.forme === "rond" ? _cercle(v, v.a) : _carre(v), S = _sommetPlafond(v, ring);
+      if (S.roche) out.push({ ring: ring, y0: h, y1: S.cime });
+    });
+    return out;
+  }
+
+  // Conduits relus (volumes du niveau de la scène refaits, voisins refaits : altitudes, réglage « Niveaux »).
+  function _majConduits() {
+    const e = _e;
+    e.conduitsRoche = _conduitsRoche(e.volPassages);
+    e.conduitsMemo = null;
+  }
+
+  // Conduits qui traversent la tranche du niveau en cours (e.niveau ; un voisin sous _construireTuileVoisin, à
+  // e.dyContexte au-dessus de la scène) → [{ ring (m), y0, y1 (m, repère de ce niveau) }] : puits ouverts au jour des
+  // niveaux du dessous (toute la hauteur), conduits du niveau de la scène dans un voisin du dessus.
+  function _conduitsTraversant() {
+    const e = _e, n = e.niveau;
+    if (!Number.isInteger(n)) return [];
+    const memo = e.conduitsMemo || (e.conduitsMemo = new Map()), dy = n === e.sceneNiveau ? 0 : e.dyContexte || 0;
+    const cle = n + "|" + dy + "|" + e.hauteur;
+    if (memo.has(cle)) return memo.get(cle);
+    const out = _puitsOuvertsSous().map(function (q) { return { ring: _carre(q), y0: 0, y1: e.hauteur }; });
+    if (n !== e.sceneNiveau) {
+      (e.conduitsRoche || []).forEach(function (c) {
+        const y0 = Math.max(0, c.y0 - dy), y1 = Math.min(e.hauteur, c.y1 - dy);
+        if (y1 - y0 > ENTRE.eps) out.push({ ring: c.ring, y0: y0, y1: y1 });
+      });
+    }
+    memo.set(cle, out);
     return out;
   }
 
@@ -6772,12 +7669,14 @@
   function _libererVolume(v) {
     const e = _e;
     if (!v.obj) return;
+    _sceneChangee();
     // 🩸 Après une perte du contexte, la scène a été remontée : un objet de l'ancienne n'est jamais libéré
     // (dispose() effacerait sur le nouveau contexte des objets qui n'en sont pas).
     if (v.obj.parent === e.scene) {
       v.obj.traverse(function (o) {
         if (o.geometry && !o.isSprite) o.geometry.dispose();
-        // Texture du ciel : celle de la vue (_e.texCiel) ; un panneau (plaque unie) a la sienne.
+        // Un panneau (plaque unie) a sa texture ; le disque de ciel (maillage) rend sa géométrie ci-dessus, son
+        // matériau est celui de la vue (_jour).
         if (o.isSprite && o.material) {
           if (o.userData.poi && (o.userData.texPanneau || o.material.map)) {
             (o.userData.texPanneau || o.material.map).dispose();
@@ -6842,8 +7741,12 @@
       [ring[3][0], y, ring[3][1]], [0, 1, 0], col || BLANC);
   }
 
-  // Disque de ciel (sommet d'un puits de surface ouvert) : dégradé clair, non éclairé, une texture pour la vue.
+  // Disque de ciel (sommet d'un puits de surface ouvert) : dégradé clair, non éclairé, une texture et un matériau
+  // pour la vue (_jour).
   const COULEURS_CIEL = ["#fdfbf3", "#d5e2ee"];   // couleurs de la scène (jour au bout du puits), pas de l'UI
+  // `plein` : part du côté du conduit que le disque occupe ; `echelle` m : retrait depuis la paroi quand une échelle
+  // la longe (ses montants sont à 0,15 m, _echellePuits) ; `sous` m : sous le sommet du conduit.
+  const JOUR = { plein: 0.95, echelle: 0.17, sous: 0.05 };
   function _texCiel() {
     const n = 64, cv = document.createElement("canvas");
     cv.width = n; cv.height = n;
@@ -6856,6 +7759,33 @@
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
+  }
+
+  // Disque de ciel posé dans le groupe g : centre (x, z), diamètre d (m), sommet du conduit à `cime`.
+  // ⚠️ contrat : maillage HORIZONTAL, non éclairé, hors brouillard, vu d'en bas comme d'en haut (vue d'édition), qui
+  // tient entre les montants d'une échelle (JOUR.echelle). 🩸 Un sprite fait face à la caméra : regardé en biais, il
+  // basculait dans le conduit et les montants de l'échelle, noirs à cette distance, le tranchaient d'un bord net.
+  // 🩸 Profondeur plafonnée au plan lointain et maillage jamais écarté par le champ : camera.far suit la portée, un
+  // conduit plus haut qu'elle perdrait son jour, et ce plan, oblique par rapport au disque, le couperait d'un trait.
+  function _jour(g, x, z, d, cime) {
+    const e = _e;
+    if (!e.texCiel) e.texCiel = _texCiel();
+    if (!e.matCiel) {
+      e.matCiel = new THREE.MeshBasicMaterial({ map: e.texCiel, fog: false, depthWrite: false, toneMapped: false,
+        transparent: true, side: THREE.DoubleSide });
+      e.matCiel.onBeforeCompile = function (sh) {
+        sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>",
+          "#include <project_vertex>\n\tgl_Position.z = min( gl_Position.z, gl_Position.w * 0.999999 );");
+      };
+    }
+    const geo = new THREE.PlaneGeometry(d, d);
+    geo.rotateX(Math.PI / 2);
+    const me = new THREE.Mesh(geo, e.matCiel);
+    me.position.set(x, cime - JOUR.sous, z);
+    me.renderOrder = 2;
+    me.frustumCulled = false;
+    me.userData.famille = "ciel";
+    g.add(me);
   }
 
   function _construireVolume(v) {
@@ -6929,6 +7859,7 @@
     if (v.sol) { murs(fond, 0); _quadPlat(lots.sol, ring, 0); }
     if (v.plafond) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
     if (trav) {
+      _paroisDansRoche(lots.parois, ring, 0, h);
       (v.solsEntre || []).forEach(function (y) {
         _quadPlat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
@@ -6948,15 +7879,8 @@
       }
     }
     if (v.ciel) {
-      if (!e.texCiel) e.texCiel = _texCiel();
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.texCiel, fog: false, depthWrite: false,
-        toneMapped: false, transparent: true }));
-      const c = Q(0, 0), r = 2 * Math.min(a, b) * 0.95;
-      sp.position.set(c[0], cime - 0.05, c[1]);
-      sp.scale.set(r, r, 1);
-      sp.renderOrder = 2;
-      sp.userData.famille = "ciel";
-      g.add(sp);
+      const c = Q(0, 0), cote = Math.min(a, b);
+      _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
     if (v.passage) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
@@ -6964,6 +7888,47 @@
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
       [[-a2, a2, -b2, -b1], [-a2, a2, b1, b2], [-a2, -a1, -b1, b1], [a1, a2, -b1, b1]].forEach(function (r) {
         _quadPlat(lots.lumineux, _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), y, or);
+      });
+    }
+  }
+
+  // Parois du contour `ring` (m) de y0 à y1, là seulement où il passe dans la roche du niveau en cours (hors de son
+  // vide, _videDe) : le puits ouvert d'un niveau du dessous à cheval sur une galerie y reste un conduit fermé du côté
+  // de la roche, ouvert du côté de la galerie (sa paroi de tube est coupée sur l'emprise : _conduitsTraversant).
+  // Rendu structures (vide partout) : rien. Bords du vide cherchés à CONDUIT.fin m près le long de chaque côté.
+  const CONDUIT = { pas: 0.1, fin: 0.002 };
+  function _paroisDansRoche(lot, ring, y0, y1) {
+    const e = _e, V = _videDe(e.niveau), sc = e.sc;
+    if (V.partout) return;
+    const roche = function (p, q, t) {
+      return !V.vide((p[0] + (q[0] - p[0]) * t) * sc, (p[1] + (q[1] - p[1]) * t) * sc);
+    };
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k], q = ring[(k + 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (l < 1e-6) continue;
+      const n = Math.max(1, Math.ceil(l / CONDUIT.pas)), bornes = [0];
+      let avant = roche(p, q, 0.5 / n);
+      const etats = [avant];
+      for (let i = 1; i < n; i++) {
+        const ici = roche(p, q, (i + 0.5) / n);
+        if (ici !== avant) {
+          // Bord du vide entre deux sondes : par dichotomie.
+          let a = (i - 0.5) / n, b = (i + 0.5) / n;
+          while ((b - a) * l > CONDUIT.fin) {
+            const m = (a + b) / 2;
+            if (roche(p, q, m) === avant) a = m; else b = m;
+          }
+          bornes.push((a + b) / 2);
+          etats.push(ici);
+          avant = ici;
+        }
+      }
+      bornes.push(1);
+      etats.forEach(function (dansRoche, i) {
+        if (!dansRoche) return;
+        const t0 = bornes[i], t1 = bornes[i + 1];
+        _paroiY(lot, [p[0] + (q[0] - p[0]) * t0, p[1] + (q[1] - p[1]) * t0],
+          [p[0] + (q[0] - p[0]) * t1, p[1] + (q[1] - p[1]) * t1], y0, y1);
       });
     }
   }
@@ -6981,8 +7946,8 @@
   // ou roche, jusqu'à VOLUME.long au-dessus du plafond du plus haut (le jour est au-delà), bouche au bit
   // GABARIT.conduit : aucun sol ni plafond du dessus ne ferme le ciel. Sans niveau au-dessus : VOLUME.long. Même
   // sommet vu d'un niveau qu'il traverse (_puitsTraversants).
-  // 🩸 Les parois des tubes d'un voisin ne lisent pas le gabarit : une galerie du dessus qui ne couvre qu'une partie
-  // de l'emprise reste visible là où elle coupe le conduit (fermé, sans trou).
+  // Une galerie du dessus qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit : ses parois de tube sont
+  // coupées sur l'emprise (_conduitsRoche).
   function _sommetPlafond(v, ring) {
     const e = _e, h = e.hauteur, L = VOLUME.long, X = v.ext || {};
     const base = Number.isFinite(X.haut) ? Math.max(X.haut, h) : h;
@@ -7485,15 +8450,7 @@
     const e = _e, h = e.hauteur, S = _sommetPlafond(v, ring), cime = S.cime;
     for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[k], ring[(k + 1) % ring.length], h, cime);
     _dessus(S.roche ? lots.plafondConduit : lots.plafond, ring, h, BLANC);
-    if (!e.texCiel) e.texCiel = _texCiel();
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: e.texCiel, fog: false, depthWrite: false,
-      toneMapped: false, transparent: true }));
-    const r = 2 * v.a * 0.95;
-    sp.position.set(v.cx, cime - 0.05, v.cz);
-    sp.scale.set(r, r, 1);
-    sp.renderOrder = 2;
-    sp.userData.famille = "ciel";
-    g.add(sp);
+    _jour(g, v.cx, v.cz, 2 * v.a * JOUR.plein, cime);
   }
 
   // pe : bassin rond creusé dans le sol (bouche au sol), parois jusqu'au fond, margelle basse, eau à −DIM_ACCES.eau.
@@ -8993,17 +9950,19 @@
   }
 
   // Tuiles proches du centre de la scène (_centreScene) construites (toutes à l'ouverture, puis quelques-unes par
-  // image), lointaines jetées.
+  // image), lointaines jetées. e.tuilesReste : une tuile à portée attend encore (la boucle revient à l'image suivante).
   function _gererTuiles(tout) {
     const e = _e, c = _centreScene(), px = c.x, pz = c.z;
+    _boucle().tuiles++;
     const rVue = _rayonScene();
     const rGarde = rVue + 2 * TUILE;
-    let construites = 0;
+    let construites = 0, reste = false;
     const t0 = performance.now();
     e.tuiles.forEach(function (t) {
       const d = _distTuile(t, px, pz);
       if (d <= rVue) {
         if (!t.obj && (tout || construites < TUILES_PAR_IMAGE)) { _construireTuile(t); _voilerTuile(t); construites++; }
+        if (!t.obj) reste = true;
         if (t.obj && !t.obj.visible) { t.obj.visible = true; e.sale = true; }
       } else if (d > rGarde) {
         if (t.obj) { _libererTuile(t); e.sale = true; }
@@ -9013,6 +9972,7 @@
     });
     if (construites) e.msTuiles += performance.now() - t0;
     e.construitesImage = construites;
+    e.tuilesReste = reste;
   }
 
   // Distance (m) de (px, pz) au carré d'une tuile (0 dedans).
@@ -9628,23 +10588,27 @@
     if (_enChute()) return false;
     const s0 = e.vue === "plongee" ? 0 : _solPlace();
     const ok = _pasSurPlace(m, angle);
-    if (ok && e.vue !== "plongee") {
-      const s1 = _solPlace();
-      if (s0 - s1 > MASSE.marche) {
-        const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
-        e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
-        e.chutes = (e.chutes || 0) + 1;
-        e.derniereChute = { h: +h.toFixed(3), d: +d.toFixed(3) };
-        e.sale = true;
-      } else if (s1 - s0 > MASSE.marche) {
-        const h = s1 - s0, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], MASSE.chute[0] + 0.1 * h));
-        e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, monte: true, b0: e.baisse || 0 };
-        e.montees = (e.montees || 0) + 1;
-        e.derniereMontee = { h: +h.toFixed(3), d: +d.toFixed(3) };
-        e.sale = true;
-      }
-    }
+    if (ok && e.vue !== "plongee") _chuteDepuis(s0);
     return ok;
+  }
+
+  // Place déplacée depuis un sol à `s0` m (_pas, survol de l'itinéraire) : chute ou montée lancée si le sol a changé
+  // de plus de MASSE.marche (contrat de _pas).
+  function _chuteDepuis(s0) {
+    const e = _e, s1 = _solPlace();
+    if (s0 - s1 > MASSE.marche) {
+      const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
+      e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
+      e.chutes = (e.chutes || 0) + 1;
+      e.derniereChute = { h: +h.toFixed(3), d: +d.toFixed(3) };
+      e.sale = true;
+    } else if (s1 - s0 > MASSE.marche) {
+      const h = s1 - s0, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], MASSE.chute[0] + 0.1 * h));
+      e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, monte: true, b0: e.baisse || 0 };
+      e.montees = (e.montees || 0) + 1;
+      e.derniereMontee = { h: +h.toFixed(3), d: +d.toFixed(3) };
+      e.sale = true;
+    }
   }
 
   // Chute en cours ? (finie : effacée, l'amorti commence).
@@ -9654,6 +10618,10 @@
     if (performance.now() - c.t0 >= c.d * 1000) {
       e.chute = null;
       if (!c.monte) e.atterri = performance.now();
+      // 🩸 La bascule de niveau d'un débouché attend la fin de la chute (_suivreDebouche) : sans cette marque, elle
+      // ne serait relue qu'au pas suivant ; immobile au fond, la scène resterait celle du niveau quitté, dont la
+      // règle refuse un pas qui sort du contour.
+      e.finChute = true;
       e.sale = true;
       return false;
     }
@@ -9700,6 +10668,13 @@
     // dans ses parois, jamais plus près du bord qu'au départ ; en sortir par le côté ou par notre bout n'est permis
     // que là où son sol est à moins de PENTE.sortie m de celui du niveau (la règle du rendu reprend alors).
     const pd = _surPente(e.pos.x / e.sc, e.pos.y / e.sc, 0);
+    // Sol abaissé qui débouche : rayons bloqués au départ par sa règle (_bloqueDebouche), lus à la demande.
+    let auDepartDb = -1;
+    const departDb = function () {
+      if (auDepartDb < 0) auDepartDb = Math.max(0, _bloqueDebouche(e.pos.x, e.pos.y, e.pos.x, e.pos.y, 1, 0));
+      return auDepartDb;
+    };
+    const dansDb = !pd && !!_dansDebouche(e.pos.x / e.sc, e.pos.y / e.sc);
     let auDepartZone = -1;
     const departZone = function () {
       if (auDepartZone < 0) auDepartZone = Math.max(0, _bloqueEnZone(e.pos.x, e.pos.y, e.pos.x, e.pos.y, 1, 0, pd.p.autre));
@@ -9728,6 +10703,12 @@
       }
       // Masse au sol : moins de MASSE.ramper de vide à l'arrivée arrête le pas (en sortir reste permis).
       if (_masseBloque(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l)) continue;
+      // Sol abaissé qui débouche, au départ ou à l'arrivée : sa règle (contour = vide, sans paroi de tube).
+      if (!pd && (dansDb || _dansDebouche(x1 / e.sc, y1 / e.sc))) {
+        const nd = _bloqueDebouche(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l);
+        if (nd === 0 || (nd > 0 && nd <= departDb())) { _poser(x1, y1); return true; }
+        continue;
+      }
       const n = _balayage(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l);
       if (n < 0 || (n > 0 && n > depart())) continue;
       _poser(x1, y1);
@@ -9783,6 +10764,8 @@
   function _coince(x, y, volumes) {
     const e = _e, G = window.KtaGalerie, n = _niveauPas();
     if (_surPente(x / e.sc, y / e.sc, 0)) return false;   // galerie inclinée : sa règle, pas celle du niveau (_pas)
+    // Sol abaissé qui débouche : son contour est un vide, même hors des tubes (_bloqueDebouche).
+    if (_dansDebouche(x / e.sc, y / e.sc)) return _bloqueDebouche(x, y, x, y, 1, 0) !== 0 && !_pasPossibleDb(x, y);
     if (volumes && (_volumeContenant(x / e.sc, y / e.sc) || _rayonsBloques(x, y) > 0)) return true;
     if (G.dansZone(x, y, n, e.rendu) ||
         G.zonesBloquent(_rayons([], x, y, RAYON_CORPS * e.sc), n, undefined, e.rendu).some(Boolean)) return true;
@@ -9794,6 +10777,17 @@
       if (pp && m.tubeAu(pp.arete, pp.t)) return true;
     }
     return !_pasPossible(x, y);
+  }
+
+  // Un pas de 0,3 m est-il possible dans l'une des 8 directions depuis (x, y) px, par la règle d'un débouché ?
+  function _pasPossibleDb(x, y) {
+    const l = 0.3 * _e.sc, bloques = Math.max(0, _bloqueDebouche(x, y, x, y, 1, 0));
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, ux = Math.cos(a), uy = Math.sin(a);
+      const n = _bloqueDebouche(x, y, x + ux * l, y + uy * l, ux, uy);
+      if (n === 0 || (n > 0 && n <= bloques)) return true;
+    }
+    return false;
   }
 
   function _rayonLibre() {
@@ -9888,6 +10882,19 @@
   // Dans les trois rendus, les zones qui bouchent (KtaGalerie.zonesBloquent : remblais, effondrement, inaccessible).
   // ⚠️ contrat : la 3D seulement ; ktaSegmentsBloquesParStructure (pas du tracker en 2D) ne lit aucune zone.
   // `depart` ({ x, y } px, facultatif) : place d'où part le pas ; une zone qui la contient ne l'arrête pas.
+  // Le segment sg ([x0, y0, x1, y1] px) coupe-t-il un morceau de ligne qui plonge jusqu'au sol du niveau
+  // (e.plongeLignes) ?
+  function _coupeLignePlongeante(sg) {
+    const l = _e.plongeLignes, a = [sg[0], sg[1]], b = [sg[2], sg[3]];
+    for (let i = 0; i < l.length; i++) {
+      const pts = l[i].points;
+      for (let k = 0; k + 1 < pts.length; k++) {
+        if (_croisement(a, b, [pts[k].x, pts[k].y], [pts[k + 1].x, pts[k + 1].y])) return true;
+      }
+    }
+    return false;
+  }
+
   function _juger(segs, depart) {
     const n = _niveauPas(), z = window.KtaGalerie.zonesBloquent(segs, n, depart, _e.rendu);
     let r;
@@ -9898,6 +10905,18 @@
       if (_e.mixte) {
         const p = window.KtaGalerie.paroisBloquent(segs, n);
         r = r.map(function (b, i) { return b || p[i]; });
+      }
+      // Structures du niveau du dessus qui plongent jusqu'à notre sol par un débouché (_plongeantsDe).
+      (_e.plongeNiveaux || []).forEach(function (o) {
+        if (typeof window.ktaSegmentsBloquesParStructure !== "function") return;
+        const q = window.ktaSegmentsBloquesParStructure(segs, o, true, function (s) {
+          return _plongeIci(s) && !_estLigne(s.type);
+        });
+        r = r.map(function (b, i) { return b || q[i]; });
+      });
+      // Leurs lignes (fronts, murs) : les morceaux au-dessus du trou seulement, un pas qui les coupe est refusé.
+      if ((_e.plongeLignes || []).length) {
+        r = r.map(function (b, i) { return b || _coupeLignePlongeante(segs[i]); });
       }
       // Structures d'un niveau entremêlé qui montent dans notre tranche (_niveauxQuiBloquent).
       (_e.autresBloquent || []).forEach(function (o) {
@@ -9986,12 +11005,61 @@
     e.niveauEditionBas.disabled = i >= l.length - 1;
   }
 
+  // ⚠️ contrat (décision produit) — REMONTER d'un débouché sans pente ni passage : au niveau du dessous, dans la
+  // partie percée, à moins de PASSAGE m d'un bord du trou, la boîte 🪜 propose de remonter (_ciblesProches) ; le
+  // toucher pose sur le sol du niveau de la zone, juste au bord, côté extérieur (_bordDebouche), scène passée à ce
+  // niveau, par le geste des passages. Ni tracé ni POI requis ; l'itinéraire n'en sait rien.
+  // Place libre (px du plan) sur le sol du niveau de la zone `z` (débouché `d`), à REMONTEE.dehors m hors du
+  // contour, en face du point du bord percé le plus proche de (x, zz) m, à `max` m au plus → { x, y, d (m) } | null.
+  // Libre : hors de tout contour qui débouche, de toute structure de ce niveau et de toute zone qui bouche, dans
+  // l'emprise de ses tubes en rendu galerie, dans l'image du plan.
+  const REMONTEE = { dehors: 0.7, pas: 0.5 };
+  function _bordDebouche(z, d, x, zz, max) {
+    const e = _e, sc = e.sc, G = window.KtaGalerie, p = _percesDe(z, d.dessous), ring = p.ring, cand = [];
+    if (p.aucun || ring.length < 3) return null;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) continue;
+      const nx = dz / l, nz = -dx / l;   // vers l'extérieur (anneau en sens positif)
+      const tp = Math.max(0, Math.min(1, ((x - a[0]) * dx + (zz - a[1]) * dz) / (l * l)));
+      const k = Math.max(1, Math.ceil(l / REMONTEE.pas)), ts = [tp];
+      for (let j = 0; j <= k; j++) ts.push(j / k);
+      ts.forEach(function (t) {
+        const bx = a[0] + dx * t, bz = a[1] + dz * t, dist = Math.hypot(bx - x, bz - zz);
+        if (dist <= max) cand.push({ bx: bx, bz: bz, x: bx + nx * REMONTEE.dehors, z: bz + nz * REMONTEE.dehors,
+          ix: bx - nx * DEBOUCHE.sonde, iz: bz - nz * DEBOUCHE.sonde, d: dist });
+      });
+    }
+    cand.sort(function (u, v) { return u.d - v.d; });
+    const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan, S = window.ktaSegmentsBloquesParStructure;
+    const mod = e.rendu === "galerie" && G ? G.modele(d.niveau) : null;
+    const trous = _zonesDebouche().map(function (o) { return _percesDe(o.z, o.d.dessous).ring; });
+    for (let i = 0; i < cand.length; i++) {
+      const c = cand[i], px = c.x * sc, py = c.z * sc;
+      if (!_perce(p, c.ix, c.iz)) continue;
+      if (pc && (px < 0 || py < 0 || px > pc.imageWidth || py > pc.imageHeight)) continue;
+      if (trous.some(function (r) { return _dansRing(r, c.x, c.z); })) continue;
+      // Rendu galerie : la place et un corps autour d'elle dans l'emprise des tubes (sinon le premier pas bute).
+      if (mod && mod.pieces.length && (!mod.dedans(px, py) || _rayons([], px, py, RAYON_CORPS * sc).some(function (r) {
+        return !mod.dedans(r[2], r[3]);
+      }))) continue;
+      if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu)) continue;
+      if (e.rendu !== "galerie" && typeof S === "function") {
+        const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
+        if (S(segs, d.niveau, true).some(Boolean)) continue;
+      }
+      return { x: px, y: py, d: c.d };
+    }
+    return null;
+  }
+
   // Niveaux proposés : ceux des passages à moins de PASSAGE m, le plus proche d'abord.
   function _ciblesProches() {
     const e = _e;
-    if (e.mode !== "libre" || !e.passages || !e.passages.length) return [];
+    _boucle().cibles++;
+    if (e.mode !== "libre") return [];
     const loin = function (p) { return Math.hypot(p.x - e.pos.x, p.y - e.pos.y) / e.sc; };
-    const liste = e.passages.map(function (p) { return { p: p, d: loin(p) }; })
+    const liste = (e.passages || []).map(function (p) { return { p: p, d: loin(p) }; })
       .filter(function (q) { return q.d <= PASSAGE; }).sort(function (a, b) { return a.d - b.d; });
     const vus = {}, out = [];
     liste.forEach(function (q) {
@@ -10001,6 +11069,15 @@
         out.push({ niveau: c.niveau, x: c.x, y: c.y, depuis: q.p, proche: q.d <= PASSAGE });
       });
     });
+    // Au fond d'un débouché emprunté, près d'un bord du trou : remonter au niveau de la zone (contrat : REMONTEE),
+    // si aucun passage proche n'y mène déjà.
+    if (e.vue !== "plongee" && Number.isInteger(e.niveau)) {
+      const x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _masseDebouche(x, z);
+      if (m && m.decale && !vus[m.debouche.niveau] && _solMasseDe(m, x, z) < MASSE.marche) {
+        const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, PASSAGE);
+        if (b) out.push({ niveau: m.debouche.niveau, x: b.x, y: b.y, depuis: null, proche: true, bord: true });
+      }
+    }
     return out;
   }
 
@@ -10061,6 +11138,10 @@
   // Bouton d'un passage, nommé (« ▼ -1 · Nom du puits (échelle) ») : `court` à l'écran (nom coupé à 22 signes),
   // `long` au titre et au libellé accessible. POI sans nom : le moyen seul.
   function _textePassage(c) {
+    if (c.bord) {
+      const t = _t("vue3d.passageBord", { fleche: "▲", n: _fmtNiveau(c.niveau) });
+      return { court: t, long: t };
+    }
     const poi = c.depuis && c.depuis.poi, J = window.KtaPoiJonction;
     const moyen = _t("vue3d.moyen." + ((poi && J && J.moyen(_premierTag(poi))) || "trace"));
     const nom = poi ? String(poi.nom || poi.name || poi.id || "") : "";
@@ -10141,6 +11222,7 @@
   // ⚠️ contrat (utils.js > _modeClicCarteActif) : un outil de la carte armé hors du dessin de la vue (armé en 2D,
   // ✏️ fermé, vue à hauteur d'yeux) n'ouvre aucune fiche non plus ; le toucher est consommé sans rien poser.
   function _toucher(cx, cy) {
+    if (_e.survolToucheT && performance.now() - _e.survolToucheT < TAPE.ms + 200) return true;
     const e = _e, A = _ajusteur();
     // Insertion de sommets ouverte (＋ au sommet) : le toucher est un point, rien d'autre (ni fiche, ni outil).
     if (A && A.insertionEnCours() && _dessinPermis()) return _insererAuSol(cx, cy);
@@ -10196,6 +11278,9 @@
   function _panneauVise() {
     const e = _e, sprites = [];
     e.panneaux.forEach(function (sp) { if (sp.parent && _montreDansScene(sp)) sprites.push(sp); });
+    // Vignette photo (_majVignette) : même userData.poi que son panneau, le toucher ouvre la même fiche.
+    const vg = e.vignette && e.vignette.sp;
+    if (vg && vg.visible && vg.parent && vg.userData.poi) sprites.push(vg);
     const hit = sprites.length ? e.rayon.intersectObjects(sprites, false)[0] || null : null;
     if (hit || !e.viseEcran) return hit;
     let best = null, d = PANNEAU_REDUIT.toucher;
@@ -10303,6 +11388,7 @@
   }
 
   function _objetVu(famille, o) {
+    o = o._v3dSource || o;
     return { famille: famille, obj: o, session: _tab(_lecteurs(famille)[0]).indexOf(o) >= 0 };
   }
 
@@ -10435,8 +11521,8 @@
   }
 
   // 🧭 Le menu Tracker de la carte, par son bouton de la barre 2D. Une tuile qui agit sur la carte (`data-carte`,
-  // interface.js > _creerTuileTracker) ferme d'abord la vue 3D ; les autres (suivi, itinéraire, guidage, verrou)
-  // agissent dans la vue (décision produit).
+  // interface.js > _creerTuileTracker) ferme d'abord la vue 3D ; les autres (suivi, itinéraire, guidage, verrou,
+  // survol de l'itinéraire : celui de la vue, lancerSurvol) agissent dans la vue (décision produit).
   function _ouvrirTracker() {
     const g = window._groupes && window._groupes.tracker;
     if (!g || !g.btnPrincipal) return false;
@@ -10544,27 +11630,48 @@
     // ⭐ comme 🔍 (un favori s'ouvre comme un résultat) ; ↶ avec la colonne d'outils (vue d'édition).
     const f = e.boutonFavoris, h = e.boutonHistorique;
     const cacheF = !window.Favoris || cache, cacheH = !window.HistoryManager || !_dessinPermis();
-    const change = (f && f.hidden !== cacheF) || (h && h.hidden !== cacheH);
+    // 🧭 à hauteur d'yeux seulement (en vue d'édition : celui de la colonne d'outils), sous la même permission
+    // qu'elle. ⚠️ contrat : jamais caché par une urgence, son menu porte le guidage. Nom et état lus sur le bouton de
+    // la carte, jamais recalculés.
+    const t = e.boutonTrackerHaut;
+    const trk = window._groupes && window._groupes.tracker && window._groupes.tracker.btnPrincipal;
+    const cacheT = !trk || e.vue === "plongee" || !_permisGreffe("fiches");
+    if (t && trk) {
+      if (t.title !== trk.title) { t.title = trk.title; t.setAttribute("aria-label", trk.title); }
+      t.classList.toggle("kta-group-mode-actif", trk.classList.contains("kta-group-mode-actif"));
+    }
+    const change = (f && f.hidden !== cacheF) || (h && h.hidden !== cacheH) || (t && t.hidden !== cacheT);
     if (f && f.hidden !== cacheF) f.hidden = cacheF;
     if (h && h.hidden !== cacheH) h.hidden = cacheH;
+    if (t && t.hidden !== cacheT) t.hidden = cacheT;
     if (change) _majRangeeSerree();
     if (e.menuHaut && e.menuHaut.bouton.hidden) _fermerMenuHaut();
   }
 
   // (décision produit) La rangée du haut tient sur une ligne. Au téléphone en vue d'édition (↶ en plus), elle touchait
   // la pastille suivi / libre : l'écart entre ses boutons passe alors à 2 px (kta-v3d-haut-serre), seulement si elle
-  // ne tient pas. Mesuré quand un bouton apparaît ou disparaît, et au redimensionnement.
+  // ne tient pas. Encore trop large (↶ et ⭐ ensemble) : ses boutons rétrécissent juste assez pour
+  // tenir à droite de la pastille, jamais sous RANGEE_MIN px. Mesuré quand un bouton apparaît ou disparaît, et au
+  // redimensionnement.
+  const RANGEE_MIN = 30;
   function _majRangeeSerree() {
     const e = _e, haut = e && e.boutonRechercheHaut && e.boutonRechercheHaut.parentNode;
     if (!haut || !e.indicMode) return;
     haut.classList.remove("kta-v3d-haut-serre");
+    haut.style.removeProperty("--kta-v3d-taille");
     const vus = Array.prototype.filter.call(haut.children, function (b) { return !b.hidden && b.offsetWidth > 0; });
     if (!vus.length) return;
     const gauche = Math.min.apply(null, vus.map(function (b) { return b.getBoundingClientRect().left; }));
     const ip = e.indicMode.getBoundingClientRect();
     const touche = ip.width > 0 && gauche < ip.right + 2 && haut.getBoundingClientRect().top < ip.bottom;
     const lignes = new Set(vus.map(function (b) { return Math.round(b.getBoundingClientRect().top); })).size;
-    if (touche || lignes > 1) haut.classList.add("kta-v3d-haut-serre");
+    if (!touche && lignes <= 1) return;
+    haut.classList.add("kta-v3d-haut-serre");
+    const r = haut.getBoundingClientRect(), n = vus.length, plein = vus[0].offsetWidth;
+    const ecart = parseFloat(getComputedStyle(haut).columnGap) || 0;
+    const place = r.right - (ip.width > 0 && r.top < ip.bottom ? ip.right + 4 : 10);
+    const cote = Math.floor((place - ecart * (n - 1)) / n);
+    if (cote < plein) haut.style.setProperty("--kta-v3d-taille", Math.max(RANGEE_MIN, cote) + "px");
   }
 
   // ── Menus de la rangée du haut (⭐, ↶) : un seul ouvert, sous son bouton, jamais avec la tuile ⚙️ ──
@@ -11182,23 +12289,34 @@
 
   // ── Plan au sol (🗺️ de la colonne d'outils, vue d'édition) : l'image du plan sous la scène, pour dessiner dessus ──
   // ⚠️ contrat (décision produit) : interrupteur de la colonne, coupé par défaut, gardé tant que la vue est ouverte.
-  // Une seule texture carrée (PLAN_SOL.px côté : 1024 au doigt, 2048 au pointeur fin) qui couvre le carré de sol
-  // (2,4 × le rayon de scène) autour de la place, posée à une position fixe et redessinée quand on s'en écarte d'un
-  // quart ou que le recul change l'emprise de plus d'un quart. Source : les images que la carte a déjà (overlays du
-  // fond, direct ou tuiles V1 : leur <img> chargé) ; plan tuilé V2 : tiling.js > ktaDessinerRegionTuiles (tuiles du
-  // ZIP en mémoire ou du cache, au niveau le moins détaillé qui suffit). Rien n'est téléchargé de plus.
+  // DEUX textures carrées, posées à une place fixe et redessinées quand on s'en écarte d'un quart (place ou emprise) :
+  // la PROCHE, nette, suit le cadrage seul (_cotePlanProche : le recul, jamais la portée) ; la LOINTAINE, grossière,
+  // dessinée dessous, couvre ce qui se voit au-delà (_empriseLoin : le rayon vu case 🛡️ cochée, tout le plan case
+  // décochée — elle n'est alors peinte qu'une fois par niveau). 🩸 Une seule texture ne peut pas être nette de près et
+  // aller jusqu'à l'horizon : étendue à la portée « Tout le plan » elle tombait à moins d'un pixel par mètre, tenue au
+  // cadrage elle laissait le sol nu au-delà de ~70 m en vue rasante.
+  // ⚠️ contrat (mémoire bornée) : côté en pixels plafonné par l'appareil (`px` proche, `pxLoin` lointaine : doigt,
+  // pointeur fin) et par le plan lui-même — `surEch` fois sa densité (APP_CONFIG.scale), au-delà la texture n'apporte
+  // rien : un plan peu dense coûte moins qu'avec une seule texture. Lointaine : `loinMax` m de côté au plus (plan
+  // plus grand : elle suit la place, comme la proche).
+  // Source : les images que la carte a déjà (overlays du fond, direct ou tuiles V1 : leur <img> chargé) ; plan tuilé
+  // V2 : tiling.js > ktaDessinerRegionTuiles (tuiles du ZIP en mémoire ou du cache, au niveau le moins détaillé qui
+  // suffit : fin pour la proche, grossier pour la lointaine). Rien n'est téléchargé de plus.
   // ⚠️ contrat (décision produit) : offert à TOUS les niveaux. Un niveau ≠ 0 qui a ses calques image (Générateur,
   // `imageLayers[].level`, map.js > window._ktaImageOverlays) montre ceux-là, calés comme sur la carte ; sinon le plan
   // de base. Un calque jamais posé sur la carte (niveau masqué en 2D) est lu depuis son URL, déjà servie au plan.
   // 🩸 Posé 6 mm au-dessus du sol et départagé par la profondeur seule, le plan perdait contre le sol sous WebKit (le
   // grain calcaire restait seul à l'écran : précision de profondeur trop courte à 18 m de recul). ⚠️ contrat : il se
-  // dessine juste après le sol (ORDRE_SOL < `ordre` < tout le reste), sans test ni écriture de profondeur, troué par
-  // les bouches des passages comme lui ; tout ce qui vient ensuite (tracés, zones, structures) passe dessus par la
-  // profondeur du sol.
+  // dessine juste après le sol (ORDRE_SOL < `ordreLoin` < `ordre` < tout le reste), sans test ni écriture de
+  // profondeur, troué par les bouches des passages comme lui ; tout ce qui vient ensuite (tracés, zones, structures)
+  // passe dessus par la profondeur du sol. Sans profondeur, camera.far (la diagonale du plan, case 🛡️ décochée) ne
+  // lui coûte aucune précision.
   // 🩸 Sous WebKit sans anticrénelage (écran dense : iPhone), la première image qui montre une texture tout juste tirée
   // d'un canvas la montre absente ou noire, les suivantes sont justes ; or la vue ne redessine qu'au mouvement : le plan
   // restait invisible, vue immobile. `reprises` : images redessinées d'office après chaque nouvelle texture.
-  const PLAN_SOL = { pxFin: 2048, pxDoigt: 1024, y: 0, ecart: 0.25, ordre: -0.5, reprises: 2 };
+  const PLAN_SOL = { pxFin: 2048, pxDoigt: 1024, pxLoinFin: 1024, pxLoinDoigt: 512, pxMin: 256, surEch: 2, y: 0,
+    ecart: 0.25, ordre: -0.45, ordreLoin: -0.5, reprises: 2, parRecul: 1.3, demiMin: 12, loinMax: 1200 };
+  const COUCHES_SOL = ["sol", "solLoin"];   // états dans e.dessin : texture proche, texture lointaine
 
   // Calques image propres au niveau de la vue (le niveau 0 garde le plan de base : ses calques sont des surcouches).
   function _calquesNiveauSol() {
@@ -11252,22 +12370,25 @@
     const e = _e, d = e && e.dessin;
     if (!d) return false;
     d.planSol = oui === undefined ? !d.planSol : !!oui;
-    if (!d.planSol) _libererPlanSol();
+    if (!d.planSol) _libererPlansSol();
     _majSolActif();
     d.sig = null;
     e.sale = true;
     return d.planSol;
   }
 
-  function _libererPlanSol() {
-    const e = _e, d = e.dessin, s = d && d.sol;
+  // Texture `cle` du plan au sol ("sol" | "solLoin") libérée ; une peinture en cours est abandonnée (jeton).
+  function _libererPlanSol(cle) {
+    const e = _e, d = e.dessin, s = d && d[cle];
     if (!s) return;
     s.jeton++;
     if (s.mesh) { e.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose(); }
     if (s.tex) s.tex.dispose();
-    d.sol = { jeton: s.jeton };
+    d[cle] = { jeton: s.jeton };
     e.sale = true;
   }
+
+  function _libererPlansSol() { COUCHES_SOL.forEach(_libererPlanSol); }
 
   // Overlays du fond posés par la carte (tiling.js : direct, tuiles V1) dont l'image est chargée.
   function _imagesFond() {
@@ -11281,35 +12402,63 @@
     return out;
   }
 
-  // Rayon (m) couvert par le plan au sol : celui de _rayonVue, portée plafonnée à celle de la case 🛡️ cochée
-  // (e.porteeVoulue, bornée à PORTEE.max).
-  // ⚠️ contrat (décision produit) : le plan affiché ne tient pas compte de la limite, mais de ce qui est à l'écran.
-  // Son emprise suit le cadrage — le recul en vue d'édition, le champ proche à hauteur d'yeux —, jamais la portée de
-  // construction : case décochée (« Tout le plan »), la même texture (PLAN_SOL.pxFin / pxDoigt px) couvrait tout le
-  // plan, et le niveau de tuiles V2 choisi d'après elle (ktaDessinerRegionTuiles) devenait le plus grossier — plan
-  // illisible au même cadrage. Les structures, elles, restent construites sans plafond.
+  // Rayon (m) que la texture lointaine couvre case 🛡️ cochée (_empriseLoin) : celui de _rayonVue, portée plafonnée à
+  // celle de la case (e.porteeVoulue, bornée à PORTEE.max).
   function _rayonPlanSol() {
     const e = _e, d = Math.min(e.distance, e.porteeVoulue || PORTEE.defaut);
     return e.vue === "plongee" ? Math.max(d * 1.4, e.recul * SOL_PAR_RECUL) : d;
   }
 
-  // À chaque image (_majDessin) : plan au sol voulu et permis → texture (re)faite si la place ou l'emprise ont bougé.
+  // Côté (m) de la texture proche : ce que le cadrage montre de près, PLAN_SOL.parRecul fois le recul de part et
+  // d'autre du point visé (tout l'écran vu d'aplomb), jamais moins de PLAN_SOL.demiMin m.
+  // ⚠️ contrat (décision produit, checkup-plan-sol-portee.js) : ni la portée ni la case 🛡️ n'y entrent.
+  function _cotePlanProche() {
+    return 2 * Math.max(PLAN_SOL.parRecul * _e.recul, PLAN_SOL.demiMin);
+  }
+
+  // Emprise de la texture lointaine → { cx, cz, cote (m), fixe }. Case 🛡️ cochée : le carré de sol vu
+  // (2,4 × _rayonPlanSol), autour de la place. Décochée (« Tout le plan ») : le carré qui contient l'image du plan,
+  // à sa place une fois pour toutes (`fixe`) ; plan plus grand que PLAN_SOL.loinMax : ce côté, autour de la place.
+  function _empriseLoin(c) {
+    const e = _e, C = window.APP_CONFIG || {};
+    if (_limitee()) return { cx: c.x, cz: c.z, cote: 2.4 * _rayonPlanSol(), fixe: false };
+    const w = (C.imageWidth || 0) / e.sc, h = (C.imageHeight || 0) / e.sc, plan = Math.max(w, h);
+    if (!(plan > 0) || plan > PLAN_SOL.loinMax) return { cx: c.x, cz: c.z, cote: PLAN_SOL.loinMax, fixe: false };
+    return { cx: w / 2, cz: h / 2, cote: plan, fixe: true };
+  }
+
+  // Côté (px) d'une texture qui couvre `cote` m : PLAN_SOL.surEch fois la densité du plan, bornée par `max`.
+  function _pxPlanSol(cote, max) {
+    const e = _e, lim = Math.min(max, e.renderer.capabilities.maxTextureSize || 2048);
+    return Math.max(Math.min(PLAN_SOL.pxMin, lim), Math.min(lim, Math.ceil(cote * e.sc * PLAN_SOL.surEch)));
+  }
+
+  // À chaque image (_majDessin) : plan au sol voulu et permis → chaque texture (re)faite si sa place, son emprise ou
+  // le niveau ont changé. Vue immobile : rien.
   function _majPlanSol() {
     const e = _e, d = e.dessin;
     const voulu = d.planSol && _dessinPermis();
-    if (!voulu) { if (d.sol && d.sol.mesh) _libererPlanSol(); return; }
-    const c = _centreScene(), s = d.sol || (d.sol = { jeton: 0 }), cote = 2.4 * _rayonPlanSol(), px = c.x, pz = c.z;
-    if (s.enCours) return;
-    if (s.reprises > 0) { s.reprises--; e.sale = true; }
-    if (s.mesh && s.niveau === e.niveau && Math.hypot(px - s.cx, pz - s.cz) < s.cote * PLAN_SOL.ecart &&
-        Math.abs(cote - s.cote) < s.cote * PLAN_SOL.ecart) return;
-    _dessinerPlanSol(px, pz, cote);
+    if (!voulu) { if (COUCHES_SOL.some(function (k) { return d[k] && d[k].mesh; })) _libererPlansSol(); return; }
+    const c = _centreScene(), L = _empriseLoin(c);
+    [{ cle: "sol", cx: c.x, cz: c.z, cote: _cotePlanProche(), fixe: false },
+      { cle: "solLoin", cx: L.cx, cz: L.cz, cote: L.cote, fixe: L.fixe }].forEach(function (q) {
+      const s = d[q.cle] || (d[q.cle] = { jeton: 0 });
+      if (s.enCours) return;
+      if (s.reprises > 0) { s.reprises--; e.sale = true; }
+      const place = q.fixe ? Math.hypot(q.cx - s.cx, q.cz - s.cz) < 1e-6
+        : Math.hypot(q.cx - s.cx, q.cz - s.cz) < s.cote * PLAN_SOL.ecart;
+      if (s.mesh && s.niveau === e.niveau && place && Math.abs(q.cote - s.cote) < s.cote * PLAN_SOL.ecart) return;
+      _dessinerPlanSol(q);
+    });
   }
 
-  function _dessinerPlanSol(cx, cz, cote) {
-    const e = _e, d = e.dessin, s = d.sol, jeton = ++s.jeton, sc = e.sc;
-    const fin = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
-    const N = Math.min(fin ? PLAN_SOL.pxFin : PLAN_SOL.pxDoigt, e.renderer.capabilities.maxTextureSize || 2048);
+  // Texture `q.cle` ("sol" : proche ; "solLoin" : lointaine) peinte sur le carré de `q.cote` m centré en
+  // (q.cx, q.cz), puis posée à son ordre de rendu.
+  function _dessinerPlanSol(q) {
+    const e = _e, d = e.dessin, s = d[q.cle], jeton = ++s.jeton, sc = e.sc, cx = q.cx, cz = q.cz, cote = q.cote;
+    const fin = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches), loin = q.cle === "solLoin";
+    const N = _pxPlanSol(cote, loin ? (fin ? PLAN_SOL.pxLoinFin : PLAN_SOL.pxLoinDoigt)
+      : fin ? PLAN_SOL.pxFin : PLAN_SOL.pxDoigt);
     const cv = document.createElement("canvas");
     cv.width = cv.height = N;
     const ctx = cv.getContext("2d");
@@ -11354,12 +12503,12 @@
         stencilWrite: true, stencilRef: 1, stencilFuncMask: 1, stencilFunc: THREE.NotEqualStencilFunc });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(cx, PLAN_SOL.y, cz);
-      mesh.renderOrder = PLAN_SOL.ordre;
-      mesh.userData.famille = "planSol";
+      mesh.renderOrder = loin ? PLAN_SOL.ordreLoin : PLAN_SOL.ordre;
+      mesh.userData.famille = loin ? "planSolLoin" : "planSol";
       e.scene.add(mesh);
       Object.assign(s, { mesh: mesh, tex: tex, cx: cx, cz: cz, cote: cote, px: N, ok: !!(r && r.ok),
         v2: v2, niveau: niveau, calques: (r && r.calques) || 0, tuiles: r && r.tuiles, z: r ? r.z : undefined,
-        ms: performance.now() - t0, faits: (s.faits || 0) + 1,
+        fixe: !!q.fixe, ms: performance.now() - t0, faits: (s.faits || 0) + 1,
         reprises: PLAN_SOL.reprises });
       e.sale = true;
     });
@@ -11385,10 +12534,16 @@
       ajusteMenu: e.ajusteMenu ? { visible: !e.ajusteMenu.b.hidden, ecran: e.ajusteMenu.b.getBoundingClientRect() }
         : null,
       ajustements: Object.assign({}, e.ajustements), ronds: Object.assign({}, d.ronds || {}),
-      planSol: d.sol && d.sol.mesh ? { px: d.sol.px, cote: +d.sol.cote.toFixed(1), ok: d.sol.ok, v2: d.sol.v2,
-        tuiles: d.sol.tuiles || null, z: d.sol.z, ms: Math.round(d.sol.ms), faits: d.sol.faits, niveau: d.sol.niveau,
-        calques: d.sol.calques,
-        octets: d.sol.px * d.sol.px * 4 } : { voulu: !!d.planSol } };
+      planSol: _etatPlanSol(d.sol) || { voulu: !!d.planSol }, planSolLoin: _etatPlanSol(d.solLoin) };
+  }
+
+  // Relevé d'une texture du plan au sol (checkup), null si elle n'est pas posée. `octets` : ses pixels (RVBA), sans
+  // les niveaux de réduction que la carte graphique en tire (un tiers de plus).
+  function _etatPlanSol(s) {
+    if (!s || !s.mesh) return null;
+    return { px: s.px, cote: +s.cote.toFixed(1), ok: s.ok, v2: s.v2, tuiles: s.tuiles || null, z: s.z,
+      ms: Math.round(s.ms), faits: s.faits, niveau: s.niveau, calques: s.calques, fixe: !!s.fixe,
+      centre: [+s.cx.toFixed(2), +s.cz.toFixed(2)], octets: s.px * s.px * 4 };
   }
 
   // Objet fini depuis la vue : la reconstruction qui suit ne refait que les tuiles qu'il peut toucher (_reprendreTuiles).
@@ -11443,7 +12598,7 @@
     _ajusterFermerMenu();
     _desarmerDessin();
     d.permis = false;
-    if (e.scene) { _libererApercu(); _libererPlanSol(); }
+    if (e.scene) { _libererApercu(); _libererPlansSol(); }
   }
 
   // ── Guidage de l'itinéraire : bandeau et chevrons (js/itiGuidage.js, aucun calcul de chemin ici) ──────────
@@ -11479,15 +12634,19 @@
     if (!reel && typeof G.apercu === "function") {
       const tr = e.mode === "suivi" && typeof window.getTrackingPosition === "function"
         ? window.getTrackingPosition() : null;
-      const depuis = tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? tr : e.pos;
-      ap = G.apercu(depuis, { cap: e.cap, sPrec: e.apS, niveau: e.niveau === null ? undefined : e.niveau });
+      // Survol vu d'en haut : la consigne se lit depuis la flèche, pas depuis la place (elle n'avance pas).
+      const fleche = e.survol && e.survol.haut ? e.survol.pos : null;
+      const depuis = fleche || (tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? tr : e.pos);
+      // Survol : son abscisse fait foi (trajet qui repasse au même endroit).
+      ap = G.apercu(depuis, { cap: e.cap, sPrec: e.survol ? e.survol.s : e.apS,
+        niveau: e.niveau === null ? undefined : e.niveau });
       if (!ap || !ap.visible) ap = null;
     }
     e.apS = ap ? ap.s : undefined;
     if (e.mode === "libre" && typeof G.apercu === "function") e.ecartLibre = ap ? ap.distM : Infinity;
     if (!_permisGreffe("guidage")) return { bandeau: null, chevrons: null };
     const src = reel || ap;
-    if (!_guidageMontre() && !(src && src.urgence)) return { bandeau: null, chevrons: null };
+    if (!_guidageMontre() && !e.survol && !(src && src.urgence)) return { bandeau: null, chevrons: null };
     return { bandeau: src, chevrons: src && Number.isFinite(src.s) && Number.isFinite(src.sCible) ? src : null };
   }
 
@@ -11497,7 +12656,9 @@
     e.guidageT = ts;
     e.guidageForce = false;
     const g = _lireGuidage();
-    _majBandeau(g.bandeau);
+    _majBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau);
+    _veillerSurvol();
+    _majBarreSurvol();
     _majChevrons(g.chevrons);
     const cible = g.chevrons ? g.chevrons.sCible : null;
     if (cible !== e.mcCible) { e.mcCible = cible; if (e.mc) e.mc.sale = true; }
@@ -11513,7 +12674,7 @@
   function _recalerLibre(ts) {
     const e = _e, R = RECALCUL_LIBRE, road = _itineraire();
     const permis = e.mode === "libre" && e.libreBouge && e.vue !== "plongee" && !e.geste && !!road && !road.secours &&
-      typeof window.itineraireReplanifierDepuis === "function";
+      !e.survol && typeof window.itineraireReplanifierDepuis === "function";
     if (!permis || e.recalcul.enCours || !(e.ecartLibre > R.ecartM)) { e.recalcul.depuis = 0; return; }
     const der = e.recalcul.dernier;
     if (der && der.niveau === e.niveau && Math.hypot(e.pos.x - der.x, e.pos.y - der.y) / e.sc < R.repriseM) return;
@@ -11565,7 +12726,7 @@
       : { visible: false };
     if (!g) { b.hidden = true; b.textContent = ""; _majSousHaut(); return; }
     b.textContent = "";
-    b.classList.toggle("kta-v3d-guid-alerte", g.mode === "ecart" || g.mode === "demi");
+    b.classList.toggle("kta-v3d-guid-alerte", g.mode === "ecart" || g.mode === "demi" || g.mode === "danger");
     b.classList.toggle("kta-v3d-guid-urgence", !!g.urgence);
     const ic = document.createElement("span");
     ic.className = "kta-v3d-guid-icone";
@@ -11684,6 +12845,445 @@
     e.chevrons.matrixAutoUpdate = false;
     e.scene.add(e.chevrons);
     e.sale = true;
+  }
+
+  // ── Survol de l'itinéraire (préparer une sortie) ─────────────────────────────────────────────────────
+  // ⚠️ contrat (décision produit) : « Survoler », petite icône de la rangée du haut entre 🔍 et ⚙️, n'existe que si
+  // un itinéraire est calculé (jamais pour un guidage d'urgence : on sort, on ne prépare pas ; jamais sous une
+  // greffe : un jeu en cours, KtaVue3D.greffer — une greffe posée en plein survol l'arrête). À hauteur d'yeux, la
+  // caméra parcourt le
+  // ruban à hauteur d'homme, regard dans le sens de la marche, en mode LIBRE : la place avance par e.pos, donc tuiles,
+  // voisins, 🪜, galerie inclinée (_suivrePente : la caméra monte ou descend, la scène change de niveau au milieu),
+  // chute d'une masse au sol (_chuteDepuis) suivent comme à la marche. ⚠️ contrat (décision produit) : la place
+  // survolée n'est JAMAIS montrée à l'équipe (on n'est pas là où est la caméra : _publierPosition la retire pendant
+  // le survol, la publication reprend à l'arrêt). Passage par un POI
+  // jonction (`via` du trajet) : le geste d'un passage (_lancerGeste), reprise au premier point du niveau d'arrivée.
+  // Pas de règle du pas : le trajet est sur des tracés. Consignes : celles du guidage (ItiGuidage.construire pour les
+  // étapes, ItiGuidage.apercu pour le bandeau, montré même 🪧 décoché) ; un POI danger près du trajet passe en tête du
+  // bandeau, la consigne dessous (_bandeauSurvol).
+  // Lancé depuis la place si elle est sur le trajet (à son niveau, hors des `bout` m des extrémités), sinon du départ.
+  // ⚠️ contrat (décision produit) : toucher la scène ou le joystick, une touche ou un bouton de déplacement, Échap
+  // ou ■ arrêtent le survol et rendent la main LÀ OÙ L'ON EST (on s'arrête pour regarder un endroit ; « Survoler »
+  // reprend de là). Arrêté aussi par une urgence ou le Secours ouverts par n'importe quel chemin (_urgenceEnCours), un
+  // itinéraire changé ou effacé, un changement de vue, le suivi, une place déplacée par autre chose (recherche, favori,
+  // 🪜), la perte du contexte WebGL ; la fermeture le jette. Une autre fenêtre de l'app par-dessus la vue (≡ Filtres,
+  // Aide, confirmation : _recouverte) le met en pause.
+  // Aucun recalcul automatique pendant le survol (_recalerLibre).
+  // ⚠️ contrat (décision produit) : lancé en vue d'édition, le survol se regarde d'EN HAUT (sv.haut) sans la quitter.
+  // Une flèche dorée (celle de la mini-carte, _marqueurSurvol) parcourt le ruban, tournée vers la marche ; la caméra
+  // d'édition la suit par son point visé (e.vise), zoom, inclinaison et cap restent ceux de l'utilisateur. La PLACE
+  // n'avance pas (avatar, « Je suis ici ? », tracker : rien ne bouge). Le niveau de la scène suit la flèche comme sur
+  // la carte (itiSurvol.js > niveauAffiche, sans geste de passage) et reste celui de l'arrivée. Toucher ou déplacer
+  // la vue met en PAUSE (on regarde autour ; le toucher n'ouvre rien), « Reprendre » ramène la vue sur la flèche ;
+  // pincer, la molette, incliner et tourner la vue ne l'arrêtent pas. Marcher (pavé, clavier, joystick) l'arrête.
+  // Changer de vue (édition ↔ hauteur d'yeux) arrête le survol, dans les deux sens.
+
+  // ⚠️ contrat (décision produit) : urgence ou Secours en cours, lus à leur ÉTAT (itiSurvol.js > urgenceEnCours, la
+  // même règle que le survol de la carte). → nom de l'état, ou null.
+  function _urgenceEnCours() { return window.ItiSurvol.urgenceEnCours(_itineraire()); }
+
+  // Lu à la cadence du guidage pendant le survol : urgence → arrêt ; autre fenêtre par-dessus la vue → pause.
+  function _veillerSurvol() {
+    const e = _e, sv = e.survol;
+    if (!sv) return;
+    const u = _urgenceEnCours();
+    if (u) { e.survolUrgence = u; _arreterSurvol("urgence"); return; }
+    if (!sv.pause && _recouverte()) pauseSurvol(true, "fenetre");
+  }
+
+  function _survolDispo() {
+    const e = _e, S = window.ItiSurvol;
+    return !!S && S.disponible(_itineraire()) && !e.greffe;
+  }
+
+  // ⚠️ contrat (décision produit) : la tuile « Survoler » du menu Tracker ouvert sur la vue est toujours là, GRISÉE
+  // sans itinéraire calculé (la raison sous son nom) ; cachée seulement sous une greffe (un jeu) et en urgence.
+  function _survolPropose() {
+    const e = _e, r = _itineraire();
+    return !!window.ItiSurvol && !e.greffe && !(r && r.urgence) && !_urgenceEnCours();
+  }
+
+  // Trajet préparé (itiSurvol.js > preparer) avec les POI danger montrés par les filtres de la vue.
+  function _preparerSurvol(road) {
+    return window.ItiSurvol.preparer(road, { sc: _e.sc, niveaux: _e.niveau !== null,
+      dangers: _pointsMontres().filter(_estDanger) });
+  }
+
+  function _niveauSurvol(sv, s) { return window.ItiSurvol.niveauA(sv, s); }
+
+  // Scène passée au niveau n (tenu comme après 🪜 : niveauLibre). → true si elle a changé.
+  function _survolAuNiveau(n) {
+    const e = _e, cfg = window.APP_CONFIG || {};
+    if (e.niveau === null || !Number.isInteger(n) || n === e.niveau) return false;
+    e.niveauLibre = n;
+    e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
+    e.changementsNiveau++;
+    console.log("[Vue3D] survol : passage au niveau " + n);
+    _reindexer();
+    _majPassage();
+    _annoncerNiveau();
+    e.sale = true;
+    return true;
+  }
+
+  // Regard du survol : cap du trajet devant son abscisse (° plan) et pente du sol jusque-là (rad, > 0 = ça monte :
+  // galerie inclinée, talus d'une masse au sol), borné au prochain passage et à l'arrivée ; null au bout (regard
+  // gardé).
+  function _regardSurvol(sv) {
+    const sc = _e.sc, r = window.ItiSurvol.devant(sv, sc, SURVOL.regard);
+    if (!r) return null;
+    return { cap: r.cap,
+      pente: Math.atan2(_solEn(r.b.x / sc, r.b.y / sc) - _solEn(r.a.x / sc, r.a.y / sc), r.d / sc) };
+  }
+
+  // Place posée à l'abscisse du survol. `net` (départ, arrivée d'un passage) : regard pris d'un coup, sans chute ;
+  // sinon cap et yeux tournés vers le regard en `dt` s (les yeux suivent la pente du sol, baissés de SURVOL.tangage),
+  // chute ou montée d'une masse au sol comme à la marche.
+  function _poserSurvol(sv, net, dt) {
+    const e = _e, p = window.ItiGuidage.pointA(sv.guide, sv.s), sol0 = _solPlace();
+    e.pos.x = p.x; e.pos.y = p.y;
+    e.aBouge = true; e.libreBouge = true;
+    e.sale = true;
+    sv.x = p.x; sv.y = p.y;
+    // Filet : galerie inclinée dont la bascule n'a pas joué (_suivrePente) — le trajet fait foi.
+    if (_survolAuNiveau(_niveauSurvol(sv, sv.s))) net = true;
+    else if (!net) _chuteDepuis(sol0);
+    const r = _regardSurvol(sv);
+    if (!r) return;
+    const yeux = Math.max(-0.8, Math.min(0.8, SURVOL.tangage + r.pente));
+    if (net) { e.cap = r.cap; e.tangage = yeux; return; }
+    const k = 1 - Math.exp(-(dt || 0) * SURVOL.virage * Math.sqrt(sv.fois));
+    e.cap = (e.cap + (((r.cap - e.cap + 540) % 360) - 180) * k + 360) % 360;
+    e.tangage += (yeux - e.tangage) * k;
+  }
+
+  // Vitesse voulue (m/s) à l'abscisse du survol (itiSurvol.js > vitesse) ; étape ou danger changé : bandeau refait.
+  function _vitesseSurvol(sv) {
+    const etape = sv.etape, danger = sv.danger, v = window.ItiSurvol.vitesse(sv, _e.sc);
+    if (etape !== sv.etape || danger !== sv.danger) _e.guidageForce = true;
+    return v;
+  }
+
+  // Bandeau pendant le survol : la consigne du guidage, sauf près d'un POI danger — le danger en tête (triangle,
+  // liseré rouge), la consigne en dessous.
+  function _bandeauSurvol(b) {
+    const sv = _e.survol, d = sv && sv.danger;
+    if (!d) return b;
+    return { apercu: true, mode: "danger", icone: "", picto: _ico("triangle-alert"),
+      principal: window.ItiSurvol.texteDanger(d),
+      sous: b ? b.principal || "" : "", fleche: null, urgence: false, actions: [], resume: b ? b.resume : null };
+  }
+
+  // → true si le survol est lancé.
+  function lancerSurvol() {
+    const e = _e;
+    if (!e || e.survol || e.geste || !_survolDispo() || _urgenceEnCours()) return false;
+    const road = _itineraire(), plan = _preparerSurvol(road);
+    if (!plan) return false;
+    _fermerFiche();
+    _basculerReglages(false);
+    _passerEnLibre();
+    // Un survol de la carte resté en pause sous la vue : un seul survol à la fois.
+    if (window.ItiSurvolCarte && window.ItiSurvolCarte.actif()) window.ItiSurvolCarte.arreter();
+    const sc = e.sc, G = window.ItiGuidage;
+    const ap = typeof G.apercu === "function"
+      ? G.apercu(e.pos, { niveau: e.niveau === null ? undefined : e.niveau }) : null;
+    const s0 = window.ItiSurvol.depart(plan, ap, e.niveau, sc);
+    const sv = e.survol = Object.assign(plan, { road: road, pts: road.points, s: s0, depart: s0,
+      fois: e.survolFois || 1, pause: false, attente: true, v: 0, etape: null, danger: null, x: e.pos.x, y: e.pos.y,
+      t0: performance.now(), haut: e.vue === "plongee", raisonPause: null });
+    e.survols = (e.survols || 0) + 1;
+    if (sv.haut) {
+      Object.assign(sv, { attente: false, cap: null, pos: null, doigts: new Map(), pince: false, niveaux: [] });
+      sv.marqueur = _marqueurSurvol();
+      _poserSurvolHaut(sv);
+      console.log("[Vue3D] survol de l'itinéraire lancé vu d'en haut, " +
+        (s0 > 0 ? "depuis la place" : "depuis le départ"));
+      e.guidageForce = true;
+      _majBarreSurvol();
+      return true;
+    }
+    // Niveau du départ : celui de la place si l'on repart d'elle, sinon celui du premier point situé du trajet.
+    let nDep = s0 > 0 ? e.niveau : null;
+    for (let i = 0; i < sv.niv.length && nDep === null; i++) nDep = sv.niv[i];
+    const p0 = G.pointA(sv.guide, s0);
+    const loin = Math.hypot(p0.x - e.pos.x, p0.y - e.pos.y) / sc > SURVOL.fondu ||
+      (e.niveau !== null && Number.isInteger(nDep) && nDep !== e.niveau);
+    const arriver = function () {
+      if (_e !== e || e.survol !== sv) return;
+      sv.attente = false;
+      _survolAuNiveau(nDep);
+      _poserSurvol(sv, true);
+    };
+    console.log("[Vue3D] survol de l'itinéraire lancé" + (s0 > 0 ? " depuis la place" : " depuis le départ"));
+    if (loin && _gesteAnime) _lancerGeste(0, arriver); else arriver();
+    e.guidageForce = true;
+    _majBarreSurvol();
+    return true;
+  }
+
+  // Survol arrêté : la place reste où elle est, en libre ; vu d'en haut, la flèche est retirée, la vue et le niveau
+  // restent où ils sont. `raison` : "fin" (arrivée atteinte), "toucher", "commande", "echap", "bouton", "urgence",
+  // "itineraire", "vue", "deplace", "contexte", "greffe", "api", "recherche". → true s'il tournait.
+  function _arreterSurvol(raison) {
+    const e = _e, sv = e && e.survol;
+    if (!sv) return false;
+    e.survol = null;
+    e.survolFois = sv.fois;
+    _retirerMarqueurSurvol(sv);
+    e.survolFin = { raison: raison, haut: sv.haut, sM: +(sv.s / e.sc).toFixed(2),
+      totalM: +(sv.total / e.sc).toFixed(2), ms: Math.round(performance.now() - sv.t0), etapes: _etapesSurvol(sv),
+      niveaux: sv.haut ? sv.niveaux.slice() : [] };
+    // Le toucher qui arrête n'ouvre pas la fiche de ce qu'il y a dessous (_toucher).
+    if (raison === "toucher") e.survolToucheT = performance.now();
+    e.guidageForce = true;
+    if (raison === "fin") _toast(_t(sv.haut ? "vue3d.survol.finEdition" : "vue3d.survol.fin"), "success");
+    _majBarreSurvol();
+    console.log("[Vue3D] survol arrêté (" + raison + ")");
+    return true;
+  }
+
+  // ── Survol vu d'en haut (vue d'édition) : flèche au sol, caméra qui la suit ──
+
+  // Flèche dorée de la mini-carte (_peindreMiniCarte, même tracé), couchée au sol, liseré sombre dessous. Dessinée
+  // par-dessus la scène (ni profondeur ni brouillard) : un pilier ou un voile ne la cachent jamais.
+  function _marqueurSurvol() {
+    const e = _e, j = _jetonsSombres(), g = new THREE.Group(), f = new THREE.Shape();
+    f.moveTo(0, 1); f.lineTo(0.7, -0.75); f.lineTo(0, -0.35); f.lineTo(-0.7, -0.75); f.closePath();
+    const geo = new THREE.ShapeGeometry(f);
+    geo.rotateX(-Math.PI / 2);   // pointe vers −z : le haut du plan, cap 0
+    [[j.fond, 1.4, 9998], [j.accent, 1, 9999]].forEach(function (c) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0]), fog: false,
+        depthTest: false, depthWrite: false, transparent: true, toneMapped: false, side: THREE.DoubleSide }));
+      m.scale.setScalar(c[1]);
+      m.renderOrder = c[2];
+      g.add(m);
+    });
+    g.userData.famille = "survol";
+    e.scene.add(g);
+    return g;
+  }
+
+  function _retirerMarqueurSurvol(sv) {
+    const g = sv && sv.marqueur;
+    if (!g) return;
+    sv.marqueur = null;
+    g.children[0].geometry.dispose();
+    g.children.forEach(function (m) { m.material.dispose(); });
+    if (g.parent) g.parent.remove(g);
+    if (_e) _e.sale = true;
+  }
+
+  // Flèche à sa place, tournée du cap du trajet, à taille d'écran à peu près constante (elle grandit avec le recul).
+  function _tailleMarqueurSurvol() { return Math.max(SURVOL.flecheMin, _e.recul * SURVOL.fleche); }
+  function _placerMarqueurSurvol(sv) {
+    const e = _e, g = sv.marqueur, x = sv.pos.x / e.sc, z = sv.pos.y / e.sc;
+    const k = _tailleMarqueurSurvol(), cap = (sv.cap || 0) * Math.PI / 180;
+    const y = _solEn(x, z) + 0.05;
+    if (g.position.x === x && g.position.y === y && g.position.z === z && g.scale.x === k &&
+        g.rotation.y === -cap) return;
+    g.position.set(x, y, z);
+    g.rotation.set(0, -cap, 0);
+    g.scale.setScalar(k);
+    e.sale = true;
+  }
+
+  // Flèche posée à l'abscisse du survol : niveau de la scène mis à celui du trajet, cap lu devant elle, point visé
+  // de la caméra ramené dessus.
+  // 🩸 La caméra vise le sol de référence (y = 0, _placerCamera) ; sur une galerie inclinée ou une masse au sol, la
+  // flèche est plus bas ou plus haut : le point visé est décalé le long du regard pour qu'elle reste au centre.
+  function _poserSurvolHaut(sv) {
+    const e = _e, S = window.ItiSurvol, p = window.ItiGuidage.pointA(sv.guide, sv.s);
+    sv.pos = { x: p.x, y: p.y };
+    const n = S.niveauAffiche(sv, sv.s);
+    if (_survolAuNiveau(n)) sv.niveaux.push(n);
+    const d = S.devant(sv, e.sc, SURVOL.regard);
+    if (d) sv.cap = d.cap;
+    _placerMarqueurSurvol(sv);
+    const cap = e.cap * Math.PI / 180, k = sv.marqueur.position.y / Math.tan(e.inclinaison * Math.PI / 180);
+    const vx = p.x / e.sc + Math.sin(cap) * k, vz = p.y / e.sc - Math.cos(cap) * k;
+    if (!e.vise || e.vise.x !== vx || e.vise.z !== vz) {
+      e.vise = { x: vx, z: vz };
+      _majBoutonPlace();
+      e.sale = true;
+    }
+  }
+
+  // Écart à l'écran (px) entre la flèche et le centre de la vue, que vise la caméra ; null sans survol vu d'en haut.
+  function _ecartMarqueurSurvol(sv) {
+    const e = _e;
+    if (!sv || !sv.haut || !sv.marqueur || !e.cv) return null;
+    const v = sv.marqueur.position.clone().project(e.camera);
+    return +Math.hypot(v.x * e.cv.clientWidth / 2, v.y * e.cv.clientHeight / 2).toFixed(1);
+  }
+
+  // Une image du survol vu d'en haut. Rien n'attend les tuiles : la scène se remplit autour du point visé, comme
+  // quand on déplace la vue.
+  function _majSurvolHaut(sv, dt) {
+    const e = _e, S = window.ItiSurvol;
+    if (e.geste) return;
+    // En pause, la boucle est au repos : seule la taille de la flèche suit le zoom.
+    if (sv.pause) {
+      sv.v = 0;
+      if (sv.marqueur.scale.x !== _tailleMarqueurSurvol()) _placerMarqueurSurvol(sv);
+      return;
+    }
+    sv.v = _vitesseSurvol(sv);
+    // Passage par un POI jonction : la flèche reprend au premier point du niveau d'arrivée (le puits ne se parcourt
+    // pas vu d'en haut), le niveau suit dans _poserSurvolHaut.
+    const saut = S.avancer(sv, dt, e.sc);
+    if (saut) sv.s = saut.s1;
+    _poserSurvolHaut(sv);
+    if (sv.s >= sv.total) _arreterSurvol("fin");
+  }
+
+  // Doigts posés sur la scène pendant le survol vu d'en haut (règle de la carte, itiSurvolCarte.js) : un toucher ou
+  // un glisser d'un doigt met en pause, deux doigts (pincer, incliner, tourner) ne l'arrêtent pas.
+  function _survolDoigtPose(ev) {
+    const sv = _e.survol;
+    // 🩸 Un lâcher perdu (iOS) laisserait un doigt compté : un toucher `isPrimary` est le premier de sa série.
+    if (ev.pointerType === "touch" && ev.isPrimary) { sv.doigts.clear(); sv.pince = false; }
+    sv.doigts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (sv.doigts.size >= 2) sv.pince = true;
+  }
+  function _survolDoigtBouge(ev) {
+    const sv = _e && _e.survol, d = sv && sv.haut && sv.doigts.get(ev.pointerId);
+    if (!d || sv.pince || sv.pause) return;
+    if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) >= TAPE.bouge) pauseSurvol(true, "toucher");
+  }
+  function _survolDoigtLeve(ev) {
+    const sv = _e && _e.survol;
+    if (!sv || !sv.haut || !sv.doigts.delete(ev.pointerId)) return;
+    const pince = sv.pince;
+    if (sv.doigts.size === 0) sv.pince = false;
+    if (pince || sv.pause || ev.type !== "pointerup") return;
+    // Le toucher qui met en pause n'ouvre pas la fiche de ce qu'il y a dessous et ne pose aucun sommet (_toucher).
+    _e.survolToucheT = performance.now();
+    pauseSurvol(true, "toucher");
+  }
+
+  // Une image du survol (dt s). `commande` : une touche, un bouton ou le joystick demande un déplacement ; `tourne` :
+  // une touche tourne le regard (à hauteur d'yeux, c'est reprendre la main ; vu d'en haut, la vue tourne, c'est tout).
+  function _majSurvol(dt, commande, tourne) {
+    const e = _e, sv = e.survol;
+    if (commande || (tourne && !sv.haut)) { _arreterSurvol("commande"); return; }
+    if (e.perdu) { _arreterSurvol("contexte"); return; }
+    if (e.greffe) { _arreterSurvol("greffe"); return; }
+    if (e.mode !== "libre" || (e.vue === "plongee") !== sv.haut) { _arreterSurvol("vue"); return; }
+    const road = _itineraire();
+    if (road !== sv.road || road.points !== sv.pts) {
+      _arreterSurvol(road && road.urgence ? "urgence" : "itineraire");
+      return;
+    }
+    if (sv.attente || e.geste || _enChute()) return;
+    if (Math.abs(e.pos.x - sv.x) > 1e-6 || Math.abs(e.pos.y - sv.y) > 1e-6) { _arreterSurvol("deplace"); return; }
+    if (sv.haut) { _majSurvolHaut(sv, dt); return; }
+    if (sv.pause) { sv.v = 0; return; }
+    // La scène d'abord : tant qu'une tuile à portée attend, on avance au pas.
+    const S = window.ItiSurvol;
+    sv.v = e.tuilesReste ? Math.min(_vitesseSurvol(sv), S.REGLES.lente) : _vitesseSurvol(sv);
+    const saut = S.avancer(sv, dt, e.sc);
+    if (saut) {
+      _poserSurvol(sv, false, dt);
+      const arriver = function () {
+        if (_e !== e || e.survol !== sv) return;
+        sv.s = saut.s1;
+        _survolAuNiveau(saut.vers);
+        _poserSurvol(sv, true);
+      };
+      if (_gesteAnime) _lancerGeste(_auDessus(saut.vers, saut.de) ? 1 : -1, arriver); else arriver();
+      return;
+    }
+    _poserSurvol(sv, false, dt);
+    if (sv.s >= sv.total) _arreterSurvol("fin");
+  }
+
+  // `oui` absent : bascule. `raison` de la pause : "bouton" (défaut), "toucher", "fenetre". Reprise vue d'en haut :
+  // la vue revient sur la flèche, au zoom et à l'inclinaison courants.
+  function pauseSurvol(oui, raison) {
+    const sv = _e && _e.survol;
+    if (!sv) return false;
+    sv.pause = oui === undefined ? !sv.pause : !!oui;
+    sv.raisonPause = sv.pause ? raison || "bouton" : null;
+    if (sv.haut && !sv.pause) _poserSurvolHaut(sv);
+    _majBarreSurvol();
+    return true;
+  }
+
+  function vitesseSurvol(fois) {
+    const sv = _e && _e.survol, n = Number(fois);
+    if (!sv || window.ItiSurvol.REGLES.fois.indexOf(n) < 0) return false;
+    sv.fois = n;
+    _majBarreSurvol();
+    return true;
+  }
+
+  // Barre du survol en bas à droite (_e.barreSurvol : pause ou reprise, ×1 ×2 ×4 ×8, ■, pendant le survol
+  // seulement ; le lancement est la tuile « Survoler » du menu Tracker). Barre refaite quand son état change ; le
+  // focus clavier y reste.
+  function _majBarreSurvol() {
+    const e = _e, b = e.barreSurvol;
+    if (!b) return;
+    const sv = e.survol, haut = sv ? sv.haut : e.vue === "plongee";
+    // Rangée du haut remesurée quand le nombre de ses boutons change : ❓ y est posé après coup par interfaceDocs.js.
+    const r = e.boutonReglages;
+    const nb = r ? Array.prototype.filter.call(r.parentNode.children, function (x) { return !x.hidden; }).length : 0;
+    if (nb !== e.rangeeNb) { e.rangeeNb = nb; _majRangeeSerree(); }
+    const sig = !sv ? "" : ["vol", sv.pause ? 1 : 0, sv.fois, haut ? 1 : 0].join("|");
+    if (sig === e.barreSurvolSig) return;
+    e.barreSurvolSig = sig;
+    // Vue d'édition : la grille + − ▲ ▼ et ⌖ montent au-dessus de la barre (css/vue3d.css > .kta-v3d-en-survol).
+    e.ov.classList.toggle("kta-v3d-en-survol", !!sv);
+    const actif = document.activeElement, focus = actif && b.contains(actif)
+      ? actif.dataset.v3d + "|" + (actif.dataset.fois || "") : null;
+    b.textContent = "";
+    b.hidden = !sv;
+    if (sv) {
+      _bouton(b, "kta-v3d-survol-btn", "",
+        _t(!sv.pause ? "vue3d.survol.pause" : haut ? "vue3d.survol.reprendreEdition" : "vue3d.survol.reprendre"),
+        "survolPause", sv.pause ? "play" : "pause");
+      window.ItiSurvol.REGLES.fois.forEach(function (n) {
+        const f = _bouton(b, "kta-v3d-survol-btn kta-v3d-survol-fois", _t("vue3d.survol.fois", { n: n }),
+          _t("vue3d.survol.vitesse", { n: n }), "survolVitesse");
+        f.dataset.fois = String(n);
+        f.setAttribute("aria-pressed", sv.fois === n ? "true" : "false");
+      });
+      _bouton(b, "kta-v3d-survol-btn", "", _t(haut ? "vue3d.survol.arreterEdition" : "vue3d.survol.arreter"),
+        "survolArret", "square");
+    }
+    if (focus === null) return;
+    const cible = Array.prototype.filter.call(b.querySelectorAll("[data-v3d]"), function (x) {
+      return x.dataset.v3d + "|" + (x.dataset.fois || "") === focus;
+    })[0] || b.querySelector("[data-v3d]");
+    if (cible) cible.focus();
+  }
+
+  // Tuile « Survoler » du menu Tracker ouvert sur la vue (interface.js) : proposée ou non, et ce qui l'empêche (clé
+  // i18n, null si rien).
+  function _survolMontre() { return !!_e && (!!_e.survol || _survolPropose()); }
+  function _survolRaison() { return !_e || _e.survol || _survolDispo() ? null : "survol2d.sansItineraire"; }
+
+  function _etapesSurvol(sv) { return window.ItiSurvol.etapes(sv, _e.sc); }
+
+  function _etatSurvol() {
+    const e = _e, sv = e.survol, b = e.barreSurvol;
+    // montre : la tuile du menu Tracker est proposée ; dispo : elle lancerait (ou arrêterait) un survol.
+    const montre = _survolMontre(), vu = montre && _survolRaison() === null;
+    const haut = !!sv && sv.haut, mq = haut && sv.marqueur ? sv.marqueur : null;
+    return { dispo: vu, montre: montre, actif: !!sv, lances: e.survols || 0, fin: e.survolFin || null,
+      // Survol vu d'en haut : flèche (m dans la scène, cap du trajet, demi-longueur), son écart au centre de la vue.
+      haut: haut, raisonPause: sv ? sv.raisonPause : null, ecartCentrePx: _ecartMarqueurSurvol(sv),
+      marqueur: mq ? { x: +mq.position.x.toFixed(3), y: +mq.position.y.toFixed(3), z: +mq.position.z.toFixed(3),
+        cap: sv.cap, taille: +mq.scale.x.toFixed(3), dansScene: mq.parent === e.scene } : null,
+      niveaux: haut ? sv.niveaux.slice() : [],
+      pause: !!sv && sv.pause, attente: !!sv && sv.attente, fois: sv ? sv.fois : e.survolFois || 1,
+      sM: sv ? +(sv.s / e.sc).toFixed(2) : null, departM: sv ? +(sv.depart / e.sc).toFixed(2) : null,
+      totalM: sv ? +(sv.total / e.sc).toFixed(2) : null, vitesse: sv ? +sv.v.toFixed(2) : 0,
+      etape: sv && sv.etape ? sv.etape.type : null, danger: sv && sv.danger ? sv.danger.nom : null,
+      sauts: sv ? sv.sauts.length : 0, etapes: sv ? _etapesSurvol(sv) : [], urgence: e.survolUrgence || null,
+      boutons: !sv ? [] : Array.prototype.map.call(b.querySelectorAll("[data-v3d]"), function (x) {
+        return x.dataset.v3d + (x.dataset.fois || "") + (x.getAttribute("aria-pressed") === "true" ? "*" : "");
+      }) };
   }
 
   // ── Itinéraire sur une galerie inclinée ───────────────────────────────────────────────────────────────
@@ -12269,18 +13869,18 @@
     return out;
   }
 
-  // ── « Y aller en 3D » : résultat de la recherche (🔍 de la colonne, Ctrl/Cmd+K) ──────────────────────────────
+  // ── Résultat de la recherche (🔍 de la rangée du haut, Ctrl/Cmd+K) : se tourner vers lui ───────────────────────
   // ⚠️ contrat (décision produit) : fenêtre, portée et filtres de la recherche de la carte (searchPoints.js) ;
   // le résultat choisi est pris par la vue (SearchPoints.prendreChoix, posé à l'ouverture, retiré à la fermeture) : la
-  // carte dessous ne bouge pas. La vue passe en libre (le tracker ne bouge pas), prend le niveau de l'objet s'il n'est
-  // pas sur le sien (niveau de la 3D seul, comme ▲ ▼ de la vue d'édition, derrière le geste d'un passage), se place
-  // devant lui et ouvre sa fiche : fiche du point, ou fiche de l'objet comme un toucher, même réglage 🗂️ coupé (le
-  // choix est explicite). Cible : le point précis d'un POI (KtaPoiPrecis.cible), le milieu d'un tracé ou d'une
-  // structure en ligne (à mi-longueur), le centre des sommets d'une zone ou d'une structure (celui de la carte).
-  // Vue d'édition : la place à ALLER.recul[0] m de la cible, cap gardé, caméra rattachée (elle vise 2 m devant la
-  // place : la cible au centre). Hauteur d'yeux : la première place libre (_coince, structures comprises) à
-  // ALLER.recul m, du côté d'où l'on vient d'abord, face à la cible ; aucune : le point libre le plus proche.
-  // Une greffe qui coupe les fiches (jeu) refuse : 🔍 caché, choix refusé avec un toast, la carte ne bouge pas.
+  // carte dessous ne bouge pas. La vue NE se déplace PAS (cohérence avec le guidage : « Y aller » part d'où l'on est) :
+  // place, niveau et mode gardés, la caméra pivote vers la cible (cap seulement, même loin ou derrière un mur ; caméra
+  // rattachée en vue d'édition), puis sa fiche s'ouvre : fiche du point, ou fiche de l'objet comme un toucher, même
+  // réglage 🗂️ coupé (le choix est explicite). En suivi, le cap est celui de l'appareil : le regard reste tenu vers la
+  // cible tant que cette fiche est ouverte (e.regard, _lireTracker), le suivi continue. Objet d'un autre niveau : pivot
+  // vers sa position en plan, le bandeau du niveau le dit (_annoncerAutreNiveau). Cible : le point précis d'un POI
+  // (KtaPoiPrecis.cible), le milieu d'un tracé ou d'une structure en ligne (à mi-longueur), le centre des sommets
+  // d'une zone ou d'une structure (celui de la carte). « 📍 Je suis ici » de la fiche, lui, y pose la vue
+  // (trackerRecale → _placerPres). Une greffe qui coupe les fiches (jeu) refuse : 🔍 caché, choix refusé avec un toast.
   const ALLER = { recul: [2, 3.5, 5, 8], directions: 12 };
   const FAMILLE_RECHERCHE = { road: "roads", zone: "zones", structure: "structures" };
 
@@ -12345,7 +13945,16 @@
     return { x: x / pts.length, y: y / pts.length };
   }
 
-  // Place devant la cible t (px plan) → { x, y, cap }.
+  // Cap (°) de la place vers t (px plan) ; null si t est sous les pieds (cap gardé).
+  function _capVers(t) {
+    const e = _e, dx = t.x - e.pos.x, dy = t.y - e.pos.y;
+    if (Math.hypot(dx, dy) < 0.05 * e.sc) return null;
+    return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+  }
+
+  // Place devant la cible t (px plan) → { x, y, cap }. Vue d'édition : à ALLER.recul[0] m, cap gardé (la caméra vise
+  // 2 m devant la place : la cible au centre). Hauteur d'yeux : la première place libre (_coince, structures comprises)
+  // à ALLER.recul m, du côté d'où l'on vient d'abord, face à la cible ; aucune : le point libre le plus proche.
   function _placeDevant(t) {
     const e = _e, sc = e.sc;
     if (e.vue === "plongee") {
@@ -12378,8 +13987,8 @@
     return true;
   }
 
-  // c : { kind ("point" | "road" | "zone" | "structure"), item, layerId } (le choix de la recherche). → true si la vue
-  // y va (geste de niveau compris : la fiche s'ouvre à l'arrivée).
+  // c : { kind ("point" | "road" | "zone" | "structure"), item, layerId } (le choix de la recherche, un favori). → true
+  // si la vue s'est tournée vers l'objet (fiche ouverte ou non : objet masqué).
   function allerA(c) {
     const e = _e;
     if (!e || !c || !c.item || e.geste) return false;
@@ -12396,6 +14005,43 @@
     const n = _niveauCible(o), autre = Number.isInteger(n) && n !== e.niveau;
     _fermerFiche();
     _ajusterAnnuler();
+    _arreterSurvol("recherche");   // le survol reprendrait le regard à l'image suivante
+    _rattacher();
+    const cap = _capVers(t);
+    if (cap !== null) e.cap = cap;
+    e.recherche = { allees: (e.recherche ? e.recherche.allees : 0) + 1, kind: c.kind, cible: { x: t.x, y: t.y },
+      niveau: e.niveau, niveauObjet: Number.isInteger(n) ? n : null, autreNiveau: autre,
+      place: { x: e.pos.x, y: e.pos.y }, cap: e.cap, fiche: false, masque: false };
+    e.sale = true;
+    e.recherche.fiche = !!(f ? _ouvrirFicheObjet(_objetVu(f, o)) : _ouvrirFiche(o));
+    e.regard = e.mode === "suivi" && cap !== null && e.fiche ? { x: t.x, y: t.y, fiche: e.fiche } : null;
+    console.log("[Vue3D] recherche : regard vers " + c.kind + (autre ? " (niveau " + n + ")" : ""));
+    if (autre) _annoncerAutreNiveau(n);
+    // Objet masqué (filtre, calque, niveau décoché) : sa fiche se fermera à la première relecture (_majFicheObjet).
+    else if (f && !_retrouver((e.vus && e.vus[f]) || [], o)) {
+      e.recherche.masque = true;
+      _toast(_t("vue3d.rechercheMasque"), "info");
+    }
+    return true;
+  }
+
+  // Objet choisi sur un autre niveau que celui de la vue : le bandeau du niveau (le même qu'après un passage) le dit,
+  // la vue reste sur le sien.
+  function _annoncerAutreNiveau(n) {
+    const e = _e;
+    _annoncerNiveau();
+    if (!e.bandeauNiveau) return;
+    e.bandeauNiveau.textContent = _t("vue3d.rechercheAutreNiveau", { n: _fmtNiveau(n), ici: _fmtNiveau(e.niveau) });
+    e.bandeauNiveauFin = performance.now() + 2 * GESTE.bandeau;
+  }
+
+  // Pose la vue en libre devant t (px plan, _placeDevant) au niveau n (null : le sien), derrière le geste d'un passage
+  // s'il change (niveau de la 3D seul, comme ▲ ▼ de la vue d'édition) ; apres(place) à l'arrivée. → false si refusé
+  // (geste déjà en cours).
+  function _placerPres(t, n, apres) {
+    const e = _e;
+    if (!e || e.geste) return false;
+    const autre = Number.isInteger(n) && n !== e.niveau;
     const arriver = function () {
       if (_e !== e) return;   // vue fermée (ou rouverte) pendant le geste
       const cfg = window.APP_CONFIG || {};
@@ -12406,23 +14052,16 @@
       }
       if (autre) {
         e.changementsNiveau++;
-        console.log("[Vue3D] recherche : niveau " + n);
+        console.log("[Vue3D] placée au niveau " + n);
         _reindexer();
       }
       _rattacher();
       const p = _placeDevant(t);
       e.pos.x = p.x; e.pos.y = p.y; e.cap = p.cap;
-      e.aBouge = true; e.libreBouge = true; e.sortie = null;
+      e.sortie = null;
       if (autre) { _majPassage(); _annoncerNiveau(); }
-      e.recherche = { allees: (e.recherche ? e.recherche.allees : 0) + 1, kind: c.kind, cible: { x: t.x, y: t.y },
-        niveau: e.niveau, place: { x: p.x, y: p.y }, fiche: false, masque: false };
       e.sale = true;
-      e.recherche.fiche = !!(f ? _ouvrirFicheObjet(_objetVu(f, o)) : _ouvrirFiche(o));
-      // Objet masqué (filtre, calque, niveau décoché) : la vue y est, sa fiche se fermerait à la première relecture.
-      if (f && !_retrouver((e.vus && e.vus[f]) || [], o)) {
-        e.recherche.masque = true;
-        _toast(_t("vue3d.rechercheMasque"), "info");
-      }
+      if (apres) apres(p);
     };
     if (autre && _gesteAnime) _lancerGeste(_auDessus(n, e.niveau) ? 1 : -1, arriver);
     else arriver();
@@ -12450,28 +14089,25 @@
   }
 
   // Le tracker vient d'être recalé pendant la vue (tracking.js > _notifierRecalage : « 📍 Je suis ici » d'une fiche,
-  // « Ici » de « D'où pars-tu ? », Secours). ⚠️ contrat (décision produit) : la place NE bouge PAS — on dit où est le
-  // tracker, pas où regarder ; seule la question « Je suis ici ? » de la fermeture est retirée tant qu'on n'avance
-  // pas (on vient de dire où l'on est). En suivi, un « Je suis ici » (`opts.dansGalerie`) passe en libre à cet
-  // instant, avant toute image (la vue ne lit pas le tracker recalé), toast à l'appui ; on revient au suivi par le
-  // bouton habituel. Un autre recalage en suivi (Secours) se laisse suivre. Fermée : rien. → true si la place reste.
-  function trackerRecale(opts) {
+  // « Ici » de « D'où pars-tu ? », Secours…) ; pt : { x, y (px plan, le point du recalage), niveau (null : plan à un
+  // niveau) }. ⚠️ contrat (décision produit) : « 📍 Je suis ici » d'une fiche (`opts.dansGalerie`, fiche ouverte par
+  // la recherche ou par un toucher, bulle de l'urgence) POSE la vue au point : en libre, première place libre devant
+  // lui et à son niveau (_placerPres, derrière le geste d'un passage s'il change) ; en suivi, rien à faire, la vue suit
+  // le tracker recalé (place et niveau, fondu du suivi). Un autre recalage ne déplace pas la place (« Ici » : le
+  // tracker vient d'elle ; Secours). Dans tous les cas, la question « Je suis ici ? » de la fermeture est retirée tant
+  // qu'on n'avance pas (on vient de dire où l'on est). Fermée : rien. → true si la vue est posée au point.
+  function trackerRecale(opts, pt) {
     const e = _e;
     if (!e) return false;
-    if (e.mode === "suivi") {
-      if (!(opts && opts.dansGalerie)) return false;
-      // Niveau tenu comme après un passage 🪜 : en libre, la vue garderait sinon le niveau actif de la carte.
-      const cfg = window.APP_CONFIG || {};
-      if (Number.isInteger(e.niveau)) {
-        e.niveauLibre = e.niveau;
-        e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
-      }
-      e.libreBouge = false;
-      _passerEnLibre();
-      _toast(_t("vue3d.libreApresRecalage"), "success");
-    }
     e.aBouge = false;
-    return true;
+    if (e.mode === "suivi" || !(opts && opts.dansGalerie)) return false;
+    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return false;
+    const n = Number.isInteger(pt.niveau) && e.niveau !== null ? pt.niveau : null;
+    return _placerPres({ x: pt.x, y: pt.y }, n, function () {
+      // La place est au tracker (à un pas près) : ni « Je suis ici ? », ni pseudo « 3D » pour l'équipe.
+      e.aBouge = false; e.libreBouge = false;
+      console.log("[Vue3D] « Je suis ici » : vue posée au point");
+    });
   }
 
   // Le tracker est choisi comme départ DEPUIS la vue (« D'où pars-tu ? » → « Ma dernière position ») : en mode libre,
@@ -12495,6 +14131,27 @@
     }
     e.sale = true;
     console.log("[Vue3D] place posée sur le tracker");
+    return true;
+  }
+
+  // « Ma position » du menu Tracker ouvert sur la vue (interface.js) : la vue RESTE ouverte, dans sa vue et son mode,
+  // et revient à la position réelle du tracker (décision produit). En libre, la place y est posée, à son niveau
+  // (placerSurTracker), regard dans le cap du téléphone s'il est connu, à hauteur d'yeux seulement ; en suivi, elle
+  // y est déjà. Dans les deux vues, la caméra détachée (vue d'édition déplacée à la main) revient sur la place, zoom
+  // et inclinaison gardés. Un survol en cours est arrêté : il tenait la caméra. → false sans position connue.
+  function allerSurTracker() {
+    const e = _e;
+    if (!e || typeof window.getTrackingPosition !== "function") return false;
+    const p = window.getTrackingPosition();
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+    _arreterSurvol("api");
+    if (e.mode === "libre") {
+      placerSurTracker();
+      const c = typeof window.getPlanRelHeading === "function" ? Number(window.getPlanRelHeading()) : NaN;
+      if (e.vue !== "plongee" && Number.isFinite(c)) e.cap = (c % 360 + 360) % 360;
+    }
+    surPlace();
+    e.sale = true;
     return true;
   }
 
@@ -12556,6 +14213,11 @@
       if (e.publiee) { e.publiee = null; _prisePresence(null); }
       return;
     }
+    // Survol de l'itinéraire : on n'est pas là où est la caméra, la place est retirée jusqu'à l'arrêt.
+    if (e.survol) {
+      if (e.publiee) { e.publiee = null; _prisePresence(null); }
+      return;
+    }
     const p = { x: Math.round(e.pos.x * 10) / 10, y: Math.round(e.pos.y * 10) / 10,
       niveau: Number.isInteger(e.niveau) ? e.niveau : null, cap: Math.round(e.cap) % 360 };
     const d = e.publiee;
@@ -12571,6 +14233,8 @@
 
   function _lireTracker() {
     const e = _e;
+    // Regard tenu vers un résultat de la recherche (allerA) tant que sa fiche est ouverte ; sinon, la boussole.
+    if (e.regard && e.regard.fiche !== e.fiche) e.regard = null;
     if (typeof window.getTrackingPosition !== "function") return;
     const p = window.getTrackingPosition();
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
@@ -12585,7 +14249,11 @@
     }
     // Cap : le bruit de la boussole (écart < BRUIT_CAP) ne relance pas le rendu ; un vrai virage se suit jusqu'au
     // bout (à 0,2° près), puis la vue se repose. Sans ce seuil, on redessinait à chaque image en restant immobile.
-    if (typeof window.getPlanRelHeading === "function") {
+    if (e.regard) {
+      const c = _capVers(e.regard);
+      if (c !== null && Math.abs(((c - e.cap + 540) % 360) - 180) > 0.2) { e.cap = c; e.sale = true; }
+      e.virage = false;
+    } else if (typeof window.getPlanRelHeading === "function") {
       const c = Number(window.getPlanRelHeading());
       if (Number.isFinite(c)) {
         const dc = ((c - e.cap + 540) % 360) - 180, adc = Math.abs(dc);
@@ -12598,10 +14266,62 @@
 
   // ── Boucle ─────────────────────────────────────────────────────────────────────────────────────────
 
+  // Compteurs de la boucle (checkup : etat().boucle) : appels de _gererTuiles et de _ciblesProches, images où la
+  // scène a été revue (refaites), temps JS du corps de l'image (rendu compris quand il a lieu).
+  function _boucle() {
+    const e = _e;
+    return e.boucle || (e.boucle = { images: 0, ms: 0, tuiles: 0, cibles: 0, refaites: 0 });
+  }
+
+  // ⚠️ contrat : la boucle tourne à chaque image, mais tuiles, voisins, volumes (_sceneARefaire), 🪜 et galerie
+  // inclinée (_imageCorps) ne sont revus que si ce dont ils dépendent a changé. Hors de la place : les objets que
+  // remplace une réindexation (_reindexer : données, filtres, niveau, rendu, reprise du contexte) ou les voisins
+  // (_voisinsPreparer), le niveau, le mode, la vue, le geste, le rayon de la scène (portée, recul, limite), le
+  // voisin du dessus caché en vue d'édition (_voisinCache) et tout objet libéré hors de ces fonctions (_sceneChangee).
+  // 🩸 Une dépendance nouvelle de _gererTuiles, _gererVoisins, _gererVolumes, _majPassage ou _suivrePente va dans
+  // _etatScene, sinon la vue reste figée sur l'ancienne scène tant qu'on ne bouge pas.
+  const CLES_SCENE = ["r", "tuiles", "voisins", "volumes", "passages", "pentes", "niveau", "mode", "vue", "geste",
+    "estompe", "rev"];
+
+  function _etatScene() {
+    const e = _e, c = _centreScene();
+    return { x: c.x, z: c.z, px: e.pos.x, py: e.pos.y, r: _rayonScene(), tuiles: e.tuiles, voisins: e.voisins,
+      volumes: e.volPassages, passages: e.passages, pentes: e.pentes, niveau: e.niveau, mode: e.mode, vue: e.vue,
+      geste: !!e.geste, estompe: e.vue === "plongee" ? _estomper() : null, rev: e.revScene || 0 };
+  }
+
+  function _memeScene(a, b) {
+    if (!a) return false;
+    for (let i = 0; i < CLES_SCENE.length; i++) if (a[CLES_SCENE[i]] !== b[CLES_SCENE[i]]) return false;
+    return true;
+  }
+
+  // Tuiles, voisins et volumes à revoir : scène changée (_memeScene), une tuile ou un voisin à portée qui attend
+  // encore (construits quelques-uns par image), centre de la scène à plus de SEUIL_SCENE de sa dernière revue, ou
+  // centre arrêté (le même qu'à l'image d'avant) ailleurs qu'à sa dernière revue : au repos, la scène est exacte.
+  function _sceneARefaire() {
+    const e = _e, s = _etatScene(), g = e.sceneTuiles, p = e.scenePrec;
+    e.scenePrec = s;
+    let refaire = !!e.tuilesReste || !!e.voisinsReste || !_memeScene(g, s);
+    if (!refaire) {
+      const d = Math.hypot(s.x - g.x, s.z - g.z);
+      refaire = d > SEUIL_SCENE || (d > 0 && !!p && p.x === s.x && p.z === s.z);
+    }
+    if (refaire) e.sceneTuiles = s;
+    return refaire;
+  }
+
   function _image(ts) {
     const e = _e;
     if (!e) return;
     e.raf = requestAnimationFrame(_image);
+    const b = _boucle(), t0 = performance.now();
+    _imageCorps(e, ts);
+    b.images++;
+    b.ms += performance.now() - t0;
+  }
+
+  function _imageCorps(e, ts) {
     const dt = e.tsPrec ? Math.min(0.1, (ts - e.tsPrec) / 1000) : 0;
     e.tsPrec = ts;
     const k = e.touches;
@@ -12610,6 +14330,7 @@
     const av = (k.av ? 1 : 0) - (k.ar ? 1 : 0), lat = (k.dr ? 1 : 0) - (k.ga ? 1 : 0);
     const rot = (k.td ? 1 : 0) - (k.tg ? 1 : 0);
     e.rapide = !!rapide && !!(av || lat);
+    if (e.survol) _majSurvol(dt, !!(av || lat || (e.stick && e.stick.m > 0)), !!rot);
     if (av || lat || rot) _passerEnLibre();
     if (av || lat) _rattacher();
     if (rot && !_enChute()) { e.cap = (e.cap + rot * ROTATION * dt + 360) % 360; e.sale = true; }
@@ -12632,8 +14353,15 @@
     if (e.geste) _majGeste(dt);
     _majDonnees();
     if (e.dessin) _majDessin();
-    _suivrePente();
-    _majPassage();
+    // Galerie inclinée franchie et 🪜 : relus dès que la place bouge (au cm, sans seuil : l'hystérésis de la pente
+    // est de 0,3 m, le 🪜 se montre à 2 m), que la scène a changé ou qu'une chute vient de finir ; immobile, rien.
+    const s0 = _etatScene(), sp = e.scenePas;
+    if (!_memeScene(sp, s0) || s0.px !== sp.px || s0.py !== sp.py || e.passageSig === null || e.finChute) {
+      e.scenePas = s0;
+      e.finChute = false;
+      if (!_suivrePente()) _suivreDebouche();
+      _majPassage();
+    }
     const niv = _niveauCourant();
     // Pendant un geste, la scène attend sa bascule (au noir). Niveau changé hors passage (tracker en suivi, niveau
     // de la carte) : même fondu, sans descente ; tracker au bout d'une galerie inclinée vers ce niveau : sans fondu
@@ -12664,9 +14392,12 @@
     }
     if (e.rondsChange) { e.rondsChange = false; _majRonds(); }
     if (e.distTotChange) { e.distTotChange = false; _majDistTot(); }
-    _gererTuiles(false);
-    _gererVoisins(false);
-    _gererVolumes();
+    if (_sceneARefaire()) {
+      _boucle().refaites++;
+      _gererTuiles(false);
+      _gererVoisins(false);
+      _gererVolumes();
+    } else e.construitesImage = 0;
     _majBandeauNiveau(ts);
     _majEquipe();
     _publierPosition();
@@ -12680,6 +14411,7 @@
     _placerCamera();
     e.renderer.render(e.scene, e.camera);
     e.images++;
+    _mesurerImage(ts, dt);
     if (e.compteur) {
       e.compteurN++;
       if (ts - e.compteurT0 > 1000) {
@@ -12690,8 +14422,65 @@
     }
   }
 
+  // Densité adaptative : paliers de rendu sous le plafond (2 par défaut), descendus quand la médiane du temps entre
+  // deux images dessinées d'affilée dépasse DENSITE.seuilMs sur DENSITE.fenetre images ET DENSITE.facteurHaut fois la
+  // période de base de l'appareil, remontés d'un cran après DENSITE.stables fenêtres sous max(seuilBasMs,
+  // facteurBas × base). La base = le plus petit des p10 des DENSITE.memoire dernières fenêtres : un appareil dont
+  // l'image est plafonnée à 30 Hz (économie d'énergie) a une base de 33 ms et ne descend pas sans charge réelle.
+  // Base plafonnée à 34 ms (aucun affichage n'est plus lent que 30 Hz) : un appareil chargé dès l'ouverture, sans
+  // image rapide à mesurer, descend quand même. Jamais sous 1,25.
+  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 12,
+    memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34 };
+
+  // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
+  function _densiteCible() {
+    const e = _e, d = e.dens, dpr = window.devicePixelRatio || 1, base = Math.min(dpr, e.densiteMax || 2);
+    const palier = d && d.cran > 0 ? DENSITE.paliers[d.cran - 1] : Infinity;
+    return Math.max(Math.min(base, palier), Math.min(base, 1));
+  }
+
+  // Appelée à chaque image dessinée (dt = durée du tick en s). Seules les images dessinées sur deux ticks successifs
+  // comptent : un tick au repos ou un onglet masqué ne dit rien du coût de rendu.
+  function _mesurerImage(ts, dt) {
+    const e = _e;
+    const d = e.dens || (e.dens = { cran: 0, ms: [], dernierTs: 0, bas: 0, requis: DENSITE.stables, monte: false,
+      bases: [] });
+    const suite = d.dernierTs > 0 && ts - d.dernierTs <= dt * 1000 + 1 && dt < 0.1;
+    d.dernierTs = ts;
+    if (!suite || document.hidden) { d.ms.length = 0; return; }
+    d.ms.push(dt * 1000);
+    if (d.ms.length < DENSITE.fenetre) return;
+    const tri = d.ms.slice().sort(function (a, b) { return a - b; });
+    const med = tri[tri.length >> 1];
+    d.ms.length = 0;
+    d.mediane = med;
+    d.bases.push(tri[Math.floor(tri.length / 10)]);
+    if (d.bases.length > DENSITE.memoire) d.bases.shift();
+    const base = Math.min(DENSITE.baseMax, Math.min.apply(null, d.bases));
+    d.base = base;
+    if (med > DENSITE.seuilMs && med > DENSITE.facteurHaut * base) {
+      d.bas = 0;
+      if (d.cran < DENSITE.paliers.length && _densiteCible() > DENSITE.paliers[d.cran]) {
+        // Descente aussitôt après une remontée : la remontée suivante attend deux fois plus (pas de pompage).
+        if (d.monte) d.requis = Math.min(DENSITE.stablesMax, d.requis * 2);
+        d.cran++; d.monte = false; e.sale = true;
+        e.renderer.setPixelRatio(_densiteCible());
+      }
+    } else if (med < Math.max(DENSITE.seuilBasMs, DENSITE.facteurBas * base) && d.cran > 0) {
+      if (++d.bas >= d.requis) {
+        d.cran--; d.bas = 0; d.monte = true; e.sale = true;
+        e.renderer.setPixelRatio(_densiteCible());
+      }
+    } else d.bas = 0;
+  }
+
   function _redimensionner() {
     const e = _e, w = e.cv.clientWidth, h = e.cv.clientHeight;
+    const dens = _densiteCible();
+    if (dens !== e.renderer.getPixelRatio()) {
+      e.renderer.setPixelRatio(dens);
+      e.sale = true;
+    }
     if (!w || !h || (w === e.w && h === e.h)) return;
     e.w = w; e.h = h;
     e.renderer.setSize(w, h, false);
@@ -12842,6 +14631,12 @@
     e.boutonReglages = _bouton(haut, "kta-v3d-btn-reglages", "", _t("vue3d.reglages"), "reglages", "settings");
     e.boutonReglages.setAttribute("aria-expanded", "false");
     e.boutonReglages.setAttribute("aria-controls", "kta-v3d-reglages");
+    // 🧭 Menu Tracker de la carte à hauteur d'yeux (décision produit), entre 🔍 et ⚙️ : le même, complet
+    // (_ouvrirTracker) ; le survol de l'itinéraire se lance par sa tuile. En vue d'édition, c'est le 🧭 de la colonne
+    // d'outils. ⚠️ contrat : même icône et même nom que le bouton Tracker de la carte. Montré par _majRechercheHaut.
+    e.boutonTrackerHaut = _bouton(haut, "kta-v3d-tracker-haut", "", _t("ui.group.tracker"), "tracker", "navigation");
+    e.boutonTrackerHaut.setAttribute("aria-haspopup", "dialog");
+    e.boutonTrackerHaut.hidden = true;
     // 🔍 La recherche de la carte (allerA) à hauteur d'yeux, à gauche de ⚙️ (décision produit) ; en vue d'édition, celle
     // de la tête de la colonne d'outils (_monterOutils). Montrée par _majRechercheHaut.
     e.boutonRechercheHaut = _bouton(haut, "kta-v3d-recherche", "", _t("vue3d.recherche"), "recherche", "search");
@@ -13042,6 +14837,18 @@
     icE.innerHTML = _ico("cloud-fog");
     e.boutonEstomper.appendChild(icE);
     e.boutonEstomper.appendChild(document.createTextNode(_t("vue3d.estomperNom")));
+    // Capture de la vue : une ligne seule en bas de la tuile (la rangée du haut tient déjà 9 boutons au téléphone).
+    const ligneC = document.createElement("div");
+    ligneC.className = "kta-v3d-reglages-ligne";
+    tuile.appendChild(ligneC);
+    e.boutonCapturer = _bouton(ligneC, "kta-v3d-btn-mode kta-v3d-btn-capturer", "", _t("vue3d.capturerAide"),
+      "capturer");
+    const icC = document.createElement("span");
+    icC.className = "kta-v3d-btn-icone";
+    icC.setAttribute("aria-hidden", "true");
+    icC.innerHTML = _ico("camera");
+    e.boutonCapturer.appendChild(icC);
+    e.boutonCapturer.appendChild(document.createTextNode(_t("vue3d.capturerNom")));
     _majNiveauxVus();
     ov.appendChild(haut);
     e.haut = haut;
@@ -13141,6 +14948,14 @@
     niv.hidden = true;
     ov.appendChild(niv);
     e.boiteNiveaux = niv;
+    // Commandes du survol de l'itinéraire (_majBarreSurvol), en bas à droite ; vide et cachée hors survol.
+    const survol = document.createElement("div");
+    survol.className = "kta-v3d-survol";
+    survol.setAttribute("role", "group");
+    survol.setAttribute("aria-label", _t("vue3d.survol.groupe"));
+    survol.hidden = true;
+    ov.appendChild(survol);
+    e.barreSurvol = survol;
     _monterOutils(ov);
     // 🎮 Add-ons visibles (manifeste sans `secret`, allumés dans Configuration › Add-ons) : dernière ligne de la tuile,
     // masquée tant qu'il n'y en a aucun (la rangée du haut tient sur une ligne au téléphone, décision produit).
@@ -13156,6 +14971,7 @@
     _majHauteur();
     if (window.FilterPanel && typeof window.FilterPanel.majBadge === "function") window.FilterPanel.majBadge();
     _majSousHaut();
+    _majBarreSurvol();
   }
 
   // ── Tuile des réglages (⚙️) ─────────────────────────────────────────────────────────────────────────
@@ -14149,6 +15965,7 @@
   // 🚨 = le bouton de l'en-tête (SortieUrgence.declencher). Sans position connue du tracker, elle se demande sur la
   // carte 2D : la vue se ferme d'abord, sinon le pointeur « Où es-tu ? » resterait sous elle.
   function _urgence() {
+    _arreterSurvol("urgence");
     const S = window.SortieUrgence;
     if (!S || typeof S.declencher !== "function") {
       if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
@@ -14161,6 +15978,38 @@
       return;
     }
     S.declencher();
+  }
+
+  // ── Capture de la vue en PNG ──────────────────────────────────────────────────────────────────────
+  // ⚠️ contrat : l'image est celle du canvas WebGL seul (sans boutons ni bandeaux). Le tampon d'un contexte sans
+  // preserveDrawingBuffer est vidé une fois l'image montrée : la scène est donc rendue ICI et lue aussitôt. Aucun coût
+  // permanent, contrairement à preserveDrawingBuffer: true. Agit au click (jamais au pointerdown) : navigator.share,
+  // utilisé sur iPhone par ktaEnregistrerFichier, exige une activation que le toucher ne donne qu'à son relâchement.
+  // 🩸 Lecture SYNCHRONE (toDataURL → Blob), pas toBlob : son rappel arrive plus tard, et iOS peut alors refuser le
+  // partage (activation expirée) et retomber sur le lien d'un Blob, celui qui est capricieux dans la PWA.
+  function capturer() {
+    const e = _e;
+    if (!e || !e.renderer || e.perdu || !e.cv) return false;
+    const d = new Date(), n2 = function (v) { return (v < 10 ? "0" : "") + v; };
+    const nom = "myktamap-vue3d-" + d.getFullYear() + n2(d.getMonth() + 1) + n2(d.getDate()) + "-" +
+      n2(d.getHours()) + n2(d.getMinutes()) + n2(d.getSeconds()) + ".png";
+    const echec = function () { _toast(_t("vue3d.captureEchec"), "error"); };
+    try {
+      _placerCamera();
+      e.renderer.render(e.scene, e.camera);
+      const url = e.cv.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1));
+      const octets = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+      if (!octets.length || typeof window.ktaEnregistrerFichier !== "function") { echec(); return false; }
+      window.ktaEnregistrerFichier(new Blob([octets], { type: "image/png" }), nom, function () {
+        _toast(_t("vue3d.capturee", { name: nom }), "success");
+      });
+    } catch (err) {
+      console.warn("[Vue3D] capture impossible :", err && err.message);
+      echec();
+      return false;
+    }
+    return true;
   }
 
   // Bouton qui agit d'un coup (au pointerdown, ou au click venu du clavier) : bascules de la tuile, − / +, zoom,
@@ -14192,7 +16041,9 @@
     }
     if (a === "niveauHaut" || a === "niveauBas") { changerNiveau(a === "niveauHaut" ? "haut" : "bas"); return true; }
     if (a === "niveau") {
-      _allerNiveau(e.passageCibles && e.passageCibles.liste[Number(b.dataset.indice)]);
+      // Cible relue au toucher : le bord d'un débouché suit la place (contrat : REMONTEE).
+      const c = e.passageCibles && e.passageCibles.liste[Number(b.dataset.indice)];
+      if (c) changerNiveau(c.niveau);
       return true;
     }
     if (a === "suivre") { basculerSuivi(); return true; }
@@ -14229,6 +16080,7 @@
       if (a === "fermer") fermer();
       else if (a === "filtres") _ouvrirFiltres();
       else if (a === "reglages") _basculerReglages();
+      else if (a === "capturer") { ev.preventDefault(); capturer(); }
       else if (a === "urgence") _urgence();
       else if (a === "ficheFermer") _fermerFiche();
       else if (a === "ficheVoir") _voirSurCarte();
@@ -14248,6 +16100,9 @@
       else if (a === "place") surPlace();
       else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
+      else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
+      else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
+      else if (a === "survolArret") { ev.preventDefault(); _arreterSurvol("bouton"); }
       // Entrée / Espace sur un bouton qui agit au pointerdown (bascules de la tuile, − / +, passages) : le navigateur
       // n'envoie qu'un click. 🩸 Un toucher envoie pointerdown PUIS click : ce click-là est ignoré (même bouton,
       // pointerdown récent), sinon la bascule jouerait deux fois.
@@ -14268,8 +16123,8 @@
         a === "ficheVoir" || a === "outil" || a === "planSol" || a === "recherche" || a === "place" ||
         a === "guidAction" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
-        a === "favori" ||
-        a === "outilsPlier" || a === "tracker") return;
+        a === "favori" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
+        a === "outilsPlier" || a === "tracker" || a === "capturer") return;
       // Au doigt, + / − et inclinaison attendent le click : un doigt de pincement posé dessus n'agit pas (_brancher,
       // geste de la scène).
       if (ev.pointerType === "touch" && /^(zoom|incl)(Plus|Moins)$/.test(a)) { e.appui = null; return; }
@@ -14282,6 +16137,18 @@
     });
     on(window, "pointerup", relacher);
     on(window, "pointercancel", relacher);
+    // Survol : un toucher sur la scène ou dans la zone du joystick l'arrête (le geste continue : regard, joystick) ;
+    // vu d'en haut, la scène touchée le met en pause (_survolDoigtLeve), le joystick l'arrête en marchant.
+    on(e.ov, "pointerdown", function (ev) {
+      const sv = e.survol;
+      if (!sv) return;
+      if (sv.haut) { if (ev.target === e.cv) _survolDoigtPose(ev); return; }
+      if (ev.target !== e.cv && !(e.stickZone && e.stickZone.contains(ev.target))) return;
+      _arreterSurvol("toucher");
+    }, true);
+    on(window, "pointermove", _survolDoigtBouge, true);
+    on(window, "pointerup", _survolDoigtLeve, true);
+    on(window, "pointercancel", _survolDoigtLeve, true);
     // Toucher ailleurs que dans la tuile ou sur ⚙️ : la tuile se ferme (le toucher garde son effet).
     on(e.ov, "pointerdown", function (ev) {
       const t = e.tuileReglages;
@@ -14310,6 +16177,13 @@
     if (e.mc) _brancherMiniCarte(on);
     on(e.ov, "pointerout", function (ev) { if (ev.target.dataset && ev.target.dataset.v3d) relacher(); });
     on(window, "resize", _majRangeeSerree);
+    // Photos ajoutées, supprimées ou rattachées : la vignette est relue à l'image suivante (_majVignette).
+    on(window, "mktm:photos-changees", function () {
+      if (!e.vignette) return;
+      e.vignette.sans.clear();
+      _libererVignette();
+      e.sigDesencombre = null;
+    });
     on(e.curseurPortee, "input", function () { reglerPortee(e.curseurPortee.value); });
     on(e.curseurLampe, "input", function () { reglerLampe(e.curseurLampe.value); });
     on(e.curseurFaisceau, "input", function () { reglerFaisceau(e.curseurFaisceau.value); });
@@ -14592,6 +16466,7 @@
         if (e.tuileReglages && !e.tuileReglages.hidden) { _basculerReglages(false); return; }
         if (e.reglageHauteur && !e.reglageHauteur.hidden) { _basculerReglageHauteur(); return; }
         if (_dessinActif()) { _desarmerDessin(); return; }
+        if (_arreterSurvol("echap")) return;
         if (_fermerFiche()) return;
         fermer();
         return;
@@ -14652,6 +16527,7 @@
     on(e.cv, "webglcontextlost", function (ev) {
       ev.preventDefault();
       console.warn("[Vue3D] contexte WebGL perdu : attente de la reprise");
+      _arreterSurvol("contexte");
       e.perdu = true;
       e.msPerdu = 0;
       relacher();
@@ -14677,7 +16553,7 @@
       e.marqueursIti = null; e.ronds = null; e.distTot = null; e.geoMarqueur = null; e.itiPentes = null;
       if (e.dessin) {   // aperçu et plan au sol refaits à l'image suivante (même règle : rien de l'ancien contexte)
         e.dessin.apercu = null; e.dessin.etiquettes = []; e.dessin.apSig = null;
-        e.dessin.sol = e.dessin.sol ? { jeton: e.dessin.sol.jeton + 1 } : null;
+        COUCHES_SOL.forEach(function (k) { e.dessin[k] = e.dessin[k] ? { jeton: e.dessin[k].jeton + 1 } : null; });
       }
       _monterScene();
       _reindexer();
@@ -15107,7 +16983,7 @@
       _monterDom(!!o.stats);
       try {
         _e.renderer = new THREE.WebGLRenderer({ canvas: _e.cv, stencil: true, antialias: (window.devicePixelRatio || 1) < 2,
-          powerPreference: "high-performance" });
+          powerPreference: "default" });
       } catch (err) {
         console.warn("[Vue3D] WebGL indisponible :", err && err.message);
         _demonter("indisponible");
@@ -15115,7 +16991,8 @@
         return false;
       }
       // Densité plafonnée : au-delà de 2, le coût de remplissage (x 2,25 de 2 à 3) ne se voit pas à l'œil.
-      _e.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.densiteMax > 0 ? o.densiteMax : 2));
+      _e.densiteMax = o.densiteMax > 0 ? o.densiteMax : 2;
+      _e.renderer.setPixelRatio(_densiteCible());
       // Tons compressés : une face claire (pilier doré) éclairée de près ne sature pas en aplat.
       _e.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       _monterScene();
@@ -15146,6 +17023,8 @@
     const e = _e;
     if (!e) return;
     _derniereFermeture = raison || "utilisateur";
+    _retirerMarqueurSurvol(e.survol);
+    e.survol = null;
     if (e.greffe) _degreffer(_derniereFermeture === "utilisateur" ? "fermeture" : _derniereFermeture);
     if (e.raf) cancelAnimationFrame(e.raf);
     clearInterval(e.minuterie);
@@ -15159,6 +17038,7 @@
     _quitterDessin();
     _fermerFiche();
     _libererMiniCarte();
+    _libererVignette();
     document.documentElement.classList.remove("kta-vue3d-ouverte");
     document.documentElement.style.removeProperty("--kta-v3d-sous-haut");
     document.documentElement.style.removeProperty("--kta-v3d-sous-rangee");
@@ -15177,6 +17057,7 @@
       if (e.matsTrous) Object.keys(e.matsTrous).forEach(function (k) { e.matsTrous[k].dispose(); });
       if (e.matsEstompes) e.matsEstompes.forEach(function (m) { m.dispose(); });
       if (e.texCiel) e.texCiel.dispose();
+      if (e.matCiel) e.matCiel.dispose();
       if (e.icones) e.icones.forEach(function (t) { t.dispose(); });
       if (e.plaques) e.plaques.forEach(function (t) { t.tex.dispose(); t.mat.dispose(); });
       _libererChevrons();
@@ -15218,7 +17099,9 @@
 
   // Fermeture par l'utilisateur (✕, Échap, API). Suivi actif et position 3D écartée du tracker par un
   // déplacement : « Je suis ici ? » (Oui = recalage du tracker, Non = rien ne change). Rend true si recalé.
-  function fermer() {
+  // ⚠️ contrat : `opts.question === false` (choix d'urgence sur la carte, utils.js > ktaCarteAuPremierPlan) : jamais
+  // la question, tracker jamais recalé ; la carte se place quand même là où était la vue.
+  function fermer(opts) {
     const e = _e;
     if (!e) return Promise.resolve(false);
     // ⚠️ contrat : une place survolée (vue d'édition) dans un obstacle est dégagée avant « Je suis ici ? » et avant de
@@ -15234,6 +17117,7 @@
     // En suivi sans déplacement libre, la place est celle du tracker (la vue n'en garde qu'une version lissée).
     const ici = suivi && !bouge && tr && Number.isFinite(tr.x) && Number.isFinite(tr.y) ? { x: tr.x, y: tr.y } : pos;
     _placerCarte(ici, niveau);
+    if (opts && opts.question === false) return Promise.resolve(false);
     if (!bouge || !actif || !tr || typeof window.recalerTrackerSurPoint !== "function" ||
         typeof window.ktaConfirm !== "function") return Promise.resolve(false);
     // Passé à un autre niveau que celui du tracker (🪜) : la question se pose aussi, et recale le niveau.
@@ -15397,6 +17281,7 @@
         libelle: e.boussole ? e.boussole.getAttribute("aria-label") : "",
         inclinaisonVisible: !!e.boutonsIncl && !e.boutonsIncl.hidden },
       niveau: e.niveau, niveauLibre: Number.isInteger(e.niveauLibre) ? e.niveauLibre : null,
+      boucle: Object.assign({}, _boucle()),
       reindexations: e.reindexations, reindex: e.mesReindex || null, cacheNiveaux: _etatCacheNiveaux(),
       itiRefaits: e.itiRefaits,
       msIti: +e.msIti.toFixed(1),
@@ -15437,18 +17322,20 @@
       passage: { visible: !!e.boiteNiveaux && !e.boiteNiveaux.hidden,
         haut: e.passageCibles && e.passageCibles.haut ? e.passageCibles.haut.niveau : null,
         bas: e.passageCibles && e.passageCibles.bas ? e.passageCibles.bas.niveau : null,
+        bord: !!(e.passageCibles && e.passageCibles.haut && e.passageCibles.haut.bord),
         liste: e.passageCibles ? e.passageCibles.liste.map(function (c) { return c.niveau; }) : [] },
       boutonRendu: _texteIco(e.boutonRendu),
       bandeau: Object.assign({ affiche: !!e.bandeau && !e.bandeau.hidden }, e.bandeauEtat),
       chevrons: e.nChevrons, chevronsVisibles: !!e.chevrons && !!e.chevrons.parent,
+      survol: _etatSurvol(),
       recalcul: { enCours: e.recalcul.enCours, n: e.recalcul.n, echecs: e.recalcul.echecs, ms: e.recalcul.ms,
         raison: e.recalcul.raison, ecartM: e.ecartLibre === null || e.ecartLibre === undefined ? null :
           (Number.isFinite(e.ecartLibre) ? +e.ecartLibre.toFixed(2) : -1) },
       dessin: _etatDessin(),
       fichesObjets: { voulu: _fichesObjets(), bouton: e.boutonFiches ? e.boutonFiches.getAttribute("aria-pressed") : null },
-      // Dernier « Y aller en 3D » (allerA) et 🔍 de la rangée du haut montré ou non.
+      // Dernier résultat de la recherche (allerA), regard tenu en suivi et 🔍 de la rangée du haut montré ou non.
       recherche: Object.assign({ haut: !!(e.boutonRechercheHaut && !e.boutonRechercheHaut.hidden),
-        preneur: !!e.rendreRecherche }, e.recherche || { allees: 0 }),
+        preneur: !!e.rendreRecherche, regard: !!e.regard }, e.recherche || { allees: 0 }),
       fiche: e.fiche && e.fiche.objet ? { famille: e.fiche.famille, uid: e.fiche.objet.uid || null,
         type: e.fiche.objet.type, session: e.fiche.session, registre: e.fiche.registre,
         note: !!e.fiche.boite.querySelector(".kta-note-popup-textarea"),
@@ -15504,6 +17391,16 @@
         montees: e.montees || 0, derniereMontee: e.derniereMontee || null,
         fronts: e.frontsMasse || 0,
         bornes: (e.masses || []).map(function (m) { return !!m.borne; }), pieds: e.piedsMasse || 0 },
+      // Sols abaissés qui débouchent (contrat : DEBOUCHE) : masses du niveau (les siennes, decale 0 ; les empruntées,
+      // decale = D), dessins, bords posés, bascules de scène.
+      debouches: { masses: (e.masses || []).filter(function (m) { return !!m.debouche; }).map(function (m) {
+        return { uid: m.z.uid || null, D: +m.debouche.D.toFixed(3), decale: +m.decale.toFixed(3),
+          roche: +m.debouche.roche.toFixed(3), autre: m.debouche.autre, borgne: +m.debouche.borgne.toFixed(3),
+          bascule: +m.debouche.bascule.toFixed(3), aucun: m.perces.aucun, tout: m.perces.tout };
+      }), dessines: e.debouchesDessines || 0, pans: Object.assign({}, e.pansDebouche || {}),
+      franchis: e.debouchesFranchis || 0, piliers: e.piliersDebouche || 0,
+      plongeants: (e.plongeNiveaux || []).slice(),
+      dedans: !!_masseDebouche(e.pos.x / e.sc, e.pos.y / e.sc) },
       plaques: e.plaques ? { n: e.plaques.size, octets: Array.from(e.plaques.values()).reduce(function (s, t) {
         return s + t.octets;
       }, 0), noms: Array.from(e.plaques.values()).map(function (t) { return t.nom; }),
@@ -15513,6 +17410,8 @@
       fonduPresent: !!e.fondu && !!e.fondu.parentNode && !e.fondu.hidden,
       bandeauNiveau: e.bandeauNiveau && !e.bandeauNiveau.hidden ? e.bandeauNiveau.textContent : null,
       pos: { x: e.pos.x, y: e.pos.y }, cap: e.cap, butees: e.butees, images: e.images,
+      densite: e.renderer.getPixelRatio(), densiteCran: e.dens ? e.dens.cran : 0,
+      densiteBaseMs: e.dens && e.dens.base ? +e.dens.base.toFixed(1) : null,
       niveauEdition: e.boiteNiveauEdition ? { visible: !e.boiteNiveauEdition.hidden,
         texte: e.niveauEditionValeur.textContent, haut: !e.niveauEditionHaut.disabled,
         bas: !e.niveauEditionBas.disabled } : null,
@@ -15533,6 +17432,8 @@
           haloXZ: sp.userData.halo ? [sp.userData.halo.position.x, sp.userData.halo.position.z] : null,
           opacite: +sp.material.opacity.toFixed(2), echelle: +sp.scale.x.toFixed(2), fond: sp.userData.fond,
           icone: !!sp.userData.poi.icone, masque: !!sp.userData.poi.masque, lie: !!sp.userData.poi.lie,
+          part: +(sp.userData.part || 1).toFixed(3),
+          canvasLibere: !!sp.userData.texPanneau && sp.userData.texPanneau.image.width === 0,
           passage: !!sp.userData.poi.passage,
           boite: sp.userData.poi.ecran ? ["x", "y", "w", "h"].map(function (c) {
             return +sp.userData.poi.ecran[c].toFixed(1);
@@ -15542,6 +17443,7 @@
             (e.cv.clientHeight || 0)).toFixed(1) };
       }),
       desencombre: e.desencombre ? Object.assign({}, e.desencombre) : null,
+      vignette: _etatVignette(),
       murDecale: e.mats.murs.polygonOffset === true,
       // Recul en profondeur du sol (SOL_RECULE) et des matériaux posés dessus, plans de la caméra (checkup § 45).
       profondeur: (function () {
@@ -15588,6 +17490,23 @@
       msOuverture: Math.round(e.msOuverture || 0), msIndex: Math.round(e.msIndex), msTuiles: Math.round(e.msTuiles),
       msFaces: +(e.msFaces || 0).toFixed(2), facesStructures: e.facesStructures || 0
     };
+  }
+
+  // Vignette photo (checkup) : POI, nombre de photos, place à l'écran (centre de l'image, décalée au-dessus du
+  // panneau), taille en px CSS, compteurs de lectures, de vignettes posées et libérées.
+  function _etatVignette() {
+    const e = _e, V = e.vignette;
+    if (!V) return null;
+    const s = V.sp, r = { cle: V.cle, n: V.n, visible: !!s && s.visible && !!s.parent, lectures: V.lectures,
+      posees: V.posees, liberees: V.liberees, sans: V.sans.size, nom: s && s.userData.poi ? s.userData.poi.nom : null };
+    if (!r.visible) return r;
+    const haut = new THREE.Vector3().setFromMatrixColumn(e.camera.matrixWorld, 1);
+    const h = s.scale.y, centre = s.position.clone().addScaledVector(haut, (0.5 - s.center.y) * h);
+    const c = _ecran(centre), b = _ecran(s.position.clone().addScaledVector(haut, -s.center.y * h));
+    r.ecran = c;
+    r.hPx = c && b ? +Math.abs(b.y - c.y).toFixed(1) * 2 : null;
+    r.opacite = +s.material.opacity.toFixed(2);
+    return r;
   }
 
   // Joystick (checkup) : zone et anneau en px de la page, débattement, vitesse relative, direction, course.
@@ -15943,11 +17862,19 @@
     reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,
     reglerEstomper: reglerEstomper, altitude: altitude, entremeles: entremeles, rayon: rayon,
-    origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, trackerRecale: trackerRecale,
+    origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, allerSurTracker: allerSurTracker,
+    trackerRecale: trackerRecale,
     charge: function () { return !!THREE; },
     greffer: greffer,
     viser: viser,
     allerA: allerA,
+    // Survol de l'itinéraire, à hauteur d'yeux ou vu d'en haut selon la vue : lancer() → true s'il part ;
+    // pause([oui]) ; vitesse(1 | 2 | 4 | 8) ; arreter() ; actif() ; proposee() : vue ouverte, hors greffe et hors
+    // urgence ; raison() : clé i18n de ce qui empêche de lancer (aucun itinéraire calculé), null sinon.
+    survol: { lancer: lancerSurvol, pause: function (oui) { return pauseSurvol(oui); }, vitesse: vitesseSurvol,
+      arreter: function () { return _arreterSurvol("api"); },
+      actif: function () { return !!(_e && _e.survol); },
+      proposee: _survolMontre, raison: _survolRaison },
     // Niveau de la scène : undefined vue fermée, null plan à un niveau. Lu par 📏 et ⛏️ (groupe 📐) : la mesure
     // compte le niveau de la vue, pas forcément le niveau actif de la carte (passage 🪜, suivi).
     niveauVue: function () { return _e ? _e.niveau : undefined; },

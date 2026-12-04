@@ -25,6 +25,7 @@
 //   (`map._ktaRotation`). Pan : refait à la main sous rotation (le drag Leaflet partirait de travers).
 // 🩸 Autre carte : une GridLayer (tuiles OSM) ne charge que l'écran droit, coins blancs une fois tourné → zone
 //   élargie au rectangle tourné (_installerPatchGrilles). Div du plan PERSISTANT : écouteurs = fonctions d'instance.
+// Survol de l'itinéraire : `survol(cap | null)` tient le cap du trajet (itiSurvolCarte.js).
 // Expose window.MapBearing · Garde-fou : scripts/check-map-listeners.js · Doc : docs/architecture/tracking.md
 // =========================
 
@@ -880,9 +881,14 @@
   // Le mode tourne-t-il VRAIMENT la vue ? Toggle + tracking + aucune suspension + aucun mode « clic carte »
   // armé (dessin, mesure, recalage, pickers) — sinon on cliquerait dans un repère que Leaflet ignore.
   function isActive() {
+    if (typeof window.getTrackingActif === "function" && !window.getTrackingActif()) return false;
+    return _applicable();
+  }
+
+  // Le mode peut-il tourner la vue, suivi mis à part (survol de l'itinéraire : pas de suivi, un cap quand même) ?
+  function _applicable() {
     if (!_enabled || _suspensions.size > 0) return false;
     if (!_carte()) return false;
-    if (typeof window.getTrackingActif === "function" && !window.getTrackingActif()) return false;
     try {
       if (window._modeClicCarteActif && window._modeClicCarteActif()) return false;
     } catch(e) {}
@@ -914,6 +920,8 @@
       capPlan = window.getPlanRelHeading();
       if (typeof capPlan !== "number" || isNaN(capPlan)) return;
     }
+    // Survol de l'itinéraire en cours : il tient le cap, celui du téléphone attend.
+    if (_survolTenu) return;
     // Le mode peut devenir inapplicable sans prévenir (outil de dessin armé, Mode Secours) : détecté ici,
     // seul chemin appelé en continu, et la vue est REDRESSÉE au lieu de rester figée de travers.
     if (!isActive()) {
@@ -949,6 +957,8 @@
   function onStep(latlng) {
     _dernierPas = Date.now();
     if (!latlng || !_carte()) return;
+    // Survol de l'itinéraire en cours : la carte suit son marqueur, pas le tracker.
+    if (_survolTenu) return;
     if (isActive() && _suiviArme) {
       try {
         // Sans animation : un pas fait quelques pixels. Le move réapplique l'origine.
@@ -965,6 +975,47 @@
       }
     } catch(e) {}
     _majBoutonRecentrer();
+  }
+
+  // ── Survol de l'itinéraire (itiSurvolCarte.js) ──
+  // ⚠️ contrat (décision produit) : pendant un survol, la carte tourne avec le trajet SEULEMENT si le mode « plan
+  // orienté » est choisi (et applicable : ni outil armé, ni mode plein écran) — sinon elle reste comme elle est, nord
+  // en haut ou à son angle manuel. `survol(cap)` : cap du trajet (degrés plan) à chaque image, sans lissage (le
+  // trajet ne tremble pas ; la vitesse de rotation reste plafonnée) ; → true si la vue tourne. `survol(null)` : fin,
+  // le cap du téléphone reprend la main si le suivi tourne, sinon la vue revient droite. Tant qu'il est tenu, ni
+  // onHeading ni onStep ne déplacent la vue.
+  let _survolTenu = false;
+  function survol(capPlan) {
+    if (capPlan === null || capPlan === undefined) {
+      if (!_survolTenu) return false;
+      _survolTenu = false;
+      if (_source === "cap") {
+        _capLisse = null;
+        if (!isActive()) reset();
+      }
+      _majBoutonRecentrer();
+      return false;
+    }
+    _survolTenu = true;
+    if (!_applicable()) {
+      if (_source === "cap") reset();
+      return false;
+    }
+    if (typeof capPlan !== "number" || Number.isNaN(capPlan)) return _source === "cap";
+    if (_source !== "cap") {
+      _source = "cap";
+      _geste = null;
+      _surveiller(false);
+      _majBoutonNord();
+      _adopterCroixPopups();
+    }
+    if (!_interactionsSauvees) _verrouiller(_carte());
+    _capLisse = _norm(capPlan);
+    const vise = _norm(-capPlan);
+    if (Math.abs(_delta(_cible, vise)) < SEUIL_MARCHE) return true;
+    _cible = vise;
+    _animer();
+    return true;
   }
 
   function recentrer() {
@@ -1092,6 +1143,7 @@
     onHeading:        onHeading,
     onStep:           onStep,
     onTrackingChange: onTrackingChange,
+    survol:           survol,
     recentrer:        recentrer,
     reappliquer:      reappliquer,
     reset:            reset,

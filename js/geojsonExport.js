@@ -184,6 +184,8 @@
           if (typeof window.ktaMasseNonExploitee === "function" && window.ktaMasseNonExploitee(z)) {
             props.nature = "non-exploitee";
           }
+          // Sol abaissé qui débouche sur le niveau du dessous (relu par l'import SIG, colonne « debouche »).
+          if (z.debouche === true && props.comble < 0) props.debouche = true;
           // Rampes : indices des bords bas, ou { bord, fin: [lng, lat] } (fin en WGS84 quelle que soit la projection ;
           // relues par l'import SIG, colonne « rampes »).
           const rp = window.KtaMasseSol ? window.KtaMasseSol.rampesValides(z) : [];

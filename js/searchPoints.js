@@ -8,7 +8,7 @@
 //   zones, structures (session + embarqués) ; saisie « lat, lng » sur un plan géoréférencé.
 //   Résultats groupés par catégorie ; un clic centre la carte, ouvre le popup et fait clignoter l'objet.
 // Expose : window.ouvrirRecherche, window.SearchPoints (getAllPoints, findByQuery : points seuls ;
-//   prendreChoix(fn) : le choix d'un résultat va à fn au lieu de la carte, vue 3D ouverte : vue3d.js > _allerA).
+//   prendreChoix(fn) : le choix d'un résultat va à fn au lieu de la carte, vue 3D ouverte : vue3d.js > _choixRecherche).
 
 (function() {
   "use strict";

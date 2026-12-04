@@ -39,15 +39,64 @@
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
   · taille: S · id: test-appareil-photos-export`
 
+
+- **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
+  est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'`. Décision KARMA 29/11/2026 : retirer
+  le repli, le bouton « Ouvrir / Enregistrer » suffit (pas de reproduction sous WebKit).
+  `qui: Claude · action: retirer le repli iframe, garder le bouton · fini: plus d'iframe blob dans le repli, checkup
+  · depuis: 24/11/2026 · taille: XS · id: safari-ancien-apercu-pdf`
+
 ## Ensuite
 
-- **Sol abaissé qui débouche sur le niveau du dessous** — décidé 14/11 (après le lot 4 de la masse au sol) : en 3D, le
-  plafond de la galerie du dessous s'ouvre et l'on descend à pied (comme la pente) ; itinéraire seulement par tracé
-  jonction ; Vérifier le plan signale l'absence de raccord. QCM d'abord : quand ça perce, sens de −1, proposer le tracé.
-  `qui: Claude · action: QCM puis lot · fini: descente 3D prouvée, raccord signalé · depuis: 14/11/2026 · taille: M
-  · id: sol-abaisse-niveau-dessous`
+- **Sol et relief : la masse au sol devient un outil à part** — entrée « Sol et relief » sous les POI et au-dessus
+  des zones (Sol relevé / Sol abaissé, même objet masse-sol, aucune migration), fiche en étapes, dessin 2D allégé
+  (voile, grains clairsemés, liseré). Maquette et décisions du 03/12/2026 ; QCM des détails avant le lot.
+  `qui: Claude · action: QCM des détails (libellés, crans en mètres, C1 réglable) puis lot
+  · fini: menu, fiche et 2D livrés, checkups masse-sol et debouche verts, après le merge v2.35.1
+  · depuis: 03/12/2026 · taille: L · id: sol-relief-outil`
+
+- **Tracker : précision de la détection de pas** — seuil fixe sur une norme qui contient la gravité (tout ou rien
+  selon l'allure et le portage, faux pas à l'arrêt) et pas raccourci du cosinus cap / galerie en navigation
+  intelligente. Pistes classées, protocole de mesure, mode qui apprend : `docs/ETUDE_PRECISION_TRACKER.md`.
+  `qui: KARMA · action: relevé de référence T1 et T2 de l étude puis choix du premier lot
+  · fini: ordre des lots tranché, questions de l étude répondues · depuis: 03/12/2026 · taille: M
+  · id: tracker-precision-pas`
+
+- **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
+  intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
+  appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
+  `qui: Claude · action: topo · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
+  · id: detection-contour-milieu-trait`
+
+- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
+  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie`
+- **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
+  modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
+  `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
+- **Vue 3D : filtre changé sans tout reconstruire** — un filtre coché refait toute la scène (236 à 734 ms en iPhone
+  émulé) ; ne refaire que les tuiles, pas le modèle ni la grille (piège : objets empruntés entre niveaux).
+  `qui: Claude · action: lot (modèle fort) · fini: clic de filtre sous 150 ms en émulé, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-filtres-sans-reindexer`
+- **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
+  par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
+  `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
+- **Vue 3D : version des données au lieu de l'empreinte** — le hachage de tous les objets à chaque rafale de
+  kta:donneesPlanChange (60 ms au téléphone) ; compteur posé par ktaSignalerDonneesPlan, empreinte en repli.
+  `qui: Claude · action: lot · fini: rafale sans changement sans hachage, checkup vert · depuis: 02/12/2026 · taille: S · id: vue3d-version-donnees`
+- **Vue 3D : découper vue3d.js** — 930 Ko lus en entier à la première ouverture ; textures peintes, dessin et
+  mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
+  `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
 
 ## Plus tard
+
+- **Volume exploité : compter la profondeur d'un sol abaissé qui débouche** — ⚠️ doc seule (ETUDE_REMBLAIS.md,
+  limites) : le volume compte encore part × hauteur ; un débouché descend jusqu'au sol du niveau du dessous.
+  `qui: Claude · action: lire volumeExploite.js puis compter la profondeur du débouché · fini: volume d'un débouché = dénivelé des deux sols, prouvé au checkup · depuis: 03/12/2026 · taille: S · id: volume-debouche-profondeur`
+
+- **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
+  au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
+  calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
+  `qui: Claude · action: corriger quand un geste de recalage local existera · fini: export identique à la carte avec un calage des prefs · depuis: 21/11/2026 · taille: XS
+  · id: export-calage-local`
 
 - **AI_CONTEXT : remplacer les ~540 emoji de bouton par le nom du bouton dans tout le fichier** — le lexique en tête
   (généré par `check-lexique-icones.js`) suffit en attendant ; une fois les noms écrits, le lexique ne garde que
@@ -55,38 +104,12 @@
   `qui: Claude · action: réécrire les citations de bouton d'AI_CONTEXT.md par leur nom, lexique régénéré
   · fini: classerDoc ne relève plus d'emoji de bouton hors lexique · depuis: 09/11/2026 · taille: M
   · id: ai-context-noms-boutons`
-- **Vue 3D, puits ouvert : galerie du dessus qui coupe le conduit** — une galerie du dessus qui ne couvre qu'une
-  partie de l'emprise du puits coupe le conduit (les parois de tube des voisins ne lisent pas le gabarit) — rare, pas
-  vu sur plan réel. ✅ vérifié 09/11/2026 : `js/vue3d.js > _sommetPlafond` (🩸).
-  `qui: Claude · action: couper les parois de tube des voisins sur l'emprise d'un conduit (bit GABARIT.conduit)
-  · fini: checkup § 56 étendu à une galerie à cheval sur l'emprise, vert · depuis: 09/11/2026 · taille: S
-  · id: vue3d-puits-galerie-conduit`
-- **Vue 3D, puits ouvert : disque de ciel coupé vu en biais** — regardé de biais depuis le fond ou depuis un niveau
-  traversé, le disque de ciel du sommet est coupé net par un bord vertical (même sprite que le puits sur son niveau).
-  🔬 vu en capture sur plan réel le 09/11/2026, cause non cherchée.
-  `qui: Claude · action: trouver ce qui tranche le sprite (gabarit, plan de coupe, taille) et le corriger
-  · fini: capture en biais sans bord net, checkup § 56 vert · depuis: 09/11/2026 · taille: S
-  · id: vue3d-puits-disque-ciel`
 - **Téléchargement de fichier commun, repli partage iPhone** — une vingtaine de modules recopient le même lien Blob
   + `download` (secoursMode, sessionExporter, refonteInterface…), aucun ne passe par `navigator.share` sur iOS, où le
   lien d'un Blob est capricieux dans la PWA installée. ✅ vérifié 09/11/2026 (grep) ; modèle : `js/debug.js`.
   `qui: Claude · action: une fonction commune (Blob, download, partage iOS) et y passer les exports
   · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
   · id: telechargement-commun-ios`
-- **Calque : copie jamais retouchée contre trace de copie** — deux appareils hors ligne qui passent le même calque
-  en modification gardent des copies concurrentes (le plus récent gagne). Règle à la réception, cf
-  `docs/architecture/session-data.md` (limites de « Repasser en modification »).
-  `qui: Claude · action: marquer la date de l'objet du fichier sur chaque copie, la trace l'emporte sur une copie
-  intacte · fini: scénario deux appareils hors ligne vert · depuis: 08/11/2026 · taille: M
-  · id: calque-copie-contre-trace`
-- **Calque d'origine sur un appareil neuf** — toutes les copies supprimées ailleurs : il ne reçoit que des traces,
-  voit le calque d'origine tant qu'il n'a pas cliqué « Modifier » (qui donne alors un calque vide).
-  `qui: Claude · action: masquer le calque si des traces de copie le vident (vérification asynchrone du fichier)
-  · fini: appareil neuf sans calque fantôme · depuis: 08/11/2026 · taille: S · id: calque-origine-appareil-neuf`
-- **⏪ du niveau en lot et liaisons des portails** — le niveau en lot fait suivre la liaison d'un portail
-  (`InterPlanLinks.onPointLevelChanged`), mais ⏪ ne la remet pas à l'ancien niveau (point remis, liaison non).
-  `qui: Claude · action: inclure les instantanés de liaison dans l'entrée d'historique du lot · fini: ⏪ remet point
-  et liaison, check-selection-multi le prouve · depuis: 08/11/2026 · taille: S · id: annuler-niveau-lot-liaisons`
 - **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
   compte comme absent pour les outils de réputation.
   `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
@@ -103,27 +126,11 @@
   `qui: Claude · action: étendre le relevé aux écrans non couverts puis retirer ce qu'il prouve mort
   · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
   · id: theme-clair-surcharges`
-- **Plan au sol net sur un grand plan, et jusqu'à l'horizon** — ✅ 04/11 : 1024 px pour ~100 m, flou de près ; ✅ 14/11 :
-  emprise = cadrage (`dcce47e3`), mais en « Tout le plan » vue rasante, sol nu au-delà de ~70 m. Piste : deux textures
-  (proche nette, lointaine grossière) ; `camera.far` = diagonale à portée illimitée, précision de profondeur à suivre.
-  `qui: Claude · action: texture proche + lointaine, mémoire en iPhone émulé · fini: lisible de près et au loin
-  · depuis: 04/11/2026 · taille: M · id: vue3d-sol-net-horizon`
 - **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
   session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
   du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
-- **Détection : chaîne de masses reliées par deux cous épais** — trois masses reliées par deux cous gardés (épais)
-  sont lues comme un pilier traversé par une bande : 4 morceaux, la masse du milieu rongée. Forme rare sur carrière.
-  🔬 reproduit en scène de test le 27/11/2026 (`js/ktaDetection.js > _bandesCadre`), demande un critère de direction.
-  `qui: Claude · action: juger un cou par la direction de la bande, pas par le seul rapport d'épaisseur
-  · fini: scène trois masses dans check-detection.js, 3 morceaux intacts · depuis: 27/11/2026 · taille: S
-  · id: detection-chaine-masses`
-- **Détection : deux piliers parallèles reliés par une bande restent soudés** — le pré-filtre « pilier compact »
-  saute toute la composante, la bande n'est jamais examinée. 🔬 cause probable, vue en scène de test le 27/11/2026.
-  `qui: Claude · action: limiter le pré-filtre pilier compact aux composantes sans étranglement
-  · fini: scène deux piliers parallèles dans check-detection.js, 2 morceaux · depuis: 27/11/2026 · taille: S
-  · id: detection-pilier-compact-soude`
 - **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
   l'annulation ou un pilier mal détecté d'un seul tenant.
   `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
@@ -134,37 +141,11 @@
   `qui: Claude · action: brancher fondOsmPlan.js > _placerPanneau sur le même suivi des barres
   · fini: checkup-flyout-defilement étendu à une rotation panneau Fond de carte ouvert, vert · depuis: 28/11/2026
   · taille: XS · id: fond-carte-rotation-barre`
+- **Bouton 🎤 : libellés en clés brutes au démarrage** — commande vocale activée, le bouton est créé avant le
+  chargement des dictionnaires : `aria-label` et `title` restent `voice.mic.aria` / `voice.mic.title` (console :
+  clés manquantes), jamais réétiquetés (`voiceCommand.js > _injectMicButton`), relevé le 03/12/2026.
+  `qui: Claude · action: réétiqueter le bouton quand les dictionnaires sont prêts · fini: checkup voix activée au
+  démarrage, libellés traduits, aucune clé manquante en console · depuis: 03/12/2026 · taille: XS
+  · id: voix-micro-cles-brutes`
 
 ## Entrant
-
-- **Vérifier le plan : bout coupé du réseau par un mur** — depuis le correctif des jonctions (51ace966), l'itinéraire refuse un lien de jonction
-  imparfaite qui traverse un mur en ligne ou une zone inaccessible ; mais 🔗 Raccords et Vérifier le plan (C5, `KtaRaccords.detecter`) voient
-  toujours ce bout comme raccordé : l'auteur n'apprend pas que l'itinéraire ne passe plus là. Cas rare (vu au lot niveaux-jonctions, 24/11/2026).
-  `qui: Claude · action: signaler dans Vérifier le plan un bout dont le seul lien est coupé (mêmes obstacles que
-  pathfinder.js > _lienCoupe) · fini: cas fictif signalé, check-verifier-plan rouge puis vert · depuis: 24/11/2026 · taille: S
-  · id: verifier-plan-bout-coupe`
-
-- **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
-  est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'` (🔬 hypothèse, vu au lot
-  visionneuse-pdf, 24/11/2026). Le bouton « Ouvrir / Enregistrer » reste. Défaut antérieur au lot.
-  `qui: Claude · action: reproduire sous WebKit puis topo · fini: repli lisible ou retiré au profit du bouton, checkup · depuis: 24/11/2026 · taille: S
-  · id: safari-ancien-apercu-pdf`
-
-- **Détection : cadre de page et pointillés** — « Tout le plan » prend le cadre de la page et l'habillage (un front
-  fait le tour de l'image, mur en 3D) ; un pilier cerné de pointillés ne sort ni en pilier ni en front. Cas
-  fictifs : liseré noir de 2 px autour de l'image ; carrés de 3 × 3 px tous les 7 px autour d'un pilier.
-  `qui: Claude · action: topo après le lot fronts en passe mixte · fini: cadre écarté, pointillés fermés, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-cadre-pointilles`
-
-- **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
-  au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
-  calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
-  `qui: Claude · action: corriger quand un geste de recalage local existera · fini: export identique à la carte avec un calage des prefs · depuis: 21/11/2026 · taille: XS
-  · id: export-calage-local`
-
-- **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
-  intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
-  appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
-  `qui: Claude · action: topo après le lot remplir · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-contour-milieu-trait`
-

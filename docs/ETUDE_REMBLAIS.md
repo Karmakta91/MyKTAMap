@@ -14,6 +14,54 @@ sur un même niveau, la hauteur de vide varie du tout au tout, et l'on marche tr
 remblai partiel par une pente douce, marcher dessus sous le ciel, ramper là où il reste peu de vide, et buter
 seulement là où il n'en reste plus.
 
+## Décision de KARMA (02 et 03/12/2026) — sol abaissé qui débouche
+
+QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
+- **Perce explicite** : case « Débouche en dessous » dans la fiche d'une masse au sol de part négative
+  (`debouche: true`). Rien d'automatique : case décochée par défaut, aucun plan existant ne change. Lecture unique
+  `masseSol.js > debouche`. Cocher applique d'abord la part négative choisie dans la fiche, même sans « Appliquer la
+  part comblée » (un geste, une entrée ⏪), et la fiche reste ouverte ; un refus se dit dans la fiche.
+- **Modèle : un trou dans le plancher.** Le sol du niveau de la zone et le plafond du niveau du dessous sont
+  découpés ; y tomber pose sur le sol du dessous, où l'on marche par les règles de ce niveau, sans jamais être
+  enfermé ; une pente posée se descend et se remonte à pied. La scène change de niveau quand les pieds passent le
+  plafond du dessous (au moins la mi-profondeur), sans fondu.
+- **Y a-t-il un dessous ici ? (règle hybride)** : la case est proposée d'après les niveaux **déclarés** du plan,
+  sans seuil géométrique. La fiche dit ensuite ce que la géométrie donne (`masseSol.js > releveDessous`, un seul
+  recouvrement suffit : tracé, emprise de galerie sondée sur toute la surface, zone, ou structure du niveau du dessous
+  sous le contour ou à moins de 10 m de lui — un niveau relevé en piliers seuls, sans tracé, compte) : « Rejoint le
+  niveau… », sinon l'avertissement « rien de relevé… puits borgne », repris par Vérifier le plan (C13). En 3D le trou
+  ne perce que là où le dessous est **vide** : partout sauf dans ses structures en rendu mixte ou structures et à un
+  niveau sans tracé ; dans l'emprise de ses tubes en rendu galerie, où il s'arrête au-dessus de la roche à la part
+  réglée (puits borgne, dont on ressort). Ni tracé ni raccord à dessiner pour que le trou perce : le raccord ne sert
+  qu'à l'itinéraire.
+- **Aucun dessous** (plan à un niveau, niveau le plus bas) ou zone sur plusieurs niveaux : la case, même présente
+  dans la donnée, ne fait rien — un creux à sa part réglée, ni trou, ni pilier prolongé, ni marque.
+- **Piliers** : ceux du niveau de la zone pris dans le trou descendent en roche pleine jusqu'au sol du dessous (on
+  bute dessus en bas) ; ceux du niveau du dessous sous le trou montent jusqu'au plafond du niveau de la zone.
+- **Itinéraire** : seulement par un tracé jonction, **proposé puis validé** par l'utilisateur (comme les raccords des
+  passages entre niveaux), ou par un **POI de passage avec moyen** (escalier, puits à échelons ou sans échelon)
+  posé dans le contour : la zone lui sert de raccord, sans tracé à valider ni rayon de 5 m ; jamais un puits
+  d'aération. Sans l'un ni l'autre, pas de passage ; un niveau sans galerie tracée reste sans itinéraire.
+  « Vérifier le plan » signale un débouché sans raccord (C13).
+- **Remonter en 3D** : un trou sans pente n'est pas un aller simple. Au fond, près d'un bord du trou, la vue propose
+  de remonter (boîte des passages) : on se retrouve sur le sol du niveau du dessus, juste au bord, côté extérieur.
+  Un POI de passage posé dans le contour fait monter et descendre par son 🪜, sans tracé.
+- **Épaisseur du plancher** : réglage par niveau (Générateur et réglages du plan, à côté de l'écart et de la
+  hauteur, cascade pref → plan-config → 2 m). Il remplace la constante de 2 m de roche entre deux niveaux sans sols
+  et donne la roche que le débouché traverse ; avec deux sols renseignés, l'écart reste la seule vérité (le champ le
+  montre en lecture). Mesuré : sans réglage, la profondeur et l'altitude du niveau du dessous sont celles d'avant.
+- **Niveaux entremêlés** (écart négatif) : une ligne dans « Vérifier le plan » (C14 : niveaux, écart) ; la 3D garde
+  l'union des vides (aucune roche entre eux), le débouché y reste praticable. Rien sur la carte 2D.
+- **2D** : sur son niveau, motif en losanges et flèche ↓ avec le niveau atteint ; sur le niveau du dessous, contour
+  de l'ouverture en pointillé ; la fiche dit le niveau atteint ; une ligne de légende dès qu'une zone débouche.
+  Styles par le canon, exports image comme à l'écran.
+- **Limites** : le volume exploité compte encore la part × hauteur, pas la profondeur du débouché ; la mini-carte 3D
+  et le survol de l'itinéraire ne le connaissent pas ; KMZ et GeoJSON portent le champ sans la flèche ; pas une
+  colonne du Tableur ; un pilier que le contour ne mord que par un coin n'est pas prolongé ; l'itinéraire et la
+  fiche comptent la profondeur entière même pour un puits borgne (la fiche le signale).
+- Code : `masseSol.js`, `vue3d.js` § `DEBOUCHE`, `zones.js > ktaMarquesDebouche`, `verifierPlan.js` (C13, C14).
+  Doc : `multilevel-pathfinding.md` § Sol abaissé qui débouche, `tracking.md` § Vue 3D, `data-formats.md`.
+
 ## Décision de KARMA (15/11/2026, soir) — masse non exploitée
 
 QCM du 15/11 au soir (1a 2a 3a 4a). Une masse au sol a désormais une **sorte** : **remblai** (défaut, ce qu'elle

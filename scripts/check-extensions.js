@@ -1520,6 +1520,216 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
       w.KtaUid.getTracesCopie().length === 0 && !w.CalqueSession.estRapatrie("c1") && surCarte.c1 === true);
   }
 
+  // ── 6 ter sexies. DEUX APPAREILS HORS LIGNE SUR LE MÊME CALQUE, APPAREIL NEUF (vrais calqueSession.js et ktaUid.js) ──
+  // 🩸 Chacun date ses copies de SON rapatriement : une suppression faite sur l'un perdait contre la copie jamais
+  // retouchée de l'autre, rapatriée après (« le plus récent gagne », ici comme au serveur) — l'objet revenait chez tous.
+  // Règle : une copie INTACTE ne vaut que l'objet du fichier (`_srcCalqueMaj`), une trace de copie valable l'emporte,
+  // et la trace redatée repart (le serveur garde la plus récente). Une copie RETOUCHÉE garde la règle commune.
+  // 🩸 Appareil neuf : toutes les copies supprimées ailleurs, il ne reçoit que des traces → calque d'origine affiché.
+  // Le serveur est un modèle des règles de l'extension de référence (objet gardé s'il est au moins aussi récent et non
+  // supprimé après ; trace gardée si plus récente ; changements = objet vivant, ou trace si deleted_at ≥ updated_at).
+  {
+    const FIC = { roads: [{ uid: "rd_fic00001", type: "chemin", points: [], updatedAt: 100 },
+                          { uid: "rd_fic00002", type: "chemin", points: [], updatedAt: 100 }] };
+    const serveur = () => {
+      const rows = new Map();
+      let seq = 0;
+      return {
+        envoyer(lot) {
+          (lot.roads || []).forEach((o) => {
+            const ex = rows.get(o.uid);
+            if (ex && (o.updatedAt < ex.maj || (ex.del !== null && ex.del >= o.updatedAt))) return;
+            rows.set(o.uid, { data: JSON.parse(JSON.stringify(o)), maj: o.updatedAt, del: ex ? ex.del : null, seq: ++seq });
+          });
+          (lot.tombstones || []).concat(lot.tracesCopie || []).forEach((tr) => {
+            const ex = rows.get(tr.uid);
+            if (ex && ex.del !== null && ex.del >= tr.deletedAt) return;
+            rows.set(tr.uid, { data: ex ? ex.data : null, maj: ex ? ex.maj : 0, del: tr.deletedAt, seq: ++seq });
+          });
+        },
+        changements(depuis) {
+          const out = { roads: [], tombstones: [], seq };
+          rows.forEach((r, uid) => {
+            if (r.seq <= depuis) return;
+            if (r.del !== null && r.del >= r.maj) out.tombstones.push({ uid, deletedAt: r.del });
+            else if (r.data) out.roads.push(JSON.parse(JSON.stringify(r.data)));
+          });
+          return out;
+        }
+      };
+    };
+    const vmA = require("vm");
+    const appareil = (S, opts) => {
+      const { K, w } = nouveauContexte(null); K.planCharge();
+      const ctx = vmA.createContext(w);
+      w.__now = 0;
+      vmA.runInContext("Date.now = function () { return window.__now; };", ctx);
+      vmA.runInContext(lire("js/ktaUid.js"), ctx, { filename: "ktaUid.js" });
+      let roads = [];
+      w.getEditorPoints = () => []; w.setEditorPoints = () => {};
+      w.getRoads = () => roads; w.setRoads = (r) => { roads = r; }; w.getZones = () => []; w.setZones = () => {};
+      w.getStructures = () => []; w.setStructures = () => {};
+      w.SessionPersist = { save() {} };
+      const fic = (opts && opts.fic) || FIC;
+      w.PLAN_CONFIG = { dataLayers: [{ id: "c1", file: "c1.json" }] };
+      w.dataLayerGroups = { c1: { __id: "c1" } };
+      // Objets du fichier chargés sur la carte (index des traces de copie, CalqueSession.calqueDesTraces).
+      w.ktaCalquesDesRoadsEmbarquees = () => (opts && opts.nonCharge ? [] : fic.roads)
+        .filter((o) => o.uid).map((o) => ({ uid: o.uid, calque: "c1" }));
+      w._fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(JSON.stringify(fic))) });
+      const surCarte = { c1: true };
+      w.map = { hasLayer: (g) => !!surCarte[g.__id], removeLayer: (g) => { surCarte[g.__id] = false; },
+        addLayer: (g) => { surCarte[g.__id] = true; } };
+      w.I18n = { t: (k) => k };
+      vmA.runInContext(lire("js/calqueSession.js"), ctx, { filename: "calqueSession.js" });
+      const st = { seq: 0, envoi: 0 };
+      const a = {
+        w, K, surCarte, roads: () => roads,
+        heure(h) { w.__now = h; return a; },
+        recevoir() { const c = S.changements(st.seq); K.appliquerChangements(c); st.seq = c.seq; return a; },
+        envoyer() { const t0 = w.__now; S.envoyer(K.changementsDepuis(st.envoi)); st.envoi = t0; w.__now++; return a; },
+        synchro() { return a.recevoir().envoyer(); },
+        supprimer(uid) { roads = roads.filter((o) => o.uid !== uid); w.KtaUid.tombstoneCopie(uid, "c1", w.__now); return a; },
+        relireTout() { st.seq = 0; return a.recevoir(); },
+        a(uid) { return roads.some((o) => o.uid === uid); },
+        uids() { return JSON.stringify(roads.map((o) => o.uid)); }
+      };
+      return a;
+    };
+    const X = "rd_fic00001", Y = "rd_fic00002";
+
+    // 1. Le second a envoyé ses copies avant que le premier ne revienne en ligne.
+    {
+      const S = serveur();
+      const A = appareil(S), B = appareil(S);
+      await A.heure(1000).w.CalqueSession.rapatrier("c1");
+      t("rapatrier : chaque copie porte la date de l'objet du fichier (_srcCalqueMaj)",
+        A.roads().every((o) => o._srcCalqueMaj === 100 && o.updatedAt === 1000 && o._srcCalqueDepuis === 1000));
+      A.heure(1100).supprimer(X);
+      await B.heure(1200).w.CalqueSession.rapatrier("c1");
+      B.heure(1300).synchro();
+      A.heure(1400).synchro();
+      t("🩸 deux appareils hors ligne : la copie INTACTE reçue (rapatriée après la suppression) ne ressuscite pas l'objet",
+        !A.a(X) && A.a(Y) && A.w.CalqueSession.estRapatrie("c1"), A.uids());
+      const tr = A.w.KtaUid.getTracesCopie().find((x) => x.uid === X);
+      t("…la trace de copie est redatée à la date de la copie écartée, marquée à renvoyer",
+        !!tr && tr.deletedAt === 1200 && tr.calque === "c1" && tr.renvoi === 1400, JSON.stringify(tr));
+      B.heure(1500).synchro();
+      t("🩸 …le serveur et l'autre appareil suivent : l'objet disparaît chez lui aussi", !B.a(X) && B.a(Y), B.uids());
+      A.heure(1600).relireTout(); B.heure(1600).relireTout();
+      t("relecture complète des deux côtés : toujours absent, pas de doublon",
+        !A.a(X) && !B.a(X) && A.roads().length === 1 && B.roads().length === 1, A.uids() + " / " + B.uids());
+      const C = appareil(S);
+      C.heure(1700).recevoir();
+      t("appareil neuf : reçoit la copie restante, pas l'objet supprimé", !C.a(X) && C.a(Y) && C.w.CalqueSession.estRapatrie("c1"),
+        C.uids());
+    }
+
+    // 2. Le premier a envoyé sa trace avant que le second ne revienne en ligne (il la reçoit avant d'envoyer).
+    {
+      const S = serveur();
+      const A = appareil(S), B = appareil(S);
+      await A.heure(1000).w.CalqueSession.rapatrier("c1");
+      A.heure(1100).supprimer(X);
+      await B.heure(1200).w.CalqueSession.rapatrier("c1");
+      A.heure(1300).synchro();
+      B.heure(1400).synchro();
+      t("🩸 trace reçue AVANT d'envoyer : la copie intacte d'ici tombe, elle ne repart pas au serveur", !B.a(X) && B.a(Y), B.uids());
+      A.heure(1500).synchro();
+      t("…l'appareil qui a supprimé ne la revoit pas", !A.a(X) && A.a(Y), A.uids());
+    }
+
+    // 3. Envois croisés : la copie intacte écrase la trace au serveur APRÈS le dernier envoi du premier — sa trace
+    //    redatée (date antérieure à son curseur d'envoi) doit repartir quand même.
+    {
+      const S = serveur();
+      const A = appareil(S), B = appareil(S);
+      await A.heure(1000).w.CalqueSession.rapatrier("c1");
+      await B.heure(1050).w.CalqueSession.rapatrier("c1");
+      A.heure(1040).supprimer(X);
+      B.heure(1100).recevoir();
+      A.heure(1150).synchro();
+      B.heure(1160).envoyer();
+      A.heure(1200).synchro();
+      B.heure(1300).synchro();
+      t("🩸 trace redatée sous le curseur d'envoi : renvoyée quand même, les deux convergent",
+        !A.a(X) && !B.a(X) && A.a(Y) && B.a(Y), A.uids() + " / " + B.uids());
+      t("…puis plus renvoyée (curseur après l'instant du renvoi)",
+        A.K.changementsDepuis(1201).tracesCopie.every((x) => x.uid !== X));
+    }
+
+    // 4. Copie RETOUCHÉE après la suppression : la règle commune s'applique (la retouche gagne).
+    {
+      const S = serveur();
+      const A = appareil(S), B = appareil(S);
+      await A.heure(1000).w.CalqueSession.rapatrier("c1");
+      A.heure(1100).supprimer(X);
+      await B.heure(1200).w.CalqueSession.rapatrier("c1");
+      const x = B.roads().find((o) => o.uid === X);
+      B.heure(1250); x.name = "retouche"; B.w.KtaUid.touch(x);
+      B.heure(1300).synchro();
+      A.heure(1400).synchro();
+      t("copie retouchée après la suppression : elle gagne (règle commune), retouche gardée",
+        A.roads().some((o) => o.uid === X && o.name === "retouche"), A.uids());
+    }
+
+    // 5. Trace caduque : antérieure à l'objet du fichier (nouvelle version du plan) → la copie intacte reste.
+    {
+      const S = serveur();
+      const fic2 = { roads: FIC.roads.map((o) => Object.assign({}, o, { updatedAt: 1150 })) };
+      const A = appareil(S, { fic: fic2 }), B = appareil(S, { fic: fic2 });
+      A.heure(1100).w.KtaUid.tombstoneCopie(X, "c1", 1100);
+      await B.heure(1200).w.CalqueSession.rapatrier("c1");
+      B.heure(1300).synchro();
+      A.heure(1400).recevoir();
+      t("trace antérieure à l'objet du fichier : la copie intacte n'est pas écartée", A.a(X), A.uids());
+    }
+
+    // 6. Appareil neuf, toutes les copies supprimées ailleurs : il ne reçoit que des traces.
+    {
+      const S = serveur();
+      const A = appareil(S);
+      await A.heure(1000).w.CalqueSession.rapatrier("c1");
+      A.heure(1100).supprimer(X).supprimer(Y).heure(1200).synchro();
+      const C = appareil(S);
+      C.heure(1300).recevoir();
+      t("appareil neuf : seulement des traces reçues, rangées en traces de copie",
+        C.roads().length === 0 && C.w.KtaUid.getTracesCopie().length === 2 && C.w.KtaUid.getTombstones().length === 0);
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+      t("🩸 appareil neuf : le calque vidé ailleurs passe en modification vide, l'original n'est plus affiché",
+        C.w.CalqueSession.estRapatrie("c1") && C.surCarte.c1 === false && C.roads().length === 0,
+        JSON.stringify({ rapatrie: C.w.CalqueSession.estRapatrie("c1"), surCarte: C.surCarte.c1 }));
+      // 🔒 Traces livrées AVANT le chargement des calques sur la carte : rangées en traces ORDINAIRES (lues par les
+      // exports). La relecture du fichier les range en traces de copie, puis vide le calque.
+      const G = appareil(S, { nonCharge: true });
+      G.heure(1300).recevoir();
+      const avantVerif = G.w.KtaUid.getTombstones().length;
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+      t("🔒 traces reçues avant le chargement des calques : rangées en traces de copie à la relecture du fichier",
+        avantVerif === 2 && G.w.KtaUid.getTombstones().length === 0 && G.w.KtaUid.getTracesCopie().length === 2,
+        JSON.stringify({ avantVerif, ordinaires: G.w.KtaUid.getTombstones().length }));
+      t("🩸 …et le calque vidé ailleurs passe en modification vide", G.w.CalqueSession.estRapatrie("c1") && G.surCarte.c1 === false);
+      const D = appareil(S);
+      D.w.KtaUid.setTracesCopie([{ uid: X, deletedAt: 1100, calque: "c1" }]);
+      const v = await D.w.CalqueSession.verifierCalquesVides();
+      t("un objet du fichier sans trace : rien ne change (calque d'origine affiché)",
+        v.length === 0 && !D.w.CalqueSession.estRapatrie("c1") && D.surCarte.c1 === true);
+      D.w.KtaUid.setTombstones([{ uid: Y, deletedAt: 50 }, { uid: "pt_ailleurs", deletedAt: 2000 }]);
+      await D.w.CalqueSession.verifierCalquesVides();
+      t("trace ordinaire antérieure à l'objet du fichier, ou hors fichier : reste ordinaire",
+        D.w.KtaUid.getTombstones().length === 2 && !D.w.CalqueSession.estRapatrie("c1"));
+      const E = appareil(S, { fic: { roads: FIC.roads.concat([{ type: "chemin", points: [] }]) } });
+      E.w.KtaUid.setTracesCopie([{ uid: X, deletedAt: 1100, calque: "c1" }, { uid: Y, deletedAt: 1100, calque: "c1" }]);
+      t("un objet du fichier sans uid : rien ne change",
+        (await E.w.CalqueSession.verifierCalquesVides()).length === 0 && E.surCarte.c1 === true);
+      const F = appareil(S);
+      F.w.KtaUid.setTracesCopie([{ uid: X, deletedAt: 1100, calque: "c1" }, { uid: Y, deletedAt: 1100, calque: "c1" }]);
+      F.w.CalqueSession.loadSessionState({ restitutions: { c1: 1150 } });
+      t("traces antérieures à une restitution connue : rien ne change",
+        (await F.w.CalqueSession.verifierCalquesVides()).length === 0 && F.surCarte.c1 === true);
+    }
+  }
+
   // ── 6 quater. ACTIONS DU COMPTE ──────
   {
     const { K } = nouveauContexte(null);

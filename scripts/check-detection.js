@@ -20,7 +20,11 @@
  * curseur, aucune bande posée, contre-épreuves sans le critère des bandes (< 70 %) et sans la traversée ; pilier
  * allongé gardé ; case « Retirer les bandes » : pilier 800 × 150 entier (contre-épreuve sans bout libre : éclats),
  * cou étroit retiré, cou épais gardé (contre-épreuve sans règle du cou), bande fine entre deux piliers allongés
- * effacée et piliers entiers (contre-épreuve : cou toujours gardé → soudés) ; front et mur en trait de la couleur
+ * effacée et piliers entiers (contre-épreuve : cou toujours gardé → soudés), deux piliers parallèles reliés par une
+ * bande séparés (contre-épreuve sans l'étranglement), chaîne coudée de trois masses à cous épais entière
+ * (contre-épreuve sans la direction) ; cadre de page (liseré de 2 px) écarté des fronts, pilier cerné de pointillés
+ * sorti en pilier ou en front fermé, ligne de points ouverte et trame ignorées (contre-épreuves sans le cadre, sans
+ * les anneaux de points) ; front et mur en trait de la couleur
  * des piliers (contre-épreuve sans la limite du bout libre : mur posé en pilier) ; pipette sur un trait de 2 px,
  * un coin de pilier, le fond ; scènes « fond blanc »
  * (piliers blancs ou gris clair cernés d'un trait, taille maximale, contre-épreuve sans elle) ; plan au trait (piliers
@@ -332,6 +336,17 @@ const _aireP = p => Math.abs(p.reduce((s, a, i) => {
   const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1];
 }, 0)) / 2;
 const proche = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+// Moteur saboté : une règle retirée du source (chaque remplacement doit trouver son texte) — contre-épreuves.
+const sabote = (paires) => {
+  let src = fs.readFileSync(path.join(__dirname, "..", "js", "ktaDetection.js"), "utf8");
+  for (const [a, b] of paires) {
+    if (!src.includes(a)) throw new Error("sabotage introuvable : " + a);
+    src = src.replace(a, b);
+  }
+  const mod = { exports: {} };
+  new Function("module", src)(mod);   // eslint-disable-line no-new-func
+  return mod.exports;
+};
 
 // ── Galeries → tracés ── (mesures du réseau : scripts/smoke/scene-galeries.js > mesurerReseau)
 async function verifierGaleries() {
@@ -798,17 +813,6 @@ function verifierFronts() {
       h: img.H }, limites: { w: img.W, h: img.H }, classes: [{ id: "a", couleurs: [JAUNE], tolerance: 60 }],
       reglages: { bandes: bandes }, echelle: e });
     const bandesSur = (img, bandes, e) => avecMoteur(D, img, bandes, e);
-    // moteur saboté : une règle des bandes retirée du source (chaque remplacement doit trouver son texte)
-    const sabote = (paires) => {
-      let src = fs.readFileSync(path.join(__dirname, "..", "js", "ktaDetection.js"), "utf8");
-      for (const [a, b] of paires) {
-        if (!src.includes(a)) throw new Error("sabotage introuvable : " + a);
-        src = src.replace(a, b);
-      }
-      const mod = { exports: {} };
-      new Function("module", src)(mod);   // eslint-disable-line no-new-func
-      return mod.exports;
-    };
     const SANS_LIBRE = sabote([["if (!(g.ancre && d.ancre) && L <= BANDE_LIBRE * moy) return;", ""]]);
     const long = image(1100, 400).rect(97, 97, 806, 156, NOIR).rect(100, 100, 800, 150, JAUNE);
     for (const e of [1, 0.5]) {
@@ -869,6 +873,37 @@ function verifierFronts() {
       classes: [{ id: "a", couleurs: exBleu.map((x) => x.rgb), tolerance: dBleu.tolerances.a }] }));
     t("contre-épreuve : sans la traversée, des bandes de la scène bleue restent des cous (" + nSansTraverse + "/" +
       bleue.vrais.length + ")", nSansTraverse < bleue.vrais.length);
+    // deux piliers parallèles 500 × 100 reliés par une bande de 20 px : composante compacte au sens de sa boîte, mais
+    // étranglée (une colonne la coupe en deux) ; la bande part, les deux piliers restent entiers
+    const paral = image(700, 600).rect(97, 97, 506, 106, NOIR).rect(97, 347, 506, 106, NOIR)
+      .rect(337, 200, 26, 150, NOIR).rect(100, 100, 500, 100, JAUNE).rect(100, 350, 500, 100, JAUNE)
+      .rect(340, 200, 20, 150, JAUNE);
+    const SANS_ETRANGLEMENT = sabote([["&& !_etranglee(px, W, x0, y0, bw, bh)", ""]]);
+    for (const e of [1, 0.5]) {
+      const bp = (await bandesSur(paral, true, e)).masses.map(boiteDe);
+      t("case Bandes cochée, deux piliers parallèles reliés par une bande (échelle " + e + ") : 2 piliers entiers",
+        bp.length === 2 && bp.some((b) => proche(b, [100, 100, 600, 200], 1)) &&
+        bp.some((b) => proche(b, [100, 350, 600, 450], 1)), bp);
+      const sab = await avecMoteur(SANS_ETRANGLEMENT, paral, true, e);
+      t("contre-épreuve : pilier compact toujours sauté, les deux piliers parallèles (échelle " + e + ") restent " +
+        "soudés (" + sab.masses.length + " masse)", sab.masses.length === 1);
+    }
+    // chaîne de trois masses 200 × 200 reliées par deux cous épais (100 px, 0,5 des masses), le second à angle
+    // droit du premier : chaque cou entre dans la masse du milieu sans en ressortir dans sa direction, ce n'est pas
+    // une bande qui la traverse. Cous gardés (règle du cou) : une seule masse, aucune morsure (aire 160 000 px²).
+    const chaine = image(900, 900).rect(97, 97, 706, 706, NOIR).rect(100, 100, 200, 200, JAUNE)
+      .rect(300, 150, 200, 100, JAUNE).rect(500, 100, 200, 200, JAUNE).rect(550, 300, 100, 200, JAUNE)
+      .rect(500, 500, 200, 200, JAUNE);
+    const SANS_DIRECTION = sabote([["&& _dansLeSens(i, file[file.length - 1], W, ux, uy)", ""]]);
+    for (const e of [1, 0.5]) {
+      const rc = await bandesSur(chaine, true, e);
+      t("case Bandes cochée, chaîne de trois masses à cous épais coudée (échelle " + e + ") : 1 masse intacte, " +
+        "aire 160 000 px²", rc.masses.length === 1 && Math.abs(rc.masses[0].aire - 160000) < 200,
+        rc.masses.map((m) => [boiteDe(m), Math.round(m.aire)]));
+      const sab = await avecMoteur(SANS_DIRECTION, chaine, true, e);
+      t("contre-épreuve : sans la direction de la bande, la chaîne coudée (échelle " + e + ") est prise pour une " +
+        "masse traversée (" + sab.masses.length + " morceaux)", sab.masses.length > 1);
+    }
   }
   // front (4 px) et mur levé en trait (10 px) de la couleur des piliers : la classe trait les voit toujours, et le
   // mur n'est pas posé en pilier
@@ -1032,6 +1067,65 @@ function verifierFronts() {
   r = await mixte(ddMx.taille, { bloc: 128, marge: 64 });
   t("passe mixte sur petits blocs (128 px, marge 64) : mêmes 2 traits entiers après raccord, 1 pilier, pas de cerne",
     r.masses.length === 1 && murs(r) && r.traits.length === 2, bilanMx(r));
+
+  // ── Cadre de page et pointillés (même planche que la passe mixte, exemples pris comme dans l'app) ──
+  // Liseré noir de 2 px autour de l'image : « Tout le plan » n'en fait pas un front (mur en 3D tout autour).
+  // Pilier cerné de pointillés (carrés 3 × 3 tous les 7 px) : les points sont reliés en anneau, le pilier sort ; seul
+  // un anneau FERMÉ est relié : une ligne de points ouverte (limite, galerie en projection) et une trame de points
+  // (grille 6 × 6) ne deviennent rien.
+  const planche = (cadre, points) => {
+    const im = image(400, 300).rect(20, 120, 360, 3, NOIR).rect(20, 163, 360, 3, NOIR)
+      .anneau(180, 130, 46, 26, 3, NOIR);
+    if (cadre) im.anneau(0, 0, 400, 300, 2, NOIR);
+    if (points) {
+      for (let x = 60; x <= 109; x += 7) im.rect(x, 200, 3, 3, NOIR).rect(x, 235, 3, 3, NOIR);
+      for (let y = 200; y <= 235; y += 7) im.rect(60, y, 3, 3, NOIR).rect(109, y, 3, 3, NOIR);
+      for (let x = 150; x <= 350; x += 7) im.rect(x, 270, 3, 3, NOIR);   // ligne de points ouverte
+      for (let x = 250; x <= 285; x += 7) for (let y = 195; y <= 230; y += 7) im.rect(x, y, 3, 3, NOIR);   // trame
+    }
+    return im;
+  };
+  const passeSur = (im, o) => {
+    const exP = exempleFenetre(im, 200, 143), exF = exempleFenetre(im, 100, 121, { nature: "trait" });
+    const dd = D.reglagesDepuisExemples({ a: [exP], f: [exF] }, { a: "masse", f: "trait" });
+    const cl = [{ id: "a", couleurs: [exP.rgb], tolerance: dd.tolerances.a },
+      { id: "f", nature: "trait", couleurs: [exF.rgb], tolerance: dd.tolerances.f }];
+    return (o.M || D).detecter({ lireBloc: lecteur(im), region: { x: 0, y: 0, w: im.W, h: im.H },
+      limites: { w: im.W, h: im.H }, classes: o.frontSeul ? cl.slice(1) : cl,
+      reglages: Object.assign({ aireMax: dd.tailleMax * dd.tailleMax }, D.reglagesPourTaille(dd.taille), o.r || {}) });
+  };
+  const auBordImg = tr => tr.points.every(p => p.x <= 8 || p.y <= 8 || p.x >= 392 || p.y >= 292);
+  for (const [nom, o] of [["", {}], [" sur petits blocs (128 px, marge 64)", { r: { bloc: 128, marge: 64 } }]]) {
+    const rc = await passeSur(planche(true, false), o);
+    t("cadre de page (liseré de 2 px)" + nom + " : aucun front au bord de l'image, les 2 traits de la galerie " +
+      "entiers, 1 pilier", rc.traits.length === 2 && murs(rc) && rc.masses.length === 1 &&
+      !rc.traits.some(auBordImg), bilanMx(rc));
+  }
+  r = await passeSur(planche(true, false), { frontSeul: true });
+  t("cadre de page, exemple de front seul : aucun front au bord de l'image (galerie et cerne du pilier gardés)",
+    !r.traits.some(auBordImg) && murs(r) && r.traits.length === 3, bilanMx(r));
+  r = await passeSur(planche(true, false), { M: sabote([["if (nc >= CERNE_PART * L) return;", ""]]) });
+  t("contre-épreuve : sans la règle du cadre, le liseré sort en front au bord de l'image",
+    r.traits.some(auBordImg), bilanMx(r));
+  const dansPointilles = b => proche(b, [63, 203, 109, 235], 2);
+  r = await passeSur(planche(false, true), {});
+  t("pilier cerné de pointillés (passe mixte) : sort en pilier, son anneau n'est pas un front, la ligne de points " +
+    "ouverte ne donne rien", r.masses.length === 2 && r.masses.some(m => dansPointilles(boiteDe(m))) &&
+    r.traits.length === 2 && murs(r), bilanMx(r));
+  r = await passeSur(planche(false, true), { frontSeul: true });
+  const anneauPt = r.traits.filter(tr => proche(bornes(tr), [61.5, 201.5, 110.5, 236.5], 2));
+  t("pilier cerné de pointillés, exemple de front seul : un front fermé autour du pilier, rien sur la ligne ouverte",
+    anneauPt.length === 1 && Math.hypot(anneauPt[0].points[0].x - anneauPt[0].points.at(-1).x,
+      anneauPt[0].points[0].y - anneauPt[0].points.at(-1).y) < 0.01 &&
+    !r.traits.some(tr => bornes(tr)[1] >= 265) && !r.traits.some(tr => bornes(tr)[0] >= 245), bilanMx(r));
+  r = await passeSur(planche(false, true), { M: sabote([["_comblerTrous(m, W, H, trouMax, true)",
+    "_comblerTrous(m, W, H, trouMax, false)"]]) });
+  t("contre-épreuve : pointillés non reliés côté masses, le pilier cerné de pointillés ne sort pas (" +
+    r.masses.length + " pilier)", !r.masses.some(m => dansPointilles(boiteDe(m))), bilanMx(r));
+  r = await passeSur(planche(false, true), { frontSeul: true,
+    M: sabote([["_tracerSegments(T, W, H, _anneaux(_pointsDuMasque(T, W, H)), 1);", ""]]) });
+  t("contre-épreuve : pointillés non reliés côté traits, aucun front autour du pilier",
+    !r.traits.some(tr => proche(bornes(tr), [61.5, 201.5, 110.5, 236.5], 2)), bilanMx(r));
 
   // Pilier blanc touché au centre, fenêtre au fond lu GRIS (plan au trait serré) : le seuil tiré de l'écart au fond
   // tombait sous le bruit et la composante n'était qu'un lambeau du pilier.

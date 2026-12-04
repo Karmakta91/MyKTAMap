@@ -8,6 +8,14 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.35.1 (menu Tracker en vue 3D, correctifs du sol qui débouche)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Le menu Tracker ouvert depuis la vue 3D, « Ma position » qui y ramène la vue, la remontée au bord d'un trou et le passage par un escalier ou un puits posé dans un débouché travaillent sur l'appareil, avec les données déjà chargées.
+
+### v2.35.0 (survoler l'itinéraire, sol abaissé qui débouche, vue 3D plus pratique)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Le survol de l'itinéraire, le sol abaissé qui débouche, la photo du point le plus proche et la recherche en vue 3D travaillent sur l'appareil, avec les données déjà chargées. « Capturer la vue » enregistre une image sur l'appareil ; sur iPhone et iPad, elle passe par la feuille de partage du système, et rien ne part sans un choix de l'utilisateur.
+
 ### v2.34.0 (additionner des structures, panneaux d'outils au téléphone)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Additionner des structures et les fondus des panneaux d'outils travaillent sur l'appareil, sans réseau. Les hachures des zones inaccessibles en Vue carte et sur la carte de l'accueil sont dessinées par l'app : aucune tuile ni aucun fichier en plus. Les données structurées de la page, lues par les moteurs de recherche, ne décrivent plus d'offre à 0 € (sans effet sur le réseau).

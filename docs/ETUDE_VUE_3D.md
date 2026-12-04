@@ -58,6 +58,62 @@ Choix faits à la livraison du lot de cohérence, à valider : 🧭 pour le suiv
 sens dans l'app), ⛏️ pour la hauteur (↕ dit « passages entre niveaux » dans la légende ; ⛏️ = Volume exploité,
 dont c'est le même chiffre).
 
+## Décisions de KARMA (QCM du 02/12/2026) : survol de l'itinéraire
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Lancement | Un bouton « Survoler » dans la vue 3D, visible seulement quand un itinéraire est calculé ; rien ailleurs |
+| 2 | Caméra | À hauteur d'homme, regard dans le sens de la marche, le long du ruban ; elle suit la montée et la descente d'un changement de niveau |
+| 3 | Contrôles | Vitesse ×1 / ×2 / ×4 (puis ×8, ligne 5), pause, reprise ; toucher l'écran ou une touche de déplacement arrête le survol et rend la main |
+| 4 | Étapes | Aux virages du guidage, changements de niveau et POI de danger : ralentir et afficher la consigne, avec les textes et le calcul du guidage |
+
+| 5 | Vitesse ×8 (retour du 02/12/2026) | Une quatrième vitesse, 24 m/s, pour les grandes distances ; le ralenti aux étapes reste lisible (3 m/s au plus, plus de 2 s par consigne) |
+| 6 | Équipe (retour du 02/12/2026) | La place survolée n'est pas publiée (on n'est pas là où est la caméra) ; la publication normale reprend à l'arrêt |
+| 8 | Emplacement (retour du 02/12/2026) | Le bouton devient une petite icône de la rangée du haut, entre la recherche et les réglages ; jamais montrée pendant un jeu (add-on greffé), survol coupé si le jeu démarre ; les commandes du survol restent en bas à droite |
+| 7 | Urgence, Secours (retour du 02/12/2026) | Coupé par leur état, quel que soit le chemin qui les ouvre, pas bouton par bouton |
+
+Choix de la livraison, validés par KARMA le 02/12/2026 : ×1 = 3 m/s (le double d'une marche rapide ; 1 km en 5 à
+6 min) ; à l'arrêt la main est rendue **là où l'on est** (on s'arrête pour regarder un endroit), et « Survoler »
+reprend de cette place tant qu'elle est sur le trajet, sinon du départ ; texte « Danger sur le trajet » propre au
+survol (le guidage ne connaît pas les dangers) ; le bouton n'existe pas pour un guidage
+d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché. Un POI jonction se franchit derrière le
+fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; une fenêtre ordinaire
+par-dessus la vue met le survol en pause. Détail : `tracking.md` § Vue 3D › Survol de l'itinéraire.
+
+### Survol en vue d'édition (QCM du 03/12/2026)
+
+Constat : en ✏️ Édition, la tuile « Survoler l'itinéraire » du menu Tracker fermait la 3D et lançait le survol de
+la carte.
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Vue | Le survol se regarde d'en haut, en restant en Édition ; la caméra d'édition garde son zoom et son inclinaison (réglables pendant) |
+| 2 | Marqueur | La flèche dorée de la mini-carte, posée au sol, tournée vers la marche, lisible à tout zoom |
+| 3 | Règle | Mêmes commandes, vitesses, ralentis et annonces (`itiSurvol.js`) ; le niveau de la scène suit la flèche et reste celui de l'arrivée |
+| 4 | Toucher | Toucher ou déplacer la vue = pause (on regarde autour) ; « Reprendre » recentre ; pincer ou la molette ne mettent pas en pause |
+| 5 | Lancement | La tuile du menu Tracker, ouverte depuis la 3D (🧭 de la colonne en Édition, icône Tracker de la rangée du haut à hauteur d'yeux), ne ferme pas la vue et lance le survol de la vue ; la vue n'a pas d'icône de survol |
+
+Choix de la livraison : changer de vue (Édition ↔ hauteur d'yeux) arrête le survol ; la place de la 3D ne bouge
+pas (la flèche n'est pas la place) ; marcher arrête, tourner la vue non ; au téléphone, la rangée du haut à 9
+boutons rétrécit pour tenir sur une ligne.
+
+## Décisions de KARMA (02/12/2026) : rechercher sans se déplacer, « Je suis ici » pose la vue
+
+Cohérence avec le guidage : « Y aller » doit partir d'où l'on est, pas du point qu'on vient de chercher.
+
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | Résultat de 🔍 (ou un favori ⭐) | **Plus de téléportation** : place et niveau de la vue gardés ; la caméra pivote vers la cible (cap seulement, même loin ou derrière un mur), puis sa fiche s'ouvre (la même, avec « Y aller » et « 📍 Je suis ici ») |
+| 2 | « Y aller » depuis cette fiche | Départ de la position de la vue 3D (`origineItineraire` : en libre la place de la 3D, en suivi le tracker) |
+| 3 | « 📍 Je suis ici » d'une fiche, partout (recherche ou toucher) | Recale le tracker (comme avant) **et** place la vue 3D au point, niveau compris (derrière le geste d'un passage), à la première place libre près de lui ; inverse la règle « le recalage ne bouge pas la place » |
+
+Choix de la livraison, à valider : en **suivi**, la recherche laisse la vue en suivi et tient le regard vers la cible
+tant que sa fiche est ouverte (la boussole reprend ensuite) ; « Je suis ici » en suivi ne passe plus en libre : la
+vue rejoint le tracker recalé (elle suit le tracker, qui est au point). Objet d'un **autre niveau** : pivot vers sa
+position en plan, signalé par le bandeau du niveau (« Au niveau −1 : la vue reste au niveau 0 ») ; la vue ne change
+pas de niveau. La bulle de point du mode urgence (même bouton « Je suis ici ») pose aussi la vue ; « Ici » de
+« D'où pars-tu ? », Secours, picker et liaisons ne la déplacent pas. Détail : `tracking.md` § Vue 3D.
+
 ## Décisions de KARMA (QCM du 02/11/2026) : mode mixte, dangers, favoris, équipe
 
 KARMA a montré un relevé réel où une galerie débouche sur une chambre à piliers bordée de fronts de taille : le mode
@@ -271,7 +327,8 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   aperçu marqué en libre) ; chevrons dorés au sol vers la prochaine consigne.
 - **Fiche d'un POI** : toucher son panneau ouvre sa fiche de la carte (Je suis ici, Y aller, Itinéraire, favori,
   photos, liaisons ; ▼ Descendre / ▲ Monter pour un POI jonction) ; « Y aller » part de la position 3D en libre, du tracker en suivi ; tracker arrêté, « D'où
-  pars-tu ? » propose d'abord « Ici ».
+  pars-tu ? » propose d'abord « Ici ». « 📍 Je suis ici » recale le tracker et pose la vue devant le point (libre).
+- **🔍 Rechercher** : la vue se tourne vers le résultat et ouvre sa fiche, sans se déplacer.
 - **Outils de mesure** : `etat()` (tuiles, triangles, appels, contexte vivant, bandeau, chevrons, fiche…),
   `mesurer({ images })`, `placer(x, y, cap)`, `origineItineraire()`.
 
@@ -389,7 +446,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   couleur ni profondeur : sol et plafond ne se dessinent pas dans la bouche, on voit dans le puits (contexte créé avec
   `stencil: true`). Escalier : 10 marches pleines sur 2,5 m, (hauteur + 0,4 m) en tout ; échelle : échelons de 40 cm
   tous les 0,3 m, deux montants ; aération : barreaux croisés tous les 15 cm, 25 cm au-dessus du plafond ; ciel :
-  sprite clair non éclairé, sans brouillard, au sommet ; cadre doré de 8 cm à 12 cm de la bouche. Rampe : ruban de
+  disque horizontal clair non éclairé, sans brouillard, au sommet (visible au-delà de la portée) ; cadre doré de 8 cm à 12 cm de la bouche. Rampe : ruban de
   1 m, incliné du sol au plafond (vers le haut) ou du sol à −hauteur dans une tranchée ouverte (vers le bas).
   Construits à portée (`_gererVolumes`, règle des tuiles), libérés au loin ; aucune collision. **Aucune paroi de tube
   dans un volume** : l'emprise d'un passage (bouche et cadre, part ouverte d'une galerie inclinée) qui chevauche un tube est une pièce
@@ -519,7 +576,8 @@ Sans plafond, le budget de 33 ms est perdu (médiane 50 ms, 29 s de saccades). *
 suit le rayon construit, pas le recul (appels comptés par objet dans le champ de la caméra : ~2 maillages par tuile,
 les panneaux sont une vingtaine). Médiane à 150 m sous le budget (21 à 27 ms) ; le p95 le frôle ou le dépasse sur un
 poste chargé. 80 m est le repli si un vrai iPhone peine. Tas JS 87 à 111 Mo dans tous les cas (arrondi de Chromium,
-non discriminant). Le plan au sol garde 1 024 px au doigt : à 150 m, 828 m de côté, ~0,8 m par pixel.
+non discriminant). Plan au sol au doigt, à 150 m : texture proche de 1 024 px sur 390 m (~0,4 m par pixel),
+lointaine de 512 px sur 828 m.
 
 ### Tout le plan (case 🛡️ « Limiter la portée » décochée, décision du 06/11/2026)
 
@@ -691,7 +749,7 @@ redessins dus au déplacement de la carte (moveend / zoomend sous la décimation
 | Coût | Aperçu au sol pendant l'objet, une reconstruction à sa fin ; tuiles loin de l'objet reprises |
 | Fermeture au doigt | Choix du lot : rond doré de 0,3 m autour du 1er sommet, en mètres (24 px d'écran fermaient un mur de 0,4 m au 4e coin) ; zoomer agrandit la cible |
 | Rendu galerie | Choix du lot : armer une structure passe en mixte (retenu), avec un toast — on voit ce qu'on dessine, sans réglage caché |
-| Plan au sol | Livré (mémoire mesurée ci-dessous) : 🗺️ de la barre, coupé par défaut, niveau 0 seulement |
+| Plan au sol | Livré (mémoire mesurée ci-dessous) : 🗺️ de la barre, coupé par défaut, à tous les niveaux ; deux textures, proche nette et lointaine grossière |
 | Greffe | `fiches: false` coupe aussi le dessin (`addons.md`) |
 
 ### Mesures du dessin (`KTA_V3D_PERF=dessin KTA_V3D_TEL=1`, plan dense synthétique, Chromium, processeur × 4)
@@ -701,7 +759,21 @@ redessins dus au déplacement de la carte (moveend / zoomend sous la décimation
 | Sommet posé (geste de la carte + aperçu, sans reconstruction) | 3 à 10 ms | 2 à 5 ms |
 | Fermeture d'un pilier → scène refaite (visible) | 0,35 à 0,39 s | 0,41 à 0,53 s |
 | Dont relecture des données (index, empreinte) | ~0,2 s + 0,06 à 0,08 s | ~0,3 s + 0,06 à 0,08 s |
-| Plan au sol (1024 px) | 4 Mo de texture, dessin 4 à 7 ms, tas JS et images par seconde inchangés | idem |
+| Plan au sol (deux textures) | dessin 5 à 8 ms chacune (image directe), tas JS et images par seconde inchangés | idem |
+
+Plan au sol, pixels des textures (RVBA, sans les niveaux de réduction : un tiers de plus) en iPhone émulé (393 × 852
+× 3, processeur × 4, Chromium), recul par défaut (18,4 m) puis au plus près (6 m), contre 4,2 Mo et 10 px/m pour la
+texture unique d'avant, quel que soit le plan :
+
+| Plan | Proche (px · px/m) | Lointaine | Pixels |
+|---|---|---|---|
+| Relevé fictif (6,25 px/m) | 599 · 12,5 puis 301 · 12,5 | 512 px | 2,5 puis 1,4 Mo |
+| V2 fictif à 5 px/m | 479 · 10 puis 256 · 10,7 | 512 px | 2,0 puis 1,3 Mo |
+| V2 fictif à 40 px/m | 1 024 · 21 puis 1 024 · 43 | 512 px | 5,2 Mo (plafond au doigt) |
+
+Au pointeur fin (1 400 × 850) : 4,3 Mo sur les deux premiers plans (16 Mo avant), 18,1 Mo sur le plan dense, à
+80 px/m au plus près (20 avant). Peinture d'une texture sur un plan V2, processeur × 4 : 30 à 250 ms (tuiles lues
+du cache), hors du fil de l'image. Non mesuré : un vrai iPhone, la mémoire réelle de la carte graphique.
 
 La reprise des tuiles (32 sur 32 hors de l'objet) ne gagne que ~45 ms : le reste est la relecture des 13 700 objets
 du plan (collecte, grille des volumes, index, empreinte), pas les tuiles. Non mesuré : un vrai iPhone ; un plan tuilé V2

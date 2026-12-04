@@ -1065,6 +1065,13 @@ function _installFocusNav(container, opts) {
   });
 }
 
+// Survol de l'itinéraire de la vue 3D quand elle est ouverte (KtaVue3D.survol), sinon null : la tuile « Survoler »
+// du menu Tracker agit alors sur la carte.
+function _survolVue3D() {
+  const V = window.KtaVue3D;
+  return V && V.survol && typeof V.niveauVue === "function" && V.niveauVue() !== undefined ? V.survol : null;
+}
+
 function _creerTuileTracker(sub) {
   const tile = document.createElement("button");
   tile.type = "button";
@@ -1084,6 +1091,7 @@ function _creerTuileTracker(sub) {
       tile.classList.toggle("kta-actif", e === "on");
       tile.classList.toggle("kta-pause", e === "pause");
       tile.classList.toggle("kta-inactif", e === "off");
+      if (e === "off") tile.setAttribute("aria-disabled", "true");
     } catch(e) {}
   }
   const ic = document.createElement("span");
@@ -1109,7 +1117,8 @@ function _creerTuileTracker(sub) {
     const aide = sub.dynamicAide();
     if (aide) {
       const a = document.createElement("span");
-      a.className = "kta-tracker-modal-tile-aide";
+      // `aideAlerte` : la ligne dit pourquoi la tuile est grisée → orange (.kta-tx-warn).
+      a.className = "kta-tracker-modal-tile-aide" + (sub.aideAlerte ? " kta-tx-warn" : "");
       a.textContent = aide;
       tile.appendChild(a);
     }
@@ -1294,6 +1303,11 @@ function _ouvrirTrackerModal(groupId) {
                         : (grp.sousActionsConfig || []).slice())
     .filter(function(a) {
       return !a.optionnel || !!(window.APP_CONFIG && window.APP_CONFIG[a.optionnel] === true);
+    })
+    // ⚠️ `visible()` : tuile montrée seulement quand elle a un sens (relu à chaque ouverture).
+    .filter(function(a) {
+      if (typeof a.visible !== "function") return true;
+      try { return !!a.visible(); } catch(e) { return false; }
     });
 
   const overlay = document.createElement("div");
@@ -2513,6 +2527,38 @@ function initInterface() {
         }
       },
       {
+        // Survol de l'itinéraire. Sur la carte : itiSurvolCarte.js (plan sans échelle : tuile grisée, la raison sous
+        // son nom et au toucher). ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas
+        // (pas de `carte: true`) et lance le survol DE LA VUE (KtaVue3D.survol : vu d'en haut en Édition, à hauteur
+        // d'yeux sinon). Grisée sans itinéraire (raison dessous et au toucher), cachée en urgence ; en cours, elle
+        // l'arrête. À hauteur d'yeux, c'est le seul lancement du survol de la vue.
+        // ⚠️ contrat (décision produit) : jamais le clap, qui est l'icône du Replay dans ce même menu.
+        icone: window.ktaIcone("telescope"),
+        titre: window.I18n.t("ui.subaction.survol"),
+        section: "outils",
+        visible: function() {
+          const V = _survolVue3D(), S = window.ItiSurvolCarte;
+          return V ? V.proposee() : !!S && (S.actif() || S.proposee());
+        },
+        etat: function() {
+          const V = _survolVue3D(), S = window.ItiSurvolCarte;
+          if (V) return V.actif() ? "on" : V.raison() ? "off" : "";
+          return S.actif() ? "on" : S.raison() ? "off" : "";
+        },
+        aideAlerte: true,
+        dynamicAide: function() {
+          const S = _survolVue3D() || window.ItiSurvolCarte, r = S.actif() ? null : S.raison();
+          return r ? window.I18n.t(r) : "";
+        },
+        onClick: function() {
+          const V = _survolVue3D(), S = V || window.ItiSurvolCarte;
+          if (!S || S.arreter()) return;
+          // Carte : lancer() refuse et dit pourquoi ; vue 3D : la raison est dite ici.
+          const r = V ? V.raison() : null;
+          if (r) window.OOMGuard.showToast(window.I18n.t(r), "warn"); else S.lancer();
+        }
+      },
+      {
         icone: window.ktaIcone("map-pin-check"),
         titre: window.I18n.t("ui.subaction.recalage"),
         carte: true,
@@ -2550,9 +2596,14 @@ _setGroupeModeActif("tracker", isTracking, null);
       {
         icone: window.ktaIcone("locate-fixed"),
         titre: window.I18n.t("ui.subaction.maPosition"),
-        carte: true,
         section: "suivi",
-        onClick: function() { _centrerSurMaPosition(); }
+        // ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas (pas de `carte: true`) :
+        // la vue revient à la position du tracker, dans sa vue et son mode (KtaVue3D.allerSurTracker).
+        onClick: function() {
+          const V = window.KtaVue3D, ouverte = !!V && typeof V.niveauVue === "function" && V.niveauVue() !== undefined;
+          if (!ouverte) _centrerSurMaPosition();
+          else if (!V.allerSurTracker()) window.ktaAlerte(window.I18n.t("tracker.maPosition.indispo"));
+        }
       },
       // Suspendre le verrou sur tracé sans passer par les Réglages (ex. sortie de galerie hors plan).
       {

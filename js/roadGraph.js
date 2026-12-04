@@ -61,8 +61,11 @@
     let puits = "";
     if (window.KtaPoiJonction && typeof window.KtaPoiJonction.pointsJonction === "function") {
       window.KtaPoiJonction.pointsJonction().forEach(function(p) {
-        puits += p.x + "," + p.y + "," + (p.tags && p.tags[0]) + "," + JSON.stringify(p.niveaux) + "," +
-                 JSON.stringify(p.accroches) + ";";
+        // Niveaux et raccords EFFECTIFS : ceux d'un POI qui raccorde un débouché viennent de la zone, pas du POI.
+        const J = window.KtaPoiJonction;
+        puits += p.x + "," + p.y + "," + (p.tags && p.tags[0]) + "," + JSON.stringify(J.niveaux(p)) + "," +
+                 JSON.stringify(typeof J.accrochesItineraire === "function" ? J.accrochesItineraire(p)
+                   : p.accroches) + ";";
       });
     }
     let hPuits = 0;

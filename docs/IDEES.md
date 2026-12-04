@@ -52,6 +52,13 @@
 - **Add-on « Exporter en 3D (.glb) »** — la scène de la vue 3D enregistrée en `.glb` (three.js `GLTFExporter`), par
   la prise `KtaVue3D.greffer`, pour l'ouvrir dans un moteur de jeu ou un logiciel 3D. Un outil hors dépôt le fait
   déjà, piloté par navigateur (12/11/2026). Déclencheur : une demande d'utilisateur, ou un besoin récurrent du portage.
+- **Vue 3D : mode économie automatique** — plafond à 30 images/s pendant le suivi, en plus de la densité adaptative
+  (lot de réglages 3D du 02/12). Déclencheur : la mesure sur vrai téléphone montre une décharge gênante.
+- **Vue 3D : distance et dénivelé vers le POI visé** — affichés au centre de l'écran (formatDistance). Déclencheur :
+  une demande d'utilisateur, ou le survol de l'itinéraire livré.
+- **Vue 3D : coupe verticale entre niveaux** — profil le long d'un tracé jonction. Pas pertinent tant que la hauteur
+  ne tient qu'à peu de réglages (KARMA, 02/12/2026). Déclencheur : un modèle de hauteur plus riche (altitude par
+  objet ou par sommet).
 
 ## Outillage
 

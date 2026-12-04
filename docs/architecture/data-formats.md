@@ -96,6 +96,9 @@
 (raccords validés, un par galerie où le passage débouche). Absents = le seul `level`. Gardés par la session, le
 Générateur (calques), le Tableur (`niveaux` éditable, `accroches` en lecture), l'export anonymisé ; KMZ / GPX /
 GeoJSON : `niveaux` seulement (les raccords sont des pixels du plan). Voir `multilevel-pathfinding.md` §26.11.
+Sans ces champs, un `jes` / `jpe` / `jps` posé dans le contour d'un sol abaissé qui débouche relie d'office les deux
+niveaux de ce débouché (règle lue, rien n'est écrit dans le point : `multilevel-pathfinding.md` § Sol abaissé qui
+débouche).
 
 → **Point précis** (`js/poiPrecis.js`, tout POI sauf un passage entre niveaux) : `"precis": { "x": 4851, "y": 2004 }`
 = le vrai lieu (le mur d'une plaque…), en px du plan, au niveau du POI ; `x`, `y` du POI restent la place de
@@ -154,6 +157,22 @@ lat] }` en WGS84 quelle que soit la projection ; relue par l'import SIG, `sigImp
 sommet inséré avant : l'indice avance ; sommet né sur le bord de la rampe : elle garde la première moitié ; sommet
 supprimé à un bout de son bord : le segment disparaît, la rampe aussi. La fin, en coordonnées du plan, ne bouge pas
 (voulu).
+→ **Sol abaissé qui débouche** : `"debouche": true` sur une zone `masse-sol` de part **négative** = un trou dans le
+plancher, qui perce jusqu'au sol du niveau du dessous là où ce niveau a quelque chose de relevé (`masseSol.js >
+releveDessous` ; sinon puits borgne à la part réglée). Champ facultatif : absent = sol
+abaissé ordinaire, aucun plan existant ne change ; jamais `false` (décoché = champ retiré). Lecture **unique** :
+`masseSol.js > debouche(zone)` (aussi `window.ktaDeboucheZone`) → `{ niveau, dessous, profondeur }`, ou `null` quand
+le champ n'a pas d'effet : part positive, plan à un niveau, zone sur plusieurs niveaux, aucun niveau du plan sous le
+sien, dénivelé nul. `dessous` = le plus grand niveau de `availableLevels` sous celui de la zone ; `profondeur` = le
+dénivelé des deux sols (`galerieEmprise.js > denivele`), qui remplace la part × hauteur partout où la masse est lue
+(`masseCarte`, vue 3D). Écrit par la fiche (`KtaConvertir.changerDebouche`, une entrée ⏪, uid touché ; la part
+négative choisie sans avoir été appliquée est écrite dans le même geste) ; retiré quand
+la part passe en positif (fiche, Tableur) ou que la zone change de type. Pas une colonne du Tableur. Gardé par la
+session, les calques (`_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:debouche` = 1), GeoJSON (propriété
+`debouche`), import SIG (colonne `debouche` : vrai, 1, oui ; part négative seulement). L'itinéraire ne lit pas ce
+champ : il passe par un **tracé jonction** ordinaire entre les deux niveaux qui touche le contour (`masseSol.js >
+raccordDebouche`), créé par l'utilisateur ou proposé par la fiche (`KtaConvertir.creerRaccordDebouche`). Garde-fou :
+`check-masse-sol.js` § 5 ter.
 → **Pilier à bras** : structure `"type": "pilier-bras"`, polygone fermé ordinaire (`points`, `level`, `uid`), sans
 champ propre. Posé d'un clic en carré de 1 m (4 sommets arrondis au centième de px, `structures.js >
 ktaCarrePilierBras`), ses sommets se retouchent ensuite comme ceux de tout pilier. Comme un pilier : retranché du
@@ -319,6 +338,18 @@ un champ : il se calcule (`sol(n + 1) − sol(n) − hauteur(n)`, ici −1,5 m a
 
 Prefs par plan (`myktamap_plan_prefs_<id>`), qui priment : `niveauxProfondeur` (table entière), `niveauxHauteur`
 (niveau par niveau) ; `hauteurGalerieM` (une hauteur pour tout le plan) n'est plus écrite mais encore relue.
+
+### `plan.niveauxPlancher` — plan-config.json
+
+```json
+"plan": { "niveauxPlancher": { "0": 3.5 } }
+```
+
+Épaisseur de roche sous le sol d'un niveau, en mètres (> 0 ; autre valeur ignorée). Clé absente = 2 m ; le Générateur
+n'écrit que les niveaux qui diffèrent de 2 m. ⚠️ Elle ne sert que là où les sols ne disent rien (sol de ce niveau ou de
+celui du dessous non renseigné) : avec deux sols, l'épaisseur est l'écart du niveau du dessous, jamais ce champ.
+Lecture : `getNiveauVertical(n).plancherM` (pref `niveauxPlancher` du plan → plan-config → 2 m), consommée par
+`galerieEmprise.js > denivele` seulement.
 
 ### `plan.vue3dRendu` — plan-config.json
 

@@ -320,6 +320,7 @@
     if (!objs.every(function (o) { return o._srcCalque === objs[0]._srcCalque; })) {
       delete neuf._srcCalque;
       delete neuf._srcCalqueDepuis;
+      delete neuf._srcCalqueMaj;
       delete neuf._srcCalqueAjout;
     } else if (!objs.every(function (o) { return o._srcCalqueAjout === objs[0]._srcCalqueAjout; })) {
       delete neuf._srcCalqueAjout;   // copies et ajouts mêlés : traité en copie
@@ -447,6 +448,7 @@
       delete neuf.comble;
       delete neuf.nature;
       delete neuf.rampes;
+      delete neuf.debouche;
     }
     if (familleCible === "zones" && typeCible === "pente" && niv && Number.isInteger(niv.de) &&
         Number.isInteger(niv.vers) && niv.de !== niv.vers) {
@@ -688,6 +690,8 @@
     cible.comble = v;
     // Sol abaissé : la sorte n'a pas de sens (styleResolver.js > ktaMasseNonExploitee).
     if (v < 0) delete cible.nature;
+    // Part positive : « Débouche en dessous » n'a pas de sens (masseSol.js > debouche).
+    if (v > 0) delete cible.debouche;
     if (window.KtaUid) window.KtaUid.touch(cible);
     ecrire(liste);
     if (window.HistoryManager && avant && window.HistoryManager.record) {
@@ -743,6 +747,63 @@
     }
     if (window.SessionPersist && window.SessionPersist.save) window.SessionPersist.save();
     return true;
+  }
+
+  // ── Sol abaissé qui débouche sur le niveau du dessous (fiche : case « Débouche en dessous ») ──────────
+  // ⚠️ contrat : `debouche: true` écrit seulement pour une part < 0 ; décoché, le champ est RETIRÉ (aucun plan existant
+  // ne change). Lecture : masseSol.js > debouche, jamais le champ en direct. Même objet muté (uid, touch), une
+  // entrée ⏪. `part` (facultatif, case cochée seulement) : part négative choisie dans la fiche sans avoir été
+  // appliquée ; elle est écrite dans le même geste (même entrée ⏪), comme changerComble l'aurait fait.
+  function changerDebouche(obj, oui, part) {
+    // 🔒 lecture seule
+    if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
+    if (!obj || obj.type !== "masse-sol") return false;
+    const ecrire = _ecrivain("zones");
+    if (typeof ecrire !== "function") return false;
+    const liste = _lire("zones").slice();
+    const idx = _indexDe(liste, obj);
+    if (idx < 0) return _introuvable("zones");
+    const cible = liste[idx];
+    const actuelle = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(cible) : 0.5;
+    const v = Number(part), poser = !!oui && part !== undefined && part !== null && _combleValide(v) && v < 0 &&
+      v !== actuelle;
+    if (cible.type !== "masse-sol" || (oui && !((poser ? v : actuelle) < 0))) return false;
+    if ((cible.debouche === true) === !!oui && !poser) return false;   // rien à annuler
+    const avant = (window.HistoryManager && window.HistoryManager.captureState)
+      ? window.HistoryManager.captureState("zones") : null;
+    if (poser) { cible.comble = v; delete cible.nature; }
+    if (oui) cible.debouche = true; else delete cible.debouche;
+    if (window.KtaUid) window.KtaUid.touch(cible);
+    ecrire(liste);
+    if (window.RoadGraph && typeof window.RoadGraph.invalidate === "function") window.RoadGraph.invalidate();
+    if (window.HistoryManager && avant && window.HistoryManager.record) {
+      window.HistoryManager.record(_t(oui ? "masseSol.debouche.histoireOui" : "masseSol.debouche.histoireNon"),
+        avant, "zones");
+    }
+    if (window.SessionPersist && window.SessionPersist.save) window.SessionPersist.save();
+    return true;
+  }
+
+  // Raccord VALIDÉ d'un débouché : le tracé jonction proposé (masseSol.js > proposerRaccord) entre en session.
+  // 🩸 `fromLevel` est le niveau du PREMIER point (pathfinder.js > buildNetworkGraph) : `points` part du niveau `de`.
+  // Une entrée ⏪ (catégorie roads). → le tracé créé, ou null.
+  function creerRaccordDebouche(points, de, vers) {
+    if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return null;
+    const ecrire = _ecrivain("roads");
+    if (typeof ecrire !== "function" || !Array.isArray(points) || points.length < 2 || !Number.isInteger(de) ||
+        !Number.isInteger(vers) || de === vers) return null;
+    const avant = (window.HistoryManager && window.HistoryManager.captureState)
+      ? window.HistoryManager.captureState("roads") : null;
+    const trace = { type: "jonction", fromLevel: de, toLevel: vers,
+      points: points.map(function (p) { return { x: p.x, y: p.y }; }) };
+    if (window.KtaUid) { window.KtaUid.ensure(trace, "rd"); window.KtaUid.touch(trace); }
+    ecrire(_lire("roads").concat([trace]));
+    if (window.RoadGraph && typeof window.RoadGraph.invalidate === "function") window.RoadGraph.invalidate();
+    if (window.HistoryManager && avant && window.HistoryManager.record) {
+      window.HistoryManager.record(_t("masseSol.debouche.histoireRaccord"), avant, "roads");
+    }
+    if (window.SessionPersist && window.SessionPersist.save) window.SessionPersist.save();
+    return trace;
   }
 
   // ── Rampes d'une masse au sol (fiche : « Placer une pente », ✕ d'une pente) ──────────
@@ -1078,7 +1139,8 @@
         op.niveau = l.level;
       }
       Object.keys(l).forEach(function (k) {
-        if (PAS_COLONNE[k] || k === "nature" || k.charAt(0) === "_" || l[k] === undefined || !touche(k) ||
+        if (PAS_COLONNE[k] || k === "nature" || k === "debouche" || k.charAt(0) === "_" || l[k] === undefined ||
+          !touche(k) ||
           meme(l[k], obj[k])) return;
         (op.champs = op.champs || {})[k] = l[k];
       });
@@ -1125,6 +1187,9 @@
       // Part passée en négatif au Tableur : la sorte n'a plus de sens (styleResolver.js > ktaMasseNonExploitee).
       if (obj.type === "masse-sol" && obj.nature !== undefined && typeof window.ktaCombleZone === "function" &&
           !(window.ktaCombleZone(obj) > 0)) delete obj.nature;
+      // Part passée en positif au Tableur : « Débouche en dessous » n'a plus de sens (masseSol.js > debouche).
+      if (obj.debouche !== undefined && (obj.type !== "masse-sol" || (typeof window.ktaCombleZone === "function" &&
+          !(window.ktaCombleZone(obj) < 0)))) delete obj.debouche;
       return obj;
     }).concat(session.filter(horsJeu));
     ecrire(liste);
@@ -1381,6 +1446,8 @@
     changerNiveauxZone: changerNiveauxZone,   // fiche d'une zone (niveaux en plus de `level`)
     changerComble: changerComble,   // fiche d'une masse au sol (part comblée)
     changerNature: changerNature,   // fiche d'une masse au sol (remblai / masse non exploitée)
+    changerDebouche: changerDebouche,   // fiche d'un sol abaissé : case « Débouche en dessous »
+    creerRaccordDebouche: creerRaccordDebouche,   // raccord proposé d'un débouché, validé par l'utilisateur
     poserNature:   poserNature,     // règle de la sorte sur un objet donné (Tableur : la copie éditée)
     ajouterRampe:  ajouterRampe,    // fiche d'une masse au sol : « Placer une pente » (bord bas)
     retirerRampe:  retirerRampe,    // fiche d'une masse au sol : ✕ d'une pente

@@ -110,8 +110,10 @@
   // au centre d'un pilier étroit laisse de chaque côté une bande plus fine que l'ouverture, qui l'effacerait et
   // couperait le pilier en deux. Par SEGMENTS de ligne et union-find (le fond blanc fait peu de segments) : un
   // remplissage pixel par pixel de tout le fond doublait le temps de la détection.
+  // `relier` (détection des masses) : les trous en pointillés FERMÉS (_anneaux) sont d'abord reliés en anneau dans m,
+  // jamais comblés ; avec `max` = 0, rien n'est comblé mais les anneaux sont reliés.
   const TROU_COMPACT = 0.35;   // part minimale de sa boîte qu'un trou doit remplir pour être comblé
-  function _comblerTrous(m, W, H, max) {
+  function _comblerTrous(m, W, H, max, relier) {
     const deb = [], fin = [], lig = [], par = [];
     const racine = function (i) { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
     let precD = 0, precF = 0;   // segments de la ligne précédente : [precD, precF[
@@ -136,22 +138,143 @@
     const n = deb.length, aire = new Float64Array(n), bord = new Uint8Array(n);
     const x0 = new Int32Array(n).fill(W), x1 = new Int32Array(n);
     const y0 = new Int32Array(n).fill(H), y1 = new Int32Array(n);
+    const sx = new Float64Array(n), sy = new Float64Array(n);
     for (let i = 0; i < n; i++) {
-      const r = racine(i);
-      aire[r] += fin[i] - deb[i];
+      const r = racine(i), l = fin[i] - deb[i];
+      aire[r] += l;
+      sx[r] += (deb[i] + fin[i] - 1) * l / 2;
+      sy[r] += lig[i] * l;
       if (lig[i] === 0 || lig[i] === H - 1 || deb[i] === 0 || fin[i] === W) bord[r] = 1;
       if (deb[i] < x0[r]) x0[r] = deb[i]; if (fin[i] > x1[r]) x1[r] = fin[i];
       if (lig[i] < y0[r]) y0[r] = lig[i]; if (lig[i] + 1 > y1[r]) y1[r] = lig[i] + 1;
     }
+    const pts = [], ptDe = new Map();
+    for (let r = 0; r < n; r++) {
+      if (par[r] !== r || bord[r] || aire[r] > PT_COTE * PT_COTE) continue;
+      const pt = _point(x1[r] - x0[r], y1[r] - y0[r], aire[r], sx[r] / aire[r], sy[r] / aire[r]);
+      if (pt) { ptDe.set(r, pts.length); pts.push(pt); }
+    }
+    const segs = relier ? _anneaux(pts) : [];
+    if (segs.length) _tracerSegments(m, W, H, segs, 0);
     for (let i = 0; i < n; i++) {
       const r = racine(i);
       if (bord[r] || aire[r] > max) continue;
+      if (segs.length && ptDe.has(r) && pts[ptDe.get(r)].anneau) continue;   // point d'un anneau relié
       // 🩸 Seulement un trou COMPACT (pastille, numéro : plus du tiers de sa boîte) : le trait fin qui cerne un pilier
       //   de la couleur du fond est aussi un « trou » fermé, en anneau ; le combler soudait le pilier au fond.
       if (aire[r] < TROU_COMPACT * (x1[r] - x0[r]) * (y1[r] - y0[r])) continue;
       const L = lig[i] * W;
       for (let x = deb[i]; x < fin[i]; x++) m[L + x] = 1;
     }
+  }
+
+  // ── Pointillés : un contour dessiné en points (carrés ou ronds pleins, réguliers) relié en trait ──
+  // ⚠️ contrat (décision produit) : seuls les anneaux FERMÉS de points sont reliés (pilier cerné de pointillés) ; une
+  //   ligne de points ouverte (limite, galerie en projection, texte) ne devient ni front ni coupure de masse. Un point
+  //   = composante pleine (≥ moitié de sa boîte), presque carrée (côté ≤ 2 × l'autre), d'au plus PT_COTE px de côté.
+  //   Ses voisins : les 2 plus proches, à moins de 3 × son côté + 2 px et de 2 × le plus proche. Un point qui a plus
+  //   de 2 points autour de son 2e voisin (× 1,15 : grille, trame) n'est relié à rien. Lien = voisins mutuels de
+  //   tailles comparables ; anneau = composante du graphe des liens où chaque point a 2 liens, ≥ PT_MIN points, liens
+  //   réguliers (le plus long ≤ 2,5 × le plus court).
+  // 🩸 Sans lien, chaque point est un « trou » compact d'une masse claire (comblé par _comblerTrous, le pilier se
+  //   fond au fond) et un bout de trait trop court pour un front (bruit) : le pilier ne sortait ni en pilier ni en
+  //   front. Côté masses, les points sont les trous de _comblerTrous (sans parcours de plus) ; côté traits, les
+  //   composantes du masque du trait (_pointsDuMasque).
+  const PT_COTE = 10, PT_MIN = 6;
+  // Composante de boîte bw × bh, n pixels, centre (cx, cy) → point candidat, ou null.
+  function _point(bw, bh, n, cx, cy) {
+    const cote = Math.max(bw, bh);
+    if (cote > PT_COTE || 2 * n < bw * bh || cote > 2 * Math.min(bw, bh)) return null;
+    return { x: cx, y: cy, cote: cote, ep: Math.min(bw, bh), v: [], liens: [] };
+  }
+  function _pointsDuMasque(T, W, H) {
+    const N = W * H, vu = new Uint8Array(N), pile = [], pts = [];
+    for (let p = 0; p < N; p++) {
+      if (!T[p] || vu[p]) continue;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1, sx = 0, sy = 0, n = 0;
+      pile.length = 0;
+      pile.push(p); vu[p] = 1;
+      while (pile.length) {
+        const q = pile.pop(), qx = q % W, qy = (q - qx) / W;
+        n++; sx += qx; sy += qy;
+        if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const vx = qx + dx, vy = qy + dy, v = vy * W + vx;
+          if (vx >= 0 && vy >= 0 && vx < W && vy < H && T[v] && !vu[v]) { vu[v] = 1; pile.push(v); }
+        }
+      }
+      const pt = _point(x1 - x0 + 1, y1 - y0 + 1, n, sx / n, sy / n);
+      if (pt) pts.push(pt);
+    }
+    return pts;
+  }
+  // Points candidats → segments [ax, ay, bx, by, ep] des anneaux ; chaque point d'un anneau reçoit `anneau = true`.
+  function _anneaux(pts) {
+    if (pts.length < PT_MIN) return [];
+    const portee = 3 * PT_COTE + 2, grille = new Map(), cle = function (cx, cy) { return cx + "," + cy; };
+    pts.forEach(function (a, k) {
+      const c = cle(Math.floor(a.x / portee), Math.floor(a.y / portee));
+      if (!grille.has(c)) grille.set(c, []);
+      grille.get(c).push(k);
+    });
+    pts.forEach(function (a, k) {
+      const proches = [], gx = Math.floor(a.x / portee), gy = Math.floor(a.y / portee);
+      for (let cy = gy - 1; cy <= gy + 1; cy++) for (let cx = gx - 1; cx <= gx + 1; cx++) {
+        (grille.get(cle(cx, cy)) || []).forEach(function (j) {
+          const d = Math.hypot(pts[j].x - a.x, pts[j].y - a.y);
+          if (j !== k && d <= 3 * a.cote + 2) proches.push({ j: j, d: d });
+        });
+      }
+      if (proches.length < 2) return;
+      proches.sort(function (u, w) { return u.d - w.d; });
+      const d2 = proches[1].d;
+      if (d2 > 2 * proches[0].d || (proches.length > 2 && proches[2].d <= 1.15 * d2)) return;   // trop loin, grille
+      a.v = [proches[0].j, proches[1].j];
+    });
+    pts.forEach(function (a, k) {
+      a.v.forEach(function (j) {
+        const b = pts[j];
+        if (j > k && b.v.indexOf(k) >= 0 && Math.max(a.cote, b.cote) <= 2 * Math.min(a.cote, b.cote)) {
+          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          a.liens.push({ j: j, d: d });
+          b.liens.push({ j: k, d: d });
+        }
+      });
+    });
+    const segs = [], vuP = new Uint8Array(pts.length);
+    for (let k = 0; k < pts.length; k++) {
+      if (vuP[k] || pts[k].liens.length !== 2) continue;
+      const comp = [k];
+      vuP[k] = 1;
+      let ferme = true, dmin = Infinity, dmax = 0;
+      for (let h = 0; h < comp.length; h++) {
+        pts[comp[h]].liens.forEach(function (l) {
+          if (pts[l.j].liens.length !== 2) ferme = false;
+          dmin = Math.min(dmin, l.d); dmax = Math.max(dmax, l.d);
+          if (!vuP[l.j]) { vuP[l.j] = 1; comp.push(l.j); }
+        });
+      }
+      if (!ferme || comp.length < PT_MIN || dmax > 2.5 * dmin) continue;
+      comp.forEach(function (i) {
+        pts[i].anneau = true;
+        pts[i].liens.forEach(function (l) {
+          if (l.j > i) segs.push([pts[i].x, pts[i].y, pts[l.j].x, pts[l.j].y, Math.min(pts[i].ep, pts[l.j].ep)]);
+        });
+      });
+    }
+    return segs;
+  }
+  // Segments [ax, ay, bx, by, ep] (centres de pixels) tracés dans m à la valeur `val`, carré de côté ep.
+  function _tracerSegments(m, W, H, segs, val) {
+    segs.forEach(function (s) {
+      const n = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) * 2) + 1, r0 = Math.floor((s[4] - 1) / 2);
+      for (let k = 0; k <= n; k++) {
+        const cx = Math.round(s[0] + (s[2] - s[0]) * k / n), cy = Math.round(s[1] + (s[3] - s[1]) * k / n);
+        for (let y = cy - r0; y < cy - r0 + s[4]; y++) for (let x = cx - r0; x < cx - r0 + s[4]; x++) {
+          if (x >= 0 && y >= 0 && x < W && y < H) m[y * W + x] = val;
+        }
+      }
+    });
   }
 
   // Douglas-Peucker itératif sur une suite ouverte de points [x, y].
@@ -408,7 +531,7 @@
       e * e));
     for (let c = 1; c <= clMasses.length; c++) {
       for (let i = 0; i < N; i++) m[i] = cls[i] === c ? 1 : 0;
-      if (trouMax > 0) _comblerTrous(m, W, H, trouMax);
+      _comblerTrous(m, W, H, trouMax, true);   // relie aussi les pointillés fermés (pilier cerné de pointillés)
       _passe(m, tmp, W, H, R, true);
       _passe(tmp, m, W, H, R, false);
       if (o.reglages.bandes !== false) _retirerBandes(m, W, H);
@@ -483,6 +606,13 @@
   //   Un tronçon s'arrête où l'épaisseur s'écarte de plus de BANDE_RUPTURE de sa moyenne courante (entrée dans un
   //   pilier) ; on n'efface jamais au-delà, le pilier n'est pas entamé.
   const BANDE_ECART = 0.2, BANDE_LONGUEUR = 4, BANDE_RUPTURE = 0.3, BANDE_LIBRE = 20, BANDE_COU = 0.4;
+  const BANDE_SENS = Math.SQRT1_2;   // cos 45°
+  // Le pixel j est-il, vu du pixel i (cadre de largeur W), dans la direction (ux, uy) à BANDE_SENS près ?
+  function _dansLeSens(i, j, W, ux, uy) {
+    const vx = (j % W) - (i % W), vy = Math.floor(j / W) - Math.floor(i / W);
+    const n = Math.hypot(vx, vy) * Math.hypot(ux, uy);
+    return n > 0 && (vx * ux + vy * uy) >= BANDE_SENS * n;
+  }
   function _distance(m, W, H) {   // chanfrein 3-4 (unités : 3 par pixel), 0 hors masse
     const d = new Int32Array(W * H);
     for (let i = 0; i < W * H; i++) d[i] = m[i] ? 1e6 : 0;
@@ -522,7 +652,8 @@
         if (qy < H - 1 && m[q + W] && !vu[q + W]) { vu[q + W] = 1; px.push(q + W); }
       }
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1, L = Math.max(bw, bh), aire = px.length;
-      if (!(L > 3 * (aire / L) || aire < 0.5 * bw * bh)) continue;   // pilier compact : rien à chercher
+      // pilier compact et sans étranglement : rien à chercher
+      if (!(L > 3 * (aire / L) || aire < 0.5 * bw * bh) && !_etranglee(px, W, x0, y0, bw, bh)) continue;
       // cadre de la composante, 1 px de marge
       const cw = bw + 2, chh = bh + 2, c = new Uint8Array(cw * chh);
       px.forEach(function (q) { const qx = q % W, qy = (q - qx) / W; c[(qy - y0 + 1) * cw + (qx - x0 + 1)] = 1; });
@@ -530,6 +661,28 @@
       px.forEach(function (q) { const qx = q % W, qy = (q - qx) / W; m[q] = c[(qy - y0 + 1) * cw + (qx - x0 + 1)]; });
     }
     return retires;
+  }
+  // Étranglement d'une composante (pixels `px` du bloc de largeur W, boîte x0, y0, bw × bh) : une rangée ou une
+  // colonne la coupe en plusieurs morceaux (deux piliers parallèles reliés par une bande, un U). Mesure : somme des
+  // étendues (premier → dernier pixel) des rangées, puis des colonnes, rapportée à l'aire ; 1 pour un rectangle, un
+  // L, un disque, un polygone convexe.
+  // 🩸 Compacte au sens de sa boîte (pas allongée, aire ≥ moitié de la boîte), une telle composante était sautée : la
+  //   bande qui relie les deux piliers n'était jamais examinée, piliers soudés.
+  const ETRANGLEMENT = 1.15;
+  function _etranglee(px, W, x0, y0, bw, bh) {
+    const rMin = new Int32Array(bh).fill(bw), rMax = new Int32Array(bh).fill(-1);
+    const cMin = new Int32Array(bw).fill(bh), cMax = new Int32Array(bw).fill(-1);
+    for (let k = 0; k < px.length; k++) {
+      const q = px[k], qx = q % W, x = qx - x0, y = (q - qx) / W - y0;
+      if (x < rMin[y]) rMin[y] = x;
+      if (x > rMax[y]) rMax[y] = x;
+      if (y < cMin[x]) cMin[x] = y;
+      if (y > cMax[x]) cMax[x] = y;
+    }
+    let sr = 0, sc = 0;
+    for (let y = 0; y < bh; y++) if (rMax[y] >= 0) sr += rMax[y] - rMin[y] + 1;
+    for (let x = 0; x < bw; x++) if (cMax[x] >= 0) sc += cMax[x] - cMin[x] + 1;
+    return Math.max(sr, sc) > ETRANGLEMENT * px.length;
   }
   // Une composante dans son cadre (W × H), placé en (ox, oy) dans un bloc Wb × Hb.
   function _bandesCadre(m, W, H, ox, oy, Wb, Hb) {
@@ -565,8 +718,13 @@
     // parcours ne s'étend plus que dans la masse : il ne va pas chercher plus loin une masse plus épaisse.
     // → { ancre, masse (0 : ancré au bord seulement), traverse }. Rien trouvé = bout libre.
     // traverse : une autre sortie fine quitte la masse et file sur 2 épaisseurs, ou touche une autre masse ou le
-    //   bord : la bande continue de l'autre côté. Les ergots d'une masse (coins, bosses) s'éteignent avant.
-    const auDela = function (i, seuil, moy) {
+    //   bord, DANS LA DIRECTION du tronçon (ux, uy : vers l'extérieur du bout i) : la bande continue de l'autre côté.
+    //   Les ergots d'une masse (coins, bosses) s'éteignent avant.
+    // ⚠️ contrat (décision produit) : une sortie qui part à plus de 45° de la direction du tronçon (BANDE_SENS, mesuré
+    //   du bout i au dernier point du parcours de la sortie) est un autre cou de la masse, pas la suite de la bande : une chaîne
+    //   coudée de masses reliées par des cous épais reste une seule masse, intacte. 🩸 Une chaîne ALIGNÉE est, vue
+    //   d'une masse, une bande qui la traverse : ses cous sont effacés (limite connue, plans-loader.md).
+    const auDela = function (i, seuil, moy, ux, uy) {
       tour++;
       let ancre = auBord(i, bordDe(i)), masse = 0;
       file.length = 0;
@@ -600,7 +758,7 @@
             file.push(v);
           });
         }
-        traverse = autre || file.length >= 2 * moy;
+        traverse = (autre || file.length >= 2 * moy) && _dansLeSens(i, file[file.length - 1], W, ux, uy);
       }
       return { ancre: ancre, masse: masse, traverse: traverse };
     };
@@ -619,7 +777,9 @@
       if (!(moy > 0 && ecart <= BANDE_ECART * moy && L + rendu > BANDE_LONGUEUR * moy)) return;
       tourPris++;
       for (let j = a; j < b; j++) pris[ch[j]] = tourPris;
-      const seuil = (1 + BANDE_RUPTURE) * moy, g = auDela(ch[a], seuil, moy), d = auDela(ch[b - 1], seuil, moy);
+      const ux = (ch[b - 1] % W) - (ch[a] % W), uy = Math.floor(ch[b - 1] / W) - Math.floor(ch[a] / W);
+      const seuil = (1 + BANDE_RUPTURE) * moy, g = auDela(ch[a], seuil, moy, -ux, -uy);
+      const d = auDela(ch[b - 1], seuil, moy, ux, uy);
       if (!(g.ancre && d.ancre) && L <= BANDE_LIBRE * moy) return;   // bout libre : pilier allongé, pointe
       if (g.masse && d.masse && !g.traverse && !d.traverse && moy > BANDE_COU * Math.min(g.masse, d.masse)) return;
       for (let j = a; j < b; j++) effacer(ch[j]);
@@ -789,7 +949,11 @@
   //   chemin couché à CERNE_PART au moins dans le halo d'une masse GARDÉE (dilatée de ecartMasse + TRAIT_FIN + 1)
   //   n'est pas un front ; un pilier écarté par un curseur rend son cerne aux fronts. Un front qui passe près d'un
   //   pilier n'y a qu'une petite part de sa longueur et reste entier.
-  const CERNE_PART = 0.9;
+  // ⚠️ contrat (décision produit) : le cadre de la page (liseré qui fait le tour de l'image) n'est pas un front — il
+  //   faisait un mur tout autour du plan en 3D. Un chemin couché à CERNE_PART au moins à moins de CADRE_BORD px
+  //   (pixels du plan) du bord du plan est écarté. 🩸 Un cadre en retrait du bord (marge de page) ou l'habillage
+  //   (cartouche, légende encadrée) restent des fronts : à retirer dans l'aperçu.
+  const CERNE_PART = 0.9, CADRE_BORD = 6;
   function _traitsBloc(T, tmp, retirer, gardes, W, H, o, e) {
     const rg = o.reglages;
     let halo = null;
@@ -800,9 +964,18 @@
       halo = new Uint8Array(W * H);
       _passe(gardes, halo, W, H, ecart + Math.round((TRAIT_FIN + 1) * e), false);
     }
+    _tracerSegments(T, W, H, _anneaux(_pointsDuMasque(T, W, H)), 1);   // contour en pointillés : un front fermé
     _passe(T, tmp, W, H, 1, false);
     _passe(tmp, T, W, H, 1, true);
     _squelette(T, W, H);
+    // cadre de page : chemin couché à CERNE_PART au moins à moins de CADRE_BORD px d'un côté du bloc qui est le bord
+    // du plan
+    const bords = o.bords || { g: true, h: true, d: true, b: true };
+    const db = Math.max(3, Math.round(CADRE_BORD * e));
+    const auCadre = function (i) {
+      const x = i % W, y = (i - x) / W;
+      return (bords.g && x < db) || (bords.h && y < db) || (bords.d && x >= W - db) || (bords.b && y >= H - db);
+    };
     const spur = (rg.ergot === undefined ? 15 : rg.ergot) * e;
     const lmin = (rg.longueurMin === undefined ? 20 : rg.longueurMin) * e;
     const eps = Math.max(0.5, rg.simplification * e), coeur = o.coeur || { x: 0, y: 0, w: W, h: H };
@@ -817,6 +990,9 @@
         for (let k = 0; k < L; k++) if (halo[t.ch[k]]) n++;
         if (n >= CERNE_PART * L) return;   // cerne d'un pilier gardé
       }
+      let nc = 0;
+      for (let k = 0; k < L; k++) if (auCadre(t.ch[k])) nc++;
+      if (nc >= CERNE_PART * L) return;   // cadre de page
       const pts = _dp(t.ch.map(function (i) { const x = i % W; return [x + 0.5, (i - x) / W + 0.5]; }), eps);
       _decouper(pts, coeur).forEach(function (mor) {
         out.push(mor.map(function (q) {

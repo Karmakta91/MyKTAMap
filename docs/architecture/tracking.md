@@ -680,7 +680,7 @@ Retour terrain (sortie 4h30). Lots A / B / C.
 #### 77.1 « Ma position » + suspension du verrou (Lot A — `interface.js`)
 
 Helpers module-scope (avant `initInterface`) + 2 sous-actions dans le flyout 🧭 Tracker :
-- **🎯 Ma position** (`_centrerSurMaPosition`) : `map.setView(convertCoord(getTrackingPosition()), max(zoom, 0))`. Marche tracker à l'arrêt (position = init / dernière).
+- **🎯 Ma position** (`_centrerSurMaPosition`) : `map.setView(convertCoord(getTrackingPosition()), max(zoom, 0))`. Marche tracker à l'arrêt (position = init / dernière). Vue 3D ouverte : la tuile agit dans la vue (`KtaVue3D.allerSurTracker`, § Vue 3D › Survol de l'itinéraire).
 - **🔓 Suspendre le verrou** (`_gererSuspensionVerrou`) : si `smartNav !== true` → alerte info ; sinon popup durées (30 s / 1 min / 10 min / ∞). `_suspendreVerrou(ms)` met `APP_CONFIG.smartNav = false` (pris au pas suivant par `avancer()`), `setTimeout` de réactivation + `setInterval` du compte-à-rebours. `_reactiverVerrou` restaure `smartNav = true` (on ne suspend que si ON).
 - **Compte-à-rebours dans la status bar** : `refonteInterface.js > _creerStatusBar` crée une stat cachée `#kta-refonte-stat-verrou` (à côté du 🧭 ON/OFF). `interface.js` la montre / cache / met à jour (val = `M:SS` ou `∞`). Clic → `_confirmerReactivationVerrou` (modale OUI / NON, feedback user).
 
@@ -1036,7 +1036,8 @@ Lecture : `window.getTrackingPositionEtat()` → `{ confirmee, ts, suiviActif }`
 ### La règle, côté consommateurs
 
 - **Suivi actif OU confirmée → position du tracker à l'instant T, zéro question.** Pas de seuil de fraîcheur (décision KARMA « b : pas de seuil ») : l'écart s'affiche, l'utilisateur juge.
-- **Jamais confirmée → picker partagé** `utils.js > ktaDemanderPositionCarte(onPick, {icone, texte, recaler, onCancel})`. Floater `.kta-iti-floater` (donc reconnu par `_modeClicCarteActif()` : pas de popup parasite, clic ré-émis en capture par `map.js`, **le tap porte même sur un marqueur**), les autres modes clic-carte sont éteints avant d'armer (`window._desactiverTousLesModes`, exposé par `interface.js` à cette occasion). **Le tap recale le tracker** (`recalerTrackerSurPoint`) — donc confirme la position — puis rend la main. Plan multi-niveau : même question de niveau que le clic de recalage (§ Niveau d'un recalage sur la carte) ; Annuler laisse le picker armé ; `recaler: false` ne demande rien.
+- **Jamais confirmée → picker partagé** `utils.js > ktaDemanderPositionCarte(onPick, {icone, texte, recaler, onCancel})`. Floater `.kta-iti-floater` (donc reconnu par `_modeClicCarteActif()` : pas de popup parasite, clic ré-émis en capture par `map.js`, **le tap porte même sur un marqueur**), les autres modes clic-carte sont éteints avant d'armer (`window._desactiverTousLesModes`, exposé par `interface.js` à cette occasion). **Le tap recale le tracker** (`recalerTrackerSurPoint`) — donc confirme la position — puis rend la main. Plan multi-niveau : même question de niveau que le clic de recalage (§ Niveau d'un recalage sur la carte) ; Annuler laisse le picker armé ; `recaler: false` ne demande rien. `urgence: true` (choix d'un écran d'urgence) : le floater porte `data-kta-urgence`, état lu par `ItiSurvol.urgenceEnCours` (« position »), parti avec lui (choix fait, Annuler, Échap, autre picker).
+- **Sortie d'urgence sans position** (`sortieUrgence.js > _modePickerCarte`) : quel que soit le chemin (🚨 de l'en-tête ou de la vue 3D, commande vocale, raccourci du Mode Secours), la carte passe d'abord au premier plan (`utils.js > ktaCarteAuPremierPlan` : une vue 3D ouverte se ferme, sans se rouvrir ; la fenêtre de la sortie et « Tracer » suivent sur la carte), puis le picker s'arme avec `urgence: true`. Preuve : `scripts/smoke/checkup-urgence-vue3d.js` (commande vocale par son vrai point d'entrée, reconnaissance simulée).
 - `sortieUrgence.js` : `_lancer(origine, meta)` garde `meta.mode` (`suivi` / `confirmee` / `clic`) + `ts` pour la ligne d'état de la modale ; `_tracerIndex` passe `{ origine }` à `itineraireYAller`.
 - `itineraireYAller(x, y, nom, opts)` : `opts.origine` impose l'origine. Sans elle (décision produit, QCM du
   02/11/2026), la règle est **plus stricte que l'instant T** : suivi actif → du tracker (vue 3D ouverte en mode libre :
@@ -1157,6 +1158,16 @@ Le mode s'éteint tout seul si : le tracking s'arrête, un mode « clic carte »
 🩸 Ces modes ne sont **pas** appelés à faire `suspend()`/`resume()` : chacun a ses retours anticipés et ses fermetures défensives (Secours appelle `fermer()` au début d'`ouvrir()`, Replay abandonne si la timeline fait moins de 2 points). Un couple suspend/resume posé là-dedans se déséquilibre au premier chemin oublié — et **une suspension jamais levée est invisible** : la carte cesse simplement de tourner, sans message. `MapBearing._modePleinEcranActif()` lit donc leur état, ce qui ne peut pas dériver. `suspend(raison)`/`resume(raison)` restent exposés pour un futur appelant sans état lisible, indexés **par raison** (et non par compteur) pour la même raison.
 
 Le redressement est **immédiat** (pas animé) quand le mode devient inapplicable : ce qui vient de le désactiver, c'est souvent un outil qui attend un clic — redresser en 2 s laisserait l'utilisateur cliquer pendant la rotation.
+
+#### Survol de l'itinéraire — le cap du trajet
+
+`MapBearing.survol(cap)` (appelé à chaque image par `itiSurvolCarte.js`) tient le cap à la place du téléphone :
+la vue tourne **seulement si le mode est choisi** et applicable (`_applicable` : ni suspension, ni outil à clic,
+ni mode plein écran) — **sans exiger le suivi**, seule différence avec `isActive()`. Cap du trajet pris tel quel
+(pas de lissage `ALPHA` : il ne tremble pas), vitesse de rotation toujours plafonnée. Tant qu'il est tenu,
+`onHeading` et `onStep` ne touchent pas la vue (la carte suit le marqueur, pas le tracker). `survol(null)` : fin —
+le cap du téléphone reprend la main si le suivi tourne, sinon `reset()`. Mode non choisi : rien ne tourne, un angle
+manuel tient. Preuve : `checkup-survol-2d.js`.
 
 #### Rotation manuelle (deux doigts, bouton nord)
 
@@ -1308,6 +1319,10 @@ demi-tours en 350 m sous 4 m de bruit).
 
 ### Frontières
 
+- **Survol de la carte** : `ItiGuidage.survol(fournisseur)` — tant que le fournisseur rend un état, `_maj` peint le
+  bandeau pour lui (`_renduSurvol` → `_peindre`, le même peintre que la consigne du suivi) : consigne d'`apercu` à
+  l'abscisse du survol, commandes dans `.kta-guid-actions`, croix cachée. Détail : § Survol de l'itinéraire — règle
+  commune et carte 2D.
 - **Urgence** : `road.urgence = true` (posé par la sortie d'urgence via `itineraireYAller(…, { urgence })`,
   gardé par la replanification) → pas de croix, affiché même réglé sur « Jamais », « Recalculer » =
   `SortieUrgence.relancerDepuis(pos)`. L'écran XL lit `ItiGuidage.etat()` dans son `_tick`.
@@ -1350,6 +1365,92 @@ demi-tours en 350 m sous 4 m de bruit).
 - **Non couverts** : itinéraires du Mode Secours (`secoursMode.js`) — ils créent leurs roads sans `raccords` /
   `carrefours`.
 
+## ▶️ Survol de l'itinéraire — règle commune et carte 2D
+
+Préparer une sortie : parcourir l'itinéraire calculé comme si on le marchait. Deux rendus, une seule règle :
+la vue 3D (caméra, § Vue 3D › Survol de l'itinéraire) et la carte (marqueur, ci-dessous).
+
+### Règle commune — `js/itiSurvol.js` (`window.ItiSurvol`)
+
+Chargé au démarrage (`index.html`, après `itiGuidage.js`) ; `vue3d.js`, chargé à la demande, le trouve déjà là.
+Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
+
+- `REGLES` (décision produit) : ×1 = 3 m/s, vitesses ×1 ×2 ×4 ×8 ; à une étape, de 5 m avant à 2 m après : 1,5 m/s
+  × √vitesse, plafonné à 3 m/s (1,5 / 2,1 / 3 / 3 m/s), freinage et relance à 6 m/s² ; POI danger retenu à moins de
+  5 m du trajet ; `bout` = 2 m (en deçà d'un bout, on repart du départ).
+- `disponible(road)` : itinéraire calculé, jamais un guidage d'urgence (`road.urgence`).
+- `urgenceEnCours(road)` → nom de l'état ou `null` : itinéraire d'urgence, `SecoursMode.isOpen()`, fenêtre de la
+  Sortie d'urgence (`#kta-sortie-urgence-modal`) ou son choix de position sur la carte (floater
+  `#kta-pos-floater[data-kta-urgence]`, « position »), `LostMode.isActive()`, `EmergencyMode.isActif()`, alerte de niveau
+  urgence affichée (`.kta-alert-level-emergency`). L'urgence se lit à son **état**, jamais bouton par bouton.
+  🩸 Un nouvel écran d'urgence doit entrer ici : il coupe le survol des deux rendus.
+- `preparer(road, { sc, niveaux, dangers })` → trajet préparé `{ guide, cum, niv, sauts, etapes, total }` : niveau de
+  chaque point (règle d'`ItiGuidage.construire`, transit = `null`), **sauts** (passage par un POI jonction, points
+  `via` : de `s0`, dernier point du niveau quitté, à `s1`, premier du niveau d'arrivée), **étapes** triées — consignes
+  d'`ItiGuidage.construire` (virage, branche, demi-tour ; un croisement « tout droit » ne ralentit pas ; changement
+  de niveau, dit à l'entrée du passage ; étape ; arrivée) et POI danger de `dangers` (la liste que le rendu montre,
+  avec SES filtres) projetés sur le trajet de leur niveau.
+- `depart(plan, apercu, niveau, sc)` : abscisse de départ (aperçu du guidage depuis la place du rendu, hors des
+  `bout` m ; `null` = du départ), passages déjà derrière marqués faits.
+- `vitesse(sv, sc)` : vitesse voulue à l'abscisse, étape et danger en cours retenus sur `sv`.
+- `avancer(sv, dt, sc)` : avance l'abscisse d'une image ; rend le passage atteint (abscisse arrêtée à son entrée) —
+  au rendu de jouer le changement de niveau et de reprendre à `saut.s1`.
+- `niveauA(plan, s)` (`null` dans un changement de niveau) ; `niveauAffiche(plan, s)` (carte : niveau quitté jusqu'à
+  mi-chemin d'un tracé jonction, niveau d'arrivée ensuite) ; `devant(sv, sc, m)` (points et cap du trajet `m` m
+  devant, borné au prochain passage et à l'arrivée) ; `etapes(sv, sc)` (relevé des checkups) ; `texteDanger(etape)`
+  (« Danger sur le trajet : nom », clés `vue3d.survol.danger*`, seul texte propre au survol).
+- ⚠️ contrat : aucun texte ni calcul du guidage copié ; la consigne montrée est celle d'`ItiGuidage.apercu` à
+  l'abscisse du survol.
+
+### Survol sur la carte — `js/itiSurvolCarte.js` (`window.ItiSurvolCarte`, QCM du 02/12/2026)
+
+- **Lancement** (décision produit) : tuile **Survoler l'itinéraire** de la fenêtre Tracker (`interface.js`, section
+  Outils, icône `telescope` — le clap reste au Replay du même menu), montrée par son `visible()` seulement quand `proposee()` :
+  itinéraire calculé, ni guidage d'urgence ni état d'urgence. Vue 3D ouverte, la même tuile lance le survol de la
+  vue sans la fermer (pas de `carte: true` ; § Vue 3D › Survol de l'itinéraire). Plan **sans échelle** (les vitesses sont en mètres) :
+  la tuile reste montrée, **grisée** (`etat()` → `off` : `.kta-inactif`, `aria-disabled`), la raison sous son nom
+  (`dynamicAide`, `survol2d.sansEchelle`) et en toast au toucher ; `raison()` rend la clé du motif, `disponible()` =
+  proposée et sans raison. Survol en cours : la tuile est active et l'arrête. Refusé (toast `survol2d.outil`) si un outil à clic sur la carte est
+  armé (`_modeClicCarteActif`) — le niveau qui suit le marqueur fermerait le dessin en cours.
+- **Marqueur** : `L.marker` non interactif (`.kta-survol-marqueur`, la flèche dorée de la mini-carte 3D tournée vers la marche, sur son `<svg>` enfant), posé à l'abscisse `s` par
+  `ItiGuidage.pointA`. **Départ** (décision produit, comme en 3D) : de la place du tracker si elle veut dire
+  quelque chose (suivi en cours ou position confirmée, `_placeTracker`) et qu'elle est sur le trajet à son niveau,
+  hors des 2 m des bouts (`ItiGuidage.apercu` → `ItiSurvol.depart`, mêmes règles de passage) ; sinon du début de
+  l'itinéraire. ⚠️ contrat (décision produit) : il est fictif —
+  le tracker n'est jamais déplacé, rien n'est publié à l'équipe (la présence lit le tracker), aucun recalcul.
+- **Carte** : zoom rapproché posé une fois au départ (le petit côté montre `CARTE.largeurM` = 40 m, borné par le
+  plan), puis il appartient à l'utilisateur ; la carte est recentrée dès que le marqueur s'écarte du centre de plus
+  de 2 px (`setView` sans animation). 🩸 Pas de recentrage pendant un pincement (deux doigts) ni pendant l'animation
+  d'un zoom (`map._animatingZoom`) : Leaflet tient le centre, la carte rattrape le marqueur ensuite.
+- **Rotation** (décision produit) : seulement si le mode « plan orienté » est choisi — `MapBearing.survol(cap)` à
+  chaque image, cap du trajet 3 m devant (`ItiSurvol.devant`) ; § Mode « plan orienté ». Sinon la vue reste comme
+  elle est (nord en haut, ou son angle manuel).
+- **Niveau** (décision produit) : `ItiSurvol.niveauAffiche` → `ktaSetActiveLevel(n, { source: "survol" })` quand il
+  change (tracé jonction : à mi-chemin ; POI jonction : le marqueur saute de `s0` à `s1`, le puits ne se parcourt
+  pas sur un plan). Rien n'est remis à la fin : la carte reste sur le niveau de l'arrivée.
+- **Pause** (décision produit, différent de la 3D où toucher arrête) : un toucher ou un glisser d'un doigt sur la
+  carte (écouteurs `pointer*` en capture, posés sur la carte du survol et retirés à son arrêt ; contrôles Leaflet
+  exclus) met en pause, raison `toucher` ; deux doigts et la molette changent le zoom sans rien arrêter. Une fenêtre
+  de l'app par-dessus la carte (`_recouverte`, lu toutes les 250 ms) : pause, raison `fenetre`. **Reprendre**
+  recentre sur le marqueur au zoom courant et repart.
+- **Commandes** (décision produit) : dans le **bandeau du guidage** (`#kta-guid-bandeau`, rangée
+  `.kta-guid-actions`, là où vivent déjà les boutons d'écart) — pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■ ;
+  une ligne, au téléphone comme au PC, sous l'en-tête et entre les colonnes de boutons : le marqueur, au centre de
+  la carte, n'est jamais dessous. Pas de bandeau flottant `.kta-iti-floater` : cette classe déclare un outil à clic
+  (fiches fermées, plan orienté suspendu). `ItiGuidage.survol(fournisseur)` : tant que le fournisseur rend un état,
+  le bandeau montre la consigne d'`apercu` à l'abscisse du survol (ni progression, ni alerte du guidage touchées),
+  même sans suivi et réglé sur « Jamais » ; croix cachée (elle couperait le guidage) ; danger proche : son texte en
+  tête, liseré rouge (`.kta-guid-danger`), la consigne dessous. `ItiGuidage.etat().survol` le signale.
+- **Arrêt** : arrivée (toast `survol2d.fin`), ■, la tuile, itinéraire changé ou effacé, plan changé, outil à clic
+  armé, urgence (`ItiSurvol.urgenceEnCours`, lu toutes les 250 ms ; lancement refusé tant qu'elle dure). Le marqueur
+  est retiré, le bandeau rendu au guidage, le cap rendu (`MapBearing.survol(null)`) ; vitesse gardée d'un survol à
+  l'autre.
+- État : `ItiSurvolCarte.etat()` (`dispo`, `actif`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`, `vitesse`,
+  `etape`, `danger`, `etapes`, `pos`, `cap`, `tourne`, `ecartCentrePx`, `zoom`, `fin`, `urgence`, `proposee`,
+  `raison`, `departM`) ; API `lancer() / pause([oui]) / vitesse(n) / arreter() / proposee() / raison() /
+  disponible() / actif()`.
+- Preuve : `scripts/smoke/checkup-survol-2d.js` (réseau fictif à 2 niveaux, PC puis téléphone).
+
 ## 🧊 Vue 3D — `js/vue3d.js`
 
 Le plan en relief autour de la position du tracker. Décisions, mesures et risques : `docs/ETUDE_VUE_3D.md` ; place
@@ -1374,6 +1475,19 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   ces fichiers).
 - **Hors ligne** : les quatre fichiers sont dans `sw.js > ASSETS_TO_CACHE` (installés par le service worker, pas
   par la page).
+
+- **Rendu léger** (`vue3d.js > ouvrir`, `_densiteCible`, `_mesurerImage`, `_redimensionner`) : le moteur demande
+  `powerPreference: "default"` (la carte dédiée d'un portable n'est pas réveillée). Densité de rendu = densité de
+  l'écran **relue à chaque image** (fenêtre passée sur un autre écran), plafonnée à 2 (`densiteMax`), puis cran
+  adaptatif : médiane du temps entre deux images dessinées d'affilée au-dessus de 25 ms sur 30 images **et** de
+  1,5 × la période de base de l'appareil (plus petit p10 des 10 dernières fenêtres, plafonnée à 34 ms) → 1,5, puis 1,25 (jamais moins) ;
+  remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12 si la remontée vient d'échouer : pas de
+  pompage). Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
+  affichage plafonné à 30 Hz (économie d'énergie iOS) a une base de 33 ms : il ne descend que sous charge réelle
+  (≥ 50 ms). `etat().densite` / `densiteCran` / `densiteBaseMs`. Panneaux de POI
+  (`_panneau`) : carte coupée à la largeur du texte (`userData.part`), canvas source vidé (0 x 0) par
+  `texture.onUpdate` une fois envoyé au GPU, après l'icône chargée ; rien ne le redessine ensuite (couleurs : jetons
+  sombres lus une fois par vue ; nom : celui du POI ; un changement de données refait le panneau, canvas neuf).
 
 ### Contrats
 
@@ -1468,7 +1582,75 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   son contour par le gabarit, comme la bouche d'un puits ; fond, pentes et pans prennent le **sol de pierre du niveau**
   (matériau des sols des galeries sans gabarit, `_matsPente`, coordonnées en m / `SOL.m`, grain HD compris) ; en
   galerie, le fond passe sous les parois jusqu'au contour. ⚠️ contrat : jamais plus bas que le plafond du niveau du
-  dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau).
+  dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau), sauf
+  s'il débouche (ci-dessous).
+  **Sol abaissé qui débouche** (case de la fiche, `masseSol.js > debouche` ; décision produit, contrat dans
+  `vue3d.js` § `DEBOUCHE`) : un **trou dans le plancher**. Le sol du niveau de la zone est ouvert sur tout le
+  contour ; le trou ne **perce** jusqu'au sol du niveau du dessous (profondeur D = dénivelé des deux sols,
+  `_deboucheDe`) que là où ce niveau a un **vide** (`_videDebouche`, jugé par case de la grille de la masse,
+  `_percesDe`, la même dans tout contexte). Seul le rendu **galerie** a de la roche hors de ses tubes (l'emprise de
+  son modèle) ; en **mixte** et en **structures** (sol et plafond sur tout le plan, les tubes du mixte sont des
+  parois), et à un niveau **sans aucun tracé** (relevé en structures seules, dans les trois rendus), le dessous est
+  vide partout sauf dans ses structures, qui restent pleines : tout le contour perce, sans tracé ni raccord à
+  dessiner. Au-dessus de la roche (rendu galerie), il s'arrête à la part réglée, bornée comme
+  un sol abaissé ordinaire (`d.borgne` : **puits borgne**, dont on ressort par ses fronts). Rien de relevé au niveau
+  du dessous sous le contour (`masseSol.js > releveDessous`, la règle de la fiche et de Vérifier le plan) : borgne
+  partout, dans les trois rendus. Aucun niveau dessous, zone sur plusieurs niveaux : pas de débouché du tout, le sol
+  abaissé ordinaire.
+  Dessiné par le niveau actif s'il est l'un de ses deux niveaux, sinon par le voisin qui le porte, jamais en double :
+  au niveau de la zone, la masse elle-même (`m.decale` = 0) ; au niveau du dessous, la masse **empruntée**
+  (`_debouchesEmpruntes`, `m.decale` = D : sol de 0 au pied d'une pente à D en haut, `_solMasseDe`), qui n'existe
+  pour lui que sur les cases percées (`_masseSous`, `_masseDebouche`), et le voisin du dessus ne la dessine plus
+  (`_horsDebouchesActifs`). Trous du gabarit (`_masseSol`) : sol du niveau de la zone sur le contour entier ; plafond
+  et sol du niveau du dessous sur les **cases percées** seulement (`_polysPerces` ; bits du contexte, `_bitsPlansDe` ;
+  entre deux voisins, rien : même limite que les entremêlés). Parois (`_pansDebouche` le long du contour, marches de
+  `_maillageMasse` entre une case borgne et une case percée) : **roche** du plancher, du plafond du dessous au sol de
+  la zone, toujours ; sous ce plafond, une **tranche** seulement à la limite du vide du niveau du dessous (là où sa
+  propre règle du pas arrête déjà) et le **flanc** d'une pente. Relevé : `etat().debouches` (`pans.percees`,
+  `borgnes`, `marches`, `masses[].aucun` / `tout`).
+  **Pas** : tomber dans la partie percée pose sur le sol du niveau du dessous, où la règle du pas est **celle de ce
+  niveau, sans rien d'ajouté** — une case percée est dans son vide, la masse empruntée n'y bloque ni n'enferme
+  jamais ; à l'arrivée, une place que cette règle jugerait coincée est ramenée au point libre le plus proche
+  (`_degager`). Au niveau de la zone, dans le contour : ni paroi de tube ni règle du vide, structures de la scène et
+  zones qui bouchent seulement (`_bloqueDebouche`) ; on en sort vers un vide du niveau de la scène. On descend et
+  l'on remonte **à pied** par les pentes posées (règles de la masse : ralenti, fronts). La scène passe à l'autre
+  niveau quand les pieds franchissent `d.bascule` (le plafond du niveau du dessous, au moins la mi-profondeur,
+  ± `DEBOUCHE.hyst`), sans fondu, à la même place (`_suivreDebouche`, mode libre à hauteur d'yeux ; jamais pendant
+  une chute, mais relue dès qu'elle finit, `e.finChute`, sans attendre un pas — 🩸 sinon, immobile au fond, la scène
+  reste celle du niveau quitté, dont la règle refuse un pas qui sort du contour ; la caméra ne saute pas : les deux scènes dessinent le même creux, décalé du dénivelé) ; le fond borgne
+  reste au niveau de la zone.
+  **Piliers** (rendus à structures ; `_structureDansTrou` : toute structure sauf l'arc de soutènement, qui tient au
+  plafond) : celle du niveau de la zone dont **une partie** est au-dessus du trou percé (contour et structure se
+  recoupent, ou l'un contient l'autre : à cheval sur le bord ou centrée dehors comprise) **descend entière en roche
+  pleine jusqu'au sol du dessous** — vue d'en bas, aucune n'est suspendue ; le niveau du dessous actif la dessine lui-même de
+  son sol au plafond du niveau de la zone et elle y arrête le pas (`_plongeantsDe`, `_juger` par le filtre `garder`
+  de `tracking.js > ktaSegmentsBloquesParStructure` ; le voisin ne la dessine plus). Le **pilier à bras** suit la
+  même règle (🧱 : ses assises montées sur toute la hauteur). Une **structure en ligne** (front, mur en ligne) du
+  niveau de la zone est coupée au contour (`_coupesLigne`, `_morceauxLigne`) : seuls ses morceaux au-dessus du trou
+  percé descendent — le niveau du dessous les dessine (copies de même `uid`, `_v3dDedans`) et un pas qui les coupe
+  y est refusé (`e.plongeLignes`, `_coupeLignePlongeante`) ; le reste garde son niveau, dessiné par le voisin
+  (`_horsDebouchesActifs`, copies `_v3dHors`) : une ligne longue ne dresse pas de mur en travers du niveau du
+  dessous. Vue de son propre niveau, la ligne descend par pavé, comme dans tout sol abaissé (`_fondPied`).
+  Une structure en volume du niveau du dessous dont
+  le centre est sous le trou **monte jusqu'au plafond du niveau de la zone** (`_etendueDebouche`, dans tout contexte)
+  et arrête le pas dans le contour (`_monteIci`) ; à cheval, centre dehors, elle garde sa hauteur (elle dresserait
+  un pilier fantôme sur le sol du niveau de la zone, hors du trou) ; une ligne du niveau du dessous garde sa hauteur.
+  **Remonter** (décision produit ; contrat `REMONTEE`) : sans pente ni passage, le trou n'est plus un aller simple.
+  Au niveau du dessous, dans la partie percée, à moins de `PASSAGE` (2 m) d'un bord du trou, la boîte des passages
+  (🪜) propose « remonter au bord du trou » (`_ciblesProches`, cible `bord`, relue à chaque toucher) ; le toucher,
+  par le geste des passages, pose sur le sol du niveau de la zone à `REMONTEE.dehors` (0,7 m) hors du contour, en
+  face du point du bord le plus proche (`_bordDebouche` : jamais dans un contour qui débouche, une structure de ce
+  niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; le point suivant le long du bord
+  sinon). Ni tracé ni POI requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages.
+  **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
+  `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
+  au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
+  est à ce bord et descend au POI.
+  Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
+  **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
+  vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la
+  mini-carte et le survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins coupés) ne montre pas
+  l'autre niveau au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois rendus).
   ⚠️ contrat : un pilier, un mur ou un front posé dans un sol abaissé est **une** géométrie qui descend jusqu'au fond
   (`_prismePied` : même nuance, coordonnées de texture calées au monde, ombre de contact au nouveau pied ; niveau actif
   seulement, un voisin montré garde son pied au sol du niveau).
@@ -1732,19 +1914,29 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   **débouche** à son sol (aucune paroi si les niveaux se chevauchent). Sinon il **traverse sa roche** : parois sur 6 m
   au-delà du plafond (ou du sol lié), qui se perdent dans le noir, et bouche au bit `GABARIT.conduit` (64) que les
   sols et plafonds des voisins du dessus respectent (`_matsVoisins`) : rien de leur niveau en travers du conduit.
-  🩸 Les parois des tubes d'un voisin ne lisent pas le gabarit : une galerie du dessus qui ne couvre qu'une partie de
-  la bouche coupe le conduit, fermé (checkup § 52, `KTA_V3D_SEUL=puits-dessus`). **Puits ouvert au jour** (ciel :
+  ⚠️ contrat : une galerie qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit. Ses parois de tube,
+  verticales, que le gabarit ne cache que vues par la bouche, sont coupées dans la géométrie sur l'emprise et sur la
+  hauteur que le conduit occupe dans leur niveau (`_conduitsTraversant`, `_paroiEntre`) : conduits du niveau de la
+  scène qui traversent la roche d'un voisin du dessus (`_conduitsRoche`), puits ouverts au jour des niveaux du
+  dessous. Un accès comblé n'a pas de conduit (checkup § 52, `KTA_V3D_SEUL=puits-dessus`). **Puits ouvert au jour** (ciel :
   `peo`, `eso`, puits de surface `ps`) sous d'autres niveaux (montrés ou non) : il les **traverse tous**, galerie ou roche, jusqu'à 6 m
   au-dessus du plafond du plus haut, bouche au bit `GABARIT.conduit` : aucun sol ni plafond du dessus ne ferme le
   ciel, avec ou sans galerie au droit. **Vu d'un niveau qu'il traverse** (`_puitsTraversants`, puits du niveau M
   montré ou non, trois rendus) : volume `traverse` à la place du puits sur M, parois du plafond de M à notre sol et de
   notre plafond au sommet, trou dans notre sol (bit du sol) et notre plafond (bit `GABARIT.conduit` sous un autre
-  niveau), échelons dans les parois, ciel au sommet ; vers le bas, le vide jusqu'au sol de M s'il est montré. Ni cadre,
+  niveau), échelons dans les parois, ciel au sommet ; vers le bas, le vide jusqu'au sol de M s'il est montré. À cheval
+  sur une de nos galeries : sa paroi de tube coupée sur l'emprise, le conduit fermé dans notre tranche du côté de la
+  roche seulement (`_paroisDansRoche` ; rien en structures, vide partout). Ni cadre,
   ni panneau, ni 🪜 ; rien n'arrête le pas au-dessus du trou (aucune bouche ne le fait). 🩸 En « Tous », les sols des
   niveaux montrés entre M et nous sont troués au même bit que celui de M : fond du puits noir (checkup § 56,
   `KTA_V3D_SEUL=puits-ciel`). Rien au-dessus : 6 m qui se perdent dans le noir. L'arrivée d'un passage (raccord
   validé, sinon le POI ramené en galerie) n'en dépend pas (§ 44). Puits de surface (`peo`, `eso` au plus haut de leurs niveaux, `pa` partout) : plafond seulement, sans 🪜 ;
-  disque de ciel (sprite clair non éclairé) au sommet de `peo` / `eso`. Cadre doré au sol d'un passage. Un tracé
+  disque de ciel au sommet de `peo` / `eso` / `ps` (`_jour`) : maillage horizontal clair, non éclairé, hors
+  brouillard, vu aussi d'en haut en vue d'édition, qui tient entre les montants d'une échelle. 🩸 Un sprite fait
+  face à la caméra : regardé en biais il basculait dans le conduit, et les montants de l'échelle, noirs à cette
+  distance, le tranchaient d'un bord net. ⚠️ contrat : sa profondeur est plafonnée au plan lointain et il n'est jamais
+  écarté par le champ — `camera.far` suit la portée, le jour d'un conduit plus haut qu'elle reste visible (checkup
+  § 56 : pixels d'une capture en biais). Cadre doré au sol d'un passage. Un tracé
   `jonction` (filtre de son type respecté) devient une **galerie inclinée** (ci-dessus). ⚠️ contrat : les
   **bouches** marquent le gabarit (stencil, `boucheSol` = 1, `bouchePlafond` = 2, `renderOrder` −1, ni couleur ni
   profondeur) et les matériaux du sol et du plafond (plan unique et pièces des tubes) ne se dessinent pas là
@@ -1955,8 +2147,18 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   bouton de déplacement passe en libre ; en suivi, glisser sur la scène ne règle que le regard haut / bas (le
   cap reste celui de l'appareil). Un écart de cap sous 2° (bruit de la boussole) ne redessine pas ; un vrai virage
   est suivi jusqu'à 0,2° près.
-- **Rendu en pause** : la boucle `requestAnimationFrame` tourne, mais ne dessine que si quelque chose a bougé
-  (`_e.sale`) ; immobile, aucune image (le checkup le mesure, boussole qui tremble comprise).
+- **Rendu en pause** : la boucle `requestAnimationFrame` tourne à chaque image, mais ne dessine que si quelque
+  chose a bougé (`_e.sale`) ; immobile, aucune image (le checkup le mesure, boussole qui tremble comprise). Elle ne
+  refait pas non plus la scène pour rien : tuiles, voisins et volumes (`_gererTuiles`, `_gererVoisins`,
+  `_gererVolumes`) ne sont revus que si `_sceneARefaire` le dit — scène changée (`_etatScene` : objets remplacés par
+  `_reindexer` ou `_voisinsPreparer`, niveau, mode, vue, geste, rayon de la scène, voisin du dessus caché en vue
+  d'édition, objet libéré hors de ces fonctions, `_sceneChangee`), tuile ou voisin à portée encore à construire,
+  centre de la scène à plus de `SEUIL_SCENE` (0,5 m : 3 % de la plus courte portée, dans le noir du brouillard) de
+  sa dernière revue, ou centre arrêté ailleurs (au repos, aucune tuile manquante). 🪜 (`_majPassage`) et galerie
+  inclinée (`_suivrePente`) : dès que la place bouge, au cm. Le reste de l'image (données en attente, équipe,
+  guidage, mini-carte, taille) tourne toujours, chacun avec sa propre garde. 🩸 Toute dépendance nouvelle de ces fonctions
+  entre dans `_etatScene`, sinon la vue reste figée sur l'ancienne scène tant qu'on ne bouge pas. Filet :
+  `checkup-vue-3d.js` § boucle au repos (`KTA_V3D_SEUL=repos`, `KTA_V3D_TEL=1` : processeur ralenti × 4).
 - **Vue d'édition** (nom de code `plongee` ; décision produit : comme une carte) : caméra au **recul** `e.recul` du point visé (2 m devant
   soi), 18,4 m par défaut, de 6 à 150 m (`RECUL`) ; inclinaison 15° à 85° (60° par défaut). **Zoom** (`zoomer(f)`,
   un cran = × 1,15) : molette (vers l'avant = plus près, un cran par 100 px de défilement, en continu au pavé
@@ -1981,8 +2183,8 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   retenus tant que la vue est ouverte (repartent du défaut à la réouverture). ⚠️ contrat : une greffe qui interdit la
   vue d'édition (`ctx.regler({ plongee: false })`) refuse aussi le zoom (`zoomer` rend le recul inchangé). Deux rayons
   en vue d'édition. **Rayon vu** (`_rayonVue`) : max(1,4 × portée, 2,3 m par mètre de recul) — carré de sol et de
-  plafond (2,4 × le rayon), plan au sol 🗺️ (même emprise case 🛡️ cochée ; jamais la portée « Tout le plan »,
-  cf. ci-dessous) et brouillard (compté depuis la caméra : du recul + 30 % du
+  plafond (2,4 × le rayon), texture lointaine du plan au sol 🗺️ (même emprise case 🛡️ cochée ; tout le plan case
+  décochée, cf. ci-dessous) et brouillard (compté depuis la caméra : du recul + 30 % du
   rayon au recul + rayon + 2 m ; `camera.far` = fin du brouillard + 10 m) : pas de bord noir en dézoomant ; 345 m à
   150 m de recul. **Rayon construit** (`_rayonScene`) : le même, mais la part du recul plafonnée à 100 m
   (`RAYON_RECUL_MAX`, atteint vers 43 m de recul) — tuiles, volumes, panneaux de POI, lampes des membres. Au-delà,
@@ -2356,6 +2558,19 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   anneau de 0,45 à 0,7 m et disque pâle, `MeshBasicMaterial` sans compression de tons, géométrie partagée par la vue)
   qui suit la place du panneau et reste montré de près quand le panneau s'efface. **Favori**
   (`Favoris.isFav(id, uid)`) : ⭐ dorée au coin haut droit du panneau. Relus à chaque construction de tuile.
+- **Vignette photo du POI le plus proche** (`_majVignette`, décision produit) : **une seule**, au-dessus du panneau
+  du POI le plus proche du centre de la scène (soi à hauteur d'yeux, le point visé en vue d'édition), parmi les
+  panneaux de POI montrés (pas réduits à l'icône, pas masqués par le dé-chevauchement : rien en vue d'édition très
+  dézoomée) ; avance de 15 % au POI déjà montré. Image : la **première photo de sa fiche**
+  (`MyKTAMapPhotos.getPhotosForPointRef`, même ordre que la fiche 2D), réduite à 256 px de côté (cadre compris),
+  cadre arrondi à la couleur du liseré, « 1/n » s'il y en a plusieurs ; un POI sans photo garde son panneau tel quel
+  (retenu sans photo jusqu'à `mktm:photos-changees`, qui fait tout relire). Sprite à part dans la scène (centre
+  décalé : au-dessus du panneau à l'écran, vue plongeante comprise), proportionné au panneau, à son opacité ; le
+  toucher ouvre la fiche (même `userData.poi`, `_panneauVise`). Mémoire bornée : aucune photo lue tant qu'aucun
+  panneau de POI n'est montré, canvas vidé après envoi au GPU, texture libérée dès que le POI n'est plus le plus
+  proche et à la fermeture (`_libererVignette`) ; lecture IndexedDB écartée par jeton si le POI a changé entre-temps.
+  Coupée sous une greffe qui coupe les fiches. Reprise du contexte : état neuf (`_vignetteNeuve`), jamais
+  `dispose()` de l'ancienne texture. Checkup : `KTA_V3D_SEUL=photosPoi`.
 - **Membres, repères et itinéraires d'une extension** (`_majEquipe`) : ⚠️ contrat (frontière) : la vue **lit**
   `KtaPresences` (`liste`, `calques` + `reperes(nom)`, `itineraires`, masquages `personneMasquee` /
   `itineraireMasque`), ce que la prise neutre a posé sur la carte (`afficherPresences`, `afficherReperes`,
@@ -2523,16 +2738,149 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   hook) ; la place vient à la position **réelle** du tracker et à son niveau (`niveauLibre`, comme après un passage
   🪜), cap gardé, `aBouge` et `libreBouge` remis à faux (plus de pseudo « 3D » pour l'équipe, pas de « Je suis ici ? »
   à la fermeture tant qu'on n'avance pas).
-- **Un tracker recalé pendant la 3D ne la déplace pas** (`KtaVue3D.trackerRecale(opts)`, appelé par `tracking.js >
-  _notifierRecalage` ; décision produit, retour terrain) : « 📍 Je suis ici » d'une fiche ouverte en 3D recale le
-  tracker comme sur la carte (dans la galerie de la 3D, depuis le point précis d'un POI qui en a un, § Recalage dans
-  la galerie), mais la place 3D reste ; `aBouge`
-  est remis à faux (pas de « Je suis ici ? » à la fermeture). **En suivi**, ce « Je suis ici » (`opts.dansGalerie`)
-  passe la vue en **libre** à cet instant, avant toute image (elle ne lit donc jamais le tracker recalé), niveau
-  affiché tenu (`niveauLibre`), toast success `vue3d.libreApresRecalage` ; le bouton du suivi l'y ramène. Un autre
-  recalage en suivi (Mode Secours, sans `dansGalerie`) se laisse suivre. « Me repositionner » : la vue se ferme pour le picker puis se **rouvre**
-  (`ouvrir({ depart })`) au point et au niveau choisis, cap gardé. En suivi, rien de plus (elle suit déjà) ; vue
-  fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
+- **« 📍 Je suis ici » d'une fiche pose la 3D au point** (`KtaVue3D.trackerRecale(opts, { x, y, niveau })`, appelé
+  par `tracking.js > _notifierRecalage` ; décision produit du 02/12/2026) :
+  le bouton d'une fiche ouverte en 3D (par un toucher ou par la recherche) recale le tracker comme sur la carte (dans
+  la galerie de la 3D, depuis le point précis d'un POI qui en a un, § Recalage dans la galerie) **et** pose la vue au
+  point : en **libre**, à la première place libre devant lui et face à lui (`_placerPres` → `_placeDevant`, la règle
+  de la recherche d'avant : 2, 3,5, 5 puis 8 m, `_coince`), jamais sur la position ajustée du tracker (qui pouvait
+  tomber hors de la galerie dessinée) ; à son niveau (`niveauLibre`), derrière le geste d'un passage s'il change.
+  `aBouge` et `libreBouge` remis à faux à l'arrivée (pas de « Je suis ici ? » à la fermeture, pas de pseudo « 3D »
+  pour l'équipe). En **suivi**, la vue reste en suivi : elle rejoint d'elle-même le tracker recalé (lissage de
+  `_lireTracker`, saut au-delà de 10 m) et son niveau (fondu du suivi) — plus de passage en libre ni de toast. Le
+  recalage est reconnu par `opts.dansGalerie` (bouton de la fiche, bulle de point du mode urgence) ; les autres ne
+  déplacent pas la place : « Ici » de « D'où pars-tu ? » (le tracker vient de la place 3D), Secours (statut sur place,
+  arrivée d'intervention), picker « Où es-tu ? », liaison ; tous retirent la question de la fermeture. « Me
+  repositionner » : la vue se ferme pour le picker puis se **rouvre** (`ouvrir({ depart })`) au point et au niveau
+  choisis, cap gardé. Un choix sur la carte demandé par un écran d'urgence ouvert par-dessus la vue (Sortie
+  d'urgence sans position, quel que soit son chemin ; choix du Mode Secours ; « Choisir sur la carte » de « Je suis
+  perdu ») ferme la vue sans la rouvrir et sans « Je suis ici ? » (`utils.js > ktaCarteAuPremierPlan` →
+  `fermer({ question: false })` : jamais de question bloquante au-dessus d'un choix d'urgence, tracker jamais recalé,
+  carte placée là où était la vue). Vue fermée, rien ; jamais de recalage du tracker par la 3D elle-même.
+
+### Survol de l'itinéraire (QCM du 02/12/2026 ; vu d'en haut en vue d'édition : QCM du 03/12/2026)
+
+Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on le marchait — ou, lancé en vue d'édition,
+une flèche le parcourt et la caméra d'édition la suit (« Vu d'en haut », plus bas). `vue3d.js > lancerSurvol`,
+`_majSurvol`, `_poserSurvol`, `_vitesseSurvol`, `_majBarreSurvol` ; constantes `SURVOL` (regard, virage, fondu : ce
+qui est propre à la caméra). La règle qui ne dépend pas du rendu — trajet préparé, vitesses, ralenti aux étapes,
+niveau à l'abscisse, départ, état d'urgence — vit dans `js/itiSurvol.js`, partagée avec le survol de la carte
+(§ Survol de l'itinéraire — règle commune et carte 2D) ; `_preparerSurvol`, `_niveauSurvol`, `_vitesseSurvol`,
+`_regardSurvol`, `_urgenceEnCours` et `_etapesSurvol` n'y ajoutent que ce que la vue sait (POI danger montrés par ses
+filtres, pente du sol, bandeau à refaire).
+
+- **Lancement par le menu Tracker** (décision produit) : la vue n'a pas d'icône « Survoler ». À hauteur d'yeux, la
+  **rangée du haut** porte l'icône **Tracker**, entre 🔍 et ⚙️ (`_e.boutonTrackerHaut`, `.kta-v3d-tracker-haut`,
+  icône `navigation` et nom du bouton Tracker de la carte, au gabarit de ses voisines ; montrée par
+  `_majRechercheHaut`) : elle ouvre le menu Tracker de la carte, complet, par-dessus la vue (`_ouvrirTracker`). En
+  vue d'édition elle est cachée : le 🧭 est dans la colonne d'outils. Jamais cachée par une urgence (son menu porte
+  le guidage) ; cachée, comme 🔍 et la colonne, sous une greffe qui coupe les fiches. Le survol part de la tuile
+  « Survoler l'itinéraire » de ce menu (`interface.js`, lit `KtaVue3D.survol`) : toujours proposée
+  (`proposee()` → `_survolPropose`), **grisée** sans itinéraire calculé (`raison()` → `survol2d.sansItineraire`,
+  écrit en orange sous son nom et redit en toast au toucher) ; retirée en **urgence** (`road.urgence`,
+  `_urgenceEnCours` : on sort, on ne prépare pas) et **sous une greffe** (`e.greffe` : un jeu en cours,
+  `KtaVue3D.greffer`, quel que soit l'add-on). Une greffe posée en plein survol l'arrête (raison « greffe »).
+  Pendant le survol, la tuile est marquée active et l'arrête ; les **commandes** sont en bas à droite
+  (`_e.barreSurvol`, `.kta-v3d-survol`, cachée hors survol) : pause ou reprise, ×1 ×2 ×4 ×8 (`aria-pressed`), ■.
+  Tous agissent au `click` (la barre est refaite sous le doigt) ; le focus clavier reste sur le bouton de même
+  rôle. La rangée du haut est remesurée quand le nombre de ses boutons change (`_majRangeeSerree` : une ligne au
+  téléphone).
+- **Caméra** (décision produit) : à hauteur d'homme, sur le ruban, en mode **libre** — le survol ne fait que poser
+  `e.pos` à l'abscisse `s` du trajet (`ItiGuidage.pointA`), une image à la fois, AVANT le reste de la boucle
+  (`_imageCorps`). ⚠️ contrat : tout ce qui suit la place suit donc le survol sans code à part — tuiles, voisins et
+  volumes (`_sceneARefaire`), 🪜 (`_majPassage`), **galerie inclinée** (`_suivrePente` : la caméra descend ou monte
+  sur la pente, la scène passe au niveau d'en face au milieu, sans fondu), chatière et masse au sol (`_placerCamera`),
+  chute ou montée d'un front de masse (`_chuteDepuis`, tirée de `_pas` ; le survol attend la fin de la chute).
+  Aucune règle du pas : le trajet est sur des tracés. Regard :
+  `SURVOL.regard` = 3 m devant sur le trajet (cap et pente du sol jusque-là, `_regardSurvol` ; yeux baissés de
+  0,1 rad pour voir le ruban), tourné en douceur (`SURVOL.virage`), pris d'un coup au départ et à l'arrivée d'un
+  passage.
+- **Changement de niveau** : par un tracé jonction, la pente ci-dessus ; filet : si le trajet est à un niveau et la
+  scène à un autre (`_niveauSurvol`), la scène y passe (`_survolAuNiveau`, tenu par `niveauLibre` comme après 🪜).
+  Par un **POI jonction** (points `via` du trajet, `pathfinder.js`) : un **saut** — arrivé au dernier point du
+  niveau quitté, le geste d'un passage (`_lancerGeste` : fondu, descente ou montée), bascule au noir au premier
+  point du niveau d'arrivée ; la caméra ne parcourt pas le puits.
+- **Départ** : de la place si elle est sur le trajet à son niveau (`ItiGuidage.apercu`, mode « guide », à plus de
+  `ItiSurvol.REGLES.bout` = 2 m des deux bouts), sinon du départ de l'itinéraire, derrière un fondu au noir si l'on en est à
+  plus de 1 m ou à un autre niveau. « Survoler » après un arrêt reprend donc où l'on s'est arrêté ; à l'arrivée, il
+  repart du départ.
+- **Vitesse** (décision produit) : ×1 = 3 m/s (le double d'une marche rapide, l'allure du pavé de la vue), ×2 = 6,
+  ×4 = 12, ×8 = 24 m/s (grandes distances) ; choix gardé d'un survol à l'autre tant que la vue reste ouverte. 1 km :
+  5 à 6 min en ×1, 1 min 30 en ×4, 45 s en ×8. Tant qu'une tuile à portée attend (`e.tuilesReste`), le survol avance au pas : la scène d'abord.
+- **Étapes** (`ItiSurvol.preparer`) : les consignes de `ItiGuidage.construire(road)` — virage, branche, demi-tour
+  (un croisement « tout droit » ne ralentit pas), changement de niveau, étape, arrivée — et les **POI danger**
+  montrés par les filtres à moins de 5 m du trajet de leur niveau (`ItiGuidage.projeter(…, niveau)`). De 5 m avant
+  à 2 m après une étape : 1,5 m/s × √vitesse, plafonné à 3 m/s (1,5 / 2,1 / 3 / 3 m/s : en ×8 comme en ×4 la
+  consigne reste lisible plus de 2 s, mesuré 2,2 à 2,4 s), freinage et relance à 6 m/s². ⚠️ contrat : aucun
+  texte ni calcul du guidage copié — le bandeau est celui du guidage (`_lireGuidage` → `ItiGuidage.apercu` à
+  l'abscisse du survol), **montré pendant le survol même 🪧 Guidage décoché**, chevrons compris. Près d'un danger,
+  `_bandeauSurvol` met « Danger sur le trajet : nom » en tête (triangle, liseré rouge du bandeau d'écart) et la
+  consigne dessous ; le guidage ne connaît pas les dangers, ce texte (`vue3d.survol.danger`) est le seul propre au
+  survol.
+- **Arrêt** (décision produit) : toucher la scène ou la zone du joystick (écouteur en capture sur la vue ; le
+  toucher n'ouvre pas la fiche de ce qu'il vise, `_toucher`), une touche ou un bouton de déplacement, Échap (avant
+  la fermeture de la vue) ou ■ arrêtent le survol et rendent la main **là où l'on est**, en libre : on s'arrête pour
+  regarder un endroit, pas pour revenir au départ. Arrêté aussi par un itinéraire changé ou effacé, un changement de vue (édition ↔ hauteur d'yeux, raison « vue »), le passage en suivi, une place déplacée par autre chose
+  (« Je suis ici », 🪜 touché), une recherche ou un favori, la perte du contexte WebGL ; la fermeture le jette. Arrivée atteinte : toast
+  `vue3d.survol.fin`. **Pause** : l'abscisse est figée, la consigne reste, la boucle est au repos.
+- **Urgence et Secours** (décision produit) : le survol est coupé par leur **état**, pas bouton par bouton —
+  `_urgenceEnCours`, lu à la cadence du guidage (`_veillerSurvol`, 250 ms) : itinéraire d'urgence (`road.urgence`),
+  `SecoursMode.isOpen()`, fenêtre de la Sortie d'urgence (`#kta-sortie-urgence-modal`) ou son choix de position
+  (`#kta-pos-floater[data-kta-urgence]`), `LostMode.isActive()`, `EmergencyMode.isActif()` (Affichage XL), alerte de niveau urgence affichée (`.kta-alert-level-emergency`). Sont
+  ainsi couverts : 🚨 de la vue (qui arrête aussi d'elle-même, avant l'ouverture) et de l'en-tête, commande vocale
+  (`voiceCommand.js` : Sortie d'urgence, Mode Secours), tuile du menu Tracker ouvert depuis la vue, raccourcis du
+  Mode Secours, recherche → assigner, alerte reçue (`alertChecker.js`), sortie d'urgence tracée par une extension.
+  « Survoler » est refusé tant que l'état dure. 🩸 Un nouvel écran d'urgence doit entrer dans
+  `ItiSurvol.urgenceEnCours`.
+  Toute **autre** fenêtre de l'app par-dessus la vue (`_recouverte` : ≡ Filtres, Aide, confirmation) met le survol
+  en **pause**.
+- **Équipe** (décision produit) : la place survolée n'est jamais publiée (`_publierPosition` : retirée dès le
+  lancement, on n'est pas là où est la caméra) ; à l'arrêt ou à l'arrivée, la publication reprend comme pour toute
+  place libre (« en vue 3D »).
+- Aucun recalcul automatique pendant le survol (`_recalerLibre`) ; le tracker, le niveau actif de la carte et le
+  réglage du guidage ne sont pas touchés. À la fermeture, « Je suis ici ? » se pose comme après une marche en libre.
+- **Vu d'en haut, en vue d'édition** (décision produit ; `sv.haut`, `_majSurvolHaut`, `_poserSurvolHaut`) : lancé en
+  vue d'édition, le survol ne la quitte pas. Une **flèche dorée** (`_marqueurSurvol` : le tracé de celle de la
+  mini-carte, `_peindreMiniCarte`, et du marqueur de la carte, `itiSurvolCarte.js > FLECHE` ; couchée au sol,
+  liseré sombre, dessinée par-dessus la scène, sans profondeur ni brouillard, taille liée au recul : lisible à tout
+  zoom) parcourt le ruban, tournée du cap du trajet 3 m devant (`ItiSurvol.devant`). La **caméra d'édition la suit**
+  par son point visé (`e.vise`, décalé le long du regard quand le sol de la flèche n'est pas à 0 : galerie inclinée,
+  masse au sol) ; recul, inclinaison et cap restent ceux de l'utilisateur, qui peut les changer en vol (molette,
+  pincement, ▲ ▼, touches de rotation) sans rien arrêter. ⚠️ contrat : la **place ne bouge pas** (avatar, « Je suis
+  ici ? », tracker, position publiée : rien), le survol n'attend pas les tuiles (la scène se remplit autour du
+  point visé, comme quand on déplace la vue). **Niveau** : celui de la scène suit la flèche, règle de la carte
+  (`ItiSurvol.niveauAffiche` → `_survolAuNiveau`, sans geste de passage : un POI jonction se saute, la flèche
+  reprend au premier point du niveau d'arrivée) et reste celui de l'arrivée. **Pause** (règle de la carte) :
+  toucher la scène ou la glisser d'un doigt (`_survolDoigtPose`, `_survolDoigtBouge`, `_survolDoigtLeve`, écouteurs
+  en capture ; seuil `TAPE.bouge`) met en pause — le toucher n'ouvre aucune fiche et ne pose aucun sommet ; deux
+  doigts ne l'arrêtent pas ; « Reprendre » ramène le point visé sur la flèche et le niveau à celui du trajet, au
+  zoom courant (`pauseSurvol` ; `raisonPause` : `bouton`, `toucher`, `fenetre`). **Arrêt** : arrivée (toast
+  `vue3d.survol.finEdition`), ■, Échap, l'icône, marcher (pavé, clavier, joystick : raison « commande »), changer de
+  vue, et tout ce qui arrête l'autre survol (urgence, greffe, itinéraire, suivi, recherche, contexte perdu) ; la
+  flèche est retirée, la vue et le niveau restent où ils sont. Mêmes vitesses, ralentis, bandeau (consigne lue
+  depuis la flèche, `_lireGuidage`) et commandes : la règle commune `itiSurvol.js`, aucune copie. Pendant le
+  survol, la grille + − ▲ ▼ et ⌖ montent au-dessus de la barre (`.kta-v3d-en-survol`).
+- **Tuile du menu Tracker** (décision produit) : « Survoler l'itinéraire » (`interface.js`), ouverte depuis la vue
+  (icône Tracker de la rangée du haut à hauteur d'yeux, 🧭 de la colonne en édition, `_ouvrirTracker`), ne porte pas
+  `carte: true` : elle ne ferme pas la 3D et lance le
+  survol **de la vue** (`KtaVue3D.survol` : vu d'en haut en édition, à hauteur d'homme sinon) ; un survol de la
+  carte resté en pause sous la vue est arrêté (un seul survol à la fois). Vue fermée : le survol de la carte.
+- **« Ma position » du menu Tracker** (décision produit) : ouverte depuis la vue, la tuile ne ferme pas la 3D non
+  plus (pas de `carte: true`) : `KtaVue3D.allerSurTracker()` ramène la vue à la position réelle du tracker, dans sa
+  vue et son mode. En libre, la place y est posée, à son niveau (`placerSurTracker`), et, à hauteur d'yeux, le
+  regard prend le cap du téléphone s'il est connu (`getPlanRelHeading`) ; le mode reste libre (comme « Ma dernière
+  position » de l'itinéraire : repasser en suivi reste le geste du bouton suivi / libre). En vue d'édition, la
+  caméra détachée revient sur la place (`surPlace`), zoom et inclinaison gardés. Un survol en cours est arrêté.
+  Sans position lisible : `false`, la tuile affiche le message de la carte (`tracker.maPosition.indispo`) et la vue
+  reste ouverte. Preuve : `checkup-vue-3d.js`, `KTA_V3D_SEUL=maposition`.
+- État : `etat().survol` (`dispo`, `montre`, `actif`, `haut`, `pause`, `raisonPause`, `fois`, `sM`, `totalM`,
+  `vitesse`, `etape`, `danger`, `etapes`, `fin`, `marqueur`, `ecartCentrePx`, `niveaux`) ; API
+  `KtaVue3D.survol.lancer() / pause([oui]) / vitesse(n) / arreter() / actif() / proposee() / raison()`.
+- Preuve : `checkup-vue-3d.js`, `KTA_V3D_SEUL=survol` (réseau fictif à 2 niveaux : croisement, danger, virage,
+  galerie inclinée, virage, puits, arrivée ; survol complet en ×8, états d'urgence, place jamais publiée), Chromium
+  et WebKit ; `KTA_V3D_SEUL=survolEdition` (même réseau, vue d'édition : icône, tuile du menu Tracker sans fermer
+  la vue, flèche suivie image par image, zoom et inclinaison gardés, niveaux, pause au toucher et reprise, arrêts,
+  place jamais publiée, téléphone).
 
 ### Ajuster une forme en vue d'édition (décision du 04/11/2026)
 
@@ -2650,20 +2998,26 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 - **🗺️ Plan au sol** (décision produit : livré si la mémoire suit) : interrupteur de la barre, coupé par défaut, gardé
   tant que la vue est ouverte, offert à **tous les niveaux** : un niveau ≠ 0 qui a ses calques image
   (`imageLayers[].level`, `window._ktaImageOverlays`) montre ceux-là (calés comme sur la carte, lus depuis leur URL
-  s'ils ne sont pas posés), sinon le plan de base ; changer de niveau la redessine. Une texture
-  carrée (1024 px au doigt, 2048 au pointeur fin), à une place fixe, redessinée à un quart d'écart (place ou
-  emprise). ⚠️ contrat (décision produit) : le plan affiché ne tient pas compte de la limite, mais de ce qui est à
-  l'écran — son emprise (`_rayonPlanSol`) suit le cadrage (recul en vue d'édition, champ proche à hauteur d'yeux), la
-  portée plafonnée à celle de la case cochée, jamais la portée de construction. 🩸 Tirée de la portée, case décochée,
-  la même texture couvrait tout le plan et le niveau de tuiles V2 tombait au plus grossier : 20 → 0,8 px/m (relevé
-  fictif), 0,16 px/m et z −3 (plan V2 de 3,8 km) au même cadrage (`checkup-plan-sol-portee.js`). Limite connue : en
-  vue d'édition rasante, portée « Tout le plan », le plan au sol s'arrête à ~70 m alors que les structures vont
-  jusqu'à l'horizon ; source : les `<img>` du fond déjà chargés par la carte (direct, tuiles V1), plan V2 :
-  `ktaDessinerRegionTuiles` (tuiles du ZIP ou du cache, niveau le moins détaillé qui suffit). Libérée coupée, à la
-  fermeture et à la perte du contexte. Centrée sur le centre de la scène (le point visé, caméra détachée). ⚠️ contrat :
-  dessinée juste après le sol (`ORDRE_SOL` −0,6 < `PLAN_SOL.ordre` −0,5 < le reste), sans test ni écriture de
-  profondeur, trouée par les bouches comme le sol : tracés, zones et structures passent dessus par la profondeur du sol
-  (🩸 posée 6 mm au-dessus et départagée par la profondeur, elle dépendait de la précision du tampon de profondeur).
+  s'ils ne sont pas posés), sinon le plan de base ; changer de niveau le redessine. **Deux textures** carrées
+  (`PLAN_SOL`), posées à une place fixe et redessinées à un quart d'écart (place ou emprise) ; vue immobile, rien.
+  **Proche**, nette, centrée sur le point visé : 1,3 × le recul de part et d'autre, 12 m au moins
+  (`_cotePlanProche`). ⚠️ contrat (décision produit) : elle suit le cadrage seul, ni la portée ni la case 🛡️ n'y
+  entrent — même netteté au même cadrage, même niveau de tuiles V2 (`checkup-plan-sol-portee.js`). **Lointaine**,
+  grossière, dessinée dessous (`_empriseLoin`) : case cochée, le carré de sol vu (2,4 × `_rayonPlanSol` : le rayon
+  vu, portée de la case) autour du point visé ; case décochée (« Tout le plan »), le carré qui contient l'image du
+  plan, peint une fois par niveau et jamais repeint en se déplaçant ; plan de plus de 1 200 m : 1 200 m autour du
+  point visé (limite connue : sol nu au-delà de 600 m). 🩸 Une seule texture ne peut pas être nette de près et aller
+  jusqu'à l'horizon : étendue à la portée « Tout le plan », 20 → 0,8 px/m (relevé fictif) et niveau de tuiles le plus
+  grossier ; tenue au cadrage, sol nu au-delà de ~70 m en vue rasante. ⚠️ contrat (mémoire bornée) : côté en pixels
+  plafonné par l'appareil (proche 1024 au doigt, 2048 au pointeur fin ; lointaine 512 et 1024) et par le plan — deux
+  fois sa densité (`APP_CONFIG.scale`), 256 px au moins : un plan peu dense coûte moins que l'ancienne texture unique
+  (mesures : `ETUDE_VUE_3D.md`). Source : les `<img>` du fond déjà chargés par la carte (direct, tuiles V1), plan V2 :
+  `ktaDessinerRegionTuiles` (tuiles du ZIP ou du cache, niveau le moins détaillé qui suffit : fin pour la proche,
+  grossier pour la lointaine). Libérées coupé, à la fermeture et à la perte du contexte. ⚠️ contrat : dessinées juste
+  après le sol (`ORDRE_SOL` −0,6 < lointaine −0,5 < proche −0,45 < le reste), sans test ni écriture de profondeur,
+  trouées par les bouches comme le sol : tracés, zones et structures passent dessus par la profondeur du sol (🩸 posé
+  6 mm au-dessus et départagé par la profondeur, le plan dépendait de la précision du tampon de profondeur ; sans
+  profondeur, `camera.far` à la diagonale du plan ne lui coûte rien).
 - **Sol et plafond noirs 🧱 coupé** (décision produit, `_grainSol`) : carré qui suit et pièces des galeries noirs,
   sans carte ni relief, dans les trois rendus ; allumé, le sol damé et le ciel de carrière (§ Sol et ciel de
   carrière). Le matériau change, rien n'est reconstruit, et rien n'est dessiné tant que 🧱 reste coupé.
@@ -2680,7 +3034,8 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   `_niveauxMontres` : vide, il voilait le sol du niveau actif sur du noir — checkup § 57, `KTA_V3D_SEUL=solfiltre`),
   modèle et hauteur du
   voisin, groupe décalé de son **altitude** (`_altitudeVoisin` : `KtaGalerie.denivele`, sols et hauteurs du lot A, repli
-  sans sols d'une hauteur de galerie et 2 m de roche par niveau franchi, comme la galerie inclinée ; jamais du mauvais
+  sans sols d'une hauteur de galerie et du plancher réglé du niveau (2 m par défaut) par niveau franchi, comme la
+  galerie inclinée ; jamais du mauvais
   côté, au pire à la
   même altitude). Mixte et structures : sol et plafond d'un seul tenant au voisin aussi (`_placerVoisins`). Sans
   panneaux de POI (dessinés sans test de profondeur pour rester lisibles, ils se liraient à travers la roche et se
@@ -2707,6 +3062,14 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   couvrirait la scène, comme son plafond qu'elle retire : `_voisinCache`). **À hauteur d'yeux** (même réglage, décision produit) : le voisin **juste** au-dessus et **juste** en dessous (`_transparenceYeux` : deux plus proches de `_niveauxEdition`, jamais un niveau entremêlé, jamais en rendu structures) se voit à travers le plafond et le sol, là seulement où une de ses galeries passe à l'aplomb. Ses tuiles posent un **masque** (`_masqueTransparence` : éventails de leurs pièces à la hauteur du plafond ou du sol actif, bit `GABARIT.transparence`, un seul bit pour les deux côtés : l'œil est entre le sol et le plafond, leurs plans ne se recouvrent jamais à l'écran) ; le sol et le plafond opaques du niveau actif n'y sont pas dessinés, leur copie **voilée** l'est (`_matVoile`, `ESTOMPE.voile` 0,65, `ORDRE_VOILE` : avant l'eau et les zones du niveau actif) : le sol se lit toujours comme un sol. Le voisin passe en matériau **opaque non éclairé** (`_matEstompe` « yeux » : sa couleur propre, brouillard gardé ; ses transparents d'origine restent transparents, `ORDRE_FANTOME` ; 🩸 côté d'origine gardé : en `DoubleSide`, le sol du dessus vu par-dessous et le plafond du dessous vu par-dessus feraient écran sur la galerie). 🩸 Un fantôme transparent coûtait ~10 ms par image au téléphone : opaque, il est caché partout par le niveau actif et ne paraît que sous le voile (coût mesuré dans le bruit, checkup § 46 bis). Portée voulue : à quelques mètres, le regard en biais n'atteint pas la géométrie du voisin (la roche entre les niveaux n'est pas dessinée) ; on voit **où** passe sa galerie (bande voilée), et la galerie elle-même en passant dessous ou dessus. Le pas et la visée lisent les données, jamais le dessin : le sol reste solide. « Actif seul » (≡) retire tous les voisins
   (`_niveauxMontres` lit `visibleLevels`). Checkup § 46
   (`KTA_V3D_SEUL=estomper`), § 46 bis (`=transparence`), § 48 (`=fantome`).
+- **Capture de la vue** (ligne « Capturer la vue » du panneau ⚙️, `capturer`, pas dans la rangée du haut) : PNG du
+  canvas WebGL seul, sans les boutons ; nom `myktamap-vue3d-AAAAMMJJ-HHMMSS.png`. La scène est rendue puis lue aussitôt,
+  en SYNCHRONE (`toDataURL` → Blob, pas `toBlob` dont le rappel tardif ferait refuser le partage iOS)
+  (le tampon d'un contexte sans `preserveDrawingBuffer` est vidé après l'image montrée :
+  jamais `preserveDrawingBuffer: true`, coût permanent). Agit au `click` (le partage iOS exige une activation, que le
+  toucher ne donne qu'au relâchement). Enregistrement par `utils.js > ktaEnregistrerFichier(blob, nom, surOk)` :
+  feuille de partage avec le fichier sur iPhone / iPad (`canShare({files})`), sinon lien `download` ; toast de succès.
+  Checkup `KTA_V3D_SEUL=capture` (§ capture, Chromium puis WebKit, iPhone simulé par partage factice).
 - **Sol du niveau actif en vue d'édition** (`_maniereSol`, `_majSolActif`, décision produit ; rendus structures et
   mixte, dont le sol d'un seul tenant cachait tout le dessous ; pas en galerie, où rien de plein n'est sous les
   galeries) : 🌫️ activé, 🗺️ plan au sol éteint et niveau actif qui n'est pas le plus profond du plan → 🧱 coupé :
@@ -2814,7 +3177,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   (`KTA_V3D_SEUL=entremeles`), § 51 (`=zonejonction`), § 53 (`=jonction-tremie`) et § 54
   (`=jonction-piliers` : structures des deux niveaux à cheval sur la zone, vues du 0 et du +1).
 
-### Rechercher et y aller en 3D (QCM du 08/11/2026)
+### Rechercher depuis la 3D (QCM du 08/11/2026 ; sans déplacement, décision du 02/12/2026)
 
 - **Même fenêtre, même portée** : 🔍 (rangée du haut, dans les deux vues, `ui.md` § Vue 3D) et Ctrl/Cmd+K ouvrent la
   recherche de la carte (`searchPoints.js` : points, tracés, zones, structures, mêmes filtres), au-dessus de la vue.
@@ -2823,22 +3186,37 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   (posée par `_brancher`, retirée par `_demonter`), le résultat choisi va à `fn({ kind, item, layerId, label })` ;
   `true` = pris, la carte dessous ne bouge pas. Sans preneur (vue fermée), la recherche montre le résultat sur la
   carte comme avant. Un seul preneur.
-- **« Y aller en 3D »** (`vue3d.js > allerA`) : la vue passe en **libre** (le tracker ne bouge pas), prend le niveau
-  de l'objet s'il n'est pas sur le sien (`niveauLibre`, comme ▲ ▼ de la vue d'édition ; derrière le geste d'un
-  passage, `_lancerGeste`) — le niveau de la vue s'il est l'un des siens (zone ou POI sur plusieurs niveaux), le
-  départ d'un tracé jonction —, se place devant la cible et ouvre la fiche : fiche du point (`_ouvrirFiche`) ou de
+- **Le résultat choisi ne déplace pas la vue** (`vue3d.js > allerA` ; décision produit du 02/12/2026, cohérence
+  avec le guidage : « Y aller » doit partir d'où l'on est, pas du point cherché) : place, niveau et mode gardés, la
+  caméra **pivote** vers la cible (`_capVers` : cap seulement, même loin ou derrière un mur ; caméra rattachée en vue
+  d'édition), puis la fiche s'ouvre : fiche du point (`_ouvrirFiche`, avec « Y aller », « 📍 Je suis ici »…) ou de
   l'objet comme un toucher (`_ouvrirFicheObjet`), même si le réglage 🗂️ Fiches est coupé (le choix est explicite).
   Cible : le point précis d'un POI (`KtaPoiPrecis.cible`), le milieu d'un tracé ou d'une structure en ligne (à
   mi-longueur), le centre des sommets d'une zone ou d'une structure (celui de la carte). L'objet est relu tel que la
-  vue le lit (`_retrouver` : un POI de calque lu par la recherche dans le fichier du calque).
-- **Place** (`_placeDevant`) : en vue d'édition, à 2 m de la cible, cap gardé, caméra rattachée (elle vise 2 m devant
-  la place : la cible au centre de l'écran). À hauteur d'yeux, la première place libre (`_coince`, structures
-  comprises) à 2, 3,5, 5 puis 8 m, du côté d'où l'on vient d'abord, face à la cible ; aucune : le point libre le plus
-  proche (`_pointLibre`). La place peut être hors de vue de la cible (pas de test de ligne de vue).
-- Objet masqué (filtre, calque, niveau décoché) : la vue s'y place, un toast le dit, la fiche d'objet se ferme à la
-  première relecture (`_majFicheObjet`). Une greffe qui coupe les fiches (jeu) : 🔍 caché, choix refusé avec un toast.
-  « Je suis ici ? » à la fermeture le propose comme après un déplacement.
-- Garde-fou : `checkup-vue-3d.js > sectionRecherche3D` (`KTA_V3D_SEUL=recherche`) ; la 2D :
+  vue le lit (`_retrouver` : un POI de calque lu par la recherche dans le fichier du calque). Un survol en cours
+  s'arrête (raison `recherche`). Un favori de ⭐ passe par le même chemin.
+- **En suivi**, le cap est celui de l'appareil : le regard est **tenu** vers la cible (`e.regard`, relu par
+  `_lireTracker` à la place de la boussole, recalculé depuis la place qui avance) tant que cette fiche est ouverte ;
+  la vue reste en suivi. Fiche fermée (✕, Échap, « Y aller », « Je suis ici »…), la boussole reprend.
+- **Objet d'un autre niveau** (`_niveauCible` : le niveau de la vue s'il est l'un des siens — zone ou POI sur
+  plusieurs niveaux —, sinon le sien, le départ d'un tracé jonction) : pivot vers sa position en plan, la vue reste
+  sur son niveau ; le bandeau du niveau le dit (`_annoncerAutreNiveau`, `vue3d.rechercheAutreNiveau`, « Au niveau
+  −1 : la vue reste au niveau 0 », 4 s). Une fiche d'objet d'un autre niveau se ferme à la première relecture, comme
+  celle d'un objet masqué ; celle d'un POI reste. Pour y aller : « 📍 Je suis ici » (la vue s'y pose, § Vue 3D) ou
+  « Y aller ».
+- **« Y aller » de cette fiche** : `origineItineraire()` comme pour un toucher — libre, de la place de la 3D (celle
+  d'où l'on cherchait), tracker non recalé ; suivi, du tracker ; tracker arrêté, « D'où pars-tu ? ».
+- **Place devant un point** (`_placeDevant`, servie par `_placerPres` à « 📍 Je suis ici ») : en vue d'édition, à 2 m
+  de la cible, cap gardé, caméra rattachée (elle vise 2 m devant la place : la cible au centre de l'écran). À hauteur
+  d'yeux, la première place libre (`_coince`, structures comprises) à 2, 3,5, 5 puis 8 m, du côté d'où l'on vient
+  d'abord, face à la cible ; aucune : le point libre le plus proche (`_pointLibre`). La place peut être hors de vue
+  de la cible (pas de test de ligne de vue).
+- Objet masqué (filtre, calque, niveau décoché) : la vue se tourne vers lui, un toast le dit, la fiche d'objet se
+  ferme à la première relecture (`_majFicheObjet`). Une greffe qui coupe les fiches (jeu) : 🔍 caché, choix refusé
+  avec un toast. La place ne bougeant pas, la fermeture ne pose pas « Je suis ici ? » pour une recherche.
+- Garde-fou : `checkup-vue-3d.js > sectionRecherche3D` (`KTA_V3D_SEUL=recherche` : pivot, autre niveau, « Y aller »
+  en libre et en suivi, « Je suis ici » en libre au −1 et en suivi), § 10b du parcours complet (« Je suis ici » d'une
+  fiche touchée), `sectionMenusHaut` (favori) ; la 2D :
   `checkup-raccourcis.js` (Ctrl+K) et le dernier point de la section (vue fermée, la carte reprend le choix).
 
 ### Mini-carte (QCM du 09/11/2026)
@@ -2934,8 +3312,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   recale et part de la position 3D, la 3D ne bouge pas. La 3D suit un tracker fixé depuis elle (§ 10b) : recalage
   pendant la vue → place sur le tracker à son niveau ; 3D à 10 m sur l'autre niveau, « Y aller » → « Ma dernière
   position » → 3D sur le tracker (niveau 0, cap gardé), itinéraire parti de là, tracker non recalé ; « Je suis ici »
-  d'une fiche (tracker actif) → tracker ajusté dans la galerie, 3D à cette position ajustée, fermer sans « Je suis
-  ici ? » ; « Me repositionner » → vue fermée, picker, niveau 1 choisi → vue rouverte en libre au point et au niveau 1,
+  d'une fiche touchée (tracker actif, libre) → tracker ajusté dans la galerie, 3D posée devant le POI, face à lui,
+  fermer sans « Je suis ici ? » ; en suivi → vue restée en suivi, sur le tracker recalé ; « Me repositionner » → vue fermée, picker, niveau 1 choisi → vue rouverte en libre au point et au niveau 1,
   cap gardé, tracker et itinéraire au point, fermer sans question. Mixte (§ 11), sur une galerie fictive qui
   débouche sur une chambre (fronts et six piliers) : tube avant la chambre, aucune paroi dans la chambre ni à travers
   une structure, bout ouvert, eau du tube découpée et eau de la chambre entière, POI de la chambre à sa place et POI du
@@ -2993,7 +3371,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   au 0, sommets à 3 cm, une reconstruction, visé ; glisser, pincer, deux doigts, molette, Maj + molette → aucun sommet ;
   annulé ; mur fermé par ✅, mur en ligne, zone, tracé (aucune reconstruction pendant), aimantation, mesure de 10 m et
   son étiquette ; sortie de la vue d'édition (objet de 2 sommets abandonné), Échap, fermeture (objet de 3 sommets gardé) ;
-  greffe `fiches: false` ; lecture seule ; plan au sol (visible au −1, une texture au 0, libérée) ; rendu galerie →
+  greffe `fiches: false` ; lecture seule ; plan au sol (visible au −1, deux textures au 0, libérées) ; rendu galerie →
   mixte ; même pilier à la souris sur la carte : mêmes champs, sommets, historique.
   Mesures 📏 ⛏️ (§ 40, `=mesures`, souris et doigt, tracés fictifs au 0 et au −1, vue au −1, carte au 0) : absentes à
   hauteur d'yeux, dans 📐 en vue d'édition ; panneau 📏 par-dessus la vue (`elementFromPoint`), niveau de la vue seul
@@ -3007,7 +3385,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   pan de 68 m → tuiles et panneau lointain construits là, place restée ; recul 150 m → panneau réduit à son icône de 28 px, fiche
   ouverte de loin à taille normale, tuiles posées, bord de l'écran vu sur la scène, le sol nu ou le noir du brouillard (inclinaison
   par défaut et rasante), tap d'un outil armé posé au sol à 5 cm (centre et haut de l'écran) ; bornes 6 / 150 m aux
-  boutons (grisés), à la molette et au pincement ; plan au sol redessiné sur 2,4 × le rayon vu à 150 m et vu à l'écran ; outil armé : glisser ne pose rien, le tap suivant pose sous le doigt (5 cm) ; bandeau (2
+  boutons (grisés), à la molette et au pincement ; plan au sol redessiné à 150 m (proche sur 2,6 × le recul, lointaine sur 2,4 × le rayon vu) et vu à l'écran ; outil armé : glisser ne pose rien, le tap suivant pose sous le doigt (5 cm) ; bandeau (2
   sommets, 3e, surface, désarmé caché, sans chevaucher boussole, joystick, pavé ni zoom) ; angle droit → « 90° » comme
   la carte ; survol (pilier, cavage fermé) en édition, bloqué à hauteur d'yeux, place dégagée au retour ; plan au sol
   au point visé et vu à l'écran (pixels d'une capture) ; 🧱 coupé : sol et plafond noirs (trois rendus), plan au sol visible dessus, parois de galerie à la couleur de légende

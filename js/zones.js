@@ -237,10 +237,16 @@ function fermerZoneEnCours() {
 // un de ses niveaux visible (_niveauxZone : `niveaux`, sinon `level`, sinon 0 ; un seul polygone pour tous), état
 // d'une extension (ktaExtensions.js > filtrerEtats), types du FilterPanel.
 // 🩸 La zone en cours de tracé passe toujours (comme road.js > _tracePasseFiltres).
-function _zonePasseFiltres(zone) {
-  if (zone === currentZone) return true;
+// `dessous` : la zone est jugée sur le niveau où elle débouche (masseSol.js > debouche), pas sur les siens : c'est
+// là que se dessine le contour de son ouverture au plafond.
+function _zonePasseFiltres(zone, dessous) {
+  if (zone === currentZone) return !dessous;
   const cfg = window.APP_CONFIG || {};
-  if (cfg.multiLevel === true) {
+  if (dessous) {
+    const d = typeof window.ktaDeboucheZone === "function" ? window.ktaDeboucheZone(zone) : null;
+    const vis = Array.isArray(cfg.visibleLevels) ? cfg.visibleLevels : [0];
+    if (!d || vis.indexOf(d.dessous) < 0) return false;
+  } else if (cfg.multiLevel === true) {
     const vis = Array.isArray(cfg.visibleLevels) ? cfg.visibleLevels : [0];
     if (!_niveauxZone(zone).some(function(n) { return vis.indexOf(n) >= 0; })) return false;
   }
@@ -274,7 +280,15 @@ function renderZones() {
 
   zonesAffichage.forEach(function(zone) {
     if (!zone.points || zone.points.length === 0) return;
-    if (!_zonePasseFiltres(zone)) return;
+    if (!_zonePasseFiltres(zone)) {
+      // Sol abaissé qui débouche, son niveau masqué mais celui du dessous affiché : le contour de l'ouverture seul.
+      if (zone.points.length >= 3 && _zonePasseFiltres(zone, true)) {
+        const sd = _resolveZoneStyle(zone.type, zone);
+        window.ktaMarquesDebouche(zone, target, sd ? sd.color : "#6b5532", "dessous")
+          .forEach(function(c) { zoneLayers.push(c); });
+      }
+      return;
+    }
 
     const latlngs = zone.points.map(function(p) { return convertCoord(p.x, p.y); });
     const style = _resolveZoneStyle(zone.type, zone) || _resolveZoneStyle("remblais");
@@ -307,6 +321,9 @@ function renderZones() {
       zoneLayers.push(polygon);
       // Masse au sol : chevrons de pente de ses rampes, à la couleur du contour.
       window.ktaChevronsRampes(zone, target, polygonOpts.color).forEach(function(c) { zoneLayers.push(c); });
+      // Sol abaissé qui débouche : flèche ↓ et niveau atteint.
+      window.ktaMarquesDebouche(zone, target, polygonOpts.color, "niveau")
+        .forEach(function(c) { zoneLayers.push(c); });
       // État donné par une extension (prise etatObjet) : pointillé ; sans prise, uid noté seulement.
       if (window.KtaExtensions && typeof window.KtaExtensions.marquerCouche === "function") {
         window.KtaExtensions.marquerCouche(polygon, zone.uid, polygonOpts.dashArray);
@@ -528,6 +545,81 @@ window.ktaChevronsRampes = function(zone, layer, color) {
       lineJoin: "round", className: "kta-rampe-chevron" }).addTo(layer));
   });
   return out;
+};
+
+// ── Sol abaissé qui débouche sur le niveau du dessous (masseSol.js > debouche) ──────────────────────────────
+// Marques de `zone` sur `layer`, à la couleur `color` (celle du contour), jamais interactives → couches.
+//   "niveau"  : sur le niveau de la zone, flèche ↓ (liseré clair dessous) et étiquette du niveau atteint ;
+//   "dessous" : sur le niveau où elle débouche, le contour de l'ouverture au plafond, en pointillé, sans fond.
+// ⚠️ contrat : une seule géométrie pour la carte et les exports (masseSol.js > marquesDebouche, exporter.js).
+window.ktaMarquesDebouche = function(zone, layer, color, quoi) {
+  const d = typeof window.ktaDeboucheZone === "function" ? window.ktaDeboucheZone(zone) : null;
+  if (!d || !layer || !window.KtaMasseSol) return [];
+  const out = [];
+  if (quoi === "dessous") {
+    const ll = zone.points.map(function(q) { return convertCoord(q.x, q.y); });
+    ll.push(ll[0]);
+    out.push(L.polyline(ll, { color: "#ffffff", weight: 5, opacity: 0.7, interactive: false,
+      className: "kta-debouche-lisere" }).addTo(layer));
+    out.push(L.polyline(ll, { color: color, weight: 2.5, opacity: 1, dashArray: "2 6", lineCap: "round",
+      interactive: false, className: "kta-debouche-ouverture" }).addTo(layer));
+    return out;
+  }
+  const sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale);
+  const m = window.KtaMasseSol.marquesDebouche(zone, sc);
+  if (!m) return out;
+  // Liserés clairs d'abord, traits ensuite : le liseré de la pointe ne recouvre pas la hampe.
+  const lls = m.fleche.map(function(pts) { return pts.map(function(q) { return convertCoord(q.x, q.y); }); });
+  lls.forEach(function(ll) {
+    out.push(L.polyline(ll, { color: "#ffffff", weight: 7, opacity: 0.8, interactive: false, lineCap: "round",
+      lineJoin: "round", className: "kta-debouche-lisere" }).addTo(layer));
+  });
+  lls.forEach(function(ll) {
+    out.push(L.polyline(ll, { color: color, weight: 3.5, opacity: 1, interactive: false, lineCap: "round",
+      lineJoin: "round", className: "kta-debouche-fleche" }).addTo(layer));
+  });
+  const texte = typeof window.ktaFormatNiveau === "function" ? window.ktaFormatNiveau(d.dessous) : String(d.dessous);
+  out.push(L.marker(convertCoord(m.ancre.x, m.ancre.y), { interactive: false, keyboard: false,
+    icon: L.divIcon({ className: "kta-debouche-etiquette", html: window.ktaEsc(texte), iconSize: null,
+      iconAnchor: [0, 9] }) }).addTo(layer));
+  return out;
+};
+
+// « Proposer un raccord » (fiche d'un sol abaissé qui débouche) : le tracé jonction proposé (masseSol.js >
+// proposerRaccord) est montré en aperçu sur la carte, puis créé seulement si l'utilisateur le valide (décision
+// produit : comme les raccords d'un passage entre niveaux, rien n'est écrit sans validation). Un niveau sans galerie
+// à portée : dit, rien n'est proposé (le tracé ne relierait rien).
+window.ktaProposerRaccordDebouche = function(zone) {
+  const M = window.KtaMasseSol, t = function(k, p) { return window.I18n.t(k, p); };
+  const p = M ? M.proposerRaccord(zone) : null;
+  const fmt = function(n) { return typeof window.ktaFormatNiveau === "function" ? window.ktaFormatNiveau(n) : n; };
+  if (!p) return Promise.resolve(null);
+  if (p.manque.length || p.points.length < 2) {
+    const rayon = p.rayon && p.rayon.metres ? window.formatDistance(p.rayon.m, 0)
+      : Math.round(p.rayon ? p.rayon.px : 0) + " px";
+    return window.ktaAlerte(t("masseSol.debouche.sansGalerie", { niveaux: p.manque.map(fmt).join(", "),
+      rayon: rayon }), { titre: t("masseSol.debouche.raccordTitre") }).then(function() { return null; });
+  }
+  const carte = window.map, cible = _zoneTarget();
+  const style = (typeof window.ktaResolveStyle === "function" && window.ktaResolveStyle("traces", "jonction")) || {};
+  const ll = p.points.map(function(q) { return convertCoord(q.x, q.y); });
+  const apercu = L.polyline(ll, Object.assign({}, style, { interactive: false, className: "kta-debouche-apercu" }))
+    .addTo(cible);
+  try { carte.fitBounds(L.latLngBounds(ll).pad(0.6), { animate: false, maxZoom: carte.getZoom() }); } catch (e) {}
+  return window.ktaConfirm(window.ktaEsc(t("masseSol.debouche.raccordTexte",
+    { de: fmt(p.fromLevel), vers: fmt(p.toLevel) })), {
+    titre: window.ktaEsc(t("masseSol.debouche.raccordTitre")),
+    okLabel: window.ktaEsc(t("masseSol.debouche.raccordOui")),
+    cancelLabel: window.ktaEsc(t("masseSol.debouche.raccordNon"))
+  }).then(function(ok) {
+    window.ktaRetirerCalque(apercu, cible);
+    if (!ok || !window.KtaConvertir) return null;
+    const trace = window.KtaConvertir.creerRaccordDebouche(p.points, p.fromLevel, p.toLevel);
+    if (trace && window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
+      window.OOMGuard.showToast(t("masseSol.debouche.raccordCree"), "success");
+    }
+    return trace;
+  });
 };
 
 // « Placer une pente » (fiche d'une masse au sol), en deux touchers : le BORD BAS (près d'un bord de la zone,

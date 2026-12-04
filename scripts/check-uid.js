@@ -181,9 +181,12 @@ t("changement de niveau d'un tracé / zone / structure : touch juste après la m
   (CONV.match(/_poserNiveau\(/g) || []).length === 3);
 // 🩸 Une réception de synchro remplace un objet par une copie de même uid : la référence d'une fiche ouverte n'est plus
 // dans la liste. Toute recherche d'objet de session dans convertirObjet passe par _indexDe (référence, puis uid).
-t("convertirObjet : objet retrouvé par référence PUIS par uid (convertir, supprimer, niveau, niveaux d'une jonction, d'une zone ou d'une zone jonction, part comblée, sorte, rampes et leur fin, lot, recollage), jamais indexOf seul",
-  (CONV.match(/_indexDe\(/g) || []).length === 13 && (CONV.match(/liste\.indexOf\(/g) || []).length === 1 &&
+t("convertirObjet : objet retrouvé par référence PUIS par uid (convertir, supprimer, niveau, niveaux d'une jonction, d'une zone ou d'une zone jonction, part comblée, sorte, débouché, rampes et leur fin, lot, recollage), jamais indexOf seul",
+  (CONV.match(/_indexDe\(/g) || []).length === 14 && (CONV.match(/liste\.indexOf\(/g) || []).length === 1 &&
   /liste\.findIndex\(function \(o\) \{ return o && o\.uid === obj\.uid; \}\)/.test(CONV));
+t("sol abaissé qui débouche (sa fiche) : touch juste après la mutation ; raccord validé : uid et date posés",
+  /if \(oui\) cible\.debouche = true; else delete cible\.debouche;\s*if \(window\.KtaUid\) window\.KtaUid\.touch\(cible\);/.test(CONV) &&
+  /window\.KtaUid\.ensure\(trace, "rd"\); window\.KtaUid\.touch\(trace\);/.test(CONV));
 t("niveaux d'une zone (sa fiche) : touch juste après la mutation",
   /cible\.niveaux = apres;\s*_normaliserNiveaux\(cible\);\s*if \(window\.KtaUid\) window\.KtaUid\.touch\(cible\);/.test(CONV));
 t("niveaux d'une zone jonction (sa fiche) : touch juste après la mutation",
@@ -337,6 +340,16 @@ t("ktaUid est précaché (sw.js)", /"\.\/js\/ktaUid\.js"/.test(SW));
     KU.setTracesCopie([{ uid: "pt_n_nnnnnn", deletedAt: 3, calque: "c" }, { uid: "x", deletedAt: 1 }, { uid: "pt_v_vvvvvv", deletedAt: 1, calque: "" }]);
     t("setTracesCopie : entrées sans calque ignorées, l'uid quitte les traces ordinaires",
       copies().join() === "pt_n_nnnnnn@c" && traces().length === 0);
+    // Trace redatée pour l'emporter sur une copie intacte reçue : `renvoi` survit à la sauvegarde et à la fusion.
+    KU.tombstoneCopie("pt_n_nnnnnn", "c", 4, 50);
+    const rv = () => JSON.stringify(KU.getTracesCopie().find((x) => x.uid === "pt_n_nnnnnn"));
+    t("tombstoneCopie(…, renvoi) : instant de renvoi exposé (renvoi)", rv() === JSON.stringify({ uid: "pt_n_nnnnnn", deletedAt: 4, calque: "c", renvoi: 50 }));
+    KU.setTracesCopie(KU.getTracesCopie());
+    t("setTracesCopie(getTracesCopie()) : `renvoi` relu (sauvegarde locale)", JSON.parse(rv()).renvoi === 50);
+    KU.remplacerTraces([{ uid: "pt_n_nnnnnn", deletedAt: 6 }]);
+    t("remplacerTraces : `renvoi` gardé, date fusionnée", JSON.parse(rv()).renvoi === 50 && JSON.parse(rv()).deletedAt === 6);
+    KU.tombstoneCopie("pt_n_nnnnnn", "c", 7);
+    t("trace de copie posée sans renvoi : pas de champ `renvoi`", !("renvoi" in JSON.parse(rv())));
     KU.setTracesCopie([{ uid: "pt_w_wwwwww", deletedAt: Date.now() - 91 * 864e5, calque: "c" }]);
     t("purge : une trace de copie de 91 jours part aussi", KU.purge() === 1 && copies().length === 0);
 

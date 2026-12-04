@@ -54,6 +54,8 @@
 
   // ⚠️ Niveaux d'un objet (POI ou zone), triés, sans doublon, `level` toujours inclus ; sans `niveaux` = [level].
   // Règle unique, exposée aussi en window.ktaNiveauxObjet : zones.js, pathfinder.js, exports, filtres la lisent.
+  // ⚠️ contrat (décision produit) : un POI entre niveaux posé dans le contour d'un sol abaissé qui débouche porte
+  // d'office ses deux niveaux (masseSol.js > deboucheDuPoi : la zone sert de raccord), sans champ `niveaux`.
   function niveaux(p) {
     if (!p) return [0];
     const lvl = Number.isInteger(p.level) ? p.level : 0;
@@ -61,7 +63,17 @@
     (Array.isArray(p.niveaux) ? p.niveaux : []).forEach(function (n) {
       if (Number.isInteger(n) && out.indexOf(n) < 0) out.push(n);
     });
+    const db = _debouche(p);
+    if (db) [db.d.niveau, db.d.dessous].forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
     return out.sort(function (a, b) { return a - b; });
+  }
+
+  // Débouché que le POI raccorde ({ zone, d }), ou null : seuls les tags entre niveaux sont regardés (le test est
+  // fait pour chaque POI et chaque zone à l'affichage).
+  function _debouche(p) {
+    if (TAGS_ENTRE_NIVEAUX.indexOf(tagDe(p)) < 0 || !_mlOn()) return null;
+    const M = window.KtaMasseSol;
+    try { return M && typeof M.deboucheDuPoi === "function" ? M.deboucheDuPoi(p) : null; } catch (e) { return null; }
   }
 
   // Jonction = tag qui porte des niveaux ET au moins deux niveaux, en plan multi-niveau.
@@ -76,6 +88,19 @@
       return a && Number.isInteger(a.level) && nv.indexOf(a.level) >= 0 &&
              typeof a.x === "number" && typeof a.y === "number";
     });
+  }
+
+  // Raccords que l'ITINÉRAIRE emprunte : les raccords validés ; pour un POI qui raccorde un débouché, à chacun de
+  // ses deux niveaux sans raccord validé, celui que la zone donne (masseSol.js > accrochesPoi). La place du POI en
+  // vue 3D ne les lit pas (accroches : il reste dans le trou).
+  function accrochesItineraire(p) {
+    const out = accroches(p), db = _debouche(p);
+    if (db) {
+      window.KtaMasseSol.accrochesPoi(p, db.zone, db.d).forEach(function (a) {
+        if (!out.some(function (q) { return q.level === a.level; })) out.push(a);
+      });
+    }
+    return out;
   }
 
   // POI jonctions du plan ouvert : session + calques.
@@ -296,11 +321,14 @@
     if (!moyen(tagDe(point))) {
       return '<div class="kta-popup-jonction">' + _esc(_t("poiJonction.fiche.niveaux", { liste: nv })) + '</div>';
     }
-    const n = accroches(point).length;
-    const rac = n === 0 ? _t("poiJonction.fiche.raccords0")
+    // Posé dans un sol qui débouche : la zone raccorde ses deux niveaux (accrochesItineraire), la fiche le dit au
+    // lieu d'avertir « aucun raccord ».
+    const n = accroches(point).length, db = n === 0 && _debouche(point);
+    const rac = db ? _t("poiJonction.fiche.raccordDebouche")
+              : n === 0 ? _t("poiJonction.fiche.raccords0")
               : n === 1 ? _t("poiJonction.fiche.raccords1") : _t("poiJonction.fiche.raccordsN", { n: n });
     let html = '<div class="kta-popup-jonction">' + _esc(_t("poiJonction.fiche.niveaux", { liste: nv })) +
-               ' — <span class="' + (n === 0 ? "kta-tx-warn" : "") + '">' + _esc(rac) + '</span>';
+               ' — <span class="' + (n === 0 && !db ? "kta-tx-warn" : "") + '">' + _esc(rac) + '</span>';
     if (moyen(tagDe(point)) === "corde") html += '<br>' + _esc(_t("poiJonction.fiche.corde"));
     return html + '</div>';
   }
@@ -346,6 +374,8 @@
     forfaitM: forfaitM,
     niveaux: niveaux,
     accroches: accroches,
+    accrochesItineraire: accrochesItineraire,
+    debouche: _debouche,
     estJonction: estJonction,
     pointsJonction: pointsJonction,
     passeNiveaux: passeNiveaux,
