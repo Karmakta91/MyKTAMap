@@ -48,6 +48,9 @@
 // et inclinaison gardés, niveau suivi, toucher = pause, « Reprendre » recentre, arrêts, place jamais publiée.
 // « Ma position » du menu Tracker (KTA_V3D_SEUL=maposition) : la vue reste ouverte et revient au tracker, à hauteur
 // d'yeux (place, niveau, cap) comme en vue d'édition (zoom et inclinaison gardés) ; sans position : message.
+// Feuille de route depuis la consigne du guidage (KTA_V3D_SEUL=feuille) : toucher la consigne du bandeau l'ouvre
+// devant la vue, qui reste ouverte (hauteur d'yeux, vue d'édition, clavier) ; pendant un survol, celui-ci se met en
+// pause ; ses lignes ne mènent pas à la carte, cachée sous la vue.
 // Homogène à la 2D (PC, téléphone, paysage) : boutons du haut à la taille du ≡ de la barre 2D (± 1 px), mêmes
 // icônes (☰ 🚨 ⚙️ ❓), cibles ≥ 44 px, pastille de mode ; interrupteurs de la tuile à Entrée et Espace, focus visible.
 // Interrupteur 🪧 Guidage (§ 22) : bandeau et chevrons masqués, ruban gardé, urgence affichée, retenu ; coché, il
@@ -19811,6 +19814,166 @@ async function sectionMaPosition(nav) {
   }
 }
 
+// ── Feuille de route depuis la consigne du guidage (KTA_V3D_SEUL=feuille ; vue3d.js > _majBandeau,
+// _ouvrirFeuille ; itiGuidage.js > ouvrirFeuilleDeRoute) : réseau fictif du survol, itinéraire calculé. Au vrai clic
+// sur la consigne du bandeau : la feuille de route s'ouvre DEVANT la vue (elle reçoit le toucher au centre de
+// l'écran), la vue reste ouverte et la place ne bouge pas ; ses lignes ne mènent pas à la carte (cachée sous la vue) ;
+// ✕ la ferme ; Entrée sur la consigne l'ouvre aussi ; en vue d'édition, même geste ; pendant un survol, la feuille
+// le met en pause (règle des fenêtres ouvertes sur la vue) sans l'arrêter. Vue fermée, la feuille de la carte garde
+// ses lignes « Voir sur la carte ». ──
+async function sectionFeuilleRoute(nav) {
+  const nom = "§ feuille ";
+  console.log("§ feuille — feuille de route depuis la consigne du guidage en 3D (réseau fictif à 2 niveaux)");
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  // État lu d'un coup : feuille (présente, devant la vue, lignes, lignes qui mènent à la carte), vue, survol.
+  const lire = function () {
+    return page.evaluate(function () {
+      const K = window.KtaVue3D, s = K.etat(), f = document.getElementById("kta-guid-feuille");
+      const boite = f ? f.querySelector(".kta-readme-modal-boite").getBoundingClientRect() : null;
+      const devant = boite ? document.elementFromPoint(boite.left + boite.width / 2, boite.top + 20) : null;
+      const c = window.map.getCenter();
+      return { feuille: !!f, devant: !!f && !!devant && f.contains(devant),
+        lignes: f ? f.querySelectorAll(".kta-guid-feuille-ligne").length : 0,
+        versCarte: f ? f.querySelectorAll(".kta-guid-feuille-ligne[data-x], .kta-guid-feuille-ligne[title]").length : 0,
+        ouvert: s.ouvert !== false && !!document.getElementById("kta-vue3d"), vue: s.vue,
+        place: window.__sv.rel(s.pos), bandeau: s.bandeau.affiche, principal: s.bandeau.principal,
+        survol: s.survol.actif, pause: s.survol.pause, raison: s.survol.raisonPause,
+        carte: [Math.round(c.lat), Math.round(c.lng)] };
+    });
+  };
+  const consigne = "#kta-vue3d .kta-v3d-bandeau .kta-v3d-guid-principal";
+  const fermerFeuille = async function () {
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-guid-feuille-close");
+      if (b) b.click();
+    });
+    await page.waitForTimeout(150);
+  };
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () {
+      return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+        window.PlanRegistry.getAll().length > 0;
+    }, 20000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () {
+      const b = document.getElementById("kta-alert-ok"); if (b) b.click();
+      const tous = window.PlanRegistry.getAll();
+      const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+      window.__pret = false;
+      Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+    });
+    await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
+    await page.waitForTimeout(1500);
+    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(releveSurvolFictif);
+    await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv, d = S.P(-150, 0);
+      window.setVue3DGuidage(true);
+      await S.activer();
+      await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "pave", tuiles: true });
+      K.gesteAnime(false);
+      await S.pause(600);
+    });
+    // 1. Hauteur d'yeux : vrai clic sur la consigne.
+    const A0 = await lire();
+    const bouton = await page.evaluate(function () {
+      const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau .kta-v3d-guid-principal").closest("button");
+      const r = b ? b.getBoundingClientRect() : null;
+      return b ? { nom: b.getAttribute("title") || "", texte: b.textContent.trim().length, h: Math.round(r.height) }
+        : null;
+    });
+    await page.click(consigne);
+    await page.waitForTimeout(200);
+    const A1 = await lire();
+    verifier(A0.bandeau && !A0.feuille && !!bouton && bouton.nom.length > 0 && bouton.texte > 0,
+      nom + "hauteur d'yeux : la consigne du bandeau est un bouton nommé (« " + (bouton ? bouton.nom : "") + " »)",
+      { avant: A0, bouton: bouton });
+    verifier(A1.feuille && A1.devant && A1.lignes >= 3 && A1.ouvert && A1.vue === A0.vue &&
+      A1.place[0] === A0.place[0] && A1.place[1] === A0.place[1],
+      nom + "hauteur d'yeux : toucher la consigne ouvre la feuille de route devant la vue (" + A1.lignes +
+      " lignes), la vue reste ouverte, la place ne bouge pas", A1);
+    // Lignes : la carte est cachée sous la vue, un toucher ne la déplace pas et ne ferme rien.
+    if (A1.feuille) await page.click("#kta-guid-feuille .kta-guid-feuille-ligne:nth-child(2)");
+    await page.waitForTimeout(150);
+    const A2 = await lire();
+    verifier(A1.feuille && A1.versCarte === 0 && A2.feuille && A2.ouvert && A2.carte[0] === A0.carte[0] &&
+      A2.carte[1] === A0.carte[1],
+      nom + "devant la vue, une ligne touchée ne mène pas à la carte : feuille et vue gardées, carte immobile",
+      { versCarte: A1.versCarte, apres: A2 });
+    await fermerFeuille();
+    const A3 = await lire();
+    verifier(!A3.feuille && A3.ouvert && A3.bandeau, nom + "✕ ferme la feuille, la vue et son bandeau restent", A3);
+    // 2. Clavier : Entrée sur la consigne.
+    await page.evaluate(function () {
+      const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau .kta-v3d-guid-principal").closest("button");
+      if (b) b.focus();
+    });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    const B = await lire();
+    verifier(B.feuille && B.devant && B.ouvert, nom + "clavier : Entrée sur la consigne ouvre la feuille de route", B);
+    await fermerFeuille();
+    // 3. Vue d'édition : même geste.
+    await page.evaluate(async function () {
+      window.KtaVue3D.basculerVue();
+      await window.__sv.pause(700);
+    });
+    const C0 = await lire();
+    if (C0.bandeau) await page.click(consigne);
+    await page.waitForTimeout(200);
+    const C1 = await lire();
+    verifier(C0.vue === "plongee" && C0.bandeau && C1.feuille && C1.devant && C1.ouvert && C1.vue === "plongee",
+      nom + "vue d'édition : toucher la consigne ouvre la feuille de route devant la vue", { avant: C0, apres: C1 });
+    await fermerFeuille();
+    await page.evaluate(async function () {
+      window.KtaVue3D.basculerVue();
+      await window.__sv.pause(700);
+    });
+    // 4. Survol : la feuille ouverte le met en pause (fenêtre sur la vue), sans l'arrêter.
+    const lance = await page.evaluate(async function () {
+      const ok = window.KtaVue3D.survol.lancer();
+      await window.__sv.pause(1200);
+      return ok;
+    });
+    const D0 = await lire();
+    if (D0.bandeau) await page.click(consigne);
+    await page.waitForTimeout(700);
+    const D1 = await lire();
+    await fermerFeuille();
+    const D2 = await lire();
+    verifier(lance && D0.survol && !D0.pause && D1.feuille && D1.devant && D1.survol && D1.pause &&
+      D1.raison === "fenetre" && D2.survol && D2.pause && !D2.feuille && D2.ouvert,
+      nom + "survol : toucher la consigne ouvre la feuille, le survol passe en pause (fenêtre sur la vue) et reste " +
+      "en pause, sans arrêt, une fois la feuille fermée", { avant: D0, feuille: D1, apres: D2 });
+    // 5. Vue fermée : la feuille de la carte garde ses lignes « Voir sur la carte ».
+    const E = await page.evaluate(async function () {
+      const K = window.KtaVue3D, S = window.__sv;
+      K.survol.arreter();
+      await K.fermer();
+      const non = document.getElementById("kta-confirm-non");
+      if (non) non.click();
+      await S.pause(300);
+      window.ItiGuidage.ouvrirFeuilleDeRoute(S.iti());
+      const f = document.getElementById("kta-guid-feuille");
+      const r = { feuille: !!f, versCarte: f ? f.querySelectorAll(".kta-guid-feuille-ligne[data-x][title]").length : 0 };
+      if (f) f.remove();
+      return r;
+    });
+    verifier(E.feuille && E.versCarte >= 3,
+      nom + "carte (vue fermée) : les lignes de la feuille mènent toujours à la carte (" + E.versCarte + ")", E);
+    verifier(erreurs.length === 0, nom + "aucune erreur de page", erreurs.slice(0, 3));
+  } finally {
+    await ctx.close();
+  }
+}
+
 // Capture de la vue (KTA_V3D_SEUL=capture) : clic réel sur la ligne du panneau ⚙️ → un PNG téléchargé au nom daté,
 // aux dimensions du canvas, scène lisible (pas noire), toast de succès ; aucun preserveDrawingBuffer permanent ;
 // la vue reste vivante après la capture. Joué sous chaque moteur (Chromium, WebKit s'il est installé).
@@ -20058,7 +20221,7 @@ async function sectionCapture(nav) {
       SEUL === "entremeles" || SEUL === "zonejonction" || SEUL === "puits-dessus" || SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
       SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
-      SEUL === "survolEdition" || SEUL === "maposition" ||
+      SEUL === "survolEdition" || SEUL === "maposition" || SEUL === "feuille" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
       SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "capture") {
       ouvert = true;
@@ -26624,6 +26787,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "survol") await sectionSurvol(nav);
     if (!SEUL || SEUL === "survolEdition") await sectionSurvolEdition(nav);
     if (!SEUL || SEUL === "maposition") await sectionMaPosition(nav);
+    if (!SEUL || SEUL === "feuille") await sectionFeuilleRoute(nav);
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);

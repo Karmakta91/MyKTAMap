@@ -12719,6 +12719,7 @@
   // Bandeau compact dans _e.bandeau : icône (ou schéma du carrefour), consigne, ligne « puis… », encart « reste »
   // (destination, distance et temps restants sur une ligne : `resume` d'ItiGuidage, rendu par ItiGuidage.rendreEncart,
   // comme en 2D). Mêmes textes que le bandeau 2D. Le DOM n'est touché que si la consigne ou l'encart change.
+  // Icône et consigne sont un bouton, comme en 2D : le toucher ouvre la feuille de route (_ouvrirFeuille).
   function _majBandeau(g) {
     const e = _e, b = e.bandeau;
     if (!b) return;
@@ -12756,8 +12757,14 @@
       so.textContent = g.sous;
       txt.appendChild(so);
     }
-    b.appendChild(ic);
-    b.appendChild(txt);
+    const corps = document.createElement("button");
+    corps.type = "button";
+    corps.className = "kta-v3d-guid-corps";
+    corps.dataset.v3d = "feuille";
+    corps.title = _t("guid.bandeau.ouvrir");
+    corps.appendChild(ic);
+    corps.appendChild(txt);
+    b.appendChild(corps);
     if (actions.length) {
       const boite = document.createElement("div");
       boite.className = "kta-v3d-guid-actions";
@@ -12780,6 +12787,17 @@
     }
     b.hidden = false;
     _majSousHaut();
+  }
+
+  // Feuille de route de l'itinéraire, ouverte DEVANT la vue qui reste ouverte (rang de sous-modale, css/style.css >
+  // .kta-guid-feuille-overlay) : clavier et survol la voient comme toute fenêtre posée sur la vue (_recouverte : Échap
+  // et flèches ne vont plus à la scène, un survol passe en pause). `carte: false` : ses lignes ne mènent pas à la
+  // carte, cachée sous la vue. → true si elle s'est ouverte.
+  function _ouvrirFeuille() {
+    const G = window.ItiGuidage, r = _itineraire();
+    if (!r || !G || typeof G.ouvrirFeuilleDeRoute !== "function") return false;
+    G.ouvrirFeuilleDeRoute(r, { carte: false });
+    return !!document.getElementById("kta-guid-feuille");
   }
 
   // Bouton d'écart du bandeau (suivi) : la règle de la 2D, jouée par ItiGuidage.agir. « Je suis ici » : le picker se
@@ -16111,6 +16129,7 @@
       else if (a === "ajusterCouper") { ev.preventDefault(); _ajusterCouper(); }
       else if (a === "place") surPlace();
       else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
+      else if (a === "feuille") { ev.preventDefault(); _ouvrirFeuille(); }
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
       else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
       else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
@@ -16133,7 +16152,7 @@
       e.appui = { b: b, t: performance.now() };
       if (a === "fermer" || a === "filtres" || a === "urgence" || a === "ficheFermer" || a === "reglages" ||
         a === "ficheVoir" || a === "outil" || a === "planSol" || a === "recherche" || a === "place" ||
-        a === "guidAction" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
+        a === "guidAction" || a === "feuille" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
         a === "favori" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
         a === "outilsPlier" || a === "tracker" || a === "capturer") return;
@@ -17046,6 +17065,9 @@
     if (e.rendreRecherche) e.rendreRecherche();
     // Place libre retirée : l'équipe revoit la position du tracker (ou le partage tel qu'avant la 3D).
     if (e.publiee) { e.publiee = null; _prisePresence(null); }
+    // Feuille de route ouverte depuis la consigne (_ouvrirFeuille) : sans lien vers la carte, elle part avec la vue.
+    const feuille = document.querySelector("#kta-guid-feuille.kta-guid-feuille-sans-carte");
+    if (feuille) feuille.remove();
     if (e.observateurTaille) { e.observateurTaille.disconnect(); e.observateurTaille = null; _observateursTaille--; }
     _quitterDessin();
     _fermerFiche();

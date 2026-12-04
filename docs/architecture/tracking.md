@@ -2778,7 +2778,13 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   allumer le guidage de l'app depuis 🪧 aurait changé la carte sans le dire. Interrupteur 🪧 (`config.js >
   getVue3DGuidage`, cet appareil) : coupé, ni bandeau ni chevrons, sauf un guidage d'urgence, toujours montré ; il ne
   touche ni `ItiGuidage.getPref` ni l'état du guidage. Pas de voix (elle
-  n'existe pas en 2D non plus). **Écart en suivi** : les boutons de la 2D (`etat().actions`, même ordre : sans
+  n'existe pas en 2D non plus). **Toucher la consigne** (icône et textes : un bouton `.kta-v3d-guid-corps`, sa zone
+  de toucher étendue à la marge du bandeau) ouvre la **feuille de route** devant la vue, qui reste ouverte
+  (`_ouvrirFeuille` → `ItiGuidage.ouvrirFeuilleDeRoute(road, { carte: false })`, rang de sous-modale) : à hauteur
+  d'yeux comme en vue d'édition, au clavier (Entrée). ⚠️ contrat (décision produit) : devant la vue, ses lignes ne
+  mènent pas à la carte (cachée dessous : ni coordonnées ni « Voir sur la carte ») ; elle compte comme toute fenêtre
+  posée sur la vue (`_recouverte` : ses touches sont les siennes, un survol passe en pause et y reste) et part avec la
+  vue (`_demonter`). **Écart en suivi** : les boutons de la 2D (`etat().actions`, même ordre : sans
   navigation intelligente « Je suis ici » d'abord) sur une ligne sous la consigne (`.kta-v3d-guid-actions`, 44 px),
   joués par `_actionGuidage` → `ItiGuidage.agir` ; « Je suis ici » ferme la vue (le picker est sur la carte) et la
   rouvre au tracker recalé, picker annulé = on reste sur la carte. Aucun recalcul automatique.

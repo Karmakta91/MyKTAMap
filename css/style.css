@@ -19904,6 +19904,9 @@ html.kta-theme-light .kta-nord-btn { box-shadow: 0 6px 20px var(--kta-light-shad
   font-size: 14px;
 }
 .kta-guid-feuille-ligne:hover { background: rgba(140, 180, 255, 0.08); }
+/* Ouverte devant la vue 3D (itiGuidage.js > ouvrirFeuilleDeRoute, carte: false) : lignes à lire, pas à toucher. */
+.kta-guid-feuille-sans-carte .kta-guid-feuille-ligne { cursor: default; }
+.kta-guid-feuille-sans-carte .kta-guid-feuille-ligne:hover { background: none; }
 .kta-guid-feuille-num { color: var(--kta-texte-3); min-width: 1.6em; text-align: right; font-size: 12px; padding-top: 2px; }
 .kta-guid-feuille-icone { color: var(--kta-accent-texte); min-width: 1.4em; text-align: center; font-weight: 700; }
 .kta-guid-feuille-txt { flex: 1; }

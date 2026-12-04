@@ -467,7 +467,9 @@
   function _esc(s) { return window.ktaEsc(s); }
 
   // ── Feuille de route : toutes les consignes, sans tracker ──
-  function ouvrirFeuilleDeRoute(road) {
+  // `opts.carte === false` (ouverte devant une vue qui cache la carte) : les lignes ne mènent nulle part, ni
+  // coordonnées ni « Voir sur la carte ».
+  function ouvrirFeuilleDeRoute(road, opts) {
     const guide = construire(road);
     if (!guide) return;
     const e = guide.echelle;
@@ -522,6 +524,12 @@
           '<ol class="kta-guid-feuille-liste">' + lignes + '</ol>' +
         '</div>' +
       '</div>';
+    if (opts && opts.carte === false) {
+      modal.classList.add("kta-guid-feuille-sans-carte");
+      modal.querySelectorAll(".kta-guid-feuille-ligne").forEach(function(li) {
+        li.removeAttribute("data-x"); li.removeAttribute("data-y"); li.removeAttribute("title");
+      });
+    }
     document.documentElement.appendChild(modal);
 
     function fermer() { modal.remove(); }

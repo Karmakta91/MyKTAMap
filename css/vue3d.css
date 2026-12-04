@@ -259,6 +259,15 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
 }
 .kta-v3d-bandeau[hidden] { display: none; }
 .kta-v3d-bandeau.kta-v3d-guid-alerte, .kta-v3d-bandeau.kta-v3d-guid-urgence { border: 2px solid var(--kta-erreur); }
+/* Icône et consigne : un bouton sans habillage (toucher = feuille de route, vue3d.js > _ouvrirFeuille) ; sa zone de
+   toucher couvre la marge du bandeau autour de lui, sans changer sa taille. */
+.kta-v3d-guid-corps {
+  position: relative; flex: 1 0 100%; min-width: 0; display: flex; align-items: center; gap: 10px;
+  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; border-radius: var(--kta-v3d-rayon);
+}
+.kta-v3d-guid-corps::after { content: ""; position: absolute; inset: -8px -12px -3px; }
+.kta-v3d-guid-corps:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 4px; }
 .kta-v3d-guid-icone {
   flex: 0 0 auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
   font-size: 24px; line-height: 1;
