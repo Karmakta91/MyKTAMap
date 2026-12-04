@@ -67,7 +67,7 @@
     // Appareil sans accéléromètre : le navigateur envoie un événement vide, qui n'est pas une mesure.
     if (!acc || acc.x === null || acc.x === undefined) return;
     const T = window.KtaPodometre.TRACE;
-    const ts = Number.isFinite(event.timeStamp) ? event.timeStamp : performance.now();
+    const ts = event.timeStamp > 0 ? event.timeStamp : performance.now();
     if (e.t0 === null) { e.t0 = ts; e.tPrec = ts; }
     if (ts - e.t0 > T.dureeMaxMs) { _arreter(true); return; }
     const ligne = [Math.round((ts - e.tPrec) * 10) / 10, Math.round((acc.x || 0) * T.parMs2),
@@ -359,7 +359,7 @@
     if (!c || c.type !== "pas" || c.etape !== "marche") return;
     const acc = event.accelerationIncludingGravity;
     if (!acc || acc.x === null || acc.x === undefined) return;
-    const ts = Number.isFinite(event.timeStamp) ? event.timeStamp : performance.now();
+    const ts = event.timeStamp > 0 ? event.timeStamp : performance.now();
     if (c.t0 === null) c.t0 = ts;
     if (ts - c.t0 > DUREE_MAX_PAS_MS) { _calFiniDeMarcher(); return; }
     c.ech.push({ t: ts, ax: acc.x || 0, ay: acc.y || 0, az: acc.z || 0 });

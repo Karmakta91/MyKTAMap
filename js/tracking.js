@@ -693,13 +693,17 @@ function initMotion() {
     if (!event.accelerationIncludingGravity) return;
 
     const acc = event.accelerationIncludingGravity;
+    // Appareil sans accéléromètre : le navigateur envoie un événement vide, qui n'est pas une mesure.
+    if (acc.x === null || acc.x === undefined) return;
     const now = Date.now();
 
     // ⚠️ Le comptage à seuil fixe décide sur l'heure de réception (`now`), l'horodatage du capteur ne lui sert
     // qu'aux compteurs de diagnostic ; le comptage par pics décide sur l'horodatage du capteur (insensible aux
     // événements reçus en rafale) et peut rendre plusieurs pas d'un coup (début de marche rattrapé).
     const det = _detecteurPas();
-    const n = det.echantillon(now, acc.x, acc.y, acc.z, event.timeStamp);
+    // Horodatage absent ou nul sur un vieux navigateur : l'horloge de la page, monotone elle aussi.
+    const tCapteur = event.timeStamp > 0 ? event.timeStamp : performance.now();
+    const n = det.echantillon(now, acc.x, acc.y, acc.z, tCapteur);
 
     // 🩸 Log limité à 1/s : devicemotion tire à 50-60 Hz et chasserait du tampon de debug.js (300 entrées) les
     // warn/error utiles en quelques secondes.
