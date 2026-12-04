@@ -1508,14 +1508,17 @@
     _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
   }
 
-  // Vide restant (m) au-dessus d'une masse en (x, z) m ; Infinity hors masse, sur un sol abaissé (plus de vide que le
-  // niveau : rien ne change) ou dans une galerie inclinée (sa règle).
+  // Vide restant (m) en (x, z) m au-dessus d'une masse, ou sous la dalle d'un niveau entremêlé du dessus (plafond
+  // abaissé, _basDalleEntre) : la même règle pour les deux ; Infinity hors des deux, sur un sol abaissé sans dalle
+  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle).
   function _videMasse(x, z) {
-    const e = _e;
-    if (!e.masses || !e.masses.length || _surPente(x, z, 0)) return Infinity;
-    const q = _masseSous(x, z);
+    const e = _e, dalle = _basDalleEntre(x, z), masses = !!(e.masses && e.masses.length);
+    if ((!masses && dalle === Infinity) || _surPente(x, z, 0)) return Infinity;
+    const q = masses ? _masseSous(x, z) : { sol: 0, m: null };
     // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
-    return q.sol > 0 && !(q.m && q.m.decale) ? e.hauteur - q.sol : Infinity;
+    if (q.m && q.m.decale) return Infinity;
+    const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
+    return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
   }
 
   // Œil (m au-dessus du sol) pour un vide `v` : debout (e.oeil, abaissé à v − marge), puis ramper sous MASSE.courbe,
@@ -1552,7 +1555,7 @@
   // (une masse qui laisse moins de 0,5 m sous le plafond reste fermée). Ni la géométrie, ni l'itinéraire n'en dépendent.
   function _masseBloque(x0, y0, x1, y1, ux, uy) {
     const e = _e, sc = e.sc;
-    if (!e.masses || !e.masses.length) return false;
+    if ((!e.masses || !e.masses.length) && !(e.dallesPas && e.dallesPas.length)) return false;
     const v0 = _videMasse(x0 / sc, y0 / sc);
     const v1 = Math.min(_videMasse(x1 / sc, y1 / sc),
       _videMasse((x1 + ux * RAYON_CORPS * sc) / sc, (y1 + uy * RAYON_CORPS * sc) / sc));
@@ -2661,7 +2664,7 @@
     if (ombre) parois.ombre = ombre;
     // Niveaux entremêlés et zones jonction (_paroiEntre, _trousEntre, _zoneJonction) : coupes, trous du gabarit et
     // chambres en pente.
-    const trous = {}, solPente = new Lot(), plafondPente = new Lot(), solMasse = new Lot();
+    const trous = {}, solPente = new Lot(), plafondPente = new Lot(), solMasse = new Lot(), flancsDalle = new Lot();
     if (mx) {
       t.parois = []; t.paroisY = [];
       for (let i = 0; i < t.g.length; i++) {
@@ -2673,6 +2676,7 @@
         }
       }
       _trousEntre(trous, mx, t.g, h);
+      t.flancsDalle = _flancsDalleEntre(flancsDalle, mx, t.g);
     }
     // Textures (🧱) : roche, parpaing (murs en surface) et pierre de taille (murs en ligne) dans leurs lots, couleur
     // blanche (texture naturelle, jamais teintée par la légende) ; un type sans texture garde sa couleur unie dans
@@ -2762,7 +2766,7 @@
       const g = lot.geometrie();
       if (!g) return;
       const m = new THREE.Mesh(g, mat);
-      if (famille === "plafond") m.visible = _e.vue !== "plongee";
+      if (_vuSousPlafond(famille)) m.visible = _e.vue !== "plongee";
       m.renderOrder = ordre;
       m.matrixAutoUpdate = false;
       m.userData.famille = famille;
@@ -2782,9 +2786,10 @@
     ajouter(transp, _e.mats.transp, 2);
     ajouter(hachSol, _e.mats.hachSol, 0, "opaque");
     ajouter(hachRideau, _e.mats.hachRideau, 2);
-    if (parois.p.length) _paroiTexturee();
+    if (parois.p.length || flancsDalle.p.length) _paroiTexturee();
     ajouter(parois, _e.mats.paroi, 0, "parois");
     ajouter(paroisUnies, _e.mats.paroiUnie, 0, "parois");
+    ajouter(flancsDalle, _e.mats.paroi, 0, "dalleEntre");
     ajouter(remblaisTube, _e.mats.opaque, 0, "remblais");
     if (remblaisTex.p.length) _matZone("remblais");
     ajouter(remblaisTex, _e.mats.remblais, 0, "remblais");
@@ -5107,6 +5112,7 @@
     // Reprise du contexte : les voisins de l'ancienne scène ne sont jamais libérés sur la nouvelle (_voisinsPreparer
     // les refait au _reindexer qui suit).
     e.voisins = []; e.matsV = null; e.matsEstompes = null; e.matsPente = null; e.matsTrous = null; e.entreSig = undefined;
+    e.matsDalle = null;
     e.cachesNiveau = null;   // tuiles des voisins gardés : de l'ancien contexte
     e.panneaux = new Set();
     e.panneauxGen = 0;
@@ -5131,7 +5137,11 @@
     e.sol.renderOrder = ORDRE_SOL;
     e.plafond = new THREE.Mesh(plan, e.mats.plafond);
     e.plafond.position.y = e.hauteur;
-    e.scene.add(e.sol, e.plafond);
+    // Face du dessous de la dalle sous notre sol (contrat de la dalle des niveaux entremêlés) : _placerDalleActif.
+    e.dalle = new THREE.Mesh(plan, _matDalle("actif", GABARIT.sol | GABARIT.transparence));
+    e.dalle.visible = false;
+    e.dalle.userData.famille = "dalleEntre";
+    e.scene.add(e.sol, e.plafond, e.dalle);
     _poserVoile(e.sol, GABARIT.sol);
     _poserVoile(e.plafond, GABARIT.plafond);
     // Tête (porte la lampe) et silhouette visible en vue plongeante.
@@ -5674,7 +5684,8 @@
     const e = _e;
     _sceneChangee();
     v.tuiles.forEach(function (t) { if (t.obj && t.obj.parent === e.scene) _libererTuile(t); t.obj = null; });
-    if (v.plans) { e.scene.remove(v.plans.sol, v.plans.plafond); v.plans = null; }   // géométrie : celle de e.sol
+    // Géométrie : celle de e.sol, jamais libérée ici.
+    if (v.plans) { e.scene.remove(v.plans.sol, v.plans.plafond, v.plans.dalle); v.plans = null; }
     (v.volumes || []).forEach(_libererVolume);
     v.volumes = []; v.volSig = null;
     e.sale = true;
@@ -5793,7 +5804,7 @@
     if (!v.cle || e.sansCache) { _libererVoisin(v); return; }
     _purgerCachesNiveau(false);
     v.tuiles.forEach(function (t) { if (t.obj) t.obj.visible = false; });
-    if (v.plans) { e.scene.remove(v.plans.sol, v.plans.plafond); v.plans = null; }
+    if (v.plans) { e.scene.remove(v.plans.sol, v.plans.plafond, v.plans.dalle); v.plans = null; }
     (v.volumes || []).forEach(_libererVolume);
     v.volumes = []; v.volSig = null;
     if (!e.cachesNiveau) e.cachesNiveau = {};
@@ -5924,7 +5935,7 @@
     t.obj.userData.voisin = v.niveau;
     _masqueTransparence(v, t);
     const plafond = _plafondVoisinVu();
-    t.obj.children.forEach(function (o) { if (o.userData.famille === "plafond") o.visible = plafond; });
+    t.obj.children.forEach(function (o) { if (_vuSousPlafond(o.userData.famille)) o.visible = plafond; });
     if (_voisinEstompe(v)) _estomperObjet(t.obj, _voisinEstompe(v));
   }
 
@@ -5977,8 +5988,43 @@
     _gererVoisins(false);
   }
 
+  // Matériau de la face du dessous d'une dalle (contrat de la dalle des niveaux entremêlés) : celui du plafond (vu
+  // d'en bas), au gabarit du sol qu'elle porte (`masque` : ses bits, dessinée si aucun n'est posé).
+  function _matDalle(cle, masque) {
+    const e = _e;
+    if (!e.matsDalle) e.matsDalle = {};
+    let m = e.matsDalle[cle];
+    if (!m) {
+      m = e.matsDalle[cle] = e.mats.plafond.clone();
+      m.stencilWrite = true;
+      m.stencilRef = 0;
+      m.stencilFuncMask = masque;
+      m.stencilFunc = THREE.EqualStencilFunc;
+    }
+    _suivreCartes(m, e.mats.plafond);
+    return m;
+  }
+
+  // Dalle sous le sol du niveau actif (e.dalleActif, m) : suit le sol, vue à hauteur d'yeux seulement.
+  function _placerDalleActif(c) {
+    const e = _e, d = e.dalle;
+    if (!d) return;
+    const vu = e.dalleActif > 0 && e.vue !== "plongee" && !e.galerie && e.sol.visible;
+    if (d.visible !== vu) { d.visible = vu; e.sale = true; }
+    if (!vu) return;
+    d.material = _matDalle("actif", GABARIT.sol | GABARIT.transparence);
+    d.position.set(c.x, -e.dalleActif, c.z);
+    d.scale.copy(e.sol.scale);
+  }
+
+  // Épaisseur de la dalle sous le sol du voisin v, vue du niveau actif (e.entre), 0 sans dalle.
+  function _dalleVoisin(v) {
+    const o = (_e.entre || []).find(function (q) { return q.niveau === v.niveau; });
+    return o && o.ep > 0 ? o.ep : 0;
+  }
+
   // Sol et plafond d'un seul tenant des voisins (mixte, structures) : suivent le centre de la scène et la taille du
-  // carré du niveau actif (_placerCamera).
+  // carré du niveau actif (_placerCamera) ; sous le sol d'un voisin du dessus entremêlé, sa dalle (mixte).
   function _placerVoisins(c) {
     const e = _e, haut = e.vue === "plongee", solPlein = _maniereSol() === "plein";
     (e.voisins || []).forEach(function (v) {
@@ -5991,6 +6037,19 @@
       const cache = v.plansCaches || {};
       v.plans.sol.visible = vu && (solPlein || v.dessus) && !cache.sol;
       v.plans.plafond.visible = vu && _plafondVoisinVu() && !cache.plafond;
+      const ep = v.dessus ? _dalleVoisin(v) : 0;
+      if (!ep && !v.plans.dalle) return;
+      if (!v.plans.dalle) {
+        v.plans.dalle = new THREE.Mesh(e.sol.geometry, _matDalle("haut", GABARIT.vSolHaut | GABARIT.conduit));
+        v.plans.dalle.userData.voisin = v.niveau;
+        v.plans.dalle.userData.famille = "dalleEntre";
+        e.scene.add(v.plans.dalle);
+      }
+      const dalle = v.plans.dalle;
+      dalle.material = _matDalle("haut", GABARIT.vSolHaut | GABARIT.conduit);
+      dalle.position.set(c.x, v.dy - ep, c.z);
+      dalle.scale.copy(e.sol.scale);
+      dalle.visible = ep > 0 && v.plans.sol.visible;
     });
   }
 
@@ -6007,7 +6066,24 @@
   // que le dessin) ; tout le reste suit le niveau actif. Plan sans écart négatif : rien ne change ici.
   // 🩸 Entre deux niveaux montrés autres que le niveau actif (« Tous »), seules les parois sont coupées : le gabarit n'a
   // qu'un bit par côté pour les sols et plafonds des voisins. En mixte, le sol d'un seul tenant n'est troué qu'au-dessus
-  // des pièces (tubes) de l'autre niveau, pas de ses chambres (sans contour).
+  // des pièces (tubes) de l'autre niveau, pas de ses chambres (sans contour) : la dalle ci-dessous le porte ailleurs.
+  // ⚠️ contrat (décision produit) — DALLE sous le sol d'un niveau entremêlé : là où le sol du niveau du dessus passe
+  // au-dessus du vide du niveau du dessous, il a l'épaisseur du plancher RÉGLÉ du niveau du dessus
+  // (getNiveauVertical().plancherM, sourcePlancher ≠ "defaut") ; sans réglage, DALLE_ENTRE.defaut (0,5 m, décision du
+  // 05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux éloignés, faisaient ramper partout entre deux
+  // niveaux entremêlés), bornée : sa face du dessous reste au moins DALLE_ENTRE.passage au-dessus du sol du
+  // dessous (moins de place que cela : pas de dalle, rien ne change) ; jamais sous ce sol, jamais la galerie fermée.
+  // Seul le rendu MIXTE est concerné : son sol d'un seul tenant, troué au-dessus des tubes de l'autre niveau (union
+  // des vides), passait partout ailleurs au-dessus du niveau du dessous, ouvert hors de ses tubes (sol et plafond sur
+  // tout le plan, chambres). En galerie, le sol du dessus est troué au-dessus de tout le vide du dessous (ses pièces) ;
+  // en structures, il n'est pas dessiné dans la tranche de l'autre (_plansCaches) : rien n'y flotte, pas de dalle.
+  // Dessin (_epDalleEntre, e.dalleActif, v.plans.dalle, _flancsDalleEntre) : face du dessous d'un seul tenant, au
+  // gabarit du sol du dessus (trouée comme lui au-dessus des tubes du dessous), et flancs le long des tubes du dessous,
+  // de la face du dessous au sol du dessus (bouts ouverts vus, le reste derrière leurs parois) ; entre le niveau actif
+  // et un niveau montré seulement. Marche, niveau actif dessous (e.dallesPas, _basDalleEntre) : hors de ses tubes, le
+  // plafond est la face du dessous : vide = dalle − sol local, la règle de la masse au sol (_videMasse, _oeilMasse,
+  // _masseBloque : debout, courbé, à plat ventre), quel que soit le réglage « Niveaux » (comme les structures).
+  // L'itinéraire de la carte ne la voit pas. Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionDalle.
   // ⚠️ contrat (décision produit) : une zone jonction (KtaGalerie.penteDeZone : zone `pente` sur deux niveaux,
   // traversée par un tracé jonction) est une chambre dont le sol et le plafond suivent la pente de ce tracé, bout à bout
   // (_surPenteDe, la règle de la galerie inclinée), en mixte et en structures ; en galerie, le tracé reste la galerie
@@ -6018,6 +6094,9 @@
   // structures de ses deux niveaux (_bloqueEnZone) ; on la quitte par un bord seulement là où son sol est à moins de
   // PENTE.sortie de celui du niveau ; la scène change de niveau à mi-longueur du tracé, comme dans la galerie inclinée.
   const ENTRE = { eps: 1e-3, pas: 0.25, zoneFace: 0.5, fin: 1, longe: 1 };
+  // Dalle (contrat ci-dessus) : passage laissé sous elle (m) = MASSE.ramper + MASSE.marge, on y passe à plat ventre,
+  // l'œil sous la face ; épaisseur sans plancher réglé (m) ; flancs décollés des parois du dessous vers la roche (m), comme une paroi coupée.
+  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge, defaut: 0.5, decolle: 0.02, sonde: 0.05 };
   // Bits du gabarit (stencil) : bouches et trous du sol et du plafond du niveau actif (1, 2), sols et plafonds des
   // voisins du dessus (4, 8) et du dessous (16, 32), conduit dans la roche du dessus (64 : bouche d'un passage,
   // _sommetPlafond). Chaque matériau ne lit et n'écrit que ses bits.
@@ -6053,6 +6132,17 @@
     return { partout: false, vide: function (x, y) { return m.dedans(x, y); } };
   }
 
+  // Épaisseur (m) de la dalle sous le sol du niveau n, posé à d m au-dessus du sol d'un niveau entremêlé de hauteur hD
+  // (contrat ci-dessus) ; 0 sans dalle (autre rendu que mixte, sol hors de la tranche, place sous la borne).
+  function _epDalleEntre(n, d, hD) {
+    if (_e.rendu !== "mixte" || !(d > ENTRE.eps) || !(d < hD - ENTRE.eps)) return 0;
+    const v = typeof window.getNiveauVertical === "function" ? window.getNiveauVertical(n) : null;
+    const pl = v && v.sourcePlancher && v.sourcePlancher !== "defaut" && v.plancherM > 0 ? v.plancherM
+      : DALLE_ENTRE.defaut;
+    const bas = Math.max(d - pl, DALLE_ENTRE.passage);
+    return bas < d - ENTRE.eps ? d - bas : 0;
+  }
+
   // Niveau actif et niveaux montrés : altitude de leur sol au-dessus de celui du niveau actif, hauteur, côté.
   function _montresAlt() {
     const e = _e;
@@ -6074,13 +6164,18 @@
       const d = o.dy - dyN, y0 = Math.max(0, d), y1 = Math.min(hN, d + o.h);
       if (y1 - y0 <= ENTRE.eps) return;
       const bits = actifN ? _bitsVoisin(o.dessus) : o.actif ? { sol: GABARIT.sol, plafond: GABARIT.plafond } : null;
-      out.push({ niveau: o.n, d: d, h: o.h, y0: y0, y1: y1, V: _videDe(o.n), bits: bits });
+      // Dalle sous son sol (contrat de la dalle) quand il passe dans notre tranche et que l'union le troue au-dessus de
+      // nos tubes (bits) : ses flancs sont dans nos tuiles (_flancsDalleEntre).
+      const ep = bits ? _epDalleEntre(o.n, d, hN) : 0;
+      out.push({ niveau: o.n, d: d, h: o.h, y0: y0, y1: y1, V: _videDe(o.n), bits: bits, ep: ep });
     });
     return out;
   }
 
   function _sigEntre(l) {
-    return (l || []).map(function (o) { return o.niveau + ":" + o.d.toFixed(3) + ":" + o.h; }).join(",");
+    return (l || []).map(function (o) {
+      return o.niveau + ":" + o.d.toFixed(3) + ":" + o.h + (o.ep ? ":" + o.ep.toFixed(3) : "");
+    }).join(",");
   }
 
   // Rendu structures : sol ou plafond du niveau (hauteur h) pris dans la tranche d'un niveau entremêlé → non dessiné.
@@ -6104,7 +6199,16 @@
     // montrés (_masseSol).
     const deb = !(e.masses || []).some(function (m) { return !!m.debouche; }) ? ""
       : _montresAlt().map(function (o) { return o.n + ":" + o.dy; }).join(",");
-    const sig = _sigEntre(L) + "|" + e.rendu + "|" + tremie + "|" + deb;
+    e.dallesPas = _dallesPas();
+    // Dalle sous notre sol, au-dessus d'un niveau montré du dessous : la plus mince (sa borne la plus haute).
+    e.dalleActif = 0;
+    L.forEach(function (o) {
+      if (!(o.d < -ENTRE.eps)) return;
+      const ep = _epDalleEntre(e.niveau, -o.d, o.h);
+      if (ep > 0) e.dalleActif = e.dalleActif ? Math.min(e.dalleActif, ep) : ep;
+    });
+    const sig = _sigEntre(L) + "|" + e.rendu + "|" + tremie + "|" + deb + "|" + e.dalleActif.toFixed(3) + "|" +
+      e.dallesPas.join(",");
     e.entre = L;
     e.plansCaches = _plansCaches(L, e.hauteur);
     e.autresBloquent = _niveauxQuiBloquent();
@@ -6124,6 +6228,58 @@
       if (y1 - y0 > ENTRE.eps) out.push(n);
     });
     return out;
+  }
+
+  // Faces du dessous des dalles au-dessus du niveau actif (m, repère de la scène), montrées ou non (contrat de la
+  // dalle : la marche ne suit pas le réglage « Niveaux »).
+  function _dallesPas() {
+    const e = _e, out = [];
+    if (!Number.isInteger(e.niveau) || e.rendu !== "mixte") return out;
+    _niveauxEdition().forEach(function (n) {
+      if (n === e.niveau) return;
+      const a = _altitudeVoisin(n);
+      if (!a.dessus) return;
+      const ep = _epDalleEntre(n, a.dy, e.hauteur);
+      if (ep > 0) out.push(+(a.dy - ep).toFixed(4));
+    });
+    return out;
+  }
+
+  // Face du dessous de la dalle la plus basse au-dessus de (x, z) m, niveau actif ; Infinity sans dalle ou dans un
+  // tube du niveau (l'union des vides y troue le sol du dessus). Galerie inclinée : écartée par _videMasse.
+  function _basDalleEntre(x, z) {
+    const e = _e, l = e.dallesPas;
+    if (!l || !l.length || e.dyContexte) return Infinity;
+    const m = e.mixte;
+    if (m && m.pieces.length && m.dedans(x * e.sc, z * e.sc)) return Infinity;
+    return Math.min.apply(null, l);
+  }
+
+  // Flancs des dalles des niveaux entremêlés du dessus (contexte e.entre, o.ep) le long des pièces `idx` du modèle m :
+  // de la face du dessous au sol du dessus, sur chaque côté qui borde la roche ou une chambre (jamais entre deux
+  // pièces), décollés de DALLE_ENTRE.decolle vers l'extérieur (derrière la paroi du tube quand elle est là).
+  function _flancsDalleEntre(lot, m, idx) {
+    const e = _e, L = (e.entre || []).filter(function (o) { return o.ep > 0; });
+    if (!L.length || !m) return 0;
+    const sc = e.sc, s = DALLE_ENTRE.sonde * sc;
+    let n = 0;
+    idx.forEach(function (i) {
+      const Q = m.pieces[i].pts;
+      for (let k = 0, j = Q.length - 1; k < Q.length; j = k++) {
+        const ax = Q[j][0], ay = Q[j][1], bx = Q[k][0], by = Q[k][1], l = Math.hypot(bx - ax, by - ay);
+        if (l < 1e-6) continue;
+        let nx = (by - ay) / l, ny = -(bx - ax) / l;
+        const mx = (ax + bx) / 2, my = (ay + by) / 2;
+        if (m.dedans(mx + nx * s, my + ny * s)) { nx = -nx; ny = -ny; }
+        if (m.dedans(mx + nx * s, my + ny * s)) continue;
+        const ox = nx * DALLE_ENTRE.decolle, oz = ny * DALLE_ENTRE.decolle;
+        L.forEach(function (o) {
+          _paroiY(lot, [ax / sc + ox, ay / sc + oz], [bx / sc + ox, by / sc + oz], o.d - o.ep, o.d, null);
+          n++;
+        });
+      }
+    });
+    return n;
   }
 
   function _dansAnneauM(a, x, z) {
@@ -6749,11 +6905,11 @@
   }
 
   // Relevé (checkup) : contexte entremêlé, parois dessinées (repère du niveau actif, voisins décalés de leur
-  // altitude), trous, plans cachés, structures posées sur une pente.
+  // altitude), trous, plans cachés, structures posées sur une pente, dalles (faces du dessous, flancs, marche).
   function entremeles() {
     if (!_e) return null;
     const e = _e, parois = [];
-    let trous = 0;
+    let trous = 0, flancs = 0;
     const lire = function (t, dy, niveau) {
       (t.paroisY || []).forEach(function (w) {
         parois.push({ niveau: niveau, x0: +w[0].toFixed(3), z0: +w[1].toFixed(3), x1: +w[2].toFixed(3),
@@ -6762,6 +6918,7 @@
       t.obj.traverse(function (o) {
         if (o.isMesh && o.userData.famille === "trou") trous += o.geometry.attributes.position.count / 3;
       });
+      flancs += t.flancsDalle || 0;
     };
     e.tuiles.forEach(function (t) { if (t.obj) lire(t, 0, e.niveau); });
     (e.voisins || []).forEach(function (v) {
@@ -6778,6 +6935,11 @@
       }),
       autresBloquent: (e.autresBloquent || []).slice(), plansCaches: Object.assign({}, e.plansCaches || {}),
       plansVus: { sol: !!e.sol && e.sol.visible, plafond: !!e.plafond && e.plafond.visible },
+      dalles: { actif: +(e.dalleActif || 0).toFixed(3),
+        actifY: e.dalle && e.dalle.visible ? +e.dalle.position.y.toFixed(3) : null, pas: (e.dallesPas || []).slice(),
+        voisins: (e.voisins || []).filter(function (v) { return v.plans && v.plans.dalle; }).map(function (v) {
+          return { niveau: v.niveau, y: +v.plans.dalle.position.y.toFixed(3), vue: v.plans.dalle.visible };
+        }), flancs: flancs },
       parois: parois, trous: trous, paroisCoupees: e.paroisCoupees || 0, zonesPente: e.zonesPente || 0,
       structures: e.structPente ? Array.from(e.structPente.entries()).map(function (q) {
         return Object.assign({ uid: q[0] }, q[1]);
@@ -7007,6 +7169,10 @@
     e.sale = true;
   }
 
+  // Familles montrées à hauteur d'yeux seulement, cachées en vue d'édition : plafonds, flancs des dalles des niveaux
+  // entremêlés (leur face du dessous et le sol qui les porte n'y sont pas : un linteau resterait suspendu).
+  function _vuSousPlafond(f) { return f === "plafond" || f === "dalleEntre"; }
+
   // Plafond d'un voisin montré : jamais en vue d'édition (le voisin est vu d'en haut, son plafond le couvrirait).
   function _plafondVoisinVu() {
     return _e.vue !== "plongee";
@@ -7024,7 +7190,7 @@
       _estomperObjet(t.obj, mode);
       t.obj.children.forEach(function (o) {
         if (o.userData.famille === "masqueNiveau") o.visible = transp;
-        else if (o.userData.famille === "plafond") o.visible = plafond;
+        else if (_vuSousPlafond(o.userData.famille)) o.visible = plafond;
       });
     });
     (v.volumes || []).forEach(function (vol) { if (vol.obj) _estomperObjet(vol.obj, mode); });
@@ -10051,6 +10217,7 @@
     e.sol.position.set(c.x, 0, c.z);
     _calerCarre();   // le carré suit le centre de la scène, le motif reste fixe sous les pieds
     e.plafond.position.set(c.x, e.hauteur, c.z);
+    _placerDalleActif(c);
     _placerVoisins(c);
     e.avatar.position.set(x, 0.45 + sol, z);
     e.avatar.rotation.set(0, -cap, 0);
@@ -10357,7 +10524,7 @@
     _majNiveauEdition();
     e.plafond.visible = !haut && !e.galerie && !(e.plansCaches && e.plansCaches.plafond);
     e.tuiles.forEach(function (t) {
-      if (t.obj) t.obj.children.forEach(function (o) { if (o.userData.famille === "plafond") o.visible = !haut; });
+      if (t.obj) t.obj.children.forEach(function (o) { if (_vuSousPlafond(o.userData.famille)) o.visible = !haut; });
     });
     _echelleMurs();
     _paroisPenteVue();

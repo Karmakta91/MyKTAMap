@@ -137,7 +137,10 @@
 // Niveau du dessus en fantôme en vue d'édition (48, =fantome) : transparent, sans sol, ne capte aucun toucher, 🌫️.
 // Sol actif voilé ou invisible en vue d'édition (49, =solvoile) : 🧱, Voisins / Le mien, niveau le plus profond, yeux.
 // Niveaux entremêlés (50, =entremeles) : union des vides (parois coupées, trous du gabarit, plans cachés en structures),
-// collision par tranche de hauteur. Zone jonction de niveau (51, =zonejonction) : sol et plafond sur la pente du tracé
+// collision par tranche de hauteur. Dalle sous le sol d'un niveau entremêlé (50 bis, =dalle) : mixte seul, épaisseur
+// du plancher bornée, absente des tubes du dessous, plafond abaissé pour le pas (courbé, à plat ventre), vue des deux
+// niveaux ; galerie, structures et plan sans écart négatif : aucune.
+// Zone jonction de niveau (51, =zonejonction) : sol et plafond sur la pente du tracé
 // jonction qui la traverse, piliers et mur en pente, caméra, pilier de l'autre niveau qui arrête, bascule à mi-longueur.
 // Conduit vers le niveau du dessus (52, =puits-dessus) : aération et puits sous une galerie du dessus = débouche à son sol ;
 // sous sa roche = parois sur 6 m, rien en travers (rayon vertical), coins fermés, écart +1 m et entremêlé.
@@ -13239,7 +13242,7 @@ async function sectionNiveauxVoisins(nav) {
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
   try {
     // 1. « Voisins » par défaut, trois rendus.
-    for (const rendu of ["galerie", "mixte", "structures"]) {
+    for (const rendu of ["galerie", "mixte", "structures"]) for (const niv of [0, 1]) {
       const r = await page.evaluate(async function (rd) {
         const e = await window.__voOuvrir(-20, 0, 90, 0, rd);
         return { mode: e.voisins.mode, niveaux: e.voisins.niveaux, actif: e.niveau, ligne: (function () {
@@ -14817,6 +14820,173 @@ async function sectionEntremeles(nav) {
         r.p2.x > 23.5 && r.p0.niveau === 1 && r.p0.z < 9.15 && r.p0.z > 8.5 && r.mien < 9.15,
         nom + rendu + " : le pilier du +1 (tranche 5–10 m) arrête au 0, celui du 0 arrête au +1, celui du +2 " +
         "(au-dessus des deux) jamais ; en « Le mien » aussi (masquer ne retire que le dessin)", r);
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 50 bis. Dalle sous le sol d'un niveau entremêlé (vue3d.js > _epDalleEntre, _flancsDalleEntre, _placerDalleActif,
+// _placerVoisins, _basDalleEntre, _videMasse ; KTA_V3D_SEUL=dalle) ─────────────────────────────────────────────────
+// Plan FICTIF en mémoire : niveau 0 (sol −10, 4 m), niveau +1 (sol −7,5, 3 m : son sol 2,5 m au-dessus du nôtre,
+// écart −1,5 m). Au 0, galerie est-ouest, chambre de piliers (rangées en z = ±2,2) de x = 8 à 24 ; au +1, galeries
+// nord-sud en x = 0 (croise le tube du 0) et x = 16 (passe au-dessus de la chambre).
+// Mixte, plancher du +1 réglé à 1 m : face du dessous à 1,5 m sous le sol du +1 au-dessus de la chambre (vue d'en bas,
+// premier objet au-dessus de la tête), aucune dans les tubes du 0 (croisement et hors du +1 : l'union des vides
+// troue le sol du dessus), flancs le long des tubes ; marche : vide 1,5 m sous la dalle (courbé, œil abaissé), aucun
+// dans le tube. Sans plancher réglé : dalle de 0,5 m, face à 2,0 m, on passe debout. Plancher réglé à 2,2 m : bornée à
+// DALLE_ENTRE.passage (0,7 m) au-dessus du sol du 0, on y passe à plat ventre sans être arrêté ; « Le mien » : la marche la garde. Vu du +1 : dalle sous son propre sol au-dessus de
+// la chambre, rien au-dessus du tube du 0. Galerie et structures : aucune dalle (rien n'y flottait : sol du dessus
+// troué au-dessus de tout le vide du 0, ou non dessiné). Plan sans écart négatif (sol du +1 à −5) : rien.
+async function sectionDalle(nav) {
+  const nom = "§ 50 bis ";
+  console.log("§ 50 bis — dalle sous le sol d'un niveau entremêlé");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-dalle", [0, 1], { "0": -10, "1": -7.5 },
+    { "0": 4, "1": 3 }, function () {
+      const P = window.__fxP;
+      window.setRoads([
+        { uid: "rd_da_0", type: "principal", level: 0, points: [P(-40, 0), P(40, 0)] },
+        { uid: "rd_da_1", type: "principal", level: 1, points: [P(0, -20), P(0, 20)] },
+        { uid: "rd_da_2", type: "principal", level: 1, points: [P(16, -20), P(16, 20)] }
+      ]);
+      const carre = function (x, z, c) { return [P(x - c, z - c), P(x + c, z - c), P(x + c, z + c), P(x - c, z + c)]; };
+      const st = [];
+      for (let x = 8; x <= 24; x += 2) {
+        st.push({ uid: "st_da_n" + x, type: "pilier-1", level: 0, points: carre(x, -2.2, 0.5) });
+        st.push({ uid: "st_da_s" + x, type: "pilier-1", level: 0, points: carre(x, 2.2, 0.5) });
+      }
+      window.setStructures(st);
+    });
+  const page = t.page;
+  try {
+    // Ouvre (x, 0) au niveau `niv`, rendu, réglage « Niveaux », plancher du +1 (null : défaut), sol du +1 ; relève le
+    // contexte et ce qu'on voit au-dessus de quelques points (premier objet vu, rayon vertical depuis `y0`).
+    const lire = function (a) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D, P = window.__fxP, pid = window._currentLoadedPlanId;
+        window.setPlanPlanchersNiveaux(pid, q.plancher === null ? {} : { "1": q.plancher });
+        window.setPlanProfondeurs(pid, { "0": -10, "1": q.sol1 });
+        await window.__fxOuvrir(q.x, 0, 90, q.niv, q.rendu);
+        K.reglerNiveauxVus(q.vus);
+        await window.__fxImages(60);
+        const e = K.etat(), r = K.entremeles(), vu = {};
+        q.points.forEach(function (c) {
+          const p = P(c[0], c[1]), f = K.rayon(p.x, p.y, q.y0).faces[0] || null;
+          vu[c.join(",")] = f ? { y: f.y, famille: f.famille, voisin: f.voisin } : null;
+        });
+        // Relevé sans dalles (version d'avant la dalle) : vide, pour que la section aille au bout.
+        return { niveau: e.niveau, dalles: r.dalles || { actif: 0, actifY: null, pas: [], voisins: [], flancs: 0 },
+          vu: vu };
+      }, Object.assign({ x: 12, plancher: null, sol1: -7.5, vus: "voisins", y0: 0.5, niv: 0,
+        points: [[16, 0], [16, 1], [5, 0], [0, 0]] }, a));
+    };
+    const pas = function (a) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D, pid = window._currentLoadedPlanId;
+        window.setPlanPlanchersNiveaux(pid, q.plancher === null ? {} : { "1": q.plancher });
+        window.setPlanProfondeurs(pid, { "0": -10, "1": q.sol1 });
+        await window.__fxOuvrir(q.x, 0, 90, 0, q.rendu);
+        K.reglerNiveauxVus(q.vus);
+        await window.__fxImages(20);
+        const releve = function () {
+          const e = K.etat();
+          return { x: window.__fxRel(e.pos)[0], vide: e.masses.vide, ramper: e.ramper, oeil: e.cameraY };
+        };
+        const depart = releve();
+        for (let i = 0; i < q.m / 0.1; i++) K.avancer(0.1);
+        await window.__fxImages(10);
+        return { depart: depart, arrivee: releve() };
+      }, Object.assign({ plancher: null, sol1: -7.5, vus: "voisins", rendu: "mixte" }, a));
+    };
+    const f = function (r, k) { return r.vu[k] || {}; };
+    // Mixte, plancher du +1 à 1 m.
+    const a = await lire({ rendu: "mixte", plancher: 1 });
+    const va = a.dalles.voisins.find(function (v) { return v.niveau === 1; });
+    verifier(!!va && va.vue === true && va.y === 1.5 && f(a, "16,0").famille === "dalleEntre" &&
+      f(a, "16,0").y === 1.5 && f(a, "16,1").famille === "dalleEntre" && a.dalles.flancs > 0,
+      nom + "mixte au 0, plancher du +1 à 1 m : face du dessous à 1,5 m (2,5 − 1) au-dessus de la chambre, premier " +
+      "objet vu d'en bas ; flancs le long des tubes du 0", { dalles: a.dalles, vu: a.vu });
+    verifier(f(a, "5,0").famille !== "dalleEntre" && f(a, "0,0").famille !== "dalleEntre" &&
+      f(a, "5,0").y === 4,
+      nom + "mixte au 0 : aucune dalle dans les tubes du 0 (plafond à 4 m hors du +1, union des vides au croisement)",
+      a.vu);
+    const ma = await pas({ x: 12, m: 3, plancher: 1 });
+    const mt = await pas({ x: 2, m: 2, plancher: 1 });
+    verifier(Math.abs(ma.arrivee.vide - 1.5) < 0.01 && ma.arrivee.ramper === 0 && ma.arrivee.x > 14.9 &&
+      ma.arrivee.oeil < 1.31 && mt.arrivee.vide === null,
+      nom + "marche sous la dalle (mixte, plancher 1 m) : vide 1,5 m, courbé (œil sous la face − 0,2 m), pas " +
+      "arrêté ; dans le tube du 0, aucun vide relevé (plafond du niveau)", { chambre: ma, tube: mt });
+    // Sans plancher réglé : dalle de DALLE_ENTRE.defaut (0,5 m) — face à 2,0 m, on reste debout.
+    const b0 = await lire({ rendu: "mixte" });
+    const vb0 = b0.dalles.voisins.find(function (v) { return v.niveau === 1; });
+    const mb0 = await pas({ x: 5, m: 13 });
+    verifier(!!vb0 && vb0.y === 2 && f(b0, "16,0").y === 2 && JSON.stringify(b0.dalles.pas) === "[2]" &&
+      mb0.arrivee.x > 17.9 && Math.abs(mb0.arrivee.vide - 2) < 0.01 && !(mb0.arrivee.ramper > 0),
+      nom + "sans plancher réglé : dalle de 0,5 m (face à 2,0 m au-dessus du sol du 0), on y passe debout",
+      { dalles: b0.dalles, marche: mb0 });
+    // Plancher réglé épais (2,2 m ; 2 m tout rond = la valeur par défaut, lue « non réglée ») : bornée.
+    const b = await lire({ rendu: "mixte", plancher: 2.2 });
+    const vb = b.dalles.voisins.find(function (v) { return v.niveau === 1; });
+    const mb = await pas({ x: 5, m: 13, plancher: 2.2 });
+    const mien = await pas({ x: 5, m: 13, vus: "mien", plancher: 2.2 });
+    verifier(!!vb && vb.y === 0.7 && f(b, "16,0").y === 0.7 && JSON.stringify(b.dalles.pas) === "[0.7]" &&
+      mb.arrivee.x > 17.9 && Math.abs(mb.arrivee.vide - 0.7) < 0.01 && mb.arrivee.ramper > 0.99 &&
+      mien.arrivee.x > 17.9 && Math.abs(mien.arrivee.vide - 0.7) < 0.01,
+      nom + "plancher réglé à 2,2 m : dalle bornée à 0,7 m au-dessus du sol du 0 (pas 2 m, qui fermerait la " +
+      "galerie), on y passe à plat ventre sans être arrêté ; « Le mien » : la marche la garde",
+      { dalles: b.dalles, vu: b.vu, marche: mb, mien: mien });
+    // Vu du +1 : dalle sous son propre sol.
+    const c = await lire({ rendu: "mixte", plancher: 1, niv: 1, x: 16, y0: -2, points: [[16, 0], [16, 1], [5, 0]] });
+    verifier(c.niveau === 1 && c.dalles.actif === 1 && c.dalles.actifY === -1 &&
+      f(c, "16,0").famille === "dalleEntre" &&
+      f(c, "16,0").y === -1 && f(c, "5,0").famille !== "dalleEntre" && c.dalles.flancs > 0 &&
+      c.dalles.pas.length === 0,
+      nom + "mixte au +1 : dalle de 1 m sous son sol au-dessus de la chambre du 0 (vue d'en bas, depuis le 0), rien " +
+      "au-dessus du tube du 0 ; flancs dans les tuiles du 0 ; aucune marche abaissée au +1", c);
+    // Galerie, structures : aucune.
+    for (const rendu of ["galerie", "structures"]) {
+      const g0 = await lire({ rendu: rendu, plancher: 1 });
+      const g1 = await lire({ rendu: rendu, plancher: 1, niv: 1, x: 16, y0: -2, points: [[16, 0], [16, 1]] });
+      const sans = function (r) {
+        return r.dalles.actif === 0 && r.dalles.pas.length === 0 && r.dalles.flancs === 0 &&
+          !r.dalles.voisins.some(function (v) { return v.vue; }) &&
+          Object.keys(r.vu).every(function (k) { return f(r, k).famille !== "dalleEntre"; });
+      };
+      verifier(sans(g0) && sans(g1), nom + rendu + " : aucune dalle (rien n'y flottait : sol du dessus troué " +
+        "au-dessus du vide du 0, ou non dessiné dans sa tranche)", { au0: g0, au1: g1 });
+    }
+    // Plan sans écart négatif : sol du +1 à −5 (écart +1 m).
+    const p = await lire({ rendu: "mixte", sol1: -5 });
+    const mp = await pas({ x: 12, m: 3, sol1: -5 });
+    verifier(p.dalles.actif === 0 && p.dalles.pas.length === 0 && p.dalles.flancs === 0 &&
+      !p.dalles.voisins.some(function (v) { return v.vue; }) && f(p, "16,0").y === 4 &&
+      f(p, "16,0").famille !== "dalleEntre" && mp.arrivee.vide === null && mp.arrivee.x > 14.9,
+      nom + "plan sans écart négatif : rien ne change (plafond du 0 à 4 m au-dessus de la chambre, aucun vide relevé)",
+      { dalles: p.dalles, vu: p.vu, marche: mp });
+    if (CAPTURES) {
+      for (const pl of [1, null]) {
+        await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, pid = window._currentLoadedPlanId;
+          window.setPlanPlanchersNiveaux(pid, q.plancher === null ? {} : { "1": q.plancher });
+          window.setPlanProfondeurs(pid, { "0": -10, "1": -7.5 });
+          await window.__fxOuvrir(9, 0, 90, 0, "mixte");
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(60);
+        }, { plancher: pl });
+        const cv = await page.$("#kta-vue3d canvas");
+        const bb = cv ? await cv.boundingBox() : null;
+        if (bb) {
+          await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 - 70, { steps: 6 });
+          await page.mouse.up();
+          await page.evaluate(function () { return window.__fxImages(30); });
+        }
+        await capture(page, "dalle-mixte-plancher-" + (pl === null ? "defaut" : pl));
+      }
     }
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } catch (err) {
@@ -20218,7 +20388,8 @@ async function sectionCapture(nav) {
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
       SEUL === "estomper" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" ||
-      SEUL === "entremeles" || SEUL === "zonejonction" || SEUL === "puits-dessus" || SEUL === "puits-ciel" ||
+      SEUL === "entremeles" || SEUL === "dalle" || SEUL === "zonejonction" || SEUL === "puits-dessus" ||
+      SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
       SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
       SEUL === "survolEdition" || SEUL === "maposition" || SEUL === "feuille" ||
@@ -26777,6 +26948,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "solvoile") await sectionSolVoile(nav);
     if (!SEUL || SEUL === "solfiltre") await sectionSolFiltreNiveau(nav);
     if (!SEUL || SEUL === "entremeles") await sectionEntremeles(nav);
+    if (!SEUL || SEUL === "dalle") await sectionDalle(nav);
     if (!SEUL || SEUL === "zonejonction") await sectionZoneJonction(nav);
     if (!SEUL || SEUL === "puits-dessus") await sectionPuitsDessus(nav);
     if (!SEUL || SEUL === "puits-ciel") await sectionPuitsCiel(nav);
