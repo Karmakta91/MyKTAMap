@@ -60,6 +60,12 @@
 
 ## Ensuite
 
+- **Vue 3D : dalle sous le sol des niveaux entremêlés (lot E du multi-niveau)** — deux niveaux plus proches que la
+  hauteur d'une galerie : le sol du niveau du dessus, au-dessus du vide de l'autre, est une surface sans épaisseur
+  qui flotte vue d'en bas. Lui donner une dalle (épaisseur à trancher : fixe, ou l'épaisseur de plancher du niveau).
+  `qui: Claude · action: QCM (épaisseur, où la dessiner, effet sur le pas) puis lot · fini: plus de sol sans épaisseur
+  entre niveaux entremêlés, checkup vue 3D vert · depuis: 04/12/2026 · taille: M · id: vue3d-dalle-entremeles`
+
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
   enregistreur. Reste à mesurer sur le terrain, puis ancien comptage et recalage au carrefour : `docs/ETUDE_PRECISION_TRACKER.md`.
