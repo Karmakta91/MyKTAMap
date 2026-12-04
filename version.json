@@ -2,7 +2,7 @@
   "version": "v2.36.0",
   "released": "2026-12-04",
   "notes": [
-    "⬛ Sol et relief : le sol relevé et le sol abaissé ont leur propre groupe dans la barre d'édition, entre les points et les tracés. Leur fiche se règle d'un geste (hauteur ou profondeur, « Jusqu'en bas » pour déboucher sur le niveau du dessous) et leur dessin s'allège sur la carte : on voit enfin les piliers dessous.",
+    "⬛ Sol et relief : le sol relevé et le sol abaissé ont leur propre groupe dans la barre d'édition, entre les points et les tracés. Leur fiche se règle d'un geste (hauteur ou profondeur, « Jusqu'en bas » pour déboucher sur le niveau du dessous) et leur dessin s'allège sur la carte.",
     "🧭 Tracker : ses réglages ont leur fenêtre, ouverte par la tuile ⚙️ Réglages du menu Tracker (taille de pas, sensibilité, calibrage, navigation). Nouveau comptage des pas, avance le long de la galerie et taille de pas proposée sont à l'essai : active-les et dis-nous ce que ça donne sous terre."
   ]
 }
