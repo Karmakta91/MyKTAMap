@@ -49,6 +49,28 @@ function Ko($t)    { Write-Host "  [KO] $t" -ForegroundColor Red }
 function Info($t)  { Write-Host "  $t" -ForegroundColor Gray }
 function Stop-Net($t) { Write-Host ""; Write-Host "⛔ $t" -ForegroundColor Red; Write-Host ""; exit 1 }
 
+# Copies locales de data/ mises à l'abri pendant le merge (étape 5) : chemin du dépôt → fichier hors du dépôt.
+$abrisFaits = @{}
+function Mettre-A-L-Abri($liste) {
+  foreach ($f in $liste) {
+    $tmp = Join-Path $env:TEMP ("mkm-abri-" + [guid]::NewGuid().ToString("N") + ".json")
+    Copy-Item $f $tmp -Force
+    $abrisFaits[$f] = $tmp
+    git update-index --no-skip-worktree $f
+    git restore --source=HEAD --worktree $f
+    if ($LASTEXITCODE -ne 0) { Write-Host "  ⚠️ $f : version suivie non remise (copie gardée dans $tmp)" -ForegroundColor Yellow }
+  }
+}
+function Rendre-Abris {
+  foreach ($f in @($abrisFaits.Keys)) {
+    Copy-Item $abrisFaits[$f] $f -Force
+    git update-index --skip-worktree $f
+    Remove-Item $abrisFaits[$f] -ErrorAction SilentlyContinue
+    Write-Host "  [OK] $f rendu (copie locale et drapeau skip-worktree)" -ForegroundColor Green
+  }
+  $abrisFaits.Clear()
+}
+
 # Relevé de release : chaque marche y laisse sa ligne, une dérogation y porte le motif tapé par KARMA.
 $aujourdhui = Get-Date -Format "dd/MM/yyyy"
 $derogations = 0
@@ -230,6 +252,27 @@ $retard = (git rev-list --count "main..origin/main" 2>$null)
 if ($retard -and [int]$retard -gt 0) {
   Stop-Net "main local est en retard de $retard commit(s) sur origin/main. Fais d'abord : git checkout main ; git pull ; git checkout $branche"
 }
+
+# 🩸 data/ caché par skip-worktree (l'index RÉEL de KARMA, invisible à git status) qui DIFFÈRE entre main et la
+# branche (le relevé fictif a changé) : git checkout main refuse d'écraser la copie locale, et le merge
+# ré-embarque un changement de data/ que le hook commit-msg refuse sans ligne Data-deroge. Le script met la
+# copie locale à l'abri hors du dépôt, remet la version suivie le temps du merge, puis la rend avec son drapeau
+# (Rendre-Abris, sur tous les chemins qui suivent le passage sur main). ⚠️ Les arguments '--' sont entre
+# guillemets : Windows PowerShell avale un -- nu passé à un exécutable.
+$abris = @()
+$cachesData = @(git ls-files -v '--' data | Where-Object { $_ -match '^S ' } | ForEach-Object { $_.Substring(2) })
+foreach ($f in $cachesData) {
+  git diff --quiet main $branche '--' $f
+  if ($LASTEXITCODE -ne 0) { $abris += $f }
+}
+if ($abris.Count -gt 0) {
+  Info ("data/ caché (skip-worktree) et différent sur main : " + ($abris -join ", "))
+  Info "  → mis à l'abri hors du dépôt pendant le merge, rendu tel quel ensuite (rien n'en est commité)."
+  if (-not $DataDeroge) {
+    Stop-Net ("La branche change " + ($abris -join ", ") + " (relevé fictif) : le merge doit porter ta dérogation. " +
+      "Relance avec -DataDeroge `"<motif>`".")
+  }
+}
 Ok "main local est à jour"
 
 # CI GitHub du commit à merger (audit CI/CD du 08/10/2026, Q2/W3 option b : la protection de branche est payante
@@ -339,13 +382,15 @@ if ($confirm -ne "MERGE") { Remove-Item $msgMerge, $msgTag -ErrorAction Silently
 
 # 🩸 À partir d'ici on modifie l'état du dépôt. Chaque étape est vérifiée :
 # un échec au milieu laisserait KARMA sur main sans qu'il s'en aperçoive.
+Mettre-A-L-Abri $abris
 git checkout main
-if ($LASTEXITCODE -ne 0) { Stop-Net "Impossible de passer sur main." }
+if ($LASTEXITCODE -ne 0) { Rendre-Abris; Stop-Net "Impossible de passer sur main." }
 
 git merge --no-ff $branche -F $msgMerge
 if ($LASTEXITCODE -ne 0) {
   git merge --abort
   git checkout $branche
+  Rendre-Abris
   Stop-Net "Merge en conflit — annulé, tu es de retour sur $branche."
 }
 Ok "merge effectué"
@@ -363,12 +408,14 @@ Remove-Item $msgMerge, $msgTag -ErrorAction SilentlyContinue
 git push origin main --follow-tags
 if ($LASTEXITCODE -ne 0) {
   git checkout $branche
+  Rendre-Abris
   Stop-Net "Publication refusée. Le merge local est fait ; règle le problème puis relance la publication à la main."
 }
 Ok "main publié"
 
 git checkout $branche
 Ok "retour sur $branche"
+Rendre-Abris
 
 Write-Host ""
 Write-Host "🎉 $vJson est sur main." -ForegroundColor Green
