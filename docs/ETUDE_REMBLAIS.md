@@ -20,11 +20,14 @@ QCM des 03 et 04/12. La masse au sol était rangée comme une zone d'annotation 
 pentes, débouché et raccord ; son motif 2D pesait sur les grandes zones. **Même objet `masse-sol`, aucune migration
 de plan, aucun changement de format** ; la 3D, l'itinéraire, Vérifier le plan et les échanges lisent les mêmes
 données.
-- **Barre** : un groupe « Sol et relief » entre les Tracés et les Zones, avec « Sol relevé » (part positive ; la
+- **Barre** : un groupe « Sol et relief » entre les POI et les Tracés, avec « Sol relevé » (part positive ; la
   sorte remblai / masse non exploitée se choisit dans la fiche), « Sol abaissé » (part négative : creux, débouché)
   et la zone jonction (un sol qui monte d'un niveau à l'autre : sa place est là). La masse au sol quitte la liste
-  des Zones ; un objet existant reste éditable, filtrable et exportable comme avant, sous le nom « Masse au sol »
-  dans la légende, les filtres, le Tableur et les exports.
+  des Zones ; un objet existant reste éditable, filtrable et exportable comme avant.
+- **Libellés** (décision du 04/12, par cohérence) : plus de « Masse au sol » ni de « Part comblée » à l'écran. Un
+  objet se nomme « Sol relevé » ou « Sol abaissé » selon son signe ; le type sans objet (légende, filtres, cases
+  d'export) « Sol relevé / abaissé » ; la part « Hauteur » ou « Profondeur ». Les clés de format (`masse-sol`,
+  `comble`) ne changent pas.
 - **Fiche en étapes** : segment Relevé / Abaissé ; crans ¼ ½ ¾, la fraction en gros et les mètres dessous ;
   « Jusqu'en bas » côté abaissé = le débouché, proposé seulement si le plan déclare un niveau dessous (règle
   hybride ci-dessous) ; « Autre » (saisie, bouton ±). Plus de bouton « Appliquer la part comblée » ni de case

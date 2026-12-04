@@ -61,7 +61,7 @@ window.LegendCustomization = (function() {
     zones: {
       eau:          "Eau",
       remblais:     "Comblé",
-      "masse-sol":  "Masse au sol",
+      "masse-sol":  "Sol relevé / abaissé",
       effondrement: "Effondrement",
       inaccessible: "Inaccessible"
     },

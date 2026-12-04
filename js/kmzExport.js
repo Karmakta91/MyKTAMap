@@ -919,6 +919,8 @@
       else if (zone.type === "pilier-bras") nom = "Pilier à bras";
       else if (zone.type === "mur") nom = "Mur";
       else if (zone.type === "pente") nom = "🪜 Jonction";   // même nom que le tracé jonction (#zone_pente)
+      // Masse au sol : « Sol relevé » ou « Sol abaissé » selon son signe, comme sa fiche (masseSol.js > titre).
+      else if (zone.type === "masse-sol" && window.KtaMasseSol) nom = window.KtaMasseSol.titre(zone);
       else nom = _nomType(zone.type);
       const desc = zone.description ? _emitDescriptionCdata(zone.description) : '';
       const extra = multi ? { niveaux: multi.niveaux, copie: multi.copie } : {};

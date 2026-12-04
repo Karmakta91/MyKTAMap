@@ -610,7 +610,9 @@
     const nv = (typeof window.ktaNiveauxObjet === "function") ? window.ktaNiveauxObjet(z) : [z.level];
     return nv.map(function(n) { return window.I18n.t("search.search.levelText", { n: n }); }).join(" ");
   }
-  function _zoneTypeLabel(type) {
+  // `z` (facultatif) : l'objet — une masse au sol se dit « Sol relevé » ou « Sol abaissé » selon son signe.
+  function _zoneTypeLabel(type, z) {
+    if (type === "masse-sol" && z && window.KtaMasseSol) return window.KtaMasseSol.titre(z);
     const keys = { eau: "search.zoneType.eau", remblais: "search.zoneType.remblais",
       "masse-sol": "legend.label.zones.masse-sol",
       effondrement: "search.zoneType.effondrement", inaccessible: "search.zoneType.inaccessible",
@@ -663,27 +665,27 @@
     const sessionZones = (typeof window.getZones === "function") ? (window.getZones() || []) : [];
     sessionZones.forEach(function(z, idx) {
       if (!z) return;
-      const lbl = z.label || window.I18n.t("search.kind.zonePrefix") + " " + (_zoneTypeLabel(z.type) || z.type || "") + " " + window.I18n.t("search.origin.session") + " #" + (idx + 1);
+      const lbl = z.label || window.I18n.t("search.kind.zonePrefix") + " " + (_zoneTypeLabel(z.type, z) || z.type || "") + " " + window.I18n.t("search.origin.session") + " #" + (idx + 1);
       out.push({
         kind: "zone",
         item: z,
         layerId: "session",
         layerLabel: window.I18n.t("search.layer.session"),
         label: lbl,
-        searchableText: [lbl, z.type, _zoneTypeLabel(z.type) || "", z.label || "", _texteNiveauxZone(z)].join(" ")
+        searchableText: [lbl, z.type, _zoneTypeLabel(z.type, z) || "", _zoneTypeLabel(z.type) || "", z.label || "", _texteNiveauxZone(z)].join(" ")
       });
     });
     const embZones = (typeof window.getAllEmbeddedZones === "function") ? (window.getAllEmbeddedZones() || []) : [];
     embZones.forEach(function(z, idx) {
       if (!z) return;
-      const lbl = z.label || window.I18n.t("search.kind.zonePrefix") + " " + (_zoneTypeLabel(z.type) || z.type || "") + " " + window.I18n.t("search.origin.data") + " #" + (idx + 1);
+      const lbl = z.label || window.I18n.t("search.kind.zonePrefix") + " " + (_zoneTypeLabel(z.type, z) || z.type || "") + " " + window.I18n.t("search.origin.data") + " #" + (idx + 1);
       out.push({
         kind: "zone",
         item: z,
         layerId: z._layerId || "data",
         layerLabel: z._layerLabel || window.I18n.t("search.layer.data"),
         label: lbl,
-        searchableText: [lbl, z.type, _zoneTypeLabel(z.type) || "", z.label || "", _texteNiveauxZone(z)].join(" ")
+        searchableText: [lbl, z.type, _zoneTypeLabel(z.type, z) || "", _zoneTypeLabel(z.type) || "", z.label || "", _texteNiveauxZone(z)].join(" ")
       });
     });
     return out;
@@ -1028,7 +1030,7 @@
     } else {
       const r = it.item;
       const typeLabel = (it.kind === "road"      ? (_roadTypeLabel(r.type)   || r.type)
-                        : it.kind === "zone"     ? (_zoneTypeLabel(r.type)   || r.type)
+                        : it.kind === "zone"     ? (_zoneTypeLabel(r.type, r)   || r.type)
                         : it.kind === "structure"? (_structTypeLabel(r.type) || r.type)
                         : (r.type || ""));
       if (typeLabel) html += '<span class="tag-chip">' + _escapeHtml(typeLabel) + '</span>';
@@ -1358,7 +1360,7 @@
 
     let popupHtml = "<b>" + _escapeHtml(item.label) + "</b>";
     const typeLabel = (item.kind === "road"      ? (_roadTypeLabel(ann.type)   || ann.type)
-                      : item.kind === "zone"     ? (_zoneTypeLabel(ann.type)   || ann.type)
+                      : item.kind === "zone"     ? (_zoneTypeLabel(ann.type, ann)   || ann.type)
                       : item.kind === "structure"? (_structTypeLabel(ann.type) || ann.type)
                       : ann.type);
     if (typeLabel) popupHtml += "<br>" + _escapeHtml(window.I18n.t("search.popup.type", { type: typeLabel }));

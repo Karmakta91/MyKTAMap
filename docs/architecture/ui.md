@@ -2384,7 +2384,7 @@ panneau (`_injecterBoutonsCustomSidebar` → `_ouvrirFlyout`).
 sous le padding, et les boutons défilés restaient visibles dans la bande de 10 px
 au-dessus de lui.
 
-**Types puis outils.** Dans les groupes qui mêlent les deux (Tracés, Sol et relief, Zones,
+**Types puis outils.** Dans les groupes qui mêlent les deux (Sol et relief, Tracés, Zones,
 Structures), `_ouvrirFlyout` pose un séparateur (`.kta-group-flyout-sep`) et une
 rubrique « Outils » (`.kta-group-flyout-rubrique`, clé `ui.flyout.outils`, texte
 `--kta-texte-3`) entre le dernier type et le premier outil. Critère : `isTypeAction`
@@ -2650,7 +2650,7 @@ icônes.
   🩸 En paysage bas, style.css passe toute `.leaflet-bar` en
   `display: flex !important` : le `hidden` de la colonne tient par `#kta-vue3d .kta-v3d-outils[hidden]` en
   `!important` (sinon les outils restaient à hauteur d'yeux et dans le jeu), et la colonne s'y range en ligne, comme
-  les pilules de la barre 2D. Boutons : **📐 ✏️ 🛣️ ⬛ ⬛ 🏛️** (mesure, ajout de point — bouton seul : son geste de la carte —, tracés, sol et relief, zones, structures), dans l'ordre de
+  les pilules de la barre 2D. Boutons : **📐 ✏️ ⬛ 🛣️ ⬛ 🏛️** (mesure, ajout de point — bouton seul : son geste de la carte —, sol et relief, tracés, zones, structures), dans l'ordre de
   la barre de droite 2D, sous **▾**, **🗺️ Plan au sol** et **🧭**, qui sont des `a.kta-group-toggle` comme les siens
   (▾ en chevron de 14 px au doigt en paysage bas, pour que les neuf tiennent) : même taille (`--kta-barre-bouton`),
   mêmes états ; icône, titre, `kta-group-mode-actif` (pastille du type armé) et `kta-outil-lecture-seule` **recopiés
@@ -2892,10 +2892,17 @@ Garde-fou : `scripts/smoke/checkup-fiche-plein-ecran.js` (Chromium + WebKit, té
 
 La masse au sol (zone `masse-sol`) porte une part, une sorte, des pentes, un débouché et son raccord : elle n'est plus
 rangée parmi les zones d'annotation mais dans un outil à elle. **Même objet, aucun format changé, aucun plan à
-migrer** : la légende, les filtres, le Tableur, la recherche et les exports gardent le seul type « Masse au sol ».
+migrer** : la clé `masse-sol` et ses champs (`comble`…) ne bougent pas, seuls les libellés changent.
 
-**Barre.** Groupe `sol` (« Sol et relief », icône `m-sol-relief` : profil de terrain), déclaré entre `traces` et
-`zones` : l'ordre des `_creerGroupeAccordeon` fixe sa place dans la barre de droite ; il est aussi dans
+**Libellés.** Un OBJET se nomme « Sol relevé » ou « Sol abaissé » selon le signe de sa part (`masseSol.js > titre` :
+fiche, recherche, historique ⏪ et ses toasts, Vérifier le plan, nom du Placemark KMZ et propriété de libellé du
+GeoJSON, fiche de la vue 3D) ; le nom donné au type dans la légende prime. Le TYPE, là où il n'y a pas d'objet (ligne
+de légende, case de filtre, cases des exports, compte de session, légende des exports image et PDF), se nomme
+« Sol relevé / abaissé » (clés `legend.label.zones.masse-sol`, `imgexport.*`, `export.*`). La part se dit
+« Hauteur » (sol relevé) ou « Profondeur » (sol abaissé), « Hauteur / profondeur » pour le type (Tableur).
+
+**Barre.** Groupe `sol` (« Sol et relief », icône `m-sol-relief` : profil de terrain), déclaré entre `edition` (ajout de point)
+et `traces` : l'ordre des `_creerGroupeAccordeon` fixe sa place dans la barre de droite ; il est aussi dans
 `_KTA_GROUPES_DESSIN` (grisé en lecture seule) et dans la colonne d'outils de la vue 3D (`vue3d.js >
 GROUPES_DESSIN`). Son panneau : **Sol relevé** (`m-sol-releve`), **Sol abaissé** (`m-sol-abaisse`), **Zone
 jonction** (plan multi-niveau, hors vue 3D), puis les outils du groupe Zones (Fermer la zone en cours, Effacer :

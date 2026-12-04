@@ -7,7 +7,7 @@
 // valeur = ½), un Remblais et une eau. Puis :
 // A. Carte : chaque masse au sol est peinte par un CanvasPattern de son cran (¼ ≠ ½ ≠ ¾, sans valeur = ½), tirets
 //    courts ; le Remblais reste un aplat ; aucune erreur de page.
-// B. Légende in-app : ligne « Masse au sol » à l'échantillon opaque (image) et contour en tirets ; entrées « Sol
+// B. Légende in-app : ligne « Sol relevé / abaissé » à l'échantillon opaque (image) et contour en tirets ; entrées « Sol
 //    relevé » et « Sol abaissé » du groupe Sol et relief, plus de « Masse au sol » dans le groupe Zones.
 // C. Fiche (en étapes, détail : checkup-sol-relief.js) : segment Relevé / Abaissé, crans ¼ ½ ¾ Autre, ½ coché,
 //    mètres ; ¾ touché = appliqué (⏪ l'annule) ; Abaissé touché = −½ ; « Autre » −1,5 refusé, 1,2 → confirmation
@@ -169,12 +169,12 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
     await page.waitForSelector("#kta-legende-modal");
     const b = await page.evaluate(function () {
       const lignes = Array.from(document.querySelectorAll("#kta-legende-modal .kta-legende-ligne"));
-      const l = lignes.find(function (x) { return /Masse au sol/.test(x.textContent); });
+      const l = lignes.find(function (x) { return /Sol relevé \/ abaissé/.test(x.textContent); });
       const trait = l && l.querySelector(".kta-legende-trait");
       return { ligne: !!l, image: !!trait && /url\(/.test(trait.style.background || trait.getAttribute("style")),
         tirets: !!trait && /dashed/.test(trait.getAttribute("style") || "") };
     });
-    verifier(b.ligne && b.image && b.tirets, "légende : « Masse au sol », échantillon opaque (image) et contour en tirets", b);
+    verifier(b.ligne && b.image && b.tirets, "légende : « Sol relevé / abaissé », échantillon opaque (image) et contour en tirets", b);
     const lg = await page.$("#kta-legende-modal .kta-readme-modal-boite, #kta-legende-modal");
     if (lg && CAPTURES) await lg.screenshot({ path: path.join(CAPTURES, "3-legende.png") });
     await page.evaluate(function () { window.afficherLegende(); });   // bascule : referme
@@ -436,7 +436,7 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
     await page.waitForSelector("#kta-legende-modal");
     const lgR = await page.evaluate(function () {
       const l = Array.from(document.querySelectorAll("#kta-legende-modal .kta-legende-ligne")).find(function (x) {
-        return /Pente d'une masse au sol/.test(x.textContent);
+        return /Pente d'un sol relevé ou abaissé/.test(x.textContent);
       });
       return { ligne: !!l, svg: !!(l && l.querySelector(".kta-legende-rampe svg")) };
     });
@@ -447,7 +447,7 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
       const x = m && m.querySelector(".kta-panneau-close, .kta-readme-modal-close");
       if (x) x.click(); else if (m) m.remove();
     });
-    verifier(lgR.ligne && lgR.svg, "légende : ligne « Pente d'une masse au sol » (chevron) quand une zone a une rampe", lgR);
+    verifier(lgR.ligne && lgR.svg, "légende : ligne « Pente d'un sol relevé ou abaissé » (chevron) quand une zone a une rampe", lgR);
     verifier(await ouvrirFiche(page, "zn_rp"), "rampes : fiche rouverte");
     await page.waitForTimeout(400);
     await capture(page, "9-fiche-pentes");

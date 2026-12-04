@@ -103,7 +103,8 @@ function initZones() {
     } else {
       _typeLabel = (window.modeZone === "eau" ? "Eau"
                   : window.modeZone === "remblais" ? "Comblé"
-                  : window.modeZone === "masse-sol" ? "Masse au sol"
+                  : window.modeZone === "masse-sol" ? _labelTypeZone("masse-sol", currentZone ||
+                    { type: "masse-sol", comble: window._zoneMasseSens < 0 ? -0.5 : undefined })
                   : window.modeZone === "effondrement" ? "Effondrement"
                   : window.modeZone === "inaccessible" ? "Inaccessible"
                   : window.modeZone === "pente" ? "Jonction"
@@ -165,14 +166,16 @@ function initZones() {
 // ── Activer / désactiver un type ──────────────────────────────
 // 🩸 Retaper la pastille ou changer de type ne détruit jamais la zone en cours en silence :
 // ≥ 3 sommets → FERMÉE et historisée ; sinon abandonnée avec toast et entrée d'historique.
-function _labelTypeZone(type) {
+// `zone` (facultatif) : une masse au sol se dit « Sol relevé » ou « Sol abaissé » selon son signe (masseSol.js > titre).
+function _labelTypeZone(type, zone) {
   if (window.LegendCustomization && String(type).startsWith("cust-")) {
     const e = window.LegendCustomization.findCustomEntry(type);
     return e ? e.label : type;
   }
+  if (type === "masse-sol" && window.KtaMasseSol) return window.KtaMasseSol.titre(zone || { type: type });
   return (type === "eau" ? "Eau"
         : type === "remblais" ? "Comblé"
-        : type === "masse-sol" ? "Masse au sol"
+        : type === "masse-sol" ? "Sol relevé / abaissé"
         : type === "effondrement" ? "Effondrement"
         : type === "inaccessible" ? "Inaccessible"
         : type === "pente" ? "Jonction"
@@ -181,7 +184,7 @@ function _labelTypeZone(type) {
 function _resoudreZoneEnCours() {
   if (!currentZone) return;
   const avant = window.HistoryManager ? window.HistoryManager.captureState("zones") : null;
-  const label = _labelTypeZone(currentZone.type);
+  const label = _labelTypeZone(currentZone.type, currentZone);
   const toast = function(k, type) {
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
       window.OOMGuard.showToast(window.I18n.t(k, { type: label }), type);
@@ -362,7 +365,7 @@ function renderZones() {
           const LBL = {
             eau:          "💧 Eau",
             remblais:     "⬛ Comblé",
-            "masse-sol":  "Masse au sol",
+            "masse-sol":  "Sol relevé / abaissé",
             effondrement: "🟥 Effondrement",
             inaccessible: "⛔ Inaccessible",
             pente:        "🪜 Zone Jonction"
@@ -532,7 +535,7 @@ window.ktaFormesAjustables.zones = {
   },
   ferme: function() { return true; },
   minimum: function() { return 3; },
-  libelle: function(z) { return _labelTypeZone(z.type); },
+  libelle: function(z) { return _labelTypeZone(z.type, z); },
   rendre: function() { renderZones(); }
 };
 

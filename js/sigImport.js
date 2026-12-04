@@ -555,6 +555,7 @@
       remblais: "remblais", remblai: "remblais", comblement: "remblais", comble: "remblais", mc: "remblais",
       "masse au ciel": "remblais",
       ms: "masse-sol", "masse au sol": "masse-sol", "masse-sol": "masse-sol", "remblai partiel": "masse-sol",
+      "sol relevé": "masse-sol", "sol releve": "masse-sol", "sol abaissé": "masse-sol", "sol abaisse": "masse-sol",
       "remblais partiel": "masse-sol", "remblais partiels": "masse-sol",
       effondrement: "effondrement", eboulement: "effondrement", fontis: "effondrement",
       inaccessible: "inaccessible", interdit: "inaccessible", danger: "inaccessible"

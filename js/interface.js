@@ -830,7 +830,7 @@ function _initClickExterieur() {
 // Les groupes de dessin restent visibles mais grisés ; un clic rappelle le message (ktaEditionRefusee)
 // sans ouvrir le groupe (écouteur de _creerGroupeAccordeon). Recalculé en fin d'initInterface,
 // par main.js après l'annonce, et sur les événements de l'extension. Sans extension : jamais grisé.
-const _KTA_GROUPES_DESSIN = ["edition", "traces", "sol", "zones", "structures"];
+const _KTA_GROUPES_DESSIN = ["edition", "sol", "traces", "zones", "structures"];
 function _majOutilsLectureSeule() {
   const ro = typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee(true);
   _KTA_GROUPES_DESSIN.forEach(function(id) {
@@ -3073,16 +3073,6 @@ _setGroupeModeActif("tracker", isTracking, null);
       }
   );
 
-  _creerGroupeAccordeon({
-    id: "traces",
-    iconePrincipale: window.ktaIcone("m-galerie"),
-    titre: window.I18n.t("ui.group.traces"),
-    sousActions: _sousActionsTraces,
-    useFlyout: true,
-    lcCat: "traces",
-    customActivator: function(customId, btn) { _activerRoute(customId, btn, _iconeType("traces", customId, "✨")); }
-  });
-
   // Zones (polygones remplis). ⚠️ contrat : deux groupes de la barre arment une zone, « Sol et relief » (`sol` :
   // sol relevé, sol abaissé, zone jonction) et « Zones » ; `groupe` = celui qui porte l'état actif (défaut : zones).
   const _GROUPES_ZONE = ["sol", "zones"];
@@ -3232,8 +3222,8 @@ _setGroupeModeActif("tracker", isTracking, null);
 
   // Sol et relief : le sol d'une galerie relevé (remblai, masse non exploitée : la sorte se choisit dans la fiche) ou
   // abaissé (creux, trou qui débouche), et la zone jonction (sol qui monte d'un niveau à l'autre). Même objet
-  // `masse-sol` que la « masse au sol » des plans existants. Déclaré entre Tracés et Zones : l'ordre d'ajout fixe sa
-  // place dans la barre (et dans la colonne d'outils de la vue 3D, vue3d.js > GROUPES_DESSIN).
+  // `masse-sol` que la « masse au sol » des plans existants. Déclaré entre l'ajout de point et Tracés : l'ordre
+  // d'ajout fixe sa place dans la barre (et dans la colonne d'outils de la vue 3D, vue3d.js > GROUPES_DESSIN).
   _creerGroupeAccordeon({
     id: "sol",
     iconePrincipale: window.ktaIcone("m-sol-relief"),
@@ -3263,6 +3253,16 @@ _setGroupeModeActif("tracker", isTracking, null);
         }
       }] : [])
     ].concat(_sousActionsZones.filter(function(a) { return !a.isTypeAction; }))
+  });
+
+  _creerGroupeAccordeon({
+    id: "traces",
+    iconePrincipale: window.ktaIcone("m-galerie"),
+    titre: window.I18n.t("ui.group.traces"),
+    sousActions: _sousActionsTraces,
+    useFlyout: true,
+    lcCat: "traces",
+    customActivator: function(customId, btn) { _activerRoute(customId, btn, _iconeType("traces", customId, "✨")); }
   });
 
   _creerGroupeAccordeon({

@@ -1176,6 +1176,8 @@ window.KtaVerifierPlan = (function () {
     let lib = "";
     try {
       const LC = window.LegendCustomization;
+      // Masse au sol : « Sol relevé » ou « Sol abaissé » selon son signe (masseSol.js > titre).
+      if (famille === "zones" && cle === "masse-sol" && window.KtaMasseSol) return window.KtaMasseSol.titre(o);
       if (cle && LC && typeof LC.findCustomEntry === "function") {
         const e = LC.findCustomEntry(cle);
         if (e && e.label) lib = e.label;

@@ -9267,7 +9267,7 @@ async function sectionDessin(page) {
     const src = window._groupes.structures.btnPrincipal;
     r.boutons = K.etat().dessin.boutons.slice();
     // Ordre de la barre de droite 2D (position dans le document des boutons de groupe).
-    r.ordre2d = ["mesure", "edition", "traces", "sol", "zones", "structures"].slice().sort(function (a, b) {
+    r.ordre2d = ["mesure", "edition", "sol", "traces", "zones", "structures"].slice().sort(function (a, b) {
       const x = window._groupes[a].btnPrincipal, y = window._groupes[b].btnPrincipal;
       return x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
     });
@@ -9655,8 +9655,8 @@ async function sectionDessin(page) {
   };
   verifier(!r.yeux.barre && !r.yeux.bouton, "dessin : pas de colonne d'outils à hauteur d'yeux", r.yeux);
   verifier(r.plongee.barre && r.sansInterrupteur && JSON.stringify(r.boutons) === JSON.stringify(r.ordre2d) &&
-    JSON.stringify(r.boutons) === JSON.stringify(["mesure", "edition", "traces", "sol", "zones", "structures"]),
-    "vue d'édition : colonne mesure, point, tracés, sol et relief, zones, structures toujours là, sans interrupteur 🛠️ (ordre de la barre de droite 2D)", { plongee: r.plongee, boutons: r.boutons,
+    JSON.stringify(r.boutons) === JSON.stringify(["mesure", "edition", "sol", "traces", "zones", "structures"]),
+    "vue d'édition : colonne mesure, point, sol et relief, tracés, zones, structures toujours là, sans interrupteur 🛠️ (ordre de la barre de droite 2D)", { plongee: r.plongee, boutons: r.boutons,
     ordre2d: r.ordre2d });
   verifier(r.style && r.style.w === r.style.wSrc && r.style.h === r.style.hSrc && r.style.icone && r.style.titre &&
     r.style.cible[0] === r.style.jeton && r.style.cible[1] === r.style.jeton,

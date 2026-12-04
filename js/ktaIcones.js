@@ -521,7 +521,7 @@
     { e: "✏️", i: "pencil", a: /^(?:\(il se surligne\)|\(it lights up\)|\(se resalta\)|pour sortir du mode|again to leave|para salir del modo)/ },
     { e: "🛣️", i: "m-galerie" },
     // Masse au sol : aucun emoji ne dit le sable ; le ⬛ suivi de son nom prend son icône (grille des zones de l'Aide).
-    { e: "⬛", i: "m-masse-sol", a: /^(?:Masse au sol|Partial fill|Relleno parcial)\b/ },
+    { e: "⬛", i: "m-masse-sol", a: /^(?:Sol relevé \/ abaissé|Raised \/ lowered floor|Suelo elevado \/ rebajado)/ },
     { e: "⬛", i: "m-sol-relief", a: /^(?:Sol et relief|Floor and relief|Suelo y relieve)/ },
     { e: "⬛", i: "m-sol-relief", b: /\| (?:Sol et relief|Floor and relief|Suelo y relieve) \|$/ },
     { e: "⬆️", i: "m-sol-releve",

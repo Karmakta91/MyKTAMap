@@ -5,7 +5,7 @@
 // =====================================================================
 // Relevé FICTIF (multi-niveau), session semée en mémoire (rien lu ni écrit dans data/). PC 1300 × 850 puis
 // téléphone 390 × 844 tactile.
-// A. Barre : groupe « Sol et relief » entre Tracés et Zones (lecture seule : grisé comme les autres) ; son panneau :
+// A. Barre : groupe « Sol et relief » entre l'ajout de point et Tracés (lecture seule : grisé comme les autres) ; son panneau :
 //    Sol relevé, Sol abaissé, Zone jonction, puis les outils (Fermer, Effacer) ; le panneau Zones n'a plus ni
 //    « Masse au sol » ni la jonction. « Sol abaissé » armé : l'icône du groupe le reflète, une zone dessinée par
 //    trois touchers naît `masse-sol` à −½ ; « Sol relevé » : sans champ `comble` ; retoucher l'entrée armée l'éteint.
@@ -197,13 +197,13 @@ async function pc(nav) {
 
   // ── A. Barre et panneaux ──
   const a = await page.evaluate(function () {
-    const G = window._groupes, ids = ["edition", "traces", "sol", "zones", "structures"];
+    const G = window._groupes, ids = ["edition", "sol", "traces", "zones", "structures"];
     const hauts = ids.map(function (id) { return G[id] ? Math.round(G[id].btnPrincipal.getBoundingClientRect().top) : null; });
     return { hauts: hauts, titre: G.sol ? G.sol.btnPrincipal.title : "", svg: !!(G.sol && G.sol.btnPrincipal.querySelector("svg")),
       multi: window.APP_CONFIG.multiLevel === true, dessous: window.KtaMasseSol.niveauDessous(0) };
   });
   verifier(a.hauts.every(function (h, i) { return h !== null && (i === 0 || h > a.hauts[i - 1]); }),
-    "barre : Ajouter un point, Tracés, Sol et relief, Zones, Structures, dans cet ordre", a.hauts);
+    "barre : Ajouter un point, Sol et relief, Tracés, Zones, Structures, dans cet ordre", a.hauts);
   verifier(/^Sol et relief/.test(a.titre) && a.svg, "barre : « Sol et relief », icône SVG au trait", a.titre);
   verifier(a.multi && a.dessous !== null, "relevé fictif : multi-niveau, un niveau déclaré sous le niveau 0", a);
   await capture(page, "pc-1-barre");
@@ -213,7 +213,7 @@ async function pc(nav) {
     pSol.outils.length === 2, "panneau Sol et relief : Sol relevé, Sol abaissé, Zone jonction, puis deux outils", pSol);
   const pZones = await libellesPanneau(page, "zones");
   await capture(page, "pc-3-panneau-zones");
-  verifier(pZones.ouvert && pZones.types.indexOf("Masse au sol") < 0 && pZones.types.indexOf("Zone jonction") < 0 &&
+  verifier(pZones.ouvert && pZones.types.indexOf("Masse au sol") < 0 && pZones.types.indexOf("Sol relevé / abaissé") < 0 && pZones.types.indexOf("Zone jonction") < 0 &&
     ["Comblé", "Effondrement", "Eau", "Inaccessible"].every(function (t) { return pZones.types.indexOf(t) >= 0; }),
     "panneau Zones : Comblé, Effondrement, Eau, Inaccessible — ni masse au sol ni jonction", pZones.types);
   await page.evaluate(function () { window.ktaFermerOutils(); });
@@ -296,6 +296,20 @@ async function pc(nav) {
   let z = await zoneDe(page, "zn_sr_a");
   verifier(z.comble === -0.75 && f.ouverte && f.uid === "zn_sr_a" && f.coche === "-0.75" && await nbHistoire(page) === 1,
     "cran ¾ touché : −¾ écrit, fiche restée ouverte sur le cran, une entrée ⏪", [z, f.coche]);
+  // Libellés : l'objet se nomme par son signe (toast, recherche, nom KMZ), le type « Sol relevé / abaissé » (légende).
+  const lib = await page.evaluate(function () {
+    const zs = window.getZones(), a = zs.find(function (q) { return q.uid === "zn_sr_a"; });
+    const r = zs.find(function (q) { return q.uid === "zn_sr_r"; });
+    const texte = document.body.innerText;
+    return { toast: texte.indexOf("Sol abaissé, profondeur : ¾") >= 0,
+      ancien: /masse au sol|part comblée/i.test(texte),
+      objets: [window.KtaMasseSol.titre(a), window.KtaMasseSol.titre(r)],
+      type: window.LegendCustomization.getLabel("zones", "masse-sol") };
+  });
+  verifier(lib.toast && !lib.ancien && lib.objets[0] === "Sol abaissé" && lib.objets[1] === "Sol relevé" &&
+    lib.type === "Sol relevé / abaissé",
+    "libellés : toast « Sol abaissé, profondeur : ¾ », objets « Sol abaissé » / « Sol relevé », type « Sol relevé / " +
+    "abaissé » ; ni « masse au sol » ni « part comblée » à l'écran", lib);
   // Jusqu'en bas : débouché, une entrée de plus ; la ligne d'itinéraire paraît, repliée.
   await toucherChoix(page, "kta-comble", "debouche");
   f = await etatFiche(page);
@@ -504,7 +518,7 @@ async function telephone(nav) {
   }, LS_PREGATES);
   await ouvrirPlan(page);
   const barre = await page.evaluate(function () {
-    const G = window._groupes, ids = ["edition", "traces", "sol", "zones", "structures"];
+    const G = window._groupes, ids = ["edition", "sol", "traces", "zones", "structures"];
     const haut = document.getElementById("kta-refonte-header"), bas = document.getElementById("kta-refonte-statusbar");
     const boites = ids.map(function (id) {
       const q = G[id].btnPrincipal.getBoundingClientRect();

@@ -1754,7 +1754,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           }
           if (v === actuelle() && obj.debouche !== true && obj.comble !== undefined) return;
           ecrire(function () { return window.KtaConvertir.changerComble(obj, v, false); },
-            "masseSol.toast", { part: window.ktaTexteComble(v) });
+            v < 0 ? "masseSol.toastBas" : "masseSol.toast", { part: window.ktaTexteComble(Math.abs(v)) });
         };
         const lireAutre = function () {
           return Number(String(cbAutre ? cbAutre.value : "").trim().replace(",", ".").replace("−", "-"));
@@ -3539,7 +3539,7 @@ function ajouterPointsDepuisJSON(url, layer) {
               const LBL = {
                 eau:          "💧 Eau",
                 remblais:     "⬛ Comblé",
-                "masse-sol":  "Masse au sol",
+                "masse-sol":  "Sol relevé / abaissé",
                 effondrement: "🟥 Effondrement",
                 inaccessible: "⛔ Inaccessible",
                 pente:        "🪜 Zone Jonction"

@@ -11412,7 +11412,7 @@
   }
 
   // ── Dessin depuis la vue d'édition (plongée) ──────────────────────────────────────────────────────────
-  // ⚠️ contrat (décision produit) : en vue d'édition seulement, et toujours là, la colonne (🔍) 🗺️ 📐 ✏️ 🛣️ ⬛ ⬛ 🏛️
+  // ⚠️ contrat (décision produit) : en vue d'édition seulement, et toujours là, la colonne (🔍) 🗺️ 📐 ✏️ ⬛ 🛣️ ⬛ 🏛️
   // (boutons .leaflet-bar de la barre de droite 2D, dans son ordre, icône et état recopiés de son bouton :
   // _majBarreDessin). Chaque bouton ouvre le panneau de son groupe 2D (interface.js > ktaOuvrirOutils : mêmes types,
   // customs, ➕ et ✅) ; ✏️ (ajout de point, sans panneau) joue le geste de son bouton 2D. Rien ne se dessine
@@ -11446,7 +11446,7 @@
   const DESSIN_AVALER = 700;          // ms : toucher qui ferme le panneau d'un groupe, avalé (comme sur la carte)
   // Ordre de la barre de droite 2D ; ✏️ « edition » = l'ajout de point (bouton seul, sans panneau : editor.js) ;
   // « sol » = Sol et relief (sol relevé, sol abaissé : la zone jonction, hors vue 3D, n'y est pas proposée).
-  const GROUPES_DESSIN = ["mesure", "edition", "traces", "sol", "zones", "structures"];
+  const GROUPES_DESSIN = ["mesure", "edition", "sol", "traces", "zones", "structures"];
   const CAT_DESSIN = { structures: "structures", zones: "zones", roads: "traces" };
   const COULEUR_MESURE = "#ff0000";   // la mesure de la carte (measure.js : red), pas une couleur de la charte
 
@@ -13792,7 +13792,9 @@
     fiche.marqueur = hote;
     const reg = typeof window.ktaFicheObjetDe === "function" ? window.ktaFicheObjetDe(o) : null;
     const args = reg ? reg.args.slice() : [function () { return o.description; }, null,
-      function () { return _titreObjet(cat, o.type); }, { mode: "readonly", pastille: { cat: cat, cle: o.type } }];
+      function () {
+        return o.type === "masse-sol" && window.KtaMasseSol ? window.KtaMasseSol.titre(o) : _titreObjet(cat, o.type);
+      }, { mode: "readonly", pastille: { cat: cat, cle: o.type } }];
     args[3] = Object.assign({}, args[3], { horsCarte: true });   // le registre garde le layer de la carte
     fiche.registre = !!reg;
     e.fiche = fiche;

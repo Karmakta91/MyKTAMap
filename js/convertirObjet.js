@@ -701,8 +701,9 @@
     ecrire(liste);
     if (fermer && window.RoadGraph && typeof window.RoadGraph.invalidate === "function") window.RoadGraph.invalidate();
     if (window.HistoryManager && avant && window.HistoryManager.record) {
-      const part = window.ktaTexteComble ? window.ktaTexteComble(v) : v;
-      window.HistoryManager.record(_t("masseSol.histoire", { part: part }), avant, "zones");
+      const part = window.ktaTexteComble ? window.ktaTexteComble(Math.abs(v)) : Math.abs(v);
+      window.HistoryManager.record(_t(v < 0 ? "masseSol.histoireBas" : "masseSol.histoire", { part: part }), avant,
+        "zones");
     }
     if (window.SessionPersist && window.SessionPersist.save) window.SessionPersist.save();
     return true;
