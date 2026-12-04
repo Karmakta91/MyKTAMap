@@ -79,7 +79,9 @@ QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
 - **2D** : sur son niveau, motif en losanges et flèche ↓ avec le niveau atteint ; sur le niveau du dessous, contour
   de l'ouverture en pointillé ; la fiche dit le niveau atteint ; une ligne de légende dès qu'une zone débouche.
   Styles par le canon, exports image comme à l'écran.
-- **Limites** : le volume exploité compte encore la part × hauteur, pas la profondeur du débouché ; la mini-carte 3D
+- **Volume** : un débouché compte sa profondeur réelle (dénivelé des deux sols) en m³ fixes, ajoutés à l'exploité et
+  au vide ; elle ne suit pas la hauteur saisie dans la fenêtre.
+- **Limites** : la mini-carte 3D
   et le survol de l'itinéraire ne le connaissent pas ; KMZ et GeoJSON portent le champ sans la flèche ; pas une
   colonne du Tableur ; un pilier que le contour ne mord que par un coin n'est pas prolongé ; l'itinéraire et la
   fiche comptent la profondeur entière même pour un puits borgne (la fiche le signale).

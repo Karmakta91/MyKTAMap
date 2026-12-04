@@ -725,7 +725,9 @@ Sous-action du groupe 📐 Mesure (avant ❌), fenêtre `.kta-readme-modal-*` `#
   de la fenêtre (`volume.masse*` = remblai, `volume.nonExploitee*`, `volume.abaisse*`, `volume.noteMasse`) seulement
   si l'une touche le vide du secteur (aire au-dessus du seuil d'arrondi, comme le comptage des piliers) ; plan sans
   masse : chiffres identiques au bit près. Une masse et un sol abaissé
-  qui se chevauchent comptent chacun (cas non tranché).
+  qui se chevauchent comptent chacun (cas non tranché). Un sol abaissé qui **débouche** (`masseSol.js > debouche`)
+  compte sa profondeur réelle, le dénivelé des deux sols, en m³ fixes (`abaisseFixeM3`) : ni la part ni la hauteur saisie
+  ne la changent.
 - **Estimation de comblement** (`estimerComblement`, pur, testé dans `check-api-surface.js`) : deux blocs
   `<details>` sous le tableau (colonne de droite dès 900 px : `ui.md` §41.15.2), fermés par défaut. « Estimation » : volume de base (vide restant par défaut, exploité
   total, part du vide en %, ou vide jusqu'à une hauteur bornée à celle du calcul, en proportion), matériau (béton
