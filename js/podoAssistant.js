@@ -12,7 +12,7 @@
 //   · calibrage guidé : « marche 20 pas » (sensibilité) et « d'un point à un autre » (taille du pas) ;
 //   · longueur de pas proposée d'après les trajets entre deux « Je suis ici » (jamais appliquée sans accord).
 // Expose : window.KtaPodoAssistant = { ouvrirDiagnostic, fermerDiagnostic, enregistrement, calibrerPas,
-//   calibrerLongueur, annulerCalibrage, calibrage, rendreAppris, appris }.
+//   calibrerLongueur, annulerCalibrage, calibrage, rendreAppris, metres, appris }.
 // ⚠️ contrat : une trace ne contient NI position, NI cap, NI identifiant ou nom de plan (format : KtaPodometre.TRACE,
 //   docs/ETUDE_PRECISION_TRACKER_SEANCE.md). Elle reste en mémoire jusqu'à l'export, jamais dans le stockage de l'appareil.
 // 🩸 L'export part du clic lui-même : une attente avant ktaEnregistrerFichier perd l'activation sur iPhone.
@@ -736,6 +736,8 @@
     calibrerLongueur: function () { _ouvrirCalibrage({ type: "longueur", etape: "depart", note: null }); },
     annulerCalibrage: _finCalibrage,
     rendreAppris: rendreAppris,
+    // Longueur écrite comme dans les panneaux et la ligne des Réglages du tracker (nombre selon la langue).
+    metres: function (v, dec) { return _nombre(v, dec === undefined ? 2 : dec) + " m"; },
     // Longueur de pas apprise : état ({ obs, refus, est }), gestes des Réglages, remise à zéro (réglage changé à
     // la main : les mesures ne valent plus).
     appris: {

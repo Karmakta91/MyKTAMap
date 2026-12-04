@@ -932,6 +932,15 @@ se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglage
   fenêtre : crans nommés et taille du pas, proposition en attente, navigation calée ou non et sa tolérance, nombre de
   réglages à l'essai allumés.
 - Un réglage du comptage changé à la main efface les trajets mesurés (`KtaPodoAssistant.appris.raz`).
+- **Valeurs par défaut** (bouton en bas, `ktaConfirm` puis `KtaTrackerReglages.valeursParDefaut()`) remet ce que la
+  fenêtre montre et rien d'autre : `setGlobalPodometre` à `null` (taille, sensibilité, allure : usine), toutes les
+  options `KTA_PODO_OPTIONS` à l'usine (les trois « à l'essai » éteints, proposition rallumée), trajets mesurés
+  effacés, et `setPlanSmartNav` aux valeurs de `DEFAULT_CONFIG` pour le plan ouvert. La fenêtre est redessinée,
+  ses sections dépliées le restent. « ↺ Valeurs par défaut » de ⚙️ Réglages (`interfaceConfig.js >
+  _resetConfigExecuter`) ne touche ni les pas ni la navigation intelligente : il relit celle-ci avant de retirer les
+  préférences du plan et la réécrit après.
+- Longueurs écrites selon la langue (`KtaPodoAssistant.metres` : « 0,70 m » en français), comme la ligne de la
+  taille proposée et les panneaux de calibrage ; `window.formatDistance` (point fixe) n'est pas utilisé ici.
 - 🩸 Calibrage et diagnostic posent leur panneau sur la carte : la fenêtre se ferme, et la vue 3D avec elle.
 - La position de départ (`startX` / `startY`, propre au plan), l'échelle et le Nord restent dans ⚙️ Réglages.
 - Garde-fous : `check-reglages-immediats.js` (câblage de chaque champ, un seul endroit), `check-podometre-global.js`
@@ -1019,7 +1028,8 @@ besoin d'un écrivain appelé par l'écran **et** d'un applicateur appelé par `
 (jamais depuis `buildAppConfigFromPlan`, qui lirait le plan précédent) : `check-prefs-survival.js` exige les deux.
 Refus sec hors bornes, jamais de valeur ramenée en silence.
 
-« ↺ Valeurs par défaut » remet taille, sensibilité, allure et options à l'usine et efface les trajets mesurés.
+Le bouton « Valeurs par défaut » de la fenêtre Réglages du tracker remet taille, sensibilité, allure et options à
+l'usine et efface les trajets mesurés ; celui de ⚙️ Réglages n'y touche pas.
 
 ### Avancer le long de la galerie (`podoLongGalerie`)
 

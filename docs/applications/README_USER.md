@@ -770,7 +770,9 @@ Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si 
 
 La tuile **⚙️ Réglages** du menu Tracker ouvre la fenêtre **Réglages du tracker**. On y arrive aussi par **⚙️ Réglages → 📍 Navigation & tracker → Réglages du tracker**, et depuis la vue 3D sans la quitter : la fenêtre se pose devant.
 
-Ses sections se déplient d'un appui sur leur titre, et chaque titre affiche la valeur en cours (par exemple « Pas : Sensible · Normale · 0.70 m »). Pas de bouton Appliquer : tout s'enregistre dès la modification. ✕, Échap ou un appui à côté ferment la fenêtre.
+Ses sections se déplient d'un appui sur leur titre, et chaque titre affiche la valeur en cours (par exemple « Pas : Sensible · Normale · 0,70 m »). Pas de bouton Appliquer : tout s'enregistre dès la modification. ✕, Échap ou un appui à côté ferment la fenêtre. Au téléphone, chaque champ passe sous son libellé, sur toute la largeur.
+
+En bas, **Valeurs par défaut** (après confirmation) remet seulement ce que la fenêtre montre : taille du pas, sensibilité et allure aux valeurs de l'app, proposition de taille de pas réactivée et trajets mesurés effacés, les trois réglages à l'essai décochés (tout cela pour tous tes plans), et la navigation intelligente de ce plan désactivée avec ses tolérances d'origine. La position de départ, l'échelle et le Nord ne changent pas.
 
 - **Pas** — ces réglages valent pour **tous tes plans** sur cet appareil et voyagent avec ton profil :
   - **Taille d'un pas (m)** : environ 0,7 m.
@@ -1676,7 +1678,7 @@ Pas de bouton Appliquer : chaque champ s'enregistre aussitôt (un éclair vert l
 - **🧩 Fonctionnalités optionnelles** — les mêmes cases que dans ⚙️ Configuration (options, mode incognito). La confidentialité se règle dans ⚙️ Configuration de l'accueil.
 - **🛠️ Système & maintenance** — le **mode performance** du plan, en lecture seule.
 
-En bas, **↺ Valeurs par défaut** (après confirmation) remet ce plan à ses valeurs d'origine (échelle, départ, navigation intelligente, ronds, Nord), la détection des pas aux valeurs de l'app, et replace le suivi au départ. Les réglages de l'accueil ne bougent pas.
+En bas, **↺ Valeurs par défaut** (après confirmation) remet ce plan à ses valeurs d'origine (échelle, départ, ronds, Nord) et replace le suivi au départ. Les réglages du tracker (pas, navigation intelligente) ne sont pas touchés : ils ont leur propre bouton dans la fenêtre Réglages du tracker. Les réglages de l'accueil ne bougent pas.
 
 #### 🎯 Calibrer l'échelle
 

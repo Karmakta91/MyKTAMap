@@ -2859,7 +2859,9 @@ hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Ré
 - **Sections repliables** (`<button aria-expanded>` + contenu `hidden`, toujours dans le document) : Pas · Calibrer ·
   Navigation · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle demandée par
   `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la ligne est
-  trop étroite) et le chevron ; la portée (tous les plans / ce plan) est dite en tête du contenu.
+  trop étroite) et le chevron ; la portée (tous les plans / ce plan) est dite en tête du contenu. Sous 480 px, la
+  grille des champs passe sur une colonne : chaque champ sous son libellé, pleine largeur (un cran nommé ne tient
+  pas sur une demi-ligne). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
 - ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
   passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
   réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.

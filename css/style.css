@@ -1189,6 +1189,12 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
 .kta-trk-regl-contenu .kta-kmz-pt-actions { margin-top: 10px; }
 .kta-trk-regl-portee { display: flex; justify-content: flex-end; margin-top: 8px; }
 .kta-trk-regl-intro { margin-top: 8px; }
+.kta-trk-regl-pied { display: flex; justify-content: flex-end; margin-top: 12px; }
+/* Téléphone : chaque champ passe sous son libellé, sur toute la largeur (un cran nommé ne tient pas sur une demi-ligne). */
+@media (max-width: 480px) {
+  .kta-trk-regl-contenu .kta-cfg-grille { grid-template-columns: 1fr; gap: 4px; }
+  .kta-trk-regl-contenu .kta-cfg-grille > .kta-cfg-input { margin-bottom: 8px; }
+}
 .kta-trk-regl-avert {
   margin-top: 8px;
   padding: 8px 10px;
