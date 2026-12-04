@@ -3,8 +3,9 @@
 // =====================================================================
 // check-reglages-immediats.js — garde-fou pré-commit BLOQUANT
 // =====================================================================
-// La modale ⚙️ Réglages du mode carte (js/interfaceConfig.js) n'a pas de bouton
-// « Appliquer » (décision produit) : chaque champ s'enregistre à la
+// La modale ⚙️ Réglages du mode carte (js/interfaceConfig.js) et la fenêtre
+// « Réglages du tracker » (js/trackerReglages.js : pas, navigation intelligente)
+// n'ont pas de bouton « Appliquer » (décision produit) : chaque champ s'enregistre à la
 // modification, la portée de chaque groupe est affichée, le reset ne touche
 // que le plan, wake lock et vocal non supportés disent pourquoi.
 // 🩸 Régressions silencieuses visées :
@@ -27,6 +28,7 @@ let echecs = 0;
 function t(msg, cond) { console.log((cond ? "✅ " : "❌ ") + msg); if (!cond) echecs++; }
 
 const UIC = lire("js/interfaceConfig.js");
+const TRK = lire("js/trackerReglages.js");
 
 // ── 1. Le validateur, exécuté ────────────────────────────────────────
 {
@@ -72,7 +74,14 @@ const UIC = lire("js/interfaceConfig.js");
   const LIENS = {
     cfg_scale:           'on("cfg_scale", function (el)',
     cfg_startX:          '["cfg_startX", "cfg_startY"].forEach',
-    cfg_startY:          '["cfg_startX", "cfg_startY"].forEach',
+    cfg_startY:          '["cfg_startX", "cfg_startY"].forEach'
+  };
+  // Pas et navigation intelligente : câblés dans la fenêtre « Réglages du tracker ».
+  const iT = TRK.indexOf("function _brancher(modal)");
+  const jT = iT >= 0 ? TRK.indexOf("// 🏷️ ancre:fin-reglages-tracker", iT) : -1;
+  const bT = (iT >= 0 && jT > iT) ? TRK.slice(iT, jT) : "";
+  t("trackerReglages.js > _brancher est trouvable (repère `🏷️ ancre:fin-reglages-tracker`)", bT.length > 0);
+  const LIENS_TRK = {
     cfg_stepLength:      '[["cfg_stepLength", "stepLength"], ["cfg_stepThreshold", "stepThreshold"], ["cfg_stepCooldown", "stepCooldown"]].forEach',
     cfg_stepThreshold:   '["cfg_stepThreshold", "stepThreshold"]',
     cfg_stepCooldown:    '["cfg_stepCooldown", "stepCooldown"]',
@@ -83,10 +92,20 @@ const UIC = lire("js/interfaceConfig.js");
   Object.keys(LIENS).forEach(function (id) {
     t("🩸 champ « " + id + " » câblé à l'application immédiate", b.indexOf(LIENS[id]) >= 0);
   });
+  Object.keys(LIENS_TRK).forEach(function (id) {
+    t("🩸 champ « " + id + " » câblé à l'application immédiate (Réglages du tracker)", bT.indexOf(LIENS_TRK[id]) >= 0);
+  });
+  t("🩸 un champ du tracker n'est rendu et câblé qu'à UN endroit (plus rien dans ⚙️ Réglages)",
+    Object.keys(LIENS_TRK).every(function (id) { return UIC.indexOf('"' + id + '"') < 0 && UIC.indexOf('id="' + id + '"') < 0; }));
+  t("🩸 les champs du tracker passent par le validateur commun (_ktaCfgValider, _ktaCfgMarquerChamp exposés)",
+    /window\._ktaCfgValider\(id, el\.value\)/.test(bT) && /window\._ktaCfgMarquerChamp\(el, r\.ok, r\)/.test(bT) &&
+    /window\._ktaCfgMarquerChamp = _cfgMarquerChamp;/.test(UIC));
   t("🩸 les écrivains par plan sont appelés (setPlanScale / setPlanTracking / setPlanSmartNav)",
-    /window\.setPlanScale\(null, r\.v\)/.test(b) && /_cfgAppliquerPodometre\(\)/.test(b) && /window\.setPlanSmartNav\(null, /.test(b));
-  const pod = UIC.slice(UIC.indexOf("function _cfgAppliquerPodometre()"), UIC.indexOf("function _cfgAppliquerPodometre()") + 400);
-  t("🩸 podomètre : les 3 réglages partent ENSEMBLE à setPlanTracking", /stepLength:\s*APP_CONFIG\.stepLength/.test(pod) && /stepThreshold:\s*APP_CONFIG\.stepThreshold/.test(pod) && /stepCooldown:\s*APP_CONFIG\.stepCooldown/.test(pod));
+    /window\.setPlanScale\(null, r\.v\)/.test(b) && /_appliquerPodometre\(\)/.test(bT) && /window\.setPlanSmartNav\(null, /.test(bT));
+  t("⚙️ Réglages mène à la fenêtre du tracker (ligne « Réglages du tracker »)",
+    /id="cfg_tracker_reglages"/.test(UIC) && /window\.KtaTrackerReglages\.ouvrir\(\)/.test(b));
+  const pod = TRK.slice(TRK.indexOf("function _appliquerPodometre()"), TRK.indexOf("function _appliquerPodometre()") + 400);
+  t("🩸 podomètre : les 3 réglages partent ENSEMBLE à setGlobalPodometre", /stepLength:\s*window\.APP_CONFIG\.stepLength/.test(pod) && /stepThreshold:\s*window\.APP_CONFIG\.stepThreshold/.test(pod) && /stepCooldown:\s*window\.APP_CONFIG\.stepCooldown/.test(pod));
   const dep = UIC.slice(UIC.indexOf("function _cfgAppliquerDepart()"), UIC.indexOf("function _cfgFlushDepart()"));
   t("🩸 départ : le suivi n'est replacé QUE si la paire X/Y a changé (v1.28.0 conservé)", /APP_CONFIG\.startX === rx\.v && APP_CONFIG\.startY === ry\.v\) return;/.test(dep) && /resetTrackingPosition\(\)/.test(dep));
   t("départ : débouncé puis vidé à la fermeture", /setTimeout\(function \(\) \{ if \(_cfgDepartFn\) _cfgDepartFn\(\); \}, 600\)/.test(dep) && /function _cfgFermer\(\) \{\n\s*_cfgFlushDepart\(\);/.test(UIC));
@@ -117,6 +136,8 @@ const UIC = lire("js/interfaceConfig.js");
   const r = UIC.slice(UIC.indexOf("function _resetConfigExecuter()"), UIC.indexOf("function _resetConfigExecuter()") + 2200)
                .split("\n").filter(function (l) { return !/^\s*\/\//.test(l); }).join("\n");
   t("🩸 reset : plus aucune écriture globale (sauvegarderPrefsUtilisateur) ni Object.assign(APP_CONFIG, DEFAULT_CONFIG)", !/sauvegarderPrefsUtilisateur/.test(r) && !/Object\.assign\(APP_CONFIG, DEFAULT_CONFIG\)/.test(r));
+  t("🩸 reset du plan : la navigation intelligente (mêmes préférences du plan) est relue avant, réécrite après",
+    /getPlanSmartNav\(pid\)[\s\S]{0,200}localStorage\.removeItem\("myktamap_plan_prefs_" \+ pid\)[\s\S]{0,120}setPlanSmartNav\(pid, nav\)/.test(r));
   t("reset : prefs du plan retirées, Nord remis, suivi replacé, confirmation en amont (ktaConfirm dans resetConfig)",
     /localStorage\.removeItem\("myktamap_plan_prefs_" \+ pid\)/.test(r) && /resetPlanNorthOffset\(null\)/.test(r) && /resetTrackingPosition\(\)/.test(r) &&
     /function resetConfig\(\) \{[\s\S]{0,400}ktaConfirm\(/.test(UIC));

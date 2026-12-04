@@ -1002,7 +1002,11 @@
   <script src="js/map.js" defer></script>
   <!-- fichePleinEcran.js : après Leaflet (patch de L.Popup) ; fiches = popups aux KTA_POPUP_OPTS de map.js. -->
   <script src="js/fichePleinEcran.js" defer></script>
+  <!-- ktaPodometre.js : comptage des pas (calcul pur), avant tracking.js qui le lit au premier échantillon. -->
+  <script src="js/ktaPodometre.js" defer></script>
   <script src="js/tracking.js" defer></script>
+  <!-- podoAssistant.js : diagnostic des pas et enregistreur de capteurs ; lit l'état du comptage de tracking.js. -->
+  <script src="js/podoAssistant.js" defer></script>
   <!-- poiJonction.js : passages entre niveaux (modèle, formulaire, fiche) ; lu à l'appel par editor.js, utils.js,
        road.js et pathfinder.js. -->
   <script src="js/poiJonction.js" defer></script>
@@ -1221,6 +1225,10 @@
 
   <!-- interfaceConfig.js : modale Réglages (Perf ULTRA, multi-niveau, géoréf) et contrôles M-LVL. -->
   <script src="js/interfaceConfig.js" defer></script>
+
+  <!-- trackerReglages.js : fenêtre « Réglages du tracker » (tuile du menu Tracker, ligne de ⚙️ Réglages) ;
+       APRÈS interfaceConfig.js (bornes des champs : window._ktaCfgValider). -->
+  <script src="js/trackerReglages.js" defer></script>
 
   <!-- ⚠️ filterPanel.js (remplace L.control.layers) : APRÈS interface.js (appliquerFiltreNiveau /
        appliquerFiltreRuntime) et sessionPersist.js (payload.runtimeFilters au restore). -->

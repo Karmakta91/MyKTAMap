@@ -50,7 +50,7 @@ const FORMATS = [
   { nom: "petit paysage",       vp: { width: 640,  height: 360 }, touch: true  },
   { nom: "PC",                  vp: { width: 1366, height: 800 }, touch: false }
 ];
-const GROUPES = ["traces", "zones", "structures", "favoris"];
+const GROUPES = ["sol", "traces", "zones", "structures", "favoris"];
 
 const problemes = [];
 function pb(msg) { problemes.push(msg); console.log("  ❌ " + msg); }

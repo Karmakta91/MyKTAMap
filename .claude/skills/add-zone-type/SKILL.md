@@ -21,7 +21,8 @@ Sites à couvrir :
    de repli `_flatFill` / `_flatFillOpacity` ; empilement dans `KTA_ORDRE_ZONES` (une seule table, lue par la carte,
    les zones embarquées et les exports).
 2. **Saisie** : `js/zones.js` (libellés `_typeLabel` ×2, titres de fiche `_zoneEmojis` / `LBL`) ; `js/interface.js` (bouton
-   du groupe Zones, pastille `_iconeType`).
+   du groupe Zones, ou du groupe Sol et relief pour `masse-sol` : `_activerSol` ; pastille `_iconeType`). Libellés de
+   `masse-sol` : type = « Sol relevé / abaissé », objet = `masseSol.js > titre` (selon le signe).
 3. **Icône** : sans émoji qui dise le type (police « KTA Emoji » : un émoji neuf = police régénérée), une icône dans
    `js/ktaIcones.js > TRACES` et, pour l'Aide, une règle `DOC` ciblée sur un émoji existant (ex. `⬛` suivi du nom).
 4. **Légende** : `js/legendCustomization.js > DEFAULT_LABELS.zones`, `js/interfaceLegende.js > _ligneZone` ; clé

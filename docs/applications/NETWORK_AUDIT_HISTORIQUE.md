@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.36.0 (Sol et relief, réglages du tracker, comptage des pas à l'essai)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** L'outil Sol et relief, la fenêtre des réglages du tracker, le nouveau comptage des pas, le calibrage et la taille de pas proposée travaillent sur l'appareil. Le diagnostic des pas (mode développeur) enregistre les capteurs dans un fichier sur l'appareil ; rien ne part sans que l'utilisateur l'exporte.
+
 ### v2.35.1 (menu Tracker en vue 3D, correctifs du sol qui débouche)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Le menu Tracker ouvert depuis la vue 3D, « Ma position » qui y ramène la vue, la remontée au bord d'un trou et le passage par un escalier ou un puits posé dans un débouché travaillent sur l'appareil, avec les données déjà chargées.

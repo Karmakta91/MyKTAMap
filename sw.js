@@ -30,7 +30,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.35.1";
+const CACHE_NAME = "myktamap-cache-v2.36.0";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -376,7 +376,9 @@ const ASSETS_TO_CACHE = [
   "./js/map.js",
   "./js/fichePleinEcran.js",
   "./js/mapBearing.js",
+  "./js/ktaPodometre.js",
   "./js/tracking.js",
+  "./js/podoAssistant.js",
   "./js/poiJonction.js",
   "./js/poiDanger.js",
   "./js/poiPrecis.js",
@@ -546,6 +548,8 @@ const ASSETS_TO_CACHE = [
   "./js/northPicker.js",
   // Module issu d'interface.js — modale Réglages + sections Perf ULTRA + M-LVL + Géoref + helpers
   "./js/interfaceConfig.js",
+  // Fenêtre « Réglages du tracker » (pas, calibrage, navigation intelligente)
+  "./js/trackerReglages.js",
   // FilterPanel (modale unifiée Filtres ≡)
   "./js/filterPanel.js",
   // Helper window._loadCssOnce(href, id).

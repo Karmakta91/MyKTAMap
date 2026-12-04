@@ -51,7 +51,10 @@ t("jonction a son tirete", R("traces", "jonction").dashArray === "10 6");
   const ms = R("zones", "masse-sol");
   t("masse-sol : contour tireté court (4 3), jamais celui de la jonction",
     ms && ms.dashArray === "4 3" && ms.dashArray !== R("traces", "jonction").dashArray && ms.color === "#6b5532");
-  t("masse-sol sans canvas (Node) = aplat sable à 50 %", ms.fillColor === "#c9b48c" && ms.fillOpacity === 0.5);
+  t("masse-sol sans canvas (Node) = aplat sable léger (20 %)", ms.fillColor === "#c9b48c" && ms.fillOpacity === 0.2);
+  t("masse-sol : liseré grené du bord (points ronds à la couleur du fond), sur la carte comme en aplat",
+    ms.lisere && ms.lisere.color === "#c9b48c" && ms.lisere.dashArray === "1 10" && ms.lisere.weight > 3 &&
+    R("zones", "masse-sol", { flat: true }).lisere.color === "#c9b48c" && !R("zones", "remblais").lisere);
   t("masse-sol { flat } = même aplat", R("zones", "masse-sol", { flat: true }).fillColor === "#c9b48c");
   t("masse-sol ≠ Comblé (remblais)", ms.fillColor !== R("zones", "remblais").fillColor && ms.color !== R("zones", "remblais").color);
   // Canvas factice qui compte les grains (arc) et les galets (ellipse) peints dans la tuile.
@@ -70,14 +73,15 @@ t("jonction a son tirete", R("traces", "jonction").dashArray === "10 6");
   vm.runInContext("var window = this;" + fs.readFileSync("js/styleResolver.js", "utf8"), vm.createContext(w3));
   const Rm = function (c) { return w3.ktaResolveStyle("zones", "masse-sol", c === undefined ? undefined : { comble: c }); };
   const q = Rm(0.25), d = Rm(0.5), tq = Rm(0.75), au = Rm(0.9), sans = Rm(), q2 = Rm(0.25);
-  t("masse-sol sur la carte = CanvasPattern (tuile 48 px), opacité pleine",
-    q.fillColor && q.fillColor.motif === true && q.fillColor.w === 48 && q.fillOpacity === 1);
+  t("masse-sol sur la carte = CanvasPattern (tuile 96 px), opacité pleine",
+    q.fillColor && q.fillColor.motif === true && q.fillColor.w === 96 && q.fillOpacity === 1);
   t("un motif par cran, mis en cache (¼ demandé deux fois = un seul motif)", q.fillColor === q2.fillColor);
   t("densité croissante ¼ < ½ < ¾ (grains peints, copies de bord comprises)",
     q.fillColor.grains < d.fillColor.grains && d.fillColor.grains < tq.fillColor.grains);
-  t("¼ ≈ un quart des 110 grains (×9 copies de bord)", q.fillColor.grains === Math.round(0.25 * 110) * 9);
+  t("grains clairsemés : ¼ ≈ un quart des 90 grains d'une tuile de 96 px (×9 copies de bord)",
+    q.fillColor.grains === Math.round(0.25 * 90) * 9);
   t("cran haut plafonné à 85 % des grains (0,9 et 1 identiques, étiquette lisible)",
-    au.fillColor.grains === Math.round(0.85 * 110) * 9 && Rm(1).fillColor === au.fillColor);
+    au.fillColor.grains === Math.round(0.85 * 90) * 9 && Rm(1).fillColor === au.fillColor);
   t("comble absent = ½ (data-formats.md)", sans.fillColor === d.fillColor);
   t("comble illisible (texte, NaN) = ½", Rm("abc").fillColor === d.fillColor && Rm(NaN).fillColor === d.fillColor);
   t("aucun champ interne ne fuit (_motif, _flatFill)", !("_motif" in q) && !("_flatFill" in q));
@@ -85,20 +89,21 @@ t("jonction a son tirete", R("traces", "jonction").dashArray === "10 6");
   w3.LegendCustomization = { getColor: (c, k) => (c === "zones" && k === "masse-sol" ? "#888800" : null),
     getBorderColor: () => null };
   const ov = Rm(0.75);
-  t("masse-sol override = aplat, plus de motif, opacité du repli", ov.fillColor === "#888800" && ov.fillOpacity === 0.5);
+  t("masse-sol override = aplat, plus de motif, opacité du repli ; le liseré prend la couleur choisie",
+    ov.fillColor === "#888800" && ov.fillOpacity === 0.2 && ov.lisere.color === "#888800");
   delete w3.LegendCustomization;
   // Masse NON EXPLOITÉE : même sable, appareil de blocs (traits), AUCUN grain, un seul motif quelle que soit la part.
   const ne = w3.ktaResolveStyle("zones", "masse-sol", { comble: 0.75, nonExploitee: true });
   const ne2 = w3.ktaResolveStyle("zones", "masse-sol", { comble: 0.25, nonExploitee: true });
-  t("non exploitée : motif de blocs (tuile 48 px), aucun grain ni galet, des joints",
-    ne.fillColor && ne.fillColor.motif === true && ne.fillColor.w === 48 && ne.fillColor.grains === 0 &&
+  t("non exploitée : motif de blocs (tuile 96 px), aucun grain ni galet, des joints",
+    ne.fillColor && ne.fillColor.motif === true && ne.fillColor.w === 96 && ne.fillColor.grains === 0 &&
     ne.fillColor.traits > 0 && ne.fillColor !== tq.fillColor);
   t("non exploitée : un seul motif quelle que soit la part (¾ et ¼ identiques)", ne.fillColor === ne2.fillColor);
   t("non exploitée : même contour que la masse au sol", ne.color === tq.color && ne.dashArray === tq.dashArray);
   const nePlat = w3.ktaResolveStyle("zones", "masse-sol", { flat: true, nonExploitee: true });
   const rePlat = w3.ktaResolveStyle("zones", "masse-sol", { flat: true });
-  t("non exploitée sans motif (export, KMZ) : même sable, aplat plus dense (85 % contre 50 %)",
-    nePlat.fillColor === rePlat.fillColor && nePlat.fillOpacity === 0.85 && rePlat.fillOpacity === 0.5);
+  t("non exploitée sans motif (export image) : même sable, aplat plus dense (45 % contre 20 %)",
+    nePlat.fillColor === rePlat.fillColor && nePlat.fillOpacity === 0.45 && rePlat.fillOpacity === 0.2);
   t("aucun champ interne ne fuit (_flatFillOpacityNe)",
     !("_flatFillOpacityNe" in ne) && !("_flatFillOpacityNe" in nePlat));
   t("nonExploitee sans effet sur un autre type",
@@ -119,10 +124,10 @@ t("jonction a son tirete", R("traces", "jonction").dashArray === "10 6");
     w3.ktaStyleOptsZone({ type: "eau" }) === undefined);
   // Débouché : lu par le getter unique (masseSol.js > debouche, ici simulé), jamais le champ en direct.
   w3.ktaDeboucheZone = function (z) { return z.debouche === true ? { niveau: 0, dessous: -1 } : null; };
-  t("ktaStyleOptsZone : `debouche` suit ktaDeboucheZone ; aplat du débouché plus dense (0,7 contre 0,5)",
+  t("ktaStyleOptsZone : `debouche` suit ktaDeboucheZone ; aplat du débouché plus dense (0,32 contre 0,2)",
     w3.ktaStyleOptsZone({ type: "masse-sol", comble: -0.5, debouche: true }).debouche === true &&
-    w3.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.7 &&
-    w3.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.5);
+    w3.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.32 &&
+    w3.ktaResolveStyle("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.2);
   delete w3.ktaDeboucheZone;
 }
 

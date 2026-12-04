@@ -42,7 +42,8 @@ const DESSINS = {
   "key-round": "clé", "keyboard": "clavier", "library": "livres rangés", "life-buoy": "bouée", "link": "maillons de chaîne",
   "list": "liste à puces", "locate-fixed": "viseur", "lock-open": "cadenas ouvert", "m-echelle": "échelle",
   "m-galerie": "deux lignes ondulées", "m-niveaux": "deux étages décalés", "m-pilier": "pilier en blocs",
-  "m-zone": "carré hachuré", "magnet": "aimant", "map": "carte pliée", "map-pin": "épingle de carte",
+  "m-zone": "carré hachuré", "m-sol-relief": "profil de terrain", "m-sol-releve": "plateau et flèche vers le haut",
+  "m-sol-abaisse": "creux et flèche vers le bas", "magnet": "aimant", "map": "carte pliée", "map-pin": "épingle de carte",
   "map-pin-check": "épingle de carte cochée", "maximize": "quatre coins d'agrandissement", "megaphone": "mégaphone",
   "monitor-cog": "écran et roue dentée", "move": "croix de flèches", "navigation": "flèche de navigation",
   "notebook-pen": "carnet et stylo", "package-plus": "carton et signe plus", "palette": "palette de peintre",
@@ -97,7 +98,8 @@ const NOMS = {
   "🌐 globe": "Géoréférencement GPS", "🕵 venetian-mask": "Mode incognito", "🔒 shield": "Confidentialité",
   "▶ play": "Reprendre", "🛠 monitor-cog": "Système & maintenance", "📥 cloud-download": "Hors ligne",
   "✅ check": "Valider", "🏗 m-niveaux": "Niveau d'un lot", "🪜 m-echelle": "Jonction", "⏪ history": "Historique",
-  "⏩ redo-2": "Rétablir", "🚨 users": "Équipe",
+  "⏩ redo-2": "Rétablir", "🚨 users": "Équipe", "⬛ m-sol-relief": "Sol et relief", "⬆ m-sol-releve": "Sol relevé",
+  "⬇ m-sol-abaisse": "Sol abaissé",
 };
 
 const sansVs = (s) => s.replace(/️/g, "");

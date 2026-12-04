@@ -2017,6 +2017,8 @@ KARMA : « refondre le menu déroulé de tracker par un modal full screen plus e
 - Nouvelle branche **`useModal`** dans `_creerGroupeAccordeon` (sœur de `useFlyout`) : le clic sur `btnPrincipal` appelle `_toggleTrackerModal(id)`. Le groupe tracker passe `useFlyout:true` → `useModal:true`. `sousActionsConfig` reste stocké (comme pour le flyout) → réutilisé tel quel.
 - `_ouvrirTrackerModal(groupId)` lit `_groupes[groupId].sousActionsConfig` (**zéro duplication**) et rend chaque sous-action en **tuile** (`_creerTuileTracker`) : `dynamicIcon()` (▶️/⏹️) + `isActive()` (→ `kta-actif`) **relus à l'ouverture**, exactement comme le flyout.
 - **Tap d'une tuile** = `_fermerTrackerModal()` PUIS `sub.onClick(tile)` — **même pattern « bouton détaché » que le flyout** (`_ouvrirFlyout` ferme avant d'exécuter, l.~1343). Conséquence assumée : le modal couvrant la carte/footer, **toute** action ferme le modal (recalage a besoin du clic carte, boussole/badge verrou sont sous le modal). L'état se reflète à la **réouverture**.
+- **Tuile « Réglages »** (section Outils) : ouvre la fenêtre « Réglages du tracker » (`trackerReglages.js`, §
+  Réglages du tracker) ; pas de `carte: true`, elle ne ferme pas la vue 3D.
 - **Tuiles optionnelles** : une sous-action portant `optionnel: "<clé APP_CONFIG>"` (Replay `replayEnabled`, Heatmap `heatmapEnabled`) est filtrée **à chaque ouverture** si la clé n'est pas `=== true` → la case de ⚙️ agit sans recharger. Seule la tuile disparaît : `heatmap.js` reste chargé, le Mode Secours garde son bloc heatmap.
 - **Tuiles conditionnelles** : une sous-action portant `visible()` n'est montrée que si la fonction rend vrai, relue **à chaque ouverture** (tuile **Survoler l'itinéraire** : seulement avec un itinéraire calculé, hors urgence — `itiSurvolCarte.js > proposee` ; sans échelle elle est grisée par `etat()` → `off`, qui pose aussi `aria-disabled`, et dit pourquoi par `dynamicAide` ; vue 3D ouverte, elle lit et lance le survol de la vue, `KtaVue3D.survol`, sans la fermer).
 - **Sections** (`_ajouterSectionTracker`) : champ `section` (`"suivi"`/`"outils"`) ajouté aux sous-actions ; **Urgence** auto-détectée via `cssClass === "kta-sous-action-urgence"` (fond rouge réutilisé). Tuile seule en fin de grille (compte impair) → `kta-tracker-modal-tile-wide` (pleine largeur). Fallback robustesse : sous-action sans section ni urgence → rangée en « outils ».
@@ -2384,7 +2386,7 @@ panneau (`_injecterBoutonsCustomSidebar` → `_ouvrirFlyout`).
 sous le padding, et les boutons défilés restaient visibles dans la bande de 10 px
 au-dessus de lui.
 
-**Types puis outils.** Dans les groupes qui mêlent les deux (Tracés, Zones,
+**Types puis outils.** Dans les groupes qui mêlent les deux (Sol et relief, Tracés, Zones,
 Structures), `_ouvrirFlyout` pose un séparateur (`.kta-group-flyout-sep`) et une
 rubrique « Outils » (`.kta-group-flyout-rubrique`, clé `ui.flyout.outils`, texte
 `--kta-texte-3`) entre le dernier type et le premier outil. Critère : `isTypeAction`
@@ -2650,9 +2652,9 @@ icônes.
   🩸 En paysage bas, style.css passe toute `.leaflet-bar` en
   `display: flex !important` : le `hidden` de la colonne tient par `#kta-vue3d .kta-v3d-outils[hidden]` en
   `!important` (sinon les outils restaient à hauteur d'yeux et dans le jeu), et la colonne s'y range en ligne, comme
-  les pilules de la barre 2D. Boutons : **📐 ✏️ 🛣️ ⬛ 🏛️** (✏️ = ajout de point, bouton seul : son geste de la carte), dans l'ordre de
+  les pilules de la barre 2D. Boutons : **📐 ✏️ ⬛ 🛣️ ⬛ 🏛️** (mesure, ajout de point — bouton seul : son geste de la carte —, sol et relief, tracés, zones, structures), dans l'ordre de
   la barre de droite 2D, sous **▾**, **🗺️ Plan au sol** et **🧭**, qui sont des `a.kta-group-toggle` comme les siens
-  (▾ en chevron de 14 px au doigt en paysage bas, pour que les huit tiennent) : même taille (`--kta-barre-bouton`),
+  (▾ en chevron de 14 px au doigt en paysage bas, pour que les neuf tiennent) : même taille (`--kta-barre-bouton`),
   mêmes états ; icône, titre, `kta-group-mode-actif` (pastille du type armé) et `kta-outil-lecture-seule` **recopiés
   du bouton de la carte** à chaque changement (`_majBarreDessin`), jamais recalculés. **🗺️ Plan au sol** :
   interrupteur, `aria-pressed`, à tous les niveaux (calques image du niveau, sinon plan de base : `tracking.md`). Un groupe ouvre **le panneau de la carte**
@@ -2844,6 +2846,31 @@ Un POI est souvent posé à côté de son vrai lieu pour rester lisible (secteur
 Preuve : `scripts/smoke/checkup-point-precis.js` (Chromium et WebKit, souris et doigt) ; 3D : `checkup-vue-3d.js`
 § 39.
 
+## ⚙️ Réglages du tracker (`js/trackerReglages.js`)
+
+Les réglages du tracker (pas, calibrage, navigation intelligente, réglages à l'essai, diagnostic) ont leur fenêtre,
+hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Réglages du tracker.
+
+- **Entrées** : tuile « Réglages » du menu Tracker (section Outils) ; ligne « Réglages du tracker » de ⚙️ Réglages ›
+  Navigation & tracker (`#cfg_tracker_reglages`), qui ferme ⚙️ Réglages avant d'ouvrir la fenêtre. Cette rubrique ne
+  garde que la position de départ, propre au plan.
+- **Habillage** : celui de la modale Tracker (`.kta-tracker-modal-overlay`, `-box`, `-header`, `-close`, `-body`),
+  voile flouté, même largeur au téléphone. Styles propres : `.kta-trk-regl-*` (jetons seulement).
+- **Sections repliables** (`<button aria-expanded>` + contenu `hidden`, toujours dans le document) : Pas · Calibrer ·
+  Navigation · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle demandée par
+  `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la ligne est
+  trop étroite) et le chevron ; la portée (tous les plans / ce plan) est dite en tête du contenu. Sous 480 px, la
+  grille des champs passe sur une colonne : chaque champ sous son libellé, pleine largeur (un cran nommé ne tient
+  pas sur une demi-ligne). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
+- ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
+  passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
+  réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.
+- **Fermeture** : ✕, clic sur le voile, Échap (écouteur en capture, arrêté : l'outil armé ou la vue 3D dessous ne
+  le reçoivent pas ; une fenêtre ouverte par-dessus, comme la liste des mesures, garde le sien). Écouteurs tenus par
+  `ModalLifecycle`. Un changement de plan retire la fenêtre (`main.js`, modales orphelines).
+- **Aide** : bouton ❓ de l'en-tête → fiche « Tracker » (`interfaceDocs.js > AIDE_PAR_MODALE`).
+- Checkup : `scripts/smoke/checkup-tracker-reglages.js` (PC, vue 3D, téléphone 390 px).
+
 ## 📱 Fiche en fenêtre (`js/fichePleinEcran.js`)
 
 Au téléphone, la fiche d'un point, tracé, zone ou structure s'ouvre dans une fenêtre centrée, comme la modale
@@ -2887,6 +2914,68 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
   `fichePleinEcran.js`, `window.KtaFichePleinEcran`, clé `myktamap_fiche_plein_ecran_v1`, clés `config.fichePe.*`.
 
 Garde-fou : `scripts/smoke/checkup-fiche-plein-ecran.js` (Chromium + WebKit, téléphone et PC).
+
+## Sol et relief (`js/interface.js > _activerSol`, `js/utils.js > _combleHtml`)
+
+La masse au sol (zone `masse-sol`) porte une part, une sorte, des pentes, un débouché et son raccord : elle n'est plus
+rangée parmi les zones d'annotation mais dans un outil à elle. **Même objet, aucun format changé, aucun plan à
+migrer** : la clé `masse-sol` et ses champs (`comble`…) ne bougent pas, seuls les libellés changent.
+
+**Libellés.** Un OBJET se nomme « Sol relevé » ou « Sol abaissé » selon le signe de sa part (`masseSol.js > titre` :
+fiche, recherche, historique ⏪ et ses toasts, Vérifier le plan, nom du Placemark KMZ et propriété de libellé du
+GeoJSON, fiche de la vue 3D) ; le nom donné au type dans la légende prime. Le TYPE, là où il n'y a pas d'objet (ligne
+de légende, case de filtre, cases des exports, compte de session, légende des exports image et PDF), se nomme
+« Sol relevé / abaissé » (clés `legend.label.zones.masse-sol`, `imgexport.*`, `export.*`). La part se dit
+« Hauteur » (sol relevé) ou « Profondeur » (sol abaissé), « Hauteur / profondeur » pour le type (Tableur).
+
+**Barre.** Groupe `sol` (« Sol et relief », icône `m-sol-relief` : profil de terrain), déclaré entre `edition` (ajout de point)
+et `traces` : l'ordre des `_creerGroupeAccordeon` fixe sa place dans la barre de droite ; il est aussi dans
+`_KTA_GROUPES_DESSIN` (grisé en lecture seule) et dans la colonne d'outils de la vue 3D (`vue3d.js >
+GROUPES_DESSIN`). Son panneau : **Sol relevé** (`m-sol-releve`), **Sol abaissé** (`m-sol-abaisse`), **Zone
+jonction** (plan multi-niveau, hors vue 3D), puis les outils du groupe Zones (Fermer la zone en cours, Effacer :
+`_sousActionsZones`, une seule liste pour les deux groupes). Pas de type personnalisé ici (ils restent dans Zones).
+Le groupe Zones garde Comblé, Effondrement, Eau, Inaccessible et les types personnalisés.
+- `_activerSol(sens)` pose `window._zoneMasseSens` (1 / −1) puis arme le mode `masse-sol` : `zones.js` donne
+  `comble: -0.5` à la zone dessinée par « Sol abaissé », rien à celle de « Sol relevé » (absent = ½). Retoucher
+  l'entrée armée l'éteint ; toucher l'autre change de sens (une zone en cours est d'abord résolue).
+- `_activerZone(type, bouton, icône, groupe)` : deux groupes (`_GROUPES_ZONE` = `sol`, `zones`) arment un mode de
+  zone, un seul porte l'état actif ; `_modeSol()` dit l'entrée en surbrillance du panneau.
+- Petit écran : en portrait (390 × 844) la colonne tient avec de la marge ; téléphone couché (667 × 375), la règle du
+  paysage bas rétrécit les boutons pour que la colonne tienne (26 px avec ce groupe de plus, plancher 24 px, puis
+  défilement) : chacun reste entier et sous le doigt.
+
+**Fiche en étapes.** Titre « Sol relevé » / « Sol abaissé » (`masseSol.js > titre`, le nom donné au type dans la
+légende prime). Le bloc du sol (`.kta-sol`) est en TÊTE de la fiche, avant la note ; note, niveaux, Convertir et
+Supprimer restent dessous.
+1. **Sens** : segment Relevé / Abaissé (`input[name="kta-sens"]`). Le toucher écrit la même part de l'autre côté du
+   sol.
+2. **Crans** ¼ ½ ¾ (`input[name="kta-comble"]`, valeur signée), la fraction en gros et ses mètres dessous
+   (`ktaMetresComble`) ; **Jusqu'en bas** (`value="debouche"`) côté abaissé, seulement si le plan déclare un niveau
+   sous celui de la zone (`masseSol.js > niveauDessous`, zone sur un seul niveau) ; **Autre** : champ libre signé,
+   bouton ± et ✓ (ou Entrée) qui valide — seule saisie qui se valide, un champ libre ne peut pas s'appliquer à la
+   frappe.
+3. Ce qui découle du choix : la **sorte** (sol relevé), l'état du débouché (« Rejoint le niveau… » ou puits borgne),
+   puis deux lignes repliées (`details.kta-sol-pli`) : **Itinéraire par ce trou** (résumé : « relié » / « pas de
+   raccord » ; dedans le détail et « Proposer un raccord ») et **Pentes (n)**. Leur ouverture suit l'objet d'un geste
+   à l'autre (`utils.js > _plisFicheSol`).
+- ⚠️ contrat (décision produit) : sens, cran, « Jusqu'en bas » et sorte **s'appliquent au toucher**, une entrée ⏪
+  par geste, et la fiche reste ouverte (popup fermée avant le setteur qui re-rend la famille, puis
+  `ktaRouvrirFicheZone`). Ni bouton « Appliquer », ni case. Setteurs : `KtaConvertir.changerComble(obj, part, false)`
+  (le `false` referme un débouché dans la même entrée), `changerDebouche(obj, true)`, `changerNature`.
+- Fiche hébergée par la **vue 3D** (`horsCarte`, `vue3d.js > _ouvrirFicheObjet`) : il n'y a pas de couche à
+  retrouver ; elle n'est pas fermée, son hôte la réécrit sur place (`emettre("popupopen")` : contenu et écouteurs
+  neufs) et rien ne s'ouvre sur la carte cachée dessous (`utils.js > _garderOuverte`).
+- Refus dits DANS la fiche, qui reste ouverte : part illisible, nulle ou sous −1 ; plan en lecture seule. Une part
+  ≥ 1 propose de passer en Comblé.
+- Lecture seule (zone d'un calque, plan en lecture) : la part, la sorte, l'état du débouché et le nombre de pentes,
+  sans commande.
+- Les boutons radio restent dans la page, cachés à l'œil (clavier, lecteurs d'écran) : leur libellé porte l'état
+  coché et l'anneau de focus. Cibles ≥ 44 px ; au téléphone la fiche s'ouvre en fenêtre (§ Fiche en fenêtre).
+
+**Dessin 2D allégé.** `rendering-leaflet.md` (canon `masse-sol` : voile léger, grains clairsemés, liseré grené).
+
+Garde-fous : `scripts/smoke/checkup-sol-relief.js` (barre, panneaux, dessin, fiche, dessin 2D, téléphone),
+`checkup-masse-sol.js`, `checkup-debouche.js`, `checkup-masse-non-exploitee.js`, `check-doc-sidebar.js`.
 
 ## Épaisseur des traits (`js/structures.js > KtaEpaisseurTraits`)
 
@@ -3007,12 +3096,14 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   logs `scroll-text`, ConfAdmin `server-cog`, état du cache `gauge`).
 - **Réglages du plan** : titre `settings` ; sept rubriques (`interfaceConfig.js > _CFG_ICONES_GROUPE` : Plan `map`,
   Navigation & tracker `navigation`, Performance `rocket` en plus des quatre partagées) et leurs badges de portée
-  (ce plan `map`, tous les plans `globe`) ; sections Position initiale du tracker `locate-fixed`, Détection des pas
-  `footprints`, Navigation intelligente `magnet`, Calibration du Nord `compass`, Géoréférencement GPS `globe`,
+  (ce plan `map`, tous les plans `globe`) ; sections Position initiale du tracker `locate-fixed`, ligne Réglages du
+  tracker `settings`, Calibration du Nord `compass`, Géoréférencement GPS `globe`,
   Niveaux `m-niveaux`, Réglés depuis l'accueil `house`, Debug `bug` ; boutons Chercher un point `search`, Cliquer sur
   la carte `mouse-pointer-click` (et le bandeau du clic), Sauvegarder `save`, Effacer `trash-2`, calibrer l'échelle
   `ruler`, mode présentation `presentation`, incognito `venetian-mask`, Mode ULTRA `rocket` (ses sous-options : texte).
   Fenêtres Niveaux et Nouvelle jonction ; reflet du bouton Tracés en mode jonction `m-echelle`.
+- **Réglages du tracker** : titre et tuile du menu Tracker `settings` ; sections Pas `footprints`, Calibrer `ruler`,
+  Navigation `magnet`, À l'essai `sparkles`, Diagnostic `bug`.
 - **Fenêtres d'outils de la carte** (titre, sections, boutons) : Filtres (sections Calques d'image `image`, de données
   `layers`, Niveaux, Tags `tag`, Types de tracés / zones / structures ; Tout / Aucun `eye` / `ban`), Légende `list` et
   son éditeur `pencil` (catégories : `CATEGORY_ICONS`, `categoryIcon()` pour l'export), Distance totale `sigma`,

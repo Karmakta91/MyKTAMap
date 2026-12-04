@@ -15,6 +15,7 @@
 //          _getPlanRelHeading (offset Nord du plan). La boussole veut le Nord vrai, l'icône et les pas le plan.
 //          🩸 La rotation CSS de l'icône est CUMULÉE hors [0, 360] (sinon saut arrière au passage du Nord).
 //          🩸 Le seuil de pas se compare à accelerationIncludingGravity (~9,81 au repos) : jamais < 10.
+//          🩸 Deux comptages des pas (js/ktaPodometre.js) : seuil fixe par défaut, pics derrière un réglage.
 //          🩸 Listeners window gardés par flag : initOrientation/initMotion peuvent être rappelés.
 // Garde-fous : check-tracking-defaults.js, check-position-confirmee.js · Doc : docs/architecture/tracking.md
 // =========================
@@ -36,7 +37,6 @@ let _navSegIdx = -1;
 
 let markerPosition;
 let polyline;
-let lastStepTime = 0;
 let stepCount = 0;
 
 // Niveau du tracker (multi-niveau) : pris sur activeLevel au démarrage, au recalage clic carte sur le niveau choisi
@@ -59,15 +59,63 @@ function _marquerPositionConfirmee(ts) {
   _positionConfirmeeTs = (typeof ts === "number") ? ts : Date.now();
 }
 
+// ── Tronçon entre deux « Je suis ici » ──────────────────────
+// Deux « Je suis ici » sur un point, des pas comptés entre les deux : la seule mesure de terrain où l'utilisateur
+// dit où il est aux deux bouts. Elle sert au calibrage de la longueur de pas et à la longueur proposée
+// (js/podoAssistant.js), qui écoutent `kta:trackerRecalage`.
+// ⚠️ contrat de l'événement (window, CustomEvent) : detail = { source: "point" | "click", teleport: bool,
+//   troncon: null | { de: {x, y, niveau}, a: {x, y, niveau}, pas, propre, motif, longueurPas, dureeMs } }.
+//   `propre` faux = le tronçon ne mesure rien de sûr ; `motif` dit pourquoi : "arret" (suivi coupé en route),
+//   "verrou" (navigation intelligente changée en route), "niveau" (changement de niveau), "reglage" (comptage ou
+//   taille de pas changés en route). Un clic sur la carte, une téléportation, un retour au départ ou une timeline
+//   restaurée ferment le tronçon sans rien émettre de mesurable.
+// 🩸 Les pas comptés sont les pas DÉTECTÉS (un pas refusé par un pilier a été marché) : lus avant la remise à zéro
+//   du compteur par le recalage.
+let _troncon = null;
+function _signatureComptage() {
+  return [APP_CONFIG.stepLength, APP_CONFIG.stepThreshold, APP_CONFIG.stepCooldown, APP_CONFIG.podoNouveau === true,
+          APP_CONFIG.podoLongGalerie === true, APP_CONFIG.podoCadence === true].join("|");
+}
+function _tronconOuvrir() {
+  _troncon = { de: { x: position.x, y: position.y, niveau: trackerLevel }, t: Date.now(), pas: 0, motif: null,
+               verrou: APP_CONFIG.smartNav === true, comptage: _signatureComptage() };
+}
+function _tronconSalir(motif) {
+  if (_troncon && !_troncon.motif) _troncon.motif = motif;
+}
+function _tronconPas() {
+  if (!_troncon) return;
+  _troncon.pas++;
+  if ((APP_CONFIG.smartNav === true) !== _troncon.verrou) _tronconSalir("verrou");
+}
+// Ferme le tronçon en cours sur la position courante → sa mesure, ou null s'il n'y en avait pas.
+function _tronconFermer() {
+  const tr = _troncon;
+  _troncon = null;
+  if (!tr) return null;
+  if (!tr.motif && tr.comptage !== _signatureComptage()) tr.motif = "reglage";
+  if (!tr.motif && tr.de.niveau !== trackerLevel) tr.motif = "niveau";
+  return { de: tr.de, a: { x: position.x, y: position.y, niveau: trackerLevel }, pas: tr.pas, propre: !tr.motif,
+           motif: tr.motif, longueurPas: APP_CONFIG.stepLength, dureeMs: Date.now() - tr.t };
+}
+function _emettreRecalage(source, teleport, troncon) {
+  try {
+    window.dispatchEvent(new CustomEvent("kta:trackerRecalage",
+      { detail: { source: source, teleport: teleport === true, troncon: troncon || null } }));
+  } catch(e) { console.warn("[Tracking] événement de recalage non émis :", e); }
+}
+
 // ── Init ──────────────────────
 function initTracking() {
   // Reset complet : la carte a pu changer (changement de plan).
   position.x = APP_CONFIG.startX;
   position.y = APP_CONFIG.startY;
   stepCount  = 0;
-  lastStepTime = 0;
+  if (_podoAncien) _podoAncien.raz();
+  if (_podoPics) _podoPics.raz();
   direction  = 0;
   tracking   = false;
+  _troncon   = null;
   // 🩸 Le suivi est coupé ici SANS stopTracking() : on prévient quand même la carte orientée, sinon son bouton
   // « Recentrer » (posé dans le body, hors carte) survit au plan quitté.
   if (window.MapBearing) { try { window.MapBearing.onTrackingChange(false); } catch(e) {} }
@@ -133,6 +181,7 @@ function _recalerSurClic(x, y, niveau) {
   // ⚠️ `src: "click"` : un clic carte libre corrige une position fausse, il ne raconte pas un trajet → jamais
   // compté dans la distance estimée (décision produit : seul « Je suis ici » sur un point compte).
   _pushTimelinePoint("recalage", { src: "click" });
+  _troncon = null;   // un clic corrige une position, il ne borne aucun trajet mesurable
 
   // Le mode recalage se désactive après le clic (retour au tracker normal) : UI via interface.js, et rotation
   // réappliquée tout de suite (sinon icône figée jusqu'au prochain deviceorientation).
@@ -148,6 +197,7 @@ function _recalerSurClic(x, y, niveau) {
   }
   // Replanification d'itinéraire.
   _notifierRecalage(x, y, "click");
+  _emettreRecalage("click", false, null);
 }
 
 // ── Rotation de l'icône du tracker ──────────────────────
@@ -584,6 +634,57 @@ function initOrientation() {
 }
 
 // ── Mouvement (détection de pas) ──────────────────────
+// Le comptage vit dans js/ktaPodometre.js (calcul pur, rejoué par scripts/check-podometre.js) ; ici, seulement le
+// capteur et l'avance. ⚠️ Le seuil se compare à la norme AVEC gravité (~9,81 au repos) : un seuil < 10 compte des
+// pas à l'arrêt.
+// Deux comptages : à seuil fixe (par défaut) et par pics (`APP_CONFIG.podoNouveau`, éteint à l'usine). Sensibilité et
+// allure sont un seul réglage (stepThreshold, stepCooldown) : le comptage par pics en déduit les siens
+// (KtaPodometre.reglagesPics).
+let _podoAncien = null;
+let _podoPics   = null;
+let _podoActif  = null;
+let _podoSeuilVu = null, _podoDelaiVu = null;
+let _podoCapteurLentDit = false;
+function _detecteurPas() {
+  const K = window.KtaPodometre;
+  const pics = APP_CONFIG.podoNouveau === true;
+  let det;
+  if (pics) {
+    if (!_podoPics) _podoPics = K.creer(K.reglagesPics(APP_CONFIG.stepThreshold, APP_CONFIG.stepCooldown));
+    det = _podoPics;
+  } else {
+    if (!_podoAncien) _podoAncien = K.creerAncien({ seuil: APP_CONFIG.stepThreshold, delaiMs: APP_CONFIG.stepCooldown });
+    det = _podoAncien;
+  }
+  const change = det !== _podoActif;
+  // Comptage changé en cours de route : le nouveau repart de zéro (pas de série à moitié confirmée d'une autre fois).
+  if (change && pics) det.raz();
+  if (change || _podoSeuilVu !== APP_CONFIG.stepThreshold || _podoDelaiVu !== APP_CONFIG.stepCooldown) {
+    _podoSeuilVu = APP_CONFIG.stepThreshold;
+    _podoDelaiVu = APP_CONFIG.stepCooldown;
+    det.regler(pics ? K.reglagesPics(_podoSeuilVu, _podoDelaiVu) : { seuil: _podoSeuilVu, delaiMs: _podoDelaiVu });
+  }
+  _podoActif = det;
+  return det;
+}
+// Compteurs de diagnostic du comptage en cours (fréquence du capteur, cadence, candidats, rejets) ; null tant
+// qu'aucun échantillon n'a été lu. Lu par js/podoAssistant.js.
+window.ktaPodoEtat = function() {
+  return _podoActif ? _podoActif.etat() : null;
+};
+// Le comptage par pics a besoin d'un capteur assez rapide pour voir le sommet d'un pas : sous 25 Hz, on le dit, une
+// fois.
+function _signalerCapteurLent(det) {
+  if (_podoCapteurLentDit || det !== _podoPics) return;
+  const e = det.etat();
+  if (e.echantillons < 200 || !(e.hz > 0) || e.hz >= 25) return;
+  _podoCapteurLentDit = true;
+  console.warn("[Tracking] Capteur de mouvement lent :", e.hz.toFixed(1), "Hz");
+  if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
+    window.OOMGuard.showToast(window.I18n.t("tracker.toast.capteurLent", { hz: Math.round(e.hz) }), "warn");
+  }
+}
+
 function initMotion() {
   if (_motionListenerAttached) return;
   _motionListenerAttached = true;
@@ -592,32 +693,32 @@ function initMotion() {
     if (!event.accelerationIncludingGravity) return;
 
     const acc = event.accelerationIncludingGravity;
+    // Appareil sans accéléromètre : le navigateur envoie un événement vide, qui n'est pas une mesure.
+    if (acc.x === null || acc.x === undefined) return;
     const now = Date.now();
 
-    let magnitude = Math.sqrt(
-      acc.x * acc.x +
-      acc.y * acc.y +
-      acc.z * acc.z
-    );
-
-    magnitude = Math.round(magnitude * 10) / 10;
+    // ⚠️ Le comptage à seuil fixe décide sur l'heure de réception (`now`), l'horodatage du capteur ne lui sert
+    // qu'aux compteurs de diagnostic ; le comptage par pics décide sur l'horodatage du capteur (insensible aux
+    // événements reçus en rafale) et peut rendre plusieurs pas d'un coup (début de marche rattrapé).
+    const det = _detecteurPas();
+    // Horodatage absent ou nul sur un vieux navigateur : l'horloge de la page, monotone elle aussi.
+    const tCapteur = event.timeStamp > 0 ? event.timeStamp : performance.now();
+    const n = det.echantillon(now, acc.x, acc.y, acc.z, tCapteur);
 
     // 🩸 Log limité à 1/s : devicemotion tire à 50-60 Hz et chasserait du tampon de debug.js (300 entrées) les
     // warn/error utiles en quelques secondes.
     if (!window._lastMagnitudeLog || (now - window._lastMagnitudeLog) >= 1000) {
       window._lastMagnitudeLog = now;
-      console.log("[Tracking] Magnitude :", magnitude.toFixed(2));
+      const e = det.etat();
+      console.log("[Tracking] Magnitude :", (e.algo === "pics" ? e.repos : e.norme).toFixed(2));
+      _signalerCapteurLent(det);
     }
 
-    // ⚠️ La magnitude inclut la gravité (~9,81 au repos) : un seuil < 10 compte des pas à l'arrêt.
-    if (
-      magnitude > APP_CONFIG.stepThreshold &&
-      (now - lastStepTime) > APP_CONFIG.stepCooldown
-    ) {
+    for (let i = 0; i < n; i++) {
       stepCount++;
+      _tronconPas();
       console.log("[Tracking] 👣 Pas détecté :", stepCount);
       avancer();
-      lastStepTime = now;
     }
   });
 }
@@ -634,9 +735,18 @@ function avancer() {
 }
 
 // Navigation à l'estime (PDR) pure, arrêtée seulement par piliers, murs et fronts (_pasBloqueParStructure).
+// Longueur du pas en mètres. « Adapter la longueur du pas à ma cadence » (`APP_CONFIG.podoCadence`, éteint à
+// l'usine) : la taille réglée vaut à la cadence de référence, un pas plus rapide est plus long, un pas plus lent
+// plus court (KtaPodometre.longueurSelonCadence, bornée). Sans cadence connue : la taille réglée.
+function _longueurPas() {
+  const L0 = APP_CONFIG.stepLength;
+  if (APP_CONFIG.podoCadence !== true || !_podoActif) return L0;
+  return window.KtaPodometre.longueurSelonCadence(L0, _podoActif.etat().cadence, APP_CONFIG.podoCadenceRef);
+}
+
 function _avancerRaster() {
   const scale = APP_CONFIG.scale;
-  const pasMetre = APP_CONFIG.stepLength;
+  const pasMetre = _longueurPas();
 
   let distance = pasMetre * scale;
 
@@ -669,12 +779,22 @@ function _avancerRaster() {
 // _avancerRaster, qui recalcule la MÊME position brute (position n'a pas bougé).
 function _avancerSurGraphe() {
   const scale      = APP_CONFIG.scale;
-  const distance   = APP_CONFIG.stepLength * scale;
+  const distance   = _longueurPas() * scale;
   // Cap en repère PLAN, comme _avancerRaster et RoadGraph.
   const headingDeg = _getPlanRelHeading();
   const rad        = headingDeg * Math.PI / 180;
-  const rawX = position.x + distance * Math.sin(rad);
-  const rawY = position.y - distance * Math.cos(rad);
+  let rawX = position.x + distance * Math.sin(rad);
+  let rawY = position.y - distance * Math.cos(rad);
+
+  // « Avancer le long de la galerie » (`APP_CONFIG.podoLongGalerie`, éteint à l'usine) : déjà calé sur un segment
+  // et cap à moins de 60° de son axe → le pas avance de toute sa longueur le long du segment, au lieu d'être
+  // raccourci par la projection. Jamais sur une jonction entre niveaux (un pas n'y mesure rien d'horizontal).
+  if (APP_CONFIG.podoLongGalerie === true && _navSegIdx >= 0 && typeof window.RoadGraph.axeSegment === "function") {
+    const axe = window.RoadGraph.axeSegment(_navSegIdx);
+    const le = (axe && axe.level !== "transit")
+      ? window.KtaPodometre.pasLeLongDe(position, axe.a, axe.b, headingDeg, distance) : null;
+    if (le) { rawX = le.x; rawY = le.y; }
+  }
 
   // Le cap départage les branches aux croisements.
   const m = window.RoadGraph.matchPosition(rawX, rawY, _navSegIdx, headingDeg);
@@ -709,6 +829,7 @@ function _basculerNiveauSiTraversee(m) {
   if (typeof window.ktaSetActiveLevel !== "function") return;
 
   window.ktaSetActiveLevel(m.level, { source: "nav-jonction" });
+  _tronconSalir("niveau");
   console.log("[Tracking] Jonction franchie → niveau", m.level);
 
   if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
@@ -834,6 +955,8 @@ function _pushTimelinePoint(type, extra) {
 function startTracking() {
   tracking = true;
   _navSegIdx = -1;
+  // Comptage par pics : chaque départ confirme sa propre marche (le comptage à seuil fixe n'a pas d'état à vider).
+  if (_podoPics) _podoPics.raz();
   // Graphe du réseau construit HORS du chemin chaud (croisements en O(N²) : sinon à-coup au 1er pas).
   if (APP_CONFIG.smartNav === true && window.RoadGraph &&
       typeof window.RoadGraph.getGraph === "function") {
@@ -859,6 +982,7 @@ function startTracking() {
 function stopTracking() {
   tracking = false;
   _navSegIdx = -1;
+  _tronconSalir("arret");   // des pas peuvent être marchés sans être comptés jusqu'au prochain départ
   _resetRotationTrackerMarker();
   // La vue revient droite, même si le réglage « plan orienté » reste ON (repris au prochain Play).
   if (window.MapBearing) { try { window.MapBearing.onTrackingChange(false); } catch(e) {} }
@@ -898,6 +1022,7 @@ function resetTrackingPosition() {
   _positionConfirmeeTs = null;
   _navSegIdx = -1;
   stepCount = 0;
+  _troncon = null;
 
   if (polyline) {
     polyline.setLatLngs([]);
@@ -1238,6 +1363,7 @@ window.setTrackingTimeline = function(timeline, startTs) {
   });
   _trackingTimeline = cleaned;
   _trackingStartTs  = (typeof startTs === "number") ? startTs : null;
+  _troncon = null;
   // 🩸 Plafond appliqué AU RESTORE aussi : un payload cumulé ou ancien peut injecter 50k+ entrées (OOM au boot).
   if (_trackingTimeline.length > MAX_TIMELINE_ENTRIES) {
     console.warn("[Tracking] Restore timeline trop grande :", _trackingTimeline.length, "→ décimation");
@@ -1354,6 +1480,11 @@ window.recalerTrackerSurPoint = function(x, y, level, opts) {
   _marquerPositionConfirmee();
   _navSegIdx = -1;
   if (polyline) polyline.setLatLngs([]);
+  // Tronçon depuis le « Je suis ici » précédent, fermé sur la position posée ; une téléportation n'en borne aucun.
+  const _teleport = !!(opts && opts.teleport);
+  let _tronconFerme = null;
+  if (_teleport) _troncon = null;
+  else { _tronconFerme = _tronconFermer(); _tronconOuvrir(); }
   stepCount = 0;
   const _ancre = _pushTimelinePoint(
     "recalage",
@@ -1375,6 +1506,7 @@ window.recalerTrackerSurPoint = function(x, y, level, opts) {
   if (window.kta_vibrate) window.kta_vibrate.light();
   // Replanification + validation d'étape (coordonnées exactes d'un point).
   _notifierRecalage(x, y, "point", opts);   // opts.sansReplan : cf Mode Secours (étape validée)
+  _emettreRecalage("point", _teleport, _tronconFerme);
 };
 
 // ── Niveau d'un recalage sur la carte (plan multi-niveau) ──────────────────────

@@ -2387,7 +2387,7 @@
       const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
-        if (!p || !isFinite(p.x) || !isFinite(p.y)) continue;
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
         if (p.x < b.x0) b.x0 = p.x;
         if (p.x > b.x1) b.x1 = p.x;
         if (p.y < b.y0) b.y0 = p.y;
@@ -2433,7 +2433,7 @@
       const n = r.points.length;
       [[r.points[0], r.points[1]], [r.points[n - 1], r.points[n - 2]]].forEach(function(x) {
         const p = x[0];
-        if (!p || !isFinite(p.x) || !isFinite(p.y)) return;
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
         let pres = false;
         _touche(gObs, boitesObs, autour(p), function(i) { pres = true; obsVus.add(i); });
         if (!pres) return;

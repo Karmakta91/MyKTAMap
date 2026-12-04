@@ -305,6 +305,10 @@ Stratégie de transition douce du domaine historique vers le nouveau domaine off
   donc utilisable dans une session SSH ouverte depuis le téléphone) ; marque illisible = `DEROGE`. Tient lieu de
   protection de branche. Le poste parle à GitHub en SSH (clé `~/.ssh/github_poste`, remotes `git@github.com:…`) :
   en HTTPS, l'identifiant rangé dans le coffre Windows est inaccessible depuis SSH.
+  🩸 `data/index.json` caché par skip-worktree (l'index réel du poste) qui diffère entre `main` et la branche (relevé
+  fictif changé) : le script le met à l'abri hors du dépôt, remet la version suivie le temps du merge, puis le rend
+  avec son drapeau, sur tous les chemins après le passage sur `main`. Ce merge ré-embarque un changement de `data/` :
+  il exige `-DataDeroge "<motif>"` (ligne `Data-deroge:` du message, motif tapé par KARMA), refus net sinon.
 - **Dependabot** (`.github/dependabot.yml`) : actions GitHub, `scripts/smoke` et les librairies de `lib/` (manifeste
   déclaratif `lib/package.json`, hebdomadaire), PR vers `Karma_dev`. Une PR sur `lib/` ne change que le manifeste :
   `check-libs.js` (bloquant) la retient tant que le fichier embarqué et **`lib/VERSIONS.md`** n'ont pas suivi — la mise

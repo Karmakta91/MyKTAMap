@@ -586,7 +586,7 @@ latérale est annulée et on tourne correctement aux croisements. **Réversible*
   signature de contenu** (compte roads session + total points + compte embedded) — pas de timer ni de hook
   fragile. API : `getGraph / snap / matchPosition / invalidate / isReady / stats`.
 - **C2 — toggle `smartNav`** : `APP_CONFIG.smartNav` (défaut OFF), persistance **GLOBALE** (`app_user_prefs`,
-  comme `showRoadIntersections`). UI : ⚙️ Configuration > « 🧭 Navigation intelligente ». `tracking.js >
+  comme `showRoadIntersections`). UI : fenêtre « Réglages du tracker » › Navigation (`js/trackerReglages.js`). `tracking.js >
   avancer()` devient un **dispatcher** : le corps historique est extrait dans `_avancerRaster()` (inchangé),
   branche ON → `_avancerSurGraphe()`.
 - **C3 — map-matching greedy** : `RoadGraph.matchPosition(rawX, rawY, prevSegIdx, headingDeg)`. Stickiness
@@ -688,11 +688,11 @@ Helpers module-scope (avant `initInterface`) + 2 sous-actions dans le flyout �
 
 `setTrackingTimeline` (restore SessionPersist + import session) : après `_rebuildTrailFromTimeline()` (qui replace déjà `position` + le marqueur sur le dernier point), on **recentre la vue** `map.setView(convertCoord(position), zoom)` **si la timeline est non vide**. Sans ça, la vue restait sur `initPosition` (fixée par `initTracking` l.62) alors que le marqueur était ailleurs → incohérence signalée terrain. **Fallback** : timeline vide → pas de recentrage (vue = initPosition). Scopé à `setTrackingTimeline` → le call `_rebuildTrailFromTimeline` de la décimation RAM (mid-session) n'est PAS impacté.
 
-#### 77.3 Tolérances réglables + garde-fous (Lot C — `roadGraph.js`, `config.js`, `interfaceConfig.js`)
+#### 77.3 Tolérances réglables + garde-fous (Lot C — `roadGraph.js`, `config.js`, `trackerReglages.js`)
 
 - **Réglables à chaud** : `APP_CONFIG.smartNavRadiusM` (tolérance latérale, m, défaut 6 — lu par `_matchRadiusPx`) + `APP_CONFIG.smartNavHeadingWeight` (poids du cap aux croisements, px/°, défaut 0.7 — nouveau helper `_headingWeight()` remplace la constante `W_HEADING_PX_PER_DEG` à l'usage ; 0 = cap ignoré, « passe » les jonctions même mal orienté). Défauts dans `DEFAULT_CONFIG`, mais **persistés PAR PLAN** depuis la v1.85.3 (`setPlanSmartNav` → `myktamap_plan_prefs_<planId>` ; la valeur globale `app_user_prefs` ne sert plus que de repli de migration), pas de reload requis. UI : groupe « 📍 Navigation & tracker » → « 🧭 Navigation intelligente » de ⚙️ Réglages, appliqué à la saisie depuis la v1.92.0.
 - **Clamps** (`_cfgValider`, à la saisie — plus de bouton Appliquer depuis v1.92.0) : `stepLength` ∈ [0 ; 1.5] m · `stepThreshold` ∈ [10 ; 30] (magnitude `√(x²+y²+z²)` avec gravité ≈ 9.8 : sous ~10 = détection permanente, > ~30 = jamais déclenché) · `stepCooldown` ∈ [300 ; 3000] ms. Bornes `min/max` sur les inputs + clamp défensif à l'apply (`Number.isFinite` → fallback valeur courante).
-- **Avertissements** ⚙️ Réglages → Navigation & Tracker : prérequis **échelle m/px** (bleu, en tête du groupe — position de départ, détection de pas et nav intelligente en dépendent) + « réglages experts » (ambre) sur Détection des pas et Verrou sur tracé.
+- **Avertissements** de la fenêtre « Réglages du tracker » : « réglages experts » (ambre) en tête des sections Pas et Navigation.
 
 #### 77.4 Confidentialité
 
@@ -910,101 +910,221 @@ Le test est structurel, pas heuristique : on regarde si l'entrée qui **précèd
 
 ---
 
-## 👣 Les réglages de podomètre : une seule source, et pourquoi le seuil ne se choisit pas (v1.82.0)
+## ⚙️ Réglages du tracker (`js/trackerReglages.js`)
 
-`tracking.js` détecte un pas ainsi :
+Une fenêtre, seule interface de ces réglages : `window.KtaTrackerReglages.ouvrir([section])`. Deux entrées : la
+tuile « Réglages » du menu Tracker (`interface.js`, section Outils, sans `carte: true` : depuis la vue 3D la fenêtre
+se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglages › Navigation & tracker
+(`interfaceConfig.js`, qui se ferme). Forme et rang : `ui.md` § Réglages du tracker.
 
-```js
-const acc = event.accelerationIncludingGravity;      // ⚠️ AVEC la gravité
-let magnitude = Math.sqrt(acc.x² + acc.y² + acc.z²);
-if (magnitude > APP_CONFIG.stepThreshold && (now - lastStepTime) > APP_CONFIG.stepCooldown) { … }
-```
-
-🩸 **`accelerationIncludingGravity` vaut déjà ~9,81 téléphone posé à plat.** Le
-seuil n'est donc pas « une sensibilité » qu'on règle au goût : toute valeur
-sous ~9,8 rend la condition **vraie en permanence**, et seul le cooldown limite
-encore le comptage.
-
-| Source | `stepLength` | `stepThreshold` | `stepCooldown` |
+| Section | Champs | Écrit par | Portée |
 |---|---|---|---|
-| **Usine** (`config.js > DEFAULT_CONFIG`) | 0.7 | **13** | **400** |
-| Générateur classique (`createConf.js`) | 0.7 | 13 | 400 |
-| ⚙️ Réglages — bornes de saisie | [0, 1.5] | **[10, 30]** | **[300, 3000]** |
-| ❌ `sigImport` / `gpxImport` / `kmzImport` **avant v1.82.0** | 0.75 | **1.2** | **280** |
+| Pas | taille du pas, sensibilité, allure (crans) | `setGlobalPodometre` (les trois ensemble) | tous les plans |
+| Calibrer | « marche 20 pas », « d'un point à un autre », proposition de taille de pas et son état | `KtaPodoAssistant`, `setGlobalPodoOption("podoApprendre")` | tous les plans |
+| Navigation | navigation intelligente, tolérance latérale, poids du cap | `setPlanSmartNav` | ce plan |
+| À l'essai | nouveau comptage, avance le long de la galerie, longueur selon la cadence | `setGlobalPodoOption` | tous les plans |
+| Diagnostic (mode debug) | panneau « Diagnostic des pas » | `KtaPodoAssistant.ouvrirDiagnostic` | — |
 
-Les trois générateurs d'import portaient la même triplette, par copier-coller.
-Conséquence, **à l'arrêt complet** : un pas toutes les 280 ms ≈ 3,6 pas/s, à
-0,75 m le pas ≈ **2,7 m/s, soit près de 10 km/h de distance fantôme** — sur tout
-plan issu d'un import, et donc dans le Carnet, les statistiques et l'historique.
-Signalé par KARMA sur l'écran SIG.
+- Aucun stockage propre : les clés et les écrivains sont ceux du tableau, chaque champ s'enregistre à la
+  modification. Bornes : `interfaceConfig.js > _CFG_BORNES`, par `window._ktaCfgValider` (hors bornes : champ rouge,
+  rien d'écrit).
+- Le titre de chaque section dit sa valeur (`KtaTrackerReglages.resume(section)`), relue après chaque geste dans la
+  fenêtre : crans nommés et taille du pas, proposition en attente, navigation calée ou non et sa tolérance, nombre de
+  réglages à l'essai allumés.
+- Un réglage du comptage changé à la main efface les trajets mesurés (`KtaPodoAssistant.appris.raz`).
+- **Valeurs par défaut** (bouton en bas, `ktaConfirm` puis `KtaTrackerReglages.valeursParDefaut()`) remet ce que la
+  fenêtre montre et rien d'autre : `setGlobalPodometre` à `null` (taille, sensibilité, allure : usine), toutes les
+  options `KTA_PODO_OPTIONS` à l'usine (les trois « à l'essai » éteints, proposition rallumée), trajets mesurés
+  effacés, et `setPlanSmartNav` aux valeurs de `DEFAULT_CONFIG` pour le plan ouvert. La fenêtre est redessinée,
+  ses sections dépliées le restent. « ↺ Valeurs par défaut » de ⚙️ Réglages (`interfaceConfig.js >
+  _resetConfigExecuter`) ne touche ni les pas ni la navigation intelligente : il relit celle-ci avant de retirer les
+  préférences du plan et la réécrit après.
+- Longueurs écrites selon la langue (`KtaPodoAssistant.metres` : « 0,70 m » en français), comme la ligne de la
+  taille proposée et les panneaux de calibrage ; `window.formatDistance` (point fixe) n'est pas utilisé ici.
+- 🩸 Calibrage et diagnostic posent leur panneau sur la carte : la fenêtre se ferme, et la vue 3D avec elle.
+- La position de départ (`startX` / `startY`, propre au plan), l'échelle et le Nord restent dans ⚙️ Réglages.
+- Garde-fous : `check-reglages-immediats.js` (câblage de chaque champ, un seul endroit), `check-podometre-global.js`
+  (portées), `check-prefs-survival.js`. Checkup : `scripts/smoke/checkup-tracker-reglages.js`.
 
-### Source unique
+## 👣 Détection des pas
 
-`window.KTA_TRACKING_USINE` — copie **gelée** prise dans `config.js` avant toute
-mutation. ⚠️ `DEFAULT_CONFIG` porte mal son nom : il est réécrit à chaque
-chargement de plan pour que `resetConfig()` rende les valeurs *du plan courant*.
-Le lire depuis un générateur donnerait les réglages du plan ouvert à ce
-moment-là. Les générateurs écrivent donc :
+Chaîne : `devicemotion` → `tracking.js > initMotion` → un détecteur de `js/ktaPodometre.js` (calcul pur, chargé
+aussi par Node) → `avancer()` autant de fois que le détecteur rend de pas. Décisions, pistes écartées et ce qui
+reste : `docs/ETUDE_PRECISION_TRACKER.md`. Séance de mesure sur le terrain : `docs/ETUDE_PRECISION_TRACKER_SEANCE.md`.
 
-```js
-...(window.KTA_TRACKING_USINE || { stepLength: 0.7, stepThreshold: 13, stepCooldown: 400 })
+### Deux comptages
+
+| | À seuil fixe (`creerAncien`) | Par pics (`creer`) |
+|---|---|---|
+| En service | par défaut | réglage « Nouveau comptage des pas » (`APP_CONFIG.podoNouveau`, éteint à l'usine) |
+| Grandeur | norme des trois axes **avec** gravité, arrondie au dixième | norme moins sa moyenne lente (gravité et biais du capteur), lissée par un passe-bas à 3 Hz |
+| Un pas | premier échantillon au-dessus de `stepThreshold`, si le dernier pas date de plus de `stepCooldown` | une bosse qui passe le seuil puis redescend sous 30 % du seuil, datée à son sommet |
+| Seuil | fixe | 45 % de la force moyenne des derniers pas, jamais sous le plancher réglé, plafonné à 4 m/s² ; retour au plancher après 2,5 s sans bosse |
+| Marche | aucune notion | confirmée au 3ᵉ pas d'une série régulière (écart entre intervalles ≤ 45 %) : les deux premiers sont rendus d'un coup |
+| Écartés | rien | bosse à moins de l'intervalle minimal de la précédente et de force voisine (secousse : la série est annulée), pic au-dessus de 12 m/s² (choc), bosses isolées ou trop espacées |
+| Horloge | heure de réception (`Date.now()`) | horodatage du capteur (`event.timeStamp`), écart entre échantillons borné à 100 ms |
+
+🩸 Le seuil du comptage à seuil fixe se compare à `accelerationIncludingGravity`, qui vaut déjà ~9,81 téléphone
+posé : toute valeur sous 10 compte des pas à l'arrêt. Les bornes de saisie (10 à 30) et `check-tracking-defaults.js`
+le tiennent.
+
+🩸 Une seconde bosse plus faible juste après un pas (pose du talon puis poussée) est ignorée sans annuler la
+marche ; une bosse rapprochée **de force voisine** annule la série. Sans cette règle, un téléphone secoué à 4 Hz se
+lit comme une marche à 2 pas par seconde (un pic sur deux).
+
+Les constantes du comptage par pics vivent dans `KtaPodometre.PICS`. Limites connues, écrites dans le banc :
+une marche très douce reste sous le plancher du cran d'usine (cran « Très sensible ») ; un pas lent à deux bosses
+de même force est compté en double à l'allure « Normale » (allure « Lente ») ; une secousse régulière entre 0,7 et
+3 Hz ne se distingue pas d'une marche.
+
+Sous 25 Hz mesurés, le comptage par pics le dit une fois (toast `tracker.toast.capteurLent`).
+
+### Réglages : globaux à l'appareil, en crans
+
+Tous les réglages du comptage sont ceux de la personne et de son téléphone : **globaux** (`app_user_prefs`), jamais
+une propriété du plan. Un seul lecteur, `config.js > _appliquerPodometreGlobal` (au démarrage et à chaque
+reconstruction d'`APP_CONFIG`).
+
+| Clé | Usine | Écrivain | Rôle |
+|---|---|---|---|
+| `stepLength` | 0,7 m | `setGlobalPodometre` | taille du pas (0 à 1,5 m) |
+| `stepThreshold` | 13 | `setGlobalPodometre` | sensibilité (10 à 30, valeur du comptage à seuil fixe) |
+| `stepCooldown` | 400 ms | `setGlobalPodometre` | allure (300 à 3000 ms) |
+| `podoNouveau` | éteint | `setGlobalPodoOption` | comptage par pics |
+| `podoLongGalerie` | éteint | `setGlobalPodoOption` | avancer le long de la galerie |
+| `podoCadence` | éteint | `setGlobalPodoOption` | longueur du pas selon la cadence |
+| `podoApprendre` | **allumé** | `setGlobalPodoOption` | proposer une taille de pas d'après les trajets (proposition seulement) |
+| `podoCadenceRef` | 1,8 pas/s | `setGlobalPodoCadenceRef` | cadence de référence, mesurée par le calibrage |
+
+⚠️ contrat : tout ce qui change le comportement du tracker est **éteint à l'usine** ; un appareil qui ne touche à
+rien compte exactement comme avant (le banc compare le comptage à seuil fixe, pas pour pas, à la boucle d'origine).
+
+**Crans.** La fenêtre « Réglages du tracker » › Pas ne montre pas de chiffre pour la
+sensibilité et l'allure : deux listes (`KtaPodometre.CRANS_SENSIBILITE`, `CRANS_ALLURE`). La valeur enregistrée
+reste celle du comptage à seuil fixe ; le comptage par pics en déduit son plancher et sa fenêtre d'intervalles
+(`KtaPodometre.reglagesPics`, ligne brisée passant par les crans). Un seul réglage sert donc les deux comptages.
+
+| Sensibilité | Seuil fixe | Plancher des pics (m/s²) | | Allure | Délai fixe | Intervalle entre deux pas (pics) |
+|---|---|---|---|---|---|---|
+| Ultra sensible | 11,2 | 0,6 | | Lente | 600 ms | 450 à 1700 ms |
+| Très sensible | 12 | 0,9 | | Normale (usine) | 400 ms | 330 à 1500 ms |
+| Sensible (usine) | 13 | 1,3 | | Rapide | 300 ms | 250 à 1250 ms |
+| Peu sensible | 14,5 | 1,8 | | | | |
+| Pas du tout sensible | 16 | 2,5 | | | | |
+
+Un réglage enregistré à moins de 0,25 (sensibilité) ou 30 ms (allure) d'un cran porte son nom, sans être réécrit ;
+plus loin, la liste gagne une option « Personnalisé » qui le garde tel quel jusqu'à ce qu'un cran soit choisi.
+
+🩸 **Le plan ne dit pas la foulée.** `buildAppConfigFromPlan` ignore `tracking.stepLength`, `stepThreshold`,
+`stepCooldown` et toute option `podo…` d'un plan-config, même présents (des générateurs ont écrit un seuil à 1,2).
+`map.js > initMapFromConfig` ne recopie pas ces clés non plus : le faire après `config.js` efface le réglage de
+l'utilisateur à chaque ouverture de plan. Les générateurs lisent `window.KTA_TRACKING_USINE` (copie gelée prise
+avant toute mutation de `DEFAULT_CONFIG`), jamais un littéral. 🛡️ `check-podometre-global.js` exécute `config.js`
+dans un bac à sable et refuse la recopie dans `map.js` et `main.js` ; `check-tracking-defaults.js` confronte tout
+littéral à l'usine.
+
+`startX` / `startY` restent **par plan** (`setPlanTracking`, `appliquerTrackingPerPlan`). Un réglage par plan a
+besoin d'un écrivain appelé par l'écran **et** d'un applicateur appelé par `main.js` une fois l'id du plan connu
+(jamais depuis `buildAppConfigFromPlan`, qui lirait le plan précédent) : `check-prefs-survival.js` exige les deux.
+Refus sec hors bornes, jamais de valeur ramenée en silence.
+
+Le bouton « Valeurs par défaut » de la fenêtre Réglages du tracker remet taille, sensibilité, allure et options à
+l'usine et efface les trajets mesurés ; celui de ⚙️ Réglages n'y touche pas.
+
+### Avancer le long de la galerie (`podoLongGalerie`)
+
+Avec la navigation intelligente, le pas brut (dans le cap) est projeté sur le segment : un cap à 30° de l'axe perd
+13 % de la distance, à 45° 29 %. Réglage allumé, `_avancerSurGraphe` passe par `KtaPodometre.pasLeLongDe` quand le
+tracker est déjà calé (`_navSegIdx ≥ 0`) : écart cap / axe sous 60° → le pas avance de toute sa longueur le long du
+segment, dans le sens du cap ; passé le bout, le reste part dans le cap et `matchPosition` choisit la branche comme
+toujours. À 60° et au-delà (virage, traversée), sur une jonction entre niveaux (`level: "transit"`) ou navigation
+intelligente coupée : rien ne change. `RoadGraph.axeSegment(segIdx)` rend les extrémités du segment.
+
+### Longueur du pas selon la cadence (`podoCadence`)
+
+`_longueurPas()` est le seul lecteur de la taille du pas pour l'avance. Réglage allumé :
+`KtaPodometre.longueurSelonCadence(stepLength, cadence, podoCadenceRef)` = taille × (1 + 0,35 × écart relatif de
+cadence), bornée de × 0,6 à × 1,3. La cadence vient du détecteur en service (quatre derniers intervalles).
+⚠️ Coefficient de la littérature, jamais mesuré sur le terrain : éteint tant qu'une séance ne l'a pas validé.
+
+### Tronçon entre deux « Je suis ici »
+
+`tracking.js` suit le trajet entre deux recalages **sur un point** et émet à chaque recalage, sur `window`,
+`kta:trackerRecalage` :
+
+```
+detail = { source: "point" | "click", teleport: bool,
+           troncon: null | { de: {x, y, niveau}, a: {x, y, niveau}, pas, propre, motif, longueurPas, dureeMs } }
 ```
 
-🛡️ `scripts/check-tracking-defaults.js` (bloquant) confronte tout littéral de
-ces trois clés à `config.js`. Il couvre trois formes — littéral d'objet, valeur
-par défaut d'un champ de saisie, repli `??` — les trois falsifiées. C'est lui
-qui a trouvé la **troisième** copie (`kmzImport.js`), passée inaperçue.
+`pas` = pas **détectés** (un pas refusé par un pilier a été marché), lus avant la remise à zéro du compteur.
+`propre` faux, avec son `motif` : `arret` (suivi coupé en route), `verrou` (navigation intelligente changée en
+route), `niveau`, `reglage` (comptage ou taille changés en route). Un clic sur la carte, une téléportation, un
+retour au départ ou une timeline restaurée ferment le tronçon sans mesure. Écoutent : le calibrage et la longueur
+proposée.
 
-### Réparation des plans déjà produits
+### Calibrage guidé (`js/podoAssistant.js`)
 
-Corriger les générateurs ne répare pas les plans **déjà générés** : leur
-plan-config porte la mauvaise valeur. `config.js > _reglagePodometre` la
-remplace au chargement, sur un critère qui n'est pas une opinion : **l'écran
-⚙️ Réglages borne lui-même ces champs**. Une valeur hors bornes ne peut donc pas
-être un choix de l'utilisateur — l'app ne lui permet pas de la saisir. C'est de
-la donnée corrompue, et elle repart à l'usine, avec un `console.warn`.
+Deux boutons sous les crans ; chacun ferme les Réglages et ouvre un panneau posé sur la carte (pile
+`#kta-podo-pile`, hors du conteneur de carte). Rien ne change sans « Appliquer ».
 
-Même raisonnement que le calibrage périmé (`main.js`) : on ne touche jamais une
-préférence valide, seulement ce qui est hors du possible.
+- **Calibrer la sensibilité (20 pas)** : la marche est enregistrée en mémoire, l'utilisateur dit combien de pas il
+  a faits, `KtaPodometre.conseillerCrans` la rejoue à chaque cran (et aux autres allures si aucun cran ne compte
+  juste). Conseil = le cran le plus proche du réglage en service parmi ceux qui comptent au plus près ; le réglage
+  en service est gardé s'il compte juste ; « aucun cran ne compte juste » est dit quand l'écart dépasse 10 % (ou
+  1 pas). La cadence de la marche devient `podoCadenceRef`.
+- **Calibrer la taille du pas (deux points)** : « Je suis ici » sur un point, marcher, « Je suis ici » sur un
+  autre. Taille = distance **sur le réseau** entre les deux (Pathfinder, repli à vol d'oiseau dit comme tel) ÷ pas
+  comptés. Refusé avec sa raison : moins de 60 pas, moins de 50 m, résultat hors de 0,35 à 1,1 m, tronçon sali ou
+  perdu ; le point refusé devient le nouveau départ.
 
-### 👣 Persistance des réglages — le défaut à trois occurrences (v1.82.0)
+### Longueur de pas proposée d'après les trajets (`podoApprendre`)
 
-Un réglage modifié dans ⚙️ Réglages était écrit dans `APP_CONFIG` **en mémoire**.
-`sauvegarderPrefsUtilisateur` ne le sauvait pas, et `buildAppConfigFromPlan` le
-réécrivait depuis le plan-config au chargement suivant. La valeur tenait
-jusqu'au reload, puis retombait — **sans rien dire**.
+Chaque tronçon propre devient, 1,5 s après le geste, une **observation** `{ t, plan, d, pas, m }` (mètres sur le
+réseau par pas compté ; `plan` = empreinte courte, `KtaPodometre.empreintePlan`). `KtaPodometre.estimer` en tire la
+médiane pondérée (poids = distance, plafonnée à 200 m) des 20 dernières.
 
-| Version | Réglage perdu | Résolution |
-|---|---|---|
-| v1.75.0 | magnétisme (`snapDraw`) | pref **globale** |
-| v1.76.1 | échelle (`scale`) | pref **per-plan** (`setPlanScale`) |
-| **v1.82.0** | `stepLength`, `stepThreshold`, `stepCooldown`, `startX`, `startY` | pref **per-plan** (`setPlanTracking`) |
-| **v1.96.0** | `stepLength`, `stepThreshold`, `stepCooldown` | pref **GLOBALE** (`setGlobalPodometre` → `app_user_prefs`) — décision KARMA 17/09/2026 : « ces réglages ne sont pas liés au plan ». Le plan-config ne les porte plus (Générateur, KMZ, GPX, SIG) et le chargeur les **ignore** s'ils sont présents ; la réparation v1.82.0 des valeurs impossibles n'a plus d'objet. Migration : la pref par plan du premier plan rouvert est promue en globale une fois, puis retirée des prefs du plan. `startX`/`startY` restent par plan. Garde-fou `check-podometre-global.js` (config.js exécuté en bac à sable). |
+| Règle | Valeur (`KtaPodometre.APPRIS`) |
+|---|---|
+| Observation refusée | moins de 50 pas, moins de 40 m, rapport à la taille réglée hors de 0,6 à 1,6, distance à vol d'oiseau seulement, urgence ou Secours en cours |
+| Proposition | au moins 5 observations, sur au moins 2 sorties (deux mesures à plus de 4 h), écart de plus de 5 % avec la taille réglée |
+| Bornes | 0,35 à 1,1 m, et ± 30 % de la taille réglée |
+| Refus | mémorisé ; pas reproposé tant que l'estimation reste à 3 % de la valeur refusée |
+| Plans | un plan d'au moins 3 mesures qui s'écarte de plus de 10 % de la médiane des autres (3 plans jugeables ou plus) est écarté de l'estimation et signalé « échelle du plan ? » ; deux plans en désaccord : rien n'est proposé |
 
-Signalé par KARMA : « je modifie ces valeurs et applique, quand je quitte et
-reviens elles sont revenues par défaut ».
+⚠️ contrat (décision produit) : l'app **propose**, elle n'applique jamais seule. Toast `success` une fois par
+valeur, puis ligne des Réglages (état, Appliquer, Ne pas appliquer, Voir les trajets mesurés, Remettre à zéro).
+Changer à la main la taille, la sensibilité, l'allure ou une option du comptage efface les observations : elles
+valent pour un comptage donné.
 
-**Per-plan, comme l'échelle** : un podomètre se règle sur la foulée de
-l'utilisateur *et* sur le terrain du plan. Le stocker globalement contaminerait
-tous les autres plans.
+Stockage : `localStorage["kta_podo_appris_v1"] = { v, obs, refus }`, **hors** `app_user_prefs` : par appareil, ni
+exporté avec le profil, une session ou un plan, ni synchronisé. Ni position, ni identifiant lisible de plan.
 
-**Un réglage per-plan a besoin de DEUX choses**, et l'oubli de l'une ou de
-l'autre produit exactement le même symptôme muet :
+🩸 Le calcul de chemin reconstruit son graphe : il ne part que pour un tronçon qui peut faire une mesure (assez de
+pas, vol d'oiseau compatible), jamais dans le geste du recalage, et pas au-delà de 20 000 sommets de tracés (au-delà,
+pas d'observation).
 
-1. un **écrivain** `setPlanX(planId, …)`, appelé par l'écran ⚙️ Réglages ;
-2. un **applicateur** `appliquerXPerPlan()`, appelé par `main.js` **une fois
-   l'id du plan connu** — ⚠️ jamais depuis `buildAppConfigFromPlan`, où l'on
-   lirait les prefs du plan **précédent**.
+### Diagnostic et enregistreur de capteurs
 
-Refus **sec** hors bornes, pas de clamp (même règle que `setPlanScale`) : une
-valeur hors bornes est un bug d'appelant, la corriger en silence le masquerait.
-Les bornes sont celles de l'écran de saisie.
+« Réglages du tracker » › Diagnostic › « Diagnostic des pas » (mode debug seulement) ouvre un panneau : comptage en
+service, fréquence mesurée du capteur, cadence, seuil, repos, pas comptés, candidats, écartés par motif
+(`détecteur.etat()`, lu par `window.ktaPodoEtat()`).
 
-🛡️ `check-prefs-survival.js` couvre désormais les deux moitiés : pour chaque
-`appliquerXPerPlan` déclaré, il exige l'exposition, l'appel dans `main.js`,
-l'existence de l'écrivain et son appel depuis l'écran de réglages — plus la
-transmission effective des trois clés du podomètre. Les trois oublis possibles
-ont été falsifiés un par un.
+L'enregistreur garde en mémoire (30 min au plus) les mesures brutes et exporte un fichier JSON par
+`window.ktaEnregistrerFichier` : `{ v, navigateur, debut, portage, allure, pasReels, hzMoyen, comptage, reglages,
+diagnostic, ech, reperes, pasApp }`. `ech` = `[dtMs, ax, ay, az, rx, ry, rz]` (accélérations avec gravité en
+centièmes de m/s², rotations en dixièmes de °/s, écart à l'échantillon précédent). ⚠️ contrat : ni position, ni
+cap, ni plan. Il a son propre écouteur et son propre compteur : il marche suivi arrêté et ne déplace jamais le
+tracker.
+
+### Garde-fous
+
+| Outil | Ce qu'il tient |
+|---|---|
+| `scripts/check-podometre.js` (pre-commit, CI) | banc sur signaux **fabriqués** (marche à plusieurs allures et portages, arrêts, secousses, capteur biaisé ou lent, rafales) : comptage à seuil fixe identique à la boucle d'origine et à son relevé, tolérances du comptage par pics, crans, avance le long de la galerie, calibrage, longueur apprise, compteurs, format des traces. `node scripts/check-podometre.js <dossier>` rejoue des traces réelles gardées hors Git |
+| `scripts/check-podometre-global.js` | réglages et options globaux, jamais lus d'un plan, jamais recopiés par `map.js` / `main.js` |
+| `scripts/check-tracking-defaults.js` | aucun littéral de podomètre différent de l'usine |
+| `scripts/smoke/checkup-podometre.js` | dans l'app, capteurs simulés : usine = le banc pas pour pas, crans, chaque réglage allumé puis éteint, calibrage, proposition, refus, remise à zéro |
 
 ## 📍 Position confirmée & permission capteurs — règle « instant T » (13/09/2026)
 

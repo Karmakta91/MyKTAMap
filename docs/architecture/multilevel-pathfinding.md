@@ -577,7 +577,8 @@ Audit demandé KARMA pour vérifier que les modales "aide" (📖) et "légende" 
 
 #### 31.7 Ajouter un type de zone
 
-Types actuels : `eau`, `masse-sol` (masse au sol, part comblée `comble`), `remblais` (« Comblé »), `effondrement`, `inaccessible`,
+Types actuels : `eau`, `masse-sol` (masse au sol, part comblée `comble` ; dessinée depuis le groupe « Sol et relief »
+de la barre, pas depuis Zones : `ui.md` § Sol et relief), `remblais` (« Comblé »), `effondrement`, `inaccessible`,
 `pente`. La liste des ~25 sites (style du canon, saisie, icône, légende, filtres, zones embarquées, exports, échanges
 KMZ / GeoJSON / SIG / Générateur, champ propre au type, palettes délibérées, effets 3D / itinéraire, garde-fous, doc)
 vit dans la skill `.claude/skills/add-zone-type` (relevée sur l'ajout de `masse-sol`). Un grep large sur
@@ -813,12 +814,12 @@ Décision de KARMA (QCM du 11/11/2026, `docs/ETUDE_REMBLAIS.md` § 8 et 11, lot 
 
 ### Sol abaissé qui débouche sur le niveau du dessous
 
-Une masse au sol de part négative dont la case **Débouche en dessous** est cochée (`debouche: true`,
+Un sol abaissé (masse au sol de part négative) réglé **Jusqu'en bas** dans sa fiche (`debouche: true`,
 `data-formats.md`) perce jusqu'au niveau du dessous. Une seule lecture : `masseSol.js > debouche(zone)` →
 `{ niveau, dessous, profondeur }` (profondeur = dénivelé des deux sols) ; carte, fiche, exports, Vérifier le plan et
 vue 3D passent par elle.
 
-- **Y a-t-il un dessous ici ?** (décision produit) : la case suit les niveaux **déclarés** du plan
+- **Y a-t-il un dessous ici ?** (décision produit) : le cran « Jusqu'en bas » suit les niveaux **déclarés** du plan
   (`niveauDessous`), sans seuil géométrique. `masseSol.js > releveDessous(zone[, { traces, zones, structures }])` dit ensuite si
   quelque chose est **relevé** au niveau du dessous sous le contour — un seul recouvrement suffit, et un niveau relevé en
   structures seules (aucun tracé) compte autant qu'un autre : un tracé de ce niveau (hors tracé jonction) dont un
@@ -829,12 +830,12 @@ vue 3D passent par elle.
   **puits borgne** — la fiche l'écrit en avertissement à la place de « Rejoint le niveau… », Vérifier le plan le
   liste (C13, motif `borgne`), la vue 3D ne perce nulle part. `null` : la zone ne débouche pas.
 
-- **Itinéraire** (décision produit) : la case ne crée aucun passage. Le graphe ne change de niveau que par un tracé
+- **Itinéraire** (décision produit) : le débouché ne crée aucun passage. Le graphe ne change de niveau que par un tracé
   `jonction` (§ 26.5) : le **raccord** d'un débouché est un tracé jonction entre ses deux niveaux dont un sommet est
   dans le contour ou dont un segment le coupe (`masseSol.js > estRaccord`, `raccordDebouche`). Sans lui, pas de
   passage. Le coût de la traversée reste celui d'un sol abaissé (×1, § Masse au sol).
-- **Raccord proposé puis validé** (comme les raccords d'un passage entre niveaux, § 26.11) : la fiche dit s'il y a un
-  raccord ; sinon **Proposer un raccord** (`zones.js > ktaProposerRaccordDebouche`) calcule un tracé
+- **Raccord proposé puis validé** (comme les raccords d'un passage entre niveaux, § 26.11) : la ligne repliée
+  « Itinéraire par ce trou » de la fiche dit s'il y a un raccord ; sinon, dedans, **Proposer un raccord** (`zones.js > ktaProposerRaccordDebouche`) calcule un tracé
   (`masseSol.js > proposerRaccord` : galerie du niveau la plus proche du haut — rayon de 5 m de
   `KtaPoiJonction.proposerRaccords` —, haut et bas de la première pente posée ou centre du contour, galerie du niveau
   du dessous la plus proche du bas), le montre en aperçu et ne le crée qu'après validation
@@ -854,8 +855,8 @@ vue 3D passent par elle.
   pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `tracking.md` § Vue 3D › Sol
   abaissé qui débouche.
 - **Carte** (`zones.js > ktaMarquesDebouche`, géométrie de `masseSol.js > marquesDebouche`) : sur le niveau de la
-  zone, motif en losanges du canon (`ktaStyleOptsZone` → `opts.debouche`, aplat plus dense là où il n'y a pas de
-  motif), flèche ↓ et étiquette du niveau atteint ; son niveau masqué et celui du dessous affiché : le contour de
+  zone, motif en losanges du canon (`ktaStyleOptsZone` → `opts.debouche`, aplat un peu plus dense là où il n'y a pas
+  de motif ; voile léger et liseré grené de toute masse au sol : `rendering-leaflet.md`), flèche ↓ et étiquette du niveau atteint ; son niveau masqué et celui du dessous affiché : le contour de
   l'ouverture en pointillé, sans fond. Zones de calque : les deux jeux sont posés, `utils.js >
   _filtreNiveauSurPolygonData` montre celui du niveau affiché. Légende (in-app et export) : une ligne « Sol abaissé
   qui débouche en dessous » dès qu'une zone débouche (`ktaEchantillonType(…, { debouche: true })`). Export image et

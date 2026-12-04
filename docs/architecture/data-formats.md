@@ -120,11 +120,11 @@ unique avec les passages : `poiJonction.js > ktaNiveauxObjet`. Gardé par la ses
 `getAllEmbeddedZones`), le Tableur, l'export anonymisé, KMZ (`mkm:niveaux`, une copie par autre niveau marquée
 `mkm:copie`) et GeoJSON (propriété `niveaux`, une entité). Retiré quand la zone devient une structure. Voir
 `multilevel-pathfinding.md` §26.12.
-→ **Masse au sol** : `"type": "masse-sol"` (remblai partiel), `"comble": 0.75` = part de la hauteur de galerie
+→ **Masse au sol** : `"type": "masse-sol"` (sol relevé ou abaissé : outil « Sol et relief » de la barre), `"comble": 0.75` = part de la hauteur de galerie
 comblée, nombre dans **[−1 ; 1[ sauf 0** (`ktaCombleValide`) ; **négatif = sol abaissé** de cette part de la hauteur
 (−1 = une hauteur de niveau plus bas) ; **absent = ½** (`styleResolver.js > ktaCombleZone`, seule règle de lecture).
-Une valeur pour tous les niveaux d'une zone multi-niveau. Crans de saisie −¾ −½ −¼ ¼ ½ ¾ ou valeur libre (fiche :
-`KtaConvertir.changerComble`, une entrée ⏪ ; Tableur : colonne `comble`, code d'erreur `comble`) ; ≥ 1 n'est jamais
+Une valeur pour tous les niveaux d'une zone multi-niveau. Saisie : sens Relevé / Abaissé puis crans ¼ ½ ¾ ou valeur
+libre (fiche : `KtaConvertir.changerComble`, une entrée ⏪ par geste ; Tableur : colonne `comble`, code d'erreur `comble`) ; ≥ 1 n'est jamais
 écrit : c'est un Comblé (`remblais`), proposé à la place ; sous −1, refusé avec un message. Retiré quand la zone
 change de type. Gardé par la session,
 les calques (registre `_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:comble`, style `#zone_masse-sol`), GeoJSON
@@ -165,8 +165,8 @@ abaissé ordinaire, aucun plan existant ne change ; jamais `false` (décoché = 
 le champ n'a pas d'effet : part positive, plan à un niveau, zone sur plusieurs niveaux, aucun niveau du plan sous le
 sien, dénivelé nul. `dessous` = le plus grand niveau de `availableLevels` sous celui de la zone ; `profondeur` = le
 dénivelé des deux sols (`galerieEmprise.js > denivele`), qui remplace la part × hauteur partout où la masse est lue
-(`masseCarte`, vue 3D). Écrit par la fiche (`KtaConvertir.changerDebouche`, une entrée ⏪, uid touché ; la part
-négative choisie sans avoir été appliquée est écrite dans le même geste) ; retiré quand
+(`masseCarte`, vue 3D). Écrit par le cran « Jusqu'en bas » de la fiche (`KtaConvertir.changerDebouche`, une entrée
+⏪, uid touché) ; retiré quand un cran ¼ ½ ¾ est touché (`changerComble(…, false)`, même entrée que la part), que
 la part passe en positif (fiche, Tableur) ou que la zone change de type. Pas une colonne du Tableur. Gardé par la
 session, les calques (`_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:debouche` = 1), GeoJSON (propriété
 `debouche`), import SIG (colonne `debouche` : vrai, 1, oui ; part négative seulement). L'itinéraire ne lit pas ce

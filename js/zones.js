@@ -9,8 +9,8 @@
 // Expose : window.initZones, toggleZoneMode, getZones/setZones, getCurrentZone(Index), …
 // 🩸 La zone INACCESSIBLE bloque le pathfinder (segment qui traverse le polygone retiré du graphe) ; ses
 //   hachures sont un CanvasPattern (styleResolver.js) sur le canvas commun : elle passe sous les structures.
-// ⚠️ Masse au sol (`masse-sol`, remblai partiel) : `comble` = part de la hauteur de galerie comblée (−1 à 1, absent =
-//   ½ ; styleResolver.js > ktaCombleZone) ; ses grains suivent cette part (ktaResolveStyle(…, { comble })). `rampes`
+// ⚠️ Masse au sol (`masse-sol`, sol relevé / abaissé ; liseré grené du bord : ktaLisereZone) : `comble` = part de la
+//   hauteur de galerie comblée (−1 à 1, absent = ½ ; styleResolver.js > ktaCombleZone) ; ses grains suivent cette part (ktaResolveStyle(…, { comble })). `rampes`
 //   = [{ bord }] : chevrons de pente pointés vers le haut, à la couleur du contour (ktaChevronsRampes, masseSol.js >
 //   chevrons) ; « Placer une pente » (ktaArmerRampe) : bandeau `.kta-iti-floater`, un toucher sur le bord bas.
 // ⚠️ Empilement : eau < masse au sol < remblais < effondrement < inaccessible < structures (structures.js >
@@ -103,7 +103,8 @@ function initZones() {
     } else {
       _typeLabel = (window.modeZone === "eau" ? "Eau"
                   : window.modeZone === "remblais" ? "Comblé"
-                  : window.modeZone === "masse-sol" ? "Masse au sol"
+                  : window.modeZone === "masse-sol" ? _labelTypeZone("masse-sol", currentZone ||
+                    { type: "masse-sol", comble: window._zoneMasseSens < 0 ? -0.5 : undefined })
                   : window.modeZone === "effondrement" ? "Effondrement"
                   : window.modeZone === "inaccessible" ? "Inaccessible"
                   : window.modeZone === "pente" ? "Jonction"
@@ -126,6 +127,9 @@ function initZones() {
           currentZone.niveaux = [meta.fromLevel, meta.toLevel].sort(function(a, b) { return a - b; });
         }
       }
+      // Sol abaissé (entrée « Sol abaissé » de la barre, interface.js > _activerSol) : la masse au sol naît avec une
+      // part négative ; sol relevé : champ absent (= ½), comme toute masse au sol dessinée.
+      if (window.modeZone === "masse-sol" && window._zoneMasseSens < 0) currentZone.comble = -0.5;
       if (window.KtaUid) window.KtaUid.ensure(currentZone, "zn");
       zonesData.push(currentZone);
     }
@@ -162,14 +166,16 @@ function initZones() {
 // ── Activer / désactiver un type ──────────────────────────────
 // 🩸 Retaper la pastille ou changer de type ne détruit jamais la zone en cours en silence :
 // ≥ 3 sommets → FERMÉE et historisée ; sinon abandonnée avec toast et entrée d'historique.
-function _labelTypeZone(type) {
+// `zone` (facultatif) : une masse au sol se dit « Sol relevé » ou « Sol abaissé » selon son signe (masseSol.js > titre).
+function _labelTypeZone(type, zone) {
   if (window.LegendCustomization && String(type).startsWith("cust-")) {
     const e = window.LegendCustomization.findCustomEntry(type);
     return e ? e.label : type;
   }
+  if (type === "masse-sol" && window.KtaMasseSol) return window.KtaMasseSol.titre(zone || { type: type });
   return (type === "eau" ? "Eau"
         : type === "remblais" ? "Comblé"
-        : type === "masse-sol" ? "Masse au sol"
+        : type === "masse-sol" ? "Sol relevé / abaissé"
         : type === "effondrement" ? "Effondrement"
         : type === "inaccessible" ? "Inaccessible"
         : type === "pente" ? "Jonction"
@@ -178,7 +184,7 @@ function _labelTypeZone(type) {
 function _resoudreZoneEnCours() {
   if (!currentZone) return;
   const avant = window.HistoryManager ? window.HistoryManager.captureState("zones") : null;
-  const label = _labelTypeZone(currentZone.type);
+  const label = _labelTypeZone(currentZone.type, currentZone);
   const toast = function(k, type) {
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
       window.OOMGuard.showToast(window.I18n.t(k, { type: label }), type);
@@ -317,6 +323,8 @@ function renderZones() {
       }
     } else {
       const polygonOpts = style;
+      // Masse au sol : liseré grené posé AVANT le polygone (le contour tireté reste dessus).
+      window.ktaLisereZone(zone, target, style).forEach(function(c) { zoneLayers.push(c); });
       const polygon = L.polygon(latlngs, polygonOpts).addTo(target);
       zoneLayers.push(polygon);
       // Masse au sol : chevrons de pente de ses rampes, à la couleur du contour.
@@ -343,6 +351,7 @@ function renderZones() {
           pente:        "🪜"
         };
         function _zonePopupTitle(t) {
+          if (t === "masse-sol" && window.KtaMasseSol) return window.KtaMasseSol.titre(_zoneRef);
           if (window.LegendCustomization && typeof window.LegendCustomization.findCustomEntry === "function") {
             if (String(t).startsWith("cust-")) {
               const e = window.LegendCustomization.findCustomEntry(t);
@@ -356,7 +365,7 @@ function renderZones() {
           const LBL = {
             eau:          "💧 Eau",
             remblais:     "⬛ Comblé",
-            "masse-sol":  "Masse au sol",
+            "masse-sol":  "Sol relevé / abaissé",
             effondrement: "🟥 Effondrement",
             inaccessible: "⛔ Inaccessible",
             pente:        "🪜 Zone Jonction"
@@ -526,8 +535,42 @@ window.ktaFormesAjustables.zones = {
   },
   ferme: function() { return true; },
   minimum: function() { return 3; },
-  libelle: function(z) { return _labelTypeZone(z.type); },
+  libelle: function(z) { return _labelTypeZone(z.type, z); },
   rendre: function() { renderZones(); }
+};
+
+// ── Liseré grené d'une masse au sol ──────────────────────────────
+// Bande de grains le long du contour de `zone` sur `layer` (`style.lisere` du canon : points ronds à la couleur du
+// fond, styleResolver.js > CANON.zones["masse-sol"]), jamais interactive → couches ([] pour tout autre type).
+// ⚠️ contrat : à poser AVANT le polygone de la zone (le canvas peint dans l'ordre d'ajout) ; les exports image
+// peignent la même bande par ktaPeindreLisere (exporter.js, utils.js > telechargerPlan).
+window.ktaLisereZone = function(zone, layer, style) {
+  const l = style && style.lisere;
+  if (!l || !l.color || !layer || !zone || !Array.isArray(zone.points) || zone.points.length < 3) return [];
+  const ll = zone.points.map(function(q) { return convertCoord(q.x, q.y); });
+  ll.push(ll[0]);
+  return [L.polyline(ll, { color: l.color, weight: l.weight, opacity: l.opacity, dashArray: l.dashArray,
+    lineCap: "round", lineJoin: "round", interactive: false, className: "kta-masse-lisere" }).addTo(layer)];
+};
+
+// La même bande sur un canvas d'export : `pts` = sommets en px du canvas, `k` = échelle des épaisseurs (1 par
+// défaut). Rien pour un style sans liseré.
+window.ktaPeindreLisere = function(ctx, pts, style, k) {
+  const l = style && style.lisere;
+  if (!l || !l.color || !ctx || !Array.isArray(pts) || pts.length < 3) return;
+  const e = k > 0 ? k : 1;
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach(function(q, i) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+  ctx.closePath();
+  ctx.strokeStyle = l.color;
+  ctx.globalAlpha = l.opacity;
+  ctx.lineWidth = l.weight * e;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.setLineDash(String(l.dashArray).split(" ").map(function(v) { return Number(v) * e; }));
+  ctx.stroke();
+  ctx.restore();
 };
 
 // ── Rampes d'une masse au sol ──────────────────────────────

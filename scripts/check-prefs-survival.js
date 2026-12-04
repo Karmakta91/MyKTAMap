@@ -43,10 +43,11 @@ for (const p of ecrites) {
 // ── Prefs per-plan ───────────────────────────────────────────────────
 // 🩸 Un réglage per-plan a besoin de DEUX pièces, l'oubli de l'une ou l'autre
 // donne le même symptôme muet (« j'applique, je reviens, c'est revenu ») :
-//   1. un ÉCRIVAIN (`setPlanX`) appelé par l'écran ⚙️ Réglages ;
+//   1. un ÉCRIVAIN (`setPlanX`) appelé par l'écran ⚙️ Réglages ou la fenêtre « Réglages du tracker » ;
 //   2. un APPLICATEUR (`appliquerXPerPlan`) appelé par main.js une fois l'id du
 //      plan connu — jamais depuis buildAppConfigFromPlan (prefs du plan PRÉCÉDENT).
-const iface = fs.readFileSync("js/interfaceConfig.js", "utf8");
+// La fenêtre du tracker d'abord : son écrivain du podomètre est le premier `setGlobalPodometre({` lu plus bas.
+const iface = fs.readFileSync("js/trackerReglages.js", "utf8") + "\n" + fs.readFileSync("js/interfaceConfig.js", "utf8");
 const mainJs = fs.readFileSync("js/main.js", "utf8");
 
 const PER_PLAN = [...src.matchAll(/function (appliquer([A-Za-z0-9]+)PerPlan)\s*\(/g)]

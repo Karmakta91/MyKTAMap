@@ -227,7 +227,9 @@
 
     const ageSec = info && info.ageSec ? info.ageSec : null;
     const planTxt = info && info.planId ? info.planId : "(plan inconnu)";
-    const modeTxt = window.matchMedia('(display-mode: standalone)').matches
+    // 🩸 Manifeste en display: fullscreen : iOS répond (display-mode: fullscreen), pas standalone.
+    const modeTxt = (window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true)
       ? t("oom.kill.tech.modePwa")
       : t("oom.kill.tech.modeBrowser");
 

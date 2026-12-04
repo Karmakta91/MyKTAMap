@@ -1,8 +1,8 @@
 {
-  "version": "v2.35.1",
+  "version": "v2.36.0",
   "released": "2026-12-04",
   "notes": [
-    "▶️ Survoler l'itinéraire avant de partir : en vue 3D, à hauteur d'homme ou vu d'en haut en Édition, ou sur la carte, depuis le menu Tracker ; le survol ralentit et annonce les virages, les changements de niveau et les dangers. En vue 3D, l'icône Tracker en haut ouvre tout le menu, « Ma position » t'y ramène sans fermer la vue, rechercher un point ne déplace plus la vue, et ⚙️ enregistre la vue en image.",
-    "🪜 Plans à étages : une masse au sol abaissée peut déboucher sur le niveau du dessous ; on y descend à pied en 3D, on remonte au bord du trou, et un escalier ou un puits posé dedans sert de passage à l'itinéraire. Chaque niveau a aussi son épaisseur de plancher, réglable dans le Générateur et les réglages du plan."
+    "⬛ Sol et relief : le sol relevé et le sol abaissé ont leur propre groupe dans la barre d'édition, entre les points et les tracés. Leur fiche se règle d'un geste (hauteur ou profondeur, « Jusqu'en bas » pour déboucher sur le niveau du dessous) et leur dessin s'allège sur la carte.",
+    "🧭 Tracker : ses réglages ont leur fenêtre, ouverte par la tuile ⚙️ Réglages du menu Tracker (taille de pas, sensibilité, calibrage, navigation). Nouveau comptage des pas, avance le long de la galerie et taille de pas proposée sont à l'essai : active-les et dis-nous ce que ça donne sous terre."
   ]
 }

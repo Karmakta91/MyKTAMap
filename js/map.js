@@ -461,15 +461,15 @@ async function initMapFromConfig() {
   mapContainer.style.width   = "100%";
   mapContainer.style.height  = "100%";
 
+  // 🩸 Ni taille de pas, ni seuil, ni délai ici : ce sont des réglages de l'appareil, déjà posés par
+  // config.js > buildAppConfigFromPlan. Les recopier du plan (ou d'une valeur d'usine) effaçait le réglage de
+  // l'utilisateur à chaque ouverture de plan (scripts/check-podometre-global.js).
   Object.assign(APP_CONFIG, {
     imageHeight:   config.plan.imageHeight,
     imageWidth:    config.plan.imageWidth,
     startX:        config.tracking?.startX       ?? 0,
     startY:        config.tracking?.startY       ?? 0,
-    scale:         config.tracking?.scale        ?? 1,
-    stepLength:    config.tracking?.stepLength   ?? 0.7,
-    stepThreshold: config.tracking?.stepThreshold ?? 13,
-    stepCooldown:  config.tracking?.stepCooldown  ?? 400
+    scale:         config.tracking?.scale        ?? 1
   });
 
   creerIcones(config.icons);

@@ -6,13 +6,14 @@
 // Relevé FICTIF, scène semée en mémoire (rien lu ni écrit dans data/, calques du relevé mis de côté) : une galerie
 // au niveau 0, deux galeries au niveau −1 qui passent dessous, une masse au sol de part négative à cheval sur les
 // deux, avec une pente posée. Puis :
-// A. Donnée et carte : sans la case, rien ne change (ni débouché, ni marque, motif du sol abaissé) ; la case de la
-//    fiche pose `debouche` (⏪ l'annule), cachée pour une part positive ; motif en losanges distinct, flèche ↓ et
-//    étiquette du niveau atteint ; niveau de la zone masqué, celui du dessous affiché : contour pointillé seul.
-//    Cran négatif choisi SANS « Appliquer », puis case cochée : part et débouché écrits en un geste, fiche ouverte ;
-//    part illisible : refus dit dans la fiche, rien d'écrit. Rien de relevé au niveau du dessous sous le contour :
-//    avertissement « puits borgne » dans la fiche. Aucun niveau dessous, zone sur plusieurs niveaux : la case n'a
-//    aucun effet (ni fiche, ni carte, ni 3D). Bouton ± de la saisie « Autre » : inverse le signe, part appliquée.
+// A. Donnée et carte : sans le champ, rien ne change (ni débouché, ni marque, motif du sol abaissé) ; le cran
+//    « Jusqu'en bas » de la fiche pose `debouche` (⏪ l'annule), absent pour un sol relevé ; motif en losanges
+//    distinct, flèche ↓ et étiquette du niveau atteint ; niveau de la zone masqué, celui du dessous affiché : contour
+//    pointillé seul. Les gestes de la fiche : Abaissé, cran ¾, « Jusqu'en bas » — chacun appliqué au toucher, une
+//    entrée ⏪, fiche ouverte ; un cran touché sur un débouché le referme dans la même entrée ; part illisible :
+//    refus dit dans la fiche, rien d'écrit. Rien de relevé au niveau du dessous sous le contour : avertissement
+//    « puits borgne » dans la fiche. Aucun niveau dessous, zone sur plusieurs niveaux : le champ n'a aucun effet
+//    (ni fiche, ni carte, ni 3D). Bouton ± de la saisie « Autre » : inverse le signe, Entrée applique.
 // B. Raccord et itinéraire : sans tracé jonction, aucun chemin entre les deux niveaux ; « Proposer un raccord » montre
 //    un aperçu, rien n'est écrit avant validation ; validé, l'itinéraire passe ; la fiche le dit.
 // C. Vérifier le plan : C13 (débouché sans raccord, ou puits borgne) avant, plus après ; C14 (niveaux entremêlés)
@@ -35,7 +36,7 @@
 // E. Plancher : sans sols, la profondeur est la hauteur du niveau du dessous plus le plancher (2 m par défaut, la
 //    valeur d'avant) ; le plancher réglé change la roche traversée.
 // F. Niveaux entremêlés : aucune roche entre les deux, le débouché reste praticable.
-// G. Plan sans la case : sol abaissé borné au-dessus du plafond du niveau du dessous, comme avant.
+// G. Plan sans débouché : sol abaissé borné au-dessus du plafond du niveau du dessous, comme avant.
 // KTA_CAPTURES=<dossier hors dépôt> : captures de la carte, de la fiche et de la vue 3D.
 // Usage : node scripts/smoke/checkup-debouche.js (SMOKE_PORT pour une autre copie de travail)
 // Garde-fou logique associé : scripts/check-masse-sol.js · doc : docs/architecture/tracking.md § Vue 3D,
@@ -270,46 +271,34 @@ function poserAides(page) {
     });
     verifier(a0.debouche === null && a0.opts.debouche === false && a0.motif && a0.couches.etiquettes.length === 0 &&
       Object.keys(a0.couches).length === 1 && proche(a0.fond, -2.5),
-      "sans la case : pas de débouché, aucune marque, motif du sol abaissé, fond à −½ de la hauteur (2,5 m)", a0);
+      "sans le champ : pas de débouché, aucune marque, motif du sol abaissé, fond à −½ de la hauteur (2,5 m)", a0);
     await capture(page, "a1-carte-sans-case");
 
     verifier(await ouvrirFiche(page, "zn_db"), "fiche du sol abaissé ouverte");
     await page.waitForTimeout(400);
     const a1 = await page.evaluate(function () {
-      const bloc = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche");
-      const cb = bloc && bloc.querySelector(".kta-note-popup-debouche-cb");
-      return { bloc: !!bloc, cache: !!bloc && bloc.hidden, coche: !!cb && cb.checked,
-        texte: bloc ? bloc.textContent.trim() : "" };
-    });
-    verifier(a1.bloc && !a1.cache && !a1.coche && a1.texte === "Débouche en dessous",
-      "fiche : case « Débouche en dessous », décochée, sans autre texte", a1);
-    // Part positive cochée (sans appliquer) : la case se cache ; revenue en négatif, elle revient.
-    const a2 = await page.evaluate(function () {
       const racine = document.querySelector(".leaflet-popup-content");
-      const bloc = racine.querySelector(".kta-note-popup-debouche");
-      const cran = function (v) {
-        const r = racine.querySelector('.kta-note-popup-comble-crans input[value="' + v + '"]');
-        r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true }));
-        return bloc.hidden;
-      };
-      return { positif: cran("0.5"), negatif: cran("-0.5") };
+      const cran = racine.querySelector('.kta-note-popup-comble-crans input[value="debouche"]');
+      return { cran: !!cran, coche: !!cran && cran.checked, bloc: !!racine.querySelector(".kta-note-popup-debouche"),
+        caseAvant: !!racine.querySelector(".kta-note-popup-debouche-cb"),
+        libelle: cran ? cran.parentNode.textContent.trim() : "" };
     });
-    verifier(a2.positif === true && a2.negatif === false, "fiche : case cachée pour une part positive, montrée en négatif", a2);
+    verifier(a1.cran && !a1.coche && !a1.bloc && !a1.caseAvant && /^Jusqu'en bas/.test(a1.libelle) && /-1/.test(a1.libelle),
+      "fiche : cran « Jusqu'en bas » (niveau −1) proposé, non coché ; pas de case, aucun état de débouché", a1);
     await capture(page, "a2-fiche-case");
     await page.evaluate(function () {
-      const cb = document.querySelector(".leaflet-popup-content .kta-note-popup-debouche-cb");
-      cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector('.leaflet-popup-content .kta-note-popup-comble-crans input[value="debouche"]').click();
     });
     await page.waitForTimeout(600);
     // La fiche reste ouverte (rouverte sur la nouvelle couche) : « Proposer le raccord » suit sans la rechercher.
     const a2b = await page.evaluate(function () {
       const racine = document.querySelector(".leaflet-popup-content");
-      const cb = racine && racine.querySelector(".kta-note-popup-debouche-cb");
+      const cb = racine && racine.querySelector('.kta-note-popup-comble-crans input[value="debouche"]');
       return { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'), coche: !!cb && cb.checked,
         proposer: !!racine && !!racine.querySelector(".kta-note-popup-debouche-proposer") };
     });
     verifier(a2b.ouverte && a2b.coche && a2b.proposer,
-      "case cochée : la fiche reste ouverte, case cochée, « Proposer le raccord » à portée", a2b);
+      "« Jusqu'en bas » touché : la fiche reste ouverte, cran coché, « Proposer le raccord » à portée", a2b);
     const a3 = await page.evaluate(async function () {
       const D = window.__db, M = window.KtaMasseSol, z = D.zone();
       let motif = null;
@@ -337,12 +326,12 @@ function poserAides(page) {
     });
     verifier(a3.champ === true && a3.maj && a3.debouche && a3.debouche.niveau === 0 && a3.debouche.dessous === -1 &&
       proche(a3.debouche.profondeur, 5) && proche(a3.fond, -5),
-      "case cochée : `debouche: true`, niveau 0 → −1, profondeur 5 m (dénivelé des sols), fond de la masse à −5 m", a3);
+      "« Jusqu'en bas » : `debouche: true`, niveau 0 → −1, profondeur 5 m (dénivelé des sols), fond de la masse à −5 m", a3);
     verifier(a3.motif && a3.couches["kta-debouche-fleche"] === 2 && a3.couches.etiquettes.join() === "-1" &&
       a3.plat > a3.platSans,
       "carte : motif distinct (losanges), flèche ↓, étiquette du niveau atteint ; aplat des exports plus dense", a3);
     verifier(a3.annule && a3.refait && a3.positif && a3.retour,
-      "⏪ retire la case, ⏩ la remet ; une part positive retire le champ (⏪ le rend)", a3);
+      "⏪ retire le débouché, ⏩ le remet ; une part positive retire le champ (⏪ le rend)", a3);
     await page.evaluate(function () { window.__db.cadrer(); });
     await page.waitForTimeout(500);
     await capture(page, "a3-carte-debouche");
@@ -416,7 +405,7 @@ function poserAides(page) {
       a5.dessous.surBord < a5.niveau.surBord * 0.6,
       "export image, niveau du dessous seul : contour pointillé de l'ouverture, ni fond ni flèche", a5);
 
-    // ── A bis. Le geste de la fiche : cran négatif choisi SANS « Appliquer », puis la case ──
+    // ── A bis. Les gestes de la fiche : Abaissé, cran ¾, « Jusqu'en bas », chacun appliqué au toucher ──
     await page.evaluate(async function () {
       const D = window.__db;
       D.semer({ comble: 0.5 });
@@ -426,40 +415,61 @@ function poserAides(page) {
     verifier(await ouvrirFiche(page, "zn_db"), "fiche d'une masse au sol de part positive ouverte");
     await page.waitForTimeout(400);
     const POP = ".leaflet-popup-content ";
-    const g0 = await page.evaluate(function () {
-      return document.querySelector(".leaflet-popup-content .kta-note-popup-debouche").hidden;
-    });
-    await page.locator(POP + '.kta-note-popup-comble-crans input[value="-0.75"]').check();
-    const g1 = await page.evaluate(function () {
-      const z = window.__db.zone();
-      return { montre: !document.querySelector(".leaflet-popup-content .kta-note-popup-debouche").hidden,
-        part: z.comble, debouche: z.debouche };
-    });
-    await page.locator(POP + ".kta-note-popup-debouche-cb").click();
-    await page.waitForTimeout(700);
-    const g2 = await page.evaluate(async function () {
-      const D = window.__db, M = window.KtaMasseSol, z = D.zone();
-      const racine = document.querySelector(".leaflet-popup-content");
-      const cb = racine && racine.querySelector(".kta-note-popup-debouche-cb");
-      const cran = racine && racine.querySelector('.kta-note-popup-comble-crans input[value="-0.75"]');
-      const r = { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'), coche: !!cb && cb.checked,
-        cran: !!cran && cran.checked, proposer: !!racine && !!racine.querySelector(".kta-note-popup-debouche-proposer"),
-        part: z.comble, champ: z.debouche, debouche: M.debouche(z) };
+    const toucher = async function (nom, valeur) {
+      await page.locator(POP + '.kta-sol input[name="' + nom + '"][value="' + valeur + '"] + span').click();
+      await page.waitForTimeout(600);
+    };
+    const lireFiche = function () {
+      return page.evaluate(function () {
+        const racine = document.querySelector(".leaflet-popup-content"), z = window.__db.zone();
+        const crans = racine ? Array.from(racine.querySelectorAll('.kta-note-popup-comble-crans input')) : [];
+        const coche = crans.find(function (r) { return r.checked; });
+        const st = racine && racine.querySelector(".kta-note-popup-status");
+        return { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'),
+          jusquEnBas: crans.some(function (r) { return r.value === "debouche"; }), coche: coche ? coche.value : null,
+          proposer: !!racine && !!racine.querySelector(".kta-note-popup-debouche-proposer"),
+          statut: st && st.style.display !== "none" ? st.textContent : "",
+          part: z.comble, champ: z.debouche };
+      });
+    };
+    const g0 = await lireFiche();
+    verifier(g0.ouverte && !g0.jusquEnBas && g0.part === 0.5, "sol relevé : pas de cran « Jusqu'en bas »", g0);
+    await toucher("kta-sens", "abaisse");
+    const g1 = await lireFiche();
+    verifier(g1.ouverte && g1.part === -0.5 && g1.champ === undefined && g1.jusquEnBas && g1.coche === "-0.5",
+      "Abaissé touché : −½ écrit, fiche ouverte, « Jusqu'en bas » proposé, rien ne débouche encore", g1);
+    await toucher("kta-comble", "-0.75");
+    await toucher("kta-comble", "debouche");
+    const g2 = await lireFiche();
+    const g2h = await page.evaluate(async function () {
+      const D = window.__db, M = window.KtaMasseSol, r = { debouche: M.debouche(D.zone()) };
       window.HistoryManager.undo();
       await D.pause(300);
-      r.annule = D.zone().comble === 0.5 && D.zone().debouche === undefined;
+      r.annule = D.zone().comble === -0.75 && D.zone().debouche === undefined;
       window.HistoryManager.redo();
       await D.pause(300);
       r.refait = D.zone().comble === -0.75 && D.zone().debouche === true;
       return r;
     });
-    verifier(g0 === true && g1.montre && g1.part === 0.5 && g1.debouche === undefined,
-      "cran −¾ choisi sans « Appliquer » : la case paraît, rien n'est encore écrit", [g0, g1]);
-    verifier(g2.ouverte && g2.coche && g2.cran && g2.proposer && g2.part === -0.75 && g2.champ === true &&
-      g2.debouche && g2.debouche.dessous === -1,
-      "case cochée sans avoir appliqué : part −¾ et débouché écrits, fiche ouverte, case cochée, « Proposer un " +
-      "raccord » à portée", g2);
-    verifier(g2.annule && g2.refait, "un seul ⏪ rend la part d'avant et retire le débouché ; ⏩ remet les deux", g2);
+    verifier(g2.ouverte && g2.coche === "debouche" && g2.proposer && g2.part === -0.75 && g2.champ === true &&
+      g2h.debouche && g2h.debouche.dessous === -1,
+      "cran ¾ puis « Jusqu'en bas » : part −¾ gardée et débouché écrit, fiche ouverte, cran coché, « Proposer un " +
+      "raccord » à portée", [g2, g2h]);
+    verifier(g2h.annule && g2h.refait, "un ⏪ retire le débouché seul (la part reste) ; ⏩ le remet", g2h);
+    // Un cran touché sur un débouché : il se referme et la part est écrite, dans la même entrée ⏪.
+    verifier(await ouvrirFiche(page, "zn_db"), "fiche du débouché rouverte");
+    await page.waitForTimeout(400);
+    await toucher("kta-comble", "-0.25");
+    const g2c = await lireFiche();
+    const g2u = await page.evaluate(async function () {
+      const D = window.__db;
+      window.HistoryManager.undo();
+      await D.pause(300);
+      return { part: D.zone().comble, champ: D.zone().debouche };
+    });
+    verifier(g2c.ouverte && g2c.part === -0.25 && g2c.champ === undefined && g2c.coche === "-0.25" &&
+      g2u.part === -0.75 && g2u.champ === true,
+      "cran ¼ touché sur un débouché : ne débouche plus et −¼, en une entrée (⏪ rend le débouché à −¾)", [g2c, g2u]);
     // Part illisible : refus dit dans la fiche, qui reste ouverte ; rien d'écrit.
     await page.evaluate(async function () {
       const D = window.__db;
@@ -469,22 +479,14 @@ function poserAides(page) {
     });
     verifier(await ouvrirFiche(page, "zn_db"), "fiche du sol abaissé rouverte");
     await page.waitForTimeout(400);
-    await page.locator(POP + '.kta-note-popup-comble-crans input[value="autre"]').check();
+    await toucher("kta-comble", "autre");
     await page.locator(POP + ".kta-note-popup-comble-autre").fill("-3");
-    await page.locator(POP + ".kta-note-popup-debouche-cb").click();
+    await page.locator(POP + ".kta-sol-autre-valider").click();
     await page.waitForTimeout(500);
-    const g3 = await page.evaluate(function () {
-      const racine = document.querySelector(".leaflet-popup-content"), z = window.__db.zone();
-      const cb = racine && racine.querySelector(".kta-note-popup-debouche-cb");
-      const st = racine && racine.querySelector(".kta-note-popup-status");
-      const r = { ouverte: !!racine && !!racine.querySelector('[data-kta-uid="zn_db"]'), coche: !!cb && cb.checked,
-        statut: st && st.style.display !== "none" ? st.textContent : "", part: z.comble, champ: z.debouche,
-        histoire: window.HistoryManager.canUndo ? window.HistoryManager.canUndo() : null };
-      window.map.closePopup();
-      return r;
-    });
-    verifier(g3.ouverte && !g3.coche && g3.statut.length > 10 && g3.part === -0.5 && g3.champ === undefined,
-      "part illisible (−3) puis case : refus dit dans la fiche, qui reste ouverte, case remise, rien d'écrit", g3);
+    const g3 = await lireFiche();
+    await page.evaluate(function () { window.map.closePopup(); });
+    verifier(g3.ouverte && g3.statut.length > 10 && g3.part === -0.5 && g3.champ === undefined,
+      "part illisible (−3) puis ✓ : refus dit dans la fiche, qui reste ouverte, rien d'écrit", g3);
 
     // Bouton ± collé à la saisie « Autre » (clavier décimal d'un téléphone : pas de « − »).
     await page.evaluate(async function () {
@@ -495,17 +497,14 @@ function poserAides(page) {
     });
     verifier(await ouvrirFiche(page, "zn_db"), "fiche de la masse au sol ouverte (bouton ±)");
     await page.waitForTimeout(400);
+    await toucher("kta-comble", "autre");
     await page.locator(POP + ".kta-note-popup-comble-autre").fill("0,6");
     const s0 = await page.evaluate(function () {
       const racine = document.querySelector(".leaflet-popup-content");
       const b = racine.querySelector(".kta-note-popup-comble-signe"), i = racine.querySelector(".kta-note-popup-comble-autre");
-      const lire = function () {
-        return { v: i.value, autre: racine.querySelector('.kta-note-popup-comble-crans input[value="autre"]').checked,
-          metres: racine.querySelector(".kta-note-popup-comble-metres").textContent,
-          case: !racine.querySelector(".kta-note-popup-debouche").hidden, main: document.activeElement === i };
-      };
+      const lire = function () { return { v: i.value, main: document.activeElement === i }; };
       const r = { bouton: !!b, texte: b && b.textContent, titre: b && b.title, nom: b && b.getAttribute("aria-label"),
-        clavier: i.getAttribute("inputmode"), avant: lire() };
+        clavier: i.getAttribute("inputmode"), avant: lire(), part: window.__db.zone().comble };
       b.click(); r.moins = lire();
       b.click(); r.plus = lire();
       i.value = ""; b.click(); r.vide = lire();
@@ -514,19 +513,17 @@ function poserAides(page) {
     });
     verifier(s0.bouton && s0.texte === "±" && s0.titre.length > 5 && s0.nom === s0.titre && s0.clavier === "decimal",
       "saisie « Autre » : bouton ± collé au champ (titre et nom accessibles), clavier décimal gardé", s0);
-    verifier(s0.moins.v === "−0,6" && s0.moins.autre && s0.moins.case && /plus bas/.test(s0.moins.metres) &&
-      s0.moins.main && s0.plus.v === "0,6" && !s0.plus.case && s0.plus.metres !== s0.moins.metres &&
-      s0.vide.v === "−" && s0.fin.v === "−0,6",
-      "± : 0,6 → −0,6 (« Autre » coché, mètres du sol abaissé, case du débouché montrée, champ gardé), puis 0,6 ; " +
-      "champ vide : « − » prêt à saisir", s0);
-    await page.locator(POP + ".kta-note-popup-comble-appliquer").click();
+    verifier(s0.moins.v === "−0,6" && s0.moins.main && s0.plus.v === "0,6" && s0.vide.v === "−" && s0.fin.v === "−0,6" &&
+      s0.part === 0.5,
+      "± : 0,6 → −0,6 (champ gardé), puis 0,6 ; champ vide : « − » prêt à saisir ; rien d'écrit avant de valider", s0);
+    await page.locator(POP + ".kta-note-popup-comble-autre").press("Enter");
     await page.waitForTimeout(600);
     const s1 = await page.evaluate(function () {
       const r = { part: window.__db.zone().comble };
       window.map.closePopup();
       return r;
     });
-    verifier(s1.part === -0.6, "± puis « Appliquer la part comblée » : part −0,6 écrite", s1);
+    verifier(s1.part === -0.6, "± puis Entrée : part −0,6 écrite", s1);
 
     // ── A ter. Y a-t-il un dessous ici ? (masseSol.js > releveDessous : fiche, Vérifier le plan, vue 3D) ──
     const h0 = await page.evaluate(async function () {
@@ -568,14 +565,14 @@ function poserAides(page) {
         return { t: e.textContent, alerte: e.classList.contains("kta-note-popup-debouche-alerte"),
           borgne: e.getAttribute("data-kta-borgne") === "1" };
       });
-      const cb = racine.querySelector(".kta-note-popup-debouche-cb");
+      const cb = racine.querySelector('.kta-note-popup-comble-crans input[value="debouche"]');
       const metres = racine.querySelector(".kta-note-popup-comble-metres");
       const r = { etats: etats, coche: !!cb && cb.checked, metres: metres ? metres.textContent : "" };
       return r;
     });
     verifier(h1.coche && h1.etats.length >= 1 && h1.etats[0].borgne && h1.etats[0].alerte && /-1/.test(h1.etats[0].t) &&
       /borgne/.test(h1.etats[0].t) && !/rejoint/i.test(h1.metres),
-      "fiche : case toujours proposée et cochée, avertissement « rien de relevé au niveau −1… puits borgne »", h1);
+      "fiche : « Jusqu'en bas » toujours proposé et coché, avertissement « rien de relevé au niveau −1… puits borgne »", h1);
     await capture(page, "a5-fiche-puits-borgne");
     await page.evaluate(function () { window.map.closePopup(); });
     for (const rendu of ["structures", "mixte"]) {
@@ -626,7 +623,7 @@ function poserAides(page) {
           const c = window.ktaHtmlFiche(l);
           if (typeof c === "string" && c.indexOf('data-kta-uid="zn_db"') >= 0) html = c;
         });
-        r.caseFiche = /kta-note-popup-debouche/.test(html);
+        r.caseFiche = /kta-note-popup-debouche|value="debouche"/.test(html);
         await D.ouvrir3d("structures", x, z, 90, niveau);
         const e = K.etat();
         r.niveau = e.niveau; r.debouches = e.debouches.masses.length; r.dessines = e.debouches.dessines;
@@ -1451,7 +1448,7 @@ function poserAides(page) {
       "réglages du plan : sans le sol du dessous, le plancher se saisit ; 3,5 m validé : retenu sur l'appareil, " +
       "dénivelé 2 + 3,5 m", e0);
 
-    // ── E. Plancher réglé, F. Niveaux entremêlés, G. Sans la case ──
+    // ── E. Plancher réglé, F. Niveaux entremêlés, G. Sans débouché ──
     const e1 = await page.evaluate(async function () {
       const D = window.__db, K = window.KtaVue3D, o = {};
       const mesure = async function () {
@@ -1478,7 +1475,7 @@ function poserAides(page) {
       o.descente = await D.marcher(0.25, 110);
       o.fond = D.lire();
       if (K.etat().ouvert !== false) await K.fermer();
-      // Sans la case : −¾ de 5 m = −3,75 m, borné au plafond du −1 (−5 + 2) + 0,3 m, comme avant.
+      // Sans débouché : −¾ de 5 m = −3,75 m, borné au plafond du −1 (−5 + 2) + 0,3 m, comme avant.
       window.setPlanProfondeurs(null, { "0": -26, "-1": -31 });
       D.semer({ comble: -0.75 });
       await D.ouvrir3d("mixte", -12, 0, 90);
@@ -1505,7 +1502,7 @@ function poserAides(page) {
       "niveaux entremêlés : descente à pied jusqu'au sol du −1, sans saut", [e1.fond, e1.descente]);
     verifier(proche(e1.sans.fonds[0], -2.7) && e1.sans.bornes[0] === true && e1.sans.debouches === 0 &&
       e1.sans.dessines === 0 && e1.sans.c13 === 0 && e1.sans.c14 === 0 && e1.sansFond.n === 0 && e1.sansFond.fr === 0,
-      "sans la case : sol abaissé borné au-dessus du plafond du −1 (−2,7 m), on reste au niveau 0, aucun constat",
+      "sans débouché : sol abaissé borné au-dessus du plafond du −1 (−2,7 m), on reste au niveau 0, aucun constat",
       [e1.sans, e1.sansFond]);
 
     // Fenêtre « Vérifier le plan » : les deux contrôles s'y lisent, la ligne des niveaux entremêlés (sans objet) se
@@ -1561,6 +1558,6 @@ function poserAides(page) {
     console.log("❌ CHECKUP ROUGE — " + problemes.length + " problème(s)");
     process.exit(1);
   }
-  console.log("🎉 CHECKUP VERT — sol abaissé qui débouche : case, carte, raccord, itinéraire, Vérifier le plan, vue 3D.");
+  console.log("🎉 CHECKUP VERT — sol abaissé qui débouche : fiche, carte, raccord, itinéraire, Vérifier le plan, vue 3D.");
   process.exit(0);
 })();

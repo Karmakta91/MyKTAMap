@@ -74,6 +74,28 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
     const c2 = b.win.buildAppConfigFromPlan(piege);
     t("🩸 le réglage global PRIME sur l'usine à chaque reconstruction de config (tous les plans)", c2.stepLength === 0.9 && c2.stepThreshold === 16 && c2.stepCooldown === USINE.stepCooldown);
     t("null = retour à l'usine et clé retirée", b.win.setGlobalPodometre({ stepLength: null }) === true && !("stepLength" in JSON.parse(b.mem.app_user_prefs)));
+    // Options du comptage des pas : globales, éteintes à l'usine, jamais lues dans un plan.
+    const O = b.win.KTA_PODO_OPTIONS || {};
+    t("options du comptage des pas : déclarées avec leur valeur d'usine, le nouveau comptage éteint", O.podoNouveau === false && O.podoLongGalerie === false && O.podoCadence === false);
+    t("« Proposer d'ajuster ma longueur de pas » : allumé à l'usine (il ne fait que proposer)", O.podoApprendre === true &&
+      b.win.buildAppConfigFromPlan({ plan: {}, tracking: {} }).podoApprendre === true);
+    t("cadence de référence : 1,8 à l'usine, bornée, jamais lue dans un plan, null = usine",
+      b.win.buildAppConfigFromPlan({ plan: {}, tracking: { podoCadenceRef: 3 } }).podoCadenceRef === 1.8 &&
+      b.win.setGlobalPodoCadenceRef(9) === false && b.win.setGlobalPodoCadenceRef(1.42) === true &&
+      b.win.buildAppConfigFromPlan({ plan: {}, tracking: {} }).podoCadenceRef === 1.42 &&
+      b.win.setGlobalPodoCadenceRef(null) === true && !("podoCadenceRef" in JSON.parse(b.mem.app_user_prefs)));
+    const piegeOpt = { plan: {}, tracking: { podoNouveau: true, podoLongGalerie: true, podoCadence: true, podoApprendre: false } };
+    const c3 = b.win.buildAppConfigFromPlan(piegeOpt);
+    t("🩸 un plan-config ne peut allumer aucune option du comptage des pas",
+      Object.keys(O).every(function (k) { return c3[k] === O[k]; }));
+    t("setGlobalPodoOption : refuse une clé inconnue ou une valeur non booléenne",
+      b.win.setGlobalPodoOption("stepLength", true) === false && b.win.setGlobalPodoOption("podoNouveau", 1) === false);
+    t("setGlobalPodoOption : écrit dans app_user_prefs, relu à chaque reconstruction de config",
+      b.win.setGlobalPodoOption("podoNouveau", true) === true && JSON.parse(b.mem.app_user_prefs).podoNouveau === true &&
+      b.win.buildAppConfigFromPlan(piegeOpt).podoNouveau === true);
+    t("setGlobalPodoOption(null) : retour à l'usine, clé retirée",
+      b.win.setGlobalPodoOption("podoNouveau", null) === true && !("podoNouveau" in JSON.parse(b.mem.app_user_prefs)) &&
+      b.win.buildAppConfigFromPlan(piegeOpt).podoNouveau === false);
     t("setPlanTracking ne pose PLUS de podomètre par plan (startX/Y restent par plan)",
       b.win.setPlanTracking("p1", { stepLength: 0.8 }) === false && b.win.setPlanTracking("p1", { startX: 5, startY: 6 }) === true &&
       !("stepLength" in JSON.parse(b.mem["myktamap_plan_prefs_p1"])));
@@ -98,19 +120,35 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
 {
   const sansCommentaires = function (s) { return s.split("\n").filter(function (l) { return !/^\s*\/\//.test(l); }).join("\n"); };
   const GEN = sansCommentaires(lire("js/createConf.js")), UI = lire("js/interfaceConfig.js");
+  const TRK = lire("js/trackerReglages.js");
   t("🩸 le Générateur n'a plus de champ taille de pas / seuil / cooldown", !/pl_stepLength|pl_stepThreshold|pl_stepCooldown/.test(GEN));
   t("🩸 le Générateur n'écrit plus ces clés dans le plan-config", !/stepLength\s*:|stepThreshold\s*:|stepCooldown\s*:/.test(GEN));
   for (const F of ["js/sigImport.js", "js/kmzImport.js", "js/gpxImport.js"]) {
     const W = sansCommentaires(lire(F));
     t(F + " n'écrit plus le podomètre dans le plan-config", !/KTA_TRACKING_USINE|stepLength\s*:|stepThreshold\s*:|stepCooldown\s*:/.test(W));
   }
-  t("⚙️ Réglages écrit le podomètre en GLOBAL (setGlobalPodometre), plus par plan", /window\.setGlobalPodometre\(\{\s*stepLength/.test(UI) && !/setPlanTracking\(null, \{\s*stepLength/.test(UI));
-  t("⚙️ Réglages : Réinitialiser revient à l'USINE de l'app, pas aux valeurs du plan", /KTA_TRACKING_USINE/.test(UI) && /setGlobalPodometre\(\{ stepLength: null/.test(UI));
+  t("la fenêtre « Réglages du tracker » écrit le podomètre en GLOBAL (setGlobalPodometre), plus par plan",
+    /window\.setGlobalPodometre\(\{\s*stepLength/.test(TRK) && !/setPlanTracking\(/.test(TRK) &&
+    !/setPlanTracking\(null, \{\s*stepLength/.test(UI));
+  // Le retour à l'usine du podomètre est le bouton « Valeurs par défaut » de la fenêtre du tracker, plus celui du plan.
+  t("Réglages du tracker : « Valeurs par défaut » revient à l'USINE de l'app (confirmation), ⚙️ Réglages n'y touche plus",
+    /function valeursParDefaut\(\)[\s\S]{0,300}setGlobalPodometre\(\{ stepLength: null, stepThreshold: null, stepCooldown: null \}\)/.test(TRK) &&
+    /function _demanderDefaut\(\)[\s\S]{0,400}window\.ktaConfirm\(/.test(TRK) &&
+    !/setGlobalPodometre|setGlobalPodoOption|appris\.raz/.test(UI));
   // Le badge de portée ne doit pas dire « ce plan » au-dessus d'une section globale
-  t("⚙️ Réglages : la section « Détection des pas » porte le badge 🌍 tous les plans, et son groupe est « selon la ligne »",
-    /config\.steps\.titre[\s\S]{0,200}kta-cfg-scope-global[\s\S]{0,80}config\.scope\.badgeGlobal/.test(UI) &&
-    /_cfgGroupeDebut\("config\.group\.navTracker", "mixte"\)/.test(UI));
+  // Les pas ont quitté ⚙️ Réglages : son groupe ne garde que le départ, propre au plan.
+  t("Réglages du tracker : Pas, Calibrer et À l'essai portent le badge 🌍 tous les plans, Navigation « ce plan »",
+    ["pas", "calibrer", "essai"].every(function (c) { return new RegExp('cle: "' + c + '",[^}]*portee: "global"').test(TRK); }) &&
+    /cle: "navigation",[^}]*portee: "plan"/.test(TRK) &&
+    /kta-cfg-scope-global[\s\S]{0,80}config\.scope\.badgeGlobal/.test(TRK) &&
+    /_cfgGroupeDebut\("config\.group\.navTracker", "plan"\)/.test(UI) && !/id="cfg_step|cfg_podo/.test(UI));
   t("le chargeur ne lit plus tracking.stepLength / stepThreshold / stepCooldown", !/tracking\.step(Length|Threshold|Cooldown)\s*\?\?|_reglagePodometre\(/.test(CFG));
+  // 🩸 Si la carte recopie ces trois clés du plan (ou d'un littéral) sur APP_CONFIG après config.js, le réglage
+  // global est perdu à chaque ouverture de plan, et le seuil d'un vieux plan-config revient.
+  for (const F of ["js/map.js", "js/main.js"]) {
+    t("🩸 " + F + " ne réécrit pas le podomètre après le chargeur (ni depuis le plan, ni en dur)",
+      !/tracking\??\.step(Length|Threshold|Cooldown)|step(Length|Threshold|Cooldown)\s*:/.test(sansCommentaires(lire(F))));
+  }
   for (const l of ["fr", "en", "es"]) {
     const d = JSON.parse(lire("lang/" + l + ".json"));
     t("🌍 " + l + " : gen.tracking.taillePas/seuil/cooldown retirés, badge de portée présent",

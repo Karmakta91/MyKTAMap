@@ -34,6 +34,25 @@
 
 ## Maintenant
 
+- **Vue 3D : toucher la consigne du guidage n'ouvre pas la feuille de route** — signalé par KARMA le 04/12/2026 (v2.36.0) :
+  en 2D, toucher le bandeau du guidage ouvre la feuille de route (`itiGuidage.js > ouvrirFeuilleDeRoute`) ; dans
+  la 3D, la consigne affichée en haut ne réagit pas. Même geste attendu, la fenêtre devant la vue.
+  `qui: Claude · action: reproduire puis petit lot Fable · fini: toucher la consigne en 3D ouvre la feuille de route
+  devant la vue, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S · id: vue3d-guidage-feuille-route`
+
+- **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 : sur la pente
+  d'un sol relevé, le ruban part tout droit en l'air alors que les chevrons suivent le sol. `_rubanSol` devrait lire
+  `_solMasse` comme eux : soupçon, condition `actif` / `_masseSurSegment`, ou sol relevé créé sans `comble`.
+  `qui: Claude · action: reproduire sur le relevé fictif (sol relevé avec pente, créé par l outil Sol et relief) puis lot Fable
+  · fini: ruban collé au sol sur toute pente, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S
+  · id: vue3d-ruban-pente-douce`
+
+- **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
+  (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
+  04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
+  `qui: Claude · action: topo (étapes, déclencheur, relance) puis QCM et lot · fini: parcours au premier démarrage
+  et relançable, checkup vert · depuis: 04/12/2026 · taille: M · id: tracker-onboarding`
+
 - **Test appareil : photos et export** — réimport d'une session ZIP ; refus au-delà de 5 photos ; analyse d'un gros
   plan depuis l'accueil (Safari ≥ 16.4) ; export image d'un plan tuilé hors-ligne.
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
@@ -48,19 +67,18 @@
 
 ## Ensuite
 
-- **Sol et relief : la masse au sol devient un outil à part** — entrée « Sol et relief » sous les POI et au-dessus
-  des zones (Sol relevé / Sol abaissé, même objet masse-sol, aucune migration), fiche en étapes, dessin 2D allégé
-  (voile, grains clairsemés, liseré). Maquette et décisions du 03/12/2026 ; QCM des détails avant le lot.
-  `qui: Claude · action: QCM des détails (libellés, crans en mètres, C1 réglable) puis lot
-  · fini: menu, fiche et 2D livrés, checkups masse-sol et debouche verts, après le merge v2.35.1
-  · depuis: 03/12/2026 · taille: L · id: sol-relief-outil`
+- **Vue 3D : dalle sous le sol des niveaux entremêlés (lot E du multi-niveau)** — deux niveaux plus proches que la
+  hauteur d'une galerie : le sol du niveau du dessus, au-dessus du vide de l'autre, est une surface sans épaisseur
+  qui flotte vue d'en bas. Lui donner une dalle (épaisseur à trancher : fixe, ou l'épaisseur de plancher du niveau).
+  `qui: Claude · action: QCM (épaisseur, où la dessiner, effet sur le pas) puis lot · fini: plus de sol sans épaisseur
+  entre niveaux entremêlés, checkup vue 3D vert · depuis: 04/12/2026 · taille: M · id: vue3d-dalle-entremeles`
 
-- **Tracker : précision de la détection de pas** — seuil fixe sur une norme qui contient la gravité (tout ou rien
-  selon l'allure et le portage, faux pas à l'arrêt) et pas raccourci du cosinus cap / galerie en navigation
-  intelligente. Pistes classées, protocole de mesure, mode qui apprend : `docs/ETUDE_PRECISION_TRACKER.md`.
-  `qui: KARMA · action: relevé de référence T1 et T2 de l étude puis choix du premier lot
-  · fini: ordre des lots tranché, questions de l étude répondues · depuis: 03/12/2026 · taille: M
-  · id: tracker-precision-pas`
+- **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
+  la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
+  enregistreur. Reste à mesurer sur le terrain, puis ancien comptage et recalage au carrefour : `docs/ETUDE_PRECISION_TRACKER.md`.
+  `qui: KARMA · action: séance terrain T1 à T5 de docs/ETUDE_PRECISION_TRACKER_SEANCE.md, réglages à l essai éteints puis allumés
+  · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
+  · lot: tracker-v2 · id: tracker-precision-pas`
 
 - **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
   intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
@@ -69,7 +87,11 @@
   · id: detection-contour-milieu-trait`
 
 - **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
-  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie`
+  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
+  · après: tracker-precision-pas`
+
+## Plus tard
+
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
@@ -86,7 +108,17 @@
   mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
   `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
 
-## Plus tard
+- **POI de passage raccordés sans tracé, hors d'un débouché** — dans un débouché, un escalier ou un puits posé dans
+  le contour est raccordé d'office aux deux niveaux ; ailleurs, il faut encore des tracés et des raccords validés.
+  Étendre l'idée (raccord par la position du POI) si l'usage le demande.
+  `qui: Claude · action: topo quand un plan réel le demande · fini: POI de passage raccordé sans tracé, checkup vert
+  · depuis: 04/12/2026 · taille: M · id: poi-passage-sans-trace`
+
+- **Plein écran iPhone : étude en pause** — étude et page de test prêtes, non intégrées (branches etude-plein-ecran
+  du community et de MyKTAMap-doc, doc d'abord). Verdict : défauts WebKit en haut et en bas, gain cosmétique en
+  portrait ; 15 min de test sur l'iPhone avant tout lot. Mis de côté par KARMA le 04/12/2026.
+  `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
+  appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
 
 - **Volume exploité : compter la profondeur d'un sol abaissé qui débouche** — ⚠️ doc seule (ETUDE_REMBLAIS.md,
   limites) : le volume compte encore part × hauteur ; un débouché descend jusqu'au sol du niveau du dessous.

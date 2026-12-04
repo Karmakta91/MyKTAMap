@@ -11,8 +11,8 @@
 // C. Itinéraire au −2 (Pathfinder de l'app, zones de la session) : la zone est contournée ; sans elle, direct.
 // D. Annulation (HistoryManager.undo = ⏪) puis rétablissement ; KMZ relu par l'import de l'app (une zone, ses
 //    niveaux, la copie sautée) ; rechargement de la page : `niveaux` restauré par la session.
-// E. Zone jonction (type `pente`) : menu Zone → Jonction → « du niveau … au niveau … » → dessin (niveaux remplis
-//    seuls) ; fiche (Du / Au niveau, avertissement, « Tracer la jonction » qui arme le tracé jonction pré-rempli) ;
+// E. Zone jonction (type `pente`) : menu Sol et relief → Jonction → « du niveau … au niveau … » → dessin (niveaux
+//    remplis seuls) ; fiche (Du / Au niveau, avertissement, « Tracer la jonction » qui arme le tracé jonction pré-rempli) ;
 //    couleur, libellé et filtre partagés avec le tracé jonction ; exports comparés au tracé (KMZ, GeoJSON, PNG / PDF,
 //    légendes) ; Convertir vers Jonction (niveaux demandés, ⏪) ; ancienne zone `jonction: true` convertie à l'entrée
 //    (session sans touch, calque du plan). KTA_CAPTURES=<dossier> : captures du menu, de la modale et de la fiche.
@@ -280,18 +280,23 @@ function longueurAuMoins2(page) {
       if (!CAP) return;
       await page.screenshot({ path: require("path").join(CAP, "zone-jonction-" + nom + ".png") });
     };
-    // E1. Menu Zone → Jonction → « du niveau … au niveau … » → dessin
-    const menu = await page.evaluate(function () {
-      window.map.closePopup();
-      window.ktaOuvrirOutils("zones", { vue3d: false });   // le panneau de la carte (Jonction : hors vue 3D)
-      const fly = document.querySelector(".kta-group-flyout");
-      const lib = window.I18n.t("ui.zone.pente");
-      const btn = fly && Array.prototype.slice.call(fly.querySelectorAll(".kta-group-flyout-btn")).filter(function (b) {
-        return b.textContent.indexOf(lib) >= 0;
-      })[0];
-      return { vu: !!btn, types: fly ? fly.querySelectorAll(".kta-group-flyout-btn").length : 0 };
-    });
-    verifier(menu.vu, "menu Zone : type « Jonction » proposé à côté des autres (plan multi-niveau)", menu);
+    // E1. Menu Sol et relief → Jonction → « du niveau … au niveau … » → dessin (le menu Zone ne la propose plus)
+    const jonctionDans = function (groupe) {
+      return page.evaluate(function (groupe) {
+        window.map.closePopup();
+        window.ktaOuvrirOutils(groupe, { vue3d: false });   // le panneau de la carte (Jonction : hors vue 3D)
+        const fly = document.querySelector(".kta-group-flyout");
+        const lib = window.I18n.t("ui.zone.pente");
+        const btn = fly && Array.prototype.slice.call(fly.querySelectorAll(".kta-group-flyout-btn")).filter(function (b) {
+          return b.textContent.indexOf(lib) >= 0;
+        })[0];
+        return { vu: !!btn, types: fly ? fly.querySelectorAll(".kta-group-flyout-btn").length : 0 };
+      }, groupe);
+    };
+    const menuSol = await jonctionDans("sol");
+    const menu = await jonctionDans("zones");
+    verifier(menuSol.vu && !menu.vu,
+      "type « Jonction » proposé dans le menu Sol et relief (plan multi-niveau), plus dans le menu Zone", [menuSol, menu]);
     // Libellés courts des quatre types (sans « Zone ») ; l'effet de ⛔ sur l'itinéraire vit dans son infobulle.
     const libelles = await page.evaluate(function () {
       const btns = Array.prototype.slice.call(document.querySelectorAll(".kta-group-flyout .kta-group-flyout-btn"));
@@ -310,6 +315,7 @@ function longueurAuMoins2(page) {
     }), "menu Zone : Remblais, Effondrement, Eau, Inaccessible, sans « Zone » ni parenthèse", libelles);
     verifier(!!libelles.inaccessible && libelles.inaccessible.title.indexOf(libelles.aide) >= 0,
       "menu Zone : l'infobulle de ⛔ Inaccessible dit qu'elle bloque l'itinéraire", libelles.inaccessible);
+    await page.evaluate(function () { window.ktaOuvrirOutils("sol", { vue3d: false }); });
     await capturer("menu");
     await page.evaluate(function () {
       const fly = document.querySelector(".kta-group-flyout");

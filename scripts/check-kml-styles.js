@@ -28,7 +28,7 @@ const REFERENCE = {
   road_jonction:     { line: "#ff4ecb", width: 4, alpha: 1 },
   road_itinerary:    { line: "#00d4ff", width: 6, alpha: 1 },
   zone_eau:          { line: "#0066aa", fill: "#3aa9e8", fillAlpha: 0.6,  width: 2 },
-  "zone_masse-sol":  { line: "#6b5532", fill: "#c9b48c", fillAlpha: 0.6,  width: 2 },
+  "zone_masse-sol":  { line: "#6b5532", fill: "#c9b48c", fillAlpha: 0.3,  width: 2 },
   zone_remblais:     { line: "#3a3a44", fill: "#5a5a68", fillAlpha: 0.6,  width: 2 },
   zone_effondrement: { line: "#cc0000", fill: "#ff3333", fillAlpha: 0.6,  width: 2 },
   zone_inaccessible: { line: "#5a0a0a", fill: "#7a0000", fillAlpha: 0.65, width: 2 },

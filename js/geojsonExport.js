@@ -172,7 +172,10 @@
         if (z && z.type === "pente") return;   // avec les jonctions (plus haut)
         if (!z || !filtre(inc.zoneTypesSet, z.type) || (multi ? !nv.some(passe) : !passe(z.level))) return;
         if (!Array.isArray(z.points) || z.points.length < 3) return;
-        const props = proprietes("zone", z.type, _libelle("zones", z.type), z, KE.styleResolu("zones", z.type));
+        // Masse au sol : « Sol relevé » ou « Sol abaissé » selon son signe (masseSol.js > titre).
+        const lib = z.type === "masse-sol" && window.KtaMasseSol ? window.KtaMasseSol.titre(z)
+          : _libelle("zones", z.type);
+        const props = proprietes("zone", z.type, lib, z, KE.styleResolu("zones", z.type));
         if (multi) props.niveaux = nv;
         // Galerie volontairement condamnée (verifierPlan.js) : relue par l'import SIG, colonne « condamne ».
         if (z.condamne === true) props.condamne = true;

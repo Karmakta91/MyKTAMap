@@ -665,12 +665,15 @@
     return true;
   }
 
-  // ── Part comblée d'une masse au sol (fiche de la zone, crans ¼ ½ ¾ ou « Autre ») ──────────
-  // `valeur` = part de la hauteur de galerie (> 0) ; une valeur ≥ 1 est refusée ici : la fiche propose d'abord de
-  // passer en Comblé (convertir vers `remblais`). Une valeur pour tous les niveaux d'une zone multi-niveau.
+  // ── Part comblée d'une masse au sol (fiche : sens ⬆ / ⬇, crans ¼ ½ ¾ ou « Autre ») ──────────
+  // `valeur` = part de la hauteur de galerie, signée (négative = sol abaissé) ; une valeur ≥ 1 est refusée ici : la
+  // fiche propose d'abord de passer en Comblé (convertir vers `remblais`). Une valeur pour tous les niveaux d'une
+  // zone multi-niveau.
   // 🩸 Même objet muté en place (uid gardé, touch pour la synchro), comme changerNiveauxZone ; rien à invalider côté
   // itinéraire : pathfinder.js refait son graphe (et le coût des masses) à chaque calcul.
-  function changerComble(obj, valeur) {
+  // `debouche` === false (fiche : cran touché sur un sol qui débouchait) : le champ `debouche` est retiré dans le même
+  // geste (même entrée ⏪), même si la part ne change pas.
+  function changerComble(obj, valeur, debouche) {
     // 🔒 lecture seule
     if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
     const v = Number(valeur);
@@ -684,19 +687,23 @@
     const idx = _indexDe(liste, obj);
     if (idx < 0) return _introuvable("zones");
     const cible = liste[idx];
-    if (cible.type !== "masse-sol" || cible.comble === v) return false;   // rien à annuler
+    const fermer = debouche === false && cible.debouche !== undefined;
+    if (cible.type !== "masse-sol" || (cible.comble === v && !fermer)) return false;   // rien à annuler
     const avant = (window.HistoryManager && window.HistoryManager.captureState)
       ? window.HistoryManager.captureState("zones") : null;
     cible.comble = v;
+    if (fermer) delete cible.debouche;
     // Sol abaissé : la sorte n'a pas de sens (styleResolver.js > ktaMasseNonExploitee).
     if (v < 0) delete cible.nature;
-    // Part positive : « Débouche en dessous » n'a pas de sens (masseSol.js > debouche).
+    // Part positive : déboucher en dessous n'a pas de sens (masseSol.js > debouche).
     if (v > 0) delete cible.debouche;
     if (window.KtaUid) window.KtaUid.touch(cible);
     ecrire(liste);
+    if (fermer && window.RoadGraph && typeof window.RoadGraph.invalidate === "function") window.RoadGraph.invalidate();
     if (window.HistoryManager && avant && window.HistoryManager.record) {
-      const part = window.ktaTexteComble ? window.ktaTexteComble(v) : v;
-      window.HistoryManager.record(_t("masseSol.histoire", { part: part }), avant, "zones");
+      const part = window.ktaTexteComble ? window.ktaTexteComble(Math.abs(v)) : Math.abs(v);
+      window.HistoryManager.record(_t(v < 0 ? "masseSol.histoireBas" : "masseSol.histoire", { part: part }), avant,
+        "zones");
     }
     if (window.SessionPersist && window.SessionPersist.save) window.SessionPersist.save();
     return true;
@@ -749,11 +756,11 @@
     return true;
   }
 
-  // ── Sol abaissé qui débouche sur le niveau du dessous (fiche : case « Débouche en dessous ») ──────────
+  // ── Sol abaissé qui débouche sur le niveau du dessous (fiche : cran « Jusqu'en bas ») ──────────
   // ⚠️ contrat : `debouche: true` écrit seulement pour une part < 0 ; décoché, le champ est RETIRÉ (aucun plan existant
   // ne change). Lecture : masseSol.js > debouche, jamais le champ en direct. Même objet muté (uid, touch), une
-  // entrée ⏪. `part` (facultatif, case cochée seulement) : part négative choisie dans la fiche sans avoir été
-  // appliquée ; elle est écrite dans le même geste (même entrée ⏪), comme changerComble l'aurait fait.
+  // entrée ⏪. `part` (facultatif, `oui` seulement) : part négative écrite dans le même geste (même entrée ⏪), comme
+  // changerComble l'aurait fait.
   function changerDebouche(obj, oui, part) {
     // 🔒 lecture seule
     if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
@@ -1187,7 +1194,7 @@
       // Part passée en négatif au Tableur : la sorte n'a plus de sens (styleResolver.js > ktaMasseNonExploitee).
       if (obj.type === "masse-sol" && obj.nature !== undefined && typeof window.ktaCombleZone === "function" &&
           !(window.ktaCombleZone(obj) > 0)) delete obj.nature;
-      // Part passée en positif au Tableur : « Débouche en dessous » n'a plus de sens (masseSol.js > debouche).
+      // Part passée en positif au Tableur : déboucher en dessous n'a plus de sens (masseSol.js > debouche).
       if (obj.debouche !== undefined && (obj.type !== "masse-sol" || (typeof window.ktaCombleZone === "function" &&
           !(window.ktaCombleZone(obj) < 0)))) delete obj.debouche;
       return obj;
@@ -1446,7 +1453,7 @@
     changerNiveauxZone: changerNiveauxZone,   // fiche d'une zone (niveaux en plus de `level`)
     changerComble: changerComble,   // fiche d'une masse au sol (part comblée)
     changerNature: changerNature,   // fiche d'une masse au sol (remblai / masse non exploitée)
-    changerDebouche: changerDebouche,   // fiche d'un sol abaissé : case « Débouche en dessous »
+    changerDebouche: changerDebouche,   // fiche d'un sol abaissé : cran « Jusqu'en bas »
     creerRaccordDebouche: creerRaccordDebouche,   // raccord proposé d'un débouché, validé par l'utilisateur
     poserNature:   poserNature,     // règle de la sorte sur un objet donné (Tableur : la copie éditée)
     ajouterRampe:  ajouterRampe,    // fiche d'une masse au sol : « Placer une pente » (bord bas)

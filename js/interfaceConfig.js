@@ -915,7 +915,8 @@ function _bindCfgNiveauxLanceur() {
 
 // ── Application immédiate ──
 // Bornes = celles des champs (et de PODO_BORNES de config.js, qui refuse aussi). PUR : check-reglages-immediats.js
-// l'EXÉCUTE.
+// l'EXÉCUTE. Partagé avec la fenêtre « Réglages du tracker » (trackerReglages.js : pas et navigation intelligente)
+// par window._ktaCfgValider et window._ktaCfgMarquerChamp.
 const _CFG_BORNES = {
   cfg_scale:           { min: 0,   max: Infinity, strict: true },   // > 0, jamais de clamp
   cfg_startX:          { min: 0,   max: Infinity, entier: true },
@@ -952,21 +953,12 @@ function _cfgMarquerChamp(el, ok, r) {
   el.title = msg;
   _cfgToast(msg, "warn");
 }
+window._ktaCfgMarquerChamp = _cfgMarquerChamp;
 function _cfgSignalerChangement() {
   for (let i = 0; i < arguments.length; i++) {
     const el = arguments[i];
     if (el && typeof el.dispatchEvent === "function") el.dispatchEvent(new Event("change", { bubbles: true }));
   }
-}
-// Les trois réglages de podomètre partent ENSEMBLE, depuis APP_CONFIG (validés un à un).
-function _cfgAppliquerPodometre() {
-  // GLOBAL : vaut pour tous les plans (décision produit).
-  if (typeof window.setGlobalPodometre !== "function") return;
-  window.setGlobalPodometre({
-    stepLength:    APP_CONFIG.stepLength,
-    stepThreshold: APP_CONFIG.stepThreshold,
-    stepCooldown:  APP_CONFIG.stepCooldown
-  });
 }
 // Départ X/Y : les deux champs se règlent l'un après l'autre → 600 ms de calme avant de replacer le suivi
 // (UN reset, pas deux). Fermer la modale l'exécute.
@@ -1005,23 +997,11 @@ function _bindReglagesImmediats() {
   ["cfg_startX", "cfg_startY"].forEach(function (id) {
     on(id, function (el) { const r = _cfgValider(id, el.value); _cfgMarquerChamp(el, r.ok, r); if (r.ok) _cfgAppliquerDepart(); });
   });
-  [["cfg_stepLength", "stepLength"], ["cfg_stepThreshold", "stepThreshold"], ["cfg_stepCooldown", "stepCooldown"]].forEach(function (p) {
-    on(p[0], function (el) {
-      const r = _cfgValider(p[0], el.value); _cfgMarquerChamp(el, r.ok, r); if (!r.ok) return;
-      APP_CONFIG[p[1]] = r.v;
-      _cfgAppliquerPodometre();
-    });
-  });
-  on("cfg_smartNav", function (el) {
-    if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, { smartNav: !!el.checked });
-    _cfgToast(window.I18n.t(el.checked ? "config.smartnav.toastOn" : "config.smartnav.toastOff"), "info");
-  });
-  [["cfg_smartNavRadius", "smartNavRadiusM"], ["cfg_smartNavHeading", "smartNavHeadingWeight"]].forEach(function (p) {
-    on(p[0], function (el) {
-      const r = _cfgValider(p[0], el.value); _cfgMarquerChamp(el, r.ok, r); if (!r.ok) return;
-      const patch = {}; patch[p[1]] = r.v;
-      if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, patch);
-    });
+  // Pas, calibrage, navigation intelligente : leur fenêtre (trackerReglages.js) ; celle-ci se ferme.
+  const trk = document.getElementById("cfg_tracker_reglages");
+  if (trk) trk.addEventListener("click", function () {
+    _cfgFermer();
+    if (window.KtaTrackerReglages) window.KtaTrackerReglages.ouvrir();
   });
   const home = document.getElementById("cfg_globaux_home");
   if (home) home.addEventListener("click", function () {
@@ -1195,11 +1175,8 @@ function afficherConfig() {
 
         <!-- ════════ 3. 📍 NAVIGATION & TRACKER ════════ -->
         ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.navTracker", "mixte")}   <!-- 👣 v1.96.0 : départ et nav = ce plan, détection des pas = tous les plans -->
+        ${_cfgGroupeDebut("config.group.navTracker", "plan")}
 
-        <!-- 🆕 v1.49.0 (Lot C) — prérequis échelle PX/M (demande KARMA) : position de
-             départ, détection de pas et navigation intelligente dépendent tous de
-             l'échelle m/px. Bleu (info/prérequis) ≠ ambre (réglages dangereux). -->
         <div class="kta-aide-section">
           <div class="kta-aide-section-titre">${window.ktaIcone("locate-fixed")} ${window.I18n.t("config.tracker.titre")}</div>
           <div class="kta-cfg-grille">
@@ -1218,52 +1195,17 @@ function afficherConfig() {
           <div id="cfg_start_search_results" class="kta-kmz-search-results" style="display:none;"></div>
         </div>
 
-        <!-- Détection des pas — SANS l'échelle (extraite en groupe 2).
-             Les params de pas restent ici : longueur / seuil / cooldown. -->
+        <!-- Pas, calibrage, navigation intelligente et réglages à l'essai vivent dans la fenêtre « Réglages du
+             tracker » (trackerReglages.js), ouverte aussi par la tuile « Réglages » du menu Tracker. -->
         <div class="kta-aide-section">
-          <!-- 👣 v1.96.0 — portée GLOBALE, dite avec le MÊME badge que les groupes
-               (KARMA : « il me semblait que Détection des pas était appliqué à
-               tous les plans, or le groupe dit ce plan ») : le groupe passe en
-               « selon la ligne », et cette section porte son badge 🌍. -->
-          <div class="kta-aide-section-titre" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <span>${window.ktaIcone("footprints")} ${window.I18n.t("config.steps.titre")}</span>
-            <span class="kta-cfg-scope kta-cfg-scope-global">${window.ktaIcone("globe")} ${window.I18n.t("config.scope.badgeGlobal")}</span>
-          </div>
-          <!-- 🆕 v1.49.0 (Lot C) — avertissement réglages experts (demande KARMA) -->
-          <div style="margin:0 0 10px; padding:8px 10px; background:rgba(255,180,80,0.1); border:1px solid rgba(255,180,80,0.3); border-radius:6px; font-size:12px; color:var(--kta-avert); line-height:1.45;">
-            ${window.I18n.t("config.tracker.expertWarn")}
-          </div>
-          <div class="kta-cfg-grille">
-            <label class="kta-cfg-label">${window.I18n.t("config.steps.stepLength")}</label>
-            <input class="kta-cfg-input" id="cfg_stepLength" type="number" step="0.1" min="0" max="1.5" value="${c.stepLength}">
-            <label class="kta-cfg-label">${window.I18n.t("config.steps.threshold")}</label>
-            <input class="kta-cfg-input" id="cfg_stepThreshold" type="number" step="0.1" min="10" max="30" value="${c.stepThreshold}">
-            <label class="kta-cfg-label">${window.I18n.t("config.steps.cooldown")}</label>
-            <input class="kta-cfg-input" id="cfg_stepCooldown" type="number" min="300" max="3000" step="50" value="${c.stepCooldown}">
-          </div>
-        </div>
-
-        <div class="kta-aide-section">
-          <div class="kta-aide-section-titre">${window.ktaIcone("magnet")} ${window.I18n.t("config.smartnav.titre")}</div>
-          <label class="kta-perf-ultra-row" style="margin-top:0;">
-            <input type="checkbox" id="cfg_smartNav" ${c.smartNav === true ? "checked" : ""}>
+          <button type="button" class="kta-perf-ultra-row kta-cfg-ligne-action" id="cfg_tracker_reglages">
+            <span class="kta-cfg-ligne-action-icone" aria-hidden="true">${window.ktaIcone("settings")}</span>
             <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.smartnav.label")}</span>
+              <span class="kta-perf-ultra-label">${window.I18n.t("trkregl.titre")}</span>
+              <span class="kta-perf-ultra-hint">${window.I18n.t("trkregl.lienAide")}</span>
             </span>
-          </label>
-          <!-- 🆕 v1.49.0 (Lot C) — tolérances réglables du verrou sur tracé + avertissement -->
-          <div style="margin:10px 0 8px; padding:8px 10px; background:rgba(255,180,80,0.1); border:1px solid rgba(255,180,80,0.3); border-radius:6px; font-size:12px; color:var(--kta-avert); line-height:1.45;">
-            ${window.I18n.t("config.smartnav.warn")}
-          </div>
-          <div class="kta-cfg-row">
-            <label class="kta-cfg-label">${window.I18n.t("config.smartnav.radiusLabel")}</label>
-            <input class="kta-cfg-input" id="cfg_smartNavRadius" type="number" step="0.5" min="1" max="50" value="${Number.isFinite(c.smartNavRadiusM) ? c.smartNavRadiusM : 6}">
-          </div>
-          <div class="kta-cfg-row">
-            <label class="kta-cfg-label">${window.I18n.t("config.smartnav.headingLabel")}</label>
-            <input class="kta-cfg-input" id="cfg_smartNavHeading" type="number" step="0.05" min="0" max="5" value="${Number.isFinite(c.smartNavHeadingWeight) ? c.smartNavHeadingWeight : 0.7}">
-          </div>
-
+            <span class="kta-cfg-ligne-action-chevron" aria-hidden="true">›</span>
+          </button>
         </div>
 
         <!-- ════════ 4. 🎨 AFFICHAGE ════════ -->
@@ -1787,9 +1729,11 @@ function resetConfig() {
   }).then(function(ok) { if (ok) _go(); });
 }
 function _resetConfigExecuter() {
-  // 🩸 Le reset ne touche que CE plan : surcharges retirées (échelle, podomètre, départ, nav intelligente, ronds,
-  // Nord), retour aux valeurs DU PLAN (plan-config). Jamais Object.assign(APP_CONFIG, DEFAULT_CONFIG) +
-  // sauvegarderPrefsUtilisateur(), qui remettrait aussi les préférences GLOBALES à l'usine.
+  // 🩸 Le reset ne touche que CE plan : surcharges retirées (échelle, départ, ronds, Nord), retour aux valeurs DU
+  // PLAN (plan-config). Jamais Object.assign(APP_CONFIG, DEFAULT_CONFIG) + sauvegarderPrefsUtilisateur(), qui
+  // remettrait aussi les préférences GLOBALES à l'usine.
+  // ⚠️ contrat (décision produit) : ni les pas ni la navigation intelligente, qui ne sont pas affichés ici ; leur
+  // remise à zéro est le bouton « Valeurs par défaut » de la fenêtre du tracker (trackerReglages.js).
   const pid = window._currentLoadedPlanId || "default";
   const D   = window.DEFAULT_CONFIG || {};
   const tr  = (window.PLAN_CONFIG && window.PLAN_CONFIG.tracking) || {};
@@ -1798,17 +1742,13 @@ function _resetConfigExecuter() {
     return (Number.isFinite(v) && (min == null || (v >= min && v <= max))) ? v : Number(D[k]);
   };
   if (typeof window.resetPlanNorthOffset === "function") window.resetPlanNorthOffset(null);
+  // La navigation intelligente vit dans les mêmes préférences du plan : relue avant, réécrite après.
+  const nav = typeof window.getPlanSmartNav === "function" ? window.getPlanSmartNav(pid) : null;
   try { localStorage.removeItem("myktamap_plan_prefs_" + pid); } catch (e) {}
+  if (nav && typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(pid, nav);
   APP_CONFIG.scale         = usine("scale");
-  // Le podomètre revient à l'USINE de l'app (le plan ne dit pas la foulée) et la pref globale est effacée.
-  const U = window.KTA_TRACKING_USINE || {};
-  APP_CONFIG.stepLength    = U.stepLength;
-  APP_CONFIG.stepThreshold = U.stepThreshold;
-  APP_CONFIG.stepCooldown  = U.stepCooldown;
-  if (typeof window.setGlobalPodometre === "function") window.setGlobalPodometre({ stepLength: null, stepThreshold: null, stepCooldown: null });
   APP_CONFIG.startX        = usine("startX");
   APP_CONFIG.startY        = usine("startY");
-  if (typeof window.appliquerSmartNavPerPlan === "function") window.appliquerSmartNavPerPlan();   // repli global
   if (window.resetTrackingPosition) window.resetTrackingPosition();
   _cfgFermer();
   if (window.fermerPanneau) window.fermerPanneau();

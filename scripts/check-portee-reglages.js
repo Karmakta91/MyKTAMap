@@ -74,7 +74,8 @@ t("🩸 aucun réglage GLOBAL n'est écrit depuis la config du mode plan" +
 t("🧭 nav intelligente : elle n'est plus écrite globalement",
   !GLOBAUX.has("smartNav") || !ecrits.has("smartNav"));
 t("🧭 nav intelligente : un setteur PAR PLAN existe", /function setPlanSmartNav/.test(CFG));
-t("🧭 nav intelligente : l'écran de réglages l'appelle", /setPlanSmartNav\(/.test(UIC));
+t("🧭 nav intelligente : la fenêtre « Réglages du tracker » l'appelle",
+  /setPlanSmartNav\(/.test(fs.readFileSync("js/trackerReglages.js", "utf8")));
 t("🩸 nav intelligente : la valeur globale sert de REPLI (aucune perte à la migration)",
   /g\.smartNav === true/.test(CFG));
 

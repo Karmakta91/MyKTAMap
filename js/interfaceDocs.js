@@ -713,6 +713,7 @@ const AIDE_PAR_MODALE = {
   "kta-secours-modal":        "mode-secours",
   "kta-histoire-modal":       "histoire",
   "kta-tracker-modal":        "menu-tracker",
+  "kta-trk-regl":             "tracker",
   "kta-planner-modal":        "creer-modifier-plan",
   "kta-jrn-modal":            "carnet",
   "kta-osm-filters-modal":    "vue-osm",
@@ -1187,7 +1188,10 @@ async function _genererEtatInstallation() {
     try { if (localStorage.getItem("myktamap_theme_v1") === "light") theme = "clair"; } catch(e) {}
     L.push("- Version : " + ((window.__MKM__ && window.__MKM__.build) || "?") +
            " · langue app : " + lang + " · thème : " + theme);
-    const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+    // 🩸 Manifeste en display: fullscreen : iOS répond (display-mode: fullscreen), pas standalone ; navigator.standalone
+    // couvre les vieux iOS.
+    const mq = function (m) { return !!(window.matchMedia && window.matchMedia("(display-mode: " + m + ")").matches); };
+    const standalone = mq("standalone") || mq("fullscreen") || navigator.standalone === true;
     L.push("- Appareil : " + navigator.userAgent);
     L.push("- Écran : " + screen.width + "×" + screen.height + " (dpr " + (window.devicePixelRatio || 1) +
            ") · PWA installée : " + (standalone ? "oui" : "non") + " · en ligne : " + (navigator.onLine ? "oui" : "non"));
