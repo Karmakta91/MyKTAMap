@@ -14837,8 +14837,8 @@ async function sectionEntremeles(nav) {
 // Mixte, plancher du +1 réglé à 1 m : face du dessous à 1,5 m sous le sol du +1 au-dessus de la chambre (vue d'en bas,
 // premier objet au-dessus de la tête), aucune dans les tubes du 0 (croisement et hors du +1 : l'union des vides
 // troue le sol du dessus), flancs le long des tubes ; marche : vide 1,5 m sous la dalle (courbé, œil abaissé), aucun
-// dans le tube. Plancher par défaut (2 m) : bornée à DALLE_ENTRE.passage (0,7 m) au-dessus du sol du 0, on y passe à
-// plat ventre sans être arrêté ; « Le mien » : la marche la garde. Vu du +1 : dalle sous son propre sol au-dessus de
+// dans le tube. Sans plancher réglé : dalle de 0,5 m, face à 2,0 m, on passe debout. Plancher réglé à 2,2 m : bornée à
+// DALLE_ENTRE.passage (0,7 m) au-dessus du sol du 0, on y passe à plat ventre sans être arrêté ; « Le mien » : la marche la garde. Vu du +1 : dalle sous son propre sol au-dessus de
 // la chambre, rien au-dessus du tube du 0. Galerie et structures : aucune dalle (rien n'y flottait : sol du dessus
 // troué au-dessus de tout le vide du 0, ou non dessiné). Plan sans écart négatif (sol du +1 à −5) : rien.
 async function sectionDalle(nav) {
@@ -14919,15 +14919,23 @@ async function sectionDalle(nav) {
       ma.arrivee.oeil < 1.31 && mt.arrivee.vide === null,
       nom + "marche sous la dalle (mixte, plancher 1 m) : vide 1,5 m, courbé (œil sous la face − 0,2 m), pas " +
       "arrêté ; dans le tube du 0, aucun vide relevé (plafond du niveau)", { chambre: ma, tube: mt });
-    // Plancher par défaut (2 m) : bornée.
-    const b = await lire({ rendu: "mixte" });
+    // Sans plancher réglé : dalle de DALLE_ENTRE.defaut (0,5 m) — face à 2,0 m, on reste debout.
+    const b0 = await lire({ rendu: "mixte" });
+    const vb0 = b0.dalles.voisins.find(function (v) { return v.niveau === 1; });
+    const mb0 = await pas({ x: 5, m: 13 });
+    verifier(!!vb0 && vb0.y === 2 && f(b0, "16,0").y === 2 && JSON.stringify(b0.dalles.pas) === "[2]" &&
+      mb0.arrivee.x > 17.9 && Math.abs(mb0.arrivee.vide - 2) < 0.01 && !(mb0.arrivee.ramper > 0),
+      nom + "sans plancher réglé : dalle de 0,5 m (face à 2,0 m au-dessus du sol du 0), on y passe debout",
+      { dalles: b0.dalles, marche: mb0 });
+    // Plancher réglé épais (2,2 m ; 2 m tout rond = la valeur par défaut, lue « non réglée ») : bornée.
+    const b = await lire({ rendu: "mixte", plancher: 2.2 });
     const vb = b.dalles.voisins.find(function (v) { return v.niveau === 1; });
-    const mb = await pas({ x: 5, m: 13 });
-    const mien = await pas({ x: 5, m: 13, vus: "mien" });
+    const mb = await pas({ x: 5, m: 13, plancher: 2.2 });
+    const mien = await pas({ x: 5, m: 13, vus: "mien", plancher: 2.2 });
     verifier(!!vb && vb.y === 0.7 && f(b, "16,0").y === 0.7 && JSON.stringify(b.dalles.pas) === "[0.7]" &&
       mb.arrivee.x > 17.9 && Math.abs(mb.arrivee.vide - 0.7) < 0.01 && mb.arrivee.ramper > 0.99 &&
       mien.arrivee.x > 17.9 && Math.abs(mien.arrivee.vide - 0.7) < 0.01,
-      nom + "plancher par défaut (2 m) : dalle bornée à 0,7 m au-dessus du sol du 0 (pas 2 m, qui fermerait la " +
+      nom + "plancher réglé à 2,2 m : dalle bornée à 0,7 m au-dessus du sol du 0 (pas 2 m, qui fermerait la " +
       "galerie), on y passe à plat ventre sans être arrêté ; « Le mien » : la marche la garde",
       { dalles: b.dalles, vu: b.vu, marche: mb, mien: mien });
     // Vu du +1 : dalle sous son propre sol.

@@ -6068,8 +6068,10 @@
   // qu'un bit par côté pour les sols et plafonds des voisins. En mixte, le sol d'un seul tenant n'est troué qu'au-dessus
   // des pièces (tubes) de l'autre niveau, pas de ses chambres (sans contour) : la dalle ci-dessous le porte ailleurs.
   // ⚠️ contrat (décision produit) — DALLE sous le sol d'un niveau entremêlé : là où le sol du niveau du dessus passe
-  // au-dessus du vide du niveau du dessous, il a l'épaisseur du plancher réglé du niveau du dessus
-  // (getNiveauVertical().plancherM), bornée : sa face du dessous reste au moins DALLE_ENTRE.passage au-dessus du sol du
+  // au-dessus du vide du niveau du dessous, il a l'épaisseur du plancher RÉGLÉ du niveau du dessus
+  // (getNiveauVertical().plancherM, sourcePlancher ≠ "defaut") ; sans réglage, DALLE_ENTRE.defaut (0,5 m, décision du
+  // 05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux éloignés, faisaient ramper partout entre deux
+  // niveaux entremêlés), bornée : sa face du dessous reste au moins DALLE_ENTRE.passage au-dessus du sol du
   // dessous (moins de place que cela : pas de dalle, rien ne change) ; jamais sous ce sol, jamais la galerie fermée.
   // Seul le rendu MIXTE est concerné : son sol d'un seul tenant, troué au-dessus des tubes de l'autre niveau (union
   // des vides), passait partout ailleurs au-dessus du niveau du dessous, ouvert hors de ses tubes (sol et plafond sur
@@ -6093,8 +6095,8 @@
   // PENTE.sortie de celui du niveau ; la scène change de niveau à mi-longueur du tracé, comme dans la galerie inclinée.
   const ENTRE = { eps: 1e-3, pas: 0.25, zoneFace: 0.5, fin: 1, longe: 1 };
   // Dalle (contrat ci-dessus) : passage laissé sous elle (m) = MASSE.ramper + MASSE.marge, on y passe à plat ventre,
-  // l'œil sous la face ; flancs décollés des parois du dessous vers la roche (m), comme une paroi coupée.
-  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge, decolle: 0.02, sonde: 0.05 };
+  // l'œil sous la face ; épaisseur sans plancher réglé (m) ; flancs décollés des parois du dessous vers la roche (m), comme une paroi coupée.
+  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge, defaut: 0.5, decolle: 0.02, sonde: 0.05 };
   // Bits du gabarit (stencil) : bouches et trous du sol et du plafond du niveau actif (1, 2), sols et plafonds des
   // voisins du dessus (4, 8) et du dessous (16, 32), conduit dans la roche du dessus (64 : bouche d'un passage,
   // _sommetPlafond). Chaque matériau ne lit et n'écrit que ses bits.
@@ -6135,7 +6137,8 @@
   function _epDalleEntre(n, d, hD) {
     if (_e.rendu !== "mixte" || !(d > ENTRE.eps) || !(d < hD - ENTRE.eps)) return 0;
     const v = typeof window.getNiveauVertical === "function" ? window.getNiveauVertical(n) : null;
-    const pl = v && v.plancherM > 0 ? v.plancherM : (window.PLANCHER_NIVEAU_DEFAUT || 2);
+    const pl = v && v.sourcePlancher && v.sourcePlancher !== "defaut" && v.plancherM > 0 ? v.plancherM
+      : DALLE_ENTRE.defaut;
     const bas = Math.max(d - pl, DALLE_ENTRE.passage);
     return bas < d - ENTRE.eps ? d - bas : 0;
   }
