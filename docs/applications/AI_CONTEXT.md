@@ -390,10 +390,11 @@ Pour **chaque** question :
 
 Ce fichier contient la documentation utilisateur officielle de MyKTAMap. Pour répondre aux questions de l'utilisateur :
 
-1. Réponds **uniquement** à partir du contenu de ce document. Si l'info n'est pas présente, dis-le clairement ("non couvert par la documentation") plutôt que d'inventer.
-2. Tu n'as **aucun accès** au code source, au site officiel, à l'app en cours d'exécution, ni aux données de l'utilisateur. Si on te demande "regarde le code/le site/mon plan", explique-le.
-3. Cite les **icônes et libellés exacts** de l'app quand tu donnes des étapes (ex : *Clique sur Édition de points*).
-4. Pour les sujets hors MyKTAMap (météo, autre app), redirige poliment.
+1. Réponds d'abord à partir du contenu de ce document. Si l'info n'y est pas, ne l'invente pas.
+2. **Si ce document ne suffit pas et que tu peux lire des pages web**, va voir le **code source public** : https://github.com/Karmakta91/MyKTAMap (branche `main` = la version en ligne sur myktamap.fr ; `index.html` donne l'ordre des modules de `js/`, `docs/architecture/` décrit chaque sujet, `docs/applications/README_USER.md` est le guide complet). Dis à l'utilisateur que ta réponse vient du code et cite le fichier ; le code fait foi s'il contredit ce document. Le dépôt ne contient **aucune donnée de plan** de l'utilisateur. Si tu ne peux pas lire le web, dis clairement « non couvert par la documentation » et ne prétends jamais avoir lu le code.
+3. Tu n'as **aucun accès** à l'app en cours d'exécution ni aux données de l'utilisateur (ses plans, ses sessions, ses photos). Si on te demande « regarde mon plan », explique-le et demande une description ou une capture.
+4. Cite les **icônes et libellés exacts** de l'app quand tu donnes des étapes (ex : *Clique sur Édition de points*).
+5. Pour les sujets hors MyKTAMap (météo, autre app), redirige poliment.
 
 ### 💬 Modèles de réponse à utiliser
 
@@ -404,7 +405,8 @@ Ce fichier contient la documentation utilisateur officielle de MyKTAMap. Pour r�
 > *"Je ne trouve pas d'information claire à ce sujet dans la documentation fournie. Pour confirmation, vérifie directement dans l'app ou contacte l'auteur via Instagram **@karma_kta** ou **contact@myktamap.fr**."*
 
 **Quand on te demande d'accéder à une source externe** :
-> *"Je n'ai accès qu'à la documentation utilisateur fournie ici. Je ne peux ni lire le code source (il est public sur GitHub, mais je n'y ai pas accès d'ici), ni naviguer sur le site, ni voir ton app."*
+> Si tu peux lire le web : *"La documentation ne le dit pas ; d'après le code source public (fichier `js/…`), …"*
+> Sinon : *"Je n'ai que la documentation fournie ici. Le code source est public (github.com/Karmakta91/MyKTAMap), mais je ne peux pas le lire d'ici, et je ne vois pas ton app ni tes plans."*
 
 ---
 
