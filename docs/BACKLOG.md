@@ -74,6 +74,12 @@
 
 ## Plus tard
 
+- **Checkups qui dépendent du relevé fictif complet hors Git** — `data/test` n'est pas suivi : visionneuse PDF, légende des
+  icônes, exports des structures, export SIG échouent dans toute copie (exception JSON du harnais). Repli opt-in
+  `scripts/smoke/plan-synthetique.js` (`KTA_PLAN_SYNTH=1`) : Chromium seul ; reste WebKit et les autres checkups.
+  `qui: Claude · action: brancher le plan synthétique (Chromium et WebKit) dans ces checkups, ou suivre un relevé fictif
+  · fini: ces checkups verts dans une copie neuve · depuis: 04/12/2026 · taille: S · id: checkups-releve-fictif`
+
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
