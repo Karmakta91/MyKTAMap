@@ -18,7 +18,10 @@
 //   « Appliquer », cadence mémorisée · calibrage « d'un point à un autre » : mètres par pas sur le réseau entre deux
 //   « Je suis ici », mesures trop courtes, salies (suivi arrêté) ou perdues (clic carte, téléportation) écartées
 //   avec leur raison · « Adapter la longueur du pas à ma cadence » : éteint rien ne change, allumé le pas suit la
-//   cadence.
+//   cadence · longueur de pas proposée : une observation par trajet propre sur le réseau (ni position ni nom de
+//   plan, hors des préférences), toast de proposition après 5 mesures sur 2 sorties, jamais appliquée seule, refus
+//   mémorisé, liste des trajets, Appliquer, remise à zéro, réglage changé à la main = mesures oubliées, case
+//   décochée = plus de mesure, plan qui s'écarte des autres = alerte d'échelle sans proposition, rien en urgence.
 // Captures : $PODO_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-podometre.js
 "use strict";
 
@@ -752,6 +755,219 @@ async function sectionCalibrage(nav) {
   await page.context().close();
 }
 
+async function sectionAppris(nav) {
+  console.log("§ Longueur de pas proposée d'après les trajets entre deux « Je suis ici »");
+  const page = await ouvrirPage(nav, { width: 1200, height: 800 });
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "lang", "fr.json"), "utf8"));
+  const s = signal("poche");
+  const n60 = compteNode(P.creerAncien({ seuil: 13, delaiMs: 400 }), s.ech);
+  const mAttendu = Math.round(80 / n60 * 1000) / 1000;
+  await page.evaluate(function (lignes) {
+    const S = window.__pd, C = window.APP_CONFIG, sc = C.scale;
+    const x0 = S.centre.x - 40 * sc, y = S.centre.y;
+    S.a = { CLE: window.KtaPodoAssistant.appris.CLE, lignes: lignes };
+    const A = S.a;
+    A.reseau = function (oui) {
+      window.setRoads(oui ? [{ uid: "rd_pd_d", type: "principal", points: [{ x: x0 - 10 * sc, y: y }, { x: x0 + 90 * sc, y: y }] }] : []);
+      if (window.RoadGraph) window.RoadGraph.invalidate();
+    };
+    A.ici = function (m, opts) { window.recalerTrackerSurPoint(x0 + m * sc, y, 0, opts || { dansGalerie: true }); };
+    // Un trajet de 80 m entre deux « Je suis ici », 60 s de marche ; attend que l'observation soit rangée.
+    A.trajet = async function (entre) {
+      A.ici(0); S.jouer(A.lignes.slice(0, 1800)); if (entre) entre(); S.jouer(A.lignes.slice(1800)); A.ici(80);
+      await S.pause(1900);
+    };
+    A.lire = function () { try { return JSON.parse(localStorage.getItem(A.CLE) || "null"); } catch (e) { return "illisible"; } };
+    A.semer = function (obs, refus) { localStorage.setItem(A.CLE, JSON.stringify({ v: 1, obs: obs, refus: refus || null })); };
+    A.toasts = function () {
+      return Array.prototype.map.call(document.querySelectorAll("#kta-toasts > *"), function (x) { return x.textContent; });
+    };
+    A.plan = window.KtaPodometre.empreintePlan(window._currentLoadedPlanId);
+    A.reseau(true);
+    C.smartNav = true;
+  }, s.lignes);
+  await page.evaluate(async function () {
+    await window.requestPermission(); window.startTracking();
+    const ecart = window.getPlanRelHeading() - (window.__capBoussole || 0);
+    window.__capBoussole = ((90 - ecart) % 360 + 360) % 360;
+    const ev = new Event("deviceorientationabsolute");
+    Object.defineProperty(ev, "webkitCompassHeading", { value: window.__capBoussole });
+    window.dispatchEvent(ev);
+  });
+
+  const r0 = await reglages(page, {});
+  const etat0 = await page.evaluate(async function () {
+    window.afficherConfig(); await window.__pd.pause(300);
+    const e = document.getElementById("cfg_podo_appris_etat");
+    const out = { etat: e ? e.textContent : null, boutons: document.querySelectorAll("#cfg_podo_appris [data-podo-appris]").length };
+    const m = document.getElementById("kta-cfg-modal"); if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); }
+    await window.__pd.pause(200);
+    return out;
+  });
+  verifier(r0.avant.apprendre === true && r0.conf.apprendre === true && !("podoApprendre" in r0.prefs),
+    "« Proposer d'ajuster ma longueur de pas » : coché à l'usine, sans rien écrire", { case: r0.avant.apprendre, conf: r0.conf.apprendre });
+  verifier(etat0.etat === fr["podo.appris.aucune"] && etat0.boutons === 0, "Réglages, appareil neuf : « " + etat0.etat + " », aucun bouton", etat0);
+
+  // 1. Un premier trajet propre : une observation, rien de proposé.
+  const t1 = await page.evaluate(async function () {
+    const A = window.__pd.a;
+    await A.trajet();
+    return { stock: A.lire(), plan: A.plan, planId: String(window._currentLoadedPlanId), prefs: localStorage.getItem("app_user_prefs") || "",
+      longueur: window.APP_CONFIG.stepLength, toasts: A.toasts(), brut: localStorage.getItem(A.CLE) };
+  });
+  const o1 = t1.stock && t1.stock.obs && t1.stock.obs[0];
+  verifier(!!o1 && t1.stock.obs.length === 1 && o1.pas === n60 && Math.abs(o1.d - 80) < 0.5 && Math.abs(o1.m - mAttendu) < 0.005,
+    "trajet de 80 m sur le réseau, " + n60 + " pas comptés : une observation de " + (o1 && o1.m) + " m par pas", t1.stock);
+  verifier(!!o1 && Object.keys(o1).sort().join() === "d,m,pas,plan,t" && o1.plan === t1.plan && /^[0-9a-f]{8}$/.test(o1.plan) &&
+    t1.brut.indexOf(t1.planId) < 0 && !/"x"|"y"|lat|lng/.test(t1.brut),
+    "observation : date, empreinte du plan, distance, pas, mètres par pas — ni position, ni identifiant du plan", o1);
+  verifier(t1.prefs.indexOf("obs") < 0 && t1.prefs.indexOf(t1.plan) < 0 && t1.longueur === 0.7,
+    "rangée à part des préférences ; taille du pas inchangée (0,7 m)", { longueur: t1.longueur });
+  verifier(!t1.toasts.some(function (x) { return x.indexOf("0,74") >= 0; }), "une seule mesure : rien de proposé", t1.toasts);
+
+  // 2. Quatre mesures d'une sortie plus ancienne, puis un trajet : la proposition arrive, en toast.
+  const t2 = await page.evaluate(async function () {
+    const A = window.__pd.a, J = 24 * 3600 * 1000, t0 = Date.now() - 3 * J;
+    const anciennes = [0, 1, 2, 3].map(function (i) { return { t: t0 + i * 900000, plan: A.plan, d: 80 + i * 10, pas: Math.round((80 + i * 10) / 0.74), m: 0.74 }; });
+    A.semer(anciennes.concat(A.lire().obs));
+    await A.trajet();
+    return { est: window.KtaPodoAssistant.appris.etat().est, n: A.lire().obs.length, toasts: A.toasts(), longueur: window.APP_CONFIG.stepLength,
+      prefs: JSON.parse(localStorage.getItem("app_user_prefs") || "{}") };
+  });
+  const propose = function (x) { return x.indexOf("0,74") >= 0 && x.indexOf("0,70") >= 0; };
+  verifier(t2.n === 6 && t2.est.proposer === true && t2.est.m === 0.74 && t2.est.sorties === 2,
+    "6 mesures sur 2 sorties : proposition de " + t2.est.m + " m (réglage 0,70 m)", t2.est);
+  verifier(t2.toasts.filter(propose).length === 1, "toast de proposition, une fois : « " + (t2.toasts.filter(propose)[0] || "") + " »", t2.toasts);
+  verifier(t2.longueur === 0.7 && !("stepLength" in t2.prefs), "🩸 rien n'est appliqué sans accord : la taille du pas reste 0,7 m", t2.longueur);
+
+  // 3. Réglages : la ligne, Ne pas appliquer, la liste, Appliquer.
+  const t3 = await page.evaluate(async function () {
+    const S = window.__pd, A = S.a, out = {};
+    const lire = function () {
+      const z = document.getElementById("cfg_podo_appris");
+      return { etat: z.querySelector("#cfg_podo_appris_etat").textContent,
+        boutons: Array.prototype.map.call(z.querySelectorAll("[data-podo-appris]"), function (b) { return b.getAttribute("data-podo-appris"); }) };
+    };
+    const clic = function (quoi) { document.querySelector('#cfg_podo_appris [data-podo-appris="' + quoi + '"]').click(); };
+    window.afficherConfig(); await S.pause(300);
+    out.ligne = lire();
+    clic("refuser"); out.refuse = lire(); out.refus = A.lire().refus; out.longueurRefus = window.APP_CONFIG.stepLength;
+    const m = document.getElementById("kta-cfg-modal"); m.querySelector(".kta-panneau-close").click(); await S.pause(200);
+    const avant = A.toasts().length;
+    await A.trajet();
+    out.toastsApresRefus = A.toasts().slice(avant);
+    window.afficherConfig(); await S.pause(300);
+    out.rouvert = lire();
+    clic("mesures"); await S.pause(300);
+    const fen = document.querySelectorAll(".kta-readme-modal-overlay");
+    const alerte = fen[fen.length - 1];
+    out.liste = alerte ? alerte.textContent : "";
+    const ok = alerte ? alerte.querySelector("button.kta-btn-primary, .kta-readme-modal-boite button") : null;
+    if (alerte) { const btns = alerte.querySelectorAll("button"); btns[btns.length - 1].click(); }
+    await S.pause(300);
+    clic("appliquer-refusee");
+    out.applique = { longueur: window.APP_CONFIG.stepLength, prefs: JSON.parse(localStorage.getItem("app_user_prefs") || "{}").stepLength,
+      champ: document.getElementById("cfg_stepLength").value, ligne: lire(), refus: A.lire().refus, n: A.lire().obs.length };
+    document.getElementById("kta-cfg-modal").querySelector(".kta-panneau-close").click(); await S.pause(200);
+    return out;
+  });
+  verifier(t3.ligne.etat.indexOf("0,74") >= 0 && t3.ligne.boutons.join() === "appliquer,refuser,mesures,raz",
+    "Réglages : « " + t3.ligne.etat + " » · Appliquer, Ne pas appliquer, Voir, Remettre à zéro", t3.ligne);
+  verifier(!!t3.refus && t3.refus.m === 0.74 && t3.longueurRefus === 0.7 && t3.refuse.boutons.indexOf("refuser") < 0 &&
+    t3.refuse.etat.indexOf(fr["podo.appris.etatRefusee"].split(" :")[0]) === 0,
+    "« Ne pas appliquer » : refus mémorisé, taille du pas inchangée, ligne « " + t3.refuse.etat + " »", t3.refuse);
+  verifier(!t3.toastsApresRefus.some(propose), "après un refus, un nouveau trajet ne repropose pas la même valeur", t3.toastsApresRefus);
+  verifier((t3.liste.match(/0,74/g) || []).length >= 6 && /80 m/.test(t3.liste), "« Voir les trajets mesurés » : une ligne par trajet (date, distance, pas, mètres par pas)",
+    t3.liste.slice(0, 200));
+  verifier(t3.applique.longueur === 0.74 && t3.applique.prefs === 0.74 && Number(t3.applique.champ) === 0.74 && t3.applique.refus === null &&
+    t3.applique.n === 7 && t3.applique.ligne.boutons.indexOf("appliquer") < 0,
+    "« Appliquer » : taille du pas = 0,74 m pour tous les plans, champ des Réglages à jour, plus rien à proposer", t3.applique);
+
+  // 4. Remise à zéro, réglage changé à la main, case décochée.
+  const t4 = await page.evaluate(async function () {
+    const S = window.__pd, A = S.a, out = {};
+    const fermer = async function () { document.getElementById("kta-cfg-modal").querySelector(".kta-panneau-close").click(); await S.pause(200); };
+    const obs = A.lire().obs;
+    window.afficherConfig(); await S.pause(300);
+    document.querySelector('#cfg_podo_appris [data-podo-appris="raz"]').click();
+    out.raz = { stock: localStorage.getItem(A.CLE), etat: document.getElementById("cfg_podo_appris_etat").textContent };
+    await fermer();
+    A.semer(obs);
+    window.afficherConfig(); await S.pause(300);
+    const champ = document.getElementById("cfg_stepLength"); champ.value = "0.7"; champ.dispatchEvent(new Event("change", { bubbles: true }));
+    out.main = { stock: localStorage.getItem(A.CLE), longueur: window.APP_CONFIG.stepLength };
+    A.semer(obs);
+    const sel = document.getElementById("cfg_stepThreshold"); sel.value = "12"; sel.dispatchEvent(new Event("change", { bubbles: true }));
+    out.sens = localStorage.getItem(A.CLE);
+    sel.value = "13"; sel.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("cfg_podoApprendre").click();
+    out.coupe = { conf: window.APP_CONFIG.podoApprendre, prefs: JSON.parse(localStorage.getItem("app_user_prefs")).podoApprendre };
+    await fermer();
+    await A.trajet();
+    out.coupeStock = localStorage.getItem(A.CLE);
+    window.setGlobalPodoOption("podoApprendre", null);
+    return out;
+  });
+  verifier(t4.raz.stock === null && t4.raz.etat === fr["podo.appris.aucune"], "« Remettre à zéro » : mesures effacées", t4.raz);
+  verifier(t4.main.stock === null && t4.main.longueur === 0.7 && t4.sens === null,
+    "taille du pas ou sensibilité changée à la main : les mesures sont oubliées (le réglage manuel gagne)", { main: t4.main, sens: t4.sens });
+  verifier(t4.coupe.conf === false && t4.coupe.prefs === false && t4.coupeStock === null,
+    "case décochée : un trajet ne laisse plus aucune mesure", t4);
+
+  // 5. Ce qui ne fait pas une observation.
+  const t5 = await page.evaluate(async function () {
+    const S = window.__pd, A = S.a, out = {};
+    const n = function () { const d = A.lire(); return d ? d.obs.length : 0; };
+    await A.trajet(function () { window.stopTracking(); window.startTracking(); });
+    out.arret = n();
+    A.ici(0); S.jouer(A.lignes.slice(0, 900)); A.ici(20); await S.pause(1900);
+    out.court = n();
+    A.reseau(false);
+    await A.trajet();
+    out.horsReseau = n();
+    A.reseau(true);
+    const vrai = window.ItiSurvol.urgenceEnCours;
+    window.ItiSurvol.urgenceEnCours = function () { return "sortie"; };
+    await A.trajet();
+    out.urgence = n();
+    window.ItiSurvol.urgenceEnCours = vrai;
+    A.ici(0); S.jouer(A.lignes); A.ici(80, { teleport: true }); await S.pause(1900);
+    out.teleport = n();
+    await A.trajet();
+    out.propre = n();
+    return out;
+  });
+  verifier(t5.arret === 0 && t5.court === 0 && t5.horsReseau === 0 && t5.urgence === 0 && t5.teleport === 0 && t5.propre === 1,
+    "pas d'observation : suivi arrêté en route, trajet trop court, pas de réseau entre les deux points, urgence en cours, téléportation ; un trajet propre en fait une",
+    t5);
+
+  // 6. Plan dont les mesures s'écartent de celles des autres plans : alerte d'échelle, pas de proposition.
+  const t6 = await page.evaluate(async function () {
+    const S = window.__pd, A = S.a, J = 24 * 3600 * 1000, t0 = Date.now() - 10 * J;
+    const o = function (i, plan, m) { return { t: t0 + i * J, plan: plan, d: 90, pas: Math.round(90 / m), m: m }; };
+    A.semer([o(0, "aaaaaaaa", 0.58), o(0.1, "aaaaaaaa", 0.585), o(0.2, "aaaaaaaa", 0.58), o(1, "bbbbbbbb", 0.59), o(1.1, "bbbbbbbb", 0.58),
+      o(1.2, "bbbbbbbb", 0.585), o(2, A.plan, 0.74), o(2.1, A.plan, 0.74)]);
+    const avant = A.toasts().length;
+    await A.trajet();
+    const est = window.KtaPodoAssistant.appris.etat().est;
+    const toasts = A.toasts().slice(avant);
+    window.afficherConfig(); await S.pause(300);
+    const z = document.getElementById("cfg_podo_appris");
+    const out = { est: est, toasts: toasts, etat: z.querySelector("#cfg_podo_appris_etat").textContent,
+      boutons: Array.prototype.map.call(z.querySelectorAll("[data-podo-appris]"), function (b) { return b.getAttribute("data-podo-appris"); }),
+      longueur: window.APP_CONFIG.stepLength };
+    document.getElementById("kta-cfg-modal").querySelector(".kta-panneau-close").click(); await S.pause(200);
+    window.stopTracking();
+    return out;
+  });
+  verifier(t6.est.planCourantEcarte === true && t6.est.m === 0.58 && t6.toasts.some(function (x) { return x.indexOf(fr["podo.appris.toastPlan"]) >= 0; }) &&
+    !t6.toasts.some(function (x) { return x.indexOf(fr["podo.appris.toast"].split(" :")[0]) >= 0; }),
+    "ce plan mesure 0,74 m quand deux autres plans donnent 0,58 m : alerte « " + fr["podo.appris.toastPlan"] + " », pas de proposition", t6);
+  verifier(t6.etat === fr["podo.appris.etatPlan"] && t6.boutons.indexOf("appliquer") < 0 && t6.longueur === 0.7,
+    "Réglages : l'échelle du plan est mise en cause, aucun bouton Appliquer", { etat: t6.etat, boutons: t6.boutons });
+  await page.context().close();
+}
+
 async function sectionTelephone(nav) {
   console.log("§ Téléphone 390×844 — panneau de diagnostic");
   const page = await ouvrirPage(nav, { width: 390, height: 844 });
@@ -782,6 +998,7 @@ async function sectionTelephone(nav) {
     await sectionNouveau(nav);
     await sectionGalerie(nav);
     await sectionCalibrage(nav);
+    await sectionAppris(nav);
     await sectionTelephone(nav);
   } catch (e) {
     problemes.push("exception : " + (e && e.stack || e));
