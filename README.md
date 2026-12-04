@@ -220,7 +220,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (167 modules)
+## 🟢 L'application : modules JS (168 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -437,6 +437,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `interfaceMaintenance.js` | Calibrage d'échelle, réinitialisation complète, mise à jour du code seul |
 | `northPicker.js` | Calibrage du Nord du plan en 2 clics |
 | `interfaceConfig.js` | Modale ⚙️ Réglages du plan, Perf ULTRA, multi-niveau, géoréférencement, niveau de travail |
+| `trackerReglages.js` | Fenêtre « Réglages du tracker » : pas (taille, sensibilité, allure), calibrage, navigation intelligente, réglages à l'essai, diagnostic en mode développeur ; sections repliables, valeur en cours sur chaque titre ; ouverte par la tuile « Réglages » du menu Tracker et la ligne de ⚙️ Réglages |
 | `filterPanel.js` | Modale ≡ Filtres : calques, niveaux, filtres de tags et de types |
 
 ### 🆘 Secours et confort

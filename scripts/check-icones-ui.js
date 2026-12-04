@@ -127,7 +127,7 @@ const CLES_C2 = {
     "heatmap.section.levels", "heatmap.section.session", "heatmap.section.visual", "heatmap.src.dataPoints",
     "heatmap.src.dataRoads", "heatmap.src.dataStructures", "heatmap.src.dataZones", "heatmap.src.editor",
     "heatmap.src.roads", "heatmap.src.structures", "heatmap.src.tracker", "heatmap.src.zones"],
-  "js/interface.js": ["ui.changePlan.myPlans", "ui.trackerWarn.wakeLock"],
+  "js/interface.js": ["trkregl.tuile", "ui.changePlan.myPlans", "ui.trackerWarn.wakeLock"],
   "js/interfaceConfig.js": ["config.debug.titre", "config.display.intersections.label",
     "config.display.north.calibrate", "config.display.north.label", "config.display.v3dPave.label",
     "config.display.voice.label", "config.display.wakelock.label", "config.fond.label", "config.georef.clearBtn",
@@ -135,7 +135,7 @@ const CLES_C2 = {
     "config.georef.titre", "config.globaux.btn", "config.globaux.titre", "config.jonction.titre", "config.zoneJonction.titre",
     "config.niveaux.active.titre", "config.niveaux.titre", "config.niveaux.visible.titre",
     "config.optionnels.titre", "config.perfultra.tousNiveaux.label", "config.perfultra.ultra.label",
-    "config.scope.badgeGlobal", "config.scope.badgePlan", "config.smartnav.titre", "config.steps.titre",
+    "config.scope.badgeGlobal", "config.scope.badgePlan",
     "config.titre", "config.tracker.clickBtn", "config.tracker.searchBtn", "config.tracker.titre"],
   "js/interfaceDistanceTotale.js": ["disttot.btn.erase", "disttot.modal.titre"],
   "js/interfaceItineraire.js": ["iti.action.titre", "iti.action.titreNav", "iti.avoid.clickMapActive",
@@ -184,6 +184,7 @@ const CLES_C2 = {
     "export.kmz.itineraire", "export.kmz.jonctions", "export.kmz.legend", "export.kmz.niveauxTitre",
     "export.kmz.points", "export.kmz.roads", "export.kmz.structures", "export.kmz.zones"],
   "js/tableEditor.js": ["tabledit.modal.titre"],
+  "js/trackerReglages.js": ["trkregl.titre"],
   "js/trackerReplay.js": ["replay.export.btn", "replay.modal.titre"],
   "js/volumeExploite.js": ["volume.titre"]
 };

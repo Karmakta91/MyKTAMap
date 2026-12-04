@@ -6,7 +6,7 @@
 
 // podoAssistant.js — outils autour du comptage des pas (le calcul vit dans js/ktaPodometre.js) :
 //   · panneau « Diagnostic des pas » : compteurs du comptage en cours (fréquence du capteur, cadence, seuil,
-//     candidats, rejets), ouvert depuis ⚙️ Réglages › Détection des pas en mode debug ;
+//     candidats, rejets), ouvert depuis Réglages du tracker › Diagnostic en mode debug ;
 //   · enregistreur de traces de capteurs : accélérations et rotations horodatées, repères posés à la main, nombre
 //     de pas réels saisi à la fin, fichier JSON enregistré par window.ktaEnregistrerFichier.
 //   · calibrage guidé : « marche 20 pas » (sensibilité) et « d'un point à un autre » (taille du pas) ;
@@ -282,7 +282,7 @@
   }
 
   // ── Calibrage ──────────────────────
-  // Deux gestes, ouverts depuis ⚙️ Réglages › Détection des pas, dans un panneau posé sur la carte :
+  // Deux gestes, ouverts depuis Réglages du tracker › Calibrer, dans un panneau posé sur la carte :
   //   « Marche 20 pas » → sensibilité (et allure) : la marche est enregistrée en mémoire puis rejouée à chaque cran
   //     (KtaPodometre.conseillerCrans) ; rien n'est gardé après le résultat ;
   //   « D'un point à un autre » → taille du pas : distance sur le réseau entre deux « Je suis ici », divisée par les
@@ -558,7 +558,7 @@
   // ── Longueur de pas proposée d'après les trajets ──────────────────────
   // Chaque trajet propre entre deux « Je suis ici » (kta:trackerRecalage) devient une observation gardée sur
   // l'appareil ; quand elles s'accordent sur une autre taille de pas, l'app le PROPOSE (toast, puis ligne des
-  // Réglages › Détection des pas). Calcul : KtaPodometre.estimer.
+  // Réglages du tracker › Calibrer). Calcul : KtaPodometre.estimer.
   // ⚠️ contrat (décision produit) : jamais appliqué sans accord ; réglage `APP_CONFIG.podoApprendre` pour couper ;
   //   stocké à part (CLE_APPRIS, hors `app_user_prefs`) : par appareil, ni synchronisé, ni exporté avec une session
   //   ou un plan ; ni position ni nom de plan (empreinte courte). Changer à la main la taille du pas, la sensibilité,
@@ -721,7 +721,7 @@
       else if (quoi === "raz") _apprisRaz();
       else if (quoi === "mesures") { window.ktaAlerte(_apprisTexteMesures(), { titre: t("podo.appris.voir") }); return; }
       rendreAppris(conteneur);
-      // La taille du pas affichée dans les Réglages suit ce qui vient d'être appliqué.
+      // La taille du pas affichée dans les Réglages du tracker suit ce qui vient d'être appliqué.
       const champ = document.getElementById("cfg_stepLength");
       if (champ && window.APP_CONFIG) champ.value = window.APP_CONFIG.stepLength;
     });

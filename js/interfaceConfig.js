@@ -915,7 +915,8 @@ function _bindCfgNiveauxLanceur() {
 
 // ── Application immédiate ──
 // Bornes = celles des champs (et de PODO_BORNES de config.js, qui refuse aussi). PUR : check-reglages-immediats.js
-// l'EXÉCUTE.
+// l'EXÉCUTE. Partagé avec la fenêtre « Réglages du tracker » (trackerReglages.js : pas et navigation intelligente)
+// par window._ktaCfgValider et window._ktaCfgMarquerChamp.
 const _CFG_BORNES = {
   cfg_scale:           { min: 0,   max: Infinity, strict: true },   // > 0, jamais de clamp
   cfg_startX:          { min: 0,   max: Infinity, entier: true },
@@ -952,45 +953,12 @@ function _cfgMarquerChamp(el, ok, r) {
   el.title = msg;
   _cfgToast(msg, "warn");
 }
+window._ktaCfgMarquerChamp = _cfgMarquerChamp;
 function _cfgSignalerChangement() {
   for (let i = 0; i < arguments.length; i++) {
     const el = arguments[i];
     if (el && typeof el.dispatchEvent === "function") el.dispatchEvent(new Event("change", { bubbles: true }));
   }
-}
-// Options d'un réglage à crans (sensibilité, allure) : la valeur de chaque option est celle du comptage à seuil
-// fixe (KtaPodometre.CRANS_*), le chiffre n'est pas montré. `cran` null = réglage enregistré loin de tout cran :
-// une option « Personnalisé » le garde tel quel tant qu'on ne choisit pas un cran.
-function _cfgOptionsCran(famille, crans, cran, valeur) {
-  const t = window.I18n.t.bind(window.I18n);
-  let html = "";
-  if (cran === null) {
-    html += '<option value="' + Number(valeur) + '" selected>' + window.ktaEsc(t("config.steps.perso")) + "</option>";
-  }
-  crans.forEach(function (c) {
-    html += '<option value="' + c.ancien + '"' + (c.id === cran ? " selected" : "") + ">" +
-      window.ktaEsc(t("config.steps." + famille + "." + c.id)) + "</option>";
-  });
-  return html;
-}
-// Longueur de pas proposée d'après les trajets (js/podoAssistant.js) : sa ligne d'état, et son oubli quand un réglage
-// du comptage change à la main.
-function _cfgRendreAppris() {
-  if (window.KtaPodoAssistant) window.KtaPodoAssistant.rendreAppris(document.getElementById("cfg_podo_appris"));
-}
-function _cfgOublierAppris() {
-  if (window.KtaPodoAssistant) window.KtaPodoAssistant.appris.raz();
-  _cfgRendreAppris();
-}
-// Les trois réglages de podomètre partent ENSEMBLE, depuis APP_CONFIG (validés un à un).
-function _cfgAppliquerPodometre() {
-  // GLOBAL : vaut pour tous les plans (décision produit).
-  if (typeof window.setGlobalPodometre !== "function") return;
-  window.setGlobalPodometre({
-    stepLength:    APP_CONFIG.stepLength,
-    stepThreshold: APP_CONFIG.stepThreshold,
-    stepCooldown:  APP_CONFIG.stepCooldown
-  });
 }
 // Départ X/Y : les deux champs se règlent l'un après l'autre → 600 ms de calme avant de replacer le suivi
 // (UN reset, pas deux). Fermer la modale l'exécute.
@@ -1029,51 +997,11 @@ function _bindReglagesImmediats() {
   ["cfg_startX", "cfg_startY"].forEach(function (id) {
     on(id, function (el) { const r = _cfgValider(id, el.value); _cfgMarquerChamp(el, r.ok, r); if (r.ok) _cfgAppliquerDepart(); });
   });
-  [["cfg_stepLength", "stepLength"], ["cfg_stepThreshold", "stepThreshold"], ["cfg_stepCooldown", "stepCooldown"]].forEach(function (p) {
-    on(p[0], function (el) {
-      const r = _cfgValider(p[0], el.value); _cfgMarquerChamp(el, r.ok, r); if (!r.ok) return;
-      APP_CONFIG[p[1]] = r.v;
-      _cfgAppliquerPodometre();
-      _cfgOublierAppris();   // réglage changé à la main : il gagne sur les trajets mesurés
-    });
-  });
-  // Options du comptage des pas : globales, appliquées au pas suivant.
-  [["cfg_podoNouveau", "podoNouveau", "config.steps.nouveau"],
-   ["cfg_podoLongGalerie", "podoLongGalerie", "config.steps.galerie"],
-   ["cfg_podoCadence", "podoCadence", "config.steps.cadence"],
-   ["cfg_podoApprendre", "podoApprendre", "config.steps.apprendre"]].forEach(function (p) {
-    on(p[0], function (el) {
-      if (typeof window.setGlobalPodoOption === "function") window.setGlobalPodoOption(p[1], !!el.checked);
-      // Autre comptage ou autre règle d'avance : les trajets déjà mesurés ne valent plus.
-      if (p[1] !== "podoApprendre") _cfgOublierAppris();
-      _cfgToast(window.I18n.t(el.checked ? p[2] + "On" : p[2] + "Off"), "success");
-    });
-  });
-  _cfgRendreAppris();
-  on("cfg_smartNav", function (el) {
-    if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, { smartNav: !!el.checked });
-    _cfgToast(window.I18n.t(el.checked ? "config.smartnav.toastOn" : "config.smartnav.toastOff"), "info");
-  });
-  [["cfg_smartNavRadius", "smartNavRadiusM"], ["cfg_smartNavHeading", "smartNavHeadingWeight"]].forEach(function (p) {
-    on(p[0], function (el) {
-      const r = _cfgValider(p[0], el.value); _cfgMarquerChamp(el, r.ok, r); if (!r.ok) return;
-      const patch = {}; patch[p[1]] = r.v;
-      if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, patch);
-    });
-  });
-  // Calibrage guidé : la fenêtre se ferme, le panneau reste au-dessus de la carte.
-  [["cfg_podo_calib_pas", "calibrerPas"], ["cfg_podo_calib_longueur", "calibrerLongueur"]].forEach(function (p) {
-    const b = document.getElementById(p[0]);
-    if (b) b.addEventListener("click", function () {
-      _cfgFermer();
-      if (window.KtaPodoAssistant) window.KtaPodoAssistant[p[1]]();
-    });
-  });
-  // Diagnostic des pas (mode debug) : la fenêtre se ferme, le panneau reste au-dessus de la carte.
-  const diag = document.getElementById("cfg_podo_diag");
-  if (diag) diag.addEventListener("click", function () {
+  // Pas, calibrage, navigation intelligente : leur fenêtre (trackerReglages.js) ; celle-ci se ferme.
+  const trk = document.getElementById("cfg_tracker_reglages");
+  if (trk) trk.addEventListener("click", function () {
     _cfgFermer();
-    if (window.KtaPodoAssistant) window.KtaPodoAssistant.ouvrirDiagnostic();
+    if (window.KtaTrackerReglages) window.KtaTrackerReglages.ouvrir();
   });
   const home = document.getElementById("cfg_globaux_home");
   if (home) home.addEventListener("click", function () {
@@ -1247,11 +1175,8 @@ function afficherConfig() {
 
         <!-- ════════ 3. 📍 NAVIGATION & TRACKER ════════ -->
         ${_cfgGroupeFin()}
-        ${_cfgGroupeDebut("config.group.navTracker", "mixte")}   <!-- 👣 v1.96.0 : départ et nav = ce plan, détection des pas = tous les plans -->
+        ${_cfgGroupeDebut("config.group.navTracker", "plan")}
 
-        <!-- 🆕 v1.49.0 (Lot C) — prérequis échelle PX/M (demande KARMA) : position de
-             départ, détection de pas et navigation intelligente dépendent tous de
-             l'échelle m/px. Bleu (info/prérequis) ≠ ambre (réglages dangereux). -->
         <div class="kta-aide-section">
           <div class="kta-aide-section-titre">${window.ktaIcone("locate-fixed")} ${window.I18n.t("config.tracker.titre")}</div>
           <div class="kta-cfg-grille">
@@ -1270,94 +1195,17 @@ function afficherConfig() {
           <div id="cfg_start_search_results" class="kta-kmz-search-results" style="display:none;"></div>
         </div>
 
-        <!-- Détection des pas — SANS l'échelle (extraite en groupe 2).
-             Les params de pas restent ici : longueur / seuil / cooldown. -->
+        <!-- Pas, calibrage, navigation intelligente et réglages à l'essai vivent dans la fenêtre « Réglages du
+             tracker » (trackerReglages.js), ouverte aussi par la tuile « Réglages » du menu Tracker. -->
         <div class="kta-aide-section">
-          <!-- 👣 v1.96.0 — portée GLOBALE, dite avec le MÊME badge que les groupes
-               (KARMA : « il me semblait que Détection des pas était appliqué à
-               tous les plans, or le groupe dit ce plan ») : le groupe passe en
-               « selon la ligne », et cette section porte son badge 🌍. -->
-          <div class="kta-aide-section-titre" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <span>${window.ktaIcone("footprints")} ${window.I18n.t("config.steps.titre")}</span>
-            <span class="kta-cfg-scope kta-cfg-scope-global">${window.ktaIcone("globe")} ${window.I18n.t("config.scope.badgeGlobal")}</span>
-          </div>
-          <!-- 🆕 v1.49.0 (Lot C) — avertissement réglages experts (demande KARMA) -->
-          <div style="margin:0 0 10px; padding:8px 10px; background:rgba(255,180,80,0.1); border:1px solid rgba(255,180,80,0.3); border-radius:6px; font-size:12px; color:var(--kta-avert); line-height:1.45;">
-            ${window.I18n.t("config.tracker.expertWarn")}
-          </div>
-          <div class="kta-cfg-grille">
-            <label class="kta-cfg-label">${window.I18n.t("config.steps.stepLength")}</label>
-            <input class="kta-cfg-input" id="cfg_stepLength" type="number" step="0.1" min="0" max="1.5" value="${c.stepLength}">
-            <label class="kta-cfg-label" for="cfg_stepThreshold">${window.I18n.t("config.steps.threshold")}</label>
-            <select class="kta-cfg-input" id="cfg_stepThreshold">
-              ${_cfgOptionsCran("sens", window.KtaPodometre.CRANS_SENSIBILITE, window.KtaPodometre.cranSensibilite(c.stepThreshold), c.stepThreshold)}
-            </select>
-            <label class="kta-cfg-label" for="cfg_stepCooldown">${window.I18n.t("config.steps.cooldown")}</label>
-            <select class="kta-cfg-input" id="cfg_stepCooldown">
-              ${_cfgOptionsCran("allure", window.KtaPodometre.CRANS_ALLURE, window.KtaPodometre.cranAllure(c.stepCooldown), c.stepCooldown)}
-            </select>
-          </div>
-          <div class="kta-cfg-aide-ligne">${window.I18n.t("config.steps.cransAide")}</div>
-          <div class="kta-kmz-pt-actions" style="margin-top:8px;">
-            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_calib_pas" type="button">${window.ktaIcone("footprints")} ${window.I18n.t("config.steps.calibPas")}</button>
-            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_calib_longueur" type="button">${window.ktaIcone("ruler")} ${window.I18n.t("config.steps.calibLongueur")}</button>
-          </div>
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="cfg_podoApprendre" ${c.podoApprendre !== false ? "checked" : ""}>
+          <button type="button" class="kta-perf-ultra-row kta-cfg-ligne-action" id="cfg_tracker_reglages">
+            <span class="kta-cfg-ligne-action-icone" aria-hidden="true">${window.ktaIcone("settings")}</span>
             <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.apprendre")}</span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.apprendreAide")}</span>
+              <span class="kta-perf-ultra-label">${window.I18n.t("trkregl.titre")}</span>
+              <span class="kta-perf-ultra-hint">${window.I18n.t("trkregl.lienAide")}</span>
             </span>
-          </label>
-          <div id="cfg_podo_appris"></div>
-          <div class="kta-cfg-sous-titre">${window.ktaIcone("sparkles")} ${window.I18n.t("config.steps.essaiTitre")}</div>
-          <label class="kta-perf-ultra-row" style="margin-top:0;">
-            <input type="checkbox" id="cfg_podoNouveau" ${c.podoNouveau === true ? "checked" : ""}>
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.nouveau")}</span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.nouveauAide")}</span>
-            </span>
-          </label>
-          <label class="kta-perf-ultra-row">
-            <input type="checkbox" id="cfg_podoLongGalerie" ${c.podoLongGalerie === true ? "checked" : ""}>
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.galerie")}</span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.galerieAide")}</span>
-            </span>
-          </label>
-          <label class="kta-perf-ultra-row">
-            <input type="checkbox" id="cfg_podoCadence" ${c.podoCadence === true ? "checked" : ""}>
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.steps.cadence")}</span>
-              <span class="kta-perf-ultra-hint">${window.I18n.t("config.steps.cadenceAide")}</span>
-            </span>
-          </label>
-          ${c.debugMode === true ? `<div class="kta-kmz-pt-actions" style="margin-top:8px;">
-            <button class="kta-btn kta-btn-ghost kta-btn-small" id="cfg_podo_diag" type="button">${window.ktaIcone("bug")} ${window.I18n.t("config.steps.diagBtn")}</button>
-          </div>` : ""}
-        </div>
-
-        <div class="kta-aide-section">
-          <div class="kta-aide-section-titre">${window.ktaIcone("magnet")} ${window.I18n.t("config.smartnav.titre")}</div>
-          <label class="kta-perf-ultra-row" style="margin-top:0;">
-            <input type="checkbox" id="cfg_smartNav" ${c.smartNav === true ? "checked" : ""}>
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label">${window.I18n.t("config.smartnav.label")}</span>
-            </span>
-          </label>
-          <!-- 🆕 v1.49.0 (Lot C) — tolérances réglables du verrou sur tracé + avertissement -->
-          <div style="margin:10px 0 8px; padding:8px 10px; background:rgba(255,180,80,0.1); border:1px solid rgba(255,180,80,0.3); border-radius:6px; font-size:12px; color:var(--kta-avert); line-height:1.45;">
-            ${window.I18n.t("config.smartnav.warn")}
-          </div>
-          <div class="kta-cfg-row">
-            <label class="kta-cfg-label">${window.I18n.t("config.smartnav.radiusLabel")}</label>
-            <input class="kta-cfg-input" id="cfg_smartNavRadius" type="number" step="0.5" min="1" max="50" value="${Number.isFinite(c.smartNavRadiusM) ? c.smartNavRadiusM : 6}">
-          </div>
-          <div class="kta-cfg-row">
-            <label class="kta-cfg-label">${window.I18n.t("config.smartnav.headingLabel")}</label>
-            <input class="kta-cfg-input" id="cfg_smartNavHeading" type="number" step="0.05" min="0" max="5" value="${Number.isFinite(c.smartNavHeadingWeight) ? c.smartNavHeadingWeight : 0.7}">
-          </div>
-
+            <span class="kta-cfg-ligne-action-chevron" aria-hidden="true">›</span>
+          </button>
         </div>
 
         <!-- ════════ 4. 🎨 AFFICHAGE ════════ -->

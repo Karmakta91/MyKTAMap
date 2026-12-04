@@ -548,6 +548,8 @@ const ASSETS_TO_CACHE = [
   "./js/northPicker.js",
   // Module issu d'interface.js — modale Réglages + sections Perf ULTRA + M-LVL + Géoref + helpers
   "./js/interfaceConfig.js",
+  // Fenêtre « Réglages du tracker » (pas, calibrage, navigation intelligente)
+  "./js/trackerReglages.js",
   // FilterPanel (modale unifiée Filtres ≡)
   "./js/filterPanel.js",
   // Helper window._loadCssOnce(href, id).

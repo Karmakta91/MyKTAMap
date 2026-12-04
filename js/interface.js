@@ -2668,6 +2668,17 @@ _setGroupeModeActif("tracker", isTracking, null);
           }
         }
       },
+      // Réglages du tracker (pas, calibrage, navigation intelligente) : leur fenêtre, trackerReglages.js.
+      // ⚠️ contrat (décision produit) : ouverte depuis la vue 3D, la tuile ne la ferme pas (pas de `carte: true`) ;
+      // la fenêtre se pose devant la vue.
+      {
+        icone: window.ktaIcone("settings"),
+        titre: window.I18n.t("trkregl.tuile"),
+        section: "outils",
+        onClick: function() {
+          if (window.KtaTrackerReglages) window.KtaTrackerReglages.ouvrir();
+        }
+      },
       // Urgence en fin de liste, fond rouge (kta-sous-action-urgence → section « urgence »).
       {
         icone: window.ktaIcone("life-buoy"),

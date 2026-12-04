@@ -713,6 +713,7 @@ const AIDE_PAR_MODALE = {
   "kta-secours-modal":        "mode-secours",
   "kta-histoire-modal":       "histoire",
   "kta-tracker-modal":        "menu-tracker",
+  "kta-trk-regl":             "tracker",
   "kta-planner-modal":        "creer-modifier-plan",
   "kta-jrn-modal":            "carnet",
   "kta-osm-filters-modal":    "vue-osm",
