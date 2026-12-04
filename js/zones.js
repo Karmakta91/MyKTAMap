@@ -9,7 +9,7 @@
 // Expose : window.initZones, toggleZoneMode, getZones/setZones, getCurrentZone(Index), …
 // 🩸 La zone INACCESSIBLE bloque le pathfinder (segment qui traverse le polygone retiré du graphe) ; ses
 //   hachures sont un CanvasPattern (styleResolver.js) sur le canvas commun : elle passe sous les structures.
-// ⚠️ Masse au sol (`masse-sol`, remblai partiel) : `comble` = part de la hauteur de galerie comblée (−1 à 1, absent =
+// ⚠️ Masse au sol (`masse-sol`, sol relevé / abaissé ; liseré grené du bord : ktaLisereZone) : `comble` = part de la hauteur de galerie comblée (−1 à 1, absent =
 //   ½ ; styleResolver.js > ktaCombleZone) ; ses grains suivent cette part (ktaResolveStyle(…, { comble })). `rampes`
 //   = [{ bord }] : chevrons de pente pointés vers le haut, à la couleur du contour (ktaChevronsRampes, masseSol.js >
 //   chevrons) ; « Placer une pente » (ktaArmerRampe) : bandeau `.kta-iti-floater`, un toucher sur le bord bas.
@@ -320,6 +320,8 @@ function renderZones() {
       }
     } else {
       const polygonOpts = style;
+      // Masse au sol : liseré grené posé AVANT le polygone (le contour tireté reste dessus).
+      window.ktaLisereZone(zone, target, style).forEach(function(c) { zoneLayers.push(c); });
       const polygon = L.polygon(latlngs, polygonOpts).addTo(target);
       zoneLayers.push(polygon);
       // Masse au sol : chevrons de pente de ses rampes, à la couleur du contour.
@@ -532,6 +534,40 @@ window.ktaFormesAjustables.zones = {
   minimum: function() { return 3; },
   libelle: function(z) { return _labelTypeZone(z.type); },
   rendre: function() { renderZones(); }
+};
+
+// ── Liseré grené d'une masse au sol ──────────────────────────────
+// Bande de grains le long du contour de `zone` sur `layer` (`style.lisere` du canon : points ronds à la couleur du
+// fond, styleResolver.js > CANON.zones["masse-sol"]), jamais interactive → couches ([] pour tout autre type).
+// ⚠️ contrat : à poser AVANT le polygone de la zone (le canvas peint dans l'ordre d'ajout) ; les exports image
+// peignent la même bande par ktaPeindreLisere (exporter.js, utils.js > telechargerPlan).
+window.ktaLisereZone = function(zone, layer, style) {
+  const l = style && style.lisere;
+  if (!l || !l.color || !layer || !zone || !Array.isArray(zone.points) || zone.points.length < 3) return [];
+  const ll = zone.points.map(function(q) { return convertCoord(q.x, q.y); });
+  ll.push(ll[0]);
+  return [L.polyline(ll, { color: l.color, weight: l.weight, opacity: l.opacity, dashArray: l.dashArray,
+    lineCap: "round", lineJoin: "round", interactive: false, className: "kta-masse-lisere" }).addTo(layer)];
+};
+
+// La même bande sur un canvas d'export : `pts` = sommets en px du canvas, `k` = échelle des épaisseurs (1 par
+// défaut). Rien pour un style sans liseré.
+window.ktaPeindreLisere = function(ctx, pts, style, k) {
+  const l = style && style.lisere;
+  if (!l || !l.color || !ctx || !Array.isArray(pts) || pts.length < 3) return;
+  const e = k > 0 ? k : 1;
+  ctx.save();
+  ctx.beginPath();
+  pts.forEach(function(q, i) { if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+  ctx.closePath();
+  ctx.strokeStyle = l.color;
+  ctx.globalAlpha = l.opacity;
+  ctx.lineWidth = l.weight * e;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.setLineDash(String(l.dashArray).split(" ").map(function(v) { return Number(v) * e; }));
+  ctx.stroke();
+  ctx.restore();
 };
 
 // ── Rampes d'une masse au sol ──────────────────────────────

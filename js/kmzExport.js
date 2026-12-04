@@ -524,6 +524,8 @@
     if (categorie === "zones") {
       // Zone jonction : voile léger comme sur la carte (une salle où d'autres objets restent lisibles).
       if (cle === "pente") return { width: 2, fillAlpha: 0.3 };
+      // Masse au sol : voile léger comme sur la carte (ce qu'il y a dessous reste lisible).
+      if (cle === "masse-sol") return { width: 2, fillAlpha: 0.3 };
       return { width: 2, fillAlpha: (cle === "inaccessible") ? 0.65 : 0.6 };
     }
     // Structures : front (polyline) = LineString épaisse SANS remplissage ; pilier/mur = polygone.

@@ -3499,13 +3499,16 @@ function ajouterPointsDepuisJSON(url, layer) {
           // Masse au sol : fiche même sans note (elle seule dit sa part comblée).
           const hasNoteROZone = !!(zone.description && String(zone.description).trim()) || zone.type === "masse-sol";
           const polyOpts = Object.assign({}, style, { interactive: hasNoteROZone });
+          // Masse au sol : liseré grené, posé avant le polygone (zones.js > ktaLisereZone) ; il suit la visibilité de
+          // la zone avec ses marques de niveau (_filtreNiveauSurPolygonData).
+          const lisere = typeof window.ktaLisereZone === "function" ? window.ktaLisereZone(zone, layer, style) : [];
           const polygon = L.polygon(latlngs, polyOpts).addTo(layer);
           // Masse au sol : chevrons de pente de ses rampes (zones.js > ktaChevronsRampes).
           if (typeof window.ktaChevronsRampes === "function") window.ktaChevronsRampes(zone, layer, style.color);
           // Sol abaissé qui débouche : flèche ↓ sur son niveau, contour de l'ouverture sur celui du dessous ; les deux
           // jeux sont posés, _filtreNiveauSurPolygonData montre celui du niveau affiché.
           const marques = typeof window.ktaMarquesDebouche !== "function" ? null : {
-            niveau: window.ktaMarquesDebouche(zone, layer, style.color, "niveau"),
+            niveau: lisere.concat(window.ktaMarquesDebouche(zone, layer, style.color, "niveau")),
             dessous: window.ktaMarquesDebouche(zone, layer, style.color, "dessous")
           };
           if (hasNoteROZone && typeof window.attacherNotePopup === "function") {
@@ -3737,6 +3740,10 @@ async function telechargerPlan() {
     // `structure` : contour à la loi des structures, sinon (zone) `style.weight`.
     function drawPolygon(points, style, structure) {
       if (!points || points.length < 3) return;
+      // Masse au sol : liseré grené sous la zone, comme sur la carte (zones.js > ktaPeindreLisere).
+      if (style.lisere && typeof window.ktaPeindreLisere === "function") {
+        window.ktaPeindreLisere(ctx, points.map(function(p) { return { x: p.x, y: toCanvasY(p.y) }; }), style, 1);
+      }
 
       ctx.save();
       ctx.beginPath();

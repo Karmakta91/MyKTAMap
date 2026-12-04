@@ -19161,7 +19161,7 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
 .kta-legende-trait.kta-legende-rampe { display: inline-flex; align-items: center; justify-content: center;
   height: 14px; }
 .kta-legende-rampe svg { width: 16px; height: 16px; stroke-width: 3; }
-.leaflet-interactive.kta-rampe-chevron, .kta-rampe-chevron { pointer-events: none; }
+.leaflet-interactive.kta-rampe-chevron, .kta-rampe-chevron, .kta-masse-lisere { pointer-events: none; }
 /* Sol abaissé qui débouche : marques de la carte (zones.js > ktaMarquesDebouche). L'étiquette est posée sur le papier
    du plan, qui ne suit pas le thème : couleurs fixes, liseré clair comme les chevrons de pente. */
 .kta-debouche-fleche, .kta-debouche-ouverture, .kta-debouche-lisere, .kta-debouche-apercu { pointer-events: none; }

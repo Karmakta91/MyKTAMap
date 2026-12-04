@@ -9,7 +9,8 @@
 //   categorie ∈ "traces" | "zones" | "structures" ; types `cust-*` résolus via LegendCustomization.
 //   Sans opts : style de la carte, `inaccessible` hachurée par un CanvasPattern (même canvas que les
 //   autres vecteurs : l'ordre d'empilement zones < structures tient). opts.flat = true → aplat de repli
-//   (export bitmap, KMZ, fond OSM, pastilles). opts.comble (−1 à 1, absent = ½) → densité des grains de `masse-sol`.
+//   (export bitmap, KMZ, fond OSM, pastilles). opts.comble (−1 à 1, absent = ½) → densité des grains de `masse-sol`,
+//   dont le style porte aussi `lisere` { color, weight, dashArray, opacity } (bande grenée du bord, à peindre).
 //   opts.nonExploitee → masse non exploitée : même sable, appareil de blocs sans grains (aplat plus dense en flat).
 //   opts.debouche → sol abaissé qui débouche sur le niveau du dessous : même sable, quadrillage en losanges (aplat
 //   plus dense en flat).
@@ -52,26 +53,35 @@
         _flatFill: "#7a0000", _flatFillOpacity: 0.65,
         _motif: { voile: "#cc0000", voileOpacite: 0.45, raie: "#1a1f2e", largeur: 4, pas: 14 }
       },
-      // Masse au sol (remblai partiel) : sable translucide, grains sombres et galets clairs dont le NOMBRE suit la
-      // part comblée (`opts.comble` = zone.comble) — `_motif.genre` "grains" (_motifCanvas) ; contour tireté court
-      // (jamais les tirets 10 6 de la jonction). Aplat de repli : le sable à 50 %. Décision produit (maquette B).
-      // Part négative (sol abaissé) : même sable et même contour, sans galets, grains CLAIRS en creux (`creux`, ombre
+      // Masse au sol (sol relevé / abaissé). ⚠️ contrat (décision produit) : dessin ALLÉGÉ, fixe, pour lire ce qu'il y
+      // a dessous sur une grande zone — voile léger du sable (`_motif.fondOpacite`), grains clairsemés (`tuile`,
+      // `cases`) et LISERÉ grené au bord (`lisere` : points ronds à la couleur du fond, couleur choisie comprise,
+      // peints par zones.js > ktaLisereZone sur la carte et par les exports canvas). `_motif.genre` "grains"
+      // (_motifCanvas) : grains sombres et galets clairs dont le NOMBRE suit la part comblée (`opts.comble`) ;
+      // contour tireté court (jamais les tirets 10 6 de la jonction). Aplat de repli, léger lui aussi.
+      // Part négative (sol abaissé) : même voile et même contour, sans galets, grains CLAIRS en creux (`creux`, ombre
       // `grain` décalée) dont le nombre suit |comble|.
-      // Masse NON EXPLOITÉE (`nature: "non-exploitee"`, part > 0 : ktaMasseNonExploitee) : même sable, appareil de
-      // blocs (`blocs`) au trait `grain`, sans grains ni galets, quelle que soit la part ; aplat plus dense
-      // (`_flatFillOpacityNe`) là où il n'y a pas de motif (export PNG, KMZ, fond OSM, pastille).
-      // Sol abaissé qui DÉBOUCHE (masseSol.js > debouche, `opts.debouche`) : même sable, quadrillage en losanges
-      // (`losanges`, deux familles de traits à 45°) au trait `grain`, sans grains : une ouverture, pas un creux ;
-      // aplat `_flatFillOpacityDb` là où il n'y a pas de motif.
+      // Masse NON EXPLOITÉE (`nature: "non-exploitee"`, part > 0 : ktaMasseNonExploitee) : appareil de blocs (`blocs`)
+      // au trait `grain`, sans grains ni galets, quelle que soit la part ; aplat `_flatFillOpacityNe` là où il n'y a
+      // pas de motif (export PNG, fond OSM).
+      // Sol abaissé qui DÉBOUCHE (masseSol.js > debouche, `opts.debouche`) : quadrillage en losanges (`losanges`,
+      // deux familles de traits à 45°) au trait `grain`, sans grains : une ouverture, pas un creux ; aplat
+      // `_flatFillOpacityDb` là où il n'y a pas de motif.
+      // `echantillon` : la tuile serrée des pastilles et de la légende (13 px de côté : le dessin allégé y serait
+      // vide), opaque, mêmes couleurs.
       "masse-sol": {
         color: "#6b5532", fillColor: "#c9b48c", fillOpacity: 1, weight: 3, opacity: 1, dashArray: "4 3",
-        _flatFill: "#c9b48c", _flatFillOpacity: 0.5,
-        _motif: { genre: "grains", fondOpacite: 0.5, grain: "#45361f", galet: "#efe6d0", creux: "#f7f1e3", tuile: 48,
-          cases: [11, 10],
+        _flatFill: "#c9b48c", _flatFillOpacity: 0.2,
+        lisere: { weight: 9, dashArray: "1 10", opacity: 0.9 },
+        _motif: { genre: "grains", fondOpacite: 0.16, grain: "#45361f", galet: "#efe6d0", creux: "#f7f1e3", tuile: 96,
+          cases: [10, 9],
           rGrain: 1.4, rGalet: 2.6, partGalets: 0.3, plafond: 0.85,
-          blocs: { haut: 12, long: 24, trait: 1.3, opacite: 0.8 },
-          losanges: { pas: 12, trait: 1.2, opacite: 0.75 } },
-        _flatFillOpacityNe: 0.85, _flatFillOpacityDb: 0.7
+          blocs: { haut: 16, long: 32, trait: 1.2, opacite: 0.6 },
+          losanges: { pas: 16, trait: 1.2, opacite: 0.6 },
+          echantillon: { fondOpacite: 0.5, tuile: 48, cases: [11, 10],
+            blocs: { haut: 12, long: 24, trait: 1.3, opacite: 0.8 },
+            losanges: { pas: 12, trait: 1.2, opacite: 0.75 } } },
+        _flatFillOpacityNe: 0.45, _flatFillOpacityDb: 0.32
       },
       // Zone jonction (salle dont le sol monte d'un niveau à l'autre). ⚠️ contrat (décision produit) : sa couleur
       // EST celle du tracé jonction (`_couleurDe`, couleur choisie comprise) : changer l'une change l'autre. Les
@@ -197,10 +207,11 @@
       for (let dx = -T; dx <= T; dx += T) for (let dy = -T; dy <= T; dy += T) {
         g.beginPath();
         if (creux) {
-          // En creux : ombre sombre en haut à gauche, grain clair par-dessus (un petit trou dans le sable).
-          g.globalAlpha = 0.55;
+          // En creux : ombre sombre en haut à gauche, grain clair par-dessus (un petit trou dans le sable) ; l'ombre
+          // porte le dessin sur un voile léger, où le grain clair seul ne se verrait pas.
+          g.globalAlpha = 0.85;
           g.fillStyle = m.grain;
-          g.arc(p.x + dx - 0.6, p.y + dy - 0.6, m.rGrain * 1.2, 0, 2 * Math.PI);
+          g.arc(p.x + dx - 0.8, p.y + dy - 0.8, m.rGrain * 1.3, 0, 2 * Math.PI);
           g.fill();
           g.globalAlpha = 1;
           g.beginPath();
@@ -303,7 +314,8 @@
     return motif;
   }
 
-  // Échantillon de légende d'un type à grains : la tuile du cran ½ en image (data:), OPAQUE — fond composé sur le
+  // Échantillon de légende d'un type à grains : la tuile serrée (`m.echantillon`) du cran ½ en image (data:), OPAQUE —
+  // fond composé sur le
   // papier du plan : sur une surface sombre de l'interface, le sable translucide sortait brun foncé. null sans canvas.
   // `genre` : "ne" (blocs, masse non exploitée), "db" (losanges, sol abaissé qui débouche), sinon les grains.
   const _echantillons = {};
@@ -316,9 +328,10 @@
         const c = document.createElement("canvas");
         const g = c.getContext && c.getContext("2d");
         if (g && typeof c.toDataURL === "function") {
-          if (genre === "ne") _tuileBlocs(c, g, fond, m);
-          else if (genre === "db") _tuileLosanges(c, g, fond, m);
-          else _tuileGrains(c, g, fond, m, _partGrains(m, 0.5));
+          const me = Object.assign({}, m, m.echantillon || {});
+          if (genre === "ne") _tuileBlocs(c, g, fond, me);
+          else if (genre === "db") _tuileLosanges(c, g, fond, me);
+          else _tuileGrains(c, g, fond, me, _partGrains(me, 0.5));
           g.globalCompositeOperation = "destination-over";
           g.fillStyle = "#ffffff";
           g.fillRect(0, 0, c.width, c.height);
@@ -407,6 +420,8 @@
       // ⚠️ APRÈS l'aplat : la couleur choisie prime sur tout, motif compris.
       const fondCanon = s.fillColor;
       _appliquerOverride(categorie, cle, s);
+      // Liseré grené du bord : à la couleur du fond (celle que l'utilisateur a choisie, s'il en a choisi une).
+      if (s.lisere) s.lisere.color = s.fillColor;
       if (!plat && s._motif && s.fillColor === fondCanon) {
         const part = s._motif.genre !== "grains" ? undefined
           : (ne && s._motif.blocs) ? "ne" : (db && s._motif.losanges) ? "db"

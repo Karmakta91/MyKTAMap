@@ -81,7 +81,7 @@ function charger(win, fichiers) {
     t("empilement : eau < masse au sol < remblais (Comblé) < effondrement < inaccessible",
       O.eau < O["masse-sol"] && O["masse-sol"] < O.remblais && O.remblais < O.effondrement &&
       O.effondrement < O.inaccessible);
-    t("aplat (exports, KMZ, OSM) : sable à 50 %, contour brun",
+    t("aplat (exports, KMZ, OSM) : sable léger, contour brun",
       J(w.ktaResolveStyle("zones", "masse-sol", { flat: true })).indexOf('"fillColor":"#c9b48c"') >= 0);
   }
 
@@ -525,8 +525,8 @@ function charger(win, fichiers) {
       delete z().debouche;
     }
     t("canon : aplat du débouché plus dense que celui d'un sol abaissé (exports, KMZ), clés internes retirées",
-      sR("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.7 &&
-      sR("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.5 &&
+      sR("zones", "masse-sol", { flat: true, comble: -0.5, debouche: true }).fillOpacity === 0.32 &&
+      sR("zones", "masse-sol", { flat: true, comble: -0.5 }).fillOpacity === 0.2 &&
       !("_flatFillOpacityDb" in sR("zones", "masse-sol", { debouche: true })));
     // Échanges : KMZ, GeoJSON, SIG.
     const KE = w.KmzExport, GJ = w.GeojsonExport;

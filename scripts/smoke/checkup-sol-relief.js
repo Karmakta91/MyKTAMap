@@ -15,7 +15,9 @@
 //    un cran touché sur un débouché le referme et écrit la part dans la MÊME entrée ; le segment change le signe ;
 //    « Autre » : champ, ± et ✓ / Entrée, −1,5 refusé dans la fiche, 1,2 propose Comblé ; « Itinéraire par ce trou »
 //    et « Pentes (n) » repliés, leur ouverture gardée d'un geste à l'autre ; lecture seule : refus dit dans la fiche.
-// C. Téléphone : les cinq groupes de dessin tiennent dans la barre de droite (entre la barre du haut et la barre
+// C. Dessin 2D allégé (PC) : motif en CanvasPattern, liseré grené posé avant la zone ; export image sur fond blanc :
+//    voile léger au centre, grains du liseré au bord.
+// D. Téléphone : les cinq groupes de dessin tiennent dans la barre de droite (entre la barre du haut et la barre
 //    d'état, sans recouvrement) ; le panneau « Sol et relief » tient à l'écran ; la fiche s'ouvre en fenêtre, ses
 //    crans (≥ 44 px) et son segment tiennent dans la largeur ; un cran touché AU DOIGT s'applique. Téléphone couché
 //    667 × 375 : chaque bouton de la colonne de droite reste sous le doigt (≥ 24 px), au-dessus de la barre d'état.
@@ -391,6 +393,54 @@ async function pc(nav) {
   });
   z = await zoneDe(page, "zn_sr_r");
   verifier(/Lecture seule/.test(ro.statut) && z.comble === null, "lecture seule : cran refusé, dit dans la fiche, rien d'écrit", ro);
+
+  // ── C. Dessin 2D allégé : carte, export image, « Télécharger le plan » ──
+  await page.evaluate(function () { if (window.map.closePopup) window.map.closePopup(); });
+  const d = await page.evaluate(async function () {
+    const W = window.APP_CONFIG.imageWidth, H = window.APP_CONFIG.imageHeight;
+    const x0 = Math.round(W * 0.2), y0 = Math.round(H * 0.2), x1 = Math.round(W * 0.6), y1 = Math.round(H * 0.6);
+    window.setZones([{ uid: "zn_sr_g", type: "masse-sol", level: 0, comble: 0.5,
+      points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] }]);
+    await new Promise(function (r) { setTimeout(r, 400); });
+    const r = { couches: [] };
+    window.map.eachLayer(function (l) {
+      const o = l.options || {};
+      if (o.className === "kta-masse-lisere") r.couches.push("lisere");
+      if (l._ktaUid === "zn_sr_g") { r.couches.push("zone"); r.motif = o.fillColor instanceof CanvasPattern; }
+      if (o.className === "kta-masse-lisere") r.lisere = { couleur: o.color, tirets: o.dashArray, rond: o.lineCap, inter: o.interactive };
+    });
+    const canon = window.ktaResolveStyle("zones", "masse-sol", { flat: true });
+    r.canon = { voile: canon.fillOpacity, lisere: canon.lisere };
+    // Pixels d'un canvas d'export : `k` px du canvas par px du plan. Fond blanc, sans image ni calque.
+    const lire = function (cv, k) {
+      const g = cv.getContext("2d"), cx = Math.round((x0 + x1) / 2 * k), cy = Math.round((y0 + y1) / 2 * k);
+      const c = g.getImageData(cx, cy, 1, 1).data;
+      // Rangée juste au-dessus du bord haut, hors de la zone : seuls les grains du liseré y débordent.
+      const ep = canon.lisere.weight * k, y = Math.round(y0 * k - ep * 0.36), L = Math.round((x1 - x0) * k);
+      const rg = g.getImageData(Math.round(x0 * k), y, L, 1).data;
+      let sable = 0, blanc = 0;
+      for (let i = 0; i < L; i++) {
+        const R = rg[i * 4], G = rg[i * 4 + 1], B = rg[i * 4 + 2];
+        if (R > 245 && G > 245 && B > 245) blanc++;
+        else if (Math.abs(R - 0xc9) < 40 && Math.abs(G - 0xb4) < 40 && Math.abs(B - 0x8c) < 50) sable++;
+      }
+      return { centre: [c[0], c[1], c[2]], sable: sable, blanc: blanc, largeur: L };
+    };
+    const cv = await window.MyKTAMapExporterGenererCanvas({ ann: { points: false, roads: false, zones: true,
+      structures: false }, scale: 1, bg: "white", imageLayers: {}, dataLayers: {} });
+    r.avance = lire(cv, cv.width / W);
+    return r;
+  });
+  verifier(d.motif && JSON.stringify(d.couches) === JSON.stringify(["lisere", "zone"]) && d.lisere &&
+    d.lisere.couleur === "#c9b48c" && d.lisere.rond === "round" && d.lisere.inter === false,
+    "carte : motif en CanvasPattern, liseré grené (points ronds à la couleur du sable) posé AVANT la zone, jamais " +
+    "interactif", d);
+  verifier(d.canon.voile <= 0.25 && d.canon.lisere && d.canon.lisere.color === "#c9b48c",
+    "canon : voile léger (aplat ≤ 25 %), liseré à la couleur du fond", d.canon);
+  const clair = function (c) { return c[0] > 225 && c[1] > 220 && c[2] > 205 && c[2] < 250; };
+  verifier(clair(d.avance.centre) && d.avance.sable > 0 && d.avance.blanc > 0,
+    "export image : voile léger au centre de la zone (le fond reste lisible), grains du liseré au bord, séparés " +
+    "par du blanc", d.avance);
 
   verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 3));
   await ctx.close();
