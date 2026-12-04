@@ -19,7 +19,9 @@ function actif() {
   return !fs.existsSync(path.join(RACINE, "data", "test", "plan-config.json"));
 }
 
-const L = 800, H = 600;
+// Dimensions et échelle d'un relevé fictif complet : des checkups placent des objets à quelques dizaines de mètres du
+// centre et mesurent à l'écran (vue 3D, sommets), ce qui suppose un plan de cette taille.
+const L = 4000, H = 2251, ECHELLE = 6.252;
 
 function crc32(buf) {
   let c, crc = 0xffffffff;
@@ -47,20 +49,21 @@ function png() {
 }
 const INDEX = { plans: [{ id: "test", path: "data/test", name: "Relevé fictif de test", multiLevel: true }] };
 const CONFIG = { plan: { name: "Relevé fictif de test", version: "V1", imageWidth: L, imageHeight: H, baseImage: "base.png" },
-  dataLayers: [] };
+  dataLayers: [], tracking: { startX: Math.round(L / 2), startY: Math.round(H / 2), scale: ECHELLE } };
 // KTA_PLAN_SYNTH_HAUTEUR=<m> : hauteur de galerie du niveau 0 portée par le plan (le relevé complet en a une autre que
 // le défaut) — pour prouver qu'un checkup ne suppose pas la hauteur.
 if (Number(process.env.KTA_PLAN_SYNTH_HAUTEUR) > 0) CONFIG.plan.niveauxHauteur = { 0: Number(process.env.KTA_PLAN_SYNTH_HAUTEUR) };
 
 // Réponse synthétique à un chemin HTTP (ex. "/data/test/base.png"), ou null : le serveur des harnais l'appelle
 // avant de lire le disque, donc tous les moteurs (Chromium, WebKit) et tous les checkups la voient, sans route à poser.
+let _png = null;   // 4000 × 2251 : construit une fois
 function reponse(urlPath) {
   if (!actif()) return null;
   if (urlPath === "/data/index.json") return { type: "application/json", corps: JSON.stringify(INDEX) };
   if (urlPath.indexOf("/data/test/") !== 0) return null;
   const f = urlPath.split("/").pop();
   if (f === "plan-config.json") return { type: "application/json", corps: JSON.stringify(CONFIG) };
-  if (f === "base.png") return { type: "image/png", corps: png() };
+  if (f === "base.png") return { type: "image/png", corps: _png || (_png = png()) };
   return null;
 }
 module.exports = { reponse, actif };
