@@ -37,8 +37,11 @@ function verifier(c, msg, detail) { if (c) ok(msg); else pb(msg + (detail !== un
 
 // Réseau : O au centre. Est : galerie droite O → E (200 px, en 4 segments). Ouest : O → W (300 px).
 // Détour de l'est : O → (0,100) → (200,100) → E (400 px). Zone sur la galerie droite, de x+80 à x+120.
+// ⚠️ Le vide d'une masse = hauteur du niveau − sol (part × hauteur) : les seuils du test (¼ < 1,8 m, ¾ à plat ventre,
+// 0,95 coupé) supposent 2 m. La hauteur est posée ici, jamais lue du plan (un relevé fictif complet en a une autre).
 function semer(page, opts) {
   return page.evaluate(function (opts) {
+    window.setHauteurNiveau(0, 2);
     const c = window.map.getCenter();
     const x = Math.round(c.lng), y = Math.round(window.PLAN_CONFIG.plan.imageHeight - c.lat);
     window.__cci = { x: x, y: y };
