@@ -1,13 +1,23 @@
 // =====================================================================
 // plan-synthetique.js — relevé fictif minimal servi par interception (banc des checkups)
 // =====================================================================
-// Pour une copie de travail sans data/test (dossier non suivi par Git) : `installer(ctxOuPage)` répond à
+// Pour une copie de travail sans data/test (dossier non suivi par Git) : `reponse(chemin)` répond à
 // data/index.json et à data/test/* avec un plan « Relevé fictif de test » vide (image unie, aucun calque),
-// que les checkups trouvent par son nom comme le vrai. Opt-in : KTA_PLAN_SYNTH=1 (sinon `installer` ne fait rien
-// et le plan fictif du dépôt reste servi tel quel). Rien de réel ici.
+// que les checkups trouvent par son nom comme le vrai. Appelé par server.js, donc valable pour tous les moteurs.
+// Automatique quand data/test/plan-config.json est absent du disque ; KTA_PLAN_SYNTH=1 le force, =0 l'interdit.
+// ⚠️ Poste avec un vrai data/test : jamais actif par défaut, le plan du poste est servi tel quel. Rien de réel ici.
 // =====================================================================
 "use strict";
+const fs = require("fs");
+const path = require("path");
 const zlib = require("zlib");
+
+const RACINE = path.resolve(__dirname, "..", "..");
+function actif() {
+  if (process.env.KTA_PLAN_SYNTH === "0") return false;
+  if (process.env.KTA_PLAN_SYNTH === "1") return true;
+  return !fs.existsSync(path.join(RACINE, "data", "test", "plan-config.json"));
+}
 
 const L = 800, H = 600;
 
@@ -39,16 +49,15 @@ const INDEX = { plans: [{ id: "test", path: "data/test", name: "Relevé fictif d
 const CONFIG = { plan: { name: "Relevé fictif de test", version: "V1", imageWidth: L, imageHeight: H, baseImage: "base.png" },
   dataLayers: [] };
 
-async function installer(cible) {
-  if (process.env.KTA_PLAN_SYNTH !== "1") return;
-  await cible.route("**/data/index.json", function (r) {
-    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(INDEX) });
-  });
-  await cible.route("**/data/test/**", function (r) {
-    const f = new globalThis.URL(r.request().url()).pathname.split("/").pop();
-    if (f === "plan-config.json") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(CONFIG) });
-    if (f === "base.png") return r.fulfill({ status: 200, contentType: "image/png", body: png() });
-    return r.fulfill({ status: 404, body: "404" });
-  });
+// Réponse synthétique à un chemin HTTP (ex. "/data/test/base.png"), ou null : le serveur des harnais l'appelle
+// avant de lire le disque, donc tous les moteurs (Chromium, WebKit) et tous les checkups la voient, sans route à poser.
+function reponse(urlPath) {
+  if (!actif()) return null;
+  if (urlPath === "/data/index.json") return { type: "application/json", corps: JSON.stringify(INDEX) };
+  if (urlPath.indexOf("/data/test/") !== 0) return null;
+  const f = urlPath.split("/").pop();
+  if (f === "plan-config.json") return { type: "application/json", corps: JSON.stringify(CONFIG) };
+  if (f === "base.png") return { type: "image/png", corps: png() };
+  return null;
 }
-module.exports = { installer };
+module.exports = { reponse, actif };

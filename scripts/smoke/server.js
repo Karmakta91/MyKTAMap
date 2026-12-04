@@ -11,6 +11,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const planSynthetique = require("./plan-synthetique.js");
 
 const RACINE = path.resolve(__dirname, "..", "..");
 // SMOKE_PORT : deux copies de travail qui lancent un harnais en même temps ne se disputent pas le port.
@@ -57,6 +58,8 @@ const server = http.createServer(function (req, res) {
   const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
   let fp = path.join(RACINE, urlPath === "/" ? "index.html" : urlPath);
   if (!fp.startsWith(RACINE)) { res.writeHead(403); res.end(); return; }
+  const synth = planSynthetique.reponse(urlPath);
+  if (synth) { res.writeHead(200, { "Content-Type": synth.type }); res.end(synth.corps); return; }
   fs.stat(fp, function (err, st) {
     if (!err && st.isDirectory()) fp = path.join(fp, "index.html");
     fs.readFile(fp, function (err2, data) {
