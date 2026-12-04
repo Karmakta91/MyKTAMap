@@ -9,7 +9,10 @@
 //   le menu Tracker · sections Pas, Calibrer, Navigation, À l'essai, repliées, la valeur en cours sur chaque titre ·
 //   un réglage changé ici écrit le même APP_CONFIG et le même stockage qu'avant (pas : global ; navigation
 //   intelligente : ce plan), le titre suit, le toast reste lisible au-dessus, tout tient au rechargement · valeur
-//   hors bornes refusée · ✕, Échap et clic à côté ferment · ⚙️ Réglages n'a plus ces champs, sa ligne « Réglages
+//   hors bornes refusée · longueurs écrites selon la langue, comme la ligne de la taille proposée · « Valeurs par
+//   défaut » : confirmation, puis seulement ce que la fenêtre montre (pas, proposition, à l'essai, navigation du
+//   plan), sections dépliées gardées · « Valeurs par défaut » de ⚙️ Réglages ne touche ni les pas ni la navigation ·
+//   ✕, Échap et clic à côté ferment · ⚙️ Réglages n'a plus ces champs, sa ligne « Réglages
 //   du tracker » ouvre la fenêtre, le départ du tracker y reste · Diagnostic en mode développeur seulement ·
 //   calibrage et diagnostic rendent la carte · depuis la vue 3D : la fenêtre passe devant, la vue reste ouverte,
 //   Échap ne ferme que la fenêtre, un calibrage ferme aussi la vue · téléphone 390 px : tout tient dans l'écran.
@@ -204,10 +207,12 @@ async function sectionOrdinateur(nav) {
     return { valeur: S.section("pas").valeur,
       sens: sans(window.I18n.t("config.steps.sens." + P.cranSensibilite(C.stepThreshold))),
       allure: sans(window.I18n.t("config.steps.allure." + P.cranAllure(C.stepCooldown))),
-      longueur: window.formatDistance(C.stepLength, 2), api: window.KtaTrackerReglages.resume("pas") };
+      longueur: window.KtaPodoAssistant.metres(C.stepLength), api: window.KtaTrackerReglages.resume("pas") };
   });
   verifier(V.valeur === V.sens + " · " + V.allure + " · " + V.longueur && V.api === V.valeur,
     "titre de Pas = sensibilité · allure · taille du pas (« " + V.valeur + " »)", V);
+
+  verifier(/ · 0,70 m$/.test(V.valeur), "taille du pas écrite selon la langue (français : virgule, « 0,70 m »)", V.valeur);
 
   // Replier / déplier.
   const O = await page.evaluate(async function () {
@@ -248,7 +253,7 @@ async function sectionOrdinateur(nav) {
     lg.value = "0.82"; lg.dispatchEvent(new Event("change", { bubbles: true }));
     await S.pause(150);
     out.longueur = { config: C.stepLength, stock: S.prefs().stepLength, titre: S.section("pas").valeur,
-      attendu: window.formatDistance(0.82, 2) };
+      attendu: window.KtaPodoAssistant.metres(0.82) };
     lg.value = "9"; lg.dispatchEvent(new Event("change", { bubbles: true }));
     await S.pause(150);
     out.horsBornes = { config: C.stepLength, stock: S.prefs().stepLength, rouge: lg.classList.contains("kta-cfg-ko") };
@@ -270,7 +275,7 @@ async function sectionOrdinateur(nav) {
     await S.pause(150);
     out.nav = { config: C.smartNav, stockPlan: S.prefsPlan().smartNav, global: S.prefs().smartNav, avant: avantNav,
       titre: S.section("navigation").valeur, rayon: C.smartNavRadiusM, rayonPlan: S.prefsPlan().smartNavRadiusM,
-      attendu: window.I18n.t("trkregl.val.navOn", { r: window.formatDistance(8, 1) }),
+      attendu: window.I18n.t("trkregl.val.navOn", { r: window.KtaPodoAssistant.metres(8, 1) }),
       portee: !!S.fenetre().querySelector('[data-trk-section="navigation"] .kta-cfg-scope-plan') };
     // Proposition de taille de pas.
     document.getElementById("cfg_podoApprendre").click();
@@ -282,7 +287,8 @@ async function sectionOrdinateur(nav) {
   verifier(G.seuil.config === G.seuil.voulu && G.seuil.stock === G.seuil.voulu,
     "sensibilité : APP_CONFIG.stepThreshold et app_user_prefs écrits (" + G.seuil.voulu + ")", G.seuil);
   verifier(G.seuil.titre.indexOf(G.seuil.nom) === 0, "sensibilité : le titre de Pas suit (« " + G.seuil.titre + " »)", G.seuil);
-  verifier(G.longueur.config === 0.82 && G.longueur.stock === 0.82 && G.longueur.titre.indexOf(G.longueur.attendu) > 0,
+  verifier(G.longueur.config === 0.82 && G.longueur.stock === 0.82 && G.longueur.titre.indexOf(G.longueur.attendu) > 0 &&
+    G.longueur.attendu === "0,82 m",
     "taille du pas : APP_CONFIG.stepLength, stockage et titre (« " + G.longueur.titre + " »)", G.longueur);
   verifier(G.horsBornes.config === 0.82 && G.horsBornes.stock === 0.82 && G.horsBornes.rouge,
     "taille du pas hors bornes : champ rouge, rien d'écrit", G.horsBornes);
@@ -336,6 +342,95 @@ async function sectionOrdinateur(nav) {
   verifier(Number(P2.champs.seuil) === G.seuil.voulu && Number(P2.champs.longueur) === 0.82 && P2.champs.nouveau &&
     P2.champs.nav && !P2.champs.apprendre, "…et la fenêtre les affiche", P2.champs);
   verifier(P2.pasOuverte && P2.autres, "ouvrir(\"pas\") : la section demandée est dépliée, pas les autres", P2);
+
+  console.log("§ Valeurs par défaut — la fenêtre remet ce qu'elle montre, ⚙️ Réglages n'y touche plus");
+  const releve = function () {
+    return page.evaluate(function () {
+      const S = window.__tr, C = window.APP_CONFIG, p = S.prefs(), pp = S.prefsPlan();
+      return { seuil: C.stepThreshold, longueur: C.stepLength, delai: C.stepCooldown, nouveau: C.podoNouveau,
+        apprendre: C.podoApprendre, nav: C.smartNav, rayon: C.smartNavRadiusM, cap: C.smartNavHeadingWeight,
+        stock: ["stepLength", "stepThreshold", "stepCooldown", "podoNouveau", "podoApprendre"].filter(function (k) { return k in p; }),
+        navPlan: pp.smartNav, rayonPlan: pp.smartNavRadiusM, echelle: C.scale, echellePlan: pp.scale,
+        departX: C.startX, departY: C.startY,
+        usine: window.KTA_TRACKING_USINE, fenetre: !!S.fenetre(), confirm: !!document.getElementById("kta-confirm-oui"),
+        titres: S.sections().map(function (s) { return s.valeur; }),
+        ouvertes: S.sections().filter(function (s) { return s.ouverte; }).map(function (s) { return s.cle; }),
+        champ: S.fenetre() ? document.getElementById("cfg_stepLength").value : null,
+        bouton: S.fenetre() ? S.visible(document.getElementById("kta-trk-regl-defaut")) : null };
+    });
+  };
+  // Une mesure apprise et une échelle propre au plan : la première doit partir, la seconde rester.
+  await page.evaluate(function () {
+    localStorage.setItem(window.KtaPodoAssistant.appris.CLE, JSON.stringify({ obs: [], refus: 0.9 }));
+    window.setPlanScale(null, window.APP_CONFIG.scale * 2);
+    window.APP_CONFIG.scale = window.APP_CONFIG.scale * 2;
+    document.querySelector('[data-trk-section="essai"] .kta-trk-regl-titre').click();
+  });
+  const R0 = await releve();
+  verifier(R0.bouton && R0.seuil === G.seuil.voulu && R0.nav === true && R0.echellePlan === R0.echelle,
+    "bouton « Valeurs par défaut » en bas de la fenêtre ; départ : réglages modifiés, échelle propre au plan", R0);
+  await page.click("#kta-trk-regl-defaut");
+  await page.waitForTimeout(400);
+  const R1 = await releve();
+  const texte = await page.evaluate(function () {
+    let e = document.getElementById("kta-confirm-oui"); while (e && e.parentElement && e.parentElement !== document.body && e.parentElement !== document.documentElement) e = e.parentElement;
+    return e ? e.textContent : "";
+  });
+  verifier(R1.confirm && R1.seuil === G.seuil.voulu && /0,70 m/.test(texte) && /6 m/.test(texte),
+    "le bouton demande confirmation et dit ce qu'il remet (taille 0,70 m, tolérance 6 m) ; rien n'a encore changé",
+    { confirm: R1.confirm, texte: texte.slice(0, 200) });
+  await page.click("#kta-confirm-non");
+  await page.waitForTimeout(300);
+  const R2 = await releve();
+  verifier(!R2.confirm && R2.fenetre && R2.seuil === G.seuil.voulu && R2.longueur === 0.82 && R2.nouveau === true &&
+    R2.nav === true && R2.rayon === 8 && R2.apprendre === false, "Annuler : rien n'est remis, la fenêtre reste", R2);
+  await page.click("#kta-trk-regl-defaut");
+  await page.waitForTimeout(400);
+  await page.click("#kta-confirm-oui");
+  await page.waitForTimeout(500);
+  const R3 = await releve();
+  const appris = await page.evaluate(function () { return localStorage.getItem(window.KtaPodoAssistant.appris.CLE); });
+  verifier(R3.seuil === R3.usine.stepThreshold && R3.longueur === R3.usine.stepLength && R3.delai === R3.usine.stepCooldown &&
+    R3.stock.length === 0, "confirmé : taille, sensibilité et allure à l'usine, plus rien dans app_user_prefs", R3);
+  verifier(R3.nouveau === false && R3.apprendre === true && appris === null,
+    "…réglages à l'essai décochés, proposition de taille de pas réactivée, trajets mesurés effacés",
+    { nouveau: R3.nouveau, apprendre: R3.apprendre, appris: appris });
+  verifier(R3.nav === false && R3.rayon === 6 && R3.cap === 0.7 && R3.navPlan === false && R3.rayonPlan === 6,
+    "…navigation intelligente de CE plan : désactivée, 6 m, 0,7", R3);
+  verifier(R3.echelle === R0.echelle && R3.echellePlan === R0.echellePlan && R3.departX === R0.departX && R3.departY === R0.departY,
+    "…ni l'échelle du plan ni le départ du tracker ne bougent", { echelle: R3.echelle, departX: R3.departX });
+  verifier(R3.fenetre && R3.ouvertes.join(",") === "pas,essai" && /^Sensible · Normale · 0,70 m$/.test(R3.titres[0]) &&
+    Number(R3.champ) === R3.usine.stepLength,
+    "la fenêtre reste ouverte, sections dépliées gardées, titres et champs relus (« " + R3.titres.join(" | ") + " »)", R3);
+  await fermerMenus(page);
+  // ⚙️ Réglages › Valeurs par défaut : le plan revient à ses valeurs, le tracker garde les siennes.
+  const R4 = await page.evaluate(async function () {
+    const S = window.__tr, C = window.APP_CONFIG;
+    window.setGlobalPodometre({ stepThreshold: 12, stepLength: 0.82 });
+    window.setGlobalPodoOption("podoNouveau", true);
+    window.setPlanSmartNav(null, { smartNav: true, smartNavRadiusM: 8 });
+    window.afficherConfig();
+    await S.pause(300);
+    window.resetConfig();
+    await S.pause(400);
+    const texte = document.getElementById("kta-confirm-oui") ? document.body.parentElement.textContent : "";
+    const dit = texte.indexOf(window.I18n.t("config.confirm.reset").split("\n").pop()) >= 0;
+    document.getElementById("kta-confirm-oui").click();
+    await S.pause(500);
+    const p = S.prefs(), pp = S.prefsPlan();
+    const out = { dit: dit, seuil: C.stepThreshold, longueur: C.stepLength, stock: p.stepThreshold, nouveau: C.podoNouveau,
+      nav: C.smartNav, rayon: C.smartNavRadiusM, navPlan: pp.smartNav, rayonPlan: pp.smartNavRadiusM,
+      echelle: C.scale, echellePlan: pp.scale, config: !!document.getElementById("kta-cfg-modal") };
+    window.KtaTrackerReglages.valeursParDefaut();
+    return out;
+  });
+  verifier(R4.dit, "⚙️ Réglages › Valeurs par défaut : la confirmation dit que le tracker n'est pas touché", R4.dit);
+  verifier(R4.seuil === 12 && R4.longueur === 0.82 && R4.stock === 12 && R4.nouveau === true,
+    "⚙️ Réglages › Valeurs par défaut : pas et réglages à l'essai inchangés", R4);
+  verifier(R4.nav === true && R4.rayon === 8 && R4.navPlan === true && R4.rayonPlan === 8,
+    "…navigation intelligente du plan inchangée", R4);
+  verifier(R4.echelle === R0.echelle / 2 && R4.echellePlan === undefined && !R4.config,
+    "…l'échelle propre au plan, elle, est bien retirée (le reste du reset marche comme avant)", R4);
   await fermerMenus(page);
 
   console.log("§ ⚙️ Réglages — rubriques parties, ligne « Réglages du tracker »");
@@ -489,10 +584,20 @@ async function sectionTelephone(nav) {
       const dedans = function (el) { const r = el.getBoundingClientRect(); return r.width === 0 || (r.left >= b.left - 0.5 && r.right <= b.right + 0.5); };
       const tout = Array.prototype.slice.call(f.querySelectorAll(".kta-trk-regl-titre, .kta-trk-regl-valeur, input, select, button, .kta-perf-ultra-row, .kta-cfg-scope"));
       const croix = document.getElementById("kta-trk-regl-fermer").getBoundingClientRect();
+      // Liste déroulante : son libellé le plus long tient-il dans sa largeur (flèche et marges retirées) ?
+      const mesure = document.createElement("canvas").getContext("2d");
+      const coupes = Array.prototype.filter.call(f.querySelectorAll("select"), function (sel) {
+        if (!S.visible(sel)) return false;
+        const cs = getComputedStyle(sel);
+        mesure.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+        const large = Math.max.apply(null, Array.prototype.map.call(sel.options, function (o) { return mesure.measureText(o.textContent).width; }));
+        return large > sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
+      }).map(function (sel) { return sel.id + " " + sel.clientWidth; });
       return { fenetre: true, gauche: b.left, droite: b.right, haut: b.top, bas: b.bottom, l: window.innerWidth, h: window.innerHeight,
         debordeH: document.documentElement.scrollWidth > window.innerWidth,
         hors: tout.filter(function (el) { return !dedans(el); }).map(function (el) { return el.id || el.className; }),
         croix: { l: Math.round(croix.width), h: Math.round(croix.height), vue: croix.top >= 0 && croix.right <= window.innerWidth },
+        coupes: coupes,
         sections: S.sections() };
     });
   };
@@ -515,6 +620,9 @@ async function sectionTelephone(nav) {
     const B = await mesurer();
     verifier(B.hors.length === 0 && !B.debordeH && B.droite <= B.l && B.bas <= B.h,
       "section « " + cle + " » dépliée : champs et boutons dans la boîte, boîte dans l'écran", B);
+    if (cle === "pas") {
+      verifier(B.coupes.length === 0, "Pas : sensibilité et allure sous leur libellé, le cran le plus long tient en entier", B.coupes);
+    }
     await capture(page, "tel-3-" + cle + "-ouverte");
   }
   // Toucher réel d'une case.

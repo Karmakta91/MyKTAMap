@@ -130,7 +130,11 @@ t("valeurs d'usine lisibles dans DEFAULT_CONFIG (" + JSON.stringify(USINE) + ")"
   t("la fenêtre « Réglages du tracker » écrit le podomètre en GLOBAL (setGlobalPodometre), plus par plan",
     /window\.setGlobalPodometre\(\{\s*stepLength/.test(TRK) && !/setPlanTracking\(/.test(TRK) &&
     !/setPlanTracking\(null, \{\s*stepLength/.test(UI));
-  t("⚙️ Réglages : Réinitialiser revient à l'USINE de l'app, pas aux valeurs du plan", /KTA_TRACKING_USINE/.test(UI) && /setGlobalPodometre\(\{ stepLength: null/.test(UI));
+  // Le retour à l'usine du podomètre est le bouton « Valeurs par défaut » de la fenêtre du tracker, plus celui du plan.
+  t("Réglages du tracker : « Valeurs par défaut » revient à l'USINE de l'app (confirmation), ⚙️ Réglages n'y touche plus",
+    /function valeursParDefaut\(\)[\s\S]{0,300}setGlobalPodometre\(\{ stepLength: null, stepThreshold: null, stepCooldown: null \}\)/.test(TRK) &&
+    /function _demanderDefaut\(\)[\s\S]{0,400}window\.ktaConfirm\(/.test(TRK) &&
+    !/setGlobalPodometre|setGlobalPodoOption|appris\.raz/.test(UI));
   // Le badge de portée ne doit pas dire « ce plan » au-dessus d'une section globale
   // Les pas ont quitté ⚙️ Réglages : son groupe ne garde que le départ, propre au plan.
   t("Réglages du tracker : Pas, Calibrer et À l'essai portent le badge 🌍 tous les plans, Navigation « ce plan »",

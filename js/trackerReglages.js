@@ -7,7 +7,8 @@
 // trackerReglages.js — fenêtre « Réglages du tracker » : pas (taille, sensibilité, allure), calibrage, navigation
 // intelligente, réglages à l'essai, diagnostic des pas (mode développeur). Seule interface de ces réglages : la
 // tuile « Réglages » du menu Tracker et la ligne « Réglages du tracker » de ⚙️ Réglages y mènent.
-// Expose : window.KtaTrackerReglages = { ouvrir([section]), fermer(), ouverte(), resume(section) }.
+// Expose : window.KtaTrackerReglages = { ouvrir([section | sections]), fermer(), ouverte(), resume(section),
+//   valeursParDefaut() }.
 // ⚠️ contrat : aucun stockage propre. Les pas sont GLOBAUX (setGlobalPodometre, setGlobalPodoOption), la navigation
 //   intelligente est PAR PLAN (setPlanSmartNav) ; chaque champ s'enregistre à la modification, bornes de
 //   interfaceConfig.js > _CFG_BORNES (window._ktaCfgValider).
@@ -36,6 +37,11 @@
   ];
   const ESSAIS = ["podoNouveau", "podoLongGalerie", "podoCadence"];
 
+  // ⚠️ contrat (décision produit) : une longueur s'écrit selon la langue (0,70 m en français), comme dans la ligne
+  // de la taille proposée et les panneaux de calibrage (podoAssistant.js) ; window.formatDistance écrit toujours un
+  // point, il n'est donc pas utilisé dans cette fenêtre.
+  function _metres(v, dec) { return window.KtaPodoAssistant.metres(Number(v), dec); }
+
   function _toast(msg, type) {
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") window.OOMGuard.showToast(msg, type || "info");
   }
@@ -54,18 +60,18 @@
     if (section === "pas") {
       return [_nomCran("sens", P.CRANS_SENSIBILITE, P.cranSensibilite(c.stepThreshold)),
         _nomCran("allure", P.CRANS_ALLURE, P.cranAllure(c.stepCooldown)),
-        window.formatDistance(Number(c.stepLength), 2)].join(" · ");
+        _metres(c.stepLength)].join(" · ");
     }
     if (section === "calibrer") {
       if (c.podoApprendre === false) return t("trkregl.val.apprendreOff");
       const est = A ? A.appris.etat().est : null;
       return est && est.proposer && !est.planCourantEcarte
-        ? t("trkregl.val.proposition", { l: window.formatDistance(est.m, 2) }) : t("trkregl.val.apprendreOn");
+        ? t("trkregl.val.proposition", { l: _metres(est.m) }) : t("trkregl.val.apprendreOn");
     }
     if (section === "navigation") {
       if (c.smartNav !== true) return t("trkregl.val.navOff");
       const r = Number.isFinite(c.smartNavRadiusM) ? c.smartNavRadiusM : 6;
-      return t("trkregl.val.navOn", { r: window.formatDistance(r, 1) });
+      return t("trkregl.val.navOn", { r: _metres(r, 1) });
     }
     if (section === "essai") {
       const n = ESSAIS.filter(function (k) { return c[k] === true; }).length;
@@ -270,6 +276,7 @@
       const b = document.getElementById(p[0]);
       if (b) _lc.on(b, "click", function () { _versLaCarte(p[1]); });
     });
+    _lc.on(document.getElementById(ID + "-defaut"), "click", _demanderDefaut);
     // Sections repliables : le titre porte l'état (aria-expanded), le contenu reste dans le document.
     _lc.delegate(modal, "click", ".kta-trk-regl-titre", function (ev) {
       const titre = ev.target.closest(".kta-trk-regl-titre");
@@ -285,6 +292,44 @@
   }
   // 🏷️ ancre:fin-reglages-tracker
 
+  // ── Valeurs par défaut ───────────────────────────────────────────────────────────────────────────
+
+  // ⚠️ contrat (décision produit) : remet ce que la fenêtre montre, rien d'autre. Pas (taille, sensibilité, allure),
+  // proposition de taille de pas et réglages à l'essai : usine de l'app, pour tous les plans, et trajets mesurés
+  // oubliés. Navigation intelligente : usine, pour CE plan. Ni le départ du tracker, ni l'échelle, ni le Nord.
+  function valeursParDefaut() {
+    const D = window.DEFAULT_CONFIG || {};
+    if (typeof window.setGlobalPodometre === "function") {
+      window.setGlobalPodometre({ stepLength: null, stepThreshold: null, stepCooldown: null });
+    }
+    if (typeof window.setGlobalPodoOption === "function") {
+      Object.keys(window.KTA_PODO_OPTIONS || {}).forEach(function (k) { window.setGlobalPodoOption(k, null); });
+    }
+    if (window.KtaPodoAssistant) window.KtaPodoAssistant.appris.raz();
+    if (typeof window.setPlanSmartNav === "function") {
+      window.setPlanSmartNav(null, { smartNav: D.smartNav === true, smartNavRadiusM: D.smartNavRadiusM,
+        smartNavHeadingWeight: D.smartNavHeadingWeight });
+    }
+  }
+
+  function _demanderDefaut() {
+    if (typeof window.ktaConfirm !== "function") return;   // sans confirmation, pas de remise à zéro
+    const D = window.DEFAULT_CONFIG || {}, U = window.KTA_TRACKING_USINE || {};
+    window.ktaConfirm(t("trkregl.reset.confirm", { l: _metres(U.stepLength), r: _metres(D.smartNavRadiusM, 0) }), {
+      titre: t("trkregl.reset.titre"),
+      okLabel: t("trkregl.reset.btn")
+    }).then(function (ok) {
+      if (!ok || !ouverte()) return;
+      valeursParDefaut();
+      // Champs et titres relus d'un coup : la fenêtre est redessinée, ses sections dépliées le restent.
+      const m = document.getElementById(ID);
+      ouvrir(Array.prototype.map.call(m.querySelectorAll('.kta-trk-regl-titre[aria-expanded="true"]'), function (b) {
+        return b.parentNode.getAttribute("data-trk-section");
+      }));
+      _toast(t("trkregl.reset.fait"), "success");
+    });
+  }
+
   // ── Ouverture, fermeture ─────────────────────────────────────────────────────────────────────────
 
   function ouverte() { return !!document.getElementById(ID); }
@@ -295,9 +340,10 @@
     if (m) m.remove();
   }
 
-  // `section` (facultatif) : clé de la section ouverte d'emblée ; sans elle, toutes sont repliées et chaque titre
-  // dit sa valeur.
+  // `section` (facultatif) : clé, ou liste de clés, des sections ouvertes d'emblée ; sans elle, toutes sont repliées
+  // et chaque titre dit sa valeur.
   function ouvrir(section) {
+    const depliees = [].concat(section || []);
     fermer();
     if (!window.APP_CONFIG || !window.KtaPodometre) return false;
     const dev = window.APP_CONFIG.debugMode === true;
@@ -318,7 +364,11 @@
         "</div>" +
         '<div class="kta-tracker-modal-body kta-trk-regl-corps">' +
           SECTIONS.filter(function (s) { return !s.dev || dev; })
-            .map(function (s) { return _section(s, s.cle === section); }).join("") +
+            .map(function (s) { return _section(s, depliees.indexOf(s.cle) >= 0); }).join("") +
+          '<div class="kta-trk-regl-pied">' +
+            '<button class="kta-btn kta-btn-ghost kta-btn-small" id="' + ID + '-defaut" type="button">' +
+              window.ktaIcone("rotate-ccw") + " " + esc(t("trkregl.reset.btn")) + "</button>" +
+          "</div>" +
         "</div>" +
       "</div>";
     document.body.appendChild(modal);
@@ -344,5 +394,6 @@
     return true;
   }
 
-  window.KtaTrackerReglages = { ouvrir: ouvrir, fermer: fermer, ouverte: ouverte, resume: resume };
+  window.KtaTrackerReglages = { ouvrir: ouvrir, fermer: fermer, ouverte: ouverte, resume: resume,
+    valeursParDefaut: valeursParDefaut };
 })();

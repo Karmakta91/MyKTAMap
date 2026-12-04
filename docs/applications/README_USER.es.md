@@ -770,7 +770,9 @@ Para preparar una salida: la vista recorre el itinerario por ti, como si lo cami
 
 La ficha **⚙️ Ajustes** del menú Tracker abre la ventana **Ajustes del tracker**. También se llega por **⚙️ Ajustes → 📍 Navegación y tracker → Ajustes del tracker**, y desde la vista 3D sin salir de ella: la ventana se abre delante.
 
-Sus secciones se despliegan al tocar su título, y cada título muestra el valor actual (por ejemplo «Pasos: Sensible · Normal · 0.70 m»). Sin botón Aplicar: todo se guarda en cuanto lo cambias. ✕, Esc o un toque fuera cierran la ventana.
+Sus secciones se despliegan al tocar su título, y cada título muestra el valor actual (por ejemplo «Pasos: Sensible · Normal · 0,70 m»). Sin botón Aplicar: todo se guarda en cuanto lo cambias. ✕, Esc o un toque fuera cierran la ventana. En el teléfono, cada campo pasa bajo su etiqueta, a todo el ancho.
+
+Abajo, **Valores por defecto** (tras confirmación) solo devuelve lo que la ventana muestra: tamaño del paso, sensibilidad y ritmo a los valores de la app, propuesta de longitud de paso reactivada y trayectos medidos borrados, los tres ajustes en pruebas desmarcados (todo ello para todos tus mapas), y la navegación inteligente de este mapa desactivada con sus tolerancias de origen. La posición de salida, la escala y el Norte no cambian.
 
 - **Pasos** — estos ajustes valen para **todos tus mapas** en este dispositivo y viajan con tu perfil:
   - **Tamaño de un paso (m)**: unos 0,7 m.
@@ -1675,7 +1677,7 @@ Sin botón Aplicar: cada campo se guarda al momento (un destello verde lo confir
 - **🧩 Funciones opcionales** — las mismas casillas que en ⚙️ Configuración (opciones, modo incógnito). La privacidad se ajusta en ⚙️ Configuración de la pantalla de inicio.
 - **🛠️ Sistema y mantenimiento** — el **modo rendimiento** del mapa, en modo lectura.
 
-Abajo, **↺ Valores por defecto** (tras confirmación) devuelve este mapa a sus valores de origen (escala, inicio, navegación inteligente, círculos, Norte), la detección de pasos a los valores de la app, y vuelve a colocar el seguimiento en el inicio. Los ajustes de la pantalla de inicio no cambian.
+Abajo, **↺ Valores por defecto** (tras confirmación) devuelve este mapa a sus valores de origen (escala, inicio, círculos, Norte) y vuelve a colocar el seguimiento en el inicio. Los ajustes del tracker (pasos, navegación inteligente) no se tocan: tienen su propio botón en la ventana Ajustes del tracker. Los ajustes de la pantalla de inicio no cambian.
 
 #### 🎯 Calibrar la escala
 

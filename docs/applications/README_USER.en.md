@@ -770,7 +770,9 @@ To prepare a trip: the view goes along the route for you, as if you were walking
 
 The **⚙️ Settings** tile of the Tracker menu opens the **Tracker settings** window. You can also reach it through **⚙️ Settings → 📍 Navigation & tracker → Tracker settings**, and from the 3D view without leaving it: the window opens in front.
 
-Its sections unfold when you tap their title, and each title shows the current value (for example “Steps: Sensitive · Normal · 0.70 m”). No Apply button: everything is saved as you change it. ✕, Esc or a tap outside close the window.
+Its sections unfold when you tap their title, and each title shows the current value (for example “Steps: Sensitive · Normal · 0.70 m”). No Apply button: everything is saved as you change it. ✕, Esc or a tap outside close the window. On a phone, each field sits under its label, across the full width.
+
+At the bottom, **Default values** (after confirmation) only resets what the window shows: step length, sensitivity and pace back to the app's values, step length suggestions back on and measured routes erased, the three settings being tested unticked (all of this for all your maps), and this map's smart navigation off with its original tolerances. The start position, the scale and North do not change.
 
 - **Steps** — these settings apply to **all your maps** on this device and travel with your profile:
   - **Step length (m)**: about 0.7 m.
@@ -1675,7 +1677,7 @@ No Apply button: every field is saved at once (a green flash confirms it). An ou
 - **🧩 Optional features** — the same boxes as in ⚙️ Configuration (options, incognito mode). Privacy is set in ⚙️ Configuration on the home screen.
 - **🛠️ System & maintenance** — the map's **performance mode**, read-only.
 
-At the bottom, **↺ Default values** (after confirmation) puts this map back to its original values (scale, start, smart navigation, circles, North), step detection back to the app's values, and moves tracking back to the start. The home screen settings do not change.
+At the bottom, **↺ Default values** (after confirmation) puts this map back to its original values (scale, start, circles, North) and moves tracking back to the start. The tracker settings (steps, smart navigation) are not touched: they have their own button in the Tracker settings window. The home screen settings do not change.
 
 #### 🎯 Calibrating the scale
 

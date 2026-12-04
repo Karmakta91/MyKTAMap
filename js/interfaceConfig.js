@@ -1729,9 +1729,11 @@ function resetConfig() {
   }).then(function(ok) { if (ok) _go(); });
 }
 function _resetConfigExecuter() {
-  // 🩸 Le reset ne touche que CE plan : surcharges retirées (échelle, podomètre, départ, nav intelligente, ronds,
-  // Nord), retour aux valeurs DU PLAN (plan-config). Jamais Object.assign(APP_CONFIG, DEFAULT_CONFIG) +
-  // sauvegarderPrefsUtilisateur(), qui remettrait aussi les préférences GLOBALES à l'usine.
+  // 🩸 Le reset ne touche que CE plan : surcharges retirées (échelle, départ, ronds, Nord), retour aux valeurs DU
+  // PLAN (plan-config). Jamais Object.assign(APP_CONFIG, DEFAULT_CONFIG) + sauvegarderPrefsUtilisateur(), qui
+  // remettrait aussi les préférences GLOBALES à l'usine.
+  // ⚠️ contrat (décision produit) : ni les pas ni la navigation intelligente, qui ne sont pas affichés ici ; leur
+  // remise à zéro est le bouton « Valeurs par défaut » de la fenêtre du tracker (trackerReglages.js).
   const pid = window._currentLoadedPlanId || "default";
   const D   = window.DEFAULT_CONFIG || {};
   const tr  = (window.PLAN_CONFIG && window.PLAN_CONFIG.tracking) || {};
@@ -1740,22 +1742,13 @@ function _resetConfigExecuter() {
     return (Number.isFinite(v) && (min == null || (v >= min && v <= max))) ? v : Number(D[k]);
   };
   if (typeof window.resetPlanNorthOffset === "function") window.resetPlanNorthOffset(null);
+  // La navigation intelligente vit dans les mêmes préférences du plan : relue avant, réécrite après.
+  const nav = typeof window.getPlanSmartNav === "function" ? window.getPlanSmartNav(pid) : null;
   try { localStorage.removeItem("myktamap_plan_prefs_" + pid); } catch (e) {}
+  if (nav && typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(pid, nav);
   APP_CONFIG.scale         = usine("scale");
-  // Le podomètre revient à l'USINE de l'app (le plan ne dit pas la foulée) et la pref globale est effacée.
-  const U = window.KTA_TRACKING_USINE || {};
-  APP_CONFIG.stepLength    = U.stepLength;
-  APP_CONFIG.stepThreshold = U.stepThreshold;
-  APP_CONFIG.stepCooldown  = U.stepCooldown;
-  if (typeof window.setGlobalPodometre === "function") window.setGlobalPodometre({ stepLength: null, stepThreshold: null, stepCooldown: null });
-  // Options du comptage des pas : retour à l'usine aussi (tout ce qui change le suivi est éteint).
-  if (typeof window.setGlobalPodoOption === "function") {
-    Object.keys(window.KTA_PODO_OPTIONS || {}).forEach(function (k) { window.setGlobalPodoOption(k, null); });
-  }
-  if (window.KtaPodoAssistant) window.KtaPodoAssistant.appris.raz();
   APP_CONFIG.startX        = usine("startX");
   APP_CONFIG.startY        = usine("startY");
-  if (typeof window.appliquerSmartNavPerPlan === "function") window.appliquerSmartNavPerPlan();   // repli global
   if (window.resetTrackingPosition) window.resetTrackingPosition();
   _cfgFermer();
   if (window.fermerPanneau) window.fermerPanneau();
