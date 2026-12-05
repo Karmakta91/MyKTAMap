@@ -1251,7 +1251,19 @@
     const G = window.ItiGuidage;
     if (!G || typeof G.heberger !== "function") return null;
     return G.heberger({ parent: ov, classe: "kta-v3d-bandeau", feuille: _ouvrirFeuille, agir: _actionGuidage,
-      maj: function () { if (_e) { _e.guidageForce = true; _placerBandeau(null, true); } } });
+      maj: _bandeauCoupe });
+  }
+
+  // Croix du bandeau touchée dans la vue : le bandeau vient d'être caché par le guidage. Le focus, resté sur la croix
+  // cachée, revient à la vue (sinon il tombe sur <body>, hors de la fenêtre, et Échap ne la ferme plus).
+  function _bandeauCoupe() {
+    const e = _e;
+    if (!e) return;
+    e.guidageForce = true;
+    _placerBandeau(null, true);
+    if (e.bandeau && e.bandeau.contains(document.activeElement)) {
+      try { e.ov.focus({ preventScroll: true }); } catch (err) { /* sans effet sur la vue */ }
+    }
   }
 
   function _rendreBandeau() {

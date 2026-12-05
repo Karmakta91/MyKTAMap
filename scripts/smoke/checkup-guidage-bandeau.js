@@ -221,9 +221,12 @@ async function ouvrirPage(nav) {
     await S.pause(1200);
     r.avant = { vu: S.bandeau().vu, croix: S.bandeau().croix, chevrons: K.etat().chevrons };
     S.toasts.length = 0;
-    document.querySelector("#kta-vue3d #kta-guid-bandeau .kta-guid-fermer").click();
+    const x = document.querySelector("#kta-vue3d #kta-guid-bandeau .kta-guid-fermer");
+    x.focus();
+    x.click();
     await S.pause(50);
-    r.tout = { vu: S.bandeau().vu, affiche: K.etat().bandeau.affiche };
+    r.tout = { vu: S.bandeau().vu, affiche: K.etat().bandeau.affiche,
+      focusVue: document.activeElement === document.getElementById("kta-vue3d") };
     await S.pause(600);
     const e = K.etat();
     r.apres = { pref: G.getPref(), vu: S.bandeau().vu, affiche: e.bandeau.affiche, jamais: e.bandeau.jamais,
@@ -241,6 +244,7 @@ async function ouvrirPage(nav) {
   verifier(!C.tout.vu && C.apres.pref === "jamais" && !C.apres.vu && !C.apres.affiche && C.apres.jamais &&
     C.apres.toast && C.apres.ouvert, "croix dans la vue : « Jamais », bandeau caché aussitôt, même toast, vue ouverte",
     { tout: C.tout, apres: C.apres });
+  verifier(C.tout.focusVue, "croix dans la vue : le focus revient à la vue (Échap la ferme toujours)", C.tout);
   verifier(C.apres.chevrons > 0, "croix dans la vue : les chevrons au sol restent (🪧 de la vue coché)", C.apres);
   verifier(!C.libre.vu && !C.libre.affiche, "« Jamais » : la place déplacée ne remontre pas le bandeau", C.libre);
   verifier(C.rallume.vu && C.rallume.affiche, "réglage remis sur « Auto » : le bandeau revient dans la vue", C.rallume);
