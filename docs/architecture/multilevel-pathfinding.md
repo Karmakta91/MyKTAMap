@@ -1090,9 +1090,21 @@ plafond ni écart ; l'itinéraire lit toujours `getProfondeurNiveau`, inchangé.
 des appelants est rangé sous la clé `"0"`.
 
 **Saisie** — une seule table (`profondeurNiveaux.js > tableHtml / brancherTable / lireTable`), colonnes Sol /
-Hauteur / Écart / Plancher / Sans. Le champ Plancher se saisit tant que le sol du niveau ou de celui du dessous
-manque ; avec les deux, il montre l'écart du niveau du dessous, en lecture (le réglage est gardé, `data-regle`).
-`setPlanPlanchersNiveaux` ne garde en pref que ce qui diffère du plan ; `effacerReglagesNiveaux` le retire aussi :
+Hauteur / Écart / Plancher / Sans (en-têtes courts, sans unité, qui passent à la ligne plutôt que d'être coupés).
+Sous la table (plan multi-niveau), une **aide visible** explique chaque colonne (`_aideHtml`, clés `prof.aide.*`) :
+les infobulles (`title`) ne se lisent pas au toucher. Le champ Plancher a trois états (`data-etat`) :
+- `regle` : le sol du niveau ou de celui du dessous manque → le réglage, saisissable (2 m affichés sans réglage) ;
+- `sols` : les deux sols, écart du niveau du dessous ≥ 0 → cet écart, en lecture (vide s'il est négatif avec des
+  sols inversés : jamais une épaisseur négative) ;
+- `dalle` : écart du niveau du dessous **négatif** et sol du niveau au-dessus de celui du dessous (entremêlés) →
+  l'épaisseur de la **dalle** sous le sol (vue3d.md § Dalle), saisissable ; vide = `DALLE_ENTRE_DEFAUT` (0,5 m) en
+  indication.
+
+⚠️ `data-regle` = le plancher **réglé** ("" = défaut), tenu à la frappe ; `lireTable` ne rend que les planchers
+réglés. `setPlanPlanchersNiveaux` garde en pref ce qui diffère du **plan-config** (pas du défaut : 2 m saisis comme
+dalle restent réglés, sinon la dalle retomberait à 0,5 m) ; le Générateur écrit `niveauxPlancher` des seuls planchers
+réglés. Un même chiffre sert donc de roche sous le sol quand les sols manquent et de dalle quand le niveau est
+entremêlé (jamais les deux à la fois). `effacerReglagesNiveaux` le retire aussi :
 - **Générateur** : sous la case multi-niveau, cinq niveaux proposés (0 à −25 m, 5 m d'un sol au suivant, galeries
   de 2 m, donc écart 3 m), un plan rouvert repris tel quel (`null` et trous compris). Écrit `niveauxProfondeur` et
   `niveauxHauteur` ; plan à un niveau : la hauteur seule, écrite seulement si elle diffère de 2 m.

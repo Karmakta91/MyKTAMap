@@ -1373,12 +1373,12 @@ Escalier service ouvert) et peut aussi cocher plusieurs niveaux : il reste une s
 
 Sur un plan à **un seul niveau**, ce bloc s'appelle **⛏️ Hauteur des galeries** (bouton « Régler la hauteur des galeries ») : seule la hauteur s'y règle.
 
-Chaque niveau a trois chiffres, réglés dans **⚙️ Réglages › 📐 Plan › 📉 Niveaux : profondeur et hauteur** (ou en bas de la fenêtre de la pastille **Niv X**) :
+Chaque colonne est expliquée sous la table. Chaque niveau a ses chiffres, en mètres, réglés dans **⚙️ Réglages › 📐 Plan › 📉 Niveaux : profondeur et hauteur** (ou en bas de la fenêtre de la pastille **Niv X**) :
 
 - **Sol** : sa profondeur sous la surface, en mètres (négatif vers le bas). Vide = non renseigné ; **Sans** = un niveau qui n'est pas un étage (un relevé ancien rangé au-dessus, par exemple).
 - **Hauteur** : la hauteur de ses galeries (2 m sinon). La vue 3D et ⛏️ Volume exploité s'en servent.
 - **Écart** : l'épaisseur entre le plafond du niveau et le sol du niveau du dessus. **Négatif** quand les deux niveaux s'entremêlent : −1,5 = le plafond monte 1,5 m au-dessus du sol du niveau du dessus. Changer l'écart déplace ce niveau **et ceux du dessous**.
-- **Plancher** : l'épaisseur de roche sous le sol du niveau (2 m sinon). Elle ne sert que là où les sols ne la donnent pas, c'est-à-dire quand le sol de ce niveau ou de celui du dessous n'est pas renseigné : la vue 3D s'en sert pour placer le niveau du dessous, et un sol abaissé qui débouche traverse cette épaisseur. Quand les deux sols sont renseignés, le champ montre l'écart du niveau du dessous et ne se saisit pas.
+- **Plancher** : l'épaisseur de roche sous le sol du niveau (2 m sinon). Elle ne sert que là où les sols ne la donnent pas, c'est-à-dire quand le sol de ce niveau ou de celui du dessous n'est pas renseigné : la vue 3D s'en sert pour placer le niveau du dessous, et un sol abaissé qui débouche traverse cette épaisseur. Quand les deux sols sont renseignés, le champ montre l'écart du niveau du dessous et ne se saisit pas. Sauf quand cet écart est **négatif** (niveaux entremêlés) : le champ redevient saisissable et règle l'épaisseur de la **dalle** sous le sol du niveau, là où il passe au-dessus du niveau du dessous en vue 3D ; vide = 0,5 m.
 
 Si deux niveaux qui se suivent ont des chiffres qui ne vont pas ensemble (le sol du niveau du dessus plus bas que celui du dessous, deux niveaux qui se chevauchent d'au moins la hauteur de l'un, ou un **écart négatif** : le sol d'un niveau passe sous le plafond de celui du dessous), un avertissement ⚠️ s'affiche sous la table et la ligne est marquée. Rien n'est bloqué : un écart négatif peut être voulu. La vue 3D ne sépare pas ces niveaux, elle les entremêle (là où l'un des deux a une galerie, c'est ouvert), à la même altitude au pire, jamais inversés. Un écart négatif oublié donne des niveaux qui se mélangent en 3D : vérifie le chiffre.
 

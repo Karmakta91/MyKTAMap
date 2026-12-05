@@ -1757,7 +1757,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     lui donne son épaisseur ailleurs) ; un niveau non montré (« Le mien ») n'ouvre rien (pas de trou vers le noir).
 - **Dalle sous le sol du dessus** (QCM du 04/12/2026, lot E, décision produit) : là où le sol du niveau du dessus passe
   au-dessus du vide du niveau du dessous, il a l'épaisseur du **plancher réglé** du niveau du dessus
-  (`getNiveauVertical().plancherM` quand il est réglé ; sans réglage, `DALLE_ENTRE.defaut` = **0,5 m**, décision du 05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux éloignés, faisaient ramper partout), **bornée** : la face du dessous reste au moins
+  (`getNiveauVertical().plancherM` quand il est réglé ; sans réglage, `DALLE_ENTRE.defaut` = `config.js >
+  DALLE_ENTRE_DEFAUT` = **0,5 m**, décision du 05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux
+  éloignés, faisaient ramper partout). L'utilisateur le règle dans la table des niveaux : au-dessus d'un écart négatif,
+  la case **Plancher** du niveau du dessus devient l'épaisseur de la dalle, saisissable, vide = 0,5 en indication
+  (multilevel-pathfinding.md § Saisie). **Bornée** : la face du dessous reste au moins
   `DALLE_ENTRE.passage` = 0,7 m (`MASSE.ramper` + `MASSE.marge` : on y passe à plat ventre, l'œil sous la face)
   au-dessus du sol du dessous ; moins de place que cela : pas de dalle (`_epDalleEntre`). **Mixte seulement** : c'est le
   seul rendu où ce sol passait sans épaisseur au-dessus du vide du dessous (sol d'un seul tenant, troué au-dessus des
