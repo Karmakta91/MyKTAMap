@@ -306,7 +306,7 @@ Si la zone dépasse le plan, un bandeau orange le signale (« tu pourrais être 
 
 **En bas**, une barre d'état regroupe ce qui est en cours : 📐 mesure, 📏 distance totale des tracés, 🗺️ itinéraire (distance, temps, allure — touche-le pour ouvrir l'itinéraire) et le voyant **🧭 tracker** (ON · pas · distance pendant le suivi ; touche-le pour ouvrir le menu Tracker). Elle passe à la ligne si tout ne tient pas ; le bouton ▾▴ la réduit.
 
-**Sur les côtés**, les deux barres latérales portent les outils. L'interface est organisée en **14 groupes** répartis sur les **deux barres latérales** — à gauche : ⭐ Favoris, 📚 Aide, ⚙️ Réglages, ⬇️ Charger, ⬆️ Enregistrer, ⏪ Historique ; à droite : 🔍 Recherche, 🧭 Tracker, 📐 Mesure, ✏️ Édition, ⬛ Sol et relief, 🛣️ Tracés, ⬛ Zones, 🏛️ Structures. En haut de la barre de droite, **≡ Filtres** puis le **bouton cube** de la 🧊 Vue 3D :
+**Sur les côtés**, les deux barres latérales portent les outils. L'interface est organisée en **15 groupes** répartis sur les **deux barres latérales** — à gauche : ⭐ Favoris, 📚 Aide, ⚙️ Réglages, ⬇️ Charger, ⬆️ Enregistrer, 📊 Éditeur de données, ⏪ Historique ; à droite : 🔍 Recherche, 🧭 Tracker, 📐 Mesure, ✏️ Édition, ⬛ Sol et relief, 🛣️ Tracés, ⬛ Zones, 🏛️ Structures. En haut de la barre de droite, **≡ Filtres** puis le **bouton cube** de la 🧊 Vue 3D :
 
 | Groupe | Icône | À quoi ça sert |
 |---|---|---|
@@ -316,6 +316,7 @@ Si la zone dépasse le plan, un bandeau orange le signale (« tu pourrais être 
 | **Recherche** | 🔍 | Trouver un point, un tracé, une zone ou une structure *(clic direct)* |
 | **Charger / Import** | ⬇️ | Importer une session ou un GPX (ouvre directement le choix du fichier) |
 | **Exporter** | ⬆️ | Un lanceur : image (PNG / JPEG, PDF, GeoTIFF), session, mise à jour du plan, export externe (KMZ / GPX / GeoJSON) |
+| **Éditeur de données** | 📊 | Ouvre la fenêtre des outils de données : ouvrir et modifier (plan en cours, ZIP, JSON), vérifier et nettoyer, dessiner d'après l'image, transformer |
 | **Historique** | ⏪ | Annuler (`Ctrl+Z`) / Rétablir (`Ctrl+Y`) |
 | **Tracker** | 🧭 | **Menu plein écran** de tuiles : suivi, recalage, Ma position, boussole, itinéraire, guidage, urgences |
 | **Mesure** | 📐 | Mesurer une distance ou une surface, **calculer la distance totale des tracés** et le **⛏️ volume exploité** d'un secteur, effacer |
@@ -2222,7 +2223,7 @@ Si un gros plan plante ou rame encore, ouvre **⚙️ Réglages** → **🚀 Per
 
 ### 📊 Éditeur de données du plan
 
-**⬆️ Exporter → 📊 Éditeur de données du plan** (section 💾 Session) sur la carte, ou **📊 Éditeur de données** sur l'accueil, ouvre un tableau pour **voir, modifier et exporter** les points, tracés, zones et structures d'un plan.
+le bouton **📊 Éditeur de données** de la barre de gauche (juste sous Exporter) sur la carte, ou **📊 Éditeur de données** sur l'accueil, ouvre un tableau pour **voir, modifier et exporter** les points, tracés, zones et structures d'un plan.
 
 #### 📂 Ouvrir
 

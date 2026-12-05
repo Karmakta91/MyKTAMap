@@ -305,7 +305,7 @@ async function jouer(page, theme) {
     });
   });
   const fE = exp.filter(function (t) { return !t.svg || t.emoji; });
-  verifier(exp.length === 10 && fE.length === 0, "export : " + exp.length + " tuiles en SVG, sans emoji", fE);
+  verifier(exp.length === 9 && fE.length === 0, "export : " + exp.length + " tuiles en SVG, sans emoji", fE);
   const sections = await page.evaluate(function () {
     return Array.prototype.map.call(document.querySelectorAll("#kta-export-lanceur .kta-tracker-modal-section-title"),
       function (t) { return Object.assign({ l: t.textContent.trim() }, window.__ktaSonde(t)); });

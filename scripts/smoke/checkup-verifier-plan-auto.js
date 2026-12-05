@@ -5,8 +5,8 @@
 // =====================================================================
 // Sur le relevé fictif, objets FICTIFS posés hors de l'image (un tracé à travers une zone inaccessible, un tracé
 // jonction du niveau 0 au niveau 0) :
-//   · ouverture : passe au repos après le plan prêt ; pastille du nombre sur la carte Vérifier le plan (📊 Éditeur
-//     de données) et sur la tuile Éditeur de données (Exporter) ; UN toast « warn » s'il y a des bloquants ;
+//   · ouverture : passe au repos après le plan prêt ; pastille du nombre sur la carte Vérifier le plan de l'Éditeur
+//     de données, ouvert par son bouton de la barre de gauche (plus de tuile dans Exporter) ; UN toast « warn » s'il y a des bloquants ;
 //   · réouverture au même nombre : pas de second toast ; nombre changé : un nouveau toast ;
 //   · « Vu, normal » : la pastille baisse sans nouvelle passe ;
 //   · urgence (mode urgence actif) et plan en lecture seule : pastille seule, aucun toast ;
@@ -139,25 +139,32 @@ function pastilles(page) {
     return { carte: carte, nombre: window.KtaVerifierPlanAuto.nombre() };
   });
 }
-// Tuile « Éditeur de données » du lanceur Exporter (interface.js > _creerTile), ouvert par son bouton de la barre.
-function pastilleTuile(page) {
+// Bouton « Éditeur de données » de la barre de gauche (interface.js, groupe editeur-donnees) : ouvre l'éditeur ;
+// le lanceur Exporter n'a plus de tuile pour lui.
+function ouvertureParBouton(page) {
   return page.evaluate(async function () {
-    const titre = window.I18n.t("ui.group.save");
-    const bouton = Array.from(document.querySelectorAll("a[role='button'], a")).find(function (a) {
-      return (a.getAttribute("title") || "") === titre || (a.getAttribute("aria-label") || "") === titre;
-    });
+    const cherche = function (titre) {
+      return Array.from(document.querySelectorAll("a[role='button']")).find(function (a) {
+        return (a.getAttribute("title") || "") === titre;
+      });
+    };
+    const bouton = cherche(window.I18n.t("ui.group.editeur"));
     if (!bouton) return { bouton: false };
     bouton.click();
-    await new Promise(function (r) { setTimeout(r, 600); });
-    const m = document.getElementById("kta-export-lanceur");
-    const lib = window.I18n.t("export.lanceur.editeur");
-    const t = m ? Array.from(m.querySelectorAll(".kta-tracker-modal-tile")).find(function (x) {
-      return x.textContent.indexOf(lib) >= 0;
-    }) : null;
-    const p = t ? t.querySelector("[data-kta-verif-pastille]") : null;
-    const res = { bouton: true, tuile: !!t, n: p ? Number(p.textContent) : 0 };
-    const x = m && m.querySelector(".kta-tracker-modal-close");
+    await new Promise(function (r) { setTimeout(r, 400); });
+    const p = document.querySelector("#kta-tbl-src-verif [data-kta-verif-pastille]");
+    const res = { bouton: true, ouvert: !!document.getElementById("kta-tbl-modal"), n: p ? Number(p.textContent) : 0 };
+    const x = document.getElementById("kta-tbl-close-accueil");
     if (x) x.click();
+    const exp = cherche(window.I18n.t("ui.group.save"));
+    if (exp) {
+      exp.click();
+      await new Promise(function (r) { setTimeout(r, 600); });
+      const m = document.getElementById("kta-export-lanceur");
+      res.tuileExport = !!m && m.textContent.indexOf(window.I18n.t("ui.group.editeur")) >= 0;
+      const f = m && m.querySelector(".kta-tracker-modal-close");
+      if (f) f.click();
+    }
     return res;
   });
 }
@@ -210,8 +217,10 @@ async function jouer(nav, moteur) {
     // ── 3. Pastilles ──
     const p = await pastilles(page);
     verifier(p.carte === n1, "pastille " + n1 + " sur la carte Vérifier le plan (📊 Éditeur de données)", p);
-    const tu = await pastilleTuile(page);
-    verifier(tu.tuile && tu.n === n1, "pastille " + n1 + " sur la tuile Éditeur de données (menu Exporter)", tu);
+    const tu = await ouvertureParBouton(page);
+    verifier(tu.bouton && tu.ouvert && tu.n === n1,
+      "le bouton Éditeur de données de la barre ouvre l'éditeur (pastille " + n1 + " sur Vérifier le plan)", tu);
+    verifier(tu.tuileExport === false, "plus de tuile Éditeur de données dans le lanceur Exporter", tu);
 
     // ── 4. Même nombre à la réouverture : pas de second toast ──
     await ouvrirPlan(page);

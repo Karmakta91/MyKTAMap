@@ -320,13 +320,46 @@
       .kta-tbl-source-titre { font-weight:600; font-size:14px; }
       .kta-tbl-source-hint { font-size:12px; color:var(--kta-texte-3); line-height:1.4; }
 
+
+      /* Accueil : 4 sections titrées ; PC = cartes sur deux colonnes, téléphone = une colonne. */
+      .kta-tbl-section { margin-bottom: 18px; }
+      .kta-tbl-section-titre {
+        margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--kta-accent-texte);
+      }
+      .kta-tbl-section .kta-tbl-sources { margin-bottom: 0; }
+      .kta-tbl-pied { display: block; }
+      .kta-tbl-valider { border-top: 1px solid var(--kta-bordure); padding-top: 12px; }
+
+      /* PC : largeur utile (mobile inchangé). !important : les boîtes d'accueil, de choix et d'import portent
+         encore leur largeur de téléphone en style en ligne. Le tableau garde la largeur des modales, plafonnée. */
+      @media (min-width: 900px) {
+        #kta-tbl-modal .kta-tbl-boite-large {
+          width: min(1100px, 96vw) !important; max-width: none !important; max-height: 92vh !important;
+        }
+        #kta-tbl-modal .kta-tbl-boite-moyenne { width: min(900px, 96vw) !important; }
+        #kta-tbl-modal .kta-tbl-boite-tableau { width: min(1400px, 96vw); max-height: min(94vh, 1100px); }
+        .kta-tbl-sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .kta-tbl-source-card { padding: 10px 14px; gap: 12px; }
+        .kta-tbl-source-ico { font-size: 22px; }
+        .kta-tbl-entries { display: grid; grid-template-columns: 1fr 1fr; max-height: 62vh; }
+        .kta-tbl-entry-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .kta-tbl-drop { padding: 48px 30px; }
+        .kta-tbl-pied {
+          display: flex; align-items: center; gap: 16px; flex: 0 0 auto;
+          border-top: 1px solid var(--kta-bordure); padding: 10px 0 12px;
+        }
+        .kta-tbl-pied .kta-tbl-footer { flex: 1; padding: 0; }
+        .kta-tbl-pied .kta-tbl-valider { border-top: 0; padding-top: 0; margin: 0; }
+      }
+
       /* 🆕 Sélecteur de calque */
       .kta-tbl-entries { display:flex; flex-direction:column; gap:8px; margin-top:4px; max-height:60vh; overflow:auto; }
       .kta-tbl-entry {
         display:flex; align-items:center; gap:12px;
         padding:11px 14px; text-align:left;
         background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.1);
+        border: 1px solid var(--kta-bordure);
         border-radius: 7px; cursor:pointer; transition: all 0.15s;
         color:var(--kta-texte); font-family:inherit;
       }
@@ -380,121 +413,65 @@
     // qui n'est plus affiché (gotchas.md § PLAN_CONFIG).
     var planAffiche = (typeof window.ktaPlanAffiche === "function") ? window.ktaPlanAffiche() : true;
     var planDispo = planAffiche && !!(window.PLAN_CONFIG && Array.isArray(window.PLAN_CONFIG.dataLayers) && window.PLAN_CONFIG.dataLayers.length);
+    // Une carte = un id `kta-tbl-src-*` (écouteurs posés plus bas) ; `titreHote` : balisage de la pastille de
+    // Vérifier le plan, rendu dans le titre.
+    function carte(id, ico, titre, hint, titreHote) {
+      return `<button class="kta-tbl-source-card" id="kta-tbl-src-${id}">
+        <span class="kta-tbl-source-ico">${window.ktaIcone(ico)}</span>
+        <span class="kta-tbl-source-txt">
+          <span class="kta-tbl-source-titre"${titreHote ? " data-kta-verif-hote" : ""}>${titre}</span>
+          <span class="kta-tbl-source-hint">${hint}</span>
+        </span>
+      </button>`;
+    }
+    var t = function(k) { return window.I18n.t(k); };
+    var groupes = [
+      { titre: "tabledit.section.ouvrir", cartes: [
+        planDispo ? carte("plan", "map", t("tabledit.source.planCourant"), t("tabledit.source.planCourantHint")) : "",
+        carte("zip", "package", t("tabledit.source.zip"), t("tabledit.source.zipHint")),
+        carte("json", "file-text", t("tabledit.source.json"), t("tabledit.source.jsonHint"))
+      ] },
+      { titre: "tabledit.section.verifier", cartes: [
+        planAffiche && window.KtaVerifierPlan ? carte("verif", "clipboard-list",
+          _sansIcone(t("tabledit.source.verif")) + (window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : ""),
+          t("tabledit.source.verifHint"), true) : "",
+        planAffiche && window.KtaRaccords ? carte("raccords", "link", _sansIcone(t("tabledit.source.raccords")),
+          t("tabledit.source.raccordsHint")) : "",
+        carte("dedup", "eraser", _sansIcone(t("tabledit.source.dedup")), t("tabledit.source.dedupHint"))
+      ] },
+      { titre: "tabledit.section.dessiner", cartes: planAffiche ? [
+        window.KtaDetectionUI ? carte("detect", "search", t("detect.bouton"), t("detect.boutonAide")) : "",
+        window.KtaDetectionUI ? carte("detect-galeries", "search", t("detect.galeries.bouton"),
+          t("detect.galeries.boutonAide")) : "",
+        window.KtaAdditionner ? carte("additionner", "blend", t("addit.bouton"), t("addit.boutonAide")) : ""
+      ] : [] },
+      { titre: "tabledit.section.transformer", cartes: [
+        carte("resol", "repeat", _sansIcone(t("tabledit.source.resol")), t("tabledit.source.resolHint")),
+        carte("fusion", "merge", _sansIcone(t("tabledit.source.fusion")), t("tabledit.source.fusionHint")),
+        carte("conv", "refresh-cw", _sansIcone(t("tabledit.source.conv")), t("tabledit.source.convAide")),
+        planAffiche && window.ktaOuvrirPlanHD ? carte("hd", "scaling", t("tabledit.source.hd"), t("tabledit.source.hdHint")) : ""
+      ] }
+    ];
+    // Une section sans carte (accueil sans plan : rien à dessiner) n'est pas affichée.
+    var sections = groupes.map(function(g) {
+      var cartes = g.cartes.filter(Boolean);
+      return cartes.length
+        ? `<section class="kta-tbl-section"><h3 class="kta-tbl-section-titre">${t(g.titre)}</h3>
+            <div class="kta-tbl-sources">${cartes.join("")}</div></section>`
+        : "";
+    }).join("");
     var modal = document.createElement("div");
     modal.id = "kta-tbl-modal";
     modal.className = "kta-readme-modal-overlay";
     modal.innerHTML = `
-      <div class="kta-readme-modal-boite" style="max-width:560px; width:auto; height:auto; max-height:90vh;">
+      <div class="kta-readme-modal-boite kta-tbl-boite-large" style="max-width:560px; width:auto; height:auto; max-height:90vh;">
         <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${window.ktaIcone("table")} ${window.I18n.t("tabledit.modal.titre")}</span>
           <button class="kta-panneau-close" id="kta-tbl-close-accueil">✕</button>
         </div>
         <div class="kta-readme-modal-corps">
           <div id="kta-tbl-accueil-err" class="kta-conv-erreur" style="display:${errMsg ? "block" : "none"}; margin-bottom:12px;">${errMsg ? _escapeHtml(errMsg) : ""}</div>
-          <div class="kta-tbl-sources">
-            ${planDispo ? `<button class="kta-tbl-source-card" id="kta-tbl-src-plan">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("map")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("tabledit.source.planCourant")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.planCourantHint")}</span>
-              </span>
-            </button>` : ""}
-            <button class="kta-tbl-source-card" id="kta-tbl-src-zip">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("package")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("tabledit.source.zip")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.zipHint")}</span>
-              </span>
-            </button>
-            <button class="kta-tbl-source-card" id="kta-tbl-src-json">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("file-text")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("tabledit.source.json")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.jsonHint")}</span>
-              </span>
-            </button>
-            <!-- 🔗 v1.69.0 (allègement du HOME, demande KARMA) : « Fusionner des
-                 datalayers » quitte l'accueil et rejoint les sources de l'éditeur
-                 de données — c'est la même famille d'usage (manipuler des calques
-                 JSON hors carte), et ça retire une icône de la home. -->
-            <button class="kta-tbl-source-card" id="kta-tbl-src-fusion">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("merge")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${_sansIcone(window.I18n.t("tabledit.source.fusion"))}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.fusionHint")}</span>
-              </span>
-            </button>
-            <!-- 🔄 15/10/2026 (KARMA) : la Conversion session ↔ calques de données quitte la barre
-                 d'onglets de l'export et vit ici, comme la Fusion (modale d'export en solo). -->
-            <button class="kta-tbl-source-card" id="kta-tbl-src-conv">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("refresh-cw")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${_sansIcone(window.I18n.t("tabledit.source.conv"))}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.convAide")}</span>
-              </span>
-            </button>
-            <!-- 🔁 Recaler des données sur un autre scan : outil à part (js/recalageScan.js). -->
-            <button class="kta-tbl-source-card" id="kta-tbl-src-resol">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("repeat")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${_sansIcone(window.I18n.t("tabledit.source.resol"))}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.resolHint")}</span>
-              </span>
-            </button>
-            ${planAffiche && window.ktaOuvrirPlanHD ? `<button class="kta-tbl-source-card" id="kta-tbl-src-hd">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("scaling")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("tabledit.source.hd")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.hdHint")}</span>
-              </span>
-            </button>` : ""}
-            ${planAffiche && window.KtaVerifierPlan ? `<button class="kta-tbl-source-card" id="kta-tbl-src-verif">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("clipboard-list")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre" data-kta-verif-hote>${
-                  _sansIcone(window.I18n.t("tabledit.source.verif"))}${
-                  window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : ""}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.verifHint")}</span>
-              </span>
-            </button>` : ""}
-            ${planAffiche && window.KtaDetectionUI ? `<button class="kta-tbl-source-card" id="kta-tbl-src-detect">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("search")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("detect.bouton")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("detect.boutonAide")}</span>
-              </span>
-            </button>
-            <button class="kta-tbl-source-card" id="kta-tbl-src-detect-galeries">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("search")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("detect.galeries.bouton")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("detect.galeries.boutonAide")}</span>
-              </span>
-            </button>` : ""}
-            ${planAffiche && window.KtaAdditionner ? `<button class="kta-tbl-source-card" id="kta-tbl-src-additionner">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("blend")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${window.I18n.t("addit.bouton")}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("addit.boutonAide")}</span>
-              </span>
-            </button>` : ""}
-            ${planAffiche && window.KtaRaccords ? `<button class="kta-tbl-source-card" id="kta-tbl-src-raccords">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("link")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${_sansIcone(window.I18n.t("tabledit.source.raccords"))}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.raccordsHint")}</span>
-              </span>
-            </button>` : ""}
-            <!-- 🧹 v1.77.0 (demande KARMA, suite au bug clic-carte multiplié) :
-                 nettoyage des sommets dupliqués accumulés dans les fichiers. -->
-            <button class="kta-tbl-source-card" id="kta-tbl-src-dedup">
-              <span class="kta-tbl-source-ico">${window.ktaIcone("eraser")}</span>
-              <span class="kta-tbl-source-txt">
-                <span class="kta-tbl-source-titre">${_sansIcone(window.I18n.t("tabledit.source.dedup"))}</span>
-                <span class="kta-tbl-source-hint">${window.I18n.t("tabledit.source.dedupHint")}</span>
-              </span>
-            </button>
-          </div>
+          ${sections}
           <input type="file" id="kta-tbl-zip-input" accept=".zip,application/zip" style="display:none;">
         </div>
       </div>
@@ -642,7 +619,7 @@
     modal.id = "kta-tbl-modal";
     modal.className = "kta-readme-modal-overlay";
     modal.innerHTML = `
-      <div class="kta-readme-modal-boite" style="max-width:560px; width:auto; height:auto; max-height:90vh;">
+      <div class="kta-readme-modal-boite kta-tbl-boite-large kta-tbl-boite-moyenne" style="max-width:560px; width:auto; height:auto; max-height:90vh;">
         <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${ico ? window.ktaIcone(ico) + " " : ""}${_escapeHtml(titre || window.I18n.t("tabledit.selecteur.titre"))}</span>
           <button class="kta-panneau-close" id="kta-tbl-sel-close">✕</button>
@@ -690,7 +667,7 @@
     modal.id = "kta-tbl-modal";
     modal.className = "kta-readme-modal-overlay";
     modal.innerHTML = `
-      <div class="kta-readme-modal-boite" style="max-width:520px; width:auto; height:auto; max-height:90vh;">
+      <div class="kta-readme-modal-boite kta-tbl-boite-large kta-tbl-boite-moyenne" style="max-width:520px; width:auto; height:auto; max-height:90vh;">
         <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${window.ktaIcone("table")} ${window.I18n.t("tabledit.modal.titre")}</span>
           <button class="kta-panneau-close" id="kta-tbl-close-import">✕</button>
@@ -793,7 +770,7 @@
     modal.id = "kta-tbl-modal";
     modal.className = "kta-readme-modal-overlay";
     modal.innerHTML = `
-      <div class="kta-readme-modal-boite">
+      <div class="kta-readme-modal-boite kta-tbl-boite-tableau">
         <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${window.ktaIcone("table") + " " + window.I18n.t("tabledit.editor.titre", { fichier: _escapeHtml(_sourceMeta.fileName) })}</span>
           <button class="kta-panneau-close" id="kta-tbl-close">✕</button>
@@ -819,17 +796,18 @@
             </table>
           </div>
 
-          <div class="kta-tbl-footer">
-            <div class="kta-tbl-selection-info" id="kta-tbl-selection-info">${window.I18n.t("tabledit.selection.zero")}</div>
-            <div style="display:flex; gap:8px;">
-              <button class="kta-btn kta-btn-ghost"   id="kta-tbl-duplicate" disabled>${window.ktaIcone("copy") + " " + window.I18n.t("tabledit.editor.dupliquer")}</button>
-              <button class="kta-btn kta-btn-danger"  id="kta-tbl-delete"    disabled>${window.ktaIcone("trash-2") + " " + window.I18n.t("tabledit.editor.supprimer")}</button>
+          <div class="kta-tbl-pied">
+            <div class="kta-tbl-footer">
+              <div class="kta-tbl-selection-info" id="kta-tbl-selection-info">${window.I18n.t("tabledit.selection.zero")}</div>
+              <div style="display:flex; gap:8px;">
+                <button class="kta-btn kta-btn-ghost"   id="kta-tbl-duplicate" disabled>${window.ktaIcone("copy") + " " + window.I18n.t("tabledit.editor.dupliquer")}</button>
+                <button class="kta-btn kta-btn-danger"  id="kta-tbl-delete"    disabled>${window.ktaIcone("trash-2") + " " + window.I18n.t("tabledit.editor.supprimer")}</button>
+              </div>
             </div>
-          </div>
-
-          <div class="kta-conv-actions" style="border-top:1px solid var(--kta-bordure); padding-top:12px;">
-            <button class="kta-btn kta-btn-ghost"   id="kta-tbl-annuler">${window.I18n.t("tabledit.editor.annuler")}</button>
-            <button class="kta-btn kta-btn-primary" id="kta-tbl-save">${window.ktaIcone("save") + " " + window.I18n.t("tabledit.editor.sauvegarder")}</button>
+            <div class="kta-conv-actions kta-tbl-valider">
+              <button class="kta-btn kta-btn-ghost"   id="kta-tbl-annuler">${window.I18n.t("tabledit.editor.annuler")}</button>
+              <button class="kta-btn kta-btn-primary" id="kta-tbl-save">${window.ktaIcone("save") + " " + window.I18n.t("tabledit.editor.sauvegarder")}</button>
+            </div>
           </div>
         </div>
       </div>

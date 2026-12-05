@@ -289,8 +289,9 @@ Nouvelle option `position: "topleft" | "topright"` lue UNIQUEMENT si `window._re
 Groupes taggés `position: "topleft"` :
 - `aide` (📚 Doc/Aide/Légende)
 - `settings` (⚙ Paramètres)
-- `charger` (⬇ Charger / Import, solo : ouvre le sélecteur de fichier ; l'Éditeur de données est une tuile de ⬆️ Exporter)
-- `save` (⬆ Enregistrer)
+- `charger` (⬇ Charger / Import, solo : ouvre le sélecteur de fichier)
+- `save` (⬆ Exporter)
+- `editeur-donnees` (📊 Éditeur de données, solo, juste sous `save` : `window.ouvrirTableEditor` ; la tuile de l'ancien lanceur Exporter n'existe plus)
 
 **Effet visuel** : sidebars = barres VERTICALES continues (pas d'icônes séparées avec gap). En CSS :
 - `body.kta-refonte-v1 .leaflet-top.leaflet-{left|right} { display: flex; flex-direction: column }`
@@ -1900,9 +1901,19 @@ fermeture des modales actives).
 
 ### 91. Éditeur de données du plan — refonte 3 sources + édition note tracés/zones (v1.48.0)
 
-Refonte de `js/tableEditor.js` (ex-« Éditeur de tableau JSON » → **« Éditeur de données du plan »**). Ouvert via **⬆️ Exporter → 📊** sur la carte (tuile de la section 💾 Session) **ET le home** (`index.html` `loaderTableEditorBtn`, à côté du Générateur) → `window.ouvrirTableEditor`. Au home, `PLAN_CONFIG` est `null` (reset `config.js > resetRuntimeAssets`) → `planDispo` faux → la carte « Plan en cours » est **masquée** (pas seulement grisée), donc 2 sources seulement (ZIP + JSON).
+Refonte de `js/tableEditor.js` (ex-« Éditeur de tableau JSON » → **« Éditeur de données du plan »**). Ouvert par le bouton **📊 Éditeur de données** de la barre de gauche (groupe `editeur-donnees`, sous Exporter) sur la carte **ET le home** (`index.html` `loaderTableEditorBtn`, à côté du Générateur) → `window.ouvrirTableEditor`. Au home, `PLAN_CONFIG` est `null` (reset `config.js > resetRuntimeAssets`) → `planDispo` faux → la carte « Plan en cours » est **masquée** (pas seulement grisée), donc 2 sources seulement (ZIP + JSON).
 
-#### 91.1 Écran d'accueil — 3 sources (`_afficherAccueil`)
+#### 91.1 Écran d'accueil — 4 sections (`_afficherAccueil`)
+
+L'accueil de la fenêtre range ses cartes en **4 sections titrées toujours visibles** (`tabledit.section.*`) :
+Ouvrir et modifier (Plan en cours, ZIP, JSON) · Vérifier et nettoyer (Vérifier le plan, Raccords, Dédoublonner) ·
+Dessiner d'après l'image (piliers et fronts, galeries, Additionner) · Transformer (Recaler, Fusionner, Convertir,
+Régénérer en haute résolution). Les cartes conditionnelles (plan affiché, module présent) gardent leur condition ; une
+section sans carte (accueil sans plan : rien à dessiner) n'est pas rendue. Les ids `kta-tbl-src-*` sont un contrat
+(tests, autres modules). **Mise en page** : ≥ 900 px, fenêtre `min(1100px, 96vw)` (choix du calque et import : 900 px)
+et cartes sur deux colonnes ; sous 900 px, une colonne, largeur d'origine. La vue tableau garde la largeur des modales,
+plafonnée à 1400 px, et ses boutons Dupliquer / Supprimer / Annuler / Sauvegarder tiennent sur une seule ligne
+(`.kta-tbl-pied`) dès 900 px.
 
 | Source | Fonction | Lecture |
 |---|---|---|
