@@ -221,7 +221,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (173 modules)
+## 🟢 L'application : modules JS (174 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -481,6 +481,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `ktaDetectionWorker.js` | Worker de la détection des structures : calcule un bloc d'image et le suivi de trait de « Remplir » sur un front (importe `ktaDetection.js`) — lancé par `ktaDetection.js` |
 | `vue3d.js` | Vue 3D autour de la position du tracker, premier de ses fichiers (constantes, état, données du plan, géométrie, tuiles, scène, boucle, espace partagé) — chargés ensemble, dans l'ordre de `VUE3D_FICHIERS`, par `js/interface.js` au toucher du bouton cube de la barre de droite ; three.js importé à la première ouverture ; précachés par `sw.js` |
 | `vue3dTextures.js` | Vue 3D : textures peintes (🧱 roche, parpaing, pierre de taille, sol et ciel) et leurs matériaux — chargé avec `vue3d.js` |
+| `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
