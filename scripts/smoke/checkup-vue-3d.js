@@ -394,6 +394,9 @@ function brancherReleve() {
           delete reels[k];
         }
       });
+      // Accesseurs remplacés sans rendu ni signal (comme un calque chargé) : version des données montée, la vue
+      // ouverte relit au prochain signal (utils.js > ktaMonterVersionDonnees).
+      if (typeof window.ktaMonterVersionDonnees === "function") window.ktaMonterVersionDonnees();
       bilan.alignements++;
       if ("_ktaDataStructurePolygons" in reels) {
         bilan.restants = sonder(reels._ktaDataStructurePolygons);
@@ -983,7 +986,23 @@ async function sectionDonnees(page, MX) {
     window.ktaVersionDonneesPlan = versionFn;
     const af2 = lire();
     r.affichageSeul = { avec: ecart(af0, af1), sans: ecart(af1, af2) };
-    r.base = af2;
+    // Légende changée sans repeindre la carte (libellé : aucun signal), puis rafale d'affichage seul : la version a
+    // monté (legendCustomization.js > _monterVersion), empreinte relue, scène refaite ; libellé remis, de même.
+    const LC = window.LegendCustomization;
+    const muette = async function (label) {
+      const av = lire();
+      LC.setSessionLabel("structures", "pilier-1", label);
+      window.appliquerFiltreNiveau();
+      for (let i = 0; i < 30; i++) {
+        await pause(50);
+        const e = K.etat();
+        if (!e.donnees.attente && e.donnees.refaites > av.donnees.refaites) break;
+      }
+      await pause(60);
+      return ecart(av, lire());
+    };
+    r.legendeMuette = { change: await muette("Pilier checkup v3d"), remise: await muette(null) };
+    r.base = lire();
     // setStructures : un pilier de plus.
     let n = r.base.donnees.refaites;
     window.setStructures(window.getStructures().concat([pilier("st_dn_b", 14, -4)]));
@@ -1137,6 +1156,7 @@ async function sectionDonnees(page, MX) {
       { id: CAL, label: "Calque du checkup v3d", file: url, visible: true }]);
     const groupe = L.layerGroup().addTo(window.map);
     window.dataLayerGroups[CAL] = groupe;
+    const vCal0 = window.ktaVersionDonneesPlan();
     window.ajouterPointsDepuisJSON(url, groupe);
     // 🩸 Le point du calque arrive APRÈS ses structures (marqueurs posés par lots, utils.js > ajouterPointsDepuisJSON) :
     // attendre aussi lui, sinon la scène « avant » le rate et « après » le compte (23 → 24 points, WebKit lent).
@@ -1146,6 +1166,10 @@ async function sectionDonnees(page, MX) {
     };
     for (let i = 0; i < 60 && !charge(); i++) await pause(50);
     r.calqueCharge = charge();
+    // Chargé sans signal (points par lots, structures) : la version monte au moins deux fois (fin du fichier lu,
+    // dernier lot de points), utils.js > ajouterPointsDepuisJSON.
+    for (let i = 0; i < 20 && window.ktaVersionDonneesPlan() - vCal0 < 2; i++) await pause(50);
+    r.calqueVersion = window.ktaVersionDonneesPlan() - vCal0;
     await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 }, commandes: "pave" });
     await pause(300);
     r.cal0 = lire(); n = r.cal0.donnees.refaites;
@@ -1201,6 +1225,12 @@ async function sectionDonnees(page, MX) {
     "inchangée, empreinte non relue, rien refait", AS);
   verifier(AS.sans.signaux > 0 && AS.sans.verifs === 1 && AS.sans.sautees === 0 && AS.sans.refaites === 0,
     "même rafale sans version des données : empreinte relue en repli, rien refait", AS);
+  const LM = R.legendeMuette, relu = function (c) {
+    return c.signaux > 0 && c.verifs === 1 && c.sautees === 0 && c.refaites === 1 && c.version[1] > c.version[0];
+  };
+  verifier(relu(LM.change) && relu(LM.remise),
+    "libellé de légende changé (aucun signal) puis rafale d'affichage seul : version montée, empreinte relue, scène " +
+    "refaite ; idem au libellé remis", LM);
   const I = R.itiSeul;
   verifier(I.reindex[0] === 0 && I.reindex[1] === 0 && I.refaites === 0 && I.verifs >= 2 && I.itiRefaits[0] === 1 &&
     I.itiRefaits[1] === 0 && I.nord[0] === 0 && I.nord[1] > 0 && I.place[0],
@@ -1255,6 +1285,8 @@ async function sectionDonnees(page, MX) {
   } else {
     console.log("  ℹ️ plan à un niveau : écriture pendant un geste non jouée");
   }
+  verifier(R.calqueVersion >= 2, "calque de données chargé sans signal : version des données montée (" +
+    R.calqueVersion + " fois)", R.calqueVersion);
   verifier(R.calqueCharge && R.rapatrie && R.rapatrie.ok && R.copieSession === 1 &&
     R.cal1.donnees.refaites === R.cal0.donnees.refaites + 1 && R.cal1.compte.structures === R.cal0.compte.structures &&
     R.cal1.compte.points === R.cal0.compte.points && eq(R.cal1.place, R.cal0.place),
