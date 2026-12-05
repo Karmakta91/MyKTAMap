@@ -1395,8 +1395,12 @@ niveau qui touchent ce niveau (`_niveauxSegments`).
 (apparition / disparition). Les consignes ne sont recalculées que si la road change.
 
 **Affichage** (`_maj`) : road + guide + (**suivi actif OU position confirmée** — `getTrackingPositionEtat().confirmee`,
-sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »). La croix pose « jamais » (`setPref`) :
-plus d'état « masqué pour cet itinéraire », la tuile 🪧 est le seul interrupteur.
+sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »). La croix pose « jamais » (`setPref`), sur
+la carte comme dans la vue 3D (même bandeau, § Vue 3D › Guidage) : plus d'état « masqué pour cet itinéraire », la
+tuile 🪧 du menu Tracker est le seul interrupteur. ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
+recrée jamais : retiré du document hors hébergement, il est remis au `<body>`). Hébergé par la vue 3D
+(`heberger(hote)`), `_peindre` tient l'état sans peindre et `montrer(v)` peint ce que l'hôte donne (`_dessiner`) ;
+`heberger(null)` le rend à la carte, qui reprend la main aussitôt.
 
 **Encart « reste »** (`_resume`, rendu par `_rendreEncart` dans `.kta-guid-resume` sous la consigne) : 🏁 nom de
 l'arrivée (`raccords` « arrivee », sinon le dernier waypoint ; un « Point (x, y) » ou rien → « Arrivée »), son niveau
@@ -1446,9 +1450,9 @@ demi-tours en 350 m sous 4 m de bruit).
 - **Urgence** : `road.urgence = true` (posé par la sortie d'urgence via `itineraireYAller(…, { urgence })`,
   gardé par la replanification) → pas de croix, affiché même réglé sur « Jamais », « Recalculer » =
   `SortieUrgence.relancerDepuis(pos)`. L'écran XL lit `ItiGuidage.etat()` dans son `_tick`.
-- **Vue 3D** (`vue3d.js`, § Vue 3D › Guidage) : en suivi, elle lit `ItiGuidage.etat()` comme l'écran XL (`s` /
-  `sCible` : abscisses de la position et de la prochaine consigne, pour ses chevrons) quand le bandeau 2D parle,
-  sinon l'aperçu depuis le tracker ; en libre, `ItiGuidage.apercu(pos, { cap, sPrec, niveau })` : mêmes textes
+- **Vue 3D** (`vue3d.js`, § Vue 3D › Guidage) : elle **héberge** le bandeau (`heberger`, `montrer`), sans en fabriquer
+  un. En suivi, elle lit `ItiGuidage.etat()` comme l'écran XL (`s` / `sCible` : abscisses de la position et de la
+  prochaine consigne, pour ses chevrons) quand le guidage parle, sinon l'aperçu depuis le tracker ; en libre, `ItiGuidage.apercu(pos, { cap, sPrec, niveau })` : mêmes textes
   (`_textes`, partagé avec le bandeau), calculés depuis
   une position quelconque **sans toucher l'état** du guidage (ni progression, ni écart, ni demi-tour ; loin du trajet,
   « rejoindre »). `niveau` : la position n'est projetée que sur les points du trajet à ce niveau (chaque point porte le
@@ -1457,7 +1461,8 @@ demi-tours en 350 m sous 4 m de bruit).
   suivante parle. `capTrajet` : cap du trajet devant soi (cap d'arrivée d'un passage en 3D). Elle se redessine à `kta:itineraireChange` (`road.js`), émis à chaque itinéraire tracé, remplacé
   ou effacé. ⚠️ contrat (décision produit, QCM du 04/11/2026) : **en suivi**, l'écart suit la règle D / E / F de la
   2D (jamais de recalcul automatique) ; `etat().actions` porte les boutons du bandeau, que la 3D affiche et joue par
-  `ItiGuidage.agir(id[, { apres }])` (`apres(p)` : position choisie au picker de « Je suis ici », la vue s'y rouvre).
+  `ItiGuidage.agir(id[, { apres }])` (`apres(p)` : position choisie au picker de « Je suis ici », la vue s'y rouvre),
+  appelé par `hote.agir`.
   **En libre**, la place 3D n'est pas le tracker : un écart tenu recalcule l'itinéraire depuis elle
   (`vue3dOutils.js > _recalerLibre`, § Vue 3D › Guidage), par la prise `itineraireReplanifierDepuis(x, y, niveau,
   { discret, valide })` : même replanification que « Recalculer d'ici » (destination, étapes non validées dans l'ordre,
@@ -2466,7 +2471,8 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 - **Le tracker n'est pas déplacé** par la vue (décision produit). `fermer()` (✕, Échap) : si le suivi est actif
   (`getTrackingActif`) et qu'un déplacement en mode libre a écarté la vue d'au moins 0,5 m du tracker, ou l'a menée à
   un autre niveau que le sien (🪜, texte `vue3d.jeSuisIci.texteNiveau`), `ktaConfirm` « 📍 Je suis ici ? » ; Oui =
-  `recalerTrackerSurPoint(x, y, niveau, { teleport: true })`, Non = rien. ⚠️ contrat (décision produit) : un recalage
+  `recalerTrackerSurPoint(x, y, niveau, { teleport: true })`, itinéraire de la vue gardé ; Non = tracker inchangé,
+  itinéraire d'avant la vue remis (§ Guidage, fiche d'un POI et « Y aller » › Itinéraire d'avant la vue). ⚠️ contrat (décision produit) : un recalage
   venu de la 3D est un **saut**, pas un pas de terrain : ancre `tp` (ni validation `getTrackingValidations`, ni
   distance estimée), la sortie du Carnet ne devient pas « terrain » par lui (`journal.js > _classer`) ; le hook
   (replanification, validation d'étape, portail) joue comme pour tout recalage. Même règle pour « Ici » de « D'où
@@ -2811,27 +2817,43 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   fiche, recalcul du guidage) s'y montre aussitôt. Mesure (`KTA_V3D_PERF=iti KTA_V3D_TEL=1`, iPhone émulé, réseau
   fictif de 3 120 tronçons) : le recalcul ne fige plus qu'une image, celle du calcul du chemin lui-même
   (`Pathfinder.computeRoute`, 210 à 300 ms) et du rendu de la carte (20 à 40 ms) ; l'itinéraire 3D, 2 à 12 ms.
-- **Bandeau** (`_majBandeau`, dans `_e.bandeau` sous la rangée du haut, `top` posé par `_majSousHaut` sous la rangée
-  seule) : icône (ou schéma du carrefour), consigne, ligne « puis… », mêmes textes que le bandeau 2D, relus toutes les
-  250 ms (`_lireGuidage`). ⚠️ contrat (décision produit) : **🪧 Guidage coché dans la tuile ⚙️ suffit** — le bandeau
-  2D réglé sur « Jamais » (sa croix, le bouton de la barre) ou muet (position inconnue) n'éteint pas la 3D. **En
-  suivi**, la consigne réelle (`ItiGuidage.etat()`, comme l'écran XL, boutons d'écart compris) quand le bandeau 2D
-  parle, sinon un **aperçu** depuis la position du tracker (`getTrackingPosition`) ; **en libre**, un **aperçu**
-  depuis la position 3D (`ItiGuidage.apercu(pos, { cap, sPrec })`, qui ne touche ni la progression ni les alertes du
-  guidage ; son `masque` ne vaut que pour la 2D), sans marque à part. 🩸 La 3D ne change jamais le réglage de la 2D :
-  allumer le guidage de l'app depuis 🪧 aurait changé la carte sans le dire. Interrupteur 🪧 (`config.js >
-  getVue3DGuidage`, cet appareil) : coupé, ni bandeau ni chevrons, sauf un guidage d'urgence, toujours montré ; il ne
-  touche ni `ItiGuidage.getPref` ni l'état du guidage. Pas de voix (elle
-  n'existe pas en 2D non plus). **Toucher la consigne** (icône et textes : un bouton `.kta-v3d-guid-corps`, sa zone
-  de toucher étendue à la marge du bandeau) ouvre la **feuille de route** devant la vue, qui reste ouverte
-  (`_ouvrirFeuille` → `ItiGuidage.ouvrirFeuilleDeRoute(road, { carte: false })`, rang de sous-modale) : à hauteur
-  d'yeux comme en vue d'édition, au clavier (Entrée). ⚠️ contrat (décision produit) : devant la vue, ses lignes ne
-  mènent pas à la carte (cachée dessous : ni coordonnées ni « Voir sur la carte ») ; elle compte comme toute fenêtre
-  posée sur la vue (`_recouverte` : ses touches sont les siennes, un survol passe en pause et y reste) et part avec la
-  vue (`_demonter`). **Écart en suivi** : les boutons de la 2D (`etat().actions`, même ordre : sans
-  navigation intelligente « Je suis ici » d'abord) sur une ligne sous la consigne (`.kta-v3d-guid-actions`, 44 px),
-  joués par `_actionGuidage` → `ItiGuidage.agir` ; « Je suis ici » ferme la vue (le picker est sur la carte) et la
-  rouvre au tracker recalé, picker annulé = on reste sur la carte. Aucun recalcul automatique.
+- **Bandeau** (décision produit) : **un seul bandeau**, celui de la carte (`#kta-guid-bandeau`, fabriqué par
+  `itiGuidage.js`) ; la vue ne fait que le **placer** : `vue3dOutils.js > _hebergerBandeau` → `ItiGuidage.heberger({
+  parent, classe: "kta-v3d-bandeau", feuille, agir, maj })` le déplace dans la vue à l'ouverture (classe de placement,
+  `top` posé par `_majSousHaut` sous la rangée seule), `_rendreBandeau` (dans `_demonter`) le rend au `<body>`.
+  Pendant l'hébergement, l'état du guidage (`etat()`, écran XL) suit toujours le tracker, mais seule la vue peint :
+  `_placerBandeau(g)` → `ItiGuidage.montrer(g)`, relu toutes les 250 ms (`_lireGuidage`). Mêmes textes, même encart,
+  même icône, **même croix** : ⚠️ contrat (décision produit) : la croix pose « Jamais » (`setPref`) et le toast
+  `guid.toast.masque`, en 2D comme en 3D, cachée en urgence et pendant un survol ; réglé sur « Jamais », `montrer`
+  ne montre rien, sauf un guidage d'urgence ou un survol (`v.survol`). Les **chevrons** au sol ne suivent pas ce
+  réglage (seulement 🪧 de la vue). **En suivi**, la consigne réelle (`ItiGuidage.etat()`, boutons d'écart compris)
+  quand le guidage parle, sinon un **aperçu** depuis la position du tracker (`getTrackingPosition`) ; **en libre**,
+  un **aperçu** depuis la position 3D (`ItiGuidage.apercu(pos, { cap, sPrec })`, qui ne touche ni la progression ni
+  les alertes du guidage), sans marque à part. Interrupteur 🪧 de la tuile ⚙️ (`config.js > getVue3DGuidage`, cet
+  appareil) : coupé, ni bandeau ni chevrons, sauf un guidage d'urgence, toujours montré ; il ne touche ni
+  `ItiGuidage.getPref` ni l'état du guidage. `etat().bandeau` : `{ affiche, visible, apercu, mode, principal, sous,
+  actions, resume }`, ou `{ visible: false, jamais }`. Pas de voix (elle n'existe pas en 2D non plus). **Toucher la
+  consigne** (le bouton `.kta-guid-corps` du bandeau) ouvre la **feuille de route** devant la vue, qui reste ouverte
+  (`hote.feuille` = `_ouvrirFeuille` → `ItiGuidage.ouvrirFeuilleDeRoute(road, { carte: false })`, rang de
+  sous-modale) : à hauteur d'yeux comme en vue d'édition, au clavier (Entrée). ⚠️ contrat (décision produit) : devant
+  la vue, ses lignes ne mènent pas à la carte (cachée dessous : ni coordonnées ni « Voir sur la carte ») ; elle compte
+  comme toute fenêtre posée sur la vue (`_recouverte` : ses touches sont les siennes, un survol passe en pause et y
+  reste) et part avec la vue (`_demonter`). **Écart en suivi** : les boutons de la 2D (`etat().actions`, même ordre :
+  sans navigation intelligente « Je suis ici » d'abord) sous la consigne (`.kta-guid-actions`, 44 px dans la vue),
+  joués par `hote.agir` = `_actionGuidage` → `ItiGuidage.agir` ; « Je suis ici » ferme la vue (le picker est sur la
+  carte) et la rouvre au tracker recalé, picker annulé = on reste sur la carte. Aucun recalcul automatique.
+- **Itinéraire d'avant la vue** (décision produit, `vue3dOutils.js > _retenirItineraire`, `_noterItineraire`) : en
+  libre, le guidage suit la place 3D, recalcul d'itinéraire compris. Au **premier** changement d'itinéraire pendant
+  une ouverture (`kta:itineraireChange` : recalcul en libre, « Y aller » depuis la vue…), une **copie exacte** de
+  celui d'avant est prise (la road entière : points, étapes et leurs ✓, raccords, origine, urgence, évacuation,
+  suite inter-plans ; `structuredClone`), ou « aucun » s'il n'y en avait pas ; une seule par ouverture. 🩸 La copie se
+  fait au changement, sur l'objet retenu à l'ouverture (il a quitté les tracés de la session, plus rien ne le
+  modifie). À la fermeture (`vue3dApi.js > fermer`) : **Oui** à « Je suis ici ? » = tracker recalé, itinéraire de la
+  vue gardé ; **Non** = `_remettreItineraire` : l'itinéraire d'avant remis à l'identique
+  (`itineraireActiverRoad(copie, { silencieux })`), ou retiré s'il n'y en avait pas (`itineraireEffacer`) ; **sans
+  question** (tracker arrêté, place non déplacée, `question: false`) = itinéraire de la vue gardé ; aucune copie =
+  rien à faire. 🔒 Un guidage d'urgence en cours n'est jamais remplacé ni retiré par « Non ». `etat().itiAvant` :
+  `{ copie, avecItineraire }`. Contrôle : `scripts/smoke/checkup-guidage-bandeau.js`.
 - **Recalcul en libre** (`_recalerLibre`, à chaque lecture du guidage, décision produit QCM du 04/11/2026) : écart =
   distance de la place au trajet sur les tronçons de **son** niveau (`ItiGuidage.apercu(…, { niveau })` ; aucun
   tronçon à ce niveau = écart). 🩸 Un segment d'un autre niveau superposé en plan ferait croire qu'on est sur le

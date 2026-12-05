@@ -512,7 +512,7 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 - **Arriba**, una sola fila: **✕**, **≡** junto a él, **🚨**, **❓** (la ayuda de la vista 3D) y **⚙️**. Los mensajes de la app aparecen debajo de esta fila.
 - **El tracker no se mueve** mientras te desplazas en 3D, ni el nivel mostrado en el mapa.
 - **Cerrar**: ✕ (arriba a la derecha) o Esc. Esc cierra primero un ajuste, una ficha o una ventana abiertos.
-- Al cerrar, si el seguimiento está activo y te has desplazado o has cambiado de nivel, **📍 ¿Estoy aquí?** propone recolocarlo donde te detuviste, nivel incluido. **No** no cambia el tracker. Esta recolocación es un salto: no convierte tu sesión en una salida de campo en 📔 Mi cuaderno.
+- Al cerrar, si el seguimiento está activo y te has desplazado o has cambiado de nivel, **📍 ¿Estoy aquí?** propone recolocarlo donde te detuviste, nivel incluido. **Sí** también conserva el itinerario tal como lo dejó la vista 3D. **No** no cambia el tracker y vuelve a poner el itinerario que tenías antes de abrir la vista 3D, idéntico (si no había ninguno, se retira el trazado en 3D). Sin la pregunta (seguimiento detenido), se conserva el itinerario de la vista 3D. Esta recolocación es un salto: no convierte tu sesión en una salida de campo en 📔 Mi cuaderno.
 - **Al salir**, el mapa se coloca donde estabas en 3D: centrado en tu posición, en el nivel de la 3D, sea cual sea tu respuesta.
 
 #### 🕹️ Desplazarse
@@ -567,7 +567,7 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 - **Líneas en el suelo** (activado por defecto): los trazados dibujados en el suelo, el ribete de las galerías y los círculos de las intersecciones. Desactivado, el suelo queda desnudo en los tres renderizados; tu itinerario sigue dibujado, y el mapa, sus filtros y el minimapa no cambian. Se guarda en este dispositivo.
 - **Brújula**: la ficha la muestra o la oculta, para este dispositivo. Abajo a la izquierda, su **N** indica el norte real, según la calibración del norte del plano, y gira con tu vista. Plano sin norte calibrado: muestra la parte superior del plano y lo indica.
 - **🗺️ Minimapa** (activado por defecto): un pequeño plano redondo arriba a la derecha, **norte arriba**, centrado en ti, con una flecha que sigue tu mirada. Muestra tu nivel con los mismos filtros que el mapa (zonas que bloquean, pilares y muros, trazados, todos los puntos mostrados, peligros, salidas, pasos hacia otro nivel), tu itinerario y la próxima indicación, y en contorno pálido los niveles justo encima y debajo. **Tócalo** para ampliarlo (vuelve a tocar para cerrarlo); **pellízcalo** (o usa la rueda) para ver más cerca o más lejos. Oculto en ✏️ Edición. Durante una partida de juego, el panel del juego pasa a la izquierda, bajo sus indicadores, para dejarle sitio. Se guarda en este dispositivo.
-- **🪧 Guiado**: activado, basta: con un itinerario, la banda y los chevrones se muestran en 3D aunque el guiado del mapa esté desactivado (su ✕). Desactivado, la vista 3D oculta la banda de indicaciones y los chevrones del suelo. La ruta, sus etapas y 🏁 siguen dibujadas; una salida de emergencia se muestra siempre; el guiado del mapa no cambia. Se guarda en este dispositivo.
+- **🪧 Guiado**: desactivado, la vista 3D oculta la banda de indicaciones y los chevrones del suelo. La ruta, sus etapas y 🏁 siguen dibujadas; una salida de emergencia se muestra siempre. Activado, la banda sigue el guiado de la app: desactivado con su ✕ (en el mapa como en 3D), ya no se muestra, los chevrones se quedan. Se guarda en este dispositivo.
 - **🗂️ Fichas**: marcado, tocar un pilar, muro, zona o trazado abre su ficha; desmarcado, no se abre nada (la vista se mueve como siempre, la pulsación larga sigue ajustando). Un punto siempre abre la suya. Desmarcado por defecto en el teléfono, marcado en el PC; recordado en este dispositivo.
 - **🔭 Alcance**: un cursor de 15 a 100 m (30 m por defecto) ajusta hasta dónde ves. La niebla negra, la lámpara y el decorado siguen. Más lejos es más pesado para el teléfono. Se guarda en este dispositivo.
 - **💡 Lámpara**: un cursor de 25 a 300 % (100 % por defecto) ajusta la fuerza de la linterna frontal; cuanto más fuerte, más lejos alumbra. Se guarda en este dispositivo.
@@ -702,8 +702,8 @@ Dónde y cómo se dibuja un paso:
 - **Ruta**: dibujada en el suelo como una **franja azul bordeada de oscuro**, con **chevrones** que indican el sentido, con un **mástil** en cada etapa y un cartel **🏁** a la llegada, nivel por nivel.
 - Donde cruza un **Colmatado** o un **derrumbe**, se queda en el suelo, en la galería excavada a lo largo del trazado.
 - La vista la vuelve a dibujar en cuanto cambia (trazada desde 🚨 durante la vista 3D incluida).
-- **Guiado**: una **banda** bajo la fila de botones da la misma indicación que en el mapa (« En ~20 m, gira a la derecha »). **Chevrones dorados** en el suelo muestran el camino hasta la próxima maniobra. **Tocar la indicación** abre la **Hoja de ruta** delante de la vista 3D, que sigue abierta.
-- En **seguimiento**, es la indicación de tu tracker (una vista previa desde el tracker si el guiado del mapa está desactivado). En **libre**, es una **vista previa** calculada desde donde estás en 3D (el guiado real sigue al tracker); si te apartas del trayecto en libre, el itinerario se recalcula solo desde tu lugar en 3D, sin mover el tracker, y en seguimiento la banda ofrece, como en el mapa, **Recalcular desde aquí**, **Estoy aquí** o **Ignorar**. Sin anuncios de voz.
+- **Guiado**: la **banda** del mapa se coloca bajo la fila de botones, con la misma indicación (« En ~20 m, gira a la derecha ») y la misma **✕**, que desactiva el guiado en todas partes, mapa incluido (la ficha 🪧 del menú del Tracker lo vuelve a activar). **Chevrones dorados** en el suelo muestran el camino hasta la próxima maniobra. **Tocar la indicación** abre la **Hoja de ruta** delante de la vista 3D, que sigue abierta.
+- En **seguimiento**, es la indicación de tu tracker. En **libre**, es una **vista previa** calculada desde donde estás en 3D (el guiado real sigue al tracker); si te apartas del trayecto en libre, el itinerario se recalcula solo desde tu lugar en 3D, sin mover el tracker (al cerrar la vista, **📍 ¿Estoy aquí?** decide si se queda: ver más arriba), y en seguimiento la banda ofrece, como en el mapa, **Recalcular desde aquí**, **Estoy aquí** o **Ignorar**. Sin anuncios de voz.
 - **⚪ Círculos en las intersecciones**: si la opción está marcada para este plano (⚙️ Configuración › 🎨 Visualización), los círculos del mapa también se colocan en el suelo en 3D, de su color, en el nivel mostrado.
 
 #### ▶️ Sobrevolar el itinerario
@@ -853,7 +853,7 @@ Bajo la indicación, un recuadro muestra **🏁 el destino** (con su nivel si no
 
 **Tocar la indicación** abre la **🪧 Hoja de ruta**: todas las indicaciones y sus distancias (toca una línea para ver el lugar). También se abre desde la ventana del itinerario, sin tracker, para preparar una salida.
 
-**La ✕ del aviso desactiva el guiado**; la ficha **🪧 Guiado del itinerario** del menú del Tracker lo vuelve a activar, sin recalcular.
+**La ✕ del aviso desactiva el guiado**, en el mapa como en la vista 3D; la ficha **🪧 Guiado del itinerario** del menú del Tracker lo vuelve a activar, sin recalcular.
 
 > 🚨 En **salida de emergencia**, el aviso no tiene ✕ y se muestra aunque el guiado esté desactivado; si te desvías, propone **Salida más cercana desde aquí**. La visualización XL repite la indicación en grande.
 

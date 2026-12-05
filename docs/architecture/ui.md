@@ -2633,13 +2633,13 @@ icônes.
   même carte, sans icône, coupée à la largeur du texte, liseré à la couleur de la personne (`KtaPresences.couleurDe`)
   ou à la teinte de la charte du repère ; les toucher n'ouvre pas de fiche (ce ne sont pas des POI), seulement un
   toast `success` avec leur nom (le 🏁 de l'arrivée aussi).
-- **Bandeau de guidage** (`_e.bandeau`, `.kta-v3d-bandeau`) : sous la rangée du haut, caché sans itinéraire ;
-  compact (icône 36 px, consigne 16 px, « puis… » 13 px en `--kta-texte-2`), liseré `--kta-erreur` en alerte ou en
-  urgence (aucune marque d'aperçu en mode libre : mêmes textes). Son `top` est posé par
-  `_majSousHaut` sous la rangée **seule** (🩸 posé sous `--kta-v3d-sous-haut`, qui le compte, il descendait à chaque
-  appel) ; les toasts et la fiche passent dessous. Ce qu'il dit : `tracking.md` § Vue 3D › Guidage. Il passe à la
-  ligne (`flex-wrap`) : boutons d'écart en suivi (`.kta-v3d-guid-actions`, 44 px) puis l'encart « reste » de la 2D
-  (`.kta-guid-resume`, `style.css`, même rendu : `ItiGuidage.rendreEncart`), en pleine largeur au bas du bandeau.
+- **Bandeau de guidage** (`_e.bandeau`) : le bandeau de la carte (`#kta-guid-bandeau`, `style.css >
+  .kta-guid-bandeau`), posé dans la vue avec la classe de placement `.kta-v3d-bandeau` (`css/vue3d.css` : position
+  absolue sous la rangée du haut, au lieu de fixée à l'écran ; boutons d'écart à 44 px) ; caché sans itinéraire.
+  Même habillage, même croix, mêmes liserés (orange en écart, rouge en urgence ou près d'un danger), aucune marque
+  d'aperçu en mode libre. Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
+  `--kta-v3d-sous-haut`, qui le compte, il descendait à chaque appel) ; les toasts et la fiche passent dessous. Ce
+  qu'il dit : `tracking.md` § Vue 3D › Guidage.
   Bandeau 2D et écran XL : même encart sous la consigne (12,5 px, `--kta-texte-2`, filet `--kta-bordure` en 2D),
   toujours affiché sur **une ligne**, sans repli (décision produit : une ligne, rien à gagner) — `.kta-guid-resume-ligne`
   (flex, `nowrap`) : seule la destination (`.kta-guid-resume-nom`) rétrécit en ellipse, distance et temps

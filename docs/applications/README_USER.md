@@ -512,7 +512,7 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 - **En haut**, une seule ligne : **✕**, **≡** collé à lui, **🚨**, **❓** (l'aide de la vue 3D) et **⚙️**. Les messages de l'app s'affichent sous cette rangée.
 - **Le tracker ne bouge pas** pendant que tu te déplaces en 3D, ni le niveau affiché sur la carte.
 - **Fermer** : ✕ (en haut à droite) ou Échap. Échap ferme d'abord un réglage, une fiche ou une fenêtre ouverts.
-- À la fermeture, si le suivi tourne et que tu t'es déplacé ou as changé de niveau, **📍 Je suis ici ?** propose de le recaler là où tu t'es arrêté, niveau compris. **Non** ne change rien au tracker. Ce recalage est un saut : il ne fait pas de ta session une sortie terrain dans 📔 Mon carnet.
+- À la fermeture, si le suivi tourne et que tu t'es déplacé ou as changé de niveau, **📍 Je suis ici ?** propose de le recaler là où tu t'es arrêté, niveau compris. **Oui** garde aussi l'itinéraire tel que la 3D l'a laissé. **Non** ne change rien au tracker et remet l'itinéraire d'avant l'ouverture de la 3D, à l'identique (s'il n'y en avait pas, celui tracé en 3D est retiré). Sans la question (suivi arrêté), l'itinéraire de la 3D est gardé. Ce recalage est un saut : il ne fait pas de ta session une sortie terrain dans 📔 Mon carnet.
 - **En sortant**, la carte se place là où tu étais en 3D : centrée sur ta position, au niveau de la 3D, quelle que soit ta réponse.
 
 #### 🕹️ Se déplacer
@@ -567,7 +567,7 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 - **Lignes au sol** (activé par défaut) : les tracés dessinés au sol, le liseré des galeries et les ronds des intersections. Décoché, le sol reste nu dans les trois rendus ; ton itinéraire reste dessiné, et la carte, ses filtres et la mini-carte ne changent pas. Retenu sur cet appareil.
 - **Boussole** : la tuile la montre ou la masque, pour cet appareil. En bas à gauche, son **N** montre le nord réel, d'après la calibration du Nord du plan, et tourne avec ta vue. Plan sans Nord calibré : elle montre le haut du plan et l'écrit.
 - **🗺️ Mini-carte** (activée par défaut) : un petit plan rond en haut à droite, **nord en haut**, centré sur toi, avec une flèche qui suit ton regard. Il montre ton niveau avec les mêmes filtres que la carte (zones qui bouchent, piliers et murs, tracés, tous les points montrés, dangers, sorties, passages vers un autre niveau), ton itinéraire et la prochaine consigne, et en contour pâle les niveaux juste au-dessus et au-dessous. **Touche-le** pour l'agrandir (touche encore pour le refermer) ; **pince-le** (ou molette) pour voir plus près ou plus loin. Masqué en ✏️ Édition. Pendant une partie de jeu, le panneau du jeu passe à gauche, sous ses jauges, pour lui laisser la place. Retenu sur cet appareil.
-- **🪧 Guidage** : coché, il suffit : avec un itinéraire, le bandeau et les chevrons s'affichent en 3D même si le guidage de la carte est coupé (sa ✕). Coupé, il masque en 3D le bandeau de consigne et les chevrons au sol. L'itinéraire, ses étapes et 🏁 restent dessinés ; une sortie d'urgence s'affiche toujours ; le guidage de la carte n'est pas touché. Retenu sur cet appareil.
+- **🪧 Guidage** : coupé, il masque en 3D le bandeau de consigne et les chevrons au sol. L'itinéraire, ses étapes et 🏁 restent dessinés ; une sortie d'urgence s'affiche toujours. Coché, le bandeau suit le guidage de l'app : coupé par sa ✕ (sur la carte comme en 3D), il ne s'affiche plus, les chevrons restent. Retenu sur cet appareil.
 - **🗂️ Fiches** : coché, toucher un pilier, un mur, une zone ou un tracé ouvre sa fiche ; décoché, rien ne s'ouvre (la vue bouge comme d'habitude, l'appui long ajuste toujours). Un point ouvre toujours la sienne. Décoché par défaut au téléphone, coché au PC ; retenu sur cet appareil.
 - **🔭 Portée** : un curseur de 15 à 100 m (30 m par défaut) règle jusqu'où tu vois. Le brouillard noir, la lampe et le décor suivent. Plus loin, c'est plus lourd pour le téléphone. Retenu sur cet appareil.
 - **💡 Lampe** : un curseur de 25 à 300 % (100 % par défaut) règle la force de la lampe frontale ; plus elle est forte, plus elle porte loin. Retenu sur cet appareil.
@@ -702,8 +702,8 @@ Où et comment un passage se dessine :
 - **Itinéraire** : dessiné au sol en **ruban bleu bordé de sombre**, avec des **chevrons** qui montrent le sens, avec un **mât** à chaque étape et un panneau **🏁** à l'arrivée, niveau par niveau.
 - Là où il traverse un **Comblé** ou un **effondrement**, il reste au sol, dans la galerie creusée le long du tracé.
 - La vue le redessine dès qu'il change (tracé depuis 🚨 pendant la 3D compris).
-- **Guidage** : un **bandeau** sous la rangée de boutons donne la même consigne que sur la carte (« Dans ~20 m, tourner à droite »). Des **chevrons dorés** au sol montrent le chemin jusqu'à la prochaine manœuvre. **Toucher la consigne** ouvre la **Feuille de route** devant la vue 3D, qui reste ouverte.
-- En **suivi**, c'est la consigne de ton tracker (un aperçu depuis le tracker si le guidage de la carte est coupé). En **libre**, c'est un **aperçu** calculé depuis l'endroit où tu es en 3D (le guidage réel, lui, suit le tracker) ; si tu t'écartes du trajet en libre, l'itinéraire est recalculé tout seul depuis ta place en 3D, sans bouger le tracker, et en suivi le bandeau propose, comme sur la carte, **Recalculer d'ici**, **Je suis ici** ou **Ignorer**. Pas d'annonce vocale.
+- **Guidage** : le **bandeau** de la carte se place sous la rangée de boutons, avec la même consigne (« Dans ~20 m, tourner à droite ») et le même **✕**, qui coupe le guidage partout, carte comprise (la tuile 🪧 du menu Tracker le rallume). Des **chevrons dorés** au sol montrent le chemin jusqu'à la prochaine manœuvre. **Toucher la consigne** ouvre la **Feuille de route** devant la vue 3D, qui reste ouverte.
+- En **suivi**, c'est la consigne de ton tracker. En **libre**, c'est un **aperçu** calculé depuis l'endroit où tu es en 3D (le guidage réel, lui, suit le tracker) ; si tu t'écartes du trajet en libre, l'itinéraire est recalculé tout seul depuis ta place en 3D, sans bouger le tracker (à la fermeture, **📍 Je suis ici ?** décide s'il reste : voir plus haut), et en suivi le bandeau propose, comme sur la carte, **Recalculer d'ici**, **Je suis ici** ou **Ignorer**. Pas d'annonce vocale.
 - **⚪ Ronds aux intersections** : si l'option est cochée pour ce plan (⚙️ Configuration › 🎨 Affichage), les ronds de la carte sont posés au sol en 3D aussi, à leur couleur, au niveau affiché.
 
 #### ▶️ Survoler l'itinéraire
@@ -853,7 +853,7 @@ Sous la consigne, un encart dit **🏁 la destination** (avec son niveau s'il n'
 
 **Toucher la consigne** ouvre la **🪧 Feuille de route** : toutes les consignes et leurs distances (touche une ligne pour voir l'endroit). Elle s'ouvre aussi depuis la fenêtre Itinéraire, sans tracker, pour préparer une sortie.
 
-**Le ✕ du bandeau coupe le guidage** ; la tuile **🪧 Guidage de l'itinéraire** du menu Tracker le rallume, sans recalcul.
+**Le ✕ du bandeau coupe le guidage**, sur la carte comme en vue 3D ; la tuile **🪧 Guidage de l'itinéraire** du menu Tracker le rallume, sans recalcul.
 
 > 🚨 En **sortie d'urgence**, le bandeau n'a pas de ✕ et s'affiche même guidage coupé ; en cas d'écart, il propose **Sortie la plus proche d'ici**. L'Affichage XL reprend la consigne en gros.
 

@@ -512,7 +512,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 - **At the top**, a single row: **✕**, **≡** right next to it, **🚨**, **❓** (help for the 3D view) and **⚙️**. App messages appear below this row.
 - **The tracker does not move** while you move in 3D, nor does the level shown on the map.
 - **Close**: ✕ (top right) or Esc. Esc first closes an open setting, card or window.
-- When you close it, if tracking is on and you moved or changed level, **📍 Am I here?** offers to realign it where you stopped, level included. **No** leaves the tracker as it was. This realignment is a jump: it does not turn your session into a field outing in 📔 My logbook.
+- When you close it, if tracking is on and you moved or changed level, **📍 Am I here?** offers to realign it where you stopped, level included. **Yes** also keeps the route as the 3D view left it. **No** leaves the tracker as it was and puts back the route you had before opening the 3D view, exactly as it was (if there was none, the route drawn in 3D is removed). Without the question (tracking off), the route from the 3D view is kept. This realignment is a jump: it does not turn your session into a field outing in 📔 My logbook.
 - **On leaving**, the map goes where you were in 3D: centred on your position, on the 3D level, whatever your answer.
 
 #### 🕹️ Moving
@@ -567,7 +567,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 - **Floor lines** (on by default): the routes drawn on the floor, the gallery edging and the intersection rings. When off, the floor stays bare in all three renderings; your route stays drawn, and the map, its filters and the mini-map do not change. Kept on this device.
 - **Compass**: the tile shows or hides it, for this device. At the bottom left, its **N** shows true north, from the map's north calibration, and turns with your view. Map without a calibrated north: it shows the top of the map and says so.
 - **🗺️ Mini-map** (on by default): a small round map at the top right, **north up**, centred on you, with an arrow that follows where you look. It shows your level with the same filters as the map (zones that block, pillars and walls, routes, all the points shown, dangers, exits, passages to another level), your route and the next instruction, and, as a faint outline, the levels just above and below. **Tap it** to enlarge it (tap again to close it); **pinch it** (or use the wheel) to see closer or further. Hidden in ✏️ Editing. During a game, the game panel moves to the left, under its gauges, to make room for it. Kept on this device.
-- **🪧 Guidance**: on, it is enough: with a route, the banner and the chevrons show in 3D even if the map's guidance is off (its ✕). When off, the 3D view hides the instruction banner and the chevrons on the ground. The route, its stops and 🏁 stay drawn; an emergency exit is always shown; the map's guidance is not affected. Kept on this device.
+- **🪧 Guidance**: when off, the 3D view hides the instruction banner and the chevrons on the ground. The route, its stops and 🏁 stay drawn; an emergency exit is always shown. When on, the banner follows the app's guidance: turned off by its ✕ (on the map as in 3D), it no longer shows, the chevrons stay. Kept on this device.
 - **🗂️ Cards**: ticked, touching a pillar, wall, zone or path opens its card; unticked, nothing opens (the view moves as usual, a long press still adjusts). A point always opens its own. Unticked by default on a phone, ticked on a PC; remembered on this device.
 - **🔭 Range**: a slider from 15 to 100 m (30 m by default) sets how far you see. The black fog, the lamp and the scenery follow. Further is heavier for the phone. Kept on this device.
 - **💡 Lamp**: a slider from 25 to 300% (100% by default) sets the headlamp's strength; the stronger, the farther it reaches. Kept on this device.
@@ -702,8 +702,8 @@ Where and how a way through is drawn:
 - **Route**: drawn on the ground as a **blue strip edged in dark**, with **chevrons** showing the way, with a **post** at each stop and a **🏁** sign at the end, level by level.
 - Where it crosses a **Filled to roof** zone or a **collapse**, it stays on the floor, in the tunnel dug along the line.
 - The view redraws it as soon as it changes (drawn from 🚨 during the 3D view included).
-- **Guidance**: a **banner** under the row of buttons gives the same instruction as on the map ("In ~20 m, turn right"). **Golden chevrons** on the ground show the way to the next manoeuvre. **Tapping the instruction** opens the **Route sheet** in front of the 3D view, which stays open.
-- In **follow** mode it is your tracker's instruction (a preview from the tracker if the map's guidance is off). In **free** mode it is a **preview** worked out from where you are in 3D (real guidance still follows the tracker); if you stray from the route in free mode, the route is recalculated on its own from your 3D spot, without moving the tracker, and in follow mode the banner offers, as on the map, **Recompute from here**, **I am here** or **Ignore**. No voice announcements.
+- **Guidance**: the map's **banner** sits under the row of buttons, with the same instruction ("In ~20 m, turn right") and the same **✕**, which turns guidance off everywhere, map included (the 🪧 tile of the Tracker menu turns it back on). **Golden chevrons** on the ground show the way to the next manoeuvre. **Tapping the instruction** opens the **Route sheet** in front of the 3D view, which stays open.
+- In **follow** mode it is your tracker's instruction. In **free** mode it is a **preview** worked out from where you are in 3D (real guidance still follows the tracker); if you stray from the route in free mode, the route is recalculated on its own from your 3D spot, without moving the tracker (when you close the view, **📍 Am I here?** decides whether it stays: see above), and in follow mode the banner offers, as on the map, **Recompute from here**, **I am here** or **Ignore**. No voice announcements.
 - **⚪ Circles at intersections**: if the option is ticked for this map (⚙️ Settings › 🎨 Display), the map's circles are laid on the ground in 3D too, in their colour, on the level shown.
 
 #### ▶️ Flying through the route
@@ -853,7 +853,7 @@ Under the instruction, a strip shows **🏁 the destination** (with its level if
 
 **Tapping the instruction** opens the **🪧 Route sheet**: all the instructions and their distances (tap a row to see the spot). It also opens from the Route window, without the tracker, to prepare an outing.
 
-**The banner's ✕ turns guidance off**; the **🪧 Itinerary guidance** tile of the Tracker menu turns it back on, without recomputing.
+**The banner's ✕ turns guidance off**, on the map as in the 3D view; the **🪧 Itinerary guidance** tile of the Tracker menu turns it back on, without recomputing.
 
 > 🚨 During an **emergency exit**, the banner has no ✕ and shows even with guidance off; if you stray, it offers **Nearest exit from here**. The XL display repeats the instruction in large print.
 
