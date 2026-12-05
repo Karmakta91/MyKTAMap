@@ -1088,13 +1088,6 @@ html.kta-theme-light .kta-search-gps-hint {
   color: var(--kta-texte-3) !important;
   background: rgba(140, 180, 255, 0.10) !important;
 }
-html.kta-theme-light .kta-search-gps-hint strong {
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-search-gps-hint code {
-  background: rgba(0, 0, 0, 0.05) !important;
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
 html.kta-theme-light .kta-search-gps-card-msg {
   color: var(--kta-light-text, #2a2620) !important;
 }

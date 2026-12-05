@@ -118,12 +118,66 @@ async function itineraire(page) {
   await page.waitForTimeout(800);
 }
 
+// Carte de repli de l'écran d'entrée (Bienvenue refusé : sa feuille ne se charge pas). instance = hash d'instance
+// prêté en mémoire, verrou = verrou temporisé posé. 🩸 page.route survit au rechargement : retiré par repliFin.
+const HASH_FICTIF = "0".repeat(64);
+const RX_BV_CSS = /\/css\/bienvenue\.css(\?.*)?$/;
+async function repli(page, mode) {
+  await page.route(RX_BV_CSS, function (r) { return r.abort(); });
+  await page.evaluate(function (m) {
+    if (m.verrou) localStorage.setItem("myktamap_unlock_lock_v1", JSON.stringify({ until: Date.now() + 600000, start: Date.now(), level: 0 }));
+    if (m.instance) {
+      const KI = window.KtaInstance, orig = KI.charger;
+      KI.charger = function () {
+        return orig.call(KI).then(function (st) { return Object.assign({}, st, { config: Object.assign({}, st.config, { accessHash: m.hash }) }); });
+      };
+    }
+    window.UnlockGate.ouvrirGate();
+  }, Object.assign({ hash: HASH_FICTIF }, mode));
+  await page.waitForTimeout(1500);
+  if (mode.essai) {
+    await page.locator("#kta-unlock-input").fill("1234").catch(function () {});
+    await page.locator("#kta-unlock-btn").click({ timeout: 2000 }).catch(function () {});
+    await page.waitForTimeout(800);
+  }
+}
+async function repliFin(page) {
+  await page.unroute(RX_BV_CSS).catch(function () {});
+  await page.evaluate(function () {
+    localStorage.removeItem("myktamap_unlock_lock_v1"); localStorage.removeItem("myktamap_unlock_attempts");
+  });
+}
+// Fond d'écran du profil : image unie fabriquée (canvas), retirée à la fermeture.
+async function fondEcran(page) {
+  await page.evaluate(async function () {
+    const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64;
+    const cx = cv.getContext("2d"); cx.fillStyle = "#406080"; cx.fillRect(0, 0, 64, 64);
+    const blob = await new Promise(function (r) { cv.toBlob(r, "image/png"); });
+    await window.UserProfile.setWallpaper(blob);
+  });
+  await page.waitForTimeout(1500);
+}
+// Accueil après un passage sur la carte : le registre connaît le calage du relevé, la Vue OSM est autorisée.
+async function accueilOsm(page) {
+  await page.evaluate(function () { try { window.OsmView.setOptedIn(true); } catch (e) { /* indisponible */ } });
+  await appel(page, null, "afficherLoader");
+  await page.waitForTimeout(3000);
+}
+
 const c = function (sel) { return async function (p) { await clic(p, sel); }; };
 const a = function (obj, fn, args) { return async function (p) { await appel(p, obj, fn, args); }; };
 
 const ACCUEIL = [
   ["accueil", async function () {}],
   ["accueil-config", c("#loaderConfigBtn")],
+  ["accueil-theme-confirm", async function (p) {
+    await clic(p, "#loaderConfigBtn"); await p.waitForTimeout(500);
+    await p.evaluate(function () {
+      const cb = document.getElementById("loaderThemeLightCb"); if (!cb) return;
+      cb.checked = !cb.checked; cb.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await p.waitForTimeout(600);
+  }],
   ["accueil-audit-doc", c("#loaderNetDocBtn")],
   ["accueil-audit-log", c("#loaderNetLogBtn")],
   ["accueil-aide", c("#loaderHelpBtn")],
@@ -147,6 +201,14 @@ const ACCUEIL = [
   ["accueil-tutoriel", a("Tutorial", "ouvrir")],
   ["accueil-pin", a("MyKTAMapPinLock", "_afficherGateUI", [])],
   ["accueil-alertes-selecteur", a(null, "afficherSelecteurAlertes")],
+  ["accueil-unlock-repli", async function (p) { await repli(p, {}); }, repliFin],
+  ["accueil-unlock-instance", async function (p) { await repli(p, { instance: true, essai: true }); }, repliFin],
+  ["accueil-unlock-verrou", async function (p) { await repli(p, { instance: true, verrou: true }); }, repliFin],
+  ["accueil-fond-ecran", fondEcran, async function (p) {
+    await p.evaluate(async function () { await window.UserProfile.removeWallpaper(); }); await p.waitForTimeout(800);
+  }],
+  ["accueil-fond-ecran-profil", async function (p) { await fondEcran(p); await clic(p, "#kta-loader-profile-bar"); },
+    async function (p) { await fermer(p); await p.evaluate(async function () { await window.UserProfile.removeWallpaper(); }); }],
   ["accueil-unlock", async function (p) { await p.evaluate(function () { window.UnlockGate.ouvrirGate(); }); await p.waitForTimeout(1500); }],
   ["accueil-readme", a(null, "afficherReadme")]
 ];
@@ -209,6 +271,10 @@ const CARTE = [
   ["carte-kta-alerte", async function (p) { await p.evaluate(function () { window.ktaAlerte("Message de test."); }); }],
   ["carte-kta-alerte-erreur", async function (p) { await p.evaluate(function () { window.ktaAlerte("Erreur de test.", { type: "erreur" }); }); }],
   ["carte-kta-confirm", async function (p) { await p.evaluate(function () { window.ktaConfirm("Confirmer le test ?").catch(function () {}); }); }],
+  ["carte-cgu", a("LegalGate", "ouvrirConsultation")],
+  ["carte-boussole", a("CompassWidget", "openFull")],
+  ["carte-nord", a(null, "openNorthCalibrationPicker")],
+  ["carte-voix-aide", a("VoiceCommand", "afficherAide")],
   ["carte-osm", async function (p) {
     await p.evaluate(function () { try { window.OsmView.setOptedIn(true); window.OsmView.open(); } catch (e) { /* indisponible */ } });
     await p.waitForTimeout(2500);
@@ -250,7 +316,25 @@ const CARTE = [
   ["carte-perdu", a("LostMode", "open")],
   ["carte-urgence", a("EmergencyMode", "activer"), a("EmergencyMode", "desactiver")],
   ["carte-vue3d", async function (p) { await clic(p, ".kta-vue3d-ctrl a"); await p.waitForTimeout(8000); },
-    async function (p) { await appel(p, "KtaVue3D", "fermer"); await p.waitForTimeout(800); }]
+    async function (p) { await appel(p, "KtaVue3D", "fermer"); await p.waitForTimeout(800); }],
+  ["carte-osm-popup", async function (p) {
+    await p.evaluate(function () { try { window.OsmView.setOptedIn(true); window.OsmView.open(); } catch (e) { /* indisponible */ } });
+    await p.waitForTimeout(2500);
+    await p.locator("#kta-osm-view-overlay .leaflet-marker-icon, #kta-osm-view-overlay .leaflet-interactive").first()
+      .click({ timeout: 2000, force: true }).catch(function () {});
+    await p.waitForTimeout(600);
+  }],
+  // Derniers : l'accueil reste affiché (pas de retour à la carte).
+  ["accueil-osm", accueilOsm],
+  ["accueil-osm-popup", async function (p) {
+    await accueilOsm(p);
+    await p.locator("#ktaOsmHomeMap .leaflet-interactive").first().click({ timeout: 2000, force: true }).catch(function () {});
+    await p.waitForTimeout(600);
+  }],
+  ["accueil-osm-filtres", async function (p) { await accueilOsm(p); await clic(p, "#ktaOsmHomeFiltersBtn"); await p.waitForTimeout(800); }],
+  ["accueil-osm-plein-ecran", async function (p) {
+    await accueilOsm(p); await appel(p, "OsmHomePreview", "openFullScreen"); await p.waitForTimeout(1500);
+  }, async function (p) { await appel(p, "OsmHomePreview", "openFullScreen"); }]
 ];
 
 function liste() {
