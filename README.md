@@ -711,7 +711,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-fiche-titre.js` | Titre et pastille de la fiche d'un tracé, d'une zone, d'un pilier : suivent le nom et la couleur de la légende |
 | `smoke/checkup-filtres-niveaux.js` | Section Niveaux de la modale Filtres, thèmes sombre et clair |
 | `smoke/checkup-guidage.js` | Guidage d'itinéraire dans l'app réelle au format téléphone (rendu, tracker, écran XL) |
-| `smoke/checkup-guidage-bandeau.js` | Bandeau unique du guidage (carte et vue 3D, croix « Jamais », urgence, survol) et itinéraire rendu à la fermeture de la 3D |
+| `smoke/checkup-guidage-bandeau.js` | Bandeau unique du guidage (carte et vue 3D, croix « Jamais », un seul interrupteur 🪧 vue 3D ↔ menu Tracker, chevrons, urgence, survol) et itinéraire rendu à la fermeture de la 3D |
 | `smoke/checkup-survol-2d.js` | Survol de l'itinéraire sur la carte, réseau fictif à 2 niveaux, PC puis téléphone (tuile Tracker, marqueur suivi, commandes au bandeau, étapes, niveau, pause au toucher, plan orienté, urgence, tracker intact) |
 | `smoke/checkup-urgence-vue3d.js` | Sortie d'urgence à la voix sans position, vue 3D ouverte (reconnaissance vocale simulée) : la vue se ferme, « Où es-tu ? » et la carte au premier plan, survols 2D et 3D coupés ; choix sur la carte de « Je suis perdu » et du Mode Secours depuis la vue |
 | `smoke/checkup-recaler-niveau.js` | « Dans quel niveau es-tu ? » au recalage sur la carte et au picker « Où es-tu ? » (plan multi-niveau) |
@@ -933,6 +933,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### Après la v2.37.0, sans changement de version — un seul interrupteur de guidage (branche `Karma_dev`)
+
+- 🪧 **Guidage : un seul interrupteur, en 2D comme en 3D** (`js/itiGuidage.js > setPref`, `js/vue3dOutils.js > _guidageMontre`, `_basculerGuidage`, `_lireGuidage`, `js/config.js`, `lang/*.json` `vue3d.guidageMontrer` et aide de la vue 3D, guides, `AI_CONTEXT.md`, `tracking.md`, `vue3d.md`, `ui.md`, `scripts/check-guidage.js`, checkups `checkup-guidage-bandeau.js`, `checkup-vue-3d.js`) : le 🪧 des réglages de la vue 3D pilote et reflète le même réglage Auto / Jamais que la tuile Guidage du menu Tracker et la croix du bandeau (annoncé par `kta:guidagePrefChange`). « Jamais » coupe en 3D le bandeau **et** les chevrons au sol ; une sortie d'urgence et le survol les montrent quand même. Plus de réglage propre à la 3D : l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée (une valeur « coupé » ne coupe pas le guidage de la carte à l'insu de l'utilisateur) et retirée au chargement.
 
 #### v2.37.0 (05/12/2026) — Recaler une partie du plan, Éditeur de données dans la barre, un seul bandeau de guidage (branche `Karma_dev`)
 

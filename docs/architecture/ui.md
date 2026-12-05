@@ -2569,9 +2569,10 @@ icônes.
   suivant), Boussole (montrée / masquée, `config.js > getVue3DBoussole`, `myktamap_v3d_boussole_v1`, cet appareil,
   montrée par défaut ; masquée, joystick et 🪜 restent à leur place), 🗺️ Mini-carte à côté d'elle (montrée / masquée,
   `getVue3DMiniCarte`, `myktamap_v3d_minicarte_v1`, cet appareil, montrée par défaut ; § Mini-carte ci-dessous),
-  🪧 Guidage (`getVue3DGuidage`,
-  `myktamap_v3d_guidage_v1`, cet appareil, montré par défaut ; coupé : ni bandeau ni chevrons en 3D, ruban, étapes
-  et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `vue3d.md` § Itinéraire), urgence toujours affichée, préférence et état du guidage 2D intacts, `vue3dOutils.js > _lireGuidage`), 🗂️ Fiches
+  🪧 Guidage (le réglage de l'app, `ItiGuidage.getPref / setPref`, le même que la tuile Guidage du menu Tracker et la
+  croix du bandeau : un seul interrupteur, pas de clé propre à la 3D ; coupé : ni bandeau ni chevrons en 3D, ruban,
+  étapes et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `vue3d.md` § Itinéraire), urgence et survol
+  toujours affichés, `vue3dOutils.js > _lireGuidage`), 🗂️ Fiches
   (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
   `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
   un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`

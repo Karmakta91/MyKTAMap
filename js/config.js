@@ -1564,19 +1564,10 @@ function setVue3DLignesSol(oui) {
 window.getVue3DLignesSol = getVue3DLignesSol;
 window.setVue3DLignesSol = setVue3DLignesSol;
 
-// ── Guidage dans la vue 3D (bandeau de consigne, chevrons au sol) : montré ou non, réglage de CET appareil ────────
-// localStorage["myktamap_v3d_guidage_v1"] = "0" (coupé) | "1" ; absente → montré. Réglé dans la tuile ⚙️ de la vue
-// (vue3dOutils.js > _basculerGuidage). ⚠️ contrat : ne masque qu'en 3D ; la préférence du guidage 2D (ItiGuidage) et son
-// état ne changent pas, et un guidage d'urgence s'affiche toujours.
-const V3D_GUIDAGE_CLE = "myktamap_v3d_guidage_v1";
-function getVue3DGuidage() {
-  try { return localStorage.getItem(V3D_GUIDAGE_CLE) !== "0"; } catch (e) { return true; }
-}
-function setVue3DGuidage(oui) {
-  try { localStorage.setItem(V3D_GUIDAGE_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
-}
-window.getVue3DGuidage = getVue3DGuidage;
-window.setVue3DGuidage = setVue3DGuidage;
+// ── Guidage dans la vue 3D : pas de réglage propre, c'est celui de l'app (itiGuidage.js > getPref / setPref) ──
+// 🩸 L'ancienne clé de la vue (localStorage["myktamap_v3d_guidage_v1"]) est ignorée puis retirée : un « 0 » qui y
+// reste ne coupe pas le guidage 2D d'un appareil à son insu (décision produit).
+try { localStorage.removeItem("myktamap_v3d_guidage_v1"); } catch (e) { /* stockage indisponible : rien à retirer */ }
 
 // ── Textures des structures dans la vue 3D (roche brute, parpaing) : actives ou non, réglage de CET appareil ──
 // localStorage["myktamap_v3d_textures_v1"] = "0" (couleurs de la légende) | "1" ; absente → textures. Réglé dans la

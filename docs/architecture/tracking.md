@@ -1398,7 +1398,9 @@ niveau qui touchent ce niveau (`_niveauxSegments`).
 **Affichage** (`_maj`) : road + guide + (**suivi actif OU position confirmée** — `getTrackingPositionEtat().confirmee`,
 sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »). La croix pose « jamais » (`setPref`), sur
 la carte comme dans la vue 3D (même bandeau, `vue3d.md` § Guidage) : plus d'état « masqué pour cet itinéraire », la
-tuile 🪧 du menu Tracker est le seul interrupteur. ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
+tuile 🪧 du menu Tracker et le 🪧 de la tuile ⚙️ de la vue 3D écrivent le **même** réglage (`setPref`, seul
+interrupteur, annoncé par `kta:guidagePrefChange` : la vue y relit bouton, bandeau et chevrons ; pas de réglage propre
+à la 3D, l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée et retirée au chargement par `config.js`). ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
 recrée jamais : retiré du document hors hébergement, il est remis au `<body>`). Hébergé par la vue 3D
 (`heberger(hote)`), `_peindre` tient l'état sans peindre et `montrer(v)` peint ce que l'hôte donne (`_dessiner`) ;
 `heberger(null)` le rend à la carte, qui reprend la main aussitôt.
