@@ -1148,7 +1148,7 @@ function _vue3dRaison() {
 // ⚠️ contrat : les fichiers de la vue 3D, dans leur ordre d'exécution (le premier crée l'espace interne partagé, le
 // dernier lie les noms et pose window.KtaVue3D). Même liste dans sw.js > ASSETS_TO_CACHE et dans le README
 // (scripts/check-vue3d-fichiers.js). 🏷️ ancre:vue3d-fichiers
-const VUE3D_FICHIERS = ["js/vue3d.js", "js/vue3dInterface.js", "js/vue3dOutils.js", "js/vue3dApi.js"];
+const VUE3D_FICHIERS = ["js/vue3d.js", "js/vue3dTextures.js", "js/vue3dInterface.js", "js/vue3dOutils.js", "js/vue3dApi.js"];
 let _vue3dChargement = null;
 // Téléchargés en parallèle, exécutés dans l'ordre (async = false). Un fichier en échec : rien de la 3D n'est gardé
 // (KtaVue3D retiré, scripts ôtés) et le prochain toucher recharge le tout.
