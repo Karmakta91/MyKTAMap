@@ -13,12 +13,12 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { AMBIANCE, BLOCAGE, CLAVEAU, EBOULIS, GABARIT, HD, LAMPE, ORDRE_SOL, PARPAING, PENOMBRE, PIERRE, REMBLAIS,
-    ROCHE, SOL, SOLEIL, _appareils, _appareilsMs, _bois, _majSolActif, _majVoiles, _matDalle, _matsPente, _moellons,
-    _poserVoile, _vignetteNeuve } = V;
+  const { AMBIANCE, BLOCAGE, CLAVEAU, EBOULIS, HD, LAMPE, ORDRE_SOL, PARPAING, PENOMBRE, PIERRE, REMBLAIS, ROCHE,
+    SOL, SOLEIL, _appareils, _appareilsMs, _bois, _moellons, _vignetteNeuve } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _lampeGreffe, _orienterSoleil;
-  V.aLier.push(function () { ({ _lampeGreffe, _orienterSoleil } = V); });
+  let GABARIT, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil, _poserVoile;
+  V.aLier.push(function () { ({ GABARIT, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente,
+    _orienterSoleil, _poserVoile } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
