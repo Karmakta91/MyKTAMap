@@ -128,6 +128,12 @@
 
 ## Entrant
 
+- **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
+  GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
+  point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
+  `qui: Claude · action: topo (contenu, ce qui est lisible sans ouvrir le plan) puis lot après le merge v2.37.0
+  · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
+  · taille: S · id: home-fiche-poi`
 - **Checkup 3D sous WebKit : 6 échecs connus** — photosPoi (Blob refusé par IndexedDB de WebKit sous Windows) et 5
   « réglages » (densité sous charge : le ralentissement est simulé par CDP, propre à Chromium). Présents sur la base,
   rejoués à l identique par les lots du 05/12/2026 ; à rendre conditionnels ou à sauter sous WebKit.
