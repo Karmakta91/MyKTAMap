@@ -10,7 +10,7 @@
 
 ### v2.37.0 (Recaler une partie du plan, Éditeur de données dans la barre, un seul bandeau de guidage)
 
-**Aucune requête nouvelle, aucun domaine nouveau.** Recaler une partie du plan, l'Éditeur de données et le guidage travaillent sur l'appareil ; les positions GPS des repères sont saisies par l'utilisateur et ne partent nulle part. La vue 3D se charge en huit fichiers du site au lieu d'un, toujours au premier toucher du bouton cube et toujours gardés pour le hors-ligne.
+**Aucune requête nouvelle, aucun domaine nouveau.** Recaler une partie du plan, l'Éditeur de données et le guidage travaillent sur l'appareil ; les positions GPS des repères sont saisies par l'utilisateur et ne partent nulle part. La vue 3D se charge en huit fichiers du site au lieu d'un, toujours au premier toucher du bouton cube et toujours gardés pour le hors-ligne. Repères relevés : la position de l'appareil n'est lue que sur un geste (« Relever ma position »), jamais envoyée ; un plan serveur qui déclare ses repères fait une requête de plus vers son propre dossier (`data/<plan>/kta-reperes.json`), un ancien plan aucune.
 
 ### v2.36.0 (Sol et relief, réglages du tracker, comptage des pas à l'essai)
 

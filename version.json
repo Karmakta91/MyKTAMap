@@ -3,6 +3,6 @@
   "released": "2026-12-05",
   "notes": [
     "🧭 Recaler une partie du plan : quand l'image assemble mal deux secteurs, entoure celui qui est décalé et donne la vraie position GPS de quelques repères : ses dessins se replacent, sur tous les niveaux. À trouver dans l'Éditeur de données, qui a maintenant son bouton dans la barre de gauche, sous Exporter.",
-    "🪧 Guidage : le même bandeau sur la carte et en vue 3D, et sa croix coupe le guidage partout. En quittant la 3D, répondre Non à « Je suis ici ? » remet l'itinéraire d'avant."
+    "📍 Repères relevés : sur place, « Relever ma position » dans la fiche d'un point garde sa vraie position GPS, à part, sans rien changer à la carte. La fiche te prévient si le plan s'en écarte trop. Et le guidage a le même bandeau sur la carte et en vue 3D : sa croix le coupe partout."
   ]
 }
