@@ -963,8 +963,29 @@ async function sectionDonnees(page, MX) {
     window.setRoads(sansIti().concat([itiAvant]));
     await pause(500);
     r.vide = lire();
+    // Rafale d'affichage seul (niveaux refiltrés, interfaceConfig.js > appliquerFiltreNiveau) : signaux reçus, version
+    // des données inchangée → ni empreinte ni reconstruction. Puis la même sans version (fonction absente) : empreinte
+    // relue en repli, rien refait. Après la relecture de `vide` : les niveaux refiltrés refont la scène par leur
+    // propre signal (FilterPanel.onChange), pas par les données.
+    const ecart = function (p, q) {
+      return { signaux: q.donnees.signaux - p.donnees.signaux, verifs: q.donnees.verifs - p.donnees.verifs,
+        sautees: q.donnees.sautees - p.donnees.sautees, refaites: q.donnees.refaites - p.donnees.refaites,
+        version: [p.donnees.version, q.donnees.version] };
+    };
+    const af0 = lire();
+    window.appliquerFiltreNiveau();
+    await pause(400);
+    const af1 = lire();
+    const versionFn = window.ktaVersionDonneesPlan;
+    window.ktaVersionDonneesPlan = undefined;
+    window.appliquerFiltreNiveau();
+    await pause(400);
+    window.ktaVersionDonneesPlan = versionFn;
+    const af2 = lire();
+    r.affichageSeul = { avec: ecart(af0, af1), sans: ecart(af1, af2) };
+    r.base = af2;
     // setStructures : un pilier de plus.
-    let n = r.vide.donnees.refaites;
+    let n = r.base.donnees.refaites;
     window.setStructures(window.getStructures().concat([pilier("st_dn_b", 14, -4)]));
     r.structures = await apres(n); n = r.structures.donnees.refaites;
     window.setZones([{ uid: "zn_dn_e", type: "eau", level: 0, points: carre(20, 0, 1) }]);
@@ -1173,12 +1194,19 @@ async function sectionDonnees(page, MX) {
     "rendu de la carte sans changement (renderRoads, renderStructures) : empreinte relue, rien refait",
     { verifs: R.vide.donnees.verifs, refaites: R.vide.donnees.refaites, reindex: [A.reindex, R.vide.reindex],
       msEmpreinte: R.vide.donnees.msEmpreinte });
+  const AS = R.affichageSeul;
+  verifier(AS.avec.signaux > 0 && AS.avec.verifs === 0 && AS.avec.sautees === 1 && AS.avec.refaites === 0 &&
+    AS.avec.version[0] === AS.avec.version[1] && Number.isFinite(AS.avec.version[0]),
+    "rafale d'affichage seul (appliquerFiltreNiveau, " + AS.avec.signaux + " signaux) : version des données " +
+    "inchangée, empreinte non relue, rien refait", AS);
+  verifier(AS.sans.signaux > 0 && AS.sans.verifs === 1 && AS.sans.sautees === 0 && AS.sans.refaites === 0,
+    "même rafale sans version des données : empreinte relue en repli, rien refait", AS);
   const I = R.itiSeul;
   verifier(I.reindex[0] === 0 && I.reindex[1] === 0 && I.refaites === 0 && I.verifs >= 2 && I.itiRefaits[0] === 1 &&
     I.itiRefaits[1] === 0 && I.nord[0] === 0 && I.nord[1] > 0 && I.place[0],
     "itinéraire remplacé puis aperçu posé : empreinte relue, aucune scène refaite, ruban seul refait (le nouveau)", I);
   const cas = [
-    ["setStructures", R.structures, R.vide, function (x, y) { return x.compte.structures === y.compte.structures + 1; }],
+    ["setStructures", R.structures, R.base, function (x, y) { return x.compte.structures === y.compte.structures + 1; }],
     ["setZones", R.zones, R.structures, function (x, y) { return x.compte.zones === y.compte.zones + 1; }],
     ["setRoads", R.roads, R.zones, function (x, y) { return x.compte.roads === y.compte.roads + 1; }],
     ["setEditorPoints", R.points, R.roads, function (x, y) { return x.compte.points === y.compte.points + 1; }],

@@ -7300,8 +7300,18 @@
     }) };
   }
 
+  // Version des données du plan (utils.js > ktaVersionDonneesPlan) → nombre, ou null sans elle (empreinte en repli).
+  function _versionDonnees() {
+    const f = window.ktaVersionDonneesPlan;
+    let v = NaN;
+    try { v = typeof f === "function" ? f() : NaN; } catch (err) { v = NaN; }
+    return Number.isFinite(v) ? v : null;
+  }
+
   // Données du plan changées pendant la vue (signal `kta:donneesPlanChange`, utils.js > ktaSignalerDonneesPlan) :
-  // après la rafale (RAFALE) et jamais pendant un geste de passage (rattrapé à sa fin), l'empreinte est relue.
+  // après la rafale (RAFALE) et jamais pendant un geste de passage (rattrapé à sa fin), l'empreinte est relue, sauf
+  // si la version des données (_versionDonnees) n'a pas bougé depuis la dernière lecture : rafale d'affichage seul
+  // (niveau, filtres), rien n'a pu écrire. Sans version (fonction absente), l'empreinte est toujours relue.
   // Changée : caches de KtaGalerie vidés (sa signature ne voit pas tout), scène refaite sur place (_reindexer :
   // position, cap, tangage, niveau, mode, vue, réglages, itinéraire et guidage gardés), place dégagée en libre si un
   // obstacle neuf la recouvre (en suivi, la place est celle du tracker), fiche ouverte relue. Inchangée : rien.
@@ -7312,7 +7322,10 @@
     if (!d.signal || e.geste || _traceEnCours()) return;
     if (t - d.signal < RAFALE.calme && t - d.premier < RAFALE.max) return;
     d.signal = d.premier = 0;
+    const version = _versionDonnees();
+    if (version !== null && version === d.version) { d.sautees++; return; }
     const emp = _empreinteDonnees();
+    d.version = version;
     d.msEmpreinte = performance.now() - t;
     d.verifs++;
     if (emp === d.empreinte) return;
@@ -17148,8 +17161,8 @@
         pentes: [], jonctions: [], pentesFranchies: 0, itiPentes: null, nItiPentes: 0,
         zonesDecoupees: {}, rideaux: [], facesRemblais: 0, facesEboulis: 0, zonesCreusees: 0, rubans: {}, liseres: {},
         filtresChanges: false, reindexations: 0, cacheStats: { touches: 0, rates: 0, purges: 0, voisinsRepris: 0, bornes: 0 }, cachesNiveau: null, itiRefaits: 0, msIti: 0, compteIti: 0,
-        donnees: { empreinte: null, signal: 0, premier: 0, signaux: 0, verifs: 0, refaites: 0, degagees: 0, ms: 0,
-          msEmpreinte: 0 },
+        donnees: { empreinte: null, version: null, signal: 0, premier: 0, signaux: 0, verifs: 0, sautees: 0,
+          refaites: 0, degagees: 0, ms: 0, msEmpreinte: 0 },
         virage: false, desabonner: null, sousHaut: null, degagements: 0, sortie: null,
         itiChange: false, guidageT: 0, guidageForce: true,
         apS: undefined, bandeauCle: null, bandeauEtat: { visible: false }, chevrons: null, chevSig: null,
@@ -17200,6 +17213,7 @@
       // 🩸 Empreinte AVANT le premier _reindexer : les caches du niveau de départ et ses voisins sont faits sous sa clé
       // (_sigVoisins) ; calculée après, elle changeait la clé et le premier retour au niveau de départ gelait.
       const tE = performance.now();
+      _e.donnees.version = _versionDonnees();
       _e.donnees.empreinte = _empreinteDonnees();
       _e.donnees.msEmpreinte = performance.now() - tE;
       _reindexer();
@@ -17486,7 +17500,8 @@
       reindexations: e.reindexations, reindex: e.mesReindex || null, cacheNiveaux: _etatCacheNiveaux(),
       itiRefaits: e.itiRefaits,
       msIti: +e.msIti.toFixed(1),
-      donnees: { signaux: e.donnees.signaux, verifs: e.donnees.verifs, refaites: e.donnees.refaites,
+      donnees: { signaux: e.donnees.signaux, verifs: e.donnees.verifs, sautees: e.donnees.sautees,
+        version: e.donnees.version, refaites: e.donnees.refaites,
         degagees: e.donnees.degagees, attente: !!e.donnees.signal, ms: +e.donnees.ms.toFixed(1),
         msEmpreinte: +e.donnees.msEmpreinte.toFixed(2) },
       changementsNiveau: e.changementsNiveau, hauteur: e.hauteur, oeil: e.oeil, distance: e.distance,

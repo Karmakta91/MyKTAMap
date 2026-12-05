@@ -1128,8 +1128,14 @@ window._kta_resetDataLayerNoteGhosts = function() {
 // § Vue 3D.
 // `detail.affichage` : émis pendant un redessin d'affichage seul (window._ktaRenduAffichage > 0, posé par
 // interfaceConfig.js > appliquerFiltreNiveau) ; la sauvegarde de session l'ignore, les autres abonnés relisent.
+// ⚠️ contrat : ktaVersionDonneesPlan() → nombre de signaux hors affichage depuis le chargement de la page. Inchangé
+// = aucun rendu qui a pu écrire : l'abonné peut sauter sa relecture (vue3d.js > _majDonnees). Changé ne prouve
+// rien (même indice que le signal). 🩸 Une écriture sans rendu ne le fait pas monter : elle n'émet pas non plus.
+let _ktaVersionDonneesPlan = 0;
+window.ktaVersionDonneesPlan = function() { return _ktaVersionDonneesPlan; };
 window.ktaSignalerDonneesPlan = function(source) {
   const affichage = (window._ktaRenduAffichage || 0) > 0;
+  if (!affichage) _ktaVersionDonneesPlan++;
   const detail = { source: source || "", affichage: affichage };
   try { window.dispatchEvent(new CustomEvent("kta:donneesPlanChange", { detail: detail })); }
   catch (e) { /* rien : un abonné en erreur ne bloque pas le rendu */ }
