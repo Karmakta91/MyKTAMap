@@ -10,7 +10,7 @@
 // C. Interrupteur Rendu touché (→ Mixte) : le choix retenu l'emporte sur le plan-config, y compris après rechargement
 //    de la page et réouverture du plan depuis la liste.
 // D. Plan sans le champ → Mixte ; valeur inconnue (« plafond », « Galerie ») → Mixte ; Structures lu tel quel.
-// 🩸 Sans KtaGalerie (structures seules, vue3d.js > _renduVoulu) : pas éprouvé ici — retirer le module d'une page
+// 🩸 Sans KtaGalerie (structures seules, vue3dDeplacement.js > _renduVoulu) : pas éprouvé ici — retirer le module d'une page
 //    ouverte fait planter l'onglet (d'autres appels ne le gardent pas) ; il est toujours chargé par index.html.
 // Usage : node scripts/smoke/checkup-rendu-3d-defaut.js (SMOKE_PORT pour une autre copie ; R3D_SHOTS=<dossier> pour
 // des captures) · doc : data-formats.md § plan.vue3dRendu, tracking.md § Rendus

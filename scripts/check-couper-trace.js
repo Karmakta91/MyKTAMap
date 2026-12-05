@@ -125,7 +125,9 @@ const pts = (l) => l.map(function (p) { return { x: p[0], y: p[1] }; });
 // ── 3. Câblage ──────
 {
   const AJ = fs.readFileSync("js/ajusterSommets.js", "utf8");
-  const V3 = fs.readFileSync("js/vue3d.js", "utf8");
+  // Vue 3D : tous ses fichiers (js/vue3d*.js, chargés ensemble : interface.js > VUE3D_FICHIERS).
+  const V3 = fs.readdirSync("js").filter((n) => /^vue3d[A-Za-z0-9]*\.js$/.test(n))
+    .map((n) => fs.readFileSync("js/" + n, "utf8")).join("\n");
   t("câblage carte : le clic sur ✂️ coupe", /kta-ajuster-couper"\)\) _couper\(c\)/.test(AJ));
   t("câblage 3D : le menu demande ✂️ à la règle de la carte", /A\.plan\.coupable\(g\.c\)/.test(V3));
   t("câblage 3D : ✂️ agit (data-v3d ajusterCouper)", /a === "ajusterCouper"\) \{ ev\.preventDefault\(\); _ajusterCouper\(\); \}/.test(V3));

@@ -69,7 +69,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Boussole / heading + définition du nord du plan | `compass.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
-| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture | `vue3d.js` (three.js dans `lib/three/`, chargé à la demande) |
+| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
 
 ### 🌀 Multi-plans et inter-plan
 
@@ -221,7 +221,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (169 modules)
+## 🟢 L'application : modules JS (176 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -479,7 +479,14 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `confadmin.js` | Script de `confadmin.html` (génération de `data/index.json`) — chargé par `confadmin.html` |
 | `ktaSplashWorker.js` | Worker du splash : dessine les galeries dans un canvas transféré — lancé par `ktaSplash.js` |
 | `ktaDetectionWorker.js` | Worker de la détection des structures : calcule un bloc d'image et le suivi de trait de « Remplir » sur un front (importe `ktaDetection.js`) — lancé par `ktaDetection.js` |
-| `vue3d.js` | Vue 3D autour de la position du tracker — chargé par `js/interface.js` au toucher du bouton cube de la barre de droite ; three.js importé à la première ouverture ; précaché par `sw.js` |
+| `vue3d.js` | Vue 3D autour de la position du tracker, premier de ses fichiers (constantes, état, données du plan, géométrie, tuiles, scène, boucle, espace partagé) — chargés ensemble, dans l'ordre de `VUE3D_FICHIERS`, par `js/interface.js` au toucher du bouton cube de la barre de droite ; three.js importé à la première ouverture ; précachés par `sw.js` |
+| `vue3dObjets.js` | Vue 3D : structures, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire — chargé avec `vue3d.js` |
+| `vue3dTextures.js` | Vue 3D : textures peintes (🧱 roche, parpaing, pierre de taille, sol et ciel) et leurs matériaux — chargé avec `vue3d.js` |
+| `vue3dNiveaux.js` | Vue 3D : niveaux voisins, leurs passages, niveaux entremêlés et dalle, niveaux estompés, caches par niveau — chargé avec `vue3d.js` |
+| `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
+| `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
+| `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
+| `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---
 
@@ -612,6 +619,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-poi-jonction.js` | POI entre niveaux (`jes` / `jpe` / `jps`) compté comme sortie de surface, jonctions absentes du graphe | pre-commit |
 | `check-niveaux-verticaux.js` | Géométrie verticale des niveaux (sol, hauteur de galerie, écart avec le dessus) : plan sans la donnée changé, pref locale qui ne gagne plus, écart stocké, consommateur qui relit les tables au lieu de `getNiveauVertical` | pre-commit |
 | `check-masse-sol.js` | Zone « Masse au sol » : grains qui ne suivent plus la part comblée, `comble` perdu par une copie ou à l'aller-retour KMZ / GeoJSON / SIG, fiche ou Tableur qui acceptent ≥ 1, défaut SIG d'un polygone non reconnu repassé en Comblé | pre-commit |
+| `check-vue3d-fichiers.js` | Fichier de la vue 3D absent de la liste de chargement (`interface.js > VUE3D_FICHIERS`) ou du précache, nom d'un autre fichier lu sans être tiré de l'espace partagé, variable d'état partagée réécrite sans `V.poserEtat`, `KtaVue3D` posé avant la liaison | pre-commit |
 | `check-zones-niveaux.js` | Zone reliée à plusieurs niveaux (`niveaux`) affichée hors de ses niveaux, qui ne bloque plus l'itinéraire sur chacun, ou champ perdu à l'aller-retour session / KMZ / GeoJSON | pre-commit |
 | `check-verifier-plan.js` | « Vérifier le plan » qui ne dit plus la même chose que l'itinéraire (segments coupés), contrôles C1 à C10 ou « vu, normal » cassés (C4 à C10 éprouvés par falsification), test de zone dure écrit hors de la table unique, C12 cassé | pre-commit |
 | `check-verifier-plan-auto.js` | Passe légère de Vérifier le plan qui compte autre chose que les bloquants de la liste, lit d'autres contrôles que C1 à C3, tourne pendant le splash, ou ne s'abandonne pas quand le moteur lève ; fin du Générateur (`--cout` : 20 034 objets fictifs, plus longue tranche < 50 ms) | pre-commit |
@@ -813,6 +821,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-volume-exploite.js` | ⛏️ Volume exploité : secteur ♦️, piliers de session et de calque coupés, remblais, hauteur retenue pour le niveau mesuré |
 | `smoke/checkup-niveaux-verticaux.js` | Sol, hauteur et écart par niveau : Générateur (ZIP rouvert puis relu), `getNiveauVertical`, ⚙️ Réglages (écart négatif saisi et signalé, pref, ↺), téléphone |
 | `smoke/checkup-rendu-3d-defaut.js` | Rendu 3D par défaut d'un plan : Générateur (champ, ZIP généré relu), vue 3D ouverte sur le rendu du plan-config, choix retenu prioritaire après rechargement, repli Mixte (absent, inconnu) |
+| `smoke/mesure-ouverture-3d.js` | Outil de mesure : première ouverture de la vue 3D en téléphone émulé (processeur ×4, relevé fictif) — fichiers prêts, analyse et exécution des scripts, ouverture, première image ; médiane de N passages |
 | `smoke/checkup-visionneuse-pdf.js` | Visionneuse PDF : Mode Histoire et Carnet (12 pages jsPDF, canvas non blanc, rendu paresseux, zoom bouton et Ctrl + molette, plein écran, libération à la fermeture), appareil sans les API du build moderne (pas de visionneuse, jamais d'iframe : « Ouvrir / Enregistrer » ou lien), hors ligne par le précache (Chromium) ; WebKit sans Carnet ni hors ligne (limites du banc) |
 | `smoke/checkup-voix-micro.js` | Bouton 🎤 avec la commande vocale activée au démarrage : dictionnaire fr retardé, `aria-label` et `title` traduits une fois chargé, aucune clé `voice.mic.*` manquante en console |
 | `smoke/plan-synthetique.js` | Relevé fictif minimal servi par interception (`KTA_PLAN_SYNTH=1`) pour une copie de travail sans `data/test` ; branché au checkup de la visionneuse PDF |
@@ -923,6 +932,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 > Écart avec la prod v2.35.1.
 
+- 🧊 **Après la v2.36.0, sans changement de version — vue 3D découpée en huit fichiers, sans changement de comportement** (`js/vue3d.js`, `js/vue3dObjets.js`, `js/vue3dTextures.js`, `js/vue3dNiveaux.js`, `js/vue3dDeplacement.js`, `js/vue3dInterface.js`, `js/vue3dOutils.js`, `js/vue3dApi.js`, `js/interface.js > VUE3D_FICHIERS`, `sw.js`, `scripts/check-vue3d-fichiers.js`, `scripts/smoke/mesure-ouverture-3d.js`, `tracking.md` § Fichiers de la vue 3D) : les 18 100 lignes de `vue3d.js` (une seule fonction englobante) sont réparties par grands blocs, tous chargés au premier toucher du bouton cube, dans un ordre fixe. Ils partagent un espace interne retiré de window une fois liés ; l'API `window.KtaVue3D` est la même. Mesure en téléphone émulé (processeur ×4, médiane de 5, deux séries) : scripts prêts en 48-53 ms au lieu de 32-37, vue ouverte et première image inchangées (~660 et ~880 ms, three.js et la scène en font l'essentiel) : un chargement à la demande des parties optionnelles ne gagnerait que quelques dizaines de millisecondes.
 - 🧭 **Après la v2.36.0, sans changement de version — Recaler une partie du plan** (`js/recalerSecteur.js` `window.KtaRecalerSecteur`, `js/recalageScan.js > rigideMC`, `js/tableEditor.js`, `css/style.css`, `lang/*.json` `recalsect.*`, guides, `AI_CONTEXT.md`, `ui.md` §91.1 et §91.9, `check-recaler-secteur.js`, `checkup-recaler-secteur.js`) : un plan décalqué d'une image qui assemble deux réseaux reliés par une jonction fausse ne se calait pas d'une seule transformation. Nouvelle carte de la section Transformer de l'📊 Éditeur de données, sur un plan géoréférencé (grisée sinon) : le calage se fait d'abord sur le réseau resté juste ; on entoure l'autre secteur sur la carte, on pointe au moins deux repères et on saisit leur vraie position GPS (décimal ou DMS). Déplacement et rotation seulement, échelle gardée ; moindres carrés et écart de chaque repère en mètres dès trois. Les sommets dans le contour bougent, ceux dehors restent (la jonction s'étire et reste raccordée) ; un point bouge avec son point précis. Aperçu en tireté, puis écriture sur place, un seul ⏪ ; uid gardés, objets marqués modifiés pour la synchro. Tous les niveaux bougent, masqués compris (la fenêtre les compte). Objets d'un calque : après « Passer ces calques en modification », sinon une confirmation dit combien resteront en place. L'image de fond ne bouge pas.
 - 🧊 **Après la v2.36.0, sans changement de version — Vue 3D : un changement de niveau ou de filtre ne relit plus les données** (`js/utils.js > ktaVersionDonneesPlan`, `js/vue3d.js > _majDonnees`, `tracking.md` § Vue 3D, `checkup-vue-3d.js` § 26) : chaque rafale de `kta:donneesPlanChange` hachait tous les objets (~60 ms au téléphone) ; un compteur de version, monté par chaque signal hors affichage, laisse sauter la relecture quand seul l'affichage a été redessiné. Un vrai rendu de données relit toujours l'empreinte. Un calque de données chargé et une légende modifiée sans repeindre la carte montent la version sans signal ni sauvegarde (`ktaMonterVersionDonnees`) : la vue relit au signal suivant.
 - 🔍 **Après la v2.36.0, sans changement de version — Détecter les structures : un pilier clair cerné d'un trait va jusqu'au milieu du trait** (`js/ktaDetection.js > detecterBloc`, `_versLeMilieu`, `reglagesDepuisExemples` → `cernees`, `js/detectionStructures.js > _classes`, `plans-loader.md` § Détecter les structures, `check-detection.js`) : la détection automatique s'arrêtait au bord intérieur du trait (masse ~1 px trop petite tout autour) ; elle suit maintenant la règle de « Remplir au clic ». Masses sur aplat inchangées ; sans exemple de fond, le contour reste au bord intérieur (même limite que Remplir).

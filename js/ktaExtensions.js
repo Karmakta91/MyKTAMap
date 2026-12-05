@@ -1792,7 +1792,7 @@
       return { x: p.x, y: p.y, niveau: Number.isInteger(n) ? n : null, suiviActif: !!e.suiviActif, ts: Date.now() };
     } catch (e) { return null; }
   }
-  // Place de la vue 3D en mode libre (vue3d.js > _publierPosition) : `presence.vue3d(p)`, facultatif, reçoit
+  // Place de la vue 3D en mode libre (vue3dInterface.js > _publierPosition) : `presence.vue3d(p)`, facultatif, reçoit
   // { x, y, niveau, cap, source: "vue3d", ts } (coordonnées plan, cap en degrés depuis le haut du plan), ou null en
   // repassant en suivi et à la fermeture. ⚠️ contrat : ce n'est PAS la position du tracker (jamais recalé) ; une
   // extension qui la partage garde `source: "vue3d"` pour qu'on ne la prenne pas pour une position suivie.

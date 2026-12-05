@@ -487,17 +487,8 @@ async function section2D(page, entree) {
 
 // ── 3D plongeante ────────────────────────────────────────────────────────────────────────────────────
 async function section3D(page, entree) {
-  // js/vue3d.js n'est chargé qu'à la première ouverture (interface.js > _chargerVue3D) : même chemin.
-  await page.evaluate(function () {
-    if (window.KtaVue3D) return true;
-    return new Promise(function (r) {
-      const s = document.createElement("script");
-      s.src = "js/vue3d.js";
-      s.addEventListener("load", function () { r(true); });
-      s.addEventListener("error", function () { r(false); });
-      document.head.appendChild(s);
-    });
-  });
+  // Fichiers de la 3D chargés à la première ouverture (interface.js > _chargerVue3D) : même chemin.
+  await page.evaluate(function () { return window.ktaChargerVue3D(); });
   const pret = await page.evaluate(async function () {
     const K = window.KtaVue3D;
     if (!K) return { ok: false, raison: "KtaVue3D absent" };
@@ -509,7 +500,7 @@ async function section3D(page, entree) {
     const ok3 = await K.ouvrir({ depart: { x: F.v3d.depart.x, y: F.v3d.depart.y, cap: 0, niveau: 0 },
       commandes: "joystick" });
     if (!ok3) return { ok: false, raison: "vue non ouverte" };
-    // Vue d'édition retenue par plan (vue3d.js > _lireEdition) : l'ouverture peut déjà y être.
+    // Vue d'édition retenue par plan (vue3dApi.js > _lireEdition) : l'ouverture peut déjà y être.
     if (K.etat().vue !== "plongee") K.basculerVue();
     await pause(400);
     return { ok: K.etat().vue === "plongee" };
@@ -617,7 +608,7 @@ async function section3D(page, entree) {
         return { arme: !!(window.modeRoad || window.modeZone || window.modeStructure || window.modeMesure) };
       }, o);
       if (!a.arme) { fautes.push(k + " : non armé " + JSON.stringify(a)); continue; }
-      await page.waitForTimeout(800);   // toucher qui ferme le panneau : avalé 700 ms (vue3d.js > DESSIN_AVALER)
+      await page.waitForTimeout(800);   // toucher qui ferme le panneau : avalé 700 ms (vue3dOutils.js > DESSIN_AVALER)
       cibles = await projeter();
       const avant = await etat3();
       await toucher3(cibles[k]);
@@ -822,7 +813,7 @@ async function section3D(page, entree) {
         continue;
       }
       // 🩸 Au recul maximal, le bas de la vue (et un coin haut en paysage) voit le sol AU-DELÀ de l'image du relevé
-      // fictif : le toucher y est refusé (vue3d.js > _dansPlan, décision produit), aucun sommet. Les deux comptes
+      // fictif : le toucher y est refusé (vue3dInterface.js > _dansPlan, décision produit), aucun sommet. Les deux comptes
       // ci-dessous prouvent que les deux cas sont joués.
       const dedans = att.q.x >= 0 && att.q.x <= att.W && att.q.y >= 0 && att.q.y <= att.H;
       if (!dedans) {

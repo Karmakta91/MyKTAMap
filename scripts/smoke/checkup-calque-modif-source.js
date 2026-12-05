@@ -151,7 +151,7 @@ async function lire(page, g) {
 // La vue 3D se charge à la demande : le script est ajouté comme le fait checkup-vue-3d.js.
 async function rampes3d(page, g) {
   if (!(await page.evaluate(function () { return !!window.KtaVue3D; }))) {
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
   }
   return page.evaluate(function (g) {
     if (!window.KtaVue3D) return Promise.resolve(null);

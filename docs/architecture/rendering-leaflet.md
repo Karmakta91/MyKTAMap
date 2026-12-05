@@ -28,7 +28,7 @@ queue de la liste du renderer à chaque passe de `ktaOrdonnerMursCarte` (couche 
 `ktaArcDessus`) ; tant qu'un arc est sur la carte, tout ajout de vecteur sur le canvas commun (tracés redessinés,
 filtre, niveau, routes rendues par ULTRA au glissé) prévoit une passe. Rien d'autre ne bouge. Exports PNG / PDF : la
 même fonction sur leur file (`_arcsDessus`), donc arcs peints après les routes ; mini-carte de la vue 3D
-(`vue3d.js > _dessinerFondMiniCarte`) : rayures en pixels (`ktaPeindreRayures`), arcs après les tracés ; KMZ, Vue OSM,
+(`vue3dOutils.js > _dessinerFondMiniCarte`) : rayures en pixels (`ktaPeindreRayures`), arcs après les tracés ; KMZ, Vue OSM,
 mini-carte d'urgence : trait bleu seul, ordre inchangé. Pastilles : dégradé répété bleu / rouge
 (`ktaTypeSwatchHtml`, légende, export) ; `ktaSwatchColor` rend le bleu.
 Contrastes WCAG mesurés (objet graphique, seuil 3:1) : bleu `#1e3a8a` 10,36 sur blanc, 8,65 sur crème `#f2ead8`,

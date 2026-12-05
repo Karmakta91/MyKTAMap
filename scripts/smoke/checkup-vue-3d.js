@@ -221,7 +221,7 @@ const LS_PREGATES = {
 };
 // ☀️ Plein jour (vue3d.js > AMBIANCE.jour, SOLEIL.force, jeton --kta-texte-3 du brouillard et du fond).
 const PJ = { ambiance: 0.25, soleil: 1.8, fond: "#98a1b3", brume: 0.4 };
-const RX_3D = /\/lib\/three\/|\/js\/vue3d\.js|\/css\/vue3d\.css/;
+const RX_3D = /\/lib\/three\/|\/js\/vue3d[A-Za-z]*\.js|\/css\/vue3d\.css/;
 
 const problemes = [];
 function pb(msg) { problemes.push(msg); console.log("  ❌ " + msg); }
@@ -1949,7 +1949,7 @@ async function capturesDessin(page) {
 // § 29 — Zone reliée à plusieurs niveaux (`niveaux`, poiJonction.js > ktaNiveauxObjet) : une inaccessible du 0
 // cochée au −1 se voit et bouche en 3D au 0 et au −1, pas au −2 ; −1 décoché vue ouverte (fiche de la carte,
 // KtaConvertir.changerNiveauxZone) : la scène se refait (empreinte des données) et la zone n'y est plus.
-// ── 12 ter. Lampe frontale des membres (vue3d.js > _lampeMembre, extension FACTICE, membres fictifs) ─────────────
+// ── 12 ter. Lampe frontale des membres (vue3dObjets.js > _lampeMembre, extension FACTICE, membres fictifs) ─────────────
 // Galerie fictive de 3 m entre deux longs murs, de −40 à +40 m ; un pilier la barre de −10 à −7,5 m. Notre place au
 // milieu, cap 90 (est) ou 270 (ouest). Pixels lus sur une capture, autour du point d'écran du halo, comparés à la
 // même vue sans membre : halo à 25 m (dans le brouillard) et à 0,9 × portée visible ; à 1,1 × portée absent (rien
@@ -4156,7 +4156,7 @@ async function sectionBoucleRepos(page) {
     calme(R.edition.repos), "vue d'édition : point visé déplacé (0,3 m, 40 m) et zoom, tuiles posées", R.edition);
 }
 
-// ── Changement de niveau sur un relevé lourd (KTA_V3D_SEUL=cacheniveaux ; vue3d.js > _cacheNiveau) : relevé FICTIF
+// ── Changement de niveau sur un relevé lourd (KTA_V3D_SEUL=cacheniveaux ; vue3dNiveaux.js > _cacheNiveau) : relevé FICTIF
 // en mémoire, 3 niveaux de piliers (≈ 13 000 structures, couloirs libres le long des tracés), plaques loin des tubes
 // (faces des structures lues), puits 0 ↔ 1 au départ, niveaux voisins montrés ; processeur ralenti × 4 (Chromium).
 // Allers-retours 0 ↔ 1 mesurés caches coupés (ouvrir({ cacheNiveaux: false }) : l'avant) puis allumés ; à chaud,
@@ -4600,7 +4600,7 @@ async function sectionFrontTrace(page) {
   });
 }
 
-// ── Mur jusqu'au plafond (KTA_V3D_SEUL=murplafond ; vue3d.js > _echelleMurs) : à hauteur d'yeux, mur en ligne et mur
+// ── Mur jusqu'au plafond (KTA_V3D_SEUL=murplafond ; vue3dObjets.js > _echelleMurs) : à hauteur d'yeux, mur en ligne et mur
 // polygone montent à h (aucun jour sous le plafond) ; en vue d'édition, ramenés à 0,98 h (sous le pilier qu'ils
 // traversent) sans reconstruire la scène (mêmes tuiles, mêmes maillages) ; retour à hauteur d'yeux : h. Mixte et
 // structures ; capture à hauteur d'yeux. ──
@@ -4709,7 +4709,7 @@ async function sectionMurPlafond(page) {
   }
 }
 
-// ── Montée et chute relevées image par image (KTA_V3D_SEUL=monteecamera ; vue3d.js > _pas, _solAffiche,
+// ── Montée et chute relevées image par image (KTA_V3D_SEUL=monteecamera ; vue3dDeplacement.js > _pas, _solAffiche,
 // _placerCamera) : masses ½ et ¾ sans rampe traversées par un tracé, flèche ↑ tenue (clavier) puis joystick tenu vers
 // l'avant ; la hauteur de la caméra est lue à CHAQUE image pendant la marche. Montée : jamais en haut avant la fin de
 // l'animation (aucune image à la hauteur d'arrivée avant la dernière image de montée), hauteur croissante pendant la
@@ -5806,7 +5806,7 @@ async function sectionFormesPoi(page) {
     verifier(!!o.veh && o.veh.construit && pr(o.veh.place[1], 0.5) && pr(o.veh.trace.long, 3.2) &&
       pr(o.veh.trace.large, 1.4) && pr(o.veh.trace.haut, 1.3),
     k + " : véhicule de 3,2 × 1,4 × 1,3 m (citadine) dans la galerie, du côté du POI (gardé entre les parois)", o.veh);
-    // Forme de la voiture (vue3d.js > _vehicule, VEHICULE) : un maillage texturé (tôle) de 300 à 900 triangles
+    // Forme de la voiture (vue3dObjets.js > _vehicule, VEHICULE) : un maillage texturé (tôle) de 300 à 900 triangles
     // (deux pavés et quatre prismes en faisaient 176 ; au-delà, la forme coûte plus qu'un ossuaire), tout entier
     // dans le rectangle de l'obstacle (3,2 × 1,4 m) et sous 1,3 m, sans y flotter (il le remplit à 5 cm près).
     const vm = (o.vehMaille || []).filter(function (m) { return m.famille === "vehicule"; }), m0 = vm[0] || {};
@@ -5887,7 +5887,7 @@ async function sectionFormesPoi(page) {
   { p50: R2.p50, meme: R2.p50meme });
 }
 
-// § 14 septies (plaques) — Plaques gravées (vue3d.js > _plaque, _secondePlaque, _variantePlaque, _dessinerPlaque,
+// § 14 septies (plaques) — Plaques gravées (vue3dObjets.js > _plaque, _secondePlaque, _variantePlaque, _dessinerPlaque,
 // _chargerPolicePlaques ; KTA_V3D_SEUL=plaques ; POI FICTIFS en mémoire, galerie est-ouest) : police Bodoni Moda
 // chargée à l'ouverture et servie par le site (aucune requête externe), textures dessinées avec elle ; 2ᵉ ligne
 // tirée de la description seulement quand elle commence par une date ou un sigle ; même uid = même usure, à l'octet
@@ -6168,7 +6168,7 @@ async function sectionPlaques(page) {
     { avant: e1, apres: R.etat2 });
 }
 
-// § 14 septies (suite) — Formes murales sur une structure (vue3d.js > _surStructure ; objets FICTIFS en mémoire) :
+// § 14 septies (suite) — Formes murales sur une structure (vue3dNiveaux.js > _surStructure ; objets FICTIFS en mémoire) :
 // pilier carré de 4 m au centre, mur en ligne (x = 20) et front (x = 40) nord-sud, galerie principale à z = −30
 // longée d'un mur en ligne dont la face est à 2,9 m d'un POI (axe à 3,1 m : la galerie reste un tube en mixte, un
 // POI à 3 m d'une structure y compte en chambre). Rendu structures : plaque, épure et portail à plat sur la face la plus proche
@@ -6733,7 +6733,7 @@ async function sectionModeles(page) {
     "structure à portée (structures) : le panneau seul", { m: M.ossPil, s: S.ossPil, g: Gl.ossPil, so: S.oss });
   verifier(R.sansTx.arcs === 1 && R.sansTx.outil && sansJour(R.sansTx.jours),
     "🧱 coupé : arc et outil construits, tympan sans jour", R.sansTx);
-  // Arc texturé (vue3d.js > _lotsArc, CLAVEAU, BLOCAGE) : 🧱 activé, trois maillages à carte, relief, coordonnées
+  // Arc texturé (vue3dObjets.js > _lotsArc, CLAVEAU, BLOCAGE) : 🧱 activé, trois maillages à carte, relief, coordonnées
   // de texture et couleurs par sommet (claveaux en pierre dressée, piédroits et impostes dans l'appareil des parois,
   // tympan en moellons).
   const texture = function (l) {
@@ -6843,7 +6843,7 @@ async function capturesModeles(page) {
 }
 
 // § 31 — Écart à l'itinéraire (réseau FICTIF en mémoire : galerie est-ouest au 0, branche nord au milieu, galerie
-// est-ouest au −1 à 4 m au sud reliée par un tracé jonction). Libre (vue3d.js > RECALCUL_LIBRE) : sur le trajet, rien ;
+// est-ouest au −1 à 4 m au sud reliée par un tracé jonction). Libre (vue3dOutils.js > RECALCUL_LIBRE) : sur le trajet, rien ;
 // à 10 m, recalcul une fois l'écart tenu 2 s, depuis la place 3D, destination et étape validée gardées, tracker
 // intact, même itinéraire en 2D ; écart tenu hors des galeries = un seul recalcul ; retour sur le trajet, rien ; vue
 // d'édition, rien ; au −1 sous le trajet du 0 (superposé en plan), recalcul depuis le −1 jusqu'à la cible du 0 ; greffe
@@ -7967,7 +7967,7 @@ async function sectionCameraPixels(page) {
     "🧱 coupé : le plan au sol reste visible sur le sol noir", { noir: uni, plan: planSurNoir });
 }
 
-// Colonne d'outils (vue3d.js > _monterOutils) visible en vue d'édition SEULEMENT, aux trois tailles (PC, téléphone,
+// Colonne d'outils (vue3dOutils.js > _monterOutils) visible en vue d'édition SEULEMENT, aux trois tailles (PC, téléphone,
 // paysage bas) : 🔍 seul à hauteur d'yeux, outils présents en édition, masqués au retour, absente pendant le jeu (greffe
 // `plongee: false`, `fiches: false`). 🩸 En paysage bas, style.css force `.leaflet-bar { display: flex !important }`.
 // Jeu lancé (add-on mkmg) : ses éléments ne chevauchent aucune commande de la vue, à chaque taille (§ 23 au PC seul).
@@ -8152,7 +8152,7 @@ async function sectionColonnePaysage(nav) {
         const cdp = await ctx.newCDPSession(page);
         await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: t.safe });
       }
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(async function () {
         const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
         const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -8361,7 +8361,7 @@ async function sectionSautCarnet(page) {
   });
 }
 
-// ── 34. Plan au sol 🗺️ à tous les niveaux (vue3d.js > _majPlanSol, _calquesNiveauSol) ───────────────────────────
+// ── 34. Plan au sol 🗺️ à tous les niveaux (vue3dOutils.js > _majPlanSol, _calquesNiveauSol) ───────────────────────────
 // Plan à trois niveaux, calque image FICTIF (rouge uni, en mémoire) au +1 seulement, jamais posé sur la carte : au −1
 // le plan de base, au +1 le calque du niveau ; bouton visible aux deux, pixels de la capture lus (sol avec / sans).
 async function sectionPlanSolNiveaux(page) {
@@ -8493,7 +8493,7 @@ async function sectionColonneEdition(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const r = await page.evaluate(async function () {
       const K = window.KtaVue3D, pc = window.PLAN_CONFIG;
       const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
@@ -8669,7 +8669,7 @@ async function sectionAddonsVisibles(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const r = await page.evaluate(async function () {
       const K = window.KtaVue3D, R = window.KtaRegistreAddons, pc = window.PLAN_CONFIG;
       const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
@@ -8794,7 +8794,7 @@ async function sectionPlanSolEcranDense(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // Bande de sol de la capture : 15 → 70 % de la largeur, 40 → 70 % de la hauteur (ni boutons ni colonne).
     const pixels = async function () {
       await page.waitForTimeout(500);
@@ -8979,7 +8979,7 @@ async function sectionTuileDefile(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const cdp = await ctx.newCDPSession(page);
     // Doigt posé en (x, y), remonté de 120 px en 12 pas, levé : le navigateur fait défiler ce qui défile sous lui.
     const glisser = async function (x, y) {
@@ -9229,7 +9229,7 @@ async function sectionEditionRetenue(page) {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
     });
-    await page2.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page2.evaluate(function () { return window.ktaChargerVue3D(); });
     r2 = await page2.evaluate(async function () {
       const K = window.KtaVue3D, W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
       await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 0, niveau: 0 }, commandes: "joystick" });
@@ -9834,7 +9834,7 @@ async function sectionDessin(page) {
     return +v.toFixed(2); })) + " · fermeture → scène refaite : " + r.pilier.msFin + " ms");
 }
 
-// ── 35. Ajuster une forme en vue d'édition (vue3d.js > _ajusterAppui, ajusterSommets.js > plan) ───────────────────
+// ── 35. Ajuster une forme en vue d'édition (vue3dOutils.js > _ajusterAppui, ajusterSommets.js > plan) ───────────────────
 // Plan à deux niveaux (−1 et 0), carte au 0, vue au −1 ; objets FICTIFS : pilier, zone, tracé, mesure 📐 (outil armé)
 // au −1, tracé au 0 (pas montré : rien), pilier d'un calque (verrouillé : rien). Joué à la souris puis au doigt (CDP
 // sous Chromium, PointerEvent `touch` synthétiques sous WebKit), chacun dans son contexte. Pour chaque forme :
@@ -9874,7 +9874,7 @@ async function sectionAjusterSommets(nav, mode) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function (m) { window.__ajDoigt = m === "doigt"; }, mode);
     await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
@@ -10293,7 +10293,7 @@ async function sectionAjusterSommets(nav, mode) {
   }
 }
 
-// ── 35 bis. Ajuster à la vraie souris (vue3d.js > _ajusterAppui) ──────────────────────────────────────────────────
+// ── 35 bis. Ajuster à la vraie souris (vue3dOutils.js > _ajusterAppui) ──────────────────────────────────────────────────
 // Ce que fait une main au PC, que § 35 ne jouait pas : fenêtre 1280 × 800, pointeur fin, commandes par défaut (pavé),
 // souris amenée en dix pas, appui, tremblement de 1 à 3 px pendant l'attente, glisser, lâcher (page.mouse : de vrais
 // événements du navigateur, mouseEvents de compatibilité compris). Pilier visé là où on le VOIT, au coin du dessus
@@ -10333,7 +10333,7 @@ async function sectionAjusterSourisReelle(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const ouvert = await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
       const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -10485,7 +10485,7 @@ async function sectionAjusterSourisReelle(nav) {
     await cas("pilier, pied", "st_vs_p", 2, await ecran(pil[2]));
     await cas("tracé", "rd_vs_r", 1, await ecran((await pts("rd_vs_r"))[1]));
     // Copies au contenu identique (annuler puis rétablir, relecture) : empreinte inchangée, scène non refaite ; le
-    // sommet se saisit quand même (vue3d.js > _garderVu, même uid).
+    // sommet se saisit quand même (vue3dOutils.js > _garderVu, même uid).
     const copier = async function () {
       const r0 = (await etat()).refaites;
       await ev(function () {
@@ -10570,7 +10570,7 @@ async function sectionAjusterSourisReelle(nav) {
   }
 }
 
-// ── 36. Ajouter un POI en vue d'édition (✏️ de la colonne : editor.js > modeEdition, vue3d.js > _poserSommet) ──────
+// ── 36. Ajouter un POI en vue d'édition (✏️ de la colonne : editor.js > modeEdition, vue3dInterface.js > _poserSommet) ──────
 // Plan à deux niveaux, carte au 0, vue au −1. Au doigt (CDP sous Chromium, PointerEvent `touch` sous WebKit) : ✏️ arme
 // l'ajout (un seul outil : 📐 s'éteint), un toucher au sol ouvre la fenêtre de nommage de la carte par-dessus la vue ;
 // nom tapé au clavier (lettres des raccourcis comprises : la vue ne bouge pas), « Ajouter » → point au sol touché, au
@@ -10607,7 +10607,7 @@ async function sectionPoi3D(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const r0 = await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -10808,7 +10808,7 @@ async function sectionMesures3D(nav, mode) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const cdp = (mode === "doigt" && !webkit) ? await ctx.newCDPSession(page) : null;
     // Toucher (ou clic) à un point de l'écran : bouton du DOM ou scène.
     const tapEcran = async function (p) {
@@ -11161,7 +11161,7 @@ async function sectionPointPrecis3D(nav, mode) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // ── Formes au point précis ──
     const F = await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
@@ -11514,7 +11514,7 @@ async function sectionPointPrecis3D(nav, mode) {
   }
 }
 
-// ── 39 bis. Fiche d'un POI jonction lu dans un CALQUE, ou remplacé par une copie (vue3d.js > _memeObjet) ──────────
+// ── 39 bis. Fiche d'un POI jonction lu dans un CALQUE, ou remplacé par une copie (vue3dNiveaux.js > _memeObjet) ──────────
 // Les lectures des calques (utils.js > getAllEmbeddedPoints) rendent des objets neufs à chaque appel : la fiche d'un
 // POI de calque non rapatrié, avec ou sans uid, montre « ▲ Monter… » et passe au niveau ; elle reste ouverte, ses
 // boutons gardés, quand la scène est refaite. Un POI de session remplacé par une copie identique (scène non refaite)
@@ -11551,7 +11551,7 @@ async function sectionPassageFicheCalque(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const pose = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -11724,7 +11724,7 @@ async function sectionPassageFicheCalque(nav) {
   }
 }
 
-// ── Vignette photo du POI le plus proche (KTA_V3D_SEUL=photosPoi ; vue3d.js > _majVignette) ─────────────────────────
+// ── Vignette photo du POI le plus proche (KTA_V3D_SEUL=photosPoi ; vue3dObjets.js > _majVignette) ─────────────────────────
 // Relevé FICTIF en mémoire, photos de test dessinées dans la page (jamais une vraie photo). POI A (3 photos) devant,
 // POI B (sans photo) derrière : vignette sur A seulement (« 1/3 », au-dessus de son panneau, image ≤ 256 px, canvas
 // libéré), toucher = fiche de A ; vers B : vignette retirée, texture libérée (compteur du moteur revenu), panneau de B
@@ -11762,7 +11762,7 @@ async function sectionPhotosPoi(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const prep = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -11956,7 +11956,7 @@ async function sectionPhotosPoi(nav) {
   }
 }
 
-// ── 37. Réglage ⚙️ « Fiches » (config.js > getVue3DFichesObjets, vue3d.js > _toucher) ───────────────────────────────
+// ── 37. Réglage ⚙️ « Fiches » (config.js > getVue3DFichesObjets, vue3dDeplacement.js > _toucher) ───────────────────────────────
 // Défaut selon le pointeur (fin : ouvert ; grossier, téléphone émulé sous Chromium : coupé) ; coupé : toucher un
 // pilier, une zone ou un tracé n'ouvre rien, un panneau de POI ouvre sa fiche ; ouvert : la fiche du pilier ; bascule
 // au bouton de la tuile (aria-pressed), retenue à la réouverture de la vue.
@@ -12010,7 +12010,7 @@ async function sectionFichesReglage(nav) {
     });
     verifier(d0.voulu === !d0.coarse, nom + "défaut selon le pointeur (" + (d0.coarse ? "grossier : coupé" :
       "fin : ouvert") + ")", d0);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const prep = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -12109,7 +12109,7 @@ async function sectionFichesReglage(nav) {
   }
 }
 
-// ── 24 quater. Sol et ciel de carrière texturés (vue3d.js > _solDame, _cielCarriere, _cartesSol, _calerCarre) ────────
+// ── 24 quater. Sol et ciel de carrière texturés (vue3dTextures.js > _solDame, _cielCarriere, _cartesSol, _calerCarre) ────────
 // KTA_V3D_SEUL=textures. Objets FICTIFS en mémoire : galerie est-ouest, piliers d'une salle. 🧱 allumé : deux motifs
 // distincts (sol, ciel), couleur et relief, sans couture, sol peu contrasté et jamais plus clair que le sable
 // calcaire, ciel clair et presque nu (quelques passes de coups de pic parallèles), liseré de l'itinéraire à plus de 3:1 du sol le plus sombre ; carré qui suit calé sur le monde (après un
@@ -12164,7 +12164,7 @@ async function sectionTexturesSol(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -12425,7 +12425,7 @@ async function sectionTexturesSol(nav) {
     verifier(M.ciel.moyenne < M.sol.moyenne - 3 && M.sol.pente > 0.02 && M.ciel.pente > 0.02,
       nom + "ciel plus sombre que le sol (" + M.ciel.moyenne + " < " + M.sol.moyenne + "), relief présent (pente " +
       M.sol.pente + " / " + M.ciel.pente + ")", M);
-    // Ciel presque nu (vue3d.js > CIEL) : jamais sous 105 de luminance (un niveau du dessus en transparence s'y lit,
+    // Ciel presque nu (vue3dTextures.js > CIEL) : jamais sous 105 de luminance (un niveau du dessus en transparence s'y lit,
     // § 46 bis), quelques passes de pic seulement — 245 coups par motif en donnaient un tissu froissé ; au plus un
     // tiers, rangés à une ou deux orientations.
     const Tc = M.ciel.traces || {};
@@ -12511,7 +12511,7 @@ async function sectionTexturesSol(nav) {
       (O.coupe.couleurs.opaque || []).every(function (c) { return /^#[0-9a-f]{6}$/.test(c); }) &&
       (O.coupe.couleurs.opaque || []).length <= 3,
     nom + "🧱 coupé : aucune ombre de contact, couleurs de la légende seules", O.coupe);
-    // Nuance de roche par structure (vue3d.js > NUANCE_ROCHE : au plus − 16 %, ± 6 % de chaleur). Trois structures
+    // Nuance de roche par structure (vue3dObjets.js > NUANCE_ROCHE : au plus − 16 %, ± 6 % de chaleur). Trois structures
     // en roche : deux piliers de 1re masse, un de 2e masse, à peine plus chaude (TEINTE_MASSE_2). Bleu / rouge des
     // sommets, nuance comprise : 0,94 à 1,06 pour la 1re masse, 0,53 à 0,60 pour la 2e — seuil à mi-chemin (0,77),
     // et plancher à 0,5 (une 2e masse orangée passerait dessous).
@@ -12524,7 +12524,7 @@ async function sectionTexturesSol(nav) {
       "± 6 %), la 2e masse toujours reconnaissable, à peine plus chaude", N.depart);
     verifier(JSON.stringify(N.depart) === JSON.stringify(N.refaite) && JSON.stringify(N.depart) === JSON.stringify(N.rouverte),
       nom + "nuance stable : la même après reconstruction des tuiles et après réouverture", N);
-    // Murs (vue3d.js > TEXTURE_TYPE, MUR_PIERRE) : en surface fermée, parpaing ; tracé en ligne, pierre de taille.
+    // Murs (vue3dTextures.js > TEXTURE_TYPE, MUR_PIERRE) : en surface fermée, parpaing ; tracé en ligne, pierre de taille.
     const W = R.murs, Ws = W.structures, pm = Ws.pierre || {}, pg = Ws.parpaing || {};
     const versSrgb = function (hex) {
       return [1, 3, 5].map(function (i) {
@@ -12573,7 +12573,7 @@ async function sectionTexturesSol(nav) {
     nom + "mur en ligne à la taille réelle de la pierre des parois (" + Ws.uv + " motif par mètre, en long, en " +
       "hauteur et sur le dessus)", aL.slice(0, 3));
     // Tête sur une assise entière : v = − MUR_PIERRE.tete (m) au sommet du mur, juste sous un lit du motif.
-    const hs = Ws.hauteur;   // à hauteur d'yeux, jusqu'au plafond (vue3d.js > _echelleMurs)
+    const hs = Ws.hauteur;   // à hauteur d'yeux, jusqu'au plafond (vue3dObjets.js > _echelleMurs)
     const enTete = aL.filter(function (a) { return a.sens === "v" && Math.abs(a.y - hs) < 1e-3; });
     verifier(Math.abs(Ws.yMax.murs - hs) < 1e-3 && pm.tete > 0.018 && pm.tete < 0.1 && enTete.length > 0 &&
       enTete.every(function (a) { return Math.abs(a.v0 + pm.tete) < 1e-4; }),
@@ -12739,7 +12739,7 @@ async function sectionTexturesSol(nav) {
   }
 }
 
-// ── 43. 🔍 Recherche depuis la vue 3D (vue3d.js > allerA, _choixRecherche, trackerRecale ; searchPoints.js >
+// ── 43. 🔍 Recherche depuis la vue 3D (vue3dInterface.js > allerA, _choixRecherche, trackerRecale ; searchPoints.js >
 // prendreChoix) ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // Pointeur fin (1200 × 800), relevé fictif vidé, plan à deux niveaux simulé (0 et −1) : un pilier, une zone, deux tracés
 // au 0, un tracé au −1, un POI au 0 avec point précis, un POI au −1 (tous fictifs, en mémoire). 🔍 à hauteur d'yeux dans
@@ -12786,7 +12786,7 @@ async function sectionRecherche3D(nav) {
       if (window.getTrackingActif()) window.stopTracking();
     });
     await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -13195,7 +13195,7 @@ async function sectionRecherche3D(nav) {
   }
 }
 
-// ── 44. Niveaux voisins (vue3d.js > _voisinsPreparer, _gererVoisins, reglerNiveauxVus ; config.js >
+// ── 44. Niveaux voisins (vue3dNiveaux.js > _voisinsPreparer, _gererVoisins, reglerNiveauxVus ; config.js >
 // getVue3DNiveauxVus ; profondeurNiveaux.js > _majIncoherences) ──────────────────────────────────────────────────────
 // Plan multi-niveau FICTIF en mémoire (relevé fictif vidé) : galerie est-ouest sur +1, 0, −1 et −2 (sols −20, −25,
 // −30, −36 ; hauteurs 2,5 / 2,5 / 3 / 2), au 0 une galerie inclinée qui descend au −1 à l'est, au −1 seul un
@@ -13242,7 +13242,7 @@ async function sectionNiveauxVoisins(nav) {
       window.getPlanEditionVue3D = function () { return null; };
     });
     await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // Réseau fictif (m depuis le centre de l'image), sols et hauteurs du lot A.
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale, PID = "v3d-checkup-voisins";
@@ -13671,7 +13671,7 @@ async function sectionNiveauxVoisins(nav) {
   }
 }
 
-// ── 45. Sol et zones en vue d'édition dézoomée (vue3d.js > _appliquerPortee, _materiaux ; KTA_V3D_SEUL=solzones) ────
+// ── 45. Sol et zones en vue d'édition dézoomée (vue3dDeplacement.js > _appliquerPortee, _materiaux ; KTA_V3D_SEUL=solzones) ────
 // Plan multi-niveau FICTIF en mémoire (relevé fictif vidé), rendu structures, 🧱 coupé (sol noir opaque) : au 0, une
 // grande zone d'eau à l'ouest (4 cm au-dessus du sol), sol nu à l'est ; au −1 (4 m dessous), un grand remblais sous
 // ce sol nu. Vue d'édition au recul le plus grand (150 m cochée, diagonale du plan décochée).
@@ -13712,7 +13712,7 @@ async function sectionSolZones(nav) {
       window.getPlanEditionVue3D = function () { return null; };
     });
     await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale, PID = "v3d-checkup-solzones";
       const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -13910,7 +13910,7 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
     window.getPlanEditionVue3D = function () { return null; };
   });
   await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-  await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+  await page.evaluate(function () { return window.ktaChargerVue3D(); });
   await page.evaluate(function (a) {
     const C = window.APP_CONFIG, sc = C.scale;
     const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -13948,7 +13948,7 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
   return { ctx: ctx, page: page, erreurs: erreurs };
 }
 
-// ── 59. Mini-carte et bandeau de guidage au téléphone (vue3d.js > _majSousHaut, _majMiniCarteCote, ResizeObserver de
+// ── 59. Mini-carte et bandeau de guidage au téléphone (vue3dOutils.js > _majSousHaut, _majMiniCarteCote, ResizeObserver de
 // _brancher ; css/vue3d.css > .kta-v3d-mc-cote ; KTA_V3D_SEUL=mcbandeau) ─────────────────────────────────────────────
 // iPhone émulé (descripteurs Playwright, iPhone SE et iPhone 15 couchés), plan FICTIF en mémoire, itinéraire guidé.
 // Paysage bas : mini-carte à droite du bandeau, à sa hauteur, sans chevauchement, ni l'un ni l'autre sur la rangée du
@@ -14257,7 +14257,7 @@ async function sectionMkmgNiveaux(nav) {
 // KTA_V3D_SEUL=mkmg) ──────────────────────────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire : une galerie est-ouest de 160 m (un sommet tous les 5 m), un POI à 70 m du départ. Partie en
 // facile, monde vidé, chrono repoussé ; chaque situation est posée par KtaAddons.mkmg.essai.
-// ── 23 ter. Jeu sur une masse au sol (KTA_V3D_SEUL=mkmgmasse ; vue3d.js > _ctxGreffe : ctx.sol, ctx.bloque ;
+// ── 23 ter. Jeu sur une masse au sol (KTA_V3D_SEUL=mkmgmasse ; vue3dApi.js > _ctxGreffe : ctx.sol, ctx.bloque ;
 // addons/mkmg) : plan FICTIF en mémoire, masse +½ et creux −½ traversés par le tracé ; entités du jeu (rampant,
 // égaré, butin) posées dans chacune : leur maillage au sol local (±1,25 m), suivi en marchant ; puis la prise seule :
 // ctx.sol = le sol local, ctx.bloque refuse d'entrer dans une masse 0,9 (vide 0,25 m < 0,5 m, la règle du pas) et
@@ -14748,7 +14748,7 @@ async function sectionMkmgArsenal(nav) {
   }
 }
 
-// ── 50. Niveaux entremêlés : union des vides, collision par tranche (vue3d.js > _entreDe, _paroiEntre, _trousEntre,
+// ── 50. Niveaux entremêlés : union des vides, collision par tranche (vue3dNiveaux.js > _entreDe, _paroiEntre, _trousEntre,
 // _plansCaches, _niveauxQuiBloquent ; KTA_V3D_SEUL=entremeles) ────────────────────────────────────────────────────
 // Plan FICTIF en mémoire : niveau 0 (sol −30, 10 m de haut), niveau +1 (sol −25, 5 m : la moitié haute du 0, écart
 // −5 m), niveau +2 (sol −15, 2 m : au-dessus de tout). Au 0, galerie est-ouest ; au +1, galerie nord-sud qui la croise
@@ -14889,7 +14889,7 @@ async function sectionEntremeles(nav) {
   }
 }
 
-// ── 50 bis. Dalle sous le sol d'un niveau entremêlé (vue3d.js > _epDalleEntre, _flancsDalleEntre, _placerDalleActif,
+// ── 50 bis. Dalle sous le sol d'un niveau entremêlé (vue3dNiveaux.js > _epDalleEntre, _flancsDalleEntre, _placerDalleActif,
 // _placerVoisins, _basDalleEntre, _videMasse ; KTA_V3D_SEUL=dalle) ─────────────────────────────────────────────────
 // Plan FICTIF en mémoire : niveau 0 (sol −10, 4 m), niveau +1 (sol −7,5, 3 m : son sol 2,5 m au-dessus du nôtre,
 // écart −1,5 m). Au 0, galerie est-ouest, chambre de piliers (rangées en z = ±2,2) de x = 8 à 24 ; au +1, galeries
@@ -15057,7 +15057,7 @@ async function sectionDalle(nav) {
 }
 
 // ── 52. Conduit vers le niveau du dessus : il débouche dans une galerie au droit, sinon il traverse la roche
-// (vue3d.js > _sommetPlafond, GABARIT.conduit, _matsVoisins, rayon ; KTA_V3D_SEUL=puits-dessus) ───────────────────────
+// (vue3dObjets.js > _sommetPlafond, GABARIT.conduit, _matsVoisins, rayon ; KTA_V3D_SEUL=puits-dessus) ───────────────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1 (2 m chacun). Au 0, galerie est-ouest de x = −30 à 30 ; au +1, une galerie
 // décalée (z = 8, x de −30 à 10) et une au droit du 0 (z = 0, x de 15 à 30). Aérations (pa, jamais liées) en (0, 0) sous
 // la roche du +1 et en (20, 0) sous sa galerie ; puits à échelons (jpe, 0 ↔ +1) en (−15, 0) sous la roche et en (25, 0)
@@ -15174,7 +15174,7 @@ async function sectionPuitsDessus(nav) {
 // sol du 0 en « Voisins » : échelons) à 6 m au-dessus du plafond du +1, ciel au sommet ; rayon vers le haut depuis le
 // +1 : rien ; vers le bas : le sol du 0 (ou son ruban) en « Voisins », rien en « Le mien ». Aération : rien au +1 ;
 // puits relié : son volume du +1 inchangé.
-// Galerie à cheval (vue3d.js > _conduitsTraversant, _paroiEntre, _paroisDansRoche) : au +1, une galerie de x = −1 à 4
+// Galerie à cheval (vue3dNiveaux.js > _conduitsTraversant, _paroiEntre, _paroisDansRoche) : au +1, une galerie de x = −1 à 4
 // décalée de 1,45 m, dont une paroi (z = 0,2) passe dans l'emprise du puits ouvert posé en (1, 0) au 0. Vu du 0
 // (« Voisins », mixte et galerie) : aucune paroi de tube du +1 dans l'emprise, le rayon horizontal tiré dans le conduit à
 // mi-hauteur du +1 va jusqu'à la paroi du conduit. Vu du +1 : aucune de ses parois de tube dans l'emprise, le rayon
@@ -15289,7 +15289,7 @@ async function sectionPuitsCiel(nav) {
             pr(r.jpeG.conduit.cime, Math.max(dy, h)) && r.jpeG.cielVu === false &&
             (plafond === null ? r.jpeG.haut === null : !!r.jpeG.haut && pr(r.jpeG.haut.y, plafond, 0.02)),
             k + "puits relié sous la galerie du +1 (témoin) : débouche à son sol, sans ciel", r.jpeG);
-          // Vu du +1 : le puits ouvert du 0 le traverse (vue3d.js > _puitsTraversants). Rayons aux centres des
+          // Vu du +1 : le puits ouvert du 0 le traverse (vue3dNiveaux.js > _puitsTraversants). Rayons aux centres des
           // bouches relevées au 0 : rouges sans le volume (plafond et sol du +1 en travers).
           if (!r.peoG || !r.peoR) continue;
           const r1 = await page.evaluate(async function (q) {
@@ -15362,7 +15362,7 @@ async function sectionPuitsCiel(nav) {
         }
       }
     }
-    // Disque de ciel regardé en biais (vue3d.js > _jour), pixels d'une capture : debout dans l'emprise du puits, à
+    // Disque de ciel regardé en biais (vue3dObjets.js > _jour), pixels d'une capture : debout dans l'emprise du puits, à
     // 0,35 m de son axe, regard levé au maximum (glisser de 250 px). Disque = plus grande tache de pixels clairs et
     // froids (bleu ≥ rouge ; la pierre éclairée est jaune). Bord net = plus grand saut de luminance entre deux pixels
     // voisins, cherché du centre du disque vers la gauche, la droite, le haut et le bas : le dégradé du disque donne
@@ -15460,7 +15460,7 @@ async function sectionPuitsCiel(nav) {
 }
 
 // ── 53. Jonction de niveaux : la pente suit le rendu, trémie au-dessus de la montée (galerieEmprise.js > memeObjet ;
-// vue3d.js > _penteDeLaZone, _zoneJonction, _plansTremie, _tremiePente, rayon ; KTA_V3D_SEUL=jonction-tremie) ──────
+// vue3dNiveaux.js > _penteDeLaZone, _zoneJonction, _plansTremie, _tremiePente, rayon ; KTA_V3D_SEUL=jonction-tremie) ──────
 // Plan FICTIF en mémoire : niveaux 0 et +1 (2,5 m chacun). Galerie du 0 de x = −30 à 2, tracé jonction 0 → +1 de x = 0
 // à 30, galerie du +1 de x = 28 à 60 ; zone jonction (0 et +1) x ∈ [4, 20], z ∈ [−6, 6]. Tracé et zone en session
 // puis dans un CALQUE (getAllEmbeddedRoads / getAllEmbeddedZones qui rendent des copies à chaque appel, comme road.js
@@ -15599,7 +15599,7 @@ async function sectionJonctionTremie(nav) {
   }
 }
 
-// ── 54. Structures dans une trémie : jamais suspendues (vue3d.js > _structureSurTremie, _prolongerDansZone, rayon ;
+// ── 54. Structures dans une trémie : jamais suspendues (vue3dNiveaux.js > _structureSurTremie, _prolongerDansZone, rayon ;
 // KTA_V3D_SEUL=jonction-piliers) ─────────────────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, réseau du § 53 : niveaux 0 et +1 (2,5 m), tracé jonction 0 → +1 de x = 0 à 30, zone jonction
 // x ∈ [4, 20], z ∈ [−6, 6]. Structures du +1 à cheval sur le bord de la zone (centre dehors : pas posées sur la pente) :
@@ -15700,7 +15700,7 @@ async function sectionJonctionPiliers(nav) {
   }
 }
 
-// ── 51. Zone jonction de niveau et structures en pente (galerieEmprise.js > penteDeZone ; vue3d.js > _zoneJonction,
+// ── 51. Zone jonction de niveau et structures en pente (galerieEmprise.js > penteDeZone ; vue3dNiveaux.js > _zoneJonction,
 // _structurePente, _bloqueEnZone ; KTA_V3D_SEUL=zonejonction) ────────────────────────────────────────────────────
 // Plan FICTIF en mémoire : niveaux 0 (sol −25) et −1 (sol −30), 2,5 m chacun. Galerie du 0 de x = −30 à 2, tracé
 // jonction 0 → −1 de x = 0 à 30 (dénivelé −5 m), galerie du −1 de x = 28 à 60. Zone jonction (0 et −1) x ∈ [4, 20],
@@ -15875,7 +15875,7 @@ async function luminanceCapture(page, x0, y0, x1, y1) {
   }, { b: b64, x0: x0, y0: y0, x1: x1, y1: y1 });
 }
 
-// ── 56. ⭐ Favoris et ↶ Annuler / Rétablir de la rangée du haut (vue3d.js > _ouvrirMenuHaut, _allerFavori,
+// ── 56. ⭐ Favoris et ↶ Annuler / Rétablir de la rangée du haut (vue3dInterface.js > _ouvrirMenuHaut, _allerFavori,
 // _historique, _majRangeeSerree ; KTA_V3D_SEUL=menusHaut) ──────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, un niveau : une galerie, un POI fictif mis en favori. À hauteur d'yeux : ⭐ montré, ↶ caché ;
 // ⭐ déplie la liste sous lui (icône du point, dans l'écran) ; un favori = un résultat 🔍 (allerA : la vue se tourne
@@ -15976,7 +15976,7 @@ async function sectionMenusHaut(nav) {
   }
 }
 
-// ── 55. Mini-carte (vue3d.js > _majMiniCarte, _dessinerFondMiniCarte, _brancherMiniCarte ; KTA_V3D_SEUL=minicarte) ──
+// ── 55. Mini-carte (vue3dOutils.js > _majMiniCarte, _dessinerFondMiniCarte, _brancherMiniCarte ; KTA_V3D_SEUL=minicarte) ──
 // Plan FICTIF en mémoire, deux niveaux : au 0 une galerie est-ouest et une branche nord, un pilier, un remblais, un
 // POI danger, une entrée (sortie), un puits vers le −1 ; au −1 une galerie (jamais sur la mini-carte du 0). Montrée par
 // défaut en haut à droite sous la rangée du haut ; niveau actif seul, POI importants ; nord fixe (tourner ne refait
@@ -16505,7 +16505,7 @@ async function sectionMiniCarte(nav) {
     verifier(c.marche.majs >= 5 && c.marche.majs <= Math.ceil(c.marche.ms / 100) + 2 && c.marche.fonds <= 2,
       nom + "mises à jour bornées à 10 par seconde, fond refait seulement au bord de sa fenêtre", c.marche);
     // ── Zones : masse au sol selon son cran (obstacle seulement sous 0,5 m de vide), rampe en chevrons ; Comblé
-    // traversé par le tracé : couloir laissé ouvert (vue3d.js > _masseMiniCarte, _donneesMiniCarte) ──
+    // traversé par le tracé : couloir laissé ouvert (vue3dOutils.js > _masseMiniCarte, _donneesMiniCarte) ──
     const zm = await page.evaluate(async function () {
       const K = window.KtaVue3D, P = window.__fxP;
       const carre = function (x, z, c) { return [P(x - c, z - c), P(x + c, z - c), P(x + c, z + c), P(x - c, z + c)]; };
@@ -16570,7 +16570,7 @@ async function sectionMiniCarte(nav) {
   }
 }
 
-// ── 46. Niveau du dessous estompé en vue d'édition (vue3d.js > _estomperVoisin, reglerEstomper ; config.js >
+// ── 46. Niveau du dessous estompé en vue d'édition (vue3dNiveaux.js > _estomperVoisin, reglerEstomper ; config.js >
 // getVue3DEstomper ; KTA_V3D_SEUL=estomper) ──────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, rendu galerie : galerie nord-sud du 0 à l'ouest, galerie du −1 (4 m dessous) à l'est,
 // visible entre les galeries en vue d'édition. Par défaut : tous les maillages du −1 estompés, bouton pressé, pixels
@@ -16678,7 +16678,7 @@ async function sectionEstomper(nav) {
   }
 }
 
-// ── 46 bis. Autres niveaux en transparence à hauteur d'yeux (vue3d.js > _transparenceYeux, _masqueTransparence,
+// ── 46 bis. Autres niveaux en transparence à hauteur d'yeux (vue3dNiveaux.js > _transparenceYeux, _masqueTransparence,
 // _matVoile ; KTA_V3D_SEUL=transparence) ──────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, rendu galerie, trois niveaux séparés (4 m) : galerie nord-sud du 0, galeries est-ouest du +1
 // et du −1 qui la croisent à z = −8 et z = 8. Vue à 3 m d'un croisement (z = −5). Réglage activé : masques posés par
@@ -16830,7 +16830,7 @@ async function sectionTransparence(nav) {
   }
 }
 
-// ── 47. Passages et galeries inclinées des niveaux voisins (vue3d.js > _volumesVoisin, _construireVolumeVoisin,
+// ── 47. Passages et galeries inclinées des niveaux voisins (vue3dNiveaux.js > _volumesVoisin, _construireVolumeVoisin,
 // Lot.couper ; KTA_V3D_SEUL=voisinspassages) ──────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire : galeries est-ouest au +1, 0 et −1 (sols −20, −25, −30 ; 2,5 m), au 0 une galerie inclinée
 // 0 ↔ −1 et un puits nu (jps) 0 ↔ −1, un escalier (jes) +1 ↔ 0. Vue au +1 :
@@ -16909,7 +16909,7 @@ async function sectionVoisinsPassages(nav) {
   }
 }
 
-// ── 48. Niveau du dessus en fantôme en vue d'édition (vue3d.js > _voisinEstompe, _voisinCache, _matEstompe ;
+// ── 48. Niveau du dessus en fantôme en vue d'édition (vue3dNiveaux.js > _voisinEstompe, _voisinCache, _matEstompe ;
 // KTA_V3D_SEUL=fantome) ──────────────────────────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, rendu galerie : galerie nord-sud du 0 sous la place, galerie est-ouest du +1 (5 m
 // au-dessus) qui passe au-dessus du point visé. Par défaut (🌫️ activé), en vue d'édition : +1 montré en fantôme
@@ -16982,7 +16982,7 @@ async function sectionFantome(nav) {
     const off = await etatP1();
     const lumOff = await luminanceCapture(page, 0.6, 0.35, 0.95, 0.6);
     await capture(page, "fantome-coupe");
-    // Opacité 0,35 (vue3d.js > ESTOMPE.fantome) : le fantôme se lit nettement (à 0,16, luminance mesurée ≈ 11).
+    // Opacité 0,35 (vue3dNiveaux.js > ESTOMPE.fantome) : le fantôme se lit nettement (à 0,16, luminance mesurée ≈ 11).
     verifier(lumA >= 18, nom + "fantôme bien visible (opacité 0,35) : luminance " + lumA + " ≥ 18", lumA);
     verifier(c === null && off.maniere === null && off.montrees === 0 && lumA > lumOff + 2,
       nom + "🌫️ coupé : le +1 caché en vue d'édition (rendu du lot C) ; luminance du fantôme " + lumA + " → " + lumOff,
@@ -17007,7 +17007,7 @@ async function sectionFantome(nav) {
   }
 }
 
-// ── 49. Sol du niveau actif voilé ou invisible en vue d'édition (vue3d.js > _maniereSol, _majSolActif,
+// ── 49. Sol du niveau actif voilé ou invisible en vue d'édition (vue3dNiveaux.js > _maniereSol, _majSolActif,
 // _placerVoisins ; KTA_V3D_SEUL=solvoile) ─────────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, rendu structures : au 0, de l'eau à l'ouest (x < −20 m) ; au −1 (4 m dessous), un remblais à
 // l'est (x > 20 m) ; entre les deux, rien sur aucun niveau. Vue d'édition, 🌫️ activé :
@@ -17137,7 +17137,7 @@ async function sectionSolVoile(nav) {
   }
 }
 
-// ── 57. Sol et structures d'un plan sans galeries, niveau masqué au ≡ (vue3d.js > _niveauxMontres, _maniereSol ;
+// ── 57. Sol et structures d'un plan sans galeries, niveau masqué au ≡ (vue3dNiveaux.js > _niveauxMontres, _maniereSol ;
 // KTA_V3D_SEUL=solfiltre) ───────────────────────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, sans galerie sous les structures (un tracé par niveau, à 200 m) : piliers de 2e masse au 0
 // (calque), de 1re masse au +1 (calque), un mur du calque au 0 et sa copie de session SANS `level`. Vue d'édition au +1,
@@ -17286,7 +17286,7 @@ async function sectionSolFiltreNiveau(nav) {
   }
 }
 
-// ── 41. 🛡️ Limiter la portée (vue3d.js > limiterPortee, _limitee, _diagPlan ; config.js > getVue3DLimiterPortee) ───────
+// ── 41. 🛡️ Limiter la portée (vue3dDeplacement.js > limiterPortee, _limitee, _diagPlan ; config.js > getVue3DLimiterPortee) ───────
 // Pointeur fin (1200 × 800), relevé fictif vidé, 1 000 piliers fictifs en grille sur 320 × 320 m autour du centre (ils
 // débordent l'image : l'emprise du plan les compte). Case cochée par défaut (portée ≤ 100 m, recul ≤ 150 m, rayon
 // construit ≤ 100 m) ; décocher pose la question (Garder = rien ne change) ; décochée : cran « Tout le plan » au bout
@@ -17326,7 +17326,7 @@ async function sectionLimiterPortee(nav) {
       if (window.getTrackingActif()) window.stopTracking();
       window.getPlanEditionVue3D = function () { return null; };
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     return { ctx: ctx, page: page };
   };
   const erreurs = [];
@@ -17726,7 +17726,7 @@ async function mesuresToutPlan(page, cdp, nom, depart, rendus) {
   }
 }
 
-// ── 42. Panneaux de POI dézoomés (vue3d.js > _majPanneaux, _iconeReduite, _desencombrer, PANNEAU_REDUIT) ──────────────
+// ── 42. Panneaux de POI dézoomés (vue3dObjets.js > _majPanneaux, _iconeReduite, _desencombrer, PANNEAU_REDUIT) ──────────────
 // Pointeur fin (1200 × 800), relevé fictif vidé, 1 000 POI fictifs sur 320 × 320 m (1 sur 25 danger, 1 sur 50 favori),
 // un POI au point visé, deux membres fictifs collés (extension). Case 🛡️ décochée, « Tout le plan », vue d'édition au
 // recul le plus grand : chaque panneau de POI montré n'est que son icône (28 px à l'écran), aucune icône montrée ne
@@ -17766,7 +17766,7 @@ async function sectionPanneauxDezoom(nav) {
       if (window.getTrackingActif()) window.stopTracking();
       window.getPlanEditionVue3D = function () { return null; };
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const prep = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -17993,7 +17993,7 @@ async function sectionPanneauxDezoom(nav) {
   }
 }
 
-// ── 38. Gestes à deux doigts de la vue d'édition (vue3d.js > _brancher, appuiScene / adopter) ─────────────────────────
+// ── 38. Gestes à deux doigts de la vue d'édition (vue3dOutils.js > _brancher, appuiScene / adopter) ─────────────────────────
 // Téléphone 393 × 852 tactile, relevé fictif tel quel, joystick montré. Doigts réels (CDP Input.dispatchTouchEvent) sous
 // Chromium, PointerEvent `touch` synthétiques sous WebKit (posés sur l'élément sous le doigt, suivis sur le canevas
 // comme un pointeur capturé). Relevé après chaque mouvement : recul, cap, inclinaison, place. Dézoom au pincement dont
@@ -18030,7 +18030,7 @@ async function sectionGestesDoigt(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const zones = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -18305,7 +18305,7 @@ async function sectionReglagesLegers(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const a = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -18443,7 +18443,7 @@ async function sectionReglagesLegers(nav) {
   }
 }
 
-// ── Case « Boutons de zoom » de l'accueil (config.js > ktaBoutonsZoom, vue3d.js > _majBoutonsIncl) ───────────────────
+// ── Case « Boutons de zoom » de l'accueil (config.js > ktaBoutonsZoom, vue3dDeplacement.js > _majBoutonsIncl) ───────────────────
 // PC 1200 × 800, relevé fictif, préférence décochée (défaut) : en vue d'édition, + − ▲ ▼ cachés (zoomVisible et
 // inclinaisonVisible faux), ⌖ montré caméra détachée et qui la ramène, molette, = / - et PageUp zooment et inclinent
 // toujours ; case cochée vue ouverte (ktaBoutonsZoomPartout) : grille montrée aussitôt ; décochée : cachée aussitôt ;
@@ -18474,7 +18474,7 @@ async function sectionCaseBoutonsZoom(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const a = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -18733,7 +18733,7 @@ async function tuileTracker(page, sel, cle, sansClic) {
   return r;
 }
 
-// ── Survol de l'itinéraire (KTA_V3D_SEUL=survol ; vue3d.js > lancerSurvol, _majSurvol, _majBarreSurvol) : relevé
+// ── Survol de l'itinéraire (KTA_V3D_SEUL=survol ; vue3dOutils.js > lancerSurvol, _majSurvol, _majBarreSurvol) : relevé
 // FICTIF en mémoire, 2 niveaux — galerie du niveau 0 avec un croisement et un POI danger, virage, galerie inclinée
 // vers le −1, virage, puits (POI jonction) qui remonte au 0, arrivée. Icône Tracker dans la rangée du haut (plus de
 // clap), tuile « Survoler » de son menu grisée sans itinéraire, lançable avec
@@ -18775,7 +18775,7 @@ async function sectionSurvol(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // Réseau fictif (m depuis le centre de l'image) et aides de la section (window.__sv).
     await page.evaluate(releveSurvolFictif);
     const A = await page.evaluate(async function () {
@@ -19120,7 +19120,7 @@ async function sectionSurvol(nav) {
       nom + "🚨 : survol coupé avant l'ouverture de la Sortie d'urgence", ur);
 
     // 6 bis. Urgence ouverte par un autre chemin que le 🚨 de la vue (commande vocale, raccourci, alerte reçue…) :
-    // le survol lit l'ÉTAT (vue3d.js > _urgenceEnCours), s'arrête, et « Survoler » est refusé tant qu'il dure.
+    // le survol lit l'ÉTAT (vue3dOutils.js > _urgenceEnCours), s'arrête, et « Survoler » est refusé tant qu'il dure.
     const uc = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, r = {};
       const essai = async function (cle, ouvrir, fermer) {
@@ -19393,7 +19393,7 @@ async function sectionSurvol(nav) {
   }
 }
 
-// ── Survol vu d'en haut, en vue d'édition (KTA_V3D_SEUL=survolEdition ; vue3d.js > lancerSurvol, _majSurvolHaut,
+// ── Survol vu d'en haut, en vue d'édition (KTA_V3D_SEUL=survolEdition ; vue3dOutils.js > lancerSurvol, _majSurvolHaut,
 // _poserSurvolHaut, _survolDoigtLeve ; interface.js > tuile « Survoler l'itinéraire ») : même réseau FICTIF que
 // § survol. Ni clap ni Tracker dans la rangée du haut en Édition ; lancé au vrai clic sur la tuile du menu Tracker de la colonne, sans fermer
 // la vue (à hauteur d'yeux aussi : le survol 3D) ; flèche qui avance sur le trajet, caméra qui la suit (écart au
@@ -19449,7 +19449,7 @@ async function sectionSurvolEdition(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(releveSurvolFictif);
     const A = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, P = S.P, sc = S.sc, ox = S.ox;
@@ -19917,7 +19917,7 @@ async function sectionSurvolEdition(nav) {
   }
 }
 
-// ── « Ma position » du menu Tracker ouvert sur la vue (KTA_V3D_SEUL=maposition ; vue3d.js > allerSurTracker,
+// ── « Ma position » du menu Tracker ouvert sur la vue (KTA_V3D_SEUL=maposition ; vue3dInterface.js > allerSurTracker,
 // interface.js, tuile maPosition) : relevé FICTIF de § survol (2 niveaux). Place déplacée à la main, tracker recalé
 // ailleurs sur l'autre niveau : la tuile (vrai clic) ne ferme pas la vue ; à hauteur d'yeux, la place vient au
 // tracker, à son niveau, regard dans le cap du téléphone, mode libre gardé ; en vue d'édition, la vue détachée
@@ -19951,7 +19951,7 @@ async function sectionMaPosition(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(releveSurvolFictif);
     // 1. Hauteur d'yeux : place menée à la main sur le niveau 0, tracker recalé au niveau −1, cap du téléphone 200°.
     const A = await page.evaluate(async function () {
@@ -20067,7 +20067,7 @@ async function sectionMaPosition(nav) {
   }
 }
 
-// ── Feuille de route depuis la consigne du guidage (KTA_V3D_SEUL=feuille ; vue3d.js > _majBandeau,
+// ── Feuille de route depuis la consigne du guidage (KTA_V3D_SEUL=feuille ; vue3dOutils.js > _majBandeau,
 // _ouvrirFeuille ; itiGuidage.js > ouvrirFeuilleDeRoute) : réseau fictif du survol, itinéraire calculé. Au vrai clic
 // sur la consigne du bandeau : la feuille de route s'ouvre DEVANT la vue (elle reçoit le toucher au centre de
 // l'écran), la vue reste ouverte et la place ne bouge pas ; ses lignes ne mènent pas à la carte (cachée sous la vue) ;
@@ -20124,7 +20124,7 @@ async function sectionFeuilleRoute(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(releveSurvolFictif);
     await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, d = S.P(-150, 0);
@@ -20258,7 +20258,7 @@ async function sectionCapture(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const a = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -20461,7 +20461,7 @@ async function sectionCapture(nav) {
 
     if (SEUL === "dessin") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionDessin(page);
       if (CAPTURES) await capturesDessin(page);
@@ -20481,18 +20481,18 @@ async function sectionCapture(nav) {
       ouvert = true;
     } else if (SEUL === "saut" || SEUL === "solniveaux") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       if (SEUL === "saut") await sectionSautCarnet(page); else await sectionPlanSolNiveaux(page);
     } else if (SEUL === "iti") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionEcartItineraire(page);
       await sectionEncartReste(page);
     } else if (SEUL === "lampes") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       if (TEL) {
         try {
@@ -20504,7 +20504,7 @@ async function sectionCapture(nav) {
       await sectionLampesMembres(page);
     } else if (SEUL === "pleinjour") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       if (TEL) {
         try {
@@ -20516,104 +20516,104 @@ async function sectionCapture(nav) {
       await sectionPleinJour(page);
     } else if (SEUL === "cone") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionConePassage(page);
     } else if (SEUL === "pente") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionPente(page);
       await sectionPenteLargeur(page);
       if (CAPTURES) await capturesPente(page);
     } else if (SEUL === "comble") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionComble(page);
       if (CAPTURES) await capturesComble(page);
     } else if (SEUL === "massesol") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMasseSol(page);
       if (CAPTURES) await capturesMasseSol(page);
     } else if (SEUL === "tuilecolonne") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await sectionTuileColonne(page);
       await sectionNiveauEdition(page);
     } else if (SEUL === "nonexploitee") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMasseNonExploitee(page);
       if (CAPTURES) await capturesMasseNonExploitee(page);
     } else if (SEUL === "murplafond") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMurPlafond(page);
     } else if (SEUL === "monteecamera") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMonteeCamera(page);
     } else if (SEUL === "fronttrace") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionFrontTrace(page);
     } else if (SEUL === "cacheniveaux") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionCacheNiveaux(page);
     } else if (SEUL === "repos") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionBoucleRepos(page);
     } else if (SEUL === "chatieremasse") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionChatiereMasse(page);
       if (CAPTURES) await capturesChatiereMasse(page);
     } else if (SEUL === "pentelargeur") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionPenteLargeur(page);
     } else if (SEUL === "formes") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionFormesPoi(page);
       await sectionFormesStructures(page);
     } else if (SEUL === "modeles") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionModeles(page);
     } else if (SEUL === "plaques") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionPlaques(page);
     } else if (SEUL === "type") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionTypeModifie(page);
     } else if (SEUL === "camera") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionCamera(page);
     } else if (PERF) {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       if (TEL) {
         try {
           const cdp = await contexte.newCDPSession(page);
@@ -23469,7 +23469,7 @@ async function sectionCapture(nav) {
         // 🩸 Instants lus en temps DU GESTE (etat().geste.t : somme des dt d'image, plafonnés à 0,1 s), pas en temps
         // réel : sous charge, les images s'espacent et le geste dure plus que GESTE.ms à l'horloge — les fourchettes en
         // millisecondes réelles (bascule 350-750, fin 800-1 300) tombaient au hasard de la charge (WebKit). Bascule à
-        // M = 500 ms de geste (vue3d.js > _majGeste), relevée à l'image suivante au plus tard ; fin à T = 1 000 ms.
+        // M = 500 ms de geste (vue3dDeplacement.js > _majGeste), relevée à l'image suivante au plus tard ; fin à T = 1 000 ms.
         // 🩸 etat().geste.t est arrondi : une dernière image à 999,5 ms et plus se lit « 1000 », geste encore en cours.
         const premierApres = apres.filter(function (q) { return q.gt !== null; })[0] || apres[0] || {};
         const bascule = premierApres.gt !== undefined ? premierApres.gt : null;
@@ -23742,7 +23742,7 @@ async function sectionCapture(nav) {
       // raccord validé reste au point exact ; panneau au-dessus du volume, 🪜 montré au volume. Près du carrefour, le
       // POI va à la galerie dont l'emprise est la plus proche (la branche) ; un raccord validé sur son niveau tranche.
       // Rendu structures : le point tel quel. Les POI enregistrés ne bougent pas. Un puits ouvert du 0 vu du +1
-      // (volume `traverse`, à sa place du 0 : vue3d.js > _puitsTraversants) n'est pas un volume du niveau : hors compte.
+      // (volume `traverse`, à sa place du 0 : vue3dNiveaux.js > _puitsTraversants) n'est pas un volume du niveau : hors compte.
       if (G.multi) {
         const DC = await page.evaluate(async function (a) {
           const K = window.KtaVue3D, sc = a.sc, P = function (x, z) { return { x: (a.ox + x) * sc, y: (a.oz + z) * sc }; };
@@ -26653,7 +26653,7 @@ async function sectionCapture(nav) {
         !RG.repere, "portée bornée à 15 / 100 m, tuiles suivies dans les deux sens, aucun repère sur ⚙️",
         { p100: RG.p100, p15: RG.p15 });
       verifier(RG.rouverte.distance === 42 && RG.rouverte.curseur === 42, "portée relue à la réouverture", RG.rouverte);
-      // Lampe : chiffres de vue3d.js > _courbeLampe et _coneLampe (100 % = la lampe d'origine, 200 % = l'ancienne
+      // Lampe : chiffres de vue3dDeplacement.js > _courbeLampe et _coneLampe (100 % = la lampe d'origine, 200 % = l'ancienne
       // Forte).
       const prL = function (v, att, tol) { return typeof v === "number" && Math.abs(v - att) <= (tol || 0.011); };
       const act = function (o, i, f, j) {

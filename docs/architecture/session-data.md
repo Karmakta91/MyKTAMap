@@ -637,7 +637,7 @@ durable ne garde que les objets (points, tracés, zones, structures).
 - **Pile unique** : retirer des entrées au milieu est sûr, chaque entrée ne restaure que sa catégorie. Zone dessinée
   puis mesure : ⏪ défait les gestes de mesure, puis la zone ; outil fermé, ⏪ défait directement la zone.
 - Aucune entrée n'est sauvée avec la session (l'historique est en RAM) ; les points de mesure, eux, le sont comme avant.
-- Vue 3D : bandeau et aperçu relus à chaque image sur signature (`vue3d.js > _majBandeauMesure`, `_apercuSig` qui
+- Vue 3D : bandeau et aperçu relus à chaque image sur signature (`vue3dInterface.js > _majBandeauMesure`, `_apercuSig` qui
   compte tous les sommets des mesures).
 
 Preuve : `scripts/smoke/checkup-mesure-annulable.js` (Chromium et WebKit).
@@ -918,7 +918,7 @@ Helper global `window.attacherNotePopup(layer, getDescr, setDescr, titreType, op
   avant `popupopen`, qui branche les écouteurs) ; un rendu de famille (changement de niveau, filtres) n'en construit
   aucune — les construire à l'avance coûtait ~1 s par changement de niveau sur un relevé réel lourd (HTML + liste
   des niveaux de chaque structure). ⚠️ `getContent()` rend donc une fonction : lire le HTML par
-  `window.ktaHtmlFiche(layer)`. L'hôte de la fiche en vue 3D (`opts.horsCarte`, `vue3d.js > _ouvrirFicheObjet`)
+  `window.ktaHtmlFiche(layer)`. L'hôte de la fiche en vue 3D (`opts.horsCarte`, `vue3dInterface.js > _ouvrirFicheObjet`)
   reçoit toujours le HTML. Garde-fou : `checkup-niveau-objet.js` (aucune fiche construite par un changement de
   niveau).
 

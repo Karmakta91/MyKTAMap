@@ -233,7 +233,9 @@ function charger(win, fichiers) {
     horloge += 1000;
     t("3D : −1 décoché (même contour, même `level`) → la signature le voit, la zone ne bouche plus au −1",
       !G.dansZone(100, 100, -1, "structures") && G.dansZone(100, 100, 0, "structures"));
-    const v3d = lire("js/vue3d.js");
+    // Vue 3D : tous ses fichiers (js/vue3d*.js, chargés ensemble : interface.js > VUE3D_FICHIERS).
+    const v3d = fs.readdirSync(path.join(ROOT, "js")).filter((n) => /^vue3d[A-Za-z0-9]*\.js$/.test(n))
+      .map((n) => lire("js/" + n)).join("\n");
     t("3D (scène) : les zones dessinées du niveau passent par _zoneSurNiveau (ktaNiveauxObjet)",
       /zones: (?:_filtrer\(|sz\.zones\.filter\()[\s\S]{0,200}_zoneSurNiveau\(z, niveau\)/.test(v3d) &&
       /function _zoneSurNiveau\(z, niveau\) \{[\s\S]{0,200}ktaNiveauxObjet\(z\)/.test(v3d));

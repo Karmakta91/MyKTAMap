@@ -1459,7 +1459,7 @@ demi-tours en 350 m sous 4 m de bruit).
   2D (jamais de recalcul automatique) ; `etat().actions` porte les boutons du bandeau, que la 3D affiche et joue par
   `ItiGuidage.agir(id[, { apres }])` (`apres(p)` : position choisie au picker de « Je suis ici », la vue s'y rouvre).
   **En libre**, la place 3D n'est pas le tracker : un écart tenu recalcule l'itinéraire depuis elle
-  (`vue3d.js > _recalerLibre`, § Vue 3D › Guidage), par la prise `itineraireReplanifierDepuis(x, y, niveau,
+  (`vue3dOutils.js > _recalerLibre`, § Vue 3D › Guidage), par la prise `itineraireReplanifierDepuis(x, y, niveau,
   { discret, valide })` : même replanification que « Recalculer d'ici » (destination, étapes non validées dans l'ordre,
   urgence, évacuation, suite inter-plans gardées), sans indicateur ni toast, résultat `{ ok, raison }` ; jamais de
   clôture ni de parcours d'équipe ; résultat jeté si l'itinéraire actif a changé pendant le calcul ou si `valide()`
@@ -1571,7 +1571,7 @@ Ne dessine rien, ne lit aucun rendu. Abscisses en px plan, `sc` = px par mètre.
   disponible() / actif()`.
 - Preuve : `scripts/smoke/checkup-survol-2d.js` (réseau fictif à 2 niveaux, PC puis téléphone).
 
-## 🧊 Vue 3D — `js/vue3d.js`
+## 🧊 Vue 3D — `js/vue3d*.js`
 
 Le plan en relief autour de la position du tracker. Décisions, mesures et risques : `docs/ETUDE_VUE_3D.md` ; place
 dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.md` § Vue 3D.
@@ -1588,15 +1588,52 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   de la barre d'état (`ktaMajBoutonVue3D`). `KtaVue3D.ouvrir` refait le même refus (appel direct).
 - Toucher le bouton : `ComputeLoader.wrap` montre l'indicateur (une image peinte avant le travail synchrone),
   `vue3d.chargementPremier` tant que three.js n'est pas importé (`KtaVue3D.charge()`), `vue3d.chargement` ensuite ;
-  `_chargerVue3D` pose `<script src="js/vue3d.js">` une fois, puis `KtaVue3D.ouvrir({ retourFocus })`.
-  `vue3d.js` charge `css/vue3d.css` et importe `lib/three/three.module.js` (module ES, `import()` dynamique, URL
+  `_chargerVue3D` pose une fois les scripts de `VUE3D_FICHIERS` (§ Fichiers de la vue 3D ci-dessous), puis
+  `KtaVue3D.ouvrir({ retourFocus })`. La vue charge `css/vue3d.css` et importe `lib/three/three.module.js` (module ES, `import()` dynamique, URL
   absolue : pas d'import map, la CSP refuse tout script en ligne). Échec du chargement → `vue3d.chargementImpossible` ;
   WebGL absent → `vue3d.indisponible`. Rien de cela n'est demandé au démarrage (`smoke.js` refuse toute requête vers
   ces fichiers).
-- **Hors ligne** : les quatre fichiers sont dans `sw.js > ASSETS_TO_CACHE` (installés par le service worker, pas
-  par la page).
+- **Hors ligne** : ses fichiers (`js/vue3d*.js`, `css/vue3d.css`, `lib/three/`, police des plaques) sont dans
+  `sw.js > ASSETS_TO_CACHE` (installés par le service worker, pas par la page).
 
-- **Rendu léger** (`vue3d.js > ouvrir`, `_densiteCible`, `_mesurerImage`, `_redimensionner`) : le moteur demande
+### Fichiers de la vue 3D
+
+Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+(téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
+(`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
+(`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
+
+| Fichier | Contenu | Lignes | Ko |
+|---|---|---|---|
+| `vue3d.js` | En-tête de la vue (API publique, contrats), constantes, état, données du plan et filtres, masse au sol, index et géométrie des tuiles, scène, boucle ; crée l'espace partagé | 2 632 | 159 |
+| `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 417 | 252 |
+| `vue3dTextures.js` | Textures peintes 🧱 et leurs matériaux | 1 210 | 70 |
+| `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 349 | 126 |
+| `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 505 | 79 |
+| `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
+| `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
+| `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 258 | 77 |
+
+- ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
+  fichier dépose en fin ce que les autres lisent (`Object.assign(V, { … })`) et tire en tête ce qu'il lit
+  (`const { … } = V`) ; un nom défini dans un fichier chargé **après** est déclaré `let` et lié à la fin
+  (`V.aLier`). `vue3dApi.js` fait la liaison, retire `KtaVue3DInterne` de window, puis pose `window.KtaVue3D` : l'API
+  publique n'existe que si tous les fichiers se sont exécutés, et l'espace interne n'est pas une API.
+- 🩸 **Variables d'état réassignées** (`_e`, `THREE`, `_gesteAnime`, `_derniereMontre`…) : une copie par fichier qui
+  les lit, tenue à jour par `V.poserEtat(nom, valeur)` — seule écriture permise ; `nom = valeur` ne changerait que la
+  copie du fichier (`check-vue3d-fichiers.js` le refuse).
+- Ajouter une fonction lue par un autre fichier : son nom dans l'`Object.assign` du fichier qui la déclare, et dans le
+  `const { … } = V` (ou le `let` lié par `V.aLier`, s'il est chargé avant) de celui qui la lit. Le garde-fou signale
+  un nom privé (`_…`) ou une constante d'un autre fichier lus sans être tirés : sans lui, la ReferenceError ne
+  tombe qu'à l'exécution, sur le chemin qui l'appelle.
+- **Mesure** (`scripts/smoke/mesure-ouverture-3d.js` : première ouverture, téléphone émulé, Chromium, processeur ×4,
+  relevé fictif, médiane de 5 ; deux séries avant / après le découpage, même machine) : scripts prêts en 32-37 ms
+  d'un seul fichier, 48-53 ms en huit (exécution 2,5 → 10,5 ms, analyse en tâche de fond 16 → 22-24 ms) ; vue
+  ouverte (~650-690 ms) et première image (~860-930 ms) inchangées, faites surtout de l'import de three.js et de la
+  scène. Charger à la demande les parties optionnelles (textures, mini-carte, capture, dessin, survol) ne pourrait
+  gagner qu'une part de ces ~50 ms.
+
+- **Rendu léger** (`vue3dApi.js > ouvrir`, `_densiteCible`, `_mesurerImage`, `_redimensionner`) : le moteur demande
   `powerPreference: "default"` (la carte dédiée d'un portable n'est pas réveillée). Densité de rendu = densité de
   l'écran **relue à chaque image** (fenêtre passée sur un autre écran), plafonnée à 2 (`densiteMax`), puis cran
   adaptatif : médiane du temps entre deux images dessinées d'affilée au-dessus de 25 ms sur 30 images **et** de
@@ -1617,9 +1654,9 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   rester libres (pas plus de rayons bloqués qu'au départ, pour ne pas rester collé si l'on s'ouvre contre un mur).
   Glissement le long d'un mur. **Commandes** (décision produit) : au téléphone, **joystick** (ci-dessous) ; au PC
   (`pointer: fine`) ou avec l'option « Pavé classique » de cet appareil (`config.js > getVue3DPave`,
-  `myktamap_v3d_pave_v1`), pavé ▲ ▼ ◀ ▶ ↶ ↷ (`vue3d.js > _commandesVoulues`, `ouvrir({ commandes })` pour forcer) ;
+  `myktamap_v3d_pave_v1`), pavé ▲ ▼ ◀ ▶ ↶ ↷ (`vue3dInterface.js > _commandesVoulues`, `ouvrir({ commandes })` pour forcer) ;
   clavier partout.
-- **Joystick** (`vue3d.js > _brancherStick`, `JOYSTICK`) : zone de la moitié gauche, sous la rangée du haut et le
+- **Joystick** (`vue3dOutils.js > _brancherStick`, `JOYSTICK`) : zone de la moitié gauche, sous la rangée du haut et le
   bandeau (`--kta-v3d-sous-haut`), au-dessus de la boussole ; posée juste après la scène, donc sous 🪜, la fiche et
   les boutons. Un doigt posé y fait venir l'anneau (96 px) ; le bouton (44 px) suit le doigt jusqu'à 40 px. Zone
   morte 12 px, puis vitesse proportionnelle 0 → 2,8 m/s ; un seul pas par image dans la direction du bouton (haut =
@@ -1636,7 +1673,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 - **Zones obstacles de la 3D** (décision produit, révision du 14/11/2026, `docs/ETUDE_REMBLAIS.md`) : un Comblé
   (`remblais`), un effondrement ou une zone inaccessible du niveau arrête le pas dans les trois rendus, en tube comme
   en chambre (`galerieEmprise.js > ZONES_BOUCHENT`, lu par `KtaGalerie.zonesBloquent` et `dansZone` ;
-  `vue3d.js > _juger` l'ajoute à la règle du rendu). ⚠️ contrat : Comblé et effondrement (`CREUSABLES`) ne bouchent
+  `vue3dDeplacement.js > _juger` l'ajoute à la règle du rendu). ⚠️ contrat : Comblé et effondrement (`CREUSABLES`) ne bouchent
   PAS le long d'un tracé qui les traverse : dans le **couloir** (emprise des tubes du modèle galerie du niveau, niches
   exclues, `KtaGalerie.dansCouloir`), la galerie reste praticable, creusée dans le volume ; le modèle galerie ne
   retire plus de son emprise que les zones dures (`enRemblais` = inaccessible). L'inaccessible bouche toujours, même
@@ -1802,7 +1839,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 - **Rendus mixte / structures / galerie** (décision produit, QCM du 02/11/2026 : interrupteur à trois états) : bouton
   🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie, mode en cours écrit en clair, un toucher passe au suivant
   (`basculerRendu([vers])`), retenu par plan (`config.js > getPlanRenduVue3D / setPlanRenduVue3D`, pref `vue3dRendu`) ;
-  rendu affiché lu par `config.js > getRenduVue3D` (`vue3d.js > _renduVoulu`, relu à chaque `_reindexer`) : choix
+  rendu affiché lu par `config.js > getRenduVue3D` (`vue3dDeplacement.js > _renduVoulu`, relu à chaque `_reindexer`) : choix
   retenu, puis rendu par défaut du plan-config (`plan.vue3dRendu`, Générateur), puis **mixte** quel que soit le niveau.
   Basculer refait la scène. Garde-fou : `scripts/smoke/checkup-rendu-3d-defaut.js`.
 - **Rendu mixte** (`KtaGalerie.modele(niveau, true)`, gardé à part du modèle galerie) : structures dressées partout
@@ -1864,7 +1901,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   écriture finit par l'un d'eux, la légende repeint par eux aussi) et par `CalqueSession._invaliderLectures`. Jamais
   pour un redessin d'affichage seul : carte déplacée ou zoomée sous la décimation PerfUltra et réglage PerfUltra
   appellent `renderRoads({ affichage: true })` (`road.js > _renderRoadsThrottled(true)`), qui ne signale rien. C'est
-  un **indice**, pas une preuve : un rendu part aussi sans rien changer (option de la carte, filtres). La vue (`vue3d.js > _majDonnees`) attend la fin de la rafale (120 ms sans signal, 600 ms au plus après le
+  un **indice**, pas une preuve : un rendu part aussi sans rien changer (option de la carte, filtres). La vue (`vue3dNiveaux.js > _majDonnees`) attend la fin de la rafale (120 ms sans signal, 600 ms au plus après le
   premier : une annulation répétée ou un import = une reconstruction), jamais pendant un geste de passage (rattrapée
   à sa fin), puis relit son **empreinte** — sauf si la **version des données** (`utils.js > ktaVersionDonneesPlan`,
   nombre de signaux hors `affichage`) n'a pas bougé depuis la dernière lecture : rafale d'affichage seul (niveau,
@@ -1900,7 +1937,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   traverse une autre**, même pour deux tracés presque parallèles qui se chevauchent (ils se fondent). 🩸 Le graphe de
   `roadGraph.js` n'est pas réutilisé : c'est un graphe d'itinéraire (croisements en arêtes virtuelles, tronçons non
   coupés, tronçon retiré s'il croise un mur en ligne, types perso exclus).
-- **Jamais coincé** (`vue3d.js > _degager`, `_sortie`) : à l'ouverture en mode libre et à l'arrivée d'un passage 🪜, une
+- **Jamais coincé** (`vue3dDeplacement.js > _degager`, `_sortie`) : à l'ouverture en mode libre et à l'arrivée d'un passage 🪜, une
   place hors de l'emprise (galerie) ou d'où aucun pas de 0,3 m n'est possible (structures, mixte : dans un pilier)
   est ramenée au point libre le plus proche : l'axe du tracé le plus proche
   (`KtaGalerie` du rendu, `plusProche`) à moins de `smartNavRadiusM` (6 m, le rayon du verrou sur tracé ; pas
@@ -2085,7 +2122,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   le sol : coupés à la bouche, jamais suspendus au-dessus du vide (au fond d'un creux de masse au sol : `rubansFond`) ; l'itinéraire (marqueurs à mât) n'est pas coupé.
   `checkup-vue-3d.js` § 14 bis (test géométrique, 3 rendus, 2 niveaux) ; POI décalés de 1 à 5 m, carrefour, raccords,
   panneau et 🪜 au volume : § 14 ter.
-- **Accès de surface sans passage** (`vue3d.js > _volumeAcces`, `_acces` ; formes et dimensions :
+- **Accès de surface sans passage** (`vue3dObjets.js > _volumeAcces`, `_acces` ; formes et dimensions :
   `galerieEmprise.js > ACCES`, `ACCES_DIM` ; décision produit) : un volume à la place d'un passage (`placePassage`,
   demi-emprise propre à l'accès, `_demiAcces`), panneau au-dessus, construit à portée, **sans moyen** (ni 🪜, ni cadre
   doré, ni itinéraire, ni coût vertical : `KtaPoiJonction.moyen` nul) et **sans emprise** (aucune pièce :
@@ -2148,7 +2185,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   Ignoré pour les passages entre niveaux (`KtaPoiJonction.porteNiveaux` : jes, jpe, jps, peo, eso, pa) : leurs raccords
   validés. La signature des emprises (`_signature`) le compte. Limite : le POI reste rangé dans la tuile de son icône
   (portée de construction comptée de là).
-- **Formes des POI sans passage** (`galerieEmprise.js > ACCES`, `PAROI`, `_surParoi` ; `vue3d.js > _chatiere`,
+- **Formes des POI sans passage** (`galerieEmprise.js > ACCES`, `PAROI`, `_surParoi` ; `vue3dObjets.js > _chatiere`,
   `_plaque`, `_epure`, `_portail`, `_vehicule` ; décision produit) : même règle de place (`placePassage`), panneau
   au-dessus, construites à portée, sans moyen ni emprise. **Chatière** (`chatiere`) : roche brute des piliers (🧱,
   couleur du pilier sinon) en travers de la galerie sur `CHATIERE.long` = 1,8 m par défaut (une chatière courte),
@@ -2180,7 +2217,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   **épure** (`epure`), **portail** (`portail`) : à plat sur la paroi du tube **du côté du POI**, en face de lui le
   long de l'axe (`_surParoi` ; sur l'axe à 1 cm près : à gauche du sens du tracé) ; sans tube à cette place
   (rendu structures, chambre, aucun axe à `PROCHE_M`), ⚠️ contrat (décision produit) : **sur la face de structure la
-  plus proche** (`vue3d.js > _surStructure`), hors rendu galerie : face verticale d'un prisme que la 3D dessine
+  plus proche** (`vue3dNiveaux.js > _surStructure`), hors rendu galerie : face verticale d'un prisme que la 3D dessine
   (pilier, mur, mur en ligne, front, types perso : `_anneau`, `_pavesLigne`, filtres de la carte appliqués), à
   `FACE_STRUCTURE.portee` = 3 m au plus du POI, celle qui regarde le POI (POI dans la structure : sa face la plus
   proche), forme à plat dessus (`paroi` = 1, mêmes hauteurs et reculs), en face du POI, gardée sur la face quand elle
@@ -2304,7 +2341,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   `pointerdown`. Restent hors du geste : curseurs et champs, fiche, 🗑️ d'un ajustement, joystick qui marche déjà.
   Checkup : `checkup-vue-3d.js` § 38 (`KTA_V3D_SEUL=gestes`, doigts CDP au téléphone). Boutons + − ▲ ▼ en grille en
   bas à droite, montrés dans cette vue seulement (la tuile ⚙️ ouverte ne les recouvre pas) et seulement si la case
-  « Boutons de zoom » de l'accueil est cochée (`APP_CONFIG.zoomBoutons`, défaut OFF ; `vue3d.js > _majBoutonsIncl`,
+  « Boutons de zoom » de l'accueil est cochée (`APP_CONFIG.zoomBoutons`, défaut OFF ; `vue3dDeplacement.js > _majBoutonsIncl`,
   relue à chaque changement de vue et à `kta:zoomBoutonsChange`, émis par `config.js > ktaBoutonsZoomPartout`) ; ⌖ n'en
   dépend pas. Checkup : `checkup-vue-3d.js` § case des boutons de zoom. Recul et inclinaison
   retenus tant que la vue est ouverte (repartent du défaut à la réouverture). ⚠️ contrat : une greffe qui interdit la
@@ -2435,7 +2472,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   (replanification, validation d'étape, portail) joue comme pour tout recalage. Même règle pour « Ici » de « D'où
   pars-tu ? » (`interfaceItineraire.js > _demanderDepart`). Le « 📍 Je suis ici » d'une fiche ouverte depuis la 3D
   reste un geste de terrain (l'utilisateur dit où il est) : validation comptée. Une fermeture forcée (contexte perdu) ne pose pas la question.
-- **Sortie : la carte se place là où l'on était en 3D** (décision produit, `vue3d.js > _placerCarte`, avant la
+- **Sortie : la carte se place là où l'on était en 3D** (décision produit, `vue3dApi.js > _placerCarte`, avant la
   question, quelle que soit la réponse) : niveau de la 3D s'il diffère (`ktaSetActiveLevel`, source `vue3d`), puis
   `map.setView(convertCoord(x, y))` sans animation, zoom gardé (au moins 0). En suivi sans déplacement libre, la place
   est celle du tracker (la vue n'en garde qu'une version lissée). Plan orienté actif : `setView` ne touche pas à la
@@ -2446,7 +2483,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   compté) ; repris → scène remontée à neuf ; sinon fermeture avec le toast `vue3d.contextePerdu`.
   🩸 Jamais `dispose()` sur les objets d'avant la perte : leurs écouteurs appartiennent à l'ancien état de three.js
   et effaceraient sur le nouveau contexte des objets qui n'en sont pas (« object does not belong to this context »).
-- **Arc de soutènement** (`arc`, `vue3d.js > _arcSoutenement`, `_arcEntreParois`, `_arcPleinCintre`, `ARC` ; décision
+- **Arc de soutènement** (`arc`, `vue3dObjets.js > _arcSoutenement`, `_arcEntreParois`, `_arcPleinCintre`, `ARC` ; décision
   produit) : un arc plein cintre en pierre de taille par segment de la polyligne, dans les trois rendus (en galerie,
   seule structure dessinée : `_indexer` y garde les arcs, `_construireTuileGalerie` les pose) : deux piédroits (0,3 m
   en travers, au plus 20 % de la portée) et leur imposte, claveaux de 0,25 m (nombre impair, clé un peu plus profonde,
@@ -2896,7 +2933,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 ### Survol de l'itinéraire (QCM du 02/12/2026 ; vu d'en haut en vue d'édition : QCM du 03/12/2026)
 
 Préparer une sortie : la caméra parcourt l'itinéraire calculé, comme si on le marchait — ou, lancé en vue d'édition,
-une flèche le parcourt et la caméra d'édition la suit (« Vu d'en haut », plus bas). `vue3d.js > lancerSurvol`,
+une flèche le parcourt et la caméra d'édition la suit (« Vu d'en haut », plus bas). `vue3dOutils.js > lancerSurvol`,
 `_majSurvol`, `_poserSurvol`, `_vitesseSurvol`, `_majBarreSurvol` ; constantes `SURVOL` (regard, virage, fondu : ce
 qui est propre à la caméra). La règle qui ne dépend pas du rendu — trajet préparé, vitesses, ralenti aux étapes,
 niveau à l'abscisse, départ, état d'urgence — vit dans `js/itiSurvol.js`, partagée avec le survol de la carte
@@ -3021,13 +3058,13 @@ filtres, pente du sol, bandeau à refaire).
 
 - **Mêmes gestes, même prise** ⚠️ contrat : appui long (500 ms) sur un sommet d'un pilier, d'une zone, d'un tracé ou de
   la mesure, puis glisser = déplacer ; au milieu d'un côté = ajouter ; sans bouger = ＋, ✂️ (sommet intérieur d'un
-  tracé : `KtaAjusterSommets.plan.coupable` / `couper`, `vue3d.js > _ajusterCouper`) et 🗑️ au sommet (boutons de la
+  tracé : `KtaAjusterSommets.plan.coupable` / `couper`, `vue3dOutils.js > _ajusterCouper`) et 🗑️ au sommet (boutons de la
   carte, `KtaAjusterSommets.htmlMenu`, boîte `.kta-v3d-ajuster-menu` suivie à l'écran, retirée seule après 6 s, au
   toucher suivant, avalé sur la scène, ou par Échap ; 🩸 avalé mais pas son appui long : posé sur un sommet, il
   l'ajuste — une souris tenue immobile ouvre ce menu à coup sûr, et l'appui suivant sur la pastille agrandie partait
   en pan, checkup § 35 bis) ; sous le minimum, ＋ seul et le toast de la carte. Tout ce qui décide passe par `ajusterSommets.js > KtaAjusterSommets.plan`
   (familles, droits : lecture seule, calque non rapatrié, outil armé sauf 📐 pour la mesure ; aimantation ; une entrée
-  ⏪, un rendu au lâcher). La vue ne mène que le geste (`vue3d.js > _ajusterAppui`, `_ajusterBouge`, `_ajusterLacher`).
+  ⏪, un rendu au lâcher). La vue ne mène que le geste (`vue3dOutils.js > _ajusterAppui`, `_ajusterBouge`, `_ajusterLacher`).
 - **Ce qui se vise** : ce que la vue montre (`e.vus` : son niveau, ses filtres, pas de structure en rendu Galerie ; un
   objet de même `uid` qu'un objet montré compte aussi, 🩸 copies au contenu identique d'une annulation suivie d'un
   rétablissement : empreinte inchangée, scène non refaite, `e.vus` garde les anciens objets), la mesure toujours ; au sol sous le point d'**appui** (`_pointSol`), rayon de 24 px d'écran converti à la profondeur
@@ -3340,7 +3377,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   (posée par `_brancher`, retirée par `_demonter`), le résultat choisi va à `fn({ kind, item, layerId, label })` ;
   `true` = pris, la carte dessous ne bouge pas. Sans preneur (vue fermée), la recherche montre le résultat sur la
   carte comme avant. Un seul preneur.
-- **Le résultat choisi ne déplace pas la vue** (`vue3d.js > allerA` ; décision produit du 02/12/2026, cohérence
+- **Le résultat choisi ne déplace pas la vue** (`vue3dInterface.js > allerA` ; décision produit du 02/12/2026, cohérence
   avec le guidage : « Y aller » doit partir d'où l'on est, pas du point cherché) : place, niveau et mode gardés, la
   caméra **pivote** vers la cible (`_capVers` : cap seulement, même loin ou derrière un mur ; caméra rattachée en vue
   d'édition), puis la fiche s'ouvre : fiche du point (`_ouvrirFiche`, avec « Y aller », « 📍 Je suis ici »…) ou de

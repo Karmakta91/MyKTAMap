@@ -37,8 +37,11 @@ const i0 = SW.indexOf("const ASSETS_TO_CACHE = [");
 const liste = i0 >= 0 ? SW.slice(i0, SW.indexOf("];", i0)) : "";
 t("sw.js : aucun fichier d'add-on listé à la main dans ASSETS_TO_CACHE", !/["']\.\/addons\//.test(liste));
 
-// Codes que la vue 3D émet vraiment (vue3d.js > _lancerAddon("<code>")).
-const codesVue = new Set(Array.from(lire("js/vue3d.js").matchAll(/_lancerAddon\("([a-z0-9]+)"\)/g), (m) => m[1]));
+// Vue 3D : tous ses fichiers (js/vue3d*.js, chargés ensemble : interface.js > VUE3D_FICHIERS).
+const lireVue3D = () => fs.readdirSync("js").filter((n) => /^vue3d[A-Za-z0-9]*\.js$/.test(n))
+  .map((n) => lire("js/" + n)).join("\n");
+// Codes que la vue 3D émet vraiment (_lancerAddon("<code>") dans ses fichiers).
+const codesVue = new Set(Array.from(lireVue3D().matchAll(/_lancerAddon\("([a-z0-9]+)"\)/g), (m) => m[1]));
 
 let index = null;
 try { index = JSON.parse(lire("addons/index.json")); } catch (e) { t("addons/index.json lisible", false, e.message); }
@@ -80,7 +83,7 @@ for (const nom of noms) {
     m.titre[l].trim()), JSON.stringify(m.titre));
   // Un add-on secret n'est pas dans 🎮 : son code est son seul lancement, obligatoire. Un visible peut s'en passer.
   if (m.secret === true || m.code !== undefined) {
-    t(nom + " : code de la vue 3D émis par vue3d.js", typeof m.code === "string" && RX_CODE.test(m.code) &&
+    t(nom + " : code de la vue 3D émis par ses fichiers", typeof m.code === "string" && RX_CODE.test(m.code) &&
       codesVue.has(m.code), m.code + " (codes émis : " + Array.from(codesVue).join(", ") + ")");
   }
   if (m.code) {

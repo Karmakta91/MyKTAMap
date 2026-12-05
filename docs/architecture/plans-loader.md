@@ -1103,7 +1103,7 @@ les galeries → tracés » plus bas.
   filtres ≡ décochée, niveau masqué) `{ raison: "calques-masques" }`, sans rien dessiner ; `_lireBloc` lève alors
   une erreur `KtaDetectionRefus` et la pipette comme le calcul s'arrêtent sur un toast (`detect.refus.<raison>`),
   sans aperçu. 🩸 L'ancien repli sur l'image du niveau 0 recopiait ses piliers au niveau actif sans rien dire. Un
-  calque masqué parmi d'autres n'est simplement pas lu. `vue3d.js > _dessinerPlanSol` garde son aiguillage, avec
+  calque masqué parmi d'autres n'est simplement pas lu. `vue3dOutils.js > _dessinerPlanSol` garde son aiguillage, avec
   repli sur le plan de base (décision produit de la 3D). Checkup : `scripts/smoke/checkup-detection-niveau.js`.
 - **Remplir au clic** (pot de peinture, décisions de KARMA du 21/11 et du 23/11/2026) : un MODE du même bandeau
   (bouton « Remplir au clic » de l'étape des exemples), pas un outil à part. ⚠️ Le geste suit le **type choisi**

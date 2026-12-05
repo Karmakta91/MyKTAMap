@@ -341,6 +341,9 @@ node scripts/check-audit-html.js || exit $?
 # Photos : reimport ZIP sans effacer les photos du plan, limite de 5 par point.
 node scripts/check-photos.js || exit $?
 
+# Vue 3D en plusieurs fichiers : liste de chargement, precache et espace partage (js/vue3d*.js).
+node scripts/check-vue3d-fichiers.js || exit $?
+
 # Add-ons livres : index, manifestes, fichiers et precache concordent (addons/<nom>/addon.json).
 node scripts/check-addons.js || exit $?
 
