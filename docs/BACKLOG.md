@@ -52,6 +52,12 @@
   la 3D remis (copie au 1er changement), sans question = gardé. Décisions KARMA 05/12/2026.
   `qui: Claude · action: lot après le découpage · fini: un seul bandeau, croix en 3D, Non remet l itinéraire, checkups verts
   · depuis: 05/12/2026 · taille: M · id: guidage-bandeau-unique · après: vue3d-decoupage-fichier`
+- **Doc de la vue 3D dans son propre fichier** — la 3D occupe ~2 040 des 3 611 lignes de tracking.md (héritage de la
+  tuile 🧊 du Tracker) : la sortir dans docs/architecture/vue3d.md, tracking.md ne garde que le tracking (renvoi d une
+  ligne) ; renvois réécrits (CLAUDE.md, README, commentaires). Doc seule. Décision KARMA 05/12/2026, avant le merge.
+  `qui: Claude · action: lot doc après l intégration du guidage · fini: vue3d.md créé, tracking.md sans section 3D,
+  check-readme-modules et pre-commit verts, aucun renvoi tracking.md § Vue 3D restant · depuis: 05/12/2026
+  · taille: S · id: doc-vue3d-fichier · après: guidage-bandeau-unique`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
