@@ -127,7 +127,8 @@ tick n'en paie plus que ~0,2 ms. Il sérialise si l'un de ces signaux est vrai, 
   (vue du plan, `plans-loader.md` § Vue retrouvée) ;
 - **empreinte légère changée** (`_signatureLegere`, sans copie ni JSON de la session) : nombres de points / tracés /
   zones / structures / points de mesure, mode de mesure, longueur et dernier pas de la timeline du suivi, début du
-  suivi, nombres de traces, filtres. Attrape les ajouts sans geste (pas du podomètre, `devicemotion`).
+  suivi, nombres de traces, empreinte des repères relevés (`KtaReperes.signature`), filtres. Attrape les ajouts sans
+  geste (pas du podomètre, `devicemotion`).
 
 Les modules qui appellent `SessionPersist.save()` eux-mêmes (ajuster, calques, convertir, éditeur, historique,
 légende, extensions, mise à jour du plan, photos, POI précis, raccords, sélection, utils…) sérialisent toujours,
@@ -138,6 +139,14 @@ réessaie). `SessionPersist.marquerSale()` : signal neutre pour un futur chemin 
 `SessionPersist.etatTick()` (`sautes`, `complets`, `sale`, `geste`). Hors du slot de session, donc hors de ce tick :
 photos (IndexedDB des photos), favoris, carnet des sorties (leur propre stockage). Garde-fou :
 `checkup-session-sale.js` (repos sans sérialisation, chaque type modifié sans geste, filets, onglet tué).
+
+**Repères relevés** (`js/reperesReleves.js`, format : `data-formats.md` § Repères relevés) : clé `reperes`
+(`{ reperes, tombstones }`, `null` si vide) du payload. Remise à zéro par `onPlanLoaded` (`KtaReperes.surPlan`,
+qui lit aussi le fichier du plan), restaurée par `_applyRestore` (`KtaReperes.restaurer`), comptée par
+`_isEmptyState` (une session de repères seuls n'est pas supprimée, mais n'ouvre pas « Session restaurée »).
+⚠️ `clear()` n'y touche pas (décision produit : relevés de terrain) ; la liste est réécrite au tick suivant. Comprise
+dans les copies 📦 Backups et l'export du profil (slot entier) ; absente de l'export et de l'import de fichier de
+session : la liste a son propre export JSON.
 
 #### 9.1 Import d'un fichier de session (`interfaceImportExport.js > ouvrirImportSession`)
 

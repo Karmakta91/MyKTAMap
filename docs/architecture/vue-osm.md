@@ -338,6 +338,42 @@ assumée). ⚠️ La modale KMZ de sessionExporter n'édite que A/B : `_kmzLireC
 stockés** avant `appliquerCalageUtilisateur`, sinon chaque save KMZ écraserait l'affine. Limite documentée user : corrige une
 déformation GLOBALE, pas les erreurs locales morceau par morceau d'un assemblage.
 
+### 2.2 bis Repères relevés (`js/reperesReleves.js`)
+
+Vraies positions GPS de points du plan (un puits relevé en surface), une liste par plan, à part des données
+(format : `data-formats.md` § Repères relevés). **La carte et le calage ne changent pas** (décision produit) : la
+vérité reste la position déduite du calage historique ; un repère ne recale rien.
+
+- **Seul usage** : à l'ouverture de la fiche d'un POI repéré (`utils.js > buildPointPopupHtml` appelle
+  `KtaReperes.htmlFiche`, la fiche est construite à chaque ouverture), écart entre la position déduite (calage
+  effectif `OsmView.getGeorefEffectif` → `KmzExport.buildTransformCalib` / `planToGps`, au point précis du POI s'il
+  en a un) et son relevé le plus récent (`KmzExport.distanceM`). Au-delà de `précision + 10 m`
+  (`KtaReperes.seuilDepasse`, strictement), une ligne « Repère relevé à 23 m de la position du plan » ; en deçà,
+  sans relevé ou sans calage : rien. Rien n'est calculé ailleurs.
+- **Relever** : bouton « Relever ma position » de la fiche (`htmlBoutonFiche`), même hors modification, refusé en
+  lecture seule (`ktaEditionRefusee`). Fenêtre à deux onglets :
+  - GPS de l'appareil : `watchPosition` haute précision, précision affichée en direct ; enregistré seul quand le
+    GPS est **stable** (`KtaReperes.stable` : les 3 derniers relevés à ±10 m ou mieux, chacun à moins de 10 m de
+    leur moyenne → leur moyenne, précision = la pire) ; « Garder quand même » prend le relevé le plus précis reçu.
+    Refusé en mode incognito et sans géolocalisation (l'onglet de saisie s'ouvre alors) ; erreurs `osm.gps.err.*`.
+  - Saisie à la main : décimal ou DMS par `KtaRecalerSecteur.lireGps` (le parseur de Recaler une partie du plan),
+    précision facultative.
+  Le relevé va dans la liste de la session (`KtaReperes.ajouter`), jamais dans le POI ; la fiche se redessine.
+- **Fenêtre « Repères relevés »** : Réglages du plan › Géoréférencement, sous « Ouvrir le géoréférencement »
+  (bouton `cfg_reperes_open`, nombre entre parenthèses) : liste (POI, date, source, précision, retirer), Exporter
+  (JSON, liste fusionnée), Importer (fusion par uid), Vider (`ktaConfirm` chiffré ; une trace par repère, sinon la
+  liste du plan les ferait revenir).
+- **Générateur** (section Géoréférencement, mode avancé, sous les points A/B/C) : bloc « Repères relevés » —
+  nombre, Importer un fichier, Vider (`KtaReperes.generateur`). Mode Modifier : la liste du ZIP est lue ;
+  « Mettre à jour le plan » y fusionne d'office la liste de session du plan (`_appliquerMaj` →
+  `fusionnerSession(planId)`). Génération : `data/kta-reperes.json` + `reperesReleves` dans `plan-config` si la
+  liste a quelque chose à dire (repères ou traces), décalés du rognage accepté comme le calage.
+- **Sensibilité** : même traitement que le calage (dans le ZIP, dans la session de l'appareil). L'export JSON
+  contient des coordonnées réelles : c'est l'utilisateur qui le partage.
+- ⚠️ **Limites** : aucune synchro par une extension aujourd'hui (la liste vit dans le payload de session, qu'une
+  installation ne lit pas) ; « Mettre à jour le plan » ne s'ouvre pas s'il n'y a que des repères à intégrer ; pas
+  de création de repère sans POI dans l'interface (le format l'accepte, un import peut en apporter).
+
 ### 2.3 Tuiles V2 + niveau adaptatif + viewport culling (v1.39.10-11)
 
 **v1.39.10 fix crash mobile** : avant, on chargeait l'image complète du plan via `L.imageOverlay.rotated(baseImage, ...)` → OOM iPhone PWA. Depuis v1.39.10, modale **réservée aux plans V2 tuilés** (gate `_isV2Plan()`).

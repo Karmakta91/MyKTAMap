@@ -57,6 +57,10 @@
     // main) — un plan généré entre le 13/06 et le 26/09/2026 a pu recevoir le
     // LIBELLÉ « Icône SVG intégrée à l'application » pour `entree_plan`.
   },
+  "reperesReleves": "data/kta-reperes.json",
+  // Repères relevés (§ Repères relevés, plus bas) : écrit par le Générateur seulement quand le ZIP embarque le
+  // fichier ; seule valeur admise (toute autre est retirée au chargement). C'est ce qui permet à un plan serveur de
+  // lire le fichier sans sonder les autres plans (une requête 404 par ouverture sinon).
   "iconsEmbarquees": ["icon/ma-icone-perso.png"]
   // 🆕 v1.97.9 — CE QUE LE ZIP CONTIENT VRAIMENT sous `icon/`, écrit par le
   // Générateur, **même vide** : c'est sa PRÉSENCE qui dit à l'app de ne pas
@@ -306,6 +310,50 @@ remplacent celles du plan.
 - Aucun PDF → les deux champs **absents** (rétrocompat stricte inchangée).
 
 ---
+
+### 📍 Repères relevés — `data/kta-reperes.json` (ZIP) et `reperes` (payload de session)
+
+Vraies positions GPS de points du plan (un puits relevé en surface), à part des données : ni dans `plan-config`, ni
+dans les objets. Le nom `kta-reperes.json` est réservé (aucun calque ne le prend). Pour l'utilisateur, ce sont « les
+repères relevés » ; il ne voit jamais le nom du fichier. Module : `js/reperesReleves.js` (`window.KtaReperes`).
+
+```json
+{
+  "format": "myktamap-reperes-releves",
+  "version": 1,
+  "reperes": [
+    { "uid": "rp_mf3k2a_x7q1zd", "updatedAt": 1764928800000, "poi": "pt_mf1a0b_c3d4e5",
+      "x": 2004.5, "y": 1130, "level": 0, "lat": 0.01234, "lng": -20.04567,
+      "precision": 4.2, "date": "2026-12-05T10:00:00.000Z", "source": "gps" }
+  ],
+  "tombstones": [{ "uid": "rp_…", "deletedAt": 1764929000000 }]
+}
+```
+
+- `uid` (préfixe `rp_`, `KtaUid.genUid("rp")`) et `updatedAt` (ms) : identité et version, comme les objets de carte.
+- `poi` : uid du POI repéré (facultatif : sans lui, le repère est une position seule). Un relevé n'écrit jamais
+  dans le POI.
+- `x`, `y`, `level` : position du repère sur l'image, en px du plan (au relevé : le point précis du POI s'il en a
+  un, sinon son icône) ; `level` absent = plan à un niveau.
+- `lat`, `lng` : WGS84. `precision` : mètres, `null` si inconnue (saisie sans précision). `date` : ISO, instant
+  du relevé. `source` : `"gps"` (appareil) ou `"saisie"` (à la main).
+- `tombstones` : traces de suppression `{ uid, deletedAt }`, purgées après 90 jours (comme `KtaUid`).
+- Lecture tolérante (`KtaReperes.normaliser`) : un repère sans uid, sans position ou hors plage est ignoré (le
+  nombre est dit à l'import) ; un uid en double garde le plus récent ; un tableau nu n'est pas une liste.
+
+**Où il vit.** Dans le ZIP (`data/kta-reperes.json`, déclaré par `reperesReleves` dans `plan-config`), et dans la
+session du plan : payload `reperes: { reperes, tombstones }` (`null` = aucun ; une session sans rien d'autre
+reste vide et n'ouvre pas la fenêtre « Session restaurée »). La liste vue est la **fusion par uid** des deux
+(`KtaReperes.fusionner`) : le plus récent gagne, une trace postérieure ou égale à la dernière modification retire
+le repère. Relever, importer, retirer, vider n'écrivent que dans la session ; le Générateur embarque la fusion.
+« Effacer la session » ne vide pas la liste (relevés de terrain : seul Vider le fait).
+
+**Plan ancien** : pas de fichier = liste du plan vide, rien d'autre ne change. ZIP local : lu s'il est dans
+l'archive. Plan serveur : lu seulement si `plan-config` le déclare (`config.js > resolveServerPaths`, et
+`planOffline.js` le met hors ligne avec le reste).
+
+**Export JSON** (fenêtre « Repères relevés ») : ce même format, la liste fusionnée ; l'import accepte ce format et
+fusionne par uid. Garde-fou : `scripts/check-reperes-releves.js` ; parcours : `scripts/smoke/checkup-reperes-releves.js`.
 
 ## 🆕 Champs ajoutés de la v1.83.0 à la v1.85.0
 
