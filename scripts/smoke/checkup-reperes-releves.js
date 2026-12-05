@@ -456,13 +456,36 @@ async function suite(nav) {
   verifier(majRep.r === true && majRep.n === 2 && majRep.ligne && /2/.test(majRep.ligne),
     "Mettre à jour le plan, seuls des repères de la session (1 neuf, 1 retiré) : assistant ouvert, ligne « 2 changement(s) »", majRep);
   await page.evaluate(function () { document.getElementById("kta-maj-suivant").click(); });
-  await attendre(page, function () { return !!document.getElementById("pl_reperes_nb") || !!document.getElementById("kta-maj-erreur"); }, 30000)
+  // Le Générateur se remplit après la lecture du ZIP (fusion de la session à la fin) : attendre le nombre, pas le bloc.
+  await attendre(page, function () {
+    const nb = document.getElementById("pl_reperes_nb"), e = document.getElementById("kta-maj-erreur");
+    return (nb && /: 2$/.test(nb.textContent.trim())) || (e && !e.hidden);
+  }, 30000)
     .catch(function () { /* constaté ci-dessous */ });
+  // 🩸 WebKit en contexte éphémère ne garde aucun Blob en IndexedDB : pas de copie du ZIP, le Générateur demande qu'on
+  // le dépose (ce que l'app dit à l'utilisateur) — on le dépose, la mise à jour s'applique.
+  const aDeposer = await page.evaluate(function () {
+    const st = document.getElementById("kta-planner-zip-status");
+    if (!st || st.textContent !== window.I18n.t("gen.maj.deposerZip")) return false;
+    const inp = document.getElementById("kta-planner-zip-input"), dt = new DataTransfer();
+    dt.items.add(window.__ckrpZip);
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  });
+  if (aDeposer) {
+    await attendre(page, function () {
+      const nb = document.getElementById("pl_reperes_nb");
+      return nb && /: 2$/.test(nb.textContent.trim());
+    }, 30000).catch(function () { /* constaté ci-dessous */ });
+  }
   await page.waitForTimeout(800);
   const majGen = await page.evaluate(function () {
     const e = document.getElementById("kta-maj-erreur");
     const nb = document.getElementById("pl_reperes_nb");
-    return { erreur: e && !e.hidden ? e.textContent : null, nb: nb ? nb.textContent.trim() : null };
+    const st = document.getElementById("kta-planner-zip-status");
+    return { erreur: e && !e.hidden ? e.textContent : null, nb: nb ? nb.textContent.trim() : null,
+      statut: st ? st.textContent : null, deposer: !!st && st.textContent === window.I18n.t("gen.maj.deposerZip") };
   });
   verifier(!majGen.erreur && majGen.nb && /: 2$/.test(majGen.nb),
     "étape suivante : pas de « Coche un calque… », Générateur ouvert avec les 2 repères de la fusion", majGen);
