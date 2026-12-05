@@ -747,7 +747,8 @@ window.KtaDetectionUI = (function () {
       if (_natures()[c] !== "trait" && ref) {
         tol = Math.max(TOL_CURSEUR[0], Math.min(TOL_CURSEUR[1], _e.curseurs.tolerance + tol - d.tolerances[ref]));
       }
-      return { id: c, nature: _natures()[c], tolerance: tol,
+      // ⚠️ contrat (décision produit) : un pilier clair cerné d'un trait va jusqu'au milieu du trait (comme Remplir)
+      return { id: c, nature: _natures()[c], tolerance: tol, cerne: !!(d.cernees && d.cernees[c]),
                couleurs: _e.couleurs[c].map(function (q) { return q.rgb; }) };
     });
   }
