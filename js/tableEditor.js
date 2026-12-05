@@ -342,9 +342,9 @@
         .kta-tbl-sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .kta-tbl-source-card { padding: 10px 14px; gap: 12px; }
         .kta-tbl-source-ico { font-size: 22px; }
-        .kta-tbl-entries { display: grid; grid-template-columns: 1fr 1fr; max-height: 62vh; }
-        .kta-tbl-entry-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .kta-tbl-drop { padding: 48px 30px; }
+        #kta-tbl-modal .kta-tbl-entries { display: grid; grid-template-columns: 1fr 1fr; max-height: 62vh; }
+        #kta-tbl-modal .kta-tbl-entry-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #kta-tbl-modal .kta-tbl-drop { padding: 48px 30px; }
         .kta-tbl-pied {
           display: flex; align-items: center; gap: 16px; flex: 0 0 auto;
           border-top: 1px solid var(--kta-bordure); padding: 10px 0 12px;
