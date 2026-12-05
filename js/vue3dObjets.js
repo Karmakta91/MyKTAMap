@@ -22,18 +22,18 @@
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
-    _champBoucle, _compter, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller, _hauteurDuNiveau,
-    _itiMiniCarte, _itineraire, _lampeEnVigueur, _liaisonsPortail, _lignesSol, _matBlocage, _matClaveau,
-    _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures, _montreDansScene, _montresAlt, _niveauxEdition,
-    _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px, _rayonScene, _releverPente, _sceneGreffe,
-    _structurePente, _structureSurPente, _structureSurTremie, _textureDe, _texturesPeintes, _trousEntre, _videDe,
-    _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous;
-  V.aLier.push(function () { ({ ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe,
-    _carteNormale, _centreScene, _champBoucle, _compter, _detailler, _fin, _flancsDalleEntre, _gererTuiles,
-    _habiller, _hauteurDuNiveau, _itiMiniCarte, _itineraire, _lampeEnVigueur, _liaisonsPortail, _lignesSol,
-    _matBlocage, _matClaveau, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures, _montreDansScene,
+    _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
+    _hauteurDuNiveau, _itiMiniCarte, _itineraire, _lampeEnVigueur, _liaisonsPortail, _lignesSol, _matBlocage,
+    _matClaveau, _matDalleGalerie, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures, _montreDansScene,
     _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px, _rayonScene,
     _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
+    _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous;
+  V.aLier.push(function () { ({ ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale,
+    _centreScene, _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles,
+    _habiller, _hauteurDuNiveau, _itiMiniCarte, _itineraire, _lampeEnVigueur, _liaisonsPortail, _lignesSol,
+    _matBlocage, _matClaveau, _matDalleGalerie, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures,
+    _montreDansScene, _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px,
+    _rayonScene, _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
     _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -494,8 +494,7 @@
           t.parois.push([x0, z0, x1, z1]);
         }
       }
-      _trousEntre(trous, mx, t.g, h);
-      t.flancsDalle = _flancsDalleEntre(flancsDalle, mx, t.g);
+      t.flancsDalle = _trousEntre(trous, mx, t.g, h, flancsDalle) + _flancsDalleEntre(flancsDalle, mx, t.g);
     }
     // Textures (🧱) : roche, parpaing (murs en surface) et pierre de taille (murs en ligne) dans leurs lots, couleur
     // blanche (texture naturelle, jamais teintée par la légende) ; un type sans texture garde sa couleur unie dans
@@ -786,7 +785,10 @@
         t.parois.push([x0, z0, x1, z1]);
       }
     }
-    _trousEntre(trous, m, t.g, h);
+    // Niveau entremêlé du dessus (contrat : une galerie du dessus a toujours un sol) : flancs au bord des trous de son
+    // sol, faces du dessous de sa dalle au-dessus de nos pièces.
+    const flancsDalle = new Lot(), dalles = _dallesGalerie(m, t.g);
+    t.flancsDalle = _trousEntre(trous, m, t.g, h, flancsDalle);
     // Liseré au sol : la couleur du type de tracé dans la légende.
     for (let i = 0; i < t.a.length; i++) {
       const r = m.aretes[t.a[i]];
@@ -821,7 +823,7 @@
       me.renderOrder = ordre;
       me.matrixAutoUpdate = false;
       me.userData.famille = famille;
-      if (famille === "plafond") me.visible = e.vue !== "plongee";
+      if (_vuSousPlafond(famille)) me.visible = e.vue !== "plongee";
       groupe.add(me);
     };
     ajouter(sol, e.mats.solGalerie, ORDRE_SOL, "sol");
@@ -829,9 +831,11 @@
     if (solMasse.p.length) ajouter(solMasse, _matsPente().solMasse, 0, "remblais");
     if (rocheMasse.p.length) { _matsTextures(); ajouter(rocheMasse, _e.mats.roche, 0, "opaque"); }
     ajouter(plafond, e.mats.plafondGalerie, 0, "plafond");
-    if (parois.p.length) _paroiTexturee();
+    if (parois.p.length || flancsDalle.p.length) _paroiTexturee();
     ajouter(parois, e.mats.paroi, 0, "parois");
     ajouter(paroisUnies, e.mats.paroiUnie, 0, "parois");
+    ajouter(flancsDalle, e.mats.paroi, 0, "dalleEntre");
+    Object.keys(dalles).forEach(function (k) { ajouter(dalles[k], _matDalleGalerie(k), 0, "dalleEntre"); });
     _poserArcs(arcs, ajouter);
     ajouter(opaque, e.mats.opaque, 0, "opaque");
     ajouter(rubans, e.mats.rubans, 0, "rubans");

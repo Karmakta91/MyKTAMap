@@ -446,19 +446,22 @@
   }
 
   // Matériau de la face du dessous d'une dalle (contrat de la dalle des niveaux entremêlés) : celui du plafond (vu
-  // d'en bas), au gabarit du sol qu'elle porte (`masque` : ses bits, dessinée si aucun n'est posé).
-  function _matDalle(cle, masque) {
-    const e = _e;
+  // d'en bas ; `base` : "plafond" pour le plan d'un seul tenant, "plafondGalerie" pour les pièces du rendu galerie,
+  // texture calée au monde), au gabarit du sol qu'elle porte (`masque` : ses bits, dessinée si aucun n'est posé).
+  // 🩸 Peut être créé pendant la tuile d'un voisin (e.mats.plafond* y sont ses copies) : seul le gabarit diffère, et
+  // il est reposé ici.
+  function _matDalle(cle, masque, base) {
+    const e = _e, b = e.mats[base || "plafond"];
     if (!e.matsDalle) e.matsDalle = {};
     let m = e.matsDalle[cle];
     if (!m) {
-      m = e.matsDalle[cle] = e.mats.plafond.clone();
+      m = e.matsDalle[cle] = b.clone();
       m.stencilWrite = true;
       m.stencilRef = 0;
       m.stencilFuncMask = masque;
       m.stencilFunc = THREE.EqualStencilFunc;
     }
-    _suivreCartes(m, e.mats.plafond);
+    _suivreCartes(m, b);
     return m;
   }
 
@@ -513,34 +516,42 @@
 
   // ── Niveaux entremêlés et zones jonction (lot D du multi-niveau en 3D) ─────────────────────────────────────────
   // ⚠️ contrat (décision produit) : deux niveaux MONTRÉS qui occupent la même tranche de hauteur (écart négatif,
-  // getNiveauVertical) suivent l'UNION DES VIDES : c'est ouvert dès que l'un des deux y a un vide ; une paroi, un sol ou
-  // un plafond ne reste que là où les deux sont de la roche. Vide d'un niveau : ses pièces en galerie, ses pièces et ses
-  // chambres en mixte, partout en structures (_videDe). Parois des tubes coupées dans la tranche commune là où l'autre
-  // niveau a un vide derrière elles (_paroiEntre) ; sol et plafond troués par le gabarit au-dessus des pièces de l'autre
-  // (_trousEntre, bits GABARIT) ; en structures, une surface prise dans la tranche de l'autre n'est pas dessinée
-  // (_plansCaches). Les structures (piliers, murs, fronts) restent pleines : celles d'un autre niveau qui montent dans
-  // notre tranche ARRÊTENT le pas (_niveauxQuiBloquent, _juger), quel que soit le réglage « Niveaux » (masquer ne retire
-  // que le dessin) ; tout le reste suit le niveau actif. Plan sans écart négatif : rien ne change ici.
+  // getNiveauVertical) suivent l'UNION DES VIDES pour les parois et les plafonds : c'est ouvert dès que l'un des deux y
+  // a un vide ; une paroi ou un plafond ne reste que là où les deux sont de la roche. Vide d'un niveau : ses pièces en
+  // galerie, ses pièces et ses chambres en mixte, partout en structures (_videDe). Parois des tubes coupées dans la
+  // tranche commune là où l'autre niveau a un vide derrière elles (_paroiEntre) ; plafond du dessous troué par le
+  // gabarit au-dessus des pièces du dessus (_trousEntre, bits GABARIT) ; en structures, une surface prise dans la
+  // tranche de l'autre n'est pas dessinée (_plansCaches). Les structures (piliers, murs, fronts) restent pleines :
+  // celles d'un autre niveau qui montent dans notre tranche ARRÊTENT le pas (_niveauxQuiBloquent, _juger), quel que
+  // soit le réglage « Niveaux » (masquer ne retire que le dessin) ; tout le reste suit le niveau actif. Plan sans écart
+  // négatif : rien ne change ici.
+  // ⚠️ contrat (décision produit) — UNE GALERIE DU DESSUS A TOUJOURS UN SOL (galerie et mixte) : sous chaque vide du
+  // niveau du dessus, son sol est dessiné, avec l'épaisseur de la dalle, MÊME au-dessus d'un vide (tube, chambre) du
+  // niveau du dessous. Le gabarit ne troue le sol du dessus au-dessus des pièces du dessous que là où le dessus est de
+  // la roche (_trousEntre, _solGarde : pièce du dessous moins le vide du dessus) ; là, la galerie du dessous monte
+  // librement dans la tranche commune. On ne passe de l'un à l'autre que par un trou explicite : sol abaissé qui
+  // débouche, zone jonction (trémie), passage de niveau (POI jonction, ▲▼) ; ils écrivent le même bit du gabarit que
+  // le sol, sa dalle comprise. Rendu structures : inchangé (vide partout, le sol du dessus n'y est pas dessiné dans la
+  // tranche de l'autre : la règle fermerait le niveau du dessous partout).
   // 🩸 Entre deux niveaux montrés autres que le niveau actif (« Tous »), seules les parois sont coupées : le gabarit n'a
-  // qu'un bit par côté pour les sols et plafonds des voisins. En mixte, le sol d'un seul tenant n'est troué qu'au-dessus
-  // des pièces (tubes) de l'autre niveau, pas de ses chambres (sans contour) : la dalle ci-dessous le porte ailleurs.
-  // ⚠️ contrat (décision produit) — DALLE sous le sol d'un niveau entremêlé : là où le sol du niveau du dessus passe
-  // au-dessus du vide du niveau du dessous, il a l'épaisseur du plancher RÉGLÉ du niveau du dessus
-  // (getNiveauVertical().plancherM, sourcePlancher ≠ "defaut") ; sans réglage, DALLE_ENTRE.defaut (0,5 m, décision du
-  // 05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux éloignés, faisaient ramper partout entre deux
-  // niveaux entremêlés), bornée : sa face du dessous reste au moins DALLE_ENTRE.passage au-dessus du sol du
-  // dessous (moins de place que cela : pas de dalle, rien ne change) ; jamais sous ce sol, jamais la galerie fermée.
-  // Seul le rendu MIXTE est concerné : son sol d'un seul tenant, troué au-dessus des tubes de l'autre niveau (union
-  // des vides), passait partout ailleurs au-dessus du niveau du dessous, ouvert hors de ses tubes (sol et plafond sur
-  // tout le plan, chambres). En galerie, le sol du dessus est troué au-dessus de tout le vide du dessous (ses pièces) ;
-  // en structures, il n'est pas dessiné dans la tranche de l'autre (_plansCaches) : rien n'y flotte, pas de dalle.
-  // Dessin (_epDalleEntre, e.dalleActif, v.plans.dalle, _flancsDalleEntre) : face du dessous d'un seul tenant, au
-  // gabarit du sol du dessus (trouée comme lui au-dessus des tubes du dessous), et flancs le long des tubes du dessous,
-  // de la face du dessous au sol du dessus (bouts ouverts vus, le reste derrière leurs parois) ; entre le niveau actif
-  // et un niveau montré seulement. Marche, niveau actif dessous (e.dallesPas, _basDalleEntre) : hors de ses tubes, le
-  // plafond est la face du dessous : vide = dalle − sol local, la règle de la masse au sol (_videMasse, _oeilMasse,
-  // _masseBloque : debout, courbé, à plat ventre), quel que soit le réglage « Niveaux » (comme les structures).
-  // L'itinéraire de la carte ne la voit pas. Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionDalle.
+  // qu'un bit par côté pour les sols et plafonds des voisins. Une chambre du dessus (mixte, sans contour) est retirée
+  // du trou par cases de DALLE_ENTRE.caseChambre m (bord en escalier, flancs compris).
+  // ⚠️ contrat (décision produit) — DALLE sous le sol du dessus : là où ce sol passe au-dessus du vide du niveau du
+  // dessous, il a l'épaisseur du plancher RÉGLÉ du niveau du dessus (getNiveauVertical().plancherM,
+  // sourcePlancher ≠ "defaut") ; sans réglage, DALLE_ENTRE.defaut (0,5 m : les 2 m par défaut du plancher, pensés pour
+  // des niveaux éloignés, faisaient ramper partout entre deux niveaux entremêlés), bornée : sa face du dessous reste au
+  // moins DALLE_ENTRE.passage au-dessus du sol du dessous. Moins de place que cela : pas de dalle, et le sol du dessus
+  // reste troué au-dessus de toutes les pièces du dessous (union des vides) ; jamais sous ce sol, jamais la galerie
+  // fermée. Galerie et mixte (_epDalleEntre).
+  // Dessin. Face du dessous : mixte, d'un seul tenant (e.dalle, v.plans.dalle) au gabarit du sol du dessus ; galerie,
+  // pièces du dessous ∩ pièces du dessus (_dallesGalerie). Flancs : au bord de chaque trou là où la dalle continue
+  // (_flancsTrou) ; mixte, aussi le long des tubes du dessous qui bordent la roche ou une chambre (_flancsDalleEntre).
+  // Entre le niveau actif et un niveau montré seulement.
+  // Marche, niveau actif dessous (e.dallesPas, _basDalleEntre) : plafond = face du dessous partout où le sol du dessus
+  // n'est pas troué (dans un tube du dessous : sous le vide du dessus seulement) ; vide = dalle − sol local, la règle
+  // de la masse au sol (_videMasse, _oeilMasse, _masseBloque : debout, courbé, à plat ventre), quel que soit le réglage
+  // « Niveaux » (comme les structures). L'itinéraire de la carte ne la voit pas. Garde-fous :
+  // scripts/smoke/checkup-vue-3d.js > sectionDalle, sectionDalleDessus.
   // ⚠️ contrat (décision produit) : une zone jonction (KtaGalerie.penteDeZone : zone `pente` sur deux niveaux,
   // traversée par un tracé jonction) est une chambre dont le sol et le plafond suivent la pente de ce tracé, bout à bout
   // (_surPenteDe, la règle de la galerie inclinée), en mixte et en structures ; en galerie, le tracé reste la galerie
@@ -553,7 +564,9 @@
   const ENTRE = { eps: 1e-3, pas: 0.25, zoneFace: 0.5, fin: 1, longe: 1 };
   // Dalle (contrat ci-dessus) : passage laissé sous elle (m) = MASSE.ramper + MASSE.marge, on y passe à plat ventre,
   // l'œil sous la face ; épaisseur sans plancher réglé (m) ; flancs décollés des parois du dessous vers la roche (m), comme une paroi coupée.
-  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge, defaut: 0.5, decolle: 0.02, sonde: 0.05 };
+  // Côté des cases qui retirent une chambre du dessus d'un trou (m).
+  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge, defaut: 0.5, decolle: 0.02, sonde: 0.05,
+    caseChambre: 0.5 };
   // Bits du gabarit (stencil) : bouches et trous du sol et du plafond du niveau actif (1, 2), sols et plafonds des
   // voisins du dessus (4, 8) et du dessous (16, 32), conduit dans la roche du dessus (64 : bouche d'un passage,
   // _sommetPlafond). Chaque matériau ne lit et n'écrit que ses bits.
@@ -590,9 +603,9 @@
   }
 
   // Épaisseur (m) de la dalle sous le sol du niveau n, posé à d m au-dessus du sol d'un niveau entremêlé de hauteur hD
-  // (contrat ci-dessus) ; 0 sans dalle (autre rendu que mixte, sol hors de la tranche, place sous la borne).
+  // (contrat ci-dessus) ; 0 sans dalle (rendu structures, sol hors de la tranche, place sous la borne).
   function _epDalleEntre(n, d, hD) {
-    if (_e.rendu !== "mixte" || !(d > ENTRE.eps) || !(d < hD - ENTRE.eps)) return 0;
+    if (_e.rendu === "structures" || !(d > ENTRE.eps) || !(d < hD - ENTRE.eps)) return 0;
     const v = typeof window.getNiveauVertical === "function" ? window.getNiveauVertical(n) : null;
     const pl = v && v.sourcePlancher && v.sourcePlancher !== "defaut" && v.plancherM > 0 ? v.plancherM
       : DALLE_ENTRE.defaut;
@@ -621,8 +634,8 @@
       const d = o.dy - dyN, y0 = Math.max(0, d), y1 = Math.min(hN, d + o.h);
       if (y1 - y0 <= ENTRE.eps) return;
       const bits = actifN ? _bitsVoisin(o.dessus) : o.actif ? { sol: GABARIT.sol, plafond: GABARIT.plafond } : null;
-      // Dalle sous son sol (contrat de la dalle) quand il passe dans notre tranche et que l'union le troue au-dessus de
-      // nos tubes (bits) : ses flancs sont dans nos tuiles (_flancsDalleEntre).
+      // Dalle sous son sol (contrat de la dalle) quand il passe dans notre tranche et que nos tuiles portent ses trous
+      // (bits) : ses flancs, et en galerie ses faces du dessous, sont dans nos tuiles.
       const ep = bits ? _epDalleEntre(o.n, d, hN) : 0;
       out.push({ niveau: o.n, d: d, h: o.h, y0: y0, y1: y1, V: _videDe(o.n), bits: bits, ep: ep });
     });
@@ -688,28 +701,38 @@
   }
 
   // Faces du dessous des dalles au-dessus du niveau actif (m, repère de la scène), montrées ou non (contrat de la
-  // dalle : la marche ne suit pas le réglage « Niveaux »).
+  // dalle : la marche ne suit pas le réglage « Niveaux ») ; e.dallesPasV : le vide du niveau de chacune (_videDe).
   function _dallesPas() {
     const e = _e, out = [];
-    if (!Number.isInteger(e.niveau) || e.rendu !== "mixte") return out;
+    e.dallesPasV = [];
+    if (!Number.isInteger(e.niveau) || e.rendu === "structures") return out;
     _niveauxEdition().forEach(function (n) {
       if (n === e.niveau) return;
       const a = _altitudeVoisin(n);
       if (!a.dessus) return;
       const ep = _epDalleEntre(n, a.dy, e.hauteur);
-      if (ep > 0) out.push(+(a.dy - ep).toFixed(4));
+      if (!(ep > 0)) return;
+      out.push(+(a.dy - ep).toFixed(4));
+      e.dallesPasV.push(_videDe(n));
     });
     return out;
   }
 
-  // Face du dessous de la dalle la plus basse au-dessus de (x, z) m, niveau actif ; Infinity sans dalle ou dans un
-  // tube du niveau (l'union des vides y troue le sol du dessus). Galerie inclinée : écartée par _videMasse.
+  // Face du dessous de la dalle la plus basse au-dessus de (x, z) m, niveau actif ; Infinity sans dalle. Là où le sol
+  // du dessus est troué (contrat : dans un tube du niveau, hors du vide du dessus), pas de dalle ; en galerie, le sol
+  // du dessus n'existe que dans son vide. Galerie inclinée, débouché : écartés par _videMasse.
   function _basDalleEntre(x, z) {
     const e = _e, l = e.dallesPas;
     if (!l || !l.length || e.dyContexte) return Infinity;
-    const m = e.mixte;
-    if (m && m.pieces.length && m.dedans(x * e.sc, z * e.sc)) return Infinity;
-    return Math.min.apply(null, l);
+    const m = e.mixte || e.galerie, px = x * e.sc, pz = z * e.sc;
+    const tube = !!(m && m.pieces.length && m.dedans(px, pz));
+    let bas = Infinity;
+    l.forEach(function (y, i) {
+      const V = (e.dallesPasV || [])[i];
+      if ((tube || !e.mixte) && !(V && V.vide(px, pz))) return;
+      if (y < bas) bas = y;
+    });
+    return bas;
   }
 
   // Flancs des dalles des niveaux entremêlés du dessus (contexte e.entre, o.ep) le long des pièces `idx` du modèle m :
@@ -980,18 +1003,189 @@
   }
 
   // Trous (lots par bit) du sol et du plafond des niveaux entremêlés (contexte e.entre) au-dessus de nos pièces
-  // `idx` du modèle m, dans notre tranche [0, h].
-  function _trousEntre(trous, m, idx, h) {
+  // `idx` du modèle m, dans notre tranche [0, h] : le plafond du dessous au-dessus de toutes nos pièces ; le sol du
+  // dessus au-dessus de nos pièces moins son vide (contrat : une galerie du dessus a toujours un sol, _solGarde), ou
+  // de toutes nos pièces s'il n'a pas de dalle (place sous la borne). `flancs` (Lot) : flancs de sa dalle au bord de
+  // ces trous (_flancsTrou). Rend le nombre de flancs.
+  // 🩸 Le trou du sol d'un voisin du dessus est posé à la hauteur de la face du dessous de sa dalle, pas à celle de
+  // son sol : la face (plan d'un seul tenant en mixte, masqué par le même bit) tombe alors pile au bord du trou, vue
+  // d'en bas ; à la hauteur du sol, elle débordait dans le trou et cachait le flanc (parallaxe). Ce sol n'est dessiné
+  // que vu par-dessus, et le niveau actif est dessous (limite : œil au-dessus de ce sol, niveaux très proches, bord du
+  // trou décalé de la parallaxe). Le trou du sol du niveau actif (vu par-dessus) reste à son sol.
+  function _trousEntre(trous, m, idx, h, flancs) {
     const e = _e, L = e.entre;
-    if (!L || !L.length || !m) return;
+    let n = 0;
+    if (!L || !L.length || !m) return n;
     L.forEach(function (o) {
       if (!o.bits) return;
-      [[o.d, o.bits.sol], [o.d + o.h, o.bits.plafond]].forEach(function (q) {
+      const ep = o.ep > 0 ? o.ep : 0, ySol = ep && o.bits.sol !== GABARIT.sol ? o.d - ep : o.d;
+      [[o.d, o.bits.sol, true], [o.d + o.h, o.bits.plafond, false]].forEach(function (q) {
         if (!(q[0] > ENTRE.eps && q[0] < h - ENTRE.eps)) return;
         const lot = trous[q[1]] || (trous[q[1]] = new Lot());
-        idx.forEach(function (i) { _platFan(lot, _metres(m.pieces[i].pts, e.sc), q[0]); });
+        idx.forEach(function (i) {
+          const ring = _metres(m.pieces[i].pts, e.sc);
+          if (!q[2] || !ep) { _platFan(lot, ring, q[0]); return; }
+          _solGarde(ring, o.V).forEach(function (r) {
+            _platFan(lot, r, ySol);
+            if (flancs) n += _flancsTrou(flancs, r, m, o);
+          });
+        });
       });
     });
+    return n;
+  }
+
+  // ── Trous du sol du dessus (contrat : une galerie du dessus a toujours un sol) ──────────────────────────────────
+  // Polygones convexes en mètres [[x, z]] ; les pièces des modèles de galerie sont convexes (galerieEmprise.js >
+  // dansPiece).
+  function _aireM(P) {
+    let a = 0;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) a += P[j][0] * P[i][1] - P[i][0] * P[j][1];
+    return a / 2;
+  }
+
+  function _centreConvexe(P) {
+    let x = 0, z = 0;
+    P.forEach(function (p) { x += p[0]; z += p[1]; });
+    return [x / P.length, z / P.length];
+  }
+
+  // Polygone convexe P coupé par la droite a → b : garde le côté où (b − a) × (p − a) a le signe de `s` → polygone
+  // ou null (vide ou sans aire).
+  function _couperConvexe(P, a, b, s) {
+    const out = [], ux = b[0] - a[0], uz = b[1] - a[1];
+    const cote = function (p) { return s * (ux * (p[1] - a[1]) - uz * (p[0] - a[0])); };
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], q = P[(i + 1) % P.length], cp = cote(p), cq = cote(q);
+      if (cp >= 0) out.push(p);
+      if ((cp > 0 && cq < 0) || (cp < 0 && cq > 0)) {
+        const t = cp / (cp - cq);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    return out.length >= 3 && Math.abs(_aireM(out)) > 1e-6 ? out : null;
+  }
+
+  function _boiteM(P) {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    P.forEach(function (p) {
+      b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]);
+      b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]);
+    });
+    return b;
+  }
+
+  // Signe du côté intérieur du bord i du convexe Q (centre c) pour _couperConvexe.
+  function _signeDedans(Q, i, c) {
+    const a = Q[i], b = Q[(i + 1) % Q.length];
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) >= 0 ? 1 : -1;
+  }
+
+  // P ∩ Q (convexes) → polygone convexe ou null.
+  function _interConvexe(P, Q) {
+    const c = _centreConvexe(Q);
+    let r = P;
+    for (let i = 0; i < Q.length && r; i++) r = _couperConvexe(r, Q[i], Q[(i + 1) % Q.length], _signeDedans(Q, i, c));
+    return r;
+  }
+
+  // P \ Q (convexes) → polygones convexes : la part de P hors de chaque bord de Q, dans les bords précédents.
+  function _moinsConvexe(P, Q) {
+    const bp = _boiteM(P), bq = _boiteM(Q);
+    if (bp[2] <= bq[0] || bq[2] <= bp[0] || bp[3] <= bq[1] || bq[3] <= bp[1]) return [P];
+    const c = _centreConvexe(Q), out = [];
+    let r = P;
+    for (let i = 0; i < Q.length && r; i++) {
+      const s = _signeDedans(Q, i, c), a = Q[i], b = Q[(i + 1) % Q.length];
+      const dehors = _couperConvexe(r, a, b, -s);
+      if (dehors) out.push(dehors);
+      r = _couperConvexe(r, a, b, s);
+    }
+    return out;
+  }
+
+  // Part de la pièce `ring` (m) du dessous où le sol du dessus est troué : hors du vide V du dessus (_videDe) — ses
+  // pièces exactement, ses chambres (mixte, sans contour) par cases de DALLE_ENTRE.caseChambre → polygones convexes.
+  function _solGarde(ring, V) {
+    const e = _e, sc = e.sc, U = V && V.m;
+    if (!U || !U.pieces.length) return V && V.partout ? [] : [ring];
+    const b = _boiteM(ring);
+    let res = [ring];
+    U.piecesPres(b[0] * sc, b[1] * sc, b[2] * sc, b[3] * sc).forEach(function (j) {
+      const Q = _metres(U.pieces[j].pts, sc);
+      res = res.reduce(function (acc, P) { return acc.concat(_moinsConvexe(P, Q)); }, []);
+    });
+    if (!V.mixte || !res.length) return res;
+    const k = DALLE_ENTRE.caseChambre, out = [];
+    res.forEach(function (P) {
+      const bb = _boiteM(P), cases = [];
+      let touche = false;
+      for (let x = Math.floor(bb[0] / k) * k; x < bb[2]; x += k) {
+        for (let z = Math.floor(bb[1] / k) * k; z < bb[3]; z += k) {
+          const I = _interConvexe(P, [[x, z], [x + k, z], [x + k, z + k], [x, z + k]]);
+          if (!I) continue;
+          const c = _centreConvexe(I);
+          if (U.enChambre(c[0] * sc, c[1] * sc)) touche = true;
+          else cases.push(I);
+        }
+      }
+      if (!touche) out.push(P);
+      else Array.prototype.push.apply(out, cases);
+    });
+    return out;
+  }
+
+  // Flancs de la dalle du niveau o (contexte e.entre) au bord du trou r (m, polygone de _solGarde) : sur chaque côté
+  // où la dalle continue (juste au-delà : une de nos pièces m et le vide du dessus), de la face du dessous au sol du
+  // dessus, tournés vers le trou. Rend le nombre de flancs posés.
+  function _flancsTrou(lot, r, m, o) {
+    const sc = _e.sc, c = _centreConvexe(r), s = DALLE_ENTRE.sonde;
+    let n = 0;
+    for (let i = 0; i < r.length; i++) {
+      let p = r[i], q = r[(i + 1) % r.length];
+      const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+      if (l < 1e-4) continue;
+      const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      let nx = -dz / l, nz = dx / l;
+      if (nx * (c[0] - mx) + nz * (c[1] - mz) < 0) { nx = -nx; nz = -nz; const t = p; p = q; q = t; }
+      const bx = (mx - nx * s) * sc, bz = (mz - nz * s) * sc;
+      if (!m.dedans(bx, bz) || !o.V.vide(bx, bz)) continue;
+      _paroiY(lot, p, q, o.d - o.ep, o.d, null);
+      n++;
+    }
+    return n;
+  }
+
+  // Rendu galerie (pas de plan d'un seul tenant) : faces du dessous des dalles des niveaux entremêlés du dessus
+  // (contexte e.entre, o.ep) sous leurs pièces, au-dessus de nos pièces `idx` du modèle m (pièce ∩ pièce), au gabarit
+  // du sol qu'elles portent (un débouché les troue) → { cle de _matDalleGalerie: Lot }.
+  function _dallesGalerie(m, idx) {
+    const e = _e, sc = e.sc, out = {}, g = SOL.m;
+    (e.entre || []).forEach(function (o) {
+      if (!(o.ep > 0) || !o.bits || !(o.d > ENTRE.eps) || !o.V || !o.V.m || !o.V.m.pieces.length) return;
+      const cle = o.bits.sol === GABARIT.sol ? "galerieActif" : "galerieHaut", U = o.V.m, y = o.d - o.ep;
+      const lot = out[cle] || (out[cle] = new Lot());
+      idx.forEach(function (i) {
+        const P = _metres(m.pieces[i].pts, sc), b = _boiteM(P);
+        U.piecesPres(b[0] * sc, b[1] * sc, b[2] * sc, b[3] * sc).forEach(function (j) {
+          const I = _interConvexe(P, _metres(U.pieces[j].pts, sc));
+          if (!I) return;
+          for (let k = 1; k + 1 < I.length; k++) {
+            const a = I[0], bb = I[k], cc = I[k + 1];
+            lot.tri([a[0], y, a[1]], [bb[0], y, bb[1]], [cc[0], y, cc[1]], [0, -1, 0], BLANC,
+              [a[0] / g, a[1] / g, bb[0] / g, bb[1] / g, cc[0] / g, cc[1] / g]);
+          }
+        });
+      });
+    });
+    return out;
+  }
+
+  // Matériau des faces de _dallesGalerie ("galerieActif" : sous le sol du niveau actif, dans les tuiles d'un voisin
+  // du dessous ; "galerieHaut" : sous celui d'un voisin du dessus).
+  function _matDalleGalerie(cle) {
+    return cle === "galerieActif" ? _matDalle(cle, GABARIT.sol | GABARIT.transparence, "plafondGalerie")
+      : _matDalle(cle, GABARIT.vSolHaut | GABARIT.conduit, "plafondGalerie");
   }
 
   function _matTrou(bit) {
@@ -2338,12 +2532,12 @@
   }
 
   Object.assign(V, { ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _basDalleEntre, _bitsVoisin, _bloqueDebouche,
-    _bloqueEnZone, _cacheNiveau, _centreM, _cleNiveau, _estomper, _etatCacheNiveaux, _etatVoisins,
+    _bloqueEnZone, _cacheNiveau, _centreM, _cleNiveau, _dallesGalerie, _estomper, _etatCacheNiveaux, _etatVoisins,
     _flancsDalleEntre, _gererVoisins, _gererVolumes, _libererVoisin, _libererVolume, _majConduits, _majDonnees,
-    _majEntreActif, _majNiveauxVus, _majSolActif, _majVoiles, _maniereSol, _matDalle, _matTrou, _matsPente,
-    _memeObjet, _montresAlt, _niveauxVusVoulu, _paroiEntre, _penteDeLaZone, _placerDalleActif, _placerVoisins,
-    _poserVoile, _puitsTraversants, _releverPente, _retrouver, _sigVoisins, _structurePente, _structureSurPente,
-    _structureSurTremie, _structuresEmpruntees, _trousEntre, _versionDonnees, _videDe, _videDebouche, _voilerTuile,
-    _voisinsPreparer, _voisinsVue, _volumesDuNiveau, _volumesPentes, _vuSousPlafond, _zoneDePente, _zoneJonction,
-    _zoneSous, altitude, entremeles, rayon, reglerEstomper, reglerNiveauxVus });
+    _majEntreActif, _majNiveauxVus, _majSolActif, _majVoiles, _maniereSol, _matDalle, _matDalleGalerie, _matTrou,
+    _matsPente, _memeObjet, _montresAlt, _niveauxVusVoulu, _paroiEntre, _penteDeLaZone, _placerDalleActif,
+    _placerVoisins, _poserVoile, _puitsTraversants, _releverPente, _retrouver, _sigVoisins, _structurePente,
+    _structureSurPente, _structureSurTremie, _structuresEmpruntees, _trousEntre, _versionDonnees, _videDe,
+    _videDebouche, _voilerTuile, _voisinsPreparer, _voisinsVue, _volumesDuNiveau, _volumesPentes, _vuSousPlafond,
+    _zoneDePente, _zoneJonction, _zoneSous, altitude, entremeles, rayon, reglerEstomper, reglerNiveauxVus });
 })();
