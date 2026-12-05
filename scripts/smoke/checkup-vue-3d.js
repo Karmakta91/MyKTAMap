@@ -6997,7 +6997,7 @@ async function sectionEcartItineraire(page) {
     for (let i = 0; i < 7; i++) { window.__ecPos = P(0, -28 + i * 0.1); window.ItiGuidage.onPosition(window.__ecPos); }
     await pause(3000);
     const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau");
-    const btns = b ? Array.prototype.map.call(b.querySelectorAll(".kta-v3d-guid-btn"), function (x) {
+    const btns = b ? Array.prototype.map.call(b.querySelectorAll(".kta-guid-btn"), function (x) {
       const rb = x.getBoundingClientRect();
       return { id: x.dataset.guidAction, h: Math.round(rb.height), visible: rb.width > 0 };
     }) : [];
@@ -8202,8 +8202,8 @@ async function sectionColonnePaysage(nav) {
         const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
         q(".kta-v3d-place").hidden = false;
         const me = q(".kta-v3d-mesure"); me.hidden = false; me.textContent = "12,3 m";
-        const ba = q(".kta-v3d-bandeau"); ba.hidden = false;
-        if (!ba.textContent.trim()) ba.textContent = "Dans 20 m, tourner à gauche";
+        const ba = q(".kta-v3d-bandeau"), pr = ba.querySelector(".kta-guid-principal"); ba.style.display = "";
+        if (!pr.textContent.trim()) pr.textContent = "Dans 20 m, tourner à gauche";
         window.dispatchEvent(new Event("resize"));
       });
       await page.waitForTimeout(300);
@@ -14037,8 +14037,8 @@ async function sectionMiniCarteBandeau(nav) {
       });
       // ── Paysage bas : mini-carte à droite du bandeau, à sa hauteur ──
       await capture(page, "mcbandeau-" + moteur + "-" + c.cap + "-paysage");
-      // Bandeau en content-box : max-width 520 px + marges intérieures (2 × 12) + liseré (2 × 1) = 546 px de boîte.
-      const BOITE = 546, pleine = Math.min(BOITE, p.vw - 20);
+      // Bandeau du guidage (celui de la carte, style.css > .kta-guid-bandeau) : max-width 520 px + liseré (2 × 1) = 522 px.
+      const BOITE = 522, pleine = Math.min(BOITE, p.vw - 20);
       const surAutre = function (m, r) {
         const sur = function (k) { return chev(k, r); };
         return m.haut.some(sur) || m.commandes.some(sur);
@@ -18811,7 +18811,8 @@ async function sectionSurvol(nav) {
           const t1 = performance.now(), dtMs = t1 - tPrec;
           tPrec = t1;
           if (!s.bandeau.affiche) continue;
-          const alerte = document.querySelector("#kta-vue3d .kta-v3d-bandeau").classList.contains("kta-v3d-guid-alerte");
+          const bc = document.querySelector("#kta-vue3d .kta-v3d-bandeau").classList;
+          const alerte = bc.contains("kta-guid-alerte-on") || bc.contains("kta-guid-danger");
           v.etapes.forEach(function (et) {
             if (v.sM < et.sM - 5 || v.sM > et.sM + 2) return;
             const k = et.type + "@" + et.sM;
@@ -20067,7 +20068,7 @@ async function sectionMaPosition(nav) {
   }
 }
 
-// ── Feuille de route depuis la consigne du guidage (KTA_V3D_SEUL=feuille ; vue3dOutils.js > _majBandeau,
+// ── Feuille de route depuis la consigne du guidage (KTA_V3D_SEUL=feuille ; itiGuidage.js > heberger,
 // _ouvrirFeuille ; itiGuidage.js > ouvrirFeuilleDeRoute) : réseau fictif du survol, itinéraire calculé. Au vrai clic
 // sur la consigne du bandeau : la feuille de route s'ouvre DEVANT la vue (elle reçoit le toucher au centre de
 // l'écran), la vue reste ouverte et la place ne bouge pas ; ses lignes ne mènent pas à la carte (cachée sous la vue) ;
@@ -20100,7 +20101,7 @@ async function sectionFeuilleRoute(nav) {
         carte: [Math.round(c.lat), Math.round(c.lng)] };
     });
   };
-  const consigne = "#kta-vue3d .kta-v3d-bandeau .kta-v3d-guid-principal";
+  const consigne = "#kta-vue3d .kta-v3d-bandeau .kta-guid-principal";
   const fermerFeuille = async function () {
     await page.evaluate(function () {
       const b = document.getElementById("kta-guid-feuille-close");
@@ -20137,7 +20138,7 @@ async function sectionFeuilleRoute(nav) {
     // 1. Hauteur d'yeux : vrai clic sur la consigne.
     const A0 = await lire();
     const bouton = await page.evaluate(function () {
-      const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau .kta-v3d-guid-principal").closest("button");
+      const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau .kta-guid-principal").closest("button");
       const r = b ? b.getBoundingClientRect() : null;
       return b ? { nom: b.getAttribute("title") || "", texte: b.textContent.trim().length, h: Math.round(r.height) }
         : null;
@@ -20165,7 +20166,7 @@ async function sectionFeuilleRoute(nav) {
     verifier(!A3.feuille && A3.ouvert && A3.bandeau, nom + "✕ ferme la feuille, la vue et son bandeau restent", A3);
     // 2. Clavier : Entrée sur la consigne.
     await page.evaluate(function () {
-      const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau .kta-v3d-guid-principal").closest("button");
+      const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau .kta-guid-principal").closest("button");
       if (b) b.focus();
     });
     await page.keyboard.press("Enter");
@@ -22503,7 +22504,7 @@ async function sectionCapture(nav) {
         const e = window.KtaVue3D.etat(), b = document.querySelector("#kta-vue3d .kta-v3d-bandeau");
         const ap = window.ItiGuidage.apercu(e.pos, { cap: e.cap });
         return { rubans: e.rubans.itinerary || 0, bandeau: e.bandeau, chevrons: e.chevrons, visibles: e.chevronsVisibles,
-          marque: !!(b && b.querySelector(".kta-v3d-guid-apercu")), attendu: ap.principal,
+          marque: !!(b && b.querySelector(".kta-guid-apercu")), attendu: ap.principal,
           texte: b ? b.textContent : "",
           haut: document.querySelector("#kta-vue3d .kta-v3d-haut").getBoundingClientRect().bottom,
           bTop: b ? b.getBoundingClientRect().top : 0 };
@@ -22538,15 +22539,15 @@ async function sectionCapture(nav) {
       }, pt(0, -10, 0));
       verifier(ga2.mode === "suivi" && ga2.bandeau.affiche && !ga2.bandeau.apercu && ga2.reel &&
         ga2.bandeau.principal === ga2.reel && ga2.chevrons > 0, "suivi : la consigne réelle du guidage, sans « Aperçu »", ga2);
-      // Bandeau 2D réglé sur « Jamais » (sa croix) : 🪧 coché en 3D suffit. Suivi = aperçu depuis le tracker, libre =
-      // aperçu depuis la place 3D, bandeau ET chevrons ; 🪧 décoché : ni l'un ni l'autre ; réglage 2D jamais touché.
+      // Réglage « Jamais » (la croix du bandeau, en 2D comme en 3D) : bandeau caché dans la vue aussi, en suivi comme en
+      // libre ; les chevrons restent tant que 🪧 est coché dans la vue ; 🪧 décoché : ni l'un ni l'autre.
       const ga3 = await page.evaluate(function (a) {
         const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         const K = window.KtaVue3D, G = window.ItiGuidage;
         const lire = function () {
           const e = K.etat(), b = document.querySelector("#kta-vue3d .kta-v3d-bandeau");
           return { mode: e.mode, affiche: e.bandeau.affiche, apercu: e.bandeau.apercu, principal: e.bandeau.principal,
-            texte: b && !b.hidden ? b.textContent : "", chevrons: e.chevronsVisibles ? e.chevrons : 0, pref: G.getPref() };
+            texte: b && b.style.display !== "none" ? b.textContent : "", chevrons: e.chevronsVisibles ? e.chevrons : 0, pref: G.getPref() };
         };
         G.setPref("jamais");
         return pause(700).then(function () {
@@ -22569,15 +22570,14 @@ async function sectionCapture(nav) {
           });
         });
       }, pt(0, -8, 0, 90));
-      verifier(!ga3.reel2D && ga3.suivi.pref === "jamais" && ga3.suivi.mode === "suivi" && ga3.suivi.affiche &&
-        ga3.suivi.apercu && !!ga3.suivi.principal && ga3.suivi.principal === ga3.suivi.attendu &&
-        ga3.suivi.texte.indexOf(ga3.suivi.principal) >= 0 && ga3.suivi.chevrons > 0,
-        "guidage 2D éteint, 🪧 coché, suivi : bandeau (aperçu depuis le tracker) et chevrons", ga3.suivi);
-      verifier(ga3.libre.mode === "libre" && ga3.libre.affiche && !!ga3.libre.principal &&
-        ga3.libre.principal === ga3.libre.attendu && ga3.libre.chevrons > 0 && ga3.libre.pref === "jamais",
-        "guidage 2D éteint, 🪧 coché, libre : bandeau (aperçu depuis la place 3D) et chevrons", ga3.libre);
+      verifier(!ga3.reel2D && ga3.suivi.pref === "jamais" && ga3.suivi.mode === "suivi" && !ga3.suivi.affiche &&
+        !ga3.suivi.texte && !!ga3.suivi.attendu && ga3.suivi.chevrons > 0,
+        "« Jamais », 🪧 coché, suivi : pas de bandeau dans la vue, chevrons gardés", ga3.suivi);
+      verifier(ga3.libre.mode === "libre" && !ga3.libre.affiche && !ga3.libre.texte && !!ga3.libre.attendu &&
+        ga3.libre.chevrons > 0 && ga3.libre.pref === "jamais",
+        "« Jamais », 🪧 coché, libre : pas de bandeau dans la vue, chevrons gardés", ga3.libre);
       verifier(!ga3.coupe.affiche && ga3.coupe.chevrons === 0 && ga3.coupe.pref === "jamais",
-        "guidage 2D éteint, 🪧 décoché : ni bandeau ni chevrons", ga3.coupe);
+        "« Jamais », 🪧 décoché : ni bandeau ni chevrons", ga3.coupe);
       verifier(ga3.retour === "suivi", "retour au suivi pour la suite", ga3.retour);
       // Toucher un panneau de POI → sa fiche de la carte (sans ✏️ / 🗑️ : la carte est dessous). Le POI jonction
       // reste derrière (le toucher d'un POI jonction garde son passage 🪜).
@@ -25879,7 +25879,7 @@ async function sectionCapture(nav) {
         const d = P(-26, 0), r = {};
         const lire = function () {
           const e = K.etat();
-          return { bandeau: e.bandeau.affiche, urgence: !!e.bandeau.affiche && q(".kta-v3d-bandeau").classList.contains("kta-v3d-guid-urgence"),
+          return { bandeau: e.bandeau.affiche, urgence: !!e.bandeau.affiche && q(".kta-v3d-bandeau").classList.contains("kta-guid-urgence"),
             chevrons: e.chevronsVisibles ? e.chevrons : 0, ruban: e.rubans.itinerary || 0, montre: e.reglages.guidage,
             presse: q('[data-v3d="guidage"]').getAttribute("aria-pressed"), repere: e.reglages.repere,
             dansTuile: !!q('[data-v3d="guidage"]').closest("#kta-v3d-reglages") };

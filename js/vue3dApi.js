@@ -18,21 +18,21 @@
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, _alerte, _appareils, _appareilsMs,
     _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _basculerTextures,
-    _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree,
-    _coince, _commandesVoulues, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees,
-    _enChute, _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche,
-    _fichesObjets, _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau,
-    _hdActif, _image, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
+    _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
+    _commandesVoulues, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
+    _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
+    _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
+    _image, _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
     _libererTuile, _libererVignette, _libererVoisin, _libererVolume, _limitee, _limiterVoulu, _lireNord,
     _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _monterDom, _monterScene, _niveauCourant,
     _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _police, _porteeVoulue, _prisePresence,
     _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
-    _reindexer, _repere, _retirerMarqueurSurvol, _solMasse, _surPente, _survolMontre, _survolRaison, _t, _texteIco,
-    _texturesActives, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
+    _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surPente, _survolMontre, _survolRaison,
+    _t, _texteIco, _texturesActives, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
     _volumeContenant, allerA, allerSurTracker, altitude, basculerRendu, basculerSuivi, changerNiveau, entremeles,
     incliner, lancerSurvol, limiterPortee, niveauEdition, origineItineraire, panner, pauseSurvol, placerSurTracker,
-    raccourcis, rayon, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus,
-    reglerPleinJour, reglerPortee, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
+    raccourcis, rayon, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
+    reglerPortee, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _dernierGl = V._dernierGl;
@@ -310,7 +310,7 @@
           refaites: 0, degagees: 0, ms: 0, msEmpreinte: 0 },
         virage: false, desabonner: null, sousHaut: null, degagements: 0, sortie: null,
         itiChange: false, guidageT: 0, guidageForce: true,
-        apS: undefined, bandeauCle: null, bandeauEtat: { visible: false }, chevrons: null, chevSig: null,
+        apS: undefined, bandeauVu: false, bandeauEtat: { visible: false }, itiAvant: null, chevrons: null, chevSig: null,
         chevRoad: null, chevPts: null, nChevrons: 0, fiche: null, publiee: null, publications: 0,
         publicationDite: false, libreBouge: false,
         commandes: _commandesVoulues(o.commandes), stick: null,
@@ -394,6 +394,8 @@
     // Feuille de route ouverte depuis la consigne (_ouvrirFeuille) : sans lien vers la carte, elle part avec la vue.
     const feuille = document.querySelector("#kta-guid-feuille.kta-guid-feuille-sans-carte");
     if (feuille) feuille.remove();
+    // Le bandeau du guidage revient à la carte avant que la vue ne quitte le document.
+    _rendreBandeau();
     if (e.observateurTaille) { e.observateurTaille.disconnect(); e.observateurTaille = null; V.poserEtat("_observateursTaille", _observateursTaille - 1); }
     _quitterDessin();
     _fermerFiche();
@@ -458,7 +460,9 @@
   }
 
   // Fermeture par l'utilisateur (✕, Échap, API). Suivi actif et position 3D écartée du tracker par un
-  // déplacement : « Je suis ici ? » (Oui = recalage du tracker, Non = rien ne change). Rend true si recalé.
+  // déplacement : « Je suis ici ? ». ⚠️ contrat (décision produit) : Oui = recalage du tracker, itinéraire de la vue
+  // gardé ; Non = tracker inchangé, itinéraire d'avant la vue remis tel quel (_remettreItineraire) ; sans question
+  // (tracker arrêté, place non déplacée, `question: false`), l'itinéraire de la vue est gardé. Rend true si recalé.
   // ⚠️ contrat : `opts.question === false` (choix d'urgence sur la carte, utils.js > ktaCarteAuPremierPlan) : jamais
   // la question, tracker jamais recalé ; la carte se place quand même là où était la vue.
   function fermer(opts) {
@@ -468,7 +472,7 @@
     // placer la carte : jamais un tracker recalé dans un pilier.
     if (e.mode === "libre" && e.libreBouge) _degager(true);
     const pos = { x: e.pos.x, y: e.pos.y }, niveau = e.niveau, sc = e.sc, bouge = e.aBouge;
-    const suivi = e.mode === "suivi", retour = e.retourFocus;
+    const suivi = e.mode === "suivi", retour = e.retourFocus, copie = e.itiAvant ? e.itiAvant.copie : null;
     _retenirEdition(true);
     _demonter("utilisateur");
     console.log("[Vue3D] fermée");
@@ -493,12 +497,30 @@
     }).then(function (oui) {
       // 🩸 La fenêtre de la question prend le focus et le rend à <html> en se fermant : il revient au bouton cube.
       _rendreFocus(retour);
-      if (!oui) return false;
+      if (!oui) { _remettreItineraire(copie); return false; }
       // ⚠️ contrat (décision produit) : un recalage venu de la balade 3D est un SAUT (ancre `tp`) : ni validation, ni
       // distance estimée, la sortie n'en devient pas « terrain » au Carnet (journal.js > _classer). Hook inchangé.
       window.recalerTrackerSurPoint(pos.x, pos.y, niveau === null ? undefined : niveau, { teleport: true });
       return true;
     });
+  }
+
+  // « Je suis ici ? » Non : l'itinéraire d'avant la vue (copie prise au premier changement, vue3dOutils.js >
+  // _noterItineraire) remis à l'identique, ou retiré s'il n'y en avait pas. Aucune copie : rien n'a changé, rien à
+  // faire. 🔒 Un guidage d'urgence en cours n'est jamais remplacé ni retiré par cette réponse (on sort : la sortie
+  // tracée prime). → true si l'itinéraire a été remis ou retiré.
+  function _remettreItineraire(copie) {
+    if (!copie) return false;
+    const r = _itiSession();
+    if (r && r.urgence) return false;
+    if (copie.road && typeof window.itineraireActiverRoad === "function") {
+      window.itineraireActiverRoad(copie.road, { silencieux: true });
+    } else if (!copie.road && r && typeof window.itineraireEffacer === "function") {
+      window.itineraireEffacer();
+    } else return false;
+    console.log("[Vue3D] « Je suis ici ? » Non : " +
+      (copie.road ? "itinéraire d'avant la vue remis" : "itinéraire retiré"));
+    return true;
   }
 
   // ⚠️ contrat (décision produit) : à la sortie, la carte 2D se place là où l'on était en 3D, quelle que soit la
@@ -686,7 +708,11 @@
         bord: !!(e.passageCibles && e.passageCibles.haut && e.passageCibles.haut.bord),
         liste: e.passageCibles ? e.passageCibles.liste.map(function (c) { return c.niveau; }) : [] },
       boutonRendu: _texteIco(e.boutonRendu),
-      bandeau: Object.assign({ affiche: !!e.bandeau && !e.bandeau.hidden }, e.bandeauEtat),
+      bandeau: Object.assign({ affiche: !!e.bandeau && e.bandeau.style.display !== "none" && e.ov.contains(e.bandeau) },
+        e.bandeauEtat),
+      // Itinéraire d'avant la vue : copie prise (premier changement), et s'il y en avait un.
+      itiAvant: { copie: !!(e.itiAvant && e.itiAvant.copie), avecItineraire: !!(e.itiAvant && e.itiAvant.copie &&
+        e.itiAvant.copie.road) },
       chevrons: e.nChevrons, chevronsVisibles: !!e.chevrons && !!e.chevrons.parent,
       survol: _etatSurvol(),
       recalcul: { enCours: e.recalcul.enCours, n: e.recalcul.n, echecs: e.recalcul.echecs, ms: e.recalcul.ms,

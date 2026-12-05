@@ -1145,13 +1145,13 @@
     return r && Array.isArray(r.points) && r.points.length >= 2 ? r : null;
   }
 
-  // ⚠️ contrat (décision produit) : 🪧 Guidage montré dans ⚙️ suffit ; le bandeau 2D réglé sur « Jamais » (croix,
-  // bouton de la barre) n'éteint pas la 3D, et la 3D ne touche pas ce réglage. En suivi, la consigne RÉELLE du
-  // guidage (ItiGuidage.etat(), comme l'écran XL, avec ses boutons d'écart) quand le bandeau 2D parle, sinon un
-  // APERÇU depuis la position du tracker ; en libre, un APERÇU depuis la position 3D (ItiGuidage.apercu, qui ne
-  // touche pas l'état du guidage ; son `masque` ne vaut que pour la 2D). → { bandeau, chevrons } : consigne à
-  // montrer (null = rien) et abscisses { s, sCible } (px le long du trajet) des chevrons. Guidage coupé dans ⚙️
-  // (_guidageMontre) : ni bandeau ni chevrons, sauf un guidage d'urgence, toujours montré (comme en 2D).
+  // En suivi, la consigne RÉELLE du guidage (ItiGuidage.etat(), comme l'écran XL, avec ses boutons d'écart) quand
+  // le guidage parle, sinon un APERÇU depuis la position du tracker ; en libre, un APERÇU depuis la position 3D
+  // (ItiGuidage.apercu, qui ne touche pas l'état du guidage). → { bandeau, chevrons } : consigne à montrer (null =
+  // rien) et abscisses { s, sCible } (px le long du trajet) des chevrons. Guidage coupé dans ⚙️ (_guidageMontre) : ni
+  // bandeau ni chevrons, sauf un guidage d'urgence, toujours montré (comme en 2D). Le réglage « Jamais » (croix du
+  // bandeau, tuile 🪧 du menu Tracker) est appliqué par ItiGuidage.montrer : il cache le bandeau ici comme sur la
+  // carte, pas les chevrons.
   // Écart de la place libre au trajet (m, Infinity sans tronçon à son niveau ; null hors libre) : `e.ecartLibre`, lu
   // par _recalerLibre, mesuré par le même aperçu, même guidage coupé (le recalcul vise l'itinéraire, pas le bandeau).
   function _lireGuidage() {
@@ -1192,7 +1192,7 @@
     e.guidageT = ts;
     e.guidageForce = false;
     const g = _lireGuidage();
-    _majBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau);
+    _placerBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau);
     _veillerSurvol();
     _majBarreSurvol();
     _majChevrons(g.chevrons);
@@ -1242,77 +1242,67 @@
     });
   }
 
-  // Bandeau compact dans _e.bandeau : icône (ou schéma du carrefour), consigne, ligne « puis… », encart « reste »
-  // (destination, distance et temps restants sur une ligne : `resume` d'ItiGuidage, rendu par ItiGuidage.rendreEncart,
-  // comme en 2D). Mêmes textes que le bandeau 2D. Le DOM n'est touché que si la consigne ou l'encart change.
-  // Icône et consigne sont un bouton, comme en 2D : le toucher ouvre la feuille de route (_ouvrirFeuille).
-  function _majBandeau(g) {
-    const e = _e, b = e.bandeau;
-    if (!b) return;
-    // En suivi, sur un écart ou un demi-tour : les boutons du bandeau 2D (ItiGuidage.etat().actions, dans son ordre),
-    // joués par _actionGuidage.
-    const actions = g && Array.isArray(g.actions) ? g.actions : [];
-    const G = window.ItiGuidage, resume = g && g.resume ? g.resume : null;
-    const cle = g ? [g.apercu ? "a" : "r", g.mode, g.icone, g.picto, g.principal, g.sous, g.fleche, g.urgence,
-      actions.map(function (a) { return a.id; }).join(), resume ? resume.texte : ""].join("|") : "";
-    if (cle === e.bandeauCle) return;
-    e.bandeauCle = cle;
-    e.bandeauEtat = g ? { visible: true, apercu: !!g.apercu, mode: g.mode, principal: g.principal || "",
-      sous: g.sous || "", actions: actions.map(function (a) { return a.id; }),
+  // ⚠️ contrat (décision produit) : un seul bandeau, celui de la carte (itiGuidage.js > heberger) : la vue le pose
+  // sous sa rangée du haut (`top` par _majSousHaut, classe de placement .kta-v3d-bandeau) et lui dit quoi montrer ;
+  // mêmes textes, même croix (« Jamais », cachée en urgence et en survol), même encart. Toucher la consigne : la
+  // feuille de route devant la vue (_ouvrirFeuille) ; un bouton d'écart (suivi) : _actionGuidage. Rendu au <body>
+  // par _rendreBandeau (vue3dApi.js > _demonter). → l'élément du bandeau.
+  function _hebergerBandeau(ov) {
+    const G = window.ItiGuidage;
+    if (!G || typeof G.heberger !== "function") return null;
+    return G.heberger({ parent: ov, classe: "kta-v3d-bandeau", feuille: _ouvrirFeuille, agir: _actionGuidage,
+      maj: function () { if (_e) { _e.guidageForce = true; _placerBandeau(null, true); } } });
+  }
+
+  function _rendreBandeau() {
+    const G = window.ItiGuidage, e = _e;
+    if (!e || !e.bandeau || !G || typeof G.heberger !== "function") return;
+    e.bandeau = null;
+    G.heberger(null);
+  }
+
+  // Consigne `g` (null = rien) passée au bandeau hébergé ; `e.bandeauEtat` (etat().bandeau) dit ce qui est montré.
+  // `vide` : croix touchée, le bandeau vient d'être caché par le guidage (pas de nouvel appel à montrer).
+  function _placerBandeau(g, vide) {
+    const e = _e, G = window.ItiGuidage;
+    if (!e.bandeau || !G || typeof G.montrer !== "function") return;
+    const montre = !vide && G.montrer(g);
+    const resume = montre && g.resume ? g.resume : null;
+    e.bandeauEtat = montre ? { visible: true, apercu: !!g.apercu, mode: g.mode, principal: g.principal || "",
+      sous: g.sous || "", actions: (Array.isArray(g.actions) ? g.actions : []).map(function (a) { return a.id; }),
       resume: resume ? { texte: resume.texte, resteM: resume.resteM, tempsMin: resume.tempsMin } : null }
-      : { visible: false };
-    if (!g) { b.hidden = true; b.textContent = ""; _majSousHaut(); return; }
-    b.textContent = "";
-    b.classList.toggle("kta-v3d-guid-alerte", g.mode === "ecart" || g.mode === "demi" || g.mode === "danger");
-    b.classList.toggle("kta-v3d-guid-urgence", !!g.urgence);
-    const ic = document.createElement("span");
-    ic.className = "kta-v3d-guid-icone";
-    ic.setAttribute("aria-hidden", "true");
-    if (g.picto) ic.innerHTML = g.picto;   // schéma du carrefour : SVG de nombres seuls (itiGuidage.js > _pictoSvg)
-    else ic.textContent = g.icone || "";
-    if (typeof g.fleche === "number") ic.style.transform = "rotate(" + g.fleche + "deg)";
-    const txt = document.createElement("span");
-    txt.className = "kta-v3d-guid-textes";
-    const pr = document.createElement("span");
-    pr.className = "kta-v3d-guid-principal";
-    pr.textContent = g.principal || "";
-    txt.appendChild(pr);
-    if (g.sous) {
-      const so = document.createElement("span");
-      so.className = "kta-v3d-guid-sous";
-      so.textContent = g.sous;
-      txt.appendChild(so);
-    }
-    const corps = document.createElement("button");
-    corps.type = "button";
-    corps.className = "kta-v3d-guid-corps";
-    corps.dataset.v3d = "feuille";
-    corps.title = _t("guid.bandeau.ouvrir");
-    corps.appendChild(ic);
-    corps.appendChild(txt);
-    b.appendChild(corps);
-    if (actions.length) {
-      const boite = document.createElement("div");
-      boite.className = "kta-v3d-guid-actions";
-      actions.forEach(function (a, i) {
-        const bt = document.createElement("button");
-        bt.type = "button";
-        bt.className = "kta-btn " + (i === 0 ? "kta-btn-primary" : "kta-btn-ghost") + " kta-v3d-guid-btn";
-        bt.dataset.v3d = "guidAction";
-        bt.dataset.guidAction = a.id;
-        bt.textContent = a.label;
-        boite.appendChild(bt);
-      });
-      b.appendChild(boite);
-    }
-    if (resume && G && typeof G.rendreEncart === "function") {
-      const enc = document.createElement("div");
-      enc.className = "kta-guid-resume kta-guid-resume-ligne";
-      G.rendreEncart(enc, resume);
-      b.appendChild(enc);
-    }
-    b.hidden = false;
-    _majSousHaut();
+      : { visible: false, jamais: (vide || !!g) && G.getPref() !== "auto" };
+    if (montre !== e.bandeauVu) { e.bandeauVu = montre; _majSousHaut(); }
+  }
+
+  // ── Itinéraire d'avant la vue (rendu par « Je suis ici ? » Non, vue3dApi.js > fermer) ──
+  // ⚠️ contrat (décision produit) : en libre, le guidage suit la place 3D, recalcul d'itinéraire compris. Au PREMIER
+  // changement d'itinéraire pendant une ouverture (recalcul en libre, itinéraire lancé depuis la vue, tout setRoads qui
+  // annonce `kta:itineraireChange`), une copie exacte de celui d'avant est prise : la road entière (points, étapes,
+  // origine, options d'évitement, urgence, suite inter-plans), ou « aucun » (copie.road null). Une seule copie par
+  // ouverture ; aucune copie = rien n'a changé. 🩸 La copie se fait au changement, sur l'objet retenu : il n'est plus
+  // dans les tracés de la session, plus rien ne le modifie (une étape validée avant le changement y reste validée).
+  function _itiSession() {
+    return _tab(window.getRoads).filter(function (x) { return x && x.type === "itinerary" && !x._preview; })[0] || null;
+  }
+
+  function _retenirItineraire() {
+    const r = _itiSession();
+    _e.itiAvant = { vu: r, pts: r ? r.points : null, copie: null };
+  }
+
+  function _copieRoad(r) {
+    try { return structuredClone(r); } catch (err) { return JSON.parse(JSON.stringify(r)); }
+  }
+
+  function _noterItineraire() {
+    const a = _e && _e.itiAvant;
+    if (!a) return;
+    const r = _itiSession(), pts = r ? r.points : null;
+    if (r === a.vu && pts === a.pts) return;
+    if (!a.copie) a.copie = { road: a.vu ? _copieRoad(Object.assign({}, a.vu, { points: a.pts })) : null };
+    a.vu = r; a.pts = pts;
+    console.log("[Vue3D] itinéraire changé pendant la vue : celui d'avant est gardé pour la fermeture");
   }
 
   // Feuille de route de l'itinéraire, ouverte DEVANT la vue qui reste ouverte (rang de sous-modale, css/style.css >
@@ -1332,7 +1322,6 @@
   function _actionGuidage(id) {
     const G = window.ItiGuidage;
     if (!G || typeof G.agir !== "function") return;
-    _e.bandeauCle = null;
     if (id !== "ici") { G.agir(id); _e.guidageForce = true; return; }
     fermer().then(function () {
       G.agir("ici", { apres: function () { ouvrir({}); } });
@@ -1519,11 +1508,12 @@
   }
 
   // Bandeau pendant le survol : la consigne du guidage, sauf près d'un POI danger — le danger en tête (triangle,
-  // liseré rouge), la consigne en dessous.
+  // liseré rouge), la consigne en dessous. `survol` : montré même réglé sur « Jamais », sans croix ni bouton d'écart
+  // (les commandes du survol sont dans sa barre).
   function _bandeauSurvol(b) {
     const sv = _e.survol, d = sv && sv.danger;
-    if (!d) return b;
-    return { apercu: true, mode: "danger", icone: "", picto: _ico("triangle-alert"),
+    if (!d) return b ? Object.assign({}, b, { survol: true, actions: [] }) : null;
+    return { apercu: true, mode: "danger", danger: true, survol: true, icone: "", picto: _ico("triangle-alert"),
       principal: window.ItiSurvol.texteDanger(d),
       sous: b ? b.principal || "" : "", fleche: null, urgence: false, actions: [], resume: b ? b.resume : null };
   }
@@ -2633,7 +2623,8 @@
     // 🩸 Le bandeau se place sous la rangée seule : posé sous --kta-v3d-sous-haut, qui le compte, il descendrait
     // d'autant à chaque appel.
     if (e.bandeau) e.bandeau.style.top = Math.round(rangee - e.ov.getBoundingClientRect().top + 8) + "px";
-    if (e.bandeau && !e.bandeau.hidden) bas = Math.max(bas, e.bandeau.getBoundingClientRect().bottom);
+    const vu = e.bandeau && e.bandeau.style.display !== "none";
+    if (vu) bas = Math.max(bas, e.bandeau.getBoundingClientRect().bottom);
     const r = Math.round(rangee + 8) + "px";
     if (r !== e.sousRangee) {
       e.sousRangee = r;
@@ -2763,8 +2754,6 @@
       else if (a === "ajusterInserer") { ev.preventDefault(); _ajusterInserer(); }
       else if (a === "ajusterCouper") { ev.preventDefault(); _ajusterCouper(); }
       else if (a === "place") surPlace();
-      else if (a === "guidAction") _actionGuidage(b.dataset.guidAction);
-      else if (a === "feuille") { ev.preventDefault(); _ouvrirFeuille(); }
       else if (a === "addons") { ev.preventDefault(); _choisirAddon(); }
       else if (a === "survolPause") { ev.preventDefault(); pauseSurvol(); }
       else if (a === "survolVitesse") { ev.preventDefault(); vitesseSurvol(b.dataset.fois); }
@@ -2787,7 +2776,7 @@
       e.appui = { b: b, t: performance.now() };
       if (a === "fermer" || a === "filtres" || a === "urgence" || a === "ficheFermer" || a === "reglages" ||
         a === "ficheVoir" || a === "outil" || a === "planSol" || a === "recherche" || a === "place" ||
-        a === "guidAction" || a === "feuille" || a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
+        a === "ajusterSuppr" || a === "ajusterInserer" || a === "ajusterCouper" ||
         a === "addons" || a === "favoris" || a === "historique" || a === "annuler" || a === "retablir" ||
         a === "favori" || a === "survolPause" || a === "survolVitesse" || a === "survolArret" ||
         a === "outilsPlier" || a === "tracker" || a === "capturer") return;
@@ -3095,7 +3084,11 @@
     on(window, "mktm:liaisons-changees", function () { _majPortails(); });
     // Itinéraire tracé, remplacé ou effacé pendant la vue (🚨, fiche, guidage) : scène refaite à l'image suivante,
     // bandeau et chevrons relus aussitôt.
-    on(window, "kta:itineraireChange", function () { e.itiChange = true; e.guidageForce = true; e.apS = undefined; });
+    _retenirItineraire();
+    on(window, "kta:itineraireChange", function () {
+      _noterItineraire();
+      e.itiChange = true; e.guidageForce = true; e.apS = undefined;
+    });
     // Ronds d'intersection redessinés par la carte (option, filtres, tracés) : refaits à l'image suivante.
     on(window, "kta:intersectionsChange", function () { e.rondsChange = true; });
     on(window, "kta:distanceTotaleChange", function () { e.distTotChange = true; });
@@ -3364,12 +3357,13 @@
   Object.assign(V, { DESSIN, DESSIN_AVALER, GROUPES_DESSIN, TAPE, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur,
     _appliquerFichesObjets, _appliquerGuidage, _appliquerMiniCarte, _appliquerTextures, _arreterSurvol,
     _basculerTextures, _basculerTexturesHD, _brancher, _dessinActif, _dessinPermis, _donneesMiniCarte, _etatDessin,
-    _etatMiniCarte, _etatSurvol, _fichesObjets, _guidageMontre, _horsTrace, _insererAuSol, _itiMiniCarte,
-    _itineraire, _lacherStick, _lecteurs, _libererChevrons, _libererMiniCarte, _lignesSol, _majApercu,
-    _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majGuidage, _majMiniCarte, _majPlanSol, _majRechercheHaut,
-    _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils, _montreDansScene, _noterFin,
-    _objetAuPoint, _objetEnCours, _objetVu, _outilArme, _panneauVise, _placerMenuAjuster, _plaqueVisee, _pointVise,
-    _quitterDessin, _rayonEcran, _refusDessin, _reprendreTuiles, _retirerMarqueurSurvol, _suivrePermisDessin,
-    _survolMontre, _survolRaison, _texturesActives, _traceEnCours, lancerSurvol, pauseSurvol, viser, vitesseSurvol });
+    _etatMiniCarte, _etatSurvol, _fichesObjets, _guidageMontre, _hebergerBandeau, _horsTrace, _insererAuSol,
+    _itiMiniCarte, _itiSession, _itineraire, _lacherStick, _lecteurs, _libererChevrons, _libererMiniCarte, _lignesSol,
+    _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majGuidage, _majMiniCarte, _majPlanSol,
+    _majRechercheHaut, _majRepere, _majSousHaut, _majSurvol, _monterMiniCarte, _monterOutils, _montreDansScene,
+    _noterFin, _objetAuPoint, _objetEnCours, _objetVu, _outilArme, _panneauVise, _placerMenuAjuster, _plaqueVisee,
+    _pointVise, _quitterDessin, _rayonEcran, _refusDessin, _rendreBandeau, _reprendreTuiles, _retirerMarqueurSurvol,
+    _suivrePermisDessin, _survolMontre, _survolRaison, _texturesActives, _traceEnCours, lancerSurvol, pauseSurvol,
+    viser, vitesseSurvol });
   V.partagerEtat("_observateursTaille", _observateursTaille, function (v) { _observateursTaille = v; });
 })();
