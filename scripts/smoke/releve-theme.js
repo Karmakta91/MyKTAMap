@@ -8,7 +8,8 @@
 // les écrans de releve-theme-ecrans.js, relevé fictif seulement. Survol, focus et actif : forcés par CDP.
 //   proprietes <props.json> <etats.json>       propriétés relevées et sélecteurs à état forcé (CSS d'origine)
 //   chercher <resultat.json> [larg haut]       sélecteurs clairs retirables : dans la page, sélecteur retiré du
-//                                              CSSOM, style comparé ; écart = gardé. Reprend un résultat existant
+//                                              CSSOM, style comparé ; écart = gardé. Reprend un résultat existant.
+//                                              « atteints » : écrans où chaque sélecteur désigne un élément
 //   relever <light|dark> <sortie.json> <props.json> [etats.json] [larg haut]
 //   comparer <avant.json> <apres.json> [props.json]   écarts par écran (0 attendu)
 // ⚠️ contrat : « chercher » ne prouve rien seul. On retire à la main ce qu'il liste, puis on relève avant (CSS
@@ -16,8 +17,9 @@
 // 🩸 Un sélecteur qu'aucun écran n'atteint n'est jamais « retirable » : non couvert n'est pas mort.
 // 🩸 Ordre du DOM variable d'un chargement à l'autre (camembert des stats, tags des filtres) : un écran dont
 // seul l'ordre diffère compte 0 et est signalé.
-// Serveur intégré (port RELEVE_PORT, défaut 8124) ; RELEVE_DATA=<dossier data d'une autre copie> si le relevé
-// fictif n'est pas dans celle-ci (data/index.json reste celui de la copie). Méthode : docs/architecture/ui.md §53.3.
+// RELEVE_CAPTURES=<dossier> : une capture par écran (<thème>-<largeur>-<écran>.png), pour comparer à l'œil.
+// Serveur intégré (port RELEVE_PORT, défaut 8124) : relevé fictif synthétique de plan-synthetique.js quand la copie
+// n'a pas de data/test ; RELEVE_DATA=<dossier data> sert un autre relevé fictif. Méthode : docs/architecture/ui.md §53.3.
 // =====================================================================
 "use strict";
 
@@ -28,12 +30,15 @@ const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const ECRANS = require("./releve-theme-ecrans.js");
+const planSynthetique = require("./plan-synthetique.js");
+const planV2 = require("./planV2Fictif.js");
 
 const RACINE = path.resolve(__dirname, "..", "..");
 const PORT = parseInt(process.env.RELEVE_PORT, 10) || 8124;
 const BASE = "http://127.0.0.1:" + PORT;
 const CSS_DIR = process.env.RELEVE_CSS ? path.resolve(process.env.RELEVE_CSS) : null;
 const DATA_DIR = process.env.RELEVE_DATA ? path.resolve(process.env.RELEVE_DATA) : null;
+const CAPTURES = process.env.RELEVE_CAPTURES ? path.resolve(process.env.RELEVE_CAPTURES) : null;
 
 const LS_PREGATES = {
   "myktamap_unlock_v1": "89e39e7658b8352ab93330b78ccc32db93c90dbc3a5d364ac0c3fbde38b8f4ae",
@@ -60,9 +65,46 @@ const CSP = (function () {
     return m ? m[1].replace(/\s*upgrade-insecure-requests;?/, "").trim() : null;
   } catch (e) { return null; }
 })();
+// Relevé synthétique complété pour la mesure : calage fictif en mer (Vue OSM de la carte et de l'accueil) et un
+// calque de points, tracés et zone (fiches, itinéraire, popups OSM). Rien de réel.
+const CALQUE = (function () {
+  const y = 1125;
+  const pts = [["Point A", 1250, "salle"], ["Point B", 1700, "pa"], ["Point C", 2150, "pc"], ["Point D", 2600, "salle"]];
+  return {
+    data: pts.map(function (p, i) {
+      return { id: "P" + i, uid: "pt_releve_" + i, nom: p[0], x: p[1], y: y - 40, tags: [p[2]], level: 0,
+        description: "Point fictif" };
+    }),
+    roads: [{ uid: "rd_releve_0", type: "principal", level: 0, points: [{ x: 1200, y: y }, { x: 2800, y: y }] },
+      { uid: "rd_releve_1", type: "principal", level: 0, points: [{ x: 2000, y: y }, { x: 2000, y: y + 500 }] }],
+    zones: [{ uid: "zn_releve_0", type: "eau", level: 0,
+      points: [{ x: 2100, y: y + 200 }, { x: 2300, y: y + 200 }, { x: 2300, y: y + 350 }, { x: 2100, y: y + 350 }] }]
+  };
+})();
+let _tuile = null;
+function synthetique(u) {
+  if (planSynthetique.actif() && /^\/data\/test\/.*tiles\/z-?\d+\/x\d+_y-?\d+\.png$/.test(u)) {
+    return { type: "image/png", corps: _tuile || (_tuile = planV2.pngUni(planV2.TUILE, 96, 96, 96)) };
+  }
+  const r = planSynthetique.reponse(u);
+  if (u === "/data/test/data/releve.json" && planSynthetique.actif()) {
+    return { type: "application/json", corps: JSON.stringify(CALQUE) };
+  }
+  if (!r || u !== "/data/test/plan-config.json") return r;
+  const cfg = JSON.parse(r.corps), W = cfg.plan.imageWidth, H = cfg.plan.imageHeight;
+  cfg.plan.georef = { pointA: { x: 0, y: 0, lat: 0.004, lng: 0.001 },
+    pointB: { x: W, y: H, lat: 0.004 - H * 2e-6, lng: 0.001 + W * 2.4e-6 }, modele: "local" };
+  // Plan V2 tuilé : la Vue OSM de la carte n'accepte que lui.
+  cfg.plan.version = "V2"; cfg.plan.tiledV2 = true;
+  cfg.tiling = { version: 2, tileSize: planV2.TUILE, format: "png", alpha: false, minNativeZoom: -3, maxNativeZoom: 0 };
+  cfg.dataLayers = [{ id: "releve", label: "Calque fictif", file: "data/releve.json", visible: true }];
+  return { type: r.type, corps: JSON.stringify(cfg) };
+}
 function servir() {
   return http.createServer(function (req, res) {
     const u = decodeURIComponent((req.url || "/").split("?")[0]);
+    const synth = DATA_DIR ? null : synthetique(u);
+    if (synth) { res.writeHead(200, { "Content-Type": synth.type }); res.end(synth.corps); return; }
     let fp;
     if (CSS_DIR && u.startsWith("/css/")) fp = path.join(CSS_DIR, u.slice(5));
     else if (DATA_DIR && u.startsWith("/data/") && u !== "/data/index.json") fp = path.join(DATA_DIR, u.slice(6));
@@ -318,6 +360,8 @@ function installer() {
 async function demarrer(theme, larg, haut) {
   const nav = await lancerNavigateur(chromium, { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
   const ctx = await nav.newContext({ serviceWorkers: "block", viewport: { width: larg, height: haut }, deviceScaleFactor: 1 });
+  // Aucun appel sortant (tuiles OSM, IGN) : relevé reproductible, hors ligne.
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, function (r) { return r.abort(); });
   const page = await ctx.newPage();
   await page.addInitScript(function (o) { for (const k in o) localStorage.setItem(k, o[k]); },
     Object.assign({}, LS_PREGATES, { "myktamap_theme_v1": theme }));
@@ -365,6 +409,10 @@ async function parcourir(page, surEcran) {
     if (filtre && e.nom !== "accueil" && !filtre.test(e.nom)) continue;
     try { await e.go(page); } catch (err) { console.log("  ! " + e.nom + " : " + String(err.message).slice(0, 100)); }
     await page.waitForTimeout(900);
+    if (CAPTURES) {
+      const vp = page.viewportSize(), th = await page.evaluate(function () { return localStorage.getItem("myktamap_theme_v1"); });
+      await page.screenshot({ path: path.join(CAPTURES, th + "-" + vp.width + "-" + e.nom + ".png") }).catch(function () {});
+    }
     await surEcran(e);
     try { if (e.ferme) await e.ferme(page); await ECRANS.fermer(page); } catch (err) { /* rechargé ci-dessous */ }
     if (await ouverts(page)) { await amorcer(page); if (e.phase === "carte") await ECRANS.chargerPlan(page); }
@@ -396,6 +444,7 @@ async function chercher(sortie, larg, haut) {
   const prec = fs.existsSync(sortie) ? JSON.parse(fs.readFileSync(sortie, "utf8")) : {};
   const R = new Set(prec.retirables ? prec.retirables.map(function (x) { return x.cle; }) : []);
   const REJ = prec.gardes || {}, COUV = prec.couverture || {}, UNITES = prec.unites || {}, REGLES = prec.regles || {};
+  const ATTEINTS = prec.atteints || {};   // sélecteur → écrans où il désigne au moins un élément (visible ou non)
   const { nav, page } = await demarrer("light", larg, haut);
   async function traiter(nom) {
     await page.evaluate(function () { window.__tc.base = new Map(); window.__tc.appliquer([]); window.__tc.collecter(); });
@@ -408,7 +457,7 @@ async function chercher(sortie, larg, haut) {
     const cov = await page.evaluate(function () { return window.__tc.apparier(); });
     const vus = [], couverts = [];
     for (const k in cov) {
-      if (cov[k].n > 0) vus.push(k);
+      if (cov[k].n > 0) { vus.push(k); if ((ATTEINTS[k] = ATTEINTS[k] || []).indexOf(nom) < 0) ATTEINTS[k].push(nom); }
       if (cov[k].couv) { couverts.push(k); if ((COUV[k] = COUV[k] || []).indexOf(nom) < 0) COUV[k].push(nom); }
     }
     // L'acquis doit tenir sur chaque écran ; sinon les fautifs repassent en « gardés ».
@@ -429,7 +478,7 @@ async function chercher(sortie, larg, haut) {
       g.acq.length + ", gardés +" + g.rej.length + " · total retirables " + R.size);
     fs.writeFileSync(sortie, JSON.stringify({
       retirables: Array.from(R).sort().map(function (k) { return { cle: k, selecteur: UNITES[k], regle: REGLES[k.split("/")[0]] }; }),
-      gardes: REJ, couverture: COUV, unites: UNITES, regles: REGLES }, null, 1));
+      gardes: REJ, couverture: COUV, atteints: ATTEINTS, unites: UNITES, regles: REGLES }, null, 1));
   }
   await parcourir(page, async function (e) {
     await traiter(e.nom);
