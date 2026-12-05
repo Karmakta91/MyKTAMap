@@ -17,7 +17,8 @@
 //   {s, dist, x, y}
 //   · texteAction · longueurRaccordsPx · alerteRaccord → {distM, role, label}|null · ouvrirFeuilleDeRoute ·
 //   onPosition(pos) (tracking.js, chaque pas) · rafraichir · etat() · apercu(pos, {cap, sPrec}) (sans toucher
-//   l'état : vue 3D en mode libre) · getPref/setPref("auto"|"jamais") · agir("recalculer"|"ici"|"ignorer"[, {apres}])
+//   l'état : vue 3D en mode libre) · getPref/setPref("auto"|"jamais") (seul interrupteur, 2D et 3D)
+//   · agir("recalculer"|"ici"|"ignorer"[, {apres}])
 //   · rendreEncart(conteneur, resume) (encart « reste » : _resume, bandeau 2D, vue 3D, écran XL)
 //   · survol(fournisseur | null) (survol de la carte : le bandeau parle pour lui, itiSurvolCarte.js)
 //   · heberger(hote | null) / montrer(v) (le MÊME bandeau posé et rempli par la vue 3D : un seul dans le DOM).
@@ -627,9 +628,18 @@
   function getPref() {
     try { return localStorage.getItem(LS_PREF) === "jamais" ? "jamais" : "auto"; } catch(e) { return "auto"; }
   }
+  // ⚠️ contrat (décision produit) : le SEUL interrupteur du guidage, en 2D comme en 3D (tuile 🪧 du menu Tracker,
+  // croix du bandeau, 🪧 de la tuile ⚙️ de la vue 3D). Annonce `kta:guidagePrefChange` (window, detail { pref }) :
+  // la vue 3D y relit son bouton, son bandeau et ses chevrons.
   function setPref(v) {
-    try { localStorage.setItem(LS_PREF, v === "jamais" ? "jamais" : "auto"); } catch(e) {}
+    const pref = v === "jamais" ? "jamais" : "auto";
+    try { localStorage.setItem(LS_PREF, pref); } catch(e) {}
     _maj();
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("kta:guidagePrefChange", { detail: { pref: pref } }));
+      }
+    } catch(e) { console.warn("[ItiGuidage] kta:guidagePrefChange :", e); }
   }
 
   function _roadActive() {

@@ -1148,10 +1148,9 @@
   // En suivi, la consigne RÉELLE du guidage (ItiGuidage.etat(), comme l'écran XL, avec ses boutons d'écart) quand
   // le guidage parle, sinon un APERÇU depuis la position du tracker ; en libre, un APERÇU depuis la position 3D
   // (ItiGuidage.apercu, qui ne touche pas l'état du guidage). → { bandeau, chevrons } : consigne à montrer (null =
-  // rien) et abscisses { s, sCible } (px le long du trajet) des chevrons. Guidage coupé dans ⚙️ (_guidageMontre) : ni
-  // bandeau ni chevrons, sauf un guidage d'urgence, toujours montré (comme en 2D). Le réglage « Jamais » (croix du
-  // bandeau, tuile 🪧 du menu Tracker) est appliqué par ItiGuidage.montrer : il cache le bandeau ici comme sur la
-  // carte, pas les chevrons.
+  // rien) et abscisses { s, sCible } (px le long du trajet) des chevrons. Réglé sur « Jamais » (_guidageMontre : croix
+  // du bandeau, tuile 🪧 du menu Tracker ou 🪧 de ⚙️, un seul réglage) : ni bandeau ni chevrons, sauf un guidage
+  // d'urgence ou un survol, toujours montrés (comme en 2D, ItiGuidage.montrer) ; `coupe` : consigne retenue par là.
   // Écart de la place libre au trajet (m, Infinity sans tronçon à son niveau ; null hors libre) : `e.ecartLibre`, lu
   // par _recalerLibre, mesuré par le même aperçu, même guidage coupé (le recalcul vise l'itinéraire, pas le bandeau).
   function _lireGuidage() {
@@ -1182,7 +1181,7 @@
     if (e.mode === "libre" && typeof G.apercu === "function") e.ecartLibre = ap ? ap.distM : Infinity;
     if (!_permisGreffe("guidage")) return { bandeau: null, chevrons: null };
     const src = reel || ap;
-    if (!_guidageMontre() && !e.survol && !(src && src.urgence)) return { bandeau: null, chevrons: null };
+    if (!_guidageMontre() && !e.survol && !(src && src.urgence)) return { bandeau: null, chevrons: null, coupe: !!src };
     return { bandeau: src, chevrons: src && Number.isFinite(src.s) && Number.isFinite(src.sCible) ? src : null };
   }
 
@@ -1192,7 +1191,7 @@
     e.guidageT = ts;
     e.guidageForce = false;
     const g = _lireGuidage();
-    _placerBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau);
+    _placerBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau, false, g.coupe);
     _veillerSurvol();
     _majBarreSurvol();
     _majChevrons(g.chevrons);
@@ -1274,8 +1273,9 @@
   }
 
   // Consigne `g` (null = rien) passée au bandeau hébergé ; `e.bandeauEtat` (etat().bandeau) dit ce qui est montré.
-  // `vide` : croix touchée, le bandeau vient d'être caché par le guidage (pas de nouvel appel à montrer).
-  function _placerBandeau(g, vide) {
+  // `vide` : croix touchée, le bandeau vient d'être caché par le guidage (pas de nouvel appel à montrer) ; `coupe` :
+  // une consigne existait, retenue par « Jamais » (_lireGuidage).
+  function _placerBandeau(g, vide, coupe) {
     const e = _e, G = window.ItiGuidage;
     if (!e.bandeau || !G || typeof G.montrer !== "function") return;
     const montre = !vide && G.montrer(g);
@@ -1283,7 +1283,7 @@
     e.bandeauEtat = montre ? { visible: true, apercu: !!g.apercu, mode: g.mode, principal: g.principal || "",
       sous: g.sous || "", actions: (Array.isArray(g.actions) ? g.actions : []).map(function (a) { return a.id; }),
       resume: resume ? { texte: resume.texte, resteM: resume.resteM, tempsMin: resume.tempsMin } : null }
-      : { visible: false, jamais: (vide || !!g) && G.getPref() !== "auto" };
+      : { visible: false, jamais: (vide || coupe || !!g) && G.getPref() !== "auto" };
     if (montre !== e.bandeauVu) { e.bandeauVu = montre; _majSousHaut(); }
   }
 
@@ -2506,9 +2506,11 @@
       observateurs: _observateursTaille };
   }
 
-  // Guidage montré ou coupé en 3D (config.js > getVue3DGuidage) : relu au prochain passage de _majGuidage.
+  // Guidage montré ou coupé : le réglage de l'app (itiGuidage.js > getPref, « auto » | « jamais »), seul interrupteur,
+  // relu au prochain passage de _majGuidage. ⚠️ contrat (décision produit) : pas de réglage propre à la vue.
   function _guidageMontre() {
-    return typeof window.getVue3DGuidage !== "function" || window.getVue3DGuidage() === true;
+    const G = window.ItiGuidage;
+    return !G || typeof G.getPref !== "function" || G.getPref() === "auto";
   }
 
   function _appliquerGuidage() {
@@ -2535,10 +2537,14 @@
     return _appliquerFichesObjets();
   }
 
+  // 🪧 de la tuile ⚙️ : le même réglage que la tuile Guidage du menu Tracker (même toast) ; setPref annonce
+  // `kta:guidagePrefChange`, qui repasse par _appliquerGuidage (écouteur posé par _brancher).
   function _basculerGuidage() {
-    if (!_e) return null;
+    const G = window.ItiGuidage;
+    if (!_e || !G || typeof G.setPref !== "function") return null;
     const oui = !_guidageMontre();
-    if (typeof window.setVue3DGuidage === "function") window.setVue3DGuidage(oui);
+    G.setPref(oui ? "auto" : "jamais");
+    _toast(_t(oui ? "guid.toast.on" : "guid.toast.off"), "info");
     return _appliquerGuidage();
   }
 
@@ -3101,6 +3107,9 @@
       _noterItineraire();
       e.itiChange = true; e.guidageForce = true; e.apS = undefined;
     });
+    // Réglage du guidage changé (🪧 du menu Tracker ouvert devant la vue, croix, 🪧 de ⚙️) : bouton, bandeau et
+    // chevrons relus aussitôt.
+    on(window, "kta:guidagePrefChange", function () { _appliquerGuidage(); });
     // Ronds d'intersection redessinés par la carte (option, filtres, tracés) : refaits à l'image suivante.
     on(window, "kta:intersectionsChange", function () { e.rondsChange = true; });
     on(window, "kta:distanceTotaleChange", function () { e.distTotChange = true; });

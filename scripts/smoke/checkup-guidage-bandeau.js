@@ -8,8 +8,10 @@
 // Dans l'app réelle, sur le plan listé par `data/index.json` (le relevé fictif s'il y est), avec un réseau FICTIF
 // posé en mémoire (galerie est-ouest, branche vers le nord en son milieu).
 //   un seul nœud de bandeau dans le DOM, carte et vue 3D (il passe dans la vue et revient) · croix sur la carte →
-//   « Jamais » + toast · croix dans la vue → « Jamais » + même toast, bandeau caché, chevrons gardés · urgence et
-//   survol : bandeau montré même réglé sur « Jamais », sans croix · fermeture : Oui garde l'itinéraire de la vue,
+//   « Jamais » + toast · croix dans la vue → « Jamais » + même toast, bandeau et chevrons cachés · un seul
+//   interrupteur : 🪧 de la vue ↔ tuile Guidage du menu Tracker (ouvert devant la vue), dans les deux sens ; ancienne
+//   clé de la vue ignorée et retirée · urgence et survol : bandeau et chevrons montrés même réglé sur « Jamais »,
+//   sans croix · fermeture : Oui garde l'itinéraire de la vue,
 //   Non remet celui d'avant à l'identique, Non sans itinéraire avant le retire, sans question (tracker arrêté) il
 //   est gardé, rien n'a changé = rien à faire · zéro erreur console / pageerror / clé i18n manquante.
 // Usage : node scripts/smoke/checkup-guidage-bandeau.js (SMOKE_PORT au choix)
@@ -169,6 +171,33 @@ async function ouvrirPage(nav) {
   return page;
 }
 
+// Menu Tracker ouvert devant la vue par son bouton du haut (vrai clic), tuile Guidage relevée puis cliquée (vrai clic).
+async function tuileGuidage(page) {
+  await page.click('#kta-vue3d .kta-v3d-haut [data-v3d="tracker"]');
+  await page.waitForSelector(".kta-tracker-modal-overlay", { timeout: 5000 });
+  const libelle = await page.evaluate(function () { return window.I18n.t("ui.subaction.guidage"); });
+  const r = await page.evaluate(function (lib) {
+    const t = Array.prototype.slice.call(document.querySelectorAll(".kta-tracker-modal-tile")).filter(function (x) {
+      return x.querySelector(".kta-tracker-modal-tile-label").textContent.indexOf(lib) === 0;
+    })[0];
+    return { vue: !!t, active: !!t && t.classList.contains("kta-actif"),
+      vue3d: window.KtaVue3D.etat().ouvert !== false };
+  }, libelle);
+  if (r.vue) {
+    const t = page.locator(".kta-tracker-modal-tile", { hasText: libelle });
+    await t.scrollIntoViewIfNeeded();
+    const q = await t.boundingBox();
+    await page.mouse.click(q.x + q.width / 2, q.y + q.height / 2);
+  }
+  await page.waitForTimeout(150);
+  await page.evaluate(function () {
+    if (document.querySelector(".kta-tracker-modal-overlay") && typeof window._fermerTrackerModal === "function") {
+      window._fermerTrackerModal();
+    }
+  });
+  return r;
+}
+
 (async function main() {
   const nav = await lancerNavigateur(chromium);
   const page = await ouvrirPage(nav);
@@ -214,7 +243,7 @@ async function ouvrirPage(nav) {
   verifier(B.pref === "jamais" && !B.vu && B.toast, "croix sur la carte : réglage « Jamais », bandeau caché, toast", B);
   verifier(B.retour, "tuile 🪧 rallumée : le bandeau revient", B);
 
-  // 3. Croix dans la vue → « Jamais » et le même toast ; chevrons gardés ; tuile rallumée → bandeau de retour.
+  // 3. Croix dans la vue → « Jamais » et le même toast ; chevrons coupés aussi ; tuile rallumée → tout revient.
   const C = await page.evaluate(async function () {
     const S = window.__gb, G = window.ItiGuidage, K = window.KtaVue3D, r = {};
     await K.ouvrir({ depart: Object.assign(S.P(-60, 0), { cap: 90 }) });
@@ -237,7 +266,7 @@ async function ouvrirPage(nav) {
     r.libre = { vu: S.bandeau().vu, affiche: K.etat().bandeau.affiche };
     G.setPref("auto");
     await S.pause(600);
-    r.rallume = { vu: S.bandeau().vu, affiche: K.etat().bandeau.affiche };
+    r.rallume = { vu: S.bandeau().vu, affiche: K.etat().bandeau.affiche, chevrons: K.etat().chevrons };
     return r;
   });
   verifier(C.avant.vu && C.avant.croix && C.avant.chevrons > 0, "vue 3D : bandeau, croix et chevrons avant", C.avant);
@@ -245,9 +274,57 @@ async function ouvrirPage(nav) {
     C.apres.toast && C.apres.ouvert, "croix dans la vue : « Jamais », bandeau caché aussitôt, même toast, vue ouverte",
     { tout: C.tout, apres: C.apres });
   verifier(C.tout.focusVue, "croix dans la vue : le focus revient à la vue (Échap la ferme toujours)", C.tout);
-  verifier(C.apres.chevrons > 0, "croix dans la vue : les chevrons au sol restent (🪧 de la vue coché)", C.apres);
+  verifier(C.apres.chevrons === 0, "croix dans la vue : les chevrons au sol disparaissent aussi", C.apres);
   verifier(!C.libre.vu && !C.libre.affiche, "« Jamais » : la place déplacée ne remontre pas le bandeau", C.libre);
-  verifier(C.rallume.vu && C.rallume.affiche, "réglage remis sur « Auto » : le bandeau revient dans la vue", C.rallume);
+  verifier(C.rallume.vu && C.rallume.affiche && C.rallume.chevrons > 0,
+    "réglage remis sur « Auto » : bandeau et chevrons reviennent dans la vue", C.rallume);
+
+  // 3 bis. Un seul interrupteur : 🪧 de la tuile ⚙️ ↔ tuile Guidage du menu Tracker ouvert devant la vue.
+  const C2a = await page.evaluate(async function () {
+    const S = window.__gb, G = window.ItiGuidage, K = window.KtaVue3D, r = {};
+    const b = document.querySelector('#kta-vue3d [data-v3d="guidage"]');
+    r.avant = { pref: G.getPref(), presse: b.getAttribute("aria-pressed"), chevrons: K.etat().chevrons };
+    S.toasts.length = 0;
+    document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
+    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 41 }));
+    document.querySelector('#kta-vue3d [data-v3d="reglages"]').click();
+    await S.pause(600);
+    const e = K.etat();
+    r.coupe = { pref: G.getPref(), presse: b.getAttribute("aria-pressed"), chevrons: e.chevrons,
+      affiche: e.bandeau.affiche, vu: S.bandeau().vu, ancien: typeof window.getVue3DGuidage,
+      toast: S.toasts.some(function (x) { return x.msg === window.I18n.t("guid.toast.off"); }) };
+    return r;
+  });
+  verifier(C2a.avant.pref === "auto" && C2a.avant.presse === "true" && C2a.avant.chevrons > 0,
+    "🪧 de la vue : coché quand le guidage de l'app est sur « Auto »", C2a.avant);
+  verifier(C2a.coupe.pref === "jamais" && C2a.coupe.presse === "false" && C2a.coupe.chevrons === 0 &&
+    !C2a.coupe.affiche && !C2a.coupe.vu && C2a.coupe.toast && C2a.coupe.ancien === "undefined",
+    "🪧 de la vue décoché : réglage de l'app sur « Jamais » (plus de réglage 3D), ni bandeau ni chevrons, toast",
+    C2a.coupe);
+  const tuile1 = await tuileGuidage(page);
+  const C2b = await page.evaluate(async function () {
+    const S = window.__gb, G = window.ItiGuidage, K = window.KtaVue3D;
+    await S.pause(600);
+    const e = K.etat();
+    return { pref: G.getPref(), presse: document.querySelector('#kta-vue3d [data-v3d="guidage"]')
+      .getAttribute("aria-pressed"), chevrons: e.chevrons, affiche: e.bandeau.affiche, ouvert: e.ouvert };
+  });
+  verifier(tuile1.vue && tuile1.vue3d && !tuile1.active,
+    "menu Tracker ouvert devant la vue : la tuile Guidage reflète le 🪧 décoché", tuile1);
+  verifier(C2b.ouvert && C2b.pref === "auto" && C2b.presse === "true" && C2b.chevrons > 0 && C2b.affiche,
+    "tuile Guidage rallumée : le 🪧 de la vue se coche, bandeau et chevrons reviennent, vue ouverte", C2b);
+  const tuile2 = await tuileGuidage(page);
+  const C2c = await page.evaluate(async function () {
+    const S = window.__gb, G = window.ItiGuidage, K = window.KtaVue3D;
+    await S.pause(600);
+    const r = { pref: G.getPref(), presse: document.querySelector('#kta-vue3d [data-v3d="guidage"]')
+      .getAttribute("aria-pressed"), chevrons: K.etat().chevrons };
+    G.setPref("auto");
+    await S.pause(400);
+    return r;
+  });
+  verifier(tuile2.active && C2c.pref === "jamais" && C2c.presse === "false" && C2c.chevrons === 0,
+    "tuile Guidage coupée : le 🪧 de la vue se décoche, chevrons coupés", { tuile: tuile2, apres: C2c });
 
   // 4. Survol de la vue : bandeau montré même sur « Jamais », sans croix.
   const D = await page.evaluate(async function () {
@@ -255,7 +332,8 @@ async function ouvrirPage(nav) {
     G.setPref("jamais");
     r.lance = K.survol.lancer();
     await S.pause(1200);
-    r.survol = { actif: K.etat().survol.actif, vu: S.bandeau().vu, croix: S.bandeau().croix };
+    r.survol = { actif: K.etat().survol.actif, vu: S.bandeau().vu, croix: S.bandeau().croix,
+      chevrons: K.etat().chevrons };
     K.survol.arreter();
     await S.pause(600);
     r.apres = { vu: S.bandeau().vu };
@@ -263,8 +341,8 @@ async function ouvrirPage(nav) {
     await S.fermer("non");
     return r;
   });
-  verifier(D.lance && D.survol.actif && D.survol.vu && !D.survol.croix,
-    "survol de la vue : bandeau montré même sur « Jamais », sans croix", D.survol);
+  verifier(D.lance && D.survol.actif && D.survol.vu && !D.survol.croix && D.survol.chevrons > 0,
+    "survol de la vue : bandeau et chevrons montrés même sur « Jamais », sans croix", D.survol);
   verifier(!D.apres.vu, "survol arrêté : « Jamais » de nouveau respecté", D.apres);
 
   // 5. Urgence : bandeau montré même sur « Jamais », sans croix, sur la carte comme dans la vue.
@@ -277,13 +355,14 @@ async function ouvrirPage(nav) {
     r.carte = S.bandeau();
     await K.ouvrir({ depart: Object.assign(S.P(-60, 0), { cap: 90 }) });
     await S.pause(1200);
-    r.vue = Object.assign(S.bandeau(), { affiche: K.etat().bandeau.affiche });
+    r.vue = Object.assign(S.bandeau(), { affiche: K.etat().bandeau.affiche, chevrons: K.etat().chevrons });
     await S.fermer("non");
     G.setPref("auto");
     return r;
   });
   verifier(E.carte.vu && !E.carte.croix, "urgence, carte : bandeau montré sur « Jamais », sans croix", E.carte);
-  verifier(E.vue.vu && E.vue.affiche && !E.vue.croix, "urgence, vue 3D : bandeau montré sur « Jamais », sans croix", E.vue);
+  verifier(E.vue.vu && E.vue.affiche && !E.vue.croix && E.vue.chevrons > 0,
+    "urgence, vue 3D : bandeau et chevrons montrés sur « Jamais », sans croix", E.vue);
 
   // 6. Fermeture : Oui garde l'itinéraire de la vue.
   const F = await page.evaluate(async function () {
@@ -377,6 +456,22 @@ async function ouvrirPage(nav) {
     return r;
   });
   verifier(!J.copie && J.question && J.meme, "aucun changement pendant la vue : Non ne touche pas à l'itinéraire", J);
+
+  // 11. Ancienne clé de la vue (« 0 » = guidage 3D coupé) : ignorée et retirée, le guidage de l'app reste « Auto ».
+  const ctx2 = await nav.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
+  const p2 = await ctx2.newPage();
+  await p2.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) { /* stockage refusé */ } }
+  }, Object.assign({ "myktamap_v3d_guidage_v1": "0" }, LS_PREGATES));
+  await p2.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+  await attendre(p2, function () { return !!window.ItiGuidage && !!window.APP_CONFIG; }, 20000);
+  const K11 = await p2.evaluate(function () {
+    return { cle: localStorage.getItem("myktamap_v3d_guidage_v1"), pref: window.ItiGuidage.getPref(),
+      ancien: typeof window.getVue3DGuidage };
+  });
+  await ctx2.close();
+  verifier(K11.cle === null && K11.pref === "auto" && K11.ancien === "undefined",
+    "ancienne clé du guidage 3D : retirée au chargement, le guidage de l'app reste « Auto »", K11);
 
   const navs = nav;
   await navs.close();

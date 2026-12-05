@@ -20,6 +20,8 @@
  *   • le passage d'une jonction de niveau se dit ;
  *   • l'étape inter-plans pèse ses jonctions avec les profondeurs et l'échelle
  *     de SON plan, jamais celles du plan ouvert.
+ *   • un seul interrupteur du guidage, en 2D comme en 3D (ItiGuidage.setPref,
+ *     annoncé par kta:guidagePrefChange ; pas de réglage propre à la vue 3D).
  *
  * Usage : node scripts/check-guidage.js   (exit 1 si un contrôle échoue)
  */
@@ -161,6 +163,14 @@ async function bandeau() {
   t("croix : réglage passé à « Jamais »", G.getPref() === "jamais" && G.etat().visible === false);
   G.setPref("auto");
   t("croix puis tuile : le bandeau revient, même itinéraire", G.etat().visible === true);
+  // Un seul interrupteur, 2D et 3D : setPref annonce le changement (la vue 3D y relit bouton, bandeau et chevrons).
+  const annonces = [];
+  w.CustomEvent = function (type, init) { this.type = type; this.detail = init && init.detail; };
+  w.dispatchEvent = function (ev) { annonces.push(ev.type + ":" + (ev.detail && ev.detail.pref)); return true; };
+  G.setPref("jamais"); G.setPref("auto");
+  t("réglage : setPref annonce kta:guidagePrefChange", annonces.join(",") ===
+    "kta:guidagePrefChange:jamais,kta:guidagePrefChange:auto");
+  delete w.dispatchEvent; delete w.CustomEvent;
 
   // Départ hors tracé : « rejoindre le tracé » + flèche relative au téléphone
   iti = Object.assign({}, it.road);                  // nouvelle road → état neuf
@@ -210,6 +220,15 @@ async function bandeau() {
   t("câblage : l'écran XL lit ItiGuidage.etat() à chaque tick",
     em.includes("    _majGuidage();") && em.includes("window.ItiGuidage.etat()"));
   t("câblage : tracking.js nourrit le bandeau à chaque pas", tr.includes("window.ItiGuidage.onPosition(position)"));
+  // 🪧 de la vue 3D = le réglage de l'app : plus de réglage propre à la vue (ancienne clé retirée au chargement).
+  const vo = src("js/vue3dOutils.js"), cf = src("js/config.js");
+  t("câblage : le 🪧 de la vue 3D lit et écrit ItiGuidage.getPref / setPref",
+    /function _guidageMontre\(\) \{[\s\S]{0,200}G\.getPref\(\) === "auto"/.test(vo) &&
+    /function _basculerGuidage\(\) \{[\s\S]{0,300}G\.setPref\(/.test(vo) &&
+    vo.includes('on(window, "kta:guidagePrefChange"'));
+  t("câblage : aucun réglage de guidage propre à la vue 3D",
+    !/Vue3DGuidage/.test(vo + cf + src("js/vue3dApi.js") + src("js/vue3dInterface.js")) &&
+    cf.includes('localStorage.removeItem("myktamap_v3d_guidage_v1")'));
   w.APP_CONFIG.smartNav = false;
 }
 
