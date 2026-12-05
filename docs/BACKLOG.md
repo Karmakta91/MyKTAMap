@@ -128,6 +128,15 @@
 
 ## Entrant
 
+- **Checkup 3D sous WebKit : 6 échecs connus** — photosPoi (Blob refusé par IndexedDB de WebKit sous Windows) et 5
+  « réglages » (densité sous charge : le ralentissement est simulé par CDP, propre à Chromium). Présents sur la base,
+  rejoués à l identique par les lots du 05/12/2026 ; à rendre conditionnels ou à sauter sous WebKit.
+  `qui: Claude · action: marquer ces 6 tests comme hors WebKit, avec la raison · fini: checkup-vue-3d WebKit 0 KO
+  · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
+- **ui.md : 2 renvois vers vue3d.md à reprendre** — « vue3d.md § Lampe › Limiter la portée » ne correspond à aucun
+  titre exact de vue3d.md depuis le déménagement de la doc 3D.
+  `qui: Claude · action: pointer le titre réel · fini: renvois sur un titre existant · depuis: 05/12/2026 · taille: XS
+  · id: ui-renvois-vue3d`
 - **Repères GPS : stockage** — liste persistante de repères (puits relevés) par plan, sans rien changer
   aux anciens plans ni à leur calage : créée dans la session, exportable en JSON depuis sa fenêtre, embarquée dans le ZIP
   par le Générateur. Seul usage : à l ouverture d un POI repéré, avertir si le calage s en écarte trop (vérité = déduite).

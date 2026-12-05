@@ -698,6 +698,18 @@ La zone apparaît avec un **motif hachuré rouge sombre** à 45°. Tout itinéra
 
 **Inclusion data layers** : le KMZ inclut **session + embedded**. Si ton plan a des roads/zones/points dans `chemin.json`, `puits.json` etc., ils sortent aussi (contrairement aux exports Full/Avancé/Conversion, qui ne contiennent que la session).
 
+
+### 🧭 Recaler une partie du plan (deux réseaux mal assemblés sur l'image)
+
+Symptôme : le plan est géoréférencé, une moitié tombe juste sur la vue aérienne, l'autre est décalée ou tournée (l'image de départ assemble deux réseaux par une jonction fausse). Un 3e point de calage ne règle pas ça : il corrige le plan entier d'un seul coup, pas une moitié.
+
+1. Caler le plan (Réglages du plan › Géoréférencement) sur des repères du réseau **resté juste** seulement.
+2. **Éditeur de données** (bouton de la barre de gauche, sous Exporter) › section **Transformer** › **Recaler une partie du plan**.
+3. Entourer le secteur décalé sur la carte, puis pointer au moins **2 repères** (un puits, une entrée…) : toucher sa place sur la carte, saisir sa vraie position GPS (décimal ou DMS). Dès 3 repères, l'écart de chacun s'affiche en mètres : un écart fort = repère mal saisi.
+4. Vérifier l'aperçu en tireté, puis Appliquer. Un seul Annuler revient en arrière.
+
+À savoir : seuls les **dessins** bougent (tous les niveaux), **l'image de fond reste telle quelle** ; la jonction entre les deux secteurs s'étire et reste raccordée, à reprendre à la main ensuite. Les objets d'un calque ne bougent qu'après « Passer ces calques en modification » (sinon l'app dit combien resteront en place).
+
 ---
 
 <!-- @@PROFIL usage -->
