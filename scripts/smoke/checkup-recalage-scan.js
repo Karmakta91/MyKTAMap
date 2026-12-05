@@ -309,6 +309,24 @@ function calquesAjoutes(page) {
     // ensemble, chaque objet du calque est en double côté plan (écarté), et les seuls repères qui restent sont
     // ceux de la copie, identiques au fichier : transformation ≈ identité, données posées non converties.
     console.log("— 6. Session polluée par une copie non convertie du fichier —");
+    // Le relevé synthétique du banc n'a aucun calque de données : sans points nommés dans les calques, les § 6 et 7
+    // n'ont rien à apparier côté plan (échelle « — », pas d'alerte). Le checkup pose alors un calque FICTIF de 20
+    // points nommés (lecture de getAllEmbeddedPoints, seule source des calques pour l'outil), retiré après le § 7.
+    await page.evaluate(function () {
+      const reel = (typeof window.getAllEmbeddedPoints === "function" ? window.getAllEmbeddedPoints() : []) || [];
+      if (reel.filter(function (p) { return p && p.nom; }).length >= 6) return;
+      const W = window.APP_CONFIG.imageWidth, H = window.APP_CONFIG.imageHeight;
+      const niv = window.APP_CONFIG.multiLevel ? (window.APP_CONFIG.activeLevel || 0) : undefined;
+      const fictifs = [];
+      for (let i = 0; i < 20; i++) {
+        const p = { nom: "Salle fictive calque " + (i + 1), x: Math.round(W * (0.1 + 0.04 * i)),
+          y: Math.round(H * (0.15 + 0.035 * ((i * 7) % 20))), tags: ["salle"] };
+        if (niv !== undefined) p.level = niv;
+        fictifs.push(p);
+      }
+      window.__ckRecalEmb = window.getAllEmbeddedPoints;
+      window.getAllEmbeddedPoints = function () { return reel.concat(fictifs); };
+    });
     const calque = await page.evaluate(function () {
       const pts = window.getAllEmbeddedPoints();
       const cle = function (n) { return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ""); };
@@ -403,6 +421,9 @@ function calquesAjoutes(page) {
       verifier(!b7.alerte, "écarter : l'alerte disparaît", b7);
     }
     await fermerOutil(page);
+    await page.evaluate(function () {
+      if (window.__ckRecalEmb) { window.getAllEmbeddedPoints = window.__ckRecalEmb; delete window.__ckRecalEmb; }
+    });
   } catch (e) {
     pb("exception du harnais : " + (e && e.message));
   } finally {
