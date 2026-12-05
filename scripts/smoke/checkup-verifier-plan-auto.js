@@ -6,7 +6,7 @@
 // Sur le relevé fictif, objets FICTIFS posés hors de l'image (un tracé à travers une zone inaccessible, un tracé
 // jonction du niveau 0 au niveau 0) :
 //   · ouverture : passe au repos après le plan prêt ; pastille du nombre sur la carte Vérifier le plan de l'Éditeur
-//     de données, ouvert par son bouton de la barre de gauche (plus de tuile dans Exporter) ; UN toast « warn » s'il y a des bloquants ;
+//     de données, ouvert par son bouton de la barre de gauche (plus de tuile dans Exporter), pastille aussi sur ce bouton (elle part à 0, suit « Vu, normal ») ; UN toast « warn » s'il y a des bloquants ;
 //   · réouverture au même nombre : pas de second toast ; nombre changé : un nouveau toast ;
 //   · « Vu, normal » : la pastille baisse sans nouvelle passe ;
 //   · urgence (mode urgence actif) et plan en lecture seule : pastille seule, aucun toast ;
@@ -169,6 +169,18 @@ function ouvertureParBouton(page) {
   });
 }
 
+// Pastille du bouton « Éditeur de données » de la barre : nombre affiché, 0 si absente.
+function pastilleBouton(page) {
+  return page.evaluate(function () {
+    const titre = window.I18n.t("ui.group.editeur");
+    const b = Array.from(document.querySelectorAll("a[role='button']")).find(function (a) {
+      return (a.getAttribute("title") || "") === titre;
+    });
+    const p = b ? b.querySelector("[data-kta-verif-pastille]") : null;
+    return p ? Number(p.textContent) : 0;
+  });
+}
+
 async function jouer(nav, moteur) {
   _prefixe = "[" + moteur + "] ";
   console.log("\n══ " + moteur + " ══");
@@ -222,6 +234,9 @@ async function jouer(nav, moteur) {
       "le bouton Éditeur de données de la barre ouvre l'éditeur (pastille " + n1 + " sur Vérifier le plan)", tu);
     verifier(tu.tuileExport === false, "plus de tuile Éditeur de données dans le lanceur Exporter", tu);
 
+    const pb = await pastilleBouton(page);
+    verifier(pb === n1, "pastille " + n1 + " sur le bouton Éditeur de données de la barre", pb);
+
     // ── 4. Même nombre à la réouverture : pas de second toast ──
     await ouvrirPlan(page);
     e = await passeFaite(page);
@@ -236,6 +251,23 @@ async function jouer(nav, moteur) {
     });
     verifier(vu === n1 - 1, "« Vu, normal » exclu du compte, aussitôt (" + n1 + " → " + vu + ")");
     await page.evaluate(function () { window.setPlanVerifVus(null, []); });
+    // Par l'outil (KtaVerifierPlan.marquerVu / retablirTout) : le bouton de la barre suit aussitôt.
+    const apresVu = await page.evaluate(function () {
+      window.KtaVerifierPlan.marquerVu({ cle: "C1|rd_vpa_coupe|zn_vpa_dur" });
+      const lire = function () {
+        const titre = window.I18n.t("ui.group.editeur");
+        const b = Array.from(document.querySelectorAll("a[role='button']")).find(function (a) {
+          return (a.getAttribute("title") || "") === titre;
+        });
+        const p = b && b.querySelector("[data-kta-verif-pastille]");
+        return p ? Number(p.textContent) : 0;
+      };
+      const vu = lire();
+      window.KtaVerifierPlan.retablirTout();
+      return { vu: vu, rendu: lire() };
+    });
+    verifier(apresVu.vu === n1 - 1 && apresVu.rendu === n1,
+      "« Vu, normal » puis rétabli : la pastille du bouton baisse puis remonte", apresVu);
 
     // ── 6. Urgence : nombre changé, pastille seule ──
     const ls0 = await page.evaluate(function () { return localStorage.getItem("myktamap_verif_auto_v1"); });
@@ -346,6 +378,13 @@ async function jouer(nav, moteur) {
       window.setZones(garder(window.getZones()));
       if (window.SessionPersist && typeof window.SessionPersist.save === "function") window.SessionPersist.save();
     });
+    // Corrigé : le plan repasse au nombre d'origine, la pastille du bouton part si plus aucun bloquant.
+    await repasser(page);
+    e = await passeFaite(page);
+    const pFin = await pastilleBouton(page);
+    verifier(e.nombre === n0 && pFin === n0,
+      "bloquants corrigés : " + (n0 ? "pastille " + n0 : "plus de pastille") + " sur le bouton de la barre",
+      { nombre: e.nombre, pastille: pFin });
     verifier(erreurs.length === 0, "aucune erreur de page", erreurs);
   } finally {
     await page.close();

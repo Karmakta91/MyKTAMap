@@ -877,6 +877,11 @@ function _creerGroupeAccordeon(config) {
     btnPrincipal.href      = "#";
     btnPrincipal.setAttribute("role", "button");
     btnPrincipal.title     = config.titre;
+    // Pastille facultative (module qui la fournit) : le bouton devient hôte, tenu à jour par ce module.
+    if (typeof config.pastille === "function") {
+      btnPrincipal.setAttribute("data-kta-verif-hote", "");
+      btnPrincipal.insertAdjacentHTML("beforeend", config.pastille());
+    }
 
     // 🔒 Outil de dessin grisé (lecture seule) : posé AVANT l'écouteur du groupe, qu'il coupe
     // (stopImmediatePropagation). Droit revenu sans événement : on dégrise et le clic passe.
@@ -2290,6 +2295,8 @@ function initInterface() {
     iconePrincipale: window.ktaIcone("table"),
     titre: window.I18n.t("ui.group.editeur"),
     position: "topleft",
+    // Bloquants de la passe légère de Vérifier le plan (js/verifierPlanAuto.js), absente à 0.
+    pastille: function() { return window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : ""; },
     soloAction: function() {
       if (window.ouvrirTableEditor) window.ouvrirTableEditor();
       else window.ktaAlerte(window.I18n.t("ui.alert.tableEditorIndispo"), { type: "erreur" });
