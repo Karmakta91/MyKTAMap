@@ -377,7 +377,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   panneau d'extension reprend la même fonction pour que la carte et sa liste concordent. `masquerPersonne(id, bool)` / `personneMasquee(id)` (14/10/2026) : ni repère ni trace, plus suivie, oublié en sortie de plan (`reinitialiser`). `presenceActive()` / `basculerPresence()` : une erreur de
   l'extension = inactif. Sans extension : pas de tuile, rien n'est lu.
   **Place de la vue 3D** (facultatif) : `presence.vue3d(p)` reçoit, par `KtaExtensions.positionVue3D(p)` (seule
-  prise appelée par `js/vue3d.js > _publierPosition`), la place d'où l'utilisateur regarde quand il se déplace à la
+  prise appelée par `js/vue3dInterface.js > _publierPosition`), la place d'où l'utilisateur regarde quand il se déplace à la
   main en mode **libre** : `{ x, y, niveau, cap, source: "vue3d", ts }` (coordonnées plan arrondies à 0,1 px, cap en
   degrés depuis le haut du plan, normalisé 0–360, `null` si illisible ; niveau entier ou `null`), remise seulement
   quand elle a bougé de 0,5 m, tourné de 10° ou changé de niveau ; `null` en repassant en suivi et à la fermeture.
@@ -387,7 +387,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   `source: "vue3d"` (et `cap` facultatif) est marquée partout — repère au contour pointillé, tourné vers son cap,
   pastille « 3D » et « en vue 3D » dans l'étiquette (`presence.vue3d.*`), pseudo suivi de « 3D » sur la silhouette
   de la vue 3D ; toute autre valeur de `source` = position ordinaire. Sans extension : rien n'est remis.
-- **Vue 3D** (`js/vue3d.js > _majEquipe`) : redessine en relief, en **lecture seule**, ce que `KtaPresences` affiche
+- **Vue 3D** (`js/vue3dObjets.js > _majEquipe`) : redessine en relief, en **lecture seule**, ce que `KtaPresences` affiche
   déjà sur la carte : présences (silhouette et pseudo au niveau affiché, masquages respectés, « 3D » pour une place
   `source: "vue3d"`), repères (`calques()` + `reperes(nom)`), itinéraires publiés (tirets jaunes au sol). Elle relit
   seulement quand `KtaPresences.version()` change (monte à chaque dessin et à `reinitialiser`). Aucune requête ; une

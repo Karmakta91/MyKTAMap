@@ -409,7 +409,7 @@ async function pc(nav) {
   z = await zoneDe(page, "zn_sr_r");
   verifier(/Lecture seule/.test(ro.statut) && z.comble === null, "lecture seule : cran refusé, dit dans la fiche, rien d'écrit", ro);
 
-  // Fiche hébergée hors de la carte, comme le fait la vue 3D (vue3d.js > _ouvrirFicheObjet : hôte sans couche, option
+  // Fiche hébergée hors de la carte, comme le fait la vue 3D (vue3dInterface.js > _ouvrirFicheObjet : hôte sans couche, option
   // `horsCarte`) : un cran touché la réécrit SUR PLACE — jamais fermée, rien d'ouvert sur la carte cachée dessous —
   // et le geste suivant agit encore (écouteurs reposés). L'hôte est simulé ici : la vue 3D n'est pas ouverte.
   const h = await page.evaluate(async function () {

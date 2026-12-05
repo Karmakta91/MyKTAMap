@@ -1482,7 +1482,7 @@ function setPlanDistTotTousNiveaux(planId, value) {
 window.getPlanDistTotTousNiveaux = getPlanDistTotTousNiveaux;
 window.setPlanDistTotTousNiveaux = setPlanDistTotTousNiveaux;
 
-// ── Vue d'édition de la 3D retenue, par plan, sur cet appareil (vue3d.js > _retenirEdition) ──────────────────
+// ── Vue d'édition de la 3D retenue, par plan, sur cet appareil (vue3dApi.js > _retenirEdition) ──────────────────
 // Pref `vue3dEdition` = { on: bool, recul: m, inclinaison: ° } ; absente ou illisible → null (hauteur d'yeux, zoom et
 // inclinaison par défaut). Bornes appliquées par la vue. La place de la caméra libre ne se retient pas.
 function getPlanEditionVue3D(planId) {
@@ -1506,7 +1506,7 @@ window.setPlanEditionVue3D = setPlanEditionVue3D;
 
 // ── Commandes de la vue 3D : « Pavé classique » au lieu du joystick au téléphone, réglage de CET appareil ──────
 // localStorage["myktamap_v3d_pave_v1"] = "1" | "0" (défaut : joystick). Lu à l'ouverture de la vue
-// (vue3d.js > _commandesVoulues) ; au PC (pointeur fin) le pavé est là de toute façon.
+// (vue3dInterface.js > _commandesVoulues) ; au PC (pointeur fin) le pavé est là de toute façon.
 const V3D_PAVE_CLE = "myktamap_v3d_pave_v1";
 function getVue3DPave() {
   try { return localStorage.getItem(V3D_PAVE_CLE) === "1"; } catch (e) { return false; }
@@ -1519,7 +1519,7 @@ window.setVue3DPave = setVue3DPave;
 
 // ── Boussole de la vue 3D (rose en bas à gauche) : montrée ou non, réglage de CET appareil ─────────────────────
 // localStorage["myktamap_v3d_boussole_v1"] = "0" (masquée) | "1" ; absente → montrée. Réglée dans la tuile ⚙️ de la
-// vue (vue3d.js > _basculerBoussole).
+// vue (vue3dInterface.js > _basculerBoussole).
 const V3D_BOUSSOLE_CLE = "myktamap_v3d_boussole_v1";
 function getVue3DBoussole() {
   try { return localStorage.getItem(V3D_BOUSSOLE_CLE) !== "0"; } catch (e) { return true; }
@@ -1532,7 +1532,7 @@ window.setVue3DBoussole = setVue3DBoussole;
 
 // ── Mini-carte de la vue 3D (médaillon en haut à droite) : montrée ou non, réglage de CET appareil ───────────────
 // localStorage["myktamap_v3d_minicarte_v1"] = "0" (masquée) | "1" ; absente → montrée. Réglée dans la tuile ⚙️ de la
-// vue, à côté de la boussole (vue3d.js > _basculerMiniCarte).
+// vue, à côté de la boussole (vue3dOutils.js > _basculerMiniCarte).
 const V3D_MINICARTE_CLE = "myktamap_v3d_minicarte_v1";
 function getVue3DMiniCarte() {
   try { return localStorage.getItem(V3D_MINICARTE_CLE) !== "0"; } catch (e) { return true; }
@@ -1545,7 +1545,7 @@ window.setVue3DMiniCarte = setVue3DMiniCarte;
 
 // ── Lignes au sol de la vue 3D (rubans des tracés, liseré des galeries, ronds d'intersection) : réglage de CET appareil
 // localStorage["myktamap_v3d_lignessol_v1"] = "0" (masquées) | "1" ; absente → montrées. Réglée dans la tuile ⚙️ de la
-// vue (vue3d.js > _basculerLignesSol) ; la carte 2D n'en sait rien (ses filtres ≡ restent la seule règle des tracés).
+// vue (vue3dOutils.js > _basculerLignesSol) ; la carte 2D n'en sait rien (ses filtres ≡ restent la seule règle des tracés).
 const V3D_LIGNES_SOL_CLE = "myktamap_v3d_lignessol_v1";
 function getVue3DLignesSol() {
   try { return localStorage.getItem(V3D_LIGNES_SOL_CLE) !== "0"; } catch (e) { return true; }
@@ -1558,7 +1558,7 @@ window.setVue3DLignesSol = setVue3DLignesSol;
 
 // ── Guidage dans la vue 3D (bandeau de consigne, chevrons au sol) : montré ou non, réglage de CET appareil ────────
 // localStorage["myktamap_v3d_guidage_v1"] = "0" (coupé) | "1" ; absente → montré. Réglé dans la tuile ⚙️ de la vue
-// (vue3d.js > _basculerGuidage). ⚠️ contrat : ne masque qu'en 3D ; la préférence du guidage 2D (ItiGuidage) et son
+// (vue3dOutils.js > _basculerGuidage). ⚠️ contrat : ne masque qu'en 3D ; la préférence du guidage 2D (ItiGuidage) et son
 // état ne changent pas, et un guidage d'urgence s'affiche toujours.
 const V3D_GUIDAGE_CLE = "myktamap_v3d_guidage_v1";
 function getVue3DGuidage() {
@@ -1572,7 +1572,7 @@ window.setVue3DGuidage = setVue3DGuidage;
 
 // ── Textures des structures dans la vue 3D (roche brute, parpaing) : actives ou non, réglage de CET appareil ──
 // localStorage["myktamap_v3d_textures_v1"] = "0" (couleurs de la légende) | "1" ; absente → textures. Réglé dans la
-// tuile ⚙️ de la vue (vue3d.js > _basculerTextures). ⚠️ contrat : coupé, la vue rend exactement les couleurs de la
+// tuile ⚙️ de la vue (vue3dOutils.js > _basculerTextures). ⚠️ contrat : coupé, la vue rend exactement les couleurs de la
 // légende (couleurs choisies et types perso compris).
 const V3D_TEXTURES_CLE = "myktamap_v3d_textures_v1";
 function getVue3DTextures() {
@@ -1588,7 +1588,7 @@ window.setVue3DTextures = setVue3DTextures;
 // localStorage["myktamap_v3d_textures_hd_v1"] = "0" (coupé) | "1" ; absente → selon l'appareil (décision produit) :
 // coupé au doigt (window.ktaAppareilTactile : quatre fois plus de pixels à dessiner à l'ouverture et à garder en
 // mémoire, une lecture de texture de plus par pixel proche), allumé au pointeur fin. Réglé dans la tuile ⚙️ de la
-// vue (vue3d.js > _basculerTexturesHD). ⚠️ contrat : sans effet tant que les textures sont coupées
+// vue (vue3dOutils.js > _basculerTexturesHD). ⚠️ contrat : sans effet tant que les textures sont coupées
 // (getVue3DTextures) ; le réglage est gardé tel quel pour le jour où elles reviennent.
 const V3D_TEXTURES_HD_CLE = "myktamap_v3d_textures_hd_v1";
 function getVue3DTexturesHD() {
@@ -1607,7 +1607,7 @@ window.setVue3DTexturesHD = setVue3DTexturesHD;
 // ── Fiches des objets au toucher dans la vue 3D (structure, zone, tracé), réglage de CET appareil ───────────────
 // localStorage["myktamap_v3d_fiches_objets_v1"] = "0" (coupé) | "1" ; absente → selon le pointeur (décision produit) :
 // coupé au doigt (window.ktaAppareilTactile, pointer: coarse : une fiche ouverte par erreur gêne l'écran), ouvert au
-// pointeur fin. Réglé dans la tuile ⚙️ de la vue (vue3d.js > _basculerFichesObjets). ⚠️ contrat : un panneau de POI
+// pointeur fin. Réglé dans la tuile ⚙️ de la vue (vue3dOutils.js > _basculerFichesObjets). ⚠️ contrat : un panneau de POI
 // ouvre toujours sa fiche ; une greffe `fiches: false` coupe tout, quel que soit ce réglage.
 const V3D_FICHES_CLE = "myktamap_v3d_fiches_objets_v1";
 function getVue3DFichesObjets() {
@@ -1625,7 +1625,7 @@ window.setVue3DFichesObjets = setVue3DFichesObjets;
 
 // ── Portée de la vue 3D (brouillard, profondeur, lampe, tuiles), réglage de CET appareil ────────────────────────
 // localStorage["myktamap_v3d_portee_v1"] = mètres entiers, bornés à V3D_PORTEE ; absente ou illisible → défaut.
-// Réglée par le curseur de la tuile ⚙️ (vue3d.js > reglerPortee). ⚠️ contrat : la borne haute coûte des tuiles et
+// Réglée par le curseur de la tuile ⚙️ (vue3dDeplacement.js > reglerPortee). ⚠️ contrat : la borne haute coûte des tuiles et
 // du temps par image (mesures : checkup-vue-3d.js, KTA_V3D_PERF) ; ne la monter qu'avec de nouvelles mesures.
 const V3D_PORTEE_CLE = "myktamap_v3d_portee_v1";
 const V3D_PORTEE = { min: 15, max: 100, defaut: 30 };
@@ -1650,9 +1650,9 @@ window.setVue3DPortee = setVue3DPortee;
 
 // ── 🛡️ Portée limitée de la vue 3D (anti-crash mémoire), réglage de CET appareil ───────────────────────────────
 // localStorage["myktamap_v3d_limiter_portee_v1"] = "0" (décochée) | "1" ; absente ou illisible → cochée (portée
-// bornée à V3D_PORTEE, recul et scène plafonnés : vue3d.js > _limitee). ["myktamap_v3d_portee_tout_v1"] = "1" : cran
+// bornée à V3D_PORTEE, recul et scène plafonnés : vue3dDeplacement.js > _limitee). ["myktamap_v3d_portee_tout_v1"] = "1" : cran
 // « Tout le plan » du curseur de portée, qui ne vaut que décochée. ⚠️ contrat (décision produit) : au doigt
-// (window.ktaAppareilTactile), la vue la recoche à chaque ouverture (vue3d.js > ouvrir) ; au pointeur fin, décochée
+// (window.ktaAppareilTactile), la vue la recoche à chaque ouverture (vue3dApi.js > ouvrir) ; au pointeur fin, décochée
 // reste décochée.
 const V3D_LIMITER_PORTEE_CLE = "myktamap_v3d_limiter_portee_v1";
 const V3D_PORTEE_TOUT_CLE = "myktamap_v3d_portee_tout_v1";
@@ -1678,7 +1678,7 @@ window.setVue3DPorteeTout = setVue3DPorteeTout;
 // ── Niveaux montrés par la vue 3D, réglage de CET appareil ──────────────────────────────────────────────────────
 // localStorage["myktamap_v3d_niveaux_vus_v1"] = "voisins" (le niveau actif et ceux juste au-dessus et au-dessous) |
 // "tous" | "mien" (le niveau actif seul) ; absente ou illisible → "voisins". ⚠️ contrat (décision produit) : au doigt
-// (window.ktaAppareilTactile), la vue revient à « voisins » à chaque ouverture (vue3d.js > _niveauxVusVoulu, la
+// (window.ktaAppareilTactile), la vue revient à « voisins » à chaque ouverture (vue3dNiveaux.js > _niveauxVusVoulu, la
 // mémoire d'un téléphone) ; au pointeur fin, le choix est retenu.
 const V3D_NIVEAUX_VUS = ["voisins", "tous", "mien"];
 const V3D_NIVEAUX_VUS_CLE = "myktamap_v3d_niveaux_vus_v1";
@@ -1695,7 +1695,7 @@ function setVue3DNiveauxVus(v) {
 }
 // localStorage["myktamap_v3d_estomper_v1"] = "1" | "0" ; absente ou illisible → "1" (décision produit : estompés par
 // défaut, retenu sur l'appareil, au doigt comme au pointeur). En vue d'édition seulement, les autres niveaux montrés
-// sont estompés (vue3d.js > _estomperVoisins) ; à hauteur d'yeux, rien ne change.
+// sont estompés (vue3dNiveaux.js > _estomperVoisins) ; à hauteur d'yeux, rien ne change.
 const V3D_ESTOMPER_CLE = "myktamap_v3d_estomper_v1";
 function getVue3DEstomper() {
   try { return localStorage.getItem(V3D_ESTOMPER_CLE) !== "0"; } catch (e) { return true; }
@@ -1713,9 +1713,9 @@ window.setVue3DNiveauxVus = setVue3DNiveauxVus;
 // ── Lampe de la vue 3D : intensité, faisceau, Plein jour, réglages de CET appareil ──────────────────────────────
 // localStorage["myktamap_v3d_lampe_intensite_v1"] = % entier (V3D_LAMPE.intensite, 100 = la lampe d'origine),
 // ["myktamap_v3d_faisceau_v1"] = ° entiers de cône total (V3D_LAMPE.faisceau), ["myktamap_v3d_jour_v1"] = "1" | "0" ;
-// absente ou illisible → défaut. Réglés dans la tuile ⚙️ (vue3d.js > reglerLampe, reglerFaisceau, reglerPleinJour).
+// absente ou illisible → défaut. Réglés dans la tuile ⚙️ (vue3dDeplacement.js > reglerLampe, reglerFaisceau, reglerPleinJour).
 // Ancienne clé myktamap_v3d_lampe_v1 ("normale" | "forte" | "jour") lue tant que la nouvelle est absente : « forte »
-// = V3D_LAMPE_FORTE % (la même lampe, vue3d.js > _courbeLampe), « jour » = Plein jour ; jamais réécrite.
+// = V3D_LAMPE_FORTE % (la même lampe, vue3dDeplacement.js > _courbeLampe), « jour » = Plein jour ; jamais réécrite.
 // ⚠️ contrat : c'est la préférence ; la vue peut l'ignorer un temps (greffe qui fige les réglages) sans la réécrire.
 const V3D_LAMPE = { intensite: { min: 25, max: 300, defaut: 100 }, faisceau: { min: 40, max: 160, defaut: 71 } };
 const V3D_LAMPE_FORTE = 200;
@@ -1855,7 +1855,7 @@ window.ktaBoutonsZoomPartout = function () {
   _cartesZoom.slice().forEach(function (c) {
     try { ktaBoutonsZoom(c); } catch (e) { console.warn("[Config] Boutons de zoom :", e); }
   });
-  // La vue 3D (vue3d.js > _majBoutonsIncl) relit le réglage à ce signal.
+  // La vue 3D (vue3dDeplacement.js > _majBoutonsIncl) relit le réglage à ce signal.
   try { window.dispatchEvent(new CustomEvent("kta:zoomBoutonsChange")); } catch (e) { /* vieux navigateur */ }
 };
 window.getPlanShowsIntersections   = getPlanShowsIntersections;

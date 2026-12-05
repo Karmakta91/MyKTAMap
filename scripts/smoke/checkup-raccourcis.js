@@ -17,7 +17,7 @@
 // Gestes tactiles (section des appareils tactiles) : prouvés par checkup-rotation-manuelle.js (deux doigts),
 // checkup-ajuster-sommets.js (appui long) et checkup-vue-3d.js (gestes à deux doigts de la vue d'édition).
 // Usage : node scripts/smoke/checkup-raccourcis.js (SMOKE_PORT pour une autre copie) · code : js/shortcutsCheatsheet.js,
-// js/vue3d.js > raccourcis · doc : docs/architecture/ui.md § Raccourcis clavier
+// js/vue3dInterface.js > raccourcis · doc : docs/architecture/ui.md § Raccourcis clavier
 // =====================================================================
 "use strict";
 
@@ -697,7 +697,7 @@ async function section3D(page) {
     { droit: g.cap, ctrl: g2.cap });
   joue("v3d.cap");
 
-  // Clic long + glisser sur un sommet de la mesure, vue d'édition : il se déplace (vue3d.js > _ajusterAppui).
+  // Clic long + glisser sur un sommet de la mesure, vue d'édition : il se déplace (vue3dOutils.js > _ajusterAppui).
   const somm = await page.evaluate(async function () {
     const K = window.KtaVue3D, e = K.etat(), sc = window.APP_CONFIG.scale;
     if (e.vue !== "plongee") K.basculerVue();
@@ -776,7 +776,7 @@ async function section3D(page) {
   verifier(!fin, "3D : Échap → la vue se ferme");
   joue("v3d.echap");
   s3 = await page.evaluate(function () { return !!window.modeMesure; });
-  verifier(!s3, "3D : la vue fermée par Échap éteint 📐 (règle de la vue : vue3d.js > _quitterDessin)", { arme: s3 });
+  verifier(!s3, "3D : la vue fermée par Échap éteint 📐 (règle de la vue : vue3dOutils.js > _quitterDessin)", { arme: s3 });
   await page.evaluate(function () { window._desactiverTousLesModes(); window.resetMesure(); window.HistoryManager.reset(); });
 }
 

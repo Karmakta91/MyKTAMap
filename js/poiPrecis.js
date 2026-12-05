@@ -11,7 +11,7 @@
 // place de l'icône. Absent = rien ne change nulle part.
 // ⚠️ contrat : les passages entre niveaux (poiJonction.js > porteNiveaux : jes, jpe, jps, peo, eso, pa) n'en ont
 // pas (leurs raccords validés jouent ce rôle) : pas de bouton, champ ignoré partout (lire → null).
-// Lecteurs : vue 3D (galerieEmprise.js > _departPassage, vue3d.js > _segmentsChatiere, panneau), itinéraire (cible :
+// Lecteurs : vue 3D (galerieEmprise.js > _departPassage, vue3dObjets.js > _segmentsChatiere, panneau), itinéraire (cible :
 // « Y aller », étape, repère du guidage), « 📍 Je suis ici » (cible, utils.js > _ktaPopupAction, emergencyMode.js) ;
 // cible d'une chatière = le milieu de son tracé mesuré en longueur (centre). Exports KMZ / GPX / GeoJSON : l'icône
 // (décision produit) ; export image avancé et PDF : le dessin de la carte (peindre), case « Points précis ».
@@ -148,7 +148,7 @@
 
   // ── Mode « Touchez le point exact » (genre « precis ») ou « Touchez le nouvel emplacement » (« deplacer ») ──────
   // 📍 Déplacer (fiche de la vue 3D) repose l'ICÔNE par editor.js > ktaDeplacerPointSession (la règle de
-  // Repositionner) ; la vue 3D change son toucher au sol en clic de la carte (vue3d.js > _poserAuSol).
+  // Repositionner) ; la vue 3D change son toucher au sol en clic de la carte (vue3dInterface.js > _poserAuSol).
   let _mode = null;   // { genre, id, x, y, nom, multi, pts, carte, handler, temp }
 
   function enCours() {

@@ -13,12 +13,12 @@
 // Vue rasante (plan V2 à 5 px/m, sans structure : l'horizon est dégagé), pixels d'une capture avec puis sans le plan
 // au sol : de 8 à 40 px sous l'horizon (de ~600 à ~70 m de la caméra), chaque ligne montre le plan.
 // Plan dense zoomé au plus près : texture proche à 40 px/m au moins.
-// 🩸 Falsifié : avec l'emprise de la proche tirée de la portée (vue3d.js > _rayonVue), 20 → 0,8 px/m sur le relevé
+// 🩸 Falsifié : avec l'emprise de la proche tirée de la portée (vue3dDeplacement.js > _rayonVue), 20 → 0,8 px/m sur le relevé
 // fictif, niveau de tuiles plus grossier sur le plan V2 ; avec une seule texture tenue au cadrage, sol nu au-delà de
 // ~70 m en vue rasante et 20 px/m au plus près sur le plan dense.
 // Usage : node scripts/smoke/checkup-plan-sol-portee.js (SMOKE_PORT pour une autre copie ; KTA_CAPTURES=<dossier>
 // hors dépôt pour les captures cochée / décochée)
-// Doc : vue3d.js > PLAN_SOL, _cotePlanProche, _empriseLoin (⚠️ contrat)
+// Doc : vue3dOutils.js > PLAN_SOL, _cotePlanProche, _empriseLoin (⚠️ contrat)
 // =====================================================================
 "use strict";
 

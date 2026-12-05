@@ -37,7 +37,7 @@ part avec lui.
   | `prise` | où il se greffe : `"vue3d"` seulement (une prise nouvelle vient avec l'add-on qui la justifie) |
   | `secret` | `true` : absent de Configuration › Add-ons et du bouton 🎮, lancé par son code seul (`mkmg`) |
   | `parDefaut` | add-on visible : `false` pour le livrer éteint (absent = allumé, décision produit) |
-  | `code` | code de la vue 3D qui le lance (`"bas6"`), émis par `vue3d.js > _lancerAddon` ; un seul add-on par code ; obligatoire pour un secret, facultatif pour un visible (🎮 suffit) |
+  | `code` | code de la vue 3D qui le lance (`"bas6"`), émis par `vue3dOutils.js > _lancerAddon` ; un seul add-on par code ; obligatoire pour un secret, facultatif pour un visible (🎮 suffit) |
   | `entree` | script chargé en premier, parmi `fichiers` ; il charge lui-même le reste |
   | `fichiers` | TOUS ses fichiers, chemins sous `js/`, `css/` ou `img/` : ce que le précache prend |
   | `titre` | `{ fr, en, es }` (Réglages, ConfAdmin) |
@@ -60,11 +60,11 @@ part avec lui.
 1. **Déclencheur** : add-on **visible** → bouton **🎮 Add-ons**, dernière ligne de la tuile ⚙️ de la vue 3D (la
    rangée du haut tient sur une ligne au téléphone), montré seulement s'il y a au moins un add-on visible allumé ; un
    seul se lance tout de suite, plusieurs passent par un choix (`ktaConfirm`, boutons radio) ; rien pendant une
-   greffe. Add-on **secret** → un code dans la vue 3D. `vue3d.js > CODE_BAS` (décision produit) : 6 appuis vers le bas en moins
+   greffe. Add-on **secret** → un code dans la vue 3D. `vue3dOutils.js > CODE_BAS` (décision produit) : 6 appuis vers le bas en moins
    de 2 s — ▼ du pavé, ↓ ou S (répétition du clavier ignorée), ou coup bref du joystick vers le bas (relâché moins de
    0,5 s après la sortie de la zone morte, toujours à plus de 135° de l'avant), sans autre commande de déplacement
    entre deux (elle remet le compte à 0). `window` reçoit `kta:vue3dCode` (`detail.code = "bas6"`).
-2. **Chargement** : `vue3d.js > _lancerManifeste` (par `_lancerAddon` pour un code, `_choisirAddon` pour 🎮) prend le
+2. **Chargement** : `vue3dOutils.js > _lancerManifeste` (par `_lancerAddon` pour un code, `_choisirAddon` pour 🎮) prend le
    manifeste au registre, refuse un add-on éteint (`KtaRegistreAddons.actif`), puis pose une fois son `entree` (même
    origine, CSP `script-src 'self'`) ; un appel répété pendant ce temps ne lance qu'une fois. Un add-on absent ou un manifeste illisible laisse un avertissement
    en console, rien d'autre.
@@ -137,8 +137,8 @@ qui vit avec la vue ouverte ; sans greffon, la vue ne crée rien (ni calque, ni 
 | `avatar` | silhouette dorée de la vue d'édition masquée (l'add-on dessine la sienne) |
 | `commandes` | joystick et pavé retirés (une carte à toucher là où est le pouce) ; 🩸 `display` en style, le pavé étant en grille |
 | `plongee` | vue d'édition interdite : bouton ✏️ grisé, `basculerVue` et `zoomer` refusés, retour à hauteur d'yeux si l'on y était |
-| `fiches` | un toucher bref sur la scène n'ouvre plus rien (ni fiche de POI, de structure, de zone ou de tracé, ni nom d'un membre) : il est au greffon (un jeu qui tire au doigt) ; une fiche ouverte se ferme. ⚠️ Coupe aussi le **dessin** depuis la vue plongeante : barre ✏️ masquée, outil éteint, aucun sommet posé même si un outil de la carte était armé (`vue3d.js > _dessinPermis`) ; le jeu `mkmg` n'édite donc jamais le plan. Cache aussi **🔍 Rechercher** de la colonne et refuse « y aller » depuis la recherche (`_rechercheDispo`, toast) |
-| `miniCarte` | mini-carte de la vue masquée (médaillon en haut à droite, refermée si elle était agrandie) ; le réglage 🗺️ de l'appareil n'est pas réécrit et revient au retrait (`vue3d.js > _appliquerMiniCarte`) |
+| `fiches` | un toucher bref sur la scène n'ouvre plus rien (ni fiche de POI, de structure, de zone ou de tracé, ni nom d'un membre) : il est au greffon (un jeu qui tire au doigt) ; une fiche ouverte se ferme. ⚠️ Coupe aussi le **dessin** depuis la vue plongeante : barre ✏️ masquée, outil éteint, aucun sommet posé même si un outil de la carte était armé (`vue3dOutils.js > _dessinPermis`) ; le jeu `mkmg` n'édite donc jamais le plan. Cache aussi **🔍 Rechercher** de la colonne et refuse « y aller » depuis la recherche (`_rechercheDispo`, toast) |
+| `miniCarte` | mini-carte de la vue masquée (médaillon en haut à droite, refermée si elle était agrandie) ; le réglage 🗺️ de l'appareil n'est pas réécrit et revient au retrait (`vue3dOutils.js > _appliquerMiniCarte`) |
 | `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), intensité 100 %, faisceau de 71° et Plein jour coupé, trois curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
 
 Deux **facteurs** (nombre de 0 à 1, 1 = normal, rendus au retrait) :

@@ -11,7 +11,7 @@
 // pastille à symbole et teinte de la charte posée près de l'objet. Rien n'est lu ni envoyé ici ; sans extension,
 // aucun calque, aucun coût.
 // Expose window.KtaPresences (afficher, afficherItineraires, afficherReperes, couleurDe, reinitialiser, actions ;
-// lecture : liste, itineraires, calques, reperes, version — la vue 3D les redessine en relief, vue3d.js > _majEquipe).
+// lecture : liste, itineraires, calques, reperes, version — la vue 3D les redessine en relief, vue3dObjets.js > _majEquipe).
 // Garde-fou : scripts/check-extensions.js
 (function () {
   "use strict";

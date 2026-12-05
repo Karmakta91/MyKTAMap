@@ -147,7 +147,7 @@
   }
 
   // Données incohérentes de la table (signalées, jamais bloquantes : la vue 3D reste dessinable, vue3d.js >
-  // _altitudeVoisin, et entremêle les deux niveaux, vue3d.js > _entreDe). De deux niveaux qui se suivent dans la table
+  // _altitudeVoisin, et entremêle les deux niveaux, vue3dNiveaux.js > _entreDe). De deux niveaux qui se suivent dans la table
   // avec un sol chacun (H au-dessus, B au-dessous), chevauchement = sol(B) + hauteur(B) − sol(H), soit l'écart de B
   // changé de signe quand H = B + 1 (config.js > calculerNiveauVertical) ; un seul message par paire, le plus grave :
   //   ordre : sol(H) ≤ sol(B) ; noyé : chevauchement ≥ la plus petite des deux hauteurs ; écart : chevauchement > 0

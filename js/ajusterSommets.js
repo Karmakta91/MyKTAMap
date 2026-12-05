@@ -683,7 +683,7 @@ window.KtaAjusterSommets = (function () {
     H.onChange(function () { if (_ins) _majInsertion(); });
   }
 
-  // ── Le même geste mené hors de la carte (vue 3D : vue3d.js > _ajusterAppui) ──
+  // ── Le même geste mené hors de la carte (vue 3D : vue3dOutils.js > _ajusterAppui) ──
   // ⚠️ contrat : l'appelant mène appui long, seuils et aperçu ; il donne des coordonnées plan (px image) et une
   // tolérance plan (son rayon d'écran converti à la profondeur). Familles, droits (_permis : outil armé, lecture seule,
   // calque non rapatrié), refus sous le minimum, aimantation et écriture (une entrée d'historique, un rendu) restent

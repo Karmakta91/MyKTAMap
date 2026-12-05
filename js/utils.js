@@ -894,7 +894,7 @@ window._aucunModeEditionActif = function() {
 
 // ── Fermeture d'une forme sur son 1er sommet (zones, structures ; carte et vue 3D) ──────────
 // ⚠️ contrat (décision produit) : KTA_FERMETURE_M mètres à l'échelle du plan (APP_CONFIG.scale, px/m), la règle
-// du rond doré de la vue 3D (vue3d.js > DESSIN.premier). Sur la carte, jamais sous KTA_FERMETURE_MIN_PX px
+// du rond doré de la vue 3D (vue3dOutils.js > DESSIN.premier). Sur la carte, jamais sous KTA_FERMETURE_MIN_PX px
 // d'écran : au zoom faible, 0,3 m tient en 2 px et le 1er sommet ne se toucherait plus. Geste de la vue 3D
 // (`e.ktaVue3D`) : les mètres seuls, la vue a déjà ramené le point sur le sommet touché dans son rond.
 // Plan sans échelle : 5 px plan.
@@ -932,7 +932,7 @@ window.ktaAvalerDoubleClic = function() {
 // true si un outil « clic carte » est armé : dessin, mesure, ajout de point, recalage tracker, et tous les pickers
 // de position (floater commun `.kta-iti-floater`). ⚠️ contrat : outil armé = tout toucher sur la carte va à l'outil,
 // même sur un objet, et aucune fiche ne s'ouvre. Lu par le garde `popupopen` et le ré-émetteur de clic en capture
-// (map.js > _ktaPickCaptureClick), et par la vue 3D (vue3d.js > _toucher).
+// (map.js > _ktaPickCaptureClick), et par la vue 3D (vue3dDeplacement.js > _toucher).
 // ⚠️ L'ajout de point (window.modeEdition) en fait partie : sa fenêtre de nommage (#kta-poi-modal) n'est pas une
 // popup Leaflet, le garde ne la ferme pas ; touché sur un POI ou une structure, il nomme un point neuf à cet endroit.
 window._modeClicCarteActif = function() {
@@ -1129,7 +1129,7 @@ window._kta_resetDataLayerNoteGhosts = function() {
 // `detail.affichage` : émis pendant un redessin d'affichage seul (window._ktaRenduAffichage > 0, posé par
 // interfaceConfig.js > appliquerFiltreNiveau) ; la sauvegarde de session l'ignore, les autres abonnés relisent.
 // ⚠️ contrat : ktaVersionDonneesPlan() → nombre de signaux hors affichage depuis le chargement de la page. Inchangé
-// = aucun rendu qui a pu écrire : l'abonné peut sauter sa relecture (vue3d.js > _majDonnees). Changé ne prouve
+// = aucun rendu qui a pu écrire : l'abonné peut sauter sa relecture (vue3dNiveaux.js > _majDonnees). Changé ne prouve
 // rien (même indice que le signal). 🩸 Une écriture sans rendu ne le fait pas monter : elle appelle
 // ktaMonterVersionDonnees() (calque chargé par lots, légende hors couleurs), qui n'émet rien et ne salit pas la
 // session ; la vue relit au prochain signal, même d'affichage.
@@ -1218,7 +1218,7 @@ window.ktaSignalerNiveauxJonction = function(de, vers) {
     masque ? "warn" : "info");
 };
 
-// Fiche d'un objet rejouée hors de la carte (vue3d.js > _ouvrirFicheObjet : la même fiche, sur un hôte de
+// Fiche d'un objet rejouée hors de la carte (vue3dInterface.js > _ouvrirFicheObjet : la même fiche, sur un hôte de
 // substitution). ⚠️ contrat : clé = le tableau `points` de l'objet (opts.convertir.obj, sinon opts.objet), partagé
 // par l'objet de session, l'objet d'un calque et son entrée de registre (getAllEmbedded*) ; chaque rendu réécrit
 // la sienne. → { layer, args } (args = ceux de attacherNotePopup) ou null : objet sans fiche sur la carte.
@@ -1619,7 +1619,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   // de famille (changement de niveau, filtres) attache des milliers de fiches qu'on n'ouvrira pas ; les construire à
   // l'avance (HTML + liste des niveaux) coûtait ~1 s sur un relevé réel lourd. ⚠️ contrat : getContent() d'une fiche
   // de la carte rend cette FONCTION (l'appeler avec le layer pour avoir le HTML) ; l'hôte de la vue 3D (`horsCarte`)
-  // reçoit toujours le HTML, il l'écrit lui-même aussitôt (vue3d.js > _ouvrirFicheObjet).
+  // reçoit toujours le HTML, il l'écrit lui-même aussitôt (vue3dInterface.js > _ouvrirFicheObjet).
   const _contenuFiche = function() { _majMode(); return _renderPopupHtml(); };
   layer.bindPopup(opts.horsCarte ? _renderPopupHtml() : _contenuFiche,
     window.KTA_POPUP_OPTS || { autoPan: true, closeButton: true });
@@ -1630,7 +1630,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     // contenu re-rendu : la note a pu changer (undo/redo)
     // 🩸 Contenu remplacé seulement s'il a changé : setContent refait toute la mise en page de la fiche
     // (Leaflet > _updateLayout, une mise en page forcée du document) juste après celle de l'ouverture, et double le
-    // temps du toucher sur un plan chargé. ⚠️ contrat : l'hôte de la fiche de la vue 3D (vue3d.js > _ouvrirFicheObjet)
+    // temps du toucher sur un plan chargé. ⚠️ contrat : l'hôte de la fiche de la vue 3D (vue3dInterface.js > _ouvrirFicheObjet)
     // passe un faux popup SANS getContent : on y écrit toujours.
     // Contenu en fonction (fiche de la carte) : Leaflet vient de la construire, fraîche, rien à refaire.
     const pop = evt && evt.popup;
@@ -1711,7 +1711,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
       // setteur qui refuse : fiche rouverte et raison dite. Une part ≥ 1 propose Comblé (un remblai jusqu'au ciel
       // EST un Comblé).
       // Fiche gardée ouverte après un geste. Sur la carte : rouverte sur la nouvelle couche (ktaRouvrirFicheZone).
-      // ⚠️ contrat : hébergée par la vue 3D (`horsCarte`, vue3d.js > _ouvrirFicheObjet), il n'y a pas de couche à
+      // ⚠️ contrat : hébergée par la vue 3D (`horsCarte`, vue3dInterface.js > _ouvrirFicheObjet), il n'y a pas de couche à
       // retrouver et rien ne doit s'ouvrir sur la carte cachée dessous : la fiche n'est pas fermée, son hôte la
       // réécrit sur place (`emettre("popupopen")` rejoue ce gestionnaire : contenu et écouteurs neufs).
       const _surPlace = !!opts.horsCarte && !!layer && typeof layer.emettre === "function";

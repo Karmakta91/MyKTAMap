@@ -169,7 +169,7 @@ function afficherFormulaire(x, y, existingPoint) {
     ? window.ktaOptionsNiveauHtml(niveauInitial) : "";
   const descInitial  = isEdit ? (existingPoint.description || "") : "";
   // ⚠️ contrat : à l'ajout, le niveau est celui qui est actif À L'OUVERTURE (le clic), pas à l'enregistrement : la vue
-  // 3D pose le point à son niveau en prêtant activeLevel le temps du clic (vue3d.js > _poserSommet).
+  // 3D pose le point à son niveau en prêtant activeLevel le temps du clic (vue3dInterface.js > _poserSommet).
   const niveauAjout = (window.APP_CONFIG && Number.isInteger(window.APP_CONFIG.activeLevel))
     ? window.APP_CONFIG.activeLevel : 0;
 

@@ -1083,7 +1083,7 @@ function _creerTuileTracker(sub) {
   tile.className = "kta-tracker-modal-tile";
   if (sub.cssClass) tile.classList.add(sub.cssClass);
   // ⚠️ contrat : `carte: true` = la tuile agit sur la carte 2D ; ouverte depuis la vue 3D (bouton 🧭 de sa colonne),
-  // elle ferme d'abord la 3D (vue3d.js > _ouvrirTracker).
+  // elle ferme d'abord la 3D (vue3dOutils.js > _ouvrirTracker).
   if (sub.carte) tile.dataset.carte = "1";
   if (typeof sub.isActive === "function") {
     try { if (sub.isActive()) tile.classList.add("kta-actif"); } catch(e) {}
@@ -1768,7 +1768,7 @@ function _ouvrirFlyout(groupId, opts) {
   }, 0);
 }
 
-// Sous-menus d'un groupe d'outils ouverts hors de la barre de droite (vue 3D, js/vue3d.js > _ouvrirOutil) : le même
+// Sous-menus d'un groupe d'outils ouverts hors de la barre de droite (vue 3D, js/vue3dInterface.js > _ouvrirOutil) : le même
 // panneau, les mêmes types (customs, ➕ compris) et les mêmes gestes ; `opts` comme _ouvrirFlyout.
 window.ktaOuvrirOutils = function(groupId, opts) { _ouvrirFlyout(groupId, Object.assign({ vue3d: true }, opts || {})); };
 window.ktaFermerOutils = function() { _fermerFlyout(); };
@@ -2835,7 +2835,7 @@ _setGroupeModeActif("tracker", isTracking, null);
         }
       },
       // Distance totale des tracés : une mesure (lecture), pas un geste de dessin. Aussi en vue 3D : panneau par-dessus
-      // la vue, tronçons comptés (niveau de la vue) surlignés au sol (vue3d.js > _majDistTot).
+      // la vue, tronçons comptés (niveau de la vue) surlignés au sol (vue3dObjets.js > _majDistTot).
       { icone: window.ktaIcone("sigma"), titre: window.I18n.t("ui.trace.distanceTotale"),
         onClick: function() {
           if (typeof window.ouvrirRoadsDistanceFloater === "function") {
@@ -3260,7 +3260,7 @@ _setGroupeModeActif("tracker", isTracking, null);
   // Sol et relief : le sol d'une galerie relevé (remblai, masse non exploitée : la sorte se choisit dans la fiche) ou
   // abaissé (creux, trou qui débouche), et la zone jonction (sol qui monte d'un niveau à l'autre). Même objet
   // `masse-sol` que la « masse au sol » des plans existants. Déclaré entre l'ajout de point et Tracés : l'ordre
-  // d'ajout fixe sa place dans la barre (et dans la colonne d'outils de la vue 3D, vue3d.js > GROUPES_DESSIN).
+  // d'ajout fixe sa place dans la barre (et dans la colonne d'outils de la vue 3D, vue3dOutils.js > GROUPES_DESSIN).
   _creerGroupeAccordeon({
     id: "sol",
     iconePrincipale: window.ktaIcone("m-sol-relief"),

@@ -404,7 +404,7 @@ window.LegendCustomization = (function() {
   let _persistSuspendu = false;
   function suspendPersist(on) { _persistSuspendu = !!on; }
 
-  // La légende de la session est lue par la vue 3D (empreinte de vue3d.js > _majDonnees) ; libellés, entrées
+  // La légende de la session est lue par la vue 3D (empreinte de vue3dNiveaux.js > _majDonnees) ; libellés, entrées
   // masquées et types perso ne repeignent pas la carte, donc n'émettent rien : version des données montée
   // (utils.js > ktaMonterVersionDonnees), sans signal ni sauvegarde. Même pendant l'échange du Générateur.
   function _monterVersion() {

@@ -61,7 +61,7 @@ objet en cours), `checkup-mesure-annulable.js` (purge).
 - `map.js > _ktaPickCaptureClick` (capture du `click` sur le conteneur, avant les calques) : le clic posé sur un
   objet est arrêté et ré-émis à la carte au point touché, `map.on("click")` de l'outil reçoit le bon `latlng` ;
 - le garde `popupopen` (`map.js`) : toute popup qui s'ouvrirait pendant un outil est refermée aussitôt ;
-- la vue 3D : `vue3d.js > _toucher` pose le sommet quand le dessin de la vue est actif (✏️, plongée), sinon un outil
+- la vue 3D : `vue3dDeplacement.js > _toucher` pose le sommet quand le dessin de la vue est actif (✏️, plongée), sinon un outil
   armé consomme le toucher sans ouvrir de fiche (outil armé en 2D, ✏️ fermé, vue à hauteur d'yeux).
 
 🩸 L'itinéraire (SVG) ne prend jamais le pointeur (`style.css`, sélecteur aussi précis que celui de Leaflet) : au doigt,
@@ -2110,7 +2110,7 @@ i18n : 6 clés `tracker.modal.*` (sections + statut + « pas ») fr/en/es. **Sco
   P Tracés (`group:<id>` = clic sur le bouton du groupe), L Légende, B Boussole, R Recherche (`fn:<nom>`). Ignorés avec
   Ctrl / Cmd / Alt / Maj, dans un champ, sous une modale (`_isModaleBloquante`, modale Tracker comprise), en mode
   présentation. `?` est traité AVANT le test de Maj (`e.key === "?"`, toutes dispositions). Vue 3D ouverte, ces lettres
-  sont arrêtées par la vue (`vue3d.js > _raccourciCarte`) sauf « ? ».
+  sont arrêtées par la vue (`vue3dInterface.js > _raccourciCarte`) sauf « ? ».
 - **Fiche** (`window.ShortcutsCheatsheet = { ouvrir, fermer, toggle, isOpen, lignes }`), ouverte par `?` ou la ligne
   épinglée ⌨️ du hub d'Aide. Modale `.kta-readme-modal-overlay`, sections repliables `<details class="kta-cheat-section">`
   (le corps défile), touches en `.kta-kbd` (combinaison « + », variantes « / »). `lignes()` rend ce que la fiche
@@ -2525,7 +2525,7 @@ listage, absence de doublon, `resetSession`, id inconnu).
 
 ## 🧊 Vue 3D — sa place dans l'interface
 
-La 3D (`js/vue3d.js`, `css/vue3d.css` ; contrats de la scène : `docs/architecture/tracking.md` § Vue 3D) est une
+La 3D (`js/vue3d*.js`, `css/vue3d.css` ; contrats et carte des fichiers : `docs/architecture/tracking.md` § Vue 3D) est une
 **vue de l'app**, pas une autre appli : même entrée que les outils de la carte, mêmes filtres, mêmes fenêtres, mêmes
 icônes.
 
@@ -2538,9 +2538,9 @@ icônes.
 - **z-index** : la vue est une fenêtre plein écran au rang des modales (**99999**, dialog `aria-modal`, dans
   `<body>`). Les fenêtres ouvertes depuis elle (≡ Filtres, Aide et sa sous-modale, Sortie d'urgence, confirmations)
   sont posées sur `<html>` après elle, donc au-dessus à z-index égal ; les toasts (100000) aussi, et ils descendent
-  sous la rangée du haut (`--kta-v3d-sous-haut`, posé sur `<html>` par `vue3d.js > _majSousHaut`, lu par
+  sous la rangée du haut (`--kta-v3d-sous-haut`, posé sur `<html>` par `vue3dOutils.js > _majSousHaut`, lu par
   `css/vue3d.css` quand `html.kta-vue3d-ouverte`). Une fenêtre par-dessus garde le clavier (`_recouverte`).
-  Les raccourcis de la carte (`shortcuts.js`) que la vue ne traite pas sont arrêtés (`vue3d.js > _raccourciCarte`) :
+  Les raccourcis de la carte (`shortcuts.js`) que la vue ne traite pas sont arrêtés (`vue3dInterface.js > _raccourciCarte`) :
   rien ne s’ouvre derrière elle ; « ? », un modificateur ou un champ de saisie passent.
 - **Gabarit = la barre 2D** (décision produit : la 2D est la référence ; `css/vue3d.css`, variables posées sur
   `.kta-vue3d`) : un bouton carré de la vue (rangée du haut, pavé, zoom et inclinaison) a la boîte de la pilule
@@ -2556,14 +2556,14 @@ icônes.
   (fond `--kta-erreur` à 22 %, liseré à 55 %), ⚙️, ❓. Repère « actif » de ≡ et de ⚙️ : celui du ≡ de la carte
   (liseré doré, point doré de 10 px). Bandeau de guidage et boîte 🪜 : même boîte.
 - **Rangée du haut** (row-reverse, place de chaque bouton par `order`, de droite à gauche) : ✕, ≡, 🚨, ❓, ⚙️, et
-  🔍 Rechercher dans les deux vues (`vue3d.js > _majRechercheHaut`, décision produit), sur **une seule ligne** au téléphone (décision produit ; 390 px et paysage 852 × 393 vérifiés, § 43).
+  🔍 Rechercher dans les deux vues (`vue3dOutils.js > _majRechercheHaut`, décision produit), sur **une seule ligne** au téléphone (décision produit ; 390 px et paysage 852 × 393 vérifiés, § 43).
   ⚙️ ouvre la **tuile Réglages** (`#kta-v3d-reglages`,
-  `vue3d.js > _basculerReglages`) : petit panneau ancré sous ⚙️, aligné à droite, au-dessus de tout dans la vue
+  `vue3dInterface.js > _basculerReglages`) : petit panneau ancré sous ⚙️, aligné à droite, au-dessus de tout dans la vue
   (posé en dernier dans le DOM), à la boîte de la fenêtre ⚙️ Réglages (rayon 14 px), chaque réglage sur une **ligne
   de la fenêtre Réglages** (`.kta-perf-ultra-row` : 13 px gras, rayon 6, liseré `--kta-bordure`, survol
   `--kta-info-fond`, 44 px de haut au moins) ; un interrupteur (`aria-pressed`) montre sa **case à cocher** (16 px,
   cochée en `--kta-interaction`), le rendu et ⛏️ un chevron ; tous s'activent aussi à **Entrée et Espace**
-  (`vue3d.js > _agirBouton`, rejoué au `click` du clavier ; le `click` qui suit le `pointerdown` d'un toucher est
+  (`vue3dOutils.js > _agirBouton`, rejoué au `click` du clavier ; le `click` qui suit le `pointerdown` d'un toucher est
   ignoré). Dedans, écrits en clair avec leur état : 🧭 Suivi / 🕹️ Libre, ✏️ Édition
   (`aria-pressed`), ⛏️ hauteur et son − / +, rendu (🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie, un toucher passe au
   suivant), Boussole (montrée / masquée, `config.js > getVue3DBoussole`, `myktamap_v3d_boussole_v1`, cet appareil,
@@ -2571,7 +2571,7 @@ icônes.
   `getVue3DMiniCarte`, `myktamap_v3d_minicarte_v1`, cet appareil, montrée par défaut ; § Mini-carte ci-dessous),
   🪧 Guidage (`getVue3DGuidage`,
   `myktamap_v3d_guidage_v1`, cet appareil, montré par défaut ; coupé : ni bandeau ni chevrons en 3D, ruban, étapes
-  et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `tracking.md` § Vue 3D › Itinéraire), urgence toujours affichée, préférence et état du guidage 2D intacts, `vue3d.js > _lireGuidage`), 🗂️ Fiches
+  et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `tracking.md` § Vue 3D › Itinéraire), urgence toujours affichée, préférence et état du guidage 2D intacts, `vue3dOutils.js > _lireGuidage`), 🗂️ Fiches
   (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
   `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
   un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`
@@ -2624,7 +2624,7 @@ icônes.
   suis ici ? » (recalage). Écartés parce qu'ils disent autre chose en 2D : 📍 pour le suivi (recalage), 🛰️ pour la
   vue d'édition (Export GeoTIFF), ↕ pour la hauteur (passages entre niveaux de la légende), 🧱 / 🚇.
 - **Panneaux de POI** : toujours aux jetons du thème **sombre** (la scène est noire dans les deux thèmes), lus dans
-  la règle `:root` des feuilles (`vue3d.js > _jetonsSombres`) : sur `<html>`, `getComputedStyle` rendrait ceux du
+  la règle `:root` des feuilles (`vue3dObjets.js > _jetonsSombres`) : sur `<html>`, `getComputedStyle` rendrait ceux du
   thème clair. Les boutons de la vue, eux, suivent le thème. Liseré doré ; **danger** (`poiDanger.js > estDanger`) :
   liseré rouge `--kta-erreur` (sombre) plus épais et **halo au sol** (anneau et disque pâle du même rouge, non
   éclairés, sans compression de tons : le rouge reste celui du jeton), montré aussi de près quand le panneau
@@ -2645,7 +2645,7 @@ icônes.
   (flex, `nowrap`) : seule la destination (`.kta-guid-resume-nom`) rétrécit en ellipse, distance et temps
   (`.kta-guid-resume-reste`) gardent leur largeur. Ni l'un ni l'autre ne chevauche les commandes aux trois tailles,
   une ligne avec une destination de 60 caractères (`checkup-guidage.js` G12, `checkup-vue-3d.js` § 32).
-- **Mini-carte** (`vue3d.js > _majMiniCarte`, `.kta-v3d-minicarte`) : médaillon rond (`<button>`, canvas 2D, liseré
+- **Mini-carte** (`vue3dOutils.js > _majMiniCarte`, `.kta-v3d-minicarte`) : médaillon rond (`<button>`, canvas 2D, liseré
   `--kta-accent` à 55 %, fond de la scène) en **haut à droite, sous la rangée du haut et sous le bandeau de guidage
   visible** : son `top` est `--kta-v3d-sous-haut` (`_majSousHaut`, qui compte le bandeau), elle suit le bandeau qui
   apparaît, grandit, rétrécit ou disparaît et ne le recouvre jamais. 🩸 `_majSousHaut` est appelé par un
@@ -2687,7 +2687,7 @@ icônes.
   mesure de la carte (surface, texte `--kta-accent-texte`, liseré doré, 15 px, ligne du mode actif marquée). La tuile
   ⚙️ passe au-dessus de la colonne d'outils (`z-index` 900 > `.leaflet-control` 800 : la colonne en porte la classe).
   Contrats : `tracking.md` § Vue 3D › Caméra libre, Dessiner en vue d'édition.
-- **Fiche d'un POI** (`.kta-v3d-fiche`) : toucher un panneau de POI (`vue3d.js > _toucher`) ouvre la fiche de la carte
+- **Fiche d'un POI** (`.kta-v3d-fiche`) : toucher un panneau de POI (`vue3dDeplacement.js > _toucher`) ouvre la fiche de la carte
   (`buildPointPopupHtml`) dans un cadre surface à liseré doré, à droite sous le bandeau, défilable, ✕ de 40 px ;
   Échap la ferme d'abord. Sans Repositionner ni 🗑️ ; un POI de session en vue d'édition a en bas une rangée
   **✏️ Modifier · 📍 Déplacer · 🎯 point précis** (`.kta-v3d-fiche-edition`, mêmes boutons que les passages ;
@@ -2702,7 +2702,7 @@ icônes.
   5 s). La fiche prend le focus (anneau `--kta-interaction` au clavier), Échap la ferme et rend le focus à la vue ;
   Tab passe par ses champs. 🩸 Fiche neuve sans pointeur 400 ms (`_ficheNeuve`) : le click qui suit un toucher tombait sur
   « Voir sur la carte » ouvert sous le doigt et fermait la vue. Contrats : `tracking.md` § Vue 3D › Toucher une structure.
-- **Colonne d'outils** (`.kta-v3d-outils`, `vue3d.js > _monterOutils`) : colonne `.leaflet-bar` à droite, **sous la
+- **Colonne d'outils** (`.kta-v3d-outils`, `vue3dOutils.js > _monterOutils`) : colonne `.leaflet-bar` à droite, **sous la
   rangée du haut** (`--kta-v3d-sous-haut`, défile si elle ne tient pas), en ✏️ Édition seulement (décision produit).
   En tête **▾** replie la colonne (seul **◂** reste, `_plierOutils`), comme le bouton de la barre 2D ; retenu sur
   l'appareil (`myktamap_v3d_outils_plie_v1`) ; un panneau de groupe ouvert se ferme. Puis **🗺️ Plan au sol**, **🧭**
@@ -2741,7 +2741,7 @@ icônes.
   ne pose rien (avalé, comme sur la carte). Groupe grisé : le refus de la carte (`ktaEditionRefusee`), pas de panneau.
   Aperçu au sol de l'objet en cours (ruban, sommets, rond doré du 1er sommet) et étiquette de la mesure en panneau
   (liseré rouge de la mesure de la carte). Contrats : `tracking.md` § Vue 3D › Dessiner en vue d'édition.
-- **Icône Tracker de la rangée du haut** (`vue3d.js > _majRechercheHaut`, `.kta-v3d-tracker-haut`, `order` 6 :
+- **Icône Tracker de la rangée du haut** (`vue3dOutils.js > _majRechercheHaut`, `.kta-v3d-tracker-haut`, `order` 6 :
   entre 🔍, 7, et ⚙️ ; ⭐ 8, ↶ 9) : à hauteur d'yeux seulement, icône `navigation` et nom du bouton Tracker de la
   carte, au gabarit de la rangée, liseré doré quand le tracker tourne (`kta-group-mode-actif` lu sur le bouton de la
   carte). Elle ouvre le menu Tracker complet par-dessus la vue ; en vue d'édition, c'est le 🧭 de la colonne
@@ -2750,7 +2750,7 @@ icônes.
   tient sur une ligne en écart serré (`kta-v3d-haut-serre`, mesuré à 393 px) ; encore trop large, ses
   boutons rétrécissent juste assez pour tenir à droite de la pastille de mode (`--kta-v3d-taille` posé sur la
   rangée par `_majRangeeSerree`, jamais sous 30 px).
-- **Survol de l'itinéraire** (`vue3d.js > _majBarreSurvol`) : lancé par la tuile « Survoler l'itinéraire » du menu
+- **Survol de l'itinéraire** (`vue3dOutils.js > _majBarreSurvol`) : lancé par la tuile « Survoler l'itinéraire » du menu
   Tracker (grisée sans itinéraire, la raison en orange ; retirée en urgence et sous une greffe), dans les deux
   vues ; la vue n'a pas d'icône de survol. Commandes (`.kta-v3d-survol`) : barre en bas
   à droite, pendant le survol seulement ; en vue d'édition, la grille + − ▲ ▼ et ⌖, qui occupent ce coin, montent
@@ -2982,7 +2982,7 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
 - **z-index 99998**, juste sous les modales (99999) : Modifier, Convertir, photos, `ktaConfirm` s'ouvrent dessus
   quel que soit l'ordre du DOM.
 - Mode « clic carte » actif (`_modeClicCarteActif`) : pas d'hôte, `map.js` referme déjà la popup.
-- Hors champ : la fiche de la 🧊 Vue 3D (`vue3d.js > _ouvrirFicheObjet`, hôte propre, pas une popup Leaflet).
+- Hors champ : la fiche de la 🧊 Vue 3D (`vue3dInterface.js > _ouvrirFicheObjet`, hôte propre, pas une popup Leaflet).
 - Noms hérités du premier essai en plein écran, gardés pour ne pas perdre les choix enregistrés : module
   `fichePleinEcran.js`, `window.KtaFichePleinEcran`, clé `myktamap_fiche_plein_ecran_v1`, clés `config.fichePe.*`.
 
@@ -3035,7 +3035,7 @@ Supprimer restent dessous.
   par geste, et la fiche reste ouverte (popup fermée avant le setteur qui re-rend la famille, puis
   `ktaRouvrirFicheZone`). Ni bouton « Appliquer », ni case. Setteurs : `KtaConvertir.changerComble(obj, part, false)`
   (le `false` referme un débouché dans la même entrée), `changerDebouche(obj, true)`, `changerNature`.
-- Fiche hébergée par la **vue 3D** (`horsCarte`, `vue3d.js > _ouvrirFicheObjet`) : il n'y a pas de couche à
+- Fiche hébergée par la **vue 3D** (`horsCarte`, `vue3dInterface.js > _ouvrirFicheObjet`) : il n'y a pas de couche à
   retrouver ; elle n'est pas fermée, son hôte la réécrit sur place (`emettre("popupopen")` : contenu et écouteurs
   neufs) et rien ne s'ouvre sur la carte cachée dessous (`utils.js > _garderOuverte`).
 - Refus dits DANS la fiche, qui reste ouverte : part illisible, nulle ou sous −1 ; plan en lecture seule. Une part
@@ -3201,7 +3201,7 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   point est en favori, même libellé), Modifier `pencil`, Repositionner `move`, Supprimer `trash-2`, point précis
   `crosshair`, ligne GPS `globe` et copie `copy`, lecture `volume-2`, Lier à un autre plan `waypoints` ; titres des
   fiches de tracé : type Jonction `m-echelle`, itinéraire `route` (`attacherNotePopup`, `opts.ico`).
-- **Vue 3D** (`vue3d.js > _bouton`, `_poserIcone`, gabarits seulement) : rangée du haut (recherche `search`, réglages
+- **Vue 3D** (`vue3dInterface.js > _bouton`, `_poserIcone`, gabarits seulement) : rangée du haut (recherche `search`, réglages
   `settings`, aide `circle-help`, Sortie d'urgence `siren`), tuile des réglages (suivi `navigation` / libre `joystick`,
   Édition `pencil`, hauteur `pickaxe`, rendu `m-pilier` + `m-galerie`, textures `brick-wall`, guidage `signpost`, fiches
   `info`, portée `telescope`, lampe `lightbulb`, faisceau `flashlight`, plein jour `sun`, limiter `shield`, niveaux

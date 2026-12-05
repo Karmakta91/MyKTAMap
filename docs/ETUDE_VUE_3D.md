@@ -389,7 +389,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   procédural de 128 × 128 px dessiné dans un canvas à l'ouverture (taches douces d'un bruit 8 × 8 interpolé et
   bouclé sur les bords, plus un grain fin), répété tous les 2 m et décalé avec la position pour rester fixe sous
   les pieds ; aucune image téléchargée, 64 Ko de texture.
-- **Rendu galerie** (`js/galerieEmprise.js` + `vue3d.js > _construireTuileGalerie`) :
+- **Rendu galerie** (`js/galerieEmprise.js` + `vue3dObjets.js > _construireTuileGalerie`) :
   - **Graphe** : tracés du niveau, sommets confondus à 15 cm, croisements coupés, bout libre raccordé au tracé voisin
     s'il s'arrête à moins de 0,5 m de sa paroi. Le graphe de `roadGraph.js` n'est pas réutilisé (graphe d'itinéraire :
     croisements en arêtes virtuelles, tronçons non coupés, tronçon retiré s'il croise un mur en ligne, types perso
@@ -417,7 +417,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
     contour coupe l'axe ; perso au sol. **POI** à moins de 10 m de l'axe (relevé à 10 m le 02/11 : les salles sont souvent loin d'un tracé), ramenés contre la paroi, sinon masqués.
   - **Collision** : `KtaGalerie.segmentsBloques` (même forme que la règle des structures) : rester dans l'emprise,
     plus `KtaGalerie.zonesBloquent` (remblais, effondrement, inaccessible, dans tous les rendus) ; même corps balayé.
-- **Rendu mixte** (défaut ; `KtaGalerie.modele(niveau, true)` + `vue3d.js > _construireTuile`) : structures comme en
+- **Rendu mixte** (défaut ; `KtaGalerie.modele(niveau, true)` + `vue3dObjets.js > _construireTuile`) : structures comme en
   rendu structures (sol et plafond d'un seul tenant, tracés en rubans au sol), plus les **tubes des galeries de
   liaison**. **Chaque côté est jugé à part** (QCM du 02/11/2026, `galerieEmprise.js > _cotesOuverts`) : à chaque
   échantillon de l'axe (tous les 0,5 m), un point est posé à w + 0,5 m de l'axe de chaque côté (w = demi-largeur) ;
@@ -571,7 +571,7 @@ chiffres fiables.
 | 100 m · 100 m | 146 | 14 803 à 14 935 · 213 | 14,4 à 17,0 · 22,2 à 42,0 · 32,7 à 84,9 | 1,2 à 1,4 s · 9 à 18 sur 38 |
 
 Sans plafond, le budget de 33 ms est perdu (médiane 50 ms, 29 s de saccades). **Parade** : rayon construit plafonné
-(`vue3d.js > RAYON_RECUL_MAX`, 100 m) ; au-delà, sol, plafond, plan au sol 🗺️ et brouillard suivent seuls le rayon vu
+(`vue3dDeplacement.js > RAYON_RECUL_MAX`, 100 m) ; au-delà, sol, plafond, plan au sol 🗺️ et brouillard suivent seuls le rayon vu
 (`_rayonVue`) : le sol nu (ou le plan) sans structures. Vue de haut, tout le disque construit est à l'écran : le coût
 suit le rayon construit, pas le recul (appels comptés par objet dans le champ de la caméra : ~2 maillages par tuile,
 les panneaux sont une vingtaine). Médiane à 150 m sous le budget (21 à 27 ms) ; le p95 le frôle ou le dépasse sur un

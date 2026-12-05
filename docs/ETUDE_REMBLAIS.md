@@ -153,7 +153,7 @@ noyer dans un type dont la hauteur varie empêcherait une règle simple et ne su
 ### Deux constats qui contredisent l'énoncé
 
 1. **[Certain] En 3D, le remblais n'est pas un comblement total : c'est un volume à 60 % de la hauteur.**
-   `js/vue3d.js > HAUTEUR_REMBLAIS = 0.6`, partagé avec l'effondrement (`_construireTuile`, `_zoneGalerie`,
+   `js/vue3dObjets.js > HAUTEUR_REMBLAIS = 0.6`, partagé avec l'effondrement (`_construireTuile`, `_zoneGalerie`,
    `_remblaisGalerie`). Choix de l'étude 3D (`docs/ETUDE_VUE_3D.md`, QCM du 01/11/2026, question 4 : « volume à 60 %
    de la hauteur ») : on voit par-dessus et l'on lit la galerie au-delà. Il bloque pourtant le pas comme un mur.
    Seul le **volume exploité** le compte comme total (`js/volumeExploite.js > calculer` : `remblaisM3 = remblaisM2 × h`).
@@ -199,10 +199,10 @@ noyer dans un type dont la hauteur varie empêcherait une règle simple et ne su
   `REMBLAIS` (terre, cailloux) avec 🧱, `EBOULIS` pour l'effondrement.
 - **Règle du pas** : `js/galerieEmprise.js > ZONES_BOUCHENT = { remblais, effondrement, inaccessible }`, indexées par
   niveau (`_indexZones`) ; `zonesBloquent` et `dansZone` arrêtent le pas dans les trois rendus
-  (`js/vue3d.js > _juger`, `_coince` : un départ dedans est ramené au bord). L'emprise de galerie exclut le remblais
+  (`js/vue3dDeplacement.js > _juger`, `_coince` : un départ dedans est ramené au bord). L'emprise de galerie exclut le remblais
   (`dedans` : `!m.enRemblais(x, y)`). Le pas est un **booléen** : aucune notion de hauteur de sol par zone.
 - **Hauteur de galerie** : une par niveau (`js/config.js > getNiveauVertical`, `_hauteurResolue` : plan-config du
-  Générateur, puis réglage), 2 m par défaut (`js/vue3d.js > HAUTEUR_DEFAUT`), bornes 1,5 à 20 m (`HAUTEUR_REGLAGE`).
+  Générateur, puis réglage), 2 m par défaut (`js/vue3dInterface.js > HAUTEUR_DEFAUT`), bornes 1,5 à 20 m (`HAUTEUR_REGLAGE`).
   Œil à 1,6 m au plus, 80 % de la hauteur sinon (`_oeil`). Plafond plat à `e.hauteur` (`_placerCamera`).
 - **Sol qui monte, déjà là** : la galerie inclinée d'un tracé `jonction` et la zone jonction (type `pente`) portent un
   sol variable (`_pentesDuNiveau`, `_surPenteDe` → `dy`, `_solPlace`) ; caméra, avatar et ruban suivent ce `dy`. C'est
@@ -458,7 +458,7 @@ question 4, la préférence proposée est retenue.
 | Lot | Contenu | Taille |
 |---|---|---|
 | 0 | ✅ **« Vérifier le plan »** (fait : `verifierPlan.js`, contrôle C1), au moins le contrôle des tracés coupés par une zone bloquante (lots de `ETUDE_VERIFIER_PLAN.md`) ; table unique des types durs (pathfinder, inter-plans) posée à cette occasion, `inaccessible` seul | M |
-| 1 | ✅ **Comblé, révisé le 14/11** (fait, sauf la 3D) : libellés fr / en / es (« Comblé », *Filled to roof*, *Colmatado*) ; Comblé et effondrement en **zones à coût** (`pathfinder.js > TYPES_ZONES_COUT` : évités si un autre chemin existe, traversés et dits sinon, distance non gonflée), itinéraire, sortie d'urgence, inter-plans, Secours ; retirés des évitables et du brancard, case « Respecter… » inchangée ; « Vérifier le plan » C12 en « À revoir » ; défaut d'import vérifié (masse au sol) ; guides, Aide, `AI_CONTEXT.md`, `multilevel-pathfinding.md`. **3D faite** : Comblé jusqu'au ciel et effondrement découplé (`vue3d.js > HAUTEUR_ZONE`), obstacle débloqué le long d'un tracé qui le traverse (couloir : `galerieEmprise.js > CREUSABLES`, `dansCouloir` ; volume creusé : `vue3d.js > _volumeCreuse`), ruban au sol | M |
+| 1 | ✅ **Comblé, révisé le 14/11** (fait, sauf la 3D) : libellés fr / en / es (« Comblé », *Filled to roof*, *Colmatado*) ; Comblé et effondrement en **zones à coût** (`pathfinder.js > TYPES_ZONES_COUT` : évités si un autre chemin existe, traversés et dits sinon, distance non gonflée), itinéraire, sortie d'urgence, inter-plans, Secours ; retirés des évitables et du brancard, case « Respecter… » inchangée ; « Vérifier le plan » C12 en « À revoir » ; défaut d'import vérifié (masse au sol) ; guides, Aide, `AI_CONTEXT.md`, `multilevel-pathfinding.md`. **3D faite** : Comblé jusqu'au ciel et effondrement découplé (`vue3dObjets.js > HAUTEUR_ZONE`), obstacle débloqué le long d'un tracé qui le traverse (couloir : `galerieEmprise.js > CREUSABLES`, `dansCouloir` ; volume creusé : `vue3dObjets.js > _volumeCreuse`), ruban au sol | M |
 | 2 | ✅ Maquette 2D de la masse au sol (fait, variante B retenue) | S |
 | 3 | ✅ **Masse au sol, donnée et 2D** (fait) : type ajouté partout (21 fichiers, skill mis à jour), champ `comble`, fiche, Tableur, copies, KMZ / GeoJSON / SIG, légende, exports ; garde-fou d'aller-retour ; `data-formats.md` | L |
 | 4 | ✅ **Masse au sol en 3D** (fait) : sol, talus, courbé / ramper / bloqué, ruban, panneaux, mini-carte ; `checkup-vue-3d.js > sectionMasseSol`, perf `perfMasseSol` (`KTA_V3D_PERF=masse`) | L |

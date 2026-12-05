@@ -81,9 +81,10 @@
   · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
   · id: echelle-typographique`
 
-- **Vue 3D : découper vue3d.js** — 930 Ko lus en entier à la première ouverture ; textures peintes, dessin et
-  mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
-  `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
+- **Vue 3D : chargement à la demande (phase 2 du découpage)** — phase 1 faite : vue3d.js en huit fichiers chargés
+  ensemble (`tracking.md` § Fichiers de la vue 3D). Mesure : scripts prêts en ~50 ms sur ~880 ms jusqu'à la
+  première image (téléphone émulé, ×4) ; la phase 2 ne gagnerait qu'une part de ces 50 ms. À décider sur ce chiffre.
+  `qui: KARMA · action: décider la phase 2 sur la mesure (reco : ne pas la faire) · fini: décision écrite, entrée close ou lot ouvert · depuis: 02/12/2026 · taille: M · id: vue3d-decoupage-fichier`
 
 - **POI de passage raccordés sans tracé, hors d'un débouché** — dans un débouché, un escalier ou un puits posé dans
   le contour est raccordé d'office aux deux niveaux ; ailleurs, il faut encore des tracés et des raccords validés.

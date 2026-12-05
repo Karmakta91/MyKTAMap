@@ -1105,14 +1105,14 @@ manque ; avec les deux, il montre l'écart du niveau du dessous, en lecture (le 
   `reglerHauteur` sans effet, champ du Volume exploité de calcul seulement) : la changer recalcule les pentes des jonctions.
 
 **Consommateurs** : la vue 3D prend la hauteur du niveau affiché à l'ouverture et à chaque changement de niveau
-(`vue3d.js > _prendreHauteurDuNiveau`, appelé par `_reindexer`) ; ⛏️ Volume exploité celle du niveau mesuré ; la
+(`vue3dInterface.js > _prendreHauteurDuNiveau`, appelé par `_reindexer`) ; ⛏️ Volume exploité celle du niveau mesuré ; la
 galerie inclinée d'un tracé jonction (`galerieEmprise.js > pente`, `denivele`) les sols des deux niveaux qu'elle
 relie (repli sans sols : une hauteur de galerie et le plancher réglé du niveau du dessus par niveau franchi, 2 m par
 défaut ; avec sols,
 l'écart saisi fait foi, négatif compris) et leurs deux hauteurs ; les **niveaux voisins**
-de la vue 3D (`vue3d.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
+de la vue 3D (`vue3dNiveaux.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
 à l'autre à leur altitude réelle (`_etenduePassage`) ; l'**entremêlement** (écart négatif) : union des vides des
-niveaux montrés dans la tranche commune, structures d'un niveau entremêlé qui arrêtent le pas (`vue3d.js > _entreDe`,
+niveaux montrés dans la tranche commune, structures d'un niveau entremêlé qui arrêtent le pas (`vue3dNiveaux.js > _entreDe`,
 `_niveauxQuiBloquent` ; `tracking.md` § Niveaux entremêlés et zones jonction). **Données incohérentes** : pour deux
 niveaux qui se suivent dans la table avec un sol chacun (H au-dessus, B au-dessous), chevauchement = `sol(B) +
 hauteur(B) − sol(H)` (l'écart de B changé de signe quand H = B + 1), arrondi au mm ; un message par paire, le plus
