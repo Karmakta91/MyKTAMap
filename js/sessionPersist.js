@@ -160,6 +160,9 @@
       // Traces des copies de calque supprimées { uid, deletedAt, calque } : sauvegarde LOCALE seulement (🔒 jamais un
       // fichier, cf. ktaUid.js ; profileExportImport.js les retire de l'export du profil).
       tracesCopie: (window.KtaUid && typeof window.KtaUid.getTracesCopie === "function") ? window.KtaUid.getTracesCopie() : [],
+      // Repères relevés de la session (js/reperesReleves.js) { reperes, tombstones } ; null = aucun.
+      reperes: (window.KtaReperes && typeof window.KtaReperes.etatSession === "function")
+                 ? window.KtaReperes.etatSession() : null,
 
       // Timeline du tracker [{x, y, t, deltaMs, type ∈ start|pdr|recalage, level?}] pour stats / heatmap /
       // replay. Le tracé visible (polyline) n'est pas persisté (décision produit : un tracé restauré ferait
@@ -222,6 +225,7 @@
         // ressusciterait les objets supprimés.
         && (state.tombstones || []).length === 0
         && (state.tracesCopie || []).length === 0
+        && !state.reperes
         && lcEmpty;
   }
 
@@ -258,6 +262,7 @@
       tl.length, der ? der.t : 0,
       (typeof window.getTrackingStartTs === "function") ? (window.getTrackingStartTs() || 0) : 0,
       U ? _len(U.getTombstones) : 0, (U && typeof U.getTracesCopie === "function") ? _len(U.getTracesCopie) : 0,
+      (window.KtaReperes && typeof window.KtaReperes.signature === "function") ? window.KtaReperes.signature() : "",
       JSON.stringify(_serializeRuntimeFilters())].join("|");
   }
   // Tick du polling : rien de sale, empreinte légère inchangée, filet pas échu → aucune sérialisation.
@@ -318,6 +323,7 @@
       calquesSession: state.calquesSession || null,
       tombstones:     state.tombstones || [],   // purgées à 90 jours avant écriture
       tracesCopie:    state.tracesCopie || [],
+      reperes:        state.reperes || null,
       customLegend:   state.customLegend   || null,
       runtimeFilters:  state.runtimeFilters  || null,
       trackerTimeline: state.trackerTimeline || [],
@@ -526,6 +532,8 @@
         if (n > 0) console.log("[SessionPersist] Identifiants posés sur " + n + " objet(s) (migration v2.1.0)");
         // Traces de suppression du plan (absentes = liste vide), purgées au-delà de 90 jours.
         if (typeof window.KtaUid.setTracesCopie === "function") window.KtaUid.setTracesCopie(payload.tracesCopie);
+        const KR = window.KtaReperes;
+        if (KR && typeof KR.restaurer === "function") KR.restaurer(payload.reperes);
         window.KtaUid.setTombstones(payload.tombstones);
         const purgees = window.KtaUid.purge();
         if (purgees > 0) console.log("[SessionPersist] " + purgees + " trace(s) de suppression de plus de 90 jours purgée(s)");
@@ -1035,6 +1043,7 @@
 
     if (!_currentPlanId) {
       // Sans planId : stockage intact, polling quand même.
+      if (window.KtaReperes && typeof window.KtaReperes.surPlan === "function") window.KtaReperes.surPlan(null);
       _startPolling();
       return null;
     }
@@ -1049,6 +1058,8 @@
     // Même piège pour le plan de base masqué à la main (un plan sans session s'ouvrirait sans fond) et pour les
     // traces de suppression du plan précédent.
     if (window._ktaRuntimeFilters) window._ktaRuntimeFilters.planDeBase = null;
+    // Repères relevés : liste de session remise à vide, fichier du plan lu (reperesReleves.js).
+    if (window.KtaReperes && typeof window.KtaReperes.surPlan === "function") window.KtaReperes.surPlan(_currentPlanId);
     if (window.KtaUid && typeof window.KtaUid.setTracesCopie === "function") window.KtaUid.setTracesCopie([]);
     if (window.KtaUid) window.KtaUid.setTombstones([]);
 

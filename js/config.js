@@ -509,6 +509,11 @@ window.ktaTexteSur = ktaTexteSur;
 function ktaAssainirPlanConfig(config, ou) {
   if (!config || typeof config !== "object") return config;
   nettoyerIconesConfig(config, ou);
+  // Repères relevés (js/reperesReleves.js) : seul le nom fixe du Générateur est une déclaration ; toute autre valeur
+  // serait une adresse lue par fetch, elle est retirée.
+  if (config.reperesReleves !== undefined && config.reperesReleves !== "data/kta-reperes.json") {
+    delete config.reperesReleves;
+  }
   if (config.plan && typeof config.plan === "object") {
     ["name", "author", "version"].forEach(function(k) {   // titre fixe de la carte, liste des plans
       if (typeof config.plan[k] === "string") config.plan[k] = ktaTexteSur(config.plan[k], 200);
@@ -563,6 +568,9 @@ function resolveServerPaths(config, baseDir) {
   if (config.plan?.baseImage) config.plan.baseImage = resolveServerPath(config.plan.baseImage, baseDir);
   (config.imageLayers || []).forEach(function(l) { if (l.file) l.file = resolveServerPath(l.file, baseDir); });
   (config.dataLayers  || []).forEach(function(l) { if (l.file) l.file = resolveServerPath(l.file, baseDir); });
+  if (typeof config.reperesReleves === "string") {
+    config.reperesReleves = resolveServerPath(config.reperesReleves, baseDir);
+  }
   // PDF du Mode Histoire : `data/…` est relatif au ZIP, donc au dossier du plan (sinon 404 à la racine du site).
   if (typeof config.plan?.histoirePdf === "string") {
     config.plan.histoirePdf = resolveServerPath(config.plan.histoirePdf, baseDir);

@@ -1217,6 +1217,8 @@ async function startImportedPlan(planConfigFile, assetFiles, presetChoisi, meta)
   }
   (rawConfig.imageLayers || []).forEach(function(l) { if (l.file) allLogicalPaths.push(l.file); });
   (rawConfig.dataLayers  || []).forEach(function(l) { if (l.file) allLogicalPaths.push(l.file); });
+  // Repères relevés (js/reperesReleves.js) : lus s'ils sont dans l'archive, déclarés ou non (aucune requête en local).
+  if (findMatchingFile("data/kta-reperes.json", files)) allLogicalPaths.push("data/kta-reperes.json");
 
   const uniquePaths = [...new Set(allLogicalPaths.map(normalizePath))];
 

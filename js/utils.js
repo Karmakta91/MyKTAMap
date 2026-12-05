@@ -2162,6 +2162,11 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // du point).
   const _cib = window.KtaPoiPrecis ? window.KtaPoiPrecis.cible(point) : { x: x, y: y };
   const _cibAttr = 'data-kta-cx="' + _cib.x + '" data-kta-cy="' + _cib.y + '" ';
+  // Repères relevés (reperesReleves.js) : écart au calage au-delà du seuil, bouton « Relever ma position » (hors
+  // modification aussi : il écrit dans la liste des repères, jamais dans le point).
+  const KR = window.KtaReperes;
+  const repereAvert = (KR && typeof KR.htmlFiche === "function") ? KR.htmlFiche(point) : "";
+  const repereRow = (KR && typeof KR.htmlBoutonFiche === "function") ? KR.htmlBoutonFiche(point) : "";
   const deleteRow = showSessionActions
     ? '<div class="kta-popup-actions kta-popup-actions-danger">' +
         '<button class="kta-popup-btn kta-popup-btn-delete" type="button" ' + _act("supprimer") +
@@ -2219,6 +2224,7 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
            '<b>' + safeName + '</b>' +
            (safeDesc ? '<br><span class="kta-popup-desc">' + ttsBtnHtml + safeDesc + '</span>' : '') +
            gpsLineHtml +
+           repereAvert +
            jonctionHtml +
            dangerHtml +
            photosSlot +
@@ -2251,6 +2257,7 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
            iplSectionHtml +
            editRow +
            precisRow +
+           repereRow +
            deleteRow +
          '</div>';
 }

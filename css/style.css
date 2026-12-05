@@ -2630,6 +2630,13 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
   background: rgba(140, 180, 255, 0.35);
 }
 
+/* Repères relevés (js/reperesReleves.js) : le calage s'écarte du relevé au-delà du seuil (fiche d'un POI). */
+.kta-popup-point .kta-reperes-avert {
+  display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; border-radius: 4px;
+  border: 1px solid var(--kta-accent-bord); background: var(--kta-accent-fond); color: var(--kta-texte); font-size: 12px;
+}
+.kta-popup-point .kta-reperes-avert svg { flex-shrink: 0; color: var(--kta-accent-texte); }
+
 /* Coordonnées GPS du point (via le calibrage), sélectionnables + bouton copier. Bloc absent du DOM si le plan
    n'a pas de calibrage utilisable. */
 .kta-popup-point .kta-popup-gps, #kta-poi-modal .kta-popup-gps {
