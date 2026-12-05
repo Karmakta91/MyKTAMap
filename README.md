@@ -934,7 +934,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
-#### Après la v2.37.0, sans changement de version — un seul interrupteur de guidage (branche `Karma_dev`)
+#### un seul interrupteur de guidage (branche `Karma_dev`)
 
 - 🪧 **Guidage : un seul interrupteur, en 2D comme en 3D** (`js/itiGuidage.js > setPref`, `js/vue3dOutils.js > _guidageMontre`, `_basculerGuidage`, `_lireGuidage`, `js/config.js`, `lang/*.json` `vue3d.guidageMontrer` et aide de la vue 3D, guides, `AI_CONTEXT.md`, `tracking.md`, `vue3d.md`, `ui.md`, `scripts/check-guidage.js`, checkups `checkup-guidage-bandeau.js`, `checkup-vue-3d.js`) : le 🪧 des réglages de la vue 3D pilote et reflète le même réglage Auto / Jamais que la tuile Guidage du menu Tracker et la croix du bandeau (annoncé par `kta:guidagePrefChange`). « Jamais » coupe en 3D le bandeau **et** les chevrons au sol ; une sortie d'urgence et le survol les montrent quand même. Plus de réglage propre à la 3D : l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée (une valeur « coupé » ne coupe pas le guidage de la carte à l'insu de l'utilisateur) et retirée au chargement.
 
