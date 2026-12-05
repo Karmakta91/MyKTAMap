@@ -1167,7 +1167,8 @@ window.proposerProfondeurs  = proposerProfondeurs;
 //               sourcePlancher = "pref" | "plan" | "defaut". ⚠️ Elle ne sert que là où les sols ne disent rien (sol de
 //               ce niveau ou de celui du dessous non renseigné) : avec deux sols, l'épaisseur EST l'écart du niveau du
 //               dessous (galerieEmprise.js > denivele, la seule lecture : vue 3D, galerie inclinée, sol abaissé qui
-//               débouche).
+//               débouche). Niveau ENTREMÊLÉ (écart du niveau du dessous négatif) : le plancher réglé est l'épaisseur
+//               de la DALLE sous son sol (vue3dNiveaux.js > _epDalleEntre) ; sans réglage, DALLE_ENTRE_DEFAUT.
 // Une seule vérité verticale : le SOL (niveauxProfondeur, que l'itinéraire lit déjà) et la HAUTEUR (niveauxHauteur).
 // L'écart n'est jamais stocké : le garder en plus des sols ferait deux vérités qui se contredisent, le stocker à la
 // place ferait bouger les sols (donc les distances de l'itinéraire) à chaque hauteur changée. Saisir un écart
@@ -1179,6 +1180,7 @@ window.proposerProfondeurs  = proposerProfondeurs;
 // Garde-fou : scripts/check-niveaux-verticaux.js
 const HAUTEUR_GALERIE_DEFAUT = 2;   // m, comme ⛏️ Volume exploité et la vue 3D
 const PLANCHER_NIVEAU_DEFAUT = 2;   // m de roche entre deux niveaux dont les sols ne sont pas renseignés
+const DALLE_ENTRE_DEFAUT = 0.5;     // m de dalle sous le sol d'un niveau entremêlé sans plancher réglé (décision produit)
 
 function _cleNiveau(niveau) {
   const n = Number(niveau);
@@ -1347,14 +1349,17 @@ function setPlanHauteursNiveaux(planId, table) {
   return true;
 }
 
-// Correction de toute la table des planchers (⚙️ Réglages du plan) : même règle que setPlanHauteursNiveaux, seul un
-// plancher qui diffère de celui du plan reste en pref.
+// Correction de toute la table des planchers (⚙️ Réglages du plan) : `table` ne porte que les planchers RÉGLÉS
+// (profondeurNiveaux.js > lireTable : un champ laissé au défaut n'y est pas) ; seul celui qui diffère du plan-config
+// reste en pref. ⚠️ Comparé au plan-config seul, pas au défaut : 2 m saisis comme dalle d'un niveau entremêlé
+// doivent rester réglés (sans réglage, la dalle vaut DALLE_ENTRE_DEFAUT, pas PLANCHER_NIVEAU_DEFAUT).
 function setPlanPlanchersNiveaux(planId, table) {
   const pid = planId || window._currentLoadedPlanId || "default";
   const propre = _tableHauteursPropre(table);
+  const duPlan = _planchersDuPlan(planId);
   const garde = {};
   Object.keys(propre).forEach(function (k) {
-    if (propre[k] !== getPlancherNiveauDuPlan(Number(k), planId)) garde[k] = propre[k];
+    if (propre[k] !== duPlan[k]) garde[k] = propre[k];
   });
   const prefs = _readPlanPrefs(pid);
   if (Object.keys(garde).length) prefs.niveauxPlancher = garde; else delete prefs.niveauxPlancher;
@@ -1386,6 +1391,7 @@ window.setHauteurNiveau        = setHauteurNiveau;
 window.setPlanHauteursNiveaux  = setPlanHauteursNiveaux;
 window.effacerReglagesNiveaux  = effacerReglagesNiveaux;
 window.PLANCHER_NIVEAU_DEFAUT   = PLANCHER_NIVEAU_DEFAUT;
+window.DALLE_ENTRE_DEFAUT       = DALLE_ENTRE_DEFAUT;
 window.getPlancherNiveau       = getPlancherNiveau;
 window.getPlancherNiveauDuPlan = getPlancherNiveauDuPlan;
 window.setPlanPlanchersNiveaux = setPlanPlanchersNiveaux;

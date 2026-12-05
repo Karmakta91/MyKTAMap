@@ -553,7 +553,9 @@
   const ENTRE = { eps: 1e-3, pas: 0.25, zoneFace: 0.5, fin: 1, longe: 1 };
   // Dalle (contrat ci-dessus) : passage laissé sous elle (m) = MASSE.ramper + MASSE.marge, on y passe à plat ventre,
   // l'œil sous la face ; épaisseur sans plancher réglé (m) ; flancs décollés des parois du dessous vers la roche (m), comme une paroi coupée.
-  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge, defaut: 0.5, decolle: 0.02, sonde: 0.05 };
+  // L'épaisseur par défaut vient de config.js (DALLE_ENTRE_DEFAUT, la valeur qu'affiche la table des niveaux).
+  const DALLE_ENTRE = { passage: MASSE.ramper + MASSE.marge,
+    defaut: Number(window.DALLE_ENTRE_DEFAUT) > 0 ? Number(window.DALLE_ENTRE_DEFAUT) : 0.5, decolle: 0.02, sonde: 0.05 };
   // Bits du gabarit (stencil) : bouches et trous du sol et du plafond du niveau actif (1, 2), sols et plafonds des
   // voisins du dessus (4, 8) et du dessous (16, 32), conduit dans la roche du dessus (64 : bouche d'un passage,
   // _sommetPlafond). Chaque matériau ne lit et n'écrit que ses bits.

@@ -4177,14 +4177,10 @@ async function _genererZip() {
     const _h0 = _niv && _niv.hauteurs["0"];
     if (_niv && multiLevel && Object.keys(_niv.profondeurs).length) planObj.niveauxProfondeur = _niv.profondeurs;
     if (_niv && multiLevel && Object.keys(_niv.hauteurs).length) planObj.niveauxHauteur = _niv.hauteurs;
-    // Planchers : seulement ceux qui diffèrent du défaut (JSON inchangé pour un plan qui n'y touche pas).
-    if (_niv && multiLevel) {
-      const _pl = {};
-      Object.keys(_niv.planchers || {}).forEach(function (k) {
-        if (_niv.planchers[k] !== window.PLANCHER_NIVEAU_DEFAUT) _pl[k] = _niv.planchers[k];
-      });
-      if (Object.keys(_pl).length) planObj.niveauxPlancher = _pl;
-    }
+    // Planchers : seulement ceux qui sont réglés (lireTable ne rend pas un champ laissé au défaut : JSON inchangé pour
+    // un plan qui n'y touche pas). ⚠️ 2 m saisis restent écrits : comme dalle d'un niveau entremêlé, ils ne valent
+    // pas le défaut (config.js > DALLE_ENTRE_DEFAUT).
+    if (_niv && multiLevel && Object.keys(_niv.planchers || {}).length) planObj.niveauxPlancher = _niv.planchers;
     if (_niv && !multiLevel && _h0 && _h0 !== window.HAUTEUR_GALERIE_DEFAUT) {
       planObj.niveauxHauteur = { "0": _niv.hauteurs["0"] };
     }

@@ -15,6 +15,12 @@
 // D. Écart négatif (A et C) : avertissement non bloquant sous la table, ligne du niveau à l'écart négatif marquée,
 //    texte de suite qui dit ce que fait la vue 3D (entremêlés, jamais « côte à côte ») ; parti quand l'écart redevient
 //    positif.
+// E. Plancher d'un niveau entremêlé (⚙️) : galerie du 0 haute de 10 m, écart −5 (le +1 dans sa moitié haute) →
+//    plancher du +1 saisissable (épaisseur de la dalle), vide avec l'indication 0,5, jamais −5 ; validé vide → défaut (la 3D pose 0,5) ; saisi 1 puis 2 → relus tels quels par
+//    getNiveauVertical (source « pref ») ; vidé → défaut ; hors entremêlés, le plancher reste donné par les sols ;
+//    sols inversés (incohérents) : plancher vide, en lecture.
+// F. Aide des colonnes visible (pas une infobulle) sous la table, dans ⚙️ et le Générateur, à 390 px : texte
+//    ≥ 12,5 px, en-têtes entiers (jamais tronqués).
 // Usage : node scripts/smoke/checkup-niveaux-verticaux.js (SMOKE_PORT pour une autre copie ; NV_SHOTS=<dossier>
 // pour des captures) · garde-fou logique : scripts/check-niveaux-verticaux.js · doc : multilevel-pathfinding.md
 // =====================================================================
@@ -109,6 +115,51 @@ function avertissement(page, sel) {
 function avertiEcart(a) {
   return !a.absent && a.role === "status" && a.texte.indexOf(a.attendu) >= 0 && a.texte.indexOf(a.suite) >= 0 &&
     a.lignes.join(",") === "0" && !/côte à côte/.test(a.suite) && /entremêle/.test(a.suite);
+}
+
+// Plancher d'une ligne : { v, off, etat, ph (indication) }.
+function plancher(page, sel, k) {
+  return page.evaluate(function (a) {
+    const e = document.querySelector(a.sel + ' .kta-prof-pl[data-pl="' + a.k + '"]');
+    return e ? { v: e.value, off: e.disabled, etat: e.getAttribute("data-etat"), ph: e.placeholder } : null;
+  }, { sel: sel, k: k });
+}
+// Aide des colonnes et en-têtes sous `sel` : { lignes, police min (px), visible, tronques (en-têtes coupés) }.
+function aide(page, sel) {
+  return page.evaluate(function (sel) {
+    const r = document.querySelector(sel), dl = r && r.querySelector(".kta-prof-aide");
+    const dd = dl ? Array.prototype.slice.call(dl.querySelectorAll("dd")) : [];
+    const cols = r ? Array.prototype.slice.call(r.querySelectorAll(".kta-prof-entete .kta-prof-col")).filter(function (c) {
+      return !!c.offsetParent;
+    }) : [];
+    return { lignes: dd.length, vides: dd.filter(function (d) { return !d.textContent.trim(); }).length,
+      police: dd.length ? Math.min.apply(null, dd.map(function (d) { return parseFloat(getComputedStyle(d).fontSize); })) : 0,
+      visible: !!(dl && dl.offsetParent), tronques: cols.filter(function (c) {
+        return c.scrollWidth > c.clientWidth + 1;
+      }).map(function (c) { return c.textContent; }),
+      entetes: cols.map(function (c) { return c.textContent; }),
+      // Champs dont la valeur ne tient pas (un sol « -26 » lu « -: ») : texte mesuré contre la place intérieure.
+      champsCoupes: r ? Array.prototype.slice.call(r.querySelectorAll(".kta-prof-ligne input[type=number]"))
+        .filter(function (c) {
+          if (!c.offsetParent || !c.value) return false;
+          const st = getComputedStyle(c), cv = document.createElement("canvas").getContext("2d");
+          cv.font = st.fontSize + " " + st.fontFamily;
+          const place = c.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+          return cv.measureText(c.value).width > place + 0.5;
+        }).map(function (c) { return c.value; }) : [] };
+  }, sel);
+}
+async function validerReglages(page) {
+  await page.evaluate(function () { document.getElementById("kta-prof-ok").click(); });
+  return page.evaluate(function () {
+    const pr = JSON.parse(localStorage.getItem("myktamap_plan_prefs_" + window._currentLoadedPlanId) || "{}");
+    const v = window.getNiveauVertical(1);
+    return { m: v.plancherM, src: v.sourcePlancher, pref: pr.niveauxPlancher || null };
+  });
+}
+async function ouvrirReglagesNiveaux(page) {
+  await page.evaluate(function () { document.getElementById("cfg_niveaux_open").click(); });
+  await attendre(page, function () { return !!document.getElementById("kta-prof-table"); }, 5000);
 }
 
 function saisir(page, sel, valeur) {
@@ -297,11 +348,52 @@ function saisir(page, sel, valeur) {
     verifier(retour.n0.solM === -25 && retour.n0.ecartM === 2 && retour.m1.hauteurM === 2.5 && retour.m1.sourceHauteur === "plan",
       "« ↺ Valeurs du plan » : sols et hauteurs du ZIP revenus", retour);
 
+    // ── E. Plancher d'un niveau entremêlé ──
+    await ouvrirReglagesNiveaux(page);
+    const plSols = await plancher(page, "#kta-prof-table", "1");
+    verifier(plSols && plSols.off && plSols.etat === "sols" && plSols.v === "2",
+      "non entremêlé : plancher du +1 donné par les sols (écart du 0, 2 m), en lecture", plSols);
+    await saisir(page, '#kta-prof-table .kta-prof-h[data-h="0"]', "10");
+    await saisir(page, '#kta-prof-table .kta-prof-ecart[data-ecart="0"]', "-5");
+    const plD = await plancher(page, "#kta-prof-table", "1");
+    const pl0 = await plancher(page, "#kta-prof-table", "0");
+    const dixieme = await page.evaluate(function () { return (0.5).toLocaleString(window.ktaLocale()); });
+    verifier(plD && !plD.off && plD.etat === "dalle" && plD.v === "" && plD.ph === dixieme &&
+      pl0 && pl0.off && pl0.v === "2.5",
+      "galerie du 0 de 10 m, écart −5 : plancher du +1 saisissable, vide, indication « " + dixieme + " » (jamais −5) ; celui du 0 " +
+      "toujours donné par les sols", { plD: plD, pl0: pl0 });
+    await capture(page, "entremele-pc");
+    let rv = await validerReglages(page);
+    verifier(rv.src === "defaut" && !rv.pref, "validé vide : plancher du +1 au défaut (la 3D pose la dalle de 0,5 m)", rv);
+    await ouvrirReglagesNiveaux(page);
+    const plRe = await plancher(page, "#kta-prof-table", "1");
+    verifier(plRe && plRe.etat === "dalle" && plRe.v === "", "rouvert : toujours vide, indication gardée", plRe);
+    await saisir(page, '#kta-prof-table .kta-prof-pl[data-pl="1"]', "1");
+    rv = await validerReglages(page);
+    verifier(rv.m === 1 && rv.src === "pref" && JSON.stringify(rv.pref) === JSON.stringify({ "1": 1 }),
+      "saisi 1 : getNiveauVertical(+1).plancherM = 1 (source « pref »), ce que lit la dalle de la 3D", rv);
+    await ouvrirReglagesNiveaux(page);
+    const pl1 = await plancher(page, "#kta-prof-table", "1");
+    verifier(pl1 && pl1.v === "1" && pl1.etat === "dalle", "rouvert : le plancher réglé (1) affiché", pl1);
+    await saisir(page, '#kta-prof-table .kta-prof-pl[data-pl="1"]', "2");
+    rv = await validerReglages(page);
+    verifier(rv.m === 2 && rv.src === "pref", "saisi 2 (= défaut de la roche) : gardé réglé, pas confondu avec le défaut", rv);
+    await ouvrirReglagesNiveaux(page);
+    await saisir(page, '#kta-prof-table .kta-prof-pl[data-pl="1"]', "");
+    rv = await validerReglages(page);
+    verifier(rv.src === "defaut" && !rv.pref, "vidé : retour au défaut", rv);
+    await ouvrirReglagesNiveaux(page);
+    await page.evaluate(function () { document.getElementById("kta-prof-plan").click(); });
+
     // Téléphone : la table tient dans la fenêtre.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(function () { document.getElementById("cfg_niveaux_open").click(); });
     await attendre(page, function () { return !!document.getElementById("kta-prof-table"); }, 5000);
     await page.waitForTimeout(300);
+    const aReg = await aide(page, "#kta-prof-table");
+    verifier(aReg.visible && aReg.lignes === 5 && !aReg.vides && aReg.police >= 12.5 && !aReg.tronques.length &&
+      aReg.entetes.length === 5 && !aReg.champsCoupes.length,
+      "390 px, ⚙️ : aide des 5 colonnes visible (≥ 12,5 px), en-têtes et valeurs entiers", aReg);
     const tel = await page.evaluate(function () {
       const t = document.getElementById("kta-prof-table");
       const champs = Array.prototype.slice.call(t.querySelectorAll("input[type=number]"));
@@ -310,7 +402,40 @@ function saisir(page, sel, valeur) {
     });
     verifier(!tel.deborde && !tel.page && tel.minLarg >= 44, "390 px : table sans débordement, champs ≥ 44 px", tel);
     await capture(page, "reglages-telephone");
+    await saisir(page, '#kta-prof-table .kta-prof-ecart[data-ecart="0"]', "-5");
+    const plInv = await plancher(page, "#kta-prof-table", "1");
+    verifier(plInv && plInv.off && plInv.v === "" && plInv.etat === "sols",
+      "sols inversés (galerie du 0 de 3 m, écart −5) : plancher du +1 vide et en lecture, jamais −5", plInv);
+    await page.evaluate(function () {
+      const e = document.querySelector('#kta-prof-table .kta-prof-pl[data-pl="1"]'); if (e) e.scrollIntoView();
+    });
+    await capture(page, "entremele-telephone");
     await page.evaluate(function () { document.getElementById("kta-prof-close").click(); });
+
+    // ── F. Générateur à 390 px : même aide sous la table multi-niveau ──
+    await page.evaluate(function () { const m = document.getElementById("kta-cfg-modal"); if (m) window.afficherConfig(); });
+    await page.evaluate(function () { window.afficherPlanner(); });
+    await attendre(page, function () { return !!document.getElementById("pl_multiLevel"); }, 10000);
+    const aMono = await aide(page, "#pl_niveaux_table");
+    // Mode Avancé, « Tout afficher » : sinon la table attend son étape de l'assistant.
+    await page.evaluate(function () {
+      const b = document.querySelector('#kta-planner-mode-switcher .kta-planner-mode-btn[data-mode="avance"]');
+      if (b) b.click();
+      const t = document.getElementById("kta-wiz-toggle");
+      if (t && !document.getElementById("pl_niveaux_table").offsetParent) t.click();
+    });
+    await page.evaluate(function () {
+      const cb = document.getElementById("pl_multiLevel");
+      cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("pl_niveaux_table").scrollIntoView();
+    });
+    await page.waitForTimeout(300);
+    const aGen = await aide(page, "#pl_niveaux_table");
+    verifier(aMono.lignes === 0 && aGen.visible && aGen.lignes === 5 && aGen.police >= 12.5 && !aGen.tronques.length &&
+      !aGen.champsCoupes.length,
+      "390 px, Générateur : aide visible sous la table multi-niveau (absente à un niveau), en-têtes et valeurs entiers",
+      { mono: aMono, multi: aGen });
+    await capture(page, "generateur-telephone");
   } catch (e) {
     pb("exception du harnais : " + (e && e.message));
   } finally {

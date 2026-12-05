@@ -19178,8 +19178,10 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 /* Plancher donné par les sols : valeur lue, pas saisie (elle sert : texte plein, bord en tirets). */
 .kta-prof-pl:disabled { color: var(--kta-texte-3); border-style: dashed; }
 .kta-prof-entete { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
-.kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; }
+/* En-têtes courts, sans unité (l'aide dit « en mètres ») ; un mot trop long passe à la ligne, jamais tronqué. */
+.kta-prof-entete { align-items: end; }
+.kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; line-height: 1.2;
+  overflow-wrap: anywhere; hyphens: auto; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
 .kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
@@ -19192,6 +19194,15 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
   font-size: 11.5px; color: var(--kta-texte-3); cursor: pointer; white-space: nowrap;
 }
 .kta-prof-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+/* Aide des colonnes sous la table (profondeurNiveaux.js > _aideHtml) : visible, pas une infobulle (rien au toucher). */
+.kta-prof-aide {
+  display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 10px 0 0;
+  font-size: 12.5px; line-height: 1.45; color: var(--kta-texte-2);
+}
+.kta-prof-aide dt { font-weight: 600; color: var(--kta-accent-texte); }
+.kta-prof-aide dd { margin: 0; }
+/* Plancher d'un niveau entremêlé : épaisseur de la dalle, saisissable ; vide = défaut en indication. */
+.kta-prof-pl[data-etat="dalle"]::placeholder { color: var(--kta-texte-3); opacity: 1; }
 
 .kta-profil-chiffres {
   display: flex; flex-wrap: wrap; gap: 14px;
@@ -19290,6 +19301,16 @@ body.kta-theme-light #kta-osm-mes-floater {
   border-radius: 0 6px 6px 0;
 }
 .kta-planner-prof-row .kta-prof-hint { margin-bottom: 6px; }
+/* Téléphone : sans le retrait sous la case ni les marges de la ligne, les champs gardent la place d'un sol à trois
+   chiffres (« -26 » se lisait « -: » dans le Générateur à 390 px). */
+@media (max-width: 480px) {
+  .kta-planner-prof-row { margin-left: 0; padding: 8px 4px; }
+  .kta-prof-ligne { grid-template-columns: 28px repeat(4, minmax(0, 1fr)) 28px; gap: 4px; padding: 6px 4px; }
+  .kta-prof-ligne .kta-cfg-input { padding-left: 4px; padding-right: 4px; -moz-appearance: textfield; }
+  /* Flèches du champ nombre : inutiles au doigt, et Chrome leur garde une place qui coupe la valeur. */
+  .kta-prof-ligne .kta-cfg-input::-webkit-inner-spin-button,
+  .kta-prof-ligne .kta-cfg-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+}
 
 /* Bandeau de sélection multiple : hérite de .kta-iti-floater, seul l'écart de ses 4 boutons change. */
 .kta-selm-floater { gap: 8px; flex-wrap: wrap; max-width: min(94vw, 720px); }
