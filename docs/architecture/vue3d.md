@@ -1251,14 +1251,16 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   `_placerBandeau(g)` → `ItiGuidage.montrer(g)`, relu toutes les 250 ms (`_lireGuidage`). Mêmes textes, même encart,
   même icône, **même croix** : ⚠️ contrat (décision produit) : la croix pose « Jamais » (`setPref`) et le toast
   `guid.toast.masque`, en 2D comme en 3D, cachée en urgence et pendant un survol ; réglé sur « Jamais », `montrer`
-  ne montre rien, sauf un guidage d'urgence ou un survol (`v.survol`). Les **chevrons** au sol ne suivent pas ce
-  réglage (seulement 🪧 de la vue). **En suivi**, la consigne réelle (`ItiGuidage.etat()`, boutons d'écart compris)
+  ne montre rien, sauf un guidage d'urgence ou un survol (`v.survol`), et la vue ne pose pas non plus ses
+  **chevrons** (`_lireGuidage`). **En suivi**, la consigne réelle (`ItiGuidage.etat()`, boutons d'écart compris)
   quand le guidage parle, sinon un **aperçu** depuis la position du tracker (`getTrackingPosition`) ; **en libre**,
   un **aperçu** depuis la position 3D (`ItiGuidage.apercu(pos, { cap, sPrec })`, qui ne touche ni la progression ni
-  les alertes du guidage), sans marque à part. Interrupteur 🪧 de la tuile ⚙️ (`config.js > getVue3DGuidage`, cet
-  appareil) : coupé, ni bandeau ni chevrons, sauf un guidage d'urgence, toujours montré ; il ne touche ni
-  `ItiGuidage.getPref` ni l'état du guidage. `etat().bandeau` : `{ affiche, visible, apercu, mode, principal, sous,
-  actions, resume }`, ou `{ visible: false, jamais }`. Pas de voix (elle n'existe pas en 2D non plus). **Toucher la
+  les alertes du guidage), sans marque à part. ⚠️ contrat (décision produit) : **un seul interrupteur** — le 🪧 de
+  la tuile ⚙️ (`_guidageMontre`, `_basculerGuidage`) lit et écrit `ItiGuidage.getPref / setPref`, comme la tuile du
+  menu Tracker et la croix (même toast que la tuile) ; il suit `kta:guidagePrefChange` (menu Tracker ouvert devant la
+  vue). Aucun réglage propre à la vue : l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée (un « 0 » resté ne coupe
+  pas le guidage 2D à l'insu de l'utilisateur) et retirée au chargement (`config.js`). `etat().bandeau` : `{ affiche, visible, apercu, mode, principal, sous,
+  actions, resume }`, ou `{ visible: false, jamais }` (`jamais` : une consigne existait, retenue par « Jamais »). Pas de voix (elle n'existe pas en 2D non plus). **Toucher la
   consigne** (le bouton `.kta-guid-corps` du bandeau) ouvre la **feuille de route** devant la vue, qui reste ouverte
   (`hote.feuille` = `_ouvrirFeuille` → `ItiGuidage.ouvrirFeuilleDeRoute(road, { carte: false })`, rang de
   sous-modale) : à hauteur d'yeux comme en vue d'édition, au clavier (Entrée). ⚠️ contrat (décision produit) : devant
@@ -1433,7 +1435,7 @@ filtres, pente du sol, bandeau à refaire).
   à 2 m après une étape : 1,5 m/s × √vitesse, plafonné à 3 m/s (1,5 / 2,1 / 3 / 3 m/s : en ×8 comme en ×4 la
   consigne reste lisible plus de 2 s, mesuré 2,2 à 2,4 s), freinage et relance à 6 m/s². ⚠️ contrat : aucun
   texte ni calcul du guidage copié — le bandeau est celui du guidage (`_lireGuidage` → `ItiGuidage.apercu` à
-  l'abscisse du survol), **montré pendant le survol même 🪧 Guidage décoché**, chevrons compris. Près d'un danger,
+  l'abscisse du survol), **montré pendant le survol même réglé sur « Jamais »**, chevrons compris. Près d'un danger,
   `_bandeauSurvol` met « Danger sur le trajet : nom » en tête (triangle, liseré rouge du bandeau d'écart) et la
   consigne dessous ; le guidage ne connaît pas les dangers, ce texte (`vue3d.survol.danger`) est le seul propre au
   survol.
@@ -1880,7 +1882,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   comprise), jetons du thème **sombre** (`_jetonsSombres`) comme les panneaux. Par-dessus, à chaque mise à jour :
   **itinéraire** du niveau (`_itiMiniCarte` : ruban à la couleur de celui de la scène sur un liseré `--kta-fond`,
   étapes, arrivée ⚑), **prochaine consigne** du guidage (anneau doré au point que visent les chevrons, `sCible` de
-  `_lireGuidage` ; rien quand 🪧 Guidage est coupé), **membres** d'une extension au niveau (`KtaPresences.liste`,
+  `_lireGuidage` ; rien quand le guidage est sur « Jamais »), **membres** d'une extension au niveau (`KtaPresences.liste`,
   leur couleur ; rien sans extension).
 - **Orientation** (décision produit) : plan **fixe, nord réel en haut** (cap plan du nord `e.nord`, `_lireNord` ;
   sans nord calibré, le haut du plan, la convention de la rose `_majBoussole`). La place est au centre : flèche dorée
@@ -1944,8 +1946,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   vue), panneau de POI sombre en thème clair et borné de près, rendu en pause (immobile et boussole qui tremble).
   Interrupteur : mixte par défaut (avec ou sans structure), mixte → structures → galerie en boucle, retenu par plan.
   Guidage (§ 10) : itinéraire tracé pendant la vue montré, bandeau d'aperçu en libre et consigne réelle en
-  suivi, chevrons, bandeau 2D réglé sur « Jamais » (bandeau et chevrons quand même en suivi et en libre, rien 🪧
-  décoché), bandeau stable au redimensionnement, toucher d'un POI → sa fiche (sans ✏️ / 🗑️), Échap
+  suivi, chevrons, guidage réglé sur « Jamais » (ni bandeau ni chevrons, en suivi comme en
+  libre), bandeau stable au redimensionnement, toucher d'un POI → sa fiche (sans ✏️ / 🗑️), Échap
   ferme la
   fiche, « Y aller » en libre depuis la position 3D au niveau 1 sans recaler le tracker, tracker arrêté → « Ici »
   recale et part de la position 3D, la 3D ne bouge pas. La 3D suit un tracker fixé depuis elle (§ 10b) : recalage

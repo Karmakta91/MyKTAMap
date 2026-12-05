@@ -51,7 +51,7 @@ Après l'audit de cohérence (la 3D se posait par-dessus l'app comme une autre a
 | — | Rangée du haut (demande du 02/11/2026) | ≡ Filtres collé à gauche de ✕, au téléphone comme au PC |
 
 Choix faits à la livraison, à valider : la fiche en 3D n'a ni ✏️ ni Repositionner ni 🗑️ (ils se jouent sur la carte, cachée dessous) ; en libre, l'aperçu
-suit le réglage Auto / Jamais (hors urgence) mais les chevrons restent ; sans position jamais confirmée et hors 3D,
+suit le réglage Auto / Jamais (hors urgence et survol), chevrons compris (un seul interrupteur, décision du 05/12/2026) ; sans position jamais confirmée et hors 3D,
 « Me repositionner » serait la seule réponse : le picker s'ouvre directement, sans question.
 
 Choix faits à la livraison du lot de cohérence, à valider : 🧭 pour le suivi (le tracker en 2D), 🦅 pour la vue plongeante (sans autre
