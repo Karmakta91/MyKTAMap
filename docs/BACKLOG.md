@@ -90,10 +90,10 @@
 
 
 
-- **Téléchargement de fichier commun, repli partage iPhone** — une vingtaine de modules recopient le même lien Blob
-  + `download` (secoursMode, sessionExporter, refonteInterface…), aucun ne passe par `navigator.share` sur iOS, où le
-  lien d'un Blob est capricieux dans la PWA installée. ✅ vérifié 09/11/2026 (grep) ; modèle : `js/debug.js`.
-  `qui: Claude · action: une fonction commune (Blob, download, partage iOS) et y passer les exports
+- **Téléchargement de fichier commun, repli partage iPhone** — la fonction commune existe (`utils.js >
+  ktaEnregistrerFichier` : Blob, download, partage iOS) mais 2 modules seulement y passent ; 24 recopient encore le
+  lien Blob + `download` (secoursMode, sessionExporter, refonteInterface…). ✅ vérifié 05/12/2026 (grep).
+  `qui: Claude · action: faire passer les exports restants par ktaEnregistrerFichier
   · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
   · id: telechargement-commun-ios`
 - **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
@@ -123,6 +123,12 @@
   · depuis: 27/11/2026 · taille: S · id: structures-couper`
 
 ## Entrant
+
+- **Recaler une partie du plan** — plan source qui assemble deux réseaux par une jonction fausse sur l'image : le
+  calage global ne peut pas caler les deux. Lasso sur un secteur, 2-3 repères actuel → vrai, transformation sur place
+  et annulable (calcul de recalageScan.js) ; image de fond telle quelle. Pas un bug (KARMA 05/12/2026).
+  `qui: Claude · action: QCM court puis lot · fini: secteur recalé sur place, annulable, checkup vert
+  · depuis: 05/12/2026 · taille: M · id: recaler-secteur`
 
 - **Itinéraire : compter la dalle des niveaux entremêlés** — la 3D fait marcher courbé ou à plat ventre sous la dalle
   d'un niveau entremêlé (rendu mixte, hors des tubes du dessous) ; l'itinéraire et son annonce « courbé / à plat

@@ -7303,8 +7303,8 @@
   // Version des données du plan (utils.js > ktaVersionDonneesPlan) → nombre, ou null sans elle (empreinte en repli).
   function _versionDonnees() {
     const f = window.ktaVersionDonneesPlan;
-    let v = NaN;
-    try { v = typeof f === "function" ? f() : NaN; } catch (err) { v = NaN; }
+    let v = Number.NaN;
+    try { v = typeof f === "function" ? f() : Number.NaN; } catch (err) { v = Number.NaN; }
     return Number.isFinite(v) ? v : null;
   }
 
