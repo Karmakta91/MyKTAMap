@@ -364,6 +364,11 @@ async function jouer(page, theme) {
     { nom: "Raccourcis", ouvrir: ["ShortcutsCheatsheet.ouvrir"], fen: "#kta-cheatsheet-modal", min: 3,
       sel: ".kta-cheat-row[data-ligne^='outil.'] .kta-cheat-label", fermer: "#kta-cheatsheet-close", racine: "body" }
   ];
+  // Le relevé synthétique n'a aucun tracé : sans lui, Distance totale ouvre une alerte au lieu de sa fenêtre.
+  await page.evaluate(function () {
+    window.setRoads((window.getRoads() || []).concat([{ uid: "rd_ico_test", updatedAt: 1000, type: "principal", level: 0,
+      points: [{ x: -4000, y: -4000 }, { x: -3900, y: -4000 }] }]));
+  });
   for (const o of OUTILS) {
     // Point d'entrée résolu sur window (pas d'eval : la CSP de l'app le refuse).
     await page.evaluate(function (o) {
@@ -392,6 +397,10 @@ async function jouer(page, theme) {
     await page.keyboard.press("Escape").catch(function () {});
     await page.waitForTimeout(200);
   }
+
+  await page.evaluate(function () {
+    window.setRoads((window.getRoads() || []).filter(function (r) { return r.uid !== "rd_ico_test"; }));
+  });
 
   // 9. Lot C3 : barres du haut et du bas, fiche d'un point, bouton d'aide des fenêtres, confirmations, Mode Secours
   //    (vue opérateur et secouriste), vue 3D, Vue OSM, Générateur, Tableur, Mes photos, tutoriel.

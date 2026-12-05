@@ -315,6 +315,9 @@ async function jouer(nav, moteur) {
     verifier(maxLongue < 50, "aucune tâche du fil principal ≥ 50 ms pendant la passe (" + maxLongue + " ms)", longues);
 
     // ── 9. Moteur qui lève : ni pastille ni toast, warn, plan utilisable ──
+    // Le tracé du test a été retiré au § 6 et le relevé synthétique n'a aucune galerie : sans lui, C1 n'a aucune
+    // unité à contrôler et le moteur piégé n'est jamais appelé.
+    await semer(page, multi);
     await page.evaluate(function () {
       window.__c1 = window.KtaVerifierPlan.bloquants.C1;
       window.KtaVerifierPlan.bloquants.C1 = function () { throw new Error("moteur cassé (checkup)"); };
