@@ -9,7 +9,9 @@
 //   3. un avertissement de la fiche au mauvais seuil (précision du relevé + 10 m, strictement au-delà) ;
 //   4. un GPS jugé stable trop tôt (moins de 3 relevés, précision médiocre, positions qui sautent) ;
 //   5. le câblage perdu : session (payload, vide, restauration), fiche, Générateur (ZIP + déclaration), lecture
-//      seulement si déclarée côté serveur, index.html, précache, dictionnaires fr/en/es.
+//      seulement si déclarée côté serveur, index.html, précache, dictionnaires fr/en/es ;
+//   6. une écriture permise en lecture seule (relever, importer, retirer, vider), « Mettre à jour le plan » qui ignore
+//      les repères de la session, une fiche 3D qui ne se redessine pas après un relevé.
 // Doc : docs/architecture/data-formats.md § Repères relevés
 // =====================================================================
 "use strict";
@@ -139,7 +141,22 @@ t("saisie manuelle : parseur de Recaler une partie du plan (décimal et DMS)", /
 t("index.html après recalerSecteur.js, précache sw.js",
   IDX.indexOf('src="js/reperesReleves.js"') > IDX.indexOf('src="js/recalerSecteur.js"') &&
   IDX.indexOf('src="js/recalerSecteur.js"') > 0 && SW.indexOf('"./js/reperesReleves.js"') > 0);
-const cles = (MOD + CC).match(/["']reperes\.[\w.]+["']/g) || [];
+// ── 6. Lecture seule, mise à jour du plan, fiche 3D ──
+const MAJ = lire("js/majPlan.js"), V3I = lire("js/vue3dInterface.js");
+t("🔒 lecture seule : relever, importer, retirer et vider refusés (avec le message de l'app), boutons grisés",
+  /function _enregistrer[\s\S]{0,80}if \(_lectureSeule\(\)\) return null;/.test(MOD) &&
+  /if \(x\) \{ if \(!_ecritureRefusee\(\)\) supprimer\(/.test(MOD) &&
+  /a === "importer"\) \{ if \(!_ecritureRefusee\(\)\)/.test(MOD) && /if \(!n \|\| _ecritureRefusee\(\)\) return;/.test(MOD) &&
+  /if \(!_ecritureRefusee\(\)\) _annoncerImport\(importerTexte\(txt\)\)/.test(MOD) &&
+  /\[data-reperes="importer"\]'\)\.disabled = _lectureSeule\(\)/.test(MOD) && /_lectureSeule\(\) \? "disabled "/.test(MOD) &&
+  /function htmlBoutonFiche[\s\S]{0,120}_lectureSeule\(\)\) return "";/.test(MOD));
+t("Mettre à jour le plan : les repères de la session à verser suffisent à ouvrir l'assistant et à passer l'étape",
+  /const nbReperes = _reperesAIntegrer\(\);/.test(MAJ) && /!rapatries\.length && !groupes\.length && !nbReperes/.test(MAJ) &&
+  /!coches\.length && !choix\.length && !nbReperes/.test(MAJ) && /KR\.aIntegrer\(\)/.test(MAJ));
+t("fiche 3D : redessinée quand la liste des repères change (relevé, lot reçu)",
+  /addEventListener\("mktm:reperes-change"[\s\S]{0,200}_htmlFiche\(f\.point\) !== f\.html\) _ouvrirFiche\(f\.point\)/.test(V3I));
+
+const cles = ((MOD + CC).match(/["']reperes\.[\w.]+["']/g) || []).concat(['"maj.reperes"']);
 const uniques = Array.from(new Set(cles.map((c) => c.slice(1, -1))));
 ["fr", "en", "es"].forEach((l) => {
   const d = JSON.parse(lire("lang/" + l + ".json"));

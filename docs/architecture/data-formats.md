@@ -345,7 +345,9 @@ repères relevés » ; il ne voit jamais le nom du fichier. Module : `js/reperes
 session du plan : payload `reperes: { reperes, tombstones }` (`null` = aucun ; une session sans rien d'autre
 reste vide et n'ouvre pas la fenêtre « Session restaurée »). La liste vue est la **fusion par uid** des deux
 (`KtaReperes.fusionner`) : le plus récent gagne, une trace postérieure ou égale à la dernière modification retire
-le repère. Relever, importer, retirer, vider n'écrivent que dans la session ; le Générateur embarque la fusion.
+le repère. Relever, importer, retirer, vider n'écrivent que dans la session ; le Générateur embarque la fusion. Une
+extension lit et fusionne la liste de session par les mêmes règles, dates gardées (`KtaReperes.appliquerSession`,
+prises `reperesSession` / `appliquerReperes` : `community-server-line.md` §3).
 « Effacer la session » ne vide pas la liste (relevés de terrain : seul Vider le fait).
 
 **Plan ancien** : pas de fichier = liste du plan vide, rien d'autre ne change. ZIP local : lu s'il est dans

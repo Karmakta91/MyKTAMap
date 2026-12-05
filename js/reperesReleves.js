@@ -14,10 +14,14 @@
 //   liste (relevés de terrain, vidés par Vider seulement).
 // 🩸 Plan serveur : le fichier n'est lu que si plan-config le déclare (`reperesReleves`), sinon une requête 404 par
 //   ouverture pour chaque ancien plan. ZIP : lu s'il est dans l'archive.
-// 🔒 Relever est refusé en lecture seule (ktaEditionRefusee) ; le GPS est refusé en mode incognito (saisie possible).
+// 🔒 Relever, importer, retirer et vider sont refusés en lecture seule (ktaEditionRefusee) ; le GPS est refusé en mode
+//   incognito (saisie possible).
+// ⚠️ contrat : tout changement de la liste de session émet `mktm:reperes-change` { planId, local } (local = relevé,
+//   import, retrait, vidage ici ; false = lot appliqué par appliquerSession) : fiches 2D et 3D redessinées, fenêtre à
+//   jour ; une extension y branche sa synchro (prise KtaExtensions.reperesSession / appliquerReperes).
 // Expose window.KtaReperes : calcul pur (normaliser, fusionner, seuilDepasse, stable, meilleur, versFichier) chargeable
 //   en Node, puis surPlan, restaurer, etatSession, liste, ajouter, supprimer, vider, importerTexte, exporter,
-//   listeSession, htmlFiche, htmlBoutonFiche, ouvrirReleve, ouvrirFenetre, generateur.
+//   listeSession, appliquerSession, aIntegrer, htmlFiche, htmlBoutonFiche, ouvrirReleve, ouvrirFenetre, generateur.
 // Garde-fous : scripts/check-reperes-releves.js, scripts/smoke/checkup-reperes-releves.js · Doc : data-formats.md
 //   § Repères relevés, vue-osm.md § Repères relevés
 
@@ -248,6 +252,15 @@
       try { racine.SessionPersist.save({ force: true }); } catch (e) { /* le poll de SessionPersist rattrape */ }
     }
   }
+  // Liste de session changée (contrat d'en-tête) : fiche de la carte et fenêtre à jour, puis l'événement (la vue 3D
+  // redessine sa fiche, une extension synchronise).
+  function _signaler(local) {
+    _rafraichirFiche();
+    _majFenetre();
+    try {
+      racine.dispatchEvent(new racine.CustomEvent("mktm:reperes-change", { detail: { planId: _planId, local: !!local } }));
+    } catch (e) { /* aucun abonné ne bloque une écriture */ }
+  }
 
   // Ajoute (ou remplace, même uid) un repère dans la session → le repère écrit, ou null s'il est invalide.
   function ajouter(r) {
@@ -261,6 +274,7 @@
     _session.reperes = _session.reperes.filter(function (x) { return x.uid !== o.uid; }).concat([o]);
     _session.tombstones = _session.tombstones.filter(function (t) { return t.uid !== o.uid; });
     _sauver();
+    _signaler(true);
     return o;
   }
   function _tracer(uids) {
@@ -274,12 +288,13 @@
     if (typeof uid !== "string" || !uid) return false;
     _tracer([uid]);
     _sauver();
+    _signaler(true);
     return true;
   }
   // Vide la liste vue : une trace par repère (sinon la liste du plan les ferait revenir). → nombre retiré.
   function vider() {
     const uids = liste().map(function (r) { return r.uid; });
-    if (uids.length) { _tracer(uids); _sauver(); }
+    if (uids.length) { _tracer(uids); _sauver(); _signaler(true); }
     return uids.length;
   }
   // Import d'un fichier JSON : fusion par uid dans la session. → { ok, ajoutes, misAJour, ignores } | { ok: false }.
@@ -297,9 +312,42 @@
       else if (avant.get(r.uid) !== r.updatedAt) misAJour++;
     });
     _sauver();
+    _signaler(true);
     return { ok: true, ajoutes: ajoutes, misAJour: misAJour, ignores: n.ignores };
   }
   function exporter() { return versFichier(complet()); }
+
+  // Version vue de chaque uid de la session (repère : updatedAt, trace : deletedAt).
+  function _versions(l) {
+    const m = new Map();
+    l.reperes.forEach(function (r) { m.set(r.uid, "r" + r.updatedAt); });
+    l.tombstones.forEach(function (t) { m.set(t.uid, (m.get(t.uid) || "") + "t" + t.deletedAt); });
+    return m;
+  }
+  // Lot reçu d'une extension (prise KtaExtensions.appliquerReperes) : fusion par uid dans la session, comme un import
+  // mais sans compter de nouveauté locale (`local: false`). ⚠️ Aucune date n'est touchée : celle de l'appareil qui a
+  // relevé fait foi pour la fusion chez tous. → { appliques } (uids dont la version a changé), null si `planId`
+  // n'est pas le plan de la liste.
+  function appliquerSession(lot, planId) {
+    if (!_planId || planId !== _planId) return null;
+    const avant = _versions(_session);
+    _session = fusionner([_session, normaliser(lot)]);
+    const apres = _versions(_session);
+    let n = 0;
+    apres.forEach(function (v, uid) { if (avant.get(uid) !== v) n++; });
+    if (n) { _sauver(); _signaler(false); }
+    return { appliques: n };
+  }
+  // Changements de la session que le fichier du plan n'a pas (« Mettre à jour le plan », majPlan.js) : repère neuf
+  // ou plus récent, repère du plan retiré. Une trace sur un repère inconnu du plan ne compte pas.
+  function aIntegrer() {
+    const avant = new Map(fusionner([_plan]).reperes.map(function (r) { return [r.uid, r.updatedAt]; }));
+    const apres = complet().reperes;
+    const vus = new Set(apres.map(function (r) { return r.uid; }));
+    let n = apres.filter(function (r) { return avant.get(r.uid) !== r.updatedAt; }).length;
+    avant.forEach(function (v, uid) { if (!vus.has(uid)) n++; });
+    return n;
+  }
 
   // Liste de session d'un plan (Générateur, mise à jour) : en mémoire pour le plan ouvert, sinon lue dans sa session.
   function listeSession(planId) {
@@ -597,6 +645,7 @@
       '<span class="kta-recal-repere-nom">' + _esc(nom) + ' <span class="kta-tx-muted">' +
       _esc(meta.filter(Boolean).join(" · ")) + '</span></span>' +
       '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-reperes-retirer="' + _esc(r.uid) + '" ' +
+        (_lectureSeule() ? "disabled " : "") +
         'aria-label="' + _esc(_t("reperes.fen.retirer")) + '" title="' + _esc(_t("reperes.fen.retirer")) + '">' +
         _ico("x") + '</button>' +
       '</div>';
@@ -607,6 +656,7 @@
     _f.querySelector('[data-reperes-zone="nombre"]').textContent = _t("reperes.nombre", { n: l.length });
     _f.querySelector('[data-reperes-zone="liste"]').innerHTML = l.map(_ligne).join("");
     _f.querySelector('[data-reperes="exporter"]').disabled = !l.length;
+    _f.querySelector('[data-reperes="importer"]').disabled = _lectureSeule();
     _f.querySelector('[data-reperes="vider"]').disabled = !l.length || _lectureSeule();
     const nb = racine.document.getElementById("cfg_reperes_nb");   // bouton des Réglages (interfaceConfig.js)
     if (nb) nb.textContent = "(" + l.length + ")";
@@ -642,6 +692,10 @@
     e.stopPropagation();
     fermerFenetre();
   }
+  // 🔒 Écrire dans la liste (importer, retirer, vider) : refusé en lecture seule, avec le message de l'app.
+  function _ecritureRefusee() {
+    return typeof racine.ktaEditionRefusee === "function" && racine.ktaEditionRefusee();
+  }
   function ouvrirFenetre() {
     if (!_planId) return false;
     fermerFenetre();
@@ -673,24 +727,24 @@
     el.addEventListener("click", function (ev) {
       if (ev.target === el) { fermerFenetre(); return; }
       const x = ev.target.closest && ev.target.closest("[data-reperes-retirer]");
-      if (x) { supprimer(x.getAttribute("data-reperes-retirer")); _majFenetre(); return; }
+      if (x) { if (!_ecritureRefusee()) supprimer(x.getAttribute("data-reperes-retirer")); return; }
       const b = ev.target.closest && ev.target.closest("[data-reperes]");
       if (!b) return;
       const a = b.getAttribute("data-reperes");
       if (a === "fermer") fermerFenetre();
       else if (a === "exporter") telechargerExport();
-      else if (a === "importer") el.querySelector('[data-reperes-champ="fichier"]').click();
+      else if (a === "importer") { if (!_ecritureRefusee()) el.querySelector('[data-reperes-champ="fichier"]').click(); }
       else if (a === "vider") {
         const n = liste().length;
-        if (!n || _lectureSeule()) return;
-        _confirmerVider(n).then(function (oui) { if (oui) { vider(); _majFenetre(); } });
+        if (!n || _ecritureRefusee()) return;
+        _confirmerVider(n).then(function (oui) { if (oui && !_ecritureRefusee()) vider(); });
       }
     });
     el.querySelector('[data-reperes-champ="fichier"]').addEventListener("change", function (ev) {
       const fic = ev.target.files && ev.target.files[0];
       ev.target.value = "";
       if (!fic) return;
-      fic.text().then(function (txt) { _annoncerImport(importerTexte(txt)); _majFenetre(); });
+      fic.text().then(function (txt) { if (!_ecritureRefusee()) _annoncerImport(importerTexte(txt)); });
     });
     racine.document.documentElement.appendChild(el);
     racine.document.addEventListener("keydown", _echapFen, true);
@@ -806,7 +860,8 @@
   Object.assign(api, {
     surPlan: surPlan, pret: pret, restaurer: restaurer, etatSession: etatSession, signature: signature, liste: liste,
     complet: complet, ajouter: ajouter, supprimer: supprimer, vider: vider, importerTexte: importerTexte,
-    exporter: exporter, telechargerExport: telechargerExport, listeSession: listeSession, ecartPoi: ecartPoi,
+    exporter: exporter, telechargerExport: telechargerExport, listeSession: listeSession,
+    appliquerSession: appliquerSession, aIntegrer: aIntegrer, ecartPoi: ecartPoi,
     htmlFiche: htmlFiche, htmlBoutonFiche: htmlBoutonFiche, ouvrirReleve: ouvrirReleve, fermerReleve: fermerReleve,
     etatReleve: etatReleve,
     ouvrirFenetre: ouvrirFenetre, fermerFenetre: fermerFenetre, generateur: gen

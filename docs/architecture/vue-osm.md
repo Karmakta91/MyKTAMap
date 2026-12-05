@@ -350,29 +350,38 @@ vérité reste la position déduite du calage historique ; un repère ne recale 
   en a un) et son relevé le plus récent (`KmzExport.distanceM`). Au-delà de `précision + 10 m`
   (`KtaReperes.seuilDepasse`, strictement), une ligne « Repère relevé à 23 m de la position du plan » ; en deçà,
   sans relevé ou sans calage : rien. Rien n'est calculé ailleurs.
-- **Relever** : bouton « Relever ma position » de la fiche (`htmlBoutonFiche`), même hors modification, refusé en
-  lecture seule (`ktaEditionRefusee`). Fenêtre à deux onglets :
+- **Relever** : bouton « Relever ma position » de la fiche (`htmlBoutonFiche`, carte et vue 3D), même hors
+  modification, absent et refusé en lecture seule (`ktaEditionRefusee`). Fenêtre à deux onglets :
   - GPS de l'appareil : `watchPosition` haute précision, précision affichée en direct ; enregistré seul quand le
     GPS est **stable** (`KtaReperes.stable` : les 3 derniers relevés à ±10 m ou mieux, chacun à moins de 10 m de
     leur moyenne → leur moyenne, précision = la pire) ; « Garder quand même » prend le relevé le plus précis reçu.
     Refusé en mode incognito et sans géolocalisation (l'onglet de saisie s'ouvre alors) ; erreurs `osm.gps.err.*`.
   - Saisie à la main : décimal ou DMS par `KtaRecalerSecteur.lireGps` (le parseur de Recaler une partie du plan),
     précision facultative.
-  Le relevé va dans la liste de la session (`KtaReperes.ajouter`), jamais dans le POI ; la fiche se redessine.
+  Le relevé va dans la liste de la session (`KtaReperes.ajouter`), jamais dans le POI.
+- **Changement signalé** : toute écriture de la liste de session (relevé, import, retrait, vidage, lot reçu par
+  `appliquerSession`) passe par `_signaler` → fiche de la carte (`popup.update`) et fenêtre à jour, puis
+  `mktm:reperes-change` `{ planId, local }`. 🩸 La vue 3D l'écoute (`vue3dInterface.js`) et redessine la fiche ouverte
+  si son HTML a changé : un repère n'est pas une donnée du plan, aucun `kta:donneesPlanChange` ne part, et sa fiche
+  restait celle d'avant le relevé.
 - **Fenêtre « Repères relevés »** : Réglages du plan › Géoréférencement, sous « Ouvrir le géoréférencement »
   (bouton `cfg_reperes_open`, nombre entre parenthèses) : liste (POI, date, source, précision, retirer), Exporter
   (JSON, liste fusionnée), Importer (fusion par uid), Vider (`ktaConfirm` chiffré ; une trace par repère, sinon la
-  liste du plan les ferait revenir).
+  liste du plan les ferait revenir). 🔒 Lecture seule : Importer, retirer et Vider grisés et refusés avec le
+  message de l'app (`_ecritureRefusee`) ; Exporter reste.
 - **Générateur** (section Géoréférencement, mode avancé, sous les points A/B/C) : bloc « Repères relevés » —
   nombre, Importer un fichier, Vider (`KtaReperes.generateur`). Mode Modifier : la liste du ZIP est lue ;
   « Mettre à jour le plan » y fusionne d'office la liste de session du plan (`_appliquerMaj` →
-  `fusionnerSession(planId)`). Génération : `data/kta-reperes.json` + `reperesReleves` dans `plan-config` si la
+  `fusionnerSession(planId)`) et s'ouvre même quand seuls des repères sont à verser (`KtaReperes.aIntegrer`,
+  `plans-loader.md` § Mettre à jour le plan). Génération : `data/kta-reperes.json` + `reperesReleves` dans `plan-config` si la
   liste a quelque chose à dire (repères ou traces), décalés du rognage accepté comme le calage.
 - **Sensibilité** : même traitement que le calage (dans le ZIP, dans la session de l'appareil). L'export JSON
   contient des coordonnées réelles : c'est l'utilisateur qui le partage.
-- ⚠️ **Limites** : aucune synchro par une extension aujourd'hui (la liste vit dans le payload de session, qu'une
-  installation ne lit pas) ; « Mettre à jour le plan » ne s'ouvre pas s'il n'y a que des repères à intégrer ; pas
-  de création de repère sans POI dans l'interface (le format l'accepte, un import peut en apporter).
+- **Extension** : la liste de SESSION se lit et se fusionne par les prises `reperesSession` / `appliquerReperes`
+  (`community-server-line.md` §3), sur l'événement `mktm:reperes-change` ; celle du fichier reste au plan (la même
+  sur chaque appareil qui a sa version).
+- ⚠️ **Limites** : pas de création de repère sans POI dans l'interface (le format l'accepte, un import peut en
+  apporter).
 
 ### 2.3 Tuiles V2 + niveau adaptatif + viewport culling (v1.39.10-11)
 

@@ -12,8 +12,11 @@
 //   3. avertissement de la fiche : au-delà de précision + 10 m oui, en deçà non (DMS, décimal) ;
 //   4. fenêtre des Réglages : export JSON relu, import (fusion par uid), retirer, vider (confirmation) ;
 //   5. la liste tient au rechargement de la page ;
-//   6. plan ZIP local avec fichier : liste du plan lue ; Générateur (mise à jour) : fusion d'office avec la session,
-//      Importer, ZIP généré qui contient le fichier et le déclare ; Vider (confirmation).
+//   5 bis. lecture seule : relever, importer, retirer, vider refusés ; fiche d'un POI en vue 3D (Chromium : WebGL)
+//      redessinée après un relevé fait depuis elle (avertissement d'écart) ;
+//   6. plan ZIP local avec fichier : liste du plan lue ; « Mettre à jour le plan » refusé sans rien à verser, ouvert
+//      quand seuls des repères de la session sont à verser (étape suivante → Générateur) ; Générateur (mise à jour) :
+//      fusion d'office avec la session, Importer, ZIP généré qui contient le fichier et le déclare ; Vider.
 // Usage : NODE_PATH=<node_modules de scripts/smoke> SMOKE_PORT=8796 node scripts/smoke/checkup-reperes-releves.js
 // Doc : docs/architecture/data-formats.md § Repères relevés, vue-osm.md § Repères relevés
 // =====================================================================
@@ -321,6 +324,80 @@ async function suite(nav) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 
+  // ── 5 bis. Lecture seule, puis fiche en vue 3D ──
+  await poserPoi(page);
+  await page.waitForTimeout(500);
+  const lecture = await page.evaluate(function () {
+    const vrai = window.ktaEditionRefusee;
+    window.ktaEditionRefusee = function () { return true; };
+    const R = window.KtaReperes;
+    R.ouvrirFenetre();
+    const fen = document.getElementById("kta-reperes-modal");
+    const imp = fen.querySelector('[data-reperes="importer"]');
+    let ouvert = false;
+    const champ = fen.querySelector('[data-reperes-champ="fichier"]');
+    champ.addEventListener("click", function (e) { ouvert = true; e.preventDefault(); });
+    const grise = imp.disabled;
+    imp.disabled = false; imp.click();
+    const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_1"; });
+    const bouton = R.htmlBoutonFiche(p);
+    R.fermerFenetre();
+    window.ktaEditionRefusee = vrai;
+    return { grise: grise, ouvert: ouvert, bouton: bouton, n: R.liste().length };
+  });
+  verifier(lecture.grise && !lecture.ouvert && lecture.bouton === "" && lecture.n === 0,
+    "🔒 lecture seule : Importer grisé et refusé (sélecteur de fichier jamais ouvert), pas de bouton « Relever » dans la fiche", lecture);
+  if (moteurCourant === "chromium") {
+    const v3 = await page.evaluate(async function () {
+      await window.ktaChargerVue3D();
+      const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+      const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_1"; });
+      const ok = await K.ouvrir({ depart: { x: p.x - 4 * sc, y: p.y, cap: 90 }, distanceVue: 30 });
+      if (!ok) return { ouvert: false };
+      const pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+      let sp = null;
+      for (let i = 0; i < 30 && !sp; i++) {
+        await pause(200);
+        sp = (K.etat().panneaux || []).filter(function (q) { return q.nom === "Puits fictif un" && q.visible; })[0] || null;
+      }
+      if (sp) {
+        const cv = document.querySelector("#kta-vue3d canvas");
+        const down = { bubbles: true, pointerId: 41, clientX: sp.ecran.x, clientY: sp.ecran.y };
+        cv.dispatchEvent(new PointerEvent("pointerdown", down));
+        cv.dispatchEvent(new PointerEvent("pointerup", down));
+      }
+      await pause(300);
+      const f = document.querySelector("#kta-vue3d .kta-v3d-fiche");
+      return { ouvert: true, vise: !!sp, fiche: !!K.etat().fiche,
+        bouton: !!(f && f.querySelector('[data-kta-act="repere-relever"]')),
+        avert: !!(f && f.querySelector("[data-kta-reperes-avert]")) };
+    });
+    verifier(v3.ouvert && v3.vise && v3.fiche && v3.bouton && !v3.avert,
+      "vue 3D : fiche du POI ouverte, bouton « Relever ma position », pas d'avertissement", v3);
+    if (v3.fiche) {
+      const g40 = await gpsDecale(page, "pt_ckrp_1", 40);
+      await page.evaluate(function () {
+        document.querySelector('#kta-vue3d .kta-v3d-fiche [data-kta-act="repere-relever"]').click();
+      });
+      await page.waitForTimeout(300);
+      await page.click('#kta-reperes-releve [data-reperes-onglet="saisie"]');
+      await page.fill('#kta-reperes-releve [data-reperes-champ="coords"]', g40.lat.toFixed(7) + ", " + g40.lng.toFixed(7));
+      await page.fill('#kta-reperes-releve [data-reperes-champ="precision"]', "");
+      await page.click('#kta-reperes-releve [data-reperes="enregistrer"]');
+      await page.waitForTimeout(500);
+      const apres = await page.evaluate(function () {
+        const f = document.querySelector("#kta-vue3d .kta-v3d-fiche");
+        const av = f && f.querySelector("[data-kta-reperes-avert]");
+        return { n: window.KtaReperes.liste().length, fiche: !!f, avert: av ? av.textContent.trim() : null,
+          releve: !!document.getElementById("kta-reperes-releve") };
+      });
+      verifier(apres.n === 1 && apres.fiche && apres.avert && /40/.test(apres.avert) && !apres.releve,
+        "vue 3D : après le relevé (40 m d'écart), la fiche est redessinée avec l'avertissement", apres);
+    }
+    await page.evaluate(function () { return window.KtaVue3D.fermer(); });
+    await page.waitForTimeout(500);
+  }
+
   // ── 6. Plan ZIP local avec fichier, Générateur ──
   const zipInfo = await page.evaluate(async function () {
     const srv = window.PlanRegistry.getAll().find(function (p) { return p.type === "server" && /fictif/i.test(p.name || ""); });
@@ -352,6 +429,16 @@ async function suite(nav) {
   await page.evaluate(function () { return window.KtaReperes.pret(); });
   const zipLu = await page.evaluate(function () { return window.KtaReperes.liste().map(function (r) { return r.uid; }).sort(); });
   verifier(zipInfo && JSON.stringify(zipLu) === '["rp_plan_a","rp_plan_b"]', "plan ZIP : liste du plan lue depuis l'archive", zipLu);
+  // « Mettre à jour le plan » : rien à verser (ni calque, ni objet, ni repère) → refusé, avec le message.
+  const majRien = await page.evaluate(function () {
+    const r = window.MajPlan.ouvrir();
+    const b = document.getElementById("kta-confirm-oui");
+    const txt = b ? b.parentElement.parentElement.textContent : "";
+    return { r: r, alerte: !!b, repere: /repère/.test(txt), fen: !!document.getElementById("kta-maj-plan") };
+  });
+  verifier(majRien.r === false && majRien.alerte && majRien.repere && !majRien.fen,
+    "Mettre à jour le plan, rien à verser : refusé, le message cite aussi les repères", majRien);
+  if (majRien.alerte) await cliquerOui(page);
   // Session : un repère neuf, un repère du plan supprimé.
   await page.evaluate(function () {
     window.KtaReperes.ajouter({ poi: "pt_session", x: 10, y: 20, lat: 0.011, lng: -20.011, precision: 6,
@@ -360,6 +447,26 @@ async function suite(nav) {
   });
   verifier(JSON.stringify(await page.evaluate(function () { return window.KtaReperes.liste().length; })) === "2",
     "session : un ajout et une suppression → 2 repères vus (fusion plan + session)");
+  // Seuls les repères de la session sont à verser : l'assistant s'ouvre, le dit, et l'étape suivante mène au Générateur.
+  const majRep = await page.evaluate(function () {
+    const r = window.MajPlan.ouvrir();
+    const l = document.querySelector("#kta-maj-plan [data-maj-reperes]");
+    return { r: r, ligne: l ? l.textContent : null, n: window.KtaReperes.aIntegrer() };
+  });
+  verifier(majRep.r === true && majRep.n === 2 && majRep.ligne && /2/.test(majRep.ligne),
+    "Mettre à jour le plan, seuls des repères de la session (1 neuf, 1 retiré) : assistant ouvert, ligne « 2 changement(s) »", majRep);
+  await page.evaluate(function () { document.getElementById("kta-maj-suivant").click(); });
+  await attendre(page, function () { return !!document.getElementById("pl_reperes_nb") || !!document.getElementById("kta-maj-erreur"); }, 30000)
+    .catch(function () { /* constaté ci-dessous */ });
+  await page.waitForTimeout(800);
+  const majGen = await page.evaluate(function () {
+    const e = document.getElementById("kta-maj-erreur");
+    const nb = document.getElementById("pl_reperes_nb");
+    return { erreur: e && !e.hidden ? e.textContent : null, nb: nb ? nb.textContent.trim() : null };
+  });
+  verifier(!majGen.erreur && majGen.nb && /: 2$/.test(majGen.nb),
+    "étape suivante : pas de « Coche un calque… », Générateur ouvert avec les 2 repères de la fusion", majGen);
+  await page.evaluate(function () { const m = document.getElementById("kta-planner-modal"); if (m) m.remove(); });
   let zipGenere = null;
   await page.evaluate(function () {
     window.__ckrpBlob = null;
