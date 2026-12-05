@@ -78,9 +78,6 @@
 - **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
   par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
   `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
-- **Vue 3D : version des données au lieu de l'empreinte** — le hachage de tous les objets à chaque rafale de
-  kta:donneesPlanChange (60 ms au téléphone) ; compteur posé par ktaSignalerDonneesPlan, empreinte en repli.
-  `qui: Claude · action: lot · fini: rafale sans changement sans hachage, checkup vert · depuis: 02/12/2026 · taille: S · id: vue3d-version-donnees`
 - **Vue 3D : découper vue3d.js** — 930 Ko lus en entier à la première ouverture ; textures peintes, dessin et
   mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
   `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
@@ -139,8 +136,3 @@
   `qui: KARMA · action: dire si l itinéraire doit dépendre du rendu mixte, puis lot pathfinder.js (modèle mixte, phrase
   iti.masse dédiée fr/en/es) · fini: coût et annonce sous la dalle, check et checkup verts · depuis: 04/12/2026
   · taille: M · id: iti-dalle-entremeles`
-
-- **Checkup 3D § 56 : le disque de ciel mesuré a un « bord » à gauche** — `KTA_V3D_SEUL=puits-ciel`, cas portée 15 m sous un
-  conduit de 26 m : sauts de luminance 73 / 6 / 0 / 1 (limite 25). Sur la capture le disque est lisible et sans coupure ;
-  🔬 hypothèse : la mesure (120 px autour du disque) touche l'arête d'une paroi texturée. Non tranché, rien corrigé.
-  `qui: Claude · action: lire la capture du cas et durcir la mesure, ou corriger le disque si le bord est réel · fini: § 56 vert, ou défaut du disque décrit · depuis: 05/12/2026 · taille: S · id: v3d-disque-ciel-mesure`

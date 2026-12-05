@@ -1866,7 +1866,14 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
   appellent `renderRoads({ affichage: true })` (`road.js > _renderRoadsThrottled(true)`), qui ne signale rien. C'est
   un **indice**, pas une preuve : un rendu part aussi sans rien changer (option de la carte, filtres). La vue (`vue3d.js > _majDonnees`) attend la fin de la rafale (120 ms sans signal, 600 ms au plus après le
   premier : une annulation répétée ou un import = une reconstruction), jamais pendant un geste de passage (rattrapée
-  à sa fin), puis relit son **empreinte** (`_empreinteDonnees` : chaque sommet, chaque champ simple des objets de la
+  à sa fin), puis relit son **empreinte** — sauf si la **version des données** (`utils.js > ktaVersionDonneesPlan`,
+  nombre de signaux hors `affichage`) n'a pas bougé depuis la dernière lecture : rafale d'affichage seul (niveau,
+  niveaux visibles, filtres de `appliquerFiltreNiveau`), rien relu (`etat().donnees.sautees`) ; sans cette fonction,
+  l'empreinte est toujours relue. 🩸 Une écriture qui ne passe par aucun rendu monte la version sans signal ni
+  sauvegarde (`ktaMonterVersionDonnees`) : fin du chargement d'un calque de données (`ajouterPointsDepuisJSON`),
+  toute écriture de la légende de session (`legendCustomization.js > _persistSession`, `loadSessionState`) ; la vue
+  relit alors au prochain signal, même d'affichage. Empreinte
+  (`_empreinteDonnees` : chaque sommet, chaque champ simple des objets de la
   session et des calques, état de la légende de la session ; filtres exclus, ils ont leur signal ; **ni l'itinéraire
   ni les aperçus `_preview`**, qui ont `kta:itineraireChange`) : inchangée, rien ;
   changée, caches de `KtaGalerie` vidés et scène refaite **entière** sur place (`_reindexer` : position, cap,

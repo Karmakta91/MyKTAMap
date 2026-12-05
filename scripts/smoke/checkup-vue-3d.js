@@ -394,6 +394,9 @@ function brancherReleve() {
           delete reels[k];
         }
       });
+      // Accesseurs remplacés sans rendu ni signal (comme un calque chargé) : version des données montée, la vue
+      // ouverte relit au prochain signal (utils.js > ktaMonterVersionDonnees).
+      if (typeof window.ktaMonterVersionDonnees === "function") window.ktaMonterVersionDonnees();
       bilan.alignements++;
       if ("_ktaDataStructurePolygons" in reels) {
         bilan.restants = sonder(reels._ktaDataStructurePolygons);
@@ -963,8 +966,45 @@ async function sectionDonnees(page, MX) {
     window.setRoads(sansIti().concat([itiAvant]));
     await pause(500);
     r.vide = lire();
+    // Rafale d'affichage seul (niveaux refiltrés, interfaceConfig.js > appliquerFiltreNiveau) : signaux reçus, version
+    // des données inchangée → ni empreinte ni reconstruction. Puis la même sans version (fonction absente) : empreinte
+    // relue en repli, rien refait. Après la relecture de `vide` : les niveaux refiltrés refont la scène par leur
+    // propre signal (FilterPanel.onChange), pas par les données.
+    const ecart = function (p, q) {
+      return { signaux: q.donnees.signaux - p.donnees.signaux, verifs: q.donnees.verifs - p.donnees.verifs,
+        sautees: q.donnees.sautees - p.donnees.sautees, refaites: q.donnees.refaites - p.donnees.refaites,
+        version: [p.donnees.version, q.donnees.version] };
+    };
+    const af0 = lire();
+    window.appliquerFiltreNiveau();
+    await pause(400);
+    const af1 = lire();
+    const versionFn = window.ktaVersionDonneesPlan;
+    window.ktaVersionDonneesPlan = undefined;
+    window.appliquerFiltreNiveau();
+    await pause(400);
+    window.ktaVersionDonneesPlan = versionFn;
+    const af2 = lire();
+    r.affichageSeul = { avec: ecart(af0, af1), sans: ecart(af1, af2) };
+    // Légende changée sans repeindre la carte (libellé : aucun signal), puis rafale d'affichage seul : la version a
+    // monté (legendCustomization.js > _monterVersion), empreinte relue, scène refaite ; libellé remis, de même.
+    const LC = window.LegendCustomization;
+    const muette = async function (label) {
+      const av = lire();
+      LC.setSessionLabel("structures", "pilier-1", label);
+      window.appliquerFiltreNiveau();
+      for (let i = 0; i < 30; i++) {
+        await pause(50);
+        const e = K.etat();
+        if (!e.donnees.attente && e.donnees.refaites > av.donnees.refaites) break;
+      }
+      await pause(60);
+      return ecart(av, lire());
+    };
+    r.legendeMuette = { change: await muette("Pilier checkup v3d"), remise: await muette(null) };
+    r.base = lire();
     // setStructures : un pilier de plus.
-    let n = r.vide.donnees.refaites;
+    let n = r.base.donnees.refaites;
     window.setStructures(window.getStructures().concat([pilier("st_dn_b", 14, -4)]));
     r.structures = await apres(n); n = r.structures.donnees.refaites;
     window.setZones([{ uid: "zn_dn_e", type: "eau", level: 0, points: carre(20, 0, 1) }]);
@@ -1116,6 +1156,7 @@ async function sectionDonnees(page, MX) {
       { id: CAL, label: "Calque du checkup v3d", file: url, visible: true }]);
     const groupe = L.layerGroup().addTo(window.map);
     window.dataLayerGroups[CAL] = groupe;
+    const vCal0 = window.ktaVersionDonneesPlan();
     window.ajouterPointsDepuisJSON(url, groupe);
     // 🩸 Le point du calque arrive APRÈS ses structures (marqueurs posés par lots, utils.js > ajouterPointsDepuisJSON) :
     // attendre aussi lui, sinon la scène « avant » le rate et « après » le compte (23 → 24 points, WebKit lent).
@@ -1125,6 +1166,10 @@ async function sectionDonnees(page, MX) {
     };
     for (let i = 0; i < 60 && !charge(); i++) await pause(50);
     r.calqueCharge = charge();
+    // Chargé sans signal (points par lots, structures) : la version monte au moins deux fois (fin du fichier lu,
+    // dernier lot de points), utils.js > ajouterPointsDepuisJSON.
+    for (let i = 0; i < 20 && window.ktaVersionDonneesPlan() - vCal0 < 2; i++) await pause(50);
+    r.calqueVersion = window.ktaVersionDonneesPlan() - vCal0;
     await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 }, commandes: "pave" });
     await pause(300);
     r.cal0 = lire(); n = r.cal0.donnees.refaites;
@@ -1173,12 +1218,25 @@ async function sectionDonnees(page, MX) {
     "rendu de la carte sans changement (renderRoads, renderStructures) : empreinte relue, rien refait",
     { verifs: R.vide.donnees.verifs, refaites: R.vide.donnees.refaites, reindex: [A.reindex, R.vide.reindex],
       msEmpreinte: R.vide.donnees.msEmpreinte });
+  const AS = R.affichageSeul;
+  verifier(AS.avec.signaux > 0 && AS.avec.verifs === 0 && AS.avec.sautees === 1 && AS.avec.refaites === 0 &&
+    AS.avec.version[0] === AS.avec.version[1] && Number.isFinite(AS.avec.version[0]),
+    "rafale d'affichage seul (appliquerFiltreNiveau, " + AS.avec.signaux + " signaux) : version des données " +
+    "inchangée, empreinte non relue, rien refait", AS);
+  verifier(AS.sans.signaux > 0 && AS.sans.verifs === 1 && AS.sans.sautees === 0 && AS.sans.refaites === 0,
+    "même rafale sans version des données : empreinte relue en repli, rien refait", AS);
+  const LM = R.legendeMuette, relu = function (c) {
+    return c.signaux > 0 && c.verifs === 1 && c.sautees === 0 && c.refaites === 1 && c.version[1] > c.version[0];
+  };
+  verifier(relu(LM.change) && relu(LM.remise),
+    "libellé de légende changé (aucun signal) puis rafale d'affichage seul : version montée, empreinte relue, scène " +
+    "refaite ; idem au libellé remis", LM);
   const I = R.itiSeul;
   verifier(I.reindex[0] === 0 && I.reindex[1] === 0 && I.refaites === 0 && I.verifs >= 2 && I.itiRefaits[0] === 1 &&
     I.itiRefaits[1] === 0 && I.nord[0] === 0 && I.nord[1] > 0 && I.place[0],
     "itinéraire remplacé puis aperçu posé : empreinte relue, aucune scène refaite, ruban seul refait (le nouveau)", I);
   const cas = [
-    ["setStructures", R.structures, R.vide, function (x, y) { return x.compte.structures === y.compte.structures + 1; }],
+    ["setStructures", R.structures, R.base, function (x, y) { return x.compte.structures === y.compte.structures + 1; }],
     ["setZones", R.zones, R.structures, function (x, y) { return x.compte.zones === y.compte.zones + 1; }],
     ["setRoads", R.roads, R.zones, function (x, y) { return x.compte.roads === y.compte.roads + 1; }],
     ["setEditorPoints", R.points, R.roads, function (x, y) { return x.compte.points === y.compte.points + 1; }],
@@ -1227,6 +1285,8 @@ async function sectionDonnees(page, MX) {
   } else {
     console.log("  ℹ️ plan à un niveau : écriture pendant un geste non jouée");
   }
+  verifier(R.calqueVersion >= 2, "calque de données chargé sans signal : version des données montée (" +
+    R.calqueVersion + " fois)", R.calqueVersion);
   verifier(R.calqueCharge && R.rapatrie && R.rapatrie.ok && R.copieSession === 1 &&
     R.cal1.donnees.refaites === R.cal0.donnees.refaites + 1 && R.cal1.compte.structures === R.cal0.compte.structures &&
     R.cal1.compte.points === R.cal0.compte.points && eq(R.cal1.place, R.cal0.place),
@@ -15303,11 +15363,12 @@ async function sectionPuitsCiel(nav) {
       }
     }
     // Disque de ciel regardé en biais (vue3d.js > _jour), pixels d'une capture : debout dans l'emprise du puits, à
-    // 0,35 m de son axe, regard levé au maximum (glisser de 250 px). Disque = pixels clairs et froids (bleu ≥ rouge ;
-    // la pierre éclairée est jaune). Bord net = plus grand saut de luminance entre deux pixels voisins, cherché du
-    // centre du disque vers la gauche, la droite, le haut et le bas : le dégradé du disque donne le même saut des
-    // quatre côtés (à quelques unités près, quelle que soit sa taille à l'écran), un disque tranché (montant de
-    // l'échelle, plan lointain) saute de plus de 100 d'un seul côté. Depuis le fond (puits sous la roche) et depuis le
+    // 0,35 m de son axe, regard levé au maximum (glisser de 250 px). Disque = plus grande tache de pixels clairs et
+    // froids (bleu ≥ rouge ; la pierre éclairée est jaune). Bord net = plus grand saut de luminance entre deux pixels
+    // voisins, cherché du centre du disque vers la gauche, la droite, le haut et le bas : le dégradé du disque donne
+    // le même saut des quatre côtés (à quelques unités près, quelle que soit sa taille à l'écran ; petit disque à
+    // portée courte : bord raide, ~70, mais des quatre côtés), un disque tranché (montant de l'échelle, plan lointain)
+    // saute de plus de 100 d'un seul côté. Depuis le fond (puits sous la roche) et depuis le
     // +1 que le puits traverse (échelons jusqu'au sommet) ; puis portée de 15 m sous un conduit de 26 m : le jour
     // reste visible au-delà du plan lointain.
     const biais = async function (x, niveau, ecart, portee) {
@@ -15335,12 +15396,31 @@ async function sectionPuitsCiel(nav) {
             g.drawImage(img, 0, 0);
             const d = g.getImageData(0, 0, W, H).data;
             const L = function (x, y) { const i = (y * W + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3; };
-            let sx = 0, sy = 0, n = 0;
+            // 🩸 Disque = la plus grande tache d'un seul tenant, pas tous les pixels clairs et froids : les icônes
+            // blanches de la rangée du haut (☆ à 72 % de la largeur) tombent dans la fenêtre ; sur un petit disque
+            // (portée courte) elles tiraient le centre jusqu'à son bord, et la mesure lisait ce bord d'un seul côté.
+            const x0 = Math.round(W * 0.25), x1 = Math.round(W * 0.73), masque = new Uint8Array(W * H);
             for (let y = 0; y < H; y++) {
-              for (let x = Math.round(W * 0.25); x < Math.round(W * 0.73); x++) {
+              for (let x = x0; x < x1; x++) {
                 const i = (y * W + x) * 4;
-                if (d[i + 2] > 200 && d[i + 2] >= d[i] - 4) { sx += x; sy += y; n++; }
+                if (d[i + 2] > 200 && d[i + 2] >= d[i] - 4) masque[y * W + x] = 1;
               }
+            }
+            let sx = 0, sy = 0, n = 0, taches = 0;
+            const pile = [];
+            for (let j = 0; j < masque.length; j++) {
+              if (masque[j] !== 1) continue;
+              let tx = 0, ty = 0, tn = 0;
+              masque[j] = 2; pile.push(j);
+              while (pile.length) {
+                const q = pile.pop(), qx = q % W, qy = (q - qx) / W;
+                tx += qx; ty += qy; tn++;
+                [qx > 0 ? q - 1 : -1, qx < W - 1 ? q + 1 : -1, q - W, q + W].forEach(function (v) {
+                  if (v >= 0 && v < masque.length && masque[v] === 1) { masque[v] = 2; pile.push(v); }
+                });
+              }
+              taches++;
+              if (tn > n) { sx = tx; sy = ty; n = tn; }
             }
             if (!n) { ok({ n: 0 }); return; }
             const cx = Math.round(sx / n), cy = Math.round(sy / n), sauts = { g: 0, d: 0, h: 0, b: 0 };
@@ -15351,7 +15431,7 @@ async function sectionPuitsCiel(nav) {
               if (cy + k < H) sauts.b = Math.max(sauts.b, Math.abs(L(cx, cy + k) - L(cx, cy + k - 1)));
             }
             Object.keys(sauts).forEach(function (k) { sauts[k] = Math.round(sauts[k]); });
-            ok({ n: n, centre: [cx, cy], sauts: sauts });
+            ok({ n: n, taches: taches, centre: [cx, cy], sauts: sauts });
           };
           img.src = "data:image/png;base64," + b;
         });
@@ -17088,6 +17168,9 @@ async function sectionSolFiltreNiveau(nav) {
           { type: "principal", level: 1, layerId: "lc_sf", points: [P(-200, -200), P(-240, -200)] }];
       };
       window.setStructures([{ uid: "st_sf_mur", type: "mur", _srcCalque: "mur", points: mur.slice() }]);
+      // 🩸 Niveaux occupés lus dans les registres des calques (main.js > ktaNiveauxOccupes), pas par les accesseurs
+      // remplacés ici, et ceux du relevé sont vidés (__v3dReleve.aligner) : sans eux, ni 0 ni +1 occupés, aucun voisin.
+      window.ktaNiveauxOccupes = function () { return [0, 1]; };
     });
   const page = t.page;
   try {
@@ -20875,7 +20958,8 @@ async function sectionCapture(nav) {
             "vue3d.tournerGauche", "vue3d.avancer", "vue3d.tournerDroite", "vue3d.pasGauche", "vue3d.reculer",
             "vue3d.pasDroite", "vue3d.zoomPlus", "vue3d.inclinaisonPlus", "vue3d.zoomMoins", "vue3d.inclinaisonMoins",
             "vue3d.surPlace", "vue3d.niveauEditionHaut", "vue3d.niveauEditionBas", "ui.refonte.btn_sidebar_collapse",
-            "vue3d.dessin.planSol", "ui.group.tracker", "ui.group.mesure", "ui.group.edition", "ui.group.traces",
+            "vue3d.dessin.planSol", "ui.group.tracker", "ui.group.mesure", "ui.group.edition", "ui.group.sol",
+            "ui.group.traces",
             "ui.group.zones",
             "ui.group.structures",
             "vue3d.suivre", "vue3d.plongee",

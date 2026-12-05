@@ -1128,8 +1128,17 @@ window._kta_resetDataLayerNoteGhosts = function() {
 // § Vue 3D.
 // `detail.affichage` : émis pendant un redessin d'affichage seul (window._ktaRenduAffichage > 0, posé par
 // interfaceConfig.js > appliquerFiltreNiveau) ; la sauvegarde de session l'ignore, les autres abonnés relisent.
+// ⚠️ contrat : ktaVersionDonneesPlan() → nombre de signaux hors affichage depuis le chargement de la page. Inchangé
+// = aucun rendu qui a pu écrire : l'abonné peut sauter sa relecture (vue3d.js > _majDonnees). Changé ne prouve
+// rien (même indice que le signal). 🩸 Une écriture sans rendu ne le fait pas monter : elle appelle
+// ktaMonterVersionDonnees() (calque chargé par lots, légende hors couleurs), qui n'émet rien et ne salit pas la
+// session ; la vue relit au prochain signal, même d'affichage.
+let _ktaVersionDonneesPlan = 0;
+window.ktaVersionDonneesPlan = function() { return _ktaVersionDonneesPlan; };
+window.ktaMonterVersionDonnees = function() { _ktaVersionDonneesPlan++; };
 window.ktaSignalerDonneesPlan = function(source) {
   const affichage = (window._ktaRenduAffichage || 0) > 0;
+  if (!affichage) _ktaVersionDonneesPlan++;
   const detail = { source: source || "", affichage: affichage };
   try { window.dispatchEvent(new CustomEvent("kta:donneesPlanChange", { detail: detail })); }
   catch (e) { /* rien : un abonné en erreur ne bloque pas le rendu */ }
@@ -3253,6 +3262,9 @@ function ajouterPointsDepuisJSON(url, layer) {
         index = fin;
         if (index < points.length) {
           requestAnimationFrame(ajouterBatch);
+        } else {
+          // Points du calque tous posés, sans rendu ni signal : version montée (ktaVersionDonneesPlan).
+          window.ktaMonterVersionDonnees();
         }
       }
 
@@ -3593,6 +3605,8 @@ function ajouterPointsDepuisJSON(url, layer) {
         if (typeof window.ktaStructuresAuDessus === "function") window.ktaStructuresAuDessus();
       }
 
+      // Tracés, structures et zones du calque lus sans signal (seuls les tracés rendent) : version montée.
+      window.ktaMonterVersionDonnees();
       // étend availableLevels si le calque dépasse la plage par défaut (les markers arrivent par lots async :
       // le 1er lot suffit presque toujours ; sinon boutons +/- de la modale)
       if (typeof window._etendreAvailableLevelsSiBesoin === "function") {
