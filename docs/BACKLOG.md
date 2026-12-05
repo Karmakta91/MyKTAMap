@@ -45,7 +45,11 @@
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
   · taille: S · id: test-appareil-photos-export`
 
-
+- **Recaler une partie du plan** — plan source qui assemble deux réseaux par une jonction fausse sur l'image : le
+  calage global ne peut pas caler les deux. QCM 05/12 : lasso sur le secteur, repères en GPS (plan géoréférencé), rigide
+  (échelle gardée), sommets dans le lasso déplacés, sur place et annulable ; carte « Transformer » de l'éditeur.
+  `qui: Claude · action: lot après l éditeur de données · fini: secteur recalé sur place, annulable, checkup vert
+  · depuis: 05/12/2026 · taille: M · id: recaler-secteur`
 
 ## Ensuite
 
@@ -56,22 +60,33 @@
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
 
-- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
-  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
-  · après: tracker-precision-pas`
+- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
+  l'annulation ou un pilier mal détecté d'un seul tenant.
+  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
+  · depuis: 27/11/2026 · taille: S · id: structures-couper`
 
-## Plus tard
-
-
-- **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
-  modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
-  `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
 - **Vue 3D : filtre changé sans tout reconstruire** — un filtre coché refait toute la scène (236 à 734 ms en iPhone
   émulé) ; ne refaire que les tuiles, pas le modèle ni la grille (piège : objets empruntés entre niveaux).
   `qui: Claude · action: lot (modèle fort) · fini: clic de filtre sous 150 ms en émulé, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-filtres-sans-reindexer`
+
+- **Thème clair : nettoyer les surcharges historiques** — ✅ vérifié 10/11 : 1 792 → 1 001 sélecteurs
+  `.kta-theme-light` (`scripts/smoke/releve-theme.js`, `docs/architecture/ui.md` §53.3). Restent surtout
+  des règles qu'aucun écran relevé n'atteint (Vue OSM, instance à mot de passe, sous-fenêtres profondes).
+  `qui: Claude · action: étendre le relevé aux écrans non couverts puis retirer ce qu'il prouve mort
+  · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
+  · id: theme-clair-surcharges`
+
 - **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
   par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
   `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
+
+- **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
+  suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
+  15 lecture, 18 titre de fenêtre, 24 titre d'écran), plancher de 11 px pour tout texte cliquable.
+  `qui: Claude · action: proposer en QCM les jetons de taille et l'ordre des écrans, puis les poser écran par écran
+  · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
+  · id: echelle-typographique`
+
 - **Vue 3D : découper vue3d.js** — 930 Ko lus en entier à la première ouverture ; textures peintes, dessin et
   mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
   `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
@@ -82,13 +97,10 @@
   `qui: Claude · action: topo quand un plan réel le demande · fini: POI de passage raccordé sans tracé, checkup vert
   · depuis: 04/12/2026 · taille: M · id: poi-passage-sans-trace`
 
-- **Plein écran iPhone : étude en pause** — étude et page de test prêtes, non intégrées (branches etude-plein-ecran
-  du community et de MyKTAMap-doc, doc d'abord). Verdict : défauts WebKit en haut et en bas, gain cosmétique en
-  portrait ; 15 min de test sur l'iPhone avant tout lot. Mis de côté par KARMA le 04/12/2026.
-  `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
-  appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
-
-
+- **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
+  compte comme absent pour les outils de réputation.
+  `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
+  · depuis: 23/10/2026 · taille: XS · id: security-txt`
 
 - **Téléchargement de fichier commun, repli partage iPhone** — la fonction commune existe (`utils.js >
   ktaEnregistrerFichier` : Blob, download, partage iOS) mais 2 modules seulement y passent ; 24 recopient encore le
@@ -96,39 +108,30 @@
   `qui: Claude · action: faire passer les exports restants par ktaEnregistrerFichier
   · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
   · id: telechargement-commun-ios`
-- **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
-  compte comme absent pour les outils de réputation.
-  `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
-  · depuis: 23/10/2026 · taille: XS · id: security-txt`
-- **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
-  suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
-  15 lecture, 18 titre de fenêtre, 24 titre d'écran), plancher de 11 px pour tout texte cliquable.
-  `qui: Claude · action: proposer en QCM les jetons de taille et l'ordre des écrans, puis les poser écran par écran
-  · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
-  · id: echelle-typographique`
-- **Thème clair : nettoyer les surcharges historiques** — ✅ vérifié 10/11 : 1 792 → 1 001 sélecteurs
-  `.kta-theme-light` (`scripts/smoke/releve-theme.js`, `docs/architecture/ui.md` §53.3). Restent surtout
-  des règles qu'aucun écran relevé n'atteint (Vue OSM, instance à mot de passe, sous-fenêtres profondes).
-  `qui: Claude · action: étendre le relevé aux écrans non couverts puis retirer ce qu'il prouve mort
-  · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
-  · id: theme-clair-surcharges`
+
+- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
+  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
+  · après: tracker-precision-pas`
+
 - **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
   session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
   du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
-- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
-  l'annulation ou un pilier mal détecté d'un seul tenant.
-  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
-  · depuis: 27/11/2026 · taille: S · id: structures-couper`
+
+## Plus tard
+
+- **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
+  modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
+  `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
+
+- **Plein écran iPhone : étude en pause** — étude et page de test prêtes, non intégrées (branches etude-plein-ecran
+  du community et de MyKTAMap-doc, doc d'abord). Verdict : défauts WebKit en haut et en bas, gain cosmétique en
+  portrait ; 15 min de test sur l'iPhone avant tout lot. Mis de côté par KARMA le 04/12/2026.
+  `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
+  appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
 
 ## Entrant
-
-- **Recaler une partie du plan** — plan source qui assemble deux réseaux par une jonction fausse sur l'image : le
-  calage global ne peut pas caler les deux. Lasso sur un secteur, 2-3 repères actuel → vrai, transformation sur place
-  et annulable (calcul de recalageScan.js) ; image de fond telle quelle. Pas un bug (KARMA 05/12/2026).
-  `qui: Claude · action: QCM court puis lot · fini: secteur recalé sur place, annulable, checkup vert
-  · depuis: 05/12/2026 · taille: M · id: recaler-secteur`
 
 - **Itinéraire : compter la dalle des niveaux entremêlés** — la 3D fait marcher courbé ou à plat ventre sous la dalle
   d'un niveau entremêlé (rendu mixte, hors des tubes du dessous) ; l'itinéraire et son annonce « courbé / à plat
