@@ -45,12 +45,6 @@
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
   · taille: S · id: test-appareil-photos-export`
 
-- **Recaler une partie du plan** — plan source qui assemble deux réseaux par une jonction fausse sur l'image : le
-  calage global ne peut pas caler les deux. QCM 05/12 : lasso sur le secteur, repères en GPS (plan géoréférencé), rigide
-  (échelle gardée), sommets dans le lasso déplacés, sur place et annulable ; carte « Transformer » de l'éditeur.
-  `qui: Claude · action: lot après l éditeur de données · fini: secteur recalé sur place, annulable, checkup vert
-  · depuis: 05/12/2026 · taille: M · id: recaler-secteur`
-
 ## Ensuite
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf

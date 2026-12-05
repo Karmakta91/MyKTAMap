@@ -1922,7 +1922,7 @@ Refonte de `js/tableEditor.js` (ex-« Éditeur de tableau JSON » → **« Édit
 L'accueil de la fenêtre range ses cartes en **4 sections titrées toujours visibles** (`tabledit.section.*`) :
 Ouvrir et modifier (Plan en cours, ZIP, JSON) · Vérifier et nettoyer (Vérifier le plan, Raccords, Dédoublonner) ·
 Dessiner d'après l'image (piliers et fronts, galeries, Additionner) · Transformer (Recaler, Fusionner, Convertir,
-Régénérer en haute résolution). Les cartes conditionnelles (plan affiché, module présent) gardent leur condition ; une
+Régénérer en haute résolution, Recaler une partie du plan). Les cartes conditionnelles (plan affiché, module présent) gardent leur condition ; une
 section sans carte (accueil sans plan : rien à dessiner) n'est pas rendue. Les ids `kta-tbl-src-*` sont un contrat
 (tests, autres modules). **Mise en page** : ≥ 900 px, fenêtre `min(1100px, 96vw)` (choix du calque et import : 900 px)
 et cartes sur deux colonnes ; sous 900 px, une colonne, largeur d'origine. La vue tableau garde la largeur des modales,
@@ -2032,6 +2032,51 @@ et liaisons : `plans-loader.md` § Régénérer en haute résolution.
 Parcours : `scripts/smoke/checkup-plan-hd.js`. i18n `planhd.*`, `tabledit.source.hd*` (fr/en/es), CSS
 `css/style-filtres.css` (`.kta-planhd-*`, jetons `--kta-*`). Aucune popup native, aucune surface réseau (archive du
 plan relue sur l'appareil, ou le même `fetch` que « Mettre à jour le plan » pour un plan du site).
+
+#### 91.9 Recaler une partie du plan (`js/recalerSecteur.js`)
+
+Dernière carte de **Transformer** (`kta-tbl-src-recaler-secteur`, icône `move`), **plan affiché seulement** ;
+**grisée** (`disabled`, indice `tabledit.source.recalsectSansCalage`) quand le plan n'a pas de calage, et `ouvrir()`
+refuse alors avec un `ktaAlerte` qui dit quoi faire. Pourquoi : un plan qui assemble deux réseaux par une jonction fausse
+sur l'image ne se cale pas d'une seule transformation ; le calage global sert le réseau resté juste, l'outil déplace
+l'autre. Calage lu comme le fond OSM du plan (`OsmView.getGeorefEffectif` → `KmzExport.buildTransformCalib`) ; GPS →
+px par `KmzExport.gpsToPlan`, écarts en mètres par `planToGps` + `distanceM` (aucune géodésie recopiée).
+
+- **Fenêtre** `#kta-recsect-modal` (`kta-readme-modal-overlay`, boîte et classes de 91.4 `kta-recal-*`) : intro,
+  **prérequis** (`.kta-recsect-prerequis` : le calage doit avoir été fait sur le réseau resté juste seul), **1. Secteur**
+  (bouton Tracer / Retracer le contour, compte par famille et objets à cheval, encart des objets de calque touchés avec
+  **Passer ces calques en modification** → `FilterPanel.rapatrierCalque` calque par calque, puis secteur relu),
+  **2. Repères** (une ligne par repère : champ GPS, écart, re-pointer, retirer), récapitulatif (rotation, déplacement lu
+  au centre des repères, nombre d'objets), Annuler / Aperçu / Appliquer. Échap : ferme (sauf fenêtre ouverte par-dessus).
+- **Contour** : l'outil ♦️ Surface par `KtaSelectionZone.commencer / terminer / abandonner` (mesure en cours mise de côté
+  puis rendue) ; bandeau `#kta-recsect-floater` **avec** `.kta-iti-floater` (aucune fiche au toucher), compte de sommets
+  relu toutes les 250 ms, Retirer le dernier / Terminer (≥ 3) / Annuler (et Échap) ; la fenêtre revient ensuite.
+- **Repères** : position actuelle par `ktaDemanderPositionCarte` (`recaler: false`), vraie position saisie
+  (`lireGps` : décimal, virgule décimale si séparé par « ; » ou une espace, DMS avec N S E W O avant ou après, ou sans
+  lettre avec « ° » ; plages strictes ; champ en `kta-gps-invalid` si illisible). Transformation **rigide**
+  (`KtaRecalageScan.rigideMC` : rotation de la similitude sans échelle, centres superposés ; exacte avec 2 repères de même
+  écartement, moindres carrés au-delà) ; refus sous 2 repères complets ou repères dans un rayon moyen < 10 px. Écart par
+  repère en mètres (`formatDistance`) dès qu'une transformation existe.
+- **Sélection** (`choisir`, pur) : sommets dans le contour (ray-casting, boîte d'abord), niveaux **visibles**
+  (`ktaNiveauVisible`), filtres de type ignorés ; itinéraire, aperçus et objets transitoires exclus. Un point bouge
+  entier (point précis, raccords `accroches`) ; un tracé, une zone, une structure : **seuls leurs sommets dedans**
+  (objet à cheval étiré) ; fin de rampe : même règle. 🩸 Objets de calque jamais touchés tant que le calque n'est pas en
+  « 🔄 Modifier ».
+- **Aperçu** : copies transformées dans un calque SVG à part (`.kta-recsect-apercu` en tireté, lignes sans
+  remplissage `.kta-recsect-ligne`, flèche repère → vraie position `.kta-recsect-fleche` / `.kta-recsect-cible`, contour
+  `.kta-recsect-lasso`, repères numérotés), fenêtre masquée, barre `#kta-recsect-barre` (`.kta-recal-barre`) Retour /
+  Appliquer ; vue ajustée au contour et au résultat. Les données ne sont pas touchées.
+- **Appliquer** : `captureState()` de **toutes** les catégories → `deplacer` (mutation en place, centipixel,
+  `transformerCoordsFichier` fait la conversion, un sommet partagé ne bouge qu'une fois) → `KtaUid.touch` par objet →
+  `InterPlanLinks.onPointMoved` par point → rendus (`renderEditorPoints`, `ktaFormesAjustables.<famille>.rendre`) →
+  `record` (UNE entrée ⏪) → `SessionPersist.save`. Lecture seule (`ktaEditionRefusee`) : ni ouverture ni écriture.
+  L'image de fond ne bouge pas.
+
+Calcul pur sur `window.KtaRecalerSecteur` (`lireGps`, `choisir`, `deplacer`, `estimer`), éprouvé par
+`scripts/check-recaler-secteur.js` (pré-commit) ; parcours : `scripts/smoke/checkup-recaler-secteur.js` (Chromium et
+WebKit, relevé fictif calé en mer). i18n `recalsect.*`, `tabledit.source.recalsect*` (fr/en/es). Aucune popup native,
+aucune surface réseau. Limites : un ⏪ remet les objets, pas les coordonnées des liaisons inter-plans d'un point ni un
+calque passé en modification pendant l'outil.
 ---
 
 ### 92. Menu Tracker — refonte flyout → modal plein écran de tuiles (v1.50.0)
