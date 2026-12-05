@@ -221,7 +221,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (175 modules)
+## 🟢 L'application : modules JS (176 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -480,6 +480,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `ktaSplashWorker.js` | Worker du splash : dessine les galeries dans un canvas transféré — lancé par `ktaSplash.js` |
 | `ktaDetectionWorker.js` | Worker de la détection des structures : calcule un bloc d'image et le suivi de trait de « Remplir » sur un front (importe `ktaDetection.js`) — lancé par `ktaDetection.js` |
 | `vue3d.js` | Vue 3D autour de la position du tracker, premier de ses fichiers (constantes, état, données du plan, géométrie, tuiles, scène, boucle, espace partagé) — chargés ensemble, dans l'ordre de `VUE3D_FICHIERS`, par `js/interface.js` au toucher du bouton cube de la barre de droite ; three.js importé à la première ouverture ; précachés par `sw.js` |
+| `vue3dObjets.js` | Vue 3D : structures, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire — chargé avec `vue3d.js` |
 | `vue3dTextures.js` | Vue 3D : textures peintes (🧱 roche, parpaing, pierre de taille, sol et ciel) et leurs matériaux — chargé avec `vue3d.js` |
 | `vue3dNiveaux.js` | Vue 3D : niveaux voisins, leurs passages, niveaux entremêlés et dalle, niveaux estompés, caches par niveau — chargé avec `vue3d.js` |
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
