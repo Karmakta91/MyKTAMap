@@ -468,6 +468,7 @@ const ASSETS_TO_CACHE = [
   "./js/importMasse.js",
   "./js/tableEditor.js",
   "./js/recalageScan.js",
+  "./js/recalerSecteur.js",
   "./js/raccordsTraces.js",
   "./js/verifierPlan.js",
   "./js/verifierPlanAuto.js",

@@ -20438,6 +20438,25 @@ button.kta-cfg-ligne-action {
 .kta-addit-tol { display: flex; gap: 6px; align-items: center; color: var(--kta-texte-2); font-size: 13px; }
 .kta-addit-tol input { width: 56px; }
 .kta-addit-pertes { margin: 8px 0 0; padding-left: 20px; text-align: left; overflow-wrap: anywhere; }
+/* Recaler une partie du plan (js/recalerSecteur.js) : calque SVG de travail jamais interactif (contour du secteur,
+   repères, aperçu en tireté, flèche repère → vraie position), bandeau du tracé, lignes des repères. */
+.kta-recsect-lasso { stroke: var(--kta-interaction); stroke-width: 2; stroke-dasharray: 6 5; fill: var(--kta-interaction);
+  fill-opacity: 0.08; }
+.kta-recsect-repere { stroke: var(--kta-interaction); stroke-width: 3; fill: var(--kta-fond); fill-opacity: 0.7; }
+.kta-recsect-apercu { stroke: var(--kta-accent); stroke-width: 3; stroke-dasharray: 8 6; fill: var(--kta-accent);
+  fill-opacity: 0.15; }
+.kta-recsect-ligne { fill: none; }
+.kta-recsect-fleche { stroke: var(--kta-accent); stroke-width: 2; stroke-dasharray: 2 4; fill: none; }
+.kta-recsect-cible { stroke: var(--kta-accent); stroke-width: 3; fill: var(--kta-accent); fill-opacity: 0.35; }
+.kta-recsect-floater { gap: 8px; flex-wrap: wrap; max-width: min(94vw, 720px); }
+.kta-recsect-floater .kta-btn { white-space: nowrap; }
+.kta-recsect-floater .kta-btn[disabled] { cursor: not-allowed; }
+.kta-recsect-compte { margin: 6px 0 2px; font-size: 12px; color: var(--kta-texte-2); }
+.kta-recsect-calques { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kta-recsect-calques > span { flex: 1 1 240px; min-width: 0; }
+.kta-recsect-prerequis { margin: 0 0 8px; }
+.kta-recsect-repere-ligne .kta-recal-repere-nom { flex: 0 0 auto; }
+.kta-recsect-gps { flex: 1 1 160px; min-width: 0; }
 /* 🎯 Point précis d'un POI (js/poiPrecis.js) : pointillé de l'icône au point, segment d'une chatière, carré au point.
    Jamais interactifs (le clic passe à la carte). */
 .kta-precis-trait { stroke: var(--kta-accent); fill: none; }

@@ -96,6 +96,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | 🛰️ **GeoTIFF calé** (scan seul ou scan + dessins, Lambert 93 / WGS84, tuilé + Deflate, écrit sans librairie) · 🧭 **GeoJSON** (cases du KMZ) pour QGIS / SIG | `geotiffExport.js`, `geojsonExport.js` |
 | 📊 Éditeur de données du plan (tableau, 3 sources) | `tableEditor.js` |
 | 🔁 Recaler des données sur un autre scan (noms communs, repères cliqués, aperçu sur la carte) | `recalageScan.js` |
+| Recaler une partie du plan (lasso, repères GPS, rigide, aperçu, ⏪) | `recalerSecteur.js` |
 | Régénérer en haute résolution (nouveau plan ×2 / ×3 / ×4, fond uni ou rendu des données, ancien scan en calque) | `planHD.js` |
 | 🔗 Raccords à vérifier (tracés qui ne se touchent pas : raccorder un carrefour, ignorer un mur) | `raccordsTraces.js` |
 | Vérifier le plan (tracés coupés par une zone bloquante ou un mur, passages entre niveaux sans raccord, jonctions mal posées, objets en double, écarts du réseau, contours, hors image, niveaux, types, sommets en double ; « Vu, normal ») ; pastille et toast des bloquants à l'ouverture et à la fin du Générateur | `verifierPlan.js`, `verifierPlanAuto.js` |
@@ -220,7 +221,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (168 modules)
+## 🟢 L'application : modules JS (169 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -329,6 +330,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `pdfExport.js` | Export PDF imprimable A0 → A4, légende en overlay |
 | `tableEditor.js` | Éditeur de données : JSON (calque ou session) en tableau, application à la session, dédoublonnage |
 | `recalageScan.js` | Recaler des données sur un autre scan (calcul pur `KtaRecalageScan` + modale) |
+| `recalerSecteur.js` | Recaler une partie du plan : secteur au lasso, repères GPS, déplacé et tourné à échelle gardée, sur place et annulable |
 | `raccordsTraces.js` | Raccords à vérifier : écarts entre morceaux séparés du réseau, revue sur la carte, Raccorder / Ignorer |
 | `verifierPlan.js` | Vérifier le plan : contrôles C1 à C10 et C12 (tests du pathfinder, Raccords, style canon, dédoublonnage), renvoi C11 aux liaisons, liste par gravité, revue sur la carte, « Vu, normal », avertissement à la saisie |
 | `verifierPlanAuto.js` | Passe légère de Vérifier le plan (C1 à C3, au repos, par tranches) à l'ouverture d'un plan et à la fin du Générateur : pastille du nombre de bloquants, un toast tant qu'il ne change pas |
@@ -615,6 +617,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-verifier-plan-auto.js` | Passe légère de Vérifier le plan qui compte autre chose que les bloquants de la liste, lit d'autres contrôles que C1 à C3, tourne pendant le splash, ou ne s'abandonne pas quand le moteur lève ; fin du Générateur (`--cout` : 20 034 objets fictifs, plus longue tranche < 50 ms) | pre-commit |
 | `check-detection.js` | Moteur de détection des structures qui ne retrouve plus les formes (aire exacte, couleurs, bruit), laisse passer moucheté ou contours creux, coupe ou double une masse entre deux blocs, perd un front (couleur d'un pilier, ergots, raccord entre blocs) ; galeries en tracés coupées « en étoile », en doublon du réseau existant, à travers un pilier posé ou mal accrochées ; worker | pre-commit |
 | `check-additionner.js` | « Additionner » qui laisse un trait entre deux morceaux de pilier, soude à travers un passage, mêle deux types, une ligne ou deux niveaux, garde un trou, ou perd l'identité (uid de la première, traces de suppression, une étape ⏪, événement) | pre-commit |
+| `check-recaler-secteur.js` | « Recaler une partie du plan » qui change l'échelle, rate ses repères (2 exacts, 3 aux moindres carrés), déplace un sommet hors du lasso ou en oublie un dedans, laisse un point précis ou une fin de rampe derrière, lit mal une saisie GPS (décimal, DMS) ; câblage et dictionnaires | pre-commit |
 | `check-zones-cout.js` | Zone Comblé ou effondrée devenue bloquante, plus évitée quand un autre chemin existe, traversée sans le dire, distance gonflée par son coût, ou `inaccessible` plus dure | pre-commit |
 | `check-popups-natives.js` | `alert` / `confirm` / `prompt` natifs (cliquet à 0) | pre-commit |
 | `check-portee-reglages.js` | Réglage global rangé dans la config du plan, ou réglage rapatrié inatteignable depuis l'accueil | pre-commit |
@@ -775,6 +778,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-verifier-plan-auto.js` | Passe légère de Vérifier le plan : pastilles (carte et tuile Éditeur de données), un seul toast, rien à la réouverture au même nombre, un nouveau s'il change, rien pendant l'urgence ni en lecture seule, moteur qui lève sans effet, tâches longues pendant la passe |
 | `smoke/checkup-comble-itineraire.js` | Comblé et effondrement sur le relevé fictif : évités quand un détour existe, traversés et dits sinon (résultat, toast de « Y aller »), sortie d'urgence et brancard, `inaccessible` toujours dure, C12 de « Vérifier le plan » en « À revoir » |
 | `smoke/checkup-recalage-scan.js` | « Recaler des données sur un autre scan » sur des jeux fictifs |
+| `smoke/checkup-recaler-secteur.js` | « Recaler une partie du plan » sur le relevé fictif calé en mer : carte grisée sans calage, contour par vrais clics, repères GPS (décimal, DMS, écarts en mètres), aperçu, Appliquer (secteur à sa vraie position, jonction étirée, une étape ⏪), ⏪ qui remet tout, lecture seule |
 | `smoke/checkup-galeries.js` | Fenêtre « Détecter les galeries » (outil Tracés, Éditeur de données) : distincte de celle des structures, pipette et cadre sur la planche fabriquée, réseau connexe sans étoile ni doublon, pilier contourné, raccord exact, réglages sans relecture, Valider en une étape ⏪, Remplir au clic dans une galerie blanche ; Chromium et WebKit |
 | `smoke/scene-galeries.js` | Planche fabriquée des galeries (grises et blanches, texte, traits de rappel, pilier posé, tracé existant) et mesures du réseau rendu, partagées par `check-detection.js` et `checkup-galeries.js` |
 | `smoke/checkup-remplir.js` | « Remplir au clic » dans la fenêtre Détecter : types à contour fermé (le pilier à bras jamais), 3 touchers → 3 zones, contour ouvert refusé, pas de doublon, Valider en une étape ⏪, niveau du type ; Chromium et WebKit |

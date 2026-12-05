@@ -324,6 +324,27 @@
              _s: s, _thetaDeg: Math.atan2(Q, P) * 180 / Math.PI, _modele: "similitude" };
   }
 
+  // Rigide (rotation + translation, échelle 1) aux moindres carrés : la rotation de la similitude sans son échelle,
+  // centres superposés. Exacte avec 2 paires de même écartement. null si < 2 paires ou repères du fichier dans un
+  // rayon moyen de moins de 10 px (rotation indéterminée). « Recaler une partie du plan » (recalerSecteur.js).
+  function rigideMC(paires) {
+    if (!Array.isArray(paires) || paires.length < 2) return null;
+    const c = _centres(paires);
+    let den = 0, sp = 0, sq = 0;
+    paires.forEach(function (p) {
+      const ax = p.A.x - c.ax, ay = p.A.y - c.ay, bx = p.B.x - c.bx, by = p.B.y - c.by;
+      den += ax * ax + ay * ay;
+      sp += ax * bx + ay * by;
+      sq += ax * by - ay * bx;
+    });
+    if (!(den / paires.length >= 100)) return null;
+    const th = Math.atan2(sq, sp), co = Math.cos(th), si = Math.sin(th);
+    return { a: co, b: -si, c: si, d: co,
+             e: c.bx - (co * c.ax - si * c.ay),
+             f: c.by - (si * c.ax + co * c.ay),
+             _s: 1, _thetaDeg: th * 180 / Math.PI, _modele: "rigide" };
+  }
+
   // Affine générale (6 paramètres) aux moindres carrés. null si < 3 paires ou repères alignés.
   function affineMC(paires) {
     if (!Array.isArray(paires) || paires.length < 3) return null;
@@ -547,7 +568,7 @@
     normaliserNom: normaliserNom, pointsNommes: pointsNommes, apparierParNoms: apparierParNoms,
     apparierParUid: apparierParUid, apparier: apparier, apparierPlan: apparierPlan, compterSources: compterSources,
     estIdentique: estIdentique, partIdentiques: partIdentiques,
-    similitudeMC: similitudeMC, affineMC: affineMC, ecarts: ecarts, statsEcarts: statsEcarts,
+    similitudeMC: similitudeMC, rigideMC: rigideMC, affineMC: affineMC, ecarts: ecarts, statsEcarts: statsEcarts,
     seuilRejet: seuilRejet, estimerRobuste: estimerRobuste, estimerReperes: estimerReperes,
     ecartProportions: ecartProportions
   };

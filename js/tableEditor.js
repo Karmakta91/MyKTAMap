@@ -414,9 +414,9 @@
     var planAffiche = (typeof window.ktaPlanAffiche === "function") ? window.ktaPlanAffiche() : true;
     var planDispo = planAffiche && !!(window.PLAN_CONFIG && Array.isArray(window.PLAN_CONFIG.dataLayers) && window.PLAN_CONFIG.dataLayers.length);
     // Une carte = un id `kta-tbl-src-*` (écouteurs posés plus bas) ; `titreHote` : balisage de la pastille de
-    // Vérifier le plan, rendu dans le titre.
-    function carte(id, ico, titre, hint, titreHote) {
-      return `<button class="kta-tbl-source-card" id="kta-tbl-src-${id}">
+    // Vérifier le plan, rendu dans le titre ; `inactif` : carte grisée, son indice dit pourquoi.
+    function carte(id, ico, titre, hint, titreHote, inactif) {
+      return `<button class="kta-tbl-source-card" id="kta-tbl-src-${id}"${inactif ? " disabled" : ""}>
         <span class="kta-tbl-source-ico">${window.ktaIcone(ico)}</span>
         <span class="kta-tbl-source-txt">
           <span class="kta-tbl-source-titre"${titreHote ? " data-kta-verif-hote" : ""}>${titre}</span>
@@ -425,6 +425,7 @@
       </button>`;
     }
     var t = function(k) { return window.I18n.t(k); };
+    var recalsectDispo = planAffiche && !!window.KtaRecalerSecteur && window.KtaRecalerSecteur.disponible();
     var groupes = [
       { titre: "tabledit.section.ouvrir", cartes: [
         planDispo ? carte("plan", "map", t("tabledit.source.planCourant"), t("tabledit.source.planCourantHint")) : "",
@@ -449,7 +450,11 @@
         carte("resol", "repeat", _sansIcone(t("tabledit.source.resol")), t("tabledit.source.resolHint")),
         carte("fusion", "merge", _sansIcone(t("tabledit.source.fusion")), t("tabledit.source.fusionHint")),
         carte("conv", "refresh-cw", _sansIcone(t("tabledit.source.conv")), t("tabledit.source.convAide")),
-        planAffiche && window.ktaOuvrirPlanHD ? carte("hd", "scaling", t("tabledit.source.hd"), t("tabledit.source.hdHint")) : ""
+        planAffiche && window.ktaOuvrirPlanHD ? carte("hd", "scaling", t("tabledit.source.hd"), t("tabledit.source.hdHint")) : "",
+        // Recaler une partie du plan : repères en GPS, donc grisée sur un plan non géoréférencé.
+        planAffiche && window.KtaRecalerSecteur ? carte("recaler-secteur", "move", t("tabledit.source.recalsect"),
+          t(recalsectDispo ? "tabledit.source.recalsectHint" : "tabledit.source.recalsectSansCalage"), false,
+          !recalsectDispo) : ""
       ] }
     ];
     // Une section sans carte (accueil sans plan : rien à dessiner) n'est pas affichée.
@@ -506,6 +511,9 @@
     // Additionner des structures : même mode que l'outil Structures (js/additionnerStructures.js).
     var btnAddit = document.getElementById("kta-tbl-src-additionner");
     if (btnAddit) btnAddit.addEventListener("click", function() { fermer(); window.KtaAdditionner.ouvrir(); });
+    // Recaler une partie du plan : outil à part (js/recalerSecteur.js), plan affiché et géoréférencé.
+    var btnRecalSect = document.getElementById("kta-tbl-src-recaler-secteur");
+    if (btnRecalSect) btnRecalSect.addEventListener("click", function() { fermer(); window.KtaRecalerSecteur.ouvrir(); });
     // Fusion et conversion : onglets de la modale d'export de session, ouverts en solo.
     document.getElementById("kta-tbl-src-fusion").addEventListener("click", function() {
       fermer();
