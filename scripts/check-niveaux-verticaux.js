@@ -20,6 +20,9 @@ const path = require("path");
 const vm   = require("vm");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, ".."));
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+// Vue 3D : tous ses fichiers (js/vue3d*.js, chargés ensemble : interface.js > VUE3D_FICHIERS).
+const lireVue3D = () => fs.readdirSync(path.join(ROOT, "js")).filter((n) => /^vue3d[A-Za-z0-9]*\.js$/.test(n))
+  .map((n) => lire("js/" + n)).join("\n");
 let echecs = 0;
 function t(msg, cond, detail) {
   console.log((cond ? "✅ " : "❌ ") + msg + (cond || detail === undefined ? "" : " " + JSON.stringify(detail)));
@@ -175,13 +178,13 @@ function bac(prefsPlan, planConfig) {
   t("niveauxHauteur / hauteurGalerieM lus seulement par config.js (et écrits par le Générateur)", lecteurs.length === 0,
     lecteurs);
   t("vue 3D : hauteur du niveau affiché par getNiveauVertical, écrite par setHauteurNiveau",
-    /getNiveauVertical\(niveau\)\.hauteurM/.test(lire("js/vue3d.js")) &&
-    /setHauteurNiveau\(e\.niveau, v\)/.test(lire("js/vue3d.js")));
+    /getNiveauVertical\(niveau\)\.hauteurM/.test(lireVue3D()) &&
+    /setHauteurNiveau\(e\.niveau, v\)/.test(lireVue3D()));
   t("⛏️ Volume exploité : hauteur du niveau mesuré, écrite seulement sur un plan à un niveau",
     /getNiveauVertical\(niveau\)\.hauteurM/.test(lire("js/volumeExploite.js")) &&
     /ok && !multi && [^\n]*setHauteurNiveau\(null, h\)/.test(lire("js/volumeExploite.js")));
   t("vue 3D : reglerHauteur sans effet sur un plan multi-niveau",
-    /function reglerHauteur\(m\) \{[\s\S]{0,120}if \(_hauteurFigee\(\)\) return e\.hauteur;/.test(lire("js/vue3d.js")));
+    /function reglerHauteur\(m\) \{[\s\S]{0,120}if \(_hauteurFigee\(\)\) return e\.hauteur;/.test(lireVue3D()));
   t("l'écart n'est jamais écrit dans un plan-config ni une pref", !/niveauxEcart|ecartM\s*=/.test(
     lire("js/createConf.js") + lire("js/profondeurNiveaux.js")));
 }

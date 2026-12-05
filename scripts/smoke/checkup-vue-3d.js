@@ -221,7 +221,7 @@ const LS_PREGATES = {
 };
 // ☀️ Plein jour (vue3d.js > AMBIANCE.jour, SOLEIL.force, jeton --kta-texte-3 du brouillard et du fond).
 const PJ = { ambiance: 0.25, soleil: 1.8, fond: "#98a1b3", brume: 0.4 };
-const RX_3D = /\/lib\/three\/|\/js\/vue3d\.js|\/css\/vue3d\.css/;
+const RX_3D = /\/lib\/three\/|\/js\/vue3d[A-Za-z]*\.js|\/css\/vue3d\.css/;
 
 const problemes = [];
 function pb(msg) { problemes.push(msg); console.log("  ❌ " + msg); }
@@ -8152,7 +8152,7 @@ async function sectionColonnePaysage(nav) {
         const cdp = await ctx.newCDPSession(page);
         await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: t.safe });
       }
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(async function () {
         const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
         const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -8493,7 +8493,7 @@ async function sectionColonneEdition(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const r = await page.evaluate(async function () {
       const K = window.KtaVue3D, pc = window.PLAN_CONFIG;
       const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
@@ -8669,7 +8669,7 @@ async function sectionAddonsVisibles(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const r = await page.evaluate(async function () {
       const K = window.KtaVue3D, R = window.KtaRegistreAddons, pc = window.PLAN_CONFIG;
       const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
@@ -8794,7 +8794,7 @@ async function sectionPlanSolEcranDense(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // Bande de sol de la capture : 15 → 70 % de la largeur, 40 → 70 % de la hauteur (ni boutons ni colonne).
     const pixels = async function () {
       await page.waitForTimeout(500);
@@ -8979,7 +8979,7 @@ async function sectionTuileDefile(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const cdp = await ctx.newCDPSession(page);
     // Doigt posé en (x, y), remonté de 120 px en 12 pas, levé : le navigateur fait défiler ce qui défile sous lui.
     const glisser = async function (x, y) {
@@ -9229,7 +9229,7 @@ async function sectionEditionRetenue(page) {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
     });
-    await page2.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page2.evaluate(function () { return window.ktaChargerVue3D(); });
     r2 = await page2.evaluate(async function () {
       const K = window.KtaVue3D, W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
       await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 0, niveau: 0 }, commandes: "joystick" });
@@ -9874,7 +9874,7 @@ async function sectionAjusterSommets(nav, mode) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function (m) { window.__ajDoigt = m === "doigt"; }, mode);
     await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
@@ -10333,7 +10333,7 @@ async function sectionAjusterSourisReelle(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const ouvert = await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
       const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -10607,7 +10607,7 @@ async function sectionPoi3D(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const r0 = await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -10808,7 +10808,7 @@ async function sectionMesures3D(nav, mode) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const cdp = (mode === "doigt" && !webkit) ? await ctx.newCDPSession(page) : null;
     // Toucher (ou clic) à un point de l'écran : bouton du DOM ou scène.
     const tapEcran = async function (p) {
@@ -11161,7 +11161,7 @@ async function sectionPointPrecis3D(nav, mode) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // ── Formes au point précis ──
     const F = await page.evaluate(async function () {
       const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
@@ -11551,7 +11551,7 @@ async function sectionPassageFicheCalque(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const pose = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -11762,7 +11762,7 @@ async function sectionPhotosPoi(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const prep = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -12010,7 +12010,7 @@ async function sectionFichesReglage(nav) {
     });
     verifier(d0.voulu === !d0.coarse, nom + "défaut selon le pointeur (" + (d0.coarse ? "grossier : coupé" :
       "fin : ouvert") + ")", d0);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const prep = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -12164,7 +12164,7 @@ async function sectionTexturesSol(nav) {
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
       if (window.getTrackingActif()) window.stopTracking();
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -12786,7 +12786,7 @@ async function sectionRecherche3D(nav) {
       if (window.getTrackingActif()) window.stopTracking();
     });
     await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -13242,7 +13242,7 @@ async function sectionNiveauxVoisins(nav) {
       window.getPlanEditionVue3D = function () { return null; };
     });
     await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // Réseau fictif (m depuis le centre de l'image), sols et hauteurs du lot A.
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale, PID = "v3d-checkup-voisins";
@@ -13712,7 +13712,7 @@ async function sectionSolZones(nav) {
       window.getPlanEditionVue3D = function () { return null; };
     });
     await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(function () {
       const C = window.APP_CONFIG, sc = C.scale, PID = "v3d-checkup-solzones";
       const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -13910,7 +13910,7 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
     window.getPlanEditionVue3D = function () { return null; };
   });
   await page.addStyleTag({ url: BASE + "/css/vue3d.css" });
-  await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+  await page.evaluate(function () { return window.ktaChargerVue3D(); });
   await page.evaluate(function (a) {
     const C = window.APP_CONFIG, sc = C.scale;
     const ox = window.PLAN_CONFIG.plan.imageWidth / 2 / sc, oz = window.PLAN_CONFIG.plan.imageHeight / 2 / sc;
@@ -17326,7 +17326,7 @@ async function sectionLimiterPortee(nav) {
       if (window.getTrackingActif()) window.stopTracking();
       window.getPlanEditionVue3D = function () { return null; };
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     return { ctx: ctx, page: page };
   };
   const erreurs = [];
@@ -17766,7 +17766,7 @@ async function sectionPanneauxDezoom(nav) {
       if (window.getTrackingActif()) window.stopTracking();
       window.getPlanEditionVue3D = function () { return null; };
     });
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const prep = await page.evaluate(async function () {
       const C = window.APP_CONFIG, sc = C.scale;
       const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -18030,7 +18030,7 @@ async function sectionGestesDoigt(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const zones = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -18305,7 +18305,7 @@ async function sectionReglagesLegers(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const a = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -18474,7 +18474,7 @@ async function sectionCaseBoutonsZoom(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const a = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -18775,7 +18775,7 @@ async function sectionSurvol(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     // Réseau fictif (m depuis le centre de l'image) et aides de la section (window.__sv).
     await page.evaluate(releveSurvolFictif);
     const A = await page.evaluate(async function () {
@@ -19449,7 +19449,7 @@ async function sectionSurvolEdition(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(releveSurvolFictif);
     const A = await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, P = S.P, sc = S.sc, ox = S.ox;
@@ -19951,7 +19951,7 @@ async function sectionMaPosition(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(releveSurvolFictif);
     // 1. Hauteur d'yeux : place menée à la main sur le niveau 0, tracker recalé au niveau −1, cap du téléphone 200°.
     const A = await page.evaluate(async function () {
@@ -20124,7 +20124,7 @@ async function sectionFeuilleRoute(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(releveSurvolFictif);
     await page.evaluate(async function () {
       const K = window.KtaVue3D, S = window.__sv, d = S.P(-150, 0);
@@ -20258,7 +20258,7 @@ async function sectionCapture(nav) {
     });
     await attendre(page, function () { return window.__pret && !!window.map && !!window.PLAN_CONFIG; }, 40000);
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     const a = await page.evaluate(async function () {
       const m = document.getElementById("kta-session-modal");
       if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
@@ -20461,7 +20461,7 @@ async function sectionCapture(nav) {
 
     if (SEUL === "dessin") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionDessin(page);
       if (CAPTURES) await capturesDessin(page);
@@ -20481,18 +20481,18 @@ async function sectionCapture(nav) {
       ouvert = true;
     } else if (SEUL === "saut" || SEUL === "solniveaux") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       if (SEUL === "saut") await sectionSautCarnet(page); else await sectionPlanSolNiveaux(page);
     } else if (SEUL === "iti") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionEcartItineraire(page);
       await sectionEncartReste(page);
     } else if (SEUL === "lampes") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       if (TEL) {
         try {
@@ -20504,7 +20504,7 @@ async function sectionCapture(nav) {
       await sectionLampesMembres(page);
     } else if (SEUL === "pleinjour") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       if (TEL) {
         try {
@@ -20516,104 +20516,104 @@ async function sectionCapture(nav) {
       await sectionPleinJour(page);
     } else if (SEUL === "cone") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionConePassage(page);
     } else if (SEUL === "pente") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionPente(page);
       await sectionPenteLargeur(page);
       if (CAPTURES) await capturesPente(page);
     } else if (SEUL === "comble") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionComble(page);
       if (CAPTURES) await capturesComble(page);
     } else if (SEUL === "massesol") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMasseSol(page);
       if (CAPTURES) await capturesMasseSol(page);
     } else if (SEUL === "tuilecolonne") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await sectionTuileColonne(page);
       await sectionNiveauEdition(page);
     } else if (SEUL === "nonexploitee") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMasseNonExploitee(page);
       if (CAPTURES) await capturesMasseNonExploitee(page);
     } else if (SEUL === "murplafond") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMurPlafond(page);
     } else if (SEUL === "monteecamera") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMonteeCamera(page);
     } else if (SEUL === "fronttrace") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionFrontTrace(page);
     } else if (SEUL === "cacheniveaux") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionCacheNiveaux(page);
     } else if (SEUL === "repos") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionBoucleRepos(page);
     } else if (SEUL === "chatieremasse") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionChatiereMasse(page);
       if (CAPTURES) await capturesChatiereMasse(page);
     } else if (SEUL === "pentelargeur") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionPenteLargeur(page);
     } else if (SEUL === "formes") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionFormesPoi(page);
       await sectionFormesStructures(page);
     } else if (SEUL === "modeles") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionModeles(page);
     } else if (SEUL === "plaques") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionPlaques(page);
     } else if (SEUL === "type") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionTypeModifie(page);
     } else if (SEUL === "camera") {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionCamera(page);
     } else if (PERF) {
       ouvert = true;
-      await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
       if (TEL) {
         try {
           const cdp = await contexte.newCDPSession(page);

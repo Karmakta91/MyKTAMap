@@ -2561,7 +2561,9 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
     KP.reinitialiser();
     t("🩸 sortie du plan : tous les calques de repères effacés", KP.reperes("autre").length === 0 &&
       KP.calques().length === 0 && KP.version() > v1);
-    const V3 = lire("js/vue3d.js");
+    // Vue 3D : tous ses fichiers (js/vue3d*.js, chargés ensemble : interface.js > VUE3D_FICHIERS).
+    const V3 = fs.readdirSync("js").filter((n) => /^vue3d[A-Za-z0-9]*\.js$/.test(n))
+      .map((n) => lire("js/" + n)).join("\n");
     t("🔒 vue 3D : membres, repères et itinéraires LUS dans KtaPresences (aucune requête)",
       /P\.liste\b/.test(V3) && /P\.calques\b/.test(V3) && /P\.itineraires\b/.test(V3) &&
       !/fetch\(|XMLHttpRequest|WebSocket/.test(V3));

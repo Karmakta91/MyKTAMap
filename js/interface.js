@@ -1145,22 +1145,43 @@ function _vue3dRaison() {
   return (Number.isFinite(sc) && sc > 0) ? null : "vue3d.sansEchelle";
 }
 
+// ⚠️ contrat : les fichiers de la vue 3D, dans leur ordre d'exécution (le premier crée l'espace interne partagé, le
+// dernier lie les noms et pose window.KtaVue3D). Même liste dans sw.js > ASSETS_TO_CACHE et dans le README
+// (scripts/check-vue3d-fichiers.js). 🏷️ ancre:vue3d-fichiers
+const VUE3D_FICHIERS = ["js/vue3d.js", "js/vue3dApi.js"];
 let _vue3dChargement = null;
+// Téléchargés en parallèle, exécutés dans l'ordre (async = false). Un fichier en échec : rien de la 3D n'est gardé
+// (KtaVue3D retiré, scripts ôtés) et le prochain toucher recharge le tout.
 function _chargerVue3D() {
   if (window.KtaVue3D) return Promise.resolve(true);
   if (!_vue3dChargement) {
     _vue3dChargement = new Promise(function(resolve) {
-      const s = document.createElement("script");
-      s.src = "js/vue3d.js";
-      s.addEventListener("load", function() { resolve(!!window.KtaVue3D); });
-      s.addEventListener("error", function() { s.remove(); resolve(false); });
-      document.head.appendChild(s);
+      const scripts = [];
+      let echec = false, restants = VUE3D_FICHIERS.length;
+      const fin = function() {
+        restants--;
+        if (restants > 0) return;
+        if (echec) {
+          delete window.KtaVue3D;
+          scripts.forEach(function(s) { s.remove(); });
+        }
+        resolve(!echec && !!window.KtaVue3D);
+      };
+      VUE3D_FICHIERS.forEach(function(src) {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = false;
+        s.addEventListener("load", fin);
+        s.addEventListener("error", function() { echec = true; fin(); });
+        scripts.push(s);
+        document.head.appendChild(s);
+      });
     }).then(function(ok) { if (!ok) _vue3dChargement = null; return ok; });
   }
   return _vue3dChargement;
 }
-// vue3d.js seul (three.js attend l'ouverture de la vue) : aussi pour la fiche des raccourcis (shortcutsCheatsheet.js),
-// qui lit KtaVue3D.raccourcis(). → Promise<bool>.
+// Fichiers de la 3D seuls (three.js attend l'ouverture de la vue) : aussi pour la fiche des raccourcis
+// (shortcutsCheatsheet.js), qui lit KtaVue3D.raccourcis(). → Promise<bool>.
 window.ktaChargerVue3D = _chargerVue3D;
 
 // Indicateur entre le toucher et la scène (ComputeLoader : une image peinte avant le travail synchrone de

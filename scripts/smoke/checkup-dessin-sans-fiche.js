@@ -487,17 +487,8 @@ async function section2D(page, entree) {
 
 // ── 3D plongeante ────────────────────────────────────────────────────────────────────────────────────
 async function section3D(page, entree) {
-  // js/vue3d.js n'est chargé qu'à la première ouverture (interface.js > _chargerVue3D) : même chemin.
-  await page.evaluate(function () {
-    if (window.KtaVue3D) return true;
-    return new Promise(function (r) {
-      const s = document.createElement("script");
-      s.src = "js/vue3d.js";
-      s.addEventListener("load", function () { r(true); });
-      s.addEventListener("error", function () { r(false); });
-      document.head.appendChild(s);
-    });
-  });
+  // Fichiers de la 3D chargés à la première ouverture (interface.js > _chargerVue3D) : même chemin.
+  await page.evaluate(function () { return window.ktaChargerVue3D(); });
   const pret = await page.evaluate(async function () {
     const K = window.KtaVue3D;
     if (!K) return { ok: false, raison: "KtaVue3D absent" };

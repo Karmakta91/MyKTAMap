@@ -221,7 +221,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (169 modules)
+## 🟢 L'application : modules JS (170 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -479,7 +479,8 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `confadmin.js` | Script de `confadmin.html` (génération de `data/index.json`) — chargé par `confadmin.html` |
 | `ktaSplashWorker.js` | Worker du splash : dessine les galeries dans un canvas transféré — lancé par `ktaSplash.js` |
 | `ktaDetectionWorker.js` | Worker de la détection des structures : calcule un bloc d'image et le suivi de trait de « Remplir » sur un front (importe `ktaDetection.js`) — lancé par `ktaDetection.js` |
-| `vue3d.js` | Vue 3D autour de la position du tracker — chargé par `js/interface.js` au toucher du bouton cube de la barre de droite ; three.js importé à la première ouverture ; précaché par `sw.js` |
+| `vue3d.js` | Vue 3D autour de la position du tracker, premier de ses fichiers (constantes, état, données du plan, géométrie, tuiles, scène, boucle, espace partagé) — chargés ensemble, dans l'ordre de `VUE3D_FICHIERS`, par `js/interface.js` au toucher du bouton cube de la barre de droite ; three.js importé à la première ouverture ; précachés par `sw.js` |
+| `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---
 
@@ -612,6 +613,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-poi-jonction.js` | POI entre niveaux (`jes` / `jpe` / `jps`) compté comme sortie de surface, jonctions absentes du graphe | pre-commit |
 | `check-niveaux-verticaux.js` | Géométrie verticale des niveaux (sol, hauteur de galerie, écart avec le dessus) : plan sans la donnée changé, pref locale qui ne gagne plus, écart stocké, consommateur qui relit les tables au lieu de `getNiveauVertical` | pre-commit |
 | `check-masse-sol.js` | Zone « Masse au sol » : grains qui ne suivent plus la part comblée, `comble` perdu par une copie ou à l'aller-retour KMZ / GeoJSON / SIG, fiche ou Tableur qui acceptent ≥ 1, défaut SIG d'un polygone non reconnu repassé en Comblé | pre-commit |
+| `check-vue3d-fichiers.js` | Fichier de la vue 3D absent de la liste de chargement (`interface.js > VUE3D_FICHIERS`) ou du précache, nom d'un autre fichier lu sans être tiré de l'espace partagé, variable d'état partagée réécrite sans `V.poserEtat`, `KtaVue3D` posé avant la liaison | pre-commit |
 | `check-zones-niveaux.js` | Zone reliée à plusieurs niveaux (`niveaux`) affichée hors de ses niveaux, qui ne bloque plus l'itinéraire sur chacun, ou champ perdu à l'aller-retour session / KMZ / GeoJSON | pre-commit |
 | `check-verifier-plan.js` | « Vérifier le plan » qui ne dit plus la même chose que l'itinéraire (segments coupés), contrôles C1 à C10 ou « vu, normal » cassés (C4 à C10 éprouvés par falsification), test de zone dure écrit hors de la table unique, C12 cassé | pre-commit |
 | `check-verifier-plan-auto.js` | Passe légère de Vérifier le plan qui compte autre chose que les bloquants de la liste, lit d'autres contrôles que C1 à C3, tourne pendant le splash, ou ne s'abandonne pas quand le moteur lève ; fin du Générateur (`--cout` : 20 034 objets fictifs, plus longue tranche < 50 ms) | pre-commit |
