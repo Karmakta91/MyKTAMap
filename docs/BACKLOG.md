@@ -47,6 +47,12 @@
 
 ## Ensuite
 
+- **Guidage : un seul bandeau pour la 2D et la 3D** — vue3d.js > _majBandeau refabrique le bandeau d'itiGuidage.js
+  (≈ 60 lignes en double) et la croix s'y est perdue. Décision KARMA 05/12/2026 : itiGuidage.js fabrique le bandeau
+  pour les deux, croix comprise ; la croix fait partout la même chose (réglage « Jamais », contrat de _lireGuidage retiré).
+  `qui: Claude · action: lot après le découpage · fini: un seul code de bandeau, croix en 3D, checkups verts
+  · depuis: 05/12/2026 · taille: S · id: guidage-bandeau-unique · après: vue3d-decoupage-fichier`
+
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
   enregistreur. Reste à mesurer sur le terrain, puis ancien comptage et recalage au carrefour : `docs/ETUDE_PRECISION_TRACKER.md`.
