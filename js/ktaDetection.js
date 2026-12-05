@@ -498,6 +498,26 @@
     return P;
   }
 
+  // Masse d'une classe `cerne` (pilier clair entouré d'un trait) prolongée jusqu'au MILIEU du trait, comme remplir
+  // (_jusquAuMilieu, même règle). `pile[0..aire[` = pixels de la masse, `trait` = pixels sans classe (ni masse ni hors
+  // image) ; une masse voisine ou le fond de l'autre côté du trait est « l'autre côté ». `zone` (vide, taille du bloc) reçoit la masse prolongée, seule : le masque du bloc n'est pas modifié
+  // (les masses voisines pas encore lues en dépendent). → { premier, x0, y0, x1, y1 } de la zone ; l'appelant la
+  // vide sur cette boîte.
+  // 🩸 Sans trait autour (aplat), aucun pixel n'est gagné : le contour reste celui de la masse.
+  function _versLeMilieu(pile, aire, trait, hors, zone, W, H, x0, y0, x1, y1, cap) {
+    for (let k = 0; k < aire; k++) zone[pile[k]] = 1;
+    _jusquAuMilieu(zone, trait, hors, W, H, x0, y0, x1, y1, cap);
+    const X0 = Math.max(0, x0 - cap), Y0 = Math.max(0, y0 - cap);
+    const X1 = Math.min(W - 1, x1 + cap), Y1 = Math.min(H - 1, y1 + cap);
+    let premier = -1, bx0 = W, by0 = H, bx1 = -1, by1 = -1;
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      if (!zone[y * W + x]) continue;
+      if (premier < 0) premier = y * W + x;
+      if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+    }
+    return { premier: premier, x0: bx0, y0: by0, x1: bx1, y1: by1 };
+  }
+
   // Un bloc : { data, w, h } lu à `echelle` depuis le coin plan (x0, y0) ; `coeur` = rectangle du bloc (en px de
   // bloc) dont il rend les masses ; `bords` = { g, h, d, b } vrai quand le côté du bloc est le bord du plan.
   // → { masses: [{ classe, points, aire, boite }], tropGrands: [{ classe, boite }], ignorees }
@@ -527,6 +547,8 @@
     const m = new Uint8Array(N), tmp = new Uint8Array(N), vu = new Uint8Array(N), pile = new Int32Array(N);
     const pleins = clTraits.length ? new Uint8Array(N) : null;   // masses après ouverture (toutes tailles)
     const gardes = pleins ? new Uint8Array(N) : null;   // masses gardées (aireMin ≤ aire ≤ aireMax) : leur cerne
+    const cap = Math.max(1, Math.round(REMPLIR.demiTrait * e));
+    let zone = null, hors = null, trait = null;   // prolongement jusqu'au milieu du trait (classes `cerne`), alloués à la demande
     const trouMax = Math.max(0, Math.round((o.reglages.trouMax === undefined ? REGLAGES.trouMax : o.reglages.trouMax) *
       e * e));
     for (let c = 1; c <= clMasses.length; c++) {
@@ -560,13 +582,23 @@
         const coupee = (x0 === 0 && !bords.g) || (y0 === 0 && !bords.h) || (x1 === W - 1 && !bords.d) ||
           (y1 === H - 1 && !bords.b);
         if (coupee) { tropGrands.push({ classe: clMasses[c - 1].id, boite: boite }); continue; }
-        const cont = _contour(m, W, H, p % W, (p - p % W) / W);
+        let cont, bx = boite;
+        if (clMasses[c - 1].cerne) {
+          if (!zone) {
+            zone = new Uint8Array(N); hors = new Uint8Array(N); trait = new Uint8Array(N);
+            for (let i = 0; i < N; i++) { if (cls[i] === 255) hors[i] = 1; else if (cls[i] === 0) trait[i] = 1; }
+          }
+          const mi = _versLeMilieu(pile, aire, trait, hors, zone, W, H, x0, y0, x1, y1, cap);
+          cont = _contour(zone, W, H, mi.premier % W, (mi.premier - mi.premier % W) / W);
+          bx = { x: o.x0 + mi.x0 / e, y: o.y0 + mi.y0 / e, w: (mi.x1 - mi.x0 + 1) / e, h: (mi.y1 - mi.y0 + 1) / e };
+          for (let y = mi.y0; y <= mi.y1; y++) zone.fill(0, y * W + mi.x0, y * W + mi.x1 + 1);
+        } else cont = _contour(m, W, H, p % W, (p - p % W) / W);
         const s = affiner ? _affiner(cont, affiner, eps) : _simplifierFerme(cont, eps);
         if (s.length < 3) { ignorees++; continue; }
         masses.push({
           classe: clMasses[c - 1].id,
           aire: _aire(s) / (e * e),
-          boite: boite,
+          boite: bx,
           points: s.map(function (q) {
             return { x: Math.round((o.x0 + q[0] / e) * 10) / 10, y: Math.round((o.y0 + q[1] / e) * 10) / 10 };
           })
@@ -1453,7 +1485,9 @@
   }
 
   // Réglages déduits des exemples. exemples = { <classe>: [{ rgb, epaisseur?, etalement? }] }, natures = { <classe>:
-  // "masse" | "trait" }. → { tolerances: { <classe>: ΔE }, taille: px | null }.
+  // "masse" | "trait" }. → { tolerances: { <classe>: ΔE }, taille: px | null, tailleMax, cernees: { <classe>: true } }
+  // (`cernees` : classes de masse dont un exemple est un pilier clair cerné ; l'appelant les passe en `cerne: true`
+  // à detecterBloc, qui prolonge alors chaque masse jusqu'au milieu du trait).
   // ⚠️ contrat (décision produit) : tolérance = étalement mesuré dans les exemples + marge, jamais sous TOL_PLANCHER
   //   (14 était trop strict : brun inégal, filigrane, JPEG flou) ; taille = plus petite épaisseur des exemples de
   //   masse.
@@ -1477,7 +1511,7 @@
       x.ecartAuDela + TOL_AU_DELA <= x.ecartTrait * TOL_PART_TRAIT;
   }
   function reglagesDepuisExemples(exemples, natures) {
-    const tolerances = {};
+    const tolerances = {}, cernees = {};
     let taille = null, aireMaxEx = 0;
     Object.keys(exemples).forEach(function (c) {
       const ex = (exemples[c] || []).filter(function (x) { return x && Array.isArray(x.rgb); });
@@ -1492,6 +1526,7 @@
         if (!(natures && natures[c] === "trait") && _clairCerne(x)) {
           plafond = Math.min(plafond, x.ecartTrait * TOL_PART_TRAIT);
           voulue = Math.max(voulue, x.ecartTrait * TOL_PART_TRAIT);
+          cernees[c] = true;
         } else if (typeof x.ecartFond === "number") plafond = Math.min(plafond, x.ecartFond * TOL_PART_FOND);
       });
       tolerances[c] = Math.round(Math.max(TOL_MIN, Math.min(plafond, TOL_MAX, voulue)));
@@ -1503,7 +1538,7 @@
     });
     // taille maximale = côté du carré de TAILLE_MAX_FACTEUR × l'aire du plus GRAND exemple de masse (× 4 en aire)
     const tailleMax = aireMaxEx > 0 ? Math.round(Math.sqrt(aireMaxEx * TAILLE_MAX_FACTEUR)) : null;
-    return { tolerances: tolerances, taille: taille, tailleMax: tailleMax };
+    return { tolerances: tolerances, taille: taille, tailleMax: tailleMax, cernees: cernees };
   }
   // Réglages pour une « taille minimale » (largeur du plus petit pilier, px du plan) : ouverture = la moitié, aire
   // minimale = la moitié du carré, trou comblé à 60 % du carré. Plan calibré (pxParM) : bornes en mètres (aire jamais

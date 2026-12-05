@@ -56,12 +56,6 @@
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
 
-- **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
-  intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
-  appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
-  `qui: Claude · action: topo · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-contour-milieu-trait`
-
 - **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
   `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
   · après: tracker-precision-pas`

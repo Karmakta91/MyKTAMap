@@ -1205,8 +1205,13 @@ les galeries → tracés » plus bas.
     de chanfrein 3-4 dans le trait, égalité à la zone), à au plus 6 px d'elle (`demiTrait`) ; deux piliers séparés
     par un même trait se le partagent en son milieu. 🩸 Sans autre côté à moins de 12 px (pilier plein coloré sur
     fond uni, où tout le fond est « trait » ; aplat noir épais), rien n'est gagné : la zone garderait sinon 6 px de
-    fond autour. Un pilier plein se remplit donc à son propre bord. La détection automatique (piliers et fronts)
-    garde son contour, inchangé.
+    fond autour. Un pilier plein se remplit donc à son propre bord. La détection automatique prend la même règle
+    pour les piliers clairs cernés (ci-dessus) : `detecterBloc` prolonge chaque masse d'une classe `cerne: true` avec
+    `_jusquAuMilieu` (`_versLeMilieu`), le trait étant tout pixel sans classe ; la masse voisine ou le fond d'en face
+    est l'autre côté. Le drapeau vient de la pipette (`reglagesDepuisExemples` → `cernees`, repris par
+    `detectionStructures.js > _classes`). Plan en aplat (pas de drapeau) : contour inchangé, au bord de la masse.
+    Contrôle : trait de 4 px, contour à ≤ 1 px du milieu (avant : au bord intérieur, 2 px en deçà, aire 1200 au lieu
+    de 1496).
   - ⚠️ **Refus** (décision produit), jamais une zone partielle : zone qui touche le bord de la fenêtre lue ou de
     l'emprise (« Contour ouvert (ou plus grand que la zone lue) : tracez-le à la main. »), zone au-delà du plafond,
     toucher sur le trait. Fenêtre lue : 384 px autour du doigt, puis, si la zone touche son bord, une grande fenêtre

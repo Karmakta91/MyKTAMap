@@ -1282,6 +1282,33 @@ function verifierFronts() {
     t("remplir : pilier plein coloré sur fond blanc → son contour, sans gonfler sur le fond",
       Rpl.points && ecart(Rpl.points, rectPts(40, 40, 30, 20)) <= 1, Rpl);
 
+    // ── Détection automatique : un pilier clair cerné s'arrête au milieu du trait, comme remplir ──
+    // La classe porte `cerne` (reglagesDepuisExemples > cernees, vu par la pipette) ; sans lui (aplat), rien ne change.
+    const autoCerne = async (img, px, py) => {
+      const ex = D.mesurerExemple(lecteurSync(img), px, py), dd = D.reglagesDepuisExemples({ a: [ex] }, { a: "masse" });
+      const r = await lancer(img, { classes: [{ id: "a", couleurs: [ex.rgb], tolerance: dd.tolerances.a,
+        cerne: !!(dd.cernees && dd.cernees.a) }],
+      reglages: Object.assign({ aireMax: dd.tailleMax * dd.tailleMax }, D.reglagesPourTaille(dd.taille)) });
+      return { ex: ex, dd: dd, r: r };
+    };
+    const AC = await autoCerne(cerne(image(300, 300), 50, 40, 40, 30, 4, 0), 70, 55);
+    t("détection auto : pilier cerné (trait 4 px) → contour au milieu du trait (≤ 1 px), aire 44 × 34 px",
+      AC.ex.cerne && AC.dd.cernees && AC.dd.cernees.a && AC.r.masses.length === 1 &&
+      ecart(AC.r.masses[0].points, milieu(50, 40, 40, 30, 4)) <= 1 &&
+      Math.abs(AC.r.masses[0].aire - 1496) <= 30, { cernees: AC.dd.cernees, masses: AC.r.masses });
+    const AC2 = await autoCerne(cerne(image(300, 300), 50, 40, 40, 30, 2, 0), 70, 55);
+    t("détection auto : pilier cerné (trait 2 px) → contour au milieu du trait (≤ 1 px)",
+      AC2.r.masses.length === 1 && ecart(AC2.r.masses[0].points, milieu(50, 40, 40, 30, 2)) <= 1, AC2.r.masses);
+    const voisinsA = cerne(cerne(image(300, 300), 50, 40, 40, 30, 4, 0), 94, 40, 40, 30, 4, 0);
+    const AV = await autoCerne(voisinsA, 70, 55);
+    t("détection auto : deux piliers cernés voisins (mur de 4 px commun) → chacun jusqu'au milieu, 2 masses",
+      AV.r.masses.length === 2 && AV.r.masses.every(m => m.aire > 1400 && m.aire < 1600),
+      AV.r.masses.map(m => [m.aire, boiteDe(m)]));
+    const APl = await autoCerne(pilierPlein, 55, 50);
+    t("détection auto : pilier plein sur aplat (pas de trait) → contour inchangé, sans gonfler",
+      !APl.ex.cerne && !(APl.dd.cernees && APl.dd.cernees.a) && APl.r.masses.length === 1 &&
+      ecart(APl.r.masses[0].points, rectPts(40, 40, 30, 20)) <= 1, APl.r.masses);
+
     // ── Fermeture en repli : petit pilier flou (intérieur de 2 à 3 px) avalé par la fermeture ──
     const flouter = img => {   // flou 3 × 3 (moyenne), comme un plan scanné puis agrandi
       const src = Uint8ClampedArray.from(img.data);
