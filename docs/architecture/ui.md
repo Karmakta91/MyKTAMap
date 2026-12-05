@@ -802,13 +802,27 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
 — enfant de `<html>`, sœur de `<body>` : `body.kta-theme-light .modal` ne les atteint pas. Les jetons, eux,
 cascadent depuis `<html>` : une règle de base écrite en jetons n'a besoin d'aucun des deux.
 
-**Surcharges claires restantes** : environ 1 000 sélecteurs `.kta-theme-light` dans `css/`, beaucoup en
-`!important`. Une surcharge ne se retire que sur preuve, avec `scripts/smoke/releve-theme.js` : le style calculé
-(couleurs, fonds, bordures, ombres, opacité, filtre, `display`, `visibility` et toute propriété que déclare une
-règle claire) de chaque élément visible est relevé avant et après, en clair et en sombre, PC et téléphone, survol
-et focus forcés, et doit rester identique sur chaque écran où la règle atteint un élément visible. Une règle
-qu'aucun écran relevé n'atteint reste (écrans parcourus : `scripts/smoke/releve-theme-ecrans.js` ; non couverts
-aujourd'hui : Vue OSM, écran à mot de passe d'instance, sous-fenêtres profondes). Dans une même règle,
+**Surcharges claires restantes** : 952 sélecteurs `.kta-theme-light` dans `css/`, beaucoup en `!important`.
+Une surcharge ne se retire que sur preuve, avec `scripts/smoke/releve-theme.js` : le style calculé (couleurs,
+fonds, bordures, ombres, opacité, filtre, `display`, `visibility` et toute propriété que déclare une règle claire)
+de chaque élément visible est relevé avant et après, en clair et en sombre, PC et téléphone, survol et focus
+forcés, et doit rester identique sur chaque écran où la règle atteint un élément visible. Écrans parcourus
+(`scripts/smoke/releve-theme-ecrans.js`, relevé fictif synthétique complété : V2 tuilé, calage fictif, un petit
+calque) : accueil et ses fenêtres, carte de repli de l'écran d'entrée (libre, mot de passe d'instance, verrou),
+fond d'écran du profil, Vue OSM de la carte et de l'accueil (popups, plans & filtres, plein écran), carte et ses
+fenêtres, Secours, alertes. Ce que les sélecteurs restants deviennent :
+- **atteints par un écran, gardés** (≈ 370) : les retirer change un style mesuré. Souvent une surcharge qui
+  répète le jeton de la règle de base mais doit battre un filet clair plus fort (`.kta-readme-modal-corps *`,
+  `#planLoaderBox *`) : elle n'est pas un doublon, la cascade en dépend.
+- **jamais atteints** (≈ 545) : aucun écran relevé ne crée l'élément (sous-fenêtres profondes du Secours, de
+  l'itinéraire, fiches en édition, PIN, panneaux de groupe…). Non couvert n'est pas mort : ils restent tant
+  qu'un écran ne les prouve pas. Une règle n'est retirée sans écran que si **aucune** de ses classes n'existe
+  dans le code (`js/`, pages, add-ons, modules du pro) ; une classe construite (`"kta-alert-level-" + niveau`)
+  ou greffée par le pro (`.kta-equipe-*`) reste.
+- **doublon de jeton** : une règle claire dont la valeur est celle du jeton que la règle de base écrit déjà ne se
+  retire qu'avec le relevé (même filet possible). Quand la base écrit encore le hex sombre d'un jeton, on la
+  passe au jeton et la surcharge claire part (ex. `.loader-btn-resume`, `.kta-north-picker-card`), relevé à
+  l'appui dans les deux thèmes. Dans une même règle,
 `body.kta-theme-light X` à côté de `html.kta-theme-light X` ne sert à rien (même spécificité, le second atteint
 tout ce qu'atteint le premier) : une règle claire s'écrit avec le seul préfixe `html.kta-theme-light`.
 🩸 Une copie `body.` posée **ailleurs** dans le fichier n'est pas un doublon neutre : plus bas, elle gagne par l'ordre
