@@ -877,6 +877,11 @@ function _creerGroupeAccordeon(config) {
     btnPrincipal.href      = "#";
     btnPrincipal.setAttribute("role", "button");
     btnPrincipal.title     = config.titre;
+    // Pastille facultative (module qui la fournit) : le bouton devient hôte, tenu à jour par ce module.
+    if (typeof config.pastille === "function") {
+      btnPrincipal.setAttribute("data-kta-verif-hote", "");
+      btnPrincipal.insertAdjacentHTML("beforeend", config.pastille());
+    }
 
     // 🔒 Outil de dessin grisé (lecture seule) : posé AVANT l'écouteur du groupe, qu'il coupe
     // (stopImmediatePropagation). Droit revenu sans événement : on dégrise et le clic passe.
@@ -1107,11 +1112,6 @@ function _creerTuileTracker(sub) {
                     : titreFixe;
   tile.appendChild(ic);
   tile.appendChild(lbl);
-  // Pastille facultative (balisage fixe du module qui la fournit, relu à chaque ouverture du menu).
-  if (typeof sub.dynamicPastille === "function") {
-    const html = sub.dynamicPastille();
-    if (html) { lbl.setAttribute("data-kta-verif-hote", ""); lbl.insertAdjacentHTML("beforeend", html); }
-  }
   // Ligne d'aide facultative sous le libellé (texte brut, relu à chaque ouverture du menu).
   if (typeof sub.dynamicAide === "function") {
     const aide = sub.dynamicAide();
@@ -2215,7 +2215,7 @@ function initInterface() {
 
   // Charger / Importer (solo) : ouvre directement le sélecteur de fichier, l'extension choisit le parcours
   // (session .json / .zip ou GPX, interfaceImportExport.js). « Changer de plan » n'y est pas : header et
-  // titre du plan le font déjà ; l'Éditeur de données du plan vit dans ⬆️ Exporter (décision produit).
+  // titre du plan le font déjà ; l'Éditeur de données a son propre bouton, sous Exporter.
   _creerGroupeAccordeon({
     id: "charger",
     iconePrincipale: window.ktaIcone("folder-open"),
@@ -2273,15 +2273,6 @@ function initInterface() {
       { icone: window.ktaIcone("sliders-horizontal"), titreCle: "export.lanceur.avance", section: "session", onClick: function() {
           _ouvrirExportSession("advanced");
         } },
-      // Pastille : bloquants de la passe légère de Vérifier le plan (js/verifierPlanAuto.js).
-      { icone: window.ktaIcone("table"), titreCle: "export.lanceur.editeur", section: "session",
-        dynamicPastille: function() {
-          return window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : "";
-        },
-        onClick: function() {
-          if (window.ouvrirTableEditor) window.ouvrirTableEditor();
-          else window.ktaAlerte(window.I18n.t("ui.alert.tableEditorIndispo"), { type: "erreur" });
-        } },
       // Assistant « Mettre à jour le plan » (js/majPlan.js) : session et calques → Générateur prérempli.
       { icone: window.ktaIcone("refresh-cw"), titreCle: "export.lanceur.majPlan", section: "plan", onClick: function() {
           if (window.MajPlan && typeof window.MajPlan.ouvrir === "function") window.MajPlan.ouvrir();
@@ -2296,6 +2287,20 @@ function initInterface() {
           _ouvrirExportSession("extern", { format: "geojson" });
         } }
     ]
+  });
+
+  // Éditeur de données (solo), juste sous Exporter : ouvre la fenêtre des outils de données (js/tableEditor.js).
+  _creerGroupeAccordeon({
+    id: "editeur-donnees",
+    iconePrincipale: window.ktaIcone("table"),
+    titre: window.I18n.t("ui.group.editeur"),
+    position: "topleft",
+    // Bloquants de la passe légère de Vérifier le plan (js/verifierPlanAuto.js), absente à 0.
+    pastille: function() { return window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : ""; },
+    soloAction: function() {
+      if (window.ouvrirTableEditor) window.ouvrirTableEditor();
+      else window.ktaAlerte(window.I18n.t("ui.alert.tableEditorIndispo"), { type: "erreur" });
+    }
   });
 
   // Historique : dernier groupe de la sidebar gauche (déclaré après save). Ctrl+Z / Ctrl+Y vivent

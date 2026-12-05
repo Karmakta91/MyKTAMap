@@ -992,8 +992,8 @@ mutation → entrée ⏪ unique, confirmation → prise → écriture), `checkup
   descend pas sous un objet : un tracé ou un passage démesuré reste d'un bloc. Après une modification
   (`kta:donneesPlanChange`, 2 s de calme), recompte silencieux : la pastille suit, aucun toast (celui de la saisie
   dit déjà une coupure nouvelle).
-- **Rendu** : pastille du nombre (`.kta-verif-pastille`) sur la carte Vérifier le plan de l'Éditeur de données et sur
-  la tuile Éditeur de données du lanceur Exporter (`interface.js > _creerTile`, `dynamicPastille`). Toast `warn`
+- **Rendu** : pastille du nombre (`.kta-verif-pastille`) sur la carte Vérifier le plan de l'Éditeur de données (ouvert par son
+  bouton de la barre de gauche). Toast `warn`
   s'il y a des bloquants et que leur nombre diffère du dernier annoncé pour ce plan
   (`localStorage["myktamap_verif_auto_v1"]` = `{ planId: nombre }`, 200 plans au plus, propre à l'appareil : hors
   export du profil) ; 0 bloquant : aucun toast, 0 retenu (un retour des bloquants sera annoncé).

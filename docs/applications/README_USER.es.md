@@ -306,7 +306,7 @@ Si la zona supera el mapa, un banner naranja lo indica («podrías estar en cual
 
 **Abajo**, una barra de estado reúne lo que está en curso: 📐 medición, 📏 distancia total de los trazados, 🗺️ itinerario (distancia, tiempo, ritmo — tócalo para abrir el itinerario) y el indicador **🧭 tracker** (ON · pasos · distancia durante el seguimiento; tócalo para abrir el menú del Tracker). Pasa a una segunda línea si no cabe todo; el botón ▾▴ la reduce.
 
-**A los lados**, las dos barras laterales contienen las herramientas. La interfaz está organizada en **14 grupos** repartidos en las **dos barras laterales** — izquierda: ⭐ Favoritos, 📚 Ayuda, ⚙️ Ajustes, ⬇️ Cargar, ⬆️ Guardar, ⏪ Historial; derecha: 🔍 Búsqueda, 🧭 Rastreador, 📐 Medición, ✏️ Edición, ⬛ Suelo y relieve, 🛣️ Trazados, ⬛ Zonas, 🏛️ Estructuras. Arriba de la barra derecha, **≡ Filtros** y después el **botón del cubo** de la 🧊 Vista 3D:
+**A los lados**, las dos barras laterales contienen las herramientas. La interfaz está organizada en **15 grupos** repartidos en las **dos barras laterales** — izquierda: ⭐ Favoritos, 📚 Ayuda, ⚙️ Ajustes, ⬇️ Cargar, ⬆️ Guardar, 📊 Editor de datos, ⏪ Historial; derecha: 🔍 Búsqueda, 🧭 Rastreador, 📐 Medición, ✏️ Edición, ⬛ Suelo y relieve, 🛣️ Trazados, ⬛ Zonas, 🏛️ Estructuras. Arriba de la barra derecha, **≡ Filtros** y después el **botón del cubo** de la 🧊 Vista 3D:
 
 | Grupo | Icono | Para qué sirve |
 |---|---|---|
@@ -316,6 +316,7 @@ Si la zona supera el mapa, un banner naranja lo indica («podrías estar en cual
 | **Búsqueda** | 🔍 | Encontrar un punto, un trazado, una zona o una estructura *(clic directo)* |
 | **Cargar / Importar** | ⬇️ | Importar una sesión o un GPX (abre directamente el selector de archivos) |
 | **Exportar** | ⬆️ | Un lanzador: imagen (PNG / JPEG, PDF, GeoTIFF), sesión, actualización del mapa, exportación externa (KMZ / GPX / GeoJSON) |
+| **Editor de datos** | 📊 | Abre la ventana de herramientas de datos: abrir y modificar (mapa actual, ZIP, JSON), comprobar y limpiar, dibujar a partir de la imagen, transformar |
 | **Historial** | ⏪ | Deshacer (`Ctrl+Z`) / Rehacer (`Ctrl+Y`) |
 | **Rastreador** | 🧭 | **Menú a pantalla completa** de fichas: seguimiento, recolocación, Mi posición, brújula, itinerario, guiado, emergencias |
 | **Medición** | 📐 | Medir una distancia o una superficie, **calcular la distancia total de los trazados** y el **⛏️ volumen explotado** de un sector, borrar |
@@ -2221,7 +2222,7 @@ Si un mapa grande sigue fallando o va lento, abre **⚙️ Ajustes** → **🚀 
 
 ### 📊 Editor de datos del mapa
 
-**⬆️ Exportar → 📊 Editor de datos del mapa** (sección 💾 Sesión) en el mapa, o **📊 Editor de datos** en la pantalla de inicio, abre una tabla para **ver, modificar y exportar** los puntos, trazados, zonas y estructuras de un mapa.
+el botón **📊 Editor de datos** de la barra izquierda (justo bajo Exportar) en el mapa, o **📊 Editor de datos** en la pantalla de inicio, abre una tabla para **ver, modificar y exportar** los puntos, trazados, zonas y estructuras de un mapa.
 
 #### 📂 Abrir
 

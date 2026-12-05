@@ -306,7 +306,7 @@ If the area exceeds the map, an orange banner says so ("you could be anywhere"):
 
 **At the bottom**, a status bar groups what is in progress: 📐 measurement, 📏 total path distance, 🗺️ route (distance, time, pace — tap it to open the route) and the **🧭 tracker** light (ON · steps · distance while tracking; tap it to open the Tracker menu). It wraps onto a second line if everything doesn't fit; the ▾▴ button collapses it.
 
-**On the sides**, the two side bars hold the tools. The interface is organized into **14 groups** spread over the **two side bars** — left: ⭐ Favorites, 📚 Help, ⚙️ Settings, ⬇️ Load, ⬆️ Save, ⏪ History; right: 🔍 Search, 🧭 Tracker, 📐 Measurement, ✏️ Edit, ⬛ Floor and relief, 🛣️ Paths, ⬛ Zones, 🏛️ Structures. At the top of the right-hand bar, **≡ Filters** then the **cube button** of the 🧊 3D view:
+**On the sides**, the two side bars hold the tools. The interface is organized into **15 groups** spread over the **two side bars** — left: ⭐ Favorites, 📚 Help, ⚙️ Settings, ⬇️ Load, ⬆️ Save, 📊 Data editor, ⏪ History; right: 🔍 Search, 🧭 Tracker, 📐 Measurement, ✏️ Edit, ⬛ Floor and relief, 🛣️ Paths, ⬛ Zones, 🏛️ Structures. At the top of the right-hand bar, **≡ Filters** then the **cube button** of the 🧊 3D view:
 
 | Group | Icon | What it's for |
 |---|---|---|
@@ -316,6 +316,7 @@ If the area exceeds the map, an orange banner says so ("you could be anywhere"):
 | **Search** | 🔍 | Find a point, a path, a zone or a structure *(direct click)* |
 | **Load / Import** | ⬇️ | Import a session or a GPX (opens the file picker directly) |
 | **Export** | ⬆️ | A launcher: image (PNG / JPEG, PDF, GeoTIFF), session, map update, external export (KMZ / GPX / GeoJSON) |
+| **Data editor** | 📊 | Opens the data tools window: open and edit (current map, ZIP, JSON), check and clean up, draw from the image, transform |
 | **History** | ⏪ | Undo (`Ctrl+Z`) / Redo (`Ctrl+Y`) |
 | **Tracker** | 🧭 | **Full-screen menu** of tiles: tracking, realignment, My position, compass, route, guidance, emergencies |
 | **Measurement** | 📐 | Measure a distance or an area, **compute the total length of paths** and the **⛏️ mined volume** of a sector, clear |
@@ -2221,7 +2222,7 @@ If a large map still crashes or lags, open **⚙️ Settings** → **🚀 Perfor
 
 ### 📊 Plan data editor
 
-**⬆️ Export → 📊 Plan data editor** (💾 Session section) on the map, or **📊 Data editor** on the home screen, opens a table to **view, edit and export** a map's points, paths, zones and structures.
+the **📊 Data editor** button of the left bar (just under Export) on the map, or **📊 Data editor** on the home screen, opens a table to **view, edit and export** a map's points, paths, zones and structures.
 
 #### 📂 Opening
 

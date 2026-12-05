@@ -20619,11 +20619,19 @@ button.kta-cfg-ligne-action {
   border: 1px solid var(--kta-bordure); border-radius: 8px;
 }
 .kta-verif-vu-txt { color: var(--kta-texte-2); font-size: 12px; overflow-wrap: anywhere; }
-/* Pastille des bloquants (js/verifierPlanAuto.js) : carte Vérifier le plan, tuile Éditeur de données. */
+/* Pastille des bloquants (js/verifierPlanAuto.js) : carte Vérifier le plan, bouton Éditeur de données de la barre. */
 .kta-verif-pastille {
   display: inline-block; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; vertical-align: middle;
   border-radius: 9px; background: var(--kta-avert); color: var(--kta-sur-accent);
   font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+/* 🩸 En clair, --kta-avert est un brun foncé (texte) : le chiffre sombre n'y serait pas lisible (1,7:1). */
+html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
+/* Sur le bouton de la barre : posée en coin de l'icône, sans élargir le bouton. */
+.kta-group-toggle[data-kta-verif-hote] { position: relative; overflow: visible; }
+.kta-group-toggle .kta-verif-pastille {
+  position: absolute; top: -5px; right: -5px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; font-size: 10px; line-height: 16px; pointer-events: none;
 }
 /* Détecter les piliers (js/detectionStructures.js) : bandeau = celui des raccords ; aperçu dans le pane ktaDetection. */
 .kta-detect-pastille {

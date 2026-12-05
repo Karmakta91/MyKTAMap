@@ -50,6 +50,7 @@ const ATTENDUS = {
   recherche:  { fr: "Recherche",          en: "Search",        es: "Búsqueda" },
   charger:    { fr: "Charger / Import",   en: "Load / Import", es: "Cargar / Importar" },
   save:       { fr: "Exporter",           en: "Export",        es: "Exportar" },
+  "editeur-donnees": { fr: "Éditeur de données", en: "Data editor", es: "Editor de datos" },
   history:    { fr: "Historique",         en: "History",       es: "Historial" },
   tracker:    { fr: "Tracker",            en: "Tracker",       es: "Rastreador" },
   mesure:     { fr: "Mesure",             en: "Measurement",   es: "Medición" },
