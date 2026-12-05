@@ -275,6 +275,7 @@ const ASSETS_TO_CACHE = [
   // démarrage ; précachés ici parce qu'elle sert sous terre, hors réseau (~2,1 Mo, three.js compris).
   "./css/vue3d.css",
   "./js/vue3d.js",
+  "./js/vue3dOutils.js",
   "./js/vue3dApi.js",
   "./lib/three/three.module.js",
   "./lib/three/three.core.js",
