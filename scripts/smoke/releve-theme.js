@@ -527,6 +527,10 @@ async function relever(theme, sortie, fProps, fEtats, larg, haut) {
 
 function comparer(fa, fb, fProps) {
   const A = JSON.parse(fs.readFileSync(fa, "utf8")), B = JSON.parse(fs.readFileSync(fb, "utf8"));
+  // 🩸 Une URL blob: (fond d'écran du profil) change à chaque chargement : seule sa présence compte.
+  [A, B].forEach(function (R) {
+    for (const s in R) for (const k in R[s]) R[s][k] = R[s][k].replace(/blob:[^"')\s]+/g, "blob:");
+  });
   const P = fProps ? ["visible"].concat(JSON.parse(fs.readFileSync(fProps, "utf8"))) : null;
   const multi = function (o) {
     return Object.keys(o).map(function (k) { return k.replace(/:\d+>/g, ">").split(">").slice(-3).join(">") + "=" + o[k]; }).sort().join("\n");
