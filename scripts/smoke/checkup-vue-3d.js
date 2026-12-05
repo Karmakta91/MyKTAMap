@@ -17168,6 +17168,9 @@ async function sectionSolFiltreNiveau(nav) {
           { type: "principal", level: 1, layerId: "lc_sf", points: [P(-200, -200), P(-240, -200)] }];
       };
       window.setStructures([{ uid: "st_sf_mur", type: "mur", _srcCalque: "mur", points: mur.slice() }]);
+      // 🩸 Niveaux occupés lus dans les registres des calques (main.js > ktaNiveauxOccupes), pas par les accesseurs
+      // remplacés ici, et ceux du relevé sont vidés (__v3dReleve.aligner) : sans eux, ni 0 ni +1 occupés, aucun voisin.
+      window.ktaNiveauxOccupes = function () { return [0, 1]; };
     });
   const page = t.page;
   try {
@@ -20955,7 +20958,8 @@ async function sectionCapture(nav) {
             "vue3d.tournerGauche", "vue3d.avancer", "vue3d.tournerDroite", "vue3d.pasGauche", "vue3d.reculer",
             "vue3d.pasDroite", "vue3d.zoomPlus", "vue3d.inclinaisonPlus", "vue3d.zoomMoins", "vue3d.inclinaisonMoins",
             "vue3d.surPlace", "vue3d.niveauEditionHaut", "vue3d.niveauEditionBas", "ui.refonte.btn_sidebar_collapse",
-            "vue3d.dessin.planSol", "ui.group.tracker", "ui.group.mesure", "ui.group.edition", "ui.group.traces",
+            "vue3d.dessin.planSol", "ui.group.tracker", "ui.group.mesure", "ui.group.edition", "ui.group.sol",
+            "ui.group.traces",
             "ui.group.zones",
             "ui.group.structures",
             "vue3d.suivre", "vue3d.plongee",
