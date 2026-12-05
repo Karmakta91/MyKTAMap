@@ -191,6 +191,10 @@ const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
   t("câblage : une écriture = captureState() de tout + record (un ⏪) + KtaUid.touch + SessionPersist.save",
     /captureState\(\)/.test(RSJ) && /H\.record\(/.test(RSJ) && RSJ.indexOf("KtaUid.touch") >= 0 &&
     RSJ.indexOf("SessionPersist.save") >= 0);
+  t("câblage : objets de calque restants → ktaConfirm chiffré avant d'écrire ; tous les niveaux (pas de filtre de niveau)",
+    /restants[\s\S]{0,200}ktaConfirm/.test(RSJ) && /confirmCalques/.test(RSJ) &&
+    RSJ.indexOf("function _garder") > 0 &&
+    RSJ.slice(RSJ.indexOf("function _garder"), RSJ.indexOf("function _visible")).indexOf("ktaNiveauVisible") < 0);
   t("câblage : aucune popup native", !/\b(alert|confirm|prompt)\(/.test(RSJ.replace(/ktaAlerte\(|ktaConfirm\(/g, "")));
   const cles = (RSJ.match(/recalsect\.[A-Za-z]+/g) || []).concat(["tabledit.source.recalsect", "tabledit.source.recalsectHint",
     "tabledit.source.recalsectSansCalage"]);

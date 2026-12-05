@@ -2044,7 +2044,8 @@ px par `KmzExport.gpsToPlan`, écarts en mètres par `planToGps` + `distanceM` (
 
 - **Fenêtre** `#kta-recsect-modal` (`kta-readme-modal-overlay`, boîte et classes de 91.4 `kta-recal-*`) : intro,
   **prérequis** (`.kta-recsect-prerequis` : le calage doit avoir été fait sur le réseau resté juste seul), **1. Secteur**
-  (bouton Tracer / Retracer le contour, compte par famille et objets à cheval, encart des objets de calque touchés avec
+  (bouton Tracer / Retracer le contour, compte par famille, objets à cheval et « dont N sur des niveaux masqués »,
+  encart des objets de calque touchés avec
   **Passer ces calques en modification** → `FilterPanel.rapatrierCalque` calque par calque, puis secteur relu),
   **2. Repères** (une ligne par repère : champ GPS, écart, re-pointer, retirer), récapitulatif (rotation, déplacement lu
   au centre des repères, nombre d'objets), Annuler / Aperçu / Appliquer. Échap : ferme (sauf fenêtre ouverte par-dessus).
@@ -2057,11 +2058,13 @@ px par `KmzExport.gpsToPlan`, écarts en mètres par `planToGps` + `distanceM` (
   (`KtaRecalageScan.rigideMC` : rotation de la similitude sans échelle, centres superposés ; exacte avec 2 repères de même
   écartement, moindres carrés au-delà) ; refus sous 2 repères complets ou repères dans un rayon moyen < 10 px. Écart par
   repère en mètres (`formatDistance`) dès qu'une transformation existe.
-- **Sélection** (`choisir`, pur) : sommets dans le contour (ray-casting, boîte d'abord), niveaux **visibles**
-  (`ktaNiveauVisible`), filtres de type ignorés ; itinéraire, aperçus et objets transitoires exclus. Un point bouge
+- **Sélection** (`choisir`, pur) : sommets dans le contour (ray-casting, boîte d'abord), **tous les niveaux**
+  (décision produit : le secteur est faux sur l'image pour chacun ; ceux des niveaux masqués sont comptés à part),
+  filtres de type ignorés ; itinéraire, aperçus et objets transitoires exclus. Un point bouge
   entier (point précis, raccords `accroches`) ; un tracé, une zone, une structure : **seuls leurs sommets dedans**
   (objet à cheval étiré) ; fin de rampe : même règle. 🩸 Objets de calque jamais touchés tant que le calque n'est pas en
-  « 🔄 Modifier ».
+  « 🔄 Modifier » ; s'il en reste au moment d'Appliquer, `ktaConfirm` (`#kta-recsect-confirm`) « N objets de calque
+  resteront en place » : Annuler = rien d'écrit, l'aperçu reste.
 - **Aperçu** : copies transformées dans un calque SVG à part (`.kta-recsect-apercu` en tireté, lignes sans
   remplissage `.kta-recsect-ligne`, flèche repère → vraie position `.kta-recsect-fleche` / `.kta-recsect-cible`, contour
   `.kta-recsect-lasso`, repères numérotés), fenêtre masquée, barre `#kta-recsect-barre` (`.kta-recal-barre`) Retour /

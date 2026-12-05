@@ -13,11 +13,12 @@
 // Calcul : KtaRecalageScan.rigideMC (moindres carrés dès 3 repères, écart de chaque repère en mètres au sol).
 // ⚠️ contrat : un sommet DANS le lasso bouge, un sommet dehors reste (un objet à cheval s'étire) ; un point bouge avec
 //   son point précis et ses raccords s'il est dedans ; la fin d'une rampe suit la même règle que les sommets.
-//   Niveaux VISIBLES seulement (ktaNiveauVisible), filtres de type ignorés ; itinéraire, aperçus et objets
-//   transitoires exclus. Une écriture : captureState() de tout → mutation en place → KtaUid.touch → rendus →
+//   TOUS les niveaux (le secteur est faux sur l'image pour chacun ; la fenêtre compte ceux des niveaux masqués),
+//   filtres de type ignorés ; itinéraire, aperçus et objets transitoires exclus. Une écriture : captureState() de tout → mutation en place → KtaUid.touch → rendus →
 //   record (UN ⏪) → SessionPersist.save ; liaisons des points recalées (InterPlanLinks.onPointMoved).
 // 🩸 Objets d'un calque : jamais touchés tant que le calque n'est pas en « 🔄 Modifier » ; la fenêtre les compte et
-//   propose le passage (FilterPanel.rapatrierCalque), puis relit le secteur. L'image de fond ne bouge pas.
+//   propose le passage (FilterPanel.rapatrierCalque), puis relit le secteur ; s'il en reste à Appliquer, ktaConfirm
+//   avec leur nombre (Annuler = rien d'écrit). L'image de fond ne bouge pas.
 // 🔒 Lecture seule : ni ouverture ni Appliquer (ktaEditionRefusee).
 // Expose window.KtaRecalerSecteur = { ouvrir, fermer, etat, disponible, lireGps, choisir, deplacer, estimer }.
 // Garde-fous : scripts/check-recaler-secteur.js, scripts/smoke/checkup-recaler-secteur.js · Doc : ui.md § 91.9
@@ -242,11 +243,12 @@
     if (racine.KtaUid && typeof racine.KtaUid.estTransitoire === "function" && racine.KtaUid.estTransitoire(obj)) {
       return false;
     }
-    return typeof racine.ktaNiveauVisible !== "function" || racine.ktaNiveauVisible(obj);
+    return true;
   }
+  function _visible(obj) { return typeof racine.ktaNiveauVisible !== "function" || racine.ktaNiveauVisible(obj); }
   function _choisir() { return _m && _m.poly ? choisir(_listes(), _m.poly, { garder: _garder }) : null; }
 
-  // Objets de calque (pas en « Modifier ») dont un sommet est dans le lasso → { n, ids }.
+  // Objets de calque (pas en « Modifier ») dont un sommet est dans le lasso, tous niveaux → { n, ids }.
   function _calquesDedans(poly) {
     const res = { n: 0, ids: [] };
     if (!poly) return res;
@@ -254,7 +256,6 @@
     const rapatrie = function (id) {
       try { return !!(CS && typeof CS.estRapatrie === "function" && CS.estRapatrie(id)); } catch (e) { return false; }
     };
-    const vis = function (o) { return typeof racine.ktaNiveauVisible !== "function" || racine.ktaNiveauVisible(o); };
     const noter = function (id) {
       res.n++;
       if (id !== undefined && id !== null && res.ids.indexOf(id) < 0) res.ids.push(id);
@@ -262,13 +263,12 @@
     const H = racine.APP_CONFIG.imageHeight;
     (Array.isArray(racine._ktaDataMarkers) ? racine._ktaDataMarkers : []).forEach(function (m) {
       if (!m || typeof m.getLatLng !== "function" || rapatrie(m._ktaLayerId)) return;
-      if (!vis({ level: m._ktaLevel })) return;
       const ll = m.getLatLng();
       if (_dedans({ x: ll.lng, y: H - ll.lat }, poly)) noter(m._ktaLayerId);
     });
     [racine._ktaDataPolylines, racine._ktaDataPolygons, racine._ktaDataStructurePolygons].forEach(function (liste) {
       (Array.isArray(liste) ? liste : []).forEach(function (e) {
-        if (!e || !Array.isArray(e.points) || e.type === "itinerary" || rapatrie(e.layerId) || !vis(e)) return;
+        if (!e || !Array.isArray(e.points) || e.type === "itinerary" || rapatrie(e.layerId)) return;
         if (e.points.some(function (p) { return _valide(p) && _dedans(p, poly); })) noter(e.layerId);
       });
     });
@@ -432,6 +432,8 @@
       z.textContent = _t("recalsect.compte", { points: c.editorPoints, traces: c.roads, zones: c.zones,
         structures: c.structures }) +
         (_m.choix && _m.choix.aCheval ? " " + _t("recalsect.aCheval", { n: _m.choix.aCheval }) : "");
+      const nMasques = _m.choix ? _m.choix.objets.filter(function (o) { return !_visible(o.obj); }).length : 0;
+      if (nMasques) z.textContent += " " + _t("recalsect.masques", { n: nMasques });
     }
     const zc = _zone("calques");
     zc.hidden = !(_m.calques && _m.calques.n);
@@ -656,7 +658,18 @@
   }
 
   // ── Appliquer : une écriture, un ⏪ ──
+  // Objets de calque restés hors modification dans le secteur : confirmation avec leur nombre d'abord.
+  // → Promise<bool> (false : refus, Annuler, rien à déplacer).
   function appliquer() {
+    if (!_m) return Promise.resolve(false);
+    if (typeof racine.ktaEditionRefusee === "function" && racine.ktaEditionRefusee()) return Promise.resolve(false);
+    const restants = _calquesDedans(_m.poly).n;
+    if (!restants) return Promise.resolve(_ecrire());
+    return racine.ktaConfirm(_esc(_t("recalsect.confirmCalques", { n: restants })), {
+      titre: _esc(_t("recalsect.confirmTitre")), okLabel: _esc(_t("recalsect.confirmOk")), id: "kta-recsect-confirm"
+    }).then(function (oui) { return oui && _m ? _ecrire() : false; });
+  }
+  function _ecrire() {
     if (!_m) return false;
     if (typeof racine.ktaEditionRefusee === "function" && racine.ktaEditionRefusee()) return false;   // 🔒
     const c = _calcul();
@@ -697,6 +710,7 @@
   function _echap(e) {
     if (!_m || e.key !== "Escape" || e.repeat) return;
     if (_m.etape === "repere") return;   // le sélecteur de position gère son Échap
+    if (racine.document.getElementById("kta-recsect-confirm")) return;   // la confirmation gère son Échap
     if (_m.etape === "lasso") { e.stopPropagation(); _finLasso(false); return; }
     if (_m.etape === "apercu") { e.stopPropagation(); _revenir(); return; }
     const fen = racine.document.querySelectorAll(".kta-readme-modal-overlay, .kta-modal-overlay, [aria-modal='true']");

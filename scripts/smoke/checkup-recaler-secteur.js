@@ -8,10 +8,12 @@
 // « réseaux » fictifs : à gauche, juste ; à droite, décalé d'une transformation rigide connue T (rotation 5°,
 // translation) ; une jonction à cheval les relie. Puis :
 //   1. plan non géoréférencé : carte de l'📊 Éditeur de données grisée, ouverture refusée avec un message ;
-//   2. plan calé : carte → fenêtre ; contour du secteur de droite tracé par de vrais clics (outil Surface) ;
+//   2. plan calé : carte → fenêtre ; contour du secteur de droite tracé par de vrais clics (outil Surface) ; un pilier
+//      sur un niveau masqué et un tracé de calque FICTIF (pas en modification) sont dans le secteur : comptés ;
 //   3. deux repères pointés par de vrais clics, vraie position saisie en GPS (décimal, puis DMS) ; un troisième,
 //      bruité : écart en mètres affiché pour chacun, puis retiré ;
-//   4. Aperçu (calque en tireté, barre) puis Appliquer : objets de droite à T(position), gauche intacte, jonction
+//   4. Aperçu (calque en tireté, barre) puis Appliquer : confirmation « N objets de calque resteront en place »
+//      (Annuler = rien d'écrit), puis confirmé : objets de droite (niveau masqué compris) à T(position), gauche intacte, jonction
 //      étirée (sommet dedans déplacé, dehors gardé), uid gardés, updatedAt montés, UNE étape ⏪ ;
 //   5. ⏪ remet tout ; lecture seule : ouverture refusée.
 // Usage : NODE_PATH=<node_modules de scripts/smoke> SMOKE_PORT=8796 node scripts/smoke/checkup-recaler-secteur.js
@@ -75,7 +77,10 @@ async function poser(page) {
       avecNiv({ uid: "rd_ckrs_droite", updatedAt: 1, type: "principal", points: [P(500, 150), P(650, 60), P(650, 260)] })
     ]));
     window.setStructures((window.getStructures() || []).concat([
-      avecNiv({ uid: "st_ckrs_droite", updatedAt: 1, type: "pilier-1", points: [P(540, 200), P(600, 200), P(600, 250), P(540, 250)] })
+      avecNiv({ uid: "st_ckrs_droite", updatedAt: 1, type: "pilier-1", points: [P(540, 200), P(600, 200), P(600, 250), P(540, 250)] }),
+      // Niveau masqué : le secteur est faux sur l'image pour tous ses niveaux, cet objet doit bouger aussi.
+      { uid: "st_ckrs_masque", updatedAt: 1, type: "pilier-1", level: (niv === null ? 0 : niv) + 1,
+        points: [P(430, 40), P(470, 40), P(470, 80), P(430, 80)] }
     ]));
     window.setEditorPoints((window.getEditorPoints() || []).concat([
       avecNiv({ id: "Repère fictif ckrs", nom: "Repère fictif ckrs", uid: "pt_ckrs_droite", updatedAt: 1, x: O.x + 620,
@@ -224,11 +229,33 @@ async function suite(nav) {
   verifier(floater && floater.iti && !floater.fini && floater.popups === 0,
     "contour : bandeau de tracé, 4 sommets posés par de vrais clics, aucune fiche ouverte", floater);
   await capture(page, "2-contour");
+  // Plan multi-niveau : le niveau de st_ckrs_masque est caché. Calque FICTIF (le relevé synthétique n'en a pas) : un
+  // tracé de calque, pas en modification, dans le secteur (registre des tracés de calque que lit l'outil).
+  const masque = await page.evaluate(function (o) {
+    const C = window.APP_CONFIG;
+    C.multiLevel = true;
+    C.visibleLevels = [Number.isInteger(C.activeLevel) ? C.activeLevel : 0];
+    window.__ckrsCalques = window._ktaDataPolylines;
+    window._ktaDataPolylines = (Array.isArray(window._ktaDataPolylines) ? window._ktaDataPolylines : []).concat([
+      { layerId: "ck_calque_fictif", type: "principal", points: [{ x: o.x + 450, y: o.y + 280 }, { x: o.x + 480, y: o.y + 280 }] }
+    ]);
+    const s = window.getStructures().find(function (x) { return x.uid === "st_ckrs_masque"; });
+    return !window.ktaNiveauVisible(s);
+  }, O);
+  verifier(masque, "préparation : un pilier fictif sur un niveau masqué, dans le secteur");
   await page.click('#kta-recsect-floater [data-recsect-lasso="terminer"]');
   await page.waitForTimeout(400);
   let e = await etat(page);
-  verifier(e && e.lasso === 4 && e.objets === 4 && e.aCheval === 1 && e.etape === "panneau",
-    "secteur : 4 objets (tracé, structure, point, jonction à cheval), fenêtre revenue", e);
+  const compte = await page.evaluate(function () {
+    const m = document.getElementById("kta-recsect-modal");
+    return { txt: m.querySelector('[data-recsect-zone="compte"]').textContent,
+      calques: !m.querySelector('[data-recsect-zone="calques"]').hidden,
+      attendu: window.I18n.t("recalsect.masques", { n: 1 }) };
+  });
+  verifier(e && e.lasso === 4 && e.objets === 5 && e.aCheval === 1 && e.calques === 1 && e.etape === "panneau",
+    "secteur : 5 objets (tracé, 2 structures, point, jonction à cheval) et 1 objet de calque, fenêtre revenue", e);
+  verifier(compte.txt.indexOf(compte.attendu) >= 0 && compte.calques,
+    "fenêtre : « dont 1 sur des niveaux masqués » et proposition de passer le calque en modification", compte);
 
   // ── 3. Repères ──
   const r1 = await ajouterRepere(page, O.x + 650, O.y + 60, 0, false);
@@ -264,15 +291,31 @@ async function suite(nav) {
   verifier(ap.traits >= 4 && ap.barre && ap.cache && inchange, "aperçu : calque en tireté, barre, données pas encore touchées", ap);
   await capture(page, "4-apercu");
   await page.click('#kta-recsect-barre [data-recsect-barre="appliquer"]');
+  await page.waitForTimeout(400);
+  const conf = await page.evaluate(function () {
+    const o = document.getElementById("kta-recsect-confirm");
+    return o ? o.textContent.replace(/\s+/g, " ") : null;
+  });
+  const attenduConf = await page.evaluate(function () { return window.I18n.t("recalsect.confirmCalques", { n: 1 }).slice(0, 25); });
+  verifier(conf && conf.indexOf(attenduConf) >= 0, "Appliquer avec un objet de calque hors modification : confirmation chiffrée", conf);
+  if (conf) await page.click("#kta-recsect-confirm #kta-confirm-non");
+  await page.waitForTimeout(400);
+  verifier(JSON.stringify(await instantane(page)) === JSON.stringify(avant) && (await historique(page)) === h0 &&
+    !!(await etat(page)) && !!(await page.evaluate(function () { return document.getElementById("kta-recsect-barre"); })),
+    "Annuler la confirmation : rien d'appliqué, l'aperçu reste");
+  await page.click('#kta-recsect-barre [data-recsect-barre="appliquer"]');
+  await page.waitForTimeout(400);
+  if (await page.locator("#kta-recsect-confirm #kta-confirm-oui").count()) await page.click("#kta-recsect-confirm #kta-confirm-oui");
+  else pb("2e Appliquer : pas de confirmation");
   await page.waitForTimeout(700);
   const apres = await instantane(page);
   const co = Math.cos(T.th), si = Math.sin(T.th);
   const tr = function (p) { return [co * p[0] - si * p[1] + T.tx, si * p[0] + co * p[1] + T.ty]; };
   const pres = function (p, q) { return Math.abs(p[0] - q[0]) <= 0.05 && Math.abs(p[1] - q[1]) <= 0.05; };
-  const deplace = ["rd_ckrs_droite", "st_ckrs_droite", "pt_ckrs_droite"].every(function (u) {
+  const deplace = ["rd_ckrs_droite", "st_ckrs_droite", "pt_ckrs_droite", "st_ckrs_masque"].every(function (u) {
     return apres[u] && apres[u].pts.every(function (p, i) { return pres(p, tr(avant[u].pts[i])); });
   });
-  verifier(deplace, "Appliquer : tracé, structure et point du secteur à leur vraie position (±0,05 px)",
+  verifier(deplace, "Confirmer : tracé, structures (niveau masqué compris) et point du secteur à leur vraie position (±0,05 px)",
     { avant: avant.pt_ckrs_droite, apres: apres.pt_ckrs_droite });
   verifier(JSON.stringify(apres.rd_ckrs_gauche) === JSON.stringify(avant.rd_ckrs_gauche), "réseau de gauche intact");
   const j = apres.rd_ckrs_jonction, ja = avant.rd_ckrs_jonction;
@@ -290,7 +333,8 @@ async function suite(nav) {
   await page.waitForTimeout(600);
   const retour = await instantane(page);
   const memes = Object.keys(avant).every(function (u) { return JSON.stringify(retour[u].pts) === JSON.stringify(avant[u].pts); });
-  verifier(memes, "⏪ remet tout (points, tracés, structure, jonction) à l'identique");
+  verifier(memes, "⏪ remet tout (points, tracés, structures dont celle du niveau masqué, jonction) à l'identique");
+  await page.evaluate(function () { window._ktaDataPolylines = window.__ckrsCalques; delete window.__ckrsCalques; });
   await page.evaluate(function () { window.__rsRO = window.ktaEditionRefusee; window.ktaEditionRefusee = function () { return true; }; });
   const ro = await page.evaluate(function () { return window.KtaRecalerSecteur.ouvrir(); });
   verifier(ro === false && !(await etat(page)), "🔒 lecture seule : ouverture refusée");
