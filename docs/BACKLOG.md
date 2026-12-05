@@ -133,6 +133,12 @@
 
 ## Entrant
 
+- **Repères GPS : stockage** — liste persistante de repères (puits relevés) par plan, sans rien changer
+  aux anciens plans ni à leur calage : créée dans la session, exportable en JSON depuis sa fenêtre, embarquée dans le ZIP
+  par le Générateur. Seul usage : à l ouverture d un POI repéré, avertir si le calage s en écarte trop (vérité = déduite).
+  `qui: Claude · action: lot après le guidage, QCM fait le 05/12/2026 (fusion par uid, relevé GPS stable)
+  · fini: format gardé par un check, fenêtre Repères GPS, bouton de la fiche POI, export JSON, Générateur lit et écrit
+  · depuis: 05/12/2026 · taille: M · id: reperes-gps-stockage`
 - **Itinéraire : compter la dalle des niveaux entremêlés** — la 3D fait marcher courbé ou à plat ventre sous la dalle
   d'un niveau entremêlé (rendu mixte, hors des tubes du dessous) ; l'itinéraire et son annonce « courbé / à plat
   ventre » ne la voient pas. La brancher rend le coût dépendant du rendu 3D choisi (tracking.md § Dalle).
