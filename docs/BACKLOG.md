@@ -97,21 +97,12 @@
   `qui: Claude · action: topo quand un plan réel le demande · fini: POI de passage raccordé sans tracé, checkup vert
   · depuis: 04/12/2026 · taille: M · id: poi-passage-sans-trace`
 
-- **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
-  compte comme absent pour les outils de réputation.
-  `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
-  · depuis: 23/10/2026 · taille: XS · id: security-txt`
-
 - **Téléchargement de fichier commun, repli partage iPhone** — la fonction commune existe (`utils.js >
   ktaEnregistrerFichier` : Blob, download, partage iOS) mais 2 modules seulement y passent ; 24 recopient encore le
   lien Blob + `download` (secoursMode, sessionExporter, refonteInterface…). ✅ vérifié 05/12/2026 (grep).
   `qui: Claude · action: faire passer les exports restants par ktaEnregistrerFichier
   · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
   · id: telechargement-commun-ios`
-
-- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
-  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
-  · après: tracker-precision-pas`
 
 - **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
   session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
@@ -130,6 +121,15 @@
   portrait ; 15 min de test sur l'iPhone avant tout lot. Mis de côté par KARMA le 04/12/2026.
   `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
   appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
+
+- **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
+  compte comme absent pour les outils de réputation.
+  `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
+  · depuis: 23/10/2026 · taille: XS · id: security-txt`
+
+- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
+  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
+  · après: tracker-precision-pas`
 
 ## Entrant
 
