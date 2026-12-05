@@ -15303,11 +15303,12 @@ async function sectionPuitsCiel(nav) {
       }
     }
     // Disque de ciel regardé en biais (vue3d.js > _jour), pixels d'une capture : debout dans l'emprise du puits, à
-    // 0,35 m de son axe, regard levé au maximum (glisser de 250 px). Disque = pixels clairs et froids (bleu ≥ rouge ;
-    // la pierre éclairée est jaune). Bord net = plus grand saut de luminance entre deux pixels voisins, cherché du
-    // centre du disque vers la gauche, la droite, le haut et le bas : le dégradé du disque donne le même saut des
-    // quatre côtés (à quelques unités près, quelle que soit sa taille à l'écran), un disque tranché (montant de
-    // l'échelle, plan lointain) saute de plus de 100 d'un seul côté. Depuis le fond (puits sous la roche) et depuis le
+    // 0,35 m de son axe, regard levé au maximum (glisser de 250 px). Disque = plus grande tache de pixels clairs et
+    // froids (bleu ≥ rouge ; la pierre éclairée est jaune). Bord net = plus grand saut de luminance entre deux pixels
+    // voisins, cherché du centre du disque vers la gauche, la droite, le haut et le bas : le dégradé du disque donne
+    // le même saut des quatre côtés (à quelques unités près, quelle que soit sa taille à l'écran ; petit disque à
+    // portée courte : bord raide, ~70, mais des quatre côtés), un disque tranché (montant de l'échelle, plan lointain)
+    // saute de plus de 100 d'un seul côté. Depuis le fond (puits sous la roche) et depuis le
     // +1 que le puits traverse (échelons jusqu'au sommet) ; puis portée de 15 m sous un conduit de 26 m : le jour
     // reste visible au-delà du plan lointain.
     const biais = async function (x, niveau, ecart, portee) {
@@ -15335,12 +15336,31 @@ async function sectionPuitsCiel(nav) {
             g.drawImage(img, 0, 0);
             const d = g.getImageData(0, 0, W, H).data;
             const L = function (x, y) { const i = (y * W + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3; };
-            let sx = 0, sy = 0, n = 0;
+            // 🩸 Disque = la plus grande tache d'un seul tenant, pas tous les pixels clairs et froids : les icônes
+            // blanches de la rangée du haut (☆ à 72 % de la largeur) tombent dans la fenêtre ; sur un petit disque
+            // (portée courte) elles tiraient le centre jusqu'à son bord, et la mesure lisait ce bord d'un seul côté.
+            const x0 = Math.round(W * 0.25), x1 = Math.round(W * 0.73), masque = new Uint8Array(W * H);
             for (let y = 0; y < H; y++) {
-              for (let x = Math.round(W * 0.25); x < Math.round(W * 0.73); x++) {
+              for (let x = x0; x < x1; x++) {
                 const i = (y * W + x) * 4;
-                if (d[i + 2] > 200 && d[i + 2] >= d[i] - 4) { sx += x; sy += y; n++; }
+                if (d[i + 2] > 200 && d[i + 2] >= d[i] - 4) masque[y * W + x] = 1;
               }
+            }
+            let sx = 0, sy = 0, n = 0, taches = 0;
+            const pile = [];
+            for (let j = 0; j < masque.length; j++) {
+              if (masque[j] !== 1) continue;
+              let tx = 0, ty = 0, tn = 0;
+              masque[j] = 2; pile.push(j);
+              while (pile.length) {
+                const q = pile.pop(), qx = q % W, qy = (q - qx) / W;
+                tx += qx; ty += qy; tn++;
+                [qx > 0 ? q - 1 : -1, qx < W - 1 ? q + 1 : -1, q - W, q + W].forEach(function (v) {
+                  if (v >= 0 && v < masque.length && masque[v] === 1) { masque[v] = 2; pile.push(v); }
+                });
+              }
+              taches++;
+              if (tn > n) { sx = tx; sy = ty; n = tn; }
             }
             if (!n) { ok({ n: 0 }); return; }
             const cx = Math.round(sx / n), cy = Math.round(sy / n), sauts = { g: 0, d: 0, h: 0, b: 0 };
@@ -15351,7 +15371,7 @@ async function sectionPuitsCiel(nav) {
               if (cy + k < H) sauts.b = Math.max(sauts.b, Math.abs(L(cx, cy + k) - L(cx, cy + k - 1)));
             }
             Object.keys(sauts).forEach(function (k) { sauts[k] = Math.round(sauts[k]); });
-            ok({ n: n, centre: [cx, cy], sauts: sauts });
+            ok({ n: n, taches: taches, centre: [cx, cy], sauts: sauts });
           };
           img.src = "data:image/png;base64," + b;
         });
