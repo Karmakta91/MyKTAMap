@@ -2953,6 +2953,55 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
       !("hidden" in c.K.legendeSession("ext_1")));
   }
 
+  // ── 12. REPÈRES RELEVÉS DE LA SESSION (reperesSession, appliquerReperes ; vrai reperesReleves.js) ──────
+  {
+    const c = nouveauContexte(null);
+    t("repères sans KtaReperes : null partout", c.K.reperesSession() === null && c.K.appliquerReperes({}) === null);
+    vm.runInContext(lire("js/reperesReleves.js"), vm.createContext(c.w), { filename: "reperesReleves.js" });
+    const R = c.w.KtaReperes;
+    const rep = (uid, upd, lat) => ({ uid: uid, updatedAt: upd, x: 10, y: 20, lat: lat, lng: -20.01, precision: 4,
+      date: "2026-12-01T10:00:00.000Z", source: "gps" });
+    c.w._currentLoadedPlanId = "ext_1";
+    R.surPlan("ext_1");
+    c.w._emis.length = 0;
+    const a = R.ajouter({ poi: "pt_fictif", x: 10, y: 20, lat: 0.01, lng: -20.01, precision: 4, source: "gps" });
+    t("sans extension : un relevé ne fait qu'émettre mktm:reperes-change (personne ne l'écoute)",
+      !!a && c.w._emis.includes("mktm:reperes-change") && c.appelsFetch.length === 0);
+    t("🔒 plan pas prêt : repères null (la liste d'un autre plan peut être en mémoire)",
+      c.K.reperesSession() === null && c.K.appliquerReperes({ reperes: [rep("rp_x", 5, 0.02)] }) === null &&
+      R.liste().length === 1);
+    c.K.planCharge("ext_1");
+    t("🔒 plan attendu différent du plan prêt : null", c.K.reperesSession("ext_2") === null &&
+      c.K.appliquerReperes({ reperes: [rep("rp_x", 5, 0.02)] }, "ext_2") === null);
+    const s = c.K.reperesSession("ext_1");
+    t("reperesSession : la liste de session (repères et traces)", s.reperes.length === 1 && s.reperes[0].uid === a.uid &&
+      Array.isArray(s.tombstones));
+    s.reperes[0].lat = 45;
+    t("reperesSession rend une copie (rien de partagé)", R.liste()[0].lat === 0.01);
+    c.w._emis.length = 0;
+    const r = c.K.appliquerReperes({ reperes: [rep(a.uid, a.updatedAt - 1, 0.5), rep("rp_recu", 7, 0.03)],
+      tombstones: [] }, "ext_1");
+    t("appliquerReperes : nouveau repère ajouté, version plus ancienne ignorée (le plus récent gagne)",
+      r && r.appliques === 1 && R.liste().length === 2 && R.liste().find((x) => x.uid === a.uid).lat === 0.01);
+    t("appliquerReperes : dates gardées (jamais réhorodaté)", R.liste().find((x) => x.uid === "rp_recu").updatedAt === 7);
+    t("appliquerReperes : changement signalé (fiches et fenêtre redessinées)",
+      c.w._emis.includes("mktm:reperes-change"));
+    c.K.appliquerReperes({ tombstones: [{ uid: "rp_recu", deletedAt: 7 }] }, "ext_1");
+    t("appliquerReperes : trace postérieure ou égale → repère retiré, trace gardée en session",
+      !R.liste().some((x) => x.uid === "rp_recu") && c.K.reperesSession("ext_1").tombstones.some((x) => x.uid === "rp_recu"));
+    c.K.appliquerReperes({ reperes: [rep("rp_recu", 6, 0.03)] }, "ext_1");
+    t("appliquerReperes : une version plus ancienne que la trace ne ressuscite pas", !R.liste().some((x) => x.uid === "rp_recu"));
+    c.w._emis.length = 0;
+    const r2 = c.K.appliquerReperes({ reperes: [rep("rp_recu", 6, 0.03)] }, "ext_1");
+    t("appliquerReperes : lot sans effet → 0, rien émis ni sauvé", r2.appliques === 0 && c.w._emis.length === 0);
+    t("prises de lecture seule : appliquer n'est pas écrire (un Lecteur reçoit)",
+      !/ktaEditionRefusee/.test(lire("js/ktaExtensions.js").split("function _reperesPrets")[1].split("// ── Actions")[0]));
+    const RR = lire("js/reperesReleves.js");
+    t("évènement : émis par chaque écriture (ajouter, supprimer, vider, importer) et par un lot appliqué",
+      (RR.match(/_signaler\(true\)/g) || []).length === 4 && /_signaler\(false\)/.test(RR) &&
+      /"mktm:reperes-change", \{ detail: \{ planId: _planId, local: !!local \} \}/.test(RR));
+  }
+
   // ── Structures additionnées : événement sortant (vrai additionnerStructures.js, faux navigateur) ──────
   {
     const store = { structures: [] }, emis = [];
