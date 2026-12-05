@@ -805,6 +805,10 @@ function _effacerItineraireActif() {
   }
 }
 
+// Itinéraire retiré par la vue 3D (« Je suis ici ? » Non, aucun itinéraire avant elle : vue3dApi.js >
+// _remettreItineraire) : le même effacement qu'« Effacer ».
+window.itineraireEffacer = _effacerItineraireActif;
+
 // Mini panneau flottant pendant le mode clic (la modale bloquerait la carte) ; « Terminer » la réaffiche.
 let _itineraryFloater = null;
 function _afficherPanneauItineraireFlottant(mainModal) {
@@ -1062,7 +1066,8 @@ window._onTrackerRecale = function(x, y, source, opts) {
 // « Recalculer d'ici » du bandeau de guidage : geste explicite, pas de confirmation.
 // itineraireActiverRoad : active un itinéraire DÉJÀ calculé (parcours d'une équipe du Mode Secours) comme
 // celui de l'app — guidage, feuille de route, écran XL et replanification le prennent tel quel.
-// `opts.confirmer` : demande avant de remplacer un itinéraire en cours.
+// `opts.confirmer` : demande avant de remplacer un itinéraire en cours ; `opts.silencieux` : pas de toast de raccord
+// (itinéraire déjà montré une fois, remis par la vue 3D : vue3dApi.js > _remettreItineraire).
 window.itineraireActiverRoad = function(newRoad, opts) {
   opts = opts || {};
   if (!newRoad || newRoad.type !== "itinerary" || !Array.isArray(newRoad.points) || newRoad.points.length < 2) return;
@@ -1073,8 +1078,11 @@ window.itineraireActiverRoad = function(newRoad, opts) {
     _itineraryWaypoints = (newRoad.waypoints || []).map(function(w) { return Object.assign({}, w); });
     _redessinerWaypoints();
     _majLabelDistanceItineraire();
-    const alerteRaccord = _texteAlerteRaccord(newRoad);
+    const alerteRaccord = opts.silencieux ? "" : _texteAlerteRaccord(newRoad);
     if (alerteRaccord) _toastIti("⚠️ " + alerteRaccord, "warn");
+    if (window.ItiGuidage && typeof window.ItiGuidage.rafraichir === "function") {
+      try { window.ItiGuidage.rafraichir(); } catch (e) {}
+    }
     if (typeof opts.onDone === "function") opts.onDone();
   };
   const existing = (window.getRoads ? window.getRoads() : []).find(function(r) { return r.type === "itinerary"; });

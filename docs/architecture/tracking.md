@@ -1396,8 +1396,12 @@ niveau qui touchent ce niveau (`_niveauxSegments`).
 (apparition / disparition). Les consignes ne sont recalculées que si la road change.
 
 **Affichage** (`_maj`) : road + guide + (**suivi actif OU position confirmée** — `getTrackingPositionEtat().confirmee`,
-sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »). La croix pose « jamais » (`setPref`) :
-plus d'état « masqué pour cet itinéraire », la tuile 🪧 est le seul interrupteur.
+sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »). La croix pose « jamais » (`setPref`), sur
+la carte comme dans la vue 3D (même bandeau, `vue3d.md` § Guidage) : plus d'état « masqué pour cet itinéraire », la
+tuile 🪧 du menu Tracker est le seul interrupteur. ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
+recrée jamais : retiré du document hors hébergement, il est remis au `<body>`). Hébergé par la vue 3D
+(`heberger(hote)`), `_peindre` tient l'état sans peindre et `montrer(v)` peint ce que l'hôte donne (`_dessiner`) ;
+`heberger(null)` le rend à la carte, qui reprend la main aussitôt.
 
 **Encart « reste »** (`_resume`, rendu par `_rendreEncart` dans `.kta-guid-resume` sous la consigne) : 🏁 nom de
 l'arrivée (`raccords` « arrivee », sinon le dernier waypoint ; un « Point (x, y) » ou rien → « Arrivée »), son niveau
@@ -1447,9 +1451,9 @@ demi-tours en 350 m sous 4 m de bruit).
 - **Urgence** : `road.urgence = true` (posé par la sortie d'urgence via `itineraireYAller(…, { urgence })`,
   gardé par la replanification) → pas de croix, affiché même réglé sur « Jamais », « Recalculer » =
   `SortieUrgence.relancerDepuis(pos)`. L'écran XL lit `ItiGuidage.etat()` dans son `_tick`.
-- **Vue 3D** (`vue3d.js`, § Vue 3D › Guidage) : en suivi, elle lit `ItiGuidage.etat()` comme l'écran XL (`s` /
-  `sCible` : abscisses de la position et de la prochaine consigne, pour ses chevrons) quand le bandeau 2D parle,
-  sinon l'aperçu depuis le tracker ; en libre, `ItiGuidage.apercu(pos, { cap, sPrec, niveau })` : mêmes textes
+- **Vue 3D** (`vue3d.js`, `vue3d.md` § Guidage) : elle **héberge** le bandeau (`heberger`, `montrer`), sans en fabriquer
+  un. En suivi, elle lit `ItiGuidage.etat()` comme l'écran XL (`s` / `sCible` : abscisses de la position et de la
+  prochaine consigne, pour ses chevrons) quand le guidage parle, sinon l'aperçu depuis le tracker ; en libre, `ItiGuidage.apercu(pos, { cap, sPrec, niveau })` : mêmes textes
   (`_textes`, partagé avec le bandeau), calculés depuis
   une position quelconque **sans toucher l'état** du guidage (ni progression, ni écart, ni demi-tour ; loin du trajet,
   « rejoindre »). `niveau` : la position n'est projetée que sur les points du trajet à ce niveau (chaque point porte le
@@ -1458,9 +1462,10 @@ demi-tours en 350 m sous 4 m de bruit).
   suivante parle. `capTrajet` : cap du trajet devant soi (cap d'arrivée d'un passage en 3D). Elle se redessine à `kta:itineraireChange` (`road.js`), émis à chaque itinéraire tracé, remplacé
   ou effacé. ⚠️ contrat (décision produit, QCM du 04/11/2026) : **en suivi**, l'écart suit la règle D / E / F de la
   2D (jamais de recalcul automatique) ; `etat().actions` porte les boutons du bandeau, que la 3D affiche et joue par
-  `ItiGuidage.agir(id[, { apres }])` (`apres(p)` : position choisie au picker de « Je suis ici », la vue s'y rouvre).
+  `ItiGuidage.agir(id[, { apres }])` (`apres(p)` : position choisie au picker de « Je suis ici », la vue s'y rouvre),
+  appelé par `hote.agir`.
   **En libre**, la place 3D n'est pas le tracker : un écart tenu recalcule l'itinéraire depuis elle
-  (`vue3dOutils.js > _recalerLibre`, § Vue 3D › Guidage), par la prise `itineraireReplanifierDepuis(x, y, niveau,
+  (`vue3dOutils.js > _recalerLibre`, `vue3d.md` § Guidage), par la prise `itineraireReplanifierDepuis(x, y, niveau,
   { discret, valide })` : même replanification que « Recalculer d'ici » (destination, étapes non validées dans l'ordre,
   urgence, évacuation, suite inter-plans gardées), sans indicateur ni toast, résultat `{ ok, raison }` ; jamais de
   clôture ni de parcours d'équipe ; résultat jeté si l'itinéraire actif a changé pendant le calcul ou si `valide()`

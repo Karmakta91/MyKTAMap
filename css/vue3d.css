@@ -246,43 +246,15 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
   border-radius: 50%; background: var(--kta-surface); border: 2px solid var(--kta-accent); box-sizing: border-box;
 }
 .kta-v3d-stick-actif .kta-v3d-stick-bouton { background: var(--kta-accent); }
-/* Bandeau de guidage sous la rangée du haut (vue3dOutils.js > _majBandeau ; `top` posé par _majSousHaut) : compact, une
-   icône, la consigne, « puis… » en dessous ; boîte des boutons de la vue. Les toasts passent dessous.
-   Largeur bornée et centrée comme le bandeau 2D (.kta-guid-bandeau) : en paysage ou au PC, une consigne de deux
-   lignes n'a rien à faire sur toute la largeur de l'écran. En paysage bas avec la mini-carte montrée, il lui laisse
-   sa droite (plus bas, .kta-v3d-mc-cote). */
-.kta-v3d-bandeau {
-  position: absolute; top: 80px; left: 10px; right: 10px; max-width: 520px; margin: 0 auto;
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: var(--kta-v3d-rayon); border: 1px solid var(--kta-bordure);
-  background: var(--kta-surface); color: var(--kta-texte); box-shadow: var(--kta-v3d-ombre);
+/* Bandeau du guidage posé dans la vue (itiGuidage.js > heberger, vue3dOutils.js > _hebergerBandeau ; `top` posé par
+   _majSousHaut) : le bandeau de la carte (#kta-guid-bandeau, style.css), son habillage et sa croix compris ; seule sa
+   place change, sous la rangée du haut, dans la vue et non plus fixé à l'écran. Largeur bornée et centrée comme sur
+   la carte. Les toasts passent dessous. En paysage bas avec la mini-carte montrée, il lui laisse sa droite (plus bas,
+   .kta-v3d-mc-cote). Boutons d'écart à la cible de toucher de la vue. */
+.kta-vue3d .kta-guid-bandeau.kta-v3d-bandeau {
+  position: absolute; top: 80px; left: 10px; right: 10px; z-index: auto; box-shadow: var(--kta-v3d-ombre);
 }
-.kta-v3d-bandeau[hidden] { display: none; }
-.kta-v3d-bandeau.kta-v3d-guid-alerte, .kta-v3d-bandeau.kta-v3d-guid-urgence { border: 2px solid var(--kta-erreur); }
-/* Icône et consigne : un bouton sans habillage (toucher = feuille de route, vue3dOutils.js > _ouvrirFeuille) ; sa zone de
-   toucher couvre la marge du bandeau autour de lui, sans changer sa taille. */
-.kta-v3d-guid-corps {
-  position: relative; flex: 1 0 100%; min-width: 0; display: flex; align-items: center; gap: 10px;
-  margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
-  cursor: pointer; border-radius: var(--kta-v3d-rayon);
-}
-.kta-v3d-guid-corps::after { content: ""; position: absolute; inset: -8px -12px -3px; }
-.kta-v3d-guid-corps:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 4px; }
-.kta-v3d-guid-icone {
-  flex: 0 0 auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
-  font-size: 24px; line-height: 1;
-}
-.kta-v3d-guid-icone svg { width: 36px; height: 36px; }
-.kta-v3d-guid-textes { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.kta-v3d-guid-principal { font-size: 16px; font-weight: 600; line-height: 1.3; }
-.kta-v3d-guid-sous { font-size: 13px; line-height: 1.3; color: var(--kta-texte-2); }
-/* Encart « reste » et boutons d'écart en suivi (vue3dOutils.js > _majBandeau) : chacun sur une ligne à part sous la
-   consigne ; l'encart a le rendu du bandeau 2D (itiGuidage.js > rendreEncart, classes .kta-guid-resume-*). */
-.kta-v3d-bandeau { flex-wrap: wrap; row-gap: 6px; }
-.kta-v3d-guid-textes { flex-basis: calc(100% - 46px); }
-.kta-v3d-bandeau .kta-guid-resume { flex: 0 0 calc(100% + 24px); margin: 0 -12px -8px; }
-.kta-v3d-guid-actions { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
-.kta-v3d-guid-btn { flex: 1 1 auto; min-height: 44px; font-size: 13px; }
+.kta-v3d-bandeau .kta-guid-btn { min-height: var(--kta-v3d-cible); }
 
 /* Fiche d'un POI (vue3dInterface.js > _ouvrirFiche) : celle de la carte, dans un cadre sous le bandeau, défilable. */
 .kta-v3d-fiche {

@@ -24,13 +24,13 @@
     _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majPlanSol, _majRechercheHaut,
     _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils, _noterFin, _objetEnCours, _objetVu, _outilArme,
     _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin, _retenirEdition, _suivrePermisDessin, fermer,
-    suivre;
+    suivre, _hebergerBandeau;
   V.aLier.push(function () { ({ DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu,
     _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _appliquerTextures, _arreterSurvol, _demonter,
     _dessinActif, _dessinPermis, _lecteurs, _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol,
     _majBoutonAddons, _majPlanSol, _majRechercheHaut, _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils,
     _noterFin, _objetEnCours, _objetVu, _outilArme, _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin,
-    _retenirEdition, _suivrePermisDessin, fermer, suivre } = V); });
+    _retenirEdition, _suivrePermisDessin, fermer, suivre, _hebergerBandeau } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _derniereMontre = V._derniereMontre;
@@ -1446,14 +1446,10 @@
     indic.setAttribute("role", "status");
     ov.appendChild(indic);
     e.indicMode = indic;
-    // Bandeau sous la rangée du haut : guidage de l'itinéraire (_majBandeau) ; les toasts de l'app et la fiche d'un
-    // POI passent dessous (_majSousHaut).
-    const bandeau = document.createElement("div");
-    bandeau.className = "kta-v3d-bandeau";
-    bandeau.setAttribute("aria-live", "polite");
-    bandeau.hidden = true;
-    ov.appendChild(bandeau);
-    e.bandeau = bandeau;
+    // Bandeau sous la rangée du haut : celui du guidage de la carte, posé ici (vue3dOutils.js > _hebergerBandeau) ;
+    // les toasts de l'app et la fiche d'un POI passent dessous (_majSousHaut).
+    e.bandeau = _hebergerBandeau(ov);
+    e.bandeauVu = false;
     if (e.commandes === "pave") {
       const pad = document.createElement("div");
       pad.className = "kta-v3d-pad";

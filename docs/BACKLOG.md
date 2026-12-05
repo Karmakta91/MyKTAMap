@@ -47,12 +47,6 @@
 
 ## Ensuite
 
-- **Guidage : un seul bandeau 2D/3D, et la 3D en libre rendue à la fermeture** — un seul code de bandeau (croix
-  = « Jamais » partout). En libre, le guidage suit la place 3D ; à la fermeture, Oui = gardé, Non = itinéraire d'avant
-  la 3D remis (copie au 1er changement), sans question = gardé. Décisions KARMA 05/12/2026.
-  `qui: Claude · action: lot après le découpage · fini: un seul bandeau, croix en 3D, Non remet l itinéraire, checkups verts
-  · depuis: 05/12/2026 · taille: M · id: guidage-bandeau-unique · après: vue3d-decoupage-fichier`
-
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
   enregistreur. Reste à mesurer sur le terrain, puis ancien comptage et recalage au carrefour : `docs/ETUDE_PRECISION_TRACKER.md`.
