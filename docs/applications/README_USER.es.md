@@ -1376,12 +1376,12 @@ marcar varios niveles: sigue siendo una salida.
 
 En un plano de **un solo nivel**, este bloque se llama **⛏️ Altura de las galerías** (botón «Ajustar la altura de las galerías»): solo se ajusta la altura.
 
-Cada nivel tiene tres cifras, que se ajustan en **⚙️ Ajustes › 📐 Mapa › 📉 Niveles: profundidad y altura** (o abajo en la ventana de la pastilla **Niv X**):
+Cada columna se explica debajo de la tabla. Cada nivel tiene sus cifras, en metros, que se ajustan en **⚙️ Ajustes › 📐 Mapa › 📉 Niveles: profundidad y altura** (o abajo en la ventana de la pastilla **Niv X**):
 
 - **Suelo**: su profundidad bajo la superficie, en metros (negativo hacia abajo). Vacío = sin indicar; **Sin** = un nivel que no es una planta (un levantamiento antiguo colocado encima, por ejemplo).
 - **Altura**: la altura de sus galerías (si no, 2 m). La vista 3D y ⛏️ Volumen explotado la usan.
 - **Separación**: el espesor entre el techo del nivel y el suelo del nivel de arriba. **Negativa** cuando los dos niveles se entrelazan: −1,5 = el techo sube 1,5 m por encima del suelo del nivel de arriba. Cambiar la separación desplaza este nivel **y los de debajo**.
-- **Roca del suelo**: el espesor de roca bajo el suelo del nivel (si no, 2 m). Solo sirve donde los suelos no lo dan, es decir cuando el suelo de este nivel o del de abajo no está indicado: la vista 3D lo usa para colocar el nivel de abajo, y un suelo rebajado que desemboca atraviesa ese espesor. Cuando los dos suelos están indicados, el campo muestra la separación del nivel de abajo y no se escribe.
+- **Roca del suelo**: el espesor de roca bajo el suelo del nivel (si no, 2 m). Solo sirve donde los suelos no lo dan, es decir cuando el suelo de este nivel o del de abajo no está indicado: la vista 3D lo usa para colocar el nivel de abajo, y un suelo rebajado que desemboca atraviesa ese espesor. Cuando los dos suelos están indicados, el campo muestra la separación del nivel de abajo y no se escribe. Salvo cuando esa separación es **negativa** (niveles entrelazados): el campo vuelve a poder escribirse y ajusta el espesor de la **losa** bajo el suelo del nivel, donde pasa por encima del nivel de abajo en la vista 3D; vacío = 0,5 m.
 
 Si dos niveles seguidos tienen cifras que no encajan (el suelo del nivel de arriba más bajo que el de abajo, dos niveles que se solapan al menos la altura de uno de ellos, o una **separación negativa**: el suelo de un nivel pasa por debajo del techo del de abajo), aparece un aviso ⚠️ debajo de la tabla y la fila queda marcada. Nada se bloquea: una separación negativa puede ser voluntaria. La vista 3D no separa esos niveles, los entrelaza (donde uno de los dos tiene una galería, está abierto), a la misma altitud en el peor caso, nunca invertidos. Una separación negativa olvidada mezcla los niveles en 3D: comprueba la cifra.
 

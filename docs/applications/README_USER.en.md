@@ -1376,12 +1376,12 @@ can also tick several levels: it stays an exit.
 
 On a map with **a single level**, this block is called **⛏️ Gallery height** (button “Set the gallery height”): only the height is set there.
 
-Each level has three figures, set in **⚙️ Settings › 📐 Map › 📉 Levels: depth and height** (or at the bottom of the window of the **Lvl X** badge):
+Each column is explained under the table. Each level has its figures, in metres, set in **⚙️ Settings › 📐 Map › 📉 Levels: depth and height** (or at the bottom of the window of the **Lvl X** badge):
 
 - **Floor**: its depth below the surface, in metres (negative goes down). Empty = not filled in; **None** = a level that is not a floor (an old survey stacked above, for instance).
 - **Height**: the height of its galleries (otherwise 2 m). The 3D view and ⛏️ Mined volume use it.
 - **Gap**: the thickness between the level's ceiling and the floor of the level above. **Negative** when the two levels interlock: −1.5 = the ceiling rises 1.5 m above the floor of the level above. Changing the gap moves this level **and the ones below it**.
-- **Floor rock**: the thickness of rock under the level's floor (otherwise 2 m). It is only used where the floors do not give it, that is when the floor of this level or of the one below is not filled in: the 3D view uses it to place the level below, and a lowered floor that opens below goes through that thickness. When both floors are filled in, the field shows the gap of the level below and cannot be typed.
+- **Floor rock**: the thickness of rock under the level's floor (otherwise 2 m). It is only used where the floors do not give it, that is when the floor of this level or of the one below is not filled in: the 3D view uses it to place the level below, and a lowered floor that opens below goes through that thickness. When both floors are filled in, the field shows the gap of the level below and cannot be typed. Except when that gap is **negative** (interlocked levels): the field can be typed again and sets the thickness of the **slab** under the level's floor, where it passes over the level below in the 3D view; empty = 0.5 m.
 
 If two successive levels have figures that do not fit together (the floor of the upper level lower than the one below, two levels overlapping by at least the height of one of them, or a **negative gap**: the floor of a level goes below the ceiling of the one beneath), a ⚠️ warning shows under the table and the row is marked. Nothing is blocked: a negative gap can be intended. The 3D view does not separate these levels, it interlocks them (wherever either one has a gallery, it is open), at the same altitude at worst, never swapped. A forgotten negative gap makes levels blend together in 3D: check the figure.
 

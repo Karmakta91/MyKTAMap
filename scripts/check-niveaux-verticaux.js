@@ -140,8 +140,16 @@ function bac(prefsPlan, planConfig) {
     b.w.getNiveauVertical(0).plancherM === 1.2 && b.w.getNiveauVertical(0).sourcePlancher === "pref" &&
     b.w.getPlancherNiveauDuPlan(0) === 3);
   b.w.setPlanPlanchersNiveaux(null, { "0": 3, "-1": 2.5, "1": 2 });
-  t("setPlanPlanchersNiveaux : ne garde que ce qui diffère du plan (ou du défaut)",
-    JSON.stringify(b.prefs().niveauxPlancher) === JSON.stringify({ "-1": 2.5 }), b.prefs());
+  t("setPlanPlanchersNiveaux : garde ce qui diffère du plan-config, 2 m réglés compris (dalle d'un entremêlé)",
+    JSON.stringify(b.prefs().niveauxPlancher) === JSON.stringify({ "-1": 2.5, "1": 2 }) &&
+    b.w.getNiveauVertical(1).sourcePlancher === "pref", b.prefs());
+  t("dalle d'un entremêlé sans réglage : DALLE_ENTRE_DEFAUT = 0,5 m, lu par la vue 3D",
+    b.w.DALLE_ENTRE_DEFAUT === 0.5 && /defaut: Number\(window\.DALLE_ENTRE_DEFAUT\) > 0/.test(lireVue3D()) &&
+    /v\.sourcePlancher !== "defaut" && v\.plancherM > 0 \? v\.plancherM/.test(lireVue3D()));
+  // Table des niveaux : un plancher n'est renvoyé que réglé (data-regle), jamais l'écart négatif affiché.
+  const tb = lire("js/profondeurNiveaux.js");
+  t("table des niveaux : plancher relu dans data-regle, état « dalle » au-dessus d'un écart négatif",
+    /champ\.getAttribute\("data-regle"\)/.test(tb) && /ecartDessous < 0 && dessusDuDessous \? "dalle" : "sols"/.test(tb));
   b.w.effacerReglagesNiveaux(null);
   t("effacerReglagesNiveaux : le plancher revient au plan", !b.prefs().niveauxPlancher &&
     b.w.getNiveauVertical(-1).plancherM === 2);
