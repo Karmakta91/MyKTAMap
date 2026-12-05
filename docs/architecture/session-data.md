@@ -835,7 +835,7 @@ API publique exposée :
 `window.TrackerReplay = { ouvrir, fermer, exporterCSV }` (~500 lignes IIFE).
 
 Architecture :
-- **Modale plein écran** (`#kta-tracker-replay-overlay`) avec slider `<input type="range">` + boutons commande + canvas overlay sur la carte
+- **Modale plein écran** (`#kta-trkrepl-modal`) avec slider `<input type="range">` + boutons commande + canvas overlay sur la carte
 - **Mode compact** (bottom sheet) : `setCompactMode(true)` au Play, désactive `pointer-events: auto` sur l'overlay pour laisser passer les interactions carte
 - **Trail** : `L.polyline` multi-segments — un nouveau segment à chaque type `recalage` (= téléportation, pas de ligne droite artificielle)
 - **Marker mobile** : `L.circleMarker` jaune `radius: 8`
