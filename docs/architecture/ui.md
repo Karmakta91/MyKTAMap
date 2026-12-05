@@ -3003,7 +3003,7 @@ de légende, case de filtre, cases des exports, compte de session, légende des 
 
 **Barre.** Groupe `sol` (« Sol et relief », icône `m-sol-relief` : profil de terrain), déclaré entre `edition` (ajout de point)
 et `traces` : l'ordre des `_creerGroupeAccordeon` fixe sa place dans la barre de droite ; il est aussi dans
-`_KTA_GROUPES_DESSIN` (grisé en lecture seule) et dans la colonne d'outils de la vue 3D (`vue3d.js >
+`_KTA_GROUPES_DESSIN` (grisé en lecture seule) et dans la colonne d'outils de la vue 3D (`vue3dOutils.js >
 GROUPES_DESSIN`). Son panneau : **Sol relevé** (`m-sol-releve`), **Sol abaissé** (`m-sol-abaisse`), **Zone
 jonction** (plan multi-niveau, hors vue 3D), puis les outils du groupe Zones (Fermer la zone en cours, Effacer :
 `_sousActionsZones`, une seule liste pour les deux groupes). Pas de type personnalisé ici (ils restent dans Zones).

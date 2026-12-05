@@ -15159,7 +15159,7 @@ async function sectionPuitsDessus(nav) {
   }
 }
 
-// ── 56. Puits ouvert au jour sous un niveau du dessus : il traverse les niveaux jusqu'au jour (vue3d.js >
+// ── 56. Puits ouvert au jour sous un niveau du dessus : il traverse les niveaux jusqu'au jour (vue3dObjets.js >
 // _sommetPlafond, _niveauxAuDessus, GABARIT.conduit, rayon ; KTA_V3D_SEUL=puits-ciel) ─────────────────────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1 (2 m chacun). Au 0, galerie est-ouest de x = −30 à 30 ; au +1, une galerie
 // au droit du 0 de x = 10 à 30. Au 0 seul : puits à échelons ouverts (peo, sans niveau lié) en (15, 0) sous la galerie

@@ -444,7 +444,7 @@ principale (pas dans la copie de la case de la section Niveaux : un seul curseur
   posée à cette opacité, sans double dessin là où tuiles et image de base se superposent. Le fond OSM n'entre pas dans
   l'export, donc seul le curseur compte. PDF, GeoTIFF, compte rendu et Secours passent par le même moteur
   (`MyKTAMapExporterGenererCanvas`).
-- 🩸 **Détection et vue 3D lisent l'image pleine** (`tiling.js > ktaDessinerRegionPlan`, `vue3d.js >
+- 🩸 **Détection et vue 3D lisent l'image pleine** (`tiling.js > ktaDessinerRegionPlan`, `vue3dOutils.js >
   _dessinerCalquesSol`) : elles dessinent les images ou les tuiles par `drawImage`, qui ignore l'opacité CSS. Ne pas
   y lire ces opacités.
 - 🛡️ `scripts/smoke/checkup-transparence-calques.js` (calques fabriqués sur le relevé fictif) et

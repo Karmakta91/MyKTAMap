@@ -2285,7 +2285,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   **Arrête le pas** comme un pilier (`BLOQUE`, rectangle au sol : `_obstaclesAcces`, `ctx.libre`) ; vue d'édition :
   survol. Garde-fou : `checkup-vue-3d.js` § 14 septies (`KTA_V3D_SEUL=formes` : maillage lu sur la scène dans
   l'emprise, triangles bornés, 🧱 coupé / activé / Textures HD).
-- **Formes de patrimoine** (`galerieEmprise.js > ACCES`, `BLOQUE`, `ACCES_DIM.ossuaire*` / `outil*` ; `vue3d.js >
+- **Formes de patrimoine** (`galerieEmprise.js > ACCES`, `BLOQUE`, `ACCES_DIM.ossuaire*` / `outil*` ; `vue3dObjets.js >
   _ossuaire`, `_outilCarrier`, `_fontis`, `OSSUAIRE`, `OUTIL`, `FONTIS` ; décision produit) : faites en code (lot
   opaque, couleurs par sommet, aucune texture ni fichier), panneau du POI gardé. **Ossuaire** (`ossuaire`, forme de
   `PAROI`) : pan d'ossements contre la paroi du côté du POI (1,8 m de long, 0,3 m d'épaisseur, 1,6 m de haut au plus,
