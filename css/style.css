@@ -20625,6 +20625,8 @@ button.kta-cfg-ligne-action {
   border-radius: 9px; background: var(--kta-avert); color: var(--kta-sur-accent);
   font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
 }
+/* 🩸 En clair, --kta-avert est un brun foncé (texte) : le chiffre sombre n'y serait pas lisible (1,7:1). */
+html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
 /* Sur le bouton de la barre : posée en coin de l'icône, sans élargir le bouton. */
 .kta-group-toggle[data-kta-verif-hote] { position: relative; overflow: visible; }
 .kta-group-toggle .kta-verif-pastille {
