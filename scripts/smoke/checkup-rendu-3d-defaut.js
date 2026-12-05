@@ -13,7 +13,7 @@
 // 🩸 Sans KtaGalerie (structures seules, vue3dDeplacement.js > _renduVoulu) : pas éprouvé ici — retirer le module d'une page
 //    ouverte fait planter l'onglet (d'autres appels ne le gardent pas) ; il est toujours chargé par index.html.
 // Usage : node scripts/smoke/checkup-rendu-3d-defaut.js (SMOKE_PORT pour une autre copie ; R3D_SHOTS=<dossier> pour
-// des captures) · doc : data-formats.md § plan.vue3dRendu, tracking.md § Rendus
+// des captures) · doc : data-formats.md § plan.vue3dRendu, vue3d.md § Rendus
 // =====================================================================
 "use strict";
 

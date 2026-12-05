@@ -469,6 +469,7 @@ docs/architecture/
 ├── security-legal.md          (gates, PIN, audit, légal, licence)
 ├── session-data.md            (session, photos, undo, recherche, stats, favoris)
 ├── tracking.md                (tracker, boussole, heading, navigation)
+├── vue3d.md                   (vue 3D : js/vue3d*.js, contrats, niveaux voisins, mini-carte)
 └── ui.md                      (refonte UI, thème, modales, filtres, i18n)
 ```
 

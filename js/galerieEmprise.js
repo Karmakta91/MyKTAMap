@@ -39,7 +39,7 @@
 // (recalage du tracker) ne lit que l'emprise, l'itinéraire et le tracker ne passent pas par ici.
 // 🩸 Le graphe de roadGraph.js ne sert pas ici : c'est un graphe d'itinéraire (croisements en arêtes virtuelles,
 // tronçons non coupés, tronçon retiré s'il croise un mur en ligne, types perso exclus), pas une géométrie.
-// Doc : docs/architecture/tracking.md § Vue 3D · Garde-fou : scripts/smoke/checkup-vue-3d.js
+// Doc : docs/architecture/vue3d.md · Garde-fou : scripts/smoke/checkup-vue-3d.js
 
 (function () {
   "use strict";

@@ -86,7 +86,7 @@ QCM des 02 et 03/12. Un sol abaissé peut **percer** jusqu'au niveau du dessous.
   colonne du Tableur ; un pilier que le contour ne mord que par un coin n'est pas prolongé ; l'itinéraire et la
   fiche comptent la profondeur entière même pour un puits borgne (la fiche le signale).
 - Code : `masseSol.js`, `vue3d.js` § `DEBOUCHE`, `zones.js > ktaMarquesDebouche`, `verifierPlan.js` (C13, C14).
-  Doc : `multilevel-pathfinding.md` § Sol abaissé qui débouche, `tracking.md` § Vue 3D, `data-formats.md`.
+  Doc : `multilevel-pathfinding.md` § Sol abaissé qui débouche, `vue3d.md` § `data-formats.md`.
 
 ## Décision de KARMA (15/11/2026, soir) — masse non exploitée
 

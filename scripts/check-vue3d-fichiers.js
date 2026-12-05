@@ -14,7 +14,7 @@
 //      l'écriture passe par V.poserEtat.
 //   5. window.KtaVue3D posé ailleurs que dans le dernier fichier, ou espace interne laissé sur window.
 // Lecture textuelle (chaînes, commentaires et regex retirés) : un nom local qui en masque un d'un autre fichier
-// passe pour importé ; mieux vaut rater un cas que d'en inventer. Doc : docs/architecture/tracking.md § Vue 3D.
+// passe pour importé ; mieux vaut rater un cas que d'en inventer. Doc : docs/architecture/vue3d.md.
 // =====================================================================
 "use strict";
 

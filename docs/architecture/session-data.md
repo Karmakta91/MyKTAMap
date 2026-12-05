@@ -440,7 +440,7 @@ Pour ne pas casser Pathfinder + Itinéraire :
 - `window.SearchPoints.findByQuery(q)` → idem
 - `window.SearchPoints.prendreChoix(fn)` → fonction qui retire le preneur : pendant qu'un module recouvre la carte
   (vue 3D), `_aller` donne le résultat choisi à `fn({ kind, item, layerId, label })` au lieu de déplacer la carte ;
-  `true` = pris. Fenêtre, portée et filtres inchangés. Usage : `tracking.md` § Vue 3D › Rechercher.
+  `true` = pris. Fenêtre, portée et filtres inchangés. Usage : `vue3d.md` § Rechercher.
 
 Le format unifié (avec `kind`) est strictement INTERNE au module pour le rendu UI.
 

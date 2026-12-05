@@ -10,7 +10,7 @@
 //     (trace Chromium : v8.parseOnBackground, EvaluateScript, v8.compile) ;
 //   appelsMs : temps passé dans des appels à leurs fonctions pendant l'ouverture (FunctionCall) ;
 //   tOuvert : KtaVue3D.ouvrir() résolu (three.js importé compris) ; tImage : deux images plus tard.
-// Sert à décider ce qui vaut un chargement à la demande (docs/architecture/tracking.md § Fichiers de la vue 3D).
+// Sert à décider ce qui vaut un chargement à la demande (docs/architecture/vue3d.md § Fichiers de la vue 3D).
 // Usage : node scripts/smoke/mesure-ouverture-3d.js [passages=5] [sortie.json]   (SMOKE_PORT pour une autre copie)
 // =====================================================================
 "use strict";

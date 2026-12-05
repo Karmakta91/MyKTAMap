@@ -52,12 +52,6 @@
   la 3D remis (copie au 1er changement), sans question = gardé. Décisions KARMA 05/12/2026.
   `qui: Claude · action: lot après le découpage · fini: un seul bandeau, croix en 3D, Non remet l itinéraire, checkups verts
   · depuis: 05/12/2026 · taille: M · id: guidage-bandeau-unique · après: vue3d-decoupage-fichier`
-- **Doc de la vue 3D dans son propre fichier** — la 3D occupe ~2 040 des 3 611 lignes de tracking.md (héritage de la
-  tuile 🧊 du Tracker) : la sortir dans docs/architecture/vue3d.md, tracking.md ne garde que le tracking (renvoi d une
-  ligne) ; renvois réécrits (CLAUDE.md, README, commentaires). Doc seule. Décision KARMA 05/12/2026, avant le merge.
-  `qui: Claude · action: lot doc après l intégration du guidage · fini: vue3d.md créé, tracking.md sans section 3D,
-  check-readme-modules et pre-commit verts, aucun renvoi tracking.md § Vue 3D restant · depuis: 05/12/2026
-  · taille: S · id: doc-vue3d-fichier · après: guidage-bandeau-unique`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
@@ -94,7 +88,7 @@
   · id: echelle-typographique`
 
 - **Vue 3D : chargement à la demande (phase 2 du découpage)** — phase 1 faite : vue3d.js en huit fichiers chargés
-  ensemble (`tracking.md` § Fichiers de la vue 3D). Mesure : scripts prêts en ~50 ms sur ~880 ms jusqu'à la
+  ensemble (`vue3d.md` § Fichiers de la vue 3D). Mesure : scripts prêts en ~50 ms sur ~880 ms jusqu'à la
   première image (téléphone émulé, ×4) ; la phase 2 ne gagnerait qu'une part de ces 50 ms. À décider sur ce chiffre.
   `qui: KARMA · action: décider la phase 2 sur la mesure (reco : ne pas la faire) · fini: décision écrite, entrée close ou lot ouvert · depuis: 02/12/2026 · taille: M · id: vue3d-decoupage-fichier`
 
@@ -148,7 +142,7 @@
   · depuis: 05/12/2026 · taille: M · id: reperes-gps-stockage`
 - **Itinéraire : compter la dalle des niveaux entremêlés** — la 3D fait marcher courbé ou à plat ventre sous la dalle
   d'un niveau entremêlé (rendu mixte, hors des tubes du dessous) ; l'itinéraire et son annonce « courbé / à plat
-  ventre » ne la voient pas. La brancher rend le coût dépendant du rendu 3D choisi (tracking.md § Dalle).
+  ventre » ne la voient pas. La brancher rend le coût dépendant du rendu 3D choisi (vue3d.md § Dalle).
   `qui: KARMA · action: dire si l itinéraire doit dépendre du rendu mixte, puis lot pathfinder.js (modèle mixte, phrase
   iti.masse dédiée fr/en/es) · fini: coût et annonce sous la dalle, check et checkup verts · depuis: 04/12/2026
   · taille: M · id: iti-dalle-entremeles`

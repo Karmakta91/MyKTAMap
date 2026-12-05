@@ -60,13 +60,13 @@
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
-// Doc : docs/ETUDE_VUE_3D.md, tracking.md § Vue 3D, ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
+// Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
 (function () {
   "use strict";
 
   // ⚠️ contrat : la vue 3D tient en plusieurs fichiers, chargés dans un ordre fixe par interface.js > _chargerVue3D
-  // (carte : tracking.md § Vue 3D). Ils partagent cet espace interne : chacun y dépose en fin de fichier ce que les
+  // (carte : vue3d.md). Ils partagent cet espace interne : chacun y dépose en fin de fichier ce que les
   // autres lisent (Object.assign(V, …)) et en tire en tête ce qu'il lit (const { … } = V) ; un nom défini dans un
   // fichier chargé après est lié à la fin du chargement (V.aLier). Le dernier fichier le retire de window : ce n'est
   // pas une API (garde-fou : scripts/check-vue3d-fichiers.js).

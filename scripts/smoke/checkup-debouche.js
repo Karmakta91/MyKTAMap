@@ -39,7 +39,7 @@
 // G. Plan sans débouché : sol abaissé borné au-dessus du plafond du niveau du dessous, comme avant.
 // KTA_CAPTURES=<dossier hors dépôt> : captures de la carte, de la fiche et de la vue 3D.
 // Usage : node scripts/smoke/checkup-debouche.js (SMOKE_PORT pour une autre copie de travail)
-// Garde-fou logique associé : scripts/check-masse-sol.js · doc : docs/architecture/tracking.md § Vue 3D,
+// Garde-fou logique associé : scripts/check-masse-sol.js · doc : docs/architecture/vue3d.md,
 // multilevel-pathfinding.md § Sol abaissé qui débouche
 // =====================================================================
 "use strict";

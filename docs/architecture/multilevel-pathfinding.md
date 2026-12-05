@@ -182,7 +182,7 @@ Type spécial `"jonction"` :
 - Exclue du calcul des cercles d'intersection (les middle points sont en transit vertical, pas des croisements physiques)
 - **Vue 3D** : une **galerie inclinée** qu'on marche, du sol du niveau de départ au sol du niveau d'arrivée, pente
   répartie sur la longueur 2D du tracé (`galerieEmprise.js > pente` : dénivelé = différence des sols de
-  `getNiveauVertical`, sinon une hauteur de galerie par niveau franchi ; détail : `tracking.md` § Vue 3D, galerie
+  `getNiveauVertical`, sinon une hauteur de galerie par niveau franchi ; détail : `vue3d.md` § galerie
   inclinée). Guidage : « descendre / monter la pente vers le niveau n », dit à l'entrée du tracé (`itiGuidage.js`,
   moyen `pente`).
 - **Zone jonction** (§ 26.12) : une zone jonction qu'elle traverse prend sa pente (chambre en pente en 3D) ; la fiche
@@ -395,7 +395,7 @@ Une zone (tout type, `cust-*` compris) peut toucher plusieurs niveaux : un effon
     la zone et qui entre dans son contour), sol projeté sur ce tracé bout à bout comme la galerie inclinée :
     `galerieEmprise.js > estZoneJonction(z)` (type `pente`, ≥ 2 niveaux) / `penteDeZone(z)` / `zonesDePente(r)`, une
     seule règle pour la fiche et la 3D. Sans tracé : sol à plat. **Itinéraire** : inchangé, il passe par le tracé
-    jonction ; la zone elle-même ne bloque rien. Vue 3D : `tracking.md` § Niveaux entremêlés et zones jonction.
+    jonction ; la zone elle-même ne bloque rien. Vue 3D : `vue3d.md` § Niveaux entremêlés et zones jonction.
   - **Comme le tracé jonction partout** (décision produit) : même couleur (`styleResolver.js > _couleurDe`), même
     libellé et même visibilité de légende (`legendCustomization.js > TYPE_LIE` : lus et écrits sous `traces.jonction`,
     une seule ligne dans l'éditeur), même groupe de légende (ligne de surface juste sous le tracé jonction, ≡ Légende et
@@ -852,7 +852,7 @@ vue 3D passent par elle.
   lui) ; un niveau sans galerie tracée reste sans itinéraire. `accroches` (raccords validés) ne change pas : la
   place du POI en 3D reste la sienne. Hors d'un débouché, rien ne change pour un POI de passage.
 - **Vue 3D** : le raccord d'un débouché n'est **pas** une galerie inclinée (`galerieEmprise.js > pente` rend `null`
-  pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `tracking.md` § Vue 3D › Sol
+  pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `vue3d.md` § Sol
   abaissé qui débouche.
 - **Carte** (`zones.js > ktaMarquesDebouche`, géométrie de `masseSol.js > marquesDebouche`) : sur le niveau de la
   zone, motif en losanges du canon (`ktaStyleOptsZone` → `opts.debouche`, aplat un peu plus dense là où il n'y a pas
@@ -1113,7 +1113,7 @@ l'écart saisi fait foi, négatif compris) et leurs deux hauteurs ; les **niveau
 de la vue 3D (`vue3dNiveaux.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
 à l'autre à leur altitude réelle (`_etenduePassage`) ; l'**entremêlement** (écart négatif) : union des vides des
 niveaux montrés dans la tranche commune, structures d'un niveau entremêlé qui arrêtent le pas (`vue3dNiveaux.js > _entreDe`,
-`_niveauxQuiBloquent` ; `tracking.md` § Niveaux entremêlés et zones jonction). **Données incohérentes** : pour deux
+`_niveauxQuiBloquent` ; `vue3d.md` § Niveaux entremêlés et zones jonction). **Données incohérentes** : pour deux
 niveaux qui se suivent dans la table avec un sol chacun (H au-dessus, B au-dessous), chevauchement = `sol(B) +
 hauteur(B) − sol(H)` (l'écart de B changé de signe quand H = B + 1), arrondi au mm ; un message par paire, le plus
 grave : **ordre** (`sol(H) ≤ sol(B)`), **noyé** (chevauchement ≥ la plus petite des deux hauteurs), **écart négatif**

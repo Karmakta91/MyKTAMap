@@ -2525,7 +2525,7 @@ listage, absence de doublon, `resetSession`, id inconnu).
 
 ## 🧊 Vue 3D — sa place dans l'interface
 
-La 3D (`js/vue3d*.js`, `css/vue3d.css` ; contrats et carte des fichiers : `docs/architecture/tracking.md` § Vue 3D) est une
+La 3D (`js/vue3d*.js`, `css/vue3d.css` ; contrats et carte des fichiers : `docs/architecture/vue3d.md`) est une
 **vue de l'app**, pas une autre appli : même entrée que les outils de la carte, mêmes filtres, mêmes fenêtres, mêmes
 icônes.
 
@@ -2571,7 +2571,7 @@ icônes.
   `getVue3DMiniCarte`, `myktamap_v3d_minicarte_v1`, cet appareil, montrée par défaut ; § Mini-carte ci-dessous),
   🪧 Guidage (`getVue3DGuidage`,
   `myktamap_v3d_guidage_v1`, cet appareil, montré par défaut ; coupé : ni bandeau ni chevrons en 3D, ruban, étapes
-  et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `tracking.md` § Vue 3D › Itinéraire), urgence toujours affichée, préférence et état du guidage 2D intacts, `vue3dOutils.js > _lireGuidage`), 🗂️ Fiches
+  et 🏁 gardés (posés par-dessus un remblais ou un effondrement, `vue3d.md` § Itinéraire), urgence toujours affichée, préférence et état du guidage 2D intacts, `vue3dOutils.js > _lireGuidage`), 🗂️ Fiches
   (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
   `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
   un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`
@@ -2579,7 +2579,7 @@ icônes.
   Textures (`getVue3DTextures`, `myktamap_v3d_textures_v1`, cet appareil, actif par défaut : parois des galeries et
   des tubes en pierre de taille, piliers et fronts en roche brute, murs en parpaing (en pierre de taille s'ils sont tracés en ligne), remblais en terre et cailloux,
   effondrements en éboulis (deux volumes qui, comme la zone ⛔ inaccessible, arrêtent le pas en 3D dans les trois rendus),
-  battants de bois des cavages et remblais des puits comblés ; coupé : parois des galeries et des tubes à la couleur de légende de leur tracé, sol et plafond noirs, structures et zones aux couleurs de la légende, battants en bois uni ; contrats : `tracking.md` § Vue 3D ; sur la ligne du rendu,
+  battants de bois des cavages et remblais des puits comblés ; coupé : parois des galeries et des tubes à la couleur de légende de leur tracé, sol et plafond noirs, structures et zones aux couleurs de la légende, battants en bois uni ; contrats : `vue3d.md` ; sur la ligne du rendu,
   Lignes au sol sur la suivante, Boussole et Mini-carte ensuite, Guidage et Fiches dessous ; basculer refait les tuiles sur place, `_basculerTextures` > `_refaireTuiles`,
   sans toucher scène ni greffe), **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
   montrées par défaut ; coupées, dans les trois rendus : ni rubans des tracés, ni liseré au sol des galeries, ni ronds
@@ -2596,15 +2596,15 @@ icônes.
   `myktamap_v3d_limiter_portee_v1`, libellé complet « … (anti-crash mémoire) » dans le titre ; décoché : question
   `ktaConfirm`, cran « Tout le plan » au bout du curseur de portée ; recoché à chaque ouverture au doigt), tous de cet
   appareil ; trois curseurs, ☀️ et 🛡️ `disabled` quand une greffe fige les réglages (`reglagesFiges`), titre suffixé
-  « indisponible pendant une partie » ; effets : `tracking.md` § Vue 3D › Lampe et › Limiter la portée), puis
+  « indisponible pendant une partie » ; effets : `vue3d.md` § Lampe et › Limiter la portée), puis
   🏗️ **Niveaux** (plan multi-niveau seulement, `.kta-v3d-niveaux-vus`) : le nom sur sa ligne, dessous trois choix
   exclusifs côte à côte, Voisins / Tous / Le mien (`aria-pressed`, pastille ronde au lieu de la case,
-  `myktamap_v3d_niveaux_vus_v1`, cet appareil ; au doigt, Voisins à chaque ouverture ; effets : `tracking.md` § Vue 3D
+  `myktamap_v3d_niveaux_vus_v1`, cet appareil ; au doigt, Voisins à chaque ouverture ; effets : `vue3d.md`
   › Niveaux voisins) ; dessous, 🌫️ **Niveaux en transparence** (interrupteur `aria-pressed`, `myktamap_v3d_estomper_v1`, cet
   appareil, activé par défaut ; en vue d'édition, dessous assombri et dessus en fantôme ; à hauteur d'yeux, voisins immédiats vus à travers le plafond et le sol voilés ; ligne cachée sur un plan à
-  un niveau) ; en dernier, **Capturer la vue** (icône caméra, PNG de la scène ; `tracking.md` § Vue 3D).
+  un niveau) ; en dernier, **Capturer la vue** (icône caméra, PNG de la scène ; `vue3d.md`).
   La tuile tient au téléphone (393 px) ; les boutons de la vue d'édition (+ − ▲ ▼, montrés si
-  la case « Boutons de zoom » de l'accueil est cochée, `tracking.md` § Vue 3D) sont en bas à droite, sous elle : ouverte, elle ne les recouvre pas. Fermée par ⚙️, Échap (avant tout le reste) ou un
+  la case « Boutons de zoom » de l'accueil est cochée, `vue3d.md`) sont en bas à droite, sous elle : ouverte, elle ne les recouvre pas. Fermée par ⚙️, Échap (avant tout le reste) ou un
   toucher ailleurs dans la vue (écouteur `pointerdown` en capture : le toucher garde son effet). Raccourcis clavier
   inchangés (V, PageUp / PageDown…), plus = / - pour le zoom en vue d'édition. **Aucun repère sur ⚙️** (décision
   produit), même quand un réglage n'est pas celui par défaut ; le ≡ garde le sien (filtre actif). **Mode toujours visible** : pastille ronde à la taille des boutons
@@ -2637,7 +2637,7 @@ icônes.
   compact (icône 36 px, consigne 16 px, « puis… » 13 px en `--kta-texte-2`), liseré `--kta-erreur` en alerte ou en
   urgence (aucune marque d'aperçu en mode libre : mêmes textes). Son `top` est posé par
   `_majSousHaut` sous la rangée **seule** (🩸 posé sous `--kta-v3d-sous-haut`, qui le compte, il descendait à chaque
-  appel) ; les toasts et la fiche passent dessous. Ce qu'il dit : `tracking.md` § Vue 3D › Guidage. Il passe à la
+  appel) ; les toasts et la fiche passent dessous. Ce qu'il dit : `vue3d.md` § Guidage. Il passe à la
   ligne (`flex-wrap`) : boutons d'écart en suivi (`.kta-v3d-guid-actions`, 44 px) puis l'encart « reste » de la 2D
   (`.kta-guid-resume`, `style.css`, même rendu : `ItiGuidage.rendreEncart`), en pleine largeur au bas du bandeau.
   Bandeau 2D et écran XL : même encart sous la consigne (12,5 px, `--kta-texte-2`, filet `--kta-bordure` en 2D),
@@ -2662,7 +2662,7 @@ icônes.
   milieu, boussole à gauche, rien sous la mini-carte) ; 120 px à 667 × 320 et 130 px à 734 × 343, sans chevauchement.
   Cachée ou agrandie : le bandeau garde toute sa largeur (`checkup-vue-3d.js` § 59).
   Pas de conflit avec la colonne d'outils : la mini-carte est **masquée en vue d'édition**. Contenu, orientation et
-  coût : `tracking.md` § Vue 3D › Mini-carte. **Toucher** = agrandie (`.kta-v3d-minicarte-grande`) au centre de la
+  coût : `vue3d.md` § Mini-carte. **Toucher** = agrandie (`.kta-v3d-minicarte-grande`) au centre de la
   place entre le bandeau et les commandes du bas (86 vw, 480 px au plus), liseré plein ; toucher encore = refermée ;
   Entrée / Espace aussi (le `click` qui suit un toucher est ignoré). **Pincer** ou la molette = rayon montré. Ses
   gestes s'arrêtent sur elle (`_brancherMiniCarte` : propagation arrêtée, `touch-action: none`) : agrandie par-dessus
@@ -2676,7 +2676,7 @@ icônes.
   `--kta-texte-3` au repos en bas de la zone, `--kta-accent` actif, fond `--kta-surface` à 70 %), bouton de 44 px
   (`--kta-accent` actif), aucune image ; `touch-action: none`. Au PC (`pointer: fine`) ou avec ⚙️ › 🎨 Affichage ›
   « 🕹️ Pavé classique dans la vue 3D » (cet appareil), le pavé ▲ ▼ ◀ ▶ ↶ ↷ en bas au centre. Contrat du geste :
-  `tracking.md` § Vue 3D › Joystick. En vue d'édition (`.kta-vue3d.kta-v3d-edition`), la zone du joystick se réduit au
+  `vue3d.md` § Joystick. En vue d'édition (`.kta-vue3d.kta-v3d-edition`), la zone du joystick se réduit au
   coin bas gauche (200 × 180 px au-dessus de la boussole) : ailleurs, un doigt déplace la caméra.
 - **Vue d'édition, caméra libre** : **⌖** (`.kta-v3d-place`, bouton carré de la vue, cible de 44 px) au-dessus de la
   grille + − ▲ ▼ (à sa place même quand la case « Boutons de zoom » les cache), montré caméra détachée
@@ -2686,12 +2686,12 @@ icônes.
   `role="status"`) : en bas au milieu, entre la boussole et la grille (au-dessus du pavé au PC), charte du libellé de
   mesure de la carte (surface, texte `--kta-accent-texte`, liseré doré, 15 px, ligne du mode actif marquée). La tuile
   ⚙️ passe au-dessus de la colonne d'outils (`z-index` 900 > `.leaflet-control` 800 : la colonne en porte la classe).
-  Contrats : `tracking.md` § Vue 3D › Caméra libre, Dessiner en vue d'édition.
+  Contrats : `vue3d.md` § Caméra libre, Dessiner en vue d'édition.
 - **Fiche d'un POI** (`.kta-v3d-fiche`) : toucher un panneau de POI (`vue3dDeplacement.js > _toucher`) ouvre la fiche de la carte
   (`buildPointPopupHtml`) dans un cadre surface à liseré doré, à droite sous le bandeau, défilable, ✕ de 40 px ;
   Échap la ferme d'abord. Sans Repositionner ni 🗑️ ; un POI de session en vue d'édition a en bas une rangée
   **✏️ Modifier · 📍 Déplacer · 🎯 point précis** (`.kta-v3d-fiche-edition`, mêmes boutons que les passages ;
-  `tracking.md` § Vue 3D › Guidage, fiche d'un POI). POI jonction : en tête de la fiche,
+  `vue3d.md` § Guidage, fiche d'un POI). POI jonction : en tête de la fiche,
   un bouton par niveau lié (`.kta-v3d-fiche-passages`, « ▲ Monter au niveau +1 (escalier) », liseré doré, le plus haut
   d'abord).
 - **Fiche d'une structure, d'une zone ou d'un tracé** (`.kta-v3d-fiche.kta-v3d-fiche-objet`, `role="dialog"`) :
@@ -2701,7 +2701,7 @@ icônes.
   bouton de fiche `kta-popup-btn`, comme 💾 Sauver la note) ferme la vue et montre l'objet sur la carte (sa fiche, contour en surbrillance
   5 s). La fiche prend le focus (anneau `--kta-interaction` au clavier), Échap la ferme et rend le focus à la vue ;
   Tab passe par ses champs. 🩸 Fiche neuve sans pointeur 400 ms (`_ficheNeuve`) : le click qui suit un toucher tombait sur
-  « Voir sur la carte » ouvert sous le doigt et fermait la vue. Contrats : `tracking.md` § Vue 3D › Toucher une structure.
+  « Voir sur la carte » ouvert sous le doigt et fermait la vue. Contrats : `vue3d.md` § Toucher une structure.
 - **Colonne d'outils** (`.kta-v3d-outils`, `vue3dOutils.js > _monterOutils`) : colonne `.leaflet-bar` à droite, **sous la
   rangée du haut** (`--kta-v3d-sous-haut`, défile si elle ne tient pas), en ✏️ Édition seulement (décision produit).
   En tête **▾** replie la colonne (seul **◂** reste, `_plierOutils`), comme le bouton de la barre 2D ; retenu sur
@@ -2720,7 +2720,7 @@ icônes.
   (`.kta-v3d-haut-serre`, zones de toucher voisines qui se recouvrent de 4 px). Garde-fou :
   `checkup-vue-3d.js > sectionMenusHaut`. Il ouvre la fenêtre de la carte (`window.ouvrirRecherche`, `.kta-readme-modal-overlay` 99999 posée
   sur `<html>` après la vue : au-dessus d'elle ; Ctrl/Cmd+K de même, la vue ne garde pas la touche K) ; le choix :
-  `tracking.md` § Vue 3D › Rechercher. Les outils de dessin, montrés en ✏️ Édition seulement, toujours actifs
+  `vue3d.md` § Rechercher. Les outils de dessin, montrés en ✏️ Édition seulement, toujours actifs
   (aucun bouton pour les ouvrir) ; absents à hauteur d'yeux et pendant une greffe qui coupe l'édition (jeu).
   🩸 En paysage bas, style.css passe toute `.leaflet-bar` en
   `display: flex !important` : le `hidden` de la colonne tient par `#kta-vue3d .kta-v3d-outils[hidden]` en
@@ -2730,17 +2730,17 @@ icônes.
   (▾ en chevron de 14 px au doigt en paysage bas, pour que les neuf tiennent) : même taille (`--kta-barre-bouton`),
   mêmes états ; icône, titre, `kta-group-mode-actif` (pastille du type armé) et `kta-outil-lecture-seule` **recopiés
   du bouton de la carte** à chaque changement (`_majBarreDessin`), jamais recalculés. **🗺️ Plan au sol** :
-  interrupteur, `aria-pressed`, à tous les niveaux (calques image du niveau, sinon plan de base : `tracking.md`). Un groupe ouvre **le panneau de la carte**
+  interrupteur, `aria-pressed`, à tous les niveaux (calques image du niveau, sinon plan de base : `vue3d.md`). Un groupe ouvre **le panneau de la carte**
   (`interface.js > window.ktaOuvrirOutils(groupe, { ancre })` : `_ouvrirFlyout` avec `vue3d: true`, sous-actions
   `horsVue3D` retirées : 🪜 jonction, 🧹 Effacer — « Sélectionner » et « Par zone » se jouent au clic sur la carte),
   au rang de la vue (`html.kta-vue3d-ouverte .kta-group-flyout` et son fond à 99999, posés après elle) ;
   📐 y garde **📏 Distance totale** et **⛏️ Volume exploité** : leurs fenêtres (`.kta-readme-modal-overlay`, 99999,
   posées sur `<html>` après la vue) s'ouvrent par-dessus elle, au niveau de la vue (ligne « Niveau n de la vue 3D »
-  dans 📏, case « Tous les niveaux » partagée avec la carte : `multilevel-pathfinding.md` § 15) ; ruban magenta au sol des tronçons comptés : `tracking.md` § Vue 3D › Dessiner en vue d'édition ;
+  dans 📏, case « Tous les niveaux » partagée avec la carte : `multilevel-pathfinding.md` § 15) ; ruban magenta au sol des tronçons comptés : `vue3d.md` § Dessiner en vue d'édition ;
   📐, groupe en accordéon sur la carte, y passe aussi (surbrillance par `isActive`). Le toucher qui ferme le panneau
   ne pose rien (avalé, comme sur la carte). Groupe grisé : le refus de la carte (`ktaEditionRefusee`), pas de panneau.
   Aperçu au sol de l'objet en cours (ruban, sommets, rond doré du 1er sommet) et étiquette de la mesure en panneau
-  (liseré rouge de la mesure de la carte). Contrats : `tracking.md` § Vue 3D › Dessiner en vue d'édition.
+  (liseré rouge de la mesure de la carte). Contrats : `vue3d.md` § Dessiner en vue d'édition.
 - **Icône Tracker de la rangée du haut** (`vue3dOutils.js > _majRechercheHaut`, `.kta-v3d-tracker-haut`, `order` 6 :
   entre 🔍, 7, et ⚙️ ; ⭐ 8, ↶ 9) : à hauteur d'yeux seulement, icône `navigation` et nom du bouton Tracker de la
   carte, au gabarit de la rangée, liseré doré quand le tracker tourne (`kta-group-mode-actif` lu sur le bouton de la
@@ -2758,7 +2758,7 @@ icônes.
   au liseré et au texte dorés, `aria-pressed`), ■ (`square`) ; boutons carrés de la vue, cible de 44 px, tous nommés
   (`vue3d.survol.*`). En vue d'édition, le survol se regarde d'en haut : flèche dorée au sol (maillage de la
   scène, couleurs `--kta-accent` et `--kta-fond` lues aux jetons), aides et toast propres (`vue3d.survol.*Edition`).
-  Contrats : `tracking.md` § Vue 3D › Survol de l'itinéraire.
+  Contrats : `vue3d.md` § Survol de l'itinéraire.
 - **Passages entre niveaux** : boîte 🪜 à gauche, au milieu, boutons écrits « ▼ -1 · Nom (moyen) », coupés à la
   largeur (`.kta-v3d-btn-passage`, 72 % de l'écran au plus) ; le nom entier au libellé accessible. Changement de
   niveau derrière un **voile** (`.kta-v3d-fondu` : fond des jetons sombres posé par la vue en
@@ -2863,7 +2863,7 @@ extension), hors objet en cours de tracé.
   lacher(c, p, tol), supprimer(c), coupable(c), couper(c), annule() }`, en coordonnées plan : mêmes familles, droits, minimum, aimantation
   (`aimanter(…, tol)` : rayon déjà converti par l'appelant) et écriture, plus `inserer(c)` / `poser(p, tolAimant,
   tolFin)` pour l'insertion ; l'appelant mène le geste et l'aperçu
-  (`tracking.md` § Vue 3D › Ajuster une forme en vue d'édition).
+  (`vue3d.md` § Ajuster une forme en vue d'édition).
 - Souris (décision) : appui long aussi, pas de glisser direct : un glisser à la souris reste un pan de la carte.
 
 Preuve : `scripts/smoke/checkup-ajuster-sommets.js` (Chromium et WebKit, souris et doigt).
@@ -2912,7 +2912,7 @@ Un POI est souvent posé à côté de son vrai lieu pour rester lisible (secteur
   § Recalage dans la galerie) depuis le point précis ; une étape ou un portail posés sur l'icône se valident encore
   (`opts.icone`). Sans point précis, ou passage entre niveaux : l'icône, comme avant.
 - **3D** : en vue d'édition, la fiche 3D d'un POI de session propose aussi 🎯 (et ✏️ Modifier, 📍 Déplacer) ; un
-  toucher au sol y sert le même mode (`tracking.md` § Vue 3D).
+  toucher au sol y sert le même mode (`vue3d.md`).
 - **Exports** : KMZ, GPX, GeoJSON gardent l'icône ; l'export image avancé et le PDF peignent le même dessin
   (`KtaPoiPrecis.peindre`, géométrie `DESSIN` partagée avec la carte), sans le seuil de zoom (`exports.md` § Point précis).
 

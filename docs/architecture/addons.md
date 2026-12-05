@@ -193,7 +193,7 @@ hors du goulot (`check-notifs.js`).
 4. Dans `lancer()` : les refus de terrain (ci-dessus), l'activation sur installation, puis `KtaVue3D.greffer`.
 5. Respecter le cycle de vie (reprise du contexte !) et appeler `ctx.sale()` seulement quand quelque chose bouge.
 6. Une section du checkup `scripts/smoke/checkup-vue-3d.js` qui joue l'add-on sur des objets **fictifs** (prévoir un
-   objet `essai` pour poser des situations), et sa ligne dans `tracking.md` § Garde-fous.
+   objet `essai` pour poser des situations), et sa ligne dans `vue3d.md` § Garde-fous et limites.
 7. Une partie dans ce fichier (comme `mkmg` ci-dessous).
 
 🩸 **Tester dans une copie séparée** (`git worktree`) : l'arbre principal du poste de KARMA a `data/index.json` en
