@@ -934,6 +934,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.37.0 — repères relevés partagés, correctifs (branche `reperes-partage`)
+
+- 🪜 **Niveaux : un plancher fixé par le plan s'indique tel quel** (`js/profondeurNiveaux.js > tableHtml`, `_majEcarts`, `ouvrirSaisie`, `checkup-niveaux-verticaux.js` § E) : dans ⚙️, le champ Plancher vidé d'un niveau entremêlé indiquait « 0,5 » alors que le plancher du plan-config s'applique (la pref part, le plan reste) ; il indique maintenant la valeur du plan (`data-plan`), sinon le défaut, et un plancher hors dalle vidé montre aussi celle du plan au lieu de 2 m.
+
 #### un seul interrupteur de guidage (branche `Karma_dev`)
 
 - 🪧 **Guidage : un seul interrupteur, en 2D comme en 3D** (`js/itiGuidage.js > setPref`, `js/vue3dOutils.js > _guidageMontre`, `_basculerGuidage`, `_lireGuidage`, `js/config.js`, `lang/*.json` `vue3d.guidageMontrer` et aide de la vue 3D, guides, `AI_CONTEXT.md`, `tracking.md`, `vue3d.md`, `ui.md`, `scripts/check-guidage.js`, checkups `checkup-guidage-bandeau.js`, `checkup-vue-3d.js`) : le 🪧 des réglages de la vue 3D pilote et reflète le même réglage Auto / Jamais que la tuile Guidage du menu Tracker et la croix du bandeau (annoncé par `kta:guidagePrefChange`). « Jamais » coupe en 3D le bandeau **et** les chevrons au sol ; une sortie d'urgence et le survol les montrent quand même. Plus de réglage propre à la 3D : l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée (une valeur « coupé » ne coupe pas le guidage de la carte à l'insu de l'utilisateur) et retirée au chargement.

@@ -55,11 +55,13 @@
   // `profondeurs` = { "<n>": nombre|null } (absent = non renseigné), `hauteurs` = { "<n>": m }.
   // opts.mono : plan à un niveau, seule la hauteur se saisit (sol, écart, plancher et « sans » masqués).
   // opts.planchers = { "<n>": m } : planchers RÉGLÉS seulement (absent = défaut, jamais renvoyé par lireTable).
+  // opts.planchersPlan = { "<n>": m } : planchers du plan-config (⚙️ seulement) — ce qui s'applique quand le champ est
+  // vidé (la pref part, le plan reste) : la valeur indiquée à la place du défaut (`data-plan`).
   // ⚠️ contrat : `data-regle` = plancher réglé ("" = défaut) ; tenu à jour à la frappe (brancherTable), c'est lui que
   // lireTable relit, quel que soit l'état du champ.
   function tableHtml(niveaux, profondeurs, hauteurs, opts) {
     const o = opts || {};
-    const t = profondeurs || {}, h = hauteurs || {}, pl = o.planchers || {};
+    const t = profondeurs || {}, h = hauteurs || {}, pl = o.planchers || {}, plp = o.planchersPlan || {};
     const tri = niveaux.slice().sort(function (a, b) { return b - a; });
     const entete =
       '<div class="kta-prof-ligne kta-prof-entete" aria-hidden="true">' +
@@ -77,6 +79,7 @@
       const haut = Number(h[k]) > 0 ? Number(h[k]) : _defautH();
       const nom = n > 0 ? "+" + n : String(n);
       const regle = Number(pl[k]) > 0 ? String(Number(pl[k])) : "";
+      const duPlan = Number(plp[k]) > 0 ? String(Number(plp[k])) : "";
       return '<div class="kta-prof-ligne" data-ligne="' + k + '">' +
                '<span class="kta-prof-niv">' + nom + '</span>' +
                '<input type="number" class="kta-cfg-input kta-prof-val" data-niv="' + k + '" step="0.5" ' +
@@ -88,8 +91,8 @@
                  'aria-label="' + _esc(_t("prof.col.ecart") + " " + nom) + '" title="' + _esc(_t("prof.ecartTitre")) +
                  '">' +
                '<input type="number" class="kta-cfg-input kta-prof-pl" data-pl="' + k + '" step="0.1" min="0.1" ' +
-                 'data-regle="' + _esc(regle) + '" aria-label="' + _esc(_t("prof.col.plancher") + " " + nom) +
-                 '" value="' + _esc(regle || _defautPl()) + '">' +
+                 'data-regle="' + _esc(regle) + '" data-plan="' + _esc(duPlan) + '" aria-label="' +
+                 _esc(_t("prof.col.plancher") + " " + nom) + '" value="' + _esc(regle || duPlan || _defautPl()) + '">' +
                '<label class="kta-prof-sans" title="' + _esc(_t("prof.sansTitre")) + '">' +
                  '<input type="checkbox" data-sans="' + k + '"' + (sansProf ? " checked" : "") +
                  ' aria-label="' + _esc(_t("prof.sans") + " " + nom) + '">' +
@@ -156,8 +159,12 @@
     // indication ; « regle » = sols incomplets : le réglage, saisissable (défaut affiché). 🩸 Jamais l'écart négatif
     // affiché : une épaisseur négative ne veut rien dire et la 3D ne la lit pas. Sol du niveau pas au-dessus de celui
     // du dessous (incohérent, signalé) : « sols », vide — la 3D n'y pose pas de dalle (vue3dNiveaux.js > _epDalleEntre).
+    // 🩸 Champ vidé, ce qui s'applique est le plancher du plan-config s'il en fixe un (`data-plan`), pas le défaut :
+    // l'indication et la valeur affichée le montrent.
     racine.querySelectorAll(".kta-prof-pl").forEach(function (el) {
       const k = el.getAttribute("data-pl"), dessous = String(Number(k) - 1);
+      const duPlan = Number(el.getAttribute("data-plan")) > 0 ? Number(el.getAttribute("data-plan")) : null;
+      const dalle = duPlan !== null ? duPlan : _defautDalle();
       const parSols = Number.isFinite(lu.profondeurs[k]) && Number.isFinite(lu.profondeurs[dessous]);
       const ecartDessous = parSols && typeof window.calculerNiveauVertical === "function"
         ? window.calculerNiveauVertical(Number(dessous), lu.profondeurs, function (c) {
@@ -170,13 +177,13 @@
       el.setAttribute("data-etat", etat);
       el.disabled = etat === "sols";
       el.title = _t(etat === "sols" ? "prof.plancherParSols"
-        : (etat === "dalle" ? "prof.plancherDalle" : "prof.plancherTitre"), { d: _nombreLocal(_defautDalle()) });
-      el.placeholder = etat === "dalle" ? _nombreLocal(_defautDalle()) : "";
+        : (etat === "dalle" ? "prof.plancherDalle" : "prof.plancherTitre"), { d: _nombreLocal(dalle) });
+      el.placeholder = etat === "dalle" ? _nombreLocal(dalle) : "";
       if (etat === "sols") { el.value = ecartDessous === null || ecartDessous < 0 ? "" : String(ecartDessous); return; }
       // Le champ en cours de frappe garde ce qu'on y tape ; sinon il montre le réglage (ou, hors dalle, le défaut).
       if (el === document.activeElement && avant === etat) return;
       const regle = el.getAttribute("data-regle") || "";
-      el.value = regle || (etat === "dalle" ? "" : String(_defautPl()));
+      el.value = regle || (etat === "dalle" ? "" : String(duPlan !== null ? duPlan : _defautPl()));
     });
     _majIncoherences(racine, lu);
   }
@@ -287,6 +294,15 @@
       const v = (typeof window.getNiveauVertical === "function") ? window.getNiveauVertical(n) : null;
       if (v && v.sourcePlancher && v.sourcePlancher !== "defaut") planchers[String(n)] = v.plancherM;
     });
+    // Planchers du plan-config : ce qui s'applique quand un champ est vidé (indication du champ, _majEcarts).
+    const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.niveauxPlancher;
+    const planchersPlan = {};
+    if (pc && typeof pc === "object") {
+      niveaux.forEach(function (n) {
+        const v = Number(pc[String(n)]);
+        if (Number.isFinite(v) && v > 0) planchersPlan[String(n)] = v;
+      });
+    }
     const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
 
     const modal = document.createElement("div");
@@ -303,7 +319,7 @@
           (mono ? '<p class="kta-prof-hint">' + _esc(_t("prof.hintMono")) + '</p>' : "") +
           (vierge && !mono ? '<p class="kta-prof-hint kta-prof-propose">' + _esc(_t("prof.propose")) + '</p>' : "") +
           '<div id="kta-prof-table">' + tableHtml(mono ? [0] : niveaux, sols, hauteurs,
-            { mono: mono, planchers: planchers }) + '</div>' +
+            { mono: mono, planchers: planchers, planchersPlan: planchersPlan }) + '</div>' +
           (mono ? "" : '<p class="kta-prof-hint kta-prof-avert">⚠️ ' + _esc(_t("prof.avert")) + '</p>') +
           '<div class="kta-prof-actions">' +
             '<button class="kta-btn kta-btn-ghost kta-btn-small" id="kta-prof-plan" type="button" title="' +
