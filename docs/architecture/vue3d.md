@@ -1764,11 +1764,12 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   roche (`_solGarde` : pièce du dessous moins les pièces du dessus, exactement ; moins ses chambres en mixte, par cases
   de `DALLE_ENTRE.caseChambre` = 0,5 m, bord en escalier) ; là, la galerie du dessous monte librement dans la tranche
   commune. On ne passe de l'un à l'autre que par un trou explicite : sol abaissé qui débouche, zone jonction (trémie),
-  passage de niveau (POI jonction, ▲▼) — ils écrivent le même bit que le sol, la dalle comprise. **Structures**
+  passage de niveau (POI jonction, ▲▼) — ils percent le sol et la dalle (ci-dessous, percement). **Structures**
   (vide partout, aucune pièce) : le sol du dessus et sa dalle couvrent l'**emprise** du niveau du dessus
   (`_empriseDessus` = `map.js > ktaEmpriseCalques(n)`, boîte englobante de ses calques image, affichés ou non ; niveau
   0, dont l'image est celle du plan, ou niveau sans calque : tout le plan). Un voisin du dessus est troué hors de cette
-  boîte, à la hauteur de la face de sa dalle, et bordé d'un flanc de pierre (`_placerEmprise`, `v.plans.emprise`) ; le
+  boîte (sol et face du dessous, chacun à sa hauteur) et bordé d'un flanc de pierre (`_placerEmprise`,
+  `v.plans.emprise`) ; le
   sol du niveau actif au-dessus reste dessiné partout (c'est celui qu'on marche). Risque accepté (décision produit) :
   un plan entremêlé vu en structures est fermé à hauteur de dalle sur l'emprise tant qu'aucun trou explicite n'est
   posé. Sans place pour une dalle (borne ci-dessous), le sol du dessus reste troué
@@ -1787,15 +1788,32 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     trouée comme lui) : `v.plans.dalle` sous le sol d'un voisin du dessus, `e.dalle` sous celui du niveau actif
     (`_placerVoisins`, `_placerDalleActif`, `_matDalle`) ; en galerie (pas de plan d'un seul tenant), pièces du dessous
     ∩ pièces du dessus dans les tuiles du dessous (`_dallesGalerie`, `_matDalleGalerie` : ciel des galeries, même
-    gabarit). Flancs de pierre (famille `dalleEntre`) : au bord de chaque trou du sol du dessus là où la dalle continue,
-    tournés vers le trou (`_flancsTrou`) ; en mixte, aussi le long des tubes du dessous qui bordent la roche ou une
-    chambre, décollés de 2 cm vers la roche (`_flancsDalleEntre` : vus aux bouts ouverts, cachés ailleurs par les
-    parois). Entre le niveau actif et un niveau montré seulement ; l'épaisseur entre dans la signature d'un voisin
-    gardé (`_sigEntre`).
-  - 🩸 Le trou du sol d'un **voisin du dessus** est posé à la hauteur de la face du dessous de sa dalle, pas à celle de
-    son sol : la face d'un seul tenant (même bit) tombe alors pile au bord du trou vue d'en bas ; à la hauteur du sol
-    elle débordait dans le trou et cachait le flanc (parallaxe). Ce sol n'est vu que par-dessus, et le niveau actif est
-    dessous. Le trou du sol du **niveau actif** (vu par-dessus) reste à son sol.
+    gabarit). Flancs de pierre : au bord de chaque trou du sol du dessus là où la dalle continue, tournés vers le trou
+    (`_flancsTrou`) ; en mixte, aussi le long des tubes du dessous qui bordent la roche ou une chambre, décollés de
+    2 cm vers la roche (`_flancsDalleEntre` : vus aux bouts ouverts, cachés ailleurs par les parois). Famille
+    `dalleEntre` (dalle d'un voisin du dessus : cachée en vue d'édition avec lui et les plafonds) ou `dalleSous`
+    (dalle sous le sol du niveau actif, dans les tuiles du voisin du dessous : vue aussi en vue d'édition,
+    `vue3dObjets.js > _familleFlancs`). Entre le niveau actif et un niveau montré seulement ; l'épaisseur entre dans
+    la signature d'un voisin gardé (`_sigEntre`).
+  - **La dalle est un volume, percée sans parallaxe** (décision produit du 06/12/2026) : on la lit des deux côtés —
+    face du dessous vue d'en bas, sol vu d'en haut — et sa **tranche** (son épaisseur) partout où elle s'arrête : bout
+    d'une galerie du dessus au-dessus d'une galerie du dessous qui continue, pont d'une galerie qui en croise une
+    autre, bord d'un débouché (`vue3d.js > _pansDebouche` : la roche du bord descend jusqu'à la face du dessous,
+    `toit`), d'une zone jonction (`_zoneJonction` : dehors, le vide du plus bas s'arrête sous la dalle), d'une galerie
+    inclinée ou d'un passage (leurs parois), de l'emprise en structures. Le sol et la face du dessous sont deux plans
+    du gabarit : un trou plat posé à une seule hauteur se décalait sur l'autre selon l'œil (le trou « bougeait »).
+    Chaque ouverture pose donc son trou à la hauteur du sol (ordre −1, lu par le sol) **et** à celle de la face du
+    dessous (`_capDalle`, lots `"d<bit>"` des trous, bits `GABARIT.sol` et `GABARIT.vSolHaut` seulement) ; les faces
+    du dessous (`e.dalle`, `v.plans.dalle`, `_dallesGalerie`) se dessinent entre la pose et l'effacement de ces trous
+    (`ORDRE_DALLE` : cap −3, face −2,5, effacer −2 sans test de profondeur, `_matsCapDalle`, `_maillesTrous`), chacune
+    trouée à sa propre hauteur. `KtaVue3D.rayon` rejoue le gabarit dans cet ordre (trous posés, effacés, lus par chaque
+    surface à son tour). 🩸 Une face du dessous transparente quitterait l'ordre des opaques : jamais estompée ; le bit
+    `GABARIT.transparence` (ordre −1) ne la touche pas (jamais vers un niveau entremêlé), ni le bit `GABARIT.conduit`
+    du sommet d'un conduit : un puits qui monte à travers la dalle d'un voisin du dessus entremêlé la perce lui-même
+    (`vue3dObjets.js > _puits` : trous à ses deux hauteurs, parois sur son épaisseur). Un sol abaissé qui ne débouche
+    pas troue le sol, jamais la face du dessous. Relevé : checkup § 50 quater (`KTA_V3D_SEUL=dalle-epaisseur` : tranche à
+    mi-épaisseur aux bords, et visées à 2 cm de part et d'autre du bord du débouché et du pont depuis des œils
+    dessous, dessus, de biais et de loin : le même contour sur les deux plans).
   - **Marche** (niveau actif dessous) : le plafond est la face du dessous partout où le sol du dessus n'est pas troué —
     dans un tube du niveau, sous le vide du dessus seulement ; en mixte hors des tubes, partout ; en structures, dans
     l'emprise du dessus (`e.dallesPas`, `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
@@ -1842,7 +1860,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   déjà les structures des deux niveaux au sol).
 - **Relevés** : `KtaVue3D.altitude(x, y)` (sol, plafond, zone, pente au point), `KtaVue3D.entremeles()` (tranches,
   parois dessinées, trous, plans cachés, niveaux qui bloquent, structures en pente). Checkup `checkup-vue-3d.js` § 50
-  (`KTA_V3D_SEUL=entremeles`), § 50 bis (`=dalle`), § 50 ter (`=dalle-dessus`), § 51 (`=zonejonction`), § 53 (`=jonction-tremie`) et § 54
+  (`KTA_V3D_SEUL=entremeles`), § 50 bis (`=dalle`), § 50 ter (`=dalle-dessus`), § 50 quater (`=dalle-epaisseur`),
+  § 51 (`=zonejonction`), § 53 (`=jonction-tremie`) et § 54
   (`=jonction-piliers` : structures des deux niveaux à cheval sur la zone, vues du 0 et du +1).
 
 ## Rechercher depuis la 3D (QCM du 08/11/2026 ; sans déplacement, décision du 02/12/2026)
