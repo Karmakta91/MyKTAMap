@@ -662,7 +662,7 @@
     };
     sub.innerHTML = `
       <div class="kta-readme-modal-boite kta-recal-boite">
-        <div class="kta-readme-modal-entete">
+        <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${window.ktaIcone("repeat")} ${t("recalscan.titre")}</span>
           <button class="kta-panneau-close" id="kta-recal-close" aria-label="${t("recalscan.fermer")}">✕</button>
         </div>

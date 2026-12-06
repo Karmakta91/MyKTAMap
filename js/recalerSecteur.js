@@ -383,7 +383,7 @@
   function _panneauHtml() {
     return `
       <div class="kta-readme-modal-boite kta-recal-boite">
-        <div class="kta-readme-modal-entete">
+        <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${_ico("move")} ${_esc(_t("recalsect.titre"))}</span>
           <button class="kta-panneau-close" data-recsect="fermer"
             aria-label="${_esc(_t("recalsect.fermer"))}">✕</button>

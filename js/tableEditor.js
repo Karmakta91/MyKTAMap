@@ -1903,7 +1903,7 @@
     sub.style.zIndex = "100001";
     sub.innerHTML = `
       <div class="kta-readme-modal-boite" style="max-width:480px; height:auto; max-height:90vh;">
-        <div class="kta-readme-modal-entete">
+        <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${window.ktaIcone("eraser")} ${t("tabledit.dedup.titre")}</span>
           <button class="kta-panneau-close" id="kta-tbl-dedup-close">✕</button>
         </div>
