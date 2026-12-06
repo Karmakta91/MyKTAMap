@@ -939,6 +939,26 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.37.0 — itinéraire : passages bas, chatières et profondeur d'eau (branche `iti-eviter-bas-auto`)
+
+- 🧭 **Itinéraire : trois cases « Éviter : passages bas < 1,5 m / chatières < 1 m / eau profonde »** (`js/pathfinder.js >
+  _coutPassagesSegment`, `_chatieresDe`, `_preparerPassages`, `textesPassages`, `_coutMasseSegment > sousBas`,
+  `js/interfaceItineraire.js > _optsPassages`, `_lignesPassagesTrajet`, `js/interPlanRoute.js > _eviterDe`,
+  `js/itiGuidage.js > ouvrirFeuilleDeRoute`, `lang/*.json` `iti.passages.*`). Décochées par défaut, mémorisées par plan ;
+  cochée, le passage est contourné dès qu'un autre chemin existe, traversé sinon et dit (« Aucun autre chemin ne
+  l'évite »), jamais une impasse. Sans case, une chatière (1,8 m, même grille que la masse au sol, jamais coupée) et
+  une eau genoux-cuisses (×1,5) ou profonde (×3) ralentissent le temps estimé (fenêtre, guidage, sortie d'urgence).
+- 🕳️ **Chatière : champ « Hauteur libre (m) »** dans la fenêtre du point (`js/poiChatiere.js`, nouveau ; `js/editor.js`,
+  fiche `js/utils.js > buildPointPopupHtml`), champ `hauteurLibre` ; vide = inconnue, comptée sous 1 m.
+- 💧 **Eau : profondeur en crans** Inconnue / Flaque / Genoux-cuisses / Profonde dans la bulle de la zone
+  (`js/utils.js > _eauHtml`, `js/convertirObjet.js > changerProfondeurEau`), champ `profondeurEau` ; bleu plus sombre à
+  chaque cran par le canon (`js/styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`).
+- Données : session, calques, Tableur, export anonymisé, KMZ (`mkm:hauteurLibre`, `mkm:profondeurEau`) et GeoJSON
+  (propriétés, relues par l'import SIG) ; un ancien plan sans ces champs garde le comportement d'avant.
+- Garde-fous : `scripts/check-iti-passages.js` (pre-commit), `scripts/smoke/checkup-iti-passages.js` (Chromium et
+  WebKit) ; `check-uid.js` compte le nouveau setter. Doc : `multilevel-pathfinding.md` § Passages bas, chatières, eau,
+  `data-formats.md`, guides FR / EN / ES, aide intégrée. L'eau profonde en 3D reste au backlog (`vue3d-eau-profonde`).
+
 #### Après la v2.37.0 — fiches : position GPS du point précis, ligne GPS dans la Vue OSM (branche `fiches-gps-point-precis`)
 
 - 🎯 **Fiches : la position GPS d'un point est celle de son point précis, et la fiche de la Vue OSM a sa ligne GPS** (`js/utils.js > ktaLigneGpsHtml`, `js/osmHomePreview.js`, `js/osmView.js > _renderPoi`, `css/style.css` `.kta-popup-gps-precis`, `lang/*.json` `poi.gpsPrecis`, `vue-osm.md`, `ui.md` § Point précis, `checkup-fiches-gps-precis.js`) : la fiche du plan et celle de la carte de l'accueil donnaient la position de l'icône, souvent décalée pour rester lisible, et la fiche d'un point de la fenêtre Vue OSM n'avait pas de ligne GPS. Les trois fiches partagent maintenant une seule ligne : position du point précis s'il existe (une chatière : le milieu de son tracé), mentionnée « Point précis » au-dessus des coordonnées, sinon celle de l'icône ; même bouton copier ; plan non géoréférencé : pas de ligne. La ligne du tag de la fiche Vue OSM perd son opacité (texte méta de la charte), comme celle de l'accueil.
