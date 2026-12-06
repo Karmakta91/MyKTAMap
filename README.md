@@ -942,6 +942,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.38.0 — détection : dire qu'un pilier se reprend (branche `detection-retouche-aide`)
+
+- 💡 **Détecter piliers et fronts : la retouche d'un pilier se découvre** (`js/detectionStructures.js > _astuceRetouche`, `ctx.astuceRetouche`, `js/oomGuard.js > showToast` `opts.action`, `js/interfaceDocs.js` section `detection` et `AIDE_PAR_MODALE`, `lang/*.json` `detect.astuce.*` `aide.sec.detection.*`, guides, `plans-loader.md`, `ui.md`, `checkup-detection.js`) : deux utilisateurs reprenaient à la main des piliers mal détectés sans savoir qu'ils se retouchent. Après le premier « Ajouter » qui pose un pilier sur la carte (détection ou Remplir au clic), un message le dit une fois par appareil (« Appui long sur un de ses coins… », clé `myktamap_detect_astuce_retouche_v1`), avec un bouton **Aide** ; tu par le réglage des notifications, il attend le prochain « Ajouter ». Le bandeau de détection a un bouton d'aide (rond sur son bord haut, sans le hausser) vers une nouvelle fiche « Détecter sur l'image du plan » : son parcours et **Corriger un pilier après coup** (coins, Additionner des structures, Supprimer, piliers soudés). Les guides remplacent « à la main » par ce paragraphe. Un toast peut porter un bouton (`opts.action`, 10 s).
+
 #### v2.38.0 (06/12/2026) — Escaliers en colimaçon, itinéraire qui évite les passages bas, plafond fermé entre niveaux superposés (branche `Karma_dev`)
 
 > Écart avec la prod v2.37.0.

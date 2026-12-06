@@ -727,7 +727,8 @@ const AIDE_PAR_MODALE = {
   "kta-jct-modal":            "multi-niveau",
   "kta-prof-modal":           "multi-niveau",
   "kta-depannage-modal":      "depannage",
-  "kta-vue3d":                "vue-3d"
+  "kta-vue3d":                "vue-3d",
+  "kta-detect-bandeau":       "detection"
 };
 
 function ktaAideContextuelleActive() {
@@ -862,7 +863,8 @@ const AIDE_SECTIONS = [
   "astuces", "depannage", "liaisons-inter-plan", "carnet",
   "vue-osm",
   "heatmap", "vibration",
-  "je-suis-perdu", "urgence-xl", "itineraire", "corriger", "multi-niveau", "vue-3d"
+  "je-suis-perdu", "urgence-xl", "itineraire", "corriger", "multi-niveau", "vue-3d",
+  "detection"
 ];
 
 // Catégories dans l'ordre des chapitres du guide. « Pour aller plus loin » reçoit ce qui est désactivé
@@ -872,7 +874,7 @@ const AIDE_CATEGORIES = [
   { cle: "urgence",       slugs: ["sortie-urgence", "urgence-xl", "je-suis-perdu"] },
   { cle: "carte",         slugs: ["legende", "recherche", "vue-osm", "histoire", "liaisons-inter-plan"] },
   { cle: "reperer",       slugs: ["menu-tracker", "tracker", "itineraire", "vue-3d", "mesure", "multi-niveau"] },
-  { cle: "annoter",       slugs: ["edition-points", "traces", "zones", "structures", "corriger",
+  { cle: "annoter",       slugs: ["edition-points", "traces", "zones", "structures", "detection", "corriger",
                                   "historique-undo"] },
   { cle: "donnees",       slugs: ["carnet", "stats-session", "favoris", "profil", "enregistrer",
                                   "charger-import", "import-sig", "bibliotheque-plans"] },

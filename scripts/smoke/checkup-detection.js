@@ -11,7 +11,8 @@
 //   2. aperçu : 16 piliers et 2 fronts, RIEN d'écrit avant « Valider » ; un toucher en retire un ; curseur de
 //      tolérance = valeur appliquée aux masses, le front hors curseur ; case « Retirer les bandes » (recalcul) ;
 //   3. « Valider » : 17 structures (11 pilier-1, 4 pilier-2, 2 front-1), uid + updatedAt, contour au pixel près,
-//      fronts aux bons bouts ; UNE étape ⏪ les retire toutes ;
+//      fronts aux bons bouts ; UNE étape ⏪ les retire toutes ; astuce « reprendre un pilier » au premier Valider
+//      seulement (bouton Aide → fiche de détection), bouton d'aide du bandeau vers la même fiche ;
 //   4. entrée 📊 Éditeur de données : couleurs retenues pour le plan, même parcours ; multi-niveau : pilier-2 au
 //      niveau −1, signalé masqué ; relancer sur la même zone → 0 nouveau, 18 déjà présents ;
 //   5. couleurs jamais exportées avec le profil ; Échap ferme et rend la rotation ; lecture seule : refusé ;
@@ -172,6 +173,35 @@ async function detecterCadre(page, O) {
     return e && e.etape === "apercu";
   }, 60000);
 }
+// Fiche d'aide ouverte (sous-fenêtre de l'Aide) : titre sans son emoji de tête (dessiné en SVG) et fiche de
+// détection (rubrique « Corriger un pilier après coup », qui nomme Additionner des structures).
+function ficheAide(page) {
+  return page.evaluate(function () {
+    const ov = document.getElementById("kta-aide-submodal");
+    if (!ov) return null;
+    const txt = ov.textContent || "";
+    const titre = window.I18n.t("aide.sec.detection.titre").replace(/^\S+\s/, "");
+    return { detection: txt.indexOf(titre) >= 0 && txt.indexOf(window.I18n.t("addit.bouton")) >= 0 };
+  });
+}
+async function fermerAide(page) {
+  await page.evaluate(function () { const b = document.getElementById("kta-aide-sub-close"); if (b) b.click(); });
+  await page.waitForTimeout(200);
+}
+// Toasts de l'astuce « reprendre un pilier » affichés (texte du dico).
+function astuces(page) {
+  return page.evaluate(function () {
+    const m = window.I18n.t("detect.astuce.retouche");
+    return Array.prototype.filter.call(document.querySelectorAll("#kta-toasts .kta-toast"), function (t) {
+      const msg = t.querySelector(".kta-toast-msg");
+      return msg && msg.textContent === m && !t.classList.contains("kta-toast-leaving");
+    }).map(function (t) {
+      const b = t.querySelector(".kta-toast-action");
+      return { bouton: b ? b.textContent : null };
+    });
+  });
+}
+
 function nosStructures(page) {
   return page.evaluate(function () {
     return window.getStructures().filter(function (s) { return /^(pilier|front)-[12]$/.test(s.type); })
@@ -356,6 +386,25 @@ async function suite(nav) {
   e = await etat(page);
   verifier(e.apercu && e.apercu.retires === 1, "un toucher sur un objet de l'aperçu le retire", e.apercu);
 
+  // Bouton d'aide du bandeau : posé dans l'en-tête gardé, toujours là après les réécritures de l'aperçu, un seul ;
+  // il ouvre la fiche « Détecter sur l'image du plan » sans fermer le parcours.
+  const aideBandeau = await page.evaluate(function () {
+    const b = document.getElementById("kta-detect-bandeau");
+    return { n: b.querySelectorAll(".kta-aide-ctx-btn").length,
+             enTete: !!b.querySelector(".kta-detect-entete > .kta-aide-ctx-btn") };
+  });
+  verifier(aideBandeau.n === 1 && aideBandeau.enTete,
+    "bouton d'aide du bandeau : un seul, dans l'en-tête, encore là à l'aperçu", aideBandeau);
+  await page.click("#kta-detect-bandeau .kta-aide-ctx-btn");
+  await page.waitForTimeout(300);
+  let fiche = await ficheAide(page);
+  verifier(fiche && fiche.detection && !!(await etat(page)),
+    "le bouton d'aide ouvre la fiche de détection (Corriger un pilier après coup), parcours toujours ouvert", fiche);
+  await fermerAide(page);
+  const lsAvant = await page.evaluate(function () {
+    return localStorage.getItem("myktamap_detect_astuce_retouche_v1");
+  });
+
   // ── 3. Valider, puis ⏪ ──
   await bouton(page, "valider");
   await page.waitForTimeout(600);
@@ -363,6 +412,21 @@ async function suite(nav) {
   const poses = s.slice(avant);
   verifier(poses.length === 17 && !(await etat(page)), "« Valider » : 17 structures posées, parcours fermé",
     poses.length);
+  // Astuce du premier « Ajouter » : une fois par appareil, toast avec un bouton Aide vers la même fiche.
+  const ast1 = await astuces(page);
+  const lsApres = await page.evaluate(function () {
+    return localStorage.getItem("myktamap_detect_astuce_retouche_v1");
+  });
+  verifier(lsAvant === null && ast1.length === 1 && ast1[0].bouton === await page.evaluate(function () {
+    return window.I18n.t("detect.astuce.aide");
+  }) && lsApres === "1", "premier « Ajouter » : astuce « appui long sur un coin » avec un bouton Aide, retenue " +
+    "sur l'appareil", { avant: lsAvant, astuces: ast1, apres: lsApres });
+  await page.click("#kta-toasts .kta-toast-action");
+  await page.waitForTimeout(400);
+  fiche = await ficheAide(page);
+  verifier(fiche && fiche.detection && (await astuces(page)).length === 0,
+    "le bouton Aide de l'astuce ouvre la fiche de détection et ferme le toast", fiche);
+  await fermerAide(page);
   const nb = function (ty) { return poses.filter(function (x) { return x.type === ty; }).length; };
   verifier(nb("pilier-1") === 11 && nb("pilier-2") === 4 && nb("front-1") === 2,
     "types : 11 pilier-1 (A), 4 pilier-2 (B), 2 front-1",
@@ -412,6 +476,8 @@ async function suite(nav) {
       return t.textContent;
     }).join(" | ");
   });
+  const ast2 = await astuces(page);
+  verifier(ast2.length === 0, "deuxième « Ajouter » : plus d'astuce", ast2);
   verifier(toasts.indexOf(await page.evaluate(function () {
     return window.I18n.t("detect.toast.masquees", { n: 4 });
   })) >= 0, "les 4 pilier-2 rangés au niveau −1 sont signalés masqués", { toasts: toasts.slice(0, 160),
