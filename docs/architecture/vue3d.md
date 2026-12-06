@@ -1780,8 +1780,9 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux éloignés, faisaient ramper partout), **bornée** :
   la face du dessous reste au moins `DALLE_ENTRE.passage` = 0,7 m (`MASSE.ramper` + `MASSE.marge` : on y passe à plat
   ventre, l'œil sous la face) au-dessus du sol du dessous ; moins de place que cela : pas de dalle (`_epDalleEntre`).
-  Trois rendus. L'utilisateur la règle dans la table des niveaux : au-dessus d'un écart négatif, la case **Plancher**
-  du niveau du dessus est l'épaisseur de la dalle, saisissable, vide = 0,5 en indication (multilevel-pathfinding.md § Saisie).
+  Trois rendus. L'utilisateur la règle dans la table des niveaux : au-dessus d'un écart négatif, la case
+  **Plancher** du niveau du dessus est l'épaisseur de la dalle, saisissable, vide = 0,5 en indication
+  (multilevel-pathfinding.md § Saisie).
   - **Dessin** : face du dessous — en mixte et en structures, d'un seul tenant (matériau du plafond, au gabarit du sol qu'elle porte :
     trouée comme lui) : `v.plans.dalle` sous le sol d'un voisin du dessus, `e.dalle` sous celui du niveau actif
     (`_placerVoisins`, `_placerDalleActif`, `_matDalle`) ; en galerie (pas de plan d'un seul tenant), pièces du dessous
