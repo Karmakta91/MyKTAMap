@@ -39,7 +39,7 @@
     site:      "https://myktamap.fr",
     license:   "CC BY-NC-SA 4.0",
     licenseUrl:"https://creativecommons.org/licenses/by-nc-sa/4.0/",
-    build:     "v2.37.0",
+    build:     "v2.38.0",
     note:      "Usage commercial interdit sans accord ecrit prealable."
   });
 

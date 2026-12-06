@@ -85,11 +85,12 @@
   const RETOUR_MAX_M = 1.5;
   const RETOUR_PAS_M = 0.1;
   // Passages entre niveaux (m) : dimensions des volumes de la vue 3D (vue3d.js > VOLUME les lit ici) : escalier
-  // (jes, eso) 2,5 de volée × 1,5, puits carré (jpe, jps, peo) 1,2, aération (pa) 0,8 ; cadre doré au
+  // (jes, eso, esf) cage carrée de 2 m de côté, celle d'un colimaçon de 2 m de diamètre (vue3d.js > COLIMACON), puits
+  // carré (jpe, jps, peo) 1,2, aération (pa) 0,8 ; cadre doré au
   // sol de `cadre` à `marge` de la bouche ; galerie inclinée d'un tracé jonction de `pente` de large quand un de ses
   // bouts n'est raccordé à aucune galerie (pente() : sinon la largeur de la galerie raccordée, RACCORD_PENTE_M). Le
   // volume s'aligne sur l'axe le plus proche à moins de DIR_PASSAGE_M (plusProche, même règle).
-  const PASSAGE = { escalier: [2.5, 1.5], puits: 1.2, aeration: 0.8, pente: 1.6, marge: 0.12, cadre: 0.08 };
+  const PASSAGE = { escalier: [2, 2], puits: 1.2, aeration: 0.8, pente: 1.6, marge: 0.12, cadre: 0.08 };
   const DIR_PASSAGE_M = 10;
   // m : un bout de tracé jonction dont l'axe d'une galerie de son niveau passe à moins de cette distance y est raccordé
   // (pente() prend sa largeur). Un bout posé sur la galerie (accroché par la carte) est à 0 ; 1,5 m tolère un bout
@@ -1075,7 +1076,7 @@
   // dont l'emprise est la plus près du POI, pas forcément celle voulue : seul un raccord validé du niveau tranche.
   // Rendu structures, chambre, rien à PROCHE_M : le point tel quel. L'axe (DIR_PASSAGE_M) est lu à la place finale,
   // avec le côté d'entrée (_entree). `niche` (escalier : jes, eso, esf ; décision produit, jamais en plein milieu de
-  // la galerie) : volée en niche latérale (_niche), sauf POI au bout d'un cul-de-sac ou au-delà (_auFond : volée dans
+  // la galerie) : cage en niche latérale (_niche), sauf POI au bout d'un cul-de-sac ou au-delà (_auFond : cage dans
   // l'axe vers le fond, règle ci-dessus). `paroi` (PAROI) : sur la paroi du côté du POI (_surParoi).
   // `cone` (pc, psf, fontis) : dans un tube, la place porte aussi celle du cône d'éboulis (_coneDans) ; ailleurs,
   // aucune (cône centré sur la place, de son rayon : rien ne change en chambre, en structures ni sans axe).
@@ -1137,12 +1138,12 @@
   // Pièce d'une emprise de passage (_emprisesPassages) : bouche dans le tube (« passage ») ou niche d'escalier.
   function _estPassage(P) { return P.genre === "passage" || P.genre === "niche"; }
 
-  // Niche latérale d'un escalier → place | null. Volée perpendiculaire à l'axe de `axe` ({ x, y, w } : point de l'axe
-  // et demi-largeur), pied contre la paroi (à w de l'axe), montée ou descente vers le côté du POI ; POI sur l'axe (à
+  // Niche latérale d'un escalier → place | null. Cage du colimaçon hors de la galerie de `axe` ({ x, y, w } : point de
+  // l'axe et demi-largeur), un côté contre la paroi (à w de l'axe), du côté du POI ; POI sur l'axe (à
   // 1 cm près) : à gauche du sens du tracé, carte nord en haut. ⚠️ contrat : ang = normale vers la niche, entree = −1
-  // (vue3dObjets.js > _marches : le pied, −a, contre la paroi) ; son emprise (_emprisesPassages, pièce « niche ») ouvre la
+  // (vue3d.js > _heliceDe : le palier, côté −a, contre la paroi) ; son emprise (_emprisesPassages, pièce « niche ») ouvre la
   // paroi, le passage de la galerie reste libre. 🩸 POI loin de la paroi : la niche reste contre elle (profondeur de
-  // la volée), jamais au POI ; une galerie voisine à moins de la profondeur d'une volée n'est pas évitée.
+  // la cage), jamais au POI ; une galerie voisine à moins de cette profondeur n'est pas évitée.
   function _niche(C, axe, x, y) {
     const sc = C.sc, pp = C.plusProche(axe.x, axe.y, DIR_PASSAGE_M * sc), r = pp ? C.aretes[pp.arete] : null;
     if (!r || !r.l) return null;
@@ -1168,14 +1169,14 @@
   }
 
   // POI au bout d'un cul-de-sac ou au-delà ? pp : axe le plus proche du POI, projection bornée à un nœud de degré 1
-  // (la volée y prolonge la galerie).
+  // (la cage y prolonge la galerie).
   function _auFond(C, pp) {
     const r = C.aretes[pp.arete], bout = pp.t <= 1e-9 ? r.a : pp.t >= 1 - 1e-9 ? r.b : null;
     return bout !== null && (_graphe(C.aretes).adj.get(bout) || []).length === 1;
   }
 
   // Côté d'entrée d'un volume posé sur l'axe pp (plusProche) : +1 = vers b (le sens de `ang`), −1 = vers a, 0 =
-  // égalité à 1 cm près ou boucle. ⚠️ contrat (vue3dObjets.js > _marches) : la galerie continue le plus longtemps de ce
+  // égalité à 1 cm près ou boucle. ⚠️ contrat (vue3d.js > _heliceDe) : la galerie continue le plus longtemps de ce
   // côté (le tronçon jusqu'au nœud, puis toute la galerie atteinte de ce nœud sans repasser par l'arête) : on arrive
   // le plus souvent par là ; au bout d'un cul-de-sac, c'est le côté ouvert. Arête dans une boucle (l'autre nœud
   // atteint sans elle) : les deux côtés mènent partout, 0. 🩸 Le sens a → b d'une arête est celui du dessin du
@@ -1223,7 +1224,7 @@
     return versB > versA ? 1 : -1;
   }
 
-  // Escalier (jes, eso par leur moyen ; esf, accès sans passage) : volée en niche (_niche).
+  // Escalier (jes, eso par leur moyen ; esf, accès sans passage) : colimaçon en niche (_niche).
   function _estEscalier(tag) {
     const J = window.KtaPoiJonction;
     return ACCES[tag] === "escalier" || (!!J && J.moyen(tag) === "escalier");

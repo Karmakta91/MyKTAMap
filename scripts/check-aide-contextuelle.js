@@ -49,8 +49,10 @@ let table = {};
       .map(function (f) { return lire("js/" + f); }).join("\n").split(src).join("");
 
     // 🩸 L'id ne suffit pas : sans en-tête reconnu, la modale ne reçoit jamais
-    // son ❓. Le fichier qui la crée doit porter une des deux familles d'en-tête.
+    // son ❓. Le fichier qui la crée doit porter une des familles d'en-tête, ou la
+    // construire par window.ktaFenetre (qui pose toujours .kta-readme-modal-header).
     const ENTETES = ["kta-readme-modal-header", "kta-tracker-modal-header", "kta-aide-ctx-entete"];
+    const PAR_FENETRE = /\bktaFenetre\s*\(/;
     const fichiers = fs.readdirSync(path.join(ROOT, "js"))
       .filter(function (f) { return f.endsWith(".js") && f !== "interfaceDocs.js"; })
       .map(function (f) { return { nom: f, txt: lire("js/" + f) }; });
@@ -62,9 +64,9 @@ let table = {};
       // Le fichier qui CRÉE la modale (`x.id = "…"`), pas le premier qui la
       // cite (ex. copyright.js cite `kta-itinerary-modal` sans son en-tête).
       const cite = fichiers.filter(function (f) { return f.txt.indexOf('"' + id + '"') >= 0; });
-      const cree = new RegExp("\\.id\\s*=\\s*\"" + id + "\"|id=\\\\?\"" + id + "\\\\?\"");
+      const cree = new RegExp("\\.id\\s*=\\s*\"" + id + "\"|id=\\\\?\"" + id + "\\\\?\"|\\bid:\\s*\"" + id + "\"");
       const src = cite.filter(function (f) { return cree.test(f.txt); })[0] || cite[0];
-      if (src && !ENTETES.some(function (h) { return src.txt.indexOf(h) >= 0; })) {
+      if (src && !PAR_FENETRE.test(src.txt) && !ENTETES.some(function (h) { return src.txt.indexOf(h) >= 0; })) {
         sansEntete.push(id + " (" + src.nom + ")");
       }
     });

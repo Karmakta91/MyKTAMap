@@ -34,6 +34,16 @@
 
 ## Maintenant
 
+- **Escalier vers le jour : le pas s'arrête au plafond** — un eso / esf sans niveau lié au-dessus monte de la hauteur
+  du niveau + 6 m et se gravit sans issue (lot escalier-colimacon). Arrêter le pas au plafond du niveau. Reco KARMA 06/12/2026.
+  `qui: Claude · action: lot juste après le merge de la version en cours · fini: pas arrêté au plafond, checkup colimacon vert
+  · depuis: 06/12/2026 · taille: S · id: escalier-jour-plafond`
+
+- **Escalier à ciel ouvert dans un sol abaissé qui débouche** — aujourd'hui la bouche et les parois de l'escalier restent
+  « en l'air » au-dessus du trou. Le dessiner sans bouche ni cadre ; un essai fonctionnel du lot escalier-colimacon existe.
+  `qui: Claude · action: lot juste après le merge · fini: escalier à ciel ouvert dans le trou, palier au bord, checkups verts
+  · depuis: 06/12/2026 · taille: S · id: escalier-ciel-ouvert`
+
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
@@ -107,10 +117,16 @@
 
 ## Plus tard
 
-- **Vue 3D : l'eau à sa profondeur** — après le lot iti-eviter-bas-auto (profondeur d'eau en donnée), dessiner la
-  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous. Pas prioritaire (KARMA 06/12/2026).
+- **Escalier : cage ronde** — la vis de 2 m est inscrite dans une cage carrée de 2 × 2 m (emprise, bouche et dalle
+  inchangées). Une cage ronde toucherait une dizaine de contrats de la 3D. Reco KARMA 06/12/2026 : plus tard, lot à part.
+  `qui: Claude · action: topo si KARMA le demande · fini: cage ronde, contrats de la dalle et du puits tenus · depuis: 06/12/2026
+  · taille: M · id: escalier-cage-ronde`
+
+- **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
+  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
+  remplit toute la galerie ou tout le niveau (galerie noyée jusqu'au plafond). Pas prioritaire (KARMA 06/12/2026).
   `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
-  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde · après: iti-eviter-bas-auto`
+  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
@@ -132,27 +148,6 @@
 
 ## Entrant
 
-- **« Forcer la mise à jour » sans bump : un seul appui** — le bouton (interfaceMaintenance.js > mettreAJourCodeSeul) revérifie
-  l'ancienne adresse du SW ; un déploiement sans bump ne change que deploiement.json (swRegister.js > _suivre, sw.js?d=commit) :
-  il faut 2-3 appuis. Lire le repère, réinscrire sous le nouveau commit, attendre l'activation, puis purger. KARMA 06/12/2026.
-  `qui: Claude · action: lot juste après le merge v2.37.0 · fini: déploiement sans bump pris en un appui, checkup qui le simule
-  · depuis: 06/12/2026 · taille: S · id: forcer-maj-sans-bump`
-- **Fenêtres : un constructeur unique et les maquettes de Claude Design** — 65 fichiers écrivent leur en-tête de fenêtre à
-  la main (une croix mal placée venait d'une classe recopiée inexistante). Planche des composants dans Claude Design,
-  renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
-  `qui: Claude · action: QCM (API, fenêtres migrées d'emblée, planche) puis lot après le merge v2.37.0 · fini: ktaFenetre
-  utilisé par toute nouvelle fenêtre, cliquet au pre-commit, planche validée par KARMA · depuis: 06/12/2026 · taille: M · id: kta-fenetre`
-- **Fiches : position GPS du point précis, et ligne GPS dans la fenêtre Vue OSM** — la fiche du plan et celle de
-  l'accueil donnent la position de l'icône, pas celle du point précis (KtaPoiPrecis.cible) ; la fiche d'un point de la
-  fenêtre Vue OSM (osmView.js) n'a pas de ligne GPS. Décision KARMA 06/12/2026 (reco).
-  `qui: Claude · action: lot après le merge v2.37.0 · fini: les trois fiches donnent la position du point précis s'il existe,
-  avec copie, checkup vert · depuis: 06/12/2026 · taille: S · id: fiches-gps-point-precis`
-- **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
-  coût, l'eau n'a aucune profondeur. Donnée (profondeur par crans), 2D (fiche, rendu, annonce) et itinéraire (coût, cases
-  « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ») ; la 3D de l'eau profonde est HORS lot (KARMA 06/12/2026).
-  `qui: Claude · action: QCM (cases, seuils, crans d'eau, tag chatière, rendu 2D) puis lot après le merge v2.37.0
-  · fini: profondeur stockée et exportée, itinéraire contourne ou compte ces passages selon les cases, checks verts
-  · depuis: 06/12/2026 · taille: S · id: iti-eviter-bas-auto`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
@@ -170,18 +165,12 @@
   `qui: Claude · action: topo (grisé, filtres, exports) puis lot après le merge v2.37.0 · fini: au niveau du dessus, les
   structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
   · taille: S · id: carte-structures-recoupe`
-- **Checkup 3D sous WebKit : 6 échecs connus** — photosPoi (Blob refusé par IndexedDB de WebKit sous Windows) et 5
-  « réglages » (densité sous charge : le ralentissement est simulé par CDP, propre à Chromium). Présents sur la base,
-  rejoués à l identique par les lots du 05/12/2026 ; à rendre conditionnels ou à sauter sous WebKit.
-  `qui: Claude · action: marquer ces 6 tests comme hors WebKit, avec la raison · fini: checkup-vue-3d WebKit 0 KO
+- **Checkups qui échouent hors de leur cadre** — sous WebKit : photosPoi (Blob refusé par IndexedDB sous Windows) et 5
+  « réglages » (charge simulée par CDP, propre à Chromium) ; sans relevé fictif (copie de travail) : osm-empilement,
+  calage-projection, rotation-manuelle, plan-hd. Présents sur la base : à rendre conditionnels, avec la raison.
+  `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
   · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
 - **ui.md : 2 renvois vers vue3d.md à reprendre** — « vue3d.md § Lampe › Limiter la portée » ne correspond à aucun
   titre exact de vue3d.md depuis le déménagement de la doc 3D.
   `qui: Claude · action: pointer le titre réel · fini: renvois sur un titre existant · depuis: 05/12/2026 · taille: XS
   · id: ui-renvois-vue3d`
-- **Itinéraire : compter la dalle des niveaux entremêlés** — la 3D fait marcher courbé ou à plat ventre sous la dalle
-  d'un niveau entremêlé (rendu mixte, hors des tubes du dessous) ; l'itinéraire et son annonce « courbé / à plat
-  ventre » ne la voient pas. La brancher rend le coût dépendant du rendu 3D choisi (vue3d.md § Dalle).
-  `qui: KARMA · action: dire si l itinéraire doit dépendre du rendu mixte, puis lot pathfinder.js (modèle mixte, phrase
-  iti.masse dédiée fr/en/es) · fini: coût et annonce sous la dalle, check et checkup verts · depuis: 04/12/2026
-  · taille: M · id: iti-dalle-entremeles`

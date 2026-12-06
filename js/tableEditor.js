@@ -465,28 +465,26 @@
             <div class="kta-tbl-sources">${cartes.join("")}</div></section>`
         : "";
     }).join("");
-    var modal = document.createElement("div");
-    modal.id = "kta-tbl-modal";
-    modal.className = "kta-readme-modal-overlay";
-    modal.innerHTML = `
-      <div class="kta-readme-modal-boite kta-tbl-boite-large" style="max-width:560px; width:auto; height:auto; max-height:90vh;">
-        <div class="kta-readme-modal-header">
-          <span class="kta-readme-modal-titre">${window.ktaIcone("table")} ${window.I18n.t("tabledit.modal.titre")}</span>
-          <button class="kta-panneau-close" id="kta-tbl-close-accueil">✕</button>
-        </div>
-        <div class="kta-readme-modal-corps">
+    // ⚠️ _modal est partagé avec les écrans suivants du Tableur (même id, retirés par _modal.remove()) : l'accueil
+    // ne remet _modal à null que s'il est encore l'écran affiché.
+    var fen = window.ktaFenetre({
+      id: "kta-tbl-modal",
+      classeBoite: "kta-tbl-boite-large",
+      styleBoite: "max-width:560px; width:auto; height:auto; max-height:90vh;",
+      titreHtml: window.ktaIcone("table") + " " + window.I18n.t("tabledit.modal.titre"),
+      idCroix: "kta-tbl-close-accueil",
+      fondFerme: true,
+      label: "TableEditor",
+      onClose: function() { if (_modal === fen.el) _modal = null; },
+      corps: `
           <div id="kta-tbl-accueil-err" class="kta-conv-erreur" style="display:${errMsg ? "block" : "none"}; margin-bottom:12px;">${errMsg ? _escapeHtml(errMsg) : ""}</div>
           ${sections}
           <input type="file" id="kta-tbl-zip-input" accept=".zip,application/zip" style="display:none;">
-        </div>
-      </div>
-    `;
-    document.documentElement.appendChild(modal);
-    _modal = modal;
+      `
+    });
+    _modal = fen.el;
 
-    var fermer = function() { if (_modal) { _modal.remove(); _modal = null; } };
-    document.getElementById("kta-tbl-close-accueil").addEventListener("click", fermer);
-    modal.addEventListener("click", function(e) { if (e.target === modal) fermer(); });
+    var fermer = function() { fen.close(); };
     if (planDispo) document.getElementById("kta-tbl-src-plan").addEventListener("click", _listerDatalayersPlanCourant);
     document.getElementById("kta-tbl-src-json").addEventListener("click", _afficherImport);
     document.getElementById("kta-tbl-src-resol").addEventListener("click", function() { fermer(); window.ktaOuvrirRecalageScan(); });
@@ -765,7 +763,7 @@
     // Ordre des clés courantes (level à côté de x/y) ; les autres suivent en queue.
     const ordreCourant = ["id", "type", "nom", "x", "y", "level", "niveaux", "comble", "nature", "rampes", "tags", "etat",
       "description",
-      "points", "profondeur", "date_update", "dateConstat"];
+      "points", "profondeur", "date_update", "dateConstat", "hauteurLibre", "profondeurEau"];
     const ordonnees = [];
     ordreCourant.forEach(function(k) { if (set.has(k)) { ordonnees.push(k); set.delete(k); } });
     set.forEach(function(k) { ordonnees.push(k); });

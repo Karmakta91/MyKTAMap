@@ -273,9 +273,9 @@
 
   // ── Saisie (⚙️ Réglages du plan, et pastille « Niv X ») ──────────────────────────────
   // opts.apres : appelé à la fermeture (le lanceur de ⚙️ relit son état).
+  let _fenSaisie = null;   // fenêtre de saisie ouverte (ktaFenetre) : un 2e appel la referme (bascule)
   function ouvrirSaisie(opts) {
-    const dejaLa = document.getElementById("kta-prof-modal");
-    if (dejaLa) { dejaLa.remove(); return; }
+    if (_fenSaisie && _fenSaisie.alive) { _fenSaisie.close(); return; }
 
     const niveaux = _niveauxDuPlan();
     const table   = (typeof window.getPlanProfondeurs === "function")
@@ -305,17 +305,19 @@
     }
     const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
 
-    const modal = document.createElement("div");
-    modal.id = "kta-prof-modal";
-    modal.className = "kta-readme-modal-overlay";
-    modal.style.display = "flex";
-    modal.innerHTML =
-      '<div class="kta-readme-modal-boite kta-prof-boite">' +
-        '<div class="kta-readme-modal-header">' +
-          '<span class="kta-readme-modal-titre">' + window.ktaIcone(mono ? "pickaxe" : "m-niveaux") + ' ' + _esc(_t(mono ? "prof.titreMono" : "prof.titre")) + '</span>' +
-          '<button class="kta-panneau-close" id="kta-prof-close" type="button">✕</button>' +
-        '</div>' +
-        '<div class="kta-readme-modal-corps">' +
+    const fen = window.ktaFenetre({
+      id: "kta-prof-modal",
+      classeBoite: "kta-prof-boite",
+      icone: mono ? "pickaxe" : "m-niveaux",
+      titre: _t(mono ? "prof.titreMono" : "prof.titre"),
+      idCroix: "kta-prof-close",
+      fondFerme: true,
+      label: "ProfondeurNiveaux",
+      onClose: function () {
+        if (_fenSaisie === fen) _fenSaisie = null;
+        if (opts && typeof opts.apres === "function") opts.apres();
+      },
+      corps:
           (mono ? '<p class="kta-prof-hint">' + _esc(_t("prof.hintMono")) + '</p>' : "") +
           (vierge && !mono ? '<p class="kta-prof-hint kta-prof-propose">' + _esc(_t("prof.propose")) + '</p>' : "") +
           '<div id="kta-prof-table">' + tableHtml(mono ? [0] : niveaux, sols, hauteurs,
@@ -328,19 +330,13 @@
               _esc(_t("prof.vider")) + '</button>') +
             '<button class="kta-btn kta-btn-primary kta-btn-small" id="kta-prof-ok" type="button">' +
               _esc(_t("prof.valider")) + '</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-    document.documentElement.appendChild(modal);
+          '</div>'
+    });
+    _fenSaisie = fen;
     const racine = document.getElementById("kta-prof-table");
     brancherTable(racine);
 
-    const fermer = function () {
-      modal.remove();
-      if (opts && typeof opts.apres === "function") opts.apres();
-    };
-    document.getElementById("kta-prof-close").addEventListener("click", fermer);
-    modal.addEventListener("click", function (e) { if (e.target === modal) fermer(); });
+    const fermer = function () { fen.close(); };
 
     document.getElementById("kta-prof-plan").addEventListener("click", function () {
       if (typeof window.effacerReglagesNiveaux === "function") window.effacerReglagesNiveaux(null);
@@ -433,14 +429,7 @@
   // ── Rendu du profil ──────────────────────────────
   // SVG plutôt que canvas : net à tout zoom, imprimable, repères sélectionnables (≈ 100 points).
   function ouvrirProfil(path) {
-    const dejaLa = document.getElementById("kta-profil-modal");
-    if (dejaLa) dejaLa.remove();
-
     const p = construireProfil(path);
-    const modal = document.createElement("div");
-    modal.id = "kta-profil-modal";
-    modal.className = "kta-readme-modal-overlay";
-    modal.style.display = "flex";
 
     let corps;
     if (!p) {
@@ -491,19 +480,18 @@
           : "");
     }
 
-    modal.innerHTML =
-      '<div class="kta-readme-modal-boite kta-profil-boite">' +
-        '<div class="kta-readme-modal-header">' +
-          '<span class="kta-readme-modal-titre">' + window.ktaIcone("m-niveaux") + ' ' + _esc(_t("prof.profil.titre")) + '</span>' +
-          '<button class="kta-panneau-close" id="kta-profil-close" type="button">✕</button>' +
-        '</div>' +
-        '<div class="kta-readme-modal-corps">' + corps + '</div>' +
-      '</div>';
-    document.documentElement.appendChild(modal);
-
-    const fermer = function () { modal.remove(); };
-    document.getElementById("kta-profil-close").addEventListener("click", fermer);
-    modal.addEventListener("click", function (e) { if (e.target === modal) fermer(); });
+    // Une fenêtre déjà ouverte du même id est remplacée par ktaFenetre.
+    const fen = window.ktaFenetre({
+      id: "kta-profil-modal",
+      classeBoite: "kta-profil-boite",
+      icone: "m-niveaux",
+      titre: _t("prof.profil.titre"),
+      idCroix: "kta-profil-close",
+      fondFerme: true,
+      label: "ProfilEnLong",
+      corps: corps
+    });
+    const fermer = function () { fen.close(); };
     const bs = document.getElementById("kta-profil-saisir");
     if (bs) bs.addEventListener("click", function () { fermer(); ouvrirSaisie(); });
   }

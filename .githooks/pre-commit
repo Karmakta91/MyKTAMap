@@ -73,6 +73,9 @@ node scripts/check-pdf-texte.js || exit $?
 # Popups natives : cliquet a 0 (ktaAlerte / ktaConfirm / toast).
 node scripts/check-popups-natives.js || exit $?
 
+# Fenetres : une fenetre = window.ktaFenetre ; overlays poses a la main, cliquet (ne peut que baisser).
+node scripts/check-fenetres-main.js || exit $?
+
 # Emoji : un pictogramme a presentation texte porte U+FE0F (sinon noir et blanc sur Windows / Android).
 node scripts/check-emoji-vs16.js || exit $?
 
@@ -318,6 +321,10 @@ node scripts/check-reperes-releves.js || exit $?
 # Zones a cout (Comble, effondrement) : evitees si un autre chemin existe, jamais bloquantes, traversees et dites
 # sinon ; distance non gonflee ; inaccessible reste dure ; C12 de Verifier le plan en "a revoir".
 node scripts/check-zones-cout.js || exit $?
+
+# Passages difficiles de l'itinéraire (passages bas, chatieres, eau) : ralentissement, cases "Eviter" contournees si
+# un autre chemin existe, jamais une impasse ; resume, guidage, hauteur de chatiere et crans d'eau.
+node scripts/check-iti-passages.js || exit $?
 
 # Niveaux en hauteur : sol, hauteur et ecart par niveau lus par un seul acces (getNiveauVertical), plan sans la
 # donnee inchange, pref locale qui gagne, ecart jamais stocke.

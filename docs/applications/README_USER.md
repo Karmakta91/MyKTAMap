@@ -359,6 +359,8 @@ Un clic sur les compteurs du haut ouvre le **tableau de bord** du plan :
 
 Si ton plan est **géoréférencé**, la fiche de chaque point (les tiens comme ceux du plan) affiche ses coordonnées, par exemple `🌐 48.85660° N, 2.35220° E`, à environ 1 m près. Le bouton **📋** les copie au format `lat, lng`, prêt à coller dans une application de cartes ou un SMS — pratique pour transmettre l'emplacement d'un puits que tu viens d'ajouter. La fenêtre **Ajouter un point** les affiche déjà, avec le même bouton, avant même d'enregistrer. Les tracés, zones et structures n'ont pas de coordonnée unique, donc pas de ligne GPS. Plan non géoréférencé : pas de ligne.
 
+Un point qui a un **point précis** (🎯, voir plus bas) donne la position de ce point précis, pas celle de son icône : la ligne porte alors la mention **Point précis** (une chatière : le milieu de son tracé). Même ligne, même bouton dans la fiche d'un point de la **Vue carte** et de la carte de l'accueil.
+
 #### 📍 Repères relevés
 
 Tu es au-dessus d'un puits avec ton téléphone ? Ouvre sa fiche et touche **Relever ma position** (sur tout point, même sans passer en modification). **GPS de l'appareil** : la précision s'affiche en direct ; le repère s'enregistre tout seul dès que le GPS est stable (trois mesures de suite à ±10 m ou mieux, au même endroit). Sous un couvert ou entre des immeubles, **Garder quand même** prend la meilleure mesure reçue. **Saisir à la main** : colle des coordonnées en décimal (`lat, lon`) ou en degrés, minutes, secondes (avec N, S, E, O), et leur précision en mètres si tu la connais. Le point et la carte **ne bougent pas** : la position vient toujours du calage du plan. Le repère est rangé à part, dans la liste des **repères relevés** du plan. **Un point n'a qu'un repère** : en relever un autre (ou y rattacher un repère) demande s'il remplace l'ancien, date et précision des deux à l'appui ; si tu dis non, rien ne change. Si la position relevée est à plus de 500 m du plan géoréférencé, l'app te prévient avant d'enregistrer (« Ne pas enregistrer » est le choix par défaut, « Enregistrer quand même » reste possible) ; un plan non géoréférencé n'a pas ce contrôle. Si le plan est géoréférencé, la fiche du point dit ensuite quand le calage s'écarte de ta mesure de plus que sa précision + 10 m, par exemple « Repère relevé à 23 m de la position du plan » ; en deçà, rien ne s'affiche. La liste se gère dans ⚙️ Réglages › Géoréférencement › **Repères relevés** : la voir, retirer un repère, **Exporter (JSON)**, **Importer un fichier** (fusionné avec la liste : la version la plus récente de chaque repère gagne, et s'il y en a plusieurs pour un même point, le plus récent reste) et **Vider** (avec confirmation). « Effacer la session » ne la vide pas. Supprimer un point **garde son repère** (le message de suppression le dit) : la liste le range en tête, sous « repères sans point » (« Point supprimé », ou « Point introuvable » s'il n'est pas sur ce plan), avec **Rattacher à un point** (la fenêtre se met de côté, touche le bon point sur la carte) ou Retirer ; annuler la suppression le relie de nouveau. Un point simplement masqué (filtre, niveau) n'y figure pas. Le Générateur l'embarque dans le plan (section Géoréférencement, en mode avancé : nombre, Importer, Vider), et **🔄 Mettre à jour le plan** y ajoute d'office les repères relevés sur cet appareil (à eux seuls, ils suffisent pour lancer la mise à jour). En lecture seule, la liste se consulte et s'exporte seulement. Sur une installation reliée à un serveur, la liste d'un plan partagé est partagée aussi : un repère relevé, importé ou retiré arrive chez les membres qui voient le plan. Un plan qui n'en a pas s'ouvre comme avant.
@@ -626,9 +628,9 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 
 Chaque passage ou accès a son volume, là où il est.
 
-**Passages entre niveaux** : rien n'arrête le pas, et 🪜 change de niveau.
+**Passages entre niveaux** : 🪜 change de niveau. Un puits n'arrête pas le pas ; un escalier se monte et se descend aussi à pied.
 
-- ![](../../icon/jes.png) **Escalier entre niveaux** : une cage à marches, dans une niche sur le côté de la galerie.
+- ![](../../icon/jes.png) **Escalier entre niveaux** : un escalier en colimaçon (marches de 20 cm autour d'un noyau plein) dans une cage carrée de 2 m, dans une niche sur le côté de la galerie.
 - ![](../../icon/jpe.png) **Puits à échelons entre niveaux** : un puits carré en pierre, avec son échelle.
 - ![](../../icon/jps.png) **Puits sans échelon entre niveaux** : un puits nu.
 - ↕️ **Tracé jonction** : une galerie en pente que tu parcours à pied. Le sol va du sol d'un niveau à celui de l'autre, d'un bout à l'autre du tracé (avec les profondeurs des niveaux si tu les as saisies, sinon une hauteur de galerie et 2 m de roche par niveau). Un ruban à sa couleur court au milieu du sol.
@@ -640,12 +642,12 @@ Où et comment un passage se dessine :
 - Il se dessine **dans la galerie** de chaque niveau, du côté de son point, même si le point est posé à côté pour la lisibilité de la carte (galerie à moins de 10 m).
 - Un raccord validé de ce niveau donne l'endroit exact. Près d'un carrefour, c'est la galerie la plus proche qui l'emporte ; un raccord validé tranche.
 - Un **escalier** se range dans une niche sur le côté de la galerie (du côté de son point), jamais en plein milieu ; un raccord validé fixe où, le long de la galerie.
-- On entre dans l'escalier depuis la galerie, au pied des marches. Au bout d'un cul-de-sac, il prolonge la galerie.
+- On entre dans l'escalier depuis la galerie, par son palier. Au bout d'un cul-de-sac, il prolonge la galerie.
 
 **Vers la surface** : rien n'arrête le pas.
 
 - ![](../../icon/peo.png) **Puits à échelon ouvert** : un puits à échelons ouvert dans le plafond, le jour tout en haut. 🪜 s'il dessert plusieurs niveaux.
-- ![](../../icon/eso.png) **Escalier service ouvert** : une cage à marches ouverte dans le plafond, le jour tout en haut. 🪜 s'il dessert plusieurs niveaux.
+- ![](../../icon/eso.png) **Escalier service ouvert** : un escalier en colimaçon ouvert dans le plafond, le jour tout en haut. 🪜 s'il dessert plusieurs niveaux.
 - ![](../../icon/pa.png) **Puits Aération** : un petit tube à grille, dans le plafond seulement. On ne le prend pas.
 - Le jour se voit au niveau le plus haut que le puits ou l'escalier dessert. Plus bas, il s'ouvre comme un passage entre niveaux.
 
@@ -679,6 +681,7 @@ Où et comment un passage se dessine :
 #### 🪜 Changer de niveau
 
 - À moins de **2 m** d'un passage entre niveaux (escalier, puits), des boutons nommés (« ▼ -1 · Puits du carrefour (échelle) ») t'emmènent au niveau voisin.
+- Un **escalier** se prend aussi **à pied** : monte sur son palier et tourne autour du noyau, marche après marche. En chemin, tu passes à l'autre niveau sans écran noir (**« Niveau +1 »** s'affiche) ; en haut ou en bas, tu sors par le palier. Le noyau, les parois de la cage et une marche trop haute t'arrêtent. La carte et le tracker gardent leur niveau.
 - Une **zone jonction** (une salle dont le sol monte d'un niveau à l'autre) se marche comme le tracé jonction qui la traverse : le sol suit la pente partout dans la salle, ses piliers et ses murs aussi, et ceux des deux niveaux te bloquent. Tu n'en sors par un côté que là où son sol est au niveau du tien.
 - Un **tracé jonction** n'a pas de bouton : tu y entres et tu marches, la vue suit la pente. À mi-chemin, tu passes à l'autre niveau sans écran noir (**« Niveau -1 »** s'affiche) ; au bout, tu es dans sa galerie. Dans l'autre sens, pareil. L'itinéraire la suit (« descendre la pente vers le niveau -1 »).
 - S'il en dessert plus de deux, une petite liste s'ouvre.
@@ -892,6 +895,8 @@ Les **zones inaccessibles ⛔**, elles, ne sont **jamais traversées**, sauf si 
 
 Les zones **Comblé** et **Effondrement** ne bloquent jamais : l'itinéraire les **évite dès qu'un autre chemin existe**, même beaucoup plus long. Sans autre chemin, il passe quand même et le résultat le dit (**Passe par une zone Comblé sur 12 m : aucun autre chemin ne l'évite**). Pas de case à cocher : c'est toujours le cas, sortie d'urgence et itinéraire vers un autre plan compris. Une galerie tracée volontairement à travers un Comblé reste donc praticable ; « Vérifier le plan » la signale pour que tu confirmes.
 
+**Passages difficiles** : trois cases, décochées au départ et mémorisées avec tes préférences — **Éviter : passages bas < 1,5 m** (un sol relevé qui laisse moins de 1,5 m sous le plafond), **Éviter : chatières < 1 m** (une chatière dont la hauteur libre est sous 1 m, ou n'est pas renseignée) et **Éviter : eau profonde** (une eau de profondeur « Profonde »). Cochée, l'itinéraire contourne ce passage **dès qu'un autre chemin existe** ; sinon il passe quand même et le dit (« Passe par une chatière (hauteur inconnue). Aucun autre chemin ne l'évite. »). Même sans case, une chatière ralentit le temps estimé sur sa longueur (1,8 m) : courbé entre 1 et 1,8 m de haut, à plat ventre en dessous ou sans hauteur ; une eau **genoux-cuisses** ou **profonde** le ralentit aussi, et la fenêtre Itinéraire comme la feuille de route le disent (« Eau profonde (plus d'1 m) sur ~8 m »). La **hauteur libre** d'une chatière se saisit dans la fenêtre du point (champ « Hauteur libre (m) », visible pour une chatière), la **profondeur** d'une eau dans sa bulle : **Inconnue**, **Flaque** (moins de 0,3 m), **Genoux-cuisses** (0,3 à 1 m) ou **Profonde** (plus d'1 m) ; sur la carte, l'eau est d'un bleu plus sombre à chaque cran. Les deux suivent le plan dans les exports **KMZ** et **GeoJSON**.
+
 ---
 
 ## 🌀 Liaisons inter-plan
@@ -1059,7 +1064,7 @@ Dans le groupe **⬛ Zones**, des surfaces fermées pour annoter le plan :
 |---|---|---|
 | ⬛ **Comblé** | gris foncé | **évité** dès qu'un autre chemin existe ; sinon traversé, et le résultat le dit |
 | 🟥 **Effondrement** | rouge | comme le Comblé |
-| 🟦 **Eau** | bleu | aucun |
+| 🟦 **Eau** | bleu, plus sombre selon sa profondeur | ralentit selon sa profondeur ; **profonde** évitée si la case est cochée |
 | ⛔ **Inaccessible** | hachures rouge sombre / noir | **bloque** le passage |
 
 Appuie sur un type, pose au moins 3 points (en pointillé), puis ferme la zone : **re-tape le premier point** (un cercle l'entoure dès le 3e point) ou appuie sur **✅ Fermer la zone en cours**. L'outil reste allumé : tape directement la zone suivante, et re-appuie sur le type pour l'éteindre. Quel que soit l'ordre de tracé, l'eau s'affiche dessous, puis le sol relevé ou abaissé, les zones Comblé, les effondrements, et l'inaccessible par-dessus les autres zones ; les structures (piliers, murs, fronts de taille) restent toujours au-dessus des zones. Le **sol relevé**, le **sol abaissé** et la **zone jonction** se dessinent de la même façon, depuis le groupe **⬛ Sol et relief** (ci-dessous).

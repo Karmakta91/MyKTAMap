@@ -1418,6 +1418,30 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   // Lignes repliées de la fiche d'un sol (« Itinéraire par ce trou », « Pentes ») : ouvertes par l'utilisateur, elles
   // le restent quand la fiche du MÊME objet est rouverte après un geste (utils.js > _plisFicheSol).
   function _pliOuvert(o, nom) { return !!o && !!o.uid && _plisFicheSol.uid === o.uid && !!_plisFicheSol[nom]; }
+  // Profondeur d'une eau (zone `eau`) : crans nommés (styleResolver.js > KTA_CRANS_EAU) et « Inconnue » (champ
+  // absent), appliqués au choix (KtaConvertir.changerProfondeurEau, une entrée ⏪), la fiche reste ouverte. Lecture
+  // seule : le cran s'il est connu, rien sinon.
+  function _eauHtml() {
+    const o = (opts.convertir && opts.convertir.obj) || opts.objet;
+    if (!o || o.type !== "eau" || typeof window.ktaProfondeurEau !== "function") return "";
+    const cran = window.ktaProfondeurEau(o), t = function (c) { return window.I18n.t(c); };
+    if (!opts.convertir || mode === "readonly") {
+      return cran ? '<div class="kta-note-popup-eau"><span class="kta-note-popup-comble-titre">' +
+        _esc(t("eau.profondeur.titre")) + '</span><div class="kta-note-popup-eau-lue">' +
+        _esc(t("eau.cran." + cran)) + '</div></div>' : "";
+    }
+    const radio = function (val, coche) {
+      return '<label class="kta-note-popup-nature-option"><input type="radio" name="kta-eau" value="' + val + '"' +
+             (coche ? " checked" : "") + '><span>' + _esc(t("eau.cran." + val)) + '</span></label>';
+    };
+    return '<div class="kta-note-popup-eau">' +
+             '<span class="kta-note-popup-comble-titre">' + _esc(t("eau.profondeur.titre")) + '</span>' +
+             '<div class="kta-note-popup-nature-choix" role="radiogroup" aria-label="' +
+               _esc(t("eau.profondeur.titre")) + '">' +
+               radio("inconnue", !cran) +
+               window.KTA_CRANS_EAU.map(function (c) { return radio(c, c === cran); }).join("") +
+             '</div></div>';
+  }
   // Sorte d'une masse au sol : Remblai (défaut) / Masse non exploitée, appliquée au choix (KtaConvertir.changerNature,
   // une entrée ⏪), la fiche reste ouverte. ⚠️ Cachée pour une part négative (sol abaissé : le champ n'a pas de sens).
   function _natureHtml(o, v) {
@@ -1575,14 +1599,14 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                (_uidLu ? ' data-kta-uid="' + _esc(_uidLu).replace(/"/g, "&quot;") + '"' : "") + '>' +
                '<b>' + _titreHtml() + '</b>' +
                '<div class="kta-note-popup-readonly-label">' + _esc(window.I18n.t("utils.note.lectureSeule")) + '</div>' +
-               corps + _combleHtml() +
+               corps + _combleHtml() + _eauHtml() +
              '</div>';
     }
     const _uid = opts.convertir && opts.convertir.obj && opts.convertir.obj.uid;
     return '<div class="kta-popup-point kta-note-popup"' + (_uid ? ' data-kta-uid="' + _esc(_uid).replace(/"/g, "&quot;") + '"' : "") + '>' +
              '<b>' + _titreHtml() + '</b>' +
              '<div class="kta-note-popup-wrap">' +
-               _combleHtml() +
+               _combleHtml() + _eauHtml() +
                '<textarea class="kta-note-popup-textarea" rows="4" ' +
                  'placeholder="' + _esc(window.I18n ? window.I18n.t("utils.note.placeholder") : "Note libre (multilignes possibles)…") + '">' +
                  _esc(current) +
@@ -1841,6 +1865,21 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           _garderOuverte(obj, ll);
         });
       });
+      // Profondeur d'une eau : comme la sorte d'un sol relevé (popup fermée avant le setteur, fiche rouverte).
+      popupRoot.querySelectorAll('.kta-note-popup-eau input[name="kta-eau"]').forEach(function (r) {
+        if (!opts.convertir || !window.KtaConvertir || !window.KtaConvertir.changerProfondeurEau) return;
+        r.addEventListener("change", function () {
+          if (!r.checked) return;
+          const obj = opts.convertir.obj, ll = _ficheLatLng();
+          if (!_surPlace) { try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {} }
+          if (window.KtaConvertir.changerProfondeurEau(obj, r.value) && window.OOMGuard &&
+              typeof window.OOMGuard.showToast === "function") {
+            window.OOMGuard.showToast(window.I18n.t("eau.profondeur.toast",
+              { cran: window.I18n.t("eau.cran." + r.value) }), "success");
+          }
+          _garderOuverte(obj, ll);
+        });
+      });
       const dbProposer = popupRoot.querySelector(".kta-note-popup-debouche-proposer");
       if (dbProposer && opts.convertir && typeof window.ktaProposerRaccordDebouche === "function") {
         dbProposer.addEventListener("click", function () {
@@ -2013,14 +2052,38 @@ function _formatGps(ll) {
   const lngStr = Math.abs(ll.lng).toFixed(5) + "° " + (ll.lng >= 0 ? "E" : "W");
   return latStr + ", " + lngStr;
 }
-// Même format pour la fiche d'un point sur la carte de l'accueil (osmHomePreview.js), hors plan chargé.
-window.ktaFormatGps = _formatGps;
 
 // Texte GPS d'un point (x, y) du plan courant, "" sans calibrage utilisable : même calcul et même format que
 // la fiche, pour le formulaire d'ajout (editor.js > afficherFormulaire), qui l'affiche avant l'enregistrement.
 window.ktaGpsTexte = function(x, y) {
   const ll = _planXyToGps(x, y);
   return ll ? _formatGps(ll) : "";
+};
+
+// Ligne GPS d'une fiche de point, la même partout : fiche du plan (buildPointPopupHtml), carte de l'accueil
+// (osmHomePreview.js) et fenêtre Vue OSM (osmView.js). Position du point précis s'il existe (KtaPoiPrecis.centre :
+// le vrai lieu, chatière = milieu de son tracé), nommé comme tel ; sinon celle de l'icône. `versGps(x, y)` → objet
+// { lat, lng } | null : le calage de la fiche appelante. "" sans position (plan non géoréférencé : pas de ligne).
+// ⚠️ contrat : la racine de la fiche porte `kta-popup-point` — le style de la ligne et la copie (_ktaPopupAction,
+// case "gps") n'agissent que dans une fiche ainsi nommée.
+window.ktaLigneGpsHtml = function(point, versGps) {
+  if (!point || typeof versGps !== "function") return "";
+  const c = window.KtaPoiPrecis ? window.KtaPoiPrecis.centre(point) : null;
+  let ll = null;
+  try { ll = versGps(c ? c.x : Number(point.x) || 0, c ? c.y : Number(point.y) || 0); } catch(e) { ll = null; }
+  const gpsStr = _formatGps(ll);
+  if (!gpsStr) return "";
+  const esc = window.ktaEsc, t = function(k) { return window.I18n.t(k); };
+  const rangee = '<span class="kta-popup-gps-icon">' + _icoFiche(c ? "crosshair" : "globe") + '</span>' +
+    '<code class="kta-popup-gps-val">' + esc(gpsStr) + '</code>' +
+    '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' + esc(gpsStr) + '" ' +
+      'title="' + esc(t("poi.copyGps")) + '">' + _icoFiche("copy") + '</button>';
+  if (!c) return '<div class="kta-popup-gps" title="' + esc(t("poi.gpsComputed")) + '">' + rangee + '</div>';
+  // Point précis : libellé au-dessus de la rangée (à côté, la fiche étroite couperait les coordonnées).
+  return '<div class="kta-popup-gps kta-popup-gps-precis" title="' + esc(t("poi.gpsComputedPrecis")) + '">' +
+      '<span class="kta-popup-gps-lib">' + esc(t("poi.gpsPrecis")) + '</span>' +
+      '<div class="kta-popup-gps-rangee">' + rangee + '</div>' +
+    '</div>';
 };
 
 // Copie dans le presse-papier (bouton 📋 de la popup).
@@ -2181,24 +2244,14 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
   const photosSlot = '<div class="kta-popup-photos" data-pointid="' + _escAttr(id) + '"></div>';
 
-  // Ligne GPS si le plan est calibré, pour tout point (session et data layer) ; bouton de copie.
-  let gpsLineHtml = "";
+  // Ligne GPS si le plan est calibré, pour tout point (session et data layer) : point précis s'il existe, copie.
   // Passage entre niveaux : niveaux desservis et raccords validés (poiJonction.js).
   const jonctionHtml = window.KtaPoiJonction ? window.KtaPoiJonction.htmlFiche(point) : "";
   // POI danger : date de constat et mention de non-certification (poiDanger.js).
   const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
-  const _gpsLatLng = _planXyToGps(x, y);
-  if (_gpsLatLng) {
-    const gpsStr = _formatGps(_gpsLatLng);
-    const gpsAttr = _escAttr(gpsStr);
-    gpsLineHtml =
-      '<div class="kta-popup-gps" title="' + window.I18n.t("poi.gpsComputed") + '">' +
-        '<span class="kta-popup-gps-icon">' + _icoFiche("globe") + '</span>' +
-        '<code class="kta-popup-gps-val">' + window.ktaEsc(gpsStr) + '</code>' +
-        '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' + gpsAttr + '" ' +
-          'title="' + window.I18n.t("poi.copyGps") + '">' + _icoFiche("copy") + '</button>' +
-      '</div>';
-  }
+  // POI chatière : hauteur libre (poiChatiere.js), « inconnue » sans valeur.
+  const chatiereHtml = window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFiche(point) : "";
+  const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, _planXyToGps) : "";
 
   // Lecture de la description (VoiceTts) si elle existe et si Speech Synthesis est dispo. Jamais
   // d'auto-lecture. Texte passé en data-tts-text (robuste aux sauts de ligne et apostrophes).
@@ -2228,7 +2281,7 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
            gpsLineHtml +
            repereAvert +
            jonctionHtml +
-           dangerHtml +
+           dangerHtml + chatiereHtml +
            photosSlot +
            '<div class="kta-popup-actions">' +
              '<button class="kta-popup-btn kta-popup-btn-here" type="button" ' + _act("ici") + _niveauIci + _cibAttr +
@@ -4141,7 +4194,7 @@ async function telechargerPlan() {
 window.telechargerPlan = telechargerPlan;
 
 // ── Échap global pour les modales (a11y) ──────────
-// Un écouteur sur document : overlay le plus haut (z-index max) d'une liste blanche → son bouton de
+// Un écouteur sur document : overlay visible du dessus (tous types), s'il est d'une liste blanche → son bouton de
 // fermeture, sinon un clic sur l'overlay (« clic dehors »). Doc : ui.md.
 // 🔒 Liste blanche STRICTE : jamais les gates (UnlockGate, PinLock) ni le splash, sinon Échap
 // contournerait une protection ou couperait un boot.
@@ -4167,8 +4220,20 @@ window.telechargerPlan = telechargerPlan;
     ".kta-btn-close"              // X bouton générique
   ];
 
+  // Overlay visible du DESSUS, quel que soit son type (ktaFenetre.overlayDessus, règle commune des Échap) : s'il
+  // n'est pas de la liste blanche (overlay .kta-modal-overlay, [aria-modal], porte d'entrée, splash, vue 3D), rien.
+  // Aucun overlay : le toast visible du dessus (une notification ne passe pas devant une fenêtre).
+  // 🩸 Chercher le dessus dans la seule liste blanche fermait la fenêtre DESSOUS un overlay qu'elle ignore.
   function _findTopEscapableOverlay() {
     try {
+      if (window.ktaFenetre && typeof window.ktaFenetre.overlayDessus === "function") {
+        var dessus = window.ktaFenetre.overlayDessus();
+        if (dessus) return dessus.matches(ESCAPABLE_OVERLAYS.join(",")) ? dessus : null;
+        var toasts = Array.prototype.filter.call(document.querySelectorAll(".kta-toast"), function(t) {
+          return t.getClientRects().length > 0;
+        });
+        return toasts.length ? toasts[toasts.length - 1] : null;
+      }
       var overlays = document.querySelectorAll(ESCAPABLE_OVERLAYS.join(","));
       var top = null;
       var topZ = -1;

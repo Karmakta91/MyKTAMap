@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!--
+  Gabarit de référence : la fenêtre type de MyKTAMap, telle que window.ktaFenetre (js/ktaFenetre.js) la construit.
+  Page statique, sans script : ouvrir dans un navigateur depuis le dépôt (elle lit ../css/style.css).
+  À pousser dans le projet Claude Design « MyKTAMap » avec conventions.md : toute maquette de fenêtre part de ce
+  balisage, sans rien y ajouter (pas de pied de boutons imposé, le corps est libre). Charte actuelle, aucune couleur
+  nouvelle : les teintes viennent des jetons var(--kta-…) de css/style.css.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyKTAMap — fenêtre type (ktaFenetre)</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <!-- Ce que rend window.ktaFenetre({ titre: "Charger un plan", icone: "folder-open", largeur: 420, corps: … }).
+       L'overlay est ajouté à <html> (il couvre l'en-tête et la barre du bas) ; z-index 99999 par la CSS,
+       100001 pour une sous-modale (option zIndex: "sous-modale"). -->
+  <div class="kta-readme-modal-overlay" id="kta-exemple-modal">
+    <div class="kta-readme-modal-boite" role="dialog" aria-modal="true" aria-labelledby="kta-fenetre-titre-1"
+      style="max-width: 420px;">
+      <div class="kta-readme-modal-header">
+        <span class="kta-readme-modal-titre" id="kta-fenetre-titre-1"><svg class="kta-ico kta-ico-folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path
+          d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
+          Charger un plan</span>
+        <button type="button" class="kta-panneau-close" aria-label="Fermer">✕</button>
+      </div>
+      <div class="kta-readme-modal-corps" style="display: flex; flex-direction: column; gap: 10px;">
+        <p style="color: var(--kta-texte-2); margin: 0;">Relevé fictif de test · 3 niveaux</p>
+        <button class="kta-btn kta-btn-primary" type="button">Ouvrir le plan</button>
+        <button class="kta-btn kta-btn-ghost" type="button">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Usage côté app (référence, non exécuté ici) :
+
+    const fen = window.ktaFenetre({
+      id: "kta-charger-modal",            // facultatif : une fenêtre du même id est remplacée
+      titre: I18n.t("charger.titre"),     // texte, échappé par ktaFenetre
+      icone: "folder-open",               // nom de js/ktaIcones.js
+      largeur: 420,                       // max-width de la boîte
+      corps: html,                        // HTML ou nœud, libre
+      fondFerme: true,                    // clic sur le fond = fermer (défaut : non)
+      onClose: function (raison) { … }    // "croix" | "echap" | "fond" | "code" | …
+    });
+    fen.on(bouton, "click", …);           // écouteur retiré à la fermeture
+    fen.close();
+
+    Échap ferme la fenêtre du dessus seulement ; la croix est toujours la dernière de l'en-tête, en haut à droite. -->
+</body>
+</html>

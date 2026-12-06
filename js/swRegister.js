@@ -7,7 +7,8 @@
 // swRegister.js — inscription du Service Worker, kill switch ?killsw=1, nettoyage du cache-buster ?_=.
 // Script externe (pas de <script> inline : CSP script-src 'self'), chargé en fin de body, sans defer.
 // Expose : window.ktaSwAdhesion() — appelé par main.js une fois TOUTES les gates franchies (conditions, « Entrer » ou
-//   code d'accès, gate déléguée d'une extension, PIN).
+//   code d'accès, gate déléguée d'une extension, PIN) · window.ktaSwSuivreDeploiement(reg) — le suivi du commit servi,
+//   à la demande (« Forcer la mise à jour »).
 // ⚠️ Contrat (décision produit) : pas d'inscription avant ce geste — un visiteur de l'écran d'entrée ne stocke que la
 //   page. Une inscription déjà présente (appareil déjà entré une fois) est suivie dès le chargement : ses mises à jour
 //   et le hors-ligne ne dépendent pas des gates. 🩸 Juste après la première entrée, le précache n'est pas fini : une
@@ -104,8 +105,11 @@ if ("serviceWorker" in navigator) {
   const SW_URL = "/sw.js";
   let _charge = false, _adhesion = false, _parti = false;
 
+  const _traces = typeof WeakSet === "function" ? new WeakSet() : null;
   function _tracer(reg) {
-    // Trace updatefound / statechange : diagnostique un SW qui s'installe sans jamais s'activer.
+    // Trace updatefound / statechange : diagnostique un SW qui s'installe sans jamais s'activer. Une fois par
+    // inscription (register() rend le même objet que getRegistration()).
+    if (_traces) { if (_traces.has(reg)) return; _traces.add(reg); }
     reg.addEventListener("updatefound", function() {
       const newSw = reg.installing;
       if (!newSw) return;
@@ -143,20 +147,38 @@ if ("serviceWorker" in navigator) {
       .then(function (c) { clearTimeout(minuteur); return c; });
   }
 
-  // Inscription existante : réinscrite sous l'adresse du commit servi quand il a changé. Sans repère, rien : le
-  // navigateur revérifie seul sw.js à chaque navigation (et une adresse sans repère réinstallerait tout).
-  function _suivre(reg) {
-    _tracer(reg);
+  // Adresse du SW pour le commit servi quand elle diffère de celle du SW le plus récent de l'inscription (en
+  // installation, en attente ou actif) ; null sans repère : le navigateur revérifie seul sw.js à chaque navigation (et
+  // une adresse sans repère réinstallerait tout).
+  function _adresseDeploiement(reg) {
     return _lireRepere().then(function (commit) {
-      if (!commit) return;
+      if (!commit) return null;
       const sw = reg.installing || reg.waiting || reg.active;
       let actuel = null;
       try { actuel = sw ? new URL(sw.scriptURL).searchParams.get("d") : null; } catch (e) { actuel = null; }
-      if (actuel === commit) return;
+      if (actuel === commit) return null;
       console.log("[PWA] 🔄 Nouveau déploiement (" + (actuel || "—") + " → " + commit + ") : réinstallation du SW");
-      return _inscrire(SW_URL + "?d=" + commit);
+      return SW_URL + "?d=" + commit;
     });
   }
+
+  // Inscription existante : réinscrite sous l'adresse du commit servi quand il a changé.
+  function _suivre(reg) {
+    _tracer(reg);
+    return _adresseDeploiement(reg).then(function (url) { return url ? _inscrire(url) : null; });
+  }
+
+  // ⚠️ Contrat (interfaceMaintenance.js > mettreAJourCodeSeul) : le même suivi, à la demande. Résout "reinscrit"
+  // (installation lancée sous la nouvelle adresse : reg.installing ou reg.waiting à suivre), "inchange" (pas de
+  // repère, ou commit déjà suivi : reste reg.update()) ou "echec" (inscription refusée). Ne rejette jamais.
+  // 🩸 reg.update() seul revérifie l'adresse ACTUELLE du SW : un déploiement sans bump ne change que deploiement.json,
+  // il n'y verrait rien de neuf.
+  window.ktaSwSuivreDeploiement = function (reg) {
+    return _adresseDeploiement(reg).then(function (url) {
+      if (!url) return "inchange";
+      return _inscrire(url).then(function (r) { return r ? "reinscrit" : "echec"; });
+    }).catch(function () { return "echec"; });
+  };
 
   function _demarrer() {
     if (!_charge || _parti) return;

@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.38.0 (escaliers en colimaçon, passages bas, plafond fermé entre niveaux)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** « Forcer la mise à jour » relit `deploiement.json` du site, le même fichier que l'app lit déjà à chaque ouverture, puis réinstalle le Service Worker depuis le site si le code servi a changé. Les escaliers en colimaçon, les cases de l'itinéraire, la hauteur des chatières, la profondeur de l'eau, la position GPS du point précis et les fenêtres travaillent sur l'appareil.
+
 ### v2.37.0 (Recaler une partie du plan, Éditeur de données dans la barre, un seul bandeau de guidage)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Recaler une partie du plan, l'Éditeur de données et le guidage travaillent sur l'appareil ; les positions GPS des repères sont saisies par l'utilisateur et ne partent nulle part. La vue 3D se charge en huit fichiers du site au lieu d'un, toujours au premier toucher du bouton cube et toujours gardés pour le hors-ligne. Repères relevés : la position de l'appareil n'est lue que sur un geste (« Relever ma position »), jamais envoyée ; un plan serveur qui déclare ses repères fait une requête de plus vers son propre dossier (`data/<plan>/kta-reperes.json`), un ancien plan aucune.

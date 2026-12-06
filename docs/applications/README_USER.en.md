@@ -359,6 +359,8 @@ A click on the top counters opens the map's **dashboard**:
 
 If your map is **georeferenced**, the popup of every point (yours and the map's) shows its coordinates, for example `🌐 48.85660° N, 2.35220° E`, to about 1 m. The **📋** button copies them in `lat, lng` format, ready to paste into a maps app or a text message — handy to pass on the location of a shaft you have just added. The **Add a point** window already shows them, with the same button, before you even save. Paths, zones and structures have no single coordinate, so no GPS line. Map not georeferenced: no line.
 
+A point that has a **precise point** (🎯, see below) gives the position of that precise point, not of its icon: the line then reads **Precise point** (a crawlway: the middle of its path). Same line, same button in the popup of a point on the **Map view** and on the home screen map.
+
 #### 📍 Surveyed reference points
 
 Standing above a shaft with your phone? Open its popup and tap **Record my position** (on any point, without switching to editing). **Device GPS**: the accuracy is shown live; the point is saved by itself as soon as the GPS is steady (three readings in a row within ±10 m or better, at the same spot). Under cover or between buildings, **Keep anyway** takes the best reading received. **Type it in**: paste coordinates in decimal (`lat, lon`) or in degrees, minutes, seconds (with N, S, E, W), and their accuracy in metres if you know it. The point and the map **do not move**: the position still comes from the map's calibration. The record is stored apart, in the map's list of **surveyed reference points**. **A point has only one reference point**: recording another one (or linking one to it) asks whether it replaces the old one, with the date and accuracy of both; if you say no, nothing changes. If the recorded position is more than 500 m from the georeferenced map, the app warns you before saving (“Don't save” is the default, “Save anyway” is still possible); a map that is not georeferenced has no such check. If the map is georeferenced, the point's popup then tells you when the calibration strays from your reading by more than its accuracy + 10 m, for example “Surveyed point 23 m away from the map position”; below that, nothing is shown. Manage the list in ⚙️ Settings › Georeferencing › **Surveyed reference points**: view it, remove a point, **Export (JSON)**, **Import a file** (merged with the list: the latest version of each point wins, and if there are several for the same point, the latest one stays) and **Empty** (with confirmation). “Clear the session” does not empty it. Deleting a point **keeps its reference point** (the deletion message says so): the list puts it first, under “reference points without a point” (“Point deleted”, or “Point not found” if it is not on this map), with **Link to a point** (the window steps aside, tap the right point on the map) or Remove; undoing the deletion links it again. A point that is only hidden (filter, level) is not listed there. The Generator packs it into the map (Georeferencing section, advanced mode: count, Import, Empty), and **🔄 Update the map** adds the points recorded on this device automatically (on their own, they are enough to start the update). Read-only, the list can only be viewed and exported. On an installation linked to a server, the list of a shared map is shared too: a point recorded, imported or removed reaches the members who see the map. A map without any opens as before.
@@ -626,9 +628,9 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 
 Each way through or access has its volume, where it is.
 
-**Ways between levels**: nothing stops you, and 🪜 changes level.
+**Ways between levels**: 🪜 changes level. A shaft does not stop you; stairs can also be climbed and descended on foot.
 
-- ![](../../icon/jes.png) **Stairs between levels**: a stairwell with steps, in a recess on the side of the tunnel.
+- ![](../../icon/jes.png) **Stairs between levels**: a spiral staircase (20 cm steps around a solid newel) in a 2 m square stairwell, in a recess on the side of the tunnel.
 - ![](../../icon/jpe.png) **Rung shaft between levels**: a square stone shaft, with its ladder.
 - ![](../../icon/jps.png) **Shaft without rungs between levels**: a bare shaft.
 - ↕️ **Junction trace**: a sloping tunnel you walk through. The floor goes from one level's floor to the other's, from one end of the trace to the other (using the level depths if you entered them, otherwise one tunnel height and 2 m of rock per level). A ribbon in its colour runs along the middle of the floor.
@@ -640,12 +642,12 @@ Where and how a way through is drawn:
 - It is drawn **in the tunnel** of each level, on its point's side, even when the point is placed beside it for the map's readability (tunnel within 10 m).
 - A validated connection on that level gives the exact spot. Near a crossing, the nearest tunnel wins; a validated connection settles it.
 - A **staircase** sits in a recess on the side of the tunnel (the side of its point), never in the middle; a validated connection sets where along the tunnel.
-- You step into the staircase from the tunnel, at the foot of the steps. At the end of a dead end, it continues the tunnel.
+- You step into the staircase from the tunnel, through its landing. At the end of a dead end, it continues the tunnel.
 
 **To the surface**: nothing stops you.
 
 - ![](../../icon/peo.png) **Open rung shaft**: a shaft with rungs open in the ceiling, daylight at the very top. 🪜 if it serves several levels.
-- ![](../../icon/eso.png) **Open service stairs**: a stairwell open in the ceiling, daylight at the very top. 🪜 if it serves several levels.
+- ![](../../icon/eso.png) **Open service stairs**: a spiral staircase open in the ceiling, daylight at the very top. 🪜 if it serves several levels.
 - ![](../../icon/pa.png) **Aeration shaft**: a small grated tube, in the ceiling only. You cannot take it.
 - Daylight shows on the highest level the shaft or stairs serve. Lower down, it opens like a way between levels.
 
@@ -679,6 +681,7 @@ Where and how a way through is drawn:
 #### 🪜 Changing level
 
 - Within **2 m** of a way between levels (stairs, shaft), named buttons ("▼ -1 · Crossroads shaft (ladder)") take you to the next level.
+- A **staircase** can also be taken **on foot**: step onto its landing and walk around the newel, one step after another. On the way, you switch to the other level without a black screen (**"Level +1"** is shown); at the top or bottom, you leave through the landing. The newel, the walls of the stairwell and a step that is too high stop you. The map and the tracker keep their level.
 - A **junction zone** (a room whose floor rises from one level to the other) is walked like the junction trace that crosses it: the floor follows the slope everywhere in the room, so do its pillars and walls, and those of both levels block you. You only leave it by a side where its floor is level with yours.
 - A **junction trace** has no button: you step in and walk, the view follows the slope. Halfway, you move to the other level without a black screen (**"Level -1"** shows); at the end, you are in its tunnel. The other way round works the same. The route follows it ("walk down the slope to level -1").
 - If it serves more than two, a small list opens.
@@ -892,6 +895,8 @@ If no other path exists, the route goes through anyway and says so: **⚠️ Can
 
 **Filled to roof** and **Collapse** zones never block: the route **avoids them whenever another path exists**, even a much longer one. With no other path, it goes through anyway and the result says so (**Goes through a Filled to roof zone for 12 m: no other path avoids it**). No box to tick: it always applies, emergency exit and routes to another map included. A gallery drawn on purpose through a Filled to roof zone therefore stays passable; “Check the map” flags it so you can confirm.
 
+**Difficult passages**: three boxes, unticked at first and remembered with your preferences — **Avoid: low passages < 1.5 m** (a raised floor leaving less than 1.5 m under the ceiling), **Avoid: crawlways < 1 m** (a crawlway whose clear height is under 1 m, or not set) and **Avoid: deep water** (water whose depth is "Deep"). Ticked, the route goes around that passage **whenever another way exists**; otherwise it goes through anyway and says so ("Goes through a crawlway (height unknown). No other way avoids it."). Even without a box, a crawlway slows the estimated time over its length (1.8 m): stooping between 1 and 1.8 m high, crawling below that or with no height; **knee to thigh** or **deep** water slows it too, and the Route window and the route sheet say so ("Deep water (over 1 m) for ~8 m"). A crawlway's **clear height** is entered in the point's window ("Clear height (m)" field, shown for a crawlway), a water zone's **depth** in its popup: **Unknown**, **Puddle** (under 0.3 m), **Knee to thigh** (0.3 to 1 m) or **Deep** (over 1 m); on the map, the water is a darker blue at each step. Both follow the plan in **KMZ** and **GeoJSON** exports.
+
 ---
 
 ## 🌀 Inter-plan links
@@ -1059,7 +1064,7 @@ In the **⬛ Zones** group, closed surfaces to annotate the map:
 |---|---|---|
 | ⬛ **Filled to roof** | dark grey | **avoided** whenever another path exists; otherwise crossed, and the result says so |
 | 🟥 **Collapse** | red | like Filled to roof |
-| 🟦 **Water** | blue | none |
+| 🟦 **Water** | blue, darker with depth | slows down by depth; **deep** avoided if the box is ticked |
 | ⛔ **Inaccessible** | dark red / black hatching | **blocks** the way |
 
 Press a type, place at least 3 points (dotted), then close the zone: **tap the first point again** (a circle surrounds it from the 3rd point on) or press **✅ Close the current zone**. The tool stays on: tap the next zone straight away, and press the type again to turn it off. Whatever order you draw in, water is shown underneath, then raised or lowered floors, filled-to-roof zones, collapses, and inaccessible on top of the other zones; structures (pillars, walls, quarry faces) always stay above zones. The **raised floor**, the **lowered floor** and the **junction zone** are drawn the same way, from the **⬛ Floor and relief** group (below).

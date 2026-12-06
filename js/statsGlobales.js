@@ -702,31 +702,26 @@
 
   function ouvrir() {
     fermer();
-    const overlay = document.createElement("div");
-    overlay.id        = MODAL_ID;
-    overlay.className = "kta-readme-modal-overlay";
-    overlay.innerHTML =
-      '<div class="kta-readme-modal-boite kta-stats-glob-boite">' +
-        '<div class="kta-readme-modal-header">' +
-          '<span class="kta-readme-modal-titre">' + window.ktaIcone("chart-column") + ' ' + window.I18n.t("stats.modal.titre") + '</span>' +
-          '<button type="button" class="kta-panneau-close" id="kta-stats-glob-close" aria-label="' + window.I18n.t("stats.modal.fermer") + '">✕</button>' +
-        '</div>' +
-        '<div class="kta-readme-modal-corps" id="kta-stats-glob-corps">' +
-          '<div class="kta-stats-glob-loading">⏳ ' + window.I18n.t("stats.loading") + '</div>' +
-        '</div>' +
+    _fen = window.ktaFenetre({
+      id: MODAL_ID,
+      classeBoite: "kta-stats-glob-boite",
+      idCorps: "kta-stats-glob-corps",
+      titreHtml: window.ktaIcone("chart-column") + ' ' + window.I18n.t("stats.modal.titre"),
+      idCroix: "kta-stats-glob-close",
+      labelCroix: window.I18n.t("stats.modal.fermer"),
+      fondFerme: true,
+      label: "StatsGlobales",
+      corps: '<div class="kta-stats-glob-loading">⏳ ' + window.I18n.t("stats.loading") + '</div>'
+    });
+    // Pied propre à la fenêtre (actions d'export), sous le corps qui défile.
+    _fen.boite.insertAdjacentHTML("beforeend",
         '<div class="kta-readme-modal-footer kta-stats-glob-footer">' +
           '<button type="button" class="kta-btn kta-btn-ghost"   id="kta-stats-glob-refresh">' + window.ktaIcone("refresh-cw") + ' ' + window.I18n.t("stats.btn.rafraichir") + '</button>' +
           '<button type="button" class="kta-btn kta-btn-ghost"   id="kta-stats-glob-csv">' + window.ktaIcone("table") + ' ' + window.I18n.t("stats.btn.exportCsv") + '</button>' +
           '<button type="button" class="kta-btn kta-btn-ghost"   id="kta-stats-glob-pdf">' + window.ktaIcone("file-text") + ' ' + window.I18n.t("stats.btn.exportPdf") + '</button>' +
           '<button type="button" class="kta-btn kta-btn-ghost"   id="kta-stats-glob-rapport">' + window.ktaIcone("notebook-pen") + ' ' + window.I18n.t("stats.btn.rapportSortie") + '</button>' +
           '<button type="button" class="kta-btn kta-btn-primary" id="kta-stats-glob-copy">' + window.ktaIcone("copy") + ' ' + window.I18n.t("stats.btn.copierRapport") + '</button>' +
-        '</div>' +
-      '</div>';
-    document.documentElement.appendChild(overlay);
-
-    document.getElementById("kta-stats-glob-close").addEventListener("click", fermer);
-    overlay.addEventListener("click", function(e) { if (e.target === overlay) fermer(); });
-    document.addEventListener("keydown", _onEscape);
+        '</div>');
     document.getElementById("kta-stats-glob-refresh").addEventListener("click", _refreshAndRender);
 
     // Rapport de sortie (js/sessionReport.js) : collecte ses propres données, pas _lastReport.
@@ -794,14 +789,12 @@
     _refreshAndRender();
   }
 
-  function _onEscape(e) {
-    if (e.key === "Escape" || e.key === "Esc") fermer();
-  }
+  let _fen = null;   // fenêtre ouverte (ktaFenetre)
 
   function fermer() {
-    document.removeEventListener("keydown", _onEscape);
-    const ex = document.getElementById(MODAL_ID);
-    if (ex && ex.parentNode) ex.parentNode.removeChild(ex);
+    const f = _fen;
+    _fen = null;
+    if (f) f.close();
   }
 
   // ktaCopierTexte (utils.js) retombe sur execCommand si le presse-papiers est refusé ; rejette en échec.

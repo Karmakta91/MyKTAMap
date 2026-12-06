@@ -359,6 +359,8 @@ Un clic en los contadores de arriba abre el **panel de control** del mapa:
 
 Si tu mapa está **georreferenciado**, la ficha de cada punto (los tuyos y los del mapa) muestra sus coordenadas, por ejemplo `🌐 48.85660° N, 2.35220° E`, con una precisión de 1 m aproximadamente. El botón **📋** las copia en formato `lat, lng`, listas para pegar en una aplicación de mapas o en un SMS — práctico para transmitir la ubicación de un pozo que acabas de añadir. La ventana **Añadir un punto** ya las muestra, con el mismo botón, antes incluso de guardar. Los trazados, zonas y estructuras no tienen una coordenada única, así que no tienen línea GPS. Mapa no georreferenciado: sin línea.
 
+Un punto que tiene un **punto preciso** (🎯, ver más abajo) da la posición de ese punto preciso, no la de su icono: la línea indica entonces **Punto preciso** (una gatera: el centro de su trazado). La misma línea y el mismo botón en la ficha de un punto de la **Vista mapa** y del mapa de la pantalla de inicio.
+
 #### 📍 Puntos de referencia medidos
 
 ¿Estás encima de un pozo con el teléfono? Abre su ficha y toca **Registrar mi posición** (en cualquier punto, sin pasar a modificación). **GPS del dispositivo**: la precisión se muestra en directo; el punto se guarda solo en cuanto el GPS está estable (tres lecturas seguidas a ±10 m o mejor, en el mismo sitio). Bajo cubierta o entre edificios, **Guardar de todos modos** toma la mejor lectura recibida. **Escribirla a mano**: pega coordenadas en decimal (`lat, lon`) o en grados, minutos, segundos (con N, S, E, O), y su precisión en metros si la conoces. El punto y el mapa **no se mueven**: la posición sigue viniendo de la calibración del plano. El registro se guarda aparte, en la lista de **puntos de referencia medidos** del plano. **Un punto solo tiene un punto de referencia**: medir otro (o vincularle uno) pregunta si sustituye al anterior, con la fecha y la precisión de ambos; si dices que no, nada cambia. Si la posición medida está a más de 500 m del plano georreferenciado, la app te avisa antes de guardar («No guardar» es la opción por defecto, «Guardar igualmente» sigue siendo posible); un plano sin georreferenciar no tiene este control. Si el plano está georreferenciado, la ficha del punto avisa luego cuando la calibración se aleja de tu medida más que su precisión + 10 m, por ejemplo «Punto medido a 23 m de la posición del plano»; por debajo, no se muestra nada. La lista se gestiona en ⚙️ Ajustes › Georreferenciación › **Puntos de referencia medidos**: verla, quitar un punto, **Exportar (JSON)**, **Importar un archivo** (fusionado con la lista: gana la versión más reciente de cada punto y, si hay varios para un mismo punto, se queda el más reciente) y **Vaciar** (con confirmación). «Borrar la sesión» no la vacía. Eliminar un punto **conserva su punto de referencia** (el mensaje de eliminación lo dice): la lista lo pone al principio, en «puntos de referencia sin punto» («Punto eliminado», o «Punto no encontrado» si no está en este plano), con **Vincular a un punto** (la ventana se aparta, toca el punto correcto en el mapa) o Quitar; deshacer la eliminación lo vuelve a vincular. Un punto solo oculto (filtro, nivel) no aparece ahí. El Generador la incluye en el plano (sección Georreferenciación, modo avanzado: número, Importar, Vaciar), y **🔄 Actualizar el mapa** añade automáticamente los puntos medidos en este dispositivo (por sí solos bastan para lanzar la actualización). En solo lectura, la lista solo se consulta y se exporta. En una instalación conectada a un servidor, la lista de un plano compartido también se comparte: un punto medido, importado o quitado llega a los miembros que ven el plano. Un plano sin ellos se abre como antes.
@@ -626,9 +628,9 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 
 Cada paso o acceso tiene su volumen, donde está.
 
-**Pasos entre niveles**: nada te para, y 🪜 cambia de nivel.
+**Pasos entre niveles**: 🪜 cambia de nivel. Un pozo no te para; una escalera también se sube y se baja a pie.
 
-- ![](../../icon/jes.png) **Escalera entre niveles**: una caja de escalera con peldaños, en un nicho al lado de la galería.
+- ![](../../icon/jes.png) **Escalera entre niveles**: una escalera de caracol (peldaños de 20 cm alrededor de un núcleo macizo) en una caja cuadrada de 2 m, en un nicho al lado de la galería.
 - ![](../../icon/jpe.png) **Pozo con peldaños entre niveles**: un pozo cuadrado de piedra, con su escala.
 - ![](../../icon/jps.png) **Pozo sin peldaños entre niveles**: un pozo desnudo.
 - ↕️ **Trazado de unión**: una galería en pendiente que recorres a pie. El suelo va del suelo de un nivel al del otro, de un extremo al otro del trazado (con las profundidades de los niveles si las has introducido; si no, una altura de galería y 2 m de roca por nivel). Una cinta de su color recorre el centro del suelo.
@@ -640,12 +642,12 @@ Dónde y cómo se dibuja un paso:
 - Se dibuja **en la galería** de cada nivel, del lado de su punto, aunque el punto esté al lado para que el mapa se lea bien (galería a menos de 10 m).
 - Una conexión validada de ese nivel da el lugar exacto. Cerca de un cruce gana la galería más cercana; una conexión validada lo decide.
 - Una **escalera** se aloja en un nicho al lado de la galería (del lado de su punto), nunca en medio; una conexión validada fija dónde a lo largo de la galería.
-- Se entra en la escalera desde la galería, al pie de los peldaños. Al final de un callejón sin salida, prolonga la galería.
+- Se entra en la escalera desde la galería, por su rellano. Al final de un callejón sin salida, prolonga la galería.
 
 **Hacia la superficie**: nada te para.
 
 - ![](../../icon/peo.png) **Pozo con peldaños abierto**: un pozo con peldaños abierto en el techo, con la luz del día arriba del todo. 🪜 si da servicio a varios niveles.
-- ![](../../icon/eso.png) **Escalera de servicio abierta**: una caja de escalera abierta en el techo, con la luz del día arriba del todo. 🪜 si da servicio a varios niveles.
+- ![](../../icon/eso.png) **Escalera de servicio abierta**: una escalera de caracol abierta en el techo, con la luz del día arriba del todo. 🪜 si da servicio a varios niveles.
 - ![](../../icon/pa.png) **Pozo de ventilación**: un pequeño tubo con rejilla, solo en el techo. No se toma.
 - La luz del día se ve en el nivel más alto al que da servicio el pozo o la escalera. Más abajo, se abre como un paso entre niveles.
 
@@ -679,6 +681,7 @@ Dónde y cómo se dibuja un paso:
 #### 🪜 Cambiar de nivel
 
 - A menos de **2 m** de un paso entre niveles (escalera, pozo), botones con nombre (« ▼ -1 · Pozo del cruce (escala) ») te llevan al nivel vecino.
+- Una **escalera** también se toma **a pie**: sube a su rellano y gira alrededor del núcleo, peldaño a peldaño. Por el camino pasas al otro nivel sin pantalla negra (aparece **« Nivel +1 »**); arriba o abajo, sales por el rellano. El núcleo, las paredes de la caja y un peldaño demasiado alto te paran. El mapa y el tracker conservan su nivel.
 - Una **zona de unión** (una sala cuyo suelo sube de un nivel al otro) se camina como el trazado de unión que la cruza: el suelo sigue la pendiente en toda la sala, sus pilares y muros también, y los de los dos niveles te bloquean. Solo sales por un lado donde su suelo está a la altura del tuyo.
 - Un **trazado de unión** no tiene botón: entras y caminas, la vista sigue la pendiente. A mitad de camino pasas al otro nivel sin pantalla negra (aparece **« Nivel -1 »**); al final estás en su galería. En sentido contrario, igual. La ruta la sigue (« bajar la rampa al nivel -1 »).
 - Si da servicio a más de dos, se abre una pequeña lista.
@@ -892,6 +895,8 @@ Las **zonas inaccesibles ⛔**, en cambio, **nunca se atraviesan**, salvo si des
 
 Las zonas **Colmatado** y **Derrumbe** nunca bloquean: el itinerario **las evita si existe otro camino**, aunque sea mucho más largo. Sin otro camino, pasa de todos modos y el resultado lo indica (**Pasa por una zona Colmatado a lo largo de 12 m: ningún otro camino la evita**). Sin casilla que marcar: siempre es así, salida de emergencia e itinerario hacia otro plano incluidos. Una galería trazada a propósito a través de un Colmatado sigue siendo transitable; «Revisar el mapa» la señala para que la confirmes.
 
+**Pasos difíciles**: tres casillas, desmarcadas al principio y memorizadas con tus preferencias — **Evitar: pasos bajos < 1,5 m** (un suelo elevado que deja menos de 1,5 m bajo el techo), **Evitar: gateras < 1 m** (una gatera cuya altura libre es inferior a 1 m, o no está indicada) y **Evitar: agua profunda** (un agua de profundidad «Profunda»). Marcada, el itinerario rodea ese paso **si existe otro camino**; si no, pasa de todos modos y lo indica («Pasa por una gatera (altura desconocida). Ningún otro camino lo evita.»). Incluso sin casilla, una gatera ralentiza el tiempo estimado en su longitud (1,8 m): agachado entre 1 y 1,8 m de alto, a rastras por debajo o sin altura; un agua **rodillas-muslos** o **profunda** también lo ralentiza, y la ventana Itinerario y la hoja de ruta lo indican («Agua profunda (más de 1 m) en ~8 m»). La **altura libre** de una gatera se introduce en la ventana del punto (campo «Altura libre (m)», visible para una gatera), la **profundidad** de un agua en su ficha: **Desconocida**, **Charco** (menos de 0,3 m), **Rodillas-muslos** (0,3 a 1 m) o **Profunda** (más de 1 m); en el mapa, el agua es de un azul más oscuro en cada nivel. Ambas siguen el plano en las exportaciones **KMZ** y **GeoJSON**.
+
 ---
 
 ## 🌀 Enlaces entre mapas
@@ -1059,7 +1064,7 @@ En el grupo **⬛ Zonas**, superficies cerradas para anotar el mapa:
 |---|---|---|
 | ⬛ **Colmatado** | gris oscuro | **evitado** si existe otro camino; si no, atravesado, y el resultado lo indica |
 | 🟥 **Derrumbe** | rojo | como el Colmatado |
-| 🟦 **Agua** | azul | ninguno |
+| 🟦 **Agua** | azul, más oscuro según su profundidad | ralentiza según su profundidad; **profunda** evitada si la casilla está marcada |
 | ⛔ **Inaccesible** | rayado rojo oscuro / negro | **bloquea** el paso |
 
 Pulsa un tipo, coloca al menos 3 puntos (en punteado) y cierra la zona: **vuelve a tocar el primer punto** (un círculo lo rodea desde el 3.er punto) o pulsa **✅ Cerrar la zona en curso**. La herramienta sigue encendida: toca directamente la zona siguiente y vuelve a pulsar el tipo para apagarla. Sea cual sea el orden del trazado, el agua se muestra debajo, luego el suelo elevado o rebajado, las zonas colmatadas, los derrumbes, y lo inaccesible encima de las demás zonas; las estructuras (pilares, muros, frentes de cantera) quedan siempre por encima de las zonas. El **suelo elevado**, el **suelo rebajado** y la **zona de unión** se dibujan igual, desde el grupo **⬛ Suelo y relieve** (más abajo).

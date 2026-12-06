@@ -308,7 +308,8 @@
       // kmzExport > _emitExtendedDataLevel. Absent (KMZ tiers) → null → niveau 0 côté appelant.
       const _mkmData = (function() {
         const out = { level: null, fromLevel: null, toLevel: null, niveaux: null, copie: false, dateConstat: null,
-          jonction: false, comble: null, rampes: null, nature: null, condamne: false };
+          jonction: false, comble: null, rampes: null, nature: null, condamne: false, hauteurLibre: null,
+          profondeurEau: null };
         const dataEls = pm.querySelectorAll(":scope > ExtendedData > Data");
         for (let j = 0; j < dataEls.length; j++) {
           const el = dataEls[j];
@@ -354,6 +355,18 @@
           }
           // Ancien marqueur de zone jonction (KMZ d'avant le type `pente`) : converti à l'import.
           if (name === "mkm:jonction") { out.jonction = (valEl.textContent || "").trim() === "1"; continue; }
+          // POI chatière : hauteur libre revalidée (poiChatiere.js > hauteurValide ; illisible = rien).
+          if (name === "mkm:hauteurLibre") {
+            const C = window.KtaPoiChatiere;
+            out.hauteurLibre = C ? C.hauteurValide(valEl.textContent || "") : null;
+            continue;
+          }
+          // Eau : seuls les crans connus (KTA_CRANS_EAU) ; toute autre valeur = inconnue, rien n'est écrit.
+          if (name === "mkm:profondeurEau") {
+            const cr = (valEl.textContent || "").trim();
+            if ((window.KTA_CRANS_EAU || []).indexOf(cr) >= 0) out.profondeurEau = cr;
+            continue;
+          }
           if (name === "mkm:dateConstat") {
             out.dateConstat = window.KtaPoiDanger ? window.KtaPoiDanger.dateValide(valEl.textContent || "") : null;
             continue;
@@ -392,6 +405,7 @@
             if (Number.isInteger(_mkmData.level)) _pt.level = _mkmData.level;
             if (_mkmData.niveaux) _pt.niveaux = _mkmData.niveaux;
             if (_mkmData.dateConstat) _pt.dateConstat = _mkmData.dateConstat;
+            if (_mkmData.hauteurLibre !== null && tag === "chatiere") _pt.hauteurLibre = _mkmData.hauteurLibre;
             out.points.push(_pt);
             stats.kept++;
           } else {
@@ -494,6 +508,7 @@
             if (Number.isInteger(_mkmData.level)) _zn.level = _mkmData.level;
             if (_mkmData.niveaux) _zn.niveaux = _mkmData.niveaux;
             if (_mkmData.condamne) _zn.condamne = true;
+            if (zoneType === "eau" && _mkmData.profondeurEau) _zn.profondeurEau = _mkmData.profondeurEau;
             if (zoneType === "masse-sol" && _mkmData.comble !== null) _zn.comble = _mkmData.comble;
             if (zoneType === "masse-sol" && _mkmData.nature && !(_mkmData.comble < 0)) _zn.nature = _mkmData.nature;
             if (zoneType === "masse-sol" && _mkmData.debouche && _mkmData.comble < 0) _zn.debouche = true;

@@ -14,10 +14,10 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { BLANC, BLOCAGE, CHATIERE, CLAVEAU, COULEUR_CALCAIRE, DIM_ACCES, EBOULIS, EPURE, ITI, LARGEUR_ITI,
+  const { BLANC, BLOCAGE, CHATIERE, CLAVEAU, COLIMACON, COULEUR_CALCAIRE, DIM_ACCES, EBOULIS, EPURE, ITI, LARGEUR_ITI,
     LARGEUR_TRACE, Lot, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PENTE, PIERRE, PLAQUE, POI_GALERIE,
     PORTAIL, REMBLAIS, ROCHE, SOL, SURLIGNE, TUILE, VOLUME, _anneau, _couleur, _dessus, _epaisseurLigne, _estLigne,
-    _etendueDebouche, _faceOmbree, _fondPied, _indexer, _itiDuNiveau, _masseSol, _murLigne, _origineMotif, _police,
+    _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _origineMotif, _police,
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
@@ -2239,11 +2239,15 @@
     const fond = trav ? v.fond : Number.isFinite(X.basParoi) ? Math.min(X.basParoi, 0) : -L;
     const S = v.plafond ? _sommetPlafond(v, ring) : { cime: h, roche: false }, cime = S.cime;
     if (v.sol) {
-      murs(fond, 0);
+      // Dalle sous notre sol (contrat de la dalle : percement) : les parois descendent au moins jusqu'à sa face du
+      // dessous. 🩸 Niveau lié du dessous entremêlé : son plafond est au-dessus de notre sol et `fond` vaut 0 ; sans
+      // ce minimum, la tranche serait ouverte autour de la bouche vue du dessus (fermée vue du dessous seulement).
+      const ep = !trav && !e.bitsPlans && !e.volumeVoisin && e.dalleActif > 0 ? e.dalleActif : 0;
+      murs(ep ? Math.min(fond, -ep) : fond, 0);
       _quadPlat(lots.sol, ring, 0);
-      if (!e.bitsPlans && fond < -e.dalleActif) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
+      if (!e.bitsPlans && (ep > 0 || fond < -e.dalleActif)) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
     }
-    if (v.plafond) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
+    if (v.plafond && !S.sous) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
     // Dalle d'un voisin du dessus entremêlé traversée par le puits qui monte (contrat de la dalle : percement) : son
     // sol et sa face du dessous troués, chacun à sa hauteur, et la tranche fermée par les parois du puits.
     if (v.plafond && !e.bitsPlans) {
@@ -2259,7 +2263,7 @@
       (v.solsEntre || []).forEach(function (y) {
         _quadPlat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
-    } else if (v.forme === "escalier") _marches(v, lots.opaque, Q, _couleurFixe(COULEUR_CALCAIRE));
+    } else if (v.forme === "escalier") _colimacon(v, lots.opaque, Q, _couleurFixe(COULEUR_CALCAIRE));
     if (v.echelons && trav) {
       // Dans les parois seulement : rien ne pend dans notre galerie.
       _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER), [v.pied, 0]);
@@ -2344,6 +2348,11 @@
   // sommet vu d'un niveau qu'il traverse (_puitsTraversants).
   // Une galerie du dessus qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit : ses parois de tube sont
   // coupées sur l'emprise (_conduitsRoche).
+  // Mixte et structures, niveau du dessus sans aucun tracé (relevé en structures seules) : vide partout, il débouche
+  // (même règle que le sol abaissé qui débouche).
+  // 🩸 Débouché dans un niveau lié du dessus entremêlé (son sol sous notre plafond) : le passage arrive à ce sol, dans
+  // notre hauteur → { cime: h, sous: true } : pas de bouche dans notre plafond. Elle perçait le plafond qui ferme le
+  // dessus quand le niveau du dessus tient dans notre hauteur (le sien n'est pas dessiné : union des vides).
   function _sommetPlafond(v, ring) {
     const e = _e, h = e.hauteur, L = VOLUME.long, X = v.ext || {};
     const base = Number.isFinite(X.haut) ? Math.max(X.haut, h) : h;
@@ -2367,65 +2376,100 @@
     let r = { cime: base + L, roche: false };
     if (n !== null) {
       // Rendu structures (vide partout pour les sols et les parois) : le vide du modèle mixte, galeries et chambres du
-      // niveau du dessus ; ailleurs, c'est sa roche.
-      const V = e.rendu === "structures" && window.KtaGalerie ? (function () {
-        const m = window.KtaGalerie.modele(n, true);
-        return { partout: false, vide: function (x, y) { return !!m && (m.dedans(x, y) || m.enChambre(x, y)); } };
-      })() : _videDe(n), sc = e.sc;
+      // niveau du dessus ; ailleurs, c'est sa roche. Sans aucun tracé (mixte, structures) : vide partout.
+      const G = window.KtaGalerie, mx = e.rendu !== "galerie" && G ? G.modele(n, true) : null;
+      const V = e.rendu !== "galerie" && G && (!mx || !mx.pieces.length) ? { partout: true }
+        : e.rendu === "structures" && G ? {
+          partout: false, vide: function (x, y) { return mx.dedans(x, y) || mx.enChambre(x, y); } }
+          : _videDe(n), sc = e.sc;
       let cx = 0, cz = 0;
       ring.forEach(function (q) { cx += q[0] / ring.length; cz += q[1] / ring.length; });
       const pts = [[cx, cz]].concat(ring.map(function (q) {
         return [cx + (q[0] - cx) * 0.95, cz + (q[1] - cz) * 0.95];
       }));
       const debouche = V.partout || pts.every(function (q) { return V.vide(q[0] * sc, q[1] * sc); });
-      r = debouche ? { cime: Math.max(dy, h), roche: false } : { cime: base + L, roche: true };
+      r = debouche ? { cime: Math.max(dy, h), roche: false, sous: dy < h - ENTRE.eps }
+        : { cime: base + L, roche: true };
     }
     v.conduit = { cime: +r.cime.toFixed(3), roche: r.roche, niveau: n };
+    if (r.sous) v.conduit.sous = true;
     return r;
   }
 
-  // Marches d'une cage d'escalier, le long de s : vers le haut (du sol, à travers le plafond) et / ou vers le
-  // bas (du sol dans le puits) ; entre trois niveaux, une volée par moitié de largeur.
-  // ⚠️ contrat : toute volée part de s = −a (pied de celle qui monte, haut de celle qui descend : l'entrée, côte à
-  // côte entre trois niveaux) ; _volumesDuNiveau oriente le repère pour que −a soit le côté d'entrée de la place
-  // (KtaGalerie.placePassage > entree : la paroi d'une niche ; dans l'axe, où la galerie continue le plus longtemps,
-  // égalité : sens du tracé).
-  // Volée qui monte : jusqu'au sol du niveau lié dessus ; qui descend : jusqu'au sol du niveau lié dessous
-  // (_etenduePassage, au moins 0,3 m) ; sans ce niveau, à 0,4 m au-delà du plafond ou du sol.
-  function _marches(v, lot, Q, col) {
-    const h = _e.hauteur, n = VOLUME.marches, a = v.a, b = v.b, pas = 2 * a / n, X = v.ext || {};
-    const haut = (Number.isFinite(X.haut) ? Math.max(X.haut, 0.3) : h + 0.4) / n;
-    const bas = (Number.isFinite(X.bas) ? Math.max(-X.bas, 0.3) : h + 0.4) / n;
-    const pied = -Math.max(n * bas, Number.isFinite(X.bas) ? 0 : VOLUME.long);
-    const monte = v.plafond && !v.grille, deux = monte && v.sol;
-    // Relevé (etat().volumes, checkup) : centre [x, z] des sommets les plus hauts posés depuis l'indice i0.
-    const plusHaut = function (i0) {
-      let best = -Infinity, sx = 0, sz = 0, nb = 0;
-      for (let i = i0; i < lot.p.length; i += 3) {
-        const y = lot.p[i + 1];
-        if (y > best + 1e-6) { best = y; sx = 0; sz = 0; nb = 0; }
-        if (y >= best - 1e-6) { sx += lot.p[i]; sz += lot.p[i + 2]; nb++; }
-      }
-      return nb ? [+(sx / nb).toFixed(3), +(sz / nb).toFixed(3)] : null;
+  // Secteur de la cage de v entre les angles a0 < a1 (rad, 0 = le côté d'entrée ; moins d'un demi-tour) : du noyau
+  // aux parois de la cage, coins compris → contour (m, sens positif).
+  function _secteurCage(v, Q, a0, a1) {
+    const r0 = COLIMACON.noyau * 0.9, T = 2 * Math.PI;
+    const dir = function (a) { return [Math.cos(a + Math.PI), Math.sin(a + Math.PI)]; };
+    const bord = function (a) {
+      const u = dir(a), k = Math.min(v.a / Math.max(Math.abs(u[0]), 1e-9), v.b / Math.max(Math.abs(u[1]), 1e-9));
+      return [u[0] * k, u[1] * k];
     };
-    const rel = { haut: null, entreeBas: null };
-    let i0 = lot.p.length;
-    if (monte) {
-      for (let k = 0; k < n; k++) {
-        const s0 = -a + k * pas;
-        _pave(lot, Q, s0, s0 + pas, deux ? 0 : -b, b, 0, (k + 1) * haut, col);
-      }
-      rel.haut = plusHaut(i0);
+    const coins = [];
+    [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(function (c) {
+      let ac = Math.atan2(c[1] * v.b, c[0] * v.a) - Math.PI;
+      while (ac < a0) ac += T;
+      while (ac >= a0 + T) ac -= T;
+      if (ac > a0 + 1e-6 && ac < a1 - 1e-6) coins.push([ac, [c[0] * v.a, c[1] * v.b]]);
+    });
+    coins.sort(function (p, q) { return p[0] - q[0]; });
+    const u0 = dir(a0), u1 = dir(a1);
+    const pts = [bord(a0)].concat(coins.map(function (c) { return c[1]; }),
+      [bord(a1), [u1[0] * r0, u1[1] * r0], [u0[0] * r0, u0[1] * r0]]);
+    return _sensPositif(pts.map(function (p) { return Q(p[0], p[1]); }));
+  }
+
+  // Colimaçon d'une cage d'escalier (contrat : vue3d.js > COLIMACON, _heliceDe) : noyau plein, une dalle par marche
+  // (du noyau aux parois, épaisse d'une hauteur de marche), palier du niveau au-dessus de la bouche quand une volée
+  // descend, palier d'arrivée de la volée qui monte. Un seul lot : un maillage par escalier.
+  // Relevé (etat().volumes > marches) : { haut, bas : { n, marche, dernier, H (m), delta (°), quarts } | null,
+  // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas : celui de la première marche de la
+  // volée qui descend, noyau : rayon (m), dalles : nombre de dalles posées }.
+  function _colimacon(v, lot, Q, col) {
+    const C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
+    let dalles = 0;
+    const dalle = function (a0, a1, y) {
+      const ring = _secteurCage(v, Q, a0, a1);
+      _prisme(lot, ring, y - hm, y, col, true);
+      _disque(lot, ring, y - hm, -1, col);
+      dalles++;
+    };
+    const milieu = function (a) {
+      const q = Q(0.6 * Math.cos(a + Math.PI), 0.6 * Math.sin(a + Math.PI));
+      return [+q[0].toFixed(3), +q[1].toFixed(3)];
+    };
+    const rel = function (f) {
+      return { n: f.n, marche: hm, dernier: f.dernier, H: +f.H.toFixed(3), delta: +(f.delta * 180 / Math.PI).toFixed(3),
+        quarts: f.quarts };
+    };
+    const R = { haut: null, bas: null, palier: milieu(0), sommet: null, entreeBas: null, noyau: C.noyau, dalles: 0 };
+    let y0 = 0, y1 = 0;
+    if (H.haut) {
+      const f = H.haut, fin = d + (f.n - 1) * f.delta;
+      for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, k * hm);
+      // Palier d'arrivée, 2 mm sous le sol du niveau du dessus (pas de scintillement avec lui quand il est montré).
+      dalle(fin, fin + C.palier, f.H - 0.002);
+      y1 = f.H;
+      R.haut = rel(f);
+      R.sommet = milieu(fin + d);
     }
-    i0 = lot.p.length;
-    if (v.sol) {
-      for (let k = 0; k < n; k++) {
-        const s0 = -a + k * pas;
-        if (-(k + 1) * bas - pied > 1e-3) _pave(lot, Q, s0, s0 + pas, -b, deux ? 0 : b, pied, -(k + 1) * bas, col);
-      }
-      rel.entreeBas = plusHaut(i0);
+    if (H.bas) {
+      const f = H.bas;
+      dalle(-d, d, 0);
+      for (let j = 1; j < f.n; j++) dalle(-d - j * f.delta, -d - (j - 1) * f.delta, -f.H + (f.n - j) * hm);
+      y0 = -f.H;
+      R.bas = rel(f);
+      R.entreeBas = milieu(-d - f.delta / 2);
     }
-    v.relMarches = rel;   // haut de la volée qui monte ; marche d'entrée (la plus haute) de celle qui descend
+    if (!H.haut && !H.bas) { v.relMarches = R; return; }
+    const noyau = [];
+    for (let k = 0; k < C.cotesNoyau; k++) {
+      const a = 2 * Math.PI * k / C.cotesNoyau;
+      noyau.push(Q(C.noyau * Math.cos(a), C.noyau * Math.sin(a)));
+    }
+    _prisme(lot, _sensPositif(noyau), y0, y1 + C.poteau, col, true);
+    R.dalles = dalles;
+    v.relMarches = R;
   }
 
   // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants ; vers le bas, les montants
@@ -2433,9 +2477,9 @@
   // `bornes` [bas, haut] (m, facultatif) : échelons et montants entre les deux, sans sortie.
   function _echellePuits(v, lot, Q, col, bornes) {
     const h = _e.hauteur, L = VOLUME.long, tw = -v.b + 0.12, X = v.ext || {};
-    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie) ; sans
-    // niveau de ce côté, VOLUME.long.
-    const cime = Number.isFinite(X.haut) ? Math.max(X.haut, h) : h + L;
+    // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie), même sous
+    // notre plafond (niveau du dessus entremêlé) ; sans niveau de ce côté, VOLUME.long.
+    const cime = Number.isFinite(X.haut) ? Math.max(X.haut, 0) : h + L;
     const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L) : 0;
     const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? 1 : 0) : 1;
     const yR = bornes ? bornes[1] : v.plafond ? cime : 0;

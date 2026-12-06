@@ -5,6 +5,9 @@
 > et garantir un cleanup automatique au close. Migration **opt-in et progressive** :
 > les modales non-migrées continuent de marcher comme avant.
 
+> Une fenêtre construite par `window.ktaFenetre` (`js/ktaFenetre.js`, `ui.md` § Fenêtres) a déjà son instance :
+> `fen.lc`, et ses méthodes `fen.on`, `fen.setTimeout`, `fen.guard`… ; rien à attacher à la main.
+
 ## 🎯 Pourquoi ce module ?
 
 L'audit modales V2 (juin 2026, workflow adversarial verify) a confirmé **6 patterns récurrents** dispersés dans ~10 modales :

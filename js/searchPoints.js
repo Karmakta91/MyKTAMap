@@ -14,6 +14,7 @@
   "use strict";
 
   let _modal       = null;
+  let _fen         = null;   // fenêtre ktaFenetre de _modal
   let _pointsCache = null;          // [{point, layerId, layerLabel}] — UNIQUEMENT data layers externes (cache)
   let _planSignature = null;        // pour invalider le cache au changement de plan
   let _filtreTimer = null;
@@ -237,9 +238,18 @@
     document.head.appendChild(s);
   }
 
+  // Ferme la recherche (croix, Échap, fond, choix d'un résultat) : un seul chemin, la minuterie du filtre comprise.
+  function _fermerModal() {
+    const f = _fen;
+    _fen = null;
+    _modal = null;
+    if (_filtreTimer) { clearTimeout(_filtreTimer); _filtreTimer = null; }
+    if (f) f.close();
+  }
+
   window.ouvrirRecherche = function() {
     _injecterStyles();
-    if (_modal) { _modal.remove(); _modal = null; }
+    _fermerModal();
     _filterLayers = new Set();
     _filterTags   = new Set();
     _filterKinds  = new Set();
@@ -262,9 +272,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (searchAlreadyOpen) {
-      const existing = document.getElementById("kta-search-modal");
-      if (existing) existing.remove();
-      _modal = null;
+      _fermerModal();
     } else {
       window.ouvrirRecherche();
     }
@@ -356,16 +364,15 @@
 
   // ── Modale ──────────────────────────────
   function _afficherModal() {
-    const modal = document.createElement("div");
-    modal.id = "kta-search-modal";
-    modal.className = "kta-readme-modal-overlay";
-    modal.innerHTML = `
-      <div class="kta-readme-modal-boite">
-        <div class="kta-readme-modal-header">
-          <span class="kta-readme-modal-titre">${window.ktaIcone("search")} ${window.I18n.t("search.modal.titre")} <span style="font-size:11px; color:var(--kta-texte-3); font-weight:400; margin-left:8px;">Ctrl+K</span></span>
-          <button class="kta-panneau-close" id="kta-search-close">✕</button>
-        </div>
-        <div class="kta-readme-modal-corps">
+    const fen = window.ktaFenetre({
+      id: "kta-search-modal",
+      titreHtml: window.ktaIcone("search") + " " + window.I18n.t("search.modal.titre") +
+        ' <span style="font-size:11px; color:var(--kta-texte-3); font-weight:400; margin-left:8px;">Ctrl+K</span>',
+      idCroix: "kta-search-close",
+      fondFerme: true,
+      label: "Recherche",
+      onClose: function() { if (_fen === fen) _fermerModal(); },
+      corps: `
 
           <div class="kta-search-input-wrap">
             <input type="text" id="kta-search-input"
@@ -393,16 +400,15 @@
             ${window.ktaIcone("search")} ${window.I18n.t("search.crossPlanBridge")}
           </button>
 
-        </div>
-      </div>
-    `;
-    document.documentElement.appendChild(modal);
+      `
+    });
+    const modal = fen.el;
+    _fen = fen;
     _modal = modal;
 
     const input    = document.getElementById("kta-search-input");
     const infoEl   = document.getElementById("kta-search-info");
     const resEl    = document.getElementById("kta-search-results");
-    const btnClose = document.getElementById("kta-search-close");
 
     // Indice « lat, lng » seulement sur un plan calibré (ailleurs, il tromperait).
     (function _checkGpsHint() {
@@ -418,12 +424,7 @@
       }
     })();
 
-    function fermer() {
-      if (_modal) _modal.remove();
-      _modal = null;
-      if (_filtreTimer) { clearTimeout(_filtreTimer); _filtreTimer = null; }
-    }
-    btnClose.addEventListener("click", fermer);
+    const fermer = _fermerModal;
 
     // Passerelle : ferme et ouvre la recherche multi-plans avec la saisie en cours.
     (function _wireCrossPlanBridge() {
@@ -436,13 +437,6 @@
         window.CrossPlanSearch.ouvrir(q);
       });
     })();
-    modal.addEventListener("click", function(e) { if (e.target === modal) fermer(); });
-    document.addEventListener("keydown", function onEsc(e) {
-      if (e.key === "Escape" && _modal) {
-        fermer();
-        document.removeEventListener("keydown", onEsc);
-      }
-    });
 
     _chargerCache().then(function() {
       const total = _tousLesItems().length;
@@ -982,7 +976,7 @@
           // Point et libellé lus AVANT la fermeture, qui peut vider _visibles.
           const point = it.item;
           const layerLabel = it.layerLabel || it.layerId || null;
-          if (_modal) { _modal.remove(); _modal = null; }
+          _fermerModal();
           window.SecoursMode.ouvrirAssignerModale(point, layerLabel);
         }
       });
@@ -1169,7 +1163,7 @@
     const cfgBtn = resEl.querySelector("#kta-search-gps-go-config");
     if (cfgBtn) {
       cfgBtn.addEventListener("click", function() {
-        if (_modal) _modal.remove();
+        _fermerModal();
         if (typeof window.afficherConfig === "function") {
           window.afficherConfig();
         } else if (window.OOMGuard) {
@@ -1257,7 +1251,7 @@
     const createBtn = resEl.querySelector("#kta-search-gps-create-point");
     if (createBtn) {
       createBtn.addEventListener("click", function() {
-        if (_modal) _modal.remove();
+        _fermerModal();
         if (window.map && window.APP_CONFIG) {
           const latlng = [window.APP_CONFIG.imageHeight - planCoords.y, planCoords.x];
           try {
@@ -1278,9 +1272,7 @@
   function _aller(item) {
     if (!window.map || !window.APP_CONFIG) return;
 
-    if (_modal) _modal.remove();
-    _modal = null;
-    if (_filtreTimer) { clearTimeout(_filtreTimer); _filtreTimer = null; }
+    _fermerModal();
 
     if (_preneur) {
       let pris = false;

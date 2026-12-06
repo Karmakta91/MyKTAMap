@@ -178,7 +178,7 @@ Tout est **en lecture seule** ; un add-on n'écrit que dans son état, son group
 
 Les garde-fous qui lisent `js/` lisent aussi `addons/**` (pré-commit et CI) : en-tête de licence
 (`check-entete-licence.js`), script en ligne (`check-csp-inline.js`), couleurs en dur (`check-couleurs-inline.js`),
-popups natives (`check-popups-natives.js`), XSS des fenêtres (`check-xss.js`), copie de l'échappement
+popups natives (`check-popups-natives.js`), fenêtres faites à la main (`check-fenetres-main.js`), XSS des fenêtres (`check-xss.js`), copie de l'échappement
 (`check-esc.js`), commentaires (`check-commentaires.js`), accès direct à la session (`check-session-store.js`), toast
 hors du goulot (`check-notifs.js`).
 

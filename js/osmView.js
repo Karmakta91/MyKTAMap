@@ -448,13 +448,19 @@
                        ? window.I18n.t("osm.poi.popup.levelSuffix", { level: p.level })
                        : "";
         const desc = (p.description || "").trim();
+        // Ligne GPS de la fiche du plan (utils.js > ktaLigneGpsHtml), sur le point d'origine (`_ref` : son point
+        // précis), projetée par le calage du marqueur. ⚠️ `kta-popup-point` sur la racine : style et copie en dépendent.
+        const gpsHtml = typeof window.ktaLigneGpsHtml === "function"
+          ? window.ktaLigneGpsHtml(p._ref || p, function (x, y) { return _proj.planToLatLng(x, y); })
+          : "";
         const html =
-          '<div style="font-size:13px; min-width:140px; max-width:260px;">' +
+          '<div class="kta-popup-point" style="font-size:13px; min-width:140px; max-width:260px;">' +
             '<b>' + _escapeHtml(p.nom || window.I18n.t("osm.poi.popup.noName")) + '</b><br>' +
             '<span style="color:var(--kta-texte-2); font-size:12px;">' +
               (desc ? _escapeHtml(desc) : _escapeHtml(tag)) + lvl +
             '</span>' +
-            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px; opacity:0.75;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
+            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
+            gpsHtml +
           '</div>';
         marker.bindPopup(html, {
           closeButton: true,

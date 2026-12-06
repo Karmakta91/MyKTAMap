@@ -30,7 +30,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.37.0";
+const CACHE_NAME = "myktamap-cache-v2.38.0";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -334,6 +334,7 @@ const ASSETS_TO_CACHE = [
   // MemInspector — topo lisible mémoire (localStorage, IDB, cache, runtime, crashes)
   "./js/memInspector.js",
   "./js/modalLifecycle.js",
+  "./js/ktaFenetre.js",
   // SwInspector — inspecteur cache Service Worker (diff attendus vs présents)
   "./js/swInspector.js",
   // StatsGlobales — modale stats agrégées plan complet (session + embedded)
@@ -389,6 +390,7 @@ const ASSETS_TO_CACHE = [
   "./js/podoAssistant.js",
   "./js/poiJonction.js",
   "./js/poiDanger.js",
+  "./js/poiChatiere.js",
   "./js/poiPrecis.js",
   "./js/editor.js",
   "./js/road.js",
