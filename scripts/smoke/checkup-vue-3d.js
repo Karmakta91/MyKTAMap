@@ -28282,6 +28282,20 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-plancher") await sectionColimaconPlancher(nav);
+    // KTA_V3D_SEUL=colimacon : les deux sections rejouées sous WebKit (la suite complète les joue sous Chromium seul).
+    if (SEUL === "colimacon") {
+      const wk = await lancerNavigateur.lancerMoteur("webkit");
+      if (wk) {
+        console.log("— WebKit —");
+        const ctxWk = wk.newContext.bind(wk);
+        wk.newContext = async function (options) {
+          const c = await ctxWk(options);
+          await c.addInitScript(brancherReleve);
+          return c;
+        };
+        try { await sectionColimacon(wk); await sectionColimaconPlancher(wk); } finally { await wk.close(); }
+      } else console.log("  ℹ️ WebKit absent : sections du colimaçon jouées sous Chromium seul");
+    }
     if (!SEUL || SEUL === "zonejonction") await sectionZoneJonction(nav);
     if (!SEUL || SEUL === "puits-dessus") await sectionPuitsDessus(nav);
     if (!SEUL || SEUL === "puits-ciel") await sectionPuitsCiel(nav);
