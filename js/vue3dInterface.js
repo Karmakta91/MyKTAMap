@@ -402,6 +402,15 @@
     return true;
   }
 
+  // Liste des repères relevés changée (relevé depuis cette fiche, lot reçu d'une extension) : la fiche d'un POI
+  // ouverte est redessinée si son contenu a changé (avertissement d'écart). 🩸 Un repère n'est pas une donnée du plan :
+  // aucun kta:donneesPlanChange ne part, la fiche restait celle d'avant le relevé (reperesReleves.js > _signaler).
+  window.addEventListener("mktm:reperes-change", function () {
+    const f = _e && _e.fiche;
+    if (!f || f.objet || !f.point) return;
+    if (_htmlFiche(f.point) !== f.html) _ouvrirFiche(f.point);
+  });
+
   // Vue d'édition, POI de session, droit de modifier (ktaEditionRefusee : lecture seule ; un POI de calque non
   // rapatrié n'est pas en session) : Modifier ouvre le formulaire de la carte au-dessus de la vue (editor.js >
   // modifierPointEditor ; la scène suit par kta:donneesPlanChange) ; Déplacer et la précision arment le mode de pose de

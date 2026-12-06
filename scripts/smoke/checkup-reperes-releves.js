@@ -12,8 +12,15 @@
 //   3. avertissement de la fiche : au-delà de précision + 10 m oui, en deçà non (DMS, décimal) ;
 //   4. fenêtre des Réglages : export JSON relu, import (fusion par uid), retirer, vider (confirmation) ;
 //   5. la liste tient au rechargement de la page ;
-//   6. plan ZIP local avec fichier : liste du plan lue ; Générateur (mise à jour) : fusion d'office avec la session,
-//      Importer, ZIP généré qui contient le fichier et le déclare ; Vider (confirmation).
+//   5 bis. lecture seule : relever, importer, retirer, vider refusés ; fiche d'un POI en vue 3D (Chromium : WebGL)
+//      redessinée après un relevé fait depuis elle (avertissement d'écart) ;
+//   5 ter. point supprimé : son repère est gardé (le toast le dit), en tête de la fenêtre « 1 repère sans point »,
+//      libellé « Point supprimé » ; annuler la suppression rétablit le lien ; un point masqué (autre niveau) n'est
+//      jamais compté ; un uid inconnu sans trace → « Point introuvable » ; « Rattacher à un point » : fenêtre mise de
+//      côté, fiche d'un point touchée → le repère lui est lié (nouvelle date) ;
+//   6. plan ZIP local avec fichier : liste du plan lue ; « Mettre à jour le plan » refusé sans rien à verser, ouvert
+//      quand seuls des repères de la session sont à verser (étape suivante → Générateur) ; Générateur (mise à jour) :
+//      fusion d'office avec la session, Importer, ZIP généré qui contient le fichier et le déclare ; Vider.
 // Usage : NODE_PATH=<node_modules de scripts/smoke> SMOKE_PORT=8796 node scripts/smoke/checkup-reperes-releves.js
 // Doc : docs/architecture/data-formats.md § Repères relevés, vue-osm.md § Repères relevés
 // =====================================================================
@@ -321,6 +328,166 @@ async function suite(nav) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 
+  // ── 5 bis. Lecture seule, puis fiche en vue 3D ──
+  await poserPoi(page);
+  await page.waitForTimeout(500);
+  const lecture = await page.evaluate(function () {
+    const vrai = window.ktaEditionRefusee;
+    window.ktaEditionRefusee = function () { return true; };
+    const R = window.KtaReperes;
+    R.ouvrirFenetre();
+    const fen = document.getElementById("kta-reperes-modal");
+    const imp = fen.querySelector('[data-reperes="importer"]');
+    let ouvert = false;
+    const champ = fen.querySelector('[data-reperes-champ="fichier"]');
+    champ.addEventListener("click", function (e) { ouvert = true; e.preventDefault(); });
+    const grise = imp.disabled;
+    imp.disabled = false; imp.click();
+    const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_1"; });
+    const bouton = R.htmlBoutonFiche(p);
+    R.fermerFenetre();
+    window.ktaEditionRefusee = vrai;
+    return { grise: grise, ouvert: ouvert, bouton: bouton, n: R.liste().length };
+  });
+  verifier(lecture.grise && !lecture.ouvert && lecture.bouton === "" && lecture.n === 0,
+    "🔒 lecture seule : Importer grisé et refusé (sélecteur de fichier jamais ouvert), pas de bouton « Relever » dans la fiche", lecture);
+  if (moteurCourant === "chromium") {
+    const v3 = await page.evaluate(async function () {
+      await window.ktaChargerVue3D();
+      const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+      const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_1"; });
+      const ok = await K.ouvrir({ depart: { x: p.x - 4 * sc, y: p.y, cap: 90 }, distanceVue: 30 });
+      if (!ok) return { ouvert: false };
+      const pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+      let sp = null;
+      for (let i = 0; i < 30 && !sp; i++) {
+        await pause(200);
+        sp = (K.etat().panneaux || []).filter(function (q) { return q.nom === "Puits fictif un" && q.visible; })[0] || null;
+      }
+      if (sp) {
+        const cv = document.querySelector("#kta-vue3d canvas");
+        const down = { bubbles: true, pointerId: 41, clientX: sp.ecran.x, clientY: sp.ecran.y };
+        cv.dispatchEvent(new PointerEvent("pointerdown", down));
+        cv.dispatchEvent(new PointerEvent("pointerup", down));
+      }
+      await pause(300);
+      const f = document.querySelector("#kta-vue3d .kta-v3d-fiche");
+      return { ouvert: true, vise: !!sp, fiche: !!K.etat().fiche,
+        bouton: !!(f && f.querySelector('[data-kta-act="repere-relever"]')),
+        avert: !!(f && f.querySelector("[data-kta-reperes-avert]")) };
+    });
+    verifier(v3.ouvert && v3.vise && v3.fiche && v3.bouton && !v3.avert,
+      "vue 3D : fiche du POI ouverte, bouton « Relever ma position », pas d'avertissement", v3);
+    if (v3.fiche) {
+      const g40 = await gpsDecale(page, "pt_ckrp_1", 40);
+      await page.evaluate(function () {
+        document.querySelector('#kta-vue3d .kta-v3d-fiche [data-kta-act="repere-relever"]').click();
+      });
+      await page.waitForTimeout(300);
+      await page.click('#kta-reperes-releve [data-reperes-onglet="saisie"]');
+      await page.fill('#kta-reperes-releve [data-reperes-champ="coords"]', g40.lat.toFixed(7) + ", " + g40.lng.toFixed(7));
+      await page.fill('#kta-reperes-releve [data-reperes-champ="precision"]', "");
+      await page.click('#kta-reperes-releve [data-reperes="enregistrer"]');
+      await page.waitForTimeout(500);
+      const apres = await page.evaluate(function () {
+        const f = document.querySelector("#kta-vue3d .kta-v3d-fiche");
+        const av = f && f.querySelector("[data-kta-reperes-avert]");
+        return { n: window.KtaReperes.liste().length, fiche: !!f, avert: av ? av.textContent.trim() : null,
+          releve: !!document.getElementById("kta-reperes-releve") };
+      });
+      verifier(apres.n === 1 && apres.fiche && apres.avert && /40/.test(apres.avert) && !apres.releve,
+        "vue 3D : après le relevé (40 m d'écart), la fiche est redessinée avec l'avertissement", apres);
+    }
+    await page.evaluate(function () { return window.KtaVue3D.fermer(); });
+    await page.waitForTimeout(500);
+  }
+
+  // ── 5 ter. Point supprimé : repère gardé, liens morts en tête, rattacher ──
+  await page.evaluate(function () {
+    const R = window.KtaReperes;
+    R.vider();
+    const pts = window.getEditorPoints();
+    // Le point 1 passe sur un autre niveau (masqué) : il reste un point, jamais « supprimé ».
+    window.setEditorPoints(pts.map(function (p) { return p.uid === "pt_ckrp_1" ? Object.assign({}, p, { level: 7 }) : p; }));
+    const base = { lat: 0.01, lng: -20.01, precision: 3, date: new Date().toISOString(), source: "saisie", x: 1, y: 1 };
+    R.ajouter(Object.assign({ poi: "pt_ckrp_1" }, base));
+    R.ajouter(Object.assign({ poi: "pt_ckrp_2" }, base));
+    window.__ckrpToasts = [];
+    const vrai = window.OOMGuard.showToast;
+    window.OOMGuard.showToast = function (m, t) { window.__ckrpToasts.push(String(m)); return vrai.apply(this, arguments); };
+  });
+  const fenEtat = function () {
+    return page.evaluate(function () {
+      window.KtaReperes.ouvrirFenetre();
+      const f = document.getElementById("kta-reperes-modal");
+      const morts = f.querySelector('[data-reperes-zone="morts"]');
+      const lignes = Array.prototype.map.call(f.querySelectorAll("[data-reperes-ligne]"), function (l) {
+        return { nom: l.querySelector(".kta-recal-repere-nom").firstChild.textContent.trim(),
+          rattacher: !!l.querySelector("[data-reperes-rattacher]") };
+      });
+      return { morts: morts ? morts.textContent : null, lignes: lignes };
+    });
+  };
+  let fe = await fenEtat();
+  verifier(fe.morts === null && fe.lignes.length === 2 && fe.lignes.every(function (l) { return !l.rattacher; }),
+    "point sur un niveau masqué : jamais compté sans point (2 repères liés, pas d'en-tête)", fe);
+  await page.evaluate(function () { window.KtaReperes.fermerFenetre(); });
+  const suppr = await page.evaluate(function () {
+    const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_2"; });
+    window.supprimerPointEditor(p.id, p.x, p.y);
+    return { toast: window.__ckrpToasts.join(" | "), garde: window.I18n.t("reperes.suppr.garde"),
+      n: window.KtaReperes.liste().length, etat: window.KtaReperes.etatPoi("pt_ckrp_2") };
+  });
+  verifier(suppr.toast.indexOf(suppr.garde) >= 0 && suppr.n === 2 && suppr.etat === "supprime",
+    "point supprimé : le repère est gardé, le toast le dit (« Son repère relevé est gardé… »)", suppr);
+  fe = await fenEtat();
+  verifier(fe.morts && /1/.test(fe.morts) && fe.lignes[0].nom === "Point supprimé" && fe.lignes[0].rattacher &&
+    !fe.lignes[1].rattacher, "fenêtre : « 1 repère(s) sans point » en tête, « Point supprimé », bouton « Rattacher à un point »", fe);
+  await page.evaluate(function () { window.KtaReperes.fermerFenetre(); window.HistoryManager.undo(); });
+  await page.waitForTimeout(300);
+  fe = await fenEtat();
+  verifier(fe.morts === null && fe.lignes.length === 2, "suppression annulée (Historique) : le lien est rétabli", fe);
+  await page.evaluate(function () {
+    window.KtaReperes.fermerFenetre();
+    window.KtaReperes.ajouter({ poi: "pt_ckrp_absent", lat: 0.01, lng: -20.01, precision: 3, source: "saisie", x: 1, y: 1 });
+    const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_2"; });
+    window.supprimerPointEditor(p.id, p.x, p.y);
+  });
+  fe = await fenEtat();
+  verifier(fe.morts && /2/.test(fe.morts) && fe.lignes.some(function (l) { return l.nom === "Point introuvable"; }) &&
+    fe.lignes.some(function (l) { return l.nom === "Point supprimé"; }),
+    "uid inconnu sans trace de suppression : « Point introuvable » (jamais « supprimé »)", fe);
+  // Rattacher le repère du point supprimé au point 1 (ramené au niveau visible pour toucher sa fiche).
+  await page.evaluate(function () {
+    window.setEditorPoints(window.getEditorPoints().map(function (p) {
+      if (p.uid !== "pt_ckrp_1") return p;
+      const c = Object.assign({}, p); delete c.level; return c;
+    }));
+  });
+  const avantRat = await page.evaluate(function () {
+    const r = window.KtaReperes.liste().find(function (x) { return x.poi === "pt_ckrp_2"; });
+    const b = document.querySelector('#kta-reperes-modal [data-reperes-rattacher="' + r.uid + '"]');
+    b.click();
+    return { uid: r.uid, upd: r.updatedAt, cache: document.getElementById("kta-reperes-modal").style.display === "none",
+      bandeau: !!document.getElementById("kta-reperes-rattacher") };
+  });
+  verifier(avantRat.cache && avantRat.bandeau, "Rattacher : fenêtre mise de côté, bandeau « Touche sur la carte le point… »", avantRat);
+  await page.waitForTimeout(50);
+  await ouvrirFiche(page, "pt_ckrp_1");
+  const apresRat = await page.evaluate(function (u) {
+    const r = window.KtaReperes.liste().find(function (x) { return x.uid === u; });
+    const f = document.getElementById("kta-reperes-modal");
+    return { poi: r && r.poi, upd: r && r.updatedAt, bandeau: !!document.getElementById("kta-reperes-rattacher"),
+      fen: !!f && f.style.display !== "none", toast: window.__ckrpToasts[window.__ckrpToasts.length - 1] };
+  }, avantRat.uid);
+  verifier(apresRat.poi === "pt_ckrp_1" && apresRat.upd > avantRat.upd && !apresRat.bandeau && apresRat.fen &&
+    /rattaché/.test(apresRat.toast || ""), "fiche touchée : repère lié au point (nouvelle date, partagée), fenêtre revenue", apresRat);
+  await page.evaluate(function () {
+    window.KtaReperes.fermerFenetre();
+    window.map.closePopup();
+    window.KtaReperes.vider();
+  });
+
   // ── 6. Plan ZIP local avec fichier, Générateur ──
   const zipInfo = await page.evaluate(async function () {
     const srv = window.PlanRegistry.getAll().find(function (p) { return p.type === "server" && /fictif/i.test(p.name || ""); });
@@ -352,6 +519,16 @@ async function suite(nav) {
   await page.evaluate(function () { return window.KtaReperes.pret(); });
   const zipLu = await page.evaluate(function () { return window.KtaReperes.liste().map(function (r) { return r.uid; }).sort(); });
   verifier(zipInfo && JSON.stringify(zipLu) === '["rp_plan_a","rp_plan_b"]', "plan ZIP : liste du plan lue depuis l'archive", zipLu);
+  // « Mettre à jour le plan » : rien à verser (ni calque, ni objet, ni repère) → refusé, avec le message.
+  const majRien = await page.evaluate(function () {
+    const r = window.MajPlan.ouvrir();
+    const b = document.getElementById("kta-confirm-oui");
+    const txt = b ? b.parentElement.parentElement.textContent : "";
+    return { r: r, alerte: !!b, repere: /repère/.test(txt), fen: !!document.getElementById("kta-maj-plan") };
+  });
+  verifier(majRien.r === false && majRien.alerte && majRien.repere && !majRien.fen,
+    "Mettre à jour le plan, rien à verser : refusé, le message cite aussi les repères", majRien);
+  if (majRien.alerte) await cliquerOui(page);
   // Session : un repère neuf, un repère du plan supprimé.
   await page.evaluate(function () {
     window.KtaReperes.ajouter({ poi: "pt_session", x: 10, y: 20, lat: 0.011, lng: -20.011, precision: 6,
@@ -360,6 +537,49 @@ async function suite(nav) {
   });
   verifier(JSON.stringify(await page.evaluate(function () { return window.KtaReperes.liste().length; })) === "2",
     "session : un ajout et une suppression → 2 repères vus (fusion plan + session)");
+  // Seuls les repères de la session sont à verser : l'assistant s'ouvre, le dit, et l'étape suivante mène au Générateur.
+  const majRep = await page.evaluate(function () {
+    const r = window.MajPlan.ouvrir();
+    const l = document.querySelector("#kta-maj-plan [data-maj-reperes]");
+    return { r: r, ligne: l ? l.textContent : null, n: window.KtaReperes.aIntegrer() };
+  });
+  verifier(majRep.r === true && majRep.n === 2 && majRep.ligne && /2/.test(majRep.ligne),
+    "Mettre à jour le plan, seuls des repères de la session (1 neuf, 1 retiré) : assistant ouvert, ligne « 2 changement(s) »", majRep);
+  await page.evaluate(function () { document.getElementById("kta-maj-suivant").click(); });
+  // Le Générateur se remplit après la lecture du ZIP (fusion de la session à la fin) : attendre le nombre, pas le bloc.
+  await attendre(page, function () {
+    const nb = document.getElementById("pl_reperes_nb"), e = document.getElementById("kta-maj-erreur");
+    return (nb && /: 2$/.test(nb.textContent.trim())) || (e && !e.hidden);
+  }, 30000)
+    .catch(function () { /* constaté ci-dessous */ });
+  // 🩸 WebKit en contexte éphémère ne garde aucun Blob en IndexedDB : pas de copie du ZIP, le Générateur demande qu'on
+  // le dépose (ce que l'app dit à l'utilisateur) — on le dépose, la mise à jour s'applique.
+  const aDeposer = await page.evaluate(function () {
+    const st = document.getElementById("kta-planner-zip-status");
+    if (!st || st.textContent !== window.I18n.t("gen.maj.deposerZip")) return false;
+    const inp = document.getElementById("kta-planner-zip-input"), dt = new DataTransfer();
+    dt.items.add(window.__ckrpZip);
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  });
+  if (aDeposer) {
+    await attendre(page, function () {
+      const nb = document.getElementById("pl_reperes_nb");
+      return nb && /: 2$/.test(nb.textContent.trim());
+    }, 30000).catch(function () { /* constaté ci-dessous */ });
+  }
+  await page.waitForTimeout(800);
+  const majGen = await page.evaluate(function () {
+    const e = document.getElementById("kta-maj-erreur");
+    const nb = document.getElementById("pl_reperes_nb");
+    const st = document.getElementById("kta-planner-zip-status");
+    return { erreur: e && !e.hidden ? e.textContent : null, nb: nb ? nb.textContent.trim() : null,
+      statut: st ? st.textContent : null, deposer: !!st && st.textContent === window.I18n.t("gen.maj.deposerZip") };
+  });
+  verifier(!majGen.erreur && majGen.nb && /: 2$/.test(majGen.nb),
+    "étape suivante : pas de « Coche un calque… », Générateur ouvert avec les 2 repères de la fusion", majGen);
+  await page.evaluate(function () { const m = document.getElementById("kta-planner-modal"); if (m) m.remove(); });
   let zipGenere = null;
   await page.evaluate(function () {
     window.__ckrpBlob = null;

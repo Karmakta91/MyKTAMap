@@ -349,6 +349,11 @@
     if (photos) notes.push(_t("selm.suppr.photos", { n: photos }));
     if (prep.portails) notes.push(_t("selm.suppr.portails", { n: prep.portails }));
     if (nCalque) notes.push(_t("selm.suppr.calques", { n: nCalque }));
+    // Repères relevés des points : gardés (décision produit), la fenêtre le dit, sans autre question.
+    const KR = window.KtaReperes;
+    const noteRep = KR && typeof KR.noteSuppression === "function"
+      ? KR.noteSuppression((pf.editorPoints || []).map(function (o) { return o && o.uid; })) : "";
+    if (noteRep) notes.push(noteRep);
     notes.push(_t("selm.suppr.annuler"));
     const message = _esc(_t("selm.suppr.question")) +
       '<span class="kta-selm-cases">' + cases + '</span>' +

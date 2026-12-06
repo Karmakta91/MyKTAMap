@@ -2636,6 +2636,17 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
   border: 1px solid var(--kta-accent-bord); background: var(--kta-accent-fond); color: var(--kta-texte); font-size: 12px;
 }
 .kta-popup-point .kta-reperes-avert svg { flex-shrink: 0; color: var(--kta-accent-texte); }
+/* Rattacher un repère à un point : bandeau du mode (la fenêtre est mise de côté). ⚠️ Jamais `.kta-iti-floater` : il
+   met la carte en mode clic et la fiche du point touché ne s'ouvrirait pas. */
+.kta-reperes-bandeau {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 100000;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; box-sizing: border-box;
+  max-width: calc(100vw - 24px); padding: 10px 12px; border-radius: 10px;
+  background: var(--kta-surface); border: 1px solid var(--kta-bordure); border-left: 3px solid var(--kta-interaction);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); color: var(--kta-texte-2); font-size: 13px;
+}
+.kta-reperes-bandeau svg { flex-shrink: 0; color: var(--kta-interaction); }
+.kta-reperes-bandeau-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 
 /* Coordonnées GPS du point (via le calibrage), sélectionnables + bouton copier. Bloc absent du DOM si le plan
    n'a pas de calibrage utilisable. */

@@ -18,7 +18,8 @@
 // E. Plancher d'un niveau entremêlé (⚙️) : galerie du 0 haute de 10 m, écart −5 (le +1 dans sa moitié haute) →
 //    plancher du +1 saisissable (épaisseur de la dalle), vide avec l'indication 0,5, jamais −5 ; validé vide → défaut (la 3D pose 0,5) ; saisi 1 puis 2 → relus tels quels par
 //    getNiveauVertical (source « pref ») ; vidé → défaut ; hors entremêlés, le plancher reste donné par les sols ;
-//    sols inversés (incohérents) : plancher vide, en lecture.
+//    sols inversés (incohérents) : plancher vide, en lecture. Plancher fixé par le plan-config (1,5 m) : affiché, et
+//    une fois vidé l'indication est 1,5 (la valeur qui s'applique), jamais 0,5 ; validé vide → source « plan ».
 // F. Aide des colonnes visible (pas une infobulle) sous la table, dans ⚙️ et le Générateur, à 390 px : texte
 //    ≥ 12,5 px, en-têtes entiers (jamais tronqués).
 // Usage : node scripts/smoke/checkup-niveaux-verticaux.js (SMOKE_PORT pour une autre copie ; NV_SHOTS=<dossier>
@@ -382,6 +383,19 @@ function saisir(page, sel, valeur) {
     await saisir(page, '#kta-prof-table .kta-prof-pl[data-pl="1"]', "");
     rv = await validerReglages(page);
     verifier(rv.src === "defaut" && !rv.pref, "vidé : retour au défaut", rv);
+    // Plancher fixé par le plan-config : vidé, c'est lui qui s'applique, l'indication le montre.
+    await page.evaluate(function () { window.PLAN_CONFIG.plan.niveauxPlancher = { "1": 1.5 }; });
+    await ouvrirReglagesNiveaux(page);
+    const plP = await plancher(page, "#kta-prof-table", "1");
+    await saisir(page, '#kta-prof-table .kta-prof-pl[data-pl="1"]', "");
+    const plPv = await plancher(page, "#kta-prof-table", "1");
+    const unCinq = await page.evaluate(function () { return (1.5).toLocaleString(window.ktaLocale()); });
+    verifier(plP && plP.v === "1.5" && plP.etat === "dalle" && plPv && plPv.v === "" && plPv.ph === unCinq,
+      "plancher du plan-config (1,5) : affiché ; vidé, indication « " + unCinq + " » (la valeur qui s'applique), jamais 0,5",
+      { plP: plP, plPv: plPv });
+    rv = await validerReglages(page);
+    verifier(rv.m === 1.5 && rv.src === "plan" && !rv.pref, "validé vide : le plancher du plan s'applique (source « plan »)", rv);
+    await page.evaluate(function () { delete window.PLAN_CONFIG.plan.niveauxPlancher; });
     await ouvrirReglagesNiveaux(page);
     await page.evaluate(function () { document.getElementById("kta-prof-plan").click(); });
 
