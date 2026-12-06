@@ -132,6 +132,11 @@
 
 ## Entrant
 
+- **« Forcer la mise à jour » sans bump : un seul appui** — le bouton (interfaceMaintenance.js > mettreAJourCodeSeul) revérifie
+  l'ancienne adresse du SW ; un déploiement sans bump ne change que deploiement.json (swRegister.js > _suivre, sw.js?d=commit) :
+  il faut 2-3 appuis. Lire le repère, réinscrire sous le nouveau commit, attendre l'activation, puis purger. KARMA 06/12/2026.
+  `qui: Claude · action: lot juste après le merge v2.37.0 · fini: déploiement sans bump pris en un appui, checkup qui le simule
+  · depuis: 06/12/2026 · taille: S · id: forcer-maj-sans-bump`
 - **Fenêtres : un constructeur unique et les maquettes de Claude Design** — 65 fichiers écrivent leur en-tête de fenêtre à
   la main (une croix mal placée venait d'une classe recopiée inexistante). Planche des composants dans Claude Design,
   renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
