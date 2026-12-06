@@ -132,11 +132,6 @@
 
 ## Entrant
 
-- **Fenêtres : un constructeur unique et les maquettes de Claude Design** — 65 fichiers écrivent leur en-tête de fenêtre à
-  la main (une croix mal placée venait d'une classe recopiée inexistante). Planche des composants dans Claude Design,
-  renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
-  `qui: Claude · action: QCM (API, fenêtres migrées d'emblée, planche) puis lot après le merge v2.37.0 · fini: ktaFenetre
-  utilisé par toute nouvelle fenêtre, cliquet au pre-commit, planche validée par KARMA · depuis: 06/12/2026 · taille: M · id: kta-fenetre`
 - **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
   coût, l'eau n'a aucune profondeur. Donnée (profondeur par crans), 2D (fiche, rendu, annonce) et itinéraire (coût, cases
   « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ») ; la 3D de l'eau profonde est HORS lot (KARMA 06/12/2026).

@@ -222,7 +222,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (177 modules)
+## 🟢 L'application : modules JS (178 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -248,6 +248,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `crashReports.js` | Archive des kills mémoire détectés (IDB `myktamap_crashes`, 5 entrées) |
 | `memInspector.js` | Inspecteur de ce que l'app garde en local (localStorage, IDB, cache PWA, runtime, orphelins) |
 | `modalLifecycle.js` | Helper opt-in du cycle de vie d'une modale (timers, écouteurs, blob URLs, async) |
+| `ktaFenetre.js` | Constructeur unique des fenêtres (`window.ktaFenetre` : fond, en-tête, croix, Échap, z-index, cycle de vie) |
 | `swInspector.js` | Inspecteur du cache PWA (attendu ↔ présent), récupération des manquants, auto-réparation au boot |
 | `statsGlobales.js` | Modale de statistiques du plan entier, export PDF et CSV |
 | `tutorial.js` | Cartes du premier lancement, réouvrables depuis la Documentation |
@@ -631,6 +632,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-reperes-releves.js` | Repères relevés : format du fichier qui dérive, fusion par uid fausse (plus ancien gagnant, repère supprimé qui ressuscite, deux repères pour un même point), relevé loin du plan écrit sans question (500 m), avertissement de la fiche au mauvais seuil, GPS jugé stable trop tôt ; câblage (session, fiche, Générateur, plan serveur déclaré) et dictionnaires | pre-commit |
 | `check-zones-cout.js` | Zone Comblé ou effondrée devenue bloquante, plus évitée quand un autre chemin existe, traversée sans le dire, distance gonflée par son coût, ou `inaccessible` plus dure | pre-commit |
 | `check-popups-natives.js` | `alert` / `confirm` / `prompt` natifs (cliquet à 0) | pre-commit |
+| `check-fenetres-main.js` | Fenêtre fabriquée à la main (overlay `kta-readme-modal-overlay` posé hors `window.ktaFenetre`), cliquet ; `ktaFenetre.js` chargé avant `utils.js` | pre-commit |
 | `check-portee-reglages.js` | Réglage global rangé dans la config du plan, ou réglage rapatrié inatteignable depuis l'accueil | pre-commit |
 | `check-position-confirmee.js` | Urgence / « Y aller » qui redemande une position déjà sûre (ou part d'une position non confirmée) | pre-commit |
 | `check-prefs-survival.js` | Préférence perdue quand `APP_CONFIG` est reconstruit au chargement d'un plan | pre-commit |
@@ -792,6 +794,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-verifier-plan-auto.js` | Passe légère de Vérifier le plan : pastilles (carte et tuile Éditeur de données), un seul toast, rien à la réouverture au même nombre, un nouveau s'il change, rien pendant l'urgence ni en lecture seule, moteur qui lève sans effet, tâches longues pendant la passe |
 | `smoke/checkup-comble-itineraire.js` | Comblé et effondrement sur le relevé fictif : évités quand un détour existe, traversés et dits sinon (résultat, toast de « Y aller »), sortie d'urgence et brancard, `inaccessible` toujours dure, C12 de « Vérifier le plan » en « À revoir » |
 | `smoke/checkup-recalage-scan.js` | « Recaler des données sur un autre scan » sur des jeux fictifs |
+| `smoke/checkup-ktafenetre.js` | Constructeur `window.ktaFenetre` (Chromium et WebKit) : cadre de la charte, croix en haut à droite, Échap / croix / fond et leur `onClose`, écouteurs et minuteries retirés au close, sous-modale à 100001, `ktaConfirm` ou overlay maison par-dessus, fenêtre cachée, refus de fermeture, même id, overlay retiré ailleurs, aide contextuelle ; les 11 fenêtres migrées ouvertes puis fermées par Échap et par la croix à 390 et 1280 px |
 | `smoke/checkup-recaler-secteur.js` | « Recaler une partie du plan » sur le relevé fictif calé en mer : carte grisée sans calage, contour par vrais clics, repères GPS (décimal, DMS, écarts en mètres), aperçu, Appliquer (secteur à sa vraie position, jonction étirée, une étape ⏪), ⏪ qui remet tout, lecture seule |
 | `smoke/checkup-reperes-releves.js` | Repères relevés sur le relevé fictif calé en mer, GPS simulé : ancien plan sans requête ni changement, relevé GPS instable (« Garder quand même ») puis stable sur un point déjà repéré (remplacer : Oui même uid, Non rien), relevé loin du plan (40 km, GPS et DMS ; plan non calé sans question), croix en haut à droite à 390 px, POI inchangé, seuil de la fiche des deux côtés (DMS, décimal), fenêtre (export relu, import fusionné, retirer, Vider), rechargement, « Effacer la session » qui garde la liste, plan ZIP lu, Générateur (fusion d'office, Importer, ZIP qui contient et déclare le fichier, Vider) |
 | `smoke/checkup-galeries.js` | Fenêtre « Détecter les galeries » (outil Tracés, Éditeur de données) : distincte de celle des structures, pipette et cadre sur la planche fabriquée, réseau connexe sans étoile ni doublon, pilier contourné, raccord exact, réglages sans relecture, Valider en une étape ⏪, Remplir au clic dans une galerie blanche ; Chromium et WebKit |
@@ -935,6 +938,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### Après la v2.37.0 — fenêtres : un constructeur unique, window.ktaFenetre (branche `kta-fenetre`)
+
+- 🪟 **Une fenêtre = `window.ktaFenetre`** (`js/ktaFenetre.js` (nouveau), `js/searchPoints.js`, `js/refonteInterface.js`, `js/statsGlobales.js`, `js/tableEditor.js`, `js/verifierPlan.js`, `js/profondeurNiveaux.js`, `js/reperesReleves.js`, `js/recalerSecteur.js`, `js/recalageScan.js`, `index.html`, `sw.js`, `lang/*.json` `ui.fenetre.fermer`, `.design-sync/conventions.md`, `.design-sync/fenetre-type.html` (nouveau), `ui.md` § Fenêtres, garde-fou `check-fenetres-main.js`, `checkup-ktafenetre.js`) : décisions du QCM du 06/12. Chaque fenêtre recopiait son en-tête (152 overlays posés à la main) et oubliait un morceau : Échap absent ou écouteur jamais retiré, croix mal placée par une classe recopiée inexistante. Le constructeur pose le cadre de la charte (fond, boîte, icône, titre, croix en haut à droite), Échap qui ne ferme que la fenêtre du dessus (jamais celle d'une question `ktaConfirm` posée par-dessus, ni une fenêtre mise de côté pendant un choix sur la carte), clic sur le fond en option, z-index 99999 ou sous-modale 100001, et le cycle de vie `ModalLifecycle` (écouteurs et minuteries retirés à la fermeture). Le corps reste libre. **Onze fenêtres migrées**, apparence et ids inchangés (mesuré avant/après à 390 et 1280 px, thème clair compris) : Recherche, Détails de la session, Statistiques du plan, Éditeur de données, Vérifier le plan, Niveaux : profondeur et hauteur, Profil en long, Repères relevés, Relever ma position, Recaler une partie du plan, Recaler le scan ; la Recherche, les Statistiques, les Détails de la session et Vérifier le plan ne laissent plus d'écouteur Échap derrière elles. Garde-fou `check-fenetres-main.js` (cliquet, plafond 141) ; `checkup-ktafenetre.js` (Chromium et WebKit) ; gabarit de la fenêtre type pour Claude Design dans `.design-sync/`.
 
 #### Après la v2.37.0 — fiches : position GPS du point précis, ligne GPS dans la Vue OSM (branche `fiches-gps-point-precis`)
 

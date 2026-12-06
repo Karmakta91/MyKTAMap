@@ -144,20 +144,10 @@ Fermeture : ✕, backdrop, Échap = annuler (résout false). Click sur "Continue
 
 Le ZIP fait foi → `syncModeFlags` appliqué après confirmation pour aligner le registre sur le contenu réel du ZIP.
 
-#### 35.3 Pattern réutilisable pour futures modales
+#### 35.3 Nouvelle fenêtre : `window.ktaFenetre`
 
-Promise-based, idéal pour intégration dans des flows async existants :
-```js
-const ok = await _afficherModaleModeDifferent(planName, discordances);
-if (!ok) return;
-```
-
-Structure type :
-1. Helper `function _afficherModaleXxx(args)` qui retourne `new Promise(function(resolve) { ... })`
-2. Cleanup d'une éventuelle modale précédente (`if (existing) existing.remove();`)
-3. Création DOM avec classes `.kta-readme-modal-overlay` + `.kta-readme-modal-boite`
-4. Border/accent inline-style pour la couleur sémantique (rouge erreur, orange warning, etc.)
-5. Bind ✕ + click backdrop + keydown Escape → tous appellent `_close(<result>)` qui retire la modale + retire le listener Escape + résout la Promise
+Toute nouvelle fenêtre se construit par `window.ktaFenetre` (§ 🪟 Fenêtres ci-dessous) ; une fenêtre qui rend une
+réponse l'enveloppe dans une `Promise` résolue par son `onClose` ou ses boutons.
 
 #### 35.4 Fenêtres de message : ktaAlerte, ktaConfirm, toasts (plus aucune popup native)
 
@@ -891,7 +881,8 @@ Le toggle local du mode urgence ne propage PAS à `ThemeManager` (volontaire —
 0. **Toujours** : écrire les couleurs en jetons (`var(--kta-texte-3)`, `var(--kta-surface)`…), en CSS comme dans
    le `style="…"` posé par le JS. Le thème clair suit sans règle de plus (§53.3).
 
-1. **Pattern A (recommandé)** : utilise `.kta-readme-modal-overlay` + `.kta-readme-modal-boite` → couvert automatiquement via les règles catch-all `html.kta-theme-light .kta-readme-modal-overlay *`. Si ta modale a un contenu **COURT**, ajoute aussi sur sa classe spécifique :
+1. **Pattern A (recommandé)** : `window.ktaFenetre` (§ 🪟 Fenêtres), qui pose `.kta-readme-modal-overlay` +
+   `.kta-readme-modal-boite` → couvert automatiquement via les règles catch-all `html.kta-theme-light .kta-readme-modal-overlay *`. Si ta modale a un contenu **COURT**, ajoute aussi sur sa classe spécifique :
    ```css
    .ma-modal-boite {
      max-width: ...;
@@ -3083,6 +3074,61 @@ Réglage d'accessibilité, décisions KARMA du 18/11/2026 (1b 2a 3a) :
 
 Garde-fous : `scripts/check-api-surface.js` (facteur borné, lois sans facteur),
 `scripts/smoke/checkup-epaisseur-traits.js` (×2 sur les trois cartes, exports inchangés).
+
+## 🪟 Fenêtres : `window.ktaFenetre` (`js/ktaFenetre.js`)
+
+**Règle** : une fenêtre (modale de contenu) se construit par `window.ktaFenetre(opts)`, jamais à la main. Le
+constructeur pose le cadre de la charte, toujours le même : fond `.kta-readme-modal-overlay` (ajouté à `<html>`, il
+couvre l'en-tête et la barre du bas) > boîte `.kta-readme-modal-boite` (`role="dialog"`, `aria-modal`,
+`aria-labelledby` vers le titre) > en-tête `.kta-readme-modal-header` (icône `ktaIcone`, titre
+`.kta-readme-modal-titre`, croix `.kta-panneau-close` « ✕ » **dernière de l'en-tête, en haut à droite**) > corps
+`.kta-readme-modal-corps`, **libre** (HTML ou nœud). Pas de pied de boutons normalisé : un pied propre à une fenêtre
+s'ajoute dans `fen.boite` après le corps (Statistiques du plan).
+
+**Options** : `titre` (texte, échappé) ou `titreHtml` (balisage déjà sûr) · `icone` · `corps` · `largeur` (px ou
+longueur CSS, max-width) · `id` (une fenêtre ouverte du même id est fermée d'abord, son `onClose` part avec
+`"remplacee"`) · `classe` / `classeBoite` / `classeCorps` / `styleBoite` / `styleCorps` / `idCorps` · `enTete` (entre
+titre et croix) · `zIndex` (`"sous-modale"` = 100001 ; défaut 99999 de la CSS) · `echap: false` · `fondFerme: true`
+(clic sur le fond = fermer, ignoré 300 ms après l'ouverture ; défaut : non, une saisie ne se perd pas au clic
+dehors) · `croix: false`, `idCroix`, `labelCroix` (défaut `ui.fenetre.fermer`) · `avantFermeture(raison) → false`
+(refuse croix, Échap, fond ; `close()` passe outre) · `onClose(raison)` (`"croix"`, `"echap"`, `"fond"`, `"code"`,
+`"remplacee"`, `"detachee"`) · `parent` · `label`.
+
+**Rend** `fen` : `el`, `boite`, `entete`, `titreEl`, `corps`, `croix`, `lc` (instance `ModalLifecycle`), `alive`,
+`closed`, `close(raison)` / `fermer` (idempotent ; `onClose` part une fois, AVANT le retrait du DOM), `setTitre`, et
+les méthodes du cycle de vie : `on`, `delegate`, `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval`,
+`guard`, `lockButton`, `createObjectURL`, `revokeObjectURL`, `onClose` — tout ce qu'elles posent est retiré au close
+(`docs/architecture/modal-lifecycle.md`). `window.ktaFenetre.ouvertes()` liste les fenêtres ouvertes.
+
+**Échap** : un seul écouteur, en capture sur `window`, chargé avant `utils.js`. Il ne ferme une fenêtre que si elle
+est l'overlay **visible du dessus** de l'app (z-index, puis ordre du DOM ; fonds de la charte, Configuration,
+Secours, Filtres, urgence, Tracker, `[aria-modal]`, vue 3D, portes d'entrée). Sinon il laisse passer : `ktaConfirm`
+(100002) ferme sa question, la vue 3D et la Configuration gardent leur règle. Quand il ferme, il arrête l'Échap : ni
+la fenêtre du dessous, ni l'Échap global de `utils.js`, ni la carte (`shortcuts.js > _echapCarte`) ne le reçoivent.
+Une fenêtre cachée (`display: none`, mise de côté pendant un choix sur la carte) ne reçoit pas Échap : le module
+garde le sien pour cette étape (Recaler une partie du plan : lasso, aperçu ; Recaler le scan : aperçu ; Repères :
+Rattacher). Échap tenu enfoncé ne vide pas la pile. Un overlay retiré par un autre code (`el.remove()`) est
+oublié au prochain Échap, son `onClose` part avec `"detachee"`.
+
+🩸 Le DOM est complet avant l'ajout au document : l'aide contextuelle (`interfaceDocs.js`, `AIDE_PAR_MODALE`) pose son
+bouton par un MutationObserver sur l'en-tête, avant la croix. Les classes restent celles de la charte : CSS, thème
+clair (§53) et checkups les lisent.
+
+**Fenêtres construites par `ktaFenetre`** (Échap gagné là où il manquait, comportement et apparence inchangés,
+mêmes ids) : Recherche (`kta-search-modal`), Détails de la session (`kta-refonte-session-modal`), Statistiques du plan
+(`kta-stats-globales-modal`), accueil de l'Éditeur de données (`kta-tbl-modal`), Vérifier le plan
+(`kta-verif-modal`), Niveaux : profondeur et hauteur (`kta-prof-modal`), Profil en long (`kta-profil-modal`), Repères
+relevés (`kta-reperes-modal`), Relever ma position (`kta-reperes-releve`), Recaler une partie du plan
+(`kta-recsect-modal`), Recaler le scan (`kta-recal-modal`, sous-modale). Les autres fenêtres restent faites à la main
+jusqu'à leur prochaine retouche ; `ktaConfirm` / `ktaAlerte` gardent leur construction (pile d'Échap propre, 100002,
+pas de croix).
+
+**Garde-fou** : `scripts/check-fenetres-main.js` (pre-commit bloquant, rejoué en CI) compte, hors commentaires, les
+overlays `kta-readme-modal-overlay` posés en classe hors `ktaFenetre.js` (`className =`, `class="…"`,
+`classList.add`, `setAttribute("class")` ; un sélecteur ou un test ne compte pas) : cliquet, le plafond ne peut que
+baisser ; il vérifie aussi que `ktaFenetre.js` se charge avant `utils.js`. Checkup : `scripts/smoke/checkup-ktafenetre.js`
+(API, empilement, chaque fenêtre migrée à 390 et 1280 px, Chromium et WebKit). Maquettes : gabarit
+`.design-sync/fenetre-type.html`, règle dans `.design-sync/conventions.md`.
 
 ## 🎨 Icônes de l'interface
 
