@@ -107,6 +107,10 @@
 
 ## Plus tard
 
+- **Vue 3D : l'eau à sa profondeur** — après le lot iti-eviter-bas-auto (profondeur d'eau en donnée), dessiner la
+  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous. Pas prioritaire (KARMA 06/12/2026).
+  `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
+  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde · après: iti-eviter-bas-auto`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
@@ -128,6 +132,16 @@
 
 ## Entrant
 
+- **Repères relevés : point supprimé** — le repère d'un POI supprimé est gardé (lien mort « Point absent du plan »).
+  Confirmation de suppression : « Son repère relevé est gardé » ; fenêtre : « N repères sans point » en tête, Rattacher à un
+  point (toucher la carte) ou Retirer ; libellé « Point supprimé », jamais pour un point masqué par un filtre. KARMA 06/12/2026.
+  `qui: Claude · action: lot après le merge v2.37.0 · fini: mention à la suppression, rattacher et retirer, point filtré non
+  compté, checkup vert · depuis: 06/12/2026 · taille: S · id: reperes-point-supprime`
+- **Fiches : position GPS du point précis, et ligne GPS dans la fenêtre Vue OSM** — la fiche du plan et celle de
+  l'accueil donnent la position de l'icône, pas celle du point précis (KtaPoiPrecis.cible) ; la fiche d'un point de la
+  fenêtre Vue OSM (osmView.js) n'a pas de ligne GPS. Décision KARMA 06/12/2026 (reco).
+  `qui: Claude · action: lot après le merge v2.37.0 · fini: les trois fiches donnent la position du point précis s'il existe,
+  avec copie, checkup vert · depuis: 06/12/2026 · taille: S · id: fiches-gps-point-precis`
 - **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
   coût, l'eau n'a aucune profondeur. Donnée (profondeur par crans), 2D (fiche, rendu, annonce) et itinéraire (coût, cases
   « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ») ; la 3D de l'eau profonde est HORS lot (KARMA 06/12/2026).
