@@ -30,7 +30,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.36.0";
+const CACHE_NAME = "myktamap-cache-v2.37.0";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -270,10 +270,18 @@ const ASSETS_TO_CACHE = [
   // seulement quand l'écran s'affiche ; précachés pour un premier lancement qui se poursuit hors ligne.
   "./css/bienvenue.css",
   "./js/bienvenue.js",
-  // Vue 3D (tuile 🧊 du menu Tracker) : chargée par interface.js > _chargerVue3D au premier toucher, jamais par la
-  // page au démarrage ; précachée ici parce qu'elle sert sous terre, hors réseau (~2,1 Mo, three.js compris).
+  // Vue 3D (bouton cube de la barre de droite) : ses fichiers sont chargés par interface.js > _chargerVue3D au premier
+  // toucher (liste VUE3D_FICHIERS, mêmes fichiers ici : scripts/check-vue3d-fichiers.js), jamais par la page au
+  // démarrage ; précachés ici parce qu'elle sert sous terre, hors réseau (~2,1 Mo, three.js compris).
   "./css/vue3d.css",
   "./js/vue3d.js",
+  "./js/vue3dObjets.js",
+  "./js/vue3dTextures.js",
+  "./js/vue3dNiveaux.js",
+  "./js/vue3dDeplacement.js",
+  "./js/vue3dInterface.js",
+  "./js/vue3dOutils.js",
+  "./js/vue3dApi.js",
   "./lib/three/three.module.js",
   "./lib/three/three.core.js",
   // Capitales des plaques gravées, chargées par vue3d.js > _chargerPolicePlaques à l'ouverture de la 3D.
@@ -468,6 +476,8 @@ const ASSETS_TO_CACHE = [
   "./js/importMasse.js",
   "./js/tableEditor.js",
   "./js/recalageScan.js",
+  "./js/recalerSecteur.js",
+  "./js/reperesReleves.js",
   "./js/raccordsTraces.js",
   "./js/verifierPlan.js",
   "./js/verifierPlanAuto.js",

@@ -842,17 +842,6 @@
     if (boite) boite.classList.toggle("kta-jrn-recit-avecpdf", !!oui);
   }
 
-  // Sans visionneuse : iframe hors iPhone (une seule page y est rendue : l'action seule, par la feuille de partage).
-  function _iframeRecit(vue, url) {
-    if (window.ktaEstIos()) { _elargirRecit(false); return; }
-    const ifr = document.createElement("iframe");
-    ifr.className = "kta-jrn-recit-iframe";
-    ifr.src = url;
-    ifr.title = "PDF";
-    vue.appendChild(ifr);
-    _elargirRecit(true);
-  }
-
   function _renderRecitDocs(r) {
     const box = document.getElementById("kta-jrn-recit-docs");
     if (!box) return;
@@ -887,9 +876,8 @@
                             ' · ' + Math.round((rec.size || 0) / 1024) + ' Ko</div>' +
                           '<div class="kta-jrn-recit-pdfactions"></div>';
           vue.querySelector(".kta-jrn-recit-pdfactions").appendChild(window.ktaActionPdf(blob, rec.name, _recitUrl));
-          const url = _recitUrl;
           const vp = window.KtaVisionneusePdf;
-          if (!vp || !vp.disponible()) { _iframeRecit(vue, url); return; }
+          if (!vp || !vp.disponible()) { _elargirRecit(false); return; }
           const hote = document.createElement("div");
           hote.className = "kta-jrn-recit-vpdf";
           vue.appendChild(hote);
@@ -899,7 +887,7 @@
             if (!hote.isConnected || (err && err.name === "AbortError")) return;
             console.warn("[JournalUi] visionneuse indisponible, repli :", err && err.message);
             hote.remove();
-            _iframeRecit(vue, url);
+            _elargirRecit(false);
           });
         });
       });

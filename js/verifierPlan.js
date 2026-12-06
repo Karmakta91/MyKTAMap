@@ -860,22 +860,35 @@ window.KtaVerifierPlan = (function () {
   }
 
   // ── « Vu, normal » ──────────
+  // Le nombre des bloquants se déduit des « vus » : les pastilles affichées (carte, bouton de la barre) suivent.
+  function _pastillesAJour() {
+    if (window.KtaVerifierPlanAuto && typeof window.KtaVerifierPlanAuto.majPastilles === "function") {
+      window.KtaVerifierPlanAuto.majPastilles();
+    }
+  }
   function marquerVu(c) {
-    if (c && c.controle === "C5" && c.raccord && window.KtaRaccords) return window.KtaRaccords.ignorer(c.raccord);
+    if (c && c.controle === "C5" && c.raccord && window.KtaRaccords) {
+      const r = window.KtaRaccords.ignorer(c.raccord);
+      _pastillesAJour();
+      return r;
+    }
     if (!c || !c.cle || typeof window.setPlanVerifVus !== "function") return false;
     const l = _vusDuPlan();
     if (l.indexOf(c.cle) < 0) l.push(c.cle);
     window.setPlanVerifVus(null, l);
+    _pastillesAJour();
     return true;
   }
   function retablir(cle) {
     if (typeof window.setPlanVerifVus !== "function") return false;
     window.setPlanVerifVus(null, _vusDuPlan().filter(function (k) { return k !== cle; }));
+    _pastillesAJour();
     return true;
   }
   function retablirTout() {
     const n = _vusDuPlan().length;
     if (typeof window.setPlanVerifVus === "function") window.setPlanVerifVus(null, []);
+    _pastillesAJour();
     return n;
   }
 

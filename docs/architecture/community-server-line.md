@@ -72,6 +72,7 @@ photos restent locales et exportables).
 > `effacerDonneesExtension(planIds)` · `secoursAppliquer(id, partiel)` · `compte()` · `notifierCompte()` ·
 > `appliquerChangements({ editorPoints, roads, zones, structures, tombstones, restitutions })` ·
 > `legendeSession(planId?)` / `appliquerLegende(lot, planId?)` / `usagesLegende(ids, planId?)` (légende de la session) ·
+> `reperesSession(planId?)` / `appliquerReperes(lot, planId?)` (repères relevés de la session) ·
 > `actionsCompte(lieu) → [{ libelle, action }]` (prise) · `blocActionsCompte(lieu, titre)` ·
 > `suppressionLot(idExt, [{ famille, uid }]) → null | true | { permis, message? }` (prise, suppression en lot) · `importAutorise()` /
 > `exportAutorise(id)` / `gateDeleguee()` côté community. Reste : chantier 4 (modules et backend, repo pro).
@@ -328,6 +329,22 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   prêt ou si le plan prêt n'est pas `planId` (même garde que `changementsDepuis`). Signal **`mktm:legende-session`**
   à chaque changement sauvegardé de la légende de session (personne ne l'écoute sans extension). Garde-fou :
   `check-extensions.js` §11.
+- **Repères relevés de la session** (vraies positions GPS de points du plan, `js/reperesReleves.js`,
+  `data-formats.md` § Repères relevés) : `reperesSession(planId?)` rend une copie de la liste de **session**
+  `{ reperes, tombstones }` — relevés, imports, retraits et vidages faits sur l'appareil ou reçus ; la liste du
+  fichier du plan n'en fait pas partie (la même sur chaque appareil qui a sa version, une trace de la session suffit
+  à y retirer un repère). `appliquerReperes({ reperes, tombstones }, planId?)` → `{ appliques }` (uids dont la
+  version a changé) : fusion par uid (`KtaReperes.appliquerSession` : le plus récent `updatedAt` gagne, une trace
+  postérieure ou égale l'emporte, un repère invalide est ignoré, puis un repère par POI — l'autre sort par une trace
+  datée du `updatedAt` du gagnant, identique sur chaque appareil, gardée en session et donc renvoyée), ⚠️ dates gardées telles quelles (celle de
+  l'appareil qui a relevé fait foi chez tous), une sauvegarde de session, fiches (carte et vue 3D) et fenêtre
+  redessinées. Signal **`mktm:reperes-change`** `{ planId, local }` à chaque changement de la liste de session :
+  `local: true` pour un relevé, un import, un retrait ou un vidage sur l'appareil, `false` pour un lot appliqué
+  (l'extension n'a rien à renvoyer). Les deux rendent `null` sans plan prêt ou si le plan prêt n'est pas `planId`
+  (même garde que `changementsDepuis`). 🔒 Écrire (relever, importer, retirer, vider) est refusé en lecture seule
+  côté app (`ktaEditionRefusee`) ; appliquer un lot ne l'est pas (un Lecteur reçoit). « Effacer la session » ne
+  vide pas la liste (relevés de terrain). Sans extension : personne ne les appelle, l'événement part dans le vide.
+  Garde-fou : `check-extensions.js` §12.
 - **Relire la synchro maintenant** : prise `relireChangements(planId) → Promise<boolean>` — l'extension reçoit et
   applique (`appliquerChangements`) ce qui a changé sur son serveur pour ce plan, puis rend `true` ; `false` si elle
   n'a pas pu. Côté app : `KtaExtensions.relireChangements(planId)` → `true`, `false` (échec, erreur, forme
@@ -377,7 +394,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   panneau d'extension reprend la même fonction pour que la carte et sa liste concordent. `masquerPersonne(id, bool)` / `personneMasquee(id)` (14/10/2026) : ni repère ni trace, plus suivie, oublié en sortie de plan (`reinitialiser`). `presenceActive()` / `basculerPresence()` : une erreur de
   l'extension = inactif. Sans extension : pas de tuile, rien n'est lu.
   **Place de la vue 3D** (facultatif) : `presence.vue3d(p)` reçoit, par `KtaExtensions.positionVue3D(p)` (seule
-  prise appelée par `js/vue3d.js > _publierPosition`), la place d'où l'utilisateur regarde quand il se déplace à la
+  prise appelée par `js/vue3dInterface.js > _publierPosition`), la place d'où l'utilisateur regarde quand il se déplace à la
   main en mode **libre** : `{ x, y, niveau, cap, source: "vue3d", ts }` (coordonnées plan arrondies à 0,1 px, cap en
   degrés depuis le haut du plan, normalisé 0–360, `null` si illisible ; niveau entier ou `null`), remise seulement
   quand elle a bougé de 0,5 m, tourné de 10° ou changé de niveau ; `null` en repassant en suivi et à la fermeture.
@@ -387,7 +404,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   `source: "vue3d"` (et `cap` facultatif) est marquée partout — repère au contour pointillé, tourné vers son cap,
   pastille « 3D » et « en vue 3D » dans l'étiquette (`presence.vue3d.*`), pseudo suivi de « 3D » sur la silhouette
   de la vue 3D ; toute autre valeur de `source` = position ordinaire. Sans extension : rien n'est remis.
-- **Vue 3D** (`js/vue3d.js > _majEquipe`) : redessine en relief, en **lecture seule**, ce que `KtaPresences` affiche
+- **Vue 3D** (`js/vue3dObjets.js > _majEquipe`) : redessine en relief, en **lecture seule**, ce que `KtaPresences` affiche
   déjà sur la carte : présences (silhouette et pseudo au niveau affiché, masquages respectés, « 3D » pour une place
   `source: "vue3d"`), repères (`calques()` + `reperes(nom)`), itinéraires publiés (tirets jaunes au sol). Elle relit
   seulement quand `KtaPresences.version()` change (monte à chaque dessin et à `reinitialiser`). Aucune requête ; une

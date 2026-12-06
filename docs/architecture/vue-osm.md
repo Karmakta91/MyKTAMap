@@ -338,6 +338,73 @@ assumée). ⚠️ La modale KMZ de sessionExporter n'édite que A/B : `_kmzLireC
 stockés** avant `appliquerCalageUtilisateur`, sinon chaque save KMZ écraserait l'affine. Limite documentée user : corrige une
 déformation GLOBALE, pas les erreurs locales morceau par morceau d'un assemblage.
 
+### 2.2 bis Repères relevés (`js/reperesReleves.js`)
+
+Vraies positions GPS de points du plan (un puits relevé en surface), une liste par plan, à part des données
+(format : `data-formats.md` § Repères relevés). **La carte et le calage ne changent pas** (décision produit) : la
+vérité reste la position déduite du calage historique ; un repère ne recale rien.
+
+- **Seul usage** : à l'ouverture de la fiche d'un POI repéré (`utils.js > buildPointPopupHtml` appelle
+  `KtaReperes.htmlFiche`, la fiche est construite à chaque ouverture), écart entre la position déduite (calage
+  effectif `OsmView.getGeorefEffectif` → `KmzExport.buildTransformCalib` / `planToGps`, au point précis du POI s'il
+  en a un) et son relevé le plus récent (`KmzExport.distanceM`). Au-delà de `précision + 10 m`
+  (`KtaReperes.seuilDepasse`, strictement), une ligne « Repère relevé à 23 m de la position du plan » ; en deçà,
+  sans relevé ou sans calage : rien. Rien n'est calculé ailleurs.
+- **Relever** : bouton « Relever ma position » de la fiche (`htmlBoutonFiche`, carte et vue 3D), même hors
+  modification, absent et refusé en lecture seule (`ktaEditionRefusee`). Fenêtre à deux onglets :
+  - GPS de l'appareil : `watchPosition` haute précision, précision affichée en direct ; enregistré seul quand le
+    GPS est **stable** (`KtaReperes.stable` : les 3 derniers relevés à ±10 m ou mieux, chacun à moins de 10 m de
+    leur moyenne → leur moyenne, précision = la pire) ; « Garder quand même » prend le relevé le plus précis reçu.
+    Refusé en mode incognito et sans géolocalisation (l'onglet de saisie s'ouvre alors) ; erreurs `osm.gps.err.*`.
+  - Saisie à la main : décimal ou DMS par `KtaRecalerSecteur.lireGps` (le parseur de Recaler une partie du plan),
+    précision facultative.
+  Le relevé va dans la liste de la session (`KtaReperes.ajouter`), jamais dans le POI. Avant d'écrire, deux
+  questions (`ktaConfirm`, GPS arrêté pendant qu'elles sont posées) :
+  - **Loin du plan** : position à plus de `ELOIGNEMENT_MAX_M` (500 m) de l'emprise du plan calé (coins de l'image
+    projetés par le calage effectif, `eloignementPlan` → `distanceEmprise`) : « Tu sembles être à 1.20 km du
+    plan… », « Ne pas enregistrer » en bouton par défaut (focus, Entrée ; Échap n'écrit rien non plus),
+    « Enregistrer quand même » en second. Refus : la saisie reste ouverte pour corriger, le GPS ferme la fenêtre.
+    Plan non calé : aucun contrôle. Un import de fichier n'est pas contrôlé (relevés déjà faits).
+  - **POI déjà repéré** (décision produit : un repère par POI) : « Remplacer le relevé du <date> (±p) par celui-ci
+    (±p) ? ». Oui : le repère existant est mis à jour (même uid, nouvelle version : la synchro voit une
+    modification, pas un ajout plus une suppression) ; Non : rien d'écrit, fenêtre fermée.
+- **Changement signalé** : toute écriture de la liste de session (relevé, import, retrait, vidage, lot reçu par
+  `appliquerSession`) passe par `_signaler` → fiche de la carte (`popup.update`) et fenêtre à jour, puis
+  `mktm:reperes-change` `{ planId, local }`. 🩸 La vue 3D l'écoute (`vue3dInterface.js`) et redessine la fiche ouverte
+  si son HTML a changé : un repère n'est pas une donnée du plan, aucun `kta:donneesPlanChange` ne part, et sa fiche
+  restait celle d'avant le relevé.
+- **Fenêtre « Repères relevés »** : Réglages du plan › Géoréférencement, sous « Ouvrir le géoréférencement »
+  (bouton `cfg_reperes_open`, nombre entre parenthèses) : liste (POI, date, source, précision, retirer), Exporter
+  (JSON, liste fusionnée), Importer (fusion par uid, doublons d'un même POI fusionnés), Vider (`ktaConfirm` chiffré ; une trace par repère, sinon la
+  liste du plan les ferait revenir). 🔒 Lecture seule : Importer, retirer et Vider grisés et refusés avec le
+  message de l'app (`_ecritureRefusee`) ; Exporter reste.
+- **Point supprimé** (décision produit) : son repère est **gardé** ; la suppression le dit sans autre question
+  (`noteSuppression` : toast de la fiche — la suppression d'un point n'a pas de confirmation —, fenêtre de la
+  sélection en masse, confirmation de l'Éditeur de données). `etatPoi(uid)` : « present » (session ou calque
+  chargé : filtres, niveaux masqués et calques cachés ne retirent rien de `getEditorPoints` / `_ktaDataMarkers`),
+  « supprime » (trace KtaUid, ordinaire ou de copie), « introuvable » (aucune trace : calque pas chargé, autre
+  version du plan), « aucun ». La fenêtre range en tête « N repère(s) sans point » (libellés « Point supprimé »,
+  « Point introuvable », « Position seule »), chacun avec **Rattacher à un point** et Retirer ; annuler la
+  suppression (Historique) rétablit le lien sans rien écrire. Rattacher (`rattacher(uid)`, refusé en lecture seule) :
+  fenêtre mise de côté, bandeau `.kta-reperes-bandeau` (🩸 jamais `.kta-iti-floater`, qui met la carte en mode clic :
+  aucune fiche ne s'ouvrirait) ; la fiche du point touché (son bouton « Relever » porte l'uid) donne le point : le
+  repère prend son uid et sa position, par `ajouter` (nouvelle date : partagé comme un relevé). Si ce point a déjà
+  son repère, même question de remplacement : Oui = l'ancien sort par une trace ; Non = rien. Échap / Annuler :
+  rien ne change.
+- **Générateur** (section Géoréférencement, mode avancé, sous les points A/B/C) : bloc « Repères relevés » —
+  nombre, Importer un fichier, Vider (`KtaReperes.generateur`). Mode Modifier : la liste du ZIP est lue ;
+  « Mettre à jour le plan » y fusionne d'office la liste de session du plan (`_appliquerMaj` →
+  `fusionnerSession(planId)`) et s'ouvre même quand seuls des repères sont à verser (`KtaReperes.aIntegrer`,
+  `plans-loader.md` § Mettre à jour le plan). Génération : `data/kta-reperes.json` + `reperesReleves` dans `plan-config` si la
+  liste a quelque chose à dire (repères ou traces), décalés du rognage accepté comme le calage.
+- **Sensibilité** : même traitement que le calage (dans le ZIP, dans la session de l'appareil). L'export JSON
+  contient des coordonnées réelles : c'est l'utilisateur qui le partage.
+- **Extension** : la liste de SESSION se lit et se fusionne par les prises `reperesSession` / `appliquerReperes`
+  (`community-server-line.md` §3), sur l'événement `mktm:reperes-change` ; celle du fichier reste au plan (la même
+  sur chaque appareil qui a sa version).
+- ⚠️ **Limites** : pas de création de repère sans POI dans l'interface (le format l'accepte, un import peut en
+  apporter).
+
 ### 2.3 Tuiles V2 + niveau adaptatif + viewport culling (v1.39.10-11)
 
 **v1.39.10 fix crash mobile** : avant, on chargeait l'image complète du plan via `L.imageOverlay.rotated(baseImage, ...)` → OOM iPhone PWA. Depuis v1.39.10, modale **réservée aux plans V2 tuilés** (gate `_isV2Plan()`).
@@ -585,7 +652,7 @@ Cache cleared au unload page (RAM-only, pas de LS). Re-sélection plan déjà vu
 | Tiles OSM | Uniquement `tile.openstreetmap.org/{z}/{x}/{y}.png` (attribution OSM) |
 | Aucun cookie ou tracking | `crossOrigin: true` mais pas de credentials |
 | `kta:osmOptInChange` event | Listener dans osmHomePreview pour refresh widget si toggle change pendant la session |
-| **Bouton « 📍 Moi » (v1.40.18)** | `navigator.geolocation.getCurrentPosition` — 1 fix ponctuel à la demande user, JAMAIS `watchPosition`. Permission OS demandée à la demande (pas au boot). Marker + cercle accuracy en RAM only — JAMAIS persistés en LS/IDB/cookie, JAMAIS envoyés réseau. Reset au close modale + au refresh widget. Présent dans osmView (`_showMyGpsPositionOsm` + state `_myGpsMarker` / `_myGpsAccuracyCircle`) et dans osmHomePreview (`_showMyGpsPositionHome` + state `_myGpsMarkerHome` / `_myGpsAccuracyCircleHome`). |
+| **Bouton « 📍 Moi » (v1.40.18)** | `navigator.geolocation.getCurrentPosition` — 1 fix ponctuel à la demande user, JAMAIS `watchPosition`. Permission OS demandée à la demande (pas au boot). Marker + cercle accuracy en RAM only — JAMAIS persistés en LS/IDB/cookie, JAMAIS envoyés réseau. Reset au close modale, au refresh widget et à l'ouverture d'un plan (réponse tardive ignorée, cf §9 Fermeture des outils). Présent dans osmView (`_showMyGpsPositionOsm` + state `_myGpsMarker` / `_myGpsAccuracyCircle`) et dans osmHomePreview (`_showMyGpsPositionHome` + state `_myGpsMarkerHome` / `_myGpsAccuracyCircleHome`). |
 | **Gating incognito** | Widget HOME : helper `_isIncognitoOn` (parité modale) + renderer `_renderIncognito` appelé AVANT `_renderOffline` au `mount()`. Bouton GPS : désactivé visuellement (`disabled` attribute) au build modale si incognito au moment du `open()` + early return runtime dans `_showMyGpsPositionOsm` / `_showMyGpsPositionHome` (toast warn) pour le cas où l'user passe en incognito PENDANT que la modale est ouverte. `check-osm-defaut.js` §5 bis **exécute** la garde avec le vrai module incognito. `navigator.onLine === false` ne bloque PAS le GPS (le GPS device marche sans Internet). |
 | **Header Permissions-Policy requis (v1.40.20)** | ⚠️ Pour que `navigator.geolocation.getCurrentPosition` fonctionne, le header serveur DOIT autoriser `geolocation=(self)`. Le default Nginx restrictif `geolocation=()` (en place v1.0 → v1.40.19) rejette l'API AVANT le prompt OS avec `crbug.com/414348233`. Configs mises à jour : `docs/nginx-csp-config.conf` (prod, ligne 141) + `docker/nginx-docker.conf` (self-host Docker, ligne 116). Cohérent avec `microphone=(self)` qui existait déjà pour la commande vocale E1. Déploiement prod = manuel par KARMA (FTP / redémarrage Nginx). |
 | **Garde-fou GPS hors champ plan (v1.40.21)** | Helpers `_getPlanGpsBbox()` (modale) / `_getPlanGpsBboxHome()` (widget) : projettent les 4 coins du plan via `_proj` + dims `imageWidth/Height` → `L.latLngBounds`. Au moment du fix GPS reçu, on étend la bbox via `bounds.pad(0.5)` (+50% chaque côté, marge généreuse) puis check `padded.contains([lat, lng])`. Si hors → toast warn avec distance Haversine au centre + console log + **pas de marker affiché** (privacy : aucune trace visuelle si user à des km du plan supposé). Si bbox impossible à calculer (dims manquantes, georef absente) → fallback safe : on autorise (= comportement v1.40.18-20 préservé). Marge `0.5` choisie pour être permissive : un fix à la frontière du plan reste accepté, seul un vrai "ailleurs" (autre ville, autre pays) déclenche le refus. |
@@ -593,7 +660,7 @@ Cache cleared au unload page (RAM-only, pas de LS). Re-sélection plan déjà vu
 | **Style popup POI charte dark (v1.40.22)** | Nouvelle classe CSS `.leaflet-popup.kta-osm-popup` (~60 lignes dans `style.css`) qui override le default Leaflet (fond blanc) pour appliquer la charte sombre : fond `#1a1f2e`, bordure `rgba(244, 197, 66, 0.35)` accent jaune, box-shadow soft, border-radius 8px, nom POI en `#f4c542`, close button discret. Variant `body.kta-theme-light` : fond `--kta-light-bg-elevated` + accent or sombre `#8b6a14`. Appliqué partout via le `className` passé au `bindPopup` (modale + widget HOME). |
 | **Modale Vue carte élargie WQHD/4K (v1.40.22)** | `max-width: 1200px → 1800px` + `height: 90vh → 92vh` côté `_buildModal()` osmView.js ligne 1028. En WQHD (2560×1440) la modale passe de 47% → 70% de la largeur écran. En 4K (3840) elle reste plafonnée à 1800px (le `width: 96vw` ne s'applique plus) — acceptable car 1800px reste large. Pas de breakpoint mobile à toucher (`96vw` gère). |
 | **Suppression markers calibrage A/B widget HOME (v1.40.24)** | `_renderGeorefMarkers()` ne rend plus les 2 circle markers (vert/rouge) + la polyline pointillée jaune (`dashArray: "6 4"`) entre A et B qui chargaient visuellement la mini-carte. Le `_markerLayer` est conservé (layerGroup vide) pour compat. Le `fitBounds` initial est désormais calculé directement via `L.latLngBounds([llA, llB])` au lieu de `_markerLayer.getBounds()` — résultat identique, juste sans rendu visuel. Côté modale OsmView : RAS, aucun marker georef n'y était jamais rendu (le plan apparaît via les tuiles V2 / image overlay directement). |
-| **Popup POI description prééminente (v1.40.25)** | KARMA : popup affichait le `tag` (genre "default") au lieu de la `description` du POI. Refonte HTML popup (modale + widget HOME, cohérence stricte) : ligne 2 = `description` si présente (sinon fallback `tag`), ligne 3 mini = `🏷️ tag` réduit en `opacity: 0.75` + `font-size: 10.5px` + `color: #8892a4` pour debug. Niveau M-LVL toujours en suffixe ligne 2. `max-width: 260px` ajouté pour les descriptions longues. Modale auparavant ignorait totalement `p.description` (oubli initial v1.39.12). |
+| **Popup POI description prééminente (v1.40.25)** | KARMA : popup affichait le `tag` (genre "default") au lieu de la `description` du POI. Refonte HTML popup (modale + widget HOME, cohérence stricte) : ligne 2 = `description` si présente (sinon fallback `tag`), ligne 3 mini = `🏷️ tag` réduit en `opacity: 0.75` + `font-size: 10.5px` + `color: #8892a4` pour debug. Niveau M-LVL toujours en suffixe ligne 2. `max-width: 260px` ajouté pour les descriptions longues. Modale auparavant ignorait totalement `p.description` (oubli initial v1.39.12). **État actuel du widget HOME** : ligne du tag en `--kta-texte-3` sans opacité (charte) ; ligne GPS de la fiche du plan (`.kta-popup-gps` : globe, `window.ktaFormatGps` = `utils.js > _formatGps`, position de l'icône projetée par le même calage, bouton copier `data-kta-act="gps"`). ⚠️ La racine porte `kta-popup-point` : le gestionnaire délégué `utils.js > _ktaPopupAction` n'agit que dans une fiche ainsi nommée (et le style de la ligne en dépend). La modale OsmView n'a pas encore cette ligne. |
 | **Filtre tag local (v1.40.17)** | Chips ligne 3 bandeau modale (`_osmLocalTagFilter: Set\|null`) + ligne 3 bandeau widget (`_homeTagFilter: Set\|null`). AND avec FilterPanel global côté modale. Reset au close modale. Indépendants entre les 2 modules par design. |
 | **POI cliquables widget HOME (v1.40.17)** | Markers POI passés en `interactive: true` + `bindPopup(nom + tag + level + description)`. Parité avec modale OsmView qui avait déjà ce comportement. |
 
@@ -1194,6 +1261,27 @@ tomber la surface, retirer la valeur absolue fait tomber le sens de parcours.
 
 *C'est la leçon de l'import SIG — 34 tests verts qui ne prouvaient que la
 cohérence du code avec ses propres suppositions.*
+
+### Fermeture des outils quand leur carte s'en va
+
+🩸 Les bandeaux de Mesurer et de Coordonnées sont posés sur le `<body>`, pas dans la carte : masquer l'accueil
+(ouverture d'un plan) ou détruire la carte ne les retire pas, ils restaient par-dessus le plan ouvert.
+
+- **Un seul point de démontage pour l'accueil** : `osmHomePreview.js > fermerOutils`, appelé par
+  `main.js > _libererRessourcesPlanPrecedent`, par où passent toutes les ouvertures de plan (`chargerPlanServeur`,
+  `startImportedPlan` : liste, recherche, carte, liaison, URL) et le retour à l'accueil. Il ferme Mesurer et
+  Coordonnées, retire le marqueur « 📍 Moi » et son cercle, le repère de recherche, la liste de résultats, la modale
+  « Plans & filtres » et sort du plein écran (sinon son verrou de défilement du `<body>` et son Échap restent en
+  mode plan). La partie carte (`_fermerOutilsCarte`) tourne aussi avant chaque `_mapInstance.remove()`.
+- **« 📍 Moi »** fait une seule demande (`getCurrentPosition`), qu'on ne peut pas annuler : un jeton
+  (`_gpsJeton`) avancé à chaque démontage fait ignorer une réponse arrivée après (ni marqueur, ni recadrage, ni
+  alerte « hors du plan » par-dessus le plan) ; seul le bouton est rendu. Aucune minuterie, aucun suivi.
+- **Vue OSM** (`osmView.js > close`) : ferme de même Mesurer et Coordonnées avant de détruire sa carte.
+- ⚠️ `OsmMesure.desactiver(carte)` / `OsmCoords.desactiver(carte)` : la carte facultative restreint la
+  fermeture à l'outil armé sur CETTE carte (accueil et Vue OSM partagent les deux modules). La croix des
+  bandeaux appelle `desactiver()` sans argument : branchée en direct, elle passerait l'événement pour la carte.
+- Au retour à l'accueil les outils sont éteints et se rallument par leur bouton.
+- Preuves : `scripts/check-osm-outils.js` (§ 8), `scripts/smoke/checkup-home-outils-fermes.js`.
 
 ---
 

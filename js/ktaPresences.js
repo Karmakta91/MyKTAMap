@@ -11,7 +11,7 @@
 // pastille à symbole et teinte de la charte posée près de l'objet. Rien n'est lu ni envoyé ici ; sans extension,
 // aucun calque, aucun coût.
 // Expose window.KtaPresences (afficher, afficherItineraires, afficherReperes, couleurDe, reinitialiser, actions ;
-// lecture : liste, itineraires, calques, reperes, version — la vue 3D les redessine en relief, vue3d.js > _majEquipe).
+// lecture : liste, itineraires, calques, reperes, version — la vue 3D les redessine en relief, vue3dObjets.js > _majEquipe).
 // Garde-fou : scripts/check-extensions.js
 (function () {
   "use strict";
@@ -28,8 +28,8 @@
   var _itisMasques = {};             // id → true : itinéraire non dessiné
   var _personnesMasquees = {};       // id → true : ni repère ni trace (« Masquer une personne »)
   var _reperes = {};                 // calque → { liste, groupe, clic }
-  // Monte à chaque dessin (présences, itinéraires, repères, masquages, sortie du plan) : la vue 3D (vue3d.js >
-  // _majEquipe) relit les listes seulement quand il change.
+  // Monte à chaque dessin (présences, itinéraires, repères, masquages, sortie du plan) : la vue 3D
+  // (vue3dObjets.js > _majEquipe) relit les listes seulement quand il change.
   var _version = 0;
 
   // Une couleur par personne, tirée de son identifiant (la même sur tous les appareils, sans serveur). Lisible

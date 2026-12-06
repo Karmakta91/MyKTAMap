@@ -17,7 +17,7 @@
 // 🩸 Une tranche ne descend pas sous UN objet (un tracé, un point, une jonction) : un objet démesuré reste d'un bloc.
 // Urgence (Mode Secours, mode urgence, Je suis perdu) ou plan en lecture seule : pastille seule, aucun toast.
 // Expose : window.KtaVerifierPlanAuto = { lancer(d, opts) → Promise, verifierZip(zip, cfg) → Promise, nombre(),
-//   etat(), pastilleHtml(), toastAutorise(), CLE_LS, TRANCHE_MS }.
+//   etat(), pastilleHtml(), majPastilles(), toastAutorise(), CLE_LS, TRANCHE_MS }.
 // Garde-fous : scripts/check-verifier-plan-auto.js, scripts/smoke/checkup-verifier-plan-auto.js.
 // Doc : docs/architecture/multilevel-pathfinding.md § Vérifier le plan.
 
@@ -237,7 +237,8 @@ window.KtaVerifierPlanAuto = (function () {
   // Toast permis ici : ni urgence, ni plan en lecture seule (l'utilisateur ne peut rien corriger).
   function toastAutorise() { return !_urgence() && !_lectureSeule(); }
 
-  // Pastilles déjà affichées (Éditeur de données ouvert pendant la passe) : remises au nombre courant.
+  // Pastilles déjà affichées (carte de l'Éditeur de données ouvert, bouton de la barre) : remises au nombre courant.
+  // Hôte = tout élément `data-kta-verif-hote`.
   function _majPastilles() {
     const n = nombre();
     document.querySelectorAll("[data-kta-verif-hote]").forEach(function (hote) {
@@ -298,6 +299,7 @@ window.KtaVerifierPlanAuto = (function () {
     _etat = null;
     _jeton++;
     clearTimeout(_donneesTimer);
+    _majPastilles();
   });
   window.addEventListener("kta:donneesPlanChange", function () {
     if (!_etat) return;   // passe d'ouverture pas encore faite : elle lira l'état à jour
@@ -355,6 +357,7 @@ window.KtaVerifierPlanAuto = (function () {
     verifierZip: verifierZip,
     nombre: nombre,
     pastilleHtml: pastilleHtml,
+    majPastilles: _majPastilles,
     toastAutorise: toastAutorise,
     // Diagnostic et harnais : dernière passe du plan ouvert.
     etat: function () {

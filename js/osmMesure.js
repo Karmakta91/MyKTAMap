@@ -14,7 +14,7 @@
 // SURFACE : projection ÉQUIRECTANGULAIRE LOCALE centrée sur le barycentre (longitude × cos(latitude)) puis
 // formule des lacets — erreur très inférieure au pour cent sur quelques km, sous la précision d'un tracé à
 // la main.
-// Expose window.OsmMesure : activer(map), desactiver(), estActif() ; exclusif avec window.OsmCoords.
+// Expose window.OsmMesure : activer(map), desactiver([carte]), estActif() ; exclusif avec window.OsmCoords.
 // Doc : docs/architecture/vue-osm.md
 // =====================================================================
 
@@ -175,7 +175,7 @@
     _floater.querySelector("#kta-osm-mes-clear").addEventListener("click", function () {
       _pts = []; _redessiner();
     });
-    _floater.querySelector("#kta-osm-mes-close").addEventListener("click", desactiver);
+    _floater.querySelector("#kta-osm-mes-close").addEventListener("click", function () { desactiver(); });
 
     _onClic = function (e) { _pts.push(e.latlng); _redessiner(); };
     _map.on("click", _onClic);
@@ -183,8 +183,11 @@
     _redessiner();
   }
 
-  function desactiver() {
+  // ⚠️ `carte` facultative : donnée, l'outil ne se ferme que s'il est armé sur CETTE carte (le démontage d'une
+  // carte ne ferme pas l'outil ouvert sur l'autre, accueil et Vue OSM partagent ce module).
+  function desactiver(carte) {
     if (!_actif) return;
+    if (carte && carte !== _map) return;
     _actif = false;
     // 🩸 Tout démonter, dans l'ordre inverse : un `click` laissé sur la carte ajouterait des points invisibles,
     // et le curseur croix ferait croire l'outil armé.

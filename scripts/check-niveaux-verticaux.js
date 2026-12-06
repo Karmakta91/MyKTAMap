@@ -20,6 +20,9 @@ const path = require("path");
 const vm   = require("vm");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, ".."));
 const lire = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
+// Vue 3D : tous ses fichiers (js/vue3d*.js, chargés ensemble : interface.js > VUE3D_FICHIERS).
+const lireVue3D = () => fs.readdirSync(path.join(ROOT, "js")).filter((n) => /^vue3d[A-Za-z0-9]*\.js$/.test(n))
+  .map((n) => lire("js/" + n)).join("\n");
 let echecs = 0;
 function t(msg, cond, detail) {
   console.log((cond ? "✅ " : "❌ ") + msg + (cond || detail === undefined ? "" : " " + JSON.stringify(detail)));
@@ -137,8 +140,16 @@ function bac(prefsPlan, planConfig) {
     b.w.getNiveauVertical(0).plancherM === 1.2 && b.w.getNiveauVertical(0).sourcePlancher === "pref" &&
     b.w.getPlancherNiveauDuPlan(0) === 3);
   b.w.setPlanPlanchersNiveaux(null, { "0": 3, "-1": 2.5, "1": 2 });
-  t("setPlanPlanchersNiveaux : ne garde que ce qui diffère du plan (ou du défaut)",
-    JSON.stringify(b.prefs().niveauxPlancher) === JSON.stringify({ "-1": 2.5 }), b.prefs());
+  t("setPlanPlanchersNiveaux : garde ce qui diffère du plan-config, 2 m réglés compris (dalle d'un entremêlé)",
+    JSON.stringify(b.prefs().niveauxPlancher) === JSON.stringify({ "-1": 2.5, "1": 2 }) &&
+    b.w.getNiveauVertical(1).sourcePlancher === "pref", b.prefs());
+  t("dalle d'un entremêlé sans réglage : DALLE_ENTRE_DEFAUT = 0,5 m, lu par la vue 3D",
+    b.w.DALLE_ENTRE_DEFAUT === 0.5 && /defaut: Number\(window\.DALLE_ENTRE_DEFAUT\) > 0/.test(lireVue3D()) &&
+    /v\.sourcePlancher !== "defaut" && v\.plancherM > 0 \? v\.plancherM/.test(lireVue3D()));
+  // Table des niveaux : un plancher n'est renvoyé que réglé (data-regle), jamais l'écart négatif affiché.
+  const tb = lire("js/profondeurNiveaux.js");
+  t("table des niveaux : plancher relu dans data-regle, état « dalle » au-dessus d'un écart négatif",
+    /champ\.getAttribute\("data-regle"\)/.test(tb) && /ecartDessous < 0 && dessusDuDessous \? "dalle" : "sols"/.test(tb));
   b.w.effacerReglagesNiveaux(null);
   t("effacerReglagesNiveaux : le plancher revient au plan", !b.prefs().niveauxPlancher &&
     b.w.getNiveauVertical(-1).plancherM === 2);
@@ -175,13 +186,13 @@ function bac(prefsPlan, planConfig) {
   t("niveauxHauteur / hauteurGalerieM lus seulement par config.js (et écrits par le Générateur)", lecteurs.length === 0,
     lecteurs);
   t("vue 3D : hauteur du niveau affiché par getNiveauVertical, écrite par setHauteurNiveau",
-    /getNiveauVertical\(niveau\)\.hauteurM/.test(lire("js/vue3d.js")) &&
-    /setHauteurNiveau\(e\.niveau, v\)/.test(lire("js/vue3d.js")));
+    /getNiveauVertical\(niveau\)\.hauteurM/.test(lireVue3D()) &&
+    /setHauteurNiveau\(e\.niveau, v\)/.test(lireVue3D()));
   t("⛏️ Volume exploité : hauteur du niveau mesuré, écrite seulement sur un plan à un niveau",
     /getNiveauVertical\(niveau\)\.hauteurM/.test(lire("js/volumeExploite.js")) &&
     /ok && !multi && [^\n]*setHauteurNiveau\(null, h\)/.test(lire("js/volumeExploite.js")));
   t("vue 3D : reglerHauteur sans effet sur un plan multi-niveau",
-    /function reglerHauteur\(m\) \{[\s\S]{0,120}if \(_hauteurFigee\(\)\) return e\.hauteur;/.test(lire("js/vue3d.js")));
+    /function reglerHauteur\(m\) \{[\s\S]{0,120}if \(_hauteurFigee\(\)\) return e\.hauteur;/.test(lireVue3D()));
   t("l'écart n'est jamais écrit dans un plan-config ni une pref", !/niveauxEcart|ecartM\s*=/.test(
     lire("js/createConf.js") + lire("js/profondeurNiveaux.js")));
 }

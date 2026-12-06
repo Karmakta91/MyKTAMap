@@ -182,7 +182,7 @@ Type spécial `"jonction"` :
 - Exclue du calcul des cercles d'intersection (les middle points sont en transit vertical, pas des croisements physiques)
 - **Vue 3D** : une **galerie inclinée** qu'on marche, du sol du niveau de départ au sol du niveau d'arrivée, pente
   répartie sur la longueur 2D du tracé (`galerieEmprise.js > pente` : dénivelé = différence des sols de
-  `getNiveauVertical`, sinon une hauteur de galerie par niveau franchi ; détail : `tracking.md` § Vue 3D, galerie
+  `getNiveauVertical`, sinon une hauteur de galerie par niveau franchi ; détail : `vue3d.md` § galerie
   inclinée). Guidage : « descendre / monter la pente vers le niveau n », dit à l'entrée du tracé (`itiGuidage.js`,
   moyen `pente`).
 - **Zone jonction** (§ 26.12) : une zone jonction qu'elle traverse prend sa pente (chambre en pente en 3D) ; la fiche
@@ -395,7 +395,7 @@ Une zone (tout type, `cust-*` compris) peut toucher plusieurs niveaux : un effon
     la zone et qui entre dans son contour), sol projeté sur ce tracé bout à bout comme la galerie inclinée :
     `galerieEmprise.js > estZoneJonction(z)` (type `pente`, ≥ 2 niveaux) / `penteDeZone(z)` / `zonesDePente(r)`, une
     seule règle pour la fiche et la 3D. Sans tracé : sol à plat. **Itinéraire** : inchangé, il passe par le tracé
-    jonction ; la zone elle-même ne bloque rien. Vue 3D : `tracking.md` § Niveaux entremêlés et zones jonction.
+    jonction ; la zone elle-même ne bloque rien. Vue 3D : `vue3d.md` § Niveaux entremêlés et zones jonction.
   - **Comme le tracé jonction partout** (décision produit) : même couleur (`styleResolver.js > _couleurDe`), même
     libellé et même visibilité de légende (`legendCustomization.js > TYPE_LIE` : lus et écrits sous `traces.jonction`,
     une seule ligne dans l'éditeur), même groupe de légende (ligne de surface juste sous le tracé jonction, ≡ Légende et
@@ -852,7 +852,7 @@ vue 3D passent par elle.
   lui) ; un niveau sans galerie tracée reste sans itinéraire. `accroches` (raccords validés) ne change pas : la
   place du POI en 3D reste la sienne. Hors d'un débouché, rien ne change pour un POI de passage.
 - **Vue 3D** : le raccord d'un débouché n'est **pas** une galerie inclinée (`galerieEmprise.js > pente` rend `null`
-  pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `tracking.md` § Vue 3D › Sol
+  pour lui) : la masse porte la descente, le tracé ne sert que l'itinéraire. Détail : `vue3d.md` § Sol
   abaissé qui débouche.
 - **Carte** (`zones.js > ktaMarquesDebouche`, géométrie de `masseSol.js > marquesDebouche`) : sur le niveau de la
   zone, motif en losanges du canon (`ktaStyleOptsZone` → `opts.debouche`, aplat un peu plus dense là où il n'y a pas
@@ -992,8 +992,8 @@ mutation → entrée ⏪ unique, confirmation → prise → écriture), `checkup
   descend pas sous un objet : un tracé ou un passage démesuré reste d'un bloc. Après une modification
   (`kta:donneesPlanChange`, 2 s de calme), recompte silencieux : la pastille suit, aucun toast (celui de la saisie
   dit déjà une coupure nouvelle).
-- **Rendu** : pastille du nombre (`.kta-verif-pastille`) sur la carte Vérifier le plan de l'Éditeur de données et sur
-  la tuile Éditeur de données du lanceur Exporter (`interface.js > _creerTile`, `dynamicPastille`). Toast `warn`
+- **Rendu** : pastille du nombre (`.kta-verif-pastille`) sur la carte Vérifier le plan de l'Éditeur de données (ouvert par son
+  bouton de la barre de gauche). Toast `warn`
   s'il y a des bloquants et que leur nombre diffère du dernier annoncé pour ce plan
   (`localStorage["myktamap_verif_auto_v1"]` = `{ planId: nombre }`, 200 plans au plus, propre à l'appareil : hors
   export du profil) ; 0 bloquant : aucun toast, 0 retenu (un retour des bloquants sera annoncé).
@@ -1090,9 +1090,21 @@ plafond ni écart ; l'itinéraire lit toujours `getProfondeurNiveau`, inchangé.
 des appelants est rangé sous la clé `"0"`.
 
 **Saisie** — une seule table (`profondeurNiveaux.js > tableHtml / brancherTable / lireTable`), colonnes Sol /
-Hauteur / Écart / Plancher / Sans. Le champ Plancher se saisit tant que le sol du niveau ou de celui du dessous
-manque ; avec les deux, il montre l'écart du niveau du dessous, en lecture (le réglage est gardé, `data-regle`).
-`setPlanPlanchersNiveaux` ne garde en pref que ce qui diffère du plan ; `effacerReglagesNiveaux` le retire aussi :
+Hauteur / Écart / Plancher / Sans (en-têtes courts, sans unité, qui passent à la ligne plutôt que d'être coupés).
+Sous la table (plan multi-niveau), une **aide visible** explique chaque colonne (`_aideHtml`, clés `prof.aide.*`) :
+les infobulles (`title`) ne se lisent pas au toucher. Le champ Plancher a trois états (`data-etat`) :
+- `regle` : le sol du niveau ou de celui du dessous manque → le réglage, saisissable (2 m affichés sans réglage) ;
+- `sols` : les deux sols, écart du niveau du dessous ≥ 0 → cet écart, en lecture (vide s'il est négatif avec des
+  sols inversés : jamais une épaisseur négative) ;
+- `dalle` : écart du niveau du dessous **négatif** et sol du niveau au-dessus de celui du dessous (entremêlés) →
+  l'épaisseur de la **dalle** sous le sol (vue3d.md § Dalle), saisissable ; vide = `DALLE_ENTRE_DEFAUT` (0,5 m) en
+  indication.
+
+⚠️ `data-regle` = le plancher **réglé** ("" = défaut), tenu à la frappe ; `lireTable` ne rend que les planchers
+réglés. `setPlanPlanchersNiveaux` garde en pref ce qui diffère du **plan-config** (pas du défaut : 2 m saisis comme
+dalle restent réglés, sinon la dalle retomberait à 0,5 m) ; le Générateur écrit `niveauxPlancher` des seuls planchers
+réglés. Un même chiffre sert donc de roche sous le sol quand les sols manquent et de dalle quand le niveau est
+entremêlé (jamais les deux à la fois). `effacerReglagesNiveaux` le retire aussi :
 - **Générateur** : sous la case multi-niveau, cinq niveaux proposés (0 à −25 m, 5 m d'un sol au suivant, galeries
   de 2 m, donc écart 3 m), un plan rouvert repris tel quel (`null` et trous compris). Écrit `niveauxProfondeur` et
   `niveauxHauteur` ; plan à un niveau : la hauteur seule, écrite seulement si elle diffère de 2 m.
@@ -1105,15 +1117,15 @@ manque ; avec les deux, il montre l'écart du niveau du dessous, en lecture (le 
   `reglerHauteur` sans effet, champ du Volume exploité de calcul seulement) : la changer recalcule les pentes des jonctions.
 
 **Consommateurs** : la vue 3D prend la hauteur du niveau affiché à l'ouverture et à chaque changement de niveau
-(`vue3d.js > _prendreHauteurDuNiveau`, appelé par `_reindexer`) ; ⛏️ Volume exploité celle du niveau mesuré ; la
+(`vue3dInterface.js > _prendreHauteurDuNiveau`, appelé par `_reindexer`) ; ⛏️ Volume exploité celle du niveau mesuré ; la
 galerie inclinée d'un tracé jonction (`galerieEmprise.js > pente`, `denivele`) les sols des deux niveaux qu'elle
 relie (repli sans sols : une hauteur de galerie et le plancher réglé du niveau du dessus par niveau franchi, 2 m par
 défaut ; avec sols,
 l'écart saisi fait foi, négatif compris) et leurs deux hauteurs ; les **niveaux voisins**
-de la vue 3D (`vue3d.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
+de la vue 3D (`vue3dNiveaux.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
 à l'autre à leur altitude réelle (`_etenduePassage`) ; l'**entremêlement** (écart négatif) : union des vides des
-niveaux montrés dans la tranche commune, structures d'un niveau entremêlé qui arrêtent le pas (`vue3d.js > _entreDe`,
-`_niveauxQuiBloquent` ; `tracking.md` § Niveaux entremêlés et zones jonction). **Données incohérentes** : pour deux
+niveaux montrés dans la tranche commune (une galerie du dessus y garde son sol et sa dalle), structures d'un niveau entremêlé qui arrêtent le pas (`vue3dNiveaux.js > _entreDe`,
+`_niveauxQuiBloquent` ; `vue3d.md` § Niveaux entremêlés et zones jonction). **Données incohérentes** : pour deux
 niveaux qui se suivent dans la table avec un sol chacun (H au-dessus, B au-dessous), chevauchement = `sol(B) +
 hauteur(B) − sol(H)` (l'écart de B changé de signe quand H = B + 1), arrondi au mm ; un message par paire, le plus
 grave : **ordre** (`sol(H) ≤ sol(B)`), **noyé** (chevauchement ≥ la plus petite des deux hauteurs), **écart négatif**
@@ -1121,7 +1133,7 @@ grave : **ordre** (`sol(H) ≤ sol(B)`), **noyé** (chevauchement ≥ la plus pe
 négatif). Signalées sous la table (`profondeurNiveaux.js > _incoherences / _majIncoherences`, ligne marquée,
 `role="status"`), dans le Générateur comme dans ⚙️ (même table), **jamais bloquantes** (décision produit : un écart
 négatif peut être voulu). La suite du message dit ce que fait la 3D : elle ne sépare pas les deux niveaux, elle les
-entremêle (union des vides, `_entreDe`), à la même altitude au pire (`_altitudeVoisin` ramène un voisin du mauvais côté
+entremêle (union des vides, sol du dessus gardé sous ses galeries, `_entreDe`), à la même altitude au pire (`_altitudeVoisin` ramène un voisin du mauvais côté
 à 0), jamais inversés ; une paroi de puits n'est jamais inversée. Preuves : `check-niveaux-verticaux.js` (accès, cascade, saisie de l'écart, sabotage vérifié),
 `scripts/smoke/checkup-niveaux-verticaux.js` (Générateur, ZIP relu, ⚙️, écart négatif signalé puis retiré, téléphone).
 

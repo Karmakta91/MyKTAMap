@@ -549,7 +549,7 @@ async function ktaDessinerRegionTuiles(ctx, pc, region, echelle, opts) {
 //   tous ses calques retirés de la carte (case des filtres ≡ décochée, niveau masqué) { raison: "calques-masques" },
 //   sans rien dessiner : l'image du niveau 0 recopiait ses piliers au niveau actif. Un calque masqué n'est pas lu ;
 //   l'opacité réglée (setOpacity) ne compte pas, l'image est lue pleine.
-// ⚠️ contrat : vue3d.js > _dessinerPlanSol garde son propre aiguillage, avec repli sur le plan de base (décision
+// ⚠️ contrat : vue3dOutils.js > _dessinerPlanSol garde son propre aiguillage, avec repli sur le plan de base (décision
 //   produit de la 3D) ; seul detectionStructures.js appelle cette fonction.
 // 🩸 Tuiles V1 : seules celles que la carte a chargées ; une zone jamais affichée reste blanche.
 function _imageDeCalque(ov) {

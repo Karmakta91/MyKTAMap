@@ -65,6 +65,10 @@
     if (cfg.plan) ajouter(cfg.plan.baseImage);
     (cfg.imageLayers || []).forEach(function (l) { ajouter(l && l.file); });
     (cfg.dataLayers  || []).forEach(function (l) { ajouter(l && l.file); });
+    // Repères relevés : seulement si le plan les déclare, sous leur nom fixe (config.js > ktaAssainirPlanConfig).
+    if (typeof cfg.reperesReleves === "string" && /(^|\/)kta-reperes\.json$/.test(cfg.reperesReleves)) {
+      ajouter(cfg.reperesReleves);
+    }
     // Icônes du dossier du plan seulement : celles de l'app sont déjà précachées par le SW.
     if (cfg.icons) {
       Object.keys(cfg.icons).forEach(function (k) {

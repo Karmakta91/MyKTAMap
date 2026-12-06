@@ -5,7 +5,7 @@
 > avec trois rendus (mixte par défaut, raccord par côté, structures, galerie), joystick au téléphone, les filtres de la
 > carte, l'itinéraire en ruban plein à chevrons et le guidage, les ronds d'intersection, la fiche des POI, précachée, textes fr/en/es,
 > docs. Reste : la mesure sur un vrai iPhone (lot 3) et la question 9. Contrats à jour :
-> `docs/architecture/tracking.md` § Vue 3D ; place dans l'interface : `docs/architecture/ui.md` § Vue 3D.
+> `docs/architecture/vue3d.md` ; place dans l'interface : `docs/architecture/ui.md` § Vue 3D.
 
 ## Le besoin
 
@@ -51,7 +51,7 @@ Après l'audit de cohérence (la 3D se posait par-dessus l'app comme une autre a
 | — | Rangée du haut (demande du 02/11/2026) | ≡ Filtres collé à gauche de ✕, au téléphone comme au PC |
 
 Choix faits à la livraison, à valider : la fiche en 3D n'a ni ✏️ ni Repositionner ni 🗑️ (ils se jouent sur la carte, cachée dessous) ; en libre, l'aperçu
-suit le réglage Auto / Jamais (hors urgence) mais les chevrons restent ; sans position jamais confirmée et hors 3D,
+suit le réglage Auto / Jamais (hors urgence et survol), chevrons compris (un seul interrupteur, décision du 05/12/2026) ; sans position jamais confirmée et hors 3D,
 « Me repositionner » serait la seule réponse : le picker s'ouvre directement, sans question.
 
 Choix faits à la livraison du lot de cohérence, à valider : 🧭 pour le suivi (le tracker en 2D), 🦅 pour la vue plongeante (sans autre
@@ -78,7 +78,7 @@ reprend de cette place tant qu'elle est sur le trajet, sinon du départ ; texte 
 survol (le guidage ne connaît pas les dangers) ; le bouton n'existe pas pour un guidage
 d'urgence ; la consigne s'affiche pendant le survol même 🪧 Guidage décoché. Un POI jonction se franchit derrière le
 fondu d'un passage (la caméra ne parcourt pas le puits), un tracé jonction se descend à pied ; une fenêtre ordinaire
-par-dessus la vue met le survol en pause. Détail : `tracking.md` § Vue 3D › Survol de l'itinéraire.
+par-dessus la vue met le survol en pause. Détail : `vue3d.md` § Survol de l'itinéraire.
 
 ### Survol en vue d'édition (QCM du 03/12/2026)
 
@@ -112,7 +112,7 @@ tant que sa fiche est ouverte (la boussole reprend ensuite) ; « Je suis ici » 
 vue rejoint le tracker recalé (elle suit le tracker, qui est au point). Objet d'un **autre niveau** : pivot vers sa
 position en plan, signalé par le bandeau du niveau (« Au niveau −1 : la vue reste au niveau 0 ») ; la vue ne change
 pas de niveau. La bulle de point du mode urgence (même bouton « Je suis ici ») pose aussi la vue ; « Ici » de
-« D'où pars-tu ? », Secours, picker et liaisons ne la déplacent pas. Détail : `tracking.md` § Vue 3D.
+« D'où pars-tu ? », Secours, picker et liaisons ne la déplacent pas. Détail : `vue3d.md`.
 
 ## Décisions de KARMA (QCM du 02/11/2026) : mode mixte, dangers, favoris, équipe
 
@@ -173,7 +173,7 @@ fondu : les deux scènes dessinent la même galerie à la même place, l'altitud
 montre déjà les galeries d'arrivée (au bout seulement, on aurait marché vers un trou noir) ; en suivi, la bascule du
 tracker au bout du tracé se fait sans fondu ; la consigne « descendre / monter la pente vers le niveau n » est dite à
 l'**entrée** du tracé, en 2D comme en 3D (elle tombait sur son bout d'arrivée) ; la galerie est en moellons, ruban du
-canon au milieu du sol. Détail : `docs/architecture/tracking.md` § Vue 3D, galerie inclinée.
+canon au milieu du sol. Détail : `docs/architecture/vue3d.md` § galerie inclinée.
 
 ## Décisions de KARMA (QCM du 07/11/2026) : niveaux voisins (lot C du multi-niveau en 3D)
 
@@ -196,13 +196,13 @@ masqué au ≡ n'est pas montré ; parois d'un puits de notre sol au plafond du 
 2 m de roche par niveau, décision du 08/11/2026 : la bouche ne s'ouvre plus directement sur le niveau du dessous), escalier jusqu'au sol du niveau relié ;
 données incohérentes signalées quand, de deux niveaux qui se suivent dans la table avec un sol chacun, celui du
 dessus n'est pas plus haut, ou quand ils se chevauchent d'au moins la hauteur de l'un. Pas encore joué sur un vrai
-téléphone. Détail : `docs/architecture/tracking.md` § Vue 3D, Niveaux voisins.
+téléphone. Détail : `docs/architecture/vue3d.md` § Niveaux voisins.
 
 ## Décisions de KARMA (QCM du 08/11/2026) : niveaux entremêlés et zones jonction (lot D du multi-niveau en 3D)
 
 | # | Sujet | Décision |
 |---|---|---|
-| 1 | Volume commun | Union des vides : ouvert dès que l'un des deux niveaux y a une galerie ; parois, piliers, sols et plafonds seulement là où les deux sont de la roche, aucun mur parasite |
+| 1 | Volume commun | Union des vides : ouvert dès que l'un des deux niveaux y a une galerie ; parois, piliers, sols et plafonds seulement là où les deux sont de la roche, aucun mur parasite. Révisé le 05/12/2026 pour le sol : une galerie du dessus a toujours un sol, même au-dessus d'une galerie du dessous (`vue3d.md` § Niveaux entremêlés) |
 | 2 | Collision | Une structure de l'autre niveau qui monte dans ta tranche de hauteur te bloque ; tout le reste suit le niveau actif |
 | 3 | Zone jonction | Chambre dont le sol monte d'un niveau à l'autre, niveaux déclarés dans la fiche de la zone ; sens donné par le tracé jonction qui la traverse (règle bout à bout du lot B) ; sans tracé : pente absente et avertissement dans la fiche |
 | 4 | Structures en pente | Piliers, murs, fronts dans une zone jonction, murs et fronts à moins d'1 m d'un tracé jonction : posés sur le sol en pente, jusqu'au plafond en pente |
@@ -219,7 +219,7 @@ la case ne fait que la pente) ; effet en mixte et structures seulement (en galer
 la zone est dessinée par le niveau actif avec les structures de l'autre niveau posées dedans, qui bloquent ; on la
 quitte par un bord seulement là où son sol est au niveau du nôtre (0,3 m) ; **l'itinéraire passe par le tracé jonction
 qui la traverse** (aucun graphe neuf) ; « le long d'un tracé jonction » = à moins d'1 m du bord de sa galerie inclinée.
-Détail : `docs/architecture/tracking.md` § Niveaux entremêlés et zones jonction.
+Détail : `docs/architecture/vue3d.md` § Niveaux entremêlés et zones jonction.
 
 ## Décisions de KARMA (QCM du 02/11/2026) : commandes, itinéraire, raccord, ronds (audit n° 2)
 
@@ -389,7 +389,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   procédural de 128 × 128 px dessiné dans un canvas à l'ouverture (taches douces d'un bruit 8 × 8 interpolé et
   bouclé sur les bords, plus un grain fin), répété tous les 2 m et décalé avec la position pour rester fixe sous
   les pieds ; aucune image téléchargée, 64 Ko de texture.
-- **Rendu galerie** (`js/galerieEmprise.js` + `vue3d.js > _construireTuileGalerie`) :
+- **Rendu galerie** (`js/galerieEmprise.js` + `vue3dObjets.js > _construireTuileGalerie`) :
   - **Graphe** : tracés du niveau, sommets confondus à 15 cm, croisements coupés, bout libre raccordé au tracé voisin
     s'il s'arrête à moins de 0,5 m de sa paroi. Le graphe de `roadGraph.js` n'est pas réutilisé (graphe d'itinéraire :
     croisements en arêtes virtuelles, tronçons non coupés, tronçon retiré s'il croise un mur en ligne, types perso
@@ -408,7 +408,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
     motif de 1,6 × 1 m répété en mètres, canvas), sol et plafond calcaire (la paroi, plus claire et plus
     grise, s'en détache), liseré au sol de 15 cm à la couleur de la légende. Révisé depuis (retour de KARMA) : 🧱
     Textures activé, les parois passent en pierre de taille (assises appareillées, joints irréguliers, relief) ;
-    les moellons restent le rendu 🧱 coupé (`tracking.md` § Scène galerie). **Révisé le 04/11/2026** (décision de
+    les moellons restent le rendu 🧱 coupé (`vue3d.md` § Scène galerie). **Révisé le 04/11/2026** (décision de
     KARMA) : 🧱 coupé, parois des galeries et des tubes à la couleur de légende de leur type de tracé (canon, types
     perso compris ; carrefour : l'arête la plus large), sol et plafond noirs dans les trois rendus ; les moellons ne restent qu'aux puits et
     tranchées des passages.
@@ -417,7 +417,7 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
     contour coupe l'axe ; perso au sol. **POI** à moins de 10 m de l'axe (relevé à 10 m le 02/11 : les salles sont souvent loin d'un tracé), ramenés contre la paroi, sinon masqués.
   - **Collision** : `KtaGalerie.segmentsBloques` (même forme que la règle des structures) : rester dans l'emprise,
     plus `KtaGalerie.zonesBloquent` (remblais, effondrement, inaccessible, dans tous les rendus) ; même corps balayé.
-- **Rendu mixte** (défaut ; `KtaGalerie.modele(niveau, true)` + `vue3d.js > _construireTuile`) : structures comme en
+- **Rendu mixte** (défaut ; `KtaGalerie.modele(niveau, true)` + `vue3dObjets.js > _construireTuile`) : structures comme en
   rendu structures (sol et plafond d'un seul tenant, tracés en rubans au sol), plus les **tubes des galeries de
   liaison**. **Chaque côté est jugé à part** (QCM du 02/11/2026, `galerieEmprise.js > _cotesOuverts`) : à chaque
   échantillon de l'axe (tous les 0,5 m), un point est posé à w + 0,5 m de l'axe de chaque côté (w = demi-largeur) ;
@@ -531,7 +531,7 @@ vide y tourne à 63 images/s. Chiffre non représentatif d'un iPhone.
 ### Portée réglable et vue plongeante dézoomée (QCM du 03/11/2026)
 
 Même plan dense, mêmes mesures (`KTA_V3D_PERF=1`, Chromium sans écran, RTX 5070), deux passages par configuration ;
-« plongée 60 m » = vue plongeante au recul maximal (rayon de scène 138 m, `tracking.md` § Vue 3D › Vue plongeante).
+« plongée 60 m » = vue plongeante au recul maximal (rayon de scène 138 m, `vue3d.md` § Vue plongeante).
 
 | Configuration | Tuiles construites | Triangles · appels (PC) | ms / image PC (médiane · p95 · max) | Triangles · appels (iPhone) | ms / image iPhone émulé (médiane · p95 · max) |
 |---|---|---|---|---|---|
@@ -571,7 +571,7 @@ chiffres fiables.
 | 100 m · 100 m | 146 | 14 803 à 14 935 · 213 | 14,4 à 17,0 · 22,2 à 42,0 · 32,7 à 84,9 | 1,2 à 1,4 s · 9 à 18 sur 38 |
 
 Sans plafond, le budget de 33 ms est perdu (médiane 50 ms, 29 s de saccades). **Parade** : rayon construit plafonné
-(`vue3d.js > RAYON_RECUL_MAX`, 100 m) ; au-delà, sol, plafond, plan au sol 🗺️ et brouillard suivent seuls le rayon vu
+(`vue3dDeplacement.js > RAYON_RECUL_MAX`, 100 m) ; au-delà, sol, plafond, plan au sol 🗺️ et brouillard suivent seuls le rayon vu
 (`_rayonVue`) : le sol nu (ou le plan) sans structures. Vue de haut, tout le disque construit est à l'écran : le coût
 suit le rayon construit, pas le recul (appels comptés par objet dans le champ de la caméra : ~2 maillages par tuile,
 les panneaux sont une vingtaine). Médiane à 150 m sous le budget (21 à 27 ms) ; le p95 le frôle ou le dépasse sur un
@@ -788,7 +788,7 @@ du plan (collecte, grille des volumes, index, empreinte), pas les tuiles. Non me
    d'Aide `aide.sec.vue-3d.*`, ouverte aussi par le ❓ de la vue.
 3. **Garde-fous** : `checkup-vue-3d.js` (Chromium et WebKit), joué depuis le bouton ; `smoke.js` (rien au
    démarrage) ; `check-i18n.js`, `check-aide-sections.js`, `check-aide-contextuelle.js` ; `check-libs.js` (three.js).
-4. **Docs** : `docs/architecture/tracking.md` § Vue 3D, `docs/architecture/ui.md` § Vue 3D, guides
+4. **Docs** : `docs/architecture/vue3d.md` § `docs/architecture/ui.md` § Vue 3D, guides
    `README_USER{,.en,.es}.md`, Aide intégrée, `AI_CONTEXT.md` (liste fermée de ce que montre la 3D), journal
    `README.md`, `NETWORK_AUDIT` (librairies ; note v2.22.0 de l'historique), `CLAUDE.md` (Où chercher). Pas de point
    du smoke manuel de la porte de release.

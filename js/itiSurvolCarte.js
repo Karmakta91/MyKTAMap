@@ -30,7 +30,7 @@
   // deçà, c'est un toucher) ; `veilleMs` : cadence de la veille (urgence, fenêtre par-dessus) et du bandeau.
   const CARTE = { largeurM: 40, capM: 3, suivrePx: 2, tapePx: 8, veilleMs: 250 };
 
-  // Flèche dorée de la mini-carte de la vue 3D (vue3d.js > _peindreMiniCarte), même tracé : le marqueur dit le sens
+  // Flèche dorée de la mini-carte de la vue 3D (vue3dOutils.js > _peindreMiniCarte), même tracé : le marqueur dit le sens
   // de la marche. 🩸 La rotation se pose sur le <svg> ENFANT, jamais sur l'icône que Leaflet place en `transform`.
   const FLECHE = '<svg class="kta-survol-fleche" viewBox="-12 -12 24 24" aria-hidden="true">' +
     '<path d="M0 -10 L7 7.5 L0 3.5 L-7 7.5 Z"/></svg>';

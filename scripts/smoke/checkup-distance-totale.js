@@ -193,7 +193,7 @@ async function jouer(nav) {
     await fermer(page);
 
     // ── 5. Vue 3D au −1, case cochée puis décochée ──
-    await page.addScriptTag({ url: BASE + "/js/vue3d.js" });
+    await page.evaluate(function () { return window.ktaChargerVue3D(); });
     await page.evaluate(async function () {
       const P = window.__dtP;
       window.getPlanEditionVue3D = function () { return null; };

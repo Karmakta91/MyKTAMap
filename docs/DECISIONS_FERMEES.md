@@ -31,6 +31,7 @@
 
 | Sujet | Raison |
 |---|---|
+| **Vue 3D : charger à la demande ses parties optionnelles** (phase 2 du découpage de `vue3d.js`) | Pas lancé (KARMA, 05/12/2026) : mesure au téléphone émulé, scripts prêts en 48-53 ms en huit fichiers, ouverture ~660 ms et première image ~880 ms dominées par three.js et la scène ; le gain se compterait en dizaines de ms. Rouvrir si la mesure (`scripts/smoke/mesure-ouverture-3d.js`) change d'ordre de grandeur |
 | **Vue 3D : brouillard d'exploration** (seul le parcouru éclairé) | Abandonné (KARMA, 02/12/2026) : QCM fait, lot arrêté avant tout commit, jugé peu pertinent. Rouvrir sur une demande d'utilisateur |
 | **Niveaux visibles 2D : décocher un niveau, « Tout afficher » plus rapides** | Abandonné (KARMA, 25/11/2026) : 2,1-2,2 s mesurés à CPU ×4 sur un plan très chargé (4 000 structures, 5 niveaux) ; pistes notées (ne traiter que l'écart, garder les couches masquées). Rouvrir sur une plainte d'utilisateur |
 | **Mode strict par plan (tolérance 0 aux jonctions)** | Abandonné (KARMA, 25/11/2026) : un lien de tolérance qui croise un mur en ligne ou une zone inaccessible n'est déjà plus posé (`pathfinder.js > _lienCoupe`) |

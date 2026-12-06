@@ -39,7 +39,7 @@
 // (recalage du tracker) ne lit que l'emprise, l'itinéraire et le tracker ne passent pas par ici.
 // 🩸 Le graphe de roadGraph.js ne sert pas ici : c'est un graphe d'itinéraire (croisements en arêtes virtuelles,
 // tronçons non coupés, tronçon retiré s'il croise un mur en ligne, types perso exclus), pas une géométrie.
-// Doc : docs/architecture/tracking.md § Vue 3D · Garde-fou : scripts/smoke/checkup-vue-3d.js
+// Doc : docs/architecture/vue3d.md · Garde-fou : scripts/smoke/checkup-vue-3d.js
 
 (function () {
   "use strict";
@@ -95,7 +95,7 @@
   // (pente() prend sa largeur). Un bout posé sur la galerie (accroché par la carte) est à 0 ; 1,5 m tolère un bout
   // posé à la main au bord d'une galerie large sans attraper la galerie voisine d'un réseau serré.
   const RACCORD_PENTE_M = 1.5;
-  // Accès de surface SANS passage et formes de POI (vue 3D seule) : tag → forme du volume (vue3d.js > _volumeAcces).
+  // Accès de surface SANS passage et formes de POI (vue 3D seule) : tag → forme du volume (vue3dObjets.js > _volumeAcces).
   // Aucun n'a de moyen (poiJonction.js > MOYEN) : ni 🪜, ni itinéraire, ni coût vertical. esf / pef = eso / peo
   // fermés en haut ; pb bouché au ras du plafond ; pc / psf comblés (cône d'éboulis au sol) ; ps puits d'extraction
   // rond ouvert ; pe bassin creusé dans le sol, contre la paroi ; cao / caf cavage, porte à deux battants en travers
@@ -111,7 +111,7 @@
     cao: "porte", caf: "porte", chatiere: "chatiere", plaque: "plaque", epure: "epure", portail: "portail",
     vehicule: "vehicule", ossuaire: "ossuaire", outil: "outil", fontis: "fontis" };
   // Formes posées à plat sur la paroi du côté du POI (_surParoi). Sans tube à cette place (rendu structures,
-  // chambre, aucun axe à PROCHE_M), placePassage rend le point tel quel, sans `paroi` : vue3d.js > _surStructure
+  // chambre, aucun axe à PROCHE_M), placePassage rend le point tel quel, sans `paroi` : vue3dNiveaux.js > _surStructure
   // pose alors la forme sur la face de structure la plus proche, sinon le POI garde son seul panneau.
   const PAROI = { plaque: true, epure: true, portail: true, ossuaire: true };
   // Obstacles d'un accès (décision produit) : cône d'éboulis d'un puits comblé, porte fermée ; cavage ouvert : son
@@ -119,9 +119,9 @@
   // la paroi (_placeVolume, `contre`), on passe à côté. Le cône ne ferme jamais une galerie non plus : poussé vers la
   // paroi du côté du POI, il laisse au moins `bassinLibre` en face (_coneDans) ; on bute dessus, on passe à côté.
   // Véhicule : son emprise au sol, comme un pilier (dans une galerie étroite, il la ferme : voulu, c'est un vrai
-  // véhicule). La chatière n'arrête rien (on y rampe : vue3d.js > _baisseChatiere). Outil de carrier : son emprise
+  // véhicule). La chatière n'arrête rien (on y rampe : vue3dDeplacement.js > _baisseChatiere). Outil de carrier : son emprise
   // au sol, comme le véhicule. Ossuaire : le pan, de la paroi à `ossuaireEp` devant elle, posé sur une paroi de tube
-  // seulement (sur une structure, vue3d.js > _surStructure, il n'a pas d'obstacle : `ossuaireEp` reste sous
+  // seulement (sur une structure, vue3dNiveaux.js > _surStructure, il n'a pas d'obstacle : `ossuaireEp` reste sous
   // vue3d.js > RAYON_CORPS, le corps gardé devant la structure ne l'atteint jamais). Fontis : le cône de pc / psf.
   const BLOQUE = { pc: "cone", psf: "cone", caf: "porte", cao: "porteOuverte", vehicule: "vehicule",
     ossuaire: "ossuaire", outil: "outil", fontis: "cone" };
@@ -620,7 +620,7 @@
   // Obstacles des accès (BLOQUE) du niveau dans un rendu ("mixte" par défaut, "galerie", "structures") → même index
   // que les zones. ⚠️ contrat : place et axe = placePassage (la règle unique du volume, du panneau et de l'emprise),
   // largeur d'une porte = demi-largeur de l'axe le plus proche de cette place (DIR_PASSAGE_M), comblement =
-  // comblementPorte ; vue3d.js > _dimAcces dessine les mêmes. Aucun modèle construit sur un niveau sans POI qui
+  // comblementPorte ; vue3dObjets.js > _dimAcces dessine les mêmes. Aucun modèle construit sur un niveau sans POI qui
   // bouche (rien de plus à l'ouverture).
   function _indexObstacles(niveau, rendu) {
     const n = Number.isInteger(niveau) ? niveau : null, r = rendu || "mixte", cle = n + "|" + r;
@@ -698,7 +698,7 @@
   // [côté −, côté +] (m) : de chaque côté, distance du cadre (à w de l'axe) au premier bord de structure du niveau
   // croisé dans le plan de la porte (S.rayon, parti de l'axe : une structure qui empiète sur la porte donne 0), au
   // plus COMBLE_MAX_M ; 0 sans structure à portée. Côtés − / + = sens de la normale (−sin ang, cos ang), celui du
-  // repère des volumes (vue3d.js > _repere). ⚠️ contrat (décision produit) : rendu galerie = [0, 0] (aucune
+  // repère des volumes (vue3dObjets.js > _repere). ⚠️ contrat (décision produit) : rendu galerie = [0, 0] (aucune
   // structure n'y est dessinée, les parois du tube bordent la porte).
   function comblementPorte(x, y, ang, w, niveau, rendu) {
     const sc = _echelle();
@@ -1061,7 +1061,7 @@
   }
 
   // ⚠️ contrat : place (px) et axe (rad) d'un volume de passage, LA règle de la vue 3D (volume, cadre doré, panneau,
-  // 🪜 : vue3d.js > _volumesDuNiveau, _passages, via placePassage) et de son emprise (_emprisesPassages). Un raccord
+  // 🪜 : vue3dNiveaux.js > _volumesDuNiveau, _passages, via placePassage) et de son emprise (_emprisesPassages). Un raccord
   // validé du niveau est pris au point exact (un escalier dans un tube : en niche à cette place, _nicheAuRaccord).
   // Sinon le POI (souvent posé à côté de l'axe pour la lecture en 2D) : en
   // mode galerie, ou dans un tube du mixte (hors chambre, comme son panneau), à moins de PROCHE_M d'un axe, le volume
@@ -1140,7 +1140,7 @@
   // Niche latérale d'un escalier → place | null. Volée perpendiculaire à l'axe de `axe` ({ x, y, w } : point de l'axe
   // et demi-largeur), pied contre la paroi (à w de l'axe), montée ou descente vers le côté du POI ; POI sur l'axe (à
   // 1 cm près) : à gauche du sens du tracé, carte nord en haut. ⚠️ contrat : ang = normale vers la niche, entree = −1
-  // (vue3d.js > _marches : le pied, −a, contre la paroi) ; son emprise (_emprisesPassages, pièce « niche ») ouvre la
+  // (vue3dObjets.js > _marches : le pied, −a, contre la paroi) ; son emprise (_emprisesPassages, pièce « niche ») ouvre la
   // paroi, le passage de la galerie reste libre. 🩸 POI loin de la paroi : la niche reste contre elle (profondeur de
   // la volée), jamais au POI ; une galerie voisine à moins de la profondeur d'une volée n'est pas évitée.
   function _niche(C, axe, x, y) {
@@ -1156,7 +1156,7 @@
   // Place sur la paroi (PAROI) → place | null : point de la paroi du tube de `axe` ({ x, y, w } :
   // point de l'axe et demi-largeur, px) du côté du POI, en face de lui le long de l'axe ; POI sur l'axe (à 1 cm
   // près) : à gauche du sens du tracé (la règle de _niche). ⚠️ contrat : ang = sens de l'axe, `paroi` = côté (±1)
-  // de la normale (−sin ang, cos ang) où est la paroi (vue3d.js > _repere : la paroi est en t = paroi · w, la face
+  // de la normale (−sin ang, cos ang) où est la paroi (vue3dObjets.js > _repere : la paroi est en t = paroi · w, la face
   // regarde vers −paroi) ; aucune emprise, aucun obstacle.
   function _surParoi(C, axe, x, y) {
     const sc = C.sc, pp = C.plusProche(axe.x, axe.y, DIR_PASSAGE_M * sc), r = pp ? C.aretes[pp.arete] : null;
@@ -1175,7 +1175,7 @@
   }
 
   // Côté d'entrée d'un volume posé sur l'axe pp (plusProche) : +1 = vers b (le sens de `ang`), −1 = vers a, 0 =
-  // égalité à 1 cm près ou boucle. ⚠️ contrat (vue3d.js > _marches) : la galerie continue le plus longtemps de ce
+  // égalité à 1 cm près ou boucle. ⚠️ contrat (vue3dObjets.js > _marches) : la galerie continue le plus longtemps de ce
   // côté (le tronçon jusqu'au nœud, puis toute la galerie atteinte de ce nœud sans repasser par l'arête) : on arrive
   // le plus souvent par là ; au bout d'un cul-de-sac, c'est le côté ouvert. Arête dans une boucle (l'autre nœud
   // atteint sans elle) : les deux côtés mènent partout, 0. 🩸 Le sens a → b d'une arête est celui du dessin du
@@ -1252,7 +1252,7 @@
   }
 
   // Emprises (px, rectangles) des volumes de passage du niveau, cadre doré compris.
-  // ⚠️ contrat : mêmes règles que vue3d.js > _volumesDuNiveau (quels POI ont un volume, quelle forme) ; place et axe
+  // ⚠️ contrat : mêmes règles que vue3dNiveaux.js > _volumesDuNiveau (quels POI ont un volume, quelle forme) ; place et axe
   // par _placeVolume, le même calcul que la 3D ; filtres de la carte ignorés (masquer ne retire que le dessin, comme
   // la règle du pas). jes / jpe / jps seulement s'ils relient un autre niveau ; puits de surface (peo, eso) et
   // aération (pa) toujours. Tracé jonction qui part de ce niveau ou y arrive (plan multi-niveau) : un rectangle par
@@ -1569,7 +1569,7 @@
   // (ou longe un de ses bords) ; un morceau est une paroi si le point juste à l'extérieur, en son milieu, n'est dans
   // aucune autre pièce. Un bord ouvert (bout de tube qui débouche dans une chambre) n'en donne aucune.
   // ⚠️ contrat : l'emprise est l'union des pièces, d'où aucune paroi qui en traverse une autre ; la 3D dessine ces
-  // parois (vue3d.js > _construireTuileGalerie) et le mode mixte bute contre elles (paroisBloquent) : une seule source.
+  // parois (vue3dObjets.js > _construireTuileGalerie) et le mode mixte bute contre elles (paroisBloquent) : une seule source.
   function _parois(m, i) {
     const P = m.pieces[i], pts = P.pts, eps = 0.004 * m.sc, out = [];
     const vois = m.piecesPres(P.x0 - eps, P.y0 - eps, P.x1 + eps, P.y1 + eps).filter(function (j) { return j !== i; });
@@ -1716,7 +1716,7 @@
 
   // Mode mixte : segments [x0, y0, x1, y1] (px) → true s'il coupe ou touche une paroi dessinée (bouts ouverts
   // exclus : on entre dans une chambre par là). Dans une chambre, rien ici n'arrête : les structures y bloquent par
-  // la règle du tracker, les zones par zonesBloquent (vue3d.js > _juger).
+  // la règle du tracker, les zones par zonesBloquent (vue3dDeplacement.js > _juger).
   function paroisBloquent(segs, niveau) {
     const m = modele(niveau, true);
     if (!m || !m.pieces.length) return segs.map(function () { return false; });
@@ -1739,7 +1739,7 @@
   // Segments [x0, y0, x1, y1] (px) → true s'il entre dans une zone ZONES_BOUCHENT du niveau ou dans l'obstacle d'un
   // accès (BLOQUE : cône d'un puits comblé, porte fermée) — contour coupé ou touché, arrivée dedans ; un
   // contour où il commence, ou qui contient `depart` ({ x, y } px, la place d'où part le pas), ne l'arrête pas
-  // (jamais coincé). Lu par la 3D dans les trois rendus (vue3d.js > _juger), en plus de la règle du rendu.
+  // (jamais coincé). Lu par la 3D dans les trois rendus (vue3dDeplacement.js > _juger), en plus de la règle du rendu.
   function zonesBloquent(segs, niveau, depart, rendu) {
     const Z = _indexZones(niveau), O = _indexObstacles(niveau, rendu);
     const dx = depart ? depart.x : undefined, dy = depart ? depart.y : undefined;
@@ -1748,7 +1748,7 @@
     });
   }
 
-  // Point dans une zone ZONES_BOUCHENT ou un obstacle d'accès du niveau (vue3d.js > _coince : départ dedans = ramené
+  // Point dans une zone ZONES_BOUCHENT ou un obstacle d'accès du niveau (vue3dDeplacement.js > _coince : départ dedans = ramené
   // au bord).
   function dansZone(x, y, niveau, rendu) {
     return _indexZones(niveau).dedans(x, y) || _indexObstacles(niveau, rendu).dedans(x, y);

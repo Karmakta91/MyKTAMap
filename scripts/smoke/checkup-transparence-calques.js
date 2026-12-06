@@ -274,6 +274,26 @@ async function scenario(nav) {
     verifier(proches(t3.pCal, attCal, 3), "export, calque calé à 70 % : " + t3.pCal.slice(0, 3) + " (attendu " + attCal +
       ", opaque " + t1.pCal.slice(0, 3) + ")");
 
+    // T3 bis : un calage posé dans les prefs (calque déplacé de 30 % de la largeur à droite) gagne sur celui du plan,
+    // dans l'export comme sur la carte (ImageLayerCalibration.getCalibration : prefs d'abord).
+    const t3b = await page.evaluate(async function () {
+      const I = window.__tcInfo, W = I.W, k = 0.5 * W / 256, x0 = Math.round(W * 0.25), y0 = Math.round(I.H * 0.25);
+      const dx = Math.round(W * 0.3), ancienne = I.region;
+      window.ImageLayerCalibration.setSessionCalibration("tc-cal", { sourceA: { sx: 0, sy: 0 },
+        targetA: { x: x0 + dx, y: y0 }, sourceB: { sx: 100, sy: 0 }, targetB: { x: x0 + dx + 100 * k, y: y0 } });
+      const laisse = await window.__tc.pixelExport(["tc-cal"]);   // ancien emplacement : plus de calque
+      I.region = { x: Math.round(W * 0.65) - 20, y: ancienne.y, w: 40, h: 40 };
+      const arrive = await window.__tc.pixelExport(["tc-cal"]);   // nouvel emplacement : le calque
+      I.region = ancienne;
+      window.ImageLayerCalibration.resetSessionCalibration("tc-cal");
+      const rendu = await window.__tc.pixelExport(["tc-cal"]);
+      return { laisse: laisse, arrive: arrive, rendu: rendu };
+    });
+    verifier(proches(t3b.laisse, t1.base, 3) && proches(t3b.arrive, attCal, 3),
+      "export, calage des prefs : le calque est à son nouvel emplacement, plus à l'ancien (" + t3b.laisse.slice(0, 3) +
+      " puis " + t3b.arrive.slice(0, 3) + ", attendu fond " + t1.base.slice(0, 3) + " puis " + attCal + ")");
+    verifier(proches(t3b.rendu, attCal, 3), "export, calage des prefs retiré : retour au calage du plan", t3b.rendu);
+
     // ── T4 : détection, image pleine ──────────────────────────────────
     console.log("— T4 : détection —");
     const t4 = await page.evaluate(async function () {

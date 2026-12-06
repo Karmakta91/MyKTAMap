@@ -829,6 +829,10 @@ function _renderCfgGeorefLanceur() {
     '<div class="kta-aide-section-titre">' + window.ktaIcone("globe") + " " + t("config.georef.titre") + '</div>' +
     '<div class="kta-cfg-georef-etat" id="cfg_georef_etat"></div>' +
     '<button type="button" class="kta-btn" id="cfg_georef_open" style="width:100%; margin-top:8px;">' + window.ktaIcone("globe") + " " + t("config.georef.openBtn") + '</button>' +
+    // Repères relevés (reperesReleves.js) : leur fenêtre (nombre, liste, export, import, vider).
+    (window.KtaReperes ? '<button type="button" class="kta-btn kta-btn-ghost" id="cfg_reperes_open" ' +
+      'style="width:100%; margin-top:6px;">' + window.ktaIcone("map-pinned") + " " + window.ktaEsc(t("reperes.titre")) +
+      ' <span id="cfg_reperes_nb"></span></button>' : '') +
   '</div>';
 }
 function _cfgRafraichirEtatGeoref() {
@@ -870,6 +874,10 @@ function _ouvrirSousModaleGeoref() {
 function _bindCfgGeorefLanceur() {
   const b = document.getElementById("cfg_georef_open");
   if (b) b.addEventListener("click", _ouvrirSousModaleGeoref);
+  const r = document.getElementById("cfg_reperes_open");
+  if (r) r.addEventListener("click", function () { window.KtaReperes.ouvrirFenetre(); });
+  const nb = document.getElementById("cfg_reperes_nb");
+  if (nb && window.KtaReperes) nb.textContent = "(" + window.KtaReperes.liste().length + ")";
   _cfgRafraichirEtatGeoref();
 }
 

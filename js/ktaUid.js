@@ -26,7 +26,8 @@
 (function () {
   "use strict";
 
-  const FAMILLES = { pt: 1, rd: 1, zn: 1, st: 1 };
+  // « rp » : repère relevé (reperesReleves.js), hors des familles de carte.
+  const FAMILLES = { pt: 1, rd: 1, zn: 1, st: 1, rp: 1 };
   const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 
   function _alea6() {

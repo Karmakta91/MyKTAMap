@@ -548,7 +548,7 @@ function _calculerIntersectionsRoads(roads) {
 //   • Multi-niveau : seulement les roads du niveau actif, sauf les jonctions (faites pour relier) — sinon
 //     accrochage sur une galerie d'un autre étage superposée en x/y.
 // `tolPlan` (px plan, facultatif) : rayon donné par l'appelant quand le geste ne vient pas de la carte (vue 3D :
-// js/vue3d.js > _poserSommet, le même rayon écran converti à la profondeur du point touché).
+// js/vue3dInterface.js > _poserSommet, le même rayon écran converti à la profondeur du point touché).
 // `opts` (facultatif, ajustement d'un sommet : ktaFormesAjustables.roads) : `exclus` = sommets jamais candidats (le
 // sommet déplacé et ses voisins), `niveau` = niveau du tracé ajusté au lieu du niveau actif.
 function _snapSurSommetProche(x, y, tolPlan, opts) {

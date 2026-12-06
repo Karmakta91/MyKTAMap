@@ -979,12 +979,4 @@ html.kta-theme-light .kta-mem-loading {
   color: var(--kta-texte-3) !important;
 }
 
-/* Toast "cache incomplet" du SW Inspector : background rouge translucide
-   illisible sur fond blanc → renforcer le contraste en mode clair */
-html.kta-theme-light #kta-sw-incomplet-toast {
-  background: rgba(204, 51, 51, 0.95) !important;
-  color: #ffffff !important;
-  border-color: rgba(150, 30, 30, 1) !important;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.20) !important;
-}
 

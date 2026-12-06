@@ -34,19 +34,6 @@
 
 ## Maintenant
 
-- **Vue 3D : toucher la consigne du guidage n'ouvre pas la feuille de route** — signalé par KARMA le 04/12/2026 (v2.36.0) :
-  en 2D, toucher le bandeau du guidage ouvre la feuille de route (`itiGuidage.js > ouvrirFeuilleDeRoute`) ; dans
-  la 3D, la consigne affichée en haut ne réagit pas. Même geste attendu, la fenêtre devant la vue.
-  `qui: Claude · action: reproduire puis petit lot Fable · fini: toucher la consigne en 3D ouvre la feuille de route
-  devant la vue, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S · id: vue3d-guidage-feuille-route`
-
-- **Vue 3D : le ruban bleu d'un tracé ne suit pas une pente douce** — capture KARMA du 04/12/2026 : sur la pente
-  d'un sol relevé, le ruban part tout droit en l'air alors que les chevrons suivent le sol. `_rubanSol` devrait lire
-  `_solMasse` comme eux : soupçon, condition `actif` / `_masseSurSegment`, ou sol relevé créé sans `comble`.
-  `qui: Claude · action: reproduire sur le relevé fictif (sol relevé avec pente, créé par l outil Sol et relief) puis lot Fable
-  · fini: ruban collé au sol sur toute pente, checkup vue 3D rouge puis vert · depuis: 04/12/2026 · taille: S
-  · id: vue3d-ruban-pente-douce`
-
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
@@ -58,20 +45,7 @@
   `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
   · taille: S · id: test-appareil-photos-export`
 
-
-- **Safari ancien : aperçu PDF de repli vide** — sur un Safari trop ancien pour la visionneuse (avant 26.2), le repli
-  est une iframe sur un blob:, que WebKit refuse sous `frame-ancestors 'none'`. Décision KARMA 29/11/2026 : retirer
-  le repli, le bouton « Ouvrir / Enregistrer » suffit (pas de reproduction sous WebKit).
-  `qui: Claude · action: retirer le repli iframe, garder le bouton · fini: plus d'iframe blob dans le repli, checkup
-  · depuis: 24/11/2026 · taille: XS · id: safari-ancien-apercu-pdf`
-
 ## Ensuite
-
-- **Vue 3D : dalle sous le sol des niveaux entremêlés (lot E du multi-niveau)** — deux niveaux plus proches que la
-  hauteur d'une galerie : le sol du niveau du dessus, au-dessus du vide de l'autre, est une surface sans épaisseur
-  qui flotte vue d'en bas. Lui donner une dalle (épaisseur à trancher : fixe, ou l'épaisseur de plancher du niveau).
-  `qui: Claude · action: QCM (épaisseur, où la dessiner, effet sur le pas) puis lot · fini: plus de sol sans épaisseur
-  entre niveaux entremêlés, checkup vue 3D vert · depuis: 04/12/2026 · taille: M · id: vue3d-dalle-entremeles`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
@@ -80,33 +54,37 @@
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
 
-- **Détection auto : contour au bord intérieur du trait** — sur un plan au trait, la masse détectée s'arrête au bord
-  intérieur (environ 1 px trop petite tout autour) alors que le trait fait partie du pilier (décision du 21/11/2026,
-  appliquée au remplir au clic). Aligner la détection auto sur le milieu du trait.
-  `qui: Claude · action: topo · fini: contour au milieu du trait, check-detection rouge puis vert · depuis: 21/11/2026 · taille: S
-  · id: detection-contour-milieu-trait`
+- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
+  l'annulation ou un pilier mal détecté d'un seul tenant.
+  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
+  · depuis: 27/11/2026 · taille: S · id: structures-couper`
 
-- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
-  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
-  · après: tracker-precision-pas`
-
-## Plus tard
-
-- **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
-  modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
-  `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
 - **Vue 3D : filtre changé sans tout reconstruire** — un filtre coché refait toute la scène (236 à 734 ms en iPhone
   émulé) ; ne refaire que les tuiles, pas le modèle ni la grille (piège : objets empruntés entre niveaux).
   `qui: Claude · action: lot (modèle fort) · fini: clic de filtre sous 150 ms en émulé, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-filtres-sans-reindexer`
+
+- **Thème clair : nettoyer les surcharges historiques** — 997 → 952 sélecteurs le 05/12 (relevé étendu à la Vue
+  OSM, à la carte de repli d'entrée, aux sous-fenêtres). Restent ≈ 545 jamais atteints (Secours, itinéraire, fiches
+  en édition, PIN, panneaux de groupe, Éditeur de données) et ≈ 370 gardés sur mesure (`ui.md` §53.3).
+  `qui: Claude · action: ajouter ces écrans à scripts/smoke/releve-theme-ecrans.js puis retirer ce que le relevé
+  prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
+  · id: theme-clair-surcharges`
+
 - **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
   par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
   `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
-- **Vue 3D : version des données au lieu de l'empreinte** — le hachage de tous les objets à chaque rafale de
-  kta:donneesPlanChange (60 ms au téléphone) ; compteur posé par ktaSignalerDonneesPlan, empreinte en repli.
-  `qui: Claude · action: lot · fini: rafale sans changement sans hachage, checkup vert · depuis: 02/12/2026 · taille: S · id: vue3d-version-donnees`
-- **Vue 3D : découper vue3d.js** — 930 Ko lus en entier à la première ouverture ; textures peintes, dessin et
-  mini-carte chargés à la demande. Dette, à faire quand on touche ces parties.
-  `qui: Claude · action: topo puis lot · fini: ouverture sans les parties non utilisées, checkups verts · depuis: 02/12/2026 · taille: L · id: vue3d-decoupage-fichier`
+
+- **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
+  suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
+  15 lecture, 18 titre de fenêtre, 24 titre d'écran), plancher de 11 px pour tout texte cliquable.
+  `qui: Claude · action: proposer en QCM les jetons de taille et l'ordre des écrans, puis les poser écran par écran
+  · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
+  · id: echelle-typographique`
+
+- **Vue 3D : chargement à la demande (phase 2 du découpage)** — phase 1 faite : vue3d.js en huit fichiers chargés
+  ensemble (`vue3d.md` § Fichiers de la vue 3D). Mesure : scripts prêts en ~50 ms sur ~880 ms jusqu'à la
+  première image (téléphone émulé, ×4) ; la phase 2 ne gagnerait qu'une part de ces 50 ms. À décider sur ce chiffre.
+  `qui: KARMA · action: décider la phase 2 sur la mesure (reco : ne pas la faire) · fini: décision écrite, entrée close ou lot ouvert · depuis: 02/12/2026 · taille: M · id: vue3d-decoupage-fichier`
 
 - **POI de passage raccordés sans tracé, hors d'un débouché** — dans un débouché, un escalier ou un puits posé dans
   le contour est raccordé d'office aux deux niveaux ; ailleurs, il faut encore des tracés et des raccords validés.
@@ -114,70 +92,96 @@
   `qui: Claude · action: topo quand un plan réel le demande · fini: POI de passage raccordé sans tracé, checkup vert
   · depuis: 04/12/2026 · taille: M · id: poi-passage-sans-trace`
 
+- **Téléchargement de fichier commun, repli partage iPhone** — la fonction commune existe (`utils.js >
+  ktaEnregistrerFichier` : Blob, download, partage iOS) mais 2 modules seulement y passent ; 24 recopient encore le
+  lien Blob + `download` (secoursMode, sessionExporter, refonteInterface…). ✅ vérifié 05/12/2026 (grep).
+  `qui: Claude · action: faire passer les exports restants par ktaEnregistrerFichier
+  · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
+  · id: telechargement-commun-ios`
+
+- **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
+  session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
+  du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
+  `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
+  · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
+
+## Plus tard
+
+- **Vue 3D : l'eau à sa profondeur** — après le lot iti-eviter-bas-auto (profondeur d'eau en donnée), dessiner la
+  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous. Pas prioritaire (KARMA 06/12/2026).
+  `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
+  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde · après: iti-eviter-bas-auto`
+- **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
+  modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
+  `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
+
 - **Plein écran iPhone : étude en pause** — étude et page de test prêtes, non intégrées (branches etude-plein-ecran
   du community et de MyKTAMap-doc, doc d'abord). Verdict : défauts WebKit en haut et en bas, gain cosmétique en
   portrait ; 15 min de test sur l'iPhone avant tout lot. Mis de côté par KARMA le 04/12/2026.
   `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
   appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
 
-- **Volume exploité : compter la profondeur d'un sol abaissé qui débouche** — ⚠️ doc seule (ETUDE_REMBLAIS.md,
-  limites) : le volume compte encore part × hauteur ; un débouché descend jusqu'au sol du niveau du dessous.
-  `qui: Claude · action: lire volumeExploite.js puis compter la profondeur du débouché · fini: volume d'un débouché = dénivelé des deux sols, prouvé au checkup · depuis: 03/12/2026 · taille: S · id: volume-debouche-profondeur`
-
-- **Export : calage local des calques ignoré** — `exporter.js` cale les calques avec `layerCfg.calibration` (plan-config)
-  au lieu de `ImageLayerCalibration.getCalibration` (prefs d'abord). Théorique aujourd'hui : aucun geste n'écrit de
-  calage dans les prefs (au plus un profil importé). Vu le 21/11/2026.
-  `qui: Claude · action: corriger quand un geste de recalage local existera · fini: export identique à la carte avec un calage des prefs · depuis: 21/11/2026 · taille: XS
-  · id: export-calage-local`
-
-- **AI_CONTEXT : remplacer les ~540 emoji de bouton par le nom du bouton dans tout le fichier** — le lexique en tête
-  (généré par `check-lexique-icones.js`) suffit en attendant ; une fois les noms écrits, le lexique ne garde que
-  les emoji restés.
-  `qui: Claude · action: réécrire les citations de bouton d'AI_CONTEXT.md par leur nom, lexique régénéré
-  · fini: classerDoc ne relève plus d'emoji de bouton hors lexique · depuis: 09/11/2026 · taille: M
-  · id: ai-context-noms-boutons`
-- **Téléchargement de fichier commun, repli partage iPhone** — une vingtaine de modules recopient le même lien Blob
-  + `download` (secoursMode, sessionExporter, refonteInterface…), aucun ne passe par `navigator.share` sur iOS, où le
-  lien d'un Blob est capricieux dans la PWA installée. ✅ vérifié 09/11/2026 (grep) ; modèle : `js/debug.js`.
-  `qui: Claude · action: une fonction commune (Blob, download, partage iOS) et y passer les exports
-  · fini: plus de copie du motif, exports testés Chromium et WebKit · depuis: 09/11/2026 · taille: M
-  · id: telechargement-commun-ios`
 - **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
   compte comme absent pour les outils de réputation.
   `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
   · depuis: 23/10/2026 · taille: XS · id: security-txt`
-- **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
-  suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
-  15 lecture, 18 titre de fenêtre, 24 titre d'écran), plancher de 11 px pour tout texte cliquable.
-  `qui: Claude · action: proposer en QCM les jetons de taille et l'ordre des écrans, puis les poser écran par écran
-  · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
-  · id: echelle-typographique`
-- **Thème clair : nettoyer les surcharges historiques** — ✅ vérifié 10/11 : 1 792 → 1 001 sélecteurs
-  `.kta-theme-light` (`scripts/smoke/releve-theme.js`, `docs/architecture/ui.md` §53.3). Restent surtout
-  des règles qu'aucun écran relevé n'atteint (Vue OSM, instance à mot de passe, sous-fenêtres profondes).
-  `qui: Claude · action: étendre le relevé aux écrans non couverts puis retirer ce qu'il prouve mort
-  · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
-  · id: theme-clair-surcharges`
-- **Objet supprimé qui reste affiché** — vu en pro (26/10) : objet de session venant d'un calque copié dans la
-  session, supprimé depuis sa fiche, organisation chiffrée, souvent le PREMIER supprimé ; disparaît au rechargement
-  du plan (donnée supprimée, affichage pas rafraîchi). 🔬 non reproduit.
-  `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
-  · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
-- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
-  l'annulation ou un pilier mal détecté d'un seul tenant.
-  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
-  · depuis: 27/11/2026 · taille: S · id: structures-couper`
-- **Panneau Fond de carte : quelques px sous la barre d'état après une rotation** — il se replace au resize seulement,
-  sans suivre la transition de hauteur de la barre d'état (les panneaux de groupe la suivent, `_suivreBarresFlyout`).
-  🔬 relevé par le lot flyout-defilement le 27/11/2026, non mesuré sur appareil.
-  `qui: Claude · action: brancher fondOsmPlan.js > _placerPanneau sur le même suivi des barres
-  · fini: checkup-flyout-defilement étendu à une rotation panneau Fond de carte ouvert, vert · depuis: 28/11/2026
-  · taille: XS · id: fond-carte-rotation-barre`
-- **Bouton 🎤 : libellés en clés brutes au démarrage** — commande vocale activée, le bouton est créé avant le
-  chargement des dictionnaires : `aria-label` et `title` restent `voice.mic.aria` / `voice.mic.title` (console :
-  clés manquantes), jamais réétiquetés (`voiceCommand.js > _injectMicButton`), relevé le 03/12/2026.
-  `qui: Claude · action: réétiqueter le bouton quand les dictionnaires sont prêts · fini: checkup voix activée au
-  démarrage, libellés traduits, aucune clé manquante en console · depuis: 03/12/2026 · taille: XS
-  · id: voix-micro-cles-brutes`
+
+- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
+  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
+  · après: tracker-precision-pas`
 
 ## Entrant
+
+- **« Forcer la mise à jour » sans bump : un seul appui** — le bouton (interfaceMaintenance.js > mettreAJourCodeSeul) revérifie
+  l'ancienne adresse du SW ; un déploiement sans bump ne change que deploiement.json (swRegister.js > _suivre, sw.js?d=commit) :
+  il faut 2-3 appuis. Lire le repère, réinscrire sous le nouveau commit, attendre l'activation, puis purger. KARMA 06/12/2026.
+  `qui: Claude · action: lot juste après le merge v2.37.0 · fini: déploiement sans bump pris en un appui, checkup qui le simule
+  · depuis: 06/12/2026 · taille: S · id: forcer-maj-sans-bump`
+- **Fenêtres : un constructeur unique et les maquettes de Claude Design** — 65 fichiers écrivent leur en-tête de fenêtre à
+  la main (une croix mal placée venait d'une classe recopiée inexistante). Planche des composants dans Claude Design,
+  renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
+  `qui: Claude · action: QCM (API, fenêtres migrées d'emblée, planche) puis lot après le merge v2.37.0 · fini: ktaFenetre
+  utilisé par toute nouvelle fenêtre, cliquet au pre-commit, planche validée par KARMA · depuis: 06/12/2026 · taille: M · id: kta-fenetre`
+- **Fiches : position GPS du point précis, et ligne GPS dans la fenêtre Vue OSM** — la fiche du plan et celle de
+  l'accueil donnent la position de l'icône, pas celle du point précis (KtaPoiPrecis.cible) ; la fiche d'un point de la
+  fenêtre Vue OSM (osmView.js) n'a pas de ligne GPS. Décision KARMA 06/12/2026 (reco).
+  `qui: Claude · action: lot après le merge v2.37.0 · fini: les trois fiches donnent la position du point précis s'il existe,
+  avec copie, checkup vert · depuis: 06/12/2026 · taille: S · id: fiches-gps-point-precis`
+- **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
+  coût, l'eau n'a aucune profondeur. Donnée (profondeur par crans), 2D (fiche, rendu, annonce) et itinéraire (coût, cases
+  « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ») ; la 3D de l'eau profonde est HORS lot (KARMA 06/12/2026).
+  `qui: Claude · action: QCM (cases, seuils, crans d'eau, tag chatière, rendu 2D) puis lot après le merge v2.37.0
+  · fini: profondeur stockée et exportée, itinéraire contourne ou compte ces passages selon les cases, checks verts
+  · depuis: 06/12/2026 · taille: S · id: iti-eviter-bas-auto`
+- **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
+  qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
+  un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
+  `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot après le merge v2.37.0 · fini: positions GPS
+  inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
+- **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
+  GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
+  point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
+  `qui: Claude · action: topo (contenu, ce qui est lisible sans ouvrir le plan) puis lot après le merge v2.37.0
+  · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
+  · taille: S · id: home-fiche-poi`
+- **Carte 2D : structures d'un niveau qui recoupe le niveau affiché** — au niveau du dessus d'un niveau haut (plancher
+  entre les deux), les piliers du dessous qui montent jusqu'en haut arrêtent le pas en 3D (vue3dNiveaux.js >
+  _niveauxQuiBloquent) mais n'apparaissent pas sur la carte de ce niveau. Les montrer en grisé, non éditables. KARMA 06/12/2026.
+  `qui: Claude · action: topo (grisé, filtres, exports) puis lot après le merge v2.37.0 · fini: au niveau du dessus, les
+  structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
+  · taille: S · id: carte-structures-recoupe`
+- **Checkup 3D sous WebKit : 6 échecs connus** — photosPoi (Blob refusé par IndexedDB de WebKit sous Windows) et 5
+  « réglages » (densité sous charge : le ralentissement est simulé par CDP, propre à Chromium). Présents sur la base,
+  rejoués à l identique par les lots du 05/12/2026 ; à rendre conditionnels ou à sauter sous WebKit.
+  `qui: Claude · action: marquer ces 6 tests comme hors WebKit, avec la raison · fini: checkup-vue-3d WebKit 0 KO
+  · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
+- **ui.md : 2 renvois vers vue3d.md à reprendre** — « vue3d.md § Lampe › Limiter la portée » ne correspond à aucun
+  titre exact de vue3d.md depuis le déménagement de la doc 3D.
+  `qui: Claude · action: pointer le titre réel · fini: renvois sur un titre existant · depuis: 05/12/2026 · taille: XS
+  · id: ui-renvois-vue3d`
+- **Itinéraire : compter la dalle des niveaux entremêlés** — la 3D fait marcher courbé ou à plat ventre sous la dalle
+  d'un niveau entremêlé (rendu mixte, hors des tubes du dessous) ; l'itinéraire et son annonce « courbé / à plat
+  ventre » ne la voient pas. La brancher rend le coût dépendant du rendu 3D choisi (vue3d.md § Dalle).
+  `qui: KARMA · action: dire si l itinéraire doit dépendre du rendu mixte, puis lot pathfinder.js (modèle mixte, phrase
+  iti.masse dédiée fr/en/es) · fini: coût et annonce sous la dalle, check et checkup verts · depuis: 04/12/2026
+  · taille: M · id: iti-dalle-entremeles`

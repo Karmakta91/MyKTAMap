@@ -33,7 +33,7 @@
   .kta-vue3d { --kta-v3d-police: 14px; }
 }
 .kta-v3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-/* Calque d'une greffe (js/vue3d.js > greffer) : sous la rangée du haut et le bandeau, au-dessus de la scène, sous les
+/* Calque d'une greffe (js/vue3dApi.js > greffer) : sous la rangée du haut et le bandeau, au-dessus de la scène, sous les
    commandes (posé juste après le canvas). Il laisse passer le doigt : le greffon rend touchables ses éléments. */
 .kta-v3d-greffe {
   position: absolute; top: var(--kta-v3d-sous-haut, 80px); left: 0; right: 0; bottom: 0;
@@ -57,12 +57,12 @@
 .kta-v3d-haut > .kta-v3d-recherche { order: 7; }
 /* Tracker en marche : liseré doré, comme ⚙️ ouvert (classe lue sur le bouton de la carte). */
 .kta-v3d-btn.kta-v3d-tracker-haut.kta-group-mode-actif { border-color: var(--kta-accent); }
-/* Rangée qui ne tient pas sur une ligne (vue3d.js > _majRangeeSerree) : écart de 2 px ; les zones de toucher de deux
+/* Rangée qui ne tient pas sur une ligne (vue3dOutils.js > _majRangeeSerree) : écart de 2 px ; les zones de toucher de deux
    voisins se recouvrent alors de 4 px (décision produit : une ligne plutôt que deux). */
 .kta-v3d-haut.kta-v3d-haut-serre { gap: 2px; }
 .kta-v3d-haut > .kta-v3d-favoris { order: 8; }
 .kta-v3d-haut > .kta-v3d-historique { order: 9; }
-/* Menu vertical de ⭐ et ↶ (vue3d.js > _ouvrirMenuHaut), posé sous son bouton : la boîte de la tuile ⚙️, une ligne
+/* Menu vertical de ⭐ et ↶ (vue3dInterface.js > _ouvrirMenuHaut), posé sous son bouton : la boîte de la tuile ⚙️, une ligne
    écrite par choix (zone de toucher de 44 px), défile si la liste des favoris est longue. */
 .kta-v3d-menu-haut {
   position: absolute; z-index: 900; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box;
@@ -200,7 +200,7 @@ html.kta-theme-light .kta-v3d-mode-indic {
 .kta-v3d-btn-icone { width: 18px; height: 18px; flex: 0 0 auto; vertical-align: middle; }
 span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-content: center; }
 .kta-v3d-btn-icone > .kta-ico { width: 18px; height: 18px; }
-/* Portée, intensité et faisceau de la lampe : nom, curseur, valeur (vue3d.js > _majCurseur) sur une ligne ; noms
+/* Portée, intensité et faisceau de la lampe : nom, curseur, valeur (vue3dDeplacement.js > _majCurseur) sur une ligne ; noms
    d'une même largeur, les trois curseurs alignés. */
 .kta-v3d-curseur { display: flex; align-items: center; gap: 8px; min-height: var(--kta-v3d-cible); padding: 0 10px; }
 .kta-v3d-curseur-nom { min-width: 7.5em; font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -225,7 +225,7 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
   display: grid; grid-template-columns: repeat(3, var(--kta-v3d-taille)); gap: var(--kta-v3d-ecart);
 }
 .kta-v3d-fermer { font-size: var(--kta-v3d-police); }
-/* Joystick (téléphone, vue3d.js > _brancherStick) : zone du pouce gauche, de sous la rangée du haut (et du bandeau,
+/* Joystick (téléphone, vue3dOutils.js > _brancherStick) : zone du pouce gauche, de sous la rangée du haut (et du bandeau,
    --kta-v3d-sous-haut) jusqu'au-dessus de la boussole ; posée juste après la scène, donc sous 🪜, la fiche et les
    boutons. L'anneau (96 px) attend en bas de la zone, vient sous le doigt (left / top = son centre) ; le bouton
    (44 px) suit le doigt par `transform`. Aucune image : jetons seulement. */
@@ -246,36 +246,17 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
   border-radius: 50%; background: var(--kta-surface); border: 2px solid var(--kta-accent); box-sizing: border-box;
 }
 .kta-v3d-stick-actif .kta-v3d-stick-bouton { background: var(--kta-accent); }
-/* Bandeau de guidage sous la rangée du haut (vue3d.js > _majBandeau ; `top` posé par _majSousHaut) : compact, une
-   icône, la consigne, « puis… » en dessous ; boîte des boutons de la vue. Les toasts passent dessous.
-   Largeur bornée et centrée comme le bandeau 2D (.kta-guid-bandeau) : en paysage ou au PC, une consigne de deux
-   lignes n'a rien à faire sur toute la largeur de l'écran. En paysage bas avec la mini-carte montrée, il lui laisse
-   sa droite (plus bas, .kta-v3d-mc-cote). */
-.kta-v3d-bandeau {
-  position: absolute; top: 80px; left: 10px; right: 10px; max-width: 520px; margin: 0 auto;
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: var(--kta-v3d-rayon); border: 1px solid var(--kta-bordure);
-  background: var(--kta-surface); color: var(--kta-texte); box-shadow: var(--kta-v3d-ombre);
+/* Bandeau du guidage posé dans la vue (itiGuidage.js > heberger, vue3dOutils.js > _hebergerBandeau ; `top` posé par
+   _majSousHaut) : le bandeau de la carte (#kta-guid-bandeau, style.css), son habillage et sa croix compris ; seule sa
+   place change, sous la rangée du haut, dans la vue et non plus fixé à l'écran. Largeur bornée et centrée comme sur
+   la carte. Les toasts passent dessous. En paysage bas avec la mini-carte montrée, il lui laisse sa droite (plus bas,
+   .kta-v3d-mc-cote). Boutons d'écart à la cible de toucher de la vue. */
+.kta-vue3d .kta-guid-bandeau.kta-v3d-bandeau {
+  position: absolute; top: 80px; left: 10px; right: 10px; z-index: auto; box-shadow: var(--kta-v3d-ombre);
 }
-.kta-v3d-bandeau[hidden] { display: none; }
-.kta-v3d-bandeau.kta-v3d-guid-alerte, .kta-v3d-bandeau.kta-v3d-guid-urgence { border: 2px solid var(--kta-erreur); }
-.kta-v3d-guid-icone {
-  flex: 0 0 auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
-  font-size: 24px; line-height: 1;
-}
-.kta-v3d-guid-icone svg { width: 36px; height: 36px; }
-.kta-v3d-guid-textes { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.kta-v3d-guid-principal { font-size: 16px; font-weight: 600; line-height: 1.3; }
-.kta-v3d-guid-sous { font-size: 13px; line-height: 1.3; color: var(--kta-texte-2); }
-/* Encart « reste » et boutons d'écart en suivi (vue3d.js > _majBandeau) : chacun sur une ligne à part sous la
-   consigne ; l'encart a le rendu du bandeau 2D (itiGuidage.js > rendreEncart, classes .kta-guid-resume-*). */
-.kta-v3d-bandeau { flex-wrap: wrap; row-gap: 6px; }
-.kta-v3d-guid-textes { flex-basis: calc(100% - 46px); }
-.kta-v3d-bandeau .kta-guid-resume { flex: 0 0 calc(100% + 24px); margin: 0 -12px -8px; }
-.kta-v3d-guid-actions { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
-.kta-v3d-guid-btn { flex: 1 1 auto; min-height: 44px; font-size: 13px; }
+.kta-v3d-bandeau .kta-guid-btn { min-height: var(--kta-v3d-cible); }
 
-/* Fiche d'un POI (vue3d.js > _ouvrirFiche) : celle de la carte, dans un cadre sous le bandeau, défilable. */
+/* Fiche d'un POI (vue3dInterface.js > _ouvrirFiche) : celle de la carte, dans un cadre sous le bandeau, défilable. */
 .kta-v3d-fiche {
   position: absolute; top: var(--kta-v3d-sous-haut, 80px); right: 10px; width: min(360px, calc(100% - 20px));
   max-height: calc(100% - var(--kta-v3d-sous-haut, 80px) - 96px); overflow-y: auto; box-sizing: border-box;
@@ -340,7 +321,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 .kta-v3d-btn:disabled { color: var(--kta-texte-3); cursor: default; }
 .kta-v3d-reglages .kta-v3d-btn[aria-pressed]:disabled::before { border-color: var(--kta-texte-3); background: transparent; }
 
-/* Rose des vents (icon/compass.svg, tournée par vue3d.js > _majBoussole) en bas à gauche, hors du pavé, sur la
+/* Rose des vents (icon/compass.svg, tournée par vue3dDeplacement.js > _majBoussole) en bas à gauche, hors du pavé, sur la
    même carte que la petite boussole du mode plan (style.css > .kta-compass-widget) : surface à 88 %, liseré doré. */
 .kta-v3d-boussole[hidden] { display: none; }
 .kta-v3d-boussole {
@@ -355,15 +336,15 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 }
 .kta-v3d-rose { width: 56px; height: 56px; }
 
-/* Mini-carte (vue3d.js > _majMiniCarte) : médaillon rond en haut à droite, SOUS la rangée du haut et le bandeau de
-   guidage visible (--kta-v3d-sous-haut, vue3d.js > _majSousHaut, suivi par un ResizeObserver) : elle suit le
+/* Mini-carte (vue3dOutils.js > _majMiniCarte) : médaillon rond en haut à droite, SOUS la rangée du haut et le bandeau de
+   guidage visible (--kta-v3d-sous-haut, vue3dOutils.js > _majSousHaut, suivi par un ResizeObserver) : elle suit le
    bandeau qui apparaît, grandit, rétrécit ou disparaît (rotation comprise), et ne le recouvre jamais. Taille : 30 %
    du petit côté (96 à 150 px), réduite à la hauteur qui reste au-dessus des commandes du bas (petit téléphone,
    bandeau haut), 64 px au moins. En paysage bas, montrée et pas agrandie : à droite du bandeau (bloc suivant).
    Agrandie (un toucher) : au centre de la place entre le bandeau et les commandes du bas (96 px), sans recouvrir ni
    l'un ni les autres. Le fond du canvas est celui de la scène (toujours sombre, comme les panneaux de POI).
    ⚠️ contrat : `touch-action: none` (un glisser ne fait ni défiler ni zoomer la page) ; ses gestes n'atteignent
-   jamais la scène (vue3d.js > _brancherMiniCarte). */
+   jamais la scène (vue3dOutils.js > _brancherMiniCarte). */
 .kta-v3d-minicarte {
   --kta-v3d-mc-reste: calc(100vh - var(--kta-v3d-sous-haut, 80px) - 220px);
   --kta-v3d-mc: max(64px, min(clamp(96px, 30vmin, 150px), var(--kta-v3d-mc-reste)));
@@ -389,7 +370,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
   .kta-v3d-minicarte.kta-v3d-minicarte-grande { --kta-v3d-mc-haut: calc(100dvh - var(--kta-v3d-sous-haut, 80px) - 96px); }
 }
 /* ⚠️ contrat (décision produit) : en paysage bas, mini-carte montrée et pas agrandie (classe kta-v3d-mc-cote sur la
-   vue, vue3d.js > _majMiniCarteCote), elle se pose sous la rangée du haut SEULE (--kta-v3d-sous-rangee), à hauteur
+   vue, vue3dOutils.js > _majMiniCarteCote), elle se pose sous la rangée du haut SEULE (--kta-v3d-sous-rangee), à hauteur
    du bandeau, et le bandeau lui laisse la droite : `right` = sa largeur + 20 px, centré dans la place qui reste,
    520 px au plus. Sa taille se calcule sous la rangée (un bandeau qui grandit ne la rétrécit plus) : 30 % du petit
    côté, 130 à 150 px, réduite à la hauteur qui reste au-dessus d'une réserve de 150 px pour les commandes du bas
@@ -426,7 +407,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
   border: 1px solid var(--kta-bordure); background: var(--kta-surface); box-shadow: var(--kta-v3d-ombre);
 }
 
-/* Commandes du survol de l'itinéraire (vue3d.js > _majBarreSurvol) : en bas à droite, pendant le survol seulement —
+/* Commandes du survol de l'itinéraire (vue3dOutils.js > _majBarreSurvol) : en bas à droite, pendant le survol seulement —
    pause ou reprise, ×1 ×2 ×4 ×8 (la vitesse en cours au liseré doré) et ■, boutons carrés à cible de 44 px. Le
    lancement est la tuile « Survoler » du menu Tracker. En vue d'édition, ce coin est celui de la grille
    + − ▲ ▼ et de ⌖ : pendant le survol (.kta-v3d-en-survol), ils montent d'un rang au-dessus de la barre. */
@@ -444,21 +425,21 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 }
 /* Passages entre niveaux. Boutons de la boîte 🪜 nommés (« ▼ -1 · Nom (échelle) ») : coupés à la largeur. */
 .kta-v3d-btn.kta-v3d-btn-passage { max-width: min(72vw, 340px); overflow: hidden; text-overflow: ellipsis; }
-/* Fiche d'un POI jonction : un bouton par niveau lié (vue3d.js > _passagesFiche), au-dessus de la fiche de la carte. */
+/* Fiche d'un POI jonction : un bouton par niveau lié (vue3dInterface.js > _passagesFiche), au-dessus de la fiche de la carte. */
 .kta-v3d-fiche-passages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 /* ✏️ / 📍 / 🎯 viennent après le corps de la fiche (dernier bouton : « Lier à un autre plan ») : même écart. */
 .kta-v3d-fiche-passages.kta-v3d-fiche-edition { margin-top: 10px; }
 .kta-v3d-btn.kta-v3d-fiche-passage {
   height: 44px; border-color: var(--kta-accent); box-shadow: none; white-space: normal; text-align: left;
 }
-/* Fondu noir d'un passage (vue3d.js > _majFondu) : fond des jetons SOMBRES (posé par la vue), au-dessus de la scène,
+/* Fondu noir d'un passage (vue3dDeplacement.js > _majFondu) : fond des jetons SOMBRES (posé par la vue), au-dessus de la scène,
    sous les boutons ; l'opacité suit le geste. */
 .kta-v3d-fondu {
   position: absolute; inset: 0; pointer-events: none;
   background: var(--kta-v3d-fondu-fond, var(--kta-fond));
 }
 .kta-v3d-fondu[hidden] { display: none; }
-/* Bandeau « Niveau n » après un changement de niveau (vue3d.js > _annoncerNiveau), 2 s. */
+/* Bandeau « Niveau n » après un changement de niveau (vue3dDeplacement.js > _annoncerNiveau), 2 s. */
 .kta-v3d-bandeau-niveau {
   position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
   padding: 10px 22px; border-radius: 999px; border: 2px solid var(--kta-accent);
@@ -467,7 +448,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 }
 .kta-v3d-bandeau-niveau[hidden] { display: none; }
 
-/* Dessin depuis la vue d'édition (vue3d.js > _monterOutils) : ▾ 🗺️ 🧭 📐 ✏️ 🛣️ ⬛ 🏛️, les boutons de la barre de droite 2D
+/* Dessin depuis la vue d'édition (vue3dOutils.js > _monterOutils) : ▾ 🗺️ 🧭 📐 ✏️ 🛣️ ⬛ 🏛️, les boutons de la barre de droite 2D
    (.leaflet-bar a, leur taille et leurs états : style.css), en colonne à droite, au milieu. Le panneau d'un groupe
    (interface.js > ktaOuvrirOutils) passe au rang de la vue, posé après elle : au-dessus.
    🩸 En paysage bas, style.css passe toute .leaflet-bar en `display: flex !important` (pilules de la barre 2D) : sans
@@ -542,7 +523,7 @@ html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
 }
 html.kta-vue3d-ouverte .kta-group-flyout, html.kta-vue3d-ouverte .kta-group-flyout-fond { z-index: 99999; }
 
-/* Caméra libre de la vue plongeante (vue3d.js > _panner) : ⌖ ramène la caméra sur la place, au-dessus de la grille
+/* Caméra libre de la vue plongeante (vue3dDeplacement.js > _panner) : ⌖ ramène la caméra sur la place, au-dessus de la grille
    + − ▲ ▼, montré caméra détachée seulement. */
 .kta-v3d-btn.kta-v3d-place {
   position: absolute; right: 10px;
@@ -568,7 +549,7 @@ html.kta-vue3d-ouverte .kta-group-flyout, html.kta-vue3d-ouverte .kta-group-flyo
 /* Vue plongeante (décision produit) : le joystick n'occupe que le coin bas gauche, au-dessus de la boussole ;
    ailleurs, un doigt déplace la caméra. */
 .kta-vue3d.kta-v3d-edition .kta-v3d-stick-zone { top: auto; height: 180px; width: min(50%, 200px); }
-/* Bandeau de la mesure 📐 (vue3d.js > _majBandeauMesure) : les lignes du libellé de la carte, en bas au milieu, entre
+/* Bandeau de la mesure 📐 (vue3dInterface.js > _majBandeauMesure) : les lignes du libellé de la carte, en bas au milieu, entre
    la boussole et la grille (au-dessus du pavé au PC) ; même charte que le libellé de mesure de la carte (style.css >
    .kta-measure-distance) : surface, texte doré, liseré doré. */
 .kta-v3d-mesure {
@@ -588,7 +569,7 @@ html.kta-vue3d-ouverte .kta-group-flyout, html.kta-vue3d-ouverte .kta-group-flyo
   margin-top: 4px; padding-top: 4px; border-top: 1px dashed color-mix(in srgb, var(--kta-accent) 25%, transparent);
 }
 .kta-v3d-mesure-ligne.kta-v3d-mesure-active { border-left-color: var(--kta-accent); }
-/* Niveau en vue d'édition (vue3d.js > _majNiveauEdition) : ▲ niveau ▼ en colonne à gauche, sous la rangée du haut
+/* Niveau en vue d'édition (vue3dDeplacement.js > _majNiveauEdition) : ▲ niveau ▼ en colonne à gauche, sous la rangée du haut
    (et le bandeau, --kta-v3d-sous-haut) ; plan à un niveau : caché. Boutons au gabarit de la vue, cible de 44 px. */
 .kta-v3d-niveau-edition {
   position: absolute; left: 10px; top: calc(var(--kta-v3d-sous-haut, 80px) + 8px);
@@ -603,9 +584,9 @@ html.kta-vue3d-ouverte .kta-group-flyout, html.kta-vue3d-ouverte .kta-group-flyo
   border: 1px solid var(--kta-accent); background: var(--kta-surface); color: var(--kta-texte);
   font-size: 14px; font-weight: 700; text-align: center; white-space: nowrap;
 }
-/* Fiche qui vient de s'ouvrir sous le doigt (vue3d.js > _ficheNeuve) : le click qui suit le toucher la traverse. */
+/* Fiche qui vient de s'ouvrir sous le doigt (vue3dInterface.js > _ficheNeuve) : le click qui suit le toucher la traverse. */
 .kta-v3d-fiche.kta-v3d-fiche-neuve { pointer-events: none; }
-/* ＋ / 🗑️ d'un ajustement (vue3d.js > _ajusterMenu) : les boutons de la carte (style.css > .kta-ajuster-boutons),
+/* ＋ / 🗑️ d'un ajustement (vue3dOutils.js > _ajusterMenu) : les boutons de la carte (style.css > .kta-ajuster-boutons),
    posés au sommet à l'écran, au-dessus de la scène et sous les fenêtres. */
 .kta-v3d-ajuster-menu { position: absolute; z-index: 6; }
 .kta-v3d-ajuster-menu[hidden] { display: none; }

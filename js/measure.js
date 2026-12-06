@@ -137,7 +137,7 @@ function updateMesure() {
 // ⚠️ contrat (décision produit) : un rond doré à chaque sommet des deux mesures, au-dessus du trait : on voit qu'il se
 // déplace (ajusterSommets.js). Renderer SVG propre (la couleur vient des jetons --kta-* par la classe ; la carte est
 // en canvas, preferCanvas), créé après le canvas des mesures : il passe dessus. Non interactif : l'appui long et le
-// clic qui pose un point le traversent. La vue 3D pose les mêmes ronds (vue3d.js > _majApercu).
+// clic qui pose un point le traversent. La vue 3D pose les mêmes ronds (vue3dOutils.js > _majApercu).
 function _majSommetsMesure() {
   if (!_sommetsMesure || !window.map) return;
   _sommetsMesure.clearLayers();

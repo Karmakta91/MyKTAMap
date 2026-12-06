@@ -2630,6 +2630,24 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
   background: rgba(140, 180, 255, 0.35);
 }
 
+/* Repères relevés (js/reperesReleves.js) : le calage s'écarte du relevé au-delà du seuil (fiche d'un POI). */
+.kta-popup-point .kta-reperes-avert {
+  display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; border-radius: 4px;
+  border: 1px solid var(--kta-accent-bord); background: var(--kta-accent-fond); color: var(--kta-texte); font-size: 12px;
+}
+.kta-popup-point .kta-reperes-avert svg { flex-shrink: 0; color: var(--kta-accent-texte); }
+/* Rattacher un repère à un point : bandeau du mode (la fenêtre est mise de côté). ⚠️ Jamais `.kta-iti-floater` : il
+   met la carte en mode clic et la fiche du point touché ne s'ouvrirait pas. */
+.kta-reperes-bandeau {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 100000;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; box-sizing: border-box;
+  max-width: calc(100vw - 24px); padding: 10px 12px; border-radius: 10px;
+  background: var(--kta-surface); border: 1px solid var(--kta-bordure); border-left: 3px solid var(--kta-interaction);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); color: var(--kta-texte-2); font-size: 13px;
+}
+.kta-reperes-bandeau svg { flex-shrink: 0; color: var(--kta-interaction); }
+.kta-reperes-bandeau-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
 /* Coordonnées GPS du point (via le calibrage), sélectionnables + bouton copier. Bloc absent du DOM si le plan
    n'a pas de calibrage utilisable. */
 .kta-popup-point .kta-popup-gps, #kta-poi-modal .kta-popup-gps {
@@ -4178,7 +4196,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 .kta-conv-sens-btn.active {
   background: #1a3a5c;
   border-color: #4d8aff;
-  color: #e8eaf0;
+  color: var(--kta-texte);
 }
 
 .kta-conv-sens-btn:hover:not(.active) {
@@ -4983,11 +5001,6 @@ html.kta-theme-light .kta-osm-home-bandeau .kta-osm-home-fullscreen.kta-osm-home
   border-color: rgba(244, 197, 66, 0.55);
   color: var(--kta-accent-texte);
 }
-html.kta-theme-light .kta-osm-home-tag-chip {
-  background: rgba(255, 255, 255, 0.5) !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
-  color: var(--kta-light-text-secondary, #5a4f40) !important;
-}
 html.kta-theme-light .kta-osm-home-tag-chip.active {
   background: rgba(244, 197, 66, 0.25) !important;
   border-color: rgba(180, 130, 30, 0.6) !important;
@@ -5039,9 +5052,6 @@ html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-content-wrapper
   background: var(--kta-light-bg-elevated, #f5ecd6) !important;
   color: var(--kta-light-text, #2a2620) !important;
   border-color: rgba(180, 130, 30, 0.4) !important;
-}
-html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-content {
-  color: var(--kta-light-text, #2a2620) !important;
 }
 html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-content b {
   color: #8b6a14 !important;
@@ -5152,17 +5162,9 @@ html.kta-theme-light .kta-osm-home-loading {
   background: rgba(255, 255, 255, 0.08);
   color: var(--kta-texte);
 }
-html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active #ktaOsmHomeFullBtn { color: var(--kta-texte-2); }
-html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active #ktaOsmHomeFullBtn:hover {
-  background: rgba(0, 0, 0, 0.06);
-  color: #1a1f2e;
-}
 /* sinon la molette de Leaflet fait défiler la page derrière */
 body.kta-osm-home-fs-lock { overflow: hidden; }
 
-html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active {
-  background: var(--kta-light-bg, #fffaee) !important;
-}
 html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-section-head {
   background: rgba(255, 255, 255, 0.65) !important;
   color: var(--kta-light-text, #2a2620) !important;
@@ -5753,7 +5755,7 @@ html.kta-theme-light .kta-cfg-input option {
   background: linear-gradient(135deg, #2c3a5e 0%, #1f2a47 100%);
   border: 1px solid rgba(140,180,255,0.4);
   border-radius: 8px;
-  color: #e8eaf0;
+  color: var(--kta-texte);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -7760,9 +7762,7 @@ html.kta-theme-light .kta-legal-accept:disabled {
 }
 .kta-legal-back { font-size: 13px; padding: 4px 10px; }
 /* Thème clair */
-html.kta-theme-light .kta-legal-intro,
 html.kta-theme-light .kta-legal-check { color: var(--kta-light-text, #1a1f2e); }
-html.kta-theme-light .kta-legal-points li { color: var(--kta-light-text-2, #38414f); }
 html.kta-theme-light .kta-legal-art { color: var(--kta-light-text-2, #38414f); }
 
 /* ── Liaisons inter-plan (interPlanLinks.js) ── */
@@ -10152,14 +10152,6 @@ html.kta-theme-light .kta-profile-pro-header {
 html.kta-theme-light .kta-profile-pro-body {
   color: var(--kta-texte);
 }
-html.kta-theme-light .kta-profile-pro-meta-label {
-  color: var(--kta-texte-3);
-}
-html.kta-theme-light .kta-profile-pro-hash {
-  color: var(--kta-accent-texte);
-  background: rgba(184, 134, 11, 0.10);
-  border-color: rgba(184, 134, 11, 0.30);
-}
 html.kta-theme-light .kta-profile-pro-status {
   background: rgba(29, 138, 58, 0.08);
   border-color: rgba(29, 138, 58, 0.32);
@@ -10324,13 +10316,12 @@ body.kta-theme-light .loader-btn-help.kta-offline-hdr {
   cursor: pointer;
 }
 .kta-offline-msg.kta-offline-msg-ok { border-color: #6ee287; }
-.kta-offline-msg.kta-offline-msg-ko { border-color: #ff8c8c; }
+.kta-offline-msg.kta-offline-msg-ko { border-color: var(--kta-erreur); }
 html.kta-theme-light .kta-offline-msg {
   background: #ffffff;
   color: #2a2620;
 }
 html.kta-theme-light .kta-offline-msg.kta-offline-msg-ok { border-color: #1e7a3a; }
-html.kta-theme-light .kta-offline-msg.kta-offline-msg-ko { border-color: #a01818; }
 
 /* « Installation indisponible » (module de connexion absent ou gate
    déléguée en échec). Au-dessus de tout, comme une gate ; jamais de repli. */
@@ -13494,19 +13485,6 @@ body.kta-theme-light .kta-measure-angle-label {
   outline-offset: 2px;
 }
 
-html.kta-theme-light .kta-theme-confirm-overlay {
-  background: rgba(40, 32, 20, 0.55) !important;
-}
-html.kta-theme-light .kta-theme-confirm-boite {
-  background: var(--kta-light-bg-elevated) !important;
-  color: var(--kta-light-text) !important;
-  border-color: rgba(161, 110, 16, 0.40) !important;
-  box-shadow: 0 0 0 1px rgba(161, 110, 16, 0.10),
-              0 18px 60px rgba(80, 60, 30, 0.30) !important;
-}
-html.kta-theme-light .kta-theme-confirm-msg {
-  color: var(--kta-light-text) !important;
-}
 html.kta-theme-light .kta-theme-confirm-hint {
   color: var(--kta-light-text-muted) !important;
   background: rgba(244, 197, 66, 0.18) !important;
@@ -13728,17 +13706,6 @@ body.kta-theme-light tr:hover {
   background: var(--kta-light-accent-bg);
 }
 
-/* Rejeu du tracker */
-body.kta-theme-light .kta-tracker-replay-modal,
-body.kta-theme-light .kta-tracker-replay-controls {
-  background: var(--kta-light-bg-elevated);
-  color: var(--kta-light-text);
-  border-color: var(--kta-light-border);
-}
-body.kta-theme-light .kta-tracker-replay-slider {
-  background: var(--kta-light-bg-deep);
-}
-
 /* Stats de la modale Session */
 body.kta-theme-light .kta-refonte-stats-row {
   border-bottom: 1px dashed var(--kta-light-border);
@@ -13802,7 +13769,6 @@ body.kta-theme-light .kta-refonte-session-meta {
 .kta-export-radio-row.kta-disabled:hover { background: transparent; }
 .kta-export-radio-row.kta-disabled input { cursor: not-allowed; }
 body.kta-theme-light .kta-export-cb-row,
-body.kta-theme-light .kta-export-sub-cb-row,
 body.kta-theme-light .kta-ses-cb-row {
   color: var(--kta-light-text);
 }
@@ -13823,7 +13789,6 @@ body.kta-theme-light .kta-conv-sens-btn.active {
 
 /* Itinéraire (modale, étapes, évitements) */
 body.kta-theme-light .kta-iti-modal-boite,
-body.kta-theme-light .kta-iti-waypoint-item,
 body.kta-theme-light .kta-iti-avoid-chip {
   background: var(--kta-light-bg-elevated);
   color: var(--kta-light-text);
@@ -13886,8 +13851,7 @@ body.kta-theme-light .kta-refonte-session-corps strong {
   color: var(--kta-light-text);
 }
 
-/* Pied du panneau Aide IA */
-body.kta-theme-light .kta-aide-ia-footer,
+/* Citations des fenêtres de lecture */
 body.kta-theme-light .kta-readme-modal-corps blockquote {
   background: rgba(244, 197, 66, 0.1);
   border-left: 4px solid var(--kta-light-accent);
@@ -14528,12 +14492,6 @@ html.kta-theme-light .kta-unlock-lockout-titre {
 html.kta-theme-light .kta-unlock-lockout-msg {
   color: #4a3f30 !important;
 }
-html.kta-theme-light .kta-unlock-lockout-hint {
-  color: var(--kta-texte-3) !important;
-}
-html.kta-theme-light .kta-unlock-signature {
-  color: var(--kta-texte-3) !important;
-}
 
 /* Saisie du PIN */
 html.kta-theme-light .kta-pin-gate-overlay {
@@ -14585,10 +14543,6 @@ html.kta-theme-light .kta-pin-gate-key:hover {
 }
 html.kta-theme-light .kta-pin-gate-key:active {
   background: rgba(244, 197, 66, 0.30) !important;
-}
-html.kta-theme-light .kta-pin-gate-key-empty {
-  background: transparent !important;
-  border: none !important;
 }
 html.kta-theme-light .kta-pin-gate-key-erase {
   background: rgba(220, 50, 50, 0.08) !important;
@@ -14763,7 +14717,6 @@ html.kta-theme-light .kta-conv-sens-btn:hover:not(.active) {
 html.kta-theme-light .kta-conv-sens-btn.active {
   background: #f4c542 !important;
   border-color: #d9a82e !important;
-  color: #2a2620 !important;
   font-weight: 600 !important;
 }
 html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
@@ -14947,10 +14900,6 @@ html.kta-theme-light #loaderNetLogMeta {
   color: var(--kta-texte-3) !important;
 }
 
-html.kta-theme-light .kta-tracker-replay-modal,
-html.kta-theme-light .kta-tracker-replay-controls,
-html.kta-theme-light .kta-search-modal-boite,
-html.kta-theme-light .kta-iti-waypoint-item,
 html.kta-theme-light .kta-iti-avoid-chip {
   background: var(--kta-surface) !important;
   color: var(--kta-texte) !important;
@@ -14962,7 +14911,6 @@ html.kta-theme-light .kta-iti-avoid-chip {
 body.kta-theme-light .loader-btn-resume {
   background: linear-gradient(135deg, #ffffff 0%, #fbf3e0 100%) !important;
   border: 1px solid var(--kta-light-accent) !important;
-  color: var(--kta-light-text) !important;
   box-shadow: 0 2px 6px var(--kta-light-shadow) !important;
 }
 body.kta-theme-light .loader-btn-resume:hover {
@@ -17049,19 +16997,6 @@ html.kta-theme-light .kta-kmz-search-item .kta-kmz-search-meta {
 }
 
 /* === Variants thème clair === */
-html.kta-theme-light .kta-scale-coherence-banner p {
-  color: var(--kta-texte);
-}
-html.kta-theme-light .kta-scale-coherence-banner .kta-scale-coherence-table td:first-child {
-  color: var(--kta-texte-3);
-}
-html.kta-theme-light .kta-scale-coherence-banner .kta-scale-coherence-table code {
-  background: rgba(0, 0, 0, 0.08);
-  color: #c8801a;
-}
-html.kta-theme-light .kta-scale-coherence-banner .kta-scale-coherence-hint {
-  color: var(--kta-texte-3);
-}
 html.kta-theme-light .kta-scale-coherence-warn {
   background: rgba(200, 140, 30, 0.10);
   border-color: rgba(200, 140, 30, 0.40);
@@ -17085,10 +17020,6 @@ html.kta-theme-light .kta-scale-coherence-critical {
   background: rgba(220, 30, 30, 0.13);
   border-color: #d01818;
   border-left-color: #ff0000;
-}
-html.kta-theme-light .kta-scale-coherence-critical .kta-scale-coherence-titre,
-html.kta-theme-light .kta-scale-coherence-critical .kta-scale-coherence-delta {
-  color: #b01010;
 }
 
 /* ── Accessibilité : prefers-reduced-motion — animations ramenées à 0.01ms (WCAG 2.3.3, ui.md §88.1) ── */
@@ -17528,9 +17459,6 @@ html.kta-theme-light .kta-voice-aide-list li {
   background: rgba(140, 180, 255, 0.12);
   color: #1a1f2e;
 }
-html.kta-theme-light .kta-voice-aide-list li strong {
-  color: var(--kta-accent-texte);
-}
 
 /* Mobile : bouton à 120 px du bas (au-dessus du footer + safe-area), collé à droite (safe-area seule). */
 @media (max-width: 480px) {
@@ -17573,7 +17501,7 @@ html.kta-theme-light .kta-voice-aide-list li strong {
   border-radius: 12px;
   padding: 12px 16px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-  color: #e8eaf0;
+  color: var(--kta-texte);
   font-size: 13px;
   min-width: 320px;
 }
@@ -17627,18 +17555,11 @@ html.kta-theme-light .kta-voice-aide-list li strong {
 /* Variant thème clair */
 html.kta-theme-light .kta-north-picker-card {
   background: rgba(255, 252, 240, 0.97) !important;
-  color: var(--kta-light-text) !important;
   border-color: var(--kta-light-accent-hover) !important;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18) !important;
 }
-html.kta-theme-light .kta-north-picker-title {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
 html.kta-theme-light .kta-north-picker-step {
   color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-north-picker-step strong {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
 }
 
 /* ── Thème clair du HOME : hiérarchie à 3 niveaux ── */
@@ -18123,7 +18044,7 @@ html.kta-theme-light .loader-section-head { border-bottom-color: rgba(20, 30, 50
   padding: 5px 14px;
   font-size: 12px;
   font-family: inherit;
-  color: #e8eaf0;
+  color: var(--kta-texte);
   background: rgba(10, 13, 24, 0.85);
   border: 1px solid rgba(140, 180, 255, 0.25);
   border-radius: 999px;
@@ -18182,7 +18103,7 @@ html.kta-theme-light .loader-section-head { border-bottom-color: rgba(20, 30, 50
   font-style: italic;
   text-align: center;
 }
-html.kta-theme-light .kta-osm-home-search input { color: var(--kta-light-text, #1a1f2e); background: rgba(255,255,255,0.9); }
+html.kta-theme-light .kta-osm-home-search input { background: rgba(255,255,255,0.9); }
 html.kta-theme-light .kta-osm-home-search-results { background: #f4ecd8; }
 html.kta-theme-light .kta-osm-search-row { color: var(--kta-texte-2); }
 
@@ -18243,8 +18164,6 @@ html.kta-theme-light .kta-osm-filters-add { background: rgba(255,255,255,0.8); c
   white-space: nowrap;
 }
 .kta-osm-multi-op { width: 64px; margin: 0; }
-html.kta-theme-light .kta-osm-home-multi { background: rgba(244, 236, 216, 0.95); }
-html.kta-theme-light .kta-osm-multi-nom { color: #1a1f2e; }
 
 /* ── Chips de filtrage par plan (multi-plans) ── */
 .kta-osm-multi-cats {
@@ -18275,8 +18194,6 @@ html.kta-theme-light .kta-osm-multi-nom { color: #1a1f2e; }
   padding: 0;
 }
 .kta-osm-multi-cat.active { color: var(--kta-texte); }
-html.kta-theme-light .kta-osm-multi-cat { color: var(--kta-texte-2); }
-html.kta-theme-light .kta-osm-multi-cat.active { color: #1a1f2e; }
 .kta-osm-multi-cat.active {
   opacity: 1;
   filter: none;
@@ -18599,7 +18516,6 @@ body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-bar {
   border-color: rgba(196,150,20,0.50) !important;
   box-shadow: 0 2px 14px rgba(0,0,0,0.18);
 }
-body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-bar:hover,
 body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-bar:focus-visible {
   background:
     linear-gradient(135deg, rgba(244,197,66,0.42), rgba(140,180,255,0.18)),
@@ -18610,9 +18526,6 @@ body.kta-theme-light #planLoaderBox.kta-has-wall .loader-titre-nom,
 body.kta-theme-light #planLoaderBox.kta-has-wall .loader-titre-tagline,
 body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-surnom {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
-}
-body.kta-theme-light #planLoaderBox.kta-has-wall .loader-btn-help {
-  background: rgba(244, 236, 216, 0.65);
 }
 
 /* Fond d'écran : le footer (.kta-loader-copyright) n'a pas de fond propre non plus. Zones du HOME sans fond
@@ -18654,9 +18567,6 @@ body.kta-theme-light #planLoaderBox.kta-has-wall .loader-section-head * {
   /* Chips : pas de padding ajouté non plus. */
   #planLoaderBox.kta-has-wall .loader-btn-help {
     background: rgba(10, 13, 24, 0.55);
-  }
-  body.kta-theme-light #planLoaderBox.kta-has-wall .loader-btn-help {
-    background: rgba(244, 236, 216, 0.65);
   }
 }
 
@@ -19286,8 +19196,10 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 /* Plancher donné par les sols : valeur lue, pas saisie (elle sert : texte plein, bord en tirets). */
 .kta-prof-pl:disabled { color: var(--kta-texte-3); border-style: dashed; }
 .kta-prof-entete { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
-.kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; }
+/* En-têtes courts, sans unité (l'aide dit « en mètres ») ; un mot trop long passe à la ligne, jamais tronqué. */
+.kta-prof-entete { align-items: end; }
+.kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; line-height: 1.2;
+  overflow-wrap: anywhere; hyphens: auto; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
 .kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
@@ -19300,6 +19212,15 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
   font-size: 11.5px; color: var(--kta-texte-3); cursor: pointer; white-space: nowrap;
 }
 .kta-prof-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+/* Aide des colonnes sous la table (profondeurNiveaux.js > _aideHtml) : visible, pas une infobulle (rien au toucher). */
+.kta-prof-aide {
+  display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 10px 0 0;
+  font-size: 12.5px; line-height: 1.45; color: var(--kta-texte-2);
+}
+.kta-prof-aide dt { font-weight: 600; color: var(--kta-accent-texte); }
+.kta-prof-aide dd { margin: 0; }
+/* Plancher d'un niveau entremêlé : épaisseur de la dalle, saisissable ; vide = défaut en indication. */
+.kta-prof-pl[data-etat="dalle"]::placeholder { color: var(--kta-texte-3); opacity: 1; }
 
 .kta-profil-chiffres {
   display: flex; flex-wrap: wrap; gap: 14px;
@@ -19398,6 +19319,16 @@ body.kta-theme-light #kta-osm-mes-floater {
   border-radius: 0 6px 6px 0;
 }
 .kta-planner-prof-row .kta-prof-hint { margin-bottom: 6px; }
+/* Téléphone : sans le retrait sous la case ni les marges de la ligne, les champs gardent la place d'un sol à trois
+   chiffres (« -26 » se lisait « -: » dans le Générateur à 390 px). */
+@media (max-width: 480px) {
+  .kta-planner-prof-row { margin-left: 0; padding: 8px 4px; }
+  .kta-prof-ligne { grid-template-columns: 28px repeat(4, minmax(0, 1fr)) 28px; gap: 4px; padding: 6px 4px; }
+  .kta-prof-ligne .kta-cfg-input { padding-left: 4px; padding-right: 4px; -moz-appearance: textfield; }
+  /* Flèches du champ nombre : inutiles au doigt, et Chrome leur garde une place qui coupe la valeur. */
+  .kta-prof-ligne .kta-cfg-input::-webkit-inner-spin-button,
+  .kta-prof-ligne .kta-cfg-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+}
 
 /* Bandeau de sélection multiple : hérite de .kta-iti-floater, seul l'écart de ses 4 boutons change. */
 .kta-selm-floater { gap: 8px; flex-wrap: wrap; max-width: min(94vw, 720px); }
@@ -19904,6 +19835,9 @@ html.kta-theme-light .kta-nord-btn { box-shadow: 0 6px 20px var(--kta-light-shad
   font-size: 14px;
 }
 .kta-guid-feuille-ligne:hover { background: rgba(140, 180, 255, 0.08); }
+/* Ouverte devant la vue 3D (itiGuidage.js > ouvrirFeuilleDeRoute, carte: false) : lignes à lire, pas à toucher. */
+.kta-guid-feuille-sans-carte .kta-guid-feuille-ligne { cursor: default; }
+.kta-guid-feuille-sans-carte .kta-guid-feuille-ligne:hover { background: none; }
 .kta-guid-feuille-num { color: var(--kta-texte-3); min-width: 1.6em; text-align: right; font-size: 12px; padding-top: 2px; }
 .kta-guid-feuille-icone { color: var(--kta-accent-texte); min-width: 1.4em; text-align: center; font-weight: 700; }
 .kta-guid-feuille-txt { flex: 1; }
@@ -20543,6 +20477,25 @@ button.kta-cfg-ligne-action {
 .kta-addit-tol { display: flex; gap: 6px; align-items: center; color: var(--kta-texte-2); font-size: 13px; }
 .kta-addit-tol input { width: 56px; }
 .kta-addit-pertes { margin: 8px 0 0; padding-left: 20px; text-align: left; overflow-wrap: anywhere; }
+/* Recaler une partie du plan (js/recalerSecteur.js) : calque SVG de travail jamais interactif (contour du secteur,
+   repères, aperçu en tireté, flèche repère → vraie position), bandeau du tracé, lignes des repères. */
+.kta-recsect-lasso { stroke: var(--kta-interaction); stroke-width: 2; stroke-dasharray: 6 5; fill: var(--kta-interaction);
+  fill-opacity: 0.08; }
+.kta-recsect-repere { stroke: var(--kta-interaction); stroke-width: 3; fill: var(--kta-fond); fill-opacity: 0.7; }
+.kta-recsect-apercu { stroke: var(--kta-accent); stroke-width: 3; stroke-dasharray: 8 6; fill: var(--kta-accent);
+  fill-opacity: 0.15; }
+.kta-recsect-ligne { fill: none; }
+.kta-recsect-fleche { stroke: var(--kta-accent); stroke-width: 2; stroke-dasharray: 2 4; fill: none; }
+.kta-recsect-cible { stroke: var(--kta-accent); stroke-width: 3; fill: var(--kta-accent); fill-opacity: 0.35; }
+.kta-recsect-floater { gap: 8px; flex-wrap: wrap; max-width: min(94vw, 720px); }
+.kta-recsect-floater .kta-btn { white-space: nowrap; }
+.kta-recsect-floater .kta-btn[disabled] { cursor: not-allowed; }
+.kta-recsect-compte { margin: 6px 0 2px; font-size: 12px; color: var(--kta-texte-2); }
+.kta-recsect-calques { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.kta-recsect-calques > span { flex: 1 1 240px; min-width: 0; }
+.kta-recsect-prerequis { margin: 0 0 8px; }
+.kta-recsect-repere-ligne .kta-recal-repere-nom { flex: 0 0 auto; }
+.kta-recsect-gps { flex: 1 1 160px; min-width: 0; }
 /* 🎯 Point précis d'un POI (js/poiPrecis.js) : pointillé de l'icône au point, segment d'une chatière, carré au point.
    Jamais interactifs (le clic passe à la carte). */
 .kta-precis-trait { stroke: var(--kta-accent); fill: none; }
@@ -20616,11 +20569,19 @@ button.kta-cfg-ligne-action {
   border: 1px solid var(--kta-bordure); border-radius: 8px;
 }
 .kta-verif-vu-txt { color: var(--kta-texte-2); font-size: 12px; overflow-wrap: anywhere; }
-/* Pastille des bloquants (js/verifierPlanAuto.js) : carte Vérifier le plan, tuile Éditeur de données. */
+/* Pastille des bloquants (js/verifierPlanAuto.js) : carte Vérifier le plan, bouton Éditeur de données de la barre. */
 .kta-verif-pastille {
   display: inline-block; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; vertical-align: middle;
   border-radius: 9px; background: var(--kta-avert); color: var(--kta-sur-accent);
   font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
+}
+/* 🩸 En clair, --kta-avert est un brun foncé (texte) : le chiffre sombre n'y serait pas lisible (1,7:1). */
+html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
+/* Sur le bouton de la barre : posée en coin de l'icône, sans élargir le bouton. */
+.kta-group-toggle[data-kta-verif-hote] { position: relative; overflow: visible; }
+.kta-group-toggle .kta-verif-pastille {
+  position: absolute; top: -5px; right: -5px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; font-size: 10px; line-height: 16px; pointer-events: none;
 }
 /* Détecter les piliers (js/detectionStructures.js) : bandeau = celui des raccords ; aperçu dans le pane ktaDetection. */
 .kta-detect-pastille {

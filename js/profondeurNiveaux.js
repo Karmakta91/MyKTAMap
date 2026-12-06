@@ -10,7 +10,10 @@
 // Un niveau est un entier (-1, 0, +1) ; ce module saisit son SOL (profondeur, m) et sa HAUTEUR de galerie, et
 // montre l'ÉCART avec le niveau du dessus (calculé, jamais stocké : config.js > getNiveauVertical). PLANCHER :
 // épaisseur de roche sous le sol du niveau, saisie seulement là où les sols ne la donnent pas (sol de ce niveau ou
-// de celui du dessous non renseigné) ; avec deux sols, le champ montre l'écart du niveau du dessous, en lecture.
+// de celui du dessous non renseigné) ; avec deux sols, le champ montre l'écart du niveau du dessous, en lecture —
+// sauf si cet écart est négatif (niveaux entremêlés) : le champ règle alors l'épaisseur de la DALLE sous le sol
+// (vue3dNiveaux.js > _epDalleEntre), vide = DALLE_ENTRE_DEFAUT en indication. Une aide visible sous la table
+// explique chaque colonne (une infobulle ne se lit pas au toucher).
 // ⚠️ Référence = la SURFACE, négatif vers le bas (décision produit) : niveau 0 à -25 m par défaut,
 //   5 m entre étages. Stockage et cascade dans config.js (getPlanProfondeurs / setPlanProfondeurs,
 //   setPlanHauteursNiveaux, setPlanPlanchersNiveaux) ; ici l'interface et le calcul du profil seulement.
@@ -38,6 +41,11 @@
   }
   function _defautH() { return Number(window.HAUTEUR_GALERIE_DEFAUT) > 0 ? Number(window.HAUTEUR_GALERIE_DEFAUT) : 2; }
   function _defautPl() { return Number(window.PLANCHER_NIVEAU_DEFAUT) > 0 ? Number(window.PLANCHER_NIVEAU_DEFAUT) : 2; }
+  function _defautDalle() { return Number(window.DALLE_ENTRE_DEFAUT) > 0 ? Number(window.DALLE_ENTRE_DEFAUT) : 0.5; }
+  function _nombreLocal(v) {
+    return (typeof v.toLocaleString === "function")
+      ? v.toLocaleString(window.ktaLocale ? window.ktaLocale() : "fr-FR") : String(v);
+  }
   function _nombre(el) {
     const v = Number.parseFloat(String(el && el.value || "").replace(",", "."));
     return Number.isFinite(v) ? v : null;
@@ -46,10 +54,14 @@
   // ── Table partagée (⚙️ et Générateur) ──────────────────────────────
   // `profondeurs` = { "<n>": nombre|null } (absent = non renseigné), `hauteurs` = { "<n>": m }.
   // opts.mono : plan à un niveau, seule la hauteur se saisit (sol, écart, plancher et « sans » masqués).
-  // opts.planchers = { "<n>": m } (absent = défaut).
+  // opts.planchers = { "<n>": m } : planchers RÉGLÉS seulement (absent = défaut, jamais renvoyé par lireTable).
+  // opts.planchersPlan = { "<n>": m } : planchers du plan-config (⚙️ seulement) — ce qui s'applique quand le champ est
+  // vidé (la pref part, le plan reste) : la valeur indiquée à la place du défaut (`data-plan`).
+  // ⚠️ contrat : `data-regle` = plancher réglé ("" = défaut) ; tenu à jour à la frappe (brancherTable), c'est lui que
+  // lireTable relit, quel que soit l'état du champ.
   function tableHtml(niveaux, profondeurs, hauteurs, opts) {
     const o = opts || {};
-    const t = profondeurs || {}, h = hauteurs || {}, pl = o.planchers || {};
+    const t = profondeurs || {}, h = hauteurs || {}, pl = o.planchers || {}, plp = o.planchersPlan || {};
     const tri = niveaux.slice().sort(function (a, b) { return b - a; });
     const entete =
       '<div class="kta-prof-ligne kta-prof-entete" aria-hidden="true">' +
@@ -66,7 +78,8 @@
       const sol = (k in t && Number.isFinite(t[k])) ? t[k] : "";
       const haut = Number(h[k]) > 0 ? Number(h[k]) : _defautH();
       const nom = n > 0 ? "+" + n : String(n);
-      const regle = Number(pl[k]) > 0 ? Number(pl[k]) : _defautPl();
+      const regle = Number(pl[k]) > 0 ? String(Number(pl[k])) : "";
+      const duPlan = Number(plp[k]) > 0 ? String(Number(plp[k])) : "";
       return '<div class="kta-prof-ligne" data-ligne="' + k + '">' +
                '<span class="kta-prof-niv">' + nom + '</span>' +
                '<input type="number" class="kta-cfg-input kta-prof-val" data-niv="' + k + '" step="0.5" ' +
@@ -78,19 +91,32 @@
                  'aria-label="' + _esc(_t("prof.col.ecart") + " " + nom) + '" title="' + _esc(_t("prof.ecartTitre")) +
                  '">' +
                '<input type="number" class="kta-cfg-input kta-prof-pl" data-pl="' + k + '" step="0.1" min="0.1" ' +
-                 'data-regle="' + _esc(regle) + '" aria-label="' + _esc(_t("prof.col.plancher") + " " + nom) +
-                 '" value="' + _esc(regle) + '">' +
+                 'data-regle="' + _esc(regle) + '" data-plan="' + _esc(duPlan) + '" aria-label="' +
+                 _esc(_t("prof.col.plancher") + " " + nom) + '" value="' + _esc(regle || duPlan || _defautPl()) + '">' +
                '<label class="kta-prof-sans" title="' + _esc(_t("prof.sansTitre")) + '">' +
                  '<input type="checkbox" data-sans="' + k + '"' + (sansProf ? " checked" : "") +
                  ' aria-label="' + _esc(_t("prof.sans") + " " + nom) + '">' +
                '</label>' +
              '</div>';
     }).join("");
-    return '<div class="kta-prof-table' + (o.mono ? " kta-prof-mono" : "") + '">' + entete + lignes + '</div>';
+    return '<div class="kta-prof-table' + (o.mono ? " kta-prof-mono" : "") + '">' + entete + lignes + '</div>' +
+      (o.mono ? "" : _aideHtml());
   }
 
-  // Lecture : sols (vide = absent, jamais 0 ; « sans » = null), hauteurs (> 0 seulement) et planchers réglés (> 0 ;
-  // un champ en lecture, donné par les sols, rend le réglage gardé dans `data-regle`).
+  // Aide des colonnes, sous la table, dans ⚙️ comme dans le Générateur (plan multi-niveau seulement : à un niveau, la
+  // hauteur seule a son texte, prof.hintMono).
+  function _aideHtml() {
+    const ligne = function (col, cle, p) {
+      return '<dt>' + _esc(_t("prof.col." + col)) + '</dt><dd>' + _esc(_t("prof.aide." + cle, p)) + '</dd>';
+    };
+    return '<dl class="kta-prof-aide">' +
+      ligne("sol", "sol") + ligne("hauteur", "hauteur") + ligne("ecart", "ecart") +
+      ligne("plancher", "plancher", { d: _nombreLocal(_defautDalle()) }) + ligne("sans", "sans") +
+      '</dl>';
+  }
+
+  // Lecture : sols (vide = absent, jamais 0 ; « sans » = null), hauteurs (> 0 seulement) et planchers RÉGLÉS (> 0, lus
+  // dans `data-regle` : un champ laissé au défaut, ou en lecture sans réglage, n'est pas renvoyé).
   function lireTable(racine) {
     const profondeurs = {}, hauteurs = {}, planchers = {};
     racine.querySelectorAll(".kta-prof-ligne[data-ligne]").forEach(function (l) {
@@ -104,7 +130,7 @@
       if (h !== null && h > 0) hauteurs[k] = h;
       const champ = l.querySelector(".kta-prof-pl");
       if (champ) {
-        const p = champ.disabled ? Number(champ.getAttribute("data-regle")) : _nombre(champ);
+        const p = Number.parseFloat(String(champ.getAttribute("data-regle") || "").replace(",", "."));
         if (Number.isFinite(p) && p > 0) planchers[k] = p;
       }
     });
@@ -128,26 +154,42 @@
         }).ecartM : null;
       el.value = v === null || el.disabled ? "" : String(v);
     });
-    // Plancher : donné par les sols (écart du niveau du dessous) dès que ce niveau et celui du dessous en ont un,
-    // sinon le réglage, saisissable.
+    // Plancher, trois états (data-etat) : « sols » = donné par les sols (écart du niveau du dessous), en lecture ;
+    // « dalle » = cet écart est négatif (entremêlés) : épaisseur de la dalle, saisissable, vide = défaut en
+    // indication ; « regle » = sols incomplets : le réglage, saisissable (défaut affiché). 🩸 Jamais l'écart négatif
+    // affiché : une épaisseur négative ne veut rien dire et la 3D ne la lit pas. Sol du niveau pas au-dessus de celui
+    // du dessous (incohérent, signalé) : « sols », vide — la 3D n'y pose pas de dalle (vue3dNiveaux.js > _epDalleEntre).
+    // 🩸 Champ vidé, ce qui s'applique est le plancher du plan-config s'il en fixe un (`data-plan`), pas le défaut :
+    // l'indication et la valeur affichée le montrent.
     racine.querySelectorAll(".kta-prof-pl").forEach(function (el) {
       const k = el.getAttribute("data-pl"), dessous = String(Number(k) - 1);
+      const duPlan = Number(el.getAttribute("data-plan")) > 0 ? Number(el.getAttribute("data-plan")) : null;
+      const dalle = duPlan !== null ? duPlan : _defautDalle();
       const parSols = Number.isFinite(lu.profondeurs[k]) && Number.isFinite(lu.profondeurs[dessous]);
-      if (!el.disabled) el.setAttribute("data-regle", el.value);
-      el.disabled = parSols;
-      el.title = _t(parSols ? "prof.plancherParSols" : "prof.plancherTitre");
-      if (!parSols) { if (el !== sauf) el.value = el.getAttribute("data-regle") || String(_defautPl()); return; }
-      const v = (typeof window.calculerNiveauVertical === "function")
+      const ecartDessous = parSols && typeof window.calculerNiveauVertical === "function"
         ? window.calculerNiveauVertical(Number(dessous), lu.profondeurs, function (c) {
           return lu.hauteurs[c] || _defautH();
         }).ecartM : null;
-      el.value = v === null ? "" : String(v);
+      const dessusDuDessous = parSols && lu.profondeurs[k] > lu.profondeurs[dessous];
+      const etat = !parSols ? "regle"
+        : (ecartDessous !== null && ecartDessous < 0 && dessusDuDessous ? "dalle" : "sols");
+      const avant = el.getAttribute("data-etat");
+      el.setAttribute("data-etat", etat);
+      el.disabled = etat === "sols";
+      el.title = _t(etat === "sols" ? "prof.plancherParSols"
+        : (etat === "dalle" ? "prof.plancherDalle" : "prof.plancherTitre"), { d: _nombreLocal(dalle) });
+      el.placeholder = etat === "dalle" ? _nombreLocal(dalle) : "";
+      if (etat === "sols") { el.value = ecartDessous === null || ecartDessous < 0 ? "" : String(ecartDessous); return; }
+      // Le champ en cours de frappe garde ce qu'on y tape ; sinon il montre le réglage (ou, hors dalle, le défaut).
+      if (el === document.activeElement && avant === etat) return;
+      const regle = el.getAttribute("data-regle") || "";
+      el.value = regle || (etat === "dalle" ? "" : String(duPlan !== null ? duPlan : _defautPl()));
     });
     _majIncoherences(racine, lu);
   }
 
-  // Données incohérentes de la table (signalées, jamais bloquantes : la vue 3D reste dessinable, vue3d.js >
-  // _altitudeVoisin, et entremêle les deux niveaux, vue3d.js > _entreDe). De deux niveaux qui se suivent dans la table
+  // Données incohérentes de la table (signalées, jamais bloquantes : la vue 3D reste dessinable, vue3dNiveaux.js >
+  // _altitudeVoisin, et entremêle les deux niveaux, vue3dNiveaux.js > _entreDe). De deux niveaux qui se suivent dans la table
   // avec un sol chacun (H au-dessus, B au-dessous), chevauchement = sol(B) + hauteur(B) − sol(H), soit l'écart de B
   // changé de signe quand H = B + 1 (config.js > calculerNiveauVertical) ; un seul message par paire, le plus grave :
   //   ordre : sol(H) ≤ sol(B) ; noyé : chevauchement ≥ la plus petite des deux hauteurs ; écart : chevauchement > 0
@@ -190,7 +232,10 @@
       p = document.createElement("p");
       p.className = "kta-prof-hint kta-prof-incoherence";
       p.setAttribute("role", "status");
-      racine.appendChild(p);
+      // Juste sous la table, au-dessus de l'aide des colonnes (elle reste à la même place).
+      const table = racine.querySelector(".kta-prof-table");
+      if (table && table.nextSibling) racine.insertBefore(p, table.nextSibling);
+      else racine.appendChild(p);
     }
     p.textContent = "⚠️ " + l.map(function (x) { return x.texte; }).join(" · ") + " " + _t("prof.incoherent.suite");
   }
@@ -243,10 +288,21 @@
     niveaux.forEach(function (n) {
       hauteurs[String(n)] = (typeof window.getHauteurNiveau === "function") ? window.getHauteurNiveau(n) : _defautH();
     });
+    // Planchers réglés seulement (pref ou plan-config) : un niveau au défaut garde son champ « non réglé ».
     const planchers = {};
     niveaux.forEach(function (n) {
-      planchers[String(n)] = (typeof window.getPlancherNiveau === "function") ? window.getPlancherNiveau(n) : _defautPl();
+      const v = (typeof window.getNiveauVertical === "function") ? window.getNiveauVertical(n) : null;
+      if (v && v.sourcePlancher && v.sourcePlancher !== "defaut") planchers[String(n)] = v.plancherM;
     });
+    // Planchers du plan-config : ce qui s'applique quand un champ est vidé (indication du champ, _majEcarts).
+    const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.niveauxPlancher;
+    const planchersPlan = {};
+    if (pc && typeof pc === "object") {
+      niveaux.forEach(function (n) {
+        const v = Number(pc[String(n)]);
+        if (Number.isFinite(v) && v > 0) planchersPlan[String(n)] = v;
+      });
+    }
     const mono = !(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
 
     const modal = document.createElement("div");
@@ -260,10 +316,10 @@
           '<button class="kta-panneau-close" id="kta-prof-close" type="button">✕</button>' +
         '</div>' +
         '<div class="kta-readme-modal-corps">' +
-          '<p class="kta-prof-hint">' + _esc(_t(mono ? "prof.hintMono" : "prof.hint")) + '</p>' +
+          (mono ? '<p class="kta-prof-hint">' + _esc(_t("prof.hintMono")) + '</p>' : "") +
           (vierge && !mono ? '<p class="kta-prof-hint kta-prof-propose">' + _esc(_t("prof.propose")) + '</p>' : "") +
           '<div id="kta-prof-table">' + tableHtml(mono ? [0] : niveaux, sols, hauteurs,
-            { mono: mono, planchers: planchers }) + '</div>' +
+            { mono: mono, planchers: planchers, planchersPlan: planchersPlan }) + '</div>' +
           (mono ? "" : '<p class="kta-prof-hint kta-prof-avert">⚠️ ' + _esc(_t("prof.avert")) + '</p>') +
           '<div class="kta-prof-actions">' +
             '<button class="kta-btn kta-btn-ghost kta-btn-small" id="kta-prof-plan" type="button" title="' +

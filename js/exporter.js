@@ -1934,10 +1934,13 @@
         try {
           const img = await loadImage(layerCfg.file);
           // Calque calibré (2 ancres) : dessiné avec la transformation affine équivalente (ctx.transform), comme
-          // sur la carte ; sinon étiré sur le plan principal.
-          const calibrated = (layerCfg.calibration && window.ImageLayerCalibration
-                              && typeof window.ImageLayerCalibration.drawCalibratedImageLayer === "function")
-            ? window.ImageLayerCalibration.drawCalibratedImageLayer(ctx, img, layerCfg.calibration, Wplan, Hplan)
+          // sur la carte ; sinon étiré sur le plan principal. ⚠️ Calage lu par la même cascade que la carte
+          // (map.js : prefs du plan d'abord, puis plan-config), jamais layerCfg.calibration seul.
+          const ILC = window.ImageLayerCalibration;
+          const calage = ILC && typeof ILC.getCalibration === "function"
+            ? ILC.getCalibration(layerCfg.id || layerCfg.label) : layerCfg.calibration;
+          const calibrated = (calage && ILC && typeof ILC.drawCalibratedImageLayer === "function")
+            ? ILC.drawCalibratedImageLayer(ctx, img, calage, Wplan, Hplan)
             : false;
           if (!calibrated) {
             ctx.drawImage(img, 0, 0, Wplan, Hplan);

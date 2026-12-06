@@ -311,6 +311,9 @@ node scripts/check-detection.js || exit $?
 # Additionner des structures : trait de 3 px comble, galerie jamais soudee, types / lignes / niveaux refuses,
 # contour exterieur seul, uid de la premiere garde, traces de suppression, une etape d annulation.
 node scripts/check-additionner.js || exit $?
+node scripts/check-recaler-secteur.js || exit $?
+# Reperes releves : format du fichier, fusion par uid (traces), seuil de la fiche, GPS stable, cablage.
+node scripts/check-reperes-releves.js || exit $?
 
 # Zones a cout (Comble, effondrement) : evitees si un autre chemin existe, jamais bloquantes, traversees et dites
 # sinon ; distance non gonflee ; inaccessible reste dure ; C12 de Verifier le plan en "a revoir".
@@ -339,6 +342,9 @@ node scripts/check-audit-html.js || exit $?
 
 # Photos : reimport ZIP sans effacer les photos du plan, limite de 5 par point.
 node scripts/check-photos.js || exit $?
+
+# Vue 3D en plusieurs fichiers : liste de chargement, precache et espace partage (js/vue3d*.js).
+node scripts/check-vue3d-fichiers.js || exit $?
 
 # Add-ons livres : index, manifestes, fichiers et precache concordent (addons/<nom>/addon.json).
 node scripts/check-addons.js || exit $?

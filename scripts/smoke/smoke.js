@@ -85,7 +85,7 @@ async function jouer(navigateur) {
   page.on("pageerror", function (e) { pb("pageerror", String(e).slice(0, 220)); });
   // Vue 3D (three.js, ~2 Mo) : chargée seulement à son ouverture, jamais par le démarrage ni par un écran du smoke.
   page.on("request", function (r) {
-    if (!/\/lib\/three\/|\/js\/vue3d\.js|\/css\/vue3d\.css/.test(r.url())) return;
+    if (!/\/lib\/three\/|\/js\/vue3d[A-Za-z]*\.js|\/css\/vue3d\.css/.test(r.url())) return;
     pb("chargement", "vue 3D demandée sans être ouverte : " + r.url().replace(BASE, ""));
   });
 

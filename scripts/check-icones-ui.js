@@ -508,7 +508,9 @@ const SRC_INTERFACE = lire("js/interface.js");
     const m = re.exec(l);
     if (m && EMO.test(m[1].replace(/[◀▶]/g, ""))) c3Emoji.push(f + ":" + (i + 1) + "  " + l.trim().slice(0, 100));
   });
-  fautif("js/vue3d.js", /_bouton\([^,\n]+,\s*"[^"]*",\s*"([^"]*)"/);
+  fs.readdirSync(path.join(RACINE, "js")).filter((f) => /^vue3d[A-Za-z0-9]*\.js$/.test(f)).forEach((f) => {
+    fautif("js/" + f, /_bouton\([^,\n]+,\s*"[^"]*",\s*"([^"]*)"/);
+  });
   fs.readdirSync(path.join(RACINE, "js")).filter((f) => /\.js$/.test(f)).forEach((f) => {
     fautif("js/" + f, /class="kta-modal-icon"[^>]*>([^<]*)</);
   });

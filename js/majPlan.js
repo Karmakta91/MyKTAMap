@@ -12,7 +12,8 @@
 // 2. Objets dessinés à la main, groupés par étiquette (points) ou par type (tracés, zones, structures), comme la
 //    Conversion : par groupe, un calque du plan, un nouveau calque, ou laissés dans la session.
 // 3. Le Générateur s'ouvre en mode Modifier sur le ZIP actuel du plan, déjà rempli (createConf.js >
-//    ktaGenerateurMaj) ; l'utilisateur vérifie et génère. Avec le tuilage V2, le Générateur ferme d'abord le plan
+//    ktaGenerateurMaj, repères relevés de la session compris : à eux seuls, ils ouvrent l'assistant) ; l'utilisateur
+//    vérifie et génère. Avec le tuilage V2, le Générateur ferme d'abord le plan
 //    (confirmation) pour libérer la mémoire : la suite le rouvre (remplacement, publication) ou laisse l'accueil.
 // 4. Plan local : télécharger, ou remplacer dans l'app. Plan d'une extension : nouvelle version par la prise
 //    `publierVersion` si l'extension l'autorise, sinon téléchargement seul. Plan du site : téléchargement.
@@ -193,7 +194,8 @@ window.MajPlan = (function () {
     if (typeof window.ktaExportPlanRefuse === "function" && window.ktaExportPlanRefuse()) return false;  // le dit
     const rapatries = CS.listeRapatries();
     const groupes = grouper(CS.candidatsAjout());
-    if (!rapatries.length && !groupes.length) {
+    const nbReperes = _reperesAIntegrer();
+    if (!rapatries.length && !groupes.length && !nbReperes) {
       window.ktaAlerte(t("maj.rien"), { titre: t("maj.titre") });
       return false;
     }
@@ -250,6 +252,8 @@ window.MajPlan = (function () {
           '<p class="kta-fp-ajouts-intro">' + esc(t("maj.etape1.aide")) + '</p>' + html1 +
           '<div class="kta-maj-etape">' + esc(t("maj.etape2.titre")) + '</div>' +
           '<p class="kta-fp-ajouts-intro">' + esc(t("maj.etape2.aide")) + '</p>' + html2 +
+          (nbReperes ? '<p class="kta-fp-ajouts-intro" data-maj-reperes>' +
+            esc(t("maj.reperes", { n: nbReperes })) + '</p>' : '') +
           '<div class="kta-conv-erreur" id="kta-maj-erreur" hidden></div>' +
         '</div>' +
         '<div class="kta-fp-footer">' +
@@ -270,7 +274,7 @@ window.MajPlan = (function () {
     _ov.addEventListener("click", function (ev) {
       const c = ev.target;
       if (c === _ov || (c.closest && c.closest("[data-maj-fermer]"))) { _fermer(); return; }
-      if (c.id === "kta-maj-suivant") _valider(groupes, calques);
+      if (c.id === "kta-maj-suivant") _valider(groupes, calques, nbReperes);
     });
     document.addEventListener("keydown", _onKey, true);
     document.documentElement.appendChild(_ov);
@@ -284,8 +288,15 @@ window.MajPlan = (function () {
     el.hidden = !msg;
   }
 
+  // Repères relevés de la session que le fichier du plan n'a pas : le Générateur les verse (createConf.js >
+  // ktaGenerateurMaj fusionne la liste de session), ils suffisent à faire une nouvelle version.
+  function _reperesAIntegrer() {
+    const KR = window.KtaReperes;
+    return KR && typeof KR.aIntegrer === "function" ? KR.aIntegrer() : 0;
+  }
+
   // ── Étape 3 : construire, puis ouvrir le Générateur prérempli ──────────
-  async function _valider(groupes, calques) {
+  async function _valider(groupes, calques, nbReperes) {
     const CS = window.CalqueSession;
     const coches = Array.prototype.map.call(_ov.querySelectorAll("[data-maj-calque]:checked"), function (cb) {
       return cb.getAttribute("data-maj-calque");
@@ -307,7 +318,7 @@ window.MajPlan = (function () {
         if (lc) choix.push({ g: groupes[i], cible: { id: lc.id, label: lc.label || lc.id, lc: lc } });
       }
     }
-    if (!coches.length && !choix.length) { _erreur(t("maj.err.rien")); return; }
+    if (!coches.length && !choix.length && !nbReperes) { _erreur(t("maj.err.rien")); return; }
     if (calques.length + nouveaux.size > MAX_CALQUES) {
       _erreur(t("maj.err.tropDeCalques", { max: MAX_CALQUES })); return;
     }

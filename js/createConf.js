@@ -665,6 +665,17 @@ function afficherPlanner() {
           </div>
           <div id="pl_geo_status" style="font-size:12px; color:var(--kta-texte-3); margin:6px 2px 0; min-height:18px;"></div>
           <div id="pl_geo_precision" class="kta-planner-info" style="display:none; margin:4px 2px 0;"></div>
+          <!-- Repères relevés (js/reperesReleves.js > generateur) : embarqués dans le ZIP sous data/kta-reperes.json. -->
+          <div class="kta-kmz-section" id="pl_reperes_bloc" style="margin:8px 0;">
+            <div class="kta-kmz-section-titre">${window.ktaIcone("map-pinned") + " " + window.I18n.t("reperes.titre")}</div>
+            <p class="kta-planner-info" style="margin:2px 0 6px;">${window.I18n.t("reperes.gen.info")}</p>
+            <div id="pl_reperes_nb" class="kta-cfg-label"></div>
+            <input type="file" id="pl_reperes_fichier" accept=".json,application/json" hidden>
+            <div class="kta-kmz-pt-actions">
+              <button class="kta-btn kta-btn-ghost kta-btn-small" id="pl_reperes_importer" type="button">${window.ktaIcone("folder-input") + " " + window.I18n.t("reperes.importer")}</button>
+              <button class="kta-btn kta-btn-ghost kta-btn-small" id="pl_reperes_vider" type="button">${window.ktaIcone("trash-2") + " " + window.I18n.t("reperes.vider.btn")}</button>
+            </div>
+          </div>
         </div>
 
         <!-- 📖 v1.37.0 — PDF Histoire (optionnel, avancé). Embed dans le ZIP
@@ -784,6 +795,7 @@ function afficherPlanner() {
   _plannerPlanLegend = null;   // reset état légende plan-level
   _plannerGeorefCharge = null;
   _plannerRepere = null;
+  if (window.KtaReperes) window.KtaReperes.generateur.reinit();
 
   // Mode Simple/Avancé mémorisé (« simple » au premier lancement).
   _appliquerPlannerMode(_lirePlannerMode());
@@ -960,6 +972,7 @@ function afficherPlanner() {
   })();
 
   _bindUploadLabel("pl_baseImage", "pl_baseImage_nom");
+  if (window.KtaReperes) window.KtaReperes.generateur.lier();
   // PDF Histoire multiples : liste {name, file|null, fromZip}. file = upload ; fromZip = ré-embarqué depuis
   // _plannerOrigAssets[name] (mode Modifier). Retirer une ligne = ne pas l'embarquer.
   _bindUploadLabel("pl_histoirePdf", "pl_histoirePdf_nom");
@@ -1714,6 +1727,8 @@ async function _chargerZipModifier(file) {
     const config = JSON.parse(await planConfigFile.text());
     _plannerSourceZip = { sha256: shaZip, taille: file.size, nom: (config.plan && config.plan.name) || "" };
     _plannerRepere = _repereDuPlan(config.plan);
+    // Repères relevés du ZIP (absent = liste vide) ; une mise à jour y fusionne ceux de la session (_appliquerMaj).
+    if (window.KtaReperes) await window.KtaReperes.generateur.depuisFichier(_plannerOrigAssets["kta-reperes.json"]);
     if (_plannerMaj) _plannerMaj.georefReglages = _georefReglagesPourMaj(_plannerMaj.planId, config);
     _preRemplirFormulaire(config);
     _plannerZipStatus(window.I18n.t("gen.zipModif.charge", { name: file.name }), false);
@@ -1731,6 +1746,8 @@ function _appliquerMaj() {
   const maj = _plannerMaj;
   if (!maj || maj.applique) return;
   maj.applique = true;
+  // Repères relevés : liste du plan et liste de la session fusionnées d'office (par uid, le plus récent gagne).
+  if (window.KtaReperes && maj.planId) window.KtaReperes.generateur.fusionnerSession(maj.planId);
   const list = document.getElementById("pl_dataLayers_list");
   const lignes = function() { return list ? list.querySelectorAll(".kta-planner-layer-item") : []; };
   let remplaces = 0, nouveaux = 0;
@@ -4115,6 +4132,9 @@ async function _genererZip() {
       if (_calquesFournis.length) _quoi.push(window.I18n.t("gen.rognage.quoi.calques"));
       if (_geoSaisi) _quoi.push(window.I18n.t("gen.rognage.quoi.georef"));
       if (_calages.length) _quoi.push(window.I18n.t("gen.rognage.quoi.calages"));
+      if (window.KtaReperes && window.KtaReperes.generateur.nombre()) {
+        _quoi.push(window.I18n.t("gen.rognage.quoi.reperes"));
+      }
       if (_rog && _plannerMode === "nouveau" && _quoi.length && typeof window.ktaConfirm === "function") {
         const decaler = await window.ktaConfirm(window.I18n.t("gen.rognage.question", { x: _rog.x, y: _rog.y }) +
           "\n\n" + window.I18n.t("gen.rognage.deplace", { liste: _quoi.join(", ") }), {
@@ -4177,14 +4197,10 @@ async function _genererZip() {
     const _h0 = _niv && _niv.hauteurs["0"];
     if (_niv && multiLevel && Object.keys(_niv.profondeurs).length) planObj.niveauxProfondeur = _niv.profondeurs;
     if (_niv && multiLevel && Object.keys(_niv.hauteurs).length) planObj.niveauxHauteur = _niv.hauteurs;
-    // Planchers : seulement ceux qui diffèrent du défaut (JSON inchangé pour un plan qui n'y touche pas).
-    if (_niv && multiLevel) {
-      const _pl = {};
-      Object.keys(_niv.planchers || {}).forEach(function (k) {
-        if (_niv.planchers[k] !== window.PLANCHER_NIVEAU_DEFAUT) _pl[k] = _niv.planchers[k];
-      });
-      if (Object.keys(_pl).length) planObj.niveauxPlancher = _pl;
-    }
+    // Planchers : seulement ceux qui sont réglés (lireTable ne rend pas un champ laissé au défaut : JSON inchangé pour
+    // un plan qui n'y touche pas). ⚠️ 2 m saisis restent écrits : comme dalle d'un niveau entremêlé, ils ne valent
+    // pas le défaut (config.js > DALLE_ENTRE_DEFAUT).
+    if (_niv && multiLevel && Object.keys(_niv.planchers || {}).length) planObj.niveauxPlancher = _niv.planchers;
     if (_niv && !multiLevel && _h0 && _h0 !== window.HAUTEUR_GALERIE_DEFAUT) {
       planObj.niveauxHauteur = { "0": _niv.hauteurs["0"] };
     }
@@ -4317,6 +4333,13 @@ async function _genererZip() {
     // sonder le serveur (sinon 21 requêtes 404 par ouverture pour un plan sans icône propre).
     planConfigObj.iconsEmbarquees = Array.from(new Set(iconsEmbarquees));
     if (tilingManifest) planConfigObj.tiling = tilingManifest;
+    // Repères relevés : fichier à part, déclaré pour que l'app ne le cherche que s'il existe (aucune requête 404 pour
+    // un plan sans repère). Décalés du rognage accepté, comme le calage.
+    const _reperesTxt = window.KtaReperes ? window.KtaReperes.generateur.pourZip(_decalage) : null;
+    if (_reperesTxt) {
+      dataFolder.file("kta-reperes.json", _reperesTxt);
+      planConfigObj.reperesReleves = "data/kta-reperes.json";
+    }
 
     zip.file("plan-config.json", JSON.stringify(planConfigObj, null, 2));
 

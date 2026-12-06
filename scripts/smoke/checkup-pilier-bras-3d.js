@@ -16,7 +16,7 @@
 //     (le rendu d'avant : un prisme de roche) ; écart borné (PLAFOND_MS).
 // Capture : la face d'un pilier en plein jour, dans KTA_CAPTURES (défaut : dossier temporaire du système).
 // Usage : node scripts/smoke/checkup-pilier-bras-3d.js (SMOKE_PORT pour une autre copie) · code :
-// vue3d.js > _pilierBras, PILIER_BRAS · doc : tracking.md § Vue 3D (textures des structures)
+// vue3dObjets.js > _pilierBras, PILIER_BRAS · doc : vue3d.md (textures des structures)
 // =====================================================================
 "use strict";
 

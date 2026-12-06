@@ -15,7 +15,7 @@
 // GÉORÉFÉRENCEMENT du plan qui la porte (un plan mal calé déplace ses galeries, pas la carte) — le panneau
 // le rappelle (écart de calage des liaisons).
 // 🔒 100 % local : aucun géocodeur, aucune requête.
-// Expose window.OsmCoords : activer(map), desactiver(), estActif() ; exclusif avec window.OsmMesure (ils se
+// Expose window.OsmCoords : activer(map), desactiver([carte]), estActif() ; exclusif avec window.OsmMesure (ils se
 //   désarment mutuellement, cf activer).
 // Doc : docs/architecture/vue-osm.md
 // =====================================================================
@@ -137,7 +137,7 @@
       window.addEventListener("orientationchange", _onResize);
     } catch (e) {}
     _floater.querySelector("#kta-osm-coord-copy").addEventListener("click", _copier);
-    _floater.querySelector("#kta-osm-coord-close").addEventListener("click", desactiver);
+    _floater.querySelector("#kta-osm-coord-close").addEventListener("click", function () { desactiver(); });
 
     _onClic = function (e) { _poser(e.latlng); };
     _map.on("click", _onClic);
@@ -145,8 +145,11 @@
     _majPanneau();
   }
 
-  function desactiver() {
+  // ⚠️ `carte` facultative : donnée, l'outil ne se ferme que s'il est armé sur CETTE carte (le démontage d'une
+  // carte ne ferme pas l'outil ouvert sur l'autre, accueil et Vue OSM partagent ce module).
+  function desactiver(carte) {
     if (!_actif) return;
+    if (carte && carte !== _map) return;
     _actif = false;
     // Tout démonter, dans l'ordre inverse : un `click` laissé déplacerait un marqueur invisible, et le curseur
     // croix ferait croire l'outil armé.

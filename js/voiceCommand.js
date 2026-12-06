@@ -209,15 +209,20 @@
     return true;
   }
 
+  // 🩸 Le bouton peut naître avant les dictionnaires : relu à la fin du chargement et à chaque changement de langue.
+  function _etiqueterMic() {
+    if (!_micButton || !window.I18n || typeof window.I18n.has !== "function" || !window.I18n.has("voice.mic.aria")) return;
+    _micButton.setAttribute("aria-label", _t("voice.mic.aria"));
+    _micButton.title = _t("voice.mic.title");
+  }
+
   function _injectMicButton() {
     if (_micButton || !SR || !_langueFr()) return;
     const btn = document.createElement("button");
     btn.id        = "kta-voice-mic";
     btn.className = "kta-voice-mic";
     btn.type      = "button";
-    btn.setAttribute("aria-label", _t("voice.mic.aria"));
     btn.setAttribute("aria-pressed", "false");
-    btn.title     = _t("voice.mic.title");
     btn.innerHTML = "🎤";
     btn.addEventListener("click", function(e) {
       e.preventDefault();
@@ -227,6 +232,7 @@
     });
     document.body.appendChild(btn);
     _micButton = btn;
+    _etiqueterMic();
   }
 
   function _removeMicButton() {
@@ -658,6 +664,7 @@
   function _surChangementLangue() {
     if (_langueFr()) {
       if (_enabled && isSupported()) _injectMicButton();
+      _etiqueterMic();
     } else {
       stopListening();
       _hideLiveOverlay();
@@ -666,6 +673,9 @@
   }
   if (window.I18n && typeof window.I18n.onChange === "function") {
     window.I18n.onChange(_surChangementLangue);
+  }
+  if (window.I18n && typeof window.I18n.init === "function") {
+    window.I18n.init().then(_surChangementLangue, function() {});
   }
   if (document.readyState === "complete" || document.readyState === "interactive") {
     _initUI();

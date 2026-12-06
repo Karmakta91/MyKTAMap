@@ -877,6 +877,11 @@ function _creerGroupeAccordeon(config) {
     btnPrincipal.href      = "#";
     btnPrincipal.setAttribute("role", "button");
     btnPrincipal.title     = config.titre;
+    // Pastille facultative (module qui la fournit) : le bouton devient hôte, tenu à jour par ce module.
+    if (typeof config.pastille === "function") {
+      btnPrincipal.setAttribute("data-kta-verif-hote", "");
+      btnPrincipal.insertAdjacentHTML("beforeend", config.pastille());
+    }
 
     // 🔒 Outil de dessin grisé (lecture seule) : posé AVANT l'écouteur du groupe, qu'il coupe
     // (stopImmediatePropagation). Droit revenu sans événement : on dégrise et le clic passe.
@@ -1078,7 +1083,7 @@ function _creerTuileTracker(sub) {
   tile.className = "kta-tracker-modal-tile";
   if (sub.cssClass) tile.classList.add(sub.cssClass);
   // ⚠️ contrat : `carte: true` = la tuile agit sur la carte 2D ; ouverte depuis la vue 3D (bouton 🧭 de sa colonne),
-  // elle ferme d'abord la 3D (vue3d.js > _ouvrirTracker).
+  // elle ferme d'abord la 3D (vue3dOutils.js > _ouvrirTracker).
   if (sub.carte) tile.dataset.carte = "1";
   if (typeof sub.isActive === "function") {
     try { if (sub.isActive()) tile.classList.add("kta-actif"); } catch(e) {}
@@ -1107,11 +1112,6 @@ function _creerTuileTracker(sub) {
                     : titreFixe;
   tile.appendChild(ic);
   tile.appendChild(lbl);
-  // Pastille facultative (balisage fixe du module qui la fournit, relu à chaque ouverture du menu).
-  if (typeof sub.dynamicPastille === "function") {
-    const html = sub.dynamicPastille();
-    if (html) { lbl.setAttribute("data-kta-verif-hote", ""); lbl.insertAdjacentHTML("beforeend", html); }
-  }
   // Ligne d'aide facultative sous le libellé (texte brut, relu à chaque ouverture du menu).
   if (typeof sub.dynamicAide === "function") {
     const aide = sub.dynamicAide();
@@ -1145,22 +1145,43 @@ function _vue3dRaison() {
   return (Number.isFinite(sc) && sc > 0) ? null : "vue3d.sansEchelle";
 }
 
+// ⚠️ contrat : les fichiers de la vue 3D, dans leur ordre d'exécution (le premier crée l'espace interne partagé, le
+// dernier lie les noms et pose window.KtaVue3D). Même liste dans sw.js > ASSETS_TO_CACHE et dans le README
+// (scripts/check-vue3d-fichiers.js). 🏷️ ancre:vue3d-fichiers
+const VUE3D_FICHIERS = ["js/vue3d.js", "js/vue3dObjets.js", "js/vue3dTextures.js", "js/vue3dNiveaux.js", "js/vue3dDeplacement.js", "js/vue3dInterface.js", "js/vue3dOutils.js", "js/vue3dApi.js"];
 let _vue3dChargement = null;
+// Téléchargés en parallèle, exécutés dans l'ordre (async = false). Un fichier en échec : rien de la 3D n'est gardé
+// (KtaVue3D retiré, scripts ôtés) et le prochain toucher recharge le tout.
 function _chargerVue3D() {
   if (window.KtaVue3D) return Promise.resolve(true);
   if (!_vue3dChargement) {
     _vue3dChargement = new Promise(function(resolve) {
-      const s = document.createElement("script");
-      s.src = "js/vue3d.js";
-      s.addEventListener("load", function() { resolve(!!window.KtaVue3D); });
-      s.addEventListener("error", function() { s.remove(); resolve(false); });
-      document.head.appendChild(s);
+      const scripts = [];
+      let echec = false, restants = VUE3D_FICHIERS.length;
+      const fin = function() {
+        restants--;
+        if (restants > 0) return;
+        if (echec) {
+          delete window.KtaVue3D;
+          scripts.forEach(function(s) { s.remove(); });
+        }
+        resolve(!echec && !!window.KtaVue3D);
+      };
+      VUE3D_FICHIERS.forEach(function(src) {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = false;
+        s.addEventListener("load", fin);
+        s.addEventListener("error", function() { echec = true; fin(); });
+        scripts.push(s);
+        document.head.appendChild(s);
+      });
     }).then(function(ok) { if (!ok) _vue3dChargement = null; return ok; });
   }
   return _vue3dChargement;
 }
-// vue3d.js seul (three.js attend l'ouverture de la vue) : aussi pour la fiche des raccourcis (shortcutsCheatsheet.js),
-// qui lit KtaVue3D.raccourcis(). → Promise<bool>.
+// Fichiers de la 3D seuls (three.js attend l'ouverture de la vue) : aussi pour la fiche des raccourcis
+// (shortcutsCheatsheet.js), qui lit KtaVue3D.raccourcis(). → Promise<bool>.
 window.ktaChargerVue3D = _chargerVue3D;
 
 // Indicateur entre le toucher et la scène (ComputeLoader : une image peinte avant le travail synchrone de
@@ -1747,7 +1768,7 @@ function _ouvrirFlyout(groupId, opts) {
   }, 0);
 }
 
-// Sous-menus d'un groupe d'outils ouverts hors de la barre de droite (vue 3D, js/vue3d.js > _ouvrirOutil) : le même
+// Sous-menus d'un groupe d'outils ouverts hors de la barre de droite (vue 3D, js/vue3dInterface.js > _ouvrirOutil) : le même
 // panneau, les mêmes types (customs, ➕ compris) et les mêmes gestes ; `opts` comme _ouvrirFlyout.
 window.ktaOuvrirOutils = function(groupId, opts) { _ouvrirFlyout(groupId, Object.assign({ vue3d: true }, opts || {})); };
 window.ktaFermerOutils = function() { _fermerFlyout(); };
@@ -2215,7 +2236,7 @@ function initInterface() {
 
   // Charger / Importer (solo) : ouvre directement le sélecteur de fichier, l'extension choisit le parcours
   // (session .json / .zip ou GPX, interfaceImportExport.js). « Changer de plan » n'y est pas : header et
-  // titre du plan le font déjà ; l'Éditeur de données du plan vit dans ⬆️ Exporter (décision produit).
+  // titre du plan le font déjà ; l'Éditeur de données a son propre bouton, sous Exporter.
   _creerGroupeAccordeon({
     id: "charger",
     iconePrincipale: window.ktaIcone("folder-open"),
@@ -2273,15 +2294,6 @@ function initInterface() {
       { icone: window.ktaIcone("sliders-horizontal"), titreCle: "export.lanceur.avance", section: "session", onClick: function() {
           _ouvrirExportSession("advanced");
         } },
-      // Pastille : bloquants de la passe légère de Vérifier le plan (js/verifierPlanAuto.js).
-      { icone: window.ktaIcone("table"), titreCle: "export.lanceur.editeur", section: "session",
-        dynamicPastille: function() {
-          return window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : "";
-        },
-        onClick: function() {
-          if (window.ouvrirTableEditor) window.ouvrirTableEditor();
-          else window.ktaAlerte(window.I18n.t("ui.alert.tableEditorIndispo"), { type: "erreur" });
-        } },
       // Assistant « Mettre à jour le plan » (js/majPlan.js) : session et calques → Générateur prérempli.
       { icone: window.ktaIcone("refresh-cw"), titreCle: "export.lanceur.majPlan", section: "plan", onClick: function() {
           if (window.MajPlan && typeof window.MajPlan.ouvrir === "function") window.MajPlan.ouvrir();
@@ -2296,6 +2308,20 @@ function initInterface() {
           _ouvrirExportSession("extern", { format: "geojson" });
         } }
     ]
+  });
+
+  // Éditeur de données (solo), juste sous Exporter : ouvre la fenêtre des outils de données (js/tableEditor.js).
+  _creerGroupeAccordeon({
+    id: "editeur-donnees",
+    iconePrincipale: window.ktaIcone("table"),
+    titre: window.I18n.t("ui.group.editeur"),
+    position: "topleft",
+    // Bloquants de la passe légère de Vérifier le plan (js/verifierPlanAuto.js), absente à 0.
+    pastille: function() { return window.KtaVerifierPlanAuto ? window.KtaVerifierPlanAuto.pastilleHtml() : ""; },
+    soloAction: function() {
+      if (window.ouvrirTableEditor) window.ouvrirTableEditor();
+      else window.ktaAlerte(window.I18n.t("ui.alert.tableEditorIndispo"), { type: "erreur" });
+    }
   });
 
   // Historique : dernier groupe de la sidebar gauche (déclaré après save). Ctrl+Z / Ctrl+Y vivent
@@ -2809,7 +2835,7 @@ _setGroupeModeActif("tracker", isTracking, null);
         }
       },
       // Distance totale des tracés : une mesure (lecture), pas un geste de dessin. Aussi en vue 3D : panneau par-dessus
-      // la vue, tronçons comptés (niveau de la vue) surlignés au sol (vue3d.js > _majDistTot).
+      // la vue, tronçons comptés (niveau de la vue) surlignés au sol (vue3dObjets.js > _majDistTot).
       { icone: window.ktaIcone("sigma"), titre: window.I18n.t("ui.trace.distanceTotale"),
         onClick: function() {
           if (typeof window.ouvrirRoadsDistanceFloater === "function") {
@@ -3234,7 +3260,7 @@ _setGroupeModeActif("tracker", isTracking, null);
   // Sol et relief : le sol d'une galerie relevé (remblai, masse non exploitée : la sorte se choisit dans la fiche) ou
   // abaissé (creux, trou qui débouche), et la zone jonction (sol qui monte d'un niveau à l'autre). Même objet
   // `masse-sol` que la « masse au sol » des plans existants. Déclaré entre l'ajout de point et Tracés : l'ordre
-  // d'ajout fixe sa place dans la barre (et dans la colonne d'outils de la vue 3D, vue3d.js > GROUPES_DESSIN).
+  // d'ajout fixe sa place dans la barre (et dans la colonne d'outils de la vue 3D, vue3dOutils.js > GROUPES_DESSIN).
   _creerGroupeAccordeon({
     id: "sol",
     iconePrincipale: window.ktaIcone("m-sol-relief"),

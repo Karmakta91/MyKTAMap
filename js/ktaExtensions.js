@@ -1163,6 +1163,30 @@
     return out;
   }
 
+  // ── Repères relevés de la session (vraies positions GPS de points du plan, KtaReperes ; contrat : §3) ──
+  // reperesSession(planId) → { reperes, tombstones } : copie de la liste de SESSION seule (celle du fichier du plan
+  // est la même sur chaque appareil qui a le plan) ; appliquerReperes(lot, planId) → { appliques } : fusion par uid
+  // (le plus récent gagne, une trace postérieure ou égale l'emporte), dates gardées telles quelles. Changement signalé
+  // par `mktm:reperes-change` { planId, local } (local : relevé, import, retrait, vidage sur cet appareil ; false :
+  // lot appliqué). Sans extension, personne ne les appelle.
+  // 🔒 null sans plan prêt ou si le plan prêt n'est pas `planId` (même garde que changementsDepuis) : la liste en
+  // mémoire peut être celle d'un AUTRE plan. Appliquer n'est pas écrire : permis en lecture seule (un Lecteur reçoit).
+  function _reperesPrets(planId) {
+    if (!planPret()) return null;
+    if (planId !== undefined && planId !== null && planId !== (window._currentLoadedPlanId || null)) return null;
+    const R = window.KtaReperes;
+    return (R && typeof R.listeSession === "function" && typeof R.appliquerSession === "function") ? R : null;
+  }
+  function reperesSession(planId) {
+    const R = _reperesPrets(planId);
+    return R ? JSON.parse(JSON.stringify(R.listeSession(window._currentLoadedPlanId))) : null;
+  }
+  function appliquerReperes(lot, planId) {
+    const R = _reperesPrets(planId);
+    if (!R || !lot || typeof lot !== "object") return null;
+    return R.appliquerSession(JSON.parse(JSON.stringify(lot)), window._currentLoadedPlanId);
+  }
+
   // ── Actions du compte (Mon profil, Configuration) ──
   // Selon le LIEU (« profil » | « config »), les actions proposées : en tête de « Mon profil » sous le compte
   // connecté ; dans ⚙️ Configuration, un bloc « Installation ». Texte seulement (60 car.), 10 au plus, action
@@ -1792,7 +1816,7 @@
       return { x: p.x, y: p.y, niveau: Number.isInteger(n) ? n : null, suiviActif: !!e.suiviActif, ts: Date.now() };
     } catch (e) { return null; }
   }
-  // Place de la vue 3D en mode libre (vue3d.js > _publierPosition) : `presence.vue3d(p)`, facultatif, reçoit
+  // Place de la vue 3D en mode libre (vue3dInterface.js > _publierPosition) : `presence.vue3d(p)`, facultatif, reçoit
   // { x, y, niveau, cap, source: "vue3d", ts } (coordonnées plan, cap en degrés depuis le haut du plan), ou null en
   // repassant en suivi et à la fermeture. ⚠️ contrat : ce n'est PAS la position du tracker (jamais recalé) ; une
   // extension qui la partage garde `source: "vue3d"` pour qu'on ne la prenne pas pour une position suivie.
@@ -2606,6 +2630,8 @@
     legendeSession: legendeSession,
     appliquerLegende: appliquerLegende,
     usagesLegende: usagesLegende,
+    reperesSession: reperesSession,
+    appliquerReperes: appliquerReperes,
     effacerDonneesExtension: effacerDonneesExtension,
     secoursAppliquer: secoursAppliquer,
     compte: compte,

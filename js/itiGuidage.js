@@ -17,9 +17,11 @@
 //   {s, dist, x, y}
 //   · texteAction · longueurRaccordsPx · alerteRaccord → {distM, role, label}|null · ouvrirFeuilleDeRoute ·
 //   onPosition(pos) (tracking.js, chaque pas) · rafraichir · etat() · apercu(pos, {cap, sPrec}) (sans toucher
-//   l'état : vue 3D en mode libre) · getPref/setPref("auto"|"jamais") · agir("recalculer"|"ici"|"ignorer"[, {apres}])
+//   l'état : vue 3D en mode libre) · getPref/setPref("auto"|"jamais") (seul interrupteur, 2D et 3D)
+//   · agir("recalculer"|"ici"|"ignorer"[, {apres}])
 //   · rendreEncart(conteneur, resume) (encart « reste » : _resume, bandeau 2D, vue 3D, écran XL)
-//   · survol(fournisseur | null) (survol de la carte : le bandeau parle pour lui, itiSurvolCarte.js).
+//   · survol(fournisseur | null) (survol de la carte : le bandeau parle pour lui, itiSurvolCarte.js)
+//   · heberger(hote | null) / montrer(v) (le MÊME bandeau posé et rempli par la vue 3D : un seul dans le DOM).
 // ⚠️ Cap : degrés, 0 = haut du plan, sens horaire (= tracking.js) ; écart sortie − entrée > 0 = DROITE.
 // Garde-fou : scripts/check-guidage.js · Doc : docs/architecture/tracking.md §Guidage
 // =========================
@@ -467,7 +469,9 @@
   function _esc(s) { return window.ktaEsc(s); }
 
   // ── Feuille de route : toutes les consignes, sans tracker ──
-  function ouvrirFeuilleDeRoute(road) {
+  // `opts.carte === false` (ouverte devant une vue qui cache la carte) : les lignes ne mènent nulle part, ni
+  // coordonnées ni « Voir sur la carte ».
+  function ouvrirFeuilleDeRoute(road, opts) {
     const guide = construire(road);
     if (!guide) return;
     const e = guide.echelle;
@@ -522,6 +526,12 @@
           '<ol class="kta-guid-feuille-liste">' + lignes + '</ol>' +
         '</div>' +
       '</div>';
+    if (opts && opts.carte === false) {
+      modal.classList.add("kta-guid-feuille-sans-carte");
+      modal.querySelectorAll(".kta-guid-feuille-ligne").forEach(function(li) {
+        li.removeAttribute("data-x"); li.removeAttribute("data-y"); li.removeAttribute("title");
+      });
+    }
     document.documentElement.appendChild(modal);
 
     function fermer() { modal.remove(); }
@@ -605,6 +615,8 @@
   const CONTINUER_M  = 100;    // au-delà : « Continuer sur … »
 
   let _el = null;
+  let _hote = null;            // vue 3D qui porte le bandeau (heberger), null : il est à la carte
+  let _croixCachee = false;
   let _road = null, _guide = null;
   let _sPrev = 0, _sMax = 0, _dejaSurTrajet = false;
   let _horsCompte = 0, _demiCompte = 0;
@@ -616,9 +628,18 @@
   function getPref() {
     try { return localStorage.getItem(LS_PREF) === "jamais" ? "jamais" : "auto"; } catch(e) { return "auto"; }
   }
+  // ⚠️ contrat (décision produit) : le SEUL interrupteur du guidage, en 2D comme en 3D (tuile 🪧 du menu Tracker,
+  // croix du bandeau, 🪧 de la tuile ⚙️ de la vue 3D). Annonce `kta:guidagePrefChange` (window, detail { pref }) :
+  // la vue 3D y relit son bouton, son bandeau et ses chevrons.
   function setPref(v) {
-    try { localStorage.setItem(LS_PREF, v === "jamais" ? "jamais" : "auto"); } catch(e) {}
+    const pref = v === "jamais" ? "jamais" : "auto";
+    try { localStorage.setItem(LS_PREF, pref); } catch(e) {}
     _maj();
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("kta:guidagePrefChange", { detail: { pref: pref } }));
+      }
+    } catch(e) { console.warn("[ItiGuidage] kta:guidagePrefChange :", e); }
   }
 
   function _roadActive() {
@@ -724,8 +745,13 @@
     _alerte = null; _ignoreEcart = false;
   }
 
+  // ⚠️ contrat : UN seul bandeau dans le DOM, pour la carte comme pour la vue 3D (heberger). Retiré du document par
+  // autre chose (hors hébergement) : remis au <body>, jamais recréé (ses écouteurs restent les siens).
   function _creerBandeau() {
-    if (_el && _el.isConnected) return _el;
+    if (_el) {
+      if (!_el.isConnected && !_hote) document.body.appendChild(_el);
+      return _el;
+    }
     _el = document.createElement("div");
     _el.id = "kta-guid-bandeau";
     _el.className = "kta-guid-bandeau";
@@ -746,25 +772,36 @@
       '<div class="kta-guid-actions"></div>';
     _el.style.display = "none";
     document.body.appendChild(_el);
+    // Toucher la consigne : la feuille de route (celle de l'hôte, sans lien vers la carte, pendant la vue 3D).
     _el.querySelector(".kta-guid-corps").addEventListener("click", function() {
+      if (_hote) { if (typeof _hote.feuille === "function") _hote.feuille(); return; }
       if (_road) ouvrirFeuilleDeRoute(_road);
     });
-    // La croix ÉTEINT le guidage (réglage « Jamais », tuile 🪧 à off) ; la tuile le rallume.
+    // ⚠️ contrat (décision produit) : la croix ÉTEINT le guidage, en 2D comme en 3D (réglage « Jamais », tuile 🪧 du
+    // menu Tracker à off) ; la tuile le rallume. Cachée en urgence et pendant un survol (■ l'arrête).
     _el.querySelector(".kta-guid-fermer").addEventListener("click", function() {
-      if (_survolEtat()) return;   // croix cachée pendant un survol (■ l'arrête)
+      if (_croixCachee) return;
       setPref("jamais");
       _toast(_t("guid.toast.masque"), "info");
+      if (_hote) {
+        _el.style.display = "none";
+        _dernierRendu = "";
+        if (typeof _hote.maj === "function") _hote.maj();
+      }
     });
     _el.querySelector(".kta-guid-actions").addEventListener("click", function(ev) {
       const b = ev.target.closest && ev.target.closest("[data-guid-action]");
-      if (b) _action(b.getAttribute("data-guid-action"));
+      if (b) {
+        const id = b.getAttribute("data-guid-action");
+        if (_hote && typeof _hote.agir === "function") _hote.agir(id); else _action(id);
+      }
       const c = ev.target.closest && ev.target.closest("[data-guid-survol]");
       if (c && _survol && typeof _survol.agir === "function") _survol.agir(c.getAttribute("data-guid-survol"));
     });
     return _el;
   }
 
-  // Encart d'un bandeau (2D ici, 3D dans vue3d.js, écran XL dans emergencyMode.js) : une ligne, destination puis
+  // Encart du bandeau (carte et vue 3D) et de l'écran XL (emergencyMode.js) : une ligne, destination puis
   // distance et temps. ⚠️ contrat : `conteneur` porte la classe .kta-guid-resume-ligne (flex, sans retour à la ligne) ;
   // seule la destination rétrécit (ellipse), le reste garde sa largeur. L'espace entre les deux morceaux est un nœud
   // texte : invisible en flex (l'écart vient de `gap`), il garde `textContent === resume.texte`. Textes échappés.
@@ -778,10 +815,12 @@
     conteneur.title = resume.texte;
   }
 
+  // Hébergé, l'état du guidage suit le tracker mais l'hôte seul peint (montrer).
   function _cacher() {
+    _etat = { visible: false };
+    if (_hote) return;
     if (_el) _el.style.display = "none";
     _dernierRendu = "";
-    _etat = { visible: false };
   }
 
   function _toast(msg, type) {
@@ -942,25 +981,30 @@
                fleche: tx.fleche, urgence: urgence, picto: tx.picto, s: r.s, sCible: r.sCible, resume: resume });
   }
 
-  // Bandeau peint depuis un état prêt (consigne du suivi : _rendu ; survol de la carte : _renduSurvol).
-  // `v.commandes` (survol seulement) : boutons { id, label, titre, ico, presse } rendus à la place des actions
-  // d'écart, croix cachée ; `v.danger` : liseré rouge.
+  // Bandeau peint depuis un état prêt (consigne du suivi : _rendu ; survol de la carte : _renduSurvol). Hébergé (vue
+  // 3D), l'état du guidage est tenu mais rien n'est peint : l'hôte peint ce qu'il montre (montrer → _dessiner).
   function _peindre(v) {
-    const el = _creerBandeau();
-    const icone = v.icone, principal = v.principal, sous = v.sous, fleche = v.fleche, actions = v.actions || [];
-    const picto = v.picto, urgence = v.urgence, resume = v.resume, commandes = v.commandes || null;
-
     // `s` / `sCible` (px le long du trajet) : position et prochaine consigne, pour les chevrons de la vue 3D.
     _etat = {
-      visible: true, mode: v.mode, icone: icone, principal: principal, sous: sous, actions: actions,
-      fleche: fleche, urgence: urgence, picto: picto, s: v.s, sCible: v.sCible, resume: resume,
-      survol: !!commandes
+      visible: true, mode: v.mode, icone: v.icone, principal: v.principal, sous: v.sous, actions: v.actions || [],
+      fleche: v.fleche, urgence: v.urgence, picto: v.picto, s: v.s, sCible: v.sCible, resume: v.resume,
+      survol: !!v.commandes
     };
+    if (!_hote) _dessiner(v);
+  }
 
+  // `v.commandes` (survol de la carte) : boutons { id, label, titre, ico, presse } rendus à la place des actions
+  // d'écart ; `v.survol` (survol de la vue 3D, ses commandes sont dans sa barre) ; croix cachée dans les deux cas et
+  // en urgence ; `v.danger` : liseré rouge.
+  function _dessiner(v) {
+    const el = _creerBandeau();
+    const icone = v.icone || "", principal = v.principal || "", sous = v.sous || "", actions = v.actions || [];
+    const fleche = typeof v.fleche === "number" ? v.fleche : null;
+    const picto = v.picto, urgence = !!v.urgence, resume = v.resume || null, commandes = v.commandes || null;
     const cle = [v.mode, icone, principal, sous, fleche, urgence, picto,
                  actions.map(function(a) { return a.id; }).join(), resume ? resume.texte : "",
                  commandes ? commandes.map(function(c) { return c.id + (c.ico || "") + (c.presse ? "*" : ""); }).join() : "",
-                 v.danger ? "danger" : ""].join("|");
+                 v.danger ? "danger" : "", v.survol ? "survol" : ""].join("|");
     el.style.display = "";
     if (cle === _dernierRendu) return;
     _dernierRendu = cle;
@@ -980,7 +1024,8 @@
     corps.title = _t("guid.bandeau.ouvrir");
     const fermer = el.querySelector(".kta-guid-fermer");
     // Pas de croix en sortie d'urgence, ni pendant un survol (elle couperait le guidage : ■ arrête le survol).
-    fermer.style.display = (urgence || commandes) ? "none" : "";
+    _croixCachee = !!(urgence || commandes || v.survol);
+    fermer.style.display = _croixCachee ? "none" : "";
     fermer.title = _t("guid.bandeau.fermer");
     fermer.setAttribute("aria-label", _t("guid.bandeau.fermer"));
     _rendreEncart(el.querySelector(".kta-guid-resume"), resume);
@@ -1037,7 +1082,8 @@
   function _maj(posForcee) {
     const road = _roadActive();
     if (road !== _road) _reinitialiser(road);
-    const sv = road ? _survolEtat() : null;
+    // Hébergé (vue 3D) : le survol de la carte resté en pause dessous ne parle pas, la vue a le sien.
+    const sv = road && !_hote ? _survolEtat() : null;
     if (sv && _renduSurvol(sv)) return;
     const urgence = !!(road && road.urgence);
     // En sortie d'urgence, affiché même réglé sur « Jamais » : l'utilisateur vient de demander le chemin.
@@ -1109,6 +1155,46 @@
     };
   }
 
+  // ── Bandeau hébergé par la vue 3D ──
+  // ⚠️ contrat : la vue 3D ne fabrique pas de bandeau, elle PLACE celui-ci. heberger({ parent, classe, feuille, agir,
+  // maj }) le déplace au bout de `parent` (classe de placement ajoutée), caché jusqu'au premier montrer ; heberger(null)
+  // le rend au <body>, classe et `top` posés par l'hôte retirés, et la carte reprend la main aussitôt. Pendant
+  // l'hébergement, l'état du guidage (etat(), écran XL) suit toujours le tracker ; le bandeau montre ce que l'hôte
+  // donne. Consigne touchée : hote.feuille() ; bouton d'écart : hote.agir(id) ; croix touchée : « Jamais » et toast
+  // comme en 2D, puis hote.maj(). → l'élément du bandeau.
+  function heberger(hote) {
+    const el = _creerBandeau();
+    _dernierRendu = "";
+    if (_hote && _hote.classe) el.classList.remove(_hote.classe);
+    if (hote && hote.parent) {
+      _hote = hote;
+      if (hote.classe) el.classList.add(hote.classe);
+      el.style.display = "none";
+      hote.parent.appendChild(el);
+      return el;
+    }
+    _hote = null;
+    el.style.removeProperty("top");
+    document.body.appendChild(el);
+    _maj();
+    return el;
+  }
+
+  // Consigne montrée par l'hôte (même forme que l'état du guidage : mode, icone, principal, sous, fleche, picto,
+  // actions, resume, urgence ; `danger`, `survol`), ou null. ⚠️ contrat (décision produit) : réglé sur « Jamais »,
+  // rien n'est montré, sauf un guidage d'urgence ou un survol (comme en 2D). → true si le bandeau est montré.
+  function montrer(v) {
+    if (!_hote) return false;
+    const el = _creerBandeau();
+    if (!v || v.visible === false || (!v.urgence && !v.survol && getPref() !== "auto")) {
+      el.style.display = "none";
+      _dernierRendu = "";
+      return false;
+    }
+    _dessiner(v);
+    return true;
+  }
+
   function onPosition(pos) {
     try { _maj(pos); } catch(e) { console.warn("[ItiGuidage] mise à jour échouée :", e); }
   }
@@ -1148,6 +1234,8 @@
   G.rendreEncart         = _rendreEncart;                // même encart dans la vue 3D et l'écran XL
   // Survol de la carte : fournisseur d'état (ou null pour rendre la main au guidage), cf _renduSurvol.
   G.survol               = function(f) { _survol = (typeof f === "function") ? f : null; _dernierRendu = ""; _maj(); };
+  G.heberger             = heberger;                     // vue 3D : le bandeau posé chez elle (null : rendu)
+  G.montrer              = montrer;                      // vue 3D : ce que le bandeau hébergé dit
 
   window.ItiGuidage = G;
   console.log("[ItiGuidage] Module chargé");

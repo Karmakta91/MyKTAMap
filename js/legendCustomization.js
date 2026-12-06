@@ -180,6 +180,7 @@ window.LegendCustomization = (function() {
   // l'échange du Générateur s'enregistrent sur la carte, et celles qui en sortent reviennent à leur repli.
   function loadSessionState(state) {
     _sessionState = _normalize(state);
+    _monterVersion();
     _fireCustomChange();
   }
 
@@ -403,7 +404,15 @@ window.LegendCustomization = (function() {
   let _persistSuspendu = false;
   function suspendPersist(on) { _persistSuspendu = !!on; }
 
+  // La légende de la session est lue par la vue 3D (empreinte de vue3dNiveaux.js > _majDonnees) ; libellés, entrées
+  // masquées et types perso ne repeignent pas la carte, donc n'émettent rien : version des données montée
+  // (utils.js > ktaMonterVersionDonnees), sans signal ni sauvegarde. Même pendant l'échange du Générateur.
+  function _monterVersion() {
+    if (typeof window.ktaMonterVersionDonnees === "function") window.ktaMonterVersionDonnees();
+  }
+
   function _persistSession() {
+    _monterVersion();
     if (_persistSuspendu) return;
     // Sans SessionPersist : no-op (prochaine sauvegarde automatique).
     if (window.SessionPersist && typeof window.SessionPersist.save === "function") {

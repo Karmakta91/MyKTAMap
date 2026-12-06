@@ -127,7 +127,8 @@ tick n'en paie plus que ~0,2 ms. Il sérialise si l'un de ces signaux est vrai, 
   (vue du plan, `plans-loader.md` § Vue retrouvée) ;
 - **empreinte légère changée** (`_signatureLegere`, sans copie ni JSON de la session) : nombres de points / tracés /
   zones / structures / points de mesure, mode de mesure, longueur et dernier pas de la timeline du suivi, début du
-  suivi, nombres de traces, filtres. Attrape les ajouts sans geste (pas du podomètre, `devicemotion`).
+  suivi, nombres de traces, empreinte des repères relevés (`KtaReperes.signature`), filtres. Attrape les ajouts sans
+  geste (pas du podomètre, `devicemotion`).
 
 Les modules qui appellent `SessionPersist.save()` eux-mêmes (ajuster, calques, convertir, éditeur, historique,
 légende, extensions, mise à jour du plan, photos, POI précis, raccords, sélection, utils…) sérialisent toujours,
@@ -138,6 +139,14 @@ réessaie). `SessionPersist.marquerSale()` : signal neutre pour un futur chemin 
 `SessionPersist.etatTick()` (`sautes`, `complets`, `sale`, `geste`). Hors du slot de session, donc hors de ce tick :
 photos (IndexedDB des photos), favoris, carnet des sorties (leur propre stockage). Garde-fou :
 `checkup-session-sale.js` (repos sans sérialisation, chaque type modifié sans geste, filets, onglet tué).
+
+**Repères relevés** (`js/reperesReleves.js`, format : `data-formats.md` § Repères relevés) : clé `reperes`
+(`{ reperes, tombstones }`, `null` si vide) du payload. Remise à zéro par `onPlanLoaded` (`KtaReperes.surPlan`,
+qui lit aussi le fichier du plan), restaurée par `_applyRestore` (`KtaReperes.restaurer`), comptée par
+`_isEmptyState` (une session de repères seuls n'est pas supprimée, mais n'ouvre pas « Session restaurée »).
+⚠️ `clear()` n'y touche pas (décision produit : relevés de terrain) ; la liste est réécrite au tick suivant. Comprise
+dans les copies 📦 Backups et l'export du profil (slot entier) ; absente de l'export et de l'import de fichier de
+session : la liste a son propre export JSON.
 
 #### 9.1 Import d'un fichier de session (`interfaceImportExport.js > ouvrirImportSession`)
 
@@ -440,7 +449,7 @@ Pour ne pas casser Pathfinder + Itinéraire :
 - `window.SearchPoints.findByQuery(q)` → idem
 - `window.SearchPoints.prendreChoix(fn)` → fonction qui retire le preneur : pendant qu'un module recouvre la carte
   (vue 3D), `_aller` donne le résultat choisi à `fn({ kind, item, layerId, label })` au lieu de déplacer la carte ;
-  `true` = pris. Fenêtre, portée et filtres inchangés. Usage : `tracking.md` § Vue 3D › Rechercher.
+  `true` = pris. Fenêtre, portée et filtres inchangés. Usage : `vue3d.md` § Rechercher.
 
 Le format unifié (avec `kind`) est strictement INTERNE au module pour le rendu UI.
 
@@ -637,7 +646,7 @@ durable ne garde que les objets (points, tracés, zones, structures).
 - **Pile unique** : retirer des entrées au milieu est sûr, chaque entrée ne restaure que sa catégorie. Zone dessinée
   puis mesure : ⏪ défait les gestes de mesure, puis la zone ; outil fermé, ⏪ défait directement la zone.
 - Aucune entrée n'est sauvée avec la session (l'historique est en RAM) ; les points de mesure, eux, le sont comme avant.
-- Vue 3D : bandeau et aperçu relus à chaque image sur signature (`vue3d.js > _majBandeauMesure`, `_apercuSig` qui
+- Vue 3D : bandeau et aperçu relus à chaque image sur signature (`vue3dInterface.js > _majBandeauMesure`, `_apercuSig` qui
   compte tous les sommets des mesures).
 
 Preuve : `scripts/smoke/checkup-mesure-annulable.js` (Chromium et WebKit).
@@ -725,7 +734,9 @@ Sous-action du groupe 📐 Mesure (avant ❌), fenêtre `.kta-readme-modal-*` `#
   de la fenêtre (`volume.masse*` = remblai, `volume.nonExploitee*`, `volume.abaisse*`, `volume.noteMasse`) seulement
   si l'une touche le vide du secteur (aire au-dessus du seuil d'arrondi, comme le comptage des piliers) ; plan sans
   masse : chiffres identiques au bit près. Une masse et un sol abaissé
-  qui se chevauchent comptent chacun (cas non tranché).
+  qui se chevauchent comptent chacun (cas non tranché). Un sol abaissé qui **débouche** (`masseSol.js > debouche`)
+  compte sa profondeur réelle, le dénivelé des deux sols, en m³ fixes (`abaisseFixeM3`) : ni la part ni la hauteur saisie
+  ne la changent.
 - **Estimation de comblement** (`estimerComblement`, pur, testé dans `check-api-surface.js`) : deux blocs
   `<details>` sous le tableau (colonne de droite dès 900 px : `ui.md` §41.15.2), fermés par défaut. « Estimation » : volume de base (vide restant par défaut, exploité
   total, part du vide en %, ou vide jusqu'à une hauteur bornée à celle du calcul, en proportion), matériau (béton
@@ -833,7 +844,7 @@ API publique exposée :
 `window.TrackerReplay = { ouvrir, fermer, exporterCSV }` (~500 lignes IIFE).
 
 Architecture :
-- **Modale plein écran** (`#kta-tracker-replay-overlay`) avec slider `<input type="range">` + boutons commande + canvas overlay sur la carte
+- **Modale plein écran** (`#kta-trkrepl-modal`) avec slider `<input type="range">` + boutons commande + canvas overlay sur la carte
 - **Mode compact** (bottom sheet) : `setCompactMode(true)` au Play, désactive `pointer-events: auto` sur l'overlay pour laisser passer les interactions carte
 - **Trail** : `L.polyline` multi-segments — un nouveau segment à chaque type `recalage` (= téléportation, pas de ligne droite artificielle)
 - **Marker mobile** : `L.circleMarker` jaune `radius: 8`
@@ -916,7 +927,7 @@ Helper global `window.attacherNotePopup(layer, getDescr, setDescr, titreType, op
   avant `popupopen`, qui branche les écouteurs) ; un rendu de famille (changement de niveau, filtres) n'en construit
   aucune — les construire à l'avance coûtait ~1 s par changement de niveau sur un relevé réel lourd (HTML + liste
   des niveaux de chaque structure). ⚠️ `getContent()` rend donc une fonction : lire le HTML par
-  `window.ktaHtmlFiche(layer)`. L'hôte de la fiche en vue 3D (`opts.horsCarte`, `vue3d.js > _ouvrirFicheObjet`)
+  `window.ktaHtmlFiche(layer)`. L'hôte de la fiche en vue 3D (`opts.horsCarte`, `vue3dInterface.js > _ouvrirFicheObjet`)
   reçoit toujours le HTML. Garde-fou : `checkup-niveau-objet.js` (aucune fiche construite par un changement de
   niveau).
 
@@ -1562,7 +1573,7 @@ La note libre et le PDF d'un plan étaient **enfermés dans l'écran plan** : il
 - **Édition sur place** : la fiche récit écrit **exactement la même clé** que `modeHistoire.js` — aucune copie divergente. Rendu Markdown via `window.kta_renderMd`.
 - **PDF** : tous les documents de la base IDB — les **importés** et, depuis le **26/09/2026**, les **livrés avec le plan**. Un embarqué n'a pas d'existence hors du plan chargé (son chemin runtime vient de `RUNTIME_ASSETS`), donc `modeHistoire.js > syncDocsEmbarques()` en dépose une **copie** dans la même base à la fin du chargement du plan (appel différé de 1,2 s depuis `main.js`). Id **déterministe** `embed_<planId>_<rang>` + `put` : dix chargements ne font pas dix copies. L'enregistrement porte `embarque: true` (libellé « livré avec le plan », préfixe 📕) et `embedIdx` — c'est lui qui évite que le Mode Histoire affiche **deux fois** le même document (la copie remplace l'entrée embarquée ; celle-ci ne reste qu'en **repli**, si la copie a échoué : quota, navigation privée, fetch KO). ⚠️ **Une copie est supprimable et rouvrir le plan la recrée** (décision KARMA) : pas de liste de pierres tombales à maintenir. Plafonds partagés avec l'import manuel (10 documents, 100 Mo) — la copie ne dépasse jamais ces bornes, elle s'arrête. Couvert par `scripts/smoke/checkup-carnet-documents.js`, qui falsifie.
 - **Ajout / suppression depuis le carnet** (décision 3:a) : même schéma IDB que `modeHistoire.js`. Si la base est encore en **v1** (l'user n'a pas rouvert le Mode Histoire depuis la mise à jour), l'ajout est **refusé** avec un message qui renvoie vers le Mode Histoire — y écrire créerait une clé `planId` en doublon qui écraserait le PDF existant.
-- **Liste** : `journalUi.js > _histTousDocs` lit tous les enregistrements (`getAll()`, sans filtre : importés ET copies du ZIP) et n'en garde que les métadonnées ; un PDF du plan absent du Carnet = copie échouée (cf § Mode Histoire, résolution). L'onglet n'est scanné qu'à sa première ouverture. Au clic sur un document : Blob relu, retypé (`ktaBlobPdf`), action « Ouvrir / Enregistrer » ou « Télécharger » (`ktaActionPdf`), puis la visionneuse (§ Mode Histoire, Affichage), ou à défaut l'iframe hors iPhone. Avant de remplacer la vue : `KtaVisionneusePdf.liberer` et `<iframe>` vidée (bitmap PDF épinglée sur WebKit — même leçon que `modeHistoire.js > close()`) : `journalUi.js > _viderVuePdf`.
+- **Liste** : `journalUi.js > _histTousDocs` lit tous les enregistrements (`getAll()`, sans filtre : importés ET copies du ZIP) et n'en garde que les métadonnées ; un PDF du plan absent du Carnet = copie échouée (cf § Mode Histoire, résolution). L'onglet n'est scanné qu'à sa première ouverture. Au clic sur un document : Blob relu, retypé (`ktaBlobPdf`), action « Ouvrir / Enregistrer » ou « Télécharger » (`ktaActionPdf`), puis la visionneuse (§ Mode Histoire, Affichage), ou à défaut l'action seule (jamais d'iframe). Avant de remplacer la vue : `KtaVisionneusePdf.liberer` et `<iframe>` vidée (bitmap PDF épinglée sur WebKit — même leçon que `modeHistoire.js > close()`) : `journalUi.js > _viderVuePdf`.
 
 ⚠️ **Piège IDB** : `indexedDB.open(nom)` **sans version crée** une base vide si elle n'existe pas. Le Mode Histoire ferait ensuite `open(nom, 1)` sans `onupgradeneeded` → store `pdfs` absent → plantage. `_histOpen()` détecte la création et **supprime** la base aussitôt. Ne jamais simplifier ce garde-fou.
 
@@ -1619,7 +1630,7 @@ La note libre et le PDF d'un plan étaient **enfermés dans l'écran plan** : il
 **Affichage et récupération** (Mode Histoire et Carnet > Récits) : tout Blob passe par `utils.js > ktaBlobPdf` (type `application/pdf` ; une copie ancienne est en `application/octet-stream`, et une iframe télécharge alors au lieu d'afficher). L'action vient de `utils.js > ktaActionPdf(blob, nom, url)` : bouton **« Ouvrir / Enregistrer »** (`navigator.share` d'un `File` PDF sous son vrai nom ; feuille de partage : aperçu, Enregistrer dans Fichiers) si `navigator.canShare({files})` est vrai, sinon lien **« Télécharger le PDF »** (blob:, `download` en `.pdf`). ⚠️ Le `File` est construit au rendu : rien d'asynchrone entre le geste et `share()` (iOS perdrait l'activation). Une annulation (`AbortError`) ne dit rien ; un autre échec retombe sur le téléchargement.
 
 **Visionneuse** (`js/visionneusePdf.js`, `window.KtaVisionneusePdf`, PDF.js `lib/pdfjs/`, QCM KARMA 1b 2a 3a 4a 5a) : le document s'affiche dans la fenêtre, **partout où le navigateur a les API qu'exige le build moderne de PDF.js** — PC et Android compris, iframe ou pas (décision prise en codant : une seule façon de lire, Android n'affiche pas de PDF en iframe ; le lecteur du navigateur reste à un toucher, « Ouvrir dans un onglet » hors iPhone).
-- **Détection, jamais l'agent utilisateur** : `disponible()` teste les API appelées sans repli par `pdf.min.js` et son worker (`Math.sumPrecise`, `Map/WeakMap.prototype.getOrInsertComputed`, `Promise.try`, `Uint8Array.fromBase64` / `toHex`, Iterator helpers, `URL.parse`…, liste `_API`), soit Safari / iOS **26.2** au minimum. Absente : pas de visionneuse, PDF.js jamais importé, l'affichage sans visionneuse : iframe, « Ouvrir dans un onglet » et l'action hors iPhone ; sur iPhone (`ktaEstIos`), l'action seule — ni iframe (une seule page rendue), ni lien `target=_blank` (le navigateur intégré à la PWA installée ne voit pas ses blob: URL). 🩸 WebKit refuse l'iframe d'un blob: sous `frame-ancestors 'none'` (mesuré au banc) : un Safari de bureau sans les API n'a, en pratique, que l'action et l'onglet. `ouvrir()` qui échoue (chargement, worker, document protégé, aucune page peinte) retombe au même endroit sur cet affichage (`modeHistoire.js > _afficherSansVisionneuse`, `journalUi.js > _iframeRecit`).
+- **Détection, jamais l'agent utilisateur** : `disponible()` teste les API appelées sans repli par `pdf.min.js` et son worker (`Math.sumPrecise`, `Map/WeakMap.prototype.getOrInsertComputed`, `Promise.try`, `Uint8Array.fromBase64` / `toHex`, Iterator helpers, `URL.parse`…, liste `_API`), soit Safari / iOS **26.2** au minimum. Absente : pas de visionneuse, PDF.js jamais importé, l'affichage sans visionneuse : « Ouvrir dans un onglet » et l'action hors iPhone ; sur iPhone (`ktaEstIos`), l'action seule — jamais d'iframe (WebKit refuse celle d'un blob:, et une seule page y serait rendue), ni lien `target=_blank` (le navigateur intégré à la PWA installée ne voit pas ses blob: URL). 🩸 WebKit refuse l'iframe d'un blob: sous `frame-ancestors 'none'` (mesuré au banc) : le repli est donc l'action et l'onglet, sans iframe nulle part. `ouvrir()` qui échoue (chargement, worker, document protégé, aucune page peinte) retombe au même endroit sur cet affichage (`modeHistoire.js > _afficherSansVisionneuse`, `journalUi.js > _renderRecitDocs`).
 - **Chargement** : `import()` d'une URL absolue depuis le script classique (comme `vue3d.js` et three.js), à la première ouverture ; worker du même site (`GlobalWorkerOptions.workerSrc`, CSP `worker-src 'self'`). CSP inchangée, sans `'wasm-unsafe-eval'` : `useWasm: false`, JPEG 2000 et JBIG2 décodés par les replis JavaScript (`wasm/*_nowasm_fallback.js`, importés par le worker) ; profils ICC (WebAssembly) absents : un CMYK est converti sans profil. Pas de cmaps (police CJK non embarquée = texte absent).
 - **Hors ligne** : `sw.js > ASSETS_TO_CACHE` précache module, feuille, bibliothèque, worker, polices standard et décodeurs (~3 Mo bruts). Sans bump, un appareil reçoit ces fichiers comme tout correctif : `deploiement.json` porte un nouveau commit → SW réinscrit (`sw.js?d=<commit>`) et réinstallé dans le même `CACHE_NAME` (fichiers inchangés en 304) — cf `infra-versioning.md`, cycle de vie du SW. Sans repère de déploiement (auto-hébergé), il les reçoit au prochain bump.
 - **Rendu** : un `<canvas>` par page, rendu quand la page approche (IntersectionObserver, une marge d'un écran), **une page à la fois**, la plus proche de la page lue d'abord ; une page qui s'éloigne rend son canvas (0 × 0, retiré). Canvas plafonné à 4 Mpx (mémoire des canvas iOS) : au-delà, la page est moins fine. Pages posées à la taille de la première, corrigées en tâche de fond (`getPage`, sans rendu).
