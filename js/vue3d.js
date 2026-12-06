@@ -777,7 +777,8 @@
   // palier d'arrivée donne sur un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci :
   // _suivreColimacon) et que le passage de tête reste ≥ COLIMACON.tete sous toute marche et tout palier.
   // Sans niveau lié au-dessus (eso vers le jour, esf fermé) : la volée monte de la hauteur du niveau plus
-  // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé).
+  // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé), mais le pas s'arrête au plafond du niveau (`toit` :
+  // aucune marche plus haute ne se tient) — la vis continue au jour pour l'œil seulement, rien ne se gravit sans issue.
   // Rien du colimaçon ne dépasse le dessus de son palier le plus haut (le noyau s'y arrête) : vu du niveau d'arrivée,
   // rien ne se dresse au-dessus de son sol.
   // À pied (mode libre, hauteur d'yeux ; vue3dDeplacement.js > _pasSurPlace) : dans la cage, on ne se tient que sur
@@ -830,7 +831,8 @@
   }
 
   // Vis du volume v (forme « escalier », jamais un puits traversant) → { haut, bas (_volee | null), nHaut, nBas
-  // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous) } ; gardée sur le volume.
+  // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous), toit (m : plus haute marche où l'on se
+  // tient, volée qui monte sans niveau lié ; null sinon) } ; gardée sur le volume.
   function _heliceDe(v) {
     if (v.helice) return v.helice;
     const X = v.ext || {}, lie = Number.isFinite(X.haut), C = COLIMACON;
@@ -842,7 +844,8 @@
       bas: descend ? _volee(Math.max(-X.bas, C.min)) : null,
       nHaut: monte && lie && Number.isInteger(X.niveauHaut) ? X.niveauHaut : null,
       nBas: descend && Number.isInteger(X.niveauBas) ? X.niveauBas : null,
-      hBas: descend && Number.isFinite(X.basParoi) ? X.basParoi - X.bas : 0
+      hBas: descend && Number.isFinite(X.basParoi) ? X.basParoi - X.bas : 0,
+      toit: monte && !lie ? _e.hauteur : null
     };
     return v.helice;
   }
@@ -888,7 +891,7 @@
         const o = k >= f.n ? { y: f.H, vu: f.H, k: f.n, bout: true }
           : { y: k * C.marche, vu: Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
         basse = Math.min(basse, o.y);
-        voir(o);
+        if (H.toit === null || o.y <= H.toit + 1e-6) voir(o);
       }
     }
     f = H.bas;

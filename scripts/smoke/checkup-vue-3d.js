@@ -16064,7 +16064,8 @@ function outilsColimacon() {
 // À pied (mixte, structures) : du sol du 0 au sol du +1 par les marches (caméra sans saut, niveau changé une fois),
 // puis retour au 0 ; noyau, parois de la cage et marche trop haute qui arrêtent le pas ; 🪜 toujours proposé.
 // Rien au-dessus du palier du haut (trois rendus) : vu du 0, la vis et le noyau s'arrêtent au sol du +1 ; vu du +1,
-// rien ne dépasse de son sol (géométrie, rayon à 0,4 m au travers du noyau).
+// rien ne dépasse de son sol (géométrie, rayon à 0,4 m au travers du noyau). Vers le jour (esf, eso sans niveau lié
+// au-dessus) : gravis à pied, le pas s'arrête au plafond du niveau (2,5 m), jamais plus haut.
 async function sectionColimacon(nav) {
   const nom = "§ 14 undecies ";
   console.log("§ 14 undecies — escalier en colimaçon : marches, niche, montée et descente à pied");
@@ -16292,6 +16293,41 @@ async function sectionColimacon(nav) {
       verifier(r.paroi.sur && Math.abs(r.paroi.k - r.paroi.k0) <= 2 && Math.max(r.paroi.s, r.paroi.t) <= 1 - 0.15 + 1e-3,
         nom + "parois : sur la vis, hors de la tranche du niveau, le corps reste à 15 cm des parois de la cage", r.paroi);
     }
+    // ── Vers le jour : sans niveau lié au-dessus, le pas s'arrête au plafond du niveau ─────────────────────────────
+    for (const tag of ["esf", "eso"]) {
+      for (const rendu of ["mixte", "structures"]) {
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, P = window.__fxP;
+          window.setEditorPoints([
+            Object.assign({ id: "Vers le jour", uid: "pt_co_jour", level: 0, tags: [q.tag] }, P(-10, 3))
+          ]);
+          await window.__fxOuvrir(-10, 0, 0, 0, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(20);
+          const v = window.__coVol(q.tag);
+          if (!v || !v.marches || !v.marches.haut) return { absent: true, v: v && v.marches };
+          const n = v.marches.haut.n;
+          const m = await window.__coMarcher(q.tag, 1, 500, function (a) {
+            return a.colimacon.sur && a.colimacon.k >= n;
+          });
+          return { n: n, H: v.marches.haut.H, yMax: m.yMax, kMax: Math.max.apply(null, m.ks), fin: m.fin, pas: m.pas,
+            hauteur: K.etat().hauteur };
+        }, { tag: tag, rendu: rendu });
+        verifier(!r.absent && r.H > 2.5 + 1 && r.yMax !== null && r.yMax <= 2.5 + 1e-6 && r.yMax >= 2.5 - 0.2 - 1e-6 &&
+          r.kMax < r.n,
+          nom + tag + " vers le jour, " + rendu + " : vis de " + r.H + " m dessinée, gravie à pied jusqu'au " +
+          "plafond du " +
+          "niveau (marche la plus haute tenue à " + r.yMax + " m pour 2,5 m), jamais au-delà", r);
+      }
+    }
+    await page.evaluate(function () {
+      const P = window.__fxP;
+      window.setEditorPoints([
+        Object.assign({ id: "Escalier", uid: "pt_co_jes", level: 0, niveaux: [0, 1], tags: ["jes"] }, P(10, -3)),
+        Object.assign({ id: "Fermé", uid: "pt_co_esf", level: 0, tags: ["esf"] }, P(-10, 3))
+      ]);
+      window.KtaGalerie.invalider();
+    });
     if (CAPTURES) {
       for (const rendu of ["mixte", "structures"]) {
         for (const v of [["pied", 0, 10, 0.6, 0, 40], ["pied-haut", 0, 10, -0.6, 0, -220], ["haut", 1, 10, 0.6, 0, 160],
