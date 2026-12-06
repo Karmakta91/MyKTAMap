@@ -29,11 +29,14 @@
   const Z_SOUS_MODALE = 100001;    // sous-modale, au-dessus d'une modale
   const GARDE_CLIC_MS = 300;       // le 2e clic d'un double-clic sur le bouton d'ouverture ne ferme pas
 
-  // Overlays qui peuvent couvrir une fenêtre : celui du dessus décide qui reçoit Échap.
+  // Overlays qui peuvent couvrir une fenêtre, portes d'entrée et splash compris : celui du dessus décide qui reçoit
+  // Échap (ici et dans l'Échap global de utils.js, qui lit ktaFenetre.overlayDessus). Un toast (100000) n'en est pas :
+  // une notification posée au-dessus ne vole pas l'Échap de la fenêtre (décision produit).
   const SEL_OVERLAYS = [
     ".kta-readme-modal-overlay", ".kta-cfg-modal-overlay", ".kta-secours-modal-overlay", ".kta-fp-overlay",
     ".kta-emergency-overlay", ".kta-tracker-modal-overlay", ".kta-modal-overlay", "[aria-modal='true']",
-    "#kta-vue3d", "#kta-unlock-gate", "#kta-pin-lock-overlay"
+    "#kta-vue3d", "#kta-unlock-overlay", "#kta-pin-gate-overlay", "#kta-legal-gate-overlay",
+    "#splashOverlay"
   ].join(",");
 
   const _ouvertes = [];   // fenêtres ouvertes, dans l'ordre d'ouverture
@@ -57,12 +60,13 @@
     const z = parseInt(getComputedStyle(el).zIndex, 10);
     return isNaN(z) ? 0 : z;
   }
-  // Overlay visible du dessus ; à z-index égal, le dernier dans le DOM est peint au-dessus (`>=`).
+  // Overlay visible du dessus ; à z-index égal, le dernier dans le DOM est peint au-dessus (`>=`). Un élément logé
+  // dans un autre overlay (boîte [aria-modal] d'une fenêtre) n'est pas un candidat : son z-index est local.
   function _dessus() {
     let haut = null;
     let hautZ = -Infinity;
     document.querySelectorAll(SEL_OVERLAYS).forEach(function (el) {
-      if (!_visible(el)) return;
+      if (!_visible(el) || (el.parentElement && el.parentElement.closest(SEL_OVERLAYS))) return;
       const z = _zIndex(el);
       if (z >= hautZ) { hautZ = z; haut = el; }
     });
@@ -78,7 +82,7 @@
     _purger();
     if (!_ouvertes.length) return;
     const haut = _dessus();
-    const f = haut && _ouvertes.find(function (x) { return x.el === haut || x.boite === haut; });
+    const f = haut && _ouvertes.find(function (x) { return x.el === haut; });
     if (!f || f._echap === false) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -218,5 +222,7 @@
   ktaFenetre.Z_SOUS_MODALE = Z_SOUS_MODALE;
   // Fenêtres ouvertes (copie) : checkups et diagnostic.
   ktaFenetre.ouvertes = function () { return _ouvertes.slice(); };
+  // Overlay visible du dessus, quel que soit son type (null : aucun) : règle commune des Échap.
+  ktaFenetre.overlayDessus = _dessus;
   window.ktaFenetre = ktaFenetre;
 })();

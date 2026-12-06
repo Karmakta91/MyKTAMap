@@ -4153,7 +4153,7 @@ async function telechargerPlan() {
 window.telechargerPlan = telechargerPlan;
 
 // ── Échap global pour les modales (a11y) ──────────
-// Un écouteur sur document : overlay le plus haut (z-index max) d'une liste blanche → son bouton de
+// Un écouteur sur document : overlay visible du dessus (tous types), s'il est d'une liste blanche → son bouton de
 // fermeture, sinon un clic sur l'overlay (« clic dehors »). Doc : ui.md.
 // 🔒 Liste blanche STRICTE : jamais les gates (UnlockGate, PinLock) ni le splash, sinon Échap
 // contournerait une protection ou couperait un boot.
@@ -4179,8 +4179,20 @@ window.telechargerPlan = telechargerPlan;
     ".kta-btn-close"              // X bouton générique
   ];
 
+  // Overlay visible du DESSUS, quel que soit son type (ktaFenetre.overlayDessus, règle commune des Échap) : s'il
+  // n'est pas de la liste blanche (overlay .kta-modal-overlay, [aria-modal], porte d'entrée, splash, vue 3D), rien.
+  // Aucun overlay : le toast visible du dessus (une notification ne passe pas devant une fenêtre).
+  // 🩸 Chercher le dessus dans la seule liste blanche fermait la fenêtre DESSOUS un overlay qu'elle ignore.
   function _findTopEscapableOverlay() {
     try {
+      if (window.ktaFenetre && typeof window.ktaFenetre.overlayDessus === "function") {
+        var dessus = window.ktaFenetre.overlayDessus();
+        if (dessus) return dessus.matches(ESCAPABLE_OVERLAYS.join(",")) ? dessus : null;
+        var toasts = Array.prototype.filter.call(document.querySelectorAll(".kta-toast"), function(t) {
+          return t.getClientRects().length > 0;
+        });
+        return toasts.length ? toasts[toasts.length - 1] : null;
+      }
       var overlays = document.querySelectorAll(ESCAPABLE_OVERLAYS.join(","));
       var top = null;
       var topZ = -1;

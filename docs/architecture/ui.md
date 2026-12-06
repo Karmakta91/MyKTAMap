@@ -3101,14 +3101,24 @@ les méthodes du cycle de vie : `on`, `delegate`, `setTimeout`, `setInterval`, `
 (`docs/architecture/modal-lifecycle.md`). `window.ktaFenetre.ouvertes()` liste les fenêtres ouvertes.
 
 **Échap** : un seul écouteur, en capture sur `window`, chargé avant `utils.js`. Il ne ferme une fenêtre que si elle
-est l'overlay **visible du dessus** de l'app (z-index, puis ordre du DOM ; fonds de la charte, Configuration,
-Secours, Filtres, urgence, Tracker, `[aria-modal]`, vue 3D, portes d'entrée). Sinon il laisse passer : `ktaConfirm`
+est l'overlay **visible du dessus** de l'app (`ktaFenetre.overlayDessus()` : z-index, puis ordre du DOM ; fonds de
+la charte, Configuration, Secours, Filtres, urgence, Tracker, `.kta-modal-overlay`, `[aria-modal]`, vue 3D, portes
+d'entrée, splash ; un élément logé dans un autre overlay ne compte pas, un toast non plus : une notification ne vole
+pas l'Échap d'une fenêtre). Sinon il laisse passer : `ktaConfirm`
 (100002) ferme sa question, la vue 3D et la Configuration gardent leur règle. Quand il ferme, il arrête l'Échap : ni
 la fenêtre du dessous, ni l'Échap global de `utils.js`, ni la carte (`shortcuts.js > _echapCarte`) ne le reçoivent.
 Une fenêtre cachée (`display: none`, mise de côté pendant un choix sur la carte) ne reçoit pas Échap : le module
 garde le sien pour cette étape (Recaler une partie du plan : lasso, aperçu ; Recaler le scan : aperçu ; Repères :
 Rattacher). Échap tenu enfoncé ne vide pas la pile. Un overlay retiré par un autre code (`el.remove()`) est
 oublié au prochain Échap, son `onClose` part avec `"detachee"`.
+
+**Échap global** (`utils.js`, fenêtres encore faites à la main) : même règle du dessus, par
+`ktaFenetre.overlayDessus()`. Il n'agit (croix, sinon clic sur le fond) que si cet overlay est de sa liste blanche
+(fonds de la charte, Configuration, Secours, Filtres, urgence) ; sans overlay visible, il ferme le toast du
+dessus ; un overlay `.kta-modal-overlay`,
+`[aria-modal]`, une porte d'entrée, le splash ou la vue 3D au-dessus : rien, il gère son Échap (🔒 une porte n'est
+jamais contournée). 🩸 Avant, il cherchait le dessus dans sa seule liste et fermait la fenêtre DESSOUS un overlay
+qu'il ignorait.
 
 🩸 Le DOM est complet avant l'ajout au document : l'aide contextuelle (`interfaceDocs.js`, `AIDE_PAR_MODALE`) pose son
 bouton par un MutationObserver sur l'en-tête, avant la croix. Les classes restent celles de la charte : CSS, thème

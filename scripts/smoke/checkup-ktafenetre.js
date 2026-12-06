@@ -9,8 +9,9 @@
 //      l'en-tête, z-index 99999 ; Échap / croix / fond (garde de 300 ms, fond inerte par défaut) → onClose(raison),
 //      overlay retiré ; écouteurs et minuteries de fen.on / fen.setTimeout coupés au close ; sous-modale à 100001 :
 //      Échap ferme celle du dessus seulement ; ktaConfirm par-dessus : Échap ferme la confirmation, pas la fenêtre ;
-//      overlay maison par-dessus : Échap ne ferme pas la fenêtre dessous ; fenêtre cachée (display: none) : Échap
-//      sans effet ; avantFermeture → false refuse croix et Échap, close() passe ; même id → la première remplacée ;
+//      overlay maison par-dessus : Échap ne ferme pas la fenêtre dessous ; Échap global (utils.js) : un overlay
+//      .kta-modal-overlay ou [aria-modal] par-dessus une fenêtre se ferme seul, la fenêtre dessous reste ; fenêtre
+//      cachée (display: none) : Échap sans effet ; avantFermeture → false refuse croix et Échap, close() passe ; même id → la première remplacée ;
 //      overlay retiré par un autre code → onClose("detachee") au prochain Échap ; l'Échap fermé n'atteint pas un
 //      écouteur du document ; aide contextuelle posée dans l'en-tête (MutationObserver d'interfaceDocs.js).
 //   2. Chaque fenêtre migrée, à 390 puis 1280 px : ouverte par son module, construite par ktaFenetre, croix en haut à
@@ -183,6 +184,47 @@ async function testerApi(page) {
     res.maison = d1.el.isConnected;
     maison.remove();
     d1.close();
+    // 8 bis. Échap global (utils.js) : fenêtre de la charte faite à la main, puis overlays d'autres types par-dessus
+    const main = function () {
+      const o = document.createElement("div");
+      o.className = "kta-readme-modal-overlay";
+      o.innerHTML = '<div class="kta-readme-modal-boite"><div class="kta-readme-modal-header">' +
+        '<span class="kta-readme-modal-titre">Main</span><button type="button" class="kta-panneau-close">✕</button>' +
+        '</div><div class="kta-readme-modal-corps"></div></div>';
+      o.querySelector(".kta-panneau-close").addEventListener("click", function () { o.remove(); });
+      document.documentElement.appendChild(o);
+      return o;
+    };
+    const dessus = function (classe, aria) {
+      const o = document.createElement("div");
+      if (classe) o.className = classe;
+      if (aria) o.setAttribute("aria-modal", "true");
+      o.style.cssText = "position:fixed; inset:0; z-index:100005;";
+      // Son propre Échap, comme les overlays de ce type dans l'app.
+      const k = function (e) { if (e.key === "Escape") { o.remove(); document.removeEventListener("keydown", k); } };
+      document.addEventListener("keydown", k);
+      document.documentElement.appendChild(o);
+      return o;
+    };
+    res.global = {};
+    const m0 = main();
+    echap();
+    res.global.seule = !m0.isConnected;
+    [["kta-modal-overlay", false], ["", true]].forEach(function (c) {
+      const m = main();
+      const o = dessus(c[0], c[1]);
+      echap();
+      res.global[c[0] || "aria-modal"] = { dessusFerme: !o.isConnected, dessousOuvert: m.isConnected };
+      echap();
+      res.global[c[0] || "aria-modal"].puisDessous = !m.isConnected;
+      if (o.isConnected) o.remove();
+      if (m.isConnected) m.remove();
+    });
+    const f8 = window.ktaFenetre({ titre: "Sous un overlay kta-modal-overlay" });
+    const o8 = dessus("kta-modal-overlay", false);
+    echap();
+    res.global.ktaFenetre = { dessusFerme: !o8.isConnected, dessousOuvert: f8.el.isConnected };
+    f8.close();
     // 9. fenêtre cachée
     const h1 = window.ktaFenetre({ titre: "Cachée" });
     h1.el.style.display = "none";
@@ -237,6 +279,12 @@ async function testerApi(page) {
   verifier(r.confirm.reponse === false && r.confirm.fenetre && r.confirm.confirmPartie,
     "ktaConfirm par-dessus : Échap ferme la confirmation, pas la fenêtre", r.confirm);
   verifier(r.maison, "overlay maison par-dessus : Échap ne ferme pas la fenêtre dessous");
+  const g = r.global;
+  verifier(g.seule && g["kta-modal-overlay"].dessusFerme && g["kta-modal-overlay"].dessousOuvert &&
+    g["kta-modal-overlay"].puisDessous && g["aria-modal"].dessusFerme && g["aria-modal"].dessousOuvert &&
+    g["aria-modal"].puisDessous && g.ktaFenetre.dessusFerme && g.ktaFenetre.dessousOuvert,
+    "Échap global : overlay .kta-modal-overlay ou [aria-modal] par-dessus une fenêtre → il se ferme seul, la fenêtre " +
+    "dessous au 2e Échap ; fenêtre faite à la main seule → fermée", g);
   verifier(r.cachee, "fenêtre cachée (display: none) : Échap sans effet");
   verifier(r.avantFermeture.refus === 2 && r.avantFermeture.resteOuverte && r.avantFermeture.codeFerme,
     "avantFermeture → false : croix et Échap refusés, close() passe", r.avantFermeture);
