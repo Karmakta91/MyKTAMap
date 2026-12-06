@@ -8,19 +8,25 @@
 // 0° N, 20° O), GPS de l'appareil simulé (navigator.geolocation remplacé avant le chargement). Parcours :
 //   1. ancien plan sans fichier : aucune requête vers kta-reperes.json, liste vide, fiche sans avertissement ;
 //   2. « Relever ma position » depuis la fiche d'un POI : GPS instable (±40 m) → pas d'enregistrement, précision
-//      affichée, « Garder quand même » ; puis GPS stable (3 relevés à ±4 m) → enregistré seul ; le POI ne change pas ;
+//      affichée, « Garder quand même » ; puis GPS stable (3 relevés à ±4 m) sur le POI déjà repéré → question
+//      « Remplacer le relevé du … (±40 m) par celui-ci (±4 m) ? » : Oui = même uid, toujours 1 repère ; Non = rien ;
 //   3. avertissement de la fiche : au-delà de précision + 10 m oui, en deçà non (DMS, décimal) ;
-//   4. fenêtre des Réglages : export JSON relu, import (fusion par uid), retirer, vider (confirmation) ;
+//   3 bis. relevé loin du plan (GPS à 40 km, saisie DMS) : question, « Ne pas enregistrer » par défaut (rien d'écrit,
+//      la saisie reste ouverte), « Enregistrer quand même » écrit ; croix des fenêtres en haut à droite à 390 px ;
+//   4. fenêtre des Réglages : export JSON relu, import (fusion par uid, doublons d'un même POI fusionnés), retirer,
+//      vider (confirmation) ;
 //   5. la liste tient au rechargement de la page ;
 //   5 bis. lecture seule : relever, importer, retirer, vider refusés ; fiche d'un POI en vue 3D (Chromium : WebGL)
 //      redessinée après un relevé fait depuis elle (avertissement d'écart) ;
 //   5 ter. point supprimé : son repère est gardé (le toast le dit), en tête de la fenêtre « 1 repère sans point »,
 //      libellé « Point supprimé » ; annuler la suppression rétablit le lien ; un point masqué (autre niveau) n'est
 //      jamais compté ; un uid inconnu sans trace → « Point introuvable » ; « Rattacher à un point » : fenêtre mise de
-//      côté, fiche d'un point touchée → le repère lui est lié (nouvelle date) ;
+//      côté, fiche d'un point déjà repéré touchée → question de remplacement, Oui → le repère lui est lié (nouvelle
+//      date), l'ancien sort ;
 //   6. plan ZIP local avec fichier : liste du plan lue ; « Mettre à jour le plan » refusé sans rien à verser, ouvert
 //      quand seuls des repères de la session sont à verser (étape suivante → Générateur) ; Générateur (mise à jour) :
-//      fusion d'office avec la session, Importer, ZIP généré qui contient le fichier et le déclare ; Vider.
+//      fusion d'office avec la session, Importer, ZIP généré qui contient le fichier et le déclare ; Vider ; plan non
+//      calé : un relevé à 40 km s'enregistre sans question.
 // Usage : NODE_PATH=<node_modules de scripts/smoke> SMOKE_PORT=8796 node scripts/smoke/checkup-reperes-releves.js
 // Doc : docs/architecture/data-formats.md § Repères relevés, vue-osm.md § Repères relevés
 // =====================================================================
@@ -146,6 +152,50 @@ async function saisir(page, uid, texte, precision) {
   await page.click('#kta-reperes-releve [data-reperes="enregistrer"]');
   await page.waitForTimeout(400);
 }
+// Question en cours (#kta-reperes-confirm) : texte, boutons, élément qui a le focus.
+async function question(page) {
+  await attendre(page, function () { return !!document.getElementById("kta-reperes-confirm"); }, 10000).catch(function () {});
+  await page.waitForTimeout(100);
+  return page.evaluate(function () {
+    const q = document.getElementById("kta-reperes-confirm");
+    if (!q) return null;
+    const txt = function (id) { const b = document.getElementById(id); return b ? b.textContent.trim() : null; };
+    return { texte: q.textContent.replace(/\s+/g, " "), oui: txt("kta-confirm-oui"), non: txt("kta-confirm-non"),
+             autre: txt("kta-confirm-autre"), focus: document.activeElement ? document.activeElement.id : null };
+  });
+}
+async function cliquerBouton(page, id) {
+  await page.waitForTimeout(600);   // garde anti-double-clic de ktaConfirm
+  await page.evaluate(function (i) { document.getElementById(i).click(); }, id);
+  await page.waitForTimeout(400);
+}
+async function releverGps(page, uid, g, acc) {
+  await ouvrirFiche(page, uid);
+  await cliquerRelever(page);
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(function (a) { window.__gpsPousser(a.g.lat + a.i * 0.000001, a.g.lng, a.acc); }, { g: g, i: i, acc: acc });
+    await page.waitForTimeout(120);
+  }
+  await page.waitForTimeout(300);
+}
+function repereDe(page, poi) {
+  return page.evaluate(function (p) {
+    const l = window.KtaReperes.liste().filter(function (r) { return r.poi === p; });
+    return { n: l.length, r: l[0] || null, total: window.KtaReperes.liste().length };
+  }, poi);
+}
+// Croix de la fenêtre `id` : dans le coin haut droit de sa boîte, à droite du titre.
+function croix(page, id) {
+  return page.evaluate(function (i) {
+    const m = document.getElementById(i);
+    if (!m) return null;
+    const b = m.querySelector(".kta-readme-modal-boite").getBoundingClientRect();
+    const x = m.querySelector(".kta-panneau-close").getBoundingClientRect();
+    const t = m.querySelector(".kta-readme-modal-titre").getBoundingClientRect();
+    return { droite: Math.round(b.right - x.right), haut: Math.round(x.top - b.top), apresTitre: x.left >= t.right - 1,
+             boite: Math.round(b.width) };
+  }, id);
+}
 function dms(g) {
   const f = function (v, pos, neg) {
     const av = Math.abs(v), d = Math.floor(av), m = Math.floor((av - d) * 60), s = ((av - d) * 60 - m) * 60;
@@ -217,40 +267,116 @@ async function suite(nav) {
     }
   }
   await page.waitForTimeout(400);
+  // Le POI a déjà son repère (±40 m) : un relevé de plus le remplace, après question.
+  let q = await question(page);
+  verifier(q && /±40 m/.test(q.texte) && /±4 m/.test(q.texte) && q.oui === "Remplacer" &&
+    (await nbReperes(page)) === 1, "GPS stable sur un POI déjà repéré : « Remplacer le relevé du … (±40 m) par celui-ci (±4 m) ? », rien d'écrit avant", q);
+  if (q) await cliquerBouton(page, "kta-confirm-oui");
   const stable = await page.evaluate(function () {
     const l = window.KtaReperes.liste();
-    const r = l.filter(function (x) { return x.precision === 4; })[0];
+    const r = l[0];
     const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_1"; });
     const av = document.querySelector(".leaflet-popup [data-kta-reperes-avert]");
     return { n: l.length, r: r, fen: !!document.getElementById("kta-reperes-releve"), poi: JSON.stringify(p),
              avert: av ? av.textContent.trim() : null, attendu: window.I18n.t("reperes.fiche.ecart", { d: window.formatDistance(30, 0) }) };
   });
-  verifier(stable.n === 2 && stable.r && !stable.fen, "GPS stable (3 relevés à ±4 m) : enregistré seul, fenêtre fermée", stable);
+  verifier(stable.n === 1 && stable.r && stable.r.uid === garde.r.uid && stable.r.precision === 4 &&
+    stable.r.updatedAt > garde.r.updatedAt && !stable.fen,
+    "Oui : le repère est mis à jour (même uid, nouvelle version, ±4 m), toujours 1 repère, fenêtre fermée", stable);
   verifier(stable.poi === avantPoi, "le POI n'a pas changé (le relevé n'écrit que dans la liste)");
   verifier(stable.avert === stable.attendu, "fiche rafraîchie : « Repère relevé à 30 m de la position du plan »", stable);
+  // Non : rien n'est écrit.
+  const g31 = await gpsDecale(page, "pt_ckrp_1", 31);
+  await releverGps(page, "pt_ckrp_1", g31, 3);
+  q = await question(page);
+  if (q) await cliquerBouton(page, "kta-confirm-non");
+  const refuse = await page.evaluate(function () {
+    const l = window.KtaReperes.liste();
+    return { n: l.length, r: l[0], fen: !!document.getElementById("kta-reperes-releve"), suivis: window.__gpsSuivis() };
+  });
+  verifier(q && refuse.n === 1 && refuse.r.precision === 4 && refuse.r.updatedAt === stable.r.updatedAt && !refuse.fen &&
+    refuse.suivis === 0, "Non : rien n'est écrit (±4 m gardé), fenêtre fermée, GPS arrêté", refuse);
 
   // ── 3. Seuil, saisie manuelle (DMS puis décimal) ──
   const g5 = await gpsDecale(page, "pt_ckrp_2", 5);
   await saisir(page, "pt_ckrp_2", dms(g5), null);
   f = await ouvrirFiche(page, "pt_ckrp_2");
-  verifier((await nbReperes(page)) === 3 && f && f.avert === null, "saisie DMS à 5 m, sans précision : enregistrée, pas d'avertissement", f);
+  verifier((await nbReperes(page)) === 2 && f && f.avert === null, "saisie DMS à 5 m, sans précision : enregistrée, pas d'avertissement", f);
   await saisir(page, "pt_ckrp_2", "abc", null);
   const refus = await page.evaluate(function () {
     const e = document.querySelector('#kta-reperes-releve [data-reperes-zone="saisie-err"]');
     return e && !e.hidden ? e.textContent : null;
   });
-  verifier(refus && (await nbReperes(page)) === 3, "saisie illisible : refusée avec un message, rien d'enregistré", refus);
+  verifier(refus && (await nbReperes(page)) === 2, "saisie illisible : refusée avec un message, rien d'enregistré", refus);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   verifier(!(await page.evaluate(function () { return !!document.getElementById("kta-reperes-releve"); })), "Échap ferme la fenêtre de relevé");
   const g16 = await gpsDecale(page, "pt_ckrp_2", 16);
   await saisir(page, "pt_ckrp_2", g16.lat.toFixed(9) + ", " + g16.lng.toFixed(9), 5);
+  q = await question(page);
+  verifier(q && /précision inconnue/.test(q.texte) && /±5 m/.test(q.texte), "saisie sur un POI repéré : même question (précision inconnue → ±5 m)", q);
+  if (q) await cliquerBouton(page, "kta-confirm-oui");
   f = await ouvrirFiche(page, "pt_ckrp_2");
-  verifier(f && f.avert && /16/.test(f.avert), "décimal à 16 m, précision 5 m : avertissement (au-delà de 15 m)", f);
+  verifier((await nbReperes(page)) === 2 && f && f.avert && /16/.test(f.avert),
+    "décimal à 16 m, précision 5 m, remplacé : avertissement (au-delà de 15 m), toujours 2 repères", f);
   const g14 = await gpsDecale(page, "pt_ckrp_2", 14);
   await saisir(page, "pt_ckrp_2", g14.lat.toFixed(9) + ", " + g14.lng.toFixed(9), 5);
+  if (await question(page)) await cliquerBouton(page, "kta-confirm-oui");
   f = await ouvrirFiche(page, "pt_ckrp_2");
-  verifier((await nbReperes(page)) === 5 && f && f.avert === null, "relevé le plus récent à 14 m, précision 5 m : plus d'avertissement", f);
+  verifier((await nbReperes(page)) === 2 && f && f.avert === null, "relevé remplacé à 14 m, précision 5 m : plus d'avertissement", f);
+
+  // ── 3 bis. Relevé loin du plan ──
+  const gLoin = await gpsDecale(page, "pt_ckrp_1", 40000);
+  const avantLoin = await repereDe(page, "pt_ckrp_1");
+  await releverGps(page, "pt_ckrp_1", gLoin, 4);
+  q = await question(page);
+  verifier(q && /(39|40)[.,]\d\d km/.test(q.texte) && q.oui === "Ne pas enregistrer" && q.focus === "kta-confirm-oui" &&
+    q.autre === "Enregistrer quand même" && q.non === null && (await nbReperes(page)) === 2,
+    "GPS stable à 40 km : « Tu sembles être à ~40 km du plan… », « Ne pas enregistrer » par défaut, rien d'écrit avant", q);
+  if (q) await cliquerBouton(page, "kta-confirm-oui");
+  let loin = await repereDe(page, "pt_ckrp_1");
+  verifier(loin.n === 1 && loin.total === 2 && loin.r.updatedAt === avantLoin.r.updatedAt &&
+    !(await page.evaluate(function () { return !!document.getElementById("kta-reperes-releve"); })),
+    "« Ne pas enregistrer » : rien d'écrit, fenêtre de relevé fermée", loin);
+  await releverGps(page, "pt_ckrp_1", gLoin, 4);
+  if (await question(page)) await cliquerBouton(page, "kta-confirm-autre");
+  q = await question(page);
+  verifier(q && q.oui === "Remplacer", "« Enregistrer quand même » : puis la question de remplacement (POI déjà repéré)", q);
+  if (q) await cliquerBouton(page, "kta-confirm-oui");
+  loin = await repereDe(page, "pt_ckrp_1");
+  verifier(loin.n === 1 && loin.total === 2 && loin.r.uid === avantLoin.r.uid && Math.abs(loin.r.lat - gLoin.lat) < 1e-4,
+    "« Enregistrer quand même » + Remplacer : le relevé lointain est écrit (même uid)", loin);
+  const gLoin2 = await gpsDecale(page, "pt_ckrp_2", -40000);
+  const avantDms = await repereDe(page, "pt_ckrp_2");
+  await saisir(page, "pt_ckrp_2", dms(gLoin2), 3);
+  q = await question(page);
+  verifier(q && /km/.test(q.texte) && q.focus === "kta-confirm-oui", "saisie DMS à 40 km : même question", q);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  const apresDms = await page.evaluate(function () {
+    return { fen: !!document.getElementById("kta-reperes-releve"), question: !!document.getElementById("kta-reperes-confirm") };
+  });
+  verifier(!apresDms.question && apresDms.fen && (await repereDe(page, "pt_ckrp_2")).r.updatedAt === avantDms.r.updatedAt,
+    "Entrée (défaut « Ne pas enregistrer ») : rien d'écrit, la saisie reste ouverte pour corriger", apresDms);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+
+  // Croix des deux fenêtres au téléphone (390 px) : coin haut droit, à droite du titre.
+  await page.evaluate(function () { window.map.closePopup(); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await page.evaluate(function () { window.KtaReperes.ouvrirReleve("pt_ckrp_1"); });
+  await page.waitForTimeout(300);
+  const xr = await croix(page, "kta-reperes-releve");
+  await page.evaluate(function () { window.KtaReperes.fermerReleve(); window.KtaReperes.ouvrirFenetre(); });
+  await page.waitForTimeout(300);
+  const xf = await croix(page, "kta-reperes-modal");
+  await page.evaluate(function () { window.KtaReperes.fermerFenetre(); });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(400);
+  const coin = function (x) { return x && x.droite >= 0 && x.droite <= 24 && x.haut >= 0 && x.haut <= 24 && x.apresTitre; };
+  verifier(coin(xr) && coin(xf), "390 px : la croix des fenêtres « Relever ma position » et « Repères relevés » est en haut à droite",
+    { releve: xr, fenetre: xf });
 
   // ── 4. Fenêtre : bouton des Réglages, export, import, retirer, vider ──
   const lanceur = await page.evaluate(function () { return /cfg_reperes_open/.test(window._renderCfgGeorefLanceur()); });
@@ -262,45 +388,54 @@ async function suite(nav) {
     return m ? { lignes: m.querySelectorAll("[data-reperes-ligne]").length, svg: m.querySelectorAll("svg").length,
       nombre: m.querySelector('[data-reperes-zone="nombre"]').textContent } : null;
   });
-  verifier(fen && fen.lignes === 5 && fen.svg >= 4 && /5/.test(fen.nombre), "fenêtre : 5 repères listés, icônes SVG", fen);
+  verifier(fen && fen.lignes === 2 && fen.svg >= 4 && /2/.test(fen.nombre), "fenêtre : 2 repères listés (un par POI), icônes SVG", fen);
   const [dl] = await Promise.all([
     page.waitForEvent("download", { timeout: 10000 }),
     page.click('#kta-reperes-modal [data-reperes="exporter"]')
   ]);
   const exp = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
-  verifier(exp.format === "myktamap-reperes-releves" && exp.version === 1 && exp.reperes.length === 5 &&
+  verifier(exp.format === "myktamap-reperes-releves" && exp.version === 1 && exp.reperes.length === 2 &&
     exp.reperes.every(function (r) { return r.uid && Number.isFinite(r.lat) && Number.isFinite(r.x); }) &&
-    /^reperes-releves_/.test(dl.suggestedFilename()), "export JSON : format, version, 5 repères complets", dl.suggestedFilename());
+    /^reperes-releves_/.test(dl.suggestedFilename()), "export JSON : format, version, 2 repères complets", dl.suggestedFilename());
   const modifie = Object.assign({}, exp.reperes[0], { updatedAt: Date.now() + 60000, precision: 2 });
-  const neuf = Object.assign({}, exp.reperes[1], { uid: "rp_ckrp_importe", updatedAt: Date.now() });
-  const vieux = Object.assign({}, exp.reperes[2], { updatedAt: 1, precision: 99 });
+  // Deux repères pour un même POI dans le fichier, et un doublon plus ancien d'un POI déjà repéré.
+  const dupA = Object.assign({}, exp.reperes[1], { uid: "rp_ckrp_dup_a", poi: "pt_ckrp_importe", updatedAt: Date.now() });
+  const dupB = Object.assign({}, dupA, { uid: "rp_ckrp_dup_b", updatedAt: Date.now() + 1000, precision: 7 });
+  const vieux = Object.assign({}, exp.reperes[1], { uid: "rp_ckrp_vieux", updatedAt: 1, precision: 99 });
   await page.setInputFiles('#kta-reperes-modal [data-reperes-champ="fichier"]', {
     name: "import.json", mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify({ format: exp.format, version: 1, reperes: [modifie, neuf, vieux, { uid: "x" }] }))
+    buffer: Buffer.from(JSON.stringify({ format: exp.format, version: 1, reperes: [modifie, dupA, dupB, vieux, { uid: "x" }] }))
   });
   await page.waitForTimeout(600);
   const imp = await page.evaluate(function (a) {
     const l = window.KtaReperes.liste();
     const get = function (u) { return l.find(function (r) { return r.uid === u; }); };
-    return { n: l.length, maj: get(a.m).precision, neuf: !!get("rp_ckrp_importe"), vieux: get(a.v).precision,
+    const parPoi = {};
+    l.forEach(function (r) { if (r.poi) parPoi[r.poi] = (parPoi[r.poi] || 0) + 1; });
+    return { n: l.length, maj: get(a.m).precision, dupA: !!get("rp_ckrp_dup_a"), dupB: !!get("rp_ckrp_dup_b"),
+             vieux: !!get("rp_ckrp_vieux"), garde: get(a.g) ? get(a.g).precision : null,
+             unParPoi: Object.keys(parPoi).every(function (k) { return parPoi[k] === 1; }),
              lignes: document.querySelectorAll("#kta-reperes-modal [data-reperes-ligne]").length };
-  }, { m: modifie.uid, v: vieux.uid });
-  verifier(imp.n === 6 && imp.maj === 2 && imp.neuf && imp.vieux !== 99 && imp.lignes === 6,
-    "import : fusion par uid (nouveau ajouté, plus récent gagne, plus ancien ignoré, invalide écarté)", imp);
-  await page.click('#kta-reperes-modal [data-reperes-retirer="rp_ckrp_importe"]');
+  }, { m: modifie.uid, g: exp.reperes[1].uid });
+  verifier(imp.n === 3 && imp.maj === 2 && imp.dupB && !imp.dupA && !imp.vieux && imp.garde !== 99 && imp.unParPoi &&
+    imp.lignes === 3, "import : fusion par uid (plus récent gagne, invalide écarté) et doublons d'un même POI fusionnés " +
+    "(le plus récent reste)", imp);
+  await page.click('#kta-reperes-modal [data-reperes-retirer="rp_ckrp_dup_b"]');
   await page.waitForTimeout(300);
-  verifier((await nbReperes(page)) === 5, "retirer un repère : 5 restants");
+  verifier((await nbReperes(page)) === 2, "retirer un repère : 2 restants");
   await page.evaluate(function () { window.SessionPersist.save({ force: true }); });
   await page.waitForTimeout(800);
   const enSession = await page.evaluate(function () {
     const s = window.SessionPersist.getSaved();
-    return s && s.reperes ? { n: s.reperes.reperes.length, t: s.reperes.tombstones.length } : null;
+    return s && s.reperes ? { n: s.reperes.reperes.length, t: s.reperes.tombstones.map(function (x) { return x.uid; }).sort() } : null;
   });
-  verifier(enSession && enSession.n === 5 && enSession.t === 1, "session : 5 repères et 1 trace de suppression enregistrés", enSession);
+  verifier(enSession && enSession.n === 2 &&
+    JSON.stringify(enSession.t) === JSON.stringify(["rp_ckrp_dup_a", "rp_ckrp_dup_b", "rp_ckrp_vieux"]),
+    "session : 2 repères, traces des 2 doublons écartés et du repère retiré", enSession);
 
   // ── 5. Rechargement ──
   await ouvrirPlanServeur(page);
-  verifier((await nbReperes(page)) === 5, "rechargement de la page : les 5 repères reviennent de la session");
+  verifier((await nbReperes(page)) === 2, "rechargement de la page : les 2 repères reviennent de la session");
   // « Effacer la session » à la réouverture : les objets partent, les repères (relevés de terrain) restent.
   await attendre(page, function () { return !!document.querySelector('#kta-session-modal [data-action="clear"]'); }, 10000);
   await page.click('#kta-session-modal [data-action="clear"]');
@@ -313,8 +448,8 @@ async function suite(nav) {
     return { pts: (window.getEditorPoints() || []).length, n: window.KtaReperes.liste().length,
              modale: !!document.getElementById("kta-session-modal"), slot: s && s.reperes ? s.reperes.reperes.length : 0 };
   });
-  verifier(efface.pts === 0 && efface.n === 5 && efface.slot === 5 && !efface.modale,
-    "« Effacer la session » : POI de session effacés, les 5 repères restent (et sont réécrits dans la session)", efface);
+  verifier(efface.pts === 0 && efface.n === 2 && efface.slot === 2 && !efface.modale,
+    "« Effacer la session » : POI de session effacés, les 2 repères restent (et sont réécrits dans la session)", efface);
   await page.evaluate(function () { window.KtaReperes.ouvrirFenetre(); });
   await page.waitForTimeout(300);
   await page.click('#kta-reperes-modal [data-reperes="vider"]');
@@ -322,7 +457,7 @@ async function suite(nav) {
     const b = document.getElementById("kta-reperes-confirm");
     return b ? b.textContent.replace(/\s+/g, " ") : null;
   });
-  verifier(txtVider && /5/.test(txtVider), "Vider : confirmation qui dit combien", txtVider);
+  verifier(txtVider && /2/.test(txtVider), "Vider : confirmation qui dit combien", txtVider);
   await cliquerOui(page);
   verifier((await nbReperes(page)) === 0, "Vider confirmé : liste vide");
   await page.keyboard.press("Escape");
@@ -473,15 +608,25 @@ async function suite(nav) {
   });
   verifier(avantRat.cache && avantRat.bandeau, "Rattacher : fenêtre mise de côté, bandeau « Touche sur la carte le point… »", avantRat);
   await page.waitForTimeout(50);
+  const ancienP1 = await repereDe(page, "pt_ckrp_1");
   await ouvrirFiche(page, "pt_ckrp_1");
-  const apresRat = await page.evaluate(function (u) {
-    const r = window.KtaReperes.liste().find(function (x) { return x.uid === u; });
+  // Le point 1 a déjà son repère : question de remplacement, Oui.
+  const qRat = await question(page);
+  verifier(qRat && qRat.oui === "Remplacer" && /±3 m/.test(qRat.texte),
+    "fiche d'un point déjà repéré touchée : « Remplacer le relevé du … ? »", qRat);
+  if (qRat) await cliquerBouton(page, "kta-confirm-oui");
+  const apresRat = await page.evaluate(function (a) {
+    const l = window.KtaReperes.liste();
+    const r = l.find(function (x) { return x.uid === a.u; });
     const f = document.getElementById("kta-reperes-modal");
     return { poi: r && r.poi, upd: r && r.updatedAt, bandeau: !!document.getElementById("kta-reperes-rattacher"),
-      fen: !!f && f.style.display !== "none", toast: window.__ckrpToasts[window.__ckrpToasts.length - 1] };
-  }, avantRat.uid);
+      fen: !!f && f.style.display !== "none", toast: window.__ckrpToasts[window.__ckrpToasts.length - 1],
+      ancien: l.some(function (x) { return x.uid === a.v; }),
+      surP1: l.filter(function (x) { return x.poi === "pt_ckrp_1"; }).length };
+  }, { u: avantRat.uid, v: ancienP1.r.uid });
   verifier(apresRat.poi === "pt_ckrp_1" && apresRat.upd > avantRat.upd && !apresRat.bandeau && apresRat.fen &&
-    /rattaché/.test(apresRat.toast || ""), "fiche touchée : repère lié au point (nouvelle date, partagée), fenêtre revenue", apresRat);
+    !apresRat.ancien && apresRat.surP1 === 1 && /rattaché/.test(apresRat.toast || ""),
+    "Oui : repère lié au point (nouvelle date, partagée), l'ancien repère du point sort, fenêtre revenue", apresRat);
   await page.evaluate(function () {
     window.KtaReperes.fermerFenetre();
     window.map.closePopup();
@@ -633,6 +778,18 @@ async function suite(nav) {
     await page.evaluate(function () { return document.getElementById("pl_reperes_vider").disabled; }),
     "Générateur : Vider confirmé → 0 repère, bouton grisé");
   await page.evaluate(function () { const m = document.getElementById("kta-planner-modal"); if (m) m.remove(); });
+
+  // Plan non calé (le ZIP n'a pas le calage posé sur le plan serveur) : aucun contrôle d'éloignement.
+  await poserPoi(page);
+  await page.waitForTimeout(500);
+  const nonCale = await page.evaluate(function () { return window.KtaReperes.eloignementPlan({ lat: 0.4, lng: -20.0 }); });
+  await saisir(page, "pt_ckrp_1", "0.4, -20.0", 5);
+  const sansQuestion = await page.evaluate(function () {
+    const r = window.KtaReperes.liste().find(function (x) { return x.poi === "pt_ckrp_1"; });
+    return { question: !!document.getElementById("kta-reperes-confirm"), r: r ? { lat: r.lat, lng: r.lng } : null };
+  });
+  verifier(nonCale === null && !sansQuestion.question && sansQuestion.r && sansQuestion.r.lat === 0.4,
+    "plan non calé : relevé à ~40 km enregistré sans question", { nonCale: nonCale, sansQuestion: sansQuestion });
 
   verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 3));
   await ctx.close();

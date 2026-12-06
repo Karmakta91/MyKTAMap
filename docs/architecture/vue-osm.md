@@ -358,7 +358,16 @@ vérité reste la position déduite du calage historique ; un repère ne recale 
     Refusé en mode incognito et sans géolocalisation (l'onglet de saisie s'ouvre alors) ; erreurs `osm.gps.err.*`.
   - Saisie à la main : décimal ou DMS par `KtaRecalerSecteur.lireGps` (le parseur de Recaler une partie du plan),
     précision facultative.
-  Le relevé va dans la liste de la session (`KtaReperes.ajouter`), jamais dans le POI.
+  Le relevé va dans la liste de la session (`KtaReperes.ajouter`), jamais dans le POI. Avant d'écrire, deux
+  questions (`ktaConfirm`, GPS arrêté pendant qu'elles sont posées) :
+  - **Loin du plan** : position à plus de `ELOIGNEMENT_MAX_M` (500 m) de l'emprise du plan calé (coins de l'image
+    projetés par le calage effectif, `eloignementPlan` → `distanceEmprise`) : « Tu sembles être à 1.20 km du
+    plan… », « Ne pas enregistrer » en bouton par défaut (focus, Entrée ; Échap n'écrit rien non plus),
+    « Enregistrer quand même » en second. Refus : la saisie reste ouverte pour corriger, le GPS ferme la fenêtre.
+    Plan non calé : aucun contrôle. Un import de fichier n'est pas contrôlé (relevés déjà faits).
+  - **POI déjà repéré** (décision produit : un repère par POI) : « Remplacer le relevé du <date> (±p) par celui-ci
+    (±p) ? ». Oui : le repère existant est mis à jour (même uid, nouvelle version : la synchro voit une
+    modification, pas un ajout plus une suppression) ; Non : rien d'écrit, fenêtre fermée.
 - **Changement signalé** : toute écriture de la liste de session (relevé, import, retrait, vidage, lot reçu par
   `appliquerSession`) passe par `_signaler` → fiche de la carte (`popup.update`) et fenêtre à jour, puis
   `mktm:reperes-change` `{ planId, local }`. 🩸 La vue 3D l'écoute (`vue3dInterface.js`) et redessine la fiche ouverte
@@ -366,7 +375,7 @@ vérité reste la position déduite du calage historique ; un repère ne recale 
   restait celle d'avant le relevé.
 - **Fenêtre « Repères relevés »** : Réglages du plan › Géoréférencement, sous « Ouvrir le géoréférencement »
   (bouton `cfg_reperes_open`, nombre entre parenthèses) : liste (POI, date, source, précision, retirer), Exporter
-  (JSON, liste fusionnée), Importer (fusion par uid), Vider (`ktaConfirm` chiffré ; une trace par repère, sinon la
+  (JSON, liste fusionnée), Importer (fusion par uid, doublons d'un même POI fusionnés), Vider (`ktaConfirm` chiffré ; une trace par repère, sinon la
   liste du plan les ferait revenir). 🔒 Lecture seule : Importer, retirer et Vider grisés et refusés avec le
   message de l'app (`_ecritureRefusee`) ; Exporter reste.
 - **Point supprimé** (décision produit) : son repère est **gardé** ; la suppression le dit sans autre question
@@ -379,7 +388,8 @@ vérité reste la position déduite du calage historique ; un repère ne recale 
   suppression (Historique) rétablit le lien sans rien écrire. Rattacher (`rattacher(uid)`, refusé en lecture seule) :
   fenêtre mise de côté, bandeau `.kta-reperes-bandeau` (🩸 jamais `.kta-iti-floater`, qui met la carte en mode clic :
   aucune fiche ne s'ouvrirait) ; la fiche du point touché (son bouton « Relever » porte l'uid) donne le point : le
-  repère prend son uid et sa position, par `ajouter` (nouvelle date : partagé comme un relevé). Échap / Annuler :
+  repère prend son uid et sa position, par `ajouter` (nouvelle date : partagé comme un relevé). Si ce point a déjà
+  son repère, même question de remplacement : Oui = l'ancien sort par une trace ; Non = rien. Échap / Annuler :
   rien ne change.
 - **Générateur** (section Géoréférencement, mode avancé, sous les points A/B/C) : bloc « Repères relevés » —
   nombre, Importer un fichier, Vider (`KtaReperes.generateur`). Mode Modifier : la liste du ZIP est lue ;

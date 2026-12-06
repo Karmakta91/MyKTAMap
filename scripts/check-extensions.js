@@ -2994,6 +2994,12 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
     c.w._emis.length = 0;
     const r2 = c.K.appliquerReperes({ reperes: [rep("rp_recu", 6, 0.03)] }, "ext_1");
     t("appliquerReperes : lot sans effet → 0, rien émis ni sauvé", r2.appliques === 0 && c.w._emis.length === 0);
+    const meme = Object.assign(rep("rp_meme_poi", a.updatedAt + 5, 0.04), { poi: "pt_fictif" });
+    const r3 = c.K.appliquerReperes({ reperes: [meme] }, "ext_1");
+    const dupes = R.liste().filter((x) => x.poi === "pt_fictif");
+    t("appliquerReperes : repère reçu pour un POI déjà repéré → un seul gardé (le plus récent), l'autre tracé en session",
+      r3 && r3.appliques === 2 && dupes.length === 1 && dupes[0].uid === "rp_meme_poi" &&
+      c.K.reperesSession("ext_1").tombstones.some((x) => x.uid === a.uid && x.deletedAt === meme.updatedAt));
     t("prises de lecture seule : appliquer n'est pas écrire (un Lecteur reçoit)",
       !/ktaEditionRefusee/.test(lire("js/ktaExtensions.js").split("function _reperesPrets")[1].split("// ── Actions")[0]));
     const RR = lire("js/reperesReleves.js");

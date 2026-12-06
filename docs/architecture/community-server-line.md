@@ -335,7 +335,8 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
   fichier du plan n'en fait pas partie (la même sur chaque appareil qui a sa version, une trace de la session suffit
   à y retirer un repère). `appliquerReperes({ reperes, tombstones }, planId?)` → `{ appliques }` (uids dont la
   version a changé) : fusion par uid (`KtaReperes.appliquerSession` : le plus récent `updatedAt` gagne, une trace
-  postérieure ou égale l'emporte, un repère invalide est ignoré), ⚠️ dates gardées telles quelles (celle de
+  postérieure ou égale l'emporte, un repère invalide est ignoré, puis un repère par POI — l'autre sort par une trace
+  datée du `updatedAt` du gagnant, identique sur chaque appareil, gardée en session et donc renvoyée), ⚠️ dates gardées telles quelles (celle de
   l'appareil qui a relevé fait foi chez tous), une sauvegarde de session, fiches (carte et vue 3D) et fenêtre
   redessinées. Signal **`mktm:reperes-change`** `{ planId, local }` à chaque changement de la liste de session :
   `local: true` pour un relevé, un import, un retrait ou un vidage sur l'appareil, `false` pour un lot appliqué

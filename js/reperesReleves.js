@@ -7,22 +7,21 @@
 // reperesReleves.js — repères relevés : vraies positions GPS de points du plan (un puits relevé en surface), une liste
 // par plan, à part des données. La carte et le calage ne changent pas : la vérité reste la position déduite du calage.
 // Seul usage : la fiche d'un POI repéré avertit si le calage s'en écarte de plus que la précision du relevé + MARGE_M.
-// Deux listes : celle du plan (FICHIER dans le ZIP, lecture seule ici) et celle de la session (payload `reperes` de
-// sessionPersist.js) ; la liste vue = leur fusion par uid (le plus récent gagne, une trace de suppression postérieure
-// l'emporte). Relever, importer, supprimer ou vider n'écrit que dans la session ; le Générateur embarque la fusion.
+// Deux listes : celle du plan (FICHIER du ZIP, lecture seule ici) et celle de la session (payload `reperes`) ; la liste
+// vue = leur fusion par uid (le plus récent gagne, une trace postérieure l'emporte), puis un repère par POI (le plus
+// récent). Relever, importer, supprimer ou vider n'écrit que dans la session ; le Générateur embarque la fusion.
 // ⚠️ contrat : un relevé n'écrit JAMAIS dans le POI (lié par son uid, `poi`) ; « Effacer la session » ne vide pas la
-//   liste (relevés de terrain, vidés par Vider seulement).
-// 🩸 Plan serveur : le fichier n'est lu que si plan-config le déclare (`reperesReleves`), sinon une requête 404 par
-//   ouverture pour chaque ancien plan. ZIP : lu s'il est dans l'archive.
-// 🔒 Relever, importer, retirer et vider sont refusés en lecture seule (ktaEditionRefusee) ; le GPS est refusé en mode
-//   incognito (saisie possible).
-// ⚠️ contrat : tout changement de la liste de session émet `mktm:reperes-change` { planId, local } (local = relevé,
-//   import, retrait, vidage ici ; false = lot appliqué par appliquerSession) : fiches 2D et 3D redessinées, fenêtre à
-//   jour ; une extension y branche sa synchro (prise KtaExtensions.reperesSession / appliquerReperes).
-// Expose window.KtaReperes : calcul pur (normaliser, fusionner, seuilDepasse, stable, meilleur, versFichier) chargeable
-//   en Node, puis surPlan, restaurer, etatSession, liste, ajouter, supprimer, vider, importerTexte, exporter,
-//   listeSession, appliquerSession, aIntegrer, etatPoi, noteSuppression, rattacher, htmlFiche, htmlBoutonFiche,
-//   ouvrirReleve, ouvrirFenetre, generateur.
+//   liste. Relever (ou rattacher) un POI déjà repéré demande s'il remplace : oui = même uid, nouvelle version ; non =
+//   rien. Relevé à plus de ELOIGNEMENT_MAX_M de l'emprise du plan calé : on demande (défaut « Ne pas enregistrer ») ;
+//   plan non calé ou import : aucun contrôle.
+// 🩸 Plan serveur : le fichier n'est lu que si plan-config le déclare (`reperesReleves`), sinon un 404 par ouverture.
+// 🔒 Relever, importer, retirer et vider sont refusés en lecture seule (ktaEditionRefusee) ; GPS refusé en incognito.
+// ⚠️ contrat : tout changement de la liste de session émet `mktm:reperes-change` { planId, local } (false = lot
+//   appliqué par appliquerSession) : fiches 2D et 3D, fenêtre ; une extension y branche sa synchro.
+// Expose window.KtaReperes : calcul pur (normaliser, fusionner, unParPoi, seuilDepasse, distanceEmprise, stable,
+//   meilleur, versFichier…) chargeable en Node, puis surPlan, restaurer, liste, ajouter, supprimer, vider,
+//   importerTexte, exporter, listeSession, appliquerSession, aIntegrer, etatPoi, noteSuppression, rattacher,
+//   eloignementPlan, htmlFiche, htmlBoutonFiche, ouvrirReleve, ouvrirFenetre, generateur.
 // Garde-fous : check-reperes-releves.js, smoke/checkup-reperes-releves.js · Doc : data-formats.md, vue-osm.md (§ Repères)
 
 (function (racine) {
@@ -35,6 +34,7 @@
   const PRECISION_STABLE_M = 10;   // GPS stable : chacun des derniers relevés à ±10 m ou mieux…
   const FIXES_STABLES = 3;         // … sur 3 relevés de suite, à moins de PRECISION_STABLE_M de leur moyenne
   const TTL_TRACE = 90 * 24 * 3600 * 1000;
+  const ELOIGNEMENT_MAX_M = 500;   // relevé à plus de 500 m de l'emprise du plan calé : on demande avant d'écrire
 
   function _fin(v) { return typeof v === "number" && Number.isFinite(v); }
   function _vide() { return { reperes: [], tombstones: [] }; }
@@ -79,9 +79,38 @@
     return out;
   }
 
+  // a plus récent que b ? updatedAt, puis date du relevé, puis uid (même verdict sur chaque appareil).
+  function _plusRecent(a, b) {
+    if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt;
+    const da = Date.parse(a.date || "") || 0, db = Date.parse(b.date || "") || 0;
+    if (da !== db) return da > db;
+    return a.uid > b.uid;
+  }
+
+  // Un repère par POI (décision produit) : parmi ceux d'un même `poi`, le plus récent reste, les autres sortent avec
+  // une trace datée de la version du gagnant — la même sur chaque appareil, postérieure ou égale à la leur : elle
+  // les retire partout sans réhorodater. Repères sans POI : jamais touchés. `l` = { reperes, tombstones } normalisée.
+  function unParPoi(l) {
+    const gagnant = new Map();
+    l.reperes.forEach(function (r) {
+      if (!r.poi) return;
+      const g = gagnant.get(r.poi);
+      if (!g || _plusRecent(r, g)) gagnant.set(r.poi, r);
+    });
+    const traces = new Map(l.tombstones.map(function (t) { return [t.uid, t.deletedAt]; }));
+    const reperes = l.reperes.filter(function (r) {
+      const g = r.poi ? gagnant.get(r.poi) : r;
+      if (g === r) return true;
+      traces.set(r.uid, Math.max(traces.get(r.uid) || 0, g.updatedAt));
+      return false;
+    });
+    const tombstones = Array.from(traces, function (e) { return { uid: e[0], deletedAt: e[1] }; });
+    return { reperes: reperes, tombstones: tombstones };
+  }
+
   // Fusion par uid de plusieurs listes { reperes, tombstones } : le plus récent (updatedAt) gagne, à égalité la liste
-  // la plus tardive ; une trace postérieure ou égale à la dernière modification retire le repère (pas de résurrection).
-  // → { reperes, tombstones } (copies).
+  // la plus tardive ; une trace postérieure ou égale à la dernière modification retire le repère (pas de
+  // résurrection) ; puis un repère par POI (unParPoi). → { reperes, tombstones } (copies).
   function fusionner(listes) {
     const pos = new Map(), res = [], traces = new Map();
     (Array.isArray(listes) ? listes : []).forEach(function (l) {
@@ -93,10 +122,10 @@
         else if (r.updatedAt >= res[i].updatedAt) res[i] = r;
       });
     });
-    return {
+    return unParPoi({
       reperes: res.filter(function (r) { const d = traces.get(r.uid); return d === undefined || d < r.updatedAt; }),
       tombstones: Array.from(traces, function (e) { return { uid: e[0], deletedAt: e[1] }; })
-    };
+    });
   }
 
   // Traces de plus de 90 jours retirées (tout appareil a eu le temps de les recevoir), comme ktaUid.js > purge.
@@ -118,6 +147,30 @@
       Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
   }
+
+  // Distance (m) d'une position { lat, lng } au contour `coins` ([{ lat, lng }], dans l'ordre : les coins de l'image
+  // projetés par le calage), 0 dedans, null si illisible. Plan tangent local autour de la position : juste à quelques
+  // dizaines de km près, bien assez pour un seuil de 500 m.
+  function distanceEmprise(coins, pos) {
+    if (!Array.isArray(coins) || coins.length < 3 || !pos || !_fin(pos.lat) || !_fin(pos.lng)) return null;
+    const rad = Math.PI / 180, ky = 6371008.8 * rad, kx = ky * Math.cos(pos.lat * rad);
+    const P = [];
+    for (let i = 0; i < coins.length; i++) {
+      const c = coins[i];
+      if (!c || !_fin(c.lat) || !_fin(c.lng)) return null;
+      P.push({ x: (c.lng - pos.lng) * kx, y: (c.lat - pos.lat) * ky });
+    }
+    let dedans = false, min = Infinity;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const a = P[i], b = P[j];
+      if ((a.y > 0) !== (b.y > 0) && 0 < (b.x - a.x) * (0 - a.y) / (b.y - a.y) + a.x) dedans = !dedans;
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      const u = l2 ? Math.max(0, Math.min(1, -(a.x * dx + a.y * dy) / l2)) : 0;
+      min = Math.min(min, Math.hypot(a.x + u * dx, a.y + u * dy));
+    }
+    return dedans ? 0 : min;
+  }
+  function tropLoin(distM) { return _fin(distM) && distM > ELOIGNEMENT_MAX_M; }
 
   // GPS stable ? `fixes` = [{ lat, lng, acc }] dans l'ordre d'arrivée. Les FIXES_STABLES derniers à ±PRECISION_STABLE_M
   // ou mieux, chacun à moins de PRECISION_STABLE_M de leur moyenne → { lat, lng, precision } (moyenne, pire précision),
@@ -169,9 +222,10 @@
 
   const api = {
     FORMAT: FORMAT, VERSION: VERSION, FICHIER: FICHIER, MARGE_M: MARGE_M, PRECISION_STABLE_M: PRECISION_STABLE_M,
-    FIXES_STABLES: FIXES_STABLES, normaliserRepere: normaliserRepere, normaliser: normaliser, fusionner: fusionner,
-    purger: purger, seuilDepasse: seuilDepasse, stable: stable, meilleur: meilleur, dernierPourPoi: dernierPourPoi,
-    versFichier: versFichier, decaler: decaler
+    FIXES_STABLES: FIXES_STABLES, ELOIGNEMENT_MAX_M: ELOIGNEMENT_MAX_M, normaliserRepere: normaliserRepere,
+    normaliser: normaliser, fusionner: fusionner, unParPoi: unParPoi, purger: purger, seuilDepasse: seuilDepasse,
+    distanceEmprise: distanceEmprise, tropLoin: tropLoin, stable: stable, meilleur: meilleur,
+    dernierPourPoi: dernierPourPoi, versFichier: versFichier, decaler: decaler
   };
   racine.KtaReperes = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -226,10 +280,9 @@
   }
   function pret() { return _lecture; }
 
-  // Restauration de la session (payload.reperes ; absent = liste vide).
+  // Restauration de la session (payload.reperes ; absent = liste vide), doublons d'un même POI fusionnés.
   function restaurer(etat) {
-    const n = normaliser(etat);
-    _session = purger({ reperes: n.reperes, tombstones: n.tombstones });
+    _session = purger(fusionner([etat]));
   }
   // Pour le payload de session : null si rien (une session sans repère reste « vide »).
   function etatSession() {
@@ -370,6 +423,19 @@
     if (!g || !KE || typeof KE.buildTransformCalib !== "function") return null;
     try { return KE.buildTransformCalib(g); } catch (e) { return null; }
   }
+  // Coins de l'image projetés par le calage effectif ([{ lat, lng }] × 4), null sans calage.
+  function _coinsPlan() {
+    const t = _calage(), KE = racine.KmzExport, A = racine.APP_CONFIG;
+    if (!t || !A || !_fin(A.imageWidth) || !_fin(A.imageHeight)) return null;
+    const W = A.imageWidth, H = A.imageHeight;
+    const c = [[0, 0], [W, 0], [W, H], [0, H]].map(function (p) { return KE.planToGps(t, p[0], p[1]); });
+    return c.every(function (g) { return g && _fin(g.lat) && _fin(g.lng); }) ? c : null;
+  }
+  // Distance (m) d'une position à l'emprise du plan calé (0 dedans), null si le plan n'est pas calé.
+  function eloignementPlan(pos) {
+    const c = _coinsPlan();
+    return c ? distanceEmprise(c, pos) : null;
+  }
   function _cible(point) {
     const P = racine.KtaPoiPrecis;
     const c = P && typeof P.cible === "function" ? P.cible(point) : null;
@@ -478,22 +544,69 @@
     if (garder) garder.disabled = !b;
   }
 
+  function _precTxt(p) { return _fin(p) ? "±" + _fmt(p) : _t("reperes.remplacer.sansPrecision"); }
+  function _dateHeure(iso) {
+    const d = Date.parse(iso || "");
+    if (!d) return "—";
+    return new Date(d).toLocaleString(racine.ktaLocale ? racine.ktaLocale() : "fr-FR",
+      { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+  // « Remplacer le relevé du … (±…) par celui-ci (±…) ? » → Promise<bool>.
+  function _confirmerRemplacer(ancien, neuf) {
+    return racine.ktaConfirm(_esc(_t("reperes.remplacer.question", {
+      date: _dateHeure(ancien.date), avant: _precTxt(ancien.precision), apres: _precTxt(neuf.precision)
+    })), { titre: _esc(_t("reperes.remplacer.titre")), okLabel: _esc(_t("reperes.remplacer.ok")),
+           id: "kta-reperes-confirm" });
+  }
+  // Relevé loin du plan calé : « Ne pas enregistrer » est le bouton par défaut (focus, Entrée) ; Échap aussi n'écrit
+  // rien. → Promise<bool> (true = enregistrer). Plan non calé ou position dedans/proche : true sans question.
+  function _confirmerLoin(pos) {
+    const d = eloignementPlan(pos);
+    if (!tropLoin(d)) return Promise.resolve(true);
+    return racine.ktaConfirm(_esc(_t("reperes.loin.question", { d: _fmt(d) })), {
+      titre: _esc(_t("reperes.loin.titre")), okLabel: _esc(_t("reperes.loin.non")), sansAnnuler: true,
+      autre: { label: _t("reperes.loin.forcer"), valeur: "forcer" }, id: "kta-reperes-confirm"
+    }).then(function (v) { return v === "forcer"; });
+  }
+
+  // Relevé prêt : loin du plan ? POI déjà repéré ? puis écriture. Le GPS s'arrête pendant les questions (un relevé
+  // stable suivant les reposerait). Refus « loin » en saisie : la fenêtre reste, pour corriger les coordonnées.
+  // → Promise<repère écrit | null>.
   function _enregistrer(pos, source) {
-    if (!_r) return null;
-    if (_lectureSeule()) return null;
-    const c = _cible(_r.point);
-    const rep = { poi: _r.uid, x: c.x, y: c.y, lat: pos.lat, lng: pos.lng,
+    if (!_r || _r.attente) return Promise.resolve(null);
+    if (_lectureSeule()) return Promise.resolve(null);
+    const r = _r;
+    r.attente = true;
+    _arreterGps();
+    const c = _cible(r.point);
+    const rep = { poi: r.uid, x: c.x, y: c.y, lat: pos.lat, lng: pos.lng,
                   precision: _fin(pos.precision) ? Math.round(pos.precision * 10) / 10 : null,
                   date: new Date().toISOString(), source: source };
-    if (Number.isInteger(_r.point.level)) rep.level = _r.point.level;
-    const o = ajouter(rep);
-    fermerReleve();
-    if (o) {
-      const msg = o.precision !== null ? _t("reperes.releve.fait", { acc: _fmt(o.precision) }) : _t("reperes.releve.faitSans");
-      _toast(msg, "success");
-      _rafraichirFiche();
-    }
-    return o;
+    if (Number.isInteger(r.point.level)) rep.level = r.point.level;
+    return _confirmerLoin(rep).then(function (oui) {
+      if (!oui) return "loin";
+      const ancien = dernierPourPoi(liste(), r.uid);
+      if (!ancien) return null;
+      return _confirmerRemplacer(ancien, rep).then(function (ok) { return ok ? ancien : "non"; });
+    }).then(function (res) {
+      if (_r !== r) return null;   // fenêtre fermée pendant la question (plan quitté)
+      if (res === "loin" && r.mode === "saisie") {
+        r.attente = false;
+        const champ = r.el.querySelector('[data-reperes-champ="coords"]');
+        if (champ) champ.focus();
+        return null;
+      }
+      if (res === "loin" || res === "non" || _lectureSeule()) { fermerReleve(); return null; }
+      if (res) rep.uid = res.uid;   // remplace : même repère, nouvelle version
+      const o = ajouter(rep);
+      fermerReleve();
+      if (o) {
+        const msg = o.precision !== null ? _t("reperes.releve.fait", { acc: _fmt(o.precision) }) : _t("reperes.releve.faitSans");
+        _toast(msg, "success");
+        _rafraichirFiche();
+      }
+      return o;
+    });
   }
 
   function _demarrerGps() {
@@ -505,7 +618,7 @@
     if (!navigator.geolocation) { _majGps(_t("osm.gps.unavailable")); return; }
     _majGps();
     _r.watch = navigator.geolocation.watchPosition(function (p) {
-      if (!_r || _r.mode !== "gps") return;
+      if (!_r || _r.mode !== "gps" || _r.attente) return;
       const f = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
       if (!_fin(f.lat) || !_fin(f.lng) || !_fin(f.acc)) return;
       _r.fixes.push(f);
@@ -571,7 +684,7 @@
     const nom = String(point.nom || point.id || "");
     el.innerHTML = `
       <div class="kta-readme-modal-boite kta-recal-boite" role="dialog" aria-modal="true">
-        <div class="kta-readme-modal-entete">
+        <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${_ico("locate-fixed")} ${_esc(_t("reperes.releve.titre"))}</span>
           <button class="kta-panneau-close" data-reperes="fermer" aria-label="${_esc(_t("reperes.fermer"))}">✕</button>
         </div>
@@ -608,7 +721,7 @@
           </div>
         </div>
       </div>`;
-    _r = { el: el, uid: uid, point: point, fixes: [], serie: 0, watch: null, mode: null };
+    _r = { el: el, uid: uid, point: point, fixes: [], serie: 0, watch: null, mode: null, attente: false };
     el.addEventListener("click", function (ev) {
       if (ev.target === el) { fermerReleve(); return; }
       const o = ev.target.closest && ev.target.closest("[data-reperes-onglet]");
@@ -779,7 +892,15 @@
     const c = _cible(p);
     const o = Object.assign({}, r, { poi: p.uid, x: c.x, y: c.y });
     if (Number.isInteger(p.level)) o.level = p.level; else delete o.level;
-    if (ajouter(o)) _toast(_t("reperes.rattacher.fait", { nom: String(p.nom || p.id || "") }), "success");
+    // Le point a déjà son repère : le remplacer (trace sur l'ancien) ou ne rien faire.
+    const ancien = liste().find(function (x) { return x.poi === p.uid && x.uid !== r.uid; });
+    const ecrire = function () {
+      if (_ecritureRefusee()) return;
+      if (ancien) _tracer([ancien.uid]);
+      if (ajouter(o)) _toast(_t("reperes.rattacher.fait", { nom: String(p.nom || p.id || "") }), "success");
+    };
+    if (!ancien) { ecrire(); return; }
+    _confirmerRemplacer(ancien, o).then(function (oui) { if (oui) ecrire(); });
   }
 
   // 🔒 Écrire dans la liste (importer, retirer, vider) : refusé en lecture seule, avec le message de l'app.
@@ -794,7 +915,7 @@
     el.className = "kta-readme-modal-overlay";
     el.innerHTML = `
       <div class="kta-readme-modal-boite kta-recal-boite" role="dialog" aria-modal="true">
-        <div class="kta-readme-modal-entete">
+        <div class="kta-readme-modal-header">
           <span class="kta-readme-modal-titre">${_ico("map-pinned")} ${_esc(_t("reperes.titre"))}</span>
           <button class="kta-panneau-close" data-reperes="fermer" aria-label="${_esc(_t("reperes.fermer"))}">✕</button>
         </div>
@@ -955,7 +1076,7 @@
     complet: complet, ajouter: ajouter, supprimer: supprimer, vider: vider, importerTexte: importerTexte,
     exporter: exporter, telechargerExport: telechargerExport, listeSession: listeSession,
     appliquerSession: appliquerSession, aIntegrer: aIntegrer, etatPoi: etatPoi, noteSuppression: noteSuppression,
-    rattacher: rattacher, finirRattacher: finirRattacher, ecartPoi: ecartPoi,
+    rattacher: rattacher, finirRattacher: finirRattacher, ecartPoi: ecartPoi, eloignementPlan: eloignementPlan,
     htmlFiche: htmlFiche, htmlBoutonFiche: htmlBoutonFiche, ouvrirReleve: ouvrirReleve, fermerReleve: fermerReleve,
     etatReleve: etatReleve,
     ouvrirFenetre: ouvrirFenetre, fermerFenetre: fermerFenetre, generateur: gen

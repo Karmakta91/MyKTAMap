@@ -345,7 +345,11 @@ repères relevés » ; il ne voit jamais le nom du fichier. Module : `js/reperes
 session du plan : payload `reperes: { reperes, tombstones }` (`null` = aucun ; une session sans rien d'autre
 reste vide et n'ouvre pas la fenêtre « Session restaurée »). La liste vue est la **fusion par uid** des deux
 (`KtaReperes.fusionner`) : le plus récent gagne, une trace postérieure ou égale à la dernière modification retire
-le repère. Relever, importer, retirer, vider n'écrivent que dans la session ; le Générateur embarque la fusion. Une
+le repère. Puis **un repère par POI** (`KtaReperes.unParPoi`, décision produit) : parmi ceux d'un même `poi`, le plus
+récent (`updatedAt`, puis `date`, puis `uid`) reste ; les autres sortent avec une trace datée du `updatedAt` du gagnant
+— la même sur chaque appareil, sans horloge locale : deux appareils convergent. Un repère sans `poi` n'est jamais
+touché. `normaliser` (lecture d'un fichier) garde les doublons : la règle vit dans la fusion, que traversent la liste
+vue, la session restaurée, l'import, un lot reçu et le Générateur. Relever, importer, retirer, vider n'écrivent que dans la session ; le Générateur embarque la fusion. Une
 extension lit et fusionne la liste de session par les mêmes règles, dates gardées (`KtaReperes.appliquerSession`,
 prises `reperesSession` / `appliquerReperes` : `community-server-line.md` §3).
 « Effacer la session » ne vide pas la liste (relevés de terrain : seul Vider le fait).

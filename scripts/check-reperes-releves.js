@@ -13,7 +13,10 @@
 //   6. une écriture permise en lecture seule (relever, importer, retirer, vider), « Mettre à jour le plan » qui ignore
 //      les repères de la session, une fiche 3D qui ne se redessine pas après un relevé ;
 //   7. un point supprimé qui emporte son repère, une suppression qui ne le dit pas, un point masqué compté comme
-//      supprimé, un rattachement permis en lecture seule.
+//      supprimé, un rattachement permis en lecture seule ;
+//   8. deux repères pour un même POI (le plus récent doit rester, l'autre sortir par une trace identique partout),
+//      un nouveau relevé qui s'ajoute au lieu de remplacer, un relevé loin du plan écrit sans question (seuil 500 m),
+//      une croix de fenêtre collée au titre (classe d'en-tête inexistante).
 // Doc : docs/architecture/data-formats.md § Repères relevés
 // =====================================================================
 "use strict";
@@ -146,7 +149,7 @@ t("index.html après recalerSecteur.js, précache sw.js",
 // ── 6. Lecture seule, mise à jour du plan, fiche 3D ──
 const MAJ = lire("js/majPlan.js"), V3I = lire("js/vue3dInterface.js");
 t("🔒 lecture seule : relever, importer, retirer et vider refusés (avec le message de l'app), boutons grisés",
-  /function _enregistrer[\s\S]{0,80}if \(_lectureSeule\(\)\) return null;/.test(MOD) &&
+  /function _enregistrer[\s\S]{0,120}if \(_lectureSeule\(\)\) return Promise\.resolve\(null\);/.test(MOD) &&
   /if \(x\) \{ if \(!_ecritureRefusee\(\)\) supprimer\(/.test(MOD) &&
   /a === "importer"\) \{ if \(!_ecritureRefusee\(\)\)/.test(MOD) && /if \(!n \|\| _ecritureRefusee\(\)\) return;/.test(MOD) &&
   /if \(!_ecritureRefusee\(\)\) _annoncerImport\(importerTexte\(txt\)\)/.test(MOD) &&
@@ -169,6 +172,68 @@ t("supprimé = trace de suppression KtaUid seulement (un point masqué reste dan
 t("🔒 rattacher : refusé en lecture seule, écrit par ajouter (nouvelle date, partagée comme un relevé)",
   /function rattacher\(uid\) \{\s*if \(_ecritureRefusee\(\)/.test(MOD) && /if \(!r \|\| _ecritureRefusee\(\)\) return;/.test(MOD) &&
   /if \(ajouter\(o\)\) _toast\(_t\("reperes\.rattacher\.fait"/.test(MOD) && !/kta-iti-floater"/.test(MOD));
+
+// ── 8. Un repère par POI, relevé loin du plan, croix ──
+{
+  const a = rep("rp_a", 10, { poi: "P", lat: 0.01 }), b = rep("rp_b", 20, { poi: "P", lat: 0.02 });
+  const seul = rep("rp_s", 5, { poi: undefined }), seul2 = rep("rp_s2", 6, { poi: undefined });
+  const f = R.fusionner([{ reperes: [a, seul] }, { reperes: [b, seul2] }]);
+  const u = f.reperes.map((r) => r.uid).sort();
+  t("un par POI : le plus récent reste, les repères sans POI ne sont jamais touchés",
+    JSON.stringify(u) === JSON.stringify(["rp_b", "rp_s", "rp_s2"]), u);
+  const tr = f.tombstones.find((x) => x.uid === "rp_a");
+  t("un par POI : l'autre sort par une trace datée de la version du gagnant (même trace sur chaque appareil)",
+    !!tr && tr.deletedAt === 20, f.tombstones);
+  const g = R.fusionner([{ reperes: [b] }, { reperes: [a] }]);
+  t("un par POI : l'ordre des listes ne change ni le gagnant ni la trace",
+    g.reperes.length === 1 && g.reperes[0].uid === "rp_b" && g.tombstones[0].deletedAt === 20);
+  const egal = R.fusionner([{ reperes: [rep("rp_x", 9, { poi: "Q", date: "2026-12-01T00:00:00Z" }),
+    rep("rp_y", 9, { poi: "Q", date: "2026-12-03T00:00:00Z" })] }]);
+  t("un par POI : même version → la date du relevé la plus récente", egal.reperes.length === 1 && egal.reperes[0].uid === "rp_y");
+  const encore = R.fusionner([f, { reperes: [a] }]);
+  t("un par POI : le perdant revenu tel quel (fichier du plan, import) ne revient pas", encore.reperes.length === 3 &&
+    !encore.reperes.some((r) => r.uid === "rp_a"));
+  const ailleurs = R.fusionner([f, { reperes: [rep("rp_a", 30, { poi: "P2" })] }]);
+  t("un par POI : le perdant rattaché plus tard à un autre point revient (version postérieure à la trace)",
+    ailleurs.reperes.some((r) => r.uid === "rp_a" && r.poi === "P2"));
+  const n = R.normaliser({ reperes: [a, b] });
+  t("normaliser (lecture d'un fichier) garde les deux : la règle vit dans la fusion, que toute liste vue traverse",
+    n.reperes.length === 2);
+  t("session restaurée et import passent par la fusion", /function restaurer\(etat\) \{\s*_session = purger\(fusionner\(\[etat\]\)\);/.test(MOD) &&
+    /_session = fusionner\(\[_session, n\]\);/.test(MOD));
+  t("relevé sur un POI repéré : question, oui = même uid (une modification), non = rien",
+    /const ancien = dernierPourPoi\(liste\(\), r\.uid\);/.test(MOD) &&
+    /_confirmerRemplacer\(ancien, rep\)\.then\(function \(ok\) \{ return ok \? ancien : "non"; \}\)/.test(MOD) &&
+    /if \(res\) rep\.uid = res\.uid;/.test(MOD) && /res === "non"/.test(MOD));
+  t("rattacher à un POI repéré : même question, l'ancien sort par une trace",
+    /_confirmerRemplacer\(ancien, o\)\.then\(function \(oui\) \{ if \(oui\) ecrire\(\); \}\)/.test(MOD) &&
+    /if \(ancien\) _tracer\(\[ancien\.uid\]\);/.test(MOD));
+
+  // Emprise fictive en mer : carré d'environ 1,1 km de côté (0,01° × 0,01° près de l'équateur).
+  const coins = [{ lat: 0.03, lng: -20.01 }, { lat: 0.03, lng: -20.0 }, { lat: 0.02, lng: -20.0 }, { lat: 0.02, lng: -20.01 }];
+  t("emprise : dedans → 0", R.distanceEmprise(coins, { lat: 0.025, lng: -20.005 }) === 0);
+  const d40 = R.distanceEmprise(coins, { lat: 0.03 + 40000 / 111195, lng: -20.005 });
+  t("emprise : 40 km au nord → ~40 km", Math.abs(d40 - 40000) < 200, d40);
+  const d400 = R.distanceEmprise(coins, { lat: 0.025, lng: -20.0 + 400 / 111195 });
+  const d600 = R.distanceEmprise(coins, { lat: 0.02 - 600 / 111195, lng: -20.01 - 0.0001 });
+  t("seuil : 400 m du bord → on enregistre ; 600 m (près d'un coin) → on demande", Math.abs(d400 - 400) < 5 &&
+    !R.tropLoin(d400) && d600 > 600 && R.tropLoin(d600), [d400, d600]);
+  t("seuil : 500 m pile n'avertit pas, illisible ou sans calage (null) non plus", R.ELOIGNEMENT_MAX_M === 500 &&
+    !R.tropLoin(500) && R.tropLoin(500.1) && !R.tropLoin(null) && R.distanceEmprise(null, { lat: 0, lng: 0 }) === null);
+  t("relevé loin : contrôlé avant l'écriture et avant la question de remplacement ; « Ne pas enregistrer » par défaut",
+    /return _confirmerLoin\(rep\)\.then\(function \(oui\) \{\s*if \(!oui\) return "loin";/.test(MOD) &&
+    /okLabel: _esc\(_t\("reperes\.loin\.non"\)\), sansAnnuler: true,/.test(MOD) &&
+    /autre: \{ label: _t\("reperes\.loin\.forcer"\), valeur: "forcer" \}/.test(MOD) &&
+    /if \(!tropLoin\(d\)\) return Promise\.resolve\(true\);/.test(MOD));
+  t("relevé loin : emprise = coins de l'image projetés par le calage effectif (plan non calé : aucun contrôle)",
+    /function _coinsPlan\(\) \{\s*const t = _calage\(\)/.test(MOD) && /\[\[0, 0\], \[W, 0\], \[W, H\], \[0, H\]\]/.test(MOD));
+  t("import d'un fichier : aucun contrôle d'éloignement", !/eloignementPlan|_confirmerLoin/.test(
+    MOD.split("function importerTexte")[1].split("function exporter")[0]));
+  const sansEntete = fs.readdirSync(path.join(__dirname, "..", "js")).filter((f) => /\.js$/.test(f) &&
+    /kta-readme-modal-entete/.test(lire("js/" + f)));
+  t("croix des fenêtres : jamais la classe inexistante kta-readme-modal-entete (croix collée au titre)",
+    sansEntete.length === 0 && (MOD.match(/<div class="kta-readme-modal-header">/g) || []).length === 2, sansEntete);
+}
 
 const cles = ((MOD + CC).match(/["']reperes\.[\w.]+["']/g) || []).concat(['"maj.reperes"']);
 const uniques = Array.from(new Set(cles.map((c) => c.slice(1, -1))));
