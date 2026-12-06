@@ -137,9 +137,9 @@
 // Niveau du dessus en fantôme en vue d'édition (48, =fantome) : transparent, sans sol, ne capte aucun toucher, 🌫️.
 // Sol actif voilé ou invisible en vue d'édition (49, =solvoile) : 🧱, Voisins / Le mien, niveau le plus profond, yeux.
 // Niveaux entremêlés (50, =entremeles) : union des vides (parois coupées, trous du gabarit, plans cachés en structures),
-// collision par tranche de hauteur. Dalle sous le sol d'un niveau entremêlé (50 bis, =dalle) : galerie et mixte,
+// collision par tranche de hauteur. Dalle sous le sol d'un niveau entremêlé (50 bis, =dalle) : trois rendus,
 // épaisseur du plancher bornée, absente des tubes du dessous hors du vide du dessus, plafond abaissé pour le pas
-// (courbé, à plat ventre), vue des deux niveaux ; structures et plan sans écart négatif : aucune. Une galerie du dessus
+// (courbé, à plat ventre), vue des deux niveaux ; plan sans écart négatif : aucune. Une galerie du dessus
 // a toujours un sol (50 ter, =dalle-dessus) : galerie de 10 m coupée par une galerie du +1 entremêlée, dalle et flanc
 // vus du 0, sol sous les pieds au +1, marche, débouché et zone jonction qui restent ouverts, trois rendus.
 // Zone jonction de niveau (51, =zonejonction) : sol et plafond sur la pente du tracé
@@ -14757,8 +14757,7 @@ async function sectionMkmgArsenal(nav) {
 // en x = 0. Piliers : un du +1 dans la galerie du 0 (10, 0), un du 0 dans celle du +1 (0, 10), un du +2 en (20, 0).
 // Galerie et mixte : au croisement, aucune paroi du 0 dans la tranche [5, 10] (le +1 y a son vide) et aucune paroi du +1
 // dans la galerie du 0 ; loin du croisement, la paroi du 0 monte à 10 m ; sol du +1 troué au-dessus du 0 (gabarit) ;
-// vu du +1, son sol troué au-dessus du 0. Structures : sol du +1 caché depuis le 0, sol du niveau actif caché depuis le
-// +1. Collision (mixte, structures) : le pilier du +1 arrête au 0, celui du 0 arrête au +1, celui du +2 jamais.
+// vu du +1, son sol troué au-dessus du 0. Structures : sol du +1 dessiné (sa dalle dessous), vu du 0 comme du +1. Collision (mixte, structures) : le pilier du +1 arrête au 0, celui du 0 arrête au +1, celui du +2 jamais.
 // « Le mien » : rien ne change (aucun niveau montré, parois entières), mais le pilier du +1 arrête toujours.
 async function sectionEntremeles(nav) {
   const nom = "§ 50 ";
@@ -14852,11 +14851,11 @@ async function sectionEntremeles(nav) {
     const s0 = await lire({ x: 5, niveau: 0, rendu: "structures", vus: "voisins" });
     const v1 = s0.entre.voisins.find(function (v) { return v.niveau === 1; });
     const s1 = await lire({ x: 0, niveau: 1, rendu: "structures", vus: "voisins" });
-    verifier(!!v1 && v1.plansCaches.sol === true && v1.plansVus && v1.plansVus.sol === false &&
+    verifier(!!v1 && v1.plansCaches.sol === false && v1.plansVus && v1.plansVus.sol === true &&
       s0.entre.plansCaches.sol === false && s0.entre.plansCaches.plafond === false &&
-      s1.entre.plansCaches.sol === true && s1.entre.plansVus.sol === false,
-      nom + "structures : vu du 0, sol du +1 non dessiné (dans la tranche du 0, vide partout) ; vu du +1, son propre sol " +
-      "non dessiné ; plafond du 0 gardé (au ras de celui du +1)", { v1: v1, actif0: s0.entre.plansCaches,
+      s1.entre.plansCaches.sol === false && s1.entre.plansVus.sol === true,
+      nom + "structures : vu du 0, sol du +1 dessiné (une galerie du dessus a toujours un sol, sa dalle dessous) ; vu " +
+      "du +1, son propre sol dessiné ; plafond du 0 gardé (au ras de celui du +1)", { v1: v1, actif0: s0.entre.plansCaches,
         actif1: s1.entre.plansCaches, vus1: s1.entre.plansVus });
     // Collision : avancer vers l'est depuis x = 6 au 0 (pilier du +1 en 10), puis depuis x = 16 (pilier du +2 en 20) ;
     // au +1, vers le sud depuis z = 5 (pilier du 0 en z = 10).
@@ -14902,8 +14901,8 @@ async function sectionEntremeles(nav) {
 // abaissé), aucun dans le tube hors du +1. Sans plancher réglé : dalle de 0,5 m, face à 2,0 m, on passe debout. Plancher réglé à 2,2 m : bornée à
 // DALLE_ENTRE.passage (0,7 m) au-dessus du sol du 0, on y passe à plat ventre sans être arrêté ; « Le mien » : la marche la garde. Vu du +1 : dalle sous son propre sol au-dessus de
 // la chambre, rien au-dessus du tube du 0 hors du +1. Galerie : dalle sous les galeries du +1 au-dessus du tube du 0
-// (croisements), vue des deux niveaux. Structures : aucune (sol du dessus non dessiné dans la tranche du 0). Plan sans
-// écart négatif (sol du +1 à −5) : rien.
+// (croisements), vue des deux niveaux. Structures, sans calque du +1 : dalle sur tout le plan. Plan sans écart négatif
+// (sol du +1 à −5) : rien.
 async function sectionDalle(nav) {
   const nom = "§ 50 bis ";
   console.log("§ 50 bis — dalle sous le sol d'un niveau entremêlé");
@@ -15019,15 +15018,16 @@ async function sectionDalle(nav) {
       nom + "galerie, plancher du +1 à 1 m : dalle à 1,5 m au-dessus du 0 aux croisements des galeries du +1 et du " +
       "tube du 0, vue du 0 et du +1 ; plafond à 4 m dans le tube du 0 hors du +1 ; marche abaissée au 0",
       { au0: g0, au1: g1 });
+    // Structures, aucun calque du +1 (emprise = tout le plan) : dalle partout, tubes du 0 compris.
     const s0 = await lire({ rendu: "structures", plancher: 1 });
-    const s1 = await lire({ rendu: "structures", plancher: 1, niv: 1, x: 16, y0: -2, points: [[16, 0], [16, 1]] });
-    const sans = function (r) {
-      return r.dalles.actif === 0 && r.dalles.pas.length === 0 && r.dalles.flancs === 0 &&
-        !r.dalles.voisins.some(function (v) { return v.vue; }) &&
-        Object.keys(r.vu).every(function (k) { return f(r, k).famille !== "dalleEntre"; });
-    };
-    verifier(sans(s0) && sans(s1), nom + "structures : aucune dalle (sol du dessus non dessiné dans la tranche du 0)",
-      { au0: s0, au1: s1 });
+    const s1 = await lire({ rendu: "structures", plancher: 1, niv: 1, x: 16, y0: -2, points: [[16, 0], [5, 0]] });
+    verifier(["16,0", "16,1", "5,0", "0,0"].every(function (k) {
+      return f(s0, k).famille === "dalleEntre" && f(s0, k).y === 1.5;
+    }) && JSON.stringify(s0.dalles.pas) === "[1.5]" &&
+      ["16,0", "5,0"].every(function (k) { return f(s1, k).famille === "dalleEntre" && f(s1, k).y === -1; }) &&
+      s1.dalles.actif === 1,
+    nom + "structures, plancher du +1 à 1 m, sans emprise du +1 : dalle à 1,5 m sur tout le plan, vue du 0 et du +1 ; " +
+      "marche abaissée au 0", { au0: s0, au1: s1 });
     // Plan sans écart négatif : sol du +1 à −5 (écart +1 m).
     const p = await lire({ rendu: "mixte", sol1: -5 });
     const mp = await pas({ x: 12, m: 3, sol1: -5 });
@@ -15067,16 +15067,16 @@ async function sectionDalle(nav) {
 }
 
 // ── 50 ter. Une galerie du dessus a toujours un sol (vue3dNiveaux.js > _solGarde, _trousEntre, _flancsTrou, _dallesGalerie,
-// _basDalleEntre ; KTA_V3D_SEUL=dalle-dessus) ────────────────────────────────────────────────────────────────────────
+// _empriseDessus, _placerEmprise, _basDalleEntre ; KTA_V3D_SEUL=dalle-dessus) ───────────────────────────────────────────
 // Plan FICTIF en mémoire : niveau 0 (sol −26, 10 m de haut), niveau +1 (sol −21, 5 m : écart −5 m, entremêlés). Au 0,
 // galerie est-ouest de x = −40 à 40 ; au +1, galerie est-ouest pile au-dessus, de x = −5 à 15 seulement, et un pilier du
-// +1 en (17, 2,5) hors du tube du 0 (sa chambre, en mixte, passe au-dessus du tube du 0 en x = 18). Galerie et mixte :
-// depuis le 0 sous le +1, le rayon vertical touche la dalle à 4,5 m (5 − 0,5) ; hors du +1, le plafond à 10 m ; depuis
-// le +1, le sol sous les pieds (jamais celui du 0) ; flancs au bout du +1 ; marche sous la dalle : vide 4,5 m, debout.
-// Mixte seul : sous la chambre du +1, la dalle aussi. Structures : inchangé (sol du +1 non dessiné dans la tranche du 0).
-// Sol abaissé « Jusqu'en bas » posé sur le +1 (x ∈ [2, 6]) : depuis le 0, ouvert sur le contour, dalle à côté. Zone
-// jonction (tracé jonction 0 → +1 hors de la galerie du +1, zone x ∈ [21, 29], z ∈ [4, 16]) : trémie ouverte (mixte,
-// structures) — ni dalle ni plan du +1 au-dessus de l'œil.
+// +1 en (17, 2,5) hors du tube du 0 (sa chambre, en mixte, passe au-dessus du tube du 0 en x = 18). Structures :
+// emprise du +1 simulée (ktaEmpriseCalques) = le rectangle de sa galerie. Trois rendus : depuis le 0 sous le +1, le
+// rayon vertical touche la dalle à 4,5 m (5 − 0,5) ; hors du +1, le plafond à 10 m ; flanc au bout du +1 ; depuis le
+// +1, le sol sous les pieds (jamais celui du 0) ; marche sous la dalle : vide 4,5 m, debout ; sol abaissé « Jusqu'en
+// bas » posé sur le +1 (x ∈ [2, 6]) : ouvert sur le contour, dalle à côté. Mixte : sous la chambre du +1, la dalle
+// aussi. Structures sans emprise du +1 : dalle sur tout le plan. Zone jonction (tracé jonction 0 → +1 hors de la
+// galerie du +1, zone x ∈ [21, 29], z ∈ [4, 16], sans emprise) : trémie ouverte (mixte, structures).
 async function sectionDalleDessus(nav) {
   const nom = "§ 50 ter ";
   console.log("§ 50 ter — une galerie du dessus a toujours un sol");
@@ -15085,9 +15085,20 @@ async function sectionDalleDessus(nav) {
       const P = window.__fxP;
       const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
       window.ktaNiveauxOccupes = function () { return [0, 1]; };
-      // Cas : "base", "debouche" (sol abaissé qui débouche sur le +1), "jonction" (zone jonction 0 ↔ +1).
-      window.__fxDalle = function (cas) {
+      // Emprise du +1 en structures (map.js > ktaEmpriseCalques, simulée : boîte de calques du niveau) : le
+      // rectangle de sa galerie, ou aucune (tout le plan).
+      const emprise0 = window.ktaEmpriseCalques;
+      window.__fxEmprise = function (oui) {
+        const a = P(-5, -1.25), b = P(15, 1.25);
+        window.ktaEmpriseCalques = !oui ? emprise0 : function (n) {
+          return n === 1 ? { x0: a.x, y0: a.y, x1: b.x, y1: b.y } : emprise0(n);
+        };
+      };
+      // Cas : "base", "debouche" (sol abaissé qui débouche sur le +1), "jonction" (zone jonction 0 ↔ +1) ; `sans` :
+      // pas d'emprise du +1 (structures : tout le plan).
+      window.__fxDalle = function (cas, sans) {
         window.HistoryManager.reset();
+        window.__fxEmprise(!sans);
         const roads = [
           { uid: "rd_dd_0", type: "principal", level: 0, points: [P(-40, 0), P(40, 0)] },
           { uid: "rd_dd_1", type: "principal", level: 1, points: [P(-5, 0), P(15, 0)] }
@@ -15117,7 +15128,7 @@ async function sectionDalleDessus(nav) {
     const lire = function (a) {
       return page.evaluate(async function (q) {
         const K = window.KtaVue3D, P = window.__fxP;
-        window.__fxDalle(q.cas);
+        window.__fxDalle(q.cas, q.sans);
         await window.__fxOuvrir(q.x, q.z || 0, 90, q.niv, q.rendu);
         K.reglerNiveauxVus("voisins");
         await window.__fxImages(60);
@@ -15140,35 +15151,28 @@ async function sectionDalleDessus(nav) {
     const f = function (r, k) { return r.vu[k] || {}; };
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const a = await lire({ rendu: rendu, points: [[10, 0], [0, 0], [-20, 0], [18, 0], [-5.2, 0], [-4.8, 0]] });
-      if (rendu === "structures") {
-        verifier(f(a, "10,0").y === 10 && f(a, "10,0").famille !== "dalleEntre" && f(a, "-20,0").y === 10,
-          nom + "structures au 0 : inchangé (sol du +1 non dessiné dans la tranche du 0, plafond à 10 m)", a);
-      } else {
-        verifier(["10,0", "0,0", "-4.8,0"].every(function (k) {
-          return f(a, k).famille === "dalleEntre" && f(a, k).y === 4.5;
-        }) && f(a, "-5.2,0").y === 10,
-        nom + rendu + " au 0, sous le +1 : le rayon vertical touche la dalle à 4,5 m (sol du +1 − 0,5 m), jusqu'au bout " +
-          "du +1 (x = −5) ; 20 cm avant, le plafond à 10 m", a.vu);
-        verifier(f(a, "-20,0").y === 10 && f(a, "-20,0").famille !== "dalleEntre" && a.dalles.flancs > 0 &&
-          !!a.flanc && a.flanc.famille === "dalleEntre" && Math.abs(a.flanc.dist - 4) < 0.05,
-          nom + rendu + " au 0, hors du +1 : plafond à 10 m (la galerie monte librement) ; flanc de la dalle au bout " +
-          "du +1 (x = −5), vu depuis le 0", { vu: a.vu, flancs: a.dalles.flancs, flanc: a.flanc });
-        verifier(rendu === "mixte" ? f(a, "18,0").famille === "dalleEntre" && f(a, "18,0").y === 4.5
-          : f(a, "18,0").y === 10,
-          nom + rendu + (rendu === "mixte" ? " : sous la chambre du pilier du +1, la dalle aussi"
-            : " : pas de chambre en galerie, plafond à 10 m près du pilier du +1"), a.vu["18,0"]);
-      }
+      const ou = rendu === "structures" ? " (structures : emprise du +1 = le rectangle de sa galerie)" : "";
+      verifier(["10,0", "0,0", "-4.8,0"].every(function (k) {
+        return f(a, k).famille === "dalleEntre" && f(a, k).y === 4.5;
+      }) && f(a, "-5.2,0").y === 10,
+      nom + rendu + " au 0, sous le +1 : le rayon vertical touche la dalle à 4,5 m (sol du +1 − 0,5 m), jusqu'au bout " +
+        "du +1 (x = −5) ; 20 cm avant, le plafond à 10 m" + ou, a.vu);
+      verifier(f(a, "-20,0").y === 10 && f(a, "-20,0").famille !== "dalleEntre" &&
+        (rendu === "structures" || a.dalles.flancs > 0) &&
+        !!a.flanc && a.flanc.famille === "dalleEntre" && Math.abs(a.flanc.dist - 4) < 0.05,
+        nom + rendu + " au 0, hors du +1 : plafond à 10 m (la galerie monte librement) ; flanc de la dalle au bout " +
+        "du +1 (x = −5), vu depuis le 0" + ou, { vu: a.vu, flancs: a.dalles.flancs, flanc: a.flanc });
+      verifier(rendu === "mixte" ? f(a, "18,0").famille === "dalleEntre" && f(a, "18,0").y === 4.5
+        : f(a, "18,0").y === 10,
+        nom + rendu + (rendu === "mixte" ? " : sous la chambre du pilier du +1, la dalle aussi"
+          : rendu === "galerie" ? " : pas de chambre en galerie, plafond à 10 m près du pilier du +1"
+            : " : hors de l'emprise du +1, plafond à 10 m"), a.vu["18,0"]);
       const b = await lire({ rendu: rendu, niv: 1, x: 5, bas: true, points: [[10, 0], [0, 0], [-4, 0]] });
-      if (rendu === "structures") {
-        verifier(b.niveau === 1 && f(b, "10,0").y === -5,
-          nom + "structures au +1 : inchangé (son sol non dessiné dans la tranche du 0 : on voit celui du 0)", b.vu);
-      } else {
-        verifier(b.niveau === 1 && ["10,0", "0,0", "-4,0"].every(function (k) {
-          return f(b, k).y === 0;
-        }), nom + rendu + " au +1 : sol sous les pieds partout dans sa galerie (jamais la galerie du 0 en dessous)",
-        b.vu);
-      }
-      if (CAPTURES && rendu !== "structures") {
+      verifier(b.niveau === 1 && ["10,0", "0,0", "-4,0"].every(function (k) {
+        return f(b, k).y === 0;
+      }), nom + rendu + " au +1 : sol sous les pieds partout dans sa galerie (jamais la galerie du 0 en dessous)",
+      b.vu);
+      if (CAPTURES) {
         await page.evaluate(async function (q) {
           const K = window.KtaVue3D;
           window.__fxDalle("base");
@@ -15188,8 +15192,14 @@ async function sectionDalleDessus(nav) {
         await capture(page, "dalle-dessus-" + rendu + "-au0");
       }
     }
-    // Marche au 0 sous la dalle (mixte, galerie) : vide 4,5 m, debout, pas arrêté.
-    for (const rendu of ["galerie", "mixte"]) {
+    // Structures sans emprise du +1 (aucun calque) : la dalle couvre tout le plan.
+    const sa = await lire({ rendu: "structures", sans: true, points: [[10, 0], [-20, 0], [12, 4]] });
+    verifier(["10,0", "-20,0", "12,4"].every(function (k) {
+      return f(sa, k).famille === "dalleEntre" && f(sa, k).y === 4.5;
+    }), nom + "structures, +1 sans emprise : dalle à 4,5 m sur tout le plan (le 0 fermé tant qu'aucun trou n'est " +
+      "posé, décision produit)", sa.vu);
+    // Marche au 0 sous la dalle : vide 4,5 m, debout, pas arrêté.
+    for (const rendu of ["galerie", "mixte", "structures"]) {
       const m = await page.evaluate(async function (q) {
         const K = window.KtaVue3D;
         window.__fxDalle("base");
@@ -15205,7 +15215,7 @@ async function sectionDalleDessus(nav) {
         nom + rendu + " : marche au 0 sous le +1, vide 4,5 m sous la dalle, debout, pas arrêté", m);
     }
     // Sol abaissé qui débouche, posé sur le +1 : ouvert sur son contour seulement.
-    for (const rendu of ["galerie", "mixte"]) {
+    for (const rendu of ["galerie", "mixte", "structures"]) {
       const d = await lire({ cas: "debouche", rendu: rendu, points: [[4, 0], [10, 0]] });
       verifier(f(d, "4,0").famille !== "dalleEntre" && f(d, "4,0").y > 5 && f(d, "10,0").famille === "dalleEntre" &&
         f(d, "10,0").y === 4.5,
@@ -15216,7 +15226,8 @@ async function sectionDalleDessus(nav) {
     for (const rendu of ["mixte", "structures"]) {
       const j = await page.evaluate(async function (q) {
         const K = window.KtaVue3D, P = window.__fxP;
-        window.__fxDalle("jonction");
+        // Sans emprise du +1 : en structures, sa dalle couvrirait la zone sans la trémie.
+        window.__fxDalle("jonction", true);
         await window.__fxOuvrir(25, 2, 0, 0, q.rendu);
         K.reglerNiveauxVus("voisins");
         await window.__fxImages(60);

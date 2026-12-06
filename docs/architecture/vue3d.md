@@ -1754,19 +1754,24 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     (`_matsVoisins("haut" | "bas")`). Trous plats posés dans les tuiles du niveau du dessous (`_trousEntre`,
     `renderOrder` −1, famille `trou`, jamais estompés) : son plafond, s'il est pris dans la tranche du dessus, au-dessus
     des pièces du dessus ; le sol du dessus au-dessus des pièces du dessous **moins le vide du dessus**
-    (`_solGarde`). Rendu structures (vide partout) : une surface prise dans la tranche de l'autre n'est pas dessinée
-    du tout (`_plansCaches`, `e.sol` / `e.plafond` / `v.plans`).
+    (`_solGarde`). Rendu structures (vide partout, aucune pièce) : le plafond du dessous pris dans la tranche du dessus
+    n'est pas dessiné (`_plansCaches`) ; le sol du dessus, seulement s'il n'a pas de dalle (place sous la borne).
   - 🩸 Limites : entre deux voisins (« Tous »), seules les parois sont coupées (un bit par côté) ; un niveau non montré
     (« Le mien ») n'ouvre rien (pas de trou vers le noir).
-- **Une galerie du dessus a toujours un sol** (décision produit du 05/12/2026, galerie et mixte) : sous chaque vide du
+- **Une galerie du dessus a toujours un sol** (décisions produit des 05 et 06/12/2026, trois rendus) : sous chaque vide du
   niveau du dessus, son sol est dessiné, avec l'épaisseur de la dalle, **même au-dessus d'un vide** (tube, chambre)
   du niveau du dessous. Le sol du dessus n'est troué au-dessus des pièces du dessous que là où le dessus est de la
   roche (`_solGarde` : pièce du dessous moins les pièces du dessus, exactement ; moins ses chambres en mixte, par cases
   de `DALLE_ENTRE.caseChambre` = 0,5 m, bord en escalier) ; là, la galerie du dessous monte librement dans la tranche
   commune. On ne passe de l'un à l'autre que par un trou explicite : sol abaissé qui débouche, zone jonction (trémie),
-  passage de niveau (POI jonction, ▲▼) — ils écrivent le même bit que le sol, la dalle comprise. **Structures :
-  inchangé** (vide partout : la règle fermerait le niveau du dessous sur tout le plan ; le sol du dessus n'y est pas
-  dessiné dans la tranche de l'autre). Sans place pour une dalle (borne ci-dessous), le sol du dessus reste troué
+  passage de niveau (POI jonction, ▲▼) — ils écrivent le même bit que le sol, la dalle comprise. **Structures**
+  (vide partout, aucune pièce) : le sol du dessus et sa dalle couvrent l'**emprise** du niveau du dessus
+  (`_empriseDessus` = `map.js > ktaEmpriseCalques(n)`, boîte englobante de ses calques image, affichés ou non ; niveau
+  0, dont l'image est celle du plan, ou niveau sans calque : tout le plan). Un voisin du dessus est troué hors de cette
+  boîte, à la hauteur de la face de sa dalle, et bordé d'un flanc de pierre (`_placerEmprise`, `v.plans.emprise`) ; le
+  sol du niveau actif au-dessus reste dessiné partout (c'est celui qu'on marche). Risque accepté (décision produit) :
+  un plan entremêlé vu en structures est fermé à hauteur de dalle sur l'emprise tant qu'aucun trou explicite n'est
+  posé. Sans place pour une dalle (borne ci-dessous), le sol du dessus reste troué
   au-dessus de toutes les pièces du dessous (l'union des vides). Relevé par rayons : checkup § 50 ter
   (`KTA_V3D_SEUL=dalle-dessus`).
 - **Dalle sous le sol du dessus** (QCM du 04/12/2026, décision produit) : là où le sol du niveau du dessus passe
@@ -1775,10 +1780,9 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   05/12/2026 : les 2 m par défaut du plancher, pensés pour des niveaux éloignés, faisaient ramper partout), **bornée** :
   la face du dessous reste au moins `DALLE_ENTRE.passage` = 0,7 m (`MASSE.ramper` + `MASSE.marge` : on y passe à plat
   ventre, l'œil sous la face) au-dessus du sol du dessous ; moins de place que cela : pas de dalle (`_epDalleEntre`).
-  Galerie et mixte ; structures : aucune. L'utilisateur la règle dans la table des niveaux : au-dessus d'un écart
-  négatif, la case **Plancher** du niveau du dessus est l'épaisseur de la dalle, saisissable, vide = 0,5 en indication
-  (multilevel-pathfinding.md § Saisie).
-  - **Dessin** : face du dessous — en mixte, d'un seul tenant (matériau du plafond, au gabarit du sol qu'elle porte :
+  Trois rendus. L'utilisateur la règle dans la table des niveaux : au-dessus d'un écart négatif, la case **Plancher**
+  du niveau du dessus est l'épaisseur de la dalle, saisissable, vide = 0,5 en indication (multilevel-pathfinding.md § Saisie).
+  - **Dessin** : face du dessous — en mixte et en structures, d'un seul tenant (matériau du plafond, au gabarit du sol qu'elle porte :
     trouée comme lui) : `v.plans.dalle` sous le sol d'un voisin du dessus, `e.dalle` sous celui du niveau actif
     (`_placerVoisins`, `_placerDalleActif`, `_matDalle`) ; en galerie (pas de plan d'un seul tenant), pièces du dessous
     ∩ pièces du dessus dans les tuiles du dessous (`_dallesGalerie`, `_matDalleGalerie` : ciel des galeries, même
@@ -1792,8 +1796,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     elle débordait dans le trou et cachait le flanc (parallaxe). Ce sol n'est vu que par-dessus, et le niveau actif est
     dessous. Le trou du sol du **niveau actif** (vu par-dessus) reste à son sol.
   - **Marche** (niveau actif dessous) : le plafond est la face du dessous partout où le sol du dessus n'est pas troué —
-    dans un tube du niveau, sous le vide du dessus seulement ; en mixte hors des tubes, partout (`e.dallesPas`,
-    `e.dallesPasV`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
+    dans un tube du niveau, sous le vide du dessus seulement ; en mixte hors des tubes, partout ; en structures, dans
+    l'emprise du dessus (`e.dallesPas`, `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
     `_oeilMasse`, `_masseBloque`) : debout à 1,8 m ou plus, courbé, à plat ventre sous 1 m ; jamais arrêté par la dalle
     seule (0,7 m). Un débouché emprunté et une zone jonction passent avant (`_videMasse`). Montrée ou non, comme la
     collision ci-dessous. Niveau actif dessus : on marche sur son sol, jamais de chute dans la galerie du dessous hors
