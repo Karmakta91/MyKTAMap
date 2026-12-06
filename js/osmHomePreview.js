@@ -1397,13 +1397,27 @@
         const lvl  = (typeof p.level === "number") ? p.level : 0;
         const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
         const desc = (p.description || "").trim();
+        // Ligne GPS de la fiche du plan (utils.js > buildPointPopupHtml) : même position (l'icône, projetée par le
+        // même calage), même format, même bouton. ⚠️ La classe `kta-popup-point` porte son style et la copie : le
+        // gestionnaire délégué de utils.js (_ktaPopupAction, case "gps") n'agit que dans une fiche ainsi nommée.
+        const gpsStr = typeof window.ktaFormatGps === "function" ? window.ktaFormatGps(ll) : "";
+        const gpsHtml = gpsStr
+          ? '<div class="kta-popup-gps" title="' + _escapeHtml(window.I18n.t("poi.gpsComputed")) + '">' +
+              '<span class="kta-popup-gps-icon">' + window.ktaIcone("globe") + ' </span>' +
+              '<code class="kta-popup-gps-val">' + _escapeHtml(gpsStr) + '</code>' +
+              '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' +
+                _escapeHtml(gpsStr) + '" title="' + _escapeHtml(window.I18n.t("poi.copyGps")) + '">' +
+                window.ktaIcone("copy") + ' </button>' +
+            '</div>'
+          : '';
         const popupHtml =
-          '<div style="font-size:13px; min-width:140px; max-width:260px;">' +
+          '<div class="kta-popup-point" style="font-size:13px; min-width:140px; max-width:260px;">' +
             '<b>' + _escapeHtml(nom) + '</b><br>' +
             '<span style="color:var(--kta-texte-2); font-size:12px;">' +
               (desc ? _escapeHtml(desc) : _escapeHtml(tag)) + lvlSfx +
             '</span>' +
-            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px; opacity:0.75;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
+            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
+            gpsHtml +
             // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
             (layer.estSession
               ? '<br><span style="color:var(--kta-accent-texte); font-size:10.5px;">' + window.ktaIcone("pencil-line") + ' ' +

@@ -11,7 +11,9 @@
 //   3. « 📍 Moi » : marqueur posé, plan ouvert → marqueur retiré de la carte de l'accueil ; retour → réactivable ;
 //   4. réponse de position arrivée APRÈS l'ouverture du plan (demande retardée) → ni marqueur ni recadrage ;
 //   5. plein écran du widget puis un plan → verrou de défilement du <body> rendu ;
-//   6. Vue OSM (fenêtre du mode plan) : Mesurer ouvert puis fenêtre fermée → bandeau absent.
+//   6. Vue OSM (fenêtre du mode plan) : Mesurer ouvert puis fenêtre fermée → bandeau absent ;
+//   7. fiche d'un point de calque (calque fictif servi par interception) et d'un point de session : ligne GPS au
+//      format de l'app, à la position du point, sans opacité, bouton qui copie la valeur (presse-papier simulé).
 // Usage : node scripts/smoke/checkup-home-outils-fermes.js   (SMOKE_PORT pour une copie de travail)
 // Code : js/osmHomePreview.js, js/osmMesure.js, js/osmCoords.js, js/main.js > _libererRessourcesPlanPrecedent ·
 // doc : docs/architecture/vue-osm.md
@@ -65,9 +67,20 @@ function etat(page, nomCarte) {
   const nav = await lancerNavigateur(chromium);
   const erreurs = [];
   try {
-    const ctx = await nav.newContext({ viewport: { width: 1280, height: 820 } });
+    // Service Worker bloqué : il servirait le plan sans passer par les interceptions du § 7.
+    const ctx = await nav.newContext({ viewport: { width: 1280, height: 820 }, serviceWorkers: "block" });
     await ctx.grantPermissions(["geolocation"], { origin: BASE });
     const page = await ctx.newPage();
+    // Calque de données fictif ajouté au plan servi : un point de calque pour la fiche de l'accueil (§ 7).
+    await page.route("**/data/test/plan-config.json", async function (route) {
+      const rep = await route.fetch();
+      const cfg = await rep.json();
+      cfg.dataLayers = (cfg.dataLayers || []).concat([{ id: "essai-gps", label: "Essai GPS", file: "essai-gps-calque.json" }]);
+      await route.fulfill({ response: rep, json: cfg });
+    });
+    await page.route("**/essai-gps-calque.json", function (route) {
+      route.fulfill({ json: { data: [{ id: "essai-gps-calque", x: 400, y: 300, nom: "Essai calque GPS", tags: ["default"] }] } });
+    });
     page.on("pageerror", function (e) { erreurs.push(String(e)); });
     await page.addInitScript(function (ls) {
       for (const k in ls) { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, ls[k]); } catch (e) {} }
@@ -236,6 +249,61 @@ function etat(page, nomCarte) {
     verif("accueil : plein écran (verrou du <body>)", (await etat(page)).fsLock);
     await ouvrirPlan(false);
     verif("plan ouvert : verrou du plein écran rendu", !(await etat(page)).fsLock);
+
+    // ── 7. fiche d'un point sur la carte de l'accueil : ligne GPS et copie ──
+    console.log("— fiche d'un point : ligne GPS —");
+    await page.evaluate(function () {
+      window.setEditorPoints([{ id: "essai-gps-session", x: 1000, y: 600, nom: "Essai session GPS", tags: ["default"] }]);
+      window.SessionPersist.save();
+    });
+    await retourAccueil();
+    await page.evaluate(function () {
+      window.__copie = null;
+      navigator.clipboard.writeText = function (t) { window.__copie = t; return Promise.resolve(); };
+    });
+    for (const cas of [{ nom: "Essai calque GPS", x: 400, y: 300, lib: "point de calque" },
+                       { nom: "Essai session GPS", x: 1000, y: 600, lib: "point de session" }]) {
+      await page.evaluate(function (n) { window.__nomCherche = n; }, cas.nom);
+      await attendre(page, function () {
+        const n = window.__nomCherche;
+        let ok = false;
+        window.__acc.eachLayer(function (l) {
+          const c = l.getPopup && l.getPopup() && l.getPopup().getContent();
+          if (typeof c === "string" && c.indexOf(n) >= 0) ok = true;
+        });
+        return ok;
+      }, 20000).catch(function () {});
+      const fiche = await page.evaluate(function (n) {
+        let m = null;
+        window.__acc.eachLayer(function (l) {
+          const c = l.getPopup && l.getPopup() && l.getPopup().getContent();
+          if (typeof c === "string" && c.indexOf(n) >= 0) m = l;
+        });
+        if (!m) return null;
+        window.__acc.setView(m.getLatLng(), 17, { animate: false });
+        m.openPopup();
+        const el = m.getPopup().getElement();
+        const v = el && el.querySelector(".kta-popup-gps-val");
+        const bt = el && el.querySelector(".kta-popup-gps-copy");
+        const tous = el ? Array.prototype.slice.call(el.querySelectorAll("*")) : [];
+        return { val: v ? v.textContent : null, bouton: !!bt, ico: !!(el && el.querySelector(".kta-popup-gps-icon svg")),
+                 opacite: tous.some(function (x) { return /opacity/.test(x.getAttribute("style") || ""); }) };
+      }, cas.nom);
+      if (!fiche) { pb(cas.lib + " : marqueur introuvable sur la carte de l'accueil"); continue; }
+      // calage fictif linéaire : lat = 0.004 − y·2e-6, lng = 0.001 + x·2e-6 (valeur attendue calculée à part)
+      const lat = 0.004 - cas.y * 2e-6, lng = 0.001 + cas.x * 2e-6;
+      const mm = /^([0-9.]+)° N, ([0-9.]+)° E$/.exec(fiche.val || "");
+      verif(cas.lib + " : ligne GPS au format de l'app (" + fiche.val + ")", !!mm && fiche.ico && fiche.bouton, fiche);
+      verif(cas.lib + " : position = celle du point (5 décimales)",
+        !!mm && Math.abs(Number(mm[1]) - lat) <= 1.5e-5 && Math.abs(Number(mm[2]) - lng) <= 1.5e-5, { attendu: [lat, lng] });
+      verif(cas.lib + " : aucune opacité sur le texte de la fiche", !fiche.opacite);
+      await page.evaluate(function () { window.__copie = null; });
+      await page.click(".leaflet-popup .kta-popup-gps-copy");
+      await page.waitForTimeout(300);
+      const copie = await page.evaluate(function () { return window.__copie; });
+      verif(cas.lib + " : le bouton copie la valeur affichée", copie === fiche.val, { copie: copie });
+      await page.evaluate(function () { window.__acc.closePopup(); });
+    }
 
     if (erreurs.length) pb("erreurs de page : " + erreurs.slice(0, 3).join(" | "));
     await ctx.close();

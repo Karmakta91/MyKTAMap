@@ -938,6 +938,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 #### Après la v2.37.0 — outils de la carte de l'accueil (branche `home-outils-fermes`)
 
 - 🗺️ **Accueil : Mesurer, Coordonnées et « 📍 Moi » se ferment quand un plan s'ouvre** (`js/osmHomePreview.js > fermerOutils`, `_fermerOutilsCarte`, `_showMyGpsPositionHome`, `js/main.js > _libererRessourcesPlanPrecedent`, `js/osmMesure.js` / `js/osmCoords.js > desactiver(carte)`, `js/osmView.js > close`, `vue-osm.md` § 9, `check-osm-outils.js` § 8, `checkup-home-outils-fermes.js`) : leur bandeau, posé sur la page, restait par-dessus le plan ouvert. Un seul démontage, appelé par toutes les ouvertures de plan et au retour à l'accueil : outils fermés, marqueur « Moi » retiré, réponse de position tardive ignorée (ni marqueur ni recadrage), modale « Plans & filtres », liste de recherche et plein écran du widget fermés. Au retour, tout est éteint et se rallume par son bouton. Même défaut corrigé en fermant la fenêtre Vue OSM avec Mesurer ouvert.
+- 🌐 **Accueil : la fiche d'un point montre sa position GPS** (`js/osmHomePreview.js` fiche des POI, `js/utils.js > ktaFormatGps`, `vue-osm.md`, `checkup-home-outils-fermes.js` § 7) : même ligne que la fiche du plan (globe, format de l'app, bouton copier), pour un point de calque comme de session ; la ligne du tag perd son opacité (texte méta de la charte).
 
 #### un seul interrupteur de guidage (branche `Karma_dev`)
 
