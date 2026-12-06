@@ -128,12 +128,12 @@
 
 ## Entrant
 
-- **Itinéraire : éviter les passages bas et les chatières déduits du sol relevé** — le vide restant (hauteur − sol
-  relevé) ne fait qu'allonger le coût (pathfinder.js > _coutMasseSegment) ; ajouter « Éviter les passages bas (< 1,5 m) »
-  et « Éviter les chatières (< 1 m, tag chatière compris) » aux préférences, évitement souple. Demande KARMA 06/12/2026.
-  `qui: Claude · action: QCM (cases, seuils, tag chatière, posture 3D inchangée) puis lot après le merge v2.37.0
-  · fini: itinéraire contourne un sol relevé sous le seuil quand la case est cochée, check et checkup verts
-  · depuis: 06/12/2026 · taille: S · id: iti-eviter-bas-auto`
+- **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
+  coût, et l'eau n'a aucune profondeur (flaque = 3 m d'eau). Profondeur par crans dans la fiche d'une zone d'eau ; coût,
+  annonce et 3D selon la profondeur ; cases « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ». KARMA 06/12/2026.
+  `qui: Claude · action: QCM (cases, seuils, crans d'eau, tag chatière, 3D) puis lot après le merge v2.37.0
+  · fini: itinéraire contourne ou compte ces passages selon les cases, eau à sa hauteur en 3D, checks et checkups verts
+  · depuis: 06/12/2026 · taille: M · id: iti-eviter-bas-auto`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
