@@ -2167,6 +2167,7 @@
       sol: new Lot(), plafond: new Lot(), plafondConduit: new Lot(), trous: {} };
     const g = new THREE.Group();
     g.userData.famille = "passage";
+    v.margelleRel = null;
     if (v.genre === "pente") _pente(v, lots); else if (v.acces) _acces(v, lots, g); else _puits(v, lots, g);
     // Volume d'un voisin (_construireVolumeVoisin) : sans bouches (le gabarit trouerait le sol du niveau actif, que
     // rien ne masque encore quand elles se dessinent), coupé à la tranche montrée.
@@ -2212,7 +2213,7 @@
       cadre: n(lots.lumineux) > 0, yMin: Number.isFinite(y0) ? +y0.toFixed(2) : null,
       yMax: Number.isFinite(y1) ? +y1.toFixed(2) : null,
       cielVu: g.children.some(function (o) { return o.userData.famille === "ciel"; }),
-      marches: v.relMarches || null };
+      marches: v.relMarches || null, margelle: v.margelleRel || null };
     if (v.acces) Object.assign(v.stats, _statsAcces(v, lots, g));
     // Masse au sol : un volume sans bouche ni trémie (formes des POI : plaque, ossuaire, outil, fontis, véhicule,
     // porte…) est posé sur le sol local à son centre ; un passage troué (puits, galerie inclinée) reste au sol du
@@ -2246,6 +2247,7 @@
       murs(ep ? Math.min(fond, -ep) : fond, 0);
       _quadPlat(lots.sol, ring, 0);
       if (!e.bitsPlans && (ep > 0 || fond < -e.dalleActif)) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
+      if (v.margelle && !trav) _margellePuits(v, lots, Q);
     }
     if (v.plafond && !S.sous) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
     // Dalle d'un voisin du dessus entremêlé traversée par le puits qui monte (contrat de la dalle : percement) : son
@@ -2286,8 +2288,23 @@
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
       const or = _couleurFixe(_jetonsSombres().accent), y = 0.025;
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
-      [[-a2, a2, -b2, -b1], [-a2, a2, b1, b2], [-a2, -a1, -b1, b1], [a1, a2, -b1, b1]].forEach(function (r) {
-        _quadPlat(lots.lumineux, _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), y, or);
+      // Sur une margelle (_margellePuits) : posé sur sa pierre, au sol du côté de l'échelle et hors de la pierre.
+      const P = v.sol && !trav && v.margelle ? v.margelle.cotes : null, haut = DIM_ACCES.margelleH + 0.005;
+      const sur = function (j) { return !!P && P[j].pierre; };
+      const s0 = sur(3) ? -a2 : -a, s1 = sur(1) ? a2 : a;
+      const bandes = [[-a2, a2, -b2, -b1, y]];
+      [[3, -a2, -a1], [1, a1, a2]].forEach(function (c) {
+        if (!sur(c[0])) { bandes.push([c[1], c[2], -b1, b1, y]); return; }
+        bandes.push([c[1], c[2], -b, sur(2) ? b1 : b, haut], [c[1], c[2], -b1, -b, y]);
+        if (!sur(2)) bandes.push([c[1], c[2], b, b1, y]);
+      });
+      if (sur(2)) {
+        bandes.push([s0, s1, b1, b2, haut]);
+        if (s0 > -a2) bandes.push([-a2, s0, b1, b2, y]);
+        if (s1 < a2) bandes.push([s1, a2, b1, b2, y]);
+      } else bandes.push([-a2, a2, b1, b2, y]);
+      bandes.forEach(function (r) {
+        _quadPlat(lots.lumineux, _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), r[4], or);
       });
     }
   }
@@ -2488,6 +2505,45 @@
     }
     _pave(lot, Q, -0.25, -0.2, tw - 0.03, tw + 0.03, yA, yB, col);
     _pave(lot, Q, 0.2, 0.25, tw - 0.03, tw + 0.03, yA, yB, col);
+  }
+
+  // Margelle d'un puits à échelons autour de sa bouche du sol (côtés, pavés de pierre et règle de l'obstacle :
+  // KtaGalerie.margellePuits, v.margelle ; repère déjà tourné, l'échelle au côté −t, ouverture de ce côté) : pierre des
+  // parois (lot `parois` : 🧱 comme la margelle du bassin, unie sinon) de DIM_ACCES.margelleH. Garde-corps de métal
+  // sur l'axe de la pierre des côtés sur du vide : main courante à GARDE_CORPS.haut, barreaux tous les GARDE_CORPS.pas
+  // au plus ; il s'arrête au bout de la pierre côté échelle (les deux ouvertures sont alignées, de la largeur de la
+  // bouche). Relevé : v.margelleRel (checkup : etat().volumes[].margelle).
+  const GARDE_CORPS = { haut: 1, pas: 0.12, barreau: 0.02, main: 0.04, bout: 0.03 };
+  const COULEUR_METAL = "#8a8e93";   // garde-corps : couleur de la scène, pas de la charte de l'UI
+  function _margellePuits(v, lots, Q) {
+    const D = DIM_ACCES, mh = D.margelleH, a = v.a, M = v.margelle, G = GARDE_CORPS, c = a + D.margelle / 2;
+    const rel = { h: mh, ep: D.margelle, cotes: M.cotes.slice(1).map(function (o) { return Object.assign({}, o); }),
+      pierres: [], barreaux: 0, ouverture: [Q(-a, -a), Q(a, -a)] };
+    M.rects.forEach(function (r) {
+      const ring = _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]);
+      for (let k = 0; k < 4; k++) _paroiY(lots.parois, ring[(k + 1) % 4], ring[k], 0, mh);
+      _dessus(lots.parois, ring, mh, BLANC, 1);
+      rel.pierres.push(ring);
+    });
+    const metal = _couleurFixe(COULEUR_METAL), w = G.barreau / 2, m = G.main / 2, pierre = function (j) {
+      return M.cotes[j].pierre;
+    };
+    // Garde-corps de (s0, t0) à (s1, t1) (m, le long de s ou de t).
+    const rampe = function (s0, t0, s1, t1) {
+      const l = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(l / G.pas));
+      for (let i = 0; i <= n; i++) {
+        const s = s0 + (s1 - s0) * i / n, t = t0 + (t1 - t0) * i / n;
+        _pave(lots.opaque, Q, s - w, s + w, t - w, t + w, mh, G.haut - G.main, metal);
+      }
+      rel.barreaux += n + 1;
+      _pave(lots.opaque, Q, Math.min(s0, s1) - m, Math.max(s0, s1) + m, Math.min(t0, t1) - m, Math.max(t0, t1) + m,
+        G.haut - G.main, G.haut, metal);
+    };
+    const fin = pierre(2) ? c : a - G.bout;
+    if (M.cotes[1].barreaux) rampe(c, -a + G.bout, c, fin);
+    if (M.cotes[3].barreaux) rampe(-c, -a + G.bout, -c, fin);
+    if (M.cotes[2].barreaux) rampe(pierre(3) ? -c : -a + G.bout, c, pierre(1) ? c : a - G.bout, c);
+    v.margelleRel = rel;
   }
 
   // Galerie inclinée d'un tracé jonction (contrat : _pentesDuNiveau ; géométrie : KtaGalerie.pente), en moellons :
@@ -4239,14 +4295,11 @@
       remblais.material.map), familles: g.children.map(function (o) { return o.userData.famille; }) }, v.trace || {});
   }
 
-  // Cône et bassin que l'itinéraire enjambe (comme un remblais, _volumesIti), à leur hauteur propre (h).
+  // Cône, bassin et margelle d'un puits à échelons (ses pavés de pierre) que l'itinéraire enjambe (comme un remblais,
+  // _volumesIti), à leur hauteur propre (h).
   function _volumesItiAcces(vols) {
-    const out = [];
-    (vols || []).forEach(function (v) {
-      const cone = v.comble || v.fontis;
-      if (!v.acces || (!cone && !v.bassin) || (cone && !_coneMontre(v))) return;
-      const D = DIM_ACCES, ring = cone ? _cercle(v.cone, v.cone.R) : _cercle(v, D.bassin / 2 + D.margelle);
-      const h = cone ? D.coneH * Math.min(1, v.cone.R / D.cone) : D.margelleH;
+    const out = [], D = DIM_ACCES;
+    const poser = function (ring, h) {
       const o = { ring: ring, h: h, x0: Infinity, z0: Infinity, x1: -Infinity,
         z1: -Infinity };
       ring.forEach(function (q) {
@@ -4254,6 +4307,19 @@
         o.z0 = Math.min(o.z0, q[1]); o.z1 = Math.max(o.z1, q[1]);
       });
       out.push(o);
+    };
+    (vols || []).forEach(function (v) {
+      if (v.margelle && v.sol && !Number.isInteger(v.traverse)) {
+        const Q = _repere(v);
+        v.margelle.rects.forEach(function (r) {
+          poser(_sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), D.margelleH);
+        });
+        return;
+      }
+      const cone = v.comble || v.fontis;
+      if (!v.acces || (!cone && !v.bassin) || (cone && !_coneMontre(v))) return;
+      const ring = cone ? _cercle(v.cone, v.cone.R) : _cercle(v, D.bassin / 2 + D.margelle);
+      poser(ring, cone ? D.coneH * Math.min(1, v.cone.R / D.cone) : D.margelleH);
     });
     return out;
   }

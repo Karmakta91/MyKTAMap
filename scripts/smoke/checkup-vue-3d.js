@@ -15774,6 +15774,187 @@ async function sectionTranchePuits(nav) {
   }
 }
 
+// ── 50 octies. Margelle et garde-corps d'un puits à échelons (galerieEmprise.js > margellePuits, _margelleDe ;
+// vue3dObjets.js > _margellePuits ; KTA_V3D_SEUL=margelle) ───────────────────────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 (sol −6) et −1 (sol −12), galerie principale est-ouest (z = 0, 2,5 m) aux deux.
+// Puits à échelons du 0 vers le −1 : A en salle (25, 25), B en salle contre un mur (−25, 25 ; pilier à 0,3 m de la
+// pierre côté +z), C dans la galerie (0, 1 : POI côté +z), D dans la galerie (−12, −1 : POI côté −z, l'échelle tourne
+// vers +z), E au milieu de la galerie (12, 0 ; raccord validé du 0 sur l'axe). Mixte et structures (A, B ; C dans ces
+// deux rendus et en galerie, D et E en mixte et galerie) : margelle de 0,4 m autour de la bouche du sol, ouverte du
+// côté de l'échelle ; on bute dessus de l'extérieur, on atteint le bord de la bouche par l'ouverture face à
+// l'échelle, on sort de la bouche par elle, on n'est pas coincé posé sur la pierre ; garde-corps sur les côtés sur du
+// vide (A : trois, B : deux, pas contre le mur), aucun en galerie ; E ne ferme pas la galerie (on la longe d'un bout à
+// l'autre). Niveau −1 : bouche du plafond, aucune margelle. Coût : triangles et temps du calcul des côtés relevés.
+async function sectionMargelle(nav) {
+  const nom = "§ 50 octies ";
+  console.log("§ 50 octies — margelle et garde-corps du puits à échelons");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-margelle", [0, -1], { "0": -6, "-1": -12 },
+    { "0": 3, "-1": 3 }, function () {
+      const P = window.__fxP;
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      window.setRoads([0, -1].map(function (n) {
+        return { uid: "rd_mg_" + (n + 1), type: "principal", level: n, points: [P(-40, 0), P(40, 0)] };
+      }));
+      window.setStructures([{ uid: "st_mg_mur", type: "pilier-1", level: 0, points: rect(-28, 26.1, -22, 27) }]);
+      const puits = function (id, x, z, acc) {
+        const o = Object.assign({ id: "Puits " + id, uid: "pt_mg_" + id, level: 0, niveaux: [0, -1], tags: ["jpe"] },
+          P(x, z));
+        if (acc) { const c = P(acc[0], acc[1]); o.accroches = [{ level: 0, x: c.x, y: c.y }]; }
+        return o;
+      };
+      window.setEditorPoints([puits("A", 25, 25), puits("B", -25, 25), puits("C", 0, 1), puits("D", -12, -1),
+        puits("E", 12, 0, [12, 0])]);
+    });
+  const page = t.page;
+  try {
+    const lire = function (rendu, niv) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D, G = window.KtaGalerie, sc = window.APP_CONFIG.scale, P = window.__fxP;
+        const rel = window.__fxRel;
+        if (K.etat().ouvert) await K.fermer();
+        G.invalider();
+        window.setPlanRenduVue3D(null, q.rendu);
+        const d = P(0, -0.2);
+        await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: q.niv }, distanceVue: 200, tuiles: false,
+          commandes: "pave" });
+        await window.__fxImages(30);
+        const CAS = { A: [25, 25], B: [-25, 25], C: [0, 1], D: [-12, -1], E: [12, 0] };
+        const volDe = function (c) {
+          const p = P(c[0], c[1]);
+          return K.etat().volumes.filter(function (v) {
+            return v.tag === "jpe" && Math.hypot(v.x - p.x, v.y - p.y) / sc < 1.5;
+          })[0] || null;
+        };
+        // Marche : posé en (x, z) m, cap, n pas de 0,1 m → place finale (m relatifs).
+        const marcher = function (x, z, cap, n) {
+          const p = P(x, z);
+          K.placer(p.x, p.y, cap);
+          for (let i = 0; i < n; i++) K.avancer(0.1);
+          return rel(K.etat().pos);
+        };
+        const out = { niveau: K.etat().niveau, cas: {} };
+        Object.keys(CAS).forEach(function (k) {
+          const v = volDe(CAS[k]);
+          if (!v) { out.cas[k] = null; return; }
+          const c = rel({ x: v.x, y: v.y }), m = v.margelle;
+          const o = out.cas[k] = { c: c, construit: v.construit, sol: v.sol, triangles: v.triangles, m: m ? {
+            h: m.h, cotes: m.cotes, pierres: m.pierres.length, barreaux: m.barreaux,
+            ouverture: m.ouverture.map(function (p) {
+              return [+(p[0] - P(0, 0).x / sc).toFixed(3), +(p[1] - P(0, 0).y / sc).toFixed(3)];
+            }) } : null };
+          if (!m || q.niv !== 0) return;
+          // Repère : milieu de l'ouverture → direction de l'échelle (côté −t du repère tourné).
+          const om = [(o.m.ouverture[0][0] + o.m.ouverture[1][0]) / 2, (o.m.ouverture[0][1] + o.m.ouverture[1][1]) / 2];
+          const ox = om[0] - c[0], oz = om[1] - c[1], l = Math.hypot(ox, oz), ux = ox / l, uz = oz / l;
+          o.vers = [+ux.toFixed(3), +uz.toFixed(3)];
+          const cap = function (dx, dz) { return (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360; };
+          // Par l'ouverture : de 1,6 m devant elle, vers le centre, 12 pas → atteint le bord de la bouche.
+          const fin = marcher(c[0] + ux * 1.6, c[1] + uz * 1.6, cap(-ux, -uz), 12);
+          o.parOuverture = +((fin[0] - c[0]) * ux + (fin[1] - c[1]) * uz).toFixed(3);
+          // Depuis le centre de la bouche, sortie par l'ouverture (20 pas).
+          const sortie = marcher(c[0], c[1], cap(ux, uz), 20);
+          o.sortie = +((sortie[0] - c[0]) * ux + (sortie[1] - c[1]) * uz).toFixed(3);
+          // Contre la pierre, de l'extérieur : côté +s du repère tourné (s'il a de la pierre et qu'on peut s'y tenir),
+          // 2,2 m → centre, 20 pas ; posé sur sa pierre (0,7 m du centre), on s'en éloigne librement.
+          const sx = -uz, sz = ux;
+          if (o.m.cotes[0].pierre && o.m.cotes[0].libre) {
+            const bute = marcher(c[0] + sx * 2.2, c[1] + sz * 2.2, cap(-sx, -sz), 20);
+            o.bute = +((bute[0] - c[0]) * sx + (bute[1] - c[1]) * sz).toFixed(3);
+            const libre = marcher(c[0] + sx * 0.7, c[1] + sz * 0.7, cap(sx, sz), 10);
+            o.surPierre = +((libre[0] - c[0]) * sx + (libre[1] - c[1]) * sz).toFixed(3);
+          }
+        });
+        if (q.niv === 0 && q.rendu !== "structures") {
+          // E : la galerie se longe d'un bout à l'autre par-dessus la bouche (z = 0).
+          out.longeE = marcher(6, 0, 90, 120)[0];
+        }
+        if (q.niv === 0) {
+          const pt = window.getEditorPoints().filter(function (p) { return p.uid === "pt_mg_A"; })[0];
+          G.invalider();
+          const t0 = performance.now();
+          G.margellePuits(pt, 0, q.rendu);
+          out.msCalcul = +(performance.now() - t0).toFixed(2);
+        }
+        await K.fermer();
+        return out;
+      }, { rendu: rendu, niv: niv });
+    };
+    const R = {};
+    for (const rendu of ["mixte", "structures", "galerie"]) R[rendu] = await lire(rendu, 0);
+    const bas = await lire("mixte", -1);
+    const pres = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= (tol || 0.01); };
+    const barres = function (o) { return o && o.m ? o.m.cotes.map(function (c) { return c.barreaux; }) : null; };
+    for (const rendu of ["mixte", "structures", "galerie"]) {
+      const r = R[rendu], cas = rendu === "galerie" ? ["C", "D", "E"] : rendu === "structures" ? ["A", "B", "C"]
+        : ["A", "B", "C", "D", "E"];
+      cas.forEach(function (k) {
+        const o = r.cas[k];
+        verifier(!!o && o.construit && !!o.m && pres(o.m.h, 0.4) && o.m.pierres >= (k === "E" && rendu !== "structures"
+          ? 2 : 3), nom + rendu + " : puits " + k + " — margelle de 0,4 m autour de la bouche du sol, ouverte d'un côté",
+        o);
+        if (!o || !o.m) return;
+        verifier(pres(o.parOuverture, 0.6, 0.05) || o.parOuverture < 0.6,
+          nom + rendu + " : puits " + k + " — par l'ouverture face à l'échelle, on atteint le bord de la bouche " +
+          "(ni la pierre ni le garde-corps n'arrêtent)", o);
+        verifier(o.sortie >= 1, nom + rendu + " : puits " + k + " — de la bouche, on sort par l'ouverture", o);
+        if (o.bute !== undefined) {
+          verifier(o.bute >= 1.15 && o.bute <= 1.35, nom + rendu + " : puits " + k + " — de l'extérieur, on bute sur " +
+            "la pierre (corps à 0,4 m de sa face, à 0,8 m du centre)", o);
+          verifier(o.surPierre >= 1.2, nom + rendu + " : puits " + k + " — posé sur la pierre, on s'en éloigne", o);
+        }
+      });
+      if (rendu !== "galerie") {
+        verifier(JSON.stringify(barres(r.cas.A)) === "[true,true,true]" && r.cas.A.m.barreaux > 20,
+          nom + rendu + " : A en salle — garde-corps sur les trois côtés de pierre", r.cas.A);
+        const b = r.cas.B, f = b && b.m ? b.m.cotes : null;
+        verifier(!!f && f[0].barreaux && f[2].barreaux && !f[1].barreaux && f[1].pierre && pres(b.vers[1], -1, 0.01),
+          nom + rendu + " : B contre un mur — garde-corps sur les deux côtés sur du vide, aucun contre le mur " +
+          "(échelle du côté −z, mur en face)", b);
+      }
+      if (rendu !== "structures") {
+        verifier(JSON.stringify(barres(r.cas.C)) === "[false,false,false]" && pres(r.cas.C.vers[1], -1, 0.01) &&
+          pres(r.cas.C.c[1], 0.45, 0.02), nom + rendu + " : C en galerie — contre la paroi du côté du POI, échelle " +
+          "tournée vers la galerie, aucun garde-corps", r.cas.C);
+        verifier(!!r.cas.D && !!r.cas.D.m && pres(r.cas.D.vers[1], 1, 0.01) && pres(r.cas.D.c[1], -0.45, 0.02),
+          nom + rendu + " : D (POI côté −z) — l'échelle et l'ouverture tournent vers la galerie (+z)", r.cas.D);
+        const e = r.cas.E;
+        verifier(!!e && !!e.m && pres(e.c[1], 0, 0.02) && e.m.pierres === 2 && pres(Math.abs(e.vers[0]), 1, 0.01) &&
+          r.longeE >= 17.5, nom + rendu + " : E (raccord sur l'axe) — pierre sur les deux côtés contre les parois " +
+          "seulement, la galerie se longe d'un bout à l'autre", { e: e, longe: r.longeE });
+      }
+      console.log("  ℹ️ " + rendu + " : triangles du volume A / C = " + ((r.cas.A || {}).triangles) + " / " +
+        ((r.cas.C || {}).triangles) + ", côtés d'une margelle calculés en " + r.msCalcul + " ms");
+    }
+    const sansM = Object.keys(bas.cas).filter(function (k) { return bas.cas[k] && bas.cas[k].m; });
+    verifier(bas.niveau === -1 && sansM.length === 0 && Object.keys(bas.cas).some(function (k) { return !!bas.cas[k]; }),
+      nom + "niveau −1 : bouche du plafond, aucune margelle", bas);
+    if (CAPTURES) {
+      for (const v of [["salle-A", "mixte", 26.2, 27.6, 340, 1.7, 90], ["mur-B", "structures", -25.5, 22.4, 170, 1.7, 90],
+        ["galerie-C", "mixte", -2.6, -0.7, 75, 1.7, 80], ["raccord-E", "mixte", 9, -0.3, 85, 1.7, 80]]) {
+        await page.evaluate(async function (q) {
+          await window.__fxOuvrir(q.x, q.z, q.cap, 0, q.rendu);
+          await window.__fxImages(40);
+        }, { x: v[2], z: v[3], cap: v[4], rendu: v[1] });
+        const cv = await page.$("#kta-vue3d canvas");
+        const bb = cv ? await cv.boundingBox() : null;
+        if (bb) {
+          await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + v[6], { steps: 6 });
+          await page.mouse.up();
+          await page.evaluate(function () { return window.__fxImages(30); });
+        }
+        await capture(page, "margelle-" + v[0]);
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
 // ── 50 septies. Plancher du niveau du dessus autour d'un colimaçon posé dans un sol abaissé qui débouche — non
 // régression (vue3dObjets.js > _puits, _colimacon ; vue3d.js > _suivreColimacon ; KTA_V3D_SEUL=colimacon) ────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1, sol du +1 à 5 m au-dessus du nôtre, plancher du +1 réglé à 1 m ; séparés
@@ -21717,7 +21898,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
-      SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "zonejonction" ||
+      SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" ||
       SEUL === "puits-dessus" ||
       SEUL === "puits-ciel" ||
@@ -28280,6 +28461,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "plafond-debouche") await sectionPlafondDebouche(nav);
     if (!SEUL || SEUL === "plafond-debouche") await sectionPlafondEntremeles(nav);
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
+    if (!SEUL || SEUL === "margelle") await sectionMargelle(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-plancher") await sectionColimaconPlancher(nav);
     // KTA_V3D_SEUL=colimacon : les deux sections rejouées sous WebKit (la suite complète les joue sous Chromium seul).

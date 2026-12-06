@@ -2395,6 +2395,12 @@
         pl = e.rendu === "galerie" ? null : surStructure(pl, v.forme);
         if (!pl) return;
       }
+      // Puits à échelons qui descend : margelle, échelle tournée vers le côté libre (KtaGalerie.margellePuits).
+      const mg = v.sol && v.echelons && !v.acces ? window.KtaGalerie.margellePuits(src, N, e.rendu) : null;
+      if (mg) {
+        pl = Object.assign({}, pl, { ang: mg.ang });
+        v.margelle = { cotes: mg.cotes, rects: mg.rects };
+      }
       placer(v, pl, dim, p, src, true);
       out.push(v);
     });
@@ -2473,6 +2479,9 @@
         const forme = moyen === "escalier" ? "escalier" : "puits";
         const dim = forme === "escalier" ? VOLUME.escalier : [VOLUME.puits, VOLUME.puits];
         const pl = G.placePassage(src, M, e.rendu) || { x: p.x, y: p.y, ang: 0 };
+        // Échelle du côté où M l'a tournée (sa margelle : KtaGalerie.margellePuits).
+        const mg = forme === "puits" ? G.margellePuits(src, M, e.rendu) : null;
+        if (mg) pl.ang = mg.ang;
         out.push({ M: M, src: src, tag: tag, moyen: moyen, forme: forme, aM: aM, yb: yb,
           a: dim[0] / 2, b: dim[1] / 2, x: pl.x, y: pl.y, ramene: !!pl.ramene,
           dir: pl.ang + (forme === "escalier" && pl.entree === 1 ? Math.PI : 0),
