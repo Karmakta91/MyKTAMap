@@ -1577,15 +1577,19 @@
         if (!(ep > 0) || (bit !== GABARIT.sol && bit !== GABARIT.vSolHaut)) return;
         trou("d" + bit, y - ep, [m.ring]);
       };
+      // 🩸 Le plafond du dessous n'est pas percé quand il passe au-dessus de celui de la zone (le niveau de la zone
+      // tient tout entier dans la hauteur du dessous) : c'est lui qui ferme le dessus du trou (union des vides : le
+      // plafond de la zone n'y est pas dessiné) ; le percer ouvrait le noir.
+      const plafondDessous = d.hDessous - d.D <= d.hNiveau + 1e-6;
       if (m.decale) {
-        trou(ici.plafond, e.hauteur, perces);
+        if (plafondDessous) trou(ici.plafond, e.hauteur, perces);
         trou(ici.sol, 0, perces);
         if (autre) { trou(autre.sol, m.decale, [m.ring]); face(autre.sol, m.decale); }
       } else {
         trou(ici.sol, 0, [m.ring]);
         face(ici.sol, 0);
         if (autre) {
-          trou(autre.plafond, -d.D + d.hDessous, perces);
+          if (plafondDessous) trou(autre.plafond, -d.D + d.hDessous, perces);
           trou(autre.sol, -d.D, perces);
         }
       }

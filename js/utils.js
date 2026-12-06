@@ -1418,6 +1418,30 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   // Lignes repliées de la fiche d'un sol (« Itinéraire par ce trou », « Pentes ») : ouvertes par l'utilisateur, elles
   // le restent quand la fiche du MÊME objet est rouverte après un geste (utils.js > _plisFicheSol).
   function _pliOuvert(o, nom) { return !!o && !!o.uid && _plisFicheSol.uid === o.uid && !!_plisFicheSol[nom]; }
+  // Profondeur d'une eau (zone `eau`) : crans nommés (styleResolver.js > KTA_CRANS_EAU) et « Inconnue » (champ
+  // absent), appliqués au choix (KtaConvertir.changerProfondeurEau, une entrée ⏪), la fiche reste ouverte. Lecture
+  // seule : le cran s'il est connu, rien sinon.
+  function _eauHtml() {
+    const o = (opts.convertir && opts.convertir.obj) || opts.objet;
+    if (!o || o.type !== "eau" || typeof window.ktaProfondeurEau !== "function") return "";
+    const cran = window.ktaProfondeurEau(o), t = function (c) { return window.I18n.t(c); };
+    if (!opts.convertir || mode === "readonly") {
+      return cran ? '<div class="kta-note-popup-eau"><span class="kta-note-popup-comble-titre">' +
+        _esc(t("eau.profondeur.titre")) + '</span><div class="kta-note-popup-eau-lue">' +
+        _esc(t("eau.cran." + cran)) + '</div></div>' : "";
+    }
+    const radio = function (val, coche) {
+      return '<label class="kta-note-popup-nature-option"><input type="radio" name="kta-eau" value="' + val + '"' +
+             (coche ? " checked" : "") + '><span>' + _esc(t("eau.cran." + val)) + '</span></label>';
+    };
+    return '<div class="kta-note-popup-eau">' +
+             '<span class="kta-note-popup-comble-titre">' + _esc(t("eau.profondeur.titre")) + '</span>' +
+             '<div class="kta-note-popup-nature-choix" role="radiogroup" aria-label="' +
+               _esc(t("eau.profondeur.titre")) + '">' +
+               radio("inconnue", !cran) +
+               window.KTA_CRANS_EAU.map(function (c) { return radio(c, c === cran); }).join("") +
+             '</div></div>';
+  }
   // Sorte d'une masse au sol : Remblai (défaut) / Masse non exploitée, appliquée au choix (KtaConvertir.changerNature,
   // une entrée ⏪), la fiche reste ouverte. ⚠️ Cachée pour une part négative (sol abaissé : le champ n'a pas de sens).
   function _natureHtml(o, v) {
@@ -1575,14 +1599,14 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                (_uidLu ? ' data-kta-uid="' + _esc(_uidLu).replace(/"/g, "&quot;") + '"' : "") + '>' +
                '<b>' + _titreHtml() + '</b>' +
                '<div class="kta-note-popup-readonly-label">' + _esc(window.I18n.t("utils.note.lectureSeule")) + '</div>' +
-               corps + _combleHtml() +
+               corps + _combleHtml() + _eauHtml() +
              '</div>';
     }
     const _uid = opts.convertir && opts.convertir.obj && opts.convertir.obj.uid;
     return '<div class="kta-popup-point kta-note-popup"' + (_uid ? ' data-kta-uid="' + _esc(_uid).replace(/"/g, "&quot;") + '"' : "") + '>' +
              '<b>' + _titreHtml() + '</b>' +
              '<div class="kta-note-popup-wrap">' +
-               _combleHtml() +
+               _combleHtml() + _eauHtml() +
                '<textarea class="kta-note-popup-textarea" rows="4" ' +
                  'placeholder="' + _esc(window.I18n ? window.I18n.t("utils.note.placeholder") : "Note libre (multilignes possibles)…") + '">' +
                  _esc(current) +
@@ -1837,6 +1861,21 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
             const cle = r.value === "non-exploitee" ? "masseSol.nature.nonExploitee" : "masseSol.nature.remblai";
             window.OOMGuard.showToast(window.I18n.t("masseSol.nature.toast", { nature: window.I18n.t(cle) }),
               "success");
+          }
+          _garderOuverte(obj, ll);
+        });
+      });
+      // Profondeur d'une eau : comme la sorte d'un sol relevé (popup fermée avant le setteur, fiche rouverte).
+      popupRoot.querySelectorAll('.kta-note-popup-eau input[name="kta-eau"]').forEach(function (r) {
+        if (!opts.convertir || !window.KtaConvertir || !window.KtaConvertir.changerProfondeurEau) return;
+        r.addEventListener("change", function () {
+          if (!r.checked) return;
+          const obj = opts.convertir.obj, ll = _ficheLatLng();
+          if (!_surPlace) { try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {} }
+          if (window.KtaConvertir.changerProfondeurEau(obj, r.value) && window.OOMGuard &&
+              typeof window.OOMGuard.showToast === "function") {
+            window.OOMGuard.showToast(window.I18n.t("eau.profondeur.toast",
+              { cran: window.I18n.t("eau.cran." + r.value) }), "success");
           }
           _garderOuverte(obj, ll);
         });
@@ -2210,6 +2249,8 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   const jonctionHtml = window.KtaPoiJonction ? window.KtaPoiJonction.htmlFiche(point) : "";
   // POI danger : date de constat et mention de non-certification (poiDanger.js).
   const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
+  // POI chatière : hauteur libre (poiChatiere.js), « inconnue » sans valeur.
+  const chatiereHtml = window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFiche(point) : "";
   const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, _planXyToGps) : "";
 
   // Lecture de la description (VoiceTts) si elle existe et si Speech Synthesis est dispo. Jamais
@@ -2240,7 +2281,7 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
            gpsLineHtml +
            repereAvert +
            jonctionHtml +
-           dangerHtml +
+           dangerHtml + chatiereHtml +
            photosSlot +
            '<div class="kta-popup-actions">' +
              '<button class="kta-popup-btn kta-popup-btn-here" type="button" ' + _act("ici") + _niveauIci + _cibAttr +

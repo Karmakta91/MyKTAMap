@@ -322,6 +322,10 @@ node scripts/check-reperes-releves.js || exit $?
 # sinon ; distance non gonflee ; inaccessible reste dure ; C12 de Verifier le plan en "a revoir".
 node scripts/check-zones-cout.js || exit $?
 
+# Passages difficiles de l'itinéraire (passages bas, chatieres, eau) : ralentissement, cases "Eviter" contournees si
+# un autre chemin existe, jamais une impasse ; resume, guidage, hauteur de chatiere et crans d'eau.
+node scripts/check-iti-passages.js || exit $?
+
 # Niveaux en hauteur : sol, hauteur et ecart par niveau lus par un seul acces (getNiveauVertical), plan sans la
 # donnee inchange, pref locale qui gagne, ecart jamais stocke.
 node scripts/check-niveaux-verticaux.js || exit $?

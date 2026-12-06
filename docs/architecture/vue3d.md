@@ -191,7 +191,10 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   pour lui que sur les cases percées (`_masseSous`, `_masseDebouche`), et le voisin du dessus ne la dessine plus
   (`_horsDebouchesActifs`). Trous du gabarit (`_masseSol`) : sol du niveau de la zone sur le contour entier ; plafond
   et sol du niveau du dessous sur les **cases percées** seulement (`_polysPerces` ; bits du contexte, `_bitsPlansDe` ;
-  entre deux voisins, rien : même limite que les entremêlés). Parois (`_pansDebouche` le long du contour, marches de
+  entre deux voisins, rien : même limite que les entremêlés) ; 🩸 le plafond du dessous n'est pas percé quand il passe
+  au-dessus de celui de la zone (niveau de la zone contenu dans la hauteur du dessous) : c'est lui qui ferme le dessus
+  du trou, le plafond de la zone n'y étant pas dessiné (union des vides) — percé, on voyait le noir. Relevé : checkup
+  § 50 quinquies (`KTA_V3D_SEUL=plafond-debouche`). Parois (`_pansDebouche` le long du contour, marches de
   `_maillageMasse` entre une case borgne et une case percée) : **roche** du plancher, du plafond du dessous au sol de
   la zone, toujours ; sous ce plafond, une **tranche** seulement à la limite du vide du niveau du dessous (là où sa
   propre règle du pas arrête déjà) et le **flanc** d'une pente. Relevé : `etat().debouches` (`pans.percees`,
@@ -500,13 +503,17 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   `jpe` / `peo` puits de 1,2 m à échelons (tous les 0,3 m, deux montants), `jps`
   puits nu, `pa` tube de 0,8 m à grille. Ouvert dans le **sol** vers un niveau lié au-dessous, dans le **plafond** vers
   un niveau lié au-dessus, les deux entre trois niveaux ; **altitudes réelles** (`_etenduePassage`, décision produit) :
-  parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous, escalier jusqu'au sol du
-  niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà) — la même altitude que les
-  niveaux voisins montrés. **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
+  parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
+  du dessous de la dalle sous notre sol, § Niveaux entremêlés), escalier jusqu'au sol du
+  niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà, même quand le sol du dessus
+  est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
   le plus proche au-dessus, ou, sans niveau lié (aération `pa` d'un seul niveau), le niveau juste au-dessus, montré
   ou non.
-  Toute la bouche sous une galerie de ce niveau (son vide ; en structures, ses galeries et chambres) : le conduit
-  **débouche** à son sol (aucune paroi si les niveaux se chevauchent). Sinon il **traverse sa roche** : parois sur 6 m
+  Toute la bouche sous une galerie de ce niveau (son vide ; en structures, ses galeries et chambres ; en mixte et en
+  structures, partout s'il n'a aucun tracé, comme pour le sol abaissé qui débouche) : le conduit **débouche** à son
+  sol. Sol du dessus sous notre plafond (entremêlés, `v.conduit.sous`) : ni paroi ni bouche dans notre plafond — le
+  passage arrive dans notre hauteur, et la bouche perçait le plafond qui ferme le dessus quand le niveau du dessus
+  tient tout entier dans la nôtre (le sien n'est pas dessiné : union des vides) ; on voyait le noir au-dessus. Sinon il **traverse sa roche** : parois sur 6 m
   au-delà du plafond (ou du sol lié), qui se perdent dans le noir, et bouche au bit `GABARIT.conduit` (64) que les
   sols et plafonds des voisins du dessus respectent (`_matsVoisins`) : rien de leur niveau en travers du conduit.
   ⚠️ contrat : une galerie qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit. Ses parois de tube,
@@ -1810,8 +1817,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     surface à son tour). 🩸 Une face du dessous transparente quitterait l'ordre des opaques : jamais estompée ; le bit
     `GABARIT.transparence` (ordre −1) ne la touche pas (jamais vers un niveau entremêlé), ni le bit `GABARIT.conduit`
     du sommet d'un conduit : un puits qui monte à travers la dalle d'un voisin du dessus entremêlé la perce lui-même
-    (`vue3dObjets.js > _puits` : trous à ses deux hauteurs, parois sur son épaisseur). Un sol abaissé qui ne débouche
-    pas troue le sol, jamais la face du dessous. Relevé : checkup § 50 quater (`KTA_V3D_SEUL=dalle-epaisseur` : tranche à
+    (`vue3dObjets.js > _puits` : trous à ses deux hauteurs, parois sur son épaisseur) ; vu du dessus, le puits qui
+    descend à travers la dalle sous notre sol a ses parois au moins jusqu'à la face du dessous et la troue à sa hauteur
+    (le plafond du niveau lié du dessous, entremêlé, est au-dessus de notre sol : sans ce minimum, la tranche serait
+    ouverte autour de la bouche ; checkup § 50 sexies, `KTA_V3D_SEUL=tranche-puits`, avec le débouché pour comparer).
+    Un sol abaissé qui ne débouche pas troue le sol, jamais la face du dessous. Relevé : checkup § 50 quater (`KTA_V3D_SEUL=dalle-epaisseur` : tranche à
     mi-épaisseur aux bords, et visées à 2 cm de part et d'autre du bord du débouché et du pont depuis des œils
     dessous, dessus, de biais et de loin : le même contour sur les deux plans).
   - **Marche** (niveau actif dessous) : le plafond est la face du dessous partout où le sol du dessus n'est pas troué —
@@ -1860,7 +1870,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   déjà les structures des deux niveaux au sol).
 - **Relevés** : `KtaVue3D.altitude(x, y)` (sol, plafond, zone, pente au point), `KtaVue3D.entremeles()` (tranches,
   parois dessinées, trous, plans cachés, niveaux qui bloquent, structures en pente). Checkup `checkup-vue-3d.js` § 50
-  (`KTA_V3D_SEUL=entremeles`), § 50 bis (`=dalle`), § 50 ter (`=dalle-dessus`), § 50 quater (`=dalle-epaisseur`),
+  (`KTA_V3D_SEUL=entremeles`), § 50 bis (`=dalle`), § 50 ter (`=dalle-dessus`), § 50 quater (`=dalle-epaisseur`), § 50 quinquies (`=plafond-debouche`),
   § 51 (`=zonejonction`), § 53 (`=jonction-tremie`) et § 54
   (`=jonction-piliers` : structures des deux niveaux à cheval sur la zone, vues du 0 et du +1).
 

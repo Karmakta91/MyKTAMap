@@ -88,11 +88,17 @@
           points: Array.isArray(p.points) ? p.points : [],
           tags:   Array.isArray(p.tags)   ? p.tags   : [],
           zones:  Array.isArray(p.zones)  ? p.zones  : [],
-          radius: (Number.isFinite(p.radius) && p.radius > 0) ? p.radius : 100
+          radius: (Number.isFinite(p.radius) && p.radius > 0) ? p.radius : 100,
+          eviterBas: p.eviterBas === true, eviterChatieres: p.eviterChatieres === true, eviterEau: p.eviterEau === true
         };
       }
     } catch(e) {}
     return { points: [], tags: [], zones: [], radius: 100 };
+  }
+  // Cases « Éviter : passages bas / chatières / eau profonde » d'un plan → options du moteur (pathfinder.js).
+  function _eviterDe(p) {
+    return { eviterBas: !!(p && p.eviterBas), eviterChatieres: !!(p && p.eviterChatieres),
+             eviterEau: !!(p && p.eviterEau) };
   }
 
   // ── Méta-graphe des plans (BFS pour NO_DIRECT_LINK) ──────────
@@ -193,7 +199,7 @@
       roads: routing.roads, zones: routing.zones || [], murs: routing.murs || [],
       scale: (routing.scale && routing.scale > 0) ? routing.scale : 1,
       profondeurs: routing.profondeurs || {},   // jonctions pesées avec les profondeurs de CE plan
-      avoidPts: avoidPts, avoidZones: avoidZones, radius: prefs.radius
+      avoidPts: avoidPts, avoidZones: avoidZones, radius: prefs.radius, eviter: _eviterDe(prefs)
     };
   }
 
@@ -215,17 +221,17 @@
     const wps = [from].concat(_viaWps(via)).concat([to]);
     let r;
     if (ctx.isCurrent) {
-      r = await window.Pathfinder.computeRoute(wps, {
+      r = await window.Pathfinder.computeRoute(wps, Object.assign({
         avoidPoints: ctx.prefs.points, avoidTags: ctx.prefs.tags,
         avoidZones: ctx.prefs.zones, avoidRadius: ctx.prefs.radius
-      });
+      }, _eviterDe(ctx.prefs)));
     } else {
-      r = window.Pathfinder.computeRouteOnRoads(wps, ctx.roads, {
+      r = window.Pathfinder.computeRouteOnRoads(wps, ctx.roads, Object.assign({
         zones: ctx.zones, murs: ctx.murs, avoidPoints: ctx.avoidPts,
         avoidZonesResolved: ctx.avoidZones, avoidRadius: ctx.radius,
         echelle: ctx.scale,   // carrefours et jonctions mesurés à l'échelle de CE plan
         profondeurs: ctx.profondeurs
-      });
+      }, ctx.eviter));
     }
     const distM = r.totalDistance / ctx.scale + _raccordsM(r, ctx.scale);
     return {
@@ -529,8 +535,8 @@
              label: _t("iti.wp.currentPos", { x: Math.round(pos.x), y: Math.round(pos.y) }) }]
             .concat(_viaWps(via))
             .concat([{ x: c.sortieA.x, y: c.sortieA.y, source: "portal", label: nomPortail }]),
-          { avoidPoints: prefsA.points, avoidTags: prefsA.tags,
-            avoidZones: prefsA.zones, avoidRadius: prefsA.radius });
+          Object.assign({ avoidPoints: prefsA.points, avoidTags: prefsA.tags,
+            avoidZones: prefsA.zones, avoidRadius: prefsA.radius }, _eviterDe(prefsA)));
       } catch(eA) {
         echecs.push({ portail: nomPortail, cote: "A", msg: eA.message || String(eA) });
         continue;
@@ -540,10 +546,10 @@
           [{ x: c.entreeB.x, y: c.entreeB.y, source: "portal", label: c.entreeB.pointNom || "" },
            { x: dest.x, y: dest.y, source: "search", label: dest.label || "" }],
           routingB.roads,
-          { zones: routingB.zones, murs: routingB.murs || [], avoidPoints: avoidPtsB,
+          Object.assign({ zones: routingB.zones, murs: routingB.murs || [], avoidPoints: avoidPtsB,
             avoidZonesResolved: avoidZonesB, avoidRadius: prefsB.radius,
             echelle: scaleB,   // carrefours et jonctions mesurés à l'échelle du plan B
-            profondeurs: routingB.profondeurs || {} });
+            profondeurs: routingB.profondeurs || {} }, _eviterDe(prefsB)));
       } catch(eB) {
         echecs.push({ portail: nomPortail, cote: "B", msg: eB.message || String(eB) });
         continue;

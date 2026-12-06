@@ -894,6 +894,8 @@ If no other path exists, the route goes through anyway and says so: **⚠️ Can
 
 **Filled to roof** and **Collapse** zones never block: the route **avoids them whenever another path exists**, even a much longer one. With no other path, it goes through anyway and the result says so (**Goes through a Filled to roof zone for 12 m: no other path avoids it**). No box to tick: it always applies, emergency exit and routes to another map included. A gallery drawn on purpose through a Filled to roof zone therefore stays passable; “Check the map” flags it so you can confirm.
 
+**Difficult passages**: three boxes, unticked at first and remembered with your preferences — **Avoid: low passages < 1.5 m** (a raised floor leaving less than 1.5 m under the ceiling), **Avoid: crawlways < 1 m** (a crawlway whose clear height is under 1 m, or not set) and **Avoid: deep water** (water whose depth is "Deep"). Ticked, the route goes around that passage **whenever another way exists**; otherwise it goes through anyway and says so ("Goes through a crawlway (height unknown). No other way avoids it."). Even without a box, a crawlway slows the estimated time over its length (1.8 m): stooping between 1 and 1.8 m high, crawling below that or with no height; **knee to thigh** or **deep** water slows it too, and the Route window and the route sheet say so ("Deep water (over 1 m) for ~8 m"). A crawlway's **clear height** is entered in the point's window ("Clear height (m)" field, shown for a crawlway), a water zone's **depth** in its popup: **Unknown**, **Puddle** (under 0.3 m), **Knee to thigh** (0.3 to 1 m) or **Deep** (over 1 m); on the map, the water is a darker blue at each step. Both follow the plan in **KMZ** and **GeoJSON** exports.
+
 ---
 
 ## 🌀 Inter-plan links
@@ -1061,7 +1063,7 @@ In the **⬛ Zones** group, closed surfaces to annotate the map:
 |---|---|---|
 | ⬛ **Filled to roof** | dark grey | **avoided** whenever another path exists; otherwise crossed, and the result says so |
 | 🟥 **Collapse** | red | like Filled to roof |
-| 🟦 **Water** | blue | none |
+| 🟦 **Water** | blue, darker with depth | slows down by depth; **deep** avoided if the box is ticked |
 | ⛔ **Inaccessible** | dark red / black hatching | **blocks** the way |
 
 Press a type, place at least 3 points (dotted), then close the zone: **tap the first point again** (a circle surrounds it from the 3rd point on) or press **✅ Close the current zone**. The tool stays on: tap the next zone straight away, and press the type again to turn it off. Whatever order you draw in, water is shown underneath, then raised or lowered floors, filled-to-roof zones, collapses, and inaccessible on top of the other zones; structures (pillars, walls, quarry faces) always stay above zones. The **raised floor**, the **lowered floor** and the **junction zone** are drawn the same way, from the **⬛ Floor and relief** group (below).
