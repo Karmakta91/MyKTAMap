@@ -502,6 +502,7 @@
       if (!ep && !v.plans.dalle) return;
       if (!v.plans.dalle) {
         v.plans.dalle = new THREE.Mesh(e.sol.geometry, _matDalle("haut", GABARIT.vSolHaut | GABARIT.conduit));
+        v.plans.dalle.renderOrder = ORDRE_DALLE.face;
         v.plans.dalle.userData.voisin = v.niveau;
         v.plans.dalle.userData.famille = "dalleEntre";
         e.scene.add(v.plans.dalle);
@@ -517,7 +518,7 @@
 
   // Rendu structures, voisin du dessus entremêlé avec une dalle (contrat de la dalle) : hors de son emprise
   // (_empriseDessus), son sol et sa dalle sont troués (le niveau n'existe pas là) — quatre bandes de trou autour du
-  // rectangle, à la hauteur de la face du dessous (parallaxe : _trousEntre) — et un flanc de pierre borde la dalle.
+  // rectangle, à la hauteur du sol et à celle de la face du dessous (_capDalle) — et un flanc de pierre borde la dalle.
   // Construit une fois par emprise, épaisseur et altitude (v.plans.emprise, coordonnées du monde).
   function _placerEmprise(v, ep) {
     const e = _e, E = v.dessus && ep > 0 ? _empriseDessus(v.niveau) : null;
@@ -527,21 +528,29 @@
       v.plans.empriseCle = cle;
       if (E) {
         const sc = e.sc, x0 = E.x0 / sc, z0 = E.y0 / sc, x1 = E.x1 / sc, z1 = E.y1 / sc, L = 5000, y = v.dy - ep;
-        const trou = new Lot(), flancs = new Lot();
+        const trous = {}, flancs = new Lot();
+        trous[GABARIT.vSolHaut] = new Lot();
         [[[x0 - L, z0 - L], [x1 + L, z0 - L], [x1 + L, z0], [x0 - L, z0]],
           [[x0 - L, z1], [x1 + L, z1], [x1 + L, z1 + L], [x0 - L, z1 + L]],
           [[x0 - L, z0], [x0, z0], [x0, z1], [x0 - L, z1]],
-          [[x1, z0], [x1 + L, z0], [x1 + L, z1], [x1, z1]]].forEach(function (r) { _platFan(trou, r, y); });
+          [[x1, z0], [x1 + L, z0], [x1 + L, z1], [x1, z1]]].forEach(function (r) {
+          _platFan(trous[GABARIT.vSolHaut], r, v.dy);
+          _capDalle(trous, GABARIT.vSolHaut, r, v.dy, ep);
+        });
         // Tournés vers l'extérieur du rectangle, d'où on les voit (le trou).
         const c = [[x1, z0], [x0, z0], [x0, z1], [x1, z1]];
         for (let i = 0; i < 4; i++) _paroiY(flancs, c[i], c[(i + 1) % 4], y, v.dy, null);
-        const g = new THREE.Group(), mt = new THREE.Mesh(trou.geometrie(), _matTrou(GABARIT.vSolHaut));
-        mt.renderOrder = -1;
-        mt.userData.famille = "trou";
+        const g = new THREE.Group();
+        _maillesTrous(trous, function (geo, mat, ordre) {
+          const mt = new THREE.Mesh(geo, mat);
+          mt.renderOrder = ordre;
+          mt.userData.famille = "trou";
+          g.add(mt);
+        });
         _paroiTexturee();
         const mf = new THREE.Mesh(flancs.geometrie(), e.mats.paroi);
         mf.userData.famille = "dalleEntre";
-        g.add(mt, mf);
+        g.add(mf);
         g.userData.voisin = v.niveau;
         v.plans.emprise = g;
         e.scene.add(g);
@@ -576,12 +585,12 @@
   // niveau du dessous. Le gabarit ne troue le sol du dessus au-dessus des pièces du dessous que là où le dessus est de
   // la roche (_trousEntre, _solGarde : pièce du dessous moins le vide du dessus) ; là, la galerie du dessous monte
   // librement dans la tranche commune. On ne passe de l'un à l'autre que par un trou explicite : sol abaissé qui
-  // débouche, zone jonction (trémie), passage de niveau (POI jonction, ▲▼) ; ils écrivent le même bit du gabarit que
-  // le sol, sa dalle comprise. Rendu structures (vide partout, aucune pièce) : le sol du dessus et sa dalle couvrent
-  // l'EMPRISE du niveau du dessus (_empriseDessus : boîte de ses calques image ; sans calque, ou niveau 0, tout le
-  // plan) ; un voisin du dessus est troué hors de son emprise, bordé d'un flanc (_placerEmprise). Le niveau du
-  // dessous y est donc fermé à hauteur de dalle tant qu'aucun trou explicite n'est posé (décision produit). Niveau
-  // actif au-dessus : son sol (celui qu'on marche) reste dessiné sur tout le plan, emprise ou non.
+  // débouche, zone jonction (trémie), passage de niveau (POI jonction, ▲▼) ; ils percent le sol et sa dalle
+  // (ORDRE_DALLE : percement sans parallaxe). Rendu structures (vide partout, aucune pièce) : le sol du dessus et
+  // sa dalle couvrent l'EMPRISE du niveau du dessus (_empriseDessus : boîte de ses calques image ; sans calque, ou
+  // niveau 0, tout le plan) ; un voisin du dessus est troué hors de son emprise, bordé d'un flanc (_placerEmprise).
+  // Le niveau du dessous y est donc fermé à hauteur de dalle tant qu'aucun trou explicite n'est posé (décision
+  // produit). Niveau actif au-dessus : son sol (celui qu'on marche) reste dessiné sur tout le plan, emprise ou non.
   // 🩸 Entre deux niveaux montrés autres que le niveau actif (« Tous »), seules les parois sont coupées : le gabarit n'a
   // qu'un bit par côté pour les sols et plafonds des voisins. Une chambre du dessus (mixte, sans contour) est retirée
   // du trou par cases de DALLE_ENTRE.caseChambre m (bord en escalier, flancs compris).
@@ -623,6 +632,17 @@
   // _sommetPlafond). Chaque matériau ne lit et n'écrit que ses bits.
   const GABARIT = { sol: 1, plafond: 2, vSolHaut: 4, vPlafHaut: 8, vSolBas: 16, vPlafBas: 32, conduit: 64,
     transparence: 128 };
+  // ⚠️ contrat (décision produit) — la dalle est un VOLUME, percée sans parallaxe : son sol et sa face du dessous
+  // sont deux plans à deux hauteurs ; un trou plat posé à une seule hauteur se décalait sur l'autre selon l'œil.
+  // Chaque ouverture (trou de l'union des vides, sol abaissé qui débouche, zone jonction, galerie inclinée, passage,
+  // bord de l'emprise) pose son trou à la hauteur du sol (ordre −1, lu par le sol) ET à celle de la face du dessous
+  // (_capDalle) ; les faces du dessous se dessinent entre la pose et l'effacement de ces derniers (ORDRE_DALLE :
+  // cap → face → effacer, avant les trous du sol), chacune trouée à sa propre hauteur. Leur tranche (flancs, pans du
+  // débouché, faces de la zone jonction, parois du passage ou de la galerie inclinée) ferme le percement. Seuls les
+  // sols qui portent une dalle en ont : GABARIT.sol (niveau actif au-dessus) et GABARIT.vSolHaut (voisin du dessus).
+  // 🩸 Une face du dessous transparente quitterait l'ordre des opaques (trous du sol à la place des siens) : jamais
+  // estompée. Le bit GABARIT.transparence (posé à l'ordre −1) ne la touche pas : jamais vers un niveau entremêlé.
+  const ORDRE_DALLE = { cap: -3, face: -2.5, effacer: -2 };
 
   function _bitsVoisin(dessus) {
     return dessus ? { sol: GABARIT.vSolHaut, plafond: GABARIT.vPlafHaut }
@@ -1071,19 +1091,15 @@
   // `idx` du modèle m, dans notre tranche [0, h] : le plafond du dessous au-dessus de toutes nos pièces ; le sol du
   // dessus au-dessus de nos pièces moins son vide (contrat : une galerie du dessus a toujours un sol, _solGarde), ou
   // de toutes nos pièces s'il n'a pas de dalle (place sous la borne). `flancs` (Lot) : flancs de sa dalle au bord de
-  // ces trous (_flancsTrou). Rend le nombre de flancs.
-  // 🩸 Le trou du sol d'un voisin du dessus est posé à la hauteur de la face du dessous de sa dalle, pas à celle de
-  // son sol : la face (plan d'un seul tenant en mixte, masqué par le même bit) tombe alors pile au bord du trou, vue
-  // d'en bas ; à la hauteur du sol, elle débordait dans le trou et cachait le flanc (parallaxe). Ce sol n'est dessiné
-  // que vu par-dessus, et le niveau actif est dessous (limite : œil au-dessus de ce sol, niveaux très proches, bord du
-  // trou décalé de la parallaxe). Le trou du sol du niveau actif (vu par-dessus) reste à son sol.
+  // ces trous (_flancsTrou). Rend le nombre de flancs. Le trou du sol est posé à sa hauteur, celui de la face du
+  // dessous de sa dalle à la sienne (_capDalle : contrat de la dalle, percement sans parallaxe).
   function _trousEntre(trous, m, idx, h, flancs) {
     const e = _e, L = e.entre;
     let n = 0;
     if (!L || !L.length || !m) return n;
     L.forEach(function (o) {
       if (!o.bits) return;
-      const ep = o.ep > 0 ? o.ep : 0, ySol = ep && o.bits.sol !== GABARIT.sol ? o.d - ep : o.d;
+      const ep = o.ep > 0 ? o.ep : 0;
       [[o.d, o.bits.sol, true], [o.d + o.h, o.bits.plafond, false]].forEach(function (q) {
         if (!(q[0] > ENTRE.eps && q[0] < h - ENTRE.eps)) return;
         const lot = trous[q[1]] || (trous[q[1]] = new Lot());
@@ -1091,7 +1107,8 @@
           const ring = _metres(m.pieces[i].pts, e.sc);
           if (!q[2] || !ep) { _platFan(lot, ring, q[0]); return; }
           _solGarde(ring, o.V).forEach(function (r) {
-            _platFan(lot, r, ySol);
+            _platFan(lot, r, o.d);
+            _capDalle(trous, q[1], r, o.d, ep);
             if (flancs) n += _flancsTrou(flancs, r, m, o);
           });
         });
@@ -1267,13 +1284,50 @@
     return m;
   }
 
-  // Maillages des trous dans le groupe d'une tuile (dessinés avant tout, sans couleur ni profondeur).
-  function _ajouterTrous(groupe, trous) {
+  // Trou de la face du dessous d'une dalle (contrat de la dalle : percement) : posé (ORDRE_DALLE.cap) puis effacé
+  // (ORDRE_DALLE.effacer, sans test de profondeur : tout ce qu'il a posé) autour du dessin des faces du dessous.
+  function _matsCapDalle(bit) {
+    const e = _e;
+    if (!e.matsCapDalle) e.matsCapDalle = {};
+    let m = e.matsCapDalle[bit];
+    if (!m) {
+      const base = { colorWrite: false, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true,
+        stencilRef: bit, stencilWriteMask: bit, stencilFunc: THREE.AlwaysStencilFunc };
+      m = e.matsCapDalle[bit] = {
+        poser: new THREE.MeshBasicMaterial(Object.assign({ stencilZPass: THREE.ReplaceStencilOp }, base)),
+        effacer: new THREE.MeshBasicMaterial(Object.assign({ depthTest: false, stencilFail: THREE.ZeroStencilOp,
+          stencilZFail: THREE.ZeroStencilOp, stencilZPass: THREE.ZeroStencilOp }, base))
+      };
+    }
+    return m;
+  }
+
+  // Trou de la face du dessous de la dalle (épaisseur ep) sous le sol troué au bit `bit` à la hauteur y : le contour
+  // `ring` (m) à y − ep, dans le lot "d<bit>" de `trous`. Rien sans dalle ni pour un sol qui n'en porte pas.
+  function _capDalle(trous, bit, ring, y, ep) {
+    if (!(ep > 0) || (bit !== GABARIT.sol && bit !== GABARIT.vSolHaut)) return;
+    const cle = "d" + bit;
+    _platFan(trous[cle] || (trous[cle] = new Lot()), ring, y - ep);
+  }
+
+  // Maillages des trous `trous` ({ bit | "d<bit>": Lot }) → ajouter(géométrie, matériau, ordre) pour chacun : trou du
+  // gabarit (ordre −1), ou trou d'une face du dessous posé puis effacé (_matsCapDalle).
+  function _maillesTrous(trous, ajouter) {
     Object.keys(trous).forEach(function (b) {
       const g = trous[b].geometrie();
       if (!g) return;
-      const me = new THREE.Mesh(g, _matTrou(Number(b)));
-      me.renderOrder = -1;
+      if (b.charAt(0) !== "d") { ajouter(g, _matTrou(Number(b)), -1); return; }
+      const m = _matsCapDalle(Number(b.slice(1)));
+      ajouter(g, m.poser, ORDRE_DALLE.cap);
+      ajouter(g, m.effacer, ORDRE_DALLE.effacer);
+    });
+  }
+
+  // Maillages des trous dans le groupe d'une tuile (dessinés avant tout, sans couleur ni profondeur).
+  function _ajouterTrous(groupe, trous) {
+    _maillesTrous(trous, function (g, mat, ordre) {
+      const me = new THREE.Mesh(g, mat);
+      me.renderOrder = ordre;
       me.matrixAutoUpdate = false;
       me.userData.famille = "trou";
       groupe.add(me);
@@ -1432,10 +1486,16 @@
       L.plafondPente.tri(P(0, r[0].plafond), P(1, r[1].plafond), P(2, r[2].plafond), [0, -1, 0], BLANC, uv);
     });
     const Vici = _videDe(e.niveau), Vautre = _videDe(p.autre);
+    // Dalle sous le sol du plus haut des deux niveaux (contrat de la dalle) : dehors, là où les deux ont un vide, le
+    // vide du plus bas s'arrête à sa face du dessous ; la face du bord ferme alors la tranche du percement.
+    const epHaut = p.dY > 0 ? _epDalleEntre(p.autre, p.dY, h) : p.dY < 0 ? _epDalleEntre(e.niveau, -p.dY, p.hB) : 0;
     const dehors = function (x, zz) {
       const l = [], q = _surPenteDe(p, x, zz);
-      if (Vici.partout || Vici.vide(x * e.sc, zz * e.sc)) l.push([0, h]);
-      if (Vautre.partout || Vautre.vide(x * e.sc, zz * e.sc)) l.push([p.dY, p.dY + p.hB]);
+      const ici = Vici.partout || Vici.vide(x * e.sc, zz * e.sc);
+      const autre = Vautre.partout || Vautre.vide(x * e.sc, zz * e.sc);
+      const coupe = ici && autre && epHaut > 0;
+      if (ici) l.push([0, coupe && p.dY > 0 ? Math.min(h, p.dY - epHaut) : h]);
+      if (autre) l.push([p.dY, coupe && p.dY < 0 ? Math.min(p.dY + p.hB, -epHaut) : p.dY + p.hB]);
       if (q.lat <= q.demi) l.push([q.dy, q.plafond]);   // la galerie inclinée continue hors de la zone
       l.sort(function (a, b) { return a[0] - b[0]; });
       const u = [];
@@ -1466,6 +1526,11 @@
     const bits = e.bitsPlans || { sol: GABARIT.sol, plafond: GABARIT.plafond };
     trou(bits.sol, 0);
     trou(bits.plafond, h);
+    // Faces du dessous des dalles traversées, à leur hauteur (contrat de la dalle : percement).
+    const face = function (bit, y, ep) {
+      if (ep > 0 && (bit === GABARIT.sol || bit === GABARIT.vSolHaut)) trou("d" + bit, y - ep);
+    };
+    if (p.dY < 0) face(bits.sol, 0, epHaut);
     // 🩸 Voisins lus à leur source (_montresAlt), jamais e.voisins : les tuiles du niveau actif sont construites AVANT
     // _voisinsPreparer (_reindexer) ; à l'ouverture e.voisins est vide, après une galerie inclinée ce sont ceux de
     // l'ancien niveau, et le sol du niveau d'arrivée passait en travers de la zone pendant la montée.
@@ -1473,7 +1538,10 @@
       _montresAlt().forEach(function (v) {
         if (v.actif) return;
         const b = _bitsVoisin(v.dessus), ys = v.dy + v.h;
-        if (v.dy > fmin + ENTRE.eps && v.dy < cmax - ENTRE.eps) trou(b.sol, v.dy);
+        if (v.dy > fmin + ENTRE.eps && v.dy < cmax - ENTRE.eps) {
+          trou(b.sol, v.dy);
+          if (v.dessus) face(b.sol, v.dy, _epDalleEntre(v.n, v.dy, h));
+        }
         if (ys > fmin + ENTRE.eps && ys < cmax - ENTRE.eps) trou(b.plafond, ys);
       });
     }
@@ -1599,19 +1667,30 @@
       });
       return n;
     };
-    let bits = 0;
-    hits.forEach(function (h) {
-      const m = h.object.material;
-      if (m.stencilWrite && m.stencilFunc === THREE.AlwaysStencilFunc) bits |= m.stencilRef;
+    // Gabarit rejoué dans l'ordre du dessin de three.js (opaques puis transparents, chacun par renderOrder) : un trou
+    // pose ses bits, un effacement (_matsCapDalle) les retire, chaque surface lit l'état à son tour (contrat de la
+    // dalle : percement). Profondeur ignorée : les trous se dessinent avant ce qu'ils masquent.
+    let bits = 0, etat = 0;
+    const vue = new Map();
+    const rang = function (o) { return (o.material.transparent ? 1e6 : 0) + o.renderOrder; };
+    hits.map(function (h, i) { return { h: h, i: i }; }).sort(function (a, b) {
+      return (rang(a.h.object) - rang(b.h.object)) || (a.i - b.i);
+    }).forEach(function (q) {
+      const m = q.h.object.material;
+      if (m.stencilWrite && m.stencilFunc === THREE.AlwaysStencilFunc) {
+        if (m.stencilZPass === THREE.ZeroStencilOp) etat &= ~m.stencilWriteMask;
+        else { etat |= m.stencilRef; bits |= m.stencilRef; }
+        return;
+      }
+      let ok = m.colorWrite !== false;
+      if (ok && m.stencilWrite && m.stencilFunc === THREE.NotEqualStencilFunc) {
+        ok = !(etat & m.stencilFuncMask & m.stencilRef);
+      } else if (ok && m.stencilWrite && m.stencilFunc === THREE.EqualStencilFunc) {
+        ok = (etat & m.stencilFuncMask) === m.stencilRef;
+      }
+      vue.set(q.h, ok);
     });
-    const faces = hits.filter(function (h) {
-      const m = h.object.material;
-      if (m.colorWrite === false) return false;
-      if (!m.stencilWrite) return true;
-      if (m.stencilFunc === THREE.NotEqualStencilFunc) return !(bits & m.stencilFuncMask & m.stencilRef);
-      if (m.stencilFunc === THREE.EqualStencilFunc) return (bits & m.stencilFuncMask) === m.stencilRef;
-      return true;
-    }).map(function (h) {
+    const faces = hits.filter(function (h) { return vue.get(h) === true; }).map(function (h) {
       let v = null;
       for (let q = h.object; q && v === null; q = q.parent) if (q.userData.voisin !== undefined) v = q.userData.voisin;
       return { y: +h.point.y.toFixed(3), dist: +h.distance.toFixed(3), mat: nomMat(h.object.material),
@@ -1757,9 +1836,9 @@
     obj.traverse(function (o) {
       if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
       // Gabarit (bouches, masque de la transparence) : jamais transparent (dessiné avant tout). Disque de ciel : le
-      // jour ne s'estompe pas.
+      // jour ne s'estompe pas. Face du dessous d'une dalle : lue entre ses trous (ORDRE_DALLE), opaque.
       if (o.userData.famille === "trou" || o.userData.famille === "masqueNiveau" ||
-          o.userData.famille === "ciel") return;
+          o.userData.famille === "ciel" || o.renderOrder === ORDRE_DALLE.face) return;
       const base = o.userData.matOrigine || o.material;
       if (mode) { o.userData.matOrigine = base; o.material = _matEstompe(base, mat); }
       else if (o.userData.matOrigine) { o.material = base; delete o.userData.matOrigine; }
@@ -2596,8 +2675,9 @@
     v.obj = null;
   }
 
-  Object.assign(V, { ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _basDalleEntre, _bitsVoisin, _bloqueDebouche,
-    _bloqueEnZone, _cacheNiveau, _centreM, _cleNiveau, _dallesGalerie, _estomper, _etatCacheNiveaux, _etatVoisins,
+  Object.assign(V, { ENTRE, GABARIT, ORDRE_DALLE, _ajouterTrous, _altitudeVoisin, _basDalleEntre, _bitsVoisin,
+    _bloqueDebouche, _bloqueEnZone, _capDalle, _epDalleEntre, _maillesTrous, _cacheNiveau, _centreM, _cleNiveau,
+    _dallesGalerie, _estomper, _etatCacheNiveaux, _etatVoisins,
     _flancsDalleEntre, _gererVoisins, _gererVolumes, _libererVoisin, _libererVolume, _majConduits, _majDonnees,
     _majEntreActif, _majNiveauxVus, _majSolActif, _majVoiles, _maniereSol, _matDalle, _matDalleGalerie, _matTrou,
     _matsPente, _memeObjet, _montresAlt, _niveauxVusVoulu, _paroiEntre, _penteDeLaZone, _placerDalleActif,

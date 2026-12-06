@@ -21,14 +21,16 @@
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
+  let ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
+    _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
     _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
     _hauteurDuNiveau, _itiMiniCarte, _itineraire, _lampeEnVigueur, _liaisonsPortail, _lignesSol, _matBlocage,
     _matClaveau, _matDalleGalerie, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures, _montreDansScene,
     _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px, _rayonScene,
     _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
     _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous;
-  V.aLier.push(function () { ({ ENTRE, GABARIT, _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale,
+  V.aLier.push(function () { ({ ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
+    _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale,
     _centreScene, _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles,
     _habiller, _hauteurDuNiveau, _itiMiniCarte, _itineraire, _lampeEnVigueur, _liaisonsPortail, _lignesSol,
     _matBlocage, _matClaveau, _matDalleGalerie, _matMurPierre, _matTrou, _matZone, _matsPente, _matsTextures,
@@ -607,7 +609,7 @@
     if (parois.p.length || flancsDalle.p.length) _paroiTexturee();
     ajouter(parois, _e.mats.paroi, 0, "parois");
     ajouter(paroisUnies, _e.mats.paroiUnie, 0, "parois");
-    ajouter(flancsDalle, _e.mats.paroi, 0, "dalleEntre");
+    ajouter(flancsDalle, _e.mats.paroi, 0, _familleFlancs());
     ajouter(remblaisTube, _e.mats.opaque, 0, "remblais");
     if (remblaisTex.p.length) _matZone("remblais");
     ajouter(remblaisTex, _e.mats.remblais, 0, "remblais");
@@ -745,6 +747,13 @@
   function _metres(pts, sc) { return pts.map(function (q) { return [q[0] / sc, q[1] / sc]; }); }
 
   // Pièce convexe (m) en éventail, à la hauteur y, normale vers le haut (sol) ou le bas (plafond), texture monde.
+  // Famille des flancs de dalle d'une tuile : dans celle du niveau actif, ceux d'un voisin du dessus (cachés en vue
+  // d'édition, comme les plafonds : _vuSousPlafond) ; dans celle d'un voisin, ceux de la dalle sous le sol du niveau
+  // actif (_entreDe : bits du niveau actif seulement), vus d'en haut aussi.
+  function _familleFlancs() {
+    return _e.bitsPlans ? "dalleSous" : "dalleEntre";
+  }
+
   function _dalleTexturee(lot, ring, y, haut) {
     const n = haut ? [0, 1, 0] : [0, -1, 0], g = SOL.m;
     for (let i = 1; i + 1 < ring.length; i++) {
@@ -834,8 +843,10 @@
     if (parois.p.length || flancsDalle.p.length) _paroiTexturee();
     ajouter(parois, e.mats.paroi, 0, "parois");
     ajouter(paroisUnies, e.mats.paroiUnie, 0, "parois");
-    ajouter(flancsDalle, e.mats.paroi, 0, "dalleEntre");
-    Object.keys(dalles).forEach(function (k) { ajouter(dalles[k], _matDalleGalerie(k), 0, "dalleEntre"); });
+    ajouter(flancsDalle, e.mats.paroi, 0, _familleFlancs());
+    Object.keys(dalles).forEach(function (k) {
+      ajouter(dalles[k], _matDalleGalerie(k), ORDRE_DALLE.face, "dalleEntre");
+    });
     _poserArcs(arcs, ajouter);
     ajouter(opaque, e.mats.opaque, 0, "opaque");
     ajouter(rubans, e.mats.rubans, 0, "rubans");
@@ -2175,7 +2186,15 @@
     ajouter(lots.plafond, e.mats.bouchePlafond, -1, "bouchePlafond");
     ajouter(lots.plafondConduit, e.mats.bouchePlafondConduit, -1, "bouchePlafond");
     // Trémie d'une galerie inclinée (_tremiePente) ; jamais sur un volume de voisin (gabarit du niveau actif).
-    if (!vv) Object.keys(lots.trous).forEach(function (b) { ajouter(lots.trous[b], _matTrou(Number(b)), -1, "trou"); });
+    if (!vv) {
+      _maillesTrous(lots.trous, function (geo, mat, ordre) {
+        const me = new THREE.Mesh(geo, mat);
+        me.renderOrder = ordre;
+        me.matrixAutoUpdate = false;
+        me.userData.famille = "trou";
+        g.add(me);
+      });
+    }
     if (lots.parois.p.length || lots.paroisPente.p.length) _paroiTexturee();
     ajouter(lots.parois, e.mats.paroi, 0, "paroiPassage");
     ajouter(lots.paroisPente, e.mats.paroi, 0, "paroiPente");
@@ -2219,8 +2238,22 @@
     const trav = Number.isInteger(v.traverse);
     const fond = trav ? v.fond : Number.isFinite(X.basParoi) ? Math.min(X.basParoi, 0) : -L;
     const S = v.plafond ? _sommetPlafond(v, ring) : { cime: h, roche: false }, cime = S.cime;
-    if (v.sol) { murs(fond, 0); _quadPlat(lots.sol, ring, 0); }
+    if (v.sol) {
+      murs(fond, 0);
+      _quadPlat(lots.sol, ring, 0);
+      if (!e.bitsPlans && fond < -e.dalleActif) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
+    }
     if (v.plafond) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
+    // Dalle d'un voisin du dessus entremêlé traversée par le puits qui monte (contrat de la dalle : percement) : son
+    // sol et sa face du dessous troués, chacun à sa hauteur, et la tranche fermée par les parois du puits.
+    if (v.plafond && !e.bitsPlans) {
+      (e.entre || []).forEach(function (o) {
+        if (!(o.ep > 0) || !o.bits || o.bits.sol !== GABARIT.vSolHaut || !(o.d > ENTRE.eps && o.d < h)) return;
+        _quadPlat(lots.trous[GABARIT.vSolHaut] || (lots.trous[GABARIT.vSolHaut] = new Lot()), ring, o.d);
+        _capDalle(lots.trous, GABARIT.vSolHaut, ring, o.d, o.ep);
+        murs(o.d - o.ep, o.d);
+      });
+    }
     if (trav) {
       _paroisDansRoche(lots.parois, ring, 0, h);
       (v.solsEntre || []).forEach(function (y) {
@@ -2513,16 +2546,23 @@
   // galerie, là seulement où le plan est dans sa section. En montant comme en descendant, rien ne coupe la vue ni la
   // tête ; plafond et parois de la galerie restent (sans gabarit) : rien d'ouvert sur le noir. Galerie d'un voisin
   // (_construireVolumeVoisin) : aucun trou. La zone jonction traversée pose les siens sur toute son emprise.
+  // Face du dessous d'une dalle traversée (contrat de la dalle : percement) : la sienne, à sa hauteur ("d<bit>") —
+  // celle du voisin du dessus, et celle du niveau actif quand la galerie descend.
   // → [{ bit, y }] (m, repère du niveau de la scène) des plans qui recoupent la hauteur de la galerie p.
   function _plansTremie(p) {
-    const out = [], bas = Math.min(0, p.dY), haut = Math.max(p.hA, p.dY + p.hB);
+    const e = _e, out = [], bas = Math.min(0, p.dY), haut = Math.max(p.hA, p.dY + p.hB);
+    const garder = function (bit, y) {
+      if (y > bas + ENTRE.eps && y < haut - ENTRE.eps) out.push({ bit: bit, y: y });
+    };
     _montresAlt().forEach(function (v) {
       if (v.actif) return;
       const b = _bitsVoisin(v.dessus);
-      [[b.sol, v.dy], [b.plafond, v.dy + v.h]].forEach(function (q) {
-        if (q[1] > bas + ENTRE.eps && q[1] < haut - ENTRE.eps) out.push({ bit: q[0], y: q[1] });
-      });
+      garder(b.sol, v.dy);
+      garder(b.plafond, v.dy + v.h);
+      const ep = v.dessus ? _epDalleEntre(v.n, v.dy, e.hauteur) : 0;
+      if (ep > 0) garder("d" + b.sol, v.dy - ep);
     });
+    if (e.dalleActif > 0 && p.dY < 0) garder("d" + GABARIT.sol, -e.dalleActif);
     return out;
   }
 

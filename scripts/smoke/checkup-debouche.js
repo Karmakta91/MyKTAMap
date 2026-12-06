@@ -1495,9 +1495,12 @@ function poserAides(page) {
       e1.source === "pref" && proche(e1.remis.D, 4),
       "plancher réglé à 3,5 m : 3,5 m de roche à traverser, niveau du dessous à −5,5 m ; remis au défaut : 4 m",
       [e1.regle, e1.remis]);
-    verifier(proche(e1.ecart, -0.5) && proche(e1.entre.D, 1.5) && e1.entre.roche === 0 && !e1.entre.pans.roche &&
+    // Sans roche entre les deux niveaux, le bord du débouché garde la tranche de la dalle du 0 (0,5 m par défaut,
+    // vue3d.js > _pansDebouche, toit) : ses pans « roche » existent.
+    verifier(proche(e1.ecart, -0.5) && proche(e1.entre.D, 1.5) && e1.entre.roche === 0 && e1.entre.pans.roche > 0 &&
       e1.c14.length === 1 && e1.c14[0].gravite === "info" && e1.c14[0].niveaux.join() === "0,-1",
-      "niveaux entremêlés (écart −0,5 m) : C14 dans Vérifier le plan (0 et −1), débouché de 1,5 m sans roche", e1);
+      "niveaux entremêlés (écart −0,5 m) : C14 dans Vérifier le plan (0 et −1), débouché de 1,5 m sans roche, " +
+      "bord fermé sur l'épaisseur de la dalle", e1);
     verifier(e1.fond.n === -1 && e1.fond.sol === 0 && e1.fond.chutes === 0 && e1.descente.saut < 0.3,
       "niveaux entremêlés : descente à pied jusqu'au sol du −1, sans saut", [e1.fond, e1.descente]);
     verifier(proche(e1.sans.fonds[0], -2.7) && e1.sans.bornes[0] === true && e1.sans.debouches === 0 &&

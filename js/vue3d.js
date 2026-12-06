@@ -85,7 +85,7 @@
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _centreM, _centreScene, _cleNiveau, _contremarche,
     _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
-    _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes, _hachage,
+    _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes, _hachage,
     _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste, _libererTuile, _libererVolume, _lireTracker, _lisse,
     _majBandeauNiveau, _majBoutonSuivre, _majConduits, _majDessin, _majDistTot, _majDonnees, _majEntreActif,
     _majEquipe, _majGeste, _majGuidage, _majItiPentes, _majMarqueursIti, _majMiniCarte, _majNiveauEdition,
@@ -97,7 +97,8 @@
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
     _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
-    _distanceEnVigueur, _donneesMiniCarte, _enChute, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins,
+    _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
+    _gererVoisins,
     _gererVolumes, _grilleVolumes, _hachage, _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste,
     _libererTuile, _libererVolume, _lireTracker, _lisse, _majBandeauNiveau, _majBoutonSuivre, _majConduits,
     _majDessin, _majDistTot, _majDonnees, _majEntreActif, _majEquipe, _majGeste, _majGuidage, _majItiPentes,
@@ -1499,13 +1500,16 @@
   // ({ lot, col, tex, motif }). Repère du contexte : b = sol du niveau de la zone (m.decale), fond = b − D (sol du
   // niveau du dessous), ciel = fond + sa hauteur. Par morceau, la classe de la case juste dedans et son sol s :
   //   borgne : paroi [s, b], le bord d'un sol abaissé ordinaire ;
-  //   percée : roche [max(ciel, s), b], le plancher traversé, toujours ; tranche [s, ciel] seulement là où le niveau
-  //            du dessous n'a PAS de vide juste dehors (la limite de son vide : sa propre règle du pas y arrête) ;
-  //            flanc [fond, s], le corps de la pente vu du niveau du dessous.
+  //   percée : roche [max(toit, s), b], le plancher traversé, toujours (toit : le plafond du dessous, ou entre deux
+  //            niveaux entremêlés la face du dessous de la dalle, b − son épaisseur : contrat de la dalle, la tranche
+  //            du percement) ; tranche [s, toit] seulement là où le niveau du dessous n'a PAS de vide juste dehors
+  //            (la limite de son vide : sa propre règle du pas y arrête) ; flanc [fond, s], le corps de la pente vu du
+  //            niveau du dessous.
   // Relevé dans e.pansDebouche ({ roche, tranche, ouverts, flanc, marches, percees, borgnes }), lu par
   // etat().debouches.
   function _pansDebouche(P, m, pas, solCase) {
     const e = _e, d = m.debouche, b = m.decale, fond = b - d.D, ciel = Math.min(b, fond + d.hDessous);
+    const toit = Math.min(ciel, b - _epDalleEntre(d.niveau, d.D, d.hDessous));
     const V = m.perces.V, R = e.pansDebouche;
     for (let i = 0; i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
@@ -1521,11 +1525,11 @@
           if (_bandeDebouche(P, A, B, sa, b, sb, b, n)) R.roche++;
           continue;
         }
-        if (_bandeDebouche(P, A, B, Math.max(ciel, sa), b, Math.max(ciel, sb), b, n)) R.roche++;
+        if (_bandeDebouche(P, A, B, Math.max(toit, sa), b, Math.max(toit, sb), b, n)) R.roche++;
         const ox = mx - n[0] * DEBOUCHE.sonde, oz = mz - n[2] * DEBOUCHE.sonde;
         if (V.partout || V.vide(ox * e.sc, oz * e.sc)) {
-          if (ciel - Math.min(sa, sb) > DEBOUCHE.eps) R.ouverts++;
-        } else if (_bandeDebouche(P, A, B, sa, ciel, sb, ciel, n)) R.tranche++;
+          if (toit - Math.min(sa, sb) > DEBOUCHE.eps) R.ouverts++;
+        } else if (_bandeDebouche(P, A, B, sa, toit, sb, toit, n)) R.tranche++;
         if (_bandeDebouche(P, A, B, fond, Math.min(sa, ciel), fond, Math.min(sb, ciel), [-n[0], 0, -n[2]])) R.flanc++;
       }
     }
@@ -1567,12 +1571,19 @@
         polys.forEach(function (poly) { _dessus(lot, poly, y, BLANC); });
       };
       const autre = _bitsPlansDe(d.autre), perces = _polysPerces(m.perces);
+      // Face du dessous de la dalle sous le sol de la zone (contrat de la dalle : percement), à sa hauteur.
+      const ep = _epDalleEntre(d.niveau, d.D, d.hDessous);
+      const face = function (bit, y) {
+        if (!(ep > 0) || (bit !== GABARIT.sol && bit !== GABARIT.vSolHaut)) return;
+        trou("d" + bit, y - ep, [m.ring]);
+      };
       if (m.decale) {
         trou(ici.plafond, e.hauteur, perces);
         trou(ici.sol, 0, perces);
-        if (autre) trou(autre.sol, m.decale, [m.ring]);
+        if (autre) { trou(autre.sol, m.decale, [m.ring]); face(autre.sol, m.decale); }
       } else {
         trou(ici.sol, 0, [m.ring]);
+        face(ici.sol, 0);
         if (autre) {
           trou(autre.plafond, -d.D + d.hDessous, perces);
           trou(autre.sol, -d.D, perces);

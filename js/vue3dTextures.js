@@ -16,8 +16,9 @@
   const { AMBIANCE, BLOCAGE, CLAVEAU, EBOULIS, HD, LAMPE, ORDRE_SOL, PARPAING, PENOMBRE, PIERRE, REMBLAIS, ROCHE,
     SOL, SOLEIL, _appareils, _appareilsMs, _bois, _moellons, _vignetteNeuve } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let GABARIT, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil, _poserVoile;
-  V.aLier.push(function () { ({ GABARIT, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente,
+  let GABARIT, ORDRE_DALLE, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil,
+    _poserVoile;
+  V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente,
     _orienterSoleil, _poserVoile } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -1161,6 +1162,7 @@
     // Face du dessous de la dalle sous notre sol (contrat de la dalle des niveaux entremêlés) : _placerDalleActif.
     e.dalle = new THREE.Mesh(plan, _matDalle("actif", GABARIT.sol | GABARIT.transparence));
     e.dalle.visible = false;
+    e.dalle.renderOrder = ORDRE_DALLE.face;
     e.dalle.userData.famille = "dalleEntre";
     e.scene.add(e.sol, e.plafond, e.dalle);
     _poserVoile(e.sol, GABARIT.sol);
