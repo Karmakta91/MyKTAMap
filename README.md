@@ -942,6 +942,12 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.38.0 — escaliers : noyau arrêté au palier, pas arrêté au plafond vers le jour, escalier à ciel ouvert dans un débouché (branche `escaliers-suite`)
+
+- 🧊 **vue 3D : rien du colimaçon ne dépasse au-dessus du sol du niveau d'arrivée** (`js/vue3dObjets.js > _colimacon`, `js/vue3d.js > COLIMACON` ; `vue3d.md` § Contrats (escalier en colimaçon) ; `checkup-vue-3d.js` § 14 undecies, § 44) : le noyau dépassait de 0,9 m au-dessus du palier du haut, vu du niveau d'arrivée ; il s'arrête au dessus du palier le plus haut, dans les trois rendus.
+- 🧊 **vue 3D : un escalier vers le jour (`eso`, `esf` sans niveau lié au-dessus) ne se gravit plus sans issue** (`js/vue3d.js > _heliceDe`, `_solColimacon` ; § 14 undecies) : la vis reste dessinée au-delà du plafond, mais le pas s'arrête au plafond du niveau.
+- 🧊 **vue 3D : escalier à ciel ouvert dans un sol abaissé qui débouche** (`js/galerieEmprise.js > _placeCielOuvert`, `js/vue3dNiveaux.js > _calculerVolumesDuNiveau`, `js/vue3dObjets.js > _puits` ; § 50 octies `KTA_V3D_SEUL=ciel-ouvert`) : la cage et sa bouche restaient « en l'air » au-dessus du trou ; l'escalier est posé dans le trou, sans bouche, cadre ni parois, la même vis aux deux niveaux, palier tourné vers le bord le plus proche et poussé jusqu'à lui quand la cage tient dans le contour : on y entre depuis le sol, on en ressort sur le sol.
+
 #### v2.38.0 (06/12/2026) — Escaliers en colimaçon, itinéraire qui évite les passages bas, plafond fermé entre niveaux superposés (branche `Karma_dev`)
 
 > Écart avec la prod v2.37.0.

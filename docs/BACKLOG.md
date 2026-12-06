@@ -34,26 +34,15 @@
 
 ## Maintenant
 
-- **Colimaçon : cage ronde, noyau qui dépasse au +1** — la vis est inscrite dans une cage carrée de 2 × 2 m (bien visible
-  en Galerie) et son noyau dépasse de 0,9 m au-dessus du palier du haut, au niveau d'arrivée. Cage ronde (niche, bouche, dalle
-  percée autour d'un rond) et noyau arrêté au palier. Demande KARMA 06/12/2026, prochain lot des passages.
-  `qui: Claude · action: QCM (niche, percement) puis lot · fini: cage ronde, rien ne dépasse au-dessus du sol du +1, checkups
-  colimacon, tranche-puits et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
+- **Colimaçon : cage ronde** — la vis est inscrite dans une cage carrée de 2 × 2 m (bien visible en Galerie). Cage
+  ronde (niche, bouche, dalle percée autour d'un rond). Demande KARMA 06/12/2026, prochain lot des passages.
+  `qui: Claude · action: QCM (niche, percement) puis lot · fini: cage ronde, checkups colimacon, tranche-puits et
+  debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
 
 - **Puits à échelons : margelle et barreaux** — une margelle en pierre taillée dans la masse autour de la bouche (comme le
   puits au sol / bassin) et des barreaux en métal quand la bouche s'ouvre sur du vide (salle, espace ouvert). Demande KARMA 06/12/2026.
   `qui: Claude · action: QCM (hauteur de margelle, barreaux tout autour ou côtés ouverts, accès à l'échelle) puis lot
   · fini: margelle et barreaux en 3D, marche à pied cohérente, checkups verts · depuis: 06/12/2026 · taille: S · id: puits-margelle`
-
-- **Escalier vers le jour : le pas s'arrête au plafond** — un eso / esf sans niveau lié au-dessus monte de la hauteur
-  du niveau + 6 m et se gravit sans issue (lot escalier-colimacon). Arrêter le pas au plafond du niveau. Reco KARMA 06/12/2026.
-  `qui: Claude · action: lot juste après le merge de la version en cours · fini: pas arrêté au plafond, checkup colimacon vert
-  · depuis: 06/12/2026 · taille: S · id: escalier-jour-plafond`
-
-- **Escalier à ciel ouvert dans un sol abaissé qui débouche** — aujourd'hui la bouche et les parois de l'escalier restent
-  « en l'air » au-dessus du trou. Le dessiner sans bouche ni cadre ; un essai fonctionnel du lot escalier-colimacon existe.
-  `qui: Claude · action: lot juste après le merge · fini: escalier à ciel ouvert dans le trou, palier au bord, checkups verts
-  · depuis: 06/12/2026 · taille: S · id: escalier-ciel-ouvert`
 
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
