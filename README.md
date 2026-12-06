@@ -760,7 +760,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-panneaux-geometrie.js` | Panneaux d'outils du mode plan utilisables au pixel, 4 formats d'écran |
 | `smoke/checkup-flyout-defilement.js` | Panneaux d'outils au téléphone (Chromium et WebKit, iPhone SE portrait et paysage, grand téléphone, thème clair) : fondus de défilement haut et bas justes, dernier bouton sous le doigt, rubrique « Outils », liste qui change et rotation |
 | `smoke/checkup-pastille-horsligne.js` | Pastille « hors-ligne » de l'accueil : coût et états |
-| `smoke/checkup-cycle-sw.js` | Cycle de vie du Service Worker : inscription après l'entrée, correctif sans bump, « Mettre à jour », poids |
+| `smoke/checkup-cycle-sw.js` | Cycle de vie du Service Worker : inscription après l'entrée, correctif sans bump (au chargement et en un appui sur « Forcer la mise à jour »), « Mettre à jour », poids |
 | `smoke/checkup-police-emoji.js` | Police « KTA Emoji » chargée et employée (toast, médaille du Profil, `<option>`, légende du PNG, panneau de la vue 3D), jamais pour un chiffre ou une lettre, sans requête externe ; Chromium et WebKit |
 | `smoke/checkup-pdf-plafond.js` | PDF dont la qualité dépasse la limite de canvas de l'appareil (iPhone simulé) |
 | `smoke/checkup-pdf-legende.js` | Taille de la légende d'un PDF de plan dense (relevé fictif gonflé en mémoire), A4 à A0, trois tailles |
@@ -939,6 +939,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 #### Après la v2.37.0 — fiches : position GPS du point précis, ligne GPS dans la Vue OSM (branche `fiches-gps-point-precis`)
 
 - 🎯 **Fiches : la position GPS d'un point est celle de son point précis, et la fiche de la Vue OSM a sa ligne GPS** (`js/utils.js > ktaLigneGpsHtml`, `js/osmHomePreview.js`, `js/osmView.js > _renderPoi`, `css/style.css` `.kta-popup-gps-precis`, `lang/*.json` `poi.gpsPrecis`, `vue-osm.md`, `ui.md` § Point précis, `checkup-fiches-gps-precis.js`) : la fiche du plan et celle de la carte de l'accueil donnaient la position de l'icône, souvent décalée pour rester lisible, et la fiche d'un point de la fenêtre Vue OSM n'avait pas de ligne GPS. Les trois fiches partagent maintenant une seule ligne : position du point précis s'il existe (une chatière : le milieu de son tracé), mentionnée « Point précis » au-dessus des coordonnées, sinon celle de l'icône ; même bouton copier ; plan non géoréférencé : pas de ligne. La ligne du tag de la fiche Vue OSM perd son opacité (texte méta de la charte), comme celle de l'accueil.
+
+#### Après la v2.37.0 — « Forcer la mise à jour » en un appui après un déploiement sans bump (branche `forcer-maj-sans-bump`)
+
+- 🔄 **« Forcer la mise à jour » : un seul appui après un déploiement sans bump** (`js/swRegister.js > ktaSwSuivreDeploiement`, `_adresseDeploiement`, `_suivre`, `js/interfaceMaintenance.js > _declencherMajSw`, `_attendreNouveauSw`, `mettreAJourCodeSeul`, `lang/*.json` `maint.msg_no_new_version`, `infra-versioning.md` § cycle de vie du SW, `checkup-cycle-sw.js` partie 2bis) : un déploiement sans bump ne change que `deploiement.json` ; le bouton revérifiait l'ancienne adresse du Service Worker et ne voyait rien de neuf, il fallait 2-3 appuis. Il lit maintenant le commit servi et, s'il a changé, réinscrit le Service Worker sous la nouvelle adresse (le même suivi qu'au chargement), attend qu'il prenne la main, puis purge et recharge : nouveau code dès le premier appui. Bump : inchangé. Sans `deploiement.json` (auto-hébergé) : comme avant, avec « Aucune nouvelle version : l'app est à jour » quand rien n'a changé. Le checkup du cycle du SW tourne aussi dans une copie de travail sans relevé fictif (plan synthétique).
 
 #### v2.37.0 (05/12/2026) — Recaler une partie du plan, Éditeur de données dans la barre, un seul bandeau de guidage (branche `Karma_dev`)
 

@@ -24,6 +24,9 @@
   toucher au splash ; les connexions IndexedDB jamais fermées restent au backlog.
 - **Itinéraire en 3D : à-coup d'environ 0,3 s accepté** (KARMA, 12/11/2026). Pas de worker pour le calcul du chemin
   tant que ça ne gêne pas sur iPhone.
+- **Itinéraire : la dalle des niveaux entremêlés ne compte pas** (KARMA, QCM 06/12/2026). L'itinéraire ne lit que
+  les données (sol relevé, hauteur d'une chatière, profondeur d'eau), jamais un rendu 3D : même chemin en Galerie, Mixte
+  ou Structures. Un passage bas sous une dalle se déclare par un sol relevé ou une chatière.
 - **FR en dur restant** — tri complet fait le 09/10. Assumé : `confadmin.html` (100 % FR), motifs de config
   invalide de `ktaExtensions.js`, `Error` techniques. Le reste se migre au fil de l'eau, quand on touche le module.
 
