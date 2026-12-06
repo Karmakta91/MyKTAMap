@@ -34,6 +34,16 @@
 
 ## Maintenant
 
+- **Escalier vers le jour : le pas s'arrête au plafond** — un eso / esf sans niveau lié au-dessus monte de la hauteur
+  du niveau + 6 m et se gravit sans issue (lot escalier-colimacon). Arrêter le pas au plafond du niveau. Reco KARMA 06/12/2026.
+  `qui: Claude · action: lot juste après le merge de la version en cours · fini: pas arrêté au plafond, checkup colimacon vert
+  · depuis: 06/12/2026 · taille: S · id: escalier-jour-plafond`
+
+- **Escalier à ciel ouvert dans un sol abaissé qui débouche** — aujourd'hui la bouche et les parois de l'escalier restent
+  « en l'air » au-dessus du trou. Le dessiner sans bouche ni cadre ; un essai fonctionnel du lot escalier-colimacon existe.
+  `qui: Claude · action: lot juste après le merge · fini: escalier à ciel ouvert dans le trou, palier au bord, checkups verts
+  · depuis: 06/12/2026 · taille: S · id: escalier-ciel-ouvert`
+
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
@@ -106,6 +116,11 @@
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
 
 ## Plus tard
+
+- **Escalier : cage ronde** — la vis de 2 m est inscrite dans une cage carrée de 2 × 2 m (emprise, bouche et dalle
+  inchangées). Une cage ronde toucherait une dizaine de contrats de la 3D. Reco KARMA 06/12/2026 : plus tard, lot à part.
+  `qui: Claude · action: topo si KARMA le demande · fini: cage ronde, contrats de la dalle et du puits tenus · depuis: 06/12/2026
+  · taille: M · id: escalier-cage-ronde`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
