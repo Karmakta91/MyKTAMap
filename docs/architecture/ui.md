@@ -2760,6 +2760,9 @@ icônes.
   (`vue3d.survol.*`). En vue d'édition, le survol se regarde d'en haut : flèche dorée au sol (maillage de la
   scène, couleurs `--kta-accent` et `--kta-fond` lues aux jetons), aides et toast propres (`vue3d.survol.*Edition`).
   Contrats : `vue3d.md` § Survol de l'itinéraire.
+- **Escalier gravi à pied** (hauteur d'yeux, mode libre) : aucun bouton — on entre par le palier et l'on tourne autour
+  du noyau au joystick, au pavé ou au clavier ; la vue change de niveau en chemin, bandeau « Niveau n » comme dans une
+  galerie inclinée (`vue3d.md` § Contrats, escalier en colimaçon). La boîte 🪜 reste proposée au palier.
 - **Passages entre niveaux** : boîte 🪜 à gauche, au milieu, boutons écrits « ▼ -1 · Nom (moyen) », coupés à la
   largeur (`.kta-v3d-btn-passage`, 72 % de l'écran au plus) ; le nom entier au libellé accessible. Changement de
   niveau derrière un **voile** (`.kta-v3d-fondu` : fond des jetons sombres posé par la vue en

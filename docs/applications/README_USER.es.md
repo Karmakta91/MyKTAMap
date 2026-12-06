@@ -628,9 +628,9 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 
 Cada paso o acceso tiene su volumen, donde está.
 
-**Pasos entre niveles**: nada te para, y 🪜 cambia de nivel.
+**Pasos entre niveles**: 🪜 cambia de nivel. Un pozo no te para; una escalera también se sube y se baja a pie.
 
-- ![](../../icon/jes.png) **Escalera entre niveles**: una caja de escalera con peldaños, en un nicho al lado de la galería.
+- ![](../../icon/jes.png) **Escalera entre niveles**: una escalera de caracol (peldaños de 20 cm alrededor de un núcleo macizo) en una caja cuadrada de 2 m, en un nicho al lado de la galería.
 - ![](../../icon/jpe.png) **Pozo con peldaños entre niveles**: un pozo cuadrado de piedra, con su escala.
 - ![](../../icon/jps.png) **Pozo sin peldaños entre niveles**: un pozo desnudo.
 - ↕️ **Trazado de unión**: una galería en pendiente que recorres a pie. El suelo va del suelo de un nivel al del otro, de un extremo al otro del trazado (con las profundidades de los niveles si las has introducido; si no, una altura de galería y 2 m de roca por nivel). Una cinta de su color recorre el centro del suelo.
@@ -642,12 +642,12 @@ Dónde y cómo se dibuja un paso:
 - Se dibuja **en la galería** de cada nivel, del lado de su punto, aunque el punto esté al lado para que el mapa se lea bien (galería a menos de 10 m).
 - Una conexión validada de ese nivel da el lugar exacto. Cerca de un cruce gana la galería más cercana; una conexión validada lo decide.
 - Una **escalera** se aloja en un nicho al lado de la galería (del lado de su punto), nunca en medio; una conexión validada fija dónde a lo largo de la galería.
-- Se entra en la escalera desde la galería, al pie de los peldaños. Al final de un callejón sin salida, prolonga la galería.
+- Se entra en la escalera desde la galería, por su rellano. Al final de un callejón sin salida, prolonga la galería.
 
 **Hacia la superficie**: nada te para.
 
 - ![](../../icon/peo.png) **Pozo con peldaños abierto**: un pozo con peldaños abierto en el techo, con la luz del día arriba del todo. 🪜 si da servicio a varios niveles.
-- ![](../../icon/eso.png) **Escalera de servicio abierta**: una caja de escalera abierta en el techo, con la luz del día arriba del todo. 🪜 si da servicio a varios niveles.
+- ![](../../icon/eso.png) **Escalera de servicio abierta**: una escalera de caracol abierta en el techo, con la luz del día arriba del todo. 🪜 si da servicio a varios niveles.
 - ![](../../icon/pa.png) **Pozo de ventilación**: un pequeño tubo con rejilla, solo en el techo. No se toma.
 - La luz del día se ve en el nivel más alto al que da servicio el pozo o la escalera. Más abajo, se abre como un paso entre niveles.
 
@@ -681,6 +681,7 @@ Dónde y cómo se dibuja un paso:
 #### 🪜 Cambiar de nivel
 
 - A menos de **2 m** de un paso entre niveles (escalera, pozo), botones con nombre (« ▼ -1 · Pozo del cruce (escala) ») te llevan al nivel vecino.
+- Una **escalera** también se toma **a pie**: sube a su rellano y gira alrededor del núcleo, peldaño a peldaño. Por el camino pasas al otro nivel sin pantalla negra (aparece **« Nivel +1 »**); arriba o abajo, sales por el rellano. El núcleo, las paredes de la caja y un peldaño demasiado alto te paran. El mapa y el tracker conservan su nivel.
 - Una **zona de unión** (una sala cuyo suelo sube de un nivel al otro) se camina como el trazado de unión que la cruza: el suelo sigue la pendiente en toda la sala, sus pilares y muros también, y los de los dos niveles te bloquean. Solo sales por un lado donde su suelo está a la altura del tuyo.
 - Un **trazado de unión** no tiene botón: entras y caminas, la vista sigue la pendiente. A mitad de camino pasas al otro nivel sin pantalla negra (aparece **« Nivel -1 »**); al final estás en su galería. En sentido contrario, igual. La ruta la sigue (« bajar la rampa al nivel -1 »).
 - Si da servicio a más de dos, se abre una pequeña lista.

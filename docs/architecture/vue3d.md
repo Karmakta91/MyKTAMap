@@ -36,14 +36,14 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 
 | Fichier | Contenu | Lignes | Ko |
 |---|---|---|---|
-| `vue3d.js` | En-tête de la vue (API publique, contrats), constantes, état, données du plan et filtres, masse au sol, index et géométrie des tuiles, scène, boucle ; crée l'espace partagé | 2 632 | 159 |
-| `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 417 | 252 |
+| `vue3d.js` | En-tête de la vue (API publique, contrats), constantes, état, données du plan et filtres, masse au sol, escalier en colimaçon (modèle, sol, bascule), index et géométrie des tuiles, scène, boucle ; crée l'espace partagé | 2 875 | 173 |
+| `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 505 | 257 |
 | `vue3dTextures.js` | Textures peintes 🧱 et leurs matériaux | 1 210 | 70 |
-| `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 349 | 126 |
-| `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 505 | 79 |
+| `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 690 | 145 |
+| `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
-| `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 258 | 77 |
+| `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
   fichier dépose en fin ce que les autres lisent (`Object.assign(V, { … })`) et tire en tête ce qu'il lit
@@ -484,27 +484,27 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   du POI, visible seulement au raccord validé de l'autre. 🩸 Près d'un carrefour, l'emprise la plus proche peut être
   celle d'une autre galerie : seul un raccord validé du niveau tranche. Rendu structures (sol partout) : le point.
   Le panneau suit le volume s'il est posé ailleurs que le point (`_placePanneau`) ; le POI enregistré, la 2D,
-  l'itinéraire et le tracker n'en savent rien. Aligné sur l'axe de galerie le plus proche de cette place : `jes` / `eso` cage d'escalier
-  2,5 × 1,5 m (10 marches pleines en calcaire uni ; **entrée** — pied de la volée qui monte, haut de celle qui
-  descend, côte à côte entre trois niveaux — `placePassage > entree`). **Escalier en niche latérale** (`jes`, `eso`,
+  l'itinéraire et le tracker n'en savent rien. Aligné sur l'axe de galerie le plus proche de cette place : `jes` / `eso` / `esf`
+  **escalier en colimaçon** (ci-dessous, cage carrée de 2 m ; **entrée** — le palier — du côté de
+  `placePassage > entree`). **Escalier en niche latérale** (`jes`, `eso`,
   `esf` ; `galerieEmprise.js > _niche`, décision produit : jamais en plein milieu de la galerie) : dans un tube
-  (galerie, mixte hors chambre, axe à moins de `PROCHE_M`), la volée est **perpendiculaire** à l'axe, du côté du POI
+  (galerie, mixte hors chambre, axe à moins de `PROCHE_M`), la cage est **hors de la galerie**, du côté du POI
   (POI sur l'axe à 1 cm près : à gauche du sens du tracé, carte nord en haut) ; avec un raccord validé du niveau, à
-  sa place exacte le long de la galerie et du côté du raccord (`_nicheAuRaccord`, même règle sur l'axe), pied contre la paroi (centre à w + 1,25 m
-  de l'axe), montée ou descente vers le fond de la niche ; le passage de la galerie reste libre, la paroi s'ouvre
-  devant la niche (son emprise, pièce « niche » du modèle), fond et côtés murés ; 🪜 au pied de la volée. 🩸 La niche
-  reste contre la paroi quel que soit l'écart du POI (profondeur = la volée) et n'évite pas une galerie voisine plus
-  proche que sa profondeur. Exceptions, dans l'axe : POI **au bout d'un cul-de-sac** ou au-delà (`_auFond` : volée
-  vers le fond, entrée côté ouvert), rendu structures, chambre (raccord validé : au point exact), aucun axe à
+  sa place exacte le long de la galerie et du côté du raccord (`_nicheAuRaccord`, même règle sur l'axe), un côté de
+  la cage sur la paroi (centre à w + 1 m de l'axe), palier côté galerie ; le passage de la galerie reste libre, la
+  paroi s'ouvre devant la niche (son emprise de 2 m plus le cadre, pièce « niche » du modèle), fond et côtés murés ;
+  🪜 au palier. 🩸 La niche reste contre la paroi quel que soit l'écart du POI (profondeur = la cage) et n'évite pas
+  une galerie voisine plus proche que sa profondeur. Exceptions, dans l'axe : POI **au bout d'un cul-de-sac** ou
+  au-delà (`_auFond` : palier côté ouvert), rendu structures, chambre (raccord validé : au point exact), aucun axe à
   `PROCHE_M` (le point ; aucun axe à `DIR_PASSAGE_M` : orientation arbitraire, est-ouest). Dans l'axe, l'entrée est du
   côté où la galerie continue le plus longtemps depuis la place (`_entree` : longueur de galerie atteinte de chaque
-  côté sans repasser par l'arête ; arête dans une boucle ou égalité : sens du tracé). 🩸 Le sens a → b d'une arête
-  est celui du dessin, arbitraire : seul, il mettait le haut de la volée face à qui arrive),
+  côté sans repasser par l'arête ; arête dans une boucle ou égalité : sens du tracé. 🩸 Le sens a → b d'une arête
+  est celui du dessin, arbitraire : seul, il tournait le palier à l'opposé de qui arrive),
   `jpe` / `peo` puits de 1,2 m à échelons (tous les 0,3 m, deux montants), `jps`
   puits nu, `pa` tube de 0,8 m à grille. Ouvert dans le **sol** vers un niveau lié au-dessous, dans le **plafond** vers
   un niveau lié au-dessus, les deux entre trois niveaux ; **altitudes réelles** (`_etenduePassage`, décision produit) :
   parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
-  du dessous de la dalle sous notre sol, § Niveaux entremêlés), escalier jusqu'au sol du
+  du dessous de la dalle sous notre sol, § Niveaux entremêlés), vis de l'escalier jusqu'au sol du
   niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà, même quand le sol du dessus
   est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
   le plus proche au-dessus, ou, sans niveau lié (aération `pa` d'un seul niveau), le niveau juste au-dessus, montré
@@ -544,7 +544,45 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   profondeur) et les matériaux du sol et du plafond (plan unique et pièces des tubes) ne se dessinent pas là
   (`NotEqualStencilFunc`) : on voit dans le puits ; le contexte est créé avec `stencil: true`. Construits à portée
   (`_gererVolumes`, règle des tuiles), libérés au loin ; 🩸 après une perte du contexte, jamais `dispose()` sur un
-  volume de l'ancienne scène. Aucune collision : le pas reste la règle du tracker (la galerie inclinée a la sienne).
+  volume de l'ancienne scène. Aucune collision : le pas reste la règle du tracker (la galerie inclinée et l'escalier
+  en colimaçon ont la leur).
+- **Escalier en colimaçon** (`jes`, `eso`, `esf` ; décision produit, QCM du 06/12/2026 ; `vue3d.js > COLIMACON`,
+  `_volee`, `_heliceDe` ; dessin : `vue3dObjets.js > _colimacon`) : tout escalier est une **vis à noyau plein**
+  (rayon 0,15 m, calcaire uni) dans une **cage carrée de 2 m de côté** (`KtaGalerie.PASSAGE.escalier` : une vis de
+  2 m de diamètre dont les marches vont jusqu'aux parois ; la cage carrée garde l'emprise, la bouche et le contrat
+  de la dalle des puits). **Marches de 0,2 m**, jamais étirées : n = dénivelé / 0,2 arrondi au-dessus, la dernière
+  (celle qui arrive au palier du haut) ajustée, ≤ 0,2 m ; une dalle par marche, épaisse d'une hauteur de marche.
+  Repère : angle autour du centre, 0 = le côté d'entrée ; **palier** du niveau sur 60° autour de 0 (dalle posée
+  au-dessus de la bouche quand une volée descend) ; la volée qui monte tourne dans le sens direct, celle qui descend
+  dans l'autre : une seule vis traverse le niveau. **Angle d'une marche** : le plus proche d'un tour pour 2,5 m
+  (28,8°) tel que palier + (n − 1) marches fasse un **nombre entier de quarts de tour** (le palier d'arrivée donne sur
+  un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci) et que le **passage de tête** reste
+  ≥ 1,9 m sous toute marche et tout palier (2 m : 23,3° ; 5 m : 27,5° ; 10 m : 28,2°). Altitudes réelles
+  (`_etenduePassage`) : du sol du niveau au sol du niveau lié ; sans niveau lié au-dessus (`eso` vers le jour, `esf`
+  sous sa dalle), la hauteur du niveau plus 6 m (2,5 m pour `esf`). Un seul maillage par escalier (lot des passages) :
+  16 à 18 triangles par marche (702 pour 10 m). Un puits ouvert vu d'un niveau qu'il traverse (`traverse`) reste
+  sans marches.
+  **À pied** (mode libre, hauteur d'yeux ; `vue3dDeplacement.js > _pasSurPlace`, `vue3d.js > _solColimacon`,
+  `_surColimacon`) : dans la cage on ne se tient que sur une marche ou un palier ; un pas passe si la surface
+  d'arrivée la plus proche de la hauteur des pieds est à 0,25 m au plus — on monte et l'on descend marche à marche,
+  on entre et l'on sort par le palier ou les premières marches ; le noyau (plus 12 cm de corps) arrête, et hors de
+  la tranche du niveau le corps reste à 15 cm des parois de la cage. Près d'une cage, le pas est fait par foulées de
+  8 cm (aucune marche sautée) ; allure divisée par deux sur les marches ; jamais de chute. La caméra suit la vis
+  **lissée** (une rampe par les milieux des marches ; `etat().colimacon` : `y` dessus de la marche, `vu` hauteur
+  lissée, `k` marches depuis le palier). La marche tenue est un état posé par le pas : perdue dès que la place
+  change autrement (tracker en suivi, 🪜, ouverture), le sol redevient celui du niveau ; une place posée dans la cage
+  hors d'une marche en sort librement. **Changement de niveau** (`_suivreColimacon`, même bascule que la galerie
+  inclinée : `niveauLibre`, sans fondu ni geste, bandeau « Niveau n ») : quand l'œil passe la mi-épaisseur de la
+  roche entre les deux niveaux (dans la cage fermée, où les deux scènes dessinent la même chose ; niveaux
+  entremêlés : la mi-hauteur de la volée ; hystérésis 0,15 m), la scène passe au niveau lié ; place et cap sont
+  reportés sur la vis de ce niveau, tournée du nombre de quarts de tour de la volée — la caméra ne saute pas, même
+  quand les deux niveaux rangent l'escalier dans des niches différentes. Sans vis superposable en face : l'arrivée
+  d'un passage 🪜. Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
+  sous la vis est celui du trou, pas celui des pieds). Le 🪜 reste le raccourci. Vue
+  d'édition, suivi du tracker, itinéraire, survol, urgence, greffe d'add-on (`ctx.libre`, `ctx.sol`) : inchangés.
+  🩸 Limites : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
+  plus de 2,1 m ; une volée sans niveau lié se gravit jusqu'à son dernier palier, sans issue. Checkup : § 14
+  undecies et § 50 septies (`KTA_V3D_SEUL=colimacon`).
 - **Aucune paroi de tube dans un passage** (mixte et galerie) : `galerieEmprise.js > _emprisesPassages` rend l'emprise
   de chaque volume du niveau (bouche + cadre doré, mêmes règles que `_volumesDuNiveau`, place et axe par le même
   calcul `_placeVolume`, jugé sur les tubes et joints seuls, dimensions
@@ -565,7 +603,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   demi-emprise propre à l'accès, `_demiAcces`), panneau au-dessus, construit à portée, **sans moyen** (ni 🪜, ni cadre
   doré, ni itinéraire, ni coût vertical : `KtaPoiJonction.moyen` nul) et **sans emprise** (aucune pièce :
   `versGalerie` et le recalage ne changent pas), sauf la niche latérale d'`esf` (celle d'`eso`, ignorée par
-  `versGalerie`). `esf` / `pef` : la cage à marches d'`eso`, le puits à échelons de
+  `versGalerie`). `esf` / `pef` : le colimaçon d'`eso` (jusque sous la dalle), le puits à échelons de
   `peo`, fermés par une dalle sombre à 2,5 m au-dessus du plafond (pas de ciel). `pb` : dalle maçonnée (matériau des
   parois) au ras du plafond, plafond non troué. `pc` / `psf` : bouche au plafond (carrée de 1,2 m / ronde de 2,5 m)
   remplie de remblais sur 0,5 m, et **cône d'éboulis** au sol (rayon 0,9 m, 0,6 m de haut, 16 côtés) qui arrête le
@@ -613,7 +651,8 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   Structures et POI loin inchangés), comblement : § 14 sexies (galerie de 4 m entre deux murs,
   côtés égaux et inégaux, porte fermée et ouverte, rendu galerie identique sans et avec les murs) ; escaliers en niche : § 14 quinquies (POI d'un côté, de
   l'autre, dans le tube, sur l'axe, boucle, bout de cul-de-sac, tracé dans les deux sens, `esf` / `eso` / `jes` vers
-  le haut, le bas et entre trois niveaux ; niche marchable, paroi ouverte, fond muré, 2D intacte).
+  le haut, le bas et entre trois niveaux ; niche marchable, paroi ouverte, fond muré, 2D intacte) ; colimaçon : § 14
+  undecies.
 - **Point précis d'un POI** (`poiPrecis.js`, décision KARMA du 06/11/2026) : la forme se pose **au point précis**, pas à
   l'icône. ⚠️ contrat : une seule entrée, `galerieEmprise.js > _departPassage` (son `centre`, après le raccord d'un
   passage), donc `placePassage` → volume, emprise d'une niche, obstacle (`BLOQUE`), plaque / épure / portail sur la

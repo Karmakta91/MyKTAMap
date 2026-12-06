@@ -628,9 +628,9 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 
 Chaque passage ou accès a son volume, là où il est.
 
-**Passages entre niveaux** : rien n'arrête le pas, et 🪜 change de niveau.
+**Passages entre niveaux** : 🪜 change de niveau. Un puits n'arrête pas le pas ; un escalier se monte et se descend aussi à pied.
 
-- ![](../../icon/jes.png) **Escalier entre niveaux** : une cage à marches, dans une niche sur le côté de la galerie.
+- ![](../../icon/jes.png) **Escalier entre niveaux** : un escalier en colimaçon (marches de 20 cm autour d'un noyau plein) dans une cage carrée de 2 m, dans une niche sur le côté de la galerie.
 - ![](../../icon/jpe.png) **Puits à échelons entre niveaux** : un puits carré en pierre, avec son échelle.
 - ![](../../icon/jps.png) **Puits sans échelon entre niveaux** : un puits nu.
 - ↕️ **Tracé jonction** : une galerie en pente que tu parcours à pied. Le sol va du sol d'un niveau à celui de l'autre, d'un bout à l'autre du tracé (avec les profondeurs des niveaux si tu les as saisies, sinon une hauteur de galerie et 2 m de roche par niveau). Un ruban à sa couleur court au milieu du sol.
@@ -642,12 +642,12 @@ Où et comment un passage se dessine :
 - Il se dessine **dans la galerie** de chaque niveau, du côté de son point, même si le point est posé à côté pour la lisibilité de la carte (galerie à moins de 10 m).
 - Un raccord validé de ce niveau donne l'endroit exact. Près d'un carrefour, c'est la galerie la plus proche qui l'emporte ; un raccord validé tranche.
 - Un **escalier** se range dans une niche sur le côté de la galerie (du côté de son point), jamais en plein milieu ; un raccord validé fixe où, le long de la galerie.
-- On entre dans l'escalier depuis la galerie, au pied des marches. Au bout d'un cul-de-sac, il prolonge la galerie.
+- On entre dans l'escalier depuis la galerie, par son palier. Au bout d'un cul-de-sac, il prolonge la galerie.
 
 **Vers la surface** : rien n'arrête le pas.
 
 - ![](../../icon/peo.png) **Puits à échelon ouvert** : un puits à échelons ouvert dans le plafond, le jour tout en haut. 🪜 s'il dessert plusieurs niveaux.
-- ![](../../icon/eso.png) **Escalier service ouvert** : une cage à marches ouverte dans le plafond, le jour tout en haut. 🪜 s'il dessert plusieurs niveaux.
+- ![](../../icon/eso.png) **Escalier service ouvert** : un escalier en colimaçon ouvert dans le plafond, le jour tout en haut. 🪜 s'il dessert plusieurs niveaux.
 - ![](../../icon/pa.png) **Puits Aération** : un petit tube à grille, dans le plafond seulement. On ne le prend pas.
 - Le jour se voit au niveau le plus haut que le puits ou l'escalier dessert. Plus bas, il s'ouvre comme un passage entre niveaux.
 
@@ -681,6 +681,7 @@ Où et comment un passage se dessine :
 #### 🪜 Changer de niveau
 
 - À moins de **2 m** d'un passage entre niveaux (escalier, puits), des boutons nommés (« ▼ -1 · Puits du carrefour (échelle) ») t'emmènent au niveau voisin.
+- Un **escalier** se prend aussi **à pied** : monte sur son palier et tourne autour du noyau, marche après marche. En chemin, tu passes à l'autre niveau sans écran noir (**« Niveau +1 »** s'affiche) ; en haut ou en bas, tu sors par le palier. Le noyau, les parois de la cage et une marche trop haute t'arrêtent. La carte et le tracker gardent leur niveau.
 - Une **zone jonction** (une salle dont le sol monte d'un niveau à l'autre) se marche comme le tracé jonction qui la traverse : le sol suit la pente partout dans la salle, ses piliers et ses murs aussi, et ceux des deux niveaux te bloquent. Tu n'en sors par un côté que là où son sol est au niveau du tien.
 - Un **tracé jonction** n'a pas de bouton : tu y entres et tu marches, la vue suit la pente. À mi-chemin, tu passes à l'autre niveau sans écran noir (**« Niveau -1 »** s'affiche) ; au bout, tu es dans sa galerie. Dans l'autre sens, pareil. L'itinéraire la suit (« descendre la pente vers le niveau -1 »).
 - S'il en dessert plus de deux, une petite liste s'ouvre.

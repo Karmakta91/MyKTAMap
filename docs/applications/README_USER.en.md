@@ -628,9 +628,9 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 
 Each way through or access has its volume, where it is.
 
-**Ways between levels**: nothing stops you, and 🪜 changes level.
+**Ways between levels**: 🪜 changes level. A shaft does not stop you; stairs can also be climbed and descended on foot.
 
-- ![](../../icon/jes.png) **Stairs between levels**: a stairwell with steps, in a recess on the side of the tunnel.
+- ![](../../icon/jes.png) **Stairs between levels**: a spiral staircase (20 cm steps around a solid newel) in a 2 m square stairwell, in a recess on the side of the tunnel.
 - ![](../../icon/jpe.png) **Rung shaft between levels**: a square stone shaft, with its ladder.
 - ![](../../icon/jps.png) **Shaft without rungs between levels**: a bare shaft.
 - ↕️ **Junction trace**: a sloping tunnel you walk through. The floor goes from one level's floor to the other's, from one end of the trace to the other (using the level depths if you entered them, otherwise one tunnel height and 2 m of rock per level). A ribbon in its colour runs along the middle of the floor.
@@ -642,12 +642,12 @@ Where and how a way through is drawn:
 - It is drawn **in the tunnel** of each level, on its point's side, even when the point is placed beside it for the map's readability (tunnel within 10 m).
 - A validated connection on that level gives the exact spot. Near a crossing, the nearest tunnel wins; a validated connection settles it.
 - A **staircase** sits in a recess on the side of the tunnel (the side of its point), never in the middle; a validated connection sets where along the tunnel.
-- You step into the staircase from the tunnel, at the foot of the steps. At the end of a dead end, it continues the tunnel.
+- You step into the staircase from the tunnel, through its landing. At the end of a dead end, it continues the tunnel.
 
 **To the surface**: nothing stops you.
 
 - ![](../../icon/peo.png) **Open rung shaft**: a shaft with rungs open in the ceiling, daylight at the very top. 🪜 if it serves several levels.
-- ![](../../icon/eso.png) **Open service stairs**: a stairwell open in the ceiling, daylight at the very top. 🪜 if it serves several levels.
+- ![](../../icon/eso.png) **Open service stairs**: a spiral staircase open in the ceiling, daylight at the very top. 🪜 if it serves several levels.
 - ![](../../icon/pa.png) **Aeration shaft**: a small grated tube, in the ceiling only. You cannot take it.
 - Daylight shows on the highest level the shaft or stairs serve. Lower down, it opens like a way between levels.
 
@@ -681,6 +681,7 @@ Where and how a way through is drawn:
 #### 🪜 Changing level
 
 - Within **2 m** of a way between levels (stairs, shaft), named buttons ("▼ -1 · Crossroads shaft (ladder)") take you to the next level.
+- A **staircase** can also be taken **on foot**: step onto its landing and walk around the newel, one step after another. On the way, you switch to the other level without a black screen (**"Level +1"** is shown); at the top or bottom, you leave through the landing. The newel, the walls of the stairwell and a step that is too high stop you. The map and the tracker keep their level.
 - A **junction zone** (a room whose floor rises from one level to the other) is walked like the junction trace that crosses it: the floor follows the slope everywhere in the room, so do its pillars and walls, and those of both levels block you. You only leave it by a side where its floor is level with yours.
 - A **junction trace** has no button: you step in and walk, the view follows the slope. Halfway, you move to the other level without a black screen (**"Level -1"** shows); at the end, you are in its tunnel. The other way round works the same. The route follows it ("walk down the slope to level -1").
 - If it serves more than two, a small list opens.
