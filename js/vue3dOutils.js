@@ -490,7 +490,7 @@
     if (!touche && lignes <= 1) return;
     haut.classList.add("kta-v3d-haut-serre");
     const r = haut.getBoundingClientRect(), n = vus.length, plein = vus[0].offsetWidth;
-    const ecart = parseFloat(getComputedStyle(haut).columnGap) || 0;
+    const ecart = Number.parseFloat(getComputedStyle(haut).columnGap) || 0;
     const place = r.right - (ip.width > 0 && r.top < ip.bottom ? ip.right + 4 : 10);
     const cote = Math.floor((place - ecart * (n - 1)) / n);
     if (cote < plein) haut.style.setProperty("--kta-v3d-taille", Math.max(RANGEE_MIN, cote) + "px");
@@ -1631,13 +1631,15 @@
   }
 
   // Flèche à sa place, tournée du cap du trajet, à taille d'écran à peu près constante (elle grandit avec le recul).
+  function _proche(a, b) { return Math.abs(a - b) < 1e-6; }
   function _tailleMarqueurSurvol() { return Math.max(SURVOL.flecheMin, _e.recul * SURVOL.fleche); }
   function _placerMarqueurSurvol(sv) {
     const e = _e, g = sv.marqueur, x = sv.pos.x / e.sc, z = sv.pos.y / e.sc;
     const k = _tailleMarqueurSurvol(), cap = (sv.cap || 0) * Math.PI / 180;
     const y = _solEn(x, z) + 0.05;
-    if (g.position.x === x && g.position.y === y && g.position.z === z && g.scale.x === k &&
-        g.rotation.y === -cap) return;
+    // Rien n'a bougé (au millionième près) : pas de redessin.
+    if (_proche(g.position.x, x) && _proche(g.position.y, y) && _proche(g.position.z, z) && _proche(g.scale.x, k) &&
+        _proche(g.rotation.y, -cap)) return;
     g.position.set(x, y, z);
     g.rotation.set(0, -cap, 0);
     g.scale.setScalar(k);
@@ -2673,7 +2675,7 @@
       e.renderer.render(e.scene, e.camera);
       const url = e.cv.toDataURL("image/png"), bin = atob(url.slice(url.indexOf(",") + 1));
       const octets = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+      for (let i = 0; i < bin.length; i++) octets[i] = bin.codePointAt(i);
       if (!octets.length || typeof window.ktaEnregistrerFichier !== "function") { echec(); return false; }
       window.ktaEnregistrerFichier(new Blob([octets], { type: "image/png" }), nom, function () {
         _toast(_t("vue3d.capturee", { name: nom }), "success");
