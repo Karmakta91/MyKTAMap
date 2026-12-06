@@ -27,7 +27,7 @@
     _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _monterDom, _monterScene, _niveauCourant,
     _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _police, _porteeVoulue, _prisePresence,
     _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
-    _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surPente, _survolMontre, _survolRaison,
+    _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surColimacon, _surPente, _survolMontre, _survolRaison,
     _t, _texteIco, _texturesActives, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
     _volumeContenant, allerA, allerSurTracker, altitude, basculerRendu, basculerSuivi, changerNiveau, entremeles,
     incliner, lancerSurvol, limiterPortee, niveauEdition, origineItineraire, panner, pauseSurvol, placerSurTracker,
@@ -762,6 +762,13 @@
           plafond: q ? +q.plafond.toFixed(3) : null, autre: q ? q.p.autre : null, zone: !!(q && q.zone),
           franchies: e.pentesFranchies,
           itineraire: e.nItiPentes };
+      })(),
+      // Colimaçon sous la place (_surColimacon) : dessus de la marche tenue (m), hauteur lissée, marches depuis le
+      // palier du niveau, palier d'arrivée ; bascules de niveau faites à pied.
+      colimacon: (function () {
+        const c = _surColimacon();
+        return { sur: !!c, y: c ? +c.y.toFixed(3) : null, vu: c ? +c.vu.toFixed(3) : null, k: c ? c.k : null,
+          bout: !!(c && c.bout), franchis: e.colimaconsFranchis || 0 };
       })(),
       geste: e.geste ? { sens: e.geste.sens, t: Math.round(e.geste.t), bascule: e.geste.fait } : null,
       cameraY: +e.camera.position.y.toFixed(3), ramper: +(e.ramper || 0).toFixed(3),

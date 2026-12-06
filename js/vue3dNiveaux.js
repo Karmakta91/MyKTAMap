@@ -2190,7 +2190,7 @@
   // ⚠️ contrat (décision produit) : un POI jonction ou un puits de surface montre son volume à la place
   // de KtaGalerie.placePassage (raccord validé du niveau, sinon le POI ramené dans le tube, un escalier dans une niche
   // latérale ; son panneau et 🪜 l'y suivent), selon son moyen (KtaPoiJonction.moyen) : escalier (jes, eso) = cage
-  // de 2,5 × 1,5 m à marches ; échelons (jpe, peo) = puits carré de 1,2 m (paroi des galeries), échelons tous les 0,3 m ;
+  // de 2 m de côté à colimaçon (vue3d.js > COLIMACON) ; échelons (jpe, peo) = puits carré de 1,2 m (paroi des galeries), échelons tous les 0,3 m ;
   // corde (jps) = puits nu. Ouvert dans le SOL vers un niveau lié au-dessous, dans le PLAFOND vers un niveau lié
   // au-dessus (le volume dépasse la hauteur et se perd dans le noir), les deux entre trois niveaux. Puits de surface
   // (peo, eso au plus haut de leurs niveaux ; pa partout) : plafond seulement, disque de ciel au sommet (peo, eso) ou
@@ -2344,8 +2344,8 @@
       v.point = src;
       v.a = dim[0] / 2; v.b = dim[1] / 2;
       v.x = pl.x; v.y = pl.y; v.ramene = pl.ramene;
-      // Escalier : repère retourné quand l'entrée (KtaGalerie, _entree) est du côté +ang, les marches partant de −a ;
-      // en niche, ang est la normale vers le fond et l'entrée −1 (pied contre la paroi).
+      // Escalier : repère retourné quand l'entrée (KtaGalerie, _entree) est du côté +ang, le palier étant du côté −a ;
+      // en niche, ang est la normale vers le fond et l'entrée −1 (palier contre la paroi).
       v.dir = pl.ang + (v.forme === "escalier" && pl.entree === 1 ? Math.PI : 0);
       v.cx = pl.x / e.sc; v.cz = pl.y / e.sc;
       v.r = Math.hypot(v.a, v.b) + VOLUME.marge + VOLUME.cadre;
@@ -2414,15 +2414,17 @@
 
   // Étendue verticale (m, repère du niveau de la scène) d'un passage vers les niveaux qu'il relie : `bas` = sol du niveau
   // lié le plus proche au-dessous, `basParoi` = son plafond, `haut` = sol du niveau lié le plus proche au-dessus,
-  // `niveauHaut` = ce niveau (null sans niveau de ce côté). ⚠️ contrat (décision produit) : puits, escalier et échelle
+  // `niveauHaut`, `niveauBas` = ces niveaux (null sans niveau de ce côté). ⚠️ contrat (décision produit) : puits, escalier et échelle
   // vont d'un niveau à l'autre à leur altitude réelle (_altitudeVoisin : la même que les niveaux voisins montrés) ; vers
   // le haut, le sommet du conduit suit _sommetPlafond ; jamais une géométrie inversée sur des données incohérentes.
   function _etenduePassage(autres) {
-    const out = { bas: null, basParoi: null, haut: null, niveauHaut: null };
+    const out = { bas: null, basParoi: null, haut: null, niveauHaut: null, niveauBas: null };
     autres.forEach(function (n) {
       const a = _altitudeVoisin(n);
       if (a.dessus) { if (out.haut === null || a.dy < out.haut) { out.haut = a.dy; out.niveauHaut = n; } }
-      else if (out.bas === null || a.dy > out.bas) { out.bas = a.dy; out.basParoi = a.dy + _hauteurDuNiveau(n); }
+      else if (out.bas === null || a.dy > out.bas) {
+        out.bas = a.dy; out.basParoi = a.dy + _hauteurDuNiveau(n); out.niveauBas = n;
+      }
     });
     return out;
   }

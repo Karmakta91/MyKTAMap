@@ -13,12 +13,13 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { AMBIANCE, CHATIERE, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
+  const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
-    _calerCarre, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing, _echelleMurs, _estLigne,
+    _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing, _echelleMurs, _estLigne,
     _fmtNiveau, _jetonsSombres, _libererTuile, _majLampesMembres, _majPanneaux, _majSolActif, _masseBloque,
     _masseDebouche, _oeilMasse, _perce, _percesDe, _placerDalleActif, _placerVoisins, _plongeIci, _premierTag,
-    _ralentiMasse, _reindexer, _solMasseDe, _solPlace, _surPente, _surPenteDe, _t, _tab, _toast, _videMasse,
+    _ralentiMasse, _reindexer, _solColimacon, _solEn, _solMasseDe, _solPlace, _surColimacon, _surPente, _surPenteDe,
+    _t, _tab, _tenirColimacon, _toast, _videMasse,
     _voilerTuile, _voisinsVue, _volumeContenant, _vuSousPlafond, _zoneDePente, _zonesDebouche } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let TAPE, _ajusteur, _appliquerMiniCarte, _bouton, _dessinActif, _dessinPermis, _fichesObjets, _ico,
@@ -827,13 +828,31 @@
   // simple, petit amorti à l'arrivée, jamais d'écran noir) ; pendant la chute, aucun pas ni rotation n'est pris. Un
   // pas qui le fait MONTER de plus de MASSE.marche (front d'une masse, partout : _masseBloque) = la chute à l'envers :
   // hissé sur le dessus en MASSE.chute (lissé, sans amorti), compté dans e.montees.
+  // Colimaçon (contrat : vue3d.js > COLIMACON) : près d'une cage d'escalier, le pas est fait par foulées de
+  // COLIMACON.foulee m (aucune marche sautée), et monter ou descendre ses marches n'est jamais une chute.
   function _pas(m, angle) {
     const e = _e;
     if (_enChute()) return false;
     const s0 = e.vue === "plongee" ? 0 : _solPlace();
-    const ok = _pasSurPlace(m, angle);
-    if (ok && e.vue !== "plongee") _chuteDepuis(s0);
+    const n = e.vue !== "plongee" && m > COLIMACON.foulee && _presColimacon(m) ? Math.ceil(m / COLIMACON.foulee) : 1;
+    let ok = false;
+    e.pasEscalier = false;
+    for (let i = 0; i < n; i++) {
+      if (!_pasSurPlace(m / n, angle)) break;
+      ok = true;
+    }
+    if (ok && e.vue !== "plongee" && !e.pasEscalier) _chuteDepuis(s0);
     return ok;
+  }
+
+  // Une cage d'escalier à moins de `m` m de la place ?
+  function _presColimacon(m) {
+    const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, l = e.volPassages || [];
+    for (let i = 0; i < l.length; i++) {
+      const v = l[i];
+      if (v.forme === "escalier" && !Number.isInteger(v.traverse) && Math.hypot(x - v.cx, z - v.cz) <= v.r + m) return true;
+    }
+    return false;
   }
 
   // Place déplacée depuis un sol à `s0` m (_pas, survol de l'itinéraire) : chute ou montée lancée si le sol a changé
@@ -893,7 +912,8 @@
   function _pasSurPlace(m, angle) {
     const e = _e, a = angle * Math.PI / 180;
     // Masse au sol : la marche ralentit sur un talus de plus de 15° (_ralentiMasse) ; jamais en vue plongeante.
-    e.ralenti = e.vue === "plongee" ? 1 : _ralentiMasse(Math.sin(a), -Math.cos(a));
+    // Sur les marches d'un colimaçon : COLIMACON.lent.
+    e.ralenti = e.vue === "plongee" ? 1 : _surColimacon() ? COLIMACON.lent : _ralentiMasse(Math.sin(a), -Math.cos(a));
     m *= e.ralenti;
     const dx = Math.sin(a) * m * e.sc, dy = -Math.cos(a) * m * e.sc;
     // ⚠️ contrat (décision produit) : en vue plongeante, rien ne bloque, comme un survol (piliers, murs, fronts, zones,
@@ -919,6 +939,20 @@
       return auDepartDb;
     };
     const dansDb = !pd && !!_dansDebouche(e.pos.x / e.sc, e.pos.y / e.sc);
+    // ⚠️ contrat (vue3d.js > COLIMACON) : dans la cage d'un colimaçon, au départ ou à l'arrivée, sa règle — on se
+    // tient sur la marche la plus proche de la hauteur des pieds, à COLIMACON.pas au plus ; en sortir vers le sol du
+    // niveau suit aussi la règle du niveau (parois de la niche). Départ hors règle (place posée dans la cage
+    // autrement que par un pas : arrivée d'un 🪜 au raccord, ouverture, retour de la vue d'édition) : jamais coincé,
+    // tout pas passe, au sol du niveau, jusqu'à sortir de la cage ou trouver une marche à hauteur des pieds.
+    const v0 = pd ? null : _colimaconEn(e.pos.x / e.sc, e.pos.y / e.sc);
+    let pieds = null;
+    const lirePieds = function () {
+      if (pieds) return pieds;
+      const c = _surColimacon(), y = c ? c.y : _solEn(e.pos.x / e.sc, e.pos.y / e.sc);
+      const o = v0 ? _solColimacon(v0, e.pos.x / e.sc, e.pos.y / e.sc, y) : null;
+      pieds = { y: y, tenu: !v0 || (!!o && Math.abs(o.y - y) <= COLIMACON.pas) };
+      return pieds;
+    };
     let auDepartZone = -1;
     const departZone = function () {
       if (auDepartZone < 0) auDepartZone = Math.max(0, _bloqueEnZone(e.pos.x, e.pos.y, e.pos.x, e.pos.y, 1, 0, pd.p.autre));
@@ -928,6 +962,26 @@
       const sx = essais[i][0], sy = essais[i][1], l = Math.hypot(sx, sy);
       if (l < 1e-9) continue;
       const x1 = e.pos.x + sx, y1 = e.pos.y + sy;
+      const v1 = pd ? null : _colimaconEn(x1 / e.sc, y1 / e.sc);
+      if (v0 || v1) {
+        const P = lirePieds();
+        let o = null;
+        if (v1) {
+          o = _solColimacon(v1, x1 / e.sc, y1 / e.sc, P.y);
+          if (!o || Math.abs(o.y - P.y) > COLIMACON.pas) {
+            if (P.tenu) continue;
+            o = null;
+          }
+        } else {
+          if (P.tenu && Math.abs(_solEn(x1 / e.sc, y1 / e.sc) - P.y) > COLIMACON.pas) continue;
+          const n = _balayage(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l);
+          if (n < 0 || (n > 0 && n > depart())) continue;
+        }
+        _poser(x1, y1);
+        _tenirColimacon(v1, o);
+        e.pasEscalier = true;
+        return true;
+      }
       if (pd) {
         const pa = _surPenteDe(pd.p, x1 / e.sc, y1 / e.sc), za = _zoneDePente(pd.p, x1 / e.sc, y1 / e.sc);
         // Zone jonction (contrat : _entreDe) : on y reste tant qu'on est dans la zone ou dans la galerie inclinée ;
@@ -962,6 +1016,8 @@
     // tout pas qui rapproche du point libre le plus proche passe (_sortie). Pas dans une galerie inclinée,
     // loin du sol du niveau : ses parois tiennent.
     if (pd && Math.abs(pd.dy) >= PENTE.sortie) { e.butees++; return false; }
+    // Sur une marche : le noyau, les parois de la cage et la marche trop haute tiennent.
+    if (v0 && lirePieds().tenu) { e.butees++; return false; }
     const s = _sortie();
     if (s) {
       const x1 = e.pos.x + dx, y1 = e.pos.y + dy, d0 = Math.hypot(s.x - e.pos.x, s.y - e.pos.y);
@@ -1494,7 +1550,7 @@
   }
 
   Object.assign(V, { _allerNiveau, _annoncerNiveau, _appliquerGreffeReglages, _appliquerPortee, _appliquerRendu,
-    _appliquerVue, _auDessus, _balayage, _bordDebouche, _centreScene, _chuteDepuis, _coince, _degager, _diagPlan,
+    _appliquerVue, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis, _coince, _degager, _diagPlan,
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
     _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,
