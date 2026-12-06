@@ -389,6 +389,7 @@ const ASSETS_TO_CACHE = [
   "./js/podoAssistant.js",
   "./js/poiJonction.js",
   "./js/poiDanger.js",
+  "./js/poiChatiere.js",
   "./js/poiPrecis.js",
   "./js/editor.js",
   "./js/road.js",

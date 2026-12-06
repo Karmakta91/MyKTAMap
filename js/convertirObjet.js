@@ -756,6 +756,36 @@
     return true;
   }
 
+  // ── Profondeur d'une eau (fiche : crans nommés) ──────────
+  // ⚠️ contrat : `cran` ∈ KTA_CRANS_EAU (styleResolver.js) pose `profondeurEau` ; "inconnue" RETIRE le champ (aucun
+  // plan existant ne change). Lecture : ktaProfondeurEau, jamais le champ en direct. Même objet muté (uid, touch), une
+  // entrée ⏪ ; l'itinéraire relit le cran à chaque calcul (pathfinder.js > _preparerPassages).
+  function changerProfondeurEau(obj, cran) {
+    // 🔒 lecture seule
+    if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
+    const crans = window.KTA_CRANS_EAU || [];
+    if (!obj || obj.type !== "eau" || (cran !== "inconnue" && crans.indexOf(cran) < 0)) return false;
+    const ecrire = _ecrivain("zones");
+    if (typeof ecrire !== "function") return false;
+    const liste = _lire("zones").slice();
+    const idx = _indexDe(liste, obj);
+    if (idx < 0) return _introuvable("zones");
+    const cible = liste[idx];
+    if (cible.type !== "eau") return false;
+    if (cran === "inconnue" ? cible.profondeurEau === undefined : cible.profondeurEau === cran) return false;
+    const avant = (window.HistoryManager && window.HistoryManager.captureState)
+      ? window.HistoryManager.captureState("zones") : null;
+    if (cran === "inconnue") delete cible.profondeurEau;
+    else cible.profondeurEau = cran;
+    if (window.KtaUid) window.KtaUid.touch(cible);
+    ecrire(liste);
+    if (window.HistoryManager && avant && window.HistoryManager.record) {
+      window.HistoryManager.record(_t("eau.profondeur.histoire", { cran: _t("eau.cran." + cran) }), avant, "zones");
+    }
+    if (window.SessionPersist && window.SessionPersist.save) window.SessionPersist.save();
+    return true;
+  }
+
   // ── Sol abaissé qui débouche sur le niveau du dessous (fiche : cran « Jusqu'en bas ») ──────────
   // ⚠️ contrat : `debouche: true` écrit seulement pour une part < 0 ; décoché, le champ est RETIRÉ (aucun plan existant
   // ne change). Lecture : masseSol.js > debouche, jamais le champ en direct. Même objet muté (uid, touch), une
@@ -1453,6 +1483,7 @@
     changerNiveauxZone: changerNiveauxZone,   // fiche d'une zone (niveaux en plus de `level`)
     changerComble: changerComble,   // fiche d'une masse au sol (part comblée)
     changerNature: changerNature,   // fiche d'une masse au sol (remblai / masse non exploitée)
+    changerProfondeurEau: changerProfondeurEau,   // fiche d'une eau (crans de profondeur)
     changerDebouche: changerDebouche,   // fiche d'un sol abaissé : cran « Jusqu'en bas »
     creerRaccordDebouche: creerRaccordDebouche,   // raccord proposé d'un débouché, validé par l'utilisateur
     poserNature:   poserNature,     // règle de la sorte sur un objet donné (Tableur : la copie éditée)

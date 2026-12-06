@@ -13,10 +13,11 @@
 //   dont le style porte aussi `lisere` { color, weight, dashArray, opacity } (bande grenée du bord, à peindre).
 //   opts.nonExploitee → masse non exploitée : même sable, appareil de blocs sans grains (aplat plus dense en flat).
 //   opts.debouche → sol abaissé qui débouche sur le niveau du dessous : même sable, quadrillage en losanges (aplat
-//   plus dense en flat).
+//   plus dense en flat). opts.profondeurEau → bleu de l'eau à ce cran (KTA_CRANS_EAU).
 // · ktaStyleBuiltins(cat) → clés built-in · ktaSwatchColor · ktaTypeSwatchHtml · ktaLabelAvecPastille
 // · ktaCombleZone(zone) → part comblée d'une masse au sol (absent = ½) · KTA_ORDRE_ZONES (empilement des zones)
 // · ktaMasseNonExploitee(zone) → masse non exploitée ? · ktaStyleOptsZone(zone) → opts de ktaResolveStyle d'une zone
+// · ktaProfondeurEau(zone) → cran d'une eau (KTA_CRANS_EAU) | null
 // · Couleur liée : zones.pente (zone jonction) prend le trait de traces.jonction (`_couleurDe`).
 // · ktaAppliquerCouleurChoisie(cat, cle, style) : applique la couleur choisie par l'utilisateur
 //   (Légende → Modifier) à un style déjà construit — réservé aux deux palettes délibérées ci-dessous.
@@ -42,7 +43,12 @@
       itinerary:  { color: "#00d4ff", weight: 7, opacity: 0.9, dashArray: "12 6", smoothFactor: 1.5 }
     },
     zones: {
-      eau:          { color: "#0066aa", fillColor: "#3aa9e8", fillOpacity: 0.7, weight: 3, opacity: 1 },
+      // Eau : bleu plus sombre à chaque cran de profondeur (`opts.profondeurEau`, ktaProfondeurEau) ; inconnue = le
+      // bleu de base. Une couleur choisie dans la Légende remplace tous les crans.
+      eau:          { color: "#0066aa", fillColor: "#3aa9e8", fillOpacity: 0.7, weight: 3, opacity: 1,
+                      _crans: { flaque:   { color: "#005a99", fillColor: "#2f95d8" },
+                                genoux:   { color: "#004a85", fillColor: "#1f74bf" },
+                                profonde: { color: "#003366", fillColor: "#0f4f94" } } },
       remblais:     { color: "#3a3a44", fillColor: "#5a5a68", fillOpacity: 0.7, weight: 3, opacity: 1 },
       effondrement: { color: "#cc0000", fillColor: "#ff3333", fillOpacity: 0.7, weight: 3, opacity: 1 },
       // Hachures = `_motif` peint en CanvasPattern (_motifCanvas) sur le fond `fillColor` : rayures
@@ -409,6 +415,11 @@
         delete s._couleurDe;
         return s;
       }
+      if (s._crans) {
+        const cran = opts && s._crans[opts.profondeurEau];
+        if (cran) { s.color = cran.color; s.fillColor = cran.fillColor; }
+        delete s._crans;
+      }
       const ne = !!(opts && opts.nonExploitee) && s._flatFillOpacityNe !== undefined;
       if (ne) s._flatFillOpacity = s._flatFillOpacityNe;
       const db = !!(opts && opts.debouche) && s._flatFillOpacityDb !== undefined;
@@ -553,8 +564,21 @@
   window.ktaMasseNonExploitee = function (zone) {
     return !!zone && zone.type === "masse-sol" && zone.nature === "non-exploitee" && window.ktaCombleZone(zone) > 0;
   };
-  // Options de ktaResolveStyle d'une zone (part, nature et débouché d'une masse au sol) : carte (zones.js) et exports.
+  // ⚠️ contrat : crans de profondeur d'une zone `eau` (champ `profondeurEau`, absent = inconnue), du moins au plus
+  // profond : flaque (< 0,3 m), genoux (genoux-cuisses, 0,3 à 1 m), profonde (> 1 m). Lu par la carte, la fiche, les
+  // exports et l'itinéraire (pathfinder.js > EAU_FACTEUR) ; personne ne relit le champ en direct.
+  window.KTA_CRANS_EAU = ["flaque", "genoux", "profonde"];
+  window.ktaProfondeurEau = function (zone) {
+    if (!zone || zone.type !== "eau") return null;
+    return window.KTA_CRANS_EAU.indexOf(zone.profondeurEau) >= 0 ? zone.profondeurEau : null;
+  };
+  // Options de ktaResolveStyle d'une zone (part, nature et débouché d'une masse au sol, cran d'une eau) : carte
+  // (zones.js) et exports.
   window.ktaStyleOptsZone = function (zone) {
+    if (zone && zone.type === "eau") {
+      const cran = window.ktaProfondeurEau(zone);
+      return cran ? { profondeurEau: cran } : undefined;
+    }
     if (!zone || zone.type !== "masse-sol") return undefined;
     return { comble: window.ktaCombleZone(zone), nonExploitee: window.ktaMasseNonExploitee(zone),
       debouche: typeof window.ktaDeboucheZone === "function" && !!window.ktaDeboucheZone(zone) };

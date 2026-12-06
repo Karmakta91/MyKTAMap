@@ -118,6 +118,9 @@
         // POI danger : jour du constat (poiDanger.js).
         const dc = window.KtaPoiDanger ? window.KtaPoiDanger.dateConstat(p) : null;
         if (dc) props.dateConstat = dc;
+        // POI chatière : hauteur libre en mètres (poiChatiere.js).
+        const hl = window.KtaPoiChatiere ? window.KtaPoiChatiere.hauteur(p) : null;
+        if (hl !== null) props.hauteurLibre = hl;
         ajouter({ type: "Point", coordinates: pt(p.x, p.y) }, props, p.uid);
       });
     }
@@ -179,6 +182,9 @@
         if (multi) props.niveaux = nv;
         // Galerie volontairement condamnée (verifierPlan.js) : relue par l'import SIG, colonne « condamne ».
         if (z.condamne === true) props.condamne = true;
+        // Eau : cran de profondeur (styleResolver.js > ktaProfondeurEau ; absent = inconnue).
+        const cranEau = typeof window.ktaProfondeurEau === "function" ? window.ktaProfondeurEau(z) : null;
+        if (cranEau) props.profondeurEau = cranEau;
         // Masse au sol : part comblée (0-1), absente = ½ (relue par l'import SIG, colonne « comble »).
         if (z.type === "masse-sol") {
           props.comble = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z)

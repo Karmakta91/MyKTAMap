@@ -765,7 +765,7 @@
     // Ordre des clés courantes (level à côté de x/y) ; les autres suivent en queue.
     const ordreCourant = ["id", "type", "nom", "x", "y", "level", "niveaux", "comble", "nature", "rampes", "tags", "etat",
       "description",
-      "points", "profondeur", "date_update", "dateConstat"];
+      "points", "profondeur", "date_update", "dateConstat", "hauteurLibre", "profondeurEau"];
     const ordonnees = [];
     ordreCourant.forEach(function(k) { if (set.has(k)) { ordonnees.push(k); set.delete(k); } });
     set.forEach(function(k) { ordonnees.push(k); });

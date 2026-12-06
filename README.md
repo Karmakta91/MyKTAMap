@@ -222,7 +222,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (177 modules)
+## 🟢 L'application : modules JS (178 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -294,6 +294,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 |---|---|
 | `poiJonction.js` | POI qui relient des niveaux (`niveaux`, raccords validés), formulaire et modèle |
 | `poiDanger.js` | POI danger : date de constat et mention de non-certification |
+| `poiChatiere.js` | POI chatière : hauteur libre (formulaire, fiche), lue par l'itinéraire |
 | `poiPrecis.js` | Point précis d'un POI (le vrai lieu, icône décalée) : pose depuis la fiche, pointillé 2D |
 | `editor.js` | Points de session : formulaire (tags, photos), édition, repositionnement, suppression |
 | `road.js` | Tracés de session : dessin, rendu, intersections, routes embarquées des calques, magnétisme |

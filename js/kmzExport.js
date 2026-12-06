@@ -813,8 +813,9 @@
       const desc = p.description ? _emitDescriptionCdata(p.description) : '';
       const nv = _niveauxPoint(p);
       const dc = window.KtaPoiDanger ? window.KtaPoiDanger.dateConstat(p) : null;
+      const hl = window.KtaPoiChatiere ? window.KtaPoiChatiere.hauteur(p) : null;
       const extData = _emitExtendedDataLevel(Number.isInteger(p.level) ? p.level : null,
-        { niveaux: nv.length >= 2 ? nv : null, copie: !!copie, dateConstat: dc });
+        { niveaux: nv.length >= 2 ? nv : null, copie: !!copie, dateConstat: dc, hauteurLibre: hl });
       return '<Placemark>' +
                '<name>' + _xmlEsc(nom) + '</name>' +
                desc +
@@ -860,6 +861,14 @@
       // POI danger : jour du constat (« AAAA-MM-JJ », déjà validé par poiDanger.js).
       if (extra && extra.dateConstat) {
         parts.push('<Data name="mkm:dateConstat"><value>' + _xmlEsc(extra.dateConstat) + '</value></Data>');
+      }
+      // POI chatière : hauteur libre en mètres (poiChatiere.js > hauteur, déjà validée).
+      if (extra && Number.isFinite(extra.hauteurLibre)) {
+        parts.push('<Data name="mkm:hauteurLibre"><value>' + extra.hauteurLibre + '</value></Data>');
+      }
+      // Eau : cran de profondeur (KTA_CRANS_EAU, absent = inconnue à la relecture).
+      if (extra && extra.profondeurEau) {
+        parts.push('<Data name="mkm:profondeurEau"><value>' + _xmlEsc(extra.profondeurEau) + '</value></Data>');
       }
       if (parts.length === 0) return '';
       return '<ExtendedData>' + parts.join('') + '</ExtendedData>';
@@ -926,6 +935,9 @@
       const extra = multi ? { niveaux: multi.niveaux, copie: multi.copie } : {};
       if (zone.type === "masse-sol" && Number.isFinite(zone.comble)) extra.comble = zone.comble;
       if (zone.condamne === true) extra.condamne = true;
+      if (typeof window.ktaProfondeurEau === "function" && window.ktaProfondeurEau(zone)) {
+        extra.profondeurEau = window.ktaProfondeurEau(zone);
+      }
       if (typeof window.ktaMasseNonExploitee === "function" && window.ktaMasseNonExploitee(zone)) {
         extra.nature = "non-exploitee";
       }

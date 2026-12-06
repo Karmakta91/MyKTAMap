@@ -12826,6 +12826,29 @@ body.kta-refonte-v1:has(.kta-refonte-statusbar-collapsed) #map {
   color: var(--kta-texte-2);
 }
 .kta-popup-danger-date { font-weight: 600; }
+/* POI chatière (poiChatiere.js) : hauteur libre dans le formulaire et sur la fiche. */
+.kta-poi-chatiere {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--kta-bordure);
+  border-left: 3px solid var(--kta-interaction);
+  border-radius: 6px;
+}
+.kta-poi-chatiere[hidden] { display: none; }
+.kta-poi-chatiere .kta-cfg-input { margin-top: 4px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.kta-poi-chatiere-aide,
+.kta-poi-chatiere-erreur {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.kta-poi-chatiere-aide { color: var(--kta-texte-3); }
+.kta-poi-chatiere-erreur[hidden] { display: none; }
+.kta-popup-point .kta-popup-chatiere {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--kta-texte-2);
+}
 .kta-popup-danger-mention {
   display: block;
   margin-top: 3px;
@@ -19162,6 +19185,12 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
 }
 .kta-note-popup-nature-option span { white-space: nowrap; }
 .kta-note-popup-nature-lue { margin-top: 2px; color: var(--kta-texte); }
+/* Profondeur d'une eau (utils.js > _eauHtml) : crans nommés, mêmes lignes que la sorte d'une masse au sol. */
+.kta-note-popup-eau { margin-bottom: 8px; }
+.kta-note-popup .kta-note-popup-eau .kta-note-popup-nature-option input {
+  width: auto !important; flex: 0 0 auto; margin: 0 !important; padding: 0 !important;
+}
+.kta-note-popup-eau-lue { margin-top: 2px; color: var(--kta-texte); }
 .kta-note-popup-rampe { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .kta-note-popup-rampe .kta-popup-btn { min-width: 32px; min-height: 32px; padding: 4px; }
 .kta-note-popup-rampe-boutons { display: inline-flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
