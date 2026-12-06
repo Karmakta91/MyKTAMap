@@ -226,7 +226,8 @@
       return (q && q.level === undefined && !q.via) ? nivDefaut : null;
     });
     ch.nivSeg = _niveauxSegments(ch.niv);
-    // Ralentissement cumulé dans les masses au sol (px, un par point) : le temps restant le compte, la distance non.
+    // Ralentissement cumulé (masses au sol, eau, chatières ; px, un par point) : le temps restant le compte, la distance
+    // non.
     ch.surcout = (window.Pathfinder && typeof window.Pathfinder.surcoutMasseTrajet === "function")
       ? window.Pathfinder.surcoutMasseTrajet(road.points) : null;
     const L = ch.total;
@@ -483,6 +484,15 @@
     if (guide.alerteRaccord) {
       lignes += '<div class="kta-guid-alerte">⚠️ ' + _esc(texteAlerteRaccord(guide.alerteRaccord)) + '</div>';
     }
+    // Chatières, eau, passage bas du trajet (pathfinder.js > textesPassages) ; « aucun autre chemin ne l'évite » selon
+    // les cases du calcul gardées sur l'itinéraire (`road.eviter`).
+    const P = window.Pathfinder;
+    if (P && typeof P.textesPassages === "function" && typeof P.resumeMasseTrajet === "function") {
+      P.textesPassages(P.resumeMasseTrajet(road.points), road.eviter, e).forEach(function(txt) {
+        lignes += '<div class="kta-guid-alerte kta-guid-passage">' + window.ktaIcone("triangle-alert") + ' ' + _esc(txt) +
+          '</div>';
+      });
+    }
     let n = 0;
     if (guide.depart) {
       n++;
@@ -711,7 +721,8 @@
       else if (c.type === "arrivee") px += (c.raccordPx || 0);
     });
     const resteM = px / e + Math.max(0, horsM || 0);
-    // Temps : la distance plus le ralentissement des masses au sol restantes (courbé ×1,5, ramper ×3).
+    // Temps : la distance plus le ralentissement restant (masses au sol, eau, chatières : pathfinder.js >
+    // surcoutMasseTrajet).
     const tempsM = resteM + _surcoutApres(guide.ch, s) / e;
     const tempsMin = (typeof window.getItiTempsMinutes === "function")
       ? window.getItiTempsMinutes(tempsM, 2 + etapes) : tempsM / VITESSE_REPLI_M_MIN;
