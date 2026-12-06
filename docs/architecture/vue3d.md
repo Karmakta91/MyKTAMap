@@ -570,8 +570,10 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   galerie (2,5 m au plus pour les types intégrés) n'en est pas une, une paroi encore moins. Il s'arrête au bout de la
   pierre côté échelle : les deux ouvertures sont alignées. En galerie (puits contre la paroi), aucun garde-corps.
   **Place** : dans un tube, un puits à échelons relié (entre niveaux) se pose contre la paroi du côté du POI
-  (`_placeVolume`, `contre` = "puits", sur chacun de ses niveaux : le conduit reste d'aplomb ; POI sur l'axe à 1 cm
-  près : à gauche du sens du tracé) ; l'échelle tourne vers la galerie. Un puits de surface d'un seul niveau, sans
+  (`_placeVolume`, `contre` = "puits" : tangent à la paroi, à w − 0,8 m de l'axe même au-delà du POI, jamais enfoncé,
+  sur chacun de ses niveaux : le conduit reste d'aplomb ; POI sur l'axe à 1 cm près : à gauche du sens du tracé) ;
+  l'échelle tourne vers la galerie (en 2,5 m : 1,1 m libres devant elle). Galerie de 2 m ou moins : on ne tient plus
+  devant la bouche côté galerie, elle la barre — pierre le long des parois seulement (règle ci-dessus). Un puits de surface d'un seul niveau, sans
   margelle, garde la règle commune. Coût mesuré (checkup § 50 octies) : 30 triangles de pierre, environ 12 par
   barreau (794 triangles pour un puits en salle à trois garde-corps, 314 en galerie), dans les lots du volume (aucun
   maillage de plus) ; côtés calculés en ~1 ms par puits, mis en cache avec les données. Tracker, itinéraire 2D, 🪜,

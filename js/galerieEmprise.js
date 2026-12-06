@@ -1193,9 +1193,10 @@
   // w − demi de l'axe même au-delà du POI (margelle tangente à la paroi) ; galerie trop étroite pour laisser
   // ACCES_DIM.bassinLibre entre la margelle et la paroi d'en face : enfoncé dans SA paroi d'autant (centre à
   // bassinLibre + demi − w de l'axe), centre jamais de l'autre côté de l'axe, sans niche ; `contre` = "puits" (puits à
-  // échelons relié, jpe / peo entre niveaux : sa margelle, margellePuits, ne ferme jamais la galerie) : de même, POI
-  // sur l'axe (à 1 cm près) à gauche du sens du tracé, sur chacun de ses niveaux (le conduit reste d'aplomb ; un puits
-  // de surface d'un seul niveau n'a pas de margelle et garde la règle commune). Hors de l'emprise, la
+  // échelons relié, jpe / peo entre niveaux : sa margelle, margellePuits, laisse le passage) : tangent à la paroi du
+  // côté du POI (w − demi de l'axe, sur l'axe si le tube est plus étroit), jamais enfoncé ; POI sur l'axe (à 1 cm près)
+  // à gauche du sens du tracé ; sur chacun de ses niveaux (le conduit reste d'aplomb ; un puits de surface d'un seul
+  // niveau n'a pas de margelle et garde la règle commune). Hors de l'emprise, la
   // galerie est d'abord gagnée par le trajet de versGalerie (jamais à travers la roche vers une autre). 🩸 Sinon un POI dans la roche dessinait son puits
   // derrière la paroi, bouche hors du sol dessiné : invisible. 🩸 Près d'un carrefour, la galerie retenue est celle
   // dont l'emprise est la plus près du POI, pas forcément celle voulue : seul un raccord validé du niveau tranche.
@@ -1236,7 +1237,9 @@
       const q = C.plusProche(axe.x, axe.y, DIR_PASSAGE_M * sc), r = q ? C.aretes[q.arete] : null;
       if (r && r.l) { dx = (r.by - r.ay) / r.l * sc; dy = -(r.bx - r.ax) / r.l * sc; d = sc; }
     }
-    const off = contre ? Math.max(axe.w - demi * sc, (ACCES_DIM.bassinLibre + demi) * sc - axe.w) : axe.w - demi * sc;
+    // Puits : tangent à la paroi, jamais enfoncé (sa bouche et son cadre restent dans le tube).
+    const off = contre === "puits" ? Math.max(0, axe.w - demi * sc)
+      : contre ? Math.max(axe.w - demi * sc, (ACCES_DIM.bassinLibre + demi) * sc - axe.w) : axe.w - demi * sc;
     const k = d <= 1e-9 ? 0 : contre ? off / d : Math.min(d, Math.max(0, off)) / d;
     const nx = axe.x + dx * k, ny = axe.y + dy * k;
     const pl = Math.hypot(nx - x, ny - y) < 1e-6 ? brut : axeA(nx, ny, { x: nx, y: ny, ramene: true });

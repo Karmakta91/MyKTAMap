@@ -4286,7 +4286,8 @@ async function sectionCacheNiveaux(page) {
           level: n, tags: ["plaque"], updatedAt: 1000, x: P(x, z).x, y: P(x, z).y });
       }
     });
-    pts.push({ id: "pt_cn_puits", uid: "pt_cn_puits", nom: "Puits fictif", level: 0, tags: ["jpe"], updatedAt: 1000,
+    // Puits sans échelon : la marche part de sa bouche vers l'est (la margelle d'un puits à échelons l'arrêterait).
+    pts.push({ id: "pt_cn_puits", uid: "pt_cn_puits", nom: "Puits fictif", level: 0, tags: ["jps"], updatedAt: 1000,
       x: P(1, 1).x, y: P(1, 1).y, niveaux: [0, 1], accroches: [{ level: 1, x: P(1, 1).x, y: P(1, 1).y }] });
     window.setStructures(st);
     window.setRoads(roads);
