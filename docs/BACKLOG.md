@@ -34,6 +34,17 @@
 
 ## Maintenant
 
+- **Colimaçon : cage ronde, noyau qui dépasse au +1** — la vis est inscrite dans une cage carrée de 2 × 2 m (bien visible
+  en Galerie) et son noyau dépasse de 0,9 m au-dessus du palier du haut, au niveau d'arrivée. Cage ronde (niche, bouche, dalle
+  percée autour d'un rond) et noyau arrêté au palier. Demande KARMA 06/12/2026, prochain lot des passages.
+  `qui: Claude · action: QCM (niche, percement) puis lot · fini: cage ronde, rien ne dépasse au-dessus du sol du +1, checkups
+  colimacon, tranche-puits et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
+
+- **Puits à échelons : margelle et barreaux** — une margelle en pierre taillée dans la masse autour de la bouche (comme le
+  puits au sol / bassin) et des barreaux en métal quand la bouche s'ouvre sur du vide (salle, espace ouvert). Demande KARMA 06/12/2026.
+  `qui: Claude · action: QCM (hauteur de margelle, barreaux tout autour ou côtés ouverts, accès à l'échelle) puis lot
+  · fini: margelle et barreaux en 3D, marche à pied cohérente, checkups verts · depuis: 06/12/2026 · taille: S · id: puits-margelle`
+
 - **Escalier vers le jour : le pas s'arrête au plafond** — un eso / esf sans niveau lié au-dessus monte de la hauteur
   du niveau + 6 m et se gravit sans issue (lot escalier-colimacon). Arrêter le pas au plafond du niveau. Reco KARMA 06/12/2026.
   `qui: Claude · action: lot juste après le merge de la version en cours · fini: pas arrêté au plafond, checkup colimacon vert
@@ -116,11 +127,6 @@
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
 
 ## Plus tard
-
-- **Escalier : cage ronde** — la vis de 2 m est inscrite dans une cage carrée de 2 × 2 m (emprise, bouche et dalle
-  inchangées). Une cage ronde toucherait une dizaine de contrats de la 3D. Reco KARMA 06/12/2026 : plus tard, lot à part.
-  `qui: Claude · action: topo si KARMA le demande · fini: cage ronde, contrats de la dalle et du puits tenus · depuis: 06/12/2026
-  · taille: M · id: escalier-cage-ronde`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
