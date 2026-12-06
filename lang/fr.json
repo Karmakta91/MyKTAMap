@@ -4164,6 +4164,8 @@
   "poi.favRemovedToast": "☆ Retiré des favoris : {name}",
   "poi.goThere": "Calcule un itinéraire depuis ta position tracker vers ce point",
   "poi.gpsComputed": "Coordonnées GPS calculées via le calibrage du plan",
+  "poi.gpsComputedPrecis": "Coordonnées GPS du point précis (le vrai lieu, l’icône est décalée), calculées via le calibrage du plan",
+  "poi.gpsPrecis": "Point précis",
   "poi.iAmHere": "Recale ta position tracker sur ce point (équivalent du mode recalage)",
   "poi.readNote": "Lire la note à haute voix",
   "poi.stopReading": "Arrêter la lecture",

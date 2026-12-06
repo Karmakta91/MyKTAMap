@@ -746,6 +746,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-mur-dessous.js` | Un mur sous les piliers et fronts de son niveau (session × calque, mur en ligne × front, autre niveau) : ordre du canvas et pixel au croisement, sur la carte et dans les exports image |
 | `smoke/checkup-inaccessible-sous-structures.js` | Zones (inaccessible comprise) sous les structures sur le canvas commun après chargement, édition, ⏪ et filtre ; hachures en CanvasPattern ; fiche au clic |
 | `smoke/checkup-niveau-objet.js` | Changer le niveau d'un objet de session sur un plan multi-niveau |
+| `smoke/checkup-fiches-gps-precis.js` | Ligne GPS des fiches du plan, de la Vue OSM et de l'accueil : position du point précis, copie (Chromium et WebKit) |
 | `smoke/checkup-fiche-plein-ecran.js` | Fiches dans une fenêtre au téléphone, Chromium et WebKit : case de la Configuration (défaut selon l'appareil, choix gardé après rechargement), fiche longue d'un point ouverte au toucher dans une boîte centrée sur un voile flouté, qui défile dans la boîte, en-tête au nom du point, carte immobile, « Y aller », ✕, Échap, toucher le voile, fiches d'un tracé, d'une zone et d'une structure, « Convertir » par-dessus, « Repositionner » puis toucher la carte, intervention Secours en cours ; bulle habituelle au PC ; captures avec `FPE_SHOTS=<dossier>` |
 | `smoke/checkup-fond-osm.js` | Fond OSM sous le plan : bouton grisé sans géoréf, interrupteur, transparence de l'image du plan, calage au pixel au zoom max, plan orienté, extinction, hors ligne, OSM refusé et incognito sans requête, « Ma position » |
 | `smoke/checkup-fond-osm-dezoom.js` | Fond sous le plan au dézoom sur PC (1920 × 1080, réseau OSM simulé à délai variable) : aucune tuile cachée avec du contenu dessiné, contenu visible bien avant la plus lente, second dézoom repris du cache RAM (200 images sur PC, 48 au téléphone émulé), aucune lecture IndexedDB sans tuile enregistrée |
@@ -934,6 +935,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### Après la v2.37.0 — fiches : position GPS du point précis, ligne GPS dans la Vue OSM (branche `fiches-gps-point-precis`)
+
+- 🎯 **Fiches : la position GPS d'un point est celle de son point précis, et la fiche de la Vue OSM a sa ligne GPS** (`js/utils.js > ktaLigneGpsHtml`, `js/osmHomePreview.js`, `js/osmView.js > _renderPoi`, `css/style.css` `.kta-popup-gps-precis`, `lang/*.json` `poi.gpsPrecis`, `vue-osm.md`, `ui.md` § Point précis, `checkup-fiches-gps-precis.js`) : la fiche du plan et celle de la carte de l'accueil donnaient la position de l'icône, souvent décalée pour rester lisible, et la fiche d'un point de la fenêtre Vue OSM n'avait pas de ligne GPS. Les trois fiches partagent maintenant une seule ligne : position du point précis s'il existe (une chatière : le milieu de son tracé), mentionnée « Point précis » au-dessus des coordonnées, sinon celle de l'icône ; même bouton copier ; plan non géoréférencé : pas de ligne. La ligne du tag de la fiche Vue OSM perd son opacité (texte méta de la charte), comme celle de l'accueil.
 
 #### v2.37.0 (05/12/2026) — Recaler une partie du plan, Éditeur de données dans la barre, un seul bandeau de guidage (branche `Karma_dev`)
 
