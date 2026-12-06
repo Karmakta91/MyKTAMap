@@ -51,7 +51,7 @@
     if (typeof r.poi === "string" && r.poi && r.poi.length <= 80) o.poi = r.poi;
     if (Number.isInteger(r.level)) o.level = r.level;
     o.precision = (_fin(r.precision) && r.precision >= 0) ? r.precision : null;
-    o.date = (typeof r.date === "string" && !isNaN(Date.parse(r.date))) ? r.date : null;
+    o.date = (typeof r.date === "string" && !Number.isNaN(Date.parse(r.date))) ? r.date : null;
     o.source = r.source === "gps" ? "gps" : "saisie";
     return o;
   }

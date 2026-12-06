@@ -968,7 +968,7 @@
     _arreterSurvol("api");
     if (e.mode === "libre") {
       placerSurTracker();
-      const c = typeof window.getPlanRelHeading === "function" ? Number(window.getPlanRelHeading()) : NaN;
+      const c = typeof window.getPlanRelHeading === "function" ? Number(window.getPlanRelHeading()) : Number.NaN;
       if (e.vue !== "plongee" && Number.isFinite(c)) e.cap = (c % 360 + 360) % 360;
     }
     surPlace();
