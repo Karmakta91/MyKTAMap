@@ -380,15 +380,9 @@
   }
 
   // ── Fenêtre ──
-  function _panneauHtml() {
+  // Corps de la fenêtre ; le cadre (titre, croix, Échap) vient de ktaFenetre (ouvrir).
+  function _corpsHtml() {
     return `
-      <div class="kta-readme-modal-boite kta-recal-boite">
-        <div class="kta-readme-modal-header">
-          <span class="kta-readme-modal-titre">${_ico("move")} ${_esc(_t("recalsect.titre"))}</span>
-          <button class="kta-panneau-close" data-recsect="fermer"
-            aria-label="${_esc(_t("recalsect.fermer"))}">✕</button>
-        </div>
-        <div class="kta-readme-modal-corps kta-recal-corps">
           <p class="kta-recal-note">${_esc(_t("recalsect.intro"))}</p>
           <p class="kta-recal-warn kta-recsect-prerequis">${_ico("triangle-alert")}
             ${_esc(_t("recalsect.prerequis"))}</p>
@@ -415,9 +409,7 @@
               ${_esc(_t("recalsect.apercu"))}</button>
             <button class="kta-btn kta-btn-primary" data-recsect="appliquer" disabled>${_ico("check")}
               ${_esc(_t("recalsect.appliquer"))}</button>
-          </div>
-        </div>
-      </div>`;
+          </div>`;
   }
   function _zone(nom) { return _m.panneau.querySelector('[data-recsect-zone="' + nom + '"]'); }
 
@@ -707,22 +699,16 @@
   }
 
   // ── Ouverture / fermeture ──
+  // Échap des étapes où la fenêtre est cachée (lasso, aperçu) ; fenêtre affichée : celui de ktaFenetre la ferme.
   function _echap(e) {
     if (!_m || e.key !== "Escape" || e.repeat) return;
     if (_m.etape === "repere") return;   // le sélecteur de position gère son Échap
     if (racine.document.getElementById("kta-recsect-confirm")) return;   // la confirmation gère son Échap
     if (_m.etape === "lasso") { e.stopPropagation(); _finLasso(false); return; }
-    if (_m.etape === "apercu") { e.stopPropagation(); _revenir(); return; }
-    const fen = racine.document.querySelectorAll(".kta-readme-modal-overlay, .kta-modal-overlay, [aria-modal='true']");
-    for (let i = 0; i < fen.length; i++) {
-      if (fen[i] !== _m.panneau && fen[i].getClientRects().length > 0 && !_m.panneau.contains(fen[i])) return;
-    }
-    e.stopPropagation();
-    fermer();
+    if (_m.etape === "apercu") { e.stopPropagation(); _revenir(); }
   }
 
   function _surClicPanneau(ev) {
-    if (ev.target === _m.panneau) { fermer(); return; }
     const b = ev.target.closest &&
       ev.target.closest("[data-recsect], [data-recsect-repointer], [data-recsect-retirer]");
     if (!b) return;
@@ -756,11 +742,20 @@
     fermer();
     if (typeof racine._desactiverTousLesModes === "function") { try { racine._desactiverTousLesModes(); } catch (e) {} }
     try { racine.map.closePopup(); } catch (e) { /* aucune fiche */ }
-    const p = racine.document.createElement("div");
-    p.id = ID;
-    p.className = "kta-readme-modal-overlay";
-    p.innerHTML = _panneauHtml();
-    _m = { poly: null, choix: null, calques: null, reperes: [], panneau: p, etape: "panneau",
+    const fen = racine.ktaFenetre({
+      id: ID,
+      classeBoite: "kta-recal-boite",
+      classeCorps: "kta-recal-corps",
+      icone: "move",
+      titre: _t("recalsect.titre"),
+      labelCroix: _t("recalsect.fermer"),
+      fondFerme: true,
+      label: "RecalerSecteur",
+      onClose: function () { if (_m && _m.fen === fen) fermer(); },
+      corps: _corpsHtml()
+    });
+    const p = fen.el;
+    _m = { fen: fen, poly: null, choix: null, calques: null, reperes: [], panneau: p, etape: "panneau",
            groupe: racine.L.layerGroup().addTo(racine.map), apercu: null, floater: null, barre: null, minuterie: null };
     p.addEventListener("click", _surClicPanneau);
     p.addEventListener("input", function (ev) {
@@ -770,7 +765,6 @@
       _retirerApercu();
       _majCalcul();
     });
-    racine.document.documentElement.appendChild(p);
     racine.document.addEventListener("keydown", _echap, true);
     racine.addEventListener("mktm:plan-ferme", fermer);
     _majSecteur();
@@ -793,7 +787,8 @@
     racine.document.removeEventListener("keydown", _echap, true);
     racine.removeEventListener("mktm:plan-ferme", fermer);
     try { m.groupe.clearLayers(); racine.map.removeLayer(m.groupe); } catch (e) { /* carte détruite */ }
-    [m.floater, m.panneau].forEach(function (el) { if (el && el.parentNode) el.parentNode.removeChild(el); });
+    if (m.floater && m.floater.parentNode) m.floater.parentNode.removeChild(m.floater);
+    m.fen.close();
   }
 
   // Harnais : état lisible sans DOM.

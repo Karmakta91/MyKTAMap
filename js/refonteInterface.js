@@ -1593,34 +1593,18 @@
       html += '</div>';
     }
 
-    const overlay = document.createElement("div");
-    overlay.id = "kta-refonte-session-modal";
-    overlay.className = "kta-readme-modal-overlay";
-    overlay.style.display = "flex";
-    overlay.innerHTML =
-      '<div class="kta-readme-modal-boite kta-refonte-session-boite">' +
-        '<div class="kta-readme-modal-header">' +
-          '<span class="kta-readme-modal-titre">' + _ico("chart-column") + ' ' + window.I18n.t("ui.refonte.modal_session_titre") + '</span>' +
-          '<button class="kta-panneau-close" id="kta-refonte-session-close" aria-label="' + window.I18n.t("ui.refonte.btn_close_aria") + '">✕</button>' +
-        '</div>' +
-        '<div class="kta-readme-modal-corps kta-refonte-session-corps">' +
-          html +
-        '</div>' +
-      '</div>';
-    document.documentElement.appendChild(overlay);
-
-    function _close() {
-      try { overlay.remove(); } catch(e) {}
-      document.removeEventListener("keydown", _onKey);
-    }
-    function _onKey(e) {
-      if (e.key === "Escape") _close();
-    }
-    document.addEventListener("keydown", _onKey);
-    overlay.addEventListener("click", function(e) {
-      if (e.target === overlay) _close();
+    const _fen = window.ktaFenetre({
+      id: "kta-refonte-session-modal",
+      classeBoite: "kta-refonte-session-boite",
+      classeCorps: "kta-refonte-session-corps",
+      titreHtml: _ico("chart-column") + ' ' + window.I18n.t("ui.refonte.modal_session_titre"),
+      idCroix: "kta-refonte-session-close",
+      labelCroix: window.I18n.t("ui.refonte.btn_close_aria"),
+      fondFerme: true,
+      label: "DetailsSession",
+      corps: html
     });
-    document.getElementById("kta-refonte-session-close").addEventListener("click", _close);
+    function _close() { _fen.close(); }
 
     // La fenêtre reste ouverte pendant les confirmations (au-dessus d'elle) ; fermée une fois la session effacée,
     // ses chiffres seraient faux.
