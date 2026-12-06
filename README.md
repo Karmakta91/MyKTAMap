@@ -752,6 +752,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-fonds-carte.js` | Fonds de carte (OSM, IGN aérien, IGN plan ; tuiles fabriquées) de la Vue OSM, du widget de l'accueil et du briefing Secours : sélecteur, attribution, sauvegarde hors ligne grisée en IGN, repli OSM hors couverture, choix partagé, suivi en direct et retenu, capture du briefing lisible avec les tuiles IGN, aucune requête IGN sans la case Vue OSM ni en incognito, sélecteurs à 390 px |
 | `smoke/checkup-osm-empilement.js` | Vue OSM : les POI restent au-dessus des tuiles du plan |
 | `smoke/checkup-osm-legende.js` | Légende du plan en lecture seule depuis les deux cartes OSM |
+| `smoke/checkup-home-outils-fermes.js` | Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) fermés à l'ouverture d'un plan |
 | `smoke/checkup-osm-rotation.js` | Rotation manuelle des cartes OSM (widget de l'accueil en contexte téléphone, Vue OSM) : vrai geste CDP, page ni défilée ni zoomée, coins couverts à 45° (tuiles OSM et du plan), toucher et mesure sous rotation, Maj + molette, bouton nord, nord en haut à la recréation, autres cartes droites |
 | `smoke/checkup-osm-taille-icones.js` | « Adapter la taille des icônes au zoom » sur les deux cartes OSM, coût du zoom |
 | `smoke/checkup-ouvertures-enchainees.js` | Ouvertures de plan enchaînées sans erreur de page |
@@ -933,6 +934,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### Après la v2.37.0 — outils de la carte de l'accueil (branche `home-outils-fermes`)
+
+- 🗺️ **Accueil : Mesurer, Coordonnées et « 📍 Moi » se ferment quand un plan s'ouvre** (`js/osmHomePreview.js > fermerOutils`, `_fermerOutilsCarte`, `_showMyGpsPositionHome`, `js/main.js > _libererRessourcesPlanPrecedent`, `js/osmMesure.js` / `js/osmCoords.js > desactiver(carte)`, `js/osmView.js > close`, `vue-osm.md` § 9, `check-osm-outils.js` § 8, `checkup-home-outils-fermes.js`) : leur bandeau, posé sur la page, restait par-dessus le plan ouvert. Un seul démontage, appelé par toutes les ouvertures de plan et au retour à l'accueil : outils fermés, marqueur « Moi » retiré, réponse de position tardive ignorée (ni marqueur ni recadrage), modale « Plans & filtres », liste de recherche et plein écran du widget fermés. Au retour, tout est éteint et se rallume par son bouton. Même défaut corrigé en fermant la fenêtre Vue OSM avec Mesurer ouvert.
 
 #### un seul interrupteur de guidage (branche `Karma_dev`)
 

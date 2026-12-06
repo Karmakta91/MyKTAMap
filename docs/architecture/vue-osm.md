@@ -621,7 +621,7 @@ Cache cleared au unload page (RAM-only, pas de LS). Re-sélection plan déjà vu
 | Tiles OSM | Uniquement `tile.openstreetmap.org/{z}/{x}/{y}.png` (attribution OSM) |
 | Aucun cookie ou tracking | `crossOrigin: true` mais pas de credentials |
 | `kta:osmOptInChange` event | Listener dans osmHomePreview pour refresh widget si toggle change pendant la session |
-| **Bouton « 📍 Moi » (v1.40.18)** | `navigator.geolocation.getCurrentPosition` — 1 fix ponctuel à la demande user, JAMAIS `watchPosition`. Permission OS demandée à la demande (pas au boot). Marker + cercle accuracy en RAM only — JAMAIS persistés en LS/IDB/cookie, JAMAIS envoyés réseau. Reset au close modale + au refresh widget. Présent dans osmView (`_showMyGpsPositionOsm` + state `_myGpsMarker` / `_myGpsAccuracyCircle`) et dans osmHomePreview (`_showMyGpsPositionHome` + state `_myGpsMarkerHome` / `_myGpsAccuracyCircleHome`). |
+| **Bouton « 📍 Moi » (v1.40.18)** | `navigator.geolocation.getCurrentPosition` — 1 fix ponctuel à la demande user, JAMAIS `watchPosition`. Permission OS demandée à la demande (pas au boot). Marker + cercle accuracy en RAM only — JAMAIS persistés en LS/IDB/cookie, JAMAIS envoyés réseau. Reset au close modale, au refresh widget et à l'ouverture d'un plan (réponse tardive ignorée, cf §9 Fermeture des outils). Présent dans osmView (`_showMyGpsPositionOsm` + state `_myGpsMarker` / `_myGpsAccuracyCircle`) et dans osmHomePreview (`_showMyGpsPositionHome` + state `_myGpsMarkerHome` / `_myGpsAccuracyCircleHome`). |
 | **Gating incognito** | Widget HOME : helper `_isIncognitoOn` (parité modale) + renderer `_renderIncognito` appelé AVANT `_renderOffline` au `mount()`. Bouton GPS : désactivé visuellement (`disabled` attribute) au build modale si incognito au moment du `open()` + early return runtime dans `_showMyGpsPositionOsm` / `_showMyGpsPositionHome` (toast warn) pour le cas où l'user passe en incognito PENDANT que la modale est ouverte. `check-osm-defaut.js` §5 bis **exécute** la garde avec le vrai module incognito. `navigator.onLine === false` ne bloque PAS le GPS (le GPS device marche sans Internet). |
 | **Header Permissions-Policy requis (v1.40.20)** | ⚠️ Pour que `navigator.geolocation.getCurrentPosition` fonctionne, le header serveur DOIT autoriser `geolocation=(self)`. Le default Nginx restrictif `geolocation=()` (en place v1.0 → v1.40.19) rejette l'API AVANT le prompt OS avec `crbug.com/414348233`. Configs mises à jour : `docs/nginx-csp-config.conf` (prod, ligne 141) + `docker/nginx-docker.conf` (self-host Docker, ligne 116). Cohérent avec `microphone=(self)` qui existait déjà pour la commande vocale E1. Déploiement prod = manuel par KARMA (FTP / redémarrage Nginx). |
 | **Garde-fou GPS hors champ plan (v1.40.21)** | Helpers `_getPlanGpsBbox()` (modale) / `_getPlanGpsBboxHome()` (widget) : projettent les 4 coins du plan via `_proj` + dims `imageWidth/Height` → `L.latLngBounds`. Au moment du fix GPS reçu, on étend la bbox via `bounds.pad(0.5)` (+50% chaque côté, marge généreuse) puis check `padded.contains([lat, lng])`. Si hors → toast warn avec distance Haversine au centre + console log + **pas de marker affiché** (privacy : aucune trace visuelle si user à des km du plan supposé). Si bbox impossible à calculer (dims manquantes, georef absente) → fallback safe : on autorise (= comportement v1.40.18-20 préservé). Marge `0.5` choisie pour être permissive : un fix à la frontière du plan reste accepté, seul un vrai "ailleurs" (autre ville, autre pays) déclenche le refus. |
@@ -1230,6 +1230,27 @@ tomber la surface, retirer la valeur absolue fait tomber le sens de parcours.
 
 *C'est la leçon de l'import SIG — 34 tests verts qui ne prouvaient que la
 cohérence du code avec ses propres suppositions.*
+
+### Fermeture des outils quand leur carte s'en va
+
+🩸 Les bandeaux de Mesurer et de Coordonnées sont posés sur le `<body>`, pas dans la carte : masquer l'accueil
+(ouverture d'un plan) ou détruire la carte ne les retire pas, ils restaient par-dessus le plan ouvert.
+
+- **Un seul point de démontage pour l'accueil** : `osmHomePreview.js > fermerOutils`, appelé par
+  `main.js > _libererRessourcesPlanPrecedent`, par où passent toutes les ouvertures de plan (`chargerPlanServeur`,
+  `startImportedPlan` : liste, recherche, carte, liaison, URL) et le retour à l'accueil. Il ferme Mesurer et
+  Coordonnées, retire le marqueur « 📍 Moi » et son cercle, le repère de recherche, la liste de résultats, la modale
+  « Plans & filtres » et sort du plein écran (sinon son verrou de défilement du `<body>` et son Échap restent en
+  mode plan). La partie carte (`_fermerOutilsCarte`) tourne aussi avant chaque `_mapInstance.remove()`.
+- **« 📍 Moi »** fait une seule demande (`getCurrentPosition`), qu'on ne peut pas annuler : un jeton
+  (`_gpsJeton`) avancé à chaque démontage fait ignorer une réponse arrivée après (ni marqueur, ni recadrage, ni
+  alerte « hors du plan » par-dessus le plan) ; seul le bouton est rendu. Aucune minuterie, aucun suivi.
+- **Vue OSM** (`osmView.js > close`) : ferme de même Mesurer et Coordonnées avant de détruire sa carte.
+- ⚠️ `OsmMesure.desactiver(carte)` / `OsmCoords.desactiver(carte)` : la carte facultative restreint la
+  fermeture à l'outil armé sur CETTE carte (accueil et Vue OSM partagent les deux modules). La croix des
+  bandeaux appelle `desactiver()` sans argument : branchée en direct, elle passerait l'événement pour la carte.
+- Au retour à l'accueil les outils sont éteints et se rallument par leur bouton.
+- Preuves : `scripts/check-osm-outils.js` (§ 8), `scripts/smoke/checkup-home-outils-fermes.js`.
 
 ---
 

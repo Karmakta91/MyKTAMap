@@ -888,6 +888,11 @@ window._etendreAvailableLevelsSiBesoin = function() {
 // abandonnées, extension prévenue avec "accueil").
 function _libererRessourcesPlanPrecedent(vers) {
   const versAccueil = vers === "accueil";
+  // Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) : leurs bandeaux restent sur
+  // le <body> quand l'accueil se masque ; fermés ici pour tous les chemins d'ouverture (js/osmHomePreview.js).
+  if (window.OsmHomePreview && typeof window.OsmHomePreview.fermerOutils === "function") {
+    try { window.OsmHomePreview.fermerOutils(); } catch(e) {}
+  }
   // Détection en cours (aperçu, calcul) : fermée avec le plan, rien n'est écrit (js/detectionStructures.js).
   if (window.KtaDetectionUI) {
     try { window.KtaDetectionUI.fermer(); } catch(e) {}
