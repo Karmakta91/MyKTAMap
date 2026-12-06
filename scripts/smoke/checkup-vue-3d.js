@@ -15787,6 +15787,7 @@ async function sectionTranchePuits(nav) {
 // - scène du 0, au fond du trou : un plafond, une paroi ou une marche au-dessus de l'escalier, la face du dessous de
 //   la dalle du +1 autour du trou ;
 // - structures : la vis gravie à pied du fond du trou jusqu'à la scène du +1.
+// L'escalier y est à ciel ouvert, poussé contre un bord du trou (§ 50 octies).
 async function sectionColimaconPlancher(nav) {
   const nom = "§ 50 septies ";
   console.log("§ 50 septies — plancher du +1 autour d'un colimaçon posé dans un sol abaissé qui débouche");
@@ -15900,49 +15901,22 @@ async function sectionColimaconPlancher(nav) {
           }
         }
       }
-      // À pied, en structures : du fond du trou (scène du 0) par les marches jusqu'à la scène du +1.
+      // À pied, en structures : du fond du trou (scène du 0) par les marches jusqu'à la scène du +1 (la cage, à
+      // ciel ouvert, est poussée au bord du trou : on la contourne jusqu'à son palier, outilsColimacon).
+      await page.evaluate(outilsColimacon);
       const w = await page.evaluate(async function () {
-        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+        const K = window.KtaVue3D;
         await window.__fxOuvrir(8.5, 1.6, 90, 0, "structures");
         K.reglerNiveauxVus("voisins");
         await window.__fxImages(30);
-        const cage = function () {
-          const v = K.etat().volumes.filter(function (o) { return o.tag === "jes"; })[0], b = v.bouche;
-          const c = [(b[0][0] + b[2][0]) / 2, (b[0][1] + b[2][1]) / 2];
-          const s = [(b[1][0] - b[0][0]) / 2, (b[1][1] - b[0][1]) / 2], t = [(b[3][0] - b[0][0]) / 2, (b[3][1] - b[0][1]) / 2];
-          return { c: c, s: s, t: t };
-        };
-        const vers = function (but) {
-          const e = K.etat(), x = e.pos.x / sc, z = e.pos.y / sc;
-          K.tourner((Math.atan2(but[0] - x, -(but[1] - z)) * 180 / Math.PI + 360) % 360 - e.cap);
-          K.avancer(0.06);
-        };
-        const rel = { niveaux: [0], ks: [] };
-        let G = cage();
-        // Devant le palier (côté −s), puis sur le palier.
-        const devant = [G.c[0] - G.s[0] * 1.7, G.c[1] - G.s[1] * 1.7], palier = [G.c[0] - G.s[0] * 0.6, G.c[1] - G.s[1] * 0.6];
-        for (let i = 0; i < 200; i++) {
-          const e = K.etat();
-          if (Math.hypot(e.pos.x / sc - devant[0], e.pos.y / sc - devant[1]) < 0.12) break;
-          vers(devant);
-        }
-        for (let i = 0; i < 60 && !K.etat().colimacon.sur; i++) vers(palier);
-        rel.palier = K.etat().colimacon;
-        for (let i = 0; i < 700; i++) {
-          G = cage();
-          const e = K.etat(), dx = e.pos.x / sc - G.c[0], dz = e.pos.y / sc - G.c[1];
-          const ps = dx * G.s[0] + dz * G.s[1], pt = dx * G.t[0] + dz * G.t[1], r = Math.max(Math.hypot(ps, pt), 0.05);
-          const k = (0.6 - r) / r * 1.5, fs = -pt / r + ps * k, ft = ps / r + pt * k;
-          vers([e.pos.x / sc + G.s[0] * fs + G.t[0] * ft, e.pos.y / sc + G.s[1] * fs + G.t[1] * ft]);
-          await window.__fxImages(1);
-          const a = K.etat();
-          rel.ks.push(a.colimacon.k);
-          if (rel.niveaux[rel.niveaux.length - 1] !== a.niveau) rel.niveaux.push(a.niveau);
-          if (a.niveau === 1 && a.colimacon.sur && a.colimacon.k === 0) break;
-        }
+        let palier = null;
+        const m = await window.__coMarcher("jes", 1, 900, function (a) {
+          if (!palier && a.colimacon.sur) palier = a.colimacon;
+          return a.niveau === 1 && a.colimacon.sur && a.colimacon.k === 0;
+        });
         const a = K.etat();
-        rel.fin = { niveau: a.niveau, colimacon: a.colimacon, pos: window.__fxRel(a.pos), cameraY: a.cameraY };
-        return rel;
+        return { palier: palier || { sur: false }, niveaux: m.niveaux,
+          fin: { niveau: a.niveau, colimacon: a.colimacon, pos: window.__fxRel(a.pos), cameraY: a.cameraY } };
       });
       verifier(w.palier.sur && w.fin.niveau === 1 && w.niveaux.join() === "0,1" && w.fin.colimacon.sur &&
         w.fin.colimacon.k === 0 && Math.abs(w.fin.colimacon.y) < 1e-6,
@@ -15967,6 +15941,172 @@ async function sectionColimaconPlancher(nav) {
               await page.evaluate(function () { return window.__fxImages(30); });
             }
             await capture(page, "colimacon-plancher-h" + cas.h0 + "-" + rendu + "-" + v[0]);
+          }
+        }
+      }
+      verifier(t.erreurs.length === 0, nom + cas.nomCas + " : aucune erreur de page", t.erreurs.slice(0, 3));
+    } catch (err) {
+      pb(nom + "exception du harnais : " + (err && err.message));
+    } finally {
+      await t.ctx.close();
+    }
+  }
+}
+
+// ── 50 octies. Escalier à ciel ouvert dans un sol abaissé qui débouche (galerieEmprise.js > _placeCielOuvert ;
+// vue3dNiveaux.js > _calculerVolumesDuNiveau ; vue3dObjets.js > _puits, _colimacon ; KTA_V3D_SEUL=colimacon ou
+// ciel-ouvert) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1, sol du +1 à 5 m au-dessus du nôtre, plancher du +1 réglé à 1 m ; séparés
+// (0 : 2,5 m de haut) et +1 contenu dans le 0 (0 : 10 m). Galerie est-ouest aux deux niveaux, sol abaissé « Jusqu'en
+// bas » au +1 dans la galerie (x ∈ [8, 12], z ∈ [−1,2 ; 1,2]), escalier jes (0 ↔ +1) posé dedans en (11,3 ; 0) : bord
+// le plus proche à l'est. Trois rendus :
+// - aux deux niveaux, la même cage poussée au bord est (centre en (11 ; 0)), palier du +1 et palier d'arrivée vus du
+//   0 au même endroit, côté du bord ; ni bouche, ni cadre, ni paroi de cage ;
+// - scène du +1, depuis le bord, et scène du 0, depuis le fond : aucune visée vers la vis ne rencontre une paroi de
+//   cage ou un cadre ;
+// - mixte et structures, à pied : du sol du +1 sur le palier, la vis descendue jusqu'au 0, puis remontée et quittée
+//   par le palier sur le sol du +1, hors du trou.
+async function sectionColimaconCielOuvert(nav) {
+  const nom = "§ 50 octies ";
+  console.log("§ 50 octies — escalier à ciel ouvert dans un sol abaissé qui débouche");
+  const pr = function (a, b, tol) { return Math.abs(a - b) <= (tol === undefined ? 0.02 : tol); };
+  for (const cas of [{ nomCas: "niveaux séparés", h0: 2.5 }, { nomCas: "+1 contenu dans le 0", h0: 10 }]) {
+    const t = await pageNiveauxFictifs(nav, "v3d-checkup-colimacon-ciel", [0, 1], { "0": -10, "1": -5 },
+      { "0": cas.h0, "1": 2.5 }, function () {
+        const P = window.__fxP;
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        window.ktaNiveauxOccupes = function () { return [0, 1]; };
+        window.setPlanPlanchersNiveaux(window._currentLoadedPlanId, { "1": 1 });
+        window.setRoads([
+          { uid: "rd_cc_0", type: "principal", level: 0, points: [P(-20, 0), P(30, 0)] },
+          { uid: "rd_cc_1", type: "principal", level: 1, points: [P(-20, 0), P(30, 0)] }
+        ]);
+        window.setZones([{ uid: "zn_cc_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true,
+          points: rect(8, -1.2, 12, 1.2) }]);
+        window.setEditorPoints([
+          Object.assign({ id: "Escalier", uid: "pt_cc_jes", level: 1, tags: ["jes"] }, P(11.3, 0))
+        ]);
+      });
+    const page = t.page;
+    try {
+      await page.evaluate(outilsColimacon);
+      for (const rendu of ["mixte", "galerie", "structures"]) {
+        const libelle = nom + cas.nomCas + ", " + rendu;
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, P = window.__fxP, out = {};
+          const viser = function (o, c) {
+            const d = [c[0] - o[0], c[2] - o[2], c[1] - o[1]], p = P(o[0], o[1]);
+            return K.rayon(p.x, p.y, o[2], d).faces.filter(function (g) {
+              return g.dist > 0.005 && g.famille !== "rubans";
+            })[0] || null;
+          };
+          // Cibles dans la cage (x ∈ [10, 12], z ∈ [−1, 1]) : grille de 0,5 m, à plusieurs hauteurs.
+          const cibles = function (ys) {
+            const l = [];
+            for (let x = 10.25; x <= 11.76; x += 0.5) {
+              for (let z = -0.75; z <= 0.76; z += 0.5) ys.forEach(function (y) { l.push([x, z, y]); });
+            }
+            return l;
+          };
+          for (const niv of [1, 0]) {
+            await window.__fxOuvrir(niv ? 14 : 9, 0, niv ? 270 : 90, niv, q.rendu);
+            K.reglerNiveauxVus("voisins");
+            await window.__fxImages(40);
+            const v = window.__coVol("jes");
+            if (!v) { out[niv] = null; continue; }
+            const G = window.__coCage(v), rel = window.__fxRel({ x: G.c[0] * window.APP_CONFIG.scale,
+              y: G.c[1] * window.APP_CONFIG.scale });
+            const m = v.marches || {}, sc = window.APP_CONFIG.scale;
+            const relM = function (c) { return c ? window.__fxRel({ x: c[0] * sc, y: c[1] * sc }) : null; };
+            const yeux = niv ? [[13.5, 0, 1.7], [12.8, 0.9, 1.7], [12.8, -0.9, 1.7]]
+              : [[8.6, 0, 1.7], [13.6, 0.4, 1.7], [9.5, -0.9, 1.7]];
+            const ys = niv ? [-4.5, -3, -1.5, -0.3] : [0.5, 2, 3.5, 4.8];
+            const vues = { n: 0, passage: 0, interdits: [], familles: {} };
+            yeux.forEach(function (o) {
+              cibles(ys).forEach(function (c) {
+                const f = viser(o, c), fam = f ? f.famille : "rien";
+                vues.familles[fam] = (vues.familles[fam] || 0) + 1;
+                vues.n++;
+                if (f && f.famille === "passage") vues.passage++;
+                if (f && (f.famille === "paroiPassage" || f.famille === "cadre")) {
+                  vues.interdits.push({ oeil: o, cible: c, f: [+f.dist.toFixed(2), +f.y.toFixed(2), f.famille] });
+                }
+              });
+            });
+            out[niv] = { niveau: K.etat().niveau, aCiel: v.aCiel, solLocal: v.solLocal, centre: rel,
+              palier: relM(m.palier),
+              sommet: relM(m.sommet), haut: !!m.haut, bas: !!m.bas, bS: v.bouchesSol, bP: v.bouchesPlafond,
+              parois: v.paroisPassage, cadre: v.cadre, noyauHaut: m.noyauHaut, vues: { n: vues.n, passage: vues.passage,
+                interdits: vues.interdits.length, exemples: vues.interdits.slice(0, 3), familles: vues.familles } };
+          }
+          return out;
+        }, { rendu: rendu });
+        const h = r[1], b = r[0];
+        verifier(!!h && !!b && h.niveau === 1 && b.niveau === 0 && h.aCiel === "zone" && b.aCiel === "fond" &&
+          pr(h.centre[0], 11) && pr(h.centre[1], 0) && pr(b.centre[0], 11) && pr(b.centre[1], 0) &&
+          h.bas && b.haut && !!h.palier && !!b.sommet && pr(h.palier[0], 11.6) && pr(h.palier[1], 0) &&
+          pr(b.sommet[0], 11.6) && pr(b.sommet[1], 0),
+          libelle + " : la même cage aux deux niveaux, poussée au bord est du trou (centre en 11 ; 0), palier du +1 " +
+          "et palier d'arrivée vu du 0 au même endroit, côté du bord", { h: h, b: b });
+        verifier(!!h && !!b && h.bS === 0 && h.bP === 0 && b.bS === 0 && b.bP === 0 && h.parois === 0 &&
+          b.parois === 0 && !h.cadre && !b.cadre && h.noyauHaut <= 0 && pr(h.solLocal, 0, 1e-3),
+          libelle + " : à ciel ouvert — ni bouche, ni cadre doré, ni paroi de cage, aux deux niveaux ; vis posée " +
+          "au sol " +
+          "du +1 (pas au fond du trou), rien au-dessus de lui", { h: h, b: b });
+        verifier(!!h && !!b && h.vues.interdits === 0 && b.vues.interdits === 0 && h.vues.passage > 10 &&
+          b.vues.passage > 10,
+          libelle + " : depuis le bord (scène du +1, " + (h && h.vues.n) + " visées) et depuis le fond (scène du 0, " +
+          (b && b.vues.n) + " visées), on voit la vis, jamais une paroi de cage ni un cadre en l'air",
+          { haut: h && h.vues, bas: b && b.vues });
+      }
+      // À pied : du sol du +1 sur le palier, jusqu'au 0 ; puis retour au +1, sorti par le palier hors du trou.
+      for (const rendu of ["mixte", "structures"]) {
+        const w = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+          await window.__fxOuvrir(14, 0, 270, 1, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(30);
+          const sorti = function (a, niv) {
+            const v = window.__coVol("jes"), G = v && window.__coCage(v);
+            return a.niveau === niv && !a.colimacon.sur && !!G &&
+              Math.hypot(a.pos.x / sc - G.c[0], a.pos.y / sc - G.c[1]) > 1.7;
+          };
+          const out = {};
+          out.descend = await window.__coMarcher("jes", -1, 900, function (a) { return sorti(a, 0); });
+          await window.__fxImages(10);
+          out.monte = await window.__coMarcher("jes", 1, 900, function (a) { return sorti(a, 1); });
+          out.haut = { niveau: K.etat().niveau, sol: K.etat().masses.sol, pos: window.__fxRel(K.etat().pos) };
+          return out;
+        }, { rendu: rendu });
+        const D = w.descend, M = w.monte;
+        verifier(D.niveaux.join() === "1,0" && D.fin.niveau === 0 && !D.fin.colimacon.sur && D.pas < 900 &&
+          Math.min.apply(null, D.ks) <= -8,
+          nom + cas.nomCas + ", " + rendu + " : du sol du +1, entré sur le palier au bord du trou, la vis descendue " +
+          "jusqu'au 0 (" + D.pas + " foulées)", { fin: D.fin, niveaux: D.niveaux });
+        verifier(M.niveaux.join() === "0,1" && M.fin.niveau === 1 && !M.fin.colimacon.sur && M.pas < 900 &&
+          pr(w.haut.sol, 0) && w.haut.pos[0] > 12.2,
+          nom + cas.nomCas + ", " + rendu + " : remonté au +1 et sorti par le palier sur le sol du +1, hors du trou (" +
+          M.pas + " foulées)", { fin: M.fin, niveaux: M.niveaux, haut: w.haut });
+      }
+      if (CAPTURES) {
+        for (const rendu of ["mixte", "structures"]) {
+          for (const v of [["au1", 1, 14.5, 1, 260, 220], ["au1-loin", 1, 17, 0.6, 270, 120],
+            ["au0", 0, 8, 0.6, 90, -260], ["au0-loin", 0, 6, 0, 90, -120]]) {
+            await page.evaluate(async function (q) {
+              await window.__fxOuvrir(q.x, q.z, q.cap, q.niv, q.rendu);
+              window.KtaVue3D.reglerNiveauxVus("voisins");
+              await window.__fxImages(60);
+            }, { x: v[2], z: v[3], cap: v[4], niv: v[1], rendu: rendu });
+            const cv = await page.$("#kta-vue3d canvas");
+            const bb = cv ? await cv.boundingBox() : null;
+            if (bb) {
+              await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+              await page.mouse.down();
+              await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + v[5], { steps: 6 });
+              await page.mouse.up();
+              await page.evaluate(function () { return window.__fxImages(30); });
+            }
+            await capture(page, "colimacon-ciel-h" + cas.h0 + "-" + rendu + "-" + v[0]);
           }
         }
       }
@@ -21795,7 +21935,7 @@ async function sectionCapture(nav) {
       SEUL === "solfiltre" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "zonejonction" ||
-      SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" ||
+      SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
       SEUL === "puits-dessus" ||
       SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
@@ -28359,6 +28499,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-plancher") await sectionColimaconPlancher(nav);
+    if (!SEUL || SEUL === "colimacon" || SEUL === "ciel-ouvert") await sectionColimaconCielOuvert(nav);
     // KTA_V3D_SEUL=colimacon : les deux sections rejouées sous WebKit (la suite complète les joue sous Chromium seul).
     if (SEUL === "colimacon") {
       const wk = await lancerNavigateur.lancerMoteur("webkit");
@@ -28370,7 +28511,9 @@ async function sectionCapture(nav) {
           await c.addInitScript(brancherReleve);
           return c;
         };
-        try { await sectionColimacon(wk); await sectionColimaconPlancher(wk); } finally { await wk.close(); }
+        try {
+          await sectionColimacon(wk); await sectionColimaconPlancher(wk); await sectionColimaconCielOuvert(wk);
+        } finally { await wk.close(); }
       } else console.log("  ℹ️ WebKit absent : sections du colimaçon jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "zonejonction") await sectionZoneJonction(nav);

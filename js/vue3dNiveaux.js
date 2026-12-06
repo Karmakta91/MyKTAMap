@@ -16,7 +16,7 @@
   const { BLANC, DIM_ACCES, EPURE, Lot, MASSE, MASSE_SOL_SOMBRE, PLAQUE, POI_GALERIE, PORTAIL, RAFALE, RAILS,
     RAYON_CORPS, SOL, TUILE, VOLUME, _anneau, _carre, _cercle, _collecter, _construireTuile, _construireVolume,
     _contreParoi, _dansDebouche, _dansRing, _dessus, _dimAcces, _empreinteDonnees, _epaisseurLigne, _estLigne,
-    _estMur, _filtrer, _hdActif, _horsDebouchesActifs, _indexer, _joindreChatiere, _libererTuile, _metres,
+    _estMur, _filtrer, _hdActif, _heliceDe, _horsDebouchesActifs, _indexer, _joindreChatiere, _libererTuile, _metres,
     _monteIci, _origineMotif, _paroiPente, _paroiY, _pavesLigne, _pentesDuNiveau, _pointsDuNiveau, _pointsMontres,
     _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
     _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
@@ -2347,6 +2347,14 @@
       // Escalier : repère retourné quand l'entrée (KtaGalerie, _entree) est du côté +ang, le palier étant du côté −a ;
       // en niche, ang est la normale vers le fond et l'entrée −1 (palier contre la paroi).
       v.dir = pl.ang + (v.forme === "escalier" && pl.entree === 1 ? Math.PI : 0);
+      // Escalier à ciel ouvert (galerieEmprise.js > _placeCielOuvert) : `ang` oriente le palier du niveau du trou ;
+      // au niveau du dessous, la vis est tournée de −quarts de tour pour que son palier d'arrivée soit celui-là (la
+      // même vis aux deux niveaux : vue3d.js > _suivreColimacon reporte la place sans saut).
+      v.aCiel = v.forme === "escalier" && pl.aCiel ? pl.aCiel : null;
+      if (v.aCiel === "fond") {
+        const f = _heliceDe(v).haut;
+        if (f) v.dir -= f.quarts * Math.PI / 2;
+      }
       v.cx = pl.x / e.sc; v.cz = pl.y / e.sc;
       v.r = Math.hypot(v.a, v.b) + VOLUME.marge + VOLUME.cadre;
       // Volume ailleurs que le point (recalé, raccord validé) : son panneau le suit (_placePanneau).
