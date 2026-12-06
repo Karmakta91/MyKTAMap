@@ -8946,6 +8946,8 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   transition: color 0.15s;
 }
 .kta-toast-close:hover { color: var(--kta-texte); }
+/* Bouton d'un toast (oomGuard.js > opts.action) : touchable malgré la pile qui laisse passer les touchers. */
+.kta-toast-action { pointer-events: auto; flex-shrink: 0; align-self: center; }
 html.kta-theme-light .kta-toast { box-shadow: 0 4px 16px var(--kta-light-shadow); }
 @keyframes kta-toast-in {
   from { opacity: 0; transform: translateY(-10px); }
