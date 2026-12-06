@@ -338,5 +338,64 @@ const SRC_CRD = fs.readFileSync("js/osmCoords.js", "utf8");
   });
 }
 
+// ───────── 8. 🩸 outils fermés quand leur carte s'en va (ouverture d'un plan, carte recréée) ─────────
+// Le bandeau vit sur le <body> : masquer l'accueil ne le retire pas, il restait par-dessus le plan ouvert.
+{
+  const { ctx, map, ecoutes } = contexte();
+  vm.runInContext(SRC_MES, ctx, { filename: "osmMesure.js" });
+  vm.runInContext(SRC_CRD, ctx, { filename: "osmCoords.js" });
+  const autre = { off() {}, removeLayer() {}, getContainer: () => ({ style: {} }) };
+  ctx.OsmMesure.activer(map);
+  ctx.OsmMesure.desactiver(autre);
+  t("desactiver(autre carte) : la mesure armée ailleurs reste armée", ctx.OsmMesure.estActif() === true);
+  ctx.OsmMesure.desactiver(map);
+  t("desactiver(sa carte) : la mesure se ferme, listener retiré",
+    ctx.OsmMesure.estActif() === false && (ecoutes.click || []).length === 0);
+  ctx.OsmCoords.activer(map);
+  ctx.OsmCoords.desactiver(autre);
+  t("desactiver(autre carte) : les coordonnées armées ailleurs restent armées", ctx.OsmCoords.estActif() === true);
+  ctx.OsmCoords.desactiver(map);
+  t("desactiver(sa carte) : les coordonnées se ferment", ctx.OsmCoords.estActif() === false);
+
+  const corpsDe = function (src, debut) {
+    const i = src.indexOf(debut);
+    const j = i >= 0 ? src.indexOf("\n  }", i) : -1;
+    return i >= 0 && j > i ? src.slice(i, j) : "";
+  };
+  const HOME = fs.readFileSync("js/osmHomePreview.js", "utf8").replace(/\r\n/g, "\n");
+  const MAIN = fs.readFileSync("js/main.js", "utf8").replace(/\r\n/g, "\n");
+  const VIEW = fs.readFileSync("js/osmView.js", "utf8").replace(/\r\n/g, "\n");
+  // 🩸 La croix du bandeau passe un événement : `addEventListener("click", desactiver)` le prendrait pour la carte.
+  t("croix des bandeaux : desactiver appelé sans argument",
+    !/addEventListener\("click", desactiver\)/.test(SRC_MES) && !/addEventListener\("click", desactiver\)/.test(SRC_CRD));
+  const fermer = corpsDe(HOME, "function _fermerOutilsCarte()");
+  t("accueil : _fermerOutilsCarte ferme Mesurer et Coordonnées SUR la mini-carte",
+    /OsmMesure\.desactiver\(_mapInstance\)/.test(fermer) && /OsmCoords\.desactiver\(_mapInstance\)/.test(fermer));
+  t("accueil : _fermerOutilsCarte périme la demande de position et retire le marqueur",
+    /_gpsJeton\+\+/.test(fermer) && /_myGpsMarkerHome/.test(fermer) && /_myGpsAccuracyCircleHome/.test(fermer));
+  const init = corpsDe(HOME, "function _initMiniMap(");
+  t("accueil : carte recréée → outils fermés AVANT _mapInstance.remove()",
+    init.indexOf("_fermerOutilsCarte()") >= 0 && init.indexOf("_fermerOutilsCarte()") < init.indexOf("_mapInstance.remove()"));
+  const gps = HOME.slice(HOME.indexOf("function _showMyGpsPositionHome()"), HOME.indexOf("function _collectNiveaux("));
+  t("accueil : les deux réponses de la demande de position testent le jeton",
+    (gps.match(/if \(perimee\(\)\) return;/g) || []).length === 2);
+  t("accueil : fermerOutils exposé", /fermerOutils:\s*fermerOutils/.test(HOME));
+  const lib = MAIN.slice(MAIN.indexOf("function _libererRessourcesPlanPrecedent("));
+  t("main : _libererRessourcesPlanPrecedent appelle OsmHomePreview.fermerOutils()",
+    /OsmHomePreview\.fermerOutils\(\)/.test(lib.slice(0, lib.indexOf("\n}"))));
+  // tous les chemins d'ouverture d'un plan passent par ce démontage
+  ["async function chargerPlanServeur(", "async function startImportedPlan("].forEach(function (d) {
+    const i = MAIN.indexOf(d);
+    const c = i >= 0 ? MAIN.slice(i, i + 600) : "";
+    t("main : " + d.replace("async function ", "").replace("(", "") + " démonte d'abord le plan précédent",
+      /_libererRessourcesPlanPrecedent\(\)/.test(c));
+  });
+  const close = VIEW.slice(VIEW.indexOf("function close()"));
+  const iRm = close.indexOf("_osmMap.remove()");
+  const avant = function (s) { const k = close.indexOf(s); return k >= 0 && k < iRm; };
+  t("Vue OSM : close() ferme Mesurer et Coordonnées avant de détruire sa carte",
+    avant("OsmMesure.desactiver(_osmMap)") && avant("OsmCoords.desactiver(_osmMap)"));
+}
+
 console.log(ko === 0 ? "\n🎉 outils de la Vue OSM : tout passe" : "\n⚠️ " + ko + " echec(s)");
 process.exit(ko === 0 ? 0 : 1);

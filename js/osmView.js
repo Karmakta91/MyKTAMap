@@ -2367,6 +2367,11 @@
 
     if (_rotationTuilesT) { clearTimeout(_rotationTuilesT); _rotationTuilesT = null; }
     if (_observateurTaille) { _observateurTaille.disconnect(); _observateurTaille = null; }
+    // Mesurer / Coordonnées armés sur cette carte : bandeau sur le <body>, il survivrait à la fenêtre.
+    if (_osmMap) {
+      try { if (window.OsmMesure) window.OsmMesure.desactiver(_osmMap); } catch(e) {}
+      try { if (window.OsmCoords) window.OsmCoords.desactiver(_osmMap); } catch(e) {}
+    }
     if (_osmMap) { try { _osmMap.remove(); } catch(e) {} _osmMap = null; }
     _fondLayer = null;
     // 🩸 Vue redressée APRÈS le démontage (l'instance survit à la fenêtre) : avant, la restitution du padding du canvas

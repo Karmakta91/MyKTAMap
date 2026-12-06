@@ -9,7 +9,7 @@
 // =====================================================================
 // Mini-carte du HOME (plein écran au ⛶, Échap pour réduire), sans charger le plan en mode carte. Un plan
 // principal (liste déroulante) + d'autres empilés (modale « Plans & filtres » : ordre, opacité, filtres).
-// Expose : window.OsmHomePreview = { mount, refresh, selectPlan, openFullScreen, getRotation }.
+// Expose : window.OsmHomePreview = { mount, refresh, selectPlan, openFullScreen, fermerOutils, getRotation }.
 // Rotation manuelle (deux doigts, Maj + molette, bouton nord ; pas de cap) : _brancherRotation, nord en haut à
 // chaque carte recréée.
 // Données : plans de PlanRegistry, géoréf par KmzExport.getCalibration puis registre (p.georef) ; contenu
@@ -397,6 +397,9 @@
   // « 📍 Moi » : un fix ponctuel, rien stocké
   let _myGpsMarkerHome         = null;
   let _myGpsAccuracyCircleHome = null;
+  // 🩸 Une demande de position ne s'annule pas : chaque démontage avance ce jeton, la réponse d'une demande plus
+  // ancienne est ignorée (sinon marqueur, recadrage ou alerte « hors du plan » arrivent par-dessus le plan ouvert).
+  let _gpsJeton = 0;
 
   // ── Opt-in et état ──────────
   // ⚠️ MÊME RÈGLE que OsmView.isOptedIn (osmView.js), et elle doit le rester : "0" = refus → OFF ; absent ou
@@ -734,6 +737,7 @@
     }
     // refresh : nettoyage de l'ancienne instance
     if (_mapInstance) {
+      _fermerOutilsCarte();   // AVANT remove : les outils se démontent de la carte qui les porte
       _retirerToutHiRes(); // URLs hi-res éphémères : révoquées ici
       try { _mapInstance.remove(); } catch(e) {}
       _mapInstance = null;
@@ -756,9 +760,6 @@
       _roadsSubLayer = null;
       _zonesSubLayer = null;
       _structSubLayer = null;
-      // marker GPS : sa carte est détruite
-      _myGpsMarkerHome = null;
-      _myGpsAccuracyCircleHome = null;
       // ⚠️ PAS de révocation des blob URLs : elles vivent dans _planDataCache et resservent au re-mount.
     }
 
@@ -1396,13 +1397,27 @@
         const lvl  = (typeof p.level === "number") ? p.level : 0;
         const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
         const desc = (p.description || "").trim();
+        // Ligne GPS de la fiche du plan (utils.js > buildPointPopupHtml) : même position (l'icône, projetée par le
+        // même calage), même format, même bouton. ⚠️ La classe `kta-popup-point` porte son style et la copie : le
+        // gestionnaire délégué de utils.js (_ktaPopupAction, case "gps") n'agit que dans une fiche ainsi nommée.
+        const gpsStr = typeof window.ktaFormatGps === "function" ? window.ktaFormatGps(ll) : "";
+        const gpsHtml = gpsStr
+          ? '<div class="kta-popup-gps" title="' + _escapeHtml(window.I18n.t("poi.gpsComputed")) + '">' +
+              '<span class="kta-popup-gps-icon">' + window.ktaIcone("globe") + ' </span>' +
+              '<code class="kta-popup-gps-val">' + _escapeHtml(gpsStr) + '</code>' +
+              '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' +
+                _escapeHtml(gpsStr) + '" title="' + _escapeHtml(window.I18n.t("poi.copyGps")) + '">' +
+                window.ktaIcone("copy") + ' </button>' +
+            '</div>'
+          : '';
         const popupHtml =
-          '<div style="font-size:13px; min-width:140px; max-width:260px;">' +
+          '<div class="kta-popup-point" style="font-size:13px; min-width:140px; max-width:260px;">' +
             '<b>' + _escapeHtml(nom) + '</b><br>' +
             '<span style="color:var(--kta-texte-2); font-size:12px;">' +
               (desc ? _escapeHtml(desc) : _escapeHtml(tag)) + lvlSfx +
             '</span>' +
-            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px; opacity:0.75;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
+            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
+            gpsHtml +
             // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
             (layer.estSession
               ? '<br><span style="color:var(--kta-accent-texte); font-size:10.5px;">' + window.ktaIcone("pencil-line") + ' ' +
@@ -1777,8 +1792,17 @@
     const btn = document.getElementById("ktaOsmHomeMyGpsBtn");
     const originalHtml = btn ? btn.innerHTML : null;
     if (btn) { btn.disabled = true; btn.innerHTML = window.ktaIcone("loader-circle"); }
+    const jeton = ++_gpsJeton;
+    const carte = _mapInstance;
+    // réponse périmée (outils fermés, carte recréée) : seul le bouton est rendu
+    const perimee = function() {
+      if (jeton === _gpsJeton && carte === _mapInstance) return false;
+      if (btn && originalHtml != null) { btn.disabled = false; btn.innerHTML = originalHtml; }
+      return true;
+    };
     navigator.geolocation.getCurrentPosition(
       function(pos) {
+        if (perimee()) return;
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         const acc = pos.coords.accuracy || 0;
@@ -1832,6 +1856,7 @@
         console.log("[OsmHomePreview] GPS fix :", lat.toFixed(5), lng.toFixed(5), "±" + Math.round(acc) + "m");
       },
       function(err) {
+        if (perimee()) return;
         console.warn("[OsmHomePreview] GPS err :", err);
         let msg = window.I18n.t("osm_home.gps.errGeneric");
         if (err.code === 1) msg = window.I18n.t("osm_home.gps.errPermission");
@@ -3095,6 +3120,34 @@
     }, 100);
   }
 
+  // ── Outils du widget : un seul point de démontage ──────────
+  // Mesurer, Coordonnées et « 📍 Moi » sont posés sur la mini-carte, leurs bandeaux sur le <body> : masquer
+  // l'accueil ne les retire pas. _fermerOutilsCarte : ce qui vit sur la carte (appelé aussi avant de la recréer).
+  function _fermerOutilsCarte() {
+    _gpsJeton++;
+    if (_mapInstance) {
+      try { if (window.OsmMesure) window.OsmMesure.desactiver(_mapInstance); } catch(e) {}
+      try { if (window.OsmCoords) window.OsmCoords.desactiver(_mapInstance); } catch(e) {}
+      [_myGpsMarkerHome, _myGpsAccuracyCircleHome, _searchFlashMarker].forEach(function(l) {
+        if (l) { try { _mapInstance.removeLayer(l); } catch(e) {} }
+      });
+    }
+    _myGpsMarkerHome = null;
+    _myGpsAccuracyCircleHome = null;
+    _searchFlashMarker = null;
+    // Bouton « 📍 Moi » en attente : la réponse périmée le rend (perimee, dans _showMyGpsPositionHome).
+  }
+  // ⚠️ fermerOutils : appelé par main.js > _libererRessourcesPlanPrecedent (ouverture d'un plan par n'importe quel
+  // chemin, retour à l'accueil). Ferme aussi la modale « Plans & filtres », la liste de recherche et le plein
+  // écran (son verrou de défilement du <body> et son Échap survivraient en mode plan).
+  function fermerOutils() {
+    _fermerOutilsCarte();
+    _fermerModalFiltresOsm();
+    const res = document.getElementById("ktaOsmHomeSearchResults");
+    if (res) { res.style.display = "none"; res.innerHTML = ""; }
+    if (_isFullscreen) openFullScreen();
+  }
+
   // ── API publique ──────────
   function mount(preferId) {
     // `preferId` : plan à afficher d'abord (celui qu'on vient de quitter, passé par afficherLoader).
@@ -3460,6 +3513,7 @@
     refresh:        refresh,
     selectPlan:     selectPlan,
     openFullScreen: openFullScreen,
+    fermerOutils:   fermerOutils,
     // rotation manuelle de la mini-carte (null avant la première carte) : harnais
     getRotation:    function() { return _rotation; }
   };

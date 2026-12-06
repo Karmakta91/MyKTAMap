@@ -2013,6 +2013,8 @@ function _formatGps(ll) {
   const lngStr = Math.abs(ll.lng).toFixed(5) + "° " + (ll.lng >= 0 ? "E" : "W");
   return latStr + ", " + lngStr;
 }
+// Même format pour la fiche d'un point sur la carte de l'accueil (osmHomePreview.js), hors plan chargé.
+window.ktaFormatGps = _formatGps;
 
 // Texte GPS d'un point (x, y) du plan courant, "" sans calibrage utilisable : même calcul et même format que
 // la fiche, pour le formulaire d'ajout (editor.js > afficherFormulaire), qui l'affiche avant l'enregistrement.
