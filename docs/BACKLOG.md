@@ -107,10 +107,10 @@
 
 ## Plus tard
 
-- **Vue 3D : l'eau à sa profondeur** — après le lot iti-eviter-bas-auto (profondeur d'eau en donnée), dessiner la
+- **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous. Pas prioritaire (KARMA 06/12/2026).
   `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
-  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde · après: iti-eviter-bas-auto`
+  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
@@ -137,13 +137,6 @@
   renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
   `qui: Claude · action: QCM (API, fenêtres migrées d'emblée, planche) puis lot après le merge v2.37.0 · fini: ktaFenetre
   utilisé par toute nouvelle fenêtre, cliquet au pre-commit, planche validée par KARMA · depuis: 06/12/2026 · taille: M · id: kta-fenetre`
-- **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
-  coût, l'eau n'a aucune profondeur. Donnée (profondeur par crans), 2D (fiche, rendu, annonce) et itinéraire (coût, cases
-  « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ») ; la 3D de l'eau profonde est HORS lot (KARMA 06/12/2026).
-  `qui: Claude · action: lot après kta-fenetre (QCM 06/12/2026 : 3 cases évité si possible,
-  hauteur sur le POI chatière, eau en crans nommés, dalle non comptée)
-  · fini: profondeur stockée et exportée, itinéraire contourne ou compte ces passages selon les cases, checks verts
-  · depuis: 06/12/2026 · taille: S · id: iti-eviter-bas-auto`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.

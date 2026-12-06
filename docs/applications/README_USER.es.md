@@ -894,6 +894,8 @@ Las **zonas inaccesibles ⛔**, en cambio, **nunca se atraviesan**, salvo si des
 
 Las zonas **Colmatado** y **Derrumbe** nunca bloquean: el itinerario **las evita si existe otro camino**, aunque sea mucho más largo. Sin otro camino, pasa de todos modos y el resultado lo indica (**Pasa por una zona Colmatado a lo largo de 12 m: ningún otro camino la evita**). Sin casilla que marcar: siempre es así, salida de emergencia e itinerario hacia otro plano incluidos. Una galería trazada a propósito a través de un Colmatado sigue siendo transitable; «Revisar el mapa» la señala para que la confirmes.
 
+**Pasos difíciles**: tres casillas, desmarcadas al principio y memorizadas con tus preferencias — **Evitar: pasos bajos < 1,5 m** (un suelo elevado que deja menos de 1,5 m bajo el techo), **Evitar: gateras < 1 m** (una gatera cuya altura libre es inferior a 1 m, o no está indicada) y **Evitar: agua profunda** (un agua de profundidad «Profunda»). Marcada, el itinerario rodea ese paso **si existe otro camino**; si no, pasa de todos modos y lo indica («Pasa por una gatera (altura desconocida). Ningún otro camino lo evita.»). Incluso sin casilla, una gatera ralentiza el tiempo estimado en su longitud (1,8 m): agachado entre 1 y 1,8 m de alto, a rastras por debajo o sin altura; un agua **rodillas-muslos** o **profunda** también lo ralentiza, y la ventana Itinerario y la hoja de ruta lo indican («Agua profunda (más de 1 m) en ~8 m»). La **altura libre** de una gatera se introduce en la ventana del punto (campo «Altura libre (m)», visible para una gatera), la **profundidad** de un agua en su ficha: **Desconocida**, **Charco** (menos de 0,3 m), **Rodillas-muslos** (0,3 a 1 m) o **Profunda** (más de 1 m); en el mapa, el agua es de un azul más oscuro en cada nivel. Ambas siguen el plano en las exportaciones **KMZ** y **GeoJSON**.
+
 ---
 
 ## 🌀 Enlaces entre mapas
@@ -1061,7 +1063,7 @@ En el grupo **⬛ Zonas**, superficies cerradas para anotar el mapa:
 |---|---|---|
 | ⬛ **Colmatado** | gris oscuro | **evitado** si existe otro camino; si no, atravesado, y el resultado lo indica |
 | 🟥 **Derrumbe** | rojo | como el Colmatado |
-| 🟦 **Agua** | azul | ninguno |
+| 🟦 **Agua** | azul, más oscuro según su profundidad | ralentiza según su profundidad; **profunda** evitada si la casilla está marcada |
 | ⛔ **Inaccesible** | rayado rojo oscuro / negro | **bloquea** el paso |
 
 Pulsa un tipo, coloca al menos 3 puntos (en punteado) y cierra la zona: **vuelve a tocar el primer punto** (un círculo lo rodea desde el 3.er punto) o pulsa **✅ Cerrar la zona en curso**. La herramienta sigue encendida: toca directamente la zona siguiente y vuelve a pulsar el tipo para apagarla. Sea cual sea el orden del trazado, el agua se muestra debajo, luego el suelo elevado o rebajado, las zonas colmatadas, los derrumbes, y lo inaccesible encima de las demás zonas; las estructuras (pilares, muros, frentes de cantera) quedan siempre por encima de las zonas. El **suelo elevado**, el **suelo rebajado** y la **zona de unión** se dibujan igual, desde el grupo **⬛ Suelo y relieve** (más abajo).

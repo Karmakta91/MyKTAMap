@@ -250,6 +250,7 @@ function afficherFormulaire(x, y, existingPoint) {
           </div>
           ${window.KtaPoiJonction ? window.KtaPoiJonction.htmlFormulaire(tagInitial) : ""}
           ${window.KtaPoiDanger ? window.KtaPoiDanger.htmlFormulaire(tagInitial, isEdit ? existingPoint : null) : ""}
+          ${window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFormulaire(tagInitial, isEdit ? existingPoint : null) : ""}
 
           <div id="kta-poi-newtag-wrap" style="display:none; margin-top:8px;">
             <label class="kta-cfg-label" style="display:block; margin-bottom:4px;">${window.I18n.t("editor.field.newTag")}</label>
@@ -387,6 +388,10 @@ function afficherFormulaire(x, y, existingPoint) {
   const _danger = window.KtaPoiDanger ? window.KtaPoiDanger.brancherFormulaire(modal, {
     tag: function() { return (selectType.value && selectType.value !== "__new__") ? selectType.value : ""; }
   }) : null;
+  // Hauteur libre d'une chatière (poiChatiere.js) : bloc affiché selon le tag.
+  const _chatiere = window.KtaPoiChatiere ? window.KtaPoiChatiere.brancherFormulaire(modal, {
+    tag: function() { return (selectType.value && selectType.value !== "__new__") ? selectType.value : ""; }
+  }) : null;
 
   selectType.addEventListener("change", function() {
     if (selectType.value === "__new__") {
@@ -397,6 +402,7 @@ function afficherFormulaire(x, y, existingPoint) {
     }
     if (_jonction) _jonction.rafraichir();
     if (_danger) _danger.rafraichir();
+    if (_chatiere) _chatiere.rafraichir();
   });
 
   btnClose.addEventListener("click", annuler);
@@ -622,6 +628,13 @@ function afficherFormulaire(x, y, existingPoint) {
   btnValider.addEventListener("click", async function() {
     const nom = inputNom.value.trim();
     if (!nom) { setErr(window.I18n.t("editor.err.nameRequired")); inputNom.focus(); return; }
+    // Hauteur de chatière illisible : refusée et dite sous le champ (poiChatiere.js), rien n'est enregistré.
+    const _chatiereLue = _chatiere ? _chatiere.lire() : null;
+    if (_chatiereLue && _chatiereLue.illisible) {
+      const champH = document.getElementById("kta-poi-hauteur-libre");
+      if (champH) champH.focus();
+      return;
+    }
     // Installation reliée : le point a été remplacé (modifié ou supprimé par un autre compte) pendant l'édition ;
     // sans ce test, l'enregistrement partirait dans un objet hors de la liste, perdu en silence.
     if (isEdit && existingPoint.uid && window.KtaExtensions && typeof window.KtaExtensions.recuADistance === "function" &&
@@ -742,6 +755,7 @@ function afficherFormulaire(x, y, existingPoint) {
         const niveauChange = Number.isInteger(niveauChoisi) && niveauChoisi !== niveauInitial;
         const jonctionChange = !!(_jonction && window.KtaPoiJonction.appliquer(existingPoint, _jonction.lire()));
         if (_danger) window.KtaPoiDanger.appliquer(existingPoint, _danger.lire());
+        if (_chatiereLue) window.KtaPoiChatiere.appliquer(existingPoint, _chatiereLue);
         if (niveauChange) existingPoint.level = niveauChoisi;
         // touch : updatedAt (ms) + date_update (jour), en un seul geste.
         if (window.KtaUid) window.KtaUid.touch(existingPoint);
@@ -795,6 +809,7 @@ function afficherFormulaire(x, y, existingPoint) {
         }
         if (_jonction) window.KtaPoiJonction.appliquer(point, _jonction.lire());
         if (_danger) window.KtaPoiDanger.appliquer(point, _danger.lire());
+        if (_chatiereLue) window.KtaPoiChatiere.appliquer(point, _chatiereLue);
         // Identité stable dès la création : l'uid tiré à l'ouverture, sous lequel ses photos sont déjà rangées.
         if (_uidAjout) point.uid = _uidAjout;
         if (window.KtaUid) window.KtaUid.touch(window.KtaUid.ensure(point, "pt"));

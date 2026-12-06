@@ -17,7 +17,8 @@
 // ⚠️ Contraintes DURES : zones dont le type est dans TYPES_ZONES_DURS et murs en ligne (`mur-ligne`), levées
 //   ensemble par `respecterInaccessibles: false` (case de la modale) ; aucune autre structure ne compte. Zones À
 //   COÛT (TYPES_ZONES_COUT) : évitées dès qu'un autre chemin existe, jamais bloquantes. Masse au sol : coût selon
-//   le vide restant, passage coupé sous 0,5 m (_coutMasseSegment, sol de masseSol.js).
+//   le vide restant, passage coupé sous 0,5 m (_coutMasseSegment, sol de masseSol.js). Eau et chatières ralentissent ;
+//   cases eviterBas / eviterChatieres / eviterEau = évités comme une zone à coût (_coutPassagesSegment).
 // ⚠️ computeRoute → { path:[{x, y, level}], totalDistance, segmentCount, snappedPoints, raccords, carrefours, cout,
 //   zonesTraversees:[{ type, longueurPx, objet }] } ; `cout` ≠ `totalDistance` dès qu'une zone à coût est traversée.
 //   `level` = entier du niveau s'il est UNIVOQUE, sinon null (nœud fusionné multi-niveaux, milieu de jonction).
@@ -223,7 +224,8 @@
     }, false);
   }
   // Masses traversées par p1→p2 au niveau `lvl` → { extra (px de coût en plus), sousDebout (px sous 1,8 m de vide),
-  // courbe / ramper (px parcourus courbé / à plat ventre), coupe } | null. Sol local = le plus haut des remblais qui couvrent le point (comme vue3d.js > _solMasse).
+  // sousBas (px sous SEUIL_BAS_M de vide), courbe / ramper (px parcourus courbé / à plat ventre), coupe } | null. Sol
+  // local = le plus haut des remblais qui couvrent le point (comme vue3d.js > _solMasse).
   function _coutMasseSegment(masses, p1, p2, lvl) {
     if (!masses || lvl === "transit") return null;
     const L = _dist(p1, p2);
@@ -239,7 +241,7 @@
     });
     ts.sort(function(a, b) { return a - b; });
     const S = window.KtaMasseSol;
-    let extra = 0, sousDebout = 0, courbe = 0, ramper = 0, coupe = false, touche = false;
+    let extra = 0, sousDebout = 0, sousBas = 0, courbe = 0, ramper = 0, coupe = false, touche = false;
     for (let i = 1; i < ts.length && !coupe; i++) {
       const dt = ts[i] - ts[i - 1];
       if (dt <= 1e-9) continue;
@@ -262,47 +264,236 @@
         if (f === Infinity) { coupe = true; break; }
         extra += d * (f - 1);
         if (vide < MASSE_VIDE.debout) sousDebout += d;
+        if (vide < SEUIL_BAS_M) sousBas += d;
         if (f === MASSE_FACTEUR.courbe) courbe += d;
         else if (f === MASSE_FACTEUR.ramper) ramper += d;
       }
     }
-    return touche ? { extra: extra, sousDebout: sousDebout, courbe: courbe, ramper: ramper, coupe: coupe } : null;
+    return touche ? { extra: extra, sousDebout: sousDebout, sousBas: sousBas, courbe: courbe, ramper: ramper,
+      coupe: coupe } : null;
+  }
+
+  // ── Passages bas, chatières, eau : ralentissement et évitement à la demande ──────────
+  // ⚠️ contrat (décision produit) : trois cases de l'itinéraire (opts.eviterBas / eviterChatieres / eviterEau,
+  // décochées par défaut). Cochée, la longueur visée pèse comme une zone à coût (PENALITE_ZONE_COUT) : contournée dès
+  // qu'un autre chemin existe, traversée sinon, et le résumé le dit — JAMAIS une impasse. Sans case, seul le
+  // ralentissement compte (temps estimé, choix d'un détour plus court en temps).
+  //   • passage bas : vide d'une masse au sol sous SEUIL_BAS_M (_coutMasseSegment > sousBas), en plus du coût courbé /
+  //     ramper qui ne change pas ;
+  //   • chatière : POI `chatiere`, hauteur libre de sa fiche (poiChatiere.js > hauteur ; vide = sous 1 m). Le tronçon
+  //     compté = disque de CHATIERE_LONG_M de diamètre centré sur le POI projeté sur le tracé le plus proche de son
+  //     niveau (à CHATIERE_PROJ_M au plus, sinon ignorée), centre du point précis s'il existe. Même grille que la masse
+  //     (_facteurVide) mais jamais coupée : une chatière est un passage, même à 0,4 m. Évitée avec la case sous
+  //     SEUIL_CHATIERE_M, et par le brancard sous 1,8 m (comme une masse) ;
+  //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde ;
+  //     la case vise « profonde ». Une traversée courte (TOLERANCE_ZONE_COUT_M) ne compte pas, comme les zones à coût.
+  // 🩸 Sans échelle du plan, aucune chatière ne compte (ni projection ni longueur en mètres) ; l'eau compte quand même
+  // (facteurs sur des px). Un ancien plan sans hauteur ni cran : chatière « sous 1 m » (ralentit, évitée seulement si
+  // la case est cochée), eau inconnue = rien.
+  const SEUIL_BAS_M = 1.5;
+  const SEUIL_CHATIERE_M = 1;
+  const CHATIERE_LONG_M = 1.8;   // même longueur que la 3D (vue3d.js > CHATIERE.long)
+  const CHATIERE_PROJ_M = 3;
+  const EAU_FACTEUR = { genoux: 1.5, profonde: 3 };
+  function _facteurChatiere(h) {
+    return (typeof h === "number" && h >= MASSE_VIDE.ramper) ? _facteurVide(h) : MASSE_FACTEUR.ramper;
+  }
+  function _cranEau(z) {
+    if (typeof window.ktaProfondeurEau === "function") return window.ktaProfondeurEau(z);
+    return null;
+  }
+  // Chatières d'une liste de POI, posées sur `roads` → [{ x, y, level, r (px), h (m | null), objet }].
+  function _chatieresDe(pois, roads, echelle) {
+    const e = _echelleReseau(echelle, 0), C = window.KtaPoiChatiere;
+    if (!(e > 0) || !C || typeof C.estChatiere !== "function") return [];
+    const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+    const out = [], tol = CHATIERE_PROJ_M * e;
+    (Array.isArray(pois) ? pois : []).forEach(function(p) {
+      if (!p || !C.estChatiere(p)) return;
+      const lvl = Number.isInteger(p.level) ? p.level : 0;
+      const c = (window.KtaPoiPrecis && typeof window.KtaPoiPrecis.cible === "function")
+        ? window.KtaPoiPrecis.cible(p) : { x: Number(p.x), y: Number(p.y) };
+      if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) return;
+      let best = null;
+      (roads || []).forEach(function(r) {
+        if (!r || r.type === "itinerary" || r.type === "jonction" || !Array.isArray(r.points)) return;
+        if (mlOn && (Number.isInteger(r.level) ? r.level : 0) !== lvl) return;
+        for (let i = 1; i < r.points.length; i++) {
+          const pr = _projectOnSegment(c, r.points[i - 1], r.points[i]);
+          if (pr.dist <= tol && (!best || pr.dist < best.dist)) best = pr;
+        }
+      });
+      if (best) out.push({ x: best.x, y: best.y, level: lvl, r: CHATIERE_LONG_M * e / 2, h: C.hauteur(p), objet: p });
+    });
+    return out;
+  }
+  // Longueur du segment p1→p2 dans le disque (c, r).
+  function _longueurDansDisque(p1, p2, c, r) {
+    const dx = p2.x - p1.x, dy = p2.y - p1.y, L2 = dx * dx + dy * dy;
+    if (L2 < 1e-12) return 0;
+    const fx = p1.x - c.x, fy = p1.y - c.y;
+    const b = fx * dx + fy * dy, cc = fx * fx + fy * fy - r * r, disc = b * b - L2 * cc;
+    if (disc <= 0) return 0;
+    const s = Math.sqrt(disc);
+    const t0 = Math.max(0, (-b - s) / L2), t1 = Math.min(1, (-b + s) / L2);
+    return t1 > t0 ? (t1 - t0) * Math.sqrt(L2) : 0;
+  }
+  // Passages d'un réseau → { eau (grille _grilleZones, zones à cran genoux / profonde, `courtes`), chatieres, eviter
+  // { bas, chatieres, eau }, brancard } | null s'il n'y a rien à compter.
+  function _preparerPassages(zones, pois, roads, echelle, opts) {
+    opts = opts || {};
+    const eaux = [];
+    (Array.isArray(zones) ? zones : []).forEach(function(z) {
+      if (!z || z.type !== "eau" || !Array.isArray(z.points) || z.points.length < 3) return;
+      const cran = _cranEau(z);
+      if (!EAU_FACTEUR[cran]) return;
+      const zb = _zoneBloquante(z);
+      zb.cran = cran;
+      eaux.push(zb);
+    });
+    const chatieres = _chatieresDe(pois, roads, echelle);
+    if (!eaux.length && !chatieres.length) return null;
+    const eau = eaux.length ? _grilleZones(eaux) : null;
+    if (eau) eau.courtes = _traverseesCourtes(roads, eaux, _toleranceZonePx(echelle));
+    return {
+      eau: eau, chatieres: chatieres, brancard: opts.brancard === true,
+      eviter: { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true, eau: opts.eviterEau === true }
+    };
+  }
+  // Passages du plan ouvert (zones de session + calques, POI de session + calques, tous les tracés).
+  function _passagesDuPlan(roads, opts) {
+    const session = (typeof window.getZones === "function") ? (window.getZones() || []) : [];
+    const pois = [];
+    try { if (typeof window.getEditorPoints === "function") pois.push.apply(pois, window.getEditorPoints() || []); }
+    catch (e) { /* module absent */ }
+    try {
+      if (typeof window.getAllEmbeddedPoints === "function") pois.push.apply(pois, window.getAllEmbeddedPoints() || []);
+    } catch (e) { /* module absent */ }
+    return _preparerPassages(session.concat(_registre(window._ktaDataPolygons)), pois,
+      roads || _collecterToutesLesRoads(), undefined, opts);
+  }
+  // Passages traversés par p1→p2 au niveau `lvl` → { extra (px de ralentissement), penal (px à pénaliser selon les
+  // cases et le brancard), chatieres: [chatière], eauGenoux, eauProfonde (px) } | null.
+  function _coutPassagesSegment(ps, p1, p2, lvl) {
+    if (!ps || lvl === "transit") return null;
+    const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+    let extra = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, touche = false;
+    const vues = [];
+    if (ps.eau) {
+      _zonesQuiBloquent(p1, p2, lvl, _zonesCandidates(ps.eau, p1, p2), true).forEach(function(z) {
+        const l = _longueurDansPolygone(p1, p2, z.points);
+        if (l <= 1e-6 || _areteExemptee(ps.eau.courtes, z, p1, p2)) return;
+        touche = true;
+        extra += l * (EAU_FACTEUR[z.cran] - 1);
+        if (z.cran === "profonde") { eauProfonde += l; if (ps.eviter.eau) penal += l; }
+        else eauGenoux += l;
+      });
+    }
+    const x0 = Math.min(p1.x, p2.x), x1 = Math.max(p1.x, p2.x), y0 = Math.min(p1.y, p2.y), y1 = Math.max(p1.y, p2.y);
+    ps.chatieres.forEach(function(c) {
+      if (mlOn && lvl !== c.level) return;
+      if (c.x < x0 - c.r || c.x > x1 + c.r || c.y < y0 - c.r || c.y > y1 + c.r) return;
+      const l = _longueurDansDisque(p1, p2, c, c.r);
+      if (l <= 1e-6) return;
+      touche = true;
+      vues.push(c);
+      extra += l * (_facteurChatiere(c.h) - 1);
+      const sous1 = !(typeof c.h === "number" && c.h >= SEUIL_CHATIERE_M);
+      const sousDebout = !(typeof c.h === "number" && c.h >= MASSE_VIDE.debout);
+      if ((ps.eviter.chatieres && sous1) || (ps.brancard && sousDebout)) penal += l;
+    });
+    return touche ? { extra: extra, penal: penal, chatieres: vues, eauGenoux: eauGenoux, eauProfonde: eauProfonde }
+      : null;
+  }
+
+  // Niveau d'un morceau de trajet déjà calculé : multi-niveau, celui de ses deux bouts s'il est le même (sinon puits
+  // ou milieu de jonction : "transit", rien ne compte) ; hors multi-niveau, 0.
+  function _niveauMorceau(a, b, mlOn) {
+    if (!mlOn) return 0;
+    return (Number.isInteger(a.level) && a.level === b.level) ? a.level : "transit";
   }
   // Ralentissement le long d'un trajet déjà calculé (guidage : temps restant) → cumul en px à chaque point (même
-  // longueur que `points`), masses du plan ouvert, sans le brancard. Un point sans niveau entier (puits, milieu de
-  // jonction) ne compte pas sur multi-niveau ; hors multi-niveau, niveau 0.
+  // longueur que `points`) : masses au sol, eau et chatières du plan ouvert, sans le brancard ni les cases.
   function surcoutMasseTrajet(points) {
     if (!Array.isArray(points)) return [];
     const out = [0];
     if (points.length < 2) return points.map(function() { return 0; });
-    const masses = _massesDuPlan(false);
+    const masses = _massesDuPlan(false), passages = _passagesDuPlan();
     const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
     for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i];
-      let lvl = 0;
-      if (mlOn) lvl = (Number.isInteger(a.level) && a.level === b.level) ? a.level : "transit";
+      const a = points[i - 1], b = points[i], lvl = _niveauMorceau(a, b, mlOn);
       const m = masses ? _coutMasseSegment(masses, a, b, lvl) : null;
-      out.push(out[i - 1] + (m && !m.coupe ? m.extra : 0));
+      const q = passages ? _coutPassagesSegment(passages, a, b, lvl) : null;
+      out.push(out[i - 1] + (m && !m.coupe ? m.extra : 0) + (q ? q.extra : 0));
     }
     return out;
   }
 
-  // Résumé des masses d'un trajet déjà calculé (fenêtre Itinéraire, sortie d'urgence) → { extraPx (ralentissement en
-  // px, à ajouter à la distance pour le temps), courbePx, ramperPx } ; mêmes masses et même mesure que le guidage.
+  // Résumé d'un trajet déjà calculé (fenêtre Itinéraire, sortie d'urgence, feuille de route) → { extraPx
+  // (ralentissement en px, à ajouter à la distance pour le temps : masses, eau, chatières), courbePx, ramperPx
+  // (masses), basPx (masse sous SEUIL_BAS_M de vide), eauGenouxPx, eauProfondePx, chatieres: [{ h (m | null),
+  // objet }] dans l'ordre du trajet } ; mêmes mesures que le guidage et que le graphe.
   function resumeMasseTrajet(points) {
-    const out = { extraPx: 0, courbePx: 0, ramperPx: 0 };
+    const out = { extraPx: 0, courbePx: 0, ramperPx: 0, basPx: 0, eauGenouxPx: 0, eauProfondePx: 0, chatieres: [] };
     if (!Array.isArray(points) || points.length < 2) return out;
-    const masses = _massesDuPlan(false);
-    if (!masses) return out;
+    const masses = _massesDuPlan(false), passages = _passagesDuPlan();
+    if (!masses && !passages) return out;
     const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+    const vues = new Set();
     for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i];
-      let lvl = 0;
-      if (mlOn) lvl = (Number.isInteger(a.level) && a.level === b.level) ? a.level : "transit";
-      const m = _coutMasseSegment(masses, a, b, lvl);
-      if (!m || m.coupe) continue;
-      out.extraPx += m.extra; out.courbePx += m.courbe; out.ramperPx += m.ramper;
+      const a = points[i - 1], b = points[i], lvl = _niveauMorceau(a, b, mlOn);
+      const m = masses ? _coutMasseSegment(masses, a, b, lvl) : null;
+      if (m && !m.coupe) {
+        out.extraPx += m.extra; out.courbePx += m.courbe; out.ramperPx += m.ramper; out.basPx += m.sousBas;
+      }
+      const q = passages ? _coutPassagesSegment(passages, a, b, lvl) : null;
+      if (!q) continue;
+      out.extraPx += q.extra; out.eauGenouxPx += q.eauGenoux; out.eauProfondePx += q.eauProfonde;
+      q.chatieres.forEach(function(c) {
+        if (vues.has(c.objet)) return;
+        vues.add(c.objet);
+        out.chatieres.push({ h: c.h, objet: c.objet });
+      });
     }
+    return out;
+  }
+
+  // Phrases du résumé d'un trajet (resumeMasseTrajet) sur les chatières, l'eau et les passages bas, pour la fenêtre
+  // Itinéraire et la feuille de route → [texte]. `eviter` = les cases du calcul ({ bas, chatieres, eau }) : un passage
+  // qu'elles visaient et que le trajet prend quand même est dit inévitable ; le passage bas n'est dit qu'avec sa case
+  // (les lignes « courbé / à plat ventre » de la masse le disent déjà). Moins de 0,5 m d'eau : rien.
+  function textesPassages(resume, eviter, echelle) {
+    const out = [];
+    if (!resume) return out;
+    const ev = eviter || {}, T = function(k, p) {
+      return (window.I18n && typeof window.I18n.t === "function") ? window.I18n.t(k, p) : k;
+    };
+    const ech = window.APP_CONFIG && window.APP_CONFIG.scale > 0 ? window.APP_CONFIG.scale : 0;
+    const e = echelle > 0 ? echelle : ech;
+    const metres = function(px) { return e > 0 ? px / e : 0; };
+    const fmt = function(m, dec) {
+      return typeof window.formatDistance === "function" ? window.formatDistance(m, dec) : m.toFixed(dec) + " m";
+    };
+    const ch = Array.isArray(resume.chatieres) ? resume.chatieres : [];
+    if (ch.length) {
+      const hauteurs = ch.map(function(c) {
+        return typeof c.h === "number" ? T("iti.passages.hauteur", { h: fmt(c.h, 1) })
+          : T("iti.passages.hauteurInconnue");
+      });
+      let txt = ch.length === 1 ? T("iti.passages.chatiere1", { hauteur: hauteurs[0] })
+        : T("iti.passages.chatiereN", { n: ch.length, liste: hauteurs.join(", ") });
+      if (ev.chatieres && ch.some(function(c) { return !(typeof c.h === "number" && c.h >= SEUIL_CHATIERE_M); })) {
+        txt += " " + T("iti.passages.inevitable");
+      }
+      out.push(txt);
+    }
+    const mg = metres(resume.eauGenouxPx || 0), mp = metres(resume.eauProfondePx || 0);
+    if (mg >= 0.5) out.push(T("iti.passages.eauGenoux", { d: fmt(mg, 0) }));
+    if (mp >= 0.5) {
+      out.push(T("iti.passages.eauProfonde", { d: fmt(mp, 0) }) + (ev.eau ? " " + T("iti.passages.inevitable") : ""));
+    }
+    const mb = metres(resume.basPx || 0);
+    if (ev.bas && mb >= 0.5) out.push(T("iti.passages.bas", { d: fmt(mb, 0) }) + " " + T("iti.passages.inevitable"));
     return out;
   }
 
@@ -827,7 +1018,8 @@
   // `longueur` = distance de l'arête (ce qu'affiche l'itinéraire) ; le coût y ajoute les zones à coût traversées.
   // `niveau` facultatif : celui du segment quand l'appelant le connaît (sinon déduit des nœuds).
   // Masse au sol (_coutMasseSegment) : coût selon le vide en plus ; arête COUPÉE (non posée) sous 0,5 m de vide — un
-  // morceau découpé hors du passage bas (croisement, calage) garde la sienne.
+  // morceau découpé hors du passage bas (croisement, calage) garde la sienne. Passages (_coutPassagesSegment : eau,
+  // chatières) : ralentissement plus la pénalité des cases cochées ; jamais coupés.
   function _addEdge(graph, a, b, longueur, niveau) {
     if (a === b) return;
     const c = _coutZonesArete(graph, a, b, niveau);
@@ -839,8 +1031,18 @@
         const m = _coutMasseSegment(graph.masses, p1, p2, niveaux[i]);
         if (!m) continue;
         if (m.coupe) return;
-        surcout = Math.max(surcout, m.extra + (graph.masses.brancard ? m.sousDebout * PENALITE_ZONE_COUT : 0));
+        surcout = Math.max(surcout, m.extra + (graph.masses.brancard ? m.sousDebout * PENALITE_ZONE_COUT : 0) +
+          (graph.masses.eviterBas ? m.sousBas * PENALITE_ZONE_COUT : 0));
       }
+    }
+    if (graph.passages) {
+      const p1 = graph.nodes[a], p2 = graph.nodes[b];
+      let sp = 0;
+      _niveauxArete(graph, a, b, niveau).forEach(function(lvl) {
+        const q = _coutPassagesSegment(graph.passages, p1, p2, lvl);
+        if (q) sp = Math.max(sp, q.extra + q.penal * PENALITE_ZONE_COUT);
+      });
+      surcout += sp;
     }
     const ea = { to: b, weight: (c ? longueur + c.px * PENALITE_ZONE_COUT : longueur) + surcout, len: longueur };
     const eb = { to: a, weight: ea.weight, len: longueur };
@@ -897,9 +1099,10 @@
 
   // `ctxPoids` facultatif (cf _profondeurPourPoids) ; absent = plan ouvert. `zonesCout` facultatif ([_zoneBloquante]
   // à coût) : posé AVANT toute arête, l'enrichissement et le calage le relisent dans `graph.zonesCout`.
-  // `masses` facultatif (_preparerMasses) : posé avant toute arête, comme `zonesCout`.
+  // `masses` facultatif (_preparerMasses) et `passages` facultatif (_preparerPassages) : posés avant toute arête, comme
+  // `zonesCout`.
   function _buildGraph(roads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones, ctxPoids, zonesCout,
-                       masses) {
+                       masses, passages) {
     zonesInacc  = zonesInacc  || [];
     avoidPoints = avoidPoints || [];
     avoidRadius = avoidRadius || 0;
@@ -908,6 +1111,7 @@
     const graph = _newGraph();
     graph.obstacles = obstacles;   // relus par les liens de jonction imparfaite (_enrichirGrapheAvecCroisements)
     graph.masses = masses || null;
+    graph.passages = passages || null;
     if (Array.isArray(zonesCout) && zonesCout.length) {
       graph.zonesCout = _grilleZones(zonesCout);
       graph.zonesCout.courtes = _traverseesCourtes(roads, graph.zonesCout.polys,
@@ -1666,9 +1870,9 @@
   // carrefours ET au poids des jonctions. `zonesCout` : zones à coût du réseau (_buildGraph), gardées dans les deux
   // passes (un coût ne se relâche pas : il ne bloque jamais).
   function _computeRouteInterne(waypoints, allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
-                                echelle, profondeurs, jonctions, zonesCout, masses) {
+                                echelle, profondeurs, jonctions, zonesCout, masses, passages) {
     const graph = _buildGraph(allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
-                              { echelle: echelle, profondeurs: profondeurs }, zonesCout, masses);
+                              { echelle: echelle, profondeurs: profondeurs }, zonesCout, masses, passages);
     if (graph.nodes.length === 0) {
       // i18n : code + params, localisé au rendu (interfaceItineraire.js).
       const e = new Error("Aucune route correspondant aux types sélectionnés (" + allowedTypes.join(", ") + ")");
@@ -1962,7 +2166,8 @@
   //   (développés en points via SearchPoints) · avoidRadius px (défaut 100) · avoidZones (types) ·
   //   respecterInaccessibles (false = SUSPEND les contraintes dures ; absent = respecter) · corde (true =
   //   équipe équipée : les puits sans échelon entre niveaux deviennent praticables) · brancard (true = masse au sol
-  //   sous 1,8 m de vide évitée comme une zone à coût).
+  //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEau (cases de
+  //   l'itinéraire : passages bas, chatières sous 1 m, eau profonde évités comme une zone à coût).
   // Passe 1 : zones inaccessibles (dur) + évitements (souple) + coût des zones à coût. Échec avec évitements →
   // passe 2 sans eux (le coût reste) ;
   // si elle aboutit : `usedFallback: true` + `avoidedThrough` (points traversés) pour l'UI. Échec de la
@@ -2038,6 +2243,9 @@
     const zonesCout = _collecterZonesCout();
     // Masses au sol : coût selon le vide, passage coupé sous 0,5 m ; jamais levées (passe 2 comprise).
     const masses = _massesDuPlan(opts.brancard === true);
+    if (masses) masses.eviterBas = opts.eviterBas === true;
+    // Eau et chatières : ralentissent, et les cases « Éviter : … » les pénalisent ; jamais levés (passe 2 comprise).
+    const passages = _passagesDuPlan(allRoads, opts);
 
     let result          = null;
     let usedFallback    = false;
@@ -2046,7 +2254,8 @@
     try {
       result = _computeRouteInterne(
         waypoints, allRoads, allowedTypes,
-        zonesInacc, allAvoidPts, avoidRadius, avoidZones, undefined, undefined, jonctions, zonesCout, masses
+        zonesInacc, allAvoidPts, avoidRadius, avoidZones, undefined, undefined, jonctions, zonesCout, masses,
+        passages
       );
     } catch(e1) {
       // Sans évitements, c'est une vraie absence de chemin → on relance.
@@ -2056,7 +2265,7 @@
       try {
         result = _computeRouteInterne(
           waypoints, allRoads, allowedTypes,
-          zonesInacc, [], 0, [], undefined, undefined, jonctions, zonesCout, masses
+          zonesInacc, [], 0, [], undefined, undefined, jonctions, zonesCout, masses, passages
         );
         usedFallback = true;
         // Points évités que le chemin final traverse quand même (« Impossible d'éviter : X, Y »).
@@ -2073,7 +2282,9 @@
     return Object.assign({}, result, {
       usedFallback:    usedFallback,
       avoidedThrough:  avoidedThrough,
-      avoidRadius:     avoidRadius
+      avoidRadius:     avoidRadius,
+      eviter:          { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true,
+                         eau: opts.eviterEau === true }
     });
   }
 
@@ -2112,6 +2323,9 @@
     const zonesInacc = (opts.respecterInaccessibles === false) ? [] : zonesDures.concat(mursDurs);
     const zonesCout = _zonesCoutDe(opts.zones);
     const masses = _massesReseau(opts.zones, opts.echelle);
+    if (masses) masses.eviterBas = opts.eviterBas === true;
+    // Eau du réseau (ses POI ne sont pas chargés : aucune chatière).
+    const passages = _preparerPassages(opts.zones, [], roads, opts.echelle, opts);
     const avoidPts    = Array.isArray(opts.avoidPoints) ? opts.avoidPoints : [];
     const avoidRadius = (Number.isFinite(opts.avoidRadius) && opts.avoidRadius > 0) ? opts.avoidRadius : 100;
     const avoidZones  = (Array.isArray(opts.avoidZonesResolved) ? opts.avoidZonesResolved : [])
@@ -2124,12 +2338,13 @@
     let result = null, usedFallback = false, avoidedThrough = [];
     try {
       result = _computeRouteInterne(waypoints, roads, allowedTypes, zonesInacc, avoidPts, avoidRadius,
-                                    avoidZones, opts.echelle, opts.profondeurs, jonctions, zonesCout, masses);
+                                    avoidZones, opts.echelle, opts.profondeurs, jonctions, zonesCout, masses,
+                                    passages);
     } catch(e1) {
       if (!hasAvoid) throw e1;
       result = _computeRouteInterne(waypoints, roads, allowedTypes,
                                     zonesInacc, [], 0, [], opts.echelle, opts.profondeurs, jonctions, zonesCout,
-                                    masses);
+                                    masses, passages);
       usedFallback = true;
       avoidedThrough = avoidPts.filter(function(ap) {
         return _pathPassesNearPoint(result.path, ap, avoidRadius);
@@ -2545,6 +2760,11 @@
     facteurVide:       _facteurVide,
     surcoutMasseTrajet: surcoutMasseTrajet,
     resumeMasseTrajet: resumeMasseTrajet,
+    // Passages bas, chatières, eau : seuils et facteurs du graphe, phrases du résumé (fenêtre Itinéraire, feuille de
+    // route).
+    PASSAGES:          { SEUIL_BAS_M: SEUIL_BAS_M, SEUIL_CHATIERE_M: SEUIL_CHATIERE_M, CHATIERE_LONG_M: CHATIERE_LONG_M,
+                         CHATIERE_PROJ_M: CHATIERE_PROJ_M, EAU_FACTEUR: Object.assign({}, EAU_FACTEUR) },
+    textesPassages:    textesPassages,
     // « Vérifier le plan » (verifierPlan.js) : les tests du graphe eux-mêmes, jamais une copie, sinon l'outil et
     // l'itinéraire divergent. ⚠️ contrat : obstaclesDuPlan() → la liste que lit _buildGraph (plan ouvert) ;
     // obstaclesDe(zones, structures) → la même, sur des données fournies ;

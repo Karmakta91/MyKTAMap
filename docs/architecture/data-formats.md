@@ -146,6 +146,13 @@ par uid, les calques (`_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:natu
 écrite seulement pour une masse non exploitée) et l'import SIG (colonne `nature`, sans casse ni accents :
 `sigImport.js > natureDe`). Volume : `volumeExploite.js` (retirée du volume exploité et du vide). Garde-fous :
 `check-style-resolver.js`, `check-api-surface.js` (volume), `checkup-masse-non-exploitee.js`.
+→ **Profondeur d'une eau** : `"type": "eau"`, `"profondeurEau": "genoux"` = cran nommé, du moins au plus profond :
+`"flaque"` (< 0,3 m), `"genoux"` (genoux-cuisses, 0,3 à 1 m), `"profonde"` (> 1 m) ; **absent ou toute autre valeur =
+inconnue** (aucun plan existant ne change). ⚠️ Lecture unique : `styleResolver.js > ktaProfondeurEau(zone)` et la
+liste `KTA_CRANS_EAU` ; carte (bleu plus sombre à chaque cran, par le canon), fiche, exports et itinéraire. Fiche :
+quatre choix appliqués au toucher (`KtaConvertir.changerProfondeurEau`, une entrée ⏪ ; « Inconnue » retire le champ).
+Gardé par la session, la fusion par uid, les calques, le Tableur (colonne `profondeurEau`), l'export anonymisé, KMZ
+(`mkm:profondeurEau`), GeoJSON (propriété `profondeurEau`) et l'import SIG (même colonne, crans connus seulement).
 → **Rampes d'une masse au sol** : `"rampes": [{ "bord": 3, "fin": { "x": 1250.5, "y": 840 } }, { "bord": 1 }]` = bords bas
 des pentes, `bord` = indice du segment `points[bord]` → `points[bord + 1]` (le dernier rejoint le premier), un bord au
 plus une fois, liste triée ; `fin` (facultative, px du plan) = l'endroit où la pente atteint le cran (au-delà : plat ;
@@ -203,6 +210,15 @@ sans date reste sans date. Fiche : « Constaté le … » + mention de non-certi
 seulement — ni date, ni mention. Gardé par la session et
 l'export complet ; GeoJSON = propriété `dateConstat`, KMZ = `<Data name="mkm:dateConstat">`, GPX = `constat=…`
 dans `<cmt>` (les deux relus à l'import). **Jamais** dans l'export anonymisé (liste blanche).
+
+→ **POI chatière** (tag `chatiere`, `js/poiChatiere.js`) : `"hauteurLibre": 0.6` = mètres de vide dans le passage,
+nombre de 0,1 à 5 arrondi au centimètre. Facultatif : **absent = inconnue** (l'itinéraire la compte sous 1 m) ; rien
+n'est inventé pour une chatière existante. Saisie dans le formulaire du POI (« Hauteur libre (m) », virgule acceptée,
+texte illisible refusé), retiré si vidé ou si le tag n'est plus chatière ; fiche : « Hauteur libre : … ». ⚠️ Lecture
+unique : `KtaPoiChatiere.hauteur(point)` (valeur hors bornes = inconnue). Gardé par la session, la fusion par uid, les
+calques, le Tableur (colonne `hauteurLibre`), l'export anonymisé (mesure, rien d'identifiant), GeoJSON (propriété
+`hauteurLibre`, relue par l'import SIG), KMZ (`<Data name="mkm:hauteurLibre">`, relu à l'import). Lu par l'itinéraire
+(`multilevel-pathfinding.md` § Passages bas, chatières, eau).
 
 → **Identité stable (v2.1.0)** : chaque objet de carte (point, tracé, zone, structure) porte aussi
 `"uid": "pt_lq3x9a_k2f8m1"` (préfixe `pt_`/`rd_`/`zn_`/`st_` = famille **à la création**, puis date

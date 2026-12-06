@@ -1761,6 +1761,9 @@
           }
           out.precis = pr;
         }
+        // Chatière : hauteur libre (mètres), mesure du passage, rien d'identifiant ; l'itinéraire la lit et la revalide
+        // (poiChatiere.js > hauteur). 🩸 Sans window ici (garde-fou qui exécute la fonction seule) : nombre copié tel quel.
+        if (typeof p.hauteurLibre === "number" && Number.isFinite(p.hauteurLibre)) out.hauteurLibre = p.hauteurLibre;
         return out;
       });
     }
@@ -1815,6 +1818,11 @@
         if (typeof z.level === "number") out.level = z.level;
         // Zone sur plusieurs niveaux : géométrie du relevé, rien d'identifiant (même règle que les passages).
         if (Array.isArray(z.niveaux)) out.niveaux = z.niveaux.slice();
+        // Eau : cran de profondeur, mesure du relevé ; seuls les crans connus (styleResolver.js > KTA_CRANS_EAU, recopiés :
+        // pas de window ici), jamais un texte libre.
+        if (z.type === "eau" && ["flaque", "genoux", "profonde"].indexOf(z.profondeurEau) >= 0) {
+          out.profondeurEau = z.profondeurEau;
+        }
         return out;
       });
     }

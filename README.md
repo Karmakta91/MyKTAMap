@@ -222,7 +222,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (177 modules)
+## 🟢 L'application : modules JS (178 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -294,6 +294,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 |---|---|
 | `poiJonction.js` | POI qui relient des niveaux (`niveaux`, raccords validés), formulaire et modèle |
 | `poiDanger.js` | POI danger : date de constat et mention de non-certification |
+| `poiChatiere.js` | POI chatière : hauteur libre (formulaire, fiche), lue par l'itinéraire |
 | `poiPrecis.js` | Point précis d'un POI (le vrai lieu, icône décalée) : pose depuis la fiche, pointillé 2D |
 | `editor.js` | Points de session : formulaire (tags, photos), édition, repositionnement, suppression |
 | `road.js` | Tracés de session : dessin, rendu, intersections, routes embarquées des calques, magnétisme |
@@ -630,6 +631,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-recaler-secteur.js` | « Recaler une partie du plan » qui change l'échelle, rate ses repères (2 exacts, 3 aux moindres carrés), déplace un sommet hors du lasso ou en oublie un dedans, laisse un point précis ou une fin de rampe derrière, lit mal une saisie GPS (décimal, DMS) ; câblage et dictionnaires | pre-commit |
 | `check-reperes-releves.js` | Repères relevés : format du fichier qui dérive, fusion par uid fausse (plus ancien gagnant, repère supprimé qui ressuscite, deux repères pour un même point), relevé loin du plan écrit sans question (500 m), avertissement de la fiche au mauvais seuil, GPS jugé stable trop tôt ; câblage (session, fiche, Générateur, plan serveur déclaré) et dictionnaires | pre-commit |
 | `check-zones-cout.js` | Zone Comblé ou effondrée devenue bloquante, plus évitée quand un autre chemin existe, traversée sans le dire, distance gonflée par son coût, ou `inaccessible` plus dure | pre-commit |
+| `check-iti-passages.js` | Passage bas, chatière ou eau profonde qui bloque l'itinéraire, n'est plus contourné quand sa case est cochée, n'est plus dit, ralentissement faux ; hauteur de chatière ou cran d'eau mal lus | pre-commit |
 | `check-popups-natives.js` | `alert` / `confirm` / `prompt` natifs (cliquet à 0) | pre-commit |
 | `check-portee-reglages.js` | Réglage global rangé dans la config du plan, ou réglage rapatrié inatteignable depuis l'accueil | pre-commit |
 | `check-position-confirmee.js` | Urgence / « Y aller » qui redemande une position déjà sûre (ou part d'une position non confirmée) | pre-commit |
@@ -790,6 +792,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-raccords.js` | Règle stricte des jonctions (galeries parallèles : pas de traversée du mur) et « 🔗 Raccords à vérifier » : Raccorder, Ctrl+Z, Ignorer retenu au rechargement |
 | `smoke/checkup-verifier-plan.js` | « Vérifier le plan » depuis l'Éditeur de données : liste par gravité, clic qui centre et ouvre la fiche, Précédent / Suivant, « vu, normal » retenu au rechargement, avertissement à la saisie, C4 à C10 (piliers détectés en double, Raccorder), renvoi des liaisons |
 | `smoke/checkup-verifier-plan-auto.js` | Passe légère de Vérifier le plan : pastilles (carte et tuile Éditeur de données), un seul toast, rien à la réouverture au même nombre, un nouveau s'il change, rien pendant l'urgence ni en lecture seule, moteur qui lève sans effet, tâches longues pendant la passe |
+| `smoke/checkup-iti-passages.js` | Fiche d'un POI chatière (hauteur libre), fiche d'une eau (crans, rendu), cases « Éviter : … » de l'itinéraire : contourné si possible, traversé et dit sinon (toast, fenêtre, feuille de route) ; Chromium et WebKit |
 | `smoke/checkup-comble-itineraire.js` | Comblé et effondrement sur le relevé fictif : évités quand un détour existe, traversés et dits sinon (résultat, toast de « Y aller »), sortie d'urgence et brancard, `inaccessible` toujours dure, C12 de « Vérifier le plan » en « À revoir » |
 | `smoke/checkup-recalage-scan.js` | « Recaler des données sur un autre scan » sur des jeux fictifs |
 | `smoke/checkup-recaler-secteur.js` | « Recaler une partie du plan » sur le relevé fictif calé en mer : carte grisée sans calage, contour par vrais clics, repères GPS (décimal, DMS, écarts en mètres), aperçu, Appliquer (secteur à sa vraie position, jonction étirée, une étape ⏪), ⏪ qui remet tout, lecture seule |
@@ -939,6 +942,26 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 #### Après la v2.37.0 — tranche de la dalle autour d'un puits, vue du niveau du dessus (branche `tranche-puits`)
 
 - 🧊 **vue 3D : la bouche d'un puits a ses parois sur l'épaisseur de la dalle, vue du niveau du dessus** (`js/vue3dObjets.js > _puits`, `vue3d.md` § Niveaux entremêlés et § Contrats (passages), `checkup-vue-3d.js` § 50 sexies `KTA_V3D_SEUL=tranche-puits`) : un puits qui relie un niveau à un niveau du dessus entremêlé avec plancher (dalle) se voyait bien d'en bas, mais d'en haut le bord de la bouche était un trait plat : la dalle paraissait sans épaisseur et l'on voyait directement le sol du dessous. Les parois du puits descendaient jusqu'au plafond du niveau du dessous, qui est ici au-dessus de notre sol : elles n'avaient aucune hauteur. Elles descendent maintenant au moins jusqu'à la face du dessous de la dalle, que la bouche troue à sa hauteur (percement sans parallaxe) ; mixte et structures, défaut antérieur au lot `plafond-debouche`. Le bord d'un sol abaissé « Jusqu'en bas » était déjà juste et le reste.
+
+#### Après la v2.37.0 — itinéraire : passages bas, chatières et profondeur d'eau (branche `iti-eviter-bas-auto`)
+
+- 🧭 **Itinéraire : trois cases « Éviter : passages bas < 1,5 m / chatières < 1 m / eau profonde »** (`js/pathfinder.js >
+  _coutPassagesSegment`, `_chatieresDe`, `_preparerPassages`, `textesPassages`, `_coutMasseSegment > sousBas`,
+  `js/interfaceItineraire.js > _optsPassages`, `_lignesPassagesTrajet`, `js/interPlanRoute.js > _eviterDe`,
+  `js/itiGuidage.js > ouvrirFeuilleDeRoute`, `lang/*.json` `iti.passages.*`). Décochées par défaut, mémorisées par plan ;
+  cochée, le passage est contourné dès qu'un autre chemin existe, traversé sinon et dit (« Aucun autre chemin ne
+  l'évite »), jamais une impasse. Sans case, une chatière (1,8 m, même grille que la masse au sol, jamais coupée) et
+  une eau genoux-cuisses (×1,5) ou profonde (×3) ralentissent le temps estimé (fenêtre, guidage, sortie d'urgence).
+- 🕳️ **Chatière : champ « Hauteur libre (m) »** dans la fenêtre du point (`js/poiChatiere.js`, nouveau ; `js/editor.js`,
+  fiche `js/utils.js > buildPointPopupHtml`), champ `hauteurLibre` ; vide = inconnue, comptée sous 1 m.
+- 💧 **Eau : profondeur en crans** Inconnue / Flaque / Genoux-cuisses / Profonde dans la bulle de la zone
+  (`js/utils.js > _eauHtml`, `js/convertirObjet.js > changerProfondeurEau`), champ `profondeurEau` ; bleu plus sombre à
+  chaque cran par le canon (`js/styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`).
+- Données : session, calques, Tableur, export anonymisé, KMZ (`mkm:hauteurLibre`, `mkm:profondeurEau`) et GeoJSON
+  (propriétés, relues par l'import SIG) ; un ancien plan sans ces champs garde le comportement d'avant.
+- Garde-fous : `scripts/check-iti-passages.js` (pre-commit), `scripts/smoke/checkup-iti-passages.js` (Chromium et
+  WebKit) ; `check-uid.js` compte le nouveau setter. Doc : `multilevel-pathfinding.md` § Passages bas, chatières, eau,
+  `data-formats.md`, guides FR / EN / ES, aide intégrée. L'eau profonde en 3D reste au backlog (`vue3d-eau-profonde`).
 
 #### Après la v2.37.0 — plafond au-dessus d'un débouché ou d'un puits, niveau contenu dans celui du dessous (branche `plafond-debouche`)
 

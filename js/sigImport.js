@@ -626,6 +626,21 @@
     return v === "non-exploitee";
   }
 
+  // Eau : colonne « profondeurEau » de l'export GeoJSON, seuls les crans connus (styleResolver.js > KTA_CRANS_EAU) ;
+  // toute autre valeur = inconnue (rien n'est écrit).
+  function profondeurEauDe(props) {
+    const k = props ? _trouverCle(props, "profondeurEau") : null;
+    if (!k || props[k] == null) return null;
+    const v = String(props[k]).trim().toLowerCase();
+    return (window.KTA_CRANS_EAU || []).indexOf(v) >= 0 ? v : null;
+  }
+  // Chatière : colonne « hauteurLibre » (mètres), revalidée (poiChatiere.js > hauteurValide).
+  function hauteurLibreDe(props) {
+    const k = props ? _trouverCle(props, "hauteurLibre") : null;
+    if (!k || props[k] == null || !window.KtaPoiChatiere) return null;
+    return window.KtaPoiChatiere.hauteurValide(props[k]);
+  }
+
   // Galerie volontairement condamnée (colonne « condamne » de l'export GeoJSON) : vrai, 1, oui, true.
   function condamneDe(props) {
     const k = props ? _trouverCle(props, "condamne") : null;
@@ -904,6 +919,8 @@
       };
       const lvl = _niveauDe(p.props);
       if (lvl !== null) o.level = lvl;
+      const hl = o.tags[0] === "chatiere" ? hauteurLibreDe(p.props) : null;
+      if (hl !== null) o.hauteurLibre = hl;
       points.push(o);
     });
 
@@ -945,6 +962,7 @@
       const o = { type: rZ.type, points: pts };
       if (z.nom) o.note = z.nom;
       if (rZ.famille !== "roads" && condamneDe(z.props)) o.condamne = true;
+      if (rZ.type === "eau" && profondeurEauDe(z.props)) o.profondeurEau = profondeurEauDe(z.props);
       if (rZ.type === "masse-sol") {
         const c = combleDe(z.props, cleComble);
         if (c !== null) o.comble = c;

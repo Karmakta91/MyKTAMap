@@ -894,6 +894,8 @@ Les **zones inaccessibles ⛔**, elles, ne sont **jamais traversées**, sauf si 
 
 Les zones **Comblé** et **Effondrement** ne bloquent jamais : l'itinéraire les **évite dès qu'un autre chemin existe**, même beaucoup plus long. Sans autre chemin, il passe quand même et le résultat le dit (**Passe par une zone Comblé sur 12 m : aucun autre chemin ne l'évite**). Pas de case à cocher : c'est toujours le cas, sortie d'urgence et itinéraire vers un autre plan compris. Une galerie tracée volontairement à travers un Comblé reste donc praticable ; « Vérifier le plan » la signale pour que tu confirmes.
 
+**Passages difficiles** : trois cases, décochées au départ et mémorisées avec tes préférences — **Éviter : passages bas < 1,5 m** (un sol relevé qui laisse moins de 1,5 m sous le plafond), **Éviter : chatières < 1 m** (une chatière dont la hauteur libre est sous 1 m, ou n'est pas renseignée) et **Éviter : eau profonde** (une eau de profondeur « Profonde »). Cochée, l'itinéraire contourne ce passage **dès qu'un autre chemin existe** ; sinon il passe quand même et le dit (« Passe par une chatière (hauteur inconnue). Aucun autre chemin ne l'évite. »). Même sans case, une chatière ralentit le temps estimé sur sa longueur (1,8 m) : courbé entre 1 et 1,8 m de haut, à plat ventre en dessous ou sans hauteur ; une eau **genoux-cuisses** ou **profonde** le ralentit aussi, et la fenêtre Itinéraire comme la feuille de route le disent (« Eau profonde (plus d'1 m) sur ~8 m »). La **hauteur libre** d'une chatière se saisit dans la fenêtre du point (champ « Hauteur libre (m) », visible pour une chatière), la **profondeur** d'une eau dans sa bulle : **Inconnue**, **Flaque** (moins de 0,3 m), **Genoux-cuisses** (0,3 à 1 m) ou **Profonde** (plus d'1 m) ; sur la carte, l'eau est d'un bleu plus sombre à chaque cran. Les deux suivent le plan dans les exports **KMZ** et **GeoJSON**.
+
 ---
 
 ## 🌀 Liaisons inter-plan
@@ -1061,7 +1063,7 @@ Dans le groupe **⬛ Zones**, des surfaces fermées pour annoter le plan :
 |---|---|---|
 | ⬛ **Comblé** | gris foncé | **évité** dès qu'un autre chemin existe ; sinon traversé, et le résultat le dit |
 | 🟥 **Effondrement** | rouge | comme le Comblé |
-| 🟦 **Eau** | bleu | aucun |
+| 🟦 **Eau** | bleu, plus sombre selon sa profondeur | ralentit selon sa profondeur ; **profonde** évitée si la case est cochée |
 | ⛔ **Inaccessible** | hachures rouge sombre / noir | **bloque** le passage |
 
 Appuie sur un type, pose au moins 3 points (en pointillé), puis ferme la zone : **re-tape le premier point** (un cercle l'entoure dès le 3e point) ou appuie sur **✅ Fermer la zone en cours**. L'outil reste allumé : tape directement la zone suivante, et re-appuie sur le type pour l'éteindre. Quel que soit l'ordre de tracé, l'eau s'affiche dessous, puis le sol relevé ou abaissé, les zones Comblé, les effondrements, et l'inaccessible par-dessus les autres zones ; les structures (piliers, murs, fronts de taille) restent toujours au-dessus des zones. Le **sol relevé**, le **sol abaissé** et la **zone jonction** se dessinent de la même façon, depuis le groupe **⬛ Sol et relief** (ci-dessous).

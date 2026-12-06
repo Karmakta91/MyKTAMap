@@ -25,10 +25,20 @@ function _escapeHtml(s) { return window.ktaEsc(s); }
 // itiGuidage.js et le pointillé de road.js les lisent, y compris après rechargement.
 // Les TROIS créations d'itinéraire de ce fichier passent par ici.
 function _champsGuidage(result) {
-  return {
+  const out = {
     raccords:   Array.isArray(result && result.raccords)   ? result.raccords   : [],
     carrefours: Array.isArray(result && result.carrefours) ? result.carrefours : []
   };
+  // Cases « Éviter : … » du calcul : la feuille de route dit « aucun autre chemin ne l'évite » (pathfinder.js >
+  // textesPassages).
+  if (result && result.eviter) out.eviter = Object.assign({}, result.eviter);
+  return out;
+}
+
+// Cases « Éviter : passages bas / chatières < 1 m / eau profonde » des préférences → options du moteur.
+function _optsPassages(avoidPrefs) {
+  return { eviterBas: !!(avoidPrefs && avoidPrefs.eviterBas), eviterChatieres: !!(avoidPrefs && avoidPrefs.eviterChatieres),
+           eviterEau: !!(avoidPrefs && avoidPrefs.eviterEau) };
 }
 
 // Plan sans aucun tracé → on avertit au lancement : le calcul échouerait sur un message technique
@@ -169,7 +179,7 @@ function _optsEvitement(avoidPrefs, evC) {
              avoidZones: Array.isArray(evC.avoidZones) ? evC.avoidZones : [],
              respecterInaccessibles: evC.respecterInaccessibles !== false, brancard: evC.brancard === true };
   }
-  return {
+  return Object.assign({
     avoidPoints: avoidPrefs.points || [],
     avoidTags:   avoidPrefs.tags   || [],
     avoidZones:  avoidPrefs.zones  || [],
@@ -177,7 +187,7 @@ function _optsEvitement(avoidPrefs, evC) {
     respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
     avoidRadius: avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS,
     corde: avoidPrefs.corde === true
-  };
+  }, _optsPassages(avoidPrefs));
 }
 
 // Origine d'un itinéraire : {x, y} et le niveau s'il est connu (waypoint de départ `level`).
@@ -355,6 +365,8 @@ window.itineraireYAller = function(x, y, nom, opts) {
       // Zone Comblé ou effondrée traversée faute d'autre chemin (sortie d'urgence tracée comprise) : on le dit.
       const alerteZones = window.Pathfinder.texteZonesTraversees(result.zonesTraversees);
       if (alerteZones) _toastIti("⚠️ " + alerteZones, "warn");
+      // Passage qu'une case « Éviter : … » visait, pris faute d'autre chemin : on le dit aussi.
+      _textesPassagesTrajet(result.path, result.eviter, true).forEach(function(txt) { _toastIti("⚠️ " + txt, "warn"); });
 
     } catch(err) {
       window.ktaAlerte(window.I18n.t("iti.err.compute", { err: (err.message || err) }), { type: "erreur" });
@@ -498,6 +510,24 @@ function _masseTrajetM(points) {
   const r = P && typeof P.resumeMasseTrajet === "function" ? P.resumeMasseTrajet(points) : null;
   return r ? { extraM: r.extraPx / sc, courbeM: r.courbePx / sc, ramperM: r.ramperPx / sc }
     : { extraM: 0, courbeM: 0, ramperM: 0 };
+}
+// Phrases « passe par une chatière (~x m de haut) », « eau … sur ~d », « passage bas … » d'un trajet (pathfinder.js >
+// textesPassages) ; `seulsInevitables` : seulement ce qu'une case visait et que le trajet prend quand même.
+function _textesPassagesTrajet(points, eviter, seulsInevitables) {
+  const P = window.Pathfinder;
+  if (!P || typeof P.textesPassages !== "function" || typeof P.resumeMasseTrajet !== "function") return [];
+  const resume = P.resumeMasseTrajet(points);
+  const tous = P.textesPassages(resume, eviter);
+  if (!seulsInevitables) return tous;
+  const sans = P.textesPassages(resume, null);
+  return tous.filter(function(t) { return sans.indexOf(t) < 0; });
+}
+// Lignes d'alerte du résumé (fenêtre Itinéraire), "" s'il n'y a rien à dire.
+function _lignesPassagesTrajet(points, eviter) {
+  return _textesPassagesTrajet(points, eviter, false).map(function(txt) {
+    return '<div class="kta-iti-result-row kta-guid-alerte kta-iti-passages">' + window.ktaIcone("triangle-alert") + " " +
+      window.ktaEsc(txt) + '</div>';
+  }).join("");
 }
 // Phrase « passe par une masse au sol (courbé / à plat ventre sur ~X m) », ou "" (moins de 0,5 m en tout).
 function _ligneMasseTrajet(m) {
@@ -1172,7 +1202,7 @@ async function _replanifierDepuis(px, py, niveau, opts) {
     }
     const result = await (discret ? _sansIndicateur : _withItiComputeLoader)(function() {
       if (evC) return window.Pathfinder.computeRoute([origin].concat(restantes), _optsEvitement(avoidPrefs, evC));
-      return window.Pathfinder.computeRoute([origin].concat(restantes), {
+      return window.Pathfinder.computeRoute([origin].concat(restantes), Object.assign({
         avoidPoints: sec ? (sec.avoidPoints || []) : (avoidPrefs.points || []),
         avoidTags:   sec ? [] : (avoidPrefs.tags   || []),
         avoidZones:  sec ? [] : (avoidPrefs.zones  || []),
@@ -1180,7 +1210,7 @@ async function _replanifierDepuis(px, py, niveau, opts) {
         respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
         avoidRadius: sec ? (sec.avoidRadius || 30) : (avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS),
         corde: !sec && avoidPrefs.corde === true
-      });
+      }, sec ? {} : _optsPassages(avoidPrefs)));
     });
     // road.waypoints garde TOUTES les étapes (validées incluses) ; seul l'ancien point 0 tracker est
     // remplacé par la position recalée.
@@ -1247,7 +1277,11 @@ function _getItiAvoidPrefs() {
       // garde le comportement par défaut (respecter).
       respecterInaccessibles: obj.respecterInaccessibles !== false,
       // Puits sans échelon entre niveaux : hors itinéraire sauf équipe équipée (case cochée exprès).
-      corde: obj.corde === true
+      corde: obj.corde === true,
+      // Passages bas, chatières sous 1 m, eau profonde : évités si possible, cases décochées par défaut.
+      eviterBas: obj.eviterBas === true,
+      eviterChatieres: obj.eviterChatieres === true,
+      eviterEau: obj.eviterEau === true
     };
   } catch(e) {
     return { points: [], tags: [], zones: [], radius: ITI_AVOID_DEFAULT_RADIUS,
@@ -1428,6 +1462,21 @@ function _htmlSectionAvoidItineraire(prefs) {
               (prefs.respecterInaccessibles === false ? '' : ' checked') + '>' +
             '<span>' + window.I18n.t("iti.inacc.label") + '</span>' +
           '</label>' +
+        '</div>' +
+
+        // Passages difficiles : évités dès qu'un autre chemin existe, jamais une impasse (pathfinder.js > passages).
+        '<div class="kta-iti-avoid-group">' +
+          '<div class="kta-iti-avoid-group-titre">' + window.ktaIcone("snail") + " " + window.I18n.t("iti.passages.title") + '</div>' +
+          [["kta-iti-eviter-bas", "eviterBas", "iti.passages.eviterBas"],
+           ["kta-iti-eviter-chatieres", "eviterChatieres", "iti.passages.eviterChatieres"],
+           ["kta-iti-eviter-eau", "eviterEau", "iti.passages.eviterEau"]].map(function(c) {
+            return '<label class="kta-iti-avoid-zone-row">' +
+                     '<input type="checkbox" id="' + c[0] + '" data-kta-passage="' + c[1] + '"' +
+                       (prefs[c[1]] === true ? ' checked' : '') + '>' +
+                     '<span>' + window.ktaEsc(window.I18n.t(c[2])) + '</span>' +
+                   '</label>';
+          }).join("") +
+          '<p class="kta-iti-help" style="margin:2px 0 0; font-size:11.5px;">' + window.ktaEsc(window.I18n.t("iti.passages.help")) + '</p>' +
         '</div>' +
 
         // Plan multi-niveau : les puits sans échelon (jps) ne servent qu'à une équipe équipée.
@@ -1649,6 +1698,13 @@ function _bindAvoidSectionHandlers() {
       _setItiAvoidPrefs(p);
     });
   }
+  document.querySelectorAll("input[data-kta-passage]").forEach(function (cb) {
+    cb.addEventListener("change", function () {
+      const p = _getItiAvoidPrefs();
+      p[cb.dataset.ktaPassage] = !!cb.checked;
+      _setItiAvoidPrefs(p);
+    });
+  });
   const cordeCb = document.getElementById("kta-iti-corde");
   if (cordeCb) {
     cordeCb.addEventListener("change", function () {
@@ -1670,6 +1726,8 @@ function _bindAvoidSectionHandlers() {
       // Sûr = sans corde : les puits sans échelon repartent hors itinéraire.
       const cbC = document.getElementById("kta-iti-corde");
       if (cbC) cbC.checked = false;
+      // Passages difficiles : retour aux cases décochées (le défaut).
+      document.querySelectorAll("input[data-kta-passage]").forEach(function (cb) { cb.checked = false; });
       _rafraichirListeAvoidPoints();
       _rafraichirChipsAvoidTags();
       _rafraichirListeAvoidZones();
@@ -1758,7 +1816,7 @@ window.ouvrirItinerairModal = function() {
     statusActuel =
       '<div class="kta-iti-result" id="kta-iti-status-block" style="display:block; margin-bottom:10px;" ' +
            'data-distm="' + distActMeters + '" data-extram="' + masseAct.extraM + '" data-nbwp="' + nbWpAct + '">' +
-        _ligneMasseTrajet(masseAct) +
+        _ligneMasseTrajet(masseAct) + _lignesPassagesTrajet(existingItinerary.points, existingItinerary.eviter) +
         '<div class="kta-iti-result-row"><strong>' + window.I18n.t("iti.result.distance") + '</strong> ' + window.formatDistance(distActMeters, 1) + '</div>' +
         '<div class="kta-iti-result-row"><strong>' + window.I18n.t("iti.result.time") + '</strong> ' +
           '<span id="kta-iti-temps-val">' + _formatTempsMinutes(tempsActMin) + '</span> ' +
@@ -2211,7 +2269,10 @@ window.ouvrirItinerairModal = function() {
           respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
           avoidRadius: avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS,
           // Équipe équipée : les puits sans échelon entre niveaux deviennent praticables.
-          corde: avoidPrefs.corde === true
+          corde: avoidPrefs.corde === true,
+          eviterBas: avoidPrefs.eviterBas === true,
+          eviterChatieres: avoidPrefs.eviterChatieres === true,
+          eviterEau: avoidPrefs.eviterEau === true
         });
       });
       // 🩸 La modale a pu être fermée pendant l'await : écrire dans resEl détaché puis chercher
@@ -2250,7 +2311,7 @@ window.ouvrirItinerairModal = function() {
       resEl.innerHTML =
         fallbackHtml +
         zonesHtml +
-        _ligneMasseTrajet(masseCalc) +
+        _ligneMasseTrajet(masseCalc) + _lignesPassagesTrajet(result.path, result.eviter) +
         raccordHtml +
         '<div class="kta-iti-result-row"><strong>' + window.I18n.t("iti.result.distance") + '</strong> ' + window.formatDistance(distM, 1) + '</div>' +
         '<div class="kta-iti-result-row"><strong>' + window.I18n.t("iti.result.time") + '</strong> ' + _formatTempsMinutes(tempsCalcMin) + '</div>' +
