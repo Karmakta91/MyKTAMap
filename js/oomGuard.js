@@ -12,7 +12,8 @@
 // récent présent → kill brutal probable → modale d'explication.
 // Expose window.OOMGuard : start() (après lancerApplication) · showToast(msg, type, opts) — type info / success
 //   / warn / error, file d'attente derrière le splash ; opts.important survit à « Silence » ; opts.groupe
-//   fusionne les toasts émis à quelques ms d'écart · toastAutorise(type, opts) (même décision pour un toast
+//   fusionne les toasts émis à quelques ms d'écart ; opts.action { libelle, onClick } ajoute un bouton (le toast
+//   se ferme au clic, reste 10 s ; ignoré avec opts.groupe) · toastAutorise(type, opts) (même décision pour un toast
 //   maison) · niveauNotifs() / setNiveauNotifs("all"|"essential"|"silent") · flushPendingToasts().
 // ⚠️ UN SEUL GOULOT pour les toasts, décision PURE `_decisionToast` (exécutée par scripts/check-notifs.js) :
 //   all = tout, vibration sur warn/error · essential = pas d'« info » (confirmation d'un geste visible),
@@ -59,7 +60,7 @@
     }
     return pile;
   }
-  function _renderToast(message, type) {
+  function _renderToast(message, type, action) {
     const t = function(k, p) { return window.I18n ? window.I18n.t(k, p) : k; };
     type = _typeToast(type);
     const pile = _pileToasts();
@@ -95,6 +96,14 @@
       '<button class="kta-toast-close" aria-label="' + t("oom.toast.closeAria") + '">✕</button>';
     toast.querySelector(".kta-toast-icon").textContent = icon;
     toast.querySelector(".kta-toast-msg").textContent  = message;
+    let btnAction = null;
+    if (action && action.libelle && typeof action.onClick === "function") {
+      btnAction = document.createElement("button");
+      btnAction.type = "button";
+      btnAction.className = "kta-btn kta-btn-ghost kta-btn-small kta-toast-action";
+      btnAction.textContent = action.libelle;
+      toast.insertBefore(btnAction, toast.querySelector(".kta-toast-close"));
+    }
 
     pile.appendChild(toast);
 
@@ -109,8 +118,15 @@
     _fermetures.set(toast, dismiss);
 
     toast.querySelector(".kta-toast-close").addEventListener("click", dismiss);
+    if (btnAction) {
+      btnAction.addEventListener("click", function() {
+        dismiss();
+        try { action.onClick(); } catch (e) { console.warn("[OOMGuard] action du toast :", e); }
+      });
+    }
 
-    const autoMs = (type === "info" || type === "success") ? 6000 : 10000;
+    // Un bouton à lire puis toucher : le temps d'un avertissement.
+    const autoMs = (type === "info" || type === "success") && !btnAction ? 6000 : 10000;
     setTimeout(function() {
       if (toast.parentNode) dismiss();
     }, autoMs);
@@ -178,10 +194,10 @@
     if (!d.afficher) { console.log("[OOMGuard] 🔕 toast tu (" + type + ") :", message); return; }
     // Splash encore affiché : en file (un toast derrière le dégradé serait invisible).
     if (!_splashGone) {
-      _toastQueue.push({ message: message, type: type, vibrer: d.vibrer });
+      _toastQueue.push({ message: message, type: type, vibrer: d.vibrer, action: opts && opts.action });
       return;
     }
-    _renderToast(message, type);
+    _renderToast(message, type, opts && opts.action);
     // Vibration selon le réglage (pas en « Essentiel » pour un warn) ; préférence et support : kta_vibrate.
     if (d.vibrer && window.kta_vibrate) window.kta_vibrate.error();
   }
@@ -213,7 +229,7 @@
       // 3) Toasts en attente.
       while (_toastQueue.length > 0) {
         const t = _toastQueue.shift();
-        _renderToast(t.message, t.type);
+        _renderToast(t.message, t.type, t.action);
         if (t.vibrer && window.kta_vibrate) window.kta_vibrate.error();   // vibration décidée à l'émission
       }   // tous à la suite : ils s'empilent, le plafond garde les plus récents
     }, 400);
@@ -535,7 +551,7 @@
       // Pas de modale kill générique ici (déjà écartée) : seulement les toasts en attente.
       while (_toastQueue.length > 0) {
         const t = _toastQueue.shift();
-        _renderToast(t.message, t.type);
+        _renderToast(t.message, t.type, t.action);
         if (t.vibrer && window.kta_vibrate) window.kta_vibrate.error();   // vibration décidée à l'émission
       }
     }

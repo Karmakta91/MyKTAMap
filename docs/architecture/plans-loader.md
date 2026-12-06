@@ -1301,9 +1301,19 @@ les galeries → tracés » plus bas.
 - **Couleurs par plan** sur l'appareil : `myktamap_detect_couleurs_v1_<plan>` (classes `a`, `b`, `f`, et `g` des
   galeries), jamais dans la session ni dans
   l'export du profil (exclues dans `profileExportImport.js`), retirées avec le plan (`purgeAssociatedData`).
+- **Corriger après coup** : rien dans le bandeau ne retouche une structure posée ; la retouche est celle de la carte
+  (`ajusterSommets.js`, appui long). Pour qu'elle se découvre : après le premier « Ajouter » qui pose une surface
+  (pilier, mur…) sur la carte (`ctx.astuceRetouche`, absent au Générateur), un toast `success` une fois par appareil
+  (`myktamap_detect_astuce_retouche_v1` = `"1"`), avec un bouton **Aide** (`OOMGuard.showToast` > `opts.action`) vers
+  la fiche d'aide `detection` (`interfaceDocs.js > AIDE_SECTIONS`). 🩸 Toast tu par le réglage des notifications : la
+  clé n'est pas posée, l'astuce revient au prochain « Ajouter ». Le bandeau garde un support (`.kta-detect-entete
+  .kta-aide-ctx-entete`, rond à cheval sur son bord haut, hors du flux) que `_majBandeau` remet après chaque
+  réécriture : le bouton d'aide contextuelle (`AIDE_PAR_MODALE["kta-detect-bandeau"]`, même fiche, au Générateur
+  aussi) n'est posé qu'à l'entrée du bandeau dans la page. Une rangée de plus haussait le bandeau sur la carte.
 - Vue tournée : redressée et rotation bloquée pendant le parcours (`MapBearing.suspend("detection")`). Plan quitté :
   parcours fermé (`main.js > _libererRessourcesPlanPrecedent`). Lecture seule : refusé (`ktaEditionRefusee`).
-- Garde-fous : `scripts/check-detection.js` (moteur, pre-commit) · `scripts/smoke/checkup-detection.js` (parcours) ·
+- Garde-fous : `scripts/check-detection.js` (moteur, pre-commit) · `scripts/smoke/checkup-detection.js` (parcours,
+  astuce du premier « Ajouter », bouton d'aide du bandeau) ·
   `scripts/smoke/checkup-remplir.js` (Remplir au clic) · `scripts/smoke/checkup-remplir-front.js` (Remplir sur un
   front : suivi du trait, arrêt au carrefour, raccord exact) · `scripts/smoke/checkup-remplir-annuler.js` (retirer un
   remplissage au toucher, par Ctrl+Z ou « Retirer le dernier », structures et galeries, historique global intact) ·
