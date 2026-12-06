@@ -2201,16 +2201,17 @@
     ajouter(lots.opaque, e.mats.opaque, 0, "passage");
     ajouter(lots.lumineux, e.mats.lumineux, 1, "cadre");
     if (v.acces) _ajouterAcces(lots, ajouter);
-    let y0 = Infinity, y1 = -Infinity;
+    let y0 = Infinity, y1 = -Infinity, yo = -Infinity;
     [lots.parois, lots.paroisPente, lots.opaque].forEach(function (l) {
       for (let i = 1; i < l.p.length; i += 3) { y0 = Math.min(y0, l.p[i]); y1 = Math.max(y1, l.p[i]); }
     });
+    for (let i = 1; i < lots.opaque.p.length; i += 3) yo = Math.max(yo, lots.opaque.p[i]);
     const n = function (l) { return l.p.length / 9; };
     v.stats = { triangles: n(lots.parois) + n(lots.paroisPente) + n(lots.opaque) + n(lots.lumineux),
       bouchesSol: n(lots.sol),
       bouchesPlafond: n(lots.plafond) + n(lots.plafondConduit), conduit: v.conduit || null,
       cadre: n(lots.lumineux) > 0, yMin: Number.isFinite(y0) ? +y0.toFixed(2) : null,
-      yMax: Number.isFinite(y1) ? +y1.toFixed(2) : null,
+      yMax: Number.isFinite(y1) ? +y1.toFixed(2) : null, yMaxOpaque: Number.isFinite(yo) ? +yo.toFixed(3) : null,
       cielVu: g.children.some(function (o) { return o.userData.famille === "ciel"; }),
       marches: v.relMarches || null };
     if (v.acces) Object.assign(v.stats, _statsAcces(v, lots, g));
@@ -2421,10 +2422,12 @@
 
   // Colimaçon d'une cage d'escalier (contrat : vue3d.js > COLIMACON, _heliceDe) : noyau plein, une dalle par marche
   // (du noyau aux parois, épaisse d'une hauteur de marche), palier du niveau au-dessus de la bouche quand une volée
-  // descend, palier d'arrivée de la volée qui monte. Un seul lot : un maillage par escalier.
+  // descend, palier d'arrivée de la volée qui monte. Un seul lot : un maillage par escalier. ⚠️ contrat : le noyau
+  // s'arrête au dessus du palier le plus haut (vu du niveau d'arrivée, rien ne dépasse de son sol).
   // Relevé (etat().volumes > marches) : { haut, bas : { n, marche, dernier, H (m), delta (°), quarts } | null,
-  // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas : celui de la première marche de la
-  // volée qui descend, noyau : rayon (m), dalles : nombre de dalles posées }.
+  // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas :
+  // celui de la première marche de la volée qui descend, noyau : rayon (m), noyauHaut : dessus du noyau (m),
+  // dalles : nombre de dalles posées }.
   function _colimacon(v, lot, Q, col) {
     const C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
     let dalles = 0;
@@ -2449,7 +2452,7 @@
       for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, k * hm);
       // Palier d'arrivée, 2 mm sous le sol du niveau du dessus (pas de scintillement avec lui quand il est montré).
       dalle(fin, fin + C.palier, f.H - 0.002);
-      y1 = f.H;
+      y1 = f.H - 0.002;
       R.haut = rel(f);
       R.sommet = milieu(fin + d);
     }
@@ -2467,7 +2470,8 @@
       const a = 2 * Math.PI * k / C.cotesNoyau;
       noyau.push(Q(C.noyau * Math.cos(a), C.noyau * Math.sin(a)));
     }
-    _prisme(lot, _sensPositif(noyau), y0, y1 + C.poteau, col, true);
+    _prisme(lot, _sensPositif(noyau), y0, y1, col, true);
+    R.noyauHaut = +y1.toFixed(3);
     R.dalles = dalles;
     v.relMarches = R;
   }

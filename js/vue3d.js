@@ -778,16 +778,17 @@
   // _suivreColimacon) et que le passage de tête reste ≥ COLIMACON.tete sous toute marche et tout palier.
   // Sans niveau lié au-dessus (eso vers le jour, esf fermé) : la volée monte de la hauteur du niveau plus
   // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé).
+  // Rien du colimaçon ne dépasse le dessus de son palier le plus haut (le noyau s'y arrête) : vu du niveau d'arrivée,
+  // rien ne se dresse au-dessus de son sol.
   // À pied (mode libre, hauteur d'yeux ; vue3dDeplacement.js > _pasSurPlace) : dans la cage, on ne se tient que sur
   // une marche ou un palier ; un pas passe si la marche d'arrivée la plus proche de la hauteur des pieds est à
   // COLIMACON.pas au plus (on monte et l'on descend marche à marche, on entre et l'on sort par le palier ou les
   // premières marches), jamais dans le noyau ; hors de la tranche du niveau, le corps reste à COLIMACON.paroi des
   // parois de la cage. La caméra suit la vis lissée (`vu` : une rampe par les milieux des marches).
   // `min` : dénivelé minimal d'une volée (données incohérentes) ; `hyst` : hystérésis de la bascule de niveau ;
-  // `poteau` : le noyau dépasse d'autant le palier du haut ; `foulee` : pas découpé près d'une cage (m) ; `lent` :
-  // allure sur les marches (part de la vitesse).
+  // `foulee` : pas découpé près d'une cage (m) ; `lent` : allure sur les marches (part de la vitesse).
   const COLIMACON = { marche: 0.2, tour: 2.5, tete: 1.9, noyau: 0.15, corps: 0.12, palier: Math.PI / 3, pas: 0.25,
-    paroi: 0.15, min: 0.3, hyst: 0.15, cotesNoyau: 8, poteau: 0.9, foulee: 0.08, lent: 0.5 };
+    paroi: 0.15, min: 0.3, hyst: 0.15, cotesNoyau: 8, foulee: 0.08, lent: 0.5 };
 
   // Volée haute de H m → { H, n (contremarches), dernier (m, la dernière), delta (rad), quarts (quarts de tour du
   // palier de départ au palier d'arrivée) } ; en cache par hauteur.
