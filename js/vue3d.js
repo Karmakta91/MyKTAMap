@@ -816,7 +816,8 @@
       return true;
     };
     let best = null;
-    for (let m = 1; n > 1 && m <= 4 * Math.ceil(H / C.marche / 8) + 8; m++) {
+    const mMax = n > 1 ? 4 * Math.ceil(H / C.marche / 8) + 8 : 0;
+    for (let m = 1; m <= mMax; m++) {
       const d = (m * Math.PI / 2 - C.palier) / (n - 1);
       if (d <= 1e-6 || (best !== null && Math.abs(d - d0) >= Math.abs(best.d - d0)) || !tete(d)) continue;
       best = { d: d, m: m };

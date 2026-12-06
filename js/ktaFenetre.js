@@ -57,8 +57,8 @@
     return cs.display !== "none" && cs.visibility !== "hidden";
   }
   function _zIndex(el) {
-    const z = parseInt(getComputedStyle(el).zIndex, 10);
-    return isNaN(z) ? 0 : z;
+    const z = Number.parseInt(getComputedStyle(el).zIndex, 10);
+    return Number.isNaN(z) ? 0 : z;
   }
   // Overlay visible du dessus ; à z-index égal, le dernier dans le DOM est peint au-dessus (`>=`). Un élément logé
   // dans un autre overlay (boîte [aria-modal] d'une fenêtre) n'est pas un candidat : son z-index est local.
