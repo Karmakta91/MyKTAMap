@@ -132,6 +132,11 @@
 
 ## Entrant
 
+- **Repères relevés : point supprimé** — le repère d'un POI supprimé est gardé (lien mort « Point absent du plan »).
+  Confirmation de suppression : « Son repère relevé est gardé » ; fenêtre : « N repères sans point » en tête, Rattacher à un
+  point (toucher la carte) ou Retirer ; libellé « Point supprimé », jamais pour un point masqué par un filtre. KARMA 06/12/2026.
+  `qui: Claude · action: lot après le merge v2.37.0 · fini: mention à la suppression, rattacher et retirer, point filtré non
+  compté, checkup vert · depuis: 06/12/2026 · taille: S · id: reperes-point-supprime`
 - **Fiches : position GPS du point précis, et ligne GPS dans la fenêtre Vue OSM** — la fiche du plan et celle de
   l'accueil donnent la position de l'icône, pas celle du point précis (KtaPoiPrecis.cible) ; la fiche d'un point de la
   fenêtre Vue OSM (osmView.js) n'a pas de ligne GPS. Décision KARMA 06/12/2026 (reco).
