@@ -6459,6 +6459,7 @@
   "ui.alerte.titreErreur": "Erreur",
   "ui.confirm.ok": "OK",
   "ui.confirm.cancel": "Annuler",
+  "ui.fenetre.fermer": "Fermer",
   "utils.scaleCoherence.copyBtn": "Copier",
   "utils.scaleCoherence.copyTitle": "Copier la valeur GPS dans le presse-papier",
   "utils.scaleCoherence.deltaSuffix": "% d'écart",

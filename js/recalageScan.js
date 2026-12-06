@@ -631,11 +631,6 @@
       pickActif: false
     };
 
-    const sub = document.createElement("div");
-    sub.id = ID;
-    // 🩸 kta-readme-modal-overlay, PAS "kta-readme-modal" (classe inexistante → modale invisible).
-    sub.className = "kta-readme-modal-overlay";
-    sub.style.zIndex = "100001";
     const champRes = function (id, w, h) {
       return `<div class="kta-planner-grille kta-recal-grille">
           <label class="kta-cfg-label" for="${id}_w">${t("recalscan.resol.largeur")}</label>
@@ -660,13 +655,19 @@
       return `<button type="button" class="kta-btn kta-btn-ghost kta-btn-small kta-recal-onglet" data-recal-methode="${m}"
         aria-pressed="false">${window.ktaIcone(ico)} ${t("recalscan.methode." + m)}</button>`;
     };
-    sub.innerHTML = `
-      <div class="kta-readme-modal-boite kta-recal-boite">
-        <div class="kta-readme-modal-header">
-          <span class="kta-readme-modal-titre">${window.ktaIcone("repeat")} ${t("recalscan.titre")}</span>
-          <button class="kta-panneau-close" id="kta-recal-close" aria-label="${t("recalscan.fermer")}">✕</button>
-        </div>
-        <div class="kta-readme-modal-corps kta-recal-corps">
+    // Sous-modale (100001) : ouverte aussi par-dessus l'Éditeur de données et la Configuration.
+    const fen = window.ktaFenetre({
+      id: ID,
+      zIndex: "sous-modale",
+      classeBoite: "kta-recal-boite",
+      classeCorps: "kta-recal-corps",
+      titreHtml: window.ktaIcone("repeat") + " " + t("recalscan.titre"),
+      idCroix: "kta-recal-close",
+      labelCroix: t("recalscan.fermer"),
+      fondFerme: true,
+      label: "RecalageScan",
+      onClose: function () { nettoyer(); },
+      corps: `
           <p class="kta-recal-note">${t(planOuvert ? "recalscan.intro" : "recalscan.introSansPlan")}</p>
           <p class="kta-recal-note kta-recal-petit">ℹ️ ${t("recalscan.nonTransforme")}</p>
 
@@ -725,10 +726,9 @@
             <button class="kta-btn kta-btn-ghost"   id="kta-recal-annuler">${t("recalscan.annuler")}</button>
             ${planOuvert ? `<button class="kta-btn kta-btn-ghost" id="kta-recal-apercu" disabled>${window.ktaIcone("eye")} ${t("recalscan.apercu")}</button>` : ""}
             <button class="kta-btn kta-btn-primary" id="kta-recal-go" disabled>${window.ktaIcone("arrow-down-to-line")} ${t("recalscan.telecharger")}</button>
-          </div>
-        </div>
-      </div>`;
-    document.documentElement.appendChild(sub);
+          </div>`
+    });
+    const sub = fen.el;
     const $ = function (id) { return document.getElementById(id); };
 
     // ── Aperçu sur la carte ──
@@ -813,24 +813,21 @@
       sub.style.display = "";
     }
 
-    function fermer() {
+    function fermer() { fen.close(); }
+    function nettoyer() {
       if (etat.pickActif && window.ktaDemanderPositionCarte && window.ktaDemanderPositionCarte.annuler) {
         window.ktaDemanderPositionCarte.annuler();
       }
       retirerApercu();
-      document.removeEventListener("keydown", surTouche, true);
-      sub.remove();
     }
+    // Échap de l'aperçu (fenêtre cachée, barre affichée) ; fenêtre affichée : celui de ktaFenetre la ferme.
     function surTouche(e) {
       if (e.key !== "Escape") return;
       if (etat.pickActif) return;   // le sélecteur de position gère son Échap
-      if ($("kta-recal-barre")) { e.stopPropagation(); revenir(); return; }
-      if (sub.style.display !== "none") { e.stopPropagation(); fermer(); }
+      if ($("kta-recal-barre")) { e.stopPropagation(); revenir(); }
     }
-    document.addEventListener("keydown", surTouche, true);
-    $("kta-recal-close").addEventListener("click", fermer);
+    fen.on(document, "keydown", surTouche, true);
     $("kta-recal-annuler").addEventListener("click", fermer);
-    sub.addEventListener("click", function (e) { if (e.target === sub) fermer(); });
 
     // ── Méthode ──
     function choisirMethode(m) {

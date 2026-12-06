@@ -231,8 +231,8 @@ t("🔒 rattacher : refusé en lecture seule, écrit par ajouter (nouvelle date,
     MOD.split("function importerTexte")[1].split("function exporter")[0]));
   const sansEntete = fs.readdirSync(path.join(__dirname, "..", "js")).filter((f) => /\.js$/.test(f) &&
     /kta-readme-modal-entete/.test(lire("js/" + f)));
-  t("croix des fenêtres : jamais la classe inexistante kta-readme-modal-entete (croix collée au titre)",
-    sansEntete.length === 0 && (MOD.match(/<div class="kta-readme-modal-header">/g) || []).length === 2, sansEntete);
+  t("croix des fenêtres : jamais la classe inexistante kta-readme-modal-entete ; les deux fenêtres par ktaFenetre",
+    sansEntete.length === 0 && (MOD.match(/racine\.ktaFenetre\(\{/g) || []).length === 2, sansEntete);
 }
 
 const cles = ((MOD + CC).match(/["']reperes\.[\w.]+["']/g) || []).concat(['"maj.reperes"']);

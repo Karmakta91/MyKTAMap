@@ -108,7 +108,8 @@
 ## Plus tard
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
-  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous. Pas prioritaire (KARMA 06/12/2026).
+  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
+  remplit toute la galerie ou tout le niveau (galerie noyée jusqu'au plafond). Pas prioritaire (KARMA 06/12/2026).
   `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
   niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
@@ -132,11 +133,6 @@
 
 ## Entrant
 
-- **Fenêtres : un constructeur unique et les maquettes de Claude Design** — 65 fichiers écrivent leur en-tête de fenêtre à
-  la main (une croix mal placée venait d'une classe recopiée inexistante). Planche des composants dans Claude Design,
-  renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
-  `qui: Claude · action: QCM (API, fenêtres migrées d'emblée, planche) puis lot après le merge v2.37.0 · fini: ktaFenetre
-  utilisé par toute nouvelle fenêtre, cliquet au pre-commit, planche validée par KARMA · depuis: 06/12/2026 · taille: M · id: kta-fenetre`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
@@ -154,10 +150,10 @@
   `qui: Claude · action: topo (grisé, filtres, exports) puis lot après le merge v2.37.0 · fini: au niveau du dessus, les
   structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
   · taille: S · id: carte-structures-recoupe`
-- **Checkup 3D sous WebKit : 6 échecs connus** — photosPoi (Blob refusé par IndexedDB de WebKit sous Windows) et 5
-  « réglages » (densité sous charge : le ralentissement est simulé par CDP, propre à Chromium). Présents sur la base,
-  rejoués à l identique par les lots du 05/12/2026 ; à rendre conditionnels ou à sauter sous WebKit.
-  `qui: Claude · action: marquer ces 6 tests comme hors WebKit, avec la raison · fini: checkup-vue-3d WebKit 0 KO
+- **Checkups qui échouent hors de leur cadre** — sous WebKit : photosPoi (Blob refusé par IndexedDB sous Windows) et 5
+  « réglages » (charge simulée par CDP, propre à Chromium) ; sans relevé fictif (copie de travail) : osm-empilement,
+  calage-projection, rotation-manuelle, plan-hd. Présents sur la base : à rendre conditionnels, avec la raison.
+  `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
   · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
 - **ui.md : 2 renvois vers vue3d.md à reprendre** — « vue3d.md § Lampe › Limiter la portée » ne correspond à aucun
   titre exact de vue3d.md depuis le déménagement de la doc 3D.

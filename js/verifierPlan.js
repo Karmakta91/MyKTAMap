@@ -1462,9 +1462,11 @@ window.KtaVerifierPlan = (function () {
   }
 
   // ── Fenêtre de la liste ──────────
+  let _fenListe = null;   // fenêtre de la liste (ktaFenetre)
   function _fermerListe() {
-    const m = document.getElementById("kta-verif-modal");
-    if (m) { if (m.__ktaOnKey) document.removeEventListener("keydown", m.__ktaOnKey); m.remove(); }
+    const f = _fenListe;
+    _fenListe = null;
+    if (f) f.close();
   }
 
   function fermer() { _fermerListe(); _fermerBandeau(); }
@@ -1537,24 +1539,21 @@ window.KtaVerifierPlan = (function () {
       return;
     }
     _recalculer();
-    const ov = document.createElement("div");
-    ov.id = "kta-verif-modal";
-    ov.className = "kta-readme-modal-overlay";
-    ov.innerHTML =
-      '<div class="kta-readme-modal-boite kta-racc-boite kta-verif-boite" role="dialog" aria-modal="true">' +
-        '<div class="kta-readme-modal-header">' +
-          '<span class="kta-readme-modal-titre">' + window.ktaIcone("clipboard-list") + ' ' + _esc(_t("verif.titre")) +
-          '</span><button type="button" class="kta-panneau-close" data-verif="fermer-liste" aria-label="' +
-            _esc(_t("verif.fermer")) + '">✕</button>' +
-        '</div>' +
-        '<div class="kta-readme-modal-corps kta-racc-corps kta-verif-corps">' + _corpsHtml() + '</div>' +
-      '</div>';
-    document.documentElement.appendChild(ov);
-    const onKey = function (ev) { if (ev.key === "Escape") _fermerListe(); };
-    ov.__ktaOnKey = onKey;
-    document.addEventListener("keydown", onKey);
+    const fen = window.ktaFenetre({
+      id: "kta-verif-modal",
+      classeBoite: "kta-racc-boite kta-verif-boite",
+      classeCorps: "kta-racc-corps kta-verif-corps",
+      icone: "clipboard-list",
+      titre: _t("verif.titre"),
+      labelCroix: _t("verif.fermer"),
+      fondFerme: true,
+      label: "VerifierPlan",
+      onClose: function () { if (_fenListe === fen) _fenListe = null; },
+      corps: _corpsHtml()
+    });
+    _fenListe = fen;
+    const ov = fen.el;
     ov.addEventListener("click", function (ev) {
-      if (ev.target === ov) { _fermerListe(); return; }
       const ligne = ev.target.closest && ev.target.closest("[data-verif-i]");
       if (ligne) { _ouvrirBandeau(Number.parseInt(ligne.getAttribute("data-verif-i"), 10) || 0); return; }
       const ret = ev.target.closest && ev.target.closest("[data-verif-retablir]");

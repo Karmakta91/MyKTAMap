@@ -666,29 +666,24 @@
     return _enregistrer({ lat: ll.lat, lng: ll.lng, precision: pv }, "saisie");
   }
 
-  function _echapReleve(e) {
-    if (!_r || e.key !== "Escape" || e.repeat) return;
-    e.stopPropagation();
-    fermerReleve();
-  }
-
   // Ouvre la fenêtre de relevé pour le POI `uid`. → bool (refus : lecture seule, POI introuvable).
   function ouvrirReleve(uid) {
     if (_lectureSeule()) return false;
     const point = _pointParUid(uid);
     if (!point) { console.warn("[Reperes] POI introuvable :", uid); return false; }
     fermerReleve();
-    const el = racine.document.createElement("div");
-    el.id = ID_RELEVE;
-    el.className = "kta-readme-modal-overlay";
     const nom = String(point.nom || point.id || "");
-    el.innerHTML = `
-      <div class="kta-readme-modal-boite kta-recal-boite" role="dialog" aria-modal="true">
-        <div class="kta-readme-modal-header">
-          <span class="kta-readme-modal-titre">${_ico("locate-fixed")} ${_esc(_t("reperes.releve.titre"))}</span>
-          <button class="kta-panneau-close" data-reperes="fermer" aria-label="${_esc(_t("reperes.fermer"))}">✕</button>
-        </div>
-        <div class="kta-readme-modal-corps kta-recal-corps">
+    const fen = racine.ktaFenetre({
+      id: ID_RELEVE,
+      classeBoite: "kta-recal-boite",
+      classeCorps: "kta-recal-corps",
+      icone: "locate-fixed",
+      titre: _t("reperes.releve.titre"),
+      labelCroix: _t("reperes.fermer"),
+      fondFerme: true,
+      label: "ReperesReleve",
+      onClose: function () { if (_r && _r.fen === fen) fermerReleve(); },
+      corps: `
           <p class="kta-recal-note"><strong>${_esc(nom)}</strong></p>
           <p class="kta-recal-note kta-recal-petit">${_esc(_t("reperes.releve.intro"))}</p>
           <div class="kta-recal-onglets">
@@ -718,12 +713,11 @@
               <button type="button" class="kta-btn kta-btn-primary" data-reperes="enregistrer">${_ico("save")}
                 ${_esc(_t("reperes.releve.enregistrer"))}</button>
             </div>
-          </div>
-        </div>
-      </div>`;
-    _r = { el: el, uid: uid, point: point, fixes: [], serie: 0, watch: null, mode: null, attente: false };
+          </div>`
+    });
+    const el = fen.el;
+    _r = { el: el, fen: fen, uid: uid, point: point, fixes: [], serie: 0, watch: null, mode: null, attente: false };
     el.addEventListener("click", function (ev) {
-      if (ev.target === el) { fermerReleve(); return; }
       const o = ev.target.closest && ev.target.closest("[data-reperes-onglet]");
       if (o) { _mode(o.getAttribute("data-reperes-onglet")); return; }
       const b = ev.target.closest && ev.target.closest("[data-reperes]");
@@ -739,8 +733,6 @@
         _validerSaisie();
       }
     });
-    racine.document.documentElement.appendChild(el);
-    racine.document.addEventListener("keydown", _echapReleve, true);
     racine.addEventListener("mktm:plan-ferme", fermerReleve);
     _mode(_incognito() || !navigator.geolocation ? "saisie" : "gps");
     return true;
@@ -748,11 +740,10 @@
   function fermerReleve() {
     if (!_r) return;
     _arreterGps();
-    const el = _r.el;
+    const fen = _r.fen;
     _r = null;
-    racine.document.removeEventListener("keydown", _echapReleve, true);
     racine.removeEventListener("mktm:plan-ferme", fermerReleve);
-    if (el && el.parentNode) el.parentNode.removeChild(el);
+    fen.close();
   }
   function etatReleve() {
     return _r ? { mode: _r.mode, fixes: _r.fixes.length, serie: _r.serie, gps: _r.watch !== null } : null;
@@ -762,6 +753,7 @@
 
   const ID_FEN = "kta-reperes-modal";
   let _f = null;   // élément de la fenêtre
+  let _fenF = null;   // la même fenêtre, objet ktaFenetre
 
   function _dateCourte(iso) {
     const d = Date.parse(iso || "");
@@ -835,12 +827,6 @@
       titre: _esc(_t("reperes.vider.titre")), okLabel: _esc(_t("reperes.vider.ok")), id: "kta-reperes-confirm"
     });
   }
-  function _echapFen(e) {
-    if (!_f || e.key !== "Escape" || e.repeat || _r || _rat) return;
-    if (racine.document.getElementById("kta-reperes-confirm")) return;
-    e.stopPropagation();
-    fermerFenetre();
-  }
   // ── Rattacher un repère à un point ──
   // La fenêtre se met de côté, un bandeau dit quoi faire ; le point dont la fiche s'ouvre ensuite sur la carte
   // (son bouton « Relever ma position » porte son uid) reçoit le repère : nouveau `poi`, position du point, date du
@@ -910,16 +896,18 @@
   function ouvrirFenetre() {
     if (!_planId) return false;
     fermerFenetre();
-    const el = racine.document.createElement("div");
-    el.id = ID_FEN;
-    el.className = "kta-readme-modal-overlay";
-    el.innerHTML = `
-      <div class="kta-readme-modal-boite kta-recal-boite" role="dialog" aria-modal="true">
-        <div class="kta-readme-modal-header">
-          <span class="kta-readme-modal-titre">${_ico("map-pinned")} ${_esc(_t("reperes.titre"))}</span>
-          <button class="kta-panneau-close" data-reperes="fermer" aria-label="${_esc(_t("reperes.fermer"))}">✕</button>
-        </div>
-        <div class="kta-readme-modal-corps kta-recal-corps">
+    // Mise de côté pendant « Rattacher » (display: none) : invisible, elle ne reçoit pas Échap (ktaFenetre).
+    const fen = racine.ktaFenetre({
+      id: ID_FEN,
+      classeBoite: "kta-recal-boite",
+      classeCorps: "kta-recal-corps",
+      icone: "map-pinned",
+      titre: _t("reperes.titre"),
+      labelCroix: _t("reperes.fermer"),
+      fondFerme: true,
+      label: "ReperesFenetre",
+      onClose: function () { if (_fenF === fen) fermerFenetre(); },
+      corps: `
           <p class="kta-recal-note kta-recal-petit">${_esc(_t("reperes.fen.intro"))}</p>
           <div class="kta-cfg-label kta-recal-titre-section" data-reperes-zone="nombre"></div>
           <div class="kta-recal-liste-reperes" data-reperes-zone="liste"></div>
@@ -931,12 +919,12 @@
               ${_esc(_t("reperes.importer"))}</button>
             <button type="button" class="kta-btn kta-btn-ghost" data-reperes="vider">${_ico("trash-2")}
               ${_esc(_t("reperes.vider.btn"))}</button>
-          </div>
-        </div>
-      </div>`;
+          </div>`
+    });
+    const el = fen.el;
     _f = el;
+    _fenF = fen;
     el.addEventListener("click", function (ev) {
-      if (ev.target === el) { fermerFenetre(); return; }
       const x = ev.target.closest && ev.target.closest("[data-reperes-retirer]");
       if (x) { if (!_ecritureRefusee()) supprimer(x.getAttribute("data-reperes-retirer")); return; }
       const rat = ev.target.closest && ev.target.closest("[data-reperes-rattacher]");
@@ -959,8 +947,6 @@
       if (!fic) return;
       fic.text().then(function (txt) { if (!_ecritureRefusee()) _annoncerImport(importerTexte(txt)); });
     });
-    racine.document.documentElement.appendChild(el);
-    racine.document.addEventListener("keydown", _echapFen, true);
     racine.addEventListener("mktm:plan-ferme", fermerFenetre);
     _majFenetre();
     return true;
@@ -968,11 +954,11 @@
   function fermerFenetre() {
     if (!_f) return;
     if (_rat) { const f = _f; _f = null; finirRattacher(); _f = f; }
-    const el = _f;
+    const fen = _fenF;
     _f = null;
-    racine.document.removeEventListener("keydown", _echapFen, true);
+    _fenF = null;
     racine.removeEventListener("mktm:plan-ferme", fermerFenetre);
-    if (el.parentNode) el.parentNode.removeChild(el);
+    fen.close();
   }
 
   // ── Générateur : bloc « Repères relevés » de la section Géoréférencement (createConf.js) ──

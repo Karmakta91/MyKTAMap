@@ -27,8 +27,10 @@ reuse these, and put any layout glue in inline styles that read the tokens.
 ## Class vocabulary
 - Buttons: `kta-btn` + one of `kta-btn-primary` (main action), `kta-btn-ghost` (quiet), `kta-btn-danger`;
   `kta-btn-small` for dense rows. Map popups use `kta-popup-btn`.
-- Window (modal): `kta-readme-modal-overlay` > `kta-readme-modal-boite` > `kta-readme-modal-header`
-  (`kta-readme-modal-titre` + close button `kta-panneau-close`) + `kta-readme-modal-corps`.
+- Window (modal): **every window is built by `window.ktaFenetre`** in the app — one fixed frame, reproduce it
+  as is: `kta-readme-modal-overlay` > `kta-readme-modal-boite` (`role="dialog"`) > `kta-readme-modal-header`
+  (icon + `kta-readme-modal-titre`, then the close button `kta-panneau-close` "✕", always LAST, top right) +
+  `kta-readme-modal-corps` (free content). No normalized footer row. Reference markup: `fenetre-type.html`.
 - Tool panel: `kta-panneau-header` / `kta-panneau-titre` / `kta-panneau-corps`, close `kta-panneau-close`.
 - Filters window sections: `kta-fp-section` > `kta-fp-section-titre` + `kta-fp-section-body`; checkbox rows
   `kta-fp-row-cb`; lists `kta-fp-list`.
@@ -44,12 +46,15 @@ reuse these, and put any layout glue in inline styles that read the tokens.
 - Real vocabulary: plan, galerie, niveau (level), POI, tracé (path), zone, structure, Mode Secours. UI text is French.
 
 ## Snippet
+The window frame below is exactly what `window.ktaFenetre({ titre, icone, largeur, corps })` renders; design only
+the body (`kta-readme-modal-corps`). Escape and the close button close the top window; a sub-window sits at
+z-index 100001 above a 99999 window.
 ```jsx
 <div className="kta-readme-modal-overlay">
-  <div className="kta-readme-modal-boite" style={{ maxWidth: 420 }}>
+  <div className="kta-readme-modal-boite" role="dialog" aria-modal="true" style={{ maxWidth: 420 }}>
     <div className="kta-readme-modal-header">
-      <span className="kta-readme-modal-titre">Charger un plan</span>
-      <button className="kta-panneau-close" type="button">✕</button>
+      <span className="kta-readme-modal-titre">{/* icon svg.kta-ico */} Charger un plan</span>
+      <button className="kta-panneau-close" type="button" aria-label="Fermer">✕</button>
     </div>
     <div className="kta-readme-modal-corps" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <p style={{ color: "var(--kta-texte-2)", margin: 0 }}>Relevé fictif de test · 3 niveaux</p>
@@ -58,4 +63,9 @@ reuse these, and put any layout glue in inline styles that read the tokens.
     </div>
   </div>
 </div>
+```
+In the app code the same window is one call:
+```js
+const fen = window.ktaFenetre({ titre: "Charger un plan", icone: "folder-open", largeur: 420, corps: html,
+  fondFerme: true, onClose: function (raison) { /* "croix" | "echap" | "fond" | "code" */ } });
 ```

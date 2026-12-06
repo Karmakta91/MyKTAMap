@@ -10,6 +10,8 @@
   Construire depuis `.ds-pkg/` : `--entry ./dist/index.js --node-modules ../.ds-sync/node_modules --out ../ds-bundle`.
 - **Contrôle de rendu** : lancé avec `--no-render-check` (accord KARMA 20/10/2026) — aucune carte à rendre.
 - **Guidelines** : `docs/architecture/ui.md` (charte, état actuel).
+- **Fenêtre type** : `fenetre-type.html` (statique, lit `../css/style.css`) = le balisage exact de `window.ktaFenetre` ;
+  à pousser à la main dans le projet avec `conventions.md` (le convertisseur n'envoie que `conventions.md` et `ui.md`).
 - **Dépôt PUBLIC** : rien de réel (lieu, plan, POI) dans `conventions.md` ni les guidelines ; exemples neutres.
 
 ## Re-sync risks
