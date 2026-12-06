@@ -4195,7 +4195,7 @@
   "prof.incoherent.ordre": "le sol du niveau {haut} n'est pas au-dessus de celui du niveau {bas}",
   "prof.incoherent.noye": "les niveaux {haut} et {bas} se chevauchent de {m}, autant que la hauteur de l'un d'eux",
   "prof.incoherent.ecart": "écart négatif : le plafond du niveau {bas} monte de {m} au-dessus du sol du niveau {haut} (la case Plancher du {haut} règle la dalle)",
-  "prof.incoherent.suite": "— voulu ? La vue 3D les entremêle dans leur tranche commune (ouvert là où l'un des deux a un vide), jamais inversés ; sinon, corrige un sol ou un écart.",
+  "prof.incoherent.suite": "— voulu ? La vue 3D les entremêle dans leur tranche commune (une galerie du dessus garde son sol : la dalle), jamais inversés ; sinon, corrige un sol ou un écart.",
   "prof.col.sans": "Sans",
   "prof.col.ecart": "Écart",
   "prof.col.plancher": "Plancher",

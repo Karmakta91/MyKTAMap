@@ -4195,7 +4195,7 @@
   "prof.incoherent.ordre": "el suelo del nivel {haut} no está por encima del del nivel {bas}",
   "prof.incoherent.noye": "los niveles {haut} y {bas} se solapan {m}, tanto como la altura de uno de ellos",
   "prof.incoherent.ecart": "separación negativa: el techo del nivel {bas} sube {m} por encima del suelo del nivel {haut} (la casilla Roca del suelo del {haut} ajusta la losa)",
-  "prof.incoherent.suite": "— ¿es lo que quieres? La vista 3D los entrelaza en su franja común (abierto donde uno de los dos tiene un vacío), nunca invertidos; si no, corrige un suelo o una separación.",
+  "prof.incoherent.suite": "— ¿es lo que quieres? La vista 3D los entrelaza en su franja común (una galería de arriba conserva su suelo: la losa), nunca invertidos; si no, corrige un suelo o una separación.",
   "prof.col.sans": "Sin",
   "prof.col.ecart": "Separación",
   "prof.col.plancher": "Roca del suelo",

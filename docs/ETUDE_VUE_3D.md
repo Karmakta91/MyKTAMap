@@ -202,7 +202,7 @@ téléphone. Détail : `docs/architecture/vue3d.md` § Niveaux voisins.
 
 | # | Sujet | Décision |
 |---|---|---|
-| 1 | Volume commun | Union des vides : ouvert dès que l'un des deux niveaux y a une galerie ; parois, piliers, sols et plafonds seulement là où les deux sont de la roche, aucun mur parasite |
+| 1 | Volume commun | Union des vides : ouvert dès que l'un des deux niveaux y a une galerie ; parois, piliers, sols et plafonds seulement là où les deux sont de la roche, aucun mur parasite. Révisé le 05/12/2026 pour le sol : une galerie du dessus a toujours un sol, même au-dessus d'une galerie du dessous (`vue3d.md` § Niveaux entremêlés) |
 | 2 | Collision | Une structure de l'autre niveau qui monte dans ta tranche de hauteur te bloque ; tout le reste suit le niveau actif |
 | 3 | Zone jonction | Chambre dont le sol monte d'un niveau à l'autre, niveaux déclarés dans la fiche de la zone ; sens donné par le tracé jonction qui la traverse (règle bout à bout du lot B) ; sans tracé : pente absente et avertissement dans la fiche |
 | 4 | Structures en pente | Piliers, murs, fronts dans une zone jonction, murs et fronts à moins d'1 m d'un tracé jonction : posés sur le sol en pente, jusqu'au plafond en pente |
