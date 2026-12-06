@@ -198,7 +198,8 @@ window._pingInternetUrl = PING_URL;
 
 // ── Mise à jour douce : nouveau code, données et hors-ligne gardés ──────────
 // Contrairement à viderCacheAppli(), session, registre de plans, IndexedDB, localStorage et cookies restent intacts.
-// Étapes : ping (5 s) → reg.update() et attente du NOUVEAU SW aux commandes (son installation a rempli son cache) →
+// Étapes : ping (5 s) → commit servi lu (réinscription du SW s'il a changé) sinon reg.update(), et attente du NOUVEAU
+// SW aux commandes (son installation a rempli son cache) →
 // suppression des seuls caches de l'app (myktamap-cache-*) qui ne sont pas le sien → reload.
 // ⚠️ Jamais touchés : plans rendus disponibles hors ligne (myktamap-plan-*), caches des modules (myktamap-ext-*), et le
 // cache du SW aux commandes. 🩸 Tout purger coupe l'installation en cours : cache de l'app incomplet, plans hors ligne
@@ -206,8 +207,21 @@ window._pingInternetUrl = PING_URL;
 // Les drapeaux de l'auto-réparation (sessionStorage) sont effacés avant le reload : sinon elle ne repassait pas dans
 // la session et un fichier manquant le restait.
 
-// reg.update() puis attente du nouveau SW : "nouveau" (aux commandes), "aucun" (sw.js inchangé), "echec" (installation
-// refusée), "delai". Un SW en attente reçoit SKIP_WAITING (l'installation fait déjà skipWaiting : filet).
+// Ce qui lance l'installation : d'abord le suivi du commit servi (swRegister.js > ktaSwSuivreDeploiement, réinscription
+// sous sw.js?d=<commit> quand un déploiement sans bump l'a changé), sinon reg.update() (bump, ou pas de
+// deploiement.json : auto-hébergé, hors ligne). 🩸 reg.update() seul revérifie l'ancienne adresse : il fallait 2-3
+// appuis après un déploiement sans bump.
+function _declencherMajSw(reg) {
+  const suivre = window.ktaSwSuivreDeploiement;
+  if (typeof suivre !== "function") return reg.update();
+  return suivre(reg).then(function(issue) {
+    console.log("[Soft update] repère de déploiement : " + issue);
+    if (issue !== "reinscrit") return reg.update();
+  });
+}
+
+// Installation lancée puis attente du nouveau SW : "nouveau" (aux commandes), "aucun" (sw.js inchangé), "echec"
+// (installation refusée), "delai". Un SW en attente reçoit SKIP_WAITING (l'installation fait déjà skipWaiting : filet).
 function _attendreNouveauSw(reg, delaiMs, surInstallation) {
   return new Promise(function(resolve) {
     const sw = navigator.serviceWorker;
@@ -234,11 +248,11 @@ function _attendreNouveauSw(reg, delaiMs, surInstallation) {
       });
       return true;
     }
-    reg.update().then(function() {
+    _declencherMajSw(reg).then(function() {
       if (suivre(reg.installing || reg.waiting)) return;
       finir(reg.active && reg.active !== avant ? "nouveau" : "aucun");
     }).catch(function(e) {
-      console.warn("[Soft update] reg.update() :", e);
+      console.warn("[Soft update] installation du SW :", e);
       finir("echec");
     });
   });
@@ -324,10 +338,12 @@ async function mettreAJourCodeSeul() {
 
     // 4. Reload. Délai dépassé (réseau lent) : l'installation se poursuit en arrière-plan, la nouvelle version
     //    arrive au chargement suivant ; rien n'a été supprimé.
-    _statusUpdate(window.I18n.t("maint.msg_reloading"));
+    //    "aucun" : rien de neuf côté serveur, on le dit avant de recharger (sinon l'appui semble sans effet).
+    const rienDeNeuf = issue === "aucun";
+    _statusUpdate(window.I18n.t(rienDeNeuf ? "maint.msg_no_new_version" : "maint.msg_reloading"));
     setTimeout(function() {
       window.location.reload();
-    }, 200);
+    }, rienDeNeuf ? 1500 : 200);
 
   } catch(err) {
     overlay.remove();

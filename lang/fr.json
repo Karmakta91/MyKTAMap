@@ -3348,6 +3348,7 @@
   "maint.msg_checking_connection": "Vérification de la connexion…",
   "maint.msg_cleaning_caches": "Nettoyage des caches…",
   "maint.msg_prep_sw": "Préparation du Service Worker…",
+  "maint.msg_no_new_version": "Aucune nouvelle version : l'app est à jour. Rechargement…",
   "maint.msg_reloading": "Rechargement…",
   "maint.ping_text": "Test de la connexion Internet (max 5s).",
   "maint.ping_title": "Vérification de la connexion…",
