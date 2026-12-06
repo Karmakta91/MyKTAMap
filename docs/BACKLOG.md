@@ -128,6 +128,12 @@
 
 ## Entrant
 
+- **Régénérer redressé : garder la correction du calage A/B/C dans un nouveau plan** — un plan décalqué sur un JPEG faux
+  et calé sur 3 points est « juste » seulement une fois reprojeté. Variante de Régénérer en haute résolution (Éditeur de
+  données) : nouveau plan dont l'image et les vecteurs sont redessinés dans le repère corrigé, calé sur 2 points. Demande KARMA 06/12/2026.
+  `qui: Claude · action: QCM (image redressée ou fond uni, résolution, ancien plan gardé, calques) puis lot après le merge v2.37.0
+  · fini: nouveau plan redressé, vecteurs à moins de 1 m de leur position reprojetée, calage 2 points, checkup vert
+  · depuis: 06/12/2026 · taille: M · id: regenerer-redresse`
 - **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
   GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
   point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
