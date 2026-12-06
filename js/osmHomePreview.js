@@ -1397,18 +1397,10 @@
         const lvl  = (typeof p.level === "number") ? p.level : 0;
         const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
         const desc = (p.description || "").trim();
-        // Ligne GPS de la fiche du plan (utils.js > buildPointPopupHtml) : même position (l'icône, projetée par le
-        // même calage), même format, même bouton. ⚠️ La classe `kta-popup-point` porte son style et la copie : le
-        // gestionnaire délégué de utils.js (_ktaPopupAction, case "gps") n'agit que dans une fiche ainsi nommée.
-        const gpsStr = typeof window.ktaFormatGps === "function" ? window.ktaFormatGps(ll) : "";
-        const gpsHtml = gpsStr
-          ? '<div class="kta-popup-gps" title="' + _escapeHtml(window.I18n.t("poi.gpsComputed")) + '">' +
-              '<span class="kta-popup-gps-icon">' + window.ktaIcone("globe") + ' </span>' +
-              '<code class="kta-popup-gps-val">' + _escapeHtml(gpsStr) + '</code>' +
-              '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' +
-                _escapeHtml(gpsStr) + '" title="' + _escapeHtml(window.I18n.t("poi.copyGps")) + '">' +
-                window.ktaIcone("copy") + ' </button>' +
-            '</div>'
+        // Ligne GPS de la fiche du plan (utils.js > ktaLigneGpsHtml) : point précis s'il existe, sinon l'icône,
+        // projeté par le même calage que le marqueur. ⚠️ La racine porte `kta-popup-point` : style et copie en dépendent.
+        const gpsHtml = typeof window.ktaLigneGpsHtml === "function"
+          ? window.ktaLigneGpsHtml(p, function (x, y) { return proj.planToLatLng(x, y); })
           : '';
         const popupHtml =
           '<div class="kta-popup-point" style="font-size:13px; min-width:140px; max-width:260px;">' +

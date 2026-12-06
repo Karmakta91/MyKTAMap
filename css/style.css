@@ -2666,6 +2666,25 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
   font-size: 13px;
   opacity: 0.85;
 }
+/* Ligne du point précis (utils.js > ktaLigneGpsHtml) : libellé court au-dessus de la rangée habituelle (à côté, la
+   fiche étroite couperait les coordonnées). Accent : le point précis est dessiné en --kta-accent sur la carte.
+   🩸 Colonne + rangée flex, pas flex-wrap ni grille : leur largeur naturelle sous-estime les coordonnées
+   (overflow-x: auto), et la popup Leaflet, dimensionnée sur cette largeur, les coupait. */
+.kta-popup-point .kta-popup-gps-precis {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.kta-popup-point .kta-popup-gps-rangee {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kta-popup-point .kta-popup-gps-lib {
+  color: var(--kta-accent-texte);
+  font-size: 10.5px;
+  font-weight: 600;
+}
 .kta-popup-point .kta-popup-gps-val, #kta-poi-modal .kta-popup-gps-val {
   flex: 1;
   color: #a8c5ff;

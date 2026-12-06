@@ -132,21 +132,11 @@
 
 ## Entrant
 
-- **« Forcer la mise à jour » sans bump : un seul appui** — le bouton (interfaceMaintenance.js > mettreAJourCodeSeul) revérifie
-  l'ancienne adresse du SW ; un déploiement sans bump ne change que deploiement.json (swRegister.js > _suivre, sw.js?d=commit) :
-  il faut 2-3 appuis. Lire le repère, réinscrire sous le nouveau commit, attendre l'activation, puis purger. KARMA 06/12/2026.
-  `qui: Claude · action: lot juste après le merge v2.37.0 · fini: déploiement sans bump pris en un appui, checkup qui le simule
-  · depuis: 06/12/2026 · taille: S · id: forcer-maj-sans-bump`
 - **Fenêtres : un constructeur unique et les maquettes de Claude Design** — 65 fichiers écrivent leur en-tête de fenêtre à
   la main (une croix mal placée venait d'une classe recopiée inexistante). Planche des composants dans Claude Design,
   renvoyée en gabarits dans .design-sync/, puis window.ktaFenetre + garde-fou en cliquet. Décision KARMA 06/12/2026.
   `qui: Claude · action: QCM (API, fenêtres migrées d'emblée, planche) puis lot après le merge v2.37.0 · fini: ktaFenetre
   utilisé par toute nouvelle fenêtre, cliquet au pre-commit, planche validée par KARMA · depuis: 06/12/2026 · taille: M · id: kta-fenetre`
-- **Fiches : position GPS du point précis, et ligne GPS dans la fenêtre Vue OSM** — la fiche du plan et celle de
-  l'accueil donnent la position de l'icône, pas celle du point précis (KtaPoiPrecis.cible) ; la fiche d'un point de la
-  fenêtre Vue OSM (osmView.js) n'a pas de ligne GPS. Décision KARMA 06/12/2026 (reco).
-  `qui: Claude · action: lot après le merge v2.37.0 · fini: les trois fiches donnent la position du point précis s'il existe,
-  avec copie, checkup vert · depuis: 06/12/2026 · taille: S · id: fiches-gps-point-precis`
 - **Itinéraire : passages bas, chatières et profondeur d'eau** — le vide sous un sol relevé ne fait qu'allonger le
   coût, l'eau n'a aucune profondeur. Donnée (profondeur par crans), 2D (fiche, rendu, annonce) et itinéraire (coût, cases
   « Éviter : passages bas < 1,5 m, chatières < 1 m, eau profonde ») ; la 3D de l'eau profonde est HORS lot (KARMA 06/12/2026).

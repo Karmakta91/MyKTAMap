@@ -4,17 +4,21 @@
 // checkup-cycle-sw.js — checkup (Playwright, profil persistant) : cycle de vie du Service Worker
 // =====================================================================
 // Serveur propre au checkup, qui imite le site en ligne : ETag + 304, `no-cache` sur sw.js et version.json, toute
-// adresse inconnue servie en 200 avec la page de l'app, `deploiement.json` à la racine. Trois versions servies à la
-// suite : A (dépôt tel quel) · B (correctif SANS bump : index.html et un JS changés, autre commit) · C (bump).
+// adresse inconnue servie en 200 avec la page de l'app, `deploiement.json` à la racine. Quatre versions servies à la
+// suite : A (dépôt tel quel) · B puis D (correctifs SANS bump : index.html et un JS changés, autre commit) · C (bump).
 //   1. visiteur : écran Bienvenue sans « Entrer » → 0 SW, 0 cache, stockage mesuré ; instance à mot de passe sans code
 //      → 0 SW ; « Entrer » + conditions → SW inscrit, précache complet (délai mesuré = le trou) ; coupure réseau :
 //      l'app redémarre et le relevé fictif, rendu disponible hors ligne, s'ouvre ; add-ons précachés par manifeste ;
 //   2. correctif sans bump (B) : nouvelle page au 2e chargement, aucune fenêtre ;
+//   2bis. correctif sans bump (D) servi page ouverte, UN appui sur « Forcer la mise à jour » : SW réinscrit sous le
+//      nouveau commit et aux commandes, page rechargée sur le nouveau code ; puis deploiement.json absent (auto-hébergé) :
+//      un appui recharge avec le message « aucune nouvelle version », sans erreur ;
 //   3. bump (C) + « Mettre à jour » (sw.js retenu jusqu'au clic : le bouton installe le nouveau SW) : plan hors ligne et
 //      cache de module gardés, cache de l'app complet, nouveau code ;
 //   4. bascule passive (C, autre profil) : nouveau code au 2e chargement, plus de fenêtre ensuite ;
 //   5. poids de l'installation : précache en "no-cache" (actuel) puis en "reload" (sw.js modifié à la volée).
-// Rien n'est écrit dans data/ (l'index est lu par le serveur et servi tel quel, ou avec un accessHash).
+// Rien n'est écrit dans data/ (l'index est lu par le serveur et servi tel quel, ou avec un accessHash). Copie de
+// travail sans data/test (non suivi) : relevé fictif synthétique de plan-synthetique.js, comme server.js.
 // Usage : node scripts/smoke/checkup-cycle-sw.js (SMOKE_PORT, défaut 8131 ; Chromium seul, KTA_MOTEURS=webkit pour WebKit ;
 //   CYCLE_SW_ETAPES=1,2 pour quelques parties)
 // =====================================================================
@@ -26,13 +30,15 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { moteurs, lancerPersistant } = require("./navigateur.js");
+const planSynthetique = require("./plan-synthetique.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 
 const RACINE = path.resolve(__dirname, "..", "..");
 const PORT = parseInt(process.env.SMOKE_PORT, 10) || 8131;
 const BASE = "http://127.0.0.1:" + PORT;
 // CYCLE_SW_ETAPES=1,2 : seulement ces parties (la 1 se joue toujours, les 2 et 3 en dépendent).
-const ETAPES = String(process.env.CYCLE_SW_ETAPES || "1,1bis,2,3,4,5").split(",");
+// 2bis dépend de 2.
+const ETAPES = String(process.env.CYCLE_SW_ETAPES || "1,1bis,2,2bis,3,4,5").split(",");
 const CODE = "essai-cycle-sw";
 const HASH = crypto.createHash("sha256").update(CODE).digest("hex");
 const LS_ENTRE = {
@@ -55,7 +61,7 @@ function verifier(c, m, detail) { if (c) ok(m); else pb(m + (detail !== undefine
 function mo(n) { return (n / 1048576).toFixed(2) + " Mo"; }
 
 // ── Serveur : version servie, coupure, comptage ──
-const etat = { version: "A", swRetenu: false, installReload: process.env.CYCLE_SW_RELOAD === "1", accessHash: null, coupe: false, octets: 0, r200: 0, r304: 0 };
+const etat = { version: "A", sansRepere: false, swRetenu: false, installReload: process.env.CYCLE_SW_RELOAD === "1", accessHash: null, coupe: false, octets: 0, r200: 0, r304: 0 };
 const CSP = (function () {
   try {
     const m = fs.readFileSync(path.join(RACINE, "docker", "nginx-docker.conf"), "utf8")
@@ -71,8 +77,9 @@ function transformer(rel, buf) {
     if (v === "C" && !etat.swRetenu) s = txt().replace(/myktamap-cache-v[0-9.]+/, "myktamap-cache-v9.9.9");
     if (etat.installReload) s = txt().replace('{ cache: "no-cache" }));', '{ cache: "reload" }));');
   }
-  if ((v === "B" || v === "C") && rel === "index.html") s = txt().replace("<head>", '<head>\n<meta name="kta-essai" content="B">');
-  if ((v === "B" || v === "C") && rel === "js/utils.js") s = txt() + "\nwindow.__ktaEssai = \"B\";\n";
+  const marque = v === "D" ? "D" : "B";
+  if (v !== "A" && rel === "index.html") s = txt().replace("<head>", '<head>\n<meta name="kta-essai" content="' + marque + '">');
+  if (v !== "A" && rel === "js/utils.js") s = txt() + "\nwindow.__ktaEssai = \"" + marque + "\";\n";
   if (v === "C" && rel === "version.json") s = txt().replace(/"version"\s*:\s*"[^"]+"/, '"version": "v9.9.9"');
   if (v === "C" && rel === "js/copyright.js") s = txt().replace(/build:\s*"v[0-9.]+"/, 'build:     "v9.9.9"');
   if (rel === "data/index.json" && etat.accessHash) {
@@ -85,9 +92,14 @@ function transformer(rel, buf) {
 const serveur = http.createServer(function (req, res) {
   if (etat.coupe) { req.socket.destroy(); return; }
   const chemin = decodeURIComponent((req.url || "/").split("?")[0]);
-  if (chemin === "/deploiement.json") {
+  if (chemin === "/deploiement.json" && !etat.sansRepere) {
     const corps = Buffer.from(JSON.stringify({ commit: etat.version.toLowerCase().repeat(40), branche: "essai" }));
     return envoyer(req, res, corps, MIME[".json"], "deploiement-" + etat.version, true);
+  }
+  const synth = planSynthetique.reponse(chemin);
+  if (synth) {
+    const rel = chemin.slice(1);
+    return envoyer(req, res, transformer(rel, Buffer.from(synth.corps)), synth.type, null, false, rel);
   }
   let fp = path.join(RACINE, chemin === "/" ? "index.html" : chemin);
   if (!fp.startsWith(RACINE)) { res.writeHead(403); res.end(); return; }
@@ -127,7 +139,9 @@ function etatSw() {
     return { regs: regs.length, script: sw ? sw.scriptURL : null, etatSw: sw ? sw.state : null, cles: cles, usage: usage,
       controle: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
       build: window.__MKM__ && window.__MKM__.build, essai: window.__ktaEssai || null,
-      meta: !!document.querySelector('meta[name="kta-essai"]') };
+      meta: !!document.querySelector('meta[name="kta-essai"]'),
+      marque: (document.querySelector('meta[name="kta-essai"]') || {}).content || null,
+      attente: !!(reg && (reg.installing || reg.waiting)) };
   })();
 }
 function precacheComplet() {
@@ -325,6 +339,52 @@ async function sansBump(p) {
   verifier(!(await page.evaluate(modaleMaj)), "chargement 2 : aucune fenêtre de mise à jour");
 }
 
+// 2bis. Correctif sans bump servi page ouverte, puis UN appui sur « Forcer la mise à jour » (même fonction que le bouton
+// de Configuration et que « Mettre à jour » : mettreAJourCodeSeul). Mesuré juste après le rechargement, avant que le
+// suivi du chargement (swRegister.js > _suivre) ait pu rattraper : c'est l'appui seul qui doit avoir tout fait.
+function surveillerStatut() {
+  sessionStorage.removeItem("__ktaStatut");
+  new MutationObserver(function () {
+    const el = document.getElementById("kta-soft-update-status");
+    if (el) sessionStorage.setItem("__ktaStatut", el.textContent);
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  window.mettreAJourCodeSeul();
+}
+async function unAppui(page) {
+  const charge = page.waitForEvent("load", { timeout: 70000 });
+  await page.evaluate(surveillerStatut);
+  return charge.then(function () { return true; }, function () { return false; });
+}
+async function forcerUnAppui(p) {
+  console.log("\n— 2bis. correctif sans bump, page ouverte, un appui sur « Forcer la mise à jour » —");
+  const page = p.page;
+  etat.version = "D";
+  verifier(await unAppui(page), "un appui : page rechargée");
+  const e = await page.evaluate(etatSw);
+  verifier(e.script && /[?&]d=dddddddddddd/.test(e.script) && e.etatSw === "activated" && !e.attente && e.controle,
+    "un appui : SW du nouveau commit actif et aux commandes dès le rechargement", e);
+  verifier(e.marque === "D", "un appui : nouvelle page (index.html) dès le rechargement", e.marque);
+  await attendre(page, appPrete, 40000);
+  const e2 = await page.evaluate(etatSw);
+  verifier(e2.essai === "D", "un appui : nouveau JS chargé", e2.essai);
+  verifier(e2.cles.filter(function (k) { return /^myktamap-cache-/.test(k); }).length === 1 &&
+    e2.cles.some(function (k) { return /^myktamap-plan-/.test(k); }) && e2.cles.indexOf("myktamap-ext-essai") >= 0,
+    "un appui : un seul cache de l'app, plan hors ligne et cache de module gardés", e2.cles);
+
+  // deploiement.json absent (auto-hébergé, file://) : comportement d'avant (reg.update()), message clair.
+  etat.sansRepere = true;
+  const recharge = await unAppui(page);
+  etat.sansRepere = false;
+  verifier(recharge, "sans deploiement.json : un appui recharge la page");
+  await attendre(page, appPrete, 40000);
+  const statut = await page.evaluate(function () { return sessionStorage.getItem("__ktaStatut"); });
+  const attendu = await page.evaluate(function () { return window.I18n.t("maint.msg_no_new_version"); });
+  verifier(statut === attendu, "sans deploiement.json : message « aucune nouvelle version »", statut);
+  const e3 = await page.evaluate(etatSw);
+  verifier(/[?&]d=dddddddddddd/.test(e3.script || "") && e3.essai === "D", "sans deploiement.json : SW et code inchangés", e3);
+  verifier(p.erreurs.length === 0, "aucune erreur de page", p.erreurs.slice(0, 3));
+}
+
 // 3. Bump + « Mettre à jour ».
 async function bumpMettreAJour(p) {
   console.log("\n— 3. bump puis « Mettre à jour » —");
@@ -422,6 +482,7 @@ async function poids() {
     try {
       const p = await visiteur();
       if (ETAPES.indexOf("2") >= 0) await sansBump(p);
+      if (ETAPES.indexOf("2") >= 0 && ETAPES.indexOf("2bis") >= 0) await forcerUnAppui(p);
       if (ETAPES.indexOf("3") >= 0) await bumpMettreAJour(p); else await fermer(p);
       if (ETAPES.indexOf("1bis") >= 0) await protegee();
       if (ETAPES.indexOf("4") >= 0) await bascule();

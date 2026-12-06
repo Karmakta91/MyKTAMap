@@ -2912,6 +2912,12 @@ Un POI est souvent posé à côté de son vrai lieu pour rester lisible (secteur
   vue 3D, et la bulle de point du mode urgence. « Je suis ici » y applique la règle de la galerie (`tracking.md`
   § Recalage dans la galerie) depuis le point précis ; une étape ou un portail posés sur l'icône se valident encore
   (`opts.icone`). Sans point précis, ou passage entre niveaux : l'icône, comme avant.
+- **Ligne GPS des fiches** (plan, carte de l'accueil, fenêtre Vue OSM ; une seule implémentation,
+  `utils.js > ktaLigneGpsHtml`) : position du point précis (`KtaPoiPrecis.centre`, chatière : le milieu de son tracé),
+  libellé « Point précis » (`poi.gpsPrecis`, `.kta-popup-gps-lib`, `--kta-accent-texte`) au-dessus de la rangée
+  icône `crosshair` · coordonnées · copier (`.kta-popup-gps-rangee`) ; sans point précis : la ligne de l'icône, sans
+  libellé. 🩸 Colonne + rangée flex : un flex-wrap ou une grille sous-estiment la largeur naturelle des coordonnées
+  (`overflow-x: auto`) et la popup Leaflet, dimensionnée dessus, les coupait. Preuve : `checkup-fiches-gps-precis.js`.
 - **3D** : en vue d'édition, la fiche 3D d'un POI de session propose aussi 🎯 (et ✏️ Modifier, 📍 Déplacer) ; un
   toucher au sol y sert le même mode (`vue3d.md`).
 - **Exports** : KMZ, GPX, GeoJSON gardent l'icône ; l'export image avancé et le PDF peignent le même dessin
@@ -3200,7 +3206,7 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `navigation`, verrou `lock-open`, pastille du Secours `ambulance` ; « 128 pas » écrit en clair (`ui.refonte.tracker_pas`).
 - **Fiches de point** : Je suis ici `map-pin-check`, Y aller `route`, Itinéraire `plus`, Favori `star` (pleine quand le
   point est en favori, même libellé), Modifier `pencil`, Repositionner `move`, Supprimer `trash-2`, point précis
-  `crosshair`, ligne GPS `globe` et copie `copy`, lecture `volume-2`, Lier à un autre plan `waypoints` ; titres des
+  `crosshair`, ligne GPS `globe` (`crosshair` au point précis) et copie `copy`, lecture `volume-2`, Lier à un autre plan `waypoints` ; titres des
   fiches de tracé : type Jonction `m-echelle`, itinéraire `route` (`attacherNotePopup`, `opts.ico`).
 - **Vue 3D** (`vue3dInterface.js > _bouton`, `_poserIcone`, gabarits seulement) : rangée du haut (recherche `search`, réglages
   `settings`, aide `circle-help`, Sortie d'urgence `siren`), tuile des réglages (suivi `navigation` / libre `joystick`,

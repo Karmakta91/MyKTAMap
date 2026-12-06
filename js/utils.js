@@ -2013,14 +2013,38 @@ function _formatGps(ll) {
   const lngStr = Math.abs(ll.lng).toFixed(5) + "° " + (ll.lng >= 0 ? "E" : "W");
   return latStr + ", " + lngStr;
 }
-// Même format pour la fiche d'un point sur la carte de l'accueil (osmHomePreview.js), hors plan chargé.
-window.ktaFormatGps = _formatGps;
 
 // Texte GPS d'un point (x, y) du plan courant, "" sans calibrage utilisable : même calcul et même format que
 // la fiche, pour le formulaire d'ajout (editor.js > afficherFormulaire), qui l'affiche avant l'enregistrement.
 window.ktaGpsTexte = function(x, y) {
   const ll = _planXyToGps(x, y);
   return ll ? _formatGps(ll) : "";
+};
+
+// Ligne GPS d'une fiche de point, la même partout : fiche du plan (buildPointPopupHtml), carte de l'accueil
+// (osmHomePreview.js) et fenêtre Vue OSM (osmView.js). Position du point précis s'il existe (KtaPoiPrecis.centre :
+// le vrai lieu, chatière = milieu de son tracé), nommé comme tel ; sinon celle de l'icône. `versGps(x, y)` → objet
+// { lat, lng } | null : le calage de la fiche appelante. "" sans position (plan non géoréférencé : pas de ligne).
+// ⚠️ contrat : la racine de la fiche porte `kta-popup-point` — le style de la ligne et la copie (_ktaPopupAction,
+// case "gps") n'agissent que dans une fiche ainsi nommée.
+window.ktaLigneGpsHtml = function(point, versGps) {
+  if (!point || typeof versGps !== "function") return "";
+  const c = window.KtaPoiPrecis ? window.KtaPoiPrecis.centre(point) : null;
+  let ll = null;
+  try { ll = versGps(c ? c.x : Number(point.x) || 0, c ? c.y : Number(point.y) || 0); } catch(e) { ll = null; }
+  const gpsStr = _formatGps(ll);
+  if (!gpsStr) return "";
+  const esc = window.ktaEsc, t = function(k) { return window.I18n.t(k); };
+  const rangee = '<span class="kta-popup-gps-icon">' + _icoFiche(c ? "crosshair" : "globe") + '</span>' +
+    '<code class="kta-popup-gps-val">' + esc(gpsStr) + '</code>' +
+    '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' + esc(gpsStr) + '" ' +
+      'title="' + esc(t("poi.copyGps")) + '">' + _icoFiche("copy") + '</button>';
+  if (!c) return '<div class="kta-popup-gps" title="' + esc(t("poi.gpsComputed")) + '">' + rangee + '</div>';
+  // Point précis : libellé au-dessus de la rangée (à côté, la fiche étroite couperait les coordonnées).
+  return '<div class="kta-popup-gps kta-popup-gps-precis" title="' + esc(t("poi.gpsComputedPrecis")) + '">' +
+      '<span class="kta-popup-gps-lib">' + esc(t("poi.gpsPrecis")) + '</span>' +
+      '<div class="kta-popup-gps-rangee">' + rangee + '</div>' +
+    '</div>';
 };
 
 // Copie dans le presse-papier (bouton 📋 de la popup).
@@ -2181,24 +2205,12 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
   const photosSlot = '<div class="kta-popup-photos" data-pointid="' + _escAttr(id) + '"></div>';
 
-  // Ligne GPS si le plan est calibré, pour tout point (session et data layer) ; bouton de copie.
-  let gpsLineHtml = "";
+  // Ligne GPS si le plan est calibré, pour tout point (session et data layer) : point précis s'il existe, copie.
   // Passage entre niveaux : niveaux desservis et raccords validés (poiJonction.js).
   const jonctionHtml = window.KtaPoiJonction ? window.KtaPoiJonction.htmlFiche(point) : "";
   // POI danger : date de constat et mention de non-certification (poiDanger.js).
   const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
-  const _gpsLatLng = _planXyToGps(x, y);
-  if (_gpsLatLng) {
-    const gpsStr = _formatGps(_gpsLatLng);
-    const gpsAttr = _escAttr(gpsStr);
-    gpsLineHtml =
-      '<div class="kta-popup-gps" title="' + window.I18n.t("poi.gpsComputed") + '">' +
-        '<span class="kta-popup-gps-icon">' + _icoFiche("globe") + '</span>' +
-        '<code class="kta-popup-gps-val">' + window.ktaEsc(gpsStr) + '</code>' +
-        '<button class="kta-popup-gps-copy" type="button" data-kta-act="gps" data-kta-gps="' + gpsAttr + '" ' +
-          'title="' + window.I18n.t("poi.copyGps") + '">' + _icoFiche("copy") + '</button>' +
-      '</div>';
-  }
+  const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, _planXyToGps) : "";
 
   // Lecture de la description (VoiceTts) si elle existe et si Speech Synthesis est dispo. Jamais
   // d'auto-lecture. Texte passé en data-tts-text (robuste aux sauts de ligne et apostrophes).
