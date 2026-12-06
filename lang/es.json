@@ -6446,6 +6446,7 @@
   "ui.alerte.titreErreur": "Error",
   "ui.confirm.ok": "OK",
   "ui.confirm.cancel": "Cancelar",
+  "ui.fenetre.fermer": "Cerrar",
   "utils.scaleCoherence.copyBtn": "Copiar",
   "utils.scaleCoherence.copyTitle": "Copiar el valor GPS al portapapeles",
   "utils.scaleCoherence.deltaSuffix": "% de diferencia",

@@ -6446,6 +6446,7 @@
   "ui.alerte.titreErreur": "Error",
   "ui.confirm.ok": "OK",
   "ui.confirm.cancel": "Cancel",
+  "ui.fenetre.fermer": "Close",
   "utils.scaleCoherence.copyBtn": "Copy",
   "utils.scaleCoherence.copyTitle": "Copy the GPS value to clipboard",
   "utils.scaleCoherence.deltaSuffix": "% gap",

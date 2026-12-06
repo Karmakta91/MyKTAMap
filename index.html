@@ -274,6 +274,10 @@
        listeners, blob URLs nettoyés au close()) : docs/architecture/modal-lifecycle.md. -->
   <script src="js/modalLifecycle.js"></script>
 
+  <!-- ⚠️ ktaFenetre.js : window.ktaFenetre, constructeur de toute fenêtre (fond, en-tête, croix, Échap, cycle de vie).
+       Après modalLifecycle.js, avant utils.js : son Échap en capture passe avant celui de ktaConfirm. -->
+  <script src="js/ktaFenetre.js"></script>
+
   <!-- swInspector.js : compare ASSETS_TO_CACHE (demandé au SW par MessageChannel) au contenu réel du cache,
        et propose de récupérer les manquants. -->
   <script src="js/swInspector.js"></script>

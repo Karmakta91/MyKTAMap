@@ -334,6 +334,7 @@ const ASSETS_TO_CACHE = [
   // MemInspector — topo lisible mémoire (localStorage, IDB, cache, runtime, crashes)
   "./js/memInspector.js",
   "./js/modalLifecycle.js",
+  "./js/ktaFenetre.js",
   // SwInspector — inspecteur cache Service Worker (diff attendus vs présents)
   "./js/swInspector.js",
   // StatsGlobales — modale stats agrégées plan complet (session + embedded)
