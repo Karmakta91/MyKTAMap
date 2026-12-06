@@ -21,9 +21,9 @@
 //   jour ; une extension y branche sa synchro (prise KtaExtensions.reperesSession / appliquerReperes).
 // Expose window.KtaReperes : calcul pur (normaliser, fusionner, seuilDepasse, stable, meilleur, versFichier) chargeable
 //   en Node, puis surPlan, restaurer, etatSession, liste, ajouter, supprimer, vider, importerTexte, exporter,
-//   listeSession, appliquerSession, aIntegrer, htmlFiche, htmlBoutonFiche, ouvrirReleve, ouvrirFenetre, generateur.
-// Garde-fous : scripts/check-reperes-releves.js, scripts/smoke/checkup-reperes-releves.js · Doc : data-formats.md
-//   § Repères relevés, vue-osm.md § Repères relevés
+//   listeSession, appliquerSession, aIntegrer, etatPoi, noteSuppression, rattacher, htmlFiche, htmlBoutonFiche,
+//   ouvrirReleve, ouvrirFenetre, generateur.
+// Garde-fous : check-reperes-releves.js, smoke/checkup-reperes-releves.js · Doc : data-formats.md, vue-osm.md (§ Repères)
 
 (function (racine) {
   "use strict";
@@ -420,6 +420,28 @@
   function _pointParUid(uid) {
     return _tousLesPoints().find(function (p) { return p && p.uid === uid; }) || null;
   }
+  // État du point lié à un repère : "present" (session ou calque chargé — filtres, niveaux masqués et calques
+  // cachés ne retirent rien de ces listes), "supprime" (trace de suppression KtaUid, ordinaire ou de copie de calque),
+  // "introuvable" (ni l'un ni l'autre : calque pas chargé, autre version du plan), "aucun" (repère sans point).
+  // ⚠️ contrat (décision produit) : un point supprimé garde son repère ; seul un retrait explicite l'enlève.
+  function etatPoi(uid) {
+    if (typeof uid !== "string" || !uid) return "aucun";
+    if (_pointParUid(uid)) return "present";
+    const K = racine.KtaUid;
+    const trace = K && ((typeof K.getTombstones === "function" &&
+      K.getTombstones().some(function (t) { return t && t.uid === uid; })) ||
+      (typeof K.estTraceCopie === "function" && K.estTraceCopie(uid)));
+    return trace ? "supprime" : "introuvable";
+  }
+  // Ligne à ajouter à la confirmation (ou au message) de suppression de points : « son repère est gardé » si au
+  // moins un des uids a un repère, sinon "".
+  function noteSuppression(uids) {
+    const s = new Set((Array.isArray(uids) ? uids : []).filter(function (u) { return typeof u === "string" && u; }));
+    if (!s.size) return "";
+    const n = new Set(liste().filter(function (r) { return s.has(r.poi); }).map(function (r) { return r.poi; })).size;
+    if (!n) return "";
+    return n === 1 ? _t("reperes.suppr.garde") : _t("reperes.suppr.gardes", { n: n });
+  }
   function _rafraichirFiche() {
     try { if (racine.map && racine.map._popup && racine.map._popup.isOpen()) racine.map._popup.update(); }
     catch (e) { /* fiche fermée entre-temps */ }
@@ -637,13 +659,19 @@
     const p = uid ? _pointParUid(uid) : null;
     return p ? String(p.nom || p.id || "") : "";
   }
-  function _ligne(r) {
-    const nom = r.poi ? (_nomPoi(r.poi) || _t("reperes.fen.poiAbsent")) : _t("reperes.fen.sansPoi");
+  function _ligne(r, etat) {
+    const nom = etat === "present" ? (_nomPoi(r.poi) || r.poi)
+      : _t(etat === "supprime" ? "reperes.fen.poiSupprime" : (etat === "introuvable" ? "reperes.fen.poiIntrouvable"
+        : "reperes.fen.sansPoi"));
+    const rattacher = etat === "present" ? "" :
+      '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-reperes-rattacher="' + _esc(r.uid) + '" ' +
+        (_lectureSeule() ? "disabled " : "") + 'title="' + _esc(_t("reperes.fen.rattacherTitre")) + '">' +
+        _ico("link") + " " + _esc(_t("reperes.fen.rattacher")) + '</button>';
     const meta = [_dateCourte(r.date), _t(r.source === "gps" ? "reperes.fen.sourceGps" : "reperes.fen.sourceSaisie")];
     if (r.precision !== null) meta.push("±" + _fmt(r.precision));
     return '<div class="kta-recal-repere" data-reperes-ligne="' + _esc(r.uid) + '">' +
       '<span class="kta-recal-repere-nom">' + _esc(nom) + ' <span class="kta-tx-muted">' +
-      _esc(meta.filter(Boolean).join(" · ")) + '</span></span>' +
+      _esc(meta.filter(Boolean).join(" · ")) + '</span></span>' + rattacher +
       '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-reperes-retirer="' + _esc(r.uid) + '" ' +
         (_lectureSeule() ? "disabled " : "") +
         'aria-label="' + _esc(_t("reperes.fen.retirer")) + '" title="' + _esc(_t("reperes.fen.retirer")) + '">' +
@@ -654,7 +682,15 @@
     if (!_f) return;
     const l = liste();
     _f.querySelector('[data-reperes-zone="nombre"]').textContent = _t("reperes.nombre", { n: l.length });
-    _f.querySelector('[data-reperes-zone="liste"]').innerHTML = l.map(_ligne).join("");
+    // Repères sans point (supprimé, introuvable ou jamais lié) en tête : ils n'avertissent nulle part.
+    const etats = new Map(l.map(function (r) { return [r.uid, etatPoi(r.poi)]; }));
+    const morts = l.filter(function (r) { return etats.get(r.uid) !== "present"; });
+    const vivants = l.filter(function (r) { return etats.get(r.uid) === "present"; });
+    _f.querySelector('[data-reperes-zone="liste"]').innerHTML =
+      (morts.length ? '<div class="kta-cfg-label kta-recal-titre-section" data-reperes-zone="morts">' +
+        _esc(_t("reperes.fen.sansPoint", { n: morts.length })) + '</div>' : "") +
+      morts.map(function (r) { return _ligne(r, etats.get(r.uid)); }).join("") +
+      vivants.map(function (r) { return _ligne(r, "present"); }).join("");
     _f.querySelector('[data-reperes="exporter"]').disabled = !l.length;
     _f.querySelector('[data-reperes="importer"]').disabled = _lectureSeule();
     _f.querySelector('[data-reperes="vider"]').disabled = !l.length || _lectureSeule();
@@ -687,11 +723,65 @@
     });
   }
   function _echapFen(e) {
-    if (!_f || e.key !== "Escape" || e.repeat || _r) return;
+    if (!_f || e.key !== "Escape" || e.repeat || _r || _rat) return;
     if (racine.document.getElementById("kta-reperes-confirm")) return;
     e.stopPropagation();
     fermerFenetre();
   }
+  // ── Rattacher un repère à un point ──
+  // La fenêtre se met de côté, un bandeau dit quoi faire ; le point dont la fiche s'ouvre ensuite sur la carte
+  // (son bouton « Relever ma position » porte son uid) reçoit le repère : nouveau `poi`, position du point, date du
+  // geste (une modification du repère, partagée comme les autres). Annuler / Échap : rien ne change.
+  // 🩸 Pas de `.kta-iti-floater` : ce bandeau-là met la carte en mode clic et aucune fiche ne s'ouvrirait.
+  let _rat = null;   // { uid, bandeau }
+  function rattacher(uid) {
+    if (_ecritureRefusee() || !racine.map || !liste().some(function (r) { return r.uid === uid; })) return false;
+    finirRattacher();
+    const b = racine.document.createElement("div");
+    b.id = "kta-reperes-rattacher";
+    b.className = "kta-reperes-bandeau";
+    b.setAttribute("role", "status");
+    b.innerHTML = _ico("link") + '<span class="kta-reperes-bandeau-msg"></span>' +
+      '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-reperes-rat="annuler"></button>';
+    b.querySelector(".kta-reperes-bandeau-msg").textContent = _t("reperes.rattacher.consigne");
+    b.querySelector("[data-reperes-rat]").textContent = _t("reperes.rattacher.annuler");
+    b.addEventListener("click", function (ev) { if (ev.target.closest("[data-reperes-rat]")) finirRattacher(); });
+    racine.document.documentElement.appendChild(b);
+    if (_f) _f.style.display = "none";
+    _rat = { uid: uid, bandeau: b };
+    racine.map.on("popupopen", _surFicheRat);
+    racine.document.addEventListener("keydown", _echapRat, true);
+    return true;
+  }
+  function _echapRat(e) {
+    if (!_rat || e.key !== "Escape") return;
+    e.stopPropagation();
+    finirRattacher();
+  }
+  function finirRattacher() {
+    if (!_rat) return;
+    if (_rat.bandeau.parentNode) _rat.bandeau.parentNode.removeChild(_rat.bandeau);
+    racine.map.off("popupopen", _surFicheRat);
+    racine.document.removeEventListener("keydown", _echapRat, true);
+    _rat = null;
+    if (_f) { _f.style.display = ""; _majFenetre(); }
+  }
+  function _surFicheRat(e) {
+    if (!_rat) return;
+    const uidRep = _rat.uid;
+    const el = e && e.popup && typeof e.popup.getElement === "function" ? e.popup.getElement() : null;
+    const btn = el && el.querySelector('[data-kta-act="repere-relever"][data-kta-uid]');
+    const p = btn ? _pointParUid(btn.getAttribute("data-kta-uid")) : null;
+    if (!p) { _toast(_t("reperes.rattacher.sansUid"), "warn"); return; }
+    const r = liste().find(function (x) { return x.uid === uidRep; });
+    finirRattacher();
+    if (!r || _ecritureRefusee()) return;
+    const c = _cible(p);
+    const o = Object.assign({}, r, { poi: p.uid, x: c.x, y: c.y });
+    if (Number.isInteger(p.level)) o.level = p.level; else delete o.level;
+    if (ajouter(o)) _toast(_t("reperes.rattacher.fait", { nom: String(p.nom || p.id || "") }), "success");
+  }
+
   // 🔒 Écrire dans la liste (importer, retirer, vider) : refusé en lecture seule, avec le message de l'app.
   function _ecritureRefusee() {
     return typeof racine.ktaEditionRefusee === "function" && racine.ktaEditionRefusee();
@@ -728,6 +818,8 @@
       if (ev.target === el) { fermerFenetre(); return; }
       const x = ev.target.closest && ev.target.closest("[data-reperes-retirer]");
       if (x) { if (!_ecritureRefusee()) supprimer(x.getAttribute("data-reperes-retirer")); return; }
+      const rat = ev.target.closest && ev.target.closest("[data-reperes-rattacher]");
+      if (rat) { rattacher(rat.getAttribute("data-reperes-rattacher")); return; }
       const b = ev.target.closest && ev.target.closest("[data-reperes]");
       if (!b) return;
       const a = b.getAttribute("data-reperes");
@@ -754,6 +846,7 @@
   }
   function fermerFenetre() {
     if (!_f) return;
+    if (_rat) { const f = _f; _f = null; finirRattacher(); _f = f; }
     const el = _f;
     _f = null;
     racine.document.removeEventListener("keydown", _echapFen, true);
@@ -861,7 +954,8 @@
     surPlan: surPlan, pret: pret, restaurer: restaurer, etatSession: etatSession, signature: signature, liste: liste,
     complet: complet, ajouter: ajouter, supprimer: supprimer, vider: vider, importerTexte: importerTexte,
     exporter: exporter, telechargerExport: telechargerExport, listeSession: listeSession,
-    appliquerSession: appliquerSession, aIntegrer: aIntegrer, ecartPoi: ecartPoi,
+    appliquerSession: appliquerSession, aIntegrer: aIntegrer, etatPoi: etatPoi, noteSuppression: noteSuppression,
+    rattacher: rattacher, finirRattacher: finirRattacher, ecartPoi: ecartPoi,
     htmlFiche: htmlFiche, htmlBoutonFiche: htmlBoutonFiche, ouvrirReleve: ouvrirReleve, fermerReleve: fermerReleve,
     etatReleve: etatReleve,
     ouvrirFenetre: ouvrirFenetre, fermerFenetre: fermerFenetre, generateur: gen

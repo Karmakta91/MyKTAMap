@@ -1167,6 +1167,9 @@ window.supprimerPointEditor = function(id, x, y) {
   // annuler (⏪, pas Ctrl+Z : un téléphone n'a pas de Ctrl).
   const _avantSuppr = window.HistoryManager ? window.HistoryManager.captureState("editorPoints") : null;
   const _nomSuppr   = String(listePoints[idx].nom || id || "");
+  // Repère relevé du point : gardé (décision produit), le toast le dit (reperesReleves.js > noteSuppression).
+  const _noteRep = (window.KtaReperes && typeof window.KtaReperes.noteSuppression === "function")
+    ? window.KtaReperes.noteSuppression([listePoints[idx].uid]) : "";
   // Ses photos ne sont PAS supprimées : elles deviennent « sans point » (Outils > Mes photos), où on les
   // rattache ou recrée le point. Leur fiche est figée ici, à l'état exact du point.
   if (window.MyKTAMapPhotos && window.MyKTAMapPhotos.majFichesPoints && window._currentLoadedPlanId) {
@@ -1180,7 +1183,8 @@ window.supprimerPointEditor = function(id, x, y) {
     window.HistoryManager.record(window.I18n.t("editor.undo.deletePoint", { nom: _nomSuppr }), _avantSuppr, "editorPoints");
   }
   if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
-    window.OOMGuard.showToast(window.I18n.t("editor.toast.pointSupprime", { nom: _nomSuppr }), "info");
+    window.OOMGuard.showToast(window.I18n.t("editor.toast.pointSupprime", { nom: _nomSuppr }) +
+      (_noteRep ? " " + _noteRep : ""), _noteRep ? "success" : "info");
   }
 
   // Popup fermée (sinon elle reste à l'emplacement d'un marqueur disparu).

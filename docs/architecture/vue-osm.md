@@ -369,6 +369,18 @@ vérité reste la position déduite du calage historique ; un repère ne recale 
   (JSON, liste fusionnée), Importer (fusion par uid), Vider (`ktaConfirm` chiffré ; une trace par repère, sinon la
   liste du plan les ferait revenir). 🔒 Lecture seule : Importer, retirer et Vider grisés et refusés avec le
   message de l'app (`_ecritureRefusee`) ; Exporter reste.
+- **Point supprimé** (décision produit) : son repère est **gardé** ; la suppression le dit sans autre question
+  (`noteSuppression` : toast de la fiche — la suppression d'un point n'a pas de confirmation —, fenêtre de la
+  sélection en masse, confirmation de l'Éditeur de données). `etatPoi(uid)` : « present » (session ou calque
+  chargé : filtres, niveaux masqués et calques cachés ne retirent rien de `getEditorPoints` / `_ktaDataMarkers`),
+  « supprime » (trace KtaUid, ordinaire ou de copie), « introuvable » (aucune trace : calque pas chargé, autre
+  version du plan), « aucun ». La fenêtre range en tête « N repère(s) sans point » (libellés « Point supprimé »,
+  « Point introuvable », « Position seule »), chacun avec **Rattacher à un point** et Retirer ; annuler la
+  suppression (Historique) rétablit le lien sans rien écrire. Rattacher (`rattacher(uid)`, refusé en lecture seule) :
+  fenêtre mise de côté, bandeau `.kta-reperes-bandeau` (🩸 jamais `.kta-iti-floater`, qui met la carte en mode clic :
+  aucune fiche ne s'ouvrirait) ; la fiche du point touché (son bouton « Relever » porte l'uid) donne le point : le
+  repère prend son uid et sa position, par `ajouter` (nouvelle date : partagé comme un relevé). Échap / Annuler :
+  rien ne change.
 - **Générateur** (section Géoréférencement, mode avancé, sous les points A/B/C) : bloc « Repères relevés » —
   nombre, Importer un fichier, Vider (`KtaReperes.generateur`). Mode Modifier : la liste du ZIP est lue ;
   « Mettre à jour le plan » y fusionne d'office la liste de session du plan (`_appliquerMaj` →

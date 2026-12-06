@@ -1493,7 +1493,12 @@
   async function _supprimerSelection() {
     if (_selection.size === 0) return;
     const n = _selection.size;
-    if (!(await window.ktaConfirm(window.I18n.t("tabledit.confirm.supprimer", { n: n })))) return;
+    // Repères relevés des points supprimés : gardés (décision produit), la confirmation le dit.
+    const KR = window.KtaReperes;
+    const noteRep = KR && typeof KR.noteSuppression === "function"
+      ? KR.noteSuppression([..._selection].map(function (i) { return _data[i] && _data[i].uid; })) : "";
+    if (!(await window.ktaConfirm(window.ktaEsc(window.I18n.t("tabledit.confirm.supprimer", { n: n }) +
+      (noteRep ? "\n" + noteRep : ""))))) return;
     const indices = [..._selection].sort(function(a, b) { return b - a; });
     indices.forEach(function(i) { _data.splice(i, 1); });
     _selection.clear();

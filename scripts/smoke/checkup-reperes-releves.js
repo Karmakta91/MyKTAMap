@@ -14,6 +14,10 @@
 //   5. la liste tient au rechargement de la page ;
 //   5 bis. lecture seule : relever, importer, retirer, vider refusés ; fiche d'un POI en vue 3D (Chromium : WebGL)
 //      redessinée après un relevé fait depuis elle (avertissement d'écart) ;
+//   5 ter. point supprimé : son repère est gardé (le toast le dit), en tête de la fenêtre « 1 repère sans point »,
+//      libellé « Point supprimé » ; annuler la suppression rétablit le lien ; un point masqué (autre niveau) n'est
+//      jamais compté ; un uid inconnu sans trace → « Point introuvable » ; « Rattacher à un point » : fenêtre mise de
+//      côté, fiche d'un point touchée → le repère lui est lié (nouvelle date) ;
 //   6. plan ZIP local avec fichier : liste du plan lue ; « Mettre à jour le plan » refusé sans rien à verser, ouvert
 //      quand seuls des repères de la session sont à verser (étape suivante → Générateur) ; Générateur (mise à jour) :
 //      fusion d'office avec la session, Importer, ZIP généré qui contient le fichier et le déclare ; Vider.
@@ -397,6 +401,92 @@ async function suite(nav) {
     await page.evaluate(function () { return window.KtaVue3D.fermer(); });
     await page.waitForTimeout(500);
   }
+
+  // ── 5 ter. Point supprimé : repère gardé, liens morts en tête, rattacher ──
+  await page.evaluate(function () {
+    const R = window.KtaReperes;
+    R.vider();
+    const pts = window.getEditorPoints();
+    // Le point 1 passe sur un autre niveau (masqué) : il reste un point, jamais « supprimé ».
+    window.setEditorPoints(pts.map(function (p) { return p.uid === "pt_ckrp_1" ? Object.assign({}, p, { level: 7 }) : p; }));
+    const base = { lat: 0.01, lng: -20.01, precision: 3, date: new Date().toISOString(), source: "saisie", x: 1, y: 1 };
+    R.ajouter(Object.assign({ poi: "pt_ckrp_1" }, base));
+    R.ajouter(Object.assign({ poi: "pt_ckrp_2" }, base));
+    window.__ckrpToasts = [];
+    const vrai = window.OOMGuard.showToast;
+    window.OOMGuard.showToast = function (m, t) { window.__ckrpToasts.push(String(m)); return vrai.apply(this, arguments); };
+  });
+  const fenEtat = function () {
+    return page.evaluate(function () {
+      window.KtaReperes.ouvrirFenetre();
+      const f = document.getElementById("kta-reperes-modal");
+      const morts = f.querySelector('[data-reperes-zone="morts"]');
+      const lignes = Array.prototype.map.call(f.querySelectorAll("[data-reperes-ligne]"), function (l) {
+        return { nom: l.querySelector(".kta-recal-repere-nom").firstChild.textContent.trim(),
+          rattacher: !!l.querySelector("[data-reperes-rattacher]") };
+      });
+      return { morts: morts ? morts.textContent : null, lignes: lignes };
+    });
+  };
+  let fe = await fenEtat();
+  verifier(fe.morts === null && fe.lignes.length === 2 && fe.lignes.every(function (l) { return !l.rattacher; }),
+    "point sur un niveau masqué : jamais compté sans point (2 repères liés, pas d'en-tête)", fe);
+  await page.evaluate(function () { window.KtaReperes.fermerFenetre(); });
+  const suppr = await page.evaluate(function () {
+    const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_2"; });
+    window.supprimerPointEditor(p.id, p.x, p.y);
+    return { toast: window.__ckrpToasts.join(" | "), garde: window.I18n.t("reperes.suppr.garde"),
+      n: window.KtaReperes.liste().length, etat: window.KtaReperes.etatPoi("pt_ckrp_2") };
+  });
+  verifier(suppr.toast.indexOf(suppr.garde) >= 0 && suppr.n === 2 && suppr.etat === "supprime",
+    "point supprimé : le repère est gardé, le toast le dit (« Son repère relevé est gardé… »)", suppr);
+  fe = await fenEtat();
+  verifier(fe.morts && /1/.test(fe.morts) && fe.lignes[0].nom === "Point supprimé" && fe.lignes[0].rattacher &&
+    !fe.lignes[1].rattacher, "fenêtre : « 1 repère(s) sans point » en tête, « Point supprimé », bouton « Rattacher à un point »", fe);
+  await page.evaluate(function () { window.KtaReperes.fermerFenetre(); window.HistoryManager.undo(); });
+  await page.waitForTimeout(300);
+  fe = await fenEtat();
+  verifier(fe.morts === null && fe.lignes.length === 2, "suppression annulée (Historique) : le lien est rétabli", fe);
+  await page.evaluate(function () {
+    window.KtaReperes.fermerFenetre();
+    window.KtaReperes.ajouter({ poi: "pt_ckrp_absent", lat: 0.01, lng: -20.01, precision: 3, source: "saisie", x: 1, y: 1 });
+    const p = window.getEditorPoints().find(function (o) { return o.uid === "pt_ckrp_2"; });
+    window.supprimerPointEditor(p.id, p.x, p.y);
+  });
+  fe = await fenEtat();
+  verifier(fe.morts && /2/.test(fe.morts) && fe.lignes.some(function (l) { return l.nom === "Point introuvable"; }) &&
+    fe.lignes.some(function (l) { return l.nom === "Point supprimé"; }),
+    "uid inconnu sans trace de suppression : « Point introuvable » (jamais « supprimé »)", fe);
+  // Rattacher le repère du point supprimé au point 1 (ramené au niveau visible pour toucher sa fiche).
+  await page.evaluate(function () {
+    window.setEditorPoints(window.getEditorPoints().map(function (p) {
+      if (p.uid !== "pt_ckrp_1") return p;
+      const c = Object.assign({}, p); delete c.level; return c;
+    }));
+  });
+  const avantRat = await page.evaluate(function () {
+    const r = window.KtaReperes.liste().find(function (x) { return x.poi === "pt_ckrp_2"; });
+    const b = document.querySelector('#kta-reperes-modal [data-reperes-rattacher="' + r.uid + '"]');
+    b.click();
+    return { uid: r.uid, upd: r.updatedAt, cache: document.getElementById("kta-reperes-modal").style.display === "none",
+      bandeau: !!document.getElementById("kta-reperes-rattacher") };
+  });
+  verifier(avantRat.cache && avantRat.bandeau, "Rattacher : fenêtre mise de côté, bandeau « Touche sur la carte le point… »", avantRat);
+  await page.waitForTimeout(50);
+  await ouvrirFiche(page, "pt_ckrp_1");
+  const apresRat = await page.evaluate(function (u) {
+    const r = window.KtaReperes.liste().find(function (x) { return x.uid === u; });
+    const f = document.getElementById("kta-reperes-modal");
+    return { poi: r && r.poi, upd: r && r.updatedAt, bandeau: !!document.getElementById("kta-reperes-rattacher"),
+      fen: !!f && f.style.display !== "none", toast: window.__ckrpToasts[window.__ckrpToasts.length - 1] };
+  }, avantRat.uid);
+  verifier(apresRat.poi === "pt_ckrp_1" && apresRat.upd > avantRat.upd && !apresRat.bandeau && apresRat.fen &&
+    /rattaché/.test(apresRat.toast || ""), "fiche touchée : repère lié au point (nouvelle date, partagée), fenêtre revenue", apresRat);
+  await page.evaluate(function () {
+    window.KtaReperes.fermerFenetre();
+    window.map.closePopup();
+    window.KtaReperes.vider();
+  });
 
   // ── 6. Plan ZIP local avec fichier, Générateur ──
   const zipInfo = await page.evaluate(async function () {
