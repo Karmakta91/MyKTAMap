@@ -2239,9 +2239,13 @@
     const fond = trav ? v.fond : Number.isFinite(X.basParoi) ? Math.min(X.basParoi, 0) : -L;
     const S = v.plafond ? _sommetPlafond(v, ring) : { cime: h, roche: false }, cime = S.cime;
     if (v.sol) {
-      murs(fond, 0);
+      // Dalle sous notre sol (contrat de la dalle : percement) : les parois descendent au moins jusqu'à sa face du
+      // dessous. 🩸 Niveau lié du dessous entremêlé : son plafond est au-dessus de notre sol et `fond` vaut 0 ; sans
+      // ce minimum, la tranche serait ouverte autour de la bouche vue du dessus (fermée vue du dessous seulement).
+      const ep = !trav && !e.bitsPlans && !e.volumeVoisin && e.dalleActif > 0 ? e.dalleActif : 0;
+      murs(ep ? Math.min(fond, -ep) : fond, 0);
       _quadPlat(lots.sol, ring, 0);
-      if (!e.bitsPlans && fond < -e.dalleActif) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
+      if (!e.bitsPlans && (ep > 0 || fond < -e.dalleActif)) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
     }
     if (v.plafond && !S.sous) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
     // Dalle d'un voisin du dessus entremêlé traversée par le puits qui monte (contrat de la dalle : percement) : son

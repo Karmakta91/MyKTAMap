@@ -503,7 +503,8 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   `jpe` / `peo` puits de 1,2 m à échelons (tous les 0,3 m, deux montants), `jps`
   puits nu, `pa` tube de 0,8 m à grille. Ouvert dans le **sol** vers un niveau lié au-dessous, dans le **plafond** vers
   un niveau lié au-dessus, les deux entre trois niveaux ; **altitudes réelles** (`_etenduePassage`, décision produit) :
-  parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous, escalier jusqu'au sol du
+  parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
+  du dessous de la dalle sous notre sol, § Niveaux entremêlés), escalier jusqu'au sol du
   niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà, même quand le sol du dessus
   est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
   le plus proche au-dessus, ou, sans niveau lié (aération `pa` d'un seul niveau), le niveau juste au-dessus, montré
@@ -1816,8 +1817,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     surface à son tour). 🩸 Une face du dessous transparente quitterait l'ordre des opaques : jamais estompée ; le bit
     `GABARIT.transparence` (ordre −1) ne la touche pas (jamais vers un niveau entremêlé), ni le bit `GABARIT.conduit`
     du sommet d'un conduit : un puits qui monte à travers la dalle d'un voisin du dessus entremêlé la perce lui-même
-    (`vue3dObjets.js > _puits` : trous à ses deux hauteurs, parois sur son épaisseur). Un sol abaissé qui ne débouche
-    pas troue le sol, jamais la face du dessous. Relevé : checkup § 50 quater (`KTA_V3D_SEUL=dalle-epaisseur` : tranche à
+    (`vue3dObjets.js > _puits` : trous à ses deux hauteurs, parois sur son épaisseur) ; vu du dessus, le puits qui
+    descend à travers la dalle sous notre sol a ses parois au moins jusqu'à la face du dessous et la troue à sa hauteur
+    (le plafond du niveau lié du dessous, entremêlé, est au-dessus de notre sol : sans ce minimum, la tranche serait
+    ouverte autour de la bouche ; checkup § 50 sexies, `KTA_V3D_SEUL=tranche-puits`, avec le débouché pour comparer).
+    Un sol abaissé qui ne débouche pas troue le sol, jamais la face du dessous. Relevé : checkup § 50 quater (`KTA_V3D_SEUL=dalle-epaisseur` : tranche à
     mi-épaisseur aux bords, et visées à 2 cm de part et d'autre du bord du débouché et du pont depuis des œils
     dessous, dessus, de biais et de loin : le même contour sur les deux plans).
   - **Marche** (niveau actif dessous) : le plafond est la face du dessous partout où le sol du dessus n'est pas troué —

@@ -15649,6 +15649,128 @@ async function plafondEntremeles(nav, h0) {
   }
 }
 
+// ── 50 sexies. Tranche de la dalle au bord d'un puits, vue du dessus (vue3dObjets.js > _puits ;
+// KTA_V3D_SEUL=tranche-puits) ────────────────────────────────────────────────────────────────────────────────────────
+// Plan FICTIF en mémoire, relevé en structures seules (aucun tracé, deux piliers par niveau) : niveau 0 (sol −12,
+// 10 m de haut), niveau +1 (sol −6, 3 m) entremêlé, plancher du +1 réglé à 1 m (dalle de 1 m sous son sol). Puits à échelons du 0 desservant
+// 0 et +1 en (−10, 0) ; sol abaissé « Jusqu'en bas » au +1 en x ∈ [8,5 ; 11,5], z ∈ [−1, 1] pour comparer.
+// Mixte et structures, depuis la scène du +1 : pour chaque côté de la bouche, un œil debout 0,3 m au-delà du côté
+// opposé vise le milieu du côté à mi-épaisseur de la dalle (y = −0,5) à travers la bouche, et un rayon horizontal
+// part du centre à mi-épaisseur : la première face touchée est la paroi, à sa distance (± 5 cm). Même rayon
+// horizontal depuis la scène du 0 (mi-épaisseur : 5,5 m). Captures (KTA_V3D_CAPTURES) : regard dans la bouche du +1.
+async function sectionTranchePuits(nav) {
+  const nom = "§ 50 sexies ";
+  console.log("§ 50 sexies — tranche de la dalle au bord d'un puits qui la traverse, vue du +1 et du 0");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-tranche-puits", [0, 1], { "0": -12, "1": -6 },
+    { "0": 10, "1": 3 }, function () {
+      const P = window.__fxP;
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      window.setPlanPlanchersNiveaux(window._currentLoadedPlanId, { "1": 1 });
+      const carre = function (x, z, r) { return rect(x - r, z - r, x + r, z + r); };
+      window.setRoads([]);
+      window.setStructures([
+        { uid: "st_tp_0a", type: "pilier-1", level: 0, points: carre(-16, 4, 0.8) },
+        { uid: "st_tp_0b", type: "pilier-1", level: 0, points: carre(16, -4, 0.8) },
+        { uid: "st_tp_1a", type: "pilier-1", level: 1, points: carre(-15, -4, 0.8) },
+        { uid: "st_tp_1b", type: "pilier-1", level: 1, points: carre(17, 4, 0.8) }
+      ]);
+      window.setZones([{ uid: "zn_tp_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true,
+        points: rect(8.5, -1, 11.5, 1) }]);
+      window.setEditorPoints([
+        Object.assign({ id: "Puits", uid: "pt_tp_jpe", level: 0, niveaux: [0, 1], tags: ["jpe"] }, P(-10, 0))
+      ]);
+    });
+  const page = t.page;
+  try {
+    // Ouvre au niveau `niv` en (x, 0) ; pour chaque contour ([x, z] en m, repère de la scène) et chaque côté :
+    // visée de l'œil extérieur (si `yOeil`), rayon horizontal du centre à `yMi`.
+    const tirer = function (a) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale, P = window.__fxP;
+        await window.__fxOuvrir(q.x, 0, 90, q.niv, q.rendu);
+        K.reglerNiveauxVus("voisins");
+        await window.__fxImages(60);
+        const e = K.etat(), puits = e.volumes.filter(function (v) { return v.tag === "jpe"; })[0] || null;
+        const pd = P(8.5, -1), pf = P(11.5, 1);
+        const deb = [[pd.x / sc, pd.y / sc], [pf.x / sc, pd.y / sc], [pf.x / sc, pf.y / sc], [pd.x / sc, pf.y / sc]];
+        const premiere = function (o, d) {
+          return K.rayon(o[0] * sc, o[1] * sc, o[2], d).faces.filter(function (f) {
+            return f.dist > 0.005 && f.famille !== "rubans";
+          })[0] || null;
+        };
+        const contours = { puits: puits && puits.bouche, debouche: deb }, out = {};
+        Object.keys(contours).forEach(function (cle) {
+          const ring = contours[cle];
+          if (!ring) { out[cle] = null; return; }
+          let cx = 0, cz = 0;
+          ring.forEach(function (p) { cx += p[0] / ring.length; cz += p[1] / ring.length; });
+          out[cle] = ring.map(function (p, k) {
+            const s = ring[(k + 1) % ring.length], m = [(p[0] + s[0]) / 2, (p[1] + s[1]) / 2];
+            const hx = m[0] - cx, hz = m[1] - cz, lh = Math.hypot(hx, hz);
+            const r = { horiz: { att: +lh.toFixed(3), y: q.yMi, f: premiere([cx, cz, q.yMi], [hx, 0, hz]) } };
+            if (q.yOeil !== undefined) {
+              const o = [cx - hx * (1 + 0.3 / lh), cz - hz * (1 + 0.3 / lh), q.yOeil];
+              const d = [m[0] - o[0], q.yMi - o[2], m[1] - o[1]];
+              r.visee = { att: +Math.hypot(d[0], d[1], d[2]).toFixed(3), y: q.yMi, f: premiere(o, d) };
+            }
+            return r;
+          });
+        });
+        return { niveau: e.niveau, contours: out };
+      }, a);
+    };
+    const rates = function (l, champ) {
+      return (l || [null]).filter(function (r) {
+        const v = r && r[champ];
+        // Face verticale à la cible (paroi du puits, pan du débouché) : touchée à sa distance, à sa hauteur.
+        return !(v && v.f && Math.abs(v.f.dist - v.att) < 0.05 && Math.abs(v.f.y - v.y) < 0.05);
+      });
+    };
+    for (const rendu of ["mixte", "structures"]) {
+      const r1 = await tirer({ rendu: rendu, niv: 1, x: -13, yMi: -0.5, yOeil: 1.7 });
+      const r0 = await tirer({ rendu: rendu, niv: 0, x: -13, yMi: 5.5 });
+      for (const cle of ["puits", "debouche"]) {
+        const quoi = cle === "puits" ? "bouche du puits" : "bord du débouché";
+        const k1 = rates(r1.contours[cle], "visee").concat(rates(r1.contours[cle], "horiz"));
+        verifier(r1.niveau === 1 && k1.length === 0,
+          nom + rendu + " : vu du +1, " + quoi + " — une paroi sur l'épaisseur de la dalle à chacun des quatre côtés " +
+          "(œil debout de l'autre côté, et du centre à mi-épaisseur)", { niveau: r1.niveau, rates: k1.slice(0, 4) });
+        const k0 = rates(r0.contours[cle], "horiz");
+        verifier(r0.niveau === 0 && k0.length === 0,
+          nom + rendu + " : vu du 0, " + quoi + " — une paroi à mi-épaisseur de la dalle à chacun des quatre côtés",
+          { niveau: r0.niveau, rates: k0.slice(0, 4) });
+      }
+    }
+    if (CAPTURES) {
+      for (const rendu of ["structures", "mixte"]) {
+        for (const v of [["au1-puits", 1, -11.6, 0.4, 80, 260], ["au1-debouche", 1, 7.3, 0.4, 80, 260],
+          ["au0-puits", 0, -12, 0, 90, -300]]) {
+          await page.evaluate(async function (q) {
+            await window.__fxOuvrir(q.x, q.z, q.cap, q.niv, q.rendu);
+            window.KtaVue3D.reglerNiveauxVus("voisins");
+            await window.__fxImages(60);
+          }, { x: v[2], z: v[3], cap: v[4], niv: v[1], rendu: rendu });
+          const cv = await page.$("#kta-vue3d canvas");
+          const bb = cv ? await cv.boundingBox() : null;
+          if (bb) {
+            await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + v[5], { steps: 6 });
+            await page.mouse.up();
+            await page.evaluate(function () { return window.__fxImages(30); });
+          }
+          await capture(page, "tranche-puits-" + rendu + "-" + v[0]);
+        }
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
 // ── 52. Conduit vers le niveau du dessus : il débouche dans une galerie au droit, sinon il traverse la roche
 // (vue3dObjets.js > _sommetPlafond, GABARIT.conduit, _matsVoisins, rayon ; KTA_V3D_SEUL=puits-dessus) ───────────────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1 (2 m chacun). Au 0, galerie est-ouest de x = −30 à 30 ; au +1, une galerie
@@ -21071,7 +21193,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
-      SEUL === "plafond-debouche" || SEUL === "zonejonction" ||
+      SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "zonejonction" ||
       SEUL === "puits-dessus" ||
       SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
@@ -27629,6 +27751,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "dalle-epaisseur") await sectionDalleEpaisseur(nav);
     if (!SEUL || SEUL === "plafond-debouche") await sectionPlafondDebouche(nav);
     if (!SEUL || SEUL === "plafond-debouche") await sectionPlafondEntremeles(nav);
+    if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "zonejonction") await sectionZoneJonction(nav);
     if (!SEUL || SEUL === "puits-dessus") await sectionPuitsDessus(nav);
     if (!SEUL || SEUL === "puits-ciel") await sectionPuitsCiel(nav);
