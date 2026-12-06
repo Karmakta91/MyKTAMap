@@ -150,10 +150,16 @@ imite le site en ligne, ETag sans gzip) :
   les autres caches de l'app (garde `myktamap-plan-*` et `myktamap-ext-*`). La fenêtre « Mise à jour disponible »
   ne s'ouvre que si le code chargé (`__MKM__.build`) est plus ancien que `version.json` : après une bascule passive
   (nouveau code déjà chargé), la version est notée sans fenêtre.
-- **« Mettre à jour »** (`interfaceMaintenance.js > mettreAJourCodeSeul`) : `reg.update()`, attente du nouveau SW
-  aux commandes (45 s au plus), puis suppression des seuls caches `myktamap-cache-*` qui ne sont pas le sien, drapeaux
-  de l'auto-réparation effacés, rechargement. Plans hors ligne et caches des modules gardés, cache de l'app complet.
-  Délai dépassé : rien n'est supprimé, l'installation finit en arrière-plan.
+- **« Mettre à jour » / « Forcer la mise à jour »** (`interfaceMaintenance.js > mettreAJourCodeSeul`) : ping, puis
+  le même suivi du repère qu'au chargement, à la demande (`swRegister.js > ktaSwSuivreDeploiement`, une seule logique
+  avec `_suivre`) : commit servi différent → réinscription sous `sw.js?d=<commit>` ; sinon (bump sans nouveau repère,
+  pas de `deploiement.json`) `reg.update()`. Puis attente du nouveau SW aux commandes (45 s au plus), suppression des
+  seuls caches `myktamap-cache-*` qui ne sont pas le sien, drapeaux de l'auto-réparation effacés, rechargement. Un
+  déploiement sans bump est donc pris en **un appui** (🩸 `reg.update()` seul revérifiait l'ancienne adresse : il
+  fallait 2-3 appuis). Rien de neuf (`aucun`) : « Aucune nouvelle version » avant le rechargement. Plans hors ligne
+  et caches des modules gardés, cache de l'app complet. Délai dépassé : rien n'est supprimé, l'installation finit en
+  arrière-plan. Hors ligne : action annulée, rien touché. Preuve : `checkup-cycle-sw.js` partie 2bis (Chromium ; le
+  WebKit de Playwright sous Windows n'écrit pas le précache).
 - **`/killsw.html` et `?killsw=1`** : outils de dépannage, ils suppriment TOUS les caches, plans hors ligne et modules
   compris (la page le dit) ; localStorage et IndexedDB restent.
 
