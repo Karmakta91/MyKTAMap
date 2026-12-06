@@ -935,6 +935,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.37.0 — plafond au-dessus d'un débouché ou d'un puits, niveau contenu dans celui du dessous (branche `plafond-debouche`)
+
+- 🧊 **vue 3D : le plafond ne disparaît plus au-dessus d'un sol abaissé « Jusqu'en bas » ou d'un puits, et l'échelle s'arrête au sol du niveau du dessus** (`js/vue3d.js > _masseSol`, `js/vue3dObjets.js > _sommetPlafond`, `_puits`, `_echellePuits`, `vue3d.md` § Contrats (sol abaissé qui débouche, passages), `checkup-vue-3d.js` § 50 quinquies `KTA_V3D_SEUL=plafond-debouche`) : quand un niveau tient tout entier dans la hauteur du niveau du dessous (son plafond plus bas que celui du dessous), son plafond n'est pas dessiné (union des vides) et c'est le plafond du dessous qui ferme le dessus. Le trou d'un débouché et la bouche d'un puits perçaient ce plafond : du noir sur le contour, vu des deux niveaux, dans les trois rendus (défaut antérieur au lot de la dalle). Ils ne le percent plus ; en chevauchement partiel, rien ne change. Le puits qui dessert un niveau du dessus dont le sol est sous notre plafond s'arrête à ce sol (montants d'un mètre au-delà, la sortie) au lieu de monter au plafond, et un niveau relevé en structures seules ne le fait plus passer pour un conduit dans la roche (mixte et structures).
+
 #### v2.37.0 (05/12/2026) — Recaler une partie du plan, Éditeur de données dans la barre, un seul bandeau de guidage (branche `Karma_dev`)
 
 > Écart avec la prod v2.36.0.
