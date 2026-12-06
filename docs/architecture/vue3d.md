@@ -124,7 +124,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   seulement ; `ktaSegmentsBloquesParStructure` (pas du tracker), `versGalerie` (recalage), l'itinéraire, le guidage
   et la carte ne lisent aucune de ces zones (l'itinéraire 2D garde sa règle : seul l'inaccessible le coupe).
   Les **obstacles des accès** (cône d'un puits comblé `pc` / `psf`, cavage fermé `caf`, comblement d'un cavage,
-  ci-dessous) suivent
+  ci-dessous) et la **margelle d'un puits à échelons** (§ Margelle, `_margelles`, hors de `dedans`) suivent
   la même règle et le même contrat (`KtaGalerie.BLOQUE`, `_indexObstacles` : contour posé par `placePassage` dans le
   rendu affiché, que `zonesBloquent` / `dansZone` reçoivent de `_juger` et `_coince`).
 - **Masse au sol** (zone `masse-sol`, remblai partiel ; décision produit, révision du 15/11/2026, `docs/ETUDE_REMBLAIS.md`) :
@@ -545,7 +545,38 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   (`NotEqualStencilFunc`) : on voit dans le puits ; le contexte est créé avec `stencil: true`. Construits à portée
   (`_gererVolumes`, règle des tuiles), libérés au loin ; 🩸 après une perte du contexte, jamais `dispose()` sur un
   volume de l'ancienne scène. Aucune collision : le pas reste la règle du tracker (la galerie inclinée et l'escalier
-  en colimaçon ont la leur).
+  en colimaçon ont la leur ; la margelle d'un puits à échelons arrête le pas, ci-dessous).
+- **Margelle et garde-corps d'un puits à échelons** (`jpe`, `peo` ; décision produit, QCM du 06/12/2026 ;
+  `galerieEmprise.js > MARGELLE`, `margellePuits`, `_margelleDe` ; dessin : `vue3dObjets.js > _margellePuits`) :
+  seulement autour de la bouche du **sol**, sur un niveau qui a un niveau relié au-dessous (la règle de `sol` de
+  `_calculerVolumesDuNiveau`), jamais dans celle du plafond, ni dans le contour d'un sol abaissé qui débouche sur ce
+  niveau (le sol y est déjà ouvert) ; un puits ouvert vu d'un niveau qu'il traverse (`traverse`) n'en a pas. Pierre
+  de 0,2 m d'épaisseur et 0,4 m de haut (celles du bassin, `ACCES_DIM.margelle` / `margelleH`), dans le matériau des
+  parois (🧱 comme la margelle du bassin, unie sinon), cadre doré posé sur elle. ⚠️ contrat : une seule règle pour le
+  dessin, l'obstacle (`zonesBloquent`, `dansZone` : la règle du pas des trois rendus et le « jamais coincé » —
+  posé sur la pierre, on en sort ; `dedans` ne la lit pas, l'emprise des galeries ne change pas) et le ruban de
+  l'itinéraire, qui monte dessus (`_volumesItiAcces`). Côtés (repère du volume, 0 = −t, 1 = +s, 2 = +t, 3 = −s) :
+  un côté est **libre** si l'on peut se tenir devant la bouche (trois rayons de 0,9 m sur la largeur d'un corps,
+  depuis son bord, que la règle du rendu laisse passer : emprise en galerie, parois dessinées et structures en mixte,
+  structures en structures). **Échelle et ouverture** : le premier côté libre dans l'ordre 0, 2, 1, 3 (aucun : 0) ;
+  l'axe du volume est tourné d'autant de quarts de tour (bouche carrée : rien d'autre ne bouge ; le puits vu d'un
+  niveau qu'il traverse prend le même axe, `_puitsOuvertsSous`). L'ouverture a la largeur de la bouche (1,2 m : un
+  corps de 0,8 m y passe), les deux côtés voisins s'arrêtent à son bord. **Pierre** sur les trois autres côtés, sauf
+  un côté libre dont aucun voisin ne l'est : la bouche barre une galerie trop étroite pour la contourner (raccord
+  validé sur l'axe d'une galerie de 2,5 m) ; on y passe au-dessus du trou, comme sans margelle (décision prise pour
+  ne jamais fermer une galerie). **Garde-corps** (main courante à 1 m, barreaux de métal tous les 12 cm au plus, sur
+  l'axe de la pierre) sur un côté de pierre **sur du vide** : 1,2 m libres devant toute sa pierre, et au moins 3 m de
+  large en travers, mesurés par pas de 0,25 m de part et d'autre de son milieu à 0,6 m en avant — une salle ; une
+  galerie (2,5 m au plus pour les types intégrés) n'en est pas une, une paroi encore moins. Il s'arrête au bout de la
+  pierre côté échelle : les deux ouvertures sont alignées. En galerie (puits contre la paroi), aucun garde-corps.
+  **Place** : dans un tube, un puits à échelons relié (entre niveaux) se pose contre la paroi du côté du POI
+  (`_placeVolume`, `contre` = "puits", sur chacun de ses niveaux : le conduit reste d'aplomb ; POI sur l'axe à 1 cm
+  près : à gauche du sens du tracé) ; l'échelle tourne vers la galerie. Un puits de surface d'un seul niveau, sans
+  margelle, garde la règle commune. Coût mesuré (checkup § 50 octies) : 30 triangles de pierre, environ 12 par
+  barreau (794 triangles pour un puits en salle à trois garde-corps, 314 en galerie), dans les lots du volume (aucun
+  maillage de plus) ; côtés calculés en ~1 ms par puits, mis en cache avec les données. Tracker, itinéraire 2D, 🪜,
+  urgence, Secours : inchangés ; `ctx.libre` des add-ons lit la margelle comme les autres obstacles (`dansZone`).
+  Checkup : `KTA_V3D_SEUL=margelle`.
 - **Escalier en colimaçon** (`jes`, `eso`, `esf` ; décision produit, QCM du 06/12/2026 ; `vue3d.js > COLIMACON`,
   `_volee`, `_heliceDe` ; dessin : `vue3dObjets.js > _colimacon`) : tout escalier est une **vis à noyau plein**
   (rayon 0,15 m, calcaire uni) dans une **cage carrée de 2 m de côté** (`KtaGalerie.PASSAGE.escalier` : une vis de
@@ -1269,7 +1300,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   autre niveau, qui n'en portent aucun) : ils ne glissent pas et se suivent d'un segment et d'une tuile à l'autre. Ils
   tombent entre les chevrons dorés du guidage (`_majChevrons`, à 0, 2, 4 m…), plus grands et au-dessus. ⚠️ contrat (décision
   produit) : sur un volume enjambé (`_volumesIti` à chaque `_reindexer` : cône d'un puits comblé, margelle d'un
-  bassin ; plus Comblé ni effondrement, `ITI_SUR` vide : le tracé y creuse la galerie, l'itinéraire y reste au sol),
+  bassin ou d'un puits à échelons ; plus Comblé ni effondrement, `ITI_SUR` vide : le tracé y creuse la galerie, l'itinéraire y reste au sol),
   ruban, liseré, chevrons et marqueurs d'étape sont posés sur le dessus du volume (`_dessusIti`) à leur hauteur
   propre ; chaque segment est coupé aux faces (`_morceauxIti`) et une contremarche verticale (`_contremarche`, ruban et
   liseré) monte le long de la face, à `ITI_FACE` (3 cm) devant elle : ni ruban dans le volume, ni rampe en l'air. Sur

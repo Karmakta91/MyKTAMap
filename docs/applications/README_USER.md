@@ -628,10 +628,10 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 
 Chaque passage ou accès a son volume, là où il est.
 
-**Passages entre niveaux** : 🪜 change de niveau. Un puits n'arrête pas le pas ; un escalier se monte et se descend aussi à pied.
+**Passages entre niveaux** : 🪜 change de niveau. Un puits n'arrête pas le pas, sauf la margelle d'un puits à échelons ; un escalier se monte et se descend aussi à pied.
 
 - ![](../../icon/jes.png) **Escalier entre niveaux** : un escalier en colimaçon (marches de 20 cm autour d'un noyau plein) dans une cage carrée de 2 m, dans une niche sur le côté de la galerie.
-- ![](../../icon/jpe.png) **Puits à échelons entre niveaux** : un puits carré en pierre, avec son échelle.
+- ![](../../icon/jpe.png) **Puits à échelons entre niveaux** : un puits carré en pierre, avec son échelle. Au niveau d'où il descend, une margelle basse (40 cm) l'entoure et arrête le pas, sauf du côté de l'échelle, laissé ouvert pour y descendre ; là où elle donne sur une salle, un garde-corps de métal la borde, jamais contre une paroi. Même chose pour le puits à échelon ouvert.
 - ![](../../icon/jps.png) **Puits sans échelon entre niveaux** : un puits nu.
 - ↕️ **Tracé jonction** : une galerie en pente que tu parcours à pied. Le sol va du sol d'un niveau à celui de l'autre, d'un bout à l'autre du tracé (avec les profondeurs des niveaux si tu les as saisies, sinon une hauteur de galerie et 2 m de roche par niveau). Un ruban à sa couleur court au milieu du sol.
 

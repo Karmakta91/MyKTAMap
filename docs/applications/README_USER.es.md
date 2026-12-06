@@ -628,10 +628,10 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 
 Cada paso o acceso tiene su volumen, donde está.
 
-**Pasos entre niveles**: 🪜 cambia de nivel. Un pozo no te para; una escalera también se sube y se baja a pie.
+**Pasos entre niveles**: 🪜 cambia de nivel. Un pozo no te para, salvo el brocal de un pozo con peldaños; una escalera también se sube y se baja a pie.
 
 - ![](../../icon/jes.png) **Escalera entre niveles**: una escalera de caracol (peldaños de 20 cm alrededor de un núcleo macizo) en una caja cuadrada de 2 m, en un nicho al lado de la galería.
-- ![](../../icon/jpe.png) **Pozo con peldaños entre niveles**: un pozo cuadrado de piedra, con su escala.
+- ![](../../icon/jpe.png) **Pozo con peldaños entre niveles**: un pozo cuadrado de piedra, con su escala. En el nivel desde el que baja, un brocal bajo (40 cm) lo rodea y te para, salvo del lado de la escala, que queda abierto para bajar; donde da a una sala, lo bordea una barandilla de metal, nunca contra una pared. Lo mismo para el pozo con peldaños abierto.
 - ![](../../icon/jps.png) **Pozo sin peldaños entre niveles**: un pozo desnudo.
 - ↕️ **Trazado de unión**: una galería en pendiente que recorres a pie. El suelo va del suelo de un nivel al del otro, de un extremo al otro del trazado (con las profundidades de los niveles si las has introducido; si no, una altura de galería y 2 m de roca por nivel). Una cinta de su color recorre el centro del suelo.
 

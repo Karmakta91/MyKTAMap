@@ -40,11 +40,6 @@
   `qui: Claude · action: QCM (niche, percement) puis lot · fini: cage ronde, rien ne dépasse au-dessus du sol du +1, checkups
   colimacon, tranche-puits et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
 
-- **Puits à échelons : margelle et barreaux** — une margelle en pierre taillée dans la masse autour de la bouche (comme le
-  puits au sol / bassin) et des barreaux en métal quand la bouche s'ouvre sur du vide (salle, espace ouvert). Demande KARMA 06/12/2026.
-  `qui: Claude · action: QCM (hauteur de margelle, barreaux tout autour ou côtés ouverts, accès à l'échelle) puis lot
-  · fini: margelle et barreaux en 3D, marche à pied cohérente, checkups verts · depuis: 06/12/2026 · taille: S · id: puits-margelle`
-
 - **Escalier vers le jour : le pas s'arrête au plafond** — un eso / esf sans niveau lié au-dessus monte de la hauteur
   du niveau + 6 m et se gravit sans issue (lot escalier-colimacon). Arrêter le pas au plafond du niveau. Reco KARMA 06/12/2026.
   `qui: Claude · action: lot juste après le merge de la version en cours · fini: pas arrêté au plafond, checkup colimacon vert

@@ -942,6 +942,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.38.0 — margelle et garde-corps du puits à échelons (branche `puits-margelle`)
+
+- 🧊 **vue 3D : margelle autour de la bouche d'un puits à échelons, garde-corps côté salle** (`js/galerieEmprise.js > MARGELLE`, `margellePuits`, `_placeVolume` ; `js/vue3dObjets.js > _margellePuits`, `_volumesItiAcces` ; `js/vue3dNiveaux.js > _calculerVolumesDuNiveau`, `_puitsOuvertsSous` ; `vue3d.md` § Margelle et garde-corps ; `checkup-vue-3d.js` § 50 octies, `KTA_V3D_SEUL=margelle`) : au niveau d'où il descend, un puits à échelons (`jpe`, `peo`) est entouré d'une margelle de pierre de 40 cm (celle du bassin, 🧱 compris) qui arrête le pas, ouverte du côté de l'échelle (1,2 m, on atteint le bord de la bouche à pied). L'échelle et l'ouverture se tournent vers le premier côté où l'on peut se tenir ; un garde-corps de métal borde les côtés qui donnent sur une salle (au moins 3 m de large devant), jamais contre une paroi ni en galerie. Dans une galerie, le puits se pose contre la paroi du côté du POI (sur l'axe : à gauche du sens du tracé) pour ne jamais la fermer ; une bouche qui barre quand même une galerie étroite (raccord validé sur l'axe) n'a de pierre que le long des parois, on passe au-dessus du trou comme avant. Rien dans la bouche du plafond ni dans un sol abaissé qui débouche. Tracker, itinéraire 2D, 🪜, urgence et Secours inchangés ; le ruban de l'itinéraire monte sur la pierre ; `ctx.libre` des add-ons la lit comme les autres obstacles. Guides FR / EN / ES mis à jour.
+
 #### v2.38.0 (06/12/2026) — Escaliers en colimaçon, itinéraire qui évite les passages bas, plafond fermé entre niveaux superposés (branche `Karma_dev`)
 
 > Écart avec la prod v2.37.0.

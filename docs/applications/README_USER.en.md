@@ -628,10 +628,10 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 
 Each way through or access has its volume, where it is.
 
-**Ways between levels**: 🪜 changes level. A shaft does not stop you; stairs can also be climbed and descended on foot.
+**Ways between levels**: 🪜 changes level. A shaft does not stop you, except the rim of a rung shaft; stairs can also be climbed and descended on foot.
 
 - ![](../../icon/jes.png) **Stairs between levels**: a spiral staircase (20 cm steps around a solid newel) in a 2 m square stairwell, in a recess on the side of the tunnel.
-- ![](../../icon/jpe.png) **Rung shaft between levels**: a square stone shaft, with its ladder.
+- ![](../../icon/jpe.png) **Rung shaft between levels**: a square stone shaft, with its ladder. On the level it goes down from, a low stone rim (40 cm) surrounds it and stops you, except on the ladder side, left open to climb down; where it faces a room, a metal railing runs along it, never against a wall. The same goes for the open rung shaft.
 - ![](../../icon/jps.png) **Shaft without rungs between levels**: a bare shaft.
 - ↕️ **Junction trace**: a sloping tunnel you walk through. The floor goes from one level's floor to the other's, from one end of the trace to the other (using the level depths if you entered them, otherwise one tunnel height and 2 m of rock per level). A ribbon in its colour runs along the middle of the floor.
 
