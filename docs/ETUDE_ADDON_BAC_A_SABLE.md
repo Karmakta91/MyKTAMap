@@ -1,6 +1,7 @@
 # Étude — add-on « bac à sable » (jeu libre en vue 3D)
 
-> Cadrage du 07/12/2026 avec KARMA (deux QCM). **Seule la prise (lot 1) est codée** ; le jeu, rien. Ce document décrit le jeu et, surtout, ce que
+> Cadrage du 07/12/2026 avec KARMA (QCM). **Faits : la prise (lot 1) et le jeu à pied avec la bibliothèque commune
+> (lot 2, `addons/cavale/`, `addons/commun/`)** ; restent `mkmg` sur la bibliothèque et le jeu en voiture. Ce document décrit le jeu et, surtout, ce que
 > la prise des add-ons (`docs/architecture/addons.md`) ne permet pas aujourd'hui : un auteur d'add-on extérieur
 > buterait sur les mêmes manques sans pouvoir modifier l'app. Le jeu s'appelle **Cavale** (aucun nom, personnage,
 > logo ou visuel repris d'un jeu existant).
@@ -36,13 +37,12 @@ Avant toute partie, l'add-on vérifie le plan et refuse avec un message clair (`
 
 | Contrôle | Refus si | Message (idée) |
 |---|---|---|
-| Points d'intérêt | moins de N POI joignables au niveau (destinations des passants, munitions) | « Ce plan a trop peu de points d'intérêt pour faire vivre le jeu. » |
-| Véhicules | aucun POI `vehicule` sur le plan | « Aucune voiture sur ce plan : posez-en une (POI Véhicule) pour jouer. » |
-| Plan en structures | le plan n'a pas de structures dessinées (rendu Structures impossible) | « Le jeu demande un plan dessiné en structures (piliers, fronts). » |
+| Points d'intérêt | moins de **10** POI joignables au niveau (destinations des passants, munitions) | « Ce plan a trop peu de points d'intérêt joignables à ce niveau pour faire vivre le jeu (n sur 10) : posez des POI près des tracés. » |
+| Plan en structures | moins de **5** structures au niveau | « Cavale demande un plan dessiné en structures (piliers, fronts) à ce niveau. » |
+| Véhicules | renvoyé au lot en voiture (le jeu à pied n'en a pas besoin) | — |
 | Rendu de la vue | — (pas un refus) | la partie bascule la vue en rendu Structures (`regler({ rendu: "structures" })`), le rendu d'avant revient en quittant |
 
-Seuils (N POI, nombre de structures) à fixer au lot 3. Le rendu n'est plus un refus : l'add-on le bascule lui-même
-(n° 5 ci-dessous, retenu par KARMA le 07/12/2026) ; seul un plan sans structures dessinées est refusé.
+Fait dans `addons/cavale/js/cavale.js > _porte` (seuils dans `REGLES.porte`).
 
 ## Ce que la prise ne permet pas (à ouvrir dans l'app, neutre sans greffon)
 
@@ -66,10 +66,14 @@ Constaté dans `js/vue3dApi.js > _ctxGreffe` [code lu le 07/12/2026] :
    `regler({ rendu: "structures" })`, le rendu d'avant rendu au retrait ; la porte de contrôle bascule au lieu de
    demander.
 
-Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée par `checkup-vue-3d.js` § 21. Ouvertes
-(lot 1) : n° 1, 2, 3 et 5 ; la caméra (n° 4) reste fermée (décision KARMA).
+6. **Repartir ailleurs** (lot 2) : `ctx.placer(x, y, cap, { saut: true })`, saut vers une place libre du même niveau.
+7. **Dessiner une voiture de la vue** (lot 2, demandé par KARMA : « le volume véhicule existant ») :
+   `ctx.modele("vehicule", { carrosserie })`, géométrie neuve que l'add-on pose et libère.
 
-## Ce qui se reprend de `mkmg` (vers `addons/commun/`)
+Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée par `checkup-vue-3d.js` § 21 bis.
+Ouvertes : n° 1, 2, 3, 5 (lot 1), 6 et 7 (lot 2) ; la caméra (n° 4) reste fermée (décision KARMA).
+
+## Ce qui se reprend de `mkmg` (vers `addons/commun/`, fait pour Cavale ; `mkmg` inchangé)
 
 | Mécanique | Dans `mkmg` | Usage ici |
 |---|---|---|
@@ -82,18 +86,19 @@ Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée pa
 
 ## Découpage
 
-1. **Prise** (app, M) : `placer`, `masquerPoi`, `utilise`, `rendu` + checkup § 21 + `addons.md` — fait.
-2. **Jeu, à pied, et bibliothèque commune** (add-on, M) : `addons/commun/` créé avec ce dont le jeu a besoin ;
-   passants, armes, munitions, police et niveau de recherche, repartir ; saut de la prise (ci-dessous).
+1. **Prise** (app, M) : `placer`, `masquerPoi`, `utilise`, `rendu` + checkup § 21 bis + `addons.md` — fait.
+2. **Jeu, à pied, et bibliothèque commune** (add-on, M) : `addons/commun/` (son, réseau, tir, corps), `addons/cavale/`
+   (passants, policiers qui tirent, voitures et voitures de police, armes, munitions, vie, recherche, repartir,
+   records), saut et modèle de voiture de la prise ; checkup `checkup-cavale.js` — fait.
 3. **`mkmg` sur la bibliothèque** (add-on, S) : `mkmg` reprend `addons/commun/`, inchangé à l'écran (checkup § 23 vert).
-4. **Jeu, en voiture** (add-on, M) : prendre une voiture du plan, conduite, vue intérieure, délit de vol, passant
-   renversé = tué.
+4. **Jeu, en voiture** (add-on, M) : prendre une voiture du plan (`masquerPoi: ["vehicule"]`), conduite, vue
+   intérieure, délit de vol, passant renversé = tué ; les voitures de Cavale (PNJ) existent déjà.
 
 ## Cadrage du jeu à pied (QCM du 07/12/2026, soir)
 
 | Sujet | Décision |
 |---|---|
-| Nom et dossier | **Cavale**, `addons/cavale/`, dans ce dépôt comme `mkmg` ; dev à l'intégration, prod au merge `main` |
+| Nom et dossier | **Cavale**, `addons/cavale/`, dans ce dépôt comme `mkmg`, listé dans `addons/index.json` (un dépôt de jeux à part avec registre de l'hébergeur a été essayé puis abandonné par KARMA le 07/12) ; dev à l'intégration, prod au merge `main` |
 | Visibilité | add-on visible, lancé par le bouton 🎮 (pas de code) ; rendu stylisé, sans sang |
 | Bibliothèque | `addons/commun/` dans ce dépôt, créée par ce lot (Cavale : `utilise: ["commun"]`) ; `mkmg` la reprendra plus tard |
 | Niveau de recherche | **5 gyrophares** dessinés au trait, qui s'allument et clignotent quand le niveau monte |
@@ -102,4 +107,11 @@ Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée pa
 | Porte de contrôle | **10 POI** joignables au niveau au minimum ; seuil de structures fixé par le lot |
 | Téléphone | joystick de la vue 3D, glisser pour regarder, boutons Tirer et Arme (logique de `mkmg`) |
 
-Maquette de l'interface (gyrophares, armes, munitions, records) : capture à 390 px regardée dans le lot.
+Ajouts de KARMA (07/12, soir) : voitures qui circulent (PNJ, volume véhicule de la vue), voitures de police avec
+gyrophare deux tons, policiers à pied qui tirent sur le joueur, **barre de vie** (défaut retenu dans le lot : 100
+points, 8 par balle, regain lent après 6 s ; réglé dans `cavale.js > REGLES.vie`).
+
+Décisions prises dans le lot (à valider par KARMA) : seuil de structures = 5 au niveau ; la recherche retombe d'un
+cran à la fois ; départ avec poing et pistolet chargé, repartir avec le poing seul ; le contrôle « aucun véhicule »
+de la porte est renvoyé au lot en voiture (le jeu à pied n'en a pas besoin) ; les voitures freinent devant les
+passants (aucun n'est renversé). Le détail de ce qui est fait : `addons.md` § Add-on `cavale`.

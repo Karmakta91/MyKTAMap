@@ -1,0 +1,101 @@
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+/* addons/cavale/css/cavale.css — interface de Cavale (addons/cavale/js/vue.js), posée dans le calque de la greffe de la vue 3D
+   (.kta-v3d-greffe, qui laisse passer le doigt). Carte en haut à GAUCHE (le haut à droite est à la mini-carte), boutons
+   Tirer et Arme en bas à droite (le joystick est à gauche, le pavé au centre). Couleurs : jetons --kta-* seulement. */
+
+.cavale-racine { position: absolute; inset: 0; pointer-events: none; }
+.cavale-colonne {
+  position: absolute; top: 8px; left: 10px; width: min(210px, 54vw);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.cavale-carte {
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 12px;
+  border: 1px solid var(--kta-texte-3); background: var(--kta-surface); color: var(--kta-texte);
+  font-size: 13px; line-height: 1.3; pointer-events: auto;
+}
+.cavale-vie { display: flex; align-items: center; gap: 6px; }
+.cavale-nom { flex: 0 0 auto; color: var(--kta-texte-2); font-size: 12px; }
+.cavale-jauge {
+  flex: 1 1 auto; height: 10px; border-radius: 5px; overflow: hidden; background: var(--kta-fond);
+  border: 1px solid var(--kta-texte-3);
+}
+.cavale-plein { display: block; height: 100%; width: 100%; background: var(--kta-ok); transition: width 150ms linear; }
+.cavale-vie-basse .cavale-plein { background: var(--kta-erreur); }
+.cavale-val { flex: 0 0 28px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Gyrophares : éteints au trait discret ; allumés, rouges et bleus en alternance ; ils clignotent quand le cran monte. */
+.cavale-gyros { display: flex; gap: 4px; }
+.cavale-gyro { display: inline-flex; width: 28px; height: 28px; color: var(--kta-texte-3); }
+.cavale-gyro.cavale-gyro-allume { color: var(--kta-erreur); }
+.cavale-gyro.cavale-gyro-allume.cavale-gyro-pair { color: var(--kta-interaction); }
+.cavale-gyro.cavale-gyro-clignote { animation: cavale-gyro 400ms steps(1) infinite; }
+.cavale-gyro.cavale-gyro-clignote.cavale-gyro-pair { animation-delay: 200ms; }
+@keyframes cavale-gyro { 50% { color: var(--kta-interaction); } }
+.cavale-gyro-pair.cavale-gyro-clignote { animation-name: cavale-gyro-pair; }
+@keyframes cavale-gyro-pair { 50% { color: var(--kta-erreur); } }
+.cavale-ico {
+  width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cavale-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cavale-arme-nom { color: var(--kta-accent-texte); font-weight: 700; }
+.cavale-munitions { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cavale-munitions.cavale-vide { color: var(--kta-erreur); }
+.cavale-meta { color: var(--kta-texte-2); font-size: 12px; }
+.cavale-bouton {
+  align-self: flex-end; min-height: 36px; padding: 4px 12px; border-radius: 8px; cursor: pointer; font: inherit;
+  border: 1px solid var(--kta-texte-3); background: var(--kta-fond); color: var(--kta-texte);
+}
+/* Tirer : grand rond en bas à droite ; Arme : pastille au-dessus (à gauche du rond sur un écran bas). */
+.cavale-tirer {
+  position: absolute; right: 14px; bottom: max(14px, env(safe-area-inset-bottom));
+  width: 76px; height: 76px; border-radius: 50%; padding: 16px; box-sizing: border-box; cursor: pointer;
+  border: 2px solid var(--kta-accent); background: var(--kta-surface); color: var(--kta-texte);
+  pointer-events: auto; touch-action: none;
+}
+.cavale-tirer:disabled { border-color: var(--kta-texte-3); color: var(--kta-texte-3); cursor: default; }
+.cavale-tirer-ico { display: block; width: 100%; height: 100%; pointer-events: none; }
+.cavale-tirer-mun {
+  position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); white-space: nowrap;
+  padding: 1px 8px; border-radius: 999px; border: 1px solid var(--kta-accent); background: var(--kta-fond);
+  color: var(--kta-texte); font-size: 13px; font-weight: 700;
+}
+.cavale-tirer-mun[hidden] { display: none; }
+.cavale-changer {
+  position: absolute; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 100px);
+  min-width: 76px; min-height: 36px; padding: 0 10px; border-radius: 999px; box-sizing: border-box; cursor: pointer;
+  border: 1px solid var(--kta-texte-3); background: var(--kta-surface); color: var(--kta-texte);
+  font-size: 13px; font-weight: 700; pointer-events: auto; touch-action: manipulation;
+}
+@media (max-height: 500px) {
+  .cavale-changer { right: 104px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 20px); }
+}
+.cavale-tirer, .cavale-changer { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.cavale-recul { animation: cavale-recul 160ms ease-out; }
+@keyframes cavale-recul { 30% { transform: translate(5px, 5px) rotate(-6deg); } }
+/* Touché : bord rouge de l'écran, bref (sans sang). */
+.cavale-coup {
+  position: absolute; inset: calc(-1 * var(--kta-v3d-sous-haut, 80px)) 0 0 0; pointer-events: none;
+  box-shadow: inset 0 0 0 0 var(--kta-erreur); transition: box-shadow 140ms ease-out;
+}
+.cavale-coup.cavale-coup-actif { box-shadow: inset 0 0 60px 14px var(--kta-erreur); transition: none; }
+.cavale-message {
+  position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 82vw;
+  padding: 10px 18px; border-radius: 999px; border: 2px solid var(--kta-accent);
+  background: var(--kta-surface); color: var(--kta-texte); font-size: 16px; font-weight: 700; text-align: center;
+}
+.cavale-message[hidden], .cavale-fin[hidden] { display: none; }
+.cavale-fin {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(320px, 86vw);
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px;
+  border: 2px solid var(--kta-erreur); background: var(--kta-surface); color: var(--kta-texte); text-align: center;
+}
+.cavale-fin-titre { font-size: 20px; font-weight: 700; color: var(--kta-accent-texte); }
+.cavale-fin-texte { color: var(--kta-texte-2); }
+@media (prefers-reduced-motion: reduce) {
+  .cavale-gyro.cavale-gyro-clignote, .cavale-recul { animation: none; }
+  .cavale-coup, .cavale-plein { transition: none; }
+}

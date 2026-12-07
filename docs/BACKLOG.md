@@ -110,8 +110,8 @@
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D (voitures du plan, passants, 3 armes, police à
   5 crans) ; il révèle 3 manques de la prise : placer le joueur, masquer un POI de l'app, code partagé entre add-ons.
-  Cadré (3 QCM, jeu : Cavale) dans `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise livrée le 07/12/2026.
-  `qui: Claude · action: lot 2 (Cavale à pied, bibliothèque commune, saut de la prise) · fini: 4 lots de l'étude livrés, checkups § 21 et § 23
+  Cadré (3 QCM) dans `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise et Cavale à pied livrées le 07/12/2026.
+  `qui: KARMA · action: tester Cavale sur dev, puis dire quand lancer mkmg sur la bibliothèque et Cavale en voiture · fini: 4 lots de l'étude livrés, checkups § 21 et § 23
   verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la

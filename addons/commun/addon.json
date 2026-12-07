@@ -1,0 +1,5 @@
+{
+  "nom": "commun",
+  "bibliotheque": true,
+  "fichiers": ["js/son.js", "js/reseau.js", "js/tir.js", "js/corps.js"]
+}

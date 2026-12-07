@@ -24,7 +24,8 @@
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
     _image, _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
     _libererTuile, _libererVignette, _libererVoisin, _libererVolume, _limitee, _limiterVoulu, _lireNord,
-    _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _monterDom, _monterScene, _niveauCourant,
+    _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _modeleVehicule, _monterDom, _monterScene,
+    _niveauCourant,
     _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _police, _porteeVoulue, _prisePresence,
     _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
     _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surColimacon, _surPente, _survolMontre, _survolRaison,
@@ -78,7 +79,9 @@
   // lampe frontale (vue à hauteur d'yeux), vitesse = pas au pavé, au clavier et au joystick. masquerPoi: [tags] =
   // volumes de ces POI ni dessinés ni dans la règle du pas ; rendu: "mixte" | "structures" | "galerie" = rendu imposé
   // (jamais retenu pour le plan) ; null ou [] les rend. placer(x, y, cap) = pas de la greffe, jugé par la règle de la
-  // vue (le pas entier ou rien) → true / false ; la place d'avant revient au retrait.
+  // vue (le pas entier ou rien) → true / false ; placer(x, y, cap, { saut: true }) = saut vers une place libre du
+  // même niveau, sans pas ; la place d'avant revient au retrait. modele("vehicule", { carrosserie }) = géométrie neuve
+  // du volume véhicule de la vue (le greffon la libère).
   // 🔒 Refus de terrain (_terrainRefuse : tracker, urgence, Secours) : placer refusé, masquerPoi et rendu ni posés ni
   // gardés. Une exception dans un appel retire la greffe (la vue continue). La greffe ne touche ni tracker, ni
   // session, ni filtres, ni le rendu retenu du plan : elle n'a que ce ctx.
@@ -117,7 +120,8 @@
       get court() { return !!_e.rapide; },
       get miniCarte() { return !!(_e.mc && !_e.mc.el.hidden); },
       sale: function () { if (_e) _e.sale = true; },
-      placer: function (x, y, cap) { return _placerGreffe(gr, x, y, cap); },
+      placer: function (x, y, cap, o) { return _placerGreffe(gr, x, y, cap, o); },
+      modele: function (nom, o) { return _modeleGreffe(gr, nom, o); },
       regler: function (r) {
         if (!_e || _e.greffe !== gr || !r || typeof r !== "object") return;
         const change = {};
@@ -166,13 +170,14 @@
       // 🩸 La règle du pas ignore la structure où l'on se trouve déjà (on en sort) : la place est donc aussi
       // testée hors des volumes dessinés et corps dégagé (aucun rayon bloqué).
       // Dans une galerie inclinée, sa règle : un corps entre ses parois (_pas).
-      libre: function (x, y) {
-        if (!_e) return false;
-        const q = _surPente(x / _e.sc, y / _e.sc, 0);
-        if (q) return q.lat <= q.demi - RAYON_CORPS + 1e-9;
-        return !_coince(x, y) && !_volumeContenant(x / _e.sc, y / _e.sc) && _rayonsBloques(x, y) === 0;
-      }
+      libre: function (x, y) { return !!_e && _libreGreffe(x, y); }
     };
+  }
+
+  function _libreGreffe(x, y) {
+    const q = _surPente(x / _e.sc, y / _e.sc, 0);
+    if (q) return q.lat <= q.demi - RAYON_CORPS + 1e-9;
+    return !_coince(x, y) && !_volumeContenant(x / _e.sc, y / _e.sc) && _rayonsBloques(x, y) === 0;
   }
 
   // ⚠️ contrat : refus de terrain des add-ons (addons.md) — tracker en marche, itinéraire d'urgence, Secours, sortie
@@ -191,15 +196,24 @@
 
   // ctx.placer : le pas de la greffe vers (x, y) px, jugé par la règle de la vue (_pas exact : le pas entier ou rien,
   // chute d'un front comprise), niveau inchangé ; cap (°) posé seulement si le pas passe. Refusé : rien ne bouge.
+  // o.saut : saut sans pas (rien entre les deux n'est jugé) vers une place où un corps tient (_libreGreffe, celle de
+  // ctx.libre) dans l'image, même niveau, sans chute ; mêmes refus (vue, survol, chute, terrain).
   // ⚠️ contrat : n'écrit que la place de la VUE (ni tracker, ni session, ni carte) ; la place d'avant le premier pas
   // (gr.place) revient au retrait, et tant qu'elle est gardée la place n'est pas partagée (_publierPosition).
-  function _placerGreffe(gr, x, y, cap) {
+  function _placerGreffe(gr, x, y, cap, o) {
     const e = _e;
     if (!e || e.greffe !== gr || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     if (e.survol || e.geste || e.perdu || _enChute() || _terrainRefuse()) return false;
     const avant = { x: e.pos.x, y: e.pos.y, cap: e.cap, niveau: e.niveau, mode: e.mode, libreBouge: e.libreBouge };
     const dx = x - e.pos.x, dy = y - e.pos.y, l = Math.hypot(dx, dy);
-    if (l > 1e-6 && !_pas(l / e.sc, Math.atan2(dx, -dy) * 180 / Math.PI, true)) return false;
+    if (o && o.saut === true) {
+      const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+      if (pc && (x < 0 || y < 0 || x > pc.imageWidth || y > pc.imageHeight)) return false;
+      if (!_libreGreffe(x, y)) return false;
+      e.pos.x = x; e.pos.y = y;
+      e.chute = null;
+      e.aBouge = true; e.libreBouge = true;
+    } else if (l > 1e-6 && !_pas(l / e.sc, Math.atan2(dx, -dy) * 180 / Math.PI, true)) return false;
     if (!gr.place) gr.place = avant;
     _passerEnLibre();
     _rattacher();
@@ -207,6 +221,15 @@
     gr.pas++;
     e.sale = true;
     return true;
+  }
+
+  // ctx.modele(nom, o) : géométrie neuve d'un volume de la vue, hors scène, à poser et libérer par le greffon (rien
+  // n'est gardé ici). « vehicule » seul (vue3dObjets.js > _modeleVehicule : avant vers +x, roues au sol) ;
+  // o.carrosserie « #rrggbb » change la couleur de la caisse. Autre nom, vue fermée ou greffe retirée : null.
+  function _modeleGreffe(gr, nom, o) {
+    if (!_e || _e.greffe !== gr || nom !== "vehicule") return null;
+    const c = o && typeof o.carrosserie === "string" && /^#[0-9a-f]{6}$/i.test(o.carrosserie) ? o.carrosserie : null;
+    return _modeleVehicule(c ? { carrosserie: c } : null);
   }
 
   // ctx.regler({ masquerPoi, rendu }) : posés hors refus de terrain seulement ; null, [] ou une valeur inconnue les

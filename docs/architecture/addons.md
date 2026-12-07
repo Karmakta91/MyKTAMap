@@ -2,7 +2,8 @@
 
 > État actuel, pas d'historique. Ce fichier se lit **en entier** avant d'écrire ou de modifier un add-on, par un
 > développeur comme par une IA : il dit ce qu'est un add-on, comment il se lance, à quoi il a le droit de toucher
-> (les connecteurs) et ce qui lui est interdit. Exemple complet : l'add-on `mkmg` (dernière partie).
+> (les connecteurs) et ce qui lui est interdit. Exemples complets : l'add-on secret `mkmg` et l'add-on visible `cavale`
+> (dernières parties), qui s'appuie sur la bibliothèque `commun`.
 
 ## En une minute
 
@@ -139,7 +140,8 @@ qui vit avec la vue ouverte ; sans greffon, la vue ne crée rien (ni calque, ni 
 | `sol(x, y)` | sol local (m) sous (x, y) px, en lecture seule : galerie inclinée ou masse au sol (`_surPente`, `_solMasse` : la règle de la place, jamais une copie), 0 ailleurs ; un greffon y pose ses objets (`position.y`) au lieu de 0 |
 | `ligneBloquee(x0, y0, x1, y1)` | une ligne de vue est coupée (pilier, mur, paroi) |
 | `libre(x, y)` | un corps tient là : ni coincé, ni dans une structure **dessinée**, corps dégagé (un calque masqué n'y compte pas), ni dans ou contre un remblais, un effondrement ou une zone inaccessible du niveau (`galerieEmprise.js > ZONES_BOUCHENT`), ni dans ou contre l'obstacle d'un accès de surface : cône d'un puits comblé, cavage fermé, pierre de taille qui comble un cavage (ouvert ou fermé) jusqu'aux structures (`KtaGalerie.BLOQUE`, posé par `placePassage`, `comblementPorte`), ni dans ou contre la margelle d'un puits à échelons (`KtaGalerie.margellePuits`) ; dans la galerie inclinée d'un tracé jonction, sa seule règle : le corps entre ses parois |
-| `placer(x, y, cap)` | déplace la place de la vue (px plan) et pose son cap (°, facultatif) : ci-dessous |
+| `placer(x, y, cap[, { saut: true }])` | déplace la place de la vue (px plan) et pose son cap (°, facultatif) : ci-dessous |
+| `modele("vehicule"[, { carrosserie }])` | géométrie neuve (`THREE.BufferGeometry`, couleurs par sommet) du volume véhicule que dessine la vue : ci-dessous |
 | `regler(r)` | réglages de la vue **pour la greffe seulement**, levés au retrait (tables ci-dessous) |
 
 **`ctx.placer(x, y, cap)`** → `true` si le pas est fait, `false` sinon (rien n'a bougé, ni place ni cap). Pour un
@@ -154,10 +156,21 @@ add-on qui calcule lui-même le mouvement (conduite, poussée, cinématique) et 
 - **Niveau inchangé** : un passage 🪜 reste au joueur. Cap seul : `placer(ctx.pos.x, ctx.pos.y, cap)`.
 - Refusé aussi vue fermée, pendant un survol, une bascule de niveau, une chute, une perte du contexte WebGL et les
   refus de terrain.
+- **Saut** (`{ saut: true }`) : aucun pas n'est jugé entre les deux places (on passe un pilier, une galerie
+  voisine) ; l'arrivée doit être une place où un corps tient (la règle de `ctx.libre`) dans l'image du plan, **même
+  niveau**, sans chute. Mêmes refus que le pas (vue fermée, survol, bascule, chute, perte du contexte, terrain). Pour
+  repartir ailleurs (« repartir à un POI au hasard » de Cavale), jamais pour un déplacement continu.
 - ⚠️ N'écrit **que la place de la vue** : ni le tracker, ni la session, ni la carte. La vue passe en libre ; tant que
   la greffe a placé, sa place n'est pas partagée à l'équipe (installation reliée). Au retrait (et avant que la
   fermeture ne recentre la carte), la vue reprend la place, le cap et le mode d'avant le **premier** `placer` réussi —
   sauf si elle a changé de niveau entre-temps (elle reste alors où elle est).
+
+**`ctx.modele(nom, o)`** → `THREE.BufferGeometry` neuve, ou `null` (nom inconnu, greffe retirée). Seul nom : `"vehicule"`, la
+voiture que la vue pose pour un POI Véhicule (`vue3dObjets.js > _modeleVehicule`, même forme en aplats, sans tôle ni
+poussière : 3,2 × 1,4 m, environ 660 triangles), centrée sur l'origine, avant vers +x, roues au sol (y = 0).
+`o.carrosserie` (`"#rrggbb"`) change la couleur de la caisse (couleur de scène). La vue ne garde rien : le greffon
+pose la géométrie dans un `THREE.Mesh` à lui (matériau `vertexColors`), la partage entre ses copies et la libère
+(`dispose()`) au démontage ; après une perte du contexte, il la redemande.
 
 `regler({ … })` — `false` masque ou interdit, `true` rend ; les filtres de la carte n'en savent rien :
 
@@ -395,8 +408,8 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   gouttes (« plic » qui monte, puis écho ; toutes les 4 à 11 s) et éboulis lointains au hasard ; pas de bruit de
   respiration ni d'essoufflement (décision produit : seul le cœur bat à bout de souffle). 🩸 Rien ne revient à intervalle fixe : un
   son régulier se lit comme un bip ou un métronome.
-- **Checkup** : `checkup-vue-3d.js` § 21 (prise, code), § 21 bis (`KTA_V3D_SEUL=prise` : `placer`, `masquerPoi`,
-  `rendu`, refus de terrain, retrait sans trace, manifeste `utilise`) et § 23 (jeu, avec `KtaAddons.mkmg.essai` : `vider`, `poser`,
+- **Checkup** : `checkup-vue-3d.js` § 21 (prise, code), § 21 bis (`KTA_V3D_SEUL=prise` : `placer` et son saut,
+  `modele`, `masquerPoi`, `rendu`, refus de terrain, retrait sans trace, manifeste `utilise`) et § 23 (jeu, avec `KtaAddons.mkmg.essai` : `vider`, `poser`,
   `sante`, `chrono`, `tenaille`, `pile`, `viser`, `rage`, `rageFin`, `vague` ; `poser` accepte `rampant`, `hurleur`,
   `gardien`, `silhouette`, `pile`, `fumigene` ; `fumigenes` règle le stock, `nuage` pose un nuage), § 23 bis (page à
   part, `KTA_V3D_SEUL=mkmg` : silhouette — deux allures, vitesse par vague, lampe qui vacille, pile × 2, recul et
@@ -408,6 +421,82 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   checkup : passage de niveau en cours de partie (monde rangé, refuge, nuages abandonnés), recul de la silhouette
   dans un cul-de-sac ou sans place (repli à 25-50 m), nuage dans une salle large (marcheur arrêté au bord, sans
   contournement), rendu sonore et visuel (geste des bras compris).
+
+## Bibliothèque commune `addons/commun/`
+
+Bibliothèque (`bibliotheque: true`, listée dans `addons/index.json`, jamais lancée) que tout add-on peut déclarer
+(`utilise: ["commun"]`) puis charger (`<script src="addons/commun/js/…">`). Tout s'expose sous
+`window.KtaAddonsCommun` ; aucun état partagé entre deux add-ons hors du moteur de sons. Utilisée par `cavale` ; `mkmg`
+garde son code tant qu'il n'est pas repris (lot à part).
+
+| Fichier | Expose | Rôle |
+|---|---|---|
+| `js/son.js` | `KtaAddonsCommun.son` | moteur WebAudio sans fichier : `demarrer` (dans le geste), `arreter`, `reveiller`, `definir(nom, recette)` + `jouer(nom, force, angle)` (sons ponctuels situés), `continu(id, recette)` / `regler(id, force, angle)` / `couper(id)` (sirène, moteur) ; mêmes pièges iOS / Safari que `mkmg` |
+| `js/reseau.js` | `KtaAddonsCommun.reseau` | se déplacer le long des tracés : `carte(point, niveau)` (Dijkstra sur `RoadGraph`, nœuds du niveau ; niveau `null` = plan à un niveau), `suivant(carte, o, sc, sens)` (vers l'origine ou en la fuyant), `avancer` (règle du pas ou pas libre), `placeOk` / `placeProche` (ni remblais, ni effondrement, ni inaccessible), `poisJoignables(niveau, depuis, sc, horsTraceM, ctx)`, `zonesDe`, `angle` |
+| `js/tir.js` | `KtaAddonsCommun.tir` | `cibler(ctx, cibles, { portee, ecart, gabarit })` (la plus proche dans l'axe, ligne de vue libre), `voit`, `viseur(cv, o)` (souris capturée qui rejoue un glisser à la vue) |
+| `js/corps.js` | `KtaAddonsCommun.corps` | silhouettes basses en polygones : `gabarit` (géométries partagées, couleurs par sommet), `monter` (3 maillages), `poser` (marche), `tomber`, `fusion`, `mx`, `liberer` |
+
+🩸 Le réseau relie les tracés par leurs **sommets partagés** (`Pathfinder.buildNetworkGraph`) : deux tracés qui se
+croisent sans sommet commun ne se rejoignent pas pour la carte des distances (un plan d'essai doit poser ses carrefours).
+
+## Add-on `cavale` (jeu libre à pied)
+
+Fichiers : `js/cavale.js` (lancement, porte de contrôle, vie, armes, recherche, repartir, records, sons propres),
+`js/monde.js` (passants, policiers, voitures, munitions), `js/vue.js` (interface, arme en main), `css/cavale.css` ;
+`utilise: ["commun"]`. Add-on **visible** (bouton 🎮, Configuration › Add-ons, ConfAdmin), allumé par défaut, sans
+code. Réglages chiffrés en tête de `cavale.js` (`REGLES`) et de `monde.js`. Aucun nom, visuel, son ni icône repris d'un
+jeu existant ; personnages et voitures dessinés par le code.
+
+- **Lancement** : refus de terrain et d'installation (`reglages.addons.cavale`) ; **porte de contrôle** avant la
+  confirmation (`ktaAlerte` qui dit quoi faire) : au moins 5 structures au niveau (« plan dessiné en structures »)
+  et **10 POI joignables** au niveau (à 8 m au plus d'un tracé du niveau, reliés au tronçon du joueur ; passages entre
+  niveaux exclus). Le rendu n'est pas un refus : la partie impose `regler({ rendu: "structures" })`, rendu au retrait.
+  Pendant la partie : ni vue d'édition, ni fiche au toucher, ni itinéraire ni guidage de l'app, réglages figés.
+- **Joueur** : marche avec les commandes de la vue (joystick, pavé, clavier). **Vie** de 100, une balle de policier
+  en ôte 8, regain de 4 / s après 6 s sans être touché — réglée au seul endroit `cavale.js > REGLES.vie`. Bord rouge
+  bref de l'écran quand il est touché (sans sang).
+- **Armes** (`REGLES.armes`) : poing (1,6 m, sans munition), pistolet (chargeur de 12, 25 m), fusil à pompe (5
+  cartouches, 14 m, 3 points à 5 m ou moins) ; touches 1-2-3, molette, bouton **Arme** ; tir : bouton **Tirer**,
+  Espace, clic (souris capturée, `commun/tir.js > viseur`) ; R recharge (pris sur `window` en capture : R est aussi
+  la recherche de la carte). Départ : poing et pistolet chargé (12 + 12). **Munitions aux POI** (caisse sombre =
+  pistolet + 12, caisse à bande = fusil + 4) : l'arme vient avec, chargée si elle était vide.
+- **Recherche** (5 crans, **5 gyrophares au trait** en haut à gauche, rouges et bleus, qui clignotent 3 s quand le
+  cran monte) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = + 1 ; un passant qui
+  voit le délit fuit et **prévient la police 3 s plus tard** (+ 1 s'il vit encore), ceux qui l'entendent (14 m) fuient
+  aussi. Le cran **retombe d'un cran** quand aucun policier ne voit le joueur pendant 20 s + 10 s par cran, puis le
+  décompte repart (décision prise dans le lot : un cran à la fois, pas tout d'un coup).
+- **Passants** (8 au plus) : de POI en POI (une carte des distances par POI de destination, faite à la demande),
+  pause de 2 à 6 s ; fuite 8 s ; touchés à mort, ils tombent puis disparaissent ; d'autres viennent loin du joueur.
+- **Policiers à pied** (1, 2, 3, 4, 6 selon le cran ; 6 au plus, dépôts compris), bleus, casquette, lampe : poursuite
+  par la carte des distances au joueur, droit sur lui à vue ; à vue sous 18 m, ils s'arrêtent et **tirent** (premier
+  tir 0,8 s après l'avoir vu, cadence 1,5 s − 0,12 s par cran, 0,7 s au plus vite ; précision 60 % − 2 % par mètre,
+  15 % au moins) ; 3 points ; au contact 2 s : **arrêté**. Cran 0 : ils repartent et disparaissent hors de vue.
+- **Voitures** : 3 civiles qui circulent le long des tracés du niveau (le volume véhicule de la vue,
+  `ctx.modele("vehicule", { carrosserie })`, couleurs variées), au hasard de carrefour en carrefour, et qui freinent
+  devant le joueur ou un passant (personne n'est renversé : lot « en voiture »). **Voitures de police** (1 au cran
+  2-3, 2 aux crans 4-5) : même volume, gyrophare (bleu, rouge, éclat blanc) et **sirène deux tons** située ; elles
+  viennent vers le joueur et déposent deux agents à 14 m ou à vue.
+- **À terre ou arrêté** : carte au centre, puis **repartir** à un POI joignable au hasard (à plus de 10 m), par le saut
+  de la prise (`ctx.placer(x, y, cap, { saut: true })`), même niveau ; vie pleine, recherche à 0, **armes perdues**
+  (poing seul), police dispersée.
+- **Records** : ⚠️ contrat `myktamap_cavale_v1` = `{ cavale: secondes, niveau: cran }` (plus longue cavale, cran le
+  plus haut), seule clé écrite.
+- **Passage 🪜** : le monde du niveau quitté est vidé (la police perd la trace), celui du nouveau niveau peuplé.
+- **Interface** (`vue.js`, jetons de la charte) : carte en haut à gauche (vie, gyrophares, arme et munitions, durée de
+  la cavale, record, Quitter) — le haut à droite reste à la mini-carte ; Tirer (rond, munitions du chargeur) et Arme en
+  bas à droite. Arme en main accrochée à la caméra, dessinée par-dessus la scène, couleurs cuites.
+- **Retrait** : rien ne reste — groupe, calque, arme, écouteurs, sons (sirène comprise), feuille de style
+  (`#cavale-css` retirée) ; plantage : la vue retire la greffe, même chose.
+- **Performance** : pensée à 15 Hz, règle du pas à moins de 25 m du joueur seulement, ligne de vue des apparitions sur
+  24 nœuds tirés au hasard, 30 images/s au plus. Mesuré (checkup, grille fictive, 8 passants, 6 policiers, 3 voitures,
+  2 voitures de police) : environ 5 700 triangles pour les personnages et voitures (une voiture ≈ 660), jeu ≈ 0,15 ms
+  par image en moyenne sur PC, ≈ 0,6 ms processeur ralenti × 4.
+- **Checkup** : `scripts/smoke/checkup-cavale.js` (ConfAdmin, Configuration, 🎮, précache comme `mkmg` ; porte de
+  contrôle ; tirs, délits, témoin, tir des policiers, vie, recherche, arrestation, repartir, munitions, voitures,
+  mesures ; retrait et plantage ; `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec `KtaAddons.cavale.essai` (`vider`,
+  `poser`, `figer`, `niveau`, `vie`, `blesse`, `horsDeVue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
+  `aTerre`, `planter`). Non joués : son, passage 🪜 en cours de partie, viseur à la souris réelle, reprise du contexte
+  WebGL (code présent, non testé).
 
 ## À donner à une IA (résumé à coller)
 
