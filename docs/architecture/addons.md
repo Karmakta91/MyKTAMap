@@ -41,8 +41,8 @@ qu'elle avait avant son premier `ctx.placer`.
   | `parDefaut` | add-on visible : `false` pour le livrer éteint (absent = allumé, décision produit) |
   | `code` | code de la vue 3D qui le lance (`"bas6"`), émis par `vue3dOutils.js > _lancerAddon` ; un seul add-on par code ; obligatoire pour un secret, facultatif pour un visible (🎮 suffit) |
   | `entree` | script chargé en premier, parmi `fichiers` ; il charge lui-même le reste |
-  | `fichiers` | TOUS ses fichiers, chemins sous `js/`, `css/` ou `img/` : ce que le précache prend |
-  | `utilise` | facultatif : dossiers d'autres add-ons dont il charge des fichiers (`["commun"]`) ; chacun est listé dans `addons/index.json`, donc précaché avec lui |
+  | `fichiers` | TOUS ses fichiers, chemins sous `js/`, `css/` ou `img/` : ce qui est mis en cache à son premier lancement |
+  | `utilise` | facultatif : dossiers d'autres add-ons dont il charge des fichiers (`["commun"]`) ; chacun est listé dans `addons/index.json`, et ses fichiers sont mis en cache avec lui |
   | `titre` | `{ fr, en, es }` (Réglages, ConfAdmin) |
 
   **Bibliothèque** (code partagé entre add-ons) : un dossier `addons/<nom>/` comme un autre, listé dans
@@ -55,16 +55,33 @@ qu'elle avait avant son premier `ctx.placer`.
 
   Lu par le registre de l'app (`js/ktaAddons.js > KtaRegistreAddons` : `liste()`, `parCode(code)`, `charger(m)`,
   `actif(m)`, `regler(nom, oui)`, `titre(m)`, à la première demande seulement ; `liste()` ne rend que les add-ons
-  lançables, sans les bibliothèques) et par le précache (`sw.js > _assetsAddons`, qui prend tout `addons/index.json`,
-  bibliothèques comprises). 🔒 Un manifeste mal formé (nom, prise, chemin hors des trois dossiers, entrée hors de ses
+  lançables, sans les bibliothèques) et par le service worker (`sw.js > _assetsAddons` pour le précache des
+  manifestes, `_preparerAddon` au lancement). 🔒 Un manifeste mal formé (nom, prise, chemin hors des trois dossiers, entrée hors de ses
   fichiers, bibliothèque qui se lancerait) est écarté, jamais chargé ; un add-on dont un dossier `utilise` (de proche
   en proche) manque, est écarté ou revient sur lui-même l'est aussi.
 - **Community** : gratuit, sans serveur, comme le reste de ce dépôt. Pas de code pro, pas d'appel réseau
   (`community-server-line.md`).
 - **Ses propres textes** fr / en / es dans son code (table + `I18n.getLang()`), jamais dans `lang/*.json`.
 - **Ses propres clés locales**, préfixées `myktamap_<nom>_…` (scores, préférences), jamais la session.
-- **Précaché** comme tout le JS, sans toucher `sw.js` : l'install lit `addons/index.json` et les `fichiers` de chaque
-  manifeste (il marche hors ligne).
+- **Mis en cache au premier lancement**, sans toucher `sw.js` (personne ne télécharge un jeu qu'il ne lance pas) :
+  - le précache ne prend que `addons/index.json` et chaque `addon.json` (`sw.js > _assetsAddons`) : 🎮, Configuration
+    › Add-ons et ConfAdmin s'affichent hors ligne ;
+  - au lancement, `KtaRegistreAddons.charger(m)` demande au service worker (message `ADDON_PREPARER`, accusé
+    `ADDON_RECU`, réponse `ADDON_PRET`) de ranger les `fichiers` de l'add-on et ceux des dossiers de son `utilise`, de
+    proche en proche, dans le cache **`myktamap-addons`**, séparé du cache de l'app et gardé par l'activation : un
+    bump ne fait pas retélécharger un jeu déjà lancé. Les fichiers d'add-ons sont servis depuis ce cache, sinon par le
+    réseau seul (jamais rangés dans le cache de l'app) ;
+  - le cache garde le texte de chaque manifeste lancé : au lancement suivant avec réseau, un manifeste servi
+    différent fait reprendre les fichiers **avant** le lancement (fichiers retirés du manifeste supprimés) ; inchangé,
+    le jeu part sur la copie et ses fichiers sont revalidés en arrière-plan (ETag) — 🩸 un fichier modifié sans toucher
+    au manifeste n'arrive donc qu'au lancement d'**après** ; hors ligne, la copie sert ;
+  - jamais lancé et hors ligne : `ktaAlerte` « Ce jeu doit être lancé une première fois avec du réseau » (clé
+    `vue3d.addonsHorsLigne`), `charger()` rend `false` ; sans service worker aux commandes (ou SW d'une version qui
+    n'accuse pas réception en 2 s), le script se charge par le réseau comme avant ;
+  - un dossier retiré de `addons/index.json` quitte `myktamap-addons` à l'installation suivante du service worker ;
+  - l'inspecteur du service worker (`GET_EXPECTED_ASSETS`) n'attend que l'index et les manifestes.
+  Garde-fous : `scripts/check-addons.js` ; preuves : `scripts/smoke/checkup-cycle-sw.js` (1ter : installation, premier
+  lancement, hors ligne, manifeste ou fichier changé, dossier retiré, bump).
 - **Discret côté utilisateur** (décision produit pour `mkmg`) : absent des guides et de l'Aide ; seule une phrase
   peut y faire allusion. La doc technique (ce fichier) est obligatoire.
 
@@ -252,7 +269,8 @@ hors du goulot (`check-notifs.js`).
    IIFE, `"use strict"`, inscription `window.KtaAddons.<nom> = { lancer }`, logs préfixés `[<Nom>]`.
 2. Écrire `addons/<nom>/addon.json` (table ci-dessus) : prise, code, entrée, TOUS les fichiers, `utilise` s'il
    charge les fichiers d'une bibliothèque, titre fr/en/es.
-3. Ajouter `<nom>` à `addons/index.json`. Rien dans `js/` ni `sw.js` ; `scripts/check-addons.js` (pre-commit)
+3. Ajouter `<nom>` à `addons/index.json`. Rien dans `js/` ni `sw.js` (un fichier modifié plus tard arrive chez qui a
+   déjà lancé l'add-on au deuxième lancement ; au premier si le manifeste change aussi, cf. ci-dessus) ; `scripts/check-addons.js` (pre-commit)
    refuse un dossier non listé, un fichier oublié, un code que la vue 3D n'émet pas ou déjà pris, un `utilise` vers
    un dossier absent, vers lui-même, hors d'`addons/` ou en boucle, une bibliothèque qui a de quoi se lancer. Un code
    nouveau (autre geste) se code dans la vue 3D, avec l'accord de qui la tient.
@@ -491,7 +509,7 @@ jeu existant ; personnages et voitures dessinés par le code.
   24 nœuds tirés au hasard, 30 images/s au plus. Mesuré (checkup, grille fictive, 8 passants, 6 policiers, 3 voitures,
   2 voitures de police) : environ 5 700 triangles pour les personnages et voitures (une voiture ≈ 660), jeu ≈ 0,15 ms
   par image en moyenne sur PC, ≈ 0,6 ms processeur ralenti × 4.
-- **Checkup** : `scripts/smoke/checkup-cavale.js` (ConfAdmin, Configuration, 🎮, précache comme `mkmg` ; porte de
+- **Checkup** : `scripts/smoke/checkup-cavale.js` (ConfAdmin, Configuration, 🎮, cache au premier lancement ; porte de
   contrôle ; tirs, délits, témoin, tir des policiers, vie, recherche, arrestation, repartir, munitions, voitures,
   mesures ; retrait et plantage ; `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec `KtaAddons.cavale.essai` (`vider`,
   `poser`, `figer`, `niveau`, `vie`, `blesse`, `horsDeVue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
@@ -511,7 +529,7 @@ jeu existant ; personnages et voitures dessinés par le code.
 > zones, `Pathfinder`, `RoadGraph`) et n'écrit jamais la session, le tracker, les filtres ni `data/`. Pas de réseau,
 > pas de script en ligne, pas d'`alert`, couleurs CSS en `var(--kta-…)`, textes fr/en/es dans son code, clés locales
 > `myktamap_<nom>_…` ; TOUS ses fichiers dans le manifeste (`fichiers`, et `utilise` pour une bibliothèque partagée) :
-> le précache les lit là. Refus pendant le suivi du tracker, une sortie d'urgence ou le Secours ; sur une
+> le service worker les met en cache au premier lancement d'après cette liste. Refus pendant le suivi du tracker, une sortie d'urgence ou le Secours ; sur une
 > installation reliée, seulement si `KtaInstance.etat().reglages.addons.<nom> === true`. Reprise du contexte WebGL :
 > tout refaire sans `dispose()`. Tests : une section de `scripts/smoke/checkup-vue-3d.js` sur objets fictifs, dans
 > une copie de travail séparée.

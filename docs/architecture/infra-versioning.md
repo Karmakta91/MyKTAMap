@@ -147,7 +147,8 @@ imite le site en ligne, ETag sans gzip) :
   ne change, le bump de `CACHE_NAME` fait foi. Coût : la première inscription se fait sans `?d=`, d'où une
   réinstallation (presque toute en 304) au chargement suivant.
 - **Bump** : `sw.js` change → le navigateur installe le nouveau SW à la navigation suivante ; l'activation supprime
-  les autres caches de l'app (garde `myktamap-plan-*` et `myktamap-ext-*`). La fenêtre « Mise à jour disponible »
+  les autres caches de l'app (garde `myktamap-plan-*`, `myktamap-ext-*` et `myktamap-addons`, les fichiers des
+  add-ons déjà lancés : `addons.md` § Ce qu'est un add-on). La fenêtre « Mise à jour disponible »
   ne s'ouvre que si le code chargé (`__MKM__.build`) est plus ancien que `version.json` : après une bascule passive
   (nouveau code déjà chargé), la version est notée sans fenêtre.
 - **« Mettre à jour » / « Forcer la mise à jour »** (`interfaceMaintenance.js > mettreAJourCodeSeul`) : ping, puis
