@@ -1372,25 +1372,32 @@
         });
       }
 
+      // 🩸 Fonctions de js/loaderNetAudit.js (defer) appelées par window : une référence nue lève une
+      // ReferenceError si ce fichier n'a pas chargé (réseau coupé, cache partiel) et coupe tout le reste de ce
+      // handler « load ».
+      const _netAudit = function (nom) {
+        return function () { if (typeof window[nom] === "function") window[nom](); };
+      };
+
       // Journal réseau : rendu initial + abonnement aux événements.
       const netLogBtn = document.getElementById("loaderNetLogBtn");
       if (netLogBtn) {
-        netLogBtn.addEventListener("click", function() { _ouvrirNetLogModal(); });
+        netLogBtn.addEventListener("click", _netAudit("_ouvrirNetLogModal"));
       }
 
       const netDocBtn = document.getElementById("loaderNetDocBtn");
       if (netDocBtn) {
-        netDocBtn.addEventListener("click", function() { _ouvrirNetDocModal(); });
+        netDocBtn.addEventListener("click", _netAudit("_ouvrirNetDocModal"));
       }
 
       // ── Modales « Journal réseau » + « Doc audit » ──
       // État et fonctions dans js/loaderNetAudit.js (globals) ; ici le câblage (✕, fond, Échap).
       const netLogClose = document.getElementById("loaderNetLogClose");
-      if (netLogClose) netLogClose.addEventListener("click", _fermerNetLogModal);
+      if (netLogClose) netLogClose.addEventListener("click", _netAudit("_fermerNetLogModal"));
       const netLogModal = document.getElementById("loaderNetLogModal");
       if (netLogModal) {
         netLogModal.addEventListener("click", function(e) {
-          if (e.target === netLogModal) _fermerNetLogModal();
+          if (e.target === netLogModal) _netAudit("_fermerNetLogModal")();
         });
       }
 
@@ -1438,16 +1445,16 @@
         netLogClear.addEventListener("click", function() {
           if (!window.NetworkAudit) return;
           window.NetworkAudit.clear();
-          _refreshNetLogTable();
+          _netAudit("_refreshNetLogTable")();
         });
       }
 
       const netDocClose = document.getElementById("loaderNetDocClose");
-      if (netDocClose) netDocClose.addEventListener("click", _fermerNetDocModal);
+      if (netDocClose) netDocClose.addEventListener("click", _netAudit("_fermerNetDocModal"));
       const netDocModal = document.getElementById("loaderNetDocModal");
       if (netDocModal) {
         netDocModal.addEventListener("click", function(e) {
-          if (e.target === netDocModal) _fermerNetDocModal();
+          if (e.target === netDocModal) _netAudit("_fermerNetDocModal")();
         });
       }
       const netDocOpenFull = document.getElementById("loaderNetDocOpenFull");
@@ -1465,8 +1472,8 @@
         if (e.key !== "Escape") return;
         const logM = document.getElementById("loaderNetLogModal");
         const docM = document.getElementById("loaderNetDocModal");
-        if (logM && logM.style.display !== "none") { _fermerNetLogModal(); return; }
-        if (docM && docM.style.display !== "none") { _fermerNetDocModal(); return; }
+        if (logM && logM.style.display !== "none") { _netAudit("_fermerNetLogModal")(); return; }
+        if (docM && docM.style.display !== "none") { _netAudit("_fermerNetDocModal")(); return; }
       });
 
       // Modales de gestion du SW (_afficherConfirmForceUpdate / _afficherConfirmKillSw /
