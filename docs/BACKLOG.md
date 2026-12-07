@@ -139,6 +139,15 @@
 
 ## Entrant
 
+- **Erreurs Leaflet `_leaflet_pos` après fermeture d'un plan** — journal d'un téléphone (prod v2.38.0) : 31 erreurs en
+  0,6 s à l'accueil, plan fermé depuis 3 min ; une animation de carte (rAF) tourne sur une carte retirée. Sans effet
+  visible connu. Origine à trouver (carte de l'accueil ou carte du plan fermée).
+  `qui: Claude · action: reproduire (ouvrir, zoomer, fermer, revenir à l'accueil) puis corriger · fini: scénario
+  reproduit sur l'ancien code, aucune erreur sur le nouveau, checkup vert · depuis: 07/12/2026 · taille: S · id: leaflet-pos-carte-retiree`
+- **Vérifier le plan : clés `verif.corr.C1`, `C3`, `C7` manquantes** — `verifierPlan.js` calcule le libellé du bouton
+  Corriger même quand il est caché (seuls C4, C6, C10 ont une correction) : avertissement console, rien d'affiché.
+  `qui: Claude · action: libellé posé seulement quand le bouton est montré · fini: aucune clé manquante au parcours
+  des constats · depuis: 07/12/2026 · taille: XS · id: verif-corr-cles-manquantes`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
