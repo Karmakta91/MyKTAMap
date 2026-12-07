@@ -11,7 +11,8 @@
 //   opts = { image (File | Blob), multi, pxParM (nombre | null), cle (couleurs retenues), hote (fenêtre du
 //   Générateur), existantes(img) → (Promise de) structures déjà là en px SOURCE, poser(structures en px SOURCE),
 //   cible ("traces" : fenêtre « Détecter les galeries »), existantesTraces(img) → (Promise de) tracés déjà là en px
-//   SOURCE, poserTraces(tracés en px SOURCE) }.
+//   SOURCE, poserTraces(tracés en px SOURCE), verifier(img) → (Promise de) false pour ne rien ouvrir (refus déjà
+//   dit par l'appelant ; ouvrir rend alors true) }.
 // ⚠️ contrat : coordonnées en pixels de l'image SOURCE, non rognée ; l'appelant les met dans le repère du plan.
 // 🩸 Image décodée UNE fois (un élément Image, comme le tuilage), lue par drawImage bloc par bloc, rectangle source
 //   ramené dans l'image (Safari refuse un rectangle qui déborde). Aucun canvas pleine taille.
@@ -56,6 +57,8 @@ window.KtaDetectionGenerateur = (function () {
     if (!window.KtaDetectionUI || !window.L || !opts || !opts.image) return false;
     let dec;
     try { dec = await _decoder(opts.image); } catch (err) { return false; }
+    // Refus de l'appelant (image réduite par le navigateur, déjà dit) : rien ne s'ouvre, ce n'est pas un échec.
+    if (opts.verifier && !(await opts.verifier(dec.img))) { URL.revokeObjectURL(dec.url); return true; }
     const img = dec.img, W = img.naturalWidth, H = img.naturalHeight;
     const urlApercu = await _apercu(img);
     const existantes = opts.existantes ? ((await opts.existantes(img)) || []) : [];

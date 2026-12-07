@@ -14,6 +14,8 @@
 // ktaLireDimensionsEntete.
 // 🩸 Le chemin d'une icône vit dans `dataset.ktaPath`, jamais dans un libellé affiché (cf. _ajouterIconRow).
 // 🩸 Tuilage V2 : chaque tuile est découpée depuis l'image source, sans canvas pleine résolution.
+// 🩸 Mode Modifier, image inchangée : tuiles V2 du ZIP reprises telles quelles, image jamais décodée (un téléphone
+//    la décode réduite sans le dire) ; une image lue plus petite que son en-tête est refusée (_imageReduite).
 // Garde-fous : check-icon-catalog.js, check-tiling.js, check-geotiff.js, check-image-header-dims.js.
 // Doc : docs/architecture/plans-loader.md, docs/TILING.md.
 
@@ -116,6 +118,10 @@ let _plannerGeorefCharge = null;
 // régénéré garde ce repère (même rognage, ou aucun), sinon ses calques, sa géoréf et ses calibrations, saisis dans
 // l'ancien repère, se décalent. Lu par _genererTuilesV2 (option `repere`), cf. _rognagePourRepere.
 let _plannerRepere = null;
+// Tuiles V2 du ZIP rouvert en « Modifier », reprises telles quelles si l'image de base ne change pas (cf.
+// _tuilesReprisables) : { zip (le fichier ZIP source, relu à la génération), noms, tiling, w, h, rognage, image }.
+// null : nouveau plan, ZIP sans tuilage V2, ou jeu de tuiles incomplet (la génération retuile l'image).
+let _plannerTuilesSource = null;
 
 // Légende propre à l'écran « Convertir depuis SIG ». Séparée de `_plannerPlanLegend` : mélanger les deux
 // ferait fuiter les entrées d'un écran dans le plan de l'autre.
@@ -795,6 +801,7 @@ function afficherPlanner() {
   _plannerPlanLegend = null;   // reset état légende plan-level
   _plannerGeorefCharge = null;
   _plannerRepere = null;
+  _plannerTuilesSource = null;
   if (window.KtaReperes) window.KtaReperes.generateur.reinit();
 
   // Mode Simple/Avancé mémorisé (« simple » au premier lancement).
@@ -1710,11 +1717,13 @@ async function _chargerZipModifier(file) {
     _plannerSourceZip = null;
     _plannerOrigAssets = {};
     _plannerPhotosFromZip = [];  // reset buffer photos ZIP au reload (modifier)
+    _plannerTuilesSource = null;
+    const nomsTuiles = [];
 
     for (const entry of Object.values(zip.files).filter(function(f) { return !f.dir; })) {
-      // Tuiles V2 jamais relues : la génération les refait depuis l'image de base. Les extraire toutes en Blob
-      // coûterait la taille du plan en mémoire pour rien.
-      if (/^data\/tiles\/z-?\d+\//.test(entry.name)) continue;
+      // Tuiles V2 seulement nommées : les extraire toutes en Blob coûterait la taille du plan en mémoire. Reprises,
+      // elles sont relues dans le ZIP source à la génération (_reprendreTuilesV2).
+      if (/^data\/tiles\/z-?\d+\//.test(entry.name)) { nomsTuiles.push(entry.name); continue; }
       const name = entry.name.split("/").pop();
       if (!name) continue;
       const blob = await entry.async("blob");
@@ -1727,6 +1736,7 @@ async function _chargerZipModifier(file) {
     const config = JSON.parse(await planConfigFile.text());
     _plannerSourceZip = { sha256: shaZip, taille: file.size, nom: (config.plan && config.plan.name) || "" };
     _plannerRepere = _repereDuPlan(config.plan);
+    _plannerTuilesSource = _sourceTuilesV2(file, config, nomsTuiles, _plannerRepere);
     // Repères relevés du ZIP (absent = liste vide) ; une mise à jour y fusionne ceux de la session (_appliquerMaj).
     if (window.KtaReperes) await window.KtaReperes.generateur.depuisFichier(_plannerOrigAssets["kta-reperes.json"]);
     if (_plannerMaj) _plannerMaj.georefReglages = _georefReglagesPourMaj(_plannerMaj.planId, config);
@@ -2700,6 +2710,15 @@ async function _detecterStructuresGenerateur(genre) {
     pxParM: Number.parseFloat(document.getElementById("pl_scale")?.value) || null,
     cle: (_plannerMaj && _plannerMaj.planId) || "generateur",
     hote: document.getElementById("kta-planner-modal"),
+    // Image réduite par le navigateur : les structures tomberaient au mauvais endroit, refus comme au tuilage.
+    verifier: async function(img) {
+      const r = await _imageReduite(img, image);
+      if (!r) return true;
+      console.warn("[Planner] Détection refusée : image lue " + r.lu.width + "×" + r.lu.height + " sur " +
+                   r.vrai.width + "×" + r.vrai.height);
+      await _alerterImageReduite();
+      return false;
+    },
     existantes: function(img) { rog = _rognagePrevu(img, image); return _structuresDesCalques(rog); },
     poser: function(poses) {
       _verserDetectees(poses, rog).catch(function(err) { console.warn("[Planner] calque détecté :", err); });
@@ -3480,6 +3499,89 @@ function _repereDuPlan(plan) {
   return { w: w, h: h, rognage: rognage };
 }
 
+// Noms des tuiles qu'un plan V2 de W × H px doit porter d'après son manifeste (même découpe que _genererTuilesV2 :
+// colonnes depuis la gauche, rangées depuis le bas en y négatif), ou null si le manifeste n'est pas celui du Générateur.
+function _tuilesAttendues(w, h, tiling) {
+  const ts = tiling && Number(tiling.tileSize), zMin = tiling && Number(tiling.minNativeZoom);
+  if (!(Number(tiling && tiling.version) >= 2) || !(ts > 0) || !Number.isInteger(zMin) || zMin > 0 ||
+      Number(tiling.maxNativeZoom) !== 0 || !(w > 0 && h > 0)) return null;
+  const ext = window.ktaTileExt(tiling), noms = [];
+  for (let z = 0; z >= zMin; z--) {
+    const k = Math.pow(2, -z), cols = Math.ceil(Math.ceil(w / k) / ts), rows = Math.ceil(Math.ceil(h / k) / ts);
+    for (let r = 1; r <= rows; r++) {
+      for (let c = 0; c < cols; c++) noms.push("data/tiles/z" + z + "/x" + c + "_y" + (-r) + "." + ext);
+    }
+  }
+  return noms;
+}
+
+// Source des tuiles reprises (_plannerTuilesSource) d'un ZIP rouvert, ou null si son jeu n'est pas exploitable :
+// pas de tuilage V2, repère illisible, une tuile attendue absente du ZIP.
+function _sourceTuilesV2(fichierZip, config, nomsZip, repere) {
+  const plan = (config && config.plan) || {};
+  if (!repere || !plan.baseImage || !config.tiling) return null;
+  const attendues = _tuilesAttendues(repere.w, repere.h, config.tiling);
+  const presentes = new Set(nomsZip);
+  if (!attendues || !attendues.every(function(n) { return presentes.has(n); })) {
+    console.log("[Planner] Tuiles V2 du ZIP non reprises (jeu incomplet ou manifeste inconnu) : l'image sera retuilée");
+    return null;
+  }
+  return { zip: fichierZip, noms: attendues, tiling: JSON.parse(JSON.stringify(config.tiling)),
+           w: repere.w, h: repere.h, rognage: repere.rognage, image: String(plan.baseImage).split("/").pop() };
+}
+
+// ⚠️ contrat : en « Modifier », image de base inchangée (aucune image choisie, celle du ZIP est celle de son
+// plan-config), les tuiles du ZIP source sont reprises telles quelles, avec leur manifeste, les dimensions et le
+// rognage du plan. 🩸 L'image n'est alors JAMAIS décodée : un téléphone à court de mémoire la décode réduite (JPEG à
+// 6/8) en mentant sur naturalWidth, et le plan retuilé sortait plus petit que ses calques.
+function _tuilesReprisables(nomImage) {
+  const src = _plannerTuilesSource;
+  return !!(src && _plannerMode === "modifier" && _plannerRepere && !_getFile("pl_baseImage", null) &&
+            nomImage === src.image);
+}
+
+// Recopie dans `zip` les tuiles du ZIP source, octets tels quels (rangées sans recompression comme au tuilage).
+// Même forme de retour que _genererTuilesV2.
+async function _reprendreTuilesV2(zip, onProgress) {
+  const src = _plannerTuilesSource;
+  let source = await JSZip.loadAsync(src.zip);
+  let n = 0;
+  for (const nom of src.noms) {
+    const f = source.file(nom);
+    if (!f) throw new Error(window.I18n.t("gen.err.tuileReprise", { nom: nom }));
+    zip.file(nom, await f.async("uint8array"), TUILE_ZIP_OPTS);
+    n++;
+    if (onProgress && (n % 20 === 0 || n === src.noms.length)) onProgress(n, src.noms.length);
+  }
+  source = null;
+  console.log("[Planner] Tuiles V2 reprises du ZIP d'origine : " + n + " (image de base non décodée)");
+  return { tilesCount: n, manifest: JSON.parse(JSON.stringify(src.tiling)),
+           dims: { width: src.w, height: src.h, cropOffset: src.rognage ? { x: src.rognage.x, y: src.rognage.y } : null } };
+}
+
+// Image décodée plus petite que son en-tête (décodeur JPEG réduit faute de mémoire : naturalWidth/Height mentent)
+// → { lu, vrai } ; sinon (ou en-tête illisible) null. Surface comparée : une orientation EXIF échange les côtés.
+async function _imageReduite(img, fichier) {
+  let vrai = null;
+  try { vrai = _lireDimensionsEntete(await fichier.slice(0, 1048576).arrayBuffer()); } catch (e) { return null; }
+  if (!vrai || !(vrai.width > 0 && vrai.height > 0)) return null;
+  const lu = { width: img.naturalWidth, height: img.naturalHeight };
+  return (lu.width * lu.height < vrai.width * vrai.height) ? { lu: lu, vrai: vrai } : null;
+}
+
+// Erreur levée par le tuilage sur une image réduite : reconnue par `imageReduite`, dite par ktaAlerte.
+function _erreurImageReduite(r) {
+  console.warn("[Planner] Image réduite par le navigateur : " + r.lu.width + "×" + r.lu.height + " lus, " +
+               r.vrai.width + "×" + r.vrai.height + " dans l'en-tête — génération refusée");
+  const e = new Error(window.I18n.t("gen.err.imageReduite"));
+  e.imageReduite = true;
+  return e;
+}
+function _alerterImageReduite() {
+  return window.ktaAlerte(window.I18n.t("gen.err.imageReduite"),
+    { type: "erreur", titre: window.I18n.t("gen.err.imageReduiteTitre") });
+}
+
 // Rognage qui garde le repère d'un plan rouvert : { x, y, w, h } ou null (image entière). Ordre : le rognage
 // écrit s'il tient dans l'image ; image de mêmes dimensions que le plan → aucun ; plan rogné avant que le rognage
 // soit écrit → la détection des marges, retenue seulement si elle redonne les mêmes dimensions (même image).
@@ -3538,6 +3640,10 @@ async function _genererTuilesV2(imageFile, zip, onProgress, uniformSource, opts)
   }
 
   try {
+
+  // 🩸 Jamais de plan tuilé sur une image que le navigateur a réduite : ses calques tomberaient hors de l'image.
+  const reduite = await _imageReduite(img, imageFile);
+  if (reduite) throw _erreurImageReduite(reduite);
 
   // Source transparente → tuiles AVEC alpha (WebP ou PNG selon le navigateur) ; source opaque → JPEG.
   const hasAlpha = (typeof window.ktaDetecterAlpha === "function")
@@ -4058,16 +4164,21 @@ async function _genererZip() {
         throw new Error("abort");
       }
 
+      // Image inchangée en « Modifier » : tuiles du ZIP source reprises, l'image n'est pas décodée.
+      const reprise = _tuilesReprisables(imageFile.name);
+
       // Drapeau de crash mémoire : si le navigateur tue la page (OOM Safari iOS) pendant drawImage/toBlob,
       // rien ne lève. Posé AVANT, retiré APRÈS : au rechargement, un drapeau resté signale une génération
       // interrompue (modale au démarrage, cf. hook OOMGuard + _detecterCrashV2GenerationAuBoot).
-      try {
-        localStorage.setItem("myktamap_v2_gen_in_progress", JSON.stringify({
-          planName: name,
-          imageSize: imageFile.size,
-          startedAt: Date.now()
-        }));
-      } catch(e) { /* localStorage saturé : pas bloquant */ }
+      if (!reprise) {
+        try {
+          localStorage.setItem("myktamap_v2_gen_in_progress", JSON.stringify({
+            planName: name,
+            imageSize: imageFile.size,
+            startedAt: Date.now()
+          }));
+        } catch(e) { /* localStorage saturé : pas bloquant */ }
+      }
 
       const overlay = document.createElement("div");
       overlay.className = "kta-modal-overlay";
@@ -4089,14 +4200,20 @@ async function _genererZip() {
 
       let v2Result = null;
       let v2Error  = null;
+      const avancer = function(done, total, currentZ) {
+        const pct = Math.round((done / total) * 100);
+        const txt = document.getElementById("kta-tiling-progress-text");
+        const bar = document.getElementById("kta-tiling-progress-bar");
+        if (txt) {
+          txt.textContent = reprise ? window.I18n.t("gen.v2prog.reprise", { done: done, total: total })
+            : window.I18n.t("gen.v2prog.niveau", { z: currentZ, done: done, total: total, pct: pct });
+        }
+        if (bar) bar.style.width = pct + "%";
+      };
       try {
-        v2Result = await _genererTuilesV2(imageFile, zip, function(done, total, currentZ) {
-          const pct = Math.round((done / total) * 100);
-          const txt = document.getElementById("kta-tiling-progress-text");
-          const bar = document.getElementById("kta-tiling-progress-bar");
-          if (txt) txt.textContent = window.I18n.t("gen.v2prog.niveau", { z: currentZ, done: done, total: total, pct: pct });
-          if (bar) bar.style.width = pct + "%";
-        }, false, _plannerMode === "modifier" && _plannerRepere ? { repere: _plannerRepere } : null);
+        v2Result = reprise ? await _reprendreTuilesV2(zip, avancer)
+          : await _genererTuilesV2(imageFile, zip, avancer, false,
+                                   _plannerMode === "modifier" && _plannerRepere ? { repere: _plannerRepere } : null);
       } catch(err) {
         v2Error = err;
       } finally {
@@ -4105,6 +4222,10 @@ async function _genererZip() {
         try { localStorage.removeItem("myktamap_v2_gen_in_progress"); } catch(e) {}
       }
 
+      if (v2Error && v2Error.imageReduite) {
+        await _alerterImageReduite();
+        throw new Error("abort");
+      }
       if (v2Error) {
         const isOOM = /m[ée]moire|drawImage|toBlob|saturation/i.test(v2Error.message || "");
         _afficherErreurV2(
