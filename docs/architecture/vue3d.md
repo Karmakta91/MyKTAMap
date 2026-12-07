@@ -124,7 +124,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   seulement ; `ktaSegmentsBloquesParStructure` (pas du tracker), `versGalerie` (recalage), l'itinéraire, le guidage
   et la carte ne lisent aucune de ces zones (l'itinéraire 2D garde sa règle : seul l'inaccessible le coupe).
   Les **obstacles des accès** (cône d'un puits comblé `pc` / `psf`, cavage fermé `caf`, comblement d'un cavage,
-  ci-dessous) suivent
+  ci-dessous) et la **margelle d'un puits à échelons** (§ Margelle, `_margelles`, hors de `dedans`) suivent
   la même règle et le même contrat (`KtaGalerie.BLOQUE`, `_indexObstacles` : contour posé par `placePassage` dans le
   rendu affiché, que `zonesBloquent` / `dansZone` reçoivent de `_juger` et `_coince`).
 - **Masse au sol** (zone `masse-sol`, remblai partiel ; décision produit, révision du 15/11/2026, `docs/ETUDE_REMBLAIS.md`) :
@@ -236,7 +236,8 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
   `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
   au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
-  est à ce bord et descend au POI.
+  est à ce bord et descend au POI. Un escalier y est à ciel ouvert, palier au bord (§ Contrats, escalier en
+  colimaçon).
   Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
   **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
   vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la
@@ -485,13 +486,13 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   celle d'une autre galerie : seul un raccord validé du niveau tranche. Rendu structures (sol partout) : le point.
   Le panneau suit le volume s'il est posé ailleurs que le point (`_placePanneau`) ; le POI enregistré, la 2D,
   l'itinéraire et le tracker n'en savent rien. Aligné sur l'axe de galerie le plus proche de cette place : `jes` / `eso` / `esf`
-  **escalier en colimaçon** (ci-dessous, cage carrée de 2 m ; **entrée** — le palier — du côté de
+  **escalier en colimaçon** (ci-dessous, cage ronde de 2 m ; **entrée** — le palier — du côté de
   `placePassage > entree`). **Escalier en niche latérale** (`jes`, `eso`,
   `esf` ; `galerieEmprise.js > _niche`, décision produit : jamais en plein milieu de la galerie) : dans un tube
   (galerie, mixte hors chambre, axe à moins de `PROCHE_M`), la cage est **hors de la galerie**, du côté du POI
   (POI sur l'axe à 1 cm près : à gauche du sens du tracé, carte nord en haut) ; avec un raccord validé du niveau, à
-  sa place exacte le long de la galerie et du côté du raccord (`_nicheAuRaccord`, même règle sur l'axe), un côté de
-  la cage sur la paroi (centre à w + 1 m de l'axe), palier côté galerie ; le passage de la galerie reste libre, la
+  sa place exacte le long de la galerie et du côté du raccord (`_nicheAuRaccord`, même règle sur l'axe), la cage
+  ronde tangente à la paroi (centre à w + 1 m de l'axe), palier côté galerie ; le passage de la galerie reste libre, la
   paroi s'ouvre devant la niche (son emprise de 2 m plus le cadre, pièce « niche » du modèle), fond et côtés murés ;
   🪜 au palier. 🩸 La niche reste contre la paroi quel que soit l'écart du POI (profondeur = la cage) et n'évite pas
   une galerie voisine plus proche que sa profondeur. Exceptions, dans l'axe : POI **au bout d'un cul-de-sac** ou
@@ -501,7 +502,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   côté sans repasser par l'arête ; arête dans une boucle ou égalité : sens du tracé. 🩸 Le sens a → b d'une arête
   est celui du dessin, arbitraire : seul, il tournait le palier à l'opposé de qui arrive),
   `jpe` / `peo` puits de 1,2 m à échelons (tous les 0,3 m, deux montants), `jps`
-  puits nu, `pa` tube de 0,8 m à grille. Ouvert dans le **sol** vers un niveau lié au-dessous, dans le **plafond** vers
+  puits à corde (margelle fermée, ci-dessous), `pa` tube de 0,8 m à grille. Ouvert dans le **sol** vers un niveau lié au-dessous, dans le **plafond** vers
   un niveau lié au-dessus, les deux entre trois niveaux ; **altitudes réelles** (`_etenduePassage`, décision produit) :
   parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
   du dessous de la dalle sous notre sol, § Niveaux entremêlés), vis de l'escalier jusqu'au sol du
@@ -513,7 +514,9 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   structures, partout s'il n'a aucun tracé, comme pour le sol abaissé qui débouche) : le conduit **débouche** à son
   sol. Sol du dessus sous notre plafond (entremêlés, `v.conduit.sous`) : ni paroi ni bouche dans notre plafond — le
   passage arrive dans notre hauteur, et la bouche perçait le plafond qui ferme le dessus quand le niveau du dessus
-  tient tout entier dans la nôtre (le sien n'est pas dessiné : union des vides) ; on voyait le noir au-dessus. Sinon il **traverse sa roche** : parois sur 6 m
+  tient tout entier dans la nôtre (le sien n'est pas dessiné : union des vides) ; on voyait le noir au-dessus. Un **escalier** relié au-dessus y débouche toujours (il arrive sur le sol ou dans une
+  niche creusée, § Escalier en colimaçon) : rien de sa cage au-dessus du sol du niveau d'arrivée, dans les trois rendus
+  (en structures, une arrivée hors des galeries du modèle mixte dressait 6 m de parois). Sinon il **traverse sa roche** : parois sur 6 m
   au-delà du plafond (ou du sol lié), qui se perdent dans le noir, et bouche au bit `GABARIT.conduit` (64) que les
   sols et plafonds des voisins du dessus respectent (`_matsVoisins`) : rien de leur niveau en travers du conduit.
   ⚠️ contrat : une galerie qui ne couvre qu'une partie de l'emprise ne ferme pas le conduit. Ses parois de tube,
@@ -545,23 +548,98 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   (`NotEqualStencilFunc`) : on voit dans le puits ; le contexte est créé avec `stencil: true`. Construits à portée
   (`_gererVolumes`, règle des tuiles), libérés au loin ; 🩸 après une perte du contexte, jamais `dispose()` sur un
   volume de l'ancienne scène. Aucune collision : le pas reste la règle du tracker (la galerie inclinée et l'escalier
-  en colimaçon ont la leur).
+  en colimaçon ont la leur ; la margelle d'un puits à échelons arrête le pas, ci-dessous).
+- **Margelle et garde-corps d'un puits à échelons** (`jpe`, `peo` ; décision produit, QCM du 06/12/2026 ;
+  `galerieEmprise.js > MARGELLE`, `margellePuits`, `_margelleDe` ; dessin : `vue3dObjets.js > _margellePuits`) :
+  seulement autour de la bouche du **sol**, sur un niveau qui a un niveau relié au-dessous (la règle de `sol` de
+  `_calculerVolumesDuNiveau`), jamais dans celle du plafond, ni dans le contour d'un sol abaissé qui débouche sur ce
+  niveau (le sol y est déjà ouvert) ; un puits ouvert vu d'un niveau qu'il traverse (`traverse`) n'en a pas. Pierre
+  de 0,2 m d'épaisseur et 0,4 m de haut (celles du bassin, `ACCES_DIM.margelle` / `margelleH`), dans le matériau des
+  parois (🧱 comme la margelle du bassin, unie sinon), cadre doré posé sur elle. ⚠️ contrat : une seule règle pour le
+  dessin, l'obstacle (`zonesBloquent`, `dansZone` : la règle du pas des trois rendus et le « jamais coincé » —
+  posé sur la pierre, on en sort ; `dedans` ne la lit pas, l'emprise des galeries ne change pas) et le ruban de
+  l'itinéraire, qui monte dessus (`_volumesItiAcces`). Côtés (repère du volume, 0 = −t, 1 = +s, 2 = +t, 3 = −s) :
+  un côté est **libre** si l'on peut se tenir devant la bouche (trois rayons de 0,9 m sur la largeur d'un corps,
+  depuis son bord, que la règle du rendu laisse passer : emprise en galerie, parois dessinées et structures en mixte,
+  structures en structures). **Échelle et ouverture** : le premier côté libre dans l'ordre 0, 2, 1, 3 (aucun : 0) ;
+  l'axe du volume est tourné d'autant de quarts de tour (bouche carrée : rien d'autre ne bouge ; le puits vu d'un
+  niveau qu'il traverse prend le même axe, `_puitsOuvertsSous`). L'ouverture a la largeur de la bouche (1,2 m : un
+  corps de 0,8 m y passe), les deux côtés voisins s'arrêtent à son bord. **Pierre** sur les trois autres côtés, sauf
+  un côté libre dont aucun voisin ne l'est : la bouche barre une galerie trop étroite pour la contourner (raccord
+  validé sur l'axe d'une galerie de 2,5 m) ; on y passe au-dessus du trou, comme sans margelle (décision prise pour
+  ne jamais fermer une galerie). **Garde-corps** (main courante à 1 m, barreaux de métal tous les 12 cm au plus, sur
+  l'axe de la pierre) sur un côté de pierre **sur du vide** : 1,2 m libres devant toute sa pierre, et au moins 3 m de
+  large en travers, mesurés par pas de 0,25 m de part et d'autre de son milieu à 0,6 m en avant — une salle ; une
+  galerie (2,5 m au plus pour les types intégrés) n'en est pas une, une paroi encore moins. Il s'arrête au bout de la
+  pierre côté échelle : les deux ouvertures sont alignées. En galerie (puits contre la paroi), aucun garde-corps.
+  **Place** : dans un tube, un puits à échelons relié (entre niveaux) se pose contre la paroi du côté du POI
+  (`_placeVolume`, `contre` = "puits" : tangent à la paroi, à w − 0,8 m de l'axe même au-delà du POI, jamais enfoncé,
+  sur chacun de ses niveaux : le conduit reste d'aplomb ; POI sur l'axe à 1 cm près : à gauche du sens du tracé) ;
+  l'échelle tourne vers la galerie (en 2,5 m : 1,1 m libres devant elle). Galerie de 2 m ou moins : on ne tient plus
+  devant la bouche côté galerie, elle la barre — pierre le long des parois seulement (règle ci-dessus). Un puits de surface d'un seul niveau, sans
+  margelle, garde la règle commune. Coût mesuré (checkup § 50 octies) : 30 triangles de pierre, environ 12 par
+  barreau (794 triangles pour un puits en salle à trois garde-corps, 314 en galerie), dans les lots du volume (aucun
+  maillage de plus) ; côtés calculés en ~1 ms par puits, mis en cache avec les données. Tracker, itinéraire 2D, 🪜,
+  urgence, Secours : inchangés ; `ctx.libre` des add-ons lit la margelle comme les autres obstacles (`dansZone`).
+  Checkup : `KTA_V3D_SEUL=margelle`.
+  **La même règle, étendue** (décision produit, QCM du 07/12/2026 ; `_genreMargelle`, `_margelleFermee`,
+  `_margelleRonde`, helpers communs `_libreDevant` / `_surVide` ; toutes rendent `polys`, les contours de pierre
+  que lisent l'obstacle, le ruban de l'itinéraire et le dessin) : même pierre (0,2 × 0,4 m, `MARGELLE.ep`), même
+  côté libre, même exception de la galerie trop étroite, mêmes garde-corps côté salle seulement.
+  **Puits à corde** (`jps`) : margelle carrée **fermée** sur les quatre côtés (repère de la place, aucun quart de
+  tour), garde-corps sur chaque côté sur du vide, cadre doré sur la pierre (`_cadreFerme`) ; posé contre la paroi
+  comme le puits à échelons (`contre` = "puits") : en 2,5 m, 0,9 m libres à côté de la margelle. « Descendre » (🪜,
+  à 2 m du centre : `vue3d.js > PASSAGE`) reste proposé depuis le bord extérieur de la margelle (1,2 à 1,6 m du
+  centre selon le côté), sans réglage propre. Une place dans sa bouche (arrivée en montant, au point du POI ou à
+  son raccord ; vue ouverte là) est portée au bord extérieur de la margelle, côté galerie d'abord
+  (`vue3dDeplacement.js > _horsMargelleFermee`, appelé par `_degager`) : jamais enfermé. **Escalier** (`jes`, `eso`) : margelle **ronde** (arcs de 15°
+  au plus, du bord de la cage ronde à 0,2 m au-delà), **ouverte du côté où l'on sort de la vis** (le palier du niveau,
+  côté −s du repère du volume), sur une largeur de bouche de puits (1,2 m au bord de la bouche) ; quarts 1 à 3 jugés
+  comme des côtés de puits ; cadre doré rond (`_cadreRond`) sur la pierre, au sol dans l'ouverture. **Rien** en
+  niche latérale (`pl.niche`), dans une niche creusée (`m.creuses`, ci-dessous) ni à ciel ouvert : pas de vide autour.
+  Checkup : § 50 nonies (`KTA_V3D_SEUL=cage-ronde`).
 - **Escalier en colimaçon** (`jes`, `eso`, `esf` ; décision produit, QCM du 06/12/2026 ; `vue3d.js > COLIMACON`,
   `_volee`, `_heliceDe` ; dessin : `vue3dObjets.js > _colimacon`) : tout escalier est une **vis à noyau plein**
-  (rayon 0,15 m, calcaire uni) dans une **cage carrée de 2 m de côté** (`KtaGalerie.PASSAGE.escalier` : une vis de
-  2 m de diamètre dont les marches vont jusqu'aux parois ; la cage carrée garde l'emprise, la bouche et le contrat
-  de la dalle des puits). **Marches de 0,2 m**, jamais étirées : n = dénivelé / 0,2 arrondi au-dessus, la dernière
+  (rayon 0,15 m, calcaire uni) dans une **cage ronde de 2 m de diamètre** (`KtaGalerie.PASSAGE.escalier`,
+  `contourCage` : 24 côtés, le même contour pour l'emprise, la cage, la bouche, le trou de la dalle, la dalle d'un
+  `esf` et le bord des marches, qui vont jusqu'à ses parois ; `vue3dObjets.js > _contour`, `_contourCage`).
+  **Parois arrêtées au sol du niveau d'arrivée** : un escalier relié au-dessus débouche toujours
+  (`_sommetPlafond`) ; vu du niveau d'arrivée, cage et vis sont sous son sol (`stats.yMaxCage`). **Niche
+  creusée** (`galerieEmprise.js > _nicheRoche`, rendus galerie et mixte hors chambre) : à un niveau où l'emprise de
+  la cage ne touche aucun tube (arrivée dans la roche : loin de tout axe, raccord validé au-delà d'un bout de
+  cul-de-sac), une pièce « niche » ronde de 1,2 m de rayon, du sol au plafond ; un tube à 1 m ou moins de son bord :
+  un couloir de toute la largeur de la niche le rejoint droit vers son point le plus proche et y entre de 0,3 m (au
+  plus sa demi-largeur) pour en couper la paroi ; au-delà, la niche est **sans issue** (jamais de couloir inventé).
+  Pièces « niche » : `versGalerie` les ignore. **Rampe** (`_rampeColimacon`, `_barre`) : métal, au bord
+  extérieur des marches de chaque volée (6 cm de la paroi), un barreau par marche et une main courante à 1 m
+  au-dessus de chaque marche, de la première à la dernière avant le palier d'arrivée (ouverte en bas et en haut),
+  même contre la paroi ; dessin seul, dans le lot du volume (16 triangles par marche) ; vue du niveau d'arrivée, elle
+  dépasse de son sol de 0,8 m au bord de la bouche. **Marches de 0,2 m**, jamais étirées : n = dénivelé / 0,2 arrondi au-dessus, la dernière
   (celle qui arrive au palier du haut) ajustée, ≤ 0,2 m ; une dalle par marche, épaisse d'une hauteur de marche.
   Repère : angle autour du centre, 0 = le côté d'entrée ; **palier** du niveau sur 60° autour de 0 (dalle posée
   au-dessus de la bouche quand une volée descend) ; la volée qui monte tourne dans le sens direct, celle qui descend
   dans l'autre : une seule vis traverse le niveau. **Angle d'une marche** : le plus proche d'un tour pour 2,5 m
-  (28,8°) tel que palier + (n − 1) marches fasse un **nombre entier de quarts de tour** (le palier d'arrivée donne sur
-  un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci) et que le **passage de tête** reste
+  (28,8°) tel que palier + (n − 1) marches fasse un **nombre entier de quarts de tour** (le palier d'arrivée tombe sur
+  un quart de la cage, et la vis vue du niveau d'en face se superpose à celle-ci) et que le **passage de tête** reste
   ≥ 1,9 m sous toute marche et tout palier (2 m : 23,3° ; 5 m : 27,5° ; 10 m : 28,2°). Altitudes réelles
   (`_etenduePassage`) : du sol du niveau au sol du niveau lié ; sans niveau lié au-dessus (`eso` vers le jour, `esf`
-  sous sa dalle), la hauteur du niveau plus 6 m (2,5 m pour `esf`). Un seul maillage par escalier (lot des passages) :
-  16 à 18 triangles par marche (702 pour 10 m). Un puits ouvert vu d'un niveau qu'il traverse (`traverse`) reste
-  sans marches.
+  sous sa dalle), la vis est dessinée sur la hauteur du niveau plus 6 m (2,5 m pour `esf`), mais **le pas s'arrête au
+  plafond du niveau** (`_heliceDe > toit` : aucune marche plus haute ne se tient ; rien ne se gravit sans issue). Le
+  **noyau s'arrête au dessus du palier le plus haut** : vu du niveau d'arrivée, rien du colimaçon ne dépasse de son
+  sol (`marches.noyauHaut`). Un seul maillage par escalier (lot des passages) : 16 à 18 triangles par marche (702
+  pour 10 m). Un puits ouvert vu d'un niveau qu'il traverse (`traverse`) reste sans marches.
+  **À ciel ouvert** (décision produit ; `galerieEmprise.js > _placeCielOuvert`, `vue3dObjets.js > _puits`) : un
+  escalier (`jes`, `eso`) qui raccorde un sol abaissé qui débouche (POI dans le contour, sans raccord validé à ce
+  niveau : `poiJonction.js > debouche`) est posé **dans le trou**, aux deux niveaux du débouché à la même place et
+  dans le même sens (`aCiel` : « zone » au niveau du trou, « fond » à celui du dessous, vis tournée de −quarts de
+  tour pour que son palier d'arrivée soit le palier du niveau du trou), sans niche, **sans bouche, cadre ni parois**
+  du côté du trou, posé au sol du niveau (jamais au fond du trou). Le palier du niveau du trou regarde le **bord du
+  contour le plus proche du POI** ; la cage est poussée jusqu'à ce bord (côté du palier sur le bord) si elle y tient
+  tout entière dans le contour, sinon elle reste au POI, tournée vers lui. Du sol du niveau du trou on passe sur le
+  palier et l'on descend ; en remontant, on sort par le palier sur le sol, hors du trou (aucune chute du palier
+  dans le trou : `_pasSurPlace`). Place calculée sur le POI et le contour seuls : la même dans les trois rendus, le
+  panneau la suit (`placesPassage`). 🩸 Un contour plus petit que la cage : elle déborde du trou, cachée par le sol
+  et le plafond autour.
   **À pied** (mode libre, hauteur d'yeux ; `vue3dDeplacement.js > _pasSurPlace`, `vue3d.js > _solColimacon`,
   `_surColimacon`) : dans la cage on ne se tient que sur une marche ou un palier ; un pas passe si la surface
   d'arrivée la plus proche de la hauteur des pieds est à 0,25 m au plus — on monte et l'on descend marche à marche,
@@ -580,9 +658,10 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   d'un passage 🪜. Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
   sous la vis est celui du trou, pas celui des pieds). Le 🪜 reste le raccourci. Vue
   d'édition, suivi du tracker, itinéraire, survol, urgence, greffe d'add-on (`ctx.libre`, `ctx.sol`) : inchangés.
-  🩸 Limites : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
-  plus de 2,1 m ; une volée sans niveau lié se gravit jusqu'à son dernier palier, sans issue. Checkup : § 14
-  undecies et § 50 septies (`KTA_V3D_SEUL=colimacon`).
+  🩸 Limite : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
+  plus de 2,1 m. Checkup : § 14 undecies (dont rien au-dessus du palier du haut, pas arrêté au plafond vers le
+  jour), § 50 septies et § 50 octies (à ciel ouvert, `KTA_V3D_SEUL=colimacon` ou `ciel-ouvert`), § 50 nonies (cage
+  ronde, niche creusée, rampe, margelles : `KTA_V3D_SEUL=cage-ronde`).
 - **Aucune paroi de tube dans un passage** (mixte et galerie) : `galerieEmprise.js > _emprisesPassages` rend l'emprise
   de chaque volume du niveau (bouche + cadre doré, mêmes règles que `_volumesDuNiveau`, place et axe par le même
   calcul `_placeVolume`, jugé sur les tubes et joints seuls, dimensions
@@ -592,7 +671,8 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   le tube s'ouvre sur une **niche** autour de la bouche (bout de cul-de-sac, tube plus étroit que la bouche, raccord
   validé hors du tube, escalier en niche latérale), et l'on peut y marcher (`dedans`, `paroisBloquent`, `ctx.libre`
   des add-ons : une seule source). ⚠️ contrat : la niche latérale d'un escalier est une pièce « niche » que
-  `versGalerie` ignore (recalage de la 2D inchangé : un tracker recalé n'y entre pas). Une emprise qui ne touche aucun tube n'ajoute rien (pas de boîte murée autour d'un passage isolé). 🩸 Sans
+  `versGalerie` ignore (recalage de la 2D inchangé : un tracker recalé n'y entre pas). Une emprise qui ne touche aucun tube n'ajoute rien (pas de boîte murée autour d'un passage isolé), sauf celle d'un
+  escalier : niche creusée (§ Escalier en colimaçon). 🩸 Sans
   cela, une paroi du sol au plafond passait au travers de la cage, vue dans le trou en vue d'édition. Filtres ignorés (masquer
   ne retire que le dessin). Les **rubans des tracés** et les liserés (matériau `rubans`) lisent le gabarit du sol comme
   le sol : coupés à la bouche, jamais suspendus au-dessus du vide (au fond d'un creux de masse au sol : `rubansFond`) ; l'itinéraire (marqueurs à mât) n'est pas coupé.
@@ -1269,7 +1349,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   autre niveau, qui n'en portent aucun) : ils ne glissent pas et se suivent d'un segment et d'une tuile à l'autre. Ils
   tombent entre les chevrons dorés du guidage (`_majChevrons`, à 0, 2, 4 m…), plus grands et au-dessus. ⚠️ contrat (décision
   produit) : sur un volume enjambé (`_volumesIti` à chaque `_reindexer` : cône d'un puits comblé, margelle d'un
-  bassin ; plus Comblé ni effondrement, `ITI_SUR` vide : le tracé y creuse la galerie, l'itinéraire y reste au sol),
+  bassin ou d'un puits à échelons ; plus Comblé ni effondrement, `ITI_SUR` vide : le tracé y creuse la galerie, l'itinéraire y reste au sol),
   ruban, liseré, chevrons et marqueurs d'étape sont posés sur le dessus du volume (`_dessusIti`) à leur hauteur
   propre ; chaque segment est coupé aux faces (`_morceauxIti`) et une contremarche verticale (`_contremarche`, ruban et
   liseré) monte le long de la face, à `ITI_FACE` (3 cm) devant elle : ni ruban dans le volume, ni rampe en l'air. Sur
@@ -2007,8 +2087,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
 ## Greffe de la vue 3D (prise des add-ons) et code « six vers le bas »
 
 - La vue 3D prête une **prise neutre** aux add-ons (`KtaVue3D.greffer`, sans effet sans greffon) et lance l'add-on
-  dont le manifeste déclare ce code (`CODE_BAS`, `_lancerAddon`, registre `js/ktaAddons.js`). Contrat complet, connecteurs, règles et add-on `mkmg` :
-  **`docs/architecture/addons.md`**.
+  dont le manifeste déclare ce code (`CODE_BAS`, `_lancerAddon`, registre `js/ktaAddons.js`). La greffe peut
+  déplacer la place de la vue (`ctx.placer`, règle du pas en mode exact : `_pas(m, cap, true)`), masquer des POI
+  (`masquerPoi` : `vue3d.js > _poiMasques`, lu par `_pointsMontres` et passé en `sauf` à `KtaGalerie.zonesBloquent`,
+  `dansZone`, `dedans`) et imposer un rendu (`_renduGreffe`, jamais retenu) ; tout revient au retrait. Contrat
+  complet, connecteurs, règles et add-on `mkmg` : **`docs/architecture/addons.md`**.
 
 ## Garde-fous et limites
 
@@ -2072,7 +2155,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   seule greffe ; rendu à la demande, ctx.sale() redessine ; retrait, scène refaite, reprise avec un groupe neuf,
   exception (greffe retirée, vue ouverte), fermeture ; règle du pas contre un pilier fictif ; code « six vers le bas »
   au pavé, au clavier (répétition ignorée) et au joystick, coupé par une autre commande, un coup tenu ou plus de 2 s ;
-  chaque code lance l'add-on lié. Add-on `mkmg` (§ 23, objets fictifs) : refus sur une installation reliée et pendant
+  chaque code lance l'add-on lié. Connecteurs (§ 21 bis, `KTA_V3D_SEUL=prise`) : `placer` (pas libre, refusé à
+  travers un pilier ou un véhicule sans rien bouger, cap seul, place rendue au retrait et à la fermeture),
+  `masquerPoi` (volume et règle du pas), `rendu` (imposé, jamais retenu, bouton grisé), refus de terrain et urgence
+  venue en cours de greffe, greffe plantée sans trace, `utilise` (bibliothèque hors registre, boucle et dossier absent
+  écartés). Add-on `mkmg` (§ 23, objets fictifs) : refus sur une installation reliée et pendant
   le suivi ; confirmation à 3 difficultés ; facile → cible (POI), trajet, balise, flèche, reste, itinéraire et guidage
   de l'app masqués ; endurance vidée par le pas rapide, course interdite à bout de souffle puis rendue ; cible
   atteinte → vague 2 ; Quitter ; difficile → ni tracés, ni trajet, ni balise ; fermer la vue termine la partie.

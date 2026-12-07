@@ -7,14 +7,15 @@
 // galerieEmprise.js — emprise des galeries d'un niveau : les tracés vus comme des couloirs d'une largeur par type
 // (principal 2,5 m, secondaire 2 m, chemin 1,7 m, type perso 2 m ; ni l'itinéraire ni une jonction).
 // Expose window.KtaGalerie : largeur(type) → m, modele(niveau[, mixte]) → modèle en coordonnées plan (px) | null,
-//   dedans(x, y, niveau), segmentsBloques(segs, niveau) → [bool] (même forme que
+//   dedans(x, y, niveau, sauf), segmentsBloques(segs, niveau) → [bool] (même forme que
 //   tracking.js > ktaSegmentsBloquesParStructure), paroisBloquent(segs, niveau) (mode mixte), invalider(),
 //   SEUIL_CHAMBRE_M, PASSAGE (dimensions des volumes de passage ; leur emprise est une pièce : _emprisesPassages),
 //   PROCHE_M, versGalerie(x, y, niveau) (où poser un tracker recalé : tracking.js > _positionDansGalerie),
 //   placePassage(p, niveau, rendu) (place, axe et côté d'entrée du volume de passage d'un POI en 3D : _placeVolume),
-//   zonesBloquent(segs, niveau, depart, rendu), dansZone(x, y, niveau, rendu) (zones qui bouchent, ZONES_BOUCHENT, et
-//   obstacles des accès de surface, BLOQUE, dans les 3 rendus), CREUSABLES et dansCouloir(x, y, niveau) (Comblé et
-//   effondrement praticables dans l'emprise d'un tracé), ACCES / ACCES_DIM / PAROI (accès sans passage et
+//   zonesBloquent(segs, niveau, depart, rendu, sauf), dansZone(x, y, niveau, rendu, sauf) (zones qui bouchent,
+//   ZONES_BOUCHENT, et obstacles des accès de surface, BLOQUE, et margelles, margellePuits(p, niveau, rendu), dans les
+//   3 rendus ; `sauf` : tags de POI dont l'obstacle ne compte pas, ceux qu'une greffe de la vue 3D masque),
+//   CREUSABLES et dansCouloir(x, y, niveau) (Comblé et effondrement praticables dans l'emprise d'un tracé), ACCES / ACCES_DIM / PAROI (accès sans passage et
 //   formes de POI : formes et dimensions des volumes, formes posées sur la paroi), comblementPorte(x, y, ang, w,
 //   niveau, rendu) (pierre de taille d'un cavage), pente(r, niveau) / denivele(a, b) / demiPente(p, t) (galerie inclinée d'un tracé
 //   jonction vue d'un niveau, lue par vue3d.js), estZoneJonction(z) / penteDeZone(z) / zonesDePente(r) (zone jonction,
@@ -85,12 +86,20 @@
   const RETOUR_MAX_M = 1.5;
   const RETOUR_PAS_M = 0.1;
   // Passages entre niveaux (m) : dimensions des volumes de la vue 3D (vue3d.js > VOLUME les lit ici) : escalier
-  // (jes, eso, esf) cage carrée de 2 m de côté, celle d'un colimaçon de 2 m de diamètre (vue3d.js > COLIMACON), puits
+  // (jes, eso, esf) cage RONDE de 2 m de diamètre, celle du colimaçon (vue3d.js > COLIMACON ; contour de CAGE_COTES
+  // côtés, contourCage, le même pour la cage, la bouche, le trou de la dalle et l'emprise), puits
   // carré (jpe, jps, peo) 1,2, aération (pa) 0,8 ; cadre doré au
   // sol de `cadre` à `marge` de la bouche ; galerie inclinée d'un tracé jonction de `pente` de large quand un de ses
   // bouts n'est raccordé à aucune galerie (pente() : sinon la largeur de la galerie raccordée, RACCORD_PENTE_M). Le
   // volume s'aligne sur l'axe le plus proche à moins de DIR_PASSAGE_M (plusProche, même règle).
   const PASSAGE = { escalier: [2, 2], puits: 1.2, aeration: 0.8, pente: 1.6, marge: 0.12, cadre: 0.08 };
+  const CAGE_COTES = 24;
+  // Niche ronde d'un escalier qui arrive dans la roche (décision produit ; _nicheRoche) : ouverte sur toute sa
+  // largeur vers une galerie à NICHE_OUVERTE_M ou moins de son bord, sans issue au-delà (jamais de couloir inventé).
+  // NICHE_ENTRE_M : le couloir d'ouverture entre d'autant dans la galerie (au plus la moitié de sa largeur), pour
+  // en couper la paroi.
+  const NICHE_OUVERTE_M = 1;
+  const NICHE_ENTRE_M = 0.3;
   const DIR_PASSAGE_M = 10;
   // m : un bout de tracé jonction dont l'axe d'une galerie de son niveau passe à moins de cette distance y est raccordé
   // (pente() prend sa largeur). Un bout posé sur la galerie (accroché par la carte) est à 0 ; 1,5 m tolère un bout
@@ -143,6 +152,22 @@
   // et la paroi d'en face à la fois, et la règle du pas (rayons de RAYON_CORPS, bord compris) l'arrête.
   const CONE_JEU_M = 0.1;
   const COTES_CERCLE = 16;          // côtés d'un cercle d'obstacle (cône, margelle), les mêmes que la 3D
+  // Margelle d'un puits à échelons qui descend de ce niveau (jpe, peo ; décision produit, margellePuits) : pierre de
+  // ACCES_DIM.margelle d'épaisseur et margelleH de haut (celles du bassin) autour de la bouche du SOL, ouverte du
+  // côté de l'échelle ; elle arrête le pas (zonesBloquent, dansZone). Garde-corps sur ses côtés qui donnent sur du
+  // vide (dessin seul : la pierre arrête déjà). Côté « libre » : on peut s'y tenir devant la bouche (trois rayons de
+  // `libre` m sur la largeur d'un corps, depuis son bord, que la règle du rendu laisse passer). Côté « sur du vide » :
+  // `vide` m libres devant toute sa pierre, et au moins `large` m de large en travers, mesurés par pas de `pas` m de
+  // part et d'autre de son milieu, `recul` m en avant (une salle ; une galerie plus étroite n'en est pas une, une
+  // paroi encore moins).
+  // Même règle, étendue (décision produit) : margelle RONDE autour de la bouche du sol d'un escalier (jes, eso),
+  // ouverte du côté où l'on sort de la vis (le palier du niveau), jamais dans une niche creusée ; margelle FERMÉE sur
+  // tout le contour d'un puits à corde (jps). Même pierre que celle du puits à échelons (`ep` = ACCES_DIM.margelle
+  // d'épaisseur, margelleH de haut) : plus épaisse, celle d'un jps contre la paroi d'une galerie de 2,5 m ne laissait
+  // plus passer un corps. L'ouverture de la margelle ronde a la largeur de la bouche d'un puits (PASSAGE.puits,
+  // mesurée au bord de la bouche) ; `arc` : pas de son découpage (rad).
+  const MARGELLE = { libre: 0.9, vide: 1.2, large: 3, recul: 0.6, pas: 0.25, ep: ACCES_DIM.margelle,
+    arc: Math.PI / 12 };
   // Comblement d'un cavage (décision produit) : la porte garde la largeur de la galerie (tracé le plus proche) ; entre
   // son cadre et la structure la plus proche de chaque côté (mur, pilier, front), cherchée dans le plan de la porte
   // au plus COMBLE_MAX_M au-delà du cadre, de la pierre de taille ferme le passage jusqu'au plafond. Plus loin, rien :
@@ -157,8 +182,9 @@
 
   const _cache = new Map();         // "niveau|m" → { sig, modele }
   const _cacheZones = new Map();    // niveau → { sig, index } (_indexZones)
-  const _cacheObstacles = new Map(); // niveau → { sig, index } (_indexObstacles)
+  const _cacheObstacles = new Map(); // niveau|rendu|sauf → { sig, index } (_indexObstacles)
   const _cacheStructures = new Map(); // niveau → { sig, S } (_structuresDe : comblement des cavages)
+  const _cacheMargelles = new Map(); // "niveau|rendu" → { sig, liste: Map(POI → margelle), index } (_margelles)
   let _sig = null, _sigT = 0;
 
   function largeur(type) { return SANS_TUBE[type] ? 0 : (LARGEURS[type] || LARGEUR_PERSO); }
@@ -424,7 +450,8 @@
   }
 
   function invalider() {
-    _cache.clear(); _cacheZones.clear(); _cacheObstacles.clear(); _cacheStructures.clear(); _sig = null;
+    _cache.clear(); _cacheZones.clear(); _cacheObstacles.clear(); _cacheStructures.clear(); _cacheMargelles.clear();
+    _sig = null;
   }
 
   function _surNiveau(o, niveau) {
@@ -622,15 +649,17 @@
   // que les zones. ⚠️ contrat : place et axe = placePassage (la règle unique du volume, du panneau et de l'emprise),
   // largeur d'une porte = demi-largeur de l'axe le plus proche de cette place (DIR_PASSAGE_M), comblement =
   // comblementPorte ; vue3dObjets.js > _dimAcces dessine les mêmes. Aucun modèle construit sur un niveau sans POI qui
-  // bouche (rien de plus à l'ouverture).
-  function _indexObstacles(niveau, rendu) {
-    const n = Number.isInteger(niveau) ? niveau : null, r = rendu || "mixte", cle = n + "|" + r;
+  // bouche (rien de plus à l'ouverture). `sauf` : tags (premier tag du POI) écartés, liste triée ou absente.
+  function _indexObstacles(niveau, rendu, sauf) {
+    const n = Number.isInteger(niveau) ? niveau : null, r = rendu || "mixte";
+    const ecartes = Array.isArray(sauf) && sauf.length ? sauf : null;
+    const cle = n + "|" + r + (ecartes ? "|" + ecartes.join(",") : "");
     const sig = _signature(false), c = _cacheObstacles.get(cle);
     if (c && c.sig === sig) return c.index;
     const anneaux = [], sc = _echelle();
     _points().forEach(function (p) {
       const tag = p && Array.isArray(p.tags) ? p.tags[0] : "";
-      if (!BLOQUE[tag] || !sc || !_surNiveau(p, n)) return;
+      if (!BLOQUE[tag] || !sc || !_surNiveau(p, n) || (ecartes && ecartes.indexOf(tag) >= 0)) return;
       const pl = placePassage(p, n, r), m = modele(n, r === "mixte");
       if (!pl) return;
       const pp = m ? m.plusProche(pl.x, pl.y, DIR_PASSAGE_M * sc) : null;
@@ -684,6 +713,218 @@
       out.push({ x: c.x + R * Math.cos(a), y: c.y + R * Math.sin(a) });
     }
     return [out];
+  }
+
+  // ── Margelles et garde-corps des bouches du sol (MARGELLE ; décision produit) ─────────────────────────────────
+  // ⚠️ contrat : une seule règle pour trois passages reliés (pas un accès), seulement autour de la bouche du SOL sur
+  // un niveau qui a un niveau relié au-dessous (la règle de vue3dNiveaux.js > _calculerVolumesDuNiveau, `sol`),
+  // jamais celle du plafond ; aucune dans le contour d'un sol abaissé qui débouche sur ce niveau (le sol y est déjà
+  // ouvert). Genre : "echelons" (jpe, peo : carrée, ouverte côté échelle), "corde" (jps : carrée, fermée),
+  // "escalier" (jes, eso : ronde, ouverte côté sortie ; rien en niche, _margelleDe) | null.
+  function _genreMargelle(p, n) {
+    const J = window.KtaPoiJonction, tag = p && Array.isArray(p.tags) ? p.tags[0] : "";
+    if (!J || !Number.isInteger(n) || ACCES[tag] || !J.estJonction(p)) return null;
+    const g = J.moyen(tag);
+    if (g !== "echelons" && g !== "corde" && g !== "escalier") return null;
+    const nv = J.niveaux(p);
+    if (nv.indexOf(n) < 0) return null;
+    const db = typeof J.debouche === "function" ? J.debouche(p) : null;
+    if (db && db.d && db.d.niveau === n) return null;
+    return nv.some(function (m) { return m !== n && !_auDessus(m, n); }) ? g : null;
+  }
+  function _aMargelle(p, n) { return _genreMargelle(p, n) !== null; }
+
+  // ⚠️ contrat : l'ordre des niveaux de la vue 3D (vue3dDeplacement.js > _auDessus) : profondeurs saisies, sinon numéro.
+  function _auDessus(a, b) {
+    const z = typeof window.getProfondeurNiveau === "function" ? window.getProfondeurNiveau : null;
+    const za = z ? z(a) : null, zb = z ? z(b) : null;
+    return Number.isFinite(za) && Number.isFinite(zb) && za !== zb ? za > zb : a > b;
+  }
+
+  // Segments [x0, y0, x1, y1] (px) → [bool] : coupés par une paroi ou une structure de la règle du pas du rendu
+  // (galerie : emprise ; mixte : parois dessinées et structures ; structures : structures).
+  function _jugeRendu(n, r, sc) {
+    const S = r === "galerie" ? null : _structuresDe(n, sc);
+    return function (segs) {
+      const t = r === "galerie" ? segmentsBloques(segs, n) : r === "mixte" ? paroisBloquent(segs, n) : [];
+      return segs.map(function (s, i) {
+        if (t[i]) return true;
+        if (!S || !S.n) return false;
+        const dx = s[2] - s[0], dy = s[3] - s[1], l = Math.hypot(dx, dy);
+        return l > 1e-9 && S.rayon(s[0], s[1], dx / l, dy / l, l) !== null;
+      });
+    };
+  }
+
+  // Margelle d'un POI à sa place (placePassage) → { x, y (px), ang (rad), echelle, cotes, rects } | null.
+  // Côtés : 0 = −t (repère des volumes, vue3dObjets.js > _repere), 1 = +s, 2 = +t, 3 = −s. Échelle et ouverture : le
+  // premier côté libre (MARGELLE.libre) dans l'ordre 0, 2, 1, 3, aucun : 0 ; `ang` est l'axe tourné d'autant de
+  // quarts de tour (la bouche est carrée), l'échelle restant au côté −t du repère tourné (_echellePuits). Pierre sur les
+  // trois autres côtés, sauf un côté libre dont aucun voisin ne l'est (bouche au travers d'une galerie trop étroite
+  // pour la contourner : la margelle la fermerait, on passe au-dessus du trou comme sans elle). Garde-corps : côté
+  // de pierre sur du vide. `cotes[j]` = { pierre, barreaux, libre } (j = 1..3, repère tourné) ; `rects` = pavés de
+  // pierre [s0, s1, t0, t1] (m, repère tourné) : le côté +t garde les coins, les côtés ±s s'arrêtent au bord de la
+  // bouche côté échelle (l'ouverture a la largeur de la bouche, PASSAGE.puits). Puits à corde : _margelleFermee ;
+  // escalier : _margelleRonde. Toutes rendent aussi `polys` (pierre, contours [[s, t]] en m du repère `ang` : ce que
+  // lisent l'obstacle, le ruban de l'itinéraire et le dessin), `forme` ("carre" | "rond") et `ep` (m).
+  function _margelleDe(p, n, r, sc) {
+    const g = _genreMargelle(p, n);
+    if (g === "corde") return _margelleFermee(p, n, r, sc);
+    if (g === "escalier") return _margelleRonde(p, n, r, sc);
+    const pl = placePassage(p, n, r);
+    if (!pl) return null;
+    const a = PASSAGE.puits / 2, e = ACCES_DIM.margelle, juge = _jugeRendu(n, r, sc);
+    // Repère tourné de k quarts de tour : (s, t) m → px.
+    const F = function (k) {
+      const g = pl.ang + k * Math.PI / 2, c = Math.cos(g), d = Math.sin(g);
+      return function (s, t) { return [pl.x + (c * s - d * t) * sc, pl.y + (d * s + c * t) * sc]; };
+    };
+    const libres = [0, 1, 2, 3].map(function (k) { return _libreDevant(juge, F(k), a); });
+    const ech = [0, 2, 1, 3].filter(function (k) { return libres[k]; })[0] || 0;
+    const libre = function (j) { return libres[(ech + j) % 4]; };
+    const cotes = [null];
+    for (let j = 1; j <= 3; j++) cotes.push({ libre: libre(j), pierre: !(libre(j) && !libre(j - 1) && !libre(j + 1)) });
+    for (let j = 1; j <= 3; j++) {
+      cotes[j].barreaux = cotes[j].pierre && _surVide(juge, F(ech + j), -a - e, [-a, 0, a]);
+    }
+    const rects = [];
+    if (cotes[1].pierre) rects.push([a, a + e, -a, a]);
+    if (cotes[3].pierre) rects.push([-a - e, -a, -a, a]);
+    if (cotes[2].pierre) rects.push([cotes[3].pierre ? -a - e : -a, cotes[1].pierre ? a + e : a, a, a + e]);
+    return { x: pl.x, y: pl.y, ang: pl.ang + ech * Math.PI / 2, echelle: ech, cotes: cotes, rects: rects,
+      polys: rects.map(_rectPoly), forme: "carre", ep: e, ferme: false };
+  }
+
+  // Pavé [s0, s1, t0, t1] (m) → contour [[s, t]].
+  function _rectPoly(q) { return [[q[0], q[2]], [q[1], q[2]], [q[1], q[3]], [q[0], q[3]]]; }
+
+  // Côté de pierre sur du vide (la règle des garde-corps) : `Q` repère du côté (s le long, t vers l'intérieur : la
+  // pierre est vers −t), `b` (m, < 0) bord extérieur de la pierre, `bouts` les s (m) d'où partent les rayons de
+  // MARGELLE.vide → au moins `large` m libres en travers, à `recul` m devant `b`.
+  function _surVide(juge, Q, b, bouts) {
+    const M = MARGELLE, f = b - M.recul, n = Math.round(M.large / M.pas);
+    const segs = bouts.map(function (s) { return Q(s, b).concat(Q(s, b - M.vide)); });
+    for (let i = 1; i <= n; i++) segs.push(Q(0, f).concat(Q(i * M.pas, f)), Q(0, f).concat(Q(-i * M.pas, f)));
+    const res = juge(segs), k = bouts.length, large = [0, 0];
+    // Largeur libre de chaque côté : le dernier pas avant la première paroi.
+    [0, 1].forEach(function (c) {
+      for (let i = 1; i <= n && !res[k - 2 + 2 * i + c]; i++) large[c] = i * M.pas;
+    });
+    return !res.slice(0, k).some(Boolean) && large[0] + large[1] >= M.large - 1e-9;
+  }
+
+  // Côté « libre » (on peut se tenir devant la bouche) : trois rayons de MARGELLE.libre sur la largeur d'un corps,
+  // depuis le bord de la bouche (t = −a du repère `Q`).
+  function _libreDevant(juge, Q, a) {
+    const segs = [-0.4, 0, 0.4].map(function (s) { return Q(s, -a).concat(Q(s, -a - MARGELLE.libre)); });
+    return !juge(segs).some(Boolean);
+  }
+
+  // Puits à corde (jps) : margelle carrée FERMÉE de MARGELLE.ep (décision produit) dans le repère de la place (aucun
+  // quart de tour : rien à ouvrir). Côtés 0 = −t, 1 = +s, 2 = +t, 3 = −s ; pierre sur chacun sauf un côté libre dont
+  // aucun voisin ne l'est (la règle commune : la bouche au travers d'une galerie trop étroite ne la ferme pas, on passe
+  // au-dessus du trou) ; garde-corps sur un côté de pierre sur du vide. Les côtés ±t gardent les coins.
+  function _margelleFermee(p, n, r, sc) {
+    const pl = placePassage(p, n, r);
+    if (!pl) return null;
+    const a = PASSAGE.puits / 2, e = MARGELLE.ep, juge = _jugeRendu(n, r, sc);
+    const F = function (k) {
+      const g = pl.ang + k * Math.PI / 2, c = Math.cos(g), d = Math.sin(g);
+      return function (s, t) { return [pl.x + (c * s - d * t) * sc, pl.y + (d * s + c * t) * sc]; };
+    };
+    const libres = [0, 1, 2, 3].map(function (k) { return _libreDevant(juge, F(k), a); });
+    const cotes = [0, 1, 2, 3].map(function (k) {
+      const pierre = !(libres[k] && !libres[(k + 3) % 4] && !libres[(k + 1) % 4]);
+      return { libre: libres[k], pierre: pierre, barreaux: pierre && _surVide(juge, F(k), -a - e, [-a, 0, a]) };
+    });
+    const P = function (k) { return cotes[k].pierre; }, rects = [];
+    const s0 = P(3) ? -a - e : -a, s1 = P(1) ? a + e : a;
+    if (P(0)) rects.push([s0, s1, -a - e, -a]);
+    if (P(2)) rects.push([s0, s1, a, a + e]);
+    if (P(1)) rects.push([a, a + e, -a, a]);
+    if (P(3)) rects.push([-a - e, -a, -a, a]);
+    return { x: pl.x, y: pl.y, ang: pl.ang, echelle: null, cotes: cotes, rects: rects, polys: rects.map(_rectPoly),
+      forme: "carre", ep: e, ferme: true };
+  }
+
+  // Escalier (jes, eso) : margelle RONDE de MARGELLE.ep autour de la bouche du sol (contourCage), ouverte du côté où
+  // l'on sort de la vis — le palier du niveau, côté −s du repère du volume (vue3d.js > COLIMACON : angle 0 = −s ;
+  // ang = axe + demi-tour quand l'entrée est du côté +ang, comme vue3dNiveaux.js > _calculerVolumesDuNiveau). Rien
+  // en niche latérale (pl.niche), dans une niche creusée dans la roche (_nicheRoche) ni à ciel ouvert : pas de vide
+  // autour. Quarts (repère du volume, angle φ depuis +s) : 0 = la sortie (φ = π), puis 1, 2, 3 tous les quarts de
+  // tour ; chacun jugé comme un côté de puits (libre, pierre, garde-corps). Ouverture de la largeur d'une bouche de
+  // puits au bord de la bouche (demi-angle `ouverture`) ; les quarts 1 et 3 vont jusqu'à elle.
+  function _margelleRonde(p, n, r, sc) {
+    const pl = placePassage(p, n, r);
+    if (!pl || pl.niche || pl.aCiel) return null;
+    if (r !== "structures") {
+      const m = modele(n, r === "mixte");
+      if (m && m.creuses && m.creuses.has(_clePoi(p))) return null;
+    }
+    const R0 = PASSAGE.escalier[0] / 2, e = MARGELLE.ep, juge = _jugeRendu(n, r, sc);
+    const ang = pl.ang + (pl.entree === 1 ? Math.PI : 0), ca = Math.cos(ang), sa = Math.sin(ang);
+    const px = function (s, t) { return [pl.x + (ca * s - sa * t) * sc, pl.y + (sa * s + ca * t) * sc]; };
+    // Repère d'un côté vu de l'extérieur : φ = direction vers l'extérieur, s le long, t = −(distance au centre).
+    const F = function (phi) {
+      const u = [Math.cos(phi), Math.sin(phi)], w = [-Math.sin(phi), Math.cos(phi)];
+      return function (s, t) { return px(w[0] * s - u[0] * t, w[1] * s - u[1] * t); };
+    };
+    const phi = function (j) { return Math.PI + j * Math.PI / 2; };
+    const libres = [0, 1, 2, 3].map(function (j) { return _libreDevant(juge, F(phi(j)), R0); });
+    const cotes = [null];
+    for (let j = 1; j <= 3; j++) {
+      const pierre = !(libres[j] && !libres[j - 1] && !libres[(j + 1) % 4]);
+      const h = (R0 + e) * Math.SQRT1_2;
+      cotes.push({ libre: libres[j], pierre: pierre,
+        barreaux: pierre && _surVide(juge, F(phi(j)), -(R0 + e), [-h, 0, h]) });
+    }
+    const ouv = Math.asin(Math.min(0.95, PASSAGE.puits / 2 / R0)), q = Math.PI / 4;
+    const bornes = [null, [phi(0) + ouv, phi(1) + q], [phi(2) - q, phi(2) + q],
+      [phi(3) - q, phi(0) + 2 * Math.PI - ouv]];
+    const arcs = [], polys = [];
+    for (let j = 1; j <= 3; j++) {
+      if (!cotes[j].pierre) continue;
+      const a0 = bornes[j][0], a1 = bornes[j][1], k = Math.max(1, Math.ceil((a1 - a0) / MARGELLE.arc - 1e-9));
+      arcs.push({ cote: j, a0: a0, a1: a1, n: k });
+      for (let i = 0; i < k; i++) {
+        const u = a0 + (a1 - a0) * i / k, v = a0 + (a1 - a0) * (i + 1) / k, r1 = R0 + e;
+        polys.push([[R0 * Math.cos(u), R0 * Math.sin(u)], [r1 * Math.cos(u), r1 * Math.sin(u)],
+          [r1 * Math.cos(v), r1 * Math.sin(v)], [R0 * Math.cos(v), R0 * Math.sin(v)]]);
+      }
+    }
+    return { x: pl.x, y: pl.y, ang: ang, echelle: null, cotes: cotes, polys: polys, arcs: arcs, forme: "rond",
+      ep: e, rayon: R0, ouverture: ouv, ferme: false };
+  }
+
+  // Margelles du niveau dans un rendu → { liste: Map(POI → margelle), index (contours, _indexAnneaux) }, refaites
+  // quand les données changent (_signature).
+  function _margelles(niveau, rendu) {
+    const n = Number.isInteger(niveau) ? niveau : null, r = rendu || "mixte", cle = n + "|" + r;
+    const sig = _signature(false), c = _cacheMargelles.get(cle);
+    if (c && c.sig === sig) return c;
+    const liste = new Map(), anneaux = [], sc = _echelle();
+    if (sc && n !== null) {
+      _points().forEach(function (p) {
+        if (!_aMargelle(p, n)) return;
+        const m = _margelleDe(p, n, r, sc);
+        if (!m) return;
+        liste.set(p, m);
+        const ux = Math.cos(m.ang), uy = Math.sin(m.ang);
+        const Q = function (s, t) { return { x: m.x + (ux * s - uy * t) * sc, y: m.y + (uy * s + ux * t) * sc }; };
+        m.polys.forEach(function (q) { anneaux.push(q.map(function (z) { return Q(z[0], z[1]); })); });
+      });
+    }
+    const o = { sig: sig, liste: liste, index: _indexAnneaux(anneaux) };
+    _cacheMargelles.set(cle, o);
+    return o;
+  }
+
+  // Margelle de la bouche du sol du passage `p` (puits à échelons, puits à corde, escalier) au niveau donné dans un
+  // rendu (_margelleDe) | null. Lue par la 3D (dessin, axe de l'échelle : vue3dNiveaux.js >
+  // _calculerVolumesDuNiveau, _puitsOuvertsSous ; ruban de l'itinéraire : vue3dObjets.js > _volumesItiAcces).
+  function margellePuits(p, niveau, rendu) {
+    if (!p || !_aMargelle(p, Number.isInteger(niveau) ? niveau : null)) return null;
+    return _margelles(niveau, rendu).liste.get(p) || null;
   }
 
   // Structures du niveau pour le comblement des cavages, refaites quand les données changent (_signature).
@@ -1070,7 +1311,12 @@
   // de l'axe ; sur l'axe si le tube est plus étroit) ; `contre` (bassin, pe) : contre la paroi du côté du POI, à
   // w − demi de l'axe même au-delà du POI (margelle tangente à la paroi) ; galerie trop étroite pour laisser
   // ACCES_DIM.bassinLibre entre la margelle et la paroi d'en face : enfoncé dans SA paroi d'autant (centre à
-  // bassinLibre + demi − w de l'axe), centre jamais de l'autre côté de l'axe, sans niche. Hors de l'emprise, la
+  // bassinLibre + demi − w de l'axe), centre jamais de l'autre côté de l'axe, sans niche ; `contre` = "puits" (puits à
+  // échelons ou à corde relié, jpe / peo / jps entre niveaux : sa margelle, margellePuits, laisse le passage) :
+  // tangent à la paroi du côté du POI (w − demi de l'axe, sur l'axe si le tube est plus étroit), jamais enfoncé ;
+  // POI sur l'axe (à 1 cm près)
+  // à gauche du sens du tracé ; sur chacun de ses niveaux (le conduit reste d'aplomb ; un puits de surface d'un seul
+  // niveau n'a pas de margelle et garde la règle commune). Hors de l'emprise, la
   // galerie est d'abord gagnée par le trajet de versGalerie (jamais à travers la roche vers une autre). 🩸 Sinon un POI dans la roche dessinait son puits
   // derrière la paroi, bouche hors du sol dessiné : invisible. 🩸 Près d'un carrefour, la galerie retenue est celle
   // dont l'emprise est la plus près du POI, pas forcément celle voulue : seul un raccord validé du niveau tranche.
@@ -1105,8 +1351,15 @@
     }
     if (niche && !_auFond(C, pp)) return _niche(C, axe, x, y) || brut;
     if (paroi) return _surParoi(C, axe, x, y) || brut;
-    const dx = x - axe.x, dy = y - axe.y, d = Math.hypot(dx, dy);
-    const off = contre ? Math.max(axe.w - demi * sc, (ACCES_DIM.bassinLibre + demi) * sc - axe.w) : axe.w - demi * sc;
+    let dx = x - axe.x, dy = y - axe.y, d = Math.hypot(dx, dy);
+    if (contre === "puits" && d < 0.01 * sc) {
+      // Puits à échelons, POI sur l'axe : à gauche du sens du tracé (la règle de _niche).
+      const q = C.plusProche(axe.x, axe.y, DIR_PASSAGE_M * sc), r = q ? C.aretes[q.arete] : null;
+      if (r && r.l) { dx = (r.by - r.ay) / r.l * sc; dy = -(r.bx - r.ax) / r.l * sc; d = sc; }
+    }
+    // Puits : tangent à la paroi, jamais enfoncé (sa bouche et son cadre restent dans le tube).
+    const off = contre === "puits" ? Math.max(0, axe.w - demi * sc)
+      : contre ? Math.max(axe.w - demi * sc, (ACCES_DIM.bassinLibre + demi) * sc - axe.w) : axe.w - demi * sc;
     const k = d <= 1e-9 ? 0 : contre ? off / d : Math.min(d, Math.max(0, off)) / d;
     const nx = axe.x + dx * k, ny = axe.y + dy * k;
     const pl = Math.hypot(nx - x, ny - y) < 1e-6 ? brut : axeA(nx, ny, { x: nx, y: ny, ramene: true });
@@ -1139,8 +1392,8 @@
   function _estPassage(P) { return P.genre === "passage" || P.genre === "niche"; }
 
   // Niche latérale d'un escalier → place | null. Cage du colimaçon hors de la galerie de `axe` ({ x, y, w } : point de
-  // l'axe et demi-largeur), un côté contre la paroi (à w de l'axe), du côté du POI ; POI sur l'axe (à
-  // 1 cm près) : à gauche du sens du tracé, carte nord en haut. ⚠️ contrat : ang = normale vers la niche, entree = −1
+  // l'axe et demi-largeur), cage ronde tangente à la paroi (centre à w + 1 m de l'axe), du côté du POI ; POI sur
+  // l'axe (à 1 cm près) : à gauche du sens du tracé, carte nord en haut. ⚠️ contrat : ang = normale vers la niche, entree = −1
   // (vue3d.js > _heliceDe : le palier, côté −a, contre la paroi) ; son emprise (_emprisesPassages, pièce « niche ») ouvre la
   // paroi, le passage de la galerie reste libre. 🩸 POI loin de la paroi : la niche reste contre elle (profondeur de
   // la cage), jamais au POI ; une galerie voisine à moins de cette profondeur n'est pas évitée.
@@ -1152,6 +1405,48 @@
     const s = Math.abs(c) < 0.01 * sc ? -1 : Math.sign(c), nx = -uy * s, ny = ux * s;
     const d = axe.w + PASSAGE.escalier[0] / 2 * sc;
     return { x: axe.x + nx * d, y: axe.y + ny * d, ang: Math.atan2(ny, nx), entree: -1, ramene: true, niche: true };
+  }
+
+  // Contour de la cage ronde d'un escalier de rayon R (m) → [[s, t]] (m, repère du volume), CAGE_COTES sommets tous
+  // les 2π / CAGE_COTES depuis +s. ⚠️ contrat : le même contour pour l'emprise (_emprisesPassages) et la 3D (cage,
+  // bouche, trou de la dalle, marches : vue3dObjets.js > _contourCage).
+  function contourCage(R) {
+    const out = [];
+    for (let k = 0; k < CAGE_COTES; k++) {
+      const a = 2 * Math.PI * k / CAGE_COTES;
+      out.push([R * Math.cos(a), R * Math.sin(a)]);
+    }
+    return out;
+  }
+
+  // Clé d'un POI : identifiant stable, sinon place et tag (les niches creusées d'un modèle, m.creuses).
+  function _clePoi(p) {
+    return p.uid ? "u:" + p.uid : p.x + "," + p.y + "," + ((Array.isArray(p.tags) && p.tags[0]) || "");
+  }
+
+  // ⚠️ contrat (décision produit) — niche creusée d'un escalier dont l'emprise `e` (contour de la cage et de son
+  // cadre, centre e.c, rayon e.R px) ne touche aucun tube : pièce « niche » ronde, du sol au plafond du niveau. Une
+  // pièce de tube (indices < nTubes) à NICHE_OUVERTE_M ou moins de son bord : un couloir de toute la largeur de la
+  // niche la rejoint, droit vers le point de son bord le plus proche, et y entre de NICHE_ENTRE_M (au plus la
+  // demi-largeur du tube) pour en couper la paroi ; plus loin, la niche reste SANS ISSUE (jamais de couloir
+  // inventé). Pièces « niche » : versGalerie ne les connaît pas (recalage de la 2D inchangé). C : { sc, aretes, pres }.
+  function _nicheRoche(e, pieces, nTubes, C) {
+    const sc = C.sc, cx = e.c[0], cy = e.c[1], R = e.R, lim = R + NICHE_OUVERTE_M * sc;
+    let best = null;
+    C.pres(cx - lim, cy - lim, cx + lim, cy + lim).forEach(function (i) {
+      if (i >= nTubes) return;
+      const q = _bordLePlusProche(pieces[i], cx, cy);
+      if (q && q.d <= lim + 1e-6 && (!best || q.d < best.d)) best = { d: q.d, x: q.x, y: q.y, i: i };
+    });
+    const T = best ? pieces[best.i] : null, niche = _piece(e.slice(), T ? T.type : null, "niche");
+    if (!best || best.d < 1e-9) return [niche];
+    const ux = (best.x - cx) / best.d, uy = (best.y - cy) / best.d, nx = -uy * R, ny = ux * R;
+    const r = T.genre === "tube" && C.aretes[T.arete] ? C.aretes[T.arete] : null;
+    const ov = Math.min(NICHE_ENTRE_M * sc, r ? r.w : NICHE_ENTRE_M * sc);
+    const ex = best.x + ux * ov, ey = best.y + uy * ov;
+    const couloir = _piece([[cx + nx, cy + ny], [cx - nx, cy - ny], [ex - nx, ey - ny], [ex + nx, ey + ny]], T.type,
+      "niche");
+    return [niche, couloir];
   }
 
   // Place sur la paroi (PAROI) → place | null : point de la paroi du tube de `axe` ({ x, y, w } :
@@ -1239,15 +1534,63 @@
     return _niche(C, { x: pp.x, y: pp.y, w: pp.w }, x, y);
   }
 
-  // Place du volume de passage de p au niveau donné (_placeVolume) → { x, y, ang, entree, ramene, raccord, niche }
-  // | null.
+  // ⚠️ contrat (décision produit) — escalier à CIEL OUVERT : un escalier (jes, eso) qui raccorde un sol abaissé qui
+  // débouche (poiJonction.js > debouche : POI dans le contour, sans raccord validé à ce niveau) est posé dans le trou,
+  // aux deux niveaux du débouché, à la même place et dans le même sens (la vis vue d'en bas se superpose à celle vue
+  // d'en haut) : ni niche, ni bouche, ni cadre (vue3dObjets.js > _puits). Le palier du niveau de la zone regarde le
+  // bord du contour le plus proche du POI ; la cage est poussée jusqu'à ce bord (côté du palier sur le bord) si elle
+  // y tient tout entière dans le contour, sinon elle reste au POI, tournée vers lui. Ne dépend que du POI et du
+  // contour (aucun rendu, aucun tracé). → place (`aCiel` : « zone » au niveau du trou, « fond » à celui du dessous ;
+  // vue3dNiveaux.js > _calculerVolumesDuNiveau tourne la vis du fond pour que son palier d'arrivée soit celui-ci) |
+  // null. 🩸 Un contour plus petit que la cage : elle déborde du trou (cachée par le sol et le plafond autour).
+  function _placeCielOuvert(p, niveau, sc) {
+    const J = window.KtaPoiJonction, tag = (Array.isArray(p.tags) && p.tags[0]) || "";
+    if (!J || typeof J.debouche !== "function" || J.moyen(tag) !== "escalier") return null;
+    const db = J.debouche(p), P = db && db.zone && Array.isArray(db.zone.points) ? db.zone.points : null;
+    if (!P || P.length < 3 || (niveau !== db.d.niveau && niveau !== db.d.dessous)) return null;
+    if (J.accroches(p).some(function (q) { return q.level === niveau; })) return null;
+    let best = null;
+    for (let i = 0; i < P.length; i++) {
+      const A = P[i], B = P[(i + 1) % P.length], dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy;
+      if (!(l2 > 1e-12)) continue;
+      const t = Math.max(0, Math.min(1, ((p.x - A.x) * dx + (p.y - A.y) * dy) / l2));
+      const bx = A.x + t * dx, by = A.y + t * dy, dist = Math.hypot(bx - p.x, by - p.y);
+      if (!best || dist < best.d - 1e-9) best = { d: dist, x: bx, y: by, nx: -dy, ny: dx };
+    }
+    if (!best) return null;
+    // Vers le bord : du POI au point le plus proche ; POI sur le bord, la normale du côté hors du contour.
+    let ux = best.x - p.x, uy = best.y - p.y, l = Math.hypot(ux, uy);
+    if (l < 0.01 * sc) {
+      l = Math.hypot(best.nx, best.ny);
+      ux = best.nx / l; uy = best.ny / l;
+      if (_dansAnneau(P, best.x + ux * 0.05 * sc, best.y + uy * 0.05 * sc)) { ux = -ux; uy = -uy; }
+    } else { ux /= l; uy /= l; }
+    const a = PASSAGE.escalier[0] / 2 * sc, b = PASSAGE.escalier[1] / 2 * sc, jeu = 0.01 * sc;
+    const cx = best.x - ux * a, cy = best.y - uy * a;
+    // Cage poussée au bord : ses coins, rentrés d'un centimètre, tous dans le contour.
+    const tient = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(function (k) {
+      const s = k[0] * (a - jeu), t = k[1] * (b - jeu);
+      return _dansAnneau(P, cx - ux * s + uy * t, cy - uy * s - ux * t);
+    });
+    const x = tient ? cx : p.x, y = tient ? cy : p.y;
+    return { x: x, y: y, ang: Math.atan2(-uy, -ux), entree: -1, ramene: Math.hypot(x - p.x, y - p.y) > 1e-6,
+      raccord: false, aCiel: niveau === db.d.niveau ? "zone" : "fond" };
+  }
+
+  // Place du volume de passage de p au niveau donné (_placeVolume) → { x, y, ang, entree, ramene, raccord, niche,
+  // aCiel } | null.
   function _placePassageDans(p, niveau, C) {
     const d = _departPassage(p, niveau);
     if (!d) return null;
     const tag = (Array.isArray(p.tags) && p.tags[0]) || "default", esc = _estEscalier(tag);
+    // Puits à échelons et puits à corde reliés : contre la paroi (leur margelle laisse le passage, _margelleDe).
+    const J = window.KtaPoiJonction, mo = J ? J.moyen(tag) : null;
+    const ech = !ACCES[tag] && (mo === "echelons" || mo === "corde") && J.estJonction(p);
+    const ciel = esc ? _placeCielOuvert(p, niveau, C.sc) : null;
+    if (ciel) return ciel;
     const pl = (d.raccord && esc && _nicheAuRaccord(C, d.x, d.y)) ||
       _placeVolume(d.x, d.y, _demiTravers(tag), d.raccord ? Object.assign({}, C, { tubes: false }) : C,
-        ACCES[tag] === "bassin", esc, BLOQUE[tag] === "cone", !!PAROI[ACCES[tag]]);
+        ech ? "puits" : ACCES[tag] === "bassin", esc, BLOQUE[tag] === "cone", !!PAROI[ACCES[tag]]);
     pl.raccord = d.raccord;
     return pl;
   }
@@ -1279,8 +1622,15 @@
       const a = (dim[0] / 2 + bord) * sc, b = (dim[1] / 2 + bord) * sc;
       const x = pl.x, y = pl.y, ux = Math.cos(pl.ang), uy = Math.sin(pl.ang);
       const Q = function (s, t) { return [x + ux * s - uy * t, y + uy * s + ux * t]; };
-      const e = [Q(-a, -b), Q(a, -b), Q(a, b), Q(-a, b)];
+      // Escalier : la cage ronde (contourCage) et son cadre ; les autres, un rectangle.
+      const e = moyen === "escalier" ? contourCage(a / sc).map(function (q) { return Q(q[0] * sc, q[1] * sc); })
+        : [Q(-a, -b), Q(a, -b), Q(a, b), Q(-a, b)];
       e.niche = !!pl.niche;
+      if (moyen === "escalier") {
+        // De quoi creuser une niche si elle tombe dans la roche (_construire, _nicheRoche).
+        e.roche = !esf && !pl.niche && !pl.aCiel;
+        e.c = [x, y]; e.R = a; e.cle = _clePoi(p);
+      }
       out.push(e);
     });
     if (!multi) return out;
@@ -1498,7 +1848,8 @@
     // 6. Passages entre niveaux : l'emprise d'un volume qui chevauche un tube devient une pièce. L'emprise étant
     // l'union des pièces, aucune paroi de tube ne reste dans le volume (bout de tube, paroi qui longe ou coupe la
     // bouche) ; ses bords hors des tubes sont des parois : le tube s'ouvre sur une niche autour de la bouche.
-    // Une emprise qui ne touche aucun tube n'ajoute rien (pas de boîte murée autour d'un passage isolé). La place
+    // Une emprise qui ne touche aucun tube n'ajoute rien (pas de boîte murée autour d'un passage isolé), sauf celle
+    // d'un escalier : on ne peut arriver par sa vis que dans du vide, d'où une niche creusée (_nicheRoche). La place
     // de chaque volume (_placeVolume) est jugée sur les tubes et joints, avant toute emprise de passage.
     const enChambre = function (x, y) { return !!S && S.proche(x, y); };
     const tubeAu = function (i, t) {
@@ -1509,17 +1860,25 @@
     pieces.forEach(function (p, i) { gP.poser(i, p.x0, p.y0, p.x1, p.y1); });
     const C = { sc: sc, pieces: pieces, aretes: aretes, plusProche: plusProche, tubes: true, enChambre: enChambre,
       tubeAu: tubeAu, pres: function (x0, y0, x1, y1) { return gP.pres(x0, y0, x1, y1); } };
-    const nTubes = pieces.length;
+    const nTubes = pieces.length, creuses = new Set();
     let passages = 0;
+    const ajouter = function (P) {
+      pieces.push(P);
+      gP.poser(pieces.length - 1, P.x0, P.y0, P.x1, P.y1);
+      passages++;
+    };
     _emprisesPassages(niveau, C).forEach(function (pts) {
       const P = _piece(pts, null, pts.niche ? "niche" : "passage");
       for (let i = 0; i < nTubes; i++) {
         if (!_chevauche(P, pieces[i], 1e-3 * sc)) continue;
         P.type = pieces[i].type;
-        pieces.push(P);
-        gP.poser(pieces.length - 1, P.x0, P.y0, P.x1, P.y1);
-        passages++;
+        ajouter(P);
         return;
+      }
+      // Escalier dans la roche (hors de tout tube ; en mixte, hors d'une chambre aussi) : niche ronde creusée.
+      if (pts.roche && !enChambre(pts.c[0], pts.c[1])) {
+        _nicheRoche(pts, pieces, nTubes, C).forEach(ajouter);
+        creuses.add(pts.cle);
       }
     });
     const gW = new Grille(CASE_M * sc);
@@ -1533,6 +1892,8 @@
       niveau: niveau, sc: sc, mixte: !!mixte, noeuds: noeuds, aretes: aretes, pieces: pieces,
       degres: incid.map(function (l) { return l.length; }),
       dalles: dalles, coudes: coudes, bouts: bouts, passages: passages,
+      // Escaliers posés dans une niche creusée dans la roche (clés _clePoi) : ni margelle ni vide autour.
+      creuses: creuses,
       chambres: nc ? nc.filter(Boolean).length : 0,
       ouverts: pieces.reduce(function (n, p) { return n + (p.ouverts ? p.ouverts.length : 0); }, 0),
       // Mixte : bords de tube ouverts d'un seul côté, et pans de retour [[x0, y0, x1, y1]] (px) qui les bornent.
@@ -1695,9 +2056,9 @@
     return m;
   }
 
-  function dedans(x, y, niveau) {
+  function dedans(x, y, niveau, sauf) {
     const m = modele(niveau);
-    return !!m && m.dedans(x, y) && !m.enRemblais(x, y) && !_indexObstacles(niveau, "galerie").dedans(x, y);
+    return !!m && m.dedans(x, y) && !m.enRemblais(x, y) && !_indexObstacles(niveau, "galerie", sauf).dedans(x, y);
   }
 
   // Segments [x0, y0, x1, y1] (px) → true si une partie sort de l'emprise (les zones qui bouchent : zonesBloquent).
@@ -1741,18 +2102,22 @@
   // accès (BLOQUE : cône d'un puits comblé, porte fermée) — contour coupé ou touché, arrivée dedans ; un
   // contour où il commence, ou qui contient `depart` ({ x, y } px, la place d'où part le pas), ne l'arrête pas
   // (jamais coincé). Lu par la 3D dans les trois rendus (vue3dDeplacement.js > _juger), en plus de la règle du rendu.
-  function zonesBloquent(segs, niveau, depart, rendu) {
-    const Z = _indexZones(niveau), O = _indexObstacles(niveau, rendu);
+  // Margelles des puits à échelons (margellePuits) : même règle que les obstacles des accès. `sauf` : tags de POI dont
+  // l'obstacle ne compte pas (_indexObstacles).
+  function zonesBloquent(segs, niveau, depart, rendu, sauf) {
+    const Z = _indexZones(niveau), O = _indexObstacles(niveau, rendu, sauf), M = _margelles(niveau, rendu).index;
     const dx = depart ? depart.x : undefined, dy = depart ? depart.y : undefined;
     return segs.map(function (s) {
-      return Z.bloque(s[0], s[1], s[2], s[3], dx, dy) || O.bloque(s[0], s[1], s[2], s[3], dx, dy);
+      return Z.bloque(s[0], s[1], s[2], s[3], dx, dy) || O.bloque(s[0], s[1], s[2], s[3], dx, dy) ||
+        M.bloque(s[0], s[1], s[2], s[3], dx, dy);
     });
   }
 
-  // Point dans une zone ZONES_BOUCHENT ou un obstacle d'accès du niveau (vue3dDeplacement.js > _coince : départ dedans = ramené
-  // au bord).
-  function dansZone(x, y, niveau, rendu) {
-    return _indexZones(niveau).dedans(x, y) || _indexObstacles(niveau, rendu).dedans(x, y);
+  // Point dans une zone ZONES_BOUCHENT, un obstacle d'accès ou une margelle du niveau (vue3dDeplacement.js > _coince :
+  // départ dedans = ramené au bord). ⚠️ contrat : dedans() ne lit pas les margelles (emprise des galeries inchangée).
+  function dansZone(x, y, niveau, rendu, sauf) {
+    return _indexZones(niveau).dedans(x, y) || _indexObstacles(niveau, rendu, sauf).dedans(x, y) ||
+      _margelles(niveau, rendu).index.dedans(x, y);
   }
 
   // Distance (px) d'un point extérieur à une pièce convexe, et le point du bord atteint → { d, x, y }.
@@ -1804,8 +2169,9 @@
     const n = Number.isInteger(niveau) ? niveau : null;
     const m = modele(n, rendu === "mixte");
     if (!m) {
-      const d = _departPassage(p, n);
-      return d ? { x: d.x, y: d.y, ang: 0, entree: 0, ramene: false, raccord: d.raccord } : null;
+      const d = _departPassage(p, n), sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale) || 1;
+      const ciel = d && _estEscalier((Array.isArray(p.tags) && p.tags[0]) || "") ? _placeCielOuvert(p, n, sc) : null;
+      return ciel || (d ? { x: d.x, y: d.y, ang: 0, entree: 0, ramene: false, raccord: d.raccord } : null);
     }
     const C = { sc: m.sc, pieces: m.pieces, aretes: m.aretes, plusProche: m.plusProche, pres: m.piecesPres,
       tubes: rendu === "mixte" || rendu === "galerie", enChambre: m.enChambre, tubeAu: m.tubeAu };
@@ -1824,6 +2190,7 @@
     COTES_CERCLE: COTES_CERCLE, comblementPorte: comblementPorte, COMBLE_MAX_M: COMBLE_MAX_M,
     pente: pente, denivele: denivele, demiPente: demiPente, ROCHE_SANS_SOLS_M: ROCHE_SANS_SOLS_M,
     estZoneJonction: estZoneJonction, penteDeZone: penteDeZone, zonesDePente: zonesDePente, memeObjet: memeObjet,
-    CONE_MIN_M: CONE_MIN_M
+    CONE_MIN_M: CONE_MIN_M, margellePuits: margellePuits, MARGELLE: Object.assign({}, MARGELLE),
+    CAGE_COTES: CAGE_COTES, contourCage: contourCage, NICHE_OUVERTE_M: NICHE_OUVERTE_M
   };
 })();

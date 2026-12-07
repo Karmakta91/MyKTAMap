@@ -34,16 +34,6 @@
 
 ## Maintenant
 
-- **Escalier vers le jour : le pas s'arrête au plafond** — un eso / esf sans niveau lié au-dessus monte de la hauteur
-  du niveau + 6 m et se gravit sans issue (lot escalier-colimacon). Arrêter le pas au plafond du niveau. Reco KARMA 06/12/2026.
-  `qui: Claude · action: lot juste après le merge de la version en cours · fini: pas arrêté au plafond, checkup colimacon vert
-  · depuis: 06/12/2026 · taille: S · id: escalier-jour-plafond`
-
-- **Escalier à ciel ouvert dans un sol abaissé qui débouche** — aujourd'hui la bouche et les parois de l'escalier restent
-  « en l'air » au-dessus du trou. Le dessiner sans bouche ni cadre ; un essai fonctionnel du lot escalier-colimacon existe.
-  `qui: Claude · action: lot juste après le merge · fini: escalier à ciel ouvert dans le trou, palier au bord, checkups verts
-  · depuis: 06/12/2026 · taille: S · id: escalier-ciel-ouvert`
-
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
@@ -117,10 +107,11 @@
 
 ## Plus tard
 
-- **Escalier : cage ronde** — la vis de 2 m est inscrite dans une cage carrée de 2 × 2 m (emprise, bouche et dalle
-  inchangées). Une cage ronde toucherait une dizaine de contrats de la 3D. Reco KARMA 06/12/2026 : plus tard, lot à part.
-  `qui: Claude · action: topo si KARMA le demande · fini: cage ronde, contrats de la dalle et du puits tenus · depuis: 06/12/2026
-  · taille: M · id: escalier-cage-ronde`
+- **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D (voitures du plan, passants, 3 armes, police à
+  5 crans) ; il révèle 3 manques de la prise : placer le joueur, masquer un POI de l'app, code partagé entre add-ons.
+  Cadré (3 QCM, jeu : Cavale) dans `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise livrée le 07/12/2026.
+  `qui: Claude · action: lot 2 (Cavale à pied, bibliothèque commune, saut de la prise) · fini: 4 lots de l'étude livrés, checkups § 21 et § 23
+  verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
@@ -148,6 +139,15 @@
 
 ## Entrant
 
+- **Erreurs Leaflet `_leaflet_pos` après fermeture d'un plan** — journal d'un téléphone (prod v2.38.0) : 31 erreurs en
+  0,6 s à l'accueil, plan fermé depuis 3 min ; une animation de carte (rAF) tourne sur une carte retirée. Sans effet
+  visible connu. Origine à trouver (carte de l'accueil ou carte du plan fermée).
+  `qui: Claude · action: reproduire (ouvrir, zoomer, fermer, revenir à l'accueil) puis corriger · fini: scénario
+  reproduit sur l'ancien code, aucune erreur sur le nouveau, checkup vert · depuis: 07/12/2026 · taille: S · id: leaflet-pos-carte-retiree`
+- **Vérifier le plan : clés `verif.corr.C1`, `C3`, `C7` manquantes** — `verifierPlan.js` calcule le libellé du bouton
+  Corriger même quand il est caché (seuls C4, C6, C10 ont une correction) : avertissement console, rien d'affiché.
+  `qui: Claude · action: libellé posé seulement quand le bouton est montré · fini: aucune clé manquante au parcours
+  des constats · depuis: 07/12/2026 · taille: XS · id: verif-corr-cles-manquantes`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.

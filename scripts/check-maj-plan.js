@@ -6,7 +6,8 @@
 // Le VRAI code tourne dans un `vm` : regroupement des objets (une étiquette / un type = un groupe, un objet dans
 // un seul calque), construction des fichiers (remplacement des tableaux VIDES compris, autres champs gardés,
 // objets versés datés de l'assistant), retrait de session (CalqueSession.retirerIntegres : trace sous la date
-// du fichier, objet retouché depuis gardé, copies marquées jamais touchées). Le câblage est lu sur les fichiers.
+// du fichier, objet retouché depuis gardé, copies marquées jamais touchées), tuiles V2 reprises d'un plan rouvert et
+// refus d'une image réduite par le navigateur. Le câblage est lu sur les fichiers.
 // 🔒 Ne doit jamais arriver : une trace de suppression qui détruirait un objet du fichier à une fusion de calques ;
 // un objet versé dans deux calques ; l'assistant ouvert en lecture seule ou sans le droit d'exporter tout le plan.
 // Doc : docs/architecture/plans-loader.md (§ Mettre à jour le plan).
@@ -215,6 +216,89 @@ t("API : MajPlan.ouvrir et _interne.{grouper, slug, construire, libelleGroupe}",
     /ktaGenerateurMaj\(\{\s*planId: entree\.id/.test(MP) && /_appliquerEchelleRecalibree\(maj\.planId\)/.test(GEN));
 }
 
-console.log("");
-if (ko) { console.log("❌ check-maj-plan : " + ko + " problème(s)"); process.exit(1); }
-console.log("🎉 mise à jour du plan : regroupement, fichiers, retrait de session et câblage tiennent");
+// ── 5. Plan V2 : tuiles du ZIP reprises (image inchangée), image réduite par le navigateur refusée ──────
+// 🩸 Un téléphone à court de mémoire décode un grand JPEG à 6/8 en mentant sur naturalWidth : retuilé, le plan sortait
+// à 75 %, ses calques hors de l'image. Checkup navigateur : scripts/smoke/checkup-maj-tuiles-reprises.js.
+{
+  const GEN = lire("js/createConf.js");
+  const DET = lire("js/detectionGenerateur.js");
+  const corps = function (nom) {
+    let i = GEN.indexOf("function " + nom + "(");
+    if (i >= 6 && GEN.slice(i - 6, i) === "async ") i -= 6;
+    const j = i >= 0 ? GEN.indexOf("\n}\n", i) : -1;
+    return (i >= 0 && j > i) ? GEN.slice(i, j + 2) : "";
+  };
+  const noms = ["_lireDimensionsEntete", "_tuilesAttendues", "_sourceTuilesV2", "_tuilesReprisables", "_imageReduite"];
+  const sources = noms.map(corps);
+  t("Générateur : " + noms.join(", ") + " présentes", sources.every(Boolean));
+  const ctx = {
+    console: { log() {}, warn() {} },
+    window: { ktaTileExt: (m) => (m && m.format === "png" ? "png" : "jpg") },
+    _plannerMode: "modifier", _plannerRepere: { w: 3000, h: 2000, rognage: null }, _plannerTuilesSource: null,
+    _choisie: null
+  };
+  vm.createContext(ctx);
+  vm.runInContext("var window = this.window; function _getFile() { return this._choisie || null; }\n" +
+    sources.join("\n") + "\nthis.f = { _tuilesAttendues, _sourceTuilesV2, _tuilesReprisables, _imageReduite };", ctx);
+  const F = ctx.f;
+  const til = { version: 2, tileSize: 512, format: "jpeg", minNativeZoom: -3, maxNativeZoom: 0 };
+  const att = F._tuilesAttendues(3000, 2000, til);
+  t("tuiles attendues : même découpe que le tuilage (24 + 6 + 2 + 1 pour 3000 × 2000, rangées en y négatif)",
+    !!att && att.length === 33 && att.indexOf("data/tiles/z0/x5_y-4.jpg") >= 0 &&
+    att.indexOf("data/tiles/z-3/x0_y-1.jpg") >= 0 && att.indexOf("data/tiles/z0/x6_y-1.jpg") < 0);
+  t("manifeste inconnu (version 1, zoom max ≠ 0) : aucune tuile attendue",
+    F._tuilesAttendues(3000, 2000, Object.assign({}, til, { version: 1 })) === null &&
+    F._tuilesAttendues(3000, 2000, Object.assign({}, til, { maxNativeZoom: 1 })) === null);
+  const cfg = { plan: { baseImage: "data/fond.jpg", imageWidth: 3000, imageHeight: 2000 }, tiling: til };
+  const src = F._sourceTuilesV2("zip", cfg, att.concat(["data/autre.json"]), ctx._plannerRepere);
+  t("jeu complet : source retenue (ZIP, noms, dimensions, rognage, image du plan-config)",
+    !!src && src.zip === "zip" && src.noms.length === 33 && src.w === 3000 && src.rognage === null && src.image === "fond.jpg");
+  t("🩸 une tuile manquante, ou pas de tuilage V2 (plan V1, ZIP du plan HD) : rien n'est repris, l'image est retuilée",
+    F._sourceTuilesV2("zip", cfg, att.slice(1), ctx._plannerRepere) === null &&
+    F._sourceTuilesV2("zip", { plan: cfg.plan }, att, ctx._plannerRepere) === null);
+  ctx._plannerTuilesSource = src;
+  t("reprise : mode Modifier, aucune image choisie, image du ZIP = celle du plan-config", F._tuilesReprisables("fond.jpg") === true);
+  ctx._choisie = { name: "fond.jpg" };
+  const imageChoisie = F._tuilesReprisables("fond.jpg");
+  ctx._choisie = null;
+  ctx._plannerMode = "nouveau";
+  const nouveau = F._tuilesReprisables("fond.jpg");
+  ctx._plannerMode = "modifier";
+  t("🩸 pas de reprise : image choisie, autre image, nouveau plan",
+    imageChoisie === false && F._tuilesReprisables("autre.jpg") === false && nouveau === false);
+
+  // En-tête JPEG minimal : SOI, APP0 court, SOF0 2000 × 3000 (hauteur, largeur).
+  const jpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00,
+    0xFF, 0xC0, 0x00, 0x11, 0x08, 0x07, 0xD0, 0x0B, 0xB8, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00]).buffer;
+  const fichier = { slice: () => ({ arrayBuffer: () => Promise.resolve(jpeg) }) };
+  Promise.all([
+    F._imageReduite({ naturalWidth: 2250, naturalHeight: 1500 }, fichier),
+    F._imageReduite({ naturalWidth: 3000, naturalHeight: 2000 }, fichier),
+    F._imageReduite({ naturalWidth: 2000, naturalHeight: 3000 }, fichier),
+    F._imageReduite({ naturalWidth: 10, naturalHeight: 10 }, { slice: () => ({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(40)) }) })
+  ]).then(function (r) {
+    t("🩸 image décodée à 75 % de son en-tête (SOF) : réduite", !!r[0] && r[0].vrai.width === 3000 && r[0].lu.width === 2250);
+    t("image entière, ou tournée par l'EXIF (côtés échangés) : pas réduite", r[1] === null && r[2] === null);
+    t("en-tête illisible : pas de verdict (tuilage comme avant)", r[3] === null);
+    fin();
+  }).catch(function (e) { t("contrôle de l'image réduite exécuté — " + (e && e.message), false); fin(); });
+
+  const gz = corps("_genererZip"), tv2 = corps("_genererTuilesV2");
+  t("câblage : _genererZip reprend les tuiles (_tuilesReprisables → _reprendreTuilesV2) et dit le refus (ktaAlerte)",
+    /const reprise = _tuilesReprisables\(imageFile\.name\);/.test(gz) &&
+    /v2Result = reprise \? await _reprendreTuilesV2\(zip, avancer\)/.test(gz) &&
+    /v2Error && v2Error\.imageReduite\) \{\s*await _alerterImageReduite\(\);/.test(gz));
+  t("câblage : le tuilage vérifie l'image AVANT toute tuile, le chargement du ZIP retient la source des tuiles",
+    tv2.indexOf("_imageReduite(img, imageFile)") > 0 && tv2.indexOf("_imageReduite(") < tv2.indexOf("tileCanvas") &&
+    /_plannerTuilesSource = _sourceTuilesV2\(file, config, nomsTuiles, _plannerRepere\);/.test(GEN));
+  t("câblage : « Détecter » du Générateur refuse aussi une image réduite (option verifier)",
+    /verifier: async function\(img\) \{\s*const r = await _imageReduite\(img, image\);/.test(GEN) &&
+    /if \(opts\.verifier && !\(await opts\.verifier\(dec\.img\)\)\)/.test(DET));
+}
+
+function fin() {
+  console.log("");
+  if (ko) { console.log("❌ check-maj-plan : " + ko + " problème(s)"); process.exit(1); }
+  console.log("🎉 mise à jour du plan : regroupement, fichiers, retrait de session, tuiles reprises et câblage tiennent");
+}

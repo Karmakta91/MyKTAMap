@@ -19,7 +19,7 @@
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, _alerte, _appareils, _appareilsMs,
     _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _basculerTextures,
     _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
-    _commandesVoulues, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
+    _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
     _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
     _image, _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
@@ -50,6 +50,7 @@
 
   const ATTENTE_REPRISE = 8000;     // ms d'écran visible sans contexte avant de renoncer à la reprise
   const SEUIL_RECALAGE = 0.5;       // m d'écart avec le tracker sous lequel « Je suis ici ? » ne se pose pas
+  const VEILLE_TERRAIN = 500;       // ms entre deux lectures du refus de terrain pendant une greffe (_veillerTerrain)
 
   // ── Greffe : prise NEUTRE pour un add-on (addons/<nom>/), rien sans greffon ──────────────────────────────
   // ⚠️ contrat : KtaVue3D.greffer(g) → fonction qui retire la greffe, ou null (vue fermée, greffe déjà posée).
@@ -74,9 +75,13 @@
   // pavé, ou interdit le pas rapide, la vue plongeante (retour à hauteur d'yeux) ou les fiches au toucher (ni POI,
   // ni objet, ni nom de membre : le toucher est au greffon, une fiche ouverte se ferme) ; levé au retrait. Les
   // filtres de la carte n'en savent rien. Deux facteurs (nombre de 0 à 1, 1 = normal) : lampe = force et portée de la
-  // lampe frontale (vue à hauteur d'yeux), vitesse = pas au pavé, au clavier et au joystick.
-  // 🔒 Une exception dans un appel retire la greffe (la vue continue). La greffe ne touche ni tracker, ni session, ni
-  // filtres : elle n'a que ce ctx.
+  // lampe frontale (vue à hauteur d'yeux), vitesse = pas au pavé, au clavier et au joystick. masquerPoi: [tags] =
+  // volumes de ces POI ni dessinés ni dans la règle du pas ; rendu: "mixte" | "structures" | "galerie" = rendu imposé
+  // (jamais retenu pour le plan) ; null ou [] les rend. placer(x, y, cap) = pas de la greffe, jugé par la règle de la
+  // vue (le pas entier ou rien) → true / false ; la place d'avant revient au retrait.
+  // 🔒 Refus de terrain (_terrainRefuse : tracker, urgence, Secours) : placer refusé, masquerPoi et rendu ni posés ni
+  // gardés. Une exception dans un appel retire la greffe (la vue continue). La greffe ne touche ni tracker, ni
+  // session, ni filtres, ni le rendu retenu du plan : elle n'a que ce ctx.
   function greffer(g) {
     const e = _e;
     if (!e || e.greffe || !g || typeof g !== "object") return null;
@@ -84,7 +89,7 @@
     hud.className = "kta-v3d-greffe";
     e.cv.insertAdjacentElement("afterend", hud);
     const gr = { g: g, nom: String(g.nom || "greffe"), hud: hud, groupe: new THREE.Group(), raison: "greffe",
-      appels: { scene: 0, image: 0 }, reglage: {} };
+      appels: { scene: 0, image: 0 }, reglage: {}, place: null, pas: 0, veille: 0 };
     e.scene.add(gr.groupe);
     gr.ctx = _ctxGreffe(gr);
     e.greffe = gr;
@@ -112,9 +117,11 @@
       get court() { return !!_e.rapide; },
       get miniCarte() { return !!(_e.mc && !_e.mc.el.hidden); },
       sale: function () { if (_e) _e.sale = true; },
+      placer: function (x, y, cap) { return _placerGreffe(gr, x, y, cap); },
       regler: function (r) {
-        if (!_e || _e.greffe !== gr || !r) return;
+        if (!_e || _e.greffe !== gr || !r || typeof r !== "object") return;
         const change = {};
+        if ("masquerPoi" in r || "rendu" in r) _reglerScene(gr, r);
         ["traces", "itineraire", "guidage", "course", "avatar", "commandes", "plongee", "fiches",
           "miniCarte"].forEach(function (k) {
           if ((r[k] === true || r[k] === false) && _permisGreffe(k) !== r[k]) { gr.reglage[k] = r[k]; change[k] = true; }
@@ -166,6 +173,70 @@
         return !_coince(x, y) && !_volumeContenant(x / _e.sc, y / _e.sc) && _rayonsBloques(x, y) === 0;
       }
     };
+  }
+
+  // ⚠️ contrat : refus de terrain des add-ons (addons.md) — tracker en marche, itinéraire d'urgence, Secours, sortie
+  // d'urgence, position partagée en urgence, mode perdu, XL, alerte d'urgence (ItiSurvol.urgenceEnCours) → raison,
+  // null si permis. Lu à chaque ctx.placer et, la greffe posée, toutes les VEILLE_TERRAIN ms (_veillerTerrain).
+  function _terrainRefuse() {
+    const w = window;
+    if (_trackerActif()) return "suivi";
+    const roads = typeof w.getRoads === "function" ? w.getRoads() || [] : [];
+    if (roads.some(function (r) { return r && r.type === "itinerary" && r.urgence; })) return "itineraire";
+    if (w.ItiSurvol && typeof w.ItiSurvol.urgenceEnCours === "function") return w.ItiSurvol.urgenceEnCours(null);
+    if (w.SecoursMode && typeof w.SecoursMode.isOpen === "function" && w.SecoursMode.isOpen()) return "secours";
+    if (w.EmergencyMode && typeof w.EmergencyMode.isActif === "function" && w.EmergencyMode.isActif()) return "xl";
+    return null;
+  }
+
+  // ctx.placer : le pas de la greffe vers (x, y) px, jugé par la règle de la vue (_pas exact : le pas entier ou rien,
+  // chute d'un front comprise), niveau inchangé ; cap (°) posé seulement si le pas passe. Refusé : rien ne bouge.
+  // ⚠️ contrat : n'écrit que la place de la VUE (ni tracker, ni session, ni carte) ; la place d'avant le premier pas
+  // (gr.place) revient au retrait, et tant qu'elle est gardée la place n'est pas partagée (_publierPosition).
+  function _placerGreffe(gr, x, y, cap) {
+    const e = _e;
+    if (!e || e.greffe !== gr || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    if (e.survol || e.geste || e.perdu || _enChute() || _terrainRefuse()) return false;
+    const avant = { x: e.pos.x, y: e.pos.y, cap: e.cap, niveau: e.niveau, mode: e.mode, libreBouge: e.libreBouge };
+    const dx = x - e.pos.x, dy = y - e.pos.y, l = Math.hypot(dx, dy);
+    if (l > 1e-6 && !_pas(l / e.sc, Math.atan2(dx, -dy) * 180 / Math.PI, true)) return false;
+    if (!gr.place) gr.place = avant;
+    _passerEnLibre();
+    _rattacher();
+    if (Number.isFinite(cap)) e.cap = (cap % 360 + 360) % 360;
+    gr.pas++;
+    e.sale = true;
+    return true;
+  }
+
+  // ctx.regler({ masquerPoi, rendu }) : posés hors refus de terrain seulement ; null, [] ou une valeur inconnue les
+  // rend. Appliqués à la scène refaite suivante (filtresChanges), puis scene(ctx, "refaite").
+  function _reglerScene(gr, r) {
+    const permis = !_terrainRefuse();
+    let change = false;
+    if ("masquerPoi" in r) {
+      const l = permis && Array.isArray(r.masquerPoi) ? r.masquerPoi.filter(function (t, i, a) {
+        return typeof t === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(t) && a.indexOf(t) === i;
+      }).slice(0, 64).sort() : [];
+      const v = l.length ? l : undefined;
+      if (String(v) !== String(gr.reglage.masquerPoi)) { gr.reglage.masquerPoi = v; change = true; }
+    }
+    if ("rendu" in r) {
+      const v = permis && ["mixte", "structures", "galerie"].indexOf(r.rendu) >= 0 ? r.rendu : undefined;
+      if (v !== gr.reglage.rendu) { gr.reglage.rendu = v; change = true; }
+    }
+    if (change) { _e.filtresChanges = true; _e.sale = true; }
+  }
+
+  // La greffe posée : un refus de terrain venu en cours de route lève masquerPoi et rendu (la vue redevient celle du
+  // terrain) ; l'add-on les redemande une fois le refus passé.
+  function _veillerTerrain(gr) {
+    const t = performance.now();
+    if (t - (gr.veille || 0) < VEILLE_TERRAIN) return;
+    gr.veille = t;
+    if ((gr.reglage.masquerPoi || gr.reglage.rendu) && _terrainRefuse()) {
+      _reglerScene(gr, { masquerPoi: null, rendu: null });
+    }
   }
 
   // Joystick et pavé montrés ou retirés (greffe : regler({ commandes: false }), ex. une carte à toucher là où est le
@@ -225,6 +296,7 @@
 
   function _appelGreffe(nom, arg) {
     const gr = _e && _e.greffe;
+    if (gr && nom === "surImage") _veillerTerrain(gr);
     if (!gr || typeof gr.g[nom] !== "function") return;
     try { gr.g[nom](gr.ctx, arg); } catch (err) {
       console.warn("[Vue3D] greffe « " + gr.nom + " » retirée (" + nom + ") :", err && err.message);
@@ -248,9 +320,21 @@
     if (gr.reglage.commandes === false) _montrerCommandes(true);
     if (gr.reglage.plongee === false) _permettrePlongee(true);
     if (gr.reglage.miniCarte === false) _appliquerMiniCarte();
+    _rendrePlace(gr);
     _appliquerGreffeReglages();   // portée et lampe retenues rendues telles quelles
     e.sale = true;
     console.log("[Vue3D] greffe « " + gr.nom + " » retirée (" + raison + ")");
+  }
+
+  // Place d'avant le premier ctx.placer rendue au retrait (cap, mode, place partagée ou non), sur le même niveau
+  // seulement : passé à un autre niveau (🪜) pendant la greffe, la vue reste où elle est.
+  function _rendrePlace(gr) {
+    const e = _e, p = gr.place;
+    if (!e || !p || e.niveau !== p.niveau) return;
+    e.pos.x = p.x; e.pos.y = p.y; e.cap = p.cap;
+    e.mode = p.mode; e.libreBouge = p.libreBouge; e.chute = null;
+    e.aBouge = true;
+    _majBoutonSuivre();
   }
 
   function _fermerSansContexte() {
@@ -468,12 +552,17 @@
   function fermer(opts) {
     const e = _e;
     if (!e) return Promise.resolve(false);
+    // 🩸 Vue d'édition retenue AVANT le retrait de la greffe : une greffe qui l'interdit l'a ramenée à hauteur d'yeux
+    // sans rien écrire ; retirée d'abord, ce « yeux » écraserait le réglage de l'utilisateur.
+    _retenirEdition(true);
+    // ⚠️ contrat : la greffe part ensuite (_degreffer rend la place d'avant ctx.placer) : ni la carte ni « Je suis
+    // ici ? » ne prennent la place d'un jeu.
+    if (e.greffe) _degreffer("fermeture");
     // ⚠️ contrat : une place survolée (vue d'édition) dans un obstacle est dégagée avant « Je suis ici ? » et avant de
     // placer la carte : jamais un tracker recalé dans un pilier.
     if (e.mode === "libre" && e.libreBouge) _degager(true);
     const pos = { x: e.pos.x, y: e.pos.y }, niveau = e.niveau, sc = e.sc, bouge = e.aBouge;
     const suivi = e.mode === "suivi", retour = e.retourFocus, copie = e.itiAvant ? e.itiAvant.copie : null;
-    _retenirEdition(true);
     _demonter("utilisateur");
     console.log("[Vue3D] fermée");
     const actif = typeof window.getTrackingActif === "function" && window.getTrackingActif() === true;
@@ -737,11 +826,14 @@
         return Object.assign({ genre: v.genre, tag: v.tag || null, forme: v.forme || null, moyen: v.moyen || null,
           sol: !!v.sol, plafond: !!v.plafond, ciel: !!v.ciel, grille: !!v.grille, echelons: !!v.echelons,
           passage: !!v.passage, monte: v.monte === undefined ? null : v.monte, construit: !!v.obj, x: v.x, y: v.y,
+          aCiel: v.aCiel || null,
           solLocal: v.obj ? +v.obj.position.y.toFixed(3) : null,
           traverse: Number.isInteger(v.traverse) ? v.traverse : null,
           bouche: v.genre === "poi" ? [[-v.a, -v.b], [v.a, -v.b], [v.a, v.b], [-v.a, v.b]].map(function (q) {
             return _repere(v)(q[0], q[1]);
           }) : null,
+          // Contour réel de la bouche (m) : la cage ronde d'un escalier ; `bouche` reste son carré englobant (repère).
+          contour: v.genre === "poi" && v.forme === "escalier" ? _contour(v) : null,
           pente: v.p ? { dY: +v.p.dY.toFixed(3), tOuvert: +v.p.tOuvert.toFixed(3), autre: v.p.autre } : null,
           paroisPente: v.paroisPente || null,
           paroisPenteVues: v.obj ? v.obj.children.some(function (o) {
@@ -859,7 +951,8 @@
       stick: e.stickZone ? _etatStick() : null, toucheNom: e.toucheNom, codesBas: e.codesBas,
       greffe: e.greffe ? { nom: e.greffe.nom, appels: Object.assign({}, e.greffe.appels),
         objets: e.greffe.groupe.children.length, dansScene: e.greffe.groupe.parent === e.scene,
-        hud: e.greffe.hud.isConnected, reglage: Object.assign({}, e.greffe.reglage) } : null,
+        hud: e.greffe.hud.isConnected, reglage: Object.assign({}, e.greffe.reglage), place: !!e.greffe.place,
+        pas: e.greffe.pas } : null,
       menusHaut: { favoris: !!e.boutonFavoris && !e.boutonFavoris.hidden,
         historique: !!e.boutonHistorique && !e.boutonHistorique.hidden, ouvert: e.menuHaut ? e.menuHaut.quel : null,
         lignes: e.menuHaut ? Array.prototype.map.call(e.menuHaut.el.querySelectorAll(".kta-v3d-menu-ligne"),

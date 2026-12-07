@@ -1,8 +1,8 @@
 {
-  "version": "v2.38.0",
-  "released": "2026-12-06",
+  "version": "v2.39.0",
+  "released": "2026-12-07",
   "notes": [
-    "🧊 Vue 3D : les escaliers se montent et se descendent à pied, une marche de 20 cm à la fois ; le plafond reste fermé au-dessus d'un trou ou d'un puits entre deux niveaux superposés. Itinéraire : trois cases pour éviter les passages bas, les chatières de moins d'1 m et l'eau profonde ; une chatière peut avoir sa hauteur, une zone d'eau sa profondeur.",
-    "📍 Les fiches donnent la position GPS du point précis quand il existe, aussi dans la Vue OSM. « Forcer la mise à jour » prend un correctif en un seul appui, et Échap ferme toujours la fenêtre du dessus."
+    "🧊 Vue 3D : l'escalier en colimaçon a une cage ronde, une rampe et une margelle autour de sa bouche ; les puits ont leur margelle et un garde-corps côté salle, et un escalier peut descendre à ciel ouvert dans un sol abaissé qui débouche.",
+    "🗺️ « Mettre à jour le plan » garde les tuiles du plan : c'est bien plus rapide, sans perte de qualité. Un téléphone qui ne peut pas ouvrir l'image en entier le dit, au lieu de produire un plan réduit."
   ]
 }

@@ -504,9 +504,20 @@
     return m;
   }
 
-  // POI montrés par les filtres de la carte (session et calques), tous niveaux.
+  // POI montrés par les filtres de la carte (session et calques), tous niveaux, sans ceux que la greffe masque
+  // (_poiMasques : premier tag ; un POI jonction reste, ses passages 🪜 et raccords en dépendent).
   function _pointsMontres() {
-    return _filtrer(_tab(window.getEditorPoints), _tab(window.getAllEmbeddedPoints), "tags", _premierTag);
+    const l = _filtrer(_tab(window.getEditorPoints), _tab(window.getAllEmbeddedPoints), "tags", _premierTag);
+    const sauf = _poiMasques(), J = window.KtaPoiJonction;
+    if (!sauf) return l;
+    return l.filter(function (p) { return sauf.indexOf(_premierTag(p)) < 0 || (!!J && J.estJonction(p)); });
+  }
+
+  // Tags de POI masqués par la greffe (ctx.regler({ masquerPoi }), liste triée) : ni dessinés par la vue, ni dans sa
+  // règle du pas (KtaGalerie.zonesBloquent, dansZone, dedans : `sauf`) ; null sans greffe ou sans masque.
+  function _poiMasques() {
+    const gr = _e && _e.greffe;
+    return (gr && gr.reglage.masquerPoi) || null;
   }
 
   // POI de `montres` posés au niveau : un POI jonction se montre sur chacun de ses niveaux, à son raccord validé de ce
@@ -766,28 +777,30 @@
   }
 
   // ── Escalier en colimaçon (POI jes, eso, esf) ───────────────────────────────────────────────────────────────────
-  // ⚠️ contrat (décision produit) : tout escalier est une vis à noyau plein dans une cage carrée de VOLUME.escalier
-  // (2 m de côté : une vis de 2 m de diamètre, les marches vont jusqu'aux parois de la cage). Marches de
+  // ⚠️ contrat (décision produit) : tout escalier est une vis à noyau plein dans une cage RONDE de VOLUME.escalier
+  // (2 m de diamètre, contour de KtaGalerie.CAGE_COTES côtés : les marches vont jusqu'à ses parois). Marches de
   // COLIMACON.marche de haut, jamais étirées : n = dénivelé / marche, arrondi au-dessus ; la dernière, celle qui
   // arrive au palier du haut, est ajustée (≤ marche). Dalle d'une marche : une hauteur de marche (la vis est pleine).
   // Angle a autour du centre : 0 = le côté d'entrée (−s du repère du volume, vue3dObjets.js > _repere), sens direct.
   // Palier du niveau sur COLIMACON.palier autour de 0 ; la volée qui monte tourne vers les a croissants, celle qui
   // descend vers les a décroissants : une seule vis traverse le niveau. Angle d'une marche (`delta`) : le plus proche
   // d'un tour par COLIMACON.tour m tel que palier + (n − 1) · delta fasse un nombre entier de quarts de tour (le
-  // palier d'arrivée donne sur un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci :
+  // palier d'arrivée tombe sur un quart de la cage, et la vis vue du niveau d'en face se superpose à celle-ci :
   // _suivreColimacon) et que le passage de tête reste ≥ COLIMACON.tete sous toute marche et tout palier.
   // Sans niveau lié au-dessus (eso vers le jour, esf fermé) : la volée monte de la hauteur du niveau plus
-  // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé).
+  // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé), mais le pas s'arrête au plafond du niveau (`toit` :
+  // aucune marche plus haute ne se tient) — la vis continue au jour pour l'œil seulement, rien ne se gravit sans issue.
+  // Rien du colimaçon ne dépasse le dessus de son palier le plus haut (le noyau s'y arrête) : vu du niveau d'arrivée,
+  // rien ne se dresse au-dessus de son sol.
   // À pied (mode libre, hauteur d'yeux ; vue3dDeplacement.js > _pasSurPlace) : dans la cage, on ne se tient que sur
   // une marche ou un palier ; un pas passe si la marche d'arrivée la plus proche de la hauteur des pieds est à
   // COLIMACON.pas au plus (on monte et l'on descend marche à marche, on entre et l'on sort par le palier ou les
   // premières marches), jamais dans le noyau ; hors de la tranche du niveau, le corps reste à COLIMACON.paroi des
   // parois de la cage. La caméra suit la vis lissée (`vu` : une rampe par les milieux des marches).
   // `min` : dénivelé minimal d'une volée (données incohérentes) ; `hyst` : hystérésis de la bascule de niveau ;
-  // `poteau` : le noyau dépasse d'autant le palier du haut ; `foulee` : pas découpé près d'une cage (m) ; `lent` :
-  // allure sur les marches (part de la vitesse).
+  // `foulee` : pas découpé près d'une cage (m) ; `lent` : allure sur les marches (part de la vitesse).
   const COLIMACON = { marche: 0.2, tour: 2.5, tete: 1.9, noyau: 0.15, corps: 0.12, palier: Math.PI / 3, pas: 0.25,
-    paroi: 0.15, min: 0.3, hyst: 0.15, cotesNoyau: 8, poteau: 0.9, foulee: 0.08, lent: 0.5 };
+    paroi: 0.15, min: 0.3, hyst: 0.15, cotesNoyau: 8, foulee: 0.08, lent: 0.5 };
 
   // Volée haute de H m → { H, n (contremarches), dernier (m, la dernière), delta (rad), quarts (quarts de tour du
   // palier de départ au palier d'arrivée) } ; en cache par hauteur.
@@ -829,7 +842,8 @@
   }
 
   // Vis du volume v (forme « escalier », jamais un puits traversant) → { haut, bas (_volee | null), nHaut, nBas
-  // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous) } ; gardée sur le volume.
+  // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous), toit (m : plus haute marche où l'on se
+  // tient, volée qui monte sans niveau lié ; null sinon) } ; gardée sur le volume.
   function _heliceDe(v) {
     if (v.helice) return v.helice;
     const X = v.ext || {}, lie = Number.isFinite(X.haut), C = COLIMACON;
@@ -841,7 +855,8 @@
       bas: descend ? _volee(Math.max(-X.bas, C.min)) : null,
       nHaut: monte && lie && Number.isInteger(X.niveauHaut) ? X.niveauHaut : null,
       nBas: descend && Number.isInteger(X.niveauBas) ? X.niveauBas : null,
-      hBas: descend && Number.isFinite(X.basParoi) ? X.basParoi - X.bas : 0
+      hBas: descend && Number.isFinite(X.basParoi) ? X.basParoi - X.bas : 0,
+      toit: monte && !lie ? _e.hauteur : null
     };
     return v.helice;
   }
@@ -862,7 +877,7 @@
       const v = l[i];
       if (v.forme !== "escalier" || Number.isInteger(v.traverse) || Math.hypot(x - v.cx, z - v.cz) > v.r) continue;
       const q = _dansCage(v, x, z);
-      if (Math.abs(q.s) > v.a || Math.abs(q.t) > v.b) continue;
+      if (q.r > v.a) continue;
       const H = _heliceDe(v);
       if (H.haut || H.bas) return v;
     }
@@ -887,7 +902,7 @@
         const o = k >= f.n ? { y: f.H, vu: f.H, k: f.n, bout: true }
           : { y: k * C.marche, vu: Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
         basse = Math.min(basse, o.y);
-        voir(o);
+        if (H.toit === null || o.y <= H.toit + 1e-6) voir(o);
       }
     }
     f = H.bas;
@@ -903,7 +918,7 @@
     if (!v.sol && basse > C.tete + C.marche) voir({ y: 0, vu: 0, k: 0, bout: false });
     if (!best) return false;
     const m = Math.abs(best.y) > C.pas ? C.paroi : 0;
-    return Math.abs(q.s) > v.a - m || Math.abs(q.t) > v.b - m ? false : best;
+    return q.r > v.a - m ? false : best;
   }
 
   // Marche tenue par la place (posée par le pas, _pasSurPlace) → { v, y, vu, k, bout } | null. Perdue dès que la
@@ -1571,9 +1586,10 @@
     // Sol abaissé : rien n'est coupé (il passe sous les parois du tube jusqu'à son contour, fermé par ses pans).
     const dansRoche = function (x0, z0, x1, z1) {
       if (!_e.galerie || m.H < 0 || !G || typeof G.dedans !== "function") return false;
-      return !G.dedans(x0 * sc, z0 * sc, niv) && !G.dedans(x1 * sc, z0 * sc, niv) &&
-        !G.dedans(x1 * sc, z1 * sc, niv) && !G.dedans(x0 * sc, z1 * sc, niv) &&
-        !G.dedans((x0 + x1) / 2 * sc, (z0 + z1) / 2 * sc, niv);
+      const s = _poiMasques();
+      return !G.dedans(x0 * sc, z0 * sc, niv, s) && !G.dedans(x1 * sc, z0 * sc, niv, s) &&
+        !G.dedans(x1 * sc, z1 * sc, niv, s) && !G.dedans(x0 * sc, z1 * sc, niv, s) &&
+        !G.dedans((x0 + x1) / 2 * sc, (z0 + z1) / 2 * sc, niv, s);
     };
     const R = db ? _e.pansDebouche || (_e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0, marches: 0,
       percees: 0, borgnes: 0 }) : null;
@@ -2863,8 +2879,9 @@
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _niveauCourant, _oeilMasse, _origineMotif,
-    _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _pointsDuNiveau, _pointsMontres, _police,
-    _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner, _refaireTuiles,
+    _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
+    _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
+    _refaireTuiles,
     _reindexer, _ruban, _rubanIti, _rubanSol, _segmentDuNiveau, _solColimacon, _solEn, _solMasse, _solMasseDe, _solPlace,
     _surColimacon, _surNiveau, _surPente, _surPenteDe, _t, _tab, _tenirColimacon, _toast, _typeTraceMontre, _videMasse, _zonesDebouche });
   V.partagerEtat("THREE", THREE, function (v) { THREE = v; });

@@ -14,11 +14,11 @@
 
   const V = window.KtaVue3DInterne;
   const { BLANC, DIM_ACCES, EPURE, Lot, MASSE, MASSE_SOL_SOMBRE, PLAQUE, POI_GALERIE, PORTAIL, RAFALE, RAILS,
-    RAYON_CORPS, SOL, TUILE, VOLUME, _anneau, _carre, _cercle, _collecter, _construireTuile, _construireVolume,
+    RAYON_CORPS, SOL, TUILE, VOLUME, _anneau, _cercle, _collecter, _construireTuile, _construireVolume, _contour,
     _contreParoi, _dansDebouche, _dansRing, _dessus, _dimAcces, _empreinteDonnees, _epaisseurLigne, _estLigne,
-    _estMur, _filtrer, _hdActif, _horsDebouchesActifs, _indexer, _joindreChatiere, _libererTuile, _metres,
-    _monteIci, _origineMotif, _paroiPente, _paroiY, _pavesLigne, _pentesDuNiveau, _pointsDuNiveau, _pointsMontres,
-    _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
+    _estMur, _filtrer, _hdActif, _heliceDe, _horsDebouchesActifs, _indexer, _joindreChatiere, _libererTuile, _metres,
+    _monteIci, _origineMotif, _paroiPente, _paroiY, _pavesLigne, _pentesDuNiveau, _poiMasques, _pointsDuNiveau,
+    _pointsMontres, _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
     _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _gererTuiles, _hauteurDuNiveau, _horsTrace,
@@ -1593,7 +1593,7 @@
     const nRails = segs.length;
     _rayons(segs, x1, y1, r);
     const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
-    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
+    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu, _poiMasques());
     const a = typeof S === "function" ? S(segs, n, true) : [], b = typeof S === "function" ? S(segs, autre, true) : [];
     let k = 0;
     for (let i = 0; i < segs.length; i++) {
@@ -1627,7 +1627,7 @@
     const nRails = segs.length;
     _rayons(segs, x1, y1, r);
     const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
-    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
+    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu, _poiMasques());
     const a = e.galerie || typeof S !== "function" ? [] : S(segs, n, true);
     const b = e.galerie || typeof S !== "function" || !md ? [] : S(segs, md.debouche.dessous, true, _monteIci);
     let k = 0;
@@ -2234,7 +2234,9 @@
       const dy = G && typeof G.denivele === "function" && e.niveau !== null ? G.denivele(e.niveau, n) : 0;
       return n + ":" + _hauteurDuNiveau(n) + ":" + dy;
     }).join(",");
-    return ctx + "|" + e.niveau + "|" + e.hauteur + "|" + niv + "|" + _sigVoisins();
+    // POI masqués par la greffe : un volume caché sous un masque n'est pas repris sans lui (ni l'inverse).
+    return ctx + "|" + e.niveau + "|" + e.hauteur + "|" + niv + "|" + _sigVoisins() + "|" +
+      (_poiMasques() || []).join(",");
   }
 
   // Valeur du cache « nom » à la clé « cle », calculée par « calcul » si absente → { v, neuf }.
@@ -2347,6 +2349,14 @@
       // Escalier : repère retourné quand l'entrée (KtaGalerie, _entree) est du côté +ang, le palier étant du côté −a ;
       // en niche, ang est la normale vers le fond et l'entrée −1 (palier contre la paroi).
       v.dir = pl.ang + (v.forme === "escalier" && pl.entree === 1 ? Math.PI : 0);
+      // Escalier à ciel ouvert (galerieEmprise.js > _placeCielOuvert) : `ang` oriente le palier du niveau du trou ;
+      // au niveau du dessous, la vis est tournée de −quarts de tour pour que son palier d'arrivée soit celui-là (la
+      // même vis aux deux niveaux : vue3d.js > _suivreColimacon reporte la place sans saut).
+      v.aCiel = v.forme === "escalier" && pl.aCiel ? pl.aCiel : null;
+      if (v.aCiel === "fond") {
+        const f = _heliceDe(v).haut;
+        if (f) v.dir -= f.quarts * Math.PI / 2;
+      }
       v.cx = pl.x / e.sc; v.cz = pl.y / e.sc;
       v.r = Math.hypot(v.a, v.b) + VOLUME.marge + VOLUME.cadre;
       // Volume ailleurs que le point (recalé, raccord validé) : son panneau le suit (_placePanneau).
@@ -2394,6 +2404,15 @@
       if (v.surParoi && !pl.paroi) {
         pl = e.rendu === "galerie" ? null : surStructure(pl, v.forme);
         if (!pl) return;
+      }
+      // Bouche du sol d'un passage relié (puits à échelons, à corde, escalier) : margelle (KtaGalerie.margellePuits) ;
+      // l'échelle d'un puits à échelons tourne vers le côté libre (l'axe de sa margelle). Celles du puits à corde et
+      // de l'escalier sont dans le repère du volume (escalier : retourné quand l'entrée est du côté +ang, `placer`).
+      const mg = v.sol && v.passage && !v.acces ? window.KtaGalerie.margellePuits(src, N, e.rendu) : null;
+      if (mg) {
+        if (v.echelons) pl = Object.assign({}, pl, { ang: mg.ang });
+        v.margelle = { cotes: mg.cotes, rects: mg.rects || null, polys: mg.polys, forme: mg.forme, ep: mg.ep,
+          ferme: mg.ferme, arcs: mg.arcs || null, ouverture: mg.ouverture || 0 };
       }
       placer(v, pl, dim, p, src, true);
       out.push(v);
@@ -2473,6 +2492,9 @@
         const forme = moyen === "escalier" ? "escalier" : "puits";
         const dim = forme === "escalier" ? VOLUME.escalier : [VOLUME.puits, VOLUME.puits];
         const pl = G.placePassage(src, M, e.rendu) || { x: p.x, y: p.y, ang: 0 };
+        // Échelle du côté où M l'a tournée (sa margelle : KtaGalerie.margellePuits).
+        const mg = forme === "puits" ? G.margellePuits(src, M, e.rendu) : null;
+        if (mg) pl.ang = mg.ang;
         out.push({ M: M, src: src, tag: tag, moyen: moyen, forme: forme, aM: aM, yb: yb,
           a: dim[0] / 2, b: dim[1] / 2, x: pl.x, y: pl.y, ramene: !!pl.ramene,
           dir: pl.ang + (forme === "escalier" && pl.entree === 1 ? Math.PI : 0),
@@ -2493,7 +2515,7 @@
     (vols || []).forEach(function (v) {
       if (v.genre !== "poi" || !v.plafond || Number.isInteger(v.traverse)) return;
       if (v.acces && !v.ferme && !v.ciel) return;
-      const ring = v.forme === "rond" ? _cercle(v, v.a) : _carre(v), S = _sommetPlafond(v, ring);
+      const ring = v.forme === "rond" ? _cercle(v, v.a) : _contour(v), S = _sommetPlafond(v, ring);
       if (S.roche) out.push({ ring: ring, y0: h, y1: S.cime });
     });
     return out;
@@ -2515,7 +2537,7 @@
     const memo = e.conduitsMemo || (e.conduitsMemo = new Map()), dy = n === e.sceneNiveau ? 0 : e.dyContexte || 0;
     const cle = n + "|" + dy + "|" + e.hauteur;
     if (memo.has(cle)) return memo.get(cle);
-    const out = _puitsOuvertsSous().map(function (q) { return { ring: _carre(q), y0: 0, y1: e.hauteur }; });
+    const out = _puitsOuvertsSous().map(function (q) { return { ring: _contour(q), y0: 0, y1: e.hauteur }; });
     if (n !== e.sceneNiveau) {
       (e.conduitsRoche || []).forEach(function (c) {
         const y0 = Math.max(0, c.y0 - dy), y1 = Math.min(e.hauteur, c.y1 - dy);

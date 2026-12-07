@@ -17,12 +17,13 @@
                                                    ▼
                                  KtaVue3D.greffer({ scene, surImage, demonter })
                                                    │
-             ctx : groupe 3D · calque HUD · caméra · position · règle du pas · regler(…) · sale()
+             ctx : groupe 3D · calque HUD · caméra · position · règle du pas · placer(…) · regler(…) · sale()
 ```
 
 Un add-on est un **invité de la vue 3D** : il dessine dans un groupe et un calque qu'on lui prête, lit les données
-du plan, et ne modifie rien de l'app. Quand il part (retrait, fermeture de la vue, erreur), tout ce qu'il a posé
-part avec lui.
+du plan, peut déplacer la place de la vue et régler ce qu'elle montre, et ne modifie rien de l'app. Quand il part
+(retrait, fermeture de la vue, erreur), tout ce qu'il a posé ou réglé part avec lui, et la vue revient à la place
+qu'elle avait avant son premier `ctx.placer`.
 
 ## Ce qu'est un add-on
 
@@ -40,12 +41,23 @@ part avec lui.
   | `code` | code de la vue 3D qui le lance (`"bas6"`), émis par `vue3dOutils.js > _lancerAddon` ; un seul add-on par code ; obligatoire pour un secret, facultatif pour un visible (🎮 suffit) |
   | `entree` | script chargé en premier, parmi `fichiers` ; il charge lui-même le reste |
   | `fichiers` | TOUS ses fichiers, chemins sous `js/`, `css/` ou `img/` : ce que le précache prend |
+  | `utilise` | facultatif : dossiers d'autres add-ons dont il charge des fichiers (`["commun"]`) ; chacun est listé dans `addons/index.json`, donc précaché avec lui |
   | `titre` | `{ fr, en, es }` (Réglages, ConfAdmin) |
 
+  **Bibliothèque** (code partagé entre add-ons) : un dossier `addons/<nom>/` comme un autre, listé dans
+  `addons/index.json`, dont le manifeste ne dit que `{ nom, bibliotheque: true, fichiers[, utilise] }` — ni
+  `prise`, ni `entree`, ni `code`, ni `secret`, ni `parDefaut`. Elle n'est jamais lancée et n'apparaît nulle part
+  (ni 🎮, ni Configuration, ni ConfAdmin) : elle n'existe que par l'add-on qui la déclare dans `utilise` et charge
+  lui-même ses fichiers (`<script src="addons/<bibliothèque>/js/…">`, même origine). Ses fonctions s'exposent sous
+  un nom à elle (`window.KtaAddonsCommun.<nom>` ou autre), jamais dans `window.KtaAddons` (réservé aux add-ons
+  lancés).
+
   Lu par le registre de l'app (`js/ktaAddons.js > KtaRegistreAddons` : `liste()`, `parCode(code)`, `charger(m)`,
-  `actif(m)`, `regler(nom, oui)`, `titre(m)`, à la première demande seulement) et par le précache
-  (`sw.js > _assetsAddons`). 🔒 Un manifeste mal formé (nom, prise,
-  chemin hors des trois dossiers, entrée hors de ses fichiers) est écarté, jamais chargé.
+  `actif(m)`, `regler(nom, oui)`, `titre(m)`, à la première demande seulement ; `liste()` ne rend que les add-ons
+  lançables, sans les bibliothèques) et par le précache (`sw.js > _assetsAddons`, qui prend tout `addons/index.json`,
+  bibliothèques comprises). 🔒 Un manifeste mal formé (nom, prise, chemin hors des trois dossiers, entrée hors de ses
+  fichiers, bibliothèque qui se lancerait) est écarté, jamais chargé ; un add-on dont un dossier `utilise` (de proche
+  en proche) manque, est écarté ou revient sur lui-même l'est aussi.
 - **Community** : gratuit, sans serveur, comme le reste de ce dépôt. Pas de code pro, pas d'appel réseau
   (`community-server-line.md`).
 - **Ses propres textes** fr / en / es dans son code (table + `I18n.getLang()`), jamais dans `lang/*.json`.
@@ -89,6 +101,9 @@ part avec lui.
   organisation (pro) est au backlog.
 - 🔒 **Toujours refusé** pendant le suivi du tracker (`getTrackingActif()`), une sortie d'urgence (itinéraire
   `urgence`, `EmergencyMode.isActif()`) ou le mode Secours (`SecoursMode.isOpen()`) : l'app est un outil de terrain.
+  C'est l'add-on qui refuse au lancement ; la prise applique la même règle à ce qui change la vue (`ctx.placer`,
+  `masquerPoi`, `rendu`, ci-dessous), lancement fait ou non (`vue3dApi.js > _terrainRefuse`, qui lit aussi les autres
+  urgences : sortie d'urgence ouverte, position partagée en urgence, mode perdu, alerte d'urgence).
 
 ## La prise de la vue 3D : `KtaVue3D.greffer(g)`
 
@@ -123,8 +138,26 @@ qui vit avec la vue ouverte ; sans greffon, la vue ne crée rien (ni calque, ni 
 | `bloque(x0, y0, x1, y1)` | règle du pas **de la vue** (jamais une copie) : un corps de 0,8 m ne passe pas (px plan) ; masses au sol comprises (`_masseBloque` : un bord se monte et se descend partout, refusé seulement si l'arrivée laisse moins de 0,5 m sous le plafond) |
 | `sol(x, y)` | sol local (m) sous (x, y) px, en lecture seule : galerie inclinée ou masse au sol (`_surPente`, `_solMasse` : la règle de la place, jamais une copie), 0 ailleurs ; un greffon y pose ses objets (`position.y`) au lieu de 0 |
 | `ligneBloquee(x0, y0, x1, y1)` | une ligne de vue est coupée (pilier, mur, paroi) |
-| `libre(x, y)` | un corps tient là : ni coincé, ni dans une structure **dessinée**, corps dégagé (un calque masqué n'y compte pas), ni dans ou contre un remblais, un effondrement ou une zone inaccessible du niveau (`galerieEmprise.js > ZONES_BOUCHENT`), ni dans ou contre l'obstacle d'un accès de surface : cône d'un puits comblé, cavage fermé, pierre de taille qui comble un cavage (ouvert ou fermé) jusqu'aux structures (`KtaGalerie.BLOQUE`, posé par `placePassage`, `comblementPorte`) ; dans la galerie inclinée d'un tracé jonction, sa seule règle : le corps entre ses parois |
-| `regler(r)` | réglages de la vue **pour la greffe seulement**, levés au retrait (table ci-dessous) |
+| `libre(x, y)` | un corps tient là : ni coincé, ni dans une structure **dessinée**, corps dégagé (un calque masqué n'y compte pas), ni dans ou contre un remblais, un effondrement ou une zone inaccessible du niveau (`galerieEmprise.js > ZONES_BOUCHENT`), ni dans ou contre l'obstacle d'un accès de surface : cône d'un puits comblé, cavage fermé, pierre de taille qui comble un cavage (ouvert ou fermé) jusqu'aux structures (`KtaGalerie.BLOQUE`, posé par `placePassage`, `comblementPorte`), ni dans ou contre la margelle d'un puits à échelons (`KtaGalerie.margellePuits`) ; dans la galerie inclinée d'un tracé jonction, sa seule règle : le corps entre ses parois |
+| `placer(x, y, cap)` | déplace la place de la vue (px plan) et pose son cap (°, facultatif) : ci-dessous |
+| `regler(r)` | réglages de la vue **pour la greffe seulement**, levés au retrait (tables ci-dessous) |
+
+**`ctx.placer(x, y, cap)`** → `true` si le pas est fait, `false` sinon (rien n'a bougé, ni place ni cap). Pour un
+add-on qui calcule lui-même le mouvement (conduite, poussée, cinématique) et place le joueur à chaque image.
+
+- Jugé par **la règle du pas de la vue** (`vue3dDeplacement.js > _pas`, mode exact) : le segment de la place
+  actuelle à (x, y), sur la largeur d'un corps, contre les structures, parois, zones qui bouchent, obstacles des POI,
+  masses au sol ; le pas **entier ou rien** — ni glissement le long d'un mur, ni ralenti sur un talus, ni sortie
+  « jamais coincé ». Un long pas en ligne droite dans une galerie libre passe ; à travers un pilier ou un véhicule,
+  jamais : un téléport passe par des pas courts ou n'existe pas. Descendre d'un front de masse au sol fait la chute
+  de la vue, comme un pas. Vue d'édition : sa règle (rien ne bloque sauf le bord de l'image).
+- **Niveau inchangé** : un passage 🪜 reste au joueur. Cap seul : `placer(ctx.pos.x, ctx.pos.y, cap)`.
+- Refusé aussi vue fermée, pendant un survol, une bascule de niveau, une chute, une perte du contexte WebGL et les
+  refus de terrain.
+- ⚠️ N'écrit **que la place de la vue** : ni le tracker, ni la session, ni la carte. La vue passe en libre ; tant que
+  la greffe a placé, sa place n'est pas partagée à l'équipe (installation reliée). Au retrait (et avant que la
+  fermeture ne recentre la carte), la vue reprend la place, le cap et le mode d'avant le **premier** `placer` réussi —
+  sauf si elle a changé de niveau entre-temps (elle reste alors où elle est).
 
 `regler({ … })` — `false` masque ou interdit, `true` rend ; les filtres de la carte n'en savent rien :
 
@@ -140,6 +173,18 @@ qui vit avec la vue ouverte ; sans greffon, la vue ne crée rien (ni calque, ni 
 | `fiches` | un toucher bref sur la scène n'ouvre plus rien (ni fiche de POI, de structure, de zone ou de tracé, ni nom d'un membre) : il est au greffon (un jeu qui tire au doigt) ; une fiche ouverte se ferme. ⚠️ Coupe aussi le **dessin** depuis la vue plongeante : barre ✏️ masquée, outil éteint, aucun sommet posé même si un outil de la carte était armé (`vue3dOutils.js > _dessinPermis`) ; le jeu `mkmg` n'édite donc jamais le plan. Cache aussi **🔍 Rechercher** de la colonne et refuse « y aller » depuis la recherche (`_rechercheDispo`, toast) |
 | `miniCarte` | mini-carte de la vue masquée (médaillon en haut à droite, refermée si elle était agrandie) ; le réglage 🗺️ de l'appareil n'est pas réécrit et revient au retrait (`vue3dOutils.js > _appliquerMiniCarte`) |
 | `reglagesFiges` (`true` pour l'activer, absent = `false`) | réglages ⚙️ Portée et Lampe de l'utilisateur figés : portée par défaut (30 m), intensité 100 %, faisceau de 71° et Plein jour coupé, trois curseurs et ☀️ grisés ; ce qui est retenu (vue et appareil) n'est jamais réécrit et revient au retrait ou avec la clé à `false`. Sans la clé, la greffe garde la portée et la lampe de l'utilisateur, Plein jour compris |
+
+Deux réglages de **scène**, posés hors refus de terrain seulement, appliqués à la scène refaite suivante (l'add-on
+reçoit ensuite `scene(ctx, "refaite")` ; `ctx.rendu` change à ce moment-là) :
+
+| Clé | Effet |
+|---|---|
+| `masquerPoi: ["vehicule", …]` | tags de POI (premier tag, celui de l'icône) dont la vue ne dessine plus rien (volume, panneau, fiche) **et** qui sortent de la règle du pas (`bloque`, `libre`, `placer`, marche de l'utilisateur) ; un POI jonction n'est jamais masqué (ses passages 🪜 en dépendent). Les connecteurs de lecture (`getEditorPoints`…) les rendent toujours : l'add-on y lit leur place pour dessiner les siens. `[]` ou `null` rend tout |
+| `rendu: "structures"` | rendu imposé (`"mixte"`, `"structures"`, `"galerie"`) : bouton du rendu grisé (« indisponible pendant une partie »), `KtaVue3D.basculerRendu` refusé, rien retenu pour le plan (`setPlanRenduVue3D` jamais appelé) ; `null` ou une valeur inconnue rend le rendu de l'utilisateur |
+
+🔒 Une urgence ou un suivi du tracker qui commence **pendant** la greffe lève `masquerPoi` et `rendu` (veille toutes
+les 0,5 s, `vue3dApi.js > _veillerTerrain`) : la vue redevient celle du terrain ; l'add-on les redemande une fois le
+refus passé. Tous deux sont rendus au retrait, plantage compris.
 
 Deux **facteurs** (nombre de 0 à 1, 1 = normal, rendus au retrait) :
 
@@ -165,11 +210,17 @@ Tout est **en lecture seule** ; un add-on n'écrit que dans son état, son group
 | Distances | `formatDistance(m, décimales)` |
 | Installation | `KtaExtensions.etat().etat`, `KtaInstance.etat().reglages` |
 | État de terrain | `getTrackingActif()`, `EmergencyMode.isActif()`, `SecoursMode.isOpen()` |
+| Rendu | `ctx.rendu` ; plan dessiné en structures : `getStructures()` / `getAllEmbeddedStructures()` du niveau |
+
+La **caméra** reste à la vue : elle la replace à chaque image (hauteur d'yeux, cap, tangage). Un add-on y accroche
+des objets (bras, tableau de bord) mais ne la déplace pas ; aucune prise ne la lui confie.
 
 ## Interdits
 
 - Écrire dans la session (`KtaSessionStore`, clés `myktamap_session_v1_…`), le tracker, les filtres, l'itinéraire
-  de l'app, `data/` — l'add-on joue, il ne modifie pas le relevé ni la sortie de l'utilisateur.
+  de l'app, le rendu retenu du plan, `data/` — l'add-on joue, il ne modifie pas le relevé ni la sortie de
+  l'utilisateur. Déplacer la vue : `ctx.placer` seul (jamais `KtaVue3D.placer`, outil des checkups sans règle du
+  pas).
 - Appeler le réseau (autre que charger ses propres fichiers), charger un script tiers.
 - Script en ligne (`onclick=`, `<script>` sans `src`), popups natives, couleur en dur dans un `style=` (jetons
   `var(--kta-…)` ; les couleurs d'objets 3D sont des couleurs de scène, en `0x…`), HTML non échappé dans une fenêtre.
@@ -186,10 +237,12 @@ hors du goulot (`check-notifs.js`).
 
 1. Créer `addons/<nom>/js/<fichier>.js` : en-tête de licence, en-tête ≤ 20 lignes (rôle, ce qu'il expose, pièges),
    IIFE, `"use strict"`, inscription `window.KtaAddons.<nom> = { lancer }`, logs préfixés `[<Nom>]`.
-2. Écrire `addons/<nom>/addon.json` (table ci-dessus) : prise, code, entrée, TOUS les fichiers, titre fr/en/es.
+2. Écrire `addons/<nom>/addon.json` (table ci-dessus) : prise, code, entrée, TOUS les fichiers, `utilise` s'il
+   charge les fichiers d'une bibliothèque, titre fr/en/es.
 3. Ajouter `<nom>` à `addons/index.json`. Rien dans `js/` ni `sw.js` ; `scripts/check-addons.js` (pre-commit)
-   refuse un dossier non listé, un fichier oublié, un code que la vue 3D n'émet pas ou déjà pris. Un code nouveau
-   (autre geste) se code dans la vue 3D, avec l'accord de qui la tient.
+   refuse un dossier non listé, un fichier oublié, un code que la vue 3D n'émet pas ou déjà pris, un `utilise` vers
+   un dossier absent, vers lui-même, hors d'`addons/` ou en boucle, une bibliothèque qui a de quoi se lancer. Un code
+   nouveau (autre geste) se code dans la vue 3D, avec l'accord de qui la tient.
 4. Dans `lancer()` : les refus de terrain (ci-dessus), l'activation sur installation, puis `KtaVue3D.greffer`.
 5. Respecter le cycle de vie (reprise du contexte !) et appeler `ctx.sale()` seulement quand quelque chose bouge.
 6. Une section du checkup `scripts/smoke/checkup-vue-3d.js` qui joue l'add-on sur des objets **fictifs** (prévoir un
@@ -342,7 +395,8 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
   gouttes (« plic » qui monte, puis écho ; toutes les 4 à 11 s) et éboulis lointains au hasard ; pas de bruit de
   respiration ni d'essoufflement (décision produit : seul le cœur bat à bout de souffle). 🩸 Rien ne revient à intervalle fixe : un
   son régulier se lit comme un bip ou un métronome.
-- **Checkup** : `checkup-vue-3d.js` § 21 (prise, code) et § 23 (jeu, avec `KtaAddons.mkmg.essai` : `vider`, `poser`,
+- **Checkup** : `checkup-vue-3d.js` § 21 (prise, code), § 21 bis (`KTA_V3D_SEUL=prise` : `placer`, `masquerPoi`,
+  `rendu`, refus de terrain, retrait sans trace, manifeste `utilise`) et § 23 (jeu, avec `KtaAddons.mkmg.essai` : `vider`, `poser`,
   `sante`, `chrono`, `tenaille`, `pile`, `viser`, `rage`, `rageFin`, `vague` ; `poser` accepte `rampant`, `hurleur`,
   `gardien`, `silhouette`, `pile`, `fumigene` ; `fumigenes` règle le stock, `nuage` pose un nuage), § 23 bis (page à
   part, `KTA_V3D_SEUL=mkmg` : silhouette — deux allures, vitesse par vague, lampe qui vacille, pile × 2, recul et
@@ -360,13 +414,15 @@ embuscades, nuages de fumigène, un monde par niveau), `js/son.js`
 > Tu écris un add-on pour MyKTAMap (PWA vanilla JS + Leaflet + three.js, sans bundler, CSP `script-src 'self'`).
 > Lis `docs/architecture/addons.md` en entier. Un add-on vit dans `addons/<nom>/`, s'inscrit dans
 > `window.KtaAddons.<nom> = { lancer }`, se déclare dans `addons/<nom>/addon.json` (+ `addons/index.json`), est lancé
-> par un code de la vue 3D déclaré dans ce manifeste et se greffe
-> par `KtaVue3D.greffer({ scene, surImage, demonter })` : il dessine dans `ctx.groupe` (mètres) et `ctx.hud`, se
-> déplace avec `ctx.bloque` / `ctx.libre`, demande une image par `ctx.sale()`, règle la vue par `ctx.regler(…)`.
-> Il lit le plan en lecture seule (POI, tracés, zones, `Pathfinder`, `RoadGraph`) et n'écrit jamais la session, le
-> tracker, les filtres ni `data/`. Pas de réseau, pas de script en ligne, pas d'`alert`, couleurs CSS en
-> `var(--kta-…)`, textes fr/en/es dans son code, clés locales `myktamap_<nom>_…`, chaque fichier dans
-> `sw.js > ASSETS_TO_CACHE`. Refus pendant le suivi du tracker, une sortie d'urgence ou le Secours ; sur une
+> par le bouton 🎮 de la vue 3D (ou, secret, par un code déclaré dans ce manifeste) et se greffe
+> par `KtaVue3D.greffer({ scene, surImage, demonter })` : il dessine dans `ctx.groupe` (mètres) et `ctx.hud`, teste
+> ses mouvements avec `ctx.bloque` / `ctx.libre`, déplace le joueur par `ctx.placer(x, y, cap)` (règle du pas de la
+> vue, `false` = refusé), demande une image par `ctx.sale()`, règle la vue par `ctx.regler(…)` (dont
+> `masquerPoi: [tags]` et `rendu`). Tout est rendu à son retrait. Il lit le plan en lecture seule (POI, tracés,
+> zones, `Pathfinder`, `RoadGraph`) et n'écrit jamais la session, le tracker, les filtres ni `data/`. Pas de réseau,
+> pas de script en ligne, pas d'`alert`, couleurs CSS en `var(--kta-…)`, textes fr/en/es dans son code, clés locales
+> `myktamap_<nom>_…` ; TOUS ses fichiers dans le manifeste (`fichiers`, et `utilise` pour une bibliothèque partagée) :
+> le précache les lit là. Refus pendant le suivi du tracker, une sortie d'urgence ou le Secours ; sur une
 > installation reliée, seulement si `KtaInstance.etat().reglages.addons.<nom> === true`. Reprise du contexte WebGL :
 > tout refaire sans `dispose()`. Tests : une section de `scripts/smoke/checkup-vue-3d.js` sur objets fictifs, dans
 > une copie de travail séparée.

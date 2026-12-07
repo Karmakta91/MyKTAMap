@@ -30,7 +30,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.38.0";
+const CACHE_NAME = "myktamap-cache-v2.39.0";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -713,7 +713,8 @@ async function _cacheWithRetry(cache, asset, attempts) {
 }
 
 // Fichiers des add-ons livrés : addons/index.json, puis chaque addons/<nom>/addon.json (`fichiers`), tous précachés
-// avec la phase 2. Mêmes règles de nom et de chemin que js/ktaAddons.js ; un manifeste illisible est sauté.
+// avec la phase 2, bibliothèques comprises (un dossier `utilise` est listé lui aussi : check-addons.js). Mêmes règles
+// de nom et de chemin que js/ktaAddons.js ; un manifeste illisible est sauté.
 // 🩸 Réseau d'abord, cache ensuite : l'install lit la version déployée, l'inspecteur hors ligne celle déjà en cache.
 async function _jsonAddons(url) {
   try {

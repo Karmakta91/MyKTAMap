@@ -8946,6 +8946,8 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   transition: color 0.15s;
 }
 .kta-toast-close:hover { color: var(--kta-texte); }
+/* Bouton d'un toast (oomGuard.js > opts.action) : touchable malgré la pile qui laisse passer les touchers. */
+.kta-toast-action { pointer-events: auto; flex-shrink: 0; align-self: center; }
 html.kta-theme-light .kta-toast { box-shadow: 0 4px 16px var(--kta-light-shadow); }
 @keyframes kta-toast-in {
   from { opacity: 0; transform: translateY(-10px); }
@@ -20662,6 +20664,16 @@ html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
 .kta-detect-bandeau > * { flex: 0 0 auto; }
 .kta-detect-bandeau > .kta-racc-info, .kta-detect-bandeau > .kta-detect-aide-retirer,
 .kta-detect-bandeau > .kta-detect-titre { width: 0; min-width: 100%; }
+/* Bouton d'aide du bandeau (detectionStructures.js > ouvrir) : rond posé à cheval sur le bord haut, à droite, hors
+   du flux pour ne pas hausser le bandeau. */
+.kta-detect-bandeau > .kta-detect-entete { position: absolute; top: -16px; right: 10px; }
+.kta-detect-entete > .kta-aide-ctx-btn {
+  min-width: 32px; min-height: 32px; padding: 0; margin: 0; border-radius: 50%;
+  background: var(--kta-surface); border: 1px solid var(--kta-bordure);
+}
+.kta-detect-entete > .kta-aide-ctx-btn:hover, .kta-detect-entete > .kta-aide-ctx-btn:focus-visible {
+  background: var(--kta-surface-2);
+}
 .kta-detect-apercu.kta-detect-galerie { stroke-linejoin: round; }
 .kta-detect-apercu.kta-detect-trait.kta-detect-retire { fill: none; }
 .kta-detect-accroche { stroke: var(--kta-sur-accent); fill: var(--kta-accent); fill-opacity: 1; stroke-width: 2; }

@@ -401,6 +401,23 @@ ce qui est en pixels (calques, géoréf, calibrations) doit être dans ce repèr
   sait dans quel repère il a saisi.
 Checkup : `scripts/smoke/checkup-rognage.js` (pixel lu dans les tuiles du ZIP, Chromium et WebKit).
 
+🩸 **Tuiles reprises en mode Modifier, image jamais décodée** (`_sourceTuilesV2`, `_tuilesReprisables`,
+`_reprendreTuilesV2`). Au chargement du ZIP, les tuiles V2 sont seulement nommées ; si le jeu est complet (toutes les
+tuiles que `_tuilesAttendues` déduit des dimensions du plan et du manifeste `tiling` : version ≥ 2, `maxNativeZoom`
+0), il est retenu avec le fichier ZIP. À la génération, tuilage V2 coché, **aucune image choisie** et image du ZIP =
+celle de son plan-config : tuiles et manifeste recopiés tels quels du ZIP source (relu à ce moment, octets sans
+décodage ni ré-encodage, rangés en `STORE`), dimensions et `plan.rognage` gardés. L'image de base n'est alors **jamais
+décodée** (elle part dans le ZIP par ses octets). Sinon (image remplacée, plan V1 passé en V2, ZIP sans tuiles ou jeu
+incomplet, comme le ZIP préparé par « Régénérer en haute résolution », qui retire `tiling`) : tuilage comme avant.
+Pourquoi : un téléphone à court de mémoire décode un grand JPEG réduit (6/8 : réduction DCT du décodeur) et
+`naturalWidth`/`naturalHeight` le disent sans erreur ; le plan retuilé sortait à 75 %, ses calques hors de l'image.
+🩸 **Image réduite par le navigateur = refus** (`_imageReduite`, `_erreurImageReduite`) : le tuilage compare la
+surface décodée à celle de l'en-tête du fichier (`_lireDimensionsEntete` : SOF du JPEG, IHDR du PNG, WebP, GIF ;
+surface, car une orientation EXIF échange les côtés) ; plus petite → `ktaAlerte` « Cet appareil ne peut pas ouvrir
+l'image en entier… » (`gen.err.imageReduite`), aucun ZIP. En-tête illisible : pas de verdict, tuilage comme avant.
+Même garde à « Détecter » dans le Générateur (option `verifier` de `KtaDetectionGenerateur.ouvrir`).
+Checkup : `scripts/smoke/checkup-maj-tuiles-reprises.js` (navigateur simulé qui décode à 75 %, décodages comptés).
+
 #### 58.5 bis Niveaux en hauteur (sol, hauteur, écart)
 
 Sous la case multi-niveau, la table de `profondeurNiveaux.js` (la même que ⚙️ Réglages) : `_plannerRendreNiveaux`
@@ -717,7 +734,9 @@ image changée, vue hors image, niveau inconnu, transfert et purge). Mesures : `
 
 `js/majPlan.js` (`window.MajPlan.ouvrir`) · Générateur prérempli : `createConf.js > window.ktaGenerateurMaj` ·
 garde-fou `scripts/check-maj-plan.js` · parcours réel `scripts/smoke/checkup-maj-plan.js` (relevé fictif rendu
-local, calque corrigé + objets dessinés → Générateur → ZIP relu → remplacement → rechargement).
+local, calque corrigé + objets dessinés → Générateur → ZIP relu → remplacement → rechargement) · plan V2 :
+`scripts/smoke/checkup-maj-tuiles-reprises.js` (tuiles reprises octet pour octet, image jamais décodée, refus d'une
+image réduite par le navigateur).
 
 **Où** : tuile **🔄 Mettre à jour le plan** dans ⬆️ Exporter (section 🗺️ Plan, `interface.js > _MODAL_EXPORT`) et
 bouton en tête des calques de ≡ Filtres (`filterPanel.js > _renderDataLayersSection`, absent en lecture seule).
@@ -729,7 +748,7 @@ bouton en tête des calques de ≡ Filtres (`filterPanel.js > _renderDataLayersS
 | 1. Calques en modification | `CalqueSession.listeRapatries()`, cochés d'office ; chacun remplace son fichier par `contenuCalque(id)` (même contenu que « 💾 Exporter », sans téléchargement). Les tableaux de la copie remplacent ceux du fichier, **vides compris** ; les autres champs du fichier d'origine (relu par `fetch`) restent. |
 | 2. Objets à la main | `candidatsAjout()` groupés comme la Conversion : points par **première** étiquette (un objet ne part que dans un calque), tracés / zones / structures par type (customs compris). Par groupe : calque du plan, **nouveau calque** (nom saisi → id `slug`, unique, jamais `editor` ; même nom = même calque) ou laissé dans la session. 10 calques de données au plus (plafond du Générateur). |
 | 2 bis. Repères relevés | `KtaReperes.aIntegrer()` : changements de la liste de session que le fichier du plan n'a pas (repère neuf ou plus récent, repère du plan retiré ; une trace sur un repère inconnu du plan ne compte pas). À eux seuls, ils ouvrent l'assistant et passent l'étape (ligne « Repères relevés : N changement(s)… ») ; le Générateur les verse (`generateur.fusionnerSession(planId)`). Rien à verser du tout : `maj.rien`. |
-| 3. Générateur | `ktaGenerateurMaj({ planId, zip, calques, legende, onZip })` : ZIP actuel du plan (copie gardée, sinon l'extension, sinon `plan.zip` de l'index ; plan du site en dossier → le Générateur demande qu'on dépose le ZIP), mode Modifier, chaque calque posé sur SA ligne (`item._ktaFichierMaj`, ligne créée pour un nouveau calque, cadre doré `.kta-planner-layer-maj`), légende des types versés absorbée dans la légende du plan (`window.ktaLegendePourCalque(contenu, clés de PLAN_CONFIG.icons)` : même sous-ensemble que la conversion, plus les anciens tags du plan rendus modifiables ; une entrée de même id **remplace** celle du plan, `_absorberLegendeCalque(…, { entreesGagnent: true })`, sinon une icône changée ou un renommage ne passeraient pas) ; l'image data-URI d'un ancien tag rendu modifiable remplace celle de sa ligne « Icônes » et s'écrit dans `icons` (`_iconesDepuisLegende`, jamais pour un `cust-…`), « Inclure les photos » coché. **Échelle recalibrée dans l'app** (⚙️ Réglages, `config.js > getPlanScale(planId)`) ≠ celle du ZIP : elle remplace celle du ZIP dans le champ, dite dans le statut et sous le champ (`_appliquerEchelleRecalibree`) — 🩸 sinon le nouveau ZIP repartait avec l'ancienne échelle, et une autre version (autre id) perdait la recalibration jusque sur l'appareil. **Calage GPS des Réglages** (`KmzExport.getCalibration(planId)`, valide et dans l'image) ≠ celui du ZIP : il remplace `plan.georef` avant le préremplissage, dit dans le statut (`_georefReglagesPourMaj`, décision produit « les Réglages gagnent », `vue-osm.md` § 2.2). L'utilisateur vérifie et génère. **Tuilage V2** : le plan est d'abord **fermé** pour libérer la mémoire (ci-dessous). |
+| 3. Générateur | `ktaGenerateurMaj({ planId, zip, calques, legende, onZip })` : ZIP actuel du plan (copie gardée, sinon l'extension, sinon `plan.zip` de l'index ; plan du site en dossier → le Générateur demande qu'on dépose le ZIP), mode Modifier, chaque calque posé sur SA ligne (`item._ktaFichierMaj`, ligne créée pour un nouveau calque, cadre doré `.kta-planner-layer-maj`), légende des types versés absorbée dans la légende du plan (`window.ktaLegendePourCalque(contenu, clés de PLAN_CONFIG.icons)` : même sous-ensemble que la conversion, plus les anciens tags du plan rendus modifiables ; une entrée de même id **remplace** celle du plan, `_absorberLegendeCalque(…, { entreesGagnent: true })`, sinon une icône changée ou un renommage ne passeraient pas) ; l'image data-URI d'un ancien tag rendu modifiable remplace celle de sa ligne « Icônes » et s'écrit dans `icons` (`_iconesDepuisLegende`, jamais pour un `cust-…`), « Inclure les photos » coché. **Échelle recalibrée dans l'app** (⚙️ Réglages, `config.js > getPlanScale(planId)`) ≠ celle du ZIP : elle remplace celle du ZIP dans le champ, dite dans le statut et sous le champ (`_appliquerEchelleRecalibree`) — 🩸 sinon le nouveau ZIP repartait avec l'ancienne échelle, et une autre version (autre id) perdait la recalibration jusque sur l'appareil. **Calage GPS des Réglages** (`KmzExport.getCalibration(planId)`, valide et dans l'image) ≠ celui du ZIP : il remplace `plan.georef` avant le préremplissage, dit dans le statut (`_georefReglagesPourMaj`, décision produit « les Réglages gagnent », `vue-osm.md` § 2.2). L'utilisateur vérifie et génère. **Tuilage V2** : image inchangée, les tuiles du ZIP sont **reprises telles quelles**, sans décoder l'image (§58.5) ; le plan est d'abord **fermé** pour libérer la mémoire (ci-dessous), reprise comprise. |
 | 4. Suite | `onZip(blob, nom, { planFerme })` remplace le téléchargement et « Publier » du Générateur ; plan fermé : la fenêtre le dit, « Fermer » ou « Télécharger » laissent l'accueil (le plan en tête de « Reprendre »). **Plan local** : ⬇️ Télécharger ou 🔄 Remplacer dans l'app (`chargerZipFichier(fichier, preset, { planId: <même id>, storeBlob: true })` : session, calage, photos, favoris restent attachés). **Plan d'extension** : ☁️ Publier la nouvelle version si `KtaExtensions.versionAutorisee(id)` (prise `publierVersion`, `community-server-line.md` §3 ; avancement dans la fenêtre : ligne d'état et barre, texte commun `ktaTexteAvancementPublication`), puis réouverture sur la nouvelle version ; sinon téléchargement seul (droit de modification : il prépare, la personne qui gère publie). **Plan du site** : téléchargement (l'administrateur remplace le ZIP). |
 | Après | Après un remplacement ou une publication : `ktaConfirm` propose de **rendre les calques** (`restituer`, partagée sur un plan d'extension) et de **retirer de la session les objets versés** (`CalqueSession.retirerIntegres(uids, T)`), sinon doublons. Plan encore ouvert : proposé AVANT le rechargement, la session rechargée est déjà propre. Plan fermé par le Générateur : proposé APRÈS la réouverture, sur la session restaurée (celle d'un plan fermé ne s'enregistre plus, `SessionPersist.onPlanUnload`) ; 🩸 la fenêtre « Session précédente restaurée » est alors **retenue** jusqu'après le retrait (`SessionPersist.retenirModale` / `libererModale` dans un `finally`, valable pour la seule ouverture suivante) et ne s'ouvre que si la session restante n'est pas vide, avec ses vrais chiffres — sinon elle annonçait les objets que le retrait enlève. Nouveau nom de la version : `SessionPersist.renommerSession(id, nom)` le déclare avant le chargement ; l'ouverture accepte alors la session de l'ancien nom et la réécrit sous le nouveau (🔒 seul ce chemin : ailleurs, un autre nom garde la question « Session d'une autre version du plan »). Remplacement raté : le ZIP part en téléchargement. Checkups : `checkup-maj-plan.js` (deux passes : version changée, puis version et nom), `checkup-icones-legende.js` (icônes de légende et anciens tags à travers la régénération, puis le ZIP seul dans un navigateur neuf). |
 
@@ -755,7 +774,8 @@ reçoivent jamais de trace (restitution).
 - un calque dont le fichier ne porte pas son id (`roads.json` pour le calque `galeries`) ressortait **vide** : le
   fichier d'origine de la ligne est retenu (`item.dataset.ktaFichier`), ordre : fichier choisi sur la ligne >
   fichier de l'assistant > fichier d'origine > `<id>.json` ;
-- les tuiles V2 du ZIP source ne sont plus extraites en `Blob` (la génération les refait depuis l'image de base).
+- les tuiles V2 du ZIP source ne sont pas extraites en `Blob` : seulement nommées, relues dans le ZIP à la génération
+  quand elles sont reprises (§58.5).
 
 **Chemin manuel sur le ZIP d'un plan d'extension** (fiche ℹ️ › 💾, déposé dans le Générateur en mode Modifier) :
 `_chargerZipModifier` retient l'empreinte du ZIP (`_plannerSourceZip` : SHA-256 de la vérification denylist, taille,
@@ -771,7 +791,8 @@ ou « Aucun : publier comme nouveau plan » ; sinon proposition de plan neuf com
 explication, téléchargement seul. Dans les deux cas, **Publier comme nouveau plan** (3e bouton de `ktaConfirm`,
 `publierPlan`) reste un choix explicite : jamais de second plan d'office. Garde-fou : `check-extensions.js` §7.
 
-**Limites** : un plan V2 est retuilé en entier à chaque mise à jour (lent sur téléphone, comme le mode Modifier) ;
+**Limites** : un plan V2 dont on remplace l'image est retuilé en entier (lent sur téléphone ; refusé si l'appareil
+ne décode pas l'image en entier) ;
 la légende du plan éditée depuis le Générateur ouvert sur un plan affiché échange brièvement la légende de session
 (§58.2) ; sur une installation reliée, les appareils encore sur l'ancienne version voient les objets retirés
 disparaître de leur session avant d'avoir rouvert le plan.
@@ -1301,9 +1322,19 @@ les galeries → tracés » plus bas.
 - **Couleurs par plan** sur l'appareil : `myktamap_detect_couleurs_v1_<plan>` (classes `a`, `b`, `f`, et `g` des
   galeries), jamais dans la session ni dans
   l'export du profil (exclues dans `profileExportImport.js`), retirées avec le plan (`purgeAssociatedData`).
+- **Corriger après coup** : rien dans le bandeau ne retouche une structure posée ; la retouche est celle de la carte
+  (`ajusterSommets.js`, appui long). Pour qu'elle se découvre : après le premier « Ajouter » qui pose une surface
+  (pilier, mur…) sur la carte (`ctx.astuceRetouche`, absent au Générateur), un toast `success` une fois par appareil
+  (`myktamap_detect_astuce_retouche_v1` = `"1"`), avec un bouton **Aide** (`OOMGuard.showToast` > `opts.action`) vers
+  la fiche d'aide `detection` (`interfaceDocs.js > AIDE_SECTIONS`). 🩸 Toast tu par le réglage des notifications : la
+  clé n'est pas posée, l'astuce revient au prochain « Ajouter ». Le bandeau garde un support (`.kta-detect-entete
+  .kta-aide-ctx-entete`, rond à cheval sur son bord haut, hors du flux) que `_majBandeau` remet après chaque
+  réécriture : le bouton d'aide contextuelle (`AIDE_PAR_MODALE["kta-detect-bandeau"]`, même fiche, au Générateur
+  aussi) n'est posé qu'à l'entrée du bandeau dans la page. Une rangée de plus haussait le bandeau sur la carte.
 - Vue tournée : redressée et rotation bloquée pendant le parcours (`MapBearing.suspend("detection")`). Plan quitté :
   parcours fermé (`main.js > _libererRessourcesPlanPrecedent`). Lecture seule : refusé (`ktaEditionRefusee`).
-- Garde-fous : `scripts/check-detection.js` (moteur, pre-commit) · `scripts/smoke/checkup-detection.js` (parcours) ·
+- Garde-fous : `scripts/check-detection.js` (moteur, pre-commit) · `scripts/smoke/checkup-detection.js` (parcours,
+  astuce du premier « Ajouter », bouton d'aide du bandeau) ·
   `scripts/smoke/checkup-remplir.js` (Remplir au clic) · `scripts/smoke/checkup-remplir-front.js` (Remplir sur un
   front : suivi du trait, arrêt au carrefour, raccord exact) · `scripts/smoke/checkup-remplir-annuler.js` (retirer un
   remplissage au toucher, par Ctrl+Z ou « Retirer le dernier », structures et galeries, historique global intact) ·

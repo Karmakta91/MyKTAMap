@@ -200,6 +200,9 @@ deviner autrement (refus « Lecture seule », fin d'un import dont les objets so
 la table, PDF trop lourd ajouté à l'histoire) porte `important: true`. Une réussite s'émet en `success` (icône ✅,
 liseré `--kta-ok`), jamais en `warn` : ⚠️ sur une réussite ment sur ce qui s'est passé.
 `opts.groupe` fusionne les toasts d'un même groupe émis à quelques ms d'écart.
+`opts.action` `{ libelle, onClick }` ajoute un bouton (`kta-btn kta-btn-ghost kta-btn-small kta-toast-action`, seul
+élément touchable de la pile avec la croix) : le toucher ferme le toast et lance l'action ; un toast à bouton reste
+10 s (ignoré avec `opts.groupe`). Exemple : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
 - **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée), le plus récent en bas, **3 visibles
   au plus** ; au-delà, le plus ancien part, une erreur en dernier. Un message identique déjà affiché redescend au
   lieu de doubler. `info` et `success` partent seuls après 6 s, `warn` et `error` après 10 s. Le plus récent
