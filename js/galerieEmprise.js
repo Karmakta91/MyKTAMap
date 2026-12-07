@@ -1372,13 +1372,58 @@
     return _niche(C, { x: pp.x, y: pp.y, w: pp.w }, x, y);
   }
 
-  // Place du volume de passage de p au niveau donné (_placeVolume) → { x, y, ang, entree, ramene, raccord, niche }
-  // | null.
+  // ⚠️ contrat (décision produit) — escalier à CIEL OUVERT : un escalier (jes, eso) qui raccorde un sol abaissé qui
+  // débouche (poiJonction.js > debouche : POI dans le contour, sans raccord validé à ce niveau) est posé dans le trou,
+  // aux deux niveaux du débouché, à la même place et dans le même sens (la vis vue d'en bas se superpose à celle vue
+  // d'en haut) : ni niche, ni bouche, ni cadre (vue3dObjets.js > _puits). Le palier du niveau de la zone regarde le
+  // bord du contour le plus proche du POI ; la cage est poussée jusqu'à ce bord (côté du palier sur le bord) si elle
+  // y tient tout entière dans le contour, sinon elle reste au POI, tournée vers lui. Ne dépend que du POI et du
+  // contour (aucun rendu, aucun tracé). → place (`aCiel` : « zone » au niveau du trou, « fond » à celui du dessous ;
+  // vue3dNiveaux.js > _calculerVolumesDuNiveau tourne la vis du fond pour que son palier d'arrivée soit celui-ci) |
+  // null. 🩸 Un contour plus petit que la cage : elle déborde du trou (cachée par le sol et le plafond autour).
+  function _placeCielOuvert(p, niveau, sc) {
+    const J = window.KtaPoiJonction, tag = (Array.isArray(p.tags) && p.tags[0]) || "";
+    if (!J || typeof J.debouche !== "function" || J.moyen(tag) !== "escalier") return null;
+    const db = J.debouche(p), P = db && db.zone && Array.isArray(db.zone.points) ? db.zone.points : null;
+    if (!P || P.length < 3 || (niveau !== db.d.niveau && niveau !== db.d.dessous)) return null;
+    if (J.accroches(p).some(function (q) { return q.level === niveau; })) return null;
+    let best = null;
+    for (let i = 0; i < P.length; i++) {
+      const A = P[i], B = P[(i + 1) % P.length], dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy;
+      if (!(l2 > 1e-12)) continue;
+      const t = Math.max(0, Math.min(1, ((p.x - A.x) * dx + (p.y - A.y) * dy) / l2));
+      const bx = A.x + t * dx, by = A.y + t * dy, dist = Math.hypot(bx - p.x, by - p.y);
+      if (!best || dist < best.d - 1e-9) best = { d: dist, x: bx, y: by, nx: -dy, ny: dx };
+    }
+    if (!best) return null;
+    // Vers le bord : du POI au point le plus proche ; POI sur le bord, la normale du côté hors du contour.
+    let ux = best.x - p.x, uy = best.y - p.y, l = Math.hypot(ux, uy);
+    if (l < 0.01 * sc) {
+      l = Math.hypot(best.nx, best.ny);
+      ux = best.nx / l; uy = best.ny / l;
+      if (_dansAnneau(P, best.x + ux * 0.05 * sc, best.y + uy * 0.05 * sc)) { ux = -ux; uy = -uy; }
+    } else { ux /= l; uy /= l; }
+    const a = PASSAGE.escalier[0] / 2 * sc, b = PASSAGE.escalier[1] / 2 * sc, jeu = 0.01 * sc;
+    const cx = best.x - ux * a, cy = best.y - uy * a;
+    // Cage poussée au bord : ses coins, rentrés d'un centimètre, tous dans le contour.
+    const tient = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(function (k) {
+      const s = k[0] * (a - jeu), t = k[1] * (b - jeu);
+      return _dansAnneau(P, cx - ux * s + uy * t, cy - uy * s - ux * t);
+    });
+    const x = tient ? cx : p.x, y = tient ? cy : p.y;
+    return { x: x, y: y, ang: Math.atan2(-uy, -ux), entree: -1, ramene: Math.hypot(x - p.x, y - p.y) > 1e-6,
+      raccord: false, aCiel: niveau === db.d.niveau ? "zone" : "fond" };
+  }
+
+  // Place du volume de passage de p au niveau donné (_placeVolume) → { x, y, ang, entree, ramene, raccord, niche,
+  // aCiel } | null.
   function _placePassageDans(p, niveau, C) {
     const d = _departPassage(p, niveau);
     if (!d) return null;
     const tag = (Array.isArray(p.tags) && p.tags[0]) || "default", esc = _estEscalier(tag);
     const J = window.KtaPoiJonction, ech = !ACCES[tag] && !!J && J.moyen(tag) === "echelons" && J.estJonction(p);
+    const ciel = esc ? _placeCielOuvert(p, niveau, C.sc) : null;
+    if (ciel) return ciel;
     const pl = (d.raccord && esc && _nicheAuRaccord(C, d.x, d.y)) ||
       _placeVolume(d.x, d.y, _demiTravers(tag), d.raccord ? Object.assign({}, C, { tubes: false }) : C,
         ech ? "puits" : ACCES[tag] === "bassin", esc, BLOQUE[tag] === "cone", !!PAROI[ACCES[tag]]);
@@ -1941,8 +1986,9 @@
     const n = Number.isInteger(niveau) ? niveau : null;
     const m = modele(n, rendu === "mixte");
     if (!m) {
-      const d = _departPassage(p, n);
-      return d ? { x: d.x, y: d.y, ang: 0, entree: 0, ramene: false, raccord: d.raccord } : null;
+      const d = _departPassage(p, n), sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale) || 1;
+      const ciel = d && _estEscalier((Array.isArray(p.tags) && p.tags[0]) || "") ? _placeCielOuvert(p, n, sc) : null;
+      return ciel || (d ? { x: d.x, y: d.y, ang: 0, entree: 0, ramene: false, raccord: d.raccord } : null);
     }
     const C = { sc: m.sc, pieces: m.pieces, aretes: m.aretes, plusProche: m.plusProche, pres: m.piecesPres,
       tubes: rendu === "mixte" || rendu === "galerie", enChambre: m.enChambre, tubeAu: m.tubeAu };

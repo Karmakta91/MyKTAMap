@@ -2202,24 +2202,27 @@
     ajouter(lots.opaque, e.mats.opaque, 0, "passage");
     ajouter(lots.lumineux, e.mats.lumineux, 1, "cadre");
     if (v.acces) _ajouterAcces(lots, ajouter);
-    let y0 = Infinity, y1 = -Infinity;
+    let y0 = Infinity, y1 = -Infinity, yo = -Infinity;
     [lots.parois, lots.paroisPente, lots.opaque].forEach(function (l) {
       for (let i = 1; i < l.p.length; i += 3) { y0 = Math.min(y0, l.p[i]); y1 = Math.max(y1, l.p[i]); }
     });
+    for (let i = 1; i < lots.opaque.p.length; i += 3) yo = Math.max(yo, lots.opaque.p[i]);
     const n = function (l) { return l.p.length / 9; };
     v.stats = { triangles: n(lots.parois) + n(lots.paroisPente) + n(lots.opaque) + n(lots.lumineux),
-      bouchesSol: n(lots.sol),
+      paroisPassage: n(lots.parois), bouchesSol: n(lots.sol),
       bouchesPlafond: n(lots.plafond) + n(lots.plafondConduit), conduit: v.conduit || null,
       cadre: n(lots.lumineux) > 0, yMin: Number.isFinite(y0) ? +y0.toFixed(2) : null,
-      yMax: Number.isFinite(y1) ? +y1.toFixed(2) : null,
+      yMax: Number.isFinite(y1) ? +y1.toFixed(2) : null, yMaxOpaque: Number.isFinite(yo) ? +yo.toFixed(3) : null,
       cielVu: g.children.some(function (o) { return o.userData.famille === "ciel"; }),
       marches: v.relMarches || null, margelle: v.margelleRel || null };
     if (v.acces) Object.assign(v.stats, _statsAcces(v, lots, g));
     // Masse au sol : un volume sans bouche ni trémie (formes des POI : plaque, ossuaire, outil, fontis, véhicule,
     // porte…) est posé sur le sol local à son centre ; un passage troué (puits, galerie inclinée) reste au sol du
-    // niveau (ses bouches marquent le gabarit à y = 0). La chatière suit le sol point par point (_coupesChatiere).
-    if (!vv && v.genre !== "pente" && !v.chatiere && !n(lots.sol) && !n(lots.plafond) && !n(lots.plafondConduit) &&
-        !Object.keys(lots.trous).length && Number.isFinite(v.cx) && Number.isFinite(v.cz)) {
+    // niveau (ses bouches marquent le gabarit à y = 0), l'escalier à ciel ouvert aussi (sans bouche, dans le trou d'un
+    // débouché : posé au fond, il descendait de toute la profondeur). La chatière suit le sol point par point
+    // (_coupesChatiere).
+    if (!vv && v.genre !== "pente" && !v.chatiere && !v.aCiel && !n(lots.sol) && !n(lots.plafond) &&
+        !n(lots.plafondConduit) && !Object.keys(lots.trous).length && Number.isFinite(v.cx) && Number.isFinite(v.cz)) {
       g.position.y = _solMasse(v.cx, v.cz);
       v.stats.solLocal = +g.position.y.toFixed(3);
     }
@@ -2239,7 +2242,11 @@
     const trav = Number.isInteger(v.traverse);
     const fond = trav ? v.fond : Number.isFinite(X.basParoi) ? Math.min(X.basParoi, 0) : -L;
     const S = v.plafond ? _sommetPlafond(v, ring) : { cime: h, roche: false }, cime = S.cime;
-    if (v.sol) {
+    // Escalier à ciel ouvert dans un sol abaissé qui débouche (galerieEmprise.js > _placeCielOuvert : `aCiel` =
+    // « zone » au niveau du trou, « fond » au niveau du dessous) : du côté du trou, ni parois, ni bouche, ni dalle
+    // percée — le trou du débouché les remplace (sinon une cheminée et sa bouche restaient en l'air dans le vide).
+    const solOuvert = v.aCiel === "zone", plafondOuvert = v.aCiel === "fond";
+    if (v.sol && !solOuvert) {
       // Dalle sous notre sol (contrat de la dalle : percement) : les parois descendent au moins jusqu'à sa face du
       // dessous. 🩸 Niveau lié du dessous entremêlé : son plafond est au-dessus de notre sol et `fond` vaut 0 ; sans
       // ce minimum, la tranche serait ouverte autour de la bouche vue du dessus (fermée vue du dessous seulement).
@@ -2249,10 +2256,13 @@
       if (!e.bitsPlans && (ep > 0 || fond < -e.dalleActif)) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
       if (v.margelle && !trav) _margellePuits(v, lots, Q);
     }
-    if (v.plafond && !S.sous) { murs(h, cime); _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h); }
+    if (v.plafond && !S.sous && !plafondOuvert) {
+      murs(h, cime);
+      _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h);
+    }
     // Dalle d'un voisin du dessus entremêlé traversée par le puits qui monte (contrat de la dalle : percement) : son
     // sol et sa face du dessous troués, chacun à sa hauteur, et la tranche fermée par les parois du puits.
-    if (v.plafond && !e.bitsPlans) {
+    if (v.plafond && !e.bitsPlans && !plafondOuvert) {
       (e.entre || []).forEach(function (o) {
         if (!(o.ep > 0) || !o.bits || o.bits.sol !== GABARIT.vSolHaut || !(o.d > ENTRE.eps && o.d < h)) return;
         _quadPlat(lots.trous[GABARIT.vSolHaut] || (lots.trous[GABARIT.vSolHaut] = new Lot()), ring, o.d);
@@ -2284,7 +2294,7 @@
       const c = Q(0, 0), cote = Math.min(a, b);
       _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
-    if (v.passage) {
+    if (v.passage && !v.aCiel) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
       const or = _couleurFixe(_jetonsSombres().accent), y = 0.025;
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
@@ -2438,10 +2448,14 @@
 
   // Colimaçon d'une cage d'escalier (contrat : vue3d.js > COLIMACON, _heliceDe) : noyau plein, une dalle par marche
   // (du noyau aux parois, épaisse d'une hauteur de marche), palier du niveau au-dessus de la bouche quand une volée
-  // descend, palier d'arrivée de la volée qui monte. Un seul lot : un maillage par escalier.
+  // descend, palier d'arrivée de la volée qui monte. Un seul lot : un maillage par escalier. ⚠️ contrat : le noyau
+  // s'arrête au dessus du palier le plus haut (vu du niveau d'arrivée, rien ne dépasse de son sol). Escalier à ciel
+  // ouvert du côté du sol (v.aCiel « zone », _puits) : le palier du niveau 2 mm sous son sol, comme celui d'arrivée
+  // (aucune bouche ne retire le sol autour de lui hors du trou).
   // Relevé (etat().volumes > marches) : { haut, bas : { n, marche, dernier, H (m), delta (°), quarts } | null,
-  // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas : celui de la première marche de la
-  // volée qui descend, noyau : rayon (m), dalles : nombre de dalles posées }.
+  // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas :
+  // celui de la première marche de la volée qui descend, noyau : rayon (m), noyauHaut : dessus du noyau (m),
+  // dalles : nombre de dalles posées }.
   function _colimacon(v, lot, Q, col) {
     const C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
     let dalles = 0;
@@ -2460,19 +2474,19 @@
         quarts: f.quarts };
     };
     const R = { haut: null, bas: null, palier: milieu(0), sommet: null, entreeBas: null, noyau: C.noyau, dalles: 0 };
-    let y0 = 0, y1 = 0;
+    let y0 = 0, y1 = v.aCiel === "zone" ? -0.002 : 0;
     if (H.haut) {
       const f = H.haut, fin = d + (f.n - 1) * f.delta;
       for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, k * hm);
       // Palier d'arrivée, 2 mm sous le sol du niveau du dessus (pas de scintillement avec lui quand il est montré).
       dalle(fin, fin + C.palier, f.H - 0.002);
-      y1 = f.H;
+      y1 = f.H - 0.002;
       R.haut = rel(f);
       R.sommet = milieu(fin + d);
     }
     if (H.bas) {
       const f = H.bas;
-      dalle(-d, d, 0);
+      dalle(-d, d, H.haut ? 0 : y1);
       for (let j = 1; j < f.n; j++) dalle(-d - j * f.delta, -d - (j - 1) * f.delta, -f.H + (f.n - j) * hm);
       y0 = -f.H;
       R.bas = rel(f);
@@ -2484,7 +2498,8 @@
       const a = 2 * Math.PI * k / C.cotesNoyau;
       noyau.push(Q(C.noyau * Math.cos(a), C.noyau * Math.sin(a)));
     }
-    _prisme(lot, _sensPositif(noyau), y0, y1 + C.poteau, col, true);
+    _prisme(lot, _sensPositif(noyau), y0, y1, col, true);
+    R.noyauHaut = +y1.toFixed(3);
     R.dalles = dalles;
     v.relMarches = R;
   }

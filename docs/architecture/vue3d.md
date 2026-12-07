@@ -236,7 +236,8 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
   `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
   au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
-  est à ce bord et descend au POI.
+  est à ce bord et descend au POI. Un escalier y est à ciel ouvert, palier au bord (§ Contrats, escalier en
+  colimaçon).
   Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
   **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
   vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la
@@ -592,9 +593,23 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci) et que le **passage de tête** reste
   ≥ 1,9 m sous toute marche et tout palier (2 m : 23,3° ; 5 m : 27,5° ; 10 m : 28,2°). Altitudes réelles
   (`_etenduePassage`) : du sol du niveau au sol du niveau lié ; sans niveau lié au-dessus (`eso` vers le jour, `esf`
-  sous sa dalle), la hauteur du niveau plus 6 m (2,5 m pour `esf`). Un seul maillage par escalier (lot des passages) :
-  16 à 18 triangles par marche (702 pour 10 m). Un puits ouvert vu d'un niveau qu'il traverse (`traverse`) reste
-  sans marches.
+  sous sa dalle), la vis est dessinée sur la hauteur du niveau plus 6 m (2,5 m pour `esf`), mais **le pas s'arrête au
+  plafond du niveau** (`_heliceDe > toit` : aucune marche plus haute ne se tient ; rien ne se gravit sans issue). Le
+  **noyau s'arrête au dessus du palier le plus haut** : vu du niveau d'arrivée, rien du colimaçon ne dépasse de son
+  sol (`marches.noyauHaut`). Un seul maillage par escalier (lot des passages) : 16 à 18 triangles par marche (702
+  pour 10 m). Un puits ouvert vu d'un niveau qu'il traverse (`traverse`) reste sans marches.
+  **À ciel ouvert** (décision produit ; `galerieEmprise.js > _placeCielOuvert`, `vue3dObjets.js > _puits`) : un
+  escalier (`jes`, `eso`) qui raccorde un sol abaissé qui débouche (POI dans le contour, sans raccord validé à ce
+  niveau : `poiJonction.js > debouche`) est posé **dans le trou**, aux deux niveaux du débouché à la même place et
+  dans le même sens (`aCiel` : « zone » au niveau du trou, « fond » à celui du dessous, vis tournée de −quarts de
+  tour pour que son palier d'arrivée soit le palier du niveau du trou), sans niche, **sans bouche, cadre ni parois**
+  du côté du trou, posé au sol du niveau (jamais au fond du trou). Le palier du niveau du trou regarde le **bord du
+  contour le plus proche du POI** ; la cage est poussée jusqu'à ce bord (côté du palier sur le bord) si elle y tient
+  tout entière dans le contour, sinon elle reste au POI, tournée vers lui. Du sol du niveau du trou on passe sur le
+  palier et l'on descend ; en remontant, on sort par le palier sur le sol, hors du trou (aucune chute du palier
+  dans le trou : `_pasSurPlace`). Place calculée sur le POI et le contour seuls : la même dans les trois rendus, le
+  panneau la suit (`placesPassage`). 🩸 Un contour plus petit que la cage : elle déborde du trou, cachée par le sol
+  et le plafond autour.
   **À pied** (mode libre, hauteur d'yeux ; `vue3dDeplacement.js > _pasSurPlace`, `vue3d.js > _solColimacon`,
   `_surColimacon`) : dans la cage on ne se tient que sur une marche ou un palier ; un pas passe si la surface
   d'arrivée la plus proche de la hauteur des pieds est à 0,25 m au plus — on monte et l'on descend marche à marche,
@@ -613,9 +628,9 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   d'un passage 🪜. Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
   sous la vis est celui du trou, pas celui des pieds). Le 🪜 reste le raccourci. Vue
   d'édition, suivi du tracker, itinéraire, survol, urgence, greffe d'add-on (`ctx.libre`, `ctx.sol`) : inchangés.
-  🩸 Limites : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
-  plus de 2,1 m ; une volée sans niveau lié se gravit jusqu'à son dernier palier, sans issue. Checkup : § 14
-  undecies et § 50 septies (`KTA_V3D_SEUL=colimacon`).
+  🩸 Limite : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
+  plus de 2,1 m. Checkup : § 14 undecies (dont rien au-dessus du palier du haut, pas arrêté au plafond vers le
+  jour), § 50 septies et § 50 octies (à ciel ouvert, `KTA_V3D_SEUL=colimacon` ou `ciel-ouvert`).
 - **Aucune paroi de tube dans un passage** (mixte et galerie) : `galerieEmprise.js > _emprisesPassages` rend l'emprise
   de chaque volume du niveau (bouche + cadre doré, mêmes règles que `_volumesDuNiveau`, place et axe par le même
   calcul `_placeVolume`, jugé sur les tubes et joints seuls, dimensions

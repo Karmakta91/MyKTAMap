@@ -777,17 +777,19 @@
   // palier d'arrivée donne sur un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci :
   // _suivreColimacon) et que le passage de tête reste ≥ COLIMACON.tete sous toute marche et tout palier.
   // Sans niveau lié au-dessus (eso vers le jour, esf fermé) : la volée monte de la hauteur du niveau plus
-  // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé).
+  // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé), mais le pas s'arrête au plafond du niveau (`toit` :
+  // aucune marche plus haute ne se tient) — la vis continue au jour pour l'œil seulement, rien ne se gravit sans issue.
+  // Rien du colimaçon ne dépasse le dessus de son palier le plus haut (le noyau s'y arrête) : vu du niveau d'arrivée,
+  // rien ne se dresse au-dessus de son sol.
   // À pied (mode libre, hauteur d'yeux ; vue3dDeplacement.js > _pasSurPlace) : dans la cage, on ne se tient que sur
   // une marche ou un palier ; un pas passe si la marche d'arrivée la plus proche de la hauteur des pieds est à
   // COLIMACON.pas au plus (on monte et l'on descend marche à marche, on entre et l'on sort par le palier ou les
   // premières marches), jamais dans le noyau ; hors de la tranche du niveau, le corps reste à COLIMACON.paroi des
   // parois de la cage. La caméra suit la vis lissée (`vu` : une rampe par les milieux des marches).
   // `min` : dénivelé minimal d'une volée (données incohérentes) ; `hyst` : hystérésis de la bascule de niveau ;
-  // `poteau` : le noyau dépasse d'autant le palier du haut ; `foulee` : pas découpé près d'une cage (m) ; `lent` :
-  // allure sur les marches (part de la vitesse).
+  // `foulee` : pas découpé près d'une cage (m) ; `lent` : allure sur les marches (part de la vitesse).
   const COLIMACON = { marche: 0.2, tour: 2.5, tete: 1.9, noyau: 0.15, corps: 0.12, palier: Math.PI / 3, pas: 0.25,
-    paroi: 0.15, min: 0.3, hyst: 0.15, cotesNoyau: 8, poteau: 0.9, foulee: 0.08, lent: 0.5 };
+    paroi: 0.15, min: 0.3, hyst: 0.15, cotesNoyau: 8, foulee: 0.08, lent: 0.5 };
 
   // Volée haute de H m → { H, n (contremarches), dernier (m, la dernière), delta (rad), quarts (quarts de tour du
   // palier de départ au palier d'arrivée) } ; en cache par hauteur.
@@ -829,7 +831,8 @@
   }
 
   // Vis du volume v (forme « escalier », jamais un puits traversant) → { haut, bas (_volee | null), nHaut, nBas
-  // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous) } ; gardée sur le volume.
+  // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous), toit (m : plus haute marche où l'on se
+  // tient, volée qui monte sans niveau lié ; null sinon) } ; gardée sur le volume.
   function _heliceDe(v) {
     if (v.helice) return v.helice;
     const X = v.ext || {}, lie = Number.isFinite(X.haut), C = COLIMACON;
@@ -841,7 +844,8 @@
       bas: descend ? _volee(Math.max(-X.bas, C.min)) : null,
       nHaut: monte && lie && Number.isInteger(X.niveauHaut) ? X.niveauHaut : null,
       nBas: descend && Number.isInteger(X.niveauBas) ? X.niveauBas : null,
-      hBas: descend && Number.isFinite(X.basParoi) ? X.basParoi - X.bas : 0
+      hBas: descend && Number.isFinite(X.basParoi) ? X.basParoi - X.bas : 0,
+      toit: monte && !lie ? _e.hauteur : null
     };
     return v.helice;
   }
@@ -887,7 +891,7 @@
         const o = k >= f.n ? { y: f.H, vu: f.H, k: f.n, bout: true }
           : { y: k * C.marche, vu: Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
         basse = Math.min(basse, o.y);
-        voir(o);
+        if (H.toit === null || o.y <= H.toit + 1e-6) voir(o);
       }
     }
     f = H.bas;
