@@ -732,6 +732,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-rognage.js` | Rognage automatique du Générateur : calques décalés ou laissés en nouveau plan, repère gardé en mise à jour et en régénération V1 → V2 |
 | `smoke/checkup-maxbounds.js` | Limites de la carte = image ∪ calques de niveau calés (décalé, agrandi, tourné) : coins atteints au zoom max et par glissé, molette et pincement (contexte tactile) sur la partie hors de l'image, fond OSM, plan orienté, calque repositionné, sans calage au pixel près, plan suivant ouvert pendant un chargement tardif ; Chromium et WebKit |
 | `smoke/checkup-maj-plan.js` | Assistant « Mettre à jour le plan » de bout en bout sur le relevé fictif |
+| `smoke/checkup-maj-tuiles-reprises.js` | Mise à jour d'un plan V2 fictif : tuiles reprises octet pour octet sans décoder l'image ; image réduite par le navigateur refusée |
 | `smoke/checkup-import-garder-deux.js` | Photos d'un ZIP importé deux fois (« Garder les deux ») : la copie reçoit les siennes sous un identifiant neuf, sans doublon au réimport ni à la mise à jour |
 | `smoke/checkup-plan-hd.js` | « Régénérer en haute résolution » ×2 sur le relevé fictif : données exactement à l'échelle, fonds uni et rendu, ancien scan, ancien plan intact, refus au-delà du plafond |
 | `smoke/checkup-georef-reglages.js` | Calage modifié dans les Réglages : gagne sur le calage embarqué (mémoire, registre, fond OSM sans rallumer, Secours, plan rouvert, « Mettre à jour le plan »), calage périmé écarté |
@@ -941,6 +942,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### Après la v2.38.0 — Mettre à jour un plan V2 sans le retuiler ; image réduite par le navigateur refusée (branche `maj-tuiles-reprises`)
+
+- 🗺️ **« Mettre à jour le plan » et le mode Modifier reprennent les tuiles V2 du ZIP** (`js/createConf.js > _sourceTuilesV2`, `_tuilesAttendues`, `_tuilesReprisables`, `_reprendreTuilesV2` ; `plans-loader.md` §58.5, `TILING.md` § 6 ; `checkup-maj-tuiles-reprises.js`) : image de base inchangée, tuiles et manifeste sont recopiés tels quels du ZIP d'origine (octets, sans décodage ni ré-encodage), dimensions et rognage gardés ; l'image n'est plus décodée. Quelques secondes au lieu d'un retuilage complet, aucune perte JPEG d'une version à l'autre. 🩸 Cas réel : sur un téléphone à court de mémoire, le navigateur décodait un grand JPEG à 75 % (réduction du décodeur) sans erreur ; le plan était retuilé à 75 % et ses calques, points et départ du tracker tombaient hors de l'image.
+- 🛡️ **Image que le navigateur lit plus petite que son en-tête : refus** (`js/createConf.js > _imageReduite`, `_genererTuilesV2` ; `js/detectionGenerateur.js` option `verifier` ; `lang/*.json` `gen.err.imageReduite`, `gen.err.imageReduiteTitre`, `gen.err.tuileReprise`, `gen.v2prog.reprise` ; guides) : image remplacée, plan V1 passé en V2 ou « Détecter » dans le Générateur, la surface décodée est comparée à celle de l'en-tête (SOF du JPEG, IHDR du PNG, WebP) ; plus petite, une alerte dit « Cet appareil ne peut pas ouvrir l'image en entier (mémoire insuffisante) : génère ce plan sur un ordinateur. », jamais de plan réduit.
 
 #### Après la v2.38.0 — colimaçon : cage ronde, niche creusée, rampe ; margelles d'escalier et de puits à corde (branche `escalier-cage-ronde`)
 
