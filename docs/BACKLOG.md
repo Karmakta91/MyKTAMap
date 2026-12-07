@@ -34,11 +34,11 @@
 
 ## Maintenant
 
-- **Colimaçon : cage ronde, parois et niche au niveau d'arrivée** — aujourd'hui cage carrée 2 × 2 m, parois qui montent
-  6 m au-dessus du sol du +1 en roche. À faire : cage, bouche et dalle percée rondes ; parois arrêtées au sol du +1 ; niche
-  ronde à la sortie, ouverte pleine largeur si une galerie est à 1 m ou moins, sans issue sinon. QCM KARMA 07/12/2026.
+- **Colimaçon : cage ronde, niche au +1, rampe** — cage, bouche et dalle percée rondes (aujourd'hui carrées) ; parois
+  arrêtées au sol du +1 ; niche ronde à la sortie, ouverte pleine largeur vers une galerie à 1 m ou moins, sans issue sinon ;
+  rampe métallique au bord extérieur des marches (main courante ~1 m, un barreau par marche, ouverte aux bouts). KARMA 07/12.
   `qui: Claude · action: lot · fini: cage ronde, rien ne dépasse au-dessus de la
-  niche, checkups colimacon, tranche-puits, margelle et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
+  niche, rampe le long des marches, checkups colimacon, tranche-puits, margelle et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
 
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
