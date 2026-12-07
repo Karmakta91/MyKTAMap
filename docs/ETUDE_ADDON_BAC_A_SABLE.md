@@ -2,8 +2,8 @@
 
 > Cadrage du 07/12/2026 avec KARMA (deux QCM). **Seule la prise (lot 1) est codée** ; le jeu, rien. Ce document décrit le jeu et, surtout, ce que
 > la prise des add-ons (`docs/architecture/addons.md`) ne permet pas aujourd'hui : un auteur d'add-on extérieur
-> buterait sur les mêmes manques sans pouvoir modifier l'app. Nom définitif du jeu et du dossier : à choisir (nom
-> propre au jeu, aucun nom, personnage, logo ou visuel repris d'un jeu existant).
+> buterait sur les mêmes manques sans pouvoir modifier l'app. Le jeu s'appelle **Cavale** (aucun nom, personnage,
+> logo ou visuel repris d'un jeu existant).
 
 ## Le jeu en une minute
 
@@ -80,13 +80,26 @@ Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée pa
 | Sons situés WebAudio | `son.js` | moteur, sirène, tirs, pas |
 | Bras accrochés à la caméra | `joueur.js` | arme en main, tableau de bord |
 
-## Découpage proposé (quand KARMA le décidera)
+## Découpage
 
 1. **Prise** (app, M) : `placer`, `masquerPoi`, `utilise`, `rendu` + checkup § 21 + `addons.md` — fait.
-2. **Bibliothèque commune** (add-ons, M) : sortir de `mkmg` le réutilisable, `mkmg` inchangé à l'écran (checkup § 23 vert).
-3. **Jeu, à pied** (add-on, M) : passants, armes, munitions, police et niveau de recherche, repartir.
+2. **Jeu, à pied, et bibliothèque commune** (add-on, M) : `addons/commun/` créé avec ce dont le jeu a besoin ;
+   passants, armes, munitions, police et niveau de recherche, repartir ; saut de la prise (ci-dessous).
+3. **`mkmg` sur la bibliothèque** (add-on, S) : `mkmg` reprend `addons/commun/`, inchangé à l'écran (checkup § 23 vert).
 4. **Jeu, en voiture** (add-on, M) : prendre une voiture du plan, conduite, vue intérieure, délit de vol, passant
    renversé = tué.
 
-À trancher au moment du lot 3 : nom du jeu et du dossier, icône du niveau de recherche (propre au jeu), maquette de
-l'interface (capture à 390 px).
+## Cadrage du jeu à pied (QCM du 07/12/2026, soir)
+
+| Sujet | Décision |
+|---|---|
+| Nom et dossier | **Cavale**, `addons/cavale/`, dans ce dépôt comme `mkmg` ; dev à l'intégration, prod au merge `main` |
+| Visibilité | add-on visible, lancé par le bouton 🎮 (pas de code) ; rendu stylisé, sans sang |
+| Bibliothèque | `addons/commun/` dans ce dépôt, créée par ce lot (Cavale : `utilise: ["commun"]`) ; `mkmg` la reprendra plus tard |
+| Niveau de recherche | **5 gyrophares** dessinés au trait, qui s'allument et clignotent quand le niveau monte |
+| Repartir | saut de la prise : `ctx.placer(x, y, cap, { saut: true })`, vers une place libre (`ctx.libre`), **même niveau** ; mêmes refus de terrain que `placer` ; POI joignable au hasard |
+| Personnages | silhouettes basses en polygones dessinées par le code ; passants neutres, policiers en bleu avec lampe ; touché = tombe et disparaît |
+| Porte de contrôle | **10 POI** joignables au niveau au minimum ; seuil de structures fixé par le lot |
+| Téléphone | joystick de la vue 3D, glisser pour regarder, boutons Tirer et Arme (logique de `mkmg`) |
+
+Maquette de l'interface (gyrophares, armes, munitions, records) : capture à 390 px regardée dans le lot.
