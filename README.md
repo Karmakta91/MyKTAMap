@@ -943,6 +943,10 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — défauts vus dans le journal d'un téléphone (branche `journal-telephone`)
+
+- 🔤 **Vérifier le plan : plus de « Clé manquante » en console** (`js/verifierPlan.js > _majBandeau`, `checkup-verifier-plan.js`) : le bandeau calculait le libellé du bouton Corriger pour tout constat, même caché ; seuls C4, C6 et C10 en ont un, d'où `verif.corr.C1`, `C2`, `C3`, `C5`, `C7`, `C8` signalées sans rien afficher. Le libellé n'est posé que si le bouton est montré ; le checkup ouvre le bandeau sur un constat de chaque sorte et refuse tout avertissement de clé.
+
 #### v2.39.0 (07/12/2026) — Escaliers et puits finis en 3D, mise à jour du plan sans retuilage, prise des add-ons élargie (branche `Karma_dev`)
 
 > Écart avec la prod v2.38.0.

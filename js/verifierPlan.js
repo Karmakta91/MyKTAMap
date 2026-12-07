@@ -1388,8 +1388,10 @@ window.KtaVerifierPlan = (function () {
     _bandeau.querySelector('[data-verif="raccorder"]').style.display = c.controle === "C5" ? "" : "none";
     // Correction sûre (C4, C6, C10) ou galerie condamnée (C1) : seulement quand on peut l'écrire ; sinon la raison.
     const p = _plan(c), corr = _bandeau.querySelector('[data-verif="corriger"]');
-    corr.style.display = p && !p.refus ? "" : "none";
-    corr.textContent = _t("verif.corr." + c.controle);
+    const montreCorr = !!(p && !p.refus);
+    corr.style.display = montreCorr ? "" : "none";
+    // 🩸 Libellé seulement si le bouton est montré : `verif.corr.<Cn>` n'existe que pour CORRIGIBLES (clé manquante).
+    if (montreCorr) corr.textContent = _t("verif.corr." + c.controle);
     const condamnable = c.controle === "C1" && !!c.autre && !_lectureSeule() && !!_origine(c.autre, c.autreFamille);
     _bandeau.querySelector('[data-verif="condamner"]').style.display = condamnable ? "" : "none";
     // Note : la raison d'une correction absente, ou ce que fait la correction d'exemplaires mêlés (C4).
