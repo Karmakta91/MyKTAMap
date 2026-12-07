@@ -944,6 +944,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — défauts vus dans le journal d'un téléphone (branche `journal-telephone`)
+
+- 🤏 **Plus de rafale `_leaflet_pos` au pincement suivant une carte démontée** (`js/map.js > _ktaFinPincementAuDemontage`, `rendering-leaflet.md` § Cycle de vie, `checkup-retour-accueil.js`) : une carte retirée en plein pincement (plan fermé, carte OSM de l'accueil refaite) gardait les écouteurs de geste que Leaflet pose sur la page ; le geste à deux doigts suivant, n'importe où, faisait bouger la carte morte et jetait une erreur à chaque image (31 en 0,6 s dans le journal d'un téléphone). La fin du geste est forcée au démontage, pour toutes les cartes.
+- 🔤 **Vérifier le plan : plus de « Clé manquante » en console** (`js/verifierPlan.js > _majBandeau`, `checkup-verifier-plan.js`) : le bandeau calculait le libellé du bouton Corriger pour tout constat, même caché ; seuls C4, C6 et C10 en ont un, d'où `verif.corr.C1`, `C2`, `C3`, `C5`, `C7`, `C8` signalées sans rien afficher. Le libellé n'est posé que si le bouton est montré ; le checkup ouvre le bandeau sur un constat de chaque sorte et refuse tout avertissement de clé.
+
 #### Après la v2.39.0 — saut et modèle de voiture pour les add-ons, bibliothèque commune, jeu Cavale (branche `cavale`)
 
 - 🧩 **add-ons : `ctx.placer(x, y, cap, { saut: true })`** (`js/vue3dApi.js > _placerGreffe`) : saut vers une place libre du même niveau, sans pas jugé entre les deux (par-dessus un pilier), mêmes refus de terrain que le pas ; pour « repartir ailleurs » dans un jeu.

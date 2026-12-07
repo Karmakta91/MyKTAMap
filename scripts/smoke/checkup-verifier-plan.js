@@ -21,7 +21,8 @@
 //     ⏪ qui remet tout), contour dégénéré (bandeau), sommets en double (sans confirmation), calque en lecture seule
 //     et plan en lecture seule jamais corrigés ; doublon session ↔ calque (l'exemplaire de session part, le calque
 //     intact, une ⏪ le remet) ; galerie condamnée (C1 muet, itinéraire toujours refusé), qui survit
-//     aux allers-retours KMZ et GeoJSON → SIG et au rechargement, puis « Retirer ».
+//     aux allers-retours KMZ et GeoJSON → SIG et au rechargement, puis « Retirer » ;
+//   · bandeau ouvert sur un constat de chaque sorte : aucun « [I18n] Clé manquante » sur tout le parcours.
 // Usage : node scripts/smoke/checkup-verifier-plan.js (SMOKE_PORT pour une autre copie, KTA_MOTEURS : un moteur)
 // Code : js/verifierPlan.js, pathfinder.js > controle · doc : multilevel-pathfinding.md § Vérifier le plan, ui.md §91.6
 // =====================================================================
@@ -195,6 +196,11 @@ async function jouer(nav, moteur) {
   }, LS_PREGATES);
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  // Clé i18n absente (libellé calculé pour un bouton caché, motif sans texte) : avertissement console, jamais affiché.
+  const clesManquantes = [];
+  page.on("console", function (m) {
+    if (/\[I18n\] Clé manquante/.test(m.text())) clesManquantes.push(m.text().slice(0, 140));
+  });
   try {
     const multi = await ouvrirPlan(page);
     if (!multi) inf("plan à un seul niveau : C2 et C3 sautés");
@@ -823,6 +829,31 @@ async function jouer(nav, moteur) {
       const m = document.getElementById("kta-ipl-mgr-modal");
       if (m) m.remove();
     }, lien);
+
+    // Bandeau ouvert sur un constat de chaque sorte (contrôle et motif) : aucun libellé sans clé.
+    const sortes = await page.evaluate(function () {
+      const vu = {}, out = [];
+      window.KtaVerifierPlan.liste().forEach(function (c) {
+        const k = c.controle + ":" + c.motif;
+        if (!vu[k]) { vu[k] = 1; out.push({ k: k, i: c.i }); }
+      });
+      return out;
+    });
+    for (const s of sortes) {
+      await ouvrirListe(page);
+      await page.click('#kta-verif-modal [data-verif-i="' + s.i + '"]');
+      await page.waitForTimeout(250);
+      await page.evaluate(function () {
+        const f = document.querySelector('#kta-verif-bandeau [data-verif="fermer"]');
+        if (f) f.click();
+        const m = document.getElementById("kta-verif-modal");
+        if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); }
+      });
+      await page.waitForTimeout(150);
+    }
+    inf("bandeau ouvert sur " + sortes.length + " sortes de constats : " + sortes.map(function (s) { return s.k; }).join(" "));
+    verifier(clesManquantes.length === 0, "aucune clé i18n manquante sur tout le parcours (liste, bandeaux, corrections)",
+      clesManquantes.slice(0, 10));
 
     // Coût de la passe complète sur le plan ouvert (relevé fictif et objets du test).
     const cout = await page.evaluate(function () {

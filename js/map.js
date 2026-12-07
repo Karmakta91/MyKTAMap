@@ -372,6 +372,30 @@ function creerIcones(iconConfig) {
               "default = " + iconeDefautUrl);
 }
 
+// ── Pincement interrompu par le démontage d'une carte (toutes les cartes Leaflet) ──────────
+// 🩸 Leaflet (TouchZoom) pose touchmove / touchend sur `document` au début d'un pincement et ne les retire qu'au
+// touchend ; `removeHooks` (map.remove(), touchZoom.disable()) ne retire que le touchstart du conteneur. Carte
+// démontée en plein pincement (plan fermé, carte de l'accueil refaite) : le doigt touchait un élément détaché, la
+// fin du geste n'arrive jamais à `document`, et le PROCHAIN geste à deux doigts, n'importe où, fait bouger la
+// carte morte à chaque image (`_move` sans `_mapPane` → `_leaflet_pos`). Fin du geste forcée au démontage.
+// Posé sur le prototype une fois : vaut pour la carte du plan, celle de l'accueil, la Vue OSM, l'urgence.
+// Garde-fou : scripts/smoke/checkup-retour-accueil.js (pincement coupé par la fermeture du plan).
+(function _ktaFinPincementAuDemontage() {
+  const TZ = typeof L !== "undefined" && L.Map && L.Map.TouchZoom;
+  if (!TZ || !TZ.prototype || TZ.prototype._ktaFinPincement) return;
+  const origine = TZ.prototype.removeHooks;
+  TZ.prototype.removeHooks = function() {
+    if (this._zooming) {
+      this._zooming = false;
+      L.Util.cancelAnimFrame(this._animRequest);
+      L.DomEvent.off(document, "touchmove", this._onTouchMove, this);
+      L.DomEvent.off(document, "touchend touchcancel", this._onTouchEnd, this);
+    }
+    return origine.apply(this, arguments);
+  };
+  TZ.prototype._ktaFinPincement = true;
+})();
+
 // ── Nettoyage de la carte existante ──────────
 function cleanupExistingMap() {
   if (window.map) {
