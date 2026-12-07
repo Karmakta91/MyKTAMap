@@ -945,6 +945,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 #### Après la v2.39.0 — défauts vus dans le journal d'un téléphone (branche `journal-telephone`)
 
+- 🤏 **Plus de rafale `_leaflet_pos` au pincement suivant une carte démontée** (`js/map.js > _ktaFinPincementAuDemontage`, `rendering-leaflet.md` § Cycle de vie, `checkup-retour-accueil.js`) : une carte retirée en plein pincement (plan fermé, carte OSM de l'accueil refaite) gardait les écouteurs de geste que Leaflet pose sur la page ; le geste à deux doigts suivant, n'importe où, faisait bouger la carte morte et jetait une erreur à chaque image (31 en 0,6 s dans le journal d'un téléphone). La fin du geste est forcée au démontage, pour toutes les cartes.
 - 🔤 **Vérifier le plan : plus de « Clé manquante » en console** (`js/verifierPlan.js > _majBandeau`, `checkup-verifier-plan.js`) : le bandeau calculait le libellé du bouton Corriger pour tout constat, même caché ; seuls C4, C6 et C10 en ont un, d'où `verif.corr.C1`, `C2`, `C3`, `C5`, `C7`, `C8` signalées sans rien afficher. Le libellé n'est posé que si le bouton est montré ; le checkup ouvre le bandeau sur un constat de chaque sorte et refuse tout avertissement de clé.
 
 #### v2.39.0 (07/12/2026) — Escaliers et puits finis en 3D, mise à jour du plan sans retuilage, prise des add-ons élargie (branche `Karma_dev`)
