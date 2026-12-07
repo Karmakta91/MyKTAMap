@@ -14235,6 +14235,36 @@ async function sectionPrise(nav) {
       retirer();
       await window.__fxImages(2);
       out.placer.retrait = { pos: rel(), cap: K.etat().cap, greffe: K.etat().greffe };
+      // ── saut (o.saut) et modèle du véhicule ──
+      retirer = K.greffer(g);
+      const derriere = P(-6, 0), dansPilier = P(0, 0), horsImage = { x: -50, y: P(0, 0).y }, surVoiture = P(15, 0);
+      const sa = { normal: ctx.placer(derriere.x, derriere.y) };
+      sa.pilier = ctx.placer(dansPilier.x, dansPilier.y, 10, { saut: true });
+      sa.horsImage = ctx.placer(horsImage.x, horsImage.y, 10, { saut: true });
+      sa.voiture = ctx.placer(surVoiture.x, surVoiture.y, 10, { saut: true });
+      sa.apresRefus = rel(); sa.capRefus = K.etat().cap;
+      const trkS = window.getTrackingActif;
+      window.getTrackingActif = function () { return true; };
+      try { sa.tracker = ctx.placer(derriere.x, derriere.y, 10, { saut: true }); } finally {
+        window.getTrackingActif = trkS;
+      }
+      sa.saut = ctx.placer(derriere.x, derriere.y, 270, { saut: true });
+      sa.apres = rel(); sa.cap = K.etat().cap; sa.niveau = K.etat().niveau; sa.mode = K.etat().mode;
+      sa.chute = !!K.etat().chute;
+      sa.pasEnsuite = ctx.placer(P(-7, 0).x, P(-7, 0).y);
+      const geo = ctx.modele("vehicule"), geo2 = ctx.modele("vehicule", { carrosserie: "#2244aa" });
+      if (geo) geo.computeBoundingBox();
+      sa.modele = geo ? { tri: geo.attributes.position.count / 3, couleur: !!geo.attributes.color,
+        boite: [geo.boundingBox.max.x - geo.boundingBox.min.x, geo.boundingBox.max.z - geo.boundingBox.min.z,
+          geo.boundingBox.min.y], differe: !!geo2 && geo2.attributes.color.array.join() !==
+          geo.attributes.color.array.join(), autre: ctx.modele("ossuaire"), malforme: !!ctx.modele("vehicule",
+          { carrosserie: "red" }) } : null;
+      if (geo) geo.dispose();
+      if (geo2) geo2.dispose();
+      retirer();
+      await window.__fxImages(2);
+      sa.retrait = { pos: rel(), greffe: K.etat().greffe, modeleHors: null };
+      out.saut = sa;
       // ── masquerPoi ──
       retirer = K.greffer(g);
       const a = P(12, 0), b = P(18, 0), c15 = P(15, 0);
@@ -14352,6 +14382,22 @@ async function sectionPrise(nav) {
     verifier(pl.trk && pl.renduRetenu === "mixte", nom + "placer : tracker et rendu retenu intacts", pl);
     verifier(pres(pl.retrait.pos, 5, 0) && Math.round(pl.retrait.cap) === 90 && pl.retrait.greffe === null,
       nom + "placer : la greffe retirée, la vue revient à sa place et à son cap d'avant", pl.retrait);
+    const Sa = R.saut;
+    verifier(Sa.normal === false && Sa.pilier === false && Sa.horsImage === false && Sa.voiture === false &&
+      Sa.tracker === false && pres(Sa.apresRefus, 5, 0) && Math.round(Sa.capRefus) === 90,
+      nom + "saut : refusé dans le pilier, hors de l'image, sur le véhicule, tracker en marche ; rien ne bouge " +
+      "(le pas normal à travers le pilier reste refusé)", Sa);
+    verifier(Sa.saut === true && pres(Sa.apres, -6, 0) && Math.round(Sa.cap) === 270 && Sa.niveau === 0 &&
+      Sa.mode === "libre" && !Sa.chute && Sa.pasEnsuite === true,
+      nom + "saut : par-dessus le pilier vers une place libre, même niveau, cap posé, sans chute, la marche reprend",
+      Sa);
+    verifier(pres(Sa.retrait.pos, 5, 0) && Sa.retrait.greffe === null,
+      nom + "saut : la greffe retirée, la vue revient à sa place d'avant", Sa.retrait);
+    const Mo = Sa.modele;
+    verifier(!!Mo && Mo.tri > 100 && Mo.couleur && Mo.boite[0] <= 3.2 + 1e-6 && Mo.boite[1] <= 1.4 + 1e-6 &&
+      Math.abs(Mo.boite[2]) < 0.01 && Mo.differe && Mo.autre === null && Mo.malforme === true,
+      nom + "modele(\"vehicule\") : géométrie neuve du volume de la vue (" + (Mo && Mo.tri) + " triangles, dans " +
+      "3,2 × 1,4 m, au sol), carrosserie au choix, autre nom refusé (null), couleur mal formée ignorée", Mo);
     const M = R.masque;
     verifier(M.avant.veh && M.avant.bloque === true && M.avant.libre === false, nom + "masquerPoi : sans masque, " +
       "le véhicule est dessiné et arrête le pas (bloque, libre)", M.avant);
