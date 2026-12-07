@@ -839,6 +839,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-visionneuse-pdf.js` | Visionneuse PDF : Mode Histoire et Carnet (12 pages jsPDF, canvas non blanc, rendu paresseux, zoom bouton et Ctrl + molette, plein écran, libération à la fermeture), appareil sans les API du build moderne (pas de visionneuse, jamais d'iframe : « Ouvrir / Enregistrer » ou lien), hors ligne par le précache (Chromium) ; WebKit sans Carnet ni hors ligne (limites du banc) |
 | `smoke/checkup-voix-micro.js` | Bouton 🎤 avec la commande vocale activée au démarrage : dictionnaire fr retardé, `aria-label` et `title` traduits une fois chargé, aucune clé `voice.mic.*` manquante en console |
 | `smoke/plan-synthetique.js` | Relevé fictif minimal servi par interception (`KTA_PLAN_SYNTH=1`) pour une copie de travail sans `data/test` ; branché au checkup de la visionneuse PDF |
+| `smoke/checkup-cavale.js` | Add-on Cavale sur un plan fictif : comme un add-on livré (ConfAdmin, Configuration, 🎮, précache), porte de contrôle, tirs du joueur et des policiers, délits et témoin, vie, recherche qui monte et retombe, arrestation, repartir, voitures et gyrophare, mesures, retrait et plantage sans trace |
 | `smoke/checkup-vue-3d.js` | Vue 3D : rien au démarrage, tuile grisée sans échelle, ouverture depuis la tuile, scène, mur sous le pilier, butée, vue plongeante, perte et reprise du contexte WebGL, « Je suis ici ? », WebGL absent, collisions (6 obstacles, 12 angles, pas rapides), pas rapide, inclinaison, boussole, modes galerie et mixte (galerie qui débouche sur une chambre), halo des dangers, ⭐ des favoris, membres d'une extension factice, réglages ⚙️ Portée et Lampe (intensité, faisceau, Plein jour), cavage comblé jusqu'aux structures, zoom de la vue plongeante, scène refaite quand les données changent vue ouverte (session, annulation, calque rapatrié puis restitué, légende, rafale, geste), dessin en vue plongeante avec les outils de la carte (§ 28 : pilier, murs, zone, tracé, mesure, niveau de la 3D, gestes, extinction, greffe, lecture seule, plan au sol), zone reliée à plusieurs niveaux (§ 29 : vue et obstacle sur chacun des siens, scène refaite au décochage), vue d'édition (§ 30 : caméra libre au doigt, ⌖, survol, niveau sans passage, bandeau, segments et angles de la mesure, panneaux lisibles, plan au sol au point visé, parois et sol unis 🧱 coupé, vue retenue par plan, tuile ⚙️ sur la colonne 🛠️) ; mesures sur un plan dense synthétique (portée de 20 à 100 m, plongée dézoomée, scène refaite, `KTA_V3D_PERF=dessin`) |
 
 ---
@@ -942,6 +943,13 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### Après la v2.38.0 — saut et modèle de voiture pour les add-ons, bibliothèque commune, jeu Cavale (branche `cavale`)
+
+- 🧩 **add-ons : `ctx.placer(x, y, cap, { saut: true })`** (`js/vue3dApi.js > _placerGreffe`) : saut vers une place libre du même niveau, sans pas jugé entre les deux (par-dessus un pilier), mêmes refus de terrain que le pas ; pour « repartir ailleurs » dans un jeu.
+- 🧩 **add-ons : `ctx.modele("vehicule")`** (`js/vue3dObjets.js > _modeleVehicule`) : la voiture que la vue dessine pour un POI Véhicule, en géométrie neuve que l'add-on pose et libère lui-même (carrosserie au choix).
+- 🧩 **Bibliothèque commune des add-ons** (`addons/commun/` : son, réseau, tir, corps ; `addons.md` § Bibliothèque commune) : sons WebAudio situés, déplacement le long des tracés, visée, silhouettes en polygones, à reprendre par tout auteur d'add-on.
+- 🎮 **Cavale, jeu libre à pied** (`addons/cavale/`, bouton 🎮 de la vue 3D ; `addons.md` § Add-on `cavale`) : passants, policiers qui tirent, voitures et voitures de police au gyrophare, 3 armes, munitions aux POI, barre de vie, recherche à 5 gyrophares qui retombe hors de vue, repartir ailleurs, records. Refusé sur un plan sans structures ou avec moins de 10 POI joignables. 🛡️ `scripts/smoke/checkup-cavale.js`.
 
 #### Après la v2.38.0 — prise des add-ons : placer, masquer des POI, imposer le rendu, bibliothèques partagées (branche `addon-prise`)
 

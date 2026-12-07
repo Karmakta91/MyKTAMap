@@ -27586,8 +27586,8 @@ async function sectionCapture(nav) {
         { six: GR.stick6, tenu: GR.stickTenu, cote: GR.stickCote });
       verifier(GR.lances === GR.pave6.codes.length + GR.clavier + GR.stick6,
         "code : chaque « bas6 » lance l'add-on dont le manifeste le déclare (" + GR.lances + " lancements)", GR.lances);
-      verifier(GR.registre.noms === "mkmg" && GR.registre.entree === "js/coeur.js" && GR.registre.secret === true &&
-        GR.registre.inconnu === null, "registre : add-ons lus dans addons/index.json et leurs manifestes, code " +
+      verifier(GR.registre.noms === "mkmg,cavale" && GR.registre.entree === "js/coeur.js" && GR.registre.secret === true &&
+        GR.registre.inconnu === null, "registre : add-ons lus dans addons/index.json et leurs manifestes (mkmg, cavale ; bibliothèque absente), code " +
         "inconnu sans add-on", GR.registre);
 
       // ── 23. Add-on « mkmg » (jeu en vagues) : refus, confirmation, partie, masquage, endurance, cible, sortie ──
