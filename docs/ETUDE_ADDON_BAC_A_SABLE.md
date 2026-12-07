@@ -1,6 +1,6 @@
 # Étude — add-on « bac à sable » (jeu libre en vue 3D)
 
-> Cadrage du 07/12/2026 avec KARMA (deux QCM). **Rien n'est codé.** Ce document décrit le jeu et, surtout, ce que
+> Cadrage du 07/12/2026 avec KARMA (deux QCM). **Seule la prise (lot 1) est codée** ; le jeu, rien. Ce document décrit le jeu et, surtout, ce que
 > la prise des add-ons (`docs/architecture/addons.md`) ne permet pas aujourd'hui : un auteur d'add-on extérieur
 > buterait sur les mêmes manques sans pouvoir modifier l'app. Nom définitif du jeu et du dossier : à choisir (nom
 > propre au jeu, aucun nom, personnage, logo ou visuel repris d'un jeu existant).
@@ -39,10 +39,10 @@ Avant toute partie, l'add-on vérifie le plan et refuse avec un message clair (`
 | Points d'intérêt | moins de N POI joignables au niveau (destinations des passants, munitions) | « Ce plan a trop peu de points d'intérêt pour faire vivre le jeu. » |
 | Véhicules | aucun POI `vehicule` sur le plan | « Aucune voiture sur ce plan : posez-en une (POI Véhicule) pour jouer. » |
 | Plan en structures | le plan n'a pas de structures dessinées (rendu Structures impossible) | « Le jeu demande un plan dessiné en structures (piliers, fronts). » |
-| Rendu de la vue | la vue 3D n'est pas en rendu Structures (`ctx.rendu`) | « Passez la vue en rendu Structures (⚙️) puis relancez. » |
+| Rendu de la vue | — (pas un refus) | la partie bascule la vue en rendu Structures (`regler({ rendu: "structures" })`), le rendu d'avant revient en quittant |
 
-Seuils (N POI, nombre de structures) à fixer au lot 3. Le rendu ne peut pas être changé par l'add-on : la prise n'a
-pas de `regler({ rendu })` (manque n° 5 ci-dessous) — d'où le message plutôt qu'une bascule automatique.
+Seuils (N POI, nombre de structures) à fixer au lot 3. Le rendu n'est plus un refus : l'add-on le bascule lui-même
+(n° 5 ci-dessous, retenu par KARMA le 07/12/2026) ; seul un plan sans structures dessinées est refusé.
 
 ## Ce que la prise ne permet pas (à ouvrir dans l'app, neutre sans greffon)
 
@@ -62,11 +62,12 @@ Constaté dans `js/vue3dApi.js > _ctxGreffe` [code lu le 07/12/2026] :
 4. **Caméra** (non retenu ici, noté pour d'autres auteurs) : la vue replace `ctx.camera` à chaque image
    [Probable] ; une vue de derrière demanderait de la confier au greffon.
 
-5. **Choisir le rendu** (noté, non retenu ici) : un add-on lit `ctx.rendu` mais ne peut pas le régler ; la porte de
-   contrôle se contente de demander à l'utilisateur de basculer. Un `regler({ rendu: "structures" })` (rendu rendu
-   au retrait) éviterait ce détour.
+5. **Choisir le rendu** (retenu par KARMA le 07/12/2026) : un add-on lisait `ctx.rendu` sans pouvoir le régler. →
+   `regler({ rendu: "structures" })`, le rendu d'avant rendu au retrait ; la porte de contrôle bascule au lieu de
+   demander.
 
-Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée par `checkup-vue-3d.js` § 21.
+Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée par `checkup-vue-3d.js` § 21. Ouvertes
+(lot 1) : n° 1, 2, 3 et 5 ; la caméra (n° 4) reste fermée (décision KARMA).
 
 ## Ce qui se reprend de `mkmg` (vers `addons/commun/`)
 
@@ -81,7 +82,7 @@ Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée pa
 
 ## Découpage proposé (quand KARMA le décidera)
 
-1. **Prise** (app, M) : `placer`, `masquerPoi`, `utilise` + checkup § 21 + `addons.md`.
+1. **Prise** (app, M) : `placer`, `masquerPoi`, `utilise`, `rendu` + checkup § 21 + `addons.md` — fait.
 2. **Bibliothèque commune** (add-ons, M) : sortir de `mkmg` le réutilisable, `mkmg` inchangé à l'écran (checkup § 23 vert).
 3. **Jeu, à pied** (add-on, M) : passants, armes, munitions, police et niveau de recherche, repartir.
 4. **Jeu, en voiture** (add-on, M) : prendre une voiture du plan, conduite, vue intérieure, délit de vol, passant

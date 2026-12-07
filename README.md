@@ -942,6 +942,14 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.38.0 — prise des add-ons : placer, masquer des POI, imposer le rendu, bibliothèques partagées (branche `addon-prise`)
+
+- 🧩 **add-ons : `ctx.placer(x, y, cap)`** (`js/vue3dApi.js > _placerGreffe`, `js/vue3dDeplacement.js > _pas` en mode exact ; `addons.md` § La prise) : un add-on déplace la place de la vue 3D à chaque image (conduite, cinématique), jugée par la règle du pas de la vue — le pas entier ou rien, `false` si refusé, niveau inchangé. Ni tracker, ni session, ni carte écrits ; la place n'est pas partagée à l'équipe tant que la greffe a placé, et la vue revient à sa place d'avant au retrait (avant que la fermeture ne recentre la carte).
+- 🧩 **add-ons : `regler({ masquerPoi: [tags] })`** (`js/vue3d.js > _poiMasques`, `js/galerieEmprise.js` : `sauf` de `zonesBloquent`, `dansZone`, `dedans`) : les POI de ces tags (un véhicule…) ne sont plus dessinés ni dans la règle du pas pendant la greffe ; un POI jonction ne l'est jamais.
+- 🧩 **add-ons : `regler({ rendu: "structures" })`** (`js/vue3dDeplacement.js > _renduGreffe`) : rendu imposé pendant la greffe, bouton du rendu grisé, jamais retenu pour le plan.
+- 🔒 Refus de terrain (tracker, urgence, Secours) appliqués à ces trois connecteurs, et une urgence venue en cours de partie lève masque et rendu ; greffe retirée, plantée ou vue fermée : rien ne reste.
+- 🧩 **add-ons : champ `utilise` et bibliothèques** (`js/ktaAddons.js > _lancables`, `scripts/check-addons.js`) : un add-on déclare les dossiers d'add-ons dont il charge des fichiers ; une bibliothèque (`bibliotheque: true`) n'est jamais lancée ni listée ; dossier absent, hors `addons/` ou boucle refusés. Checkup `checkup-vue-3d.js` § 21 bis (`KTA_V3D_SEUL=prise`).
+
 #### Après la v2.38.0 — colimaçon : cage ronde, niche creusée, rampe ; margelles d'escalier et de puits à corde (branche `escalier-cage-ronde`)
 
 - 🧊 **vue 3D : la cage du colimaçon est ronde** (`js/galerieEmprise.js > contourCage`, `js/vue3dObjets.js > _contour`, `_contourCage`, `_colimacon` ; `vue3d.md` § Escalier en colimaçon ; `checkup-vue-3d.js` § 50 nonies `KTA_V3D_SEUL=cage-ronde`) : cage, bouche, trou de la dalle, dalle d'un `esf` et bord des marches suivent le même contour de 2 m de diamètre ; les parois s'arrêtent au sol du niveau d'arrivée dans les trois rendus (en structures, une arrivée hors des galeries dressait 6 m de parois).
