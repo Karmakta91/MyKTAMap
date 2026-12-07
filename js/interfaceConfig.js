@@ -1495,7 +1495,7 @@ function afficherConfig() {
   const wlRow = document.getElementById("cfg_wake_lock_row");
   const wlCb  = document.getElementById("cfg_wake_lock");
   if (wlRow && wlCb) {
-    if (window.WakeLock && window.WakeLock.isSupported()) {
+    if (window.WakeLock && typeof window.WakeLock.isSupported === "function" && window.WakeLock.isSupported()) {
       wlRow.style.display = "";  // révèle (default = none pour rétrocompat)
       wlCb.checked = window.WakeLock.isEnabled();
       wlCb.addEventListener("change", function() {

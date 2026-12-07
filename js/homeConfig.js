@@ -1328,7 +1328,8 @@
 
       const loaderWlRow = document.getElementById("loaderWakeLockRow");
       const loaderWlCb  = document.getElementById("loaderWakeLockCb");
-      if (loaderWlRow && loaderWlCb && window.WakeLock) {
+      // 🩸 window.WakeLock peut être l'interface native du navigateur si js/wakeLock.js n'a pas été chargé.
+      if (loaderWlRow && loaderWlCb && window.WakeLock && typeof window.WakeLock.isSupported === "function") {
         if (window.WakeLock.isSupported()) {
           loaderWlRow.style.display = "";  // révèle (default = none)
           loaderWlCb.checked = window.WakeLock.isEnabled();
