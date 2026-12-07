@@ -34,10 +34,10 @@
 
 ## Maintenant
 
-- **Colimaçon : cage ronde, parois et niche au niveau d'arrivée** — la vis est inscrite dans une cage carrée de 2 × 2 m
-  (visible en Galerie) ; en Structures, si le +1 est de la roche, les parois montent 6 m au-dessus de son sol. Cage et niche
-  rondes (bouche, dalle percée en rond) ; parois arrêtées au sol du +1 et niche ronde creusée à la sortie, ouverte vers la galerie à portée, sans issue sinon (jamais de couloir inventé). KARMA 07/12/2026.
-  `qui: Claude · action: QCM (portée de la galerie, percement) puis lot · fini: cage ronde, rien ne dépasse au-dessus de la
+- **Colimaçon : cage ronde, parois et niche au niveau d'arrivée** — aujourd'hui cage carrée 2 × 2 m, parois qui montent
+  6 m au-dessus du sol du +1 en roche. À faire : cage, bouche et dalle percée rondes ; parois arrêtées au sol du +1 ; niche
+  ronde à la sortie, ouverte pleine largeur si une galerie est à 1 m ou moins, sans issue sinon. QCM KARMA 07/12/2026.
+  `qui: Claude · action: lot · fini: cage ronde, rien ne dépasse au-dessus de la
   niche, checkups colimacon, tranche-puits, margelle et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
 
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
