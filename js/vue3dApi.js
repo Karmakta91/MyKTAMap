@@ -552,7 +552,10 @@
   function fermer(opts) {
     const e = _e;
     if (!e) return Promise.resolve(false);
-    // ⚠️ contrat : la greffe part d'abord (_degreffer rend la place d'avant ctx.placer) : ni la carte ni « Je suis
+    // 🩸 Vue d'édition retenue AVANT le retrait de la greffe : une greffe qui l'interdit l'a ramenée à hauteur d'yeux
+    // sans rien écrire ; retirée d'abord, ce « yeux » écraserait le réglage de l'utilisateur.
+    _retenirEdition(true);
+    // ⚠️ contrat : la greffe part ensuite (_degreffer rend la place d'avant ctx.placer) : ni la carte ni « Je suis
     // ici ? » ne prennent la place d'un jeu.
     if (e.greffe) _degreffer("fermeture");
     // ⚠️ contrat : une place survolée (vue d'édition) dans un obstacle est dégagée avant « Je suis ici ? » et avant de
@@ -560,7 +563,6 @@
     if (e.mode === "libre" && e.libreBouge) _degager(true);
     const pos = { x: e.pos.x, y: e.pos.y }, niveau = e.niveau, sc = e.sc, bouge = e.aBouge;
     const suivi = e.mode === "suivi", retour = e.retourFocus, copie = e.itiAvant ? e.itiAvant.copie : null;
-    _retenirEdition(true);
     _demonter("utilisateur");
     console.log("[Vue3D] fermée");
     const actif = typeof window.getTrackingActif === "function" && window.getTrackingActif() === true;
