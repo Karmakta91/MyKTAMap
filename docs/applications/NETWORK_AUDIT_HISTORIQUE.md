@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.39.0 (escaliers et puits finis en 3D, mise à jour du plan sans retuilage, prise des add-ons)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Mettre à jour un plan relit les tuiles dans le ZIP du plan, déjà sur l'appareil. Un add-on qui déclare une bibliothèque charge ses fichiers depuis le même site, comme ses propres fichiers, et ils sont gardés hors ligne avec lui.
+
 ### v2.38.0 (escaliers en colimaçon, passages bas, plafond fermé entre niveaux)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** « Forcer la mise à jour » relit `deploiement.json` du site, le même fichier que l'app lit déjà à chaque ouverture, puis réinstalle le Service Worker depuis le site si le code servi a changé. Les escaliers en colimaçon, les cases de l'itinéraire, la hauteur des chatières, la profondeur de l'eau, la position GPS du point précis et les fenêtres travaillent sur l'appareil.
