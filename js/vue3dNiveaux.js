@@ -17,8 +17,8 @@
     RAYON_CORPS, SOL, TUILE, VOLUME, _anneau, _cercle, _collecter, _construireTuile, _construireVolume, _contour,
     _contreParoi, _dansDebouche, _dansRing, _dessus, _dimAcces, _empreinteDonnees, _epaisseurLigne, _estLigne,
     _estMur, _filtrer, _hdActif, _heliceDe, _horsDebouchesActifs, _indexer, _joindreChatiere, _libererTuile, _metres,
-    _monteIci, _origineMotif, _paroiPente, _paroiY, _pavesLigne, _pentesDuNiveau, _pointsDuNiveau, _pointsMontres,
-    _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
+    _monteIci, _origineMotif, _paroiPente, _paroiY, _pavesLigne, _pentesDuNiveau, _poiMasques, _pointsDuNiveau,
+    _pointsMontres, _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
     _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _gererTuiles, _hauteurDuNiveau, _horsTrace,
@@ -1593,7 +1593,7 @@
     const nRails = segs.length;
     _rayons(segs, x1, y1, r);
     const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
-    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
+    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu, _poiMasques());
     const a = typeof S === "function" ? S(segs, n, true) : [], b = typeof S === "function" ? S(segs, autre, true) : [];
     let k = 0;
     for (let i = 0; i < segs.length; i++) {
@@ -1627,7 +1627,7 @@
     const nRails = segs.length;
     _rayons(segs, x1, y1, r);
     const n = _niveauPas(), S = window.ktaSegmentsBloquesParStructure;
-    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu);
+    const z = window.KtaGalerie.zonesBloquent(segs, n, { x: x0, y: y0 }, e.rendu, _poiMasques());
     const a = e.galerie || typeof S !== "function" ? [] : S(segs, n, true);
     const b = e.galerie || typeof S !== "function" || !md ? [] : S(segs, md.debouche.dessous, true, _monteIci);
     let k = 0;
@@ -2234,7 +2234,9 @@
       const dy = G && typeof G.denivele === "function" && e.niveau !== null ? G.denivele(e.niveau, n) : 0;
       return n + ":" + _hauteurDuNiveau(n) + ":" + dy;
     }).join(",");
-    return ctx + "|" + e.niveau + "|" + e.hauteur + "|" + niv + "|" + _sigVoisins();
+    // POI masqués par la greffe : un volume caché sous un masque n'est pas repris sans lui (ni l'inverse).
+    return ctx + "|" + e.niveau + "|" + e.hauteur + "|" + niv + "|" + _sigVoisins() + "|" +
+      (_poiMasques() || []).join(",");
   }
 
   // Valeur du cache « nom » à la clé « cle », calculée par « calcul » si absente → { v, neuf }.

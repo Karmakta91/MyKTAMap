@@ -504,9 +504,20 @@
     return m;
   }
 
-  // POI montrés par les filtres de la carte (session et calques), tous niveaux.
+  // POI montrés par les filtres de la carte (session et calques), tous niveaux, sans ceux que la greffe masque
+  // (_poiMasques : premier tag ; un POI jonction reste, ses passages 🪜 et raccords en dépendent).
   function _pointsMontres() {
-    return _filtrer(_tab(window.getEditorPoints), _tab(window.getAllEmbeddedPoints), "tags", _premierTag);
+    const l = _filtrer(_tab(window.getEditorPoints), _tab(window.getAllEmbeddedPoints), "tags", _premierTag);
+    const sauf = _poiMasques(), J = window.KtaPoiJonction;
+    if (!sauf) return l;
+    return l.filter(function (p) { return sauf.indexOf(_premierTag(p)) < 0 || (!!J && J.estJonction(p)); });
+  }
+
+  // Tags de POI masqués par la greffe (ctx.regler({ masquerPoi }), liste triée) : ni dessinés par la vue, ni dans sa
+  // règle du pas (KtaGalerie.zonesBloquent, dansZone, dedans : `sauf`) ; null sans greffe ou sans masque.
+  function _poiMasques() {
+    const gr = _e && _e.greffe;
+    return (gr && gr.reglage.masquerPoi) || null;
   }
 
   // POI de `montres` posés au niveau : un POI jonction se montre sur chacun de ses niveaux, à son raccord validé de ce
@@ -1575,9 +1586,10 @@
     // Sol abaissé : rien n'est coupé (il passe sous les parois du tube jusqu'à son contour, fermé par ses pans).
     const dansRoche = function (x0, z0, x1, z1) {
       if (!_e.galerie || m.H < 0 || !G || typeof G.dedans !== "function") return false;
-      return !G.dedans(x0 * sc, z0 * sc, niv) && !G.dedans(x1 * sc, z0 * sc, niv) &&
-        !G.dedans(x1 * sc, z1 * sc, niv) && !G.dedans(x0 * sc, z1 * sc, niv) &&
-        !G.dedans((x0 + x1) / 2 * sc, (z0 + z1) / 2 * sc, niv);
+      const s = _poiMasques();
+      return !G.dedans(x0 * sc, z0 * sc, niv, s) && !G.dedans(x1 * sc, z0 * sc, niv, s) &&
+        !G.dedans(x1 * sc, z1 * sc, niv, s) && !G.dedans(x0 * sc, z1 * sc, niv, s) &&
+        !G.dedans((x0 + x1) / 2 * sc, (z0 + z1) / 2 * sc, niv, s);
     };
     const R = db ? _e.pansDebouche || (_e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0, marches: 0,
       percees: 0, borgnes: 0 }) : null;
@@ -2867,8 +2879,9 @@
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _niveauCourant, _oeilMasse, _origineMotif,
-    _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _pointsDuNiveau, _pointsMontres, _police,
-    _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner, _refaireTuiles,
+    _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
+    _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
+    _refaireTuiles,
     _reindexer, _ruban, _rubanIti, _rubanSol, _segmentDuNiveau, _solColimacon, _solEn, _solMasse, _solMasseDe, _solPlace,
     _surColimacon, _surNiveau, _surPente, _surPenteDe, _t, _tab, _tenirColimacon, _toast, _typeTraceMontre, _videMasse, _zonesDebouche });
   V.partagerEtat("THREE", THREE, function (v) { THREE = v; });
