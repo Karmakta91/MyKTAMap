@@ -1116,6 +1116,13 @@
   // n'est jugée que sur son centre : à moins d'un corps d'une face (galerie étroite), elle reste où elle est. → true si elle a bougé.
   function _degager(volumes) {
     const e = _e;
+    const hors = _horsMargelleFermee(e.pos.x, e.pos.y);
+    if (hors) {
+      e.pos.x = hors.x; e.pos.y = hors.y;
+      e.degagements++;
+      e.sale = true;
+      return true;
+    }
     const dedans = !!volumes && !!_volumeContenant(e.pos.x / e.sc, e.pos.y / e.sc);
     if (!dedans && !_coince(e.pos.x, e.pos.y)) return false;
     const p = _pointLibre(e.pos.x, e.pos.y, volumes);
@@ -1128,6 +1135,35 @@
     e.sale = true;
     console.log("[Vue3D] place ramenée dans la galerie (point libre le plus proche)");
     return true;
+  }
+
+  // 🩸 Margelle FERMÉE (puits à corde, galerieEmprise.js > _margelleFermee) : une place dans sa bouche (arrivée au
+  // point du POI ou à son raccord, vue ouverte là) y enfermerait le corps sans que _coince le voie (au centre, il ne
+  // touche pas la pierre). → place au bord extérieur de la margelle, d'abord du côté de l'axe de galerie le plus
+  // proche, puis par pas de 15° de part et d'autre ; null si (x, y) px n'est dans aucune margelle fermée.
+  function _horsMargelleFermee(x, y) {
+    const e = _e, sc = e.sc, xm = x / sc, zm = y / sc;
+    const dans = function (q, px, pz, marge) {
+      const ep = (q.margelle.ep || 0) + marge, dx = px - q.cx, dz = pz - q.cz;
+      const c = Math.cos(q.dir || 0), s = Math.sin(q.dir || 0);
+      return Math.abs(dx * c + dz * s) < q.a + ep && Math.abs(-dx * s + dz * c) < q.b + ep;
+    };
+    const v = (e.volPassages || []).filter(function (q) {
+      return q.sol && q.margelle && q.margelle.ferme && Number.isFinite(q.cx) && dans(q, xm, zm, 0);
+    })[0];
+    if (!v) return null;
+    const m = e.galerie || e.mixte, pp = m ? m.plusProche(v.cx * sc, v.cz * sc, _rayonLibre()) : null;
+    const a0 = pp && Math.hypot(pp.x / sc - v.cx, pp.y / sc - v.cz) > 0.01
+      ? Math.atan2(pp.y / sc - v.cz, pp.x / sc - v.cx) : (v.dir || 0);
+    const r0 = Math.max(v.a, v.b) + (v.margelle.ep || 0) + 0.05;
+    for (let r = r0; r <= r0 + 2.5; r += 0.25) {
+      for (let k = 0; k < 24; k++) {
+        const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;
+        const qx = v.cx + r * Math.cos(a), qz = v.cz + r * Math.sin(a);
+        if (!dans(v, qx, qz, RAYON_CORPS) && !_coince(qx * sc, qz * sc)) return { x: qx * sc, y: qz * sc };
+      }
+    }
+    return null;
   }
 
   // Cible de sortie d'une place d'où aucun pas n'est possible (mise en cache par place) : l'axe le plus proche à

@@ -2168,6 +2168,7 @@
     const g = new THREE.Group();
     g.userData.famille = "passage";
     v.margelleRel = null;
+    v.yCage = null;
     if (v.genre === "pente") _pente(v, lots); else if (v.acces) _acces(v, lots, g); else _puits(v, lots, g);
     // Volume d'un voisin (_construireVolumeVoisin) : sans bouches (le gabarit trouerait le sol du niveau actif, que
     // rien ne masque encore quand elles se dessinent), coupé à la tranche montrée.
@@ -2214,7 +2215,8 @@
       cadre: n(lots.lumineux) > 0, yMin: Number.isFinite(y0) ? +y0.toFixed(2) : null,
       yMax: Number.isFinite(y1) ? +y1.toFixed(2) : null, yMaxOpaque: Number.isFinite(yo) ? +yo.toFixed(3) : null,
       cielVu: g.children.some(function (o) { return o.userData.famille === "ciel"; }),
-      marches: v.relMarches || null, margelle: v.margelleRel || null };
+      marches: v.relMarches || null, margelle: v.margelleRel || null, yMaxCage: v.yCage,
+      cage: v.forme === "escalier" ? { rond: true, rayon: v.a, cotes: window.KtaGalerie.CAGE_COTES } : null };
     if (v.acces) Object.assign(v.stats, _statsAcces(v, lots, g));
     // Masse au sol : un volume sans bouche ni trémie (formes des POI : plaque, ossuaire, outil, fontis, véhicule,
     // porte…) est posé sur le sol local à son centre ; un passage troué (puits, galerie inclinée) reste au sol du
@@ -2233,9 +2235,13 @@
 
   function _puits(v, lots, g) {
     const e = _e, h = e.hauteur, L = VOLUME.long, Q = _repere(v), a = v.a, b = v.b, X = v.ext || {};
-    const ring = _sensPositif([Q(-a, -b), Q(a, -b), Q(a, b), Q(-a, b)]);
+    // Escalier : cage ronde (_contourCage) ; puits et aération : bouche carrée.
+    const ring = _contour(v);
+    // Haut des parois posées (relevé du checkup : v.stats.yMaxCage ; rien au-dessus du sol du niveau d'arrivée).
+    let yCage = -Infinity;
     const murs = function (y0, y1) {
-      for (let k = 0; k < 4; k++) _paroiY(lots.parois, ring[k], ring[(k + 1) % 4], y0, y1);
+      for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[k], ring[(k + 1) % ring.length], y0, y1);
+      yCage = Math.max(yCage, y1);
     };
     // Parois de notre sol au plafond du niveau lié dessous ; vers le haut, jusqu'au sommet du conduit (_sommetPlafond).
     // Puits ouvert d'un niveau du dessous (_puitsTraversants) : de son plafond (v.fond), sans marches.
@@ -2252,20 +2258,20 @@
       // ce minimum, la tranche serait ouverte autour de la bouche vue du dessus (fermée vue du dessous seulement).
       const ep = !trav && !e.bitsPlans && !e.volumeVoisin && e.dalleActif > 0 ? e.dalleActif : 0;
       murs(ep ? Math.min(fond, -ep) : fond, 0);
-      _quadPlat(lots.sol, ring, 0);
+      _plat(lots.sol, ring, 0);
       if (!e.bitsPlans && (ep > 0 || fond < -e.dalleActif)) _capDalle(lots.trous, GABARIT.sol, ring, 0, e.dalleActif);
       if (v.margelle && !trav) _margellePuits(v, lots, Q);
     }
     if (v.plafond && !S.sous && !plafondOuvert) {
       murs(h, cime);
-      _quadPlat(S.roche ? lots.plafondConduit : lots.plafond, ring, h);
+      _plat(S.roche ? lots.plafondConduit : lots.plafond, ring, h);
     }
     // Dalle d'un voisin du dessus entremêlé traversée par le puits qui monte (contrat de la dalle : percement) : son
     // sol et sa face du dessous troués, chacun à sa hauteur, et la tranche fermée par les parois du puits.
     if (v.plafond && !e.bitsPlans && !plafondOuvert) {
       (e.entre || []).forEach(function (o) {
         if (!(o.ep > 0) || !o.bits || o.bits.sol !== GABARIT.vSolHaut || !(o.d > ENTRE.eps && o.d < h)) return;
-        _quadPlat(lots.trous[GABARIT.vSolHaut] || (lots.trous[GABARIT.vSolHaut] = new Lot()), ring, o.d);
+        _plat(lots.trous[GABARIT.vSolHaut] || (lots.trous[GABARIT.vSolHaut] = new Lot()), ring, o.d);
         _capDalle(lots.trous, GABARIT.vSolHaut, ring, o.d, o.ep);
         murs(o.d - o.ep, o.d);
       });
@@ -2273,7 +2279,7 @@
     if (trav) {
       _paroisDansRoche(lots.parois, ring, 0, h);
       (v.solsEntre || []).forEach(function (y) {
-        _quadPlat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
+        _plat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
     } else if (v.forme === "escalier") _colimacon(v, lots.opaque, Q, _couleurFixe(COULEUR_CALCAIRE));
     if (v.echelons && trav) {
@@ -2294,7 +2300,10 @@
       const c = Q(0, 0), cote = Math.min(a, b);
       _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
-    if (v.passage && !v.aCiel) {
+    v.yCage = Number.isFinite(yCage) ? +yCage.toFixed(3) : null;
+    if (v.passage && !v.aCiel && v.forme === "escalier") _cadreRond(v, lots, trav);
+    else if (v.passage && !v.aCiel && v.margelle && v.margelle.ferme && v.sol && !trav) _cadreFerme(v, lots, Q);
+    else if (v.passage && !v.aCiel) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
       const or = _couleurFixe(_jetonsSombres().accent), y = 0.025;
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
@@ -2414,7 +2423,11 @@
       const pts = [[cx, cz]].concat(ring.map(function (q) {
         return [cx + (q[0] - cx) * 0.95, cz + (q[1] - cz) * 0.95];
       }));
-      const debouche = V.partout || pts.every(function (q) { return V.vide(q[0] * sc, q[1] * sc); });
+      // ⚠️ contrat (décision produit) : un escalier relié au-dessus débouche toujours au sol de son niveau d'arrivée —
+      // il y arrive sur le sol ou dans une niche creusée (galerieEmprise.js > _nicheRoche) ; rien de sa cage ne monte
+      // au-delà (en structures, une arrivée hors des galeries du modèle mixte dressait 6 m de parois).
+      const escalier = v.forme === "escalier" && Number.isInteger(X.niveauHaut);
+      const debouche = escalier || V.partout || pts.every(function (q) { return V.vide(q[0] * sc, q[1] * sc); });
       r = debouche ? { cime: Math.max(dy, h), roche: false, sous: dy < h - ENTRE.eps }
         : { cime: base + L, roche: true };
     }
@@ -2423,22 +2436,41 @@
     return r;
   }
 
+  // Contour de la bouche d'un volume (m, sens positif) : la cage ronde d'un escalier (_contourCage), le carré des
+  // autres.
+  function _contour(v) { return v.forme === "escalier" ? _contourCage(v) : _carre(v); }
+
+  // Cage ronde d'un escalier (contrat : galerieEmprise.js > contourCage, la même que son emprise) → contour (m, sens
+  // positif) de rayon v.a autour du centre, dans le repère du volume.
+  function _contourCage(v) {
+    const Q = _repere(v);
+    return _sensPositif(window.KtaGalerie.contourCage(v.a).map(function (q) { return Q(q[0], q[1]); }));
+  }
+
+  // Plat horizontal sur un contour convexe (bouche, trou du gabarit) : un quadrilatère, ou un disque.
+  function _plat(lot, ring, y) {
+    if (ring.length === 4) _quadPlat(lot, ring, y);
+    else _disque(lot, ring, y, 1, BLANC);
+  }
+
   // Secteur de la cage de v entre les angles a0 < a1 (rad, 0 = le côté d'entrée ; moins d'un demi-tour) : du noyau
-  // aux parois de la cage, coins compris → contour (m, sens positif).
+  // aux parois de la cage ronde (contour de CAGE_COTES côtés : sommets compris) → contour (m, sens positif).
   function _secteurCage(v, Q, a0, a1) {
-    const r0 = COLIMACON.noyau * 0.9, T = 2 * Math.PI;
+    const r0 = COLIMACON.noyau * 0.9, T = 2 * Math.PI, N = window.KtaGalerie.CAGE_COTES, pas = T / N;
     const dir = function (a) { return [Math.cos(a + Math.PI), Math.sin(a + Math.PI)]; };
+    // Bord du polygone (sommets en φ = k · pas, φ = a + π) dans la direction a.
     const bord = function (a) {
-      const u = dir(a), k = Math.min(v.a / Math.max(Math.abs(u[0]), 1e-9), v.b / Math.max(Math.abs(u[1]), 1e-9));
+      const u = dir(a), phi = ((a + Math.PI) % T + T) % T, mi = (Math.floor(phi / pas) + 0.5) * pas;
+      const k = v.a * Math.cos(pas / 2) / Math.cos(phi - mi);
       return [u[0] * k, u[1] * k];
     };
     const coins = [];
-    [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(function (c) {
-      let ac = Math.atan2(c[1] * v.b, c[0] * v.a) - Math.PI;
+    for (let i = 0; i < N; i++) {
+      let ac = i * pas - Math.PI;
       while (ac < a0) ac += T;
       while (ac >= a0 + T) ac -= T;
-      if (ac > a0 + 1e-6 && ac < a1 - 1e-6) coins.push([ac, [c[0] * v.a, c[1] * v.b]]);
-    });
+      if (ac > a0 + 1e-6 && ac < a1 - 1e-6) coins.push([ac, [v.a * Math.cos(i * pas), v.a * Math.sin(i * pas)]]);
+    }
     coins.sort(function (p, q) { return p[0] - q[0]; });
     const u0 = dir(a0), u1 = dir(a1);
     const pts = [bord(a0)].concat(coins.map(function (c) { return c[1]; }),
@@ -2455,7 +2487,12 @@
   // Relevé (etat().volumes > marches) : { haut, bas : { n, marche, dernier, H (m), delta (°), quarts } | null,
   // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas :
   // celui de la première marche de la volée qui descend, noyau : rayon (m), noyauHaut : dessus du noyau (m),
-  // dalles : nombre de dalles posées }.
+  // dalles : nombre de dalles posées, rampe : { barreaux, haut (m : dessus de la main courante la plus haute) } }.
+  // Rampe (décision produit) : métal, au bord extérieur des marches de chaque volée (à RAMPE.retrait de la paroi de la
+  // cage, même contre elle), un barreau par marche et une main courante à GARDE_CORPS.haut au-dessus de chaque marche,
+  // de la première à la dernière avant le palier d'arrivée : ouverte en bas et en haut. Dessin seul (le pas ne la lit
+  // pas : sur la vis, le corps reste déjà à COLIMACON.paroi de la paroi). Près du niveau d'arrivée, elle dépasse
+  // de son sol au bord de la bouche, comme toute rampe qui mène à une sortie.
   function _colimacon(v, lot, Q, col) {
     const C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
     let dalles = 0;
@@ -2493,6 +2530,7 @@
       R.entreeBas = milieu(-d - f.delta / 2);
     }
     if (!H.haut && !H.bas) { v.relMarches = R; return; }
+    R.rampe = _rampeColimacon(v, lot, Q, H);
     const noyau = [];
     for (let k = 0; k < C.cotesNoyau; k++) {
       const a = 2 * Math.PI * k / C.cotesNoyau;
@@ -2502,6 +2540,59 @@
     R.noyauHaut = +y1.toFixed(3);
     R.dalles = dalles;
     v.relMarches = R;
+  }
+
+  // Rampe des volées du colimaçon de v (contrat : _colimacon), dans `lot` → relevé { barreaux, haut }.
+  const RAMPE = { retrait: 0.06, barreau: 0.012, main: 0.022 };
+  function _rampeColimacon(v, lot, Q, H) {
+    const C = COLIMACON, hm = C.marche, d = C.palier / 2, r = v.a - RAMPE.retrait, haut = GARDE_CORPS.haut;
+    const metal = _couleurFixe(COULEUR_METAL), out = { barreaux: 0, haut: null };
+    const pt = function (a, y) {
+      const q = Q(r * Math.cos(a + Math.PI), r * Math.sin(a + Math.PI));
+      return [q[0], y, q[1]];
+    };
+    // Marches [angle du milieu, dessus] d'une volée → barreaux et main courante.
+    const poser = function (marches) {
+      let avant = null;
+      marches.forEach(function (m) {
+        const tete = m[1] + haut, ici = pt(m[0], tete - RAMPE.main / 2);
+        _barre(lot, pt(m[0], m[1]), pt(m[0], tete - RAMPE.main), RAMPE.barreau, metal);
+        if (avant) _barre(lot, avant, ici, RAMPE.main, metal);
+        avant = ici;
+        out.barreaux++;
+        out.haut = out.haut === null ? tete : Math.max(out.haut, tete);
+      });
+    };
+    const monte = [], descend = [];
+    if (H.haut) for (let k = 1; k < H.haut.n; k++) monte.push([d + (k - 0.5) * H.haut.delta, k * hm]);
+    if (H.bas) {
+      for (let j = 1; j < H.bas.n; j++) descend.push([-d - (j - 0.5) * H.bas.delta, -H.bas.H + (H.bas.n - j) * hm]);
+    }
+    poser(monte);
+    poser(descend);
+    if (out.haut !== null) out.haut = +out.haut.toFixed(3);
+    return out;
+  }
+
+  // Barre de section carrée (demi-côté w, m) de p à q ([x, y, z] m), quatre faces vers l'extérieur, sans bouts.
+  function _barre(lot, p, q, w, col) {
+    const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]);
+    if (l < 1e-6) return;
+    const u = [d[0] / l, d[1] / l, d[2] / l];
+    let e1 = [-u[2], 0, u[0]], n1 = Math.hypot(e1[0], e1[2]);
+    if (n1 < 1e-6) { e1 = [1, 0, 0]; n1 = 1; }
+    e1 = [e1[0] / n1, 0, e1[2] / n1];
+    const e2 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
+    const coin = function (P, a, c) {
+      return [P[0] + (e1[0] * a + e2[0] * c) * w, P[1] + (e1[1] * a + e2[1] * c) * w,
+        P[2] + (e1[2] * a + e2[2] * c) * w];
+    };
+    const K = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+    for (let k = 0; k < 4; k++) {
+      const A = K[k], B = K[(k + 1) % 4], na = A[0] + B[0], nc = A[1] + B[1], nl = Math.hypot(na, nc) || 1;
+      const n = [(e1[0] * na + e2[0] * nc) / nl, (e1[1] * na + e2[1] * nc) / nl, (e1[2] * na + e2[2] * nc) / nl];
+      lot.quad(coin(p, A[0], A[1]), coin(p, B[0], B[1]), coin(q, B[0], B[1]), coin(q, A[0], A[1]), n, col);
+    }
   }
 
   // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants ; vers le bas, les montants
@@ -2527,22 +2618,48 @@
   // parois (lot `parois` : 🧱 comme la margelle du bassin, unie sinon) de DIM_ACCES.margelleH. Garde-corps de métal
   // sur l'axe de la pierre des côtés sur du vide : main courante à GARDE_CORPS.haut, barreaux tous les GARDE_CORPS.pas
   // au plus ; il s'arrête au bout de la pierre côté échelle (les deux ouvertures sont alignées, de la largeur de la
-  // bouche). Relevé : v.margelleRel (checkup : etat().volumes[].margelle).
+  // bouche). Même règle et même dessin pour la margelle FERMÉE d'un puits à corde (quatre côtés, repère de la place)
+  // et la margelle RONDE d'un escalier (arcs de pierre, garde-corps le long de l'arc des quarts sur du vide ; repère
+  // du volume, sortie côté −s). Relevé : v.margelleRel (checkup : etat().volumes[].margelle).
   const GARDE_CORPS = { haut: 1, pas: 0.12, barreau: 0.02, main: 0.04, bout: 0.03 };
-  const COULEUR_METAL = "#8a8e93";   // garde-corps : couleur de la scène, pas de la charte de l'UI
+  const COULEUR_METAL = "#8a8e93";   // garde-corps, rampe : couleur de la scène, pas de la charte de l'UI
   function _margellePuits(v, lots, Q) {
-    const D = DIM_ACCES, mh = D.margelleH, a = v.a, M = v.margelle, G = GARDE_CORPS, c = a + D.margelle / 2;
-    const rel = { h: mh, ep: D.margelle, cotes: M.cotes.slice(1).map(function (o) { return Object.assign({}, o); }),
-      pierres: [], barreaux: 0, ouverture: [Q(-a, -a), Q(a, -a)] };
-    M.rects.forEach(function (r) {
-      const ring = _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]);
-      for (let k = 0; k < 4; k++) _paroiY(lots.parois, ring[(k + 1) % 4], ring[k], 0, mh);
+    const D = DIM_ACCES, mh = D.margelleH, a = v.a, M = v.margelle, G = GARDE_CORPS, ep = M.ep || D.margelle;
+    const c = a + ep / 2, rond = M.forme === "rond";
+    const ouv = rond ? [Q(a * Math.cos(Math.PI + M.ouverture), a * Math.sin(Math.PI + M.ouverture)),
+      Q(a * Math.cos(Math.PI - M.ouverture), a * Math.sin(Math.PI - M.ouverture))] : [Q(-a, -a), Q(a, -a)];
+    const rel = { h: mh, ep: ep, forme: rond ? "rond" : "carre", ferme: !!M.ferme,
+      cotes: (M.ferme ? M.cotes : M.cotes.slice(1)).map(function (o) { return Object.assign({}, o); }),
+      pierres: [], barreaux: 0, ouverture: M.ferme ? null : ouv };
+    M.polys.forEach(function (pp) {
+      const ring = _sensPositif(pp.map(function (z) { return Q(z[0], z[1]); }));
+      for (let k = 0; k < ring.length; k++) _paroiY(lots.parois, ring[(k + 1) % ring.length], ring[k], 0, mh);
       _dessus(lots.parois, ring, mh, BLANC, 1);
       rel.pierres.push(ring);
     });
     const metal = _couleurFixe(COULEUR_METAL), w = G.barreau / 2, m = G.main / 2, pierre = function (j) {
       return M.cotes[j].pierre;
     };
+    if (rond) {
+      // Le long de l'arc (rayon c) des quarts sur du vide, arrêté à G.bout du bord de l'ouverture.
+      const bout = G.bout / c, debut = Math.PI + M.ouverture, fin = 3 * Math.PI - M.ouverture;
+      (M.arcs || []).forEach(function (q) {
+        if (!M.cotes[q.cote].barreaux) return;
+        const a0 = q.a0 <= debut + 1e-9 ? q.a0 + bout : q.a0, a1 = q.a1 >= fin - 1e-9 ? q.a1 - bout : q.a1;
+        const n = Math.max(1, Math.ceil(c * (a1 - a0) / G.pas));
+        let avant = null;
+        for (let i = 0; i <= n; i++) {
+          const u = a0 + (a1 - a0) * i / n, s = c * Math.cos(u), t = c * Math.sin(u), p = Q(s, t);
+          _pave(lots.opaque, Q, s - w, s + w, t - w, t + w, mh, G.haut - G.main, metal);
+          const ici = [p[0], G.haut - m, p[1]];
+          if (avant) _barre(lots.opaque, avant, ici, m, metal);
+          avant = ici;
+        }
+        rel.barreaux += n + 1;
+      });
+      v.margelleRel = rel;
+      return;
+    }
     // Garde-corps de (s0, t0) à (s1, t1) (m, le long de s ou de t).
     const rampe = function (s0, t0, s1, t1) {
       const l = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(l / G.pas));
@@ -2554,11 +2671,56 @@
       _pave(lots.opaque, Q, Math.min(s0, s1) - m, Math.max(s0, s1) + m, Math.min(t0, t1) - m, Math.max(t0, t1) + m,
         G.haut - G.main, G.haut, metal);
     };
+    if (M.ferme) {
+      // Quatre côtés : chacun d'un bout à l'autre de sa pierre (coins compris quand le voisin en a).
+      const lo = function (j) { return pierre(j) ? -c : -a + G.bout; }, hi = function (j) {
+        return pierre(j) ? c : a - G.bout;
+      };
+      if (M.cotes[0].barreaux) rampe(lo(3), -c, hi(1), -c);
+      if (M.cotes[2].barreaux) rampe(lo(3), c, hi(1), c);
+      if (M.cotes[1].barreaux) rampe(c, lo(0), c, hi(2));
+      if (M.cotes[3].barreaux) rampe(-c, lo(0), -c, hi(2));
+      v.margelleRel = rel;
+      return;
+    }
     const fin = pierre(2) ? c : a - G.bout;
     if (M.cotes[1].barreaux) rampe(c, -a + G.bout, c, fin);
     if (M.cotes[3].barreaux) rampe(-c, -a + G.bout, -c, fin);
     if (M.cotes[2].barreaux) rampe(pierre(3) ? -c : -a + G.bout, c, pierre(1) ? c : a - G.bout, c);
     v.margelleRel = rel;
+  }
+
+  // Cadre doré rond autour de la bouche d'un escalier (cage ronde : _contourCage), de VOLUME.marge à VOLUME.marge +
+  // VOLUME.cadre de son bord, un morceau par pas de l'arc de la margelle (MARGELLE.arc) : posé sur la pierre d'une
+  // margelle ronde (_margellePuits), au sol ailleurs (ouverture, sans margelle).
+  function _cadreRond(v, lots, trav) {
+    const Q = _repere(v), or = _couleurFixe(_jetonsSombres().accent), T = 2 * Math.PI;
+    const r1 = v.a + VOLUME.marge, r2 = r1 + VOLUME.cadre, haut = DIM_ACCES.margelleH + 0.005;
+    const M = v.sol && !trav && v.margelle && v.margelle.forme === "rond" ? v.margelle : null;
+    const n = Math.round(T / window.KtaGalerie.MARGELLE.arc) * 2;
+    const surPierre = function (u) {
+      if (!M) return false;
+      const w = ((u - Math.PI) % T + T) % T + Math.PI;
+      return M.arcs.some(function (q) { return w >= q.a0 - 1e-9 && w <= q.a1 + 1e-9; });
+    };
+    for (let i = 0; i < n; i++) {
+      const u = T * i / n, w = T * (i + 1) / n, y = surPierre((u + w) / 2) ? haut : 0.025;
+      const P = function (r, z) { return Q(r * Math.cos(z), r * Math.sin(z)); };
+      _quadPlat(lots.lumineux, _sensPositif([P(r1, u), P(r2, u), P(r2, w), P(r1, w)]), y, or);
+    }
+  }
+
+  // Cadre doré autour de la bouche d'un puits à margelle fermée (_margelleFermee) : quatre bandes, sur la pierre de
+  // leur côté (au sol là où la règle commune l'a retirée) ; les bandes ±t gardent les coins.
+  function _cadreFerme(v, lots, Q) {
+    const or = _couleurFixe(_jetonsSombres().accent), a = v.a, b = v.b, P = v.margelle.cotes;
+    const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
+    const y = function (j) { return P[j].pierre ? DIM_ACCES.margelleH + 0.005 : 0.025; };
+    [[-a2, a2, -b2, -b1, y(0)], [-a2, a2, b1, b2, y(2)], [a1, a2, -b1, b1, y(1)], [-a2, -a1, -b1, b1, y(3)]]
+      .forEach(function (r) {
+        _quadPlat(lots.lumineux, _sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), r[4],
+          or);
+      });
   }
 
   // Galerie inclinée d'un tracé jonction (contrat : _pentesDuNiveau ; géométrie : KtaGalerie.pente), en moellons :
@@ -2903,8 +3065,13 @@
 
   // esf / pef : la dalle qui ferme la cage (vue d'en bas, à portée de la lampe), dessus et dessous.
   function _dalleFermee(v, lots) {
-    const y = _e.hauteur + DIM_ACCES.fermeY;
-    _pave(lots.opaque, _repere(v), -v.a, v.a, -v.b, v.b, y, y + DIM_ACCES.fermeEp, _couleurFixe(COULEUR_DALLE));
+    const y = _e.hauteur + DIM_ACCES.fermeY, col = _couleurFixe(COULEUR_DALLE);
+    if (v.forme === "escalier") {
+      // Cage ronde : la dalle a son contour.
+      const ring = _contourCage(v);
+      _prisme(lots.opaque, ring, y, y + DIM_ACCES.fermeEp, col, true);
+      _disque(lots.opaque, ring, y, -1, col);
+    } else _pave(lots.opaque, _repere(v), -v.a, v.a, -v.b, v.b, y, y + DIM_ACCES.fermeEp, col);
     v.trace = { dalleY: y };
   }
 
@@ -4310,7 +4477,7 @@
       remblais.material.map), familles: g.children.map(function (o) { return o.userData.famille; }) }, v.trace || {});
   }
 
-  // Cône, bassin et margelle d'un puits à échelons (ses pavés de pierre) que l'itinéraire enjambe (comme un remblais,
+  // Cône, bassin et margelle d'une bouche du sol (ses pierres) que l'itinéraire enjambe (comme un remblais,
   // _volumesIti), à leur hauteur propre (h).
   function _volumesItiAcces(vols) {
     const out = [], D = DIM_ACCES;
@@ -4326,8 +4493,8 @@
     (vols || []).forEach(function (v) {
       if (v.margelle && v.sol && !Number.isInteger(v.traverse)) {
         const Q = _repere(v);
-        v.margelle.rects.forEach(function (r) {
-          poser(_sensPositif([Q(r[0], r[2]), Q(r[1], r[2]), Q(r[1], r[3]), Q(r[0], r[3])]), D.margelleH);
+        v.margelle.polys.forEach(function (pp) {
+          poser(_sensPositif(pp.map(function (z) { return Q(z[0], z[1]); })), D.margelleH);
         });
         return;
       }
@@ -4575,7 +4742,7 @@
     e.sale = true;
   }
 
-  Object.assign(V, { _aleaGraine, _bois, _carre, _cercle, _construireTuile, _construireVolume, _contreParoi,
+  Object.assign(V, { _aleaGraine, _bois, _carre, _cercle, _construireTuile, _construireVolume, _contour, _contreParoi,
     _contremarche, _couleurFixe, _couleurJonction, _couleursIti, _dansRing, _demiLargeurGalerie, _dessusIti,
     _dimAcces, _echelleMurs, _estDanger, _estMur, _estPassage, _etatArcs, _grilleVolumes, _hachage, _jetonsSombres,
     _joindreChatiere, _libererTuile, _libererVignette, _majDistTot, _majEquipe, _majItiPentes, _majLampesMembres,

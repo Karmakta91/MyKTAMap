@@ -34,12 +34,6 @@
 
 ## Maintenant
 
-- **Colimaçon : cage ronde, niche, rampe ; margelles d'escalier et de puits à corde** — cage, bouche, dalle rondes ; parois
-  arrêtées au +1 ; niche ronde ouverte vers une galerie à 1 m ou moins ; rampe aux marches (~1 m) ; margelle ronde au +1 (règle
-  du puits, ouverte côté sortie) ; jps : margelle fermée tout autour, barreaux côté salle, « Descendre » depuis le bord. KARMA 07/12.
-  `qui: Claude · action: lot · fini: cage ronde, rien ne dépasse au-dessus de la
-  niche, rampe, margelles escalier et jps, checkups colimacon, tranche-puits, margelle et debouche verts · depuis: 06/12/2026 · taille: M · id: escalier-cage-ronde`
-
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).

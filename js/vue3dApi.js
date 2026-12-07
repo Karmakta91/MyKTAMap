@@ -19,7 +19,7 @@
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, _alerte, _appareils, _appareilsMs,
     _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _basculerTextures,
     _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
-    _commandesVoulues, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
+    _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
     _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
     _image, _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
@@ -743,6 +743,8 @@
           bouche: v.genre === "poi" ? [[-v.a, -v.b], [v.a, -v.b], [v.a, v.b], [-v.a, v.b]].map(function (q) {
             return _repere(v)(q[0], q[1]);
           }) : null,
+          // Contour réel de la bouche (m) : la cage ronde d'un escalier ; `bouche` reste son carré englobant (repère).
+          contour: v.genre === "poi" && v.forme === "escalier" ? _contour(v) : null,
           pente: v.p ? { dY: +v.p.dY.toFixed(3), tOuvert: +v.p.tOuvert.toFixed(3), autre: v.p.autre } : null,
           paroisPente: v.paroisPente || null,
           paroisPenteVues: v.obj ? v.obj.children.some(function (o) {

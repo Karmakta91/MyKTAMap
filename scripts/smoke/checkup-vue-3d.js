@@ -4286,7 +4286,7 @@ async function sectionCacheNiveaux(page) {
           level: n, tags: ["plaque"], updatedAt: 1000, x: P(x, z).x, y: P(x, z).y });
       }
     });
-    // Puits sans échelon : la marche part de sa bouche vers l'est (la margelle d'un puits à échelons l'arrêterait).
+    // Puits sans échelon : passage du départ ; la marche part à l'est de sa margelle fermée (cf marche).
     pts.push({ id: "pt_cn_puits", uid: "pt_cn_puits", nom: "Puits fictif", level: 0, tags: ["jps"], updatedAt: 1000,
       x: P(1, 1).x, y: P(1, 1).y, niveaux: [0, 1], accroches: [{ level: 1, x: P(1, 1).x, y: P(1, 1).y }] });
     window.setStructures(st);
@@ -4388,11 +4388,12 @@ async function sectionCacheNiveaux(page) {
       await pause(150);
       await images(6);
     };
-    // Marche vers l'est le long du tracé du niveau 1 depuis le puits : x atteint (m, relatif) après 4 m demandés.
+    // Marche vers l'est le long du tracé du niveau 1, depuis l'est de la margelle fermée du puits (bord extérieur à
+    // 0,8 m de son centre, corps de 0,4 m : départ à 1,4 m) : x atteint (m, relatif) après 3,1 m demandés.
     const marche = async function () {
-      K.placer(d.x, d.y, 90);
+      K.placer(d.x + 0.9 * window.APP_CONFIG.scale, d.y, 90);
       await images(2);
-      for (let i = 0; i < 40; i++) { K.avancer(0.1); await images(1); }
+      for (let i = 0; i < 31; i++) { K.avancer(0.1); await images(1); }
       return +(K.etat().pos.x / window.APP_CONFIG.scale - (d.x / window.APP_CONFIG.scale - 1.5)).toFixed(2);
     };
     const voisin1 = function () {
@@ -13388,7 +13389,9 @@ async function sectionNiveauxVoisins(nav) {
         let ok = 0;
         for (let i = 0; i < 12; i++) if (K.avancer(0.25)) ok++;
         out.sud = { ok: ok, butees: K.etat().butees - b0, pos: window.__voRel(K.etat().pos) };
-        K.placer(P(-25, 0).x, P(-25, 0).y, 90);
+        // Côté libre de la galerie : le puits à corde (POI sur l'axe) est contre la paroi à gauche du tracé (−z),
+        // fermé par sa margelle.
+        K.placer(P(-25, 0.8).x, P(-25, 0.8).y, 90);
         await window.__voImages(2);
         let ok2 = 0;
         for (let i = 0; i < 40; i++) if (K.avancer(0.5)) ok2++;
@@ -13422,8 +13425,8 @@ async function sectionNiveauxVoisins(nav) {
       K.gesteAnime(false);
       const vol = function (tag) {
         const v = K.etat().volumes.filter(function (q) { return q.tag === tag; })[0];
-        return v ? { construit: v.construit, yMin: v.yMin, yMax: v.yMax, sol: v.sol, plafond: v.plafond,
-          marches: v.marches } : null;
+        return v ? { construit: v.construit, yMin: v.yMin, yMax: v.yMax, cage: v.yMaxCage, sol: v.sol,
+          plafond: v.plafond, marches: v.marches } : null;
       };
       for (const mode of ["mien", "voisins", "tous"]) {
         K.reglerNiveauxVus(mode);
@@ -13449,9 +13452,10 @@ async function sectionNiveauxVoisins(nav) {
     const pv = p.voisins;
     verifier(!!pv.jps && pv.jps.construit && pr(pv.jps.yMin, -2, 0.02) && pv.jps.sol &&
       !!pv.jes && pv.jes.construit && !!pv.jes.marches && !!pv.jes.marches.haut && pr(pv.jes.marches.haut.H, 5, 0.02) &&
-      pr(pv.jes.yMax, 5, 0.02),
-      nom + "puits 0 ↔ −1 : parois de notre sol au plafond du −1 (−2 m) ; escalier 0 ↔ +1 : vis et noyau jusqu'au " +
-      "sol du +1 (5 m), rien au-delà",
+      pr(pv.jes.marches.noyauHaut, 5, 0.02) && pv.jes.cage !== null && pv.jes.cage <= 5 + 1e-3 &&
+      pv.jes.yMax <= 5.81,
+      nom + "puits 0 ↔ −1 : parois de notre sol au plafond du −1 (−2 m) ; escalier 0 ↔ +1 : vis, noyau et cage jusqu'au " +
+      "sol du +1 (5 m), rien au-delà que la rampe (main courante à 1 m de la dernière marche)",
       { jps: pv.jps, jes: pv.jes });
     const arrivees = ["mien", "voisins", "tous"].map(function (k) {
       return JSON.stringify([p[k].arriveeBas, p[k].arriveeHaut]);
@@ -16377,6 +16381,317 @@ function outilsColimacon() {
   };
 }
 
+// ── 50 nonies. Cage ronde, niche creusée, rampe, margelles d'escalier et de puits à corde (galerieEmprise.js >
+// contourCage, _nicheRoche, _margelleRonde, _margelleFermee ; vue3dObjets.js > _puits, _colimacon, _rampeColimacon,
+// _margellePuits, _sommetPlafond ; KTA_V3D_SEUL=cage-ronde) ───────────────────────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 (sol −10) et +1 (sol −5), 2,5 m chacun. Au 0, galerie est-ouest (z = 0). Au +1 :
+// culs-de-sac G1 (x de −40 à −20) et G2 (x de 20 à 40) sur z = 0, galerie G3 (z = −10, x de −15 à 15). Escaliers
+// (jes, 0 ↔ +1) : A au raccord validé du +1 à 0,8 m du bout de G1 (bord de niche), B à 1,5 m du bout de G2, C loin de
+// toute galerie, D en salle (rendu structures), E au-delà du bout est de G2 (dans l'axe : galerie étroite), G à côté
+// de G3 (niche latérale). Puits à corde (jps, 0 ↔ +1) : H en salle, I dans G3. Attendus : cage ronde (rayons à 1 m
+// dans toutes les directions), rien de la cage au-dessus du sol du +1 (trois rendus, C dans la roche en structures
+// compris), rampe d'un barreau par marche ; au +1 en rendu galerie, niche ronde : A ouverte vers G1 (on y entre à
+// pied), B et C sans issue ; margelle ronde ouverte côté sortie : D garde-corps sur les trois quarts, E aucun, rien
+// en niche (A, B, C en galerie, G) ; jps fermé sur les quatre côtés (on bute de chaque côté), « Descendre » proposé
+// depuis le bord, garde-corps en salle seulement, G3 se longe à côté de I.
+async function sectionCageRonde(nav) {
+  const nom = "§ 50 nonies ";
+  console.log("§ 50 nonies — cage ronde, niche creusée, rampe, margelles d'escalier et de puits à corde");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-cage-ronde", [0, 1], { "0": -10, "1": -5 },
+    { "0": 2.5, "1": 2.5 }, function () {
+      const P = window.__fxP;
+      window.ktaNiveauxOccupes = function () { return [0, 1]; };
+      window.setRoads([
+        { uid: "rd_cr_0", type: "principal", level: 0, points: [P(-45, 0), P(45, 0)] },
+        { uid: "rd_cr_g1", type: "principal", level: 1, points: [P(-40, 0), P(-20, 0)] },
+        { uid: "rd_cr_g2", type: "principal", level: 1, points: [P(20, 0), P(40, 0)] },
+        { uid: "rd_cr_g3", type: "principal", level: 1, points: [P(-15, -10), P(15, -10)] }
+      ]);
+      const poi = function (id, tag, x, z, raccord) {
+        const o = Object.assign({ id: id, uid: "pt_cr_" + id, level: 1, niveaux: [0, 1], tags: [tag] }, P(x, z));
+        if (raccord) { const c = P(x, z); o.accroches = [{ level: 1, x: c.x, y: c.y }]; }
+        return o;
+      };
+      window.setEditorPoints([poi("A", "jes", -18, 0, true), poi("B", "jes", 17.3, 0, true), poi("C", "jes", 0, 30),
+        poi("D", "jes", 0, -30), poi("E", "jes", 40.5, 0), poi("G", "jes", 0, -7), poi("H", "jps", 20, -30),
+        poi("I", "jps", -8, -9)]);
+    }, CAPTURES ? { viewport: { width: 390, height: 844 } } : undefined);
+  const page = t.page;
+  const pr = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= (tol === undefined ? 0.01 : tol); };
+  try {
+    await page.evaluate(function () {
+      const CAS = { A: [-18, 0], B: [17.3, 0], C: [0, 30], D: [0, -30], E: [40.5, 0], G: [0, -7], H: [20, -30],
+        I: [-8, -9] };
+      window.__crCas = CAS;
+      // Volume du cas k (à 3,5 m de son POI au plus : niche latérale, bout de galerie).
+      window.__crVol = function (k) {
+        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale, p = window.__fxP(CAS[k][0], CAS[k][1]);
+        return K.etat().volumes.filter(function (v) {
+          return (v.tag === "jes" || v.tag === "jps") && v.traverse === null &&
+            Math.hypot(v.x - p.x, v.y - p.y) / sc < 3.5;
+        })[0] || null;
+      };
+      window.__crOuvrir = async function (k, niv, rendu, dx, dz, cap) {
+        const c = CAS[k];
+        await window.__fxOuvrir(c[0] + (dx || 0), c[1] + (dz || 0), cap || 0, niv, rendu);
+        await window.__fxImages(10);
+        return window.__crVol(k);
+      };
+    });
+    // ── Cage ronde et parois arrêtées au sol du +1 (trois rendus, vues du 0 et du +1) ────────────────────────────
+    for (const rendu of ["mixte", "galerie", "structures"]) {
+      const r = await page.evaluate(async function (q) {
+        const out = {};
+        for (const niv of [0, 1]) {
+          for (const k of ["A", "B", "C", "D"]) {
+            const v = await window.__crOuvrir(k, niv, q.rendu, 0, 0, 0);
+            out[niv + k] = v ? { cage: v.cage, yMaxCage: v.yMaxCage, conduit: v.conduit, construit: v.construit } : null;
+          }
+        }
+        return out;
+      }, { rendu: rendu });
+      const bas = ["A", "B", "C", "D"].map(function (k) { return r["0" + k]; });
+      const haut = ["A", "B", "C", "D"].map(function (k) { return r["1" + k]; });
+      verifier(bas.every(function (o) {
+        return o && o.construit && o.cage && o.cage.rond && o.yMaxCage !== null && o.yMaxCage <= 5 + 1e-3 &&
+          (!o.conduit || !o.conduit.roche);
+      }) && haut.every(function (o) { return o && o.construit && o.yMaxCage !== null && o.yMaxCage <= 1e-3; }),
+      nom + rendu + " : cage ronde, parois arrêtées au sol du +1 — vues du 0, au plus 5 m (C dans la roche du +1 " +
+        "compris) ; vues du +1, rien au-dessus de son sol", r);
+    }
+    // Rayons horizontaux depuis l'axe de la cage, sous le sol du +1 : la paroi à 1 m dans toutes les directions.
+    {
+      const r = await page.evaluate(async function () {
+        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+        const v = await window.__crOuvrir("D", 1, "structures", 0, 3, 180);
+        const d = [];
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4, f = K.rayon(v.x, v.y, -1.2, [Math.cos(a), 0, Math.sin(a)]).faces.filter(function (o) {
+            return o.dist > 0.3 && o.famille === "paroiPassage";
+          })[0];
+          d.push(f ? +f.dist.toFixed(3) : null);
+        }
+        return { d: d, sc: sc };
+      });
+      verifier(r.d.every(function (x) { return x !== null && x >= 0.97 && x <= 1.01; }),
+        nom + "structures : rayons depuis l'axe de la cage, sous le sol du +1, paroi à 1 m dans les 8 directions " +
+        "(cage ronde, plus de coins à 1,41 m)", r.d);
+    }
+    // ── Rampe ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    {
+      const r = await page.evaluate(async function () {
+        const v = await window.__crOuvrir("D", 0, "structures", 0, 3, 180);
+        const w = await window.__crOuvrir("D", 1, "structures", 0, 3, 180);
+        return { haut: v && v.marches && v.marches.haut, rampe0: v && v.marches && v.marches.rampe,
+          bas: w && w.marches && w.marches.bas, rampe1: w && w.marches && w.marches.rampe,
+          tri: v && v.triangles };
+      });
+      const n = r.haut ? r.haut.n : 0;
+      verifier(!!r.rampe0 && r.rampe0.barreaux === n - 1 && pr(r.rampe0.haut, (n - 1) * 0.2 + 1, 0.01) && !!r.rampe1 &&
+        r.rampe1.barreaux === r.bas.n - 1 && pr(r.rampe1.haut, -0.2 + 1, 0.01) && r.tri < 60 * n + 600,
+        nom + "rampe : un barreau par marche (" + (n - 1) + "), main courante à 1 m au-dessus de chaque marche, de la " +
+        "première à la dernière avant le palier ; vue du +1, elle dépasse de 0,8 m au bord de la bouche (" + r.tri +
+        " triangles)", r);
+    }
+    // ── Niche creusée au +1 (rendu galerie) ──────────────────────────────────────────────────────────────────────
+    {
+      const r = await page.evaluate(async function () {
+        const K = window.KtaVue3D, G = window.KtaGalerie, P = window.__fxP, sc = window.APP_CONFIG.scale;
+        G.invalider();
+        const m = G.modele(1);
+        const niches = function (c) {
+          const p = P(c[0], c[1]);
+          return m.pieces.filter(function (q) {
+            return q.genre === "niche" && Math.hypot((q.x0 + q.x1) / 2 - p.x, (q.y0 + q.y1) / 2 - p.y) / sc < 3;
+          }).length;
+        };
+        const dans = function (x, z) { const p = P(x, z); return m.dedans(p.x, p.y); };
+        const out = { niches: { A: niches([-18.6, 0]), B: niches([17.3, 0]), C: niches([0, 30]) },
+          creuses: m.creuses ? m.creuses.size : null,
+          entreA: [dans(-19.4, 0), dans(-19.4, 1), dans(-19.4, -1)], entreB: dans(18.65, 0),
+          C: [dans(0, 31), dans(0, 31.5)] };
+        // À pied, de G1 vers A ; de G2 vers B.
+        await window.__fxOuvrir(-23, 0, 90, 1, "galerie");
+        for (let i = 0; i < 40; i++) K.avancer(0.1);
+        out.marcheA = window.__fxRel(K.etat().pos)[0];
+        await window.__fxOuvrir(23, 0, 270, 1, "galerie");
+        for (let i = 0; i < 40; i++) K.avancer(0.1);
+        out.marcheB = window.__fxRel(K.etat().pos)[0];
+        // Rayons à 1,5 m de haut depuis l'axe de la cage de C (sans issue) et de A (vers G1 : ouvert).
+        const rayons = function (k) {
+          const v = window.__crVol(k), d = [];
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4, f = K.rayon(v.x, v.y, 1.5, [Math.cos(a), 0, Math.sin(a)]).faces.filter(function (o) {
+              return o.dist > 0.3;
+            })[0];
+            d.push(f ? +f.dist.toFixed(2) : null);
+          }
+          return d;
+        };
+        await window.__crOuvrir("C", 1, "galerie", 0, 0.5, 0);
+        out.rayonsC = rayons("C");
+        await window.__crOuvrir("A", 1, "galerie", 0, 0.5, 0);
+        out.rayonsA = rayons("A");
+        out.margelles = ["A", "B", "C", "G"].map(function (k) {
+          const p = window.getEditorPoints().filter(function (o) { return o.uid === "pt_cr_" + k; })[0];
+          return G.margellePuits(p, 1, "galerie");
+        });
+        return out;
+      });
+      verifier(r.niches.A === 2 && r.niches.B === 1 && r.niches.C === 1 && r.creuses >= 3,
+        nom + "galerie, +1 : niche ronde creusée autour des escaliers arrivés dans la roche — A (galerie à 0,8 m) " +
+        "niche et couloir d'ouverture, B (1,5 m) et C (loin) niche seule", r);
+      verifier(r.entreA.every(Boolean) && !r.entreB && r.C[0] && !r.C[1] && r.marcheA >= -19.2 && r.marcheB >= 19.95,
+        nom + "galerie, +1 : A ouverte sur toute sa largeur (on y entre à pied depuis G1, x = " + r.marcheA +
+        ") ; B fermée (on bute au bout de G2, x = " + r.marcheB + ") ; C sans issue", r);
+      verifier(r.rayonsC.every(function (x) { return x !== null && x >= 1.1 && x <= 1.25; }) &&
+        r.rayonsA.filter(function (x) { return x === null || x > 2.5; }).length >= 1 &&
+        r.rayonsA.filter(function (x) { return x !== null && x >= 1.1 && x <= 1.25; }).length >= 3,
+        nom + "galerie, +1 : parois de la niche ronde à 1,2 m de l'axe (C : tout autour ; A : ouverte vers G1)",
+        { C: r.rayonsC, A: r.rayonsA });
+      verifier(r.margelles.every(function (o) { return o === null; }),
+        nom + "galerie, +1 : aucune margelle dans une niche creusée (A, B, C) ni en niche latérale (G)", r.margelles);
+    }
+    // ── Margelle ronde d'escalier ───────────────────────────────────────────────────────────────────────────────
+    {
+      const r = await page.evaluate(async function () {
+        const K = window.KtaVue3D, G = window.KtaGalerie, sc = window.APP_CONFIG.scale;
+        const pt = function (k) { return window.getEditorPoints().filter(function (o) { return o.uid === "pt_cr_" + k; })[0]; };
+        G.invalider();
+        const out = { D: G.margellePuits(pt("D"), 1, "structures"), E: G.margellePuits(pt("E"), 1, "mixte"),
+          Gm: G.margellePuits(pt("G"), 1, "mixte"), D0: G.margellePuits(pt("D"), 0, "structures") };
+        // D : de l'extérieur, côté opposé à la sortie, on bute sur la pierre ; par la sortie, on atteint le palier.
+        const v = await window.__crOuvrir("D", 1, "structures", 0, 3, 180);
+        const c = window.__fxRel({ x: v.x, y: v.y }), m = out.D, ux = -Math.cos(m.ang), uz = -Math.sin(m.ang);
+        const cap = function (dx, dz) { return (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360; };
+        const marcher = function (x, z, dx, dz, n) {
+          const p = window.__fxP(x, z);
+          K.placer(p.x, p.y, cap(dx, dz));
+          for (let i = 0; i < n; i++) K.avancer(0.1);
+          const f = window.__fxRel(K.etat().pos);
+          return { r: +Math.hypot(f[0] - c[0], f[1] - c[1]).toFixed(3), colimacon: K.etat().colimacon };
+        };
+        out.dos = marcher(c[0] - ux * 2.4, c[1] - uz * 2.4, ux, uz, 25);
+        out.sortie = marcher(c[0] + ux * 2.4, c[1] + uz * 2.4, -ux, -uz, 25);
+        out.rel = v.margelle;
+        out.tri = v.triangles;
+        return out;
+      });
+      const bar = function (o) { return o ? o.cotes.slice(1).map(function (q) { return q.barreaux; }) : null; };
+      verifier(!!r.D && r.D.forme === "rond" && JSON.stringify(bar(r.D)) === "[true,true,true]" && r.D.polys.length >= 12 &&
+        !!r.rel && r.rel.forme === "rond" && r.rel.barreaux > 30 && r.D0 === null,
+        nom + "structures, +1 : D en salle — margelle ronde ouverte côté sortie, garde-corps sur les trois quarts " +
+        "(aucune au 0 : pas de bouche du sol)", { D: r.D && { cotes: r.D.cotes, n: r.D.polys.length }, rel: r.rel && {
+          barreaux: r.rel.barreaux, pierres: r.rel.pierres.length }, D0: r.D0 });
+      verifier(r.dos.r >= 1.55 && r.dos.r <= 1.7 && r.sortie.colimacon.sur && r.sortie.r < 1,
+        nom + "structures, +1 : D — de dos, on bute sur la pierre (" + r.dos.r + " m du centre) ; par la sortie, on " +
+        "passe sur le palier", { dos: r.dos, sortie: r.sortie });
+      verifier(!!r.E && JSON.stringify(bar(r.E)) === "[false,false,false]" &&
+        r.E.cotes.slice(1).every(function (q) { return q.pierre; }) && r.Gm === null,
+        nom + "mixte, +1 : E au bout d'une galerie étroite — pierre, aucun garde-corps ; G en niche latérale — aucune " +
+        "margelle", { E: r.E && r.E.cotes, G: r.Gm });
+      console.log("  ℹ️ triangles du volume D (cage ronde, vis, rampe, margelle) vu du +1 : " + r.tri);
+    }
+    // ── Puits à corde : margelle fermée ──────────────────────────────────────────────────────────────────────────
+    {
+      const r = await page.evaluate(async function () {
+        const K = window.KtaVue3D, G = window.KtaGalerie;
+        const pt = function (k) { return window.getEditorPoints().filter(function (o) { return o.uid === "pt_cr_" + k; })[0]; };
+        G.invalider();
+        const out = { H: G.margellePuits(pt("H"), 1, "structures"), I: G.margellePuits(pt("I"), 1, "mixte"),
+          H0: G.margellePuits(pt("H"), 0, "structures") };
+        const v = await window.__crOuvrir("H", 1, "structures", 0, 3, 180);
+        const c = window.__fxRel({ x: v.x, y: v.y });
+        out.cotes = [];
+        for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7071, 0.7071]]) {
+          const p = window.__fxP(c[0] + d[0] * 2.6, c[1] + d[1] * 2.6);
+          K.placer(p.x, p.y, (Math.atan2(-d[0], d[1]) * 180 / Math.PI + 360) % 360);
+          for (let i = 0; i < 30; i++) K.avancer(0.1);
+          await window.__fxImages(2);
+          const f = window.__fxRel(K.etat().pos), e = K.etat();
+          out.cotes.push({ r: +Math.hypot(f[0] - c[0], f[1] - c[1]).toFixed(3), bas: e.passage.bas,
+            visible: e.passage.visible });
+        }
+        out.rel = v.margelle;
+        // Monter par H depuis le 0 : arrivée hors de la margelle fermée (jamais enfermé dans la bouche), puis un pas
+        // en s'éloignant du puits passe.
+        K.gesteAnime(false);
+        await window.__crOuvrir("H", 0, "structures", 0, 0, 0);
+        const d0 = K.etat().degagements;
+        out.monte = K.changerNiveau("haut");
+        await window.__fxImages(10);
+        const fa = window.__fxRel(K.etat().pos), ea = K.etat();
+        out.arrivee = { niveau: ea.niveau, r: +Math.hypot(fa[0] - c[0], fa[1] - c[1]).toFixed(3),
+          degage: ea.degagements - d0 };
+        const ux = fa[0] - c[0], uz = fa[1] - c[1];
+        K.placer(K.etat().pos.x, K.etat().pos.y, (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360);
+        let np = 0;
+        for (let i = 0; i < 10; i++) if (K.avancer(0.1)) np++;
+        out.arrivee.pas = np;
+        K.gesteAnime(true);
+        // I dans G3 : la galerie se longe à côté de la margelle.
+        await window.__fxOuvrir(-12, -10.8, 90, 1, "mixte");
+        for (let i = 0; i < 80; i++) K.avancer(0.1);
+        out.longeI = window.__fxRel(K.etat().pos)[0];
+        out.relI = (window.__crVol("I") || {}).margelle || null;
+        out.cI = window.__crVol("I") ? window.__fxRel({ x: window.__crVol("I").x, y: window.__crVol("I").y }) : null;
+        return out;
+      });
+      const bar = function (o) { return o ? o.cotes.map(function (q) { return q.barreaux; }) : null; };
+      verifier(!!r.H && r.H.ferme && r.H.cotes.length === 4 && r.H.cotes.every(function (q) { return q.pierre; }) &&
+        JSON.stringify(bar(r.H)) === "[true,true,true,true]" && r.H.polys.length === 4 && r.H0 === null &&
+        !!r.rel && r.rel.ferme && r.rel.ouverture === null,
+        nom + "structures, +1 : puits à corde H en salle — margelle fermée sur les quatre côtés, garde-corps sur les " +
+        "quatre (aucune au 0)", { H: r.H && r.H.cotes, rel: r.rel && { barreaux: r.rel.barreaux } });
+      verifier(r.cotes.every(function (o) { return o.r >= 1.15 && o.r <= 1.8; }),
+        nom + "structures, +1 : H — on bute sur la margelle de tous les côtés (aucun passage vers la bouche)",
+        r.cotes);
+      verifier(!!r.monte && r.arrivee.niveau === 1 && r.arrivee.r >= 1.2 && r.arrivee.r <= 3.5 && r.arrivee.degage >= 1 &&
+        r.arrivee.pas >= 8,
+        nom + "structures : monter par H depuis le 0 — arrivée hors de la margelle fermée (" + r.arrivee.r +
+        " m du centre), un pas en s'éloignant passe", r.arrivee);
+      verifier(r.cotes.every(function (o) { return o.visible && o.bas === 0; }),
+        nom + "structures, +1 : H — « Descendre » proposé depuis le bord extérieur de la margelle, de chaque côté",
+        r.cotes);
+      verifier(!!r.I && r.I.ferme && JSON.stringify(bar(r.I)) === "[false,false,false,false]" &&
+        r.I.cotes.every(function (q) { return q.pierre; }) && r.longeI >= -4 && !!r.cI && pr(r.cI[1], -9.55, 0.03),
+        nom + "mixte, +1 : puits à corde I dans G3 — contre la paroi du côté du POI, fermé, aucun garde-corps en " +
+        "galerie, la galerie se longe à côté (x = " + r.longeI + ")", { I: r.I && r.I.cotes, c: r.cI, longe: r.longeI });
+    }
+    if (CAPTURES) {
+      for (const v of [["D-au1", "D", 1, "structures", 0, 4, 0, 160], ["D-au0", "D", 0, "structures", 0, 3.5, 0, -60],
+        ["D-dedans", "D", 0, "structures", 0, 0.4, 180, -120], ["A-galerie-au1", "A", 1, "galerie", -4.5, 0, 90, 80],
+        ["C-galerie-au1", "C", 1, "galerie", 0, 0.4, 180, 120], ["E-mixte-au1", "E", 1, "mixte", -4, 0, 90, 120],
+        ["H-au1", "H", 1, "structures", 0, 3.5, 0, 160], ["I-mixte-au1", "I", 1, "mixte", -4, -0.9, 90, 140],
+        ["D-galerie-au0", "D", 0, "galerie", 0, 0.4, 180, -200], ["A-galerie-dessus", "A", 1, "galerie", 0, 0, 0, 0, 0.15],
+        ["C-galerie-dessus", "C", 1, "galerie", 0, 0, 0, 0, 0.15], ["E-mixte-dessus", "E", 1, "mixte", 0, 0, 0, 0, 0.15],
+        ["D-dessus", "D", 1, "structures", 0, 0, 0, 0, 0.15], ["H-dessus", "H", 1, "structures", 0, 0, 0, 0, 0.15]]) {
+        await page.evaluate(async function (q) {
+          await window.__crOuvrir(q.k, q.niv, q.rendu, q.dx, q.dz, q.cap);
+          window.KtaVue3D.reglerNiveauxVus("voisins");
+          if (q.dessus) { window.KtaVue3D.basculerVue("plongee"); window.KtaVue3D.zoomer(q.dessus); }
+          await window.__fxImages(q.dessus ? 60 : 40);
+        }, { k: v[1], niv: v[2], rendu: v[3], dx: v[4], dz: v[5], cap: v[6], dessus: v[8] || 0 });
+        const cv = await page.$("#kta-vue3d canvas");
+        const bb = cv ? await cv.boundingBox() : null;
+        if (bb && v[7]) {
+          await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+          await page.mouse.down();
+          await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + v[7], { steps: 6 });
+          await page.mouse.up();
+          await page.evaluate(function () { return window.__fxImages(30); });
+        }
+        await capture(page, "cage-ronde-" + v[0]);
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
 // ── 14 undecies. Escalier en colimaçon (vue3d.js > COLIMACON, _volee, _solColimacon, _suivreColimacon ;
 // vue3dObjets.js > _colimacon ; vue3dDeplacement.js > _pasSurPlace ; KTA_V3D_SEUL=colimacon) ──────────────────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1 (2,5 m de haut), galerie est-ouest principale aux deux niveaux, escalier
@@ -16417,7 +16732,7 @@ async function sectionColimacon(nav) {
           await window.__fxOuvrir(10, 0, 0, niv, "mixte");
           const v = window.__coVol("jes"), G = v && window.__coCage(v);
           out[niv] = v ? { forme: v.forme, m: v.marches, la: G.la, lb: G.lb, yMin: v.yMin, yMax: v.yMax,
-            triangles: v.triangles, construit: v.construit } : null;
+            triangles: v.triangles, construit: v.construit, cage: v.cage } : null;
         }
         return out;
       }, c);
@@ -16437,9 +16752,10 @@ async function sectionColimacon(nav) {
         (m0 ? m0.quarts : "?") + " quarts de tour, passage de tête ≥ 1,9 m (" +
         (m0 && Number.isFinite(tete(m0)) ? tete(m0).toFixed(2) + " m" : "aucune marche au-dessus d'une autre") + ")",
         { haut: m0, bas: m1 });
-      verifier(!!r[0] && pr(r[0].la, 2, 1e-3) && pr(r[0].lb, 2, 1e-3) && pr(r[0].yMax, c.H, 0.02) &&
-        !!r[1] && pr(r[1].yMin, -c.H, 0.02) && r[0].triangles < 60 * c.n + 400,
-        nom + "dénivelé de " + c.H + " m : cage de 2 m de côté, vis du sol du 0 au sol du +1 (" +
+      // Vis : jusqu'au dessus du palier du haut (noyauHaut) ; la rampe monte à 1 m au-dessus des marches (§ 50 nonies).
+      verifier(!!r[0] && pr(r[0].la, 2, 1e-3) && pr(r[0].lb, 2, 1e-3) && !!r[0].cage && r[0].cage.rond &&
+        pr(r[0].m.noyauHaut, c.H, 0.02) && !!r[1] && pr(r[1].yMin, -c.H, 0.02) && r[0].triangles < 60 * c.n + 400,
+        nom + "dénivelé de " + c.H + " m : cage ronde de 2 m de diamètre, vis du sol du 0 au sol du +1 (" +
         (r[0] ? r[0].triangles : "?") + " triangles au 0)", r);
     }
     await page.evaluate(function () {
@@ -16459,7 +16775,8 @@ async function sectionColimacon(nav) {
             [G.c[0] - dep[0], 0, G.c[1] - dep[1]]).faces.filter(function (o) {
             return o.dist > 0.005 && o.dist < 1.4 && (o.famille === "passage" || o.famille === "paroiPassage");
           });
-          out[niv] = { yMax: v.yMax, vis: v.yMaxOpaque, noyauHaut: v.marches && v.marches.noyauHaut,
+          out[niv] = { yMax: v.yMax, cage: v.yMaxCage, noyauHaut: v.marches && v.marches.noyauHaut,
+            rampe: v.marches && v.marches.rampe, margelle: !!v.margelle,
             haut: !!(v.marches && v.marches.haut),
             bas: !!(v.marches && v.marches.bas),
             touche: f.map(function (o) { return [+o.dist.toFixed(2), o.famille]; }) };
@@ -16467,13 +16784,14 @@ async function sectionColimacon(nav) {
         return out;
       }, { rendu: rendu });
       const r0 = r[0], r1 = r[1];
-      // Vis (marches, paliers, noyau : le lot opaque) ; vu du +1, parois de cage comprises (aucune vers le haut).
-      verifier(!!r0 && r0.haut && r0.vis !== null && r0.vis <= 5 && r0.vis >= 5 - 0.01 && r0.noyauHaut <= 5 &&
-        !!r1 && r1.bas && r1.yMax !== null && r1.yMax <= 0.005 && r1.vis <= 0 && r1.noyauHaut <= 0 &&
-        r1.touche.length === 0,
-        nom + rendu + " : escalier 0 ↔ +1 de 5 m, rien du colimaçon au-dessus du sol du +1 — vu du 0, vis et noyau " +
-        "jusqu'au palier du haut (" + (r0 && r0.vis) + " m) ; vu du +1, rien au-dessus de son sol (" +
-        (r1 && r1.yMax) + " m), aucun noyau au travers du palier", r);
+      // Vis (marches, paliers, noyau) et parois de la cage ; vu du +1, seules la margelle (hors niche) et la rampe,
+      // au bord de la bouche, dépassent de son sol (décision produit).
+      verifier(!!r0 && r0.haut && r0.noyauHaut <= 5 && r0.noyauHaut >= 5 - 0.01 && r0.cage !== null && r0.cage <= 5 &&
+        !!r1 && r1.bas && r1.cage !== null && r1.cage <= 0.005 && r1.noyauHaut <= 0 && r1.touche.length === 0 &&
+        !!r1.rampe && Math.abs(r1.rampe.haut - 0.8) < 0.01 && r1.yMax <= (r1.margelle ? 1.005 : 0.815),
+        nom + rendu + " : escalier 0 ↔ +1 de 5 m, rien du colimaçon au-dessus du sol du +1 — vu du 0, vis, noyau et " +
+        "cage jusqu'au palier du haut (" + (r0 && r0.noyauHaut) + " m) ; vu du +1, cage et vis sous son sol, seules " +
+        "la rampe (0,8 m) et la margelle hors niche le dépassent, aucun noyau au travers du palier", r);
     }
     // ── Niche, marches et noyau (rayons) ──────────────────────────────────────────────────────────────────────────
     for (const rendu of ["mixte", "galerie"]) {
@@ -22118,6 +22436,7 @@ async function sectionCapture(nav) {
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
+      SEUL === "cage-ronde" ||
       SEUL === "puits-dessus" ||
       SEUL === "puits-ciel" ||
       SEUL === "jonction-tremie" ||
@@ -25326,12 +25645,14 @@ async function sectionCapture(nav) {
               window.ktaSetActiveLevel(niv);
               // Départ dans la niche d'une bouche qui déborde du tube (jamais coincé) : au 0, au-delà du bout du
               // cul-de-sac (la place d'un POI sans raccord est ramenée dans le tube : plus de niche à côté) ; au −1, la
-              // bouche au raccord validé, hors du tube.
-              const d = niv === 0 ? P(0, 12.8) : P(-20, 1.5);
-              await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 }, distanceVue: 150 });
+              // bouche au raccord validé, hors du tube. Au 0, la cage (centrée au bout, rayon 1 m) a sa margelle de
+              // 1 à 1,2 m du centre : le corps (0,4 m) part à 0,4 m du centre, tourné vers la galerie, hors de la pierre.
+              const d = niv === 0 ? P(0, 12.4) : P(-20, 1.5);
+              await K.ouvrir({ depart: { x: d.x, y: d.y, cap: niv === 0 ? 0 : 90 }, distanceVue: 150 });
               const e = K.etat(), ps = K.parois(), polys = [];
               e.volumes.forEach(function (v) {
-                if (v.bouche) polys.push({ nom: v.tag + "@" + Math.round(v.x / a.sc - a.ox), poly: v.bouche });
+                // Escalier : sa cage ronde (contour) ; les autres, leur bouche carrée.
+                if (v.bouche) polys.push({ nom: v.tag + "@" + Math.round(v.x / a.sc - a.ox), poly: v.contour || v.bouche });
               });
               const pe = e.pentes[0], A0 = [a.ox - 30, a.oz], B0 = [a.ox - 30, a.oz + 6];
               if (pe) {
@@ -25433,13 +25754,15 @@ async function sectionCapture(nav) {
                 const cx = v.x / sc, cz = v.y / sc, ux = Math.cos(Math.atan2(v.bouche[1][1] - v.bouche[0][1],
                   v.bouche[1][0] - v.bouche[0][0])), uz = Math.sin(Math.atan2(v.bouche[1][1] - v.bouche[0][1],
                   v.bouche[1][0] - v.bouche[0][0]));
-                // Emprise avec cadre (bouche + 0,2 m) : 7 × 7 échantillons, tous dans l'emprise des tubes et joints.
+                // Emprise avec cadre (bouche + 0,2 m) : 7 × 7 échantillons, tous dans l'emprise des tubes et joints
+                // (escalier : ceux du disque de sa cage ronde).
                 const A = Math.hypot(v.bouche[1][0] - v.bouche[0][0], v.bouche[1][1] - v.bouche[0][1]) / 2 + 0.2;
                 const B = Math.hypot(v.bouche[3][0] - v.bouche[0][0], v.bouche[3][1] - v.bouche[0][1]) / 2 + 0.2;
                 let hors = 0;
                 if (m) {
                   for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
                     const s = (i / 3 - 1) * A * 0.995, t = (j / 3 - 1) * B * 0.995;
+                    if (v.contour && Math.hypot(s, t) > A * 0.995) continue;
                     const x = cx + ux * s - uz * t, z = cz + uz * s + ux * t;
                     const ok = m.piecesPres(x * sc, z * sc, x * sc, z * sc).some(function (k) {
                       return m.pieces[k].genre !== "passage" && window.KtaGalerie.dansPiece(m.pieces[k], x * sc, z * sc, 1e-6);
@@ -28683,6 +29006,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-plancher") await sectionColimaconPlancher(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "ciel-ouvert") await sectionColimaconCielOuvert(nav);
+    if (!SEUL || SEUL === "colimacon" || SEUL === "cage-ronde") await sectionCageRonde(nav);
     // KTA_V3D_SEUL=colimacon : les deux sections rejouées sous WebKit (la suite complète les joue sous Chromium seul).
     if (SEUL === "colimacon") {
       const wk = await lancerNavigateur.lancerMoteur("webkit");
