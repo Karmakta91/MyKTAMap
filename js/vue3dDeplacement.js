@@ -17,7 +17,8 @@
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
     _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing, _echelleMurs, _estLigne,
     _fmtNiveau, _jetonsSombres, _libererTuile, _majLampesMembres, _majPanneaux, _majSolActif, _masseBloque,
-    _masseDebouche, _oeilMasse, _perce, _percesDe, _placerDalleActif, _placerVoisins, _plongeIci, _premierTag,
+    _masseDebouche, _oeilMasse, _perce, _percesDe, _placerDalleActif, _placerVoisins, _plongeIci, _poiMasques,
+    _premierTag,
     _ralentiMasse, _reindexer, _solColimacon, _solEn, _solMasseDe, _solPlace, _surColimacon, _surPente, _surPenteDe,
     _t, _tab, _tenirColimacon, _toast, _videMasse,
     _voilerTuile, _voisinsVue, _volumeContenant, _vuSousPlafond, _zoneDePente, _zonesDebouche } = V;
@@ -158,8 +159,17 @@
 
   function _renduVoulu() {
     if (!window.KtaGalerie) return "structures";
+    const g = _renduGreffe();
+    if (g) return g;
     const r = typeof window.getRenduVue3D === "function" ? window.getRenduVue3D() : null;
     return RENDUS.indexOf(r) >= 0 ? r : "mixte";
+  }
+
+  // Rendu imposé par la greffe (ctx.regler({ rendu })), null sinon. ⚠️ contrat : jamais retenu pour le plan
+  // (setPlanRenduVue3D) ; le choix de l'utilisateur revient tel quel au retrait.
+  function _renduGreffe() {
+    const gr = _e && _e.greffe, r = gr && gr.reglage.rendu;
+    return RENDUS.indexOf(r) >= 0 ? r : null;
   }
 
   function _renduSuivant(r) { return RENDUS[(RENDUS.indexOf(r) + 1) % RENDUS.length]; }
@@ -175,6 +185,9 @@
       const ici = RENDU_UI[e.rendu] || RENDU_UI.structures, apres = RENDU_UI[_renduSuivant(e.rendu)];
       _poserIcone(b, ici.icones, _t(ici.nom));
       b.title = _t(apres.passer);
+      // Rendu imposé par la greffe : bouton grisé, il dit pourquoi.
+      b.disabled = !!_renduGreffe();
+      if (b.disabled) b.title += " · " + _t("vue3d.reglageGreffe");
       b.setAttribute("aria-label", _t("vue3d.renduActuel", { mode: _t(ici.nom) }) + " · " + b.title);
       b.dataset.rendu = e.rendu;
     }
@@ -183,10 +196,11 @@
   }
 
   // Rendu suivant (mixte → structures → galerie → mixte), ou `vers` s'il est donné ; retenu pour ce plan, scène
-  // refaite. Rend le nouveau rendu.
+  // refaite. Rend le nouveau rendu. Refusé (rend le rendu en cours) tant qu'une greffe impose le sien.
   function basculerRendu(vers) {
     const e = _e;
     if (!e || !window.KtaGalerie) return null;
+    if (_renduGreffe()) return e.rendu;
     const cible = RENDUS.indexOf(vers) >= 0 ? vers : _renduSuivant(e.rendu);
     if (typeof window.setPlanRenduVue3D === "function") window.setPlanRenduVue3D(null, cible);
     _reindexer();
@@ -830,15 +844,21 @@
   // hissé sur le dessus en MASSE.chute (lissé, sans amorti), compté dans e.montees.
   // Colimaçon (contrat : vue3d.js > COLIMACON) : près d'une cage d'escalier, le pas est fait par foulées de
   // COLIMACON.foulee m (aucune marche sautée), et monter ou descendre ses marches n'est jamais une chute.
-  function _pas(m, angle) {
+  // `exact` (ctx.placer d'une greffe) : le pas entier ou rien — ni glissement le long d'un mur, ni ralenti sur un
+  // talus, ni sortie « jamais coincé » ; une foulée refusée en chemin ramène au départ.
+  function _pas(m, angle, exact) {
     const e = _e;
     if (_enChute()) return false;
     const s0 = e.vue === "plongee" ? 0 : _solPlace();
     const n = e.vue !== "plongee" && m > COLIMACON.foulee && _presColimacon(m) ? Math.ceil(m / COLIMACON.foulee) : 1;
+    const x0 = e.pos.x, y0 = e.pos.y;
     let ok = false;
     e.pasEscalier = false;
     for (let i = 0; i < n; i++) {
-      if (!_pasSurPlace(m / n, angle)) break;
+      if (!_pasSurPlace(m / n, angle, exact)) {
+        if (exact && ok) { e.pos.x = x0; e.pos.y = y0; ok = false; }
+        break;
+      }
       ok = true;
     }
     if (ok && e.vue !== "plongee" && !e.pasEscalier) _chuteDepuis(s0);
@@ -909,11 +929,12 @@
     return sol;
   }
 
-  function _pasSurPlace(m, angle) {
+  function _pasSurPlace(m, angle, exact) {
     const e = _e, a = angle * Math.PI / 180;
     // Masse au sol : la marche ralentit sur un talus de plus de 15° (_ralentiMasse) ; jamais en vue plongeante.
     // Sur les marches d'un colimaçon : COLIMACON.lent.
-    e.ralenti = e.vue === "plongee" ? 1 : _surColimacon() ? COLIMACON.lent : _ralentiMasse(Math.sin(a), -Math.cos(a));
+    e.ralenti = e.vue === "plongee" || exact ? 1
+      : _surColimacon() ? COLIMACON.lent : _ralentiMasse(Math.sin(a), -Math.cos(a));
     m *= e.ralenti;
     const dx = Math.sin(a) * m * e.sc, dy = -Math.cos(a) * m * e.sc;
     // ⚠️ contrat (décision produit) : en vue plongeante, rien ne bloque, comme un survol (piliers, murs, fronts, zones,
@@ -925,7 +946,7 @@
       _poser(x1, y1);
       return true;
     }
-    const essais = [[dx, dy], [dx, 0], [0, dy]];
+    const essais = exact ? [[dx, dy]] : [[dx, dy], [dx, 0], [0, dy]];
     let auDepart = -1;   // rayons bloqués au départ, lus seulement si une arrivée en a
     const depart = function () { if (auDepart < 0) auDepart = _rayonsBloques(e.pos.x, e.pos.y); return auDepart; };
     // ⚠️ contrat : dans une galerie inclinée (_pentesDuNiveau), la règle est sa largeur : le corps (RAYON_CORPS) reste
@@ -1015,7 +1036,7 @@
     // Jamais coincé : parti d'une place d'où aucun pas n'est possible (dans un pilier, dans une zone qui bouche),
     // tout pas qui rapproche du point libre le plus proche passe (_sortie). Pas dans une galerie inclinée,
     // loin du sol du niveau : ses parois tiennent.
-    if (pd && Math.abs(pd.dy) >= PENTE.sortie) { e.butees++; return false; }
+    if (exact || (pd && Math.abs(pd.dy) >= PENTE.sortie)) { e.butees++; return false; }
     // Sur une marche : le noyau, les parois de la cage et la marche trop haute tiennent.
     if (v0 && lirePieds().tenu) { e.butees++; return false; }
     const s = _sortie();
@@ -1067,10 +1088,11 @@
     // Sol abaissé qui débouche : son contour est un vide, même hors des tubes (_bloqueDebouche).
     if (_dansDebouche(x / e.sc, y / e.sc)) return _bloqueDebouche(x, y, x, y, 1, 0) !== 0 && !_pasPossibleDb(x, y);
     if (volumes && (_volumeContenant(x / e.sc, y / e.sc) || _rayonsBloques(x, y) > 0)) return true;
-    if (G.dansZone(x, y, n, e.rendu) ||
-        G.zonesBloquent(_rayons([], x, y, RAYON_CORPS * e.sc), n, undefined, e.rendu).some(Boolean)) return true;
+    const sauf = _poiMasques();
+    if (G.dansZone(x, y, n, e.rendu, sauf) ||
+        G.zonesBloquent(_rayons([], x, y, RAYON_CORPS * e.sc), n, undefined, e.rendu, sauf).some(Boolean)) return true;
     if (_videMasse(x / e.sc, y / e.sc) < MASSE.ramper) return true;   // masse au sol : trop peu de vide pour y être
-    if (e.galerie) return !G.dedans(x, y, n);
+    if (e.galerie) return !G.dedans(x, y, n, sauf);
     const m = e.mixte;
     if (m && m.pieces.length && !m.dedans(x, y) && !m.enChambre(x, y)) {
       const pp = m.plusProche(x, y, _rayonLibre());
@@ -1189,7 +1211,7 @@
     const r = RAYON_CORPS * _e.sc, fx = x1 + ux * r, fy = y1 + uy * r, gal = !!_e.galerie;
     const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
     if (pc && (fx < 0 || fy < 0 || fx > pc.imageWidth || fy > pc.imageHeight)) return -1;
-    if (gal && !window.KtaGalerie.dedans(x0, y0, _niveauPas())) return 0;
+    if (gal && !window.KtaGalerie.dedans(x0, y0, _niveauPas(), _poiMasques())) return 0;
     const segs = [];
     for (let i = 0; i < RAILS.length; i++) {
       const ox = -uy * r * RAILS[i], oy = ux * r * RAILS[i];
@@ -1232,7 +1254,7 @@
   }
 
   function _juger(segs, depart) {
-    const n = _niveauPas(), z = window.KtaGalerie.zonesBloquent(segs, n, depart, _e.rendu);
+    const n = _niveauPas(), z = window.KtaGalerie.zonesBloquent(segs, n, depart, _e.rendu, _poiMasques());
     let r;
     if (_e.galerie) r = window.KtaGalerie.segmentsBloques(segs, n);
     else {
@@ -1379,7 +1401,7 @@
       if (mod && mod.pieces.length && (!mod.dedans(px, py) || _rayons([], px, py, RAYON_CORPS * sc).some(function (r) {
         return !mod.dedans(r[2], r[3]);
       }))) continue;
-      if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu)) continue;
+      if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu, _poiMasques())) continue;
       if (e.rendu !== "galerie" && typeof S === "function") {
         const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
         if (S(segs, d.niveau, true).some(Boolean)) continue;

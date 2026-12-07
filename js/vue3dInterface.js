@@ -169,8 +169,9 @@
       _majBarreDessin();
       // ⚠️ contrat (décision produit) : le rendu galerie ne dessine aucune structure ; armer un outil de structure y
       // passe en mixte (retenu par plan, comme un toucher du bouton), un toast le dit : on voit ce qu'on dessine.
-      if (_dessinPermis() && o && o.famille === "structures" && e.rendu === "galerie") {
-        basculerRendu("mixte");
+      // Rendu imposé par une greffe : basculerRendu refuse, rien n'est dit.
+      if (_dessinPermis() && o && o.famille === "structures" && e.rendu === "galerie" &&
+          basculerRendu("mixte") === "mixte") {
         d.renduBascule = "mixte";
         _toast(_t("vue3d.dessin.renduMixte"), "success");
       }
@@ -1034,8 +1035,9 @@
       if (e.publiee) { e.publiee = null; _prisePresence(null); }
       return;
     }
-    // Survol de l'itinéraire : on n'est pas là où est la caméra, la place est retirée jusqu'à l'arrêt.
-    if (e.survol) {
+    // Survol de l'itinéraire, ou place posée par une greffe (ctx.placer : un jeu qui conduit) : on n'est pas là où
+    // est la caméra, la place est retirée jusqu'à l'arrêt ou au retrait de la greffe.
+    if (e.survol || (e.greffe && e.greffe.place)) {
       if (e.publiee) { e.publiee = null; _prisePresence(null); }
       return;
     }

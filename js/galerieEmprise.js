@@ -7,13 +7,14 @@
 // galerieEmprise.js — emprise des galeries d'un niveau : les tracés vus comme des couloirs d'une largeur par type
 // (principal 2,5 m, secondaire 2 m, chemin 1,7 m, type perso 2 m ; ni l'itinéraire ni une jonction).
 // Expose window.KtaGalerie : largeur(type) → m, modele(niveau[, mixte]) → modèle en coordonnées plan (px) | null,
-//   dedans(x, y, niveau), segmentsBloques(segs, niveau) → [bool] (même forme que
+//   dedans(x, y, niveau, sauf), segmentsBloques(segs, niveau) → [bool] (même forme que
 //   tracking.js > ktaSegmentsBloquesParStructure), paroisBloquent(segs, niveau) (mode mixte), invalider(),
 //   SEUIL_CHAMBRE_M, PASSAGE (dimensions des volumes de passage ; leur emprise est une pièce : _emprisesPassages),
 //   PROCHE_M, versGalerie(x, y, niveau) (où poser un tracker recalé : tracking.js > _positionDansGalerie),
 //   placePassage(p, niveau, rendu) (place, axe et côté d'entrée du volume de passage d'un POI en 3D : _placeVolume),
-//   zonesBloquent(segs, niveau, depart, rendu), dansZone(x, y, niveau, rendu) (zones qui bouchent, ZONES_BOUCHENT, et
-//   obstacles des accès de surface, BLOQUE, et margelles, margellePuits(p, niveau, rendu), dans les 3 rendus),
+//   zonesBloquent(segs, niveau, depart, rendu, sauf), dansZone(x, y, niveau, rendu, sauf) (zones qui bouchent,
+//   ZONES_BOUCHENT, et obstacles des accès de surface, BLOQUE, et margelles, margellePuits(p, niveau, rendu), dans les
+//   3 rendus ; `sauf` : tags de POI dont l'obstacle ne compte pas, ceux qu'une greffe de la vue 3D masque),
 //   CREUSABLES et dansCouloir(x, y, niveau) (Comblé et effondrement praticables dans l'emprise d'un tracé), ACCES / ACCES_DIM / PAROI (accès sans passage et
 //   formes de POI : formes et dimensions des volumes, formes posées sur la paroi), comblementPorte(x, y, ang, w,
 //   niveau, rendu) (pierre de taille d'un cavage), pente(r, niveau) / denivele(a, b) / demiPente(p, t) (galerie inclinée d'un tracé
@@ -181,7 +182,7 @@
 
   const _cache = new Map();         // "niveau|m" → { sig, modele }
   const _cacheZones = new Map();    // niveau → { sig, index } (_indexZones)
-  const _cacheObstacles = new Map(); // niveau → { sig, index } (_indexObstacles)
+  const _cacheObstacles = new Map(); // niveau|rendu|sauf → { sig, index } (_indexObstacles)
   const _cacheStructures = new Map(); // niveau → { sig, S } (_structuresDe : comblement des cavages)
   const _cacheMargelles = new Map(); // "niveau|rendu" → { sig, liste: Map(POI → margelle), index } (_margelles)
   let _sig = null, _sigT = 0;
@@ -648,15 +649,17 @@
   // que les zones. ⚠️ contrat : place et axe = placePassage (la règle unique du volume, du panneau et de l'emprise),
   // largeur d'une porte = demi-largeur de l'axe le plus proche de cette place (DIR_PASSAGE_M), comblement =
   // comblementPorte ; vue3dObjets.js > _dimAcces dessine les mêmes. Aucun modèle construit sur un niveau sans POI qui
-  // bouche (rien de plus à l'ouverture).
-  function _indexObstacles(niveau, rendu) {
-    const n = Number.isInteger(niveau) ? niveau : null, r = rendu || "mixte", cle = n + "|" + r;
+  // bouche (rien de plus à l'ouverture). `sauf` : tags (premier tag du POI) écartés, liste triée ou absente.
+  function _indexObstacles(niveau, rendu, sauf) {
+    const n = Number.isInteger(niveau) ? niveau : null, r = rendu || "mixte";
+    const ecartes = Array.isArray(sauf) && sauf.length ? sauf : null;
+    const cle = n + "|" + r + (ecartes ? "|" + ecartes.join(",") : "");
     const sig = _signature(false), c = _cacheObstacles.get(cle);
     if (c && c.sig === sig) return c.index;
     const anneaux = [], sc = _echelle();
     _points().forEach(function (p) {
       const tag = p && Array.isArray(p.tags) ? p.tags[0] : "";
-      if (!BLOQUE[tag] || !sc || !_surNiveau(p, n)) return;
+      if (!BLOQUE[tag] || !sc || !_surNiveau(p, n) || (ecartes && ecartes.indexOf(tag) >= 0)) return;
       const pl = placePassage(p, n, r), m = modele(n, r === "mixte");
       if (!pl) return;
       const pp = m ? m.plusProche(pl.x, pl.y, DIR_PASSAGE_M * sc) : null;
@@ -2053,9 +2056,9 @@
     return m;
   }
 
-  function dedans(x, y, niveau) {
+  function dedans(x, y, niveau, sauf) {
     const m = modele(niveau);
-    return !!m && m.dedans(x, y) && !m.enRemblais(x, y) && !_indexObstacles(niveau, "galerie").dedans(x, y);
+    return !!m && m.dedans(x, y) && !m.enRemblais(x, y) && !_indexObstacles(niveau, "galerie", sauf).dedans(x, y);
   }
 
   // Segments [x0, y0, x1, y1] (px) → true si une partie sort de l'emprise (les zones qui bouchent : zonesBloquent).
@@ -2099,9 +2102,10 @@
   // accès (BLOQUE : cône d'un puits comblé, porte fermée) — contour coupé ou touché, arrivée dedans ; un
   // contour où il commence, ou qui contient `depart` ({ x, y } px, la place d'où part le pas), ne l'arrête pas
   // (jamais coincé). Lu par la 3D dans les trois rendus (vue3dDeplacement.js > _juger), en plus de la règle du rendu.
-  // Margelles des puits à échelons (margellePuits) : même règle que les obstacles des accès.
-  function zonesBloquent(segs, niveau, depart, rendu) {
-    const Z = _indexZones(niveau), O = _indexObstacles(niveau, rendu), M = _margelles(niveau, rendu).index;
+  // Margelles des puits à échelons (margellePuits) : même règle que les obstacles des accès. `sauf` : tags de POI dont
+  // l'obstacle ne compte pas (_indexObstacles).
+  function zonesBloquent(segs, niveau, depart, rendu, sauf) {
+    const Z = _indexZones(niveau), O = _indexObstacles(niveau, rendu, sauf), M = _margelles(niveau, rendu).index;
     const dx = depart ? depart.x : undefined, dy = depart ? depart.y : undefined;
     return segs.map(function (s) {
       return Z.bloque(s[0], s[1], s[2], s[3], dx, dy) || O.bloque(s[0], s[1], s[2], s[3], dx, dy) ||
@@ -2111,8 +2115,8 @@
 
   // Point dans une zone ZONES_BOUCHENT, un obstacle d'accès ou une margelle du niveau (vue3dDeplacement.js > _coince :
   // départ dedans = ramené au bord). ⚠️ contrat : dedans() ne lit pas les margelles (emprise des galeries inchangée).
-  function dansZone(x, y, niveau, rendu) {
-    return _indexZones(niveau).dedans(x, y) || _indexObstacles(niveau, rendu).dedans(x, y) ||
+  function dansZone(x, y, niveau, rendu, sauf) {
+    return _indexZones(niveau).dedans(x, y) || _indexObstacles(niveau, rendu, sauf).dedans(x, y) ||
       _margelles(niveau, rendu).index.dedans(x, y);
   }
 

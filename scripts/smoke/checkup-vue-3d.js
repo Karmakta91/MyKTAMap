@@ -74,7 +74,9 @@
 // au-delà, caché par un pilier, 2 lumières au plus, faisceau avec cap, rien sur notre avatar, coût. ☀️ Plein jour
 // (12 quater, =pleinjour) : soleil rasant selon le nord du plan, ambiance baissée, brouillard clair, lampe active,
 // case effective en vue d'édition, greffe figée, coût. Greffe (21) :
-// prise neutre d'un add-on (cycle de vie, rendu à la demande, règle du pas), code « six vers le bas ». Add-on mkmg
+// prise neutre d'un add-on (cycle de vie, rendu à la demande, règle du pas), code « six vers le bas » ; connecteurs
+// (21 bis, KTA_V3D_SEUL=prise) : placer, masquerPoi, rendu, refus de terrain, retrait sans trace, manifeste
+// `utilise`. Add-on mkmg
 // (23) : refus, confirmation, partie en vagues, masquage, endurance, tir, recharge, objets, égaré, silhouette, fin.
 // B sur un autre niveau (58, KTA_V3D_SEUL=mkmgniveaux) : dès la vague 1, forcé sur un niveau pauvre, gardien sur place.
 // Silhouette (23 bis, KTA_V3D_SEUL=mkmg) : deux allures, plus vite à chaque vague, lampe qui vacille de près, pile × 2
@@ -14167,6 +14169,297 @@ async function sectionMiniCarteBandeau(nav) {
 // (pauvre), une galerie, 1 POI joignable, 1 trop près du départ (< 10 m), 1 à 36 m de tout tracé (B inatteignable).
 // Départ au −1 : B au 0 dès la vague 1, à chaque partie. Départ au 0 : B surtout sur place (tirage 0,4, ~60 %), au
 // moins une fois au −1 dès la vague 1 sur N parties. Vague de gardien (5) au −1 : B reste au −1.
+// ── 21 bis. Prise : connecteurs placer, masquerPoi, rendu, champ utilise (vue3dApi.js > _ctxGreffe, _placerGreffe,
+// _reglerScene, _terrainRefuse ; ktaAddons.js > _lancables ; KTA_V3D_SEUL=prise) ───────────────────────────────────
+// Plan FICTIF en mémoire : galerie est-ouest, pilier de 2 m au centre, POI Véhicule à 15 m. Neutre sans greffon ;
+// ctx.placer : pas libre posé tel quel, pas à travers le pilier refusé (rien ne bouge), cap seul, place rendue au
+// retrait, tracker intact ; masquerPoi : volume du véhicule ôté et sorti de la règle du pas, rendu par [] et au
+// retrait ; rendu : imposé, jamais retenu pour le plan, bouton grisé, basculerRendu refusé, rendu au retrait ; refus
+// de terrain (tracker, itinéraire d'urgence, Secours) : placer refusé, masque et rendu ni posés, et levés par une
+// urgence venue en cours de greffe ; greffe plantée ou vue fermée : rien ne reste (masque, rendu, place, carte).
+// utilise : page à part, add-ons FICTIFS servis par la page — bibliothèque absente du registre, add-on qui l'utilise
+// lancé et chargeant son fichier, boucle et dossier absent écartés.
+async function sectionPrise(nav) {
+  const nom = "§ 21 bis ";
+  console.log("§ 21 bis — prise : ctx.placer, masquerPoi, rendu, refus de terrain, retrait ; manifeste `utilise`");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-prise", [0], { "0": -20 }, { "0": 2.5 }, function () {
+    const P = window.__fxP;
+    window.setRoads([{ uid: "rd_pr", type: "principal", level: 0, points: [P(-60, 0), P(60, 0)] }]);
+    window.setStructures([{ uid: "st_pr", type: "pilier-2", level: 0,
+      points: [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)] }]);
+    window.setEditorPoints([Object.assign({ id: "pr_v", uid: "pt_pr_v", nom: "Véhicule fictif", level: 0,
+      tags: ["vehicule"] }, P(15, 0))]);
+  });
+  const page = t.page;
+  try {
+    const r = await page.evaluate(async function () {
+      const K = window.KtaVue3D, P = window.__fxP, sc = window.APP_CONFIG.scale;
+      const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const bouton = function () { return document.querySelector("#kta-vue3d .kta-v3d-btn-rendu"); };
+      const veh = function () { return K.etat().volumes.some(function (v) { return v.tag === "vehicule"; }); };
+      const rel = function () { const p = K.etat().pos; return window.__fxRel(p); };
+      const pres = function (a, x, z) { return Math.abs(a[0] - x) < 0.02 && Math.abs(a[1] - z) < 0.02; };
+      const out = {};
+      await window.__fxOuvrir(5, 0, 90, 0, "mixte");
+      out.neutre = { greffe: K.etat().greffe, veh: veh(), rendu: K.etat().rendu, grise: bouton().disabled,
+        calque: !!document.querySelector(".kta-v3d-greffe") };
+      // Greffe d'essai : journal des scènes, ctx gardé.
+      let ctx = null, jeter = false;
+      const j = [];
+      const g = {
+        nom: "essai-prise",
+        scene: function (c, raison) { ctx = c; j.push(raison); },
+        surImage: function () { if (jeter) throw new Error("essai"); }
+      };
+      const refaite = async function () {
+        const n = j.filter(function (x) { return x === "refaite"; }).length;
+        for (let i = 0; i < 80 && j.filter(function (x) { return x === "refaite"; }).length === n; i++) await pause(25);
+        await window.__fxImages(3);
+      };
+      let retirer = K.greffer(g);
+      const v0 = P(5, 0), trk0 = JSON.stringify(window.getTrackingPosition ? window.getTrackingPosition() : null);
+      // ── placer ──
+      const libre = P(6, 0), loin = P(11, 0), pilier = P(-3, 0), voiture = P(20, 0);
+      out.placer = { libre: ctx.placer(libre.x, libre.y, 80), apresLibre: rel(), cap: K.etat().cap,
+        mode: K.etat().mode, place: K.etat().greffe.place };
+      out.placer.pilier = ctx.placer(pilier.x, pilier.y, 270);
+      out.placer.apresPilier = rel(); out.placer.capPilier = K.etat().cap;
+      out.placer.capSeul = ctx.placer(libre.x, libre.y, 45); out.placer.cap45 = K.etat().cap;
+      out.placer.nan = ctx.placer(Number.NaN, 0);
+      out.placer.loin = ctx.placer(loin.x, loin.y);
+      out.placer.apresLoin = rel();
+      out.placer.voiture = ctx.placer(voiture.x, voiture.y);
+      out.placer.apresVoiture = rel();
+      out.placer.trk = JSON.stringify(window.getTrackingPosition ? window.getTrackingPosition() : null) === trk0;
+      out.placer.renduRetenu = window.getRenduVue3D();
+      retirer();
+      await window.__fxImages(2);
+      out.placer.retrait = { pos: rel(), cap: K.etat().cap, greffe: K.etat().greffe };
+      // ── masquerPoi ──
+      retirer = K.greffer(g);
+      const a = P(12, 0), b = P(18, 0), c15 = P(15, 0);
+      out.masque = { avant: { veh: veh(), bloque: ctx.bloque(a.x, a.y, b.x, b.y), libre: ctx.libre(c15.x, c15.y) } };
+      ctx.regler({ masquerPoi: ["vehicule", "vehicule", "../x", 3] });
+      await refaite();
+      out.masque.pose = { veh: veh(), bloque: ctx.bloque(a.x, a.y, b.x, b.y), libre: ctx.libre(c15.x, c15.y),
+        reglage: K.etat().greffe.reglage.masquerPoi, poi: window.getEditorPoints().length,
+        passe: ctx.placer(voiture.x, voiture.y), apres: rel() };
+      ctx.regler({ masquerPoi: [] });
+      await refaite();
+      out.masque.vide = { veh: veh(), bloque: ctx.bloque(a.x, a.y, b.x, b.y),
+        reglage: K.etat().greffe.reglage.masquerPoi };
+      ctx.regler({ masquerPoi: ["vehicule"] });
+      await refaite();
+      retirer();
+      await window.__fxImages(4);
+      out.masque.retrait = { veh: veh(), pos: rel() };
+      // ── rendu ──
+      retirer = K.greffer(g);
+      ctx.regler({ rendu: "structures" });
+      await refaite();
+      out.rendu = { pose: K.etat().rendu, ctx: ctx.rendu, retenu: window.getRenduVue3D(), grise: bouton().disabled,
+        titre: bouton().title, bascule: K.basculerRendu("galerie"), retenuApres: window.getRenduVue3D() };
+      ctx.regler({ rendu: "inconnu" });
+      await refaite();
+      out.rendu.inconnu = K.etat().rendu;
+      ctx.regler({ rendu: "galerie" });
+      await refaite();
+      out.rendu.galerie = K.etat().rendu;
+      retirer();
+      await window.__fxImages(4);
+      out.rendu.retrait = { rendu: K.etat().rendu, grise: bouton().disabled, retenu: window.getRenduVue3D() };
+      // ── refus de terrain ──
+      retirer = K.greffer(g);
+      const w = window, refus = {};
+      const essai = function (nomRefus) {
+        const r0 = { placer: ctx.placer(libre.x, libre.y) };
+        ctx.regler({ masquerPoi: ["vehicule"], rendu: "structures" });
+        r0.masque = K.etat().greffe.reglage.masquerPoi || null;
+        r0.rendu = K.etat().greffe.reglage.rendu || null;
+        refus[nomRefus] = r0;
+      };
+      const trkF = w.getTrackingActif;
+      w.getTrackingActif = function () { return true; };
+      try { essai("tracker"); } finally { w.getTrackingActif = trkF; }
+      const roadsF = w.getRoads;
+      w.getRoads = function () {
+        return (roadsF() || []).concat([{ uid: "rd_pr_urg", type: "itinerary", urgence: true, level: 0, points: [] }]);
+      };
+      try { essai("itineraire"); } finally { w.getRoads = roadsF; }
+      const S = w.SecoursMode || (w.SecoursMode = {}), ouvertF = S.isOpen;
+      S.isOpen = function () { return true; };
+      try { essai("secours"); } finally { S.isOpen = ouvertF; }
+      out.refus = refus;
+      // Urgence venue en cours de greffe : masque et rendu levés par la veille (≤ 0,5 s), la vue redevient la vraie.
+      ctx.regler({ masquerPoi: ["vehicule"], rendu: "structures" });
+      await refaite();
+      out.veille = { avant: { veh: veh(), rendu: K.etat().rendu } };
+      const X = w.EmergencyMode || (w.EmergencyMode = {}), actifF = X.isActif;
+      X.isActif = function () { return true; };
+      try {
+        await pause(700);
+        await refaite();
+        out.veille.pendant = { veh: veh(), rendu: K.etat().rendu, reglage: K.etat().greffe.reglage,
+          placer: ctx.placer(libre.x, libre.y) };
+      } finally { X.isActif = actifF; }
+      ctx.regler({ masquerPoi: ["vehicule"] });
+      out.veille.apres = K.etat().greffe.reglage.masquerPoi || null;
+      retirer();
+      await window.__fxImages(4);
+      // ── greffe plantée : rien ne reste ──
+      const depart = rel();
+      retirer = K.greffer({ nom: "essai-plantee", scene: function (c, raison) {
+        ctx = c;
+        if (raison === "greffe") c.regler({ masquerPoi: ["vehicule"], rendu: "structures" });
+      }, surImage: g.surImage });
+      ctx.placer(libre.x, libre.y, 10);
+      await refaite();
+      out.plantee = { avant: { veh: veh(), rendu: K.etat().rendu, pos: rel() } };
+      jeter = true;
+      await pause(150);
+      jeter = false;
+      await window.__fxImages(4);
+      out.plantee.apres = { greffe: K.etat().greffe, veh: veh(), rendu: K.etat().rendu, pos: rel(), depart: depart,
+        ouvert: K.etat().ouvert, grise: bouton().disabled };
+      // ── vue fermée en pleine greffe : la carte reprend la place d'avant le jeu ──
+      K.greffer(g);
+      const loin2 = P(9, 0);
+      out.fermeture = { placer: ctx.placer(loin2.x, loin2.y) };
+      const d0 = P(depart[0], depart[1]);
+      await K.fermer();
+      const cc = window.map.getCenter(), attendu = window.convertCoord(d0.x, d0.y);
+      out.fermeture.ecartM = Math.hypot(cc.lat - attendu[0], cc.lng - attendu[1]) / sc;
+      // Après tout : neutre de nouveau.
+      await window.__fxOuvrir(5, 0, 90, 0, "mixte");
+      out.final = { greffe: K.etat().greffe, veh: veh(), rendu: K.etat().rendu, grise: bouton().disabled };
+      await K.fermer();
+      return out;
+    });
+    const R = r;
+    verifier(R.neutre.greffe === null && R.neutre.veh && R.neutre.rendu === "mixte" && !R.neutre.grise &&
+      !R.neutre.calque, nom + "sans greffon : rien (ni état, ni calque), véhicule dessiné, rendu de l'utilisateur, " +
+      "bouton actif", R.neutre);
+    const pl = R.placer;
+    const pres = function (a, x, z) { return !!a && Math.abs(a[0] - x) < 0.02 && Math.abs(a[1] - z) < 0.02; };
+    verifier(pl.libre === true && pres(pl.apresLibre, 6, 0) && Math.round(pl.cap) === 80 && pl.mode === "libre" &&
+      pl.place === true, nom + "placer : pas libre posé tel quel, cap posé, place gardée pour le retrait", pl);
+    verifier(pl.pilier === false && pres(pl.apresPilier, 6, 0) && Math.round(pl.capPilier) === 80,
+      nom + "placer : pas à travers le pilier refusé (false), rien ne bouge (ni place, ni cap)", pl);
+    verifier(pl.capSeul === true && Math.round(pl.cap45) === 45 && pl.nan === false,
+      nom + "placer : cap seul sur place ; coordonnée invalide refusée", pl);
+    verifier(pl.loin === true && pres(pl.apresLoin, 11, 0) && pl.voiture === false && pres(pl.apresVoiture, 11, 0),
+      nom + "placer : 5 m d'un coup dans la galerie libre ; à travers le véhicule (POI) refusé", pl);
+    verifier(pl.trk && pl.renduRetenu === "mixte", nom + "placer : tracker et rendu retenu intacts", pl);
+    verifier(pres(pl.retrait.pos, 5, 0) && Math.round(pl.retrait.cap) === 90 && pl.retrait.greffe === null,
+      nom + "placer : la greffe retirée, la vue revient à sa place et à son cap d'avant", pl.retrait);
+    const M = R.masque;
+    verifier(M.avant.veh && M.avant.bloque === true && M.avant.libre === false, nom + "masquerPoi : sans masque, " +
+      "le véhicule est dessiné et arrête le pas (bloque, libre)", M.avant);
+    verifier(!M.pose.veh && M.pose.bloque === false && M.pose.libre === true && M.pose.passe === true &&
+      pres(M.pose.apres, 20, 0) && JSON.stringify(M.pose.reglage) === "[\"vehicule\"]" && M.pose.poi === 1,
+      nom + "masquerPoi : volume ôté, sorti de la règle du pas (bloque, libre, placer), liste nettoyée ; " +
+      "getEditorPoints inchangé", M.pose);
+    verifier(M.vide.veh && M.vide.bloque === true && M.vide.reglage === undefined,
+      nom + "masquerPoi : [] rend le véhicule (dessin et règle du pas)", M.vide);
+    verifier(M.retrait.veh && pres(M.retrait.pos, 5, 0), nom + "masquerPoi : rendu au retrait de la greffe " +
+      "(place de la vue rendue : celle d'avant son premier pas)", M.retrait);
+    const Rd = R.rendu;
+    verifier(Rd.pose === "structures" && Rd.ctx === "structures" && Rd.retenu === "mixte" && Rd.grise === true &&
+      Rd.bascule === "structures" && Rd.retenuApres === "mixte",
+      nom + "rendu : imposé (structures), jamais retenu pour le plan, bouton grisé, basculerRendu refusé", Rd);
+    verifier(Rd.inconnu === "mixte" && Rd.galerie === "galerie" && Rd.retrait.rendu === "mixte" &&
+      Rd.retrait.grise === false && Rd.retrait.retenu === "mixte",
+      nom + "rendu : valeur inconnue = rendu de l'utilisateur ; galerie ; au retrait, rendu d'avant et bouton actif",
+      Rd);
+    const F = R.refus;
+    verifier(["tracker", "itineraire", "secours"].every(function (k) {
+      return F[k] && F[k].placer === false && F[k].masque === null && F[k].rendu === null;
+    }), nom + "refus de terrain (tracker, itinéraire d'urgence, Secours) : placer refusé, masque et rendu ni posés", F);
+    const Vl = R.veille;
+    verifier(!Vl.avant.veh && Vl.avant.rendu === "structures" && Vl.pendant.veh && Vl.pendant.rendu === "mixte" &&
+      Vl.pendant.reglage.masquerPoi === undefined && Vl.pendant.reglage.rendu === undefined &&
+      Vl.pendant.placer === false && JSON.stringify(Vl.apres) === "[\"vehicule\"]",
+      nom + "urgence en cours de greffe : masque et rendu levés, placer refusé ; l'urgence passée, redemandés", Vl);
+    const Pl = R.plantee;
+    verifier(!Pl.avant.veh && Pl.avant.rendu === "structures" && Pl.apres.greffe === null && Pl.apres.ouvert &&
+      Pl.apres.veh && Pl.apres.rendu === "mixte" && !Pl.apres.grise &&
+      pres(Pl.apres.pos, Pl.apres.depart[0], Pl.apres.depart[1]),
+      nom + "greffe plantée : retirée, véhicule, rendu et place d'avant rendus, vue ouverte", Pl);
+    verifier(R.fermeture.placer === true && R.fermeture.ecartM < 0.3,
+      nom + "vue fermée en pleine greffe : la carte se recentre sur la place d'avant le jeu (écart " +
+      (+R.fermeture.ecartM).toFixed(2) + " m)", R.fermeture);
+    verifier(R.final.greffe === null && R.final.veh && R.final.rendu === "mixte" && !R.final.grise,
+      nom + "après tout : vue neutre de nouveau", R.final);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally {
+    await t.ctx.close();
+  }
+  await sectionPriseUtilise(nav, nom);
+}
+
+// Manifeste `utilise` (ktaAddons.js > _valide, _lancables) : add-ons FICTIFS servis par la page, aucun fichier écrit.
+async function sectionPriseUtilise(nav, nom) {
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const json = function (o) { return { status: 200, contentType: "application/json", body: JSON.stringify(o) }; };
+  const titre = { fr: "Essai", en: "Essai", es: "Essai" };
+  const jeu = function (n, utilise) {
+    return { nom: n, prise: "vue3d", entree: "js/jeu.js", fichiers: ["js/jeu.js"], utilise: utilise, titre: titre };
+  };
+  const manifestes = {
+    "essai-lib": { nom: "essai-lib", bibliotheque: true, fichiers: ["js/lib.js"] },
+    "essai-jeu": jeu("essai-jeu", ["essai-lib"]),
+    "essai-boucle-a": jeu("essai-boucle-a", ["essai-boucle-b"]),
+    "essai-boucle-b": jeu("essai-boucle-b", ["essai-boucle-a"]),
+    "essai-absent": jeu("essai-absent", ["essai-inexistant"]),
+    "essai-lib-lancee": { nom: "essai-lib-lancee", bibliotheque: true, fichiers: ["js/lib.js"], entree: "js/lib.js" }
+  };
+  await page.route(/\/addons\/index\.json(\?|$)/, function (r) {
+    r.fulfill(json({ addons: ["mkmg"].concat(Object.keys(manifestes)) }));
+  });
+  for (const n of Object.keys(manifestes)) {
+    await page.route(new RegExp("/addons/" + n + "/addon\\.json(\\?|$)"), function (r) {
+      r.fulfill(json(manifestes[n]));
+    });
+  }
+  const js = function (body) { return { status: 200, contentType: "application/javascript", body: body }; };
+  await page.route(/\/addons\/essai-lib\/js\/lib\.js(\?|$)/, function (r) {
+    r.fulfill(js("window.__essaiLib = (window.__essaiLib || 0) + 1;"));
+  });
+  // L'add-on charge lui-même le fichier de la bibliothèque qu'il déclare (même origine, CSP script-src 'self').
+  await page.route(/\/addons\/essai-jeu\/js\/jeu\.js(\?|$)/, function (r) {
+    r.fulfill(js("window.KtaAddons = window.KtaAddons || {}; window.KtaAddons['essai-jeu'] = { lancer: function () {" +
+      " return new Promise(function (ok) { var s = document.createElement('script');" +
+      " s.src = 'addons/essai-lib/js/lib.js'; s.onload = function () { ok(window.__essaiLib); };" +
+      " document.head.appendChild(s); }); } };"));
+  });
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () { return !!window.KtaRegistreAddons; }, 20000);
+    const r = await page.evaluate(async function () {
+      const R = window.KtaRegistreAddons, l = await R.liste();
+      const m = l.filter(function (x) { return x.nom === "essai-jeu"; })[0];
+      const charge = m ? await R.charger(m) : false;
+      const lib = charge ? await window.KtaAddons["essai-jeu"].lancer() : null;
+      return { noms: l.map(function (x) { return x.nom; }).sort().join(","), utilise: m ? m.utilise : null,
+        charge: charge, lib: lib };
+    });
+    verifier(r.noms === "essai-jeu,mkmg" && JSON.stringify(r.utilise) === "[\"essai-lib\"]",
+      nom + "utilise : bibliothèque absente du registre (ni 🎮, ni Réglages, ni ConfAdmin) ; boucle, dossier " +
+      "absent et bibliothèque qui se lance écartés", r);
+    verifier(r.charge === true && r.lib === 1, nom + "utilise : l'add-on lancé charge le fichier de la bibliothèque " +
+      "qu'il déclare", r);
+    verifier(erreurs.length === 0, nom + "utilise : aucune erreur de page", erreurs.slice(0, 3));
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function sectionMkmgNiveaux(nav) {
   const nom = "§ 58 ";
   const N = 40;
@@ -22443,7 +22736,7 @@ async function sectionCapture(nav) {
       SEUL === "jonction-piliers" || SEUL === "caseZoom" || SEUL === "reglages" || SEUL === "survol" ||
       SEUL === "survolEdition" || SEUL === "maposition" || SEUL === "feuille" ||
       SEUL === "minicarte" || SEUL === "mcbandeau" || SEUL === "menusHaut" || SEUL === "mkmgniveaux" ||
-      SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "capture") {
+      SEUL === "mkmg" || SEUL === "mkmgmasse" || SEUL === "capture" || SEUL === "prise") {
       ouvert = true;
     } else if (SEUL === "saut" || SEUL === "solniveaux") {
       ouvert = true;
@@ -29044,6 +29337,7 @@ async function sectionCapture(nav) {
         try { await sectionCapture(wk); } finally { await wk.close(); }
       } else console.log("  ℹ️ WebKit absent : § capture jouée sous Chromium seul");
     }
+    if (!SEUL || SEUL === "prise") await sectionPrise(nav);
     if (!SEUL || SEUL === "mkmgniveaux") await sectionMkmgNiveaux(nav);
     if (!SEUL || SEUL === "mkmg") await sectionMkmgArsenal(nav);
     if (!SEUL || SEUL === "mkmgmasse") await sectionMkmgMasse(nav);

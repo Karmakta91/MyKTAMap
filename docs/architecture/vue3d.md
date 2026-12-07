@@ -2087,8 +2087,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
 ## Greffe de la vue 3D (prise des add-ons) et code « six vers le bas »
 
 - La vue 3D prête une **prise neutre** aux add-ons (`KtaVue3D.greffer`, sans effet sans greffon) et lance l'add-on
-  dont le manifeste déclare ce code (`CODE_BAS`, `_lancerAddon`, registre `js/ktaAddons.js`). Contrat complet, connecteurs, règles et add-on `mkmg` :
-  **`docs/architecture/addons.md`**.
+  dont le manifeste déclare ce code (`CODE_BAS`, `_lancerAddon`, registre `js/ktaAddons.js`). La greffe peut
+  déplacer la place de la vue (`ctx.placer`, règle du pas en mode exact : `_pas(m, cap, true)`), masquer des POI
+  (`masquerPoi` : `vue3d.js > _poiMasques`, lu par `_pointsMontres` et passé en `sauf` à `KtaGalerie.zonesBloquent`,
+  `dansZone`, `dedans`) et imposer un rendu (`_renduGreffe`, jamais retenu) ; tout revient au retrait. Contrat
+  complet, connecteurs, règles et add-on `mkmg` : **`docs/architecture/addons.md`**.
 
 ## Garde-fous et limites
 
@@ -2152,7 +2155,11 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   seule greffe ; rendu à la demande, ctx.sale() redessine ; retrait, scène refaite, reprise avec un groupe neuf,
   exception (greffe retirée, vue ouverte), fermeture ; règle du pas contre un pilier fictif ; code « six vers le bas »
   au pavé, au clavier (répétition ignorée) et au joystick, coupé par une autre commande, un coup tenu ou plus de 2 s ;
-  chaque code lance l'add-on lié. Add-on `mkmg` (§ 23, objets fictifs) : refus sur une installation reliée et pendant
+  chaque code lance l'add-on lié. Connecteurs (§ 21 bis, `KTA_V3D_SEUL=prise`) : `placer` (pas libre, refusé à
+  travers un pilier ou un véhicule sans rien bouger, cap seul, place rendue au retrait et à la fermeture),
+  `masquerPoi` (volume et règle du pas), `rendu` (imposé, jamais retenu, bouton grisé), refus de terrain et urgence
+  venue en cours de greffe, greffe plantée sans trace, `utilise` (bibliothèque hors registre, boucle et dossier absent
+  écartés). Add-on `mkmg` (§ 23, objets fictifs) : refus sur une installation reliée et pendant
   le suivi ; confirmation à 3 difficultés ; facile → cible (POI), trajet, balise, flèche, reste, itinéraire et guidage
   de l'app masqués ; endurance vidée par le pas rapide, course interdite à bout de souffle puis rendue ; cible
   atteinte → vague 2 ; Quitter ; difficile → ni tracés, ni trajet, ni balise ; fermer la vue termine la partie.
