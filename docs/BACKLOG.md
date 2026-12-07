@@ -59,10 +59,6 @@
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
 
-- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
-  l'annulation ou un pilier mal détecté d'un seul tenant.
-  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
-  · depuis: 27/11/2026 · taille: S · id: structures-couper`
 
 - **Vue 3D : filtre changé sans tout reconstruire** — un filtre coché refait toute la scène (236 à 734 ms en iPhone
   émulé) ; ne refaire que les tuiles, pas le modèle ni la grille (piège : objets empruntés entre niveaux).
