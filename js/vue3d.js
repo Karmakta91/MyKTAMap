@@ -766,15 +766,15 @@
   }
 
   // ── Escalier en colimaçon (POI jes, eso, esf) ───────────────────────────────────────────────────────────────────
-  // ⚠️ contrat (décision produit) : tout escalier est une vis à noyau plein dans une cage carrée de VOLUME.escalier
-  // (2 m de côté : une vis de 2 m de diamètre, les marches vont jusqu'aux parois de la cage). Marches de
+  // ⚠️ contrat (décision produit) : tout escalier est une vis à noyau plein dans une cage RONDE de VOLUME.escalier
+  // (2 m de diamètre, contour de KtaGalerie.CAGE_COTES côtés : les marches vont jusqu'à ses parois). Marches de
   // COLIMACON.marche de haut, jamais étirées : n = dénivelé / marche, arrondi au-dessus ; la dernière, celle qui
   // arrive au palier du haut, est ajustée (≤ marche). Dalle d'une marche : une hauteur de marche (la vis est pleine).
   // Angle a autour du centre : 0 = le côté d'entrée (−s du repère du volume, vue3dObjets.js > _repere), sens direct.
   // Palier du niveau sur COLIMACON.palier autour de 0 ; la volée qui monte tourne vers les a croissants, celle qui
   // descend vers les a décroissants : une seule vis traverse le niveau. Angle d'une marche (`delta`) : le plus proche
   // d'un tour par COLIMACON.tour m tel que palier + (n − 1) · delta fasse un nombre entier de quarts de tour (le
-  // palier d'arrivée donne sur un côté de la cage, et la vis vue du niveau d'en face se superpose à celle-ci :
+  // palier d'arrivée tombe sur un quart de la cage, et la vis vue du niveau d'en face se superpose à celle-ci :
   // _suivreColimacon) et que le passage de tête reste ≥ COLIMACON.tete sous toute marche et tout palier.
   // Sans niveau lié au-dessus (eso vers le jour, esf fermé) : la volée monte de la hauteur du niveau plus
   // VOLUME.long (DIM_ACCES.fermeY sous la dalle d'un accès fermé), mais le pas s'arrête au plafond du niveau (`toit` :
@@ -866,7 +866,7 @@
       const v = l[i];
       if (v.forme !== "escalier" || Number.isInteger(v.traverse) || Math.hypot(x - v.cx, z - v.cz) > v.r) continue;
       const q = _dansCage(v, x, z);
-      if (Math.abs(q.s) > v.a || Math.abs(q.t) > v.b) continue;
+      if (q.r > v.a) continue;
       const H = _heliceDe(v);
       if (H.haut || H.bas) return v;
     }
@@ -907,7 +907,7 @@
     if (!v.sol && basse > C.tete + C.marche) voir({ y: 0, vu: 0, k: 0, bout: false });
     if (!best) return false;
     const m = Math.abs(best.y) > C.pas ? C.paroi : 0;
-    return Math.abs(q.s) > v.a - m || Math.abs(q.t) > v.b - m ? false : best;
+    return q.r > v.a - m ? false : best;
   }
 
   // Marche tenue par la place (posée par le pas, _pasSurPlace) → { v, y, vu, k, bout } | null. Perdue dès que la
