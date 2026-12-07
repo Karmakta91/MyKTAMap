@@ -39,6 +39,9 @@ window.KtaDetectionUI = (function () {
   const CLE_AFFINER = "myktamap_detect_affiner_v1";
   // Case « Retirer les bandes de la couleur des piliers » : même règle que la case Affiner.
   const CLE_BANDES = "myktamap_detect_bandes_v1";
+  // Astuce « reprendre un pilier » montrée après le premier « Ajouter » sur la carte : "1" = déjà vue sur l'appareil.
+  const CLE_ASTUCE = "myktamap_detect_astuce_retouche_v1";
+  const SLUG_AIDE = "detection";   // section de l'Aide intégrée (interfaceDocs.js > AIDE_SECTIONS)
   const MAX_EXEMPLES = 6;
   const FENETRE_EXEMPLE = [192, 640];  // px plan lus autour d'un toucher de pipette (puis plus grand si coupé)
   const RECALCUL_MS = 200;
@@ -79,6 +82,7 @@ window.KtaDetectionUI = (function () {
   //   entier | null, existantes() → [{ type, points, level }], pxParM() → nombre | null, cle (couleurs retenues),
   //   poser(structures) → nombre de masquées, refuse() → bool, entrer(), sortir(), parent (reçoit le bandeau),
   //   hotes? (fenêtres sous le parcours, ignorées par l'Échap), messagePoses?(n) (texte après « Valider »),
+  //   astuceRetouche? (vrai : les structures posées se retouchent sur cette carte, _astuceRetouche peut le dire),
   //   emprise?() → { x0, y0, x1, y1 } (px plan lus, bornes négatives possibles ; absent = [0, largeur] × [0, hauteur]) }.
   // ⚠️ contrat : l'emprise borne Remplir, « Tout le plan » et detecter (limites, bords du plan) ; elle est relue à
   //   chaque geste (niveau changé, calque masqué). 🩸 Niveau ≠ 0 : le calque peut déborder de l'image principale ;
@@ -97,7 +101,7 @@ window.KtaDetectionUI = (function () {
         if (!c) return { x0: 0, y0: 0, x1: C.imageWidth, y1: C.imageHeight };
         return { x0: Math.floor(c.x0), y0: Math.floor(c.y0), x1: Math.ceil(c.x1), y1: Math.ceil(c.y1) };
       },
-      cle: window._currentLoadedPlanId || "default", parent: document.body,
+      cle: window._currentLoadedPlanId || "default", parent: document.body, astuceRetouche: true,
       versCarte: function (x, y) { return window.convertCoord(x, y); },
       depuisCarte: function (ll) { return { x: ll.lng, y: C.imageHeight - ll.lat }; },
       // calques du niveau actif, tuilés ou non
@@ -489,6 +493,13 @@ window.KtaDetectionUI = (function () {
         _esc(_t("detect.remplir.calcul")) + "</span>" + html;
     }
     b.innerHTML = html;
+    b.appendChild(_e.entete);
+    if (_galeries()) {
+      const titre = document.createElement("span");
+      titre.className = "kta-detect-titre";
+      titre.innerHTML = window.ktaIcone("search") + " " + _esc(_t("detect.galeries.titre"));
+      b.insertBefore(titre, b.firstChild);
+    }
     b.querySelectorAll(".kta-detect-pastille").forEach(function (s) {
       s.style.backgroundColor = "rgb(" + s.getAttribute("data-rgb") + ")";   // couleur lue sur le plan, hors charte
     });
@@ -500,12 +511,6 @@ window.KtaDetectionUI = (function () {
     if (validerG) validerG.disabled = _gardesGaleries() === 0;
     const retirer = b.querySelector('[data-detect="retirer-dernier"]');
     if (retirer) retirer.disabled = _nbRemplissages() === 0;
-    if (_galeries()) {
-      const titre = document.createElement("span");
-      titre.className = "kta-detect-titre";
-      titre.innerHTML = window.ktaIcone("search") + " " + _esc(_t("detect.galeries.titre"));
-      b.insertBefore(titre, b.firstChild);
-    }
     _majCurseur();
   }
 
@@ -1136,6 +1141,23 @@ window.KtaDetectionUI = (function () {
     _toast(ctx.messagePoses ? ctx.messagePoses(poses.length) : _t("detect.toast.poses", { n: poses.length }),
       "success");
     if (masquees) _toast(_t("detect.toast.masquees", { n: masquees }), "warn");
+    if (ctx.astuceRetouche) _astuceRetouche(poses);
+  }
+  // Une fois par appareil, après le premier « Ajouter » qui pose un pilier (ou une autre surface) : rappeler qu'il se
+  // retouche (ajusterSommets.js), bouton vers l'Aide. 🩸 Toast tu par le réglage des notifications : la clé n'est pas
+  //   posée, l'astuce attend un « Ajouter » où elle se verra.
+  function _astuceRetouche(poses) {
+    const G = window.OOMGuard;
+    const ligne = function (t) {
+      return typeof window.isStructurePolylineType === "function" && window.isStructurePolylineType(t);
+    };
+    if (!G || typeof G.showToast !== "function" || !poses.some(function (s) { return !ligne(s.type); })) return;
+    try { if (localStorage.getItem(CLE_ASTUCE)) return; } catch (err) { return; }
+    if (typeof G.toastAutorise === "function" && !G.toastAutorise("success")) return;
+    try { localStorage.setItem(CLE_ASTUCE, "1"); } catch (err) { /* stockage plein : l'astuce reviendra */ }
+    const action = typeof window.ktaOuvrirAideSection === "function"
+      ? { libelle: _t("detect.astuce.aide"), onClick: function () { window.ktaOuvrirAideSection(SLUG_AIDE); } } : null;
+    G.showToast(_t("detect.astuce.retouche"), "success", action ? { action: action } : undefined);
   }
 
   // ── Galeries → tracés (fenêtre « Détecter les galeries », cible "traces") ──
@@ -1443,6 +1465,12 @@ window.KtaDetectionUI = (function () {
     b.className = "kta-racc-bandeau kta-detect-bandeau";
     b.setAttribute("role", "region");
     b.setAttribute("aria-label", _t(cible === "traces" ? "detect.galeries.titre" : "detect.titre"));
+    // Support du bouton d'aide, gardé d'un rendu à l'autre (_majBandeau réécrit le reste) : interfaceDocs.js >
+    // AIDE_PAR_MODALE le pose dans .kta-aide-ctx-entete quand le bandeau entre dans la page, jamais après.
+    // 🩸 Posé à cheval sur le bord haut (CSS), hors du flux : une rangée de plus haussait le bandeau sur la carte.
+    _e.entete = document.createElement("div");
+    _e.entete.className = "kta-detect-entete kta-aide-ctx-entete";
+    b.appendChild(_e.entete);
     b.addEventListener("click", _onBandeau);
     b.addEventListener("change", _onType);
     b.addEventListener("input", _onCurseur);
