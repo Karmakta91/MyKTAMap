@@ -144,6 +144,11 @@
 
 ## Entrant
 
+- **Replay du tracker en vue 3D** — le replay (`js/trackerReplay.js` : trace entière, marqueur mobile, 0,5× à 10×) ne
+  joue que sur la carte 2D. Le rejouer aussi dans la vue 3D, à hauteur d'yeux, en reprenant ce que fait le survol de
+  l'itinéraire (`js/itiSurvol.js`, `vue3d.md` § Survol) plutôt qu'une deuxième caméra. Demande KARMA 07/12/2026.
+  `qui: Claude · action: topo (entrée depuis le replay ou la 3D, vitesse, pause, niveaux) puis QCM · fini: un replay
+  se joue en 3D comme en 2D, checkup vert · depuis: 07/12/2026 · taille: M · id: replay-tracker-3d`
 - **Erreurs Leaflet `_leaflet_pos` après fermeture d'un plan** — journal d'un téléphone (prod v2.38.0) : 31 erreurs en
   0,6 s à l'accueil, plan fermé depuis 3 min ; une animation de carte (rAF) tourne sur une carte retirée. Sans effet
   visible connu. Origine à trouver (carte de l'accueil ou carte du plan fermée).
