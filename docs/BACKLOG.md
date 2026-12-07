@@ -34,6 +34,12 @@
 
 ## Maintenant
 
+- **Add-ons mis en cache au premier lancement** — le SW précache aujourd'hui tous les add-ons à l'install (`sw.js >
+  _assetsAddons`). Garder index et manifestes ; fichiers d'un jeu (et ses `utilise`) mis en cache au 1er lancement, cache
+  séparé qui survit aux bumps ; jamais lancé + hors ligne = message ; inspecteur SW sans ces fichiers. KARMA 07/12/2026.
+  `qui: Claude · action: lot juste après l'intégration de Cavale · fini: rien d'un jeu téléchargé sans lancement, jeu
+  lancé une fois jouable hors ligne, après un bump aussi, checkup vert · depuis: 07/12/2026 · taille: S · id: addons-cache-au-lancement
+  · après: addon-bac-a-sable`
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
