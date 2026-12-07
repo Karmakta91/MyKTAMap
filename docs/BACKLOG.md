@@ -140,20 +140,16 @@
 
 ## Entrant
 
+- **Checkups de rotation rouges** — `checkup-osm-rotation` (« aucun POI visible pour le toucher sous rotation ») et
+  `checkup-rotation-manuelle` (« aucun POI touchable », pilules de 27,5 px au lieu de 30 en paysage), rouges sur le
+  code d'avant le lot journal-telephone (vu le 08/12/2026). Défaut de l'app ou du harnais : à trancher.
+  `qui: Claude · action: diagnostiquer (app ou harnais) puis corriger · fini: les deux checkups verts · depuis: 08/12/2026
+  · taille: S · id: checkups-rotation-rouges`
 - **Replay du tracker en vue 3D** — le replay (`js/trackerReplay.js` : trace entière, marqueur mobile, 0,5× à 10×) ne
   joue que sur la carte 2D. Le rejouer aussi dans la vue 3D, à hauteur d'yeux, en reprenant ce que fait le survol de
   l'itinéraire (`js/itiSurvol.js`, `vue3d.md` § Survol) plutôt qu'une deuxième caméra. Demande KARMA 07/12/2026.
   `qui: Claude · action: topo (entrée depuis le replay ou la 3D, vitesse, pause, niveaux) puis QCM · fini: un replay
   se joue en 3D comme en 2D, checkup vert · depuis: 07/12/2026 · taille: M · id: replay-tracker-3d`
-- **Erreurs Leaflet `_leaflet_pos` après fermeture d'un plan** — journal d'un téléphone (prod v2.38.0) : 31 erreurs en
-  0,6 s à l'accueil, plan fermé depuis 3 min ; une animation de carte (rAF) tourne sur une carte retirée. Sans effet
-  visible connu. Origine à trouver (carte de l'accueil ou carte du plan fermée).
-  `qui: Claude · action: reproduire (ouvrir, zoomer, fermer, revenir à l'accueil) puis corriger · fini: scénario
-  reproduit sur l'ancien code, aucune erreur sur le nouveau, checkup vert · depuis: 07/12/2026 · taille: S · id: leaflet-pos-carte-retiree`
-- **Vérifier le plan : clés `verif.corr.C1`, `C3`, `C7` manquantes** — `verifierPlan.js` calcule le libellé du bouton
-  Corriger même quand il est caché (seuls C4, C6, C10 ont une correction) : avertissement console, rien d'affiché.
-  `qui: Claude · action: libellé posé seulement quand le bouton est montré · fini: aucune clé manquante au parcours
-  des constats · depuis: 07/12/2026 · taille: XS · id: verif-corr-cles-manquantes`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
