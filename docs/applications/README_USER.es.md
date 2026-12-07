@@ -628,11 +628,11 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 
 Cada paso o acceso tiene su volumen, donde está.
 
-**Pasos entre niveles**: 🪜 cambia de nivel. Un pozo no te para, salvo el brocal de un pozo con peldaños; una escalera también se sube y se baja a pie.
+**Pasos entre niveles**: 🪜 cambia de nivel. Un pozo no te para, salvo su brocal (pozo con peldaños, pozo sin peldaños); una escalera también se sube y se baja a pie.
 
-- ![](../../icon/jes.png) **Escalera entre niveles**: una escalera de caracol (peldaños de 20 cm alrededor de un núcleo macizo) en una caja cuadrada de 2 m, en un nicho al lado de la galería.
+- ![](../../icon/jes.png) **Escalera entre niveles**: una escalera de caracol (peldaños de 20 cm alrededor de un núcleo macizo, una barandilla de metal a lo largo de los peldaños) en una caja redonda de 2 m, en un nicho al lado de la galería. Nada de la caja sobresale por encima del nivel de llegada. Si llega a la roca, se excava un nicho redondo a su alrededor: abierto hacia una galería a 1 m o menos, sin salida más allá. Donde llega sin nicho (una sala, el fondo de una galería), un brocal redondo rodea la boca, abierto del lado por el que se sale de la escalera, con una barandilla del lado de la sala.
 - ![](../../icon/jpe.png) **Pozo con peldaños entre niveles**: un pozo cuadrado de piedra, con su escala. En el nivel desde el que baja, un brocal bajo (40 cm) lo rodea y te para, salvo del lado de la escala, que queda abierto para bajar; donde da a una sala, lo bordea una barandilla de metal, nunca contra una pared. Lo mismo para el pozo con peldaños abierto.
-- ![](../../icon/jps.png) **Pozo sin peldaños entre niveles**: un pozo desnudo.
+- ![](../../icon/jps.png) **Pozo sin peldaños entre niveles**: un pozo de cuerda, contra la pared. En el nivel desde el que baja, un brocal bajo (40 cm) lo cierra por completo, con una barandilla del lado de la sala; 🪜 « Bajar » sigue propuesto desde el borde del brocal.
 - ↕️ **Trazado de unión**: una galería en pendiente que recorres a pie. El suelo va del suelo de un nivel al del otro, de un extremo al otro del trazado (con las profundidades de los niveles si las has introducido; si no, una altura de galería y 2 m de roca por nivel). Una cinta de su color recorre el centro del suelo.
 
 Dónde y cómo se dibuja un paso:
@@ -681,7 +681,7 @@ Dónde y cómo se dibuja un paso:
 #### 🪜 Cambiar de nivel
 
 - A menos de **2 m** de un paso entre niveles (escalera, pozo), botones con nombre (« ▼ -1 · Pozo del cruce (escala) ») te llevan al nivel vecino.
-- Una **escalera** también se toma **a pie**: sube a su rellano y gira alrededor del núcleo, peldaño a peldaño. Por el camino pasas al otro nivel sin pantalla negra (aparece **« Nivel +1 »**); arriba o abajo, sales por el rellano. El núcleo, las paredes de la caja y un peldaño demasiado alto te paran. El mapa y el tracker conservan su nivel.
+- Una **escalera** también se toma **a pie**: sube a su rellano y gira alrededor del núcleo, peldaño a peldaño. Por el camino pasas al otro nivel sin pantalla negra (aparece **« Nivel +1 »**); arriba o abajo, sales por el rellano. El núcleo, las paredes de la caja, el brocal y un peldaño demasiado alto te paran. El mapa y el tracker conservan su nivel.
 - Una **zona de unión** (una sala cuyo suelo sube de un nivel al otro) se camina como el trazado de unión que la cruza: el suelo sigue la pendiente en toda la sala, sus pilares y muros también, y los de los dos niveles te bloquean. Solo sales por un lado donde su suelo está a la altura del tuyo.
 - Un **trazado de unión** no tiene botón: entras y caminas, la vista sigue la pendiente. A mitad de camino pasas al otro nivel sin pantalla negra (aparece **« Nivel -1 »**); al final estás en su galería. En sentido contrario, igual. La ruta la sigue (« bajar la rampa al nivel -1 »).
 - Si da servicio a más de dos, se abre una pequeña lista.
