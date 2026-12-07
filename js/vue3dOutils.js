@@ -3324,9 +3324,10 @@
   }
 
   // ⚠️ contrat : un code lance l'add-on dont le manifeste le déclare (addons/<nom>/addon.json, lu par
-  // js/ktaAddons.js), chargé à la première fois (script classique, même origine, précaché par sw.js). L'add-on
-  // s'inscrit dans window.KtaAddons[<nom>] = { lancer() } ; c'est lui qui décide s'il démarre (refus, confirmation)
-  // puis se greffe (greffer). Un code répété pendant la lecture du manifeste ou le chargement ne lance qu'une fois.
+  // js/ktaAddons.js), chargé à la première fois (script classique, même origine, mis en cache par sw.js au premier
+  // lancement). L'add-on s'inscrit dans window.KtaAddons[<nom>] = { lancer() } ; c'est lui qui décide s'il démarre
+  // (refus, confirmation) puis se greffe (greffer). Un code répété pendant la lecture du manifeste ou le chargement
+  // ne lance qu'une fois.
   // Un add-on visible éteint dans Configuration › Add-ons ne se lance ni par code ni par 🎮 (KtaRegistreAddons.actif).
   const _addonsEnCours = {};
   function _lancerManifeste(cle, trouver) {

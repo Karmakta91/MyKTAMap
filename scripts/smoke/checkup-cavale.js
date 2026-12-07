@@ -4,7 +4,8 @@
 // checkup-cavale.js — checkup (Playwright) de l'add-on Cavale (addons/cavale/), jeu libre à pied de la vue 3D
 // =====================================================================
 // Sur un plan FICTIF posé en mémoire (grille de galeries, piliers, 12 POI) :
-//  - Cavale partout comme un add-on livré : Configuration › Add-ons (allumé par défaut), ConfAdmin, 🎮, précache ;
+//  - Cavale partout comme un add-on livré : Configuration › Add-ons (allumé par défaut), ConfAdmin, 🎮, cache au
+//    premier lancement (manifeste précaché, fichiers du jeu et de la bibliothèque mis en cache en le lançant) ;
 //  - porte de contrôle (trop peu de POI, plan sans structures), lancement par 🎮 et confirmation, rendu imposé ;
 //  - tir du joueur (poing, pistolet, fusil à pompe), délits et témoin, tir des policiers, vie qui baisse puis remonte,
 //    recherche qui monte et retombe (gyrophares), arrestation, repartir (saut de la prise, armes perdues), munitions,
@@ -451,12 +452,13 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     verifier(erreursJeu.length === 0, "aucune erreur de page (hors plantage voulu)", erreursJeu.slice(0, 3));
     await t.ctx.close();
 
-    // ── 11. Précache du Service Worker : Cavale et la bibliothèque comme mkmg ───────────────────────
-    console.log("Cavale — 11. précache hors ligne");
+    // ── 11. Service Worker : manifestes précachés, fichiers mis en cache au premier lancement ─────────
+    console.log("Cavale — 11. cache au premier lancement");
     t = await page(nav, { serviceWorkers: "allow" });
     const sw = await E(t.page, async function () {
       const reg = await navigator.serviceWorker.register("sw.js");
       await navigator.serviceWorker.ready;
+      for (let i = 0; i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(function (ok) { setTimeout(ok, 50); });
       const attendu = await new Promise(function (ok) {
         const c = new MessageChannel();
         c.port1.onmessage = function (ev) { ok(ev.data); };
@@ -464,15 +466,26 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
         setTimeout(function () { ok(null); }, 15000);
       });
       const cache = attendu ? await caches.open(attendu.cacheName) : null;
-      const vus = {};
-      for (const u of ["./addons/cavale/addon.json", "./addons/cavale/js/cavale.js",
-        "./addons/cavale/css/cavale.css", "./addons/commun/js/reseau.js", "./addons/mkmg/js/coeur.js"]) {
-        vus[u] = { attendu: !!attendu && attendu.assets.indexOf(u) >= 0, cache: !!cache && !!(await cache.match(u)) };
+      const fichiers = ["./addons/cavale/js/cavale.js", "./addons/cavale/css/cavale.css", "./addons/commun/js/reseau.js",
+        "./addons/mkmg/js/coeur.js"];
+      const avant = { manifeste: !!cache && !!(await cache.match("./addons/cavale/addon.json")) &&
+        attendu.assets.indexOf("./addons/cavale/addon.json") >= 0, fichiers: [] };
+      for (const u of fichiers) {
+        if ((attendu && attendu.assets.indexOf(u) >= 0) || (await caches.match(u))) avant.fichiers.push(u);
       }
-      return vus;
+      const R = window.KtaRegistreAddons;
+      const m = (await R.liste()).filter(function (x) { return x.nom === "cavale"; })[0];
+      const charge = !!m && await R.charger(m);
+      const addons = await caches.open("myktamap-addons");
+      const apres = {};
+      for (const u of fichiers) apres[u] = !!(await addons.match(u));
+      return { controle: !!navigator.serviceWorker.controller, avant: avant, charge: charge, apres: apres };
     });
-    verifier(Object.keys(sw).every(function (u) { return sw[u].attendu && sw[u].cache; }),
-      "précache : Cavale et la bibliothèque commune en cache, comme mkmg", sw);
+    verifier(sw.controle && sw.avant.manifeste && !sw.avant.fichiers.length,
+      "service worker : manifeste précaché, aucun fichier de jeu avant le lancement", sw);
+    verifier(sw.charge && sw.apres["./addons/cavale/js/cavale.js"] && sw.apres["./addons/cavale/css/cavale.css"] &&
+      sw.apres["./addons/commun/js/reseau.js"] && !sw.apres["./addons/mkmg/js/coeur.js"],
+      "premier lancement : Cavale et la bibliothèque commune dans le cache des add-ons, pas mkmg", sw);
     await t.ctx.close();
 
     // ── 12. Captures à 390 px ────────────────────────────────────────────────────────────────────────
