@@ -713,7 +713,8 @@ async function _cacheWithRetry(cache, asset, attempts) {
 }
 
 // Fichiers des add-ons livrés : addons/index.json, puis chaque addons/<nom>/addon.json (`fichiers`), tous précachés
-// avec la phase 2. Mêmes règles de nom et de chemin que js/ktaAddons.js ; un manifeste illisible est sauté.
+// avec la phase 2, bibliothèques comprises (un dossier `utilise` est listé lui aussi : check-addons.js). Mêmes règles
+// de nom et de chemin que js/ktaAddons.js ; un manifeste illisible est sauté.
 // 🩸 Réseau d'abord, cache ensuite : l'install lit la version déployée, l'inspecteur hors ligne celle déjà en cache.
 async function _jsonAddons(url) {
   try {

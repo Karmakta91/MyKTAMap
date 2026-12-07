@@ -6,8 +6,10 @@
 // addons/index.json liste les add-ons ; chaque addons/<nom>/addon.json dit sa prise, son code, son entrée et ses
 // fichiers. Le registre de l'app (js/ktaAddons.js) et le précache (sw.js > _assetsAddons) lisent ces manifestes :
 // un fichier oublié manque hors ligne, un dossier non listé n'existe pas pour l'app, un code que la vue 3D n'émet
-// jamais ne lance rien. Vérifie aussi que sw.js ne liste plus d'add-on à la main et que les trois lecteurs (ici,
-// ktaAddons.js, sw.js) gardent la même règle de chemin.
+// jamais ne lance rien. `utilise` (dossiers d'add-ons dont il charge des fichiers) : chaque dossier existe et est
+// listé (donc précaché), jamais lui-même, jamais hors d'addons/, sans boucle ; une bibliothèque (`bibliotheque: true`)
+// n'a ni prise, ni entrée, ni code. Vérifie aussi que sw.js ne liste plus d'add-on à la main et que les trois lecteurs
+// (ici, ktaAddons.js, sw.js) gardent la même règle de chemin.
 // Doc : docs/architecture/addons.md
 // =====================================================================
 
@@ -53,15 +55,34 @@ const dossiers = fs.readdirSync("addons", { withFileTypes: true }).filter((d) =>
 t("chaque dossier addons/<nom>/ est listé dans addons/index.json, et inversement",
   dossiers.slice().sort().join(",") === noms.slice().sort().join(","), "dossiers " + dossiers + " / index " + noms);
 
-const codes = {};
+const codes = {}, utilise = {};
 for (const nom of noms) {
   const base = path.join("addons", nom);
   let m = null;
   try { m = JSON.parse(lire(path.join(base, "addon.json"))); } catch (e) { t(nom + " : addon.json lisible", false, e.message); continue; }
   t(nom + " : nom du manifeste = nom du dossier", m.nom === nom, m.nom);
-  t(nom + " : prise connue (" + PRISES.join(", ") + ")", PRISES.includes(m.prise), m.prise);
-  t(nom + " : secret est un booléen", m.secret === undefined || typeof m.secret === "boolean", m.secret);
-  t(nom + " : parDefaut est un booléen", m.parDefaut === undefined || typeof m.parDefaut === "boolean", m.parDefaut);
+  const biblio = m.bibliotheque === true;
+  t(nom + " : bibliotheque absent ou true", m.bibliotheque === undefined || biblio, m.bibliotheque);
+  if (biblio) {
+    const lance = ["prise", "entree", "code", "secret", "parDefaut"].filter((k) => m[k] !== undefined);
+    t(nom + " : bibliothèque sans rien qui la lance (prise, entrée, code, secret, parDefaut)", !lance.length,
+      lance.join(", "));
+  } else {
+    t(nom + " : prise connue (" + PRISES.join(", ") + ")", PRISES.includes(m.prise), m.prise);
+    t(nom + " : secret est un booléen", m.secret === undefined || typeof m.secret === "boolean", m.secret);
+    t(nom + " : parDefaut est un booléen", m.parDefaut === undefined || typeof m.parDefaut === "boolean",
+      m.parDefaut);
+  }
+  // `utilise` : des noms de dossier seuls ([a-z0-9-] : ni « / », ni « .. »), résolus sous addons/.
+  const us = m.utilise === undefined ? [] : m.utilise;
+  const usMauvais = Array.isArray(us) ? us.filter((u) => typeof u !== "string" || !RX_NOM.test(u) || u === nom ||
+    !path.resolve("addons", u).startsWith(path.resolve("addons") + path.sep)) : ["(pas une liste)"];
+  t(nom + " : utilise = noms de dossiers d'add-ons, sans lui-même ni chemin hors addons/", !usMauvais.length &&
+    new Set(us).size === us.length, usMauvais.join(", ") || "doublon");
+  const usAbsents = Array.isArray(us) ? us.filter((u) => typeof u === "string" && !noms.includes(u)) : [];
+  t(nom + " : chaque dossier utilisé existe et est listé dans addons/index.json (précaché avec lui)",
+    !usAbsents.length, usAbsents.join(", "));
+  utilise[nom] = Array.isArray(us) ? us.filter((u) => typeof u === "string") : [];
   const fichiers = Array.isArray(m.fichiers) ? m.fichiers : [];
   const mauvais = fichiers.filter((f) => typeof f !== "string" || !RX_FICHIER.test(f));
   t(nom + " : fichiers sous js/, css/ ou img/, sans chemin détourné", fichiers.length > 0 && !mauvais.length,
@@ -77,6 +98,7 @@ for (const nom of noms) {
   })("");
   const oublies = surDisque.filter((f) => !fichiers.includes(f));
   t(nom + " : chaque fichier du dossier est listé (sinon absent hors ligne)", !oublies.length, oublies.join(", "));
+  if (biblio) continue;
   t(nom + " : entrée .js parmi ses fichiers", typeof m.entree === "string" && /\.js$/.test(m.entree) &&
     fichiers.includes(m.entree), m.entree);
   t(nom + " : titre en " + LANGUES.join(", "), !!m.titre && LANGUES.every((l) => typeof m.titre[l] === "string" &&
@@ -91,6 +113,21 @@ for (const nom of noms) {
     codes[m.code] = nom;
   }
 }
+
+// Aucune boucle dans `utilise` (a → b → a) : le registre écarterait tous ceux qui y passent.
+const boucles = [];
+(function () {
+  const etat = {};
+  const visiter = (n, chemin) => {
+    if (etat[n] === 2) return;
+    if (etat[n] === 1) { boucles.push(chemin.slice(chemin.indexOf(n)).concat(n).join(" → ")); return; }
+    etat[n] = 1;
+    (utilise[n] || []).forEach((u) => visiter(u, chemin.concat(n)));
+    etat[n] = 2;
+  };
+  Object.keys(utilise).forEach((n) => visiter(n, []));
+})();
+t("utilise : aucune boucle entre add-ons", !boucles.length, boucles.join(" ; "));
 
 console.log(ko === 0 ? "\n🎉 add-ons : index, manifestes, fichiers et précache concordent" : "\n⚠️ " + ko + " echec(s)");
 process.exit(ko ? 1 : 0);

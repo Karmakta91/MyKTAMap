@@ -11,9 +11,11 @@
 // échec), parCode() rend le manifeste qui déclare ce code de la vue 3D, charger() pose une fois le script d'entrée et
 // dit s'il est arrivé. actif() / regler() : interrupteur d'APPAREIL d'un add-on visible (Configuration › Add-ons).
 // Manifeste : { nom, prise: "vue3d", secret, parDefaut, code, entree, fichiers: [ "js|css|img/<fichier>" ],
-// titre: { fr, en, es } }.
+// utilise: [ <dossier d'add-on> ], titre: { fr, en, es } } ; bibliothèque : { nom, bibliotheque: true, fichiers,
+// utilise } — jamais lancée, absente de liste(), elle n'existe que par l'add-on qui l'utilise.
 // 🔒 Seuls les add-ons livrés : un manifeste mal formé (nom, prise, chemin hors js/ css/ img/, entrée hors de ses
-// fichiers) est écarté, jamais chargé. Le précache lit la même liste (sw.js > _assetsAddons).
+// fichiers, `utilise` vers un dossier absent, écarté ou en boucle) est écarté, jamais chargé. Le précache lit la même
+// liste (sw.js > _assetsAddons) : une bibliothèque listée dans addons/index.json est précachée avec ses utilisateurs.
 // Doc : docs/architecture/addons.md · garde-fou : scripts/check-addons.js
 
 (function () {
@@ -37,8 +39,17 @@
 
   function _valide(m, nom) {
     if (!m || typeof m !== "object" || m.nom !== nom || !RX_NOM.test(nom)) return false;
-    if (PRISES.indexOf(m.prise) < 0 || !Array.isArray(m.fichiers) || !m.fichiers.length) return false;
+    if (!Array.isArray(m.fichiers) || !m.fichiers.length) return false;
     if (!m.fichiers.every(function (f) { return typeof f === "string" && RX_FICHIER.test(f); })) return false;
+    if (m.utilise !== undefined && !(Array.isArray(m.utilise) && m.utilise.every(function (u, i, l) {
+      return typeof u === "string" && RX_NOM.test(u) && u !== nom && l.indexOf(u) === i;
+    }))) return false;
+    // Bibliothèque : des fichiers seulement, rien qui la lance.
+    if (m.bibliotheque === true) {
+      return m.prise === undefined && m.entree === undefined && m.code === undefined && m.secret === undefined &&
+        m.parDefaut === undefined;
+    }
+    if (m.bibliotheque !== undefined || PRISES.indexOf(m.prise) < 0) return false;
     if (m.fichiers.indexOf(m.entree) < 0 || !/\.js$/.test(m.entree)) return false;
     if (m.code !== undefined && !(typeof m.code === "string" && RX_CODE.test(m.code))) return false;
     if (m.parDefaut !== undefined && typeof m.parDefaut !== "boolean") return false;
@@ -56,12 +67,30 @@
           return null;
         }, function (e) { console.warn("[Addons] manifeste illisible : " + nom, e.message); return null; });
       }));
-    }).then(function (ms) { return ms.filter(Boolean); }, function (e) {
+    }).then(function (ms) { return _lancables(ms.filter(Boolean)); }, function (e) {
       console.warn("[Addons] liste illisible :", e.message);
       _liste = null;
       return [];
     });
     return _liste;
+  }
+
+  // Add-ons lançables : sans les bibliothèques, ni ceux dont un dossier `utilise` (de proche en proche) manque, est
+  // écarté ou revient sur lui-même.
+  function _lancables(ms) {
+    const par = {};
+    ms.forEach(function (m) { par[m.nom] = m; });
+    const complet = function (nom, chemin) {
+      const m = par[nom];
+      if (!m || chemin.indexOf(nom) >= 0) return false;
+      return (m.utilise || []).every(function (u) { return complet(u, chemin.concat(nom)); });
+    };
+    return ms.filter(function (m) {
+      if (m.bibliotheque === true) return false;
+      if (complet(m.nom, [])) return true;
+      console.warn("[Addons] « " + m.nom + " » écarté : dossier utilisé absent ou en boucle");
+      return false;
+    });
   }
 
   function parCode(code) {
