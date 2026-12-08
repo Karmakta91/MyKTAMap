@@ -2907,6 +2907,7 @@
   "vue3d.passerLibre": "Mode libre : se déplacer au joystick ou aux boutons, et au clavier",
   "vue3d.joystick": "Joystick : pose le pouce et glisse pour avancer, reculer ou faire un pas de côté",
   "vue3d.reglages": "Réglages de la vue",
+  "vue3d.reglagesSuite": "Voir la suite",
   "vue3d.addons": "Add-ons",
   "vue3d.addonsLancer": "Lancer",
   "vue3d.boussoleNom": "Boussole",

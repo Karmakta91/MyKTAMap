@@ -2607,8 +2607,17 @@ icônes.
   deux lignes (téléphone), **≡ collé à sa gauche** au téléphone comme au PC (décision produit) ; l'ordre du DOM suit
   (Tab : ✕, ≡, 🚨…). ❓ est posé par l'aide contextuelle (`interfaceDocs.js > AIDE_PAR_MODALE`,
   `kta-vue3d` → section `vue-3d`) dans la rangée marquée `kta-aide-ctx-entete`, avant la croix `data-aide-croix`.
-- **🎮 Add-ons** : dernière ligne de la tuile ⚙️, montrée seulement s'il y a un add-on visible allumé (aucun n'est
-  livré aujourd'hui : mkmg est secret) ; contrat dans `addons.md` § Comment il se lance.
+- **🎮 Add-ons** : **première** ligne de la tuile ⚙️ (décision produit : en dernière, la tuile qui défile le
+  cachait), montrée seulement s'il y a un add-on visible allumé (Cavale, livré et allumé par défaut ; mkmg est
+  secret) ; contrat dans `addons.md` § Comment il se lance.
+- **Indice de suite de la tuile ⚙️** (`vue3dInterface.js > _monterSuiteReglages`, `.kta-v3d-reglages-suite`) : quand
+  la tuile déborde (téléphone en paysage, et en portrait avec 🎮 et 🏗️ Niveaux), un dégradé vers `--kta-surface` et
+  un chevron `chevron-down` en `--kta-interaction` restent collés au bas visible (`position: sticky`) tant qu'elle
+  n'est pas défilée jusqu'au bout ; ils disparaissent au bout et reviennent en remontant ; un toucher sur le chevron
+  défile d'une page (le dégradé laisse passer les touchers). Relu au défilement et par un `ResizeObserver` de la
+  tuile et de ses lignes, débranché à la fermeture. 🩸 Sa marge haute négative (hauteur + écart) ne change pas la
+  hauteur défilable : sinon, le montrer au bas du défilement le ferait cacher puis revenir en boucle.
+  Vérifié : `checkup-vue-3d.js` (`KTA_V3D_SEUL=tuile`, et `addons` pour 🎮 en tête), `checkup-cavale.js`.
 - **Filtres partagés** (décision produit) : ≡ ouvre **le** ≡ Filtres de la carte (`FilterPanel.ouvrir`), un seul
   état ; `FilterPanel.onChange` est appelé à tout changement (types, tags, calque coché, niveaux, plan de base) et la
   vue se redessine ; pastille sur tout bouton `data-kta-pastille-filtres` (`FilterPanel.majBadge`). Les calques

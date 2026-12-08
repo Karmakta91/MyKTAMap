@@ -944,6 +944,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — tuile ⚙️ de la vue 3D : indice de suite, 🎮 en tête (branche `vue3d-tuile-suite`)
+
+- ⬇️ **La tuile ⚙️ de la vue 3D montre qu'elle a une suite** (`js/vue3dInterface.js > _monterSuiteReglages`, `css/vue3d.css > .kta-v3d-reglages-suite`, `ui.md` § Vue 3D) : quand elle déborde (téléphone en paysage, et en portrait dès que 🎮 et les niveaux s'ajoutent), un dégradé et un chevron restent au bas visible tant qu'on n'a pas défilé jusqu'au bout ; un toucher sur le chevron fait défiler. Rien ne disait qu'il fallait glisser.
+- 🎮 **Add-ons en première ligne de la tuile** (au lieu de la dernière) : le bouton du jeu Cavale était introuvable sans défiler. 🛡️ `checkup-vue-3d.js` (`tuile` : chevron présent, absent au bout et sans débordement, toucher qui défile ; `addons` : 🎮 premier) et `checkup-cavale.js`.
+
 #### Après la v2.39.0 — défauts vus dans le journal d'un téléphone (branche `journal-telephone`)
 
 - 🤏 **Plus de rafale `_leaflet_pos` au pincement suivant une carte démontée** (`js/map.js > _ktaFinPincementAuDemontage`, `rendering-leaflet.md` § Cycle de vie, `checkup-retour-accueil.js`) : une carte retirée en plein pincement (plan fermé, carte OSM de l'accueil refaite) gardait les écouteurs de geste que Leaflet pose sur la page ; le geste à deux doigts suivant, n'importe où, faisait bouger la carte morte et jetait une erreur à chaque image (31 en 0,6 s dans le journal d'un téléphone). La fin du geste est forcée au démontage, pour toutes les cartes.

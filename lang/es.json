@@ -2937,6 +2937,7 @@
   "vue3d.passerLibre": "Modo libre: desplazarse con el joystick o los botones, y el teclado",
   "vue3d.joystick": "Joystick: pon el pulgar y desliza para avanzar, retroceder o dar un paso lateral",
   "vue3d.reglages": "Ajustes de la vista",
+  "vue3d.reglagesSuite": "Ver más",
   "vue3d.addons": "Complementos",
   "vue3d.addonsLancer": "Abrir",
   "vue3d.boussoleNom": "Brújula",
