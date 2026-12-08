@@ -12,7 +12,8 @@
 // deux coins du pare-chocs, ctx.bloque) ; un passage interdit aux voitures devant (voitures.js > interditPour :
 // chatière, passage bas, eau profonde, galerie de jonction) arrête la voiture sans choc.
 // ⚠️ contrat : toutes les valeurs de conduite dans REGLES ci-dessous (vitesse max ≈ 70 km/h, décision produit). Le
-// tableau de bord est dessiné PAR-DESSUS la scène (sans test de profondeur, couleurs cuites), comme l'arme en main ;
+// tableau de bord est dessiné PAR-DESSUS la scène (sans test de profondeur, couleurs cuites), comme l'arme en main,
+// dans la bande du bas : taille et place refaites à chaque image depuis le fov et l'aspect de la caméra (TABLEAU) ;
 // la caméra n'est jamais déplacée : seul son champ de vue s'élargit avec la vitesse, rendu à la descente et au retrait.
 // 🩸 Reprise du contexte WebGL : reprise(p, ctx) refait le tableau de bord sans rien libérer (objets morts) et relit le
 // champ de vue de la caméra neuve.
@@ -40,11 +41,14 @@
     renverserV: 1.5, renverserR: 0.35, cercleR: 0.72,
     descendreM: [1.7, 2.3]
   };
-  // Tableau de bord dans le repère de la caméra (m) ; couleurs cuites (lumière fixe). 🩸 Tenu dans le bas de l'écran
-  // et près de l'axe : au téléphone en portrait, le champ horizontal ne fait qu'environ ± 0,24 m à 0,75 m (planche
-  // de face à z = face, compteur et voyants posés dessus).
-  const TABLEAU = { y: -0.4, z: -0.9, face: -0.75, volant: { x: 0, y: -0.5, z: -0.62, r: 0.17 },
-    compteur: { x: 0.15, y: -0.36, r: 0.04 }, etat: { x: -0.06, y: -0.33, pas: 0.03 } };
+  // Tableau de bord, en unités de dessin (origine au milieu du bas de l'écran, y vers le haut) : planche sur toute la
+  // largeur, volant au milieu dont on ne voit que le haut, compteur vu à travers le volant, 4 voyants dans un boîtier
+  // posé sur la planche, à droite (au-dessus du bouton Descendre). ⚠️ contrat : la taille et la place sont recalculées à chaque image depuis le cadrage réel de la caméra
+  // (fov, aspect, champ élargi par la vitesse compris) : le cœur (coeurL × coeurH) tient dans `bande` de la hauteur et
+  // `largeur` de la largeur de l'écran, posé à `d` m devant l'œil. Il reste sous le joystick-volant et la boussole.
+  const TABLEAU = { d: 0.5, bande: 0.25, largeur: 0.9, coeurL: 0.8, coeurH: 0.25, planche: 0.19,
+    volant: { y: 0.02, z: 0.06, r: 0.17, incline: -0.35 }, compteur: { y: 0.115, r: 0.055 },
+    etat: { x: 0.22, y: 0.215, pas: 0.05, l: 0.04, h: 0.03 } };
   const COULEURS = { planche: 0x23252b, haut: 0x30333a, volant: 0x15161a, cadran: 0xe8e2cc, aiguille: 0xd23a2a,
     eteint: 0x3a3c42, ok: 0x3fb05a, moyen: 0xe2b33a, mauvais: 0xe2652a, ruine: 0xd8322a };
 
@@ -192,9 +196,9 @@
         if (cs.some(function (k) { return Math.hypot(o.x - k.x, o.y - k.y) < lim2; })) out.renverses.push(o);
       });
     }
-    _tableauImage(p, ctx, t);
     const fov = c.fov0 + R.fovPlus * Math.min(1, Math.abs(c.vitesse) / R.vMax);
     if (Math.abs(ctx.camera.fov - fov) > 0.05) { ctx.camera.fov = fov; ctx.camera.updateProjectionMatrix(); }
+    _tableauImage(p, ctx);
     if (p.moteur) {
       const k = Math.abs(c.vitesse) / R.vMax;
       p.moteur.regime(42 + 95 * k + (cmd.gaz ? 8 : 0));
@@ -237,37 +241,40 @@
     const B = function (l, h, pr) { return new T.BoxGeometry(l, h, pr); };
     // ⚠️ Sans test de profondeur, l'ordre des pièces fait le dessin (le bord du dessus après la planche). Pas de capot :
     // il cachait la galerie devant.
+    const E = TB.etat, CP = TB.compteur, VL = TB.volant, xEtat = E.x + 1.5 * E.pas;
     const planche = _cuire(T, C.fusion(T, [
-      [B(1.6, 0.2, 0.3), K.planche, C.mx(T, 0, TB.y, TB.z)],
-      [B(1.6, 0.02, 0.3), K.haut, C.mx(T, 0, TB.y + 0.105, TB.z)],
-      [B(0.11, 0.1, 0.01), K.haut, C.mx(T, TB.compteur.x, TB.compteur.y, TB.face + 0.005)],
-      [B(0.14, 0.04, 0.01), K.haut, C.mx(T, TB.etat.x + 0.045, TB.etat.y, TB.face + 0.005)]
+      [B(20, TB.planche + 0.1, 0.02), K.planche, C.mx(T, 0, (TB.planche - 0.1) / 2, 0)],
+      [B(20, 0.012, 0.03), K.haut, C.mx(T, 0, TB.planche + 0.006, 0)],
+      [B(CP.r * 2.5, CP.r * 2.4, 0.01), K.haut, C.mx(T, 0, CP.y, 0.01)],
+      [B(E.pas * 3 + E.l * 1.6, E.y + E.h - TB.planche + 0.01, 0.03), K.planche,
+        C.mx(T, xEtat, (E.y + E.h + TB.planche) / 2, 0.005)],
+      [B(E.pas * 3 + E.l * 1.4, E.h * 1.7, 0.01), K.haut, C.mx(T, xEtat, E.y, 0.012)]
     ]));
-    const anneau = new T.TorusGeometry(TB.volant.r, 0.014, 5, 20);
+    const anneau = new T.TorusGeometry(VL.r, 0.014, 5, 24);
     const volant = _cuire(T, C.fusion(T, [
       [anneau, K.volant, C.mx(T, 0, 0, 0)],
-      [B(TB.volant.r * 2, 0.022, 0.018), K.volant, C.mx(T, 0, 0, 0)],
-      [B(0.022, TB.volant.r, 0.018), K.volant, C.mx(T, 0, -TB.volant.r / 2, 0)],
-      [new T.CylinderGeometry(0.035, 0.035, 0.03, 8), K.haut, C.mx(T, 0, 0, 0, Math.PI / 2)]
+      [B(VL.r * 2, 0.022, 0.018), K.volant, C.mx(T, 0, 0, 0)],
+      [B(0.022, VL.r, 0.018), K.volant, C.mx(T, 0, -VL.r / 2, 0)],
+      [new T.CylinderGeometry(0.03, 0.03, 0.03, 8), K.haut, C.mx(T, 0, 0, 0, Math.PI / 2)]
     ]));
     const g = new T.Group(), mPlanche = new T.Mesh(planche, mat), mVolant = new T.Mesh(volant, mat);
-    mVolant.position.set(TB.volant.x, TB.volant.y, TB.volant.z);
-    mVolant.rotation.x = -0.35;
-    const cadranG = new T.CircleGeometry(TB.compteur.r, 20);
+    mVolant.position.set(0, VL.y, VL.z);
+    mVolant.rotation.x = VL.incline;
+    const cadranG = new T.CircleGeometry(CP.r, 24);
     const mCadran = new T.MeshBasicMaterial(Object.assign({ color: K.cadran }, dessus));
     const cadran = new T.Mesh(cadranG, mCadran);
-    cadran.position.set(TB.compteur.x, TB.compteur.y, TB.face + 0.012);
-    const aigG = new T.PlaneGeometry(0.006, TB.compteur.r * 0.9);
-    aigG.translate(0, TB.compteur.r * 0.42, 0);
+    cadran.position.set(0, CP.y, 0.02);
+    const aigG = new T.PlaneGeometry(CP.r * 0.12, CP.r * 0.9);
+    aigG.translate(0, CP.r * 0.42, 0);
     const mAig = new T.MeshBasicMaterial(Object.assign({ color: K.aiguille }, dessus));
     const aiguille = new T.Mesh(aigG, mAig);
-    aiguille.position.set(TB.compteur.x, TB.compteur.y, TB.face + 0.013);
+    aiguille.position.set(0, CP.y, 0.022);
     // Repère d'état : 4 voyants ; allumés = paliers restants (vert, jaune, orange, rouge), éteints = perdus.
-    const voyG = new T.BoxGeometry(0.022, 0.018, 0.004), voyants = [], mats = [mat, mCadran, mAig];
+    const voyG = new T.BoxGeometry(E.l, E.h, 0.004), voyants = [], mats = [mat, mCadran, mAig];
     for (let i = 0; i < 4; i++) {
       const m = new T.MeshBasicMaterial(Object.assign({ color: K.eteint }, dessus));
       const b = new T.Mesh(voyG, m);
-      b.position.set(TB.etat.x + i * TB.etat.pas, TB.etat.y, TB.face + 0.012);
+      b.position.set(E.x + i * E.pas, E.y, 0.02);
       voyants.push(b); mats.push(m);
     }
     [mPlanche, mVolant, cadran, aiguille].concat(voyants).forEach(function (m, i) {
@@ -276,22 +283,52 @@
     g.add(mPlanche, mVolant, cadran, aiguille);
     voyants.forEach(function (b) { g.add(b); });
     ctx.camera.add(g);
-    p.tableau = { groupe: g, volant: mVolant, aiguille: aiguille, voyants: voyants, mats: mats,
+    p.tableau = { groupe: g, volant: mVolant, aiguille: aiguille, voyants: voyants, cadran: cadran, mats: mats,
       geos: [planche, volant, cadranG, aigG, voyG], degats: -1 };
+    if (p.conduite) _voyants(p.tableau, p.conduite);
+    _cadrer(p, ctx);
   }
 
-  function _tableauImage(p) {
+  // Taille et place du tableau depuis le cadrage de la caméra : le cœur tient dans `bande` de la hauteur et `largeur`
+  // de la largeur visibles à `d` m, posé au bas de l'écran (unité de dessin → mètres : k).
+  function _cadrer(p, ctx) {
+    const tb = p.tableau, cam = ctx.camera, TB = TABLEAU;
+    if (!tb || !cam) return;
+    const aspect = cam.aspect || 1, demiH = TB.d * Math.tan(cam.fov * Math.PI / 360);
+    if (tb.fov === cam.fov && tb.aspect === aspect) return;
+    tb.fov = cam.fov; tb.aspect = aspect;
+    const f = Math.min(TB.bande / TB.coeurH, aspect * TB.largeur / TB.coeurL), k = f * 2 * demiH;
+    tb.groupe.position.set(0, -demiH, -TB.d);
+    tb.groupe.scale.setScalar(k);
+    tb.bande = f * TB.coeurH;
+  }
+
+  function _tableauImage(p, ctx) {
     const tb = p.tableau, c = p.conduite;
     if (!tb || !c) return;
+    _cadrer(p, ctx);
     tb.volant.rotation.z = -c.volant * 1.6;
     const k = Math.min(1, Math.abs(c.vitesse) / REGLES.vMax);
     tb.aiguille.rotation.z = 2.3 - k * 4.6;
-    const d = c.v.degats || 0;
-    if (tb.degats !== d) {
-      tb.degats = d;
-      const reste = 4 - d, couleur = [COULEURS.ruine, COULEURS.ruine, COULEURS.mauvais, COULEURS.moyen, COULEURS.ok];
-      tb.voyants.forEach(function (b, i) { b.material.color.setHex(i < reste ? couleur[reste] : COULEURS.eteint); });
+    _voyants(tb, c);
+  }
+
+  // Voyants allumés = paliers restants (4 verts, 3 jaunes, 2 orange, 1 rouge). Au dernier palier (voiture poussive)
+  // les 4 clignotent en rouge : tous éteints passerait pour un tableau en panne.
+  function _voyants(tb, c) {
+    const d = c.v.degats || 0, reste = 4 - d;
+    if (reste <= 0) {
+      const allume = Math.floor(performance.now() / 350) % 2 === 0;
+      if (tb.degats !== d || tb.clignote !== allume) {
+        tb.voyants.forEach(function (b) { b.material.color.setHex(allume ? COULEURS.ruine : COULEURS.eteint); });
+      }
+      tb.degats = d; tb.clignote = allume;
+      return;
     }
+    if (tb.degats === d) return;
+    tb.degats = d;
+    const couleur = [COULEURS.ruine, COULEURS.ruine, COULEURS.mauvais, COULEURS.moyen, COULEURS.ok];
+    tb.voyants.forEach(function (b, i) { b.material.color.setHex(i < reste ? couleur[reste] : COULEURS.eteint); });
   }
 
   function _libererTableau(p, mort) {
@@ -347,7 +384,28 @@
       barrage: c.barrage ? c.barrage.raison : null, voiture: c.v.id, cap: +(c.v.cap || 0).toFixed(3),
       tableau: !!p.tableau && !!p.tableau.groupe.parent && p.tableau.groupe.parent.isCamera === true,
       voyants: p.tableau ? 4 - (c.v.degats || 0) : 0, fov: ctx && ctx.camera ? +ctx.camera.fov.toFixed(2) : null,
-      fov0: +(c.fov0 || 0).toFixed(2) };
+      fov0: +(c.fov0 || 0).toFixed(2), ecran: _ecran(p, ctx) };
+  }
+
+  // Checkup : place à l'écran (fractions de la scène, 0 en haut à gauche) des voyants, du compteur et du haut du
+  // volant, et la bande de hauteur prise par le cœur du tableau.
+  function _ecran(p, ctx) {
+    const tb = p.tableau;
+    if (!tb || !ctx || !ctx.camera || !ctx.THREE) return null;
+    const T = ctx.THREE, cam = ctx.camera, v = new T.Vector3();
+    cam.updateMatrixWorld(true);
+    const ou = function (o, dx, dy) {
+      v.set(dx || 0, dy || 0, 0);
+      o.localToWorld(v);
+      v.project(cam);
+      return [+((v.x + 1) / 2).toFixed(4), +((1 - v.y) / 2).toFixed(4)];
+    };
+    return { voyants: tb.voyants.map(function (b) { return ou(b); }),
+      voyantTaille: [ou(tb.voyants[0], -TABLEAU.etat.l / 2, 0), ou(tb.voyants[0], TABLEAU.etat.l / 2, 0)],
+      compteur: ou(tb.cadran), compteurBord: ou(tb.cadran, TABLEAU.compteur.r, 0),
+      volantHaut: ou(tb.groupe, 0, TABLEAU.volant.y + TABLEAU.volant.r), plancheHaut: ou(tb.groupe, 0, TABLEAU.planche),
+      volantBord: ou(tb.groupe, TABLEAU.volant.r, TABLEAU.volant.y),
+      etatHaut: ou(tb.groupe, TABLEAU.etat.x, TABLEAU.etat.y + TABLEAU.etat.h), bande: +(tb.bande || 0).toFixed(4) };
   }
 
   window.KtaAddons = window.KtaAddons || {};

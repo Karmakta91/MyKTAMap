@@ -144,6 +144,10 @@
   border-radius: 50%; background: var(--kta-surface); border: 2px solid var(--kta-accent);
 }
 .cavale-volant-actif .cavale-volant-bouton { background: var(--kta-accent); }
+/* Écran bas (téléphone en paysage) : le joystick-volant au repos à droite de la carte du haut à gauche, pas dessus. */
+@media (max-height: 500px) {
+  .cavale-volant-anneau { left: max(270px, 70%); }
+}
 @media (prefers-reduced-motion: reduce) {
   .cavale-gyro.cavale-gyro-clignote, .cavale-recul { animation: none; }
   .cavale-coup, .cavale-plein { transition: none; }
