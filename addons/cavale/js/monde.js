@@ -4,18 +4,19 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// addons/cavale/js/monde.js — le monde de Cavale : passants (de POI en POI, fuient un délit, témoignent), policiers à pied
-// (poursuivent, tirent), voitures qui circulent le long des tracés (le volume véhicule de la vue : ctx.modele), voitures
-// de police (même volume, gyrophare deux tons et éclat blanc, déposent deux agents), munitions aux POI.
+// addons/cavale/js/monde.js — le monde de Cavale : passants (de POI en POI, fuient un délit, témoignent), policiers à
+// pied (cherchent, poursuivent, tirent), munitions aux POI ; les voitures sont dans voitures.js (appelé d'ici).
 // Expose window.KtaAddons.cavaleMonde = { REGLES, peupler, dessiner, changerNiveau, recaler, animer, temoins, cibles,
-// toucher, disperser, sireneLaPlusProche, liberer, etat, poserEssai }.
-// Personnages : silhouettes basses en polygones (addons/commun/js/corps.js), sans sang : touché à mort = tombe, puis
-// disparaît. Déplacements : cartes des distances (addons/commun/js/reseau.js) — une vers le joueur (police, fuite),
-// une par POI de destination (passants), faites à la demande ; règle du pas de la vue (ctx.bloque) près du joueur
-// seulement. Pensée à 15 Hz, nombre de personnages et de voitures borné (téléphone).
+// toucher, connaitre, disperser, sireneLaPlusProche, liberer, etat, poserEssai, poserA }.
+// Personnages : silhouettes basses en polygones (addons/commun/js/corps.js), sans sang : touché = clignote et recule,
+// touché à mort = tombe, puis disparaît. Déplacements : cartes des distances (addons/commun/js/reseau.js), faites à
+// la demande ; règle du pas de la vue (ctx.bloque) près du joueur seulement. Pensée à 15 Hz, effectifs bornés.
+// ⚠️ contrat (décision produit) : la police ne connaît que p.connue — la dernière place où un agent ou une voiture de
+// police a vu le joueur, celle qu'un témoin donne en prévenant, ou le lieu d'un délit qui monte le cran. Hors de vue,
+// les agents vont à ce point, fouillent autour (carrefours à REGLES.policiers.fouilleM au plus), puis se dispersent ;
+// jamais de poursuite par la carte jusqu'à la place réelle du joueur. Les apparitions partent de ce point.
 // ⚠️ contrat : rien n'apparaît dans un remblais, un effondrement ni une zone inaccessible (reseau.placeOk), ni à vue
-// du joueur (apparition hors de sa ligne de vue quand c'est possible). Les voitures ne roulent que sur les tracés du
-// niveau et freinent devant le joueur ou un passant (personne n'est renversé : lot « en voiture »).
+// du joueur (apparition hors de sa ligne de vue quand c'est possible).
 // 🩸 Reprise du contexte WebGL : géométries et matériaux morts avec l'ancien contexte (jamais dispose()), tout est refait.
 
 (function () {
@@ -26,26 +27,26 @@
     passants: { max: 8, vitesse: 1.25, fuite: 2.8, fuiteS: 8, attenteS: [2, 6], vueM: 20, entendreM: 14,
       arriveeM: 1.5, pv: 1, eloignesM: 15 },
     // Policiers à pied par cran de recherche (0 à 5), dépôts des voitures compris, plafond `max`.
+    // Recherche hors de vue : aller au point connu (arrivé à `arriveeM`), fouiller `fouillePoints` carrefours à
+    // `fouilleM` m au plus de lui (au plus `fouilleS` s, à × `fouilleV` de la marche), puis se disperser.
     policiers: { parCran: [0, 1, 2, 3, 4, 6], max: 6, vitesse: 1.9, parCranV: 0.22, vitesseMax: 3.0, vueM: 25,
       porteeM: 18, premierS: 0.8, cadenceS: 1.5, cadenceParCran: 0.12, cadenceMin: 0.7, precision: 0.6, parM: 0.02,
-      precisionMin: 0.15, pv: 3, apparitionM: [22, 40], contactM: 1.2, quitteM: 30 },
-    voitures: { civiles: 3, vitesse: 4, police: [0, 0, 1, 1, 2, 2], vitessePolice: 6.5, deposerM: 14, voitM: 22,
-      freinM: 4.5, largeurM: 1.3, apparitionM: [20, 45], quitteM: 40,
-      couleurs: ["#7a3b2e", "#3e5a3a", "#8c8a7e", "#5b4a6a", "#6b5a3a"], police: "#1d2c52" },
-    // Gyrophare : deux tons (bleu, rouge) et un éclat blanc, `pasMs` par temps.
-    gyrophare: { pasMs: 170, suite: ["b", "r", "b", "r", "w"] },
+      precisionMin: 0.15, pv: 3, apparitionM: [22, 40], contactM: 1.2, quitteM: 30, arriveeM: 3, fouilleM: 30,
+      fouillePoints: 3, fouilleS: 25, fouilleV: 0.8, disperseV: 1.2 },
     munitions: { max: 6, gainPistolet: 12, gainCartouches: 4, rayonM: 1, loinM: 5, partPistolet: 0.65 },
+    // Touché sans tomber : clignote `clignoteMs`, recule de `reculM` m (règle du pas).
+    touche: { clignoteMs: 380, reculM: 0.45 },
     chuteMs: 600, disparaitMs: 2600
   };
   const COULEURS = {
     passants: [0x6d5a43, 0x4f5d6e, 0x7a4e4e], pantalon: 0x2e2f33, peau: 0xb58a68,
     police: 0x22407f, policePantalon: 0x16213c, lampe: 0xe8e0a0, eclair: 0xffd36b,
-    socle: 0x18191c, bleu: 0x2a5cff, rouge: 0xff2a2a, blanc: 0xf2f2ff, pistolet: 0x2b2d33, cartouches: 0x8a2a22,
-    bande: 0xd8b25a
+    pistolet: 0x2b2d33, cartouches: 0x8a2a22, bande: 0xd8b25a
   };
 
   function _C() { return window.KtaAddonsCommun; }
   function _R() { return window.KtaAddonsCommun.reseau; }
+  function _V() { return window.KtaAddons.cavaleVoitures; }
   function _d(a, b, sc) { return Math.hypot(a.x - b.x, a.y - b.y) / sc; }
   function _hasard(a, b) { return a + Math.random() * (b - a); }
 
@@ -59,24 +60,15 @@
       }),
       policier: C.gabarit(T, { haut: h, tenue: COULEURS.police, pantalon: COULEURS.policePantalon, peau: COULEURS.peau,
         tete: "casquette", lampe: COULEURS.lampe }),
-      voitures: {}, h: h,
-      socle: new T.BoxGeometry(0.9, 0.08, 0.3), feu: new T.BoxGeometry(0.32, 0.12, 0.22),
-      eclair: new T.BoxGeometry(0.08, 0.08, 0.08),
+      h: h, eclair: new T.BoxGeometry(0.08, 0.08, 0.08),
       pistolet: new T.BoxGeometry(0.28, 0.12, 0.2), cartouches: new T.BoxGeometry(0.3, 0.16, 0.18),
       bande: new T.BoxGeometry(0.31, 0.04, 0.19)
     };
     const lam = function (c) { return new T.MeshLambertMaterial({ color: c }); };
     const nu = function (c) { return new T.MeshBasicMaterial({ color: c }); };
-    const m = { corps: new T.MeshLambertMaterial({ vertexColors: true }), socle: lam(COULEURS.socle),
-      bleu: nu(COULEURS.bleu), rouge: nu(COULEURS.rouge), blanc: nu(COULEURS.blanc), eclair: nu(COULEURS.eclair),
+    const m = { corps: new T.MeshLambertMaterial({ vertexColors: true }), eclair: nu(COULEURS.eclair),
       pistolet: lam(COULEURS.pistolet), cartouches: lam(COULEURS.cartouches), bande: lam(COULEURS.bande) };
     p.gab = { g: g, m: m };
-  }
-
-  function _geoVoiture(p, ctx, couleur) {
-    const g = p.gab.g;
-    if (!g.voitures[couleur]) g.voitures[couleur] = ctx.modele("vehicule", { carrosserie: couleur });
-    return g.voitures[couleur];
   }
 
   function _libererGabarits(p) {
@@ -85,8 +77,7 @@
     const C = _C().corps;
     G.g.passants.forEach(C.liberer);
     C.liberer(G.g.policier);
-    Object.keys(G.g.voitures).forEach(function (k) { if (G.g.voitures[k]) G.g.voitures[k].dispose(); });
-    ["socle", "feu", "eclair", "pistolet", "cartouches", "bande"].forEach(function (k) { G.g[k].dispose(); });
+    ["eclair", "pistolet", "cartouches", "bande"].forEach(function (k) { G.g[k].dispose(); });
     Object.keys(G.m).forEach(function (k) { G.m[k].dispose(); });
   }
 
@@ -105,21 +96,6 @@
         o.os.haut.add(e);
         o.os.eclair = e;
       }
-    } else if (o.type === "voiture") {
-      const grp = new T.Group(), corps = new T.Mesh(_geoVoiture(p, ctx, o.couleur), G.m.corps);
-      grp.add(corps);
-      if (o.police) {
-        const h = 1.3, socle = new T.Mesh(G.g.socle, G.m.socle);
-        socle.position.set(-0.2, h + 0.04, 0);
-        socle.rotation.y = Math.PI / 2;
-        const feux = { b: new T.Mesh(G.g.feu, G.m.bleu), r: new T.Mesh(G.g.feu, G.m.rouge),
-          w: new T.Mesh(G.g.eclair, G.m.blanc) };
-        feux.b.position.set(-0.2, h + 0.14, -0.25); feux.r.position.set(-0.2, h + 0.14, 0.25);
-        feux.w.position.set(-0.2, h + 0.16, 0); feux.w.scale.set(2, 1.4, 2);
-        grp.add(socle, feux.b, feux.r, feux.w);
-        o.feux = feux;
-      }
-      o.mesh = grp;
     } else {
       const grp = new T.Group(), b = new T.Mesh(o.type === "pistolet" ? G.g.pistolet : G.g.cartouches,
         o.type === "pistolet" ? G.m.pistolet : G.m.cartouches);
@@ -142,18 +118,18 @@
     if (!o.mesh) return;
     const sc = ctx.sc;
     o.mesh.position.set(o.x / sc, _sol(ctx, o) + (o.enfonce || 0), o.y / sc);
-    if (o.type === "voiture") o.mesh.rotation.y = -(o.cap || 0);
-    else if (o.face !== undefined) o.mesh.rotation.y = o.face;
+    if (o.face !== undefined) o.mesh.rotation.y = o.face;
   }
 
   function _retirer(o) {
     if (o.mesh && o.mesh.parent) o.mesh.parent.remove(o.mesh);
-    o.mesh = null; o.os = null; o.feux = null;
+    o.mesh = null; o.os = null;
   }
 
   function dessiner(p, ctx, neuf) {
     if (neuf) _gabarits(p, ctx);
-    p.pnj.concat(p.voitures, p.objets).forEach(function (o) { o.mesh = null; _maillage(p, ctx, o); });
+    p.pnj.concat(p.objets).forEach(function (o) { o.mesh = null; _maillage(p, ctx, o); });
+    _V().dessiner(p, ctx, neuf);
   }
 
   // ── Population ──────────────────────────────────────────────────────────────────────────────────────
@@ -163,16 +139,46 @@
     if (!p.gab) _gabarits(p, ctx);
     p.niveauMonde = ctx.niveau;
     p.pois = _R().poisJoignables(ctx.niveau, ctx.pos, ctx.sc, 8, ctx);
-    p.cartes = {}; p.carteJ = null; p.popT = 0; p.penseT = 0; p.dtIa = 0;
+    p.cartes = {}; p.carteJ = null; p.carteC = null; p.cartesFouille = {}; p.popT = 0; p.penseT = 0; p.dtIa = 0;
+    p.connue = null; p.connueN = 0;
+    p.routes = null;
+    p.voituresPoi = _V().peupler(p, ctx);
     _population(p, ctx, performance.now(), true);
   }
 
   function changerNiveau(p, ctx) {
-    disperser(p, ctx, true);
+    disperser(p, ctx, "niveau");
     peupler(p, ctx);
   }
 
-  function recaler(p) { p.cartes = {}; p.carteJ = null; }
+  function recaler(p) {
+    p.cartes = {}; p.carteJ = null; p.carteC = null; p.cartesFouille = {}; p.routes = null; p.carteRoute = null;
+  }
+
+  // La police apprend où est le joueur (vu, témoin, délit) : (x, y) px.
+  function connaitre(p, x, y) {
+    p.connue = { x: x, y: y, t: performance.now() };
+    p.connueN = (p.connueN || 0) + 1;
+  }
+
+  // Carte des distances depuis le point connu de la police (refaite au plus chaque seconde, ou s'il a bougé de 2 m).
+  function _carteC(p, ctx, t) {
+    const k = p.connue;
+    if (!k) return null;
+    const c = p.carteC;
+    const bouge = c ? Math.hypot(k.x - c.x, k.y - c.y) / ctx.sc : Infinity;
+    if (c && (bouge < 2 || (t - c.t < 1000 && bouge < 10))) return c;
+    const n = _R().carte(k, ctx.niveau);
+    if (n) n.t = t;
+    p.carteC = n;
+    return n;
+  }
+
+  // Carte vers un nœud du réseau (fouille), gardée tant que le niveau et le réseau ne changent pas.
+  function _carteNoeud(p, ctx, c, k) {
+    if (!p.cartesFouille[k]) p.cartesFouille[k] = _R().carte(c.g.nodes[k], ctx.niveau);
+    return p.cartesFouille[k];
+  }
 
   function _carteJ(p, ctx, t) {
     const c = p.carteJ, pos = ctx.pos;
@@ -188,10 +194,11 @@
     return p.cartes[i];
   }
 
-  // Place d'apparition : nœud du réseau du niveau relié au joueur, à [d0, d1] m par les tracés, hors de sa vue si
-  // possible ; sinon une place de POI loin de lui. → { x, y, noeud } ou null.
+  // Place d'apparition : nœud du réseau du niveau à [d0, d1] m par les tracés de l'origine (le point connu de la
+  // police s'il existe, sinon le joueur), à 8 m au moins du joueur et hors de sa vue si possible ; sinon une place de
+  // POI loin de lui. → { x, y, noeud } ou null.
   function _apparition(p, ctx, t, d0, d1) {
-    const c = _carteJ(p, ctx, t), sc = ctx.sc, pos = ctx.pos, R = _R();
+    const c = (p.connue && _carteC(p, ctx, t)) || _carteJ(p, ctx, t), sc = ctx.sc, pos = ctx.pos, R = _R();
     // 🩸 Ligne de vue testée sur 24 nœuds tirés au hasard au plus (un segment contre tout le plan : plan dense).
     const dans = [], choix = [], vus = [];
     if (c) {
@@ -219,7 +226,7 @@
   }
 
   function _nouveau(p, ctx, o) {
-    p[o.type === "voiture" ? "voitures" : o.type === "passant" || o.type === "policier" ? "pnj" : "objets"].push(o);
+    p[o.type === "passant" || o.type === "policier" ? "pnj" : "objets"].push(o);
     _maillage(p, ctx, o);
     return o;
   }
@@ -231,15 +238,8 @@
   }
 
   function _policier(p, ctx, x, y) {
-    return _nouveau(p, ctx, { type: "policier", x: x, y: y, pv: REGLES.policiers.pv, etat: "poursuite", phase: 0,
-      marche: 0, voit: false, vueT: 0, prochainTir: 0 });
-  }
-
-  function _voiture(p, ctx, x, y, noeud, police) {
-    const V = REGLES.voitures;
-    return _nouveau(p, ctx, { type: "voiture", x: x, y: y, noeud: noeud, prec: null, cap: 0, police: !!police,
-      couleur: police ? V.police : V.couleurs[Math.floor(Math.random() * V.couleurs.length)],
-      etat: police ? "approche" : "route", gyroT: 0 });
+    return _nouveau(p, ctx, { type: "policier", x: x, y: y, pv: REGLES.policiers.pv, etat: "recherche", phase: 0,
+      marche: 0, voit: false, vueT: 0, prochainTir: 0, connueN: -1 });
   }
 
   function _vivants(p, type) {
@@ -248,10 +248,10 @@
 
   // Effectifs tenus à jour au plus une fois par seconde (moins d'apparitions qu'il n'en faut d'un coup : 2 au plus).
   function _population(p, ctx, t, depart) {
-    if (p.essai && p.essai.fige) return;
+    if (p.essai && (p.essai.fige || p.essai.seul)) return;
     if (!depart && t - p.popT < REGLES.populationMs) return;
     p.popT = t;
-    const P = REGLES.passants, Pol = REGLES.policiers, V = REGLES.voitures, W = REGLES.munitions, sc = ctx.sc;
+    const P = REGLES.passants, Pol = REGLES.policiers, W = REGLES.munitions, sc = ctx.sc;
     let poses = 0;
     const ilFaut = Math.min(P.max, Math.max(0, (p.pois || []).length - 1));
     while (_vivants(p, "passant").length < ilFaut && poses < (depart ? ilFaut : 2)) {
@@ -272,16 +272,7 @@
       _policier(p, ctx, a.x, a.y);
       poses++;
     }
-    const civiles = p.voitures.filter(function (v) { return !v.police; }).length;
-    if (civiles < V.civiles && _carteJ(p, ctx, t)) {
-      const a = _apparition(p, ctx, t, depart ? 8 : V.apparitionM[0], V.apparitionM[1]);
-      if (a && a.noeud !== null) _voiture(p, ctx, a.x, a.y, a.noeud, false);
-    }
-    const police = p.voitures.filter(function (v) { return v.police && v.etat !== "depart"; }).length;
-    if (police < (V.police[niv] || 0)) {
-      const a = _apparition(p, ctx, t, 30, 55);
-      if (a && a.noeud !== null) _voiture(p, ctx, a.x, a.y, a.noeud, true);
-    }
+    _V().population(p, ctx, t, depart);
     if (p.objets.length < Math.min(W.max, Math.floor((p.pois || []).length / 2))) {
       const libres = p.pois.filter(function (q) {
         return _d(q, ctx.pos, sc) >= W.loinM && !p.objets.some(function (o) { return _d(o, q, sc) < 2; });
@@ -297,7 +288,8 @@
   // ── Animation ───────────────────────────────────────────────────────────────────────────────────────
 
   function animer(p, ctx, dt, joueurAuSol) {
-    const t = performance.now(), r = { vu: false, sons: [], signales: [], ramasse: [], balles: 0, contact: false };
+    const t = performance.now(), r = { vu: false, sons: [], signales: [], ramasse: [], balles: 0, contact: false,
+      accidents: [], chocs: 0 };
     if (!p.gab) return r;
     p.dtIa += dt;
     const pense = t - p.penseT >= 1000 / REGLES.penseHz;
@@ -312,7 +304,10 @@
       else _policierPense(p, ctx, o, t, dt, pense, r, joueurAuSol);
       _poser(p, ctx, o, t);
     });
-    p.voitures.slice().forEach(function (v) { _rouler(p, ctx, v, t, dt, pense); });
+    p.vuParPolice = false;
+    _V().animer(p, ctx, t, dt, pense, r);
+    p.deposer.forEach(function (v) { _deposer(p, ctx, v); });
+    if (p.vuParPolice && (p.niveau || 0) > 0) { r.vu = true; connaitre(p, pos.x, pos.y); }
     if (!joueurAuSol) {
       p.objets.slice().forEach(function (o) {
         if (_d(o, pos, sc) <= REGLES.munitions.rayonM) {
@@ -336,6 +331,8 @@
     if (!o.os) return;
     _C().corps.poser(o.os, o.phase, o.marche);
     if (o.os.eclair) o.os.eclair.visible = t - (o.tirT || 0) < 80;
+    const k = t - (o.toucheT || -1e9);
+    o.mesh.visible = k >= REGLES.touche.clignoteMs || Math.floor(k / 60) % 2 === 1;
     _placer(p, ctx, o);
   }
 
@@ -344,7 +341,7 @@
   // Pas d'un personnage vers (tx, ty) : animation de marche selon la distance faite.
   function _marcher(p, ctx, o, tx, ty, v, dt, regle) {
     const x0 = o.x, y0 = o.y;
-    if (p.essai && p.essai.fige) { o.marche = 0; return; }
+    if (p.essai && (p.essai.fige || p.essai.pietonsFiges)) { o.marche = 0; return; }
     _R().avancer(o, ctx, tx, ty, v, dt, regle);
     const m = Math.hypot(o.x - x0, o.y - y0) / ctx.sc;
     if (m > 1e-4) _face(o, tx, ty);
@@ -392,41 +389,100 @@
     if (pense && t - o.vueT > 250) {
       o.vueT = t;
       const voyait = o.voit;
-      o.voit = d <= Pol.vueM && !ctx.ligneBloquee(o.x, o.y, pos.x, pos.y);
+      o.voit = d <= Pol.vueM && !ctx.ligneBloquee(o.x, o.y, pos.x, pos.y) && !joueurAuSol;
       if (o.voit && !voyait) o.prochainTir = Math.max(o.prochainTir, t + Pol.premierS * 1000);
+      if (o.voit && niv > 0) connaitre(p, pos.x, pos.y);
     }
-    if (niv === 0 || o.etat === "depart") {
+    const trop = _vivants(p, "policier").length > Math.min(Pol.max, Pol.parCran[niv] || 0) && !o.voit;
+    if (niv === 0 || o.etat === "depart" || (trop && o.etat === "disperse")) {
       o.etat = "depart";
       if (d > Pol.quitteM && !o.voit) { _supprimer(p, o); return; }
-      if (pense || !o.cible) { const c = _carteJ(p, ctx, t); o.cible = c ? _R().suivant(c, o, sc, -1) : null; }
-      if (o.cible) _marcher(p, ctx, o, o.cible.x, o.cible.y, Pol.vitesse, dt, d <= REGLES.regleM);
+      _seDisperser(p, ctx, o, t, dt, pense, Pol.vitesse, d);
       return;
     }
-    if (o.voit) r.vu = true;
-    if (d <= Pol.contactM && !joueurAuSol) r.contact = true;
     const vitesse = Math.min(Pol.vitesseMax, Pol.vitesse + Pol.parCranV * niv);
-    if (o.voit && d <= Pol.porteeM && !joueurAuSol) {
-      o.marche = Math.max(0, o.marche - dt * 4);
-      _face(o, pos.x, pos.y);
-      // À distance de tir il s'arrête et vise ; de près, il avance pour arrêter le joueur.
-      if (d <= 6 && d > Pol.contactM * 0.8) _marcher(p, ctx, o, pos.x, pos.y, vitesse, dt, true);
-      if (t >= o.prochainTir) {
-        o.prochainTir = t + Math.max(Pol.cadenceMin, Pol.cadenceS - Pol.cadenceParCran * niv) * 1000;
-        o.tirT = t;
-        const forcee = p.essai && Number.isFinite(p.essai.precisionPolice) ? p.essai.precisionPolice : null;
-        const k = forcee !== null ? forcee : Math.max(Pol.precisionMin, Pol.precision - Pol.parM * d);
-        if (Math.random() < k) r.balles++;
-        r.sons.push(["policeTir", Math.max(0.15, 1 - d / 40), _R().angle(ctx, o)]);
+    if (o.voit) {
+      r.vu = true;
+      o.etat = "poursuite";
+      o.connueN = p.connueN;
+      if (d <= Pol.contactM && !joueurAuSol && !p.conduite) r.contact = true;
+      if (d <= Pol.porteeM && !joueurAuSol) {
+        o.marche = Math.max(0, o.marche - dt * 4);
+        _face(o, pos.x, pos.y);
+        // À distance de tir il s'arrête et vise ; de près, il avance pour arrêter le joueur.
+        if (d <= 6 && d > Pol.contactM * 0.8 && !p.conduite) _marcher(p, ctx, o, pos.x, pos.y, vitesse, dt, true);
+        if (t >= o.prochainTir) {
+          o.prochainTir = t + Math.max(Pol.cadenceMin, Pol.cadenceS - Pol.cadenceParCran * niv) * 1000;
+          o.tirT = t;
+          const forcee = p.essai && Number.isFinite(p.essai.precisionPolice) ? p.essai.precisionPolice : null;
+          const k = forcee !== null ? forcee : Math.max(Pol.precisionMin, Pol.precision - Pol.parM * d);
+          if (Math.random() < k) r.balles++;
+          r.sons.push(["policeTir", Math.max(0.15, 1 - d / 40), _R().angle(ctx, o)]);
+        }
+        return;
       }
+      _marcher(p, ctx, o, pos.x, pos.y, vitesse, dt, true);
       return;
     }
-    if (o.voit) { _marcher(p, ctx, o, pos.x, pos.y, vitesse, dt, true); return; }
-    if (pense || !o.cible) {
-      const c = _carteJ(p, ctx, t);
-      o.cible = c ? _R().suivant(c, o, sc, 1) : pos;
+    // Hors de vue : la police ne connaît que p.connue (jamais la place réelle du joueur).
+    if (o.connueN !== p.connueN || o.etat === "poursuite") {
+      o.connueN = p.connueN; o.etat = "recherche"; o.fouille = null; o.cible = null; o.noeud = null;
     }
-    const cb = o.cible || pos;
-    _marcher(p, ctx, o, cb.x, cb.y, vitesse, dt, d <= REGLES.regleM);
+    const k = p.connue, proche = d <= REGLES.regleM;
+    if (o.etat === "recherche") {
+      if (!k) { o.etat = "disperse"; return; }
+      if (_d(o, k, sc) <= Pol.arriveeM) {
+        o.etat = "fouille";
+        o.fouille = { reste: Pol.fouillePoints, fin: t + Pol.fouilleS * 1000, k: -1, vus: {} };
+        return;
+      }
+      if (pense || !o.cible) {
+        const c = _carteC(p, ctx, t);
+        o.cible = c ? _R().suivant(c, o, sc, 1) || k : k;
+      }
+      _marcher(p, ctx, o, o.cible.x, o.cible.y, vitesse, dt, proche);
+      return;
+    }
+    if (o.etat === "fouille") {
+      const F = o.fouille, c = _carteC(p, ctx, t);
+      if (!F || !c || t > F.fin || F.reste <= 0) { o.etat = "disperse"; o.cible = null; o.noeud = null; return; }
+      if (F.k < 0) {
+        F.k = _pointDeFouille(c, sc, F.vus);
+        if (F.k < 0) { o.etat = "disperse"; return; }
+        F.vus[F.k] = true;
+        o.cible = null; o.noeud = null;
+      }
+      const nd = c.g.nodes[F.k];
+      if (_d(o, nd, sc) <= 1.5) { F.reste--; F.k = -1; return; }
+      if (pense || !o.cible) {
+        const cf = _carteNoeud(p, ctx, c, F.k);
+        o.cible = cf ? _R().suivant(cf, o, sc, 1) || nd : nd;
+      }
+      _marcher(p, ctx, o, o.cible.x, o.cible.y, vitesse * Pol.fouilleV, dt, proche);
+      return;
+    }
+    _seDisperser(p, ctx, o, t, dt, pense, Pol.disperseV, d);
+  }
+
+  // Carrefour à fouiller (3 tracés ou plus, sinon un nœud) à fouilleM m au plus du point connu, pas encore vu.
+  function _pointDeFouille(c, sc, vus) {
+    const lim = REGLES.policiers.fouilleM * sc, carrefours = [], autres = [];
+    for (let k = 0; k < c.g.nodes.length; k++) {
+      if (!(c.dist[k] <= lim) || vus[k]) continue;
+      ((c.g.edges[k] || []).length >= 3 ? carrefours : autres).push(k);
+    }
+    const l = carrefours.length ? carrefours : autres;
+    return l.length ? l[Math.floor(Math.random() * l.length)] : -1;
+  }
+
+  // S'éloigner du point connu (ou du joueur s'il n'y en a pas), le long des tracés.
+  function _seDisperser(p, ctx, o, t, dt, pense, v, d) {
+    if (pense || !o.cible) {
+      const c = _carteC(p, ctx, t) || _carteJ(p, ctx, t);
+      o.cible = c ? _R().suivant(c, o, ctx.sc, -1) : null;
+    }
+    if (o.cible) _marcher(p, ctx, o, o.cible.x, o.cible.y, v, dt, d <= REGLES.regleM);
+    else o.marche = Math.max(0, o.marche - dt * 4);
   }
 
   function _mort(p, ctx, o, t) {
@@ -439,84 +495,11 @@
 
   function _supprimer(p, o) {
     _retirer(o);
-    const l = o.type === "voiture" ? p.voitures : p.pnj, i = l.indexOf(o);
-    if (i >= 0) l.splice(i, 1);
+    const i = p.pnj.indexOf(o);
+    if (i >= 0) p.pnj.splice(i, 1);
   }
 
-  // ── Voitures ────────────────────────────────────────────────────────────────────────────────────────
-
-  function _rouler(p, ctx, v, t, dt, pense) {
-    const V = REGLES.voitures, sc = ctx.sc, pos = ctx.pos, c = _carteJ(p, ctx, t), d = _d(v, pos, sc);
-    if (v.feux) {
-      const G = REGLES.gyrophare, s = G.suite[Math.floor(t / G.pasMs) % G.suite.length];
-      v.feux.b.visible = s === "b"; v.feux.r.visible = s === "r"; v.feux.w.visible = s === "w";
-    }
-    if (v.police && (p.niveau || 0) === 0 && v.etat !== "depart") v.etat = "depart";
-    // Hors de vue et loin : une voiture de police qui repart disparaît, une civile aussi (une autre vient plus près).
-    if (pense && d > (v.police ? V.quitteM : 2 * V.apparitionM[1]) && (!v.police || v.etat === "depart") &&
-      ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)) { _supprimer(p, v); return; }
-    if (v.etat === "garee") return;
-    if (v.police && v.etat === "approche" && pense &&
-      (d <= V.deposerM || (d <= V.voitM && !ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)))) {
-      v.etat = "garee";
-      _deposer(p, ctx, v);
-      return;
-    }
-    if (!c || v.noeud === null || v.noeud === undefined || v.noeud < 0) {
-      _premierNoeud(p, ctx, v, c);
-      if (v.noeud < 0) return;
-    }
-    const nd = c.g.nodes[v.noeud];
-    if (!nd) { v.noeud = -1; return; }
-    if (_d(v, nd, sc) < 0.3) { _noeudSuivant(p, ctx, v, c); return; }
-    if (_freine(p, ctx, v, nd)) return;
-    if (p.essai && p.essai.fige) return;
-    const vit = v.police && v.etat === "approche" ? V.vitessePolice : V.vitesse;
-    const dx = nd.x - v.x, dy = nd.y - v.y, l = Math.hypot(dx, dy), pas = Math.min(l, vit * dt * sc);
-    v.x += dx / l * pas; v.y += dy / l * pas;
-    const voulu = Math.atan2(dy, dx);
-    let e = voulu - v.cap;
-    while (e > Math.PI) e -= 2 * Math.PI;
-    while (e < -Math.PI) e += 2 * Math.PI;
-    v.cap += e * Math.min(1, dt * 6);
-    _placer(p, ctx, v);
-  }
-
-  function _premierNoeud(p, ctx, v, c) {
-    if (!c) { v.noeud = -1; return; }
-    const s = _R().accrocher(c.g, v, ctx.niveau);
-    v.noeud = s ? (Math.random() < 0.5 ? s.a : s.b) : -1;
-  }
-
-  function _noeudSuivant(p, ctx, v, c) {
-    const g = c.g, k = v.noeud, voisins = (g.edges[k] || []).map(function (e) { return e.to; }).filter(function (n) {
-      const l = g.nodeLevels && g.nodeLevels[n];
-      return (!l || !l.size || l.has(ctx.niveau)) && Number.isFinite(c.dist[n]);
-    });
-    let n = -1;
-    if (v.police && v.etat === "approche") {
-      let bd = c.dist[k];
-      voisins.forEach(function (x) { if (c.dist[x] < bd) { bd = c.dist[x]; n = x; } });
-      if (n < 0) { v.etat = "garee"; _deposer(p, ctx, v); return; }
-    } else {
-      const autres = voisins.filter(function (x) { return x !== v.prec; });
-      const l = autres.length ? autres : voisins;
-      n = l.length ? l[Math.floor(Math.random() * l.length)] : -1;
-    }
-    v.prec = k;
-    v.noeud = n;
-  }
-
-  // Frein : le joueur ou un passant vivant devant, à moins de freinM, dans la largeur de la voiture.
-  function _freine(p, ctx, v, nd) {
-    const V = REGLES.voitures, sc = ctx.sc, l = Math.hypot(nd.x - v.x, nd.y - v.y) || 1;
-    const ux = (nd.x - v.x) / l, uy = (nd.y - v.y) / l;
-    const genants = [ctx.pos].concat(p.pnj.filter(function (o) { return !o.mortT; }));
-    return genants.some(function (q) {
-      const rx = (q.x - v.x) / sc, ry = (q.y - v.y) / sc, av = rx * ux + ry * uy, lat = Math.abs(rx * uy - ry * ux);
-      return av > 0 && av < V.freinM && lat < V.largeurM;
-    });
-  }
+  // ── Voitures de police : dépôt ──────────────────────────────────────────────────────────────────────
 
   function _deposer(p, ctx, v) {
     const Pol = REGLES.policiers, sc = ctx.sc, R = _R();
@@ -527,15 +510,7 @@
     }
   }
 
-  function sireneLaPlusProche(p, ctx) {
-    let best = null;
-    (p.voitures || []).forEach(function (v) {
-      if (!v.police) return;
-      const d = _d(v, ctx.pos, ctx.sc);
-      if (!best || d < best.d) best = { x: v.x, y: v.y, d: d };
-    });
-    return best;
-  }
+  function sireneLaPlusProche(p, ctx) { return _V().sireneLaPlusProche(p, ctx); }
 
   // ── Délits, tir ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -553,9 +528,14 @@
 
   function cibles(p) { return p.pnj.filter(function (o) { return !o.mortT; }); }
 
+  // Touché par le joueur : clignote et recule d'un pas (s'il tient debout), tombe à 0 point.
   function toucher(p, ctx, o, degats) {
     o.pv -= degats;
+    o.toucheT = performance.now();
     if (o.pv > 0) {
+      const pos = ctx.pos, l = Math.hypot(o.x - pos.x, o.y - pos.y) || 1, m = REGLES.touche.reculM * ctx.sc;
+      _R().avancer(o, ctx, o.x + (o.x - pos.x) / l * m, o.y + (o.y - pos.y) / l * m, REGLES.touche.reculM, 1, true);
+      _placer(p, ctx, o);
       if (o.type === "passant") temoins(p, ctx, o, "t" + performance.now(), 99);
       return { tombe: false };
     }
@@ -564,19 +544,21 @@
     return { tombe: true };
   }
 
-  // Police (et voitures de police) retirées, recherche tombée ; tout : passants, voitures et munitions aussi.
+  // Police (et voitures de police) retirées, recherche tombée. tout : passants, voitures qui circulent et munitions
+  // aussi (les voitures garées restent) ; "niveau" : tout, voitures garées comprises (autre niveau).
   function disperser(p, ctx, tout) {
     p.pnj.slice().forEach(function (o) { if (tout || o.type === "policier") _supprimer(p, o); });
-    p.voitures.slice().forEach(function (v) { if (tout || v.police) _supprimer(p, v); });
+    _V().disperser(p, tout);
     if (tout) { p.objets.forEach(_retirer); p.objets = []; }
-    p.carteJ = null;
+    p.carteJ = null; p.carteC = null; p.connue = null; p.connueN = (p.connueN || 0) + 1;
   }
 
   function liberer(p, contexteMort) {
-    (p.pnj || []).concat(p.voitures || [], p.objets || []).forEach(function (o) {
+    (p.pnj || []).concat(p.objets || []).forEach(function (o) {
       if (!contexteMort) _retirer(o); else { o.mesh = null; o.os = null; }
     });
-    p.pnj = []; p.voitures = []; p.objets = [];
+    p.pnj = []; p.objets = [];
+    if (_V()) _V().liberer(p, contexteMort);
     if (!contexteMort) _libererGabarits(p);
     p.gab = null;
   }
@@ -584,17 +566,23 @@
   // ── Essai (checkup) ─────────────────────────────────────────────────────────────────────────────────
 
   // Pose un personnage, une voiture ou une munition à (dxM à droite, dzM devant) du joueur, sur place.
-  function poserEssai(p, ctx, type, dxM, dzM) {
+  function poserEssai(p, ctx, type, dxM, dzM, o) {
     const sc = ctx.sc, a = ctx.cap * Math.PI / 180, fx = Math.sin(a), fy = -Math.cos(a);
     const x = ctx.pos.x + (fx * dzM - fy * dxM) * sc, y = ctx.pos.y + (fy * dzM + fx * dxM) * sc;
-    let o = null;
-    if (type === "passant") o = _passant(p, ctx, x, y);
-    else if (type === "policier") o = _policier(p, ctx, x, y);
-    else if (type === "voiture" || type === "voiturePolice") {
-      o = _voiture(p, ctx, x, y, null, type === "voiturePolice");
-      if (o.police) o.etat = "garee";
-    } else o = _nouveau(p, ctx, { type: type, x: x, y: y, tourne: 0 });
-    return o ? { type: o.type, x: o.x, y: o.y } : null;
+    return poserA(p, ctx, type, x, y, Object.assign({ cap: Math.atan2(fy, fx) }, o || {}));
+  }
+
+  // Pose en (x, y) px ; o (voitures) : { cap (rad), vx, vy (nœud visé), etat }.
+  function poserA(p, ctx, type, x, y, o) {
+    let r = null;
+    if (type === "passant") r = _passant(p, ctx, x, y);
+    else if (type === "policier") r = _policier(p, ctx, x, y);
+    else if (type === "voiture" || type === "voiturePolice" || type === "voiturePoi") {
+      r = _V().poserEssai(p, ctx, Object.assign({ x: x, y: y, police: type === "voiturePolice",
+        etat: type === "voiturePoi" ? "poi" : undefined }, o || {}));
+      return r ? { type: "voiture", id: r.id, x: r.x, y: r.y } : null;
+    } else r = _nouveau(p, ctx, { type: type, x: x, y: y, tourne: 0 });
+    return r ? { type: r.type, x: r.x, y: r.y } : null;
   }
 
   function etat(p) {
@@ -608,24 +596,24 @@
       });
     };
     (p.pnj || []).concat(p.voitures || [], p.objets || []).forEach(function (o) { if (o.mesh) compter(o.mesh); });
-    return {
+    if (p.tableau && p.tableau.groupe) compter(p.tableau.groupe);
+    const V = _V() ? _V().etat(p) : {};
+    return Object.assign(V, {
       passants: _vivants(p, "passant").length, policiers: _vivants(p, "policier").length,
       morts: (p.pnj || []).filter(function (o) { return o.mortT; }).length,
-      voitures: (p.voitures || []).filter(function (v) { return !v.police; }).length,
-      voituresPolice: (p.voitures || []).filter(function (v) { return v.police; }).length,
-      gyrophare: (p.voitures || []).some(function (v) {
-        return v.feux && (v.feux.b.visible || v.feux.r.visible || v.feux.w.visible);
-      }),
       objets: (p.objets || []).length, pois: (p.pois || []).length, triangles: Math.round(tri),
+      connue: p.connue ? { x: +p.connue.x.toFixed(1), y: +p.connue.y.toFixed(1) } : null,
       gabarits: !!T, liste: (p.pnj || []).map(function (o) {
         return { type: o.type, x: +o.x.toFixed(1), y: +o.y.toFixed(1), pv: o.pv, mort: !!o.mortT, etat: o.etat,
-          voit: !!o.voit, temoin: !!o.temoin };
+          voit: !!o.voit, temoin: !!o.temoin, clignote: !!o.toucheT && performance.now() - o.toucheT <
+            REGLES.touche.clignoteMs };
       })
-    };
+    });
   }
 
   window.KtaAddons = window.KtaAddons || {};
   window.KtaAddons.cavaleMonde = { REGLES: REGLES, peupler: peupler, dessiner: dessiner, changerNiveau: changerNiveau,
-    recaler: recaler, animer: animer, temoins: temoins, cibles: cibles, toucher: toucher, disperser: disperser,
-    sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai };
+    recaler: recaler, animer: animer, temoins: temoins, cibles: cibles, toucher: toucher, connaitre: connaitre,
+    disperser: disperser, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai,
+    poserA: poserA };
 })();

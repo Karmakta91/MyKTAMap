@@ -9,7 +9,10 @@
 //  - tir du joueur (poing, pistolet, fusil à pompe), délits et témoin, tir des policiers, vie qui baisse puis remonte,
 //    recherche qui monte et retombe (gyrophares), arrestation, repartir (saut de la prise, armes perdues), munitions,
 //    voitures et voiture de police au gyrophare, mesures (temps du jeu par image, triangles) ;
-//  - retrait et plantage sans trace.
+//  - retrait et plantage sans trace ;
+//  - § 13 à 25 (plan à chatière, sol relevé, eau profonde et jonction) : tronçons roulables, évitement, prendre une
+//    voiture (vol), conduite jusqu'à ~70 km/h, chocs et état, passage interdit, passant renversé, accidents, touché
+//    visible et pistolet à 2 balles, police qui ne connaît que la dernière place vue, mesures, retrait au volant.
 // Usage : node scripts/smoke/checkup-cavale.js (SMOKE_PORT pour une autre copie) ; KTA_CAVALE_CAPTURES=<dossier> :
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
@@ -21,6 +24,9 @@ const fs = require("fs");
 
 const CAPTURES = process.env.KTA_CAVALE_CAPTURES ? path.resolve(process.env.KTA_CAVALE_CAPTURES) : "";
 const TEL = process.env.KTA_CAVALE_TEL === "1";
+// KTA_CAVALE_SEUL=voiture : seulement les sections des voitures (13 à 25).
+const SEUL_VOITURE = process.env.KTA_CAVALE_SEUL === "voiture";
+const FIN_SEULE = { seule: true };
 const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
 const attendre = require("./attendre.js");
@@ -193,6 +199,567 @@ async function texteAlerte(pg) {
 }
 
 const pause = function (pg, ms) { return pg.waitForTimeout(ms); };
+
+// Plan fictif des voitures : la grille, plus une chatière sur le tracé du sud-est (x 15 → 45, z 20), un sol relevé
+// sur le tracé du nord-ouest (x −45 → −15, z −20), une eau profonde sur le tracé x 45 (z −20 → 0), une jonction au
+// bout est (60, 20) → (75, 20), un POI Véhicule ; sansRoute : une eau profonde couvre tout (aucun tronçon roulable).
+async function planVoitures(pg, sansRoute) {
+  await planFictif(pg, 12);
+  await pg.evaluate(function (sansRoute) {
+    const P = window.__fxP, rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+    const roads = window.getRoads().filter(function (r) { return r.type !== "itinerary"; });
+    roads.push({ uid: "rd_cv_jn", type: "jonction", level: 0, fromLevel: 0, toLevel: 0,
+      points: [P(60, 20), P(68, 20), P(75, 20)] });
+    window.setRoads(roads);
+    const zones = [{ uid: "zn_cv_masse", type: "masse-sol", level: 0, comble: 0.5, points: rect(-31, -22, -26, -18) },
+      { uid: "zn_cv_eau", type: "eau", level: 0, profondeurEau: "profonde", points: rect(43, -13, 47, -9) }];
+    if (sansRoute) {
+      zones.push({ uid: "zn_cv_tout", type: "eau", level: 0, profondeurEau: "profonde",
+        points: rect(-80, -40, 90, 40) });
+    }
+    window.setZones(zones);
+    window.setEditorPoints(window.getEditorPoints().concat([
+      Object.assign({ id: "pt_cv_ch", uid: "pt_cv_ch", nom: "Chatière fictive", level: 0, tags: ["chatiere"],
+        hauteurLibre: 0.6, updatedAt: 1000 }, P(30, 20.5)),
+      Object.assign({ id: "pt_cv_vh", uid: "pt_cv_vh", nom: "Véhicule fictif", level: 0, tags: ["vehicule"],
+        updatedAt: 1000 }, P(-52, 2.6))]));
+    if (window.KtaGalerie) window.KtaGalerie.invalider();
+    if (window.RoadGraph) window.RoadGraph.invalidate();
+    window.dispatchEvent(new CustomEvent("kta:donneesPlanChange"));
+  }, !!sansRoute);
+}
+
+async function lancerPartie(pg) {
+  const charge = await pg.evaluate(function () { return !!(window.KtaAddons && window.KtaAddons.cavale); });
+  if (!charge) await toucherManette(pg);
+  await pg.evaluate(async function (charge) {
+    const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    if (charge) window.KtaAddons.cavale.lancer();
+    for (let i = 0; i < 120 && !document.getElementById("kta-confirm-oui"); i++) await w(50);
+    document.getElementById("kta-confirm-oui").click();
+    for (let i = 0; i < 80 && !window.KtaAddons.cavale.etat().partie; i++) await w(50);
+  }, charge);
+  await pg.waitForTimeout(900);
+}
+
+// Dans la page : outils des sections voiture (prendre une voiture en (x, z) fictifs, cap en radians).
+function outils() {
+  const S = window.KtaAddons.cavale.essai, K = window.KtaVue3D;
+  const et = function () { return window.KtaAddons.cavale.etat(); };
+  const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  const C = { S: S, K: K, et: et, w: w, rel: window.__fxRel, P: window.__fxP };
+  C.descendre = async function () {
+    S.commande(null);
+    if (et().conduite.auVolant) { S.vitesse(0); await w(60); S.voiture(); await w(60); }
+  };
+  C.prendre = async function (x, z, cap) {
+    await C.descendre();
+    S.viderTout();
+    const q = C.P(x, z);
+    K.placer(q.x, q.y, cap * 180 / Math.PI + 90);
+    await w(80);
+    S.poserA("voiturePoi", q.x, q.y, { cap: cap });
+    await w(120);
+    S.voiture();
+    await w(120);
+    return et().conduite.auVolant;
+  };
+  window.__cv = C;
+  // Une voiture qui roule (civile) de la liste du monde.
+  window.__roulante = function (liste) {
+    return liste.find(function (x) { return !x.police && (x.etat === "route" || x.etat === "choc"); });
+  };
+}
+
+async function sectionsVoiture(nav) {
+  const t = await page(nav);
+  const pg = t.page;
+  try {
+    // ── 13. Tronçons roulables (règles de l'itinéraire) ; plan sans tronçon roulable = aucune voiture ──
+    console.log("Cavale — 13. tronçons roulables");
+    await planVoitures(pg, true);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    await pg.evaluate(outils);
+    const sans = await E(pg, async function () {
+      const C = window.__cv;
+      C.S.niveau(3); C.S.precisionPolice(0);
+      await C.w(4500);
+      const m = C.et().monde;
+      const r = { roulables: m.roulables, voitures: m.voitures, police: m.voituresPolice, garees: m.garees,
+        prenable: C.et().prenable, policiers: m.policiers };
+      C.S.precisionPolice(null);
+      window.KtaAddons.cavale.quitter();
+      return r;
+    });
+    verifier(sans.roulables === 0 && sans.voitures === 0 && sans.police === 0 && sans.garees === 0 &&
+      sans.prenable === null && sans.policiers >= 1, "plan sans tronçon roulable (eau profonde partout) : aucune " +
+      "voiture (ni civile, ni police, ni POI repris), la police vient à pied", sans);
+
+    await planVoitures(pg, false);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    await pg.evaluate(outils);
+    const rt = await E(pg, function () {
+      const C = window.__cv, R = C.S.routes();
+      const rel = function (k) { return C.rel({ x: R.noeuds[k][0], y: R.noeuds[k][1] }); };
+      const paires = R.interdit.map(function (k) { return k.split("|").map(function (i) { return rel(+i); }); });
+      const a = function (x0, z0, x1, z1) {
+        const ok = function (q, x, z) { return Math.abs(q[0] - x) < 0.6 && Math.abs(q[1] - z) < 0.6; };
+        return paires.some(function (pr) {
+          return (ok(pr[0], x0, z0) && ok(pr[1], x1, z1)) || (ok(pr[0], x1, z1) && ok(pr[1], x0, z0));
+        });
+      };
+      return { aretes: R.aretes, refus: R.refus, chatiere: a(15, 20, 45, 20), bas: a(-45, -20, -15, -20),
+        eau: a(45, -20, 45, 0), jonction: a(60, 20, 68, 20), libre: a(-15, 0, 15, 0), garees: C.et().monde.garees };
+    });
+    verifier(rt.chatiere && rt.bas && rt.eau && rt.jonction && !rt.libre && rt.aretes > 10 && rt.refus.chatiere >= 1 &&
+      rt.refus.bas >= 1 && rt.refus.eau >= 1 && rt.refus.jonction >= 1, "tronçons roulables : tracé à chatière, sol " +
+      "relevé sous 2 m, eau profonde et jonction exclus ; " + rt.aretes + " tronçons roulables", rt);
+    verifier(rt.garees === 1, "POI Véhicule repris par le jeu (une voiture garée à sa place)", rt);
+
+    // ── 14. Les voitures ne passent jamais par la chatière ──────────────────────────────────────────
+    const ch = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.seul(true); S.viderTout(); S.niveau(0);
+      const q0 = C.P(4, 20), q1 = C.P(15, 20), q2 = C.P(-20, 0), q3 = C.P(-15, 0);
+      S.poserA("voiture", q0.x, q0.y, { vx: q1.x, vy: q1.y });
+      S.poserA("voiture", q2.x, q2.y, { vx: q3.x, vy: q3.y });
+      const interdit = new Set(S.routes().interdit), pris = [];
+      let dansChatiere = 0, n = 0, maxX = -1e9;
+      for (let i = 0; i < 140; i++) {
+        await C.w(100);
+        C.et().monde.vehicules.forEach(function (v) {
+          if (v.police || v.etat === "joueur" || v.etat === "poi") return;
+          if (v.prec !== null && v.noeud !== null && v.prec >= 0 && v.noeud >= 0) {
+            const k = v.prec < v.noeud ? v.prec + "|" + v.noeud : v.noeud + "|" + v.prec;
+            if (interdit.has(k)) pris.push(k);
+          }
+          const r = C.rel(v);
+          if (Math.abs(r[1] - 20) < 2.5 && r[0] > 17 && r[0] < 43) dansChatiere++;
+          if (Math.abs(r[1] - 20) < 2.5) maxX = Math.max(maxX, r[0]);
+          n++;
+        });
+      }
+      S.seul(false);
+      return { pris: pris.slice(0, 5), dansChatiere: dansChatiere, echantillons: n, maxX: +maxX.toFixed(1) };
+    });
+    verifier(ch.pris.length === 0 && ch.dansChatiere === 0 && ch.echantillons > 200, "14 s de circulation (une " +
+      "voiture lancée vers la chatière) : jamais un tronçon interdit, jamais dans la chatière (x max sur ce tracé : " +
+      ch.maxX + ")", ch);
+
+    // ── 15. Évitement : un agent sur le tracé, puis le joueur devant ────────────────────────────────
+    console.log("Cavale — 15. évitement, prendre une voiture");
+    const ev = await E(pg, async function () {
+      const C = window.__cv, S = C.S, K = C.K, sc = window.APP_CONFIG.scale;
+      S.seul(true); S.viderTout(); S.niveau(0); S.pietonsFiges(true);
+      const pj = C.P(-30, 5);
+      K.placer(pj.x, pj.y, 270);
+      const pa = C.P(-30, 0);
+      S.poserA("policier", pa.x, pa.y);
+      const q = C.P(-44, 0), vers = C.P(-15, 0);
+      S.poserA("voiture", q.x, q.y, { vx: vers.x, vy: vers.y });
+      let dMin = Infinity, depasse = false, decalMax = 0;
+      const dist = function (v) {
+        const c = Math.cos(v.cap), s = Math.sin(v.cap), rx = (pa.x - v.x) / sc, ry = (pa.y - v.y) / sc;
+        return Math.hypot(Math.max(0, Math.abs(rx * c + ry * s) - 1.6), Math.max(0, Math.abs(-rx * s + ry * c) - 0.7));
+      };
+      for (let i = 0; i < 90 && !depasse; i++) {
+        await C.w(100);
+        const v = window.__roulante(C.et().monde.vehicules);
+        if (!v) continue;
+        dMin = Math.min(dMin, dist(v));
+        decalMax = Math.max(decalMax, Math.abs(v.decal));
+        if (C.rel(v)[0] > -26) depasse = true;
+      }
+      const agent = C.et().monde.liste.find(function (x) { return x.type === "policier"; });
+      const r1 = { dMin: +dMin.toFixed(2), depasse: depasse, decalMax: decalMax, agentVivant: !!agent && !agent.mort };
+      // Le joueur devant : la voiture freine et attend (jamais d'écart pour lui).
+      const v0 = window.__roulante(C.et().monde.vehicules);
+      const devant = { x: v0.x + Math.cos(v0.cap) * 9 * sc, y: v0.y + Math.sin(v0.cap) * 9 * sc };
+      K.placer(devant.x, devant.y, 270);
+      await C.w(3500);
+      const v = window.__roulante(C.et().monde.vehicules);
+      const d = v ? Math.hypot(v.x - devant.x, v.y - devant.y) / sc : null;
+      return { r1: r1, r2: { d: d === null ? null : +d.toFixed(2), vitesse: v ? v.vitesse : null, id: v ? v.id : null,
+        decal: v ? v.decal : null } };
+    });
+    verifier(ev.r1.depasse && ev.r1.dMin > 0.15 && ev.r1.decalMax > 0.5 && ev.r1.agentVivant, "évitement : la " +
+      "voiture s'écarte (" + ev.r1.decalMax.toFixed(2) + " m) et passe l'agent sans le toucher (au plus près " +
+      ev.r1.dMin + " m de la caisse)", ev.r1);
+    verifier(ev.r2.d !== null && ev.r2.d > 2.2 && ev.r2.d < 6 && Math.abs(ev.r2.vitesse) < 0.3,
+      "le joueur à pied devant : la voiture freine et attend devant lui (" + ev.r2.d + " m)", ev.r2);
+
+    // ── 16. Prendre la civile arrêtée (vol, conducteur témoin), Monter / Descendre ──────────────────
+    const vol = await E(pg, async function () {
+      const C = window.__cv, K = C.K, sc = window.APP_CONFIG.scale;
+      const v = window.__roulante(C.et().monde.vehicules);
+      const pj = { x: v.x + Math.cos(v.cap) * 2.6 * sc, y: v.y + Math.sin(v.cap) * 2.6 * sc };
+      K.placer(pj.x, pj.y, 270);
+      await C.w(300);
+      const avant = { prenable: C.et().prenable, bouton: C.et().vue.voiture, id: v.id };
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", key: "e", bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyE", key: "e", bubbles: true }));
+      await C.w(300);
+      const e1 = C.et(), vis = function (s) {
+        const el = document.querySelector("#kta-vue3d " + s);
+        return !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
+      };
+      const apres = { auVolant: e1.conduite.auVolant, voiture: e1.conduite.voiture, niveau: e1.niveau, vols: e1.vols,
+        bouton: e1.vue.voiture, volant: e1.vue.volant, tirer: e1.vue.tirer, viseur: e1.vue.viseur,
+        tableau: e1.conduite.tableau, voyants: e1.conduite.voyants,
+        commandesVue: vis(".kta-v3d-stick-zone") || vis(".kta-v3d-pad"),
+        fuite: e1.monde.liste.some(function (o) { return o.type === "passant" && o.etat === "fuite" && o.temoin; }) };
+      await C.w(3400);
+      const temoin = C.et().niveau;
+      document.querySelector(".cavale-monter").click();
+      await C.w(300);
+      const e2 = C.et();
+      const sortie = { auVolant: e2.conduite.auVolant, bouton: e2.vue.voiture, prenable: e2.prenable,
+        viseur: e2.vue.viseur, garee: e2.monde.vehicules.find(function (x) { return x.id === avant.id; }),
+        commandesVue: vis(".kta-v3d-pad") };
+      document.querySelector(".cavale-monter").click();
+      await C.w(300);
+      const e3 = C.et();
+      return { avant: avant, apres: apres, temoin: temoin, sortie: sortie,
+        remonte: { auVolant: e3.conduite.auVolant, vols: e3.vols } };
+    });
+    verifier(vol.avant.prenable === vol.avant.id && vol.avant.bouton === "Monter",
+      "civile arrêtée devant le joueur, à moins de 2 m : bouton « Monter »", vol.avant);
+    verifier(vol.apres.auVolant && vol.apres.voiture === vol.avant.id && vol.apres.niveau === 1 &&
+      vol.apres.vols === 1 && vol.apres.fuite, "touche E : au volant, voler = cran 1, le conducteur descend et fuit " +
+      "(témoin)", vol.apres);
+    verifier(vol.apres.bouton === "Descendre" && vol.apres.volant && !vol.apres.tirer && !vol.apres.viseur &&
+      vol.apres.tableau && vol.apres.voyants === 4 && !vol.apres.commandesVue, "au volant : « Descendre », " +
+      "joystick-volant, ni Tirer ni viseur, tableau de bord sur la caméra (4 voyants), commandes de la vue retirées",
+      vol.apres);
+    verifier(vol.temoin === 2, "le conducteur volé prévient la police 3 s plus tard (cran 1 → 2)", vol);
+    verifier(!vol.sortie.auVolant && vol.sortie.bouton === "Monter" && vol.sortie.prenable === vol.avant.id &&
+      vol.sortie.viseur && vol.sortie.garee && vol.sortie.garee.etat === "abandonnee" && vol.sortie.garee.visible &&
+      vol.sortie.commandesVue, "Descendre : à pied à côté, la voiture reste là (abandonnée, prenable), commandes de " +
+      "la vue revenues", vol.sortie);
+    verifier(vol.remonte.auVolant && vol.remonte.vols === 1, "remonter dans sa voiture n'est pas un nouveau vol",
+      vol.remonte);
+
+    await sectionsConduite(t);
+  } finally { await t.ctx.close(); }
+  if (CAPTURES) await capturesVoiture(nav);
+}
+
+async function sectionsConduite(t) {
+  const pg = t.page;
+  // ── 17. Conduite : accélération progressive jusqu'à ~70 km/h, champ de vue, frein ─────────────────
+  console.log("Cavale — 17. conduite, chocs, passages interdits");
+  const acc = await E(pg, async function () {
+    const C = window.__cv, S = C.S;
+    S.niveau(0); S.pietonsFiges(false);
+    const ok = await C.prendre(-58, 0, 0);
+    const fov0 = C.et().conduite.fov0;
+    S.commande({ gaz: 1 });
+    const v = [], t0 = performance.now();
+    let fovMax = 0;
+    for (let i = 0; i < 36; i++) {
+      await C.w(250);
+      const c = C.et().conduite;
+      v.push([+((performance.now() - t0) / 1000).toFixed(2), c.vitesse]);
+      fovMax = Math.max(fovMax, c.fov);
+      if (C.rel(C.K.etat().pos)[0] > 40) break;
+    }
+    S.commande({ frein: 1 });
+    for (let i = 0; i < 60 && C.et().conduite.vitesse > 0.05; i++) await C.w(50);
+    S.commande(null);
+    await C.w(300);
+    const arret = C.et().conduite;
+    return { ok: ok, v: v, fov0: fov0, fovMax: fovMax, arret: { vitesse: arret.vitesse, fov: arret.fov },
+      x: C.rel(C.K.etat().pos)[0] };
+  });
+  const vs = acc.v.map(function (x) { return x[1]; }), vmaxVu = Math.max.apply(null, vs.concat([0]));
+  const a1 = acc.v.find(function (x) { return x[0] >= 1; });
+  const croissant = vs.every(function (x, i) { return !i || x >= vs[i - 1] - 0.05; });
+  console.log("  ℹ️ vitesses (s, m/s) : " + JSON.stringify(acc.v.filter(function (x, i) { return i % 4 === 0; })));
+  verifier(acc.ok && croissant && a1 && a1[1] < 7 && vmaxVu > 17.5 && vmaxVu <= 19.45, "gaz tenu : la vitesse monte " +
+    "progressivement (" + (a1 ? a1[1].toFixed(1) : "?") + " m/s à 1 s) jusqu'à " + (vmaxVu * 3.6).toFixed(0) +
+    " km/h, jamais au-delà de 70 km/h", acc);
+  verifier(acc.fovMax > acc.fov0 + 6 && Math.abs(acc.arret.vitesse) < 0.1 && acc.arret.fov < acc.fov0 + 0.5,
+    "champ de vue élargi avec la vitesse (" + acc.fov0 + "° → " + acc.fovMax.toFixed(1) + "°), rendu à l'arrêt ; " +
+    "frein", acc);
+
+  // ── 18. Chocs : un gros choc ôte un palier, un frottement rien ────────────────────────────────────
+  const chq = await E(pg, async function () {
+    const C = window.__cv, S = C.S;
+    await C.prendre(30, 0.5, Math.PI / 2);
+    S.vitesse(10);
+    await C.w(1200);
+    const g = C.et().conduite;
+    await C.w(800);
+    S.vitesse(1.2); S.commande({ gaz: 0.05 });
+    await C.w(1500);
+    S.commande(null);
+    const f = C.et().conduite;
+    await C.prendre(-58, 0, 0);
+    S.degats(1);
+    S.vitesse(30); S.commande({ gaz: 1 });
+    await C.w(80);
+    const plafond = C.et().conduite.vitesse;
+    S.commande(null); S.vitesse(0);
+    return { gros: { chocs: g.chocs, degats: g.degats, vMax: g.vMax, voyants: g.voyants },
+      frottement: { chocs: f.chocs, degats: f.degats }, plafond: plafond };
+  });
+  verifier(chq.gros.chocs === 1 && chq.gros.degats === 1 && Math.abs(chq.gros.vMax - 19.4 * 0.8) < 0.05 &&
+    chq.gros.voyants === 3, "choc contre un pilier à 36 km/h : un palier d'état (vitesse max " +
+    (chq.gros.vMax * 3.6).toFixed(0) + " km/h, 3 voyants sur 4)", chq);
+  verifier(chq.frottement.degats === 1 && chq.plafond <= chq.gros.vMax + 0.01 && chq.plafond > 10,
+    "frottement lent contre le pilier : sans suite ; la vitesse reste sous la nouvelle vitesse max", chq);
+
+  // ── 19. Passages interdits pour la voiture du joueur : chatière, sol relevé, eau profonde ─────────
+  const bar = await E(pg, async function () {
+    const C = window.__cv, S = C.S, out = {};
+    const essai = async function (nom, x, z, cap, cible) {
+      await C.prendre(x, z, cap);
+      S.commande({ gaz: 1 });
+      await C.w(4200);
+      const c = C.et().conduite, r = C.rel(C.K.etat().pos);
+      S.commande(null);
+      out[nom] = { barrage: c.barrage, degats: c.degats, vitesse: c.vitesse,
+        reste: +Math.hypot(r[0] - cible[0], r[1] - cible[1]).toFixed(2) };
+    };
+    await essai("chatiere", 2, 20, 0, [30, 20]);
+    await essai("bas", -58, -20, 0, [-31, -20]);
+    await essai("eau", 45, 15, -Math.PI / 2, [45, -9]);
+    return out;
+  });
+  verifier(bar.chatiere.barrage === "chatiere" && bar.chatiere.degats === 0 && bar.chatiere.reste > 1.6 &&
+    bar.bas.barrage === "bas" && bar.bas.degats === 0 && bar.bas.reste > 1 &&
+    bar.eau.barrage === "eau" && bar.eau.degats === 0 && bar.eau.reste > 1,
+    "voiture du joueur arrêtée au bord d'une chatière, d'un sol relevé et d'une eau profonde, sans choc", bar);
+
+  // ── 20. Passant renversé ─────────────────────────────────────────────────────────────────────────
+  const ren = await E(pg, async function () {
+    const C = window.__cv, S = C.S;
+    await C.prendre(-58, 0, 0);
+    S.niveau(0); S.pietonsFiges(true);
+    const q = C.P(-49, 0.3);
+    S.poserA("passant", q.x, q.y);
+    S.vitesse(8); S.commande({ gaz: 0.5 });
+    await C.w(1500);
+    S.commande({ frein: 1 });
+    await C.w(1200);
+    S.commande(null);
+    const e = C.et();
+    S.pietonsFiges(false);
+    return { morts: e.monde.morts, renverses: e.renverses, niveau: e.niveau };
+  });
+  verifier(ren.morts === 1 && ren.renverses === 1 && ren.niveau >= 1, "passant renversé : tué (tombe, sans sang), " +
+    "même délit qu'à pied (cran " + ren.niveau + ")", ren);
+
+  // ── 21. Accidents : police = agent touché (+ 1), civile sans témoin = rien ────────────────────────
+  const acci = await E(pg, async function () {
+    const C = window.__cv, S = C.S;
+    await C.prendre(-58, 0, 0);
+    S.niveau(1);
+    const q = C.P(-44, 0);
+    S.poserA("voiturePolice", q.x, q.y, { cap: 0 });
+    const n0 = C.et().niveau, a0 = C.et().accidents;
+    S.vitesse(10); S.commande({ gaz: 0.6 });
+    await C.w(1500);
+    S.commande(null); S.vitesse(0);
+    const e1 = C.et(), pol = e1.monde.vehicules.find(function (x) { return x.police; });
+    const police = { avant: n0, apres: e1.niveau, accidents: e1.accidents - a0, degats: e1.conduite.degats,
+      policeDegats: pol ? pol.degats : null };
+    await C.prendre(-58, 0, 0);
+    S.niveau(0);
+    const q2 = C.P(-44, 0);
+    S.poserA("voiturePoi", q2.x, q2.y, { cap: 0 });
+    const a1 = C.et().accidents;
+    S.vitesse(10); S.commande({ gaz: 0.6 });
+    await C.w(1500);
+    S.commande(null); S.vitesse(0);
+    await C.w(3500);
+    const e2 = C.et(), civ = e2.monde.vehicules.find(function (x) { return x.etat === "poi"; });
+    return { police: police, civile: { niveau: e2.niveau, accidents: e2.accidents - a1, degats: civ ? civ.degats : null,
+      pousse: civ ? +(C.rel(civ)[0] + 44).toFixed(2) : null } };
+  });
+  verifier(acci.police.accidents >= 1 && acci.police.apres === acci.police.avant + 1 && acci.police.degats >= 1 &&
+    acci.police.policeDegats >= 1, "accident avec une voiture de police à 36 km/h : choc, dégâts des deux côtés, " +
+    "+ 1 cran (agent touché)", acci.police);
+  verifier(acci.civile.accidents >= 1 && acci.civile.niveau === 0 && acci.civile.degats >= 1 &&
+    acci.civile.pousse > 0.2, "accident avec une voiture civile sans témoin : repoussée et abîmée, pas de délit",
+    acci.civile);
+
+  // ── 22. Touché visible, pistolet à 2 balles, viseur ───────────────────────────────────────────────
+  console.log("Cavale — 22. touché, pistolet, viseur");
+  const tir = await E(pg, async function () {
+    const C = window.__cv, S = C.S, K = C.K, sc = window.APP_CONFIG.scale;
+    await C.descendre();
+    S.viderTout(); S.niveau(0); S.pietonsFiges(true);
+    const pj = C.P(-10, 0);
+    K.placer(pj.x, pj.y, 90);
+    await C.w(150);
+    const viseur = C.et().vue.viseur;
+    S.munitions("pistolet", 12, 12); S.arme("pistolet");
+    const pa = C.P(0, 0);
+    S.poserA("policier", pa.x, pa.y);
+    await C.w(100);
+    S.tirer(); await C.w(40);
+    const a = C.et(), o = a.monde.liste.find(function (x) { return x.type === "policier"; });
+    const un = { pv: o.pv, mort: o.mort, clignote: o.clignote, recul: +((o.x - pa.x) / sc).toFixed(2),
+      touche: a.vue.touche };
+    await C.w(400);
+    S.tirer(); await C.w(60);
+    const b = C.et(), o2 = b.monde.liste.find(function (x) { return x.type === "policier"; });
+    S.pietonsFiges(false);
+    return { viseur: viseur, un: un, deux: { mort: !!o2 && o2.mort, tirs: b.tirs },
+      degats: S.REGLES.armes.pistolet.degats };
+  });
+  verifier(tir.viseur, "viseur discret au centre de l'écran, à pied", tir);
+  verifier(tir.un.pv === 1 && !tir.un.mort && tir.un.clignote && tir.un.recul > 0.2 && tir.un.touche,
+    "pistolet sur un policier à 10 m : touché (2 points), il clignote et recule de " + tir.un.recul +
+    " m, repère « touché » au centre", tir.un);
+  verifier(tir.deux.mort && tir.degats === 2, "deuxième balle : le policier (3 points) tombe", tir.deux);
+
+  // ── 23. Se faire oublier : la police va à la dernière place vue, fouille, se disperse ────────────
+  console.log("Cavale — 23. la police ne connaît que la dernière place vue");
+  const oubli = await E(pg, async function () {
+    const C = window.__cv, S = C.S, K = C.K, sc = window.APP_CONFIG.scale;
+    S.viderTout(); S.seul(true); S.precisionPolice(0);
+    const pj = C.P(50, 18);
+    K.placer(pj.x, pj.y, 0);
+    await C.w(200);
+    S.niveau(2);
+    const k = C.P(-45, -20);
+    S.connue(k.x, k.y);
+    S.poserA("policier", C.P(-52, -20).x, C.P(-52, -20).y);
+    S.poserA("policier", C.P(-45, -6).x, C.P(-45, -6).y);
+    const pv = C.P(-60, 20);
+    S.poserA("voiturePolice", pv.x, pv.y, { cap: 0, etat: "approche" });
+    let dJoueurMin = Infinity, dConnueMax = 0, vu = false, voitureMin = Infinity, garee = false;
+    const etats = {};
+    for (let i = 0; i < 60; i++) {
+      await C.w(250);
+      const m = C.et().monde;
+      m.liste.forEach(function (o) {
+        if (o.type !== "policier" || o.mort) return;
+        dJoueurMin = Math.min(dJoueurMin, Math.hypot(o.x - pj.x, o.y - pj.y) / sc);
+        dConnueMax = Math.max(dConnueMax, Math.hypot(o.x - k.x, o.y - k.y) / sc);
+        vu = vu || o.voit;
+        etats[o.etat] = true;
+      });
+      const v = m.vehicules.find(function (x) { return x.police; });
+      if (v) {
+        voitureMin = Math.min(voitureMin, Math.hypot(v.x - k.x, v.y - k.y) / sc);
+        garee = garee || v.etat === "garee";
+      }
+    }
+    const connue = C.et().monde.connue;
+    S.horsDeVue(20 + 10 * 2 + 1); await C.w(400);
+    S.horsDeVue(20 + 10 * 1 + 1); await C.w(400);
+    const zero = C.et().niveau;
+    S.seul(false); S.precisionPolice(null);
+    return { dJoueurMin: +dJoueurMin.toFixed(1), dConnueMax: +dConnueMax.toFixed(1), vu: vu, etats: Object.keys(etats),
+      voitureMin: +voitureMin.toFixed(1), garee: garee, connue: connue ? C.rel(connue) : null, zero: zero };
+  });
+  verifier(!oubli.vu && oubli.dJoueurMin > 45 && oubli.dConnueMax < 42 && oubli.etats.indexOf("fouille") >= 0 &&
+    !!oubli.connue && Math.abs(oubli.connue[0] + 45) < 0.5, "joueur caché hors de vue : les agents vont à la " +
+    "dernière " +
+    "place connue et fouillent autour (au plus " + oubli.dConnueMax + " m d'elle), jamais vers le joueur (au plus " +
+    "près " + oubli.dJoueurMin + " m)", oubli);
+  verifier(oubli.voitureMin <= 15 && oubli.garee, "la voiture de police va au point connu et y dépose ses agents (" +
+    oubli.voitureMin + " m)", oubli);
+  verifier(oubli.zero === 0, "hors de vue : la recherche retombe cran par cran jusqu'à 0", oubli);
+
+  // ── 24. Mesures au volant (trafic, police, tableau de bord) ───────────────────────────────────────
+  if (TEL) {
+    const cdp = await t.ctx.newCDPSession(pg);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    console.log("  ℹ️ processeur ralenti x4 (KTA_CAVALE_TEL)");
+  }
+  const mes = await E(pg, async function () {
+    const C = window.__cv, S = C.S, K = C.K;
+    await C.prendre(-58, 0, 0);
+    S.figer(false); S.seul(false); S.precisionPolice(0); S.niveau(3);
+    const i0 = C.et();
+    await C.w(1500);
+    S.commande({ gaz: 0.7, volant: 0.25 });
+    const out = { voitures: 0, police: 0, triangles: 0, triScene: 0, kmh: 0, passants: 0, policiers: 0 };
+    for (let i = 0; i < 20; i++) {
+      await C.w(500);
+      const e = C.et(), m = e.monde;
+      out.voitures = Math.max(out.voitures, m.voitures); out.police = Math.max(out.police, m.voituresPolice);
+      out.passants = Math.max(out.passants, m.passants); out.policiers = Math.max(out.policiers, m.policiers);
+      out.triangles = Math.max(out.triangles, m.triangles);
+      out.triScene = Math.max(out.triScene, K.etat().triangles || 0);
+      out.kmh = Math.max(out.kmh, e.conduite.kmh || 0);
+      S.vie(100);
+    }
+    S.commande(null); S.precisionPolice(null);
+    out.image = { ms: C.et().imageMs, max: C.et().imageMsMax, depart: i0.imageMs };
+    return out;
+  });
+  console.log("  ℹ️ mesures au volant (" + (TEL ? "processeur x4" : "PC") + ") : " + JSON.stringify(mes));
+  verifier(mes.voitures <= 3 && mes.police <= 2 && mes.image.ms < 4, "au volant : trafic borné (≤ 3 civiles, ≤ 2 " +
+    "police), jeu " + mes.image.ms + " ms par image en moyenne, " + mes.triangles + " triangles (personnages, " +
+    "voitures, tableau de bord)", mes);
+
+  // ── 25. Retrait au volant : rien ne reste ─────────────────────────────────────────────────────────
+  const ret = await E(pg, async function () {
+    const C = window.__cv, K = C.K;
+    await C.prendre(-58, 0, 0);
+    const fov0 = C.et().conduite.fov0;
+    C.S.vitesse(12);
+    await C.w(400);
+    window.KtaAddons.cavale.quitter();
+    await C.w(300);
+    const S = window.KtaAddonsCommun.son.etat(), pave = document.querySelector("#kta-vue3d .kta-v3d-pad");
+    return { partie: window.KtaAddons.cavale.etat().partie, greffe: K.etat().greffe, fov0: fov0,
+      continus: S.continus, commandes: !!pave && getComputedStyle(pave).display !== "none",
+      hud: !!document.querySelector(".cavale-racine") };
+  });
+  verifier(!ret.partie && ret.greffe === null && ret.continus.length === 0 && ret.commandes && !ret.hud,
+    "quitter au volant : greffe retirée, moteur et sirène coupés, commandes de la vue rendues", ret);
+  const erreursJeu = t.erreurs.filter(function (m) { return !/essai : partie plantée/.test(m); });
+  verifier(erreursJeu.length === 0, "sections voiture : aucune erreur de page", erreursJeu.slice(0, 3));
+}
+
+// Captures à 390 px : bouton Monter et viseur, repère « touché », tableau de bord au volant (hors dépôt).
+async function capturesVoiture(nav) {
+  fs.mkdirSync(CAPTURES, { recursive: true });
+  const c = await page(nav, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true,
+    hasTouch: true });
+  try {
+    await planVoitures(c.page, false);
+    await ouvrir3D(c.page);
+    await lancerPartie(c.page);
+    await c.page.evaluate(outils);
+    await E(c.page, async function () {
+      const C = window.__cv, S = C.S, K = C.K;
+      S.seul(true); S.viderTout(); S.pietonsFiges(true);
+      const pj = C.P(-50, 0);
+      K.placer(pj.x, pj.y, 90);
+      const q = C.P(-47.5, 1.6);
+      S.poserA("voiturePoi", q.x, q.y, { cap: 0 });
+      const pa = C.P(-38, 0.2);
+      S.poserA("passant", pa.x, pa.y);
+      await C.w(500);
+    });
+    await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-monter.png") });
+    await E(c.page, async function () {
+      const C = window.__cv, S = C.S;
+      S.munitions("pistolet", 12, 12); S.arme("pistolet"); S.tirer();
+      await C.w(40);
+    });
+    await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-touche.png") });
+    await E(c.page, async function () {
+      const C = window.__cv, S = C.S;
+      await C.prendre(-50, 0, 0);
+      S.degats(1);
+      S.commande({ gaz: 1, volant: -0.4 });
+      await C.w(900);
+      S.commande({ volant: -0.4 });
+    });
+    await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-volant.png") });
+    console.log("  ℹ️ captures voiture : " + CAPTURES);
+  } finally { await c.ctx.close(); }
+}
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -200,6 +767,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
   const server = require("./server.js");
   const nav = await lancerNavigateur(chromium, { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
   try {
+    if (SEUL_VOITURE) { await sectionsVoiture(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
     verifier(ca1 === "mkmg,cavale", "ConfAdmin : une case pour Cavale, après mkmg (la bibliothèque commune absente)",
@@ -500,9 +1068,14 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       await t.ctx.close();
       console.log("  ℹ️ captures : " + CAPTURES);
     }
+
+    // ── 13 à 25. Voitures, conduite, police qui cherche (page à part) ────────────────────────────────
+    await sectionsVoiture(nav);
   } catch (err) {
-    problemes.push("exception du harnais : " + (err && err.stack));
-    console.log("  ❌ exception du harnais : " + (err && err.stack));
+    if (err !== FIN_SEULE) {
+      problemes.push("exception du harnais : " + (err && err.stack));
+      console.log("  ❌ exception du harnais : " + (err && err.stack));
+    }
   } finally {
     await nav.close();
     server.close();

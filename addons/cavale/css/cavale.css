@@ -95,6 +95,55 @@
 }
 .cavale-fin-titre { font-size: 20px; font-weight: 700; color: var(--kta-accent-texte); }
 .cavale-fin-texte { color: var(--kta-texte-2); }
+/* Monter / Descendre : pastille au-dessus de « Arme » (même place à pied et au volant) ; à gauche sur un écran bas. */
+.cavale-monter {
+  position: absolute; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 146px);
+  min-width: 96px; min-height: 40px; padding: 0 14px; border-radius: 999px; box-sizing: border-box; cursor: pointer;
+  border: 2px solid var(--kta-accent); background: var(--kta-surface); color: var(--kta-texte);
+  font-size: 14px; font-weight: 700; pointer-events: auto; touch-action: manipulation;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.cavale-au-volant .cavale-monter { bottom: max(14px, env(safe-area-inset-bottom)); }
+.cavale-monter[hidden], .cavale-tirer[hidden], .cavale-changer[hidden], .cavale-viseur[hidden],
+.cavale-volant[hidden] { display: none; }
+@media (max-height: 500px) {
+  .cavale-monter { right: 196px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 20px); }
+  .cavale-au-volant .cavale-monter { right: 14px; }
+}
+/* Viseur discret au centre de la SCÈNE (le calque commence sous la rangée du haut : même décalage que le bord rouge),
+   qui s'ouvre en croix « touché » quand une balle porte. */
+.cavale-ecran { position: absolute; inset: calc(-1 * var(--kta-v3d-sous-haut, 80px)) 0 0 0; pointer-events: none; }
+.cavale-viseur {
+  position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box;
+  border-radius: 50%; border: 1.5px solid var(--kta-texte-2); opacity: 0.85;
+}
+.cavale-viseur::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px;
+  border-radius: 1px; background: var(--kta-texte);
+}
+.cavale-viseur-x {
+  display: none; position: absolute; left: 50%; top: 50%; width: 30px; height: 2px; margin: -1px 0 0 -15px;
+  border-radius: 1px; background: var(--kta-erreur); transform: rotate(45deg);
+}
+.cavale-viseur-x + .cavale-viseur-x { transform: rotate(-45deg); }
+.cavale-viseur.cavale-viseur-touche { border-color: var(--kta-erreur); opacity: 1; }
+.cavale-viseur-touche .cavale-viseur-x { display: block; }
+/* Joystick-volant (au volant) : zone du pouce gauche, anneau sous le doigt, bouton qui le suit ; au repos en bas. */
+.cavale-volant {
+  position: absolute; left: 0; width: 50%; top: 30%; bottom: 0; pointer-events: auto; touch-action: none;
+}
+/* Au repos au-dessus de la boussole de la vue (coin bas gauche). */
+.cavale-volant-anneau {
+  position: absolute; left: 74px; top: calc(100% - 170px); width: 96px; height: 96px; transform: translate(-50%, -50%);
+  box-sizing: border-box; border-radius: 50%; border: 2px solid var(--kta-texte-3); background: var(--kta-surface);
+  pointer-events: none;
+}
+.cavale-volant-anneau.cavale-volant-actif { border-color: var(--kta-accent); }
+.cavale-volant-bouton {
+  position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; box-sizing: border-box;
+  border-radius: 50%; background: var(--kta-surface); border: 2px solid var(--kta-accent);
+}
+.cavale-volant-actif .cavale-volant-bouton { background: var(--kta-accent); }
 @media (prefers-reduced-motion: reduce) {
   .cavale-gyro.cavale-gyro-clignote, .cavale-recul { animation: none; }
   .cavale-coup, .cavale-plein { transition: none; }

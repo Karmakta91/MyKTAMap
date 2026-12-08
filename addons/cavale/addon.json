@@ -2,7 +2,7 @@
   "nom": "cavale",
   "prise": "vue3d",
   "entree": "js/cavale.js",
-  "fichiers": ["js/cavale.js", "js/monde.js", "js/vue.js", "css/cavale.css"],
+  "fichiers": ["js/cavale.js", "js/voitures.js", "js/conduite.js", "js/monde.js", "js/vue.js", "css/cavale.css"],
   "utilise": ["commun"],
   "titre": { "fr": "Cavale", "en": "Cavale", "es": "Cavale" }
 }
