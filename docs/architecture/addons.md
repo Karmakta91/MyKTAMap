@@ -602,9 +602,11 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
 - **Performance** : pensée à 15 Hz, règle du pas à moins de 25 m du joueur seulement, ligne de vue des apparitions sur
   24 nœuds tirés au hasard, collisions des voitures à 15 Hz, sonde du passage interdit toutes les 120 ms (mesures du
   plan mises en cache 1 s par `passagesDesSegments`), 30 images/s au plus. Mesuré (checkup, grille fictive, 8
-  passants, 6 policiers, 3 voitures, 2 voitures de police, au volant) : environ 6 700 triangles pour les personnages,
-  les voitures et le tableau de bord (une voiture ≈ 660) ; jeu ≈ 0,2 ms par image en moyenne sur PC, ≈ 0,6 ms au volant
-  et ≈ 0,9 ms à pied processeur ralenti × 4 (`checkup-cavale.js` § 9 et § 24, `KTA_CAVALE_TEL=1`).
+  passants, 6 policiers, 3 voitures, 2 voitures de police, au volant, caisses et trousses comprises) : environ 6 900
+  triangles pour les personnages, les voitures et le tableau de bord (une voiture ≈ 660) ; jeu ≈ 0,1 ms par image en
+  moyenne sur PC à pied, ≈ 0,2 ms au volant ; processeur ralenti × 4 : ≈ 1,0 ms à pied, ≈ 0,6 ms au volant
+  (`checkup-cavale.js` § 9 et § 24, `KTA_CAVALE_TEL=1`). Le tableau de bord recadré à chaque image ne refait que deux
+  calculs quand le fov ou l'aspect change.
 - **Checkup** : `scripts/smoke/checkup-cavale.js` (ConfAdmin, Configuration, 🎮, cache au premier lancement ; porte de
   contrôle ; tirs, délits, témoin, tir des policiers, vie, recherche, arrestation, repartir, munitions, voitures,
   mesures ; retrait et plantage ; § 13 à 25 sur un plan à chatière, sol relevé, eau profonde et jonction : tronçons
