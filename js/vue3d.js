@@ -85,28 +85,32 @@
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
-    _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes, _hachage,
+    _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
+    _guidageAttend, _hachage,
     _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste, _libererTuile, _libererVolume, _lireTracker, _lisse,
     _majBandeauNiveau, _majBoutonSuivre, _majConduits, _majDessin, _majDistTot, _majDonnees, _majEntreActif,
     _majEquipe, _majGeste, _majGuidage, _majItiPentes, _majMarqueursIti, _majMiniCarte, _majNiveauEdition,
-    _majPassage, _majRonds, _majSurvol, _matsTextures, _montresAlt, _morceauxIti, _niveauxEdition, _pas,
+    _majPassage, _majRonds, _majSurvol, _matsTextures, _miniCarteAttend, _montresAlt, _morceauxIti, _niveauxEdition,
+    _pas,
     _passerEnLibre, _permisGreffe, _placerCamera, _poserTuilesIti, _prendreHauteurDuNiveau, _publierPosition,
     _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques, _refaireIti, _renduVoulu, _reprendreTuiles,
-    _sceneGreffe, _sigVoisins, _structuresEmpruntees, _trackerActif, _versionDonnees, _videDebouche, _voisinsPreparer,
+    _sceneGreffe, _sigVoisins, _structuresEmpruntees, _traceEnCours, _trackerActif, _versionDonnees, _videDebouche,
+    _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
     _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
     _gererVoisins,
-    _gererVolumes, _grilleVolumes, _hachage, _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste,
+    _gererVolumes, _grilleVolumes, _guidageAttend, _hachage, _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste,
     _libererTuile, _libererVolume, _lireTracker, _lisse, _majBandeauNiveau, _majBoutonSuivre, _majConduits,
     _majDessin, _majDistTot, _majDonnees, _majEntreActif, _majEquipe, _majGeste, _majGuidage, _majItiPentes,
     _majMarqueursIti, _majMiniCarte, _majNiveauEdition, _majPassage, _majRonds, _majSurvol, _matsTextures,
-    _montresAlt, _morceauxIti, _niveauxEdition, _pas, _passerEnLibre, _permisGreffe, _placerCamera, _poserTuilesIti,
+    _miniCarteAttend, _montresAlt, _morceauxIti, _niveauxEdition, _pas, _passerEnLibre, _permisGreffe, _placerCamera,
+    _poserTuilesIti,
     _prendreHauteurDuNiveau, _publierPosition, _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques,
-    _refaireIti, _renduVoulu, _reprendreTuiles, _sceneGreffe, _sigVoisins, _structuresEmpruntees, _trackerActif,
-    _versionDonnees, _videDebouche, _voisinsPreparer, _volumesDuNiveau, _volumesIti, _volumesItiAcces,
+    _refaireIti, _renduVoulu, _reprendreTuiles, _sceneGreffe, _sigVoisins, _structuresEmpruntees, _traceEnCours,
+    _trackerActif, _versionDonnees, _videDebouche, _voisinsPreparer, _volumesDuNiveau, _volumesIti, _volumesItiAcces,
     _zoneDePente } = V); });
 
   const URL_THREE = "lib/three/three.module.js";
@@ -2829,14 +2833,84 @@
 
   // ── Boucle ─────────────────────────────────────────────────────────────────────────────────────────
 
-  // Compteurs de la boucle (checkup : etat().boucle) : appels de _gererTuiles et de _ciblesProches, images où la
-  // scène a été revue (refaites), temps JS du corps de l'image (rendu compris quand il a lieu).
+  // Compteurs de la boucle (checkup : etat().boucle) : images JS (requestAnimationFrame) et leur temps (rendu compris
+  // quand il a lieu), appels de _gererTuiles et de _ciblesProches, images où la scène a été revue (refaites) ; au
+  // repos : rondes de la minuterie (veilles, msVeilles), réveils demandés, endormissements (sommeils).
   function _boucle() {
     const e = _e;
-    return e.boucle || (e.boucle = { images: 0, ms: 0, tuiles: 0, cibles: 0, refaites: 0 });
+    return e.boucle || (e.boucle = { images: 0, ms: 0, tuiles: 0, cibles: 0, refaites: 0, veilles: 0, msVeilles: 0,
+      reveils: 0, sommeils: 0 });
   }
 
-  // ⚠️ contrat : la boucle tourne à chaque image, mais tuiles, voisins, volumes (_sceneARefaire), 🪜 et galerie
+  // ⚠️ contrat : boucle endormie au repos. Une image (requestAnimationFrame) n'en demande une autre que si quelque
+  // chose reste à faire (_eveillee) : image dessinée (une de plus, la scène peut encore bouger), dessin demandé
+  // (`sale`), touche ou bouton de pas tenu, joystick, geste de passage, chute, survol en marche, tuiles ou voisins
+  // à construire, données en attente de la fin de leur rafale, mini-carte ou guidage en retard sur la place (leur
+  // cadence), greffe posée (surImage et
+  // veille du refus de terrain à chaque image, comme avant). Sinon la boucle s'endort : aucune image JS.
+  // Réveil (_reveiller, une image demandée) : toute écriture vraie d'un drapeau d'état (`sale`, filtres, itinéraire,
+  // ronds, distance, guidage, scène, données, mini-carte : _armerReveil, posé par vue3dApi.js > ouvrir et
+  // vue3dOutils.js > _monterMiniCarte), tout geste, touche, saisie ou molette sur le document, taille ou orientation
+  // changée, onglet revu, capteurs du tracker qui bougent en suivi (vue3dOutils.js > _brancher). Filet : toutes les
+  // VEILLE_MS, une ronde sans dessin (_veille : le corps de l'image, dt = 0) relit ce qui n'a pas d'événement
+  // (tracker, niveau de la carte, équipe, guidage, densité d'écran) et réveille si besoin ; rien onglet masqué.
+  // 🩸 Une source neuve qui change la scène sans écrire un de ces drapeaux attend la ronde (≤ VEILLE_MS) : écrire
+  // `e.sale = true` (ou appeler _reveiller) là où elle change. Filet : checkup-vue-3d.js § boucle au repos.
+  const VEILLE_MS = 250;
+  const DRAPEAUX_REVEIL = ["sale", "filtresChanges", "filtresCarte", "itiChange", "rondsChange", "distTotChange",
+    "guidageForce", "revScene"];
+
+  function _reveiller() {
+    const e = _e;
+    if (!e || e.raf || e.dansImage) return;
+    e.raf = requestAnimationFrame(_image);
+    _boucle().reveils++;
+  }
+
+  // Propriétés `noms` de `o` changées en accesseurs : une valeur vraie écrite réveille la boucle. Lecture et écriture
+  // inchangées pour le reste du code.
+  function _armerReveil(o, noms) {
+    noms.forEach(function (k) {
+      let v = o[k];
+      Object.defineProperty(o, k, { enumerable: true, configurable: true,
+        get: function () { return v; },
+        set: function (x) { v = x; if (x) _reveiller(); } });
+    });
+    return o;
+  }
+
+  // Encore une image ? (voir le contrat ci-dessus). Contexte perdu : non, la reprise réveille (`sale`).
+  function _eveillee(e) {
+    if (e.perdu) return false;
+    if (e.sale || e.dessinee) return true;
+    const k = e.touches;
+    if (k.av || k.ar || k.tg || k.td || k.ga || k.dr) return true;
+    if ((e.stick && e.stick.m > 0) || e.geste || e.chute || e.atterri) return true;
+    if (e.survol && !e.survol.pause) return true;
+    if (e.tuilesReste || e.voisinsReste) return true;
+    if (e.donnees.signal && !_traceEnCours()) return true;
+    if (e.greffe) return true;
+    return _miniCarteAttend() || _guidageAttend();
+  }
+
+  // Ronde de la minuterie (VEILLE_MS), boucle endormie seulement : le corps de l'image sans dessin ; une image est
+  // demandée s'il reste quelque chose à faire.
+  function _veille() {
+    const e = _e;
+    if (!e || e.raf || e.dansImage || document.hidden) return;
+    const b = _boucle(), t0 = performance.now();
+    b.veilles++;
+    e.dansImage = true;
+    try {
+      _imageCorps(e, t0, true);
+    } finally {
+      e.dansImage = false;
+      b.msVeilles += performance.now() - t0;
+    }
+    if (_e === e && _eveillee(e)) _reveiller();
+  }
+
+  // ⚠️ contrat : tuiles, voisins, volumes (_sceneARefaire), 🪜 et galerie
   // inclinée (_imageCorps) ne sont revus que si ce dont ils dépendent a changé. Hors de la place : les objets que
   // remplace une réindexation (_reindexer : données, filtres, niveau, rendu, reprise du contexte) ou les voisins
   // (_voisinsPreparer), le niveau, le mode, la vue, le geste, le rayon de la scène (portée, recul, limite), le
@@ -2874,19 +2948,32 @@
     return refaire;
   }
 
+  // 🩸 L'image suivante est demandée dans le finally : une exception du corps n'arrête pas la boucle.
   function _image(ts) {
     const e = _e;
     if (!e) return;
-    e.raf = requestAnimationFrame(_image);
+    e.raf = 0;
+    e.dansImage = true;
     const b = _boucle(), t0 = performance.now();
-    _imageCorps(e, ts);
-    b.images++;
-    b.ms += performance.now() - t0;
+    try {
+      _imageCorps(e, ts, false);
+    } finally {
+      e.dansImage = false;
+      b.images++;
+      b.ms += performance.now() - t0;
+      if (_e === e && !e.raf) {
+        if (_eveillee(e)) e.raf = requestAnimationFrame(_image);
+        else { e.endormie = true; b.sommeils++; }
+      }
+    }
   }
 
-  function _imageCorps(e, ts) {
-    const dt = e.tsPrec ? Math.min(0.1, (ts - e.tsPrec) / 1000) : 0;
-    e.tsPrec = ts;
+  // veille : ronde de la minuterie (_veille), dt = 0, rien n'est dessiné. Première image après un sommeil : dt d'une
+  // image à 60 Hz (le temps endormi ne compte pas, et un pas tenu avance dès cette image).
+  function _imageCorps(e, ts, veille) {
+    const dt = veille ? 0 : e.tsPrec && !e.endormie ? Math.min(0.1, (ts - e.tsPrec) / 1000) : e.endormie ? 1 / 60 : 0;
+    if (!veille) { e.tsPrec = ts; e.endormie = false; }
+    e.dessinee = false;
     const k = e.touches;
     const rapide = _permisGreffe("course") && (k.Shift || (k.av && e.avDepuis > 0 && ts - e.avDepuis > APPUI_LONG));
     const vit = VITESSE * _facteurGreffe("vitesse") * (rapide ? FACTEUR_RAPIDE : 1);
@@ -2980,12 +3067,14 @@
     _majMiniCarte(ts);
     if (e.perdu) return;
     _redimensionner();
+    if (veille) return;
     if (e.greffe) { e.greffe.appels.image++; _appelGreffe("surImage", dt); }
     if (!e.sale) return;
     e.sale = false;
     _placerCamera();
     e.renderer.render(e.scene, e.camera);
     e.images++;
+    e.dessinee = true;
     _mesurerImage(ts, dt);
     if (e.compteur) {
       e.compteurN++;
@@ -3068,7 +3157,8 @@
     COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot, MASSE,
     MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PASSAGE, PENOMBRE,
     PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE, REMBLAIS,
-    ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VOLUME, _alerte, _anneau, _appareils, _appareilsMs, _boucle,
+    ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
+    _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
     _dansDebouche,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
@@ -3076,7 +3166,7 @@
     _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
-    _refaireTuiles, _sigFiltres,
+    _refaireTuiles, _reveiller, _sigFiltres, _veille,
     _reindexer, _ruban, _rubanIti, _rubanSol, _segmentDuNiveau, _solColimacon, _solEn, _solMasse, _solMasseDe, _solPlace,
     _surColimacon, _surNiveau, _surPente, _surPenteDe, _t, _tab, _tenirColimacon, _toast, _typeTraceMontre, _videMasse, _zonesDebouche });
   V.partagerEtat("THREE", THREE, function (v) { THREE = v; });

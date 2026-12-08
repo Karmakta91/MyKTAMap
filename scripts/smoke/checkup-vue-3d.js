@@ -40,7 +40,8 @@
 // 🚨 = Sortie d'urgence ; toasts sous la rangée ; ✕ au coin haut droit au téléphone ; ❓ ouvre l'aide de la 3D ;
 // ⛏️ grisé si multi-niveau ; Échap : tuile puis vue ; panneau de POI sombre en thème clair, borné de près ;
 // rendu en pause. Boucle au repos (KTA_V3D_SEUL=repos) : immobile, ni tuiles ni 🪜 revus ; chaque source qui doit
-// refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition).
+// refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition) ; boucle endormie
+// (même section) : aucune image JS immobile, une source par famille réveille en moins de 100 ms puis rendort.
 // Survol de l'itinéraire (KTA_V3D_SEUL=survol) : icône Tracker de la rangée du haut à hauteur d'yeux (entre 🔍 et ⚙️,
 // absente sous une greffe, rangée du téléphone sur une ligne), survol lancé par la tuile de son menu (grisée sans
 // itinéraire), survol complet sur 2 niveaux, vitesses, pause, arrêts,
@@ -3983,8 +3984,10 @@ async function sectionBoucleRepos(page) {
       }
       return ecart();
     };
-    // n images sans rien toucher : appels de _gererTuiles et de _ciblesProches, temps JS moyen d'une image.
+    // n images sans rien toucher, boucle endormie (sectionBoucleEndormie) : images JS de la vue, appels de
+    // _gererTuiles et de _ciblesProches.
     const repos = async function (n) {
+      for (let i = 0; i < 400 && !K.etat().boucle.endormie; i++) await images(1);
       const b0 = K.etat().boucle;
       await images(n);
       const b1 = K.etat().boucle, im = b1.images - b0.images;
@@ -4136,12 +4139,13 @@ async function sectionBoucleRepos(page) {
   if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(function () { /* page fermée */ });
   console.log("§ boucle au repos" + (cdp ? " (processeur ralenti × 4)" : ""));
   const zero = function (q) { return q.manquantes === 0 && q.hors === 0; };
-  const calme = function (q) { return q.tuiles === 0 && q.cibles === 0; };
-  console.log("  📏 temps JS d'une image au repos : libre " + R.reposLibre.ms + " ms, suivi " + R.reposSuivi.ms +
-    " ms (" + R.reposLibre.images + " / " + R.reposSuivi.images + " images)");
+  const calme = function (q) { return q.tuiles === 0 && q.cibles === 0 && q.images === 0; };
+  console.log("  📏 images JS au repos : libre " + R.reposLibre.images + " / 90, suivi " + R.reposSuivi.images +
+    " / 90");
   verifier(zero(R.ouverture) && R.ouverture.montrees > 0, "ouverture : tuiles à portée posées", R.ouverture);
-  verifier(calme(R.reposLibre), "immobile en libre : ni _gererTuiles ni _ciblesProches (" + R.reposLibre.tuiles +
-    " et " + R.reposLibre.cibles + " appels en " + R.reposLibre.images + " images)", R.reposLibre);
+  verifier(calme(R.reposLibre), "immobile en libre : boucle endormie, ni _gererTuiles ni _ciblesProches (" +
+    R.reposLibre.tuiles + " et " + R.reposLibre.cibles + " appels, " + R.reposLibre.images + " image JS)",
+  R.reposLibre);
   verifier(R.reposSuivi.mode === "suivi" && calme(R.reposSuivi), "immobile en suivi, boussole qui tremble : " +
     R.reposSuivi.tuiles + " et " + R.reposSuivi.cibles + " appels en " + R.reposSuivi.images + " images", R.reposSuivi);
   verifier(R.tracker.mode === "suivi" && Math.abs(R.tracker.dx) < 0.05 && zero(R.tracker.ecart) &&
@@ -4164,6 +4168,233 @@ async function sectionBoucleRepos(page) {
     "portée 30 → 60 m : " + R.portee.avant + " → " + R.portee.ecart.montrees + " tuiles montrées", R.portee);
   verifier(R.edition.vue === "plongee" && zero(R.edition.pan) && zero(R.edition.panLoin) && zero(R.edition.zoom) &&
     calme(R.edition.repos), "vue d'édition : point visé déplacé (0,3 m, 40 m) et zoom, tuiles posées", R.edition);
+}
+
+// ── Boucle endormie au repos (KTA_V3D_SEUL=repos ; vue3d.js > _eveillee, _reveiller, _veille ; vue3dOutils.js >
+// _brancher) : relevé fictif, vue ouverte au milieu. Immobile : aucune image JS (requestAnimationFrame de la vue) sur
+// 3 s, en libre puis en suivi avec une boussole qui tremble (événements des capteurs compris). Une source par famille
+// réveille la boucle, l'image suit (délais mesurés de l'action à la première image JS, puis à la première image
+// dessinée), puis la boucle se rendort : clavier, bouton du pavé, glisser à la souris, molette, taille du canevas,
+// filtre, données (après leur rafale), capteurs du tracker en suivi (cap, place), cap sans événement (ronde de la
+// minuterie), niveau de la carte, onglet revu, 🧱 de ⚙️, mini-carte remontrée, geste de passage animé, greffe
+// (surImage à chaque image, rendormie au retrait), perte puis reprise du contexte WebGL. ──
+async function sectionBoucleEndormie(page) {
+  let cdp = null;
+  if (TEL) {
+    try {
+      cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    } catch (err) { cdp = null; }
+  }
+  const R = await page.evaluate(async function () {
+    const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
+    const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+    const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    const image = function () { return new Promise(function (ok) { requestAnimationFrame(ok); }); };
+    const b = function () { return K.etat().boucle; };
+    const dort = async function () {
+      for (let i = 0; i < 400 && !b().endormie; i++) await image();
+      return b().endormie;
+    };
+    // Boucle endormie, action, puis attente (bornée à 1,5 s) de la première image JS et, si attendue, de la première
+    // image dessinée ; enfin la boucle doit se rendormir.
+    const reveil = async function (action, dessin) {
+      const avant = await dort();
+      const e0 = K.etat(), i0 = e0.boucle.images, d0 = e0.images, t0 = performance.now();
+      let js = null, vu = null;
+      action();
+      while (performance.now() - t0 < 1500 && (js === null || (dessin !== false && vu === null))) {
+        await image();
+        const e = K.etat();
+        if (js === null && e.boucle.images > i0) js = Math.round(performance.now() - t0);
+        if (vu === null && e.images > d0) vu = Math.round(performance.now() - t0);
+      }
+      return { avant: avant, js: js, dessin: vu, apres: await dort() };
+    };
+    // ms immobile : images JS et rondes de la minuterie.
+    const repos = async function (ms, pendant) {
+      const ok = await dort(), b0 = b(), t0 = performance.now();
+      while (performance.now() - t0 < ms) { if (pendant) pendant(); await pause(50); }
+      const b1 = b(), s = (performance.now() - t0) / 1000;
+      return { endormie: ok, images: b1.images - b0.images, veillesParS: +((b1.veilles - b0.veilles) / s).toFixed(1),
+        msVeille: b1.veilles > b0.veilles ? +((b1.msVeilles - b0.msVeilles) / (b1.veilles - b0.veilles)).toFixed(2) :
+          null };
+    };
+    const pointeur = function (cible, type, x, y, o) {
+      cible.dispatchEvent(new PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, pointerId: 31,
+        pointerType: "mouse", isPrimary: true, clientX: x, clientY: y, button: 0,
+        buttons: type === "pointerup" ? 0 : 1 },
+      o || {})));
+    };
+    const touche = function (type, code) {
+      document.dispatchEvent(new KeyboardEvent(type, { code: code, key: code, bubbles: true }));
+    };
+    const out = {};
+    if (K.etat().ouvert !== false) await K.fermer();
+    if (window.getTrackingActif()) window.stopTracking();
+    await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 0, niveau: 0 }, commandes: "pave" });
+    const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas"), rc = cv.getBoundingClientRect();
+    const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+    out.repos = await repos(3000);
+    out.clavier = await reveil(function () {
+      touche("keydown", "ArrowLeft");
+      setTimeout(function () { touche("keyup", "ArrowLeft"); }, 120);
+    });
+    const tg = document.querySelector('#kta-vue3d [data-v3d="tg"]');
+    out.pave = tg ? await reveil(function () {
+      const r = tg.getBoundingClientRect();
+      pointeur(tg, "pointerdown", r.left + r.width / 2, r.top + r.height / 2);
+      setTimeout(function () { pointeur(window, "pointerup", 0, 0); }, 120);
+    }) : null;
+    out.souris = await reveil(function () {
+      pointeur(cv, "pointerdown", cx, cy);
+      pointeur(cv, "pointermove", cx + 40, cy + 10);
+      pointeur(cv, "pointerup", cx + 40, cy + 10);
+    });
+    out.molette = await reveil(function () {
+      cv.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100, clientX: cx,
+        clientY: cy }));
+    }, false);
+    out.taille = await reveil(function () { cv.style.width = "90%"; });
+    cv.style.width = "";
+    await dort();
+    out.filtre = await reveil(function () { window.FilterPanel.setFilters({ structTypes: new Set(["mur"]) }); });
+    window.FilterPanel.setFilters({ structTypes: null });
+    await dort();
+    const st0 = window.getStructures().slice(), pos = K.etat().pos;
+    out.donnees = await reveil(function () {
+      window.setStructures(st0.concat([{ uid: "st_v3d_endormie", type: "pilier-1", level: 0, points: [
+        { x: pos.x + 3 * sc, y: pos.y - 4 * sc }, { x: pos.x + 4 * sc, y: pos.y - 4 * sc },
+        { x: pos.x + 4 * sc, y: pos.y - 5 * sc }, { x: pos.x + 3 * sc, y: pos.y - 5 * sc }] }]));
+    });
+    window.setStructures(st0);
+    await dort();
+    // Suivi : tracker posé à la place, cap simulé (getPlanRelHeading), capteurs simulés par leurs événements.
+    const capAv = window.getPlanRelHeading;
+    let cap = 0, k = 0;
+    window.getPlanRelHeading = function () { return cap; };
+    window.recalerTrackerSurPoint(pos.x, pos.y, 0);
+    if (!window.getTrackingActif()) window.startTracking();
+    K.suivre();
+    await pause(400);
+    out.modeSuivi = K.etat().mode;
+    window.getPlanRelHeading = function () { k++; return cap + (k % 2 ? 0.9 : -0.9); };
+    out.reposSuivi = await repos(2000, function () {
+      window.dispatchEvent(new Event("deviceorientation"));
+      window.dispatchEvent(new Event("devicemotion"));
+    });
+    window.getPlanRelHeading = function () { return cap; };
+    out.capteurCap = await reveil(function () { cap = 25; window.dispatchEvent(new Event("deviceorientation")); });
+    out.capteurPlace = await reveil(function () {
+      window.recalerTrackerSurPoint(pos.x + 2 * sc, pos.y, 0);
+      window.dispatchEvent(new Event("devicemotion"));
+    });
+    out.capSansEvenement = await reveil(function () { cap = 60; });
+    window.getPlanRelHeading = capAv;
+    window.stopTracking();
+    await pause(400);
+    out.modeApres = K.etat().mode;
+    const niveaux = (C.availableLevels || []).filter(function (n) { return n !== C.activeLevel; });
+    if (C.multiLevel === true && niveaux.length) {
+      const n0 = C.activeLevel;
+      K.gesteAnime(false);
+      out.niveauCarte = await reveil(function () { window.ktaSetActiveLevel(niveaux[0]); });
+      out.niveauCarte.niveau = K.etat().niveau === niveaux[0];
+      // Geste animé (fondu) : la boucle reste éveillée tout du long, puis se rendort.
+      K.gesteAnime(true);
+      const g0 = b().images;
+      out.geste = await reveil(function () { window.ktaSetActiveLevel(n0); });
+      out.geste.images = b().images - g0;
+      out.geste.niveau = K.etat().niveau === n0;
+      K.gesteAnime(false);
+    }
+    out.onglet = await reveil(function () { document.dispatchEvent(new Event("visibilitychange")); }, false);
+    out.textures = await reveil(function () { K.basculerTextures(); });
+    K.basculerTextures();
+    await dort();
+    const mc = document.querySelector('#kta-vue3d [data-v3d="miniCarte"]');
+    if (mc && K.etat().miniCarte) {
+      const montree = K.etat().miniCarte.montree;
+      if (montree) { mc.click(); await dort(); }
+      const m0 = K.etat().miniCarte.majs;
+      out.miniCarte = await reveil(function () { mc.click(); }, false);
+      out.miniCarte.majs = K.etat().miniCarte.majs - m0;
+      out.miniCarte.montree = K.etat().miniCarte.montree;
+      if (!montree) { mc.click(); await dort(); }
+    }
+    // Greffe : surImage à chaque image tant qu'elle est posée (contrat de la prise), boucle rendormie au retrait.
+    let n = 0;
+    await dort();
+    const deg = K.greffer({ nom: "v3d-endormie", surImage: function () { n++; } });
+    await pause(500);
+    out.greffe = { surImage: n, eveillee: !b().endormie };
+    deg();
+    out.greffe.rendormie = await dort();
+    // Contexte WebGL perdu : endormie sans image ; repris : la scène est redessinée.
+    const gl = cv.getContext("webgl2") || cv.getContext("webgl"), perte = gl && gl.getExtension("WEBGL_lose_context");
+    if (perte) {
+      await dort();
+      perte.loseContext();
+      await pause(300);
+      const p0 = b().images;
+      await pause(500);
+      out.contexte = { perdu: K.etat().perdu === true, imagesPerdu: b().images - p0, endormie: b().endormie };
+      out.contexte.reprise = await reveil(function () { perte.restoreContext(); });
+    }
+    await K.fermer();
+    return out;
+  });
+  if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(function () { /* page fermée */ });
+  console.log("§ boucle endormie" + (cdp ? " (processeur ralenti × 4)" : ""));
+  const vif = function (q, borne) {
+    return !!q && q.avant && q.apres && q.js !== null && q.js <= (borne || 100) && q.dessin !== null &&
+      q.dessin <= (borne || 100);
+  };
+  const delais = Object.keys(R).filter(function (k) { return R[k] && R[k].js !== undefined; }).map(function (k) {
+    return k + " " + R[k].js + "/" + (R[k].dessin === undefined ? "-" : R[k].dessin);
+  });
+  console.log("  📏 délais action → image JS / image dessinée (ms) : " + delais.join(", "));
+  console.log("  📏 repos : " + R.repos.images + " image(s) JS en 3 s, " + R.repos.veillesParS + " ronde(s)/s de " +
+    R.repos.msVeille + " ms");
+  verifier(R.repos.endormie && R.repos.images === 0, "immobile en libre : aucune image JS en 3 s (" +
+    R.repos.veillesParS + " rondes de la minuterie par seconde)", R.repos);
+  verifier(R.modeSuivi === "suivi" && R.reposSuivi.endormie && R.reposSuivi.images === 0,
+    "immobile en suivi, boussole qui tremble et capteurs qui tirent : aucune image JS en 2 s", R.reposSuivi);
+  verifier(vif(R.clavier), "clavier (← tenu) : image en moins de 100 ms, puis rendormie", R.clavier);
+  verifier(vif(R.pave), "bouton du pavé (tourner) : image en moins de 100 ms, puis rendormie", R.pave);
+  verifier(vif(R.souris), "glisser à la souris sur la scène : image en moins de 100 ms, puis rendormie", R.souris);
+  verifier(R.molette.avant && R.molette.js !== null && R.molette.js <= 100 && R.molette.apres,
+    "molette : la boucle se réveille en moins de 100 ms, puis se rendort", R.molette);
+  verifier(vif(R.taille), "taille du canevas changée : image en moins de 100 ms, puis rendormie", R.taille);
+  verifier(vif(R.filtre), "filtre de la carte : image en moins de 100 ms, puis rendormie", R.filtre);
+  verifier(!!R.donnees && R.donnees.js !== null && R.donnees.js <= 100 && R.donnees.dessin !== null &&
+    R.donnees.dessin <= 1000 && R.donnees.apres,
+  "données changées : réveil en moins de 100 ms, image après la rafale (" + R.donnees.dessin + " ms)", R.donnees);
+  verifier(vif(R.capteurCap), "suivi, cap de l'appareil tourné (deviceorientation) : image en moins de 100 ms",
+    R.capteurCap);
+  verifier(vif(R.capteurPlace), "suivi, tracker déplacé (devicemotion) : image en moins de 100 ms", R.capteurPlace);
+  verifier(vif(R.capSansEvenement, 400), "suivi, cap changé sans événement : rattrapé par la ronde de la minuterie (" +
+    R.capSansEvenement.dessin + " ms ≤ 400)", R.capSansEvenement);
+  verifier(R.modeApres === "libre", "tracker arrêté : retour en libre, vue endormie", { mode: R.modeApres });
+  if (R.niveauCarte) {
+    verifier(vif(R.niveauCarte, 400) && R.niveauCarte.niveau, "niveau actif changé depuis la carte : " +
+      "scène du niveau en " + R.niveauCarte.dessin + " ms (ronde ≤ 400)", R.niveauCarte);
+    verifier(vif(R.geste, 400) && R.geste.niveau && R.geste.images > 10, "geste de passage animé : boucle éveillée " +
+      "tout du long (" + R.geste.images + " images), puis rendormie", R.geste);
+  } else pb("boucle endormie : le relevé fictif n'est pas multi-niveau, niveau et geste non joués");
+  verifier(R.onglet.avant && R.onglet.js !== null && R.onglet.js <= 100 && R.onglet.apres,
+    "onglet revu (visibilitychange) : réveil en moins de 100 ms", R.onglet);
+  verifier(vif(R.textures), "🧱 de ⚙️ : image en moins de 100 ms, puis rendormie", R.textures);
+  // Mini-carte : canevas 2D à part, la scène n'a pas à être redessinée.
+  verifier(!!R.miniCarte && R.miniCarte.avant && R.miniCarte.js !== null && R.miniCarte.js <= 100 &&
+    R.miniCarte.montree && R.miniCarte.majs > 0 && R.miniCarte.apres,
+  "mini-carte remontrée : réveil en moins de 100 ms, médaillon peint, puis rendormie", R.miniCarte);
+  verifier(R.greffe.surImage >= 15 && R.greffe.eveillee && R.greffe.rendormie, "greffe posée : surImage à chaque " +
+    "image (" + R.greffe.surImage + " en 0,5 s), boucle rendormie au retrait", R.greffe);
+  verifier(!!R.contexte && R.contexte.perdu && R.contexte.imagesPerdu === 0 && R.contexte.endormie &&
+    R.contexte.reprise.dessin !== null && R.contexte.reprise.dessin <= 1000 && R.contexte.reprise.apres,
+  "contexte WebGL perdu : aucune image ; repris : scène redessinée (" + (R.contexte && R.contexte.reprise.dessin) +
+    " ms), puis rendormie", R.contexte);
 }
 
 // ── Changement de niveau sur un relevé lourd (KTA_V3D_SEUL=cacheniveaux ; vue3dNiveaux.js > _cacheNiveau) : relevé FICTIF
@@ -7579,8 +7810,9 @@ async function sectionCamera(page) {
     await images(2);
     r.surface = { etat: K.etat().mesure,
       attendu: window.I18n.t("measure.label.surface", { val: window.formatSurface(window.calculSurface(), 1) }) };
+    // Désarmé par programme (sans toucher) : la vue endormie le voit à la ronde de sa minuterie (≤ 250 ms).
     window._desactiverTousLesModes();
-    await images(2);
+    for (let i = 0; i < 40 && K.etat().mesure && K.etat().mesure.affiche; i++) await images(1);
     r.desarme = K.etat().mesure;
     if (window.resetMesure) window.resetMesure();
 
@@ -20887,8 +21119,11 @@ async function sectionReglagesLegers(nav) {
       const r = [];
       for (const v of [1, 1.5, 3, 2]) {
         Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: function () { return v; } });
-        window.KtaVue3D.etat();
-        await new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
+        // Vue endormie : relue à la ronde de sa minuterie (≤ 250 ms), sans événement de la page.
+        const voulue = Math.min(v, 2);
+        for (let i = 0; i < 40 && window.KtaVue3D.etat().densite !== voulue; i++) {
+          await new Promise(function (ok) { requestAnimationFrame(ok); });
+        }
         r.push([v, window.KtaVue3D.etat().densite]);
       }
       return r;
@@ -23089,6 +23324,7 @@ async function sectionCapture(nav) {
       await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionBoucleRepos(page);
+      await sectionBoucleEndormie(page);
     } else if (SEUL === "chatieremasse") {
       ouvert = true;
       await page.evaluate(function () { return window.ktaChargerVue3D(); });
@@ -26724,6 +26960,7 @@ async function sectionCapture(nav) {
       await sectionChatiereMasse(page);
       await sectionCacheNiveaux(page);
       await sectionBoucleRepos(page);
+      await sectionBoucleEndormie(page);
       await sectionFrontTrace(page);
       await sectionMonteeCamera(page);
       await sectionMurPlafond(page);

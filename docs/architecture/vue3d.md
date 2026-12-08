@@ -888,8 +888,35 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   bouton de déplacement passe en libre ; en suivi, glisser sur la scène ne règle que le regard haut / bas (le
   cap reste celui de l'appareil). Un écart de cap sous 2° (bruit de la boussole) ne redessine pas ; un vrai virage
   est suivi jusqu'à 0,2° près.
-- **Rendu en pause** : la boucle `requestAnimationFrame` tourne à chaque image, mais ne dessine que si quelque
-  chose a bougé (`_e.sale`) ; immobile, aucune image (le checkup le mesure, boussole qui tremble comprise). Elle ne
+- **Boucle endormie au repos** (`vue3d.js > _image`, `_eveillee`, `_reveiller`, `_veille`) : immobile, **aucune
+  image JS** (`requestAnimationFrame` n'est plus redemandé). Une image n'en demande une autre que s'il reste à faire :
+  image dessinée (une de plus), dessin demandé (`_e.sale`), touche ou bouton de pas tenu, joystick, geste de passage,
+  chute et son amorti, survol en marche (en pause : endormie), tuiles ou voisins à construire, données en attente de
+  la fin de leur rafale (sauf objet en cours de tracé, qui attend sa fin), mini-carte ou guidage en retard sur la
+  place, le cap ou le niveau (`vue3dOutils.js > _miniCarteAttend`, `_guidageAttend` : jusqu'à leur lecture suivante, à
+  leur cadence), **greffe posée** (son `surImage` et la veille du refus de terrain à chaque
+  image, comme avant). Contexte WebGL perdu : endormie. Compteurs : `etat().boucle` (`images`, `ms`, `veilles`,
+  `msVeilles`, `reveils`, `sommeils`, `endormie`).
+  - **Réveil** : une image demandée au prochain affichage. ⚠️ contrat : toute écriture vraie d'un drapeau d'état
+    réveille — `sale`, `filtresChanges`, `filtresCarte`, `itiChange`, `rondsChange`, `distTotChange`, `guidageForce`,
+    `revScene` (`DRAPEAUX_REVEIL`), `donnees.signal`, `mc.sale` et `mc.fondSale` sont des accesseurs (`_armerReveil`,
+    posé par `vue3dApi.js > ouvrir` et `vue3dOutils.js > _monterMiniCarte`) ; le reste du code les lit et les écrit
+    comme avant. Écouteurs (`vue3dOutils.js > _brancher`, en capture sur le document : vue et fenêtres de l'app posées
+    dessus) : `pointerdown/up/cancel`, `click`, `keydown/up`, `input`, `change`, `wheel`, `pointermove` sur la vue ;
+    `resize`, `orientationchange`, canevas suivi par le ResizeObserver de la vue ; `visibilitychange` (onglet revu) ;
+    en suivi, `deviceorientation(absolute)` et `devicemotion` ne réveillent que si la place ou le cap du tracker ont
+    bougé au-delà des seuils de `_lireTracker` (`vue3dInterface.js > _trackerAttend` : un appareil posé ne réveille
+    rien). Pause du survol relevée : `pauseSurvol` réveille. Premier dt après un sommeil : une image à 60 Hz (le temps
+    endormi ne compte pas).
+  - **Ronde de la minuterie** (`VEILLE_MS` = 250 ms, endormie et onglet visible seulement) : le corps de l'image sans
+    dessin (dt = 0) relit ce qui n'a pas d'événement — tracker (place, cap, arrêt), niveau de la carte, équipe
+    (`KtaPresences.version`), guidage et recalcul en libre, bandeau du niveau, densité d'écran — et réveille s'il reste
+    à faire. Coût mesuré : ~0,3 ms par ronde (PC).
+  - 🩸 Une source neuve qui change la scène sans écrire un de ces drapeaux n'est vue qu'à la ronde suivante
+    (≤ 250 ms) : y écrire `e.sale = true` (ou appeler `_reveiller`). Mesure (relevé fictif, Chromium, 5 s
+    immobile) : 60 images JS/s avant, 0 après ; JS de la page 10 → 2 ms/s (PC), 72 → 9 ms/s (téléphone émulé,
+    processeur × 4) ; touche → image dessinée 1 à 5 ms (PC), 6 à 19 ms (× 4).
+- **Rendu en pause** : une image ne dessine que si quelque chose a bougé (`_e.sale`). Elle ne
   refait pas non plus la scène pour rien : tuiles, voisins et volumes (`_gererTuiles`, `_gererVoisins`,
   `_gererVolumes`) ne sont revus que si `_sceneARefaire` le dit — scène changée (`_etatScene` : objets remplacés par
   `_reindexer` ou `_voisinsPreparer`, niveau, mode, vue, geste, rayon de la scène, voisin du dessus caché en vue
@@ -897,9 +924,10 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   centre de la scène à plus de `SEUIL_SCENE` (0,5 m : 3 % de la plus courte portée, dans le noir du brouillard) de
   sa dernière revue, ou centre arrêté ailleurs (au repos, aucune tuile manquante). 🪜 (`_majPassage`) et galerie
   inclinée (`_suivrePente`) : dès que la place bouge, au cm. Le reste de l'image (données en attente, équipe,
-  guidage, mini-carte, taille) tourne toujours, chacun avec sa propre garde. 🩸 Toute dépendance nouvelle de ces fonctions
-  entre dans `_etatScene`, sinon la vue reste figée sur l'ancienne scène tant qu'on ne bouge pas. Filet :
-  `checkup-vue-3d.js` § boucle au repos (`KTA_V3D_SEUL=repos`, `KTA_V3D_TEL=1` : processeur ralenti × 4).
+  guidage, mini-carte, taille) tourne à chaque image éveillée et à chaque ronde, chacun avec sa propre garde.
+  🩸 Toute dépendance nouvelle de ces fonctions entre dans `_etatScene`, sinon la vue reste figée sur l'ancienne
+  scène tant qu'on ne bouge pas. Filet : `checkup-vue-3d.js` § boucle au repos et § boucle endormie
+  (`KTA_V3D_SEUL=repos`, `KTA_V3D_TEL=1` : processeur ralenti × 4).
 - **Vue d'édition** (nom de code `plongee` ; décision produit : comme une carte) : caméra au **recul** `e.recul` du point visé (2 m devant
   soi), 18,4 m par défaut, de 6 à 150 m (`RECUL`) ; inclinaison 15° à 85° (60° par défaut). **Zoom** (`zoomer(f)`,
   un cran = × 1,15) : molette (vers l'avant = plus près, un cran par 100 px de défilement, en continu au pavé

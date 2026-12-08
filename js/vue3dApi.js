@@ -16,13 +16,14 @@
 
   const V = window.KtaVue3DInterne;
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
-    PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, _alerte, _appareils, _appareilsMs,
+    PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
+    _appareilsMs, _armerReveil, _reveiller, _veille,
     _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _basculerTextures,
     _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
     _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
     _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
-    _image, _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
+    _itiSession, _juger, _lacherStick, _lampeEnVigueur, _lampeVoulue, _libererChevrons, _libererMiniCarte,
     _libererTuile, _libererVignette, _libererVoisin, _libererVolume, _limitee, _limiterVoulu, _lireNord,
     _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _modeleVehicule, _monterDom, _monterScene,
     _niveauCourant,
@@ -60,8 +61,9 @@
   //   scene : appelé à la greffe ("greffe"), après chaque scène refaite ("refaite" : niveau, rendu, hauteur, filtres,
   //     itinéraire, données du plan changées pendant la vue) et après une perte du contexte WebGL ("reprise" : ctx.groupe est NEUF, les objets d'avant sont
   //     morts avec l'ancien contexte, jamais dispose()) ;
-  //   surImage : à chaque image tant que la vue rend (pas pendant une perte de contexte) ; la vue ne dessine que si
-  //     quelque chose a bougé : un greffon animé appelle ctx.sale() ;
+  //   surImage : à chaque image tant que la vue rend (pas pendant une perte de contexte) : une greffe posée tient la
+  //     boucle éveillée (vue3d.js > _eveillee) ; la vue ne dessine que si quelque chose a bougé : un greffon animé
+  //     appelle ctx.sale() ;
   //   demonter : retrait ("degreffe"), fermeture de la vue ("fermeture"), contexte non repris ("contexte"),
   //     erreur du greffon ("erreur") ; le greffon y libère ce qu'il a créé, la vue retire ctx.groupe et ctx.hud.
   // ctx (lu à l'appel) : THREE, groupe (THREE.Group dans la scène, mètres), hud (calque sous le bandeau, au-dessus
@@ -427,6 +429,10 @@
         retourFocus: o.retourFocus || document.activeElement || null,
         attenteReprise: o.attenteReprise > 0 ? o.attenteReprise : ATTENTE_REPRISE, sansCache: o.cacheNiveaux === false
       });
+      // Boucle au repos (vue3d.js > _reveiller) : écrire un drapeau d'état la réveille ; ronde de la minuterie.
+      _armerReveil(_e, DRAPEAUX_REVEIL);
+      _armerReveil(_e.donnees, ["signal"]);
+      _e.veilleId = setInterval(_veille, VEILLE_MS);
       // 🩸 Ouverte en libre sur la place du tracker, la vue prend aussi son niveau : un « Je suis ici » sur un POI
       // du −1 visible depuis le 0 laisse le niveau actif de la carte au 0, et la scène du 0 entourerait le tracker.
       // Tenu comme après un passage 🪜 (_niveauCourant). Tracker jamais recalé : le niveau affiché, comme avant.
@@ -475,7 +481,7 @@
       _appliquerVue();
       _placerCamera();
       _e.msOuverture = performance.now() - t0;
-      _e.raf = requestAnimationFrame(_image);
+      _reveiller();
       // Focus dans la fenêtre (Tab y reste, _tabulation) ; rendu à l'appelant à la fermeture.
       try { _e.ov.focus({ preventScroll: true }); } catch (err) { /* focus refusé : sans effet sur la vue */ }
       console.log("[Vue3D] ouverte en " + Math.round(_e.msOuverture) + " ms (" + _e.tuiles.size + " tuiles)");
@@ -498,6 +504,8 @@
     if (e.rendreRecherche) e.rendreRecherche();
     // Place libre retirée : l'équipe revoit la position du tracker (ou le partage tel qu'avant la 3D).
     if (e.publiee) { e.publiee = null; _prisePresence(null); }
+    // Ronde de la minuterie arrêtée ; un réveil demandé pendant le démontage trouve _e vide (vue3d.js > _image).
+    clearInterval(e.veilleId);
     // Feuille de route ouverte depuis la consigne (_ouvrirFeuille) : sans lien vers la carte, elle part avec la vue.
     const feuille = document.querySelector("#kta-guid-feuille.kta-guid-feuille-sans-carte");
     if (feuille) feuille.remove();
@@ -830,7 +838,7 @@
         libelle: e.boussole ? e.boussole.getAttribute("aria-label") : "",
         inclinaisonVisible: !!e.boutonsIncl && !e.boutonsIncl.hidden },
       niveau: e.niveau, niveauLibre: Number.isInteger(e.niveauLibre) ? e.niveauLibre : null,
-      boucle: Object.assign({}, _boucle()),
+      boucle: Object.assign({ endormie: !e.raf }, _boucle()),
       reindexations: e.reindexations, filtresSautes: e.filtresSautes, tuilesReprises: e.tuilesReprises || 0,
       reindex: e.mesReindex || null, cacheNiveaux: _etatCacheNiveaux(),
       itiRefaits: e.itiRefaits,

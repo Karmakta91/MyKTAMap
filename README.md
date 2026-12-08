@@ -944,6 +944,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — vue 3D : plus aucune image au repos, tuile ⚙️ au doigt (branche `vue3d-raf-endormi`)
+
+- 🔋 **La vue 3D ne tourne plus quand rien ne bouge** (`js/vue3d.js > _eveillee`, `_reveiller`, `_veille` ; `js/vue3dOutils.js > _brancher` ; `vue3d.md` § Boucle endormie au repos) : immobile, elle ne demande plus aucune image au navigateur (60 par seconde avant, même sans rien dessiner). Elle se réveille dès qu'il faut : toucher, clic, touche, molette, joystick, pavé, taille ou orientation, filtres, données, itinéraire, tracker et boussole qui bougent en suivi, survol, mini-carte, onglet revu, reprise après une perte de l'affichage 3D ; un add-on posé la garde éveillée comme avant. Une ronde toutes les 250 ms relit ce qui n'a pas d'événement (niveau de la carte, équipe, guidage). Relevé fictif, 5 s immobile : temps JS de la page 10 → 2 ms/s au PC, 72 → 9 ms/s au téléphone émulé (processeur × 4) ; une touche est dessinée en 1 à 19 ms, comme avant.
+- 🛡️ `checkup-vue-3d.js` § boucle endormie (`KTA_V3D_SEUL=repos` : aucune image immobile, une source par famille réveille en moins de 100 ms).
+
 #### Après la v2.39.0 — vue 3D : un filtre ne refait plus toute la scène (branche `vue3d-filtres-sans-reindexer`)
 
 - ⚡ **Cocher ou décocher un filtre ≡ dans la vue 3D ne fige plus l'image** (`js/vue3d.js > _reindexer({ filtres })`, `_sigFiltres`, `_contenuTuiles` ; `js/vue3dOutils.js > _reprendreTuiles` ; `vue3d.md` § Filtres) : seules les tuiles que le filtre touche sont refaites, les autres sont reprises telles quelles (même contenu, rien de changé à moins de 4 m), leurs compteurs rejoués. La scène n'est plus refaite une deuxième fois 200 ms après la case (le panneau notifie sans rien changer). Téléphone émulé, processeur ×4, relevé fictif : 316 à 441 ms d'image figée (et deux reconstructions) par case avant, 56 à 90 ms après.
