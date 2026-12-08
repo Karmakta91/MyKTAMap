@@ -23736,7 +23736,9 @@ async function sectionCapture(nav) {
         window.getPlanRelHeading = window.__v3dCapVrai;
         window.startTracking();
       });
-      await page.waitForTimeout(200);
+      // Tracker relancé par programme, sans capteur ni toucher : la vue endormie le voit à la ronde de sa minuterie.
+      await attendre(page, function () { return window.KtaVue3D.etat().suiviDispo === true; }, 1000)
+        .catch(function () {});
       verifier(await page.evaluate(function () { return window.KtaVue3D.etat().suiviDispo; }) === true,
         "tracker relancé : 🧭 de nouveau disponible");
 
