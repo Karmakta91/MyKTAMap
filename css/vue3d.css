@@ -156,6 +156,24 @@ html.kta-theme-light .kta-v3d-mode-indic {
    l'emporterait sur l'attribut (même spécificité, plus loin : d'où l'identifiant). */
 #kta-vue3d .kta-v3d-reglages .kta-v3d-btn[hidden] { display: none; }
 .kta-v3d-reglages-ligne { display: flex; gap: 4px; }
+/* Indice de suite (vue3dInterface.js > _monterSuiteReglages) : collé au bas visible de la tuile, dégradé vers la
+   surface et chevron touchable. 🩸 bottom et marges latérales à −10 px = le padding de la tuile (le collage se fait
+   au bord du contenu) ; marge haute = −(hauteur + écart 4 px) : il recouvre les dernières lignes sans rien ajouter
+   à la hauteur défilable. Le dégradé laisse passer les touchers, seul le chevron les prend. */
+.kta-v3d-reglages-suite {
+  position: sticky; bottom: -10px; z-index: 1; height: 40px; margin: -44px -10px 0;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; box-sizing: border-box;
+  background: linear-gradient(to bottom, transparent, var(--kta-surface) 75%);
+  border-radius: 0 0 14px 14px; pointer-events: none;
+}
+.kta-v3d-reglages-suite[hidden] { display: none; }
+.kta-v3d-reglages-suite-btn {
+  pointer-events: auto; width: 44px; height: 32px; padding: 0; border: none; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--kta-interaction); cursor: pointer;
+}
+.kta-v3d-reglages-suite-btn .kta-ico { width: 22px; height: 22px; }
+.kta-v3d-reglages-suite-btn:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: -2px; }
 /* Ligne de réglage : celle de la fenêtre ⚙️ Réglages (13 px, gras, rayon 6, liseré discret, survol bleu). */
 .kta-v3d-reglages .kta-v3d-btn.kta-v3d-btn-mode {
   width: 100%; height: auto; min-height: var(--kta-v3d-cible); box-shadow: none;

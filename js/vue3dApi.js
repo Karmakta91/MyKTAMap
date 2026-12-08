@@ -503,6 +503,7 @@
     if (feuille) feuille.remove();
     // Le bandeau du guidage revient à la carte avant que la vue ne quitte le document.
     _rendreBandeau();
+    if (e.observateurSuite) { e.observateurSuite.disconnect(); e.observateurSuite = null; }
     if (e.observateurTaille) { e.observateurTaille.disconnect(); e.observateurTaille = null; V.poserEtat("_observateursTaille", _observateursTaille - 1); }
     _quitterDessin();
     _fermerFiche();

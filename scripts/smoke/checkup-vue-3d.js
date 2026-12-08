@@ -8697,6 +8697,11 @@ async function sectionAddonsVisibles(nav) {
       // Deux visibles : 🎮 ouvre le choix, « Lancer » sur le second.
       let b = await ouvrir();
       out.bouton = !!b;
+      // 🎮 en première ligne de la tuile (en bas, la tuile qui défile le cachait) : premier enfant montré.
+      const montres = b ? Array.prototype.filter.call(b.parentNode.children, function (c) {
+        return c.getClientRects().length > 0;
+      }) : [];
+      out.premier = montres[0] === b;
       if (b) b.click();
       for (let i = 0; i < 40 && !document.getElementById("kta-confirm-oui"); i++) await pause(50);
       const radios = Array.prototype.slice.call(document.querySelectorAll('input[name="kta-confirm-choix"]'));
@@ -8722,8 +8727,8 @@ async function sectionAddonsVisibles(nav) {
       out.memoire = localStorage.getItem("myktamap_addons_v1");
       return out;
     });
-    verifier(r.bouton && r.choix === "essai,essai2" && r.tuileFermee && r.choisi === "essai2",
-      "add-ons : 🎮 dans la tuile ⚙️ de la vue 3D, choix entre les add-ons visibles, « Lancer » lance celui choisi", r);
+    verifier(r.bouton && r.premier && r.choix === "essai,essai2" && r.tuileFermee && r.choisi === "essai2",
+      "add-ons : 🎮 en première ligne de la tuile ⚙️ de la vue 3D, choix entre les add-ons visibles, « Lancer » lance celui choisi", r);
     verifier(r.direct === "essai" && !r.fenetre && r.masque &&
       r.memoire === JSON.stringify({ essai2: false, essai: false }),
       "add-ons : un seul allumé → lancé sans choix ; aucun → 🎮 masqué ; interrupteurs retenus sur l'appareil", r);
@@ -9003,8 +9008,11 @@ async function sectionTuileDefile(nav) {
         const t = document.getElementById("kta-v3d-reglages");
         t.scrollTop = 0;
         const rt = t.getBoundingClientRect();
-        // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir).
-        const lignes = Array.prototype.map.call(t.querySelectorAll(".kta-v3d-btn-mode"), function (el) {
+        // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir). 🩸 Pas sur ⛏️ ni 🎮 :
+        // une ligne agit dès que le doigt se pose, et ces deux-là ouvrent une fenêtre (plan multi-niveau, Cavale
+        // allumé) qui prend le geste.
+        const lignes = Array.prototype.map.call(t.querySelectorAll(
+          '.kta-v3d-btn-mode:not([data-v3d="hauteur"]):not([data-v3d="addons"])'), function (el) {
           return el.getBoundingClientRect();
         }).filter(function (r) { const c = r.top + r.height / 2; return c > rt.top + 150 && c < rt.bottom - 10; });
         const b = lignes[0];
@@ -9030,6 +9038,62 @@ async function sectionTuileDefile(nav) {
     const ligne = await mesurer();
     verifier(ligne.deborde && ligne.surLigne && ligne.defile > 20, "tuile ⚙️ en paysage bas (852 × 393), au doigt : " +
       "un glisser commencé sur une ligne de réglage la fait défiler (" + ligne.defile + " px)", ligne);
+    // Indice de suite (vue3dInterface.js > _monterSuiteReglages) : montré en haut d'une tuile qui déborde, absent au
+    // bout du défilement, de retour en remontant ; un toucher sur le chevron défile ; absent si rien ne déborde.
+    const suite = function () {
+      return page.evaluate(function () {
+        const t = document.getElementById("kta-v3d-reglages"), s = t.querySelector(".kta-v3d-reglages-suite");
+        const b = s && s.querySelector("button");
+        const vu = !!s && s.getClientRects().length > 0;
+        const rt = t.getBoundingClientRect(), rb = vu ? b.getBoundingClientRect() : null;
+        return { vu: vu, haut: t.scrollTop, deborde: t.scrollHeight > t.clientHeight + 2,
+          // Chevron au bas visible de la tuile, touchable (le point du milieu tombe sur lui).
+          bas: vu ? Math.round(rt.bottom - rb.bottom) : null,
+          touchable: vu ? !!b.contains(document.elementFromPoint(rb.left + rb.width / 2, rb.top + rb.height / 2)) :
+            false,
+          icone: !!b && !!b.querySelector("svg.kta-ico-chevron-down"),
+          sous: vu ? (function (el) { return el ? el.tagName + "." + String(el.className && el.className.baseVal !==
+            undefined ? el.className.baseVal : el.className) : null; })(document.elementFromPoint(rb.left +
+            rb.width / 2, rb.top + rb.height / 2)) : null };
+      });
+    };
+    const fixer = function (haut) {
+      return page.evaluate(function (h) {
+        const t = document.getElementById("kta-v3d-reglages");
+        t.scrollTop = h === "bout" ? t.scrollHeight : h;
+      }, haut);
+    };
+    await fixer(0); await page.waitForTimeout(150);
+    const su0 = await suite();
+    await fixer("bout"); await page.waitForTimeout(150);
+    const su1 = await suite();
+    await fixer(0); await page.waitForTimeout(150);
+    const su2 = await suite();
+    if (su2.vu) {
+      const rb = await page.locator("#kta-v3d-reglages .kta-v3d-reglages-suite button").boundingBox();
+      await page.touchscreen.tap(rb.x + rb.width / 2, rb.y + rb.height / 2);
+      await attendre(page, function () { return document.getElementById("kta-v3d-reglages").scrollTop > 40; },
+        2000).catch(function () {});
+    }
+    const su3 = await suite();
+    // Au clavier : Entrée sur le chevron défile aussi (le click du clavier, sans pointerdown).
+    await fixer(0); await page.waitForTimeout(800);
+    await page.evaluate(function () {
+      document.querySelector("#kta-v3d-reglages .kta-v3d-reglages-suite button").focus();
+    });
+    await page.keyboard.press("Enter");
+    await attendre(page, function () { return document.getElementById("kta-v3d-reglages").scrollTop > 40; },
+      2000).catch(function () {});
+    su3.clavier = (await suite()).haut;
+    verifier(su0.vu && su0.deborde && su0.icone && su0.touchable && su0.bas >= 0 && su0.bas <= 12 && !su1.vu &&
+      su2.vu && su3.haut > 40 && su3.clavier > 40, "tuile ⚙️ qui déborde : chevron de suite au bas visible, absent " +
+      "au bout du défilement, revenu en remontant ; un toucher dessus défile (" + su3.haut + " px), Entrée aussi (" +
+      su3.clavier + " px)", { su0, su1, su2, su3 });
+    await page.setViewportSize({ width: 852, height: 1400 });
+    await page.waitForTimeout(400);
+    await fixer(0); await page.waitForTimeout(150);
+    const su4 = await suite();
+    verifier(!su4.deborde && !su4.vu, "tuile ⚙️ qui tient sans défiler (852 × 1400) : pas de chevron", su4);
   } finally {
     await ctx.close();
   }
@@ -23267,14 +23331,14 @@ async function sectionCapture(nav) {
             "ui.group.traces",
             "ui.group.zones",
             "ui.group.structures",
-            "vue3d.suivre", "vue3d.plongee",
+            "vue3d.addons", "vue3d.suivre", "vue3d.plongee",
             window.APP_CONFIG.multiLevel === true ? "vue3d.hauteurNiveaux" : "vue3d.hauteur",
             "vue3d.hauteurMoins", "vue3d.hauteurPlus",
             "vue3d.passerStructures", "vue3d.texturesMontrer", "vue3d.texturesHdMontrer", "vue3d.lignesSolMontrer",
             "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
             "vue3d.guidageMontrer", "vue3d.fichesMontrer",
             "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
-            "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.capturerAide", "vue3d.addons"].map(function (k) {
+            "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.capturerAide"].map(function (k) {
             const t = window.I18n.t(k, { n: window.FilterPanel.nbActifs() });
             return t;
           }) };

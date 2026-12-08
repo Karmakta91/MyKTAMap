@@ -2937,6 +2937,7 @@
   "vue3d.passerLibre": "Free mode: move with the joystick or the buttons, and the keyboard",
   "vue3d.joystick": "Joystick: put your thumb down and slide to move forward, back or sideways",
   "vue3d.reglages": "View settings",
+  "vue3d.reglagesSuite": "Show more",
   "vue3d.addons": "Add-ons",
   "vue3d.addonsLancer": "Launch",
   "vue3d.boussoleNom": "Compass",

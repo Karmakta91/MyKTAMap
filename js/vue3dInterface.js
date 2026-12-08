@@ -1551,12 +1551,15 @@
     ov.appendChild(survol);
     e.barreSurvol = survol;
     _monterOutils(ov);
-    // 🎮 Add-ons visibles (manifeste sans `secret`, allumés dans Configuration › Add-ons) : dernière ligne de la tuile,
-    // masquée tant qu'il n'y en a aucun (la rangée du haut tient sur une ligne au téléphone, décision produit).
+    // 🎮 Add-ons visibles (manifeste sans `secret`, allumés dans Configuration › Add-ons) : PREMIÈRE ligne de la tuile
+    // (décision produit : en bas, la tuile qui défile le cachait), masquée tant qu'il n'y en a aucun (la rangée du
+    // haut tient sur une ligne au téléphone, décision produit).
     e.boutonAddons = _bouton(e.tuileReglages, "kta-v3d-btn-mode kta-v3d-btn-addons", _t("vue3d.addons"),
       _t("vue3d.addons"), "addons", "gamepad-2");
     e.boutonAddons.hidden = true;
+    e.tuileReglages.insertBefore(e.boutonAddons, e.tuileReglages.firstChild);
     _majBoutonAddons();
+    _monterSuiteReglages(e.tuileReglages);
     ov.appendChild(e.tuileReglages);
     document.body.appendChild(ov);
     e.ov = ov; e.cv = cv;
@@ -1583,9 +1586,50 @@
       _basculerReglageHauteur();
     }
     t.hidden = !voulu;
+    if (voulu) _majSuiteReglages();
     e.boutonReglages.setAttribute("aria-expanded", voulu ? "true" : "false");
     _majNiveauEdition();
     return voulu;
+  }
+
+  // Indice de suite de la tuile ⚙️ (décision produit) : dégradé et chevron collés au bas visible (`sticky`), montrés
+  // tant que la tuile déborde et n'est pas défilée jusqu'au bout ; un toucher sur le chevron défile d'une page.
+  // Relu au défilement et par un ResizeObserver de la tuile et de ses lignes (une ligne montrée ou cachée, 🎮 compris,
+  // rotation) ; débranché par _demonter. 🩸 Sa marge haute négative (css/vue3d.css) le pose sur les dernières lignes
+  // sans changer la hauteur défilable : sinon le montrer au bas du défilement le ferait cacher, puis revenir.
+  function _monterSuiteReglages(t) {
+    const e = _e;
+    const s = document.createElement("div");
+    s.className = "kta-v3d-reglages-suite";
+    s.hidden = true;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "kta-v3d-reglages-suite-btn";
+    b.title = _t("vue3d.reglagesSuite");
+    b.setAttribute("aria-label", b.title);
+    b.innerHTML = _ico("chevron-down");
+    s.appendChild(b);
+    t.appendChild(s);
+    e.suiteReglages = s;
+    // 🩸 Au doigt, le click synthétisé n'arrive pas toujours (gestes de la vue posés sur le toucher) : on défile au
+    // pointerdown ; le click ne sert qu'au clavier (Entrée, Espace), ignoré juste après un pointerdown.
+    let appui = 0;
+    const defiler = function () { t.scrollBy({ top: Math.max(40, t.clientHeight - 60), behavior: "smooth" }); };
+    b.addEventListener("pointerdown", function (ev) { ev.preventDefault(); appui = performance.now(); defiler(); });
+    b.addEventListener("click", function () { if (performance.now() - appui > 700) defiler(); });
+    t.addEventListener("scroll", _majSuiteReglages, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      e.observateurSuite = new ResizeObserver(_majSuiteReglages);
+      e.observateurSuite.observe(t);
+      Array.prototype.forEach.call(t.children, function (c) { if (c !== s) e.observateurSuite.observe(c); });
+    }
+  }
+
+  function _majSuiteReglages() {
+    const e = _e, t = e && e.tuileReglages, s = e && e.suiteReglages;
+    if (!t || !s || t.hidden) return;
+    const suite = t.scrollHeight - t.scrollTop - t.clientHeight > 2;
+    if (s.hidden === suite) s.hidden = !suite;
   }
 
   // Boussole montrée ou masquée (config.js > getVue3DBoussole) ; masquée, rien ne bouge autour (joystick, 🪜).

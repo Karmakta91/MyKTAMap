@@ -70,7 +70,7 @@ qu'elle avait avant son premier `ctx.placer`.
 
 ## Comment il se lance
 
-1. **Déclencheur** : add-on **visible** → bouton **🎮 Add-ons**, dernière ligne de la tuile ⚙️ de la vue 3D (la
+1. **Déclencheur** : add-on **visible** → bouton **🎮 Add-ons**, première ligne de la tuile ⚙️ de la vue 3D (la
    rangée du haut tient sur une ligne au téléphone), montré seulement s'il y a au moins un add-on visible allumé ; un
    seul se lance tout de suite, plusieurs passent par un choix (`ktaConfirm`, boutons radio) ; rien pendant une
    greffe. Add-on **secret** → un code dans la vue 3D. `vue3dOutils.js > CODE_BAS` (décision produit) : 6 appuis vers le bas en moins
