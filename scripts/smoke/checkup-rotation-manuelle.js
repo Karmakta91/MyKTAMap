@@ -22,6 +22,8 @@
 const lancerNavigateur = require("./navigateur.js");
 const attendre = require("./attendre.js");
 const server = require("./server.js");
+// Copie sans data/test : le plan synthétique porte des POI fictifs, que R5 touche sous rotation.
+require("./plan-synthetique.js").avecPoi();
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const PLAN = "Relevé fictif de test";
