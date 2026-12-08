@@ -9,7 +9,8 @@
 // carte, suivant, avancer, poisJoignables, angle, distance }.
 // Carte des distances : Dijkstra sur le graphe en cache de RoadGraph depuis un point, limitée aux nœuds du niveau
 // (graphe.nodeLevels ; niveau null = plan à un niveau, tout le réseau) ; une seule carte sert à toutes les
-// silhouettes qui vont vers ce point (ou le fuient).
+// silhouettes qui vont vers ce point (ou le fuient). Un filtre d'arêtes facultatif (filtre(u, v) → false : arête
+// interdite, ex. tronçons qu'une voiture ne prend pas) vaut pour l'accroche, la carte et le pas suivant.
 // 🩸 Pathfinder.computeRoute reconstruit tout le réseau : jamais en boucle, jamais par silhouette.
 // ⚠️ contrat : rien n'apparaît dans un remblais, un effondrement ni une zone inaccessible du niveau (placeOk) ; un POI
 // joignable est à `horsTraceM` m au plus d'un tracé de son niveau, relié à la place du joueur, avec une place libre
@@ -82,12 +83,14 @@
     return !l || !l.size || l.has(niv);
   }
 
-  // Projection de p sur le segment du graphe le plus proche, parmi ceux du niveau (jonctions exclues).
-  function accrocher(g, p, niv) {
+  // Projection de p sur le segment du graphe le plus proche, parmi ceux du niveau (jonctions exclues) et permis par
+  // le filtre (facultatif).
+  function accrocher(g, p, niv, filtre) {
     let best = null;
     for (let i = 0; i < g.segments.length; i++) {
       const s = g.segments[i];
       if (s.level === "transit" || (Number.isInteger(niv) && Number.isInteger(s.level) && s.level !== niv)) continue;
+      if (filtre && !filtre(s.a, s.b)) continue;
       const a = g.nodes[s.a], b = g.nodes[s.b], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
       const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
       const x = a.x + t * dx, y = a.y + t * dy, d = Math.hypot(p.x - x, p.y - y);
@@ -127,11 +130,12 @@
     };
   }
 
-  // Carte des distances (px) depuis p sur le niveau niv → { g, dist, a, b, x, y, id, niveau } ou null (pas de réseau).
-  function carte(p, niv) {
+  // Carte des distances (px) depuis p sur le niveau niv → { g, dist, a, b, x, y, id, niveau, filtre } ou null (pas de
+  // réseau, ou aucun segment permis par le filtre).
+  function carte(p, niv, filtre) {
     const g = _graphe();
     if (!g) return null;
-    const s = accrocher(g, p, niv);
+    const f = typeof filtre === "function" ? filtre : null, s = accrocher(g, p, niv, f);
     if (!s) return null;
     const dist = new Float64Array(g.nodes.length).fill(Infinity), tas = _tas();
     [s.a, s.b].forEach(function (k) {
@@ -142,12 +146,12 @@
       const h = tas.tirer(), u = h[1];
       if (h[0] > dist[u]) continue;
       (g.edges[u] || []).forEach(function (e) {
-        if (!_surNiv(g, e.to, niv)) return;
+        if (!_surNiv(g, e.to, niv) || (f && !f(u, e.to))) return;
         const nd = h[0] + e.weight;
         if (nd < dist[e.to]) { dist[e.to] = nd; tas.pousser(nd, e.to); }
       });
     }
-    return { g: g, dist: dist, a: s.a, b: s.b, x: p.x, y: p.y, id: ++_id, niveau: niv };
+    return { g: g, dist: dist, a: s.a, b: s.b, x: p.x, y: p.y, id: ++_id, niveau: niv, filtre: f };
   }
 
   // Prochain point de o (px) vers l'origine de la carte (sens 1) ou en s'en éloignant (sens -1) : un nœud du réseau,
@@ -156,7 +160,7 @@
     const g = c.g, s1 = sens === -1 ? -1 : 1;
     if (o.carteId !== c.id || o.noeud === undefined || o.noeud === null) {
       o.carteId = c.id;
-      const s = accrocher(g, o, c.niveau);
+      const s = accrocher(g, o, c.niveau, c.filtre);
       if (!s || !Number.isFinite(c.dist[s.a]) && !Number.isFinite(c.dist[s.b])) { o.noeud = null; return null; }
       const cout = function (k) {
         return s1 * c.dist[k] + Math.hypot(g.nodes[k].x - o.x, g.nodes[k].y - o.y);
@@ -169,7 +173,7 @@
       if (s1 === 1 && (k === c.a || k === c.b)) { o.noeud = -1; return { x: c.x, y: c.y }; }
       let best = -1, bd = c.dist[k];
       (g.edges[k] || []).forEach(function (e) {
-        if (!_surNiv(g, e.to, c.niveau) || !Number.isFinite(c.dist[e.to])) return;
+        if (!_surNiv(g, e.to, c.niveau) || !Number.isFinite(c.dist[e.to]) || (c.filtre && !c.filtre(k, e.to))) return;
         if (s1 * (c.dist[e.to] - bd) < 0) { bd = c.dist[e.to]; best = e.to; }
       });
       o.noeud = k = best;
