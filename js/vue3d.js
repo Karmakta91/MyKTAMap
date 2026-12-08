@@ -92,7 +92,7 @@
     _majPassage, _majRonds, _majSurvol, _matsTextures, _montresAlt, _morceauxIti, _niveauxEdition, _pas,
     _passerEnLibre, _permisGreffe, _placerCamera, _poserTuilesIti, _prendreHauteurDuNiveau, _publierPosition,
     _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques, _refaireIti, _renduVoulu, _reprendreTuiles,
-    _sceneGreffe, _sigVoisins, _structuresEmpruntees, _trackerActif, _videDebouche, _voisinsPreparer,
+    _sceneGreffe, _sigVoisins, _structuresEmpruntees, _trackerActif, _versionDonnees, _videDebouche, _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
     _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
@@ -106,7 +106,8 @@
     _montresAlt, _morceauxIti, _niveauxEdition, _pas, _passerEnLibre, _permisGreffe, _placerCamera, _poserTuilesIti,
     _prendreHauteurDuNiveau, _publierPosition, _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques,
     _refaireIti, _renduVoulu, _reprendreTuiles, _sceneGreffe, _sigVoisins, _structuresEmpruntees, _trackerActif,
-    _videDebouche, _voisinsPreparer, _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente } = V); });
+    _versionDonnees, _videDebouche, _voisinsPreparer, _volumesDuNiveau, _volumesIti, _volumesItiAcces,
+    _zoneDePente } = V); });
 
   const URL_THREE = "lib/three/three.module.js";
   // Portée (m) : au-delà, brouillard noir complet et tuiles masquées. Réglage ⚙️ de l'appareil (config.js >
@@ -361,6 +362,7 @@
   let _appareils = {};               // canvas des textures déjà dessinés (_texturesPeintes : structures, parois, sol)
   const _appareilsMs = {};          // ms du premier dessin de chacun (checkup)
   let _tonMotif = null;             // teinte du motif de la roche par case (_tonRoche), une fois par page
+  const _pansMemo = new Map();      // découpage en pans d'une longue face de roche (_faceBrisee), une fois par page
   let _dernierGl = null;            // contexte de la dernière vue fermée (checkup : libéré ou non)
   let _derniereFermeture = null;    // "utilisateur" | "contexte" (checkup)
   let _derniereMontre = null;
@@ -481,6 +483,23 @@
     const calque = session ? "editor" : o.layerId;
     if (calque && g[calque] && map && typeof map.hasLayer === "function" && !map.hasLayer(g[calque])) return false;
     return typeof window.passeFiltreNiveau !== "function" || window.passeFiltreNiveau(o);
+  }
+
+  // État des filtres de la carte que la scène lit (_montre) : types et tags, calques cochés, niveaux visibles. Clé de
+  // _sigVoisins et garde du clic de filtre : FilterPanel notifie aussi sans rien changer (appliquerFiltreNiveau, 200 ms
+  // après la case), la scène n'est pas refaite pour autant (_imageCorps).
+  function _sigFiltres() {
+    const f = window._ktaRuntimeFilters || {}, g = window.dataLayerGroups || {}, map = window.map;
+    const cmp = function (a, b) { return String(a).localeCompare(String(b)); };
+    let s = "";
+    Object.keys(f).sort(cmp).forEach(function (k) {
+      const v = f[k];
+      s += k + ":" + (v instanceof Set ? Array.from(v).sort(cmp).join(",") : String(v)) + ";";
+    });
+    Object.keys(g).sort(cmp).forEach(function (k) {
+      s += k + (map && typeof map.hasLayer === "function" && map.hasLayer(g[k]) ? "1" : "0");
+    });
+    return s + "|" + JSON.stringify((window.APP_CONFIG || {}).visibleLevels || []);
   }
 
   function _filtrer(session, embarques, set, cle) {
@@ -2014,6 +2033,62 @@
     return tuiles;
   }
 
+  // Contenu de chaque tuile du plan (t.contenu = { cles, boites }) : une clé par objet, segment, pièce et arête qu'elle
+  // dessine, avec son emprise (liste de boîtes m [x0, z0, x1, z1] : une par segment d'une structure en ligne, qui peut
+  // traverser le plan). Lu par _reprendreTuiles : même contenu = même géométrie, et les entrées apparues ou disparues
+  // entre deux index (_boitesChangees) disent où la scène a changé.
+  // ⚠️ contrat : la clé dit tout ce que la tuile lit d'un objet qui peut changer sans que les données changent (filtre
+  // du liseré en galerie) ; la donnée elle-même est gardée par l'empreinte (_majDonnees), jamais reprise si elle a bougé.
+  function _contenuTuiles(tuiles, m, sc) {
+    const pts = function (o) {
+      const l = o.points, a = l[0], b = l[l.length - 1];
+      return (o.uid || "") + "|" + o.type + "|" + o.level + "|" + l.length + "|" + a.x + "," + a.y + "|" + b.x + "," +
+        b.y + (o._v3dDedans ? "|d" : "");
+    };
+    const boite = function (l) {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let i = 0; i < l.length; i++) {
+        const q = l[i];
+        if (!q) continue;
+        x0 = Math.min(x0, q.x / sc); x1 = Math.max(x1, q.x / sc);
+        z0 = Math.min(z0, q.y / sc); z1 = Math.max(z1, q.y / sc);
+      }
+      return [x0, z0, x1, z1];
+    };
+    tuiles.forEach(function (t) {
+      if (t.iti) return;
+      const cles = [], boites = [];
+      t.s.forEach(function (o) {
+        cles.push("s|" + pts(o));
+        if (!_estLigne(o.type)) { boites.push([boite(o.points)]); return; }
+        const l = [];
+        for (let i = 0; i + 1 < o.points.length; i++) l.push(boite([o.points[i], o.points[i + 1]]));
+        boites.push(l.length ? l : [boite(o.points)]);
+      });
+      t.z.forEach(function (o) { cles.push("z|" + pts(o)); boites.push([boite(o.points)]); });
+      t.r.forEach(function (r) {
+        cles.push("r|" + r.type + "|" + r.a.x + "," + r.a.y + "|" + r.b.x + "," + r.b.y + "|" + r.s0);
+        boites.push([boite([r.a, r.b])]);
+      });
+      t.p.forEach(function (p) {
+        cles.push("p|" + (p.uid || "") + "|" + _premierTag(p) + "|" + p.x + "," + p.y + "|" + p.level + "|" +
+          (p.nom || ""));
+        boites.push([boite([p])]);
+      });
+      t.g.forEach(function (i) {
+        const P = m.pieces[i];
+        cles.push("g|" + i);
+        boites.push([[P.x0 / sc, P.y0 / sc, P.x1 / sc, P.y1 / sc]]);
+      });
+      t.a.forEach(function (i) {
+        const r = m.aretes[i];
+        cles.push("a|" + i + "|" + (_typeTraceMontre(r.type) ? 1 : 0));
+        boites.push([boite([{ x: r.ax, y: r.ay }, { x: r.bx, y: r.by }])]);
+      });
+      t.contenu = { cles: cles, boites: boites };
+    });
+  }
+
   // Segment d'itinéraire du niveau de la scène (chevrons) : chaque point du chemin porte son niveau (pathfinder.js >
   // computeRoute), sinon celui du tracé (0 par défaut), la règle du ruban (_collecter).
   function _segmentDuNiveau(road, a, b, niveau) {
@@ -2100,13 +2175,47 @@
     return out;
   };
 
+  // Morceau déjà fait (tableaux typés p, n, c, uv : _murLigneMemo) posé à la suite de ce que le lot contient : copié
+  // une seule fois, par geometrie(), à sa place dans l'ordre des triangles. ⚠️ contrat : un lot qui a des morceaux
+  // n'est pas vide même si ses tableaux le sont (Lot.plein) ; couper() ne les lit pas (lots des volumes seulement).
+  Lot.prototype.ajouterMorceau = function (g) {
+    (this.morceaux || (this.morceaux = [])).push({ p: this.p.length, n: this.n.length, c: this.c.length,
+      uv: this.uv.length, g: g });
+  };
+
+  Lot.prototype.plein = function () { return this.p.length > 0 || !!this.morceaux; };
+
+  // Tableau typé `Type` : le tableau `k` du lot, ses morceaux insérés à leur place.
+  Lot.prototype._avecMorceaux = function (k, Type) {
+    const src = this[k], M = this.morceaux;
+    let n = src.length;
+    for (let i = 0; i < M.length; i++) n += M[i].g[k].length;
+    const out = new Type(n);
+    let de = 0, o = 0;
+    for (let i = 0; i < M.length; i++) {
+      const at = M[i][k], g = M[i].g[k];
+      out.set(src.slice(de, at), o); o += at - de; de = at;
+      out.set(g, o); o += g.length;
+    }
+    out.set(src.slice(de), o);
+    return out;
+  };
+
   Lot.prototype.geometrie = function () {
-    if (!this.p.length) return null;
+    if (!this.plein()) return null;
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.n), 3, true));
-    g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(this.c), 3, true));
-    if (this.uv.length) g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.morceaux) {
+      const uv = this._avecMorceaux("uv", Float32Array);
+      g.setAttribute("position", new THREE.BufferAttribute(this._avecMorceaux("p", Float32Array), 3));
+      g.setAttribute("normal", new THREE.BufferAttribute(this._avecMorceaux("n", Int8Array), 3, true));
+      g.setAttribute("color", new THREE.BufferAttribute(this._avecMorceaux("c", Uint8Array), 3, true));
+      if (uv.length) g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    } else {
+      g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+      g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.n), 3, true));
+      g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(this.c), 3, true));
+      if (this.uv.length) g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    }
     g.computeBoundingSphere();
     return g;
   };
@@ -2205,7 +2314,36 @@
   function _faceBrisee(lot, p, q, y0, y1, n, col, m) {
     const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
     const cle = p[0].toFixed(2) + "," + p[1].toFixed(2) + "," + q[0].toFixed(2) + "," + q[1].toFixed(2);
-    const alea = _aleaGraine(_hachage("pan," + cle)), T = _tonRoche(), nt = BRISE.ton, sig = [];
+    const T = _tonRoche();
+    // Découpage tiré une fois par page et par face exacte (_pansMemo) : le choix des origines (BRISE.essais tirages
+    // comparés sur toute la hauteur) faisait l'essentiel du coût d'une tuile ; refaire une tuile (filtre, hauteur,
+    // données) rejoue le même découpage, à l'identique.
+    const cleMemo = p[0] + "," + p[1] + "," + q[0] + "," + q[1] + "," + y0 + "," + y1 + "," + m + "," + (T ? 1 : 0);
+    let tir = _pansMemo.get(cleMemo);
+    if (!tir) {
+      tir = _tirerPans(cle, l, y0, y1, m, T);
+      if (_pansMemo.size >= PANS_MEMO_MAX) _pansMemo.clear();
+      _pansMemo.set(cleMemo, tir);
+    }
+    let s = 0;
+    for (let i = 0; i < tir.pans.length; i++) {
+      const t = tir.pans[i], pan = t[0], u = t[1], dv = t[2], u1 = u + t[3] * pan / m;
+      const a = [p[0] + dx * s / l, p[1] + dz * s / l], b = [p[0] + dx * (s + pan) / l, p[1] + dz * (s + pan) / l];
+      if (lot.ombre) _faceOmbree(lot, a, b, y0, y1, n, col, u, u1, m, dv);
+      else {
+        lot.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, col,
+          [u, y0 / m + dv, u1, y0 / m + dv, u1, y1 / m + dv, u, y1 / m + dv]);
+      }
+      s += pan;
+    }
+    _pansReleves().longues.set(cle, tir.sig);
+  }
+
+  // Pans d'une face de longueur l (m) → { pans: [[longueur m, u, décalage de v, sens]], sig (relevé du checkup) }.
+  // ⚠️ contrat : fonction pure de ses arguments (tirages graines par `cle`, teinte T fixée pour la page).
+  const PANS_MEMO_MAX = 20000;
+  function _tirerPans(cle, l, y0, y1, m, T) {
+    const alea = _aleaGraine(_hachage("pan," + cle)), nt = BRISE.ton, sig = [], pans = [];
     const case1 = function (x) { return ((Math.floor(x * nt) % nt) + nt) % nt; };
     // Écart de teinte entre deux colonnes du motif (u, décalage de v), sur la hauteur de la face.
     const ecart = function (ua, va, ub, vb) {
@@ -2219,7 +2357,6 @@
     for (let s = 0; s < l - 1e-6;) {
       let pan = (BRISE.pan[0] + alea() * (BRISE.pan[1] - BRISE.pan[0])) * m;
       if (l - s - pan < BRISE.pan[0] * m / 2) pan = l - s;
-      const a = [p[0] + dx * s / l, p[1] + dz * s / l], b = [p[0] + dx * (s + pan) / l, p[1] + dz * (s + pan) / l];
       let u = 0, dv = 0, sens = 1, mieux = Infinity;
       for (let k = 0; k < (fin && T ? BRISE.essais : 1); k++) {
         const uk = alea(), vk = alea(), sk = alea() < 0.5 ? -1 : 1;
@@ -2232,14 +2369,10 @@
       // Colonne où finit ce pan : la dernière qu'il montre (juste en deçà de u1).
       fin = [u1 - sens * 0.5 / nt, dv];
       sig.push(u.toFixed(4) + "/" + dv.toFixed(4) + "/" + sens + "/" + pan.toFixed(3));
-      if (lot.ombre) _faceOmbree(lot, a, b, y0, y1, n, col, u, u1, m, dv);
-      else {
-        lot.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, col,
-          [u, y0 / m + dv, u1, y0 / m + dv, u1, y1 / m + dv, u, y1 / m + dv]);
-      }
+      pans.push([pan, u, dv, sens]);
       s += pan;
     }
-    _pansReleves().longues.set(cle, sig);
+    return { pans: pans, sig: sig };
   }
 
   // Relevé des faces de roche (checkup, KtaVue3D.textures().pans) : longues → leurs pans, courtes laissées entières.
@@ -2288,6 +2421,53 @@
       });
     } finally { lot.ombre = O; }
     if (etendue) _e.piliersDebouche = (_e.piliersDebouche || 0) + 1;
+  }
+
+  // Mur en ligne de la structure `s` au pied du niveau (_murLigne sans débouché), sa géométrie gardée pour la vue
+  // ouverte (e.lignesMemo) : une structure en ligne peut traverser tout le plan, sa tuile est refaite à presque chaque
+  // filtre (_reprendreTuiles : elle est près de tout) et elle en était l'essentiel du coût. Rejouée à l'identique :
+  // mêmes sommets (Float32 relus en Float32), normales, couleurs, coordonnées de texture et relevé des pans, posés
+  // comme un morceau du lot (Lot.ajouterMorceau : copié une fois, à sa place).
+  // ⚠️ contrat : la clé dit tout ce qui fait la géométrie (sommets de `s`, échelle, épaisseur, hauteur, couleur,
+  // motif, ombre et décalage du lot, teinte de la roche) ; hors du niveau de la scène (voisin) ou sur un niveau à
+  // masses au sol (pied sur le fond : _fondPied), rien n'est gardé.
+  const LIGNES_MEMO_MAX = 1500000;   // nombres de position gardés au plus (Float32 : ~6 Mo), puis tout est vidé
+  function _murLigneMemo(lot, s, sc, ep, h, col, m) {
+    const e = _e;
+    if (e.niveau !== e.sceneNiveau || (e.masses && e.masses.length)) {
+      _murLigne(lot, s.points, sc, ep, h, col, m, null);
+      return;
+    }
+    let hp = 2166136261;
+    for (let i = 0; i < s.points.length; i++) {
+      const q = s.points[i];
+      hp = Math.imul(hp ^ (q ? Math.round(q.x * 1000) : -1), 16777619);
+      hp = Math.imul(hp ^ (q ? Math.round(q.y * 1000) : -1), 16777619);
+    }
+    const O = lot.ombre;
+    const cle = (s.uid || "") + "|" + s.type + "|" + s.points.length + "|" + hp + "|" + sc + "|" + ep + "|" + h + "|" +
+      col.r + "," + col.g + "," + col.b + "|" + m + "|" + (O ? O.sol + "," + O.plafond : "") + "|" + (lot.dv || 0) +
+      "|" + (lot.brise && m ? (_tonRoche() ? 2 : 1) : 0);
+    const memo = e.lignesMemo || (e.lignesMemo = { m: new Map(), n: 0 });
+    const g = memo.m.get(cle);
+    const pans = _pansReleves();
+    if (g) {
+      lot.ajouterMorceau(g);
+      g.longues.forEach(function (q) { pans.longues.set(q[0], q[1]); });
+      g.courtes.forEach(function (k) { pans.courtes.add(k); });
+      return;
+    }
+    const a = { p: lot.p.length, n: lot.n.length, c: lot.c.length, uv: lot.uv.length };
+    const sien = { longues: new Map(), courtes: new Set() };
+    e.pans = sien;
+    try { _murLigne(lot, s.points, sc, ep, h, col, m, null); } finally { e.pans = pans; }
+    sien.longues.forEach(function (v, k) { pans.longues.set(k, v); });
+    sien.courtes.forEach(function (k) { pans.courtes.add(k); });
+    if (memo.n > LIGNES_MEMO_MAX) { memo.m.clear(); memo.n = 0; }
+    memo.m.set(cle, { p: new Float32Array(lot.p.slice(a.p)), n: new Int8Array(lot.n.slice(a.n)),
+      c: new Uint8Array(lot.c.slice(a.c)), uv: new Float32Array(lot.uv.slice(a.uv)),
+      longues: Array.from(sien.longues.entries()), courtes: Array.from(sien.courtes) });
+    memo.n += lot.p.length - a.p;
   }
 
   // Pavés d'une structure en ligne (_murLigne) → [{ ring (contour de sens positif, m), l (longueur du segment, m) }].
@@ -2523,12 +2703,12 @@
 
   // `reprise` (passé par _majDonnees seul) : emprise d'un objet fini depuis la vue (_noterFin) ; les tuiles loin
   // de lui sont reprises telles quelles (_reprendreTuiles). Tout autre appel refait tout.
-  function _reindexer(reprise) {
-    const e = _e;
+  function _reindexer(opts) {
+    const e = _e, filtres = !!(opts && opts.filtres), reprise = filtres ? null : opts;
     e.reindexations++;
     const anciennes = e.tuiles;
     e.reprise = null;
-    if (!reprise) anciennes.forEach(_libererTuile);
+    if (!reprise && !filtres) anciennes.forEach(_libererTuile);
     const t0 = performance.now();
     const niveauAvant = e.niveau, renduAvant = e.rendu, hauteurAvant = e.hauteur;
     e.niveau = _niveauCourant();
@@ -2564,7 +2744,7 @@
     e.plongeLignes = plongeants.filter(function (s) { return !!s._v3dDedans; });
     e.structPente = new Map(); e.paroisCoupees = 0; e.zonesPente = 0;
     e.pansDebouche = null; e.debouchesDessines = 0;
-    if (!reprise) e.piliersBras = null;   // relevé des piliers à bras (_pilierBras) : tuiles reprises gardées
+    e.piliersBras = null;   // relevé des piliers à bras (_pilierBras) : rejoué par les tuiles reprises
     let tg = performance.now();
     // Grille des structures du niveau : par le cache (_cacheNiveau, lue seulement : _volumeContenant).
     if (e.galerie) e.volumes = null;
@@ -2597,11 +2777,16 @@
     e.volumesIti = e.volumesIti.concat(_volumesItiAcces(e.volPassages));
     const plan = d.roads.filter(function (r) { return r.type !== "itinerary"; });
     e.tuiles = _indexer(Object.assign({}, d, { roads: plan }), e.sc, e.tuilesActives ? TUILE : 0);
+    _contenuTuiles(e.tuiles, m, e.sc);
     mes.indexer = performance.now() - tq;
-    if (reprise) {
-      _reprendreTuiles(anciennes, reprise,
+    if (reprise || filtres) {
+      // Filtres seuls : tuiles reprises si les données sont celles de leur construction (version et empreinte lues).
+      const v = _versionDonnees(), lues = !filtres || (v !== null && v === e.donnees.version &&
+        e.tuilesEmpreinte === e.donnees.empreinte);
+      _reprendreTuiles(anciennes, reprise, lues &&
         niveauAvant === e.niveau && renduAvant === e.rendu && hauteurAvant === e.hauteur);
     }
+    e.tuilesEmpreinte = e.donnees.empreinte;
     _poserTuilesIti(d.roads.filter(function (r) { return r.type === "itinerary"; }));
     // Objets dessinés que la visée cherche sous le doigt (_objetAuPoint) : ni structures en galerie (pas dessinées),
     // ni itinéraire (calculé), ni jonction (jamais dessinée).
@@ -2636,6 +2821,7 @@
     tq = performance.now();
     _gererVoisins(false);
     mes.gererVoisins = performance.now() - tq;
+    e.filtresSig = _sigFiltres();
     mes.total = performance.now() - t0;
     Object.keys(mes).forEach(function (k) { mes[k] = Math.round(mes[k] * 10) / 10; });
     e.mesReindex = mes;
@@ -2761,8 +2947,17 @@
       } else if (niv !== e.niveau || (e.filtresChanges && !e.donnees.signal)) {
         // Filtres changés avec des données en attente (annulation, import) : une seule reconstruction, celle de
         // _majDonnees ; données inchangées, faite ici ensuite.
-        e.filtresChanges = false; e.itiChange = false; e.rondsChange = false; e.distTotChange = false;
+        e.filtresChanges = false; e.filtresCarte = false;
+        e.itiChange = false; e.rondsChange = false; e.distTotChange = false;
         _reindexer();
+      } else if (e.filtresCarte && !e.donnees.signal) {
+        // Filtres de la carte (FilterPanel.onChange) : refaits seulement s'ils ont changé depuis la dernière scène
+        // (_sigFiltres), et sans refaire les tuiles qu'ils ne touchent pas (_reindexer({ filtres })).
+        e.filtresCarte = false;
+        if (_sigFiltres() !== e.filtresSig) {
+          e.itiChange = false; e.rondsChange = false; e.distTotChange = false;
+          _reindexer({ filtres: true });
+        } else e.filtresSautes = (e.filtresSautes || 0) + 1;
       } else if (e.itiChange && !e.donnees.signal) {
         // Itinéraire seul changé : setRoads annonce aussi les données, leur relecture passe d'abord (elle refait
         // tout si le plan a changé avec lui) ; sinon ses tuiles et ses étapes, rien d'autre.
@@ -2878,10 +3073,10 @@
     _dansDebouche,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
-    _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _niveauCourant, _oeilMasse, _origineMotif,
+    _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
-    _refaireTuiles,
+    _refaireTuiles, _sigFiltres,
     _reindexer, _ruban, _rubanIti, _rubanSol, _segmentDuNiveau, _solColimacon, _solEn, _solMasse, _solMasseDe, _solPlace,
     _surColimacon, _surNiveau, _surPente, _surPenteDe, _t, _tab, _tenirColimacon, _toast, _typeTraceMontre, _videMasse, _zonesDebouche });
   V.partagerEtat("THREE", THREE, function (v) { THREE = v; });

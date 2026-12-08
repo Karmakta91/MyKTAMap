@@ -157,6 +157,10 @@
 // disque de ciel regardé en biais : aucun bord net (pixels d'une capture), visible au-delà de la portée.
 // Jonction de niveaux (53, =jonction-tremie) : zone jonction d'un calque qui porte la pente en mixte et structures, trémie
 // au-dessus de la montée (rayons verticaux à chaque pas, en montant et en descendant, 4 écarts, avec et sans zone).
+// Filtre changé sans tout refaire (60, =filtresincr) : trois rendus, trois niveaux (voisins « Tous »), structures
+// empruntées d'une zone jonction, calque : après chaque case du ≡ (type de structure, de zone, de tracé, tag, calque,
+// niveau, « Tout afficher »), la scène refaite en partie a la même empreinte qu'une vue rouverte au même endroit ;
+// des tuiles sont reprises, une notification sans changement ne refait rien.
 // Structures dans une trémie (54, =jonction-piliers) : pilier, mur et front du +1 à cheval sur la zone jonction
 // descendus jusqu'au plafond de la zone (à son sol au-dessus de leur base), ceux du 0 montés à son plafond, vus du 0
 // et du +1, écart +4 m et entremêlé.
@@ -14023,6 +14027,148 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
   await page.evaluate(prep);
   await page.evaluate(function () { window.KtaGalerie.invalider(); });
   return { ctx: ctx, page: page, erreurs: erreurs };
+}
+
+// ── 60. Filtre changé sans tout refaire (vue3d.js > _reindexer({ filtres }), _sigFiltres, _contenuTuiles ;
+// vue3dOutils.js > _reprendreTuiles ; KTA_V3D_SEUL=filtresincr) ────────────────────────────────────────────────────────
+// Plan FICTIF en mémoire, niveaux −1, 0, +1 (voisins « Tous ») : piliers de la session et d'un calque, front et mur en
+// ligne qui traversent le plan, zones, tracés, POI (dont une plaque posée sur un pilier), zone jonction 0 ↔ +1 dont
+// les piliers du +1 sont dessinés par le 0. Chaque étape change le ≡ de la carte, laisse la vue se refaire, relève
+// l'empreinte de la scène (etat({ scene }) : tuiles, voisins, volumes, compteurs), puis rouvre la vue au même endroit
+// (reconstruction complète, mêmes filtres) et compare. Preuve que la scène refaite en partie est la scène entière :
+// ni objet fantôme, ni objet perdu, sur le niveau actif comme sur les voisins.
+async function sectionFiltresIncrementaux(nav) {
+  const nom = "§ 60 ";
+  console.log("§ 60 — filtre changé sans tout refaire : même scène qu'une reconstruction complète");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-filtresincr", [-1, 0, 1], { "1": -21, "0": -25, "-1": -29 },
+    { "1": 2.5, "0": 2.5, "-1": 2.5 }, function () {
+      const P = window.__fxP;
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      const carre = function (x, z, c) { return rect(x - c, z - c, x + c, z + c); };
+      window.ktaNiveauxOccupes = function () { return [-1, 0, 1]; };
+      const st = [], emb = [];
+      for (let x = -28; x <= 28; x += 8) {
+        for (let z = -28; z <= 28; z += 8) {
+          st.push({ uid: "st_fi_0_" + x + "_" + z, type: "pilier-1", level: 0, points: carre(x + 1, z + 1, 0.8) });
+          emb.push({ uid: "st_fi_c_" + x + "_" + z, type: "pilier-2", level: 0, layerId: "lc_fi",
+            points: carre(x + 5, z + 5, 0.6) });
+          emb.push({ uid: "st_fi_m_" + x + "_" + z, type: "pilier-2", level: -1, points: carre(x + 3, z + 3, 0.7) });
+        }
+      }
+      st.push({ uid: "st_fi_a", type: "pilier-1", level: 1, points: rect(9.5, 3.5, 10.5, 4.5) });
+      st.push({ uid: "st_fi_b", type: "pilier-1", level: 1, points: rect(16.5, -4.5, 17.5, -3.5) });
+      st.push({ uid: "st_fi_h", type: "pilier-1", level: 1, points: carre(40, 30, 1) });
+      emb.push({ uid: "st_fi_front", type: "front-1", level: 0, layerId: "lc_fi",
+        points: [P(-60, -18), P(-20, -19), P(20, -17), P(60, -18)] });
+      emb.push({ uid: "st_fi_mur", type: "mur-ligne", level: 0, points: [P(-36, -30), P(-36, 30)] });
+      window.setStructures(st);
+      window.getAllEmbeddedStructures = function () { return emb; };
+      window.setZones([
+        { uid: "zn_fi_pente", type: "pente", level: 0, niveaux: [0, 1], points: rect(4, -6, 20, 6) },
+        { uid: "zn_fi_eau", type: "eau", level: 0, points: rect(-16, 8, -6, 14) },
+        { uid: "zn_fi_ina", type: "inaccessible", level: 0, points: rect(-30, -5, -24, 5) },
+        { uid: "zn_fi_rb", type: "remblais", level: 0, points: rect(22, 10, 30, 16) },
+        { uid: "zn_fi_eau_m", type: "eau", level: -1, points: rect(-10, -10, 0, 0) }]);
+      window.setRoads([
+        { uid: "rd_fi_0", type: "principal", level: 0, points: [P(-30, 0), P(2, 0)] },
+        { uid: "rd_fi_s", type: "secondaire", level: 0, points: [P(-10, -24), P(-10, 24)] },
+        { uid: "rd_fi_j", type: "jonction", level: 0, fromLevel: 0, toLevel: 1, points: [P(0, 0), P(30, 0)] },
+        { uid: "rd_fi_1", type: "principal", level: 1, points: [P(28, 0), P(60, 0)] },
+        { uid: "rd_fi_m", type: "principal", level: -1, points: [P(-30, 10), P(30, 10)] }]);
+      const poi = function (uid, nom, x, z, level, tag) {
+        const q = P(x, z);
+        return { id: uid, uid: uid, nom: nom, x: q.x, y: q.y, level: level, tags: [tag] };
+      };
+      window.setEditorPoints([poi("pt_fi_s", "Salle fictive", -4, 4, 0, "salle"),
+        poi("pt_fi_d", "Danger fictif", -14, -6, 0, "danger"),
+        poi("pt_fi_p", "Plaque fictive", 2.6, -6, 0, "plaque"),
+        poi("pt_fi_m", "Salle du dessous", 6, 12, -1, "salle")]);
+      window.dataLayerGroups.lc_fi = L.layerGroup().addTo(window.map);
+    });
+  const page = t.page;
+  try {
+    // Relevé après la scène refaite par le filtre, puis vue rouverte au même endroit (mêmes filtres) : empreintes.
+    const comparer = async function (rendu, etiquette, changer) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D, e0 = K.etat();
+        const r0 = e0.reindexations;
+        window.__fiChanger[q.etape]();
+        await window.__fxImages(90);
+        const e1 = K.etat({ scene: true });
+        const partiel = { reindex: e1.reindexations - r0, reprises: e1.tuilesReprises, scene: e1.scene };
+        await window.__fxOuvrir(8, 2, 150, 0, q.rendu);
+        K.reglerNiveauxVus("tous");
+        await window.__fxImages(90);
+        const e2 = K.etat({ scene: true });
+        const a = JSON.stringify(partiel.scene), b = JSON.stringify(e2.scene);
+        let ecart = null;
+        if (a !== b) {
+          const A = partiel.scene, B = e2.scene;
+          ecart = Object.keys(B).filter(function (k) { return JSON.stringify(A[k]) !== JSON.stringify(B[k]); })
+            .map(function (k) {
+              if (typeof B[k] !== "object" || !B[k]) return k;
+              const ks = Object.keys(Object.assign({}, A[k] || {}, B[k]));
+              return k + ":" + ks.filter(function (j) {
+                return JSON.stringify((A[k] || {})[j]) !== JSON.stringify(B[k][j]);
+              }).slice(0, 6).join(",");
+            });
+        }
+        return { reindex: partiel.reindex, reprises: partiel.reprises, egal: a === b, ecart: ecart,
+          tuiles: Object.keys(e2.scene.tuiles).length, voisins: Object.keys(e2.scene.voisins).join(","),
+          compte: e2.scene.compte };
+      }, { etape: changer, rendu: rendu });
+      verifier(r.egal && r.reindex === 1, nom + rendu + " — " + etiquette + " : même scène qu'une vue rouverte (" +
+        r.tuiles + " tuiles, voisins " + r.voisins + ", " + r.reprises + " reprises)", r);
+      return r;
+    };
+    await page.evaluate(function () {
+      const FP = window.FilterPanel, C = window.APP_CONFIG, g = window.dataLayerGroups.lc_fi;
+      const tout = function (l, sauf) { return new Set(l.filter(function (x) { return sauf.indexOf(x) < 0; })); };
+      window.__fiChanger = {
+        pilier: function () { FP.setFilters({ structTypes: tout(["pilier-1", "pilier-2", "front-1", "mur-ligne"], ["pilier-1"]) }); },
+        eau: function () { FP.setFilters({ zoneTypes: tout(["eau", "inaccessible", "remblais", "pente"], ["eau"]) }); },
+        secondaire: function () {
+          FP.setFilters({ roadTypes: tout(["principal", "secondaire", "jonction"], ["secondaire"]) });
+        },
+        danger: function () { FP.setFilters({ tags: tout(["salle", "danger", "plaque"], ["danger"]) }); },
+        calque: function () { window.map.removeLayer(g); FP.setFilters({}); },
+        calqueRemis: function () { g.addTo(window.map); FP.setFilters({}); },
+        dessous: function () { C.visibleLevels = [0, 1]; window.appliquerFiltreNiveau(); },
+        toutAfficher: function () {
+          C.visibleLevels = [-1, 0, 1]; window.appliquerFiltreNiveau();
+          FP.setFilters({ structTypes: null, zoneTypes: null, roadTypes: null, tags: null });
+        }
+      };
+    });
+    for (const rendu of ["mixte", "structures", "galerie"]) {
+      await page.evaluate(async function (rd) {
+        await window.__fxOuvrir(8, 2, 150, 0, rd);
+        window.KtaVue3D.reglerNiveauxVus("tous");
+        await window.__fxImages(60);
+      }, rendu);
+      const etapes = [["pilier", "pilier-1 masqué (session, empruntés du +1, plaque déplacée)"],
+        ["eau", "zone « eau » masquée en plus"], ["secondaire", "tracé secondaire masqué en plus (liseré en galerie)"],
+        ["danger", "tag « danger » masqué en plus"], ["calque", "calque décoché (pilier-2 et front)"],
+        ["calqueRemis", "calque recoché"], ["dessous", "niveau −1 masqué (voisin retiré)"],
+        ["toutAfficher", "« Tout afficher »"]];
+      let reprises = 0;
+      for (const et of etapes) reprises += (await comparer(rendu, et[1], et[0])).reprises;
+      verifier(reprises > 0, nom + rendu + " : des tuiles reprises telles quelles (" + reprises + " sur les étapes)",
+        reprises);
+    }
+    // Notification sans changement (appliquerFiltreNiveau, 200 ms après une case) : rien n'est refait.
+    const n = await page.evaluate(async function () {
+      const K = window.KtaVue3D, e0 = K.etat();
+      window.FilterPanel.onLevelChange();
+      await window.__fxImages(20);
+      const e1 = K.etat();
+      return { reindex: e1.reindexations - e0.reindexations, sautes: e1.filtresSautes - e0.filtresSautes };
+    });
+    verifier(n.reindex === 0 && n.sautes === 1, nom + "notification du ≡ sans changement : scène gardée", n);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
 }
 
 // ── 59. Mini-carte et bandeau de guidage au téléphone (vue3dOutils.js > _majSousHaut, _majMiniCarteCote, ResizeObserver de
@@ -29439,6 +29585,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "feuille") await sectionFeuilleRoute(nav);
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
+    if (!SEUL || SEUL === "filtresincr") await sectionFiltresIncrementaux(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);
     if (!SEUL || SEUL === "capture") {
       await sectionCapture(nav);

@@ -219,7 +219,13 @@
     e.tuiles.forEach(function (t) {
       const d = _distTuile(t, px, pz);
       if (d <= rVue) {
-        if (!t.obj && (tout || construites < TUILES_PAR_IMAGE)) { _construireTuile(t); _voilerTuile(t); construites++; }
+        if (!t.obj && (tout || construites < TUILES_PAR_IMAGE)) {
+          const avant = _releverCompteurs();
+          _construireTuile(t);
+          _voilerTuile(t);
+          t.compteurs = _partCompteurs(avant);
+          construites++;
+        }
         if (!t.obj) reste = true;
         if (t.obj && !t.obj.visible) { t.obj.visible = true; e.sale = true; }
       } else if (d > rGarde) {
@@ -231,6 +237,63 @@
     if (construites) e.msTuiles += performance.now() - t0;
     e.construitesImage = construites;
     e.tuilesReste = reste;
+  }
+
+  // Compteurs du relevé (etat) tenus par la construction d'une tuile : sa part est gardée sur elle (t.compteurs) et
+  // rejouée quand elle est reprise telle quelle (_reprendreTuiles) ; sans cela, une scène refaite en partie ne
+  // compterait que ses tuiles refaites. ⚠️ contrat : un compteur ajouté à la construction d'une tuile va dans une de
+  // ces listes (nombres ajoutés ; tables nom → nombre ; tableaux ; Map par objet).
+  const COMPTEURS = { nombres: ["poiMasques", "facesRemblais", "facesEboulis", "zonesTube", "poiTube", "halos",
+    "zonesCreusees", "paroisCoupees", "zonesPente", "piliersDebouche", "debouchesDessines", "piedsMasse", "frontsMasse",
+    "trianglesMasses"], tables: ["zonesDecoupees", "rubans", "liseres", "pansDebouche"], tableaux: ["rideaux"],
+    maps: ["piliersBras"] };
+
+  function _releverCompteurs() {
+    const e = _e, r = {};
+    COMPTEURS.nombres.forEach(function (k) { r[k] = e[k] || 0; });
+    COMPTEURS.tables.forEach(function (k) { r[k] = Object.assign({}, e[k] || {}); });
+    COMPTEURS.tableaux.forEach(function (k) { r[k] = (e[k] || []).length; });
+    COMPTEURS.maps.forEach(function (k) { r[k] = new Map(e[k] || []); });
+    r.trianglesMasseMax = e.trianglesMasseMax || 0;
+    return r;
+  }
+
+  function _partCompteurs(avant) {
+    const e = _e, p = { nombres: {}, tables: {}, tableaux: {}, maps: {} };
+    COMPTEURS.nombres.forEach(function (k) { if ((e[k] || 0) !== avant[k]) p.nombres[k] = (e[k] || 0) - avant[k]; });
+    COMPTEURS.tables.forEach(function (k) {
+      const t = e[k] || {}, a = avant[k];
+      Object.keys(t).forEach(function (c) {
+        if (typeof t[c] !== "number" || t[c] === (a[c] || 0)) return;
+        (p.tables[k] || (p.tables[k] = {}))[c] = t[c] - (a[c] || 0);
+      });
+    });
+    COMPTEURS.tableaux.forEach(function (k) {
+      if ((e[k] || []).length > avant[k]) p.tableaux[k] = e[k].slice(avant[k]);
+    });
+    COMPTEURS.maps.forEach(function (k) {
+      (e[k] || new Map()).forEach(function (v, c) {
+        if (avant[k].get(c) !== v) (p.maps[k] || (p.maps[k] = new Map())).set(c, v);
+      });
+    });
+    if ((e.trianglesMasseMax || 0) > avant.trianglesMasseMax) p.trianglesMasseMax = e.trianglesMasseMax;
+    return p;
+  }
+
+  function _rejouerCompteurs(p) {
+    const e = _e;
+    if (!p) return;
+    Object.keys(p.nombres).forEach(function (k) { e[k] = (e[k] || 0) + p.nombres[k]; });
+    Object.keys(p.tables).forEach(function (k) {
+      if (!e[k]) e[k] = {};
+      Object.keys(p.tables[k]).forEach(function (c) { e[k][c] = (e[k][c] || 0) + p.tables[k][c]; });
+    });
+    Object.keys(p.tableaux).forEach(function (k) { e[k] = (e[k] || []).concat(p.tableaux[k]); });
+    Object.keys(p.maps).forEach(function (k) {
+      if (!e[k]) e[k] = new Map();
+      p.maps[k].forEach(function (v, c) { e[k].set(c, v); });
+    });
+    if (p.trianglesMasseMax) e.trianglesMasseMax = Math.max(e.trianglesMasseMax || 0, p.trianglesMasseMax);
   }
 
   // Distance (m) de (px, pz) au carré d'une tuile (0 dedans).
@@ -1613,7 +1676,8 @@
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
     _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,
     _niveauxEdition, _orienterSoleil, _panner, _pas, _passerEnLibre, _placerCamera, _pointLibre, _porteeVoulue,
-    _rattacher, _rayonScene, _rayonVue, _rayons, _rayonsBloques, _reculMax, _renduVoulu, _toucher, _viseeCamera,
+    _rattacher, _rayonScene, _rayonVue, _rayons, _rayonsBloques, _reculMax, _rejouerCompteurs, _renduVoulu, _toucher,
+    _viseeCamera,
     basculerRendu, changerNiveau, incliner, limiterPortee, niveauEdition, panner, reglerFaisceau, reglerLampe,
     reglerPleinJour, reglerPortee, surPlace, zoomer });
 })();

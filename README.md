@@ -944,6 +944,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — vue 3D : un filtre ne refait plus toute la scène (branche `vue3d-filtres-sans-reindexer`)
+
+- ⚡ **Cocher ou décocher un filtre ≡ dans la vue 3D ne fige plus l'image** (`js/vue3d.js > _reindexer({ filtres })`, `_sigFiltres`, `_contenuTuiles` ; `js/vue3dOutils.js > _reprendreTuiles` ; `vue3d.md` § Filtres) : seules les tuiles que le filtre touche sont refaites, les autres sont reprises telles quelles (même contenu, rien de changé à moins de 4 m), leurs compteurs rejoués. La scène n'est plus refaite une deuxième fois 200 ms après la case (le panneau notifie sans rien changer). Téléphone émulé, processeur ×4, relevé fictif : 316 à 441 ms d'image figée (et deux reconstructions) par case avant, 56 à 90 ms après.
+- 🪨 **Tuiles moins chères à refaire, pour tout** (filtre, hauteur, données) : le découpage en pans d'une longue face de roche est tiré une fois par page (`_pansMemo`), et la géométrie d'un front ou d'un mur en ligne qui traverse le plan est gardée pour la vue ouverte (`_murLigneMemo`, `Lot.ajouterMorceau`). Index des faces des structures en clés numériques (`vue3dNiveaux.js > _caseFace`). 🛡️ `checkup-vue-3d.js` § 60 (`KTA_V3D_SEUL=filtresincr`) : après chaque case (structure, zone, tracé, tag, calque, niveau, « Tout afficher »), la scène refaite en partie a la même empreinte qu'une vue rouverte au même endroit, trois rendus, trois niveaux, structures empruntées d'une zone jonction.
+
 #### Après la v2.39.0 — tuile ⚙️ de la vue 3D : indice de suite, 🎮 en tête (branche `vue3d-tuile-suite`)
 
 - ⬇️ **La tuile ⚙️ de la vue 3D montre qu'elle a une suite** (`js/vue3dInterface.js > _monterSuiteReglages`, `css/vue3d.css > .kta-v3d-reglages-suite`, `ui.md` § Vue 3D) : quand elle déborde (téléphone en paysage, et en portrait dès que 🎮 et les niveaux s'ajoutent), un dégradé et un chevron restent au bas visible tant qu'on n'a pas défilé jusqu'au bout ; un toucher sur le chevron fait défiler. Rien ne disait qu'il fallait glisser.
