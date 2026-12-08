@@ -1,8 +1,8 @@
 {
-  "version": "v2.39.0",
-  "released": "2026-12-07",
+  "version": "v2.40.0",
+  "released": "2026-12-08",
   "notes": [
-    "🧊 Vue 3D : l'escalier en colimaçon a une cage ronde, une rampe et une margelle autour de sa bouche ; les puits ont leur margelle et un garde-corps côté salle, et un escalier peut descendre à ciel ouvert dans un sol abaissé qui débouche.",
-    "🗺️ « Mettre à jour le plan » garde les tuiles du plan : c'est bien plus rapide, sans perte de qualité. Un téléphone qui ne peut pas ouvrir l'image en entier le dit, au lieu de produire un plan réduit."
+    "🔋 Vue 3D : immobile, elle ne calcule plus rien (moins de batterie, moins de chauffe) ; cocher un filtre ne fige plus l’image, et faire défiler ses réglages au doigt ne déclenche plus une ligne par erreur.",
+    "🎮 Nouveau : Cavale, un jeu libre à pied ou en voiture dans tes galeries, depuis les réglages de la vue 3D (Add-ons). Vérifier le plan : la fiche d’un point ne passe plus sous le bandeau de revue."
   ]
 }

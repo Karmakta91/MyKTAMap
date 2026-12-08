@@ -557,6 +557,7 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 **⚙️** abre una pequeña ficha **Ajustes** debajo, cada ajuste escrito con todas las letras. Se cierra con ⚙️, Esc o un toque en otro sitio.
 
 - **🧭 Seguimiento / 🕹️ Libre**: ver arriba.
+- **Add-ons** (primera fila, visible si hay al menos uno activado): lanza un juego basado en la vista 3D, como **Cavale**, un juego libre a pie o en coche por tus galerías (transeúntes, policía, coches). Necesita un plano con estructuras y al menos 10 POI accesibles. Un interruptor por add-on en ⚙️ Configuración › Add-ons.
 - **✏️ Edición** (antes vista aérea; o la tecla V): te ves desde arriba, y se maneja como un mapa.
 - ✏️ **Zoom** (de 6 a 150 m de distancia): pellizca con dos dedos, rueda del ratón, teclas = / - o botones **+ / −** abajo a la derecha (casilla **Botones de zoom** de la pantalla de inicio, desactivada por defecto). Al alejar, el suelo (y el plano en el suelo 🗺️ si está activado) se extiende con la vista; pilares, muros y puntos siguen dibujados hasta 100 m alrededor del centro de la vista, para no cargar el teléfono.
 - ✏️ **Inclinación** (de casi vertical a rasante): desliza dos dedos juntos hacia arriba o abajo, **Mayús + rueda**, RePág / AvPág o, con la misma casilla, los botoncitos ▲ ▼ junto a + / −. El ⌖ se queda siempre.

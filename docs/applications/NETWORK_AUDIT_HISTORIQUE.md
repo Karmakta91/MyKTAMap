@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.40.0 (vue 3D au repos, jeu Cavale, Vérifier le plan)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Les fichiers d’un add-on ne sont plus téléchargés à l’installation de l’app : seulement au premier lancement de ce jeu, depuis le même site, puis rangés dans un cache à part sur l’appareil (`myktamap-addons`), qui sert ensuite hors ligne. Un add-on jamais lancé ne coûte donc aucun téléchargement.
+
 ### v2.39.0 (escaliers et puits finis en 3D, mise à jour du plan sans retuilage, prise des add-ons)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Mettre à jour un plan relit les tuiles dans le ZIP du plan, déjà sur l'appareil. Un add-on qui déclare une bibliothèque charge ses fichiers depuis le même site, comme ses propres fichiers, et ils sont gardés hors ligne avec lui.

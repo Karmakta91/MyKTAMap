@@ -557,6 +557,7 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 **⚙️** ouvre une petite tuile **Réglages** sous lui, chaque réglage écrit en clair. Elle se ferme par ⚙️, Échap ou un toucher ailleurs.
 
 - **🧭 Suivi / 🕹️ Libre** : voir ci-dessus.
+- **Add-ons** (première ligne, montrée s’il y en a un d’allumé) : lance un jeu greffé à la vue 3D, comme **Cavale**, un jeu libre à pied ou en voiture dans tes galeries (passants, police, voitures). Il demande un plan avec des structures et au moins 10 POI joignables. Un interrupteur par add-on dans ⚙️ Configuration › Add-ons.
 - **✏️ Édition** (ex-vue plongeante ; ou touche V) : tu te vois d'au-dessus, et elle se manie comme une carte.
 - ✏️ **Zoom** (de 6 à 150 m de recul) : pincer à deux doigts, molette, touches = / - ou boutons **+ / −** en bas à droite (case **Boutons de zoom** de l'accueil, décochée par défaut). En dézoomant, le sol (et le plan au sol 🗺️ s'il est allumé) s'étend avec la vue ; piliers, murs et points restent dessinés jusqu'à 100 m autour du centre de la vue, pour ménager le téléphone.
 - ✏️ **Inclinaison** (de presque verticale à rasante) : glisser deux doigts ensemble vers le haut ou le bas, **Maj + molette**, PageUp / PageDown ou, avec la même case, les petits boutons ▲ ▼ à côté de + / −. Le ⌖ reste toujours.

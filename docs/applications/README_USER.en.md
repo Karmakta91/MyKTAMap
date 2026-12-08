@@ -557,6 +557,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 **⚙️** opens a small **Settings** tile below it, each setting written out. It closes with ⚙️, Esc or a touch elsewhere.
 
 - **🧭 Follow / 🕹️ Free**: see above.
+- **Add-ons** (first row, shown when at least one is switched on): starts a game built on the 3D view, such as **Cavale**, a free-roaming game on foot or by car through your galleries (passers-by, police, cars). It needs a plan with structures and at least 10 reachable POIs. One switch per add-on in ⚙️ Settings › Add-ons.
 - **✏️ Edit** (formerly bird's-eye view; or the V key): you see yourself from above, and it handles like a map.
 - ✏️ **Zoom** (from 6 to 150 m back): pinch with two fingers, mouse wheel, the = / - keys or the **+ / −** buttons at the bottom right (home **Zoom buttons** box, off by default). Zooming out, the floor (and the 🗺️ plan on the floor, if on) spreads with the view; pillars, walls and points stay drawn up to 100 m around the centre of the view, to spare the phone.
 - ✏️ **Tilt** (from almost vertical to low): slide two fingers together up or down, **Shift + wheel**, PageUp / PageDown or, with the same box, the small ▲ ▼ buttons next to + / −. The ⌖ always stays.
