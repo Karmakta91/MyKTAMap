@@ -14,7 +14,8 @@
 
   const V = window.KtaVue3DInterne;
   const { BRUIT_CAP, INCLINAISON, LARGEUR_TRACE, Lot, MASSE, PANNEAU_REDUIT, PORTEE, RAFALE, RECUL, SOL_PAR_RECUL,
-    TOUCHES, TOUCHES_INCLINAISON, TOUCHES_ZOOM, TOUCHE_VUE, _allerFavori, _annoncerNiveau, _appliquerVue, _auDessus,
+    TOUCHES, TOUCHES_INCLINAISON, TOUCHES_ZOOM, TOUCHE_VUE, _allerFavori, _annoncerNiveau, _appliquerVue, _armerReveil,
+    _auDessus,
     _basculerBoussole, _basculerReglageHauteur, _basculerReglages, _bouton, _centreScene, _champFiche,
     _choixRecherche, _chuteDepuis, _collecter, _couleur, _couleurJonction, _couleursIti, _dansPlan,
     _demiLargeurGalerie, _dessusIti, _enChute, _epaisseurLigne, _estDanger, _estLigne, _estPassage, _fermerFiche,
@@ -23,9 +24,11 @@
     _majBoutonsIncl, _majPassage, _majPortails, _majRonds, _majSolActif, _monterScene, _niveauPointIti,
     _niveauxEdition, _ouvrirFiltres, _ouvrirHauteursNiveaux, _ouvrirMenuHaut, _ouvrirOutil, _ouvrirRecherche,
     _panneau, _panner, _passerEnLibre, _penteDuTroncon, _placerCamera, _pointSol, _pointsMontres, _raccourciCarte,
-    _rechercheDispo, _recouverte, _refaireCartes, _refaireTuiles, _reindexer, _rejouerCompteurs, _retrouver, _ruban,
+    _rechercheDispo, _recouverte, _refaireCartes, _refaireTuiles, _reindexer, _rejouerCompteurs, _retrouver, _reveiller,
+    _ruban,
     _segmentDuNiveau,
     _solEn, _solPlace, _surPenteDe, _t, _tab, _tabulation, _texturesVoulues, _toast, _tolerancePlan, _toucher,
+    _trackerAttend,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
     reglerPortee, surPlace, zoomer } = V;
@@ -41,6 +44,7 @@
 
   const HAUTEUR_PAS_FIN = 5;                      // m : pas de 0,1 m jusque-là, 0,5 m au-delà (160 touches sinon)
   const APPUI_CLIC = 1000;          // ms : click d'un toucher (pointerdown juste avant), pas du clavier (_brancher)
+  const TUILE_GLISSE = 8;           // px : au-delà, un doigt posé sur une ligne de la tuile ⚙️ défile (_brancher)
   // Gestes de la caméra libre (vue plongeante) : un doigt ne déplace la vue qu'au-delà de TAPE.bouge px (un toucher
   // qui pose un sommet bouge toujours d'un ou deux px). Deux doigts : la rotation du cap s'engage à `rot`° de la pose
   // (arc d'au moins `arc` px, sinon deux doigts serrés tourneraient au moindre tremblement), à `rotPince`° une fois le
@@ -1227,11 +1231,25 @@
     return { bandeau: src, chevrons: src && Number.isFinite(src.s) && Number.isFinite(src.sCible) ? src : null };
   }
 
+  function _sigGuidage() {
+    const e = _e;
+    return e.pos.x + "|" + e.pos.y + "|" + Math.round(e.cap) + "|" + e.niveau + "|" + e.mode;
+  }
+
+  // Guidage en retard (sa cadence : GUIDAGE_MS) : relecture forcée, ou place, cap, niveau ou mode changés depuis sa
+  // dernière lecture avec un itinéraire tracé. La boucle reste éveillée jusqu'à la lecture suivante (vue3d.js >
+  // _eveillee) : endormie, la ronde de la minuterie pouvait la repousser jusqu'à 2 × GUIDAGE_MS.
+  function _guidageAttend() {
+    const e = _e;
+    return !!e.guidageForce || (_sigGuidage() !== e.guidageSig && !!_itineraire());
+  }
+
   function _majGuidage(ts) {
     const e = _e;
     if (!e.guidageForce && ts - (e.guidageT || 0) < GUIDAGE_MS) return;
     e.guidageT = ts;
     e.guidageForce = false;
+    e.guidageSig = _sigGuidage();
     const g = _lireGuidage();
     _placerBandeau(e.survol ? _bandeauSurvol(g.bandeau) : g.bandeau, false, g.coupe);
     _veillerSurvol();
@@ -1807,6 +1825,7 @@
     sv.raisonPause = sv.pause ? raison || "bouton" : null;
     if (sv.haut && !sv.pause) _poserSurvolHaut(sv);
     _majBarreSurvol();
+    _reveiller();
     return true;
   }
 
@@ -1940,6 +1959,7 @@
       cap: Number.NaN, f: null, presences: null, pinces: new Map(), pince: null, tape: null, appui: 0,
       fonds: 0, majs: 0, msFond: 0, msFondMax: 0, msMaj: 0, msMajMax: 0, msMajSomme: 0, dernieres: [],
       fleche: 0 };
+    _armerReveil(e.mc, ["sale", "fondSale"]);
     e.mc.fondCtx = e.mc.fond.getContext("2d");
     _majLibelleMiniCarte();
   }
@@ -2386,6 +2406,17 @@
     if (m.dernieres.length > 30) m.dernieres.shift();
   }
 
+  // Mini-carte en retard sur la place, le cap ou un signal (sa cadence : MINI_CARTE.ms) : la boucle reste éveillée
+  // jusqu'à son dessin (vue3d.js > _eveillee). Médaillon sans taille (rien à peindre) : non.
+  function _miniCarteAttend() {
+    const e = _e, m = e.mc;
+    if (!m || m.el.hidden || e.perdu) return false;
+    const dc = Math.abs(((e.cap - m.cap + 540) % 360) - 180);
+    const loin = !(Math.hypot(e.pos.x / e.sc - m.x, e.pos.y / e.sc - m.z) < MINI_CARTE.bouge);
+    const attend = m.sale || m.fondSale || loin || !(dc < BRUIT_CAP);
+    return attend && m.el.clientWidth > 0;
+  }
+
   function _peindreMiniCarte(x, z, k) {
     const e = _e, m = e.mc, ctx = m.ctx, S = m.taille, f = m.f, j = _jetonsSombres(), d = m.densite;
     const ruban = _couleursIti().hexRuban;
@@ -2785,6 +2816,24 @@
   function _brancher() {
     const e = _e, l = e.ecouteurs;
     const on = function (cible, type, f, opt) { cible.addEventListener(type, f, opt); l.push([cible, type, f, opt]); };
+    // Réveil de la boucle au repos (vue3d.js > _reveiller) : tout toucher, clic, touche, saisie ou molette, dans la
+    // vue comme dans une fenêtre de l'app posée dessus (≡, Tracker…), en capture (avant qu'un écouteur ne l'arrête) ;
+    // un survol de la souris sur la vue ; taille, orientation ; onglet revu. L'image qui suit relit tout ; rien à
+    // faire, la boucle se rendort.
+    const reveil = function () { _reveiller(); };
+    const passif = { capture: true, passive: true };
+    ["pointerdown", "pointerup", "pointercancel", "click", "keydown", "keyup", "input", "change", "wheel"]
+      .forEach(function (t) { on(document, t, reveil, passif); });
+    on(e.ov, "pointermove", reveil, passif);
+    on(window, "resize", reveil);
+    on(window, "orientationchange", reveil);
+    on(document, "visibilitychange", function () { if (!document.hidden) _reveiller(); });
+    // Capteurs du tracker (tracking.js : cap par deviceorientation, pas par devicemotion) : en suivi, réveil seulement
+    // si la place ou le cap du tracker ont bougé (_trackerAttend) ; un appareil posé ne réveille rien.
+    const sonde = function () { if (_e === e && !e.raf && _trackerAttend()) _reveiller(); };
+    ["deviceorientationabsolute", "deviceorientation", "devicemotion"].forEach(function (t) {
+      on(window, t, sonde, { passive: true });
+    });
     // Boutons maintenus (déplacement) : pointerdown → actif jusqu'au relâchement ou à la sortie du bouton.
     const relacher = function () {
       ["av", "ar", "tg", "td", "ga", "dr"].forEach(function (k) { e.touches[k] = false; });
@@ -2845,6 +2894,13 @@
       // Au doigt, + / − et inclinaison attendent le click : un doigt de pincement posé dessus n'agit pas (_brancher,
       // geste de la scène).
       if (ev.pointerType === "touch" && /^(zoom|incl)(Plus|Moins)$/.test(a)) { e.appui = null; return; }
+      // Ligne de la tuile ⚙️ au doigt (ou au stylet) : agit au lâcher, si le doigt n'a ni bougé ni fait défiler la
+      // tuile (décision produit : un défilement commencé sur une ligne ne la bascule pas) ; souris et autres : au
+      // pointerdown.
+      if ((ev.pointerType === "touch" || ev.pointerType === "pen") && e.tuileReglages && e.tuileReglages.contains(b)) {
+        e.appuiTuile = { b: b, a: a, id: ev.pointerId, x: ev.clientX, y: ev.clientY, haut: e.tuileReglages.scrollTop };
+        return;
+      }
       if (_agirBouton(a, b, ev)) return;
       ev.preventDefault();
       _codeBas(a === "ar");
@@ -2854,6 +2910,21 @@
     });
     on(window, "pointerup", relacher);
     on(window, "pointercancel", relacher);
+    // Lâcher d'un doigt posé sur une ligne de la tuile ⚙️ : l'action, sauf défilement (TUILE_GLISSE px du doigt ou de
+    // la tuile) ou annulation (pointercancel : le navigateur a pris le geste pour défiler). 🩸 Le click qui suit (pas
+    // toujours envoyé) n'agit pas une 2e fois : appui posé au lâcher (APPUI_CLIC).
+    const lacherTuile = function (ev) {
+      const p = e.appuiTuile, t = e.tuileReglages;
+      if (!p || p.id !== ev.pointerId) return;
+      e.appuiTuile = null;
+      e.appui = { b: p.b, t: performance.now() };
+      if (ev.type !== "pointerup" || !t || t.hidden || !p.b.isConnected || p.b.disabled) return;
+      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > TUILE_GLISSE) return;
+      if (Math.abs(t.scrollTop - p.haut) > TUILE_GLISSE) return;
+      _agirBouton(p.a, p.b, null);
+    };
+    on(window, "pointerup", lacherTuile, true);
+    on(window, "pointercancel", lacherTuile, true);
     // Survol : un toucher sur la scène ou dans la zone du joystick l'arrête (le geste continue : regard, joystick) ;
     // vu d'en haut, la scène touchée le met en pause (_survolDoigtLeve), le joystick l'arrête en marchant.
     on(e.ov, "pointerdown", function (ev) {
@@ -3229,10 +3300,12 @@
     on(window, "blur", function () { relacher(); _lacherStick(); });
     on(window, "resize", function () { _majSousHaut(); });
     // Rangée du haut et bandeau suivis en taille (rotation, consigne plus longue, rangée sur deux lignes) : voir
-    // l'en-tête de la mini-carte. Débranché par _demonter.
+    // l'en-tête de la mini-carte ; le canevas aussi (sa taille change sans redimensionner la fenêtre : la boucle
+    // endormie se réveille, _redimensionner). Débranché par _demonter.
     if (typeof ResizeObserver === "function") {
-      e.observateurTaille = new ResizeObserver(function () { _majSousHaut(); });
+      e.observateurTaille = new ResizeObserver(function () { _majSousHaut(); _reveiller(); });
       e.observateurTaille.observe(e.haut);
+      e.observateurTaille.observe(e.cv);
       if (e.bandeau) e.observateurTaille.observe(e.bandeau);
       V.poserEtat("_observateursTaille", _observateursTaille + 1);
     }
@@ -3421,6 +3494,7 @@
   }
 
   Object.assign(V, { DESSIN, DESSIN_AVALER, GROUPES_DESSIN, TAPE, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur,
+    _guidageAttend, _miniCarteAttend,
     _appliquerFichesObjets, _appliquerGuidage, _appliquerMiniCarte, _appliquerTextures, _arreterSurvol,
     _basculerTextures, _basculerTexturesHD, _brancher, _dessinActif, _dessinPermis, _donneesMiniCarte, _etatDessin,
     _etatMiniCarte, _etatSurvol, _fichesObjets, _guidageMontre, _hebergerBandeau, _horsTrace, _insererAuSol,

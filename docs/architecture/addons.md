@@ -135,7 +135,7 @@ qui vit avec la vue ouverte ; sans greffon, la vue ne crée rien (ni calque, ni 
 | `scene(ctx, "greffe")` | à la greffe | poser ses objets dans `ctx.groupe`, son interface dans `ctx.hud`, `ctx.regler(…)` |
 | `scene(ctx, "refaite")` | scène refaite : niveau, rendu, hauteur, filtres, itinéraire, données du plan changées pendant la vue (objet ajouté, modifié, supprimé, annulé, calque rapatrié ou restitué, légende) | se recaler (ex. autre niveau) ; `ctx.bloque` / `ligneBloquee` / `libre` lisent déjà les nouvelles données : un greffon qui en tient un cache (carte des distances…) le refait ici |
 | `scene(ctx, "reprise")` | après une perte du contexte WebGL | 🩸 `ctx.groupe` et `ctx.camera` sont **neufs** : tout refaire, **jamais** `dispose()` sur les objets d'avant (morts avec l'ancien contexte) |
-| `surImage(ctx, dt)` | à chaque image tant que la vue rend (pas pendant une perte) | animer ; la vue ne dessine que si quelque chose bouge : appeler `ctx.sale()` |
+| `surImage(ctx, dt)` | à chaque image tant que la vue rend (pas pendant une perte) : une greffe posée tient la boucle éveillée (sans greffe, la vue s'endort au repos, `vue3d.md` § Boucle endormie) | animer ; la vue ne dessine que si quelque chose bouge : appeler `ctx.sale()` |
 | `demonter(ctx, raison)` | `"degreffe"` (retrait), `"fermeture"` (vue fermée), `"contexte"` (contexte non repris), `"erreur"` | libérer ce qu'on a créé (sauf `"contexte"`) ; la vue retire ensuite `ctx.groupe` et `ctx.hud` |
 
 🔒 Une exception dans un appel **retire la greffe** (`demonter(ctx, "erreur")`) ; la vue continue.
@@ -152,7 +152,7 @@ qui vit avec la vue ouverte ; sans greffon, la vue ne crée rien (ni calque, ni 
 | `pos`, `cap` | position (px plan, copie) et cap (°, 0 = haut de l'image, 90 = droite) |
 | `rendu`, `mode`, `vue`, `commandes`, `court` | `"mixte"` / `"structures"` / `"galerie"` ; `"suivi"` / `"libre"` ; `"yeux"` / `"plongee"` ; `"joystick"` / `"pave"` ; pas rapide en cours |
 | `miniCarte` | `true` quand le médaillon de la mini-carte est montré en haut à droite : le greffon y libère la place (le jeu `mkmg` passe alors son panneau sous ses jauges, à gauche) |
-| `sale()` | demander une image |
+| `sale()` | demander une image (dessinée à l'affichage suivant) |
 | `bloque(x0, y0, x1, y1)` | règle du pas **de la vue** (jamais une copie) : un corps de 0,8 m ne passe pas (px plan) ; masses au sol comprises (`_masseBloque` : un bord se monte et se descend partout, refusé seulement si l'arrivée laisse moins de 0,5 m sous le plafond) |
 | `sol(x, y)` | sol local (m) sous (x, y) px, en lecture seule : galerie inclinée ou masse au sol (`_surPente`, `_solMasse` : la règle de la place, jamais une copie), 0 ailleurs ; un greffon y pose ses objets (`position.y`) au lieu de 0 |
 | `ligneBloquee(x0, y0, x1, y1)` | une ligne de vue est coupée (pilier, mur, paroi) |

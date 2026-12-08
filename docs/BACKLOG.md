@@ -63,10 +63,6 @@
   prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
   · id: theme-clair-surcharges`
 
-- **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
-  par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
-  `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
-
 - **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
   suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
   15 lecture, 18 titre de fenêtre, 24 titre d'écran), plancher de 11 px pour tout texte cliquable.
@@ -138,11 +134,6 @@
 
 ## Entrant
 
-- **Checkups de rotation rouges** — `checkup-osm-rotation` (« aucun POI visible pour le toucher sous rotation ») et
-  `checkup-rotation-manuelle` (« aucun POI touchable », pilules de 27,5 px au lieu de 30 en paysage), rouges sur le
-  code d'avant le lot journal-telephone (vu le 08/12/2026). Défaut de l'app ou du harnais : à trancher.
-  `qui: Claude · action: diagnostiquer (app ou harnais) puis corriger · fini: les deux checkups verts · depuis: 08/12/2026
-  · taille: S · id: checkups-rotation-rouges`
 - **Replay du tracker en vue 3D** — le replay (`js/trackerReplay.js` : trace entière, marqueur mobile, 0,5× à 10×) ne
   joue que sur la carte 2D. Le rejouer aussi dans la vue 3D, à hauteur d'yeux, en reprenant ce que fait le survol de
   l'itinéraire (`js/itiSurvol.js`, `vue3d.md` § Survol) plutôt qu'une deuxième caméra. Demande KARMA 07/12/2026.

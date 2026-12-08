@@ -1054,6 +1054,22 @@
     if (!e.publicationDite) { e.publicationDite = true; _toast(_t("vue3d.presencePartagee"), "success"); }
   }
 
+  // Le tracker a-t-il bougé depuis la vue (suivi seulement) ? Place à plus de 0,01 px, cap au-delà du bruit de la
+  // boussole (BRUIT_CAP), tracker arrêté ou relancé : les seuils de _lireTracker et de _imageCorps. Lu par la sonde
+  // des capteurs (vue3dOutils.js > _brancher) pour réveiller la boucle endormie, sans rien écrire.
+  function _trackerAttend() {
+    const e = _e;
+    if (!e || _trackerActif() !== e.suiviDispo) return !!e;
+    if (e.mode !== "suivi" || typeof window.getTrackingPosition !== "function") return false;
+    const p = window.getTrackingPosition();
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x - e.pos.x) + Math.abs(p.y - e.pos.y) > 0.01) {
+      return true;
+    }
+    if (e.regard || typeof window.getPlanRelHeading !== "function") return false;
+    const c = Number(window.getPlanRelHeading());
+    return Number.isFinite(c) && Math.abs(((c - e.cap + 540) % 360) - 180) > BRUIT_CAP;
+  }
+
   function _lireTracker() {
     const e = _e;
     // Regard tenu vers un résultat de la recherche (allerA) tant que sa fiche est ouverte ; sinon, la boussole.
@@ -1814,6 +1830,7 @@
   }
 
   Object.assign(V, { TOUCHES, TOUCHES_INCLINAISON, TOUCHES_ZOOM, TOUCHE_VUE, _allerFavori, _basculerBoussole,
+    _trackerAttend,
     _basculerReglageHauteur, _basculerReglages, _bouton, _champFiche, _choixRecherche, _commandesVoulues, _compter,
     _dansPlan, _fermerFiche, _fermerMenuHaut, _fermerPourPlan, _hauteurDuNiveau, _hauteurFigee, _historique,
     _htmlFiche, _ico, _liaisonsPortail, _lireTracker, _majBoutonSuivre, _majDessin, _majPortails, _monterDom, _oeil,
