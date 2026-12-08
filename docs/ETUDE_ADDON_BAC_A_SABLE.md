@@ -174,3 +174,28 @@ pour les voitures de police). Trousse : 2 au plus au niveau, laissée là si la 
 décide) ; au dernier palier les 4 voyants clignotent en rouge (tous éteints, c'était l'état « voiture à bout » et il
 passait pour une panne ; le code ne les laissait gris qu'à ce palier ou avant la première image, couleurs posées
 désormais dès la montée : la capture tout en gris n'a pas été reproduite) ; sur un écran bas, le joystick-volant au repos passe à droite de la carte du haut.
+
+## Plus de passants (demande de KARMA du 08/12/2026)
+
+« On en croise quasiment pas. » Diagnostic (checkup § 31, une minute de marche au hasard à 2,8 m/s sur un grand
+réseau fictif : quadrillage 8 × 8 galeries de 4 m tous les 40 m, ≈ 4,5 km de tracés, 40 POI) : avant, **0 à 0,4
+passant à 30 m du joueur en moyenne, 0 à 2 passés à 10 m par minute** (PC et processeur × 4). Causes : effectif fixe de 8 pour tout le niveau quelle que
+soit sa longueur (un pour ~550 m ici) ; trajets de POI en POI tirés sur tout le niveau, qui les étalent partout ;
+aucun ne revient vers le joueur (seul un passant tué est remplacé, à un POI à 15 m au moins, au hasard) ; un plan à peu
+de POI resserre les trajets sur quelques galeries. Sur la petite grille du checkup (≈ 520 m), les 8 passants
+suffisaient (≈ 3,5 à 30 m) : le défaut ne se voit que sur un vrai réseau.
+
+| Sujet | Fait (valeurs dans `monde.js > REGLES.passants`) |
+|---|---|
+| Combien | un passant pour 50 m de tronçons du niveau **dans la bulle** du joueur (70 m), entre 4 et 10 (plafond) |
+| Où ils apparaissent | hors de vue, à 18-45 m par les tracés (devant de préférence) ; laissés au-delà de 70 m hors de vue : replacés |
+| Trajets | trois genres : de POI en POI proches (120 m), balade de carrefour en carrefour, flâneur qui stationne |
+| Inchangé | fuite, témoins, police, crans |
+
+Après : **≈ 3,3 à 5 passants à 30 m en moyenne (1,4 à 3,2 à vue), 6 à 8 passés à 10 m par minute** (même marche,
+PC et processeur × 4). Temps du jeu par image au processeur × 4 en marchant : ≈ 1,0-1,2 ms au cran 0 (avant 1,2) ;
+au cran 3, 2,0-2,7 ms (avant 2,3-2,6), la police domine : la cible d'environ 1,5 ms n'est tenue qu'au cran 0. Décisions prises dans le lot (à valider par KARMA) : densité comptée dans la bulle et non sur tout le niveau
+(sur un vrai réseau, la longueur du niveau donne toujours le plafond, et des passants répartis sur des kilomètres ne
+se croisent pas) ; plafond 10 (≈ 4 à 30 m : vivant sans foule ; 12 et 16 faisaient foule à l'essai) ; parts 35 / 45 / 20 % ; la règle
+du pas jugée une fois par trajet vers une cible fixe vaut aussi pour les policiers (même comportement, moins cher).
+

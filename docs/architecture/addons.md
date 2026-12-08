@@ -451,7 +451,7 @@ garde son code tant qu'il n'est pas repris (lot à part).
 | Fichier | Expose | Rôle |
 |---|---|---|
 | `js/son.js` | `KtaAddonsCommun.son` | moteur WebAudio sans fichier : `demarrer` (dans le geste), `arreter`, `reveiller`, `definir(nom, recette)` + `jouer(nom, force, angle)` (sons ponctuels situés), `continu(id, recette)` / `regler(id, force, angle)` / `couper(id)` (sirène, moteur) ; mêmes pièges iOS / Safari que `mkmg` |
-| `js/reseau.js` | `KtaAddonsCommun.reseau` | se déplacer le long des tracés : `carte(point, niveau[, filtre])` (Dijkstra sur `RoadGraph`, nœuds du niveau ; niveau `null` = plan à un niveau ; `filtre(u, v)` → `false` interdit une arête, gardé par la carte pour `accrocher` et `suivant` : les tronçons roulables de `cavale`), `suivant(carte, o, sc, sens)` (vers l'origine ou en la fuyant), `avancer` (règle du pas ou pas libre), `placeOk` / `placeProche` (ni remblais, ni effondrement, ni inaccessible), `poisJoignables(niveau, depuis, sc, horsTraceM, ctx)`, `zonesDe`, `angle` |
+| `js/reseau.js` | `KtaAddonsCommun.reseau` | se déplacer le long des tracés : `carte(point, niveau[, filtre[, limitePx]])` (Dijkstra sur `RoadGraph`, nœuds du niveau ; niveau `null` = plan à un niveau ; `filtre(u, v)` → `false` interdit une arête, gardé par la carte pour `accrocher` et `suivant` : les tronçons roulables de `cavale` ; `limitePx` : rien n'est exploré au-delà, coût borné sur un grand réseau), `suivant(carte, o, sc, sens)` (vers l'origine ou en la fuyant), `avancer` (règle du pas ou pas libre), `placeOk` / `placeProche` (ni remblais, ni effondrement, ni inaccessible), `poisJoignables(niveau, depuis, sc, horsTraceM, ctx)`, `zonesDe`, `angle` |
 | `js/tir.js` | `KtaAddonsCommun.tir` | `cibler(ctx, cibles, { portee, ecart, gabarit })` (la plus proche dans l'axe, ligne de vue libre), `voit`, `viseur(cv, o)` (souris capturée qui rejoue un glisser à la vue) |
 | `js/corps.js` | `KtaAddonsCommun.corps` | silhouettes basses en polygones : `gabarit` (géométries partagées, couleurs par sommet), `monter` (3 maillages), `poser` (marche), `tomber`, `fusion`, `mx`, `liberer` |
 
@@ -507,8 +507,18 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
   25 s au plus, à 0,8 × leur allure), puis **se dispersent** ; jamais de poursuite par la carte jusqu'à la place réelle
   du joueur. Les renforts apparaissent à 22-40 m de ce point (hors de vue du joueur quand c'est possible), les voitures
   de police roulent vers lui et y déposent leurs agents. À vue, ils foncent droit sur le joueur et tirent.
-- **Passants** (8 au plus) : de POI en POI (une carte des distances par POI de destination, faite à la demande),
-  pause de 2 à 6 s ; fuite 8 s ; touchés à mort, ils tombent puis disparaissent ; d'autres viennent loin du joueur.
+- **Passants** (`monde.js > REGLES.passants`, toutes les valeurs) : ils vivent dans une **bulle** autour du joueur
+  (70 m) : un passant pour **50 m de tronçons du niveau dans la bulle** (jonctions exclues), entre 4 et **10 au plus**
+  (plafond `max`). Les nouveaux, et ceux laissés au-delà de la bulle hors de vue (replacés, même silhouette),
+  apparaissent **hors de la vue du joueur à 18-45 m de lui par les tracés** (un point tiré sur chaque tronçon qui
+  tombe dans l'intervalle, devant lui de préférence ; ligne de vue sur 12 points au plus ; rien de caché, dans une
+  salle ou des galeries ouvertes : le point vu le plus loin), 2 par seconde au plus ; en
+  surnombre (bulle plus pauvre en tracés), un passant hors de vue au-delà de 45 m part. Trois **genres** tenus en
+  proportion (35 / 45 / 20 %) : **de POI en POI** (un POI à 120 m au plus, carte des distances bornée à 300 m par les
+  tracés, 24 gardées ; pause de 2 à 6 s), **balade** de carrefour en carrefour au hasard sans revenir sur ses pas
+  (arrêt de 2 à 6 s à un carrefour une fois sur quatre), **flâneur** (0,7 m/s, arrêt de 8 à 25 s à un carrefour ou un
+  cul-de-sac six fois sur dix : il stationne). Coincé 1,5 s près du joueur : demi-tour. Fuite 8 s et témoins
+  inchangés ; touchés à mort, ils tombent puis disparaissent ; d'autres viennent hors de vue.
 - **Policiers à pied** (1, 2, 3, 4, 6 selon le cran ; 6 au plus, dépôts compris), bleus, casquette, lampe : à vue
   sous 18 m, ils s'arrêtent et **tirent** (premier tir 0,8 s après l'avoir vu, cadence 1,5 s − 0,12 s par cran, 0,7 s
   au plus vite ; précision 60 % − 2 % par mètre, 15 % au moins) ; 3 points ; au contact 2 s d'un joueur à pied :
@@ -599,14 +609,20 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
   cuites ; cachée au volant (le tableau de bord la remplace).
 - **Retrait** : rien ne reste — groupe, calque, arme, tableau de bord, champ de vue rendu, écouteurs, sons (sirène et
   moteur compris), feuille de style (`#cavale-css` retirée) ; plantage : la vue retire la greffe, même chose.
-- **Performance** : pensée à 15 Hz, règle du pas à moins de 25 m du joueur seulement, ligne de vue des apparitions sur
-  24 nœuds tirés au hasard, collisions des voitures à 15 Hz, sonde du passage interdit toutes les 120 ms (mesures du
-  plan mises en cache 1 s par `passagesDesSegments`), 30 images/s au plus. Mesuré (checkup, grille fictive, 8
-  passants, 6 policiers, 3 voitures, 2 voitures de police, au volant, caisses et trousses comprises) : environ 6 900
-  triangles pour les personnages, les voitures et le tableau de bord (une voiture ≈ 660) ; jeu ≈ 0,1 ms par image en
-  moyenne sur PC à pied, ≈ 0,2 ms au volant ; processeur ralenti × 4 : ≈ 1,0 ms à pied, ≈ 0,6 ms au volant
-  (`checkup-cavale.js` § 9 et § 24, `KTA_CAVALE_TEL=1`). Le tableau de bord recadré à chaque image ne refait que deux
-  calculs quand le fov ou l'aspect change.
+- **Performance** : pensée à 15 Hz, règle du pas à moins de 25 m du joueur seulement, et jugée **une fois par trajet**
+  vers une cible fixe (nœud, POI, point connu ; à chaque pas seulement si le trajet entier est refusé, ou vers le
+  joueur qui bouge) ; passant au-delà de 25 m : bouge et s'anime à 15 Hz ; passant à plus de 3 m derrière la
+  caméra : ni replacé ni animé ; sol sous un personnage relu tous les 0,15 m (voiture : 0,1 m) ; ligne de vue des
+  apparitions de policiers sur 24 nœuds tirés au hasard, celles des passants (bulle et apparitions) 8 par seconde au
+  plus ; écart d'une voiture devant un obstacle décidé à 15 Hz ; collisions des voitures à 15 Hz, sonde du passage
+  interdit toutes les 120 ms (mesures du plan mises en cache 1 s par `passagesDesSegments`), 30 images/s au plus.
+  Mesuré (checkup, grille fictive, 10 passants, 6 policiers, 3 voitures, 2 voitures de police, au volant, caisses
+  et trousses comprises) : environ 4 900 triangles pour les personnages à pied, 6 500 à 6 800 au volant avec les
+  voitures et le tableau de bord (une voiture ≈ 660) ; jeu par image en moyenne, PC / processeur ralenti × 4 :
+  ≈ 0,12 / 0,5 ms (grille du § 9, cran 3), ≈ 0,2 / 0,5 ms au volant ; en marchant sur le grand réseau du § 31,
+  ≈ 0,2 / 1,0-1,2 ms au cran 0 (10 passants autour) et ≈ 0,4 / 2,0-2,7 ms au cran 3, police comprise (2,3 à 2,6 ms
+  avec les 8 passants d'avant : la police domine) (`checkup-cavale.js` § 9, § 24 et § 31, `KTA_CAVALE_TEL=1`). Le tableau de bord recadré à chaque image ne refait que deux calculs quand le fov ou l'aspect
+  change.
 - **Checkup** : `scripts/smoke/checkup-cavale.js` (ConfAdmin, Configuration, 🎮, cache au premier lancement ; porte de
   contrôle ; tirs, délits, témoin, tir des policiers, vie, recherche, arrestation, repartir, munitions, voitures,
   mesures ; retrait et plantage ; § 13 à 25 sur un plan à chatière, sol relevé, eau profonde et jonction : tronçons
@@ -618,14 +634,17 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
   joystick, Descendre ni la boussole, voyants lus sur une capture : verts, orange et éteints, rouges qui clignotent),
   arme d'un agent abattu (pistolet, fusil au cran 3, 20 s au sol, vu d'un passant ou d'un agent), trousses de soin,
   barrage (en travers avant le carrefour roulable devant le joueur, jamais à pied ni au cran 3, forcé, retiré, posé
-  seul au cran 4), garage (POI accroché à un tronçon roulable seulement, vu ou non) ; `KTA_CAVALE_SEUL=voiture`
-  (§ 13 à 30), `KTA_CAVALE_SEUL=suite` (§ 26 à 30), `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
+  seul au cran 4), garage (POI accroché à un tronçon roulable seulement, vu ou non) ; § 31 : une minute de marche
+  au hasard sur un grand réseau fictif (quadrillage 8 × 8 de galeries de 4 m tous les 40 m, 40 POI), passants à 30 m
+  au plus et passés à 10 m, densité et plafond, trois genres, apparitions hors de vue à distance de rencontre et
+  bulle, temps par image à pied au cran 0 et au cran 3 ; `KTA_CAVALE_SEUL=voiture` (§ 13 à 30), `KTA_CAVALE_SEUL=suite` (§ 26 à 30),
+  `KTA_CAVALE_SEUL=passants` (§ 31, `KTA_CAVALE_MARCHE_S`), `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
   `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA` — dont `soin` et `armeAgent` —, `figer`, `seul`,
   `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
   `aTerre`, `voiture`, `commande`, `vitesse`, `degats`, `routes`, `interdit`, `barrage`, `sansBarrage`, `garages`,
-  `planter`). Non joués : son, passage 🪜 en cours de partie, viseur à la souris réelle, joystick-volant au doigt
+  `planter`, `voit`, `remiseMesures`). Non joués : son, passage 🪜 en cours de partie, viseur à la souris réelle, joystick-volant au doigt
   (commande simulée), reprise du contexte WebGL (code présent, non testé), accident entre deux voitures du trafic,
-  barrage contourné par une autre route (seul le forçage est joué), tableau de bord sur un vrai téléphone.
+  barrage contourné par une autre route (seul le forçage est joué), tableau de bord sur un vrai téléphone, passants sur un vrai téléphone.
 
 ## À donner à une IA (résumé à coller)
 

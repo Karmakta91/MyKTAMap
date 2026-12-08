@@ -130,14 +130,16 @@
     };
   }
 
-  // Carte des distances (px) depuis p sur le niveau niv → { g, dist, a, b, x, y, id, niveau, filtre } ou null (pas de
-  // réseau, ou aucun segment permis par le filtre).
-  function carte(p, niv, filtre) {
+  // Carte des distances (px) depuis p sur le niveau niv → { g, dist, a, b, x, y, id, niveau, filtre } ou null
+  // (pas de réseau, ou aucun segment permis par le filtre). limitePx (facultatif) : on n'explore pas au-delà de
+  // limitePx px par les tracés (dist = Infinity plus loin) ; coût borné sur un grand réseau.
+  function carte(p, niv, filtre, limitePx) {
     const g = _graphe();
     if (!g) return null;
     const f = typeof filtre === "function" ? filtre : null, s = accrocher(g, p, niv, f);
     if (!s) return null;
     const dist = new Float64Array(g.nodes.length).fill(Infinity), tas = _tas();
+    const lim = limitePx > 0 ? limitePx : Infinity;
     [s.a, s.b].forEach(function (k) {
       const d = Math.hypot(g.nodes[k].x - s.projection.x, g.nodes[k].y - s.projection.y);
       if (d < dist[k]) { dist[k] = d; tas.pousser(d, k); }
@@ -148,7 +150,7 @@
       (g.edges[u] || []).forEach(function (e) {
         if (!_surNiv(g, e.to, niv) || (f && !f(u, e.to))) return;
         const nd = h[0] + e.weight;
-        if (nd < dist[e.to]) { dist[e.to] = nd; tas.pousser(nd, e.to); }
+        if (nd < dist[e.to] && nd <= lim) { dist[e.to] = nd; tas.pousser(nd, e.to); }
       });
     }
     return { g: g, dist: dist, a: s.a, b: s.b, x: p.x, y: p.y, id: ++_id, niveau: niv, filtre: f };

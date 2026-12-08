@@ -191,7 +191,14 @@
     return G.geo[k];
   }
 
-  function _sol(ctx, o) { return typeof ctx.sol === "function" ? ctx.sol(o.x, o.y) : 0; }
+  // Sol sous la voiture, relu seulement quand elle a bougé de 0,1 m (en pente, pas de marche visible).
+  function _sol(ctx, o) {
+    if (typeof ctx.sol !== "function") return 0;
+    if (o.solY === undefined || Math.hypot(o.x - o.solX, o.y - o.solZ) > 0.1 * ctx.sc) {
+      o.solY = ctx.sol(o.x, o.y); o.solX = o.x; o.solZ = o.y;
+    }
+    return o.solY;
+  }
 
   function placer(ctx, v) {
     if (!v.mesh) return;
@@ -587,7 +594,11 @@
     let cible = (v.police && v.etat === "approche" ? V.vitessePolice : V.vitesse) * V.etatV[v.degats || 0];
     const b = _dansVoie(ctx, v, u, n, v.decal, obs, 0.2);
     if (b) {
-      const e = _ecart(ctx, v, u, n, b, obs);
+      // L'écart (jusqu'à 18 lectures de la règle de la place) se décide aux images de pensée (15 Hz), gardé entre deux
+      // pour le même obstacle (à 0,3 m près) ; le joueur à pied : toujours le frein, rien à garder.
+      const k = v.ecartPris, meme = k && !pense && Math.hypot(k.x - b.o.x, k.y - b.o.y) < 0.3 * sc;
+      const e = meme ? k.e : _ecart(ctx, v, u, n, b, obs);
+      v.ecartPris = b.o.joueur ? null : { x: b.o.x, y: b.o.y, e: e };
       if (e !== null) { v.decalCible = e; cible *= V.lentEcart; v.attente = 0; }
       else {
         cible = 0;
@@ -606,7 +617,7 @@
     const de = v.decalCible - v.decal, me = V.ecartV * dt;
     v.decal += Math.max(-me, Math.min(me, de));
     v.x = v.bx + n.x * v.decal * sc; v.y = v.by + n.y * v.decal * sc;
-    if (v.decal !== 0 && !ctx.libre(v.x, v.y)) v.decalCible = 0;
+    if (v.decal !== 0 && pense && !ctx.libre(v.x, v.y)) v.decalCible = 0;
     const voulu = Math.atan2(u.y, u.x) + Math.atan2(de > 0 ? 0.25 : de < 0 ? -0.25 : 0, 1) * Math.min(1, Math.abs(de));
     let ec = voulu - v.cap;
     while (ec > Math.PI) ec -= 2 * Math.PI;
