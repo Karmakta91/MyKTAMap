@@ -4,13 +4,16 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (vie, 5 gyrophares au
-// trait pour la recherche, arme et munitions, durée de la cavale et record, Quitter ; boutons Tirer et Arme au
-// pouce, à droite) et l'arme en main accrochée à la caméra (poing, pistolet, fusil à pompe : formes simples).
-// Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, fin, liberer, etat, armeMonter, armeImage,
-// armeTir }. p.actions = { gachette(oui), arme(), quitter() } (posé par cavale.js).
+// addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (vie, 5
+// gyrophares au trait pour la recherche, arme et munitions ou vitesse au volant, durée de la cavale et record,
+// Quitter ; boutons Tirer, Arme et Monter / Descendre au pouce, à droite ; viseur au centre et repère « touché » ;
+// au volant, un joystick-volant à gauche) et l'arme en main accrochée à la caméra (poing, pistolet, fusil à pompe).
+// Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, touche, fin, liberer, etat, armeMonter, armeImage,
+// armeTir }. p.actions = { gachette(oui), arme(), quitter(), voiture() } (posé par cavale.js) ; le joystick-volant
+// écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas).
 // ⚠️ contrat : l'arme est dessinée PAR-DESSUS la scène (sans test de profondeur, ordre de rendu fixé), en couleurs
-// cuites non éclairées (la lampe, collée à la caméra, la délaverait) ; rien d'autre n'est accroché à ctx.camera.
+// cuites non éclairées (la lampe, collée à la caméra, la délaverait) ; au volant elle est cachée et le tableau de bord
+// (conduite.js) prend sa place sur la caméra.
 // Couleurs de l'interface : jetons --kta-* (css/cavale.css), aucune en dur ; textes échappés (textContent).
 // 🩸 Reprise du contexte WebGL : armeMonter(p, ctx, true) refait l'arme sans rien libérer (objets morts).
 
@@ -32,6 +35,8 @@
   const LUMIERE = { dir: [-0.45, 0.8, 0.4], ambiant: 0.45, diffus: 0.7 };
   const COULEURS = { peau: 0xc8946a, manche: 0x3b4252, metal: 0x2a2c31, bois: 0x6e4424, garde: 0x55585e,
     eclair: 0xffc35a };
+  // Repère « touché » au centre (ms) ; joystick-volant : course du bouton (px).
+  const TOUCHE_MS = 260, VOLANT_PX = 40;
 
   function _icone(nom, cls) {
     const s = document.createElementNS(SVG, "svg");
@@ -100,6 +105,16 @@
     h.tirer.addEventListener("pointerup", lacher);
     h.tirer.addEventListener("pointercancel", lacher);
     h.tirer.addEventListener("pointerleave", lacher);
+    h.voiture = _el(racine, "button", "cavale-monter");
+    h.voiture.type = "button";
+    h.voiture.hidden = true;
+    h.voiture.addEventListener("click", function () { p.actions.voiture(); });
+    h.ecran = _el(racine, "div", "cavale-ecran");
+    h.viseur = _el(h.ecran, "div", "cavale-viseur");
+    h.viseur.setAttribute("aria-hidden", "true");
+    _el(h.viseur, "span", "cavale-viseur-x");
+    _el(h.viseur, "span", "cavale-viseur-x");
+    _volantMonter(p, racine, h);
     h.coup = _el(racine, "div", "cavale-coup");
     h.message = _el(racine, "div", "cavale-message");
     h.message.hidden = true;
@@ -128,11 +143,18 @@
       g.classList.toggle("cavale-gyro-pair", i % 2 === 1);
     });
     h.gyros.setAttribute("aria-label", t("hud.recherche") + " : " + n + " / 5");
-    h.armeNom.textContent = t("hud." + p.arme);
-    const m = p.munitions[p.arme];
-    const mun = m ? m.chargeur + " / " + m.reserve : "∞";
-    h.munitions.textContent = mun;
+    const c = p.conduite, m = c ? null : p.munitions[p.arme];
+    h.armeNom.textContent = c ? t("hud.voiture") : t("hud." + p.arme);
+    h.munitions.textContent = c ? Math.round(Math.abs(c.vitesse) * 3.6) + " km/h" :
+      m ? m.chargeur + " / " + m.reserve : "∞";
     h.munitions.classList.toggle("cavale-vide", !!m && m.chargeur === 0 && m.reserve === 0);
+    h.racine.classList.toggle("cavale-au-volant", !!c);
+    const v = c ? null : p.prenable;
+    h.voiture.hidden = !(c || v) || !!p.fin;
+    h.voiture.textContent = t(c ? "hud.descendre" : "hud.monter");
+    h.viseur.hidden = !!c || !!p.fin;
+    h.volant.hidden = !c || !!p.fin;
+    h.tirer.hidden = h.arme.hidden = !!c;
     h.tirerMun.textContent = m ? String(m.chargeur) : "";
     h.tirerMun.hidden = !m;
     if (h.armeAff !== p.arme) {
@@ -154,6 +176,61 @@
     h.message.hidden = false;
     clearTimeout(p.messageMinuterie);
     p.messageMinuterie = setTimeout(function () { if (p.hud) p.hud.message.hidden = true; }, ms);
+  }
+
+  // Repère « touché » au centre de l'écran (le viseur s'ouvre en croix), bref.
+  function touche(p) {
+    const h = p.hud;
+    if (!h) return;
+    h.viseur.classList.remove("cavale-viseur-touche");
+    void h.viseur.offsetWidth;
+    h.viseur.classList.add("cavale-viseur-touche");
+    h.toucheT = performance.now();
+    clearTimeout(p.toucheMinuterie);
+    p.toucheMinuterie = setTimeout(function () {
+      if (p.hud) p.hud.viseur.classList.remove("cavale-viseur-touche");
+    }, TOUCHE_MS);
+  }
+
+  // Joystick-volant (au volant) : zone du pouce gauche ; l'anneau vient sous le doigt, le bouton suit (haut =
+  // accélérer, bas = freiner puis reculer, côtés = tourner). Écrit p.volantJoy ; relâché = 0.
+  function _volantMonter(p, racine, h) {
+    const zone = _el(racine, "div", "cavale-volant"), anneau = _el(zone, "div", "cavale-volant-anneau");
+    const bouton = _el(anneau, "div", "cavale-volant-bouton");
+    zone.hidden = true;
+    let id = null, cx = 0, cy = 0;
+    const lacher = function () {
+      id = null;
+      p.volantJoy = { x: 0, y: 0 };
+      anneau.classList.remove("cavale-volant-actif");
+      anneau.style.left = ""; anneau.style.top = "";
+      bouton.style.transform = "";
+    };
+    zone.addEventListener("pointerdown", function (ev) {
+      if (id !== null) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      id = ev.pointerId;
+      const r = zone.getBoundingClientRect();
+      cx = ev.clientX; cy = ev.clientY;
+      anneau.style.left = (cx - r.left) + "px"; anneau.style.top = (cy - r.top) + "px";
+      anneau.classList.add("cavale-volant-actif");
+      try { zone.setPointerCapture(id); } catch (e) { /* capture refusée : le suivi reste sur la zone */ }
+    });
+    zone.addEventListener("pointermove", function (ev) {
+      if (ev.pointerId !== id) return;
+      let dx = ev.clientX - cx, dy = ev.clientY - cy;
+      const l = Math.hypot(dx, dy);
+      if (l > VOLANT_PX) { dx *= VOLANT_PX / l; dy *= VOLANT_PX / l; }
+      bouton.style.transform = "translate(" + dx + "px, " + dy + "px)";
+      p.volantJoy = { x: dx / VOLANT_PX, y: dy / VOLANT_PX };
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+      zone.addEventListener(type, function (ev) { if (ev.pointerId === id) lacher(); });
+    });
+    h.volant = zone;
+    h.volantLacher = lacher;
+    p.volantJoy = { x: 0, y: 0 };
   }
 
   function coup(p) {
@@ -252,7 +329,7 @@
     a.groupe.position.set(ARME.x + Math.sin(a.phase) * amp, ARME.y + Math.abs(Math.cos(a.phase)) * amp * 0.7,
       ARME.z + (poing ? -a.recul * 0.12 : a.recul * ARME.recul));
     a.groupe.rotation.set(poing ? 0 : a.recul * ARME.releve, 0.05, 0);
-    a.groupe.visible = !p.fin;
+    a.groupe.visible = !p.fin && !p.conduite;
     if (a.eclair.visible && performance.now() - a.eclairT > ARME.eclairMs) a.eclair.visible = false;
   }
 
@@ -282,6 +359,7 @@
     if (!contexteMort) _libererArme(p); else p.armeVue = null;
     clearTimeout(p.messageMinuterie);
     clearTimeout(p.coupMinuterie);
+    clearTimeout(p.toucheMinuterie);
     if (p.hud && p.hud.racine.parentNode) p.hud.racine.parentNode.removeChild(p.hud.racine);
     p.hud = null;
   }
@@ -294,10 +372,14 @@
       vie: h ? h.vieVal.textContent : null, arme: h ? h.armeNom.textContent : null,
       munitions: h ? h.munitions.textContent : null, fin: h ? !h.fin.hidden : false,
       finTitre: h && !h.fin.hidden ? h.finTitre.textContent : null,
+      viseur: !!h && !h.viseur.hidden, touche: !!h && h.viseur.classList.contains("cavale-viseur-touche"),
+      voiture: h && !h.voiture.hidden ? h.voiture.textContent : null, volant: !!h && !h.volant.hidden,
+      tirer: !!h && !h.tirer.hidden,
       armeSurCamera: !!a && !!a.groupe.parent && a.groupe.parent.isCamera === true };
   }
 
   window.KtaAddons = window.KtaAddons || {};
-  window.KtaAddons.cavaleVue = { monter: monter, maj: maj, message: message, coup: coup, fin: fin, liberer: liberer,
+  window.KtaAddons.cavaleVue = { monter: monter, maj: maj, message: message, coup: coup, touche: touche, fin: fin,
+    liberer: liberer,
     etat: etat, armeMonter: armeMonter, armeImage: armeImage, armeTir: armeTir };
 })();

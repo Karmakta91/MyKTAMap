@@ -22,7 +22,9 @@ const t = (n, c, info) => {
   console.log((c ? "✅" : "❌") + " " + n + (c || info === undefined ? "" : "  → " + info));
   if (!c) ko++;
 };
-const lire = (f) => fs.readFileSync(f, "utf8");
+// 🩸 Fins de ligne ramenées à LF : un checkout Windows (autocrlf) rend sw.js en CRLF, et la fin de fonction
+// cherchée plus bas (saut de ligne, accolade, saut de ligne) ne serait plus trouvée.
+const lire = (f) => fs.readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 
 const RX_NOM = /^[a-z0-9-]{1,32}$/;
 const RX_FICHIER = /^(js|css|img)\/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)+$/;

@@ -1,7 +1,8 @@
 # Étude — add-on « bac à sable » (jeu libre en vue 3D)
 
-> Cadrage du 07/12/2026 avec KARMA (QCM). **Faits : la prise (lot 1) et le jeu à pied avec la bibliothèque commune
-> (lot 2, `addons/cavale/`, `addons/commun/`)** ; restent `mkmg` sur la bibliothèque et le jeu en voiture. Ce document décrit le jeu et, surtout, ce que
+> Cadrage du 07/12/2026 avec KARMA (QCM). **Faits : la prise (lot 1), le jeu à pied avec la bibliothèque commune
+> (lot 2, `addons/cavale/`, `addons/commun/`) et le jeu en voiture (lot 4)** ; reste `mkmg` sur la bibliothèque (lot 3).
+> Ce document décrit le jeu et, surtout, ce que
 > la prise des add-ons (`docs/architecture/addons.md`) ne permet pas aujourd'hui : un auteur d'add-on extérieur
 > buterait sur les mêmes manques sans pouvoir modifier l'app. Le jeu s'appelle **Cavale** (aucun nom, personnage,
 > logo ou visuel repris d'un jeu existant).
@@ -39,7 +40,7 @@ Avant toute partie, l'add-on vérifie le plan et refuse avec un message clair (`
 |---|---|---|
 | Points d'intérêt | moins de **10** POI joignables au niveau (destinations des passants, munitions) | « Ce plan a trop peu de points d'intérêt joignables à ce niveau pour faire vivre le jeu (n sur 10) : posez des POI près des tracés. » |
 | Plan en structures | moins de **5** structures au niveau | « Cavale demande un plan dessiné en structures (piliers, fronts) à ce niveau. » |
-| Véhicules | renvoyé au lot en voiture (le jeu à pied n'en a pas besoin) | — |
+| Véhicules | — (pas un refus) | un plan sans tronçon roulable n'a pas de voiture (lot 4) |
 | Rendu de la vue | — (pas un refus) | la partie bascule la vue en rendu Structures (`regler({ rendu: "structures" })`), le rendu d'avant revient en quittant |
 
 Fait dans `addons/cavale/js/cavale.js > _porte` (seuils dans `REGLES.porte`).
@@ -70,8 +71,13 @@ Constaté dans `js/vue3dApi.js > _ctxGreffe` [code lu le 07/12/2026] :
 7. **Dessiner une voiture de la vue** (lot 2, demandé par KARMA : « le volume véhicule existant ») :
    `ctx.modele("vehicule", { carrosserie })`, géométrie neuve que l'add-on pose et libère.
 
-Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée par `checkup-vue-3d.js` § 21 bis.
-Ouvertes : n° 1, 2, 3, 5 (lot 1), 6 et 7 (lot 2) ; la caméra (n° 4) reste fermée (décision KARMA).
+8. **Savoir où une voiture passe** (lot 4) : les chatières, passages bas et eaux profondes ne se lisaient que dans le
+   graphe de l'itinéraire. → `Pathfinder.passagesDesSegments(segments, { seuilBasM })`, mesure par tronçon avec les
+   règles de l'itinéraire (`multilevel-pathfinding.md` § Passages bas, chatières, eau).
+
+Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée par `checkup-vue-3d.js` § 21 bis (n° 8 :
+`checkup-cavale.js` § 13). Ouvertes : n° 1, 2, 3, 5 (lot 1), 6 et 7 (lot 2), 8 (lot 4) ; la caméra (n° 4) reste fermée
+(décision KARMA) : la vue intérieure n'en a pas besoin, seul le champ de vue de `ctx.camera` s'élargit avec la vitesse.
 
 ## Ce qui se reprend de `mkmg` (vers `addons/commun/`, fait pour Cavale ; `mkmg` inchangé)
 
@@ -91,8 +97,11 @@ Ouvertes : n° 1, 2, 3, 5 (lot 1), 6 et 7 (lot 2) ; la caméra (n° 4) reste fer
    (passants, policiers qui tirent, voitures et voitures de police, armes, munitions, vie, recherche, repartir,
    records), saut et modèle de voiture de la prise ; checkup `checkup-cavale.js` — fait.
 3. **`mkmg` sur la bibliothèque** (add-on, S) : `mkmg` reprend `addons/commun/`, inchangé à l'écran (checkup § 23 vert).
-4. **Jeu, en voiture** (add-on, M) : prendre une voiture du plan (`masquerPoi: ["vehicule"]`), conduite, vue
-   intérieure, délit de vol, passant renversé = tué ; les voitures de Cavale (PNJ) existent déjà.
+4. **Jeu, en voiture** (add-on, M) : tronçons roulables (connecteur n° 8), évitement et accidents, prendre une
+   voiture du plan (`masquerPoi: ["vehicule"]`) ou une civile arrêtée, Monter / Descendre (E), conduite jusqu'à
+   ~70 km/h, état de la voiture, vue intérieure et tableau de bord, délit de vol, passant renversé = tué ; avec les
+   retours du test à pied (touché visible, pistolet à 2 balles, viseur, la police qui ne connaît que la dernière place
+   vue) — fait (`addons/cavale/js/voitures.js`, `conduite.js`).
 
 ## Cadrage du jeu à pied (QCM du 07/12/2026, soir)
 
@@ -115,3 +124,26 @@ Décisions prises dans le lot (à valider par KARMA) : seuil de structures = 5 a
 cran à la fois ; départ avec poing et pistolet chargé, repartir avec le poing seul ; le contrôle « aucun véhicule »
 de la porte est renvoyé au lot en voiture (le jeu à pied n'en a pas besoin) ; les voitures freinent devant les
 passants (aucun n'est renversé). Le détail de ce qui est fait : `addons.md` § Add-on `cavale`.
+
+## Cadrage du jeu en voiture (QCM et retours de test du 08/12/2026)
+
+| Sujet | Décision |
+|---|---|
+| Touché | le personnage clignote, recule un peu, son d'impact distinct, repère « touché » au centre ; viseur discret au centre (PC et téléphone) |
+| Pistolet | 2 points par balle : un agent (3 points) tombe en 2 balles |
+| Se faire oublier | la police ne connaît que la dernière place où elle a vu le joueur (ou celle d'un témoin) ; hors de vue : elle y va, fouille autour (carrefours à quelques dizaines de mètres), se disperse ; la retombée (20 s + 10 s par cran) reste |
+| Tronçons roulables | ni chatière, ni passage sous 2 m (sol relevé), ni eau profonde, ni jonction (pente, escalier), règles de l'itinéraire ; plan sans tronçon roulable = pas de voiture |
+| Évitement | une voiture s'écarte pour passer un agent, un passant ou une voiture arrêtée si la place est libre, sinon elle freine et attend ; jamais sur la police |
+| Accidents | choc qui arrête et repousse, son, petit dégât ; stylisé, sans destruction |
+| Voitures prenables | POI Véhicule (masqués, redessinés par le jeu) et les 3 civiles (on se met devant pour l'arrêter) ; vol = cran 1 ; passant renversé = tué, même délit qu'à pied |
+| Monter / descendre | à moins de 2 m, bouton « Monter » (E au PC), « Descendre » au volant ; au téléphone le joystick sert de volant |
+| Physique | élan, frein, virage calculés par le jeu, placés par `ctx.placer` ; vitesse max ≈ 70 km/h, marche arrière lente, ralenti dans les virages serrés ; un seul objet de réglages |
+| État | un gros choc abaisse la vitesse max par paliers, frottements sans suite, repère sur le tableau de bord, voiture trop abîmée poussive |
+| Vue | intérieure à hauteur d'yeux, tableau de bord accroché à `ctx.camera` |
+
+Décisions prises dans le lot (à valider par KARMA) : accident causé par le joueur contre une voiture de police =
+toucher un agent (+ 1), contre une civile compté seulement par un témoin ; champ de vue + 9° à la vitesse max
+(`conduite.js > REGLES.fovPlus`) ; un délit qui monte le cran apprend son lieu à la police (sinon un tir sans témoin
+ne la ferait venir nulle part) ; pas d'arme au volant ; on n'est pas arrêté au volant ; accident « causé par le
+joueur » = sa voiture à plus de 1,5 m/s ; les voitures du jeu ne sont pas dans la règle du pas à pied (on les
+traverse) ; le conducteur d'une civile volée descend et devient témoin.

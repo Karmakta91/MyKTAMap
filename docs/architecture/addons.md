@@ -235,6 +235,7 @@ Tout est **en lecture seule** ; un add-on n'écrit que dans son état, son group
 | Structures | `getStructures()`, `getAllEmbeddedStructures()` (préférer `ctx.bloque` / `ctx.libre` pour les collisions) |
 | Un trajet | `Pathfinder.computeRoute([{x, y, level}, …])` (async ; n'écrit rien, mais coûteux : pas en boucle) |
 | Le réseau | `RoadGraph.getGraph()` (graphe en cache : `nodes`, `edges[i] = [{to, weight}]`), `Pathfinder.snapPointToGraph(g, p)` |
+| Passages d'un tronçon | `Pathfinder.passagesDesSegments([{ a: {x, y}, b: {x, y}, level }], { seuilBasM })` → `[{ basPx, eauGenouxPx, eauProfondePx, chatieres, coupe }]` : chatières, passages bas (vide sous `seuilBasM`), eau, masse qui coupe, mesurés comme l'itinéraire (`multilevel-pathfinding.md` § Passages bas, chatières, eau) ; mesures du plan reprises 1 s, on peut sonder à chaque image |
 | Langue, textes | `I18n.getLang()` ; `ktaEsc(s)` pour tout texte mis dans un message HTML |
 | Fenêtres | `ktaConfirm(html, opts)` (opts `choix` = boutons radio), `ktaAlerte(texte)` ; jamais `alert` / `confirm` |
 | Distances | `formatDistance(m, décimales)` |
@@ -450,71 +451,139 @@ garde son code tant qu'il n'est pas repris (lot à part).
 | Fichier | Expose | Rôle |
 |---|---|---|
 | `js/son.js` | `KtaAddonsCommun.son` | moteur WebAudio sans fichier : `demarrer` (dans le geste), `arreter`, `reveiller`, `definir(nom, recette)` + `jouer(nom, force, angle)` (sons ponctuels situés), `continu(id, recette)` / `regler(id, force, angle)` / `couper(id)` (sirène, moteur) ; mêmes pièges iOS / Safari que `mkmg` |
-| `js/reseau.js` | `KtaAddonsCommun.reseau` | se déplacer le long des tracés : `carte(point, niveau)` (Dijkstra sur `RoadGraph`, nœuds du niveau ; niveau `null` = plan à un niveau), `suivant(carte, o, sc, sens)` (vers l'origine ou en la fuyant), `avancer` (règle du pas ou pas libre), `placeOk` / `placeProche` (ni remblais, ni effondrement, ni inaccessible), `poisJoignables(niveau, depuis, sc, horsTraceM, ctx)`, `zonesDe`, `angle` |
+| `js/reseau.js` | `KtaAddonsCommun.reseau` | se déplacer le long des tracés : `carte(point, niveau[, filtre])` (Dijkstra sur `RoadGraph`, nœuds du niveau ; niveau `null` = plan à un niveau ; `filtre(u, v)` → `false` interdit une arête, gardé par la carte pour `accrocher` et `suivant` : les tronçons roulables de `cavale`), `suivant(carte, o, sc, sens)` (vers l'origine ou en la fuyant), `avancer` (règle du pas ou pas libre), `placeOk` / `placeProche` (ni remblais, ni effondrement, ni inaccessible), `poisJoignables(niveau, depuis, sc, horsTraceM, ctx)`, `zonesDe`, `angle` |
 | `js/tir.js` | `KtaAddonsCommun.tir` | `cibler(ctx, cibles, { portee, ecart, gabarit })` (la plus proche dans l'axe, ligne de vue libre), `voit`, `viseur(cv, o)` (souris capturée qui rejoue un glisser à la vue) |
 | `js/corps.js` | `KtaAddonsCommun.corps` | silhouettes basses en polygones : `gabarit` (géométries partagées, couleurs par sommet), `monter` (3 maillages), `poser` (marche), `tomber`, `fusion`, `mx`, `liberer` |
 
 🩸 Le réseau relie les tracés par leurs **sommets partagés** (`Pathfinder.buildNetworkGraph`) : deux tracés qui se
 croisent sans sommet commun ne se rejoignent pas pour la carte des distances (un plan d'essai doit poser ses carrefours).
 
-## Add-on `cavale` (jeu libre à pied)
+## Add-on `cavale` (jeu libre à pied et en voiture)
 
-Fichiers : `js/cavale.js` (lancement, porte de contrôle, vie, armes, recherche, repartir, records, sons propres),
-`js/monde.js` (passants, policiers, voitures, munitions), `js/vue.js` (interface, arme en main), `css/cavale.css` ;
+Fichiers : `js/cavale.js` (lancement, porte de contrôle, vie, armes, recherche, délits, monter / descendre, repartir,
+records, sons propres), `js/voitures.js` (tronçons roulables, trafic, voitures de police, voitures garées, évitement,
+accidents), `js/conduite.js` (le joueur au volant : physique, chocs et état, tableau de bord, champ de vue, moteur),
+`js/monde.js` (passants, policiers, munitions), `js/vue.js` (interface, arme en main), `css/cavale.css` ;
 `utilise: ["commun"]`. Add-on **visible** (bouton 🎮, Configuration › Add-ons, ConfAdmin), allumé par défaut, sans
-code. Réglages chiffrés en tête de `cavale.js` (`REGLES`) et de `monde.js`. Aucun nom, visuel, son ni icône repris d'un
-jeu existant ; personnages et voitures dessinés par le code.
+code. Réglages chiffrés en tête de chaque fichier (`REGLES` de `cavale.js`, `monde.js`, `voitures.js`, `conduite.js`).
+Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitures dessinés par le code, sans sang.
 
 - **Lancement** : refus de terrain et d'installation (`reglages.addons.cavale`) ; **porte de contrôle** avant la
   confirmation (`ktaAlerte` qui dit quoi faire) : au moins 5 structures au niveau (« plan dessiné en structures »)
   et **10 POI joignables** au niveau (à 8 m au plus d'un tracé du niveau, reliés au tronçon du joueur ; passages entre
-  niveaux exclus). Le rendu n'est pas un refus : la partie impose `regler({ rendu: "structures" })`, rendu au retrait.
-  Pendant la partie : ni vue d'édition, ni fiche au toucher, ni itinéraire ni guidage de l'app, réglages figés.
-- **Joueur** : marche avec les commandes de la vue (joystick, pavé, clavier). **Vie** de 100, une balle de policier
-  en ôte 8, regain de 4 / s après 6 s sans être touché — réglée au seul endroit `cavale.js > REGLES.vie`. Bord rouge
-  bref de l'écran quand il est touché (sans sang).
-- **Armes** (`REGLES.armes`) : poing (1,6 m, sans munition), pistolet (chargeur de 12, 25 m), fusil à pompe (5
-  cartouches, 14 m, 3 points à 5 m ou moins) ; touches 1-2-3, molette, bouton **Arme** ; tir : bouton **Tirer**,
-  Espace, clic (souris capturée, `commun/tir.js > viseur`) ; R recharge (pris sur `window` en capture : R est aussi
-  la recherche de la carte). Départ : poing et pistolet chargé (12 + 12). **Munitions aux POI** (caisse sombre =
-  pistolet + 12, caisse à bande = fusil + 4) : l'arme vient avec, chargée si elle était vide.
-- **Recherche** (5 crans, **5 gyrophares au trait** en haut à gauche, rouges et bleus, qui clignotent 3 s quand le
-  cran monte) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = + 1 ; un passant qui
-  voit le délit fuit et **prévient la police 3 s plus tard** (+ 1 s'il vit encore), ceux qui l'entendent (14 m) fuient
-  aussi. Le cran **retombe d'un cran** quand aucun policier ne voit le joueur pendant 20 s + 10 s par cran, puis le
-  décompte repart (décision prise dans le lot : un cran à la fois, pas tout d'un coup).
+  niveaux exclus). Ni le rendu ni les véhicules ne sont un refus : la partie impose `regler({ rendu: "structures" })`
+  (rendu au retrait) ; un plan sans tronçon roulable n'a simplement pas de voiture. Pendant la partie : ni vue
+  d'édition, ni fiche au toucher, ni itinéraire ni guidage de l'app, réglages figés.
+- **Joueur à pied** : marche avec les commandes de la vue (joystick, pavé, clavier). **Vie** de 100, une balle de
+  policier en ôte 8, regain de 4 / s après 6 s sans être touché (`cavale.js > REGLES.vie`). Bord rouge bref de
+  l'écran quand il est touché. **Viseur** discret au centre de la scène (PC et téléphone ; caché au volant).
+- **Armes** (`REGLES.armes`) : poing (1,6 m, sans munition), pistolet (chargeur de 12, 25 m, **2 points** par balle :
+  un agent tombe en 2 balles), fusil à pompe (5 cartouches, 14 m, 3 points à 5 m ou moins) ; touches 1-2-3, molette,
+  bouton **Arme** ; tir : bouton **Tirer**, Espace, clic (souris capturée, `commun/tir.js > viseur`) ; R recharge (pris
+  sur `window` en capture : R est aussi la recherche de la carte). Départ : poing et pistolet chargé (12 + 12).
+  **Munitions aux POI** (caisse sombre = pistolet + 12, caisse à bande = fusil + 4) : l'arme vient avec. **Touché**
+  sans tomber : le personnage clignote, recule de 0,45 m (règle du pas), son d'impact (coup sourd et claquement, situé,
+  distinct de la détonation) et le viseur s'ouvre en croix rouge ¼ s (`vue.js > touche`).
+- **Recherche** (5 crans, **5 gyrophares au trait** en haut à gauche, qui clignotent 3 s quand le cran monte). Délits
+  (`REGLES.delits`) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = + 1, **voler
+  une voiture** = cran 1 au moins, **renverser** un passant = le tuer à pied (cran 1 au moins ; un agent : + 1). Un
+  passant qui voit le délit fuit et **prévient la police 3 s plus tard** (+ 1 s'il vit encore), ceux qui l'entendent
+  (14 m) fuient aussi. Le cran **retombe d'un cran** quand aucun policier (ni voiture de police) ne voit le joueur
+  pendant 20 s + 10 s par cran, puis le décompte repart.
+- **Se faire oublier** (décision produit) : la police ne connaît que **la dernière place où elle a vu le joueur**
+  (`monde.js > connaitre`, `p.connue`) : vu par un agent ou une voiture de police, place donnée par un témoin au moment
+  où il prévient, ou lieu d'un délit qui monte le cran (l'alerte fait venir la police là ; décision prise dans le
+  lot). Hors de vue, les agents vont à ce point par les tracés, **fouillent** autour (3 carrefours à 30 m au plus,
+  25 s au plus, à 0,8 × leur allure), puis **se dispersent** ; jamais de poursuite par la carte jusqu'à la place réelle
+  du joueur. Les renforts apparaissent à 22-40 m de ce point (hors de vue du joueur quand c'est possible), les voitures
+  de police roulent vers lui et y déposent leurs agents. À vue, ils foncent droit sur le joueur et tirent.
 - **Passants** (8 au plus) : de POI en POI (une carte des distances par POI de destination, faite à la demande),
   pause de 2 à 6 s ; fuite 8 s ; touchés à mort, ils tombent puis disparaissent ; d'autres viennent loin du joueur.
-- **Policiers à pied** (1, 2, 3, 4, 6 selon le cran ; 6 au plus, dépôts compris), bleus, casquette, lampe : poursuite
-  par la carte des distances au joueur, droit sur lui à vue ; à vue sous 18 m, ils s'arrêtent et **tirent** (premier
-  tir 0,8 s après l'avoir vu, cadence 1,5 s − 0,12 s par cran, 0,7 s au plus vite ; précision 60 % − 2 % par mètre,
-  15 % au moins) ; 3 points ; au contact 2 s : **arrêté**. Cran 0 : ils repartent et disparaissent hors de vue.
-- **Voitures** : 3 civiles qui circulent le long des tracés du niveau (le volume véhicule de la vue,
-  `ctx.modele("vehicule", { carrosserie })`, couleurs variées), au hasard de carrefour en carrefour, et qui freinent
-  devant le joueur ou un passant (personne n'est renversé : lot « en voiture »). **Voitures de police** (1 au cran
-  2-3, 2 aux crans 4-5) : même volume, gyrophare (bleu, rouge, éclat blanc) et **sirène deux tons** située ; elles
-  viennent vers le joueur et déposent deux agents à 14 m ou à vue.
-- **À terre ou arrêté** : carte au centre, puis **repartir** à un POI joignable au hasard (à plus de 10 m), par le saut
-  de la prise (`ctx.placer(x, y, cap, { saut: true })`), même niveau ; vie pleine, recherche à 0, **armes perdues**
-  (poing seul), police dispersée.
+- **Policiers à pied** (1, 2, 3, 4, 6 selon le cran ; 6 au plus, dépôts compris), bleus, casquette, lampe : à vue
+  sous 18 m, ils s'arrêtent et **tirent** (premier tir 0,8 s après l'avoir vu, cadence 1,5 s − 0,12 s par cran, 0,7 s
+  au plus vite ; précision 60 % − 2 % par mètre, 15 % au moins) ; 3 points ; au contact 2 s d'un joueur à pied :
+  **arrêté** (jamais au volant). Cran 0, ou plus nombreux que le cran ne le veut une fois dispersés : ils repartent
+  et disparaissent hors de vue.
+- **Tronçons roulables** (`voitures.js > routes`) : une voiture (civile, police, joueur) ne passe jamais par un tracé
+  qui touche une **chatière**, un **passage sous 2 m** (sol relevé), une **eau profonde**, ni par un tracé
+  **jonction** (pente, escalier). Mesuré par les règles de l'itinéraire, jamais une copie
+  (`Pathfinder.passagesDesSegments(segments, { seuilBasM: 2 })`, ci-dessus § Les connecteurs) ; refait quand le réseau
+  ou le niveau change. **Plan sans tronçon roulable = aucune voiture** (ni civile, ni police, ni POI repris : les POI
+  Véhicule restent ceux de la vue).
+- **Voitures civiles** : 3 qui circulent sur les tronçons roulables, au hasard de carrefour en carrefour (le volume
+  véhicule de la vue, `ctx.modele("vehicule", { carrosserie })`, couleurs variées). **Évitement** : un passant, un
+  agent ou une voiture arrêtée dans la voie (3,2 m devant le pare-chocs) → elle s'écarte jusqu'à 1,7 m du tracé si
+  la place est libre (`ctx.libre` sur la caisse décalée, aucun autre obstacle dans la voie), au ralenti, puis
+  revient ; sinon elle freine et attend (demi-tour après 4 s). Devant le **joueur à pied**, elle freine toujours et
+  attend (jamais d'écart pour lui) : c'est ainsi qu'on l'arrête pour la prendre. Elle ne roule jamais sur un agent.
+- **Voitures de police** (1 au cran 2-3, 2 aux crans 4-5) : même volume, gyrophare (bleu, rouge, éclat blanc) et
+  **sirène deux tons** située ; elles roulent vers le point connu de la police et déposent deux agents à 14 m de lui
+  ou dès qu'elles voient le joueur (22 m) ; cran 0 : elles repartent.
+- **Voitures garées** : les POI Véhicule du niveau sont masqués par la prise (`regler({ masquerPoi: ["vehicule"] })`,
+  volume et règle du pas) et le jeu dessine les siens à leur place (couleur de la vue, cap du tracé le plus proche) ;
+  la voiture que le joueur laisse reste là (« abandonnée »). 🩸 À pied, on traverse les voitures du jeu (elles ne
+  sont pas dans la règle du pas de la vue).
+- **Accidents** : deux voitures qui se touchent (deux cercles par voiture) s'arrêtent 1,5 s et s'écartent ; un gros
+  choc (plus de 5 m/s de choc) ôte un **palier d'état** à chacune (vitesse max × 0,8 / 0,6 / 0,42 / 0,28), son de
+  tôle situé. Celui que cause le joueur (sa voiture à plus de 1,5 m/s) : contre une **voiture de police** = toucher
+  un agent (+ 1 cran) ; contre une **civile**, un délit seulement si un témoin le voit (il fuit et prévient)
+  (décision prise dans le lot).
+- **Monter / descendre** : à moins de 2 m de la caisse d'une voiture garée, abandonnée ou civile arrêtée, bouton
+  **Monter** au-dessus de « Arme » (touche **E** au PC) ; au volant il devient **Descendre**. Monter : le joueur
+  saute à la place du conducteur (saut de la prise ; sinon la voiture vient à lui) ; la première prise d'une voiture
+  est un **vol** ; le conducteur d'une civile descend à gauche et fuit (témoin). Au volant, la vue n'a plus ses
+  commandes (`regler({ commandes: false, vitesse: 0, course: false })`) : un **joystick-volant** de Cavale à gauche
+  (haut = accélérer, bas = freiner puis reculer, côtés = tourner), ZQSD / WASD / flèches au clavier (prises sur
+  `window` en capture, le relâché passe à la vue) ; ni arme, ni Tirer, ni viseur. Descendre : place libre à gauche,
+  à droite, derrière ou devant (saut de la prise), sinon « Pas la place de descendre ici ».
+- **Conduite** (`conduite.js > REGLES`, toutes les valeurs) : physique calculée par le jeu et voiture placée image
+  par image par `ctx.placer`. Accélération progressive `5,2 × (1 − (v / max)²)` m/s² vers **19,4 m/s ≈ 70 km/h**
+  (décision produit ; 6,4 m/s à 1 s, 18 m/s vers 6 s), frein 9 m/s², roue libre 1,8, marche arrière 4 m/s au plus ;
+  direction à empattement (2,5 m, braquage 0,55 rad réduit à 45 % à pleine vitesse) ; dans un virage serré la
+  vitesse visée baisse (× (1 − 0,45 × volant), frein de 5 m/s² au-dessus). La caisse est jugée par la règle du pas de
+  la vue sur trois lignes (centre par `placer`, deux coins du pare-chocs par `ctx.bloque`) : refusé = **choc**
+  (rebond × 0,25 en arrière ; sous 1,5 m/s un frottement sans suite, au-delà de 5 m/s un palier d'état). Une voiture
+  au dernier palier reste poussive (≈ 20 km/h) : « prends-en une autre ». Un **passage interdit** devant (sonde de
+  2,8 m + 0,25 s de route devant le pare-chocs, `voitures.js > interditPour` : chatière, passage bas, eau profonde,
+  corps d'une galerie de jonction) arrête la voiture au bord, sans choc (« Trop étroit pour la voiture »). Passant ou
+  agent touché par la caisse à plus de 1,5 m/s : **renversé** (tué).
+- **Vue intérieure** : à hauteur d'yeux de la vue (la caméra n'est jamais déplacée) ; la voiture du joueur n'est pas
+  dessinée ; **tableau de bord** dessiné par le jeu et accroché à `ctx.camera`, par-dessus la scène comme l'arme
+  (planche, volant qui tourne, compteur à aiguille, **4 voyants d'état** : paliers restants, vert → rouge). Le
+  **champ de vue** s'élargit avec la vitesse (+ 9° à la vitesse max, `REGLES.fovPlus`, décision prise dans le lot),
+  rendu à la descente, au retrait et à la perte du contexte. Moteur : son continu dont le régime suit la vitesse.
+- **À terre ou arrêté** : (au volant : on descend sur place) carte au centre, puis **repartir** à un POI joignable au
+  hasard (à plus de 10 m), par le saut de la prise, même niveau ; vie pleine, recherche à 0 (la police oublie le point
+  connu), **armes perdues** (poing seul), police dispersée.
 - **Records** : ⚠️ contrat `myktamap_cavale_v1` = `{ cavale: secondes, niveau: cran }` (plus longue cavale, cran le
   plus haut), seule clé écrite.
-- **Passage 🪜** : le monde du niveau quitté est vidé (la police perd la trace), celui du nouveau niveau peuplé.
-- **Interface** (`vue.js`, jetons de la charte) : carte en haut à gauche (vie, gyrophares, arme et munitions, durée de
-  la cavale, record, Quitter) — le haut à droite reste à la mini-carte ; Tirer (rond, munitions du chargeur) et Arme en
-  bas à droite. Arme en main accrochée à la caméra, dessinée par-dessus la scène, couleurs cuites.
-- **Retrait** : rien ne reste — groupe, calque, arme, écouteurs, sons (sirène comprise), feuille de style
-  (`#cavale-css` retirée) ; plantage : la vue retire la greffe, même chose.
+- **Passage 🪜** : le monde du niveau quitté est vidé, voitures garées comprises (la police perd la trace), celui du
+  nouveau niveau peuplé ; au volant on descend d'abord.
+- **Interface** (`vue.js`, jetons de la charte) : carte en haut à gauche (vie, gyrophares, arme et munitions ou
+  « Voiture » et km/h, durée de la cavale, record, Quitter) — le haut à droite reste à la mini-carte ; en bas à droite
+  Tirer (rond, munitions du chargeur), Arme, Monter / Descendre (au volant : seul, en bas) ; viseur au centre ;
+  joystick-volant à gauche au volant. Arme en main accrochée à la caméra, dessinée par-dessus la scène, couleurs
+  cuites ; cachée au volant (le tableau de bord la remplace).
+- **Retrait** : rien ne reste — groupe, calque, arme, tableau de bord, champ de vue rendu, écouteurs, sons (sirène et
+  moteur compris), feuille de style (`#cavale-css` retirée) ; plantage : la vue retire la greffe, même chose.
 - **Performance** : pensée à 15 Hz, règle du pas à moins de 25 m du joueur seulement, ligne de vue des apparitions sur
-  24 nœuds tirés au hasard, 30 images/s au plus. Mesuré (checkup, grille fictive, 8 passants, 6 policiers, 3 voitures,
-  2 voitures de police) : environ 5 700 triangles pour les personnages et voitures (une voiture ≈ 660), jeu ≈ 0,15 ms
-  par image en moyenne sur PC, ≈ 0,6 ms processeur ralenti × 4.
+  24 nœuds tirés au hasard, collisions des voitures à 15 Hz, sonde du passage interdit toutes les 120 ms (mesures du
+  plan mises en cache 1 s par `passagesDesSegments`), 30 images/s au plus. Mesuré (checkup, grille fictive, 8
+  passants, 6 policiers, 3 voitures, 2 voitures de police, au volant) : environ 6 700 triangles pour les personnages,
+  les voitures et le tableau de bord (une voiture ≈ 660) ; jeu ≈ 0,2 ms par image en moyenne sur PC, ≈ 0,6 ms au volant
+  et ≈ 0,9 ms à pied processeur ralenti × 4 (`checkup-cavale.js` § 9 et § 24, `KTA_CAVALE_TEL=1`).
 - **Checkup** : `scripts/smoke/checkup-cavale.js` (ConfAdmin, Configuration, 🎮, cache au premier lancement ; porte de
   contrôle ; tirs, délits, témoin, tir des policiers, vie, recherche, arrestation, repartir, munitions, voitures,
-  mesures ; retrait et plantage ; `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec `KtaAddons.cavale.essai` (`vider`,
-  `poser`, `figer`, `niveau`, `vie`, `blesse`, `horsDeVue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
-  `aTerre`, `planter`). Non joués : son, passage 🪜 en cours de partie, viseur à la souris réelle, reprise du contexte
-  WebGL (code présent, non testé).
+  mesures ; retrait et plantage ; § 13 à 25 sur un plan à chatière, sol relevé, eau profonde et jonction : tronçons
+  roulables, plan sans route, circulation sans chatière, évitement d'un agent, frein devant le joueur, vol d'une
+  civile et témoin, Monter / Descendre (touche E, bouton), accélération jusqu'à ~70 km/h, champ de vue, chocs et
+  paliers, passages interdits, passant renversé, accidents police / civile, touché visible et pistolet à 2 balles,
+  police qui ne connaît que la dernière place vue, mesures au volant, retrait au volant ; `KTA_CAVALE_SEUL=voiture`,
+  `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA`,
+  `figer`, `seul`, `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`,
+  `precisionPolice`, `aTerre`, `voiture`, `commande`, `vitesse`, `degats`, `routes`, `interdit`, `planter`). Non
+  joués : son, passage 🪜 en cours de partie, viseur à la souris réelle, joystick-volant au doigt (commande
+  simulée), reprise du contexte WebGL (code présent, non testé), accident entre deux voitures du trafic.
 
 ## À donner à une IA (résumé à coller)
 

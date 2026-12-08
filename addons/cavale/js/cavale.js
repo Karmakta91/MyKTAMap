@@ -4,19 +4,21 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// addons/cavale/js/cavale.js — add-on « Cavale » : jeu libre à pied dans la vue 3D du plan ouvert, lancé par le bouton 🎮.
-// Charge la bibliothèque commune de l'app (addons/commun : son, réseau, tir, corps) puis monde.js (passants,
-// policiers, voitures, munitions) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(),
-// quitter(), etat(), essai } (etat, essai : checkup). Pas de but : on se promène, un délit fait monter la recherche
-// (5 crans, 5 gyrophares), la police vient à pied et en voiture et tire ; à terre ou arrêté, on repart à un POI au
-// hasard (saut de la prise), armes perdues, recherche à 0. Seuls restent les records (plus longue cavale, cran max).
+// addons/cavale/js/cavale.js — add-on « Cavale » : jeu libre à pied et en voiture dans la vue 3D du plan ouvert,
+// lancé par le bouton 🎮. Charge la bibliothèque commune de l'app (addons/commun : son, réseau, tir, corps) puis
+// voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), monde.js (passants,
+// policiers, munitions) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(),
+// etat(), essai } (etat, essai : checkup). Pas de but : on se promène, on prend une voiture (Monter, touche E), un
+// délit fait monter la recherche (5 crans, 5 gyrophares), la police vient à pied et en voiture et tire ; à terre ou
+// arrêté, on repart à un POI au hasard (saut de la prise), armes perdues, recherche à 0. Seuls restent les records.
 // Porte de contrôle : un plan dessiné en structures et 10 POI joignables au niveau, sinon refus expliqué (ktaAlerte).
 // ⚠️ contrat (décision produit) : refusé pendant le suivi du tracker, une sortie d'urgence, le mode Secours, et sur
 // une installation reliée sauf autorisation de l'hébergeur (reglages.addons.cavale) ; rendu imposé « structures »
 // (ctx.regler({ rendu })) ; rien d'écrit hors de myktamap_cavale_v1 ; textes fr / en / es ici.
 // 🔒 La greffe est le seul accès à la vue : ni tracker, ni session, ni filtres. Retrait ou plantage : rien ne reste
 // (groupe, calque, arme, sons, écouteurs, feuille de style).
-// Réglages chiffrés : REGLES ci-dessous (vie du joueur, armes, recherche), monde.js > REGLES (personnages, voitures).
+// Réglages chiffrés : REGLES ci-dessous (vie du joueur, armes, recherche, délits), monde.js > REGLES (personnages),
+// voitures.js > REGLES (trafic, accidents), conduite.js > REGLES (conduite du joueur).
 
 (function () {
   "use strict";
@@ -41,7 +43,10 @@
       "hud.plusPistolet": "Pistolet +{n}", "hud.plusFusil": "Fusil à pompe +{n}",
       "hud.terre": "À terre", "hud.arrete": "Arrêté", "hud.repart": "Tu repars ailleurs, les mains vides…",
       "hud.viser": "Clic sur la scène : viser à la souris · Échap pour la libérer",
-      "hud.niveau": "Autre niveau : la police a perdu ta trace"
+      "hud.niveau": "Autre niveau : la police a perdu ta trace",
+      "hud.voiture": "Voiture", "hud.monter": "Monter", "hud.descendre": "Descendre",
+      "hud.vol": "Voiture volée", "hud.pasDePlace": "Pas la place de descendre ici",
+      "hud.etroit": "Trop étroit pour la voiture", "hud.poussive": "La voiture n'en peut plus : prends-en une autre"
     },
     en: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? No goal: live, flee, start again elsewhere.",
@@ -61,7 +66,10 @@
       "hud.plusPistolet": "Pistol +{n}", "hud.plusFusil": "Pump shotgun +{n}",
       "hud.terre": "Down", "hud.arrete": "Arrested", "hud.repart": "You start again elsewhere, empty-handed…",
       "hud.viser": "Click the scene to aim with the mouse · Esc to release it",
-      "hud.niveau": "Another level: the police lost your trail"
+      "hud.niveau": "Another level: the police lost your trail",
+      "hud.voiture": "Car", "hud.monter": "Get in", "hud.descendre": "Get out",
+      "hud.vol": "Car stolen", "hud.pasDePlace": "No room to get out here",
+      "hud.etroit": "Too narrow for the car", "hud.poussive": "The car is worn out: take another one"
     },
     es: {
       "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Sin objetivo: vive, huye, vuelve a empezar.",
@@ -81,7 +89,10 @@
       "hud.plusPistolet": "Pistola +{n}", "hud.plusFusil": "Escopeta +{n}",
       "hud.terre": "En el suelo", "hud.arrete": "Detenido", "hud.repart": "Vuelves a empezar en otro sitio, sin nada…",
       "hud.viser": "Clic en la escena: apuntar con el ratón · Esc para soltarlo",
-      "hud.niveau": "Otro nivel: la policía perdió tu pista"
+      "hud.niveau": "Otro nivel: la policía perdió tu pista",
+      "hud.voiture": "Coche", "hud.monter": "Subir", "hud.descendre": "Bajar",
+      "hud.vol": "Coche robado", "hud.pasDePlace": "No hay sitio para bajar aquí",
+      "hud.etroit": "Demasiado estrecho para el coche", "hud.poussive": "El coche ya no puede más: coge otro"
     }
   };
 
@@ -94,11 +105,15 @@
     // Recherche : 5 crans ; retombe d'un cran quand aucun policier ne voit le joueur pendant retombeS + parCranS × cran
     // (puis le décompte repart pour le cran suivant) ; un témoin prévient la police temoinS s après le délit (+1).
     recherche: { max: 5, retombeS: 20, parCranS: 10, temoinS: 3, clignoteMs: 3000 },
-    // Délits (décision produit) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = +1.
-    delits: { frapper: 1, tirer: 2, agent: 1 },
+    // Délits (décision produit) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = +1,
+    // voler une voiture = cran 1 au moins, renverser un passant = le tuer à pied (cran 1 au moins ; un agent : + 1).
+    // Accident (décision prise dans le lot) : contre une voiture de police = toucher un agent ; contre une civile,
+    // compté seulement par un témoin qui le voit.
+    delits: { frapper: 1, tirer: 2, agent: 1, voler: 1, renverser: 1 },
     armes: {
       poing: { portee: 1.6, ecart: 35, degats: 1, cadenceMs: 450 },
-      pistolet: { portee: 25, ecart: 3, degats: 1, cadenceMs: 260, chargeur: 12, rechargeS: 1.2 },
+      // Pistolet : 2 points par balle (un agent à 3 points tombe en 2 balles, décision produit).
+      pistolet: { portee: 25, ecart: 3, degats: 2, cadenceMs: 260, chargeur: 12, rechargeS: 1.2 },
       fusil: { portee: 14, ecart: 7, degats: 2, presM: 5, degatsPres: 3, cadenceMs: 900, chargeur: 5, rechargeS: 1.6 }
     },
     // Départ : poing et pistolet chargé ; repartir = poing seul (armes perdues, décision produit).
@@ -110,7 +125,11 @@
   const CLE_RECORDS = "myktamap_cavale_v1";
   const BASE = "addons/cavale/";
   const SCRIPTS = ["addons/commun/js/son.js", "addons/commun/js/reseau.js", "addons/commun/js/tir.js",
-    "addons/commun/js/corps.js", BASE + "js/monde.js", BASE + "js/vue.js"];
+    "addons/commun/js/corps.js", BASE + "js/voitures.js", BASE + "js/conduite.js", BASE + "js/monde.js",
+    BASE + "js/vue.js"];
+  // Touches de la conduite (ev.code : la même place en AZERTY et QWERTY) ; E monte et descend.
+  const TOUCHES_VOLANT = { ArrowUp: "gaz", KeyW: "gaz", KeyZ: "gaz", ArrowDown: "frein", KeyS: "frein",
+    ArrowLeft: "gauche", KeyA: "gauche", KeyQ: "gauche", ArrowRight: "droite", KeyD: "droite" };
 
   let _p = null;
 
@@ -121,6 +140,8 @@
   }
   function _C() { return window.KtaAddonsCommun; }
   function _monde() { return window.KtaAddons.cavaleMonde; }
+  function _conduite() { return window.KtaAddons.cavaleConduite; }
+  function _voitures() { return window.KtaAddons.cavaleVoitures; }
   function _vue() { return window.KtaAddons.cavaleVue; }
   function _jouer(nom, force, angle) { if (_C() && _C().son) _C().son.jouer(nom, force, angle); }
 
@@ -242,7 +263,8 @@
     _p = { ctx: null, vie: REGLES.vie.max, blesseT: 0, niveau: 0, niveauMax: 0, vuT: t, monteT: 0, fin: false,
       finT: 0, raison: null, prochainTir: 0, gachette: false, ecouteurs: [], saleT: 0, majHud: 0, debutT: t,
       cavaleT: t, contactT: 0, delitId: 0, signales: {}, tirs: 0, touches: 0, records: _records(), repartis: 0,
-      niveauMonde: null, mesures: { images: 0, msMax: 0, ms: 0 }, essai: { precisionPolice: null } };
+      niveauMonde: null, mesures: { images: 0, msMax: 0, ms: 0 }, essai: { precisionPolice: null }, clavier: {},
+      conduite: null, prenable: null, voitures: [], voituresId: 0, accidents: 0, renverses: 0, vols: 0 };
     _armesDepart(_p, false);
     const retirer = window.KtaVue3D.greffer({ nom: "cavale", scene: _scene, surImage: _surImage, demonter: _demonter });
     if (!retirer) { _p = null; return false; }
@@ -261,17 +283,25 @@
       // Pas de vue plongeante (voir d'en haut serait tricher), pas de fiche au toucher (tir au doigt), rendu imposé.
       ctx.regler({ itineraire: false, guidage: false, plongee: false, fiches: false, reglagesFiges: true,
         avatar: false, rendu: "structures" });
-      p.actions = { gachette: _gachette, arme: function () { _choisirArme(null); }, quitter: quitter };
+      p.actions = { gachette: _gachette, arme: function () { _choisirArme(null); }, quitter: quitter,
+        voiture: _voiture };
       _vue().monter(p, ctx, _t);
       _brancher();
       _C().son.continu("sirene", _sirene);
       _monde().peupler(p, ctx);
+      // Voitures des POI : leur volume de la vue est masqué (et sorti de la règle du pas), le jeu dessine les siennes.
+      if (p.voituresPoi > 0) ctx.regler({ masquerPoi: ["vehicule"] });
       _vue().maj(p, _t);
     }
-    if (raison === "reprise") { _monde().dessiner(p, ctx, true); _vue().armeMonter(p, ctx, true); }
+    if (raison === "reprise") {
+      _monde().dessiner(p, ctx, true);
+      _vue().armeMonter(p, ctx, true);
+      _conduite().reprise(p, ctx);
+    }
     if (raison === "refaite") {
       // Passage 🪜 : la police perd la trace, le monde du nouveau niveau est repeuplé (escalier = refuge).
       if (p.niveauMonde !== null && ctx.niveau !== p.niveauMonde && !p.fin) {
+        if (p.conduite) _sortirVoiture(p, ctx, true);
         _monde().changerNiveau(p, ctx);
         _message(_t("hud.niveau"));
       } else _monde().recaler(p, ctx);
@@ -292,15 +322,20 @@
       return;
     }
     if (p.rechargeFin && t0 >= p.rechargeFin) _finRecharge(p);
+    if (p.conduite) _conduireImage(p, ctx, dt, t0);
     const r = _monde().animer(p, ctx, dt, false);
     if (r.vu) p.vuT = t0;
     r.sons.forEach(function (s) { _jouer(s[0], s[1], s[2]); });
+    r.accidents.forEach(function (a) { _accident(p, ctx, a); });
     r.signales.forEach(function (id) {
       if (p.signales[id]) return;
       p.signales[id] = true;
+      // Le témoin donne la place du joueur au moment où il prévient (seule chose que la police apprend de lui).
+      _monde().connaitre(p, ctx.pos.x, ctx.pos.y);
       if (p.niveau > 0 && p.niveau < REGLES.recherche.max) { _monter(p, p.niveau + 1); _message(_t("hud.temoin")); }
       else if (p.niveau === 0) { _monter(p, 1); _message(_t("hud.temoin")); }
     });
+    p.prenable = p.conduite ? null : _voitures().prenable(p, ctx);
     r.ramasse.forEach(function (o) { _ramasser(p, o); });
     if (r.balles > 0) {
       p.vie = Math.max(0, p.vie - r.balles * REGLES.vie.balle);
@@ -332,6 +367,7 @@
     if (p.viseur) p.viseur.liberer();
     p.ecouteurs.forEach(function (x) { x[0].removeEventListener(x[1], x[2], x[3]); });
     p.ecouteurs = [];
+    if (_conduite()) _conduite().liberer(p, ctx, raison === "contexte");
     if (_monde()) _monde().liberer(p, raison === "contexte");
     if (_vue()) _vue().liberer(p, raison === "contexte");
     if (_C() && _C().son) _C().son.arreter();
@@ -359,10 +395,13 @@
   }
 
   // Délit commis en `lieu` (px) : cran au moins `min` (ou + plus), et les passants qui le voient fuient et préviennent.
+  // ⚠️ contrat : un délit qui monte le cran apprend son lieu à la police (p.connue, monde.js) — l'alerte la fait
+  // venir là, pas jusqu'à la place réelle du joueur ensuite.
   function _delit(p, type, lieu) {
-    const D = REGLES.delits;
+    const D = REGLES.delits, avant = p.niveau;
     if (type === "agent") _monter(p, p.niveau + D.agent);
     else _monter(p, Math.max(p.niveau, D[type]));
+    if (p.niveau > avant || !p.connue) _monde().connaitre(p, lieu.x, lieu.y);
     p.delitId++;
     _monde().temoins(p, p.ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS);
   }
@@ -417,7 +456,7 @@
 
   function _tirer() {
     const p = _p, t = performance.now();
-    if (!p || p.fin || !p.ctx || t < p.prochainTir || p.rechargeFin) return;
+    if (!p || p.fin || p.conduite || !p.ctx || t < p.prochainTir || p.rechargeFin) return;
     const ctx = p.ctx, A = REGLES.armes[p.arme], m = p.munitions[p.arme];
     if (m && m.chargeur <= 0) {
       if (m.reserve > 0) _recharger(p); else { _jouer("vide"); _message(_t("hud.vide")); }
@@ -435,7 +474,8 @@
       const deg = A.presM && c.d <= A.presM ? A.degatsPres : A.degats;
       const r = _monde().toucher(p, ctx, c.cible, deg);
       if (p.arme !== "poing") p.touches++;
-      _jouer("touche", 1 - Math.min(0.8, c.d / 30));
+      _jouer("impact", 1 - Math.min(0.7, c.d / 30), _C().reseau.angle(ctx, c.cible));
+      _vue().touche(p);
       if (c.cible.type === "policier") _delit(p, "agent", lieu);
       if (r.tombe) _jouer("chute", 0.8);
     }
@@ -469,6 +509,7 @@
     p.raison = raison;
     p.gachette = false;
     p.finT = performance.now() + REGLES.repartirMs;
+    if (p.conduite) _sortirVoiture(p, p.ctx, true);
     _noterRecords(p);
     _jouer("chute");
     _vue().fin(p, _t(raison === "arrete" ? "hud.arrete" : "hud.terre"), _t("hud.repart"));
@@ -503,6 +544,82 @@
     _vue().maj(p, _t);
   }
 
+  // ── Voitures : monter, descendre, conduire ────────────────────────────────────────────────────────────
+
+  // Monter (à moins de 2 m d'une voiture prenable) ou descendre : bouton Monter / Descendre, touche E.
+  function _voiture() {
+    const p = _p;
+    if (!p || p.fin || !p.ctx) return;
+    const ctx = p.ctx;
+    if (p.conduite) {
+      if (!_sortirVoiture(p, ctx, false)) _message(_t("hud.pasDePlace"));
+      return;
+    }
+    const v = _voitures().prenable(p, ctx);
+    if (!v) return;
+    const civile = v.etat === "route" || v.etat === "choc", a = v.cap || 0;
+    const r = _conduite().monter(p, ctx, v);
+    if (!r) return;
+    // Au volant : les commandes de la vue partent (le joystick devient le volant de Cavale), la vue ne marche plus.
+    ctx.regler({ commandes: false, vitesse: 0, course: false });
+    p.clavier = {};
+    if (r.vol) {
+      p.vols++;
+      // Conducteur d'une civile : il descend côté gauche et fuit ; il a tout vu (témoin, comme à pied).
+      if (civile) {
+        const sc = ctx.sc, x = r.lieu.x + Math.sin(a) * 1.6 * sc, y = r.lieu.y - Math.cos(a) * 1.6 * sc;
+        const pl = _C().reseau.placeProche(ctx, x, y, 2);
+        if (pl) _monde().poserA(p, ctx, "passant", pl.x, pl.y);
+      }
+      _delit(p, "voler", r.lieu);
+      _message(_t("hud.vol"));
+    }
+    _jouer("portiere");
+    _vue().maj(p, _t);
+  }
+
+  // Descendre (force : sur place, sans chercher où poser les pieds) ; les commandes de la vue reviennent.
+  function _sortirVoiture(p, ctx, force) {
+    if (!p.conduite || !ctx) return false;
+    if (!_conduite().descendre(p, ctx, force)) return false;
+    ctx.regler({ commandes: true, vitesse: 1, course: true });
+    p.clavier = {};
+    if (p.hud && p.hud.volantLacher) p.hud.volantLacher();
+    if (!force) _jouer("portiere");
+    _vue().armeMonter(p, ctx);
+    _vue().maj(p, _t);
+    return true;
+  }
+
+  function _conduireImage(p, ctx, dt, t) {
+    const o = _conduite().image(p, ctx, dt, t), c = p.conduite;
+    if (o.choc > _conduite().REGLES.chocGros && c && c.v.degats >= _conduite().REGLES.etatV.length - 1) {
+      _message(_t("hud.poussive"));
+    }
+    if (c && c.arretBarrage) {
+      c.arretBarrage = false;
+      if (t - (p.etroitT || 0) > 3000) { p.etroitT = t; _message(_t("hud.etroit")); }
+    }
+    o.renverses.forEach(function (q) {
+      const lieu = { x: q.x, y: q.y };
+      _monde().toucher(p, ctx, q, 99);
+      p.renverses++;
+      _jouer("impact", 1, _C().reseau.angle(ctx, q));
+      _delit(p, q.type === "policier" ? "agent" : "renverser", lieu);
+    });
+  }
+
+  // Accident de la voiture du joueur (voitures.js) : choc encaissé ; police = agent touché, civile = témoins.
+  function _accident(p, ctx, a) {
+    if (!p.conduite) return;
+    const parJoueur = Math.abs(p.conduite.vitesse) > _conduite().REGLES.chocLeger;
+    _conduite().choc(p, a.choc);
+    p.accidents++;
+    if (!parJoueur || a.choc <= _conduite().REGLES.chocLeger) return;
+    if (a.police) _delit(p, "agent", a.lieu);
+    else { p.delitId++; _monde().temoins(p, ctx, a.lieu, "a" + p.delitId, REGLES.recherche.temoinS); }
+  }
+
   // ── Sons propres ──────────────────────────────────────────────────────────────────────────────────────
 
   function _definirSons() {
@@ -528,7 +645,23 @@
       o.bruite(t, "highpass", 2400, 0.7, 0.35 * k, 0.001, 0.04);
       o.bruite(t, "lowpass", 2600, 0.9, 0.5 * k, 0.002, 0.22);
     });
-    S.definir("touche", function (t, k, o) { o.bruite(t, "lowpass", 500, 1.5, 0.45 * k, 0.003, 0.12); });
+    // Impact sur un personnage : coup sourd puis claquement sec, distinct de la détonation.
+    S.definir("impact", function (t, k, o) {
+      o.bruite(t, "lowpass", 380, 1.2, 0.6 * k, 0.002, 0.14);
+      o.ton(t, "sine", 140, 70, 0.35 * k, 0.002, 0.12);
+      o.bruite(t + 0.01, "bandpass", 2600, 4, 0.25 * k, 0.001, 0.03);
+    });
+    // Choc de voitures : tôle (bruit grave) et éclat métallique ; portière : claquement bref.
+    S.definir("choc", function (t, k, o) {
+      const f = o.bruite(t, "lowpass", 900, 1, 0.8 * k, 0.003, 0.4);
+      f.frequency.exponentialRampToValueAtTime(220, t + 0.35);
+      o.bruite(t + 0.02, "bandpass", 1800, 6, 0.35 * k, 0.002, 0.18);
+      o.ton(t, "triangle", 90, 50, 0.3 * k, 0.003, 0.2);
+    });
+    S.definir("portiere", function (t, k, o) {
+      o.bruite(t, "lowpass", 700, 1.5, 0.35, 0.002, 0.09);
+      o.bruite(t + 0.05, "bandpass", 1500, 5, 0.15, 0.002, 0.05);
+    });
     S.definir("chute", function (t, k, o) {
       o.bruite(t, "lowpass", 260, 1, 0.5 * k, 0.01, 0.35);
       o.bruite(t + 0.12, "lowpass", 180, 1, 0.35 * k, 0.01, 0.25);
@@ -587,9 +720,26 @@
     };
     on(document, "pointerdown", function () { S.reveiller(); }, true);
     on(document, "visibilitychange", function () { if (document.visibilityState === "visible") S.reveiller(); });
+    // Au volant, les touches de déplacement sont à la voiture : prises sur window en capture, la vue ne les voit pas
+    // (🩸 le relâché passe quand même : une touche tenue en montant ne reste pas enfoncée pour la vue).
+    // E : monter / descendre (seulement s'il y a de quoi : sinon E reste le pas de côté de la vue).
+    on(window, "keydown", function (ev) {
+      if (!_p || ev.ctrlKey || ev.metaKey || ev.altKey || document.getElementById("kta-confirm-oui")) return;
+      const k = TOUCHES_VOLANT[ev.code];
+      if (_p.conduite && k) { ev.stopPropagation(); ev.preventDefault(); _p.clavier[k] = true; return; }
+      if (ev.code === "KeyE" && (_p.conduite || _p.prenable)) {
+        ev.stopPropagation(); ev.preventDefault();
+        if (!ev.repeat) _voiture();
+      }
+    }, true);
+    on(window, "keyup", function (ev) {
+      const k = TOUCHES_VOLANT[ev.code];
+      if (_p && k) _p.clavier[k] = false;
+    }, true);
     // 1, 2, 3 : armes ; R : recharger (🩸 aussi la recherche de la carte : pris sur window en capture et arrêté).
     on(window, "keydown", function (ev) {
       if (ev.ctrlKey || ev.metaKey || ev.altKey || document.getElementById("kta-confirm-oui")) return;
+      if (_p && _p.conduite) return;
       const arme = { Digit1: "poing", Digit2: "pistolet", Digit3: "fusil" }[ev.code];
       if (!arme && ev.code !== "KeyR") return;
       ev.stopPropagation();
@@ -604,11 +754,14 @@
       _gachette(true);
     });
     on(document, "keyup", function (ev) { if (ev.code === "Space") _gachette(false); });
-    const lacher = function () { if (_p) _p.gachette = false; };
+    const lacher = function () { if (_p) { _p.gachette = false; _p.clavier = {}; } };
     on(window, "blur", lacher);
     const cv = document.querySelector("#kta-vue3d .kta-v3d-canvas");
     if (cv) {
-      on(cv, "wheel", function (ev) { ev.preventDefault(); _choisirArme(null); }, { passive: false });
+      on(cv, "wheel", function (ev) {
+        ev.preventDefault();
+        if (_p && !_p.conduite) _choisirArme(null);
+      }, { passive: false });
       p.viseur = _C().tir.viseur(cv, { on: on, tirer: _gachette, actif: function () { return !!_p && !_p.fin; },
         reveiller: S.reveiller, rendu: function () { if (_p && !_p.fin) _message(_t("hud.viser")); } });
       // Souris non capturable : clic bref sur la scène pour tirer, glisser pour regarder.
@@ -647,6 +800,8 @@
       munitions: JSON.parse(JSON.stringify(p.munitions)),
       pois: (p.pois || []).length, repartis: p.repartis, tirs: p.tirs, touches: p.touches, records: p.records,
       monde: m, vue: _vue() ? _vue().etat(p) : {}, imageMs: M.images ? +(M.ms / M.images).toFixed(3) : 0,
+      conduite: _conduite() ? _conduite().etat(p, p.ctx) : {}, prenable: p.prenable ? p.prenable.id : null,
+      accidents: p.accidents, renverses: p.renverses, vols: p.vols,
       imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2) };
   }
 
@@ -666,10 +821,31 @@
     precisionPolice: function (k) { if (_p) _p.essai.precisionPolice = k; },
     poser: function (type, dxM, dzM) { return _p && _p.ctx ? _monde().poserEssai(_p, _p.ctx, type, dxM, dzM) : null; },
     vider: function () { if (_p && _p.ctx) _monde().disperser(_p, _p.ctx, true); },
+    viderTout: function () { if (_p && _p.ctx) _monde().disperser(_p, _p.ctx, "niveau"); },
     figer: function (oui) { if (_p) _p.essai.fige = !!oui; },
+    seul: function (oui) { if (_p) _p.essai.seul = !!oui; },
+    pietonsFiges: function (oui) { if (_p) _p.essai.pietonsFiges = !!oui; },
     aTerre: function (raison) { if (_p) _aTerre(_p, raison || "terre"); },
     repartirTout: function () { if (_p) _p.finT = 0; },
-    planter: function () { if (_p) _p.essai.planter = true; }
+    planter: function () { if (_p) _p.essai.planter = true; },
+    poserA: function (type, x, y, o) { return _p && _p.ctx ? _monde().poserA(_p, _p.ctx, type, x, y, o) : null; },
+    connue: function (x, y) {
+      if (!_p) return;
+      if (x === null) { _p.connue = null; _p.connueN++; } else _monde().connaitre(_p, x, y);
+    },
+    voiture: function () { _voiture(); },
+    commande: function (c) { if (_p) _p.essai.commande = c || null; },
+    vitesse: function (v) { if (_p && _p.conduite) _p.conduite.vitesse = v; },
+    degats: function (n) { if (_p && _p.conduite) _p.conduite.v.degats = n; },
+    routes: function () {
+      if (!_p || !_p.ctx) return null;
+      const R = _voitures().routes(_p, _p.ctx);
+      return { aretes: R.aretes, interdit: Array.from(R.interdit), refus: R.refus,
+        noeuds: R.g ? R.g.nodes.map(function (n) { return [n.x, n.y]; }) : [] };
+    },
+    interdit: function (x0, y0, x1, y1) {
+      return _p && _p.ctx ? _voitures().interditPour(_p, _p.ctx, x0, y0, x1, y1) : null;
+    }
   };
 
   window.KtaAddons = window.KtaAddons || {};
