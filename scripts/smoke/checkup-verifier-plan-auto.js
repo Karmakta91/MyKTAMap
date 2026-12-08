@@ -181,6 +181,37 @@ function pastilleBouton(page) {
   });
 }
 
+// Pastille du bouton de la barre entière : dans la boîte de chaque ancêtre qui rogne, et ses 4 coins (à 2 px du
+// bord) tombent dans son bouton (rien ne la recouvre ; pointer-events: none, elementFromPoint rend le bouton).
+function pastilleBoutonEntiere(page) {
+  return page.evaluate(function () {
+    const titre = window.I18n.t("ui.group.editeur");
+    const b = Array.from(document.querySelectorAll("a[role='button']")).find(function (a) {
+      return (a.getAttribute("title") || "") === titre;
+    });
+    const p = b ? b.querySelector("[data-kta-verif-pastille]") : null;
+    if (!p) return { entiere: false, raison: "absente" };
+    const r = p.getBoundingClientRect();
+    const rognes = [];
+    for (let el = p.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      const s = getComputedStyle(el);
+      if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+      const a = el.getBoundingClientRect();
+      if (r.left < a.left - 0.5 || r.right > a.right + 0.5 || r.top < a.top - 0.5 || r.bottom > a.bottom + 0.5) {
+        rognes.push((el.className && String(el.className).slice(0, 60)) || el.tagName);
+      }
+    }
+    const coins = [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2],
+      [r.right - 2, r.bottom - 2]];
+    const caches = coins.filter(function (c) {
+      const x = document.elementFromPoint(c[0], c[1]);
+      return !(x && (x === b || b.contains(x)));
+    }).length;
+    return { entiere: rognes.length === 0 && caches === 0, rognes: rognes, caches: caches,
+      boite: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] };
+  });
+}
+
 async function jouer(nav, moteur) {
   _prefixe = "[" + moteur + "] ";
   console.log("\n══ " + moteur + " ══");
@@ -236,6 +267,8 @@ async function jouer(nav, moteur) {
 
     const pb = await pastilleBouton(page);
     verifier(pb === n1, "pastille " + n1 + " sur le bouton Éditeur de données de la barre", pb);
+    const vue = await pastilleBoutonEntiere(page);
+    verifier(vue.entiere, "pastille du bouton entière à l'écran (ni rognée par la barre, ni cachée)", vue);
 
     // ── 4. Même nombre à la réouverture : pas de second toast ──
     await ouvrirPlan(page);
