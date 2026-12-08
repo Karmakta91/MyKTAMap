@@ -102,6 +102,9 @@ Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée pa
    ~70 km/h, état de la voiture, vue intérieure et tableau de bord, délit de vol, passant renversé = tué ; avec les
    retours du test à pied (touché visible, pistolet à 2 balles, viseur, la police qui ne connaît que la dernière place
    vue) — fait (`addons/cavale/js/voitures.js`, `conduite.js`).
+5. **Suite du jeu** (add-on, M) : tableau de bord tenu dans la bande du bas, arme d'un agent abattu, barrages aux
+   crans 4-5, garage pour repeindre, trousses de soin — fait (checkup § 26 à 30), rien dans la prise ni dans le cœur
+   de la vue 3D.
 
 ## Cadrage du jeu à pied (QCM du 07/12/2026, soir)
 
@@ -147,3 +150,27 @@ toucher un agent (+ 1), contre une civile compté seulement par un témoin ; cha
 ne la ferait venir nulle part) ; pas d'arme au volant ; on n'est pas arrêté au volant ; accident « causé par le
 joueur » = sa voiture à plus de 1,5 m/s ; les voitures du jeu ne sont pas dans la règle du pas à pied (on les
 traverse) ; le conducteur d'une civile volée descend et devient témoin.
+
+## Suite du jeu (décisions de KARMA du 08/12/2026)
+
+| Sujet | Décision |
+|---|---|
+| Tableau de bord | au téléphone en portrait il prenait les 3/4 bas de l'écran : il ne prend que la bande du bas, quel que soit le cadrage (portrait, paysage, champ de vue qui s'élargit avec la vitesse), volant, compteur et voyants lisibles, joystick-volant non recouvert ; vérifier que les 4 voyants s'allument |
+| Arme d'un agent abattu | pistolet et quelques balles ; fusil à pompe à partir du cran 3 ; reste au sol ~20 s ; la ramasser est un délit si un témoin voit |
+| Barrages | crans 4-5 : deux voitures de police en travers d'un carrefour sur la route du joueur au volant, à contourner ou forcer (gros choc = palier d'état), seulement sur tronçons roulables |
+| Garage | un POI d'un tag existant ; y entrer en voiture répare la voiture et fait tomber la recherche à 0 si aucun policier ni témoin ne le voit entrer |
+| Trousse de soin | aux POI comme les caisses de munitions, vie + 50 |
+
+Décisions prises dans le lot (à valider par KARMA) : garage = POI **Épure/graffiti** (`epure`, la bombe de peinture ;
+2 au plus par niveau, accrochés à 6 m au plus d'un tronçon roulable, `voitures.js > REGLES.garage.tag`) ; vu en
+entrant, la voiture est quand même réparée et repeinte (seule la recherche reste) ; un passant compte comme témoin au
+garage. Arme : 6 balles, 3 cartouches, clignote les 5 dernières secondes ; ramassée au passage comme les caisses (à
+pied ou au volant) ; vue d'un agent ou d'une voiture de police = cran 1 au moins tout de suite, vue d'un passant = il
+prévient 3 s plus tard (+ 1), entendue seulement = rien. Barrage : chicane de deux voitures à 2,2 et 4 m avant le
+carrefour, à 35-90 m devant le joueur, un toutes les 25 s au plus, deux agents déposés par voiture quand il est vu ;
+forcé, la voiture touchée est poussée de 1,8 m et le choc compte comme toucher un agent (+ 1, règle déjà en place
+pour les voitures de police). Trousse : 2 au plus au niveau, laissée là si la vie est pleine, croix blanche sur vert
+(pas de croix rouge, emblème protégé). Tableau de bord : 25 % de la hauteur au plus (≈ 13 % en portrait, la largeur
+décide) ; au dernier palier les 4 voyants clignotent en rouge (tous éteints, c'était l'état « voiture à bout » et il
+passait pour une panne ; le code ne les laissait gris qu'à ce palier ou avant la première image, couleurs posées
+désormais dès la montée : la capture tout en gris n'a pas été reproduite) ; sur un écran bas, le joystick-volant au repos passe à droite de la carte du haut.
