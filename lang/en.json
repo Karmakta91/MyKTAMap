@@ -2940,6 +2940,7 @@
   "vue3d.reglagesSuite": "Show more",
   "vue3d.addons": "Add-ons",
   "vue3d.addonsLancer": "Launch",
+  "vue3d.addonsHorsLigne": "This game must be launched once with a network connection. After that, it works offline.",
   "vue3d.boussoleNom": "Compass",
   "vue3d.boussoleMontrer": "Show or hide the compass (this device)",
   "vue3d.miniCarteNom": "Mini-map",

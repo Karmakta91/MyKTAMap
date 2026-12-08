@@ -2940,6 +2940,7 @@
   "vue3d.reglagesSuite": "Ver más",
   "vue3d.addons": "Complementos",
   "vue3d.addonsLancer": "Abrir",
+  "vue3d.addonsHorsLigne": "Este juego debe abrirse una primera vez con conexión. Después, funciona sin conexión.",
   "vue3d.boussoleNom": "Brújula",
   "vue3d.boussoleMontrer": "Mostrar u ocultar la brújula (este dispositivo)",
   "vue3d.miniCarteNom": "Minimapa",

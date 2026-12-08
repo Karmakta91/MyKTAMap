@@ -2910,6 +2910,7 @@
   "vue3d.reglagesSuite": "Voir la suite",
   "vue3d.addons": "Add-ons",
   "vue3d.addonsLancer": "Lancer",
+  "vue3d.addonsHorsLigne": "Ce jeu doit être lancé une première fois avec du réseau. Ensuite, il marche hors ligne.",
   "vue3d.boussoleNom": "Boussole",
   "vue3d.boussoleMontrer": "Montrer ou masquer la boussole (cet appareil)",
   "vue3d.miniCarteNom": "Mini-carte",

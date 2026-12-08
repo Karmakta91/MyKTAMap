@@ -8,7 +8,12 @@
 // suite : A (dépôt tel quel) · B puis D (correctifs SANS bump : index.html et un JS changés, autre commit) · C (bump).
 //   1. visiteur : écran Bienvenue sans « Entrer » → 0 SW, 0 cache, stockage mesuré ; instance à mot de passe sans code
 //      → 0 SW ; « Entrer » + conditions → SW inscrit, précache complet (délai mesuré = le trou) ; coupure réseau :
-//      l'app redémarre et le relevé fictif, rendu disponible hors ligne, s'ouvre ; add-ons précachés par manifeste ;
+//      l'app redémarre et le relevé fictif, rendu disponible hors ligne, s'ouvre ;
+//   1ter. add-ons : précache = index et manifestes seuls (aucun fichier de jeu, inspecteur sans faux manquant) ; Cavale
+//      lancé → ses fichiers et ceux de la bibliothèque commune dans le cache des add-ons ; hors ligne : Cavale se
+//      recharge, mkmg jamais lancé → message ; fichier changé seul → repris en arrière-plan ; manifeste changé →
+//      fichiers repris avant le lancement ; à la réinstallation (2), un dossier retiré de l'index est purgé ; au bump
+//      (3), le cache des add-ons est gardé et Cavale se recharge hors ligne ;
 //   2. correctif sans bump (B) : nouvelle page au 2e chargement, aucune fenêtre ;
 //   2bis. correctif sans bump (D) servi page ouverte, UN appui sur « Forcer la mise à jour » : SW réinscrit sous le
 //      nouveau commit et aux commandes, page rechargée sur le nouveau code ; puis deploiement.json absent (auto-hébergé) :
@@ -61,7 +66,7 @@ function verifier(c, m, detail) { if (c) ok(m); else pb(m + (detail !== undefine
 function mo(n) { return (n / 1048576).toFixed(2) + " Mo"; }
 
 // ── Serveur : version servie, coupure, comptage ──
-const etat = { version: "A", sansRepere: false, swRetenu: false, installReload: process.env.CYCLE_SW_RELOAD === "1", accessHash: null, coupe: false, octets: 0, r200: 0, r304: 0 };
+const etat = { version: "A", addonModifie: null, sansRepere: false, swRetenu: false, installReload: process.env.CYCLE_SW_RELOAD === "1", accessHash: null, coupe: false, octets: 0, r200: 0, r304: 0 };
 const CSP = (function () {
   try {
     const m = fs.readFileSync(path.join(RACINE, "docker", "nginx-docker.conf"), "utf8")
@@ -82,6 +87,9 @@ function transformer(rel, buf) {
   if (v !== "A" && rel === "js/utils.js") s = txt() + "\nwindow.__ktaEssai = \"" + marque + "\";\n";
   if (v === "C" && rel === "version.json") s = txt().replace(/"version"\s*:\s*"[^"]+"/, '"version": "v9.9.9"');
   if (v === "C" && rel === "js/copyright.js") s = txt().replace(/build:\s*"v[0-9.]+"/, 'build:     "v9.9.9"');
+  if (etat.addonModifie === "fichier" && rel === "addons/commun/js/son.js") s = txt() + "\n// essai-fichier\n";
+  if (etat.addonModifie === "manifeste" && rel === "addons/cavale/addon.json") s = txt().replace("{", '{\n  "essai": 1,');
+  if (etat.addonModifie === "manifeste" && rel === "addons/cavale/js/vue.js") s = txt() + "\n// essai-manifeste\n";
   if (rel === "data/index.json" && etat.accessHash) {
     const idx = JSON.parse(txt());
     idx.config = Object.assign({}, idx.config || {}, { accessHash: etat.accessHash });
@@ -158,6 +166,54 @@ function appPrete() {
     !document.getElementById("kta-unlock-overlay") && !document.getElementById("kta-legal-gate-overlay");
 }
 function modaleMaj() { return !!document.getElementById("kta-update-modal"); }
+
+// Add-ons : chemins /addons/… rangés dans chaque cache, et fichiers de jeu (js/ css/ img/) à part.
+function etatAddons() {
+  return (async function () {
+    const out = { parCache: {}, fichiers: [] };
+    for (const k of await caches.keys()) {
+      const c = await caches.open(k);
+      const urls = (await c.keys()).map(function (r) { return new URL(r.url).pathname; })
+        .filter(function (u) { return /^\/addons\//.test(u); }).sort();
+      if (urls.length) out.parCache[k] = urls;
+      urls.filter(function (u) { return /^\/addons\/[a-z0-9-]+\/(js|css|img)\//.test(u); })
+        .forEach(function (u) { out.fichiers.push(k + " " + u); });
+    }
+    return out;
+  })();
+}
+// Lance le chargement d'un add-on livré (même chemin que 🎮 : KtaRegistreAddons.charger) ; rend l'issue et le message
+// montré s'il y en a un (fermé ensuite).
+function chargerAddon(nom) {
+  return (async function () {
+    const R = window.KtaRegistreAddons;
+    const m = (await R.liste()).filter(function (x) { return x.nom === nom; })[0];
+    if (!m) return { ok: false, absent: true };
+    const ok = await R.charger(m);
+    await new Promise(function (r) { setTimeout(r, 300); });
+    const fenetres = Array.from(document.querySelectorAll(".kta-readme-modal-overlay")).filter(function (o) {
+      return !!o.querySelector("#kta-confirm-oui");
+    });
+    const attendu = window.I18n.t("vue3d.addonsHorsLigne");
+    const message = fenetres.length ? fenetres.map(function (o) { return o.textContent; }).join(" | ") : null;
+    fenetres.forEach(function (o) { o.querySelector("#kta-confirm-oui").click(); });
+    return { ok: ok, inscrit: !!(window.KtaAddons && window.KtaAddons[nom]), message: message, attendu: attendu };
+  })();
+}
+// Texte de la copie d'un fichier d'add-on dans le cache des add-ons (null si absente).
+function copieAddon(u) {
+  return caches.open("myktamap-addons").then(function (c) { return c.match(u); }).then(function (r) {
+    return r ? r.text() : null;
+  });
+}
+const FICHIERS_CAVALE = ["/addons/cavale/js/cavale.js", "/addons/cavale/js/monde.js", "/addons/cavale/js/vue.js",
+  "/addons/cavale/css/cavale.css", "/addons/commun/js/son.js", "/addons/commun/js/reseau.js",
+  "/addons/commun/js/tir.js", "/addons/commun/js/corps.js"];
+function fetchsHorsLigne(urls) {
+  return Promise.all(urls.map(function (u) {
+    return fetch(u).then(function (r) { return r.status; }, function () { return 0; });
+  }));
+}
 
 // Profils ouverts : refermés et retirés du disque à la fin de chaque moteur (main), même si une étape a levé avant son
 // fermer() — sinon le profil reste ouvert pendant le moteur suivant et son dossier temporaire reste sur le disque.
@@ -237,6 +293,37 @@ async function visiteur() {
   info("trou après « Entrer » : précache complet en " + (trou / 1000).toFixed(1) + " s (local) ; installation " +
     decrire(depuis(c1)) + ", stockage " + mo(apres.usage || 0));
 
+  // 1ter. Add-ons : rien d'un jeu téléchargé sans lancement.
+  const a0 = await page.evaluate(etatAddons);
+  const appli = Object.keys(a0.parCache).filter(function (k) { return /^myktamap-cache-/.test(k); })[0];
+  const manifestes = ["/addons/index.json", "/addons/mkmg/addon.json", "/addons/commun/addon.json",
+    "/addons/cavale/addon.json"];
+  verifier(a0.fichiers.length === 0, "add-ons : aucun fichier de jeu en cache après l'installation", a0.fichiers);
+  verifier(!!appli && manifestes.every(function (u) { return a0.parCache[appli].indexOf(u) >= 0; }),
+    "add-ons : index et manifestes précachés", a0.parCache);
+  const attendus = await page.evaluate(function () {
+    return new Promise(function (r) {
+      const c = new MessageChannel();
+      c.port1.onmessage = function (e) { r(e.data.assets || []); };
+      navigator.serviceWorker.controller.postMessage({ type: "GET_EXPECTED_ASSETS" }, [c.port2]);
+      setTimeout(function () { r(null); }, 15000);
+    });
+  });
+  verifier(!!attendus && !attendus.some(function (u) { return /^\.\/addons\/[a-z0-9-]+\/(js|css|img)\//.test(u); }),
+    "inspecteur : aucun fichier de jeu attendu (pas de faux manquant)", (attendus || []).filter(function (u) {
+      return /addons/.test(u);
+    }));
+  const lance = await page.evaluate(chargerAddon, "cavale");
+  verifier(lance.ok && lance.inscrit && lance.message === null, "Cavale lancé avec du réseau : chargé", lance);
+  const a1 = await page.evaluate(etatAddons);
+  const dansAddons = a1.parCache["myktamap-addons"] || [];
+  verifier(FICHIERS_CAVALE.every(function (u) { return dansAddons.indexOf(u) >= 0; }) &&
+    !dansAddons.some(function (u) { return /^\/addons\/mkmg\//.test(u); }) &&
+    a1.fichiers.every(function (f) { return f.indexOf("myktamap-addons ") === 0; }),
+    "Cavale lancé : ses fichiers et ceux de la bibliothèque commune dans le cache des add-ons, rien de mkmg", a1);
+  info("cache des add-ons après le lancement de Cavale : " + dansAddons.length + " entrées (" +
+    dansAddons.filter(function (u) { return /addon\.json$/.test(u); }).length + " manifestes)");
+
   // Plan fictif rendu disponible hors ligne + cache de module (pour la partie 3).
   const dispo = await page.evaluate(async function () {
     const plan = window.PlanRegistry.getAll().find(function (x) { return /fictif/i.test(x.name || ""); });
@@ -276,17 +363,42 @@ async function visiteur() {
     return { ouv: window.__ouv, conf: !!window.PLAN_CONFIG, map: !!window.map };
   }));
   if (!plan) p.journal.slice(j0).slice(-40).forEach(function (l) { console.log("     · " + l); });
-  // Add-ons : précachés depuis leurs manifestes (sw.js > _assetsAddons), registre lisible sans réseau.
+  // Add-ons hors ligne : registre lisible (index et manifestes précachés), Cavale déjà lancé se recharge, mkmg jamais
+  // lancé → message.
   const addons = await page.evaluate(async function () {
-    const f = ["addons/index.json", "addons/mkmg/addon.json", "addons/mkmg/js/coeur.js", "addons/mkmg/img/fusil.svg"];
-    const enCache = await Promise.all(f.map(function (u) { return caches.match(u).then(Boolean); }));
     const l = await window.KtaRegistreAddons.liste();
-    return { enCache: enCache, noms: l.map(function (m) { return m.nom; }).join(",") };
+    return { noms: l.map(function (m) { return m.nom; }).join(",") };
   });
-  verifier(addons.enCache.every(Boolean) && addons.noms === "mkmg",
-    "coupure réseau : add-ons précachés depuis leurs manifestes, registre lisible", addons);
+  verifier(addons.noms === "mkmg,cavale", "coupure réseau : registre des add-ons lisible", addons);
+  const cav = await page.evaluate(chargerAddon, "cavale");
+  const statuts = await page.evaluate(fetchsHorsLigne, FICHIERS_CAVALE);
+  verifier(cav.ok && cav.inscrit && cav.message === null && statuts.every(function (x) { return x === 200; }),
+    "coupure réseau : Cavale se recharge, tous ses fichiers et ceux de la bibliothèque servis", { cav: cav, statuts: statuts });
+  const mk = await page.evaluate(chargerAddon, "mkmg");
+  verifier(!mk.ok && !mk.inscrit && !!mk.message && mk.message.indexOf(mk.attendu) >= 0,
+    "coupure réseau : mkmg jamais lancé → message « lancé une première fois avec du réseau »", mk);
   await p.ctx.setOffline(false);
   etat.coupe = false;
+
+  // Fichier changé sans manifeste changé : lancement sur la copie, fichier repris en arrière-plan.
+  etat.addonModifie = "fichier";
+  await charger(page);
+  const f1 = await page.evaluate(chargerAddon, "cavale");
+  let repris = true;
+  await attendre(page, function () {
+    return caches.open("myktamap-addons").then(function (c) { return c.match("/addons/commun/js/son.js"); })
+      .then(function (r) { return r ? r.text() : ""; }).then(function (t) { return t.indexOf("essai-fichier") >= 0; });
+  }, 15000).catch(function () { repris = false; });
+  verifier(f1.ok && repris, "fichier d'add-on changé seul : lancé, puis repris en arrière-plan", f1);
+  // Manifeste changé : fichiers repris AVANT le lancement.
+  etat.addonModifie = "manifeste";
+  await charger(page);
+  const f2 = await page.evaluate(chargerAddon, "cavale");
+  const vue = await page.evaluate(copieAddon, "/addons/cavale/js/vue.js");
+  const man = await page.evaluate(copieAddon, "/addons/cavale/addon.json");
+  verifier(f2.ok && !!vue && vue.indexOf("essai-manifeste") >= 0 && !!man && man.indexOf('"essai": 1') >= 0,
+    "manifeste changé : fichiers repris avant le lancement", { ok: f2.ok, vue: !!vue && vue.slice(-30), man: man });
+  etat.addonModifie = null;
   verifier(p.erreurs.length === 0, "aucune erreur de page", p.erreurs.slice(0, 3));
   return p;
 }
@@ -321,6 +433,12 @@ async function protegee() {
 async function sansBump(p) {
   console.log("\n— 2. correctif sans bump (index.html + un JS changés, même CACHE_NAME) —");
   const page = p.page;
+  // Dossier d'add-on absent de l'index (retiré) : purgé du cache des add-ons à la réinstallation.
+  await page.evaluate(async function () {
+    const c = await caches.open("myktamap-addons");
+    await c.put("/addons/ancien/js/ancien.js", new Response("1"));
+    await c.put("/addons/ancien/addon.json", new Response("{}"));
+  });
   etat.version = "B";
   const c0 = compteur();
   await charger(page);
@@ -337,6 +455,11 @@ async function sansBump(p) {
   const ch2 = await page.evaluate(etatSw);
   verifier(ch2.meta && ch2.essai === "B", "chargement 2 : nouvelle page (index.html et JS)", ch2);
   verifier(!(await page.evaluate(modaleMaj)), "chargement 2 : aucune fenêtre de mise à jour");
+  const a = await page.evaluate(etatAddons);
+  const dans = a.parCache["myktamap-addons"] || [];
+  verifier(!dans.some(function (u) { return /^\/addons\/ancien\//.test(u); }) &&
+    FICHIERS_CAVALE.every(function (u) { return dans.indexOf(u) >= 0; }),
+    "réinstallation : dossier retiré de l'index purgé, Cavale gardé", dans);
 }
 
 // 2bis. Correctif sans bump servi page ouverte, puis UN appui sur « Forcer la mise à jour » (même fonction que le bouton
@@ -409,9 +532,22 @@ async function bumpMettreAJour(p) {
   }), "un seul cache de l'app, le nouveau", e.cles);
   verifier(e.cles.some(function (k) { return /^myktamap-plan-/.test(k); }), "plan hors ligne gardé", e.cles);
   verifier(e.cles.indexOf("myktamap-ext-essai") >= 0, "cache de module gardé", e.cles);
+  const a = await page.evaluate(etatAddons);
+  verifier(FICHIERS_CAVALE.every(function (u) { return (a.parCache["myktamap-addons"] || []).indexOf(u) >= 0; }) &&
+    a.fichiers.every(function (f) { return f.indexOf("myktamap-addons ") === 0; }),
+    "bump : cache des add-ons gardé (Cavale et la bibliothèque), aucun fichier de jeu dans le cache de l'app", a);
   verifier(complet, "cache de l'app complet après la mise à jour", await page.evaluate(function () { return window.__ktaEtatCache; }));
   await page.waitForTimeout(3000);
   verifier(!(await page.evaluate(modaleMaj)), "pas de fenêtre après le rechargement");
+  etat.coupe = true;
+  await p.ctx.setOffline(true);
+  await charger(page);
+  const cav = await page.evaluate(chargerAddon, "cavale");
+  const statuts = await page.evaluate(fetchsHorsLigne, FICHIERS_CAVALE);
+  verifier(cav.ok && cav.inscrit && statuts.every(function (x) { return x === 200; }),
+    "bump puis coupure réseau : Cavale se recharge sans réseau", { cav: cav, statuts: statuts });
+  await p.ctx.setOffline(false);
+  etat.coupe = false;
   await fermer(p);
 }
 

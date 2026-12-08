@@ -14,8 +14,8 @@
 // utilise: [ <dossier d'add-on> ], titre: { fr, en, es } } ; bibliothèque : { nom, bibliotheque: true, fichiers,
 // utilise } — jamais lancée, absente de liste(), elle n'existe que par l'add-on qui l'utilise.
 // 🔒 Seuls les add-ons livrés : un manifeste mal formé (nom, prise, chemin hors js/ css/ img/, entrée hors de ses
-// fichiers, `utilise` vers un dossier absent, écarté ou en boucle) est écarté, jamais chargé. Le précache lit la même
-// liste (sw.js > _assetsAddons) : une bibliothèque listée dans addons/index.json est précachée avec ses utilisateurs.
+// fichiers, `utilise` vers un dossier absent, écarté ou en boucle) est écarté, jamais chargé. Le précache ne prend que
+// l'index et les manifestes (sw.js > _assetsAddons) ; charger() fait mettre en cache les fichiers au premier lancement.
 // Doc : docs/architecture/addons.md · garde-fou : scripts/check-addons.js
 
 (function () {
@@ -99,21 +99,60 @@
     });
   }
 
-  // ⚠️ contrat : l'add-on s'inscrit lui-même dans window.KtaAddons[<nom>] ; charger() ne le lance pas.
+  // Demande au service worker de mettre en cache les fichiers de l'add-on et de son `utilise` (sw.js >
+  // _preparerAddon). → { ok, raison? }. Sans SW aux commandes, ou SW qui n'accuse pas réception (version d'avant) :
+  // { ok: true }, le chargement passe par le réseau comme sans cache.
+  function _preparer(nom) {
+    const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!sw || typeof MessageChannel !== "function") return Promise.resolve({ ok: true });
+    return new Promise(function (ok) {
+      const c = new MessageChannel();
+      let fini = false;
+      const finir = function (r) { if (!fini) { fini = true; clearTimeout(minuteur); ok(r); } };
+      let minuteur = setTimeout(function () { finir({ ok: true }); }, 2000);
+      c.port1.onmessage = function (e) {
+        const d = e.data || {};
+        if (d.type === "ADDON_RECU") {
+          clearTimeout(minuteur);
+          minuteur = setTimeout(function () { finir({ ok: true }); }, 60000);
+        } else if (d.type === "ADDON_PRET") finir(d);
+      };
+      sw.postMessage({ type: "ADDON_PREPARER", nom: nom }, [c.port2]);
+    });
+  }
+
+  function _alerteHorsLigne() {
+    const t = window.I18n && typeof window.I18n.t === "function" ? window.I18n.t("vue3d.addonsHorsLigne") : "";
+    if (typeof window.ktaAlerte === "function") window.ktaAlerte(t);
+  }
+
+  // ⚠️ contrat : l'add-on s'inscrit lui-même dans window.KtaAddons[<nom>] ; charger() ne le lance pas. Ses fichiers
+  // passent d'abord dans le cache des add-ons (premier lancement, ou manifeste changé) ; jamais lancé et hors ligne :
+  // message, et false.
   function charger(m) {
     if (window.KtaAddons && window.KtaAddons[m.nom]) return Promise.resolve(true);
     if (_charges[m.nom]) return _charges[m.nom];
-    _charges[m.nom] = new Promise(function (ok) {
-      const s = document.createElement("script");
-      s.src = "addons/" + m.nom + "/" + m.entree;
-      s.addEventListener("load", function () { ok(true); });
-      s.addEventListener("error", function () {
+    _charges[m.nom] = _preparer(m.nom).then(function (p) {
+      if (p && p.ok === false && p.raison === "hors-ligne") {
         _charges[m.nom] = null;
-        if (s.parentNode) s.parentNode.removeChild(s);
-        console.warn("[Addons] « " + m.nom + " » introuvable");
-        ok(false);
+        console.warn("[Addons] « " + m.nom + " » jamais lancé avec du réseau");
+        _alerteHorsLigne();
+        return false;
+      }
+      if (p && p.ok === false) console.warn("[Addons] « " + m.nom + " » : cache incomplet (" + p.raison + ")");
+      return new Promise(function (ok) {
+        const s = document.createElement("script");
+        s.src = "addons/" + m.nom + "/" + m.entree;
+        s.addEventListener("load", function () { ok(true); });
+        s.addEventListener("error", function () {
+          _charges[m.nom] = null;
+          if (s.parentNode) s.parentNode.removeChild(s);
+          console.warn("[Addons] « " + m.nom + " » introuvable");
+          if (navigator.onLine === false) _alerteHorsLigne();
+          ok(false);
+        });
+        document.head.appendChild(s);
       });
-      document.head.appendChild(s);
     });
     return _charges[m.nom];
   }
