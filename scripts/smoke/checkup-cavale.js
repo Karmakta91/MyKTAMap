@@ -13,9 +13,12 @@
 //  - retrait et plantage sans trace ;
 //  - § 13 à 25 (plan à chatière, sol relevé, eau profonde et jonction) : tronçons roulables, évitement, prendre une
 //    voiture (vol), conduite jusqu'à ~70 km/h, chocs et état, passage interdit, passant renversé, accidents, touché
-//    visible et pistolet à 2 balles, police qui ne connaît que la dernière place vue, mesures, retrait au volant.
+//    visible et pistolet à 2 balles, police qui ne connaît que la dernière place vue, mesures, retrait au volant ;
+//  - § 26 à 30 : tableau de bord tenu dans la bande du bas (portrait 390 × 844 et paysage, voyants lus à l'écran),
+//    arme d'un agent abattu, trousses de soin, barrages aux crans 4-5, garage pour repeindre.
 // Usage : node scripts/smoke/checkup-cavale.js (SMOKE_PORT pour une autre copie) ; KTA_CAVALE_CAPTURES=<dossier> :
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
+// KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30.
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -27,6 +30,7 @@ const CAPTURES = process.env.KTA_CAVALE_CAPTURES ? path.resolve(process.env.KTA_
 const TEL = process.env.KTA_CAVALE_TEL === "1";
 // KTA_CAVALE_SEUL=voiture : seulement les sections des voitures (13 à 25).
 const SEUL_VOITURE = process.env.KTA_CAVALE_SEUL === "voiture";
+const SEUL_SUITE = process.env.KTA_CAVALE_SEUL === "suite";
 const FIN_SEULE = { seule: true };
 const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
@@ -237,7 +241,12 @@ async function planVoitures(pg, sansRoute) {
       Object.assign({ id: "pt_cv_ch", uid: "pt_cv_ch", nom: "Chatière fictive", level: 0, tags: ["chatiere"],
         hauteurLibre: 0.6, updatedAt: 1000 }, P(30, 20.5)),
       Object.assign({ id: "pt_cv_vh", uid: "pt_cv_vh", nom: "Véhicule fictif", level: 0, tags: ["vehicule"],
-        updatedAt: 1000 }, P(-52, 2.6))]));
+        updatedAt: 1000 }, P(-52, 2.6)),
+      // Garage : un POI du tag des garages près d'un tronçon roulable, un autre près du seul tracé à chatière.
+      Object.assign({ id: "pt_cv_ga", uid: "pt_cv_ga", nom: "Garage fictif", level: 0, tags: ["epure"],
+        updatedAt: 1000 }, P(-30, 22)),
+      Object.assign({ id: "pt_cv_gb", uid: "pt_cv_gb", nom: "Garage fictif 2", level: 0, tags: ["epure"],
+        updatedAt: 1000 }, P(30, 22))]));
     if (window.KtaGalerie) window.KtaGalerie.invalider();
     if (window.RoadGraph) window.RoadGraph.invalidate();
     window.dispatchEvent(new CustomEvent("kta:donneesPlanChange"));
@@ -735,7 +744,415 @@ async function sectionsConduite(t) {
   verifier(erreursJeu.length === 0, "sections voiture : aucune erreur de page", erreursJeu.slice(0, 3));
 }
 
-// Captures à 390 px : bouton Monter et viseur, repère « touché », tableau de bord au volant (hors dépôt).
+// Couleurs (r, g, b) de la page aux points donnés (px CSS), lues sur une capture d'écran.
+async function couleurs(pg, points) {
+  const buf = await pg.screenshot();
+  return pg.evaluate(async function (o) {
+    const img = new Image();
+    img.src = "data:image/png;base64," + o.b64;
+    await img.decode();
+    const k = img.width / window.innerWidth, cv = document.createElement("canvas");
+    cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext("2d");
+    g.drawImage(img, 0, 0);
+    return o.points.map(function (q) {
+      const d = g.getImageData(Math.round(q[0] * k) - 1, Math.round(q[1] * k) - 1, 3, 3).data;
+      let r = 0, v = 0, b = 0;
+      for (let i = 0; i < 36; i += 4) { r += d[i]; v += d[i + 1]; b += d[i + 2]; }
+      return [Math.round(r / 9), Math.round(v / 9), Math.round(b / 9)];
+    });
+  }, { b64: buf.toString("base64"), points: points });
+}
+const teinte = function (c) {
+  const r = c[0], g = c[1], b = c[2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (g > r + 40 && g > b + 25) return "vert";
+  if (r > 150 && g < 100 && b < 90) return "rouge";
+  if (r > 150 && r > g + 40 && g > b + 20) return "orange";
+  if (r > 150 && g > 120 && b < 110 && r - g < 60) return "jaune";
+  if (mx - mn < 28 && mx < 120) return "gris";
+  return "autre";
+};
+
+// Le tableau de bord à l'écran (px CSS) et les zones de l'interface à ne pas recouvrir.
+function lireTableau(pg) {
+  return pg.evaluate(function () {
+    const c = window.KtaAddons.cavale.etat().conduite, e = c.ecran;
+    const cv = document.querySelector("#kta-vue3d .kta-v3d-canvas").getBoundingClientRect();
+    const px = function (q) { return [cv.left + q[0] * cv.width, cv.top + q[1] * cv.height]; };
+    const rect = function (s) {
+      const el = document.querySelector(s);
+      if (!el || !el.getClientRects().length) return null;
+      const r = el.getBoundingClientRect();
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+    };
+    return { fov: c.fov, kmh: c.kmh, degats: c.degats, bande: e.bande, h: cv.height, w: cv.width, bas: cv.bottom,
+      voyants: e.voyants.map(px), voyantL: Math.abs(px(e.voyantTaille[1])[0] - px(e.voyantTaille[0])[0]),
+      compteur: px(e.compteur), compteurR: Math.abs(px(e.compteurBord)[0] - px(e.compteur)[0]),
+      volantHaut: px(e.volantHaut), plancheHaut: px(e.plancheHaut), etatHaut: px(e.etatHaut),
+      carte: rect("#kta-vue3d .cavale-carte"),
+      volantR: Math.abs(px(e.volantBord)[0] - px(e.volantHaut)[0]),
+      anneau: rect("#kta-vue3d .cavale-volant-anneau"), descendre: rect("#kta-vue3d .cavale-monter"),
+      boussole: rect("#kta-vue3d .kta-v3d-boussole") };
+  });
+}
+
+// ── 26. Tableau de bord dans la bande du bas, au téléphone en portrait et en paysage ─────────────────────
+async function sectionTableau(nav, vp, nom) {
+  const c = await page(nav, { viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const pg = c.page;
+  try {
+    await planVoitures(pg, false);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    await pg.evaluate(outils);
+    await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.seul(true);
+      await C.prendre(-58, 0, 0);
+      S.viderTout(); S.pietonsFiges(true);
+      await C.w(300);
+    });
+    const arret = await lireTableau(pg);
+    const c0 = await couleurs(pg, arret.voyants);
+    if (CAPTURES) await pg.screenshot({ path: path.join(CAPTURES, "cavale-tableau-" + nom + "-arret.png") });
+    await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.commande({ gaz: 1 });
+      for (let i = 0; i < 40 && C.et().conduite.kmh < 55; i++) await C.w(150);
+      S.commande({ gaz: 1, volant: -0.5 });
+      await C.w(250);
+    });
+    const vite = await lireTableau(pg);
+    if (CAPTURES) await pg.screenshot({ path: path.join(CAPTURES, "cavale-tableau-" + nom + "-vite.png") });
+    await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.commande(null); S.vitesse(0); S.degats(2);
+      await C.w(300);
+    });
+    const c2 = await couleurs(pg, arret.voyants);
+    await E(pg, async function () { window.__cv.S.degats(4); await window.__cv.w(100); });
+    // Clignotement (350 ms) : plusieurs lectures, au moins une allumée et une éteinte.
+    const c4 = [];
+    for (let i = 0; i < 8; i++) {
+      c4.push((await couleurs(pg, arret.voyants)).map(teinte));
+      await pg.waitForTimeout(90 + 40 * i);
+    }
+    const dedans = function (q, r) { return !!r && q[0] >= r.l && q[0] <= r.r && q[1] >= r.t && q[1] <= r.b; };
+    const points = arret.voyants.concat([arret.compteur, arret.volantHaut]);
+    const recouvert = points.filter(function (q) {
+      return dedans(q, arret.anneau) || dedans(q, arret.descendre) || dedans(q, arret.boussole);
+    });
+    const haut = Math.min(arret.volantHaut[1], arret.plancheHaut[1], arret.etatHaut[1]);
+    const hautV = Math.min(vite.volantHaut[1], vite.plancheHaut[1], vite.etatHaut[1]);
+    const A = arret.anneau, K = arret.carte;
+    const anneauLibre = !!A && !!K && (A.l > K.r || A.t > K.b || A.r < K.l || A.b < K.t);
+    const r = { nom: nom, fov: [arret.fov, vite.fov], kmh: vite.kmh, bande: arret.bande,
+      hautPart: +((arret.bas - haut) / arret.h).toFixed(3), hautPartVite: +((vite.bas - hautV) / vite.h).toFixed(3),
+      volantR: Math.round(arret.volantR), compteurR: Math.round(arret.compteurR), voyantL: Math.round(arret.voyantL),
+      sousAnneau: !!arret.anneau && haut > arret.anneau.b, recouvert: recouvert.length, anneauLibre: anneauLibre,
+      teintes: { d0: c0.map(teinte), d2: c2.map(teinte), d4: c4.map(function (l) { return l.join(","); }) } };
+    console.log("  ℹ️ tableau " + nom + " : " + JSON.stringify(r));
+    verifier(r.hautPart <= 0.26 && r.hautPartVite <= 0.26 && Math.abs(r.hautPart - r.hautPartVite) < 0.01 &&
+      vite.fov > arret.fov + 6, "tableau de bord (" + nom + ") : le haut du volant et de la planche à " +
+      Math.round(r.hautPart * 100) + " % de la hauteur depuis le bas, même place quand le champ s'élargit (" +
+      arret.fov + "° → " + vite.fov + "°)", r);
+    verifier(r.sousAnneau && r.recouvert === 0 && r.anneauLibre, "tableau de bord (" + nom + ") : sous le " +
+      "joystick-volant, ni voyant, ni compteur, ni volant sous un bouton ou la boussole ; joystick hors de la carte " +
+      "du haut", { r: r, anneau: arret.anneau, carte: arret.carte,
+      descendre: arret.descendre, boussole: arret.boussole, voyants: arret.voyants });
+    verifier(r.volantR >= 45 && r.compteurR >= 14 && r.voyantL >= 12, "tableau de bord (" + nom + ") : lisible " +
+      "(volant " + r.volantR + " px de rayon, compteur " + r.compteurR + " px, voyants " + r.voyantL + " px)", r);
+    const tous = function (l, t) { return l.every(function (x) { return x === t; }); };
+    verifier(tous(r.teintes.d0, "vert") && tous(r.teintes.d2.slice(0, 2), "orange") &&
+      tous(r.teintes.d2.slice(2), "gris") && r.teintes.d4.indexOf("rouge,rouge,rouge,rouge") >= 0 &&
+      r.teintes.d4.indexOf("gris,gris,gris,gris") >= 0, "voyants lus à l'écran (" + nom +
+      ") : 4 verts neuve, 2 orange et 2 éteints après 2 paliers, 4 rouges qui clignotent au dernier palier",
+      r.teintes);
+    const err = c.erreurs.filter(function (m) { return !/essai : partie plantée/.test(m); });
+    verifier(err.length === 0, "tableau de bord (" + nom + ") : aucune erreur de page", err.slice(0, 3));
+  } finally { await c.ctx.close(); }
+}
+
+async function sectionsSuite(nav) {
+  console.log("Cavale — 26. tableau de bord dans la bande du bas");
+  await sectionTableau(nav, { width: 390, height: 844 }, "portrait");
+  await sectionTableau(nav, { width: 844, height: 390 }, "paysage");
+  const t = await page(nav);
+  const pg = t.page;
+  try {
+    await planVoitures(pg, false);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    await pg.evaluate(outils);
+
+    // ── 27. Arme d'un agent abattu ─────────────────────────────────────────────────────────────────
+    console.log("Cavale — 27. arme d'un agent abattu");
+    const arme = await E(pg, async function () {
+      const C = window.__cv, S = C.S, K = C.K, sc = window.APP_CONFIG.scale;
+      const armes = function () { return C.et().monde.objetsListe.filter(function (o) { return o.type === "armeAgent"; }); };
+      await C.descendre();
+      S.seul(true); S.viderTout(); S.niveau(0); S.pietonsFiges(true); S.precisionPolice(0);
+      const pj = C.P(-10, 0);
+      K.placer(pj.x, pj.y, 90);
+      await C.w(150);
+      S.munitions("pistolet", 12, 0); S.arme("pistolet");
+      const pa = C.P(-4, 0);
+      S.poserA("policier", pa.x, pa.y);
+      await C.w(100);
+      S.tirer(); await C.w(350); S.tirer(); await C.w(150);
+      const a = armes(), out = { lache: a.length === 1 ? a[0] : a, niveau: C.et().niveau };
+      out.lache.dPolicier = a[0] ? +(Math.hypot(a[0].x - pa.x, a[0].y - pa.y) / sc).toFixed(2) : null;
+      const avant = C.et().munitions.pistolet;
+      K.placer(a[0].x, a[0].y, 90);
+      await C.w(300);
+      const e = C.et();
+      out.ramasse = { avant: avant, apres: e.munitions.pistolet, fusil: e.armes.fusil, niveau: e.niveau,
+        reste: armes().length, ramassees: e.armesRamassees,
+        temoins: e.monde.liste.filter(function (o) { return o.temoin; }).length };
+      // Au cran 3 : le fusil à pompe aussi.
+      S.viderTout(); S.niveau(3);
+      K.placer(pj.x, pj.y, 90);
+      await C.w(150);
+      S.poserA("policier", pa.x, pa.y);
+      await C.w(100);
+      S.tirer(); await C.w(350); S.tirer(); await C.w(150);
+      const b = armes()[0];
+      out.cran3 = { fusil: !!b && b.fusil };
+      const f0 = C.et().munitions.fusil;
+      if (b) K.placer(b.x, b.y, 90);
+      await C.w(300);
+      out.cran3.armes = C.et().armes; out.cran3.fusilAvant = f0; out.cran3.fusilApres = C.et().munitions.fusil;
+      // Elle ne reste que ~20 s au sol, et clignote avant de partir.
+      S.viderTout();
+      K.placer(pj.x, pj.y, 90);
+      await C.w(100);
+      const q = C.P(-2, 0);
+      S.poserA("armeAgent", q.x, q.y, { dureeS: 1.2 });
+      const vis = {};
+      for (let i = 0; i < 6; i++) { await C.w(110); const o = armes()[0]; if (o) vis[o.visible] = true; }
+      await C.w(900);
+      out.duree = { clignote: !!vis.true && !!vis.false, parti: armes().length === 0, regle: S.REGLES };
+      // Vue d'un passant : il fuit et prévient (cran 0 → 1) ; vue d'un agent : cran 1 tout de suite.
+      S.niveau(0); S.viderTout();
+      K.placer(pj.x, pj.y, 90);
+      const pp = C.P(-10, 7);
+      S.poserA("passant", pp.x, pp.y);
+      await C.w(100);
+      S.poserA("armeAgent", pj.x, pj.y);
+      await C.w(300);
+      const fuit = C.et().monde.liste.some(function (o) { return o.type === "passant" && o.etat === "fuite" && o.temoin; });
+      const n0 = C.et().niveau;
+      await C.w(3400);
+      out.passant = { fuit: fuit, avant: n0, apres: C.et().niveau };
+      S.niveau(0); S.viderTout();
+      S.poserA("policier", C.P(-10, 9).x, C.P(-10, 9).y);
+      await C.w(100);
+      S.poserA("armeAgent", pj.x, pj.y);
+      await C.w(300);
+      out.agent = { niveau: C.et().niveau };
+      S.pietonsFiges(false); S.precisionPolice(null); S.niveau(0); S.viderTout();
+      return out;
+    });
+    verifier(arme.lache && !Array.isArray(arme.lache) && arme.lache.fusil === false && arme.lache.resteS > 18 &&
+      arme.lache.resteS <= 20 && arme.lache.dPolicier < 1.6, "policier abattu au cran 2 : son pistolet reste au sol " +
+      "à sa place (~20 s), sans fusil", arme);
+    verifier(arme.ramasse.apres.reserve === arme.ramasse.avant.reserve + 6 && arme.ramasse.reste === 0 &&
+      arme.ramasse.ramassees === 1 && arme.ramasse.niveau === arme.niveau && arme.ramasse.temoins === 0,
+      "ramassée sans témoin : pistolet + 6 balles, pas de délit", arme.ramasse);
+    verifier(arme.cran3.fusil && arme.cran3.armes.fusil && arme.cran3.fusilApres.chargeur +
+      arme.cran3.fusilApres.reserve === arme.cran3.fusilAvant.chargeur + arme.cran3.fusilAvant.reserve + 3,
+      "agent abattu au cran 3 : fusil à pompe aussi (+ 3 cartouches)", arme.cran3);
+    verifier(arme.duree.clignote && arme.duree.parti, "l'arme au sol clignote avant de partir, puis disparaît",
+      arme.duree);
+    verifier(arme.passant.fuit && arme.passant.avant === 0 && arme.passant.apres === 1, "ramassée sous les yeux " +
+      "d'un passant : il fuit et prévient la police (cran 0 → 1)", arme.passant);
+    verifier(arme.agent.niveau === 1, "ramassée sous les yeux d'un agent : délit tout de suite (cran 1)", arme.agent);
+
+    // ── 28. Trousses de soin aux POI ───────────────────────────────────────────────────────────────
+    console.log("Cavale — 28. trousses de soin");
+    const soin = await E(pg, async function () {
+      const C = window.__cv, S = C.S, K = C.K;
+      const soins = function () { return C.et().monde.objetsListe.filter(function (o) { return o.type === "soin"; }); };
+      S.viderTout(); S.niveau(0);
+      const pj = C.P(-10, 0);
+      K.placer(pj.x, pj.y, 90);
+      S.vie(100);
+      S.poserA("soin", pj.x, pj.y);
+      await C.w(300);
+      const plein = { reste: soins().length, vie: C.et().vie };
+      S.vie(40); S.blesse(0);
+      await C.w(300);
+      const blesse = { reste: soins().length, vie: C.et().vie };
+      S.viderTout(); S.seul(false);
+      let max = 0, min = Infinity;
+      for (let i = 0; i < 12; i++) {
+        await C.w(400);
+        const n = soins().length;
+        max = Math.max(max, n);
+        if (i > 4) min = Math.min(min, n);
+      }
+      S.seul(true);
+      return { plein: plein, blesse: blesse, max: max, min: min, regle: S.REGLES.vie };
+    });
+    verifier(soin.plein.reste === 1 && soin.plein.vie === 100, "trousse de soin : laissée là quand la vie est " +
+      "pleine", soin.plein);
+    verifier(soin.blesse.reste === 0 && Math.abs(soin.blesse.vie - 90) < 0.5, "trousse ramassée blessé : vie 40 → " +
+      soin.blesse.vie, soin.blesse);
+    verifier(soin.min >= 1 && soin.max <= 2, "trousses posées aux POI comme les caisses (" + soin.max +
+      " au plus, plafond 2)", soin);
+
+    // ── 29. Barrages aux crans 4-5 ─────────────────────────────────────────────────────────────────
+    console.log("Cavale — 29. barrages");
+    const bar = await E(pg, async function () {
+      const C = window.__cv, S = C.S, K = C.K, sc = window.APP_CONFIG.scale;
+      S.seul(true); S.precisionPolice(0);
+      await C.descendre();
+      S.viderTout(); S.niveau(4);
+      const aPied = S.barrage();
+      await C.prendre(-58, 0, 0);
+      S.niveau(4);
+      const b = S.barrage();
+      const R = S.routes(), m = C.et().monde;
+      const voit = m.vehicules.filter(function (v) { return v.etat === "barrage"; });
+      const out = { aPied: aPied, b: b ? { noeud: C.rel(b), approche: C.rel({ x: b.approche[0],
+        y: b.approche[1] }) } : null, voitures: voit.map(function (v) { return { rel: C.rel(v), police: v.police,
+        cap: v.cap }; }), gyro: m.gyrophare, roulables: R.aretes };
+      // Le forcer : on fonce dedans.
+      const d0 = C.et().conduite.degats, n0 = C.et().niveau, pos0 = voit.map(function (v) { return [v.x, v.y]; });
+      S.commande({ gaz: 1 });
+      let choc = false;
+      for (let i = 0; i < 60 && !choc; i++) {
+        await C.w(100);
+        choc = C.et().monde.vehicules.some(function (v) { return v.force; });
+      }
+      S.commande(null); S.vitesse(0);
+      await C.w(300);
+      const m2 = C.et().monde, force = m2.vehicules.find(function (v) { return v.force; });
+      const k = force ? voit.findIndex(function (v) { return v.id === force.id; }) : -1;
+      out.force = { choc: choc, degats: C.et().conduite.degats - d0, niveau: [n0, C.et().niveau],
+        pousse: k >= 0 ? +(Math.hypot(force.x - pos0[k][0], force.y - pos0[k][1]) / sc).toFixed(2) : null,
+        agents: m2.policiers, vu: m2.vehicules.some(function (v) { return v.vu; }) };
+      // Cran redescendu sous 4 : le barrage repart.
+      S.niveau(0); S.niveau(3);
+      await C.w(400);
+      out.repart = C.et().monde.vehicules.filter(function (v) { return v.etat === "barrage"; }).length;
+      // Barrage tout seul au cran 4, au volant (sans S.barrage) : la population le pose ; jamais au cran 3.
+      await C.prendre(-58, 0, 0);
+      S.seul(false); S.niveau(3);
+      await C.w(1600);
+      out.sous = C.et().monde.barrages;
+      S.niveau(4);
+      let auto = 0;
+      for (let i = 0; i < 20 && !auto; i++) { await C.w(200); auto = C.et().monde.barrages; }
+      out.auto = auto;
+      S.seul(true); S.precisionPolice(null); S.niveau(0);
+      await C.descendre();
+      return out;
+    });
+    verifier(bar.aPied === null && bar.b && bar.voitures.length === 2 && bar.voitures.every(function (v) {
+      return v.police; }) && bar.gyro, "cran 4 au volant : barrage de deux voitures de police au gyrophare (à pied : " +
+      "aucun)", bar);
+    const enTravers = bar.b && bar.voitures.every(function (v) {
+      const ax = bar.b.noeud[0] - bar.b.approche[0], az = bar.b.noeud[1] - bar.b.approche[1], l = Math.hypot(ax, az);
+      const long = ((v.rel[0] - bar.b.noeud[0]) * ax + (v.rel[1] - bar.b.noeud[1]) * az) / l;
+      const capAxe = Math.abs(Math.cos(v.cap) * ax / l + Math.sin(v.cap) * az / l);
+      return long < 0 && long > -5 && capAxe < 0.2;
+    });
+    verifier(enTravers && Math.abs(bar.b.noeud[0] + 15) < 0.6 && Math.abs(bar.b.noeud[1]) < 0.6,
+      "barrage en travers, juste avant le carrefour roulable devant le joueur (" + JSON.stringify(bar.b && bar.b.noeud) +
+      ")", bar);
+    verifier(bar.force.choc && bar.force.degats === 1 && bar.force.pousse >= 1.5 && bar.force.vu &&
+      bar.force.niveau[1] === 5, "barrage forcé : gros choc = un palier d'état, la voiture touchée poussée de côté (" +
+      bar.force.pousse + " m), agent touché (cran 5), agents déposés", bar.force);
+    verifier(bar.repart === 0 && bar.sous === 0 && bar.auto === 2, "barrage retiré sous le cran 4, jamais posé au " +
+      "cran 3 ; posé tout seul au cran 4 au volant", bar);
+
+    // ── 30. Garage pour repeindre ──────────────────────────────────────────────────────────────────
+    console.log("Cavale — 30. garage");
+    const gar = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.seul(true); S.viderTout();
+      const liste = S.garages().map(function (g) { return C.rel(g); });
+      const dessines = C.et().monde.garages.filter(function (g) { return g.dessine; }).length;
+      // Vu par un passant : réparée et repeinte, la recherche reste.
+      const g0 = C.et().garages;
+      await C.prendre(-44, 20, 0);
+      S.niveau(2); S.pietonsFiges(true);
+      const pp = C.P(-30, 26);
+      S.poserA("passant", pp.x, pp.y);
+      S.degats(2);
+      const coul0 = C.et().monde.vehicules.find(function (v) { return v.etat === "joueur"; }).couleur;
+      S.commande({ gaz: 0.5 });
+      for (let i = 0; i < 40 && C.et().garages < g0 + 1; i++) await C.w(100);
+      S.commande(null); S.vitesse(0);
+      await C.w(200);
+      const e1 = C.et(), v1 = e1.monde.vehicules.find(function (v) { return v.etat === "joueur"; });
+      const vu = { garages: e1.garages - g0, degats: e1.conduite.degats, niveau: e1.niveau,
+        couleur: [coul0, v1.couleur] };
+      // Sans témoin : recherche à 0, la police oublie.
+      await C.prendre(-44, 20, 0);
+      S.niveau(3); S.degats(1);
+      const k = C.P(-50, -20);
+      S.connue(k.x, k.y);
+      S.commande({ gaz: 0.5 });
+      for (let i = 0; i < 40 && C.et().garages < g0 + 2; i++) await C.w(100);
+      S.commande(null); S.vitesse(0);
+      await C.w(200);
+      const e2 = C.et();
+      S.pietonsFiges(false);
+      await C.descendre();
+      return { liste: liste, dessines: dessines, vu: vu, cache: { garages: e2.garages - g0, degats: e2.conduite.degats,
+        niveau: e2.niveau, connue: e2.monde.connue } };
+    });
+    verifier(gar.liste.length === 1 && Math.abs(gar.liste[0][0] + 30) < 0.6 && Math.abs(gar.liste[0][1] - 20) < 0.6 &&
+      gar.dessines === 1, "garage : le POI du tag des garages près d'un tronçon roulable (aire au sol), pas celui " +
+      "du tracé à chatière", gar);
+    verifier(gar.vu.garages === 1 && gar.vu.degats === 0 && gar.vu.niveau === 2 && gar.vu.couleur[0] !==
+      gar.vu.couleur[1], "entrer au garage vu d'un passant : réparée et repeinte, la recherche reste (cran 2)", gar.vu);
+    verifier(gar.cache.garages === 2 && gar.cache.degats === 0 && gar.cache.niveau === 0 && gar.cache.connue === null,
+      "entrer au garage sans être vu : réparée, recherche à 0, la police oublie le point connu", gar.cache);
+    if (CAPTURES) await capturesSuite(nav);
+    const err = t.erreurs.filter(function (m) { return !/essai : partie plantée/.test(m); });
+    verifier(err.length === 0, "sections 27 à 30 : aucune erreur de page", err.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// Captures à 390 px : arme d'agent et trousse au sol, aire du garage, barrage vu du volant (hors dépôt).
+async function capturesSuite(nav) {
+  fs.mkdirSync(CAPTURES, { recursive: true });
+  const c = await page(nav, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true,
+    hasTouch: true });
+  try {
+    await planVoitures(c.page, false);
+    await ouvrir3D(c.page);
+    await lancerPartie(c.page);
+    await c.page.evaluate(outils);
+    await E(c.page, async function () {
+      const C = window.__cv, S = C.S, K = C.K;
+      S.seul(true); S.viderTout(); S.pietonsFiges(true);
+      const pj = C.P(-44, 0);
+      K.placer(pj.x, pj.y, 90);
+      S.poserA("armeAgent", C.P(-39.5, -0.5).x, C.P(-39.5, -0.5).y, { fusil: true });
+      S.poserA("soin", C.P(-39, 0.9).x, C.P(-39, 0.9).y);
+      await C.w(600);
+    });
+    await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-arme-soin.png") });
+    await E(c.page, async function () {
+      const C = window.__cv, S = C.S;
+      await C.prendre(-58, 0, 0);
+      S.niveau(4);
+      S.barrage();
+      S.commande({ gaz: 1 });
+      await C.w(2600);
+      S.commande(null); S.vitesse(0);
+      await C.w(300);
+    });
+    await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-barrage.png") });
+    console.log("  ℹ️ captures suite : " + CAPTURES);
+  } finally { await c.ctx.close(); }
+}
+
+// Captures à 390 px : bouton Monter et viseur, repère « touché » (hors dépôt ; le tableau de bord : § 26).
 async function capturesVoiture(nav) {
   fs.mkdirSync(CAPTURES, { recursive: true });
   const c = await page(nav, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true,
@@ -763,15 +1180,6 @@ async function capturesVoiture(nav) {
       await C.w(40);
     });
     await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-touche.png") });
-    await E(c.page, async function () {
-      const C = window.__cv, S = C.S;
-      await C.prendre(-50, 0, 0);
-      S.degats(1);
-      S.commande({ gaz: 1, volant: -0.4 });
-      await C.w(900);
-      S.commande({ volant: -0.4 });
-    });
-    await c.page.screenshot({ path: path.join(CAPTURES, "cavale-390-volant.png") });
     console.log("  ℹ️ captures voiture : " + CAPTURES);
   } finally { await c.ctx.close(); }
 }
@@ -782,7 +1190,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
   const server = require("./server.js");
   const nav = await lancerNavigateur(chromium, { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
   try {
-    if (SEUL_VOITURE) { await sectionsVoiture(nav); throw FIN_SEULE; }
+    if (SEUL_SUITE) { await sectionsSuite(nav); throw FIN_SEULE; }
+    if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
     verifier(ca1 === "mkmg,cavale", "ConfAdmin : une case pour Cavale, après mkmg (la bibliothèque commune absente)",
@@ -1100,6 +1509,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
     // ── 13 à 25. Voitures, conduite, police qui cherche (page à part) ────────────────────────────────
     await sectionsVoiture(nav);
+    // ── 26 à 30. Tableau de bord, arme d'agent, soins, barrages, garage ──────────────────────────────
+    await sectionsSuite(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));
