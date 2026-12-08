@@ -34,11 +34,6 @@
 
 ## Maintenant
 
-- **Add-ons mis en cache au premier lancement** — le SW précache aujourd'hui tous les add-ons à l'install (`sw.js >
-  _assetsAddons`). Garder index et manifestes ; fichiers d'un jeu (et ses `utilise`) mis en cache au 1er lancement, cache
-  séparé qui survit aux bumps ; jamais lancé + hors ligne = message ; inspecteur SW sans ces fichiers. KARMA 07/12/2026.
-  `qui: Claude · action: lot juste après l'intégration de Cavale · fini: rien d'un jeu téléchargé sans lancement, jeu
-  lancé une fois jouable hors ligne, après un bump aussi, checkup vert · depuis: 07/12/2026 · taille: S · id: addons-cache-au-lancement`
 - **Prise en main du tracker (onboarding relançable)** — un parcours guidé au premier démarrage du tracker
   (autorisations capteurs, « Je suis ici », calibrage, sensibilité), qu'on peut relancer plus tard. Demande KARMA
   04/12/2026 ; la v2.36 part sans (réglages à l essai, retours du terrain d abord).
@@ -108,11 +103,11 @@
 
 ## Plus tard
 
-- **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D (voitures du plan, passants, 3 armes, police à
-  5 crans) ; il révèle 3 manques de la prise : placer le joueur, masquer un POI de l'app, code partagé entre add-ons.
-  Cadré (3 QCM) dans `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise et Cavale à pied livrées le 07/12/2026.
-  `qui: KARMA · action: tester Cavale sur dev, puis dire quand lancer mkmg sur la bibliothèque et Cavale en voiture · fini: 4 lots de l'étude livrés, checkups § 21 et § 23
-  verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
+- **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
+  Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Reste : mkmg
+  sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise, à trancher).
+  `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
+  de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
