@@ -12,7 +12,7 @@
 // (même canvas qu'à plat) · R9 mode plein écran redresse · R10 vue 3D aller-retour · R11 plan orienté qui reprend la
 // main · R12 changement de plan · R13 bouton nord en bas à gauche, hors de la barre de droite, sans chevauchement
 // (393 × 852, 430 × 932, 852 × 393, 1366 × 768 ; seul, boussole ouverte, mode Présentation) et barre 2D entière
-// (10 pilules de 30 px à 852 × 393) · R14 (Chromium) vrai geste tactile CDP.
+// (pilules de 30 px à 852 × 393, ou colonne pleine et ≥ 24 px, sans défiler) · R14 (Chromium) vrai geste tactile CDP.
 // 🩸 Les doigts simulés suivent la famille d'événements de Leaflet (`L.Browser.touchNative` : TouchEvent sous
 // Chromium, PointerEvent sous WebKit de bureau) : sinon le pinch-zoom de Leaflet ne voit rien et R1 passe à vide.
 // Usage : node scripts/smoke/checkup-rotation-manuelle.js · doc : docs/architecture/tracking.md §plan orienté
@@ -661,6 +661,9 @@ async function suite(nav, nomMoteur) {
           res.pilulesDroite = [].map.call(document.querySelectorAll(".leaflet-top.leaflet-right > .leaflet-control"),
             function (p) { return Math.round(p.getBoundingClientRect().height * 10) / 10; })
             .filter(function (h) { return h > 0; });
+          const col = document.querySelector(".leaflet-top.leaflet-right");
+          res.colonne = col ? { max: parseFloat(getComputedStyle(col).maxHeight) || 0,
+            defile: col.scrollHeight > col.clientHeight + 1 } : null;
           if (etat === "présentation") window.PresentationMode.deactivate();
           return res;
         }, etat);
@@ -680,8 +683,18 @@ async function suite(nav, nomMoteur) {
         if (etat === "seul") {
           verifier(m.coupes.length === 0, f.nom + " : boutons de la barre 2D entiers", m.coupes);
           if (f.paysageBas) {
-            verifier(m.pilulesDroite.length === 10 && m.pilulesDroite.every(function (h) { return h >= 30; }),
-              f.nom + " : 10 pilules de 30 px dans la barre de droite", m.pilulesDroite);
+            // ⚠️ Contrat de style.css § Paysage bas : pilules de 30 px tant qu'elles tiennent ; sinon la colonne,
+            // pleine, les rétrécit toutes, jusqu'à 24 px, sans défiler. Le nombre suit les outils de la barre.
+            const p = m.pilulesDroite, n = p.length;
+            const somme = p.reduce(function (s, h) { return s + h; }, 0) + Math.max(0, n - 1);
+            const pleine = !!m.colonne && somme >= m.colonne.max - 2;
+            verifier(n >= 10 && !!m.colonne && !m.colonne.defile && (p.every(function (h) { return h >= 30; }) ||
+              (pleine && p.every(function (h) { return h >= 24; }))),
+              f.nom + " : " + n + " pilules de " + Math.min.apply(null, p) + " px dans la barre de droite (30 px, " +
+              "moins seulement colonne pleine, jamais sous 24), sans défilement", { pilules: p, colonne: m.colonne });
+            if (Math.min.apply(null, p) < 30) {
+              inf(f.nom + " : colonne pleine (" + Math.round(somme) + " / " + m.colonne.max + " px), pilules rétrécies");
+            }
           }
         }
       }
