@@ -5,9 +5,10 @@
  */
 
 // addons/cavale/js/monde.js — le monde de Cavale : passants (de POI en POI, fuient un délit, témoignent), policiers à
-// pied (cherchent, poursuivent, tirent), munitions aux POI ; les voitures sont dans voitures.js (appelé d'ici).
+// pied (cherchent, poursuivent, tirent), munitions et trousses de soin aux POI, arme lâchée par un agent abattu ; les
+// voitures sont dans voitures.js (appelé d'ici).
 // Expose window.KtaAddons.cavaleMonde = { REGLES, peupler, dessiner, changerNiveau, recaler, animer, temoins, cibles,
-// toucher, connaitre, disperser, sireneLaPlusProche, liberer, etat, poserEssai, poserA }.
+// toucher, connaitre, oublier, vu, disperser, sireneLaPlusProche, liberer, etat, poserEssai, poserA }.
 // Personnages : silhouettes basses en polygones (addons/commun/js/corps.js), sans sang : touché = clignote et recule,
 // touché à mort = tombe, puis disparaît. Déplacements : cartes des distances (addons/commun/js/reseau.js), faites à
 // la demande ; règle du pas de la vue (ctx.bloque) près du joueur seulement. Pensée à 15 Hz, effectifs bornés.
@@ -34,6 +35,11 @@
       precisionMin: 0.15, pv: 3, apparitionM: [22, 40], contactM: 1.2, quitteM: 30, arriveeM: 3, fouilleM: 30,
       fouillePoints: 3, fouilleS: 25, fouilleV: 0.8, disperseV: 1.2 },
     munitions: { max: 6, gainPistolet: 12, gainCartouches: 4, rayonM: 1, loinM: 5, partPistolet: 0.65 },
+    // Trousses de soin aux POI (`max` au niveau) : vie + `gain`, prises seulement si la vie n'est pas pleine.
+    soins: { max: 2, gain: 50 },
+    // Arme d'un agent abattu : reste au sol `dureeS` s (clignote les `clignoteS` dernières), pistolet + `balles` ; le
+    // fusil à pompe (+ `cartouches`) en plus si l'agent tombe au cran `fusilDesCran` ou plus.
+    armeAgent: { dureeS: 20, clignoteS: 5, balles: 6, cartouches: 3, fusilDesCran: 3 },
     // Touché sans tomber : clignote `clignoteMs`, recule de `reculM` m (règle du pas).
     touche: { clignoteMs: 380, reculM: 0.45 },
     chuteMs: 600, disparaitMs: 2600
@@ -41,7 +47,9 @@
   const COULEURS = {
     passants: [0x6d5a43, 0x4f5d6e, 0x7a4e4e], pantalon: 0x2e2f33, peau: 0xb58a68,
     police: 0x22407f, policePantalon: 0x16213c, lampe: 0xe8e0a0, eclair: 0xffd36b,
-    pistolet: 0x2b2d33, cartouches: 0x8a2a22, bande: 0xd8b25a
+    pistolet: 0x2b2d33, cartouches: 0x8a2a22, bande: 0xd8b25a,
+    // Trousse : croix blanche sur vert (signalétique de premiers secours, jamais la croix rouge).
+    soin: 0x2f8a4a, croix: 0xf2f2f2, metal: 0x2a2c31, bois: 0x6e4424
   };
 
   function _C() { return window.KtaAddonsCommun; }
@@ -64,6 +72,16 @@
       pistolet: new T.BoxGeometry(0.28, 0.12, 0.2), cartouches: new T.BoxGeometry(0.3, 0.16, 0.18),
       bande: new T.BoxGeometry(0.31, 0.04, 0.19)
     };
+    const K = COULEURS, B = function (l, h, pr) { return new T.BoxGeometry(l, h, pr); };
+    const mx = function (x, y, z, ry) { return C.mx(T, x, y, z, 0, ry || 0, 0); };
+    g.soin = C.fusion(T, [[B(0.34, 0.2, 0.26), K.soin, mx(0, 0.1, 0)], [B(0.2, 0.02, 0.06), K.croix, mx(0, 0.205, 0)],
+      [B(0.06, 0.02, 0.2), K.croix, mx(0, 0.205, 0)]]);
+    // Arme posée à plat : pistolet seul, ou pistolet et fusil à pompe côte à côte.
+    const pistolet = [[B(0.22, 0.04, 0.05), K.metal, mx(0, 0.025, 0)],
+      [B(0.05, 0.035, 0.1), K.metal, mx(-0.08, 0.02, 0.06)]];
+    g.armeP = C.fusion(T, pistolet.map(function (x) { return [x[0].clone(), x[1], x[2]]; }));
+    g.armeF = C.fusion(T, pistolet.concat([[B(0.8, 0.045, 0.06), K.metal, mx(0.05, 0.025, -0.22)],
+      [B(0.26, 0.05, 0.08), K.bois, mx(0.5, 0.027, -0.22)], [B(0.14, 0.048, 0.07), K.bois, mx(-0.1, 0.026, -0.22)]]));
     const lam = function (c) { return new T.MeshLambertMaterial({ color: c }); };
     const nu = function (c) { return new T.MeshBasicMaterial({ color: c }); };
     const m = { corps: new T.MeshLambertMaterial({ vertexColors: true }), eclair: nu(COULEURS.eclair),
@@ -77,7 +95,7 @@
     const C = _C().corps;
     G.g.passants.forEach(C.liberer);
     C.liberer(G.g.policier);
-    ["eclair", "pistolet", "cartouches", "bande"].forEach(function (k) { G.g[k].dispose(); });
+    ["eclair", "pistolet", "cartouches", "bande", "soin", "armeP", "armeF"].forEach(function (k) { G.g[k].dispose(); });
     Object.keys(G.m).forEach(function (k) { G.m[k].dispose(); });
   }
 
@@ -96,6 +114,10 @@
         o.os.haut.add(e);
         o.os.eclair = e;
       }
+    } else if (o.type === "soin" || o.type === "armeAgent") {
+      const grp = new T.Group();
+      grp.add(new T.Mesh(o.type === "soin" ? G.g.soin : o.fusil ? G.g.armeF : G.g.armeP, G.m.corps));
+      o.mesh = grp;
     } else {
       const grp = new T.Group(), b = new T.Mesh(o.type === "pistolet" ? G.g.pistolet : G.g.cartouches,
         o.type === "pistolet" ? G.m.pistolet : G.m.cartouches);
@@ -273,16 +295,33 @@
       poses++;
     }
     _V().population(p, ctx, t, depart);
-    if (p.objets.length < Math.min(W.max, Math.floor((p.pois || []).length / 2))) {
-      const libres = p.pois.filter(function (q) {
-        return _d(q, ctx.pos, sc) >= W.loinM && !p.objets.some(function (o) { return _d(o, q, sc) < 2; });
-      });
-      if (libres.length) {
-        const q = libres[Math.floor(Math.random() * libres.length)];
+    const compte = function (types) { return p.objets.filter(function (o) { return types[o.type]; }).length; };
+    if (compte({ pistolet: 1, cartouches: 1 }) < Math.min(W.max, Math.floor((p.pois || []).length / 2))) {
+      const q = _poiLibre(p, ctx);
+      if (q) {
         _nouveau(p, ctx, { type: Math.random() < W.partPistolet ? "pistolet" : "cartouches", x: q.x, y: q.y,
           tourne: Math.random() * 6 });
       }
     }
+    if (compte({ soin: 1 }) < Math.min(REGLES.soins.max, Math.floor((p.pois || []).length / 4))) {
+      const q = _poiLibre(p, ctx);
+      if (q) _nouveau(p, ctx, { type: "soin", x: q.x, y: q.y, tourne: Math.random() * 6 });
+    }
+  }
+
+  // POI au hasard sans objet à 2 m, à `loinM` m au moins du joueur → POI ou null.
+  function _poiLibre(p, ctx) {
+    const sc = ctx.sc, libres = (p.pois || []).filter(function (q) {
+      return _d(q, ctx.pos, sc) >= REGLES.munitions.loinM && !p.objets.some(function (o) { return _d(o, q, sc) < 2; });
+    });
+    return libres.length ? libres[Math.floor(Math.random() * libres.length)] : null;
+  }
+
+  // L'agent abattu lâche son arme à sa place (pistolet ; fusil à pompe aussi à partir du cran fusilDesCran).
+  function _lacherArme(p, ctx, o) {
+    const A = REGLES.armeAgent, pl = _R().placeProche(ctx, o.x, o.y, 1.5) || o;
+    return _nouveau(p, ctx, { type: "armeAgent", x: pl.x, y: pl.y, fusil: (p.niveau || 0) >= A.fusilDesCran,
+      finT: performance.now() + A.dureeS * 1000, face: Math.random() * 6.28, couche: true });
   }
 
   // ── Animation ───────────────────────────────────────────────────────────────────────────────────────
@@ -308,17 +347,18 @@
     _V().animer(p, ctx, t, dt, pense, r);
     p.deposer.forEach(function (v) { _deposer(p, ctx, v); });
     if (p.vuParPolice && (p.niveau || 0) > 0) { r.vu = true; connaitre(p, pos.x, pos.y); }
-    if (!joueurAuSol) {
-      p.objets.slice().forEach(function (o) {
-        if (_d(o, pos, sc) <= REGLES.munitions.rayonM) {
-          _retirer(o);
-          p.objets.splice(p.objets.indexOf(o), 1);
-          r.ramasse.push(o);
-        }
-      });
-    }
+    const A = REGLES.armeAgent;
+    p.objets.slice().forEach(function (o) {
+      if (o.type === "armeAgent" && t >= o.finT) { _retirer(o); p.objets.splice(p.objets.indexOf(o), 1); return; }
+      // Trousse : laissée là tant que la vie est pleine.
+      if (joueurAuSol || (o.type === "soin" && !(p.vie < p.vieMax)) || _d(o, pos, sc) > REGLES.munitions.rayonM) return;
+      _retirer(o);
+      p.objets.splice(p.objets.indexOf(o), 1);
+      r.ramasse.push(o);
+    });
     p.objets.forEach(function (o) {
       if (!o.mesh) return;
+      if (o.couche) { o.mesh.visible = o.finT - t > A.clignoteS * 1000 || Math.floor(t / 200) % 2 === 0; return; }
       o.tourne += dt * 1.5;
       o.mesh.rotation.y = o.tourne;
       o.mesh.position.y = _sol(ctx, o) + 0.04 * Math.sin(o.tourne * 2);
@@ -515,15 +555,36 @@
   // ── Délits, tir ─────────────────────────────────────────────────────────────────────────────────────
 
   // Délit en `lieu` : les passants qui l'entendent ou le voient fuient ; ceux qui le voient préviennent la police
-  // `delaiS` s plus tard (s'ils vivent encore).
-  function temoins(p, ctx, lieu, id, delaiS) {
+  // `delaiS` s plus tard (s'ils vivent encore). vueSeule : un geste sans bruit (ramasser une arme), seuls ceux qui le
+  // voient réagissent. → nombre de passants qui l'ont vu.
+  function temoins(p, ctx, lieu, id, delaiS, vueSeule) {
     const P = REGLES.passants, sc = ctx.sc, t = performance.now();
+    let n = 0;
     _vivants(p, "passant").forEach(function (o) {
       const d = _d(o, lieu, sc), vu = d <= P.vueM && !ctx.ligneBloquee(o.x, o.y, lieu.x, lieu.y);
-      if (!vu && d > P.entendreM) return;
+      if (!vu && (vueSeule || d > P.entendreM)) return;
       o.etat = "fuite"; o.fuiteFin = t + P.fuiteS * 1000; o.cible = null; o.noeud = null;
+      if (vu) n++;
       if (vu && !o.temoin) o.temoin = { id: id, t: t + delaiS * 1000 };
     });
+    return n;
+  }
+
+  // Qui voit `lieu` (px) ? → { police (agent à vueM ou voiture de police à voitM, ligne de vue libre), passant }.
+  function vu(p, ctx, lieu) {
+    const sc = ctx.sc, voit = function (o, m) {
+      return _d(o, lieu, sc) <= m && !ctx.ligneBloquee(o.x, o.y, lieu.x, lieu.y);
+    };
+    const pnj = (p.pnj || []).filter(function (o) { return !o.mortT; });
+    return { police: pnj.some(function (o) { return o.type === "policier" && voit(o, REGLES.policiers.vueM); }) ||
+        (p.voitures || []).some(function (v) { return v.police && voit(v, _V().REGLES.voitM); }),
+      passant: pnj.some(function (o) { return o.type === "passant" && voit(o, REGLES.passants.vueM); }) };
+  }
+
+  // La police oublie tout (recherche tombée à 0 sans être vu) : point connu effacé, témoins en attente annulés.
+  function oublier(p) {
+    p.connue = null; p.connueN = (p.connueN || 0) + 1; p.carteC = null;
+    (p.pnj || []).forEach(function (o) { o.temoin = null; });
   }
 
   function cibles(p) { return p.pnj.filter(function (o) { return !o.mortT; }); }
@@ -541,6 +602,7 @@
     }
     o.mortT = performance.now();
     o.temoin = null;
+    if (o.type === "policier") _lacherArme(p, ctx, o);
     return { tombe: true };
   }
 
@@ -581,6 +643,10 @@
       r = _V().poserEssai(p, ctx, Object.assign({ x: x, y: y, police: type === "voiturePolice",
         etat: type === "voiturePoi" ? "poi" : undefined }, o || {}));
       return r ? { type: "voiture", id: r.id, x: r.x, y: r.y } : null;
+    } else if (type === "armeAgent") {
+      const A = REGLES.armeAgent;
+      r = _nouveau(p, ctx, { type: type, x: x, y: y, fusil: !!(o && o.fusil), face: 0, couche: true,
+        finT: performance.now() + (o && o.dureeS !== undefined ? o.dureeS : A.dureeS) * 1000 });
     } else r = _nouveau(p, ctx, { type: type, x: x, y: y, tourne: 0 });
     return r ? { type: r.type, x: r.x, y: r.y } : null;
   }
@@ -602,6 +668,11 @@
       passants: _vivants(p, "passant").length, policiers: _vivants(p, "policier").length,
       morts: (p.pnj || []).filter(function (o) { return o.mortT; }).length,
       objets: (p.objets || []).length, pois: (p.pois || []).length, triangles: Math.round(tri),
+      objetsListe: (p.objets || []).map(function (o) {
+        return { type: o.type, x: +o.x.toFixed(1), y: +o.y.toFixed(1), fusil: !!o.fusil,
+          visible: !!o.mesh && o.mesh.visible,
+          resteS: o.finT ? +((o.finT - performance.now()) / 1000).toFixed(1) : null };
+      }),
       connue: p.connue ? { x: +p.connue.x.toFixed(1), y: +p.connue.y.toFixed(1) } : null,
       gabarits: !!T, liste: (p.pnj || []).map(function (o) {
         return { type: o.type, x: +o.x.toFixed(1), y: +o.y.toFixed(1), pv: o.pv, mort: !!o.mortT, etat: o.etat,
@@ -614,6 +685,7 @@
   window.KtaAddons = window.KtaAddons || {};
   window.KtaAddons.cavaleMonde = { REGLES: REGLES, peupler: peupler, dessiner: dessiner, changerNiveau: changerNiveau,
     recaler: recaler, animer: animer, temoins: temoins, cibles: cibles, toucher: toucher, connaitre: connaitre,
+    oublier: oublier, vu: vu,
     disperser: disperser, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai,
     poserA: poserA };
 })();

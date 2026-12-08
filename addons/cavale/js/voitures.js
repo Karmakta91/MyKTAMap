@@ -6,10 +6,11 @@
 
 // addons/cavale/js/voitures.js — les voitures de Cavale : tronçons roulables, voitures civiles qui circulent, voitures
 // de police (gyrophare deux tons, déposent deux agents là où la police croit le joueur), voitures garées des POI
-// Véhicule (masqués par la prise, redessinés ici), voiture abandonnée par le joueur ; évitement et accidents.
+// Véhicule (masqués par la prise, redessinés ici), voiture abandonnée par le joueur ; évitement et accidents ; barrages
+// de police aux crans 4-5 ; garages où l'on repeint sa voiture.
 // Expose window.KtaAddons.cavaleVoitures = { REGLES, routes, peupler, population, animer, obstacles, prenable,
 // interditPour, cercles, distanceA, dessiner, maillage, supprimer, disperser, sireneLaPlusProche, liberer, etat,
-// poserEssai }.
+// poserEssai, barrage, garages, garageA, repeindre }.
 // ⚠️ contrat : une voiture ne roule que sur les tronçons ROULABLES du niveau (routes : règles de l'itinéraire de l'app,
 // Pathfinder.passagesDesSegments — ni chatière, ni passage sous REGLES.basM, ni eau profonde, ni jonction entre
 // niveaux) ; plan sans tronçon roulable = aucune voiture (ni civile, ni police, ni POI repris). Elle freine devant le
@@ -17,6 +18,8 @@
 // si la place est libre (ctx.libre), sinon elle attend.
 // Accidents : deux voitures qui se touchent s'arrêtent et s'écartent ; un gros choc ôte un palier d'état (vitesse
 // max réduite, REGLES.etatV). Celui du joueur est rendu à cavale.js (r.accidents) qui en fait un délit ou non.
+// Barrage : deux voitures de police posées en travers, juste avant un carrefour roulable sur la route du joueur au
+// volant ; on le contourne (autre route) ou on le force (gros choc : la voiture touchée est poussée de côté).
 // 🩸 Reprise du contexte WebGL : géométries et matériaux morts avec l'ancien contexte (jamais dispose()), tout refait.
 
 (function () {
@@ -37,10 +40,21 @@
     chocLeger: 1.5, chocGros: 5, chocArretS: 1.5, chocRepousseM: 0.35, etatV: [1, 0.8, 0.6, 0.42, 0.28],
     monterM: 2, jonctionM: 1.3, jonctionBoutM: 2,
     couleurs: ["#7a3b2e", "#3e5a3a", "#8c8a7e", "#5b4a6a", "#6b5a3a"], police: "#1d2c52",
+    // Barrages (crans `desCran` et plus, joueur au volant) : carrefour roulable (3 tronçons roulables ou plus) à
+    // [distM] m du joueur par les tracés, devant lui (± angleDeg, pas plus de × detour la ligne droite), hors de sa
+    // vue si possible ; voitures à `reculM` et `reculM` + `decaleM` m avant le carrefour, à ± `ecartM` m de l'axe. Un
+    // toutes les `pauseS` s au plus ; retiré à plus de `quitteM` m hors de vue ou sous le cran ; vu à `voitM` m :
+    // agents déposés. Forcé (gros choc) : la voiture touchée est poussée de `forceM` m le long de son axe.
+    barrage: { desCran: 4, distM: [35, 90], angleDeg: 35, detour: 1.25, reculM: 2.2, decaleM: 1.8, ecartM: 0.9,
+      pauseS: 25, quitteM: 110, voitM: 30, forceM: 1.8 },
+    // Garages (repeindre) : POI de ce tag (tag principal) au niveau, à `accrocheM` m au plus d'un tronçon roulable ;
+    // `max` par niveau, à `ecartM` m l'un de l'autre ; on y entre à `rayonM` m du point du tracé, on en sort à
+    // `sortieM`.
+    garage: { tag: "epure", max: 2, accrocheM: 6, ecartM: 40, rayonM: 2.5, sortieM: 6 },
     gyrophare: { pasMs: 170, suite: ["b", "r", "b", "r", "w"] }
   };
-  const COULEURS = { socle: 0x18191c, bleu: 0x2a5cff, rouge: 0xff2a2a, blanc: 0xf2f2ff };
-  const STATIQUES = { garee: true, poi: true, abandonnee: true, joueur: true };
+  const COULEURS = { socle: 0x18191c, bleu: 0x2a5cff, rouge: 0xff2a2a, blanc: 0xf2f2ff, garage: 0xf4c542 };
+  const STATIQUES = { garee: true, poi: true, abandonnee: true, joueur: true, barrage: true };
 
   function _C() { return window.KtaAddonsCommun; }
   function _R() { return window.KtaAddonsCommun.reseau; }
@@ -162,9 +176,12 @@
     if (p.gabV) return p.gabV;
     const T = ctx.THREE, nu = function (c) { return new T.MeshBasicMaterial({ color: c }); };
     p.gabV = { geo: {}, socle: new T.BoxGeometry(0.9, 0.08, 0.3), feu: new T.BoxGeometry(0.32, 0.12, 0.22),
-      eclair: new T.BoxGeometry(0.08, 0.08, 0.08), m: { corps: new T.MeshLambertMaterial({ vertexColors: true }),
+      eclair: new T.BoxGeometry(0.08, 0.08, 0.08), padSol: new T.PlaneGeometry(3.6, 2.6),
+      padBord: new T.BoxGeometry(3.6, 0.03, 0.12), m: { corps: new T.MeshLambertMaterial({ vertexColors: true }),
         socle: new T.MeshLambertMaterial({ color: COULEURS.socle }), bleu: nu(COULEURS.bleu),
-        rouge: nu(COULEURS.rouge), blanc: nu(COULEURS.blanc) } };
+        rouge: nu(COULEURS.rouge), blanc: nu(COULEURS.blanc), garage: nu(COULEURS.garage),
+        padSol: new T.MeshBasicMaterial({ color: COULEURS.garage, transparent: true, opacity: 0.28,
+          depthWrite: false, side: T.DoubleSide }) } };
     return p.gabV;
   }
 
@@ -207,6 +224,7 @@
   function dessiner(p, ctx, neuf) {
     if (neuf) p.gabV = null;
     (p.voitures || []).forEach(function (v) { v.mesh = null; v.feux = null; maillage(p, ctx, v); });
+    if (p.garages) p.garages.liste.forEach(function (g) { g.mesh = null; _padMaillage(p, ctx, g); });
   }
 
   function _retirer(v) {
@@ -236,6 +254,7 @@
     p.voitures = p.voitures || [];
     p.voituresId = p.voituresId || 0;
     const R = routes(p, ctx);
+    garages(p, ctx);
     if (!R.aretes) return 0;
     const vus = {}, Rs = _R();
     let n = 0;
@@ -276,6 +295,7 @@
   // Effectifs : civiles qui circulent, police selon le cran (vers là où la police croit le joueur).
   function population(p, ctx, t, depart) {
     const V = REGLES, R = routes(p, ctx);
+    garages(p, ctx);
     if (!R.aretes) return;
     const niv = p.niveau || 0;
     const civiles = p.voitures.filter(function (v) {
@@ -286,11 +306,129 @@
       if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "route",
         couleur: V.couleurs[Math.floor(Math.random() * V.couleurs.length)] });
     }
-    const police = p.voitures.filter(function (v) { return v.police && v.etat !== "depart"; }).length;
+    const police = p.voitures.filter(function (v) {
+      return v.police && v.etat !== "depart" && v.etat !== "barrage";
+    }).length;
     if (police < (V.police[niv] || 0)) {
       const a = _depart(p, ctx, p.connue || ctx.pos, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
       if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "approche", police: true, couleur: V.police });
     }
+    const B = V.barrage;
+    if (niv >= B.desCran && p.conduite && !(p.essai && p.essai.sansBarrage) && t - (p.barrageT || -1e9) >
+      B.pauseS * 1000 && !p.voitures.some(function (v) { return v.etat === "barrage"; })) {
+      // Pas de carrefour qui convienne : nouvel essai dans 3 s.
+      p.barrageT = barrage(p, ctx) ? t : t - (B.pauseS - 3) * 1000;
+    }
+  }
+
+  // ── Barrages ────────────────────────────────────────────────────────────────────────────────────────
+
+  // Pose un barrage devant le joueur au volant (voir REGLES.barrage) → { noeud, x, y, voitures } ou null.
+  function barrage(p, ctx) {
+    const B = REGLES.barrage, R = routes(p, ctx), g = R.g, c = p.conduite, sc = ctx.sc, pos = ctx.pos, Rs = _R();
+    if (!g || !R.aretes || !c) return null;
+    const carte = Rs.carte(pos, ctx.niveau, R.filtre);
+    if (!carte) return null;
+    const ux = Math.cos(c.v.cap || 0), uy = Math.sin(c.v.cap || 0), cosMax = Math.cos(B.angleDeg * Math.PI / 180);
+    const voisins = function (k) {
+      return (g.edges[k] || []).map(function (e) { return e.to; }).filter(function (n) {
+        return _surNiv(g, n, ctx.niveau) && R.filtre(k, n);
+      });
+    };
+    let best = null;
+    R.noeuds.forEach(function (k) {
+      const dr = carte.dist[k] / sc;
+      if (!(dr >= B.distM[0] && dr <= B.distM[1]) || voisins(k).length < 3) return;
+      const nd = g.nodes[k], dx = (nd.x - pos.x) / sc, dy = (nd.y - pos.y) / sc, dl = Math.hypot(dx, dy);
+      if (dl < 1 || (dx * ux + dy * uy) / dl < cosMax || dr > dl * B.detour) return;
+      const score = dr + (ctx.ligneBloquee(pos.x, pos.y, nd.x, nd.y) ? 0 : 1000);
+      if (!best || score < best.score) best = { k: k, score: score };
+    });
+    if (!best) return null;
+    // Le tronçon par lequel le joueur arrive : le voisin le plus proche de lui par les tracés.
+    const k = best.k, nk = g.nodes[k];
+    let j = -1;
+    voisins(k).forEach(function (n) { if (j < 0 || carte.dist[n] < carte.dist[j]) j = n; });
+    const nj = g.nodes[j], l = Math.hypot(nk.x - nj.x, nk.y - nj.y) || 1;
+    const u = { x: (nk.x - nj.x) / l, y: (nk.y - nj.y) / l }, n = { x: -u.y, y: u.x }, cap = Math.atan2(n.y, n.x);
+    const ids = [];
+    [[-B.reculM, B.ecartM], [-B.reculM - B.decaleM, -B.ecartM]].forEach(function (pl, i) {
+      const x = nk.x + (u.x * pl[0] + n.x * pl[1]) * sc, y = nk.y + (u.y * pl[0] + n.y * pl[1]) * sc;
+      const q = Rs.placeProche(ctx, x, y, 1);
+      if (!q) return;
+      const v = _nouvelle(p, ctx, { x: q.x, y: q.y, cap: cap + (i ? Math.PI : 0), police: true, couleur: REGLES.police,
+        etat: "barrage", noeudBarrage: k });
+      ids.push(v.id);
+    });
+    if (!ids.length) return null;
+    p.barrages = (p.barrages || 0) + 1;
+    return { noeud: k, x: nk.x, y: nk.y, voitures: ids, approche: [nj.x, nj.y] };
+  }
+
+  // ── Garages ─────────────────────────────────────────────────────────────────────────────────────────
+
+  // Garages du niveau (POI du tag REGLES.garage.tag, accrochés à un tronçon roulable), refaits quand les tronçons
+  // roulables changent → [{ id, x, y (point du tracé, px), cap, poi }].
+  function garages(p, ctx) {
+    const R = routes(p, ctx);
+    if (p.garages && p.garages.routes === R) return p.garages.liste;
+    _retirerGarages(p);
+    const G = REGLES.garage, sc = ctx.sc, Rs = _R(), liste = [];
+    if (R.g && R.aretes) {
+      Rs.tab(window.getEditorPoints).concat(Rs.tab(window.getAllEmbeddedPoints)).forEach(function (q) {
+        if (liste.length >= G.max || !q || !Array.isArray(q.tags) || q.tags[0] !== G.tag) return;
+        if (!Rs.surNiveau(q, ctx.niveau) || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return;
+        const s = Rs.accrocher(R.g, q, ctx.niveau, R.filtre);
+        if (!s || s.dist / sc > G.accrocheM) return;
+        const pr = s.projection;
+        if (liste.some(function (o) { return _d(o, pr, sc) < G.ecartM; })) return;
+        const a = R.g.nodes[s.a], b = R.g.nodes[s.b];
+        liste.push({ id: liste.length + 1, x: pr.x, y: pr.y, cap: Math.atan2(b.y - a.y, b.x - a.x),
+          poi: { x: q.x, y: q.y } });
+      });
+    }
+    p.garages = { routes: R, liste: liste };
+    liste.forEach(function (g) { _padMaillage(p, ctx, g); });
+    return liste;
+  }
+
+  // Garage à `m` m (rayonM par défaut) de (x, y) px → garage ou null.
+  function garageA(p, ctx, x, y, m) {
+    const lim = (m || REGLES.garage.rayonM) * ctx.sc;
+    return garages(p, ctx).find(function (g) { return Math.hypot(g.x - x, g.y - y) <= lim; }) || null;
+  }
+
+  // Aire du garage au sol : fond translucide et bord, dans l'axe du tracé.
+  function _padMaillage(p, ctx, g) {
+    const T = ctx.THREE, G = _gab(p, ctx), grp = new T.Group(), sol = new T.Mesh(G.padSol, G.m.padSol);
+    sol.rotation.x = -Math.PI / 2;
+    sol.position.y = 0.02;
+    grp.add(sol);
+    [[0, 1.3, 0], [0, -1.3, 0], [1.8, 0, 1], [-1.8, 0, 1]].forEach(function (b) {
+      const m = new T.Mesh(G.padBord, G.m.garage);
+      m.position.set(b[0], 0.03, b[1]);
+      if (b[2]) { m.rotation.y = Math.PI / 2; m.scale.x = 2.6 / 3.6; }
+      grp.add(m);
+    });
+    grp.position.set(g.x / ctx.sc, _sol(ctx, g), g.y / ctx.sc);
+    grp.rotation.y = -g.cap;
+    ctx.groupe.add(grp);
+    g.mesh = grp;
+  }
+
+  function _retirerGarages(p) {
+    if (!p.garages) return;
+    p.garages.liste.forEach(function (g) { if (g.mesh && g.mesh.parent) g.mesh.parent.remove(g.mesh); g.mesh = null; });
+    p.garages = null;
+  }
+
+  // Voiture repeinte (autre couleur que la sienne) : son volume est refait.
+  function repeindre(p, ctx, v) {
+    const l = REGLES.couleurs.filter(function (c) { return c !== v.couleur; });
+    v.couleur = l[Math.floor(Math.random() * l.length)];
+    _retirer(v);
+    maillage(p, ctx, v);
+    return v.couleur;
   }
 
   // ── Circulation ─────────────────────────────────────────────────────────────────────────────────────
@@ -399,13 +537,24 @@
     v.decalCible = 0;
   }
 
-  function _rouler(p, ctx, v, t, dt, pense, obs) {
+  function _rouler(p, ctx, v, t, dt, pense, obs, r) {
     const V = REGLES, sc = ctx.sc, pos = ctx.pos, d = _d(v, pos, sc);
     if (v.feux) {
       const G = V.gyrophare, s = G.suite[Math.floor(t / G.pasMs) % G.suite.length];
       v.feux.b.visible = s === "b"; v.feux.r.visible = s === "r"; v.feux.w.visible = s === "w";
     }
     if (v.police && (p.niveau || 0) === 0 && v.etat !== "depart") { v.etat = "depart"; v.noeud = null; }
+    if (v.etat === "barrage") {
+      const B = V.barrage;
+      if ((p.niveau || 0) < B.desCran) { v.etat = "depart"; v.noeud = null; return; }
+      if (!pense) return;
+      const voit = d <= B.voitM && !p.fin && !ctx.ligneBloquee(pos.x, pos.y, v.x, v.y);
+      if (voit) {
+        p.vuParPolice = true;
+        if (!v.vu) { v.vu = true; p.deposer.push(v); r.barrage = true; }
+      } else if (d > B.quitteM) supprimer(p, v);
+      return;
+    }
     if (STATIQUES[v.etat]) return;
     if (v.etat === "choc") {
       v.vitesse = 0;
@@ -514,6 +663,13 @@
         }
         if (joueur) {
           const autre = joueur === a ? b : a;
+          // Barrage forcé : la voiture touchée part de côté, le long de son axe (du côté opposé au joueur).
+          if (gros && autre.etat === "barrage") {
+            const ax = Math.cos(autre.cap), ay = Math.sin(autre.cap);
+            const sg = (autre.x - joueur.x) * ax + (autre.y - joueur.y) * ay >= 0 ? 1 : -1;
+            _repousser(ctx, autre, ax * sg, ay * sg, V.barrage.forceM);
+            autre.force = true;
+          }
           r.accidents.push({ police: !!autre.police, choc: choc, gros: gros, lieu: { x: autre.x, y: autre.y },
             autre: autre });
         }
@@ -527,7 +683,7 @@
     p.deposer = [];
     if (!p.voitures || !p.voitures.length) return;
     const obs = obstacles(p, ctx);
-    p.voitures.slice().forEach(function (v) { _rouler(p, ctx, v, t, dt, pense, obs); });
+    p.voitures.slice().forEach(function (v) { _rouler(p, ctx, v, t, dt, pense, obs, r); });
     if (pense) _collisions(p, ctx, t, r);
   }
 
@@ -539,6 +695,7 @@
       const garee = v.poi || v.etat === "abandonnee";
       if (tout === "niveau" || (tout ? !garee : v.police)) supprimer(p, v);
     });
+    if (tout === "niveau") _retirerGarages(p);
     p.carteRoute = null;
   }
 
@@ -555,10 +712,11 @@
   function liberer(p, contexteMort) {
     (p.voitures || []).forEach(function (v) { if (!contexteMort) _retirer(v); else { v.mesh = null; v.feux = null; } });
     p.voitures = [];
+    if (!contexteMort) _retirerGarages(p); else p.garages = null;
     const G = p.gabV;
     if (G && !contexteMort) {
       Object.keys(G.geo).forEach(function (k) { if (G.geo[k]) G.geo[k].dispose(); });
-      G.socle.dispose(); G.feu.dispose(); G.eclair.dispose();
+      G.socle.dispose(); G.feu.dispose(); G.eclair.dispose(); G.padSol.dispose(); G.padBord.dispose();
       Object.keys(G.m).forEach(function (k) { G.m[k].dispose(); });
     }
     p.gabV = null;
@@ -573,10 +731,15 @@
       garees: L.filter(function (v) { return v.etat === "poi" || v.etat === "abandonnee"; }).length,
       gyrophare: L.some(function (v) { return v.feux && (v.feux.b.visible || v.feux.r.visible || v.feux.w.visible); }),
       roulables: R ? R.aretes : 0, refus: R ? Object.assign({}, R.refus) : null,
+      barrages: L.filter(function (v) { return v.etat === "barrage"; }).length,
+      garages: p.garages ? p.garages.liste.map(function (g) {
+        return { id: g.id, x: +g.x.toFixed(1), y: +g.y.toFixed(1), dessine: !!g.mesh && !!g.mesh.parent };
+      }) : [],
       vehicules: L.map(function (v) {
         return { id: v.id, etat: v.etat, police: !!v.police, x: +v.x.toFixed(1), y: +v.y.toFixed(1),
           cap: +(v.cap || 0).toFixed(3), vitesse: +(v.vitesse || 0).toFixed(2), decal: +(v.decal || 0).toFixed(2),
-          degats: v.degats || 0, noeud: v.noeud, prec: v.prec, visible: !!v.mesh && v.mesh.visible };
+          degats: v.degats || 0, noeud: v.noeud, prec: v.prec, visible: !!v.mesh && v.mesh.visible,
+          couleur: v.couleur || null, force: !!v.force, vu: !!v.vu };
       })
     };
   }
@@ -606,5 +769,5 @@
     animer: animer, obstacles: obstacles, prenable: prenable, interditPour: interditPour, cercles: cercles,
     distanceA: distanceA, dessiner: dessiner, maillage: maillage, placer: placer, supprimer: supprimer,
     disperser: disperser, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat,
-    poserEssai: poserEssai };
+    poserEssai: poserEssai, barrage: barrage, garages: garages, garageA: garageA, repeindre: repeindre };
 })();

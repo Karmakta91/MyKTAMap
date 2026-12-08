@@ -9,8 +9,10 @@
 // voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), monde.js (passants,
 // policiers, munitions) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(),
 // etat(), essai } (etat, essai : checkup). Pas de but : on se promène, on prend une voiture (Monter, touche E), un
-// délit fait monter la recherche (5 crans, 5 gyrophares), la police vient à pied et en voiture et tire ; à terre ou
-// arrêté, on repart à un POI au hasard (saut de la prise), armes perdues, recherche à 0. Seuls restent les records.
+// délit fait monter la recherche (5 crans, 5 gyrophares), la police vient à pied et en voiture et tire (barrages aux
+// crans 4-5) ; trousses de soin aux POI, arme d'un agent abattu à ramasser, garage où l'on repeint sa voiture ; à
+// terre ou arrêté, on repart à un POI au hasard (saut de la prise), armes perdues, recherche à 0. Seuls restent les
+// records.
 // Porte de contrôle : un plan dessiné en structures et 10 POI joignables au niveau, sinon refus expliqué (ktaAlerte).
 // ⚠️ contrat (décision produit) : refusé pendant le suivi du tracker, une sortie d'urgence, le mode Secours, et sur
 // une installation reliée sauf autorisation de l'hébergeur (reglages.addons.cavale) ; rendu imposé « structures »
@@ -46,7 +48,12 @@
       "hud.niveau": "Autre niveau : la police a perdu ta trace",
       "hud.voiture": "Voiture", "hud.monter": "Monter", "hud.descendre": "Descendre",
       "hud.vol": "Voiture volée", "hud.pasDePlace": "Pas la place de descendre ici",
-      "hud.etroit": "Trop étroit pour la voiture", "hud.poussive": "La voiture n'en peut plus : prends-en une autre"
+      "hud.etroit": "Trop étroit pour la voiture", "hud.poussive": "La voiture n'en peut plus : prends-en une autre",
+      "hud.armeAgent": "Arme d'agent : pistolet +{n}", "hud.armeAgentFusil": "Arme d'agent : pistolet +{n}, fusil +{m}",
+      "hud.soin": "Trousse de soin : vie +{n}", "hud.barrage": "Barrage de police !",
+      "hud.garage": "Garage : voiture réparée et repeinte, la police perd ta trace",
+      "hud.garageVu": "Garage : voiture réparée et repeinte, mais on t'a vu entrer",
+      "hud.garageRepare": "Garage : voiture réparée et repeinte"
     },
     en: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? No goal: live, flee, start again elsewhere.",
@@ -69,7 +76,13 @@
       "hud.niveau": "Another level: the police lost your trail",
       "hud.voiture": "Car", "hud.monter": "Get in", "hud.descendre": "Get out",
       "hud.vol": "Car stolen", "hud.pasDePlace": "No room to get out here",
-      "hud.etroit": "Too narrow for the car", "hud.poussive": "The car is worn out: take another one"
+      "hud.etroit": "Too narrow for the car", "hud.poussive": "The car is worn out: take another one",
+      "hud.armeAgent": "Officer's weapon: pistol +{n}",
+      "hud.armeAgentFusil": "Officer's weapon: pistol +{n}, shotgun +{m}",
+      "hud.soin": "First aid kit: health +{n}", "hud.barrage": "Police roadblock!",
+      "hud.garage": "Garage: car repaired and repainted, the police lose your trail",
+      "hud.garageVu": "Garage: car repaired and repainted, but someone saw you drive in",
+      "hud.garageRepare": "Garage: car repaired and repainted"
     },
     es: {
       "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Sin objetivo: vive, huye, vuelve a empezar.",
@@ -92,7 +105,13 @@
       "hud.niveau": "Otro nivel: la policía perdió tu pista",
       "hud.voiture": "Coche", "hud.monter": "Subir", "hud.descendre": "Bajar",
       "hud.vol": "Coche robado", "hud.pasDePlace": "No hay sitio para bajar aquí",
-      "hud.etroit": "Demasiado estrecho para el coche", "hud.poussive": "El coche ya no puede más: coge otro"
+      "hud.etroit": "Demasiado estrecho para el coche", "hud.poussive": "El coche ya no puede más: coge otro",
+      "hud.armeAgent": "Arma de agente: pistola +{n}",
+      "hud.armeAgentFusil": "Arma de agente: pistola +{n}, escopeta +{m}",
+      "hud.soin": "Botiquín: vida +{n}", "hud.barrage": "¡Control policial!",
+      "hud.garage": "Taller: coche reparado y repintado, la policía pierde tu pista",
+      "hud.garageVu": "Taller: coche reparado y repintado, pero te vieron entrar",
+      "hud.garageRepare": "Taller: coche reparado y repintado"
     }
   };
 
@@ -108,8 +127,9 @@
     // Délits (décision produit) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = +1,
     // voler une voiture = cran 1 au moins, renverser un passant = le tuer à pied (cran 1 au moins ; un agent : + 1).
     // Accident (décision prise dans le lot) : contre une voiture de police = toucher un agent ; contre une civile,
-    // compté seulement par un témoin qui le voit.
-    delits: { frapper: 1, tirer: 2, agent: 1, voler: 1, renverser: 1 },
+    // compté seulement par un témoin qui le voit. Ramasser l'arme d'un agent (décision produit) : délit seulement si
+    // on est vu — par la police, cran `ramasser` au moins tout de suite ; par un passant, il prévient (+ 1).
+    delits: { frapper: 1, tirer: 2, agent: 1, voler: 1, renverser: 1, ramasser: 1 },
     armes: {
       poing: { portee: 1.6, ecart: 35, degats: 1, cadenceMs: 450 },
       // Pistolet : 2 points par balle (un agent à 3 points tombe en 2 balles, décision produit).
@@ -264,7 +284,8 @@
       finT: 0, raison: null, prochainTir: 0, gachette: false, ecouteurs: [], saleT: 0, majHud: 0, debutT: t,
       cavaleT: t, contactT: 0, delitId: 0, signales: {}, tirs: 0, touches: 0, records: _records(), repartis: 0,
       niveauMonde: null, mesures: { images: 0, msMax: 0, ms: 0 }, essai: { precisionPolice: null }, clavier: {},
-      conduite: null, prenable: null, voitures: [], voituresId: 0, accidents: 0, renverses: 0, vols: 0 };
+      conduite: null, prenable: null, voitures: [], voituresId: 0, accidents: 0, renverses: 0, vols: 0,
+      vieMax: REGLES.vie.max, garageId: null, garagesFaits: 0, barrages: 0 };
     _armesDepart(_p, false);
     const retirer = window.KtaVue3D.greffer({ nom: "cavale", scene: _scene, surImage: _surImage, demonter: _demonter });
     if (!retirer) { _p = null; return false; }
@@ -327,6 +348,7 @@
     if (r.vu) p.vuT = t0;
     r.sons.forEach(function (s) { _jouer(s[0], s[1], s[2]); });
     r.accidents.forEach(function (a) { _accident(p, ctx, a); });
+    if (r.barrage) _message(_t("hud.barrage"));
     r.signales.forEach(function (id) {
       if (p.signales[id]) return;
       p.signales[id] = true;
@@ -397,13 +419,13 @@
   // Délit commis en `lieu` (px) : cran au moins `min` (ou + plus), et les passants qui le voient fuient et préviennent.
   // ⚠️ contrat : un délit qui monte le cran apprend son lieu à la police (p.connue, monde.js) — l'alerte la fait
   // venir là, pas jusqu'à la place réelle du joueur ensuite.
-  function _delit(p, type, lieu) {
+  function _delit(p, type, lieu, vueSeule) {
     const D = REGLES.delits, avant = p.niveau;
     if (type === "agent") _monter(p, p.niveau + D.agent);
     else _monter(p, Math.max(p.niveau, D[type]));
     if (p.niveau > avant || !p.connue) _monde().connaitre(p, lieu.x, lieu.y);
     p.delitId++;
-    _monde().temoins(p, p.ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS);
+    _monde().temoins(p, p.ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS, vueSeule);
   }
 
   function _retombee(p, t) {
@@ -486,19 +508,47 @@
     ctx.sale();
   }
 
-  // Munitions ramassées à un POI : l'arme vient avec (pistolet ou fusil à pompe), chargée si elle était vide.
+  // Ramassé au passage : munitions d'un POI (l'arme vient avec, chargée si elle était vide), trousse de soin, ou arme
+  // d'un agent abattu (pistolet et quelques balles, fusil à pompe aussi s'il est tombé au cran 3 ou plus).
   function _ramasser(p, o) {
-    const W = _monde().REGLES.munitions, arme = o.type === "pistolet" ? "pistolet" : "fusil";
-    const n = arme === "pistolet" ? W.gainPistolet : W.gainCartouches, m = p.munitions[arme];
+    const M = _monde().REGLES;
+    if (o.type === "soin") {
+      p.vie = Math.min(REGLES.vie.max, p.vie + M.soins.gain);
+      _jouer("ramasse");
+      _message(_t("hud.soin", { n: M.soins.gain }));
+    } else if (o.type === "armeAgent") {
+      _armer(p, "pistolet", M.armeAgent.balles);
+      if (o.fusil) _armer(p, "fusil", M.armeAgent.cartouches);
+      _jouer("ramasse");
+      _message(o.fusil ? _t("hud.armeAgentFusil", { n: M.armeAgent.balles, m: M.armeAgent.cartouches }) :
+        _t("hud.armeAgent", { n: M.armeAgent.balles }));
+      // Geste sans bruit : délit seulement si on est vu (la police : tout de suite ; un passant : il prévient).
+      const lieu = { x: o.x, y: o.y }, vu = _monde().vu(p, p.ctx, lieu);
+      if (vu.police) _delit(p, "ramasser", lieu, true);
+      else if (vu.passant) {
+        p.delitId++;
+        _monde().temoins(p, p.ctx, lieu, "r" + p.delitId, REGLES.recherche.temoinS, true);
+      }
+      p.armesRamassees = (p.armesRamassees || 0) + 1;
+    } else {
+      const W = M.munitions, arme = o.type === "pistolet" ? "pistolet" : "fusil";
+      const n = arme === "pistolet" ? W.gainPistolet : W.gainCartouches;
+      _armer(p, arme, n);
+      _jouer("ramasse");
+      _message(_t(arme === "pistolet" ? "hud.plusPistolet" : "hud.plusFusil", { n: n }));
+    }
+    _vue().maj(p, _t);
+  }
+
+  // L'arme et `n` munitions en réserve ; chargeur rempli s'il était vide.
+  function _armer(p, arme, n) {
+    const m = p.munitions[arme];
     p.armes[arme] = true;
     m.reserve += n;
     if (m.chargeur === 0) {
       const k = Math.min(REGLES.armes[arme].chargeur, m.reserve);
       m.chargeur += k; m.reserve -= k;
     }
-    _jouer("ramasse");
-    _message(_t(arme === "pistolet" ? "hud.plusPistolet" : "hud.plusFusil", { n: n }));
-    _vue().maj(p, _t);
   }
 
   // ── À terre, arrêté, repartir ─────────────────────────────────────────────────────────────────────────
@@ -607,6 +657,28 @@
       _jouer("impact", 1, _C().reseau.angle(ctx, q));
       _delit(p, q.type === "policier" ? "agent" : "renverser", lieu);
     });
+    if (!p.conduite) return;
+    const V = _voitures(), G = V.REGLES.garage, dans = V.garageA(p, ctx, ctx.pos.x, ctx.pos.y);
+    if (dans && p.garageId !== dans.id) { p.garageId = dans.id; _garage(p, ctx); }
+    else if (!dans && p.garageId !== null && !V.garageA(p, ctx, ctx.pos.x, ctx.pos.y, G.sortieM)) p.garageId = null;
+  }
+
+  // Entrer au garage en voiture : réparée et repeinte ; recherche à 0 si ni la police ni un passant ne l'a vue entrer
+  // (décision prise dans le lot : vue en entrant, elle est quand même réparée et repeinte).
+  function _garage(p, ctx) {
+    const c = p.conduite, vu = _monde().vu(p, ctx, { x: ctx.pos.x, y: ctx.pos.y });
+    c.v.degats = 0;
+    _voitures().repeindre(p, ctx, c.v);
+    p.garagesFaits++;
+    _jouer("ramasse");
+    if (p.niveau > 0 && !vu.police && !vu.passant) {
+      p.niveau = 0;
+      p.vuT = performance.now();
+      _monde().oublier(p);
+      _jouer("retombe");
+      _message(_t("hud.garage"));
+    } else _message(_t(p.niveau > 0 ? "hud.garageVu" : "hud.garageRepare"));
+    _vue().maj(p, _t);
   }
 
   // Accident de la voiture du joueur (voitures.js) : choc encaissé ; police = agent touché, civile = témoins.
@@ -801,7 +873,8 @@
       pois: (p.pois || []).length, repartis: p.repartis, tirs: p.tirs, touches: p.touches, records: p.records,
       monde: m, vue: _vue() ? _vue().etat(p) : {}, imageMs: M.images ? +(M.ms / M.images).toFixed(3) : 0,
       conduite: _conduite() ? _conduite().etat(p, p.ctx) : {}, prenable: p.prenable ? p.prenable.id : null,
-      accidents: p.accidents, renverses: p.renverses, vols: p.vols,
+      accidents: p.accidents, renverses: p.renverses, vols: p.vols, garages: p.garagesFaits,
+      armesRamassees: p.armesRamassees || 0, barrages: p.barrages || 0,
       imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2) };
   }
 
@@ -845,7 +918,12 @@
     },
     interdit: function (x0, y0, x1, y1) {
       return _p && _p.ctx ? _voitures().interditPour(_p, _p.ctx, x0, y0, x1, y1) : null;
-    }
+    },
+    barrage: function () { return _p && _p.ctx ? _voitures().barrage(_p, _p.ctx) : null; },
+    sansBarrage: function (oui) { if (_p) _p.essai.sansBarrage = !!oui; },
+    garages: function () { return _p && _p.ctx ? _voitures().garages(_p, _p.ctx).map(function (g) {
+      return { id: g.id, x: g.x, y: g.y, cap: g.cap };
+    }) : []; }
   };
 
   window.KtaAddons = window.KtaAddons || {};
