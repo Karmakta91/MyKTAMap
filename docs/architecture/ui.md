@@ -2557,8 +2557,10 @@ icônes.
   de la fenêtre Réglages** (`.kta-perf-ultra-row` : 13 px gras, rayon 6, liseré `--kta-bordure`, survol
   `--kta-info-fond`, 44 px de haut au moins) ; un interrupteur (`aria-pressed`) montre sa **case à cocher** (16 px,
   cochée en `--kta-interaction`), le rendu et ⛏️ un chevron ; tous s'activent aussi à **Entrée et Espace**
-  (`vue3dOutils.js > _agirBouton`, rejoué au `click` du clavier ; le `click` qui suit le `pointerdown` d'un toucher est
-  ignoré). Dedans, écrits en clair avec leur état : 🧭 Suivi / 🕹️ Libre, ✏️ Édition
+  (`vue3dOutils.js > _agirBouton`, rejoué au `click` du clavier). Une ligne agit au `pointerdown` à la souris, **au
+  lâcher** au doigt et au stylet (`_brancher > lacherTuile`), et seulement si ni le doigt (8 px, `TUILE_GLISSE`) ni la
+  tuile n'ont défilé : un défilement commencé sur une ligne ne la bascule pas (décision produit) ; le `click` qui suit
+  est ignoré (`APPUI_CLIC`). Le chevron de suite garde son défilement au `pointerdown`. Dedans, écrits en clair avec leur état : 🧭 Suivi / 🕹️ Libre, ✏️ Édition
   (`aria-pressed`), ⛏️ hauteur et son − / +, rendu (🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie, un toucher passe au
   suivant), Boussole (montrée / masquée, `config.js > getVue3DBoussole`, `myktamap_v3d_boussole_v1`, cet appareil,
   montrée par défaut ; masquée, joystick et 🪜 restent à leur place), 🗺️ Mini-carte à côté d'elle (montrée / masquée,

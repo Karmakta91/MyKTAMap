@@ -947,7 +947,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 #### Après la v2.39.0 — vue 3D : plus aucune image au repos, tuile ⚙️ au doigt (branche `vue3d-raf-endormi`)
 
 - 🔋 **La vue 3D ne tourne plus quand rien ne bouge** (`js/vue3d.js > _eveillee`, `_reveiller`, `_veille` ; `js/vue3dOutils.js > _brancher` ; `vue3d.md` § Boucle endormie au repos) : immobile, elle ne demande plus aucune image au navigateur (60 par seconde avant, même sans rien dessiner). Elle se réveille dès qu'il faut : toucher, clic, touche, molette, joystick, pavé, taille ou orientation, filtres, données, itinéraire, tracker et boussole qui bougent en suivi, survol, mini-carte, onglet revu, reprise après une perte de l'affichage 3D ; un add-on posé la garde éveillée comme avant. Une ronde toutes les 250 ms relit ce qui n'a pas d'événement (niveau de la carte, équipe, guidage). Relevé fictif, 5 s immobile : temps JS de la page 10 → 2 ms/s au PC, 72 → 9 ms/s au téléphone émulé (processeur × 4) ; une touche est dessinée en 1 à 19 ms, comme avant.
-- 🛡️ `checkup-vue-3d.js` § boucle endormie (`KTA_V3D_SEUL=repos` : aucune image immobile, une source par famille réveille en moins de 100 ms).
+- 👆 **Tuile ⚙️ de la vue 3D : un défilement commencé sur une ligne ne la déclenche plus** (`vue3dOutils.js > _brancher`, `ui.md` § Vue 3D) : au doigt, une ligne agit au lâcher, et seulement si le doigt n'a pas glissé ; la souris et le clavier sont inchangés. 🛡️ `checkup-vue-3d.js` § boucle endormie (`KTA_V3D_SEUL=repos` : aucune image immobile, une source par famille réveille en moins de 100 ms) et `tuile` (glisser sans action, toucher / clic / Entrée une fois).
 
 #### Après la v2.39.0 — vue 3D : un filtre ne refait plus toute la scène (branche `vue3d-filtres-sans-reindexer`)
 

@@ -44,6 +44,7 @@
 
   const HAUTEUR_PAS_FIN = 5;                      // m : pas de 0,1 m jusque-là, 0,5 m au-delà (160 touches sinon)
   const APPUI_CLIC = 1000;          // ms : click d'un toucher (pointerdown juste avant), pas du clavier (_brancher)
+  const TUILE_GLISSE = 8;           // px : au-delà, un doigt posé sur une ligne de la tuile ⚙️ défile (_brancher)
   // Gestes de la caméra libre (vue plongeante) : un doigt ne déplace la vue qu'au-delà de TAPE.bouge px (un toucher
   // qui pose un sommet bouge toujours d'un ou deux px). Deux doigts : la rotation du cap s'engage à `rot`° de la pose
   // (arc d'au moins `arc` px, sinon deux doigts serrés tourneraient au moindre tremblement), à `rotPince`° une fois le
@@ -2893,6 +2894,13 @@
       // Au doigt, + / − et inclinaison attendent le click : un doigt de pincement posé dessus n'agit pas (_brancher,
       // geste de la scène).
       if (ev.pointerType === "touch" && /^(zoom|incl)(Plus|Moins)$/.test(a)) { e.appui = null; return; }
+      // Ligne de la tuile ⚙️ au doigt (ou au stylet) : agit au lâcher, si le doigt n'a ni bougé ni fait défiler la
+      // tuile (décision produit : un défilement commencé sur une ligne ne la bascule pas) ; souris et autres : au
+      // pointerdown.
+      if ((ev.pointerType === "touch" || ev.pointerType === "pen") && e.tuileReglages && e.tuileReglages.contains(b)) {
+        e.appuiTuile = { b: b, a: a, id: ev.pointerId, x: ev.clientX, y: ev.clientY, haut: e.tuileReglages.scrollTop };
+        return;
+      }
       if (_agirBouton(a, b, ev)) return;
       ev.preventDefault();
       _codeBas(a === "ar");
@@ -2902,6 +2910,21 @@
     });
     on(window, "pointerup", relacher);
     on(window, "pointercancel", relacher);
+    // Lâcher d'un doigt posé sur une ligne de la tuile ⚙️ : l'action, sauf défilement (TUILE_GLISSE px du doigt ou de
+    // la tuile) ou annulation (pointercancel : le navigateur a pris le geste pour défiler). 🩸 Le click qui suit (pas
+    // toujours envoyé) n'agit pas une 2e fois : appui posé au lâcher (APPUI_CLIC).
+    const lacherTuile = function (ev) {
+      const p = e.appuiTuile, t = e.tuileReglages;
+      if (!p || p.id !== ev.pointerId) return;
+      e.appuiTuile = null;
+      e.appui = { b: p.b, t: performance.now() };
+      if (ev.type !== "pointerup" || !t || t.hidden || !p.b.isConnected || p.b.disabled) return;
+      if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > TUILE_GLISSE) return;
+      if (Math.abs(t.scrollTop - p.haut) > TUILE_GLISSE) return;
+      _agirBouton(p.a, p.b, null);
+    };
+    on(window, "pointerup", lacherTuile, true);
+    on(window, "pointercancel", lacherTuile, true);
     // Survol : un toucher sur la scène ou dans la zone du joystick l'arrête (le geste continue : regard, joystick) ;
     // vu d'en haut, la scène touchée le met en pause (_survolDoigtLeve), le joystick l'arrête en marchant.
     on(e.ov, "pointerdown", function (ev) {

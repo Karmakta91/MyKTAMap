@@ -9239,14 +9239,23 @@ async function sectionTuileDefile(nav) {
       }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
+    // État de toutes les lignes de la tuile et de la vue : une ligne qui aurait agi le change.
+    const sigTuile = function () {
+      return page.evaluate(function () {
+        const t = document.getElementById("kta-v3d-reglages"), e = window.KtaVue3D.etat();
+        return Array.prototype.map.call(t.querySelectorAll("[data-v3d]"), function (b) {
+          return b.dataset.v3d + ":" + (b.getAttribute("aria-pressed") || "") + ":" + b.textContent.trim();
+        }).join("|") + "#" + [e.vue, e.mode, e.rendu, e.hauteur, !t.hidden].join(",");
+      });
+    };
     const mesurer = async function () {
+      const sigAvant = await sigTuile();
       const p0 = await page.evaluate(function () {
         const t = document.getElementById("kta-v3d-reglages");
         t.scrollTop = 0;
         const rt = t.getBoundingClientRect();
-        // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir). 🩸 Pas sur ⛏️ ni 🎮 :
-        // une ligne agit dès que le doigt se pose, et ces deux-là ouvrent une fenêtre (plan multi-niveau, Cavale
-        // allumé) qui prend le geste.
+        // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir). Pas sur ⛏️ ni 🎮 :
+        // leur action ouvre une fenêtre (plan multi-niveau, Cavale allumé) qui prendrait le geste si elle partait.
         const lignes = Array.prototype.map.call(t.querySelectorAll(
           '.kta-v3d-btn-mode:not([data-v3d="hauteur"]):not([data-v3d="addons"])'), function (el) {
           return el.getBoundingClientRect();
@@ -9260,6 +9269,7 @@ async function sectionTuileDefile(nav) {
       await glisser(Math.round(p0.x), Math.round(p0.y));
       await page.waitForTimeout(300);
       p0.defile = await page.evaluate(function () { return document.getElementById("kta-v3d-reglages").scrollTop; });
+      p0.inchangee = (await sigTuile()) === sigAvant;
       return p0;
     };
     await page.evaluate(async function () {
@@ -9274,6 +9284,8 @@ async function sectionTuileDefile(nav) {
     const ligne = await mesurer();
     verifier(ligne.deborde && ligne.surLigne && ligne.defile > 20, "tuile ⚙️ en paysage bas (852 × 393), au doigt : " +
       "un glisser commencé sur une ligne de réglage la fait défiler (" + ligne.defile + " px)", ligne);
+    verifier(ligne.inchangee, "tuile ⚙️ au doigt : ce glisser ne déclenche pas la ligne touchée (action au lâcher, " +
+      "sans défilement)", ligne);
     // Indice de suite (vue3dInterface.js > _monterSuiteReglages) : montré en haut d'une tuile qui déborde, absent au
     // bout du défilement, de retour en remontant ; un toucher sur le chevron défile ; absent si rien ne déborde.
     const suite = function () {
@@ -9325,6 +9337,39 @@ async function sectionTuileDefile(nav) {
       su2.vu && su3.haut > 40 && su3.clavier > 40, "tuile ⚙️ qui déborde : chevron de suite au bas visible, absent " +
       "au bout du défilement, revenu en remontant ; un toucher dessus défile (" + su3.haut + " px), Entrée aussi (" +
       su3.clavier + " px)", { su0, su1, su2, su3 });
+    // Ligne 🧭 Boussole : un toucher bref bascule une fois (au lâcher), un clic de souris une fois (au pointerdown, le
+    // click qui suit ignoré), Entrée une fois (le click du clavier) ; la tuile reste ouverte.
+    const SEL_B = '#kta-v3d-reglages [data-v3d="boussole"]';
+    const etatB = function () {
+      return page.evaluate(function (sel) {
+        return document.querySelector(sel).getAttribute("aria-pressed") + "/" +
+          !document.getElementById("kta-v3d-reglages").hidden;
+      }, SEL_B);
+    };
+    await page.evaluate(function (sel) { document.querySelector(sel).scrollIntoView({ block: "center" }); }, SEL_B);
+    await page.waitForTimeout(300);
+    const bb = await page.locator(SEL_B).boundingBox();
+    const tb = { avant: await etatB() };
+    await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.waitForTimeout(400);
+    tb.doigt = await etatB();
+    await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.waitForTimeout(400);
+    tb.souris = await etatB();
+    await page.waitForTimeout(800);
+    await page.evaluate(function (sel) { document.querySelector(sel).focus(); }, SEL_B);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    tb.clavier = await etatB();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    tb.retour = await etatB();
+    const ouvert = function (v) { return /\/true$/.test(v); };
+    const pressee = function (v) { return v.split("/")[0]; };
+    verifier(pressee(tb.doigt) !== pressee(tb.avant) && pressee(tb.souris) === pressee(tb.avant) &&
+      pressee(tb.clavier) !== pressee(tb.avant) && pressee(tb.retour) === pressee(tb.avant) &&
+      [tb.doigt, tb.souris, tb.clavier, tb.retour].every(ouvert),
+    "ligne 🧭 de la tuile ⚙️ : un toucher, un clic de souris et Entrée la basculent chacun une fois, tuile ouverte", tb);
     await page.setViewportSize({ width: 852, height: 1400 });
     await page.waitForTimeout(400);
     await fixer(0); await page.waitForTimeout(150);
