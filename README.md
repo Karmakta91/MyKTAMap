@@ -944,6 +944,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — Cavale : on croise des passants (branche `cavale-pietons`)
+
+- 🚶 **Cavale : des passants autour du joueur** (`addons/cavale/js/monde.js > REGLES.passants` ; `addons.md` § Add-on `cavale` ; `ETUDE_ADDON_BAC_A_SABLE.md` § Plus de passants) : on n'en croisait presque pas (8 pour tout le niveau, de POI en POI sur tout le plan : 0 à 0,6 à 30 m en moyenne sur un grand réseau fictif). Ils vivent désormais dans une bulle de 70 m autour du joueur : un pour 50 m de tronçons, 10 au plus ; les nouveaux et ceux laissés loin reviennent hors de vue à 18-45 m par les tracés, devant de préférence. Trois allures : de POI en POI proches, balade de carrefour en carrefour, flâneur qui stationne. Fuite, témoins et police inchangés. Après : 3 à 5 passants à 30 m en moyenne, 6 à 8 croisés par minute.
+- ⚡ **Moins de calcul par personnage** : règle du pas jugée une fois par trajet vers une cible fixe (passants et policiers), passants lointains à 15 Hz, rien d'animé derrière la caméra, sol relu au mouvement, écart des voitures décidé à 15 Hz ; carte des distances bornée (`addons/commun/js/reseau.js > carte(…, limitePx)`). 🛡️ `scripts/smoke/checkup-cavale.js` § 31 (`KTA_CAVALE_SEUL=passants`).
+
 #### Après la v2.39.0 — vue 3D : un filtre ne refait plus toute la scène (branche `vue3d-filtres-sans-reindexer`)
 
 - ⚡ **Cocher ou décocher un filtre ≡ dans la vue 3D ne fige plus l'image** (`js/vue3d.js > _reindexer({ filtres })`, `_sigFiltres`, `_contenuTuiles` ; `js/vue3dOutils.js > _reprendreTuiles` ; `vue3d.md` § Filtres) : seules les tuiles que le filtre touche sont refaites, les autres sont reprises telles quelles (même contenu, rien de changé à moins de 4 m), leurs compteurs rejoués. La scène n'est plus refaite une deuxième fois 200 ms après la case (le panneau notifie sans rien changer). Téléphone émulé, processeur ×4, relevé fictif : 316 à 441 ms d'image figée (et deux reconstructions) par case avant, 56 à 90 ms après.
