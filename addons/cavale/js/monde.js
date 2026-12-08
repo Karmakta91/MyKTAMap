@@ -4,9 +4,9 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// addons/cavale/js/monde.js — le monde de Cavale : passants (de POI en POI, fuient un délit, témoignent), policiers à
-// pied (cherchent, poursuivent, tirent), munitions et trousses de soin aux POI, arme lâchée par un agent abattu ; les
-// voitures sont dans voitures.js (appelé d'ici).
+// addons/cavale/js/monde.js — le monde de Cavale : passants (dans une bulle autour du joueur, de POI en POI, de
+// carrefour en carrefour ou flâneurs ; fuient un délit, témoignent), policiers à pied (cherchent, poursuivent, tirent),
+// munitions et trousses de soin aux POI, arme lâchée par un agent abattu ; les voitures sont dans voitures.js.
 // Expose window.KtaAddons.cavaleMonde = { REGLES, peupler, dessiner, changerNiveau, recaler, animer, temoins, cibles,
 // toucher, connaitre, oublier, vu, disperser, sireneLaPlusProche, liberer, etat, poserEssai, poserA }.
 // Personnages : silhouettes basses en polygones (addons/commun/js/corps.js), sans sang : touché = clignote et recule,
@@ -25,8 +25,18 @@
 
   const REGLES = {
     penseHz: 15, regleM: 25, populationMs: 1000,
-    passants: { max: 8, vitesse: 1.25, fuite: 2.8, fuiteS: 8, attenteS: [2, 6], vueM: 20, entendreM: 14,
-      arriveeM: 1.5, pv: 1, eloignesM: 15 },
+    // Passants : un pour `parM` m de tronçons du niveau à `bulleM` m au plus du joueur (sa bulle), entre `min` et
+    // `max` (plafond). Au-delà de `bulleM` m (ligne droite) et hors de sa vue, un passant est replacé ; les
+    // nouveaux (et les replacés) apparaissent hors de sa vue à `rencontreM` m par les tracés, devant lui de
+    // préférence, `parSeconde` au plus par seconde. Genres (parts) : `poi` va de POI en POI (à `destPoiM` m au plus
+    // en ligne droite), `balade` de carrefour en carrefour au hasard (s'arrête parfois à un carrefour), `flane`
+    // lentement, longs arrêts (stationne). Coincé `coinceS` s près du joueur : il fait demi-tour. Au-delà de `loinM`
+    // m, il ne bouge et ne s'anime qu'à 15 Hz (pensée). `vuesMax` lignes de vue par seconde pour la bulle et les
+    // apparitions.
+    passants: { parM: 50, min: 4, max: 10, vitesse: 1.25, fuite: 2.8, fuiteS: 8, attenteS: [2, 6], vueM: 20,
+      entendreM: 14, arriveeM: 1.5, pv: 1, bulleM: 70, rencontreM: [18, 45], parSeconde: 2, destPoiM: 120,
+      genres: { poi: 0.35, balade: 0.45, flane: 0.2 }, coinceS: 1.5, loinM: 25, vuesMax: 8,
+      balade: { arret: 0.25, arretS: [2, 6] }, flane: { vitesse: 0.7, arret: 0.6, arretS: [8, 25] } },
     // Policiers à pied par cran de recherche (0 à 5), dépôts des voitures compris, plafond `max`.
     // Recherche hors de vue : aller au point connu (arrivé à `arriveeM`), fouiller `fouillePoints` carrefours à
     // `fouilleM` m au plus de lui (au plus `fouilleS` s, à × `fouilleV` de la marche), puis se disperser.
@@ -134,7 +144,14 @@
     ctx.groupe.add(o.mesh);
   }
 
-  function _sol(ctx, o) { return typeof ctx.sol === "function" ? ctx.sol(o.x, o.y) : 0; }
+  // Sol sous o, relu seulement quand o a bougé de 0,15 m (lecture de la vue coûteuse, une par personnage et image).
+  function _sol(ctx, o) {
+    if (typeof ctx.sol !== "function") return 0;
+    if (o.solY === undefined || Math.hypot(o.x - o.solX, o.y - o.solZ) > 0.15 * ctx.sc) {
+      o.solY = ctx.sol(o.x, o.y); o.solX = o.x; o.solZ = o.y;
+    }
+    return o.solY;
+  }
 
   function _placer(p, ctx, o) {
     if (!o.mesh) return;
@@ -161,7 +178,8 @@
     if (!p.gab) _gabarits(p, ctx);
     p.niveauMonde = ctx.niveau;
     p.pois = _R().poisJoignables(ctx.niveau, ctx.pos, ctx.sc, 8, ctx);
-    p.cartes = {}; p.carteJ = null; p.carteC = null; p.cartesFouille = {}; p.popT = 0; p.penseT = 0; p.dtIa = 0;
+    p.cartes = {}; p.cartesOrdre = []; p.carteJ = null; p.carteC = null; p.carteR = null; p.cartesFouille = {};
+    p.popT = 0; p.penseT = 0; p.dtIa = 0; p.longueur = null; p.recycles = 0; p.apparitions = [];
     p.connue = null; p.connueN = 0;
     p.routes = null;
     p.voituresPoi = _V().peupler(p, ctx);
@@ -174,7 +192,9 @@
   }
 
   function recaler(p) {
-    p.cartes = {}; p.carteJ = null; p.carteC = null; p.cartesFouille = {}; p.routes = null; p.carteRoute = null;
+    p.cartes = {}; p.cartesOrdre = []; p.carteJ = null; p.carteC = null; p.carteR = null; p.cartesFouille = {};
+    p.routes = null; p.carteRoute = null; p.longueur = null;
+    (p.pnj || []).forEach(function (o) { o.vers = null; o.noeud = null; o.cible = null; });
   }
 
   // La police apprend où est le joueur (vu, témoin, délit) : (x, y) px.
@@ -211,9 +231,107 @@
     return n;
   }
 
+  // Carte vers le POI i, bornée à 2,5 × destPoiM par les tracés ; 24 gardées au plus (les plus anciennes partent).
   function _carteDe(p, ctx, i) {
-    if (p.cartes[i] === undefined) p.cartes[i] = _R().carte(p.pois[i], ctx.niveau);
+    if (p.cartes[i] === undefined) {
+      p.cartes[i] = _R().carte(p.pois[i], ctx.niveau, null, REGLES.passants.destPoiM * 2.5 * ctx.sc);
+      p.cartesOrdre.push(i);
+      if (p.cartesOrdre.length > 24) delete p.cartes[p.cartesOrdre.shift()];
+    }
     return p.cartes[i];
+  }
+
+  // Carte bornée autour du joueur (rencontres des passants), refaite au plus chaque seconde s'il a bougé de 2 m.
+  function _carteR(p, ctx, t) {
+    const c = p.carteR, pos = ctx.pos, P = REGLES.passants;
+    if (c && (t - c.t < 1000 || Math.hypot(pos.x - c.x, pos.y - c.y) < 2 * ctx.sc)) return c;
+    const n = _R().carte(pos, ctx.niveau, null, (Math.max(P.bulleM, P.rencontreM[1]) + 5) * ctx.sc);
+    if (n) n.t = t;
+    p.carteR = n;
+    return n;
+  }
+
+  function _graphe() {
+    const R = window.RoadGraph, g = R && typeof R.getGraph === "function" ? R.getGraph() : null;
+    return g && g.nodes && g.nodes.length ? g : null;
+  }
+
+  function _surNiv(g, k, niv) {
+    if (niv === null || niv === undefined) return true;
+    const l = g.nodeLevels && g.nodeLevels[k];
+    return !l || !l.size || l.has(niv);
+  }
+
+  // Passants voulus : un pour parM m de tronçons du niveau dans la bulle (cercle de bulleM m autour du joueur,
+  // jonctions exclues), entre min et max ; longueur refaite quand le joueur a bougé de 10 m ou que le réseau change.
+  function _passantsVoulus(p, ctx) {
+    const g = _graphe(), P = REGLES.passants, niv = ctx.niveau, pos = ctx.pos, sc = ctx.sc;
+    if (!g) return 0;
+    const L = p.longueur;
+    if (!L || L.g !== g || L.niv !== niv || Math.hypot(pos.x - L.x, pos.y - L.y) > 10 * sc) {
+      const r = P.bulleM * sc, r2 = r * r;
+      let l = 0;
+      g.segments.forEach(function (s) {
+        if (s.level === "transit" || (Number.isInteger(niv) && Number.isInteger(s.level) && s.level !== niv)) return;
+        const A = g.nodes[s.a], B = g.nodes[s.b], dx = B.x - A.x, dy = B.y - A.y, fx = A.x - pos.x, fy = A.y - pos.y;
+        const a = dx * dx + dy * dy, b = 2 * (fx * dx + fy * dy), c = fx * fx + fy * fy - r2, disc = b * b - 4 * a * c;
+        if (!(a > 0) || disc <= 0) return;
+        const q = Math.sqrt(disc), t1 = Math.max(0, (-b - q) / (2 * a)), t2 = Math.min(1, (-b + q) / (2 * a));
+        if (t2 > t1) l += (t2 - t1) * Math.sqrt(a);
+      });
+      p.longueur = { g: g, niv: niv, x: pos.x, y: pos.y, m: l / sc };
+    }
+    return Math.max(P.min, Math.min(P.max, Math.round(p.longueur.m / P.parM)));
+  }
+
+  // Place d'un passant : un point d'un tronçon du niveau à rencontreM m du joueur par les tracés (départ : de 6 m à
+  // 0,8 × bulleM, vu ou non), à 8 m au moins de lui en ligne droite et à 3 m de tout autre passant, hors de sa vue
+  // (ligne de vue testée sur 12 points au plus, ceux d'après un coin et de devant d'abord ; rien de caché sur 6 : le
+  // point vu le plus loin). Un point par arête atteinte, tiré dans la portion de l'arête qui tombe dans l'intervalle : un long tracé
+  // sans sommet compte aussi. → { x, y, d, vu } ou null.
+  function _apparitionPassant(p, ctx, t, depart) {
+    const c = _carteR(p, ctx, t), P = REGLES.passants, sc = ctx.sc, pos = ctx.pos, g = c && c.g, niv = ctx.niveau;
+    if (!c) return null;
+    const d0 = (depart ? 6 : P.rencontreM[0]) * sc, d1 = (depart ? P.bulleM * 0.8 : P.rencontreM[1]) * sc;
+    const a = ctx.cap * Math.PI / 180, fx = Math.sin(a), fy = -Math.cos(a), listes = [[], [], [], []];
+    const autres = _vivants(p, "passant");
+    for (let u = 0; u < g.nodes.length; u++) {
+      const du = c.dist[u];
+      if (!(du <= d1)) continue;
+      const aretes = g.edges[u] || [];
+      for (let i = 0; i < aretes.length; i++) {
+        const e = aretes[i], v = e.to, l = e.len || e.weight;
+        // Chaque arête une fois, depuis son bout le plus proche (ou le seul atteint).
+        if (!_surNiv(g, v, niv) || !(l > 0) || c.dist[v] < du || (c.dist[v] === du && v < u)) continue;
+        const s0 = Math.max(0, d0 - du), s1 = Math.min(l, d1 - du);
+        if (s1 < s0) continue;
+        const k = (s0 + Math.random() * (s1 - s0)) / l, A = g.nodes[u], B = g.nodes[v];
+        const q = { x: A.x + (B.x - A.x) * k, y: A.y + (B.y - A.y) * k, d: (du + k * l) / sc };
+        const dl = _d(q, pos, sc);
+        if (dl < 8 || autres.some(function (o) { return _d(o, q, sc) < 3; })) continue;
+        // Ordre d'essai : après un coin (les tracés font un détour de 10 % : sans doute caché), devant d'abord.
+        const coin = q.d > dl * 1.1, avant = (q.x - pos.x) * fx + (q.y - pos.y) * fy > 0;
+        listes[(coin ? 0 : 2) + (avant ? 0 : 1)].push(q);
+      }
+    }
+    const tirer = function () {
+      const l = listes.find(function (x) { return x.length; });
+      return l ? l.splice(Math.floor(Math.random() * l.length), 1)[0] : null;
+    };
+    let vu = null, vus = 0;
+    const total = listes.reduce(function (n, l) { return n + l.length; }, 0);
+    for (let n = 0, q = tirer(); n < 12 && q; n++, q = tirer()) {
+      if (!depart) {
+        if (p.vuesRestantes-- <= 0) break;
+        if (!ctx.ligneBloquee(pos.x, pos.y, q.x, q.y)) { vus++; if (!vu || q.d > vu.d) vu = q; continue; }
+      }
+      const pl = _R().placeProche(ctx, q.x, q.y, 1.5);
+      if (pl) return { x: pl.x, y: pl.y, d: q.d };
+    }
+    // Rien de caché sur 6 points vus (ou tous) : salle, galeries ouvertes ; le point vu le plus loin, sinon le plan
+    // n'aurait jamais de passant. Lignes de vue épuisées avant : on réessaie la seconde suivante.
+    const pl = vu && vus >= Math.min(6, total) && _R().placeProche(ctx, vu.x, vu.y, 1.5);
+    return pl ? { x: pl.x, y: pl.y, d: vu.d, vu: true } : null;
   }
 
   // Place d'apparition : nœud du réseau du niveau à [d0, d1] m par les tracés de l'origine (le point connu de la
@@ -248,15 +366,39 @@
   }
 
   function _nouveau(p, ctx, o) {
+    o.id = p.prochainId = (p.prochainId || 0) + 1;
     p[o.type === "passant" || o.type === "policier" ? "pnj" : "objets"].push(o);
     _maillage(p, ctx, o);
     return o;
   }
 
-  function _passant(p, ctx, x, y) {
+  // Genre du prochain passant : celui qui manque le plus au regard des parts de REGLES.passants.genres.
+  function _genre(p) {
+    const G = REGLES.passants.genres, vivants = _vivants(p, "passant"), n = vivants.length + 1;
+    let best = "balade", manque = -Infinity;
+    Object.keys(G).forEach(function (k) {
+      const m = G[k] * n - vivants.filter(function (o) { return o.genre === k; }).length;
+      if (m > manque) { manque = m; best = k; }
+    });
+    return best;
+  }
+
+  function _passant(p, ctx, x, y, genre) {
     return _nouveau(p, ctx, { type: "passant", x: x, y: y, pv: REGLES.passants.pv, etat: "attente",
       attenteFin: performance.now() + _hasard(0, 2000), variante: Math.floor(Math.random() * COULEURS.passants.length),
-      phase: 0, marche: 0, dest: -1 });
+      phase: 0, marche: 0, dest: -1, genre: genre || _genre(p), vers: null, prec: null, coince: 0 });
+  }
+
+  // Passant replacé ailleurs (bulle) : même maillage, repart de zéro.
+  function _replacer(p, ctx, o, a, t) {
+    o.x = a.x; o.y = a.y; o.etat = "attente"; o.attenteFin = t + _hasard(0, 1500); o.dest = -1;
+    o.vers = null; o.prec = null; o.noeud = null; o.cible = null; o.coince = 0; o.marche = 0; o.trajet = null;
+    _placer(p, ctx, o);
+  }
+
+  function _noterApparition(p, a, depart) {
+    p.apparitions.push({ d: +a.d.toFixed(1), depart: !!depart, vu: !!a.vu });
+    if (p.apparitions.length > 40) p.apparitions.shift();
   }
 
   function _policier(p, ctx, x, y) {
@@ -275,15 +417,38 @@
     p.popT = t;
     const P = REGLES.passants, Pol = REGLES.policiers, W = REGLES.munitions, sc = ctx.sc;
     let poses = 0;
-    const ilFaut = Math.min(P.max, Math.max(0, (p.pois || []).length - 1));
-    while (_vivants(p, "passant").length < ilFaut && poses < (depart ? ilFaut : 2)) {
-      const libres = p.pois.filter(function (q) {
-        return _d(q, ctx.pos, sc) >= (depart ? 4 : P.eloignesM) &&
-          !p.pnj.some(function (o) { return _d(o, q, sc) < 1; });
+    const ilFaut = _passantsVoulus(p, ctx);
+    // Lignes de vue des passants (bulle, apparitions) : vuesMax par seconde au plus (une ligne contre tout le plan).
+    p.vuesRestantes = P.vuesMax;
+    p.passantsVoulus = ilFaut;
+    // Bulle : un passant loin et hors de vue (ni en fuite, ni témoin en attente) est replacé près du joueur ; en
+    // surnombre (bulle plus pauvre en tracés), un passant hors de vue au-delà de rencontreM disparaît.
+    if (!depart) {
+      let surplus = _vivants(p, "passant").length - ilFaut;
+      _vivants(p, "passant").forEach(function (o) {
+        const d = _d(o, ctx.pos, sc);
+        if (poses >= P.parSeconde || o.etat === "fuite" || o.temoin) return;
+        if (d <= (surplus > 0 ? P.rencontreM[1] : P.bulleM)) return;
+        if (p.vuesRestantes-- <= 0 || !ctx.ligneBloquee(ctx.pos.x, ctx.pos.y, o.x, o.y)) return;
+        if (surplus > 0) { _supprimer(p, o); surplus--; poses++; return; }
+        const a = _apparitionPassant(p, ctx, t, false);
+        if (!a) return;
+        _replacer(p, ctx, o, a, t);
+        _noterApparition(p, a, false);
+        p.recycles++;
+        poses++;
       });
-      if (!libres.length) break;
-      const q = libres[Math.floor(Math.random() * libres.length)];
-      _passant(p, ctx, q.x, q.y);
+    }
+    while (_vivants(p, "passant").length < ilFaut && poses < (depart ? ilFaut : P.parSeconde)) {
+      let a = _apparitionPassant(p, ctx, t, depart);
+      // Départ sans réseau autour du joueur : un POI à 4 m au moins de lui.
+      if (!a && depart) {
+        const q = (p.pois || []).filter(function (x) { return _d(x, ctx.pos, sc) >= 4; })[poses];
+        a = q ? { x: q.x, y: q.y, d: _d(q, ctx.pos, sc) } : null;
+      }
+      if (!a) break;
+      _passant(p, ctx, a.x, a.y);
+      _noterApparition(p, a, depart);
       poses++;
     }
     const niv = p.niveau || 0, voulus = Math.min(Pol.max, Pol.parCran[niv] || 0);
@@ -339,7 +504,11 @@
     const sc = ctx.sc, pos = ctx.pos;
     p.pnj.slice().forEach(function (o) {
       if (o.mortT) { _mort(p, ctx, o, t); return; }
-      if (o.type === "passant") _passantPense(p, ctx, o, t, dt, pense, r);
+      // Passant au-delà de loinM : il ne bouge et ne s'anime qu'aux images de pensée (15 Hz, pas cumulé).
+      if (o.type === "passant" && _d(o, pos, sc) > REGLES.passants.loinM) {
+        if (!pense) return;
+        _passantPense(p, ctx, o, t, p.dtIa, true, r);
+      } else if (o.type === "passant") _passantPense(p, ctx, o, t, dt, pense, r);
       else _policierPense(p, ctx, o, t, dt, pense, r, joueurAuSol);
       _poser(p, ctx, o, t);
     });
@@ -369,6 +538,11 @@
 
   function _poser(p, ctx, o, t) {
     if (!o.os) return;
+    // Passant à plus de 3 m derrière la caméra : ni dessiné ni animé (replacé dès qu'il revient devant).
+    if (o.type === "passant") {
+      const a = ctx.cap * Math.PI / 180, dx = o.x - ctx.pos.x, dy = o.y - ctx.pos.y;
+      if ((dx * Math.sin(a) - dy * Math.cos(a)) / ctx.sc < -3) return;
+    }
     _C().corps.poser(o.os, o.phase, o.marche);
     if (o.os.eclair) o.os.eclair.visible = t - (o.tirT || 0) < 80;
     const k = t - (o.toucheT || -1e9);
@@ -378,22 +552,30 @@
 
   function _face(o, tx, ty) { o.face = Math.atan2(tx - o.x, ty - o.y); }
 
-  // Pas d'un personnage vers (tx, ty) : animation de marche selon la distance faite.
+  // Pas d'un personnage vers (tx, ty) : animation de marche selon la distance faite. → true s'il a bougé.
   function _marcher(p, ctx, o, tx, ty, v, dt, regle) {
     const x0 = o.x, y0 = o.y;
-    if (p.essai && (p.essai.fige || p.essai.pietonsFiges)) { o.marche = 0; return; }
+    if (p.essai && (p.essai.fige || p.essai.pietonsFiges)) { o.marche = 0; return true; }
+    // Cible fixe (nœud, POI, point connu ; pas le joueur qui bouge) : la règle du pas jugée une fois pour tout le
+    // trajet jusqu'à la cible ; libre, il y va sans la redemander à chaque pas (la règle ne voit que le plan, fixe).
+    if (regle && (tx !== ctx.pos.x || ty !== ctx.pos.y)) {
+      const L = o.trajet;
+      if (!L || L.x !== tx || L.y !== ty) o.trajet = { x: tx, y: ty, libre: !ctx.bloque(o.x, o.y, tx, ty) };
+      if (o.trajet.libre) regle = false;
+    }
     _R().avancer(o, ctx, tx, ty, v, dt, regle);
     const m = Math.hypot(o.x - x0, o.y - y0) / ctx.sc;
     if (m > 1e-4) _face(o, tx, ty);
     o.phase += m * 5.5;
     o.marche = m > 1e-4 ? Math.min(1, v / 1.6) : Math.max(0, o.marche - dt * 4);
+    return m > 1e-4 || Math.hypot(tx - o.x, ty - o.y) < 1e-3;
   }
 
   function _passantPense(p, ctx, o, t, dt, pense, r) {
     const P = REGLES.passants, sc = ctx.sc, pos = ctx.pos, proche = _d(o, pos, sc) <= REGLES.regleM;
     if (o.temoin && t >= o.temoin.t) { r.signales.push(o.temoin.id); o.temoin = null; }
     if (o.etat === "fuite") {
-      if (t >= o.fuiteFin) { o.etat = "attente"; o.attenteFin = t + 1000; return; }
+      if (t >= o.fuiteFin) { o.etat = "attente"; o.attenteFin = t + 1000; o.vers = null; return; }
       if (pense || !o.cible) {
         const c = _carteJ(p, ctx, t);
         o.cible = c ? _R().suivant(c, o, sc, -1) : null;
@@ -404,24 +586,71 @@
     }
     if (o.etat === "attente") {
       o.marche = Math.max(0, o.marche - dt * 4);
-      if (t < o.attenteFin || !p.pois.length) return;
-      let i = Math.floor(Math.random() * p.pois.length);
-      if (p.pois.length > 1 && _d(p.pois[i], o, sc) < 3) i = (i + 1) % p.pois.length;
-      o.dest = i; o.etat = "marche"; o.cible = null; o.noeud = null;
+      if (t < o.attenteFin) return;
+      o.etat = "marche"; o.cible = null; o.noeud = null; o.dest = -1; o.coince = 0;
+      if (o.genre === "poi") o.dest = _destPoi(p, o, sc);
     }
-    const q = p.pois[o.dest];
-    if (!q) { o.etat = "attente"; return; }
-    if (_d(o, q, sc) <= P.arriveeM) {
-      o.etat = "attente";
-      o.attenteFin = t + _hasard(P.attenteS[0], P.attenteS[1]) * 1000;
-      return;
+    let bouge;
+    if (o.dest >= 0) {
+      const q = p.pois[o.dest];
+      if (!q || _d(o, q, sc) <= P.arriveeM) {
+        o.etat = "attente";
+        o.attenteFin = t + _hasard(P.attenteS[0], P.attenteS[1]) * 1000;
+        return;
+      }
+      if (pense || !o.cible) {
+        const c = _carteDe(p, ctx, o.dest);
+        o.cible = c ? _R().suivant(c, o, sc, 1) : null;
+        // Hors de la carte (trop loin par les tracés) : il se balade jusqu'au prochain arrêt.
+        if (!o.cible) { o.dest = -1; o.vers = null; return; }
+      }
+      bouge = _marcher(p, ctx, o, o.cible.x, o.cible.y, P.vitesse, dt, proche);
+    } else bouge = _balader(p, ctx, o, t, dt, proche);
+    o.coince = bouge || !proche ? 0 : o.coince + dt;
+    if (o.coince > P.coinceS) {
+      o.coince = 0; o.dest = -1;
+      const k = o.vers; o.vers = o.prec; o.prec = k;
     }
-    if (pense || !o.cible) {
-      const c = _carteDe(p, ctx, o.dest);
-      o.cible = c ? _R().suivant(c, o, sc, 1) : q;
-      if (!o.cible) o.cible = q;
+  }
+
+  // POI visé par un passant « poi » : au hasard parmi ceux à destPoiM m au plus en ligne droite (à plus de 3 m), sinon
+  // -1 (il se balade).
+  function _destPoi(p, o, sc) {
+    const l = [];
+    (p.pois || []).forEach(function (q, i) {
+      const d = _d(q, o, sc);
+      if (d > 3 && d <= REGLES.passants.destPoiM) l.push(i);
+    });
+    return l.length ? l[Math.floor(Math.random() * l.length)] : -1;
+  }
+
+  // Balade de nœud en nœud du niveau, au hasard sans revenir sur ses pas (sauf cul-de-sac) ; arrêts aux carrefours
+  // et aux culs-de-sac (flâneur : plus souvent, plus longtemps, à pas lents). → true s'il a bougé (ou arrêté exprès).
+  function _balader(p, ctx, o, t, dt, proche) {
+    const P = REGLES.passants, g = _graphe(), niv = ctx.niveau, sc = ctx.sc, F = o.genre === "flane";
+    if (!g) { o.marche = 0; return true; }
+    if (o.vers === null || o.vers === undefined || o.g !== g || !g.nodes[o.vers]) {
+      const s = _R().accrocher(g, o, niv);
+      if (!s) { o.etat = "attente"; o.attenteFin = t + 2000; return true; }
+      const a = Math.random() < 0.5;
+      o.vers = a ? s.a : s.b; o.prec = a ? s.b : s.a; o.g = g;
     }
-    _marcher(p, ctx, o, o.cible.x, o.cible.y, P.vitesse, dt, proche);
+    const nd = g.nodes[o.vers];
+    if (_d(o, nd, sc) < 0.4) {
+      const k = o.vers, aretes = g.edges[k] || [], voisins = [];
+      aretes.forEach(function (e) { if (e.to !== o.prec && _surNiv(g, e.to, niv)) voisins.push(e.to); });
+      const l = voisins.length ? voisins : [o.prec];
+      o.prec = k; o.vers = l[Math.floor(Math.random() * l.length)];
+      const R = F ? P.flane : P.balade;
+      if (aretes.length !== 2 && Math.random() < R.arret) {
+        o.etat = "attente";
+        o.attenteFin = t + _hasard(R.arretS[0], R.arretS[1]) * 1000;
+        o.face = Math.random() * 6.28;
+        return true;
+      }
+    }
+    const cible = g.nodes[o.vers] || nd;
+    return _marcher(p, ctx, o, cible.x, cible.y, F ? P.flane.vitesse : P.vitesse, dt, proche);
   }
 
   function _policierPense(p, ctx, o, t, dt, pense, r, joueurAuSol) {
@@ -593,6 +822,7 @@
   function toucher(p, ctx, o, degats) {
     o.pv -= degats;
     o.toucheT = performance.now();
+    o.trajet = null;
     if (o.pv > 0) {
       const pos = ctx.pos, l = Math.hypot(o.x - pos.x, o.y - pos.y) || 1, m = REGLES.touche.reculM * ctx.sc;
       _R().avancer(o, ctx, o.x + (o.x - pos.x) / l * m, o.y + (o.y - pos.y) / l * m, REGLES.touche.reculM, 1, true);
@@ -668,6 +898,8 @@
       passants: _vivants(p, "passant").length, policiers: _vivants(p, "policier").length,
       morts: (p.pnj || []).filter(function (o) { return o.mortT; }).length,
       objets: (p.objets || []).length, pois: (p.pois || []).length, triangles: Math.round(tri),
+      passantsVoulus: p.passantsVoulus || 0, longueurM: p.longueur ? Math.round(p.longueur.m) : 0,
+      recycles: p.recycles || 0, apparitions: (p.apparitions || []).slice(),
       objetsListe: (p.objets || []).map(function (o) {
         return { type: o.type, x: +o.x.toFixed(1), y: +o.y.toFixed(1), fusil: !!o.fusil,
           visible: !!o.mesh && o.mesh.visible,
@@ -675,7 +907,8 @@
       }),
       connue: p.connue ? { x: +p.connue.x.toFixed(1), y: +p.connue.y.toFixed(1) } : null,
       gabarits: !!T, liste: (p.pnj || []).map(function (o) {
-        return { type: o.type, x: +o.x.toFixed(1), y: +o.y.toFixed(1), pv: o.pv, mort: !!o.mortT, etat: o.etat,
+        return { id: o.id, type: o.type, genre: o.genre, x: +o.x.toFixed(1), y: +o.y.toFixed(1), pv: o.pv,
+          mort: !!o.mortT, etat: o.etat,
           voit: !!o.voit, temoin: !!o.temoin, clignote: !!o.toucheT && performance.now() - o.toucheT <
             REGLES.touche.clignoteMs };
       })

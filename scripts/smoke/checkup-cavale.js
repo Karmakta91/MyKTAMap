@@ -15,10 +15,13 @@
 //    voiture (vol), conduite jusqu'à ~70 km/h, chocs et état, passage interdit, passant renversé, accidents, touché
 //    visible et pistolet à 2 balles, police qui ne connaît que la dernière place vue, mesures, retrait au volant ;
 //  - § 26 à 30 : tableau de bord tenu dans la bande du bas (portrait 390 × 844 et paysage, voyants lus à l'écran),
-//    arme d'un agent abattu, trousses de soin, barrages aux crans 4-5, garage pour repeindre.
+//    arme d'un agent abattu, trousses de soin, barrages aux crans 4-5, garage pour repeindre ;
+//  - § 31 : passants croisés en marchant une minute sur un grand réseau fictif (densité, plafond, genres, apparitions
+//    hors de vue à distance de rencontre, bulle), temps du jeu par image à pied (cran 0 et cran 3).
 // Usage : node scripts/smoke/checkup-cavale.js (SMOKE_PORT pour une autre copie) ; KTA_CAVALE_CAPTURES=<dossier> :
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
-// KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30.
+// KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30 ; KTA_CAVALE_SEUL=passants : § 31
+// (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures).
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -31,6 +34,7 @@ const TEL = process.env.KTA_CAVALE_TEL === "1";
 // KTA_CAVALE_SEUL=voiture : seulement les sections des voitures (13 à 25).
 const SEUL_VOITURE = process.env.KTA_CAVALE_SEUL === "voiture";
 const SEUL_SUITE = process.env.KTA_CAVALE_SEUL === "suite";
+const SEUL_PASSANTS = process.env.KTA_CAVALE_SEUL === "passants";
 const FIN_SEULE = { seule: true };
 const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
@@ -1183,6 +1187,167 @@ async function capturesVoiture(nav) {
     console.log("  ℹ️ captures voiture : " + CAPTURES);
   } finally { await c.ctx.close(); }
 }
+// Dans la page : le joueur marche `dureeS` s au hasard le long des tracés du niveau (vitesse du pavé de la vue,
+// 2,8 m/s, de nœud en nœud sans revenir sur ses pas) ; toutes les 0,5 s, passants vivants à 30 m au plus (et à vue).
+// → { n30, n30Vus (moyennes), vus30 (passants distincts vus à 30 m), croises10 (distincts passés à 10 m), ms, msMax }.
+function marcherEtCompter(dureeS) {
+  const S = window.KtaAddons.cavale.essai, K = window.KtaVue3D, et = function () { return window.KtaAddons.cavale.etat(); };
+  const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  const sc = window.APP_CONFIG.scale, g = window.RoadGraph.getGraph(), R = window.KtaAddonsCommun.reseau;
+  return (async function () {
+    const s0 = R.accrocher(g, K.etat().pos, 0);
+    let prec = s0.a, cible = s0.b;
+    const pj = { x: s0.projection.x, y: s0.projection.y };
+    const vus = {}, croises = {};
+    let echant = 0, n30 = 0, n30v = 0, tEch = 0;
+    S.remiseMesures();
+    const t0 = performance.now();
+    let tPrec = t0;
+    while (performance.now() - t0 < dureeS * 1000) {
+      await w(40);
+      const t = performance.now(), dt = Math.min(0.2, (t - tPrec) / 1000);
+      tPrec = t;
+      let reste = 2.8 * dt * sc;
+      while (reste > 0) {
+        const nd = g.nodes[cible], dx = nd.x - pj.x, dy = nd.y - pj.y, l = Math.hypot(dx, dy);
+        if (l <= reste) {
+          pj.x = nd.x; pj.y = nd.y; reste -= l;
+          const v = (g.edges[cible] || []).map(function (e) { return e.to; }).filter(function (k) { return k !== prec; });
+          const l2 = v.length ? v : [prec];
+          prec = cible; cible = l2[Math.floor(Math.random() * l2.length)];
+        } else { pj.x += dx / l * reste; pj.y += dy / l * reste; reste = 0; }
+      }
+      const nd = g.nodes[cible];
+      K.placer(pj.x, pj.y, Math.atan2(nd.x - pj.x, -(nd.y - pj.y)) * 180 / Math.PI);
+      S.vie(100);
+      if (t - tEch < 500) continue;
+      tEch = t;
+      echant++;
+      et().monde.liste.forEach(function (o) {
+        if (o.type !== "passant" || o.mort) return;
+        const d = Math.hypot(o.x - pj.x, o.y - pj.y) / sc;
+        if (d > 30) return;
+        n30++;
+        if (d <= 10) croises[o.id] = true;
+        if (S.voit(o.x, o.y)) { n30v++; vus[o.id] = true; }
+      });
+    }
+    const e = et();
+    return { n30: +(n30 / echant).toFixed(2), n30Vus: +(n30v / echant).toFixed(2), vus30: Object.keys(vus).length,
+      croises10: Object.keys(croises).length, echantillons: echant, ms: e.imageMs, msMax: e.imageMsMax,
+      passants: e.monde.passants, voulus: e.monde.passantsVoulus, longueurM: e.monde.longueurM,
+      recycles: e.monde.recycles, apparitions: e.monde.apparitions, policiers: e.monde.policiers,
+      genres: e.monde.liste.filter(function (o) { return o.type === "passant" && !o.mort; })
+        .map(function (o) { return o.genre; }).sort().join(",") };
+  })();
+}
+
+// Grand plan fictif (réseau étendu, comme un vrai relevé) : quadrillage de 8 × 8 galeries de 4 m tous les 40 m
+// (≈ 4,5 km de tracés, sommets partagés à chaque carrefour), un pilier de 36 m par case, 40 POI au bord des galeries.
+async function planGrand(pg) {
+  await planFictif(pg, 12);
+  await pg.evaluate(function () {
+    const P = window.__fxP, pas = 40, n = 8, o = -pas * (n - 1) / 2, roads = [], st = [], pts = [];
+    const coord = function (i) { return o + i * pas; };
+    for (let i = 0; i < n; i++) {
+      const lh = [], lv = [];
+      for (let j = 0; j < n; j++) { lh.push(P(coord(j), coord(i))); lv.push(P(coord(i), coord(j))); }
+      roads.push({ uid: "rd_cg_h" + i, type: "principal", level: 0, points: lh });
+      roads.push({ uid: "rd_cg_v" + i, type: "principal", level: 0, points: lv });
+    }
+    for (let i = 0; i < n - 1; i++) {
+      for (let j = 0; j < n - 1; j++) {
+        const cx = coord(i) + pas / 2, cz = coord(j) + pas / 2;
+        st.push({ uid: "st_cg_" + i + "_" + j, type: "pilier-2", level: 0,
+          points: [P(cx - 18, cz - 18), P(cx + 18, cz - 18), P(cx + 18, cz + 18), P(cx - 18, cz + 18)] });
+      }
+    }
+    for (let k = 0; k < 40; k++) {
+      const i = (k * 3) % n, j = (k * 5 + 1) % (n - 1), h = k % 2 === 0;
+      const a = coord(j) + pas * (0.3 + 0.4 * ((k * 7) % 5) / 4), b = coord(i) + 1.5;
+      pts.push(Object.assign({ id: "pt_cg_" + k, uid: "pt_cg_" + k, nom: "Point fictif " + (k + 1), level: 0,
+        tags: ["info"], updatedAt: 1000 }, h ? P(a, b) : P(b, a)));
+    }
+    window.setRoads(roads);
+    window.setStructures(st);
+    window.setEditorPoints(pts);
+    if (window.KtaGalerie) window.KtaGalerie.invalider();
+    if (window.RoadGraph) window.RoadGraph.invalidate();
+    window.dispatchEvent(new CustomEvent("kta:donneesPlanChange"));
+  });
+}
+
+// § 31. Passants croisés : une minute de marche au hasard sans police sur un grand réseau fictif (avant : 8 passants
+// de POI en POI sur tout le niveau, ≈ 0,4 à 30 m), puis 30 s au cran 3 (le pire : police à pied et en voiture) pour le
+// temps du jeu par image ; densité, plafond, genres, apparitions hors de vue à distance de rencontre.
+async function sectionPassants(nav) {
+  console.log("Cavale — 31. passants croisés en marchant");
+  const t = await page(nav);
+  const pg = t.page;
+  try {
+    const petit = process.env.KTA_CAVALE_PLAN === "petit";
+    if (petit) await planFictif(pg, 12); else await planGrand(pg);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    if (TEL) {
+      const cdp = await t.ctx.newCDPSession(pg);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      console.log("  ℹ️ processeur ralenti x4 (KTA_CAVALE_TEL)");
+    }
+    const R = await E(pg, function () {
+      const S = window.KtaAddons.cavale.essai, M = window.KtaAddons.cavaleMonde.REGLES.passants;
+      S.niveau(0); S.precisionPolice(0);
+      return JSON.parse(JSON.stringify(M));
+    });
+    const duree = Number(process.env.KTA_CAVALE_MARCHE_S) || 60;
+    const m = await E(pg, "(" + marcherEtCompter.toString() + ")(" + duree + ")");
+    console.log("  ℹ️ marche " + duree + " s (" + (TEL ? "processeur x4" : "PC") + ", cran 0) : " + JSON.stringify(m));
+    const attendu = Math.max(R.min, Math.min(R.max, Math.round(m.longueurM / R.parM)));
+    verifier(m.voulus === attendu && m.passants >= m.voulus - R.parSeconde && m.passants <= R.max,
+      "densité : un passant pour " + R.parM + " m de tronçons dans la bulle (" + m.longueurM + " m → " + m.voulus +
+      ", plafond " + R.max + ")", m);
+    verifier(m.n30 >= 1.5 && m.croises10 >= 3, "on en croise : " + m.n30 + " passants à 30 m au plus en moyenne (" +
+      m.n30Vus + " à vue), " + m.croises10 + " passés à 10 m en " + duree + " s (avant : ≈ 0,4 et 0 à 1)", m);
+    const genres = m.genres.split(",");
+    verifier(["poi", "balade", "flane"].every(function (g) { return genres.indexOf(g) >= 0; }),
+      "trois genres de passants : de POI en POI, balade de carrefour en carrefour, flâneur", m.genres);
+    const suite = (m.apparitions || []).filter(function (a) { return !a.depart; });
+    const caches = suite.filter(function (a) { return !a.vu; }).length;
+    verifier(petit || (m.recycles >= 1 && suite.length >= 1 && caches >= 0.7 * suite.length && suite.every(function (a) {
+      return a.d >= R.rencontreM[0] - 0.01 && a.d <= R.rencontreM[1] + 0.01;
+    })), "bulle : passants laissés loin replacés (" + m.recycles + "), apparitions en cours de partie à " +
+      R.rencontreM.join("-") + " m par les tracés, hors de vue (" + caches + " sur " + suite.length + ")", suite);
+    if (!petit) {
+      verifier(m.ms < 1.5, "temps du jeu par image en marchant (cran 0, " + (TEL ? "processeur x4" : "PC") + ") : " +
+        m.ms + " ms en moyenne (max " + m.msMax + " ms)", m);
+      await E(pg, function () { window.KtaAddons.cavale.essai.niveau(3); });
+      const m3 = await E(pg, "(" + marcherEtCompter.toString() + ")(30)");
+      console.log("  ℹ️ marche 30 s (" + (TEL ? "processeur x4" : "PC") + ", cran 3) : " + JSON.stringify(m3));
+      // Au cran 3 en marchant sur ce grand réseau, la police (agents et voitures) coûtait déjà 2,3 à 2,6 ms par image
+      // au processeur x4 avec les 8 passants d'avant (mesure bruitée) : la borne garde ce niveau, pas celui du cran 0.
+      verifier(m3.ms < (TEL ? 3 : 1) && m3.policiers >= 1, "temps du jeu par image au cran 3 (police comprise, " +
+        (TEL ? "processeur x4" : "PC") + ") : " + m3.ms + " ms en moyenne (max " + m3.msMax + " ms)", m3);
+      // Plafond réglable à un seul endroit (REGLES.passants.max).
+      const plaf = await E(pg, async function () {
+        const M = window.KtaAddons.cavaleMonde.REGLES.passants, S = window.KtaAddons.cavale.essai, max0 = M.max;
+        S.niveau(0);
+        M.max = 4;
+        await new Promise(function (ok) { setTimeout(ok, 1500); });
+        const e = window.KtaAddons.cavale.etat().monde;
+        M.max = max0;
+        return { voulus: e.passantsVoulus, passants: e.passants };
+      });
+      verifier(plaf.voulus === 4 && plaf.passants >= 4, "plafond réglable (REGLES.passants.max = 4 → 4 voulus ; les " +
+        "passants en trop partent hors de vue)", plaf);
+    }
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    verifier(t.erreurs.length === 0, "aucune erreur de page pendant la marche", t.erreurs.slice(0, 3));
+  } finally {
+    if (t.erreurs.length) console.log("  erreurs : " + JSON.stringify(t.erreurs.slice(0, 3)));
+    await t.ctx.close();
+  }
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -1191,6 +1356,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
   const nav = await lancerNavigateur(chromium, { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
   try {
     if (SEUL_SUITE) { await sectionsSuite(nav); throw FIN_SEULE; }
+    if (SEUL_PASSANTS) { await sectionPassants(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -1406,9 +1572,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       return out;
     });
     console.log("  ℹ️ mesures (" + (TEL ? "processeur x4" : "PC") + ") : " + JSON.stringify(libre));
-    verifier(libre.max.passants >= 3 && libre.max.passants <= 8 && libre.max.policiers >= 1 && libre.max.policiers <= 6 &&
+    verifier(libre.max.passants >= 3 && libre.max.passants <= 10 && libre.max.policiers >= 1 && libre.max.policiers <= 6 &&
       libre.max.voitures >= 1 && libre.max.voitures <= 3 && libre.max.voituresPolice >= 1 && libre.max.gyrophare,
-      "monde : passants (≤ 8), policiers (≤ 6), voitures (≤ 3) et voiture de police au gyrophare, bornés", libre.max);
+      "monde : passants (≤ 10), policiers (≤ 6), voitures (≤ 3) et voiture de police au gyrophare, bornés", libre.max);
     verifier(libre.image.ms < 4, "temps du jeu par image : " + libre.image.ms + " ms en moyenne (max " + libre.image.max +
       " ms), personnages et voitures : " + libre.max.triangles + " triangles", libre);
 
@@ -1511,6 +1677,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await sectionsVoiture(nav);
     // ── 26 à 30. Tableau de bord, arme d'agent, soins, barrages, garage ──────────────────────────────
     await sectionsSuite(nav);
+    // ── 31. Passants croisés en marchant (grand réseau fictif), temps par image ─────────────────────
+    await sectionPassants(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

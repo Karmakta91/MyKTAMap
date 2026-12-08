@@ -901,6 +901,9 @@
     aTerre: function (raison) { if (_p) _aTerre(_p, raison || "terre"); },
     repartirTout: function () { if (_p) _p.finT = 0; },
     planter: function () { if (_p) _p.essai.planter = true; },
+    remiseMesures: function () { if (_p) _p.mesures = { images: 0, msMax: 0, ms: 0 }; },
+    // Ligne de vue libre du joueur jusqu'à (x, y) px (mesure des passants croisés).
+    voit: function (x, y) { return !!(_p && _p.ctx) && !_p.ctx.ligneBloquee(_p.ctx.pos.x, _p.ctx.pos.y, x, y); },
     poserA: function (type, x, y, o) { return _p && _p.ctx ? _monde().poserA(_p, _p.ctx, type, x, y, o) : null; },
     connue: function (x, y) {
       if (!_p) return;
