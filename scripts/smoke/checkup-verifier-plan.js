@@ -274,6 +274,28 @@ async function jouer(nav, moteur) {
       bTel && bTel.deborde);
     await page.setViewportSize({ width: 1200, height: 850 });
     await page.waitForTimeout(300);
+    // Fenêtre ouverte pendant la revue (fiche d'un POI : overlay posé sur body, comme editor.js) : le bandeau s'efface,
+    // le bas de la fenêtre (Enregistrer) reçoit le clic ; il revient à la fermeture.
+    const sousFen = await page.evaluate(async function () {
+      const att = function () { return new Promise(function (r) { setTimeout(r, 50); }); };
+      const b = document.getElementById("kta-verif-bandeau");
+      const m = document.createElement("div");
+      m.className = "kta-readme-modal-overlay";
+      m.innerHTML = '<div class="kta-readme-modal-boite"><button id="kta-essai-enreg" type="button" ' +
+        'style="position:fixed;left:50%;bottom:90px;transform:translateX(-50%)">OK</button></div>';
+      document.body.appendChild(m);
+      await att();
+      const e = document.getElementById("kta-essai-enreg").getBoundingClientRect();
+      const x = document.elementFromPoint(e.left + e.width / 2, e.top + e.height / 2);
+      const r = { cache: getComputedStyle(b).display === "none", clic: !!x && x.id === "kta-essai-enreg" };
+      m.remove();
+      await att();
+      r.revenu = getComputedStyle(b).display !== "none";
+      return r;
+    });
+    verifier(sousFen.cache && sousFen.clic && sousFen.revenu,
+      "fenêtre ouverte pendant la revue : bandeau effacé, bas de la fenêtre cliquable, bandeau revenu à la fermeture",
+      sousFen);
     if (multi) {
       const i2 = await rang(page, C2);
       for (let k = 0; k < 10; k++) {
