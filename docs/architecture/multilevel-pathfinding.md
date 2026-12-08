@@ -861,7 +861,7 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   `eauGenouxPx`, `eauProfondePx`, `chatieres` (nombre) et `coupe`, par `_coutMasseSegment` et `_coutPassagesSegment`
   — les mêmes règles que le graphe et le résumé, jamais une copie. Masses et passages du plan préparés une fois et
   repris 1 s (vidés au signal de données). Lu par le jeu `cavale` (tronçons qu'une voiture ne prend pas :
-  `addons.md` § Add-on `cavale`).
+  `addons.md` § Add-on `cavale`). Garde-fou : `scripts/check-zones-cout.js` § 10 (seuil choisi, seuil par défaut).
 - **Hors lot** : l'eau profonde en 3D (`vue3d-eau-profonde`). **Dalle des niveaux entremêlés : jamais comptée**
   (décision fermée, `docs/DECISIONS_FERMEES.md`) : l'itinéraire ne lit que les données.
 - Garde-fous : `scripts/check-iti-passages.js` (Node, coûts à la main), `scripts/smoke/checkup-iti-passages.js`
