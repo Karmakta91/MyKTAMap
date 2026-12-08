@@ -126,6 +126,12 @@
   `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
   · depuis: 23/10/2026 · taille: XS · id: security-txt`
 
+- **Accueil : icônes des POI d'un plan serveur sans `icons`** — sur la carte de l'accueil, un plan serveur dont la
+  config n'a pas de table `icons` (écrite à la main ; le Générateur la pose) montre ses POI en ronds au lieu des
+  icônes du catalogue. 🔬 hypothèse (repéré par le lot des checkups de rotation, 08/12/2026).
+  `qui: Claude · action: reproduire puis replier sur _ktaBuiltinIconUrls · fini: icônes du catalogue affichées, checkup
+  le prouve · depuis: 08/12/2026 · taille: S · id: accueil-poi-icones-sans-config`
+
 - **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
   `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
   · après: tracker-precision-pas`
