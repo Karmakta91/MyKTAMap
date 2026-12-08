@@ -944,6 +944,14 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — Cavale : tableau de bord abaissé, arme d'agent, barrages, garage, trousses de soin (branche `cavale-suite`)
+
+- 🚗 **Cavale : le tableau de bord ne prend plus que la bande du bas** (`addons/cavale/js/conduite.js > TABLEAU`, `_cadrer` ; `addons.md` § Add-on `cavale`) : sa taille et sa place sont recalculées à chaque image depuis le cadrage réel de la caméra (portrait, paysage, champ de vue élargi par la vitesse) ; ≈ 13 % de la hauteur au téléphone en portrait, 25 % en paysage, sous le joystick-volant, ni sous Descendre ni sous la boussole. Au dernier palier d'état, les 4 voyants clignotent en rouge (tous éteints passait pour une panne). Sur un écran bas, le joystick-volant au repos ne couvre plus la carte du haut.
+- 🔫 **Cavale : l'arme d'un policier abattu reste au sol ~20 s** : pistolet et 6 balles, fusil à pompe en plus à partir du cran 3 ; la ramasser est un délit si un agent ou un passant le voit.
+- 🚓 **Cavale : barrages aux crans 4-5** (`voitures.js > REGLES.barrage`) : deux voitures de police en travers juste avant un carrefour roulable sur la route du joueur au volant ; on le contourne ou on le force (gros choc = un palier d'état, la voiture poussée de côté).
+- 🎨 **Cavale : garage pour repeindre** (`voitures.js > REGLES.garage`, POI Épure/graffiti près d'un tronçon roulable, aire jaune au sol) : y entrer en voiture la répare et la repeint ; sans témoin ni police qui voit, la recherche tombe à 0.
+- 🩹 **Cavale : trousses de soin aux POI** (vie + 50, laissées là si la vie est pleine). 🛡️ `scripts/smoke/checkup-cavale.js` § 26 à 30 (`KTA_CAVALE_SEUL=suite`).
+
 #### Après la v2.39.0 — tuile ⚙️ de la vue 3D : indice de suite, 🎮 en tête (branche `vue3d-tuile-suite`)
 
 - ⬇️ **La tuile ⚙️ de la vue 3D montre qu'elle a une suite** (`js/vue3dInterface.js > _monterSuiteReglages`, `css/vue3d.css > .kta-v3d-reglages-suite`, `ui.md` § Vue 3D) : quand elle déborde (téléphone en paysage, et en portrait dès que 🎮 et les niveaux s'ajoutent), un dégradé et un chevron restent au bas visible tant qu'on n'a pas défilé jusqu'au bout ; un toucher sur le chevron fait défiler. Rien ne disait qu'il fallait glisser.
