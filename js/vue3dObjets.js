@@ -17,7 +17,8 @@
   const { BLANC, BLOCAGE, CHATIERE, CLAVEAU, COLIMACON, COULEUR_CALCAIRE, DIM_ACCES, EBOULIS, EPURE, ITI, LARGEUR_ITI,
     LARGEUR_TRACE, Lot, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PENTE, PIERRE, PLAQUE, POI_GALERIE,
     PORTAIL, REMBLAIS, ROCHE, SOL, SURLIGNE, TUILE, VOLUME, _anneau, _couleur, _dessus, _epaisseurLigne, _estLigne,
-    _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _origineMotif, _police,
+    _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _murLigneMemo,
+    _origineMotif, _police,
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
@@ -537,7 +538,8 @@
       if (pente) {
         _structureSurPente(lot, s, pente, hs, col, m);
       } else if (_estLigne(s.type)) {
-        _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
+        if (monte) _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
+        else _murLigneMemo(lot, s, sc, _epaisseurLigne(s.type), hs, col, m);
       } else {
         if (ed) _prismeEtendu(lot, _anneau(s.points, sc), ed[0], ed[1], col, m);
         else _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
@@ -597,10 +599,10 @@
     ajouter(rubans, _e.mats.rubans, 0, "rubans");
     ajouter(rubansFond, _e.mats.rubansFond, 0, "rubans");
     ajouter(murs, _e.mats.murs, 0, "murs");
-    if (roche.p.length || parpaing.p.length) _matsTextures();
+    if (roche.plein() || parpaing.plein()) _matsTextures();
     ajouter(roche, _e.mats.roche, 0, "opaque");
     ajouter(parpaing, _e.mats.parpaing, 0, "murs");
-    if (pierreMur.p.length) ajouter(pierreMur, _matMurPierre(), 0, "murs");
+    if (pierreMur.plein()) ajouter(pierreMur, _matMurPierre(), 0, "murs");
     _poserArcs(arcs, ajouter);
     ajouter(lumineux, _e.mats.iti, 1, "itineraire");
     ajouter(transp, _e.mats.transp, 2);

@@ -323,7 +323,27 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   de données coché (`dataLayerGroups[layerId]` ; la session vit dans « editor »), niveaux visibles
   (`passeFiltreNiveau`, POI jonction compris). L'itinéraire, comme en 2D, ne suit aucun filtre. Suivi par
   `FilterPanel.onChange`, appelé à tout changement (types, tags, calque, niveaux par `onLevelChange`, plan de base) :
-  la scène est refaite à l'image suivante (`_e.filtresChanges`, une fois pour plusieurs cases). Masquer ne retire
+  la vue note la demande (`e.filtresCarte`) et revoit la scène à l'image suivante, une fois pour plusieurs cases,
+  **seulement si l'état des filtres a changé** depuis la dernière scène (`_sigFiltres` : types, tags, calques cochés,
+  niveaux visibles ; le panneau notifie aussi sans rien changer 200 ms après une case, par `appliquerFiltreNiveau`,
+  ce qui refaisait la scène une deuxième fois — compté dans `etat().filtresSautes`). Scène refaite **en partie**
+  (`_reindexer({ filtres: true })`) : tout est relu comme dans une reconstruction (collecte, modèle, grille, volumes,
+  masses, mini-carte, voisins), mais une tuile du niveau actif dont le contenu est le même et dont rien de ce qui a
+  changé n'approche le dessin à moins de `REPRISE_M` (4 m) est **reprise** telle quelle (`vue3dOutils.js >
+  _reprendreTuiles` ; contenu : `vue3d.js > _contenuTuiles`, une clé par objet, segment, pièce, arête et liseré
+  montré, avec son emprise, segment par segment pour une structure en ligne ; ce qui a changé = les entrées apparues
+  ou disparues entre l'ancien et le nouvel index, `_boitesChangees`). Ses compteurs du relevé sont rejoués
+  (`vue3dDeplacement.js > _rejouerCompteurs`, part gardée sur la tuile à sa construction) : `etat()` compte toute la
+  scène. Jamais de reprise si les données ont bougé depuis la construction des tuiles (version et empreinte de
+  `_majDonnees`), ni si niveau, rendu ou hauteur ont changé ; un changement des niveaux montrés qui change les vides
+  entremêlés (`_majEntreActif`) refait toutes les tuiles. Les voisins (clé de cache avec les filtres, `_sigVoisins`)
+  sont refaits, quelques tuiles par image. 🩸 Une tuile ne lit aucun filtre hors de son contenu : le liseré de
+  galerie (`_typeTraceMontre`) est dans la clé de ses arêtes. Coût d'une case (téléphone émulé 393 × 852, processeur
+  ×4, relevé fictif, 4 sortes de case masquées puis remises) : 316 à 441 ms par image figée et deux reconstructions
+  avant, 56 à 90 ms et une seule après (scène finie dans l'image du clic). Checkup § 60
+  (`KTA_V3D_SEUL=filtresincr`) : après chaque case, même empreinte de scène (`etat({ scene: true })` : maillages,
+  panneaux, volumes, voisins, compteurs) qu'une vue rouverte au même endroit, trois rendus, voisins « Tous »,
+  structures empruntées d'une zone jonction, calque, niveau masqué. Masquer ne retire
   que le dessin : collisions, parois des tubes et passages 🪜 restent ; le choix du rendu par défaut compte toutes
   les structures. En galerie, le liseré suit le type de tracé (les tubes, collision, restent). Les calques image et le
   plan de base n'ont pas d'objet en 3D : leurs cases restent dans le panneau, sans effet sur la scène. Pastille de
@@ -1110,6 +1130,14 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   teinte la plus proche de la colonne où finit le pan d'avant sur toute la hauteur de la face (`_tonRoche` : teinte
   du motif par case de 12,5 cm, lue une fois par page sur la carte dessinée), jamais à moins de 0,2 motif de la
   hauteur du pan d'avant (le même dessin reviendrait à côté). La jointure n'est plus qu'un changement de dessin.
+  Ce choix est fait **une fois par page et par face exacte** (`_pansMemo`, `_tirerPans`, fonction pure de la face, de
+  sa hauteur et du motif) : refaire une tuile le rejoue sans les 64 tirages, qui faisaient l'essentiel de son coût.
+  La géométrie entière d'une **structure en ligne** au pied du niveau (front, mur en ligne : elle peut traverser le
+  plan, et sa tuile est alors refaite à presque chaque changement) est gardée pour la vue ouverte
+  (`_murLigneMemo`, `e.lignesMemo`, ~6 Mo de positions au plus puis vidée ; clé : sommets, échelle, épaisseur,
+  hauteur, couleur, motif, ombre du lot) et reposée comme un morceau du lot (`Lot.ajouterMorceau`, copié une fois par
+  `geometrie()` à sa place dans l'ordre des triangles ; un lot à morceaux n'est pas vide : `Lot.plein`). Rien n'est
+  gardé pour un voisin ni sur un niveau à masses au sol (pied posé sur le fond, `_fondPied`).
   Garde-fou : § 12 quater (faces longues brisées, courtes entières, mêmes origines après reconstruction des
   tuiles). Aucun joint), la 2e masse (`pilier-2`, `front-2`) dans la même roche à peine plus chaude (teinte
   `TEINTE_MASSE_2` posée par sommet, multipliée par la texture ; même matériau et même maillage que la 1re, blanche.

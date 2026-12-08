@@ -23,7 +23,8 @@
     _majBoutonsIncl, _majPassage, _majPortails, _majRonds, _majSolActif, _monterScene, _niveauPointIti,
     _niveauxEdition, _ouvrirFiltres, _ouvrirHauteursNiveaux, _ouvrirMenuHaut, _ouvrirOutil, _ouvrirRecherche,
     _panneau, _panner, _passerEnLibre, _penteDuTroncon, _placerCamera, _pointSol, _pointsMontres, _raccourciCarte,
-    _rechercheDispo, _recouverte, _refaireCartes, _refaireTuiles, _reindexer, _retrouver, _ruban, _segmentDuNiveau,
+    _rechercheDispo, _recouverte, _refaireCartes, _refaireTuiles, _reindexer, _rejouerCompteurs, _retrouver, _ruban,
+    _segmentDuNiveau,
     _solEn, _solPlace, _surPenteDe, _t, _tab, _tabulation, _texturesVoulues, _toast, _tolerancePlan, _toucher,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
@@ -1096,34 +1097,75 @@
       t: performance.now() } : { x0: x0, z0: z0, x1: x1, z1: z1, t: performance.now() };
   }
 
-  // ⚠️ contrat : une tuile garde sa géométrie si elle a le même contenu (mêmes objets, segments, pièces : nombres
-  // égaux) et que son emprise reste à plus de REPRISE_M de l'objet fini. Pourquoi cette marge : un pilier ouvre les
-  // côtés des tubes à moins de 3 m (galerieEmprise.js > SEUIL_CHAMBRE_M), décide la règle d'une zone ou d'un POI à
-  // 3 m (mixte) et attire un POI qui tombe dedans ; au-delà, rien de ce qu'une tuile dessine n'en dépend. Niveau ou
-  // rendu changé entre-temps : tout est refait. 🩸 Les compteurs de construction (etat : rubans, halos, faces) ne
-  // comptent alors que les tuiles refaites.
+  // ⚠️ contrat : une tuile garde sa géométrie si elle a le même contenu (t.contenu, _contenuTuiles : mêmes objets,
+  // segments, pièces, arêtes et liseré montré, dans le même ordre) et que ce qu'elle dessine (les emprises de son
+  // contenu, segment par segment pour une structure en ligne) reste à plus de REPRISE_M de tout ce qui a changé :
+  // l'objet fini depuis la vue (`b`), ou chaque objet apparu ou disparu de l'index (filtres de la carte, `b` null). Pourquoi cette marge : un pilier ouvre les côtés des tubes à moins de 3 m
+  // (galerieEmprise.js > SEUIL_CHAMBRE_M), décide la règle d'une zone ou d'un POI à 3 m (mixte) et attire un POI qui
+  // tombe dedans ; au-delà, rien de ce qu'une tuile dessine n'en dépend. Niveau, rendu ou hauteur changés
+  // entre-temps (`memeScene` faux) : tout est refait. Les compteurs du relevé d'une tuile reprise sont rejoués
+  // (_rejouerCompteurs) : etat compte toute la scène, comme après une reconstruction entière.
+  // 🩸 Une tuile ne doit rien lire d'un filtre hors de son contenu : un liseré masqué en galerie (_typeTraceMontre)
+  // est dans t.contenu, sinon une tuile reprise le garderait.
   const REPRISE_M = 4;
   function _reprendreTuiles(anciennes, b, memeScene) {
     const e = _e;
     let reprises = 0;
+    const boites = b ? [[b.x0, b.z0, b.x1, b.z1]] : _boitesChangees(anciennes, e.tuiles);
+    const pres = function (t, q) {
+      return !(t[2] < q[0] - REPRISE_M || t[0] > q[2] + REPRISE_M || t[3] < q[1] - REPRISE_M ||
+        t[1] > q[3] + REPRISE_M);
+    };
     const loin = function (t) {
-      return t.x1 < b.x0 - REPRISE_M || t.x0 > b.x1 + REPRISE_M || t.z1 < b.z0 - REPRISE_M || t.z0 > b.z1 + REPRISE_M;
+      const em = [t.x0, t.z0, t.x1, t.z1];
+      for (let i = 0; i < boites.length; i++) {
+        const q = boites[i];
+        if (!pres(em, q)) continue;
+        for (let j = 0; j < t.contenu.boites.length; j++) {
+          const l = t.contenu.boites[j];
+          for (let k = 0; k < l.length; k++) if (pres(l[k], q)) return false;
+        }
+      }
+      return true;
     };
     const meme = function (a, t) {
-      return a.s.length === t.s.length && a.z.length === t.z.length && a.r.length === t.r.length &&
-        a.p.length === t.p.length && a.g.length === t.g.length && a.a.length === t.a.length &&
-        a.x0 === t.x0 && a.z0 === t.z0 && a.x1 === t.x1 && a.z1 === t.z1;
+      return a.x0 === t.x0 && a.z0 === t.z0 && a.x1 === t.x1 && a.z1 === t.z1 && !!a.contenu && !!t.contenu &&
+        a.contenu.cles.length === t.contenu.cles.length && a.contenu.cles.every(function (c, i) {
+          return c === t.contenu.cles[i];
+        });
     };
     if (memeScene) {
       e.tuiles.forEach(function (t, k) {
         const a = anciennes.get(k);
-        if (!a || !a.obj || !loin(t) || !loin(a) || !meme(a, t)) return;
-        t.obj = a.obj; t.parois = a.parois; a.obj = null;
+        if (!a || !a.obj || !meme(a, t) || !loin(t)) return;
+        t.obj = a.obj; t.parois = a.parois; t.paroisY = a.paroisY; t.flancsDalle = a.flancsDalle;
+        t.compteurs = a.compteurs;
+        a.obj = null;
+        _rejouerCompteurs(t.compteurs);
         reprises++;
       });
     }
     anciennes.forEach(_libererTuile);
     e.tuilesReprises = reprises;
+  }
+
+  // Emprises (m, [x0, z0, x1, z1]) des entrées de contenu présentes d'un côté et pas de l'autre (en nombre : deux
+  // objets de même clé comptent deux fois) entre deux index de tuiles.
+  function _boitesChangees(anciennes, nouvelles) {
+    const n = new Map();
+    const noter = function (t, sens) {
+      if (!t.contenu) return;
+      for (let i = 0; i < t.contenu.cles.length; i++) {
+        const c = t.contenu.cles[i], q = n.get(c);
+        if (q) q.n += sens;
+        else n.set(c, { n: sens, b: t.contenu.boites[i] });
+      }
+    };
+    anciennes.forEach(function (t) { noter(t, -1); });
+    nouvelles.forEach(function (t) { noter(t, 1); });
+    const out = [];
+    n.forEach(function (q) { if (q.n !== 0) Array.prototype.push.apply(out, q.b); });
+    return out;
   }
 
   // Fermeture de la vue : outil éteint (comme en 2D), aperçu libéré.
@@ -3194,10 +3236,10 @@
       if (e.bandeau) e.observateurTaille.observe(e.bandeau);
       V.poserEtat("_observateursTaille", _observateursTaille + 1);
     }
-    // Filtres de la carte changés (ici ou en 2D) : la scène est refaite à l'image suivante, une fois même si
-    // plusieurs cases changent d'un coup (« Tout masquer »).
+    // Filtres de la carte changés (ici ou en 2D) : la scène est revue à l'image suivante, une fois même si
+    // plusieurs cases changent d'un coup (« Tout masquer ») ; refaite seulement si leur état a changé (_imageCorps).
     if (window.FilterPanel && typeof window.FilterPanel.onChange === "function") {
-      e.desabonner = window.FilterPanel.onChange(function () { if (_e) _e.filtresChanges = true; });
+      e.desabonner = window.FilterPanel.onChange(function () { if (_e) _e.filtresCarte = true; });
     }
     // Recherche (🔍, Ctrl/Cmd+K) : le résultat choisi va à la vue, pas à la carte dessous (allerA).
     if (window.SearchPoints && typeof window.SearchPoints.prendreChoix === "function") {

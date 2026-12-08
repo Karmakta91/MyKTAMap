@@ -412,7 +412,7 @@
         niveauLibre: null, actifVu: null, changementsNiveau: 0, poiMasques: 0,
         pentes: [], jonctions: [], pentesFranchies: 0, itiPentes: null, nItiPentes: 0,
         zonesDecoupees: {}, rideaux: [], facesRemblais: 0, facesEboulis: 0, zonesCreusees: 0, rubans: {}, liseres: {},
-        filtresChanges: false, reindexations: 0, cacheStats: { touches: 0, rates: 0, purges: 0, voisinsRepris: 0, bornes: 0 }, cachesNiveau: null, itiRefaits: 0, msIti: 0, compteIti: 0,
+        filtresChanges: false, filtresCarte: false, filtresSautes: 0, reindexations: 0, cacheStats: { touches: 0, rates: 0, purges: 0, voisinsRepris: 0, bornes: 0 }, cachesNiveau: null, itiRefaits: 0, msIti: 0, compteIti: 0,
         donnees: { empreinte: null, version: null, signal: 0, premier: 0, signaux: 0, verifs: 0, sautees: 0,
           refaites: 0, degagees: 0, ms: 0, msEmpreinte: 0 },
         virage: false, desabonner: null, sousHaut: null, degagements: 0, sortie: null,
@@ -709,7 +709,61 @@
 
   function tourner(deg) { if (!_e || _enChute()) return; _passerEnLibre(); _e.cap = (_e.cap + deg + 360) % 360; _e.sale = true; }
 
+  // Empreinte de ce que la scène dessine (checkup : scène refaite en partie = scène refaite entière) : par tuile
+  // construite du niveau actif et par voisin, chaque maillage (famille, visible, ordre, sommets, somme pondérée des
+  // positions, normales, couleurs et coordonnées de texture) et chaque panneau (nom, place) ; volumes des passages ;
+  // compteurs du relevé. Rien d'une identité three.js (uuid, matériau partagé ou non) : deux constructions des mêmes
+  // objets donnent la même empreinte.
+  function _empreinteScene() {
+    const e = _e;
+    const somme = function (a) {
+      if (!a) return 0;
+      let s = 0;
+      for (let i = 0; i < a.array.length; i++) s += a.array[i] * ((i % 7) + 1);
+      return Math.round(s * 100) / 100;
+    };
+    const objet = function (racine) {
+      const out = [];
+      racine.traverse(function (o) {
+        if (o === racine) return;
+        if (o.isSprite) {
+          const p = o.userData.poi || {};
+          out.push("sprite|" + (p.nom || "") + "|" + o.position.x.toFixed(3) + "," + o.position.z.toFixed(3));
+          return;
+        }
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        const g = o.geometry.attributes;
+        out.push((o.userData.famille || "") + "|" + (o.visible ? 1 : 0) + "|" + o.renderOrder + "|" +
+          g.position.count + "|" + somme(g.position) + "|" + somme(g.normal) + "|" + somme(g.color) + "|" + somme(g.uv));
+      });
+      return out.sort();
+    };
+    const tuiles = {};
+    e.tuiles.forEach(function (t, k) { if (t.obj) tuiles[k] = objet(t.obj); });
+    const voisins = {};
+    (e.voisins || []).forEach(function (v) {
+      const l = {};
+      v.tuiles.forEach(function (t, k) { if (t.obj) l[k] = objet(t.obj); });
+      voisins[v.niveau] = { tuiles: l, volumes: (v.volumes || []).map(function (vol) {
+        return vol.genre + "|" + (vol.obj ? objet(vol.obj).join(";") : "-");
+      }).sort() };
+    });
+    // Compte des objets sans msGalerie (une durée, pas un dessin).
+    const compte = Object.assign({}, e.compte);
+    delete compte.msGalerie;
+    return { niveau: e.niveau, rendu: e.rendu, compte: compte, tuiles: tuiles, voisins: voisins,
+      volumes: (e.volPassages || []).map(function (v) {
+        return v.genre + "|" + (v.tag || "") + "|" + v.x + "," + v.y + "|" + (v.obj ? objet(v.obj).join(";") : "-");
+      }).sort(),
+      compteurs: { poiMasques: e.poiMasques, zonesDecoupees: e.zonesDecoupees, rideaux: e.rideaux.length,
+        facesRemblais: e.facesRemblais, facesEboulis: e.facesEboulis, rubans: e.rubans, liseres: e.liseres,
+        zonesTube: e.zonesTube, poiTube: e.poiTube, halos: e.halos,
+        piliersBras: e.piliersBras ? Array.from(e.piliersBras.keys()).sort() : [] },
+      panneaux: e.panneaux.size };
+  }
+
   // `o.profilIti` : ajoute le profil de l'itinéraire (_profilIti), coûteux : jamais lu image par image.
+  // `o.scene` : ajoute l'empreinte de la scène (_empreinteScene), coûteuse aussi.
   function etat(o) {
     if (!_e) {
       return { ouvert: false, contexteLibere: _dernierGl ? _dernierGl.isContextLost() : null,
@@ -777,7 +831,8 @@
         inclinaisonVisible: !!e.boutonsIncl && !e.boutonsIncl.hidden },
       niveau: e.niveau, niveauLibre: Number.isInteger(e.niveauLibre) ? e.niveauLibre : null,
       boucle: Object.assign({}, _boucle()),
-      reindexations: e.reindexations, reindex: e.mesReindex || null, cacheNiveaux: _etatCacheNiveaux(),
+      reindexations: e.reindexations, filtresSautes: e.filtresSautes, tuilesReprises: e.tuilesReprises || 0,
+      reindex: e.mesReindex || null, cacheNiveaux: _etatCacheNiveaux(),
       itiRefaits: e.itiRefaits,
       msIti: +e.msIti.toFixed(1),
       donnees: { signaux: e.donnees.signaux, verifs: e.donnees.verifs, sautees: e.donnees.sautees,
@@ -866,6 +921,7 @@
           v.stats || {});
       }),
       voisins: _etatVoisins(),
+      scene: o && o.scene ? _empreinteScene() : undefined,
       // Galeries inclinées du niveau et celle sous la place (_surPente) : t, s (m), sol (dy, m).
       pentes: (e.pentes || []).map(function (p) {
         return { autre: p.autre, dY: +p.dY.toFixed(3), hA: p.hA, hB: p.hB, tot: +p.tot.toFixed(3),

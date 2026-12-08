@@ -944,6 +944,11 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
 
+#### Après la v2.39.0 — vue 3D : un filtre ne refait plus toute la scène (branche `vue3d-filtres-sans-reindexer`)
+
+- ⚡ **Cocher ou décocher un filtre ≡ dans la vue 3D ne fige plus l'image** (`js/vue3d.js > _reindexer({ filtres })`, `_sigFiltres`, `_contenuTuiles` ; `js/vue3dOutils.js > _reprendreTuiles` ; `vue3d.md` § Filtres) : seules les tuiles que le filtre touche sont refaites, les autres sont reprises telles quelles (même contenu, rien de changé à moins de 4 m), leurs compteurs rejoués. La scène n'est plus refaite une deuxième fois 200 ms après la case (le panneau notifie sans rien changer). Téléphone émulé, processeur ×4, relevé fictif : 316 à 441 ms d'image figée (et deux reconstructions) par case avant, 56 à 90 ms après.
+- 🪨 **Tuiles moins chères à refaire, pour tout** (filtre, hauteur, données) : le découpage en pans d'une longue face de roche est tiré une fois par page (`_pansMemo`), et la géométrie d'un front ou d'un mur en ligne qui traverse le plan est gardée pour la vue ouverte (`_murLigneMemo`, `Lot.ajouterMorceau`). Index des faces des structures en clés numériques (`vue3dNiveaux.js > _caseFace`). 🛡️ `checkup-vue-3d.js` § 60 (`KTA_V3D_SEUL=filtresincr`) : après chaque case (structure, zone, tracé, tag, calque, niveau, « Tout afficher »), la scène refaite en partie a la même empreinte qu'une vue rouverte au même endroit, trois rendus, trois niveaux, structures empruntées d'une zone jonction.
+
 #### Après la v2.39.0 — Cavale : tableau de bord abaissé, arme d'agent, barrages, garage, trousses de soin (branche `cavale-suite`)
 
 - 🚗 **Cavale : le tableau de bord ne prend plus que la bande du bas** (`addons/cavale/js/conduite.js > TABLEAU`, `_cadrer` ; `addons.md` § Add-on `cavale`) : sa taille et sa place sont recalculées à chaque image depuis le cadrage réel de la caméra (portrait, paysage, champ de vue élargi par la vitesse) ; ≈ 13 % de la hauteur au téléphone en portrait, 25 % en paysage, sous le joystick-volant, ni sous Descendre ni sous la boussole. Au dernier palier d'état, les 4 voyants clignotent en rouge (tous éteints passait pour une panne). Sur un écran bas, le joystick-volant au repos ne couvre plus la carte du haut.
