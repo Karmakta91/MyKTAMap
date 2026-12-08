@@ -6,6 +6,8 @@
 // que les checkups trouvent par son nom comme le vrai. Appelé par server.js, donc valable pour tous les moteurs.
 // Automatique quand data/test/plan-config.json est absent du disque ; KTA_PLAN_SYNTH=1 le force, =0 l'interdit.
 // ⚠️ Poste avec un vrai data/test : jamais actif par défaut, le plan du poste est servi tel quel. Rien de réel ici.
+// `avecPoi()` : le plan porte en plus un calque de 9 POI fictifs (grille 3 × 3), pour les checkups qui touchent
+// un POI du plan (le vrai relevé fictif en a) ; à appeler avant d'ouvrir la page, sans effet hors plan synthétique.
 // =====================================================================
 "use strict";
 const fs = require("fs");
@@ -57,13 +59,32 @@ if (Number(process.env.KTA_PLAN_SYNTH_HAUTEUR) > 0) CONFIG.plan.niveauxHauteur =
 // Réponse synthétique à un chemin HTTP (ex. "/data/test/base.png"), ou null : le serveur des harnais l'appelle
 // avant de lire le disque, donc tous les moteurs (Chromium, WebKit) et tous les checkups la voient, sans route à poser.
 let _png = null;   // 4000 × 2251 : construit une fois
+let _poi = false;
+function avecPoi() { _poi = true; }
+function poi() {
+  const data = [];
+  for (let i = 0; i < 9; i++) {
+    const x = Math.round(L * (1 + 2 * (i % 3)) / 6), y = Math.round(H * (1 + 2 * Math.floor(i / 3)) / 6);
+    data.push({ id: "pt_synth_" + i, uid: "pt_synth_" + i, nom: "Point fictif " + (i + 1), x: x, y: y, level: 0,
+      tags: ["info"], description: "" });
+  }
+  return { data: data };
+}
 function reponse(urlPath) {
   if (!actif()) return null;
   if (urlPath === "/data/index.json") return { type: "application/json", corps: JSON.stringify(INDEX) };
   if (urlPath.indexOf("/data/test/") !== 0) return null;
   const f = urlPath.split("/").pop();
-  if (f === "plan-config.json") return { type: "application/json", corps: JSON.stringify(CONFIG) };
+  if (f === "plan-config.json") {
+    // Icônes comme les écrit le Générateur (createConf.js : default et track toujours) : sans elles, le widget OSM
+    // de l'accueil dessine les POI d'un plan serveur en ronds, pas en icônes (aucun marqueur à toucher).
+    const cfg = _poi ? Object.assign({}, CONFIG, {
+      dataLayers: [{ id: "poi", label: "Points fictifs", file: "poi.json", visible: true }],
+      icons: { default: "icon/default.png", track: "icon/iconetrack.png" }, iconsEmbarquees: [] }) : CONFIG;
+    return { type: "application/json", corps: JSON.stringify(cfg) };
+  }
+  if (f === "poi.json" && _poi) return { type: "application/json", corps: JSON.stringify(poi()) };
   if (f === "base.png") return { type: "image/png", corps: _png || (_png = png()) };
   return null;
 }
-module.exports = { reponse, actif };
+module.exports = { reponse, actif, avecPoi };
