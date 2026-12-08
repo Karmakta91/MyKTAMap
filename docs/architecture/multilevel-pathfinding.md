@@ -856,6 +856,12 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   Affichées par la fenêtre Itinéraire (`kta-iti-passages`) et la feuille de route (`kta-guid-passage`) ; « Y aller »
   n'en fait un toast que pour ce qu'une case visait. Le guidage compte le ralentissement dans le temps restant
   (`surcoutMasseTrajet`) ; pas de consigne « chatière dans 20 m » dans le bandeau (plus tard).
+- **Mesure par tronçon pour les add-ons** (`Pathfinder.passagesDesSegments(segments, { seuilBasM })`, lecture seule,
+  sans effet sans appelant) : pour chaque `{ a, b, level }`, `basPx` (vide sous `seuilBasM`, 1,5 m par défaut),
+  `eauGenouxPx`, `eauProfondePx`, `chatieres` (nombre) et `coupe`, par `_coutMasseSegment` et `_coutPassagesSegment`
+  — les mêmes règles que le graphe et le résumé, jamais une copie. Masses et passages du plan préparés une fois et
+  repris 1 s (vidés au signal de données). Lu par le jeu `cavale` (tronçons qu'une voiture ne prend pas :
+  `addons.md` § Add-on `cavale`).
 - **Hors lot** : l'eau profonde en 3D (`vue3d-eau-profonde`). **Dalle des niveaux entremêlés : jamais comptée**
   (décision fermée, `docs/DECISIONS_FERMEES.md`) : l'itinéraire ne lit que les données.
 - Garde-fous : `scripts/check-iti-passages.js` (Node, coûts à la main), `scripts/smoke/checkup-iti-passages.js`
