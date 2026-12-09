@@ -1869,12 +1869,22 @@
     }
 
     // ── Image principale ── (ignorée si fond personnalisé)
+    // ⚠️ contrat : le canvas rendu porte `_ktaFond` { source: "tuiles" | "image" | "aucun", finesse, tuiles,
+    // manquantes, z } ; finesse = pixels de la source par pixel rendu (< 1 : agrandi, donc flou). Lu par
+    // geotiffExport.js > _verifierFond, qui refuse d'écrire un fichier faux en silence.
+    let fondInfo = null;
     if (!skipBaseImage) {
       let fondFait = false;
       if (region && typeof window.ktaDessinerRegionTuiles === "function") {
         // `aligner` : bords des tuiles calés au pixel, sinon un filet apparaît à une échelle fractionnaire.
-        try { fondFait = !!(await window.ktaDessinerRegionTuiles(ctx, config, region, scale, { aligner: true })).ok; }
-        catch(e) { console.warn("[Export] région depuis les tuiles :", e); }
+        try {
+          const rt = await window.ktaDessinerRegionTuiles(ctx, config, region, scale, { aligner: true });
+          fondFait = !!(rt && rt.ok);
+          if (fondFait) {
+            fondInfo = { source: "tuiles", z: rt.z, tuiles: rt.tuiles, manquantes: rt.manquantes,
+                         finesse: Math.pow(2, rt.z) / scale };
+          }
+        } catch(e) { console.warn("[Export] région depuis les tuiles :", e); }
       }
       // Plan ENTIER d'un plan tuilé V2 : si TOUTES les tuiles du niveau utile sont sur l'appareil (archive du
       // plan, ou Cache Storage d'un plan serveur), le fond est composé depuis elles (pas de retéléchargement de
@@ -1888,6 +1898,10 @@
           if (await window.ktaTuilesSurAppareil(config, _plein, scale, _o)) {
             const r = await window.ktaDessinerRegionTuiles(ctx, config, _plein, scale, _o);
             fondFait = !!(r && r.ok && !r.manquantes);
+            if (fondFait) {
+              fondInfo = { source: "tuiles", z: r.z, tuiles: r.tuiles, manquantes: 0,
+                           finesse: Math.pow(2, r.z) / scale };
+            }
             console.log("[Export] fond depuis les tuiles de l'appareil :", fondFait ? "oui" : "non", r);
           }
         } catch(e) { console.warn("[Export] fond depuis les tuiles :", e); }
@@ -1895,14 +1909,22 @@
       if (!fondFait) {
         try {
           const baseImg = await loadImage(config.plan.baseImage);
-          if (region) {
-      // L'image de base peut être réduite (plan tuilé V1) : ratio mesuré.
-            const rx = (baseImg.naturalWidth || baseW) / baseW, ry = (baseImg.naturalHeight || baseH) / baseH;
-            ctx.drawImage(baseImg, region.x * rx, region.y * ry, region.w * rx, region.h * ry, 0, 0, W, H);
-          } else {
-            ctx.drawImage(baseImg, 0, 0, W, H);
-          }
-        } catch(e) { console.warn("[Export] base image :", e); }
+          // 🩸 Plan V2 rogné par le Générateur : son image de base est l'image d'ORIGINE, marges comprises, et le
+          // plan y commence à `plan.rognage` (x, y), à l'échelle 1 ; l'étirer sur le plan décalerait tout le fond.
+          // Sinon l'image peut être plus petite que le plan : ratio mesuré.
+          const rog = (config.plan.tiledV2 && config.plan.rognage) || null;
+          const ox = rog ? (Number(rog.x) || 0) : 0, oy = rog ? (Number(rog.y) || 0) : 0;
+          const rx = rog ? 1 : (baseImg.naturalWidth || baseW) / baseW;
+          const ry = rog ? 1 : (baseImg.naturalHeight || baseH) / baseH;
+          const zone = region || { x: 0, y: 0, w: baseW, h: baseH };
+          ctx.drawImage(baseImg, ox + zone.x * rx, oy + zone.y * ry, zone.w * rx, zone.h * ry, 0, 0, W, H);
+          fondInfo = { source: "image", tuiles: 0, manquantes: 0, finesse: Math.min(rx, ry) / scale };
+          console.log("[Export] fond depuis l'image de base : " + baseImg.naturalWidth + " × " +
+                      baseImg.naturalHeight + ", finesse " + fondInfo.finesse.toFixed(3));
+        } catch(e) {
+          console.warn("[Export] base image :", e);
+          fondInfo = { source: "aucun", tuiles: 0, manquantes: 0, finesse: 0 };
+        }
       }
       // Opacité de l'image principale réglée dans les filtres (config.js > getPlanOpaciteFond), comme à l'écran mais
       // sans le fond OSM, absent de l'export. Peindre l'aplat du fond par-dessus à (1 − opacité) revient à poser
@@ -2597,6 +2619,7 @@
 
     // Lu par pdfExport.js (ligne de légende du PDF, dessinée à part).
     canvas._ktaPrecisPeints = nbPrecisPeints;
+    canvas._ktaFond = fondInfo;
     return canvas;
   }
 
