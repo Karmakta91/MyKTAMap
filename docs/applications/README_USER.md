@@ -1555,6 +1555,8 @@ Le PDF porte la mention « Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktamap
 
 Le fichier s'appelle `MyKTAMap_<plan>_<date>_L93.tif` (ou `_WGS84.tif`). Un grand plan prend du temps : le bouton affiche la progression.
 
+Le fichier contient ses pyramides (aperçus réduits) : le plan reste lisible quand tu dézoomes dans le SIG. Pour un rendu lisse, dans QGIS : Propriétés de la couche › Symbologie › Rééchantillonnage « Bilinéaire » (ou « Cubique »).
+
 ### 🌍 Exporter vers une autre app (KMZ, GPX, GeoJSON)
 
 **⬆️ Exporter → 🌍 Export externe** (tuile **KMZ**, **GPX** ou **GeoJSON**) produit :
