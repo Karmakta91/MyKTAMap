@@ -1548,7 +1548,7 @@ El PDF lleva la mención «Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktamap
 **⬆️ Exportar → 🖼️ Imagen → 🛰️ GeoTIFF georreferenciado (SIG)**: el mapa como imagen georreferenciada. Abierto en **QGIS** (o cualquier SIG), se coloca solo en su sitio, sin volver a escribir nada.
 
 - **Contenido**: **Solo el escaneo** (el fondo limpio, para dibujar encima en un SIG) o **Escaneo + dibujos** (como la exportación de imagen: capas visibles, puntos, trazados, zonas, estructuras).
-- **Proyección**: **WGS84** (latitud / longitud, por defecto) o **Lambert 93** (la referencia SIG en Francia).
+- **Proyección**: **Lambert 93** (la referencia SIG en Francia, por defecto: imagen más nítida en un proyecto Lambert 93) o **WGS84** (latitud / longitud).
 - **Resolución**: Original, ½ o ¼; la ventana indica el tamaño de la imagen producida. En el teléfono se limita a 64 Mpx (para la resolución completa de un mapa grande, exporta desde un ordenador); las opciones imposibles aparecen en gris y, si hace falta, aparece una opción **Máx.**.
 - **El mapa debe estar calibrado** (georreferenciación GPS, ver «⚙️ Ajustes» o la exportación KMZ): si no, el botón **Descargar** queda en gris y la ventana explica qué hacer.
 

@@ -1548,7 +1548,7 @@ The PDF carries the line “Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktama
 **⬆️ Export → 🖼️ Image → 🛰️ Georeferenced GeoTIFF (GIS)**: the map as a georeferenced image. Opened in **QGIS** (or any GIS), it lands in place by itself, with nothing to type again.
 
 - **Content**: **Scan only** (the clean background, to draw over in a GIS) or **Scan + drawings** (like the image export: visible layers, points, paths, zones, structures).
-- **Projection**: **WGS84** (latitude / longitude, by default) or **Lambert 93** (the GIS reference in France).
+- **Projection**: **Lambert 93** (the GIS reference in France, by default: sharpest image in a Lambert 93 project) or **WGS84** (latitude / longitude).
 - **Resolution**: Original, ½ or ¼; the window states the size of the image produced. On a phone it is capped at 64 Mpx (for the full resolution of a large map, export from a computer); impossible choices are greyed out and a **Max** choice appears when needed.
 - **The map must be calibrated** (GPS georeferencing, see “⚙️ Settings” or the KMZ export): otherwise the **Download** button stays greyed out and the window explains what to do.
 

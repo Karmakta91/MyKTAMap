@@ -271,7 +271,7 @@ Si on ajoute un nouveau type d'objet à exporter (ex: photos géolocalisées, au
 
 Deux exports pour un SIG (QGIS, ArcGIS…), sans serveur ni librairie. Les deux partent du **calage enregistré du
 plan** (`KmzExport.getCalibration` → `buildTransformCalib`, points A / B et C facultatif) et projettent en
-**WGS84 (EPSG:4326) par défaut** (exact, conforme RFC 7946) ou en **Lambert 93 (EPSG:2154)** : plan → WGS84 par `planToGps`, puis WGS84 →
+**WGS84 (EPSG:4326)** (défaut du GeoJSON, conforme RFC 7946) ou en **Lambert 93 (EPSG:2154)** (défaut du GeoTIFF) : plan → WGS84 par `planToGps`, puis WGS84 →
 Lambert 93 par `window.SigImport.L93` (seule implémentation, `check-lambert93.js`). Garde-fou commun :
 `scripts/check-export-sig.js` (pré-commit, donc CI) ; preuve navigateur : `scripts/smoke/checkup-export-sig.js`.
 
@@ -326,8 +326,11 @@ Lambert 93 par `window.SigImport.L93` (seule implémentation, `check-lambert93.j
   `RasterPixelIsArea`). L'écart **du modèle écrit** est mesuré sur 17 × 17 points et rendu (`residuM`), dit
   au-delà de 0,5 m dans les deux projections (`geotiff.ecartL93`, `geotiff.ecartWgs84`). Calage
   au modèle `"local"` : ~0,17 m en WGS84 sur un plan de 2,5 km (une affine en degrés ne suit pas le terrain), ~0 en
-  Lambert 93 ; calage historique : 0 en WGS84 (il est affine en degrés), ~0,17 m en Lambert 93. WGS84 reste la
-  projection proposée par défaut (décision produit).
+  Lambert 93 ; calage historique : 0 en WGS84 (il est affine en degrés), ~0,17 m en Lambert 93. **Lambert 93 est la
+  projection proposée par défaut** (décision produit) : mètres, calage exact au modèle `"local"`, et seul cas que QGIS
+  affiche pixel pour pixel (dans un projet Lambert 93) ; en WGS84 un pixel n'est pas carré en degrés et QGIS
+  rééchantillonne toujours au plus proche voisin. Message d'écart : en Lambert 93 il renvoie à « Recaler en
+  projection exacte » (calage historique), en WGS84 à l'export Lambert 93.
   - termes croisés < **0,5 px** sur toute l'image (`SEUIL_ROTATION_PX`, et pas de miroir) → **`ModelPixelScale` +
     `ModelTiepoint`** : la forme que lit tout SIG, et l'import de l'app. Les termes croisés sont abandonnés et
     l'origine recentrée (c + b·H/2, f + d·W/2) : écart ajouté ≤ ¼ px par axe, compté dans `residuM` (mire

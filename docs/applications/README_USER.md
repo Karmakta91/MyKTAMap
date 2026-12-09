@@ -1549,7 +1549,7 @@ Le PDF porte la mention « Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktamap
 **⬆️ Exporter → 🖼️ Image → 🛰️ GeoTIFF calé (SIG)** : le plan en image géoréférencée. Ouvert dans **QGIS** (ou tout SIG), il se pose seul à sa place, sans rien ressaisir.
 
 - **Contenu** : **Scan seul** (le fond propre, pour dessiner par-dessus dans un SIG) ou **Scan + dessins** (comme l'export image : calques visibles, points, tracés, zones, structures).
-- **Projection** : **WGS84** (latitude / longitude, au départ) ou **Lambert 93** (la référence des SIG en France).
+- **Projection** : **Lambert 93** (la référence des SIG en France, au départ : image la plus nette dans un projet Lambert 93) ou **WGS84** (latitude / longitude).
 - **Résolution** : Originale, ½ ou ¼ ; la fenêtre annonce la taille de l'image produite. Sur téléphone, elle est plafonnée à 64 Mpx (pour la pleine résolution d'un grand plan, exporte depuis un ordinateur) ; les choix impossibles sont grisés et un choix **Max** apparaît si besoin.
 - **Le plan doit être calé** (géoréférencement GPS, voir « ⚙️ Réglages » ou l'export KMZ) : sinon le bouton **Télécharger** reste grisé et la fenêtre explique quoi faire.
 

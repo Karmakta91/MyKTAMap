@@ -243,13 +243,13 @@ async function scenarioFictif(page) {
     "⬆️ Exporter : tuile GeoJSON dans Export externe, après le KMZ", lanceur);
   verifier(lanceur.modaleGeotiff, "la tuile GeoTIFF ouvre sa fenêtre");
 
-  // ── GeoTIFF scan seul (défaut), WGS84 par défaut puis Lambert 93 choisi ──
+  // ── GeoTIFF scan seul (défaut), Lambert 93 par défaut (décision produit) ──
   const defautProj = await page.evaluate(function () {
     const e = document.querySelector('input[name="geotiff_proj"]:checked'); const v = e && e.value;
     const l = document.querySelector('input[name="geotiff_proj"][value="2154"]'); if (l) l.click();
     return v;
   });
-  verifier(defautProj === "4326", "fenêtre GeoTIFF : WGS84 par défaut", defautProj);
+  verifier(defautProj === "2154", "fenêtre GeoTIFF : Lambert 93 par défaut", defautProj);
   const info = await page.evaluate(function () {
     const el = document.getElementById("kta-geotiff-info");
     const go = document.getElementById("kta-geotiff-go");

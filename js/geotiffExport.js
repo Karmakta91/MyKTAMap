@@ -615,8 +615,8 @@
           '</div>' +
           '<div class="kta-aide-section">' +
             '<div class="kta-aide-section-titre">' + window.ktaIcone("globe") + " " + t("geotiff.proj.titre") + '</div>' +
-            _radio("geotiff_proj", String(EPSG_L93), t("geotiff.proj.l93"), false, false) +
-            _radio("geotiff_proj", String(EPSG_WGS84), t("geotiff.proj.wgs84"), true, false) +
+            _radio("geotiff_proj", String(EPSG_L93), t("geotiff.proj.l93"), true, false) +
+            _radio("geotiff_proj", String(EPSG_WGS84), t("geotiff.proj.wgs84"), false, false) +
           '</div>' +
           '<div class="kta-aide-section">' +
             '<div class="kta-aide-section-titre">' + t("imgexport.format.resolution") + '</div>' +
@@ -654,7 +654,7 @@
       try {
         const res = await generer({
           contenu: _val("geotiff_contenu") || "scan",
-          epsg: Number.parseInt(_val("geotiff_proj") || String(EPSG_WGS84), 10),
+          epsg: Number.parseInt(_val("geotiff_proj") || String(EPSG_L93), 10),
           facteur: Number.parseFloat(_val("geotiff_resol") || "1"),
           onProgres: function(f) { go.innerHTML = window.ktaIcone("loader-circle") + " " + Math.round(f * 100) + " %"; }
         });
