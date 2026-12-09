@@ -40,7 +40,8 @@
 // 🚨 = Sortie d'urgence ; toasts sous la rangée ; ✕ au coin haut droit au téléphone ; ❓ ouvre l'aide de la 3D ;
 // ⛏️ grisé si multi-niveau ; Échap : tuile puis vue ; panneau de POI sombre en thème clair, borné de près ;
 // rendu en pause. Boucle au repos (KTA_V3D_SEUL=repos) : immobile, ni tuiles ni 🪜 revus ; chaque source qui doit
-// refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition).
+// refaire la scène la refait (place, tracker, filtre, données, niveau, portée, vue d'édition) ; boucle endormie
+// (même section) : aucune image JS immobile, une source par famille réveille en moins de 100 ms puis rendort.
 // Survol de l'itinéraire (KTA_V3D_SEUL=survol) : icône Tracker de la rangée du haut à hauteur d'yeux (entre 🔍 et ⚙️,
 // absente sous une greffe, rangée du téléphone sur une ligne), survol lancé par la tuile de son menu (grisée sans
 // itinéraire), survol complet sur 2 niveaux, vitesses, pause, arrêts,
@@ -157,6 +158,10 @@
 // disque de ciel regardé en biais : aucun bord net (pixels d'une capture), visible au-delà de la portée.
 // Jonction de niveaux (53, =jonction-tremie) : zone jonction d'un calque qui porte la pente en mixte et structures, trémie
 // au-dessus de la montée (rayons verticaux à chaque pas, en montant et en descendant, 4 écarts, avec et sans zone).
+// Filtre changé sans tout refaire (60, =filtresincr) : trois rendus, trois niveaux (voisins « Tous »), structures
+// empruntées d'une zone jonction, calque : après chaque case du ≡ (type de structure, de zone, de tracé, tag, calque,
+// niveau, « Tout afficher »), la scène refaite en partie a la même empreinte qu'une vue rouverte au même endroit ;
+// des tuiles sont reprises, une notification sans changement ne refait rien.
 // Structures dans une trémie (54, =jonction-piliers) : pilier, mur et front du +1 à cheval sur la zone jonction
 // descendus jusqu'au plafond de la zone (à son sol au-dessus de leur base), ceux du 0 montés à son plafond, vus du 0
 // et du +1, écart +4 m et entremêlé.
@@ -3979,8 +3984,10 @@ async function sectionBoucleRepos(page) {
       }
       return ecart();
     };
-    // n images sans rien toucher : appels de _gererTuiles et de _ciblesProches, temps JS moyen d'une image.
+    // n images sans rien toucher, boucle endormie (sectionBoucleEndormie) : images JS de la vue, appels de
+    // _gererTuiles et de _ciblesProches.
     const repos = async function (n) {
+      for (let i = 0; i < 400 && !K.etat().boucle.endormie; i++) await images(1);
       const b0 = K.etat().boucle;
       await images(n);
       const b1 = K.etat().boucle, im = b1.images - b0.images;
@@ -4132,12 +4139,13 @@ async function sectionBoucleRepos(page) {
   if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(function () { /* page fermée */ });
   console.log("§ boucle au repos" + (cdp ? " (processeur ralenti × 4)" : ""));
   const zero = function (q) { return q.manquantes === 0 && q.hors === 0; };
-  const calme = function (q) { return q.tuiles === 0 && q.cibles === 0; };
-  console.log("  📏 temps JS d'une image au repos : libre " + R.reposLibre.ms + " ms, suivi " + R.reposSuivi.ms +
-    " ms (" + R.reposLibre.images + " / " + R.reposSuivi.images + " images)");
+  const calme = function (q) { return q.tuiles === 0 && q.cibles === 0 && q.images === 0; };
+  console.log("  📏 images JS au repos : libre " + R.reposLibre.images + " / 90, suivi " + R.reposSuivi.images +
+    " / 90");
   verifier(zero(R.ouverture) && R.ouverture.montrees > 0, "ouverture : tuiles à portée posées", R.ouverture);
-  verifier(calme(R.reposLibre), "immobile en libre : ni _gererTuiles ni _ciblesProches (" + R.reposLibre.tuiles +
-    " et " + R.reposLibre.cibles + " appels en " + R.reposLibre.images + " images)", R.reposLibre);
+  verifier(calme(R.reposLibre), "immobile en libre : boucle endormie, ni _gererTuiles ni _ciblesProches (" +
+    R.reposLibre.tuiles + " et " + R.reposLibre.cibles + " appels, " + R.reposLibre.images + " image JS)",
+  R.reposLibre);
   verifier(R.reposSuivi.mode === "suivi" && calme(R.reposSuivi), "immobile en suivi, boussole qui tremble : " +
     R.reposSuivi.tuiles + " et " + R.reposSuivi.cibles + " appels en " + R.reposSuivi.images + " images", R.reposSuivi);
   verifier(R.tracker.mode === "suivi" && Math.abs(R.tracker.dx) < 0.05 && zero(R.tracker.ecart) &&
@@ -4160,6 +4168,233 @@ async function sectionBoucleRepos(page) {
     "portée 30 → 60 m : " + R.portee.avant + " → " + R.portee.ecart.montrees + " tuiles montrées", R.portee);
   verifier(R.edition.vue === "plongee" && zero(R.edition.pan) && zero(R.edition.panLoin) && zero(R.edition.zoom) &&
     calme(R.edition.repos), "vue d'édition : point visé déplacé (0,3 m, 40 m) et zoom, tuiles posées", R.edition);
+}
+
+// ── Boucle endormie au repos (KTA_V3D_SEUL=repos ; vue3d.js > _eveillee, _reveiller, _veille ; vue3dOutils.js >
+// _brancher) : relevé fictif, vue ouverte au milieu. Immobile : aucune image JS (requestAnimationFrame de la vue) sur
+// 3 s, en libre puis en suivi avec une boussole qui tremble (événements des capteurs compris). Une source par famille
+// réveille la boucle, l'image suit (délais mesurés de l'action à la première image JS, puis à la première image
+// dessinée), puis la boucle se rendort : clavier, bouton du pavé, glisser à la souris, molette, taille du canevas,
+// filtre, données (après leur rafale), capteurs du tracker en suivi (cap, place), cap sans événement (ronde de la
+// minuterie), niveau de la carte, onglet revu, 🧱 de ⚙️, mini-carte remontrée, geste de passage animé, greffe
+// (surImage à chaque image, rendormie au retrait), perte puis reprise du contexte WebGL. ──
+async function sectionBoucleEndormie(page) {
+  let cdp = null;
+  if (TEL) {
+    try {
+      cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    } catch (err) { cdp = null; }
+  }
+  const R = await page.evaluate(async function () {
+    const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
+    const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+    const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    const image = function () { return new Promise(function (ok) { requestAnimationFrame(ok); }); };
+    const b = function () { return K.etat().boucle; };
+    const dort = async function () {
+      for (let i = 0; i < 400 && !b().endormie; i++) await image();
+      return b().endormie;
+    };
+    // Boucle endormie, action, puis attente (bornée à 1,5 s) de la première image JS et, si attendue, de la première
+    // image dessinée ; enfin la boucle doit se rendormir.
+    const reveil = async function (action, dessin) {
+      const avant = await dort();
+      const e0 = K.etat(), i0 = e0.boucle.images, d0 = e0.images, t0 = performance.now();
+      let js = null, vu = null;
+      action();
+      while (performance.now() - t0 < 1500 && (js === null || (dessin !== false && vu === null))) {
+        await image();
+        const e = K.etat();
+        if (js === null && e.boucle.images > i0) js = Math.round(performance.now() - t0);
+        if (vu === null && e.images > d0) vu = Math.round(performance.now() - t0);
+      }
+      return { avant: avant, js: js, dessin: vu, apres: await dort() };
+    };
+    // ms immobile : images JS et rondes de la minuterie.
+    const repos = async function (ms, pendant) {
+      const ok = await dort(), b0 = b(), t0 = performance.now();
+      while (performance.now() - t0 < ms) { if (pendant) pendant(); await pause(50); }
+      const b1 = b(), s = (performance.now() - t0) / 1000;
+      return { endormie: ok, images: b1.images - b0.images, veillesParS: +((b1.veilles - b0.veilles) / s).toFixed(1),
+        msVeille: b1.veilles > b0.veilles ? +((b1.msVeilles - b0.msVeilles) / (b1.veilles - b0.veilles)).toFixed(2) :
+          null };
+    };
+    const pointeur = function (cible, type, x, y, o) {
+      cible.dispatchEvent(new PointerEvent(type, Object.assign({ bubbles: true, cancelable: true, pointerId: 31,
+        pointerType: "mouse", isPrimary: true, clientX: x, clientY: y, button: 0,
+        buttons: type === "pointerup" ? 0 : 1 },
+      o || {})));
+    };
+    const touche = function (type, code) {
+      document.dispatchEvent(new KeyboardEvent(type, { code: code, key: code, bubbles: true }));
+    };
+    const out = {};
+    if (K.etat().ouvert !== false) await K.fermer();
+    if (window.getTrackingActif()) window.stopTracking();
+    await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 0, niveau: 0 }, commandes: "pave" });
+    const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas"), rc = cv.getBoundingClientRect();
+    const cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+    out.repos = await repos(3000);
+    out.clavier = await reveil(function () {
+      touche("keydown", "ArrowLeft");
+      setTimeout(function () { touche("keyup", "ArrowLeft"); }, 120);
+    });
+    const tg = document.querySelector('#kta-vue3d [data-v3d="tg"]');
+    out.pave = tg ? await reveil(function () {
+      const r = tg.getBoundingClientRect();
+      pointeur(tg, "pointerdown", r.left + r.width / 2, r.top + r.height / 2);
+      setTimeout(function () { pointeur(window, "pointerup", 0, 0); }, 120);
+    }) : null;
+    out.souris = await reveil(function () {
+      pointeur(cv, "pointerdown", cx, cy);
+      pointeur(cv, "pointermove", cx + 40, cy + 10);
+      pointeur(cv, "pointerup", cx + 40, cy + 10);
+    });
+    out.molette = await reveil(function () {
+      cv.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 100, clientX: cx,
+        clientY: cy }));
+    }, false);
+    out.taille = await reveil(function () { cv.style.width = "90%"; });
+    cv.style.width = "";
+    await dort();
+    out.filtre = await reveil(function () { window.FilterPanel.setFilters({ structTypes: new Set(["mur"]) }); });
+    window.FilterPanel.setFilters({ structTypes: null });
+    await dort();
+    const st0 = window.getStructures().slice(), pos = K.etat().pos;
+    out.donnees = await reveil(function () {
+      window.setStructures(st0.concat([{ uid: "st_v3d_endormie", type: "pilier-1", level: 0, points: [
+        { x: pos.x + 3 * sc, y: pos.y - 4 * sc }, { x: pos.x + 4 * sc, y: pos.y - 4 * sc },
+        { x: pos.x + 4 * sc, y: pos.y - 5 * sc }, { x: pos.x + 3 * sc, y: pos.y - 5 * sc }] }]));
+    });
+    window.setStructures(st0);
+    await dort();
+    // Suivi : tracker posé à la place, cap simulé (getPlanRelHeading), capteurs simulés par leurs événements.
+    const capAv = window.getPlanRelHeading;
+    let cap = 0, k = 0;
+    window.getPlanRelHeading = function () { return cap; };
+    window.recalerTrackerSurPoint(pos.x, pos.y, 0);
+    if (!window.getTrackingActif()) window.startTracking();
+    K.suivre();
+    await pause(400);
+    out.modeSuivi = K.etat().mode;
+    window.getPlanRelHeading = function () { k++; return cap + (k % 2 ? 0.9 : -0.9); };
+    out.reposSuivi = await repos(2000, function () {
+      window.dispatchEvent(new Event("deviceorientation"));
+      window.dispatchEvent(new Event("devicemotion"));
+    });
+    window.getPlanRelHeading = function () { return cap; };
+    out.capteurCap = await reveil(function () { cap = 25; window.dispatchEvent(new Event("deviceorientation")); });
+    out.capteurPlace = await reveil(function () {
+      window.recalerTrackerSurPoint(pos.x + 2 * sc, pos.y, 0);
+      window.dispatchEvent(new Event("devicemotion"));
+    });
+    out.capSansEvenement = await reveil(function () { cap = 60; });
+    window.getPlanRelHeading = capAv;
+    window.stopTracking();
+    await pause(400);
+    out.modeApres = K.etat().mode;
+    const niveaux = (C.availableLevels || []).filter(function (n) { return n !== C.activeLevel; });
+    if (C.multiLevel === true && niveaux.length) {
+      const n0 = C.activeLevel;
+      K.gesteAnime(false);
+      out.niveauCarte = await reveil(function () { window.ktaSetActiveLevel(niveaux[0]); });
+      out.niveauCarte.niveau = K.etat().niveau === niveaux[0];
+      // Geste animé (fondu) : la boucle reste éveillée tout du long, puis se rendort.
+      K.gesteAnime(true);
+      const g0 = b().images;
+      out.geste = await reveil(function () { window.ktaSetActiveLevel(n0); });
+      out.geste.images = b().images - g0;
+      out.geste.niveau = K.etat().niveau === n0;
+      K.gesteAnime(false);
+    }
+    out.onglet = await reveil(function () { document.dispatchEvent(new Event("visibilitychange")); }, false);
+    out.textures = await reveil(function () { K.basculerTextures(); });
+    K.basculerTextures();
+    await dort();
+    const mc = document.querySelector('#kta-vue3d [data-v3d="miniCarte"]');
+    if (mc && K.etat().miniCarte) {
+      const montree = K.etat().miniCarte.montree;
+      if (montree) { mc.click(); await dort(); }
+      const m0 = K.etat().miniCarte.majs;
+      out.miniCarte = await reveil(function () { mc.click(); }, false);
+      out.miniCarte.majs = K.etat().miniCarte.majs - m0;
+      out.miniCarte.montree = K.etat().miniCarte.montree;
+      if (!montree) { mc.click(); await dort(); }
+    }
+    // Greffe : surImage à chaque image tant qu'elle est posée (contrat de la prise), boucle rendormie au retrait.
+    let n = 0;
+    await dort();
+    const deg = K.greffer({ nom: "v3d-endormie", surImage: function () { n++; } });
+    await pause(500);
+    out.greffe = { surImage: n, eveillee: !b().endormie };
+    deg();
+    out.greffe.rendormie = await dort();
+    // Contexte WebGL perdu : endormie sans image ; repris : la scène est redessinée.
+    const gl = cv.getContext("webgl2") || cv.getContext("webgl"), perte = gl && gl.getExtension("WEBGL_lose_context");
+    if (perte) {
+      await dort();
+      perte.loseContext();
+      await pause(300);
+      const p0 = b().images;
+      await pause(500);
+      out.contexte = { perdu: K.etat().perdu === true, imagesPerdu: b().images - p0, endormie: b().endormie };
+      out.contexte.reprise = await reveil(function () { perte.restoreContext(); });
+    }
+    await K.fermer();
+    return out;
+  });
+  if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(function () { /* page fermée */ });
+  console.log("§ boucle endormie" + (cdp ? " (processeur ralenti × 4)" : ""));
+  const vif = function (q, borne) {
+    return !!q && q.avant && q.apres && q.js !== null && q.js <= (borne || 100) && q.dessin !== null &&
+      q.dessin <= (borne || 100);
+  };
+  const delais = Object.keys(R).filter(function (k) { return R[k] && R[k].js !== undefined; }).map(function (k) {
+    return k + " " + R[k].js + "/" + (R[k].dessin === undefined ? "-" : R[k].dessin);
+  });
+  console.log("  📏 délais action → image JS / image dessinée (ms) : " + delais.join(", "));
+  console.log("  📏 repos : " + R.repos.images + " image(s) JS en 3 s, " + R.repos.veillesParS + " ronde(s)/s de " +
+    R.repos.msVeille + " ms");
+  verifier(R.repos.endormie && R.repos.images === 0, "immobile en libre : aucune image JS en 3 s (" +
+    R.repos.veillesParS + " rondes de la minuterie par seconde)", R.repos);
+  verifier(R.modeSuivi === "suivi" && R.reposSuivi.endormie && R.reposSuivi.images === 0,
+    "immobile en suivi, boussole qui tremble et capteurs qui tirent : aucune image JS en 2 s", R.reposSuivi);
+  verifier(vif(R.clavier), "clavier (← tenu) : image en moins de 100 ms, puis rendormie", R.clavier);
+  verifier(vif(R.pave), "bouton du pavé (tourner) : image en moins de 100 ms, puis rendormie", R.pave);
+  verifier(vif(R.souris), "glisser à la souris sur la scène : image en moins de 100 ms, puis rendormie", R.souris);
+  verifier(R.molette.avant && R.molette.js !== null && R.molette.js <= 100 && R.molette.apres,
+    "molette : la boucle se réveille en moins de 100 ms, puis se rendort", R.molette);
+  verifier(vif(R.taille), "taille du canevas changée : image en moins de 100 ms, puis rendormie", R.taille);
+  verifier(vif(R.filtre), "filtre de la carte : image en moins de 100 ms, puis rendormie", R.filtre);
+  verifier(!!R.donnees && R.donnees.js !== null && R.donnees.js <= 100 && R.donnees.dessin !== null &&
+    R.donnees.dessin <= 1000 && R.donnees.apres,
+  "données changées : réveil en moins de 100 ms, image après la rafale (" + R.donnees.dessin + " ms)", R.donnees);
+  verifier(vif(R.capteurCap), "suivi, cap de l'appareil tourné (deviceorientation) : image en moins de 100 ms",
+    R.capteurCap);
+  verifier(vif(R.capteurPlace), "suivi, tracker déplacé (devicemotion) : image en moins de 100 ms", R.capteurPlace);
+  verifier(vif(R.capSansEvenement, 400), "suivi, cap changé sans événement : rattrapé par la ronde de la minuterie (" +
+    R.capSansEvenement.dessin + " ms ≤ 400)", R.capSansEvenement);
+  verifier(R.modeApres === "libre", "tracker arrêté : retour en libre, vue endormie", { mode: R.modeApres });
+  if (R.niveauCarte) {
+    verifier(vif(R.niveauCarte, 400) && R.niveauCarte.niveau, "niveau actif changé depuis la carte : " +
+      "scène du niveau en " + R.niveauCarte.dessin + " ms (ronde ≤ 400)", R.niveauCarte);
+    verifier(vif(R.geste, 400) && R.geste.niveau && R.geste.images > 10, "geste de passage animé : boucle éveillée " +
+      "tout du long (" + R.geste.images + " images), puis rendormie", R.geste);
+  } else pb("boucle endormie : le relevé fictif n'est pas multi-niveau, niveau et geste non joués");
+  verifier(R.onglet.avant && R.onglet.js !== null && R.onglet.js <= 100 && R.onglet.apres,
+    "onglet revu (visibilitychange) : réveil en moins de 100 ms", R.onglet);
+  verifier(vif(R.textures), "🧱 de ⚙️ : image en moins de 100 ms, puis rendormie", R.textures);
+  // Mini-carte : canevas 2D à part, la scène n'a pas à être redessinée.
+  verifier(!!R.miniCarte && R.miniCarte.avant && R.miniCarte.js !== null && R.miniCarte.js <= 100 &&
+    R.miniCarte.montree && R.miniCarte.majs > 0 && R.miniCarte.apres,
+  "mini-carte remontrée : réveil en moins de 100 ms, médaillon peint, puis rendormie", R.miniCarte);
+  verifier(R.greffe.surImage >= 15 && R.greffe.eveillee && R.greffe.rendormie, "greffe posée : surImage à chaque " +
+    "image (" + R.greffe.surImage + " en 0,5 s), boucle rendormie au retrait", R.greffe);
+  verifier(!!R.contexte && R.contexte.perdu && R.contexte.imagesPerdu === 0 && R.contexte.endormie &&
+    R.contexte.reprise.dessin !== null && R.contexte.reprise.dessin <= 1000 && R.contexte.reprise.apres,
+  "contexte WebGL perdu : aucune image ; repris : scène redessinée (" + (R.contexte && R.contexte.reprise.dessin) +
+    " ms), puis rendormie", R.contexte);
 }
 
 // ── Changement de niveau sur un relevé lourd (KTA_V3D_SEUL=cacheniveaux ; vue3dNiveaux.js > _cacheNiveau) : relevé FICTIF
@@ -7575,8 +7810,9 @@ async function sectionCamera(page) {
     await images(2);
     r.surface = { etat: K.etat().mesure,
       attendu: window.I18n.t("measure.label.surface", { val: window.formatSurface(window.calculSurface(), 1) }) };
+    // Désarmé par programme (sans toucher) : la vue endormie le voit à la ronde de sa minuterie (≤ 250 ms).
     window._desactiverTousLesModes();
-    await images(2);
+    for (let i = 0; i < 40 && K.etat().mesure && K.etat().mesure.affiche; i++) await images(1);
     r.desarme = K.etat().mesure;
     if (window.resetMesure) window.resetMesure();
 
@@ -8697,6 +8933,11 @@ async function sectionAddonsVisibles(nav) {
       // Deux visibles : 🎮 ouvre le choix, « Lancer » sur le second.
       let b = await ouvrir();
       out.bouton = !!b;
+      // 🎮 en première ligne de la tuile (en bas, la tuile qui défile le cachait) : premier enfant montré.
+      const montres = b ? Array.prototype.filter.call(b.parentNode.children, function (c) {
+        return c.getClientRects().length > 0;
+      }) : [];
+      out.premier = montres[0] === b;
       if (b) b.click();
       for (let i = 0; i < 40 && !document.getElementById("kta-confirm-oui"); i++) await pause(50);
       const radios = Array.prototype.slice.call(document.querySelectorAll('input[name="kta-confirm-choix"]'));
@@ -8722,8 +8963,8 @@ async function sectionAddonsVisibles(nav) {
       out.memoire = localStorage.getItem("myktamap_addons_v1");
       return out;
     });
-    verifier(r.bouton && r.choix === "essai,essai2" && r.tuileFermee && r.choisi === "essai2",
-      "add-ons : 🎮 dans la tuile ⚙️ de la vue 3D, choix entre les add-ons visibles, « Lancer » lance celui choisi", r);
+    verifier(r.bouton && r.premier && r.choix === "essai,essai2" && r.tuileFermee && r.choisi === "essai2",
+      "add-ons : 🎮 en première ligne de la tuile ⚙️ de la vue 3D, choix entre les add-ons visibles, « Lancer » lance celui choisi", r);
     verifier(r.direct === "essai" && !r.fenetre && r.masque &&
       r.memoire === JSON.stringify({ essai2: false, essai: false }),
       "add-ons : un seul allumé → lancé sans choix ; aucun → 🎮 masqué ; interrupteurs retenus sur l'appareil", r);
@@ -8998,13 +9239,25 @@ async function sectionTuileDefile(nav) {
       }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
+    // État de toutes les lignes de la tuile et de la vue : une ligne qui aurait agi le change.
+    const sigTuile = function () {
+      return page.evaluate(function () {
+        const t = document.getElementById("kta-v3d-reglages"), e = window.KtaVue3D.etat();
+        return Array.prototype.map.call(t.querySelectorAll("[data-v3d]"), function (b) {
+          return b.dataset.v3d + ":" + (b.getAttribute("aria-pressed") || "") + ":" + b.textContent.trim();
+        }).join("|") + "#" + [e.vue, e.mode, e.rendu, e.hauteur, !t.hidden].join(",");
+      });
+    };
     const mesurer = async function () {
+      const sigAvant = await sigTuile();
       const p0 = await page.evaluate(function () {
         const t = document.getElementById("kta-v3d-reglages");
         t.scrollTop = 0;
         const rt = t.getBoundingClientRect();
-        // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir).
-        const lignes = Array.prototype.map.call(t.querySelectorAll(".kta-v3d-btn-mode"), function (el) {
+        // Point de départ dans le bas de la tuile (le doigt remonte de 120 px sans en sortir). Pas sur ⛏️ ni 🎮 :
+        // leur action ouvre une fenêtre (plan multi-niveau, Cavale allumé) qui prendrait le geste si elle partait.
+        const lignes = Array.prototype.map.call(t.querySelectorAll(
+          '.kta-v3d-btn-mode:not([data-v3d="hauteur"]):not([data-v3d="addons"])'), function (el) {
           return el.getBoundingClientRect();
         }).filter(function (r) { const c = r.top + r.height / 2; return c > rt.top + 150 && c < rt.bottom - 10; });
         const b = lignes[0];
@@ -9016,6 +9269,7 @@ async function sectionTuileDefile(nav) {
       await glisser(Math.round(p0.x), Math.round(p0.y));
       await page.waitForTimeout(300);
       p0.defile = await page.evaluate(function () { return document.getElementById("kta-v3d-reglages").scrollTop; });
+      p0.inchangee = (await sigTuile()) === sigAvant;
       return p0;
     };
     await page.evaluate(async function () {
@@ -9030,6 +9284,97 @@ async function sectionTuileDefile(nav) {
     const ligne = await mesurer();
     verifier(ligne.deborde && ligne.surLigne && ligne.defile > 20, "tuile ⚙️ en paysage bas (852 × 393), au doigt : " +
       "un glisser commencé sur une ligne de réglage la fait défiler (" + ligne.defile + " px)", ligne);
+    verifier(ligne.inchangee, "tuile ⚙️ au doigt : ce glisser ne déclenche pas la ligne touchée (action au lâcher, " +
+      "sans défilement)", ligne);
+    // Indice de suite (vue3dInterface.js > _monterSuiteReglages) : montré en haut d'une tuile qui déborde, absent au
+    // bout du défilement, de retour en remontant ; un toucher sur le chevron défile ; absent si rien ne déborde.
+    const suite = function () {
+      return page.evaluate(function () {
+        const t = document.getElementById("kta-v3d-reglages"), s = t.querySelector(".kta-v3d-reglages-suite");
+        const b = s && s.querySelector("button");
+        const vu = !!s && s.getClientRects().length > 0;
+        const rt = t.getBoundingClientRect(), rb = vu ? b.getBoundingClientRect() : null;
+        return { vu: vu, haut: t.scrollTop, deborde: t.scrollHeight > t.clientHeight + 2,
+          // Chevron au bas visible de la tuile, touchable (le point du milieu tombe sur lui).
+          bas: vu ? Math.round(rt.bottom - rb.bottom) : null,
+          touchable: vu ? !!b.contains(document.elementFromPoint(rb.left + rb.width / 2, rb.top + rb.height / 2)) :
+            false,
+          icone: !!b && !!b.querySelector("svg.kta-ico-chevron-down"),
+          sous: vu ? (function (el) { return el ? el.tagName + "." + String(el.className && el.className.baseVal !==
+            undefined ? el.className.baseVal : el.className) : null; })(document.elementFromPoint(rb.left +
+            rb.width / 2, rb.top + rb.height / 2)) : null };
+      });
+    };
+    const fixer = function (haut) {
+      return page.evaluate(function (h) {
+        const t = document.getElementById("kta-v3d-reglages");
+        t.scrollTop = h === "bout" ? t.scrollHeight : h;
+      }, haut);
+    };
+    await fixer(0); await page.waitForTimeout(150);
+    const su0 = await suite();
+    await fixer("bout"); await page.waitForTimeout(150);
+    const su1 = await suite();
+    await fixer(0); await page.waitForTimeout(150);
+    const su2 = await suite();
+    if (su2.vu) {
+      const rb = await page.locator("#kta-v3d-reglages .kta-v3d-reglages-suite button").boundingBox();
+      await page.touchscreen.tap(rb.x + rb.width / 2, rb.y + rb.height / 2);
+      await attendre(page, function () { return document.getElementById("kta-v3d-reglages").scrollTop > 40; },
+        2000).catch(function () {});
+    }
+    const su3 = await suite();
+    // Au clavier : Entrée sur le chevron défile aussi (le click du clavier, sans pointerdown).
+    await fixer(0); await page.waitForTimeout(800);
+    await page.evaluate(function () {
+      document.querySelector("#kta-v3d-reglages .kta-v3d-reglages-suite button").focus();
+    });
+    await page.keyboard.press("Enter");
+    await attendre(page, function () { return document.getElementById("kta-v3d-reglages").scrollTop > 40; },
+      2000).catch(function () {});
+    su3.clavier = (await suite()).haut;
+    verifier(su0.vu && su0.deborde && su0.icone && su0.touchable && su0.bas >= 0 && su0.bas <= 12 && !su1.vu &&
+      su2.vu && su3.haut > 40 && su3.clavier > 40, "tuile ⚙️ qui déborde : chevron de suite au bas visible, absent " +
+      "au bout du défilement, revenu en remontant ; un toucher dessus défile (" + su3.haut + " px), Entrée aussi (" +
+      su3.clavier + " px)", { su0, su1, su2, su3 });
+    // Ligne 🧭 Boussole : un toucher bref bascule une fois (au lâcher), un clic de souris une fois (au pointerdown, le
+    // click qui suit ignoré), Entrée une fois (le click du clavier) ; la tuile reste ouverte.
+    const SEL_B = '#kta-v3d-reglages [data-v3d="boussole"]';
+    const etatB = function () {
+      return page.evaluate(function (sel) {
+        return document.querySelector(sel).getAttribute("aria-pressed") + "/" +
+          !document.getElementById("kta-v3d-reglages").hidden;
+      }, SEL_B);
+    };
+    await page.evaluate(function (sel) { document.querySelector(sel).scrollIntoView({ block: "center" }); }, SEL_B);
+    await page.waitForTimeout(300);
+    const bb = await page.locator(SEL_B).boundingBox();
+    const tb = { avant: await etatB() };
+    await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.waitForTimeout(400);
+    tb.doigt = await etatB();
+    await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.waitForTimeout(400);
+    tb.souris = await etatB();
+    await page.waitForTimeout(800);
+    await page.evaluate(function (sel) { document.querySelector(sel).focus(); }, SEL_B);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    tb.clavier = await etatB();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    tb.retour = await etatB();
+    const ouvert = function (v) { return /\/true$/.test(v); };
+    const pressee = function (v) { return v.split("/")[0]; };
+    verifier(pressee(tb.doigt) !== pressee(tb.avant) && pressee(tb.souris) === pressee(tb.avant) &&
+      pressee(tb.clavier) !== pressee(tb.avant) && pressee(tb.retour) === pressee(tb.avant) &&
+      [tb.doigt, tb.souris, tb.clavier, tb.retour].every(ouvert),
+    "ligne 🧭 de la tuile ⚙️ : un toucher, un clic de souris et Entrée la basculent chacun une fois, tuile ouverte", tb);
+    await page.setViewportSize({ width: 852, height: 1400 });
+    await page.waitForTimeout(400);
+    await fixer(0); await page.waitForTimeout(150);
+    const su4 = await suite();
+    verifier(!su4.deborde && !su4.vu, "tuile ⚙️ qui tient sans défiler (852 × 1400) : pas de chevron", su4);
   } finally {
     await ctx.close();
   }
@@ -13961,6 +14306,148 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
   return { ctx: ctx, page: page, erreurs: erreurs };
 }
 
+// ── 60. Filtre changé sans tout refaire (vue3d.js > _reindexer({ filtres }), _sigFiltres, _contenuTuiles ;
+// vue3dOutils.js > _reprendreTuiles ; KTA_V3D_SEUL=filtresincr) ────────────────────────────────────────────────────────
+// Plan FICTIF en mémoire, niveaux −1, 0, +1 (voisins « Tous ») : piliers de la session et d'un calque, front et mur en
+// ligne qui traversent le plan, zones, tracés, POI (dont une plaque posée sur un pilier), zone jonction 0 ↔ +1 dont
+// les piliers du +1 sont dessinés par le 0. Chaque étape change le ≡ de la carte, laisse la vue se refaire, relève
+// l'empreinte de la scène (etat({ scene }) : tuiles, voisins, volumes, compteurs), puis rouvre la vue au même endroit
+// (reconstruction complète, mêmes filtres) et compare. Preuve que la scène refaite en partie est la scène entière :
+// ni objet fantôme, ni objet perdu, sur le niveau actif comme sur les voisins.
+async function sectionFiltresIncrementaux(nav) {
+  const nom = "§ 60 ";
+  console.log("§ 60 — filtre changé sans tout refaire : même scène qu'une reconstruction complète");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-filtresincr", [-1, 0, 1], { "1": -21, "0": -25, "-1": -29 },
+    { "1": 2.5, "0": 2.5, "-1": 2.5 }, function () {
+      const P = window.__fxP;
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      const carre = function (x, z, c) { return rect(x - c, z - c, x + c, z + c); };
+      window.ktaNiveauxOccupes = function () { return [-1, 0, 1]; };
+      const st = [], emb = [];
+      for (let x = -28; x <= 28; x += 8) {
+        for (let z = -28; z <= 28; z += 8) {
+          st.push({ uid: "st_fi_0_" + x + "_" + z, type: "pilier-1", level: 0, points: carre(x + 1, z + 1, 0.8) });
+          emb.push({ uid: "st_fi_c_" + x + "_" + z, type: "pilier-2", level: 0, layerId: "lc_fi",
+            points: carre(x + 5, z + 5, 0.6) });
+          emb.push({ uid: "st_fi_m_" + x + "_" + z, type: "pilier-2", level: -1, points: carre(x + 3, z + 3, 0.7) });
+        }
+      }
+      st.push({ uid: "st_fi_a", type: "pilier-1", level: 1, points: rect(9.5, 3.5, 10.5, 4.5) });
+      st.push({ uid: "st_fi_b", type: "pilier-1", level: 1, points: rect(16.5, -4.5, 17.5, -3.5) });
+      st.push({ uid: "st_fi_h", type: "pilier-1", level: 1, points: carre(40, 30, 1) });
+      emb.push({ uid: "st_fi_front", type: "front-1", level: 0, layerId: "lc_fi",
+        points: [P(-60, -18), P(-20, -19), P(20, -17), P(60, -18)] });
+      emb.push({ uid: "st_fi_mur", type: "mur-ligne", level: 0, points: [P(-36, -30), P(-36, 30)] });
+      window.setStructures(st);
+      window.getAllEmbeddedStructures = function () { return emb; };
+      window.setZones([
+        { uid: "zn_fi_pente", type: "pente", level: 0, niveaux: [0, 1], points: rect(4, -6, 20, 6) },
+        { uid: "zn_fi_eau", type: "eau", level: 0, points: rect(-16, 8, -6, 14) },
+        { uid: "zn_fi_ina", type: "inaccessible", level: 0, points: rect(-30, -5, -24, 5) },
+        { uid: "zn_fi_rb", type: "remblais", level: 0, points: rect(22, 10, 30, 16) },
+        { uid: "zn_fi_eau_m", type: "eau", level: -1, points: rect(-10, -10, 0, 0) }]);
+      window.setRoads([
+        { uid: "rd_fi_0", type: "principal", level: 0, points: [P(-30, 0), P(2, 0)] },
+        { uid: "rd_fi_s", type: "secondaire", level: 0, points: [P(-10, -24), P(-10, 24)] },
+        { uid: "rd_fi_j", type: "jonction", level: 0, fromLevel: 0, toLevel: 1, points: [P(0, 0), P(30, 0)] },
+        { uid: "rd_fi_1", type: "principal", level: 1, points: [P(28, 0), P(60, 0)] },
+        { uid: "rd_fi_m", type: "principal", level: -1, points: [P(-30, 10), P(30, 10)] }]);
+      const poi = function (uid, nom, x, z, level, tag) {
+        const q = P(x, z);
+        return { id: uid, uid: uid, nom: nom, x: q.x, y: q.y, level: level, tags: [tag] };
+      };
+      window.setEditorPoints([poi("pt_fi_s", "Salle fictive", -4, 4, 0, "salle"),
+        poi("pt_fi_d", "Danger fictif", -14, -6, 0, "danger"),
+        poi("pt_fi_p", "Plaque fictive", 2.6, -6, 0, "plaque"),
+        poi("pt_fi_m", "Salle du dessous", 6, 12, -1, "salle")]);
+      window.dataLayerGroups.lc_fi = L.layerGroup().addTo(window.map);
+    });
+  const page = t.page;
+  try {
+    // Relevé après la scène refaite par le filtre, puis vue rouverte au même endroit (mêmes filtres) : empreintes.
+    const comparer = async function (rendu, etiquette, changer) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D, e0 = K.etat();
+        const r0 = e0.reindexations;
+        window.__fiChanger[q.etape]();
+        await window.__fxImages(90);
+        const e1 = K.etat({ scene: true });
+        const partiel = { reindex: e1.reindexations - r0, reprises: e1.tuilesReprises, scene: e1.scene };
+        await window.__fxOuvrir(8, 2, 150, 0, q.rendu);
+        K.reglerNiveauxVus("tous");
+        await window.__fxImages(90);
+        const e2 = K.etat({ scene: true });
+        const a = JSON.stringify(partiel.scene), b = JSON.stringify(e2.scene);
+        let ecart = null;
+        if (a !== b) {
+          const A = partiel.scene, B = e2.scene;
+          ecart = Object.keys(B).filter(function (k) { return JSON.stringify(A[k]) !== JSON.stringify(B[k]); })
+            .map(function (k) {
+              if (typeof B[k] !== "object" || !B[k]) return k;
+              const ks = Object.keys(Object.assign({}, A[k] || {}, B[k]));
+              return k + ":" + ks.filter(function (j) {
+                return JSON.stringify((A[k] || {})[j]) !== JSON.stringify(B[k][j]);
+              }).slice(0, 6).join(",");
+            });
+        }
+        return { reindex: partiel.reindex, reprises: partiel.reprises, egal: a === b, ecart: ecart,
+          tuiles: Object.keys(e2.scene.tuiles).length, voisins: Object.keys(e2.scene.voisins).join(","),
+          compte: e2.scene.compte };
+      }, { etape: changer, rendu: rendu });
+      verifier(r.egal && r.reindex === 1, nom + rendu + " — " + etiquette + " : même scène qu'une vue rouverte (" +
+        r.tuiles + " tuiles, voisins " + r.voisins + ", " + r.reprises + " reprises)", r);
+      return r;
+    };
+    await page.evaluate(function () {
+      const FP = window.FilterPanel, C = window.APP_CONFIG, g = window.dataLayerGroups.lc_fi;
+      const tout = function (l, sauf) { return new Set(l.filter(function (x) { return sauf.indexOf(x) < 0; })); };
+      window.__fiChanger = {
+        pilier: function () { FP.setFilters({ structTypes: tout(["pilier-1", "pilier-2", "front-1", "mur-ligne"], ["pilier-1"]) }); },
+        eau: function () { FP.setFilters({ zoneTypes: tout(["eau", "inaccessible", "remblais", "pente"], ["eau"]) }); },
+        secondaire: function () {
+          FP.setFilters({ roadTypes: tout(["principal", "secondaire", "jonction"], ["secondaire"]) });
+        },
+        danger: function () { FP.setFilters({ tags: tout(["salle", "danger", "plaque"], ["danger"]) }); },
+        calque: function () { window.map.removeLayer(g); FP.setFilters({}); },
+        calqueRemis: function () { g.addTo(window.map); FP.setFilters({}); },
+        dessous: function () { C.visibleLevels = [0, 1]; window.appliquerFiltreNiveau(); },
+        toutAfficher: function () {
+          C.visibleLevels = [-1, 0, 1]; window.appliquerFiltreNiveau();
+          FP.setFilters({ structTypes: null, zoneTypes: null, roadTypes: null, tags: null });
+        }
+      };
+    });
+    for (const rendu of ["mixte", "structures", "galerie"]) {
+      await page.evaluate(async function (rd) {
+        await window.__fxOuvrir(8, 2, 150, 0, rd);
+        window.KtaVue3D.reglerNiveauxVus("tous");
+        await window.__fxImages(60);
+      }, rendu);
+      const etapes = [["pilier", "pilier-1 masqué (session, empruntés du +1, plaque déplacée)"],
+        ["eau", "zone « eau » masquée en plus"], ["secondaire", "tracé secondaire masqué en plus (liseré en galerie)"],
+        ["danger", "tag « danger » masqué en plus"], ["calque", "calque décoché (pilier-2 et front)"],
+        ["calqueRemis", "calque recoché"], ["dessous", "niveau −1 masqué (voisin retiré)"],
+        ["toutAfficher", "« Tout afficher »"]];
+      let reprises = 0;
+      for (const et of etapes) reprises += (await comparer(rendu, et[1], et[0])).reprises;
+      verifier(reprises > 0, nom + rendu + " : des tuiles reprises telles quelles (" + reprises + " sur les étapes)",
+        reprises);
+    }
+    // Notification sans changement (appliquerFiltreNiveau, 200 ms après une case) : rien n'est refait.
+    const n = await page.evaluate(async function () {
+      const K = window.KtaVue3D, e0 = K.etat();
+      window.FilterPanel.onLevelChange();
+      await window.__fxImages(20);
+      const e1 = K.etat();
+      return { reindex: e1.reindexations - e0.reindexations, sautes: e1.filtresSautes - e0.filtresSautes };
+    });
+    verifier(n.reindex === 0 && n.sautes === 1, nom + "notification du ≡ sans changement : scène gardée", n);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
 // ── 59. Mini-carte et bandeau de guidage au téléphone (vue3dOutils.js > _majSousHaut, _majMiniCarteCote, ResizeObserver de
 // _brancher ; css/vue3d.css > .kta-v3d-mc-cote ; KTA_V3D_SEUL=mcbandeau) ─────────────────────────────────────────────
 // iPhone émulé (descripteurs Playwright, iPhone SE et iPhone 15 couchés), plan FICTIF en mémoire, itinéraire guidé.
@@ -14235,6 +14722,36 @@ async function sectionPrise(nav) {
       retirer();
       await window.__fxImages(2);
       out.placer.retrait = { pos: rel(), cap: K.etat().cap, greffe: K.etat().greffe };
+      // ── saut (o.saut) et modèle du véhicule ──
+      retirer = K.greffer(g);
+      const derriere = P(-6, 0), dansPilier = P(0, 0), horsImage = { x: -50, y: P(0, 0).y }, surVoiture = P(15, 0);
+      const sa = { normal: ctx.placer(derriere.x, derriere.y) };
+      sa.pilier = ctx.placer(dansPilier.x, dansPilier.y, 10, { saut: true });
+      sa.horsImage = ctx.placer(horsImage.x, horsImage.y, 10, { saut: true });
+      sa.voiture = ctx.placer(surVoiture.x, surVoiture.y, 10, { saut: true });
+      sa.apresRefus = rel(); sa.capRefus = K.etat().cap;
+      const trkS = window.getTrackingActif;
+      window.getTrackingActif = function () { return true; };
+      try { sa.tracker = ctx.placer(derriere.x, derriere.y, 10, { saut: true }); } finally {
+        window.getTrackingActif = trkS;
+      }
+      sa.saut = ctx.placer(derriere.x, derriere.y, 270, { saut: true });
+      sa.apres = rel(); sa.cap = K.etat().cap; sa.niveau = K.etat().niveau; sa.mode = K.etat().mode;
+      sa.chute = !!K.etat().chute;
+      sa.pasEnsuite = ctx.placer(P(-7, 0).x, P(-7, 0).y);
+      const geo = ctx.modele("vehicule"), geo2 = ctx.modele("vehicule", { carrosserie: "#2244aa" });
+      if (geo) geo.computeBoundingBox();
+      sa.modele = geo ? { tri: geo.attributes.position.count / 3, couleur: !!geo.attributes.color,
+        boite: [geo.boundingBox.max.x - geo.boundingBox.min.x, geo.boundingBox.max.z - geo.boundingBox.min.z,
+          geo.boundingBox.min.y], differe: !!geo2 && geo2.attributes.color.array.join() !==
+          geo.attributes.color.array.join(), autre: ctx.modele("ossuaire"), malforme: !!ctx.modele("vehicule",
+          { carrosserie: "red" }) } : null;
+      if (geo) geo.dispose();
+      if (geo2) geo2.dispose();
+      retirer();
+      await window.__fxImages(2);
+      sa.retrait = { pos: rel(), greffe: K.etat().greffe, modeleHors: null };
+      out.saut = sa;
       // ── masquerPoi ──
       retirer = K.greffer(g);
       const a = P(12, 0), b = P(18, 0), c15 = P(15, 0);
@@ -14352,6 +14869,22 @@ async function sectionPrise(nav) {
     verifier(pl.trk && pl.renduRetenu === "mixte", nom + "placer : tracker et rendu retenu intacts", pl);
     verifier(pres(pl.retrait.pos, 5, 0) && Math.round(pl.retrait.cap) === 90 && pl.retrait.greffe === null,
       nom + "placer : la greffe retirée, la vue revient à sa place et à son cap d'avant", pl.retrait);
+    const Sa = R.saut;
+    verifier(Sa.normal === false && Sa.pilier === false && Sa.horsImage === false && Sa.voiture === false &&
+      Sa.tracker === false && pres(Sa.apresRefus, 5, 0) && Math.round(Sa.capRefus) === 90,
+      nom + "saut : refusé dans le pilier, hors de l'image, sur le véhicule, tracker en marche ; rien ne bouge " +
+      "(le pas normal à travers le pilier reste refusé)", Sa);
+    verifier(Sa.saut === true && pres(Sa.apres, -6, 0) && Math.round(Sa.cap) === 270 && Sa.niveau === 0 &&
+      Sa.mode === "libre" && !Sa.chute && Sa.pasEnsuite === true,
+      nom + "saut : par-dessus le pilier vers une place libre, même niveau, cap posé, sans chute, la marche reprend",
+      Sa);
+    verifier(pres(Sa.retrait.pos, 5, 0) && Sa.retrait.greffe === null,
+      nom + "saut : la greffe retirée, la vue revient à sa place d'avant", Sa.retrait);
+    const Mo = Sa.modele;
+    verifier(!!Mo && Mo.tri > 100 && Mo.couleur && Mo.boite[0] <= 3.2 + 1e-6 && Mo.boite[1] <= 1.4 + 1e-6 &&
+      Math.abs(Mo.boite[2]) < 0.01 && Mo.differe && Mo.autre === null && Mo.malforme === true,
+      nom + "modele(\"vehicule\") : géométrie neuve du volume de la vue (" + (Mo && Mo.tri) + " triangles, dans " +
+      "3,2 × 1,4 m, au sol), carrosserie au choix, autre nom refusé (null), couleur mal formée ignorée", Mo);
     const M = R.masque;
     verifier(M.avant.veh && M.avant.bloque === true && M.avant.libre === false, nom + "masquerPoi : sans masque, " +
       "le véhicule est dessiné et arrête le pas (bloque, libre)", M.avant);
@@ -20631,8 +21164,11 @@ async function sectionReglagesLegers(nav) {
       const r = [];
       for (const v of [1, 1.5, 3, 2]) {
         Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: function () { return v; } });
-        window.KtaVue3D.etat();
-        await new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); });
+        // Vue endormie : relue à la ronde de sa minuterie (≤ 250 ms), sans événement de la page.
+        const voulue = Math.min(v, 2);
+        for (let i = 0; i < 40 && window.KtaVue3D.etat().densite !== voulue; i++) {
+          await new Promise(function (ok) { requestAnimationFrame(ok); });
+        }
         r.push([v, window.KtaVue3D.etat().densite]);
       }
       return r;
@@ -22833,6 +23369,7 @@ async function sectionCapture(nav) {
       await page.evaluate(function () { return window.ktaChargerVue3D(); });
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionBoucleRepos(page);
+      await sectionBoucleEndormie(page);
     } else if (SEUL === "chatieremasse") {
       ouvert = true;
       await page.evaluate(function () { return window.ktaChargerVue3D(); });
@@ -23199,7 +23736,9 @@ async function sectionCapture(nav) {
         window.getPlanRelHeading = window.__v3dCapVrai;
         window.startTracking();
       });
-      await page.waitForTimeout(200);
+      // Tracker relancé par programme, sans capteur ni toucher : la vue endormie le voit à la ronde de sa minuterie.
+      await attendre(page, function () { return window.KtaVue3D.etat().suiviDispo === true; }, 1000)
+        .catch(function () {});
       verifier(await page.evaluate(function () { return window.KtaVue3D.etat().suiviDispo; }) === true,
         "tracker relancé : 🧭 de nouveau disponible");
 
@@ -23221,14 +23760,14 @@ async function sectionCapture(nav) {
             "ui.group.traces",
             "ui.group.zones",
             "ui.group.structures",
-            "vue3d.suivre", "vue3d.plongee",
+            "vue3d.addons", "vue3d.suivre", "vue3d.plongee",
             window.APP_CONFIG.multiLevel === true ? "vue3d.hauteurNiveaux" : "vue3d.hauteur",
             "vue3d.hauteurMoins", "vue3d.hauteurPlus",
             "vue3d.passerStructures", "vue3d.texturesMontrer", "vue3d.texturesHdMontrer", "vue3d.lignesSolMontrer",
             "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
             "vue3d.guidageMontrer", "vue3d.fichesMontrer",
             "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
-            "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.capturerAide", "vue3d.addons"].map(function (k) {
+            "vue3d.niveauxVus.mienAide", "vue3d.estomperAide", "vue3d.capturerAide"].map(function (k) {
             const t = window.I18n.t(k, { n: window.FilterPanel.nbActifs() });
             return t;
           }) };
@@ -26468,6 +27007,7 @@ async function sectionCapture(nav) {
       await sectionChatiereMasse(page);
       await sectionCacheNiveaux(page);
       await sectionBoucleRepos(page);
+      await sectionBoucleEndormie(page);
       await sectionFrontTrace(page);
       await sectionMonteeCamera(page);
       await sectionMurPlafond(page);
@@ -27540,8 +28080,8 @@ async function sectionCapture(nav) {
         { six: GR.stick6, tenu: GR.stickTenu, cote: GR.stickCote });
       verifier(GR.lances === GR.pave6.codes.length + GR.clavier + GR.stick6,
         "code : chaque « bas6 » lance l'add-on dont le manifeste le déclare (" + GR.lances + " lancements)", GR.lances);
-      verifier(GR.registre.noms === "mkmg" && GR.registre.entree === "js/coeur.js" && GR.registre.secret === true &&
-        GR.registre.inconnu === null, "registre : add-ons lus dans addons/index.json et leurs manifestes, code " +
+      verifier(GR.registre.noms === "mkmg,cavale" && GR.registre.entree === "js/coeur.js" && GR.registre.secret === true &&
+        GR.registre.inconnu === null, "registre : add-ons lus dans addons/index.json et leurs manifestes (mkmg, cavale ; bibliothèque absente), code " +
         "inconnu sans add-on", GR.registre);
 
       // ── 23. Add-on « mkmg » (jeu en vagues) : refus, confirmation, partie, masquage, endurance, cible, sortie ──
@@ -29329,6 +29869,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "feuille") await sectionFeuilleRoute(nav);
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
+    if (!SEUL || SEUL === "filtresincr") await sectionFiltresIncrementaux(nav);
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);
     if (!SEUL || SEUL === "capture") {
       await sectionCapture(nav);

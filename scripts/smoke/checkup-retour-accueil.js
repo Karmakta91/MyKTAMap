@@ -11,7 +11,8 @@
 // d'état d'un plan rouvert suit encore sa hauteur. Vue retrouvée (js/vuePlan.js) : centre, zoom et niveau après
 // l'accueil et après rechargement de la page ; suivi actif à la fermeture → dernière position du tracker, suivi
 // arrêté ; empreinte d'image changée → cadrage par défaut ; vue hors de l'image bornée, niveau inconnu → défaut ;
-// vue transférée puis purgée avec les données du plan.
+// vue transférée puis purgée avec les données du plan. Téléphone (toucher) : carte du plan fermée, puis carte de
+// l'accueil refaite, en plein pincement → le geste à deux doigts suivant ne fait plus bouger la carte démontée.
 // Mesures (CDP Performance.getMetrics après ramasse-miettes) imprimées : tas JS, nœuds, images de la carte.
 // RA_ZIP=<chemin d'un ZIP de plan> : mesure ce plan-là au lieu du relevé fictif (rien de lui n'est imprimé hors
 // chiffres) ; RA_MESURE_SEULE=1 : imprime les mesures sans juger (comparaison avec une version antérieure) ;
@@ -403,6 +404,89 @@ function verifier(c, msg, detail) {
     verifier(purge.transfere && purge.purge, "vue transférée avec les données du plan, retirée à sa suppression", purge);
     await retourAccueil();
     verifier(erreurs.length === 0, "aucune erreur de page sur tout le parcours", erreurs);
+
+    // ── 7. Téléphone : pincement coupé par le démontage d'une carte (map.js > _ktaFinPincementAuDemontage) ──
+    // Carte du plan fermée en plein pincement, puis carte de l'accueil refaite en plein pincement : le geste suivant
+    // à deux doigts ne doit plus faire bouger la carte morte (31 `_leaflet_pos` par geste avant correction).
+    if (!ZIP) {
+      const ctxTel = await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const tel = await ctxTel.newPage();
+      await tel.addInitScript(function (ls) {
+        for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+      }, Object.assign({ "myktamap_osm_view_opt_in": "1" }, LS_PREGATES));
+      const errTel = [];
+      tel.on("pageerror", function (e) { errTel.push(String(e && e.message)); });
+      const cdpTel = await ctxTel.newCDPSession(tel);
+      const doigts = function (type, pts) {
+        return cdpTel.send("Input.dispatchTouchEvent", { type: type, touchPoints: pts.map(function (q, i) {
+          return { x: q[0], y: q[1], id: i };
+        }) });
+      };
+      // Pincement de `n` images autour de (x, y) ; `pendant` est appelé après 4 images, doigts posés.
+      const pincer = async function (x, y, n, pendant) {
+        await doigts("touchStart", [[x - 30, y]]);
+        await doigts("touchStart", [[x - 30, y], [x + 30, y]]);
+        for (let i = 1; i <= n; i++) {
+          if (i === 5 && pendant) { await pendant(); await tel.waitForTimeout(300); }
+          await doigts("touchMove", [[x - 30 - i * 2, y], [x + 30 + i * 2, y]]);
+          await tel.waitForTimeout(16);
+        }
+        await doigts("touchEnd", []);
+        await tel.waitForTimeout(400);
+      };
+      await tel.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+      await attendre(tel, function () {
+        return !!window.PlanRegistry && window.PlanRegistry.getAll().some(function (p) { return /fictif/i.test(p.name || ""); });
+      }, 20000);
+      await tel.waitForTimeout(1500);
+      await tel.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
+      await tel.evaluate(function () {
+        const p = window.PlanRegistry.getAll().find(function (x) { return /fictif/i.test(x.name || ""); });
+        window.chargerPlanDuRegistre(p.id);
+      });
+      await attendre(tel, function () {
+        return !!(window.L && window.map instanceof window.L.Map) && window.ktaPlanAffiche() && !!window._currentLoadedPlanId;
+      }, 30000);
+      await tel.waitForTimeout(2000);
+      await tel.evaluate(function () {
+        const b = document.querySelector('#kta-session-modal [data-action="keep"]');
+        if (b) b.click();
+        // Calage fictif (en mer) : la carte OSM de l'accueil s'affiche pour ce plan.
+        const id = window._currentLoadedPlanId, p = window.PLAN_CONFIG.plan;
+        const W = p.imageWidth || window.APP_CONFIG.imageWidth, H = p.imageHeight || window.APP_CONFIG.imageHeight;
+        const g = { pointA: { x: 0, y: 0, lat: 0.004, lng: 0.001 },
+          pointB: { x: W, y: H, lat: 0.004 - H * 2e-6, lng: 0.001 + W * 2e-6 } };
+        window.KmzExport.setCalibration(id, g);
+        p.georef = g;
+      });
+      await tel.waitForTimeout(500);
+      await pincer(195, 420, 12, function () { return tel.evaluate(function () { window.ktaFermerPlanPourMemoire(); }); });
+      const e1 = errTel.length;
+      await pincer(150, 300, 31);
+      verifier(errTel.length === e1, "téléphone : plan fermé en plein pincement, le geste suivant à l'accueil ne " +
+        "touche plus la carte démontée", errTel.slice(0, 3));
+      await tel.waitForTimeout(3000);
+      const acc = await tel.evaluate(function () {
+        const d = document.getElementById("ktaOsmHomeMap");
+        if (!d) return null;
+        d.scrollIntoView({ block: "center" });
+        const b = d.getBoundingClientRect();
+        return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) };
+      });
+      if (!acc) pb("téléphone : carte OSM de l'accueil absente (calage fictif)");
+      else {
+        await tel.waitForTimeout(400);
+        await pincer(acc.x, acc.y, 10, function () {
+          return tel.evaluate(function () { window.OsmHomePreview.refresh(window._ktaDernierPlanId || null); });
+        });
+        const e2 = errTel.length;
+        await pincer(acc.x, acc.y, 31);
+        verifier(errTel.length === e2, "téléphone : carte de l'accueil refaite en plein pincement, le geste suivant " +
+          "ne touche plus l'ancienne carte", errTel.slice(0, 3));
+      }
+      verifier(errTel.length === 0, "téléphone : aucune erreur de page", errTel.slice(0, 3));
+      await ctxTel.close();
+    }
 
     console.log("\n  Bilan : plan ouvert " + m1.tasMo + " Mo · accueil après fermeture " + m2.tasMo + " Mo · accueil au démarrage " +
       m0.tasMo + " Mo (tas JS) ; nœuds " + m1.noeuds + " → " + m2.noeuds);

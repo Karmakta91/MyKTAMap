@@ -21,7 +21,8 @@
 //     ⏪ qui remet tout), contour dégénéré (bandeau), sommets en double (sans confirmation), calque en lecture seule
 //     et plan en lecture seule jamais corrigés ; doublon session ↔ calque (l'exemplaire de session part, le calque
 //     intact, une ⏪ le remet) ; galerie condamnée (C1 muet, itinéraire toujours refusé), qui survit
-//     aux allers-retours KMZ et GeoJSON → SIG et au rechargement, puis « Retirer ».
+//     aux allers-retours KMZ et GeoJSON → SIG et au rechargement, puis « Retirer » ;
+//   · bandeau ouvert sur un constat de chaque sorte : aucun « [I18n] Clé manquante » sur tout le parcours.
 // Usage : node scripts/smoke/checkup-verifier-plan.js (SMOKE_PORT pour une autre copie, KTA_MOTEURS : un moteur)
 // Code : js/verifierPlan.js, pathfinder.js > controle · doc : multilevel-pathfinding.md § Vérifier le plan, ui.md §91.6
 // =====================================================================
@@ -195,6 +196,11 @@ async function jouer(nav, moteur) {
   }, LS_PREGATES);
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  // Clé i18n absente (libellé calculé pour un bouton caché, motif sans texte) : avertissement console, jamais affiché.
+  const clesManquantes = [];
+  page.on("console", function (m) {
+    if (/\[I18n\] Clé manquante/.test(m.text())) clesManquantes.push(m.text().slice(0, 140));
+  });
   try {
     const multi = await ouvrirPlan(page);
     if (!multi) inf("plan à un seul niveau : C2 et C3 sautés");
@@ -268,6 +274,28 @@ async function jouer(nav, moteur) {
       bTel && bTel.deborde);
     await page.setViewportSize({ width: 1200, height: 850 });
     await page.waitForTimeout(300);
+    // Fenêtre ouverte pendant la revue (fiche d'un POI : overlay posé sur body, comme editor.js) : le bandeau s'efface,
+    // le bas de la fenêtre (Enregistrer) reçoit le clic ; il revient à la fermeture.
+    const sousFen = await page.evaluate(async function () {
+      const att = function () { return new Promise(function (r) { setTimeout(r, 50); }); };
+      const b = document.getElementById("kta-verif-bandeau");
+      const m = document.createElement("div");
+      m.className = "kta-readme-modal-overlay";
+      m.innerHTML = '<div class="kta-readme-modal-boite"><button id="kta-essai-enreg" type="button" ' +
+        'style="position:fixed;left:50%;bottom:90px;transform:translateX(-50%)">OK</button></div>';
+      document.body.appendChild(m);
+      await att();
+      const e = document.getElementById("kta-essai-enreg").getBoundingClientRect();
+      const x = document.elementFromPoint(e.left + e.width / 2, e.top + e.height / 2);
+      const r = { cache: getComputedStyle(b).display === "none", clic: !!x && x.id === "kta-essai-enreg" };
+      m.remove();
+      await att();
+      r.revenu = getComputedStyle(b).display !== "none";
+      return r;
+    });
+    verifier(sousFen.cache && sousFen.clic && sousFen.revenu,
+      "fenêtre ouverte pendant la revue : bandeau effacé, bas de la fenêtre cliquable, bandeau revenu à la fermeture",
+      sousFen);
     if (multi) {
       const i2 = await rang(page, C2);
       for (let k = 0; k < 10; k++) {
@@ -823,6 +851,31 @@ async function jouer(nav, moteur) {
       const m = document.getElementById("kta-ipl-mgr-modal");
       if (m) m.remove();
     }, lien);
+
+    // Bandeau ouvert sur un constat de chaque sorte (contrôle et motif) : aucun libellé sans clé.
+    const sortes = await page.evaluate(function () {
+      const vu = {}, out = [];
+      window.KtaVerifierPlan.liste().forEach(function (c) {
+        const k = c.controle + ":" + c.motif;
+        if (!vu[k]) { vu[k] = 1; out.push({ k: k, i: c.i }); }
+      });
+      return out;
+    });
+    for (const s of sortes) {
+      await ouvrirListe(page);
+      await page.click('#kta-verif-modal [data-verif-i="' + s.i + '"]');
+      await page.waitForTimeout(250);
+      await page.evaluate(function () {
+        const f = document.querySelector('#kta-verif-bandeau [data-verif="fermer"]');
+        if (f) f.click();
+        const m = document.getElementById("kta-verif-modal");
+        if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); }
+      });
+      await page.waitForTimeout(150);
+    }
+    inf("bandeau ouvert sur " + sortes.length + " sortes de constats : " + sortes.map(function (s) { return s.k; }).join(" "));
+    verifier(clesManquantes.length === 0, "aucune clé i18n manquante sur tout le parcours (liste, bandeaux, corrections)",
+      clesManquantes.slice(0, 10));
 
     // Coût de la passe complète sur le plan ouvert (relevé fictif et objets du test).
     const cout = await page.evaluate(function () {

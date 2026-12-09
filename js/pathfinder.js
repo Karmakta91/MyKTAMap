@@ -224,9 +224,9 @@
     }, false);
   }
   // Masses traversées par p1→p2 au niveau `lvl` → { extra (px de coût en plus), sousDebout (px sous 1,8 m de vide),
-  // sousBas (px sous SEUIL_BAS_M de vide), courbe / ramper (px parcourus courbé / à plat ventre), coupe } | null. Sol
-  // local = le plus haut des remblais qui couvrent le point (comme vue3d.js > _solMasse).
-  function _coutMasseSegment(masses, p1, p2, lvl) {
+  // sousBas (px sous `seuilBas` m de vide, SEUIL_BAS_M par défaut), courbe / ramper (px parcourus courbé / à plat
+  // ventre), coupe } | null. Sol local = le plus haut des remblais qui couvrent le point (comme vue3d.js > _solMasse).
+  function _coutMasseSegment(masses, p1, p2, lvl, seuilBas) {
     if (!masses || lvl === "transit") return null;
     const L = _dist(p1, p2);
     if (L < 1e-9) return null;
@@ -264,7 +264,7 @@
         if (f === Infinity) { coupe = true; break; }
         extra += d * (f - 1);
         if (vide < MASSE_VIDE.debout) sousDebout += d;
-        if (vide < SEUIL_BAS_M) sousBas += d;
+        if (vide < (seuilBas > 0 ? seuilBas : SEUIL_BAS_M)) sousBas += d;
         if (f === MASSE_FACTEUR.courbe) courbe += d;
         else if (f === MASSE_FACTEUR.ramper) ramper += d;
       }
@@ -456,6 +456,39 @@
       });
     }
     return out;
+  }
+
+  // Passages de chaque segment d'une liste, mesurés comme le graphe et le résumé d'un trajet (lecture seule) :
+  // liste = [{ a: {x, y}, b: {x, y}, level }] (px plan) ; opts.seuilBasM = vide (m) sous lequel un passage est
+  // « bas » (SEUIL_BAS_M par défaut). → [{ basPx, eauGenouxPx, eauProfondePx, chatieres (nombre), coupe }], même
+  // ordre ; `coupe` = une masse y laisse moins de MASSE_VIDE.ramper.
+  // ⚠️ contrat : connecteur des add-ons (addons.md § Les connecteurs : tronçons qu'une voiture de jeu évite), sans
+  // effet sans appelant. Masses et passages du plan ouvert préparés une fois, repris pendant SEGMENTS_CACHE_MS (un
+  // greffon qui sonde à chaque image ne refait pas les grilles) et vidés au signal de données.
+  const SEGMENTS_CACHE_MS = 1000;
+  let _cacheSegments = null;
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("kta:donneesPlanChange", function() { _cacheSegments = null; });
+  }
+  function passagesDesSegments(liste, opts) {
+    if (!Array.isArray(liste)) return [];
+    const t = Date.now();
+    if (!_cacheSegments || t - _cacheSegments.t > SEGMENTS_CACHE_MS) {
+      _cacheSegments = { t: t, masses: _massesDuPlan(false), passages: _passagesDuPlan() };
+    }
+    const masses = _cacheSegments.masses, passages = _cacheSegments.passages;
+    const seuil = opts && Number(opts.seuilBasM) > 0 ? Number(opts.seuilBasM) : SEUIL_BAS_M;
+    const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+    return liste.map(function(s) {
+      const out = { basPx: 0, eauGenouxPx: 0, eauProfondePx: 0, chatieres: 0, coupe: false };
+      if (!s || !s.a || !s.b) return out;
+      const lvl = mlOn ? (Number.isInteger(s.level) ? s.level : 0) : 0;
+      const m = masses ? _coutMasseSegment(masses, s.a, s.b, lvl, seuil) : null;
+      if (m) { out.basPx = m.sousBas; out.coupe = !!m.coupe; }
+      const q = passages ? _coutPassagesSegment(passages, s.a, s.b, lvl) : null;
+      if (q) { out.eauGenouxPx = q.eauGenoux; out.eauProfondePx = q.eauProfonde; out.chatieres = q.chatieres.length; }
+      return out;
+    });
   }
 
   // Phrases du résumé d'un trajet (resumeMasseTrajet) sur les chatières, l'eau et les passages bas, pour la fenêtre
@@ -2760,6 +2793,7 @@
     facteurVide:       _facteurVide,
     surcoutMasseTrajet: surcoutMasseTrajet,
     resumeMasseTrajet: resumeMasseTrajet,
+    passagesDesSegments: passagesDesSegments,
     // Passages bas, chatières, eau : seuils et facteurs du graphe, phrases du résumé (fenêtre Itinéraire, feuille de
     // route).
     PASSAGES:          { SEUIL_BAS_M: SEUIL_BAS_M, SEUIL_CHATIERE_M: SEUIL_CHATIERE_M, CHATIERE_LONG_M: CHATIERE_LONG_M,

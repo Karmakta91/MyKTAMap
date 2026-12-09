@@ -1,6 +1,6 @@
 # 🔒 MyKTAMap — Audit réseau & Confidentialité
 
-> Page de transparence technique. À jour pour la version **v2.39.0** (7 décembre 2026). Les notes par version sont dans une page à part : [Historique des versions](NETWORK_AUDIT_HISTORIQUE.md).
+> Page de transparence technique. À jour pour la version **v2.40.0** (8 décembre 2026). Les notes par version sont dans une page à part : [Historique des versions](NETWORK_AUDIT_HISTORIQUE.md).
 >
 > Ce document explique **exactement** ce que l'application fait sur le réseau,
 > **comment vérifier toi-même** que rien ne fuit, et **comment couper les sites
@@ -631,7 +631,7 @@ navigateur. Tu peux les inspecter et les supprimer toi-même via `F12` :
 | **IndexedDB → `myktamap_osm_tiles`** | Cache offline OSM opt-in user. Object store `tiles`, schéma `{key: "z/x/y", blob, addedAt}`. Stocke des PNG de tuiles `tile.openstreetmap.org` pour consultation hors-ligne (modale Vue carte, widget HOME, Mode Secours via Vue carte). Cap `MAX_TILES_PER_CACHE = 200/opération` conforme à la politique d'usage OSM. Cache **GLOBAL** partagé entre les 3 contextes (clé `z/x/y` identique, pas de duplication). **Local pur, jamais transmis**. Effaçable via "💥 Tout réinitialiser" ou `OsmTilesCache.clear()` console. | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_journal`** | Le Carnet : archive de tes sorties (object store `sorties`, schema v1). Une entrée = `{id, type: "terrain"|"bureau", planId, planName, startedAt, endedAt, activeMs, distM, ajouts, levels, photoIds, track, note}` — **métadonnées + tracé décimé + REFS de photos**, jamais d'image copiée. ~2 à 8 Ko par sortie, purge FIFO au-delà de 500 sorties. **Local pur, jamais transmis** (aucun code réseau dans `js/journal.js`). Effaçable sortie par sortie (fiche → 🗑️) ou via « 💥 Tout réinitialiser ». | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_histoire_pdfs`** (**multi-documents**) | Documents PDF du Mode Histoire que **tu** importes (récit, plan scanné, article…). **Jusqu'à 10 documents par plan** (store `pdfs` v2, keyPath `id` + index `by_plan` — migration auto des plans qui n'avaient qu'un PDF, aucun PDF perdu), avertissement au-delà de 25 Mo cumulés, refus au-delà de 100 Mo. **Local pur, jamais transmis.** Comptée dans « Stockage ». | F12 → Application → IndexedDB |
-| **Cache Storage** | Assets PWA pour le mode hors-ligne | F12 → Application → Cache Storage |
+| **Cache Storage** | Assets PWA pour le mode hors-ligne. Les fichiers d'un add-on (jeu de la vue 3D) n'y entrent qu'à son premier lancement (cache `myktamap-addons`, gardé aux mises à jour) : rien d'un jeu n'est téléchargé tant qu'on ne le lance pas. Même origine, aucun tiers | F12 → Application → Cache Storage |
 | **Service Worker** | Code du SW qui gère le cache | F12 → Application → Service Workers |
 
 Pour **tout effacer** d'un coup : ⚙️ Configuration → 💥 Tout réinitialiser

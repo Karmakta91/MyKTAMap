@@ -1460,7 +1460,7 @@ l'épaisseur du trait. `js/additionnerStructures.js` (`window.KtaAdditionner`), 
 - **Rattachements** : photos, favoris et liaisons ne visent que des points (rien à rattacher). Pour une extension qui
   tient des données par uid (commentaires) : événement `mktm:objets-additionnes` `{ famille, uid, absorbes }` après
   l'écriture (`community-server-line.md` §3).
-- **Hors de l'outil** : couper une structure (backlog `structures-couper`), fusion des traits bout à bout (fronts), option
+- **Hors de l'outil** : couper une structure (idée, `docs/IDEES.md`), fusion des traits bout à bout (fronts), option
   côté détection.
 - Garde-fous : `scripts/check-additionner.js` (trois rectangles à 3 px → un rectangle exact, trait en biais, contours
   dentelés, écart de 20 px et galerie de 40 px refusés, chevauchement exact, cadre → contour extérieur seul, coins,

@@ -323,7 +323,27 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   de données coché (`dataLayerGroups[layerId]` ; la session vit dans « editor »), niveaux visibles
   (`passeFiltreNiveau`, POI jonction compris). L'itinéraire, comme en 2D, ne suit aucun filtre. Suivi par
   `FilterPanel.onChange`, appelé à tout changement (types, tags, calque, niveaux par `onLevelChange`, plan de base) :
-  la scène est refaite à l'image suivante (`_e.filtresChanges`, une fois pour plusieurs cases). Masquer ne retire
+  la vue note la demande (`e.filtresCarte`) et revoit la scène à l'image suivante, une fois pour plusieurs cases,
+  **seulement si l'état des filtres a changé** depuis la dernière scène (`_sigFiltres` : types, tags, calques cochés,
+  niveaux visibles ; le panneau notifie aussi sans rien changer 200 ms après une case, par `appliquerFiltreNiveau`,
+  ce qui refaisait la scène une deuxième fois — compté dans `etat().filtresSautes`). Scène refaite **en partie**
+  (`_reindexer({ filtres: true })`) : tout est relu comme dans une reconstruction (collecte, modèle, grille, volumes,
+  masses, mini-carte, voisins), mais une tuile du niveau actif dont le contenu est le même et dont rien de ce qui a
+  changé n'approche le dessin à moins de `REPRISE_M` (4 m) est **reprise** telle quelle (`vue3dOutils.js >
+  _reprendreTuiles` ; contenu : `vue3d.js > _contenuTuiles`, une clé par objet, segment, pièce, arête et liseré
+  montré, avec son emprise, segment par segment pour une structure en ligne ; ce qui a changé = les entrées apparues
+  ou disparues entre l'ancien et le nouvel index, `_boitesChangees`). Ses compteurs du relevé sont rejoués
+  (`vue3dDeplacement.js > _rejouerCompteurs`, part gardée sur la tuile à sa construction) : `etat()` compte toute la
+  scène. Jamais de reprise si les données ont bougé depuis la construction des tuiles (version et empreinte de
+  `_majDonnees`), ni si niveau, rendu ou hauteur ont changé ; un changement des niveaux montrés qui change les vides
+  entremêlés (`_majEntreActif`) refait toutes les tuiles. Les voisins (clé de cache avec les filtres, `_sigVoisins`)
+  sont refaits, quelques tuiles par image. 🩸 Une tuile ne lit aucun filtre hors de son contenu : le liseré de
+  galerie (`_typeTraceMontre`) est dans la clé de ses arêtes. Coût d'une case (téléphone émulé 393 × 852, processeur
+  ×4, relevé fictif, 4 sortes de case masquées puis remises) : 316 à 441 ms par image figée et deux reconstructions
+  avant, 56 à 90 ms et une seule après (scène finie dans l'image du clic). Checkup § 60
+  (`KTA_V3D_SEUL=filtresincr`) : après chaque case, même empreinte de scène (`etat({ scene: true })` : maillages,
+  panneaux, volumes, voisins, compteurs) qu'une vue rouverte au même endroit, trois rendus, voisins « Tous »,
+  structures empruntées d'une zone jonction, calque, niveau masqué. Masquer ne retire
   que le dessin : collisions, parois des tubes et passages 🪜 restent ; le choix du rendu par défaut compte toutes
   les structures. En galerie, le liseré suit le type de tracé (les tubes, collision, restent). Les calques image et le
   plan de base n'ont pas d'objet en 3D : leurs cases restent dans le panneau, sans effet sur la scène. Pastille de
@@ -868,8 +888,35 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   bouton de déplacement passe en libre ; en suivi, glisser sur la scène ne règle que le regard haut / bas (le
   cap reste celui de l'appareil). Un écart de cap sous 2° (bruit de la boussole) ne redessine pas ; un vrai virage
   est suivi jusqu'à 0,2° près.
-- **Rendu en pause** : la boucle `requestAnimationFrame` tourne à chaque image, mais ne dessine que si quelque
-  chose a bougé (`_e.sale`) ; immobile, aucune image (le checkup le mesure, boussole qui tremble comprise). Elle ne
+- **Boucle endormie au repos** (`vue3d.js > _image`, `_eveillee`, `_reveiller`, `_veille`) : immobile, **aucune
+  image JS** (`requestAnimationFrame` n'est plus redemandé). Une image n'en demande une autre que s'il reste à faire :
+  image dessinée (une de plus), dessin demandé (`_e.sale`), touche ou bouton de pas tenu, joystick, geste de passage,
+  chute et son amorti, survol en marche (en pause : endormie), tuiles ou voisins à construire, données en attente de
+  la fin de leur rafale (sauf objet en cours de tracé, qui attend sa fin), mini-carte ou guidage en retard sur la
+  place, le cap ou le niveau (`vue3dOutils.js > _miniCarteAttend`, `_guidageAttend` : jusqu'à leur lecture suivante, à
+  leur cadence), **greffe posée** (son `surImage` et la veille du refus de terrain à chaque
+  image, comme avant). Contexte WebGL perdu : endormie. Compteurs : `etat().boucle` (`images`, `ms`, `veilles`,
+  `msVeilles`, `reveils`, `sommeils`, `endormie`).
+  - **Réveil** : une image demandée au prochain affichage. ⚠️ contrat : toute écriture vraie d'un drapeau d'état
+    réveille — `sale`, `filtresChanges`, `filtresCarte`, `itiChange`, `rondsChange`, `distTotChange`, `guidageForce`,
+    `revScene` (`DRAPEAUX_REVEIL`), `donnees.signal`, `mc.sale` et `mc.fondSale` sont des accesseurs (`_armerReveil`,
+    posé par `vue3dApi.js > ouvrir` et `vue3dOutils.js > _monterMiniCarte`) ; le reste du code les lit et les écrit
+    comme avant. Écouteurs (`vue3dOutils.js > _brancher`, en capture sur le document : vue et fenêtres de l'app posées
+    dessus) : `pointerdown/up/cancel`, `click`, `keydown/up`, `input`, `change`, `wheel`, `pointermove` sur la vue ;
+    `resize`, `orientationchange`, canevas suivi par le ResizeObserver de la vue ; `visibilitychange` (onglet revu) ;
+    en suivi, `deviceorientation(absolute)` et `devicemotion` ne réveillent que si la place ou le cap du tracker ont
+    bougé au-delà des seuils de `_lireTracker` (`vue3dInterface.js > _trackerAttend` : un appareil posé ne réveille
+    rien). Pause du survol relevée : `pauseSurvol` réveille. Premier dt après un sommeil : une image à 60 Hz (le temps
+    endormi ne compte pas).
+  - **Ronde de la minuterie** (`VEILLE_MS` = 250 ms, endormie et onglet visible seulement) : le corps de l'image sans
+    dessin (dt = 0) relit ce qui n'a pas d'événement — tracker (place, cap, arrêt), niveau de la carte, équipe
+    (`KtaPresences.version`), guidage et recalcul en libre, bandeau du niveau, densité d'écran — et réveille s'il reste
+    à faire. Coût mesuré : ~0,3 ms par ronde (PC).
+  - 🩸 Une source neuve qui change la scène sans écrire un de ces drapeaux n'est vue qu'à la ronde suivante
+    (≤ 250 ms) : y écrire `e.sale = true` (ou appeler `_reveiller`). Mesure (relevé fictif, Chromium, 5 s
+    immobile) : 60 images JS/s avant, 0 après ; JS de la page 10 → 2 ms/s (PC), 72 → 9 ms/s (téléphone émulé,
+    processeur × 4) ; touche → image dessinée 1 à 5 ms (PC), 6 à 19 ms (× 4).
+- **Rendu en pause** : une image ne dessine que si quelque chose a bougé (`_e.sale`). Elle ne
   refait pas non plus la scène pour rien : tuiles, voisins et volumes (`_gererTuiles`, `_gererVoisins`,
   `_gererVolumes`) ne sont revus que si `_sceneARefaire` le dit — scène changée (`_etatScene` : objets remplacés par
   `_reindexer` ou `_voisinsPreparer`, niveau, mode, vue, geste, rayon de la scène, voisin du dessus caché en vue
@@ -877,9 +924,10 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   centre de la scène à plus de `SEUIL_SCENE` (0,5 m : 3 % de la plus courte portée, dans le noir du brouillard) de
   sa dernière revue, ou centre arrêté ailleurs (au repos, aucune tuile manquante). 🪜 (`_majPassage`) et galerie
   inclinée (`_suivrePente`) : dès que la place bouge, au cm. Le reste de l'image (données en attente, équipe,
-  guidage, mini-carte, taille) tourne toujours, chacun avec sa propre garde. 🩸 Toute dépendance nouvelle de ces fonctions
-  entre dans `_etatScene`, sinon la vue reste figée sur l'ancienne scène tant qu'on ne bouge pas. Filet :
-  `checkup-vue-3d.js` § boucle au repos (`KTA_V3D_SEUL=repos`, `KTA_V3D_TEL=1` : processeur ralenti × 4).
+  guidage, mini-carte, taille) tourne à chaque image éveillée et à chaque ronde, chacun avec sa propre garde.
+  🩸 Toute dépendance nouvelle de ces fonctions entre dans `_etatScene`, sinon la vue reste figée sur l'ancienne
+  scène tant qu'on ne bouge pas. Filet : `checkup-vue-3d.js` § boucle au repos et § boucle endormie
+  (`KTA_V3D_SEUL=repos`, `KTA_V3D_TEL=1` : processeur ralenti × 4).
 - **Vue d'édition** (nom de code `plongee` ; décision produit : comme une carte) : caméra au **recul** `e.recul` du point visé (2 m devant
   soi), 18,4 m par défaut, de 6 à 150 m (`RECUL`) ; inclinaison 15° à 85° (60° par défaut). **Zoom** (`zoomer(f)`,
   un cran = × 1,15) : molette (vers l'avant = plus près, un cran par 100 px de défilement, en continu au pavé
@@ -1110,6 +1158,14 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   teinte la plus proche de la colonne où finit le pan d'avant sur toute la hauteur de la face (`_tonRoche` : teinte
   du motif par case de 12,5 cm, lue une fois par page sur la carte dessinée), jamais à moins de 0,2 motif de la
   hauteur du pan d'avant (le même dessin reviendrait à côté). La jointure n'est plus qu'un changement de dessin.
+  Ce choix est fait **une fois par page et par face exacte** (`_pansMemo`, `_tirerPans`, fonction pure de la face, de
+  sa hauteur et du motif) : refaire une tuile le rejoue sans les 64 tirages, qui faisaient l'essentiel de son coût.
+  La géométrie entière d'une **structure en ligne** au pied du niveau (front, mur en ligne : elle peut traverser le
+  plan, et sa tuile est alors refaite à presque chaque changement) est gardée pour la vue ouverte
+  (`_murLigneMemo`, `e.lignesMemo`, ~6 Mo de positions au plus puis vidée ; clé : sommets, échelle, épaisseur,
+  hauteur, couleur, motif, ombre du lot) et reposée comme un morceau du lot (`Lot.ajouterMorceau`, copié une fois par
+  `geometrie()` à sa place dans l'ordre des triangles ; un lot à morceaux n'est pas vide : `Lot.plein`). Rien n'est
+  gardé pour un voisin ni sur un niveau à masses au sol (pied posé sur le fond, `_fondPied`).
   Garde-fou : § 12 quater (faces longues brisées, courtes entières, mêmes origines après reconstruction des
   tuiles). Aucun joint), la 2e masse (`pilier-2`, `front-2`) dans la même roche à peine plus chaude (teinte
   `TEINTE_MASSE_2` posée par sommet, multipliée par la texture ; même matériau et même maillage que la 1re, blanche.

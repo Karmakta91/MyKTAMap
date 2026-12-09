@@ -34,6 +34,8 @@ const attendre = require("./attendre.js");   // pas de waitForFunction : refusé
 const fs = require("fs");
 const path = require("path");
 const server = require("./server.js");
+// Copie sans data/test : le plan synthétique porte des POI fictifs, que H5 et O4 touchent sous rotation.
+require("./plan-synthetique.js").avecPoi();
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {

@@ -8,10 +8,14 @@
 // (js/tiffGeoref.js), le calage est confronté aux points GPS d'origine reprojetés par SigImport.L93.
 //   T. fichier TIFF : en-tête, IFD trié, tuiles 256 (pavage, offsets dans le fichier, sans chevauchement),
 //      pixels relus à l'identique en brut ET en Deflate + prédicteur, ordre d'écriture par blocs ;
+//   P. pyramide interne : IFD chaînés (NewSubfileType 1), tailles des niveaux, moyenne 2 × 2 exacte, la même
+//      quel que soit le découpage en blocs, niveau plein toujours relu par l'import ; plafond < 4 Go ;
+//   F. fond d'un bloc (exporter.js > _ktaFond) : tuiles manquantes, image réduite, fond illisible refusés ;
 //   G. GeoKeys (2154 projeté / 4326 géographique, PixelIsArea) ;
 //   C. calage : les points A, B, C du calage retombent à < 1 m, les 4 coins relus aussi ; plan nord en
 //      haut → tiepoint + pixelscale relu par l'IMPORT de l'app ; plan tourné → matrice, RÉIMPORTÉE (A, B,
-//      C, coins à < 1 m) ; la même matrice cisaillée est refusée ;
+//      C, coins à < 1 m) ; la même matrice cisaillée est refusée ; seuil de la matrice (0,5 px de termes
+//      croisés), écart des termes abandonnés compté dans residuM ;
 //   J. GeoJSON : familles, filtres et niveaux du KMZ, couleurs résolues, anneaux fermés, Lambert 93 avec
 //      `crs`, WGS84 conforme RFC 7946 (sans `crs`, [lng, lat]) ;
 //   B. branchements : index.html, précache sw.js, tuiles du lanceur, clés i18n fr/en/es.
@@ -143,6 +147,135 @@ function distM(a, b) { return KE.distanceM(a, b); }
     } catch (e) { detail = e.message; }
     verif("T6. tuiles écrites dans l'ordre des blocs : offsets réécrits, image intacte",
       ok, detail + ". generer() écrit les tuiles bloc par bloc ; un offset rangé par index mélange la mosaïque.");
+  }
+
+  // ── P. Pyramide interne (overviews) ─────────────────────────────────────
+  // Sans pyramide, QGIS dézoome au plus proche voisin : damiers et texte fins deviennent une bouillie (mesuré :
+  // écart moyen de 19 niveaux de gris à la réduction juste, 2 avec la pyramide). Le fichier doit la porter.
+  console.log("\n🔺 Pyramide interne : IFD chaînés, moyenne 2 × 2, indépendante du découpage en blocs");
+  {
+    const PWp = 1300, PHp = 1100;                 // 6 × 5 tuiles, 3 niveaux réduits, côtés impairs en bas
+    const srcP = new Uint8Array(PWp * PHp * 4);
+    for (let i = 0; i < PWp * PHp; i++) {
+      const x = i % PWp, y = (i / PWp) | 0;
+      srcP[i * 4] = ((x + y) & 1) * 255; srcP[i * 4 + 1] = (x * 7) & 0xff; srcP[i * 4 + 2] = (y * 5) & 0xff; srcP[i * 4 + 3] = 255;
+    }
+    // IFD à un décalage donné : tags (valeurs) et IFD suivant, sans le lecteur de l'app (qui s'arrête à l'IFD 0).
+    function lireIfdA(u8, off) {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), T = { 2: 1, 3: 2, 4: 4, 12: 8 };
+      const nb = dv.getUint16(off, true), tags = {}, ordre = [];
+      for (let i = 0; i < nb; i++) {
+        const p = off + 2 + i * 12, tag = dv.getUint16(p, true), type = dv.getUint16(p + 2, true), cnt = dv.getUint32(p + 4, true);
+        const vo = T[type] * cnt <= 4 ? p + 8 : dv.getUint32(p + 8, true), v = [];
+        for (let k = 0; k < cnt; k++) {
+          v.push(type === 3 ? dv.getUint16(vo + k * 2, true) : type === 4 ? dv.getUint32(vo + k * 4, true)
+               : type === 12 ? dv.getFloat64(vo + k * 8, true) : dv.getUint8(vo + k));
+        }
+        tags[tag] = v; ordre.push(tag);
+      }
+      return { tags: tags, ordre: ordre, suivant: dv.getUint32(off + 2 + nb * 12, true) };
+    }
+    let a = null, b = null, boum = null;
+    try {
+      a = await I.ecrireTiff(srcP, PWp, PHp, 4, { compresser: true, epsg: 2154, geo: geoTest, bloc: 512 });
+      b = await I.ecrireTiff(srcP, PWp, PHp, 4, { compresser: true, epsg: 2154, geo: geoTest });
+    } catch (e) { boum = e; }
+    const attendus = I.niveauxPyramide ? I.niveauxPyramide(PWp, PHp) : [];
+    const chaine = [];
+    if (a) { let o = new DataView(a.buffer).getUint32(4, true); while (o && chaine.length < 20) { const f = lireIfdA(a, o); chaine.push(f); o = f.suivant; } }
+    verif("P1. " + (attendus.length + 1) + " IFD chaînés : plein + niveaux ½ … jusqu'à tenir dans une tuile (" +
+      attendus.map(n => n.w + "×" + n.h).join(", ") + ")",
+      !boum && attendus.length === 3 && chaine.length === 4 &&
+      chaine.slice(1).every((f, k) => f.tags[256][0] === attendus[k].w && f.tags[257][0] === attendus[k].h),
+      boum ? boum.message : "IFD lus : " + chaine.map(f => (f.tags[256] || "?") + "×" + (f.tags[257] || "?")).join(", ") +
+      ". Sans pyramide, un SIG dézoome au plus proche voisin : texte illisible.");
+    verif("P2. niveaux réduits : NewSubfileType = 1, tuiles 256, Deflate + prédicteur, tags triés, calage dans l'IFD 0 seul",
+      chaine.length === 4 && !chaine[0].tags[254] && chaine.slice(1).every(f =>
+        f.tags[254][0] === 1 && f.tags[322][0] === 256 && f.tags[323][0] === 256 && f.tags[259][0] === 8 &&
+        f.tags[317][0] === 2 && f.tags[277][0] === 3 && !f.tags[34735] && !f.tags[33922] &&
+        f.ordre.every((t, i) => i === 0 || t > f.ordre[i - 1]) &&
+        f.tags[324].length === Math.ceil(f.tags[256][0] / 256) * Math.ceil(f.tags[257][0] / 256)),
+      "GDAL ne reconnaît une pyramide interne qu'avec NewSubfileType = 1 et la même structure que l'image pleine.");
+    // Toutes les tuiles de tous les niveaux dans le fichier, sans chevauchement, fichier jointif.
+    const zones = [];
+    chaine.forEach(f => (f.tags[324] || []).forEach((o, i) => zones.push([o, o + f.tags[325][i]])));
+    zones.sort((x, y) => x[0] - y[0]);
+    let jointif = !!a && zones.length > 0 && zones[zones.length - 1][1] === a.length;
+    for (let i = 1; i < zones.length; i++) if (zones[i][0] !== zones[i - 1][1]) jointif = false;
+    verif("P3. " + zones.length + " tuiles (tous niveaux) dans le fichier, bout à bout, sans chevauchement",
+      jointif, "une tuile d'un niveau réduit pointe hors de ses octets : mosaïque fausse au dézoom.");
+    // Pixels : niveau 0 relu à l'identique par l'import de l'app ; chaque niveau = moyenne 2 × 2 du précédent.
+    let diff0 = "non lu", diffN = "non lu";
+    if (a && chaine.length === 4) {
+      try {
+        const img0 = await TG._interne.decoderPixels(a.buffer, TG._interne.lireIfd0(a.buffer));
+        diff0 = "";
+        for (let p = 0; p < PWp * PHp && !diff0; p++) for (let c = 0; c < 3; c++) if (img0.rgba[p * 4 + c] !== srcP[p * 4 + c]) diff0 = "pixel " + p;
+        let prec = img0.rgba, pw = PWp, ph = PHp;
+        diffN = "";
+        for (let k = 1; k < chaine.length && !diffN; k++) {
+          const lu = await TG._interne.decoderPixels(a.buffer, { le: true, tags: chaine[k].tags });
+          const nw = Math.ceil(pw / 2), nh = Math.ceil(ph / 2);
+          for (let y = 0; y < nh && !diffN; y++) for (let x = 0; x < nw && !diffN; x++) {
+            const xs = [2 * x, Math.min(2 * x + 1, pw - 1)], ys = [2 * y, Math.min(2 * y + 1, ph - 1)];
+            for (let c = 0; c < 3; c++) {
+              const s = prec[(ys[0] * pw + xs[0]) * 4 + c] + prec[(ys[0] * pw + xs[1]) * 4 + c] +
+                        prec[(ys[1] * pw + xs[0]) * 4 + c] + prec[(ys[1] * pw + xs[1]) * 4 + c];
+              if (lu.rgba[(y * nw + x) * 4 + c] !== ((s + 2) >> 2)) { diffN = "niveau " + k + " pixel " + x + "," + y; break; }
+            }
+          }
+          prec = lu.rgba; pw = nw; ph = nh;
+        }
+      } catch (e) { diff0 = diffN = e.message; }
+    }
+    verif("P4. niveau plein relu à l'identique par l'import de l'app (lireIfd0 ignore les niveaux réduits)",
+      diff0 === "", diff0 + ". L'import GeoTIFF de l'app doit toujours relire un export de l'app.");
+    verif("P5. chaque niveau réduit = moyenne 2 × 2 exacte du précédent (côtés impairs compris)",
+      diffN === "", diffN + ". Un niveau décalé ou mal moyenné se voit au dézoom dans le SIG.");
+    // Même contenu, niveau par niveau (l'ordre des tuiles dans le fichier, lui, suit les blocs).
+    let diffB = "non lu";
+    if (a && b) {
+      try {
+        diffB = "";
+        let oa = new DataView(a.buffer).getUint32(4, true), ob = new DataView(b.buffer).getUint32(4, true), k = 0;
+        while ((oa || ob) && !diffB) {
+          if (!oa || !ob) { diffB = "nombre de niveaux différent"; break; }
+          const fa = lireIfdA(a, oa), fb = lireIfdA(b, ob);
+          const pa = await TG._interne.decoderPixels(a.buffer, { le: true, tags: fa.tags });
+          const pb = await TG._interne.decoderPixels(b.buffer, { le: true, tags: fb.tags });
+          if (pa.rgba.length !== pb.rgba.length || pa.rgba.some((v, i) => v !== pb.rgba[i])) diffB = "niveau " + k;
+          oa = fa.suivant; ob = fb.suivant; k++;
+        }
+      } catch (e) { diffB = e.message; }
+    }
+    verif("P6. pyramide identique quel que soit le découpage en blocs (512 et 4 096), niveau par niveau",
+      diffB === "",
+      diffB + ". generer() écrit par blocs de 4 096 (2 048 sur iPhone) : la pyramide ne doit pas dépendre des blocs.");
+    verif("P7. plafond < 4 Go pyramide comprise (" + I.PLAFOND_TIFF + " px × 3 octets × 4/3)",
+      I.PLAFOND_TIFF > 0 && I.PLAFOND_TIFF * 3 * 4 / 3 < 0xFFFFFFFF, "TIFF classique : offsets 32 bits.");
+  }
+
+  // ── F. Fond d'un bloc : jamais un fichier faux en silence ────────────────
+  console.log("\n🧱 Fond du rendu vérifié avant écriture");
+  {
+    const essai = function(fond) { try { I.verifierFond({ _ktaFond: fond }); return "ok"; } catch (e) { return e.message; } };
+    const cas = {
+      tuiles: essai({ source: "tuiles", z: 0, tuiles: 63, manquantes: 0, finesse: 1 }),
+      perso: essai(null),
+      trous: essai({ source: "tuiles", z: 0, tuiles: 63, manquantes: 3, finesse: 1 }),
+      reduite: essai({ source: "image", tuiles: 0, manquantes: 0, finesse: 0.25 }),
+      absent: essai({ source: "aucun", tuiles: 0, manquantes: 0, finesse: 0 })
+    };
+    verif("F1. tuiles pleine résolution acceptées ; tuiles manquantes, image réduite, fond illisible refusés",
+      typeof I.verifierFond === "function" && cas.tuiles === "ok" && cas.perso === "ok" &&
+      cas.trous === "geotiff.err.tuilesManquantes" && cas.reduite === "geotiff.err.imageReduite" &&
+      cas.absent === "geotiff.err.fondAbsent", JSON.stringify(cas) +
+      ". Un repli sur l'image de base réduite, étirée, donnait des gros pixels sans un mot.");
+    const gen = fs.readFileSync("js/geotiffExport.js", "utf8"), exp = fs.readFileSync("js/exporter.js", "utf8");
+    verif("F2. generer() vérifie le fond de chaque bloc et écrit par creerPyramide ; exporter.js pose _ktaFond",
+      /_verifierFond\(cv\)/.test(gen) && /creerPyramide\(W, H/.test(gen) && /canvas\._ktaFond = fondInfo/.test(exp) &&
+      /source: "image"[^\n]*finesse/.test(exp) && /plan\.rognage/.test(exp),
+      "branchement du contrôle de fond ou de la pyramide perdu.");
   }
 
   // ── G. GeoKeys ──────────────────────────────────────────────────────────
@@ -292,6 +425,53 @@ function distM(a, b) { return KE.distanceM(a, b); }
     } catch (x) { obtenu = x.message; }
     verif("C7. image cisaillée de 5 % : refusée à l'import (tiff.err.rotation)", obtenu === "tiff.err.rotation",
       "obtenu « " + obtenu + " ». Une déformation passe pour une rotation si la similitude n'est pas vérifiée.");
+  }
+
+  // C8. Seuil de la matrice : une rotation qui ne se voit pas (termes croisés < SEUIL_ROTATION_PX sur toute l'image)
+  // s'écrit en tiepoint + pixelscale, que QGIS affiche sans redresser (sinon : plus proche voisin, marches à 1:1).
+  // L'écart ajouté est compté dans residuM, comparé ici aux coins relus. Plan nord en haut au modèle "local" :
+  // en WGS84, la grille en degrés tourne d'un rien par rapport au plan tangent (0,2 px sur 5 300 px).
+  {
+    const W8 = 5300, H8 = 3100, k8 = 0.1;
+    const g8 = (x, y) => Object.assign({ x: x, y: y }, KE.decalerGps(46.5, 3.0, x * k8, -y * k8));
+    const cal8 = { pointA: g8(W8 * 0.1, H8 * 0.9), pointB: g8(W8 * 0.9, H8 * 0.1), modele: KE.MODELE_LOCAL };
+    let g = null, ecarts = [], boum = null;
+    try {
+      const tr = KE.buildTransformCalib(cal8);
+      g = I.calculerGeoref(tr, 1, W8, H8, 4326);
+      if (g.mode === "tiepoint") {
+        const monde = TG._interne.mondeDePixel({ 33550: g.geo.pixelScale, 33922: g.geo.tiepoint }, false);
+        for (const [i, j] of [[0, 0], [W8, 0], [0, H8], [W8, H8], [W8 / 2, H8 / 2]]) {
+          const q = monde(i, j);
+          ecarts.push(distM({ lat: q.Y, lng: q.X }, KE.planToGps(tr, i, j)));
+        }
+      }
+    } catch (x) { boum = x; }
+    const seuil = I.SEUIL_ROTATION_PX;
+    const pire = Math.max.apply(null, ecarts.concat([0]));
+    verif("C8. seuil de la matrice à " + seuil + " px : plan nord en haut (termes croisés " +
+      (g && g.croisePx !== undefined ? g.croisePx.toFixed(3) : "?") + " px) → tiepoint ; écart écrit " +
+      (g ? g.residuM.toFixed(3) : "?") + " m (affine " + (g && g.residuAffineM !== undefined ? g.residuAffineM.toFixed(3) : "?") +
+      " m), coins relus à ≤ residuM",
+      !boum && seuil === 0.5 && g.croisePx > 0.1 && g.croisePx < seuil && g.mode === "tiepoint" &&
+      g.residuM >= g.residuAffineM && g.residuM - g.residuAffineM <= seuil / 2 * Math.SQRT2 * k8 + 1e-3 &&
+      ecarts.length === 5 && pire <= g.residuM + 1e-3 && pire < 1,
+      boum ? boum.message : "mode " + (g && g.mode) + ", écarts aux coins " + ecarts.map(d => d.toFixed(3)).join(" / ") +
+      " m. Sous le seuil, la matrice ferait redresser l'image par QGIS pour une rotation invisible ; l'écart des " +
+      "termes abandonnés doit être compté dans residuM (dit au-delà de 0,5 m).");
+    // Au-delà du seuil (0,01° sur le même plan, ~0,7 px) : la matrice reste.
+    let g9 = null;
+    try {
+      const rot = 0.01 * Math.PI / 180;
+      const g9p = (x, y) => Object.assign({ x: x, y: y }, KE.decalerGps(46.5, 3.0,
+        (x * Math.cos(rot) + y * Math.sin(rot)) * k8, (x * Math.sin(rot) - y * Math.cos(rot)) * k8));
+      g9 = I.calculerGeoref(KE.buildTransformCalib({ pointA: g9p(W8 * 0.1, H8 * 0.9), pointB: g9p(W8 * 0.9, H8 * 0.1),
+        modele: KE.MODELE_LOCAL }), 1, W8, H8, 4326);
+    } catch (x) { g9 = null; }
+    verif("C9. rotation visible (0,01° sur 5 300 px : " + (g9 && g9.croisePx !== undefined ? g9.croisePx.toFixed(3) : "?") +
+      " px) → la matrice reste",
+      !!g9 && g9.croisePx >= I.SEUIL_ROTATION_PX && g9.mode === "matrice" && g9.residuM === g9.residuAffineM,
+      "mode " + (g9 && g9.mode) + ". Au-delà du seuil, l'abandon des termes croisés décalerait l'image d'au moins un demi-pixel.");
   }
 
   // ── J. GeoJSON ──────────────────────────────────────────────────────────

@@ -557,6 +557,7 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 **⚙️** ouvre une petite tuile **Réglages** sous lui, chaque réglage écrit en clair. Elle se ferme par ⚙️, Échap ou un toucher ailleurs.
 
 - **🧭 Suivi / 🕹️ Libre** : voir ci-dessus.
+- **Add-ons** (première ligne, montrée s’il y en a un d’allumé) : lance un jeu greffé à la vue 3D, comme **Cavale**, un jeu libre à pied ou en voiture dans tes galeries (passants, police, voitures). Il demande un plan avec des structures et au moins 10 POI joignables. Un interrupteur par add-on dans ⚙️ Configuration › Add-ons.
 - **✏️ Édition** (ex-vue plongeante ; ou touche V) : tu te vois d'au-dessus, et elle se manie comme une carte.
 - ✏️ **Zoom** (de 6 à 150 m de recul) : pincer à deux doigts, molette, touches = / - ou boutons **+ / −** en bas à droite (case **Boutons de zoom** de l'accueil, décochée par défaut). En dézoomant, le sol (et le plan au sol 🗺️ s'il est allumé) s'étend avec la vue ; piliers, murs et points restent dessinés jusqu'à 100 m autour du centre de la vue, pour ménager le téléphone.
 - ✏️ **Inclinaison** (de presque verticale à rasante) : glisser deux doigts ensemble vers le haut ou le bas, **Maj + molette**, PageUp / PageDown ou, avec la même case, les petits boutons ▲ ▼ à côté de + / −. Le ⌖ reste toujours.
@@ -1548,11 +1549,13 @@ Le PDF porte la mention « Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktamap
 **⬆️ Exporter → 🖼️ Image → 🛰️ GeoTIFF calé (SIG)** : le plan en image géoréférencée. Ouvert dans **QGIS** (ou tout SIG), il se pose seul à sa place, sans rien ressaisir.
 
 - **Contenu** : **Scan seul** (le fond propre, pour dessiner par-dessus dans un SIG) ou **Scan + dessins** (comme l'export image : calques visibles, points, tracés, zones, structures).
-- **Projection** : **WGS84** (latitude / longitude, au départ) ou **Lambert 93** (la référence des SIG en France).
+- **Projection** : **Lambert 93** (la référence des SIG en France, au départ : image la plus nette dans un projet Lambert 93) ou **WGS84** (latitude / longitude).
 - **Résolution** : Originale, ½ ou ¼ ; la fenêtre annonce la taille de l'image produite. Sur téléphone, elle est plafonnée à 64 Mpx (pour la pleine résolution d'un grand plan, exporte depuis un ordinateur) ; les choix impossibles sont grisés et un choix **Max** apparaît si besoin.
 - **Le plan doit être calé** (géoréférencement GPS, voir « ⚙️ Réglages » ou l'export KMZ) : sinon le bouton **Télécharger** reste grisé et la fenêtre explique quoi faire.
 
 Le fichier s'appelle `MyKTAMap_<plan>_<date>_L93.tif` (ou `_WGS84.tif`). Un grand plan prend du temps : le bouton affiche la progression.
+
+Le fichier contient ses pyramides (aperçus réduits) : le plan reste lisible quand tu dézoomes dans le SIG. Pour un rendu lisse, dans QGIS : Propriétés de la couche › Symbologie › Rééchantillonnage « Bilinéaire » (ou « Cubique »).
 
 ### 🌍 Exporter vers une autre app (KMZ, GPX, GeoJSON)
 

@@ -440,6 +440,14 @@ async function route(w, opts) {
       const res2 = w2.Pathfinder.resumeMasseTrajet([P(0, 0), P(200, 0)]);
       t("resumeMasseTrajet : masse ¼ → 40 px courbé, ralentissement 20 px",
         proche(res2.courbePx, 40, 1e-6) && proche(res2.ramperPx, 0) && proche(res2.extraPx, 20, 1e-6), res2);
+      // Mesure par tronçon des add-ons (mêmes fonctions que le graphe) : seuil du passage bas au choix.
+      const seg = w2.Pathfinder.passagesDesSegments([{ a: P(0, 0), b: P(200, 0), level: 0 },
+        { a: P(0, 50), b: P(200, 50), level: 0 }], { seuilBasM: 2 });
+      t("passagesDesSegments : masse ¼ (vide 1,5 m) → 40 px sous 2 m sur le tronçon qui la traverse, rien à côté",
+        proche(seg[0].basPx, 40, 1e-6) && seg[1].basPx === 0 && !seg[0].coupe && seg[0].chatieres === 0, seg);
+      const seg2 = w2.Pathfinder.passagesDesSegments([{ a: P(0, 0), b: P(200, 0), level: 0 }]);
+      t("passagesDesSegments : seuil par défaut (1,5 m) → la même masse n'est pas un passage bas", seg2[0].basPx === 0,
+        seg2);
     }
     {
       const w = bacM({ roads: [droite], zones: [masse(-0.5)] });

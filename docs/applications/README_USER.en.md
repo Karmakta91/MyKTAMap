@@ -557,6 +557,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 **⚙️** opens a small **Settings** tile below it, each setting written out. It closes with ⚙️, Esc or a touch elsewhere.
 
 - **🧭 Follow / 🕹️ Free**: see above.
+- **Add-ons** (first row, shown when at least one is switched on): starts a game built on the 3D view, such as **Cavale**, a free-roaming game on foot or by car through your galleries (passers-by, police, cars). It needs a plan with structures and at least 10 reachable POIs. One switch per add-on in ⚙️ Settings › Add-ons.
 - **✏️ Edit** (formerly bird's-eye view; or the V key): you see yourself from above, and it handles like a map.
 - ✏️ **Zoom** (from 6 to 150 m back): pinch with two fingers, mouse wheel, the = / - keys or the **+ / −** buttons at the bottom right (home **Zoom buttons** box, off by default). Zooming out, the floor (and the 🗺️ plan on the floor, if on) spreads with the view; pillars, walls and points stay drawn up to 100 m around the centre of the view, to spare the phone.
 - ✏️ **Tilt** (from almost vertical to low): slide two fingers together up or down, **Shift + wheel**, PageUp / PageDown or, with the same box, the small ▲ ▼ buttons next to + / −. The ⌖ always stays.
@@ -1547,11 +1548,13 @@ The PDF carries the line “Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktama
 **⬆️ Export → 🖼️ Image → 🛰️ Georeferenced GeoTIFF (GIS)**: the map as a georeferenced image. Opened in **QGIS** (or any GIS), it lands in place by itself, with nothing to type again.
 
 - **Content**: **Scan only** (the clean background, to draw over in a GIS) or **Scan + drawings** (like the image export: visible layers, points, paths, zones, structures).
-- **Projection**: **WGS84** (latitude / longitude, by default) or **Lambert 93** (the GIS reference in France).
+- **Projection**: **Lambert 93** (the GIS reference in France, by default: sharpest image in a Lambert 93 project) or **WGS84** (latitude / longitude).
 - **Resolution**: Original, ½ or ¼; the window states the size of the image produced. On a phone it is capped at 64 Mpx (for the full resolution of a large map, export from a computer); impossible choices are greyed out and a **Max** choice appears when needed.
 - **The map must be calibrated** (GPS georeferencing, see “⚙️ Settings” or the KMZ export): otherwise the **Download** button stays greyed out and the window explains what to do.
 
 The file is named `MyKTAMap_<map>_<date>_L93.tif` (or `_WGS84.tif`). A large map takes time: the button shows the progress.
+
+The file contains its pyramids (reduced previews): the map stays readable when you zoom out in the GIS. For smooth rendering, in QGIS: Layer Properties › Symbology › Resampling “Bilinear” (or “Cubic”).
 
 ### 🌍 Exporting to another app (KMZ, GPX, GeoJSON)
 

@@ -1,0 +1,385 @@
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+
+// addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (vie, 5
+// gyrophares au trait pour la recherche, arme et munitions ou vitesse au volant, durée de la cavale et record,
+// Quitter ; boutons Tirer, Arme et Monter / Descendre au pouce, à droite ; viseur au centre et repère « touché » ;
+// au volant, un joystick-volant à gauche) et l'arme en main accrochée à la caméra (poing, pistolet, fusil à pompe).
+// Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, touche, fin, liberer, etat, armeMonter, armeImage,
+// armeTir }. p.actions = { gachette(oui), arme(), quitter(), voiture() } (posé par cavale.js) ; le joystick-volant
+// écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas).
+// ⚠️ contrat : l'arme est dessinée PAR-DESSUS la scène (sans test de profondeur, ordre de rendu fixé), en couleurs
+// cuites non éclairées (la lampe, collée à la caméra, la délaverait) ; au volant elle est cachée et le tableau de bord
+// (conduite.js) prend sa place sur la caméra.
+// Couleurs de l'interface : jetons --kta-* (css/cavale.css), aucune en dur ; textes échappés (textContent).
+// 🩸 Reprise du contexte WebGL : armeMonter(p, ctx, true) refait l'arme sans rien libérer (objets morts).
+
+(function () {
+  "use strict";
+
+  const SVG = "http://www.w3.org/2000/svg";
+  // Icônes au trait (viewBox 24) : gyrophare, poing, pistolet, fusil à pompe.
+  const ICONES = {
+    gyro: ["M5 20h14", "M6 20v-2h12v2", "M8 18v-5a4 4 0 0 1 8 0v5", "M12 3v2", "M4.5 6.5l1.5 1.5", "M19.5 6.5L18 8"],
+    poing: ["M7 11V8a1.5 1.5 0 0 1 3 0v2", "M10 10V7a1.5 1.5 0 0 1 3 0v3", "M13 10V8a1.5 1.5 0 0 1 3 0v3",
+      "M16 11v-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-3"],
+    pistolet: ["M3 8h16v4H9", "M9 12l-2 7H4l1.5-7", "M11 12v2h3", "M19 8V6"],
+    fusil: ["M2 10h18", "M2 12.5h12", "M20 10v2.5h-6", "M8 12.5h4v2H8z", "M14 12.5l3 5h4l-3-5"]
+  };
+  // Arme en main, dans le repère de la caméra (m) ; lumière fixe cuite dans les couleurs.
+  const ARME = { echelle: 0.6, x: 0.1, y: -0.14, z: -0.32, recul: 0.06, releve: 0.18, reculMs: 160, eclairMs: 60,
+    balance: 0.01, rythme: 4 };
+  const LUMIERE = { dir: [-0.45, 0.8, 0.4], ambiant: 0.45, diffus: 0.7 };
+  const COULEURS = { peau: 0xc8946a, manche: 0x3b4252, metal: 0x2a2c31, bois: 0x6e4424, garde: 0x55585e,
+    eclair: 0xffc35a };
+  // Repère « touché » au centre (ms) ; joystick-volant : course du bouton (px).
+  const TOUCHE_MS = 260, VOLANT_PX = 40;
+
+  function _icone(nom, cls) {
+    const s = document.createElementNS(SVG, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("class", cls);
+    ICONES[nom].forEach(function (d) {
+      const path = document.createElementNS(SVG, "path");
+      path.setAttribute("d", d);
+      s.appendChild(path);
+    });
+    return s;
+  }
+
+  function _el(parent, tag, cls, txt) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt !== undefined) e.textContent = txt;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function _duree(s) {
+    const n = Math.max(0, Math.round(s)), m = Math.floor(n / 60);
+    return m + ":" + String(n % 60).padStart(2, "0");
+  }
+
+  // ── Interface ───────────────────────────────────────────────────────────────────────────────────────
+
+  function monter(p, ctx, t) {
+    const racine = _el(null, "div", "cavale-racine"), h = {};
+    const colonne = _el(racine, "div", "cavale-colonne"), carte = _el(colonne, "div", "cavale-carte");
+    const vie = _el(carte, "div", "cavale-vie");
+    _el(vie, "span", "cavale-nom", t("hud.vie"));
+    const jauge = _el(vie, "span", "cavale-jauge");
+    h.viePlein = _el(jauge, "span", "cavale-plein");
+    h.vieVal = _el(vie, "span", "cavale-val", "100");
+    h.gyros = _el(carte, "div", "cavale-gyros");
+    h.gyros.setAttribute("role", "img");
+    h.gyro = [];
+    for (let i = 0; i < 5; i++) {
+      const g = _el(h.gyros, "span", "cavale-gyro");
+      g.appendChild(_icone("gyro", "cavale-ico"));
+      h.gyro.push(g);
+    }
+    const ligne = _el(carte, "div", "cavale-ligne");
+    h.armeNom = _el(ligne, "span", "cavale-arme-nom");
+    h.munitions = _el(ligne, "span", "cavale-munitions");
+    h.meta = _el(carte, "div", "cavale-meta");
+    h.record = _el(carte, "div", "cavale-meta");
+    h.quitter = _el(carte, "button", "cavale-bouton", t("hud.quitter"));
+    h.quitter.type = "button";
+    h.quitter.addEventListener("click", function () { p.actions.quitter(); });
+    h.arme = _el(racine, "button", "cavale-changer");
+    h.arme.type = "button";
+    h.arme.setAttribute("aria-label", t("hud.arme"));
+    h.arme.addEventListener("click", function () { p.actions.arme(); });
+    h.tirer = _el(racine, "button", "cavale-tirer");
+    h.tirer.type = "button";
+    h.tirer.setAttribute("aria-label", t("hud.tirer"));
+    h.tirerIco = _el(h.tirer, "span", "cavale-tirer-ico");
+    h.tirerMun = _el(h.tirer, "span", "cavale-tirer-mun");
+    const presser = function (ev) { ev.preventDefault(); ev.stopPropagation(); p.actions.gachette(true); };
+    const lacher = function () { p.actions.gachette(false); };
+    h.tirer.addEventListener("pointerdown", presser);
+    h.tirer.addEventListener("pointerup", lacher);
+    h.tirer.addEventListener("pointercancel", lacher);
+    h.tirer.addEventListener("pointerleave", lacher);
+    h.voiture = _el(racine, "button", "cavale-monter");
+    h.voiture.type = "button";
+    h.voiture.hidden = true;
+    h.voiture.addEventListener("click", function () { p.actions.voiture(); });
+    h.ecran = _el(racine, "div", "cavale-ecran");
+    h.viseur = _el(h.ecran, "div", "cavale-viseur");
+    h.viseur.setAttribute("aria-hidden", "true");
+    _el(h.viseur, "span", "cavale-viseur-x");
+    _el(h.viseur, "span", "cavale-viseur-x");
+    _volantMonter(p, racine, h);
+    h.coup = _el(racine, "div", "cavale-coup");
+    h.message = _el(racine, "div", "cavale-message");
+    h.message.hidden = true;
+    h.fin = _el(racine, "div", "cavale-fin");
+    h.fin.hidden = true;
+    h.finTitre = _el(h.fin, "div", "cavale-fin-titre");
+    h.finTexte = _el(h.fin, "div", "cavale-fin-texte");
+    h.racine = racine;
+    h.armeAff = null;
+    ctx.hud.appendChild(racine);
+    p.hud = h;
+    armeMonter(p, ctx);
+  }
+
+  function maj(p, t) {
+    const h = p.hud;
+    if (!h) return;
+    const vie = Math.max(0, Math.round(p.vie));
+    h.viePlein.style.width = vie + "%";
+    h.vieVal.textContent = String(vie);
+    h.racine.classList.toggle("cavale-vie-basse", vie <= 30);
+    const n = p.niveau || 0, clignote = performance.now() - (p.monteT || 0) < 3000;
+    h.gyro.forEach(function (g, i) {
+      g.classList.toggle("cavale-gyro-allume", i < n);
+      g.classList.toggle("cavale-gyro-clignote", i < n && clignote);
+      g.classList.toggle("cavale-gyro-pair", i % 2 === 1);
+    });
+    h.gyros.setAttribute("aria-label", t("hud.recherche") + " : " + n + " / 5");
+    const c = p.conduite, m = c ? null : p.munitions[p.arme];
+    h.armeNom.textContent = c ? t("hud.voiture") : t("hud." + p.arme);
+    h.munitions.textContent = c ? Math.round(Math.abs(c.vitesse) * 3.6) + " km/h" :
+      m ? m.chargeur + " / " + m.reserve : "∞";
+    h.munitions.classList.toggle("cavale-vide", !!m && m.chargeur === 0 && m.reserve === 0);
+    h.racine.classList.toggle("cavale-au-volant", !!c);
+    const v = c ? null : p.prenable;
+    h.voiture.hidden = !(c || v) || !!p.fin;
+    h.voiture.textContent = t(c ? "hud.descendre" : "hud.monter");
+    h.viseur.hidden = !!c || !!p.fin;
+    h.volant.hidden = !c || !!p.fin;
+    h.tirer.hidden = h.arme.hidden = !!c;
+    h.tirerMun.textContent = m ? String(m.chargeur) : "";
+    h.tirerMun.hidden = !m;
+    if (h.armeAff !== p.arme) {
+      h.armeAff = p.arme;
+      h.tirerIco.textContent = "";
+      h.tirerIco.appendChild(_icone(p.arme, "cavale-ico"));
+      h.arme.textContent = t("hud." + p.arme);
+    }
+    h.meta.textContent = t("hud.cavale", { d: _duree((performance.now() - p.cavaleT) / 1000) });
+    const r = p.records || { cavale: 0, niveau: 0 };
+    h.record.textContent = t("hud.record", { d: _duree(r.cavale), n: r.niveau });
+    h.tirer.disabled = !!p.fin;
+  }
+
+  function message(p, txt, ms) {
+    const h = p.hud;
+    if (!h) return;
+    h.message.textContent = txt;
+    h.message.hidden = false;
+    clearTimeout(p.messageMinuterie);
+    p.messageMinuterie = setTimeout(function () { if (p.hud) p.hud.message.hidden = true; }, ms);
+  }
+
+  // Repère « touché » au centre de l'écran (le viseur s'ouvre en croix), bref.
+  function touche(p) {
+    const h = p.hud;
+    if (!h) return;
+    h.viseur.classList.remove("cavale-viseur-touche");
+    void h.viseur.offsetWidth;
+    h.viseur.classList.add("cavale-viseur-touche");
+    h.toucheT = performance.now();
+    clearTimeout(p.toucheMinuterie);
+    p.toucheMinuterie = setTimeout(function () {
+      if (p.hud) p.hud.viseur.classList.remove("cavale-viseur-touche");
+    }, TOUCHE_MS);
+  }
+
+  // Joystick-volant (au volant) : zone du pouce gauche ; l'anneau vient sous le doigt, le bouton suit (haut =
+  // accélérer, bas = freiner puis reculer, côtés = tourner). Écrit p.volantJoy ; relâché = 0.
+  function _volantMonter(p, racine, h) {
+    const zone = _el(racine, "div", "cavale-volant"), anneau = _el(zone, "div", "cavale-volant-anneau");
+    const bouton = _el(anneau, "div", "cavale-volant-bouton");
+    zone.hidden = true;
+    let id = null, cx = 0, cy = 0;
+    const lacher = function () {
+      id = null;
+      p.volantJoy = { x: 0, y: 0 };
+      anneau.classList.remove("cavale-volant-actif");
+      anneau.style.left = ""; anneau.style.top = "";
+      bouton.style.transform = "";
+    };
+    zone.addEventListener("pointerdown", function (ev) {
+      if (id !== null) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      id = ev.pointerId;
+      const r = zone.getBoundingClientRect();
+      cx = ev.clientX; cy = ev.clientY;
+      anneau.style.left = (cx - r.left) + "px"; anneau.style.top = (cy - r.top) + "px";
+      anneau.classList.add("cavale-volant-actif");
+      try { zone.setPointerCapture(id); } catch (e) { /* capture refusée : le suivi reste sur la zone */ }
+    });
+    zone.addEventListener("pointermove", function (ev) {
+      if (ev.pointerId !== id) return;
+      let dx = ev.clientX - cx, dy = ev.clientY - cy;
+      const l = Math.hypot(dx, dy);
+      if (l > VOLANT_PX) { dx *= VOLANT_PX / l; dy *= VOLANT_PX / l; }
+      bouton.style.transform = "translate(" + dx + "px, " + dy + "px)";
+      p.volantJoy = { x: dx / VOLANT_PX, y: dy / VOLANT_PX };
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+      zone.addEventListener(type, function (ev) { if (ev.pointerId === id) lacher(); });
+    });
+    h.volant = zone;
+    h.volantLacher = lacher;
+    p.volantJoy = { x: 0, y: 0 };
+  }
+
+  function coup(p) {
+    const h = p.hud;
+    if (!h) return;
+    h.coup.classList.remove("cavale-coup-actif");
+    void h.coup.offsetWidth;
+    h.coup.classList.add("cavale-coup-actif");
+    clearTimeout(p.coupMinuterie);
+    p.coupMinuterie = setTimeout(function () { if (p.hud) p.hud.coup.classList.remove("cavale-coup-actif"); }, 140);
+  }
+
+  function fin(p, titre, texte) {
+    const h = p.hud;
+    if (!h) return;
+    h.fin.hidden = !titre;
+    if (!titre) return;
+    h.finTitre.textContent = titre;
+    h.finTexte.textContent = texte || "";
+  }
+
+  // ── Arme en main ────────────────────────────────────────────────────────────────────────────────────
+
+  // Couleurs cuites : lumière fixe (ambiante + diffuse) selon la normale de chaque sommet.
+  function _cuire(T, geo) {
+    const n = geo.attributes.normal, c = geo.attributes.color, L = new T.Vector3().fromArray(LUMIERE.dir).normalize();
+    const v = new T.Vector3();
+    for (let k = 0; k < n.count; k++) {
+      v.fromBufferAttribute(n, k);
+      const d = LUMIERE.ambiant + LUMIERE.diffus * Math.max(0, v.dot(L));
+      c.setXYZ(k, Math.min(1, c.getX(k) * d), Math.min(1, c.getY(k) * d), Math.min(1, c.getZ(k) * d));
+    }
+    return geo;
+  }
+
+  function _formes(T, nom) {
+    const C = window.KtaAddonsCommun.corps, B = function (l, h, pr) { return new T.BoxGeometry(l, h, pr); };
+    const K = COULEURS, mx = function (x, y, z, rx, ry, rz) { return C.mx(T, x, y, z, rx, ry, rz); };
+    const cyl = function (r, l) { return new T.CylinderGeometry(r, r, l, 8); };
+    const P = function (geo, couleur, x, y, z, rx, ry, rz) { return [geo, couleur, mx(x, y, z, rx, ry, rz)]; };
+    const manche = Math.PI / 2.6;
+    if (nom === "poing") {
+      return { bouche: [0, 0, -0.1], pieces: [
+        P(B(0.07, 0.07, 0.09), K.peau, -0.17, 0, -0.05),
+        P(B(0.07, 0.07, 0.09), K.peau, 0, 0, -0.05),
+        P(cyl(0.035, 0.3), K.manche, -0.2, -0.08, 0.1, manche),
+        P(cyl(0.035, 0.3), K.manche, 0.03, -0.08, 0.1, manche)] };
+    }
+    if (nom === "pistolet") {
+      return { bouche: [0, 0.02, -0.19], pieces: [
+        P(B(0.03, 0.035, 0.16), K.metal, 0, 0.02, -0.1),
+        P(B(0.028, 0.07, 0.035), K.garde, 0, -0.025, -0.04, 0.25),
+        P(B(0.06, 0.06, 0.08), K.peau, 0, -0.03, -0.02),
+        P(cyl(0.035, 0.3), K.manche, 0.02, -0.1, 0.12, manche)] };
+    }
+    return { bouche: [0, 0.01, -0.58], pieces: [
+      P(cyl(0.012, 0.55), K.metal, 0, 0.01, -0.3, Math.PI / 2),
+      P(cyl(0.011, 0.4), K.metal, 0, -0.012, -0.24, Math.PI / 2),
+      P(B(0.04, 0.035, 0.12), K.bois, 0, -0.012, -0.26),
+      P(B(0.045, 0.05, 0.12), K.garde, 0, -0.005, -0.02),
+      P(B(0.04, 0.07, 0.2), K.bois, 0, -0.04, 0.12, -0.2),
+      P(B(0.05, 0.04, 0.07), K.peau, -0.01, -0.04, -0.26),
+      P(B(0.05, 0.055, 0.07), K.peau, 0.01, -0.05, 0.02),
+      P(cyl(0.03, 0.16), K.manche, -0.03, -0.09, -0.18, manche)] };
+  }
+
+  function armeMonter(p, ctx, neuf) {
+    if (!neuf) _libererArme(p);
+    const T = ctx.THREE, f = _formes(T, p.arme), C = window.KtaAddonsCommun.corps;
+    const geo = _cuire(T, C.fusion(T, f.pieces));
+    const dessus = { depthTest: false, depthWrite: false, toneMapped: false };
+    const mat = new T.MeshBasicMaterial(Object.assign({ vertexColors: true }, dessus));
+    const matE = new T.MeshBasicMaterial(Object.assign({ color: COULEURS.eclair, transparent: true, opacity: 0.85,
+      blending: T.AdditiveBlending, side: T.DoubleSide }, dessus));
+    const g = new T.Group(), corps = new T.Mesh(geo, mat), eclair = new T.Mesh(new T.CircleGeometry(0.04, 10), matE);
+    eclair.position.fromArray(f.bouche);
+    eclair.visible = false;
+    corps.renderOrder = 1000; eclair.renderOrder = 1001;
+    corps.frustumCulled = eclair.frustumCulled = false;
+    g.add(corps, eclair);
+    g.position.set(ARME.x, ARME.y, ARME.z);
+    g.scale.setScalar(ARME.echelle);
+    ctx.camera.add(g);
+    p.armeVue = { groupe: g, corps: corps, eclair: eclair, mats: [mat, matE], geos: [geo, eclair.geometry],
+      recul: 0, phase: 0, avant: ctx.pos, eclairT: 0, nom: p.arme };
+  }
+
+  function armeImage(p, ctx, dt) {
+    const a = p.armeVue;
+    if (!a) return;
+    const pos = ctx.pos, d = a.avant ? Math.hypot(pos.x - a.avant.x, pos.y - a.avant.y) / ctx.sc : 0;
+    a.avant = pos;
+    a.phase += d * ARME.rythme;
+    a.recul = Math.max(0, a.recul - dt * 1000 / ARME.reculMs);
+    const amp = d > 0.001 ? ARME.balance : 0, poing = a.nom === "poing";
+    a.groupe.position.set(ARME.x + Math.sin(a.phase) * amp, ARME.y + Math.abs(Math.cos(a.phase)) * amp * 0.7,
+      ARME.z + (poing ? -a.recul * 0.12 : a.recul * ARME.recul));
+    a.groupe.rotation.set(poing ? 0 : a.recul * ARME.releve, 0.05, 0);
+    a.groupe.visible = !p.fin && !p.conduite;
+    if (a.eclair.visible && performance.now() - a.eclairT > ARME.eclairMs) a.eclair.visible = false;
+  }
+
+  function armeTir(p) {
+    const a = p.armeVue;
+    if (!a) return;
+    a.recul = 1;
+    if (a.nom !== "poing") {
+      a.eclair.visible = true;
+      a.eclair.rotation.z = Math.random() * Math.PI;
+      a.eclairT = performance.now();
+    }
+    const h = p.hud;
+    if (h) { h.tirer.classList.remove("cavale-recul"); void h.tirer.offsetWidth; h.tirer.classList.add("cavale-recul"); }
+  }
+
+  function _libererArme(p) {
+    const a = p.armeVue;
+    if (!a) return;
+    if (a.groupe.parent) a.groupe.parent.remove(a.groupe);
+    a.geos.forEach(function (g) { g.dispose(); });
+    a.mats.forEach(function (m) { m.dispose(); });
+    p.armeVue = null;
+  }
+
+  function liberer(p, contexteMort) {
+    if (!contexteMort) _libererArme(p); else p.armeVue = null;
+    clearTimeout(p.messageMinuterie);
+    clearTimeout(p.coupMinuterie);
+    clearTimeout(p.toucheMinuterie);
+    if (p.hud && p.hud.racine.parentNode) p.hud.racine.parentNode.removeChild(p.hud.racine);
+    p.hud = null;
+  }
+
+  function etat(p) {
+    const h = p.hud, a = p.armeVue;
+    return { hud: !!h && !!h.racine.parentNode,
+      gyros: h ? h.gyro.filter(function (g) { return g.classList.contains("cavale-gyro-allume"); }).length : 0,
+      clignote: h ? h.gyro.some(function (g) { return g.classList.contains("cavale-gyro-clignote"); }) : false,
+      vie: h ? h.vieVal.textContent : null, arme: h ? h.armeNom.textContent : null,
+      munitions: h ? h.munitions.textContent : null, fin: h ? !h.fin.hidden : false,
+      finTitre: h && !h.fin.hidden ? h.finTitre.textContent : null,
+      viseur: !!h && !h.viseur.hidden, touche: !!h && h.viseur.classList.contains("cavale-viseur-touche"),
+      voiture: h && !h.voiture.hidden ? h.voiture.textContent : null, volant: !!h && !h.volant.hidden,
+      tirer: !!h && !h.tirer.hidden,
+      armeSurCamera: !!a && !!a.groupe.parent && a.groupe.parent.isCamera === true };
+  }
+
+  window.KtaAddons = window.KtaAddons || {};
+  window.KtaAddons.cavaleVue = { monter: monter, maj: maj, message: message, coup: coup, touche: touche, fin: fin,
+    liberer: liberer,
+    etat: etat, armeMonter: armeMonter, armeImage: armeImage, armeTir: armeTir };
+})();

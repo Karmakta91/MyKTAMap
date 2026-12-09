@@ -19,7 +19,7 @@
     _estMur, _filtrer, _hdActif, _heliceDe, _horsDebouchesActifs, _indexer, _joindreChatiere, _libererTuile, _metres,
     _monteIci, _origineMotif, _paroiPente, _paroiY, _pavesLigne, _pentesDuNiveau, _poiMasques, _pointsDuNiveau,
     _pointsMontres, _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
-    _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
+    _sigFiltres, _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _gererTuiles, _hauteurDuNiveau, _horsTrace,
     _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas, _niveauxEdition, _objetVu, _ouvrirFiche,
@@ -93,18 +93,9 @@
 
   // Ce qui, hors du niveau, fait refaire un voisin : rendu, textures, données, filtres de la carte, greffe.
   function _sigVoisins() {
-    const e = _e, f = window._ktaRuntimeFilters || {}, g = window.dataLayerGroups || {}, map = window.map;
-    let s = e.rendu + "|" + (e.textures === true) + "|" + _hdActif() + "|" + (e.donnees ? e.donnees.empreinte : "") + "|" +
-      e.tuilesActives + "|" + _permisGreffe("traces") + "|" + _lignesSol() + "|";
-    const cmp = function (a, b) { return String(a).localeCompare(String(b)); };
-    Object.keys(f).sort(cmp).forEach(function (k) {
-      const v = f[k];
-      s += k + ":" + (v instanceof Set ? Array.from(v).sort(cmp).join(",") : String(v)) + ";";
-    });
-    Object.keys(g).sort(cmp).forEach(function (k) {
-      s += k + (map && typeof map.hasLayer === "function" && map.hasLayer(g[k]) ? "1" : "0");
-    });
-    return s + "|" + JSON.stringify((window.APP_CONFIG || {}).visibleLevels || []);
+    const e = _e;
+    return e.rendu + "|" + (e.textures === true) + "|" + _hdActif() + "|" + (e.donnees ? e.donnees.empreinte : "") + "|" +
+      e.tuilesActives + "|" + _permisGreffe("traces") + "|" + _lignesSol() + "|" + _sigFiltres();
   }
 
   // Copies des matériaux qui testent le gabarit, relues sur l'original (carte, couleur : 🧱 les change), une par côté
@@ -2129,7 +2120,7 @@
     // pendant la vue refaisait la scène à l'ancienne teinte.
     e.couleurs.clear();
     if (window.KtaGalerie && typeof window.KtaGalerie.invalider === "function") window.KtaGalerie.invalider();
-    e.filtresChanges = false; e.itiChange = false; e.rondsChange = false;
+    e.filtresChanges = false; e.filtresCarte = false; e.itiChange = false; e.rondsChange = false;
     e.sortie = null;
     // Reprise locale : seulement juste après la fin d'un objet (une emprise oubliée ne sert jamais plus tard).
     _reindexer(e.reprise && t - e.reprise.t < 2000 ? e.reprise : null);
@@ -2576,6 +2567,10 @@
     return forme === "epure" ? EPURE.l / 2 : PORTAIL.l / 2;
   }
 
+  // Clé numérique d'une case (gx, gz) des grilles de faces (_facesStructures) : une chaîne par case coûtait l'essentiel
+  // de l'index sur un plan dense. Cases de ±32 768 au plus de chaque côté de l'origine.
+  function _caseFace(gx, gz) { return (gx + 32768) * 65536 + gz + 32768; }
+
   // Faces verticales des structures (m) → { faces: [{ ax, az, ux, uz, l, r }], rings, gf, gr (grilles), c }.
   // Contours de sens positif : la normale extérieure d'une face est (uz, −ux), celle de _prisme.
   function _facesStructures(structures) {
@@ -2583,9 +2578,9 @@
     const poser = function (g, k, x0, z0, x1, z1) {
       for (let gx = Math.floor(x0 / c); gx <= Math.floor(x1 / c); gx++) {
         for (let gz = Math.floor(z0 / c); gz <= Math.floor(z1 / c); gz++) {
-          const cle = gx + "," + gz;
-          if (!g.has(cle)) g.set(cle, []);
-          g.get(cle).push(k);
+          const cle = _caseFace(gx, gz), l = g.get(cle);
+          if (l) l.push(k);
+          else g.set(cle, [k]);
         }
       }
     };
@@ -2615,7 +2610,7 @@
 
   // (x, z) (m) dans un contour de structure de F ?
   function _dansStructure(F, x, z) {
-    const l = F.gr.get(Math.floor(x / F.c) + "," + Math.floor(z / F.c));
+    const l = F.gr.get(_caseFace(Math.floor(x / F.c), Math.floor(z / F.c)));
     if (!l) return false;
     for (let i = 0; i < l.length; i++) { if (_dansRing(F.rings[l[i]], x, z)) return true; }
     return false;
@@ -2627,7 +2622,7 @@
     const R = FACE_STRUCTURE.portee, c = F.c, vus = new Set(), out = [];
     for (let gx = Math.floor((px - R) / c); gx <= Math.floor((px + R) / c); gx++) {
       for (let gz = Math.floor((pz - R) / c); gz <= Math.floor((pz + R) / c); gz++) {
-        const l = F.gf.get(gx + "," + gz) || [];
+        const l = F.gf.get(_caseFace(gx, gz)) || [];
         for (let i = 0; i < l.length; i++) {
           if (vus.has(l[i])) continue;
           vus.add(l[i]);

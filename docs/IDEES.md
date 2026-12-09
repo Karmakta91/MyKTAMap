@@ -6,6 +6,8 @@
 
 ## Fonctionnalités
 
+- **Couper une structure en deux par un trait** — l'inverse de « Additionner », pour une fusion de trop au-delà de
+  l'annulation ou un pilier mal détecté d'un seul tenant. Sorti du backlog le 07/12/2026 (KARMA : pas de besoin pour le moment).
 - **Affiner des structures déjà posées** — le lissage et le redressement des contours de la détection, appliqués à une
   sélection de structures existantes (piliers tracés à la main ou détectés avant). Déclencheur : le lot « contours
   affinés » livré et jugé utile.

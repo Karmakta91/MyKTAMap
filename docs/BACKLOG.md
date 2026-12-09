@@ -54,14 +54,7 @@
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
 
-- **Couper une structure en deux par un trait** — l'inverse de l'addition, pour une fusion de trop au-delà de
-  l'annulation ou un pilier mal détecté d'un seul tenant.
-  `qui: Claude · action: QCM puis lot · fini: une structure coupée par un trait donne deux structures, annulable
-  · depuis: 27/11/2026 · taille: S · id: structures-couper`
 
-- **Vue 3D : filtre changé sans tout reconstruire** — un filtre coché refait toute la scène (236 à 734 ms en iPhone
-  émulé) ; ne refaire que les tuiles, pas le modèle ni la grille (piège : objets empruntés entre niveaux).
-  `qui: Claude · action: lot (modèle fort) · fini: clic de filtre sous 150 ms en émulé, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-filtres-sans-reindexer`
 
 - **Thème clair : nettoyer les surcharges historiques** — 997 → 952 sélecteurs le 05/12 (relevé étendu à la Vue
   OSM, à la carte de repli d'entrée, aux sous-fenêtres). Restent ≈ 545 jamais atteints (Secours, itinéraire, fiches
@@ -69,10 +62,6 @@
   `qui: Claude · action: ajouter ces écrans à scripts/smoke/releve-theme-ecrans.js puis retirer ce que le relevé
   prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
   · id: theme-clair-surcharges`
-
-- **Vue 3D : rAF endormi au repos** — étape 2 de la boucle au repos : plus de réveil à chaque image immobile, réveil
-  par événements et minuterie de 250 ms ; nombreuses sources de réveil à recenser.
-  `qui: Claude · action: lot (modèle fort) · fini: 0 image JS au repos, toutes les sources réveillent · depuis: 02/12/2026 · taille: M · id: vue3d-raf-endormi`
 
 - **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
   suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
@@ -107,11 +96,11 @@
 
 ## Plus tard
 
-- **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D (voitures du plan, passants, 3 armes, police à
-  5 crans) ; il révèle 3 manques de la prise : placer le joueur, masquer un POI de l'app, code partagé entre add-ons.
-  Cadré (3 QCM, jeu : Cavale) dans `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise livrée le 07/12/2026.
-  `qui: Claude · action: lot 2 (Cavale à pied, bibliothèque commune, saut de la prise) · fini: 4 lots de l'étude livrés, checkups § 21 et § 23
-  verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
+- **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
+  Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Reste : mkmg
+  sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise, à trancher).
+  `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
+  de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
@@ -133,21 +122,23 @@
   `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
   · depuis: 23/10/2026 · taille: XS · id: security-txt`
 
+- **Accueil : icônes des POI d'un plan serveur sans `icons`** — sur la carte de l'accueil, un plan serveur dont la
+  config n'a pas de table `icons` (écrite à la main ; le Générateur la pose) montre ses POI en ronds au lieu des
+  icônes du catalogue. 🔬 hypothèse (repéré par le lot des checkups de rotation, 08/12/2026).
+  `qui: Claude · action: reproduire puis replier sur _ktaBuiltinIconUrls · fini: icônes du catalogue affichées, checkup
+  le prouve · depuis: 08/12/2026 · taille: S · id: accueil-poi-icones-sans-config`
+
 - **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
   `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
   · après: tracker-precision-pas`
 
 ## Entrant
 
-- **Erreurs Leaflet `_leaflet_pos` après fermeture d'un plan** — journal d'un téléphone (prod v2.38.0) : 31 erreurs en
-  0,6 s à l'accueil, plan fermé depuis 3 min ; une animation de carte (rAF) tourne sur une carte retirée. Sans effet
-  visible connu. Origine à trouver (carte de l'accueil ou carte du plan fermée).
-  `qui: Claude · action: reproduire (ouvrir, zoomer, fermer, revenir à l'accueil) puis corriger · fini: scénario
-  reproduit sur l'ancien code, aucune erreur sur le nouveau, checkup vert · depuis: 07/12/2026 · taille: S · id: leaflet-pos-carte-retiree`
-- **Vérifier le plan : clés `verif.corr.C1`, `C3`, `C7` manquantes** — `verifierPlan.js` calcule le libellé du bouton
-  Corriger même quand il est caché (seuls C4, C6, C10 ont une correction) : avertissement console, rien d'affiché.
-  `qui: Claude · action: libellé posé seulement quand le bouton est montré · fini: aucune clé manquante au parcours
-  des constats · depuis: 07/12/2026 · taille: XS · id: verif-corr-cles-manquantes`
+- **Replay du tracker en vue 3D** — le replay (`js/trackerReplay.js` : trace entière, marqueur mobile, 0,5× à 10×) ne
+  joue que sur la carte 2D. Le rejouer aussi dans la vue 3D, à hauteur d'yeux, en reprenant ce que fait le survol de
+  l'itinéraire (`js/itiSurvol.js`, `vue3d.md` § Survol) plutôt qu'une deuxième caméra. Demande KARMA 07/12/2026.
+  `qui: Claude · action: topo (entrée depuis le replay ou la 3D, vitesse, pause, niveaux) puis QCM · fini: un replay
+  se joue en 3D comme en 2D, checkup vert · depuis: 07/12/2026 · taille: M · id: replay-tracker-3d`
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.

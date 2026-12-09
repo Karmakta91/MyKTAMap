@@ -113,6 +113,16 @@ peut ne jamais venir (ouverture figée sur « Chargement en cours… ») ; ces a
 `utils.js > ktaAttendreImage()` : un minuteur de 1 s prend le relais, le premier des deux reprend seul (pas de double
 exécution). Jamais de `requestAnimationFrame` nu sur ce chemin.
 
+**Démonter une carte en plein geste** (toutes les cartes Leaflet : plan, accueil, Vue OSM, urgence). Deux restes de
+Leaflet survivent à `map.remove()` et touchent la carte morte (`_move` sans `_mapPane` → `TypeError … _leaflet_pos`) :
+- 🩸 la minuterie de fin de zoom animé (250 ms) : `_animatingZoom` mis à faux avant `remove()` pour la carte du plan
+  (`map.js > cleanupExistingMap`, `main.js` au retour à l'accueil) ;
+- 🩸 un pincement en cours : Leaflet laisse ses écouteurs touchmove / touchend sur `document`, la fin du geste ne leur
+  parvient jamais (le doigt touchait un élément détaché) et le geste à deux doigts suivant, n'importe où, fait bouger
+  la carte morte à chaque image. `map.js > _ktaFinPincementAuDemontage` (prototype `L.Map.TouchZoom`, posé une fois)
+  termine le geste dans `removeHooks`, donc à `remove()` comme à `touchZoom.disable()`.
+  Garde-fou : `checkup-retour-accueil.js` (plan fermé, puis carte de l'accueil refaite, en plein pincement).
+
 ---
 
 ### 2. Cascade de résolution des icônes (depuis 06/05/2026)

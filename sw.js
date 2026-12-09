@@ -12,7 +12,8 @@
 // Définit : CACHE_NAME (version servie) · ASSETS_TO_CACHE (précache) · CRITICAL_APP_SHELL (précache avec retry).
 // Précaché : l'app shell, lang/*.json, LICENSE et les seules docs lues par l'app, toutes sous
 //   docs/applications/ (guides utilisateur, Aide IA, CGU, audit réseau). README.md, CLAUDE.md et le
-//   reste de docs/ ne partent pas dans l'app. Add-ons livrés : lus dans leurs manifestes (_assetsAddons).
+//   reste de docs/ ne partent pas dans l'app. Add-ons livrés : index et manifestes seuls (_assetsAddons) ; leurs
+//   fichiers entrent dans ADDONS_CACHE au premier lancement (_preparerAddon).
 // Jamais précachés : version.json, alert.json, ping.html (lus avec un cache-bust `?_=` : servis par le
 //   cache, ils figeraient la mise à jour, les alertes et la sonde de santé).
 // Réseau seul (handler fetch) : killsw.html, Licence-pro.json, denylist.json (hors ligne : liste vide), ZIP
@@ -22,7 +23,7 @@
 // Réseau d'abord : docs/applications, lang/*.json, data/index.json, pages et feuilles de style des dossiers
 //   de modules déclarés par l'index (cf _reseauDabordPageExt).
 // Caches gardés à l'activation : CACHE_NAME, plans hors-ligne (PLAN_CACHE_PREFIX), modules greffés et leurs
-//   pages (EXT_CACHE_PREFIX) ; tout autre cache est supprimé.
+//   pages (EXT_CACHE_PREFIX), add-ons lancés (ADDONS_CACHE) ; tout autre cache est supprimé.
 // Pièges : 🩸 scripts/release/etat-sites.ps1 lit la PREMIÈRE occurrence du nom de cache versionné dans ce
 //   fichier : ne jamais le citer au-dessus de CACHE_NAME.
 // Garde-fous : scripts/check-icon-catalog.js (précache des icônes), scripts/check-plan-offline.js,
@@ -30,7 +31,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.39.0";
+const CACHE_NAME = "myktamap-cache-v2.40.0";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -712,10 +713,17 @@ async function _cacheWithRetry(cache, asset, attempts) {
   return false;
 }
 
-// Fichiers des add-ons livrés : addons/index.json, puis chaque addons/<nom>/addon.json (`fichiers`), tous précachés
-// avec la phase 2, bibliothèques comprises (un dossier `utilise` est listé lui aussi : check-addons.js). Mêmes règles
-// de nom et de chemin que js/ktaAddons.js ; un manifeste illisible est sauté.
+// ADD-ONS (addons/<nom>/) : le précache ne prend que addons/index.json et chaque addon.json (🎮, Configuration et
+// ConfAdmin lisibles hors ligne). Les fichiers d'un add-on et ceux des bibliothèques de son `utilise` entrent dans
+// ADDONS_CACHE à son premier lancement (message ADDON_PREPARER de js/ktaAddons.js > charger) : personne ne télécharge
+// un jeu qu'il ne lance pas. Ce cache survit aux bumps (gardé par l'activation) ; il garde aussi le texte de chaque
+// manifeste lancé, sous son URL : un manifeste servi différent au lancement suivant (avec réseau) = fichiers repris
+// avant le lancement ; inchangé = lancement sur la copie, fichiers revalidés en arrière-plan (un fichier changé sans
+// manifeste changé arrive au lancement d'après). Un dossier retiré de addons/index.json est purgé à l'installation.
+// Mêmes règles de nom et de chemin que js/ktaAddons.js (check-addons.js) ; un manifeste illisible est sauté.
 // 🩸 Réseau d'abord, cache ensuite : l'install lit la version déployée, l'inspecteur hors ligne celle déjà en cache.
+const ADDONS_CACHE = "myktamap-addons";
+const RX_ADDON_NOM = /^[a-z0-9-]{1,32}$/;
 async function _jsonAddons(url) {
   try {
     const r = await fetch(url, { cache: "no-store" });
@@ -725,24 +733,118 @@ async function _jsonAddons(url) {
   return c ? c.json() : null;
 }
 
+function _fichiersManifeste(m) {
+  return (m && Array.isArray(m.fichiers) ? m.fichiers : []).filter(function (f) {
+    return typeof f === "string" && /^(js|css|img)\/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)+$/.test(f);
+  });
+}
+
+// Index et manifestes seulement (précache et inspecteur) ; `noms` = dossiers de l'index lu, null s'il est illisible.
 async function _assetsAddons() {
   const out = [];
+  out.noms = null;
   try {
     const idx = await _jsonAddons("./addons/index.json");
     if (!idx || !Array.isArray(idx.addons)) return out;
     out.push("./addons/index.json");
-    for (const nom of idx.addons) {
-      if (!/^[a-z0-9-]{1,32}$/.test(nom)) continue;
-      const base = "./addons/" + nom + "/";
-      const m = await _jsonAddons(base + "addon.json").catch(function () { return null; });
-      if (!m || !Array.isArray(m.fichiers)) { console.warn("[SW] manifeste d'add-on illisible :", nom); continue; }
-      out.push(base + "addon.json");
-      m.fichiers.forEach(function (f) {
-        if (typeof f === "string" && /^(js|css|img)\/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)+$/.test(f)) out.push(base + f);
-      });
-    }
+    out.noms = idx.addons.filter(function (n) { return RX_ADDON_NOM.test(n); });
+    out.noms.forEach(function (nom) { out.push("./addons/" + nom + "/addon.json"); });
   } catch (e) { console.warn("[SW] add-ons :", e && e.message); }
   return out;
+}
+
+// Chemin "<nom>/<fichier>" d'un fichier d'add-on (js/ css/ img/) sous le scope, sinon null. addon.json n'en est pas un.
+function _fichierAddon(url) {
+  const scope = self.registration && self.registration.scope;
+  const chemin = String(url || "").split(/[?#]/)[0];
+  if (!scope || chemin.indexOf(scope + "addons/") !== 0) return null;
+  const rel = chemin.slice(scope.length + 7);
+  const i = rel.indexOf("/");
+  if (i < 0 || !RX_ADDON_NOM.test(rel.slice(0, i))) return null;
+  return _fichiersManifeste({ fichiers: [rel.slice(i + 1)] }).length ? rel : null;
+}
+
+// Fichier d'add-on demandé par la page : la copie d'ADDONS_CACHE, sinon le réseau seul (jamais rangé dans CACHE_NAME).
+function _servirFichierAddon(request) {
+  return caches.open(ADDONS_CACHE).then(function (c) { return c.match(request, { ignoreSearch: true }); })
+    .catch(function () { return null; })
+    .then(function (r) {
+      return r || fetch(request).catch(function () {
+        return new Response("", { status: 504, statusText: "Offline (add-on not cached)" });
+      });
+    });
+}
+
+// 🩸 Un serveur qui répond 200 avec la page de l'app à une adresse inconnue ne doit pas faire garder du HTML à la
+// place d'un script : seule une réponse 200 qui n'est pas du HTML entre dans le cache.
+async function _garderFichierAddon(cache, url) {
+  try {
+    const r = await fetch(url, { cache: "no-cache" });
+    if (!r.ok || r.type !== "basic" || /text\/html/i.test(r.headers.get("Content-Type") || "")) return false;
+    await cache.put(url, r);
+    return true;
+  } catch (e) { return false; }
+}
+
+async function _texteReseau(url, delai) {
+  try {
+    const r = await Promise.race([fetch(url, { cache: "no-store" }), new Promise(function (_, refus) {
+      setTimeout(function () { refus(new Error("délai")); }, delai);
+    })]);
+    return r.ok ? await r.text() : null;
+  } catch (e) { return null; }
+}
+
+// Prépare le lancement de `nom` : son dossier et ceux de son `utilise`, de proche en proche. → { ok, raison? } ;
+// raison "hors-ligne" = un fichier manque et le réseau ne répond pas (jamais lancé avec du réseau), "reseau" = le
+// serveur n'a pas rendu un fichier. `arriere` reçoit les revalidations à finir après la réponse.
+async function _preparerAddon(nom, arriere) {
+  const cache = await caches.open(ADDONS_CACHE);
+  const vus = [];
+  const file = [nom];
+  while (file.length) {
+    const n = file.shift();
+    if (!RX_ADDON_NOM.test(n) || vus.indexOf(n) >= 0) continue;
+    vus.push(n);
+    const base = "./addons/" + n + "/";
+    const reseau = await _texteReseau(base + "addon.json", 4000);
+    const garde = await cache.match(base + "addon.json").then(function (r) { return r ? r.text() : null; });
+    let m = null;
+    try { m = JSON.parse(reseau || garde || "null"); } catch (e) { m = null; }
+    if (!m || m.nom !== n) return { ok: false, raison: reseau === null ? "hors-ligne" : "manifeste" };
+    const fichiers = _fichiersManifeste(m).map(function (f) { return base + f; });
+    const presents = await Promise.all(fichiers.map(function (u) { return cache.match(u).then(Boolean); }));
+    const manque = presents.indexOf(false) >= 0;
+    if (reseau === null && manque) return { ok: false, raison: "hors-ligne" };
+    if (reseau !== null && (manque || reseau !== garde)) {
+      const oks = await Promise.all(fichiers.map(function (u) { return _garderFichierAddon(cache, u); }));
+      if (oks.indexOf(false) >= 0) return { ok: false, raison: "reseau" };
+      const voulus = new Set(fichiers.map(function (u) { return new URL(u, self.registration.scope).href; }));
+      const prefixe = new URL(base, self.registration.scope).href;
+      const cles = await cache.keys();
+      await Promise.all(cles.filter(function (r) {
+        return r.url.indexOf(prefixe) === 0 && !/\/addon\.json$/.test(r.url) && !voulus.has(r.url);
+      }).map(function (r) { return cache.delete(r); }));
+      // Manifeste écrit en dernier : un rafraîchissement interrompu se refait au lancement suivant.
+      await cache.put(base + "addon.json", new Response(reseau, { headers: { "Content-Type": "application/json" } }));
+    } else if (reseau !== null) {
+      fichiers.forEach(function (u) { arriere.push(_garderFichierAddon(cache, u)); });
+    }
+    (Array.isArray(m.utilise) ? m.utilise : []).forEach(function (u) { file.push(u); });
+  }
+  return { ok: true };
+}
+
+// Dossiers absents de l'index : leurs fichiers et leur manifeste quittent ADDONS_CACHE (sans le créer).
+async function _purgerAddonsRetires(noms) {
+  if (!Array.isArray(noms) || !(await caches.has(ADDONS_CACHE))) return;
+  const cache = await caches.open(ADDONS_CACHE);
+  const racine = new URL("./addons/", self.registration.scope).href;
+  const cles = await cache.keys();
+  await Promise.all(cles.filter(function (r) {
+    const rel = r.url.indexOf(racine) === 0 ? r.url.slice(racine.length) : "";
+    return noms.indexOf(rel.split("/")[0]) < 0;
+  }).map(function (r) { return cache.delete(r); }));
 }
 
 self.addEventListener("install", (event) => {
@@ -775,7 +877,9 @@ self.addEventListener("install", (event) => {
       // `_cacheAddDiag` catch toutes ses propres exceptions et alimente le
       // log IDB d'install — on n'a pas besoin de wrapper try/catch ici.
       const BATCH_SIZE = 10;
-      const phase2Assets = ASSETS_TO_CACHE.concat(await _assetsAddons()).filter(function(a) {
+      const addons = await _assetsAddons();
+      await _purgerAddonsRetires(addons.noms).catch(function() { /* purge au prochain passage */ });
+      const phase2Assets = ASSETS_TO_CACHE.concat(addons).filter(function(a) {
         return CRITICAL_APP_SHELL.indexOf(a) === -1;
       });
       for (let i = 0; i < phase2Assets.length; i += BATCH_SIZE) {
@@ -825,13 +929,20 @@ self.addEventListener("activate", (event) => {
       return Promise.all(
         keys
           // les caches de plan hors-ligne SURVIVENT au bump.
-          .filter((key) => key !== CACHE_NAME && !_estCachePlan(key) && !_estCacheExt(key))
+          .filter((key) => key !== CACHE_NAME && !_estCachePlan(key) && !_estCacheExt(key) && key !== ADDONS_CACHE)
           .map((key) => {
             console.log("[SW] Suppression ancien cache :", key);
             return caches.delete(key);
           })
       );
     }).then(async function() {
+      // Fichiers d'add-ons laissés dans CACHE_NAME (précache d'avant, ou rangés au passage) : ils vivent dans
+      // ADDONS_CACHE, lancés seulement.
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        const cles = await cache.keys();
+        await Promise.all(cles.filter(function(r) { return _fichierAddon(r.url); }).map(function(r) { return cache.delete(r); }));
+      } catch (e) { console.warn("[SW] add-ons hors de leur cache :", e && e.message); }
       // Self-heal app shell. Si l'install a été interrompue
       // (reload user pendant le pré-cache, navigateur a kill le SW pour
       // quota, etc.), CRITICAL_APP_SHELL peut être absent. À l'activate,
@@ -913,6 +1024,23 @@ self.addEventListener("message", (event) => {
     _planCachesMemo = null;
     _planCachesMemoAt = 0;
     console.log("[SW] Caches de plan : mémo invalidée");
+    return;
+  }
+
+  // Lancement d'un add-on (js/ktaAddons.js > charger) : accusé tout de suite (un SW d'avant, qui ne connaît pas ce
+  // message, se repère à son silence), puis { ok, raison? } quand ses fichiers sont en cache.
+  if (data.type === "ADDON_PREPARER") {
+    const port = event.ports && event.ports[0];
+    if (!port || typeof data.nom !== "string" || !RX_ADDON_NOM.test(data.nom)) return;
+    port.postMessage({ type: "ADDON_RECU" });
+    const arriere = [];
+    const fin = _preparerAddon(data.nom, arriere).catch(function(e) {
+      return { ok: false, raison: "erreur", message: String(e && e.message || e) };
+    }).then(function(r) {
+      port.postMessage(Object.assign({ type: "ADDON_PRET" }, r));
+      return Promise.all(arriere);
+    });
+    if (event.waitUntil) event.waitUntil(fin);
     return;
   }
 
@@ -1699,6 +1827,12 @@ self.addEventListener("fetch", (event) => {
         return new Response("", { status: 404, headers: { "Content-Type": "application/json" } });
       }
     })());
+    return;
+  }
+
+  // FICHIERS D'ADD-ONS : leur cache à eux (rempli au lancement, cf _preparerAddon), sinon le réseau seul.
+  if (_fichierAddon(reqUrl)) {
+    event.respondWith(_servirFichierAddon(event.request));
     return;
   }
 

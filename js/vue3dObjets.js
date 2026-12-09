@@ -17,7 +17,8 @@
   const { BLANC, BLOCAGE, CHATIERE, CLAVEAU, COLIMACON, COULEUR_CALCAIRE, DIM_ACCES, EBOULIS, EPURE, ITI, LARGEUR_ITI,
     LARGEUR_TRACE, Lot, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PENTE, PIERRE, PLAQUE, POI_GALERIE,
     PORTAIL, REMBLAIS, ROCHE, SOL, SURLIGNE, TUILE, VOLUME, _anneau, _couleur, _dessus, _epaisseurLigne, _estLigne,
-    _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _origineMotif, _police,
+    _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _murLigneMemo,
+    _origineMotif, _police,
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
@@ -537,7 +538,8 @@
       if (pente) {
         _structureSurPente(lot, s, pente, hs, col, m);
       } else if (_estLigne(s.type)) {
-        _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
+        if (monte) _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
+        else _murLigneMemo(lot, s, sc, _epaisseurLigne(s.type), hs, col, m);
       } else {
         if (ed) _prismeEtendu(lot, _anneau(s.points, sc), ed[0], ed[1], col, m);
         else _prismePied(lot, _anneau(s.points, sc), hs, col, true, m);
@@ -597,10 +599,10 @@
     ajouter(rubans, _e.mats.rubans, 0, "rubans");
     ajouter(rubansFond, _e.mats.rubansFond, 0, "rubans");
     ajouter(murs, _e.mats.murs, 0, "murs");
-    if (roche.p.length || parpaing.p.length) _matsTextures();
+    if (roche.plein() || parpaing.plein()) _matsTextures();
     ajouter(roche, _e.mats.roche, 0, "opaque");
     ajouter(parpaing, _e.mats.parpaing, 0, "murs");
-    if (pierreMur.p.length) ajouter(pierreMur, _matMurPierre(), 0, "murs");
+    if (pierreMur.plein()) ajouter(pierreMur, _matMurPierre(), 0, "murs");
     _poserArcs(arcs, ajouter);
     ajouter(lumineux, _e.mats.iti, 1, "itineraire");
     ajouter(transp, _e.mats.transp, 2);
@@ -3679,14 +3681,14 @@
   // _obstaclesAcces) — aucun sommet n'en sort ni ne dépasse la hauteur (v.trace.boite : la boîte mesurée).
   // Relevé : v.trace { long, large, haut (m), boite: { long, large, bas, haut }, pans, texture }.
   function _vehicule(v, lots) {
-    const e = _e, V = VEHICULE, tex = e.textures === true, lot = tex ? _lot(lots, "tole") : lots.opaque;
+    const e = _e, V = VEHICULE, tex = e.textures === true && !v.modele, lot = tex ? _lot(lots, "tole") : lots.opaque;
     const mg = V.marge, a = v.a - mg, b = v.b - mg;
     const haut = Math.min(DIM_ACCES.vehiculeH, e.hauteur - 0.05), toit = haut - mg;
     const ceinture = Math.min(V.caisse, haut - 0.2), ky = ceinture / V.caisse;
     const ux = Math.cos(v.dir || 0), uz = Math.sin(v.dir || 0), M = TOLE.m;
     const C = {};
     ["carrosserie", "bas", "dessous", "vitre", "pneu", "jante", "moyeu", "phare", "feu", "poussiere"]
-      .forEach(function (k) { C[k] = _couleurFixe(V[k]); });
+      .forEach(function (k) { C[k] = _couleurFixe((v.couleurs && v.couleurs[k]) || V[k]); });
     const boite = { s: 0, t: 0, bas: Infinity, haut: -Infinity };
     // Triangle du repère de la voiture ([s, y, t]) → monde, normales par sommet (même repère), sens corrigé.
     const tri = function (A, B, Cc, nA, nB, nC, col) {
@@ -3866,6 +3868,16 @@
     v.trace = { long: +(2 * v.a).toFixed(3), large: +(2 * v.b).toFixed(3), haut: +haut.toFixed(3),
       boite: { long: +(2 * boite.s).toFixed(4), large: +(2 * boite.t).toFixed(4), bas: +boite.bas.toFixed(4),
         haut: +boite.haut.toFixed(4) }, pans: N, texture: tex };
+  }
+
+  // Véhicule hors scène pour une greffe (vue3dApi.js > ctx.modele) : la forme de _vehicule en aplats (ni tôle, ni
+  // poussière), centrée sur l'origine, avant vers +x, roues au sol (y = 0) ; `couleurs` remplace des couleurs de
+  // VEHICULE (« #rrggbb »). → BufferGeometry neuve (couleurs par sommet), à libérer par l'appelant.
+  function _modeleVehicule(couleurs) {
+    const D = DIM_ACCES, lots = { opaque: new Lot() };
+    _vehicule({ cx: 0, cz: 0, dir: 0, a: D.vehiculeL / 2, b: D.vehiculeW / 2, modele: true, couleurs: couleurs },
+      lots);
+    return lots.opaque.geometrie();
   }
 
   // Section en travers de la caisse à la station `o` (_vehicule) → 12 points [s, y, t], du bas du flanc +t au bas
@@ -4746,7 +4758,7 @@
     _contremarche, _couleurFixe, _couleurJonction, _couleursIti, _dansRing, _demiLargeurGalerie, _dessusIti,
     _dimAcces, _echelleMurs, _estDanger, _estMur, _estPassage, _etatArcs, _grilleVolumes, _hachage, _jetonsSombres,
     _joindreChatiere, _libererTuile, _libererVignette, _majDistTot, _majEquipe, _majItiPentes, _majLampesMembres,
-    _majMarqueursIti, _majPanneaux, _majRonds, _metres, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
+    _majMarqueursIti, _majPanneaux, _majRonds, _metres, _modeleVehicule, _morceauxIti, _niveauPointIti, _panneau, _paroiPente,
     _paroiY, _penteDuTroncon, _poserTuilesIti, _redessinerPlaques, _refaireIti, _rendrePlaque, _repere,
     _sceneChangee, _segmentsChatiere, _sommetPlafond, _viderEquipe, _viderGroupe, _vignetteNeuve, _volumeAcces,
     _volumeContenant, _volumesIti, _volumesItiAcces });

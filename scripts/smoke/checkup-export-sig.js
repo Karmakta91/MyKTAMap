@@ -13,6 +13,10 @@
 //   • plan non calé : bouton Télécharger désactivé, explication visible ;
 //   • GeoJSON (Export externe) : image et légende du KMZ masquées, nombre d'objets par famille = nombre de
 //     Placemarks du KMZ exporté avec les mêmes cases ; Lambert 93 avec `crs`, WGS84 sans.
+//   • netteté sur un plan tuilé V2 à détails fins (plan-v2-mire.js, servi par interception, sans Service
+//     Worker) : servi puis en ZIP, fond lu dans les tuiles z = 0, pyramide interne aux bonnes tailles, damiers de
+//     1 px intacts à 1:1 ; tuiles absentes d'un plan rogné : repli sur l'image d'origine au bon endroit ; tuiles
+//     absentes et image de base réduite : export refusé, jamais un fichier aux gros pixels.
 // SIG_PLAN_ZIP=<archive> : en plus, mesure sur ce plan (taille, durée, mémoire du navigateur, en pleine
 //   résolution et plafonnée « téléphone ») ; SEULS des chiffres sortent, jamais un nom ni une coordonnée.
 // SIG_SORTIE=<dossier> : y écrit les fichiers produits (pour gdalinfo).
@@ -27,6 +31,7 @@ const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
+const mire = require("./plan-v2-mire.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {
@@ -238,13 +243,13 @@ async function scenarioFictif(page) {
     "⬆️ Exporter : tuile GeoJSON dans Export externe, après le KMZ", lanceur);
   verifier(lanceur.modaleGeotiff, "la tuile GeoTIFF ouvre sa fenêtre");
 
-  // ── GeoTIFF scan seul (défaut), WGS84 par défaut puis Lambert 93 choisi ──
+  // ── GeoTIFF scan seul (défaut), Lambert 93 par défaut (décision produit) ──
   const defautProj = await page.evaluate(function () {
     const e = document.querySelector('input[name="geotiff_proj"]:checked'); const v = e && e.value;
     const l = document.querySelector('input[name="geotiff_proj"][value="2154"]'); if (l) l.click();
     return v;
   });
-  verifier(defautProj === "4326", "fenêtre GeoTIFF : WGS84 par défaut", defautProj);
+  verifier(defautProj === "2154", "fenêtre GeoTIFF : Lambert 93 par défaut", defautProj);
   const info = await page.evaluate(function () {
     const el = document.getElementById("kta-geotiff-info");
     const go = document.getElementById("kta-geotiff-go");
@@ -463,6 +468,154 @@ async function scenarioMesure(nav, page, zip) {
   }
 }
 
+// ── Netteté sur un plan tuilé V2 à détails fins (plan-v2-mire.js) ─────────────────────────────
+// Trois plans servis par interception (contexte sans Service Worker, pour que les routes voient tout) :
+//   « Mire V2 fictive » (tuiles présentes, puis le même en ZIP), « Mire V2 rognée » (tuiles absentes, image de base
+//   d'origine avec ses marges) et « Mire V2 réduite » (tuiles absentes, image de base 4 fois plus petite).
+const MIRES = {
+  mirev2:   { nom: "Mire V2 fictive", opts: {}, tuiles: true },
+  mirerog:  { nom: "Mire V2 rognée", opts: { rognage: { x: 37, y: 23 } }, tuiles: false },
+  mireredu: { nom: "Mire V2 réduite", opts: { baseReduite: 4 }, tuiles: false }
+};
+
+// Relit le GeoTIFF capturé : chaîne d'IFD (tailles des niveaux) et damiers 1 px de la mire retrouvés à 1:1.
+async function relireMire(page, damiers) {
+  return page.evaluate(async function (dam) {
+    const TG = window.TiffGeoref._interne, buf = await window.__sigBlob.arrayBuffer(), dv = new DataView(buf);
+    const niveaux = [];
+    let o = dv.getUint32(4, true);
+    while (o && niveaux.length < 30) {
+      const nb = dv.getUint16(o, true), t = {};
+      for (let i = 0; i < nb; i++) {
+        const p = o + 2 + i * 12, tag = dv.getUint16(p, true);
+        if (tag === 256 || tag === 257 || tag === 254) t[tag] = dv.getUint16(p + 2, true) === 3 ? dv.getUint16(p + 8, true) : dv.getUint32(p + 8, true);
+      }
+      niveaux.push({ w: t[256], h: t[257], reduit: t[254] === 1 });
+      o = dv.getUint32(o + 2 + nb * 12, true);
+    }
+    const img = await TG.decoderPixels(buf, TG.lireIfd0(buf));
+    let bons = 0, total = 0;
+    dam.forEach(function (d) {
+      for (let y = d.y; y < d.y + d.n; y++) {
+        for (let x = d.x; x < d.x + d.n; x++) {
+          const v = img.rgba[(y * img.width + x) * 4], att = ((x + y) & 1) ? 255 : 0;
+          total++; if (Math.abs(v - att) < 40) bons++;
+        }
+      }
+    });
+    return { niveaux: niveaux, nettete: total ? bons / total : 0, total: total };
+  }, damiers);
+}
+
+async function scenarioMire(nav) {
+  console.log("\n🔬 Netteté : plan tuilé V2 à détails fins (damiers 1 px, texte 5 × 7)");
+  const mires = {};
+  Object.keys(MIRES).forEach(function (id) {
+    const m = mire.fabriquer(MIRES[id].opts);
+    m.planConfig.plan.name = MIRES[id].nom;
+    m.fichiers["plan-config.json"] = Buffer.from(JSON.stringify(m.planConfig));
+    mires[id] = m;
+  });
+  const ctx = await nav.newContext({ viewport: { width: 1200, height: 850 }, serviceWorkers: "block" });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(900000);
+  await page.addInitScript(function (ls) { for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} } }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  await page.route("**/data/index.json", async function (route) {
+    const r = await route.fetch(), j = await r.json();
+    j.plans = (j.plans || []).concat(Object.keys(MIRES).map(function (id) { return { id: id, path: "data/" + id, name: MIRES[id].nom }; }));
+    await route.fulfill({ response: r, body: JSON.stringify(j), headers: { "content-type": "application/json" } });
+  });
+  await page.route(/\/data\/mire[a-z0-9]+\//, async function (route) {
+    const m = /\/data\/(mire[a-z0-9]+)\/(.*)$/.exec(new URL(route.request().url()).pathname);
+    const b = m && mires[m[1]] && mires[m[1]].fichiers[m[2]];
+    if (!b || (!MIRES[m[1]].tuiles && /^data\/tiles\//.test(m[2]))) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({ status: 200, body: b, headers: { "content-type": /png$/.test(m[2]) ? "image/png" : "application/json" } });
+  });
+  try {
+    await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+    await attendre(page, function () { return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function"; }, 30000);
+    await page.waitForTimeout(1500);
+    await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
+
+    async function ouvrirServi(id) {
+      await page.evaluate(function (a) { window.__mireNom = a.nom; window.chargerPlanDuRegistre("server_" + a.id); }, { id: id, nom: MIRES[id].nom });
+      await attendre(page, function () { return !!window.map && !!window.PLAN_CONFIG && window.PLAN_CONFIG.plan.name === window.__mireNom; }, 120000);
+      await page.waitForTimeout(2000);
+      await caler(page);
+    }
+    async function exporter() {
+      return page.evaluate(async function () {
+        window.__sigBlob = null;
+        try {
+          const r = await window.GeotiffExport.generer({ contenu: "scan", epsg: 2154, facteur: 1 });
+          window.__sigBlob = r.blob;
+          return { w: r.w, h: r.h, niveaux: r.niveaux, fond: r.fond };
+        } catch (e) { return { erreur: e.message }; }
+      });
+    }
+    const m0 = mires.mirev2;
+    const nivAttendus = [{ w: m0.W, h: m0.H }];
+    for (let w = m0.W, h = m0.H; Math.max(w, h) > 256;) { w = Math.ceil(w / 2); h = Math.ceil(h / 2); nivAttendus.push({ w: w, h: h }); }
+
+    // 1. Plan servi, tuiles présentes.
+    await ouvrirServi("mirev2");
+    const e1 = await exporter();
+    verifier(!e1.erreur && e1.fond && e1.fond.source === "tuiles" && e1.fond.z === 0 && e1.fond.manquantes === 0,
+      "mire servie : fond lu dans les tuiles pleine résolution (z = 0, aucune manquante)", e1);
+    const r1 = e1.erreur ? { niveaux: [], nettete: 0 } : await relireMire(page, m0.damiers);
+    await sauver(page, "mire_servie_L93.tif");
+    verifier(r1.niveaux.length === nivAttendus.length && r1.niveaux.every(function (n, k) {
+      return n.w === nivAttendus[k].w && n.h === nivAttendus[k].h && n.reduit === (k > 0);
+    }), "mire servie : pyramide interne de " + (nivAttendus.length - 1) + " niveaux (" +
+      nivAttendus.slice(1).map(function (n) { return n.w + "×" + n.h; }).join(", ") + ")", r1.niveaux);
+    verifier(r1.nettete === 1, "mire servie : les " + m0.damiers.length + " damiers de 1 px retrouvés à l'identique à 1:1 (" +
+      (r1.nettete * 100).toFixed(2) + " %)", r1);
+
+    // 2. Même plan en ZIP (tuiles dans RUNTIME_ASSETS).
+    await page.evaluate(async function () {
+      const cfg = await (await fetch("data/mirev2/plan-config.json")).json();
+      const zip = new JSZip(), noms = [cfg.plan.baseImage];
+      for (let z = 0; z >= -3; z--) {
+        const s = Math.pow(2, -z);
+        const cols = Math.ceil(Math.ceil(cfg.plan.imageWidth / s) / 512), rows = Math.ceil(Math.ceil(cfg.plan.imageHeight / s) / 512);
+        for (let k = 1; k <= rows; k++) for (let c = 0; c < cols; c++) noms.push("data/tiles/z" + z + "/x" + c + "_y" + (-k) + ".png");
+      }
+      for (const n of noms) zip.file(n, await (await fetch("data/mirev2/" + n)).blob());
+      cfg.plan.name = "Mire V2 ZIP";
+      zip.file("plan-config.json", JSON.stringify(cfg));
+      const blob = await zip.generateAsync({ type: "blob" });
+      await window.chargerZipFichier(new File([blob], "mire.zip", { type: "application/zip" }), "auto", { storeBlob: true });
+    });
+    await attendre(page, function () { return !!window.map && !!window.PLAN_CONFIG && window.PLAN_CONFIG.plan.name === "Mire V2 ZIP"; }, 120000);
+    await page.waitForTimeout(2000);
+    await caler(page);
+    const e2 = await exporter();
+    const r2 = e2.erreur ? { nettete: 0 } : await relireMire(page, m0.damiers);
+    verifier(!e2.erreur && e2.fond && e2.fond.source === "tuiles" && e2.fond.z === 0 && r2.nettete === 1,
+      "mire en ZIP : tuiles pleine résolution, damiers de 1 px intacts (" + (r2.nettete * 100).toFixed(2) + " %)", { e2: e2, nettete: r2.nettete });
+
+    // 3. Tuiles absentes, plan rogné : repli sur l'image d'origine, au bon endroit (sans étirer les marges).
+    await ouvrirServi("mirerog");
+    const e3 = await exporter();
+    const r3 = e3.erreur ? { nettete: 0 } : await relireMire(page, mires.mirerog.damiers);
+    verifier(!e3.erreur && e3.fond && e3.fond.source === "image" && r3.nettete === 1,
+      "tuiles absentes, plan rogné : repli sur l'image d'origine calé sur le rognage, damiers intacts (" +
+      (r3.nettete * 100).toFixed(2) + " %)", { e3: e3, nettete: r3.nettete });
+
+    // 4. Tuiles absentes, image de base réduite : refus dit, aucun fichier flou en silence.
+    await ouvrirServi("mireredu");
+    const e4 = await exporter();
+    const attenduMsg = await page.evaluate(function () { return window.I18n.t("geotiff.err.imageReduite", { pct: 25 }); });
+    verifier(e4.erreur === attenduMsg, "tuiles absentes, image de base réduite ×4 : export refusé avec le message " +
+      "« résolution 25 % » (jamais un fichier aux gros pixels)", e4);
+    verifier(erreurs.length === 0, "mire : aucune erreur de page", erreurs.slice(0, 3));
+  } finally {
+    await ctx.close();
+  }
+}
+
 (async function main() {
   const nav = await lancerNavigateur(chromium, { args: ["--enable-precise-memory-info"] });
   const page = await nav.newPage({ viewport: { width: 1200, height: 850 }, acceptDownloads: false });
@@ -478,6 +631,7 @@ async function scenarioMesure(nav, page, zip) {
     await page.waitForTimeout(1500);
     await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
     await scenarioFictif(page);
+    await scenarioMire(nav);
     if (process.env.SIG_PLAN_ZIP) await scenarioMesure(nav, page, process.env.SIG_PLAN_ZIP);
     verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 3));
   } catch (e) {

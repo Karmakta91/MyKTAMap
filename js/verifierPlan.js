@@ -1339,7 +1339,25 @@ window.KtaVerifierPlan = (function () {
   }
 
   // ── Bandeau de revue ──────────
+  // 🩸 Le bandeau (100000) passe au-dessus des fenêtres de l'app (99999) : la fiche d'un POI ouverte depuis la revue
+  // avait son bouton Enregistrer dessous. Une fenêtre au-dessus (overlay du dessus ≠ vue 3D) le cache ; il revient à
+  // sa fermeture. Seules les fenêtres posées sur body ou html sont vues (childList) : celles de l'app le sont toutes.
+  let _obsFenetres = null;
+  function _bandeauSousFenetre() {
+    if (!_bandeau) return;
+    const dessus = window.ktaFenetre && typeof window.ktaFenetre.overlayDessus === "function"
+      ? window.ktaFenetre.overlayDessus() : null;
+    _bandeau.style.display = dessus && dessus.id !== "kta-vue3d" ? "none" : "";
+  }
+  function _suivreFenetres() {
+    if (_obsFenetres || typeof MutationObserver !== "function") return;
+    _obsFenetres = new MutationObserver(_bandeauSousFenetre);
+    _obsFenetres.observe(document.body, { childList: true });
+    _obsFenetres.observe(document.documentElement, { childList: true });
+  }
+
   function _fermerBandeau() {
+    if (_obsFenetres) { _obsFenetres.disconnect(); _obsFenetres = null; }
     if (_bandeau) { _bandeau.remove(); _bandeau = null; }
     document.removeEventListener("keydown", _onKey, true);
     window.removeEventListener("kta:donneesPlanChange", _onDonnees);
@@ -1388,8 +1406,10 @@ window.KtaVerifierPlan = (function () {
     _bandeau.querySelector('[data-verif="raccorder"]').style.display = c.controle === "C5" ? "" : "none";
     // Correction sûre (C4, C6, C10) ou galerie condamnée (C1) : seulement quand on peut l'écrire ; sinon la raison.
     const p = _plan(c), corr = _bandeau.querySelector('[data-verif="corriger"]');
-    corr.style.display = p && !p.refus ? "" : "none";
-    corr.textContent = _t("verif.corr." + c.controle);
+    const montreCorr = !!(p && !p.refus);
+    corr.style.display = montreCorr ? "" : "none";
+    // 🩸 Libellé seulement si le bouton est montré : `verif.corr.<Cn>` n'existe que pour CORRIGIBLES (clé manquante).
+    if (montreCorr) corr.textContent = _t("verif.corr." + c.controle);
     const condamnable = c.controle === "C1" && !!c.autre && !_lectureSeule() && !!_origine(c.autre, c.autreFamille);
     _bandeau.querySelector('[data-verif="condamner"]').style.display = condamnable ? "" : "none";
     // Note : la raison d'une correction absente, ou ce que fait la correction d'exemplaires mêlés (C4).
@@ -1458,6 +1478,7 @@ window.KtaVerifierPlan = (function () {
     });
     document.addEventListener("keydown", _onKey, true);
     window.addEventListener("kta:donneesPlanChange", _onDonnees);
+    _suivreFenetres();
     _majBandeau(true);
   }
 

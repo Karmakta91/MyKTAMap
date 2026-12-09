@@ -557,6 +557,7 @@ Un nivel a la vez, a 30 m alrededor de ti por defecto (ajuste 🔭 Alcance).
 **⚙️** abre una pequeña ficha **Ajustes** debajo, cada ajuste escrito con todas las letras. Se cierra con ⚙️, Esc o un toque en otro sitio.
 
 - **🧭 Seguimiento / 🕹️ Libre**: ver arriba.
+- **Add-ons** (primera fila, visible si hay al menos uno activado): lanza un juego basado en la vista 3D, como **Cavale**, un juego libre a pie o en coche por tus galerías (transeúntes, policía, coches). Necesita un plano con estructuras y al menos 10 POI accesibles. Un interruptor por add-on en ⚙️ Configuración › Add-ons.
 - **✏️ Edición** (antes vista aérea; o la tecla V): te ves desde arriba, y se maneja como un mapa.
 - ✏️ **Zoom** (de 6 a 150 m de distancia): pellizca con dos dedos, rueda del ratón, teclas = / - o botones **+ / −** abajo a la derecha (casilla **Botones de zoom** de la pantalla de inicio, desactivada por defecto). Al alejar, el suelo (y el plano en el suelo 🗺️ si está activado) se extiende con la vista; pilares, muros y puntos siguen dibujados hasta 100 m alrededor del centro de la vista, para no cargar el teléfono.
 - ✏️ **Inclinación** (de casi vertical a rasante): desliza dos dedos juntos hacia arriba o abajo, **Mayús + rueda**, RePág / AvPág o, con la misma casilla, los botoncitos ▲ ▼ junto a + / −. El ⌖ se queda siempre.
@@ -1547,11 +1548,13 @@ El PDF lleva la mención «Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktamap
 **⬆️ Exportar → 🖼️ Imagen → 🛰️ GeoTIFF georreferenciado (SIG)**: el mapa como imagen georreferenciada. Abierto en **QGIS** (o cualquier SIG), se coloca solo en su sitio, sin volver a escribir nada.
 
 - **Contenido**: **Solo el escaneo** (el fondo limpio, para dibujar encima en un SIG) o **Escaneo + dibujos** (como la exportación de imagen: capas visibles, puntos, trazados, zonas, estructuras).
-- **Proyección**: **WGS84** (latitud / longitud, por defecto) o **Lambert 93** (la referencia SIG en Francia).
+- **Proyección**: **Lambert 93** (la referencia SIG en Francia, por defecto: imagen más nítida en un proyecto Lambert 93) o **WGS84** (latitud / longitud).
 - **Resolución**: Original, ½ o ¼; la ventana indica el tamaño de la imagen producida. En el teléfono se limita a 64 Mpx (para la resolución completa de un mapa grande, exporta desde un ordenador); las opciones imposibles aparecen en gris y, si hace falta, aparece una opción **Máx.**.
 - **El mapa debe estar calibrado** (georreferenciación GPS, ver «⚙️ Ajustes» o la exportación KMZ): si no, el botón **Descargar** queda en gris y la ventana explica qué hacer.
 
 El archivo se llama `MyKTAMap_<mapa>_<fecha>_L93.tif` (o `_WGS84.tif`). Un mapa grande tarda: el botón muestra el progreso.
+
+El archivo contiene sus pirámides (vistas reducidas): el mapa sigue siendo legible al alejar el zoom en el SIG. Para un renderizado suave, en QGIS: Propiedades de la capa › Simbología › Remuestreo «Bilineal» (o «Cúbico»).
 
 ### 🌍 Exportar a otra app (KMZ, GPX, GeoJSON)
 

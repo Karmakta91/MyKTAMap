@@ -4,12 +4,13 @@
 // check-addons.js — garde-fou pré-commit BLOQUANT (rejoué en CI) : add-ons livrés (addons/<nom>/)
 // =====================================================================
 // addons/index.json liste les add-ons ; chaque addons/<nom>/addon.json dit sa prise, son code, son entrée et ses
-// fichiers. Le registre de l'app (js/ktaAddons.js) et le précache (sw.js > _assetsAddons) lisent ces manifestes :
-// un fichier oublié manque hors ligne, un dossier non listé n'existe pas pour l'app, un code que la vue 3D n'émet
-// jamais ne lance rien. `utilise` (dossiers d'add-ons dont il charge des fichiers) : chaque dossier existe et est
-// listé (donc précaché), jamais lui-même, jamais hors d'addons/, sans boucle ; une bibliothèque (`bibliotheque: true`)
-// n'a ni prise, ni entrée, ni code. Vérifie aussi que sw.js ne liste plus d'add-on à la main et que les trois lecteurs
-// (ici, ktaAddons.js, sw.js) gardent la même règle de chemin.
+// fichiers. Le registre de l'app (js/ktaAddons.js) et le service worker lisent ces manifestes : un fichier oublié
+// manque hors ligne, un dossier non listé n'existe pas pour l'app, un code que la vue 3D n'émet jamais ne lance rien.
+// `utilise` (dossiers d'add-ons dont il charge des fichiers) : chaque dossier existe et est listé (donc mis en cache
+// avec lui au lancement), jamais lui-même, jamais hors d'addons/, sans boucle ; une bibliothèque (`bibliotheque:
+// true`) n'a ni prise, ni entrée, ni code. Vérifie aussi que sw.js ne liste plus d'add-on à la main, ne précache que
+// l'index et les manifestes (fichiers mis en cache au premier lancement, dans un cache gardé aux bumps) et que les
+// trois lecteurs (ici, ktaAddons.js, sw.js) gardent la même règle de chemin.
 // Doc : docs/architecture/addons.md
 // =====================================================================
 
@@ -21,7 +22,9 @@ const t = (n, c, info) => {
   console.log((c ? "✅" : "❌") + " " + n + (c || info === undefined ? "" : "  → " + info));
   if (!c) ko++;
 };
-const lire = (f) => fs.readFileSync(f, "utf8");
+// 🩸 Fins de ligne ramenées à LF : un checkout Windows (autocrlf) rend sw.js en CRLF, et la fin de fonction
+// cherchée plus bas (saut de ligne, accolade, saut de ligne) ne serait plus trouvée.
+const lire = (f) => fs.readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 
 const RX_NOM = /^[a-z0-9-]{1,32}$/;
 const RX_FICHIER = /^(js|css|img)\/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)+$/;
@@ -33,8 +36,24 @@ const LANGUES = ["fr", "en", "es"];
 const REGISTRE = lire("js/ktaAddons.js"), SW = lire("sw.js");
 t("js/ktaAddons.js : règle de chemin identique au garde-fou",
   REGISTRE.includes("const RX_FICHIER = " + RX_FICHIER.toString() + ";"));
-t("sw.js : _assetsAddons lit les manifestes avec la même règle de chemin",
+t("sw.js : fichiers d'add-ons lus avec la même règle de chemin",
   SW.includes("async function _assetsAddons()") && SW.includes(RX_FICHIER.toString() + ".test(f)"));
+// Précache : index et manifestes seuls ; les fichiers entrent au premier lancement dans ADDONS_CACHE, que l'activation
+// garde (un bump ne refait pas télécharger un jeu déjà lancé).
+const corps = (nom) => {
+  const i = SW.indexOf(nom);
+  return i < 0 ? "" : SW.slice(i, SW.indexOf("\n}\n", i));
+};
+const assets = corps("async function _assetsAddons()");
+t("sw.js : _assetsAddons ne rend que addons/index.json et les addon.json (aucun fichier d'add-on précaché)",
+  !!assets && !/fichiers/.test(assets) && /addon\.json/.test(assets), assets.slice(0, 200));
+t("sw.js : cache des add-ons lancés (ADDONS_CACHE) gardé par l'activation",
+  /const ADDONS_CACHE = "myktamap-addons";/.test(SW) && /key !== ADDONS_CACHE/.test(SW));
+t("sw.js : fichiers mis en cache au lancement (ADDON_PREPARER) et servis depuis leur cache",
+  SW.includes('data.type === "ADDON_PREPARER"') && SW.includes("async function _preparerAddon(") &&
+  SW.includes("_servirFichierAddon(event.request)"));
+t("js/ktaAddons.js : charger() demande la mise en cache au service worker",
+  REGISTRE.includes('type: "ADDON_PREPARER"'));
 const i0 = SW.indexOf("const ASSETS_TO_CACHE = [");
 const liste = i0 >= 0 ? SW.slice(i0, SW.indexOf("];", i0)) : "";
 t("sw.js : aucun fichier d'add-on listé à la main dans ASSETS_TO_CACHE", !/["']\.\/addons\//.test(liste));
@@ -80,7 +99,7 @@ for (const nom of noms) {
   t(nom + " : utilise = noms de dossiers d'add-ons, sans lui-même ni chemin hors addons/", !usMauvais.length &&
     new Set(us).size === us.length, usMauvais.join(", ") || "doublon");
   const usAbsents = Array.isArray(us) ? us.filter((u) => typeof u === "string" && !noms.includes(u)) : [];
-  t(nom + " : chaque dossier utilisé existe et est listé dans addons/index.json (précaché avec lui)",
+  t(nom + " : chaque dossier utilisé existe et est listé dans addons/index.json (mis en cache avec lui)",
     !usAbsents.length, usAbsents.join(", "));
   utilise[nom] = Array.isArray(us) ? us.filter((u) => typeof u === "string") : [];
   const fichiers = Array.isArray(m.fichiers) ? m.fichiers : [];
@@ -129,5 +148,5 @@ const boucles = [];
 })();
 t("utilise : aucune boucle entre add-ons", !boucles.length, boucles.join(" ; "));
 
-console.log(ko === 0 ? "\n🎉 add-ons : index, manifestes, fichiers et précache concordent" : "\n⚠️ " + ko + " echec(s)");
+console.log(ko === 0 ? "\n🎉 add-ons : index, manifestes, fichiers et cache concordent" : "\n⚠️ " + ko + " echec(s)");
 process.exit(ko ? 1 : 0);

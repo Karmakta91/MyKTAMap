@@ -322,7 +322,7 @@ En **landscape mobile** (`@media (max-height: 500px) and (orientation: landscape
 
 **Exception** : `.leaflet-control-zoom` (zoom natif Leaflet) garde `flex-direction: column !important` — convention universelle "+ au-dessus du -" (Google Maps, OSM, etc.). Séparateur entre zoom-in/out en `border-top`.
 
-🩸 **Boutons entiers** : la colonne est un flex vertical borné (`max-height`) qui rétrécit ses pilules quand elles ne tiennent pas ; sous `overflow: hidden`, un bouton resté à 30 px y perdait son bas (pilules de 27,6 px à 852 × 393). Les pilules sont donc à 30 px de haut, **sans liseré haut ni bas**, à **1 px** l'une de l'autre (les 10 pilules de la barre de droite font 309 px dans les 313 px de 852 × 393) ; au-delà, le bouton suit la hauteur de sa pilule, entier et centré, jusqu'à 24 px, puis la colonne défile. Le zoom (deux boutons empilés) est exclu. Mesuré : 32 × 30 px, boutons 30 × 30 (checkup `checkup-rotation-manuelle.js` R13, `checkup-rails-toucher.js`). ⚠️ Pas de marge à rendre : 2 px d'écart font 318 px, les liserés rendus 329 px — une 11ᵉ pilule à droite refait rétrécir la colonne (27,5 px mesurés quand le bouton nord y vivait).
+🩸 **Boutons entiers** : la colonne est un flex vertical borné (`max-height`) qui rétrécit ses pilules quand elles ne tiennent pas ; sous `overflow: hidden`, un bouton resté à 30 px y perdait son bas (pilules de 27,6 px à 852 × 393). Les pilules sont donc à 30 px de haut, **sans liseré haut ni bas**, à **1 px** l'une de l'autre ; quand elles ne tiennent pas, le bouton suit la hauteur de sa pilule, entier et centré, jusqu'à 24 px, puis la colonne défile. Le zoom (deux boutons empilés) est exclu. La barre de droite compte **11 pilules** (≡, vue 3D, réduire, puis les 8 groupes d'outils dont « Sol et relief ») : à 852 × 393 la colonne (313 px) est pleine et ses pilules font **27,5 px**, boutons entiers, sans défilement (10 pilules tenaient à 30 px, 309 px). ⚠️ Pas de marge à rendre : chaque pilule ajoutée à droite rétrécit encore la colonne. Le checkup `checkup-rotation-manuelle.js` R13 tient ce contrat (30 px, ou colonne pleine et ≥ 24 px, jamais de défilement ; contre-essai : pilules empêchées de rétrécir → colonne qui défile, rouge), avec `checkup-rails-toucher.js`.
 
 #### 41.7 Bouton nord (rotation manuelle de la carte)
 
@@ -2557,8 +2557,10 @@ icônes.
   de la fenêtre Réglages** (`.kta-perf-ultra-row` : 13 px gras, rayon 6, liseré `--kta-bordure`, survol
   `--kta-info-fond`, 44 px de haut au moins) ; un interrupteur (`aria-pressed`) montre sa **case à cocher** (16 px,
   cochée en `--kta-interaction`), le rendu et ⛏️ un chevron ; tous s'activent aussi à **Entrée et Espace**
-  (`vue3dOutils.js > _agirBouton`, rejoué au `click` du clavier ; le `click` qui suit le `pointerdown` d'un toucher est
-  ignoré). Dedans, écrits en clair avec leur état : 🧭 Suivi / 🕹️ Libre, ✏️ Édition
+  (`vue3dOutils.js > _agirBouton`, rejoué au `click` du clavier). Une ligne agit au `pointerdown` à la souris, **au
+  lâcher** au doigt et au stylet (`_brancher > lacherTuile`), et seulement si ni le doigt (8 px, `TUILE_GLISSE`) ni la
+  tuile n'ont défilé : un défilement commencé sur une ligne ne la bascule pas (décision produit) ; le `click` qui suit
+  est ignoré (`APPUI_CLIC`). Le chevron de suite garde son défilement au `pointerdown`. Dedans, écrits en clair avec leur état : 🧭 Suivi / 🕹️ Libre, ✏️ Édition
   (`aria-pressed`), ⛏️ hauteur et son − / +, rendu (🏛️🛣️ Mixte / 🏛️ Structures / 🛣️ Galerie, un toucher passe au
   suivant), Boussole (montrée / masquée, `config.js > getVue3DBoussole`, `myktamap_v3d_boussole_v1`, cet appareil,
   montrée par défaut ; masquée, joystick et 🪜 restent à leur place), 🗺️ Mini-carte à côté d'elle (montrée / masquée,
@@ -2607,8 +2609,17 @@ icônes.
   deux lignes (téléphone), **≡ collé à sa gauche** au téléphone comme au PC (décision produit) ; l'ordre du DOM suit
   (Tab : ✕, ≡, 🚨…). ❓ est posé par l'aide contextuelle (`interfaceDocs.js > AIDE_PAR_MODALE`,
   `kta-vue3d` → section `vue-3d`) dans la rangée marquée `kta-aide-ctx-entete`, avant la croix `data-aide-croix`.
-- **🎮 Add-ons** : dernière ligne de la tuile ⚙️, montrée seulement s'il y a un add-on visible allumé (aucun n'est
-  livré aujourd'hui : mkmg est secret) ; contrat dans `addons.md` § Comment il se lance.
+- **🎮 Add-ons** : **première** ligne de la tuile ⚙️ (décision produit : en dernière, la tuile qui défile le
+  cachait), montrée seulement s'il y a un add-on visible allumé (Cavale, livré et allumé par défaut ; mkmg est
+  secret) ; contrat dans `addons.md` § Comment il se lance.
+- **Indice de suite de la tuile ⚙️** (`vue3dInterface.js > _monterSuiteReglages`, `.kta-v3d-reglages-suite`) : quand
+  la tuile déborde (téléphone en paysage, et en portrait avec 🎮 et 🏗️ Niveaux), un dégradé vers `--kta-surface` et
+  un chevron `chevron-down` en `--kta-interaction` restent collés au bas visible (`position: sticky`) tant qu'elle
+  n'est pas défilée jusqu'au bout ; ils disparaissent au bout et reviennent en remontant ; un toucher sur le chevron
+  défile d'une page (le dégradé laisse passer les touchers). Relu au défilement et par un `ResizeObserver` de la
+  tuile et de ses lignes, débranché à la fermeture. 🩸 Sa marge haute négative (hauteur + écart) ne change pas la
+  hauteur défilable : sinon, le montrer au bas du défilement le ferait cacher puis revenir en boucle.
+  Vérifié : `checkup-vue-3d.js` (`KTA_V3D_SEUL=tuile`, et `addons` pour 🎮 en tête), `checkup-cavale.js`.
 - **Filtres partagés** (décision produit) : ≡ ouvre **le** ≡ Filtres de la carte (`FilterPanel.ouvrir`), un seul
   état ; `FilterPanel.onChange` est appelé à tout changement (types, tags, calque coché, niveaux, plan de base) et la
   vue se redessine ; pastille sur tout bouton `data-kta-pastille-filtres` (`FilterPanel.majBadge`). Les calques
