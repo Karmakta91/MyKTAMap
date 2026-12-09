@@ -281,24 +281,59 @@ Lambert 93 par `window.SigImport.L93` (seule implémentation, `check-lambert93.j
   ou *scan + dessins* (comme l'export image rapide : calques visibles, points, tracés, zones, structures, niveaux
   affichés). Rendu par `MyKTAMapExporterGenererCanvas` avec `region` : le même moteur que le PNG et le PDF.
 - **Résolution** : originale, ½, ¼ ; une option qui dépasse le plafond de l'appareil est grisée, « Max » apparaît si
-  aucune ne tient. Plafonds : **64 Mpx sur téléphone** (comme l'export image), **< 4 Go** (TIFF classique, pas de
-  BigTIFF : ~1,3 Gpx), **128 Mpx sans `CompressionStream`**. La fenêtre annonce la taille réellement produite ; le
-  toast de fin dit si elle a été plafonnée. Plan non calé : bouton Télécharger désactivé, explication affichée.
+  aucune ne tient. Plafonds : **64 Mpx sur téléphone** (comme l'export image), **< 4 Go pyramide comprise** (TIFF
+  classique, pas de BigTIFF : 975 Mpx), **128 Mpx sans `CompressionStream`**. La fenêtre annonce la taille
+  réellement produite ; le toast de fin dit si elle a été plafonnée. Plan non calé : bouton Télécharger désactivé,
+  explication affichée.
 - **Jamais l'image entière en mémoire** : rendu par blocs de 4 096 px (2 048 sur iPhone, limite canvas WebKit), plan V2
   lu par `ktaDessinerRegionTuiles` (bords calés au pixel, `aligner`), chaque bloc découpé aussitôt en tuiles
   compressées ; un `Blob` par bloc, que le navigateur peut sortir de la mémoire vive.
-- **Fichier** (écriture maison, `geotiffExport.js > entete`) : « II », 42, **IFD en tête** puis les tuiles ; RGB
-  8 bits, `PlanarConfiguration` 1, **tuiles 256 × 256** (celles du bord complétées), **Deflate** (code 8, flux
-  zlib via `CompressionStream("deflate")`) + **prédicteur horizontal** (317 = 2, repart à chaque ligne de tuile),
-  sinon brut. Tags triés par numéro (exigé par la norme). Les tuiles sont écrites bloc par bloc : les `TileOffsets`
-  suivent l'ordre réel d'écriture (`_offsetsDansLOrdre`), pas l'index.
+- **Fond vérifié avant d'écrire** (`_verifierFond`, sur le `_ktaFond` que pose `exporter.js` à chaque canvas :
+  source, tuiles manquantes, *finesse* = pixels de la source par pixel rendu). L'export **s'arrête et le dit** si
+  des tuiles du plan manquent (trous blancs), si le fond vient d'une image plus petite que la résolution demandée
+  (finesse < 0,99 : agrandie, donc floue), ou si l'image du plan est illisible. Mesuré sur un plan V2 fictif à
+  détails fins : servi ou en ZIP, les tuiles z = 0 sont bien lues bloc par bloc (aucune manquante, damiers de 1 px
+  intacts à 1:1) ; sans tuiles, l'ancien repli étirait une image de base réduite en silence (gros pixels).
+  🩸 Repli sur l'image de base d'un plan V2 **rogné** par le Générateur : cette image est l'image d'origine, marges
+  comprises, et le plan y commence à `plan.rognage` (échelle 1) ; elle est lue à ce décalage, plus étirée.
+- **Fichier** (écriture maison, `geotiffExport.js > creerPyramide`, `entete`) : « II », 42, **IFD en tête** puis
+  les tuiles ; RGB 8 bits, `PlanarConfiguration` 1, **tuiles 256 × 256** (celles du bord complétées), **Deflate**
+  (code 8, flux zlib via `CompressionStream("deflate")`) + **prédicteur horizontal** (317 = 2, repart à chaque
+  ligne de tuile), sinon brut. Tags triés par numéro (exigé par la norme). Les tuiles sont écrites bloc par bloc : les
+  `TileOffsets` suivent l'ordre réel d'écriture (`_offsetsDansLOrdre`), pas l'index.
+- **Pyramide interne** (overviews) : après l'IFD de l'image pleine, un IFD par niveau ½, ¼… jusqu'au premier qui
+  tient dans une tuile (côtés arrondis au-dessus, comme `gdaladdo`), `NewSubfileType` = 1, même structure, calage
+  dans l'IFD 0 seul. Chaque niveau est la **moyenne 2 × 2** du précédent (`reduire2`, celle de `gdaladdo -r
+  average`), calculée bloc par bloc : les moyennes ne franchissent jamais un bord de bloc (bloc / 2^k pair), donc
+  la pyramide est celle de l'image entière. Les niveaux où un bloc couvre des tuiles entières sont écrits avec le
+  bloc ; les plus petits (≤ 1/1024 de l'image) sont gardés entiers puis écrits à la fin. **Pourquoi** : sans
+  pyramide, QGIS dézoome au plus proche voisin, un pixel sur 4 ou 8 : damiers et texte fins deviennent une
+  bouillie (mesuré dans QGIS 3.44 sur la mire fictive : écart moyen à la réduction juste de 19 niveaux de gris sur
+  255 au quart, 2 avec la pyramide). GDAL la lit (`gdalinfo` : « Overviews: »), l'import de l'app lit l'IFD 0 et
+  ignore les suivants. Coût : +⅓ de pixels.
+- 🩸 **Ce que le fichier ne règle pas** (mesuré dans QGIS 3.44, rendu 1:1 comparé aux pixels du fichier) :
+  - un plan **tourné** (`ModelTransformation`, presque tout plan réel) est redressé par QGIS à l'affichage (raster
+    virtuel déformé) au plus proche voisin : à 1:1, un texte de quelques pixels a des marches. Une rotation sous le
+    demi-pixel n'en fait aucune (rendu identique au fichier à 100 %, en matrice comme en tiepoint) ;
+  - en **WGS84**, un pixel n'est pas carré en degrés (largeur / hauteur ≈ cos de la latitude) ; QGIS affiche avec des
+    pixels carrés, donc rééchantillonne toujours, même dans un projet WGS84 (67 % des pixels identiques à « 1:1 » sur
+    la mire, texte fin abîmé) ; dans un projet dans une autre projection, il reprojette, au plus proche voisin
+    aussi. Seul un export **Lambert 93 nord en haut, ouvert dans un projet Lambert 93**, s'affiche pixel pour pixel ;
+  - l'agrandissement au-delà de 1:1 montre les pixels (plus proche voisin).
+  Réglage de QGIS qui adoucit les trois : Propriétés de la couche › Symbologie › Rééchantillonnage « Bilinéaire »
+  ou « Cubique » (écrit dans les guides). Une image redressée à l'export n'est pas faite (décision produit).
 - **Calage** : affine pixel → projection **ajustée aux moindres carrés** sur une grille 9 × 9 (pixel = coin,
-  `RasterPixelIsArea`). L'écart est mesuré sur 17 × 17 points et rendu (`residuM`), dit au-delà de 0,5 m. Calage
+  `RasterPixelIsArea`). L'écart **du modèle écrit** est mesuré sur 17 × 17 points et rendu (`residuM`), dit
+  au-delà de 0,5 m dans les deux projections (`geotiff.ecartL93`, `geotiff.ecartWgs84`). Calage
   au modèle `"local"` : ~0,17 m en WGS84 sur un plan de 2,5 km (une affine en degrés ne suit pas le terrain), ~0 en
   Lambert 93 ; calage historique : 0 en WGS84 (il est affine en degrés), ~0,17 m en Lambert 93. WGS84 reste la
   projection proposée par défaut (décision produit).
-  - termes croisés < 0,1 px sur toute l'image (et pas de miroir) → **`ModelPixelScale` + `ModelTiepoint`** : la
-    forme que lit tout SIG, et l'import de l'app ;
+  - termes croisés < **0,5 px** sur toute l'image (`SEUIL_ROTATION_PX`, et pas de miroir) → **`ModelPixelScale` +
+    `ModelTiepoint`** : la forme que lit tout SIG, et l'import de l'app. Les termes croisés sont abandonnés et
+    l'origine recentrée (c + b·H/2, f + d·W/2) : écart ajouté ≤ ¼ px par axe, compté dans `residuM` (mire
+    5 300 × 3 100 à 0,1 m/px nord en haut, WGS84 : 0,23 px, écart 0,008 → 0,020 m). Cas concernés : un plan nord
+    en haut à quelques millièmes de degré près, de taille modeste (en WGS84 au modèle `"local"`, la grille en
+    degrés tourne déjà de 3,3 px sur un plan de 2 × 1,5 km : la matrice reste) ;
   - sinon → **`ModelTransformation`** (34264), rotation comprise. ⚠️ En Lambert 93 c'est le cas de presque tout
     calage réel : la convergence des méridiens tourne la grille dès qu'on s'écarte de 3°E. GDAL / QGIS lisent la
     matrice (géotransformation tournée, vérifié avec `gdalinfo`), et **l'import GeoTIFF de l'app aussi** : une
@@ -310,7 +345,10 @@ Lambert 93 par `window.SigImport.L93` (seule implémentation, `check-lambert93.j
     `GeogAngularUnitsGeoKey` = degré.
 - **Aller-retour** : `js/tiffGeoref.js` lit les TIFF **tuilés** et les matrices **tournées** (similitudes) ; le
   garde-fou relit chaque fichier écrit (pixels identiques en brut et en Deflate, EPSG, coins, points A / B / C à
-  < 1 m) et le réimporte par le chemin de l'import (coins à < 1 m, Lambert 93 tourné compris).
+  < 1 m, pyramide : tailles, moyenne exacte, même résultat quel que soit le découpage en blocs) et le réimporte par
+  le chemin de l'import (coins à < 1 m, Lambert 93 tourné compris). Le checkup ajoute la netteté sur un plan V2
+  fictif à détails fins (`scripts/smoke/plan-v2-mire.js`) : servi et en ZIP, plan rogné sans tuiles, image de
+  base réduite refusée.
 - 🩸 **Ce que le calage ne corrige pas** : l'export reproduit le calage tel qu'il est. Un plan au calage historique
   dérive de quelques mètres aux coins opposés sur un plan de plusieurs km (Réglages > Géoréférencement : « Recaler
   en projection exacte ») ; au modèle `"local"`, un GeoTIFF Lambert 93 importé garde ses coins à < 0,35 m sur 6 km

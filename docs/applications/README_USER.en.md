@@ -1554,6 +1554,8 @@ The PDF carries the line “Généré par MyKTAMap · CC BY-NC-SA 4.0 · myktama
 
 The file is named `MyKTAMap_<map>_<date>_L93.tif` (or `_WGS84.tif`). A large map takes time: the button shows the progress.
 
+The file contains its pyramids (reduced previews): the map stays readable when you zoom out in the GIS. For smooth rendering, in QGIS: Layer Properties › Symbology › Resampling “Bilinear” (or “Cubic”).
+
 ### 🌍 Exporting to another app (KMZ, GPX, GeoJSON)
 
 **⬆️ Export → 🌍 External export** (**KMZ**, **GPX** or **GeoJSON** tile) produces:
