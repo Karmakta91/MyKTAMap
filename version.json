@@ -3,6 +3,6 @@
   "released": "2026-12-08",
   "notes": [
     "🔋 Vue 3D : immobile, elle ne calcule plus rien (moins de batterie, moins de chauffe) ; cocher un filtre ne fige plus l’image, et faire défiler ses réglages au doigt ne déclenche plus une ligne par erreur.",
-    "🎮 Nouveau : Cavale, un jeu libre à pied ou en voiture dans tes galeries, depuis les réglages de la vue 3D (Add-ons). Vérifier le plan : la fiche d’un point ne passe plus sous le bandeau de revue."
+    "🛰️ L’export GeoTIFF reste net dans QGIS et les autres SIG, même dézoomé. 🎮 Nouveau : Cavale, un jeu libre à pied ou en voiture dans tes galeries (vue 3D, Réglages › Add-ons). Vérifier le plan : la fiche d’un point ne passe plus sous le bandeau."
   ]
 }
