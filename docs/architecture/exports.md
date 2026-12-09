@@ -311,17 +311,29 @@ Lambert 93 par `window.SigImport.L93` (seule implémentation, `check-lambert93.j
   bouillie (mesuré dans QGIS 3.44 sur la mire fictive : écart moyen à la réduction juste de 19 niveaux de gris sur
   255 au quart, 2 avec la pyramide). GDAL la lit (`gdalinfo` : « Overviews: »), l'import de l'app lit l'IFD 0 et
   ignore les suivants. Coût : +⅓ de pixels.
-- 🩸 **Ce que le fichier ne règle pas** : un calage tourné (`ModelTransformation`, presque tout plan réel) est
-  redressé par QGIS à l'affichage (raster virtuel déformé) au plus proche voisin : à 1:1, un texte de quelques
-  pixels a des marches. Un réglage de QGIS l'adoucit : Propriétés de la couche › Symbologie › Rééchantillonnage
-  « Bilinéaire » ou « Cubique » (aussi pour l'agrandissement au-delà de 1:1).
+- 🩸 **Ce que le fichier ne règle pas** (mesuré dans QGIS 3.44, rendu 1:1 comparé aux pixels du fichier) :
+  - un plan **tourné** (`ModelTransformation`, presque tout plan réel) est redressé par QGIS à l'affichage (raster
+    virtuel déformé) au plus proche voisin : à 1:1, un texte de quelques pixels a des marches. Une rotation sous le
+    demi-pixel n'en fait aucune (rendu identique au fichier à 100 %, en matrice comme en tiepoint) ;
+  - en **WGS84**, un pixel n'est pas carré en degrés (largeur / hauteur ≈ cos de la latitude) ; QGIS affiche avec des
+    pixels carrés, donc rééchantillonne toujours, même dans un projet WGS84 (67 % des pixels identiques à « 1:1 » sur
+    la mire, texte fin abîmé) ; dans un projet dans une autre projection, il reprojette, au plus proche voisin
+    aussi. Seul un export **Lambert 93 nord en haut, ouvert dans un projet Lambert 93**, s'affiche pixel pour pixel ;
+  - l'agrandissement au-delà de 1:1 montre les pixels (plus proche voisin).
+  Réglage de QGIS qui adoucit les trois : Propriétés de la couche › Symbologie › Rééchantillonnage « Bilinéaire »
+  ou « Cubique » (écrit dans les guides). Une image redressée à l'export n'est pas faite (décision produit).
 - **Calage** : affine pixel → projection **ajustée aux moindres carrés** sur une grille 9 × 9 (pixel = coin,
-  `RasterPixelIsArea`). L'écart est mesuré sur 17 × 17 points et rendu (`residuM`), dit au-delà de 0,5 m. Calage
+  `RasterPixelIsArea`). L'écart **du modèle écrit** est mesuré sur 17 × 17 points et rendu (`residuM`), dit
+  au-delà de 0,5 m dans les deux projections (`geotiff.ecartL93`, `geotiff.ecartWgs84`). Calage
   au modèle `"local"` : ~0,17 m en WGS84 sur un plan de 2,5 km (une affine en degrés ne suit pas le terrain), ~0 en
   Lambert 93 ; calage historique : 0 en WGS84 (il est affine en degrés), ~0,17 m en Lambert 93. WGS84 reste la
   projection proposée par défaut (décision produit).
-  - termes croisés < 0,1 px sur toute l'image (et pas de miroir) → **`ModelPixelScale` + `ModelTiepoint`** : la
-    forme que lit tout SIG, et l'import de l'app ;
+  - termes croisés < **0,5 px** sur toute l'image (`SEUIL_ROTATION_PX`, et pas de miroir) → **`ModelPixelScale` +
+    `ModelTiepoint`** : la forme que lit tout SIG, et l'import de l'app. Les termes croisés sont abandonnés et
+    l'origine recentrée (c + b·H/2, f + d·W/2) : écart ajouté ≤ ¼ px par axe, compté dans `residuM` (mire
+    5 300 × 3 100 à 0,1 m/px nord en haut, WGS84 : 0,23 px, écart 0,008 → 0,020 m). Cas concernés : un plan nord
+    en haut à quelques millièmes de degré près, de taille modeste (en WGS84 au modèle `"local"`, la grille en
+    degrés tourne déjà de 3,3 px sur un plan de 2 × 1,5 km : la matrice reste) ;
   - sinon → **`ModelTransformation`** (34264), rotation comprise. ⚠️ En Lambert 93 c'est le cas de presque tout
     calage réel : la convergence des méridiens tourne la grille dès qu'on s'écarte de 3°E. GDAL / QGIS lisent la
     matrice (géotransformation tournée, vérifié avec `gdalinfo`), et **l'import GeoTIFF de l'app aussi** : une

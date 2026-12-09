@@ -8,8 +8,8 @@
 // Fichier : TIFF classique (« II », 42), RGB 8 bits, TUILÉ 256 × 256, Deflate (zlib, CompressionStream) +
 //   prédicteur horizontal, sinon brut ; IFD en tête, suivis de ceux de la PYRAMIDE interne (½, ¼…, moyenne
 //   2 × 2) : sans elle, un SIG qui dézoome sous-échantillonne au plus proche voisin, texte illisible. Calage :
-//   · tiepoint + pixelscale (33922 / 33550) si l'affine pixel → projection est sans rotation (termes
-//     croisés < 0,1 px sur toute l'image) : la forme que lit tout SIG, et l'import de l'app ;
+//   · tiepoint + pixelscale (33922 / 33550) si la rotation ne se voit pas (termes croisés < 0,5 px sur toute
+//     l'image, origine recentrée, écart compté dans residuM) : la forme que tout SIG affiche sans rééchantillonner ;
 //   · sinon ModelTransformation (34264) : l'affine exacte, rotation comprise (GDAL / QGIS la lisent, et
 //     l'import de l'app pour une similitude, cf tiffGeoref.js).
 //   GeoKeys : Lambert 93 → ProjectedCSTypeGeoKey 2154 ; WGS84 → GeographicTypeGeoKey 4326 ; PixelIsArea.
@@ -33,7 +33,8 @@
   const PLAFOND_SANS_DEFLATE = 128 * 1024 * 1024;       // px : 512 Mo bruts gardés en mémoire, pyramide comprise
   const RESOLS = [1, 0.5, 0.25];
   const LOT = 16;                                       // tuiles compressées en parallèle
-  const ECART_SIGNALE_M = 0.5;                          // au-delà, l'écart de l'affine Lambert 93 est dit
+  const ECART_SIGNALE_M = 0.5;                          // au-delà, l'écart du calage écrit est dit
+  const SEUIL_ROTATION_PX = 0.5;                        // termes croisés sous ce déplacement : pas de matrice
 
   function t(k, p) { return (window.I18n && window.I18n.t) ? window.I18n.t(k, p) : k; }
 
@@ -351,26 +352,36 @@
     const a = sX[0] / outW, b = sX[1] / outH, c = sX[2];
     const d = sY[0] / outW, e = sY[1] / outH, f = sY[2];
 
-    // Écart max du modèle affine, en mètres au sol.
-    let residuM = 0;
-    const M = 17;
-    for (let ia = 0; ia < M; ia++) {
-      for (let jb = 0; jb < M; jb++) {
-        const i = ia / (M - 1) * outW, j = jb / (M - 1) * outH, q = proj(i, j);
-        let dX = a * i + b * j + c - q.X, dY = d * i + e * j + f - q.Y;
-        if (epsg === EPSG_WGS84) { const k = KE.metresParDegre(q.lat); dX *= k.lng; dY *= k.lat; }
-        residuM = Math.max(residuM, Math.hypot(dX, dY));
+    // Écart max d'un modèle (a, b, c, d, e, f) au calage, en mètres au sol.
+    const ecartMax = function(m) {
+      let max = 0;
+      const M = 17;
+      for (let ia = 0; ia < M; ia++) {
+        for (let jb = 0; jb < M; jb++) {
+          const i = ia / (M - 1) * outW, j = jb / (M - 1) * outH, q = proj(i, j);
+          let dX = m.a * i + m.b * j + m.c - q.X, dY = m.d * i + m.e * j + m.f - q.Y;
+          if (epsg === EPSG_WGS84) { const k = KE.metresParDegre(q.lat); dX *= k.lng; dY *= k.lat; }
+          max = Math.max(max, Math.hypot(dX, dY));
+        }
       }
-    }
+      return max;
+    };
+    const affine = { a: a, b: b, c: c, d: d, e: e, f: f };
 
-    // Sans rotation : les termes croisés déplacent de moins de 0,1 px sur toute l'image, et l'image n'est pas
-    // en miroir (X croît vers la droite, Y décroît vers le bas).
-    const sansRotation = a > 0 && e < 0 && Math.abs(b) * outH < 0.1 * a && Math.abs(d) * outW < 0.1 * -e;
+    // Rotation visible : les termes croisés déplacent l'image de plus de SEUIL_ROTATION_PX sur toute sa hauteur
+    // (largeur), ou elle est en miroir. Sinon on les abandonne pour la forme tiepoint + pixelscale : un SIG ne
+    // redresse alors pas l'image à l'affichage (QGIS le fait au plus proche voisin : marches à 1:1). L'origine est
+    // recentrée (c + b·H/2, f + d·W/2, ce que donnerait l'ajustement sans termes croisés) : l'écart ajouté est
+    // ≤ SEUIL_ROTATION_PX / 2 par axe, compté dans residuM (le modèle ÉCRIT, comparé au calage).
+    const croisePx = Math.max(Math.abs(b) * outH / Math.abs(a), Math.abs(d) * outW / Math.abs(e));
+    const sansRotation = a > 0 && e < 0 && croisePx < SEUIL_ROTATION_PX;
+    const ecrit = sansRotation ? { a: a, b: 0, c: c + b * outH / 2, d: 0, e: e, f: f + d * outW / 2 } : affine;
     const geo = sansRotation
-      ? { pixelScale: [a, -e, 0], tiepoint: [0, 0, 0, c, f, 0] }
+      ? { pixelScale: [a, -e, 0], tiepoint: [0, 0, 0, ecrit.c, ecrit.f, 0] }
       : { matrice: [a, b, 0, c, d, e, 0, f, 0, 0, 0, 0, 0, 0, 0, 1] };
-    return { geo: geo, mode: sansRotation ? "tiepoint" : "matrice", residuM: residuM,
-             affine: { a: a, b: b, c: c, d: d, e: e, f: f }, epsg: epsg };
+    const residuAffineM = ecartMax(affine), residuM = sansRotation ? ecartMax(ecrit) : residuAffineM;
+    return { geo: geo, mode: sansRotation ? "tiepoint" : "matrice", residuM: residuM, residuAffineM: residuAffineM,
+             croisePx: croisePx, affine: ecrit, epsg: epsg };
   }
 
   // ── Plan courant ─────────────────────────────────────────────────────────────────────────
@@ -673,9 +684,10 @@
       window.OOMGuard.showToast(t(res.plafonne ? "geotiff.faitPlafonne" : "geotiff.fait", {
         w: res.w, h: res.h, mo: (res.octets / 1048576).toFixed(1), s: Math.round(res.dureeMs / 1000)
       }), "success");
-      // L'affine ne suit pas la courbure du Lambert 93 sur un grand plan : l'écart est dit, jamais tu.
-      if (res.epsg === EPSG_L93 && res.residuM > ECART_SIGNALE_M) {
-        window.OOMGuard.showToast(t("geotiff.ecartL93", { m: res.residuM.toFixed(1) }), "warn");
+      // Calage écrit (courbure de la projection, termes croisés abandonnés) à plus de 0,5 m : dit, jamais tu.
+      if (res.residuM > ECART_SIGNALE_M) {
+        window.OOMGuard.showToast(t(res.epsg === EPSG_L93 ? "geotiff.ecartL93" : "geotiff.ecartWgs84",
+                                    { m: res.residuM.toFixed(1) }), "warn");
       }
     }
   }
@@ -687,7 +699,7 @@
     // Pour le garde-fou Node et le checkup : fonctions pures, sans DOM.
     _interne: { TUILE: TUILE, entete: entete, ecrireTiff: ecrireTiff, extraireTuile: extraireTuile,
                 creerPyramide: creerPyramide, niveauxPyramide: niveauxPyramide, reduire2: reduire2,
-                verifierFond: _verifierFond, PLAFOND_TIFF: PLAFOND_TIFF,
+                verifierFond: _verifierFond, PLAFOND_TIFF: PLAFOND_TIFF, SEUIL_ROTATION_PX: SEUIL_ROTATION_PX,
                 appliquerPredicteur: appliquerPredicteur, geoKeys: geoKeys, calculerGeoref: calculerGeoref,
                 offsetsDansLOrdre: _offsetsDansLOrdre, reecrireOffsets: _reecrireOffsets,
                 deflateDisponible: deflateDisponible }

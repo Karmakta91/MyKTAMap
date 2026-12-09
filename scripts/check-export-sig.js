@@ -14,7 +14,8 @@
 //   G. GeoKeys (2154 projeté / 4326 géographique, PixelIsArea) ;
 //   C. calage : les points A, B, C du calage retombent à < 1 m, les 4 coins relus aussi ; plan nord en
 //      haut → tiepoint + pixelscale relu par l'IMPORT de l'app ; plan tourné → matrice, RÉIMPORTÉE (A, B,
-//      C, coins à < 1 m) ; la même matrice cisaillée est refusée ;
+//      C, coins à < 1 m) ; la même matrice cisaillée est refusée ; seuil de la matrice (0,5 px de termes
+//      croisés), écart des termes abandonnés compté dans residuM ;
 //   J. GeoJSON : familles, filtres et niveaux du KMZ, couleurs résolues, anneaux fermés, Lambert 93 avec
 //      `crs`, WGS84 conforme RFC 7946 (sans `crs`, [lng, lat]) ;
 //   B. branchements : index.html, précache sw.js, tuiles du lanceur, clés i18n fr/en/es.
@@ -424,6 +425,53 @@ function distM(a, b) { return KE.distanceM(a, b); }
     } catch (x) { obtenu = x.message; }
     verif("C7. image cisaillée de 5 % : refusée à l'import (tiff.err.rotation)", obtenu === "tiff.err.rotation",
       "obtenu « " + obtenu + " ». Une déformation passe pour une rotation si la similitude n'est pas vérifiée.");
+  }
+
+  // C8. Seuil de la matrice : une rotation qui ne se voit pas (termes croisés < SEUIL_ROTATION_PX sur toute l'image)
+  // s'écrit en tiepoint + pixelscale, que QGIS affiche sans redresser (sinon : plus proche voisin, marches à 1:1).
+  // L'écart ajouté est compté dans residuM, comparé ici aux coins relus. Plan nord en haut au modèle "local" :
+  // en WGS84, la grille en degrés tourne d'un rien par rapport au plan tangent (0,2 px sur 5 300 px).
+  {
+    const W8 = 5300, H8 = 3100, k8 = 0.1;
+    const g8 = (x, y) => Object.assign({ x: x, y: y }, KE.decalerGps(46.5, 3.0, x * k8, -y * k8));
+    const cal8 = { pointA: g8(W8 * 0.1, H8 * 0.9), pointB: g8(W8 * 0.9, H8 * 0.1), modele: KE.MODELE_LOCAL };
+    let g = null, ecarts = [], boum = null;
+    try {
+      const tr = KE.buildTransformCalib(cal8);
+      g = I.calculerGeoref(tr, 1, W8, H8, 4326);
+      if (g.mode === "tiepoint") {
+        const monde = TG._interne.mondeDePixel({ 33550: g.geo.pixelScale, 33922: g.geo.tiepoint }, false);
+        for (const [i, j] of [[0, 0], [W8, 0], [0, H8], [W8, H8], [W8 / 2, H8 / 2]]) {
+          const q = monde(i, j);
+          ecarts.push(distM({ lat: q.Y, lng: q.X }, KE.planToGps(tr, i, j)));
+        }
+      }
+    } catch (x) { boum = x; }
+    const seuil = I.SEUIL_ROTATION_PX;
+    const pire = Math.max.apply(null, ecarts.concat([0]));
+    verif("C8. seuil de la matrice à " + seuil + " px : plan nord en haut (termes croisés " +
+      (g && g.croisePx !== undefined ? g.croisePx.toFixed(3) : "?") + " px) → tiepoint ; écart écrit " +
+      (g ? g.residuM.toFixed(3) : "?") + " m (affine " + (g && g.residuAffineM !== undefined ? g.residuAffineM.toFixed(3) : "?") +
+      " m), coins relus à ≤ residuM",
+      !boum && seuil === 0.5 && g.croisePx > 0.1 && g.croisePx < seuil && g.mode === "tiepoint" &&
+      g.residuM >= g.residuAffineM && g.residuM - g.residuAffineM <= seuil / 2 * Math.SQRT2 * k8 + 1e-3 &&
+      ecarts.length === 5 && pire <= g.residuM + 1e-3 && pire < 1,
+      boum ? boum.message : "mode " + (g && g.mode) + ", écarts aux coins " + ecarts.map(d => d.toFixed(3)).join(" / ") +
+      " m. Sous le seuil, la matrice ferait redresser l'image par QGIS pour une rotation invisible ; l'écart des " +
+      "termes abandonnés doit être compté dans residuM (dit au-delà de 0,5 m).");
+    // Au-delà du seuil (0,01° sur le même plan, ~0,7 px) : la matrice reste.
+    let g9 = null;
+    try {
+      const rot = 0.01 * Math.PI / 180;
+      const g9p = (x, y) => Object.assign({ x: x, y: y }, KE.decalerGps(46.5, 3.0,
+        (x * Math.cos(rot) + y * Math.sin(rot)) * k8, (x * Math.sin(rot) - y * Math.cos(rot)) * k8));
+      g9 = I.calculerGeoref(KE.buildTransformCalib({ pointA: g9p(W8 * 0.1, H8 * 0.9), pointB: g9p(W8 * 0.9, H8 * 0.1),
+        modele: KE.MODELE_LOCAL }), 1, W8, H8, 4326);
+    } catch (x) { g9 = null; }
+    verif("C9. rotation visible (0,01° sur 5 300 px : " + (g9 && g9.croisePx !== undefined ? g9.croisePx.toFixed(3) : "?") +
+      " px) → la matrice reste",
+      !!g9 && g9.croisePx >= I.SEUIL_ROTATION_PX && g9.mode === "matrice" && g9.residuM === g9.residuAffineM,
+      "mode " + (g9 && g9.mode) + ". Au-delà du seuil, l'abandon des termes croisés décalerait l'image d'au moins un demi-pixel.");
   }
 
   // ── J. GeoJSON ──────────────────────────────────────────────────────────
