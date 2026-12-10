@@ -486,7 +486,7 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
   agent abattu** (`monde.js > REGLES.armeAgent`) : posée à plat à sa place, elle reste 20 s (clignote les 5
   dernières) ; ramassée au passage = pistolet + 6 balles, et le fusil à pompe + 3 cartouches si l'agent est tombé au
   cran 3 ou plus. Ramasser est un geste sans bruit : délit seulement si l'on est vu (un agent ou une voiture de police
-  qui voit : cran 1 au moins tout de suite ; un passant qui voit : il fuit et prévient, + 1 trois secondes plus tard ;
+  qui voit : cran 1 au moins tout de suite ; un passant qui voit : il fuit et prévient trois secondes plus tard ;
   ceux qui ne font qu'entendre ne réagissent pas, `temoins(…, vueSeule)`). **Trousses de soin** aux POI
   (`REGLES.soins`, 2 au plus au niveau, posées comme les caisses) : boîte verte à croix blanche (signalétique des
   premiers secours, jamais une croix rouge), vie + 50, laissée là tant que la vie est pleine. **Touché**
@@ -495,9 +495,14 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
 - **Recherche** (5 crans, **5 gyrophares au trait** en haut à gauche, qui clignotent 3 s quand le cran monte). Délits
   (`REGLES.delits`) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = + 1, **voler
   une voiture** = cran 1 au moins, **renverser** un passant = le tuer à pied (cran 1 au moins ; un agent : + 1),
-  **ramasser l'arme d'un agent** sous les yeux de la police = cran 1 au moins (sous ceux d'un passant : il prévient). Un
-  passant qui voit le délit fuit et **prévient la police 3 s plus tard** (+ 1 s'il vit encore), ceux qui l'entendent
-  (14 m) fuient aussi. Le cran **retombe d'un cran** quand aucun policier (ni voiture de police) ne voit le joueur
+  **ramasser l'arme d'un agent** sous les yeux de la police = cran 1 au moins (sous ceux d'un passant : il prévient).
+  Toucher un agent ne monte que d'un cran toutes les 5 s au plus (`REGLES.recherche.agentS`). Un passant qui voit le
+  délit fuit et **prévient la police 3 s plus tard** s'il vit encore (décision produit) : elle apprend la place du
+  joueur, et le cran passe à 1 s'il était à 0, jamais plus (le délit a déjà compté) ; ceux qui l'entendent (14 m)
+  fuient aussi. **Temps de réaction** (`REGLES.recherche.reactionS`, `p.reactionFin`) : la police (agents et voitures)
+  n'apparaît que 10 s après le passage au cran 1, 5 s après le cran 2, tout de suite à partir du cran 3 ; aux crans 1
+  et 2, les agents apparaissent à 35-60 m par les tracés (22-40 m au-delà). Le cran **retombe d'un cran** quand aucun
+  policier (ni voiture de police) ne voit le joueur
   pendant 20 s + 10 s par cran, puis le décompte repart ; il tombe à 0 d'un coup au garage, si personne ne voit la
   voiture y entrer.
 - **Se faire oublier** (décision produit) : la police ne connaît que **la dernière place où elle a vu le joueur**
@@ -537,7 +542,8 @@ Aucun nom, visuel, son ni icône repris d'un jeu existant ; personnages et voitu
   revient ; sinon elle freine et attend (demi-tour après 4 s). Devant le **joueur à pied**, elle freine toujours et
   attend (jamais d'écart pour lui) : c'est ainsi qu'on l'arrête pour la prendre. Elle ne roule jamais sur un agent.
 - **Voitures de police** (1 au cran 2-3, 2 aux crans 4-5) : même volume, gyrophare (bleu, rouge, éclat blanc) et
-  **sirène deux tons** située ; elles roulent vers le point connu de la police et déposent deux agents à 14 m de lui
+  **sirène** située (une note qui monte et descend lentement), seulement pour une voiture en route vers le joueur
+  (ni barrage, ni départ), entendue à 30 m au plus (`REGLES.sireneM`) ; elles roulent vers le point connu de la police et déposent deux agents à 14 m de lui
   ou dès qu'elles voient le joueur (22 m) ; cran 0 : elles repartent.
 - **Barrages** (crans 4-5, joueur au volant ; `voitures.js > REGLES.barrage`) : deux voitures de police posées en
   travers (perpendiculaires au tracé, décalées en chicane à ± 0,9 m de l'axe, à 2,2 et 4 m avant le carrefour), juste

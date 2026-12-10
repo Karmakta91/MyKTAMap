@@ -37,13 +37,14 @@
       entendreM: 14, arriveeM: 1.5, pv: 1, bulleM: 70, rencontreM: [18, 45], parSeconde: 2, destPoiM: 120,
       genres: { poi: 0.35, balade: 0.45, flane: 0.2 }, coinceS: 1.5, loinM: 25, vuesMax: 8,
       balade: { arret: 0.25, arretS: [2, 6] }, flane: { vitesse: 0.7, arret: 0.6, arretS: [8, 25] } },
-    // Policiers à pied par cran de recherche (0 à 5), dépôts des voitures compris, plafond `max`.
+    // Policiers à pied par cran de recherche (0 à 5), dépôts des voitures compris, plafond `max` ; ils n'apparaissent
+    // qu'après le temps de réaction (p.reactionFin, cavale.js), à apparitionM m (apparitionBasM aux crans 1 et 2).
     // Recherche hors de vue : aller au point connu (arrivé à `arriveeM`), fouiller `fouillePoints` carrefours à
     // `fouilleM` m au plus de lui (au plus `fouilleS` s, à × `fouilleV` de la marche), puis se disperser.
     policiers: { parCran: [0, 1, 2, 3, 4, 6], max: 6, vitesse: 1.9, parCranV: 0.22, vitesseMax: 3.0, vueM: 25,
       porteeM: 18, premierS: 0.8, cadenceS: 1.5, cadenceParCran: 0.12, cadenceMin: 0.7, precision: 0.6, parM: 0.02,
-      precisionMin: 0.15, pv: 3, apparitionM: [22, 40], contactM: 1.2, quitteM: 30, arriveeM: 3, fouilleM: 30,
-      fouillePoints: 3, fouilleS: 25, fouilleV: 0.8, disperseV: 1.2 },
+      precisionMin: 0.15, pv: 3, apparitionM: [22, 40], apparitionBasM: [35, 60], contactM: 1.2, quitteM: 30,
+      arriveeM: 3, fouilleM: 30, fouillePoints: 3, fouilleS: 25, fouilleV: 0.8, disperseV: 1.2 },
     munitions: { max: 6, gainPistolet: 12, gainCartouches: 4, rayonM: 1, loinM: 5, partPistolet: 0.65 },
     // Trousses de soin aux POI (`max` au niveau) : vie + `gain`, prises seulement si la vie n'est pas pleine.
     soins: { max: 2, gain: 50 },
@@ -451,10 +452,12 @@
       _noterApparition(p, a, depart);
       poses++;
     }
-    const niv = p.niveau || 0, voulus = Math.min(Pol.max, Pol.parCran[niv] || 0);
+    const niv = p.niveau || 0, reagit = t >= (p.reactionFin || 0);
+    const voulus = reagit ? Math.min(Pol.max, Pol.parCran[niv] || 0) : 0;
+    const D = niv <= 2 ? Pol.apparitionBasM : Pol.apparitionM;
     poses = 0;
     while (_vivants(p, "policier").length < voulus && poses < 2) {
-      const a = _apparition(p, ctx, t, Pol.apparitionM[0], Pol.apparitionM[1]);
+      const a = _apparition(p, ctx, t, D[0], D[1]);
       if (!a) break;
       _policier(p, ctx, a.x, a.y);
       poses++;

@@ -316,7 +316,7 @@
     const police = p.voitures.filter(function (v) {
       return v.police && v.etat !== "depart" && v.etat !== "barrage";
     }).length;
-    if (police < (V.police[niv] || 0)) {
+    if (t >= (p.reactionFin || 0) && police < (V.police[niv] || 0)) {
       const a = _depart(p, ctx, p.connue || ctx.pos, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
       if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "approche", police: true, couleur: V.police });
     }
@@ -713,7 +713,7 @@
   function sireneLaPlusProche(p, ctx) {
     let best = null;
     (p.voitures || []).forEach(function (v) {
-      if (!v.police) return;
+      if (!v.police || v.etat !== "approche") return;
       const d = _d(v, ctx.pos, ctx.sc);
       if (!best || d < best.d) best = { x: v.x, y: v.y, d: d };
     });

@@ -434,12 +434,13 @@ async function sectionsVoiture(nav) {
         return !!el && el.getClientRects().length > 0 && getComputedStyle(el).display !== "none";
       };
       const apres = { auVolant: e1.conduite.auVolant, voiture: e1.conduite.voiture, niveau: e1.niveau, vols: e1.vols,
+        reactionDans: e1.reactionDans,
         bouton: e1.vue.voiture, volant: e1.vue.volant, tirer: e1.vue.tirer, viseur: e1.vue.viseur,
         tableau: e1.conduite.tableau, voyants: e1.conduite.voyants,
         commandesVue: vis(".kta-v3d-stick-zone") || vis(".kta-v3d-pad"),
         fuite: e1.monde.liste.some(function (o) { return o.type === "passant" && o.etat === "fuite" && o.temoin; }) };
       await C.w(3400);
-      const temoin = C.et().niveau;
+      const e15 = C.et(), temoin = e15.niveau, temoinReaction = e15.reactionDans;
       document.querySelector(".cavale-monter").click();
       await C.w(300);
       const e2 = C.et();
@@ -449,7 +450,7 @@ async function sectionsVoiture(nav) {
       document.querySelector(".cavale-monter").click();
       await C.w(300);
       const e3 = C.et();
-      return { avant: avant, apres: apres, temoin: temoin, sortie: sortie,
+      return { avant: avant, apres: apres, temoin: temoin, temoinReaction: temoinReaction, sortie: sortie,
         remonte: { auVolant: e3.conduite.auVolant, vols: e3.vols } };
     });
     verifier(vol.avant.prenable === vol.avant.id && vol.avant.bouton === "Monter",
@@ -461,7 +462,11 @@ async function sectionsVoiture(nav) {
       vol.apres.tableau && vol.apres.voyants === 4 && !vol.apres.commandesVue, "au volant : « Descendre », " +
       "joystick-volant, ni Tirer ni viseur, tableau de bord sur la caméra (4 voyants), commandes de la vue retirées",
       vol.apres);
-    verifier(vol.temoin === 2, "le conducteur volé prévient la police 3 s plus tard (cran 1 → 2)", vol);
+    verifier(vol.temoin === 1, "le conducteur volé prévient la police 3 s plus tard sans monter le cran (reste 1)",
+      vol);
+    verifier(vol.apres.reactionDans > 9 && vol.apres.reactionDans <= 10 && vol.temoinReaction > 5.5 &&
+      vol.temoinReaction < 7, "temps de réaction : au cran 1, la police n'apparaît que 10 s après le vol (" +
+      vol.apres.reactionDans + " s, puis " + vol.temoinReaction + " s après le témoin)", vol);
     verifier(!vol.sortie.auVolant && vol.sortie.bouton === "Monter" && vol.sortie.prenable === vol.avant.id &&
       vol.sortie.viseur && vol.sortie.garee && vol.sortie.garee.etat === "abandonnee" && vol.sortie.garee.visible &&
       vol.sortie.commandesVue, "Descendre : à pied à côté, la voiture reste là (abandonnée, prenable), commandes de " +
@@ -1448,11 +1453,14 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       S.tirer(); await w(100);
       const avant = { niveau: et().niveau, temoin: et().monde.liste.some(function (o) { return o.temoin; }),
         fuite: et().monde.liste.some(function (o) { return o.etat === "fuite"; }) };
+      const pas = et().monde.liste.some(function (o) { return o.temoin; });
       await w(3400);
-      return { avant: avant, apres: et().niveau };
+      const reste = et().monde.liste.some(function (o) { return o.temoin; });
+      return { avant: avant, apres: et().niveau, prevenu: pas && !reste, connue: et().monde.connue };
     });
-    verifier(temoin.avant.niveau === 2 && temoin.avant.temoin && temoin.avant.fuite && temoin.apres === 3,
-      "témoin : un tir à côté d'un passant le fait fuir, il prévient la police 3 s plus tard (cran 2 → 3)", temoin);
+    verifier(temoin.avant.niveau === 2 && temoin.avant.temoin && temoin.avant.fuite && temoin.apres === 2 &&
+      temoin.prevenu && !!temoin.connue, "témoin : un tir à côté d'un passant le fait fuir, il prévient la police " +
+      "3 s plus tard (elle connaît la place) sans monter le cran (reste 2)", temoin);
 
     // ── 6. Tir des policiers, vie qui baisse puis remonte ───────────────────────────────────────────
     console.log("Cavale — 6. tir des policiers et vie");

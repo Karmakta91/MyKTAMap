@@ -122,8 +122,12 @@
     // Porte de contrôle (décision produit : 10 POI joignables au niveau) ; seuil de structures du niveau fixé ici.
     porte: { poiMin: 10, structuresMin: 5, horsTraceM: 8 },
     // Recherche : 5 crans ; retombe d'un cran quand aucun policier ne voit le joueur pendant retombeS + parCranS × cran
-    // (puis le décompte repart pour le cran suivant) ; un témoin prévient la police temoinS s après le délit (+1).
-    recherche: { max: 5, retombeS: 20, parCranS: 10, temoinS: 3, clignoteMs: 3000 },
+    // (puis le décompte repart pour le cran suivant). Un témoin prévient la police temoinS s après le délit : elle
+    // apprend la place du joueur, et le cran passe à 1 s'il était à 0 — jamais plus (décision produit : le délit a
+    // déjà compté). Agent touché : + 1 cran au plus toutes les agentS s. Temps de réaction (décision produit) : la
+    // police n'apparaît que reactionS[cran] s après le passage au cran (cran 3 et plus : tout de suite).
+    recherche: { max: 5, retombeS: 20, parCranS: 10, temoinS: 3, clignoteMs: 3000, agentS: 5,
+      reactionS: [0, 10, 5, 0, 0, 0] },
     // Délits (décision produit) : frapper un passant = cran 1 au moins, tirer = cran 2 au moins, toucher un agent = +1,
     // voler une voiture = cran 1 au moins, renverser un passant = le tuer à pied (cran 1 au moins ; un agent : + 1).
     // Accident (décision prise dans le lot) : contre une voiture de police = toucher un agent ; contre une civile,
@@ -139,6 +143,8 @@
     // Départ : poing et pistolet chargé ; repartir = poing seul (armes perdues, décision produit).
     depart: { pistolet: { chargeur: 12, reserve: 12 } },
     arrestation: { m: 1.2, s: 2 },
+    // Sirène : seulement une voiture de police en route vers le joueur, entendue à sireneM m au plus.
+    sireneM: 30,
     repartirMs: 2500, imageMs: 33, majHudMs: 150, messageMs: 2200
   };
   const ORDRE_ARMES = ["poing", "pistolet", "fusil"];
@@ -354,8 +360,8 @@
       p.signales[id] = true;
       // Le témoin donne la place du joueur au moment où il prévient (seule chose que la police apprend de lui).
       _monde().connaitre(p, ctx.pos.x, ctx.pos.y);
-      if (p.niveau > 0 && p.niveau < REGLES.recherche.max) { _monter(p, p.niveau + 1); _message(_t("hud.temoin")); }
-      else if (p.niveau === 0) { _monter(p, 1); _message(_t("hud.temoin")); }
+      if (p.niveau === 0) _monter(p, 1);
+      _message(_t("hud.temoin"));
     });
     p.prenable = p.conduite ? null : _voitures().prenable(p, ctx);
     r.ramasse.forEach(function (o) { _ramasser(p, o); });
@@ -405,8 +411,11 @@
   // ── Recherche ─────────────────────────────────────────────────────────────────────────────────────────
 
   function _monter(p, n) {
-    const v = Math.max(0, Math.min(REGLES.recherche.max, n));
+    const v = Math.max(0, Math.min(REGLES.recherche.max, n)), R = REGLES.recherche;
     if (v <= p.niveau) return;
+    // Fin du temps de réaction (lue par monde.js et voitures.js) : la plus proche des deux, jamais repoussée.
+    if (p.niveau === 0) p.reactionFin = Infinity;
+    p.reactionFin = Math.min(p.reactionFin, performance.now() + (R.reactionS[v] || 0) * 1000);
     p.niveau = v;
     p.niveauMax = Math.max(p.niveauMax, v);
     p.monteT = performance.now();
@@ -420,9 +429,10 @@
   // ⚠️ contrat : un délit qui monte le cran apprend son lieu à la police (p.connue, monde.js) — l'alerte la fait
   // venir là, pas jusqu'à la place réelle du joueur ensuite.
   function _delit(p, type, lieu, vueSeule) {
-    const D = REGLES.delits, avant = p.niveau;
-    if (type === "agent") _monter(p, p.niveau + D.agent);
-    else _monter(p, Math.max(p.niveau, D[type]));
+    const D = REGLES.delits, avant = p.niveau, t = performance.now();
+    if (type === "agent") {
+      if (t - (p.agentT || -1e9) >= REGLES.recherche.agentS * 1000) { p.agentT = t; _monter(p, p.niveau + D.agent); }
+    } else _monter(p, Math.max(p.niveau, D[type]));
     if (p.niveau > avant || !p.connue) _monde().connaitre(p, lieu.x, lieu.y);
     p.delitId++;
     _monde().temoins(p, p.ctx, lieu, "d" + p.delitId, REGLES.recherche.temoinS, vueSeule);
@@ -761,14 +771,14 @@
     });
   }
 
-  // Sirène deux tons des voitures de police : deux notes alternées (une oscillation carrée module la hauteur).
+  // Sirène des voitures de police : une note qui monte et descend lentement (oscillation sinus sur la hauteur).
   function _sirene(ac, sortie) {
     const o = ac.createOscillator(), lfo = ac.createOscillator(), k = ac.createGain(), g = ac.createGain();
     o.type = "triangle";
     o.frequency.value = 505;
-    lfo.type = "square";
-    lfo.frequency.value = 0.85;
-    k.gain.value = 70;
+    lfo.type = "sine";
+    lfo.frequency.value = 0.5;
+    k.gain.value = 60;
     g.gain.value = 0.18;
     lfo.connect(k); k.connect(o.frequency);
     o.connect(g); g.connect(sortie);
@@ -779,7 +789,7 @@
   function _sireneSuivre(p, ctx) {
     const v = _monde().sireneLaPlusProche(p, ctx), S = _C().son;
     if (!v) { S.regler("sirene", 0); return; }
-    S.regler("sirene", Math.max(0, 0.9 - v.d / 60), _C().reseau.angle(ctx, v));
+    S.regler("sirene", Math.max(0, 0.45 * (1 - v.d / REGLES.sireneM)), _C().reseau.angle(ctx, v));
   }
 
   // ── Commandes ─────────────────────────────────────────────────────────────────────────────────────────
@@ -875,13 +885,18 @@
       conduite: _conduite() ? _conduite().etat(p, p.ctx) : {}, prenable: p.prenable ? p.prenable.id : null,
       accidents: p.accidents, renverses: p.renverses, vols: p.vols, garages: p.garagesFaits,
       armesRamassees: p.armesRamassees || 0, barrages: p.barrages || 0,
-      imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2) };
+      imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2),
+      reactionDans: p.niveau && p.reactionFin > performance.now() ?
+        +((p.reactionFin - performance.now()) / 1000).toFixed(2) : 0 };
   }
 
   const essai = {
     REGLES: REGLES,
     vie: function (n) { if (_p) _p.vie = n; },
-    niveau: function (n) { if (_p) { _p.niveau = 0; _p.signales = {}; _monter(_p, n); if (_vue()) _vue().maj(_p, _t); } },
+    // Cran posé d'office : sans temps de réaction (les essais attendent la police tout de suite).
+    niveau: function (n) {
+      if (_p) { _p.niveau = 0; _p.signales = {}; _monter(_p, n); _p.reactionFin = 0; if (_vue()) _vue().maj(_p, _t); }
+    },
     horsDeVue: function (s) { if (_p) _p.vuT = performance.now() - s * 1000; },
     blesse: function (s) { if (_p) _p.blesseT = performance.now() - s * 1000; },
     arme: function (nom) { _choisirArme(nom); },
