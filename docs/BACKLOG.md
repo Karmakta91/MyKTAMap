@@ -94,6 +94,12 @@
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
 
+- **Textes insérés en HTML : infobulle de l'Éditeur de données et `ktaConfirm`** — le nom d'un point (synchronisé
+  depuis un autre membre en pro) part en HTML dans l'infobulle « voir sur la carte » (`tableEditor.js`, `bindTooltip`) ;
+  `ktaConfirm` insère texte et libellés en HTML sans garde-fou. CSP : HTML seulement, aucun script. Audit pro du 12/12.
+  `qui: Claude · action: ktaEsc dans l'infobulle, ktaConfirm échappé par défaut avec opts.html explicite et cliquet
+  · fini: nom piégé affiché en texte, garde-fou bloquant · depuis: 12/12/2026 · taille: S · id: html-infobulle-confirm`
+
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
