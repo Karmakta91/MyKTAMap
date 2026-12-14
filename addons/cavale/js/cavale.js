@@ -893,9 +893,13 @@
   const essai = {
     REGLES: REGLES,
     vie: function (n) { if (_p) _p.vie = n; },
-    // Cran posé d'office : sans temps de réaction (les essais attendent la police tout de suite).
-    niveau: function (n) {
-      if (_p) { _p.niveau = 0; _p.signales = {}; _monter(_p, n); _p.reactionFin = 0; if (_vue()) _vue().maj(_p, _t); }
+    // Cran posé d'office : sans temps de réaction (les essais attendent la police tout de suite), sauf `reaction`
+    // (mesure de la pression policière : comme un délit qui fait passer de 0 à ce cran).
+    niveau: function (n, reaction) {
+      if (!_p) return;
+      _p.niveau = 0; _p.signales = {}; _monter(_p, n);
+      if (!reaction) _p.reactionFin = 0;
+      if (_vue()) _vue().maj(_p, _t);
     },
     horsDeVue: function (s) { if (_p) _p.vuT = performance.now() - s * 1000; },
     blesse: function (s) { if (_p) _p.blesseT = performance.now() - s * 1000; },

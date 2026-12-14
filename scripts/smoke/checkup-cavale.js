@@ -17,11 +17,14 @@
 //  - § 26 à 30 : tableau de bord tenu dans la bande du bas (portrait 390 × 844 et paysage, voyants lus à l'écran),
 //    arme d'un agent abattu, trousses de soin, barrages aux crans 4-5, garage pour repeindre ;
 //  - § 31 : passants croisés en marchant une minute sur un grand réseau fictif (densité, plafond, genres, apparitions
-//    hors de vue à distance de rencontre, bulle), temps du jeu par image à pied (cran 0 et cran 3).
+//    hors de vue à distance de rencontre, bulle), temps du jeu par image à pied (cran 0 et cran 3) ;
+//  - § 32 : pression policière par cran (même réseau, délit puis marche, cran tenu) : temps de réaction des crans 1-2,
+//    police à 40 m qui monte avec les crans.
 // Usage : node scripts/smoke/checkup-cavale.js (SMOKE_PORT pour une autre copie) ; KTA_CAVALE_CAPTURES=<dossier> :
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
 // KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30 ; KTA_CAVALE_SEUL=passants : § 31
-// (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures).
+// (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures) ;
+// KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL).
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -35,6 +38,7 @@ const TEL = process.env.KTA_CAVALE_TEL === "1";
 const SEUL_VOITURE = process.env.KTA_CAVALE_SEUL === "voiture";
 const SEUL_SUITE = process.env.KTA_CAVALE_SEUL === "suite";
 const SEUL_PASSANTS = process.env.KTA_CAVALE_SEUL === "passants";
+const SEUL_POLICE = process.env.KTA_CAVALE_SEUL === "police";
 const FIN_SEULE = { seule: true };
 const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
@@ -1353,6 +1357,129 @@ async function sectionPassants(nav) {
   }
 }
 
+// Dans la page : pression policière à un cran. Comme un délit commis au départ (la police apprend ce point, le cran
+// passe de 0 à `cran` avec son temps de réaction), puis le joueur marche `dureeS` s au hasard le long des tracés à
+// `v` m/s sans que le cran retombe (tenu) ; arrêté : il repart et le délit est rejoué là où il est. Toutes les 0,5 s :
+// agents et voitures de police à 40 m au plus. → { agents40, voitures40 (moyennes), part40 (part du temps avec au
+// moins un des deux à 40 m), premier40 (s avant le premier à 40 m, null : jamais), premierVu (s avant le premier
+// agent qui voit le joueur), vus (secondes vues), arrets, agents, voitures (effectifs moyens), delitsJoues }.
+function mesurerPression(o) {
+  const S = window.KtaAddons.cavale.essai, K = window.KtaVue3D, et = function () { return window.KtaAddons.cavale.etat(); };
+  const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+  const sc = window.APP_CONFIG.scale, g = window.RoadGraph.getGraph(), R = window.KtaAddonsCommun.reseau;
+  return (async function () {
+    S.vider(); S.precisionPolice(0); S.niveau(0);
+    await w(300);
+    const s0 = R.accrocher(g, K.etat().pos, 0);
+    let prec = s0.a, cible = s0.b;
+    const pj = { x: s0.projection.x, y: s0.projection.y };
+    const delit = function () { S.connue(pj.x, pj.y); S.niveau(o.cran, true); };
+    delit();
+    let ech = 0, a40 = 0, v40 = 0, avec = 0, vus = 0, nAg = 0, nVo = 0, arrets = 0, delits = 1, tEch = 0;
+    let premier40 = null, premierVu = null;
+    const niveaux = {}, etatsA = {}, etatsV = {};
+    const t0 = performance.now();
+    let tPrec = t0;
+    while (performance.now() - t0 < o.dureeS * 1000) {
+      await w(40);
+      const t = performance.now(), dt = Math.min(0.2, (t - tPrec) / 1000);
+      tPrec = t;
+      if (et().fin) {
+        arrets++;
+        S.repartirTout();
+        for (let i = 0; i < 60 && et().fin; i++) await w(50);
+        delit(); delits++;
+        continue;
+      }
+      let reste = o.v * dt * sc;
+      while (reste > 0) {
+        const nd = g.nodes[cible], dx = nd.x - pj.x, dy = nd.y - pj.y, l = Math.hypot(dx, dy);
+        if (l <= reste) {
+          pj.x = nd.x; pj.y = nd.y; reste -= l;
+          const v = (g.edges[cible] || []).map(function (e) { return e.to; }).filter(function (k) { return k !== prec; });
+          const l2 = v.length ? v : [prec];
+          prec = cible; cible = l2[Math.floor(Math.random() * l2.length)];
+        } else { pj.x += dx / l * reste; pj.y += dy / l * reste; reste = 0; }
+      }
+      const nd = g.nodes[cible];
+      K.placer(pj.x, pj.y, Math.atan2(nd.x - pj.x, -(nd.y - pj.y)) * 180 / Math.PI);
+      S.vie(100); S.horsDeVue(0);
+      if (t - tEch < 500) continue;
+      tEch = t;
+      ech++;
+      const e = et().monde, s = (t - t0) / 1000;
+      const ag = e.liste.filter(function (x) { return x.type === "policier" && !x.mort; });
+      const vo = e.vehicules.filter(function (x) { return x.police; });
+      const pres = function (x) { return Math.hypot(x.x - pj.x, x.y - pj.y) / sc <= 40; };
+      const na = ag.filter(pres).length, nv = vo.filter(pres).length;
+      a40 += na; v40 += nv; nAg += ag.length; nVo += vo.length;
+      if (na + nv > 0) { avec++; if (premier40 === null) premier40 = +s.toFixed(1); }
+      if (ag.some(function (x) { return x.voit; })) { vus += 0.5; if (premierVu === null) premierVu = +s.toFixed(1); }
+      niveaux[et().niveau] = (niveaux[et().niveau] || 0) + 1;
+      ag.forEach(function (x) { etatsA[x.etat] = (etatsA[x.etat] || 0) + 1; });
+      vo.forEach(function (x) { etatsV[x.etat] = (etatsV[x.etat] || 0) + 1; });
+    }
+    return { cran: o.cran, v: o.v, agents40: +(a40 / ech).toFixed(2), voitures40: +(v40 / ech).toFixed(2),
+      part40: +(avec / ech).toFixed(2), premier40: premier40, premierVu: premierVu, vus: vus, arrets: arrets,
+      agents: +(nAg / ech).toFixed(2), voitures: +(nVo / ech).toFixed(2), delitsJoues: delits, niveaux: niveaux,
+      etatsAgents: etatsA, etatsVoitures: etatsV };
+  })();
+}
+
+// § 32. Pression policière par cran (grand réseau fictif du § 31) : délit au départ puis marche au hasard, cran tenu ;
+// mesure agents et voitures de police à 40 m, premier contact, arrestations, moyennés sur plusieurs tours (le hasard
+// des apparitions et du chemin pèse lourd sur un seul). KTA_CAVALE_PRESSION_S : durée par cran (40 s) ;
+// KTA_CAVALE_PRESSION_N : tours (2) ; KTA_CAVALE_PRESSION_V : vitesse de marche (2,8 m/s).
+// → [{ cran, agents40, voitures40, part40, premier40 (moyenne, jamais = la durée), vus, arrets, agents, voitures }].
+async function sectionPression(nav) {
+  console.log("Cavale — 32. pression policière par cran");
+  const t = await page(nav);
+  const pg = t.page;
+  try {
+    await planGrand(pg);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    const duree = Number(process.env.KTA_CAVALE_PRESSION_S) || 40;
+    const tours = Number(process.env.KTA_CAVALE_PRESSION_N) || 2;
+    const v = Number(process.env.KTA_CAVALE_PRESSION_V) || 2.8;
+    const brut = [[], [], [], [], [], []];
+    for (let k = 0; k < tours; k++) {
+      for (let cran = 1; cran <= 5; cran++) {
+        const r = await E(pg, "(" + mesurerPression.toString() + ")(" +
+          JSON.stringify({ cran: cran, dureeS: duree, v: v }) + ")");
+        if (process.env.KTA_CAVALE_PRESSION_DETAIL) console.log("    tour " + (k + 1) + " cran " + cran + " : " + JSON.stringify(r));
+        brut[cran].push(r);
+      }
+    }
+    const moy = function (l, f) { return +(l.reduce(function (s, r) { return s + f(r); }, 0) / l.length).toFixed(2); };
+    const m = [];
+    for (let cran = 1; cran <= 5; cran++) {
+      const l = brut[cran];
+      const r = { cran: cran, agents40: moy(l, function (x) { return x.agents40; }),
+        voitures40: moy(l, function (x) { return x.voitures40; }), part40: moy(l, function (x) { return x.part40; }),
+        premier40: moy(l, function (x) { return x.premier40 === null ? duree : x.premier40; }),
+        premier40Min: Math.min.apply(null, l.map(function (x) { return x.premier40 === null ? duree : x.premier40; })),
+        vus: moy(l, function (x) { return x.vus; }), arrets: moy(l, function (x) { return x.arrets; }),
+        agents: moy(l, function (x) { return x.agents; }), voitures: moy(l, function (x) { return x.voitures; }) };
+      console.log("  ℹ️ cran " + cran + " (" + tours + " × " + duree + " s, " + v + " m/s) : " + JSON.stringify(r));
+      m.push(r);
+    }
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    const P = function (r) { return +(r.agents40 + r.voitures40).toFixed(2); }, R = m.map(P);
+    verifier(m[0].premier40Min >= 10 && m[1].premier40Min >= 5, "crans 1 et 2 : personne à 40 m avant le temps de " +
+      "réaction (10 s, 5 s) : premier contact au plus tôt à " + m[0].premier40Min + " s et " + m[1].premier40Min + " s", m);
+    verifier(R[2] > R[0] && R[3] > R[1] + 2 && R[4] > R[1] + 2 && m[3].part40 >= 0.75 && m[4].part40 >= 0.75,
+      "la pression monte avec les crans : police à 40 m (agents + voitures, moyenne) " + R.join(" / ") +
+      " du cran 1 au cran 5, présente " + Math.round(m[3].part40 * 100) + " % et " + Math.round(m[4].part40 * 100) +
+      " % du temps aux crans 4 et 5", m);
+    verifier(t.erreurs.length === 0, "aucune erreur de page pendant la mesure de pression", t.erreurs.slice(0, 3));
+    return m;
+  } finally {
+    if (t.erreurs.length) console.log("  erreurs : " + JSON.stringify(t.erreurs.slice(0, 3)));
+    await t.ctx.close();
+  }
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -1362,6 +1489,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
   try {
     if (SEUL_SUITE) { await sectionsSuite(nav); throw FIN_SEULE; }
     if (SEUL_PASSANTS) { await sectionPassants(nav); throw FIN_SEULE; }
+    if (SEUL_POLICE) { await sectionPression(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -1580,9 +1708,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       return out;
     });
     console.log("  ℹ️ mesures (" + (TEL ? "processeur x4" : "PC") + ") : " + JSON.stringify(libre));
-    verifier(libre.max.passants >= 3 && libre.max.passants <= 10 && libre.max.policiers >= 1 && libre.max.policiers <= 6 &&
+    verifier(libre.max.passants >= 3 && libre.max.passants <= 10 && libre.max.policiers >= 1 && libre.max.policiers <= 10 &&
       libre.max.voitures >= 1 && libre.max.voitures <= 3 && libre.max.voituresPolice >= 1 && libre.max.gyrophare,
-      "monde : passants (≤ 10), policiers (≤ 6), voitures (≤ 3) et voiture de police au gyrophare, bornés", libre.max);
+      "monde : passants (≤ 10), policiers (≤ 10), voitures (≤ 3) et voiture de police au gyrophare, bornés", libre.max);
     verifier(libre.image.ms < 4, "temps du jeu par image : " + libre.image.ms + " ms en moyenne (max " + libre.image.max +
       " ms), personnages et voitures : " + libre.max.triangles + " triangles", libre);
 
@@ -1681,12 +1809,15 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       console.log("  ℹ️ captures : " + CAPTURES);
     }
 
+
     // ── 13 à 25. Voitures, conduite, police qui cherche (page à part) ────────────────────────────────
     await sectionsVoiture(nav);
     // ── 26 à 30. Tableau de bord, arme d'agent, soins, barrages, garage ──────────────────────────────
     await sectionsSuite(nav);
     // ── 31. Passants croisés en marchant (grand réseau fictif), temps par image ─────────────────────
     await sectionPassants(nav);
+    // ── 32. Pression policière par cran (grand réseau fictif) ────────────────────────────────────────
+    await sectionPression(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

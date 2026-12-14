@@ -15,7 +15,10 @@
 // ⚠️ contrat (décision produit) : la police ne connaît que p.connue — la dernière place où un agent ou une voiture de
 // police a vu le joueur, celle qu'un témoin donne en prévenant, ou le lieu d'un délit qui monte le cran. Hors de vue,
 // les agents vont à ce point, fouillent autour (carrefours à REGLES.policiers.fouilleM au plus), puis se dispersent ;
-// jamais de poursuite par la carte jusqu'à la place réelle du joueur. Les apparitions partent de ce point.
+// jamais de poursuite par la carte jusqu'à la place réelle du joueur. Les apparitions partent de ce point, sauf les
+// patrouilles des crans hauts (décision prise dans le lot : la police quadrille le secteur) : posées hors de vue
+// autour du joueur, elles circulent au hasard et ne le poursuivent qu'à vue ; quand un agent le voit, tous
+// convergent vers ce point.
 // ⚠️ contrat : rien n'apparaît dans un remblais, un effondrement ni une zone inaccessible (reseau.placeOk), ni à vue
 // du joueur (apparition hors de sa ligne de vue quand c'est possible).
 // 🩸 Reprise du contexte WebGL : géométries et matériaux morts avec l'ancien contexte (jamais dispose()), tout est refait.
@@ -37,13 +40,20 @@
       entendreM: 14, arriveeM: 1.5, pv: 1, bulleM: 70, rencontreM: [18, 45], parSeconde: 2, destPoiM: 120,
       genres: { poi: 0.35, balade: 0.45, flane: 0.2 }, coinceS: 1.5, loinM: 25, vuesMax: 8,
       balade: { arret: 0.25, arretS: [2, 6] }, flane: { vitesse: 0.7, arret: 0.6, arretS: [8, 25] } },
-    // Policiers à pied par cran de recherche (0 à 5), dépôts des voitures compris, plafond `max` ; ils n'apparaissent
-    // qu'après le temps de réaction (p.reactionFin, cavale.js), à apparitionM m (apparitionBasM aux crans 1 et 2).
+    // Policiers à pied par cran de recherche (0 à 5) : `parCran` partent du point connu, `patrouilles` en plus
+    // quadrillent autour du joueur ; plafond `max` par cran, dépôts des voitures compris (sans lui, les dépôts
+    // remplissaient le cran 3 autant que le cran 4). Ils n'apparaissent qu'après le temps de
+    // réaction (p.reactionFin, cavale.js), à apparitionM m du point connu (apparitionBasM aux crans 1 et 2) ; une
+    // patrouille à patrouilleM m du joueur par les tracés, hors de sa vue si possible, qui va de carrefour en carrefour.
     // Recherche hors de vue : aller au point connu (arrivé à `arriveeM`), fouiller `fouillePoints` carrefours à
-    // `fouilleM` m au plus de lui (au plus `fouilleS` s, à × `fouilleV` de la marche), puis se disperser.
-    policiers: { parCran: [0, 1, 2, 3, 4, 6], max: 6, vitesse: 1.9, parCranV: 0.22, vitesseMax: 3.0, vueM: 25,
-      porteeM: 18, premierS: 0.8, cadenceS: 1.5, cadenceParCran: 0.12, cadenceMin: 0.7, precision: 0.6, parM: 0.02,
-      precisionMin: 0.15, pv: 3, apparitionM: [22, 40], apparitionBasM: [35, 60], contactM: 1.2, quitteM: 30,
+    // `fouilleM` m au plus de lui (au plus `fouilleS` s, à × `fouilleV` de la marche), puis se disperser. Dès le cran
+    // `recycleDesCran`, un agent dispersé hors de vue à plus de `recycleM` m du joueur, ou une patrouille à plus de
+    // `patrouilleQuitteM`, est retiré : un autre apparaît (sinon la police s'éloignait et le quota restait plein).
+    policiers: { parCran: [0, 1, 2, 3, 4, 5], patrouilles: [0, 0, 0, 1, 2, 4],
+      max: [0, 2, 4, 5, 7, 10], vitesse: 1.9, parCranV: 0.22,
+      vitesseMax: 3.0, vueM: 25, porteeM: 18, premierS: 0.8, cadenceS: 1.5, cadenceParCran: 0.12, cadenceMin: 0.7,
+      precision: 0.6, parM: 0.02, precisionMin: 0.15, pv: 3, apparitionM: [22, 40], apparitionBasM: [35, 60],
+      patrouilleM: [25, 45], patrouilleQuitteM: 60, recycleDesCran: 3, recycleM: 35, contactM: 1.2, quitteM: 30,
       arriveeM: 3, fouilleM: 30, fouillePoints: 3, fouilleS: 25, fouilleV: 0.8, disperseV: 1.2 },
     munitions: { max: 6, gainPistolet: 12, gainCartouches: 4, rayonM: 1, loinM: 5, partPistolet: 0.65 },
     // Trousses de soin aux POI (`max` au niveau) : vie + `gain`, prises seulement si la vie n'est pas pleine.
@@ -180,7 +190,7 @@
     p.niveauMonde = ctx.niveau;
     p.pois = _R().poisJoignables(ctx.niveau, ctx.pos, ctx.sc, 8, ctx);
     p.cartes = {}; p.cartesOrdre = []; p.carteJ = null; p.carteC = null; p.carteR = null; p.cartesFouille = {};
-    p.popT = 0; p.penseT = 0; p.dtIa = 0; p.longueur = null; p.recycles = 0; p.apparitions = [];
+    p.popT = 0; p.penseT = 0; p.dtIa = 0; p.longueur = null; p.recycles = 0; p.apparitions = []; p.policeRecycles = 0;
     p.connue = null; p.connueN = 0;
     p.routes = null;
     p.voituresPoi = _V().peupler(p, ctx);
@@ -336,10 +346,11 @@
   }
 
   // Place d'apparition : nœud du réseau du niveau à [d0, d1] m par les tracés de l'origine (le point connu de la
-  // police s'il existe, sinon le joueur), à 8 m au moins du joueur et hors de sa vue si possible ; sinon une place de
-  // POI loin de lui. → { x, y, noeud } ou null.
-  function _apparition(p, ctx, t, d0, d1) {
-    const c = (p.connue && _carteC(p, ctx, t)) || _carteJ(p, ctx, t), sc = ctx.sc, pos = ctx.pos, R = _R();
+  // police s'il existe, sinon le joueur ; le joueur pour une patrouille), à 8 m au moins du joueur et hors de sa vue si
+  // possible ; sinon une place de POI loin de lui. → { x, y, noeud } ou null.
+  function _apparition(p, ctx, t, d0, d1, autourDuJoueur) {
+    const c = (!autourDuJoueur && p.connue && _carteC(p, ctx, t)) || _carteJ(p, ctx, t), sc = ctx.sc, pos = ctx.pos;
+    const R = _R();
     // 🩸 Ligne de vue testée sur 24 nœuds tirés au hasard au plus (un segment contre tout le plan : plan dense).
     const dans = [], choix = [], vus = [];
     if (c) {
@@ -402,9 +413,23 @@
     if (p.apparitions.length > 40) p.apparitions.shift();
   }
 
-  function _policier(p, ctx, x, y) {
-    return _nouveau(p, ctx, { type: "policier", x: x, y: y, pv: REGLES.policiers.pv, etat: "recherche", phase: 0,
-      marche: 0, voit: false, vueT: 0, prochainTir: 0, connueN: -1 });
+  // patrouille : circule au hasard autour du joueur ; elle sait déjà ce que sait la police (connueN), et converge
+  // seulement quand la police apprend une place nouvelle.
+  function _policier(p, ctx, x, y, patrouille) {
+    return _nouveau(p, ctx, { type: "policier", x: x, y: y, pv: REGLES.policiers.pv,
+      etat: patrouille ? "patrouille" : "recherche", phase: 0, marche: 0, voit: false, vueT: 0, prochainTir: 0,
+      connueN: patrouille ? p.connueN : -1 });
+  }
+
+  // Agents voulus au cran courant (point connu et patrouilles), plafonnés.
+  function _policiersVoulus(niv) {
+    const Pol = REGLES.policiers;
+    return Math.min(_plafond(niv), (Pol.parCran[niv] || 0) + (Pol.patrouilles[niv] || 0));
+  }
+
+  function _plafond(niv) {
+    const M = REGLES.policiers.max;
+    return M[Math.max(0, Math.min(M.length - 1, niv || 0))];
   }
 
   function _vivants(p, type) {
@@ -453,14 +478,33 @@
       poses++;
     }
     const niv = p.niveau || 0, reagit = t >= (p.reactionFin || 0);
-    const voulus = reagit ? Math.min(Pol.max, Pol.parCran[niv] || 0) : 0;
     const D = niv <= 2 ? Pol.apparitionBasM : Pol.apparitionM;
+    if (niv >= Pol.recycleDesCran) {
+      _vivants(p, "policier").forEach(function (o) {
+        const d = _d(o, ctx.pos, sc);
+        const loin = o.etat === "disperse" ? d > Pol.recycleM : o.etat === "patrouille" && d > Pol.patrouilleQuitteM;
+        if (o.voit || !loin) return;
+        if (ctx.ligneBloquee(ctx.pos.x, ctx.pos.y, o.x, o.y)) { _supprimer(p, o); p.policeRecycles++; }
+      });
+    }
+    const agents = _vivants(p, "policier"), patrouilles = agents.filter(function (o) {
+      return o.etat === "patrouille";
+    }).length;
+    const plafond = _plafond(niv), voulus = reagit ? Math.min(plafond, Pol.parCran[niv] || 0) : 0;
+    const voulusP = reagit ? Math.min(plafond - voulus, Pol.patrouilles[niv] || 0) : 0;
+    let n = agents.length, np = patrouilles;
     poses = 0;
-    while (_vivants(p, "policier").length < voulus && poses < 2) {
+    while (n - np < voulus && n < plafond && poses < 2) {
       const a = _apparition(p, ctx, t, D[0], D[1]);
       if (!a) break;
       _policier(p, ctx, a.x, a.y);
-      poses++;
+      n++; poses++;
+    }
+    while (np < voulusP && n < plafond && poses < 2) {
+      const a = _apparition(p, ctx, t, Pol.patrouilleM[0], Pol.patrouilleM[1], true);
+      if (!a) break;
+      _policier(p, ctx, a.x, a.y, true);
+      n++; np++; poses++;
     }
     _V().population(p, ctx, t, depart);
     const compte = function (types) { return p.objets.filter(function (o) { return types[o.type]; }).length; };
@@ -665,8 +709,8 @@
       if (o.voit && !voyait) o.prochainTir = Math.max(o.prochainTir, t + Pol.premierS * 1000);
       if (o.voit && niv > 0) connaitre(p, pos.x, pos.y);
     }
-    const trop = _vivants(p, "policier").length > Math.min(Pol.max, Pol.parCran[niv] || 0) && !o.voit;
-    if (niv === 0 || o.etat === "depart" || (trop && o.etat === "disperse")) {
+    const trop = _vivants(p, "policier").length > _policiersVoulus(niv) && !o.voit;
+    if (niv === 0 || o.etat === "depart" || (trop && (o.etat === "disperse" || o.etat === "patrouille"))) {
       o.etat = "depart";
       if (d > Pol.quitteM && !o.voit) { _supprimer(p, o); return; }
       _seDisperser(p, ctx, o, t, dt, pense, Pol.vitesse, d);
@@ -696,8 +740,13 @@
       _marcher(p, ctx, o, pos.x, pos.y, vitesse, dt, true);
       return;
     }
-    // Hors de vue : la police ne connaît que p.connue (jamais la place réelle du joueur).
-    if (o.connueN !== p.connueN || o.etat === "poursuite") {
+    // Hors de vue : la police ne connaît que p.connue (jamais la place réelle du joueur). Une patrouille circule tant
+    // que la police n'apprend rien de neuf.
+    if (o.etat === "patrouille" && o.connueN === p.connueN) {
+      _patrouiller(p, ctx, o, t, dt, vitesse, d <= REGLES.regleM);
+      return;
+    }
+    if (o.connueN !== p.connueN || o.etat === "poursuite" || o.etat === "patrouille") {
       o.connueN = p.connueN; o.etat = "recherche"; o.fouille = null; o.cible = null; o.noeud = null;
     }
     const k = p.connue, proche = d <= REGLES.regleM;
@@ -734,6 +783,26 @@
       return;
     }
     _seDisperser(p, ctx, o, t, dt, pense, Pol.disperseV, d);
+  }
+
+  // Patrouille : de nœud en nœud du niveau au hasard, sans revenir sur ses pas (sauf cul-de-sac), sans arrêt.
+  function _patrouiller(p, ctx, o, t, dt, v, proche) {
+    const g = _graphe(), niv = ctx.niveau, sc = ctx.sc;
+    if (!g) { o.marche = 0; return; }
+    if (o.vers === null || o.vers === undefined || o.g !== g || !g.nodes[o.vers]) {
+      const s = _R().accrocher(g, o, niv);
+      if (!s) { o.marche = 0; return; }
+      const a = Math.random() < 0.5;
+      o.vers = a ? s.a : s.b; o.prec = a ? s.b : s.a; o.g = g;
+    }
+    if (_d(o, g.nodes[o.vers], sc) < 0.4) {
+      const k = o.vers, voisins = [];
+      (g.edges[k] || []).forEach(function (e) { if (e.to !== o.prec && _surNiv(g, e.to, niv)) voisins.push(e.to); });
+      const l = voisins.length ? voisins : [o.prec];
+      o.prec = k; o.vers = l[Math.floor(Math.random() * l.length)];
+    }
+    const nd = g.nodes[o.vers];
+    _marcher(p, ctx, o, nd.x, nd.y, v, dt, proche);
   }
 
   // Carrefour à fouiller (3 tracés ou plus, sinon un nœud) à fouilleM m au plus du point connu, pas encore vu.
@@ -773,9 +842,10 @@
 
   // ── Voitures de police : dépôt ──────────────────────────────────────────────────────────────────────
 
+  // Deux agents au plus, dans le plafond du cran (deux au moins : une voiture posée à un cran bas dépose quand même).
   function _deposer(p, ctx, v) {
-    const Pol = REGLES.policiers, sc = ctx.sc, R = _R();
-    for (let k = 0; k < 2 && _vivants(p, "policier").length < Pol.max; k++) {
+    const sc = ctx.sc, R = _R();
+    for (let k = 0; k < 2 && _vivants(p, "policier").length < Math.max(2, _plafond(p.niveau)); k++) {
       const a = (v.cap || 0) + (k ? -Math.PI / 2 : Math.PI / 2);
       const pl = R.placeProche(ctx, v.x + Math.cos(a) * 1.2 * sc, v.y + Math.sin(a) * 1.2 * sc, 2);
       if (pl) _policier(p, ctx, pl.x, pl.y);
@@ -899,6 +969,8 @@
     const V = _V() ? _V().etat(p) : {};
     return Object.assign(V, {
       passants: _vivants(p, "passant").length, policiers: _vivants(p, "policier").length,
+      patrouilles: _vivants(p, "policier").filter(function (o) { return o.etat === "patrouille"; }).length,
+      policeRecycles: p.policeRecycles || 0,
       morts: (p.pnj || []).filter(function (o) { return o.mortT; }).length,
       objets: (p.objets || []).length, pois: (p.pois || []).length, triangles: Math.round(tri),
       passantsVoulus: p.passantsVoulus || 0, longueurM: p.longueur ? Math.round(p.longueur.m) : 0,
