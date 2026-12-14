@@ -1376,6 +1376,7 @@ function mesurerPression(o) {
     const pj = { x: s0.projection.x, y: s0.projection.y };
     const delit = function () { S.connue(pj.x, pj.y); S.niveau(o.cran, true); };
     delit();
+    S.remiseMesures();
     let ech = 0, a40 = 0, v40 = 0, avec = 0, vus = 0, nAg = 0, nVo = 0, arrets = 0, delits = 1, tEch = 0;
     let premier40 = null, premierVu = null;
     const niveaux = {}, etatsA = {}, etatsV = {};
@@ -1423,6 +1424,7 @@ function mesurerPression(o) {
     return { cran: o.cran, v: o.v, agents40: +(a40 / ech).toFixed(2), voitures40: +(v40 / ech).toFixed(2),
       part40: +(avec / ech).toFixed(2), premier40: premier40, premierVu: premierVu, vus: vus, arrets: arrets,
       agents: +(nAg / ech).toFixed(2), voitures: +(nVo / ech).toFixed(2), delitsJoues: delits, niveaux: niveaux,
+      ms: et().imageMs, msMax: et().imageMsMax,
       etatsAgents: etatsA, etatsVoitures: etatsV };
   })();
 }
@@ -1440,6 +1442,11 @@ async function sectionPression(nav) {
     await planGrand(pg);
     await ouvrir3D(pg);
     await lancerPartie(pg);
+    if (TEL) {
+      const cdp = await t.ctx.newCDPSession(pg);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      console.log("  ℹ️ processeur ralenti x4 (KTA_CAVALE_TEL)");
+    }
     const duree = Number(process.env.KTA_CAVALE_PRESSION_S) || 40;
     const tours = Number(process.env.KTA_CAVALE_PRESSION_N) || 2;
     const v = Number(process.env.KTA_CAVALE_PRESSION_V) || 2.8;
@@ -1461,7 +1468,8 @@ async function sectionPression(nav) {
         premier40: moy(l, function (x) { return x.premier40 === null ? duree : x.premier40; }),
         premier40Min: Math.min.apply(null, l.map(function (x) { return x.premier40 === null ? duree : x.premier40; })),
         vus: moy(l, function (x) { return x.vus; }), arrets: moy(l, function (x) { return x.arrets; }),
-        agents: moy(l, function (x) { return x.agents; }), voitures: moy(l, function (x) { return x.voitures; }) };
+        agents: moy(l, function (x) { return x.agents; }), voitures: moy(l, function (x) { return x.voitures; }),
+        ms: moy(l, function (x) { return x.ms; }), msMax: Math.max.apply(null, l.map(function (x) { return x.msMax; })) };
       console.log("  ℹ️ cran " + cran + " (" + tours + " × " + duree + " s, " + v + " m/s) : " + JSON.stringify(r));
       m.push(r);
     }
@@ -1473,6 +1481,8 @@ async function sectionPression(nav) {
       "la pression monte avec les crans : police à 40 m (agents + voitures, moyenne) " + R.join(" / ") +
       " du cran 1 au cran 5, présente " + Math.round(m[3].part40 * 100) + " % et " + Math.round(m[4].part40 * 100) +
       " % du temps aux crans 4 et 5", m);
+    verifier(m[4].ms < (TEL ? 4 : 1.5), "temps du jeu par image au cran 5 (jusqu'à 10 agents et 4 voitures de police, " +
+      (TEL ? "processeur x4" : "PC") + ") : " + m[4].ms + " ms en moyenne (max " + m[4].msMax + " ms)", m[4]);
     verifier(t.erreurs.length === 0, "aucune erreur de page pendant la mesure de pression", t.erreurs.slice(0, 3));
     return m;
   } finally {
