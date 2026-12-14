@@ -24,7 +24,8 @@
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
 // KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30 ; KTA_CAVALE_SEUL=passants : § 31
 // (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures) ;
-// KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL).
+// KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL) ; KTA_CAVALE_SEUL=interface : captures du
+// § 12 seules (avec KTA_CAVALE_CAPTURES).
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -1480,6 +1481,46 @@ async function sectionPression(nav) {
   }
 }
 
+// § 12. Captures de l'interface (hors dépôt) : téléphone en portrait (390 × 844 : étoiles qui clignotent, fixes, à
+// terre), en paysage (844 × 390) et PC (1280 × 800 : bandeau sur une ligne), cran 3 ou 5 avec quelques personnages.
+async function capturesInterface(nav) {
+  fs.mkdirSync(CAPTURES, { recursive: true });
+  const vues = [
+    { nom: "390", vp: { width: 390, height: 844 }, tel: true, cran: 3 },
+    { nom: "paysage", vp: { width: 844, height: 390 }, tel: true, cran: 4 },
+    { nom: "pc", vp: { width: 1280, height: 800 }, tel: false, cran: 5 }
+  ];
+  for (const o of vues) {
+    const t = await page(nav, Object.assign({ viewport: o.vp }, o.tel ? { deviceScaleFactor: 2, isMobile: true,
+      hasTouch: true } : {}));
+    try {
+      await planFictif(t.page, 12);
+      await ouvrir3D(t.page);
+      await lancerPartie(t.page);
+      await E(t.page, function (cran) {
+        const S = window.KtaAddons.cavale.essai;
+        S.figer(true); S.vider(); S.niveau(cran); S.vie(64); S.munitions("fusil", 3, 8); S.arme("fusil");
+        S.poser("voiturePolice", -3, 9); S.poser("policier", 1.5, 6); S.poser("passant", -1.5, 4);
+      }, o.cran);
+      await pause(t.page, 600);
+      if (o.nom === "390") await t.page.screenshot({ path: path.join(CAPTURES, "cavale-390-clignote.png") });
+      await pause(t.page, 3000);
+      await t.page.screenshot({ path: path.join(CAPTURES, "cavale-" + o.nom + ".png") });
+      const r = await E(t.page, function () {
+        const el = document.querySelector("#kta-vue3d .cavale-carte").getBoundingClientRect();
+        return { l: Math.round(el.left), t: Math.round(el.top), w: Math.round(el.width), h: Math.round(el.height) };
+      });
+      console.log("  ℹ️ bandeau " + o.nom + " : " + JSON.stringify(r));
+      if (o.nom === "390") {
+        await E(t.page, function () { window.KtaAddons.cavale.essai.aTerre("terre"); });
+        await pause(t.page, 300);
+        await t.page.screenshot({ path: path.join(CAPTURES, "cavale-390-terre.png") });
+      }
+    } finally { await t.ctx.close(); }
+  }
+  console.log("  ℹ️ captures : " + CAPTURES);
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -1490,6 +1531,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (SEUL_SUITE) { await sectionsSuite(nav); throw FIN_SEULE; }
     if (SEUL_PASSANTS) { await sectionPassants(nav); throw FIN_SEULE; }
     if (SEUL_POLICE) { await sectionPression(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "interface" && CAPTURES) { await capturesInterface(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
@@ -1532,9 +1574,10 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     let e = await etat(pg);
     const vue0 = await E(pg, function () { return { rendu: window.KtaVue3D.etat().rendu, greffe: !!window.KtaVue3D.etat().greffe }; });
     verifier(confirme && e.partie && vue0.rendu === "structures" && cam0 === "mixte" && e.pois >= 10 && e.vie === 100 &&
-      e.niveau === 0 && e.arme === "pistolet" && e.vue.hud && e.vue.armeSurCamera && e.vue.gyros === 0,
+      e.niveau === 0 && e.arme === "pistolet" && e.vue.hud && e.vue.armeSurCamera && e.vue.etoiles === 0 &&
+      e.vue.etoilesSvg === 5,
       "🎮 → confirmation → partie : rendu imposé structures, " + e.pois + " POI joignables, vie 100, pistolet en main, " +
-      "interface montée, 0 gyrophare", { e, vue0 });
+      "interface montée, 5 étoiles vides", { e, vue0 });
 
     // ── 4. Tir du joueur ────────────────────────────────────────────────────────────────────────────
     console.log("Cavale — 4. tir du joueur, délits");
@@ -1619,20 +1662,25 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       const S = window.KtaAddons.cavale.essai, et = function () { return window.KtaAddons.cavale.etat(); };
       const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
       S.vider(); S.niveau(3); await w(300);
-      const monte = { niveau: et().niveau, gyros: et().vue.gyros, clignote: et().vue.clignote };
+      const hud = document.querySelector("#kta-vue3d .cavale-carte");
+      const monte = { niveau: et().niveau, etoiles: et().vue.etoiles, clignote: et().vue.clignote,
+        svg: hud.querySelectorAll("svg.kta-ico-star").length, pleines: hud.querySelectorAll(".cavale-etoile-pleine").length,
+        sirenes: hud.querySelectorAll(".cavale-gyro, .kta-ico-siren").length, texte: hud.textContent };
       await w(3200);
       const fixe = et().vue.clignote;
       S.horsDeVue(20 + 10 * 3 - 1); await w(400);
       const avantDelai = et().niveau;
       S.horsDeVue(20 + 10 * 3 + 1); await w(400);
-      const un = { niveau: et().niveau, gyros: et().vue.gyros };
+      const un = { niveau: et().niveau, etoiles: et().vue.etoiles };
       S.horsDeVue(20 + 10 * 2 + 1); await w(400);
       S.horsDeVue(20 + 10 * 1 + 1); await w(400);
       return { monte: monte, fixe: fixe, avantDelai: avantDelai, un: un, zero: et().niveau, max: et().niveauMax };
     });
-    verifier(rech.monte.niveau === 3 && rech.monte.gyros === 3 && rech.monte.clignote && !rech.fixe,
-      "recherche au cran 3 : 3 gyrophares allumés, qui clignotent 3 s puis restent allumés", rech);
-    verifier(rech.avantDelai === 3 && rech.un.niveau === 2 && rech.un.gyros === 2 && rech.zero === 0,
+    verifier(rech.monte.niveau === 3 && rech.monte.etoiles === 3 && rech.monte.pleines === 3 && rech.monte.svg === 5 &&
+      rech.monte.sirenes === 0 && rech.monte.clignote && !rech.fixe,
+      "recherche au cran 3 : 3 étoiles pleines sur 5 (icône star de l'app, aucune sirène dans le bandeau), qui " +
+      "clignotent 3 s puis restent", rech);
+    verifier(rech.avantDelai === 3 && rech.un.niveau === 2 && rech.un.etoiles === 2 && rech.zero === 0,
       "hors de vue 20 s + 10 s par cran : retombe d'un cran à la fois, jusqu'à 0", rech);
 
     // ── 8. Arrestation, repartir ────────────────────────────────────────────────────────────────────
@@ -1783,32 +1831,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       "premier lancement : Cavale et la bibliothèque commune dans le cache des add-ons, pas mkmg", sw);
     await t.ctx.close();
 
-    // ── 12. Captures à 390 px ────────────────────────────────────────────────────────────────────────
-    if (CAPTURES) {
-      fs.mkdirSync(CAPTURES, { recursive: true });
-      t = await page(nav, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-      await planFictif(t.page, 12);
-      await ouvrir3D(t.page);
-      await toucherManette(t.page);
-      await E(t.page, async function () {
-        for (let i = 0; i < 80 && !document.getElementById("kta-confirm-oui"); i++) await new Promise(function (ok) { setTimeout(ok, 50); });
-        document.getElementById("kta-confirm-oui").click();
-        for (let i = 0; i < 60 && !window.KtaAddons.cavale.etat().partie; i++) await new Promise(function (ok) { setTimeout(ok, 50); });
-        const S = window.KtaAddons.cavale.essai;
-        S.figer(true); S.vider(); S.niveau(3); S.vie(64); S.munitions("fusil", 3, 8); S.arme("fusil");
-        S.poser("voiturePolice", -3, 9); S.poser("policier", 1.5, 6); S.poser("passant", -1.5, 4);
-      });
-      await pause(t.page, 600);
-      await t.page.screenshot({ path: path.join(CAPTURES, "cavale-390-clignote.png") });
-      await pause(t.page, 3000);
-      await t.page.screenshot({ path: path.join(CAPTURES, "cavale-390.png") });
-      await E(t.page, function () { window.KtaAddons.cavale.essai.aTerre("terre"); });
-      await pause(t.page, 300);
-      await t.page.screenshot({ path: path.join(CAPTURES, "cavale-390-terre.png") });
-      await t.ctx.close();
-      console.log("  ℹ️ captures : " + CAPTURES);
-    }
-
+    // ── 12. Captures à 390 px et au PC ───────────────────────────────────────────────────────────────
+    if (CAPTURES) await capturesInterface(nav);
 
     // ── 13 à 25. Voitures, conduite, police qui cherche (page à part) ────────────────────────────────
     await sectionsVoiture(nav);

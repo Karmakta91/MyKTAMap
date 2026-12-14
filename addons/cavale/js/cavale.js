@@ -9,7 +9,7 @@
 // voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), monde.js (passants,
 // policiers, munitions) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(),
 // etat(), essai } (etat, essai : checkup). Pas de but : on se promène, on prend une voiture (Monter, touche E), un
-// délit fait monter la recherche (5 crans, 5 gyrophares), la police vient à pied et en voiture et tire (barrages aux
+// délit fait monter la recherche (5 crans, 5 étoiles), la police vient à pied et en voiture et tire (barrages aux
 // crans 4-5) ; trousses de soin aux POI, arme d'un agent abattu à ramasser, garage où l'on repeint sa voiture ; à
 // terre ou arrêté, on repart à un POI au hasard (saut de la prise), armes perdues, recherche à 0. Seuls restent les
 // records.
@@ -28,7 +28,7 @@
   const TEXTES = {
     fr: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Prendre la cavale ? Pas de but : vis, fuis, recommence ailleurs.",
-      "confirmer.oui": "Jouer", "confirmer.non": "Plus tard", "confirmer.records": "Record : {d} · cran {n}",
+      "confirmer.oui": "Jouer", "confirmer.non": "Plus tard", "confirmer.records": "Record : {d} · {n} {e}",
       "refus.installation": "Pas sur cette installation.",
       "refus.suivi": "Termine d'abord ta sortie : arrête le suivi du tracker.",
       "refus.urgence": "Pas pendant une sortie d'urgence.", "refus.secours": "Pas pendant le mode Secours.",
@@ -38,8 +38,8 @@
       "refus.fichiers": "Cavale n'a pas pu se charger.",
       "hud.vie": "Vie", "hud.recherche": "Recherche", "hud.quitter": "Quitter", "hud.tirer": "Tirer",
       "hud.arme": "Arme", "hud.poing": "Poing", "hud.pistolet": "Pistolet", "hud.fusil": "Fusil à pompe",
-      "hud.record": "Record : {d} · cran {n}", "hud.cavale": "Cavale : {d}",
-      "hud.monte": "Recherche : cran {n}", "hud.retombe": "La police perd ta trace",
+      "hud.record": "Record {d} · {n} {e}", "hud.cavale": "Cavale : {d}", "hud.etoile": "étoile",
+      "hud.etoiles": "étoiles", "hud.monte": "Recherche : {n} {e}", "hud.retombe": "La police perd ta trace",
       "hud.libre": "Plus personne ne te cherche",
       "hud.temoin": "Un témoin a prévenu la police", "hud.recharge": "Recharge…", "hud.vide": "Plus de munitions",
       "hud.plusPistolet": "Pistolet +{n}", "hud.plusFusil": "Fusil à pompe +{n}",
@@ -57,7 +57,7 @@
     },
     en: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? No goal: live, flee, start again elsewhere.",
-      "confirmer.oui": "Play", "confirmer.non": "Later", "confirmer.records": "Record: {d} · level {n}",
+      "confirmer.oui": "Play", "confirmer.non": "Later", "confirmer.records": "Record: {d} · {n} {e}",
       "refus.installation": "Not on this installation.",
       "refus.suivi": "Finish your trip first: stop the tracker.",
       "refus.urgence": "Not during an emergency exit.", "refus.secours": "Not during Rescue mode.",
@@ -67,8 +67,8 @@
       "refus.fichiers": "Cavale could not load.",
       "hud.vie": "Health", "hud.recherche": "Wanted", "hud.quitter": "Quit", "hud.tirer": "Shoot",
       "hud.arme": "Weapon", "hud.poing": "Fist", "hud.pistolet": "Pistol", "hud.fusil": "Pump shotgun",
-      "hud.record": "Record: {d} · level {n}", "hud.cavale": "On the run: {d}",
-      "hud.monte": "Wanted: level {n}", "hud.retombe": "The police lose your trail", "hud.libre": "Nobody is after you",
+      "hud.record": "Record {d} · {n} {e}", "hud.cavale": "On the run: {d}", "hud.etoile": "star",
+      "hud.etoiles": "stars", "hud.monte": "Wanted: {n} {e}", "hud.retombe": "The police lose your trail", "hud.libre": "Nobody is after you",
       "hud.temoin": "A witness called the police", "hud.recharge": "Reloading…", "hud.vide": "Out of ammo",
       "hud.plusPistolet": "Pistol +{n}", "hud.plusFusil": "Pump shotgun +{n}",
       "hud.terre": "Down", "hud.arrete": "Arrested", "hud.repart": "You start again elsewhere, empty-handed…",
@@ -86,7 +86,7 @@
     },
     es: {
       "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Sin objetivo: vive, huye, vuelve a empezar.",
-      "confirmer.oui": "Jugar", "confirmer.non": "Más tarde", "confirmer.records": "Récord: {d} · nivel {n}",
+      "confirmer.oui": "Jugar", "confirmer.non": "Más tarde", "confirmer.records": "Récord: {d} · {n} {e}",
       "refus.installation": "No en esta instalación.",
       "refus.suivi": "Termina primero tu salida: detén el seguimiento.",
       "refus.urgence": "No durante una salida de emergencia.", "refus.secours": "No durante el modo Rescate.",
@@ -96,8 +96,8 @@
       "refus.fichiers": "Cavale no ha podido cargarse.",
       "hud.vie": "Vida", "hud.recherche": "Búsqueda", "hud.quitter": "Salir", "hud.tirer": "Disparar",
       "hud.arme": "Arma", "hud.poing": "Puño", "hud.pistolet": "Pistola", "hud.fusil": "Escopeta",
-      "hud.record": "Récord: {d} · nivel {n}", "hud.cavale": "Fuga: {d}",
-      "hud.monte": "Búsqueda: nivel {n}", "hud.retombe": "La policía pierde tu pista", "hud.libre": "Ya nadie te busca",
+      "hud.record": "Récord {d} · {n} {e}", "hud.cavale": "Fuga: {d}", "hud.etoile": "estrella",
+      "hud.etoiles": "estrellas", "hud.monte": "Búsqueda: {n} {e}", "hud.retombe": "La policía pierde tu pista", "hud.libre": "Ya nadie te busca",
       "hud.temoin": "Un testigo avisó a la policía", "hud.recharge": "Recargando…", "hud.vide": "Sin munición",
       "hud.plusPistolet": "Pistola +{n}", "hud.plusFusil": "Escopeta +{n}",
       "hud.terre": "En el suelo", "hud.arrete": "Detenido", "hud.repart": "Vuelves a empezar en otro sitio, sin nada…",
@@ -159,9 +159,14 @@
 
   let _p = null;
 
+  // {e} : « étoile » ou « étoiles » selon {n} (0 et 1 au singulier en français seulement).
   function _t(cle, p) {
     const lang = window.I18n && typeof window.I18n.getLang === "function" ? window.I18n.getLang() : "fr";
     const s = (TEXTES[lang] && TEXTES[lang][cle]) || TEXTES.fr[cle] || cle;
+    if (p && p.n !== undefined && p.e === undefined && s.indexOf("{e}") >= 0) {
+      const un = lang === "fr" || !TEXTES[lang] ? p.n <= 1 : p.n === 1;
+      p = Object.assign({ e: _t(un ? "hud.etoile" : "hud.etoiles") }, p);
+    }
     return s.replace(/\{(\w+)\}/g, function (m, k) { return p && p[k] !== undefined ? String(p[k]) : m; });
   }
   function _C() { return window.KtaAddonsCommun; }
