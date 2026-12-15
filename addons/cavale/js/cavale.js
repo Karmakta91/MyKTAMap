@@ -6,17 +6,19 @@
 
 // addons/cavale/js/cavale.js — add-on « Cavale » : jeu libre à pied et en voiture dans la vue 3D du plan ouvert,
 // lancé par le bouton 🎮. Charge la bibliothèque commune de l'app (addons/commun : son, réseau, tir, corps) puis
-// voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), monde.js (passants,
-// policiers, munitions) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(),
+// voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), sang.js (flaques, gerbes,
+// pare-brise), monde.js (passants, policiers, munitions, corps) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(),
 // etat(), essai } (etat, essai : checkup). Pas de but : on se promène, on prend une voiture (Monter, touche E), un
 // délit fait monter la recherche (5 crans, 5 étoiles), la police vient à pied et en voiture et tire (barrages aux
 // crans 4-5) ; trousses de soin aux POI, arme d'un agent abattu à ramasser, garage où l'on repeint sa voiture ; à
-// terre ou arrêté, on repart à un POI au hasard (saut de la prise), armes perdues, recherche à 0. Seuls restent les
-// records.
+// terre ou arrêté (fin de la partie : victimes détaillées), on repart à un POI au hasard (saut de la prise), armes
+// perdues, recherche à 0, corps effacés. Seuls restent les records. Case « Sang » avant la partie (cochée par défaut,
+// gardée sur l'appareil) : décochée, les corps restent couchés sans sang.
 // Porte de contrôle : un plan dessiné en structures et 10 POI joignables au niveau, sinon refus expliqué (ktaAlerte).
 // ⚠️ contrat (décision produit) : refusé pendant le suivi du tracker, une sortie d'urgence, le mode Secours, et sur
 // une installation reliée sauf autorisation de l'hébergeur (reglages.addons.cavale) ; rendu imposé « structures »
-// (ctx.regler({ rendu })) ; rien d'écrit hors de myktamap_cavale_v1 ; textes fr / en / es ici.
+// (ctx.regler({ rendu })) ; rien d'écrit hors de myktamap_cavale_v1 (records et case « Sang ») ; textes fr / en / es
+// ici.
 // 🔒 La greffe est le seul accès à la vue : ni tracker, ni session, ni filtres. Retrait ou plantage : rien ne reste
 // (groupe, calque, arme, sons, écouteurs, feuille de style).
 // Réglages chiffrés : REGLES ci-dessous (vie du joueur, armes, recherche, délits), monde.js > REGLES (personnages),
@@ -29,6 +31,7 @@
     fr: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Prendre la cavale ? Pas de but : vis, fuis, recommence ailleurs.",
       "confirmer.oui": "Jouer", "confirmer.non": "Plus tard", "confirmer.records": "Record : {d} · {n} {e}",
+      "confirmer.sang": "Sang (flaques, éclaboussures)",
       "refus.installation": "Pas sur cette installation.",
       "refus.suivi": "Termine d'abord ta sortie : arrête le suivi du tracker.",
       "refus.urgence": "Pas pendant une sortie d'urgence.", "refus.secours": "Pas pendant le mode Secours.",
@@ -53,11 +56,15 @@
       "hud.soin": "Trousse de soin : vie +{n}", "hud.barrage": "Barrage de police !",
       "hud.garage": "Garage : voiture réparée et repeinte, la police perd ta trace",
       "hud.garageVu": "Garage : voiture réparée et repeinte, mais on t'a vu entrer",
-      "hud.garageRepare": "Garage : voiture réparée et repeinte"
+      "hud.garageRepare": "Garage : voiture réparée et repeinte",
+      "hud.victimes": "Victimes : {n}", "hud.recordVictimes": "victimes : {n}", "fin.victimes": "Victimes : {a} et {b}",
+      "mot.victime": "victime", "mot.victimes": "victimes", "mot.passant": "passant", "mot.passants": "passants",
+      "mot.policier": "policier", "mot.policiers": "policiers"
     },
     en: {
       "confirmer.titre": "Cavale", "confirmer.texte": "Go on the run? No goal: live, flee, start again elsewhere.",
       "confirmer.oui": "Play", "confirmer.non": "Later", "confirmer.records": "Record: {d} · {n} {e}",
+      "confirmer.sang": "Blood (pools, splatter)",
       "refus.installation": "Not on this installation.",
       "refus.suivi": "Finish your trip first: stop the tracker.",
       "refus.urgence": "Not during an emergency exit.", "refus.secours": "Not during Rescue mode.",
@@ -67,7 +74,8 @@
       "refus.fichiers": "Cavale could not load.",
       "hud.vie": "Health", "hud.recherche": "Wanted", "hud.quitter": "Quit", "hud.tirer": "Shoot",
       "hud.arme": "Weapon", "hud.poing": "Fist", "hud.pistolet": "Pistol", "hud.fusil": "Pump shotgun",
-      "hud.record": "Record {d} · {n} {e}", "hud.cavale": "On the run: {d}", "hud.etoile": "star",
+      "hud.record": "Record {d} · {n} {e}",
+      "hud.cavale": "On the run: {d}", "hud.etoile": "star",
       "hud.etoiles": "stars", "hud.monte": "Wanted: {n} {e}", "hud.retombe": "The police lose your trail", "hud.libre": "Nobody is after you",
       "hud.temoin": "A witness called the police", "hud.recharge": "Reloading…", "hud.vide": "Out of ammo",
       "hud.plusPistolet": "Pistol +{n}", "hud.plusFusil": "Pump shotgun +{n}",
@@ -82,11 +90,15 @@
       "hud.soin": "First aid kit: health +{n}", "hud.barrage": "Police roadblock!",
       "hud.garage": "Garage: car repaired and repainted, the police lose your trail",
       "hud.garageVu": "Garage: car repaired and repainted, but someone saw you drive in",
-      "hud.garageRepare": "Garage: car repaired and repainted"
+      "hud.garageRepare": "Garage: car repaired and repainted",
+      "hud.victimes": "Victims: {n}", "hud.recordVictimes": "victims: {n}", "fin.victimes": "Victims: {a} and {b}",
+      "mot.victime": "victim", "mot.victimes": "victims", "mot.passant": "passer-by", "mot.passants": "passers-by",
+      "mot.policier": "officer", "mot.policiers": "officers"
     },
     es: {
       "confirmer.titre": "Cavale", "confirmer.texte": "¿Darte a la fuga? Sin objetivo: vive, huye, vuelve a empezar.",
       "confirmer.oui": "Jugar", "confirmer.non": "Más tarde", "confirmer.records": "Récord: {d} · {n} {e}",
+      "confirmer.sang": "Sangre (charcos, salpicaduras)",
       "refus.installation": "No en esta instalación.",
       "refus.suivi": "Termina primero tu salida: detén el seguimiento.",
       "refus.urgence": "No durante una salida de emergencia.", "refus.secours": "No durante el modo Rescate.",
@@ -111,7 +123,10 @@
       "hud.soin": "Botiquín: vida +{n}", "hud.barrage": "¡Control policial!",
       "hud.garage": "Taller: coche reparado y repintado, la policía pierde tu pista",
       "hud.garageVu": "Taller: coche reparado y repintado, pero te vieron entrar",
-      "hud.garageRepare": "Taller: coche reparado y repintado"
+      "hud.garageRepare": "Taller: coche reparado y repintado",
+      "hud.victimes": "Víctimas: {n}", "hud.recordVictimes": "víctimas: {n}", "fin.victimes": "Víctimas: {a} y {b}",
+      "mot.victime": "víctima", "mot.victimes": "víctimas", "mot.passant": "transeúnte", "mot.passants": "transeúntes",
+      "mot.policier": "policía", "mot.policiers": "policías"
     }
   };
 
@@ -151,8 +166,8 @@
   const CLE_RECORDS = "myktamap_cavale_v1";
   const BASE = "addons/cavale/";
   const SCRIPTS = ["addons/commun/js/son.js", "addons/commun/js/reseau.js", "addons/commun/js/tir.js",
-    "addons/commun/js/corps.js", BASE + "js/voitures.js", BASE + "js/conduite.js", BASE + "js/monde.js",
-    BASE + "js/vue.js"];
+    "addons/commun/js/corps.js", BASE + "js/voitures.js", BASE + "js/conduite.js", BASE + "js/sang.js",
+    BASE + "js/monde.js", BASE + "js/vue.js"];
   // Touches de la conduite (ev.code : la même place en AZERTY et QWERTY) ; E monte et descend.
   const TOUCHES_VOLANT = { ArrowUp: "gaz", KeyW: "gaz", KeyZ: "gaz", ArrowDown: "frein", KeyS: "frein",
     ArrowLeft: "gauche", KeyA: "gauche", KeyQ: "gauche", ArrowRight: "droite", KeyD: "droite" };
@@ -168,6 +183,12 @@
       p = Object.assign({ e: _t(un ? "hud.etoile" : "hud.etoiles") }, p);
     }
     return s.replace(/\{(\w+)\}/g, function (m, k) { return p && p[k] !== undefined ? String(p[k]) : m; });
+  }
+  // « 3 passants », « 1 passant » : {n} et le mot au singulier ou au pluriel (0 et 1 au singulier en français).
+  function _compte(n, mot) {
+    const lang = window.I18n && typeof window.I18n.getLang === "function" ? window.I18n.getLang() : "fr";
+    const un = lang === "fr" || !TEXTES[lang] ? n <= 1 : n === 1;
+    return n + " " + _t("mot." + mot + (un ? "" : "s"));
   }
   function _C() { return window.KtaAddonsCommun; }
   function _monde() { return window.KtaAddons.cavaleMonde; }
@@ -239,19 +260,47 @@
     return null;
   }
 
-  function _records() {
+  // ⚠️ contrat : myktamap_cavale_v1 = { cavale: secondes, niveau: cran, victimes: nombre, sang: booléen } — les
+  // trois records (plus longue cavale, cran le plus haut, le plus de victimes en une partie) et la case « Sang ».
+  // Un enregistrement ancien sans victimes ni sang se lit tel quel (0 victime, sang permis) ; un champ illisible
+  // vaut sa valeur par défaut, jamais une erreur.
+  function _lireCle() {
     try {
-      const r = JSON.parse(localStorage.getItem(CLE_RECORDS) || "{}") || {};
-      return { cavale: Number(r.cavale) > 0 ? Number(r.cavale) : 0, niveau: Number(r.niveau) > 0 ? Number(r.niveau) : 0 };
-    } catch (e) { return { cavale: 0, niveau: 0 }; }
+      const r = JSON.parse(localStorage.getItem(CLE_RECORDS) || "{}");
+      return r && typeof r === "object" && !Array.isArray(r) ? r : {};
+    } catch (e) { return {}; }
   }
 
-  // ⚠️ contrat : myktamap_cavale_v1 = { cavale: secondes, niveau: cran } (nombres), seuls records gardés.
+  function _ecrireCle(r) {
+    try { localStorage.setItem(CLE_RECORDS, JSON.stringify(r)); } catch (e) { /* stockage refusé : non retenu */ }
+  }
+
+  function _records() {
+    const r = _lireCle(), n = function (x) { return Number(x) > 0 ? Math.round(Number(x)) : 0; };
+    return { cavale: n(r.cavale), niveau: n(r.niveau), victimes: n(r.victimes) };
+  }
+
+  function _sangPermis() { return _lireCle().sang !== false; }
+
   function _noterRecords(p) {
-    const r = _records(), s = (performance.now() - p.cavaleT) / 1000;
-    const n = { cavale: Math.max(r.cavale, Math.round(s)), niveau: Math.max(r.niveau, p.niveauMax) };
-    try { localStorage.setItem(CLE_RECORDS, JSON.stringify(n)); } catch (e) { /* stockage refusé : non retenu */ }
+    const r = _records(), s = (performance.now() - p.cavaleT) / 1000, cle = _lireCle();
+    const n = { cavale: Math.max(r.cavale, Math.round(s)), niveau: Math.max(r.niveau, p.niveauMax),
+      victimes: Math.max(r.victimes, _victimes(p)) };
+    _ecrireCle({ cavale: n.cavale, niveau: n.niveau, victimes: n.victimes, sang: cle.sang !== false });
     p.records = n;
+  }
+
+  function _victimes(p) { return p.victimes ? p.victimes.passants + p.victimes.policiers : 0; }
+
+  // Un personnage tué par le joueur (balle, poing ou écrasé) : compté pour la partie.
+  function _victime(p, o) {
+    p.victimes[o.type === "policier" ? "policiers" : "passants"]++;
+  }
+
+  // Ligne des records de la fenêtre d'avant la partie (victimes seulement s'il y en a eu).
+  function _texteRecords(r) {
+    return _t("confirmer.records", { d: _duree(r.cavale), n: r.niveau }) +
+      (r.victimes ? " · " + _compte(r.victimes, "victime") : "");
   }
 
   function lancer() {
@@ -266,13 +315,17 @@
       if (r) { window.ktaAlerte(r); return false; }
       const rec = _records();
       const texte = window.ktaEsc(_t("confirmer.texte")) + (rec.cavale ? "<br><span class=\"kta-tx-muted\">" +
-        window.ktaEsc(_t("confirmer.records", { d: _duree(rec.cavale), n: rec.niveau })) + "</span>" : "");
+        window.ktaEsc(_texteRecords(rec)) + "</span>" : "");
+      // Case « Sang » : cochée par défaut, gardée sur l'appareil dès qu'on joue (relue dans caseACocher.coche).
+      const sang = { label: _t("confirmer.sang"), coche: _sangPermis() };
       return window.ktaConfirm(texte, { titre: window.ktaEsc(_t("confirmer.titre")),
-        okLabel: window.ktaEsc(_t("confirmer.oui")), cancelLabel: window.ktaEsc(_t("confirmer.non")) })
+        okLabel: window.ktaEsc(_t("confirmer.oui")), cancelLabel: window.ktaEsc(_t("confirmer.non")),
+        caseACocher: sang })
         .then(function (oui) {
           if (!oui || _p || _refus() || !K.etat().ouvert) return false;
+          _ecrireCle(Object.assign(_lireCle(), { sang: !!sang.coche }));
           _C().son.demarrer();   // 🩸 dans la suite du geste (bouton) : sinon le son reste suspendu
-          return _demarrer();
+          return _demarrer(!!sang.coche);
         });
     }).catch(function (err) {
       console.warn("[Cavale] fichier introuvable :", err && err.message);
@@ -289,14 +342,15 @@
     p.rechargeFin = 0;
   }
 
-  function _demarrer() {
+  function _demarrer(sang) {
     const t = performance.now();
     _p = { ctx: null, vie: REGLES.vie.max, blesseT: 0, niveau: 0, niveauMax: 0, vuT: t, monteT: 0, fin: false,
       finT: 0, raison: null, prochainTir: 0, gachette: false, ecouteurs: [], saleT: 0, majHud: 0, debutT: t,
       cavaleT: t, contactT: 0, delitId: 0, signales: {}, tirs: 0, touches: 0, records: _records(), repartis: 0,
       niveauMonde: null, mesures: { images: 0, msMax: 0, ms: 0 }, essai: { precisionPolice: null }, clavier: {},
       conduite: null, prenable: null, voitures: [], voituresId: 0, accidents: 0, renverses: 0, vols: 0,
-      vieMax: REGLES.vie.max, garageId: null, garagesFaits: 0, barrages: 0 };
+      vieMax: REGLES.vie.max, garageId: null, garagesFaits: 0, barrages: 0, sang: !!sang,
+      victimes: { passants: 0, policiers: 0 } };
     _armesDepart(_p, false);
     const retirer = window.KtaVue3D.greffer({ nom: "cavale", scene: _scene, surImage: _surImage, demonter: _demonter });
     if (!retirer) { _p = null; return false; }
@@ -509,7 +563,8 @@
     const lieu = { x: ctx.pos.x, y: ctx.pos.y };
     if (c) {
       const deg = A.presM && c.d <= A.presM ? A.degatsPres : A.degats;
-      const r = _monde().toucher(p, ctx, c.cible, deg);
+      const r = _monde().toucher(p, ctx, c.cible, deg, { de: { x: ctx.pos.x, y: ctx.pos.y } });
+      if (r.tombe) _victime(p, c.cible);
       if (p.arme !== "poing") p.touches++;
       _jouer("impact", 1 - Math.min(0.7, c.d / 30), _C().reseau.angle(ctx, c.cible));
       _vue().touche(p);
@@ -577,7 +632,9 @@
     if (p.conduite) _sortirVoiture(p, p.ctx, true);
     _noterRecords(p);
     _jouer("chute");
-    _vue().fin(p, _t(raison === "arrete" ? "hud.arrete" : "hud.terre"), _t("hud.repart"));
+    const V = p.victimes;
+    _vue().fin(p, _t(raison === "arrete" ? "hud.arrete" : "hud.terre"), _t("hud.repart"),
+      _t("fin.victimes", { a: _compte(V.passants, "passant"), b: _compte(V.policiers, "policier") }));
   }
 
   // Saut de la prise vers un POI joignable au hasard (place libre, même niveau) ; armes perdues, recherche à 0.
@@ -602,8 +659,10 @@
     p.niveauMax = 0;
     p.contactT = 0;
     p.repartis++;
+    p.victimes = { passants: 0, policiers: 0 };
     _armesDepart(p, true);
     _monde().disperser(p, ctx);
+    _monde().effacerCorps(p);
     _vue().armeMonter(p, ctx);
     _vue().fin(p, null);
     _vue().maj(p, _t);
@@ -665,11 +724,14 @@
       c.arretBarrage = false;
       if (t - (p.etroitT || 0) > 3000) { p.etroitT = t; _message(_t("hud.etroit")); }
     }
+    // Écrasé : il tombe dans le sens de la voiture (traînée de sang dans ce sens), taches sur le pare-brise.
     o.renverses.forEach(function (q) {
       const lieu = { x: q.x, y: q.y };
-      _monde().toucher(p, ctx, q, 99);
+      const r = _monde().toucher(p, ctx, q, 99, { cap: c ? c.v.cap : 0 });
+      if (r.tombe) _victime(p, q);
       p.renverses++;
-      _jouer("impact", 1, _C().reseau.angle(ctx, q));
+      window.KtaAddons.cavaleSang.pareBrise(p, ctx);
+      _jouer("ecrase", 0.55, _C().reseau.angle(ctx, q));
       _delit(p, q.type === "policier" ? "agent" : "renverser", lieu);
     });
     if (!p.conduite) return;
@@ -748,6 +810,18 @@
     S.definir("portiere", function (t, k, o) {
       o.bruite(t, "lowpass", 700, 1.5, 0.35, 0.002, 0.09);
       o.bruite(t + 0.05, "bandpass", 1500, 5, 0.15, 0.002, 0.05);
+    });
+    // Écrasé : choc sourd (bruit grave et coup de basse) puis craquement (claquements secs et irréguliers) ; discret,
+    // à l'échelle du moteur. Synthétisé ici, aucun son repris d'ailleurs.
+    S.definir("ecrase", function (t, k, o) {
+      const f = o.bruite(t, "lowpass", 320, 1, 0.55 * k, 0.003, 0.26);
+      f.frequency.exponentialRampToValueAtTime(110, t + 0.22);
+      o.ton(t, "sine", 95, 42, 0.45 * k, 0.003, 0.2);
+      const pas = [0.03, 0.055, 0.075, 0.11, 0.14];
+      pas.forEach(function (d, i) {
+        o.bruite(t + d + Math.random() * 0.012, "bandpass", 1700 + Math.random() * 1600, 6, (0.2 - i * 0.025) * k,
+          0.001, 0.025 + Math.random() * 0.02);
+      });
     });
     S.definir("chute", function (t, k, o) {
       o.bruite(t, "lowpass", 260, 1, 0.5 * k, 0.01, 0.35);
@@ -889,6 +963,7 @@
       monde: m, vue: _vue() ? _vue().etat(p) : {}, imageMs: M.images ? +(M.ms / M.images).toFixed(3) : 0,
       conduite: _conduite() ? _conduite().etat(p, p.ctx) : {}, prenable: p.prenable ? p.prenable.id : null,
       accidents: p.accidents, renverses: p.renverses, vols: p.vols, garages: p.garagesFaits,
+      victimes: Object.assign({ total: _victimes(p) }, p.victimes), sang: p.sang,
       armesRamassees: p.armesRamassees || 0, barrages: p.barrages || 0,
       imageMsMax: +M.msMax.toFixed(3), vuIlYa: +((performance.now() - p.vuT) / 1000).toFixed(2),
       reactionDans: p.niveau && p.reactionFin > performance.now() ?
@@ -929,6 +1004,20 @@
     // Ligne de vue libre du joueur jusqu'à (x, y) px (mesure des passants croisés).
     voit: function (x, y) { return !!(_p && _p.ctx) && !_p.ctx.ligneBloquee(_p.ctx.pos.x, _p.ctx.pos.y, x, y); },
     poserA: function (type, x, y, o) { return _p && _p.ctx ? _monde().poserA(_p, _p.ctx, type, x, y, o) : null; },
+    // Pose un passant ou un policier à (dxM, dzM) et le tue comme le ferait le joueur (balle d'ici, ou écrasé par une
+    // voiture de cap `cap` rad) : compté parmi les victimes, sans délit.
+    abattre: function (type, dxM, dzM, cap) {
+      const p = _p;
+      if (!p || !p.ctx) return null;
+      const n = p.pnj.length;
+      _monde().poserEssai(p, p.ctx, type, dxM, dzM);
+      const o = p.pnj[n];
+      if (!o) return null;
+      const r = _monde().toucher(p, p.ctx, o, 99, Number.isFinite(cap) ? { cap: cap } : { de: p.ctx.pos });
+      if (r.tombe) _victime(p, o);
+      return o.id;
+    },
+    pareBrise: function () { if (_p && _p.ctx) window.KtaAddons.cavaleSang.pareBrise(_p, _p.ctx); },
     connue: function (x, y) {
       if (!_p) return;
       if (x === null) { _p.connue = null; _p.connueN++; } else _monde().connaitre(_p, x, y);

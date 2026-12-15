@@ -6,12 +6,16 @@
 
 // addons/cavale/js/monde.js — le monde de Cavale : passants (dans une bulle autour du joueur, de POI en POI, de
 // carrefour en carrefour ou flâneurs ; fuient un délit, témoignent), policiers à pied (cherchent, poursuivent, tirent),
-// munitions et trousses de soin aux POI, arme lâchée par un agent abattu ; les voitures sont dans voitures.js.
+// munitions et trousses de soin aux POI, arme lâchée par un agent abattu, corps des tués ; les voitures sont dans
+// voitures.js, le sang dans sang.js.
 // Expose window.KtaAddons.cavaleMonde = { REGLES, peupler, dessiner, changerNiveau, recaler, animer, temoins, cibles,
-// toucher, connaitre, oublier, vu, disperser, sireneLaPlusProche, liberer, etat, poserEssai, poserA }.
-// Personnages : silhouettes basses en polygones (addons/commun/js/corps.js), sans sang : touché = clignote et recule,
-// touché à mort = tombe, puis disparaît. Déplacements : cartes des distances (addons/commun/js/reseau.js), faites à
-// la demande ; règle du pas de la vue (ctx.bloque) près du joueur seulement. Pensée à 15 Hz, effectifs bornés.
+// toucher, connaitre, oublier, vu, disperser, effacerCorps, sireneLaPlusProche, liberer, etat, poserEssai, poserA }.
+// Personnages : silhouettes basses en polygones (addons/commun/js/corps.js) : touché = clignote et recule ; touché à
+// mort = tombe en arrière (loin du tireur, ou dans le sens de la voiture qui l'écrase) et reste couché jusqu'à la fin
+// de la partie (repartir, autre niveau, retrait), avec sa flaque si le sang est permis (sang.js) ;
+// REGLES.corps.max au plus, le plus ancien s'efface avec sa flaque. Déplacements : cartes des distances
+// (addons/commun/js/reseau.js), faites à la demande ; règle du pas de la vue (ctx.bloque) près du joueur seulement.
+// Pensée à 15 Hz, effectifs bornés ; un corps couché ne coûte plus rien par image.
 // ⚠️ contrat (décision produit) : la police ne connaît que p.connue — la dernière place où un agent ou une voiture de
 // police a vu le joueur, celle qu'un témoin donne en prévenant, ou le lieu d'un délit qui monte le cran. Hors de vue,
 // les agents vont à ce point, fouillent autour (carrefours à REGLES.policiers.fouilleM au plus), puis se dispersent ;
@@ -63,7 +67,9 @@
     armeAgent: { dureeS: 20, clignoteS: 5, balles: 6, cartouches: 3, fusilDesCran: 3 },
     // Touché sans tomber : clignote `clignoteMs`, recule de `reculM` m (règle du pas).
     touche: { clignoteMs: 380, reculM: 0.45 },
-    chuteMs: 600, disparaitMs: 2600
+    // Corps des tués : chute en `chuteMs` ms, puis couchés jusqu'à la fin de la partie ; `max` au plus (décision
+    // produit), le plus ancien s'efface au-delà.
+    chuteMs: 600, corps: { max: 30 }
   };
   const COULEURS = {
     passants: [0x6d5a43, 0x4f5d6e, 0x7a4e4e], pantalon: 0x2e2f33, peau: 0xb58a68,
@@ -76,6 +82,7 @@
   function _C() { return window.KtaAddonsCommun; }
   function _R() { return window.KtaAddonsCommun.reseau; }
   function _V() { return window.KtaAddons.cavaleVoitures; }
+  function _S() { return window.KtaAddons.cavaleSang; }
   function _d(a, b, sc) { return Math.hypot(a.x - b.x, a.y - b.y) / sc; }
   function _hasard(a, b) { return a + Math.random() * (b - a); }
 
@@ -107,6 +114,8 @@
     const nu = function (c) { return new T.MeshBasicMaterial({ color: c }); };
     const m = { corps: new T.MeshLambertMaterial({ vertexColors: true }), eclair: nu(COULEURS.eclair),
       pistolet: lam(COULEURS.pistolet), cartouches: lam(COULEURS.cartouches), bande: lam(COULEURS.bande) };
+    const S = _S().gabarits(T);
+    g.sang = S.g; m.pareBrise = S.pareBrise;
     p.gab = { g: g, m: m };
   }
 
@@ -117,6 +126,7 @@
     G.g.passants.forEach(C.liberer);
     C.liberer(G.g.policier);
     ["eclair", "pistolet", "cartouches", "bande", "soin", "armeP", "armeF"].forEach(function (k) { G.g[k].dispose(); });
+    _S().libererGabarits(G.g.sang);
     Object.keys(G.m).forEach(function (k) { G.m[k].dispose(); });
   }
 
@@ -135,6 +145,8 @@
         o.os.haut.add(e);
         o.os.eclair = e;
       }
+      // Corps refait (reprise du contexte) : il retombe d'un coup, sa flaque revient telle qu'elle était.
+      if (o.mortT) { o.gisant = false; _S().habiller(p, ctx, o); }
     } else if (o.type === "soin" || o.type === "armeAgent") {
       const grp = new T.Group();
       grp.add(new T.Mesh(o.type === "soin" ? G.g.soin : o.fusil ? G.g.armeF : G.g.armeP, G.m.corps));
@@ -167,7 +179,7 @@
   function _placer(p, ctx, o) {
     if (!o.mesh) return;
     const sc = ctx.sc;
-    o.mesh.position.set(o.x / sc, _sol(ctx, o) + (o.enfonce || 0), o.y / sc);
+    o.mesh.position.set(o.x / sc, _sol(ctx, o), o.y / sc);
     if (o.face !== undefined) o.mesh.rotation.y = o.face;
   }
 
@@ -177,7 +189,7 @@
   }
 
   function dessiner(p, ctx, neuf) {
-    if (neuf) _gabarits(p, ctx);
+    if (neuf) { _S().liberer(p); _gabarits(p, ctx); }
     p.pnj.concat(p.objets).forEach(function (o) { o.mesh = null; _maillage(p, ctx, o); });
     _V().dessiner(p, ctx, neuf);
   }
@@ -579,6 +591,7 @@
       o.mesh.rotation.y = o.tourne;
       o.mesh.position.y = _sol(ctx, o) + 0.04 * Math.sin(o.tourne * 2);
     });
+    _S().image(p, ctx, dt, t);
     if (pense) p.dtIa = 0;
     return r;
   }
@@ -826,12 +839,29 @@
     else o.marche = Math.max(0, o.marche - dt * 4);
   }
 
+  // Chute, puis la flaque s'étale ; une fois couché et la flaque étalée, plus rien à faire (o.gisant).
   function _mort(p, ctx, o, t) {
-    const k = (t - o.mortT) / REGLES.chuteMs;
+    if (o.gisant) return;
+    const k = (t - o.mortT) / REGLES.chuteMs, F = _S().REGLES.flaque;
     if (o.os) _C().corps.tomber(o.os, k);
-    if (t - o.mortT > REGLES.chuteMs + 1200) o.enfonce = -Math.min(0.5, (t - o.mortT - REGLES.chuteMs - 1200) / 1600);
+    // 🩸 Tué pendant un clignotement (touché juste avant) : sans cela il pouvait rester invisible.
+    if (o.mesh) o.mesh.visible = true;
     _placer(p, ctx, o);
-    if (t - o.mortT >= REGLES.disparaitMs) _supprimer(p, o);
+    const e = Math.max(0, t - o.mortT - REGLES.chuteMs) / (F.etaleS * 1000);
+    if (o.sang) _S().etaler(o, e);
+    if (k >= 1 && (!o.sang || !o.sang.flaque || e >= 1)) o.gisant = true;
+  }
+
+  // Au-delà de REGLES.corps.max corps, les plus anciens s'effacent (avec leur flaque, enfant de leur groupe).
+  function _plafondCorps(p) {
+    const corps = p.pnj.filter(function (o) { return o.mortT; });
+    corps.sort(function (a, b) { return a.mortT - b.mortT; });
+    for (let i = 0; i < corps.length - REGLES.corps.max; i++) _supprimer(p, corps[i]);
+  }
+
+  // Fin de la partie (repartir) : les corps s'effacent.
+  function effacerCorps(p) {
+    p.pnj.slice().forEach(function (o) { if (o.mortT) _supprimer(p, o); });
   }
 
   function _supprimer(p, o) {
@@ -891,8 +921,9 @@
 
   function cibles(p) { return p.pnj.filter(function (o) { return !o.mortT; }); }
 
-  // Touché par le joueur : clignote et recule d'un pas (s'il tient debout), tombe à 0 point.
-  function toucher(p, ctx, o, degats) {
+  // Touché par le joueur : clignote et recule d'un pas (s'il tient debout), tombe à 0 point. cause (à la mort) :
+  // { de: { x, y } } (tir : il tombe loin du tireur) ou { cap } (écrasé : dans le sens de la voiture, rad).
+  function toucher(p, ctx, o, degats, cause) {
     o.pv -= degats;
     o.toucheT = performance.now();
     o.trajet = null;
@@ -904,21 +935,27 @@
       return { tombe: false };
     }
     o.mortT = performance.now();
-    o.temoin = null;
+    o.temoin = null; o.gisant = false; o.marche = 0;
+    const c = cause || {}, de = c.de || ctx.pos;
+    const dir = Number.isFinite(c.cap) ? { x: Math.cos(c.cap), y: Math.sin(c.cap) } : { x: o.x - de.x, y: o.y - de.y };
+    _S().tuer(p, ctx, o, dir, Number.isFinite(c.cap));
+    _plafondCorps(p);
     if (o.type === "policier") _lacherArme(p, ctx, o);
     return { tombe: true };
   }
 
   // Police (et voitures de police) retirées, recherche tombée. tout : passants, voitures qui circulent et munitions
   // aussi (les voitures garées restent) ; "niveau" : tout, voitures garées comprises (autre niveau).
+  // Les corps restent (sauf tout) : effacerCorps à la fin de la partie.
   function disperser(p, ctx, tout) {
-    p.pnj.slice().forEach(function (o) { if (tout || o.type === "policier") _supprimer(p, o); });
+    p.pnj.slice().forEach(function (o) { if (tout || (o.type === "policier" && !o.mortT)) _supprimer(p, o); });
     _V().disperser(p, tout);
     if (tout) { p.objets.forEach(_retirer); p.objets = []; }
     p.carteJ = null; p.carteC = null; p.connue = null; p.connueN = (p.connueN || 0) + 1;
   }
 
   function liberer(p, contexteMort) {
+    if (_S()) _S().liberer(p);
     (p.pnj || []).concat(p.objets || []).forEach(function (o) {
       if (!contexteMort) _retirer(o); else { o.mesh = null; o.os = null; }
     });
@@ -972,6 +1009,11 @@
       patrouilles: _vivants(p, "policier").filter(function (o) { return o.etat === "patrouille"; }).length,
       policeRecycles: p.policeRecycles || 0,
       morts: (p.pnj || []).filter(function (o) { return o.mortT; }).length,
+      corps: (p.pnj || []).filter(function (o) { return o.mortT && o.mesh && o.mesh.parent; }).length,
+      gisants: (p.pnj || []).filter(function (o) { return o.gisant; }).length,
+      flaques: (p.pnj || []).filter(function (o) { return o.sang && o.sang.flaque && o.sang.flaque.parent; }).length,
+      trainees: (p.pnj || []).filter(function (o) { return o.sang && o.sang.traineeMesh; }).length,
+      sang: Object.assign({ permis: !!p.sang }, _S() ? _S().etat(p, p.ctx) : {}),
       objets: (p.objets || []).length, pois: (p.pois || []).length, triangles: Math.round(tri),
       passantsVoulus: p.passantsVoulus || 0, longueurM: p.longueur ? Math.round(p.longueur.m) : 0,
       recycles: p.recycles || 0, apparitions: (p.apparitions || []).slice(),
@@ -994,6 +1036,6 @@
   window.KtaAddons.cavaleMonde = { REGLES: REGLES, peupler: peupler, dessiner: dessiner, changerNiveau: changerNiveau,
     recaler: recaler, animer: animer, temoins: temoins, cibles: cibles, toucher: toucher, connaitre: connaitre,
     oublier: oublier, vu: vu,
-    disperser: disperser, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai,
+    disperser: disperser, effacerCorps: effacerCorps, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai,
     poserA: poserA };
 })();

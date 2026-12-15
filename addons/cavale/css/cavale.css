@@ -19,6 +19,7 @@
   font-size: 13px; line-height: 1.25; pointer-events: auto;
 }
 .cavale-haut, .cavale-ligne, .cavale-bas { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cavale-haut { gap: 4px; }
 .cavale-vie { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; }
 .cavale-coeur { flex: 0 0 auto; display: inline-flex; width: 14px; height: 14px; color: var(--kta-erreur); }
 .cavale-coeur .kta-ico, .cavale-etoile .kta-ico { width: 100%; height: 100%; }
@@ -37,6 +38,23 @@
 .cavale-etoile-pleine .kta-ico { fill: currentColor; }
 .cavale-etoile.cavale-etoile-clignote { animation: cavale-etoile 400ms steps(1) infinite; }
 @keyframes cavale-etoile { 50% { color: var(--kta-texte); } }
+/* Victimes de la partie, à droite des étoiles : viseur de l'app et nombre, serrés (le bandeau ne grandit pas). */
+.cavale-victimes {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; color: var(--kta-texte-2);
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.cavale-victimes-ico, .cavale-record-ico { flex: 0 0 auto; display: inline-flex; width: 13px; height: 13px; }
+.cavale-victimes-ico .kta-ico, .cavale-record-ico .kta-ico { width: 100%; height: 100%; }
+.cavale-record-ico { width: 11px; height: 11px; margin-left: 2px; vertical-align: -1px; }
+.cavale-record-coupe { margin: 0 3px 0 0; color: var(--kta-accent); }
+/* Téléphone : étoiles un peu plus petites pour laisser la place aux victimes (le bandeau ne s'élargit pas). */
+@media (max-width: 899px), (max-height: 500px) {
+  .cavale-etoile { width: 15px; height: 15px; }
+  .cavale-etoiles { gap: 0; }
+  .cavale-val { flex-basis: 22px; }
+  .cavale-jauge { min-width: 14px; }
+}
+.cavale-bas .cavale-meta[role="img"] { display: inline-flex; align-items: center; }
 .cavale-ico {
   width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
   stroke-linejoin: round;
@@ -90,7 +108,7 @@
 .cavale-tirer, .cavale-changer { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .cavale-recul { animation: cavale-recul 160ms ease-out; }
 @keyframes cavale-recul { 30% { transform: translate(5px, 5px) rotate(-6deg); } }
-/* Touché : bord rouge de l'écran, bref (sans sang). */
+/* Touché : bord rouge de l'écran, bref. */
 .cavale-coup {
   position: absolute; inset: calc(-1 * var(--kta-v3d-sous-haut, 80px)) 0 0 0; pointer-events: none;
   box-shadow: inset 0 0 0 0 var(--kta-erreur); transition: box-shadow 140ms ease-out;
@@ -109,6 +127,8 @@
 }
 .cavale-fin-titre { font-size: 20px; font-weight: 700; color: var(--kta-accent-texte); }
 .cavale-fin-texte { color: var(--kta-texte-2); }
+.cavale-fin-victimes { color: var(--kta-texte); font-weight: 700; }
+.cavale-fin-victimes[hidden] { display: none; }
 /* Monter / Descendre : pastille au-dessus de « Arme » (même place à pied et au volant) ; à gauche sur un écran bas. */
 .cavale-monter {
   position: absolute; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 146px);
