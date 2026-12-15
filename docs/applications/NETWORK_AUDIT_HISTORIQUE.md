@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.40.1 (Cavale : étoiles, police, sang et victimes)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Le jeu Cavale gagne un fichier (`sang.js`) : comme les autres fichiers d’un add-on, il n’est téléchargé qu’au lancement du jeu, depuis le même site. Son manifeste ayant changé, un appareil qui avait déjà lancé Cavale reprend ses fichiers au lancement suivant. Les sons restent fabriqués sur l’appareil : aucun fichier audio n’est téléchargé.
+
 ### v2.40.0 (vue 3D au repos, jeu Cavale, Vérifier le plan)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Les fichiers d’un add-on ne sont plus téléchargés à l’installation de l’app : seulement au premier lancement de ce jeu, depuis le même site, puis rangés dans un cache à part sur l’appareil (`myktamap-addons`), qui sert ensuite hors ligne. Un add-on jamais lancé ne coûte donc aucun téléchargement.

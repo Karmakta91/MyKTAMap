@@ -1,8 +1,8 @@
 {
-  "version": "v2.40.0",
-  "released": "2026-12-08",
+  "version": "v2.40.1",
+  "released": "2026-12-15",
   "notes": [
-    "🔋 Vue 3D : immobile, elle ne calcule plus rien (moins de batterie, moins de chauffe) ; cocher un filtre ne fige plus l’image, et faire défiler ses réglages au doigt ne déclenche plus une ligne par erreur.",
-    "🛰️ L’export GeoTIFF reste net dans QGIS et les autres SIG, même dézoomé. 🎮 Nouveau : Cavale, un jeu libre à pied ou en voiture dans tes galeries (vue 3D, Réglages › Add-ons). Vérifier le plan : la fiche d’un point ne passe plus sous le bandeau."
+    "🎮 Cavale : ta recherche s’affiche en étoiles dans un bandeau plus compact ; très recherché, tu croises bien plus la police, et au début elle met plus de temps à réagir. Le moteur de la voiture est plus discret.",
+    "🎮 Cavale : les corps restent au sol avec du sang (la case « Sang » avant la partie le masque), écraser quelqu’un s’entend, et la partie compte tes victimes, avec un record."
   ]
 }

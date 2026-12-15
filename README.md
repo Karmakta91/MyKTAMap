@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.40.0` (08/12/2026)
+## 📦 Version courante — `v2.40.1` (15/12/2026)
 
-> 🎮 **v2.40.0 — Vue 3D au repos sans calcul, GeoTIFF net dans un SIG, jeu Cavale, correctifs de Vérifier le plan** : la **vue 3D** ne calcule plus aucune image quand rien ne bouge (batterie, chauffe) et se réveille au moindre geste, capteur ou changement ; cocher un **filtre** ne refait plus toute la scène ; au doigt, la tuile ⚙️ ne se déclenche plus en faisant défiler. **Cavale**, premier add-on visible (bouton Add-ons de la vue 3D) : jeu libre à pied ou en voiture, passants autour du joueur, police qui cherche, arme d’agent, barrages, garage, trousses de soin ; les fichiers d’un add-on sont mis en cache à son premier lancement seulement. **GeoTIFF calé** : le fichier porte ses pyramides (net dans QGIS même dézoomé), refuse d’écrire un fond troué ou réduit, matrice de calage seulement si la rotation se voit. **Vérifier le plan** : pastille entière au PC, bandeau effacé sous une fiche ouverte. Accueil : « Mes plans » détaché des boutons ; pincement qui restait accroché après une carte démontée.
+> 🎮 **v2.40.1 — Cavale : étoiles, police plus présente, sang et victimes** : correctif du jeu **Cavale** seul. La recherche se lit en **étoiles** dans un bandeau compact (moitié moins haut au téléphone) ; la **police** est bien plus présente aux crans hauts (un quota de voitures lisait par erreur une couleur, patrouilles hors de vue autour du joueur aux crans 3 à 5, voitures garées qui repartent) et plus lente à réagir aux crans 1-2 ; **moteur** plus grave et bien moins fort. Les **corps restent au sol** (30 au plus) avec flaque et gerbe, traînée et taches de pare-brise à l’écrasement, case **« Sang »** pour les masquer, bruit d’écrasement, **compteur et record de victimes**.
 
 ---
 
@@ -944,6 +944,16 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.40.1 (15/12/2026) — Cavale : étoiles, police plus présente, sang et victimes (branche `Karma_dev`)
+
+> Écart avec la prod v2.40.0. Correctif de l'add-on Cavale seul : rien d'autre ne change dans l'app.
+
+- 🚨 **Police bien plus présente aux crans hauts** (`addons/cavale/js/voitures.js > REGLES.policeParCran`, `monde.js`) : la clé `police` était écrite deux fois dans `REGLES` (quota par cran, puis couleur) et la couleur gagnait : 0 voiture aux crans 2 et 4. Quota renommé (commentaire 🩸) ; une voiture garée repart quand la police apprend une nouvelle place, ou disparaît hors de vue au loin ; dès le cran 3 un agent dispersé trop loin est remplacé ; plafonds d'agents 2 / 4 / 5 / 7 / 10 ; aux crans 3 à 5, patrouilles hors de vue autour du joueur, qui ne le poursuivent qu'à vue (la police ne connaît toujours que la dernière place vue). Mesure à pied (checkup § 32) : au cran 5, 6,5 agents ou voitures à 40 m en moyenne (2,7 avant). Crans 1-2 : recherche plus lente, réaction en 10 s puis 5 s, sirène plus discrète.
+- ⭐ **Étoiles et bandeau compact** (`vue.js`, `cavale.css`) : 5 étoiles `ktaIcone("star")` à la place des sirènes, qui clignotent 3 s quand le cran monte ; cœur de vie ; records en icônes ; bandeau de 79 px de haut au téléphone (177 avant), une ligne au PC.
+- 🔊 **Moteur** (`conduite.js > REGLES.moteur`) : triangle + sinus sans battement, régime 32 → 80 Hz, passe-bas 208 → 285 Hz, volume divisé par 4 environ, pédale lissée en 0,4 s.
+- 🩸 **Sang, corps et victimes** (`addons/cavale/js/sang.js`, nouveau) : un personnage tué (balle, poing ou écrasé) reste couché jusqu'à la fin de la partie, 30 au plus (le plus ancien s'efface avec sa flaque) ; flaque et gerbe ; à l'écrasement, traînée, taches de pare-brise qui pâlissent et bruit synthétisé. Case « Sang » avant la partie, cochée par défaut, gardée dans `myktamap_cavale_v1` = `{ cavale, niveau, victimes, sang }` (un ancien enregistrement se lit tel quel). Compteur au bandeau, détail passants / policiers en fin de partie, record de victimes. Coût par image non mesurable avec 30 corps aux crans 4-5 (checkup § 34).
+- 🧪 Checkup Cavale : § 32 (pression policière par cran), § 33 (sang, corps, victimes), § 34 (coût des corps). Instables connus : § 23 et § 24 (backlog `cavale-checkup-instable`).
 
 #### v2.40.0 (08/12/2026) — Vue 3D au repos sans calcul, GeoTIFF net dans un SIG, jeu Cavale, correctifs de Vérifier le plan (branche `Karma_dev`)
 
@@ -10634,6 +10644,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🎮 **v2.40.0 — Vue 3D au repos sans calcul, GeoTIFF net dans un SIG, jeu Cavale, correctifs de Vérifier le plan** : la **vue 3D** ne calcule plus aucune image quand rien ne bouge (batterie, chauffe) et se réveille au moindre geste, capteur ou changement ; cocher un **filtre** ne refait plus toute la scène ; au doigt, la tuile ⚙️ ne se déclenche plus en faisant défiler. **Cavale**, premier add-on visible (bouton Add-ons de la vue 3D) : jeu libre à pied ou en voiture, passants autour du joueur, police qui cherche, arme d’agent, barrages, garage, trousses de soin ; les fichiers d’un add-on sont mis en cache à son premier lancement seulement. **GeoTIFF calé** : le fichier porte ses pyramides (net dans QGIS même dézoomé), refuse d’écrire un fond troué ou réduit, matrice de calage seulement si la rotation se voit. **Vérifier le plan** : pastille entière au PC, bandeau effacé sous une fiche ouverte. Accueil : « Mes plans » détaché des boutons ; pincement qui restait accroché après une carte démontée.
 
 > 🧊 **v2.39.0 — Escaliers et puits finis en 3D, mise à jour du plan sans retuilage, prise des add-ons élargie** : en **vue 3D**, le colimaçon a une **cage ronde**, une **rampe** le long des marches et une **margelle** autour de sa bouche ; arrivé dans la roche, une **niche** ronde est creusée, ouverte vers une galerie proche ; le **puits à corde** a une margelle fermée (barreaux côté salle, on descend depuis le bord), le puits à échelons une margelle et un garde-corps ; un escalier descend **à ciel ouvert** dans un sol abaissé qui débouche, et son noyau s'arrête au palier. **Mettre à jour le plan** reprend les tuiles du plan (rapide, sans perte) et **refuse une image que l'appareil ne lit qu'en réduit** au lieu de produire un plan faux. **Détecter** dit qu'un pilier se reprend. **Add-ons** : placer le joueur, masquer des POI, imposer le rendu, bibliothèques partagées. Accueil plus robuste (veille de l'écran, journal réseau).
 
