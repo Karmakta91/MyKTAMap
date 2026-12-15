@@ -105,17 +105,20 @@ Chaque ouverture : neutre sans greffon, documentée dans `addons.md`, testée pa
 5. **Suite du jeu** (add-on, M) : tableau de bord tenu dans la bande du bas, arme d'un agent abattu, barrages aux
    crans 4-5, garage pour repeindre, trousses de soin — fait (checkup § 26 à 30), rien dans la prise ni dans le cœur
    de la vue 3D.
+6. **Sang, corps et victimes** (add-on, S) : flaque, gerbe, traînée, pare-brise taché, corps couchés (30 au plus),
+   bruit d'écrasement, case « Sang », compteur et record de victimes — fait (`addons/cavale/js/sang.js`, checkup
+   § 33 et 34).
 
 ## Cadrage du jeu à pied (QCM du 07/12/2026, soir)
 
 | Sujet | Décision |
 |---|---|
 | Nom et dossier | **Cavale**, `addons/cavale/`, dans ce dépôt comme `mkmg`, listé dans `addons/index.json` (un dépôt de jeux à part avec registre de l'hébergeur a été essayé puis abandonné par KARMA le 07/12) ; dev à l'intégration, prod au merge `main` |
-| Visibilité | add-on visible, lancé par le bouton 🎮 (pas de code) ; rendu stylisé, sans sang |
+| Visibilité | add-on visible, lancé par le bouton 🎮 (pas de code) ; rendu stylisé (sang : § Sang, corps et victimes) |
 | Bibliothèque | `addons/commun/` dans ce dépôt, créée par ce lot (Cavale : `utilise: ["commun"]`) ; `mkmg` la reprendra plus tard |
 | Niveau de recherche | **5 gyrophares** dessinés au trait, qui s'allument et clignotent quand le niveau monte |
 | Repartir | saut de la prise : `ctx.placer(x, y, cap, { saut: true })`, vers une place libre (`ctx.libre`), **même niveau** ; mêmes refus de terrain que `placer` ; POI joignable au hasard |
-| Personnages | silhouettes basses en polygones dessinées par le code ; passants neutres, policiers en bleu avec lampe ; touché = tombe et disparaît |
+| Personnages | silhouettes basses en polygones dessinées par le code ; passants neutres, policiers en bleu avec lampe ; tué = tombe et reste couché (§ Sang, corps et victimes) |
 | Porte de contrôle | **10 POI** joignables au niveau au minimum ; seuil de structures fixé par le lot |
 | Téléphone | joystick de la vue 3D, glisser pour regarder, boutons Tirer et Arme (logique de `mkmg`) |
 
@@ -199,3 +202,21 @@ au cran 3, 2,0-2,7 ms (avant 2,3-2,6), la police domine : la cible d'environ 1,5
 se croisent pas) ; plafond 10 (≈ 4 à 30 m : vivant sans foule ; 12 et 16 faisaient foule à l'essai) ; parts 35 / 45 / 20 % ; la règle
 du pas jugée une fois par trajet vers une cible fixe vaut aussi pour les policiers (même comportement, moins cher).
 
+## Sang, corps et victimes (décisions de KARMA du 15/12/2026)
+
+| Sujet | Décision |
+|---|---|
+| Sang | version franche : flaque rouge sombre qui s'étale sous le corps et gerbe à l'impact (balle ou écrasé), en polygones simples ; au volant, éclaboussures sur le pare-brise qui se dissipent en quelques secondes et traînée au sol dans le sens de la voiture ; rien au-delà (ni démembrement, ni organes) |
+| Corps | tout tué reste couché jusqu'à la fin de la partie ; 30 au plus, le plus ancien s'efface avec sa flaque |
+| Bruit d'écrasement | choc sourd et craquement synthétisés (WebAudio, `commun/son.js`), discret comme le moteur |
+| Case « Sang » | dans la fenêtre d'avant la partie, cochée par défaut, gardée sur l'appareil ; décochée : corps couchés sans flaque, gerbe, éclaboussure ni traînée |
+| Victimes | compteur au bandeau près des étoiles (sans le grossir au téléphone), détail passants / policiers à la fin de la partie, record de victimes avec les autres records |
+
+Décisions prises dans le lot (à valider par KARMA) : la **partie** est la cavale entre deux repartir (à terre ou
+arrêté = fin : détail des victimes, corps effacés, compteur à 0 ; record = le plus de victimes en une partie), comme
+la plus longue cavale ; un tué au **poing** compte et saigne comme une balle ; la case « Sang » est gardée dans la clé
+des records (`myktamap_cavale_v1`, seule clé du jeu) ; étoiles du bandeau à 15 px au téléphone (17 avant) pour faire
+tenir le compteur sans élargir le bandeau ; records du bandeau en chiffres et icônes (coupe, étoile, viseur), le texte
+entier en infobulle ; flaque et traînée plus claires qu'un « rouge sombre » littéral (sous la lampe, un rouge plus
+foncé virait au noir à la capture). Mesures (§ 34) : aucun coût mesurable par image aux crans 4-5 avec 30 corps ; au
+rendu, + ≈ 123 appels de dessin et 6 100 triangles quand les 30 sont dans le champ, 60 images/s inchangées.
