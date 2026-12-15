@@ -59,7 +59,8 @@
       const c = new T.Color(m.couleur);
       m.tri.forEach(function (tr) {
         // Sens qui donne une normale vers le haut (face vue d'en haut).
-        const a = tr[0], b = tr[1], d = tr[2], haut = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0;
+        const a = tr[0], b = tr[1], d = tr[2];
+        const haut = (b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) > 0;
         [a, haut ? b : d, haut ? d : b].forEach(function (q) {
           pos[k * 3] = q[0]; pos[k * 3 + 1] = m.y; pos[k * 3 + 2] = q[1];
           nor[k * 3 + 1] = 1;
@@ -88,12 +89,14 @@
 
   // Flaque de rayon 1 : nappe foncée, cœur plus clair, quelques gouttes autour.
   function _flaque(T, graine) {
-    const rnd = _graine(graine), fonce = _tache(rnd, 0, 0, 1, 14, 0.45), coeur = _tache(rnd, 0.05, -0.04, 0.62, 10, 0.4);
+    const rnd = _graine(graine), fonce = _tache(rnd, 0, 0, 1, 14, 0.45);
+    const coeur = _tache(rnd, 0.05, -0.04, 0.62, 10, 0.4);
     for (let i = 0; i < 4; i++) {
       const a = rnd() * Math.PI * 2, d = 1.05 + rnd() * 0.3;
       fonce.push.apply(fonce, _tache(rnd, Math.cos(a) * d, Math.sin(a) * d, 0.08 + rnd() * 0.07, 6, 0.3));
     }
-    return _plaque(T, [{ tri: fonce, couleur: COULEURS.fonce, y: 0 }, { tri: coeur, couleur: COULEURS.flaque, y: 0.002 }]);
+    return _plaque(T, [{ tri: fonce, couleur: COULEURS.fonce, y: 0 },
+      { tri: coeur, couleur: COULEURS.flaque, y: 0.002 }]);
   }
 
   // Traînée de longueur 1 (de z = 0 à z = −1), largeur 1, bords dentelés, qui s'amincit vers le bout.

@@ -1036,6 +1036,7 @@
   window.KtaAddons.cavaleMonde = { REGLES: REGLES, peupler: peupler, dessiner: dessiner, changerNiveau: changerNiveau,
     recaler: recaler, animer: animer, temoins: temoins, cibles: cibles, toucher: toucher, connaitre: connaitre,
     oublier: oublier, vu: vu,
-    disperser: disperser, effacerCorps: effacerCorps, sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai,
+    disperser: disperser, effacerCorps: effacerCorps,
+    sireneLaPlusProche: sireneLaPlusProche, liberer: liberer, etat: etat, poserEssai: poserEssai,
     poserA: poserA };
 })();

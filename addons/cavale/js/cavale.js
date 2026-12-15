@@ -7,13 +7,13 @@
 // addons/cavale/js/cavale.js — add-on « Cavale » : jeu libre à pied et en voiture dans la vue 3D du plan ouvert,
 // lancé par le bouton 🎮. Charge la bibliothèque commune de l'app (addons/commun : son, réseau, tir, corps) puis
 // voitures.js (trafic, voitures garées, accidents), conduite.js (le joueur au volant), sang.js (flaques, gerbes,
-// pare-brise), monde.js (passants, policiers, munitions, corps) et vue.js (interface, arme en main). Expose window.KtaAddons.cavale = { lancer(), quitter(),
-// etat(), essai } (etat, essai : checkup). Pas de but : on se promène, on prend une voiture (Monter, touche E), un
-// délit fait monter la recherche (5 crans, 5 étoiles), la police vient à pied et en voiture et tire (barrages aux
-// crans 4-5) ; trousses de soin aux POI, arme d'un agent abattu à ramasser, garage où l'on repeint sa voiture ; à
-// terre ou arrêté (fin de la partie : victimes détaillées), on repart à un POI au hasard (saut de la prise), armes
-// perdues, recherche à 0, corps effacés. Seuls restent les records. Case « Sang » avant la partie (cochée par défaut,
-// gardée sur l'appareil) : décochée, les corps restent couchés sans sang.
+// pare-brise), monde.js (passants, policiers, munitions, corps) et vue.js (interface, arme en main). Expose
+// window.KtaAddons.cavale = { lancer(), quitter(), etat(), essai } (etat, essai : checkup). Pas de but : on se promène,
+// on prend une voiture (Monter, touche E), un délit fait monter la recherche (5 crans, 5 étoiles), la police vient à
+// pied et en voiture et tire (barrages aux crans 4-5) ; trousses de soin aux POI, arme d'un agent abattu à ramasser,
+// garage où l'on repeint sa voiture ; à terre ou arrêté (fin de la partie : victimes détaillées), on repart à un POI au
+// hasard (saut de la prise), armes perdues, recherche à 0, corps effacés. Seuls restent les records. Case « Sang »
+// avant la partie (cochée par défaut, gardée sur l'appareil) : décochée, les corps restent couchés sans sang.
 // Porte de contrôle : un plan dessiné en structures et 10 POI joignables au niveau, sinon refus expliqué (ktaAlerte).
 // ⚠️ contrat (décision produit) : refusé pendant le suivi du tracker, une sortie d'urgence, le mode Secours, et sur
 // une installation reliée sauf autorisation de l'hébergeur (reglages.addons.cavale) ; rendu imposé « structures »
@@ -57,7 +57,8 @@
       "hud.garage": "Garage : voiture réparée et repeinte, la police perd ta trace",
       "hud.garageVu": "Garage : voiture réparée et repeinte, mais on t'a vu entrer",
       "hud.garageRepare": "Garage : voiture réparée et repeinte",
-      "hud.victimes": "Victimes : {n}", "hud.recordVictimes": "victimes : {n}", "fin.victimes": "Victimes : {a} et {b}",
+      "hud.victimes": "Victimes : {n}", "hud.recordVictimes": "victimes : {n}",
+      "fin.victimes": "Victimes : {a} et {b}",
       "mot.victime": "victime", "mot.victimes": "victimes", "mot.passant": "passant", "mot.passants": "passants",
       "mot.policier": "policier", "mot.policiers": "policiers"
     },
