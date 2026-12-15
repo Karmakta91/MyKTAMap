@@ -19,13 +19,16 @@
 //  - § 31 : passants croisés en marchant une minute sur un grand réseau fictif (densité, plafond, genres, apparitions
 //    hors de vue à distance de rencontre, bulle), temps du jeu par image à pied (cran 0 et cran 3) ;
 //  - § 32 : pression policière par cran (même réseau, délit puis marche, cran tenu) : temps de réaction des crans 1-2,
-//    police à 40 m qui monte avec les crans.
+//    police à 40 m qui monte avec les crans ;
+//  - § 33 : sang, corps et victimes (ancien record lu, case « Sang », corps couchés, plafond de 30, écrasé : traînée
+//    et pare-brise, détail de fin, record de victimes, case décochée) ; § 34 : coût des corps aux crans 4-5.
 // Usage : node scripts/smoke/checkup-cavale.js (SMOKE_PORT pour une autre copie) ; KTA_CAVALE_CAPTURES=<dossier> :
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
 // KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30 ; KTA_CAVALE_SEUL=passants : § 31
 // (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures) ;
 // KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL) ; KTA_CAVALE_SEUL=interface : captures du
-// § 12 seules (avec KTA_CAVALE_CAPTURES).
+// § 12 seules (avec KTA_CAVALE_CAPTURES) ; KTA_CAVALE_SEUL=sang : § 33 ; KTA_CAVALE_SEUL=corps : § 34
+// (KTA_CAVALE_PRESSION_S, 20 s par mesure).
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -587,7 +590,7 @@ async function sectionsConduite(t) {
     S.pietonsFiges(false);
     return { morts: e.monde.morts, renverses: e.renverses, niveau: e.niveau };
   });
-  verifier(ren.morts === 1 && ren.renverses === 1 && ren.niveau >= 1, "passant renversé : tué (tombe, sans sang), " +
+  verifier(ren.morts === 1 && ren.renverses === 1 && ren.niveau >= 1, "passant renversé : tué (tombe, reste couché), " +
     "même délit qu'à pied (cran " + ren.niveau + ")", ren);
 
   // ── 21. Accidents : police = agent touché (+ 1), civile sans témoin = rien ────────────────────────
@@ -727,16 +730,21 @@ async function sectionsConduite(t) {
       out.triangles = Math.max(out.triangles, m.triangles);
       out.triScene = Math.max(out.triScene, K.etat().triangles || 0);
       out.kmh = Math.max(out.kmh, e.conduite.kmh || 0);
+      out.cranMax = Math.max(out.cranMax || 0, e.niveau); out.renverses = e.renverses;
       S.vie(100);
     }
     S.commande(null); S.precisionPolice(null);
     out.image = { ms: C.et().imageMs, max: C.et().imageMsMax, depart: i0.imageMs };
+    // 🩸 Un agent renversé en tournant fait monter le cran (+ 1) : la borne des voitures de police suit le cran le
+    // plus haut atteint (quota + patrouille, + 2 d'un barrage aux crans 4-5), sinon l'essai rougit au hasard.
+    const V = window.KtaAddons.cavaleVoitures.REGLES, k = out.cranMax;
+    out.policeMax = Math.max(2, V.policeParCran[k] + V.patrouillesParCran[k] + (k >= 4 ? 2 : 0));
     return out;
   });
   console.log("  ℹ️ mesures au volant (" + (TEL ? "processeur x4" : "PC") + ") : " + JSON.stringify(mes));
-  verifier(mes.voitures <= 3 && mes.police <= 2 && mes.image.ms < 4, "au volant : trafic borné (≤ 3 civiles, ≤ 2 " +
-    "police), jeu " + mes.image.ms + " ms par image en moyenne, " + mes.triangles + " triangles (personnages, " +
-    "voitures, tableau de bord)", mes);
+  verifier(mes.voitures <= 3 && mes.police <= mes.policeMax && mes.image.ms < 4, "au volant : trafic borné (≤ 3 " +
+    "civiles, ≤ " + mes.policeMax + " police au cran " + mes.cranMax + "), jeu " + mes.image.ms + " ms par image en " +
+    "moyenne, " + mes.triangles + " triangles (personnages, voitures, tableau de bord)", mes);
 
   // ── 25. Retrait au volant : rien ne reste ─────────────────────────────────────────────────────────
   const ret = await E(pg, async function () {
@@ -1368,8 +1376,13 @@ function mesurerPression(o) {
   const S = window.KtaAddons.cavale.essai, K = window.KtaVue3D, et = function () { return window.KtaAddons.cavale.etat(); };
   const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
   const sc = window.APP_CONFIG.scale, g = window.RoadGraph.getGraph(), R = window.KtaAddonsCommun.reseau;
+  // o.garderCorps : les corps déjà posés restent (§ 34) ; reposés après une arrestation (repartir les efface).
+  const corps = function () {
+    for (let i = 0; i < 30; i++) S.abattre(i % 3 ? "passant" : "policier", (i % 6) * 1.6 - 4, 3 + Math.floor(i / 6) * 1.6);
+  };
   return (async function () {
-    S.vider(); S.precisionPolice(0); S.niveau(0);
+    if (!o.garderCorps) S.vider();
+    S.precisionPolice(0); S.niveau(0);
     await w(300);
     const s0 = R.accrocher(g, K.etat().pos, 0);
     let prec = s0.a, cible = s0.b;
@@ -1377,7 +1390,7 @@ function mesurerPression(o) {
     const delit = function () { S.connue(pj.x, pj.y); S.niveau(o.cran, true); };
     delit();
     S.remiseMesures();
-    let ech = 0, a40 = 0, v40 = 0, avec = 0, vus = 0, nAg = 0, nVo = 0, arrets = 0, delits = 1, tEch = 0;
+    let ech = 0, a40 = 0, v40 = 0, avec = 0, vus = 0, nAg = 0, nVo = 0, arrets = 0, delits = 1, tEch = 0, nCo = 0;
     let premier40 = null, premierVu = null;
     const niveaux = {}, etatsA = {}, etatsV = {};
     const t0 = performance.now();
@@ -1390,6 +1403,7 @@ function mesurerPression(o) {
         arrets++;
         S.repartirTout();
         for (let i = 0; i < 60 && et().fin; i++) await w(50);
+        if (o.garderCorps) corps();
         delit(); delits++;
         continue;
       }
@@ -1414,7 +1428,7 @@ function mesurerPression(o) {
       const vo = e.vehicules.filter(function (x) { return x.police; });
       const pres = function (x) { return Math.hypot(x.x - pj.x, x.y - pj.y) / sc <= 40; };
       const na = ag.filter(pres).length, nv = vo.filter(pres).length;
-      a40 += na; v40 += nv; nAg += ag.length; nVo += vo.length;
+      a40 += na; v40 += nv; nAg += ag.length; nVo += vo.length; nCo += e.corps || 0;
       if (na + nv > 0) { avec++; if (premier40 === null) premier40 = +s.toFixed(1); }
       if (ag.some(function (x) { return x.voit; })) { vus += 0.5; if (premierVu === null) premierVu = +s.toFixed(1); }
       niveaux[et().niveau] = (niveaux[et().niveau] || 0) + 1;
@@ -1424,6 +1438,7 @@ function mesurerPression(o) {
     return { cran: o.cran, v: o.v, agents40: +(a40 / ech).toFixed(2), voitures40: +(v40 / ech).toFixed(2),
       part40: +(avec / ech).toFixed(2), premier40: premier40, premierVu: premierVu, vus: vus, arrets: arrets,
       agents: +(nAg / ech).toFixed(2), voitures: +(nVo / ech).toFixed(2), delitsJoues: delits, niveaux: niveaux,
+      corps: +(nCo / ech).toFixed(1),
       ms: et().imageMs, msMax: et().imageMsMax,
       etatsAgents: etatsA, etatsVoitures: etatsV };
   })();
@@ -1531,6 +1546,329 @@ async function capturesInterface(nav) {
   console.log("  ℹ️ captures : " + CAPTURES);
 }
 
+// Lancement par la fenêtre d'avant la partie, case « Sang » mise à `sang` (undefined : laissée telle quelle).
+// → { case: présente, coche: état lu à l'ouverture, texte: texte de la fenêtre }.
+async function lancerAvecCase(pg, sang) {
+  const charge = await pg.evaluate(function () { return !!(window.KtaAddons && window.KtaAddons.cavale); });
+  if (!charge) await toucherManette(pg);
+  return pg.evaluate(async function (o) {
+    const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+    if (o.charge) window.KtaAddons.cavale.lancer();
+    for (let i = 0; i < 120 && !document.getElementById("kta-confirm-oui"); i++) await w(50);
+    const cb = document.getElementById("kta-confirm-case"), oui = document.getElementById("kta-confirm-oui");
+    const boite = oui.closest("[role=dialog]") || oui.parentNode.parentNode;
+    const r = { case: !!cb, coche: !!cb && cb.checked, label: cb ? cb.nextElementSibling.textContent : null,
+      texte: boite ? boite.textContent : "" };
+    if (cb && typeof o.sang === "boolean" && cb.checked !== o.sang) cb.click();
+    oui.click();
+    for (let i = 0; i < 80 && !window.KtaAddons.cavale.etat().partie; i++) await w(50);
+    return r;
+  }, { charge: charge, sang: sang });
+}
+
+// § 33. Sang, corps, victimes : ancien record lu sans erreur, case « Sang » (cochée par défaut, gardée), corps qui
+// restent couchés avec leur flaque, plafond de 30 (le plus ancien s'efface), écrasé au volant (traînée, pare-brise
+// taché qui se dissipe), compteur du bandeau, détail à la fin de la partie, record de victimes, case décochée (corps
+// sans sang). Captures à 390 × 844 (à pied, au volant après un écrasement) et au PC si KTA_CAVALE_CAPTURES.
+async function sectionSang(nav) {
+  console.log("Cavale — 33. sang, corps et victimes");
+  const t = await page(nav, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true,
+    hasTouch: true });
+  const pg = t.page, avertSon = [];
+  pg.on("console", function (m) { if (/\[Commun\] son/.test(m.text())) avertSon.push(m.text().slice(0, 200)); });
+  try {
+    await planVoitures(pg, false);
+    await ouvrir3D(pg);
+    // Ancien enregistrement (avant le record de victimes et la case) : lu tel quel, sans erreur.
+    await E(pg, function () { localStorage.setItem("myktamap_cavale_v1", JSON.stringify({ cavale: 75, niveau: 3 })); });
+    const l1 = await lancerAvecCase(pg);
+    await pg.evaluate(outils);
+    const ancien = await E(pg, async function () {
+      const C = window.__cv;
+      await C.w(400);
+      return { records: C.et().records, vue: C.et().vue, sang: C.et().sang };
+    });
+    verifier(l1.case && l1.coche && /Sang/.test(l1.label) && /Record : 1:15 · 3 étoiles/.test(l1.texte) &&
+      !/victime/.test(l1.texte) && ancien.records.cavale === 75 && ancien.records.niveau === 3 &&
+      ancien.records.victimes === 0 && ancien.sang === true && ancien.vue.record === "1:15 · 3" &&
+      /^Record 1:15 · 3 étoiles$/.test(ancien.vue.recordTitre) &&
+      ancien.vue.victimes === "0" && ancien.vue.victimesSvg === 1 && t.erreurs.length === 0,
+    "ancien record { cavale, niveau } lu sans erreur (0 victime), case « Sang » cochée par défaut, compteur 0 au " +
+      "bandeau", { l1: l1, ancien: ancien, erreurs: t.erreurs });
+
+    const corps = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.figer(true); S.viderTout(); S.niveau(0);
+      S.abattre("passant", 0.6, 5); S.abattre("policier", -1.5, 6);
+      await C.w(150);
+      const tot = C.et().monde;
+      const gerbes = tot.sang.gerbes;
+      await C.w(5200);
+      const m = C.et().monde;
+      return { gerbes: gerbes, morts: m.morts, corps: m.corps, gisants: m.gisants, flaques: m.flaques, trainees: m.trainees,
+        victimes: C.et().victimes, bandeau: C.et().vue.victimes, gerbesApres: m.sang.gerbes };
+    });
+    verifier(corps.morts === 2 && corps.corps === 2 && corps.gisants === 2 && corps.flaques === 2 &&
+      corps.trainees === 0 && corps.gerbes === 2 && corps.gerbesApres === 0 && corps.victimes.total === 2 &&
+      corps.victimes.passants === 1 && corps.victimes.policiers === 1 && corps.bandeau === "2",
+    "tués par balle : couchés et toujours là 5 s après (flaque étalée, gerbe à l'impact retombée), 2 victimes au " +
+      "bandeau (1 passant, 1 policier)", corps);
+    if (CAPTURES) {
+      await E(pg, function () { window.KtaAddons.cavale.essai.abattre("passant", 1.2, 3.2); });
+      await pause(pg, 4800);
+      await pg.screenshot({ path: path.join(CAPTURES, "cavale-390-corps.png") });
+    }
+
+    const plafond = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.viderTout();
+      const v0 = C.et().victimes.total, ids = [];
+      for (let i = 0; i < 33; i++) ids.push(S.abattre(i % 4 ? "passant" : "policier", (i % 6) * 1.5 - 4, 6 + Math.floor(i / 6) * 1.5));
+      await C.w(300);
+      const m = C.et().monde, reste = m.liste.filter(function (o) { return o.mort; }).map(function (o) { return o.id; });
+      return { morts: m.morts, corps: m.corps, flaques: m.flaques, premiers: ids.slice(0, 3).filter(function (i) {
+        return reste.indexOf(i) >= 0; }).length, derniers: ids.slice(3).every(function (i) { return reste.indexOf(i) >= 0; }),
+        victimes: C.et().victimes.total - v0 };
+    });
+    verifier(plafond.morts === 30 && plafond.corps === 30 && plafond.flaques === 30 && plafond.premiers === 0 &&
+      plafond.derniers && plafond.victimes === 33, "33 tués de plus : 30 corps au plus, les 3 plus anciens effacés " +
+      "avec leur flaque, les 33 victimes comptées", plafond);
+
+    // Écrasé au volant : traînée dans le sens de la voiture, pare-brise taché qui se dissipe.
+    const ecrase = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.figer(false);
+      await C.prendre(-58, 0, 0);
+      S.viderTout(); S.niveau(0); S.pietonsFiges(true);
+      const q = C.P(-49, 0.3);
+      S.poserA("passant", q.x, q.y);
+      S.vitesse(8); S.commande({ gaz: 0.5 });
+      let r = null;
+      for (let i = 0; i < 40 && !r; i++) {
+        await C.w(50);
+        if (C.et().renverses > 0) r = C.et();
+      }
+      S.commande({ frein: 1 });
+      await C.w(250);
+      S.commande(null); S.vitesse(0);
+      const m = C.et().monde, o = m.liste.find(function (x) { return x.mort; });
+      const juste = { morts: m.morts, trainees: m.trainees, flaques: m.flaques, sang: m.sang, cap: C.et().conduite.cap,
+        victimes: C.et().victimes, bandeau: C.et().vue.victimes, auVolant: C.et().conduite.auVolant };
+      return { juste: juste, mort: o };
+    });
+    const pb = ecrase.juste.sang;
+    verifier(ecrase.juste.morts === 1 && ecrase.juste.trainees === 1 && ecrase.juste.flaques === 1 && pb.taches >= 2 &&
+      pb.opacite > 0.8 && pb.ecran && pb.ecran.every(function (e) { return e[1] < 0.75 && e[0] > 0 && e[0] < 1; }) &&
+      ecrase.juste.victimes.passants >= 1, "passant écrasé : couché avec flaque et traînée, " + pb.taches +
+      " taches sur le pare-brise (au-dessus du tableau de bord)", ecrase.juste);
+    if (CAPTURES) await pg.screenshot({ path: path.join(CAPTURES, "cavale-390-pare-brise.png") });
+    const dissipe = await E(pg, async function () {
+      const C = window.__cv;
+      await C.w(3400);
+      const mi = C.et().monde.sang;
+      await C.w(1500);
+      const fin = C.et().monde.sang;
+      window.KtaAddons.cavale.essai.commande(null);
+      return { milieu: mi, fin: fin };
+    });
+    verifier(dissipe.milieu.opacite > 0 && dissipe.milieu.opacite < 0.88 && dissipe.fin.taches === 0,
+      "pare-brise : les taches pâlissent puis disparaissent (≈ 4,6 s)", dissipe);
+
+    // Fin de partie : détail des victimes, record de victimes, puis repartir efface les corps et remet à 0.
+    const finPartie = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      await C.descendre();
+      S.abattre("policier", 0, 5); S.abattre("passant", 1, 6);
+      await C.w(100);
+      const v = C.et().victimes;
+      S.aTerre("terre");
+      await C.w(300);
+      const carte = { fin: C.et().vue.fin, victimes: C.et().vue.finVictimes, records: C.et().records,
+        cle: JSON.parse(localStorage.getItem("myktamap_cavale_v1")) };
+      S.repartirTout();
+      for (let i = 0; i < 60 && C.et().fin; i++) await C.w(50);
+      await C.w(300);
+      return { v: v, carte: carte, apres: { morts: C.et().monde.morts, victimes: C.et().victimes, bandeau: C.et().vue.victimes,
+        record: C.et().vue.record, titre: C.et().vue.recordTitre } };
+    });
+    const vf = finPartie.v;
+    verifier(finPartie.carte.fin && finPartie.carte.victimes === "Victimes : " + vf.passants + " passants et " +
+      vf.policiers + " policiers" && finPartie.carte.records.victimes === vf.total &&
+      finPartie.carte.cle.victimes === vf.total && finPartie.carte.cle.cavale === 75 && finPartie.carte.cle.sang === true,
+    "à terre : « " + finPartie.carte.victimes + " », record de victimes (" + vf.total + ") gardé avec les autres " +
+      "sous myktamap_cavale_v1", finPartie);
+    verifier(finPartie.apres.morts === 0 && finPartie.apres.victimes.total === 0 && finPartie.apres.bandeau === "0" &&
+      finPartie.apres.record === "1:15 · 3\u00a0·\u00a0" + vf.total &&
+      finPartie.apres.titre.indexOf("victimes : " + vf.total) > 0,
+    "repartir (nouvelle partie) : corps effacés, compteur à 0, record de victimes au bandeau (" +
+      finPartie.apres.titre + ")", finPartie.apres);
+    if (CAPTURES) {
+      await E(pg, function () {
+        const S = window.KtaAddons.cavale.essai;
+        S.abattre("passant", 1, 5); S.abattre("passant", -1, 6); S.abattre("policier", 0, 7); S.aTerre("terre");
+      });
+      await pause(pg, 300);
+      await pg.screenshot({ path: path.join(CAPTURES, "cavale-390-fin-victimes.png") });
+      await pause(pg, 3000);
+    }
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    await pause(pg, 300);
+
+    // Case décochée : gardée sur l'appareil ; corps couchés sans flaque, gerbe, traînée ni pare-brise.
+    await lancerAvecCase(pg, false);
+    await pg.evaluate(outils);
+    const sans = await E(pg, async function () {
+      const C = window.__cv, S = C.S;
+      S.figer(true); S.viderTout(); S.niveau(0);
+      S.abattre("passant", 0.6, 5);
+      await C.w(100);
+      const tir = C.et().monde;
+      await C.w(1000);
+      const couche = C.et().monde;
+      S.figer(false);
+      await C.prendre(-58, 0, 0);
+      S.viderTout(); S.pietonsFiges(true);
+      const q = C.P(-49, 0.3);
+      S.poserA("passant", q.x, q.y);
+      S.vitesse(8); S.commande({ gaz: 0.5 });
+      for (let i = 0; i < 40 && !C.et().renverses; i++) await C.w(50);
+      await C.w(100);
+      const m = C.et().monde;
+      S.commande(null); S.vitesse(0);
+      return { sang: C.et().sang, gerbes: tir.sang.gerbes, couche: { morts: couche.morts, gisants: couche.gisants,
+        flaques: couche.flaques }, ecrase: { morts: m.morts, trainees: m.trainees, flaques: m.flaques, taches: m.sang.taches,
+        gerbes: m.sang.gerbes, renverses: C.et().renverses }, cle: JSON.parse(localStorage.getItem("myktamap_cavale_v1")) };
+    });
+    verifier(sans.sang === false && sans.gerbes === 0 && sans.couche.morts === 1 && sans.couche.gisants === 1 &&
+      sans.couche.flaques === 0 && sans.ecrase.renverses >= 1 && sans.ecrase.morts === 1 && sans.ecrase.trainees === 0 &&
+      sans.ecrase.flaques === 0 && sans.ecrase.taches === 0 && sans.ecrase.gerbes === 0 && sans.cle.sang === false,
+    "case « Sang » décochée : corps couchés, ni flaque, ni gerbe, ni traînée, ni pare-brise ; choix gardé", sans);
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    await pause(pg, 300);
+    const l3 = await lancerAvecCase(pg, true);
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    verifier(l3.case && !l3.coche, "relancé : la case revient décochée (gardée sur l'appareil)", l3);
+
+    // Ancien enregistrement abîmé : valeurs par défaut, sans erreur.
+    await E(pg, function () {
+      localStorage.setItem("myktamap_cavale_v1", JSON.stringify({ cavale: "x", niveau: null, victimes: -4, sang: "?" }));
+    });
+    const l4 = await lancerAvecCase(pg);
+    const abime = await E(pg, function () { const e = window.KtaAddons.cavale.etat(); return { records: e.records, sang: e.sang }; });
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    verifier(l4.coche && abime.records.cavale === 0 && abime.records.victimes === 0 && abime.sang === true,
+      "enregistrement abîmé : records à 0, case cochée, sans erreur", { l4: l4, abime: abime });
+    // Son de l'écrasement : la recette tourne sans erreur quand le contexte audio joue (sans geste réel, il peut
+    // rester suspendu : dit, pas compté).
+    const son = await E(pg, async function () {
+      const S = window.KtaAddonsCommun.son;
+      S.demarrer();
+      await new Promise(function (ok) { setTimeout(ok, 300); });
+      const ctx = S.etat().contexte;
+      if (ctx === "running") S.jouer("ecrase", 0.55, 30);
+      await new Promise(function (ok) { setTimeout(ok, 300); });
+      S.arreter();
+      return ctx;
+    });
+    if (son === "running") {
+      verifier(!avertSon.length, "son de l'écrasement (choc sourd et craquement) joué sans erreur", avertSon);
+    } else console.log("  ℹ️ son de l'écrasement non joué : contexte audio « " + son + " » sans geste réel");
+    verifier(t.erreurs.length === 0, "aucune erreur de page (sang, corps, victimes)", t.erreurs.slice(0, 3));
+  } finally {
+    if (t.erreurs.length) console.log("  erreurs : " + JSON.stringify(t.erreurs.slice(0, 3)));
+    await t.ctx.close();
+  }
+  if (CAPTURES) {
+    const c = await page(nav, { viewport: { width: 1280, height: 800 } });
+    try {
+      await planFictif(c.page, 12);
+      await ouvrir3D(c.page);
+      await lancerPartie(c.page);
+      await E(c.page, async function () {
+        const S = window.KtaAddons.cavale.essai, w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+        S.figer(true); S.vider(); S.niveau(3);
+        S.abattre("policier", -1, 5); S.abattre("passant", 1.5, 7); S.abattre("passant", 0.5, 3.5, 0.3);
+        S.poser("policier", 2.5, 9);
+        await w(5000);
+      });
+      await c.page.screenshot({ path: path.join(CAPTURES, "cavale-pc-corps.png") });
+    } finally { await c.ctx.close(); }
+    console.log("  ℹ️ captures sang : " + CAPTURES);
+  }
+}
+
+// § 34. Coût des corps aux crans 4 et 5 (grand réseau du § 31, même marche que le § 32) : sans corps, puis avec 30
+// corps couchés et leur flaque autour du départ. KTA_CAVALE_TEL=1 : processeur ralenti x4.
+async function sectionCorps(nav) {
+  console.log("Cavale — 34. coût des corps aux crans 4-5");
+  const t = await page(nav);
+  const pg = t.page;
+  try {
+    await planGrand(pg);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    if (TEL) {
+      const cdp = await t.ctx.newCDPSession(pg);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      console.log("  ℹ️ processeur ralenti x4 (KTA_CAVALE_TEL)");
+    }
+    const duree = Number(process.env.KTA_CAVALE_PRESSION_S) || 20;
+    const m = {};
+    for (const avec of [false, true]) {
+      for (const cran of [4, 5]) {
+        if (avec) {
+          await E(pg, async function () {
+            const S = window.KtaAddons.cavale.essai;
+            S.vider();
+            for (let i = 0; i < 30; i++) S.abattre(i % 3 ? "passant" : "policier", (i % 6) * 1.6 - 4, 3 + Math.floor(i / 6) * 1.6);
+            await new Promise(function (ok) { setTimeout(ok, 300); });
+          });
+        }
+        const r = await E(pg, "(" + mesurerPression.toString() + ")(" +
+          JSON.stringify({ cran: cran, dureeS: duree, v: 2.8, garderCorps: avec }) + ")");
+        const k = (avec ? "avec" : "sans") + cran;
+        m[k] = { ms: r.ms, msMax: r.msMax, corps: r.corps, agents: r.agents, voitures: r.voitures };
+        console.log("  ℹ️ cran " + cran + (avec ? ", 30 corps" : ", sans corps") + " : " + JSON.stringify(m[k]));
+      }
+    }
+    // Rendu : appels de dessin et triangles de la scène, 30 corps et leur flaque devant le joueur (pire cas : tous
+    // dans le champ), et images par seconde de la page (le jeu demande une image toutes les 33 ms au plus).
+    const rendu = await E(pg, async function () {
+      const S = window.KtaAddons.cavale.essai, K = window.KtaVue3D;
+      const w = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = async function () {
+        let n = 0;
+        const t0 = performance.now();
+        await new Promise(function (ok) {
+          const f = function () { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else ok(); };
+          requestAnimationFrame(f);
+        });
+        const k = K.etat();
+        return { appels: k.appels, triangles: k.triangles, ips: +(n / ((performance.now() - t0) / 1000)).toFixed(1) };
+      };
+      S.niveau(0); S.figer(true); S.vider();
+      await w(1500);
+      const sans = await lire();
+      for (let i = 0; i < 30; i++) S.abattre(i % 3 ? "passant" : "policier", (i % 6) * 1.6 - 4, 3 + Math.floor(i / 6) * 1.6);
+      await w(5200);
+      const avec = await lire();
+      S.figer(false);
+      return { sans: sans, avec: avec };
+    });
+    console.log("  ℹ️ rendu, 30 corps dans le champ : " + JSON.stringify(rendu));
+    await E(pg, function () { window.KtaAddons.cavale.quitter(); });
+    verifier(m.avec4.corps >= 25 && m.avec5.corps >= 25, "corps présents pendant la mesure (" + m.avec4.corps + ", " +
+      m.avec5.corps + ")", m);
+    verifier(m.avec5.ms < (TEL ? 4 : 1.5) && m.avec4.ms < (TEL ? 4 : 1.5), "temps du jeu par image aux crans 4 et 5 avec " +
+      "30 corps (" + (TEL ? "processeur x4" : "PC") + ") : " + m.avec4.ms + " / " + m.avec5.ms + " ms (sans corps " +
+      m.sans4.ms + " / " + m.sans5.ms + ")", m);
+    verifier(t.erreurs.length === 0, "aucune erreur de page pendant la mesure des corps", t.erreurs.slice(0, 3));
+  } finally {
+    if (t.erreurs.length) console.log("  erreurs : " + JSON.stringify(t.erreurs.slice(0, 3)));
+    await t.ctx.close();
+  }
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -1541,6 +1879,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (SEUL_SUITE) { await sectionsSuite(nav); throw FIN_SEULE; }
     if (SEUL_PASSANTS) { await sectionPassants(nav); throw FIN_SEULE; }
     if (SEUL_POLICE) { await sectionPression(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "sang") { await sectionSang(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "corps") { await sectionCorps(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "interface" && CAPTURES) { await capturesInterface(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
@@ -1620,8 +1960,8 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
       "pistolet : passant à 6 m touché, recherche au cran 2 (tirer), chargeur 12 → 11", tirs.pistolet);
     verifier(tirs.fusil.niveau === 3 && tirs.fusil.morts === 1 && tirs.fusil.munitions.chargeur === 4,
       "fusil à pompe : policier à 4 m abattu d'un coup (3 points), + 1 cran (agent touché)", tirs.fusil);
-    verifier(tirs.disparu.morts === 0 && tirs.disparu.policiers === 0, "touché à mort : tombe puis disparaît (sans sang)",
-      tirs.disparu);
+    verifier(tirs.disparu.morts === 1 && tirs.disparu.policiers === 0, "touché à mort : tombe et reste couché (corps, " +
+      "plus de policier debout)", tirs.disparu);
     verifier(tirs.vide.niveau === 0 && tirs.vide.munitions.chargeur === 0, "chargeur vide : pas de tir, pas de délit",
       tirs.vide);
 
@@ -1852,6 +2192,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     await sectionPassants(nav);
     // ── 32. Pression policière par cran (grand réseau fictif) ────────────────────────────────────────
     await sectionPression(nav);
+    // ── 33. Sang, corps et victimes ; 34. coût des corps aux crans 4-5 ───────────────────────────────
+    await sectionSang(nav);
+    await sectionCorps(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));
