@@ -14,6 +14,12 @@
 (function () {
   "use strict";
 
+  // Ordre de sort() sans argument (texte, unités UTF-16), écrit en clair : une empreinte doit rester stable.
+  function _ordreTexte(a, b) {
+    const x = String(a), y = String(b);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+
   const V = window.KtaVue3DInterne;
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
@@ -744,7 +750,7 @@
         out.push((o.userData.famille || "") + "|" + (o.visible ? 1 : 0) + "|" + o.renderOrder + "|" +
           g.position.count + "|" + somme(g.position) + "|" + somme(g.normal) + "|" + somme(g.color) + "|" + somme(g.uv));
       });
-      return out.sort();
+      return out.sort(_ordreTexte);
     };
     const tuiles = {};
     e.tuiles.forEach(function (t, k) { if (t.obj) tuiles[k] = objet(t.obj); });
@@ -766,7 +772,7 @@
       compteurs: { poiMasques: e.poiMasques, zonesDecoupees: e.zonesDecoupees, rideaux: e.rideaux.length,
         facesRemblais: e.facesRemblais, facesEboulis: e.facesEboulis, rubans: e.rubans, liseres: e.liseres,
         zonesTube: e.zonesTube, poiTube: e.poiTube, halos: e.halos,
-        piliersBras: e.piliersBras ? Array.from(e.piliersBras.keys()).sort() : [] },
+        piliersBras: e.piliersBras ? Array.from(e.piliersBras.keys()).sort(_ordreTexte) : [] },
       panneaux: e.panneaux.size };
   }
 

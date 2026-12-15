@@ -4,26 +4,29 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (vie, 5
-// gyrophares au trait pour la recherche, arme et munitions ou vitesse au volant, durée de la cavale et record,
-// Quitter ; boutons Tirer, Arme et Monter / Descendre au pouce, à droite ; viseur au centre et repère « touché » ;
-// au volant, un joystick-volant à gauche) et l'arme en main accrochée à la caméra (poing, pistolet, fusil à pompe).
+// addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (bandeau
+// compact en haut à gauche : vie, 5 étoiles de recherche, victimes, arme et munitions ou vitesse au volant, durée de
+// la cavale et records, Quitter ; boutons Tirer, Arme et Monter / Descendre au pouce, à droite ; viseur au centre et repère
+// « touché » ; au volant, un joystick-volant à gauche) et l'arme en main accrochée à la caméra (poing, pistolet,
+// fusil à pompe).
 // Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, touche, fin, liberer, etat, armeMonter, armeImage,
 // armeTir }. p.actions = { gachette(oui), arme(), quitter(), voiture() } (posé par cavale.js) ; le joystick-volant
 // écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas).
 // ⚠️ contrat : l'arme est dessinée PAR-DESSUS la scène (sans test de profondeur, ordre de rendu fixé), en couleurs
 // cuites non éclairées (la lampe, collée à la caméra, la délaverait) ; au volant elle est cachée et le tableau de bord
 // (conduite.js) prend sa place sur la caméra.
-// Couleurs de l'interface : jetons --kta-* (css/cavale.css), aucune en dur ; textes échappés (textContent).
+// Couleurs de l'interface : jetons --kta-* (css/cavale.css), aucune en dur ; textes échappés (textContent). Cœur de
+// la vie, étoiles et victimes : icônes de l'app (window.ktaIcone : heart, star, crosshair), une étoile pleine =
+// remplie en doré. Records en chiffres et icônes (trophy, star, crosshair : tient sur la ligne au téléphone), en
+// clair dans le title et l'aria-label.
 // 🩸 Reprise du contexte WebGL : armeMonter(p, ctx, true) refait l'arme sans rien libérer (objets morts).
 
 (function () {
   "use strict";
 
   const SVG = "http://www.w3.org/2000/svg";
-  // Icônes au trait (viewBox 24) : gyrophare, poing, pistolet, fusil à pompe.
+  // Icônes au trait des armes (viewBox 24) : poing, pistolet, fusil à pompe (absentes des icônes de l'app).
   const ICONES = {
-    gyro: ["M5 20h14", "M6 20v-2h12v2", "M8 18v-5a4 4 0 0 1 8 0v5", "M12 3v2", "M4.5 6.5l1.5 1.5", "M19.5 6.5L18 8"],
     poing: ["M7 11V8a1.5 1.5 0 0 1 3 0v2", "M10 10V7a1.5 1.5 0 0 1 3 0v3", "M13 10V8a1.5 1.5 0 0 1 3 0v3",
       "M16 11v-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-3"],
     pistolet: ["M3 8h16v4H9", "M9 12l-2 7H4l1.5-7", "M11 12v2h3", "M19 8V6"],
@@ -51,6 +54,13 @@
     return s;
   }
 
+  // Icône de l'app (js/ktaIcones.js) dans un span : le SVG est rendu par ktaIcone, jamais par du texte.
+  function _icoApp(parent, nom, cls) {
+    const e = _el(parent, "span", cls);
+    e.innerHTML = typeof window.ktaIcone === "function" ? window.ktaIcone(nom) : "";
+    return e;
+  }
+
   function _el(parent, tag, cls, txt) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -69,25 +79,30 @@
   function monter(p, ctx, t) {
     const racine = _el(null, "div", "cavale-racine"), h = {};
     const colonne = _el(racine, "div", "cavale-colonne"), carte = _el(colonne, "div", "cavale-carte");
-    const vie = _el(carte, "div", "cavale-vie");
-    _el(vie, "span", "cavale-nom", t("hud.vie"));
-    const jauge = _el(vie, "span", "cavale-jauge");
+    // Trois lignes serrées au téléphone (une seule sur grand écran, css) : vie et étoiles ; arme et durée ; record et
+    // Quitter.
+    const haut = _el(carte, "div", "cavale-haut");
+    h.vie = _el(haut, "div", "cavale-vie");
+    h.vie.setAttribute("role", "img");
+    _icoApp(h.vie, "heart", "cavale-coeur");
+    const jauge = _el(h.vie, "span", "cavale-jauge");
     h.viePlein = _el(jauge, "span", "cavale-plein");
-    h.vieVal = _el(vie, "span", "cavale-val", "100");
-    h.gyros = _el(carte, "div", "cavale-gyros");
-    h.gyros.setAttribute("role", "img");
-    h.gyro = [];
-    for (let i = 0; i < 5; i++) {
-      const g = _el(h.gyros, "span", "cavale-gyro");
-      g.appendChild(_icone("gyro", "cavale-ico"));
-      h.gyro.push(g);
-    }
+    h.vieVal = _el(h.vie, "span", "cavale-val", "100");
+    h.etoiles = _el(haut, "div", "cavale-etoiles");
+    h.etoiles.setAttribute("role", "img");
+    h.etoile = [];
+    for (let i = 0; i < 5; i++) h.etoile.push(_icoApp(h.etoiles, "star", "cavale-etoile"));
+    h.victimes = _el(haut, "div", "cavale-victimes");
+    h.victimes.setAttribute("role", "img");
+    _icoApp(h.victimes, "crosshair", "cavale-victimes-ico");
+    h.victimesVal = _el(h.victimes, "span", "cavale-victimes-val", "0");
     const ligne = _el(carte, "div", "cavale-ligne");
     h.armeNom = _el(ligne, "span", "cavale-arme-nom");
     h.munitions = _el(ligne, "span", "cavale-munitions");
-    h.meta = _el(carte, "div", "cavale-meta");
-    h.record = _el(carte, "div", "cavale-meta");
-    h.quitter = _el(carte, "button", "cavale-bouton", t("hud.quitter"));
+    h.meta = _el(ligne, "span", "cavale-meta cavale-duree");
+    const bas = _el(carte, "div", "cavale-bas");
+    h.record = _el(bas, "span", "cavale-meta");
+    h.quitter = _el(bas, "button", "cavale-bouton", t("hud.quitter"));
     h.quitter.type = "button";
     h.quitter.addEventListener("click", function () { p.actions.quitter(); });
     h.arme = _el(racine, "button", "cavale-changer");
@@ -121,6 +136,7 @@
     h.fin = _el(racine, "div", "cavale-fin");
     h.fin.hidden = true;
     h.finTitre = _el(h.fin, "div", "cavale-fin-titre");
+    h.finVictimes = _el(h.fin, "div", "cavale-fin-victimes");
     h.finTexte = _el(h.fin, "div", "cavale-fin-texte");
     h.racine = racine;
     h.armeAff = null;
@@ -135,14 +151,18 @@
     const vie = Math.max(0, Math.round(p.vie));
     h.viePlein.style.width = vie + "%";
     h.vieVal.textContent = String(vie);
+    h.vie.setAttribute("aria-label", t("hud.vie") + " : " + vie);
     h.racine.classList.toggle("cavale-vie-basse", vie <= 30);
     const n = p.niveau || 0, clignote = performance.now() - (p.monteT || 0) < 3000;
-    h.gyro.forEach(function (g, i) {
-      g.classList.toggle("cavale-gyro-allume", i < n);
-      g.classList.toggle("cavale-gyro-clignote", i < n && clignote);
-      g.classList.toggle("cavale-gyro-pair", i % 2 === 1);
+    h.etoile.forEach(function (e, i) {
+      e.classList.toggle("cavale-etoile-pleine", i < n);
+      e.classList.toggle("cavale-etoile-clignote", i < n && clignote);
     });
-    h.gyros.setAttribute("aria-label", t("hud.recherche") + " : " + n + " / 5");
+    h.etoiles.setAttribute("aria-label", t("hud.recherche") + " : " + n + " / 5");
+    const nv = p.victimes ? p.victimes.passants + p.victimes.policiers : 0;
+    h.victimesVal.textContent = String(nv);
+    h.victimes.setAttribute("aria-label", t("hud.victimes", { n: nv }));
+    h.victimes.title = h.victimes.getAttribute("aria-label");
     const c = p.conduite, m = c ? null : p.munitions[p.arme];
     h.armeNom.textContent = c ? t("hud.voiture") : t("hud." + p.arme);
     h.munitions.textContent = c ? Math.round(Math.abs(c.vitesse) * 3.6) + " km/h" :
@@ -163,10 +183,35 @@
       h.tirerIco.appendChild(_icone(p.arme, "cavale-ico"));
       h.arme.textContent = t("hud." + p.arme);
     }
-    h.meta.textContent = t("hud.cavale", { d: _duree((performance.now() - p.cavaleT) / 1000) });
-    const r = p.records || { cavale: 0, niveau: 0 };
-    h.record.textContent = t("hud.record", { d: _duree(r.cavale), n: r.niveau });
+    h.meta.textContent = _duree((performance.now() - p.cavaleT) / 1000);
+    h.meta.title = t("hud.cavale", { d: h.meta.textContent });
+    _records(h, p.records || { cavale: 0, niveau: 0, victimes: 0 }, t);
     h.tirer.disabled = !!p.fin;
+  }
+
+  // Records : coupe, « 2:14 · 3 », étoile, « · 7 », viseur ; le texte entier en title et aria-label ; refait seulement
+  // quand ils changent. Pas encore de record : la ligne ne garde que Quitter.
+  function _records(h, r, t) {
+    const cle = r.cavale + "/" + r.niveau + "/" + (r.victimes || 0);
+    if (h.recordCle === cle) return;
+    h.recordCle = cle;
+    h.record.textContent = "";
+    h.record.removeAttribute("title");
+    h.record.removeAttribute("aria-label");
+    if (!r.cavale) return;
+    const clair = t("hud.record", { d: _duree(r.cavale), n: r.niveau }) +
+      (r.victimes ? " · " + t("hud.recordVictimes", { n: r.victimes }) : "");
+    h.record.title = clair;
+    h.record.setAttribute("aria-label", clair);
+    h.record.setAttribute("role", "img");
+    _icoApp(h.record, "trophy", "cavale-record-ico cavale-record-coupe");
+    h.record.appendChild(document.createTextNode(_duree(r.cavale) + " · " + r.niveau));
+    _icoApp(h.record, "star", "cavale-record-ico");
+    if (r.victimes) {
+      // Espaces insécables : en tête d'un morceau de texte d'une boîte flex, une espace ordinaire disparaît.
+      h.record.appendChild(document.createTextNode("\u00a0·\u00a0" + r.victimes));
+      _icoApp(h.record, "crosshair", "cavale-record-ico");
+    }
   }
 
   function message(p, txt, ms) {
@@ -243,12 +288,15 @@
     p.coupMinuterie = setTimeout(function () { if (p.hud) p.hud.coup.classList.remove("cavale-coup-actif"); }, 140);
   }
 
-  function fin(p, titre, texte) {
+  // Carte de fin de partie (à terre, arrêté) : titre, victimes de la partie (passants et policiers), texte.
+  function fin(p, titre, texte, victimes) {
     const h = p.hud;
     if (!h) return;
     h.fin.hidden = !titre;
     if (!titre) return;
     h.finTitre.textContent = titre;
+    h.finVictimes.textContent = victimes || "";
+    h.finVictimes.hidden = !victimes;
     h.finTexte.textContent = texte || "";
   }
 
@@ -367,11 +415,15 @@
   function etat(p) {
     const h = p.hud, a = p.armeVue;
     return { hud: !!h && !!h.racine.parentNode,
-      gyros: h ? h.gyro.filter(function (g) { return g.classList.contains("cavale-gyro-allume"); }).length : 0,
-      clignote: h ? h.gyro.some(function (g) { return g.classList.contains("cavale-gyro-clignote"); }) : false,
+      etoiles: h ? h.etoile.filter(function (e) { return e.classList.contains("cavale-etoile-pleine"); }).length : 0,
+      etoilesSvg: h ? h.etoiles.querySelectorAll("svg.kta-ico-star").length : 0,
+      clignote: h ? h.etoile.some(function (e) { return e.classList.contains("cavale-etoile-clignote"); }) : false,
       vie: h ? h.vieVal.textContent : null, arme: h ? h.armeNom.textContent : null,
       munitions: h ? h.munitions.textContent : null, fin: h ? !h.fin.hidden : false,
       finTitre: h && !h.fin.hidden ? h.finTitre.textContent : null,
+      finVictimes: h && !h.fin.hidden && !h.finVictimes.hidden ? h.finVictimes.textContent : null,
+      victimes: h ? h.victimesVal.textContent : null, victimesSvg: h ? h.victimes.querySelectorAll("svg").length : 0,
+      record: h ? h.record.textContent : null, recordTitre: h ? h.record.title : null,
       viseur: !!h && !h.viseur.hidden, touche: !!h && h.viseur.classList.contains("cavale-viseur-touche"),
       voiture: h && !h.voiture.hidden ? h.voiture.textContent : null, volant: !!h && !h.volant.hidden,
       tirer: !!h && !h.tirer.hidden,

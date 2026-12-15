@@ -2593,7 +2593,7 @@ icônes.
   `myktamap_v3d_limiter_portee_v1`, libellé complet « … (anti-crash mémoire) » dans le titre ; décoché : question
   `ktaConfirm`, cran « Tout le plan » au bout du curseur de portée ; recoché à chaque ouverture au doigt), tous de cet
   appareil ; trois curseurs, ☀️ et 🛡️ `disabled` quand une greffe fige les réglages (`reglagesFiges`), titre suffixé
-  « indisponible pendant une partie » ; effets : `vue3d.md` § Lampe et › Limiter la portée), puis
+  « indisponible pendant une partie » ; effets : `vue3d.md` § Contrats › Lampe et › 🛡️ Limiter la portée), puis
   🏗️ **Niveaux** (plan multi-niveau seulement, `.kta-v3d-niveaux-vus`) : le nom sur sa ligne, dessous trois choix
   exclusifs côte à côte, Voisins / Tous / Le mien (`aria-pressed`, pastille ronde au lieu de la case,
   `myktamap_v3d_niveaux_vus_v1`, cet appareil ; au doigt, Voisins à chaque ouverture ; effets : `vue3d.md`

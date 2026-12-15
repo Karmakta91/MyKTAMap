@@ -29,6 +29,10 @@
   ou Structures. Un passage bas sous une dalle se déclare par un sol relevé ou une chatière.
 - **FR en dur restant** — tri complet fait le 09/10. Assumé : `confadmin.html` (100 % FR), motifs de config
   invalide de `ktaExtensions.js`, `Error` techniques. Le reste se migre au fil de l'eau, quand on touche le module.
+- **Photos et export : 4 cas iPhone jamais joués, acceptés** (KARMA, 14/12/2026). Ouverts le 12/10 : réimport d'une
+  session ZIP, refus au-delà de 5 photos, analyse d'un gros plan depuis l'accueil (Safari ≥ 16.4), export image d'un
+  plan tuilé hors ligne. L'export PNG et le réimport de session sont dans le smoke de la porte (Chromium) ; les deux
+  autres ne sont vus nulle part sur iPhone. Rouvrir sur un bug signalé du terrain.
 
 ## Enterré volontairement — ne pas repayer
 

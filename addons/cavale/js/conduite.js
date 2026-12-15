@@ -39,7 +39,13 @@
     fovPlus: 9,
     // Renverser : un personnage à `renverserR` m de la caisse (cercles), voiture à plus de `renverserV` m/s.
     renverserV: 1.5, renverserR: 0.35, cercleR: 0.72,
-    descendreM: [1.7, 2.3]
+    descendreM: [1.7, 2.3],
+    // Moteur (son continu) : grave et sourd, ralenti presque muet. Régime (Hz) = hz[0] + hz[1] × vitesse relative
+    // (+ hzGaz pied au plancher) ; force = force[0] + force[1] × vitesse relative (+ forceGaz) ; passe-bas à
+    // filtre[0] + filtre[1] × régime Hz, sans résonance ; la pédale est lissée (`gazLisseS`) et le régime glisse
+    // (`glisseS`) : ni à-coup ni sifflement quand on lâche ou reprend l'accélérateur.
+    moteur: { hz: [32, 48], hzGaz: 3, force: [0.012, 0.07], forceGaz: 0.012, filtre: [160, 1.5], glisseS: 0.35,
+      gazLisseS: 0.4 }
   };
   // Tableau de bord, en unités de dessin (origine au milieu du bas de l'écran, y vers le haut) : planche sur toute la
   // largeur, volant au milieu dont on ne voit que le haut, compteur vu à travers le volant, 4 voyants dans un boîtier
@@ -77,7 +83,7 @@
       vMaxVue: 0, renverses: 0 };
     _V().placer(ctx, v);
     _tableau(p, ctx);
-    if (_C().son.continu("moteur", _recetteMoteur(p))) _C().son.regler("moteur", 0.08);
+    if (_C().son.continu("moteur", _recetteMoteur(p))) _C().son.regler("moteur", REGLES.moteur.force[0]);
     return { vol: vol, civile: civile, lieu: { x: v.x, y: v.y } };
   }
 
@@ -200,9 +206,10 @@
     if (Math.abs(ctx.camera.fov - fov) > 0.05) { ctx.camera.fov = fov; ctx.camera.updateProjectionMatrix(); }
     _tableauImage(p, ctx);
     if (p.moteur) {
-      const k = Math.abs(c.vitesse) / R.vMax;
-      p.moteur.regime(42 + 95 * k + (cmd.gaz ? 8 : 0));
-      _C().son.regler("moteur", 0.08 + 0.14 * k + (cmd.gaz ? 0.04 : 0));
+      const M = R.moteur, k = Math.abs(c.vitesse) / R.vMax;
+      c.gaz = (c.gaz || 0) + ((cmd.gaz > 0 ? 1 : 0) - (c.gaz || 0)) * Math.min(1, dt / M.gazLisseS);
+      p.moteur.regime(M.hz[0] + M.hz[1] * k + M.hzGaz * c.gaz);
+      _C().son.regler("moteur", M.force[0] + M.force[1] * k + M.forceGaz * c.gaz);
     }
     return out;
   }
@@ -351,20 +358,25 @@
 
   // ── Son du moteur ───────────────────────────────────────────────────────────────────────────────────
 
-  // Moteur : deux dents de scie désaccordées dans un passe-bas ; p.moteur.regime(Hz) suit la vitesse.
+  // Moteur : un triangle (harmoniques impaires qui décroissent vite) doublé d'un sinus à la même hauteur (fondamentale
+  // renforcée, sans battement), dans un passe-bas sans résonance ; p.moteur.regime(Hz) suit la vitesse en glissant.
+  // 🩸 Pas de dent de scie ni de second oscillateur désaccordé : leurs harmoniques aiguës et leur battement
+  // (« wa-wa-wa ») sont ce qui agaçait à la longue.
   function _recetteMoteur(p) {
     return function (ac, sortie) {
-      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter();
-      o1.type = "sawtooth"; o2.type = "sawtooth";
-      o1.frequency.value = 42; o2.frequency.value = 42 * 1.012;
-      f.type = "lowpass"; f.frequency.value = 520; f.Q.value = 2;
-      o1.connect(f); o2.connect(f); f.connect(sortie);
+      const M = REGLES.moteur, hz = M.hz[0];
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), g2 = ac.createGain(), f = ac.createBiquadFilter();
+      o1.type = "triangle"; o2.type = "sine";
+      o1.frequency.value = hz; o2.frequency.value = hz;
+      g2.gain.value = 0.6;
+      f.type = "lowpass"; f.frequency.value = M.filtre[0] + M.filtre[1] * hz; f.Q.value = 0.5;
+      o1.connect(f); o2.connect(g2); g2.connect(f); f.connect(sortie);
       o1.start(); o2.start();
-      p.moteur = { regime: function (hz) {
+      p.moteur = { regime: function (r) {
         const t = ac.currentTime;
-        o1.frequency.setTargetAtTime(hz, t, 0.1);
-        o2.frequency.setTargetAtTime(hz * 1.012, t, 0.1);
-        f.frequency.setTargetAtTime(380 + hz * 4, t, 0.1);
+        o1.frequency.setTargetAtTime(r, t, M.glisseS);
+        o2.frequency.setTargetAtTime(r, t, M.glisseS);
+        f.frequency.setTargetAtTime(M.filtre[0] + M.filtre[1] * r, t, M.glisseS);
       } };
       return { arreter: function () { o1.stop(); o2.stop(); } };
     };

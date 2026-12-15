@@ -6,6 +6,12 @@
 
 ## Fonctionnalités
 
+- **POI de passage raccordés sans tracé, hors d'un débouché** — dans un débouché, un escalier ou un puits posé dans le
+  contour est déjà raccordé d'office aux deux niveaux ; ailleurs, il faut des tracés et des raccords validés. Étendre
+  le raccord par la position du POI. Sorti du backlog le 14/12/2026. Déclencheur : un plan réel qui le demande.
+- **Plein écran sur iPhone** — étude et page de test prêtes, non intégrées (branches `etude-plein-ecran` du community et
+  de MyKTAMap-doc). Verdict : défauts WebKit en haut et en bas, gain cosmétique en portrait. Sorti du backlog le
+  14/12/2026. Déclencheur : une version d'iOS qui corrige ces défauts (15 min de test des variantes B, A, D d'abord).
 - **Couper une structure en deux par un trait** — l'inverse de « Additionner », pour une fusion de trop au-delà de
   l'annulation ou un pilier mal détecté d'un seul tenant. Sorti du backlog le 07/12/2026 (KARMA : pas de besoin pour le moment).
 - **Affiner des structures déjà posées** — le lissage et le redressement des contours de la détection, appliqués à une

@@ -40,11 +40,6 @@
   `qui: Claude · action: topo (étapes, déclencheur, relance) puis QCM et lot · fini: parcours au premier démarrage
   et relançable, checkup vert · depuis: 04/12/2026 · taille: M · id: tracker-onboarding`
 
-- **Test appareil : photos et export** — réimport d'une session ZIP ; refus au-delà de 5 photos ; analyse d'un gros
-  plan depuis l'accueil (Safari ≥ 16.4) ; export image d'un plan tuilé hors-ligne.
-  `qui: KARMA · action: jouer les 4 cas sur iPhone · fini: 4 cas vus conformes, ou bugs ouverts · depuis: 12/10/2026
-  · taille: S · id: test-appareil-photos-export`
-
 ## Ensuite
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
@@ -53,8 +48,6 @@
   `qui: KARMA · action: séance terrain T1 à T5 de docs/ETUDE_PRECISION_TRACKER_SEANCE.md, réglages à l essai éteints puis allumés
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
-
-
 
 - **Thème clair : nettoyer les surcharges historiques** — 997 → 952 sélecteurs le 05/12 (relevé étendu à la Vue
   OSM, à la carte de repli d'entrée, aux sous-fenêtres). Restent ≈ 545 jamais atteints (Secours, itinéraire, fiches
@@ -70,17 +63,6 @@
   · fini: tailles en jetons, plus aucune valeur hors échelle dans css/ · depuis: 20/10/2026 · taille: L
   · id: echelle-typographique`
 
-- **Vue 3D : chargement à la demande (phase 2 du découpage)** — phase 1 faite : vue3d.js en huit fichiers chargés
-  ensemble (`vue3d.md` § Fichiers de la vue 3D). Mesure : scripts prêts en ~50 ms sur ~880 ms jusqu'à la
-  première image (téléphone émulé, ×4) ; la phase 2 ne gagnerait qu'une part de ces 50 ms. À décider sur ce chiffre.
-  `qui: KARMA · action: décider la phase 2 sur la mesure (reco : ne pas la faire) · fini: décision écrite, entrée close ou lot ouvert · depuis: 02/12/2026 · taille: M · id: vue3d-decoupage-fichier`
-
-- **POI de passage raccordés sans tracé, hors d'un débouché** — dans un débouché, un escalier ou un puits posé dans
-  le contour est raccordé d'office aux deux niveaux ; ailleurs, il faut encore des tracés et des raccords validés.
-  Étendre l'idée (raccord par la position du POI) si l'usage le demande.
-  `qui: Claude · action: topo quand un plan réel le demande · fini: POI de passage raccordé sans tracé, checkup vert
-  · depuis: 04/12/2026 · taille: M · id: poi-passage-sans-trace`
-
 - **Téléchargement de fichier commun, repli partage iPhone** — la fonction commune existe (`utils.js >
   ktaEnregistrerFichier` : Blob, download, partage iOS) mais 2 modules seulement y passent ; 24 recopient encore le
   lien Blob + `download` (secoursMode, sessionExporter, refonteInterface…). ✅ vérifié 05/12/2026 (grep).
@@ -94,6 +76,38 @@
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
 
+- **Textes insérés en HTML : infobulle de l'Éditeur de données et `ktaConfirm`** — le nom d'un point (synchronisé
+  depuis un autre membre en pro) part en HTML dans l'infobulle « voir sur la carte » (`tableEditor.js`, `bindTooltip`) ;
+  `ktaConfirm` insère texte et libellés en HTML sans garde-fou. CSP : HTML seulement, aucun script. Audit pro du 12/12.
+  `qui: Claude · action: ktaEsc dans l'infobulle, ktaConfirm échappé par défaut avec opts.html explicite et cliquet
+  · fini: nom piégé affiché en texte, garde-fou bloquant · depuis: 12/12/2026 · taille: S · id: html-infobulle-confirm`
+
+- **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
+  qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
+  un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
+  `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
+  inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
+
+- **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
+  GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
+  point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
+  `qui: Claude · action: topo (contenu, ce qui est lisible sans ouvrir le plan) puis lot
+  · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
+  · taille: S · id: home-fiche-poi`
+
+- **Carte 2D : structures d'un niveau qui recoupe le niveau affiché** — au niveau du dessus d'un niveau haut (plancher
+  entre les deux), les piliers du dessous qui montent jusqu'en haut arrêtent le pas en 3D (vue3dNiveaux.js >
+  _niveauxQuiBloquent) mais n'apparaissent pas sur la carte de ce niveau. Les montrer en grisé, non éditables. KARMA 06/12/2026.
+  `qui: Claude · action: topo (grisé, filtres, exports) puis lot · fini: au niveau du dessus, les
+  structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
+  · taille: S · id: carte-structures-recoupe`
+
+- **Checkups qui échouent hors de leur cadre** — sous WebKit : photosPoi (Blob refusé par IndexedDB sous Windows) et 5
+  « réglages » (charge simulée par CDP, propre à Chromium) ; sans relevé fictif (copie de travail) : osm-empilement,
+  calage-projection, rotation-manuelle, plan-hd. Présents sur la base : à rendre conditionnels, avec la raison.
+  `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
+  · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
+
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
@@ -101,6 +115,12 @@
   sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise, à trancher).
   `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
+
+- **Checkup Cavale : deux tests de la police instables** — § 23 (la voiture de police s'arrête à 14,8-15,0 m du point
+  connu sans déposer ses agents : 3 KO sur une dizaine de passages, dont sur la base) et § 24 (le cran monte à 5 en
+  renversant un agent pendant le test ; borne relevée dans le lot `cavale-sang`, cause non prouvée).
+  `qui: Claude · action: lot S, rejouer en boucle § 23-24, trouver la cause (seuil d'arrêt, hasard des trajets), corriger
+  · fini: 10 passages de KTA_CAVALE_SEUL=voiture sans KO · depuis: 15/12/2026 · taille: S · id: cavale-checkup-instable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
@@ -110,12 +130,6 @@
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
-
-- **Plein écran iPhone : étude en pause** — étude et page de test prêtes, non intégrées (branches etude-plein-ecran
-  du community et de MyKTAMap-doc, doc d'abord). Verdict : défauts WebKit en haut et en bas, gain cosmétique en
-  portrait ; 15 min de test sur l'iPhone avant tout lot. Mis de côté par KARMA le 04/12/2026.
-  `qui: KARMA · action: dire quand reprendre (version d iOS, test des variantes B puis A et D) · fini: verdict sur
-  appareil, lot ou fermeture · depuis: 04/12/2026 · taille: S · id: plein-ecran-iphone`
 
 - **`security.txt` à renouveler** — ici et dans `MyKTAMap-doc/racine-publique/` (RFC 9116), expire le 22/10/2027 : périmé
   compte comme absent pour les outils de réputation.
@@ -128,40 +142,10 @@
   `qui: Claude · action: reproduire puis replier sur _ktaBuiltinIconUrls · fini: icônes du catalogue affichées, checkup
   le prouve · depuis: 08/12/2026 · taille: S · id: accueil-poi-icones-sans-config`
 
-- **Vue 3D : rejouer une sortie du Carnet** — la caméra suit la trace d'une sortie enregistrée.
-  `qui: Claude · action: QCM puis lot · fini: sortie rejouée en 3D, checkup le prouve · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie
-  · après: tracker-precision-pas`
+- **Vue 3D : rejouer une trace (replay du tracker, sortie du Carnet)** — le replay (`js/trackerReplay.js` : trace
+  entière, marqueur mobile, 0,5× à 10×) ne joue que sur la carte 2D. Le rejouer en 3D à hauteur d'yeux, depuis le replay
+  ou une sortie du Carnet, en reprenant le survol de l'itinéraire (`js/itiSurvol.js`) plutôt qu'une deuxième caméra.
+  `qui: Claude · action: topo (entrée, vitesse, pause, niveaux) puis QCM et lot · fini: une trace se rejoue en 3D comme
+  en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
 ## Entrant
-
-- **Replay du tracker en vue 3D** — le replay (`js/trackerReplay.js` : trace entière, marqueur mobile, 0,5× à 10×) ne
-  joue que sur la carte 2D. Le rejouer aussi dans la vue 3D, à hauteur d'yeux, en reprenant ce que fait le survol de
-  l'itinéraire (`js/itiSurvol.js`, `vue3d.md` § Survol) plutôt qu'une deuxième caméra. Demande KARMA 07/12/2026.
-  `qui: Claude · action: topo (entrée depuis le replay ou la 3D, vitesse, pause, niveaux) puis QCM · fini: un replay
-  se joue en 3D comme en 2D, checkup vert · depuis: 07/12/2026 · taille: M · id: replay-tracker-3d`
-- **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
-  qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
-  un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
-  `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot après le merge v2.37.0 · fini: positions GPS
-  inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
-- **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
-  GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
-  point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
-  `qui: Claude · action: topo (contenu, ce qui est lisible sans ouvrir le plan) puis lot après le merge v2.37.0
-  · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
-  · taille: S · id: home-fiche-poi`
-- **Carte 2D : structures d'un niveau qui recoupe le niveau affiché** — au niveau du dessus d'un niveau haut (plancher
-  entre les deux), les piliers du dessous qui montent jusqu'en haut arrêtent le pas en 3D (vue3dNiveaux.js >
-  _niveauxQuiBloquent) mais n'apparaissent pas sur la carte de ce niveau. Les montrer en grisé, non éditables. KARMA 06/12/2026.
-  `qui: Claude · action: topo (grisé, filtres, exports) puis lot après le merge v2.37.0 · fini: au niveau du dessus, les
-  structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
-  · taille: S · id: carte-structures-recoupe`
-- **Checkups qui échouent hors de leur cadre** — sous WebKit : photosPoi (Blob refusé par IndexedDB sous Windows) et 5
-  « réglages » (charge simulée par CDP, propre à Chromium) ; sans relevé fictif (copie de travail) : osm-empilement,
-  calage-projection, rotation-manuelle, plan-hd. Présents sur la base : à rendre conditionnels, avec la raison.
-  `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
-  · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
-- **ui.md : 2 renvois vers vue3d.md à reprendre** — « vue3d.md § Lampe › Limiter la portée » ne correspond à aucun
-  titre exact de vue3d.md depuis le déménagement de la doc 3D.
-  `qui: Claude · action: pointer le titre réel · fini: renvois sur un titre existant · depuis: 05/12/2026 · taille: XS
-  · id: ui-renvois-vue3d`

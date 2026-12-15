@@ -26,8 +26,17 @@
   "use strict";
 
   const REGLES = {
-    civiles: 3, vitesse: 5, police: [0, 0, 1, 1, 2, 2], vitessePolice: 7.5, accel: 3, freinage: 9,
+    // Voitures de police par cran (0 à 5) qui roulent vers le point connu, et patrouilles en plus (au hasard autour du
+    // joueur, gyrophare sans sirène). 🩸 Ne jamais nommer une clé `police` : c'est la couleur plus bas (une clé en
+    // double prend la dernière valeur : le quota lisait un caractère de la couleur, 0 voiture aux crans 2 et 4, 5 au 5).
+    civiles: 3, vitesse: 5, policeParCran: [0, 0, 1, 1, 2, 3], patrouillesParCran: [0, 0, 0, 0, 1, 1],
+    // Vitesse d'une voiture de police en route (m/s) : + vitesseParCran au-dessus du cran 2 ; au cran `chasseDesCran`
+    // et plus, une voiture qui voit le joueur au volant le suit au lieu de s'arrêter déposer ses agents.
+    vitessePolice: 7.5, vitesseParCran: 1.5, chasseDesCran: 3, accel: 3, freinage: 9,
     deposerM: 14, voitM: 22, apparitionM: [20, 45], apparitionPoliceM: [30, 55], quitteM: 40,
+    // Voiture de police garée après son dépôt : repart vers le point connu quand la police en apprend un autre (après
+    // `repartS` s), retirée hors de vue à plus de quitteM ; patrouille retirée hors de vue à plus de `patrouilleQuitteM`.
+    repartS: 4, patrouilleQuitteM: 70,
     // Évitement : obstacle à moins de `devantM` m devant le pare-chocs, dans la largeur (demi-largeur + marge) ; écart
     // sur le côté jusqu'à `ecartMax` m (à `ecartV` m/s, vitesse × `lentEcart`) si la place est libre, sinon frein ;
     // demi-tour après `demiTourS` s à l'arrêt.
@@ -314,11 +323,15 @@
         couleur: V.couleurs[Math.floor(Math.random() * V.couleurs.length)] });
     }
     const police = p.voitures.filter(function (v) {
-      return v.police && v.etat !== "depart" && v.etat !== "barrage";
-    }).length;
-    if (police < (V.police[niv] || 0)) {
+      return v.police && v.etat !== "depart" && v.etat !== "barrage" && v.etat !== "patrouille";
+    }).length, patrouilles = p.voitures.filter(function (v) { return v.police && v.etat === "patrouille"; }).length;
+    const reagit = t >= (p.reactionFin || 0);
+    if (reagit && police < (V.policeParCran[niv] || 0)) {
       const a = _depart(p, ctx, p.connue || ctx.pos, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
       if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "approche", police: true, couleur: V.police });
+    } else if (reagit && patrouilles < (V.patrouillesParCran[niv] || 0)) {
+      const a = _depart(p, ctx, ctx.pos, V.apparitionPoliceM[0], V.apparitionPoliceM[1]);
+      if (a) _nouvelle(p, ctx, { x: a.x, y: a.y, noeud: a.noeud, etat: "patrouille", police: true, couleur: V.police });
     }
     const B = V.barrage;
     if (niv >= B.desCran && p.conduite && !(p.essai && p.essai.sansBarrage) && t - (p.barrageT || -1e9) >
@@ -526,7 +539,7 @@
       const c = _carteCible(p, ctx, t);
       let bd = c ? c.dist[k] : Infinity;
       if (c) voisins.forEach(function (x) { if (c.dist[x] < bd) { bd = c.dist[x]; n = x; } });
-      if (n < 0) { v.etat = "garee"; v.vitesse = 0; p.deposer.push(v); return; }
+      if (n < 0) { _garer(p, v, t); return; }
     } else {
       const autres = voisins.filter(function (x) { return x !== v.prec; });
       const l = autres.length ? autres : voisins;
@@ -534,6 +547,12 @@
     }
     v.prec = k;
     v.noeud = n;
+  }
+
+  // Voiture de police arrêtée pour déposer ses agents (elle retient ce que savait la police : repartS, _rouler).
+  function _garer(p, v, t) {
+    v.etat = "garee"; v.vitesse = 0; v.depose = true; v.gareeT = t; v.connueN = p.connueN;
+    p.deposer.push(v);
   }
 
   function _demiTour(v) {
@@ -562,6 +581,20 @@
       } else if (d > B.quitteM) supprimer(p, v);
       return;
     }
+    if (v.police && v.depose && v.etat === "garee" && pense) {
+      // Garée après un dépôt (jamais une voiture posée par un essai) : elle repart si la police apprend une autre place
+      // loin d'elle, ou disparaît hors de vue (une autre viendra plus près).
+      const k = p.connue;
+      if (d > V.quitteM && ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)) { supprimer(p, v); return; }
+      if (k && v.connueN !== p.connueN && t - v.gareeT > V.repartS * 1000 && _d(v, k, sc) > 2 * V.deposerM) {
+        v.etat = "approche"; v.noeud = null; v.depose = false;
+      }
+    }
+    if (v.police && v.etat === "patrouille" && pense) {
+      const voit = d <= V.voitM && !ctx.ligneBloquee(pos.x, pos.y, v.x, v.y) && !p.fin;
+      if (voit) { p.vuParPolice = true; v.etat = "approche"; v.noeud = null; }
+      else if (d > V.patrouilleQuitteM && ctx.ligneBloquee(pos.x, pos.y, v.x, v.y)) { supprimer(p, v); return; }
+    }
     if (STATIQUES[v.etat]) return;
     if (v.etat === "choc") {
       v.vitesse = 0;
@@ -574,11 +607,9 @@
     if (v.police && v.etat === "approche" && pense) {
       const cible = p.connue || pos, voit = d <= V.voitM && !ctx.ligneBloquee(pos.x, pos.y, v.x, v.y) && !p.fin;
       if (voit) p.vuParPolice = true;
-      if (_d(v, cible, sc) <= V.deposerM || voit) {
-        v.etat = "garee"; v.vitesse = 0;
-        p.deposer.push(v);
-        return;
-      }
+      // Le joueur au volant, vu, aux crans hauts : elle le suit (le point connu le suit aussi) au lieu de s'arrêter.
+      const chasse = voit && !!p.conduite && (p.niveau || 0) >= V.chasseDesCran;
+      if (!chasse && (_d(v, cible, sc) <= V.deposerM || voit)) { _garer(p, v, t); return; }
     }
     const R = routes(p, ctx);
     if (!R.aretes) { supprimer(p, v); return; }
@@ -591,7 +622,9 @@
     const lx = nd.x - v.bx, ly = nd.y - v.by, l = Math.hypot(lx, ly);
     if (l < 0.3 * sc) { _noeudSuivant(p, ctx, v, t); return; }
     const u = { x: lx / l, y: ly / l }, n = { x: -u.y, y: u.x };
-    let cible = (v.police && v.etat === "approche" ? V.vitessePolice : V.vitesse) * V.etatV[v.degats || 0];
+    const vPolice = V.vitessePolice + V.vitesseParCran * Math.max(0, (p.niveau || 0) - 2);
+    let cible = (v.police && (v.etat === "approche" || v.etat === "patrouille") ? vPolice : V.vitesse) *
+      V.etatV[v.degats || 0];
     const b = _dansVoie(ctx, v, u, n, v.decal, obs, 0.2);
     if (b) {
       // L'écart (jusqu'à 18 lectures de la règle de la place) se décide aux images de pensée (15 Hz), gardé entre deux
@@ -713,7 +746,7 @@
   function sireneLaPlusProche(p, ctx) {
     let best = null;
     (p.voitures || []).forEach(function (v) {
-      if (!v.police) return;
+      if (!v.police || v.etat !== "approche") return;
       const d = _d(v, ctx.pos, ctx.sc);
       if (!best || d < best.d) best = { x: v.x, y: v.y, d: d };
     });
