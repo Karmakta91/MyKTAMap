@@ -4710,9 +4710,10 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   min-height: 100dvh;
 }
 
-/* Loader-grid : pile verticale mobile/tablette (≤ 1023px), grid sur desktop (≥ 1024px).
-
-
+/* Loader-grid : pile verticale au téléphone, à la tablette et en portrait ; grille de trois colonnes à partir de
+   1024 px de large en paysage.
+   🩸 Pas de grille en portrait : sur une tablette de 1024 × 1366, la Vue OSM, coincée entre deux rails fixes,
+   tombait à ~260 px de large sur 1 000 de haut (moins encore avec des noms de plans longs).
    🩸 flex column et non `display: contents` : sur Safari iOS, contents se réévalue mal aux rotations
    (grid PC / contents mobile) ; un ZIP glissé en portrait puis rotation aller-retour laissait l'aperçu et
    le bouton Charger à la largeur paysage. Même rendu, évaluation déterministe à chaque resize. */
@@ -4724,7 +4725,7 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   gap: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px) and (orientation: landscape) {
   /* box bord à bord, padding horizontal interne pour aérer le contenu */
   #planLoaderBox {
     padding-left: 56px;
@@ -4983,6 +4984,11 @@ html.kta-theme-light .kta-osm-home-bandeau .kta-osm-home-fullscreen.kta-osm-home
   flex: 1 1 auto;
   min-height: 220px;
   background: var(--kta-fond);
+}
+/* Tablette en pile (portrait) : la carte suit la hauteur de l'écran au lieu de rester à la hauteur du téléphone.
+   Paysage ≥ 1024 px : la grille la remplace (.loader-col-osm), sans effet ici. */
+@media (min-width: 700px) and (min-height: 900px) {
+  .kta-osm-home-map { min-height: clamp(220px, 32vh, 480px); }
 }
 .kta-osm-home-footer {
   padding: 4px 10px;

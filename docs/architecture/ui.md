@@ -2331,6 +2331,18 @@ Résultat mesuré après : 0 px caché et primaire visible sur toutes les config
 - ❌ Passer la grille Outils en `auto-fit` — la règle de l'orphelin n'est juste que pour deux colonnes.
 - ❌ Redonner une grille à `.kta-loader-top-row`.
 - ❌ Sortir la recherche du header pour la remettre dans une colonne.
+- ❌ Rendre la grille à un écran en **portrait** (cf. ci-dessous).
+
+### 📱 Tablette : la grille en paysage seulement
+
+La grille de trois colonnes (`@media (min-width: 1024px) and (orientation: landscape)`) ne s'applique qu'en
+paysage. Une tablette de 1024 × 1366 (iPad 13 pouces en portrait) passait la barre des 1024 px : la Vue OSM,
+coincée entre la colonne des plans (jusqu'à 420 px) et le rail Actions (300 px), tombait à ~260 px de large sur
+~1 000 de haut, moins encore avec des noms de plans longs. En portrait, l'accueil garde la pile de la tablette de
+820 px (plans, Vue carte, Ajouter un plan, Outils), et la carte du widget suit la hauteur de l'écran
+(`clamp(220px, 32vh, 480px)` dès 700 px de large et 900 px de haut ; téléphone inchangé à 220 px). Le reste des
+règles PC de l'accueil (en-tête sur une ligne, bande profil amincie, pied) vaut aussi en portrait.
+En paysage, une tablette (1366 × 1024, 1180 × 820) a le même accueil qu'un PC de cette taille.
 
 ---
 
