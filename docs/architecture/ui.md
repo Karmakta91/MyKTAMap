@@ -2481,12 +2481,19 @@ paysage et grand téléphone (+ thème clair), chaque groupe à panneau et le Fo
 dernier bouton sous le doigt, rien au-dessus de l'en-tête, rubrique, liste qui change,
 rotation panneau ouvert.
 
-**Rails au doigt** (`@media (pointer: coarse)`, hors paysage bas) : la marque des boutons reste à 36 px (décision
+**Rails au doigt** (`@media (any-pointer: coarse)`, hors paysage bas) : la marque des boutons reste à 36 px (décision
 produit : surface utile de la carte) ; un `::before` transparent de 44 px de large déborde de 8 px vers la carte
 (`::after` porte la pastille de mode actif). Le rail reçoit 8 px de marge côté carte et la barre passe en
 `overflow: visible` (coins repris par les boutons des extrémités, ombre coupée : le rail la rognait déjà), sinon
 le débord était rogné. Pas d'extension verticale : les boutons sont empilés sans interstice. Paysage bas : pilules
 de 30 px en ligne, rien d'étendu (le débord mordrait sur le voisin). 🛡️ `scripts/smoke/checkup-rails-toucher.js`.
+
+**Cibles au doigt = `any-pointer: coarse`**, jamais `pointer: coarse` : une tablette à laquelle on branche une souris
+ou un trackpad (iPad) annonce un pointeur principal fin, mais l'écran reste touché au doigt ; avec `pointer`, croix,
+rails et fermetures de panneau retombaient à leur taille souris. Même règle pour la zone de toucher des boutons de la
+Vue OSM de l'accueil (40 px de haut, pas en largeur : gap de 6 px) et pour le ✕ de la boussole flottante (40 px).
+Un PC sans écran tactile n'est pas concerné. Les choix de comportement (joystick ou pavé en vue 3D, fiche en fenêtre,
+plancher de dézoom) restent sur `pointer` : ils suivent l'outil principal, pas la taille d'une cible.
 
 ---
 

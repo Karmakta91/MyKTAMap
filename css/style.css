@@ -795,9 +795,11 @@ html.kta-theme-light .kta-readme-modal-close:hover {
   color: #1a1f2e;
   background: rgba(0,0,0,0.06);
 }
-/* ⚠️ Convention : les cibles « au doigt » s'agrandissent sous @media (pointer: coarse), jamais par un seuil
-   de largeur. Croix ≥ 40 px au toucher ; la marge négative garde la hauteur de l'en-tête. */
-@media (pointer: coarse) {
+/* ⚠️ Convention : les cibles « au doigt » s'agrandissent sous @media (any-pointer: coarse), jamais par un seuil
+   de largeur. 🩸 any-pointer et non pointer : une tablette à laquelle on branche une souris ou un trackpad
+   annonce un pointeur principal fin, mais l'écran reste touché au doigt. Croix ≥ 40 px au toucher ; la marge
+   négative garde la hauteur de l'en-tête. */
+@media (any-pointer: coarse) {
   .kta-panneau-close,
   .kta-readme-modal-close {
     display: inline-flex;
@@ -12076,7 +12078,7 @@ body.kta-refonte-v1.kta-multilevel-active .kta-compass-widget {
    (overflow: hidden pour ses coins) passe en visible, ses coins repris par les boutons des extrémités.
    Boutons empilés sans interstice : aucune extension verticale (elle prendrait le toucher du voisin). Paysage
    bas exclu : pilules de 30 px en ligne, à overflow: hidden, où le débord mordrait sur le bouton voisin. */
-@media (pointer: coarse) and (min-height: 501px), (pointer: coarse) and (orientation: portrait) {
+@media (any-pointer: coarse) and (min-height: 501px), (any-pointer: coarse) and (orientation: portrait) {
   body.kta-refonte-v1 .leaflet-top.leaflet-left { padding-right: 8px !important; }
   body.kta-refonte-v1 .leaflet-top.leaflet-right { padding-left: 8px !important; }
   /* Ombre coupée : le rail la rognait entièrement ; sur les 8 px de marge elle se verrait en bande nette. */
@@ -15170,7 +15172,7 @@ body.kta-theme-light .kta-group-flyout-fond { background: rgba(20, 28, 44, 0.35)
   border-radius: 10px;
 }
 /* 🩸 Au doigt : 40 px. Doit rester APRÈS les règles de base : un @media n'ajoute aucune spécificité. */
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .kta-group-flyout-close,
   .kta-group-flyout.kta-flyout-centre .kta-group-flyout-close {
     flex: 0 0 auto;
@@ -20412,9 +20414,31 @@ button.kta-cfg-ligne-action {
   height: max(100%, 32px);
   transform: translate(-50%, -50%);
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .kta-aide-submodal-back,
   .kta-readme-toc-toggle-btn { position: relative; }
+  /* Barre d'outils de la Vue OSM de l'accueil : boutons en ligne (gap 6 px), zone de toucher portée à 40 px de
+     haut seulement (en largeur, elle prendrait le toucher du voisin ; plus haute, celui de la recherche dessous). */
+  /* ✕ de la boussole flottante (glyphe de 16 px dans un coin) : zone de 40 px, qui mord sur la marge du widget. */
+  .kta-compass-close::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+    transform: translate(-50%, -50%);
+  }
+  .kta-osm-home-bandeau .kta-osm-home-fullscreen { position: relative; }
+  .kta-osm-home-bandeau .kta-osm-home-fullscreen::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: max(100%, 40px);
+    transform: translateY(-50%);
+  }
   .kta-panneau-close::after,
   .kta-readme-modal-close::after,
   .kta-popup-point .kta-popup-gps-copy::after, #kta-poi-modal .kta-popup-gps-copy::after,
