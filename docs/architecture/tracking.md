@@ -185,13 +185,16 @@ Le calcul `getHeading(α, β, γ)` v147 (cf §24) reste correct mais renvoie la 
 
 #### 34.2 Architecture en 3 couches
 
-**1. `direction`** (existant) reste la valeur **device brute**. Source de vérité pour debug + cohérence avec iOS `webkitCompassHeading` qui est aussi brut (compass natif iOS retourne le heading de l'axe Y device).
+**1. `direction`** reste la valeur **device brute**. Source de vérité pour debug + cohérence avec le `webkitCompassHeading` de l'**iPhone**, aussi brut (heading de l'axe Y device).
 
-**2. `_getCorrectedHeading()`** (nouveau) applique l'offset écran :
+🩸 **iPad : `webkitCompassHeading` suit déjà l'écran.** Mesuré sur un iPad 13 pouces (Safari iPadOS) : tourner l'iPad de portrait à paysage sans bouger le corps laisse le cap lu quasi inchangé (172° → 180°) pendant que l'angle d'écran passe de 180° à 270°. Y ajouter l'angle comptait la rotation deux fois : Nord faux d'exactement l'angle d'écran (180° en portrait tenu tête en bas, 270° en paysage). L'iPhone donne, lui, le cap de son bord haut physique (portrait et paysage justes avec la correction). `_estIPad()` (UA « iPad », ou « Macintosh » + `maxTouchPoints > 1` : Safari iPad se dit Mac) pose `_capSuitEcran` à chaque événement `webkitCompassHeading` ; `_getCorrectedHeading` n'ajoute alors pas `_screenAngle`. Le calcul α/β/γ (Android) remet `_capSuitEcran` à faux. Log : source `webkitCompassHeading-ipad`. Limite : un iPad qui donnerait un jour le cap brut retomberait dans le décalage — la piste serait alors de détecter le comportement (saut du cap lu à la rotation de l'écran).
+
+**2. `_getCorrectedHeading()`** applique l'offset écran, sauf cap qui le suit déjà (iPad) :
 ```js
 function _getCorrectedHeading() {
   if (typeof direction !== "number" || isNaN(direction)) return 0;
-  return ((direction + _screenAngle) % 360 + 360) % 360;
+  const angle = _capSuitEcran ? 0 : _screenAngle;
+  return ((direction + angle) % 360 + 360) % 360;
 }
 ```
 

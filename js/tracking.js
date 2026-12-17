@@ -518,8 +518,23 @@ let _motionListenerAttached      = false;
 // 🩸 α/β/γ sont relatifs aux axes du DEVICE : le bord court « haut » n'est le haut visuel qu'en portrait normal
 // (sinon Nord faux de ±90° ou 180°). `_screenAngle` (0/90/180/270), tenu par orientationchange et
 // screen.orientation.change, corrige à la LECTURE (_getCorrectedHeading) ; `direction` reste le cap DEVICE brut
-// (comme webkitCompassHeading).
+// (comme webkitCompassHeading sur iPhone).
+// 🩸 Sur iPad, webkitCompassHeading suit DÉJÀ l'écran (tourner l'iPad ne change pas le cap lu) : y ajouter l'angle
+// compte la rotation deux fois (Nord faux de l'angle exact : 180° en portrait inversé, 90° / 270° en paysage).
+// L'iPhone, lui, donne le cap de son bord haut physique. `_capSuitEcran` dit si le cap courant suit déjà l'écran.
 let _screenAngle = 0;
+let _capSuitEcran = false;
+
+// iPad : Safari s'y présente comme un Mac (« Macintosh »), seul le tactile le trahit ; « iPad » en clair en mode
+// site mobile. Lu une fois.
+let _estIPadMemo = null;
+function _estIPad() {
+  if (_estIPadMemo === null) {
+    const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+    _estIPadMemo = /iPad/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  }
+  return _estIPadMemo;
+}
 
 // Angle de l'écran, convention screen.orientation.angle : 0 portrait · 90 paysage primaire (device tourné 90°
 // horaire) · 180 portrait inversé · 270 paysage secondaire.
@@ -537,11 +552,12 @@ function _getScreenAngleNormalized() {
 }
 
 // Cap visuel = (cap device brut + angle écran) % 360 : écran tourné de θ par l'OS, le haut visuel est le bord du
-// device décalé de θ. ⚠️ Reste en REPÈRE MONDE (Nord vrai) : c'est celui de la boussole (compass.js). Pour le repère
-// PLAN (icône, pas raster), _getPlanRelHeading().
+// device décalé de θ — sauf cap qui suit déjà l'écran (iPad, cf _capSuitEcran). ⚠️ Reste en REPÈRE MONDE (Nord
+// vrai) : c'est celui de la boussole (compass.js). Pour le repère PLAN (icône, pas raster), _getPlanRelHeading().
 function _getCorrectedHeading() {
   if (typeof direction !== "number" || isNaN(direction)) return 0;
-  return ((direction + _screenAngle) % 360 + 360) % 360;
+  const angle = _capSuitEcran ? 0 : _screenAngle;
+  return ((direction + angle) % 360 + 360) % 360;
 }
 
 // Cap en REPÈRE PLAN = cap monde + offset Nord du plan (0 → identique à _getCorrectedHeading ; 90 → marcher au
@@ -610,13 +626,15 @@ function initOrientation() {
     if (typeof event.webkitCompassHeading === "number" &&
         !isNaN(event.webkitCompassHeading)) {
       direction = event.webkitCompassHeading;
-      _logHeading(direction, "webkitCompassHeading");
+      _capSuitEcran = _estIPad();
+      _logHeading(direction, _capSuitEcran ? "webkitCompassHeading-ipad" : "webkitCompassHeading");
       _applyRotationToTrackerMarker();
       return;
     }
 
     if (event.alpha !== null && event.beta !== null && event.gamma !== null) {
       direction = getHeading(event.alpha, event.beta, event.gamma);
+      _capSuitEcran = false;
       _logHeading(direction, event.absolute ? "calc-absolute" : "calc-relative");
       _applyRotationToTrackerMarker();
     }
