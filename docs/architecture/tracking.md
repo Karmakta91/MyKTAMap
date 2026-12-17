@@ -274,7 +274,9 @@ droite, cause non prouvée). Le calage manuel corrige cette erreur, quelle qu'el
 (décisions KARMA du 17/12/2026 : les deux méthodes, une correction par sens d'écran, boussole + Réglages).
 
 - **Deux méthodes** : « Je regarde le Nord » (l'utilisateur se met face au Nord donné par une autre boussole ; la
-  correction ramène le cap affiché à 0°) et quatre boutons −90° / −5° / +5° / +90° qui **tournent la rose** en direct
+  correction ramène le cap affiché à 0°, d'après la moyenne circulaire du cap sur la dernière seconde — échantillons
+  relevés toutes les 250 ms par le bloc affiché, ceux à plus de 20° du cap actuel ou d'un autre sens d'écran écartés,
+  le magnétomètre tremblant de ±2 à 5°) et quatre boutons −90° / −5° / +5° / +90° qui **tournent la rose** en direct
   (négatif = vers la gauche, icône `rotate-ccw`). La correction du cap est l'opposé du tour de la rose (la rose suit
   `rotate(-cap)`) ; l'interface la dit en tour de rose (« rose tournée de 90° vers la droite »).
 - **Une correction par sens d'écran** : clé = `_screenAngle` (0 portrait, 90 paysage, 180 portrait retourné, 270

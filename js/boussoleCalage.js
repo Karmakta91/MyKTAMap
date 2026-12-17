@@ -80,11 +80,35 @@
 
   function disponible() { const e = _cap(); return !!(e && e.capteur); }
 
-  // Le cap affiché devient 0 pour le sens d'écran actuel.
+  // Échantillons du cap (sans calage) de la dernière seconde, relevés par le bloc affiché (rendre > maj, 250 ms).
+  // 🩸 Le magnétomètre tremble de ±2 à 5° : « Je regarde le Nord » prend la moyenne CIRCULAIRE (359° et 1° → 0°,
+  // pas 180°) des échantillons proches du cap actuel. Un échantillon à plus de 20° (on tournait encore) ou d'un
+  // autre sens d'écran est écarté : jamais de moyenne entre deux directions.
+  const _ECHANT_MS = 1000, _ECHANT_ECART = 20;
+  let _echant = [];
+  function _noterCap(e) {
+    const now = Date.now();
+    _echant = _echant.filter(function (x) { return now - x.t <= _ECHANT_MS && x.sens === e.sens; });
+    _echant.push({ t: now, sens: e.sens, cap: e.capSansCalage });
+  }
+  function _capMoyen(e) {
+    const now = Date.now();
+    let sx = Math.cos(e.capSansCalage * Math.PI / 180), sy = Math.sin(e.capSansCalage * Math.PI / 180);
+    _echant.forEach(function (x) {
+      if (now - x.t > _ECHANT_MS || x.sens !== e.sens) return;
+      if (Math.abs(_norm(x.cap - e.capSansCalage)) > _ECHANT_ECART) return;
+      sx += Math.cos(x.cap * Math.PI / 180);
+      sy += Math.sin(x.cap * Math.PI / 180);
+    });
+    return Math.atan2(sy, sx) * 180 / Math.PI;
+  }
+
+  // Le cap affiché devient 0 pour le sens d'écran actuel (moyenne de la dernière seconde, cf _capMoyen).
   function regarderNord() {
     const e = _cap();
     if (!e || !e.capteur) return false;
-    _poser(_sens(e.sens), -e.capSansCalage);
+    _poser(_sens(e.sens), -_capMoyen(e));
+    _echant = [];
     return true;
   }
 
@@ -195,6 +219,7 @@
     let vu = "";
     function maj() {
       const e = _cap() || { capteur: false, sens: 0, capSansCalage: 0, calage: 0 };
+      if (e.capteur) _noterCap(e);
       const sens = _sens(e.sens);
       const l = cales();
       const cle = [e.capteur, sens, correction(sens), l.join(",")].join("|");
