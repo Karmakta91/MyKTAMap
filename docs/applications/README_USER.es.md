@@ -504,6 +504,14 @@ La ficha **🧭** muestra una rosa de los vientos arriba a la izquierda del mapa
 
 Si no coincide, el campo magnético está perturbado (chatarra, armaduras): recolócate en cuanto puedas y desconfía del trazado.
 
+**¿Norte incorrecto en tu dispositivo, incluso lejos de cualquier metal?** En la brújula ampliada, **Calibración de la brújula** corrige el error, solo para este dispositivo. Necesitas conocer el Norte con otra brújula (otro teléfono, una brújula de aguja):
+
+- **Estoy mirando al Norte**: ponte de cara al Norte que indica la otra brújula, con la parte superior del dispositivo delante de ti, y toca el botón. La rosa muestra entonces el Norte.
+- O gira la rosa a mano: **−90°** y **−5°** a la izquierda, **+5°** y **+90°** a la derecha, hasta que su N sea correcta.
+- **Cada orientación de pantalla tiene su calibración** (vertical, horizontal y sus versiones invertidas): gira el dispositivo y repite para las demás. Una línea indica la orientación actual y otra las ya calibradas.
+- La calibración vale para todo lo que lee el rumbo: la brújula, el icono del tracker, el Plano orientado, la vista 3D y el guiado. **Restablecer** (tras confirmación) borra todas las orientaciones. La misma calibración está en los ajustes del tracker, sección **Brújula**.
+- Dispositivo sin brújula, o sensores denegados: la calibración lo indica y no guarda nada. **Activar los sensores** pide el acceso si aún no se ha pedido; un rechazo se levanta en los ajustes del navegador.
+
 ### 🧊 Vista 3D
 
 El plano **en relieve alrededor de tu posición**, como si estuvieras allí, iluminado por una linterna frontal.
@@ -781,7 +789,7 @@ La ficha **⚙️ Ajustes** del menú Tracker abre la ventana **Ajustes del trac
 
 Sus secciones se despliegan al tocar su título, y cada título muestra el valor actual (por ejemplo «Pasos: Sensible · Normal · 0,70 m»). Sin botón Aplicar: todo se guarda en cuanto lo cambias. ✕, Esc o un toque fuera cierran la ventana. En el teléfono, cada campo pasa bajo su etiqueta, a todo el ancho.
 
-Abajo, **Valores por defecto** (tras confirmación) solo devuelve lo que la ventana muestra: tamaño del paso, sensibilidad y ritmo a los valores de la app, propuesta de longitud de paso reactivada y trayectos medidos borrados, los tres ajustes en pruebas desmarcados (todo ello para todos tus mapas), y la navegación inteligente de este mapa desactivada con sus tolerancias de origen. La posición de salida, la escala y el Norte no cambian.
+Abajo, **Valores por defecto** (tras confirmación) solo devuelve lo que la ventana muestra: tamaño del paso, sensibilidad y ritmo a los valores de la app, propuesta de longitud de paso reactivada y trayectos medidos borrados, los tres ajustes en pruebas desmarcados (todo ello para todos tus mapas), y la navegación inteligente de este mapa desactivada con sus tolerancias de origen. La posición de salida, la escala, el Norte y la calibración de la brújula no cambian.
 
 - **Pasos** — estos ajustes valen para **todos tus mapas** en este dispositivo y viajan con tu perfil:
   - **Tamaño de un paso (m)**: unos 0,7 m.
@@ -793,6 +801,7 @@ Abajo, **Valores por defecto** (tras confirmación) solo devuelve lo que la vent
   - **Calibrar la longitud del paso (dos puntos)**: con el seguimiento activo, toca «Estoy aquí» en un punto, camina hasta otro punto a más de 50 m, toca «Estoy aquí». La app propone tu longitud de paso según la distancia en el mapa.
   - **Proponer ajustar mi longitud de paso** (marcado al principio): a lo largo de tus salidas, la app compara la distancia entre dos «Estoy aquí» con los pasos contados entre ambos y te propone una longitud de paso. Nada cambia sin tu acuerdo. Estas medidas se quedan en el dispositivo; **Poner a cero** las borra. Si un solo mapa se aparta de los demás, la app te pide comprobar la escala de ese mapa.
 - **Navegación** *(este mapa)* — **🧭 Ajustar la posición a los trazados** (la navegación inteligente, ver «🔭 Para ir más lejos») y sus dos tolerancias, que son ajustes expertos.
+- **Brújula** *(este dispositivo)* — la calibración de la brújula descrita en «🧭 Brújula», con el rumbo mostrado en directo y su propio **Restablecer**. No viaja con tu perfil: el error es el de la brújula de este dispositivo.
 - **En pruebas** *(todos tus mapas, desmarcados al principio)* — **Nuevo conteo de pasos** (menos pasos contados en parado, una misma sensibilidad para todos los ritmos; el tracker arranca en el tercer paso de una marcha y recupera los dos primeros), **Avanzar a lo largo de la galería** (con la navegación inteligente, la distancia ya no depende de cómo sujetes el teléfono), **Adaptar la longitud del paso a mi cadencia**. **Aviso**: la primera vez que marcas uno, una ventana recuerda que están en desarrollo, sin ninguna opinión del terreno: mantén una mirada crítica sobre lo que indica el tracker, y activa si quieres el 🛠️ Modo Desarrollador y sus registros detallados para comunicar un problema.
 
 La **🧭 Posición inicial del tracker** (propia de este mapa) sigue en **⚙️ Ajustes → 📍 Navegación y tracker**: introduce X / Y, o usa **🔍 Elegir mediante un punto** (búsqueda por nombre, identificador o tag) o **📍 Hacer clic en el mapa**.

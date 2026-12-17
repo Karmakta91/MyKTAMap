@@ -2936,7 +2936,8 @@ Preuve : `scripts/smoke/checkup-point-precis.js` (Chromium et WebKit, souris et 
 
 ## ⚙️ Réglages du tracker (`js/trackerReglages.js`)
 
-Les réglages du tracker (pas, calibrage, navigation intelligente, réglages à l'essai, diagnostic) ont leur fenêtre,
+Les réglages du tracker (pas, calibrage, navigation intelligente, calage de la boussole, réglages à l'essai,
+diagnostic) ont leur fenêtre,
 hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Réglages du tracker.
 
 - **Entrées** : tuile « Réglages » du menu Tracker (section Outils) ; ligne « Réglages du tracker » de ⚙️ Réglages ›
@@ -2945,11 +2946,12 @@ hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Ré
 - **Habillage** : celui de la modale Tracker (`.kta-tracker-modal-overlay`, `-box`, `-header`, `-close`, `-body`),
   voile flouté, même largeur au téléphone. Styles propres : `.kta-trk-regl-*` (jetons seulement).
 - **Sections repliables** (`<button aria-expanded>` + contenu `hidden`, toujours dans le document) : Pas · Calibrer ·
-  Navigation · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle demandée par
-  `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la ligne est
-  trop étroite) et le chevron ; la portée (tous les plans / ce plan) est dite en tête du contenu. Sous 480 px, la
-  grille des champs passe sur une colonne : chaque champ sous son libellé, pleine largeur (un cran nommé ne tient
-  pas sur une demi-ligne). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
+  Navigation · Boussole · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle
+  demandée par `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la
+  ligne est trop étroite) et le chevron ; la portée (tous les plans / ce plan / cet appareil, `kta-cfg-scope-mixte`
+  et icône `smartphone`) est dite en tête du contenu. Sous 480 px, la grille des champs passe sur une colonne :
+  chaque champ sous son libellé, pleine largeur (un cran nommé ne tient pas sur une demi-ligne). La section Boussole
+  est le bloc de calage de `boussoleCalage.js` (`tracking.md` § Calage de la boussole, styles `.kta-bcal-*`). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
 - ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
   passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
   réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.
@@ -3256,7 +3258,9 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `ruler`, mode présentation `presentation`, incognito `venetian-mask`, Mode ULTRA `rocket` (ses sous-options : texte).
   Fenêtres Niveaux et Nouvelle jonction ; reflet du bouton Tracés en mode jonction `m-echelle`.
 - **Réglages du tracker** : titre et tuile du menu Tracker `settings` ; sections Pas `footprints`, Calibrer `ruler`,
-  Navigation `magnet`, À l'essai `sparkles`, Diagnostic `bug`.
+  Navigation `magnet`, Boussole `compass`, À l'essai `sparkles`, Diagnostic `bug`. Calage de la boussole (même bloc
+  dans la fenêtre de la boussole) : « Je regarde le Nord » `crosshair`, −90° / −5° `rotate-ccw`, +5° / +90°
+  `rotate-cw`, Remettre à zéro `rotate-ccw`, Activer les capteurs `smartphone`.
 - **Fenêtres d'outils de la carte** (titre, sections, boutons) : Filtres (sections Calques d'image `image`, de données
   `layers`, Niveaux, Tags `tag`, Types de tracés / zones / structures ; Tout / Aucun `eye` / `ban`), Légende `list` et
   son éditeur `pencil` (catégories : `CATEGORY_ICONS`, `categoryIcon()` pour l'export), Distance totale `sigma`,

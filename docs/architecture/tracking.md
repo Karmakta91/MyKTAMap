@@ -73,6 +73,7 @@ Outil de validation visuelle du heading : affiche la rose des vents `icon/mkm-fu
    - Rose 240px desktop / 180px mobile.
    - Cardinal en gros jaune (`#f4c542`) + angle en gris à côté.
    - Hint explicatif + liste de validation des 4 cardinaux.
+   - Bloc **Calage de la boussole** (`js/boussoleCalage.js`, cf § Calage de la boussole), sous l'angle.
    - Note rouge : armatures métalliques faussent le magnétomètre.
    - Fermable ✕ / backdrop / Échap → revient au widget flottant.
 
@@ -189,12 +190,18 @@ Le calcul `getHeading(α, β, γ)` v147 (cf §24) reste correct mais renvoie la 
 
 🩸 **iPad : `webkitCompassHeading` suit déjà l'écran.** Mesuré sur un iPad 13 pouces (Safari iPadOS) : tourner l'iPad de portrait à paysage sans bouger le corps laisse le cap lu quasi inchangé (172° → 180°) pendant que l'angle d'écran passe de 180° à 270°. Y ajouter l'angle comptait la rotation deux fois : Nord faux d'exactement l'angle d'écran (180° en portrait tenu tête en bas, 270° en paysage). L'iPhone donne, lui, le cap de son bord haut physique (portrait et paysage justes avec la correction). `_estIPad()` (UA « iPad », ou « Macintosh » + `maxTouchPoints > 1` : Safari iPad se dit Mac) pose `_capSuitEcran` à chaque événement `webkitCompassHeading` ; `_getCorrectedHeading` n'ajoute alors pas `_screenAngle`. Le calcul α/β/γ (Android) remet `_capSuitEcran` à faux. Log : source `webkitCompassHeading-ipad`. Limite : un iPad qui donnerait un jour le cap brut retomberait dans le décalage — la piste serait alors de détecter le comportement (saut du cap lu à la rotation de l'écran).
 
-**2. `_getCorrectedHeading()`** applique l'offset écran, sauf cap qui le suit déjà (iPad) :
+**2. `_getCorrectedHeading()`** = `_getCapSansCalage()` (offset écran, sauf cap qui le suit déjà : iPad) +
+`_calageBoussole()` (calage manuel de l'appareil pour le sens d'écran actuel, 0 sans calage, cf § Calage de la
+boussole) :
 ```js
-function _getCorrectedHeading() {
+function _getCapSansCalage() {
   if (typeof direction !== "number" || isNaN(direction)) return 0;
   const angle = _capSuitEcran ? 0 : _screenAngle;
   return ((direction + angle) % 360 + 360) % 360;
+}
+function _getCorrectedHeading() {
+  if (typeof direction !== "number" || isNaN(direction)) return 0;
+  return ((_getCapSansCalage() + _calageBoussole()) % 360 + 360) % 360;
 }
 ```
 
@@ -249,7 +256,7 @@ function _getScreenAngleNormalized() {
 
 #### 34.6 Log debug enrichi
 
-Format : `[Tracking] Heading : 270.0° (source: webkitCompassHeading, screen: 90°, visuel: 0.0°)`. Permet de diagnostiquer rapidement brut device vs correction appliquée vs résultat final consommé.
+Format : `[Tracking] Heading : 270.0° (source: webkitCompassHeading, screen: 90°, calage: 0°, visuel: 0.0°)`. Permet de diagnostiquer rapidement brut device vs correction d'écran vs calage manuel vs résultat final consommé.
 
 #### 34.7 Préservé (ne pas toucher)
 
@@ -257,6 +264,44 @@ Format : `[Tracking] Heading : 270.0° (source: webkitCompassHeading, screen: 90
 - Smoothing exponentiel + throttle 2° + transition CSS 0.3s de l'icône tracker (§28)
 - Cascade sources iOS `webkitCompassHeading` → Android `deviceorientationabsolute` → calc brut (§24)
 - Tous les flags idempotents (`_orientationListenerAttached`, `_motionListenerAttached`, `_screenOrientationListenerAttached`)
+
+
+
+### 🧭 Calage de la boussole (`js/boussoleCalage.js`)
+
+Le cap d'un appareil peut être faux d'un angle fixe (cas vu : iPad 13 pouces sous Safari, Nord environ 90° à
+droite, cause non prouvée). Le calage manuel corrige cette erreur, quelle qu'elle soit, sans la comprendre
+(décisions KARMA du 17/12/2026 : les deux méthodes, une correction par sens d'écran, boussole + Réglages).
+
+- **Deux méthodes** : « Je regarde le Nord » (l'utilisateur se met face au Nord donné par une autre boussole ; la
+  correction ramène le cap affiché à 0°) et quatre boutons −90° / −5° / +5° / +90° qui **tournent la rose** en direct
+  (négatif = vers la gauche, icône `rotate-ccw`). La correction du cap est l'opposé du tour de la rose (la rose suit
+  `rotate(-cap)`) ; l'interface la dit en tour de rose (« rose tournée de 90° vers la droite »).
+- **Une correction par sens d'écran** : clé = `_screenAngle` (0 portrait, 90 paysage, 180 portrait retourné, 270
+  paysage retourné). Le calage ne touche que le sens en cours ; l'interface dit lequel et ceux déjà calés.
+- **Où** : bloc sous l'angle de la fenêtre plein écran de la boussole (`compass.js > _openFullModal`, là où l'on voit
+  l'erreur) et section **Boussole** des Réglages du tracker (portée « cet appareil », ligne « Cap affiché » en direct,
+  pas de rose autour). Même bloc, dessiné par `KtaBoussoleCalage.rendre(hôte, opts)`, tenu à jour (sens d'écran,
+  capteur, cap) toutes les 250 ms tant qu'il est dans le document. « Remettre à zéro » (tous les sens) après
+  `ktaConfirm`, toast `success` après un calage ou une remise à zéro.
+- **Application** : `tracking.js > _getCorrectedHeading` ajoute `KtaBoussoleCalage.correction(_screenAngle)` après la
+  correction d'écran. Toute lecture du cap passe par là : boussole, icône du tracker, plan orienté
+  (`getPlanRelHeading`), vue 3D, guidage. `direction` (cap brut) n'est pas touché. Un changement émet
+  `kta:boussoleCalageChange` (l'icône du tracker est retournée aussitôt).
+- **Stockage** : appareil seulement, `localStorage["myktamap_boussole_calage_v1"]` = `{ "0": c, "90": c, … }` (degrés
+  ajoutés au cap, dans ]-180, 180], au dixième ; sens non calé = absent, plus rien = clé retirée). Lu une fois,
+  écrit à chaque changement. Hors plan, hors session, hors export du profil (`profileExportImport.js > PREF_KEYS` :
+  l'erreur est celle de CE capteur) ; gardé par la mise à jour douce et le Kill SW comme les autres préférences,
+  effacé par « Tout réinitialiser ». « Valeurs par défaut » des Réglages du tracker n'y touche pas (bouton propre).
+- 🩸 **Sans cap reçu** (`window.getCapBoussoleEtat().capteur` faux : PC, capteurs refusés, permission pas encore
+  demandée) : le bloc dit « Calage indisponible », masque ses boutons et propose « Activer les capteurs »
+  (`requestPermission`, geste utilisateur) ; `regarderNord` / `tourner` refusent, rien n'est enregistré (un calage
+  pris sur un cap resté à 0 serait faux dès que le capteur répondrait).
+- **API** : `window.KtaBoussoleCalage = { correction(sens), regarderNord(), tourner(deg), raz(), demanderRaz(),
+  disponible(), cales(), resume(), rendre(el, opts) }` ; `window.getCapBoussoleEtat()` (tracking.js) =
+  `{ capteur, sens, capSansCalage, calage }`.
+- Limite : le vrai magnétomètre de l'iPad n'est pas testé par le harnais (cap simulé par `webkitCompassHeading`).
+  Checkup : `scripts/smoke/checkup-calage-boussole.js` (iPad simulé 1024 × 1366, téléphone 390 px).
 
 ---
 
@@ -926,6 +971,7 @@ se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglage
 | Pas | taille du pas, sensibilité, allure (crans) | `setGlobalPodometre` (les trois ensemble) | tous les plans |
 | Calibrer | « marche 20 pas », « d'un point à un autre », proposition de taille de pas et son état | `KtaPodoAssistant`, `setGlobalPodoOption("podoApprendre")` | tous les plans |
 | Navigation | navigation intelligente, tolérance latérale, poids du cap | `setPlanSmartNav` | ce plan |
+| Boussole | calage de la boussole (« Je regarde le Nord », ±5° / ±90°, remise à zéro), cap affiché | `KtaBoussoleCalage` (§ Calage de la boussole) | cet appareil |
 | À l'essai | nouveau comptage, avance le long de la galerie, longueur selon la cadence | `setGlobalPodoOption` | tous les plans |
 | Diagnostic (mode debug) | panneau « Diagnostic des pas » | `KtaPodoAssistant.ouvrirDiagnostic` | — |
 
@@ -934,12 +980,13 @@ se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglage
   rien d'écrit).
 - Le titre de chaque section dit sa valeur (`KtaTrackerReglages.resume(section)`), relue après chaque geste dans la
   fenêtre : crans nommés et taille du pas, proposition en attente, navigation calée ou non et sa tolérance, nombre de
-  réglages à l'essai allumés.
+  réglages à l'essai allumés, sens d'écran où la boussole est calée.
 - Un réglage du comptage changé à la main efface les trajets mesurés (`KtaPodoAssistant.appris.raz`).
 - **Valeurs par défaut** (bouton en bas, `ktaConfirm` puis `KtaTrackerReglages.valeursParDefaut()`) remet ce que la
   fenêtre montre et rien d'autre : `setGlobalPodometre` à `null` (taille, sensibilité, allure : usine), toutes les
   options `KTA_PODO_OPTIONS` à l'usine (les trois « à l'essai » éteints, proposition rallumée), trajets mesurés
-  effacés, et `setPlanSmartNav` aux valeurs de `DEFAULT_CONFIG` pour le plan ouvert. La fenêtre est redessinée,
+  effacés, et `setPlanSmartNav` aux valeurs de `DEFAULT_CONFIG` pour le plan ouvert ; le calage de la boussole
+  garde son propre « Remettre à zéro ». La fenêtre est redessinée,
   ses sections dépliées le restent. « ↺ Valeurs par défaut » de ⚙️ Réglages (`interfaceConfig.js >
   _resetConfigExecuter`) ne touche ni les pas ni la navigation intelligente : il relit celle-ci avant de retirer les
   préférences du plan et la réécrit après.
