@@ -125,7 +125,9 @@
     const k = p.clavier || {}, j = p.volantJoy || { x: 0, y: 0 }, e = p.essai && p.essai.commande;
     if (e) return { gaz: e.gaz || 0, frein: e.frein || 0, volant: e.volant || 0 };
     const jy = Math.abs(j.y) > 0.15 ? -j.y : 0, jx = Math.abs(j.x) > 0.12 ? j.x : 0;
-    return { gaz: Math.max(k.gaz ? 1 : 0, jy > 0 ? jy : 0), frein: Math.max(k.frein ? 1 : 0, jy < 0 ? -jy : 0),
+    // Accélérer tenu (vue.js) = plein gaz ; le joystick-volant tiré vers le bas l'emporte (freiner, reculer).
+    const bouton = p.accelere && jy >= 0 ? 1 : 0;
+    return { gaz: Math.max(k.gaz ? 1 : 0, jy > 0 ? jy : 0, bouton), frein: Math.max(k.frein ? 1 : 0, jy < 0 ? -jy : 0),
       volant: Math.max(-1, Math.min(1, (k.droite ? 1 : 0) - (k.gauche ? 1 : 0) + jx)) };
   }
 

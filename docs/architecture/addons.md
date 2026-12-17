@@ -591,8 +591,11 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   saute à la place du conducteur (saut de la prise ; sinon la voiture vient à lui) ; la première prise d'une voiture
   est un **vol** ; le conducteur d'une civile descend à gauche et fuit (témoin). Au volant, la vue n'a plus ses
   commandes (`regler({ commandes: false, vitesse: 0, course: false })`) : un **joystick-volant** de Cavale à gauche
-  (haut = accélérer, bas = freiner puis reculer, côtés = tourner), ZQSD / WASD / flèches au clavier (prises sur
-  `window` en capture, le relâché passe à la vue) ; ni arme, ni Tirer, ni viseur. Descendre : place libre à gauche,
+  (haut = accélérer, bas = freiner puis reculer, côtés = tourner) et, sur un écran touché (`any-pointer: coarse`), un
+  bouton rond **Accélérer** à droite (icône `gauge`) : tenu = plein gaz, le joystick-volant garde la direction et, tiré
+  vers le bas, l'emporte (freine, recule) ; relâché = pied levé ; suivi par identifiant de pointeur et capturé, il
+  tient pendant qu'un autre doigt tourne (`p.accelere`, `conduite.js > _commande`). ZQSD / WASD / flèches au clavier
+  (prises sur `window` en capture, le relâché passe à la vue) ; ni arme, ni Tirer, ni viseur. Descendre : place libre à gauche,
   à droite, derrière ou devant (saut de la prise), sinon « Pas la place de descendre ici ».
 - **Conduite** (`conduite.js > REGLES`, toutes les valeurs) : physique calculée par le jeu et voiture placée image
   par image par `ctx.placer`. Accélération progressive `5,2 × (1 − (v / max)²)` m/s² vers **19,4 m/s ≈ 70 km/h**
@@ -652,8 +655,15 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   en `--kta-accent`, qui clignotent 3 s quand le cran monte ; 15 px au téléphone, 17 au PC) et **victimes** (icône
   `crosshair` et nombre) ; arme et munitions ou « Voiture » et km/h, durée de la cavale à droite ; records (cachés
   tant qu'il n'y en a pas, en chiffres et icônes `trophy`, `star`, `crosshair`) et Quitter. À partir de 900 px de large (et 501 px de
-  haut), une seule ligne (≈ 40 px de haut). En bas à droite
-  Tirer (rond, munitions du chargeur), Arme, Monter / Descendre (au volant : seul, en bas) ; viseur au centre ;
+  haut), une seule ligne (≈ 40 px de haut). 🩸 La zone invisible du joystick de la vue (moitié gauche, posée après le
+  calque de la greffe) couvrait le bandeau : un toucher sur Quitter partait au joystick (au pointeur fin, la vue met
+  le pavé, d'où « ça marche à la souris ») ; le bandeau porte `z-index: 1` (au-dessus de la zone, sous la tuile ⚙️ et
+  les menus à 900). En bas à droite
+  Tirer (rond, munitions du chargeur), Arme, Monter / Descendre (au volant : seul, en bas) ; **tablette** (écran
+  touché, les deux côtés ≥ 700 px) : la pile Tirer / Arme / Monter remonte de 20 % de la hauteur, à hauteur de pouce
+  quand on tient la tablette par les côtés (centre de Tirer vers 75 % de la hauteur), le téléphone ne bouge pas ; au
+  volant, Accélérer en face du joystick-volant au repos, au-dessus des voyants (tablette : à la place de Tirer ; écran
+  bas : au-dessus de Descendre) ; viseur au centre ;
   joystick-volant à gauche au volant (au repos au-dessus de la boussole ; sur un écran bas, à droite de la carte du
   haut pour ne pas la couvrir). Arme en main accrochée à la caméra, dessinée par-dessus la scène, couleurs
   cuites ; cachée au volant (le tableau de bord la remplace).
@@ -709,13 +719,22 @@ code en polygones simples, sons synthétisés (WebAudio, `commun/son.js`).
   son de l'écrasement joué sans erreur ; § 34 (`KTA_CAVALE_SEUL=corps`) : jeu par image aux crans 4-5 sans et avec
   30 corps, appels de dessin et images/s avec 30 corps dans le champ ; `KTA_CAVALE_SEUL=interface`
   (captures du § 12 : 390 × 844, paysage, PC ; celles du § 33 : corps à pied, pare-brise taché, fin de partie, PC),
+  § 35 (`KTA_CAVALE_SEUL=tactile`) : **au doigt**, vrais touchers (`page.touchscreen.tap`) sous Chromium et WebKit,
+  téléphone 390 × 844 et 844 × 390 et tablette 1024 × 1366 et 1366 × 1024 au joystick, écran tactile de PC au pavé :
+  case « Sang » et Jouer, Arme, Tirer, Monter, Descendre et Quitter (qui ferme la partie), chaque bouton sous son
+  propre centre (`elementFromPoint`), place de Tirer (tablette 60-80 % de la hauteur, téléphone à 14 px du bas), rien
+  sur le bandeau, le joystick, le pavé, la mini-carte ni la boussole ; au volant Accélérer sans voyant dessous, tenu
+  (vrai doigt CDP sous Chromium, événements de pointeur à deux doigts dans les deux moteurs : la vitesse monte, le
+  joystick-volant tourne pendant ce temps, tiré vers le bas il freine, relâché la voiture ralentit) ; à la souris
+  sans écran touché, pas d'Accélérer et Quitter au clic,
   `KTA_CAVALE_CAPTURES`, `KTA_CAVALE_TEL`), avec
   `KtaAddons.cavale.essai` (`vider`, `viderTout`, `poser`, `poserA` — dont `soin` et `armeAgent` —, `figer`, `seul`,
   `pietonsFiges`, `niveau`, `vie`, `blesse`, `horsDeVue`, `connue`, `arme`, `munitions`, `tirer`, `precisionPolice`,
   `aTerre`, `voiture`, `commande`, `vitesse`, `degats`, `routes`, `interdit`, `barrage`, `sansBarrage`, `garages`,
   `planter`, `voit`, `remiseMesures`, `abattre`, `pareBrise`). Non joués : son à l'oreille (volume de l'écrasement
   compris), passage 🪜 en cours de partie, viseur à la souris réelle, joystick-volant au doigt
-  (commande simulée), reprise du contexte WebGL (code présent, non testé : corps et flaques refaits compris), accident entre deux voitures du trafic,
+  (commande simulée ; à deux doigts avec Accélérer : événements de pointeur, pas de vrai multi-touch), place des
+  boutons sur une vraie tablette tenue en main, reprise du contexte WebGL (code présent, non testé : corps et flaques refaits compris), accident entre deux voitures du trafic,
   barrage contourné par une autre route (seul le forçage est joué), voiture de police qui suit le joueur au volant
   (mesure du § 32 à pied seulement), tableau de bord sur un vrai téléphone, passants sur un vrai téléphone.
 

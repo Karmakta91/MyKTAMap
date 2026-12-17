@@ -49,7 +49,7 @@
       "hud.terre": "À terre", "hud.arrete": "Arrêté", "hud.repart": "Tu repars ailleurs, les mains vides…",
       "hud.viser": "Clic sur la scène : viser à la souris · Échap pour la libérer",
       "hud.niveau": "Autre niveau : la police a perdu ta trace",
-      "hud.voiture": "Voiture", "hud.monter": "Monter", "hud.descendre": "Descendre",
+      "hud.voiture": "Voiture", "hud.monter": "Monter", "hud.descendre": "Descendre", "hud.accelerer": "Accélérer",
       "hud.vol": "Voiture volée", "hud.pasDePlace": "Pas la place de descendre ici",
       "hud.etroit": "Trop étroit pour la voiture", "hud.poussive": "La voiture n'en peut plus : prends-en une autre",
       "hud.armeAgent": "Arme d'agent : pistolet +{n}", "hud.armeAgentFusil": "Arme d'agent : pistolet +{n}, fusil +{m}",
@@ -83,7 +83,7 @@
       "hud.terre": "Down", "hud.arrete": "Arrested", "hud.repart": "You start again elsewhere, empty-handed…",
       "hud.viser": "Click the scene to aim with the mouse · Esc to release it",
       "hud.niveau": "Another level: the police lost your trail",
-      "hud.voiture": "Car", "hud.monter": "Get in", "hud.descendre": "Get out",
+      "hud.voiture": "Car", "hud.monter": "Get in", "hud.descendre": "Get out", "hud.accelerer": "Accelerate",
       "hud.vol": "Car stolen", "hud.pasDePlace": "No room to get out here",
       "hud.etroit": "Too narrow for the car", "hud.poussive": "The car is worn out: take another one",
       "hud.armeAgent": "Officer's weapon: pistol +{n}",
@@ -116,7 +116,7 @@
       "hud.terre": "En el suelo", "hud.arrete": "Detenido", "hud.repart": "Vuelves a empezar en otro sitio, sin nada…",
       "hud.viser": "Clic en la escena: apuntar con el ratón · Esc para soltarlo",
       "hud.niveau": "Otro nivel: la policía perdió tu pista",
-      "hud.voiture": "Coche", "hud.monter": "Subir", "hud.descendre": "Bajar",
+      "hud.voiture": "Coche", "hud.monter": "Subir", "hud.descendre": "Bajar", "hud.accelerer": "Acelerar",
       "hud.vol": "Coche robado", "hud.pasDePlace": "No hay sitio para bajar aquí",
       "hud.etroit": "Demasiado estrecho para el coche", "hud.poussive": "El coche ya no puede más: coge otro",
       "hud.armeAgent": "Arma de agente: pistola +{n}",
@@ -916,7 +916,7 @@
       _gachette(true);
     });
     on(document, "keyup", function (ev) { if (ev.code === "Space") _gachette(false); });
-    const lacher = function () { if (_p) { _p.gachette = false; _p.clavier = {}; } };
+    const lacher = function () { if (_p) { _p.gachette = false; _p.clavier = {}; _p.accelere = false; } };
     on(window, "blur", lacher);
     const cv = document.querySelector("#kta-vue3d .kta-v3d-canvas");
     if (cv) {
