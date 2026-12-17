@@ -116,11 +116,13 @@
   `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
-- **Checkup Cavale : deux tests de la police instables** — § 23 (la voiture de police s'arrête à 14,8-15,0 m du point
-  connu sans déposer ses agents : 3 KO sur une dizaine de passages, dont sur la base) et § 24 (le cran monte à 5 en
-  renversant un agent pendant le test ; borne relevée dans le lot `cavale-sang`, cause non prouvée).
-  `qui: Claude · action: lot S, rejouer en boucle § 23-24, trouver la cause (seuil d'arrêt, hasard des trajets), corriger
-  · fini: 10 passages de KTA_CAVALE_SEUL=voiture sans KO · depuis: 15/12/2026 · taille: S · id: cavale-checkup-instable`
+- **Checkup Cavale : trois tests de la police instables** — § 23 (la voiture de police s'arrête à 13,9-15,0 m du point
+  connu sans déposer ses agents : 3 KO sur une dizaine de passages, dont sur la base), § 24 (le cran monte à 5 en
+  renversant un agent pendant le test ; borne relevée dans le lot `cavale-sang`, cause non prouvée) et § 31 (marche
+  au cran 3 : aucun policier apparu en 30 s, `policiers: 0`, en suite complète le 17/12 ; 3/3 verts lancé seul).
+  `qui: Claude · action: lot S, rejouer en boucle § 23, 24 et 31, trouver la cause (seuil d'arrêt, hasard des trajets),
+  corriger · fini: 10 passages de KTA_CAVALE_SEUL=voiture et =passants sans KO · depuis: 15/12/2026 · taille: S
+  · id: cavale-checkup-instable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
