@@ -66,7 +66,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
 | Replay session tracker (timeline + slider + export CSV) | `trackerReplay.js` |
-| Boussole / heading + définition du nord du plan | `compass.js`, `northPicker.js` |
+| Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
 | 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
@@ -222,7 +222,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (179 modules)
+## 🟢 L'application : modules JS (180 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -423,6 +423,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `lostMode.js` | « Je suis perdu » : zone de position probable et portée réelle sur le réseau |
 | `emergencyMode.js` | Écran « Affichage XL » : plein écran simplifié, infos vitales en gros |
 | `compass.js` | Boussole flottante et plein écran, contre-tournée selon le cap |
+| `boussoleCalage.js` | Calage manuel de la boussole, propre à l'appareil, un par sens d'écran : « Je regarde le Nord » ou rose tournée à la main ; dans la fenêtre de la boussole et les Réglages du tracker |
 
 ### 🖥️ Interface écran plan
 

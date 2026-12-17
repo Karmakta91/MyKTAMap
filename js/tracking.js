@@ -11,7 +11,7 @@
 // Expose : initTracking, startTracking/stopTracking, getTrackingPositionEtat, resetTrackingTimeline,
 //          window._applyLevelFilterToTracker…
 // Dépend de : APP_CONFIG (config.js), map.js (convertCoord, iconeTrack), RoadGraph, MapBearing.
-// Pièges : 🩸 `direction` est le cap DEVICE brut ; écran → _getCorrectedHeading, repère plan →
+// Pièges : 🩸 `direction` est le cap DEVICE brut ; écran et calage → _getCorrectedHeading, repère plan →
 //          _getPlanRelHeading (offset Nord du plan). La boussole veut le Nord vrai, l'icône et les pas le plan.
 //          🩸 La rotation CSS de l'icône est CUMULÉE hors [0, 360] (sinon saut arrière au passage du Nord).
 //          🩸 Le seuil de pas se compare à accelerationIncludingGravity (~9,81 au repos) : jamais < 10.
@@ -524,6 +524,8 @@ let _motionListenerAttached      = false;
 // L'iPhone, lui, donne le cap de son bord haut physique. `_capSuitEcran` dit si le cap courant suit déjà l'écran.
 let _screenAngle = 0;
 let _capSuitEcran = false;
+// Vrai dès qu'un cap valide est arrivé du capteur : sans lui, le calage de la boussole n'enregistre rien.
+let _capRecu = false;
 
 // iPad : Safari s'y présente comme un Mac (« Macintosh »), seul le tactile le trahit ; « iPad » en clair en mode
 // site mobile. Lu une fois.
@@ -551,13 +553,27 @@ function _getScreenAngleNormalized() {
   return 0;
 }
 
-// Cap visuel = (cap device brut + angle écran) % 360 : écran tourné de θ par l'OS, le haut visuel est le bord du
-// device décalé de θ — sauf cap qui suit déjà l'écran (iPad, cf _capSuitEcran). ⚠️ Reste en REPÈRE MONDE (Nord
-// vrai) : c'est celui de la boussole (compass.js). Pour le repère PLAN (icône, pas raster), _getPlanRelHeading().
-function _getCorrectedHeading() {
+// Cap visuel avant calage = (cap device brut + angle écran) % 360 : écran tourné de θ par l'OS, le haut visuel est le
+// bord du device décalé de θ — sauf cap qui suit déjà l'écran (iPad, cf _capSuitEcran).
+function _getCapSansCalage() {
   if (typeof direction !== "number" || isNaN(direction)) return 0;
   const angle = _capSuitEcran ? 0 : _screenAngle;
   return ((direction + angle) % 360 + 360) % 360;
+}
+
+// Calage manuel de l'appareil pour le sens d'écran actuel (js/boussoleCalage.js), 0 sans calage.
+function _calageBoussole() {
+  const C = window.KtaBoussoleCalage;
+  if (!C || typeof C.correction !== "function") return 0;
+  try { return Number(C.correction(_screenAngle)) || 0; } catch(e) { return 0; }
+}
+
+// Cap visuel = cap sans calage + calage de l'appareil. ⚠️ Reste en REPÈRE MONDE (Nord vrai) : c'est celui de la
+// boussole (compass.js). Pour le repère PLAN (icône, pas raster), _getPlanRelHeading(). Toute lecture du cap
+// (boussole, icône, plan orienté, vue 3D, guidage) passe par ici : le calage les corrige toutes ensemble.
+function _getCorrectedHeading() {
+  if (typeof direction !== "number" || isNaN(direction)) return 0;
+  return ((_getCapSansCalage() + _calageBoussole()) % 360 + 360) % 360;
 }
 
 // Cap en REPÈRE PLAN = cap monde + offset Nord du plan (0 → identique à _getCorrectedHeading ; 90 → marcher au
@@ -593,13 +609,18 @@ function _initScreenOrientationListener() {
   // Repli : orientationchange (iOS Safari, vieux Android).
   window.addEventListener("orientationchange", _onScreenChange);
 
-  // Nord recalibré : re-rendu de l'icône tout de suite (sinon ancien offset jusqu'au prochain événement device).
+  // Nord recalibré ou boussole calée : re-rendu de l'icône tout de suite (sinon ancien cap jusqu'au prochain
+  // événement device).
   window.addEventListener("kta:northOffsetChange", function() {
+    try { _applyRotationToTrackerMarker(); } catch(e) {}
+  });
+  window.addEventListener("kta:boussoleCalageChange", function() {
     try { _applyRotationToTrackerMarker(); } catch(e) {}
   });
 }
 
-// Log du cap limité à 1/s pendant le tracking (visible en debugMode seulement, debug.js), avec l'angle écran.
+// Log du cap limité à 1/s pendant le tracking (visible en debugMode seulement, debug.js), avec l'angle écran et le
+// calage de l'appareil.
 let _lastHeadingLog = 0;
 function _logHeading(heading, source) {
   if (!tracking) return;
@@ -609,7 +630,7 @@ function _logHeading(heading, source) {
   const corrected = _getCorrectedHeading();
   console.log(
     "[Tracking] Heading :", heading.toFixed(1), "° (source:", source +
-    ", screen:", _screenAngle + "°, visuel:", corrected.toFixed(1) + "°)"
+    ", screen:", _screenAngle + "°, calage:", _calageBoussole() + "°, visuel:", corrected.toFixed(1) + "°)"
   );
 }
 
@@ -627,6 +648,7 @@ function initOrientation() {
         !isNaN(event.webkitCompassHeading)) {
       direction = event.webkitCompassHeading;
       _capSuitEcran = _estIPad();
+      _capRecu = true;
       _logHeading(direction, _capSuitEcran ? "webkitCompassHeading-ipad" : "webkitCompassHeading");
       _applyRotationToTrackerMarker();
       return;
@@ -635,6 +657,7 @@ function initOrientation() {
     if (event.alpha !== null && event.beta !== null && event.gamma !== null) {
       direction = getHeading(event.alpha, event.beta, event.gamma);
       _capSuitEcran = false;
+      _capRecu = true;
       _logHeading(direction, event.absolute ? "calc-absolute" : "calc-relative");
       _applyRotationToTrackerMarker();
     }
@@ -1081,6 +1104,12 @@ window.getCurrentHeading = function() {
 // Cap en REPÈRE PLAN (offset Nord du plan inclus) : emergencyMode.js, mini-cartes, exports.
 window.getPlanRelHeading = function() {
   return _getPlanRelHeading();
+};
+
+// Pour le calage de la boussole (boussoleCalage.js) : cap reçu du capteur ou non, sens d'écran, cap sans calage et
+// calage appliqué (degrés).
+window.getCapBoussoleEtat = function() {
+  return { capteur: _capRecu, sens: _screenAngle, capSansCalage: _getCapSansCalage(), calage: _calageBoussole() };
 };
 
 // Position courante en coordonnées plan.

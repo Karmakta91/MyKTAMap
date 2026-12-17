@@ -5,13 +5,13 @@
  */
 
 // trackerReglages.js — fenêtre « Réglages du tracker » : pas (taille, sensibilité, allure), calibrage, navigation
-// intelligente, réglages à l'essai, diagnostic des pas (mode développeur). Seule interface de ces réglages : la
-// tuile « Réglages » du menu Tracker et la ligne « Réglages du tracker » de ⚙️ Réglages y mènent.
+// intelligente, calage de la boussole, réglages à l'essai, diagnostic des pas (mode développeur). Seule interface
+// de ces réglages : la tuile « Réglages » du menu Tracker et la ligne « Réglages du tracker » de ⚙️ Réglages y mènent.
 // Expose : window.KtaTrackerReglages = { ouvrir([section | sections]), fermer(), ouverte(), resume(section),
 //   valeursParDefaut() }.
 // ⚠️ contrat : aucun stockage propre. Les pas sont GLOBAUX (setGlobalPodometre, setGlobalPodoOption), la navigation
-//   intelligente est PAR PLAN (setPlanSmartNav) ; chaque champ s'enregistre à la modification, bornes de
-//   interfaceConfig.js > _CFG_BORNES (window._ktaCfgValider).
+//   intelligente est PAR PLAN (setPlanSmartNav), le calage de la boussole est À L'APPAREIL (boussoleCalage.js) ;
+//   chaque champ s'enregistre à la modification, bornes de interfaceConfig.js > _CFG_BORNES (window._ktaCfgValider).
 // ⚠️ contrat : habillage de la modale Tracker (.kta-tracker-modal-*), au même rang : posée en fin de document, elle
 //   passe devant la vue 3D, et les toasts de confirmation restent au-dessus d'elle.
 // 🩸 Calibrage et diagnostic posent leur panneau sur la carte : la fenêtre se ferme, et la vue 3D avec elle.
@@ -32,6 +32,7 @@
     { cle: "pas", titreCle: "trkregl.sec.pas", ico: "footprints", portee: "global" },
     { cle: "calibrer", titreCle: "trkregl.sec.calibrer", ico: "ruler", portee: "global" },
     { cle: "navigation", titreCle: "trkregl.sec.navigation", ico: "magnet", portee: "plan" },
+    { cle: "boussole", titreCle: "trkregl.sec.boussole", ico: "compass", portee: "appareil" },
     { cle: "essai", titreCle: "config.steps.essaiTitre", ico: "sparkles", portee: "global" },
     { cle: "diag", titreCle: "trkregl.sec.diag", ico: "bug", dev: true }
   ];
@@ -88,6 +89,7 @@
       const r = Number.isFinite(c.smartNavRadiusM) ? c.smartNavRadiusM : 6;
       return t("trkregl.val.navOn", { r: _metres(r, 1) });
     }
+    if (section === "boussole") return window.KtaBoussoleCalage ? window.KtaBoussoleCalage.resume() : "";
     if (section === "essai") {
       const n = ESSAIS.filter(function (k) { return c[k] === true; }).length;
       return n ? t("trkregl.val.essai", { n: n, total: ESSAIS.length }) : t("trkregl.val.essaiAucun");
@@ -177,6 +179,8 @@
             ' max="5" value="' + (Number.isFinite(c.smartNavHeadingWeight) ? c.smartNavHeadingWeight : 0.7) + '">' +
         "</div>";
     }
+    // Calage de la boussole : dessiné et tenu à jour par boussoleCalage.js (_brancher).
+    if (cle === "boussole") return '<div id="cfg_boussole_calage"></div>';
     if (cle === "essai") {
       return '<div class="kta-cfg-aide-ligne kta-trk-regl-intro">' + t("trkregl.essai.intro") + "</div>" +
         _case("cfg_podoNouveau", c.podoNouveau === true, "config.steps.nouveau", "config.steps.nouveauAide") +
@@ -193,6 +197,10 @@
     }
     if (p === "plan") {
       return '<span class="kta-cfg-scope kta-cfg-scope-plan">' + ico("map") + " " + t("config.scope.badgePlan") + "</span>";
+    }
+    if (p === "appareil") {
+      return '<span class="kta-cfg-scope kta-cfg-scope-mixte">' + ico("smartphone") + " " +
+        t("config.scope.badgeAppareil") + "</span>";
     }
     return "";
   }
@@ -276,6 +284,10 @@
       });
     });
     _rendreAppris();
+    if (window.KtaBoussoleCalage) {
+      window.KtaBoussoleCalage.rendre(document.getElementById("cfg_boussole_calage"),
+        { cap: true, onChange: _majResumes });
+    }
     on("cfg_smartNav", function (el) {
       if (typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(null, { smartNav: !!el.checked });
       _toast(t(el.checked ? "config.smartnav.toastOn" : "config.smartnav.toastOff"), "info");
@@ -312,7 +324,8 @@
 
   // ⚠️ contrat (décision produit) : remet ce que la fenêtre montre, rien d'autre. Pas (taille, sensibilité, allure),
   // proposition de taille de pas et réglages à l'essai : usine de l'app, pour tous les plans, et trajets mesurés
-  // oubliés. Navigation intelligente : usine, pour CE plan. Ni le départ du tracker, ni l'échelle, ni le Nord.
+  // oubliés. Navigation intelligente : usine, pour CE plan. Ni le départ du tracker, ni l'échelle, ni le Nord, ni le
+  // calage de la boussole (correction d'un capteur, il a son propre « Remettre à zéro »).
   function valeursParDefaut() {
     const D = window.DEFAULT_CONFIG || {};
     if (typeof window.setGlobalPodometre === "function") {

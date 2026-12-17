@@ -102,6 +102,7 @@
             '<div class="kta-compass-full-cardinal kta-compass-cardinal-display">N</div>' +
             '<div class="kta-compass-full-angle    kta-compass-angle-display">0°</div>' +
           '</div>' +
+          '<div id="kta-compass-calage"></div>' +
           '<p class="kta-compass-full-note">' +
             t("compass.modal.warning") +
           '</p>' +
@@ -120,6 +121,10 @@
     });
     document.getElementById("kta-compass-full-close")
       .addEventListener("click", _closeFullModal);
+    // Calage de l'appareil (js/boussoleCalage.js) : ici, là où l'on voit l'erreur.
+    if (window.KtaBoussoleCalage) {
+      window.KtaBoussoleCalage.rendre(document.getElementById("kta-compass-calage"), { titre: true });
+    }
 
     // Force l'application du cap courant aux nouveaux éléments.
     _lastApplied = -999;

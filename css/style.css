@@ -1215,6 +1215,32 @@ body.kta-theme-light .kta-trk-regl .kta-cfg-input {
   .kta-trk-regl-chevron { transition: none; }
 }
 
+/* ── Calage de la boussole (js/boussoleCalage.js) : fenêtre de la boussole et Réglages du tracker. Classes propres,
+   jetons seulement ; cibles de --kta-cible-toucher (44 px). ── */
+.kta-bcal { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; text-align: left; }
+#kta-compass-calage .kta-bcal { margin: 4px 18px 0; padding-top: 14px; border-top: 1px solid var(--kta-bordure); }
+.kta-bcal-titre {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 700; color: var(--kta-accent-texte);
+}
+.kta-bcal-texte { margin: 0; font-size: 13px; line-height: 1.5; color: var(--kta-texte-2); }
+.kta-bcal-etat { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--kta-texte); }
+.kta-bcal-meta { font-size: 12.5px; line-height: 1.4; color: var(--kta-texte-3); }
+.kta-bcal-indispo {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  background: var(--kta-info-fond); border: 1px solid var(--kta-info-bord); border-radius: 8px;
+}
+.kta-bcal-indispo[hidden], .kta-bcal-actions[hidden], .kta-bcal-pied[hidden] { display: none; }
+.kta-bcal-actions { display: flex; flex-direction: column; gap: 8px; }
+.kta-bcal .kta-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--kta-cible-toucher);
+}
+.kta-bcal-nord { width: 100%; font-size: 14px; }
+.kta-bcal-pas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.kta-bcal-pas .kta-btn { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+.kta-bcal-pied { display: flex; justify-content: flex-end; }
+
 /* ── Fiche des raccourcis (touche ?) : chrome .kta-readme-modal-*, sections <details>, grille de touches ── */
 .kta-cheatsheet-boite { max-width: 640px; }
 .kta-cheat-section + .kta-cheat-section { border-top: 1px solid var(--kta-bordure); }

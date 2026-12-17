@@ -528,6 +528,7 @@ const ASSETS_TO_CACHE = [
   // offline (l'user peut être en sous-sol sans réseau quand il en a besoin).
   "./js/emergencyMode.js",
   "./js/compass.js",
+  "./js/boussoleCalage.js",
   "./js/interface.js",
   // Module issu d'interface.js — modales
   // alertes publiques + sélecteur multi-alertes + modale update dispo

@@ -6,7 +6,7 @@
 // =====================================================================
 // Sur le plan listé par `data/index.json` (le relevé fictif s'il y est).
 //   tuile « Réglages » du menu Tracker (icône dessinée, pas un emoji) · la fenêtre s'ouvre devant, habillée comme
-//   le menu Tracker · sections Pas, Calibrer, Navigation, À l'essai, repliées, la valeur en cours sur chaque titre ·
+//   le menu Tracker · sections Pas, Calibrer, Navigation, Boussole, À l'essai, repliées, la valeur en cours sur chaque titre ·
 //   un réglage changé ici écrit le même APP_CONFIG et le même stockage qu'avant (pas : global ; navigation
 //   intelligente : ce plan), le titre suit, le toast reste lisible au-dessus, tout tient au rechargement · valeur
 //   hors bornes refusée · longueurs écrites selon la langue, comme la ligne de la taille proposée · « Valeurs par
@@ -191,11 +191,11 @@ async function sectionOrdinateur(nav) {
   verifier(F.fenetre && F.classes && /blur/.test(F.flou) && F.dialogue === "dialog",
     "habillage de la modale Tracker (voile flouté, boîte, en-tête, croix), rôle dialog", F);
   const cles = (F.sections || []).map(function (s) { return s.cle; });
-  verifier(cles.join(",") === "pas,calibrer,navigation,essai",
-    "sections Pas · Calibrer · Navigation · À l'essai, sans Diagnostic hors mode développeur", cles);
-  verifier((F.sections || []).length === 4 && F.sections.every(function (s) { return !s.ouverte && !s.contenuVu; }),
+  verifier(cles.join(",") === "pas,calibrer,navigation,boussole,essai",
+    "sections Pas · Calibrer · Navigation · Boussole · À l'essai, sans Diagnostic hors mode développeur", cles);
+  verifier((F.sections || []).length === 5 && F.sections.every(function (s) { return !s.ouverte && !s.contenuVu; }),
     "toutes repliées à l'ouverture", F.sections);
-  verifier((F.sections || []).length === 4 && F.sections.every(function (s) { return s.valeur && s.valeur.trim().length > 1; }),
+  verifier((F.sections || []).length === 5 && F.sections.every(function (s) { return s.valeur && s.valeur.trim().length > 1; }),
     "valeur en cours sur chaque titre : " + (F.sections || []).map(function (s) { return s.nom + " — " + s.valeur; }).join(" | "));
   verifier(F.aide, "bouton d'aide de la fenêtre (fiche du tracker)", F.aide);
   await capture(page, "pc-2-fenetre-fermee");
@@ -623,7 +623,7 @@ async function sectionTelephone(nav) {
   verifier(A.fenetre && A.sections.every(function (s) { return s.hauteurTitre >= 44; }) && A.croix.l >= 36 && A.croix.h >= 36 && A.croix.vue,
     "titres de section d'au moins 44 px, croix atteignable", { sections: A.sections, croix: A.croix });
   await capture(page, "tel-2-fenetre-fermee");
-  for (const cle of ["pas", "calibrer", "navigation", "essai"]) {
+  for (const cle of ["pas", "calibrer", "navigation", "boussole", "essai"]) {
     await page.evaluate(async function (cle) {
       const S = window.__tr;
       S.sections().forEach(function (s) {
