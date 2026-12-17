@@ -6,7 +6,7 @@
 /* addons/cavale/css/cavale.css — interface de Cavale (addons/cavale/js/vue.js), posée dans le calque de la greffe de la vue 3D
    (.kta-v3d-greffe, qui laisse passer le doigt). Bandeau compact en haut à GAUCHE (le haut à droite est à la
    mini-carte) : trois lignes serrées au téléphone, une seule sur grand écran ; boutons Tirer et Arme en bas à droite
-   (le joystick est à gauche, le pavé au centre). Couleurs : jetons --kta-*.
+   (le joystick est à gauche, le pavé au centre) ; au volant, Accélérer à droite au doigt. Couleurs : jetons --kta-*.
    Tablette (grand écran au doigt) : Tirer, Arme et Monter remontés à hauteur de pouce (--cavale-bas), le téléphone
    n'est pas touché. */
 
@@ -158,6 +158,28 @@
 @media (max-height: 500px) {
   .cavale-monter { right: 196px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 20px); }
   .cavale-au-volant .cavale-monter { right: 14px; }
+}
+/* Accélérer (au volant, au doigt) : rond tenu appuyé, à droite, au-dessus des voyants du tableau de bord (en face du
+   joystick-volant au repos) ; tablette : à la place de Tirer ; écran bas : au-dessus de Descendre. Sans écran touché
+   (souris, clavier : ↑ ou Z), jamais montré. */
+.cavale-accelerer {
+  position: absolute; right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 118px);
+  width: 76px; height: 76px; border-radius: 50%; padding: 18px; box-sizing: border-box; cursor: pointer;
+  border: 2px solid var(--kta-accent); background: var(--kta-surface); color: var(--kta-texte);
+  pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.cavale-accelerer.cavale-accelerer-actif { background: var(--kta-accent); color: var(--kta-sur-accent); }
+.cavale-accelerer-ico { display: block; width: 100%; height: 100%; pointer-events: none; }
+.cavale-accelerer-ico .kta-ico { width: 100%; height: 100%; }
+.cavale-accelerer[hidden] { display: none; }
+@media (any-pointer: coarse) and (min-width: 700px) and (min-height: 700px) {
+  .cavale-accelerer { bottom: var(--cavale-bas); }
+}
+@media (max-height: 500px) {
+  .cavale-accelerer { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); }
+}
+@media not all and (any-pointer: coarse) {
+  .cavale-accelerer { display: none; }
 }
 /* Viseur discret au centre de la SCÈNE (le calque commence sous la rangée du haut : même décalage que le bord rouge),
    qui s'ouvre en croix « touché » quand une balle porte. */
