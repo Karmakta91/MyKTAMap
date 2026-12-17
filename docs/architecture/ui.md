@@ -2331,6 +2331,18 @@ Résultat mesuré après : 0 px caché et primaire visible sur toutes les config
 - ❌ Passer la grille Outils en `auto-fit` — la règle de l'orphelin n'est juste que pour deux colonnes.
 - ❌ Redonner une grille à `.kta-loader-top-row`.
 - ❌ Sortir la recherche du header pour la remettre dans une colonne.
+- ❌ Rendre la grille à un écran en **portrait** (cf. ci-dessous).
+
+### 📱 Tablette : la grille en paysage seulement
+
+La grille de trois colonnes (`@media (min-width: 1024px) and (orientation: landscape)`) ne s'applique qu'en
+paysage. Une tablette de 1024 × 1366 (iPad 13 pouces en portrait) passait la barre des 1024 px : la Vue OSM,
+coincée entre la colonne des plans (jusqu'à 420 px) et le rail Actions (300 px), tombait à ~260 px de large sur
+~1 000 de haut, moins encore avec des noms de plans longs. En portrait, l'accueil garde la pile de la tablette de
+820 px (plans, Vue carte, Ajouter un plan, Outils), et la carte du widget suit la hauteur de l'écran
+(`clamp(220px, 32vh, 480px)` dès 700 px de large et 900 px de haut ; téléphone inchangé à 220 px). Le reste des
+règles PC de l'accueil (en-tête sur une ligne, bande profil amincie, pied) vaut aussi en portrait.
+En paysage, une tablette (1366 × 1024, 1180 × 820) a le même accueil qu'un PC de cette taille.
 
 ---
 
@@ -2469,12 +2481,19 @@ paysage et grand téléphone (+ thème clair), chaque groupe à panneau et le Fo
 dernier bouton sous le doigt, rien au-dessus de l'en-tête, rubrique, liste qui change,
 rotation panneau ouvert.
 
-**Rails au doigt** (`@media (pointer: coarse)`, hors paysage bas) : la marque des boutons reste à 36 px (décision
+**Rails au doigt** (`@media (any-pointer: coarse)`, hors paysage bas) : la marque des boutons reste à 36 px (décision
 produit : surface utile de la carte) ; un `::before` transparent de 44 px de large déborde de 8 px vers la carte
 (`::after` porte la pastille de mode actif). Le rail reçoit 8 px de marge côté carte et la barre passe en
 `overflow: visible` (coins repris par les boutons des extrémités, ombre coupée : le rail la rognait déjà), sinon
 le débord était rogné. Pas d'extension verticale : les boutons sont empilés sans interstice. Paysage bas : pilules
 de 30 px en ligne, rien d'étendu (le débord mordrait sur le voisin). 🛡️ `scripts/smoke/checkup-rails-toucher.js`.
+
+**Cibles au doigt = `any-pointer: coarse`**, jamais `pointer: coarse` : une tablette à laquelle on branche une souris
+ou un trackpad (iPad) annonce un pointeur principal fin, mais l'écran reste touché au doigt ; avec `pointer`, croix,
+rails et fermetures de panneau retombaient à leur taille souris. Même règle pour la zone de toucher des boutons de la
+Vue OSM de l'accueil (40 px de haut, pas en largeur : gap de 6 px) et pour le ✕ de la boussole flottante (40 px).
+Un PC sans écran tactile n'est pas concerné. Les choix de comportement (joystick ou pavé en vue 3D, fiche en fenêtre,
+plancher de dézoom) restent sur `pointer` : ils suivent l'outil principal, pas la taille d'une cible.
 
 ---
 

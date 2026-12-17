@@ -30,7 +30,7 @@
 }
 .cavale-plein { display: block; height: 100%; width: 100%; background: var(--kta-ok); transition: width 150ms linear; }
 .cavale-vie-basse .cavale-plein { background: var(--kta-erreur); }
-.cavale-val { flex: 0 0 24px; text-align: right; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cavale-val { flex: 0 0 24px; width: 24px; text-align: right; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Étoiles de recherche : vides au trait discret, pleines remplies en doré ; elles clignotent 3 s quand le cran monte. */
 .cavale-etoiles { flex: 0 0 auto; display: flex; gap: 1px; }
 .cavale-etoile { display: inline-flex; width: 17px; height: 17px; color: var(--kta-texte-3); }
@@ -51,7 +51,7 @@
 @media (max-width: 899px), (max-height: 500px) {
   .cavale-etoile { width: 15px; height: 15px; }
   .cavale-etoiles { gap: 0; }
-  .cavale-val { flex-basis: 22px; }
+  .cavale-val { flex-basis: 22px; width: 22px; }
   .cavale-jauge { min-width: 14px; }
 }
 .cavale-bas .cavale-meta[role="img"] { display: inline-flex; align-items: center; }
@@ -78,7 +78,10 @@
   .cavale-colonne { width: auto; max-width: calc(100vw - 300px); }
   .cavale-carte { flex-direction: row; align-items: center; gap: 14px; padding: 3px 6px 3px 10px; }
   .cavale-vie { flex: 0 0 auto; }
-  .cavale-jauge { flex: 0 0 72px; }
+  /* 🩸 width en plus de flex-basis (ici et sur .cavale-val) : WebKit (Safari, iPad) calcule la largeur de
+     .cavale-vie (flex: auto) sans le flex-basis de ses enfants ; la boîte restait trop étroite et le nombre
+     passait sur les étoiles. */
+  .cavale-jauge { flex: 0 0 72px; width: 72px; }
   .cavale-duree { margin-left: 0; }
 }
 /* Tirer : grand rond en bas à droite ; Arme : pastille au-dessus (à gauche du rond sur un écran bas). */

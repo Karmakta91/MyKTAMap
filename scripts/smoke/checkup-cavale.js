@@ -1507,13 +1507,17 @@ async function sectionPression(nav) {
 }
 
 // § 12. Captures de l'interface (hors dépôt) : téléphone en portrait (390 × 844 : étoiles qui clignotent, fixes, à
-// terre), en paysage (844 × 390) et PC (1280 × 800 : bandeau sur une ligne), cran 3 ou 5 avec quelques personnages.
+// terre), en paysage (844 × 390), PC (1280 × 800 : bandeau sur une ligne) et tablette tactile (1366 × 1024 et
+// 1024 × 1366), cran 3 à 5 avec quelques personnages ; chaque vue vérifie que la jauge, le nombre, les étoiles et les
+// victimes ne se chevauchent pas (WebKit : KTA_MOTEURS=webkit).
 async function capturesInterface(nav) {
   fs.mkdirSync(CAPTURES, { recursive: true });
   const vues = [
     { nom: "390", vp: { width: 390, height: 844 }, tel: true, cran: 3 },
     { nom: "paysage", vp: { width: 844, height: 390 }, tel: true, cran: 4 },
-    { nom: "pc", vp: { width: 1280, height: 800 }, tel: false, cran: 5 }
+    { nom: "pc", vp: { width: 1280, height: 800 }, tel: false, cran: 5 },
+    { nom: "tablette", vp: { width: 1366, height: 1024 }, tel: true, cran: 5 },
+    { nom: "tablette-portrait", vp: { width: 1024, height: 1366 }, tel: true, cran: 5 }
   ];
   for (const o of vues) {
     const t = await page(nav, Object.assign({ viewport: o.vp }, o.tel ? { deviceScaleFactor: 2, isMobile: true,
@@ -1536,6 +1540,16 @@ async function capturesInterface(nav) {
         return { l: Math.round(el.left), t: Math.round(el.top), w: Math.round(el.width), h: Math.round(el.height) };
       });
       console.log("  ℹ️ bandeau " + o.nom + " : " + JSON.stringify(r));
+      // Jauge, nombre, étoiles et victimes côte à côte, sans chevauchement (WebKit : flex-basis de la jauge oublié).
+      const rang = await E(t.page, function () {
+        const q = function (s) { return document.querySelector("#kta-vue3d " + s).getBoundingClientRect(); };
+        const j = q(".cavale-jauge"), v = q(".cavale-val"), e = q(".cavale-etoiles"), x = q(".cavale-victimes");
+        return { jauge: Math.round(j.width), finJauge: Math.round(j.right), debutVal: Math.round(v.left),
+          finVal: Math.round(v.right), debutEtoiles: Math.round(e.left), finEtoiles: Math.round(e.right),
+          debutVictimes: Math.round(x.left) };
+      });
+      verifier(rang.finJauge <= rang.debutVal && rang.finVal <= rang.debutEtoiles && rang.finEtoiles <= rang.debutVictimes,
+        "bandeau " + o.nom + " : jauge, vie, étoiles et victimes sans chevauchement", rang);
       if (o.nom === "390") {
         await E(t.page, function () { window.KtaAddons.cavale.essai.aTerre("terre"); });
         await pause(t.page, 300);
