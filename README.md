@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.40.1` (15/12/2026)
+## 📦 Version courante — `v2.41.0` (18/12/2026)
 
-> 🎮 **v2.40.1 — Cavale : étoiles, police plus présente, sang et victimes** : correctif du jeu **Cavale** seul. La recherche se lit en **étoiles** dans un bandeau compact (moitié moins haut au téléphone) ; la **police** est bien plus présente aux crans hauts (un quota de voitures lisait par erreur une couleur, patrouilles hors de vue autour du joueur aux crans 3 à 5, voitures garées qui repartent) et plus lente à réagir aux crans 1-2 ; **moteur** plus grave et bien moins fort. Les **corps restent au sol** (30 au plus) avec flaque et gerbe, traînée et taches de pare-brise à l’écrasement, case **« Sang »** pour les masquer, bruit d’écrasement, **compteur et record de victimes**.
+> 🧭 **v2.41.0 — Calage de la boussole, tablettes, Cavale au doigt** : **calage de la boussole** propre à l’appareil, un par sens d’écran (« Je regarde le Nord », moyenne de la dernière seconde, ou rose tournée de ±5° / ±90°), dans la boussole agrandie et les Réglages du tracker ; sur iPad, l’angle d’écran n’est plus ajouté à un cap d’iOS qui le suit déjà. **Tablettes** : accueil empilé en portrait, cibles au doigt sous `any-pointer: coarse` (tablette avec souris). **Cavale** : bandeau juste sous Safari, Quitter au doigt, tir à hauteur de pouce sur tablette, bouton **Accélérer** au volant.
 
 ---
 
@@ -946,6 +946,16 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.41.0 (18/12/2026) — Calage de la boussole, tablettes, Cavale au doigt (branche `Karma_dev`)
+
+> Écart avec la prod v2.40.1. Retours d’un essai sur iPad 13 pouces (Safari iPadOS, tactile + souris Bluetooth).
+
+- 🧭 **Calage de la boussole** (`js/boussoleCalage.js`, nouveau ; `tracking.js > _getCorrectedHeading`) : correction propre à l’appareil, une par sens d’écran (0 / 90 / 180 / 270), clé `myktamap_boussole_calage_v1`, ajoutée au cap après la correction d’écran : boussole, icône du tracker, plan orienté, vue 3D et guidage la suivent ensemble, `direction` reste le cap brut. « Je regarde le Nord » (moyenne circulaire de la dernière seconde, échantillons à plus de 20° écartés) ou rose tournée de −90 / −5 / +5 / +90°. Dans la boussole agrandie et la section Boussole des Réglages du tracker, avec Remettre à zéro (confirmation). Hors export du profil, effacé par Tout réinitialiser. Checkup `checkup-calage-boussole.js`.
+- 🧭 **iPad : cap d’iOS qui suit déjà l’écran** (`tracking.js > _estIPad / _capSuitEcran`) : mesuré sur iPad, `webkitCompassHeading` ne bouge pas quand on tourne l’écran ; y ajouter l’angle d’écran comptait la rotation deux fois. iPad reconnu par « iPad » ou « Macintosh » + `maxTouchPoints > 1`. ⚠️ Non confirmé sur l’appareil : l’essai suivant montrait encore un écart, d’où le calage manuel.
+- 📱 **Tablettes** (`css/style.css`) : la grille de trois colonnes de l’accueil seulement en paysage (en portrait 1024 × 1366, la Vue OSM tombait à ~266 px) ; carte du widget à la hauteur de l’écran sur tablette empilée ; cibles au doigt sous `(any-pointer: coarse)` au lieu de `pointer` (une tablette avec souris annonce un pointeur fin) ; boutons de la barre de la Vue OSM et ✕ de la boussole agrandis au doigt.
+- 🎮 **Cavale** : bandeau d’une ligne juste sous Safari (largeur explicite de la zone de vie : le nombre passait sur les étoiles) ; **Quitter au doigt** (la zone invisible du joystick de la vue 3D passait au-dessus du bandeau ; bandeau en `z-index: 1`) ; Tirer, Arme et Monter remontés de 20 % de la hauteur sur tablette (`any-pointer: coarse` et ≥ 700 × 700) ; bouton **Accélérer** au volant sur écran tactile (tenu = plein gaz, le joystick dirige, tiré vers le bas il freine). Checkup Cavale § 35 au doigt (Chromium et WebKit).
+- 🔧 `vue3dApi.js` : tri des empreintes de scène avec un comparateur explicite (porte Sonar).
 
 #### v2.40.1 (15/12/2026) — Cavale : étoiles, police plus présente, sang et victimes (branche `Karma_dev`)
 
@@ -10646,6 +10656,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🎮 **v2.40.1 — Cavale : étoiles, police plus présente, sang et victimes** : correctif du jeu **Cavale** seul. La recherche se lit en **étoiles** dans un bandeau compact (moitié moins haut au téléphone) ; la **police** est bien plus présente aux crans hauts (un quota de voitures lisait par erreur une couleur, patrouilles hors de vue autour du joueur aux crans 3 à 5, voitures garées qui repartent) et plus lente à réagir aux crans 1-2 ; **moteur** plus grave et bien moins fort. Les **corps restent au sol** (30 au plus) avec flaque et gerbe, traînée et taches de pare-brise à l’écrasement, case **« Sang »** pour les masquer, bruit d’écrasement, **compteur et record de victimes**.
 
 > 🎮 **v2.40.0 — Vue 3D au repos sans calcul, GeoTIFF net dans un SIG, jeu Cavale, correctifs de Vérifier le plan** : la **vue 3D** ne calcule plus aucune image quand rien ne bouge (batterie, chauffe) et se réveille au moindre geste, capteur ou changement ; cocher un **filtre** ne refait plus toute la scène ; au doigt, la tuile ⚙️ ne se déclenche plus en faisant défiler. **Cavale**, premier add-on visible (bouton Add-ons de la vue 3D) : jeu libre à pied ou en voiture, passants autour du joueur, police qui cherche, arme d’agent, barrages, garage, trousses de soin ; les fichiers d’un add-on sont mis en cache à son premier lancement seulement. **GeoTIFF calé** : le fichier porte ses pyramides (net dans QGIS même dézoomé), refuse d’écrire un fond troué ou réduit, matrice de calage seulement si la rotation se voit. **Vérifier le plan** : pastille entière au PC, bandeau effacé sous une fiche ouverte. Accueil : « Mes plans » détaché des boutons ; pincement qui restait accroché après une carte démontée.
 

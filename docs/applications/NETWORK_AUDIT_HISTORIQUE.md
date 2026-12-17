@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.41.0 (calage de la boussole, tablettes, Cavale au doigt)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Le calage de la boussole reste sur l’appareil (une préférence locale) et ne part nulle part, pas même dans l’export du profil. L’app gagne un fichier, servi par le même site et mis en cache comme les autres. Les fichiers modifiés du jeu Cavale, dont le manifeste ne change pas, sont repris en arrière-plan au lancement suivant du jeu et servent à celui d’après.
+
 ### v2.40.1 (Cavale : étoiles, police, sang et victimes)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Le jeu Cavale gagne un fichier (`sang.js`) : comme les autres fichiers d’un add-on, il n’est téléchargé qu’au lancement du jeu, depuis le même site. Son manifeste ayant changé, un appareil qui avait déjà lancé Cavale reprend ses fichiers au lancement suivant. Les sons restent fabriqués sur l’appareil : aucun fichier audio n’est téléchargé.
