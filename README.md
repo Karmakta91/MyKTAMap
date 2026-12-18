@@ -256,7 +256,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `profileGamification.js` | Rangs du profil : calcul pur à partir de plans, heures et km |
 | `profileAchievements.js` | Hauts faits du profil (familles × paliers), calcul pur |
 | `profileExportImport.js` | Export / import du profil complet par sections (JSON, ou ZIP avec les archives de plans) |
-| `debug.js` | Capture des logs et modale plein écran « Afficher les logs » (Copier, Exporter en .txt) |
+| `debug.js` | Capture des logs et modale plein écran « Afficher les logs » (Copier, Exporter en .txt) ; relevé des blocages (une ligne par seconde, Logs détaillés seulement) joint à l'export |
 | `perfUltra.js` | Optimisations Perf ULTRA par plan (décimation, culling, sauvegarde lente…), jamais actives par défaut |
 | `ktaPictos.js` | Pictos au trait partagés (`window.ktaPicto`) : écran Bienvenue, bouton cube de la vue 3D |
 | `ktaIcones.js` | Icônes au trait de l'interface (`window.ktaIcone`, `data-kta-ico`, Lucide ISC + icônes métier) et table emoji → icône de la Documentation et de l'Aide (`KtaIcones.DOC`, lisible par node) |
@@ -738,7 +738,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-import-garder-deux.js` | Photos d'un ZIP importé deux fois (« Garder les deux ») : la copie reçoit les siennes sous un identifiant neuf, sans doublon au réimport ni à la mise à jour |
 | `smoke/checkup-plan-hd.js` | « Régénérer en haute résolution » ×2 sur le relevé fictif : données exactement à l'échelle, fonds uni et rendu, ancien scan, ancien plan intact, refus au-delà du plafond |
 | `smoke/checkup-georef-reglages.js` | Calage modifié dans les Réglages : gagne sur le calage embarqué (mémoire, registre, fond OSM sans rallumer, Secours, plan rouvert, « Mettre à jour le plan »), calage périmé écarté |
-| `smoke/checkup-mode-dev.js` | Mode Développeur sans mot de passe : confirmation chartée, outils rendus, journal affiché et copié, appareil déjà déverrouillé gardé actif |
+| `smoke/checkup-mode-dev.js` | Mode Développeur sans mot de passe : confirmation chartée, outils rendus, journal affiché et copié, appareil déjà déverrouillé gardé actif, relevé des blocages (éteint sans Logs détaillés, retard et geste notés, session précédente exportée) |
 | `smoke/checkup-mur-ligne.js` | Front converti en mur (ligne), mur dessiné à l'outil : l'itinéraire contourne, échoue, passe en levant la case ; fiche renommée par la légende |
 | `smoke/checkup-arc.js` | Arc de soutènement en travers d'une galerie : itinéraire, pas du tracker et vue 3D passent (mur en ligne témoin arrêté), outil de dessin, trait rayé, légende, filtres, export image |
 | `smoke/checkup-pilier-bras.js` | Pilier à bras : un clic pose un carré de 1 m centré et axé au niveau actif, outil armé, ⏪, carré barré sur la carte, légende, filtres, export image, Volume exploité, itinéraire non bloqué, bloc du tracker et de la vue 3D |

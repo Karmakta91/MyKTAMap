@@ -2350,6 +2350,8 @@ En **⚙️ Configuración** de la pantalla de inicio → **🛠️ Modo Desarro
 
 **Para enviar tus registros** a quien te ayuda: **⚙️ Configuración** → **🛠️ Modo Desarrollador** → activa **🐛 Registros detallados**, repite lo que falla, luego **Mostrar los registros** → **Copiar** o **Exportar (.txt)**, y pega el texto en tu mensaje o adjunta el archivo. La ventana guarda las 300 últimas líneas, incluso tras un cierre inesperado. Reléelas antes de enviarlas: pueden citar nombres de mapas o de archivos.
 
+**Página que se congela** (ya no responde ningún toque, clic ni tecla): con los registros detallados activados, la app anota cada segundo si sigue respondiendo y lo que has tocado (sin nombre de mapa). Recarga la página y luego **Exportar (.txt)**: el archivo incluye este registro de las tres últimas sesiones.
+
 El modo desarrollador contiene también **🔧 Ver el estado de la caché (Service Worker)**: el detalle, archivo por archivo, de lo que resume la pastilla sin conexión.
 
 ### 📖 Toda la documentación en línea

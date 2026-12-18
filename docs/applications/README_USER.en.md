@@ -2350,6 +2350,8 @@ In the home screen's **⚙️ Configuration** → **🛠️ Developer Mode** (no
 
 **To send your logs** to whoever is helping you: **⚙️ Configuration** → **🛠️ Developer Mode** → turn on **🐛 Verbose logs**, do again what goes wrong, then **Show logs** → **Copy** or **Export (.txt)**, and paste the text into your message or attach the file. The window keeps the last 300 lines, even after a crash. Read them before sending: they may mention map or file names.
 
+**Page that freezes** (no touch, click or key responds any more): with verbose logs on, the app notes every second whether it still responds and what you touched (no map name). Reload the page, then **Export (.txt)**: the file includes this record of the last three sessions.
+
 Developer Mode also contains **🔧 View cache state (Service Worker)**: the file-by-file detail of what the offline dot sums up.
 
 ### 📖 All the documentation online
