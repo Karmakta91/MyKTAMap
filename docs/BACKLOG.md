@@ -108,6 +108,18 @@
   `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
   · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
 
+- **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
+  la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
+  par décision KARMA du 18/12/2026 (QCM de l'accueil en paysage).
+  `qui: Claude · action: topo (cibles, place prise, téléphone et tablette) puis QCM · fini: cibles d'au moins 32 px au
+  doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
+
+- **Deux checkups rouges sur la base** — rails-toucher : en téléphone paysage (844 × 390), 3 boutons de rail à 27 px
+  de haut au lieu de 30 ; osm-empilement : 4 contrôles « taille de la carte » (canvas des vecteurs trop petit, carte
+  de 1229 × 597), vus en copie de travail sans relevé fictif. Rouges avant le lot accueil-tablette-paysage (18/12).
+  `qui: Claude · action: reproduire sur Karma_dev, trouver la cause, corriger ou marquer hors cadre avec la raison
+  · fini: les deux checkups verts · depuis: 18/12/2026 · taille: S · id: checkups-rouges-base`
+
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
@@ -116,11 +128,12 @@
   `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
-- **Checkup Cavale : deux tests de la police instables** — § 23 (la voiture de police s'arrête à 14,8-15,0 m du point
-  connu sans déposer ses agents : 3 KO sur une dizaine de passages, dont sur la base) et § 24 (le cran monte à 5 en
-  renversant un agent pendant le test ; borne relevée dans le lot `cavale-sang`, cause non prouvée).
-  `qui: Claude · action: lot S, rejouer en boucle § 23-24, trouver la cause (seuil d'arrêt, hasard des trajets), corriger
-  · fini: 10 passages de KTA_CAVALE_SEUL=voiture sans KO · depuis: 15/12/2026 · taille: S · id: cavale-checkup-instable`
+- **Checkup Cavale : trois tests de la police instables** — § 23 (voiture de police arrêtée à 14-15 m du point connu
+  sans déposer ses agents, 3 KO sur ~10 passages), § 24 (cran à 5 en renversant un agent, cause non prouvée), § 31
+  (cran 3 : aucun policier en 30 s en suite complète le 17/12, 3/3 verts seul).
+  `qui: Claude · action: lot S, rejouer en boucle § 23, 24 et 31, trouver la cause (seuil d'arrêt, hasard des trajets),
+  corriger · fini: 10 passages de KTA_CAVALE_SEUL=voiture et =passants sans KO · depuis: 15/12/2026 · taille: S
+  · id: cavale-checkup-instable`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui

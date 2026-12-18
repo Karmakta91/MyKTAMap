@@ -795,9 +795,11 @@ html.kta-theme-light .kta-readme-modal-close:hover {
   color: #1a1f2e;
   background: rgba(0,0,0,0.06);
 }
-/* ⚠️ Convention : les cibles « au doigt » s'agrandissent sous @media (pointer: coarse), jamais par un seuil
-   de largeur. Croix ≥ 40 px au toucher ; la marge négative garde la hauteur de l'en-tête. */
-@media (pointer: coarse) {
+/* ⚠️ Convention : les cibles « au doigt » s'agrandissent sous @media (any-pointer: coarse), jamais par un seuil
+   de largeur. 🩸 any-pointer et non pointer : une tablette à laquelle on branche une souris ou un trackpad
+   annonce un pointeur principal fin, mais l'écran reste touché au doigt. Croix ≥ 40 px au toucher ; la marge
+   négative garde la hauteur de l'en-tête. */
+@media (any-pointer: coarse) {
   .kta-panneau-close,
   .kta-readme-modal-close {
     display: inline-flex;
@@ -1214,6 +1216,32 @@ body.kta-theme-light .kta-trk-regl .kta-cfg-input {
 @media (prefers-reduced-motion: reduce) {
   .kta-trk-regl-chevron { transition: none; }
 }
+
+/* ── Calage de la boussole (js/boussoleCalage.js) : fenêtre de la boussole et Réglages du tracker. Classes propres,
+   jetons seulement ; cibles de --kta-cible-toucher (44 px). ── */
+.kta-bcal { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; text-align: left; }
+#kta-compass-calage .kta-bcal { margin: 4px 18px 0; padding-top: 14px; border-top: 1px solid var(--kta-bordure); }
+.kta-bcal-titre {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 15px; font-weight: 700; color: var(--kta-accent-texte);
+}
+.kta-bcal-texte { margin: 0; font-size: 13px; line-height: 1.5; color: var(--kta-texte-2); }
+.kta-bcal-etat { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--kta-texte); }
+.kta-bcal-meta { font-size: 12.5px; line-height: 1.4; color: var(--kta-texte-3); }
+.kta-bcal-indispo {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  background: var(--kta-info-fond); border: 1px solid var(--kta-info-bord); border-radius: 8px;
+}
+.kta-bcal-indispo[hidden], .kta-bcal-actions[hidden], .kta-bcal-pied[hidden] { display: none; }
+.kta-bcal-actions { display: flex; flex-direction: column; gap: 8px; }
+.kta-bcal .kta-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--kta-cible-toucher);
+}
+.kta-bcal-nord { width: 100%; font-size: 14px; }
+.kta-bcal-pas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.kta-bcal-pas .kta-btn { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+.kta-bcal-pied { display: flex; justify-content: flex-end; }
 
 /* ── Fiche des raccourcis (touche ?) : chrome .kta-readme-modal-*, sections <details>, grille de touches ── */
 .kta-cheatsheet-boite { max-width: 640px; }
@@ -4710,9 +4738,10 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   min-height: 100dvh;
 }
 
-/* Loader-grid : pile verticale mobile/tablette (≤ 1023px), grid sur desktop (≥ 1024px).
-
-
+/* Loader-grid : pile verticale au téléphone, à la tablette et en portrait ; grille de trois colonnes à partir de
+   1024 px de large en paysage.
+   🩸 Pas de grille en portrait : sur une tablette de 1024 × 1366, la Vue OSM, coincée entre deux rails fixes,
+   tombait à ~260 px de large sur 1 000 de haut (moins encore avec des noms de plans longs).
    🩸 flex column et non `display: contents` : sur Safari iOS, contents se réévalue mal aux rotations
    (grid PC / contents mobile) ; un ZIP glissé en portrait puis rotation aller-retour laissait l'aperçu et
    le bouton Charger à la largeur paysage. Même rendu, évaluation déterministe à chaque resize. */
@@ -4724,19 +4753,20 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   gap: 0;
 }
 
-@media (min-width: 1024px) {
-  /* box bord à bord, padding horizontal interne pour aérer le contenu */
+@media (min-width: 1024px) and (orientation: landscape) {
+  /* Box bord à bord, marges de 24 px comme la pile jusqu'à 1439 px de large (tablette en paysage, PC 1366) : la
+     place va à la Vue carte (décision produit) ; plus large, les médias ≥ 1440 / ≥ 1920 les élargissent. */
   #planLoaderBox {
-    padding-left: 56px;
-    padding-right: 56px;
+    padding-left: 24px;
+    padding-right: 24px;
   }
 
   .loader-grid {
     display: grid;
-    /* Rails latéraux à largeur fixe, la Vue OSM absorbe tout le reste (aucun palier à maintenir).
-       Colonne plans en fit-content plafonné à 420 px : au-delà, le titre passe sur 2 lignes
-       (.plan-row-name-text). */
-    grid-template-columns: fit-content(420px) minmax(0, 1fr) 300px;
+    /* Rails latéraux, la Vue OSM absorbe tout le reste (aucun palier à maintenir).
+       Colonne plans en fit-content plafonné au quart de la largeur, 420 px au plus : au-delà, le titre passe
+       sur 2 lignes (.plan-row-name-text). Sur 1366 px, la carte passe ainsi de ~470 à ~610 px de large. */
+    grid-template-columns: fit-content(min(420px, 25vw)) minmax(0, 1fr) 300px;
     gap: 16px;
     align-items: start;
     margin-top: 4px;
@@ -4815,8 +4845,10 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
     min-height: 0;
   }
 
-  /* Colonne Actions : en-tête « Ajouter un plan », #panelZip flexible (zone de dépôt à sa taille naturelle
-     en haut, « Charger ce plan » en bas par margin-top: auto), puis « Générer un plan » dessous. */
+  /* Colonne Actions : en-tête « Ajouter un plan », #panelZip flexible, puis les Outils dessous. La zone de dépôt
+     grandit et remplit la hauteur libre, contenu centré, « Charger ce plan » juste dessous (décision produit : ni
+     vide entre les deux, ni vide en bas de colonne). Écran bas : rien à remplir, elle garde sa taille naturelle
+     (minimum d'un élément flex) et #panelZip défile (média PC bas en fin de fichier). */
   .loader-col-actions {
     display: flex;
     flex-direction: column;
@@ -4825,11 +4857,19 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    /* ⚠️ pas de flex sur .zip-drop-zone : elle garde sa taille naturelle */
   }
+  .loader-col-actions #panelZip .zip-drop-zone {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .loader-col-actions #panelZip .zip-drop-zone br { display: none; }
+  /* l'écart vient de la ligne du nom de fichier (#zipFileName, hauteur réservée) */
   .loader-col-actions #panelZip .loaderActions {
-    /* l'espace entre la zone de dépôt et le bouton est voulu */
-    margin-top: auto;
+    margin-top: 0;
   }
   /* Colonne OSM (centre) : hauteur dispo, mini-carte étirée */
   .loader-col-osm {
@@ -4983,6 +5023,11 @@ html.kta-theme-light .kta-osm-home-bandeau .kta-osm-home-fullscreen.kta-osm-home
   flex: 1 1 auto;
   min-height: 220px;
   background: var(--kta-fond);
+}
+/* Tablette en pile (portrait) : la carte suit la hauteur de l'écran au lieu de rester à la hauteur du téléphone.
+   Paysage ≥ 1024 px : la grille la remplace (.loader-col-osm), sans effet ici. */
+@media (min-width: 700px) and (min-height: 900px) {
+  .kta-osm-home-map { min-height: clamp(220px, 32vh, 480px); }
 }
 .kta-osm-home-footer {
   padding: 4px 10px;
@@ -12070,7 +12115,7 @@ body.kta-refonte-v1.kta-multilevel-active .kta-compass-widget {
    (overflow: hidden pour ses coins) passe en visible, ses coins repris par les boutons des extrémités.
    Boutons empilés sans interstice : aucune extension verticale (elle prendrait le toucher du voisin). Paysage
    bas exclu : pilules de 30 px en ligne, à overflow: hidden, où le débord mordrait sur le bouton voisin. */
-@media (pointer: coarse) and (min-height: 501px), (pointer: coarse) and (orientation: portrait) {
+@media (any-pointer: coarse) and (min-height: 501px), (any-pointer: coarse) and (orientation: portrait) {
   body.kta-refonte-v1 .leaflet-top.leaflet-left { padding-right: 8px !important; }
   body.kta-refonte-v1 .leaflet-top.leaflet-right { padding-left: 8px !important; }
   /* Ombre coupée : le rail la rognait entièrement ; sur les 8 px de marge elle se verrait en bande nette. */
@@ -15164,7 +15209,7 @@ body.kta-theme-light .kta-group-flyout-fond { background: rgba(20, 28, 44, 0.35)
   border-radius: 10px;
 }
 /* 🩸 Au doigt : 40 px. Doit rester APRÈS les règles de base : un @media n'ajoute aucune spécificité. */
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .kta-group-flyout-close,
   .kta-group-flyout.kta-flyout-centre .kta-group-flyout-close {
     flex: 0 0 auto;
@@ -20406,9 +20451,31 @@ button.kta-cfg-ligne-action {
   height: max(100%, 32px);
   transform: translate(-50%, -50%);
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .kta-aide-submodal-back,
   .kta-readme-toc-toggle-btn { position: relative; }
+  /* Barre d'outils de la Vue OSM de l'accueil : boutons en ligne (gap 6 px), zone de toucher portée à 40 px de
+     haut seulement (en largeur, elle prendrait le toucher du voisin ; plus haute, celui de la recherche dessous). */
+  /* ✕ de la boussole flottante (glyphe de 16 px dans un coin) : zone de 40 px, qui mord sur la marge du widget. */
+  .kta-compass-close::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 40px);
+    height: max(100%, 40px);
+    transform: translate(-50%, -50%);
+  }
+  .kta-osm-home-bandeau .kta-osm-home-fullscreen { position: relative; }
+  .kta-osm-home-bandeau .kta-osm-home-fullscreen::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: max(100%, 40px);
+    transform: translateY(-50%);
+  }
   .kta-panneau-close::after,
   .kta-readme-modal-close::after,
   .kta-popup-point .kta-popup-gps-copy::after, #kta-poi-modal .kta-popup-gps-copy::after,

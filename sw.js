@@ -31,7 +31,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.40.1";
+const CACHE_NAME = "myktamap-cache-v2.41.0";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -528,6 +528,7 @@ const ASSETS_TO_CACHE = [
   // offline (l'user peut être en sous-sol sans réseau quand il en a besoin).
   "./js/emergencyMode.js",
   "./js/compass.js",
+  "./js/boussoleCalage.js",
   "./js/interface.js",
   // Module issu d'interface.js — modales
   // alertes publiques + sélecteur multi-alertes + modale update dispo

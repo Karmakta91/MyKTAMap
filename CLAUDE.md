@@ -82,7 +82,7 @@
 | Plans : registre, loader, générateur | `docs/architecture/plans-loader.md` |
 | Perf, mémoire, OOM, tiling V2, ULTRA, batterie | `docs/architecture/perf-memory.md` |
 | **Tuilage** : V1 vs V2, 2 modes, déploiement + **hors-ligne** d'un plan serveur | **`docs/TILING.md`** |
-| Tracker, boussole, heading, navigation, **réglages du tracker** (fenêtre ouverte par la tuile du menu Tracker) | `docs/architecture/tracking.md` · `js/trackerReglages.js` · comptage des pas : `js/ktaPodometre.js`, `docs/ETUDE_PRECISION_TRACKER.md` |
+| Tracker, boussole, heading, navigation, **réglages du tracker** (fenêtre ouverte par la tuile du menu Tracker) | `docs/architecture/tracking.md` · `js/trackerReglages.js` · calage de la boussole par appareil : `js/boussoleCalage.js` · comptage des pas : `js/ktaPodometre.js`, `docs/ETUDE_PRECISION_TRACKER.md` |
 | **Tracker : précision des pas** (comptage par pics, sensibilité et allure en crans, avance le long de la galerie, calibrage, taille de pas proposée ; à l'essai, éteint à l'usine sauf la proposition) | `docs/ETUDE_PRECISION_TRACKER.md` (décisions, reste à faire) · `docs/architecture/tracking.md` § Détection des pas · `js/ktaPodometre.js` (calcul pur) · `js/podoAssistant.js` · `scripts/check-podometre.js` |
 | **Mode « plan orienté »** (la carte tourne pendant le suivi) | `docs/architecture/tracking.md` §plan orienté · `js/mapBearing.js` |
 | **Vue 3D** autour de sa position (bouton cube sous ≡ dans la barre de droite, mêmes filtres que la carte, joystick au téléphone, three.js à la demande) | `docs/ETUDE_VUE_3D.md` (décisions) · `docs/architecture/vue3d.md` · `docs/architecture/ui.md` §Vue 3D · `js/vue3d*.js` (8 fichiers chargés ensemble, carte : `vue3d.md` § Fichiers de la vue 3D) |

@@ -3,8 +3,8 @@
 // =====================================================================
 // checkup-rails-toucher.js — checkup (Playwright) : zone de toucher des rails latéraux de la carte
 // =====================================================================
-// Parcours : relevé fictif en téléphone tactile (390 × 844 et 844 × 390 paysage, pointer: coarse) puis PC 1280
-// (souris). Rails = boutons `.leaflet-bar a` des coins gauche et droit, marque de 36 × 36 px (décision produit :
+// Parcours : relevé fictif en téléphone tactile (390 × 844 et 844 × 390 paysage, pointer: coarse), tablette tactile
+// en paysage (1366 × 1024 : grand écran, mais au doigt) puis PC 1280 (souris). Rails = boutons `.leaflet-bar a` des coins gauche et droit, marque de 36 × 36 px (décision produit :
 // la surface utile de la carte passe avant la taille des boutons).
 // Attendu au doigt : marque inchangée (36 px ; 30 en paysage bas) ; zone de toucher (sondée par elementFromPoint)
 // 44 px de large en portrait ; aucune zone ne déborde sur un bouton voisin (rails empilés sans interstice : pas
@@ -31,6 +31,7 @@ const FORMATS = [
   { nom: "téléphone 390", viewport: { width: 390, height: 844 }, tactile: true, marque: 36, zone: 44 },
   // Paysage bas : pilules de 30 px en ligne, à overflow: hidden ; aucune extension possible sans voisin mordu.
   { nom: "téléphone paysage 844", viewport: { width: 844, height: 390 }, tactile: true, marque: 30, zone: 30 },
+  { nom: "tablette paysage 1366", viewport: { width: 1366, height: 1024 }, tactile: true, marque: 36, zone: 44 },
   { nom: "PC 1280", viewport: { width: 1280, height: 800 }, tactile: false, marque: 36, zone: 36 }
 ];
 

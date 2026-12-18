@@ -21,14 +21,16 @@
 //  - § 32 : pression policière par cran (même réseau, délit puis marche, cran tenu) : temps de réaction des crans 1-2,
 //    police à 40 m qui monte avec les crans ;
 //  - § 33 : sang, corps et victimes (ancien record lu, case « Sang », corps couchés, plafond de 30, écrasé : traînée
-//    et pare-brise, détail de fin, record de victimes, case décochée) ; § 34 : coût des corps aux crans 4-5.
+//    et pare-brise, détail de fin, record de victimes, case décochée) ; § 34 : coût des corps aux crans 4-5 ;
+//  - § 35 : au doigt (vrais touchers, Chromium et WebKit, téléphone, tablette, écran tactile de PC) : chaque bouton
+//    sous son centre, Quitter qui ferme, boutons de tir à hauteur de pouce sur tablette, Accélérer au volant.
 // Usage : node scripts/smoke/checkup-cavale.js (SMOKE_PORT pour une autre copie) ; KTA_CAVALE_CAPTURES=<dossier> :
 // captures à 390 px de l'interface (hors dépôt). KTA_CAVALE_TEL=1 : mesures sous processeur ralenti x4.
 // KTA_CAVALE_SEUL=voiture : § 13 à 30 ; KTA_CAVALE_SEUL=suite : § 26 à 30 ; KTA_CAVALE_SEUL=passants : § 31
 // (KTA_CAVALE_MARCHE_S : durée de la marche, 60 s ; KTA_CAVALE_PLAN=petit : la petite grille, sans les mesures) ;
 // KTA_CAVALE_SEUL=police : § 32 (KTA_CAVALE_PRESSION_S, _N, _V, _DETAIL) ; KTA_CAVALE_SEUL=interface : captures du
 // § 12 seules (avec KTA_CAVALE_CAPTURES) ; KTA_CAVALE_SEUL=sang : § 33 ; KTA_CAVALE_SEUL=corps : § 34
-// (KTA_CAVALE_PRESSION_S, 20 s par mesure).
+// (KTA_CAVALE_PRESSION_S, 20 s par mesure) ; KTA_CAVALE_SEUL=tactile : § 35 (KTA_MOTEURS=chromium pour un seul moteur).
 // Doc : docs/architecture/addons.md (§ Add-on cavale)
 // =====================================================================
 "use strict";
@@ -179,14 +181,15 @@ async function planFictif(pg, nbPoi, sansStructures) {
   }, { nb: nbPoi, sansStructures: !!sansStructures });
 }
 
-async function ouvrir3D(pg) {
-  await pg.evaluate(async function () {
+// commandes : "pave" (défaut) ou "joystick" (celles d'un téléphone ou d'une tablette sans souris).
+async function ouvrir3D(pg, commandes) {
+  await pg.evaluate(async function (commandes) {
     const K = window.KtaVue3D, d = window.__fxP(0, 0);
     if (K.etat().ouvert) await K.fermer();
     window.setPlanRenduVue3D(null, "mixte");
-    await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: "pave" });
+    await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90, niveau: 0 }, commandes: commandes });
     for (let i = 0; i < 40; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
-  });
+  }, commandes || "pave");
 }
 
 // 🎮 de la tuile ⚙️ → « addons » ; rend true si le bouton était montré et a été touché.
@@ -1507,13 +1510,17 @@ async function sectionPression(nav) {
 }
 
 // § 12. Captures de l'interface (hors dépôt) : téléphone en portrait (390 × 844 : étoiles qui clignotent, fixes, à
-// terre), en paysage (844 × 390) et PC (1280 × 800 : bandeau sur une ligne), cran 3 ou 5 avec quelques personnages.
+// terre), en paysage (844 × 390), PC (1280 × 800 : bandeau sur une ligne) et tablette tactile (1366 × 1024 et
+// 1024 × 1366), cran 3 à 5 avec quelques personnages ; chaque vue vérifie que la jauge, le nombre, les étoiles et les
+// victimes ne se chevauchent pas (WebKit : KTA_MOTEURS=webkit).
 async function capturesInterface(nav) {
   fs.mkdirSync(CAPTURES, { recursive: true });
   const vues = [
     { nom: "390", vp: { width: 390, height: 844 }, tel: true, cran: 3 },
     { nom: "paysage", vp: { width: 844, height: 390 }, tel: true, cran: 4 },
-    { nom: "pc", vp: { width: 1280, height: 800 }, tel: false, cran: 5 }
+    { nom: "pc", vp: { width: 1280, height: 800 }, tel: false, cran: 5 },
+    { nom: "tablette", vp: { width: 1366, height: 1024 }, tel: true, cran: 5 },
+    { nom: "tablette-portrait", vp: { width: 1024, height: 1366 }, tel: true, cran: 5 }
   ];
   for (const o of vues) {
     const t = await page(nav, Object.assign({ viewport: o.vp }, o.tel ? { deviceScaleFactor: 2, isMobile: true,
@@ -1536,6 +1543,16 @@ async function capturesInterface(nav) {
         return { l: Math.round(el.left), t: Math.round(el.top), w: Math.round(el.width), h: Math.round(el.height) };
       });
       console.log("  ℹ️ bandeau " + o.nom + " : " + JSON.stringify(r));
+      // Jauge, nombre, étoiles et victimes côte à côte, sans chevauchement (WebKit : flex-basis de la jauge oublié).
+      const rang = await E(t.page, function () {
+        const q = function (s) { return document.querySelector("#kta-vue3d " + s).getBoundingClientRect(); };
+        const j = q(".cavale-jauge"), v = q(".cavale-val"), e = q(".cavale-etoiles"), x = q(".cavale-victimes");
+        return { jauge: Math.round(j.width), finJauge: Math.round(j.right), debutVal: Math.round(v.left),
+          finVal: Math.round(v.right), debutEtoiles: Math.round(e.left), finEtoiles: Math.round(e.right),
+          debutVictimes: Math.round(x.left) };
+      });
+      verifier(rang.finJauge <= rang.debutVal && rang.finVal <= rang.debutEtoiles && rang.finEtoiles <= rang.debutVictimes,
+        "bandeau " + o.nom + " : jauge, vie, étoiles et victimes sans chevauchement", rang);
       if (o.nom === "390") {
         await E(t.page, function () { window.KtaAddons.cavale.essai.aTerre("terre"); });
         await pause(t.page, 300);
@@ -1869,6 +1886,301 @@ async function sectionCorps(nav) {
   }
 }
 
+// ── 35. Au doigt : vrais touchers (page.touchscreen.tap, pas de click()), Chromium et WebKit ─────────────────
+// Téléphone (390 × 844, 844 × 390) et tablette 13" (1024 × 1366, 1366 × 1024), joystick de la vue ; plus l'écran
+// tactile d'un PC (pavé de la vue, 1366 × 1024). Chaque bouton est sous son propre centre (rien posé dessus), case
+// « Sang » et Lancer au doigt, Arme, Tirer, Monter / Descendre, Quitter qui ferme la partie ; place des boutons de tir
+// (tablette : à hauteur de pouce, téléphone : en bas comme avant), sans chevauchement avec le joystick, le pavé, la
+// mini-carte ni le bandeau.
+const VUES_TACTILES = [
+  { nom: "tel-portrait", vp: { width: 390, height: 844 }, commandes: "joystick", tablette: false },
+  { nom: "tel-paysage", vp: { width: 844, height: 390 }, commandes: "joystick", tablette: false },
+  { nom: "ipad-portrait", vp: { width: 1024, height: 1366 }, commandes: "joystick", tablette: true },
+  { nom: "ipad-paysage", vp: { width: 1366, height: 1024 }, commandes: "joystick", tablette: true },
+  { nom: "pc-tactile", vp: { width: 1366, height: 1024 }, commandes: "pave", tablette: true }
+];
+
+// Boîtes (l, t, r, b) des commandes de Cavale et de la vue, et ce qui est sous le centre de chaque bouton de Cavale.
+function lireCommandes(pg) {
+  return pg.evaluate(function () {
+    const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+    const boite = function (el) {
+      if (!el || !el.getClientRects().length) return null;
+      const r = el.getBoundingClientRect();
+      return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
+    };
+    const dessous = function (el) {
+      if (!el || !el.getClientRects().length) return null;
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const s = document.elementFromPoint(x, y);
+      return s === el || el.contains(s) ? "lui" : (s ? (s.className && s.className.baseVal !== undefined ?
+        s.className.baseVal : s.className) || s.tagName : "rien");
+    };
+    const B = { quitter: q(".cavale-bouton"), tirer: q(".cavale-tirer"), arme: q(".cavale-changer"),
+      monter: q(".cavale-monter"), accelerer: q(".cavale-accelerer") };
+    const r = { vh: window.innerHeight, vw: window.innerWidth, boites: {}, dessous: {} };
+    Object.keys(B).forEach(function (k) { r.boites[k] = boite(B[k]); r.dessous[k] = dessous(B[k]); });
+    r.boites.carte = boite(q(".cavale-carte"));
+    r.boites.stick = boite(q(".kta-v3d-stick"));
+    r.boites.pave = boite(q(".kta-v3d-pad"));
+    r.boites.miniCarte = boite(q(".kta-v3d-minicarte"));
+    r.boites.boussole = boite(q(".kta-v3d-boussole"));
+    r.boites.volant = boite(q(".cavale-volant-anneau"));
+    return r;
+  });
+}
+
+function seCroisent(a, b) { return !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
+
+// Toucher au centre d'un élément de la vue (vrai toucher : touchstart / pointer / click synthétisé par le navigateur).
+async function toucher(pg, sel) {
+  const r = await pg.evaluate(function (s) {
+    const el = document.querySelector(s);
+    if (!el || !el.getClientRects().length) return null;
+    const b = el.getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  }, sel);
+  if (!r) return false;
+  await pg.touchscreen.tap(r.x, r.y);
+  await pg.waitForTimeout(250);
+  return true;
+}
+
+// Accélérer au volant. Chromium : un vrai doigt tenu (CDP, Input.dispatchTouchEvent), tout droit. Puis, dans les deux
+// moteurs, deux doigts en événements de pointeur : Accélérer tenu, le joystick-volant tourne, puis tiré vers le bas
+// (freine), puis les deux levés. → { reel, tenu, braque, frein, leve } (km/h, volant, état du bouton).
+async function accelererAuDoigt(pg, moteur) {
+  const centre = function () {
+    return E(pg, function () {
+      const b = document.querySelector("#kta-vue3d .cavale-accelerer").getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    });
+  };
+  let reel = null;
+  if (moteur === "chromium") {
+    await E(pg, function () { window.__cv.S.vitesse(0); });
+    const a = await centre(), cdp = await pg.context().newCDPSession(pg);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
+    await pg.waitForTimeout(1200);
+    const kmh = (await etat(pg)).conduite.kmh;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await pg.waitForTimeout(200);
+    reel = { kmh: kmh, relache: !(await etat(pg)).vue.accelere };
+    await cdp.detach();
+  }
+  const r = await E(pg, async function () {
+    const C = window.__cv, q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+    const centreDe = function (el) {
+      const b = el.getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    };
+    const envoyer = function (el, type, id, x, y) {
+      el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 21,
+        clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    };
+    const lire = function () {
+      const c = C.et().conduite;
+      return { kmh: c.kmh, volant: c.volant, accelere: C.et().vue.accelere,
+        actif: q(".cavale-accelerer").classList.contains("cavale-accelerer-actif") };
+    };
+    C.S.vitesse(0);
+    await C.w(100);
+    const g = q(".cavale-accelerer"), z = q(".cavale-volant"), a = centreDe(g);
+    const an = centreDe(q(".cavale-volant-anneau"));
+    envoyer(g, "pointerdown", 21, a.x, a.y);
+    await C.w(1500);
+    const tenu = lire();
+    envoyer(z, "pointerdown", 22, an.x, an.y);
+    envoyer(z, "pointermove", 22, an.x - 16, an.y);
+    await C.w(400);
+    const braque = lire();
+    envoyer(z, "pointermove", 22, an.x, an.y + 40);
+    await C.w(700);
+    const frein = lire();
+    envoyer(z, "pointerup", 22, an.x, an.y + 40);
+    envoyer(g, "pointerup", 21, a.x, a.y);
+    await C.w(600);
+    const leve = lire();
+    C.S.vitesse(0);
+    return { tenu: tenu, braque: braque, frein: frein, leve: leve };
+  });
+  r.reel = reel;
+  return r;
+}
+
+async function sectionTactile(nav) {
+  for (const moteur of lancerNavigateur.moteurs()) {
+    const nv = moteur === "chromium" ? nav : await lancerNavigateur.lancerMoteur("webkit");
+    if (!nv) { console.log("  ⚠️ " + moteur + " absent : sauté"); continue; }
+    try {
+      for (const o of VUES_TACTILES) {
+        const nom = moteur + " " + o.nom;
+        console.log("Cavale — 35. au doigt : " + nom);
+        const t = await page(nv, { viewport: o.vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+        const pg = t.page;
+        try {
+          await planVoitures(pg, false);
+          await ouvrir3D(pg, o.commandes);
+          const charge = await E(pg, function () { return !!(window.KtaAddons && window.KtaAddons.cavale); });
+          if (!charge) await toucherManette(pg);
+          else await E(pg, function () { window.KtaAddons.cavale.lancer(); });
+          await attendre(pg, function () { return !!document.getElementById("kta-confirm-oui"); }, 15000);
+          await pg.waitForTimeout(300);
+          const coche0 = await E(pg, function () { return document.getElementById("kta-confirm-case").checked; });
+          await toucher(pg, "#kta-confirm-case");
+          const coche1 = await E(pg, function () { return document.getElementById("kta-confirm-case").checked; });
+          await toucher(pg, "#kta-confirm-case");
+          const coche2 = await E(pg, function () { return document.getElementById("kta-confirm-case").checked; });
+          verifier(coche1 === !coche0 && coche2 === coche0, nom + " : case « Sang » au doigt (décochée puis recochée)",
+            [coche0, coche1, coche2]);
+          await toucher(pg, "#kta-confirm-oui");
+          await attendre(pg, function () { return window.KtaAddons.cavale.etat().partie; }, 8000).catch(function () {});
+          const lance = await E(pg, function () { return window.KtaAddons.cavale.etat().partie; });
+          verifier(lance, nom + " : Lancer au doigt démarre la partie");
+          if (!lance) continue;
+          await pg.evaluate(outils);
+          await E(pg, function () {
+            const S = window.KtaAddons.cavale.essai;
+            S.seul(true); S.viderTout(); S.pietonsFiges(true); S.figer(true);
+            S.munitions("pistolet", 6, 12); S.arme("poing");
+          });
+          await pg.waitForTimeout(400);
+          const pied = await lireCommandes(pg);
+          if (CAPTURES) await pg.screenshot({ path: path.join(CAPTURES, "cavale-doigt-" + moteur + "-" + o.nom + ".png") });
+          const D = pied.dessous, Bx = pied.boites;
+          verifier(!Bx.accelerer, nom + " : à pied, pas de bouton Accélérer", Bx.accelerer);
+          verifier(D.quitter === "lui" && D.tirer === "lui" && D.arme === "lui", nom + " : à pied, Quitter, Tirer et " +
+            "Arme sous le doigt (rien posé dessus)", D);
+          // Place des boutons de tir : tablette = à hauteur de pouce (centre de Tirer entre 60 et 80 % de la hauteur),
+          // téléphone = en bas (14 px du bord, inchangé).
+          const yTir = (Bx.tirer.t + Bx.tirer.b) / 2 / pied.vh;
+          if (o.tablette) {
+            verifier(yTir >= 0.6 && yTir <= 0.8, nom + " : Tirer à hauteur de pouce (" + Math.round(yTir * 100) +
+              " % de la hauteur)", Bx.tirer);
+          } else {
+            verifier(pied.vh - Bx.tirer.b === 14, nom + " : Tirer en bas, comme avant (" + (pied.vh - Bx.tirer.b) +
+              " px du bord)", Bx.tirer);
+          }
+          const autour = ["carte", "stick", "pave", "miniCarte", "boussole"];
+          const chevauche = [];
+          ["tirer", "arme"].forEach(function (b) {
+            autour.forEach(function (a) { if (seCroisent(Bx[b], Bx[a])) chevauche.push(b + "/" + a); });
+          });
+          if (seCroisent(Bx.tirer, Bx.arme)) chevauche.push("tirer/arme");
+          verifier(!chevauche.length, nom + " : Tirer et Arme ne recouvrent ni le bandeau, ni le joystick, ni le pavé, " +
+            "ni la mini-carte, ni la boussole", { chevauche: chevauche, boites: Bx });
+          // Arme et Tirer au doigt.
+          const a0 = (await etat(pg)).arme;
+          await toucher(pg, "#kta-vue3d .cavale-changer");
+          const a1 = (await etat(pg)).arme;
+          verifier(a1 !== a0, nom + " : Arme au doigt change d'arme", [a0, a1]);
+          await E(pg, function () { window.KtaAddons.cavale.essai.arme("pistolet"); });
+          await pg.waitForTimeout(200);
+          const t0 = (await etat(pg)).tirs;
+          await toucher(pg, "#kta-vue3d .cavale-tirer");
+          const t1 = (await etat(pg)).tirs;
+          verifier(t1 === t0 + 1, nom + " : Tirer au doigt tire une balle", [t0, t1]);
+          // Monter au doigt : une voiture garée à côté.
+          await E(pg, async function () {
+            const C = window.__cv, p = C.P(1.8, 0.4);
+            C.S.poserA("voiturePoi", p.x, p.y, { cap: 0 });
+            for (let i = 0; i < 30 && !C.et().prenable; i++) await C.w(100);
+          });
+          await pg.waitForTimeout(300);
+          const prenable = !!(await etat(pg)).prenable;
+          const avantMonter = await lireCommandes(pg);
+          verifier(prenable && avantMonter.dessous.monter === "lui", nom + " : Monter montré et sous le doigt",
+            { prenable: prenable, dessous: avantMonter.dessous.monter, boite: avantMonter.boites.monter });
+          await toucher(pg, "#kta-vue3d .cavale-monter");
+          await pg.waitForTimeout(300);
+          const volant = (await etat(pg)).conduite.auVolant;
+          verifier(volant, nom + " : Monter au doigt met au volant");
+          if (volant) {
+            const v = await lireCommandes(pg);
+            if (CAPTURES) {
+              await pg.screenshot({ path: path.join(CAPTURES, "cavale-doigt-" + moteur + "-" + o.nom + "-volant.png") });
+            }
+            const chv = [];
+            ["monter", "accelerer"].forEach(function (b) {
+              ["carte", "miniCarte", "boussole", "volant", "pave"].forEach(function (a) {
+                if (seCroisent(v.boites[b], v.boites[a])) chv.push(b + "/" + a);
+              });
+            });
+            if (seCroisent(v.boites.monter, v.boites.accelerer)) chv.push("monter/accelerer");
+            verifier(!chv.length && v.dessous.monter === "lui" && v.dessous.quitter === "lui" &&
+              v.dessous.accelerer === "lui", nom + " : au volant, Accélérer, Descendre et Quitter sous le doigt, rien " +
+              "ne se recouvre", { chevauche: chv, dessous: v.dessous, boites: v.boites });
+            // Ni voyant, ni compteur, ni haut du volant du tableau de bord sous Accélérer.
+            const tb = await lireTableau(pg);
+            const sousGaz = tb.voyants.concat([tb.compteur, tb.volantHaut]).filter(function (q) {
+              const r = v.boites.accelerer;
+              return !!r && q[0] >= r.l && q[0] <= r.r && q[1] >= r.t && q[1] <= r.b;
+            });
+            verifier(sousGaz.length === 0, nom + " : tableau de bord lisible, rien sous Accélérer",
+              { accelerer: v.boites.accelerer, voyants: tb.voyants });
+            const gaz = await accelererAuDoigt(pg, moteur);
+            console.log("  ℹ️ accélérer " + nom + " : " + JSON.stringify(gaz));
+            verifier(gaz.tenu.kmh >= 8 && gaz.tenu.actif && gaz.braque.volant <= -0.2 && gaz.braque.accelere,
+              nom + " : Accélérer tenu, la vitesse monte (" + gaz.tenu.kmh + " km/h) ; le joystick-volant tourne " +
+              "pendant ce temps (volant " + gaz.braque.volant + "), Accélérer reste tenu", gaz);
+            verifier(gaz.frein.kmh < gaz.braque.kmh && gaz.leve.kmh < gaz.frein.kmh + 1 && !gaz.leve.actif &&
+              gaz.leve.accelere === false, nom + " : joystick-volant vers le bas l'emporte (freine), relâché la voiture " +
+              "ralentit", gaz);
+            if (gaz.reel) {
+              verifier(gaz.reel.kmh >= 8 && gaz.reel.relache, nom + " : vrai doigt tenu sur Accélérer (" + gaz.reel.kmh +
+                " km/h), relâché", gaz.reel);
+            }
+            await E(pg, function () { window.__cv.S.vitesse(0); });
+            await toucher(pg, "#kta-vue3d .cavale-monter");
+            await pg.waitForTimeout(300);
+            verifier(!(await etat(pg)).conduite.auVolant, nom + " : Descendre au doigt");
+          }
+          // Quitter au doigt.
+          await toucher(pg, "#kta-vue3d .cavale-bouton");
+          await pg.waitForTimeout(400);
+          const fini = await E(pg, function () {
+            return { partie: window.KtaAddons.cavale.etat().partie, hud: !!document.querySelector(".cavale-racine") };
+          });
+          verifier(!fini.partie && !fini.hud, nom + " : Quitter au doigt ferme la partie", fini);
+          const err = t.erreurs.filter(function (m) { return !/essai : partie plantée/.test(m); });
+          verifier(err.length === 0, nom + " : aucune erreur de page", err.slice(0, 3));
+        } finally { await t.ctx.close(); }
+      }
+    } finally { if (nv !== nav) await nv.close(); }
+  }
+}
+
+// À la souris, sans écran touché (PC, 1280 × 800) : pas de bouton Accélérer au volant, Quitter au clic ferme la partie.
+async function sectionSouris(nav) {
+  console.log("Cavale — 35. souris sans écran touché");
+  const t = await page(nav, { viewport: { width: 1280, height: 800 } });
+  const pg = t.page;
+  try {
+    await planVoitures(pg, false);
+    await ouvrir3D(pg);
+    await lancerPartie(pg);
+    await pg.evaluate(outils);
+    const r = await E(pg, async function () {
+      const C = window.__cv;
+      C.S.seul(true);
+      const pied = C.et().vue.accelerer;
+      const volant = await C.prendre(-58, 0, 0);
+      await C.w(200);
+      return { pied: pied, volant: volant, auVolant: C.et().vue.accelerer,
+        coarse: window.matchMedia("(any-pointer: coarse)").matches };
+    });
+    verifier(!r.coarse && r.volant && !r.pied && !r.auVolant, "souris : pas de bouton Accélérer, à pied ni au volant",
+      r);
+    const b = await E(pg, function () {
+      const x = document.querySelector("#kta-vue3d .cavale-bouton").getBoundingClientRect();
+      return { x: x.left + x.width / 2, y: x.top + x.height / 2 };
+    });
+    await pg.mouse.click(b.x, b.y);
+    await pg.waitForTimeout(400);
+    verifier(!(await etat(pg)).partie, "souris : Quitter au clic ferme la partie");
+  } finally { await t.ctx.close(); }
+}
+
 const etat = function (pg) { return pg.evaluate(function () { return window.KtaAddons.cavale.etat(); }); };
 const E = function (pg, f, a) { return pg.evaluate(f, a); };
 
@@ -1883,6 +2195,7 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     if (process.env.KTA_CAVALE_SEUL === "corps") { await sectionCorps(nav); throw FIN_SEULE; }
     if (process.env.KTA_CAVALE_SEUL === "interface" && CAPTURES) { await capturesInterface(nav); throw FIN_SEULE; }
     if (SEUL_VOITURE) { await sectionsVoiture(nav); await sectionsSuite(nav); throw FIN_SEULE; }
+    if (process.env.KTA_CAVALE_SEUL === "tactile") { await sectionTactile(nav); await sectionSouris(nav); throw FIN_SEULE; }
     console.log("Cavale — 1. comme un add-on livré : ConfAdmin, Configuration");
     const ca1 = await lireConfAdmin(nav);
     verifier(ca1 === "mkmg,cavale", "ConfAdmin : une case pour Cavale, après mkmg (la bibliothèque commune absente)",
@@ -2195,6 +2508,9 @@ const E = function (pg, f, a) { return pg.evaluate(f, a); };
     // ── 33. Sang, corps et victimes ; 34. coût des corps aux crans 4-5 ───────────────────────────────
     await sectionSang(nav);
     await sectionCorps(nav);
+    // ── 35. Au doigt (Chromium et WebKit), place des boutons de tir sur tablette ─────────────────────
+    await sectionTactile(nav);
+    await sectionSouris(nav);
   } catch (err) {
     if (err !== FIN_SEULE) {
       problemes.push("exception du harnais : " + (err && err.stack));

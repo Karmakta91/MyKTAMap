@@ -504,6 +504,14 @@ La tuile **🧭** affiche une rose des vents en haut à gauche de la carte, mêm
 
 Si ça ne colle pas, le champ magnétique est perturbé (ferraille, armatures) : recale-toi dès que possible et méfie-toi du tracé.
 
+**Nord faux sur ton appareil, même loin de toute ferraille ?** Dans la boussole agrandie, **Calage de la boussole** corrige l'erreur, pour cet appareil seulement. Il te faut connaître le Nord par une autre boussole (un autre téléphone, une boussole à aiguille) :
+
+- **Je regarde le Nord** : tourne-toi vers le Nord donné par l'autre boussole, le haut de l'appareil devant toi, puis touche le bouton. La rose montre alors le Nord.
+- Ou tourne la rose à la main : **−90°** et **−5°** vers la gauche, **+5°** et **+90°** vers la droite, jusqu'à ce que son N soit juste.
+- **Chaque sens d'écran a son calage** (portrait, paysage et leurs sens retournés) : tourne l'appareil et recommence pour les autres. Une ligne dit le sens en cours et une autre ceux déjà calés.
+- Le calage vaut pour tout ce qui lit le cap : la boussole, l'icône du tracker, le Plan orienté, la vue 3D et le guidage. **Remettre à zéro** (après confirmation) efface tous les sens. Le même calage est dans les Réglages du tracker, section **Boussole**.
+- Appareil sans boussole, ou capteurs refusés : le calage le dit et n'enregistre rien. **Activer les capteurs** demande l'accès s'il n'a pas encore été demandé ; un refus se lève dans les réglages du navigateur.
+
 ### 🧊 Vue 3D
 
 Le plan **en relief autour de ta position**, comme si tu y étais, éclairé par une lampe frontale.
@@ -557,7 +565,7 @@ Un niveau à la fois, sur 30 m autour de toi par défaut (réglage 🔭 Portée)
 **⚙️** ouvre une petite tuile **Réglages** sous lui, chaque réglage écrit en clair. Elle se ferme par ⚙️, Échap ou un toucher ailleurs.
 
 - **🧭 Suivi / 🕹️ Libre** : voir ci-dessus.
-- **Add-ons** (première ligne, montrée s’il y en a un d’allumé) : lance un jeu greffé à la vue 3D, comme **Cavale**, un jeu libre à pied ou en voiture dans tes galeries (passants, police, voitures). Avant la partie, la case « Sang » montre ou masque le sang. Il demande un plan avec des structures et au moins 10 POI joignables. Un interrupteur par add-on dans ⚙️ Configuration › Add-ons.
+- **Add-ons** (première ligne, montrée s’il y en a un d’allumé) : lance un jeu greffé à la vue 3D, comme **Cavale**, un jeu libre à pied ou en voiture dans tes galeries (passants, police, voitures). Avant la partie, la case « Sang » montre ou masque le sang. Au volant, sur un écran tactile, garde le doigt sur le bouton **Accélérer** (à droite) et dirige avec le joystick (vers le bas : freiner). Il demande un plan avec des structures et au moins 10 POI joignables. Un interrupteur par add-on dans ⚙️ Configuration › Add-ons.
 - **✏️ Édition** (ex-vue plongeante ; ou touche V) : tu te vois d'au-dessus, et elle se manie comme une carte.
 - ✏️ **Zoom** (de 6 à 150 m de recul) : pincer à deux doigts, molette, touches = / - ou boutons **+ / −** en bas à droite (case **Boutons de zoom** de l'accueil, décochée par défaut). En dézoomant, le sol (et le plan au sol 🗺️ s'il est allumé) s'étend avec la vue ; piliers, murs et points restent dessinés jusqu'à 100 m autour du centre de la vue, pour ménager le téléphone.
 - ✏️ **Inclinaison** (de presque verticale à rasante) : glisser deux doigts ensemble vers le haut ou le bas, **Maj + molette**, PageUp / PageDown ou, avec la même case, les petits boutons ▲ ▼ à côté de + / −. Le ⌖ reste toujours.
@@ -781,7 +789,7 @@ La tuile **⚙️ Réglages** du menu Tracker ouvre la fenêtre **Réglages du t
 
 Ses sections se déplient d'un appui sur leur titre, et chaque titre affiche la valeur en cours (par exemple « Pas : Sensible · Normale · 0,70 m »). Pas de bouton Appliquer : tout s'enregistre dès la modification. ✕, Échap ou un appui à côté ferment la fenêtre. Au téléphone, chaque champ passe sous son libellé, sur toute la largeur.
 
-En bas, **Valeurs par défaut** (après confirmation) remet seulement ce que la fenêtre montre : taille du pas, sensibilité et allure aux valeurs de l'app, proposition de taille de pas réactivée et trajets mesurés effacés, les trois réglages à l'essai décochés (tout cela pour tous tes plans), et la navigation intelligente de ce plan désactivée avec ses tolérances d'origine. La position de départ, l'échelle et le Nord ne changent pas.
+En bas, **Valeurs par défaut** (après confirmation) remet seulement ce que la fenêtre montre : taille du pas, sensibilité et allure aux valeurs de l'app, proposition de taille de pas réactivée et trajets mesurés effacés, les trois réglages à l'essai décochés (tout cela pour tous tes plans), et la navigation intelligente de ce plan désactivée avec ses tolérances d'origine. La position de départ, l'échelle, le Nord et le calage de la boussole ne changent pas.
 
 - **Pas** — ces réglages valent pour **tous tes plans** sur cet appareil et voyagent avec ton profil :
   - **Taille d'un pas (m)** : environ 0,7 m.
@@ -793,6 +801,7 @@ En bas, **Valeurs par défaut** (après confirmation) remet seulement ce que la 
   - **Calibrer la taille du pas (deux points)** : suivi lancé, touche « Je suis ici » sur un point, marche jusqu'à un autre point à plus de 50 m, touche « Je suis ici ». L'app propose ta taille de pas d'après la distance sur le plan.
   - **Proposer d'ajuster ma longueur de pas** (coché au départ) : au fil des sorties, l'app compare la distance entre deux « Je suis ici » aux pas comptés entre les deux, puis te propose une taille de pas. Rien n'est changé sans ton accord. Ces mesures restent sur l'appareil ; **Remettre à zéro** les efface. Si un seul plan s'écarte des autres, c'est son échelle que l'app te demande de vérifier.
 - **Navigation** *(ce plan)* — **🧭 Caler la position sur les tracés** (la navigation intelligente, voir « 🔭 Pour aller plus loin ») et ses deux tolérances, des réglages experts.
+- **Boussole** *(cet appareil)* — le calage de la boussole décrit dans « 🧭 Boussole », avec le cap affiché en direct et son propre **Remettre à zéro**. Il ne voyage pas avec ton profil : l'erreur est celle de la boussole de cet appareil.
 - **À l'essai** *(tous tes plans, décochés au départ)* — **Nouveau comptage des pas** (moins de pas comptés à l'arrêt, une même sensibilité pour toutes les allures ; le tracker part au troisième pas d'une marche et rattrape les deux premiers), **Avancer le long de la galerie** (avec la navigation intelligente, la distance ne dépend plus de la façon de tenir le téléphone), **Adapter la longueur du pas à ma cadence**. **Avertissement** : la première fois que tu en coches un, une fenêtre rappelle qu'ils sont en développement, sans aucun retour du terrain : garde un regard critique sur ce que le tracker indique, et active si tu veux le 🛠️ Mode Développeur et ses logs détaillés pour remonter un souci.
 
 La **🧭 Position initiale du tracker** (propre à ce plan) reste dans **⚙️ Réglages → 📍 Navigation & tracker** : saisis X / Y, ou utilise **🔍 Choisir via un point** (recherche par nom, identifiant ou tag) ou **📍 Cliquer sur la carte**.

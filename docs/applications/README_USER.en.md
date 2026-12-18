@@ -504,6 +504,14 @@ The **🧭** tile shows a compass rose at the top left of the map, even with the
 
 If it doesn't match, the magnetic field is disturbed (scrap metal, reinforcements): realign as soon as possible and don't trust the trail too much.
 
+**North wrong on your device, even far from any metal?** In the enlarged compass, **Compass calibration** corrects the error, for this device only. You need to know where North is from another compass (another phone, a needle compass):
+
+- **I'm facing North**: face the North given by the other compass, the top of the device in front of you, then tap the button. The rose then shows North.
+- Or turn the rose by hand: **−90°** and **−5°** to the left, **+5°** and **+90°** to the right, until its N is right.
+- **Each screen orientation has its own calibration** (portrait, landscape and their upside-down versions): turn the device and do it again for the others. One line gives the current orientation, another the ones already calibrated.
+- The calibration applies to everything that reads the heading: the compass, the tracker icon, Oriented map, the 3D view and guidance. **Reset** (after confirmation) erases every orientation. The same calibration is in the tracker settings, **Compass** section.
+- Device without a compass, or sensors denied: the calibration says so and saves nothing. **Enable sensors** asks for access if it has not been asked yet; a refusal is lifted in the browser settings.
+
 ### 🧊 3D view
 
 The map **in relief around your position**, as if you were there, lit by a headlamp.
@@ -557,7 +565,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 **⚙️** opens a small **Settings** tile below it, each setting written out. It closes with ⚙️, Esc or a touch elsewhere.
 
 - **🧭 Follow / 🕹️ Free**: see above.
-- **Add-ons** (first row, shown when at least one is switched on): starts a game built on the 3D view, such as **Cavale**, a free-roaming game on foot or by car through your galleries (passers-by, police, cars). Before the game, the “Blood” box shows or hides the blood. It needs a plan with structures and at least 10 reachable POIs. One switch per add-on in ⚙️ Settings › Add-ons.
+- **Add-ons** (first row, shown when at least one is switched on): starts a game built on the 3D view, such as **Cavale**, a free-roaming game on foot or by car through your galleries (passers-by, police, cars). Before the game, the “Blood” box shows or hides the blood. At the wheel, on a touch screen, keep your finger on the **Accelerate** button (on the right) and steer with the joystick (pull down to brake). It needs a plan with structures and at least 10 reachable POIs. One switch per add-on in ⚙️ Settings › Add-ons.
 - **✏️ Edit** (formerly bird's-eye view; or the V key): you see yourself from above, and it handles like a map.
 - ✏️ **Zoom** (from 6 to 150 m back): pinch with two fingers, mouse wheel, the = / - keys or the **+ / −** buttons at the bottom right (home **Zoom buttons** box, off by default). Zooming out, the floor (and the 🗺️ plan on the floor, if on) spreads with the view; pillars, walls and points stay drawn up to 100 m around the centre of the view, to spare the phone.
 - ✏️ **Tilt** (from almost vertical to low): slide two fingers together up or down, **Shift + wheel**, PageUp / PageDown or, with the same box, the small ▲ ▼ buttons next to + / −. The ⌖ always stays.
@@ -781,7 +789,7 @@ The **⚙️ Settings** tile of the Tracker menu opens the **Tracker settings** 
 
 Its sections unfold when you tap their title, and each title shows the current value (for example “Steps: Sensitive · Normal · 0.70 m”). No Apply button: everything is saved as you change it. ✕, Esc or a tap outside close the window. On a phone, each field sits under its label, across the full width.
 
-At the bottom, **Default values** (after confirmation) only resets what the window shows: step length, sensitivity and pace back to the app's values, step length suggestions back on and measured routes erased, the three settings being tested unticked (all of this for all your maps), and this map's smart navigation off with its original tolerances. The start position, the scale and North do not change.
+At the bottom, **Default values** (after confirmation) only resets what the window shows: step length, sensitivity and pace back to the app's values, step length suggestions back on and measured routes erased, the three settings being tested unticked (all of this for all your maps), and this map's smart navigation off with its original tolerances. The start position, the scale, North and the compass calibration do not change.
 
 - **Steps** — these settings apply to **all your maps** on this device and travel with your profile:
   - **Step length (m)**: about 0.7 m.
@@ -793,6 +801,7 @@ At the bottom, **Default values** (after confirmation) only resets what the wind
   - **Calibrate step length (two points)**: with tracking on, tap “I am here” on a point, walk to another point more than 50 m away, tap “I am here”. The app suggests your step length from the distance on the map.
   - **Suggest adjusting my step length** (ticked at first): over your outings, the app compares the distance between two “I am here” taps with the steps counted in between, then suggests a step length. Nothing changes without your consent. These measurements stay on the device; **Reset** erases them. If a single map differs from the others, the app asks you to check that map's scale instead.
 - **Navigation** *(this map)* — **🧭 Snap position to paths** (smart navigation, see “🔭 Going further”) and its two tolerances, which are expert settings.
+- **Compass** *(this device)* — the compass calibration described in “🧭 Compass”, with the heading shown live and its own **Reset**. It does not travel with your profile: the error belongs to this device's compass.
 - **Being tested** *(all your maps, unticked at first)* — **New step counting** (fewer steps counted while standing still, one sensitivity for every pace; the tracker starts on the third step of a walk and catches up the first two), **Advance along the gallery** (with smart navigation, the distance no longer depends on how you hold the phone), **Adapt step length to my cadence**. **Warning**: the first time you tick one, a window reminds you they are still in development, with no field feedback yet: stay critical of what the tracker shows, and turn on 🛠️ Developer Mode and its verbose logs if you want to report a problem.
 
 The **🧭 Tracker start position** (specific to this map) stays in **⚙️ Settings → 📍 Navigation & tracker**: enter X / Y, or use **🔍 Pick via a point** (search by name, identifier or tag) or **📍 Click on the map**.

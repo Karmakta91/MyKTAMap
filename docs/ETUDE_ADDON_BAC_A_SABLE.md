@@ -178,6 +178,20 @@ décide) ; au dernier palier les 4 voyants clignotent en rouge (tous éteints, c
 passait pour une panne ; le code ne les laissait gris qu'à ce palier ou avant la première image, couleurs posées
 désormais dès la montée : la capture tout en gris n'a pas été reproduite) ; sur un écran bas, le joystick-volant au repos passe à droite de la carte du haut.
 
+## Au doigt sur tablette (retours de KARMA du 17/12/2026)
+
+Testé sur iPad 13" (tactile et souris) et sur un écran tactile.
+
+| Retour | Cause | Fait |
+|---|---|---|
+| Quitter ne répond pas au doigt (il répond à la souris) | la zone invisible du joystick de la vue (moitié gauche, au-dessus du calque de la greffe) couvre le bandeau en haut à gauche : le toucher partait au joystick ; à la souris (pointeur fin) la vue met le pavé, pas de zone. Les autres boutons (à droite) n'étaient pas touchés | bandeau au-dessus de la zone (`z-index: 1`, sous la tuile ⚙️ et les menus) |
+| Boutons de tir trop bas sur iPad | posés à 14 px du bas quel que soit l'écran | tablette (écran touché, les deux côtés ≥ 700 px) : Tirer, Arme et Monter remontés de 20 % de la hauteur (Tirer vers 75 %) ; téléphone inchangé |
+| Un bouton pour accélérer | au volant, il fallait tenir le joystick-volant vers le haut | bouton **Accélérer** au doigt seulement, au volant : tenu = plein gaz, le joystick-volant tourne et, tiré vers le bas, freine |
+
+Décisions prises dans le lot (à valider par KARMA) : seuil tablette 700 px sur les deux côtés (un iPad mini compte,
+aucun téléphone), remontée de 20 % ; Accélérer montré sur tout écran touché, y compris un PC tactile ; sur tablette
+au volant, Descendre reste en bas. Garde-fou : `checkup-cavale.js` § 35.
+
 ## Plus de passants (demande de KARMA du 08/12/2026)
 
 « On en croise quasiment pas. » Diagnostic (checkup § 31, une minute de marche au hasard à 2,8 m/s sur un grand

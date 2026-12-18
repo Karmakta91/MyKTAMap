@@ -2280,7 +2280,7 @@ Liste d'outils : **5 → 4** entrées (Carnet · Éditeur de données · Mes lia
 
 | Cause | Avant | v2 |
 |---|---|---|
-| Tout en ratios `fr` | `2fr 3fr 2fr` + 3 paliers de correction | **Rails logiques** : `fit-content(420px) minmax(0,1fr) 300px` — la colonne plans s'élargit jusqu'au plus long titre (plafond 420 px, puis wrap 2 lignes via `-webkit-line-clamp` sur `.plan-row-name-text`), l'OSM absorbe tout le reste, zéro palier |
+| Tout en ratios `fr` | `2fr 3fr 2fr` + 3 paliers de correction | **Rails logiques** : `fit-content(min(420px, 25vw)) minmax(0,1fr) 300px` — la colonne plans s'élargit jusqu'au plus long titre (plafond 420 px, un quart de la largeur en dessous de 1680 px, puis wrap 2 lignes via `-webkit-line-clamp` sur `.plan-row-name-text`), l'OSM absorbe tout le reste, zéro palier |
 | Grille jumelle à synchroniser | `.kta-loader-top-row` clonait colonnes+gap de `.loader-grid` | Top-row = **flex space-between** (profil · Reprendre), plus rien à synchroniser |
 | La recherche sans place naturelle | 3 itérations de `margin-left` | **Dans le header**, pilule centrée `min(560px,100%)` entre logo et chips (pattern app bar). Mobile : header en wrap, barre en 2e ligne pleine largeur |
 | Bande du haut sans hiérarchie | profil/Reprendre/recherche mélangés | header = navigation · bande = identité + action n°1 · corps = contenu |
@@ -2331,6 +2331,32 @@ Résultat mesuré après : 0 px caché et primaire visible sur toutes les config
 - ❌ Passer la grille Outils en `auto-fit` — la règle de l'orphelin n'est juste que pour deux colonnes.
 - ❌ Redonner une grille à `.kta-loader-top-row`.
 - ❌ Sortir la recherche du header pour la remettre dans une colonne.
+- ❌ Rendre la grille à un écran en **portrait** (cf. ci-dessous).
+
+### 📱 Tablette : la grille en paysage seulement
+
+La grille de trois colonnes (`@media (min-width: 1024px) and (orientation: landscape)`) ne s'applique qu'en
+paysage. Une tablette de 1024 × 1366 (iPad 13 pouces en portrait) passait la barre des 1024 px : la Vue OSM,
+coincée entre la colonne des plans (jusqu'à 420 px) et le rail Actions (300 px), tombait à ~260 px de large sur
+~1 000 de haut, moins encore avec des noms de plans longs. En portrait, l'accueil garde la pile de la tablette de
+820 px (plans, Vue carte, Ajouter un plan, Outils), un PC tourné en portrait compris (critère de forme, pas de
+détection du tactile, décision produit), et la carte du widget suit la hauteur de l'écran
+(`clamp(220px, 32vh, 480px)` dès 700 px de large et 900 px de haut ; téléphone inchangé à 220 px). Le reste des
+règles PC de l'accueil (en-tête sur une ligne, bande profil amincie, pied) vaut aussi en portrait.
+
+En paysage, une tablette (1366 × 1024, 1180 × 820) a le même accueil qu'un PC de cette taille, réglé pour que la
+Vue carte ait la place (décisions produit) :
+- **marges de 24 px** de chaque côté (comme la pile) jusqu'à 1439 px de large ; 64 px dès 1440, 96 dès 1920 ;
+- **colonne des plans plafonnée** à `min(420px, 25vw)` : sur 1366 px elle tient ~340 px, les titres passent sur
+  deux lignes (ellipse au-delà) et la liste garde toutes ses lignes ; à 1920 px, le plafond reste 420 px. Sur un
+  iPad 13 pouces, la carte passe de ~470 à ~613 px de large (1180 px : de ~284 à ~473) ;
+- **la zone de dépôt remplit la colonne Actions** (`flex: 1` dans `#panelZip`, contenu centré) : « Charger ce
+  plan » est juste dessous (30 px, la ligne du nom de fichier), les Outils en bas, sans vide entre la zone et le
+  bouton. Écran bas : rien à remplir, elle garde sa taille naturelle et `#panelZip` défile (filet ci-dessus).
+
+`checkup-home-scroll.js` mesure les deux : au plus 40 px entre la zone de dépôt et le bouton sur chaque
+configuration en grille, et une Vue carte d'au moins 600 px à 1366 × 1024 avec la colonne des plans à son
+plafond (falsifié sur l'état d'avant : 470 px, 128 à 334 px de vide).
 
 ---
 
@@ -2469,12 +2495,19 @@ paysage et grand téléphone (+ thème clair), chaque groupe à panneau et le Fo
 dernier bouton sous le doigt, rien au-dessus de l'en-tête, rubrique, liste qui change,
 rotation panneau ouvert.
 
-**Rails au doigt** (`@media (pointer: coarse)`, hors paysage bas) : la marque des boutons reste à 36 px (décision
+**Rails au doigt** (`@media (any-pointer: coarse)`, hors paysage bas) : la marque des boutons reste à 36 px (décision
 produit : surface utile de la carte) ; un `::before` transparent de 44 px de large déborde de 8 px vers la carte
 (`::after` porte la pastille de mode actif). Le rail reçoit 8 px de marge côté carte et la barre passe en
 `overflow: visible` (coins repris par les boutons des extrémités, ombre coupée : le rail la rognait déjà), sinon
 le débord était rogné. Pas d'extension verticale : les boutons sont empilés sans interstice. Paysage bas : pilules
 de 30 px en ligne, rien d'étendu (le débord mordrait sur le voisin). 🛡️ `scripts/smoke/checkup-rails-toucher.js`.
+
+**Cibles au doigt = `any-pointer: coarse`**, jamais `pointer: coarse` : une tablette à laquelle on branche une souris
+ou un trackpad (iPad) annonce un pointeur principal fin, mais l'écran reste touché au doigt ; avec `pointer`, croix,
+rails et fermetures de panneau retombaient à leur taille souris. Même règle pour la zone de toucher des boutons de la
+Vue OSM de l'accueil (40 px de haut, pas en largeur : gap de 6 px) et pour le ✕ de la boussole flottante (40 px).
+Un PC sans écran tactile n'est pas concerné. Les choix de comportement (joystick ou pavé en vue 3D, fiche en fenêtre,
+plancher de dézoom) restent sur `pointer` : ils suivent l'outil principal, pas la taille d'une cible.
 
 ---
 
@@ -2936,7 +2969,8 @@ Preuve : `scripts/smoke/checkup-point-precis.js` (Chromium et WebKit, souris et 
 
 ## ⚙️ Réglages du tracker (`js/trackerReglages.js`)
 
-Les réglages du tracker (pas, calibrage, navigation intelligente, réglages à l'essai, diagnostic) ont leur fenêtre,
+Les réglages du tracker (pas, calibrage, navigation intelligente, calage de la boussole, réglages à l'essai,
+diagnostic) ont leur fenêtre,
 hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Réglages du tracker.
 
 - **Entrées** : tuile « Réglages » du menu Tracker (section Outils) ; ligne « Réglages du tracker » de ⚙️ Réglages ›
@@ -2945,11 +2979,12 @@ hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Ré
 - **Habillage** : celui de la modale Tracker (`.kta-tracker-modal-overlay`, `-box`, `-header`, `-close`, `-body`),
   voile flouté, même largeur au téléphone. Styles propres : `.kta-trk-regl-*` (jetons seulement).
 - **Sections repliables** (`<button aria-expanded>` + contenu `hidden`, toujours dans le document) : Pas · Calibrer ·
-  Navigation · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle demandée par
-  `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la ligne est
-  trop étroite) et le chevron ; la portée (tous les plans / ce plan) est dite en tête du contenu. Sous 480 px, la
-  grille des champs passe sur une colonne : chaque champ sous son libellé, pleine largeur (un cran nommé ne tient
-  pas sur une demi-ligne). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
+  Navigation · Boussole · À l'essai, et Diagnostic en mode développeur. Toutes repliées à l'ouverture, sauf celle
+  demandée par `ouvrir(section)` ; rien n'est mémorisé. Le titre porte le nom, la valeur en cours (dessous quand la
+  ligne est trop étroite) et le chevron ; la portée (tous les plans / ce plan / cet appareil, `kta-cfg-scope-mixte`
+  et icône `smartphone`) est dite en tête du contenu. Sous 480 px, la grille des champs passe sur une colonne :
+  chaque champ sous son libellé, pleine largeur (un cran nommé ne tient pas sur une demi-ligne). La section Boussole
+  est le bloc de calage de `boussoleCalage.js` (`tracking.md` § Calage de la boussole, styles `.kta-bcal-*`). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
 - ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
   passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
   réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.
@@ -3256,7 +3291,9 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `ruler`, mode présentation `presentation`, incognito `venetian-mask`, Mode ULTRA `rocket` (ses sous-options : texte).
   Fenêtres Niveaux et Nouvelle jonction ; reflet du bouton Tracés en mode jonction `m-echelle`.
 - **Réglages du tracker** : titre et tuile du menu Tracker `settings` ; sections Pas `footprints`, Calibrer `ruler`,
-  Navigation `magnet`, À l'essai `sparkles`, Diagnostic `bug`.
+  Navigation `magnet`, Boussole `compass`, À l'essai `sparkles`, Diagnostic `bug`. Calage de la boussole (même bloc
+  dans la fenêtre de la boussole) : « Je regarde le Nord » `crosshair`, −90° / −5° `rotate-ccw`, +5° / +90°
+  `rotate-cw`, Remettre à zéro `rotate-ccw`, Activer les capteurs `smartphone`.
 - **Fenêtres d'outils de la carte** (titre, sections, boutons) : Filtres (sections Calques d'image `image`, de données
   `layers`, Niveaux, Tags `tag`, Types de tracés / zones / structures ; Tout / Aucun `eye` / `ban`), Légende `list` et
   son éditeur `pencil` (catégories : `CATEGORY_ICONS`, `categoryIcon()` pour l'export), Distance totale `sigma`,

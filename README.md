@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.40.1` (15/12/2026)
+## 📦 Version courante — `v2.41.0` (18/12/2026)
 
-> 🎮 **v2.40.1 — Cavale : étoiles, police plus présente, sang et victimes** : correctif du jeu **Cavale** seul. La recherche se lit en **étoiles** dans un bandeau compact (moitié moins haut au téléphone) ; la **police** est bien plus présente aux crans hauts (un quota de voitures lisait par erreur une couleur, patrouilles hors de vue autour du joueur aux crans 3 à 5, voitures garées qui repartent) et plus lente à réagir aux crans 1-2 ; **moteur** plus grave et bien moins fort. Les **corps restent au sol** (30 au plus) avec flaque et gerbe, traînée et taches de pare-brise à l’écrasement, case **« Sang »** pour les masquer, bruit d’écrasement, **compteur et record de victimes**.
+> 🧭 **v2.41.0 — Calage de la boussole, tablettes, Cavale au doigt** : **calage de la boussole** propre à l’appareil, un par sens d’écran (« Je regarde le Nord », moyenne de la dernière seconde, ou rose tournée de ±5° / ±90°), dans la boussole agrandie et les Réglages du tracker ; sur iPad, l’angle d’écran n’est plus ajouté à un cap d’iOS qui le suit déjà. **Tablettes** : accueil empilé en portrait, cibles au doigt sous `any-pointer: coarse` (tablette avec souris). **Cavale** : bandeau juste sous Safari, Quitter au doigt, tir à hauteur de pouce sur tablette, bouton **Accélérer** au volant.
 
 ---
 
@@ -66,7 +66,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
 | Replay session tracker (timeline + slider + export CSV) | `trackerReplay.js` |
-| Boussole / heading + définition du nord du plan | `compass.js`, `northPicker.js` |
+| Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
 | 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
@@ -222,7 +222,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (179 modules)
+## 🟢 L'application : modules JS (180 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -423,6 +423,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `lostMode.js` | « Je suis perdu » : zone de position probable et portée réelle sur le réseau |
 | `emergencyMode.js` | Écran « Affichage XL » : plein écran simplifié, infos vitales en gros |
 | `compass.js` | Boussole flottante et plein écran, contre-tournée selon le cap |
+| `boussoleCalage.js` | Calage manuel de la boussole, propre à l'appareil, un par sens d'écran : « Je regarde le Nord » ou rose tournée à la main ; dans la fenêtre de la boussole et les Réglages du tracker |
 
 ### 🖥️ Interface écran plan
 
@@ -693,6 +694,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-accueil-hote.js` | Installation hors myktamap.fr : ville seule, textes de `reglages.json` / `index.json`, « Entrer », code d'accès |
 | `smoke/checkup-aide-telephone.js` | Fiche d'Aide sur téléphone : remplace le hub, un seul voile, retour |
 | `smoke/checkup-bienvenue.js` | Écran Bienvenue avec ou sans mot de passe d'instance, parcours d'arrivée (téléphone et PC) |
+| `smoke/checkup-calage-boussole.js` | Calage de la boussole : « Je regarde le Nord », ±5° / ±90°, un calage par sens d'écran (iPad simulé), persistance, Réglages du tracker, remise à zéro, téléphone 390 px |
 | `smoke/checkup-calage-projection.js` | Calage en vraie projection sur un relevé fictif calé, par l'interface |
 | `smoke/checkup-calque-effacer.js` | « Effacer la session » rend les calques ouverts à la modification |
 | `smoke/checkup-calques-groupe.js` | Rendus de session (modifications, ⏪ ⏩, Convertir, 🔄 Modifier, vue 3D d'édition) sans calque mort dans `layerEditor`, ≡ sans fantôme, tas stable |
@@ -840,7 +842,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-voix-micro.js` | Bouton 🎤 avec la commande vocale activée au démarrage : dictionnaire fr retardé, `aria-label` et `title` traduits une fois chargé, aucune clé `voice.mic.*` manquante en console |
 | `smoke/plan-v2-mire.js` | Plan tuilé V2 fictif à détails fins (damiers de 1 px, texte bitmap), tuiles PNG du Générateur fabriquées en Node : netteté de l'export GeoTIFF (`checkup-export-sig.js`) |
 | `smoke/plan-synthetique.js` | Relevé fictif minimal servi par interception (`KTA_PLAN_SYNTH=1`) pour une copie de travail sans `data/test` ; branché au checkup de la visionneuse PDF |
-| `smoke/checkup-cavale.js` | Add-on Cavale sur un plan fictif : comme un add-on livré (ConfAdmin, Configuration, 🎮, cache au premier lancement), porte de contrôle, tirs du joueur et des policiers, délits et témoin, vie, recherche qui monte et retombe (étoiles du bandeau), arrestation, repartir, voitures et gyrophare, mesures, pression policière par cran (§ 32, `KTA_CAVALE_SEUL=police`), sang, corps couchés et victimes (§ 33, `KTA_CAVALE_SEUL=sang` : ancien record lu, case « Sang », plafond de 30 corps, traînée et pare-brise, record de victimes), coût des corps aux crans 4-5 (§ 34, `KTA_CAVALE_SEUL=corps`), retrait et plantage sans trace |
+| `smoke/checkup-cavale.js` | Add-on Cavale sur un plan fictif : comme un add-on livré (ConfAdmin, Configuration, 🎮, cache au premier lancement), porte de contrôle, tirs du joueur et des policiers, délits et témoin, vie, recherche qui monte et retombe (étoiles du bandeau), arrestation, repartir, voitures et gyrophare, mesures, pression policière par cran (§ 32, `KTA_CAVALE_SEUL=police`), sang, corps couchés et victimes (§ 33, `KTA_CAVALE_SEUL=sang` : ancien record lu, case « Sang », plafond de 30 corps, traînée et pare-brise, record de victimes), coût des corps aux crans 4-5 (§ 34, `KTA_CAVALE_SEUL=corps`), au doigt sous Chromium et WebKit, téléphone et tablette (§ 35, `KTA_CAVALE_SEUL=tactile` : vrais touchers sur chaque bouton dont Quitter, boutons de tir à hauteur de pouce sur tablette, Accélérer au volant), retrait et plantage sans trace |
 | `smoke/checkup-vue-3d.js` | Vue 3D : rien au démarrage, tuile grisée sans échelle, ouverture depuis la tuile, scène, mur sous le pilier, butée, vue plongeante, perte et reprise du contexte WebGL, « Je suis ici ? », WebGL absent, collisions (6 obstacles, 12 angles, pas rapides), pas rapide, inclinaison, boussole, modes galerie et mixte (galerie qui débouche sur une chambre), halo des dangers, ⭐ des favoris, membres d'une extension factice, réglages ⚙️ Portée et Lampe (intensité, faisceau, Plein jour), cavage comblé jusqu'aux structures, zoom de la vue plongeante, scène refaite quand les données changent vue ouverte (session, annulation, calque rapatrié puis restitué, légende, rafale, geste), dessin en vue plongeante avec les outils de la carte (§ 28 : pilier, murs, zone, tracé, mesure, niveau de la 3D, gestes, extinction, greffe, lecture seule, plan au sol), zone reliée à plusieurs niveaux (§ 29 : vue et obstacle sur chacun des siens, scène refaite au décochage), vue d'édition (§ 30 : caméra libre au doigt, ⌖, survol, niveau sans passage, bandeau, segments et angles de la mesure, panneaux lisibles, plan au sol au point visé, parois et sol unis 🧱 coupé, vue retenue par plan, tuile ⚙️ sur la colonne 🛠️) ; mesures sur un plan dense synthétique (portée de 20 à 100 m, plongée dézoomée, scène refaite, `KTA_V3D_PERF=dessin`) |
 
 ---
@@ -944,6 +946,16 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.41.0 (18/12/2026) — Calage de la boussole, tablettes, Cavale au doigt (branche `Karma_dev`)
+
+> Écart avec la prod v2.40.1. Retours d’un essai sur iPad 13 pouces (Safari iPadOS, tactile + souris Bluetooth).
+
+- 🧭 **Calage de la boussole** (`js/boussoleCalage.js`, nouveau ; `tracking.js > _getCorrectedHeading`) : correction propre à l’appareil, une par sens d’écran (0 / 90 / 180 / 270), clé `myktamap_boussole_calage_v1`, ajoutée au cap après la correction d’écran : boussole, icône du tracker, plan orienté, vue 3D et guidage la suivent ensemble, `direction` reste le cap brut. « Je regarde le Nord » (moyenne circulaire de la dernière seconde, échantillons à plus de 20° écartés) ou rose tournée de −90 / −5 / +5 / +90°. Dans la boussole agrandie et la section Boussole des Réglages du tracker, avec Remettre à zéro (confirmation). Hors export du profil, effacé par Tout réinitialiser. Checkup `checkup-calage-boussole.js`.
+- 🧭 **iPad : cap d’iOS qui suit déjà l’écran** (`tracking.js > _estIPad / _capSuitEcran`) : mesuré sur iPad, `webkitCompassHeading` ne bouge pas quand on tourne l’écran ; y ajouter l’angle d’écran comptait la rotation deux fois. iPad reconnu par « iPad » ou « Macintosh » + `maxTouchPoints > 1`. ⚠️ Non confirmé sur l’appareil : l’essai suivant montrait encore un écart, d’où le calage manuel.
+- 📱 **Tablettes** (`css/style.css`) : la grille de trois colonnes de l’accueil seulement en paysage (en portrait 1024 × 1366, la Vue OSM tombait à ~266 px) ; carte du widget à la hauteur de l’écran sur tablette empilée ; cibles au doigt sous `(any-pointer: coarse)` au lieu de `pointer` (une tablette avec souris annonce un pointeur fin) ; boutons de la barre de la Vue OSM et ✕ de la boussole agrandis au doigt.
+- 🎮 **Cavale** : bandeau d’une ligne juste sous Safari (largeur explicite de la zone de vie : le nombre passait sur les étoiles) ; **Quitter au doigt** (la zone invisible du joystick de la vue 3D passait au-dessus du bandeau ; bandeau en `z-index: 1`) ; Tirer, Arme et Monter remontés de 20 % de la hauteur sur tablette (`any-pointer: coarse` et ≥ 700 × 700) ; bouton **Accélérer** au volant sur écran tactile (tenu = plein gaz, le joystick dirige, tiré vers le bas il freine). Checkup Cavale § 35 au doigt (Chromium et WebKit).
+- 🔧 `vue3dApi.js` : tri des empreintes de scène avec un comparateur explicite (porte Sonar).
 
 #### v2.40.1 (15/12/2026) — Cavale : étoiles, police plus présente, sang et victimes (branche `Karma_dev`)
 
@@ -10644,6 +10656,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🎮 **v2.40.1 — Cavale : étoiles, police plus présente, sang et victimes** : correctif du jeu **Cavale** seul. La recherche se lit en **étoiles** dans un bandeau compact (moitié moins haut au téléphone) ; la **police** est bien plus présente aux crans hauts (un quota de voitures lisait par erreur une couleur, patrouilles hors de vue autour du joueur aux crans 3 à 5, voitures garées qui repartent) et plus lente à réagir aux crans 1-2 ; **moteur** plus grave et bien moins fort. Les **corps restent au sol** (30 au plus) avec flaque et gerbe, traînée et taches de pare-brise à l’écrasement, case **« Sang »** pour les masquer, bruit d’écrasement, **compteur et record de victimes**.
 
 > 🎮 **v2.40.0 — Vue 3D au repos sans calcul, GeoTIFF net dans un SIG, jeu Cavale, correctifs de Vérifier le plan** : la **vue 3D** ne calcule plus aucune image quand rien ne bouge (batterie, chauffe) et se réveille au moindre geste, capteur ou changement ; cocher un **filtre** ne refait plus toute la scène ; au doigt, la tuile ⚙️ ne se déclenche plus en faisant défiler. **Cavale**, premier add-on visible (bouton Add-ons de la vue 3D) : jeu libre à pied ou en voiture, passants autour du joueur, police qui cherche, arme d’agent, barrages, garage, trousses de soin ; les fichiers d’un add-on sont mis en cache à son premier lancement seulement. **GeoTIFF calé** : le fichier porte ses pyramides (net dans QGIS même dézoomé), refuse d’écrire un fond troué ou réduit, matrice de calage seulement si la rotation se voit. **Vérifier le plan** : pastille entière au PC, bandeau effacé sous une fiche ouverte. Accueil : « Mes plans » détaché des boutons ; pincement qui restait accroché après une carte démontée.
 

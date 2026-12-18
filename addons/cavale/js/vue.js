@@ -7,11 +7,11 @@
 // addons/cavale/js/vue.js — ce que voit le joueur de Cavale : l'interface dans le calque de la greffe (bandeau
 // compact en haut à gauche : vie, 5 étoiles de recherche, victimes, arme et munitions ou vitesse au volant, durée de
 // la cavale et records, Quitter ; boutons Tirer, Arme et Monter / Descendre au pouce, à droite ; viseur au centre et repère
-// « touché » ; au volant, un joystick-volant à gauche) et l'arme en main accrochée à la caméra (poing, pistolet,
-// fusil à pompe).
+// « touché » ; au volant, un joystick-volant à gauche et Accélérer à droite) et l'arme en main accrochée à la caméra
+// (poing, pistolet, fusil à pompe).
 // Expose window.KtaAddons.cavaleVue = { monter, maj, message, coup, touche, fin, liberer, etat, armeMonter, armeImage,
 // armeTir }. p.actions = { gachette(oui), arme(), quitter(), voiture() } (posé par cavale.js) ; le joystick-volant
-// écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas).
+// écrit p.volantJoy = { x, y } (−1 à 1, y vers le bas), Accélérer tenu p.accelere = true (conduite.js > _commande).
 // ⚠️ contrat : l'arme est dessinée PAR-DESSUS la scène (sans test de profondeur, ordre de rendu fixé), en couleurs
 // cuites non éclairées (la lampe, collée à la caméra, la délaverait) ; au volant elle est cachée et le tableau de bord
 // (conduite.js) prend sa place sur la caméra.
@@ -124,6 +124,7 @@
     h.voiture.type = "button";
     h.voiture.hidden = true;
     h.voiture.addEventListener("click", function () { p.actions.voiture(); });
+    _accelererMonter(p, racine, h, t);
     h.ecran = _el(racine, "div", "cavale-ecran");
     h.viseur = _el(h.ecran, "div", "cavale-viseur");
     h.viseur.setAttribute("aria-hidden", "true");
@@ -174,6 +175,8 @@
     h.voiture.textContent = t(c ? "hud.descendre" : "hud.monter");
     h.viseur.hidden = !!c || !!p.fin;
     h.volant.hidden = !c || !!p.fin;
+    h.gaz.hidden = !c || !!p.fin;
+    if (h.gaz.hidden && p.accelere) h.gazLacher();
     h.tirer.hidden = h.arme.hidden = !!c;
     h.tirerMun.textContent = m ? String(m.chargeur) : "";
     h.tirerMun.hidden = !m;
@@ -276,6 +279,40 @@
     h.volant = zone;
     h.volantLacher = lacher;
     p.volantJoy = { x: 0, y: 0 };
+  }
+
+  // Accélérer (au volant, montré au doigt seulement, css) : tenu = plein gaz, relâché = pied levé. Suivi par
+  // identifiant de pointeur et capturé : un autre doigt (joystick-volant, Descendre) ne le relâche pas, glisser hors du
+  // rond non plus.
+  function _accelererMonter(p, racine, h, t) {
+    const b = _el(racine, "button", "cavale-accelerer");
+    b.type = "button";
+    b.hidden = true;
+    b.setAttribute("aria-label", t("hud.accelerer"));
+    b.title = t("hud.accelerer");
+    _icoApp(b, "gauge", "cavale-accelerer-ico");
+    let id = null;
+    const lacher = function () {
+      id = null;
+      p.accelere = false;
+      b.classList.remove("cavale-accelerer-actif");
+    };
+    b.addEventListener("pointerdown", function (ev) {
+      if (id !== null) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      id = ev.pointerId;
+      p.accelere = true;
+      b.classList.add("cavale-accelerer-actif");
+      try { b.setPointerCapture(id); } catch (e) { /* capture refusée : le lâcher arrive quand même sur le bouton */ }
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (type) {
+      b.addEventListener(type, function (ev) { if (ev.pointerId === id) lacher(); });
+    });
+    b.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    h.gaz = b;
+    h.gazLacher = lacher;
+    p.accelere = false;
   }
 
   function coup(p) {
@@ -426,6 +463,7 @@
       record: h ? h.record.textContent : null, recordTitre: h ? h.record.title : null,
       viseur: !!h && !h.viseur.hidden, touche: !!h && h.viseur.classList.contains("cavale-viseur-touche"),
       voiture: h && !h.voiture.hidden ? h.voiture.textContent : null, volant: !!h && !h.volant.hidden,
+      accelerer: !!h && !h.gaz.hidden && h.gaz.getClientRects().length > 0, accelere: !!p.accelere,
       tirer: !!h && !h.tirer.hidden,
       armeSurCamera: !!a && !!a.groupe.parent && a.groupe.parent.isCamera === true };
   }
