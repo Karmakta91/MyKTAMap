@@ -12314,7 +12314,9 @@ async function sectionPhotosPoi(nav) {
   } finally {
     await ctx.close();
     if (profil) {
-      try { require("fs").rmSync(profil, { recursive: true, force: true }); } catch (e) { /* verrou Windows */ }
+      // WebKit tient encore le profil un instant après sa fermeture : quelques essais avant d'y renoncer.
+      try { require("fs").rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+      catch (e) { /* verrou Windows : reste dans le dossier temporaire */ }
     }
   }
 }
