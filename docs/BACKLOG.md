@@ -102,23 +102,11 @@
   structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
   · taille: S · id: carte-structures-recoupe`
 
-- **Checkups qui échouent hors de leur cadre** — sous WebKit : photosPoi (Blob refusé par IndexedDB sous Windows) et 5
-  « réglages » (charge simulée par CDP, propre à Chromium) ; sans relevé fictif (copie de travail) : osm-empilement,
-  calage-projection, rotation-manuelle, plan-hd. Présents sur la base : à rendre conditionnels, avec la raison.
-  `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
-  · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
-
 - **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
   la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
   par décision KARMA du 18/12/2026 (QCM de l'accueil en paysage).
   `qui: Claude · action: topo (cibles, place prise, téléphone et tablette) puis QCM · fini: cibles d'au moins 32 px au
   doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
-
-- **Deux checkups rouges sur la base** — rails-toucher : en téléphone paysage (844 × 390), 3 boutons de rail à 27 px
-  de haut au lieu de 30 ; osm-empilement : 4 contrôles « taille de la carte » (canvas des vecteurs trop petit, carte
-  de 1229 × 597), vus en copie de travail sans relevé fictif. Rouges avant le lot accueil-tablette-paysage (18/12).
-  `qui: Claude · action: reproduire sur Karma_dev, trouver la cause, corriger ou marquer hors cadre avec la raison
-  · fini: les deux checkups verts · depuis: 18/12/2026 · taille: S · id: checkups-rouges-base`
 
 ## Plus tard
 
@@ -162,3 +150,8 @@
   en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
 ## Entrant
+
+- **Vue 3D : densité adaptative muette sous 10 images par seconde** — 🔬 hypothèse : un appareil qui met plus de 100 ms
+  par image ne baisse jamais sa densité (vue3d.js > _mesurerImage ne compte que dt < 0,1 s), alors qu'il en a le plus
+  besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
+  `id: vue3d-densite-lente`
