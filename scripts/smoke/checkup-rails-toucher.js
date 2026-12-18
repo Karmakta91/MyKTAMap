@@ -9,6 +9,10 @@
 // Attendu au doigt : marque inchangée (36 px ; 30 en paysage bas) ; zone de toucher (sondée par elementFromPoint)
 // 44 px de large en portrait ; aucune zone ne déborde sur un bouton voisin (rails empilés sans interstice : pas
 // d'extension verticale) ; paysage bas et souris : zone = marque. Captures dans $RAILS_SHOTS (facultatif).
+// ⚠️ Paysage bas : une colonne qui n'a pas la place de ses pilules à 30 px les rétrécit toutes d'autant, jusqu'à
+// 24 px, puis défile (style.css, 🩸 « La colonne (flex, max-height) rétrécit ses pilules ») ; la barre de droite
+// (11 pilules) le fait en 844 × 390. Une pilule sous 30 px n'est juste que si sa colonne est pleine, à 24 px au moins,
+// à la hauteur des autres et entière à l'écran. Hauteurs fractionnaires : zone comparée à la boîte arrondie au pixel.
 // Usage : node scripts/smoke/checkup-rails-toucher.js (SMOKE_PORT pour une autre copie) · doc : ui.md
 // =====================================================================
 "use strict";
@@ -49,8 +53,21 @@ function mesurer() {
     const e = document.elementFromPoint(x, y);
     return !!e && (e === a || a.contains(e));
   };
+  // Colonne pleine : ses pilules visibles (marges comprises) prennent toute sa hauteur permise (max-height), à 2 px
+  // près.
+  const pleine = function (col) {
+    const max = parseFloat(getComputedStyle(col).maxHeight);
+    if (!(max > 0)) return false;
+    let somme = 0;
+    Array.from(col.children).forEach(function (c) {
+      if (!c.offsetParent) return;
+      const s = getComputedStyle(c);
+      somme += c.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+    });
+    return somme >= max - 2;
+  };
   return boutons.map(function (a, i) {
-    const r = a.getBoundingClientRect();
+    const r = a.getBoundingClientRect(), col = a.closest(".leaflet-top"), rc = col.getBoundingClientRect();
     const cx = Math.round(r.left + r.width / 2), cy = Math.round(r.top + r.height / 2);
     let g = cx, d = cx, h = cy, b = cy;
     while (g > cx - 40 && appartient(g - 1, cy, a)) g--;
@@ -58,8 +75,13 @@ function mesurer() {
     while (h > cy - 40 && appartient(cx, h - 1, a)) h--;
     while (b < cy + 40 && appartient(cx, b + 1, a)) b++;
     return { i: i, titre: (a.title || a.getAttribute("aria-label") || a.textContent || "").trim().slice(0, 24),
-      w: Math.round(r.width), h: Math.round(r.height), zoneL: d - g + 1, zoneH: b - h + 1,
-      centreAtteint: appartient(cx, cy, a) };
+      w: Math.round(r.width), h: Math.round(r.height), hExacte: +r.height.toFixed(2),
+      zoneL: d - g + 1, zoneH: b - h + 1,
+      centreAtteint: appartient(cx, cy, a),
+      // zone dans la boîte du bouton arrondie au pixel près (haut vers le bas, bas vers le haut)
+      zoneDedans: h >= Math.floor(r.top) && b <= Math.ceil(r.bottom) - 1,
+      cote: col.classList.contains("leaflet-right") ? "droite" : "gauche", colPleine: pleine(col),
+      entier: r.top >= rc.top - 1 && r.bottom <= rc.bottom + 1 && r.bottom <= window.innerHeight };
   });
 }
 
@@ -101,14 +123,28 @@ function mesurer() {
 
       const m = await page.evaluate(mesurer);
       verifier(m.length >= 6, m.length + " boutons de rail visibles");
-      // Hauteur + 1 : le séparateur de 1 px entre deux groupes.
-      const marques = m.filter(function (x) { return x.w !== f.marque || x.h < f.marque - 1 || x.h > f.marque + 1; });
-      verifier(marques.length === 0, "marque inchangée : " + f.marque + " px", marques.slice(0, 3));
+      // Hauteur + 1 : le séparateur de 1 px entre deux groupes. Rétrécie (paysage bas) : seulement colonne pleine.
+      const retrecie = function (x) { return f.marque === 30 && x.h < f.marque - 1; };
+      const marques = m.filter(function (x) {
+        return x.w !== f.marque || x.h > f.marque + 1 || (x.h < f.marque - 1 && !retrecie(x));
+      });
+      verifier(marques.length === 0, "marque inchangée : " + f.marque + " px de large, " + f.marque + " de haut" +
+        (f.marque === 30 ? " (ou moins, colonne pleine)" : ""), marques.slice(0, 3));
+      ["gauche", "droite"].forEach(function (cote) {
+        const col = m.filter(function (x) { return x.cote === cote; });
+        if (!col.some(retrecie)) return;
+        const hs = col.map(function (x) { return x.hExacte; });
+        const bas = Math.min.apply(null, hs), haut = Math.max.apply(null, hs);
+        verifier(col.every(function (x) { return x.colPleine && x.entier; }) && bas >= 24 - 0.5 && haut - bas <= 1,
+          "barre " + cote + " rétrécie faute de place : pleine, boutons de " + bas.toFixed(1) + " à " +
+          haut.toFixed(1) + " px (24 au moins), tous entiers à l'écran",
+          col.filter(function (x) { return !x.colPleine || !x.entier; }).slice(0, 3));
+      });
       verifier(m.every(function (x) { return x.centreAtteint; }), "le centre de chaque bouton le touche");
       const larges = m.filter(function (x) { return x.zoneL !== f.zone; });
       verifier(larges.length === 0, "zone de toucher " + f.zone + " px de large", larges.slice(0, 3));
       // Sans interstice entre deux boutons, une zone plus haute que la marque mordrait sur le voisin.
-      const debords = m.filter(function (x) { return x.zoneH > x.h; });
+      const debords = m.filter(function (x) { return !x.zoneDedans; });
       verifier(debords.length === 0, "aucune zone ne déborde sur un bouton voisin", debords.slice(0, 3));
       if (f.tactile) console.log("    zones : " + m.map(function (x) { return x.zoneL + "×" + x.zoneH; }).join(" "));
       await ctx.close();
