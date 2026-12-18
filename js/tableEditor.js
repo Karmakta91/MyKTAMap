@@ -1553,7 +1553,8 @@
         weight: 3,
         className: "kta-tbl-pulse"
       });
-      m.bindTooltip(p.nom || p.id || "?", { permanent: true, direction: "top" });
+      // 🔒 Leaflet rend l'infobulle en HTML ; le nom vient d'un fichier ou de la synchro d'un autre membre.
+      m.bindTooltip(window.ktaEsc(p.nom || p.id || "?"), { permanent: true, direction: "top" });
       tempLayer.addLayer(m);
     });
     tempLayer.addTo(window.map);
