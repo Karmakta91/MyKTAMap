@@ -731,13 +731,19 @@ async function sectionsConduite(t) {
     const C = window.__cv, S = C.S, K = C.K;
     await C.prendre(-58, 0, 0);
     S.figer(false); S.seul(false); S.precisionPolice(0); S.niveau(3);
-    const i0 = C.et();
+    const i0 = C.et(), abattus = {};
+    const compter = function (m) {
+      m.liste.forEach(function (o) { if (o.type === "policier" && o.mort) abattus[o.id] = true; });
+    };
+    compter(i0.monde);
+    const deja = Object.keys(abattus).length;
     await C.w(1500);
     S.commande({ gaz: 0.7, volant: 0.25 });
     const out = { voitures: 0, police: 0, triangles: 0, triScene: 0, kmh: 0, passants: 0, policiers: 0 };
     for (let i = 0; i < 20; i++) {
       await C.w(500);
       const e = C.et(), m = e.monde;
+      compter(m);
       out.voitures = Math.max(out.voitures, m.voitures); out.police = Math.max(out.police, m.voituresPolice);
       out.passants = Math.max(out.passants, m.passants); out.policiers = Math.max(out.policiers, m.policiers);
       out.triangles = Math.max(out.triangles, m.triangles);
@@ -748,8 +754,12 @@ async function sectionsConduite(t) {
     }
     S.commande(null); S.precisionPolice(null);
     out.image = { ms: C.et().imageMs, max: C.et().imageMsMax, depart: i0.imageMs };
-    // 🩸 Un agent renversé en tournant fait monter le cran (+ 1) : la borne des voitures de police suit le cran le
-    // plus haut atteint (quota + patrouille, + 2 d'un barrage aux crans 4-5), sinon l'essai rougit au hasard.
+    // Au volant, seul un agent touché monte le cran au-dessus de 3 (+ 1 au plus toutes les REGLES.recherche.agentS s) :
+    // agent renversé, ou choc contre une voiture de police (compté dans les accidents, comme un choc contre une civile).
+    out.agentsTues = Object.keys(abattus).length - deja; out.accidents = C.et().accidents - i0.accidents;
+    // 🩸 En tournant, le joueur heurte la voiture de police venue déposer ses agents près de lui, ou en renverse un :
+    // le cran monte (+ 1, + 2 en deux fois à 5 s d'écart). La borne des voitures de police suit le cran le plus haut
+    // atteint (quota + patrouille, + 2 d'un barrage aux crans 4-5), sinon l'essai rougit au hasard.
     const V = window.KtaAddons.cavaleVoitures.REGLES, k = out.cranMax;
     out.policeMax = Math.max(2, V.policeParCran[k] + V.patrouillesParCran[k] + (k >= 4 ? 2 : 0));
     return out;
@@ -758,6 +768,9 @@ async function sectionsConduite(t) {
   verifier(mes.voitures <= 3 && mes.police <= mes.policeMax && mes.image.ms < 4, "au volant : trafic borné (≤ 3 " +
     "civiles, ≤ " + mes.policeMax + " police au cran " + mes.cranMax + "), jeu " + mes.image.ms + " ms par image en " +
     "moyenne, " + mes.triangles + " triangles (personnages, voitures, tableau de bord)", mes);
+  verifier(mes.cranMax - 3 <= mes.agentsTues + mes.accidents, "au volant : le cran ne monte au-dessus de 3 que par un " +
+    "agent touché (cran " + mes.cranMax + " ; " + mes.agentsTues + " agent(s) renversé(s), " + mes.accidents +
+    " accident(s))", mes);
 
   // ── 25. Retrait au volant : rien ne reste ─────────────────────────────────────────────────────────
   const ret = await E(pg, async function () {
