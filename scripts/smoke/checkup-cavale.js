@@ -1280,7 +1280,8 @@ function marcherEtCompter(dureeS) {
     return { n30: +(n30 / echant).toFixed(2), n30Vus: +(n30v / echant).toFixed(2), vus30: Object.keys(vus).length,
       croises10: Object.keys(croises).length, echantillons: echant, ms: e.imageMs, msMax: e.imageMsMax,
       passants: e.monde.passants, voulus: e.monde.passantsVoulus, longueurM: e.monde.longueurM,
-      recycles: e.monde.recycles, apparitions: e.monde.apparitions, policiers: e.monde.policiers,
+      recycles: e.monde.recycles, apparitions: e.monde.apparitions, policiers: e.monde.policiers, niveau: e.niveau,
+      repartis: e.repartis,
       genres: e.monde.liste.filter(function (o) { return o.type === "passant" && !o.mort; })
         .map(function (o) { return o.genre; }).sort().join(",") };
   })();
@@ -1364,12 +1365,22 @@ async function sectionPassants(nav) {
     if (!petit) {
       verifier(m.ms < 1.5, "temps du jeu par image en marchant (cran 0, " + (TEL ? "processeur x4" : "PC") + ") : " +
         m.ms + " ms en moyenne (max " + m.msMax + " ms)", m);
-      await E(pg, function () { window.KtaAddons.cavale.essai.niveau(3); });
+      // 🩸 La marche suit les tracés au hasard sans fuir : un agent qui la talonne 2 s l'arrête (REGLES.arrestation),
+      // la recherche retombe à 0 et la police s'en va (plus aucun policier à la fin de la marche). La mesure
+      // vaut pour le cran 3 tenu : l'arrestation est coupée le temps de la marche (le tir l'est par precisionPolice).
+      await E(pg, function () {
+        const S = window.KtaAddons.cavale.essai;
+        window.__arrestationS = S.REGLES.arrestation.s;
+        S.REGLES.arrestation.s = Infinity;
+        S.niveau(3);
+      });
       const m3 = await E(pg, "(" + marcherEtCompter.toString() + ")(30)");
+      await E(pg, function () { window.KtaAddons.cavale.essai.REGLES.arrestation.s = window.__arrestationS; });
       console.log("  ℹ️ marche 30 s (" + (TEL ? "processeur x4" : "PC") + ", cran 3) : " + JSON.stringify(m3));
       // Au cran 3 en marchant sur ce grand réseau, la police (agents et voitures) coûtait déjà 2,3 à 2,6 ms par image
       // au processeur x4 avec les 8 passants d'avant (mesure bruitée) : la borne garde ce niveau, pas celui du cran 0.
-      verifier(m3.ms < (TEL ? 3 : 1) && m3.policiers >= 1, "temps du jeu par image au cran 3 (police comprise, " +
+      verifier(m3.ms < (TEL ? 3 : 1) && m3.niveau === 3 && m3.repartis === 0 && m3.policiers >= 1,
+        "temps du jeu par image au cran 3 (police comprise, " +
         (TEL ? "processeur x4" : "PC") + ") : " + m3.ms + " ms en moyenne (max " + m3.msMax + " ms)", m3);
       // Plafond réglable à un seul endroit (REGLES.passants.max).
       const plaf = await E(pg, async function () {
