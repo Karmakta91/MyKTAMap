@@ -1584,7 +1584,7 @@
     if (!s || !gids.length) { _toast(t("secours.rappel.aucune"), "info"); return false; }
     if (!_peut(sid, null, "rappel")) return false;   // PC seulement (installation reliée)
     const noms = (s.groupes || []).filter(function(g) { return gids.indexOf(g.id) >= 0; })
-                                  .map(function(g) { return _escHtml(g.nom); }).join(", ");
+                                  .map(function(g) { return g.nom; }).join(", ");
     const msg = t("secours.rappel.confirm", { n: gids.length, equipes: noms, h: _heureCourte(_nowIso()) });
     const ok = await window.ktaConfirm(msg, {
       titre: t("secours.rappel.confirmTitre"), okLabel: t("secours.rappel.confirmOk")
@@ -1616,7 +1616,7 @@
                      // 🩸 Jamais prérempli avec l'effectif : un seul « Valider » donnerait « 3/3 » sans que
                      // personne n'ait compté.
                      valeur: Number.isInteger(su0.remontes) ? su0.remontes : null, min: 0, max: 99 };
-    const msg = t("secours.b9.remontesQuestion", { equipe: _escHtml(g.nom) });
+    const msg = t("secours.b9.remontesQuestion", { equipe: g.nom });
     const ok = (typeof window.ktaConfirm === "function")
       ? await window.ktaConfirm(msg, { titre: t("secours.b9.remontesTitre"), okLabel: t("secours.b9.remontesOk2"), nombre: nombre })
       : false;
@@ -2068,7 +2068,8 @@
     if (ecartM <= RECALAGE_SILENCE_M || typeof window.ktaConfirm !== "function") { recaler(); return; }
     const fmt = (typeof window.formatDistance === "function") ? window.formatDistance(ecartM, 0) : Math.round(ecartM) + " m";
     window.ktaConfirm(t("secours.recalage.question", { dist: _escHtml(fmt), etape: _escHtml(_nomEtape(et, idx)) }),
-      { titre: t("secours.recalage.titre"), okLabel: t("secours.recalage.ok"), cancelLabel: t("secours.recalage.non") })
+      { titre: t("secours.recalage.titre"), okLabel: t("secours.recalage.ok"), cancelLabel: t("secours.recalage.non"),
+        html: true })
       .then(function(ok) { if (ok) recaler(); });
   }
 
@@ -2086,7 +2087,7 @@
     };
     const etat = (typeof window.getTrackingPositionEtat === "function") ? window.getTrackingPositionEtat() : null;
     if (!etat || (!etat.confirmee && !etat.suiviActif) || typeof window.ktaConfirm !== "function") return placer();
-    window.ktaConfirm(t("secours.entree.proposer", { entree: _escHtml(nom) }),
+    window.ktaConfirm(t("secours.entree.proposer", { entree: nom }),
                       { titre: t("secours.entree.titre"), okLabel: t("secours.entree.ok"), cancelLabel: t("secours.entree.non") })
       .then(function(ok) { if (ok) _toast(placer(), "warn"); });   // warn : visible en « Essentielles »
     return null;
@@ -3125,10 +3126,10 @@
     if (parsed.warning) {
       const currentPlanName = (window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.name) || t("secours.import.planCourant");
       const importedPlanName = (parsed.payload.plan && parsed.payload.plan.name) || t("secours.import.planInconnu");
-      // 🔒 ktaConfirm rend du HTML : les noms viennent du fichier, donc échappés.
+      // Noms bruts venus du fichier : ktaConfirm les échappe.
       const confirmMsg = t("secours.import.confirmPlanDifferent", {
-        planSource: _escHtml(importedPlanName),
-        planCourant: _escHtml(currentPlanName)
+        planSource: importedPlanName,
+        planCourant: currentPlanName
       });
       const ok = await window.ktaConfirm(confirmMsg);
       if (!ok) {
@@ -4340,7 +4341,7 @@
       }
       if (perdues.length > 0 && !partial._confirmeRetrait) {
         if (typeof window.ktaConfirm === "function") {
-          const noms = perdues.map(function(e) { return "• " + _escHtml(_lblEtape(e.label) || ""); }).join("\n");
+          const noms = perdues.map(function(e) { return "• " + (_lblEtape(e.label) || ""); }).join("\n");
           window.ktaConfirm(t("secours.etape.retraitConfirme", { n: perdues.length, liste: noms })).then(function(ok) {
             if (!ok) return;
             updateGroupe(scenarioId, groupeId, Object.assign({}, partial, { _confirmeRetrait: true }));
@@ -8274,7 +8275,7 @@
           _afficherModaleLancerPhaseSuivante(scenarioId);
         } else {
           // 2b. Pas de phase suivante : proposer l'arrêt complet.
-          window.ktaConfirm(t("secours.debrief.confirmArret", { phase: window.ktaEsc(phase.nom) }))
+          window.ktaConfirm(t("secours.debrief.confirmArret", { phase: phase.nom }))
             .then(function(ok) {
               if (ok) {
                 arreterExecution(scenarioId);
@@ -8778,7 +8779,7 @@
         console.warn("[SecoursMode] lancement refusé : une autre intervention tourne, confirmation indisponible");
         return;
       }
-      const question = t("secours.lancer.autreEnCours", { nom: _escHtml(autre.nom || ""), quand: _escHtml(_lanceLe(autre)) });
+      const question = t("secours.lancer.autreEnCours", { nom: autre.nom || "", quand: _lanceLe(autre) });
       window.ktaConfirm(question, { okLabel: t("secours.lancer.autreArreterOk") }).then(function(ok) {
         if (!ok) return;
         arreterExecution(autre.id);
@@ -9782,7 +9783,7 @@
           const id = btn.getAttribute("data-id");
           const s = get(id);
           if (!s) return;
-          if (await window.ktaConfirm(t("secours.confirm.supprimerScenario", { nom: window.ktaEsc(s.nom) }))) {
+          if (await window.ktaConfirm(t("secours.confirm.supprimerScenario", { nom: s.nom }))) {
             deleteScenario(id);
             _switchView("list");
           }
@@ -10067,7 +10068,7 @@
           if (!Number.isInteger(idx)) return;
           const phase = s.phases[idx];
           if (!phase) return;
-          const confirmMsg = t("secours.confirm.supprimerPhase", { nom: window.ktaEsc(phase.nom) });
+          const confirmMsg = t("secours.confirm.supprimerPhase", { nom: phase.nom });
           if (!(await window.ktaConfirm(confirmMsg))) return;
           const ok = supprimerPhase(s.id, idx);
           if (ok) {
@@ -10177,7 +10178,7 @@
           const gid = btn.getAttribute("data-gid");
           const g = s.groupes.find(function(x) { return x.id === gid; });
           if (!g) return;
-          if (await window.ktaConfirm(t("secours.confirm.supprimerEquipe", { nom: window.ktaEsc(g.nom) }))) {
+          if (await window.ktaConfirm(t("secours.confirm.supprimerEquipe", { nom: g.nom }))) {
             removeGroupe(s.id, gid);
             _switchView("edit");
           }
@@ -12165,8 +12166,8 @@
       if (memeVersion.length === 1) cible = memeVersion[0];
       else if (memeVersion.length > 1) cible = await _choisirPlanAccueil(memeVersion, t("secours.accueil.choisirHomonyme"));
       else if (memeNom.length) {
-        const ok = typeof window.ktaConfirm === "function" ? await window.ktaConfirm(_escHtml(t("secours.accueil.autreVersion",
-          { nom: pf.name, attendue: pf.version || "?", dispo: memeNom.map(function(p) { return p.version || "?"; }).join(", ") }))) : false;
+        const ok = typeof window.ktaConfirm === "function" ? await window.ktaConfirm(t("secours.accueil.autreVersion",
+          { nom: pf.name, attendue: pf.version || "?", dispo: memeNom.map(function(p) { return p.version || "?"; }).join(", ") })) : false;
         if (!ok) return { ok: false, message: t("secours.accueil.annule") };
         cible = memeNom.length === 1 ? memeNom[0] : await _choisirPlanAccueil(memeNom, t("secours.accueil.choisirVersion"));
       }

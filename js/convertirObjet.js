@@ -1409,9 +1409,9 @@
                  ignorees: rec.ignorees, autres: lot.length - rec.lignes - seuls - rec.ignorees - rec.morceaux })
             : _t("convert.fermesConfirm", { n: contours.length, type: c.label, autres: lot.length - contours.length });
           const texteComplet = texte + noteMorceaux;
-          window.ktaConfirm(_esc(texteComplet), {
-            titre: _esc(_t(recoller ? "convert.recollerTitre" : "convert.fermesTitre")),
-            okLabel: _esc(_t("convert.fermesOk", { n: recoller ? rec.boucles.length + seuls : contours.length }))
+          window.ktaConfirm(texteComplet, {
+            titre: _t(recoller ? "convert.recollerTitre" : "convert.fermesTitre"),
+            okLabel: _t("convert.fermesOk", { n: recoller ? rec.boucles.length + seuls : contours.length })
           }).then(function (oui) {
             if (!oui) return;
             if (recoller) _toastRecoller(recollerLot(lot, c.famille, c.type));

@@ -3484,8 +3484,8 @@
       const choix = { valeur: vis[0].nom, options: vis.map(function (m) {
         return { valeur: m.nom, titre: R.titre(m) };
       }) };
-      return window.ktaConfirm("", { titre: window.ktaEsc(_t("vue3d.addons")),
-        okLabel: window.ktaEsc(_t("vue3d.addonsLancer")), choix: choix }).then(function (oui) {
+      return window.ktaConfirm("", { titre: _t("vue3d.addons"),
+        okLabel: _t("vue3d.addonsLancer"), choix: choix }).then(function (oui) {
         return oui ? vis.filter(function (m) { return m.nom === choix.valeur; })[0] || null : null;
       });
     }).then(function (m) {

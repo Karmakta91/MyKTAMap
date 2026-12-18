@@ -160,7 +160,7 @@ réponse l'enveloppe dans une `Promise` résolue par son `onClose` ou ses bouton
 
 | Besoin | Outil | Règle |
 |---|---|---|
-| Message à **lire pour agir** (erreur qui bloque, consigne) | `window.ktaAlerte(message, opts)` → `Promise` (résolue à la fermeture) | message **texte** (échappé, retours à la ligne gardés) ; `opts.html: true` pour un message déjà sûr ; `opts.type: "erreur"`, `opts.titre`, `opts.okLabel`, `opts.zIndex` |
+| Message à **lire pour agir** (erreur qui bloque, consigne) | `window.ktaAlerte(message, opts)` → `Promise` (résolue à la fermeture) | message, titre et libellé en **texte** (échappés, retours à la ligne gardés), aucune option `html` ; `opts.type: "erreur"`, `opts.titre`, `opts.okLabel`, `opts.zIndex` |
 | **Choix** (oui / non, saisie) | `window.ktaConfirm(message, opts)` → `Promise<boolean>` | voir le contrat ci-dessous |
 | **Confirmer** ce qui vient de se passer | `window.OOMGuard.showToast(msg, type, opts)` | `type` = `info` / `success` (une réussite) / `warn` / `error` ; réglage de notifications ci-dessous |
 
@@ -168,17 +168,26 @@ réponse l'enveloppe dans une `Promise` résolue par son `onClose` ou ses bouton
 - `opts.choix` (boutons radio, titre et aide en `textContent`) : `aucunParDefaut` = rien de coché, OK inactif tant
   qu'on n'a pas choisi ; l'`okLabel` d'une option devient le texte du bouton OK (en `textContent`) quand elle est
   cochée — le bouton dit l'action choisie, « Annuler » ferme sans rien faire.
-- ⚠️ **`message`, `opts.titre`, `opts.okLabel`, `opts.cancelLabel` sont insérés en HTML** (voulu : des appelants
-  passent `<b>`, `<br>`, classes `.kta-tx-*`). **Toute donnée d'utilisateur ou de fichier** (nom de plan, de dossier,
-  de fichier, libellé de point) passe par `window.ktaEsc` **avant** d'entrer dans le message — typiquement
-  `I18n.t("cle", { nom: window.ktaEsc(plan.name) })`. Pour un texte brut, préférer `ktaAlerte` (elle échappe).
-  🛡️ `scripts/check-xss.js` §6 refuse, hors échappeur, dans le 1er argument d'un appel **ou dans la dernière
-  affectation de la variable** qui le porte (`msg`) : une propriété de donnée (`.name`, `.nom`, `.label`, `.libelle`,
-  `.titre`, `.title`, `.displayName`, `.version`, `.message`, `.planName`, `.pseudo`, `.fileName`) et une variable
-  de donnée (`nom`, `label`, `planName`, `fichier`, `version`, `err`, `msg`…) posée en paramètre i18n ou concaténée.
-  Il refuse aussi l'option `html` de `ktaAlerte` (aucun appelant). Second passage du 14/10/2026 : les ~235 appels
-  relus (70 `ktaConfirm`, 165 `ktaAlerte`), une version serveur non échappée corrigée (`updateChecker.js`), aucun
-  défaut d'empilement : les fenêtres ouvertes au-dessus de 100002 qui posent une question passent `opts.zIndex`.
+- 🔒 **Texte par défaut** : `message`, `opts.titre`, `opts.okLabel`, `opts.cancelLabel` sont **échappés**
+  (`ktaEsc`), retours à la ligne gardés (`white-space: pre-line`). Un nom de plan, de dossier, de fichier ou de point
+  s'y passe **brut** — `I18n.t("cle", { nom: plan.name })` ; l'échapper avant afficherait « l&#39;atelier ».
+- `opts.icone` / `opts.okIcone` : nom d'icône (`ktaIcone`) posé devant le titre / le libellé du bouton OK, sans
+  balisage à passer.
+- `opts.html: true` : les quatre textes sont insérés **tels quels**, pour un balisage voulu — cases et liste de la
+  sélection multiple (`selectionZone.js`), pertes d'Additionner, `<select>` du Générateur, clé i18n à `<strong>` du
+  recalage Secours, records de Cavale. **Toute donnée d'utilisateur ou de fichier** y passe alors par
+  `window.ktaEsc` chez l'appelant. Pour un texte à lire seulement, `ktaAlerte` (texte, sans option `html`).
+- 🛡️ `scripts/check-xss.js` (pré-commit et CI, bloquant), lu dans chaque appel de `js/` et `addons/` — arguments, et
+  pour une variable sa dernière affectation avant l'appel, un niveau plus loin pour les variables qu'elle cite :
+  §6 **sans `html`**, refuse un balisage (littéral `<b>`, entité, `ktaIcone()`, clé i18n dont une langue en porte)
+  et tout échappeur (double échappement) ; **avec `html`**, refuse une donnée brute hors échappeur (propriété
+  `.name`, `.nom`, `.label`, `.libelle`, `.titre`, `.displayName`, `.version`, `.planName`… ou variable `nom`,
+  `fichier`, `version`, `err`, `msg`… en paramètre i18n ou concaténée ; une propriété seulement testée dans un
+  ternaire ne compte pas) ; **cliquet** `PLAFOND_HTML` sur le nombre d'appels `html` (`--liste` les montre) ; refuse
+  l'option `html` de `ktaAlerte`. §7 : même règle « donnée brute » sur le 1er argument de chaque `bindTooltip`
+  (Leaflet rend l'infobulle en HTML ; l'aperçu « Voir sur la carte » de l'Éditeur de données échappe le nom du point).
+  §8 : `ktaConfirm` et `ktaAlerte` exécutés sur un faux DOM (nom piégé rendu en texte, `html` rendu tel quel,
+  icônes). Les fenêtres ouvertes au-dessus de 100002 qui posent une question passent `opts.zIndex`.
 - `opts.sansAnnuler` : un seul bouton (c'est `ktaAlerte`) ; le **clic sur le fond ne ferme pas** (message à lire).
 - `opts.zIndex` : appelant ouvert au-dessus de 100002 (éditeur de légende, 100050) — sinon fenêtre invisible.
 - `opts.caseACocher = {label, coche}`, `opts.nombre = {label, valeur, min, max}`,

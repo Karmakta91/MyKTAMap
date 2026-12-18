@@ -657,8 +657,8 @@
     if (typeof racine.ktaEditionRefusee === "function" && racine.ktaEditionRefusee()) return Promise.resolve(false);
     const restants = _calquesDedans(_m.poly).n;
     if (!restants) return Promise.resolve(_ecrire());
-    return racine.ktaConfirm(_esc(_t("recalsect.confirmCalques", { n: restants })), {
-      titre: _esc(_t("recalsect.confirmTitre")), okLabel: _esc(_t("recalsect.confirmOk")), id: "kta-recsect-confirm"
+    return racine.ktaConfirm(_t("recalsect.confirmCalques", { n: restants }), {
+      titre: _t("recalsect.confirmTitre"), okLabel: _t("recalsect.confirmOk"), id: "kta-recsect-confirm"
     }).then(function (oui) { return oui && _m ? _ecrire() : false; });
   }
   function _ecrire() {

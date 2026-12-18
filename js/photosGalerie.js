@@ -662,7 +662,7 @@
       if (!p) { _toast(_t("photosgal.carte.pasUnPoint"), "warn"); return; }
       _placeSurPoint(planId, g, p).then(function (place) {
         if (!place) return false;
-        return window.ktaConfirm(_esc(_t("photosgal.carte.confirmer", { n: g.photos.length, nom: p.nom || p.id })));
+        return window.ktaConfirm(_t("photosgal.carte.confirmer", { n: g.photos.length, nom: p.nom || p.id }));
       }).then(function (ok) {
         if (!ok) return;
         const P = _P();
@@ -685,8 +685,8 @@
     const ids = g.photos.map(function (p) { return p.id; });
     if (_planOuvert(planId)) { fermer(); _recreerIci(planId, g.cle, g.fiche, ids); return; }
     if (!_plan(planId)) return;
-    const ok = await window.ktaConfirm(_esc(_t("photosgal.recreer.ouvrir", { plan: _nomPlan(planId) })),
-      { okLabel: window.ktaIcone("map") + " " + _esc(_t("photosgal.ouvrirPlan")) });
+    const ok = await window.ktaConfirm(_t("photosgal.recreer.ouvrir", { plan: _nomPlan(planId) }),
+      { okIcone: "map", okLabel: _t("photosgal.ouvrirPlan") });
     if (!ok) return;
     _apresOuverture = { planId: planId, fn: function () { _recreerIci(planId, g.cle, g.fiche, ids); } };
     _allerAuPoint(planId, { x: g.fiche.x, y: g.fiche.y, level: Number.isInteger(g.fiche.niveau) ? g.fiche.niveau : undefined, nom: g.fiche.nom });
@@ -780,8 +780,8 @@
   }
 
   async function _supprimer(planId, nom, ids, taille) {
-    const ok = await window.ktaConfirm(_esc(_t("photosgal.supprimer.confirmer", { n: ids.length, taille: _taille(taille), nom: nom })), {
-      titre: _esc(_t("photosgal.supprimer.titre")), okLabel: _esc(_t("photosgal.supprimer.ok"))
+    const ok = await window.ktaConfirm(_t("photosgal.supprimer.confirmer", { n: ids.length, taille: _taille(taille), nom: nom }), {
+      titre: _t("photosgal.supprimer.titre"), okLabel: _t("photosgal.supprimer.ok")
     });
     if (!ok) return;
     const n = await _P().supprimerPhotos(ids);

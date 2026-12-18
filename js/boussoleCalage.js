@@ -143,9 +143,9 @@
 
   function demanderRaz() {
     if (typeof window.ktaConfirm !== "function") return Promise.resolve(false);   // sans confirmation, rien d'effacé
-    return window.ktaConfirm(esc(t("compass.calage.razTexte")), {
-      titre: esc(t("compass.calage.razTitre")),
-      okLabel: esc(t("compass.calage.raz"))
+    return window.ktaConfirm(t("compass.calage.razTexte"), {
+      titre: t("compass.calage.razTitre"),
+      okLabel: t("compass.calage.raz")
     }).then(function (ok) {
       if (!ok) return false;
       raz();

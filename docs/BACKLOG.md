@@ -76,12 +76,6 @@
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
 
-- **Textes insérés en HTML : infobulle de l'Éditeur de données et `ktaConfirm`** — le nom d'un point (synchronisé
-  depuis un autre membre en pro) part en HTML dans l'infobulle « voir sur la carte » (`tableEditor.js`, `bindTooltip`) ;
-  `ktaConfirm` insère texte et libellés en HTML sans garde-fou. CSP : HTML seulement, aucun script. Audit pro du 12/12.
-  `qui: Claude · action: ktaEsc dans l'infobulle, ktaConfirm échappé par défaut avec opts.html explicite et cliquet
-  · fini: nom piégé affiché en texte, garde-fou bloquant · depuis: 12/12/2026 · taille: S · id: html-infobulle-confirm`
-
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.

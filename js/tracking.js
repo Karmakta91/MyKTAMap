@@ -1672,10 +1672,10 @@ window.ktaDemanderNiveauRecalage = function(choix) {
   });
   const opts = {
     id: "kta-recal-niveau",   // exclue de la coupure des modes à l'ouverture d'une fenêtre (interface.js)
-    titre: window.ktaEsc(t("tracker.recalNiveau.titre")),
+    titre: t("tracker.recalNiveau.titre"),
     choix: { options: options, valeur: choix.actif }
   };
-  return window.ktaConfirm(window.ktaEsc(t("tracker.recalNiveau.texte", { m: RECAL_NIVEAU_RAYON_M })), opts)
+  return window.ktaConfirm(t("tracker.recalNiveau.texte", { m: RECAL_NIVEAU_RAYON_M }), opts)
     .then(function(ok) { return (ok && Number.isInteger(opts.choix.valeur)) ? opts.choix.valeur : null; });
 };
 

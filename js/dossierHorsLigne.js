@@ -35,7 +35,6 @@
   let _enCours = false;
 
   function _t(k, v) { return (window.I18n && typeof window.I18n.t === "function") ? window.I18n.t(k, v) : k; }
-  const _esc = function (s) { return window.ktaEsc(s); };   // langManager.js, chargé avant
   function _toast(m, ty) {
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") window.OOMGuard.showToast(m, ty);
   }
@@ -370,9 +369,9 @@
         const msg = _t("home.plans.dossierHL.confirmer", { n: aFaire.length, mo: _mo(total) }) +
           (inconnues ? "\n" + _t("home.plans.dossierHL.confirmerInconnues", { n: inconnues }) : "") +
           (mobile === true ? "\n\n" + _t("home.plans.dossierHL.confirmerMobile") : "");
-        const oui = await window.ktaConfirm(_esc(msg), {
-          titre: "📥 " + _esc(_t("home.plans.dossierHL.bouton")),
-          okLabel: _esc(_t("home.plans.dossierHL.confirmerOk"))
+        const oui = await window.ktaConfirm(msg, {
+          titre: "📥 " + _t("home.plans.dossierHL.bouton"),
+          okLabel: _t("home.plans.dossierHL.confirmerOk")
         });
         fenetre.montrer();
         if (!oui) {

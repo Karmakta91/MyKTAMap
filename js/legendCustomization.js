@@ -1136,7 +1136,7 @@ window.LegendCustomization = (function() {
             if (u.total > 0) {
               const ent = findCustomEntry(id);
               const msg = window.I18n.t("legend.editor.rmUsedConfirm", {
-                nom:      window.ktaEsc((ent && ent.label) || id),
+                nom:      (ent && ent.label) || id,
                 total:    u.total,
                 calques:  u.calques
               });

@@ -319,7 +319,7 @@
         window.ktaEsc(_texteRecords(rec)) + "</span>" : "");
       // Case « Sang » : cochée par défaut, gardée sur l'appareil dès qu'on joue (relue dans caseACocher.coche).
       const sang = { label: _t("confirmer.sang"), coche: _sangPermis() };
-      return window.ktaConfirm(texte, { titre: window.ktaEsc(_t("confirmer.titre")),
+      return window.ktaConfirm(texte, { html: true, titre: window.ktaEsc(_t("confirmer.titre")),
         okLabel: window.ktaEsc(_t("confirmer.oui")), cancelLabel: window.ktaEsc(_t("confirmer.non")),
         caseACocher: sang })
         .then(function (oui) {

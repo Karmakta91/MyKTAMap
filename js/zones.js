@@ -649,11 +649,11 @@ window.ktaProposerRaccordDebouche = function(zone) {
   const apercu = L.polyline(ll, Object.assign({}, style, { interactive: false, className: "kta-debouche-apercu" }))
     .addTo(cible);
   try { carte.fitBounds(L.latLngBounds(ll).pad(0.6), { animate: false, maxZoom: carte.getZoom() }); } catch (e) {}
-  return window.ktaConfirm(window.ktaEsc(t("masseSol.debouche.raccordTexte",
-    { de: fmt(p.fromLevel), vers: fmt(p.toLevel) })), {
-    titre: window.ktaEsc(t("masseSol.debouche.raccordTitre")),
-    okLabel: window.ktaEsc(t("masseSol.debouche.raccordOui")),
-    cancelLabel: window.ktaEsc(t("masseSol.debouche.raccordNon"))
+  return window.ktaConfirm(t("masseSol.debouche.raccordTexte",
+    { de: fmt(p.fromLevel), vers: fmt(p.toLevel) }), {
+    titre: t("masseSol.debouche.raccordTitre"),
+    okLabel: t("masseSol.debouche.raccordOui"),
+    cancelLabel: t("masseSol.debouche.raccordNon")
   }).then(function(ok) {
     window.ktaRetirerCalque(apercu, cible);
     if (!ok || !window.KtaConvertir) return null;

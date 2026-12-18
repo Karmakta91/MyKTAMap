@@ -553,9 +553,9 @@
   }
   // « Remplacer le relevé du … (±…) par celui-ci (±…) ? » → Promise<bool>.
   function _confirmerRemplacer(ancien, neuf) {
-    return racine.ktaConfirm(_esc(_t("reperes.remplacer.question", {
+    return racine.ktaConfirm(_t("reperes.remplacer.question", {
       date: _dateHeure(ancien.date), avant: _precTxt(ancien.precision), apres: _precTxt(neuf.precision)
-    })), { titre: _esc(_t("reperes.remplacer.titre")), okLabel: _esc(_t("reperes.remplacer.ok")),
+    }), { titre: _t("reperes.remplacer.titre"), okLabel: _t("reperes.remplacer.ok"),
            id: "kta-reperes-confirm" });
   }
   // Relevé loin du plan calé : « Ne pas enregistrer » est le bouton par défaut (focus, Entrée) ; Échap aussi n'écrit
@@ -563,8 +563,8 @@
   function _confirmerLoin(pos) {
     const d = eloignementPlan(pos);
     if (!tropLoin(d)) return Promise.resolve(true);
-    return racine.ktaConfirm(_esc(_t("reperes.loin.question", { d: _fmt(d) })), {
-      titre: _esc(_t("reperes.loin.titre")), okLabel: _esc(_t("reperes.loin.non")), sansAnnuler: true,
+    return racine.ktaConfirm(_t("reperes.loin.question", { d: _fmt(d) }), {
+      titre: _t("reperes.loin.titre"), okLabel: _t("reperes.loin.non"), sansAnnuler: true,
       autre: { label: _t("reperes.loin.forcer"), valeur: "forcer" }, id: "kta-reperes-confirm"
     }).then(function (v) { return v === "forcer"; });
   }
@@ -823,8 +823,8 @@
       (r.ignores ? " " + _t("reperes.import.ignores", { n: r.ignores }) : ""), "success");
   }
   function _confirmerVider(n) {
-    return racine.ktaConfirm(_esc(_t("reperes.vider.confirm", { n: n })), {
-      titre: _esc(_t("reperes.vider.titre")), okLabel: _esc(_t("reperes.vider.ok")), id: "kta-reperes-confirm"
+    return racine.ktaConfirm(_t("reperes.vider.confirm", { n: n }), {
+      titre: _t("reperes.vider.titre"), okLabel: _t("reperes.vider.ok"), id: "kta-reperes-confirm"
     });
   }
   // ── Rattacher un repère à un point ──

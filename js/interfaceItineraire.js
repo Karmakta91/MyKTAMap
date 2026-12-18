@@ -223,7 +223,7 @@ function _repositionnerPuisAller(x, y, nom, opts) {
 // vue 3D en libre : sa place vient au tracker, niveau compris, cap gardé (KtaVue3D.placerSurTracker) ;
 // « Me repositionner » : picker. Annuler = pas d'itinéraire. → Promise du choix (null si annulé).
 function _demanderDepart(x, y, nom, opts, etat, v3) {
-  const T = function(k, p) { return window.I18n.t(k, p); }, esc = window.ktaEsc;
+  const T = function(k, p) { return window.I18n.t(k, p); };
   const options = [];
   if (v3 && v3.mode === "libre") {
     options.push({ valeur: "ici", titre: T("iti.depart.ici"), aide: T("iti.depart.iciAide"),
@@ -238,9 +238,9 @@ function _demanderDepart(x, y, nom, opts, etat, v3) {
   }
   options.push({ valeur: "repositionner", titre: T("iti.depart.repositionner"),
                  aide: T("iti.depart.repositionnerAide"), okLabel: T("iti.depart.repositionnerOk") });
-  const o = { id: "kta-iti-depart", titre: esc(T("iti.depart.titre")),
+  const o = { id: "kta-iti-depart", titre: T("iti.depart.titre"),
               choix: { options: options, valeur: options[0].valeur } };
-  return window.ktaConfirm(esc(T("iti.depart.texte")), o).then(function(ok) {
+  return window.ktaConfirm(T("iti.depart.texte"), o).then(function(ok) {
     if (!ok) return null;
     const c = o.choix.valeur;
     if (c === "ici") {

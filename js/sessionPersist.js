@@ -785,12 +785,12 @@
       if (!options.length) { window.ktaAlerte(_t("session.partage.rien")); return null; }
       // « Annuler » ferme sans rien effacer ; le bouton d'action dit ce que fait le choix coché (okLabel).
       const choix = { options: options, valeur: null, aucunParDefaut: true };
-      const opts = { titre: _t("session.confirm.clearTitle"), okLabel: window.ktaIcone("trash-2") + " " + _t("session.btn.clear"),
+      const opts = { titre: _t("session.confirm.clearTitle"), okIcone: "trash-2", okLabel: _t("session.btn.clear"),
         cancelLabel: _t("ui.confirm.cancel"), choix: choix };
       let texte = msg + "\n\n" + _t("session.partage.intro");
       if (calques.length) {
-        // ⚠️ ktaConfirm insère le message en HTML : les noms de calques (fichier du plan) sont échappés.
-        const noms = calques.map(function(id) { return window.ktaEsc(window.CalqueSession.libelle(id)); }).join(", ");
+        // Noms bruts : ktaConfirm échappe le message (noms de calques venus du fichier du plan).
+        const noms = calques.map(function(id) { return window.CalqueSession.libelle(id); }).join(", ");
         texte += "\n\n" + _t("session.partage.calques", { calques: noms });
         opts.caseACocher = { label: _t("session.btn.clearEquipe"), coche: false };
       }
@@ -881,18 +881,20 @@
       const partage = partageLu;
       if (partage) { _choisirEffacementPartage(partage, msg, calques, go, bouton); return; }
       if (calques.length) {
-        // ⚠️ ktaConfirm insère le message en HTML : les noms de calques (fichier du plan) sont échappés.
-        const noms = calques.map(function(id) { return window.ktaEsc(CS.libelle(id)); }).join(", ");
+        // Noms bruts : ktaConfirm échappe le message (noms de calques venus du fichier du plan).
+        const noms = calques.map(function(id) { return CS.libelle(id); }).join(", ");
         window.ktaConfirm(msg + "\n\n" + _trModule("session.confirm.calquesEquipe", { calques: noms }), {
           titre:       _t("session.confirm.clearTitle"),
-          okLabel:     window.ktaIcone("trash-2") + " " + _t("session.btn.clearIci"),
+          okIcone:     "trash-2",
+          okLabel:     _t("session.btn.clearIci"),
           cancelLabel: _t("ui.confirm.cancel"),
           autre:       { label: _t("session.btn.clearEquipe"), valeur: "equipe" }
         }).then(function(choix) { if (choix) go(choix === "equipe"); });
       } else {
         window.ktaConfirm(msg, {
           titre:       _t("session.confirm.clearTitle"),
-          okLabel:     window.ktaIcone("trash-2") + " " + _t("session.btn.clear"),
+          okIcone:     "trash-2",
+          okLabel:     _t("session.btn.clear"),
           cancelLabel: _t("ui.confirm.cancel")
         }).then(function(ok) { if (ok) go(false); });
       }
@@ -1116,14 +1118,13 @@
 
   function _proposerSessionAutreNom(saved, nomActuel, planId) {
     _decisionEnAttente = true;
-    const esc = window.ktaEsc;
     const copie = (window.SessionBackups && typeof window.SessionBackups.snapshot === "function")
       ? Promise.resolve(window.SessionBackups.snapshot("session-autre-nom")).catch(function () { return null; })
       : Promise.resolve(null);
     copie.then(function () {
       if (_currentPlanId !== planId) { _decisionEnAttente = false; return null; }   // plan changé entre-temps
       if (typeof window.ktaConfirm !== "function") return true;
-      return window.ktaConfirm(_trModule("session.autreNom.msg", { ancien: esc(saved.planName), actuel: esc(nomActuel) }), {
+      return window.ktaConfirm(_trModule("session.autreNom.msg", { ancien: saved.planName, actuel: nomActuel }), {
         titre: _trModule("session.autreNom.titre"),
         okLabel: _trModule("session.autreNom.restaurer"), cancelLabel: _trModule("session.autreNom.ignorer")
       });

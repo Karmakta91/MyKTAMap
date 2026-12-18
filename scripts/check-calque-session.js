@@ -834,7 +834,8 @@ const CALQUE = {
       h.indexOf("go(choix === \"equipe\")") > 0);
     t("🩸 cablage : la restitution partagée est notée AVANT le vidage (elle porte les uids des copies)",
       h.indexOf("CS.restituer(id)") > 0 && h.indexOf("CS.restituer(id)") < h.indexOf("_viderEtatCourant()"));
-    t("🔒 cablage : les noms de calques sont échappés avant ktaConfirm (HTML)", h.indexOf("ktaEsc(CS.libelle(id))") > 0);
+    t("🔒 cablage : noms de calques passés bruts, ktaConfirm les échappe (jamais deux fois)",
+      h.indexOf("return CS.libelle(id); }).join") > 0 && h.indexOf("ktaEsc(CS.libelle(id))") < 0);
   }
   // 🩸 Un <button> n'émet JAMAIS `change` : branché sur le listener `change` des cases, il est mort
   // sans erreur. On vérifie le TYPE D'ÉVÉNEMENT, pas seulement l'attribut.

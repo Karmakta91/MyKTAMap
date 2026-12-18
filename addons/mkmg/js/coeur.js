@@ -199,8 +199,6 @@
     return s.replace(/\{(\w+)\}/g, function (m, k) { return p && p[k] !== undefined ? String(p[k]) : m; });
   }
 
-  function _esc(s) { return window.ktaEsc(s); }
-
   function _dist(d) {
     return typeof window.formatDistance === "function" ? window.formatDistance(d, 0) : Math.round(d) + " m";
   }
@@ -264,9 +262,9 @@
       const choix = { valeur: "facile", options: ["facile", "moyen", "difficile"].map(function (d) {
         return { valeur: d, titre: _t("diff." + d), aide: _t("diff." + d + ".aide") };
       }) };
-      return window.ktaConfirm(_esc(_t("confirmer.texte")), {
-        titre: _esc(_t("confirmer.titre")), okLabel: _esc(_t("confirmer.oui")),
-        cancelLabel: _esc(_t("confirmer.non")), choix: choix
+      return window.ktaConfirm(_t("confirmer.texte"), {
+        titre: _t("confirmer.titre"), okLabel: _t("confirmer.oui"),
+        cancelLabel: _t("confirmer.non"), choix: choix
       }).then(function (oui) {
         if (!oui || _p || _refus() || !K.etat().ouvert) return;
         _son().demarrer();   // 🩸 dans la suite du geste (bouton) : sinon le son reste suspendu
