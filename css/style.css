@@ -1239,8 +1239,14 @@ body.kta-theme-light .kta-trk-regl .kta-cfg-input {
   min-height: var(--kta-cible-toucher);
 }
 .kta-bcal-nord { width: 100%; font-size: 14px; }
-.kta-bcal-pas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.kta-bcal-pas .kta-btn { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+/* Six pas (−90 −5 −1 +1 +5 +90) sur une seule rangée : icône AU-DESSUS du nombre, sinon un bouton de la fenêtre
+   de la boussole au téléphone (≈ 38 px de large) ne tient pas « icône + −90° » sur une ligne. */
+.kta-bcal-pas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.kta-bcal .kta-bcal-pas .kta-btn {
+  flex-direction: column; gap: 2px; padding: 5px 2px;
+  font-size: 12.5px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.kta-bcal-pas .kta-ico { width: 15px; height: 15px; }
 .kta-bcal-pied { display: flex; justify-content: flex-end; }
 
 /* ── Fiche des raccourcis (touche ?) : chrome .kta-readme-modal-*, sections <details>, grille de touches ── */
