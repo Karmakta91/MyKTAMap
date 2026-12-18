@@ -4754,18 +4754,19 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
 }
 
 @media (min-width: 1024px) and (orientation: landscape) {
-  /* box bord à bord, padding horizontal interne pour aérer le contenu */
+  /* Box bord à bord, marges de 24 px comme la pile jusqu'à 1439 px de large (tablette en paysage, PC 1366) : la
+     place va à la Vue carte (décision produit) ; plus large, les médias ≥ 1440 / ≥ 1920 les élargissent. */
   #planLoaderBox {
-    padding-left: 56px;
-    padding-right: 56px;
+    padding-left: 24px;
+    padding-right: 24px;
   }
 
   .loader-grid {
     display: grid;
-    /* Rails latéraux à largeur fixe, la Vue OSM absorbe tout le reste (aucun palier à maintenir).
-       Colonne plans en fit-content plafonné à 420 px : au-delà, le titre passe sur 2 lignes
-       (.plan-row-name-text). */
-    grid-template-columns: fit-content(420px) minmax(0, 1fr) 300px;
+    /* Rails latéraux, la Vue OSM absorbe tout le reste (aucun palier à maintenir).
+       Colonne plans en fit-content plafonné au quart de la largeur, 420 px au plus : au-delà, le titre passe
+       sur 2 lignes (.plan-row-name-text). Sur 1366 px, la carte passe ainsi de ~470 à ~610 px de large. */
+    grid-template-columns: fit-content(min(420px, 25vw)) minmax(0, 1fr) 300px;
     gap: 16px;
     align-items: start;
     margin-top: 4px;
@@ -4844,8 +4845,10 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
     min-height: 0;
   }
 
-  /* Colonne Actions : en-tête « Ajouter un plan », #panelZip flexible (zone de dépôt à sa taille naturelle
-     en haut, « Charger ce plan » en bas par margin-top: auto), puis « Générer un plan » dessous. */
+  /* Colonne Actions : en-tête « Ajouter un plan », #panelZip flexible, puis les Outils dessous. La zone de dépôt
+     grandit et remplit la hauteur libre, contenu centré, « Charger ce plan » juste dessous (décision produit : ni
+     vide entre les deux, ni vide en bas de colonne). Écran bas : rien à remplir, elle garde sa taille naturelle
+     (minimum d'un élément flex) et #panelZip défile (média PC bas en fin de fichier). */
   .loader-col-actions {
     display: flex;
     flex-direction: column;
@@ -4854,11 +4857,19 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    /* ⚠️ pas de flex sur .zip-drop-zone : elle garde sa taille naturelle */
   }
+  .loader-col-actions #panelZip .zip-drop-zone {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .loader-col-actions #panelZip .zip-drop-zone br { display: none; }
+  /* l'écart vient de la ligne du nom de fichier (#zipFileName, hauteur réservée) */
   .loader-col-actions #panelZip .loaderActions {
-    /* l'espace entre la zone de dépôt et le bouton est voulu */
-    margin-top: auto;
+    margin-top: 0;
   }
   /* Colonne OSM (centre) : hauteur dispo, mini-carte étirée */
   .loader-col-osm {

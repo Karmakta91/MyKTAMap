@@ -2280,7 +2280,7 @@ Liste d'outils : **5 → 4** entrées (Carnet · Éditeur de données · Mes lia
 
 | Cause | Avant | v2 |
 |---|---|---|
-| Tout en ratios `fr` | `2fr 3fr 2fr` + 3 paliers de correction | **Rails logiques** : `fit-content(420px) minmax(0,1fr) 300px` — la colonne plans s'élargit jusqu'au plus long titre (plafond 420 px, puis wrap 2 lignes via `-webkit-line-clamp` sur `.plan-row-name-text`), l'OSM absorbe tout le reste, zéro palier |
+| Tout en ratios `fr` | `2fr 3fr 2fr` + 3 paliers de correction | **Rails logiques** : `fit-content(min(420px, 25vw)) minmax(0,1fr) 300px` — la colonne plans s'élargit jusqu'au plus long titre (plafond 420 px, un quart de la largeur en dessous de 1680 px, puis wrap 2 lignes via `-webkit-line-clamp` sur `.plan-row-name-text`), l'OSM absorbe tout le reste, zéro palier |
 | Grille jumelle à synchroniser | `.kta-loader-top-row` clonait colonnes+gap de `.loader-grid` | Top-row = **flex space-between** (profil · Reprendre), plus rien à synchroniser |
 | La recherche sans place naturelle | 3 itérations de `margin-left` | **Dans le header**, pilule centrée `min(560px,100%)` entre logo et chips (pattern app bar). Mobile : header en wrap, barre en 2e ligne pleine largeur |
 | Bande du haut sans hiérarchie | profil/Reprendre/recherche mélangés | header = navigation · bande = identité + action n°1 · corps = contenu |
@@ -2339,10 +2339,24 @@ La grille de trois colonnes (`@media (min-width: 1024px) and (orientation: lands
 paysage. Une tablette de 1024 × 1366 (iPad 13 pouces en portrait) passait la barre des 1024 px : la Vue OSM,
 coincée entre la colonne des plans (jusqu'à 420 px) et le rail Actions (300 px), tombait à ~260 px de large sur
 ~1 000 de haut, moins encore avec des noms de plans longs. En portrait, l'accueil garde la pile de la tablette de
-820 px (plans, Vue carte, Ajouter un plan, Outils), et la carte du widget suit la hauteur de l'écran
+820 px (plans, Vue carte, Ajouter un plan, Outils), un PC tourné en portrait compris (critère de forme, pas de
+détection du tactile, décision produit), et la carte du widget suit la hauteur de l'écran
 (`clamp(220px, 32vh, 480px)` dès 700 px de large et 900 px de haut ; téléphone inchangé à 220 px). Le reste des
 règles PC de l'accueil (en-tête sur une ligne, bande profil amincie, pied) vaut aussi en portrait.
-En paysage, une tablette (1366 × 1024, 1180 × 820) a le même accueil qu'un PC de cette taille.
+
+En paysage, une tablette (1366 × 1024, 1180 × 820) a le même accueil qu'un PC de cette taille, réglé pour que la
+Vue carte ait la place (décisions produit) :
+- **marges de 24 px** de chaque côté (comme la pile) jusqu'à 1439 px de large ; 64 px dès 1440, 96 dès 1920 ;
+- **colonne des plans plafonnée** à `min(420px, 25vw)` : sur 1366 px elle tient ~340 px, les titres passent sur
+  deux lignes (ellipse au-delà) et la liste garde toutes ses lignes ; à 1920 px, le plafond reste 420 px. Sur un
+  iPad 13 pouces, la carte passe de ~470 à ~613 px de large (1180 px : de ~284 à ~473) ;
+- **la zone de dépôt remplit la colonne Actions** (`flex: 1` dans `#panelZip`, contenu centré) : « Charger ce
+  plan » est juste dessous (30 px, la ligne du nom de fichier), les Outils en bas, sans vide entre la zone et le
+  bouton. Écran bas : rien à remplir, elle garde sa taille naturelle et `#panelZip` défile (filet ci-dessus).
+
+`checkup-home-scroll.js` mesure les deux : au plus 40 px entre la zone de dépôt et le bouton sur chaque
+configuration en grille, et une Vue carte d'au moins 600 px à 1366 × 1024 avec la colonne des plans à son
+plafond (falsifié sur l'état d'avant : 470 px, 128 à 334 px de vide).
 
 ---
 
