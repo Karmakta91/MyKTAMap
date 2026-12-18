@@ -184,8 +184,16 @@ async function relire(page, b64, a) {
 }
 
 (async function main() {
-  const nav = await lancerNavigateur(chromium);
-  const page = await nav.newPage({ viewport: { width: 1200, height: 850 }, acceptDownloads: true });
+  const opts = { viewport: { width: 1200, height: 850 }, acceptDownloads: true };
+  // 🩸 KTA_MOTEURS=webkit : WebKit refuse un Blob en IndexedDB dans un contexte éphémère (le registre n'y garde aucun
+  // ZIP), Safari a toujours un profil : profil persistant jetable (comme checkup-plan-morceaux.js).
+  const m = lancerNavigateur.moteurs();
+  const profil = m.length === 1 && m[0] === "webkit" ?
+    fs.mkdtempSync(require("path").join(require("os").tmpdir(), "kta-plan-hd-")) : null;
+  const nav = profil ? await lancerNavigateur.lancerPersistant("webkit", profil, opts)
+    : await lancerNavigateur(chromium);
+  if (!nav) throw new Error("KTA_MOTEURS=webkit mais WebKit absent (npx playwright install webkit)");
+  const page = profil ? (nav.pages()[0] || await nav.newPage()) : await nav.newPage(opts);
   await page.addInitScript(function (ls) {
     for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
   }, LS_PREGATES);
@@ -398,6 +406,9 @@ async function relire(page, b64, a) {
     pb("exception du harnais : " + (e && e.message));
   } finally {
     await nav.close();
+    if (profil) {
+      try { fs.rmSync(profil, { recursive: true, force: true }); } catch (e) { /* verrou Windows */ }
+    }
     server.close();
   }
   console.log("");

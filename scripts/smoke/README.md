@@ -19,7 +19,10 @@ est préfixé du moteur qui l'a vu. Les autres checkups restent sous Chromium pa
 checkup-….js` en joue un sous WebKit (balayage Safari, `navigateur.js > lancerNavigateur`).
 🩸 Le WebKit de Playwright **sous Windows** n'est pas Safari : un rouge qui n'existe que là n'est un bug iPhone
 qu'après vérification. Limites connues de ce WebKit (rouges attendus, pas des bugs de l'app) : aucun Blob en
-IndexedDB, même hors de l'app (import multiple, Carnet, photos, suppression des documents) ; pas de session CDP
+IndexedDB dans un contexte éphémère, même hors de l'app (import multiple, Carnet, photos, suppression des documents ;
+un profil persistant le lève : `checkup-plan-morceaux.js`, `checkup-plan-hd.js`, § photos POI de
+`checkup-vue-3d.js`) ; vue 3D dessinée à ~110 ms par image même sans charge (contrôles de charge de la densité
+adaptative, § réglages : sautés et annoncés) ; pas de session CDP
 (plan orienté, pastille hors ligne) ; la plupart des écritures du précache du Service Worker échouent (cycle du SW) ; pas d'OffscreenCanvas (splash en SVG, repli voulu) ; harnais qui répond un
 304, demande `clipboard-write` ou construit un `DataTransfer` (dossier hors ligne, urgence, dossiers de plans).
 
