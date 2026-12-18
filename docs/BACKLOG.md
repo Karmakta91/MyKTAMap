@@ -108,6 +108,18 @@
   `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
   · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
 
+- **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
+  la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
+  par décision KARMA du 18/12/2026 (QCM de l'accueil en paysage).
+  `qui: Claude · action: topo (cibles, place prise, téléphone et tablette) puis QCM · fini: cibles d'au moins 32 px au
+  doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
+
+- **Deux checkups rouges sur la base** — rails-toucher : en téléphone paysage (844 × 390), 3 boutons de rail à 27 px
+  de haut au lieu de 30 ; osm-empilement : 4 contrôles « taille de la carte » (canvas des vecteurs trop petit, carte
+  de 1229 × 597), vus en copie de travail sans relevé fictif. Rouges avant le lot accueil-tablette-paysage (18/12).
+  `qui: Claude · action: reproduire sur Karma_dev, trouver la cause, corriger ou marquer hors cadre avec la raison
+  · fini: les deux checkups verts · depuis: 18/12/2026 · taille: S · id: checkups-rouges-base`
+
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
