@@ -676,8 +676,14 @@ async function sectionsConduite(t) {
     S.poserA("policier", C.P(-45, -6).x, C.P(-45, -6).y);
     const pv = C.P(-60, 20);
     S.poserA("voiturePolice", pv.x, pv.y, { cap: 0, etat: "approche" });
+    // 🩸 Garée loin du joueur et hors de sa vue, la voiture est retirée à l'image de pensée suivante (voitures.js >
+    // _rouler : une autre viendra plus près) : l'état « garee » ne dure qu'une image de pensée (≈ 70 ms), qu'une
+    // lecture toutes les 250 ms manque souvent. Le dépôt se prouve par les agents qu'elle laisse (seul : aucun autre
+    // n'apparaît), à leur première lecture.
+    const avant = {};
+    C.et().monde.liste.forEach(function (o) { avant[o.id] = true; });
     let dJoueurMin = Infinity, dConnueMax = 0, vu = false, voitureMin = Infinity, garee = false;
-    const etats = {};
+    const etats = {}, deposes = [];
     for (let i = 0; i < 60; i++) {
       await C.w(250);
       const m = C.et().monde;
@@ -687,6 +693,7 @@ async function sectionsConduite(t) {
         dConnueMax = Math.max(dConnueMax, Math.hypot(o.x - k.x, o.y - k.y) / sc);
         vu = vu || o.voit;
         etats[o.etat] = true;
+        if (!avant[o.id]) { avant[o.id] = true; deposes.push(+(Math.hypot(o.x - k.x, o.y - k.y) / sc).toFixed(1)); }
       });
       const v = m.vehicules.find(function (x) { return x.police; });
       if (v) {
@@ -700,15 +707,18 @@ async function sectionsConduite(t) {
     const zero = C.et().niveau;
     S.seul(false); S.precisionPolice(null);
     return { dJoueurMin: +dJoueurMin.toFixed(1), dConnueMax: +dConnueMax.toFixed(1), vu: vu, etats: Object.keys(etats),
-      voitureMin: +voitureMin.toFixed(1), garee: garee, connue: connue ? C.rel(connue) : null, zero: zero };
+      voitureMin: +voitureMin.toFixed(1), garee: garee, deposes: deposes, deposerM: window.KtaAddons.cavaleVoitures
+        .REGLES.deposerM, connue: connue ? C.rel(connue) : null, zero: zero };
   });
   verifier(!oubli.vu && oubli.dJoueurMin > 45 && oubli.dConnueMax < 42 && oubli.etats.indexOf("fouille") >= 0 &&
     !!oubli.connue && Math.abs(oubli.connue[0] + 45) < 0.5, "joueur caché hors de vue : les agents vont à la " +
     "dernière " +
     "place connue et fouillent autour (au plus " + oubli.dConnueMax + " m d'elle), jamais vers le joueur (au plus " +
     "près " + oubli.dJoueurMin + " m)", oubli);
-  verifier(oubli.voitureMin <= 15 && oubli.garee, "la voiture de police va au point connu et y dépose ses agents (" +
-    oubli.voitureMin + " m)", oubli);
+  // Agents posés à 1,2 m de côté de la voiture arrêtée à deposerM m au plus du point connu, puis en marche vers lui.
+  verifier(oubli.deposes.length === 2 && oubli.deposes.every(function (d) { return d <= oubli.deposerM + 1; }),
+    "la voiture de police va au point connu et y dépose ses agents (deux agents à " + oubli.deposes.join(" et ") +
+    " m du point connu ; voiture lue au plus près à " + oubli.voitureMin + " m)", oubli);
   verifier(oubli.zero === 0, "hors de vue : la recherche retombe cran par cran jusqu'à 0", oubli);
 
   // ── 24. Mesures au volant (trafic, police, tableau de bord) ───────────────────────────────────────
