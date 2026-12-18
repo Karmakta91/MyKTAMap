@@ -21,6 +21,9 @@ const fs = require("fs");
 const lancerNavigateur = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
+// Copie de travail sans data/test : le plan synthétique porte un calque de 9 POI fictifs, la matière de ce parcours
+// (sans effet sur le vrai relevé fictif).
+require("./plan-synthetique.js").avecPoi();
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {

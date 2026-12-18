@@ -14,6 +14,9 @@
 //      sont identiques avec et sans les tuiles (une tuile peinte par-dessus un POI change ces pixels —
 //      contrôle négatif : pane remonté à 650, tout échoue).
 // Une fois : taille vue par Leaflet = taille du conteneur, canvas des vecteurs qui le couvre (taillesCanvas).
+// 🩸 Le canvas des vecteurs (preferCanvas) n'existe qu'avec un premier tracé sur la carte : sur un plan sans tracé
+// (plan synthétique d'une copie de travail), le checkup prête un tracé de session fictif, sinon ce contrôle échoue
+// à vide.
 // Usage : node scripts/smoke/checkup-osm-empilement.js   (SMOKE_PORT pour une copie de travail)
 "use strict";
 
@@ -23,6 +26,8 @@ const attendre = require("./attendre.js");   // pas de waitForFunction : refusé
 const fs = require("fs");
 const path = require("path");
 const server = require("./server.js");
+// Copie de travail sans data/test : le plan synthétique porte 9 POI fictifs (sans effet sur le vrai relevé fictif).
+require("./plan-synthetique.js").avecPoi();
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {
@@ -167,7 +172,7 @@ function lireTailles() {
   const m = window.__ktaOsmCarte, el = m.getContainer(), sz = m.getSize();
   const c = el.getBoundingClientRect(), cv = m._renderer && m._renderer._container;
   const r = cv ? cv.getBoundingClientRect() : null;
-  return { leaflet: sz.x + "×" + sz.y, reel: el.clientWidth + "×" + el.clientHeight,
+  return { leaflet: sz.x + "×" + sz.y, reel: el.clientWidth + "×" + el.clientHeight, canvas: !!r,
            couvre: !!r && r.left <= c.left + 1 && r.top <= c.top + 1 && r.right >= c.right - 1 && r.bottom >= c.bottom - 1 };
 }
 async function taillesCanvas(page) {
@@ -187,7 +192,7 @@ async function taillesCanvas(page) {
     const t = await page.evaluate(lireTailles);
     const msg = "taille de la carte, " + lib + " : Leaflet " + t.leaflet + ", conteneur " + t.reel;
     if (t.leaflet === t.reel && t.couvre) ok(msg + ", vecteurs sur toute la carte");
-    else pb(msg + (t.couvre ? "" : ", canvas des vecteurs trop petit"));
+    else pb(msg + (t.couvre ? "" : t.canvas ? ", canvas des vecteurs trop petit" : ", aucun canvas de vecteurs"));
   }
 }
 
@@ -238,9 +243,15 @@ async function taillesCanvas(page) {
         }
         p.georef = { pointA: { x: 0, y: 0, lat: 0.004, lng: 0.001 }, pointB: { x: W, y: H, lat: 0.004 - H * 2e-6, lng: 0.001 + W * 2e-6 } };
         const nPoi = (typeof window.getAllEmbeddedPoints === "function") ? (window.getAllEmbeddedPoints() || []).length : 0;
-        return { W: W, H: H, nPoi: nPoi };
+        const nTraces = (window.getAllEmbeddedRoads() || []).length + (window.getRoads() || []).length;
+        if (!nTraces) {
+          window.setRoads([{ uid: "rd_osm_emp", type: "principal", level: 0,
+            points: [{ x: W * 0.3, y: H * 0.5 }, { x: W * 0.7, y: H * 0.5 }] }]);
+        }
+        return { W: W, H: H, nPoi: nPoi, nTraces: nTraces };
       }, PNG_TUILE);
-      inf("plan " + prep.W + "×" + prep.H + " px, " + prep.nPoi + " POI");
+      inf("plan " + prep.W + "×" + prep.H + " px, " + prep.nPoi + " POI, " +
+        (prep.nTraces ? prep.nTraces + " tracé(s)" : "aucun tracé : un tracé de session fictif prêté"));
 
       await page.evaluate(function () { window.OsmView.open(); });
       await attendre(page, function () {
