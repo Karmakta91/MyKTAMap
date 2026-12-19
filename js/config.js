@@ -1519,15 +1519,31 @@ function setPlanEditionVue3D(planId, value) {
 window.getPlanEditionVue3D = getPlanEditionVue3D;
 window.setPlanEditionVue3D = setPlanEditionVue3D;
 
+// ── Réglages de la vue 3D sur CET appareil : lecture et écriture communes ────────────────────────────────────────
+// 🩸 Stockage du site plein ou refusé (setItem lève) : chaque réglage est relu du stockage à chaque usage (case de la
+// tuile ⚙️ comprise), il ne basculait donc plus — la case restait sur l'ancien état alors que le toucher était reçu.
+// L'écriture refusée garde la valeur pour la page (_V3D_PAGE, relue avant le stockage) ; une écriture qui passe
+// l'efface. _ecrireReglageV3D rend true si la valeur est retenue sur l'appareil.
+const _V3D_PAGE = {};
+function _lireReglageV3D(cle) {
+  if (Object.prototype.hasOwnProperty.call(_V3D_PAGE, cle)) return _V3D_PAGE[cle];
+  try { return localStorage.getItem(cle); } catch (e) { return null; }
+}
+function _ecrireReglageV3D(cle, v) {
+  try { localStorage.setItem(cle, v); } catch (e) { _V3D_PAGE[cle] = v; return false; }
+  delete _V3D_PAGE[cle];
+  return true;
+}
+
 // ── Commandes de la vue 3D : « Pavé classique » au lieu du joystick au téléphone, réglage de CET appareil ──────
 // localStorage["myktamap_v3d_pave_v1"] = "1" | "0" (défaut : joystick). Lu à l'ouverture de la vue
 // (vue3dInterface.js > _commandesVoulues) ; au PC (pointeur fin) le pavé est là de toute façon.
 const V3D_PAVE_CLE = "myktamap_v3d_pave_v1";
 function getVue3DPave() {
-  try { return localStorage.getItem(V3D_PAVE_CLE) === "1"; } catch (e) { return false; }
+  return _lireReglageV3D(V3D_PAVE_CLE) === "1";
 }
 function setVue3DPave(oui) {
-  try { localStorage.setItem(V3D_PAVE_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_PAVE_CLE, oui ? "1" : "0");
 }
 window.getVue3DPave = getVue3DPave;
 window.setVue3DPave = setVue3DPave;
@@ -1537,10 +1553,10 @@ window.setVue3DPave = setVue3DPave;
 // vue (vue3dInterface.js > _basculerBoussole).
 const V3D_BOUSSOLE_CLE = "myktamap_v3d_boussole_v1";
 function getVue3DBoussole() {
-  try { return localStorage.getItem(V3D_BOUSSOLE_CLE) !== "0"; } catch (e) { return true; }
+  return _lireReglageV3D(V3D_BOUSSOLE_CLE) !== "0";
 }
 function setVue3DBoussole(oui) {
-  try { localStorage.setItem(V3D_BOUSSOLE_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_BOUSSOLE_CLE, oui ? "1" : "0");
 }
 window.getVue3DBoussole = getVue3DBoussole;
 window.setVue3DBoussole = setVue3DBoussole;
@@ -1550,10 +1566,10 @@ window.setVue3DBoussole = setVue3DBoussole;
 // vue, à côté de la boussole (vue3dOutils.js > _basculerMiniCarte).
 const V3D_MINICARTE_CLE = "myktamap_v3d_minicarte_v1";
 function getVue3DMiniCarte() {
-  try { return localStorage.getItem(V3D_MINICARTE_CLE) !== "0"; } catch (e) { return true; }
+  return _lireReglageV3D(V3D_MINICARTE_CLE) !== "0";
 }
 function setVue3DMiniCarte(oui) {
-  try { localStorage.setItem(V3D_MINICARTE_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_MINICARTE_CLE, oui ? "1" : "0");
 }
 window.getVue3DMiniCarte = getVue3DMiniCarte;
 window.setVue3DMiniCarte = setVue3DMiniCarte;
@@ -1563,10 +1579,10 @@ window.setVue3DMiniCarte = setVue3DMiniCarte;
 // vue (vue3dOutils.js > _basculerLignesSol) ; la carte 2D n'en sait rien (ses filtres ≡ restent la seule règle des tracés).
 const V3D_LIGNES_SOL_CLE = "myktamap_v3d_lignessol_v1";
 function getVue3DLignesSol() {
-  try { return localStorage.getItem(V3D_LIGNES_SOL_CLE) !== "0"; } catch (e) { return true; }
+  return _lireReglageV3D(V3D_LIGNES_SOL_CLE) !== "0";
 }
 function setVue3DLignesSol(oui) {
-  try { localStorage.setItem(V3D_LIGNES_SOL_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_LIGNES_SOL_CLE, oui ? "1" : "0");
 }
 window.getVue3DLignesSol = getVue3DLignesSol;
 window.setVue3DLignesSol = setVue3DLignesSol;
@@ -1582,10 +1598,10 @@ try { localStorage.removeItem("myktamap_v3d_guidage_v1"); } catch (e) { /* stock
 // légende (couleurs choisies et types perso compris).
 const V3D_TEXTURES_CLE = "myktamap_v3d_textures_v1";
 function getVue3DTextures() {
-  try { return localStorage.getItem(V3D_TEXTURES_CLE) !== "0"; } catch (e) { return true; }
+  return _lireReglageV3D(V3D_TEXTURES_CLE) !== "0";
 }
 function setVue3DTextures(oui) {
-  try { localStorage.setItem(V3D_TEXTURES_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_TEXTURES_CLE, oui ? "1" : "0");
 }
 window.getVue3DTextures = getVue3DTextures;
 window.setVue3DTextures = setVue3DTextures;
@@ -1598,14 +1614,12 @@ window.setVue3DTextures = setVue3DTextures;
 // (getVue3DTextures) ; le réglage est gardé tel quel pour le jour où elles reviennent.
 const V3D_TEXTURES_HD_CLE = "myktamap_v3d_textures_hd_v1";
 function getVue3DTexturesHD() {
-  try {
-    const v = localStorage.getItem(V3D_TEXTURES_HD_CLE);
-    if (v === "1" || v === "0") return v === "1";
-  } catch (e) { /* stockage refusé : le défaut */ }
+  const v = _lireReglageV3D(V3D_TEXTURES_HD_CLE);
+  if (v === "1" || v === "0") return v === "1";
   return !(typeof window.ktaAppareilTactile === "function" && window.ktaAppareilTactile());
 }
 function setVue3DTexturesHD(oui) {
-  try { localStorage.setItem(V3D_TEXTURES_HD_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_TEXTURES_HD_CLE, oui ? "1" : "0");
 }
 window.getVue3DTexturesHD = getVue3DTexturesHD;
 window.setVue3DTexturesHD = setVue3DTexturesHD;
@@ -1617,14 +1631,12 @@ window.setVue3DTexturesHD = setVue3DTexturesHD;
 // ouvre toujours sa fiche ; une greffe `fiches: false` coupe tout, quel que soit ce réglage.
 const V3D_FICHES_CLE = "myktamap_v3d_fiches_objets_v1";
 function getVue3DFichesObjets() {
-  try {
-    const v = localStorage.getItem(V3D_FICHES_CLE);
-    if (v === "1" || v === "0") return v === "1";
-  } catch (e) { /* stockage refusé : le défaut */ }
+  const v = _lireReglageV3D(V3D_FICHES_CLE);
+  if (v === "1" || v === "0") return v === "1";
   return !(typeof window.ktaAppareilTactile === "function" && window.ktaAppareilTactile());
 }
 function setVue3DFichesObjets(oui) {
-  try { localStorage.setItem(V3D_FICHES_CLE, oui ? "1" : "0"); return true; } catch (e) { return false; }
+  return _ecrireReglageV3D(V3D_FICHES_CLE, oui ? "1" : "0");
 }
 window.getVue3DFichesObjets = getVue3DFichesObjets;
 window.setVue3DFichesObjets = setVue3DFichesObjets;
@@ -1640,14 +1652,12 @@ function _bornerPortee(v) {
   return Number.isFinite(n) ? Math.max(V3D_PORTEE.min, Math.min(V3D_PORTEE.max, n)) : V3D_PORTEE.defaut;
 }
 function getVue3DPortee() {
-  try {
-    const v = localStorage.getItem(V3D_PORTEE_CLE);
-    return v === null ? V3D_PORTEE.defaut : _bornerPortee(v);
-  } catch (e) { return V3D_PORTEE.defaut; }
+  const v = _lireReglageV3D(V3D_PORTEE_CLE);
+  return v === null ? V3D_PORTEE.defaut : _bornerPortee(v);
 }
 function setVue3DPortee(m) {
   const v = _bornerPortee(m);
-  try { localStorage.setItem(V3D_PORTEE_CLE, String(v)); } catch (e) { /* stockage refusé : valeur de la vue seule */ }
+  _ecrireReglageV3D(V3D_PORTEE_CLE, String(v));
   return v;
 }
 window.V3D_PORTEE = V3D_PORTEE;
@@ -1663,17 +1673,17 @@ window.setVue3DPortee = setVue3DPortee;
 const V3D_LIMITER_PORTEE_CLE = "myktamap_v3d_limiter_portee_v1";
 const V3D_PORTEE_TOUT_CLE = "myktamap_v3d_portee_tout_v1";
 function getVue3DLimiterPortee() {
-  try { return localStorage.getItem(V3D_LIMITER_PORTEE_CLE) !== "0"; } catch (e) { return true; }
+  return _lireReglageV3D(V3D_LIMITER_PORTEE_CLE) !== "0";
 }
 function setVue3DLimiterPortee(oui) {
-  try { localStorage.setItem(V3D_LIMITER_PORTEE_CLE, oui ? "1" : "0"); } catch (e) { /* valeur de la vue seule */ }
+  _ecrireReglageV3D(V3D_LIMITER_PORTEE_CLE, oui ? "1" : "0");
   return !!oui;
 }
 function getVue3DPorteeTout() {
-  try { return localStorage.getItem(V3D_PORTEE_TOUT_CLE) === "1"; } catch (e) { return false; }
+  return _lireReglageV3D(V3D_PORTEE_TOUT_CLE) === "1";
 }
 function setVue3DPorteeTout(oui) {
-  try { localStorage.setItem(V3D_PORTEE_TOUT_CLE, oui ? "1" : "0"); } catch (e) { /* valeur de la vue seule */ }
+  _ecrireReglageV3D(V3D_PORTEE_TOUT_CLE, oui ? "1" : "0");
   return !!oui;
 }
 window.getVue3DLimiterPortee = getVue3DLimiterPortee;
@@ -1689,14 +1699,12 @@ window.setVue3DPorteeTout = setVue3DPorteeTout;
 const V3D_NIVEAUX_VUS = ["voisins", "tous", "mien"];
 const V3D_NIVEAUX_VUS_CLE = "myktamap_v3d_niveaux_vus_v1";
 function getVue3DNiveauxVus() {
-  try {
-    const v = localStorage.getItem(V3D_NIVEAUX_VUS_CLE);
-    return V3D_NIVEAUX_VUS.indexOf(v) >= 0 ? v : "voisins";
-  } catch (e) { return "voisins"; }
+  const v = _lireReglageV3D(V3D_NIVEAUX_VUS_CLE);
+  return V3D_NIVEAUX_VUS.indexOf(v) >= 0 ? v : "voisins";
 }
 function setVue3DNiveauxVus(v) {
   const ok = V3D_NIVEAUX_VUS.indexOf(v) >= 0 ? v : "voisins";
-  try { localStorage.setItem(V3D_NIVEAUX_VUS_CLE, ok); } catch (e) { /* valeur de la vue seule */ }
+  _ecrireReglageV3D(V3D_NIVEAUX_VUS_CLE, ok);
   return ok;
 }
 // localStorage["myktamap_v3d_estomper_v1"] = "1" | "0" ; absente ou illisible → "1" (décision produit : estompés par
@@ -1704,10 +1712,10 @@ function setVue3DNiveauxVus(v) {
 // sont estompés (vue3dNiveaux.js > _estomperVoisins) ; à hauteur d'yeux, rien ne change.
 const V3D_ESTOMPER_CLE = "myktamap_v3d_estomper_v1";
 function getVue3DEstomper() {
-  try { return localStorage.getItem(V3D_ESTOMPER_CLE) !== "0"; } catch (e) { return true; }
+  return _lireReglageV3D(V3D_ESTOMPER_CLE) !== "0";
 }
 function setVue3DEstomper(oui) {
-  try { localStorage.setItem(V3D_ESTOMPER_CLE, oui ? "1" : "0"); } catch (e) { /* valeur de la vue seule */ }
+  _ecrireReglageV3D(V3D_ESTOMPER_CLE, oui ? "1" : "0");
   return !!oui;
 }
 window.getVue3DEstomper = getVue3DEstomper;
@@ -1735,12 +1743,6 @@ function _bornerLampe(v, b) {
 }
 function _ancienneLampeV3D() {
   try { return localStorage.getItem(V3D_LAMPE_ANCIENNE_CLE); } catch (e) { return null; }
-}
-function _lireReglageV3D(cle) {
-  try { return localStorage.getItem(cle); } catch (e) { return null; }
-}
-function _ecrireReglageV3D(cle, v) {
-  try { localStorage.setItem(cle, v); } catch (e) { /* stockage refusé : valeur de la vue seule */ }
 }
 function getVue3DLampeIntensite() {
   const v = _lireReglageV3D(V3D_LAMPE_INTENSITE_CLE);

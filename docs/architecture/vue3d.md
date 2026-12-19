@@ -960,6 +960,9 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   le sol nu (et le plan au sol s'il est allumé), sans structures. 🩸 Vu de haut, tout le disque construit est à
   l'écran : le coût suit ce rayon, pas le recul. Sans ce plafond, 150 m de recul = 1 526 tuiles, 50 ms par image et
   29 s de constructions saccadées en iPhone émulé (mesures : ETUDE_VUE_3D.md).
+- **Réglages de cet appareil** (cases et curseurs de la tuile ⚙️, `config.js > _lireReglageV3D / _ecrireReglageV3D`) :
+  retenus dans `localStorage`, relus à chaque usage. 🩸 Stockage du site plein ou refusé : la valeur vaut pour la page
+  (case et rendu basculent), sans être retenue — sinon la case restait figée sur l'ancien état (checkup § 46 ter).
 - **Portée** (curseur 🔭 de la tuile ⚙️, `config.js > getVue3DPortee`, réglage de cet appareil, décision produit) :
   15 à 100 m au mètre près, 30 m par défaut (`V3D_PORTEE`) ; `reglerPortee(m)`. Brouillard noir complet à la portée,
   profondeur de la caméra (portée + 5 m), portée de la lampe et rayon des tuiles suivent à l'image suivante
