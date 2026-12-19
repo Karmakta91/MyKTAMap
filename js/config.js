@@ -713,6 +713,7 @@ function setDebugMode(value) {
   window.APP_CONFIG = APP_CONFIG;
   sauvegarderPrefsUtilisateur();
   console.log("[Config] debugMode →", APP_CONFIG.debugMode);
+  if (window.KtaReleveGel) window.KtaReleveGel.suivre(newValue);
 
   // Passage OFF → ON : toast copyright (confirme le mode debug, rappelle la licence), sans exiger F12 ouvert.
   if (newValue && wasOff && typeof window.__MKM_showWarning__ === "function") {

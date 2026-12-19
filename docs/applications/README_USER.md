@@ -2351,6 +2351,8 @@ Dans **⚙️ Configuration** de l'accueil → **🛠️ Mode Développeur** (sa
 
 **Pour envoyer tes journaux** à qui t'aide : **⚙️ Configuration** → **🛠️ Mode Développeur** → active **🐛 Logs détaillés**, refais ce qui pose problème, puis **Afficher les logs** → **Copier** ou **Exporter (.txt)**, et colle le texte dans ton message ou joins-y le fichier. La fenêtre garde les 300 dernières lignes, même après un plantage. Relis-les avant de les envoyer : elles peuvent citer des noms de plans ou de fichiers.
 
+**Page qui se fige** (plus aucun toucher, clic ni touche ne répond) : avec les logs détaillés allumés, l'app note chaque seconde si elle répond encore et ce que tu as touché (sans nom de plan). Recharge la page, puis **Exporter (.txt)** : le fichier joint ce relevé des trois dernières sessions.
+
 Le mode développeur contient aussi **🔧 Voir l'état du cache (Service Worker)** : le détail, fichier par fichier, de ce que résume la pastille hors-ligne.
 
 ### 📖 Toute la documentation en ligne

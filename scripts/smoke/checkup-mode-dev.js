@@ -10,7 +10,10 @@
 // (en-tête version / date / navigateur / plan par empreinte, puis les lignes affichées, aucun nom de plan) et, iPhone
 // simulé, passe par la feuille de partage ; en-tête tenu à 360 px ; un second clic éteint le mode.
 // Appareil déjà déverrouillé par l'ancienne porte : le mode reste allumé sans question et les clés de la porte
-// (déverrouillage, essais) sont effacées. Aucune erreur de page ni clé i18n manquante.
+// (déverrouillage, essais) sont effacées. Relevé des blocages (debug.js) : rien sans Logs détaillés ; allumés, une
+// ligne par seconde (retard, image peinte), geste et cible notés sans identifiant de plan, fil occupé 2,5 s relevé,
+// rechargement → session précédente jointe à l'export ; coupés → plus rien d'écrit. Aucune erreur de page ni clé
+// i18n manquante.
 // Usage : node scripts/smoke/checkup-mode-dev.js (SMOKE_PORT pour une autre copie ; KTA_MOTEURS=webkit : WebKit,
 // où la lecture du presse-papier est sautée, limite du harnais)
 // Doc : infra-versioning.md § doc technique · garde-fou source : scripts/check-devmode-docs.js
@@ -207,7 +210,8 @@ const etat = function () {
       contenu.indexOf("Navigateur : " + attendu.ua) >= 0 && /Date : \d{4}-\d\d-\d\dT/.test(contenu) &&
       /Plan ouvert : local #[0-9a-f]{8}\n/.test(contenu),
       "Exporter : en-tête version, date, navigateur, plan ouvert par empreinte", contenu.split("\n").slice(0, 7));
-    const corps = contenu.split("----------------------------------------\n")[1] || "";
+    // Les logs, puis le relevé des blocages (Logs détaillés allumés) : comparé à part, section 3.
+    const corps = (contenu.split("----------------------------------------\n")[1] || "").split("\nRelevé des blocages")[0];
     verifier(attendu.lignes.length > 0 && corps.trim() === attendu.lignes.join("\n").trim() &&
       /ligne témoin du journal/.test(corps), "Exporter : le corps = les lignes affichées du journal",
       { affichees: attendu.lignes.length, fichier: corps.split("\n").length });
@@ -290,6 +294,73 @@ const etat = function () {
       "clés de l'ancienne porte effacées, état actif gardé", e.ls);
     verifier(B.erreurs.length === 0, "appareil déverrouillé : aucune erreur de page", B.erreurs.slice(0, 4));
     await B.ctx.close();
+
+    // ── 3. Relevé des blocages (Logs détaillés seulement) ─────────
+    console.log("Relevé des blocages");
+    const C = await ouvrirPage(nav, LS_PREGATES);
+    const q = C.page;
+    await q.waitForTimeout(2500);
+    const lire = function () {
+      return { actif: window.KtaReleveGel.actif(), brut: localStorage.getItem("kta_releve_gel"),
+        prec: localStorage.getItem("kta_releve_gel_prec") };
+    };
+    let r = await q.evaluate(lire);
+    verifier(!r.actif && r.brut === null, "Logs détaillés coupés : aucun relevé (ni minuterie ni clé)", r);
+    await q.evaluate(function () { window.setDebugMode(true); });
+    await q.waitForTimeout(2300);
+    // Cible dont une classe porte l'identifiant d'un plan (il contient son nom) : jamais recopiée.
+    await q.evaluate(function (nom) {
+      const b = document.createElement("button");
+      b.id = "kta-rg-temoin";
+      b.className = "kta-btn leaflet-ktaOsmPlan_local_" + nom + "-pane";
+      b.textContent = "témoin";
+      b.style.cssText = "position:fixed;left:4px;top:4px;z-index:999999";
+      document.body.appendChild(b);
+    }, NOM_PLAN_TEMOIN);
+    await q.click("#kta-rg-temoin");
+    await q.waitForTimeout(1300);
+    await q.evaluate(function () { const t = performance.now(); while (performance.now() - t < 2500) { /* fil occupé */ } });
+    await q.waitForTimeout(1600);
+    r = await q.evaluate(lire);
+    const lignes = r.brut ? JSON.parse(r.brut).lignes : [];
+    const retards = lignes.map(function (l) { const m = /retard (\d+)/.exec(l); return m ? Number(m[1]) : null; })
+      .filter(function (n) { return n !== null; });
+    verifier(r.actif && lignes.length >= 4 && lignes.filter(function (l) { return /retard \d+ · peinte \d+/.test(l); })
+      .length >= 3, "Logs détaillés allumés : une ligne par seconde (retard, image peinte)", lignes.slice(0, 4));
+    verifier(lignes.some(function (l) { return /gestes [^→]*c1[^→]*→ button#kta-rg-temoin\.kta-btn( |$)/.test(l); }),
+      "geste noté avec sa cible (balise, id, classes de l'app)", lignes.filter(function (l) { return /gestes/.test(l); }));
+    verifier(Math.max.apply(null, retards.concat(0)) >= 2000, "fil occupé 2,5 s : retard ≥ 2000 ms relevé", retards);
+    verifier((r.brut || "").indexOf(NOM_PLAN_TEMOIN) === -1, "aucun identifiant de plan dans le relevé");
+    await q.reload({ waitUntil: "domcontentloaded" });
+    await attendre(q, function () { return !!window.KtaReleveGel && !!window.afficherLogsDebug; }, 20000);
+    await q.waitForTimeout(1500);
+    r = await q.evaluate(lire);
+    const prec = r.prec ? JSON.parse(r.prec) : [];
+    verifier(r.actif && prec.length === 1 && prec[0].lignes.length >= lignes.length && /^rechargée à /.test(prec[0].fin),
+      "rechargement : relevé passé en session précédente, nouveau relevé en route", { n: prec.length, fin: prec[0] && prec[0].fin });
+    await q.evaluate(function () { window.afficherLogsDebug(); });
+    await attendre(q, function () { return !!document.getElementById("kta-debug-exporter"); }, 5000);
+    const [dl3] = await Promise.all([
+      q.waitForEvent("download", { timeout: 8000 }),
+      q.evaluate(function () { document.getElementById("kta-debug-exporter").click(); })
+    ]);
+    const txt = fs.readFileSync(await dl3.path(), "utf8");
+    verifier(/\nRelevé des blocages/.test(txt) && /======== Session précédente 1 \(début .*rechargée à/.test(txt) &&
+      /======== Session en cours/.test(txt) && txt.indexOf("→ button#kta-rg-temoin") >= 0 &&
+      txt.indexOf(NOM_PLAN_TEMOIN) === -1, "Exporter : sessions précédente et en cours jointes au journal, sans nom de plan",
+      txt.split("\n").filter(function (l) { return /========/.test(l); }));
+    await q.evaluate(function () { const m = document.getElementById("kta-debug-modal"); if (m) m.remove(); });
+    await q.evaluate(function () { window.setDebugMode(false); });
+    await q.waitForTimeout(1300);
+    r = await q.evaluate(lire);
+    const fin = r.brut ? JSON.parse(r.brut).lignes : [];
+    const apres = fin.length;
+    await q.waitForTimeout(1500);
+    const encore = (JSON.parse((await q.evaluate(lire)).brut || "{\"lignes\":[]}")).lignes.length;
+    verifier(!r.actif && /fin du relevé/.test(fin[fin.length - 1] || "") && encore === apres,
+      "Logs détaillés coupés : relevé arrêté (dernière ligne, plus rien d'écrit)", { derniere: fin[fin.length - 1], apres: apres, encore: encore });
+    verifier(C.erreurs.length === 0, "relevé : aucune erreur de page", C.erreurs.slice(0, 4));
+    await C.ctx.close();
   } catch (err) {
     pb("exception du harnais : " + (err && err.message));
   } finally {

@@ -38,6 +38,26 @@ Idempotente : peut tourner 100 fois sans effet de bord.
 
 **Convention de tag** : préfixer chaque log avec `[Module]` (ex : `[Road] Mode :`, `[Tracking] Magnitude :`, `[Export rapide] résumé layer loop`). Plus de gating manuel `if (APP_CONFIG?.debugMode)` à coder dans les modules.
 
+**Relevé des blocages** (`debug.js > KtaReleveGel`, debugMode seulement) — pour une page qui se fige sur un appareil
+qu'on n'a pas (plus aucun toucher, clic ni touche) : une ligne par seconde dans `localStorage["kta_releve_gel"]`
+(300 lignes) — retard du minuteur (fil principal occupé), image peinte ou non (un `requestAnimationFrame` jamais servi
+alors que le minuteur tourne = la page ne se peint plus), gestes reçus (toucher, pointeur, souris, clic, touche,
+molette) et leur cible, élément au centre de l'écran quand il change, zoom de la page (`visualViewport.scale`),
+taille de la fenêtre, toutes les 10 s nœuds, images, canvas (et tas JS sous Chromium). Un fil bloqué n'écrit plus :
+la dernière ligne date le blocage. Au chargement suivant, le relevé passe dans `kta_releve_gel_prec` (3 sessions),
+jointes à **Exporter (.txt)** ; **Vider** les efface. Lecture du résultat :
+
+| Ce que montre la session précédente | Ce que ça veut dire |
+|---|---|
+| lignes jusqu'au rechargement, gestes notés, `peinte` normal | la page reçoit les gestes : couche par-dessus (lire `centre` et la cible des gestes) |
+| lignes jusqu'au rechargement, `peinte non` | le fil tourne mais la page ne se peint plus (composition du navigateur) |
+| dernière ligne bien avant `rechargée à`, sans `pagehide` | fil principal bloqué depuis cette ligne (boucle, longue tâche) ; souvent aussi un « kill » de `oomGuard.js` au rechargement |
+| `zoom page` différent de 1 | la page a été zoomée au pincement |
+
+Éteint par défaut : sans debugMode, ni minuterie ni écouteur ; `config.js > setDebugMode` l'allume et l'arrête. Une
+cible est décrite par sa balise, son id et ses classes `kta-` / `leaflet-` sans « _ » (l'identifiant d'un plan
+contient son nom). Contrôlé par `scripts/smoke/checkup-mode-dev.js` (Chromium et WebKit).
+
 ---
 
 ### 20. Live config files (`version.json`, `alert.json`) (depuis 11-13/05/2026)
