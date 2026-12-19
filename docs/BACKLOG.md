@@ -116,12 +116,12 @@
   `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
-- **Checkup Cavale : trois tests de la police instables** — § 23 (voiture de police arrêtée à 14-15 m du point connu
-  sans déposer ses agents, 3 KO sur ~10 passages), § 24 (cran à 5 en renversant un agent, cause non prouvée), § 31
-  (cran 3 : aucun policier en 30 s en suite complète le 17/12, 3/3 verts seul).
-  `qui: Claude · action: lot S, rejouer en boucle § 23, 24 et 31, trouver la cause (seuil d'arrêt, hasard des trajets),
-  corriger · fini: 10 passages de KTA_CAVALE_SEUL=voiture et =passants sans KO · depuis: 15/12/2026 · taille: S
-  · id: cavale-checkup-instable`
+- **Checkup Cavale : § 32 (pression par cran) instable en suite complète** — « la pression monte avec les crans »
+  rouge 2 suites sur 3 le 19/12 (cran 4 à 2,8-3,1 contre 1,3-1,8 au cran 2 : marge + 2 non tenue), vert 3/3 seul
+  (cran 2 de 0 à 1,6, cran 4 de 3,9 à 5,5) ; 🔬 hasard sur 2 tours et arrestations au cran 4 (1 à 2 par tour).
+  `qui: Claude · action: lot S, mesurer en boucle, prouver la cause (arrestations, hasard), corriger · fini: 2
+  suites complètes et 10 passages de KTA_CAVALE_SEUL=police verts · depuis: 19/12/2026 · taille: S
+  · id: cavale-checkup-pression`
 
 - **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
   surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
