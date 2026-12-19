@@ -136,6 +136,9 @@
 // retenu, vue d'édition, greffe, gestes (ni cap ni place), agrandie au toucher, guidage (sous le bandeau, PC et
 // téléphones), coût sur 9 000 piliers.
 // Niveau du dessous estompé en vue d'édition (46, =estomper) : par défaut, bouton 🌫️, retenu, hauteur d'yeux intacte.
+// Interrupteurs de la tuile ⚙️ au doigt (46 ter, =estomperDoigt, Chromium puis WebKit ; KTA_V3D_PROFIL=<nom> : un profil) :
+//   iPad émulé (portrait, paysage), iPhone, PC : une bascule par toucher, case suivie ; stockage du site plein : bascule
+//   quand même (config.js > _ecrireReglageV3D).
 // Passages et pentes des voisins (47, =voisinspassages) : coupés à ce qui est montré, jamais en double, arrivées intactes.
 // Autres niveaux en transparence à hauteur d'yeux (46 bis, =transparence) : plafond et sol ouverts sous l'emprise
 // des voisins, pas et toucher inchangés, niveau le plus haut, « Actif seul ».
@@ -19477,6 +19480,189 @@ async function sectionEstomper(nav) {
   }
 }
 
+// ── 46 ter. Interrupteurs de la tuile ⚙️ au doigt sur tablette (KTA_V3D_SEUL=estomperDoigt, Chromium puis WebKit) ──
+// iPad émulé (UA « Macintosh », maxTouchPoints 5, toucher, 1024 × 1366 et 1366 × 1024, x2), iPhone et PC : chaque
+// toucher de 🌫️ bascule le réglage UNE fois, et la case dessinée (::before) suit, sur le seul bouton du DOM ; mêmes
+// relevés pour ☀️, 🛡️ et les trois choix 🏗️.
+async function sectionEstomperDoigt(nav) {
+  const moteur = nav.browserType().name();
+  const UA_IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) " +
+    "Version/18.0 Safari/605.1.15";
+  const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) " +
+    "Version/18.0 Mobile/15E148 Safari/604.1";
+  const profils = [
+    { nom: "iPad portrait", ctx: { viewport: { width: 1024, height: 1366 }, deviceScaleFactor: 2, hasTouch: true,
+      userAgent: UA_IPAD }, ipad: true, doigt: true },
+    { nom: "iPad paysage", ctx: { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true,
+      userAgent: UA_IPAD }, ipad: true, doigt: true },
+    { nom: "iPhone", ctx: Object.assign({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, hasTouch: true,
+      userAgent: UA_IPHONE }, moteur === "webkit" ? {} : { isMobile: true }), doigt: true },
+    { nom: "PC", ctx: { viewport: { width: 1280, height: 800 } }, doigt: false }
+  ];
+  // KTA_V3D_PROFIL=<nom> (ex. « iPad portrait ») : ce profil seul (mise au point).
+  const seulProfil = process.env.KTA_V3D_PROFIL || "";
+  for (const pr of profils.filter(function (p) { return !seulProfil || p.nom === seulProfil; })) {
+    const nom = "§ 46 ter (" + moteur + ", " + pr.nom + ") ";
+    console.log("§ 46 ter — interrupteurs de la tuile ⚙️ au " + (pr.doigt ? "doigt" : "pointeur") + " : " + moteur +
+      ", " + pr.nom);
+    const t = await pageNiveauxFictifs(nav, "v3d-checkup-estomper-doigt", [0, 1], { "1": -21, "0": -25 },
+      { "1": 2.5, "0": 2.5 }, function () {
+        const P = window.__fxP;
+        window.setRoads([
+          { uid: "rd_ed_0", type: "principal", level: 0, points: [P(-12, -80), P(-12, 80)] },
+          { uid: "rd_ed_p1", type: "principal", level: 1, points: [P(12, -80), P(12, 80)] }
+        ]);
+      }, pr.ctx);
+    const page = t.page;
+    try {
+      await page.evaluate(function (ipad) {
+        if (ipad) Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: function () { return 5; } });
+        // Appels au réglage (vue3dNiveaux.js > reglerEstomper l'écrit à chaque bascule) et événements reçus.
+        window.__edAppels = 0;
+        const set = window.setVue3DEstomper;
+        window.setVue3DEstomper = function (v) { window.__edAppels++; return set(v); };
+        window.__edEv = [];
+        ["pointerdown", "pointerup", "pointercancel", "touchstart", "touchend", "click"].forEach(function (ty) {
+          document.addEventListener(ty, function (ev) {
+            const b = ev.target && ev.target.closest && ev.target.closest(".kta-v3d-reglages [data-v3d]");
+            if (b) window.__edEv.push(ty + (ev.pointerType ? ":" + ev.pointerType : ""));
+          }, true);
+        });
+        localStorage.removeItem("myktamap_v3d_estomper_v1");
+      }, !!pr.ipad);
+      await page.evaluate(async function () {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(0, 30, 0, 0, "galerie");
+        if (K.etat().eclairage.active.jour) K.reglerPleinJour(false);
+        if (K.etat().vue !== "plongee") K.basculerVue();
+        await window.__fxImages(20);
+      });
+      const toucher = async function (sel) {
+        const loc = page.locator("#kta-vue3d " + sel).first();
+        if (pr.doigt) await loc.tap(); else await loc.click();
+        await page.waitForTimeout(1200);   // au-delà d'APPUI_CLIC : un click tardif aurait joué
+      };
+      const relever = function () {
+        return page.evaluate(function () {
+          const bs = Array.prototype.slice.call(document.querySelectorAll(".kta-v3d-btn-estomper"));
+          const b = bs[0], cs = b ? getComputedStyle(b, "::before") : null;
+          const r = window.__edEv.slice(); window.__edEv.length = 0;
+          return { ls: localStorage.getItem("myktamap_v3d_estomper_v1"), etat: window.KtaVue3D.etat().voisins.estomper,
+            boutons: bs.length, presses: bs.map(function (x) { return x.getAttribute("aria-pressed"); }),
+            visible: !!b && b.getClientRects().length > 0, coche: cs ? cs.content : null, fond: cs ? cs.backgroundColor :
+              null, appels: window.__edAppels, ev: r };
+        });
+      };
+      // ⚙️ au doigt comme le reste.
+      await toucher('[data-v3d="reglages"]');
+      const ouverte = await page.evaluate(function () { return !document.getElementById("kta-v3d-reglages").hidden; });
+      const r0 = await relever();
+      const rel = [r0];
+      for (let i = 0; i < 3; i++) { await toucher(".kta-v3d-btn-estomper"); rel.push(await relever()); }
+      if (CAPTURES) {
+        await page.locator("#kta-v3d-reglages").screenshot({ path: path.join(CAPTURES, "estomper-doigt-" + moteur + "-" +
+          pr.nom.replace(/\s+/g, "-") + ".png") }).catch(function () {});
+      }
+      console.log("    relevés : " + JSON.stringify(rel));
+      const attendu = [true, false, true, false];
+      const bon = rel.every(function (r, i) {
+        const v = attendu[i];
+        return r.boutons === 1 && r.visible && r.etat === v && r.presses[0] === String(v) && r.appels === i &&
+          (v ? /✓/.test(r.coche) : !/✓/.test(r.coche)) && r.ls === (i === 0 ? null : v ? "1" : "0");
+      });
+      verifier(ouverte && bon, nom + "🌫️ touché 3 fois : une bascule par toucher, case (::before) et aria-pressed " +
+        "suivent le réglage, un seul bouton dans le DOM", rel);
+      // Autres interrupteurs de la tuile : même mécanisme (aria-pressed relu de l'état après chaque toucher).
+      const autres = await (async function () {
+        const out = [];
+        const lire = function () {
+          return page.evaluate(function () {
+            const K = window.KtaVue3D, e = K.etat();
+            const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+            const cs = function (el) { return el ? getComputedStyle(el, "::before").content : null; };
+            const n = Array.prototype.map.call(document.querySelectorAll("#kta-vue3d .kta-v3d-btn-niveaux"),
+              function (b) { return b.dataset.niveauxVus + ":" + b.getAttribute("aria-pressed"); });
+            return { jour: e.eclairage.active.jour, jourPresse: q(".kta-v3d-btn-jour").getAttribute("aria-pressed"),
+              jourCoche: cs(q(".kta-v3d-btn-jour")), limite: e.portee.limitee,
+              limitePresse: q(".kta-v3d-btn-limiter").getAttribute("aria-pressed"),
+              limiteCoche: cs(q(".kta-v3d-btn-limiter")), niveaux: e.voisins.mode, niveauxPresses: n };
+          });
+        };
+        out.push(await lire());
+        await toucher(".kta-v3d-btn-jour"); out.push(await lire());
+        await toucher(".kta-v3d-btn-jour"); out.push(await lire());
+        await toucher('.kta-v3d-btn-niveaux[data-niveaux-vus="tous"]'); out.push(await lire());
+        await toucher('.kta-v3d-btn-niveaux[data-niveaux-vus="voisins"]'); out.push(await lire());
+        return out;
+      })();
+      console.log("    autres : " + JSON.stringify(autres));
+      const coh = autres.every(function (r) {
+        return r.jourPresse === String(r.jour) && (r.jour ? /✓/.test(r.jourCoche) : !/✓/.test(r.jourCoche)) &&
+          (r.limite === undefined || (r.limitePresse === String(r.limite) &&
+            (r.limite ? /✓/.test(r.limiteCoche) : !/✓/.test(r.limiteCoche)))) &&
+          r.niveauxPresses.filter(function (x) { return /:true$/.test(x); }).length === 1 &&
+          r.niveauxPresses.indexOf(r.niveaux + ":true") >= 0;
+      });
+      const bascule = autres[1].jour !== autres[0].jour && autres[2].jour === autres[0].jour &&
+        autres[3].niveaux === "tous" && autres[4].niveaux === "voisins";
+      // 🛡️ relu sans être touché : le décocher ouvre une confirmation (limiterPortee).
+      verifier(coh && bascule, nom + "☀️ et 🏗️ au toucher : une bascule, case et aria-pressed suivent l'état (🛡️ relu)",
+        autres);
+      verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+      // Stockage du site plein (localStorage refuse toute écriture) : chaque interrupteur bascule quand même dans la
+      // page (case et rendu), sans être retenu. 🌫️ coupé d'abord (clé « 0 » écrite), puis clé retirée : l'état est le
+      // défaut (coché), la nouvelle clé ne tient plus.
+      if (pr.nom === "iPad portrait") {
+        await page.evaluate(function () {
+          localStorage.removeItem("myktamap_v3d_estomper_v1");
+          ["myktamap_v3d_boussole_v1", "myktamap_v3d_fiches_v1"].forEach(function (k) { localStorage.removeItem(k); });
+          let n = 0;
+          for (let taille = 1 << 20; taille >= 1; taille = taille >> 1) {
+            const bloc = "x".repeat(taille);
+            for (;;) {
+              try { localStorage.setItem("__kta_plein_" + (n++), bloc); } catch (err) { break; }
+            }
+          }
+          window.__edPlein = n;
+          window.KtaVue3D.reglerEstomper(true);
+        });
+        const lirePlein = function () {
+          return page.evaluate(function () {
+            const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+            const e = window.KtaVue3D.etat();
+            const r = { estomper: e.voisins.estomper, estomperPresse: q(".kta-v3d-btn-estomper").getAttribute("aria-pressed"),
+              boussolePresse: q(".kta-v3d-btn-boussole").getAttribute("aria-pressed"),
+              boussoleVue: !!document.querySelector("#kta-vue3d .kta-v3d-boussole:not([hidden])"),
+              fichesPresse: q(".kta-v3d-btn-fiches").getAttribute("aria-pressed") };
+            try { localStorage.setItem("__kta_sonde", "1"); localStorage.removeItem("__kta_sonde"); r.plein = false; }
+            catch (err) { r.plein = true; }
+            return r;
+          });
+        };
+        const p0 = await lirePlein();
+        await toucher(".kta-v3d-btn-estomper"); const p1 = await lirePlein();
+        await toucher(".kta-v3d-btn-estomper"); const p2 = await lirePlein();
+        await toucher(".kta-v3d-btn-boussole"); const p3 = await lirePlein();
+        await toucher(".kta-v3d-btn-fiches"); const p4 = await lirePlein();
+        await page.evaluate(function () {
+          for (let i = 0; i < window.__edPlein; i++) localStorage.removeItem("__kta_plein_" + i);
+        });
+        console.log("    stockage plein : " + JSON.stringify([p0, p1, p2, p3, p4]));
+        verifier(p0.plein && p0.estomper === true && p0.estomperPresse === "true" &&
+          p1.estomper === false && p1.estomperPresse === "false" && p2.estomper === true && p2.estomperPresse === "true",
+          nom + "stockage du site plein : 🌫️ bascule quand même à chaque toucher (case et rendu), sans être retenu",
+          [p0, p1, p2]);
+        verifier(p3.boussolePresse === "false" && !p3.boussoleVue && p4.fichesPresse !== p3.fichesPresse,
+          nom + "stockage du site plein : 🧭 et Fiches basculent aussi", [p2, p3, p4]);
+      }
+    } catch (err) {
+      pb(nom + "exception du harnais : " + (err && err.message));
+    } finally {
+      await t.ctx.close();
+    }
+  }
+}
+
 // ── 46 bis. Autres niveaux en transparence à hauteur d'yeux (vue3dNiveaux.js > _transparenceYeux, _masqueTransparence,
 // _matVoile ; KTA_V3D_SEUL=transparence) ──────────────────────────────────────────────────────────────────────────
 // Plan FICTIF en mémoire, rendu galerie, trois niveaux séparés (4 m) : galerie nord-sud du 0, galeries est-ouest du +1
@@ -23309,7 +23495,7 @@ async function sectionCapture(nav) {
       SEUL === "fiches" || SEUL === "photosPoi" || SEUL === "gestes" || SEUL === "colonne" || SEUL === "limiter" || SEUL === "panneaux" ||
       SEUL === "passagecalque" || SEUL === "mesures" || SEUL === "tuile" || SEUL === "recherche" ||
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
-      SEUL === "estomper" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
+      SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -29872,6 +30058,19 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "voisins") await sectionNiveauxVoisins(nav);
     if (!SEUL || SEUL === "solzones") await sectionSolZones(nav);
     if (!SEUL || SEUL === "estomper") await sectionEstomper(nav);
+    if (!SEUL || SEUL === "estomperDoigt") {
+      await sectionEstomperDoigt(nav);
+      const wk = await lancerNavigateur.lancerMoteur("webkit");
+      if (wk) {
+        const ctxWk = wk.newContext.bind(wk);
+        wk.newContext = async function (options) {
+          const c = await ctxWk(options);
+          await c.addInitScript(brancherReleve);
+          return c;
+        };
+        try { await sectionEstomperDoigt(wk); } finally { await wk.close(); }
+      } else console.log("  ℹ️ WebKit absent : § 46 ter jouée sous Chromium seul");
+    }
     if (!SEUL || SEUL === "transparence") await sectionTransparence(nav);
     if (!SEUL || SEUL === "voisinspassages") await sectionVoisinsPassages(nav);
     if (!SEUL || SEUL === "fantome") await sectionFantome(nav);
