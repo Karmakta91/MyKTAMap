@@ -765,6 +765,9 @@ window.ktaConfirm = function(message, opts) {
     }, 30);
   });
 };
+// ⚠️ contrat (community-server-line.md §3) : repère lu par une extension pour passer un nom brut (true) ou échappé
+// (app plus ancienne, sans repère). Ne repasse jamais à faux ni ne disparaît (check-extensions.js).
+window.ktaConfirm.texteEchappe = true;
 
 // window.ktaAlerte(message, opts) → Promise (résolue à la fermeture) : ktaConfirm à un seul bouton, remplace
 // alert() (hors charte, bloquable par iOS en PWA, fige l'app). Message à LIRE POUR AGIR → ktaAlerte ; message
