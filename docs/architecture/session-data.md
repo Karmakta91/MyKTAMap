@@ -140,6 +140,12 @@ réessaie). `SessionPersist.marquerSale()` : signal neutre pour un futur chemin 
 photos (IndexedDB des photos), favoris, carnet des sorties (leur propre stockage). Garde-fou :
 `checkup-session-sale.js` (repos sans sérialisation, chaque type modifié sans geste, filets, onglet tué).
 
+**Plan retiré pendant qu'il est ouvert** (`SessionPersist.oublier(planId)`, appelé par
+`KtaExtensions.effacerDonneesExtension` à la déconnexion) : comme `onPlanUnload` mais **sans** save final — polling
+arrêté, plus de plan courant, donc ni tick ni filet de fermeture n'écrivent jusqu'au prochain `onPlanLoaded`. 🩸 Ses
+objets restent en mémoire : sans ce gel, le slot retiré revenait au rechargement qui suit la déconnexion. Même gel
+pour la vue du plan (`KtaVuePlan.oublier`). Preuve : `checkup-effacement-plan-ouvert.js`.
+
 **Repères relevés** (`js/reperesReleves.js`, format : `data-formats.md` § Repères relevés) : clé `reperes`
 (`{ reperes, tombstones }`, `null` si vide) du payload. Remise à zéro par `onPlanLoaded` (`KtaReperes.surPlan`,
 qui lit aussi le fichier du plan), restaurée par `_applyRestore` (`KtaReperes.restaurer`), comptée par

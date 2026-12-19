@@ -703,8 +703,9 @@ urgence et Mode Histoire ne ramènent pas à l'accueil d'eux-mêmes.
     écrirait le cadrage par défaut). Un portail (`InterPlanLinks`) recentre encore après.
   - 🩸 Le cadrage d'ouverture de `tracking.js > initTracking` est **non animé** : un zoom animé finit dans une image
     suivante et remettait la carte sur sa cible par-dessus la vue retrouvée.
-  - Plan supprimé : `PlanRegistry.purgeAssociatedData` retire la vue ; copie locale remplacée par sa version publiée :
-    `transferAssociatedData` la fait suivre. Une vue orpheline apparaît dans le nettoyeur d'orphelins (🧠 Mémoire).
+  - Plan supprimé : `PlanRegistry.purgeAssociatedData` retire la vue ; plan ☁️ effacé alors qu'il est ouvert
+    (déconnexion) : `KtaVuePlan.oublier` arrête d'abord la mémorisation, sinon le `pagehide` la réécrivait ; copie
+    locale remplacée par sa version publiée : `transferAssociatedData` la fait suivre. Une vue orpheline apparaît dans le nettoyeur d'orphelins (🧠 Mémoire).
 - Fenêtre « Changer de plan » : inchangée (posée si la session a des objets, des mesures ou un tracé de suivi) ; le
   suivi en cours ne bloque pas la fermeture.
 
