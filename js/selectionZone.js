@@ -359,6 +359,7 @@
       '<span class="kta-selm-cases">' + cases + '</span>' +
       notes.map(function (n) { return _esc(n); }).join("\n");
     const p = window.ktaConfirm(message, {
+      html: true,
       titre: _esc(_t("selm.suppr.titre")),
       okLabel: window.ktaIcone("trash-2") + " " + _esc(_t("selm.suppr.ok", { n: total(coches) }))
     });
@@ -490,6 +491,7 @@
       '<span class="kta-selm-cases">' + cases + '</span>' +
       notes.map(function (n) { return _esc(n); }).join("\n");
     const p = window.ktaConfirm(message, {
+      html: true,
       titre: _esc(_t("selm.niveau.titre")),
       okLabel: window.ktaIcone("m-niveaux") + " " + _esc(_t("selm.niveau.ok", { n: total() }))
     });

@@ -570,10 +570,10 @@
     const v = oui !== false;
     if (v === (e.limiter !== false)) return Promise.resolve(v);
     const question = v || (o && o.confirme) || typeof window.ktaConfirm !== "function" ? Promise.resolve(true)
-      : window.ktaConfirm(window.ktaEsc(_t("vue3d.limiterTexte")), {
-        titre: window.ktaEsc(_t("vue3d.limiterTitre")),
-        okLabel: window.ktaEsc(_t("vue3d.limiterOui")),
-        cancelLabel: window.ktaEsc(_t("vue3d.limiterNon"))
+      : window.ktaConfirm(_t("vue3d.limiterTexte"), {
+        titre: _t("vue3d.limiterTitre"),
+        okLabel: _t("vue3d.limiterOui"),
+        cancelLabel: _t("vue3d.limiterNon")
       }).then(function (r) { _rendreFocus(e.boutonLimiter); return r; });
     return question.then(function (accord) {
       if (_e !== e) return null;

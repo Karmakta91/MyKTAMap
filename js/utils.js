@@ -16,7 +16,8 @@
 // Dépend de : APP_CONFIG / PLAN_CONFIG, Leaflet (window.map), window.I18n, window.ktaEsc (langManager.js).
 // 🩸 Coordonnées : TOUJOURS convertCoord(x, y) = [imageHeight - y, x] ; l'inverse est (lat, lng) → (lng, h - lat).
 // 🩸 « Un plan est-il affiché ? » = ktaPlanAffiche() : PLAN_CONFIG n'est pas remis à null au retour HOME.
-// 🔒 ktaConfirm insère message/titre en HTML : toute donnée d'utilisateur s'échappe (ktaEsc) chez l'appelant.
+// 🔒 ktaConfirm et ktaAlerte échappent leurs textes ; seul ktaConfirm({ html: true }) insère du balisage, ses données
+// échappées par l'appelant (check-xss.js §6).
 // 🔒 Popups de point : aucune donnée dans un gestionnaire inline, actions par data-kta-act (CSP, XSS).
 // 🩸 Un calque rendu dans un groupe (layerEditor, sous-groupe d'un calque) se retire par ktaRetirerCalque, jamais par
 //    calque.remove() : check-calques-groupe.js.
@@ -574,13 +575,15 @@ window.ktaBrancherOptionnel = function(cb, cle, prefixe) {
 };
 
 // ── window.ktaConfirm(message, opts) → Promise : fenêtre chartée (remplace confirm()/prompt()) ──────────
-// ⚠️ CONTRAT HTML : `message`, `opts.titre`, `opts.okLabel` et `opts.cancelLabel` sont insérés TELS QUELS
-// en HTML (innerHTML). Des appelants y passent du balisage voulu (<b>, <br>, classes .kta-tx-*). Toute
-// donnée d'utilisateur ou de fichier (nom de plan, de dossier, de fichier, libellé de point…) DOIT être
-// échappée par l'appelant (window.ktaEsc) avant d'entrer dans le message. Pour un texte brut à lire,
-// préférer window.ktaAlerte (elle échappe). Les champs optionnels ci-dessous, eux, sont posés par le DOM
-// (textContent / value) : on peut y mettre une donnée brute.
-//   opts.titre / okLabel / cancelLabel : HTML (défauts i18n ui.confirm.*).
+// 🔒 TEXTE PAR DÉFAUT : `message`, `opts.titre`, `opts.okLabel` et `opts.cancelLabel` sont échappés (ktaEsc),
+// retours à la ligne gardés (pre-line). Un nom de point, de plan, de dossier ou de fichier s'y passe BRUT : échappé
+// avant, « l'atelier » s'afficherait « l&#39;atelier ».
+//   opts.html : true → ces quatre textes sont insérés TELS QUELS (balisage voulu : cases, liste, <select>, clé i18n
+//   à <strong>) ; toute donnée d'utilisateur ou de fichier y passe alors par window.ktaEsc chez l'appelant.
+//   🛡️ scripts/check-xss.js §6 : balisage sans `html` refusé, donnée brute dans un `html` refusée, cliquet.
+//   opts.icone / opts.okIcone : nom d'icône (ktaIcone) devant le titre / le libellé du bouton OK, sans `html`.
+//   opts.titre / okLabel / cancelLabel : défauts i18n ui.confirm.*.
+// Les champs optionnels ci-dessous sont posés par le DOM (textContent / value) : donnée brute permise.
 //   opts.sansAnnuler : un seul bouton (ktaAlerte) ; le clic sur le fond ne ferme PAS (message à lire).
 //   opts.zIndex : appelant ouvert au-dessus de 100002 (éditeur de légende, 100050).
 //   opts.id : id de l'overlay. 🩸 Une fenêtre ouverte coupe les modes de la barre (interface.js >
@@ -612,6 +615,11 @@ window.ktaConfirm = function(message, opts) {
     const t = function(k, fallback) {
       return (window.I18n && window.I18n.t) ? window.I18n.t(k) : fallback;
     };
+    // 🔒 Texte échappé, sauf balisage déclaré (opts.html : l'appelant a échappé ses données).
+    const h = opts.html === true ? function(s) { return s == null ? "" : String(s); } : window.ktaEsc;
+    const ico = function(nom) {
+      return nom && typeof window.ktaIcone === "function" ? window.ktaIcone(String(nom)) + " " : "";
+    };
     const ov = document.createElement("div");
     ov.className = "kta-readme-modal-overlay";
     if (opts.id) ov.id = String(opts.id);
@@ -620,10 +628,12 @@ window.ktaConfirm = function(message, opts) {
     ov.innerHTML = '' +
       '<div class="kta-readme-modal-boite" style="max-width:430px; height:auto; max-height:80vh;">' +
         '<div class="kta-readme-modal-header">' +
-          '<span class="kta-readme-modal-titre">' + (opts.titre || t("ui.confirm.title", "Confirmation")) + '</span>' +
+          '<span class="kta-readme-modal-titre">' + ico(opts.icone) +
+            h(opts.titre || t("ui.confirm.title", "Confirmation")) + '</span>' +
         '</div>' +
         '<div class="kta-readme-modal-corps" style="font-size:13px;">' +
-          '<p style="white-space:pre-line; line-height:1.55; margin:0 0 14px; color:var(--kta-texte-2);">' + message + '</p>' +
+          '<p style="white-space:pre-line; line-height:1.55; margin:0 0 14px; color:var(--kta-texte-2);">' +
+            h(message) + '</p>' +
           (opts.choix ? '<div id="kta-confirm-choix" style="margin:0 0 14px;"></div>' : '') +
           (opts.caseACocher
             ? '<label style="display:flex; gap:8px; align-items:flex-start; margin:0 0 14px; color:var(--kta-texte);' +
@@ -649,8 +659,10 @@ window.ktaConfirm = function(message, opts) {
               ? '<button class="kta-btn kta-btn-danger" id="kta-confirm-autre"></button>'
               : '') +
             (opts.sansAnnuler ? '' :
-              '<button class="kta-btn kta-btn-ghost"   id="kta-confirm-non">' + (opts.cancelLabel || t("ui.confirm.cancel", "Annuler")) + '</button>') +
-            '<button class="kta-btn kta-btn-primary" id="kta-confirm-oui">' + (opts.okLabel || t("ui.confirm.ok", "OK")) + '</button>' +
+              '<button class="kta-btn kta-btn-ghost"   id="kta-confirm-non">' +
+                h(opts.cancelLabel || t("ui.confirm.cancel", "Annuler")) + '</button>') +
+            '<button class="kta-btn kta-btn-primary" id="kta-confirm-oui">' + ico(opts.okIcone) +
+              h(opts.okLabel || t("ui.confirm.ok", "OK")) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -753,23 +765,25 @@ window.ktaConfirm = function(message, opts) {
     }, 30);
   });
 };
+// ⚠️ contrat (community-server-line.md §3) : repère lu par une extension pour passer un nom brut (true) ou échappé
+// (app plus ancienne, sans repère). Ne repasse jamais à faux ni ne disparaît (check-extensions.js).
+window.ktaConfirm.texteEchappe = true;
 
 // window.ktaAlerte(message, opts) → Promise (résolue à la fermeture) : ktaConfirm à un seul bouton, remplace
 // alert() (hors charte, bloquable par iOS en PWA, fige l'app). Message à LIRE POUR AGIR → ktaAlerte ; message
-// qui CONFIRME → toast (OOMGuard.showToast). Le message est du TEXTE échappé (il porte souvent un nom de
-// fichier) ; opts.html = true pour un message déjà sûr. DOM indisponible : repli sur alert() natif, un
+// qui CONFIRME → toast (OOMGuard.showToast). Message, titre et libellé en TEXTE (ils portent souvent un nom de
+// fichier), échappés par ktaConfirm ; pas d'option html. DOM indisponible : repli sur alert() natif, un
 // message critique n'est jamais perdu (scripts/check-popups-natives.js compte les popups natives).
 window.ktaAlerte = function(message, opts) {
   opts = opts || {};
   const texte = message == null ? "" : String(message);
   try {
     if (!document.documentElement || typeof window.ktaConfirm !== "function") throw new Error("interface indisponible");
-    const esc = window.ktaEsc;
     const t = function(k, repli) { return (window.I18n && window.I18n.t) ? window.I18n.t(k) : repli; };
-    return window.ktaConfirm(opts.html ? texte : esc(texte), {
+    return window.ktaConfirm(texte, {
       sansAnnuler: true,
       zIndex: opts.zIndex,
-      titre: opts.titre ? esc(String(opts.titre)) : t(opts.type === "erreur" ? "ui.alerte.titreErreur" : "ui.alerte.titre",
+      titre: opts.titre ? String(opts.titre) : t(opts.type === "erreur" ? "ui.alerte.titreErreur" : "ui.alerte.titre",
         opts.type === "erreur" ? "Erreur" : "Information"),
       okLabel: opts.okLabel || t("ui.confirm.ok", "OK")
     }).then(function() { return undefined; });
@@ -1776,10 +1790,10 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           if (v >= 1) {
             if (typeof window.ktaConfirm !== "function") return;
             try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
-            window.ktaConfirm(window.ktaEsc(window.I18n.t("masseSol.versComble.texte")), {
-              titre: window.ktaEsc(window.I18n.t("masseSol.versComble.titre")),
-              okLabel: window.ktaEsc(window.I18n.t("masseSol.versComble.oui")),
-              cancelLabel: window.ktaEsc(window.I18n.t("masseSol.versComble.non"))
+            window.ktaConfirm(window.I18n.t("masseSol.versComble.texte"), {
+              titre: window.I18n.t("masseSol.versComble.titre"),
+              okLabel: window.I18n.t("masseSol.versComble.oui"),
+              cancelLabel: window.I18n.t("masseSol.versComble.non")
             }).then(function (ok) {
               if (ok) window.KtaConvertir.convertir("zones", obj, "zones", "remblais");
             });

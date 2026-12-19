@@ -152,6 +152,13 @@ photos restent locales et exportables).
 > publication. `requete(…, { body, progressionEnvoi(envoyes, total) })` passe alors par XMLHttpRequest (fetch ne dit
 > pas l'avancement d'un envoi) : même garde, même origine, mêmes en-têtes, rend une Response. La fin d'une publication
 > (fiche ℹ️, Générateur) se dit par un toast « success » / « error », même fiche fermée.
+> 🔒 **Repère `window.ktaConfirm.texteEchappe === true`** : la fenêtre de confirmation échappe elle-même
+> `message`, `titre`, `okLabel` et `cancelLabel` (balisage seulement avec `opts.html: true`, `ui.md` § Fenêtres de
+> message). Une extension y passe un nom (membre, scénario, organisation) **brut** quand le repère est vrai, et
+> l'échappe par `window.ktaEsc` sinon (app plus ancienne, qui insérait en HTML) : `nom = ktaConfirm.texteEchappe ? v :
+> ktaEsc(v)`, sûr dans les deux sens de livraison. Garanti : le repère ne repasse **jamais** à faux ni ne disparaît
+> (un texte échappé deux fois s'afficherait « l&#39;atelier », un texte non échappé serait du HTML). Sans extension :
+> sans effet. Testé par `check-extensions.js` (repère présent ET échappement réel de la vraie fonction, faux DOM).
 > Ce paragraphe ne décrit que ce que **community** fournit. Comptes, rôles, synchro et
 > chiffrement sont des décisions pro : elles vivent dans `MyKTAMap-pro`.
 

@@ -503,7 +503,7 @@ function _ouvrirLegende(opts) {
     const dejaLabel = (typeof LC.listCustomEntries === "function") &&
       LC.listCustomEntries(cat).some(function(e) { return e && e.label === type && e.id !== type; });
     if (dejaLabel && !(await window.ktaConfirm(window.I18n.t("legendui.orphans.labelExiste",
-      { label: window.ktaEsc(type) })))) return;
+      { label: type })))) return;
     // (addCustomEntry repeint lui-même la carte)
     LC.ouvrirAddDialog(rafraichir, { id: type, category: cat, label: type });
   });

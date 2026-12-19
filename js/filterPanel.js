@@ -1003,7 +1003,7 @@
       const idb = !!mem && mem.mode === "idb";
       const occ = idb ? mem.carSessions : CS.occupationLocalStorage();
       const msg = window.I18n.t(idb ? "filter.calque.confirmIdb" : "filter.calque.confirm", {
-        label:  window.ktaEsc(p.label),
+        label:  p.label,
         n:      p.objets,
         poids:  _fmtOctets(p.octets),
         occup:  (occ === null) ? "?" : _fmtOctets(occ),

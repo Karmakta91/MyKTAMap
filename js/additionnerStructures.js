@@ -700,7 +700,7 @@
         _esc(p.valeur) + "</li>";
     }).join("");
     return racine.ktaConfirm(_esc(_t("addit.confirm")) + '<ul class="kta-addit-pertes">' + lignes + "</ul>", {
-      titre: _esc(_t("addit.confirmTitre")), okLabel: _esc(_t("addit.confirmOk")), id: "kta-addit-confirm"
+      html: true, titre: _esc(_t("addit.confirmTitre")), okLabel: _esc(_t("addit.confirmOk")), id: "kta-addit-confirm"
     }).then(function (oui) { return oui && _m ? ecrire() : false; });
   }
 

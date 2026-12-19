@@ -3036,6 +3036,40 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
       !/KtaExtensions/.test(lire("js/additionnerStructures.js")));
   }
 
+  // ── Repère ktaConfirm.texteEchappe (§3) : une extension passe un nom brut s'il est vrai, échappé sinon ──
+  // 🔒 Le repère seul ne suffit pas : la vraie fonction tourne sur un faux DOM et doit rendre le nom en texte.
+  {
+    const U = lire("js/utils.js");
+    const debut = U.indexOf("const _ktaConfirmPile");
+    const fin = U.indexOf("\nwindow.ktaAlerte = ");
+    const rendus = [];
+    const bouton = { addEventListener() {}, focus() {} };
+    const w = { console, setTimeout() {}, Promise, Date, Number, String, Array, addEventListener() {} };
+    w.window = w;
+    w.document = {
+      documentElement: { appendChild(ov) { rendus.push(ov.innerHTML); } },
+      createElement() {
+        return { style: {}, innerHTML: "", addEventListener() {}, remove() {},
+          querySelector(s) { return s === "#kta-confirm-oui" ? bouton : null; } };
+      }
+    };
+    let charge = debut > 0 && fin > debut;
+    try {
+      const lm = lire("js/langManager.js");
+      vm.runInNewContext(lm.slice(lm.indexOf("window.ktaEsc = ")), w);
+      vm.runInNewContext(U.slice(debut, fin), w);
+    } catch (e) { charge = false; console.log("   " + e.message); }
+    t("repère : window.ktaConfirm.texteEchappe === true (une extension y lit si elle passe un nom brut)",
+      charge && typeof w.ktaConfirm === "function" && w.ktaConfirm.texteEchappe === true);
+    if (charge && typeof w.ktaConfirm === "function") {
+      w.ktaConfirm("Supprimer « <b>x</b><img src=y> l'atelier » ?", { titre: "<i>t</i>", okLabel: "<u>ok</u>" });
+      const h = rendus[0] || "";
+      t("🔒 repère tenu : un nom brut sort en TEXTE (message, titre, bouton), apostrophe comprise",
+        !/<b>|<img|<i>|<u>/.test(h) && h.indexOf("&lt;b&gt;x&lt;/b&gt;&lt;img src=y&gt; l&#39;atelier") > 0 &&
+        h.indexOf("&lt;i&gt;t&lt;/i&gt;") > 0 && h.indexOf("&lt;u&gt;ok&lt;/u&gt;") > 0);
+    }
+  }
+
   console.log("");
   if (ko) { console.log("⚠️ " + ko + " echec(s)"); process.exit(1); }
   console.log("🎉 points d'extension : neutres sans extension, fermés quand une permission échoue, jamais de repli sur la gate community");

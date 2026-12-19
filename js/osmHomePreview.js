@@ -2482,7 +2482,7 @@
     const total = _stackOrder.length + ids.length;
     if (ids.length >= 2 && total > 3) {
       const ok = await window.ktaConfirm(window.I18n.t(cleConfirm || "osm_mode.multi.tagConfirm",
-        { n: ids.length, tag: window.ktaEsc(libelle || ""), total: total }));
+        { n: ids.length, tag: (libelle || ""), total: total }));
       if (!ok) return;
     }
     const montes = [];

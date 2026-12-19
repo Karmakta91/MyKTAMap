@@ -4502,7 +4502,7 @@ async function _genererZip() {
     const X = window.KtaExtensions;
     const peutNouveau = !!(X && X.aPrise("publierPlan"));
     if (X && (peutNouveau || X.aPrise("publierVersion")) && typeof window.ktaConfirm === "function") {
-      // Nom échappé (ktaConfirm rend du HTML), avancement visible pendant l'envoi (un gros plan prend des
+      // Nom brut (ktaConfirm l'échappe), avancement visible pendant l'envoi (un gros plan prend des
       // minutes), fin annoncée par un toast.
       const dire = function(m, ty) {
         if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") window.OOMGuard.showToast(m, ty || "info");
@@ -4531,7 +4531,7 @@ async function _genererZip() {
         const autre = peutNouveau ? { label: window.I18n.t("ext.publier.commeNouveau"), valeur: "nouveau" } : null;
         let choix = false;
         if (cible) {
-          const nomCible = window.ktaEsc(cible.name || cible.id);
+          const nomCible = cible.name || cible.id;
           const intro = window.I18n.t(cible.exact ? "ext.publier.versionReconnu" : "ext.publier.versionMemeNom",
                                       { nom: nomCible });
           if (X.versionAutorisee(cible.id)) {
@@ -4562,7 +4562,7 @@ async function _genererZip() {
               choix = "nouveau";
             }
           } else if (peutNouveau) {
-            choix = (await window.ktaConfirm(window.I18n.t("ext.publier.question", { nom: window.ktaEsc(name) }),
+            choix = (await window.ktaConfirm(window.I18n.t("ext.publier.question", { nom: name }),
                                              { okLabel: window.I18n.t("ext.publier.ok") })) ? "nouveau" : false;
           }
         }
@@ -4648,7 +4648,7 @@ async function _choisirPlanExtAMettreAJour(plans, nomZip) {
   let valeur = ambigu ? null : (memeNom.length ? memeNom[0].id : "");
   const promesse = window.ktaConfirm(window.I18n.t("ext.publier.choixQuestion") +
     '<br><select id="kta-gen-cible" style="width:100%; margin-top:10px;"></select>',
-    { titre: window.I18n.t("ext.publier.choixTitre"), okLabel: window.I18n.t("ext.publier.choixOk") });
+    { html: true, titre: window.I18n.t("ext.publier.choixTitre"), okLabel: window.I18n.t("ext.publier.choixOk") });
   const liste = document.getElementById("kta-gen-cible");
   const ok = document.getElementById("kta-confirm-oui");
   if (!liste || !ok) return (await promesse) ? valeur : null;

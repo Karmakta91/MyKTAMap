@@ -1495,8 +1495,8 @@
     const KR = window.KtaReperes;
     const noteRep = KR && typeof KR.noteSuppression === "function"
       ? KR.noteSuppression([..._selection].map(function (i) { return _data[i] && _data[i].uid; })) : "";
-    if (!(await window.ktaConfirm(window.ktaEsc(window.I18n.t("tabledit.confirm.supprimer", { n: n }) +
-      (noteRep ? "\n" + noteRep : ""))))) return;
+    if (!(await window.ktaConfirm(window.I18n.t("tabledit.confirm.supprimer", { n: n }) +
+      (noteRep ? "\n" + noteRep : "")))) return;
     const indices = [..._selection].sort(function(a, b) { return b - a; });
     indices.forEach(function(i) { _data.splice(i, 1); });
     _selection.clear();
@@ -1553,7 +1553,8 @@
         weight: 3,
         className: "kta-tbl-pulse"
       });
-      m.bindTooltip(p.nom || p.id || "?", { permanent: true, direction: "top" });
+      // 🔒 Leaflet rend l'infobulle en HTML ; le nom vient d'un fichier ou de la synchro d'un autre membre.
+      m.bindTooltip(window.ktaEsc(p.nom || p.id || "?"), { permanent: true, direction: "top" });
       tempLayer.addLayer(m);
     });
     tempLayer.addTo(window.map);

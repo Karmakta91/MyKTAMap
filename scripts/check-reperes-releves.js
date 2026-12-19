@@ -222,7 +222,7 @@ t("🔒 rattacher : refusé en lecture seule, écrit par ajouter (nouvelle date,
     !R.tropLoin(500) && R.tropLoin(500.1) && !R.tropLoin(null) && R.distanceEmprise(null, { lat: 0, lng: 0 }) === null);
   t("relevé loin : contrôlé avant l'écriture et avant la question de remplacement ; « Ne pas enregistrer » par défaut",
     /return _confirmerLoin\(rep\)\.then\(function \(oui\) \{\s*if \(!oui\) return "loin";/.test(MOD) &&
-    /okLabel: _esc\(_t\("reperes\.loin\.non"\)\), sansAnnuler: true,/.test(MOD) &&
+    /okLabel: _t\("reperes\.loin\.non"\), sansAnnuler: true,/.test(MOD) &&
     /autre: \{ label: _t\("reperes\.loin\.forcer"\), valeur: "forcer" \}/.test(MOD) &&
     /if \(!tropLoin\(d\)\) return Promise\.resolve\(true\);/.test(MOD));
   t("relevé loin : emprise = coins de l'image projetés par le calage effectif (plan non calé : aucun contrôle)",

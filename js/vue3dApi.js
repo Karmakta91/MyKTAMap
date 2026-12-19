@@ -617,10 +617,10 @@
     if (Math.hypot(pos.x - tr.x, pos.y - tr.y) / sc < SEUIL_RECALAGE && !autreNiveau) return Promise.resolve(false);
     const texte = autreNiveau ? _t("vue3d.jeSuisIci.texteNiveau", { n: _fmtNiveau(niveau) })
       : _t("vue3d.jeSuisIci.texte");
-    return window.ktaConfirm(window.ktaEsc(texte), {
-      titre: window.ktaEsc(_t("vue3d.jeSuisIci.titre")),
-      okLabel: window.ktaEsc(_t("vue3d.jeSuisIci.oui")),
-      cancelLabel: window.ktaEsc(_t("vue3d.jeSuisIci.non"))
+    return window.ktaConfirm(texte, {
+      titre: _t("vue3d.jeSuisIci.titre"),
+      okLabel: _t("vue3d.jeSuisIci.oui"),
+      cancelLabel: _t("vue3d.jeSuisIci.non")
     }).then(function (oui) {
       // 🩸 La fenêtre de la question prend le focus et le rend à <html> en se fermant : il revient au bouton cube.
       _rendreFocus(retour);
