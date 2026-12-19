@@ -1691,12 +1691,17 @@
         const planId = window._currentLoadedPlanId;
         if (!planId) return;
         try {
+          const PR = window.PlanRegistry;
+          const pc = PR && PR.findById ? PR.findById(planId) : null;
+          // 🩸 Plan retiré du registre alors qu'il est encore affiché (effacement à la déconnexion) : le recalcul
+          // différé de mktm:changements-appliques réécrivait ses décomptes après la purge. Ce cache n'est lu que
+          // pour les plans du registre : rien à écrire.
+          if (PR && PR.findById && !pc) return;
           const stats = _computePlanStatsLive();
           localStorage.setItem("myktamap_plan_stats_v1_" + planId, JSON.stringify(stats));
           // Aussi dans le dictionnaire DURABLE : le cache de stats est purgé et versionné, les noms doivent
           // survivre. Plan d'extension : ses noms restent dans SON cache (effacé avec lui), jamais dans le
           // dictionnaire durable, qui survit à la déconnexion.
-          const pc = window.PlanRegistry && window.PlanRegistry.findById ? window.PlanRegistry.findById(planId) : null;
           if (!_estPlanExt(pc)) _persisterNoms(stats.labels);
         } catch(e) {
           console.warn("[ProfileStats] Persist plan stats échec :", e);

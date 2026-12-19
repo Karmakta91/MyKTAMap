@@ -9,7 +9,8 @@
 // déconnexion retrouvait la session. Relevé proposé par l'index, entrée du registre présentée comme `type: "ext"` :
 // 1. session et vue enregistrées avant l'effacement ;
 // 2. effacement : slot, tampon et vue retirés tout de suite, l'écriture du retrait confirmée avant la promesse ;
-// 3. objet encore ajouté en mémoire après l'effacement (synchro, nettoyage d'un module) : le tick n'écrit rien ;
+// 3. objet encore ajouté en mémoire après l'effacement (synchro, nettoyage d'un module) : le tick n'écrit rien, le
+//    recalcul différé des décomptes du profil non plus ;
 // 4. rechargement (filets de fermeture) : ni session, ni tampon, ni vue de ce plan sur l'appareil.
 // Contrat : docs/architecture/community-server-line.md §3 (effacement à la déconnexion).
 // Usage : node scripts/smoke/checkup-effacement-plan-ouvert.js (SMOKE_PORT pour une autre copie)
@@ -41,7 +42,8 @@ function traces(page, id) {
     return {
       session: S.ids().indexOf(pid) >= 0,
       tampon: localStorage.getItem("myktamap_session_tampon_v1_" + pid) !== null,
-      vue: localStorage.getItem("myktamap_vue_v1_" + pid) !== null
+      vue: localStorage.getItem("myktamap_vue_v1_" + pid) !== null,
+      stats: localStorage.getItem("myktamap_plan_stats_v1_" + pid) !== null
     };
   }, id);
 }
@@ -113,9 +115,12 @@ function traces(page, id) {
     window.setEditorPoints(window.getEditorPoints().concat([{ uid: "pt_eff2", id: "PoiEff2", name: "PoiEff2",
       x: c.lng + 20, y: H - c.lat, level: 0, tags: ["salle"], description: "" }]));
   });
+  // Lot de synchro appliqué juste avant la déconnexion : décomptes du plan recalculés 2 s plus tard (homeProfile.js).
+  await page.evaluate(function () { window.dispatchEvent(new CustomEvent("mktm:changements-appliques")); });
   await page.waitForTimeout(TICK_MS * 2);
   const t3 = await traces(page, id);
   verifier(!t3.session, "🩸 tick de l'enregistrement : la session du plan effacé n'est pas réécrite", t3);
+  verifier(!t3.stats, "🩸 décomptes du plan (profil) : pas réécrits après un lot de synchro", t3);
 
   // ── 4. Rechargement (comme après une déconnexion) ──
   console.log("\n══ rechargement ══");

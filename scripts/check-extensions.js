@@ -371,6 +371,8 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
     t("KtaVuePlan.oublier : plan affiché seulement, état retiré sans memoriser()",
       /if \(!_etat \|\| _etat\.id !== planId\) return false;/.test(corpsOublier(VPe)) &&
       /_etat = null;/.test(corpsOublier(VPe)) && !/memoriser\(/.test(corpsOublier(VPe)) && /oublier: oublier/.test(VPe));
+    t("🩸 décomptes du profil : rien d'écrit pour un plan sorti du registre (recalcul différé après l'effacement)",
+      /if \(PR && PR\.findById && !pc\) return;\s+const stats = _computePlanStatsLive\(\);/.test(lire("js/homeProfile.js")));
     let appel = null;
     c.w.SecoursMode = { update: (id, p) => { appel = [id, p]; return true; } };
     t("Secours entrant : passe par la fusion en liste blanche existante (SecoursMode.update)",
