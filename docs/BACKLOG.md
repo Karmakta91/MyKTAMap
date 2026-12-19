@@ -117,11 +117,10 @@
   suites complètes et 10 passages de KTA_CAVALE_SEUL=police verts · depuis: 19/12/2026 · taille: S
   · id: cavale-checkup-pression`
 
-- **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
-  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
-  remplit toute la galerie ou tout le niveau (galerie noyée jusqu'au plafond). Pas prioritaire (KARMA 06/12/2026).
-  `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
-  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde`
+- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé ou abaissé garde
+  la nappe à 4 cm (ni fond creusé, ni vue sous l'eau, ni ciel abaissé d'une noyée) : `vue3dEau.js > _eauEnPente`.
+  `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
+  pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`

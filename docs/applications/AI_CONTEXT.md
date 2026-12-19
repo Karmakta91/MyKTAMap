@@ -716,7 +716,7 @@ Symptôme : le plan est géoréférencé, une moitié tombe juste sur la vue aé
 Dans les options de l'itinéraire, trois cases (décochées par défaut, retenues sur l'appareil) : **Éviter : passages bas < 1,5 m** (sol relevé qui laisse moins de 1,5 m), **chatières < 1 m**, **eau profonde**. Cochée = le passage est contourné dès qu'un autre chemin existe ; sinon l'itinéraire y passe et le dit (« Aucun autre chemin ne l'évite ») — jamais d'impasse. Pour que ça marche :
 
 - **Chatière** : dans la fenêtre du point (type Chatière), champ **Hauteur libre (m)** ; vide = considérée sous 1 m. L'itinéraire compte 1,8 m de tracé sous le point.
-- **Eau** : dans la fiche d'une zone d'eau, la **profondeur** en crans : Inconnue / Flaque (< 0,3 m) / Genoux-cuisses (0,3 à 1 m) / Profonde (> 1 m). Les crans genoux-cuisses et profonde ralentissent aussi le temps estimé ; le bleu fonce à chaque cran.
+- **Eau** : dans la fiche d'une zone d'eau, la **profondeur** en crans : Inconnue / Flaque (< 0,3 m) / Genoux-cuisses (0,3 à 1 m) / Profonde (> 1 m) / Noyée (siphon, galerie pleine jusqu'au plafond). Les crans genoux-cuisses et profonde ralentissent aussi le temps estimé ; le bleu fonce à chaque cran. Une eau **Noyée** bloque l'itinéraire comme une zone Inaccessible (sortie d'urgence comprise). En **vue 3D**, l'eau est creusée à sa profondeur (Flaque 0,15 m, Genoux-cuisses 0,6 m, Profonde et Noyée 1,5 m, sans profondeur = flaque) : on marche au fond, la tête passe sous l'eau en eau profonde, le plafond d'une Noyée descend sous la surface.
 - Sans case cochée, une chatière et une eau genoux-cuisses ou profonde allongent quand même le temps estimé. Les cases ne jouent ni sur la sortie d'urgence ni sur le Secours.
 
 ---

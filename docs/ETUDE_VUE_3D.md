@@ -175,6 +175,24 @@ tracker au bout du tracé se fait sans fondu ; la consigne « descendre / monter
 l'**entrée** du tracé, en 2D comme en 3D (elle tombait sur son bout d'arrivée) ; la galerie est en moellons, ruban du
 canon au milieu du sol. Détail : `docs/architecture/vue3d.md` § galerie inclinée.
 
+## Décisions de KARMA (QCM du 19/12/2026) : l'eau à sa profondeur
+
+| # | Question | Décision |
+|---|---|---|
+| 1 | Modèle | **Trou creusé** : la surface reste au niveau du sol, le fond est creusé dessous — Flaque 0,15 m, Genoux-cuisses 0,6 m, Profonde 1,5 m ; eau sans cran = flaque |
+| 2 | Niveau en dessous | Le fond **s'arrête avant** : la roche ou la dalle qui sépare du niveau du dessous n'est jamais percée |
+| 3 | Machinerie | Celle du **sol abaissé** (masse au sol négative), berges humides plus sombres |
+| 4 | Entrer dans l'eau | **On marche au fond**, quelle que soit la profondeur, descente douce depuis la berge ; tête sous la surface = **vue sous l'eau** (teinte bleue, lampe atténuée et plus courte) |
+| 5 | Surface | **Toujours animée** (contre la reco « animée en marchant seulement ») — donc bornée : eau en vue seulement, 30 images par seconde au plus, rien page cachée ni vue fermée |
+| 6 | « Joli » | Sans rendu supplémentaire : reflet du faisceau, Fresnel, teinte qui fonce avec la profondeur, fond visible en eau peu profonde, caustiques, ondes ; couleurs par le canon |
+| 7 | Galerie noyée | Nouveau cran **Noyée** (siphon) : fond creusé **et plafond abaissé** sous la surface (0,3 m dessous, passage de 0,8 m gardé) ; **bloque l'itinéraire** ; bleu le plus foncé sur la carte |
+| 8 | Hors lot | Eau sur un sol en pente : nappe gardée (`BACKLOG.md`, id `vue3d-eau-pente`) |
+
+Choix d'exécution, à valider à l'usage : berge de 1 m au plus (45° sinon) ; en eau de plus de 0,6 m la tête descend, et à 1,45 m elle
+**plonge** à 0,25 m sous la surface (à 1,5 m de fond, des yeux à 1,6 m resteraient au ras de l'eau) ; l'appareil
+qui demande moins de mouvement n'anime pas l'eau au repos ; une eau masquée par les filtres n'est pas creusée.
+État actuel : `docs/architecture/vue3d.md` § Eau à sa profondeur.
+
 ## Décisions de KARMA (QCM du 07/11/2026) : niveaux voisins (lot C du multi-niveau en 3D)
 
 | # | Sujet | Décision |
@@ -365,7 +383,8 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
   voit : pas de scintillement sur les faces confondues, dessus du pilier visible. Vérifié par le checkup (un mur
   qui traverse le pilier posé devant le départ est plus bas que lui).
 - **Zones** : remblais et effondrement = volumes à 60 % de la hauteur (l'effondrement était un aplat au sol ;
-  révisé, retour de KARMA : c'est un obstacle aussi, en 3D seulement) ; eau = surface translucide à 4 cm ;
+  révisé, retour de KARMA : c'est un obstacle aussi, en 3D seulement) ; eau = creusée à la profondeur de son cran
+  (QCM du 19/12/2026 ci-dessus ; nappe à 4 cm sur un sol en pente) ;
   inaccessible = aplat au sol + rideau translucide sur son contour, rouges à hachures à 45° comme sur la carte
   (`_hachurer`, une bande sombre tous les 0,6 m, en coordonnées monde) ; types perso = aplat au sol. Remblais,
   effondrement et inaccessible arrêtent le pas dans les trois rendus, en tube comme en chambre (décision de KARMA ;
@@ -412,7 +431,8 @@ mode suivi / libre reste visible hors de la tuile par une pastille ronde 🧭 / 
     KARMA) : 🧱 coupé, parois des galeries et des tubes à la couleur de légende de leur type de tracé (canon, types
     perso compris ; carrefour : l'arête la plus large), sol et plafond noirs dans les trois rendus ; les moellons ne restent qu'aux puits et
     tranchées des passages.
-  - **Zones** découpées à chaque pièce (CPU, par tuile) : eau à 4 cm ; remblais et effondrement à 60 %, faces
+  - **Zones** découpées à chaque pièce (CPU, par tuile) : eau creusée, entière (nappe à 4 cm sur un sol en pente) ;
+    remblais et effondrement à 60 %, faces
     seulement côté galerie, bloquants ; inaccessible au sol + rideau rouge hachuré en travers du tube là où le
     contour coupe l'axe ; perso au sol. **POI** à moins de 10 m de l'axe (relevé à 10 m le 02/11 : les salles sont souvent loin d'un tracé), ramenés contre la paroi, sinon masqués.
   - **Collision** : `KtaGalerie.segmentsBloques` (même forme que la règle des structures) : rester dans l'emprise,
