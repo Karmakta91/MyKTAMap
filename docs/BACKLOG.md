@@ -149,3 +149,8 @@
   par image ne baisse jamais sa densité (vue3d.js > _mesurerImage ne compte que dt < 0,1 s), alors qu'il en a le plus
   besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
   `id: vue3d-densite-lente`
+
+- **Checkup session sale : « filtres : sauvegardé au tick suivant » rouge** — `scripts/smoke/checkup-session-sale.js`
+  sort 1 KO sur `Karma_dev` (vu le 19/12/2026 sur la base 7a14bb24, avant et après le lot de la déconnexion) : un
+  changement de filtres ne serait plus enregistré au tick suivant de SessionPersist, ou le checkup attend mal.
+  `id: checkup-session-sale-filtres`
