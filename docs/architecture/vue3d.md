@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -40,6 +40,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 505 | 257 |
 | `vue3dTextures.js` | Textures peintes 🧱 et leurs matériaux | 1 210 | 70 |
 | `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 690 | 145 |
+| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berges, borne du niveau du dessous, ciel abaissé d'une noyée, surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 558 | 32 |
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
@@ -427,7 +428,7 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   la bascule ne remplace que la carte du matériau (aucun matériau de plus) ; liseré au sol de 15 cm, couleur de la
   légende (`ktaResolveStyle`) ; itinéraire en ruban lumineux ; un tracé jonction n'est pas un tube : c'est une
   galerie inclinée qu'on marche (ci-dessous). Structures (intégrées et perso)
-  ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau à 4 cm (matériau
+  ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau **creusée à sa profondeur, entière** (§ Eau à sa profondeur ; sans bassin, la nappe à 4 cm, matériau
   à profondeur stricte, sinon les recouvrements se mélangent deux fois), Comblé (jusqu'au ciel) et effondrement (60 %) avec une
   face seulement là où ils donnent sur la galerie (`_remblaisGalerie`), inaccessible au sol + **rideau rouge hachuré en travers du tube** à chaque point où le
   contour coupe l'axe (`_hachurer`), perso au sol. **POI** à moins de 10 m de l'axe d'un tracé, ramenés
@@ -1394,6 +1395,91 @@ Huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   portée = la portée réglée ; brouillard noir de 45 % à 100 % de la portée (§ Portée, § Lampe ci-dessus).
 - **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne de statistiques `vue3d.stats`, option
   `stats` des mesures).
+
+## Eau à sa profondeur (QCM du 19/12/2026)
+
+`js/vue3dEau.js` (contrat en tête du fichier, constantes `EAU`). Une zone `eau` n'est plus une nappe posée sur le sol :
+elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`).
+
+- **Modèle « trou creusé »** (décision produit) : la **surface** reste au niveau du sol du niveau (`EAU.surface` =
+  3 cm dessous, pour une rive nette) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
+  Profonde 1,5 m · Noyée 1,5 m (`EAU.prof`) ; **eau sans cran = flaque**. Le bassin est une **masse au sol négative**
+  (`_bassinDe` : mêmes champs que `vue3d.js > _masseDe`, plus `m.eau`) rangée dans `e.masses` par
+  `_massesDuNiveau` : le sol sous les pieds (`_solMasseDe` → `_solBassin`), le pied des structures (`_fondPied` : un
+  pilier dans l'eau descend jusqu'au fond), les rubans des tracés (`_rubanSol`) et le trou du sol par le gabarit sont
+  ceux d'un sol abaissé, sans machinerie neuve. `etat().masses` ne compte que les masses au sol ; les bassins sont
+  relevés dans `etat().eau`. ⚠️ contrat : seules les eaux **montrées** par les filtres de la carte ont un bassin
+  (`_bassinsDuNiveau` lit `_structuresZonesMontrees`, au contraire d'une masse au sol) : une eau masquée garde son
+  sol plat — sans sa surface ni son trou dessinés, on s'enfoncerait sous un sol intact. Cache par contexte
+  (`_cacheBassins` : niveau, hauteur, rendu, données, filtres).
+- **Niveau du dessous : le fond s'arrête avant** (`_fondEau`, `m.borne`) : jamais plus bas que le plafond du niveau
+  du dessous + `MASSE.margeDessous` (0,3 m de roche) ; niveau **entremêlé** (son plafond passe au-dessus de notre
+  sol) : la dalle sous notre sol (`_epDalleEntre`) moins `EAU.margeDalle` (0,1 m) — la dalle n'est **jamais percée**,
+  sa face du dessous reste entière. Fond possible sous `EAU.min` (5 cm) : pas de bassin.
+- **Berge, sans marche** : le fond descend de la rive à la profondeur sur `EAU.berge` (1 m) au plus, à 45° sinon,
+  lissé (`_solBassin`) ; on entre et on sort à pied quelle que soit la profondeur, sans chute ni ralenti
+  (`_ralentiMasse` vaut 1 dans un bassin, `_chuteDepuis` n'y lance ni chute ni montée). ⚠️ contrat : une **rive** est un bord du contour dont l'**extérieur** est
+  praticable dans le rendu affiché (`_rivesDe` : point à `EAU.dehors` m dehors, jugé par `vue3dNiveaux.js > _videDe`).
+  Un bord pris dans la roche (contour dessiné au-delà d'une paroi de galerie) n'en est pas une : le fond y garde sa
+  profondeur, fermé par un pan — sans cette règle, une eau de la largeur de la galerie serait un V. Rendu structures :
+  tout le contour est une rive.
+- **Pas de bassin → la nappe d'origine** (4 cm au-dessus du sol, matériaux `transp` / `eauGalerie`, découpée aux
+  pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou sur une **masse au sol**
+  (`_eauEnPente` ; hors lot, `BACKLOG.md` id `vue3d-eau-pente`), fond borné à moins de 5 cm.
+- **Noyée (siphon)** : en plus du fond, le **ciel est abaissé** (`_cielBassin`, `_cielEau`) : du plafond à la rive
+  jusqu'à `EAU.ciel` (0,3 m) **sous** la surface, sur `EAU.cielBerge` (1 m) ; le passage noyé garde `EAU.passage`
+  (0,8 m) de haut — fond borné par un niveau dessous : le ciel descend moins (il peut rester au-dessus de la surface).
+  Le plafond du niveau est troué sur le contour (gabarit), le ciel abaissé prend le matériau du plafond (famille
+  `plafond` : caché en vue d'édition). La règle du vide est celle de la masse (`_videMasse` lit `_cielBassin` : œil
+  abaissé, jamais bloqué, 0,8 m ≥ `MASSE.ramper`). On la traverse à pied en 3D ; l'**itinéraire** ne la prend jamais
+  (`multilevel-pathfinding.md` § Eau noyée).
+- **Tête sous l'eau** : dans une eau de plus de `EAU.plonge` (0,6 à 1,45 m, lissé : la tête descend tout au long de la berge) de fond, l'œil **plonge** à
+  `EAU.tete` (0,25 m) sous la surface (`_teteSousEau`, ajouté à l'abaissement de `_placerCamera`) — jamais posé au ras
+  de l'eau, où le plan proche couperait la surface en travers de l'écran. Caméra sous la surface d'un bassin
+  (`_majSousEau`, hauteur d'yeux seulement) : `e.sousEau` ; `_appliquerPortee` pose alors un brouillard court
+  (`EAU.brume` : 0,2 à 8 m, même portée non limitée) et un fond à la teinte de l'eau assombrie (`_brumeEau`, le canon),
+  `_lampeGreffe` atténue la lampe (`EAU.lampe` × force, `EAU.lampePortee` × portée). La surface, double face, se voit
+  d'en dessous. Tout revient en sortant.
+- **Rendu, sans passe supplémentaire** (ni rendu vers texture ni seconde caméra : tenue du téléphone) — trois
+  maillages par tuile (`_eauCreusee`, `_poserEau`), matériaux dans `e.mats` (refaits avec la scène) :
+  - **surface** `eauVive` (`_matSurface`, Phong transparent, famille `eau`) : couleur des sommets = bleu du cran
+    par le canon (`_couleurEau` → `ktaResolveStyle("zones", "eau", { profondeurEau })`, couleur de légende comprise),
+    foncée avec la profondeur **locale** portée par chaque sommet (coordonnée de texture `u`, m) ; liseré clair à la
+    rive ; normale ondulée (`ktaOnde`, quatre trains d'ondes) ; **Fresnel** (plus opaque et plus brillante en
+    rasant) ; **reflet du faisceau** : la lumière de la lampe qui arrive sur l'eau (`getSpotLightInfo`, première
+    lumière ponctuelle) renvoyée selon Fresnel, scintillante ; fond visible à travers une eau peu profonde ;
+  - **fond** `fondEau` (`_matFond`, copie du sol des galeries, famille `sol`) : pierre mouillée, assombrie et teintée
+    du bleu de l'eau (uniforme, le canon) avec la profondeur, **caustiques** animées multipliées à la couleur
+    (visibles là où la lampe ou le jour éclairent) ;
+  - **ciel abaissé** (noyée) : matériau du plafond des pentes.
+  Rendus galerie et mixte : le bassin est dessiné **entier** (plus découpé aux pièces), et les **parois du tube sont
+  prolongées sous le sol** jusqu'au fond (`_paroiSousEau`, pierre mouillée) : sans elles on verrait sous le mur.
+  **Vue d'édition** : la teinte de la surface dit la profondeur (même canon que la carte) — surface presque
+  opaque et à peine foncée (uniforme `ktaEauHaut`, posé par `_majEau`). Niveau voisin : son eau
+  est creusée dans son contexte (`e.bitsPlans`), la vue sous l'eau ne vaut qu'au niveau actif.
+- **Animation** (décision produit : surface toujours animée) et ses garde-fous : la boucle reste **endormie au
+  repos** ; quand elle s'endort avec de l'eau en vue, `_planifierEau` redemande une image par **minuterie**, à
+  `EAU.ips` (30) images par seconde au plus. « En vue » (`_eauEnVue`, relu à chaque image dessinée par `_majEau`) =
+  tête sous l'eau, pieds dans un bassin, ou un maillage d'eau d'une tuile montrée (niveau actif, voisins) dans le
+  champ de la caméra. Jamais : sans eau à l'écran, **page cachée** (`visibilitychange` → `_arreterEau`), vue fermée
+  (`_demonter`), contexte perdu, ni quand l'appareil demande **moins de mouvement** (`prefers-reduced-motion` : l'eau
+  ne bouge alors qu'avec la vue). Une image d'eau seule ne compte pas dans la densité adaptative (`_mesurerImage`
+  ne mesure que des images d'affilée). `etat().eau.anime` : `vue`, `minuterie`, `images` (dues à l'eau seule).
+- **Limites** : eau sur un sol en pente (ci-dessus) ; rendu structures : la berge suit tout le contour, même le
+  long d'un pilier ; le ciel abaissé d'une noyée garde la pierre sèche du plafond ; sous l'eau, seul le brouillard
+  teinte la scène (pas de voile sur l'écran).
+- **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
+  deux eaux devant soi, deux séries ; même mesure sur la version à nappe) : en tournant la tête, 6,4 à 6,5 ms de
+  boucle par image avec l'eau creusée contre 4,6 à 5,5 ms avec la nappe (4 ms sans eau), intervalle médian de 16,7 ms
+  dans les deux cas ; au repos, 15 images par seconde pour l'animation (87 à 189 ms de boucle par seconde) contre
+  aucune. 🩸 Le temps de la carte graphique n'est pas dans ces chiffres (poste de mesure à carte dédiée) : le coût en
+  pixels sur un vrai téléphone reste à relever sur l'appareil. L'animation au repos est le seul coût permanent, borné
+  par `EAU.ips` et par la règle « en vue ».
+- **Garde-fou** : `scripts/smoke/checkup-vue-3d.js` § 61 (`KTA_V3D_SEUL=eau`, Chromium puis WebKit) : fond mesuré
+  dans la scène par cran et par rendu, nappe sur une masse, rives, marche au fond sans chute, tête sous l'eau puis
+  sortie, noyée (ciel, passage ≥ 0,8 m), animation (plafond d'images, sans eau en vue, page cachée, vue d'édition,
+  mouvement réduit), fond borné par un niveau dessous et dalle entière vue d'en bas. Itinéraire d'une noyée :
+  `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 

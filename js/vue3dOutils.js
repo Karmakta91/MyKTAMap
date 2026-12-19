@@ -13,6 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
+  const { _arreterEau } = V;   // vue3dEau.js
   const { BRUIT_CAP, INCLINAISON, LARGEUR_TRACE, Lot, MASSE, PANNEAU_REDUIT, PORTEE, RAFALE, RECUL, SOL_PAR_RECUL,
     TOUCHES, TOUCHES_INCLINAISON, TOUCHES_ZOOM, TOUCHE_VUE, _allerFavori, _annoncerNiveau, _appliquerVue, _armerReveil,
     _auDessus,
@@ -1143,6 +1144,7 @@
         const a = anciennes.get(k);
         if (!a || !a.obj || !meme(a, t) || !loin(t)) return;
         t.obj = a.obj; t.parois = a.parois; t.paroisY = a.paroisY; t.flancsDalle = a.flancsDalle;
+        t.eau = a.eau;   // maillages d'eau animés (vue3dEau.js > _eauEnVue)
         t.compteurs = a.compteurs;
         a.obj = null;
         _rejouerCompteurs(t.compteurs);
@@ -2827,7 +2829,8 @@
     on(e.ov, "pointermove", reveil, passif);
     on(window, "resize", reveil);
     on(window, "orientationchange", reveil);
-    on(document, "visibilitychange", function () { if (!document.hidden) _reveiller(); });
+    // Page cachée : l'animation de l'eau s'arrête (vue3dEau.js > _arreterEau) ; revue, l'image demandée la relance.
+    on(document, "visibilitychange", function () { if (document.hidden) _arreterEau(); else _reveiller(); });
     // Capteurs du tracker (tracking.js : cap par deviceorientation, pas par devicemotion) : en suivi, réveil seulement
     // si la place ou le cap du tracker ont bougé (_trackerAttend) ; un appareil posé ne réveille rien.
     const sonde = function () { if (_e === e && !e.raf && _trackerAttend()) _reveiller(); };

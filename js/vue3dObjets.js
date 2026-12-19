@@ -22,6 +22,8 @@
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
+  let _eauCreusee, _lotsEau, _paroiSousEau, _poserEau;
+  V.aLier.push(function () { ({ _eauCreusee, _lotsEau, _paroiSousEau, _poserEau } = V); });
   let ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
     _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
     _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
@@ -487,6 +489,7 @@
     // Niveaux entremêlés et zones jonction (_paroiEntre, _trousEntre, _zoneJonction) : coupes, trous du gabarit et
     // chambres en pente.
     const trous = {}, solPente = new Lot(), plafondPente = new Lot(), solMasse = new Lot(), flancsDalle = new Lot();
+    const eaux = _lotsEau(trous);   // eau creusée (vue3dEau.js)
     if (mx) {
       t.parois = []; t.paroisY = [];
       for (let i = 0; i < t.g.length; i++) {
@@ -494,6 +497,7 @@
         for (let k = 0; k < ps.length; k++) {
           const s = ps[k], x0 = s[0] / sc, z0 = s[1] / sc, x1 = s[2] / sc, z1 = s[3] / sc;
           _paroiEntre(col ? paroisUnies : parois, x0, z0, x1, z1, h, col, t.paroisY);
+          _paroiSousEau(col ? paroisUnies : parois, x0, z0, x1, z1, col);
           t.parois.push([x0, z0, x1, z1]);
         }
       }
@@ -510,7 +514,7 @@
     pierreMur.dv = -(h + MUR_PIERRE.tete) / MUR_PIERRE.m;
     const motifs = { roche: ROCHE.m, parpaing: PARPAING.m, pierre: MUR_PIERRE.m };
     const lotsTex = { roche: roche, parpaing: parpaing, pierre: pierreMur };
-    const lotsTube = { opaque: opaque, eau: eauTube, hachSol: hachSol, hachRideau: hachRideau,
+    const lotsTube = { opaque: opaque, eau: eauTube, eaux: eaux, hachSol: hachSol, hachRideau: hachRideau,
       remblais: tx ? remblaisTex : remblaisTube, eboulis: tx ? eboulis : null, texRemblais: tx };
     for (let i = 0; i < t.s.length; i++) {
       if (t.s[i].type === "arc") { _arcSoutenement(arcs, t.s[i], mx); continue; }
@@ -565,7 +569,8 @@
       }
       if (mx && _zoneDeTube(z, ring, mx)) { _e.zonesTube++; _zoneGalerie(z, mx, lotsTube); continue; }
       if (z.type === "eau") {
-        _dessus(transp, ring, 0.04, _couleur("zones", z.type, "fillColor"));
+        // Creusée à sa profondeur (vue3dEau.js) ; sur un sol en pente ou sans fond possible : la nappe à 4 cm.
+        if (!_eauCreusee(z, eaux)) _dessus(transp, ring, 0.04, _couleur("zones", z.type, "fillColor"));
       } else if (z.type === "inaccessible") {
         // Rouge hachuré comme sur la carte : sol et rideau (visible des deux côtés) en matériaux à hachures.
         _dessus(hachSol, ring, 0.02, _couleur("zones", z.type, "fillColor"));
@@ -618,6 +623,7 @@
     if (eboulis.p.length) _matZone("eboulis");
     ajouter(eboulis, _e.mats.eboulis, 0, "effondrement");
     ajouter(eauTube, _e.mats.eauGalerie, 2, "eau");
+    _poserEau(t, groupe, eaux, ajouter);
     if (solMasse.p.length) ajouter(solMasse, _matsPente().solMasse, 0, "remblais");
     if (solPente.p.length || plafondPente.p.length) {
       const mp = _matsPente();
@@ -719,6 +725,7 @@
     _e.scene.remove(t.obj);
     t.obj = null;
     t.parois = null;
+    t.eau = null;
   }
 
   // ── Mode galerie : les tracés en tubes (window.KtaGalerie, js/galerieEmprise.js), sans les structures ─────
@@ -793,6 +800,7 @@
       for (let k = 0; k < ps.length; k++) {
         const s = ps[k], x0 = s[0] / sc, z0 = s[1] / sc, x1 = s[2] / sc, z1 = s[3] / sc;
         _paroiEntre(col ? paroisUnies : parois, x0, z0, x1, z1, h, col, t.paroisY);
+        _paroiSousEau(col ? paroisUnies : parois, x0, z0, x1, z1, col);
         t.parois.push([x0, z0, x1, z1]);
       }
     }
@@ -811,7 +819,9 @@
     // 🧱 : remblais et effondrement texturés (_zoneGalerie), le lot du remblais prend alors le matériau `remblais`.
     const tx = e.textures === true;
     const solCreux = new Lot(), solMasse = new Lot(), rocheMasse = new Lot();
+    const eaux = _lotsEau(trous);
     const lots = { trous: trous, solCreux: solCreux, solMasse: solMasse, rocheMasse: rocheMasse, opaque: opaque, eau: eau,
+      eaux: eaux,
       hachSol: hachSol,
       hachRideau: hachRideau,
       remblais: remblais,
@@ -859,6 +869,7 @@
     ajouter(eboulis, e.mats.eboulis, 0, "effondrement");
     ajouter(lumineux, e.mats.iti, 1, "itineraire");
     ajouter(eau, e.mats.eauGalerie, 2, "eau");
+    _poserEau(t, groupe, eaux, ajouter);
     ajouter(hachSol, e.mats.hachSol, 0, "inaccessible");
     ajouter(hachRideau, e.mats.hachRideau, 2, "rideau");
     _ajouterTrous(groupe, trous);
@@ -921,6 +932,12 @@
     // Masse au sol : entière (les parois du tube cachent ce qui est dans la roche), pas découpée par pièce.
     if (z.type === "masse-sol") {
       _masseSol(lots.remblais, lots.opaque, z, lots.trous, lots.solCreux, lots.solMasse, lots.rocheMasse);
+      return;
+    }
+    // Eau creusée à sa profondeur : entière comme la masse (son fond passe sous les parois, prolongées jusqu'à lui :
+    // vue3dEau.js > _paroiSousEau) ; sans bassin, la nappe découpée aux pièces ci-dessous.
+    if (z.type === "eau" && _eauCreusee(z, lots.eaux)) {
+      e.zonesDecoupees.eau = (e.zonesDecoupees.eau || 0) + 1;
       return;
     }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
