@@ -16,7 +16,7 @@
 //   le chargement écrirait le cadrage par défaut par-dessus la vue laissée.
 // ⚠️ Vue ignorée si l'image du plan a changé (dimensions, fichier de base, version : `img`) ; centre borné à
 //   l'image, zoom borné à la carte ; niveau hors des niveaux du plan → niveau par défaut.
-// Expose : window.KtaVuePlan { memoriser, liberer, appliquer, lire, retirer, transferer, PREFIXE }
+// Expose : window.KtaVuePlan { memoriser, liberer, oublier, appliquer, lire, retirer, transferer, PREFIXE }
 // Doc : docs/architecture/plans-loader.md (Fermer un plan) · Preuve : scripts/smoke/checkup-retour-accueil.js
 
 (function () {
@@ -108,6 +108,15 @@
     if (_minuterieNiveau !== null) { clearTimeout(_minuterieNiveau); _minuterieNiveau = null; }
   }
 
+  // Plan retiré de l'appareil alors qu'il est affiché (KtaExtensions.effacerDonneesExtension) : plus rien n'est
+  // mémorisé pour lui, SANS dernière mémorisation (le pagehide qui suit une déconnexion réécrivait la vue).
+  function oublier(planId) {
+    if (!_etat || _etat.id !== planId) return false;
+    _etat = null;
+    if (_minuterieNiveau !== null) { clearTimeout(_minuterieNiveau); _minuterieNiveau = null; }
+    return true;
+  }
+
   function _niveauConnu(n) {
     const cfg = window.APP_CONFIG || {};
     if (Array.isArray(cfg.availableLevels) && cfg.availableLevels.indexOf(n) >= 0) return true;
@@ -177,6 +186,7 @@
   window.KtaVuePlan = {
     memoriser: memoriser,
     liberer: liberer,
+    oublier: oublier,
     appliquer: appliquer,
     lire: lire,
     retirer: retirer,

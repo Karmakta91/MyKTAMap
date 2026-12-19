@@ -5,7 +5,7 @@
  */
 
 // sessionPersist.js — auto-sauvegarde de la session active, un slot par plan.
-// Expose : window.SessionPersist (onPlanLoaded, onPlanUnload, save, clear, getSaved(planId?),
+// Expose : window.SessionPersist (onPlanLoaded, onPlanUnload, oublier, save, clear, getSaved(planId?),
 //   getLastSaveInfo, normNomPlan, retenirModale / libererModale / renommerSession : majPlan.js > _remplacer).
 // Slot `myktamap_session_v1_<planId>` via window.KtaSessionStore (js/sessionStore.js : lecture synchrone
 // en mémoire, écriture IndexedDB en arrière-plan, repli localStorage). Changer de plan n'efface rien : la
@@ -1018,6 +1018,21 @@
     console.log("[SessionPersist] Plan unload — save final + persistance figée jusqu'au prochain plan");
   }
 
+  // Plan retiré de l'appareil alors qu'il est encore affiché (KtaExtensions.effacerDonneesExtension) : persistance
+  // figée SANS save final, jusqu'au prochain onPlanLoaded. 🩸 Ses objets restent en mémoire : le tick, le filet de
+  // fermeture (beforeunload, pagehide, visibilitychange) ou un save forcé réécrivaient le slot juste retiré, et le
+  // rechargement qui suit une déconnexion retrouvait la session. → true si c'était le plan courant.
+  function oublier(planId) {
+    if (!planId || planId !== _currentPlanId) return false;
+    _stopPolling();
+    _annulerPhase2();
+    _currentPlanId = null;
+    _lastHash = null;
+    _slotAssume = false;
+    console.log("[SessionPersist] Plan retiré de l'appareil — plus rien n'est enregistré pour lui");
+    return true;
+  }
+
   // ── Chargement d'un plan ──────────────
   // Nom de plan comparé comme l'accueil le fait (homeLoader.js > _normId) : casse, accents, ponctuation ignorés.
   function _normNomPlan(s) {
@@ -1228,6 +1243,7 @@
       geste: Date.now() < _saleJusqua }; },
     onPlanLoaded: onPlanLoaded,
     onPlanUnload: onPlanUnload,
+    oublier:      oublier,             // KtaExtensions.effacerDonneesExtension seulement (contrat ci-dessus)
     save:         save,
     clear:        clear,
     getSaved:     getSaved,

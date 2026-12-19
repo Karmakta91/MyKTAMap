@@ -1735,25 +1735,44 @@
   function recuADistance(uid) { return !!uid && _recusADistance.has(uid); }
 
   // ── Effacement à la déconnexion ──
-  // Retire les plans d'une extension (registre `type: "ext"`) : session, photos, archive locale.
+  // Retire les plans d'une extension (registre `type: "ext"`) : session, vue, photos, archive locale.
   // 🩸 Jamais un plan importé (type « local ») ni un plan de l'instance (type « server ») : ils ne viennent
   // pas du backend.
+  // 🩸 Plan encore affiché : sa session et sa vue sont gelées AVANT le retrait (SessionPersist.oublier,
+  // KtaVuePlan.oublier), sinon le tick ou la fermeture de la page les réécrivaient aussitôt.
+  // ⚠️ contrat : la promesse se résout quand le retrait des sessions est écrit (KtaSessionStore.attendre) —
+  // l'extension peut recharger la page tout de suite. Stockage bloqué : rendue au plus tard après EFFACER_ATTENTE_MS.
+  const EFFACER_ATTENTE_MS = 3000;
   function effacerDonneesExtension(planIds) {
     const PR = window.PlanRegistry;
     if (!PR || !Array.isArray(planIds)) return Promise.resolve({ effaces: 0, refuses: 0 });
     let effaces = 0, refuses = 0;
+    const retires = [];
     return planIds.reduce(function (p, id) {
       return p.then(function () {
         const e = PR.findById(id);
         if (!e || e.type !== "ext") { refuses++; return; }
-        try { window.KtaSessionStore.retirer(id); } catch (er) {}
+        [window.SessionPersist, window.KtaVuePlan].forEach(function (m) {
+          try { if (m && typeof m.oublier === "function") m.oublier(id); } catch (er) { /* module en erreur */ }
+        });
+        try { window.KtaSessionStore.retirer(id); retires.push(id); } catch (er) {}
         // Photos, sauvegardes de session et calage (purge du registre), puis l'entrée et son archive (remove).
         return Promise.resolve(typeof PR.purgeAssociatedData === "function" ? PR.purgeAssociatedData(id) : null)
           .catch(function () { /* purge partielle : on retire quand même l'entrée */ })
           .then(function () { return typeof PR.remove === "function" ? PR.remove(id) : null; })
           .then(function () { effaces++; });
       });
-    }, Promise.resolve()).then(function () { return { effaces: effaces, refuses: refuses }; });
+    }, Promise.resolve()).then(function () {
+      const S = window.KtaSessionStore;
+      if (!retires.length || !S || typeof S.attendre !== "function") return null;
+      let delai;
+      return Promise.race([
+        Promise.all(retires.map(function (id) {
+          return Promise.resolve(S.attendre(id)).catch(function () { return false; });
+        })),
+        new Promise(function (r) { delai = setTimeout(r, EFFACER_ATTENTE_MS); })
+      ]).finally(function () { clearTimeout(delai); });
+    }).then(function () { return { effaces: effaces, refuses: refuses }; });
   }
 
   // ── Mode Secours partagé (entrant) ──

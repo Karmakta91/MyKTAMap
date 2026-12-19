@@ -338,6 +338,39 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
     t("🩸 effacement à la déconnexion : SEULS les plans d'extension partent (jamais local ni serveur)",
       r.effaces === 1 && r.refuses === 2 && supprimes.join() === "ext_a");
     t("…avec leurs photos, sauvegardes et calage (purge du registre), toujours seulement l'extension", purges.join() === "ext_a");
+    // Plan ouvert : gelé AVANT le retrait, et la promesse attend l'écriture du retrait (l'extension recharge ensuite).
+    const ordre = [];
+    let ecrit = null;
+    c.w.SessionPersist = { oublier: (id) => { ordre.push("session:" + id); return true; } };
+    c.w.KtaVuePlan = { oublier: (id) => { ordre.push("vue:" + id); return true; } };
+    c.w.KtaSessionStore = { retirer: (id) => { ordre.push("retirer:" + id); },
+      attendre: (id) => new Promise((r) => { ecrit = () => { ordre.push("ecrit:" + id); r(true); }; }) };
+    supprimes.length = 0;
+    const p2 = c.K.effacerDonneesExtension(["ext_a", "loc"]);
+    await new Promise((r) => setTimeout(r, 20));
+    const avantEcrit = ordre.slice();
+    if (ecrit) ecrit();
+    const r2 = await p2;
+    t("🩸 plan d'extension : session et vue gelées AVANT le retrait du slot (sinon le tick ou la fermeture le réécrit)",
+      avantEcrit.slice(0, 3).join() === "session:ext_a,vue:ext_a,retirer:ext_a", avantEcrit);
+    t("⚠️ promesse résolue seulement après l'écriture du retrait ; plan local jamais gelé ni retiré",
+      r2.effaces === 1 && ordre[ordre.length - 1] === "ecrit:ext_a" && !ordre.some((x) => /loc/.test(x)), ordre);
+    c.w.KtaSessionStore = { retirer() {}, attendre: () => new Promise(() => {}) };
+    const t0 = Date.now();
+    await c.K.effacerDonneesExtension(["ext_a"]);
+    t("🩸 stockage bloqué : la promesse est rendue quand même (borne), la déconnexion ne reste pas suspendue",
+      Date.now() - t0 < 5000);
+    delete c.w.SessionPersist; delete c.w.KtaVuePlan; delete c.w.KtaSessionStore;
+    // Le gel lui-même : SessionPersist.oublier fige sans save final, KtaVuePlan.oublier sans dernière mémorisation.
+    const SPe = lire("js/sessionPersist.js"), VPe = lire("js/vuePlan.js");
+    const corpsOublier = (src) => { const i = src.indexOf("function oublier("); return i < 0 ? "" : src.slice(i, src.indexOf("\n  }\n", i)); };
+    t("SessionPersist.oublier : plan courant seulement, polling arrêté, plus de plan courant, aucun save",
+      /if \(!planId \|\| planId !== _currentPlanId\) return false;/.test(corpsOublier(SPe)) &&
+      /_stopPolling\(\);/.test(corpsOublier(SPe)) && /_currentPlanId = null;/.test(corpsOublier(SPe)) &&
+      !/save\(/.test(corpsOublier(SPe)) && /oublier:\s+oublier/.test(SPe));
+    t("KtaVuePlan.oublier : plan affiché seulement, état retiré sans memoriser()",
+      /if \(!_etat \|\| _etat\.id !== planId\) return false;/.test(corpsOublier(VPe)) &&
+      /_etat = null;/.test(corpsOublier(VPe)) && !/memoriser\(/.test(corpsOublier(VPe)) && /oublier: oublier/.test(VPe));
     let appel = null;
     c.w.SecoursMode = { update: (id, p) => { appel = [id, p]; return true; } };
     t("Secours entrant : passe par la fusion en liste blanche existante (SecoursMode.update)",
