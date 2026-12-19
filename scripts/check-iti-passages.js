@@ -100,19 +100,20 @@ async function route(w, opts) {
       const c = C.appliquer(p, { applicable: true, hauteurLibre: null }) && !("hauteurLibre" in p);
       return a && b && c;
     })());
-    t("crans d'eau : flaque, genoux, profonde ; autre valeur ou autre type = inconnue",
-      JSON.stringify(w.KTA_CRANS_EAU) === JSON.stringify(["flaque", "genoux", "profonde"]) &&
+    t("crans d'eau : flaque, genoux, profonde, noyee ; autre valeur ou autre type = inconnue",
+      JSON.stringify(w.KTA_CRANS_EAU) === JSON.stringify(["flaque", "genoux", "profonde", "noyee"]) &&
+      w.ktaProfondeurEau(eau("noyee")) === "noyee" &&
       w.ktaProfondeurEau(eau("genoux")) === "genoux" && w.ktaProfondeurEau(eau("abysse")) === null &&
       w.ktaProfondeurEau(eau()) === null && w.ktaProfondeurEau({ type: "remblais", profondeurEau: "profonde" }) === null);
     const lum = hex => {
       const n = parseInt(hex.slice(1), 16);
       return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
     };
-    const fonds = [undefined, "flaque", "genoux", "profonde"].map(c =>
+    const fonds = [undefined, "flaque", "genoux", "profonde", "noyee"].map(c =>
       w.ktaResolveStyle("zones", "eau", c ? { profondeurEau: c } : undefined).fillColor);
-    t("rendu : bleu plus sombre à chaque cran (inconnue > flaque > genoux > profonde), par le canon",
+    t("rendu : bleu plus sombre à chaque cran (inconnue > flaque > genoux > profonde > noyée), par le canon",
       fonds.every(f => /^#[0-9a-f]{6}$/i.test(f)) && lum(fonds[0]) > lum(fonds[1]) && lum(fonds[1]) > lum(fonds[2]) &&
-      lum(fonds[2]) > lum(fonds[3]), fonds);
+      lum(fonds[2]) > lum(fonds[3]) && lum(fonds[3]) > lum(fonds[4]), fonds);
     t("ktaStyleOptsZone : cran d'une eau transmis, rien pour une eau inconnue",
       w.ktaStyleOptsZone(eau("profonde")).profondeurEau === "profonde" && w.ktaStyleOptsZone(eau()) === undefined);
   }
@@ -218,6 +219,36 @@ async function route(w, opts) {
       ro.erreur || ro.totalDistance);
   }
 
+  // ── Eau noyée (siphon) : obstacle dur, comme une zone inaccessible ──────────
+  {
+    let w = bac({ roads: [droite, detour], zones: [eau("noyee")] });
+    let r = await route(w);
+    t("noyée : contournée sans aucune case (détour, 400 px)", !r.erreur && proche(r.totalDistance, 400),
+      r.erreur || r.totalDistance);
+    w = bac({ roads: [droite], zones: [eau("noyee")] });
+    r = await route(w);
+    t("noyée, seul chemin : aucun itinéraire (jamais traversée)", !!r.erreur, r.erreur || r.totalDistance);
+    r = await route(w, { respecterInaccessibles: false });
+    t("noyée, case « Respecter… » décochée : traversée, comptée comme une eau profonde (280 px)", !r.erreur &&
+      proche(r.totalDistance, 200) && proche(r.cout, 280, 1e-6), r.erreur || [r.totalDistance, r.cout]);
+    t("zoneDure : eau noyée oui ; eau profonde, eau sans cran et type « eau » seul non",
+      w.Pathfinder.zoneDure(eau("noyee")) && !w.Pathfinder.zoneDure(eau("profonde")) &&
+      !w.Pathfinder.zoneDure(eau()) && !w.Pathfinder.estZoneDure("eau") &&
+      w.Pathfinder.zoneDure({ type: "inaccessible" }) && w.Pathfinder.nbObstaclesDurs() === 1);
+    w = bac({ roads: [droite, detour], zones: [eau("noyee", 99, 101)] });
+    r = await route(w);
+    t("noyée de 0,5 m de large : dure quand même (aucune tolérance de contour), détour pris", !r.erreur &&
+      proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    w = bac({});
+    let ro;
+    try {
+      ro = w.Pathfinder.computeRouteOnRoads([A, B], [droite, detour], { allowedTypes: ["principal"],
+        zones: [eau("noyee")], echelle: ECHELLE, profondeurs: {} });
+    } catch (e) { ro = { erreur: e.code }; }
+    t("inter-plans (computeRouteOnRoads) : noyée contournée", !ro.erreur && proche(ro.totalDistance, 400),
+      ro.erreur || ro.totalDistance);
+  }
+
   // ── Passages bas (masse au sol) ──────────
   // ½ : vide 1 m (< 1,5) ; ¼ : vide 1,5 m (pas « bas »). Niveau de 2 m par défaut.
   {
@@ -254,7 +285,8 @@ async function route(w, opts) {
     const cles = ["iti.passages.title", "iti.passages.eviterBas", "iti.passages.eviterChatieres",
       "iti.passages.eviterEau", "iti.passages.chatiere1", "iti.passages.chatiereN", "iti.passages.eauGenoux",
       "iti.passages.eauProfonde", "iti.passages.bas", "iti.passages.inevitable", "poiChatiere.label",
-      "eau.profondeur.titre", "eau.cran.inconnue", "eau.cran.flaque", "eau.cran.genoux", "eau.cran.profonde"];
+      "eau.profondeur.titre", "eau.cran.inconnue", "eau.cran.flaque", "eau.cran.genoux", "eau.cran.profonde",
+      "eau.cran.noyee"];
     t("textes en fr / en / es", dicos.every(d => cles.every(k => typeof d[k] === "string" && d[k] &&
       !/<[a-z/]/i.test(d[k]))));
   }

@@ -7298,6 +7298,7 @@
   "eau.cran.flaque": "Charco (< 0,3 m)",
   "eau.cran.genoux": "Rodillas-muslos (0,3 a 1 m)",
   "eau.cran.profonde": "Profunda (> 1 m)",
+  "eau.cran.noyee": "Inundada (sifón, hasta el techo)",
   "poiPrecis.augmenter": "Aumentar la precisión",
   "poiPrecis.refaire": "Rehacer el punto preciso",
   "poiPrecis.retirer": "Quitar la precisión",

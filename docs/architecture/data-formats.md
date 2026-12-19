@@ -147,10 +147,12 @@ par uid, les calques (`_ktaDataPolygons`, `getAllEmbeddedZones`), KMZ (`mkm:natu
 `sigImport.js > natureDe`). Volume : `volumeExploite.js` (retirée du volume exploité et du vide). Garde-fous :
 `check-style-resolver.js`, `check-api-surface.js` (volume), `checkup-masse-non-exploitee.js`.
 → **Profondeur d'une eau** : `"type": "eau"`, `"profondeurEau": "genoux"` = cran nommé, du moins au plus profond :
-`"flaque"` (< 0,3 m), `"genoux"` (genoux-cuisses, 0,3 à 1 m), `"profonde"` (> 1 m) ; **absent ou toute autre valeur =
-inconnue** (aucun plan existant ne change). ⚠️ Lecture unique : `styleResolver.js > ktaProfondeurEau(zone)` et la
-liste `KTA_CRANS_EAU` ; carte (bleu plus sombre à chaque cran, par le canon), fiche, exports et itinéraire. Fiche :
-quatre choix appliqués au toucher (`KtaConvertir.changerProfondeurEau`, une entrée ⏪ ; « Inconnue » retire le champ).
+`"flaque"` (< 0,3 m), `"genoux"` (genoux-cuisses, 0,3 à 1 m), `"profonde"` (> 1 m), `"noyee"` (galerie noyée jusqu'au
+plafond, siphon) ; **absent ou toute autre valeur = inconnue** (aucun plan existant ne change ; un plan sans le cran
+`noyee` reste valide). ⚠️ Lecture unique : `styleResolver.js > ktaProfondeurEau(zone)` et la liste `KTA_CRANS_EAU` ;
+carte (bleu plus sombre à chaque cran, par le canon, noyée = le plus foncé), fiche, exports, itinéraire (noyée =
+obstacle dur, `pathfinder.js > zoneDure`) et vue 3D (fond creusé à la profondeur du cran, `vue3d.md` § Eau). Fiche :
+cinq choix appliqués au toucher (`KtaConvertir.changerProfondeurEau`, une entrée ⏪ ; « Inconnue » retire le champ).
 Gardé par la session, la fusion par uid, les calques, le Tableur (colonne `profondeurEau`), l'export anonymisé, KMZ
 (`mkm:profondeurEau`), GeoJSON (propriété `profondeurEau`) et l'import SIG (même colonne, crans connus seulement).
 → **Rampes d'une masse au sol** : `"rampes": [{ "bord": 3, "fin": { "x": 1250.5, "y": 840 } }, { "bord": 1 }]` = bords bas

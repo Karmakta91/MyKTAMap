@@ -689,7 +689,8 @@ code disait le contraire de ses propres commentaires.
 | Zones à coût (`Pathfinder.TYPES_ZONES_COUT` : `remblais` « Comblé », `effondrement`) | session + `_ktaDataPolygons` | **coût**, jamais bloquantes, jamais levées | sans objet (toujours actif, ni case ni passe 2) |
 | Masse au sol (`masse-sol`) | session + `_ktaDataPolygons` | **coût selon le vide**, **coupée** sous 0,5 m, jamais levée | case « Éviter : passages bas < 1,5 m » ; brancard : sous 1,8 m évitée |
 | Chatière (POI `chatiere`, `hauteurLibre`) | points de session + calques | **coût selon la hauteur** sur 1,8 m, jamais coupée | case « Éviter : chatières < 1 m » ; brancard : sous 1,8 m évitée |
-| Eau (`eau`, cran `profondeurEau`) | session + `_ktaDataPolygons` | **ralentit** (genoux-cuisses, profonde), jamais bloquante | case « Éviter : eau profonde » ; aussi « Zones à éviter » (souple) |
+| Eau noyée (`eau`, cran `noyee`) | session + `_ktaDataPolygons` | **dure**, comme une zone inaccessible (`zoneDure`) | ✅ case « Respecter… » |
+| Eau (`eau`, autres crans de `profondeurEau`) | session + `_ktaDataPolygons` | **ralentit** (genoux-cuisses, profonde), jamais bloquante | case « Éviter : eau profonde » ; aussi « Zones à éviter » (souple) |
 | Autres types de zones | idem | souple (relâchée en passe 2) | ✅ cases « 🚫 Préférences d'évitement » |
 | Points / tags à éviter | `SearchPoints` | souple | ✅ |
 | **Autres structures** (piliers, mur polygone, fronts, arc de soutènement `arc`) | — | **aucune** | sans objet |
@@ -845,6 +846,12 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   documentés ici). La case vise « profonde ». Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`)
   ne compte pas, comme pour les zones à coût. Le choix « Zones à éviter → Eau » (souple, toutes profondeurs) reste à
   côté, inchangé.
+- **Eau noyée** (cran `noyee` : galerie pleine jusqu'au plafond, siphon ; décision produit) : **obstacle dur**, comme
+  une zone inaccessible — `_zoneDure(zone)` (type dur **ou** eau à ce cran, `CRAN_EAU_DUR`), lu par le graphe
+  (`_zonesDuresDe`), la sortie d'urgence, l'inter-plans (`computeRouteOnRoads`) et « Vérifier le plan »
+  (`Pathfinder.zoneDure`) ; aucune tolérance de contour. Le blocage tient à l'objet, pas au type : `estZoneDure("eau")`
+  reste faux. Levée par la case « Respecter… » comme les autres contraintes dures ; traversée alors, elle compte comme
+  une eau profonde (×3, phrase du résumé).
 - **Coût, pas distance** : ralentissement et pénalité vont dans `weight`, jamais dans `len` ; sans eau à cran ni
   chatière, le graphe est le même qu'avant (`graph.passages` null).
 - **Le résultat le dit** : `resumeMasseTrajet(points)` rend aussi `basPx`, `eauGenouxPx`, `eauProfondePx` et

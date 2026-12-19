@@ -99,6 +99,14 @@
   // part laisserait un de ces chemins traverser un type devenu dur.
   const TYPES_ZONES_DURS = ["inaccessible"];
   function _estZoneDure(type) { return TYPES_ZONES_DURS.indexOf(type) >= 0; }
+  // ⚠️ contrat (décision produit) : une eau au cran CRAN_EAU_DUR (galerie noyée, siphon) bloque comme une zone
+  // inaccessible — itinéraire, sortie d'urgence, inter-plans, guidage — et se lève par la même case. Le blocage
+  // tient à l'OBJET (son cran), pas au type : les autres eaux restent traversables. _zoneDure est le seul test d'une
+  // zone (estZoneDure ne juge qu'un type) ; « Vérifier le plan » le lit par zoneDure.
+  const CRAN_EAU_DUR = "noyee";
+  function _zoneDure(z) {
+    return !!z && (_estZoneDure(z.type) || (z.type === "eau" && _cranEau(z) === CRAN_EAU_DUR));
+  }
 
   // ── Zones à coût : Comblé (`remblais`) et effondrement ──────────
   // ⚠️ contrat (décision produit) : une zone mal comprise ou posée à tort ne casse jamais un itinéraire, et un tracé
@@ -287,6 +295,8 @@
   //     SEUIL_CHATIERE_M, et par le brancard sous 1,8 m (comme une masse) ;
   //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde ;
   //     la case vise « profonde ». Une traversée courte (TOLERANCE_ZONE_COUT_M) ne compte pas, comme les zones à coût.
+  //     Noyée : obstacle DUR (_zoneDure) ; traversée seulement si la case « Respecter… » est décochée, elle compte
+  //     alors comme une eau profonde.
   // 🩸 Sans échelle du plan, aucune chatière ne compte (ni projection ni longueur en mètres) ; l'eau compte quand même
   // (facteurs sur des px). Un ancien plan sans hauteur ni cran : chatière « sous 1 m » (ralentit, évitée seulement si
   // la case est cochée), eau inconnue = rien.
@@ -294,7 +304,7 @@
   const SEUIL_CHATIERE_M = 1;
   const CHATIERE_LONG_M = 1.8;   // même longueur que la 3D (vue3d.js > CHATIERE.long)
   const CHATIERE_PROJ_M = 3;
-  const EAU_FACTEUR = { genoux: 1.5, profonde: 3 };
+  const EAU_FACTEUR = { genoux: 1.5, profonde: 3, noyee: 3 };
   function _facteurChatiere(h) {
     return (typeof h === "number" && h >= MASSE_VIDE.ramper) ? _facteurVide(h) : MASSE_FACTEUR.ramper;
   }
@@ -385,7 +395,7 @@
         if (l <= 1e-6 || _areteExemptee(ps.eau.courtes, z, p1, p2)) return;
         touche = true;
         extra += l * (EAU_FACTEUR[z.cran] - 1);
-        if (z.cran === "profonde") { eauProfonde += l; if (ps.eviter.eau) penal += l; }
+        if (z.cran !== "genoux") { eauProfonde += l; if (ps.eviter.eau) penal += l; }
         else eauGenoux += l;
       });
     }
@@ -725,7 +735,7 @@
   function _zonesDuresDe(liste) {
     const out = [];
     (Array.isArray(liste) ? liste : []).forEach(function(z) {
-      if (z && _estZoneDure(z.type) && Array.isArray(z.points) && z.points.length >= 3) out.push(_zoneBloquante(z));
+      if (_zoneDure(z) && Array.isArray(z.points) && z.points.length >= 3) out.push(_zoneBloquante(z));
     });
     return out;
   }
@@ -846,7 +856,7 @@
   function _listerTypesZonesEvitables() {
     var counts = {};
     function _compter(z) {
-      if (!z || _estZoneDure(z.type) || _estZoneCout(z.type)) return;
+      if (!z || _zoneDure(z) || _estZoneCout(z.type)) return;
       if (!Array.isArray(z.points) || z.points.length < 3) return;
       counts[z.type] = (counts[z.type] || 0) + 1;
     }
@@ -870,7 +880,7 @@
     avoidTypes.forEach(function(t) { set[t] = 1; });
     var out = [];
     function _pousser(z) {
-      if (!z || _estZoneDure(z.type) || _estZoneCout(z.type) || !set[z.type] || !Array.isArray(z.points) ||
+      if (!z || _zoneDure(z) || _estZoneCout(z.type) || !set[z.type] || !Array.isArray(z.points) ||
           z.points.length < 3) return;
       out.push(_zoneBloquante(z));
     }
@@ -2346,7 +2356,7 @@
       throw e;
     }
     const zonesDures = (Array.isArray(opts.zones) ? opts.zones : []).filter(function(z) {
-      return z && _estZoneDure(z.type) && Array.isArray(z.points) && z.points.length >= 3;
+      return _zoneDure(z) && Array.isArray(z.points) && z.points.length >= 3;
     }).map(_zoneBloquante);
     const mursDurs = (Array.isArray(opts.murs) ? opts.murs : []).filter(function(m) {
       return m && Array.isArray(m.points) && m.points.length >= 2;
@@ -2784,6 +2794,7 @@
     nbObstaclesDurs:   function() { return _collecterObstaclesDurs().length; },
     TYPES_ZONES_DURS:  TYPES_ZONES_DURS.slice(),
     estZoneDure:       _estZoneDure,
+    zoneDure:          _zoneDure,
     TYPES_ZONES_COUT:  TYPES_ZONES_COUT.slice(),
     estZoneCout:       _estZoneCout,
     texteZonesTraversees: texteZonesTraversees,

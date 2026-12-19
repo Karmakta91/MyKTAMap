@@ -7298,6 +7298,7 @@
   "eau.cran.flaque": "Flaque (< 0,3 m)",
   "eau.cran.genoux": "Genoux-cuisses (0,3 à 1 m)",
   "eau.cran.profonde": "Profonde (> 1 m)",
+  "eau.cran.noyee": "Noyée (siphon, jusqu'au plafond)",
   "poiPrecis.augmenter": "Augmenter la précision",
   "poiPrecis.refaire": "Refaire le point précis",
   "poiPrecis.retirer": "Retirer la précision",

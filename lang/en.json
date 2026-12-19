@@ -7298,6 +7298,7 @@
   "eau.cran.flaque": "Puddle (< 0.3 m)",
   "eau.cran.genoux": "Knee to thigh (0.3 to 1 m)",
   "eau.cran.profonde": "Deep (> 1 m)",
+  "eau.cran.noyee": "Flooded (sump, up to the ceiling)",
   "poiPrecis.augmenter": "Increase precision",
   "poiPrecis.refaire": "Redo the precise point",
   "poiPrecis.retirer": "Remove precision",
