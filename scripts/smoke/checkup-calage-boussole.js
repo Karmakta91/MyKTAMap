@@ -9,19 +9,21 @@
 // (iOS), sens d'écran simulé par `screen.orientation.angle` + événement `change`.
 //   sans cap reçu : calage indisponible, dit, rien d'enregistré · « Je regarde le Nord » → cap affiché 0 (rose,
 //   angle de la fenêtre, getCurrentHeading), toast de réussite · −5 / +5 / −90 / +90 tournent la rose en direct ·
+//   −1 / +1 aussi (même sens, cumul juste au degré, rangée −90 −5 −1 +1 +5 +90, libellés, icônes) · correction
+//   toujours dans ]-180, 180] (passage par ±180, marche de 300 pas comparée au calcul en entiers) ·
 //   un calage par sens d'écran (iPad : le cap lu suit déjà l'écran) · getPlanRelHeading suit (offset Nord du plan
 //   gardé) · persistance au rechargement · section « Boussole » des Réglages du tracker (portée « cet appareil »,
 //   valeur sur le titre, cap affiché) · « Remettre à zéro » : confirmation, tous les sens effacés · ligne de log
 //   « [Tracking] Heading » avec le calage · téléphone 390 px : fenêtre de la boussole et section dans l'écran,
-//   cibles ≥ 44 px, croix en haut à droite.
+//   six pas sur UNE rangée, chacun ≥ 32 px de large (au doigt) et 44 px de haut, nombre entier visible ; croix en
+//   haut à droite. Moteurs : KTA_MOTEURS (Chromium puis WebKit par défaut).
 // ⚠️ Chromium : `hasTouch` donne maxTouchPoints 1 (un vrai iPad : 5) ; l'iPad est simulé par l'UA « Macintosh » et
 //   maxTouchPoints 5 posés avant les scripts de l'app. Le vrai magnétomètre n'est pas testé ici.
 // 🩸 Les écouteurs d'orientation sont posés par requestPermission(), pas par la boussole seule : appelé avant tout cap.
 // Captures : $CALAGE_SHOTS (aucune sans lui). Usage : node scripts/smoke/checkup-calage-boussole.js
 "use strict";
 
-const { chromium } = require("playwright");
-const lancerNavigateur = require("./navigateur.js");
+const { moteurs, lancerMoteur } = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const fs = require("fs");
 const path = require("path");
@@ -29,6 +31,8 @@ require("./server.js");
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const SHOTS = process.env.CALAGE_SHOTS || "";
+const PAS_ATTENDUS = ["−90°", "−5°", "−1°", "+1°", "+5°", "+90°"];
+let MOTEUR = "";
 const CLE = "myktamap_boussole_calage_v1";
 const UA_IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) " +
   "Version/18.0 Safari/605.1.15";
@@ -50,7 +54,7 @@ function verifier(cond, msg, detail) {
 async function capture(page, nom) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: path.join(SHOTS, nom + ".png") });
+  await page.screenshot({ path: path.join(SHOTS, MOTEUR + "-" + nom + ".png") });
 }
 
 // Contexte neuf : iPad (UA Mac + 5 points de contact) ou téléphone ; angle d'écran piloté par window.__ktaAngle.
@@ -58,7 +62,10 @@ async function nouvellePage(nav, taille, ipad) {
   const opts = { viewport: taille, serviceWorkers: "block", hasTouch: true, deviceScaleFactor: 2 };
   if (ipad) opts.userAgent = UA_IPAD;
   const ctx = await nav.newContext(opts);
-  await ctx.grantPermissions(["accelerometer", "gyroscope", "magnetometer"], { origin: BASE });
+  // 🩸 WebKit ne connaît pas ces permissions et refuse alors l'ouverture de la PAGE (pas l'appel) : Chromium seul.
+  if (nav.browserType().name() === "chromium") {
+    await ctx.grantPermissions(["accelerometer", "gyroscope", "magnetometer"], { origin: BASE });
+  }
   const page = await ctx.newPage();
   await page.addInitScript(function (arg) {
     for (const k in arg.ls) { try { localStorage.setItem(k, arg.ls[k]); } catch (e) { /* stockage refusé */ } }
@@ -150,6 +157,34 @@ async function cliquer(page, selecteur) {
   await page.waitForTimeout(350);
 }
 
+// Rangée des pas d'un hôte : libellés, icônes, bulles, boîtes (une seule rangée = même haut), nombre non coupé.
+function lireRangee(hote) {
+  const btns = Array.prototype.slice.call(document.querySelectorAll(hote + " [data-bcal-pas]"));
+  const bloc = document.querySelector(hote + " .kta-bcal").getBoundingClientRect();
+  return { doigt: matchMedia("(any-pointer: coarse)").matches, bloc: [Math.round(bloc.left), Math.round(bloc.right)],
+    large: document.documentElement.scrollWidth, btns: btns.map(function (b) {
+      const r = b.getBoundingClientRect(), sp = b.querySelector("span"), ico = b.querySelector("svg.kta-ico");
+      return { pas: b.getAttribute("data-bcal-pas"), t: b.textContent.trim(), titre: b.getAttribute("aria-label"),
+        ico: ico ? (ico.getAttribute("class").match(/kta-ico-(rotate-c?cw)/) || [])[1] : null,
+        l: Math.round(r.left), r: Math.round(r.right), top: Math.round(r.top), w: Math.round(r.width),
+        h: Math.round(r.height), coupe: sp ? sp.scrollWidth > b.clientWidth : true };
+    }) };
+}
+
+// Rangée lisible et touchable : 6 pas dans l'ordre, une seule ligne, dans le bloc et l'écran, ≥ 32 px de large
+// au doigt (≥ 24 px à la souris) et 44 px de haut, nombre entier visible.
+function verifierRangee(R, ou, largeurEcran) {
+  const minW = R.doigt ? 32 : 24;
+  verifier(R.btns.map(function (b) { return b.t; }).join(" ") === PAS_ATTENDUS.join(" "),
+    ou + " : pas dans l'ordre " + PAS_ATTENDUS.join(" "), R.btns.map(function (b) { return b.t; }));
+  verifier(R.btns.every(function (b) { return b.top === R.btns[0].top; }) &&
+    R.btns.every(function (b) { return b.l >= R.bloc[0] - 1 && b.r <= R.bloc[1] + 1 && b.l >= 0 && b.r <= largeurEcran; }) &&
+    R.large <= largeurEcran, ou + " : une seule rangée, dans le bloc et dans l'écran", R);
+  verifier(R.btns.every(function (b) { return b.w >= minW && b.h >= 44 && !b.coupe; }),
+    ou + " : chaque pas ≥ " + minW + " px de large" + (R.doigt ? " (au doigt)" : "") + ", 44 px de haut, nombre entier",
+    R.btns.map(function (b) { return b.t + " " + b.w + "×" + b.h + (b.coupe ? " coupé" : ""); }));
+}
+
 const HOTE_B = "#kta-compass-calage";
 const HOTE_R = "#cfg_boussole_calage";
 
@@ -212,6 +247,34 @@ async function sectionIPad(nav) {
     verifier(r.cap === pas[i][1] && r.angle === pas[i][1] + "°" && r.plan === ((pas[i][1] + nordPlan) % 360 + 360) % 360,
       "bouton " + pas[i][0] + "° : cap " + pas[i][1] + "° (boussole et repère du plan)", r);
   }
+  // ── Pas de 1° : même sens que les autres (− = rose vers la gauche = cap affiché qui monte), cumul au degré ──
+  const pas1 = [["-1", 11], ["-1", 12], ["1", 11], ["5", 6], ["-5", 11], ["1", 10]];
+  for (let i = 0; i < pas1.length; i++) {
+    await cliquer(page, HOTE_B + ' [data-bcal-pas="' + pas1[i][0] + '"]');
+    const r = await page.evaluate(function () { return { a: window.__bc.affiche(), ls: window.__bc.ls() }; });
+    verifier(r.a.cap === pas1[i][1] && r.a.angle === pas1[i][1] + "°" &&
+      r.a.plan === ((pas1[i][1] + nordPlan) % 360 + 360) % 360,
+    "bouton " + (pas1[i][0] > 0 ? "+" : "") + pas1[i][0] + "° : cap " + pas1[i][1] + "° (boussole et repère du plan)", r.a);
+    if (i === 1) {
+      const e = await page.evaluate(function (h) { return window.__bc.bloc(h).etat; }, HOTE_B);
+      verifier(r.ls === JSON.stringify({ 0: -88 }) && /88°/.test(e), "deux fois −1° : correction −88° enregistrée, état « " +
+        e + " »", { ls: r.ls, etat: e });
+    }
+  }
+  const L1 = await page.evaluate(function (h) {
+    const S = window.__bc;
+    return { ls: S.ls(), etat: S.bloc(h).etat,
+      gauche: window.I18n.t("compass.calage.tournerGauche", { d: 1 }),
+      droite: window.I18n.t("compass.calage.tournerDroite", { d: 1 }) };
+  }, HOTE_B);
+  verifier(L1.ls === JSON.stringify({ 0: -90 }), "après −1 −1 +1 +5 −5 +1 : retour exact à −90° (pas de dérive)", L1.ls);
+  const RB = await page.evaluate(lireRangee, HOTE_B);
+  const p1 = RB.btns.filter(function (b) { return b.pas === "-1" || b.pas === "1"; });
+  verifier(p1.length === 2 && p1[0].titre === L1.gauche && p1[1].titre === L1.droite &&
+    p1[0].ico === "rotate-ccw" && p1[1].ico === "rotate-cw",
+  "−1° / +1° : bulles « " + L1.gauche + " » / « " + L1.droite + " », icônes de rotation", p1);
+  verifierRangee(RB, "iPad, fenêtre de la boussole", 1024);
+
   const Bt = await page.evaluate(function (h) {
     return Array.prototype.filter.call(document.querySelectorAll(h + " button"), function (b) {
       return !b.closest("[hidden]");
@@ -281,6 +344,13 @@ async function sectionIPad(nav) {
   await cliquer(page, HOTE_R + ' [data-bcal-pas="-5"]');
   const G2 = await page.evaluate(function (h) { return { a: window.__bc.affiche(), bloc: window.__bc.bloc(h) }; }, HOTE_R);
   verifier(G2.a.cap === 15 && /15°/.test(G2.bloc.cap), "bouton −5° dans les Réglages : cap 15°, ligne relue", G2);
+  await cliquer(page, HOTE_R + ' [data-bcal-pas="1"]');
+  await cliquer(page, HOTE_R + ' [data-bcal-pas="1"]');
+  await cliquer(page, HOTE_R + ' [data-bcal-pas="-1"]');
+  const G3 = await page.evaluate(function (h) { return { a: window.__bc.affiche(), bloc: window.__bc.bloc(h), ls: window.__bc.ls() }; }, HOTE_R);
+  verifier(G3.a.cap === 14 && /14°/.test(G3.bloc.cap) && JSON.parse(G3.ls)[0] === -86,
+    "+1 +1 −1 dans les Réglages : cap 14°, correction −86° enregistrée", G3);
+  verifierRangee(await page.evaluate(lireRangee, HOTE_R), "iPad, Réglages du tracker", 1024);
   await capture(page, "ipad-5-reglages");
 
   // ── Remettre à zéro ──
@@ -334,7 +404,8 @@ async function sectionTelephone(nav) {
   });
   verifier(B.croix[0] > B.boite[1] - 70 && B.croix[1] < 120, "croix en haut à droite de la fenêtre", B);
   verifier(B.bloc[0] >= B.boite[0] && B.bloc[1] <= B.boite[1] && B.large <= 390 &&
-    B.btns.every(function (b) { return b.l >= 0 && b.r <= 390 && b.h >= 44; }), "bloc de calage dans l'écran, cibles ≥ 44 px", B);
+    B.btns.every(function (b) { return b.l >= 0 && b.r <= 390 && b.h >= 44; }), "bloc de calage dans l'écran, cibles ≥ 44 px de haut", B);
+  verifierRangee(await page.evaluate(lireRangee, HOTE_B), "téléphone, fenêtre de la boussole", 390);
   await capture(page, "tel-1-boussole-bas");
   await page.evaluate(function () {
     const c = document.querySelector("#kta-compass-full-overlay .kta-readme-modal-corps");
@@ -366,24 +437,59 @@ async function sectionTelephone(nav) {
     }).filter(function (b) { return b.vu; });
     return { btns: btns, large: document.documentElement.scrollWidth };
   });
-  verifier(R.btns.length >= 5 && R.large <= 390 && R.btns.every(function (b) { return b.l >= 0 && b.r <= 390 && b.h >= 44; }),
-    "Réglages du tracker : section Boussole dans l'écran, cibles ≥ 44 px", R);
+  verifier(R.btns.length >= 7 && R.large <= 390 && R.btns.every(function (b) { return b.l >= 0 && b.r <= 390 && b.h >= 44; }),
+    "Réglages du tracker : section Boussole dans l'écran, cibles ≥ 44 px de haut", R);
+  verifierRangee(await page.evaluate(lireRangee, HOTE_R), "téléphone, Réglages du tracker", 390);
+
+  // ── Au degré près sur toute la plage : passage par ±180, puis 300 pas mêlés comparés au calcul en entiers ──
+  const D = await page.evaluate(function () {
+    const C = window.KtaBoussoleCalage;
+    C.raz();
+    const suite = [];
+    [-90, -90, -1, 1, 1, -1, -5, 5].forEach(function (p) { C.tourner(p); suite.push(C.correction(0)); });
+    // Rose tournée de p vers la droite = correction − p ; attendu ramené dans ]-180, 180] en entiers.
+    const norme = function (v) { v = ((v % 360) + 360) % 360; return v > 180 ? v - 360 : v; };
+    const choix = [-90, -5, -1, 1, 5, 90];
+    let graine = 7, attendu = C.correction(0), ecart = null, hors = null;
+    for (let i = 0; i < 300; i++) {
+      graine = (graine * 1103515245 + 12345) % 2147483648;
+      const p = choix[graine % 6];
+      C.tourner(p);
+      attendu = norme(attendu - p);
+      const c = C.correction(0);
+      if (c !== attendu && ecart === null) ecart = { i: i, c: c, attendu: attendu };
+      if (!(c > -180 && c <= 180) && hors === null) hors = { i: i, c: c };
+      if (!Number.isInteger(c) && ecart === null) ecart = { i: i, c: c, entier: false };
+    }
+    const fin = C.correction(0), cap = window.__bc.affiche().cap;
+    C.raz();
+    return { suite: suite, ecart: ecart, hors: hors, fin: fin, cap: cap };
+  });
+  verifier(JSON.stringify(D.suite) === JSON.stringify([90, 180, -179, 180, 179, 180, -175, 180]),
+    "passage par ±180 : 180 reste 180 (jamais −180), 181 devient −179", D.suite);
+  verifier(D.ecart === null && D.hors === null, "300 pas mêlés : correction toujours entière, juste, dans ]-180, 180]", D);
+  verifier(D.cap === ((37 + D.fin) % 360 + 360) % 360, "cap affiché = cap brut + correction (" + D.cap + "°)", D);
   await capture(page, "tel-2-reglages");
   await page.evaluate(function () { window.KtaTrackerReglages.fermer(); });
   await page.context().close();
 }
 
 (async function main() {
-  let nav = null;
-  try {
-    nav = await lancerNavigateur(chromium);
-    await sectionIPad(nav);
-    await sectionTelephone(nav);
-  } catch (e) {
-    problemes.push("exception : " + (e && e.stack || e));
-    console.log("  ❌ exception : " + (e && e.stack || e));
-  } finally {
-    if (nav) await nav.close();
+  for (const m of moteurs()) {
+    let nav = null;
+    MOTEUR = m;
+    console.log("\n══ " + m + " ══");
+    try {
+      nav = await lancerMoteur(m);
+      if (!nav) { problemes.push(m + " absent : moteur non joué"); continue; }
+      await sectionIPad(nav);
+      await sectionTelephone(nav);
+    } catch (e) {
+      problemes.push(m + " : exception : " + (e && e.stack || e));
+      console.log("  ❌ exception : " + (e && e.stack || e));
+    } finally {
+      if (nav) await nav.close();
+    }
   }
   console.log("\n" + (problemes.length ? "❌ " + problemes.length + " problème(s)" : "✅ calage de la boussole : " + okN +
     " vérifications OK"));

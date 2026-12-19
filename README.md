@@ -694,7 +694,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-accueil-hote.js` | Installation hors myktamap.fr : ville seule, textes de `reglages.json` / `index.json`, « Entrer », code d'accès |
 | `smoke/checkup-aide-telephone.js` | Fiche d'Aide sur téléphone : remplace le hub, un seul voile, retour |
 | `smoke/checkup-bienvenue.js` | Écran Bienvenue avec ou sans mot de passe d'instance, parcours d'arrivée (téléphone et PC) |
-| `smoke/checkup-calage-boussole.js` | Calage de la boussole : « Je regarde le Nord », ±5° / ±90°, un calage par sens d'écran (iPad simulé), persistance, Réglages du tracker, remise à zéro, téléphone 390 px |
+| `smoke/checkup-calage-boussole.js` | Calage de la boussole : « Je regarde le Nord », ±1° / ±5° / ±90° (cumul au degré, passage par ±180), un calage par sens d'écran (iPad simulé), persistance, Réglages du tracker, remise à zéro, téléphone 390 px (six pas sur une rangée), Chromium et WebKit |
 | `smoke/checkup-calage-projection.js` | Calage en vraie projection sur un relevé fictif calé, par l'interface |
 | `smoke/checkup-calque-effacer.js` | « Effacer la session » rend les calques ouverts à la modification |
 | `smoke/checkup-calques-groupe.js` | Rendus de session (modifications, ⏪ ⏩, Convertir, 🔄 Modifier, vue 3D d'édition) sans calque mort dans `layerEditor`, ≡ sans fantôme, tas stable |

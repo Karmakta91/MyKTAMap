@@ -507,7 +507,7 @@ Si no coincide, el campo magnético está perturbado (chatarra, armaduras): reco
 **¿Norte incorrecto en tu dispositivo, incluso lejos de cualquier metal?** En la brújula ampliada, **Calibración de la brújula** corrige el error, solo para este dispositivo. Necesitas conocer el Norte con otra brújula (otro teléfono, una brújula de aguja):
 
 - **Estoy mirando al Norte**: ponte de cara al Norte que indica la otra brújula, con la parte superior del dispositivo delante de ti, y toca el botón. La rosa muestra entonces el Norte.
-- O gira la rosa a mano: **−90°** y **−5°** a la izquierda, **+5°** y **+90°** a la derecha, hasta que su N sea correcta.
+- O gira la rosa a mano: **−90°**, **−5°** y **−1°** a la izquierda, **+1°**, **+5°** y **+90°** a la derecha, hasta que su N sea correcta (**±1°** para terminar al grado).
 - **Cada orientación de pantalla tiene su calibración** (vertical, horizontal y sus versiones invertidas): gira el dispositivo y repite para las demás. Una línea indica la orientación actual y otra las ya calibradas.
 - La calibración vale para todo lo que lee el rumbo: la brújula, el icono del tracker, el Plano orientado, la vista 3D y el guiado. **Restablecer** (tras confirmación) borra todas las orientaciones. La misma calibración está en los ajustes del tracker, sección **Brújula**.
 - Dispositivo sin brújula, o sensores denegados: la calibración lo indica y no guarda nada. **Activar los sensores** pide el acceso si aún no se ha pedido; un rechazo se levanta en los ajustes del navegador.

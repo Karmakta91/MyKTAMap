@@ -507,7 +507,7 @@ If it doesn't match, the magnetic field is disturbed (scrap metal, reinforcement
 **North wrong on your device, even far from any metal?** In the enlarged compass, **Compass calibration** corrects the error, for this device only. You need to know where North is from another compass (another phone, a needle compass):
 
 - **I'm facing North**: face the North given by the other compass, the top of the device in front of you, then tap the button. The rose then shows North.
-- Or turn the rose by hand: **−90°** and **−5°** to the left, **+5°** and **+90°** to the right, until its N is right.
+- Or turn the rose by hand: **−90°**, **−5°** and **−1°** to the left, **+1°**, **+5°** and **+90°** to the right, until its N is right (**±1°** to finish to the degree).
 - **Each screen orientation has its own calibration** (portrait, landscape and their upside-down versions): turn the device and do it again for the others. One line gives the current orientation, another the ones already calibrated.
 - The calibration applies to everything that reads the heading: the compass, the tracker icon, Oriented map, the 3D view and guidance. **Reset** (after confirmation) erases every orientation. The same calibration is in the tracker settings, **Compass** section.
 - Device without a compass, or sensors denied: the calibration says so and saves nothing. **Enable sensors** asks for access if it has not been asked yet; a refusal is lifted in the browser settings.

@@ -507,7 +507,7 @@ Si ça ne colle pas, le champ magnétique est perturbé (ferraille, armatures) :
 **Nord faux sur ton appareil, même loin de toute ferraille ?** Dans la boussole agrandie, **Calage de la boussole** corrige l'erreur, pour cet appareil seulement. Il te faut connaître le Nord par une autre boussole (un autre téléphone, une boussole à aiguille) :
 
 - **Je regarde le Nord** : tourne-toi vers le Nord donné par l'autre boussole, le haut de l'appareil devant toi, puis touche le bouton. La rose montre alors le Nord.
-- Ou tourne la rose à la main : **−90°** et **−5°** vers la gauche, **+5°** et **+90°** vers la droite, jusqu'à ce que son N soit juste.
+- Ou tourne la rose à la main : **−90°**, **−5°** et **−1°** vers la gauche, **+1°**, **+5°** et **+90°** vers la droite, jusqu'à ce que son N soit juste (**±1°** pour finir au degré près).
 - **Chaque sens d'écran a son calage** (portrait, paysage et leurs sens retournés) : tourne l'appareil et recommence pour les autres. Une ligne dit le sens en cours et une autre ceux déjà calés.
 - Le calage vaut pour tout ce qui lit le cap : la boussole, l'icône du tracker, le Plan orienté, la vue 3D et le guidage. **Remettre à zéro** (après confirmation) efface tous les sens. Le même calage est dans les Réglages du tracker, section **Boussole**.
 - Appareil sans boussole, ou capteurs refusés : le calage le dit et n'enregistre rien. **Activer les capteurs** demande l'accès s'il n'a pas encore été demandé ; un refus se lève dans les réglages du navigateur.

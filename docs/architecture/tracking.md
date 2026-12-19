@@ -276,8 +276,10 @@ droite, cause non prouvée). Le calage manuel corrige cette erreur, quelle qu'el
 - **Deux méthodes** : « Je regarde le Nord » (l'utilisateur se met face au Nord donné par une autre boussole ; la
   correction ramène le cap affiché à 0°, d'après la moyenne circulaire du cap sur la dernière seconde — échantillons
   relevés toutes les 250 ms par le bloc affiché, ceux à plus de 20° du cap actuel ou d'un autre sens d'écran écartés,
-  le magnétomètre tremblant de ±2 à 5°) et quatre boutons −90° / −5° / +5° / +90° qui **tournent la rose** en direct
-  (négatif = vers la gauche, icône `rotate-ccw`). La correction du cap est l'opposé du tour de la rose (la rose suit
+  le magnétomètre tremblant de ±2 à 5°) et six boutons −90° / −5° / −1° / +1° / +5° / +90°, sur une seule rangée,
+  qui **tournent la rose** en direct (négatif = vers la gauche, icône `rotate-ccw`) ; ±1° sert à finir au degré près
+  (iPad dont le Nord reste faux de quelques degrés). Icône au-dessus du nombre : c'est ce qui fait tenir six boutons
+  dans la fenêtre de la boussole au téléphone (≈ 38 px de large chacun, 44 px de haut). La correction du cap est l'opposé du tour de la rose (la rose suit
   `rotate(-cap)`) ; l'interface la dit en tour de rose (« rose tournée de 90° vers la droite »).
 - **Une correction par sens d'écran** : clé = `_screenAngle` (0 portrait, 90 paysage, 180 portrait retourné, 270
   paysage retourné). Le calage ne touche que le sens en cours ; l'interface dit lequel et ceux déjà calés.
@@ -973,7 +975,7 @@ se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglage
 | Pas | taille du pas, sensibilité, allure (crans) | `setGlobalPodometre` (les trois ensemble) | tous les plans |
 | Calibrer | « marche 20 pas », « d'un point à un autre », proposition de taille de pas et son état | `KtaPodoAssistant`, `setGlobalPodoOption("podoApprendre")` | tous les plans |
 | Navigation | navigation intelligente, tolérance latérale, poids du cap | `setPlanSmartNav` | ce plan |
-| Boussole | calage de la boussole (« Je regarde le Nord », ±5° / ±90°, remise à zéro), cap affiché | `KtaBoussoleCalage` (§ Calage de la boussole) | cet appareil |
+| Boussole | calage de la boussole (« Je regarde le Nord », ±1° / ±5° / ±90°, remise à zéro), cap affiché | `KtaBoussoleCalage` (§ Calage de la boussole) | cet appareil |
 | À l'essai | nouveau comptage, avance le long de la galerie, longueur selon la cadence | `setGlobalPodoOption` | tous les plans |
 | Diagnostic (mode debug) | panneau « Diagnostic des pas » | `KtaPodoAssistant.ouvrirDiagnostic` | — |
 
