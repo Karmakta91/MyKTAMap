@@ -26,12 +26,16 @@
 // ⚠️ contrat : ktaStockagePlein(err) → true si `err` est un quota dépassé ; la première fois de la page, un toast warn
 // (OOMGuard, après I18n.init) renvoie vers Inspecteur › État mémoire ; les suivantes se taisent. Un accès refusé
 // (SecurityError) n'est pas un quota : il a son message au démarrage (stockage.refuse).
+// ⚠️ contrat : ktaStockagePlein.vu() → true dès qu'une écriture a été refusée dans la page, par ici ou par
+// utils.js > ktaStockageLocal.ecrire (événement mktm:stockage-plein) ; l'Inspecteur le rappelle en tête.
 // Déclaré AVANT les migrations, qui écrivent au chargement (pas de `let` en zone morte).
 let _stockagePleinDit = false;
+let _stockagePleinVu = false;
 function ktaStockagePlein(err) {
   const quota = !!err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
     err.code === 22 || err.code === 1014);
   if (!quota) return false;
+  _stockagePleinVu = true;
   if (_stockagePleinDit) return true;
   _stockagePleinDit = true;
   console.warn("[Config] stockage local plein : écriture refusée, réglages gardés pour cette page seulement");
@@ -47,6 +51,8 @@ function ktaStockagePlein(err) {
   if (window.OOMGuard) dire(); else document.addEventListener("DOMContentLoaded", dire, { once: true });
   return true;
 }
+ktaStockagePlein.vu = function () { return _stockagePleinVu; };
+window.addEventListener("mktm:stockage-plein", function () { _stockagePleinVu = true; });
 window.ktaStockagePlein = ktaStockagePlein;
 // Écriture commune : true si la valeur est sur l'appareil ; refusée → false (et l'avertissement ci-dessus).
 function _ecrireStockage(cle, valeur) {
