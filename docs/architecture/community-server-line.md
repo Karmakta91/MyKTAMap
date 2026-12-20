@@ -593,7 +593,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
 - **Lire la session d'un plan non ouvert** (10/10/2026) : `window.KtaSessionStore.lire(planId)` → JSON texte | null
   (synchrone, depuis la mémoire ; `ids()` liste les plans qui en ont une, `ecrireDurable(planId, brut)` → Promise). Les
   sessions vivent en IndexedDB : `localStorage["myktamap_session_v1_<planId>"]` n'est plus qu'une ancienne copie gardée
-  30 jours après la migration (ou le stockage de repli si IndexedDB est refusé) — une extension qui le lit en direct lit
+  7 jours après la migration (ou le stockage de repli si IndexedDB est refusé) — une extension qui le lit en direct lit
   une version périmée. Détail : `session-data.md` §9.0.
 - **Plusieurs comptes sur un plan** (05/10/2026, audit multi-utilisateur) — sans extension, rien ne change :
   - `appliquerChangements` ne réécrit que les familles touchées (sinon fiche fermée, dessin coupé) ; le tracé /

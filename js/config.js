@@ -28,10 +28,13 @@
 // (SecurityError) n'est pas un quota : il a son message au démarrage (stockage.refuse).
 // ⚠️ contrat : ktaStockagePlein.vu() → true dès qu'une écriture a été refusée dans la page, par ici ou par
 // utils.js > ktaStockageLocal.ecrire (événement mktm:stockage-plein) ; l'Inspecteur le rappelle en tête.
+// ⚠️ contrat : le premier refus de la page émet mktm:stockage-plein (comme ktaStockageLocal.ecrire) : la purge
+// d'urgence des anciennes copies de session (sessionStore.js) et, en repli localStorage, la fenêtre « Mémoire
+// pleine » (sessionPersist.js) l'écoutent. Une fois par page : chaque réglage refusé repasse ici.
 // Déclaré AVANT les migrations, qui écrivent au chargement (pas de `let` en zone morte).
 let _stockagePleinDit = false;
 let _stockagePleinVu = false;
-function ktaStockagePlein(err) {
+function ktaStockagePlein(err, cle) {
   const quota = !!err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
     err.code === 22 || err.code === 1014);
   if (!quota) return false;
@@ -39,6 +42,8 @@ function ktaStockagePlein(err) {
   if (_stockagePleinDit) return true;
   _stockagePleinDit = true;
   console.warn("[Config] stockage local plein : écriture refusée, réglages gardés pour cette page seulement");
+  try { window.dispatchEvent(new CustomEvent("mktm:stockage-plein", { detail: { cle: cle || null } })); }
+  catch (e) { /* rien */ }
   const dire = function () {
     // Déjà dit au démarrage (utils.js > ktaStockageIndispo : message « Données non enregistrées ») : pas de doublon.
     if (window.ktaStockageIndispo) return;
@@ -56,7 +61,7 @@ window.addEventListener("mktm:stockage-plein", function () { _stockagePleinVu = 
 window.ktaStockagePlein = ktaStockagePlein;
 // Écriture commune : true si la valeur est sur l'appareil ; refusée → false (et l'avertissement ci-dessus).
 function _ecrireStockage(cle, valeur) {
-  try { localStorage.setItem(cle, valeur); return true; } catch (e) { ktaStockagePlein(e); return false; }
+  try { localStorage.setItem(cle, valeur); return true; } catch (e) { ktaStockagePlein(e, cle); return false; }
 }
 
 // ── Migrations de préférences ──────────────────────

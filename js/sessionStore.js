@@ -12,11 +12,13 @@
 //   écriture en vol au pagehide est doublée d'un TAMPON synchrone localStorage
 //   (`myktamap_session_tampon_v1_<planId>`, tenu seulement si le navigateur l'accepte : ~5 Mo par site).
 // Migration depuis `myktamap_session_v1_<planId>` : copie RELUE et comparée, ancienne copie gardée
-//   30 jours (retirée tout de suite, après Backup, si le localStorage est plein à ≥ 90 %).
-//   Idempotente, reprise si interrompue ; IDB indisponible ou ?incognito=1 → mode « ls ».
+//   7 jours après la première copie vérifiée (retirée tout de suite, après Backup, si le localStorage
+//   est plein à ≥ 80 % ou sur `mktm:stockage-plein`). Idempotente, reprise si interrompue ;
+//   IDB indisponible ou ?incognito=1 → mode « ls ».
 // Expose : window.KtaSessionStore { init/pret, mode → "attente" | "idb" | "ls", lire, ecrire(planId,
-//   brut, { force }) (en « ls », l'exception de quota remonte), ecrireDurable, retirer, ids, taille,
-//   attendre, surResultat(fn), estimation, actualiserEstimation, purgerAnciennesCopies, etat }
+//   brut, { force }) (en « ls », l'exception de quota remonte, après `mktm:stockage-plein`),
+//   ecrireDurable, retirer, ids, taille, attendre, surResultat(fn), estimation, actualiserEstimation,
+//   purgerAnciennesCopies, etat }
 //   et window.ktaCompteLocalStorage, LE compte du localStorage (jauge de l'Inspecteur, mesure des sessions, ce
 //   module) : défini ici, le premier des trois chargés.
 // Garde-fou : scripts/check-session-store.js · Doc : docs/architecture/session-data.md §9.0
@@ -59,8 +61,8 @@
   const STORE_MIG = "migration"; // { planId, le } : copie localStorage → IDB vérifiée
   const PREFIXE_LS = "myktamap_session_v1_";
   const PREFIXE_TAMPON = "myktamap_session_tampon_v1_";
-  const GARDE_ANCIENNE_COPIE_MS = 30 * 24 * 3600 * 1000;
-  const SEUIL_LS_URGENCE = 0.9;
+  const GARDE_ANCIENNE_COPIE_MS = 7 * 24 * 3600 * 1000;
+  const SEUIL_LS_URGENCE = 0.8;
   const DELAI_OUVERTURE_MS = 8000;
 
   let _mode = "attente";
@@ -75,6 +77,9 @@
   let _estim = null;
   let _estimTs = 0;
   let _bc = null;
+  let _pleinSignale = false;     // mktm:stockage-plein émis par ce module (une fois par page)
+  let _urgenceDemandee = false;  // mktm:stockage-plein reçu (de n'importe quel écrivain)
+  let _urgencesLancees = 0;      // purges d'urgence sur événement (une par page au plus ; lu par etat())
 
   function _log() { try { console.log.apply(console, ["[SessionStore]"].concat([].slice.call(arguments))); } catch (e) { /* rien */ } }
   function _warn() { try { console.warn.apply(console, ["[SessionStore]"].concat([].slice.call(arguments))); } catch (e) { /* rien */ } }
@@ -105,6 +110,14 @@
   function _lsRatio() {
     const C = window.ktaCompteLocalStorage;
     return C.total() / C.LIMITE;
+  }
+  // Même événement que utils.js > ktaStockageLocal.ecrire et config.js > ktaStockagePlein : fenêtre « Mémoire
+  // pleine » en repli (sessionPersist.js), rappel de l'Inspecteur. Une fois par page : chaque tick réessaie.
+  function _signalerPlein(cle) {
+    if (_pleinSignale) return;
+    _pleinSignale = true;
+    try { window.dispatchEvent(new CustomEvent("mktm:stockage-plein", { detail: { cle: cle } })); }
+    catch (e) { /* rien */ }
   }
 
   // ── IndexedDB ──
@@ -264,7 +277,9 @@
   function ecrire(planId, brut, opts) {
     if (!planId || typeof brut !== "string") return false;
     if (_mode === "ls") {
-      localStorage.setItem(PREFIXE_LS + planId, brut);   // QuotaExceededError remonte à l'appelant
+      // QuotaExceededError remonte à l'appelant, après l'événement (SessionPersist ne le dit qu'en IndexedDB).
+      try { localStorage.setItem(PREFIXE_LS + planId, brut); }
+      catch (e) { if (_estQuota(e)) _signalerPlein(PREFIXE_LS + planId); throw e; }
       return true;
     }
     _cache.set(planId, brut);
@@ -330,9 +345,9 @@
     return Promise.resolve(SB.snapshotPayload(p, raison)).then(Boolean).catch(function () { return false; });
   }
 
-  // Ancienne copie localStorage d'une session migrée : retirée à 30 jours, ou tout de
-  // suite (après un Backup) si le localStorage est presque plein. Jamais si la copie
-  // IDB n'est pas au moins aussi récente.
+  // Ancienne copie localStorage d'une session migrée : retirée 7 jours après la première copie vérifiée, ou tout
+  // de suite (après un Backup) si le localStorage est presque plein. Jamais si la copie IDB n'est pas au moins aussi
+  // récente : cette condition est revérifiée ici, quel que soit l'âge de la copie.
   function purgerAnciennesCopies(opts) {
     if (_mode !== "idb") return Promise.resolve(0);
     const urgence = !!(opts && opts.urgence) || _lsRatio() >= SEUIL_LS_URGENCE;
@@ -356,12 +371,22 @@
         return _backup(ancien, "migration-idb").then(function (ok) { return ok ? fin() : null; });
       });
     }, Promise.resolve()).then(function () {
-      if (n) _log(n + " ancienne(s) copie(s) localStorage retirée(s)" + (urgence ? " (localStorage presque plein, Backup fait)" : " (30 jours)"));
+      if (n) {
+        _log(n + " ancienne(s) copie(s) localStorage retirée(s)" +
+          (urgence ? " (localStorage presque plein, Backup fait)" : " (7 jours)"));
+      }
       return n;
     });
   }
 
   // ── Migration et reprise au démarrage ──
+  // ⚠️ contrat : le registre garde la date de la PREMIÈRE copie vérifiée. Une recopie (session plus récente
+  // écrite pendant un démarrage en repli « ls ») ne la remet pas à zéro : sinon un appareil qui repasse souvent
+  // en repli garde ses anciennes copies indéfiniment. Sans risque : purgerAnciennesCopies revérifie la copie IDB.
+  function _marquerMigree(id) {
+    if (!_migrees.has(id)) _migrees.set(id, Date.now());
+    return _idbMigree(id, _migrees.get(id));
+  }
   function _migrer() {
     const lsRatio = _lsRatio();
     const cles = _lsCles(PREFIXE_LS);
@@ -372,28 +397,22 @@
         const brut = _lsLire(cle);
         if (!brut) return null;
         const actuel = _cache.get(id);
-        if (actuel === brut) {
-          if (!_migrees.has(id)) { _migrees.set(id, Date.now()); return _idbMigree(id, _migrees.get(id)); }
-          return null;
-        }
+        if (actuel === brut) return _migrees.has(id) ? null : _marquerMigree(id);
         if (actuel == null) {
           if (_migrees.has(id)) {
             // Copiée PUIS effacée (plan retiré) : l'ancienne copie ne revient pas.
             _lsRetirer(cle); _migrees.delete(id);
             return _idbMigree(id, null);
           }
-          return _copierVerifie(id, brut).then(function () {
-            copiees++; _migrees.set(id, Date.now()); return _idbMigree(id, _migrees.get(id));
-          });
+          return _copierVerifie(id, brut).then(function () { copiees++; return _marquerMigree(id); });
         }
         // Les deux existent et diffèrent : la plus récente gagne.
         if (_savedAt(brut) > _savedAt(actuel)) {
           return _backup(actuel, "avant-reprise-ls").then(function () { return _copierVerifie(id, brut); }).then(function () {
-            copiees++; _migrees.set(id, Date.now()); return _idbMigree(id, _migrees.get(id));
+            copiees++; return _marquerMigree(id);
           });
         }
-        if (!_migrees.has(id)) { _migrees.set(id, Date.now()); return _idbMigree(id, _migrees.get(id)); }
-        return null;
+        return _migrees.has(id) ? null : _marquerMigree(id);
       });
     }, Promise.resolve()).then(function () {
       if (copiees) _log(copiees + " session(s) copiée(s) du localStorage vers IndexedDB et vérifiée(s)" +
@@ -427,7 +446,10 @@
       try {
         if (op.op === "del") _lsRetirer(PREFIXE_LS + id);
         else localStorage.setItem(PREFIXE_LS + id, op.brut);
-      } catch (e) { _warn("écriture en attente perdue (" + id + ") :", e); }
+      } catch (e) {
+        _warn("écriture en attente perdue (" + id + ") :", e);
+        if (_estQuota(e)) _signalerPlein(PREFIXE_LS + id);
+      }
     });
     _aEcrire.clear();
     _cache.clear();
@@ -478,7 +500,8 @@
       _basculerLs(e && e.message ? e.message : String(e));
     }).then(function () {
       // Hors de la chaîne de démarrage : le Backup d'urgence peut prendre du temps.
-      purgerAnciennesCopies().catch(function (e) { _warn("purge des anciennes copies :", e); });
+      if (_urgenceDemandee) _purgeUrgenceSurEvenement();
+      else purgerAnciennesCopies().catch(function (e) { _warn("purge des anciennes copies :", e); });
     });
     return _pret;
   }
@@ -487,7 +510,7 @@
     return {
       mode: _mode, sessions: ids().length, migrees: _migrees.size,
       anciennesCopies: _lsCles(PREFIXE_LS).length, tampons: _lsCles(PREFIXE_TAMPON).length, lsRatio: _lsRatio(),
-      enVol: _enVol.size + _aEcrire.size, estimation: _estim
+      enVol: _enVol.size + _aEcrire.size, estimation: _estim, purgesUrgence: _urgencesLancees
     };
   }
 
@@ -496,9 +519,18 @@
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") _tamponnerEnVol();
   });
-  // localStorage plein : les anciennes copies (déjà vérifiées en IDB) sont les premières à partir.
+  // localStorage plein : les anciennes copies (déjà vérifiées en IDB) sont les premières à partir. Une fois par
+  // page, jamais en boucle : une copie dont le Backup a échoué attend le démarrage suivant (≥ 80 % ou 7 jours).
+  // Reçu pendant l'init : lancée à la fin de l'init (init > purge de fin de démarrage).
+  function _purgeUrgenceSurEvenement() {
+    if (_urgencesLancees || _mode !== "idb") return;
+    _urgencesLancees++;
+    _log("localStorage plein : purge d'urgence des anciennes copies");
+    purgerAnciennesCopies({ urgence: true }).catch(function (e) { _warn("purge d'urgence :", e); });
+  }
   window.addEventListener("mktm:stockage-plein", function () {
-    if (_mode === "idb") purgerAnciennesCopies({ urgence: true });
+    _urgenceDemandee = true;
+    _purgeUrgenceSurEvenement();
   });
 
   window.KtaSessionStore = {

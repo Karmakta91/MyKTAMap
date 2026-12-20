@@ -373,7 +373,7 @@
     // tombe au premier save réussi. Sans lui, l'app échoue en silence pendant des heures.
     if (isQuota) _afficherBandeauStockage();
     // En IndexedDB, un refus faute de place = la mémoire des sessions est pleine : on le dit
-    // (en localStorage, c'est l'événement mktm:stockage-plein qui s'en charge).
+    // (en repli localStorage : événement mktm:stockage-plein de KtaSessionStore.ecrire, écouteur plus bas).
     if (isQuota && _store().mode() === "idb") _verifierMemoire(true);
     _lastSaveKo = true;   // l'écran de détails le dit en rouge
     _sale = true;         // le tick suivant réessaie

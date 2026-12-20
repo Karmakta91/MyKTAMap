@@ -579,7 +579,7 @@ signe (emoji, apostrophe typographique). Limite 5 Mio (5 242 880).
 - **Un seul compte** : `sessionStore.js > window.ktaCompteLocalStorage` (`LIMITE`, `octets`, `entree`, `total`),
   défini dans le premier chargé des trois modules qui s'en servent — la jauge, `utils.js > ktaStockageLocal.mesurer`
   (mémoire des sessions en repli localStorage, son alerte à 80 % et le badge de l'accueil) et `sessionStore.js`
-  (purge d'urgence des anciennes copies à 90 %, `etat().lsRatio`). Aucune copie de la règle ailleurs :
+  (purge d'urgence des anciennes copies dès 80 %, `etat().lsRatio`). Aucune copie de la règle ailleurs :
   `checkup-compte-stockage.js` vérifie, IndexedDB coupé, sous Chromium et WebKit, que les trois disent le même total
   pour une session avec apostrophe typographique et emoji, et que l'alerte dépasse son seuil avant le refus réel.
 - Mesuré (Chromium et WebKit de Playwright, `checkup-jauge-stockage.js` § c) : WebKit (Safari, tout navigateur
@@ -600,8 +600,10 @@ signe (emoji, apostrophe typographique). Limite 5 Mio (5 242 880).
   de l'origine (page voisine du même domaine, outil de développement) en **une ligne « Autres clés du site (N) »**,
   comptées dans le total mais sans leur nom (le rapport 📋 se copie et se partage).
 - Rappel en tête : si une écriture a été refusée dans la page (`config.js > ktaStockagePlein.vu()`, vrai après un
-  refus de `_ecrireStockage` ou un événement `mktm:stockage-plein` de `ktaStockageLocal.ecrire`), un encart rouge
-  sous l'horodatage renvoie à la jauge ; le rapport copié porte la même ligne.
+  événement `mktm:stockage-plein` : refus de `_ecrireStockage`, de `ktaStockageLocal.ecrire` ou d'une session en repli
+  localStorage, chacun émis une fois par page), un encart rouge sous l'horodatage renvoie à la jauge ; le rapport
+  copié porte la même ligne. Le même événement lance la purge d'urgence des anciennes copies de session
+  (`session-data.md` §9.0, une fois par page).
 
 #### 60.3 IndexedDB : 3 bases connues + scan natif
 
