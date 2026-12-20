@@ -153,3 +153,8 @@
   sort 1 KO sur `Karma_dev` (vu le 19/12/2026 sur la base 7a14bb24, avant et après le lot de la déconnexion) : un
   changement de filtres ne serait plus enregistré au tick suivant de SessionPersist, ou le checkup attend mal.
   `id: checkup-session-sale-filtres`
+
+- **Vue 3D : eau sous un sol abaissé mal dessinée** — vu par KARMA le 20/12/2026 : une zone d'eau recouverte par un sol
+  abaissé (masse au sol négative) s'affiche mal en 3D. 🔬 piste : le bassin d'eau creusé (js/vue3dEau.js) et le talus
+  du sol abaissé (js/masseSol.js, _videMasse) creusent tous deux le sol sans se connaître (fond, surface, berges).
+  `id: vue3d-eau-sous-sol-abaisse`
