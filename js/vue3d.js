@@ -83,7 +83,7 @@
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
-    _bassinsDuNiveau, _cielBassin, _majEau, _planifierEau, _solBassin,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
     _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
@@ -99,7 +99,7 @@
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
-    _bassinsDuNiveau, _cielBassin, _majEau, _planifierEau, _solBassin,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
     _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
@@ -1475,6 +1475,8 @@
     for (let i = 0; i < l.length; i++) {
       const m = l[i];
       if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
+      // Eau sous une eau de rang plus haut : ce point est à celle-ci (vue3dEau.js > _eauCouvre).
+      if (m.eau && _eauCouvre(m, x, z)) continue;
       // Débouché emprunté : il n'existe pour ce niveau que là où il perce (son fond borgne est dans le plancher).
       if (m.decale && !_perce(m.perces, x, z)) continue;
       const s = _solMasseDe(m, x, z);
@@ -1663,13 +1665,22 @@
             tris = THREE.ShapeUtils.triangulateShape(v2, []);
           } catch (err) { continue; }
         }
-        tris.forEach(function (t3) { tri(v3[t3[0]], v3[t3[1]], v3[t3[2]]); });
+        if (m.eau && m.eau.dessus.length) {
+          // Eau recouverte en partie par une eau de rang plus haut : son fond s'arrête au contour de celle-ci.
+          tris.forEach(function (t3) {
+            _eauDecoupe(m, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
+              tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
+                [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
+            });
+          });
+        } else tris.forEach(function (t3) { tri(v3[t3[0]], v3[t3[1]], v3[t3[2]]); });
       }
     }
     // Sol abaissé qui débouche : ses bords suivent la roche et l'union des vides (_pansDebouche).
     if (m.debouche) _pansDebouche(P, m, pas, solCase);
     // Pans : le long de chaque bord, du sol (0) au dessus calculé (ou au fond, tournés vers l'intérieur, pour un sol
-    // abaissé) ; nuls (talus) là où le bord est ouvert.
+    // abaissé) ; nuls (talus) là où le bord est ouvert. Eau contre une autre eau : du fond à celui de la voisine, ou
+    // rien (vue3dEau.js > _bordEau).
     for (let i = 0; !m.debouche && i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
       const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
@@ -1678,16 +1689,18 @@
       for (let j = 0; j < k; j++) {
         const ax = p[0] + dx * j / k, az = p[1] + dz * j / k;
         const bx = p[0] + dx * (j + 1) / k, bz = p[1] + dz * (j + 1) / k;
-        const ha = H(ax, az), hb = H(bx, bz);
-        if ((Math.abs(ha) < 0.01 && Math.abs(hb) < 0.01) || dansRoche(ax, az, bx, bz)) continue;
-        const A = [ax, 0, az], B = [bx, 0, bz], Bh = [bx, hb, bz], Ah = [ax, ha, az];
+        const ha = H(ax, az), hb = H(bx, bz), bord = m.eau ? _bordEau(m, ax, az, bx, bz) : null;
+        if (m.eau && !bord) continue;
+        const ta = bord ? bord[0] : 0, tb = bord ? bord[1] : 0, nn = bord && bord[2] ? [-n[0], 0, -n[2]] : n;
+        if ((Math.abs(ha - ta) < 0.01 && Math.abs(hb - tb) < 0.01) || dansRoche(ax, az, bx, bz)) continue;
+        const A = [ax, ta, az], B = [bx, tb, bz], Bh = [bx, hb, bz], Ah = [ax, ha, az];
         const su = function (a, b, c) {
           return P.tex ? [a[0] / mp + a[2] / mp, a[1] / mp, b[0] / mp + b[2] / mp, b[1] / mp, c[0] / mp + c[2] / mp,
             c[1] / mp] : undefined;
         };
         const cp = ombreDe(P.col, P.tex, 0);
-        if (Math.abs(ha) > 0.01) lp.tri(A, B, Ah, n, cp, su(A, B, Ah));
-        if (Math.abs(hb) > 0.01) lp.tri(B, Bh, Ah, n, cp, su(B, Bh, Ah));
+        if (Math.abs(ha - ta) > 0.01) lp.tri(A, B, Ah, nn, cp, su(A, B, Ah));
+        if (Math.abs(hb - tb) > 0.01) lp.tri(B, Bh, Ah, nn, cp, su(B, Bh, Ah));
       }
     }
     return (lot.p.length + (lp !== lot ? lp.p.length : 0) - avant) / 9;
@@ -2126,8 +2139,23 @@
   const BLANC = { r: 1, g: 1, b: 1 };
 
   // Triangle orienté vers `n` (l'ordre des sommets est corrigé au besoin : face avant = côté de la normale).
-  // `uv` facultatif : [ua, va, ub, vb, uc, vc] (lots texturés : sol, plafond, parois du mode galerie).
+  // `uv` facultatif : [ua, va, ub, vb, uc, vc] (lots texturés : sol, plafond, parois du mode galerie). `col` : une
+  // couleur { r, g, b }, ou une par sommet [ca, cb, cc] (surface de l'eau fondue au bord commun : vue3dEau.js).
   Lot.prototype.tri = function (a, b, c, n, col, uv) {
+    if (Array.isArray(col)) {
+      const i0 = this.c.length;
+      this.tri(a, b, c, n, col[0], uv);
+      // Ordre des sommets posés : a, puis b et c échangés si le triangle a été retourné (même test que ci-dessous).
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const inv = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0;
+      const s = [col[0], inv ? col[2] : col[1], inv ? col[1] : col[2]];
+      for (let i = 0; i < 3; i++) {
+        this.c[i0 + i * 3] = Math.round(s[i].r * 255);
+        this.c[i0 + i * 3 + 1] = Math.round(s[i].g * 255);
+        this.c[i0 + i * 3 + 2] = Math.round(s[i].b * 255);
+      }
+      return;
+    }
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;

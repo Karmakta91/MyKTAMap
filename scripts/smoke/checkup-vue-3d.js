@@ -14331,8 +14331,9 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
 // tête sous l'eau en eau profonde (brouillard, lampe) puis sortie ; noyée : ciel 0,3 m sous la surface en pierre
 // mouillée, passage de 0,8 m au moins ; animation à 30 images par seconde au plus, arrêtée sans eau en vue, page
 // cachée, mouvement réduit ; vue d'édition : teinte du cran (canon). Avec un niveau dessous : fond borné (roche de
-// 0,3 m, dalle jamais percée). KTA_V3D_CAPTURES : captures (PC et téléphone) ; KTA_V3D_PERF=eau : coût d'une image,
-// téléphone émulé (Chromium).
+// 0,3 m, dalle jamais percée). Eaux voisines (sectionEauVoisines ; seule : KTA_V3D_SEUL=eauvoisines) : bord commun
+// qui n'est pas une rive, transition dans la plus profonde, ciel du siphon depuis la voisine, recouvrement, joint.
+// KTA_V3D_CAPTURES : captures (PC et téléphone) ; KTA_V3D_PERF=eau : coût d'une image, téléphone émulé (Chromium).
 // Longueur de berge = 1,5 × profondeur / tan 18° (vue3dEau.js > EAU) : 6,92 m pour 1,5 m, 2,77 m pour 0,6 m — la
 // profonde et la noyée ont 7 m du centre à chaque rive. Les courtes (profonde, noyée) 2 m : berge de 2 m ; profonde :
 // pente montée à 30°, fond réduit à 2 × tan 30° / 1,5 = 0,770 m ; noyée : vrai siphon (ci-dessous).
@@ -14343,6 +14344,21 @@ const EAU_BERGE = function (P) { return 1.5 * P / Math.tan(18 * Math.PI / 180); 
 const EAU_COURTE = 2 * Math.tan(30 * Math.PI / 180) / 1.5;
 // Noyée courte : toujours un vrai siphon — fond gardé à 0,3 + 0,8 = 1,1 m (pente de 39,5° sur 2 m), ciel à −0,3 m.
 const EAU_COURTE_NOYEE = 1.1;
+// Eaux voisines (vue3dEau.js > _groupeEau) : deux genoux-cuisses accolées (ga | gb), une flaque qui recouvre 1 m d'une
+// genoux-cuisses (f / g), genoux-cuisses | profonde | noyée accolées (k | p | n), genoux-cuisses et profonde séparées
+// d'un joint de 0,1 m (j | q).
+const EAU_VOISINES = { ga: [-46, -40], gb: [-40, -34], f: [-30, -24], g: [-25, -18], k: [-14, -6], p: [-6, 10],
+  n: [10, 24], j: [29, 36], q: [36.1, 46] };
+function semerEauVoisines() {
+  const P = window.__fxP, V = window.__eauVoisines;
+  const rect = function (b) { return [P(b[0], -4), P(b[1], -4), P(b[1], 4), P(b[0], 4)]; };
+  const cran = { ga: "genoux", gb: "genoux", f: "flaque", g: "genoux", k: "genoux", p: "profonde", n: "noyee",
+    j: "genoux", q: "profonde" };
+  window.setRoads([{ uid: "rd_eauv_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] }]);
+  window.setZones(Object.keys(V).map(function (k) {
+    return { uid: "zn_eauv_" + k, type: "eau", level: 0, profondeurEau: cran[k], points: rect(V[k]) };
+  }));
+}
 function semerEau() {
   const P = window.__fxP;
   const rect = function (b, l) { return [P(b[0], -l), P(b[1], -l), P(b[1], l), P(b[0], l)]; };
@@ -14361,12 +14377,13 @@ function semerEau() {
     { uid: "zn_eau_ms", type: "masse-sol", level: 0, comble: 0.25, points: rect([39, 44], 5) }
   ]);
 }
-async function pageEau(nav, niveaux, sols, contexte) {
+async function pageEau(nav, niveaux, sols, contexte, semer) {
   const ctxInit = { reducedMotion: "no-preference" };
   const t = await pageNiveauxFictifs(nav, "v3d-checkup-eau", niveaux, sols,
     niveaux.reduce(function (o, n) { o[n] = 2.5; return o; }, {}), function () {}, Object.assign(ctxInit, contexte || {}));
-  await t.page.evaluate(function (q) { window.__eauZones = q.z; window.__eauLarge = q.l; }, { z: EAU_ZONES, l: EAU_LARGE });
-  await t.page.evaluate(semerEau);
+  await t.page.evaluate(function (q) { window.__eauZones = q.z; window.__eauLarge = q.l; window.__eauVoisines = q.v; },
+    { z: EAU_ZONES, l: EAU_LARGE, v: EAU_VOISINES });
+  await t.page.evaluate(semer || semerEau);
   await t.page.evaluate(function () {
     window.KtaGalerie.invalider();
     // Faces vues au-dessus (`haut`) ou au-dessous du point (x, 0) depuis y0 (m).
@@ -14386,7 +14403,7 @@ async function pageEau(nav, niveaux, sols, contexte) {
         const e = K.etat();
         ys.push(e.cameraY);
         window.__eauPas.push({ x: window.__fxRel(e.pos)[0], sol: e.masses.sol, y: e.cameraY,
-          ciel: e.eau.ici ? e.eau.ici.ciel : null });
+          ciel: e.eau.ici ? e.eau.ici.ciel : null, teinte: e.eau.ici ? e.eau.ici.teinte || null : null });
       }
       await window.__fxImages(40);   // une chute éventuelle finie
       return ys;
@@ -14756,6 +14773,165 @@ async function sectionEau(nav) {
     verifier(r.images === 0 && r.boucle === 0 && r.vue === true && r.bassins === 7,
       nom + "mouvement réduit demandé par l'appareil : eau en vue mais immobile au repos (aucune image)", r);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page (mouvement réduit)", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+  await sectionEauVoisines(nav);
+}
+
+// 7) Eaux voisines (vue3dEau.js > _groupeEau, contrat EAU « eaux voisines ») : un bord partagé avec une autre eau
+// n'est pas une rive. Le fond passe d'une profondeur à l'autre en S dans la plus profonde (18° au plus), le plafond
+// suit (hauteur libre constante) ; noyée : son ciel part de celui de la voisine ; recouvrement : une seule surface,
+// la plus profonde l'emporte ; même cran : un seul bassin ; joint de 0,1 m : comblé.
+async function sectionEauVoisines(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 61 eaux voisines (" + moteur + ") ";
+  const V = EAU_VOISINES;
+  const t = await pageEau(nav, [0], { "0": -10 }, {}, semerEauVoisines);
+  const page = t.page;
+  // Le relevé d'une coupe : par x, les surfaces vues d'en haut, le fond et le ciel (rayons à 1 m de l'axe).
+  const coupe = function (x0, x1, pas) {
+    return page.evaluate(function (q) {
+      const out = [];
+      for (let x = q.x0; x <= q.x1 + 1e-6; x += q.pas) {
+        const bas = window.__eauRayon(x, 1.2, false).filter(function (v) { return v.famille !== "plafond"; });
+        const f = bas.filter(function (v) { return v.mat !== "eauVive"; })[0];
+        const c = f ? window.__eauRayon(x, f.y + 0.05, true).filter(function (v) { return v.famille === "plafond"; })[0] : null;
+        out.push({ x: +x.toFixed(2), surfaces: bas.filter(function (v) { return v.mat === "eauVive"; }).length,
+          fond: f ? +f.y.toFixed(3) : null, mat: f ? f.mat : null, ciel: c ? +c.y.toFixed(3) : null });
+      }
+      return out;
+    }, { x0: x0, x1: x1, pas: pas });
+  };
+  const monotone = function (l, cle) {
+    return l.every(function (v, i) { return !i || v[cle] <= l[i - 1][cle] + 0.005; });
+  };
+  const sautMax = function (ys) {
+    let v = 0;
+    ys.forEach(function (y, i) { if (i) v = Math.max(v, Math.abs(y - ys[i - 1])); });
+    return +v.toFixed(4);
+  };
+  try {
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(-47, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        return K.etat().eau.bassins;
+      }, { rendu: rendu });
+      const b = function (k) { return r.filter(function (x) { return x.uid === "zn_eauv_" + k; })[0] || {}; };
+      verifier(r.length === 9 && b("k").fond === -0.6 && b("p").fond === -1.5 && b("n").fond === -1.5 &&
+        b("ga").fond === -0.6 && b("gb").fond === -0.6 && b("f").fond === -0.15 && b("g").fond === -0.6 &&
+        b("q").fond === -1.5 && r.every(function (x) { return !x.court; }),
+        nom + rendu + " : neuf bassins à la profondeur de leur cran, aucun réduit", r);
+      if (rendu === "galerie") {
+        verifier(b("k").rives === 1 && b("p").rives === 0 && b("n").rives === 1 && b("ga").rives === 1 &&
+          b("gb").rives === 1 && b("j").rives === 1 && b("q").rives === 1,
+          nom + "galerie : un bord partagé avec une autre eau n'est pas une rive (profonde entre deux eaux : aucune)",
+          r.map(function (x) { return [x.uid, x.rives]; }));
+      }
+      // Fond au bord commun : la profondeur de la moins profonde, jamais une berge qui remonte vers 0.
+      const pres = await coupe(-6.4, -5.6, 0.2), meme = await coupe(-41, -39, 0.25), joint = await coupe(35.8, 36.4, 0.1);
+      const pn = await coupe(9.6, 10.4, 0.2);
+      // Rendu structures : tout bord hors d'une autre eau est une rive, les bords en long aussi — à 1 m de l'axe, le
+      // fond de la profonde et de la noyée suit leur berge en long (≈ −1,27 m), le même des deux côtés.
+      const fondPn = rendu === "structures" ? -1.2 : -1.45;
+      const ecart = function (l, cle) {
+        const v = l.map(function (o) { return o[cle]; });
+        return Math.max.apply(null, v) - Math.min.apply(null, v);
+      };
+      verifier(pres.every(function (v) { return v.fond !== null && v.fond <= -0.55; }) &&
+        pn.every(function (v) { return v.fond !== null && v.fond <= fondPn && v.ciel !== null; }) &&
+        ecart(pn, "fond") <= 0.03 && ecart(pn, "ciel") <= 0.1,
+        nom + rendu + " : au bord commun genoux-cuisses | profonde, fond à −0,6 m (pas de berge qui remonte) ; " +
+        "profonde | noyée, fond à " + fondPn + " m au moins, sans marche ni ciel qui saute", { pres: pres, pn: pn });
+      verifier(meme.every(function (v) { return v.fond !== null && Math.abs(v.fond + 0.6) < 0.02 && v.surfaces === 1; }),
+        nom + rendu + " : deux genoux-cuisses accolées = un seul bassin (fond à −0,6 m au bord commun, une surface)", meme);
+      verifier(joint.every(function (v) { return v.fond !== null && v.fond <= -0.55 && v.surfaces === 1; }) &&
+        monotone(joint, "fond"),
+        nom + rendu + " : joint de 0,1 m entre genoux-cuisses et profonde comblé par l'eau (fond continu, une surface)",
+        joint);
+    }
+    // Genoux-cuisses → profonde, marché d'ouest en est (galerie).
+    const m = await page.evaluate(async function (q) {
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      await window.__fxImages(30);
+      const ys = await window.__eauMarcher(q.x1 - q.x0);
+      return { ys: ys, pas: window.__eauPas, h: window.KtaVue3D.etat().hauteur };
+    }, { x0: V.k[0] - 2, x1: V.p[0] + 10 });
+    const traverse = m.pas.filter(function (p) { return p.x >= V.k[0] + 3 && p.x <= V.p[0] + 5; });
+    let deg = 0;
+    for (let i = 1; i < m.pas.length; i++) {
+      const dx = Math.abs(m.pas[i].x - m.pas[i - 1].x);
+      if (dx > 0.05) deg = Math.max(deg, Math.atan(Math.abs(m.pas[i].sol - m.pas[i - 1].sol) / dx) * 180 / Math.PI);
+    }
+    const saut = sautMax(m.ys), fin = m.pas[m.pas.length - 1];
+    verifier(traverse.length > 50 && monotone(traverse, "sol") && Math.abs(fin.sol + 1.5) < 0.01 &&
+      deg <= 18.5 && saut <= 0.05,
+      nom + "genoux-cuisses → profonde à pied : fond monotone de −0,6 à −1,5 m à travers le bord commun, pente " +
+      deg.toFixed(2) + "° (≤ 18°), caméra " + saut + " m au plus par 0,1 m",
+      traverse.filter(function (p, i) { return i % 10 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.sol]; }));
+    // Frontière de couleur fondue sur ~1 m (vue3dEau.js > _teinteEau) : pas de saut de teinte d'un pas de 0,1 m à
+    // l'autre — au plus le quart de l'écart entre les deux crans, avec des teintes intermédiaires.
+    const teintes = m.pas.filter(function (p) { return p.teinte && p.x >= V.p[0] - 2 && p.x <= V.p[0] + 2; });
+    const ecartT = function (a, b) { return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])); };
+    let sautT = 0, milieux = 0;
+    const tA = teintes.length ? teintes[0].teinte : null, tB = teintes.length ? teintes[teintes.length - 1].teinte : null;
+    teintes.forEach(function (p, i) {
+      if (i) sautT = Math.max(sautT, ecartT(p.teinte, teintes[i - 1].teinte));
+      if (tA && ecartT(p.teinte, tA) > 0.01 && ecartT(p.teinte, tB) > 0.01) milieux++;
+    });
+    const totalT = tA && tB ? ecartT(tA, tB) : 0;
+    verifier(teintes.length > 30 && totalT > 0.02 && sautT <= totalT / 4 && milieux >= 5,
+      nom + "genoux-cuisses → profonde : couleur de la surface fondue au bord commun (" + milieux + " pas de teinte " +
+      "intermédiaire, saut " + sautT.toFixed(4) + " par 0,1 m pour un écart de " + totalT.toFixed(4) + ")",
+      teintes.filter(function (p, i) { return i % 4 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.teinte]; }));
+    const libres = (await coupe(V.k[0] + 0.5, V.p[1] - 1, 0.5)).filter(function (v) { return v.ciel !== null; });
+    verifier(libres.length > 40 && libres.every(function (v) { return Math.abs(v.ciel - v.fond - m.h) <= 0.05; }) &&
+      libres.every(function (v) { return v.surfaces === 1; }),
+      nom + "le plafond suit le fond à travers le bord commun : hauteur libre " + m.h + " m ± 0,05, une seule surface",
+      libres.filter(function (v, i) { return i % 4 === 0; }));
+    // Recouvrement flaque / genoux-cuisses : une seule surface, fond continu.
+    const rec = await coupe(V.f[1] - 4, V.g[0] + 4, 0.2);
+    verifier(rec.every(function (v) { return v.surfaces === 1 && v.fond !== null && v.fond <= -0.14 && v.fond >= -0.62; }) &&
+      monotone(rec, "fond"),
+      nom + "flaque qui recouvre une genoux-cuisses : une seule surface, la plus profonde l'emporte, fond " +
+      "continu de −0,15 à −0,6 m", rec.filter(function (v, i) { return i % 3 === 0; }));
+    // Profonde → noyée : le ciel du siphon part de celui de la profonde, passage gardé, caméra sous le ciel.
+    const n = await page.evaluate(async function (q) {
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      await window.__fxImages(30);
+      const ys = await window.__eauMarcher(q.x1 - q.x0);
+      return { ys: ys, pas: window.__eauPas };
+    }, { x0: V.p[1] - 6, x1: V.n[0] + 9 });
+    const cn = await coupe(V.p[1] - 6, V.n[1] - 0.25, 0.25);
+    let dCiel = 0;
+    // Ciel continu du bord commun au cœur du siphon (au-delà, il remonte vers la rive est : la berge d'une noyée).
+    cn.forEach(function (v, i) {
+      if (i && v.x <= V.n[0] + 7 && v.ciel !== null && cn[i - 1].ciel !== null) {
+        dCiel = Math.max(dCiel, Math.abs(v.ciel - cn[i - 1].ciel));
+      }
+    });
+    const siphon = cn.filter(function (v) { return v.x >= V.n[0] + 6.5 && v.x <= V.n[0] + 7.5; });
+    const sautN = sautMax(n.ys), sousCiel = n.pas.every(function (p) { return p.ciel === null || p.y < p.ciel - 0.05; });
+    verifier(cn.every(function (v) { return v.ciel !== null && v.ciel - v.fond >= 0.79; }) && dCiel <= 0.1 &&
+      siphon.length > 4 && siphon.every(function (v) { return v.ciel <= -0.25; }) && sautN <= 0.05 && sousCiel,
+      nom + "profonde → noyée : ciel continu (" + dCiel.toFixed(3) + " m au plus par 0,25 m) qui descend sous la " +
+      "surface, passage ≥ 0,8 m, caméra sous le ciel, " + sautN + " m au plus par 0,1 m",
+      { ciel: cn.filter(function (v, i) { return i % 4 === 0; }), saut: sautN, sousCiel: sousCiel });
+    if (CAPTURES && moteur === "chromium") {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      for (const v of [["bord", V.k[0] - 1.5], ["frontiere", V.p[0] - 2.5], ["descente", V.p[0] + 1.5]]) {
+        await page.evaluate(async function (q) {
+          await window.__fxOuvrir(q.x, 0, 90, 0, "galerie");
+          await window.__fxImages(40);
+          window.__eauToasts();
+        }, { x: v[1] });
+        await page.waitForTimeout(500);
+        await capture(page, (process.env.KTA_V3D_CAP_PREFIXE || "apres") + "-eau-voisines-1024-" + v[0]);
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
   } finally {
     await t.ctx.close();
   }
@@ -24024,7 +24200,7 @@ async function sectionCapture(nav) {
       SEUL === "passagecalque" || SEUL === "mesures" || SEUL === "tuile" || SEUL === "recherche" ||
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
-      SEUL === "solfiltre" || SEUL === "eau" ||
+      SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -30659,8 +30835,9 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "filtresincr") await sectionFiltresIncrementaux(nav);
     if (SEUL === "eau" && process.env.KTA_V3D_PERF === "eau") await perfEau(nav);
-    else if (!SEUL || SEUL === "eau") {
-      await sectionEau(nav);
+    else if (!SEUL || SEUL === "eau" || SEUL === "eauvoisines") {
+      const jouerEau = SEUL === "eauvoisines" ? sectionEauVoisines : sectionEau;
+      await jouerEau(nav);
       const wkEau = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEau) {
         const ctxEau = wkEau.newContext.bind(wkEau);
@@ -30669,7 +30846,7 @@ async function sectionCapture(nav) {
           await c.addInitScript(brancherReleve);
           return c;
         };
-        try { await sectionEau(wkEau); } finally { await wkEau.close(); }
+        try { await jouerEau(wkEau); } finally { await wkEau.close(); }
       } else console.log("  ℹ️ WebKit absent : § 61 jouée sous Chromium seul");
     }
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);
