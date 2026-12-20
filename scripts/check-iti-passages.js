@@ -6,7 +6,8 @@
  * (aucune donnée de data/ ici).
  *
  * Il fige (coûts calculés à la main, échelle 4 px/m, galerie droite de 200 px et détour de 400 px) :
- *   • cases décochées : seul le ralentissement compte (chatière ×1,5 / ×3 sur 1,8 m, eau genoux ×1,5, profonde ×3),
+ *   • cases décochées : seul le ralentissement compte (chatière ×1,5 / ×3 sur 1,8 m ; eau genoux ×1,5, profonde ×3
+ *     dans le TEMPS seulement : l'eau ne fait jamais détourner sans sa case),
  *     la distance rendue reste la vraie ;
  *   • case cochée : contourné dès qu'un autre chemin existe, traversé sinon (jamais « aucun chemin ») et dit
  *     inévitable ; passage bas = vide de masse sous 1,5 m, chatière sous 1 m ou sans hauteur, eau de tout cran ;
@@ -180,13 +181,25 @@ async function route(w, opts) {
   }
 
   // ── Eau ──────────
-  // Zone de 40 px (10 m) en travers de la droite : genoux 200 + 40 × 0,5 = 220 ; profonde 200 + 40 × 2 = 280.
+  // Zone de 40 px (10 m) en travers de la droite. Case décochée : l'eau ne pèse pas sur le choix du chemin (coût =
+  // distance, 200 px), elle ralentit seulement le temps (genoux 40 × 0,5 = 20 px, profonde 40 × 2 = 80 px).
   {
-    for (const cas of [[null, 200], ["flaque", 200], ["genoux", 220], ["profonde", 280]]) {
+    for (const cas of [[null, 0], ["flaque", 0], ["genoux", 20], ["profonde", 80]]) {
       const w = bac({ roads: [droite, detour], zones: [eau(cas[0])] });
       const r = await route(w);
-      t("eau " + (cas[0] || "inconnue") + " : coût " + cas[1] + " px, droite prise, distance 200 px", !r.erreur &&
-        proche(r.cout, cas[1], 1e-6) && proche(r.totalDistance, 200), r.erreur || [r.cout, r.totalDistance]);
+      const res = w.Pathfinder.resumeMasseTrajet(r.path || []);
+      t("eau " + (cas[0] || "inconnue") + " sans case : droite prise au coût de la distance (200 px), temps ralenti de " +
+        cas[1] + " px", !r.erreur && proche(r.cout, 200, 1e-6) && proche(r.totalDistance, 200) &&
+        proche(res.extraPx, cas[1], 1e-6), r.erreur || [r.cout, r.totalDistance, res.extraPx]);
+    }
+    {
+      // Détour de 250 px hors de l'eau : plus long que la droite (200 px), plus court que son temps dans une profonde
+      // (280 px). Sans case, le plus court passe dans l'eau profonde.
+      const court = R("rd_court", "principal", [[0, 0], [0, 25], [200, 25], [200, 0]]);
+      const w = bac({ roads: [droite, court], zones: [eau("profonde")] });
+      const r = await route(w);
+      t("eau profonde sans case, détour de 250 px : le plus court passe dans l'eau (200 px)", !r.erreur &&
+        proche(r.totalDistance, 200), r.erreur || r.totalDistance);
     }
     // Case « Éviter : eau » = TOUTE eau, quel que soit son cran (renseigné ou non).
     let w, r;
@@ -242,8 +255,9 @@ async function route(w, opts) {
     r = await route(w);
     t("noyée, seul chemin : aucun itinéraire (jamais traversée)", !!r.erreur, r.erreur || r.totalDistance);
     r = await route(w, { respecterInaccessibles: false });
-    t("noyée, case « Respecter… » décochée : traversée, comptée comme une eau profonde (280 px)", !r.erreur &&
-      proche(r.totalDistance, 200) && proche(r.cout, 280, 1e-6), r.erreur || [r.totalDistance, r.cout]);
+    t("noyée, case « Respecter… » décochée : traversée, temps d'une eau profonde (80 px de plus)", !r.erreur &&
+      proche(r.totalDistance, 200) && proche(w.Pathfinder.resumeMasseTrajet(r.path).extraPx, 80, 1e-6),
+      r.erreur || [r.totalDistance, r.cout]);
     t("zoneDure : eau noyée oui ; eau profonde, eau sans cran et type « eau » seul non",
       w.Pathfinder.zoneDure(eau("noyee")) && !w.Pathfinder.zoneDure(eau("profonde")) &&
       !w.Pathfinder.zoneDure(eau()) && !w.Pathfinder.estZoneDure("eau") &&

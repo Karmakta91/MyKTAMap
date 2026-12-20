@@ -285,7 +285,9 @@
   // ⚠️ contrat (décision produit) : trois cases de l'itinéraire (opts.eviterBas / eviterChatieres / eviterEau,
   // décochées par défaut). Cochée, la longueur visée pèse comme une zone à coût (PENALITE_ZONE_COUT) : contournée dès
   // qu'un autre chemin existe, traversée sinon, et le résumé le dit — JAMAIS une impasse. Sans case, seul le
-  // ralentissement compte (temps estimé, choix d'un détour plus court en temps).
+  // ralentissement compte : temps estimé, et choix d'un détour plus court en temps pour les chatières et les masses ;
+  // l'EAU, elle, ne pèse jamais sur le choix du chemin sans sa case (`extraEau` hors du poids des arêtes : le plus
+  // court passe dans l'eau profonde, l'utilisateur en est averti et choisit, interfaceItineraire.js).
   //   • passage bas : vide d'une masse au sol sous SEUIL_BAS_M (_coutMasseSegment > sousBas), en plus du coût courbé /
   //     ramper qui ne change pas ;
   //   • chatière : POI `chatiere`, hauteur libre de sa fiche (poiChatiere.js > hauteur ; vide = sous 1 m). Le tronçon
@@ -293,12 +295,12 @@
   //     niveau (à CHATIERE_PROJ_M au plus, sinon ignorée), centre du point précis s'il existe. Même grille que la masse
   //     (_facteurVide) mais jamais coupée : une chatière est un passage, même à 0,4 m. Évitée avec la case sous
   //     SEUIL_CHATIERE_M, et par le brancard sous 1,8 m (comme une masse) ;
-  //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde ;
-  //     la case vise TOUTE eau, quel que soit son cran (flaque, genoux, profonde, ou non renseigné) : un relevé ne
-  //     renseigne souvent pas le cran, et « rien ne change » sur une eau bien visible ne se comprend pas. Une
-  //     traversée courte (TOLERANCE_ZONE_COUT_M) ne compte pas, comme les zones à coût. Noyée : obstacle DUR
-  //     (_zoneDure) ; traversée seulement si la case « Respecter… » est décochée, elle compte alors comme une eau
-  //     profonde.
+  //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde
+  //     dans le TEMPS estimé seulement (sans case, le plus court passe dans l'eau) ; la case vise TOUTE eau, quel que
+  //     soit son cran (flaque, genoux, profonde, ou non renseigné) : un relevé ne renseigne souvent pas le cran, et
+  //     « rien ne change » sur une eau bien visible ne se comprend pas. Une traversée courte (TOLERANCE_ZONE_COUT_M)
+  //     ne compte pas, comme les zones à coût. Noyée : obstacle DUR (_zoneDure) ; traversée seulement si la case
+  //     « Respecter… » est décochée, elle compte alors comme une eau profonde (temps).
   // 🩸 Sans échelle du plan, aucune chatière ne compte (ni projection ni longueur en mètres) ; l'eau compte quand même
   // (facteurs sur des px). Un ancien plan sans hauteur ni cran : chatière « sous 1 m » (ralentit, évitée seulement si
   // la case est cochée), eau sans cran ni flaque = aucun ralentissement, mais visée par la case (mesurée `eauAutre`).
@@ -383,19 +385,19 @@
       roads || _collecterToutesLesRoads(), undefined, opts);
   }
   // Passages traversés par p1→p2 au niveau `lvl` → { extra (px de ralentissement), penal (px à pénaliser selon les
-  // cases et le brancard), chatieres: [chatière], eauGenoux, eauProfonde, eauAutre (flaque ou cran non renseigné)
-  // (px) } | null.
+  // cases et le brancard ; `extraEau` = part de l'eau dans `extra`, comptée dans le temps, jamais dans le poids),
+  // chatieres: [chatière], eauGenoux, eauProfonde, eauAutre (flaque ou cran non renseigné) (px) } | null.
   function _coutPassagesSegment(ps, p1, p2, lvl) {
     if (!ps || lvl === "transit") return null;
     const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
-    let extra = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, eauAutre = 0, touche = false;
+    let extra = 0, extraEau = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, eauAutre = 0, touche = false;
     const vues = [];
     if (ps.eau) {
       _zonesQuiBloquent(p1, p2, lvl, _zonesCandidates(ps.eau, p1, p2), true).forEach(function(z) {
         const l = _longueurDansPolygone(p1, p2, z.points);
         if (l <= 1e-6 || _areteExemptee(ps.eau.courtes, z, p1, p2)) return;
         touche = true;
-        extra += l * ((EAU_FACTEUR[z.cran] || 1) - 1);
+        extraEau += l * ((EAU_FACTEUR[z.cran] || 1) - 1);
         if (ps.eviter.eau) penal += l;
         if (z.cran === "genoux") eauGenoux += l;
         else if (EAU_FACTEUR[z.cran]) eauProfonde += l;
@@ -415,8 +417,8 @@
       const sousDebout = !(typeof c.h === "number" && c.h >= MASSE_VIDE.debout);
       if ((ps.eviter.chatieres && sous1) || (ps.brancard && sousDebout)) penal += l;
     });
-    return touche ? { extra: extra, penal: penal, chatieres: vues, eauGenoux: eauGenoux, eauProfonde: eauProfonde,
-      eauAutre: eauAutre } : null;
+    return touche ? { extra: extra + extraEau, extraEau: extraEau, penal: penal, chatieres: vues, eauGenoux: eauGenoux,
+      eauProfonde: eauProfonde, eauAutre: eauAutre } : null;
   }
 
   // Niveau d'un morceau de trajet déjà calculé : multi-niveau, celui de ses deux bouts s'il est le même (sinon puits
@@ -1069,7 +1071,8 @@
   // `niveau` facultatif : celui du segment quand l'appelant le connaît (sinon déduit des nœuds).
   // Masse au sol (_coutMasseSegment) : coût selon le vide en plus ; arête COUPÉE (non posée) sous 0,5 m de vide — un
   // morceau découpé hors du passage bas (croisement, calage) garde la sienne. Passages (_coutPassagesSegment : eau,
-  // chatières) : ralentissement plus la pénalité des cases cochées ; jamais coupés.
+  // chatières) : ralentissement des chatières plus la pénalité des cases cochées (l'eau ne ralentit que le temps
+  // estimé, jamais le poids) ; jamais coupés.
   function _addEdge(graph, a, b, longueur, niveau) {
     if (a === b) return;
     const c = _coutZonesArete(graph, a, b, niveau);
@@ -1090,7 +1093,7 @@
       let sp = 0;
       _niveauxArete(graph, a, b, niveau).forEach(function(lvl) {
         const q = _coutPassagesSegment(graph.passages, p1, p2, lvl);
-        if (q) sp = Math.max(sp, q.extra + q.penal * PENALITE_ZONE_COUT);
+        if (q) sp = Math.max(sp, q.extra - q.extraEau + q.penal * PENALITE_ZONE_COUT);
       });
       surcout += sp;
     }
