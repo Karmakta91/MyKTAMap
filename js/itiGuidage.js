@@ -768,10 +768,10 @@
   // à venir (le calcul vise l'arrivée). Montrée en ligne d'action du bandeau (carte et vue 3D : etat().actions) et en
   // pointillé ; retirée une fois le carrefour passé. Pas de voix : le guidage n'en a pas.
   const ALT_APPROCHE_M = 50;
-  let _alt = { vus: new Set(), enCours: false, prop: null };
+  let _alt = { vus: new Set(), enCours: false, prop: null, stats: {} };
   function _oublierAlternative() {
     if (_alt.prop && window.ItiAlternative) window.ItiAlternative.retirer("carrefour");
-    _alt = { vus: new Set(), enCours: false, prop: null };
+    _alt = { vus: new Set(), enCours: false, prop: null, stats: {} };
   }
   function _alternativePermise(road) {
     if (!road || road.urgence || road.evacuation || road.secours || _survol || !window.ItiAlternative) return false;
@@ -805,9 +805,11 @@
       const prefixe = [], suite = [entree];
       road.points.forEach(function(q, i) { (ch.cum[i] < c.s ? prefixe : suite).push(q); });
       prefixe.push(entree);
+      // Abandon : itinéraire changé, autre examen, ou carrefour atteint avant la fin du calcul (rien de proposé).
+      const annule = function() { return _alt !== etatAlt || _road !== road || _sPrev >= c.s; };
       Promise.resolve(window.ItiAlternative.carrefour(road, {
         centre: c.centre, sorties: c.sorties, capIn: c.capIn, capOut: c.capOut, prefixe: prefixe, suite: suite,
-        niveau: Number.isInteger(niv) ? niv : undefined
+        niveau: Number.isInteger(niv) ? niv : undefined, annule: annule, stats: etatAlt.stats
       })).catch(function(err) { console.warn("[ItiGuidage] autre sortie :", err); return null; }).then(function(p) {
         etatAlt.enCours = false;
         if (_alt !== etatAlt || _road !== road || !p) return;

@@ -1551,8 +1551,16 @@ demi-tours en 350 m sous 4 m de bruit).
   catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. La proposition est une action discrète du
   bandeau (`etat().actions`, id `alternative`, lue aussi par la vue 3D en suivi) ; `agir("alternative")` la prend ;
   retirée une fois l'abscisse de sortie du carrefour dépassée de `ZONE_ECART_M`. Consignes de carrefour : `construire`
-  y range `sorties`, `capIn`, `capOut`, `sOut` et `centre`. 🩸 Le calcul bloque le fil 1 à 3 s sur un réseau dense :
-  d'où un examen par carrefour. Limites : un point à éviter n'est que vérifié après coup ; pas de voix (le guidage n'en
+  y range `sorties`, `capIn`, `capOut`, `sOut` et `centre`. **Coût** : ⚠️ contrat — en marche, le calcul ne fige
+  jamais l'app. `Pathfinder.computeRoute(…, { tranches: { budgetMs, annule, stats } })` déroule ses étapes lourdes
+  (graphe, croisements, calage des étapes, Dijkstra, carrefours : générateurs `…G` de `pathfinder.js`, qui cèdent la
+  main tous les 128 tours de boucle) par tranches de 8 ms (`itiAlternative.js > TRANCHE_MS`), le navigateur repris
+  entre deux ; abandon (erreur `ANNULE`, sans passe 2) dès que l'itinéraire change ou que le carrefour est atteint :
+  rien n'est proposé. Sans `tranches` (Y aller, fenêtre Itinéraire, sortie d'urgence…), les mêmes générateurs se
+  déroulent d'un trait (`_courir`) : même résultat, même durée. Mesure (grille de 60 × 60 galeries, 7 080 segments,
+  processeur ×4, `checkup-iti-alternative.js` § coût) : d'un trait, une longue tâche de 640 à 750 ms par examen,
+  proposition en ~0,75 s ; par tranches, aucune longue tâche (tranche la plus longue 12 à 37 ms), proposition en
+  ~2,6 s, même sortie et même écart. Limites : un point à éviter n'est que vérifié après coup ; pas de voix (le guidage n'en
   a pas). Contrôle : `scripts/smoke/checkup-iti-alternative.js`.
 - **Pas de « mode Navigation »** : livré puis retiré le 27/09/2026 (KARMA 3:a). Le guidage ne touche NI
   `MapBearing` NI `WakeLock` : « Plan orienté » (menu Tracker) et l'écran allumé (Réglages) restent les seuls

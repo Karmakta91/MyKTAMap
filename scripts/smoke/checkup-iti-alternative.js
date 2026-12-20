@@ -13,7 +13,8 @@
 // B (en marche) : autre sortie proposée dans le bandeau du guidage avant le carrefour seulement si elle évite un
 // obstacle, un seul examen par carrefour, absente sans obstacle et en urgence, toucher = bascule, retirée une fois le
 // carrefour passé, pointillé sur la carte et dans la vue 3D. Y aller depuis la vue 3D : bandeau et fenêtre au premier
-// plan. Chromium puis WebKit (KTA_MOTEURS).
+// plan. Coût en marche sur un réseau dense, processeur ×4 : aucune longue tâche pendant l'examen (Chromium).
+// Chromium puis WebKit (KTA_MOTEURS).
 // Usage : node scripts/smoke/checkup-iti-alternative.js (SMOKE_PORT pour une autre copie ; IA_SHOTS=<dossier> garde les
 // captures) · code : js/itiAlternative.js, js/itiGuidage.js > _veillerAlternative · doc : tracking.md § Guidage
 // =====================================================================
@@ -463,6 +464,74 @@ async function suite(nav) {
     await comparerAvec(page, ["eviterChatieres"]);
     await capture(page, "a6-comparaison-1024");
     await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]').catch(function () {});
+
+    // ── Coût en marche sur un réseau dense (grille de 60 × 60 galeries, 7 080 segments, un carrefour tous les 10 m),
+    // processeur ralenti ×4 (téléphone) : aucune longue tâche (> 50 ms) pendant l'examen du carrefour, proposition
+    // arrivée. Chromium seul (ralentissement CDP, PerformanceObserver « longtask » absent de WebKit).
+    if (moteurCourant === "chromium") {
+      console.log("— coût en marche (réseau dense, processeur ×4)");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(function () {
+        const e = window.__ia.e, N = 60, pas = 10 * e, c = window.map.getCenter();
+        const x0 = Math.round(c.lng) - 5 * pas, y0 = Math.round(window.PLAN_CONFIG.plan.imageHeight - c.lat) - 30 * pas;
+        const roads = [];
+        for (let i = 0; i < N; i++) {
+          const h = [], v = [];
+          for (let j = 0; j < N; j++) { h.push({ x: x0 + j * pas, y: y0 + i * pas }); v.push({ x: x0 + i * pas, y: y0 + j * pas }); }
+          roads.push({ uid: "rd_ia_h" + i, type: "principal", level: 0, points: h },
+            { uid: "rd_ia_v" + i, type: "principal", level: 0, points: v });
+        }
+        const yL = y0 + 30 * pas;
+        window.__ia = { x: x0, y: yL, e: e, pas: pas };
+        window.setRoads(roads);
+        window.setEditorPoints([{ uid: "pt_ia_ch", id: "Chatière test", nom: "Chatière test", tags: ["chatiere"],
+          x: x0 + 3.5 * pas, y: yL, level: 0 }]);
+        if (typeof window.renderRoads === "function") window.renderRoads();
+        if (typeof window.renderEditorPoints === "function") window.renderEditorPoints();
+        window.__iaPos = { x: x0 - 200 * pas, y: yL };   // hors du trajet : aucun examen avant la mesure
+        const o = window.__ia;
+        window.itineraireYAller(o.x + 40 * pas, o.y, "Arrivée", { origine: { x: o.x, y: o.y, level: 0 } });
+      });
+      await attendre(page, function () {
+        return (window.getRoads() || []).some(function (r) { return r.type === "itinerary"; });
+      }, 120000).catch(function () {});
+      await page.evaluate(function () {
+        window.__iaPos = { x: window.__ia.x - 200 * window.__ia.pas, y: window.__ia.y };
+        const b = document.getElementById("kta-iti-alt-bandeau"); if (b) b.remove();
+      });
+      await page.waitForTimeout(4000);
+      const cdp = await ctx.newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      const cout = await page.evaluate(async function () {
+        const longues = [];
+        const obs = new PerformanceObserver(function (l) {
+          l.getEntries().forEach(function (e) { longues.push(Math.round(e.duration)); });
+        });
+        obs.observe({ entryTypes: ["longtask"] });
+        const o = window.__ia, t0 = performance.now(), avant = window.ItiAlternative.etat().examens;
+        window.__iaPos = { x: o.x + 0.5 * o.pas, y: o.y };
+        window.ItiGuidage.onPosition(window.__iaPos);
+        let prop = null;
+        while (!prop && performance.now() - t0 < 60000) {
+          await new Promise(function (r) { setTimeout(r, 50); });
+          const a = (window.ItiGuidage.etat().actions || []).find(function (x) { return x.id === "alternative"; });
+          if (a) prop = a.label;
+        }
+        const delaiMs = Math.round(performance.now() - t0);
+        await new Promise(function (r) { setTimeout(r, 300); });
+        obs.disconnect();
+        const ia = window.ItiAlternative.etat();
+        return { prop: prop, delaiMs: delaiMs, plusLongue: longues.length ? Math.max.apply(null, longues) : 0,
+          nbSup50: longues.filter(function (d) { return d > 50; }).length, examens: ia.examens - avant,
+          tranches: ia.tranches };
+      });
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      console.log("  ℹ️ " + JSON.stringify(cout));
+      verifier(!!cout.prop && cout.examens === 1, "réseau dense : autre sortie proposée (" + cout.delaiMs + " ms)", cout);
+      verifier(cout.nbSup50 === 0 && cout.tranches && cout.tranches.maxMs < 50,
+        "réseau dense, processeur ×4 : aucune longue tâche pendant l'examen (tranche la plus longue " +
+        Math.round((cout.tranches && cout.tranches.maxMs) || 0) + " ms)", cout);
+    }
 
     verifier(erreurs.length === 0, "aucune erreur de page ni clé manquante", erreurs.slice(0, 4));
   } finally {

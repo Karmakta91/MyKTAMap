@@ -1144,8 +1144,50 @@
   // à coût) : posé AVANT toute arête, l'enrichissement et le calage le relisent dans `graph.zonesCout`.
   // `masses` facultatif (_preparerMasses) et `passages` facultatif (_preparerPassages) : posés avant toute arête, comme
   // `zonesCout`.
-  function _buildGraph(roads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones, ctxPoids, zonesCout,
-                       masses, passages) {
+  // ── Calcul déroulé d'un trait ou par tranches ──────────
+  // ⚠️ contrat : les étapes lourdes d'un calcul (_buildGraphG, _enrichirG, _dijkstraG, _carrefoursSurCheminG,
+  // _grilleAretesG, _grilleSegmentsG, _insertVirtualNodeG, _computeRouteInterneG) sont des générateurs qui cèdent la
+  // main tous les PAS_TRANCHE + 1 tours de boucle (compteur partagé `_pasTranche`). _courir les déroule d'un trait :
+  // calcul normal, même résultat, mêmes appelants synchrones (_buildGraph, _enrichirGrapheAvecCroisements,
+  // _carrefoursSurChemin, _insertVirtualNode…). _parTranches les déroule par tranches de `budgetMs`, le navigateur
+  // repris entre deux (computeRoute(…, { tranches })) : une seule logique, deux façons de la dérouler.
+  // 🩸 Une étape lourde sans `yield` redevient une longue tâche (mesure : checkup-iti-alternative.js § coût).
+  const PAS_TRANCHE = 127;   // masque : cède tous les 128 tours
+  let _pasTranche = 0;
+  function _courir(gen) {
+    let r = gen.next();
+    while (!r.done) r = gen.next();
+    return r.value;
+  }
+  // `t` = { budgetMs (12 par défaut), annule() → true : abandon (erreur de code "ANNULE"), stats { tranches, maxMs } }.
+  function _parTranches(gen, t) {
+    const budget = Number(t.budgetMs) > 0 ? Number(t.budgetMs) : 12;
+    return new Promise(function(resolve, reject) {
+      function tranche() {
+        if (typeof t.annule === "function" && t.annule()) {
+          const e = new Error("Calcul abandonné");
+          e.code = "ANNULE";
+          reject(e);
+          return;
+        }
+        const t0 = performance.now();
+        let r;
+        try {
+          do { r = gen.next(); } while (!r.done && performance.now() - t0 < budget);
+        } catch (err) { reject(err); return; }
+        if (t.stats) {
+          t.stats.tranches = (t.stats.tranches || 0) + 1;
+          t.stats.maxMs = Math.max(t.stats.maxMs || 0, performance.now() - t0);
+        }
+        if (r.done) resolve(r.value); else setTimeout(tranche, 0);
+      }
+      setTimeout(tranche, 0);
+    });
+  }
+
+  function _buildGraph() { return _courir(_buildGraphG.apply(null, arguments)); }
+  function* _buildGraphG(roads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones, ctxPoids, zonesCout,
+                         masses, passages) {
     zonesInacc  = zonesInacc  || [];
     avoidPoints = avoidPoints || [];
     avoidRadius = avoidRadius || 0;
@@ -1192,6 +1234,7 @@
       _ajouterNiveauNode(graph, prevIdx, isJonction ? fromLvl : segLevel);
 
       for (let i = 1; i < road.points.length; i++) {
+        if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
         const p = road.points[i];
         const prevP = road.points[i - 1];
         const isLast = (i === lastPointIdxInRoad);
@@ -1277,9 +1320,11 @@
   }
 
   // Chaque segment dans toutes les cellules de sa bbox élargie de `marge`.
-  function _grilleSegments(graph, segs, marge) {
+  function _grilleSegments(graph, segs, marge) { return _courir(_grilleSegmentsG(graph, segs, marge)); }
+  function* _grilleSegmentsG(graph, segs, marge) {
     const g = new Map();
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const a = graph.nodes[segs[i].a], b = graph.nodes[segs[i].b];
       _cellulesDe(Math.min(a.x, b.x) - marge, Math.min(a.y, b.y) - marge,
                   Math.max(a.x, b.x) + marge, Math.max(a.y, b.y) + marge, GRILLE_ENRICH_PX, function(k) {
@@ -1359,12 +1404,13 @@
   // `pois` / `ctxPois` : ceux passés ensuite à _injecterJonctionsPoi (bouts posés sur un passage entre niveaux).
   // ⚠️ contrat : un lien des étapes 2 et 3 qui croise un obstacle dur n'est pas proposé (_lienCoupe), AVANT le tri
   // des plus proches : le candidat suivant, de son côté du mur, reste possible.
-  function _enrichirGrapheAvecCroisements(graph, pois, ctxPois) {
+  function _enrichirGrapheAvecCroisements(graph, pois, ctxPois) { _courir(_enrichirG(graph, pois, ctxPois)); }
+  function* _enrichirG(graph, pois, ctxPois) {
     // Snapshot AVANT enrichissement, sinon boucle infinie sur les segments virtuels ajoutés.
     const segs = graph.segments.slice();
     // Deux index : bbox brute (+1 px) pour les croisements, bbox élargie de la tolérance pour les T.
-    const grilleCroise = _grilleSegments(graph, segs, 1);
-    const grilleProxi  = _grilleSegments(graph, segs, PROXIMITY_TOLERANCE + 1);
+    const grilleCroise = yield* _grilleSegmentsG(graph, segs, 1);
+    const grilleProxi  = yield* _grilleSegmentsG(graph, segs, PROXIMITY_TOLERANCE + 1);
     let nbCroisements = 0;
     let nbProximites  = 0;
     // Lu une fois : boucles chaudes sur les gros plans.
@@ -1382,6 +1428,7 @@
 
     // ── 1. Croisements stricts ──
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const segA = segs[i];
       const a1 = graph.nodes[segA.a];
       const a2 = graph.nodes[segA.b];
@@ -1451,6 +1498,7 @@
     const relies = new Set();   // bouts qui ont reçu un lien des étapes 2 ou 3
     const propT = [];
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const segA = segs[i];
       if (!bouts.has(segA.a) && !bouts.has(segA.b)) continue;
       const pa = graph.nodes[segA.a], pb = graph.nodes[segA.b];
@@ -1506,6 +1554,7 @@
     // raccordés) ne se relient qu'à ≤ PROXIMITE_INTERIEURS_PX. ──
     const endpointSet = new Set();
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       endpointSet.add(segs[i].a);
       endpointSet.add(segs[i].b);
     }
@@ -1516,6 +1565,7 @@
     const pasExt = Math.max(GRILLE_ENRICH_PX, PROXIMITY_TOLERANCE);
     const grilleExt = new Map();
     for (let i = 0; i < endpoints.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const p = graph.nodes[endpoints[i]];
       const k = Math.floor(p.x / pasExt) + "," + Math.floor(p.y / pasExt);
       let l = grilleExt.get(k);
@@ -1524,6 +1574,7 @@
     }
 
     for (let i = 0; i < endpoints.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const idxA = endpoints[i];
       const pA = graph.nodes[idxA];
       const candE = [];
@@ -1571,6 +1622,7 @@
 
     // Pose des liens retenus : T d'abord, puis bout↔sommet, chacun dans son ordre de proposition.
     for (let k = 0; k < propT.length; k++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const pr = propT[k], proj = pr.proj, segB = segs[pr.j];
       if (!_assezProche(pr.ep, proj.dist)) continue;
       const b1 = graph.nodes[segB.a], b2 = graph.nodes[segB.b];
@@ -1584,6 +1636,7 @@
       nbProximites++;
     }
     for (let k = 0; k < propE.length; k++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const pr = propE[k];
       // Lien d'un bout libre : gardé s'il est parmi les plus proches de l'un de ses bouts libres.
       if (pr.bout && !((bouts.has(pr.a) && _assezProche(pr.a, pr.d)) ||
@@ -1603,14 +1656,15 @@
     // ── 4. Chaînage le long d'un segment : ses nœuds posés, reliés de proche en proche (ordre de t) ──
     // 🩸 Chaque nœud posé n'était relié qu'aux DEUX extrémités du segment (l'arête d'origine reste) : entre deux
     // croisements d'un long segment, l'itinéraire repassait par une extrémité (aller-retour, distance gonflée).
-    poses.forEach(function(l, j) {
-      if (l.length < 2) return;
+    for (const [j, l] of poses) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
+      if (l.length < 2) continue;
       l.sort(function(p, q) { return (p.t - q.t) || (p.idx - q.idx); });
       for (let k = 1; k < l.length; k++) {
         const na = graph.nodes[l[k - 1].idx], nb = graph.nodes[l[k].idx];
         _addEdge(graph, l[k - 1].idx, l[k].idx, _dist(na, nb), segs[j].level);
       }
-    });
+    }
 
     if (_mlOn) {
       console.log("[Pathfinder] Multi-niveau : " + _nbSkipNiveau + " paires skip (niveaux incompatibles)");
@@ -1631,7 +1685,8 @@
   // est sans doute faux). Le plus proche en 2D seul accrochait des clics à un autre étage.
   // Point sans niveau : plus proche en 2D.
   const NIVEAU_TOLERANCE_PX = 40;
-  function _insertVirtualNode(graph, p) {
+  function _insertVirtualNode(graph, p) { return _courir(_insertVirtualNodeG(graph, p)); }
+  function* _insertVirtualNodeG(graph, p) {
     let bestSegIdx = -1;
     let bestProj   = null;
     let bestDist   = Infinity;
@@ -1640,6 +1695,7 @@
     let nivIdx = -1, nivProj = null, nivDist = Infinity;
 
     for (let i = 0; i < graph.segments.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const seg = graph.segments[i];
       if (seg.poi) continue;   // puits d'un POI entre niveaux : on ne part ni n'arrive « en l'air »
       const a = graph.nodes[seg.a];
@@ -1853,7 +1909,7 @@
   // Ordonné sur le COÛT (dist) ; la longueur (lg) suit le même chemin. Sans zone à coût, coût = longueur au bit près
   // (mêmes additions dans le même ordre) : chemins et distances inchangés.
   // → { nodeIndices, totalDistance: longueur, cout, zonesTraversees: Map(zone → px dedans) } | null.
-  function _dijkstra(graph, start, end) {
+  function* _dijkstraG(graph, start, end) {
     const N    = graph.nodes.length;
     const dist = new Array(N).fill(Infinity);
     const lg   = new Array(N).fill(0);
@@ -1865,6 +1921,7 @@
     _tasPousser(tas, 0, start);
 
     while (tas.length) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const e = _tasExtraire(tas);
       const u = e[1];
       if (fait[u] || e[0] !== dist[u]) continue;   // entrée périmée
@@ -1912,9 +1969,10 @@
   // quand ce n'est pas le plan ouvert (sinon APP_CONFIG.scale / getProfondeurNiveau). Ils servent aux
   // carrefours ET au poids des jonctions. `zonesCout` : zones à coût du réseau (_buildGraph), gardées dans les deux
   // passes (un coût ne se relâche pas : il ne bloque jamais).
-  function _computeRouteInterne(waypoints, allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
-                                echelle, profondeurs, jonctions, zonesCout, masses, passages) {
-    const graph = _buildGraph(allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
+  function _computeRouteInterne() { return _courir(_computeRouteInterneG.apply(null, arguments)); }
+  function* _computeRouteInterneG(waypoints, allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
+                                  echelle, profondeurs, jonctions, zonesCout, masses, passages) {
+    const graph = yield* _buildGraphG(allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
                               { echelle: echelle, profondeurs: profondeurs }, zonesCout, masses, passages);
     if (graph.nodes.length === 0) {
       // i18n : code + params, localisé au rendu (interfaceItineraire.js).
@@ -1925,12 +1983,12 @@
       throw e;
     }
     const ctxPuits = { echelle: echelle, profondeurs: profondeurs, corde: !!(jonctions && jonctions.corde) };
-    _enrichirGrapheAvecCroisements(graph, jonctions && jonctions.pois, ctxPuits);
+    yield* _enrichirG(graph, jonctions && jonctions.pois, ctxPuits);
     _injecterJonctionsPoi(graph, jonctions && jonctions.pois, ctxPuits);
 
     const snapResults = [];
     for (let i = 0; i < waypoints.length; i++) {
-      const snap = _insertVirtualNode(graph, waypoints[i]);
+      const snap = yield* _insertVirtualNodeG(graph, waypoints[i]);
       if (!snap) {
         const e = new Error("Impossible de snap le waypoint #" + (i + 1) + " sur le réseau");
         e.code = "SNAP_FAILED";
@@ -1950,7 +2008,7 @@
     for (let i = 0; i < snapResults.length - 1; i++) {
       const a = snapResults[i].nodeIdx;
       const b = snapResults[i + 1].nodeIdx;
-      const result = _dijkstra(graph, a, b);
+      const result = yield* _dijkstraG(graph, a, b);
       if (!result) {
         const e = new Error(
           "Aucun chemin trouvé entre le waypoint #" + (i + 1) + " et le waypoint #" + (i + 2) +
@@ -1986,6 +2044,7 @@
       result.zonesTraversees.forEach(function(px, z) { zonesCumul.set(z, (zonesCumul.get(z) || 0) + px); });
     }
 
+    const carrefours = yield* _carrefoursSurCheminG(graph, fullPath, echelle);
     return {
       path:           fullPath,
       totalDistance:  totalDistance,
@@ -2008,7 +2067,7 @@
           distPx: s.snapDist
         };
       }),
-      carrefours: _carrefoursSurChemin(graph, fullPath, echelle)
+      carrefours: carrefours
     };
   }
 
@@ -2052,9 +2111,10 @@
     return out;
   }
 
-  function _grilleAretes(graph, cell) {
+  function* _grilleAretesG(graph, cell) {
     const g = {};
     for (let i = 0; i < graph.edges.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const vus = {};
       const neigh = graph.edges[i] || [];
       for (let k = 0; k < neigh.length; k++) {
@@ -2127,7 +2187,8 @@
     });
   }
 
-  function _carrefoursSurChemin(graph, path, echelle) {
+  function _carrefoursSurChemin(graph, path, echelle) { return _courir(_carrefoursSurCheminG(graph, path, echelle)); }
+  function* _carrefoursSurCheminG(graph, path, echelle) {
     if (!graph || !Array.isArray(path) || path.length < 2) return [];
     const grille = {};
     function _cle(cx, cy) { return cx + "," + cy; }
@@ -2151,6 +2212,7 @@
     for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + _dist(path[i - 1], path[i]));
     const out = [];
     for (let idx = 0; idx < graph.nodes.length; idx++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const n = graph.nodes[idx];
       const segs = grille[_cle(Math.floor(n.x / GRILLE_CHEMIN_PX), Math.floor(n.y / GRILLE_CHEMIN_PX))];
       if (!segs) continue;
@@ -2164,7 +2226,7 @@
         }
       }
       if (sN === null) continue;
-      if (!grilleA) grilleA = _grilleAretes(graph, cellA);
+      if (!grilleA) grilleA = yield* _grilleAretesG(graph, cellA);
       const sorties = _capsDeSortie(graph, n, grilleA, cellA, R);
       if (sorties.length >= 3) out.push({ x: n.x, y: n.y, sorties: sorties, _s: sN });
     }
@@ -2210,7 +2272,9 @@
   //   respecterInaccessibles (false = SUSPEND les contraintes dures ; absent = respecter) · corde (true =
   //   équipe équipée : les puits sans échelon entre niveaux deviennent praticables) · brancard (true = masse au sol
   //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEau (cases de
-  //   l'itinéraire : passages bas, chatières sous 1 m, eau profonde évités comme une zone à coût).
+  //   l'itinéraire : passages bas, chatières sous 1 m, eau profonde évités comme une zone à coût) · tranches
+  //   ({ budgetMs, annule, stats } : calcul déroulé par tranches rendues au navigateur, _parTranches ; abandon =
+  //   erreur de code "ANNULE", sans passe 2). Sans `tranches`, le calcul se déroule d'un trait.
   // Passe 1 : zones inaccessibles (dur) + évitements (souple) + coût des zones à coût. Échec avec évitements →
   // passe 2 sans eux (le coût reste) ;
   // si elle aboutit : `usedFallback: true` + `avoidedThrough` (points traversés) pour l'UI. Échec de la
@@ -2293,23 +2357,26 @@
     let result          = null;
     let usedFallback    = false;
     let avoidedThrough  = [];
+    const _derouler = opts.tranches
+      ? function(gen) { return _parTranches(gen, opts.tranches); }
+      : function(gen) { return _courir(gen); };
 
     try {
-      result = _computeRouteInterne(
+      result = await _derouler(_computeRouteInterneG(
         waypoints, allRoads, allowedTypes,
         zonesInacc, allAvoidPts, avoidRadius, avoidZones, undefined, undefined, jonctions, zonesCout, masses,
         passages
-      );
+      ));
     } catch(e1) {
-      // Sans évitements, c'est une vraie absence de chemin → on relance.
-      if (!hasAvoidances) throw e1;
+      // Sans évitements, c'est une vraie absence de chemin → on relance. Abandon demandé : rien à relancer.
+      if (!hasAvoidances || (e1 && e1.code === "ANNULE")) throw e1;
 
       console.log("[Pathfinder] Passe 1 echec — tentative passe 2 sans evitements (fallback)");
       try {
-        result = _computeRouteInterne(
+        result = await _derouler(_computeRouteInterneG(
           waypoints, allRoads, allowedTypes,
           zonesInacc, [], 0, [], undefined, undefined, jonctions, zonesCout, masses, passages
-        );
+        ));
         usedFallback = true;
         // Points évités que le chemin final traverse quand même (« Impossible d'éviter : X, Y »).
         avoidedThrough = allAvoidPts.filter(function(ap) {
@@ -2564,7 +2631,7 @@
     const dist = new Array(N).fill(Infinity);
     const fait = new Uint8Array(N);
     dist[start] = 0;
-    // Même tas (distance, indice) que `_dijkstra` : mêmes distances.
+    // Même tas (distance, indice) que `_dijkstraG` : mêmes distances.
     const tas = [];
     _tasPousser(tas, 0, start);
 

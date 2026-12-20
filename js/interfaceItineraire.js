@@ -1303,12 +1303,16 @@ window.itineraireTextesPassages = _textesPassagesTrajet;
 
 // Trajet calculé avec des préférences données, sans rien remplacer (alternative comparée, itiAlternative.js) : mêmes
 // options du moteur que Y aller (_optsEvitement) et mêmes champs de guidage (_champsGuidage). `opts.discret` : sans
-// indicateur de calcul (en marche). → Promise<{ result, road }> ; rejetée s'il n'y a pas de chemin.
+// indicateur de calcul (en marche) ; `opts.tranches` : calcul par tranches (Pathfinder.computeRoute, en marche : le
+// fil n'est jamais bloqué). → Promise<{ result, road }> ; rejetée s'il n'y a pas de chemin ou si le calcul est
+// abandonné (code "ANNULE").
 window.itineraireCalculerAvec = async function(waypoints, avoidPrefs, opts) {
   opts = opts || {};
   if (!window.Pathfinder || !Array.isArray(waypoints) || waypoints.length < 2) throw new Error("pathfinder");
   const result = await (opts.discret ? _sansIndicateur : _withItiComputeLoader)(function() {
-    return window.Pathfinder.computeRoute(waypoints, _optsEvitement(avoidPrefs || _getItiAvoidPrefs(), null));
+    const o = _optsEvitement(avoidPrefs || _getItiAvoidPrefs(), null);
+    if (opts.tranches) o.tranches = opts.tranches;
+    return window.Pathfinder.computeRoute(waypoints, o);
   });
   const road = Object.assign({
     type: "itinerary", points: result.path,

@@ -14,8 +14,9 @@
 // ⚠️ contrat : jamais pour une sortie d'urgence, une évacuation ni un parcours d'équipe (road.urgence / evacuation /
 //   secours). Un seul jeu de préférences, celui de la fenêtre Itinéraire (itineraireGetAvoidPrefs) : les cases de la
 //   petite fenêtre y sont écrites quand le trajet qui les suit est pris (ou ne change rien), jamais sur « Garder ».
-// 🩸 Le calcul bloque le fil 1 à 3 s sur un réseau dense : en marche, un seul examen par carrefour, au plus
-//   MAX_SORTIES calculs, lancé hors du pas (setTimeout) ; jamais pendant qu'une comparaison est montrée.
+// 🩸 Un calcul d'un trait figeait l'app ~0,7 s (réseau dense, téléphone) : en marche, un seul examen par carrefour,
+//   au plus MAX_SORTIES calculs, par tranches de TRANCHE_MS (Pathfinder.computeRoute `tranches`), abandonné si le
+//   carrefour est atteint ; jamais pendant qu'une comparaison est montrée.
 // Doc : docs/architecture/tracking.md § Guidage (alternatives) · docs/ETUDE_GUIDAGE.md · checkup :
 //   scripts/smoke/checkup-iti-alternative.js
 
@@ -32,6 +33,7 @@
   const REVERS_DEG = 30;             // même tolérance que itiGuidage.js > REVERS_DEG
   const TOUT_DROIT_DEG = 25;
   const MAX_SORTIES = 2;
+  const TRANCHE_MS = 8;              // tranche de calcul en marche : bien sous les 50 ms d'une longue tâche
   const CATS = ["chatiere", "eauProfonde", "eauGenoux", "bas", "comble", "effondrement"];
   const HAUT = 'style="min-height:36px;"';   // cible au doigt ≥ 32 px (charte), boutons du bandeau et de la fenêtre
 
@@ -194,14 +196,20 @@
   // `depart` = { waypoints (départ → arrivée du calcul), prefixe (points du trajet actuel gardés devant le calcul ;
   // [] au départ), lien (points entre le préfixe et le calcul), actuel (points du trajet actuel comparés, depuis le
   // dernier point du préfixe), etapes } ; l'autre trajet est comparé depuis ce même point, lien compris. `prefs` :
-  // préférences d'évitement du calcul. opts.discret : sans indicateur.
-  // → Promise<{ ok: true, road (trajet complet, prêt à prendre), result, cmp } | { ok: false, raison: "chemin" }>.
+  // préférences d'évitement du calcul. opts.discret : sans indicateur ; opts.tranches : calcul par tranches
+  // (Pathfinder.computeRoute). → Promise<{ ok: true, road (trajet complet, prêt à prendre), result, cmp } |
+  // { ok: false, raison: "chemin" | "annule" }>.
   async function calculerEtComparer(road, depart, prefs, opts) {
     if (typeof window.itineraireCalculerAvec !== "function") return { ok: false, raison: "chemin" };
     _etat.calculs++;
     let calc;
-    try { calc = await window.itineraireCalculerAvec(depart.waypoints, prefs, { discret: !!(opts && opts.discret) }); }
-    catch (err) { return { ok: false, raison: "chemin", err: (err && err.message) || String(err) }; }
+    try {
+      calc = await window.itineraireCalculerAvec(depart.waypoints, prefs,
+        { discret: !!(opts && opts.discret), tranches: opts && opts.tranches });
+    } catch (err) {
+      const annule = !!(err && err.code === "ANNULE");
+      return { ok: false, raison: annule ? "annule" : "chemin", err: (err && err.message) || String(err) };
+    }
     const prefixe = depart.prefixe || [], lien = depart.lien || [];
     let complet = calc.road;
     if (prefixe.length) {
@@ -472,7 +480,9 @@
   // entrée comprise), suite (de l'entrée à l'arrivée), niveau }. Un calcul par autre sortie (MAX_SORTIES au plus),
   // départ posé à DEPART_SORTIE_M au-delà du bord du carrefour dans l'axe de la sortie, cases « Éviter » cochées. Une
   // sortie n'est proposée que si elle évite un obstacle que la suite traverse, sans en ajouter, et sans revenir par
-  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne.
+  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. ⚠️ contrat : calcul par tranches
+  // (TRANCHE_MS, `c.annule()` → true : abandon, carrefour passé ou itinéraire changé), jamais une longue tâche ;
+  // `c.stats` reçoit { tranches, maxMs } (mesure du checkup).
   // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
   async function carrefour(road, c) {
     if (_interdit(road) || !c || !c.centre || !Array.isArray(c.sorties)) return null;
@@ -500,7 +510,8 @@
       if (Number.isInteger(c.niveau)) dep.level = c.niveau;
       const r = await calculerEtComparer(road, {
         waypoints: [dep, Object.assign({}, arrivee)], prefixe: c.prefixe, lien: [centre], actuel: c.suite, etapes: 0
-      }, prefs, { discret: true });
+      }, prefs, { discret: true, tranches: { budgetMs: TRANCHE_MS, annule: c.annule, stats: c.stats } });
+      if (r.raison === "annule") return null;
       if (!r.ok || !r.result.path.length) continue;
       const rc = (r.result.raccords || [])[0];
       if (rc && rc.distPx / e > SNAP_SORTIE_M) continue;
@@ -515,6 +526,7 @@
       if (pres) continue;
       if (!mieux || r.cmp.dMin < mieux.cmp.dMin) mieux = Object.assign({ cap: cap }, r);
     }
+    if (c.stats) _etat.tranches = Object.assign({}, c.stats);
     if (!mieux) return null;
     const rel = _norm180(mieux.cap - c.capIn);
     const cote = Math.abs(rel) < TOUT_DROIT_DEG ? "toutDroit" : (rel > 0 ? "droite" : "gauche");
