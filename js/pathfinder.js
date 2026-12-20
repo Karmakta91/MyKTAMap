@@ -18,7 +18,7 @@
 //   ensemble par `respecterInaccessibles: false` (case de la modale) ; aucune autre structure ne compte. Zones À
 //   COÛT (TYPES_ZONES_COUT) : évitées dès qu'un autre chemin existe, jamais bloquantes. Masse au sol : coût selon
 //   le vide restant, passage coupé sous 0,5 m (_coutMasseSegment, sol de masseSol.js). Eau et chatières ralentissent ;
-//   cases eviterBas / eviterChatieres / eviterEau = évités comme une zone à coût (_coutPassagesSegment).
+//   cases eviterBas / eviterChatieres / eviterEauCrans (eau par cran) = évités comme une zone à coût.
 // ⚠️ computeRoute → { path:[{x, y, level}], totalDistance, segmentCount, snappedPoints, raccords, carrefours, cout,
 //   zonesTraversees:[{ type, longueurPx, objet }] } ; `cout` ≠ `totalDistance` dès qu'une zone à coût est traversée.
 //   `level` = entier du niveau s'il est UNIVOQUE, sinon null (nœud fusionné multi-niveaux, milieu de jonction).
@@ -99,6 +99,14 @@
   // part laisserait un de ces chemins traverser un type devenu dur.
   const TYPES_ZONES_DURS = ["inaccessible"];
   function _estZoneDure(type) { return TYPES_ZONES_DURS.indexOf(type) >= 0; }
+  // ⚠️ contrat (décision produit) : une eau au cran CRAN_EAU_DUR (galerie noyée, siphon) bloque comme une zone
+  // inaccessible — itinéraire, sortie d'urgence, inter-plans, guidage — et se lève par la même case. Le blocage
+  // tient à l'OBJET (son cran), pas au type : les autres eaux restent traversables. _zoneDure est le seul test d'une
+  // zone (estZoneDure ne juge qu'un type) ; « Vérifier le plan » le lit par zoneDure.
+  const CRAN_EAU_DUR = "noyee";
+  function _zoneDure(z) {
+    return !!z && (_estZoneDure(z.type) || (z.type === "eau" && _cranEau(z) === CRAN_EAU_DUR));
+  }
 
   // ── Zones à coût : Comblé (`remblais`) et effondrement ──────────
   // ⚠️ contrat (décision produit) : une zone mal comprise ou posée à tort ne casse jamais un itinéraire, et un tracé
@@ -274,10 +282,15 @@
   }
 
   // ── Passages bas, chatières, eau : ralentissement et évitement à la demande ──────────
-  // ⚠️ contrat (décision produit) : trois cases de l'itinéraire (opts.eviterBas / eviterChatieres / eviterEau,
+  // ⚠️ contrat (décision produit) : cases de l'itinéraire (opts.eviterBas / eviterChatieres / eviterEauCrans,
   // décochées par défaut). Cochée, la longueur visée pèse comme une zone à coût (PENALITE_ZONE_COUT) : contournée dès
   // qu'un autre chemin existe, traversée sinon, et le résumé le dit — JAMAIS une impasse. Sans case, seul le
-  // ralentissement compte (temps estimé, choix d'un détour plus court en temps).
+  // ralentissement compte : temps estimé, et choix d'un détour plus court en temps pour les chatières et les masses ;
+  // l'EAU, elle, ne pèse pas sur le choix du chemin sans sa case (`extraEau` hors du poids des arêtes : le plus
+  // court passe dans l'eau profonde, l'utilisateur en est averti et choisit, itiAlternative.js). Exception explicite :
+  // `opts.eauPesee` (sortie d'urgence, Évacuer et parcours d'équipe du Secours, leurs replanifications) garde la
+  // règle sûre, le ralentissement de l'eau dans le poids — un détour plus court en temps l'emporte, jamais une
+  // impasse. Jamais déduit de l'appelant : c'est lui qui le passe.
   //   • passage bas : vide d'une masse au sol sous SEUIL_BAS_M (_coutMasseSegment > sousBas), en plus du coût courbé /
   //     ramper qui ne change pas ;
   //   • chatière : POI `chatiere`, hauteur libre de sa fiche (poiChatiere.js > hauteur ; vide = sous 1 m). Le tronçon
@@ -285,16 +298,37 @@
   //     niveau (à CHATIERE_PROJ_M au plus, sinon ignorée), centre du point précis s'il existe. Même grille que la masse
   //     (_facteurVide) mais jamais coupée : une chatière est un passage, même à 0,4 m. Évitée avec la case sous
   //     SEUIL_CHATIERE_M, et par le brancard sous 1,8 m (comme une masse) ;
-  //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde ;
-  //     la case vise « profonde ». Une traversée courte (TOLERANCE_ZONE_COUT_M) ne compte pas, comme les zones à coût.
+  //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde
+  //     dans le TEMPS estimé seulement (sans case, le plus court passe dans l'eau). « Éviter : eau » est une case PAR
+  //     CRAN (opts.eviterEauCrans ⊂ CRANS_EAU_EVITABLES : flaque, genoux, profonde, inconnue = cran non renseigné) ;
+  //     seuls les crans cochés pèsent (_cransEauEvites ; l'ancienne case unique `eviterEau: true` = tous). Une
+  //     traversée courte (TOLERANCE_ZONE_COUT_M) ne compte pas, comme les zones à coût. Noyée : obstacle DUR
+  //     (_zoneDure), sans case ; traversée seulement si la case « Respecter… » est décochée, elle compte alors comme
+  //     une eau profonde (temps et case).
   // 🩸 Sans échelle du plan, aucune chatière ne compte (ni projection ni longueur en mètres) ; l'eau compte quand même
   // (facteurs sur des px). Un ancien plan sans hauteur ni cran : chatière « sous 1 m » (ralentit, évitée seulement si
-  // la case est cochée), eau inconnue = rien.
+  // la case est cochée), eau sans cran ni flaque = aucun ralentissement, mais visée par la case (mesurée `eauAutre`).
   const SEUIL_BAS_M = 1.5;
   const SEUIL_CHATIERE_M = 1;
   const CHATIERE_LONG_M = 1.8;   // même longueur que la 3D (vue3d.js > CHATIERE.long)
   const CHATIERE_PROJ_M = 3;
-  const EAU_FACTEUR = { genoux: 1.5, profonde: 3 };
+  const EAU_FACTEUR = { genoux: 1.5, profonde: 3, noyee: 3 };
+  const CRANS_EAU_EVITABLES = ["flaque", "genoux", "profonde", "inconnue"];
+  // ⚠️ contrat : crans d'eau à éviter d'un jeu d'options ou de préférences → sous-liste de CRANS_EAU_EVITABLES, dans
+  // son ordre. `eviterEauCrans` (options, préférences) ou `eauCrans` (cases gardées sur un itinéraire, `eviter`) fait
+  // foi ; sinon l'ancienne case unique (`eviterEau: true`, `eviter.eau: true`), ou le type `eau` dans les zones à
+  // éviter (avant qu'il ne quitte cette liste), valent tous les crans.
+  function _cransEauEvites(o) {
+    if (!o) return [];
+    const liste = Array.isArray(o.eviterEauCrans) ? o.eviterEauCrans : (Array.isArray(o.eauCrans) ? o.eauCrans : null);
+    if (liste) return CRANS_EAU_EVITABLES.filter(function(c) { return liste.indexOf(c) >= 0; });
+    if (o.eviterEau === true || o.eau === true || (Array.isArray(o.zones) && o.zones.indexOf("eau") >= 0)) {
+      return CRANS_EAU_EVITABLES.slice();
+    }
+    return [];
+  }
+  // Cran d'une zone d'eau compté par les cases : noyée traversée = profonde, sans cran = inconnue.
+  function _cranCase(cran) { return cran === "noyee" ? "profonde" : (cran || "inconnue"); }
   function _facteurChatiere(h) {
     return (typeof h === "number" && h >= MASSE_VIDE.ramper) ? _facteurVide(h) : MASSE_FACTEUR.ramper;
   }
@@ -338,17 +372,15 @@
     const t0 = Math.max(0, (-b - s) / L2), t1 = Math.min(1, (-b + s) / L2);
     return t1 > t0 ? (t1 - t0) * Math.sqrt(L2) : 0;
   }
-  // Passages d'un réseau → { eau (grille _grilleZones, zones à cran genoux / profonde, `courtes`), chatieres, eviter
-  // { bas, chatieres, eau }, brancard } | null s'il n'y a rien à compter.
+  // Passages d'un réseau → { eau (grille _grilleZones, toutes les zones d'eau, `cran` ou null, `courtes`),
+  // chatieres, eviter { bas, chatieres, eau }, brancard } | null s'il n'y a rien à compter.
   function _preparerPassages(zones, pois, roads, echelle, opts) {
     opts = opts || {};
     const eaux = [];
     (Array.isArray(zones) ? zones : []).forEach(function(z) {
       if (!z || z.type !== "eau" || !Array.isArray(z.points) || z.points.length < 3) return;
-      const cran = _cranEau(z);
-      if (!EAU_FACTEUR[cran]) return;
       const zb = _zoneBloquante(z);
-      zb.cran = cran;
+      zb.cran = _cranEau(z);
       eaux.push(zb);
     });
     const chatieres = _chatieresDe(pois, roads, echelle);
@@ -356,8 +388,9 @@
     const eau = eaux.length ? _grilleZones(eaux) : null;
     if (eau) eau.courtes = _traverseesCourtes(roads, eaux, _toleranceZonePx(echelle));
     return {
-      eau: eau, chatieres: chatieres, brancard: opts.brancard === true,
-      eviter: { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true, eau: opts.eviterEau === true }
+      eau: eau, chatieres: chatieres, brancard: opts.brancard === true, eauPesee: opts.eauPesee === true,
+      eviter: { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true,
+        eauCrans: _cransEauEvites(opts) }
     };
   }
   // Passages du plan ouvert (zones de session + calques, POI de session + calques, tous les tracés).
@@ -373,20 +406,27 @@
       roads || _collecterToutesLesRoads(), undefined, opts);
   }
   // Passages traversés par p1→p2 au niveau `lvl` → { extra (px de ralentissement), penal (px à pénaliser selon les
-  // cases et le brancard), chatieres: [chatière], eauGenoux, eauProfonde (px) } | null.
+  // cases et le brancard ; `extraEau` = part de l'eau dans `extra`, comptée dans le temps, jamais dans le poids),
+  // chatieres: [chatière], eauGenoux, eauProfonde, eauFlaque, eauInconnue (cran non renseigné), eauAutre (les deux
+  // derniers ensemble) (px) } | null.
   function _coutPassagesSegment(ps, p1, p2, lvl) {
     if (!ps || lvl === "transit") return null;
     const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
-    let extra = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, touche = false;
+    let extra = 0, extraEau = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, eauFlaque = 0, eauInconnue = 0;
+    let touche = false;
     const vues = [];
     if (ps.eau) {
       _zonesQuiBloquent(p1, p2, lvl, _zonesCandidates(ps.eau, p1, p2), true).forEach(function(z) {
         const l = _longueurDansPolygone(p1, p2, z.points);
         if (l <= 1e-6 || _areteExemptee(ps.eau.courtes, z, p1, p2)) return;
         touche = true;
-        extra += l * (EAU_FACTEUR[z.cran] - 1);
-        if (z.cran === "profonde") { eauProfonde += l; if (ps.eviter.eau) penal += l; }
-        else eauGenoux += l;
+        extraEau += l * ((EAU_FACTEUR[z.cran] || 1) - 1);
+        const c = _cranCase(z.cran);
+        if (ps.eviter.eauCrans.indexOf(c) >= 0) penal += l;
+        if (c === "genoux") eauGenoux += l;
+        else if (c === "profonde") eauProfonde += l;
+        else if (c === "flaque") eauFlaque += l;
+        else eauInconnue += l;
       });
     }
     const x0 = Math.min(p1.x, p2.x), x1 = Math.max(p1.x, p2.x), y0 = Math.min(p1.y, p2.y), y1 = Math.max(p1.y, p2.y);
@@ -402,7 +442,8 @@
       const sousDebout = !(typeof c.h === "number" && c.h >= MASSE_VIDE.debout);
       if ((ps.eviter.chatieres && sous1) || (ps.brancard && sousDebout)) penal += l;
     });
-    return touche ? { extra: extra, penal: penal, chatieres: vues, eauGenoux: eauGenoux, eauProfonde: eauProfonde }
+    return touche ? { extra: extra + extraEau, extraEau: extraEau, penal: penal, chatieres: vues, eauGenoux: eauGenoux,
+      eauProfonde: eauProfonde, eauFlaque: eauFlaque, eauInconnue: eauInconnue, eauAutre: eauFlaque + eauInconnue }
       : null;
   }
 
@@ -431,10 +472,12 @@
 
   // Résumé d'un trajet déjà calculé (fenêtre Itinéraire, sortie d'urgence, feuille de route) → { extraPx
   // (ralentissement en px, à ajouter à la distance pour le temps : masses, eau, chatières), courbePx, ramperPx
-  // (masses), basPx (masse sous SEUIL_BAS_M de vide), eauGenouxPx, eauProfondePx, chatieres: [{ h (m | null),
-  // objet }] dans l'ordre du trajet } ; mêmes mesures que le guidage et que le graphe.
+  // (masses), basPx (masse sous SEUIL_BAS_M de vide), eauGenouxPx, eauProfondePx, eauAutrePx (flaque ou cran non
+  // renseigné), chatieres: [{ h (m | null), objet }] dans l'ordre du trajet } ; mêmes mesures que le guidage et que
+  // le graphe.
   function resumeMasseTrajet(points) {
-    const out = { extraPx: 0, courbePx: 0, ramperPx: 0, basPx: 0, eauGenouxPx: 0, eauProfondePx: 0, chatieres: [] };
+    const out = { extraPx: 0, courbePx: 0, ramperPx: 0, basPx: 0, eauGenouxPx: 0, eauProfondePx: 0, eauAutrePx: 0,
+      eauFlaquePx: 0, eauInconnuePx: 0, chatieres: [] };
     if (!Array.isArray(points) || points.length < 2) return out;
     const masses = _massesDuPlan(false), passages = _passagesDuPlan();
     if (!masses && !passages) return out;
@@ -449,6 +492,7 @@
       const q = passages ? _coutPassagesSegment(passages, a, b, lvl) : null;
       if (!q) continue;
       out.extraPx += q.extra; out.eauGenouxPx += q.eauGenoux; out.eauProfondePx += q.eauProfonde;
+      out.eauAutrePx += q.eauAutre; out.eauFlaquePx += q.eauFlaque; out.eauInconnuePx += q.eauInconnue;
       q.chatieres.forEach(function(c) {
         if (vues.has(c.objet)) return;
         vues.add(c.objet);
@@ -494,7 +538,8 @@
   // Phrases du résumé d'un trajet (resumeMasseTrajet) sur les chatières, l'eau et les passages bas, pour la fenêtre
   // Itinéraire et la feuille de route → [texte]. `eviter` = les cases du calcul ({ bas, chatieres, eau }) : un passage
   // qu'elles visaient et que le trajet prend quand même est dit inévitable ; le passage bas n'est dit qu'avec sa case
-  // (les lignes « courbé / à plat ventre » de la masse le disent déjà). Moins de 0,5 m d'eau : rien.
+  // (les lignes « courbé / à plat ventre » de la masse le disent déjà), l'eau sans ralentissement (flaque, cran non
+  // renseigné) non plus. Moins de 0,5 m d'eau : rien.
   function textesPassages(resume, eviter, echelle) {
     const out = [];
     if (!resume) return out;
@@ -520,11 +565,16 @@
       }
       out.push(txt);
     }
+    // Crans cochés (`ev.eauCrans` ; ancien itinéraire : `ev.eau: true` = tous) : « aucun autre chemin ne l'évite ».
+    // Flaque et eau sans cran ne sont dites que si leur case était cochée.
+    const crans = _cransEauEvites(ev), coche = function(c) { return crans.indexOf(c) >= 0; };
+    const inev = function(c) { return coche(c) ? " " + T("iti.passages.inevitable") : ""; };
     const mg = metres(resume.eauGenouxPx || 0), mp = metres(resume.eauProfondePx || 0);
-    if (mg >= 0.5) out.push(T("iti.passages.eauGenoux", { d: fmt(mg, 0) }));
-    if (mp >= 0.5) {
-      out.push(T("iti.passages.eauProfonde", { d: fmt(mp, 0) }) + (ev.eau ? " " + T("iti.passages.inevitable") : ""));
-    }
+    const ma = metres((coche("flaque") ? resume.eauFlaquePx || 0 : 0) +
+      (coche("inconnue") ? resume.eauInconnuePx || 0 : 0));
+    if (mg >= 0.5) out.push(T("iti.passages.eauGenoux", { d: fmt(mg, 0) }) + inev("genoux"));
+    if (mp >= 0.5) out.push(T("iti.passages.eauProfonde", { d: fmt(mp, 0) }) + inev("profonde"));
+    if (ma >= 0.5) out.push(T("iti.passages.eau", { d: fmt(ma, 0) }) + " " + T("iti.passages.inevitable"));
     const mb = metres(resume.basPx || 0);
     if (ev.bas && mb >= 0.5) out.push(T("iti.passages.bas", { d: fmt(mb, 0) }) + " " + T("iti.passages.inevitable"));
     return out;
@@ -725,7 +775,7 @@
   function _zonesDuresDe(liste) {
     const out = [];
     (Array.isArray(liste) ? liste : []).forEach(function(z) {
-      if (z && _estZoneDure(z.type) && Array.isArray(z.points) && z.points.length >= 3) out.push(_zoneBloquante(z));
+      if (_zoneDure(z) && Array.isArray(z.points) && z.points.length >= 3) out.push(_zoneBloquante(z));
     });
     return out;
   }
@@ -843,10 +893,11 @@
 
   // Types évitables distincts, SAUF les types durs (bloqués d'office) et à coût (évités d'office)
   // → [{ type, label, count }].
+  // ⚠️ contrat (décision produit) : jamais `eau`, réglée par cran dans « Passages difficiles » (eviterEauCrans).
   function _listerTypesZonesEvitables() {
     var counts = {};
     function _compter(z) {
-      if (!z || _estZoneDure(z.type) || _estZoneCout(z.type)) return;
+      if (!z || z.type === "eau" || _zoneDure(z) || _estZoneCout(z.type)) return;
       if (!Array.isArray(z.points) || z.points.length < 3) return;
       counts[z.type] = (counts[z.type] || 0) + 1;
     }
@@ -867,10 +918,12 @@
   function _collecterZonesAEviter(avoidTypes) {
     if (!Array.isArray(avoidTypes) || avoidTypes.length === 0) return [];
     var set = {};
+    // `eau` reste permis ici (évacuation au brancard : avoidZones de ses contraintes) ; les préférences de
+    // l'itinéraire ne le passent plus (interfaceItineraire.js > _getItiAvoidPrefs : repris par les crans).
     avoidTypes.forEach(function(t) { set[t] = 1; });
     var out = [];
     function _pousser(z) {
-      if (!z || _estZoneDure(z.type) || _estZoneCout(z.type) || !set[z.type] || !Array.isArray(z.points) ||
+      if (!z || _zoneDure(z) || _estZoneCout(z.type) || !set[z.type] || !Array.isArray(z.points) ||
           z.points.length < 3) return;
       out.push(_zoneBloquante(z));
     }
@@ -1052,7 +1105,8 @@
   // `niveau` facultatif : celui du segment quand l'appelant le connaît (sinon déduit des nœuds).
   // Masse au sol (_coutMasseSegment) : coût selon le vide en plus ; arête COUPÉE (non posée) sous 0,5 m de vide — un
   // morceau découpé hors du passage bas (croisement, calage) garde la sienne. Passages (_coutPassagesSegment : eau,
-  // chatières) : ralentissement plus la pénalité des cases cochées ; jamais coupés.
+  // chatières) : ralentissement des chatières plus la pénalité des cases cochées (l'eau ne ralentit que le temps
+  // estimé, sauf `eauPesee`) ; jamais coupés.
   function _addEdge(graph, a, b, longueur, niveau) {
     if (a === b) return;
     const c = _coutZonesArete(graph, a, b, niveau);
@@ -1073,7 +1127,7 @@
       let sp = 0;
       _niveauxArete(graph, a, b, niveau).forEach(function(lvl) {
         const q = _coutPassagesSegment(graph.passages, p1, p2, lvl);
-        if (q) sp = Math.max(sp, q.extra + q.penal * PENALITE_ZONE_COUT);
+        if (q) sp = Math.max(sp, q.extra - (graph.passages.eauPesee ? 0 : q.extraEau) + q.penal * PENALITE_ZONE_COUT);
       });
       surcout += sp;
     }
@@ -1134,8 +1188,50 @@
   // à coût) : posé AVANT toute arête, l'enrichissement et le calage le relisent dans `graph.zonesCout`.
   // `masses` facultatif (_preparerMasses) et `passages` facultatif (_preparerPassages) : posés avant toute arête, comme
   // `zonesCout`.
-  function _buildGraph(roads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones, ctxPoids, zonesCout,
-                       masses, passages) {
+  // ── Calcul déroulé d'un trait ou par tranches ──────────
+  // ⚠️ contrat : les étapes lourdes d'un calcul (_buildGraphG, _enrichirG, _dijkstraG, _carrefoursSurCheminG,
+  // _grilleAretesG, _grilleSegmentsG, _insertVirtualNodeG, _computeRouteInterneG) sont des générateurs qui cèdent la
+  // main tous les PAS_TRANCHE + 1 tours de boucle (compteur partagé `_pasTranche`). _courir les déroule d'un trait :
+  // calcul normal, même résultat, mêmes appelants synchrones (_buildGraph, _enrichirGrapheAvecCroisements,
+  // _carrefoursSurChemin, _insertVirtualNode…). _parTranches les déroule par tranches de `budgetMs`, le navigateur
+  // repris entre deux (computeRoute(…, { tranches })) : une seule logique, deux façons de la dérouler.
+  // 🩸 Une étape lourde sans `yield` redevient une longue tâche (mesure : checkup-iti-alternative.js § coût).
+  const PAS_TRANCHE = 127;   // masque : cède tous les 128 tours
+  let _pasTranche = 0;
+  function _courir(gen) {
+    let r = gen.next();
+    while (!r.done) r = gen.next();
+    return r.value;
+  }
+  // `t` = { budgetMs (12 par défaut), annule() → true : abandon (erreur de code "ANNULE"), stats { tranches, maxMs } }.
+  function _parTranches(gen, t) {
+    const budget = Number(t.budgetMs) > 0 ? Number(t.budgetMs) : 12;
+    return new Promise(function(resolve, reject) {
+      function tranche() {
+        if (typeof t.annule === "function" && t.annule()) {
+          const e = new Error("Calcul abandonné");
+          e.code = "ANNULE";
+          reject(e);
+          return;
+        }
+        const t0 = performance.now();
+        let r;
+        try {
+          do { r = gen.next(); } while (!r.done && performance.now() - t0 < budget);
+        } catch (err) { reject(err); return; }
+        if (t.stats) {
+          t.stats.tranches = (t.stats.tranches || 0) + 1;
+          t.stats.maxMs = Math.max(t.stats.maxMs || 0, performance.now() - t0);
+        }
+        if (r.done) resolve(r.value); else setTimeout(tranche, 0);
+      }
+      setTimeout(tranche, 0);
+    });
+  }
+
+  function _buildGraph() { return _courir(_buildGraphG.apply(null, arguments)); }
+  function* _buildGraphG(roads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones, ctxPoids, zonesCout,
+                         masses, passages) {
     zonesInacc  = zonesInacc  || [];
     avoidPoints = avoidPoints || [];
     avoidRadius = avoidRadius || 0;
@@ -1182,6 +1278,7 @@
       _ajouterNiveauNode(graph, prevIdx, isJonction ? fromLvl : segLevel);
 
       for (let i = 1; i < road.points.length; i++) {
+        if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
         const p = road.points[i];
         const prevP = road.points[i - 1];
         const isLast = (i === lastPointIdxInRoad);
@@ -1267,9 +1364,11 @@
   }
 
   // Chaque segment dans toutes les cellules de sa bbox élargie de `marge`.
-  function _grilleSegments(graph, segs, marge) {
+  function _grilleSegments(graph, segs, marge) { return _courir(_grilleSegmentsG(graph, segs, marge)); }
+  function* _grilleSegmentsG(graph, segs, marge) {
     const g = new Map();
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const a = graph.nodes[segs[i].a], b = graph.nodes[segs[i].b];
       _cellulesDe(Math.min(a.x, b.x) - marge, Math.min(a.y, b.y) - marge,
                   Math.max(a.x, b.x) + marge, Math.max(a.y, b.y) + marge, GRILLE_ENRICH_PX, function(k) {
@@ -1349,12 +1448,13 @@
   // `pois` / `ctxPois` : ceux passés ensuite à _injecterJonctionsPoi (bouts posés sur un passage entre niveaux).
   // ⚠️ contrat : un lien des étapes 2 et 3 qui croise un obstacle dur n'est pas proposé (_lienCoupe), AVANT le tri
   // des plus proches : le candidat suivant, de son côté du mur, reste possible.
-  function _enrichirGrapheAvecCroisements(graph, pois, ctxPois) {
+  function _enrichirGrapheAvecCroisements(graph, pois, ctxPois) { _courir(_enrichirG(graph, pois, ctxPois)); }
+  function* _enrichirG(graph, pois, ctxPois) {
     // Snapshot AVANT enrichissement, sinon boucle infinie sur les segments virtuels ajoutés.
     const segs = graph.segments.slice();
     // Deux index : bbox brute (+1 px) pour les croisements, bbox élargie de la tolérance pour les T.
-    const grilleCroise = _grilleSegments(graph, segs, 1);
-    const grilleProxi  = _grilleSegments(graph, segs, PROXIMITY_TOLERANCE + 1);
+    const grilleCroise = yield* _grilleSegmentsG(graph, segs, 1);
+    const grilleProxi  = yield* _grilleSegmentsG(graph, segs, PROXIMITY_TOLERANCE + 1);
     let nbCroisements = 0;
     let nbProximites  = 0;
     // Lu une fois : boucles chaudes sur les gros plans.
@@ -1372,6 +1472,7 @@
 
     // ── 1. Croisements stricts ──
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const segA = segs[i];
       const a1 = graph.nodes[segA.a];
       const a2 = graph.nodes[segA.b];
@@ -1441,6 +1542,7 @@
     const relies = new Set();   // bouts qui ont reçu un lien des étapes 2 ou 3
     const propT = [];
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const segA = segs[i];
       if (!bouts.has(segA.a) && !bouts.has(segA.b)) continue;
       const pa = graph.nodes[segA.a], pb = graph.nodes[segA.b];
@@ -1496,6 +1598,7 @@
     // raccordés) ne se relient qu'à ≤ PROXIMITE_INTERIEURS_PX. ──
     const endpointSet = new Set();
     for (let i = 0; i < segs.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       endpointSet.add(segs[i].a);
       endpointSet.add(segs[i].b);
     }
@@ -1506,6 +1609,7 @@
     const pasExt = Math.max(GRILLE_ENRICH_PX, PROXIMITY_TOLERANCE);
     const grilleExt = new Map();
     for (let i = 0; i < endpoints.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const p = graph.nodes[endpoints[i]];
       const k = Math.floor(p.x / pasExt) + "," + Math.floor(p.y / pasExt);
       let l = grilleExt.get(k);
@@ -1514,6 +1618,7 @@
     }
 
     for (let i = 0; i < endpoints.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const idxA = endpoints[i];
       const pA = graph.nodes[idxA];
       const candE = [];
@@ -1561,6 +1666,7 @@
 
     // Pose des liens retenus : T d'abord, puis bout↔sommet, chacun dans son ordre de proposition.
     for (let k = 0; k < propT.length; k++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const pr = propT[k], proj = pr.proj, segB = segs[pr.j];
       if (!_assezProche(pr.ep, proj.dist)) continue;
       const b1 = graph.nodes[segB.a], b2 = graph.nodes[segB.b];
@@ -1574,6 +1680,7 @@
       nbProximites++;
     }
     for (let k = 0; k < propE.length; k++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const pr = propE[k];
       // Lien d'un bout libre : gardé s'il est parmi les plus proches de l'un de ses bouts libres.
       if (pr.bout && !((bouts.has(pr.a) && _assezProche(pr.a, pr.d)) ||
@@ -1593,14 +1700,15 @@
     // ── 4. Chaînage le long d'un segment : ses nœuds posés, reliés de proche en proche (ordre de t) ──
     // 🩸 Chaque nœud posé n'était relié qu'aux DEUX extrémités du segment (l'arête d'origine reste) : entre deux
     // croisements d'un long segment, l'itinéraire repassait par une extrémité (aller-retour, distance gonflée).
-    poses.forEach(function(l, j) {
-      if (l.length < 2) return;
+    for (const [j, l] of poses) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
+      if (l.length < 2) continue;
       l.sort(function(p, q) { return (p.t - q.t) || (p.idx - q.idx); });
       for (let k = 1; k < l.length; k++) {
         const na = graph.nodes[l[k - 1].idx], nb = graph.nodes[l[k].idx];
         _addEdge(graph, l[k - 1].idx, l[k].idx, _dist(na, nb), segs[j].level);
       }
-    });
+    }
 
     if (_mlOn) {
       console.log("[Pathfinder] Multi-niveau : " + _nbSkipNiveau + " paires skip (niveaux incompatibles)");
@@ -1621,7 +1729,8 @@
   // est sans doute faux). Le plus proche en 2D seul accrochait des clics à un autre étage.
   // Point sans niveau : plus proche en 2D.
   const NIVEAU_TOLERANCE_PX = 40;
-  function _insertVirtualNode(graph, p) {
+  function _insertVirtualNode(graph, p) { return _courir(_insertVirtualNodeG(graph, p)); }
+  function* _insertVirtualNodeG(graph, p) {
     let bestSegIdx = -1;
     let bestProj   = null;
     let bestDist   = Infinity;
@@ -1630,6 +1739,7 @@
     let nivIdx = -1, nivProj = null, nivDist = Infinity;
 
     for (let i = 0; i < graph.segments.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const seg = graph.segments[i];
       if (seg.poi) continue;   // puits d'un POI entre niveaux : on ne part ni n'arrive « en l'air »
       const a = graph.nodes[seg.a];
@@ -1843,7 +1953,7 @@
   // Ordonné sur le COÛT (dist) ; la longueur (lg) suit le même chemin. Sans zone à coût, coût = longueur au bit près
   // (mêmes additions dans le même ordre) : chemins et distances inchangés.
   // → { nodeIndices, totalDistance: longueur, cout, zonesTraversees: Map(zone → px dedans) } | null.
-  function _dijkstra(graph, start, end) {
+  function* _dijkstraG(graph, start, end) {
     const N    = graph.nodes.length;
     const dist = new Array(N).fill(Infinity);
     const lg   = new Array(N).fill(0);
@@ -1855,6 +1965,7 @@
     _tasPousser(tas, 0, start);
 
     while (tas.length) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const e = _tasExtraire(tas);
       const u = e[1];
       if (fait[u] || e[0] !== dist[u]) continue;   // entrée périmée
@@ -1902,9 +2013,10 @@
   // quand ce n'est pas le plan ouvert (sinon APP_CONFIG.scale / getProfondeurNiveau). Ils servent aux
   // carrefours ET au poids des jonctions. `zonesCout` : zones à coût du réseau (_buildGraph), gardées dans les deux
   // passes (un coût ne se relâche pas : il ne bloque jamais).
-  function _computeRouteInterne(waypoints, allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
-                                echelle, profondeurs, jonctions, zonesCout, masses, passages) {
-    const graph = _buildGraph(allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
+  function _computeRouteInterne() { return _courir(_computeRouteInterneG.apply(null, arguments)); }
+  function* _computeRouteInterneG(waypoints, allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
+                                  echelle, profondeurs, jonctions, zonesCout, masses, passages) {
+    const graph = yield* _buildGraphG(allRoads, allowedTypes, zonesInacc, avoidPoints, avoidRadius, avoidZones,
                               { echelle: echelle, profondeurs: profondeurs }, zonesCout, masses, passages);
     if (graph.nodes.length === 0) {
       // i18n : code + params, localisé au rendu (interfaceItineraire.js).
@@ -1915,12 +2027,12 @@
       throw e;
     }
     const ctxPuits = { echelle: echelle, profondeurs: profondeurs, corde: !!(jonctions && jonctions.corde) };
-    _enrichirGrapheAvecCroisements(graph, jonctions && jonctions.pois, ctxPuits);
+    yield* _enrichirG(graph, jonctions && jonctions.pois, ctxPuits);
     _injecterJonctionsPoi(graph, jonctions && jonctions.pois, ctxPuits);
 
     const snapResults = [];
     for (let i = 0; i < waypoints.length; i++) {
-      const snap = _insertVirtualNode(graph, waypoints[i]);
+      const snap = yield* _insertVirtualNodeG(graph, waypoints[i]);
       if (!snap) {
         const e = new Error("Impossible de snap le waypoint #" + (i + 1) + " sur le réseau");
         e.code = "SNAP_FAILED";
@@ -1940,7 +2052,7 @@
     for (let i = 0; i < snapResults.length - 1; i++) {
       const a = snapResults[i].nodeIdx;
       const b = snapResults[i + 1].nodeIdx;
-      const result = _dijkstra(graph, a, b);
+      const result = yield* _dijkstraG(graph, a, b);
       if (!result) {
         const e = new Error(
           "Aucun chemin trouvé entre le waypoint #" + (i + 1) + " et le waypoint #" + (i + 2) +
@@ -1976,6 +2088,7 @@
       result.zonesTraversees.forEach(function(px, z) { zonesCumul.set(z, (zonesCumul.get(z) || 0) + px); });
     }
 
+    const carrefours = yield* _carrefoursSurCheminG(graph, fullPath, echelle);
     return {
       path:           fullPath,
       totalDistance:  totalDistance,
@@ -1998,7 +2111,7 @@
           distPx: s.snapDist
         };
       }),
-      carrefours: _carrefoursSurChemin(graph, fullPath, echelle)
+      carrefours: carrefours
     };
   }
 
@@ -2042,9 +2155,10 @@
     return out;
   }
 
-  function _grilleAretes(graph, cell) {
+  function* _grilleAretesG(graph, cell) {
     const g = {};
     for (let i = 0; i < graph.edges.length; i++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const vus = {};
       const neigh = graph.edges[i] || [];
       for (let k = 0; k < neigh.length; k++) {
@@ -2117,7 +2231,8 @@
     });
   }
 
-  function _carrefoursSurChemin(graph, path, echelle) {
+  function _carrefoursSurChemin(graph, path, echelle) { return _courir(_carrefoursSurCheminG(graph, path, echelle)); }
+  function* _carrefoursSurCheminG(graph, path, echelle) {
     if (!graph || !Array.isArray(path) || path.length < 2) return [];
     const grille = {};
     function _cle(cx, cy) { return cx + "," + cy; }
@@ -2141,6 +2256,7 @@
     for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + _dist(path[i - 1], path[i]));
     const out = [];
     for (let idx = 0; idx < graph.nodes.length; idx++) {
+      if ((++_pasTranche & PAS_TRANCHE) === 0) yield;
       const n = graph.nodes[idx];
       const segs = grille[_cle(Math.floor(n.x / GRILLE_CHEMIN_PX), Math.floor(n.y / GRILLE_CHEMIN_PX))];
       if (!segs) continue;
@@ -2154,7 +2270,7 @@
         }
       }
       if (sN === null) continue;
-      if (!grilleA) grilleA = _grilleAretes(graph, cellA);
+      if (!grilleA) grilleA = yield* _grilleAretesG(graph, cellA);
       const sorties = _capsDeSortie(graph, n, grilleA, cellA, R);
       if (sorties.length >= 3) out.push({ x: n.x, y: n.y, sorties: sorties, _s: sN });
     }
@@ -2199,8 +2315,12 @@
   //   (développés en points via SearchPoints) · avoidRadius px (défaut 100) · avoidZones (types) ·
   //   respecterInaccessibles (false = SUSPEND les contraintes dures ; absent = respecter) · corde (true =
   //   équipe équipée : les puits sans échelon entre niveaux deviennent praticables) · brancard (true = masse au sol
-  //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEau (cases de
-  //   l'itinéraire : passages bas, chatières sous 1 m, eau profonde évités comme une zone à coût).
+  //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEauCrans (cases de
+  //   l'itinéraire : passages bas, chatières sous 1 m, crans d'eau cochés évités comme une zone à coût ; ancienne
+  //   case `eviterEau: true` = tous les crans) · eauPesee (true =
+  //   règle sûre de l'urgence et du Secours : le ralentissement de l'eau pèse sur le choix du chemin) · tranches
+  //   ({ budgetMs, annule, stats } : calcul déroulé par tranches rendues au navigateur, _parTranches ; abandon =
+  //   erreur de code "ANNULE", sans passe 2). Sans `tranches`, le calcul se déroule d'un trait.
   // Passe 1 : zones inaccessibles (dur) + évitements (souple) + coût des zones à coût. Échec avec évitements →
   // passe 2 sans eux (le coût reste) ;
   // si elle aboutit : `usedFallback: true` + `avoidedThrough` (points traversés) pour l'UI. Échec de la
@@ -2283,23 +2403,26 @@
     let result          = null;
     let usedFallback    = false;
     let avoidedThrough  = [];
+    const _derouler = opts.tranches
+      ? function(gen) { return _parTranches(gen, opts.tranches); }
+      : function(gen) { return _courir(gen); };
 
     try {
-      result = _computeRouteInterne(
+      result = await _derouler(_computeRouteInterneG(
         waypoints, allRoads, allowedTypes,
         zonesInacc, allAvoidPts, avoidRadius, avoidZones, undefined, undefined, jonctions, zonesCout, masses,
         passages
-      );
+      ));
     } catch(e1) {
-      // Sans évitements, c'est une vraie absence de chemin → on relance.
-      if (!hasAvoidances) throw e1;
+      // Sans évitements, c'est une vraie absence de chemin → on relance. Abandon demandé : rien à relancer.
+      if (!hasAvoidances || (e1 && e1.code === "ANNULE")) throw e1;
 
       console.log("[Pathfinder] Passe 1 echec — tentative passe 2 sans evitements (fallback)");
       try {
-        result = _computeRouteInterne(
+        result = await _derouler(_computeRouteInterneG(
           waypoints, allRoads, allowedTypes,
           zonesInacc, [], 0, [], undefined, undefined, jonctions, zonesCout, masses, passages
-        );
+        ));
         usedFallback = true;
         // Points évités que le chemin final traverse quand même (« Impossible d'éviter : X, Y »).
         avoidedThrough = allAvoidPts.filter(function(ap) {
@@ -2317,7 +2440,7 @@
       avoidedThrough:  avoidedThrough,
       avoidRadius:     avoidRadius,
       eviter:          { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true,
-                         eau: opts.eviterEau === true }
+                         eauCrans: _cransEauEvites(opts), eau: _cransEauEvites(opts).length > 0 }
     });
   }
 
@@ -2346,7 +2469,7 @@
       throw e;
     }
     const zonesDures = (Array.isArray(opts.zones) ? opts.zones : []).filter(function(z) {
-      return z && _estZoneDure(z.type) && Array.isArray(z.points) && z.points.length >= 3;
+      return _zoneDure(z) && Array.isArray(z.points) && z.points.length >= 3;
     }).map(_zoneBloquante);
     const mursDurs = (Array.isArray(opts.murs) ? opts.murs : []).filter(function(m) {
       return m && Array.isArray(m.points) && m.points.length >= 2;
@@ -2554,7 +2677,7 @@
     const dist = new Array(N).fill(Infinity);
     const fait = new Uint8Array(N);
     dist[start] = 0;
-    // Même tas (distance, indice) que `_dijkstra` : mêmes distances.
+    // Même tas (distance, indice) que `_dijkstraG` : mêmes distances.
     const tas = [];
     _tasPousser(tas, 0, start);
 
@@ -2784,6 +2907,7 @@
     nbObstaclesDurs:   function() { return _collecterObstaclesDurs().length; },
     TYPES_ZONES_DURS:  TYPES_ZONES_DURS.slice(),
     estZoneDure:       _estZoneDure,
+    zoneDure:          _zoneDure,
     TYPES_ZONES_COUT:  TYPES_ZONES_COUT.slice(),
     estZoneCout:       _estZoneCout,
     texteZonesTraversees: texteZonesTraversees,
@@ -2797,7 +2921,11 @@
     // Passages bas, chatières, eau : seuils et facteurs du graphe, phrases du résumé (fenêtre Itinéraire, feuille de
     // route).
     PASSAGES:          { SEUIL_BAS_M: SEUIL_BAS_M, SEUIL_CHATIERE_M: SEUIL_CHATIERE_M, CHATIERE_LONG_M: CHATIERE_LONG_M,
-                         CHATIERE_PROJ_M: CHATIERE_PROJ_M, EAU_FACTEUR: Object.assign({}, EAU_FACTEUR) },
+                         CHATIERE_PROJ_M: CHATIERE_PROJ_M, EAU_FACTEUR: Object.assign({}, EAU_FACTEUR),
+                         CRANS_EAU_EVITABLES: CRANS_EAU_EVITABLES.slice() },
+    // Crans d'eau à éviter d'options, de préférences ou des cases d'un itinéraire (ancienne case unique comprise) :
+    // fenêtre Itinéraire, fenêtre des évitements, itinéraire inter-plans, autre sortie au carrefour.
+    cransEauEvites:    _cransEauEvites,
     textesPassages:    textesPassages,
     // « Vérifier le plan » (verifierPlan.js) : les tests du graphe eux-mêmes, jamais une copie, sinon l'outil et
     // l'itinéraire divergent. ⚠️ contrat : obstaclesDuPlan() → la liste que lit _buildGraph (plan ouvert) ;

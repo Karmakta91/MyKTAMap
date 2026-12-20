@@ -152,6 +152,13 @@ photos restent locales et exportables).
 > publication. `requete(…, { body, progressionEnvoi(envoyes, total) })` passe alors par XMLHttpRequest (fetch ne dit
 > pas l'avancement d'un envoi) : même garde, même origine, mêmes en-têtes, rend une Response. La fin d'une publication
 > (fiche ℹ️, Générateur) se dit par un toast « success » / « error », même fiche fermée.
+> 🔒 **Repère `window.ktaConfirm.texteEchappe === true`** : la fenêtre de confirmation échappe elle-même
+> `message`, `titre`, `okLabel` et `cancelLabel` (balisage seulement avec `opts.html: true`, `ui.md` § Fenêtres de
+> message). Une extension y passe un nom (membre, scénario, organisation) **brut** quand le repère est vrai, et
+> l'échappe par `window.ktaEsc` sinon (app plus ancienne, qui insérait en HTML) : `nom = ktaConfirm.texteEchappe ? v :
+> ktaEsc(v)`, sûr dans les deux sens de livraison. Garanti : le repère ne repasse **jamais** à faux ni ne disparaît
+> (un texte échappé deux fois s'afficherait « l&#39;atelier », un texte non échappé serait du HTML). Sans extension :
+> sans effet. Testé par `check-extensions.js` (repère présent ET échappement réel de la vraie fonction, faux DOM).
 > Ce paragraphe ne décrit que ce que **community** fournit. Comptes, rôles, synchro et
 > chiffrement sont des décisions pro : elles vivent dans `MyKTAMap-pro`.
 
@@ -236,7 +243,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
 | Journal des changements | « Ce qui a changé depuis telle date », horodatage par objet (point, tracé, zone, session…) | Indispensable au local-first et à la résolution des conflits |
 | Source de plans enfichable | Un module peut fournir des plans à la bibliothèque (et leur stockage hors ligne) au lieu de `data/` | Sur une instance connectée, les plans soumis à des droits sont servis par le backend seul |
 | Filtre d'export | Un module peut refuser l'export ZIP d'un plan (ex. plan partagé dont on n'est pas propriétaire) | L'export vit dans community |
-| Effacement à la déconnexion | Un module peut demander l'effacement de ce qu'il a synchronisé, après vérification. **Jamais** les plans importés localement, qui ne viennent pas du backend | Les stores locaux appartiennent à community |
+| Effacement à la déconnexion | Un module peut demander l'effacement de ce qu'il a synchronisé, après vérification. **Jamais** les plans importés localement, qui ne viennent pas du backend. Plan encore ouvert : sa session et sa vue sont gelées avant le retrait (`SessionPersist.oublier`, `KtaVuePlan.oublier`) et plus rien n'est écrit pour lui, ni par le tick ni à la fermeture de la page, jusqu'au plan suivant ; ses décomptes du profil (`myktamap_plan_stats_v1_<id>`) ne sont plus recalculés, le plan n'étant plus au registre. ⚠️ La promesse se résout quand le retrait des sessions est écrit (3 s au plus si le stockage ne répond pas) : l'extension peut recharger aussitôt. Preuves : `check-extensions.js` §6, `checkup-effacement-plan-ouvert.js` | Les stores locaux appartiennent à community |
 | Droit d'import consulté | Le goulot d'import (`ktaKiosqueServeurSeul()`, import simple et multiple) consulte aussi le module : l'admin règle l'import local, et un Lecteur ne crée ni n'importe aucun plan | Le verrou d'import est déjà au goulot, côté community |
 | Publication depuis le Générateur | Prise « plan terminé » : un plan généré reste un brouillon local, puis le module le publie en base sur action du Créateur | Le Générateur vit dans community |
 | Mode Secours partagé | Sortant : l'événement `mktm:secours-scenario-mutated` (déjà émis). Entrant : une prise pour appliquer au scénario une modification reçue d'un autre appareil | Le Mode Secours vit dans community ; seul l'entrant manque |
@@ -586,7 +593,7 @@ pro, utilisables par n'importe quelle extension, **no-op sans extension**) :
 - **Lire la session d'un plan non ouvert** (10/10/2026) : `window.KtaSessionStore.lire(planId)` → JSON texte | null
   (synchrone, depuis la mémoire ; `ids()` liste les plans qui en ont une, `ecrireDurable(planId, brut)` → Promise). Les
   sessions vivent en IndexedDB : `localStorage["myktamap_session_v1_<planId>"]` n'est plus qu'une ancienne copie gardée
-  30 jours après la migration (ou le stockage de repli si IndexedDB est refusé) — une extension qui le lit en direct lit
+  7 jours après la migration (ou le stockage de repli si IndexedDB est refusé) — une extension qui le lit en direct lit
   une version périmée. Détail : `session-data.md` §9.0.
 - **Plusieurs comptes sur un plan** (05/10/2026, audit multi-utilisateur) — sans extension, rien ne change :
   - `appliquerChangements` ne réécrit que les familles touchées (sinon fiche fermée, dessin coupé) ; le tracé /

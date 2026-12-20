@@ -9,7 +9,7 @@
 // champ retiré quand le POI change de type) ; fiche d'une eau (crans appliqués au toucher, rendu plus sombre, retour à
 // « Inconnue ») ; options de l'itinéraire (trois cases décochées par défaut, retenues) ; « Y aller » qui contourne la
 // chatière quand un détour existe, la traverse sinon et le dit (toast, fenêtre Itinéraire, feuille de route) ; eau
-// profonde et passage bas avec leur case. Chromium puis WebKit (KTA_MOTEURS).
+// (tout cran, renseigné ou non) et passage bas avec leur case. Chromium puis WebKit (KTA_MOTEURS).
 // 🩸 check-iti-passages.js teste la règle dans un `vm` ; seul ce parcours voit les vrais registres, fiches et textes.
 // Usage : node scripts/smoke/checkup-iti-passages.js (SMOKE_PORT pour une autre copie ; IP_SHOTS=<dossier> garde les
 // captures) · code : pathfinder.js > _coutPassagesSegment · doc : docs/architecture/multilevel-pathfinding.md
@@ -248,8 +248,8 @@ async function suite(nav) {
         return r.value + (r.checked ? "*" : "");
       });
     });
-    verifier(JSON.stringify(radios) === JSON.stringify(["inconnue*", "flaque", "genoux", "profonde"]),
-      "fiche d'une eau : quatre crans, « Inconnue » cochée par défaut", radios);
+    verifier(JSON.stringify(radios) === JSON.stringify(["inconnue*", "flaque", "genoux", "profonde", "noyee"]),
+      "fiche d'une eau : cinq choix (quatre crans, noyée comprise), « Inconnue » cochée par défaut", radios);
     const fondAvant = await page.evaluate(function () {
       let f = null;
       window.map.eachLayer(function (l) { if (l._ktaUid === "zn_cip" && l.options) f = l.options.fillColor; });
@@ -283,16 +283,21 @@ async function suite(nav) {
     const cases = await page.evaluate(function () {
       const d = document.querySelector(".kta-iti-avoid-details");
       if (d) d.open = true;
-      const ids = ["kta-iti-eviter-bas", "kta-iti-eviter-chatieres", "kta-iti-eviter-eau"];
+      const ids = ["kta-iti-eviter-bas", "kta-iti-eviter-chatieres"];
       const el = document.getElementById("kta-iti-eviter-bas");
       if (el) el.scrollIntoView({ block: "center" });
-      return ids.map(function (id) { const c = document.getElementById(id); return c ? c.checked : null; });
+      return ids.map(function (id) { const c = document.getElementById(id); return c ? c.checked : null; })
+        .concat(Array.prototype.map.call(document.querySelectorAll("input[data-kta-eau-cran]"), function (c) {
+          return c.getAttribute("data-kta-eau-cran") + ":" + c.checked;
+        }));
     });
-    verifier(JSON.stringify(cases) === "[false,false,false]", "options : trois cases « Éviter : … », décochées par défaut", cases);
+    verifier(JSON.stringify(cases) === '[false,false,"flaque:false","genoux:false","profonde:false","inconnue:false"]',
+      "options : « Éviter » passages bas, chatières et l'eau par cran (4 cases), décochées par défaut", cases);
     await capture(page, "c1-options-passages");
     await page.click("#kta-iti-eviter-chatieres");
     const lu = await prefs(page);
-    verifier(lu.eviterChatieres === true && !lu.eviterBas && !lu.eviterEau, "case cochée : retenue sur l'appareil (préférences du plan)", lu);
+    verifier(lu.eviterChatieres === true && !lu.eviterBas && !(lu.eviterEauCrans || []).length,
+      "case cochée : retenue sur l'appareil (préférences du plan)", lu);
     await fermerItineraire(page);
 
     let r = await yAller(page);
@@ -327,15 +332,65 @@ async function suite(nav) {
     r = await yAller(page);
     verifier(r.L === 200, "chatière de 1,2 m, case cochée : pas visée, chemin direct (200 px)", r);
 
-    // ── D. Eau profonde et passage bas ──
-    console.log("— eau profonde et passage bas");
-    await prefs(page, { eviterChatieres: false, eviterEau: true, eviterBas: true });
+    // ── D. Eau et passage bas ──
+    console.log("— eau et passage bas");
+    // Ancienne préférence (case unique, ou « eau » dans les zones à éviter) : reprise en tous les crans.
+    // (eviterEauCrans: undefined = champ retiré : une préférence écrite avant les crans ne l'a pas.)
+    await prefs(page, { eviterChatieres: false, eviterEau: true, eviterEauCrans: undefined, eviterBas: true });
+    await semer(page, { zone: "eau", detour: true });
+    r = await yAller(page);
+    verifier(r.L === 400, "ancienne case « eau » + détour : eau sans profondeur renseignée contournée (400 px)", r);
+    await prefs(page, { eviterEau: false, zones: ["eau"] });
+    await page.evaluate(function () { window.ouvrirItinerairModal(); });
+    await attendre(page, function () { return !!document.querySelector("input[data-kta-eau-cran]"); }, 5000);
+    const migre = await page.evaluate(function () {
+      const d = document.querySelector(".kta-iti-avoid-details");
+      if (d) d.open = true;
+      return { coches: Array.prototype.filter.call(document.querySelectorAll("input[data-kta-eau-cran]"),
+        function (c) { return c.checked; }).length,
+        zoneEau: !!document.querySelector('.kta-iti-avoid-zone-cb[data-ztype="eau"]') };
+    });
+    verifier(migre.coches === 4 && !migre.zoneEau,
+      "« eau » dans les anciennes zones à éviter : reprise dans les 4 crans, absente de « Zones à éviter »", migre);
+    // Une case par cran, cochées au doigt dans la fenêtre Itinéraire : profonde + genoux, flaque décochée.
+    await page.evaluate(function () {
+      document.querySelectorAll("input[data-kta-eau-cran]").forEach(function (c) { if (c.checked) c.click(); });
+    });
+    await page.click('input[data-kta-eau-cran="profonde"]');
+    await page.click('input[data-kta-eau-cran="genoux"]');
+    await capture(page, "d0-crans-eau-390");
+    const luC = await prefs(page);
+    verifier(JSON.stringify(luC.eviterEauCrans) === '["genoux","profonde"]' && (luC.zones || []).indexOf("eau") < 0,
+      "crans cochés : retenus (genoux, profonde), « eau » retirée des zones", luC);
+    await fermerItineraire(page);
     await semer(page, { zone: "eau", cran: "profonde", detour: true });
     r = await yAller(page);
-    verifier(r.L === 400, "case « eau profonde » + détour : eau profonde contournée (400 px)", r);
+    verifier(r.L === 400, "cran profonde coché + détour : eau profonde contournée (400 px)", r);
     await semer(page, { zone: "eau", cran: "genoux", detour: true });
     r = await yAller(page);
-    verifier(r.L === 200, "eau genoux-cuisses : pas visée par la case, chemin direct (200 px)", r);
+    verifier(r.L === 400, "cran genoux coché + détour : eau genoux-cuisses contournée (400 px)", r);
+    await semer(page, { zone: "eau", cran: "flaque", detour: true });
+    r = await yAller(page);
+    verifier(r.L === 200, "flaque décochée : le trajet garde la flaque (200 px)", r);
+    await semer(page, { zone: "eau", detour: true });
+    r = await yAller(page);
+    verifier(r.L === 200, "profondeur inconnue décochée : le trajet garde l'eau sans cran (200 px)", r);
+    // Même préférence dans la fenêtre des évitements (bandeau de guidage) : les mêmes cases cochées.
+    const fen = await page.evaluate(function () {
+      window.ItiAlternative.ouvrirFenetre();
+      const f = document.getElementById("kta-iti-alt-fenetre");
+      const coches = f ? Array.prototype.filter.call(f.querySelectorAll("input[data-iti-alt-eau]"), function (c) {
+        return c.checked; }).map(function (c) { return c.getAttribute("data-iti-alt-eau"); }) : null;
+      return { coches: coches, n: f ? f.querySelectorAll("input[data-iti-alt-eau]").length : 0,
+        zoneEau: !!(f && f.querySelector('[data-iti-alt-zone="eau"]')) };
+    });
+    await capture(page, "d1-fenetre-evitements-crans-390");
+    verifier(fen.n === 4 && JSON.stringify(fen.coches) === '["genoux","profonde"]' && !fen.zoneEau,
+      "fenêtre des évitements : les 4 crans, les mêmes cochés, pas d'« Eau » dans les zones", fen);
+    await page.evaluate(function () {
+      const x = document.querySelector('#kta-iti-alt-fenetre [data-iti-alt-fen="annuler"]'); if (x) x.click();
+    });
+    await prefs(page, { eviterEauCrans: [] });
     await semer(page, { zone: "masse-sol", comble: 0.5, detour: true });
     r = await yAller(page);
     verifier(r.L === 400, "case « passages bas » + masse ½ (vide 1 m) + détour : contournée (400 px)", r);
@@ -343,7 +398,7 @@ async function suite(nav) {
     r = await yAller(page);
     verifier(r.L === 200 && r.warns.some(function (w) { return w.indexOf(r.inevitable) >= 0; }),
       "masse ½ seul chemin : traversée et dite (toast)", r);
-    await prefs(page, { eviterChatieres: false, eviterEau: false, eviterBas: false });
+    await prefs(page, { eviterChatieres: false, eviterEau: false, eviterEauCrans: [], eviterBas: false });
 
     verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 4));
   } finally {

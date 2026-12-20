@@ -5,7 +5,7 @@
  */
 
 // boussoleCalage.js — calage manuel de la boussole, propre à l'appareil, une correction par sens d'écran : « Je
-// regarde le Nord » (face au Nord donné par une autre boussole) ou rose tournée à la main (−90° −5° +5° +90°).
+// regarde le Nord » (face au Nord donné par une autre boussole) ou rose tournée à la main (−90° −5° −1° +1° +5° +90°).
 // Expose : window.KtaBoussoleCalage = { correction(sens), regarderNord(), tourner(deg), raz(), demanderRaz(),
 //   disponible(), cales(), resume(), rendre(el, opts) }.
 // ⚠️ contrat : la correction s'ajoute au cap APRÈS celle de l'écran (tracking.js > _getCorrectedHeading) : boussole,
@@ -13,7 +13,7 @@
 // ⚠️ contrat : une clé d'appareil, `myktamap_boussole_calage_v1` = { "0": c, "90": c, "180": c, "270": c } (degrés
 //   ajoutés au cap, dans ]-180, 180]), lue une fois, écrite à chaque changement. Hors plan, hors session, hors export
 //   du profil (l'erreur est celle de CE capteur) ; « Tout réinitialiser » l'efface avec le reste.
-// ⚠️ contrat : les boutons tournent la ROSE (−5° = vers la gauche) ; la correction du cap est l'opposé, et
+// ⚠️ contrat : les boutons tournent la ROSE (−1°, −5° = vers la gauche) ; la correction du cap est l'opposé, et
 //   `rose tournée vers la gauche` = correction positive (la rose suit rotate(-cap)).
 // 🩸 Sans cap reçu du capteur (PC, capteurs refusés) rien n'est enregistré : un calage pris sur un cap resté à 0
 //   serait faux dès que le capteur répondrait.
@@ -143,9 +143,9 @@
 
   function demanderRaz() {
     if (typeof window.ktaConfirm !== "function") return Promise.resolve(false);   // sans confirmation, rien d'effacé
-    return window.ktaConfirm(esc(t("compass.calage.razTexte")), {
-      titre: esc(t("compass.calage.razTitre")),
-      okLabel: esc(t("compass.calage.raz"))
+    return window.ktaConfirm(t("compass.calage.razTexte"), {
+      titre: t("compass.calage.razTitre"),
+      okLabel: t("compass.calage.raz")
     }).then(function (ok) {
       if (!ok) return false;
       raz();
@@ -184,8 +184,10 @@
     opts = opts || {};
     // Redessiné dans le même hôte : l'ancien écouteur et l'ancien minuteur partent d'abord.
     if (el.__ktaBcalFin) el.__ktaBcalFin();
-    const pas = [[-90, "rotate-ccw", "−90°"], [-5, "rotate-ccw", "−5°"],
-      [5, "rotate-cw", "+5°"], [90, "rotate-cw", "+90°"]];
+    // Six pas sur une rangée, du plus grand vers la gauche au plus grand vers la droite ; le degré sert aux
+    // appareils (iPad) dont le Nord reste faux de quelques degrés après « Je regarde le Nord ».
+    const pas = [[-90, "rotate-ccw", "−90°"], [-5, "rotate-ccw", "−5°"], [-1, "rotate-ccw", "−1°"],
+      [1, "rotate-cw", "+1°"], [5, "rotate-cw", "+5°"], [90, "rotate-cw", "+90°"]];
     el.innerHTML =
       '<div class="kta-bcal">' +
         (opts.titre ? '<div class="kta-bcal-titre">' + window.ktaIcone("compass") + " " +

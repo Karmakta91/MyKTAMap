@@ -21,6 +21,9 @@ const fs = require("fs");
 const lancerNavigateur = require("./navigateur.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
+// Copie de travail sans data/test : le plan synthétique porte un calque de 9 POI fictifs, la matière de ce parcours
+// (sans effet sur le vrai relevé fictif).
+require("./plan-synthetique.js").avecPoi();
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {
@@ -181,8 +184,16 @@ async function relire(page, b64, a) {
 }
 
 (async function main() {
-  const nav = await lancerNavigateur(chromium);
-  const page = await nav.newPage({ viewport: { width: 1200, height: 850 }, acceptDownloads: true });
+  const opts = { viewport: { width: 1200, height: 850 }, acceptDownloads: true };
+  // 🩸 KTA_MOTEURS=webkit : WebKit refuse un Blob en IndexedDB dans un contexte éphémère (le registre n'y garde aucun
+  // ZIP), Safari a toujours un profil : profil persistant jetable (comme checkup-plan-morceaux.js).
+  const m = lancerNavigateur.moteurs();
+  const profil = m.length === 1 && m[0] === "webkit" ?
+    fs.mkdtempSync(require("path").join(require("os").tmpdir(), "kta-plan-hd-")) : null;
+  const nav = profil ? await lancerNavigateur.lancerPersistant("webkit", profil, opts)
+    : await lancerNavigateur(chromium);
+  if (!nav) throw new Error("KTA_MOTEURS=webkit mais WebKit absent (npx playwright install webkit)");
+  const page = profil ? (nav.pages()[0] || await nav.newPage()) : await nav.newPage(opts);
   await page.addInitScript(function (ls) {
     for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
   }, LS_PREGATES);
@@ -395,6 +406,11 @@ async function relire(page, b64, a) {
     pb("exception du harnais : " + (e && e.message));
   } finally {
     await nav.close();
+    if (profil) {
+      // WebKit tient encore le profil un instant après sa fermeture : quelques essais avant d'y renoncer.
+      try { fs.rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+      catch (e) { /* verrou Windows : reste dans le dossier temporaire */ }
+    }
     server.close();
   }
   console.log("");

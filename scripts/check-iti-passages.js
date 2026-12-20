@@ -6,12 +6,14 @@
  * (aucune donnée de data/ ici).
  *
  * Il fige (coûts calculés à la main, échelle 4 px/m, galerie droite de 200 px et détour de 400 px) :
- *   • cases décochées : seul le ralentissement compte (chatière ×1,5 / ×3 sur 1,8 m, eau genoux ×1,5, profonde ×3),
+ *   • cases décochées : seul le ralentissement compte (chatière ×1,5 / ×3 sur 1,8 m ; eau genoux ×1,5, profonde ×3
+ *     dans le TEMPS seulement : l'eau ne fait jamais détourner sans sa case),
  *     la distance rendue reste la vraie ;
  *   • case cochée : contourné dès qu'un autre chemin existe, traversé sinon (jamais « aucun chemin ») et dit
- *     inévitable ; passage bas = vide de masse sous 1,5 m, chatière sous 1 m ou sans hauteur, eau « profonde » ;
+ *     inévitable ; passage bas = vide de masse sous 1,5 m, chatière sous 1 m ou sans hauteur, eau de tout cran ;
  *   • chatière jamais coupée (même à 0,3 m), ignorée loin du tracé, sur un autre niveau ou sans échelle ; brancard ;
- *   • eau : inconnue et flaque sans effet, traversée courte (< 1 m) ignorée, inter-plans (computeRouteOnRoads) ;
+ *   • eau : inconnue et flaque sans ralentissement, la case « eau » vise toute eau (tout cran, renseigné ou non),
+ *     traversée courte (< 1 m) ignorée, inter-plans (computeRouteOnRoads) ;
  *   • résumé (resumeMasseTrajet), ralentissement cumulé du guidage (surcoutMasseTrajet), phrases (textesPassages) ;
  *   • modèle : hauteur de chatière validée (poiChatiere.js), crans d'eau et bleu plus sombre à chaque cran.
  *
@@ -100,19 +102,20 @@ async function route(w, opts) {
       const c = C.appliquer(p, { applicable: true, hauteurLibre: null }) && !("hauteurLibre" in p);
       return a && b && c;
     })());
-    t("crans d'eau : flaque, genoux, profonde ; autre valeur ou autre type = inconnue",
-      JSON.stringify(w.KTA_CRANS_EAU) === JSON.stringify(["flaque", "genoux", "profonde"]) &&
+    t("crans d'eau : flaque, genoux, profonde, noyee ; autre valeur ou autre type = inconnue",
+      JSON.stringify(w.KTA_CRANS_EAU) === JSON.stringify(["flaque", "genoux", "profonde", "noyee"]) &&
+      w.ktaProfondeurEau(eau("noyee")) === "noyee" &&
       w.ktaProfondeurEau(eau("genoux")) === "genoux" && w.ktaProfondeurEau(eau("abysse")) === null &&
       w.ktaProfondeurEau(eau()) === null && w.ktaProfondeurEau({ type: "remblais", profondeurEau: "profonde" }) === null);
     const lum = hex => {
       const n = parseInt(hex.slice(1), 16);
       return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
     };
-    const fonds = [undefined, "flaque", "genoux", "profonde"].map(c =>
+    const fonds = [undefined, "flaque", "genoux", "profonde", "noyee"].map(c =>
       w.ktaResolveStyle("zones", "eau", c ? { profondeurEau: c } : undefined).fillColor);
-    t("rendu : bleu plus sombre à chaque cran (inconnue > flaque > genoux > profonde), par le canon",
+    t("rendu : bleu plus sombre à chaque cran (inconnue > flaque > genoux > profonde > noyée), par le canon",
       fonds.every(f => /^#[0-9a-f]{6}$/i.test(f)) && lum(fonds[0]) > lum(fonds[1]) && lum(fonds[1]) > lum(fonds[2]) &&
-      lum(fonds[2]) > lum(fonds[3]), fonds);
+      lum(fonds[2]) > lum(fonds[3]) && lum(fonds[3]) > lum(fonds[4]), fonds);
     t("ktaStyleOptsZone : cran d'une eau transmis, rien pour une eau inconnue",
       w.ktaStyleOptsZone(eau("profonde")).profondeurEau === "profonde" && w.ktaStyleOptsZone(eau()) === undefined);
   }
@@ -178,22 +181,88 @@ async function route(w, opts) {
   }
 
   // ── Eau ──────────
-  // Zone de 40 px (10 m) en travers de la droite : genoux 200 + 40 × 0,5 = 220 ; profonde 200 + 40 × 2 = 280.
+  // Zone de 40 px (10 m) en travers de la droite. Case décochée : l'eau ne pèse pas sur le choix du chemin (coût =
+  // distance, 200 px), elle ralentit seulement le temps (genoux 40 × 0,5 = 20 px, profonde 40 × 2 = 80 px).
   {
-    for (const cas of [[null, 200], ["flaque", 200], ["genoux", 220], ["profonde", 280]]) {
+    for (const cas of [[null, 0], ["flaque", 0], ["genoux", 20], ["profonde", 80]]) {
       const w = bac({ roads: [droite, detour], zones: [eau(cas[0])] });
       const r = await route(w);
-      t("eau " + (cas[0] || "inconnue") + " : coût " + cas[1] + " px, droite prise, distance 200 px", !r.erreur &&
-        proche(r.cout, cas[1], 1e-6) && proche(r.totalDistance, 200), r.erreur || [r.cout, r.totalDistance]);
+      const res = w.Pathfinder.resumeMasseTrajet(r.path || []);
+      t("eau " + (cas[0] || "inconnue") + " sans case : droite prise au coût de la distance (200 px), temps ralenti de " +
+        cas[1] + " px", !r.erreur && proche(r.cout, 200, 1e-6) && proche(r.totalDistance, 200) &&
+        proche(res.extraPx, cas[1], 1e-6), r.erreur || [r.cout, r.totalDistance, res.extraPx]);
     }
-    let w = bac({ roads: [droite, detour], zones: [eau("profonde")] });
-    let r = await route(w, { eviterEau: true });
-    t("case « eau profonde » : détour pris (400 px)", !r.erreur && proche(r.totalDistance, 400),
-      r.erreur || r.totalDistance);
-    w = bac({ roads: [droite, detour], zones: [eau("genoux")] });
+    {
+      // Détour de 250 px hors de l'eau : plus long que la droite (200 px), plus court que son temps dans une profonde
+      // (280 px). Sans case, le plus court passe dans l'eau profonde.
+      const court = R("rd_court", "principal", [[0, 0], [0, 25], [200, 25], [200, 0]]);
+      const w = bac({ roads: [droite, court], zones: [eau("profonde")] });
+      const r = await route(w);
+      t("eau profonde sans case, détour de 250 px : le plus court passe dans l'eau (200 px)", !r.erreur &&
+        proche(r.totalDistance, 200), r.erreur || r.totalDistance);
+      // Sortie d'urgence et Secours (`eauPesee`) : l'ancienne règle, le ralentissement pèse sur le choix du chemin.
+      let ru = await route(w, { eauPesee: true });
+      t("eauPesee (urgence, Secours) : eau profonde contournée par le détour de 250 px (coût 280 > 250)", !ru.erreur &&
+        proche(ru.totalDistance, 250), ru.erreur || ru.totalDistance);
+      const court2 = R("rd_court2", "principal", [[0, 0], [0, 21], [200, 21], [200, 0]]);
+      for (const cas of [["genoux", 220], [null, 200]]) {
+        const w2 = bac({ roads: [droite, court2], zones: [eau(cas[0])] });
+        ru = await route(w2, { eauPesee: true });
+        t("eauPesee, eau " + (cas[0] || "sans cran") + " : pesée comme avant (coût " + cas[1] + " px < 242), droite prise",
+          !ru.erreur && proche(ru.totalDistance, 200) && proche(ru.cout, cas[1], 1e-6), ru.erreur || [ru.totalDistance, ru.cout]);
+      }
+    }
+    // Ancienne case unique « Éviter : eau » (`eviterEau: true`) = tous les crans (renseigné ou non).
+    let w, r;
+    for (const cran of [null, "flaque", "genoux", "profonde"]) {
+      w = bac({ roads: [droite, detour], zones: [eau(cran)] });
+      r = await route(w, { eviterEau: true });
+      t("ancienne case « eau » sur une eau " + (cran || "sans cran") + " : détour pris (400 px)", !r.erreur &&
+        proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    }
+    // Une case par cran (eviterEauCrans) : profonde + genoux cochées, flaque et inconnue non → la flaque et l'eau
+    // sans cran restent sur le plus court, genoux et profonde sont contournées.
+    for (const cas of [["flaque", 200], [null, 200], ["genoux", 400], ["profonde", 400]]) {
+      w = bac({ roads: [droite, detour], zones: [eau(cas[0])] });
+      r = await route(w, { eviterEauCrans: ["profonde", "genoux"] });
+      t("crans profonde + genoux cochés, eau " + (cas[0] || "sans cran") + " : " + (cas[1] === 200 ? "gardée (200 px)"
+        : "contournée (400 px)"), !r.erreur && proche(r.totalDistance, cas[1]), r.erreur || r.totalDistance);
+    }
+    w = bac({ roads: [droite, detour], zones: [eau()] });
+    r = await route(w, { eviterEauCrans: ["inconnue"] });
+    t("cran « profondeur inconnue » coché : l'eau sans cran est contournée (400 px)", !r.erreur &&
+      proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    w = bac({ roads: [droite, detour], zones: [eau("flaque"), eau("genoux", 40, 60)] });
+    r = await route(w, { eviterEauCrans: ["genoux"] });
+    t("trajet coupé par une flaque et une eau aux genoux, genoux coché : détour (400 px)", !r.erreur &&
+      proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    t("cases gardées sur l'itinéraire : eviter.eauCrans = [\"genoux\"]", !r.erreur && r.eviter &&
+      JSON.stringify(r.eviter.eauCrans) === '["genoux"]' && r.eviter.eau === true, r.eviter);
+    {
+      const C = w.Pathfinder.cransEauEvites, tous = '["flaque","genoux","profonde","inconnue"]';
+      t("migration : ancienne case unique → tous les crans", JSON.stringify(C({ eviterEau: true })) === tous);
+      t("migration : « eau » dans les zones à éviter → tous les crans",
+        JSON.stringify(C({ zones: ["eau", "pente"] })) === tous);
+      t("crans cochés : la liste fait foi (ordre canonique, inconnus écartés)",
+        JSON.stringify(C({ eviterEauCrans: ["profonde", "zz", "flaque"], eviterEau: true, zones: ["eau"] })) ===
+        '["flaque","profonde"]' && JSON.stringify(C({ eviterEauCrans: [] })) === "[]" && C(null).length === 0);
+      const wz = bac({ roads: [droite], zones: [eau("profonde"), Object.assign(eau(), { type: "pente" })] });
+      const types = wz.getAvoidableZoneTypes().map(function (z) { return z.type; });
+      t("« Zones à éviter » : jamais le type eau (réglé par cran plus haut)", types.indexOf("eau") < 0 &&
+        types.indexOf("pente") >= 0, types);
+    }
+    w = bac({ roads: [droite], zones: [eau()] });
     r = await route(w, { eviterEau: true });
-    t("case « eau profonde » sur une eau genoux-cuisses : pas visée (droite, 220 px)", !r.erreur &&
-      proche(r.totalDistance, 200) && proche(r.cout, 220, 1e-6), r.erreur || [r.totalDistance, r.cout]);
+    const resI = w.Pathfinder.resumeMasseTrajet(r.path || []);
+    const txtI = w.Pathfinder.textesPassages(resI, r.eviter);
+    t("eau sans cran, seul chemin, case cochée : passe, 10 m mesurés, sans ralentissement, dite inévitable",
+      !r.erreur && proche(r.totalDistance, 200) && proche(resI.eauAutrePx, 40, 1e-6) &&
+      proche(resI.extraPx, 0, 1e-6) && txtI.length === 1 && txtI[0].indexOf("iti.passages.eau") === 0 &&
+      txtI[0].indexOf("inevitable") > 0, r.erreur || [resI, txtI]);
+    r = await route(w);
+    t("eau sans cran, case décochée : rien n'est dit", !r.erreur &&
+      w.Pathfinder.textesPassages(w.Pathfinder.resumeMasseTrajet(r.path || []), r.eviter).length === 0,
+      r.erreur);
     w = bac({ roads: [droite], zones: [eau("profonde")] });
     r = await route(w, { eviterEau: true });
     t("eau profonde, seul chemin, case cochée : l'itinéraire passe", !r.erreur && proche(r.totalDistance, 200),
@@ -212,9 +281,40 @@ async function route(w, opts) {
     let ro;
     try {
       ro = w.Pathfinder.computeRouteOnRoads([A, B], [droite, detour], { allowedTypes: ["principal"],
-        zones: [eau("profonde")], echelle: ECHELLE, profondeurs: {}, eviterEau: true });
+        zones: [eau()], echelle: ECHELLE, profondeurs: {}, eviterEau: true });
     } catch (e) { ro = { erreur: e.code }; }
-    t("inter-plans (computeRouteOnRoads) : même règle, détour pris", !ro.erreur && proche(ro.totalDistance, 400),
+    t("inter-plans (computeRouteOnRoads) : eau sans cran, même règle, détour pris", !ro.erreur && proche(ro.totalDistance, 400),
+      ro.erreur || ro.totalDistance);
+  }
+
+  // ── Eau noyée (siphon) : obstacle dur, comme une zone inaccessible ──────────
+  {
+    let w = bac({ roads: [droite, detour], zones: [eau("noyee")] });
+    let r = await route(w);
+    t("noyée : contournée sans aucune case (détour, 400 px)", !r.erreur && proche(r.totalDistance, 400),
+      r.erreur || r.totalDistance);
+    w = bac({ roads: [droite], zones: [eau("noyee")] });
+    r = await route(w);
+    t("noyée, seul chemin : aucun itinéraire (jamais traversée)", !!r.erreur, r.erreur || r.totalDistance);
+    r = await route(w, { respecterInaccessibles: false });
+    t("noyée, case « Respecter… » décochée : traversée, temps d'une eau profonde (80 px de plus)", !r.erreur &&
+      proche(r.totalDistance, 200) && proche(w.Pathfinder.resumeMasseTrajet(r.path).extraPx, 80, 1e-6),
+      r.erreur || [r.totalDistance, r.cout]);
+    t("zoneDure : eau noyée oui ; eau profonde, eau sans cran et type « eau » seul non",
+      w.Pathfinder.zoneDure(eau("noyee")) && !w.Pathfinder.zoneDure(eau("profonde")) &&
+      !w.Pathfinder.zoneDure(eau()) && !w.Pathfinder.estZoneDure("eau") &&
+      w.Pathfinder.zoneDure({ type: "inaccessible" }) && w.Pathfinder.nbObstaclesDurs() === 1);
+    w = bac({ roads: [droite, detour], zones: [eau("noyee", 99, 101)] });
+    r = await route(w);
+    t("noyée de 0,5 m de large : dure quand même (aucune tolérance de contour), détour pris", !r.erreur &&
+      proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    w = bac({});
+    let ro;
+    try {
+      ro = w.Pathfinder.computeRouteOnRoads([A, B], [droite, detour], { allowedTypes: ["principal"],
+        zones: [eau("noyee")], echelle: ECHELLE, profondeurs: {} });
+    } catch (e) { ro = { erreur: e.code }; }
+    t("inter-plans (computeRouteOnRoads) : noyée contournée", !ro.erreur && proche(ro.totalDistance, 400),
       ro.erreur || ro.totalDistance);
   }
 
@@ -246,15 +346,27 @@ async function route(w, opts) {
   {
     const pc = lire(".githooks/pre-commit");
     t("branché au pre-commit", /node scripts\/check-iti-passages\.js/.test(pc));
+    const nb = (f, motif) => (lire(f).match(motif) || []).length;
+    t("câblage eauPesee : sortie d'urgence, Y aller en urgence / évacuation et sa replanification, Secours (3 calculs)",
+      nb("js/sortieUrgence.js", /eauPesee: true/g) >= 1 && nb("js/secoursMode.js", /eauPesee: true/g) >= 3 &&
+      nb("js/interfaceItineraire.js", /eauPesee: true/g) >= 3,
+      [nb("js/sortieUrgence.js", /eauPesee: true/g), nb("js/secoursMode.js", /eauPesee: true/g),
+        nb("js/interfaceItineraire.js", /eauPesee: true/g)]);
     const ui = lire("js/interfaceItineraire.js");
-    t("fenêtre Itinéraire : trois cases (eviterBas, eviterChatieres, eviterEau), retenues avec les préférences",
+    t("fenêtre Itinéraire : cases eviterBas, eviterChatieres et l'eau par cran, retenues avec les préférences",
       /"eviterBas", "iti\.passages\.eviterBas"/.test(ui) && /"eviterChatieres", "iti\.passages\.eviterChatieres"/.test(ui) &&
-      /"eviterEau", "iti\.passages\.eviterEau"/.test(ui) && /eviterBas: obj\.eviterBas === true/.test(ui));
+      /itineraireCasesEauHtml\("data-kta-eau-cran"/.test(ui) && /eviterEauCrans: _cransEau\(obj\)/.test(ui) &&
+      /eviterBas: obj\.eviterBas === true/.test(ui));
+    t("fenêtre des évitements : les MÊMES cases d'eau (fonction partagée), le même jeu de préférences",
+      /itineraireCasesEauHtml\("data-iti-alt-eau"/.test(lire("js/itiAlternative.js")) &&
+      /itineraireCransCoches\(fen\.corps, "data-iti-alt-eau"\)/.test(lire("js/itiAlternative.js")));
     const dicos = ["fr", "en", "es"].map(l => JSON.parse(lire("lang/" + l + ".json")));
     const cles = ["iti.passages.title", "iti.passages.eviterBas", "iti.passages.eviterChatieres",
-      "iti.passages.eviterEau", "iti.passages.chatiere1", "iti.passages.chatiereN", "iti.passages.eauGenoux",
+      "iti.passages.eviterEau", "iti.passages.eauFlaque", "iti.passages.eauGenouxCase", "iti.passages.eauProfondeCase",
+      "iti.passages.eauInconnue", "iti.alt.obs.eauFlaque", "iti.alt.obs.eauInconnue", "iti.passages.chatiere1", "iti.passages.chatiereN", "iti.passages.eauGenoux",
       "iti.passages.eauProfonde", "iti.passages.bas", "iti.passages.inevitable", "poiChatiere.label",
-      "eau.profondeur.titre", "eau.cran.inconnue", "eau.cran.flaque", "eau.cran.genoux", "eau.cran.profonde"];
+      "eau.profondeur.titre", "eau.cran.inconnue", "eau.cran.flaque", "eau.cran.genoux", "eau.cran.profonde",
+      "eau.cran.noyee"];
     t("textes en fr / en / es", dicos.every(d => cles.every(k => typeof d[k] === "string" && d[k] &&
       !/<[a-z/]/i.test(d[k]))));
   }

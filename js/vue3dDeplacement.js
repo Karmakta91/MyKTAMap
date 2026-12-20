@@ -13,6 +13,8 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
+  const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
     _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing, _echelleMurs, _estLigne,
@@ -356,8 +358,15 @@
       const fr = Math.max(0, Math.min(1, (sol - ch.de) / (ch.vers - ch.de)));
       baisse = ch.b0 + (baisse - ch.b0) * fr;
     }
+    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
+    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
+    if (e.vue === "plongee") e.dansEau = null;
+    else baisse += _teteSousEau(x, z, baisse);
     e.baisse = baisse;
-    const dy = (e.dy || 0) - baisse + sol;
+    let dy = (e.dy || 0) - baisse + sol;
+    // Dans l'eau, la hauteur d'yeux est lissée (berge raide d'une zone courte : vue3dEau.js > _lisserOeilEau).
+    dy = _lisserOeilEau(x, z, e.oeil + dy, sol + (e.dy || 0) + 0.3, (e.dy || 0) + _cielIci(x, z) - 0.1, e.dy) - e.oeil;
+    _majSousEau(e.oeil + dy);
     e.tete.position.set(x, e.oeil + dy, z);
     e.tete.rotation.set(e.tangage, -cap, 0);
     e.sol.position.set(c.x, 0, c.z);
@@ -570,10 +579,10 @@
     const v = oui !== false;
     if (v === (e.limiter !== false)) return Promise.resolve(v);
     const question = v || (o && o.confirme) || typeof window.ktaConfirm !== "function" ? Promise.resolve(true)
-      : window.ktaConfirm(window.ktaEsc(_t("vue3d.limiterTexte")), {
-        titre: window.ktaEsc(_t("vue3d.limiterTitre")),
-        okLabel: window.ktaEsc(_t("vue3d.limiterOui")),
-        cancelLabel: window.ktaEsc(_t("vue3d.limiterNon"))
+      : window.ktaConfirm(_t("vue3d.limiterTexte"), {
+        titre: _t("vue3d.limiterTitre"),
+        okLabel: _t("vue3d.limiterOui"),
+        cancelLabel: _t("vue3d.limiterNon")
       }).then(function (r) { _rendreFocus(e.boutonLimiter); return r; });
     return question.then(function (accord) {
       if (_e !== e) return null;
@@ -627,15 +636,19 @@
     e.soleil.intensity = l.jour ? SOLEIL.force : 0;
     // Fond clair seulement avec le brouillard clair du Plein jour (il s'y fond) ; sans brouillard (🛡️ décochée), ciel
     // noir comme la nuit (décision produit).
-    const fond = l.jour && _limitee() ? _couleurFixe(_jetonsSombres().neutre) : _couleurFixe("#000000");
+    // Tête sous l'eau (vue3dEau.js > _brumeEau) : brouillard et fond à la teinte de l'eau, courts, même portée non
+    // limitée ; la lampe est atténuée par _lampeGreffe.
+    const eau = haut ? null : _brumeEau();
+    const fond = eau ? eau.couleur
+      : l.jour && _limitee() ? _couleurFixe(_jetonsSombres().neutre) : _couleurFixe("#000000");
     e.scene.fog.color.copy(fond);
     e.scene.background.copy(fond);
     const loin = haut ? e.recul + r + 2 : e.distance;
     // ⚠️ contrat (décision produit) : portée non limitée (🛡️ décochée), aucun brouillard : on voit tout le plan.
     // Le brouillard est repoussé hors de vue plutôt que retiré (scene.fog = null recompilerait tous les shaders).
-    const sansBrume = !_limitee();
-    e.scene.fog.near = sansBrume ? 1e7 : haut ? e.recul + (l.jour ? 0 : r * 0.3) : e.distance * brume;
-    e.scene.fog.far = sansBrume ? 1e7 + 1 : loin;
+    const sansBrume = !_limitee() && !eau;
+    e.scene.fog.near = eau ? eau.near : sansBrume ? 1e7 : haut ? e.recul + (l.jour ? 0 : r * 0.3) : e.distance * brume;
+    e.scene.fog.far = eau ? Math.min(loin, eau.far) : sansBrume ? 1e7 + 1 : loin;
     e.camera.far = loin + (haut ? 10 : 5);
     // 🩸 En vue d'édition, le plan proche suit le recul (PROCHE_PAR_RECUL), sans saut : à 5 cm pour 150 m de recul
     // (cas du téléphone, 🛡️ recochée à chaque ouverture), la profondeur ne séparait plus l'eau du sol (10 cm d'écart
@@ -942,6 +955,9 @@
   // de plus de MASSE.marche (contrat de _pas).
   function _chuteDepuis(s0) {
     const e = _e, s1 = _solPlace();
+    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas.
+    const ici = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
+    if (e.dansEau || (ici && ici.eau)) return;
     if (s0 - s1 > MASSE.marche) {
       const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
       e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
@@ -1670,7 +1686,7 @@
     return o ? _ouvrirFicheObjet(o) : false;
   }
 
-  Object.assign(V, { _allerNiveau, _annoncerNiveau, _appliquerGreffeReglages, _appliquerPortee, _appliquerRendu,
+  Object.assign(V, { _mouvementReduit, _allerNiveau, _annoncerNiveau, _appliquerGreffeReglages, _appliquerPortee, _appliquerRendu,
     _appliquerVue, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis, _coince, _degager, _diagPlan,
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,

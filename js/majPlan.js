@@ -457,11 +457,11 @@ window.MajPlan = (function () {
     const CS = window.CalqueSession;
     const rendus = etat.rendus.filter(function (id) { return CS.estRapatrie(id); });
     if (!rendus.length && !etat.uids.length) return;
-    const ok = await window.ktaConfirm(esc(t(partage ? "maj.nettoyage.texteEquipe" : "maj.nettoyage.texte",
-      { calques: rendus.length, objets: etat.uids.length })), {
-      titre: esc(t("maj.nettoyage.titre")),
-      okLabel: esc(t("maj.nettoyage.oui")),
-      cancelLabel: esc(t("maj.nettoyage.non"))
+    const ok = await window.ktaConfirm(t(partage ? "maj.nettoyage.texteEquipe" : "maj.nettoyage.texte",
+      { calques: rendus.length, objets: etat.uids.length }), {
+      titre: t("maj.nettoyage.titre"),
+      okLabel: t("maj.nettoyage.oui"),
+      cancelLabel: t("maj.nettoyage.non")
     });
     if (!ok) return;
     let n = 0;

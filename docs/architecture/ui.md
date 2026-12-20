@@ -160,7 +160,7 @@ réponse l'enveloppe dans une `Promise` résolue par son `onClose` ou ses bouton
 
 | Besoin | Outil | Règle |
 |---|---|---|
-| Message à **lire pour agir** (erreur qui bloque, consigne) | `window.ktaAlerte(message, opts)` → `Promise` (résolue à la fermeture) | message **texte** (échappé, retours à la ligne gardés) ; `opts.html: true` pour un message déjà sûr ; `opts.type: "erreur"`, `opts.titre`, `opts.okLabel`, `opts.zIndex` |
+| Message à **lire pour agir** (erreur qui bloque, consigne) | `window.ktaAlerte(message, opts)` → `Promise` (résolue à la fermeture) | message, titre et libellé en **texte** (échappés, retours à la ligne gardés), aucune option `html` ; `opts.type: "erreur"`, `opts.titre`, `opts.okLabel`, `opts.zIndex` |
 | **Choix** (oui / non, saisie) | `window.ktaConfirm(message, opts)` → `Promise<boolean>` | voir le contrat ci-dessous |
 | **Confirmer** ce qui vient de se passer | `window.OOMGuard.showToast(msg, type, opts)` | `type` = `info` / `success` (une réussite) / `warn` / `error` ; réglage de notifications ci-dessous |
 
@@ -168,17 +168,26 @@ réponse l'enveloppe dans une `Promise` résolue par son `onClose` ou ses bouton
 - `opts.choix` (boutons radio, titre et aide en `textContent`) : `aucunParDefaut` = rien de coché, OK inactif tant
   qu'on n'a pas choisi ; l'`okLabel` d'une option devient le texte du bouton OK (en `textContent`) quand elle est
   cochée — le bouton dit l'action choisie, « Annuler » ferme sans rien faire.
-- ⚠️ **`message`, `opts.titre`, `opts.okLabel`, `opts.cancelLabel` sont insérés en HTML** (voulu : des appelants
-  passent `<b>`, `<br>`, classes `.kta-tx-*`). **Toute donnée d'utilisateur ou de fichier** (nom de plan, de dossier,
-  de fichier, libellé de point) passe par `window.ktaEsc` **avant** d'entrer dans le message — typiquement
-  `I18n.t("cle", { nom: window.ktaEsc(plan.name) })`. Pour un texte brut, préférer `ktaAlerte` (elle échappe).
-  🛡️ `scripts/check-xss.js` §6 refuse, hors échappeur, dans le 1er argument d'un appel **ou dans la dernière
-  affectation de la variable** qui le porte (`msg`) : une propriété de donnée (`.name`, `.nom`, `.label`, `.libelle`,
-  `.titre`, `.title`, `.displayName`, `.version`, `.message`, `.planName`, `.pseudo`, `.fileName`) et une variable
-  de donnée (`nom`, `label`, `planName`, `fichier`, `version`, `err`, `msg`…) posée en paramètre i18n ou concaténée.
-  Il refuse aussi l'option `html` de `ktaAlerte` (aucun appelant). Second passage du 14/10/2026 : les ~235 appels
-  relus (70 `ktaConfirm`, 165 `ktaAlerte`), une version serveur non échappée corrigée (`updateChecker.js`), aucun
-  défaut d'empilement : les fenêtres ouvertes au-dessus de 100002 qui posent une question passent `opts.zIndex`.
+- 🔒 **Texte par défaut** : `message`, `opts.titre`, `opts.okLabel`, `opts.cancelLabel` sont **échappés**
+  (`ktaEsc`), retours à la ligne gardés (`white-space: pre-line`). Un nom de plan, de dossier, de fichier ou de point
+  s'y passe **brut** — `I18n.t("cle", { nom: plan.name })` ; l'échapper avant afficherait « l&#39;atelier ».
+- `opts.icone` / `opts.okIcone` : nom d'icône (`ktaIcone`) posé devant le titre / le libellé du bouton OK, sans
+  balisage à passer.
+- `opts.html: true` : les quatre textes sont insérés **tels quels**, pour un balisage voulu — cases et liste de la
+  sélection multiple (`selectionZone.js`), pertes d'Additionner, `<select>` du Générateur, clé i18n à `<strong>` du
+  recalage Secours, records de Cavale. **Toute donnée d'utilisateur ou de fichier** y passe alors par
+  `window.ktaEsc` chez l'appelant. Pour un texte à lire seulement, `ktaAlerte` (texte, sans option `html`).
+- 🛡️ `scripts/check-xss.js` (pré-commit et CI, bloquant), lu dans chaque appel de `js/` et `addons/` — arguments, et
+  pour une variable sa dernière affectation avant l'appel, un niveau plus loin pour les variables qu'elle cite :
+  §6 **sans `html`**, refuse un balisage (littéral `<b>`, entité, `ktaIcone()`, clé i18n dont une langue en porte)
+  et tout échappeur (double échappement) ; **avec `html`**, refuse une donnée brute hors échappeur (propriété
+  `.name`, `.nom`, `.label`, `.libelle`, `.titre`, `.displayName`, `.version`, `.planName`… ou variable `nom`,
+  `fichier`, `version`, `err`, `msg`… en paramètre i18n ou concaténée ; une propriété seulement testée dans un
+  ternaire ne compte pas) ; **cliquet** `PLAFOND_HTML` sur le nombre d'appels `html` (`--liste` les montre) ; refuse
+  l'option `html` de `ktaAlerte`. §7 : même règle « donnée brute » sur le 1er argument de chaque `bindTooltip`
+  (Leaflet rend l'infobulle en HTML ; l'aperçu « Voir sur la carte » de l'Éditeur de données échappe le nom du point).
+  §8 : `ktaConfirm` et `ktaAlerte` exécutés sur un faux DOM (nom piégé rendu en texte, `html` rendu tel quel,
+  icônes). Les fenêtres ouvertes au-dessus de 100002 qui posent une question passent `opts.zIndex`.
 - `opts.sansAnnuler` : un seul bouton (c'est `ktaAlerte`) ; le **clic sur le fond ne ferme pas** (message à lire).
 - `opts.zIndex` : appelant ouvert au-dessus de 100002 (éditeur de légende, 100050) — sinon fenêtre invisible.
 - `opts.caseACocher = {label, coche}`, `opts.nombre = {label, valeur, min, max}`,
@@ -203,7 +212,9 @@ liseré `--kta-ok`), jamais en `warn` : ⚠️ sur une réussite ment sur ce qui
 `opts.action` `{ libelle, onClick }` ajoute un bouton (`kta-btn kta-btn-ghost kta-btn-small kta-toast-action`, seul
 élément touchable de la pile avec la croix) : le toucher ferme le toast et lance l'action ; un toast à bouton reste
 10 s (ignoré avec `opts.groupe`). Exemple : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
-- **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée), le plus récent en bas, **3 visibles
+- **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée ; sous le bandeau de guidage et le
+  panneau de comparaison des itinéraires quand ils sont là, carte comme vue 3D : `tracking.md` § Guidage — jamais
+  sur un bouton, la pile laissant passer les touchers), le plus récent en bas, **3 visibles
   au plus** ; au-delà, le plus ancien part, une erreur en dernier. Un message identique déjà affiché redescend au
   lieu de doubler. `info` et `success` partent seuls après 6 s, `warn` et `error` après 10 s. Le plus récent
   porte l'id `#kta-toast`. Échap ferme le plus récent. Couleurs : jetons seulement (bloc « Toasts empilés » de
@@ -2675,8 +2686,18 @@ icônes.
 - **Bandeau de guidage** (`_e.bandeau`) : le bandeau de la carte (`#kta-guid-bandeau`, `style.css >
   .kta-guid-bandeau`), posé dans la vue avec la classe de placement `.kta-v3d-bandeau` (`css/vue3d.css` : position
   absolue sous la rangée du haut, au lieu de fixée à l'écran ; boutons d'écart à 44 px) ; caché sans itinéraire.
-  Même habillage, même croix, mêmes liserés (orange en écart, rouge en urgence ou près d'un danger), aucune marque
-  d'aperçu en mode libre. Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
+  Même habillage, même croix et, dessous dans la même colonne (`.kta-guid-cote`), le bouton « Évitements et autres
+  itinéraires » (`.kta-guid-evitements`, icône `split`, 34 px de haut au moins chacun ; colonne cachée en urgence et en
+  survol) ; mêmes liserés (orange en écart, rouge en urgence ou près d'un danger), aucune marque d'aperçu en mode
+  libre. Bandeau absent juste après « Y aller » (guidage coupé, position inconnue) : pastille `.kta-guid-pastille`
+  centrée sous l'en-tête (2D) ou sous la rangée du haut (`--kta-v3d-sous-rangee`, 3D), deux cibles de 36 px :
+  `.kta-guid-pastille-ouvrir` et sa croix `.kta-guid-fermer` (icône `x`) à droite — `tracking.md` § Guidage. Bouton
+  « Évitements » allumé (bandeau et pastille, `aria-pressed="true"`, un autre itinéraire reste dessiné) : icône et
+  libellé `--kta-accent-texte` ; le liseré suit la forme qui l'entoure, jamais un rectangle sur un bord — dans le
+  bandeau, anneau arrondi `--kta-accent` en retrait sur fond `--kta-accent-fond` (`::after`) ; dans la pastille, fond
+  `--kta-accent-fond` et liseré `--kta-accent` sur la pilule entière, croix comprise (`:has`), filet
+  `--kta-accent-bord` avant la croix. Focus clavier : anneau `--kta-focus` en retrait (l'`overflow` de la pastille
+  rognerait un anneau extérieur), qui suit la moitié de pilule de chaque bouton. Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
   `--kta-v3d-sous-haut`, qui le compte, il descendait à chaque appel) ; les toasts et la fiche passent dessous. Ce
   qu'il dit : `vue3d.md` § Guidage.
   Bandeau 2D et écran XL : même encart sous la consigne (12,5 px, `--kta-texte-2`, filet `--kta-bordure` en 2D),

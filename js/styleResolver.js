@@ -44,11 +44,12 @@
     },
     zones: {
       // Eau : bleu plus sombre à chaque cran de profondeur (`opts.profondeurEau`, ktaProfondeurEau) ; inconnue = le
-      // bleu de base. Une couleur choisie dans la Légende remplace tous les crans.
+      // bleu de base, noyée = le plus foncé. Une couleur choisie dans la Légende remplace tous les crans.
       eau:          { color: "#0066aa", fillColor: "#3aa9e8", fillOpacity: 0.7, weight: 3, opacity: 1,
                       _crans: { flaque:   { color: "#005a99", fillColor: "#2f95d8" },
                                 genoux:   { color: "#004a85", fillColor: "#1f74bf" },
-                                profonde: { color: "#003366", fillColor: "#0f4f94" } } },
+                                profonde: { color: "#003366", fillColor: "#0f4f94" },
+                                noyee:    { color: "#001d42", fillColor: "#082f66" } } },
       remblais:     { color: "#3a3a44", fillColor: "#5a5a68", fillOpacity: 0.7, weight: 3, opacity: 1 },
       effondrement: { color: "#cc0000", fillColor: "#ff3333", fillOpacity: 0.7, weight: 3, opacity: 1 },
       // Hachures = `_motif` peint en CanvasPattern (_motifCanvas) sur le fond `fillColor` : rayures
@@ -122,6 +123,16 @@
       // ⚠️ Aucun rôle d'obstacle : ni itinéraire, ni tracker, ni vue 3D (clé absente de leurs tables).
       "arc": { color: "#1e3a8a", fillColor: "#1e3a8a", fillOpacity: 1, weight: 6, opacity: 1, isPolyline: true,
                rayures: { color: "#cc0000" } }
+    },
+    // Tracés CALCULÉS, jamais saisis ni exportés : catégorie à part, hors de ktaStyleBuiltins("traces") (conversion,
+    // KML, légende ne les voient pas).
+    calcules: {
+      // Autre itinéraire comparé (itiAlternative.js > montrer, ruban de la vue 3D) : magenta de la charte
+      // (--kta-magenta du thème sombre ; une carte ne change pas de couleurs avec le thème), en POINTS ronds — jamais
+      // les tirets 10 6 de la jonction, du même magenta — sur un `halo` sombre (≥ 3:1 sur un plan clair, que le
+      // magenta seul n'atteint pas).
+      "itinerary-alt": { color: "#ff4ecb", weight: 6, opacity: 1, dashArray: "1 11", lineCap: "round",
+                         halo: "#0a0d18", smoothFactor: 1.5 }
     }
   };
 
@@ -565,9 +576,11 @@
     return !!zone && zone.type === "masse-sol" && zone.nature === "non-exploitee" && window.ktaCombleZone(zone) > 0;
   };
   // ⚠️ contrat : crans de profondeur d'une zone `eau` (champ `profondeurEau`, absent = inconnue), du moins au plus
-  // profond : flaque (< 0,3 m), genoux (genoux-cuisses, 0,3 à 1 m), profonde (> 1 m). Lu par la carte, la fiche, les
-  // exports et l'itinéraire (pathfinder.js > EAU_FACTEUR) ; personne ne relit le champ en direct.
-  window.KTA_CRANS_EAU = ["flaque", "genoux", "profonde"];
+  // profond : flaque (< 0,3 m), genoux (genoux-cuisses, 0,3 à 1 m), profonde (> 1 m), noyee (galerie noyée jusqu'au
+  // plafond, siphon : aucune surface d'air). Lu par la carte, la fiche, les exports, l'itinéraire (pathfinder.js >
+  // EAU_FACTEUR ; noyee y est un obstacle DUR : zoneDure) et la vue 3D (vue3d.js > EAU) ; personne ne relit le champ
+  // en direct. Un cran ajouté se place à son rang : l'ordre est celui de la fiche et des teintes.
+  window.KTA_CRANS_EAU = ["flaque", "genoux", "profonde", "noyee"];
   window.ktaProfondeurEau = function (zone) {
     if (!zone || zone.type !== "eau") return null;
     return window.KTA_CRANS_EAU.indexOf(zone.profondeurEau) >= 0 ? zone.profondeurEau : null;

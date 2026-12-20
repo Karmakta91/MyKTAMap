@@ -276,8 +276,10 @@ droite, cause non prouvée). Le calage manuel corrige cette erreur, quelle qu'el
 - **Deux méthodes** : « Je regarde le Nord » (l'utilisateur se met face au Nord donné par une autre boussole ; la
   correction ramène le cap affiché à 0°, d'après la moyenne circulaire du cap sur la dernière seconde — échantillons
   relevés toutes les 250 ms par le bloc affiché, ceux à plus de 20° du cap actuel ou d'un autre sens d'écran écartés,
-  le magnétomètre tremblant de ±2 à 5°) et quatre boutons −90° / −5° / +5° / +90° qui **tournent la rose** en direct
-  (négatif = vers la gauche, icône `rotate-ccw`). La correction du cap est l'opposé du tour de la rose (la rose suit
+  le magnétomètre tremblant de ±2 à 5°) et six boutons −90° / −5° / −1° / +1° / +5° / +90°, sur une seule rangée,
+  qui **tournent la rose** en direct (négatif = vers la gauche, icône `rotate-ccw`) ; ±1° sert à finir au degré près
+  (iPad dont le Nord reste faux de quelques degrés). Icône au-dessus du nombre : c'est ce qui fait tenir six boutons
+  dans la fenêtre de la boussole au téléphone (≈ 38 px de large chacun, 44 px de haut). La correction du cap est l'opposé du tour de la rose (la rose suit
   `rotate(-cap)`) ; l'interface la dit en tour de rose (« rose tournée de 90° vers la droite »).
 - **Une correction par sens d'écran** : clé = `_screenAngle` (0 portrait, 90 paysage, 180 portrait retourné, 270
   paysage retourné). Le calage ne touche que le sens en cours ; l'interface dit lequel et ceux déjà calés.
@@ -973,7 +975,7 @@ se pose devant la vue) et la ligne « Réglages du tracker » de ⚙️ Réglage
 | Pas | taille du pas, sensibilité, allure (crans) | `setGlobalPodometre` (les trois ensemble) | tous les plans |
 | Calibrer | « marche 20 pas », « d'un point à un autre », proposition de taille de pas et son état | `KtaPodoAssistant`, `setGlobalPodoOption("podoApprendre")` | tous les plans |
 | Navigation | navigation intelligente, tolérance latérale, poids du cap | `setPlanSmartNav` | ce plan |
-| Boussole | calage de la boussole (« Je regarde le Nord », ±5° / ±90°, remise à zéro), cap affiché | `KtaBoussoleCalage` (§ Calage de la boussole) | cet appareil |
+| Boussole | calage de la boussole (« Je regarde le Nord », ±1° / ±5° / ±90°, remise à zéro), cap affiché | `KtaBoussoleCalage` (§ Calage de la boussole) | cet appareil |
 | À l'essai | nouveau comptage, avance le long de la galerie, longueur selon la cadence | `setGlobalPodoOption` | tous les plans |
 | Diagnostic (mode debug) | panneau « Diagnostic des pas » | `KtaPodoAssistant.ouvrirDiagnostic` | — |
 
@@ -1524,6 +1526,88 @@ demi-tours en 350 m sous 4 m de bruit).
   urgence, évacuation, suite inter-plans gardées), sans indicateur ni toast, résultat `{ ok, raison }` ; jamais de
   clôture ni de parcours d'équipe ; résultat jeté si l'itinéraire actif a changé pendant le calcul ou si `valide()`
   rend false ; pas de chemin → itinéraire gardé (`raison: "chemin"`).
+- **Deuxième trajet comparé** (`js/itiAlternative.js`, QCM du 20/12/2026, `ETUDE_GUIDAGE.md`) : une seule fonction,
+  `ItiAlternative.calculerEtComparer(road, depart, prefs, opts)`, calcule par la prise `itineraireCalculerAvec(waypoints,
+  prefs, { discret })` (`interfaceItineraire.js` : mêmes options du moteur que « Y aller », `_optsEvitement`, et
+  mêmes champs de guidage, `_champsGuidage`) et compare (`comparer`) : distance (raccords compris), temps à l'allure et
+  aux pauses de l'itinéraire (`getItiTempsMinutes`, ralentissements compris), catégories traversées (`obstacles` :
+  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau par cran (`eauProfonde`, `eauGenoux`,
+  `eauFlaque`, `eauInconnue` : cran non renseigné), passage bas ;
+  `Pathfinder.controle` pour Comblé et effondrement), `evites` / `ajoutes`, `identique`. Le trajet complet rendu est
+  prêt à prendre (`prendre` → `itineraireActiverRoad`, le guidage se réinitialise sur lui). L'autre trajet est dessiné
+  par `montrer` (style canon `calcules/itinerary-alt` : magenta de la charte en points ronds sur un halo sombre, pour le
+  distinguer du bleu de l'itinéraire suivi — décision produit, QCM du 20/12/2026) et rendu à la vue 3D par `trace()` +
+  `kta:itiAlternativeChange` (ruban en tirets sans chevrons, `vue3d.js > _rubanAlternatif`, hors mini-carte).
+  **Écarts seulement** (⚠️ contrat, décision produit) : `ItiAlternative.ecarts(alt, ref)` ne garde de l'autre trajet
+  que ses tronçons à plus de 1 m du trajet suivi (même niveau ; examen tous les 0,5 m, segments proches cherchés une
+  fois par segment dans un index en mailles de 8 m), en 2D (`montrer`, une polyligne à plusieurs morceaux) comme en 3D (`trace().morceaux`, `vue3d.js > _itiDuNiveau`) :
+  du magenta posé sur le bleu là où les deux passent par les mêmes galeries brouillait la lecture. Chaque écart est
+  prolongé à ses deux bouts jusqu'au point où les deux se touchent (0,1 m), 3 m au plus : il part du trait bleu et y
+  revient, sans trou ni chevauchement ; un écart de moins de 1 m est ignoré (bruit de calage). Entièrement confondu :
+  rien n'est dessiné. La comparaison chiffrée compte les trajets entiers. Même règle pour l'autre sortie d'un
+  carrefour (référence : l'itinéraire suivi). La vue 3D expose la longueur confiée au ruban (`etat().itiAlternatifM`).
+  🩸 Coût : refait à chaque `montrer`, dans la même tâche que le tracé et le bandeau ; un examen à chaque échantillon
+  (0,25 m, 9 mailles) coûtait 15 ms au processeur ×4 et faisait passer cette tâche au-dessus de 50 ms sur le réseau
+  dense du checkup ; 3 ms aujourd'hui (`ecartsMs` du checkup).
+  **Après le choix** (⚠️ contrat, décision produit) : le panneau se referme, l'autre trajet **reste dessiné**
+  (`proprio: "retenu"`, ses écarts seulement) — **Garder** garde l'alternatif à l'écran, **Prendre** inverse les rôles
+  (l'ancien trajet devient l'autre). On n'en suit qu'un ; l'autre montre, en arrivant à un carrefour, qu'un autre
+  passage existe. Il suit les recalculs du trajet suivi vers la même arrivée (à 3 m près ; disparaît s'il ne s'en
+  écarte plus) et s'efface par « Masquer l'autre itinéraire » (fenêtre des évitements), la croix de la pastille, un
+  nouveau « Y aller », l'itinéraire effacé ou remplacé vers une autre arrivée, une sortie d'urgence, une évacuation
+  ou un parcours d'équipe. Tant qu'il est là : le bouton « Évitements » (bandeau et pastille) est **allumé**
+  (`aria-pressed="true"`, fond et liseré doré) et la fenêtre commence par « Masquer l'autre itinéraire », son bouton
+  principal devient « Comparer à nouveau » ; aucune autre sortie de carrefour n'est examinée (`carrefour` rend null).
+  **À la demande** (décision produit, QCM du 20/12/2026) : ⚠️ contrat — un bouton `.kta-guid-evitements` (icône
+  `split`, « Évitements et autres itinéraires ») **sous la croix** du bandeau de guidage, même colonne
+  (`.kta-guid-cote`), carte et vue 3D (bandeau unique), tout le trajet durant ; caché en urgence, évacuation, parcours
+  d'équipe et survol (la colonne avec la croix). Il ouvre `ItiAlternative.ouvrirFenetre(road, coupe)` : fenêtre
+  `ktaFenetre` (cases lues dans `itineraireGetAvoidPrefs`, rien d'écrit avant le choix) → comparaison, **Garder**
+  (rien n'est écrit) / **Prendre** (préférences écrites par `itineraireSetAvoidPrefs`) ; même trajet → « rien ne
+  change » ou « aucun autre chemin » (préférences écrites : elles ne changent pas le trajet) ; calcul en échec →
+  « aucun chemin », l'actuel gardé. `coupe` (`itiGuidage.js > _coupeA`) : comparé depuis la position peinte sur le
+  trajet quand on y a avancé d'au moins 1 m et qu'aucune étape intermédiaire n'est à venir, la partie faite gardée
+  devant ; sinon depuis le départ. Le panneau `.kta-racc-bandeau.kta-iti-alt-haut` ne porte que la comparaison (ou
+  son message) : il n'existe pas sans elle, se ferme si l'itinéraire change ailleurs (`kta:itineraireChange`). Il se
+  pose **en haut**, sous le bandeau ou sa pastille (`--kta-guid-sous`, vue 3D `--kta-v3d-sous-haut`), à leur place
+  s'ils manquent ; sa hauteur (`--kta-iti-alt-h`) fait descendre les toasts d'autant. **Toasts sous le bandeau**
+  (⚠️ contrat, `itiGuidage.js > _placerToasts`) : sur la carte, bandeau ou pastille montrés, la pile `#kta-toasts`
+  passe dessous (`html.kta-guid-montre`), comme dans la vue 3D. 🩸 Posé dessus, un toast cachait la croix sans la
+  couvrir (la pile laisse passer les touchers) : au téléphone, un doigt posé sur le toast, à côté de sa croix,
+  coupait le guidage sans le montrer (`checkup-guidage-bandeau.js`, au doigt). **Pastille
+  de secours** `#kta-guid-pastille` (`_majPastille`) : le bouton n'existe qu'avec le bandeau ; s'il manque (guidage
+  coupé par sa croix, position inconnue), l'itinéraire de « Y aller » (`ItiAlternative.retenirYAller`, suivi s'il est
+  remplacé par Prendre) a une pastille « Évitements » en haut, centrée sous l'en-tête (vue 3D : sous sa rangée du
+  haut), qui ouvre la même fenêtre depuis le départ ; effacée dès que le bandeau revient, pendant la fenêtre ou la
+  comparaison, quand l'itinéraire change ; jamais en urgence. Sa **croix** (`.kta-guid-fermer`, icône `x`, ≥ 32 px,
+  `ItiAlternative.ecarterPastille`) l'écarte pour cet itinéraire et efface l'autre trajet resté dessiné ; ni le
+  guidage ni l'itinéraire ne changent ; le prochain « Y aller » la rend. **Eau profonde** (`avertirEauProfonde`) : sans la case
+  « Éviter : eau » de son cran, l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
+  enregistré par la fenêtre Itinéraire qui traverse au moins 0,5 m d'eau Profonde ouvre une fois une petite fenêtre
+  (jamais une alerte ni un toast) : **Éviter** compare avec le cran Profonde coché en plus, **Continuer** ne change rien ; jamais en
+  urgence, évacuation ou parcours d'équipe. **En marche** : `itiGuidage.js > _veillerAlternative`, à chaque
+  `_maj` en mode `guide`, cherche la prochaine consigne de carrefour à `ALT_APPROCHE_M` (50 m) ; ⚠️ contrat : **un
+  examen par carrefour** (abscisse retenue dans `_alt.vus`), hors du pas (`setTimeout`), un à la fois, jamais en
+  urgence / évacuation / Secours / survol (carte ou 3D) ni avec une étape intermédiaire à venir. `ItiAlternative.carrefour` calcule,
+  pour chaque autre sortie (au plus 2, ni celle prise ni celle d'où l'on vient), un trajet depuis un départ posé à 6 m
+  au-delà du bord du carrefour dans l'axe de la sortie (cases « Éviter » cochées) ; une sortie compte si le départ se
+  cale à ≤ 2 m, part dans l'axe, ne revient pas par le carrefour, ne passe près d'aucun point à éviter, et **évite une
+  catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. ⚠️ contrat (décision produit) : une eau
+  **profonde** compte toujours (une proposition, jamais forcée, comme l'avertissement au départ) ; flaque,
+  genoux-cuisses et profondeur inconnue seulement si leur cran est coché dans « Éviter : eau ». La proposition est une action discrète du
+  bandeau (`etat().actions`, id `alternative`, lue aussi par la vue 3D en suivi) ; `agir("alternative")` la prend ;
+  retirée une fois l'abscisse de sortie du carrefour dépassée de `ZONE_ECART_M`. Consignes de carrefour : `construire`
+  y range `sorties`, `capIn`, `capOut`, `sOut` et `centre`. **Coût** : ⚠️ contrat — en marche, le calcul ne fige
+  jamais l'app. `Pathfinder.computeRoute(…, { tranches: { budgetMs, annule, stats } })` déroule ses étapes lourdes
+  (graphe, croisements, calage des étapes, Dijkstra, carrefours : générateurs `…G` de `pathfinder.js`, qui cèdent la
+  main tous les 128 tours de boucle) par tranches de 8 ms (`itiAlternative.js > TRANCHE_MS`), le navigateur repris
+  entre deux ; abandon (erreur `ANNULE`, sans passe 2) dès que l'itinéraire change ou que le carrefour est atteint :
+  rien n'est proposé. Sans `tranches` (Y aller, fenêtre Itinéraire, sortie d'urgence…), les mêmes générateurs se
+  déroulent d'un trait (`_courir`) : même résultat, même durée. Mesure (grille de 60 × 60 galeries, 7 080 segments,
+  processeur ×4, `checkup-iti-alternative.js` § coût) : d'un trait, une longue tâche de 640 à 750 ms par examen,
+  proposition en ~0,75 s ; par tranches, aucune longue tâche (tranche la plus longue 12 à 37 ms), proposition en
+  ~2,6 s, même sortie et même écart. Limites : un point à éviter n'est que vérifié après coup ; pas de voix (le guidage n'en
+  a pas). Contrôle : `scripts/smoke/checkup-iti-alternative.js`.
 - **Pas de « mode Navigation »** : livré puis retiré le 27/09/2026 (KARMA 3:a). Le guidage ne touche NI
   `MapBearing` NI `WakeLock` : « Plan orienté » (menu Tracker) et l'écran allumé (Réglages) restent les seuls
   interrupteurs — un doublon sans libellé dans le bandeau n'était pas lisible.

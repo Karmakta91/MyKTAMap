@@ -1800,6 +1800,11 @@
       a = m.clone();
       // 🩸 clone() ne reprend pas onBeforeCompile (hachures d'une zone inaccessible, _hachurer).
       if (Object.prototype.hasOwnProperty.call(m, "onBeforeCompile")) a.onBeforeCompile = m.onBeforeCompile;
+      // … ni la clé de programme qui va avec : sans elle, la copie partagerait le programme d'un matériau sans ce
+      // shader (eau, grain HD).
+      if (Object.prototype.hasOwnProperty.call(m, "customProgramCacheKey")) {
+        a.customProgramCacheKey = m.customProgramCacheKey;
+      }
       if (mode === "fantome") {
         a.transparent = true;
         a.opacity = (m.opacity || 1) * ESTOMPE.fantome;

@@ -273,6 +273,8 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
   position: absolute; top: 80px; left: 10px; right: 10px; z-index: auto; box-shadow: var(--kta-v3d-ombre);
 }
 .kta-v3d-bandeau .kta-guid-btn { min-height: var(--kta-v3d-cible); }
+/* Pastille « Évitements » de secours posée dans la vue (itiGuidage.js > _majPastille) : sous la rangée du haut. */
+.kta-vue3d .kta-guid-pastille { position: absolute; top: var(--kta-v3d-sous-rangee, 80px); z-index: auto; }
 
 /* Fiche d'un POI (vue3dInterface.js > _ouvrirFiche) : celle de la carte, dans un cadre sous le bandeau, défilable. */
 .kta-v3d-fiche {
@@ -296,7 +298,9 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
 .kta-v3d-fiche .leaflet-popup-content { margin: 0; width: auto; }
 .kta-v3d-fiche-voir-ligne { margin-top: 10px; }
 .kta-v3d-fiche:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
-html.kta-vue3d-ouverte .kta-toasts { top: var(--kta-v3d-sous-haut, 140px); }
+html.kta-vue3d-ouverte .kta-toasts { top: calc(var(--kta-v3d-sous-haut, 140px) + var(--kta-iti-alt-h, 0px)); }
+/* Comparaison des itinéraires (itiAlternative.js) : sous la rangée du haut et le bandeau, comme sur la carte. */
+html.kta-vue3d-ouverte .kta-racc-bandeau.kta-iti-alt-haut { top: var(--kta-v3d-sous-haut, 140px); }
 .kta-vue3d:focus { outline: none; }
 /* 📍 tracker éteint : grisé sans opacité (texte-3, désaturé), toujours touchable pour dire pourquoi. */
 .kta-v3d-btn.kta-v3d-inactif { color: var(--kta-texte-3); filter: grayscale(1); cursor: default; }

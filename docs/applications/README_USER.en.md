@@ -507,7 +507,7 @@ If it doesn't match, the magnetic field is disturbed (scrap metal, reinforcement
 **North wrong on your device, even far from any metal?** In the enlarged compass, **Compass calibration** corrects the error, for this device only. You need to know where North is from another compass (another phone, a needle compass):
 
 - **I'm facing North**: face the North given by the other compass, the top of the device in front of you, then tap the button. The rose then shows North.
-- Or turn the rose by hand: **−90°** and **−5°** to the left, **+5°** and **+90°** to the right, until its N is right.
+- Or turn the rose by hand: **−90°**, **−5°** and **−1°** to the left, **+1°**, **+5°** and **+90°** to the right, until its N is right (**±1°** to finish to the degree).
 - **Each screen orientation has its own calibration** (portrait, landscape and their upside-down versions): turn the device and do it again for the others. One line gives the current orientation, another the ones already calibrated.
 - The calibration applies to everything that reads the heading: the compass, the tracker icon, Oriented map, the 3D view and guidance. **Reset** (after confirmation) erases every orientation. The same calibration is in the tracker settings, **Compass** section.
 - Device without a compass, or sensors denied: the calibration says so and saves nothing. **Enable sensors** asks for access if it has not been asked yet; a refusal is lifted in the browser settings.
@@ -581,7 +581,7 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 - **🧱 HD textures** (**HD** button, next to Textures): finer textures and a detail grain when you look up close. On by default on a computer, off on a phone, where it is heavier (longer opening, more memory); no effect when Textures is off. Kept on this device.
 - **Floor lines** (on by default): the routes drawn on the floor, the gallery edging and the intersection rings. When off, the floor stays bare in all three renderings; your route stays drawn, and the map, its filters and the mini-map do not change. Kept on this device.
 - **Compass**: the tile shows or hides it, for this device. At the bottom left, its **N** shows true north, from the map's north calibration, and turns with your view. Map without a calibrated north: it shows the top of the map and says so.
-- **🗺️ Mini-map** (on by default): a small round map at the top right, **north up**, centred on you, with an arrow that follows where you look. It shows your level with the same filters as the map (zones that block, pillars and walls, routes, all the points shown, dangers, exits, passages to another level), your route and the next instruction, and, as a faint outline, the levels just above and below. **Tap it** to enlarge it (tap again to close it); **pinch it** (or use the wheel) to see closer or further. Hidden in ✏️ Editing. During a game, the game panel moves to the left, under its gauges, to make room for it. Kept on this device.
+- **🗺️ Mini-map** (on by default): a small round map at the top right, **north up**, centred on you, with an arrow that follows where you look. It shows your level with the same filters as the map (zones that block, pillars and walls, routes, all the points shown, dangers, exits, passages to another level), your route and the next instruction (with, in magenta dots, the other route being compared or kept on screen, where it differs), and, as a faint outline, the levels just above and below. **Tap it** to enlarge it (tap again to close it); **pinch it** (or use the wheel) to see closer or further. Hidden in ✏️ Editing. During a game, the game panel moves to the left, under its gauges, to make room for it. Kept on this device.
 - **🪧 Guidance**: the same switch as the 🪧 Guidance tile of the Tracker menu, on the map as in 3D (turning one off turns the other off). When off — here, in the Tracker menu or with the banner's ✕ —, the 3D view shows neither the instruction banner nor the chevrons on the ground; the route, its stops and 🏁 stay drawn. An emergency exit and the route fly-through are always shown.
 - **🗂️ Cards**: ticked, touching a pillar, wall, zone or path opens its card; unticked, nothing opens (the view moves as usual, a long press still adjusts). A point always opens its own. Unticked by default on a phone, ticked on a PC; remembered on this device.
 - **🔭 Range**: a slider from 15 to 100 m (30 m by default) sets how far you see. The black fog, the lamp and the scenery follow. Further is heavier for the phone. Kept on this device.
@@ -608,7 +608,8 @@ One level at a time, 30 m around you by default (🔭 Range setting).
 **🏛️ Structures**
 
 - Pillars, walls and quarry faces raised to the level's gallery height (⚙️ Settings › 📉 Levels, or ⛏️ Mined volume on a single-level map; otherwise 2 m).
-- Filled-to-roof zones up to the ceiling, collapses in volume (60% of that height), dug along the lines that cross them; water, ⛔ inaccessible zones, raised and lowered floors at their height.
+- Filled-to-roof zones up to the ceiling, collapses in volume (60% of that height), dug along the lines that cross them; ⛔ inaccessible zones, raised and lowered floors at their height.
+- **Water at its depth**: the surface stays at floor level, the bottom is dug below it according to the depth chosen in the zone's popup — Puddle 0.15 m, Knee to thigh 0.6 m, Deep 1.5 m (no depth: a puddle). You walk down a gently sloping bank (steeper in short water) and along the bottom; very short water is shallower than its depth setting. The ceiling comes down with the bottom: you keep the height of the gallery. In deep water your head gradually goes under the surface: an underwater, bluish view, and the lamp reaches less far. **Flooded** water has its ceiling lowered below the surface (a sump, even when short), in wet stone; you can cross it in 3D, but the route never takes it. The surface ripples and reflects your lamp as long as water is on screen. Under a nearby level, the bottom stops before breaking through. On a sloping floor, water stays a sheet laid on the ground.
 - Traces and route on the floor.
 - Points as signs, always visible (a point surveyed inside a pillar shows against its face), smaller and paler further away, and faded out right next to you so they never block the view. The nearest point shows the first photo from its card above its sign ("1/3" if it has several); tap it to open the card and all its photos.
 
@@ -872,6 +873,8 @@ Under the instruction, a strip shows **🏁 the destination** (with its level if
 
 **The banner's ✕ turns guidance off**, on the map as in the 3D view; the **🪧 Itinerary guidance** tile of the Tracker menu turns it back on, without recomputing.
 
+**Another way avoids an obstacle?** When you get near a crossing (about fifty metres before), the app checks once whether another gallery of that crossing also leads to the destination while avoiding a **crawlway**, **water**, a **low passage**, a **Filled to roof** zone or a **collapse** that your route goes through further on (deep water always; a puddle, knee-deep water or water of unknown depth only if its box is ticked in **Avoid: water**). If so, a line is added under the instruction ("Left: avoids a crawlway, +2 min") and that other route appears **dotted**, on the map as in the 3D view. **Tap the line** (or the dotted line on the map) to take it: guidance follows it at once. Otherwise, carry on: the suggestion disappears once the crossing is behind you. Nothing is suggested during an emergency exit, in Rescue Mode or while a stop remains before the arrival.
+
 > 🚨 During an **emergency exit**, the banner has no ✕ and shows even with guidance off; if you stray, it offers **Nearest exit from here**. The XL display repeats the instruction in large print.
 
 ### ▶️ Flying through the route on the map
@@ -896,7 +899,7 @@ The foldable **🚫 Avoidance preferences (optional)** section of the Route wind
 
 - **📍 Points to avoid**: by search, by exact identifier, or **📍 Click on the map**;
 - **🏷️ Tags to avoid**: tap a tag to avoid every point that carries it;
-- **⬛ Zones to avoid**: tick a zone type (Water, Collapse, your types…);
+- **⬛ Zones to avoid**: tick a zone type (your types…); water is set by depth in **Difficult passages**;
 - **📏 Margin**: the distance kept around avoided points.
 
 If no other path exists, the route goes through anyway and says so: **⚠️ Cannot avoid: …**. Your preferences are remembered per map; **🗑️ Reset all avoidances** clears them.
@@ -905,7 +908,9 @@ If no other path exists, the route goes through anyway and says so: **⚠️ Can
 
 **Filled to roof** and **Collapse** zones never block: the route **avoids them whenever another path exists**, even a much longer one. With no other path, it goes through anyway and the result says so (**Goes through a Filled to roof zone for 12 m: no other path avoids it**). No box to tick: it always applies, emergency exit and routes to another map included. A gallery drawn on purpose through a Filled to roof zone therefore stays passable; “Check the map” flags it so you can confirm.
 
-**Difficult passages**: three boxes, unticked at first and remembered with your preferences — **Avoid: low passages < 1.5 m** (a raised floor leaving less than 1.5 m under the ceiling), **Avoid: crawlways < 1 m** (a crawlway whose clear height is under 1 m, or not set) and **Avoid: deep water** (water whose depth is "Deep"). Ticked, the route goes around that passage **whenever another way exists**; otherwise it goes through anyway and says so ("Goes through a crawlway (height unknown). No other way avoids it."). Even without a box, a crawlway slows the estimated time over its length (1.8 m): stooping between 1 and 1.8 m high, crawling below that or with no height; **knee to thigh** or **deep** water slows it too, and the Route window and the route sheet say so ("Deep water (over 1 m) for ~8 m"). A crawlway's **clear height** is entered in the point's window ("Clear height (m)" field, shown for a crawlway), a water zone's **depth** in its popup: **Unknown**, **Puddle** (under 0.3 m), **Knee to thigh** (0.3 to 1 m) or **Deep** (over 1 m); on the map, the water is a darker blue at each step. Both follow the plan in **KMZ** and **GeoJSON** exports.
+**Difficult passages**: boxes unticked at first and remembered with your preferences — **Avoid: low passages < 1.5 m** (a raised floor leaving less than 1.5 m under the ceiling), **Avoid: crawlways < 1 m** (a crawlway whose clear height is under 1 m, or not set) and **Avoid: water**, with one box per depth: **Puddle**, **Knee to thigh**, **Deep** and **Unknown depth** (water whose depth is not given); you can for instance avoid deep and knee-to-thigh water but walk through puddles. Water is no longer offered among the **zones to avoid**: it is set here. Ticked, the route goes around that passage **whenever another way exists**; otherwise it goes through anyway and says so ("Goes through a crawlway (height unknown). No other way avoids it."). Even without a box, a crawlway slows the estimated time over its length (1.8 m): stooping between 1 and 1.8 m high, crawling below that or with no height; **knee to thigh** or **deep** water slows it too, and the Route window and the route sheet say so ("Deep water (over 1 m) for ~8 m"). Without its box, water **never** makes the route detour: the shortest way goes through it, only the time counts the slowdown. If it crosses **Deep** water, a small window says so after **Go there** or **Save**: **Avoid** ticks **Deep** and shows a second route around it (to compare), **Continue** keeps the route. A crawlway's **clear height** is entered in the point's window ("Clear height (m)" field, shown for a crawlway), a water zone's **depth** in its popup: **Unknown**, **Puddle** (under 0.3 m), **Knee to thigh** (0.3 to 1 m), **Deep** (over 1 m) or **Flooded** (sump: the gallery is full up to the ceiling); on the map, the water is a darker blue at each step. **Flooded** water is not a way through: the route always goes around it, like an Inaccessible zone, emergency exit and guidance included. Both follow the plan in **KMZ** and **GeoJSON** exports.
+
+**Things to avoid and other routes from the guidance banner**: under the **✕** of the guidance banner, a second button (two arrows splitting apart) opens, on the map as in the 3D view and for the whole trip, a small window with the **Difficult passages** boxes and the **zones to avoid** of the Route window (the same settings: what you tick here is ticked there too). **Compare** computes a **second route** that respects them and shows it **dotted in magenta** where it leaves the current one (in blue; where both go through the same galleries, only the blue is drawn, on the map as in the 3D view), the map framing both, with the difference: "+120 m, +3 min — avoids 2 crawlways and deep water" (at the top of the screen, under the guidance banner; messages always go under the banner, never over it). On the move, it starts from where you are on the route. **Take this one** (or tap the dotted line) keeps it, guidance follows it, and the boxes are saved; **Keep the current one** does not change the route you follow. Either way, the other route **stays drawn** in magenta (after Take, it is the old one): you follow only one, but when you reach a junction you can see that another way exists. The button under the ✕ then stays **lit**; tapping it reopens the window, which offers **Hide the other route** or **Compare again**. A new **Go there**, clearing the route or an emergency exit also clear it. If the boxes do not change the route, or if no other way respects them, the app says so and keeps the current route. **Cancel** closes the window without changing anything; **More options** opens the Route window (points, tags, margin). Guidance turned off or position unknown: right after **Go there**, an **Avoid** pill at the top of the screen opens the same window; it goes away as soon as the banner is back. Its **✕** closes it for this route and clears the other route still drawn (guidance and route do not change); it comes back at the next **Go there**. No button and no pill for an emergency exit.
 
 ---
 
@@ -1074,7 +1079,7 @@ In the **⬛ Zones** group, closed surfaces to annotate the map:
 |---|---|---|
 | ⬛ **Filled to roof** | dark grey | **avoided** whenever another path exists; otherwise crossed, and the result says so |
 | 🟥 **Collapse** | red | like Filled to roof |
-| 🟦 **Water** | blue, darker with depth | slows down by depth; **deep** avoided if the box is ticked |
+| 🟦 **Water** | blue, darker with depth | slows down by depth; **deep** avoided if the box is ticked; **flooded** (sump) never crossed |
 | ⛔ **Inaccessible** | dark red / black hatching | **blocks** the way |
 
 Press a type, place at least 3 points (dotted), then close the zone: **tap the first point again** (a circle surrounds it from the 3rd point on) or press **✅ Close the current zone**. The tool stays on: tap the next zone straight away, and press the type again to turn it off. Whatever order you draw in, water is shown underneath, then raised or lowered floors, filled-to-roof zones, collapses, and inaccessible on top of the other zones; structures (pillars, walls, quarry faces) always stay above zones. The **raised floor**, the **lowered floor** and the **junction zone** are drawn the same way, from the **⬛ Floor and relief** group (below).
@@ -1224,7 +1229,7 @@ A tap on a **marker** shows its name, type, note and these buttons:
 | Button | What it's for |
 |---|---|
 | **📍 I am here** | Recalibrates tracking on this point and **confirms your position**: 🚨 Emergency exit and 🧭 Go there then start from here |
-| **🧭 Go there** | Calculates a route from your position to this point. Tracking stopped: **Where are you starting from?** — **My last position** (N min ago), **Set my position** on the map, or Cancel |
+| **🧭 Go there** | Calculates a route from your position to this point. Tracking stopped: **Where are you starting from?** — **My last position** (N min ago), **Set my position** on the map, or Cancel. Then the **Add things to avoid** banner compares a route that respects them |
 | **➕ Route** | Adds the point as a stop on a route |
 | **☆ Favorite** | Adds or removes the point from ⭐ Favorites |
 | **🔊** | Reads the note aloud |
@@ -1677,7 +1682,7 @@ The **⚙️** button at the top of the home screen opens **⚙️ Configuration
   - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics).
 - **🛠️ System & maintenance**:
   - **🛠️ Developer Mode**: verbose logs to copy when reporting a problem, plus technical tools — see “🔭 Going further”;
-  - **📊 View memory state**: what the app takes up on your device, with **📋 Copy the report** to report a problem;
+  - **📊 View memory state**: what the app takes up on your device, including the **local storage** gauge (about 5 MB per site depending on the browser; when full, settings are no longer kept, and the gauge says what to free), with **📋 Copy the report** to report a problem;
   - **🔧 Troubleshooting**: a window that lists, from the gentlest to the most radical, **🔄 Force the update**, **🔧 Open the Kill SW tool** (SW = *Service Worker*, the part of the app that keeps it stored for offline use) and **💥 Reset everything** — see “🔧 Troubleshooting”.
 
 ### ⚙️ Settings (in map mode) — this map
@@ -2349,6 +2354,8 @@ There is nothing else to do.
 In the home screen's **⚙️ Configuration** → **🛠️ Developer Mode** (no password: a confirmation tells what it does), **🐛 Verbose logs** adds information to the browser console (tracker sensors, image splitting). Useful to report a problem. Off by default.
 
 **To send your logs** to whoever is helping you: **⚙️ Configuration** → **🛠️ Developer Mode** → turn on **🐛 Verbose logs**, do again what goes wrong, then **Show logs** → **Copy** or **Export (.txt)**, and paste the text into your message or attach the file. The window keeps the last 300 lines, even after a crash. Read them before sending: they may mention map or file names.
+
+**Page that freezes** (no touch, click or key responds any more): with verbose logs on, the app notes every second whether it still responds and what you touched (no map name). Reload the page, then **Export (.txt)**: the file includes this record of the last three sessions.
 
 Developer Mode also contains **🔧 View cache state (Service Worker)**: the file-by-file detail of what the offline dot sums up.
 

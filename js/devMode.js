@@ -32,11 +32,11 @@
     try { return localStorage.getItem(LS_ACTIVE) === "1"; } catch(e) { return false; }
   }
 
-  // Confirmation d'activation : le texte vient du dico (balisage voulu), aucune donnée d'utilisateur.
+  // Confirmation d'activation : texte du dico, aucune donnée d'utilisateur.
   function _confirmerActivation() {
     if (typeof window.ktaConfirm !== "function") return Promise.resolve(true);
     return window.ktaConfirm(t("devmode.activer.avertissement"), {
-      titre: window.ktaIcone("code-xml") + " " + t("devmode.activer.titre"),
+      icone: "code-xml", titre: t("devmode.activer.titre"),
       okLabel: t("devmode.activer.btn"),
       id: "kta-devmode-confirm"
     });

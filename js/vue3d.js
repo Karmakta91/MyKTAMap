@@ -83,6 +83,7 @@
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
     _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
@@ -98,6 +99,7 @@
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
     _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
@@ -589,10 +591,16 @@
   // du niveau affiché, sinon un itinéraire au −1 (tracé sans `level` = 0) disparaissait tout entier.
   // Chaque morceau garde l'abscisse (px, depuis le début du trajet, tronçons des autres niveaux compris) de ses
   // points : chevrons de sens réguliers d'un morceau et d'une tuile à l'autre.
+  // L'autre trajet comparé (itiAlternative.js > trace) : ses écarts seulement (`morceaux`, là où il quitte le trajet
+  // suivi), même découpe, marqués `alternative` : pointillé sans chevrons (_rubanIti), hors de la mini-carte.
   function _itiDuNiveau(sessionRoads, niveau) {
     const itiDuNiveau = [];
     if (!_permisGreffe("itineraire")) return itiDuNiveau;
-    sessionRoads.forEach(function (r) {
+    const IA = window.ItiAlternative, alt = IA && typeof IA.trace === "function" ? IA.trace() : null;
+    const roads = alt ? sessionRoads.concat((alt.morceaux || []).map(function (m) {
+      return { type: "itinerary", alternative: true, points: m };
+    })) : sessionRoads;
+    roads.forEach(function (r) {
       if (r.type !== "itinerary" || !Array.isArray(r.points)) return;
       const defaut = Number.isInteger(r.level) ? r.level : 0;
       let cur = [], abs = [], s = 0, prec = null;
@@ -1443,13 +1451,15 @@
       const m = _masseDe(z);
       if (m) out.push(m);
     });
-    return out;
+    // Eaux creusées (vue3dEau.js > _bassinDe) : la même règle du sol, des pieds des structures et des rubans.
+    return out.concat(_bassinsDuNiveau());
   }
 
   // Sol (m, négatif pour un sol abaissé) de la masse `m` en (x, z) m, la place supposée dans son contour. Débouché :
   // là où il ne perce pas, jamais plus bas que son fond borgne ; emprunté (m.decale = D), de 0 au pied à D en haut,
   // au-dessus du sol du niveau de la scène.
   function _solMasseDe(m, x, z) {
+    if (m.eau) return _solBassin(m, x, z);
     const s = window.KtaMasseSol.sol(m, x, z);
     if (!m.perces) return (m.decale || 0) + s;
     return m.decale + (_perce(m.perces, x, z) ? s : Math.max(s, m.debouche.borgne));
@@ -1466,6 +1476,8 @@
     for (let i = 0; i < l.length; i++) {
       const m = l[i];
       if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
+      // Eau sous une eau de rang plus haut : ce point est à celle-ci (vue3dEau.js > _eauCouvre).
+      if (m.eau && _eauCouvre(m, x, z)) continue;
       // Débouché emprunté : il n'existe pour ce niveau que là où il perce (son fond borgne est dans le plancher).
       if (m.decale && !_perce(m.perces, x, z)) continue;
       const s = _solMasseDe(m, x, z);
@@ -1520,6 +1532,9 @@
     const q = masses ? _masseSous(x, z) : { sol: 0, m: null };
     // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
     if (q.m && q.m.decale) return Infinity;
+    // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
+    // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide.
+    if (q.m && q.m.eau) return q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol : dalle;
     const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
     return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
   }
@@ -1536,12 +1551,15 @@
   // Facteur de vitesse (0..1) sur une masse au sol, dans le sens (ux, uz) : pente du sol sous les pieds (différence
   // centrée sur ±0,1 m, montée comme descente) ; 1 jusqu'à MASSE.lent degrés, puis décroît jusqu'à MASSE.lentPlancher
   // à 30° (la pente du talus), sans descendre plus bas. ⚠️ contrat : 1 dans une galerie inclinée ou une zone jonction
-  // (leur règle, _surPente) et hors masse.
+  // (leur règle, _surPente), dans une eau et hors masse.
   function _ralentiMasse(ux, uz) {
     const e = _e;
     if (!e.masses || !e.masses.length) return 1;
     const x = e.pos.x / e.sc, z = e.pos.y / e.sc;
     if (_surPente(x, z, 0)) return 1;
+    // Berge d'une eau (vue3dEau.js) : on y entre et on en sort à pied, sans ralenti.
+    const ici = _masseSous(x, z).m;
+    if (ici && ici.eau) return 1;
     const h = 0.1, ds = _solMasse(x + ux * h, z + uz * h) - _solMasse(x - ux * h, z - uz * h);
     const deg = Math.atan(Math.abs(ds) / (2 * h)) * 180 / Math.PI;
     if (deg <= MASSE.lent) return 1;
@@ -1648,13 +1666,22 @@
             tris = THREE.ShapeUtils.triangulateShape(v2, []);
           } catch (err) { continue; }
         }
-        tris.forEach(function (t3) { tri(v3[t3[0]], v3[t3[1]], v3[t3[2]]); });
+        if (m.eau && m.eau.dessus.length) {
+          // Eau recouverte en partie par une eau de rang plus haut : son fond s'arrête au contour de celle-ci.
+          tris.forEach(function (t3) {
+            _eauDecoupe(m, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
+              tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
+                [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
+            });
+          });
+        } else tris.forEach(function (t3) { tri(v3[t3[0]], v3[t3[1]], v3[t3[2]]); });
       }
     }
     // Sol abaissé qui débouche : ses bords suivent la roche et l'union des vides (_pansDebouche).
     if (m.debouche) _pansDebouche(P, m, pas, solCase);
     // Pans : le long de chaque bord, du sol (0) au dessus calculé (ou au fond, tournés vers l'intérieur, pour un sol
-    // abaissé) ; nuls (talus) là où le bord est ouvert.
+    // abaissé) ; nuls (talus) là où le bord est ouvert. Eau contre une autre eau : du fond à celui de la voisine, ou
+    // rien (vue3dEau.js > _bordEau).
     for (let i = 0; !m.debouche && i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
       const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
@@ -1663,16 +1690,18 @@
       for (let j = 0; j < k; j++) {
         const ax = p[0] + dx * j / k, az = p[1] + dz * j / k;
         const bx = p[0] + dx * (j + 1) / k, bz = p[1] + dz * (j + 1) / k;
-        const ha = H(ax, az), hb = H(bx, bz);
-        if ((Math.abs(ha) < 0.01 && Math.abs(hb) < 0.01) || dansRoche(ax, az, bx, bz)) continue;
-        const A = [ax, 0, az], B = [bx, 0, bz], Bh = [bx, hb, bz], Ah = [ax, ha, az];
+        const ha = H(ax, az), hb = H(bx, bz), bord = m.eau ? _bordEau(m, ax, az, bx, bz) : null;
+        if (m.eau && !bord) continue;
+        const ta = bord ? bord[0] : 0, tb = bord ? bord[1] : 0, nn = bord && bord[2] ? [-n[0], 0, -n[2]] : n;
+        if ((Math.abs(ha - ta) < 0.01 && Math.abs(hb - tb) < 0.01) || dansRoche(ax, az, bx, bz)) continue;
+        const A = [ax, ta, az], B = [bx, tb, bz], Bh = [bx, hb, bz], Ah = [ax, ha, az];
         const su = function (a, b, c) {
           return P.tex ? [a[0] / mp + a[2] / mp, a[1] / mp, b[0] / mp + b[2] / mp, b[1] / mp, c[0] / mp + c[2] / mp,
             c[1] / mp] : undefined;
         };
         const cp = ombreDe(P.col, P.tex, 0);
-        if (Math.abs(ha) > 0.01) lp.tri(A, B, Ah, n, cp, su(A, B, Ah));
-        if (Math.abs(hb) > 0.01) lp.tri(B, Bh, Ah, n, cp, su(B, Bh, Ah));
+        if (Math.abs(ha - ta) > 0.01) lp.tri(A, B, Ah, nn, cp, su(A, B, Ah));
+        if (Math.abs(hb - tb) > 0.01) lp.tri(B, Bh, Ah, nn, cp, su(B, Bh, Ah));
       }
     }
     return (lot.p.length + (lp !== lot ? lp.p.length : 0) - avant) / 9;
@@ -2024,7 +2053,9 @@
         if (!a || !b) continue;
         const k = cle((a.x + b.x) / 2 / sc, (a.y + b.y) / 2 / sc);
         const t = range(k[0], k[1]);
-        t.r.push({ type: r.type, a: a, b: b, s0: r.abscisses ? r.abscisses[j] : 0 });
+        const seg = { type: r.type, a: a, b: b, s0: r.abscisses ? r.abscisses[j] : 0 };
+        if (r.alternative) seg.alternative = true;
+        t.r.push(seg);
         emprise(t, [a, b]);
       }
     }
@@ -2109,8 +2140,23 @@
   const BLANC = { r: 1, g: 1, b: 1 };
 
   // Triangle orienté vers `n` (l'ordre des sommets est corrigé au besoin : face avant = côté de la normale).
-  // `uv` facultatif : [ua, va, ub, vb, uc, vc] (lots texturés : sol, plafond, parois du mode galerie).
+  // `uv` facultatif : [ua, va, ub, vb, uc, vc] (lots texturés : sol, plafond, parois du mode galerie). `col` : une
+  // couleur { r, g, b }, ou une par sommet [ca, cb, cc] (surface de l'eau fondue au bord commun : vue3dEau.js).
   Lot.prototype.tri = function (a, b, c, n, col, uv) {
+    if (Array.isArray(col)) {
+      const i0 = this.c.length;
+      this.tri(a, b, c, n, col[0], uv);
+      // Ordre des sommets posés : a, puis b et c échangés si le triangle a été retourné (même test que ci-dessous).
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const inv = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0;
+      const s = [col[0], inv ? col[2] : col[1], inv ? col[1] : col[2]];
+      for (let i = 0; i < 3; i++) {
+        this.c[i0 + i * 3] = Math.round(s[i].r * 255);
+        this.c[i0 + i * 3 + 1] = Math.round(s[i].g * 255);
+        this.c[i0 + i * 3 + 2] = Math.round(s[i].b * 255);
+      }
+      return;
+    }
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
@@ -2583,6 +2629,7 @@
     const e = _e, sc = e.sc, ax = r.a.x / sc, az = r.a.y / sc, bx = r.b.x / sc, bz = r.b.y / sc;
     const L = Math.hypot(bx - ax, bz - az), s0 = (r.s0 || 0) / sc, P = ITI.pas;
     if (L < 1e-6) return;
+    if (r.alternative) { _rubanAlternatif(lot, ax, az, bx, bz, L, s0); return; }
     const ux = (bx - ax) / L, uz = (bz - az) / L, cols = _couleursIti(), m = ITI.lisere, w = LARGEUR_ITI / 2;
     const mc = _morceauxIti(ax, az, ux, uz, L);
     for (let i = 0; i < mc.length; i++) {
@@ -2613,6 +2660,20 @@
       const d = Math.max(0, P / 2 + k * P - s0), cx = ax + ux * d, cz = az + uz * d;
       _chevronIti(lot, cx, cz, ux, uz, _dessusIti(cx, cz) + ITI.y + ITI.dy, cols.lisere);
       e.itiChevrons++;
+    }
+  }
+
+  // Autre trajet comparé (itiAlternative.js) : tirets magenta (_couleursIti().alt, canon de la carte), plus étroits que
+  // le ruban, sans liseré ni chevrons,
+  // posés sur le dessus du sol comme lui (_dessusIti) ; tirets réguliers d'un segment à l'autre (abscisse s0, m).
+  const ALT_TIRET = { long: 0.9, pas: 1.6, largeur: 0.6 };
+  function _rubanAlternatif(lot, ax, az, bx, bz, L, s0) {
+    const ux = (bx - ax) / L, uz = (bz - az) / L, col = _couleursIti().alt, w = LARGEUR_ITI * ALT_TIRET.largeur;
+    for (let k = Math.floor(s0 / ALT_TIRET.pas); k * ALT_TIRET.pas < s0 + L; k++) {
+      const d0 = Math.max(0, k * ALT_TIRET.pas - s0), d1 = Math.min(L, k * ALT_TIRET.pas + ALT_TIRET.long - s0);
+      if (d1 - d0 < 0.05) continue;
+      const x0 = ax + ux * d0, z0 = az + uz * d0, x1 = ax + ux * d1, z1 = az + uz * d1;
+      _bande(lot, x0, z0, x1, z1, w, _dessusIti(x0, z0) + ITI.y, col, _dessusIti(x1, z1) + ITI.y);
     }
   }
 
@@ -2848,6 +2909,8 @@
   // à construire, données en attente de la fin de leur rafale, mini-carte ou guidage en retard sur la place (leur
   // cadence), greffe posée (surImage et
   // veille du refus de terrain à chaque image, comme avant). Sinon la boucle s'endort : aucune image JS.
+  // Seule exception au repos : de l'eau en vue (vue3dEau.js > _planifierEau) redemande une image par minuterie, à
+  // EAU.ips images par seconde au plus ; rien sans eau à l'écran, page cachée ou vue fermée.
   // Réveil (_reveiller, une image demandée) : toute écriture vraie d'un drapeau d'état (`sale`, filtres, itinéraire,
   // ronds, distance, guidage, scène, données, mini-carte : _armerReveil, posé par vue3dApi.js > ouvrir et
   // vue3dOutils.js > _monterMiniCarte), tout geste, touche, saisie ou molette sur le document, taille ou orientation
@@ -2963,7 +3026,7 @@
       b.ms += performance.now() - t0;
       if (_e === e && !e.raf) {
         if (_eveillee(e)) e.raf = requestAnimationFrame(_image);
-        else { e.endormie = true; b.sommeils++; }
+        else { e.endormie = true; b.sommeils++; _planifierEau(); }
       }
     }
   }
@@ -3072,6 +3135,7 @@
     if (!e.sale) return;
     e.sale = false;
     _placerCamera();
+    _majEau(ts);
     e.renderer.render(e.scene, e.camera);
     e.images++;
     e.dessinee = true;
@@ -3160,13 +3224,13 @@
     ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
-    _dansDebouche,
+    _dansDebouche, _caseDe, _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
-    _refaireTuiles, _reveiller, _sigFiltres, _veille,
+    _refaireTuiles, _reveiller, _sigFiltres, _structuresZonesMontrees, _veille,
     _reindexer, _ruban, _rubanIti, _rubanSol, _segmentDuNiveau, _solColimacon, _solEn, _solMasse, _solMasseDe, _solPlace,
     _surColimacon, _surNiveau, _surPente, _surPenteDe, _t, _tab, _tenirColimacon, _toast, _typeTraceMontre, _videMasse, _zonesDebouche });
   V.partagerEtat("THREE", THREE, function (v) { THREE = v; });

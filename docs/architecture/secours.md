@@ -268,7 +268,7 @@ Pattern : `_hideModalForMap` (display:none) → floater bottom rouge avec instru
 
 `_recalculerItineraireGroupe(scenarioId, groupeId)` :
 1. Vérifie entree + sortie définies (toast warn sinon)
-2. Appel async `Pathfinder.computeRoute([entree, sortie], {})` (async depuis v1.21.x pour expansion avoid tags)
+2. Appel async `Pathfinder.computeRoute([entree, sortie], { eauPesee: true })` (async depuis v1.21.x pour expansion avoid tags)
 3. Convertit `result.totalDistance` (px) → distM via `APP_CONFIG.scale`
 4. Calcule `dureeEstimeeMin` via `_dureeEquipeMin` (réglages du scénario : vitesse de fouille, défaut 1,5 km/h, + pause par étape)
 5. Update groupe avec `itineraireSuggere`, `distanceM`, `dureeEstimeeMin`
@@ -1648,6 +1648,9 @@ Quand les niveaux du plan portent une profondeur (`plan.niveauxProfondeur`), « 
   résultat est `contourne: true` : classé après les chemins entiers, et la fenêtre l'écrit sous la meilleure sortie —
   `sortie.brancard.contourne` avec options brancard, `sortie.coupee.alerte` (écart chiffré) sans options. Bac :
   `scripts/check-guidage.js` §12.
+- **Eau** : la sortie d'urgence, Évacuer et les parcours d'équipe calculent avec `eauPesee: true`
+  (`multilevel-pathfinding.md` § Passages) : une eau genoux ou profonde fait détourner dès qu'un autre chemin plus
+  court en temps existe, comme avant ; l'itinéraire ordinaire, lui, la traverse et avertit pour une eau Profonde.
 - **Accès** : `_accesSurface(s)` dédoublonne entrées/sorties (`_memeAcces`) et rattache `a.poi` = POI d'accès (`_poisAcces`, `CRIT_TAGS`) à < 15 m, même niveau ; `CRIT_FERMES` = caf/pef/esf/psf → « à ouvrir par la surface ».
 - **Engagés** : `_bilanEngages(s)` (équipes de la phase courante) → `{ engages, sousTerre, manquants, inconnus[] }`. `_demanderRemontes` : valeur jamais préremplie. `_chef(g)` : chef libre si pas de membres.
 - **Durées** : `reglagesDuree.vitesseApprocheKmh` (défaut 3). `_dureeEquipeMin(s, distM, nbWp, { g, path, raccords })` : part du trajet hors polygone à la vitesse d'approche, le reste + raccords (étape × 2) à la vitesse de fouille. `g.heureRetour` « HH:MM » → `_heureRetourMs` (prochaine occurrence après le départ) prime dans `_etatRetour` (`imperatif: true`).

@@ -676,8 +676,14 @@ async function sectionsConduite(t) {
     S.poserA("policier", C.P(-45, -6).x, C.P(-45, -6).y);
     const pv = C.P(-60, 20);
     S.poserA("voiturePolice", pv.x, pv.y, { cap: 0, etat: "approche" });
+    // 🩸 Garée loin du joueur et hors de sa vue, la voiture est retirée à l'image de pensée suivante (voitures.js >
+    // _rouler : une autre viendra plus près) : l'état « garee » ne dure qu'une image de pensée (≈ 70 ms), qu'une
+    // lecture toutes les 250 ms manque souvent. Le dépôt se prouve par les agents qu'elle laisse (seul : aucun autre
+    // n'apparaît), à leur première lecture.
+    const avant = {};
+    C.et().monde.liste.forEach(function (o) { avant[o.id] = true; });
     let dJoueurMin = Infinity, dConnueMax = 0, vu = false, voitureMin = Infinity, garee = false;
-    const etats = {};
+    const etats = {}, deposes = [];
     for (let i = 0; i < 60; i++) {
       await C.w(250);
       const m = C.et().monde;
@@ -687,6 +693,7 @@ async function sectionsConduite(t) {
         dConnueMax = Math.max(dConnueMax, Math.hypot(o.x - k.x, o.y - k.y) / sc);
         vu = vu || o.voit;
         etats[o.etat] = true;
+        if (!avant[o.id]) { avant[o.id] = true; deposes.push(+(Math.hypot(o.x - k.x, o.y - k.y) / sc).toFixed(1)); }
       });
       const v = m.vehicules.find(function (x) { return x.police; });
       if (v) {
@@ -700,15 +707,18 @@ async function sectionsConduite(t) {
     const zero = C.et().niveau;
     S.seul(false); S.precisionPolice(null);
     return { dJoueurMin: +dJoueurMin.toFixed(1), dConnueMax: +dConnueMax.toFixed(1), vu: vu, etats: Object.keys(etats),
-      voitureMin: +voitureMin.toFixed(1), garee: garee, connue: connue ? C.rel(connue) : null, zero: zero };
+      voitureMin: +voitureMin.toFixed(1), garee: garee, deposes: deposes, deposerM: window.KtaAddons.cavaleVoitures
+        .REGLES.deposerM, connue: connue ? C.rel(connue) : null, zero: zero };
   });
   verifier(!oubli.vu && oubli.dJoueurMin > 45 && oubli.dConnueMax < 42 && oubli.etats.indexOf("fouille") >= 0 &&
     !!oubli.connue && Math.abs(oubli.connue[0] + 45) < 0.5, "joueur caché hors de vue : les agents vont à la " +
     "dernière " +
     "place connue et fouillent autour (au plus " + oubli.dConnueMax + " m d'elle), jamais vers le joueur (au plus " +
     "près " + oubli.dJoueurMin + " m)", oubli);
-  verifier(oubli.voitureMin <= 15 && oubli.garee, "la voiture de police va au point connu et y dépose ses agents (" +
-    oubli.voitureMin + " m)", oubli);
+  // Agents posés à 1,2 m de côté de la voiture arrêtée à deposerM m au plus du point connu, puis en marche vers lui.
+  verifier(oubli.deposes.length === 2 && oubli.deposes.every(function (d) { return d <= oubli.deposerM + 1; }),
+    "la voiture de police va au point connu et y dépose ses agents (deux agents à " + oubli.deposes.join(" et ") +
+    " m du point connu ; voiture lue au plus près à " + oubli.voitureMin + " m)", oubli);
   verifier(oubli.zero === 0, "hors de vue : la recherche retombe cran par cran jusqu'à 0", oubli);
 
   // ── 24. Mesures au volant (trafic, police, tableau de bord) ───────────────────────────────────────
@@ -721,13 +731,19 @@ async function sectionsConduite(t) {
     const C = window.__cv, S = C.S, K = C.K;
     await C.prendre(-58, 0, 0);
     S.figer(false); S.seul(false); S.precisionPolice(0); S.niveau(3);
-    const i0 = C.et();
+    const i0 = C.et(), abattus = {};
+    const compter = function (m) {
+      m.liste.forEach(function (o) { if (o.type === "policier" && o.mort) abattus[o.id] = true; });
+    };
+    compter(i0.monde);
+    const deja = Object.keys(abattus).length;
     await C.w(1500);
     S.commande({ gaz: 0.7, volant: 0.25 });
     const out = { voitures: 0, police: 0, triangles: 0, triScene: 0, kmh: 0, passants: 0, policiers: 0 };
     for (let i = 0; i < 20; i++) {
       await C.w(500);
       const e = C.et(), m = e.monde;
+      compter(m);
       out.voitures = Math.max(out.voitures, m.voitures); out.police = Math.max(out.police, m.voituresPolice);
       out.passants = Math.max(out.passants, m.passants); out.policiers = Math.max(out.policiers, m.policiers);
       out.triangles = Math.max(out.triangles, m.triangles);
@@ -738,8 +754,12 @@ async function sectionsConduite(t) {
     }
     S.commande(null); S.precisionPolice(null);
     out.image = { ms: C.et().imageMs, max: C.et().imageMsMax, depart: i0.imageMs };
-    // 🩸 Un agent renversé en tournant fait monter le cran (+ 1) : la borne des voitures de police suit le cran le
-    // plus haut atteint (quota + patrouille, + 2 d'un barrage aux crans 4-5), sinon l'essai rougit au hasard.
+    // Au volant, seul un agent touché monte le cran au-dessus de 3 (+ 1 au plus toutes les REGLES.recherche.agentS s) :
+    // agent renversé, ou choc contre une voiture de police (compté dans les accidents, comme un choc contre une civile).
+    out.agentsTues = Object.keys(abattus).length - deja; out.accidents = C.et().accidents - i0.accidents;
+    // 🩸 En tournant, le joueur heurte la voiture de police venue déposer ses agents près de lui, ou en renverse un :
+    // le cran monte (+ 1, + 2 en deux fois à 5 s d'écart). La borne des voitures de police suit le cran le plus haut
+    // atteint (quota + patrouille, + 2 d'un barrage aux crans 4-5), sinon l'essai rougit au hasard.
     const V = window.KtaAddons.cavaleVoitures.REGLES, k = out.cranMax;
     out.policeMax = Math.max(2, V.policeParCran[k] + V.patrouillesParCran[k] + (k >= 4 ? 2 : 0));
     return out;
@@ -748,6 +768,9 @@ async function sectionsConduite(t) {
   verifier(mes.voitures <= 3 && mes.police <= mes.policeMax && mes.image.ms < 4, "au volant : trafic borné (≤ 3 " +
     "civiles, ≤ " + mes.policeMax + " police au cran " + mes.cranMax + "), jeu " + mes.image.ms + " ms par image en " +
     "moyenne, " + mes.triangles + " triangles (personnages, voitures, tableau de bord)", mes);
+  verifier(mes.cranMax - 3 <= mes.agentsTues + mes.accidents, "au volant : le cran ne monte au-dessus de 3 que par un " +
+    "agent touché (cran " + mes.cranMax + " ; " + mes.agentsTues + " agent(s) renversé(s), " + mes.accidents +
+    " accident(s))", mes);
 
   // ── 25. Retrait au volant : rien ne reste ─────────────────────────────────────────────────────────
   const ret = await E(pg, async function () {
@@ -1257,7 +1280,8 @@ function marcherEtCompter(dureeS) {
     return { n30: +(n30 / echant).toFixed(2), n30Vus: +(n30v / echant).toFixed(2), vus30: Object.keys(vus).length,
       croises10: Object.keys(croises).length, echantillons: echant, ms: e.imageMs, msMax: e.imageMsMax,
       passants: e.monde.passants, voulus: e.monde.passantsVoulus, longueurM: e.monde.longueurM,
-      recycles: e.monde.recycles, apparitions: e.monde.apparitions, policiers: e.monde.policiers,
+      recycles: e.monde.recycles, apparitions: e.monde.apparitions, policiers: e.monde.policiers, niveau: e.niveau,
+      repartis: e.repartis,
       genres: e.monde.liste.filter(function (o) { return o.type === "passant" && !o.mort; })
         .map(function (o) { return o.genre; }).sort().join(",") };
   })();
@@ -1341,12 +1365,22 @@ async function sectionPassants(nav) {
     if (!petit) {
       verifier(m.ms < 1.5, "temps du jeu par image en marchant (cran 0, " + (TEL ? "processeur x4" : "PC") + ") : " +
         m.ms + " ms en moyenne (max " + m.msMax + " ms)", m);
-      await E(pg, function () { window.KtaAddons.cavale.essai.niveau(3); });
+      // 🩸 La marche suit les tracés au hasard sans fuir : un agent qui la talonne 2 s l'arrête (REGLES.arrestation),
+      // la recherche retombe à 0 et la police s'en va (plus aucun policier à la fin de la marche). La mesure
+      // vaut pour le cran 3 tenu : l'arrestation est coupée le temps de la marche (le tir l'est par precisionPolice).
+      await E(pg, function () {
+        const S = window.KtaAddons.cavale.essai;
+        window.__arrestationS = S.REGLES.arrestation.s;
+        S.REGLES.arrestation.s = Infinity;
+        S.niveau(3);
+      });
       const m3 = await E(pg, "(" + marcherEtCompter.toString() + ")(30)");
+      await E(pg, function () { window.KtaAddons.cavale.essai.REGLES.arrestation.s = window.__arrestationS; });
       console.log("  ℹ️ marche 30 s (" + (TEL ? "processeur x4" : "PC") + ", cran 3) : " + JSON.stringify(m3));
       // Au cran 3 en marchant sur ce grand réseau, la police (agents et voitures) coûtait déjà 2,3 à 2,6 ms par image
       // au processeur x4 avec les 8 passants d'avant (mesure bruitée) : la borne garde ce niveau, pas celui du cran 0.
-      verifier(m3.ms < (TEL ? 3 : 1) && m3.policiers >= 1, "temps du jeu par image au cran 3 (police comprise, " +
+      verifier(m3.ms < (TEL ? 3 : 1) && m3.niveau === 3 && m3.repartis === 0 && m3.policiers >= 1,
+        "temps du jeu par image au cran 3 (police comprise, " +
         (TEL ? "processeur x4" : "PC") + ") : " + m3.ms + " ms en moyenne (max " + m3.msMax + " ms)", m3);
       // Plafond réglable à un seul endroit (REGLES.passants.max).
       const plaf = await E(pg, async function () {

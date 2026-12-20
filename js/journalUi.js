@@ -234,7 +234,7 @@
           // Annuler = abandon (null) ; OK = la saisie, même vide (Date.parse("") → refus de format).
           const champ = { valeur: val, maxLength: 32 };
           const ok = await window.ktaConfirm(
-            _esc(_t("jrn.fin.invite", { debut: _fmtDate(rec.startedAtMs) })), { texte: champ });
+            _t("jrn.fin.invite", { debut: _fmtDate(rec.startedAtMs) }), { texte: champ });
           if (!ok) return;
           const saisi = champ.valeur;
           const ms = Date.parse(saisi);
@@ -898,7 +898,7 @@
         const i = parseInt(btn.getAttribute("data-del"), 10);
         const d = r.docs[i];
         if (!d) return;
-        if (!(await window.ktaConfirm(_t("jrn.recits.confirmSupprPdf", { nom: window.ktaEsc(d.name) })))) return;
+        if (!(await window.ktaConfirm(_t("jrn.recits.confirmSupprPdf", { nom: d.name })))) return;
         _histSupprimer(d.id).then(function(ok) {
           if (!ok) { _toast(_t("jrn.recits.errSuppr"), "warn"); return; }
           r.docs.splice(i, 1);

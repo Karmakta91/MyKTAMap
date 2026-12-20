@@ -96,6 +96,22 @@ iOS Safari et Android Chrome tuent silencieusement les PWA qui dépassent leur b
 
 **Toast quota** : `sessionPersist.js` détecte `QuotaExceededError` au save et appelle `OOMGuard.showToast(...)` pour avertir l'utilisateur d'exporter manuellement (anti-spam : 1 fois max tant que le quota dure).
 
+**localStorage plein** (`config.js > ktaStockagePlein`, `_ecrireStockage`) : toutes les écritures de `config.js`
+(`app_user_prefs`, préférences par plan, réglages de la 3D) passent par `_ecrireStockage`. Un `QuotaExceededError` (ou
+`NS_ERROR_DOM_QUOTA_REACHED`, codes 22 / 1014) donne UN toast `warn` par page, `stockage.plein.toast` (« Mémoire du
+navigateur pleine… Voir Configuration › Système & maintenance › Inspecteur › Voir l'état mémoire »), émis après `I18n.init` et derrière le splash ;
+un accès refusé (`SecurityError`) ou un stockage déjà plein au démarrage a son propre message (`utils.js >
+ktaStockageIndispo`, `stockage.refuse`) : pas de toast en plus. 🩸 Plein, une valeur qui
+RACCOURCIT passe encore (place libérée comptée), une qui s'allonge est refusée : symptômes à sens unique (case figée
+dans un sens, vue d'édition retenue mais pas la hauteur d'yeux). Valeur refusée = gardée pour la page
+(`_PLAN_PREFS_PAGE`, `_V3D_PAGE`, `APP_CONFIG`) ; effacer les préférences d'un plan passe par `ktaEffacerPrefsPlan`.
+`kta_debug_logs` (300 lignes tournantes, `debug.js > _save`, réécrit à chaque avertissement, et à chaque log en mode
+debug) change de taille sans cesse : il libère ou reprend quelques octets, d'où des écritures qui passent au hasard
+quand le stockage est plein. Garde-fou : `scripts/smoke/checkup-vue3d-vue-retenue.js`.
+⚠️ La barre de quota de l'Inspecteur (`navigator.storage.estimate`) ne dit pas si le localStorage est plein (limite
+propre, ~5 Mo par site) : c'est la jauge du stockage local qui le dit, avec un rappel en tête si une écriture a été
+refusée dans la page (§60.2).
+
 🆕 **v1.31.1 (P7) — Pause sur `visibilitychange`** : avant v1.31.1, le heartbeat 5 s écrivait
 dans `localStorage` en continu même onglet en arrière-plan (mobile lockscreen, autre app au
 premier plan), ce qui drainait inutilement la batterie. Depuis v1.31.1, `start()` bind un
@@ -554,11 +570,40 @@ async function collecter() {
 
 **Tolérance aux APIs absentes** : chaque collecte est wrappée dans `try/catch` + retourne un champ `error` (string) si une API échoue. Le rendu UI affiche un `⚠️` warning sur la section concernée mais le reste de la modale reste fonctionnel. Aucune section ne peut planter la modale entière.
 
-#### 60.2 Filtrage localStorage
+#### 60.2 Jauge du stockage local (localStorage)
 
-`_collectLocalStorage` itère `localStorage.length` puis filtre par regex `/^myktamap_/i` + exceptions (`app_user_prefs`, `kta_*`). Taille calculée en bytes via `value.length * 2` (UTF-16 = 2 bytes/char en moyenne — approximation suffisante pour un topo, pas un audit byte-exact). Tri décroissant par taille.
-
-**À NE PAS faire** : itérer tout `localStorage` sans filtre — risque de leak de clés d'autres apps si le user navigue sur d'autres sites depuis le même profil browser (web SDKs publicitaires, etc.).
+`_collectLocalStorage` lit **toutes** les clés de l'origine : le localStorage a sa propre limite (~5 Mo par site),
+que la barre de `navigator.storage.estimate` (§60.5) ne montre pas. Une clé pèse **nom + valeur**, comptée comme
+WebKit : 1 octet par caractère si la chaîne tient en Latin-1, 2 pour toute la chaîne dès qu'elle contient un autre
+signe (emoji, apostrophe typographique). Limite 5 Mio (5 242 880).
+- **Un seul compte** : `sessionStore.js > window.ktaCompteLocalStorage` (`LIMITE`, `octets`, `entree`, `total`),
+  défini dans le premier chargé des trois modules qui s'en servent — la jauge, `utils.js > ktaStockageLocal.mesurer`
+  (mémoire des sessions en repli localStorage, son alerte à 80 % et le badge de l'accueil) et `sessionStore.js`
+  (purge d'urgence des anciennes copies dès 80 %, `etat().lsRatio`). Aucune copie de la règle ailleurs :
+  `checkup-compte-stockage.js` vérifie, IndexedDB coupé, sous Chromium et WebKit, que les trois disent le même total
+  pour une session avec apostrophe typographique et emoji, et que l'alerte dépasse son seuil avant le refus réel.
+- Mesuré (Chromium et WebKit de Playwright, `checkup-jauge-stockage.js` § c) : WebKit (Safari, tout navigateur
+  d'iPhone et d'iPad) refuse au-delà de 5 242 880 octets ainsi comptés — la jauge dit 100,00 % au refus ; Chromium
+  accepte 5 Mi **caractères** quel que soit le signe : le modèle y est exact pour un texte Latin-1 et prudent sinon
+  (jusqu'à ~104 % affiché au refus quand une clé contient des signes hors Latin-1).
+- 🩸 « 2 octets par caractère » partout (UTF-16) doublerait l'occupation d'un JSON en ASCII et dirait plein un
+  stockage à moitié vide ; « 1 caractère = 1 » sur 5 000 000 sous-estime Safari jusqu'à 2× quand une valeur
+  contient un signe hors Latin-1 (mesuré : refus de WebKit à 52 % ainsi compté, alerte jamais sonnée).
+- Prix du modèle hors Safari : sous Chromium, une session d'une seule chaîne qui contient un signe hors Latin-1 est
+  comptée double — l'alerte de 80 % y sonne vers 40 % de la place réelle, et la jauge peut dépasser 100 % (200 %
+  mesuré au refus pour une session entière hors Latin-1). Prudent, jamais en retard.
+- Rendu : chiffres « 4,8 Mo sur ~5,0 Mo · 95 % » et jauge (classes `kta-memoire-jauge` / `kta-memoire-barre` de la
+  jauge « Mémoire » des sessions) ; `presque` dès 80 %, `plein` (rouge, chiffres en `.kta-tx-err`) dès 90 % ; une
+  ligne dit comment c'est compté, une autre quoi faire si c'est plein (supprimer un plan, Données orphelines,
+  vider le journal de débogage). **Aucun bouton n'efface le localStorage ici.**
+- Tableau trié par taille : clés de l'app (`myktamap_*`, `kta_*`, `app_user_prefs`) par leur nom ; les autres clés
+  de l'origine (page voisine du même domaine, outil de développement) en **une ligne « Autres clés du site (N) »**,
+  comptées dans le total mais sans leur nom (le rapport 📋 se copie et se partage).
+- Rappel en tête : si une écriture a été refusée dans la page (`config.js > ktaStockagePlein.vu()`, vrai après un
+  événement `mktm:stockage-plein` : refus de `_ecrireStockage`, de `ktaStockageLocal.ecrire` ou d'une session en repli
+  localStorage, chacun émis une fois par page), un encart rouge sous l'horodatage renvoie à la jauge ; le rapport
+  copié porte la même ligne. Le même événement lance la purge d'urgence des anciennes copies de session
+  (`session-data.md` §9.0, une fois par page).
 
 #### 60.3 IndexedDB : 3 bases connues + scan natif
 
@@ -648,7 +693,7 @@ Feedback visuel : bouton "📋 Copier le rapport" → "✅ Copié !" pendant 180
 
 ⚠️ **Ne PAS exposer les valeurs localStorage** dans la modale — c'est un risque de leak si l'utilisateur fait un screenshot. On expose seulement la clé + la taille.
 
-⚠️ **Filtrer le prefix MyKTAMap strict** dans localStorage — éviter les clés d'autres apps (cf §60.2).
+⚠️ **Ne PAS nommer les clés hors de l'app** : elles comptent dans le total (la limite est celle de l'origine) mais restent groupées en « Autres clés du site » (cf §60.2).
 
 ⚠️ **L'inspecteur peut être ouvert depuis la home** (= pas de plan chargé). Tous les getters d'annotations doivent être defensif (`if (typeof window.getX === "function")`) sinon l'inspecteur plante au loader.
 

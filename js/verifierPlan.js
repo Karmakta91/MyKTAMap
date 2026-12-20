@@ -1105,9 +1105,9 @@ window.KtaVerifierPlan = (function () {
     let ops = _operations(cs);
     if (ops && ops.suppr.length) {
       const n = ops.suppr.length;
-      const ok = await window.ktaConfirm(_esc(_t("verif.corr.confirm", { n: n })), {
-        titre: _esc(_t("verif.corr.titre")),
-        okLabel: window.ktaIcone("trash-2") + " " + _esc(_t("verif.corr.ok", { n: n }))
+      const ok = await window.ktaConfirm(_t("verif.corr.confirm", { n: n }), {
+        titre: _t("verif.corr.titre"),
+        okIcone: "trash-2", okLabel: _t("verif.corr.ok", { n: n })
       });
       if (!ok) return null;
       if (!(await _permisSuppression(ops.suppr))) return null;
@@ -1627,7 +1627,7 @@ window.KtaVerifierPlan = (function () {
     const PF = window.Pathfinder;
     if (_galerie(o)) return true;
     if (o.type === "mur-ligne") return true;
-    return !!(PF && typeof PF.estZoneDure === "function" && PF.estZoneDure(o.type));
+    return !!(PF && typeof PF.zoneDure === "function" && PF.zoneDure(o));
   }
 
   function _verifierSaisie() {

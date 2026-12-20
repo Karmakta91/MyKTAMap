@@ -429,15 +429,16 @@ const SRC_INTERFACE = lire("js/interface.js");
     sansIcone.length === 0, sansIcone.join("\n   "));
 
   // Libellés rendus par un module : ktaIcone( sur la ligne de l'appel ou sa voisine ; `ico: "` sur la ligne même
-  // pour les sections du lanceur (les lignes voisines portent celles des autres sections).
+  // pour les sections du lanceur (les lignes voisines portent celles des autres sections) ; `icone: "` /
+  // `okIcone: "` de ktaConfirm (icône posée par la fenêtre devant son titre ou son bouton OK).
   const appelsNus = [];
   Object.keys(APPELS_JS).forEach((f) => {
     const lignes = lire(f).split(/\r?\n/);
     APPELS_JS[f].forEach((appel) => {
       const i = lignes.findIndex((l) => l.indexOf(appel) >= 0);
       if (i < 0) { appelsNus.push(f + " : « " + appel + " » introuvable"); return; }
-      const ok = /\bico: "[a-z0-9-]+"/.test(lignes[i]) ||
-        /ktaIcone\(/.test([lignes[i - 1] || "", lignes[i], lignes[i + 1] || ""].join("\n"));
+      const autour = [lignes[i - 1] || "", lignes[i], lignes[i + 1] || ""].join("\n");
+      const ok = /\bico: "[a-z0-9-]+"/.test(lignes[i]) || /ktaIcone\(|\b(?:icone|okIcone):\s*"[a-z0-9-]+"/.test(autour);
       if (!ok) appelsNus.push(f + ":" + (i + 1) + " : « " + appel + " » sans icône");
     });
   });
@@ -470,7 +471,7 @@ const SRC_INTERFACE = lire("js/interface.js");
         if (/\{ titre: /.test(l)) return;   // titre d'une alerte (ktaAlerte, texte seul)
         const autour = [lignes[i - 1] || "", l, lignes[i + 1] || ""].join("\n");
         const parNom = ICONE_EN_ARGUMENT[f] ? new RegExp(ICONE_EN_ARGUMENT[f].source).test(autour) : false;
-        if (!parNom && !/ktaIcone\(|\bico: "|_ICO|ICONE|categoryIcon|_icoFiche\(|_poserIcone\(/.test(autour)) {
+        if (!parNom && !/ktaIcone\(|\b(?:ico|icone|okIcone):\s*"|_ICO|ICONE|categoryIcon|_icoFiche\(|_poserIcone\(/.test(autour)) {
           c2Nus.push(f + ":" + (i + 1) + " : « " + cle + " » sans icône");
         }
       });

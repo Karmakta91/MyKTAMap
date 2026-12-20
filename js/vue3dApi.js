@@ -21,6 +21,7 @@
   }
 
   const V = window.KtaVue3DInterne;
+  const { EAU, _arreterEau, _etatEau } = V;   // vue3dEau.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
     _appareilsMs, _armerReveil, _reveiller, _veille,
@@ -308,9 +309,11 @@
     const e = _e;
     if (!e || !e.lampe) return;
     const k = _facteurGreffe("lampe"), l = _lampeEnVigueur(), m = l.courbe;
-    e.lampe.intensity = LAMPE.force * m.force * k;
+    // Tête sous l'eau (vue3dEau.js) : lampe atténuée et plus courte.
+    const sous = !!e.sousEau;
+    e.lampe.intensity = LAMPE.force * m.force * k * (sous ? EAU.lampe : 1);
     e.lampe.decay = m.decay;
-    e.lampe.distance = e.distance * m.coupure * Math.max(LAMPE.porteeMin, k);
+    e.lampe.distance = e.distance * m.coupure * Math.max(LAMPE.porteeMin, k) * (sous ? EAU.lampePortee : 1);
     e.lampe.angle = l.cone.angle;
     e.lampe.penumbra = l.cone.penombre;
     if (e.halo) e.halo.intensity = LAMPE.halo * m.halo * Math.max(0.35, k);
@@ -503,6 +506,7 @@
     e.survol = null;
     if (e.greffe) _degreffer(_derniereFermeture === "utilisateur" ? "fermeture" : _derniereFermeture);
     if (e.raf) cancelAnimationFrame(e.raf);
+    _arreterEau();
     clearInterval(e.minuterie);
     clearTimeout(e.minuterieEdition);
     e.ecouteurs.forEach(function (x) { x[0].removeEventListener(x[1], x[2], x[3]); });
@@ -617,10 +621,10 @@
     if (Math.hypot(pos.x - tr.x, pos.y - tr.y) / sc < SEUIL_RECALAGE && !autreNiveau) return Promise.resolve(false);
     const texte = autreNiveau ? _t("vue3d.jeSuisIci.texteNiveau", { n: _fmtNiveau(niveau) })
       : _t("vue3d.jeSuisIci.texte");
-    return window.ktaConfirm(window.ktaEsc(texte), {
-      titre: window.ktaEsc(_t("vue3d.jeSuisIci.titre")),
-      okLabel: window.ktaEsc(_t("vue3d.jeSuisIci.oui")),
-      cancelLabel: window.ktaEsc(_t("vue3d.jeSuisIci.non"))
+    return window.ktaConfirm(texte, {
+      titre: _t("vue3d.jeSuisIci.titre"),
+      okLabel: _t("vue3d.jeSuisIci.oui"),
+      cancelLabel: _t("vue3d.jeSuisIci.non")
     }).then(function (oui) {
       // 🩸 La fenêtre de la question prend le focus et le rend à <html> en se fermant : il revient au bouton cube.
       _rendreFocus(retour);
@@ -784,6 +788,8 @@
         fermeture: _derniereFermeture, observateursTaille: _observateursTaille };
     }
     const e = _e, info = e.renderer.info, lv = _lampeEnVigueur();
+    // Masses au sol proprement dites : les bassins d'eau (mêmes règles du sol) sont relevés à part (eau).
+    const seches = (e.masses || []).filter(function (m) { return !m.eau; });
     let construites = 0, visibles = 0;
     const yMax = { opaque: 0, murs: 0 }, boites = {};
     e.tuiles.forEach(function (t) {
@@ -861,6 +867,7 @@
       rendu: e.rendu, poiMasques: e.poiMasques, zonesDecoupees: e.zonesDecoupees, rideaux: e.rideaux.slice(),
       facesRemblais: e.facesRemblais, facesEboulis: e.facesEboulis, zonesCreusees: e.zonesCreusees || 0,
       volumesIti: (e.volumesIti || []).length, rubans: Object.assign({}, e.rubans),
+      itiAlternatifM: e.itiAlternatifM || 0,
       liseres: Object.assign({}, e.liseres), arcs: _etatArcs(),
       piliersBras: e.piliersBras ? Object.fromEntries(e.piliersBras) : {},
       zonesTube: e.zonesTube, poiTube: e.poiTube, halos: e.halos,
@@ -958,19 +965,21 @@
       })(),
       geste: e.geste ? { sens: e.geste.sens, t: Math.round(e.geste.t), bascule: e.geste.fait } : null,
       cameraY: +e.camera.position.y.toFixed(3), ramper: +(e.ramper || 0).toFixed(3),
-      masses: { n: (e.masses || []).length, triangles: e.trianglesMasses || 0, triMax: e.trianglesMasseMax || 0,
+      masses: { n: seches.length, triangles: e.trianglesMasses || 0, triMax: e.trianglesMasseMax || 0,
         ms: +(e.msMasses || 0).toFixed(1), ralenti: +(e.ralenti === undefined ? 1 : e.ralenti).toFixed(3),
         sol: +_solMasse(e.pos.x / e.sc, e.pos.y / e.sc).toFixed(3),
         vide: Number.isFinite(e.vide) ? +e.vide.toFixed(3) : null,
-        ouverts: (e.masses || []).map(function (m) { return m.ouverts.length; }),
-        fermes: (e.masses || []).map(function (m) { return m.fermes; }),
-        fonds: (e.masses || []).map(function (m) { return +m.H.toFixed(3); }),
-        rampes: (e.masses || []).map(function (m) { return (m.rampes || []).map(function (r) { return r.bord; }); }),
+        ouverts: seches.map(function (m) { return m.ouverts.length; }),
+        fermes: seches.map(function (m) { return m.fermes; }),
+        fonds: seches.map(function (m) { return +m.H.toFixed(3); }),
+        rampes: seches.map(function (m) { return (m.rampes || []).map(function (r) { return r.bord; }); }),
         aspect: Object.assign({}, e.masseAspect || {}),
         chute: !!e.chute, chutes: e.chutes || 0, derniereChute: e.derniereChute || null,
         montees: e.montees || 0, derniereMontee: e.derniereMontee || null,
         fronts: e.frontsMasse || 0,
-        bornes: (e.masses || []).map(function (m) { return !!m.borne; }), pieds: e.piedsMasse || 0 },
+        bornes: seches.map(function (m) { return !!m.borne; }), pieds: e.piedsMasse || 0 },
+      // Eau creusée (vue3dEau.js) : bassins, vue sous l'eau, animation.
+      eau: _etatEau(),
       // Sols abaissés qui débouchent (contrat : DEBOUCHE) : masses du niveau (les siennes, decale 0 ; les empruntées,
       // decale = D), dessins, bords posés, bascules de scène.
       debouches: { masses: (e.masses || []).filter(function (m) { return !!m.debouche; }).map(function (m) {

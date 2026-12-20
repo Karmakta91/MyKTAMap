@@ -134,8 +134,12 @@
 // (unités seules), eau sans bandes du sol (structures, mixte ; 150 m et tout le plan), niveau du dessous invisible.
 // Mini-carte (55, =minicarte) : par défaut en haut à droite, niveau actif, POI importants, nord fixe, filtres, ⚙️
 // retenu, vue d'édition, greffe, gestes (ni cap ni place), agrandie au toucher, guidage (sous le bandeau, PC et
-// téléphones), coût sur 9 000 piliers.
+// téléphones), autre trajet en points magenta (comparé, au carrefour, gardé ; retiré par « Masquer »), coût sur 9 000
+// piliers.
 // Niveau du dessous estompé en vue d'édition (46, =estomper) : par défaut, bouton 🌫️, retenu, hauteur d'yeux intacte.
+// Interrupteurs de la tuile ⚙️ au doigt (46 ter, =estomperDoigt, Chromium puis WebKit ; KTA_V3D_PROFIL=<nom> : un profil) :
+//   iPad émulé (portrait, paysage), iPhone, PC : une bascule par toucher, case suivie ; stockage du site plein : bascule
+//   quand même (config.js > _ecrireReglageV3D).
 // Passages et pentes des voisins (47, =voisinspassages) : coupés à ce qui est montré, jamais en double, arrivées intactes.
 // Autres niveaux en transparence à hauteur d'yeux (46 bis, =transparence) : plafond et sol ouverts sous l'emprise
 // des voisins, pas et toucher inchangés, niveau le plus haut, « Actif seul ».
@@ -9513,7 +9517,8 @@ async function sectionNiveauEdition(page) {
 
 // Vue d'édition retenue par plan : fermer et rouvrir, recharger la page (nouvel onglet, même appareil) → vue d'édition,
 // même zoom et inclinaison, caméra sur la place ; autre plan → sa valeur ; greffe qui l'interdit → hauteur d'yeux,
-// réglage intact.
+// réglage intact (KTA_V3D_SEUL=edition, avec le niveau en vue d'édition). Retour à hauteur d'yeux et stockage plein,
+// au doigt sur iPad émulé : checkup-vue3d-vue-retenue.js.
 async function sectionEditionRetenue(page) {
   const r = await page.evaluate(async function () {
     const K = window.KtaVue3D, W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -12087,7 +12092,14 @@ async function sectionPassageFicheCalque(nav) {
 async function sectionPhotosPoi(nav) {
   const nom = "§ photos POI ";
   console.log("§ photos POI — vignette de la première photo sur le panneau du POI le plus proche");
-  const ctx = await nav.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" });
+  const optsCtx = { viewport: { width: 1200, height: 800 }, serviceWorkers: "block" };
+  // 🩸 WebKit refuse un Blob en IndexedDB dans un contexte éphémère (UnknownError à l'ajout des photos), Safari a
+  // toujours un profil : sous WebKit, profil persistant jetable (comme checkup-plan-morceaux.js).
+  const profil = nav.browserType().name() === "webkit" ?
+    require("fs").mkdtempSync(path.join(require("os").tmpdir(), "kta-v3d-photos-")) : null;
+  const ctx = profil ? await lancerNavigateur.lancerPersistant("webkit", profil, optsCtx)
+    : await nav.newContext(optsCtx);
+  if (profil) await ctx.addInitScript(brancherReleve);   // ce que nav.newContext pose sur les autres contextes
   const page = await ctx.newPage();
   const erreurs = [];
   page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
@@ -12306,6 +12318,11 @@ async function sectionPhotosPoi(nav) {
     pb(nom + "exception du harnais : " + (err && err.stack || err));
   } finally {
     await ctx.close();
+    if (profil) {
+      // WebKit tient encore le profil un instant après sa fermeture : quelques essais avant d'y renoncer.
+      try { require("fs").rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+      catch (e) { /* verrou Windows : reste dans le dossier temporaire */ }
+    }
   }
 }
 
@@ -14142,8 +14159,10 @@ async function sectionSolZones(nav) {
             g.drawImage(img, 0, 0);
             const lum = function (d, i) { return d[i] + d[i + 1] + d[i + 2]; };
             // Eau (moitié gauche) : sur chaque ligne, entre le premier et le dernier pixel bleu, part des pixels noirs
-            // ou d'un bleu terni (sous 85 % du bleu le plus franc) : le sol gagne sur tout ou partie des échantillons
-            // du pixel (anticrénelage). Parois et rubans (ni noirs ni bleus) ignorés.
+            // ou d'un bleu terni (sous 60 % du bleu le plus franc) : le sol gagne sur tout ou partie des échantillons
+            // du pixel (anticrénelage). Parois et rubans (ni noirs ni bleus) ignorés. 🩸 Seuil large : la surface
+            // de l'eau est ondulée et brille (vue3dEau.js), son bleu n'est plus un aplat ; une bande du sol, elle,
+            // n'a pas de bleu du tout.
             const y0 = Math.round(h * 0.3), hb = Math.round(h * 0.5), xg = Math.round(w * 0.06), lg = Math.round(w * 0.42);
             const eau = g.getImageData(xg, y0, lg, hb).data;
             const bleu = function (i) { return eau[i + 2] > eau[i] + 15 && eau[i + 2] > eau[i + 1]; };
@@ -14155,7 +14174,7 @@ async function sectionSolZones(nav) {
               for (let x = 0; x < lg; x++) if (bleu((y * lg + x) * 4)) { if (a < 0) a = x; b = x; }
               for (let x = a; a >= 0 && x <= b; x++) {
                 const i = (y * lg + x) * 4;
-                if (lum(eau, i) < 12 || (bleu(i) && eau[i + 2] < 0.85 * bMax)) ternes++;
+                if (lum(eau, i) < 12 || (bleu(i) && eau[i + 2] < 0.6 * bMax)) ternes++;
                 else if (bleu(i)) pleins++;
               }
             }
@@ -14304,6 +14323,708 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
   await page.evaluate(prep);
   await page.evaluate(function () { window.KtaGalerie.invalider(); });
   return { ctx: ctx, page: page, erreurs: erreurs };
+}
+
+// ── 61. Eau à sa profondeur (vue3dEau.js ; KTA_V3D_SEUL=eau, Chromium puis WebKit) : relevé FICTIF en mémoire, une
+// galerie est-ouest et sept eaux en travers (flaque, genoux-cuisses, profonde, noyée, sans cran, profonde trop courte
+// pour sa pente, une sur une masse au sol). Fond creusé à la profondeur du cran, mesuré dans la scène (rayon) dans les
+// trois rendus ; berge en S marchée sans chute, pente du sol ≤ 20°, caméra sans saut de plus de 0,05 m par 0,1 m ;
+// ciel qui descend avec le fond (hauteur libre du niveau ± 0,05 m) ; zone courte : profondeur réduite au centre ;
+// tête sous l'eau en eau profonde (brouillard, lampe) puis sortie ; noyée : ciel 0,3 m sous la surface en pierre
+// mouillée, passage de 0,8 m au moins ; animation à 30 images par seconde au plus, arrêtée sans eau en vue, page
+// cachée, mouvement réduit ; vue d'édition : teinte du cran (canon). Avec un niveau dessous : fond borné (roche de
+// 0,3 m, dalle jamais percée). Eaux voisines (sectionEauVoisines ; seule : KTA_V3D_SEUL=eauvoisines) : bord commun
+// qui n'est pas une rive, transition dans la plus profonde, ciel du siphon depuis la voisine, recouvrement, joint.
+// KTA_V3D_CAPTURES : captures (PC et téléphone) ; KTA_V3D_PERF=eau : coût d'une image, téléphone émulé (Chromium).
+// Longueur de berge = 1,5 × profondeur / tan 18° (vue3dEau.js > EAU) : 6,92 m pour 1,5 m, 2,77 m pour 0,6 m — la
+// profonde et la noyée ont 7 m du centre à chaque rive. Les courtes (profonde, noyée) 2 m : berge de 2 m ; profonde :
+// pente montée à 30°, fond réduit à 2 × tan 30° / 1,5 = 0,770 m ; noyée : vrai siphon (ci-dessous).
+const EAU_ZONES = { f: [-44, -40], g: [-36, -29], p: [-25, -11], n: [-6, 8], s: [13, 17], c: [22, 26], cn: [30, 34],
+  m: [40, 43] };
+const EAU_LARGE = { p: 7.5, n: 7.5 };
+const EAU_BERGE = function (P) { return 1.5 * P / Math.tan(18 * Math.PI / 180); };
+const EAU_COURTE = 2 * Math.tan(30 * Math.PI / 180) / 1.5;
+// Noyée courte : toujours un vrai siphon — fond gardé à 0,3 + 0,8 = 1,1 m (pente de 39,5° sur 2 m), ciel à −0,3 m.
+const EAU_COURTE_NOYEE = 1.1;
+// Eaux voisines (vue3dEau.js > _groupeEau) : deux genoux-cuisses accolées (ga | gb), une flaque qui recouvre 1 m d'une
+// genoux-cuisses (f / g), genoux-cuisses | profonde | noyée accolées (k | p | n), genoux-cuisses et profonde séparées
+// d'un joint de 0,1 m (j | q).
+const EAU_VOISINES = { ga: [-46, -40], gb: [-40, -34], f: [-30, -24], g: [-25, -18], k: [-14, -6], p: [-6, 10],
+  n: [10, 24], j: [29, 36], q: [36.1, 46] };
+function semerEauVoisines() {
+  const P = window.__fxP, V = window.__eauVoisines;
+  const rect = function (b) { return [P(b[0], -4), P(b[1], -4), P(b[1], 4), P(b[0], 4)]; };
+  const cran = { ga: "genoux", gb: "genoux", f: "flaque", g: "genoux", k: "genoux", p: "profonde", n: "noyee",
+    j: "genoux", q: "profonde" };
+  window.setRoads([{ uid: "rd_eauv_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] }]);
+  window.setZones(Object.keys(V).map(function (k) {
+    return { uid: "zn_eauv_" + k, type: "eau", level: 0, profondeurEau: cran[k], points: rect(V[k]) };
+  }));
+}
+function semerEau() {
+  const P = window.__fxP;
+  const rect = function (b, l) { return [P(b[0], -l), P(b[1], -l), P(b[1], l), P(b[0], l)]; };
+  const Z = window.__eauZones, L = window.__eauLarge;
+  window.setRoads([{ uid: "rd_eau_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] },
+    { uid: "rd_eau_1", type: "principal", level: -1, points: [P(-48, 0), P(48, 0)] }]);
+  window.setZones([
+    { uid: "zn_eau_f", type: "eau", level: 0, profondeurEau: "flaque", points: rect(Z.f, 4) },
+    { uid: "zn_eau_g", type: "eau", level: 0, profondeurEau: "genoux", points: rect(Z.g, 4) },
+    { uid: "zn_eau_p", type: "eau", level: 0, profondeurEau: "profonde", points: rect(Z.p, L.p) },
+    { uid: "zn_eau_n", type: "eau", level: 0, profondeurEau: "noyee", points: rect(Z.n, L.n) },
+    { uid: "zn_eau_s", type: "eau", level: 0, points: rect(Z.s, 4) },
+    { uid: "zn_eau_c", type: "eau", level: 0, profondeurEau: "profonde", points: rect(Z.c, 4) },
+    { uid: "zn_eau_cn", type: "eau", level: 0, profondeurEau: "noyee", points: rect(Z.cn, 4) },
+    { uid: "zn_eau_m", type: "eau", level: 0, profondeurEau: "profonde", points: rect(Z.m, 4) },
+    { uid: "zn_eau_ms", type: "masse-sol", level: 0, comble: 0.25, points: rect([39, 44], 5) }
+  ]);
+}
+async function pageEau(nav, niveaux, sols, contexte, semer) {
+  const ctxInit = { reducedMotion: "no-preference" };
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-eau", niveaux, sols,
+    niveaux.reduce(function (o, n) { o[n] = 2.5; return o; }, {}), function () {}, Object.assign(ctxInit, contexte || {}));
+  await t.page.evaluate(function (q) { window.__eauZones = q.z; window.__eauLarge = q.l; window.__eauVoisines = q.v; },
+    { z: EAU_ZONES, l: EAU_LARGE, v: EAU_VOISINES });
+  await t.page.evaluate(semer || semerEau);
+  await t.page.evaluate(function () {
+    window.KtaGalerie.invalider();
+    // Faces vues au-dessus (`haut`) ou au-dessous du point (x, 0) depuis y0 (m).
+    // Rayon tiré à 1 m de l'axe (le ruban du tracé court au fond, sur l'axe).
+    window.__eauRayon = function (x, y0, haut) {
+      const p = window.__fxP(x, 1), r = window.KtaVue3D.rayon(p.x, p.y, y0, [0, haut ? 1 : -1, 0]);
+      return r.faces.map(function (f) { return { y: f.y, mat: f.mat, famille: f.famille }; });
+    };
+    // Avance de `m` m par pas de 0,1 m (une image entre deux) → hauteur de la caméra à chaque pas ; le sol sous les
+    // pieds et la place à chaque pas dans window.__eauPas ({ x, sol }).
+    window.__eauMarcher = async function (m) {
+      const K = window.KtaVue3D, ys = [];
+      window.__eauPas = [];
+      for (let i = 0; i < Math.round(m / 0.1); i++) {
+        K.avancer(0.1);
+        await window.__fxImages(2);
+        const e = K.etat();
+        ys.push(e.cameraY);
+        window.__eauPas.push({ x: window.__fxRel(e.pos)[0], sol: e.masses.sol, y: e.cameraY,
+          ciel: e.eau.ici ? e.eau.ici.ciel : null, teinte: e.eau.ici ? e.eau.ici.teinte || null : null });
+      }
+      await window.__fxImages(40);   // une chute éventuelle finie
+      return ys;
+    };
+    window.__eauToasts = function () { const p = document.getElementById("kta-toasts"); if (p) p.remove(); };
+  });
+  return t;
+}
+
+async function sectionEau(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 61 (" + moteur + ") ";
+  console.log("§ 61 — eau à sa profondeur (" + moteur + ")");
+  const milieu = function (b) { return (b[0] + b[1]) / 2; };
+  const Z = EAU_ZONES;
+  let t = await pageEau(nav, [0], { "0": -10 });
+  let page = t.page;
+  try {
+    // 1) Modèle et scène, trois rendus.
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(-46.5, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        const e = K.etat(), out = { bassins: e.eau.bassins, masses: e.masses.n, fonds: e.masses.fonds, vus: {} };
+        Object.keys(q.Z).forEach(function (k) {
+          const x = (q.Z[k][0] + q.Z[k][1]) / 2;
+          // Le ciel qui descend avec le fond est double face : écarté (famille plafond) pour lire la surface.
+          out.vus[k] = { dessus: window.__eauRayon(x, 1.2, false).filter(function (v) { return v.famille !== "plafond"; })
+            .slice(0, 2),
+            fond: window.__eauRayon(x, -0.04, false).filter(function (v) { return v.famille !== "plafond"; })[0] };
+        });
+        out.canon = ["flaque", "genoux", "profonde", "noyee"].map(function (c) {
+          return window.ktaResolveStyle("zones", "eau", { flat: true, profondeurEau: c }).fillColor.toLowerCase();
+        });
+        out.base = window.ktaResolveStyle("zones", "eau", { flat: true }).fillColor.toLowerCase();
+        return out;
+      }, { rendu: rendu, Z: Z });
+      const b = function (uid) { return r.bassins.filter(function (x) { return x.uid === uid; })[0] || {}; };
+      verifier(b("zn_eau_f").fond === -0.15 && b("zn_eau_g").fond === -0.6 && b("zn_eau_p").fond === -1.5 &&
+        b("zn_eau_n").fond === -1.5 && b("zn_eau_s").fond === -0.15 && r.bassins.every(function (x) { return !x.borne; }) &&
+        r.bassins.every(function (x) { return x.uid === "zn_eau_c" || x.uid === "zn_eau_cn" || !x.court; }),
+        nom + rendu + " : fond creusé de 0,15 / 0,6 / 1,5 / 1,5 m (flaque, genoux, profonde, noyée), eau sans cran = " +
+        "flaque, aucun borné sans niveau dessous, aucune réduite quand la zone est assez longue", r.bassins);
+      verifier(b("zn_eau_c").court === true && Math.abs(b("zn_eau_c").fond + EAU_COURTE) < 0.002 &&
+        b("zn_eau_c").voulu === 1.5 && Math.abs(b("zn_eau_c").berge - 2) < 0.01,
+        nom + rendu + " : profonde trop courte (2 m du centre à la rive) : berge de toute la demi-longueur, pente " +
+        "montée à 30°, profondeur réduite à " + EAU_COURTE.toFixed(3) + " m au centre", b("zn_eau_c"));
+      verifier(r.bassins.length === 7 && !b("zn_eau_m").uid && r.masses === 1 && r.fonds.length === 1,
+        nom + rendu + " : eau posée sur une masse au sol = pas de bassin (nappe), et les masses relevées à part " +
+        "ne comptent pas les bassins", { n: r.bassins.length, masses: r.masses });
+      const prof = { f: 0.15, g: 0.6, p: 1.5, n: 1.5, s: 0.15, c: EAU_COURTE, cn: EAU_COURTE_NOYEE };
+      const mes = Object.keys(prof).map(function (k) {
+        const v = r.vus[k], s = v.dessus[0] || {}, f = v.fond || {};
+        return { k: k, surface: s.y, matS: s.mat, fond: f.y, matF: f.mat,
+          ok: s.mat === "eauVive" && Math.abs(s.y + 0.03) < 0.005 && f.mat === "fondEau" && Math.abs(f.y + prof[k]) < 0.03 };
+      });
+      verifier(mes.every(function (x) { return x.ok; }),
+        nom + rendu + " : dans la scène, surface de l'eau au niveau du sol (3 cm dessous, sol du niveau troué) et " +
+        "fond mesuré à la profondeur du cran au milieu de chaque eau", mes);
+      const nappe = r.vus.m.dessus[0] || {};
+      verifier(nappe.mat !== "eauVive" && nappe.y > 0,
+        nom + rendu + " : sur la masse au sol, la nappe d'origine posée sur le sol", r.vus.m);
+      if (rendu === "galerie") {
+        verifier(b("zn_eau_f").couleur === r.canon[0] && b("zn_eau_g").couleur === r.canon[1] &&
+          b("zn_eau_p").couleur === r.canon[2] && b("zn_eau_n").couleur === r.canon[3] && b("zn_eau_s").couleur === r.base,
+          nom + "teinte de la surface = le canon, par cran (sans cran : le bleu de base)",
+          r.bassins.map(function (x) { return x.couleur; }).concat(r.canon));
+        verifier(b("zn_eau_p").rives === 2 && Math.abs(b("zn_eau_p").berge - EAU_BERGE(1.5)) < 0.002 &&
+          Math.abs(b("zn_eau_g").berge - EAU_BERGE(0.6)) < 0.002 && Math.abs(b("zn_eau_f").berge - EAU_BERGE(0.15)) < 0.002,
+          nom + "galerie : deux rives seulement (les bords en travers du tube ; ceux pris dans la roche n'en sont " +
+          "pas), berge de 1,5 × profondeur / tan 18° (6,92 / 2,77 / 0,69 m)", [b("zn_eau_p"), b("zn_eau_g"), b("zn_eau_f")]);
+      }
+      if (rendu === "structures") {
+        verifier(b("zn_eau_p").rives === 4, nom + "structures : tout le contour est une rive", b("zn_eau_p"));
+      }
+    }
+    // 2) Marche au fond : eau profonde traversée d'ouest en est, puis genoux-cuisses.
+    const marche = await page.evaluate(async function (q) {
+      const K = window.KtaVue3D;
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      await window.__fxImages(30);
+      const e0 = K.etat(), avant = { y: e0.cameraY, brume: e0.portee.brume, fond: e0.eclairage.fond,
+        lampe: e0.eclairage.intensite, portee: e0.eclairage.portee, chutes: e0.masses.chutes };
+      const ys = await window.__eauMarcher(q.milieu - q.x0);
+      const pas1 = window.__eauPas;
+      const e1 = K.etat();
+      const fond = { y: e1.cameraY, sol: e1.masses.sol, sous: e1.eau.sous, plongees: e1.eau.plongees, brume: e1.portee.brume,
+        fond: e1.eclairage.fond, brouillard: e1.eclairage.brouillard, lampe: e1.eclairage.intensite, portee: e1.eclairage.portee,
+        dessus: window.__eauRayon(q.milieu, e1.cameraY, true)[0] || null };
+      const ys2 = await window.__eauMarcher(q.x1 - q.milieu);
+      const pas = pas1.concat(window.__eauPas);
+      const e2 = K.etat();
+      // Hauteur libre le long du bassin (pas de 0,5 m) : du fond (rayon vers le bas) au ciel (rayon vers le haut).
+      const libres = [];
+      for (let x = q.z[0] + 0.05; x < q.z[1]; x += 0.5) {
+        const f = window.__eauRayon(x, -0.04, false).filter(function (v) { return v.mat === "fondEau"; })[0];
+        const c = f ? window.__eauRayon(x, f.y + 0.05, true).filter(function (v) { return v.famille === "plafond"; })[0] : null;
+        libres.push({ x: +x.toFixed(2), fond: f ? +f.y.toFixed(3) : null, ciel: c ? +c.y.toFixed(3) : null,
+          libre: f && c ? +(c.y - f.y).toFixed(3) : null });
+      }
+      return { avant: avant, ys: ys.concat(ys2), pas: pas, libres: libres, h: e2.hauteur, fond: fond,
+        apres: { y: e2.cameraY, sol: e2.masses.sol, sous: e2.eau.sous, sorties: e2.eau.sorties, brume: e2.portee.brume,
+          fond: e2.eclairage.fond, lampe: e2.eclairage.intensite, portee: e2.eclairage.portee, chutes: e2.masses.chutes,
+          montees: e2.masses.montees, x: window.__fxRel(e2.pos)[0] } };
+    }, { x0: Z.p[0] - 2, milieu: milieu(Z.p), x1: Z.p[1] + 4, z: Z.p });
+    // Pente du sol sous les pieds (deux pas voisins) et saut de la caméra par pas de 0,1 m.
+    const pente = function (P) {
+      let deg = 0;
+      for (let i = 1; i < P.length; i++) {
+        const dx = Math.abs(P[i].x - P[i - 1].x);
+        if (dx > 0.05) deg = Math.max(deg, Math.atan(Math.abs(P[i].sol - P[i - 1].sol) / dx) * 180 / Math.PI);
+      }
+      return +deg.toFixed(2);
+    };
+    const sautMax = function (ys) {
+      let v = 0;
+      ys.forEach(function (y, i) { if (i) v = Math.max(v, Math.abs(y - ys[i - 1])); });
+      return +v.toFixed(4);
+    };
+    const saut = sautMax(marche.ys), degP = pente(marche.pas);
+    verifier(marche.fond.sol === -1.5 && degP <= 18.5 && degP > 10 && saut <= 0.05 &&
+      marche.apres.chutes === marche.avant.chutes && marche.apres.montees === 0,
+      nom + "on descend au fond de l'eau profonde à pied (sol à −1,5 m), sans chute ni marche : pente du sol de " +
+      degP + "° au plus (18°, arrondi du relevé compris), la caméra ne saute jamais de plus de 0,05 m en 0,1 m de marche (" + saut + " m)",
+      { saut: saut, pente: degP, fond: marche.fond.sol });
+    const libresOk = marche.libres.filter(function (l) { return l.libre !== null; });
+    verifier(libresOk.length >= 20 && libresOk.every(function (l) { return Math.abs(l.libre - marche.h) <= 0.05; }) &&
+      libresOk.some(function (l) { return l.ciel < marche.h - 1.4; }),
+      nom + "le ciel descend avec le fond : hauteur libre du niveau (" + marche.h + " m ± 0,05) tout au long du bassin, " +
+      "plafond abaissé de 1,5 m au centre", marche.libres.filter(function (l, i) { return i % 4 === 0; }));
+    verifier(marche.fond.sous === true && marche.fond.plongees === 1 && marche.fond.y < -0.2 && marche.fond.y > -0.3 &&
+      marche.fond.brume[1] <= 8 && marche.fond.brume[0] < 1 && marche.fond.brouillard !== "#000000" &&
+      marche.fond.fond === marche.fond.brouillard && marche.fond.lampe < marche.avant.lampe * 0.7 &&
+      marche.fond.portee < marche.avant.portee * 0.6 && !!marche.fond.dessus && marche.fond.dessus.mat === "eauVive",
+      nom + "au fond de l'eau profonde, la tête est sous la surface (0,25 m) : vue sous l'eau — brouillard court à la " +
+      "teinte de l'eau, lampe atténuée et plus courte, surface vue d'en dessous", marche.fond);
+    verifier(marche.apres.sous === false && marche.apres.sorties === 1 && marche.apres.sol === 0 &&
+      Math.abs(marche.apres.y - marche.avant.y) < 0.01 && marche.apres.brume[1] === marche.avant.brume[1] &&
+      marche.apres.fond === marche.avant.fond && marche.apres.lampe === marche.avant.lampe &&
+      marche.apres.portee === marche.avant.portee && marche.apres.x > Z.p[1] + 1,
+      nom + "on ressort par l'autre berge : vue à l'air, brouillard et lampe comme avant", marche.apres);
+    const genoux = await page.evaluate(async function (q) {
+      const K = window.KtaVue3D;
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      await window.__eauMarcher(q.milieu - q.x0);
+      const e = K.etat();
+      return { y: e.cameraY, sol: e.masses.sol, sous: e.eau.sous, ici: e.eau.ici };
+    }, { x0: Z.g[0] - 2, milieu: milieu(Z.g) });
+    verifier(genoux.sol === -0.6 && genoux.sous === false && Math.abs(genoux.y - 1.0) < 0.01 && !!genoux.ici,
+      nom + "genoux-cuisses : on marche au fond (−0,6 m), la tête reste à l'air", genoux);
+    // 3) Noyée : ciel abaissé sous la surface, passage gardé.
+    const noyee = await page.evaluate(async function (q) {
+      const K = window.KtaVue3D;
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      const bord = { dessus: window.__eauRayon(q.x0, 1, true)[0] || null };
+      const ys = await window.__eauMarcher(q.milieu - q.x0);
+      const e = K.etat();
+      const dedans = { y: e.cameraY, sol: e.masses.sol, vide: e.masses.vide, sous: e.eau.sous, ici: e.eau.ici,
+        ramper: e.ramper, ciel: window.__eauRayon(q.milieu, e.cameraY, true)[0] || null,
+        b: e.eau.bassins.filter(function (x) { return x.uid === "zn_eau_n"; })[0] };
+      // Passage le plus bas le long de la traversée (pas de 0,25 m) : ciel − fond.
+      let mini = Infinity;
+      for (let x = q.z[0] + 0.05; x < q.z[1]; x += 0.25) {
+        const f = window.__eauRayon(x, -0.04, false).filter(function (v) { return v.mat === "fondEau"; })[0];
+        const c = f ? window.__eauRayon(x, f.y + 0.05, true).filter(function (v) { return v.famille === "plafond"; })[0] : null;
+        if (f && c) mini = Math.min(mini, c.y - f.y);
+      }
+      const ys2 = await window.__eauMarcher(q.x1 - q.milieu);
+      const e2 = K.etat();
+      return { bord: bord, dedans: dedans, mini: +mini.toFixed(3), ys: ys.concat(ys2),
+        sortie: { x: window.__fxRel(e2.pos)[0], sous: e2.eau.sous, y: e2.cameraY } };
+    }, { x0: Z.n[0] - 2, milieu: milieu(Z.n), x1: Z.n[1] + 4, z: Z.n });
+    verifier(noyee.dedans.b.ciel === -0.3 && noyee.dedans.ici.ciel === -0.3 && !!noyee.dedans.ciel &&
+      noyee.dedans.ciel.famille === "plafond" && Math.abs(noyee.dedans.ciel.y + 0.3) < 0.03,
+      nom + "noyée : au milieu, le ciel est abaissé à 0,3 m SOUS la surface (dans la scène comme dans la règle)",
+      noyee.dedans);
+    verifier(noyee.dedans.ciel && noyee.dedans.ciel.mat === "cielMouille" && noyee.dedans.b.court === false,
+      nom + "noyée : son ciel est en pierre mouillée (matériau à part, sombre et brillant), pas la pierre sèche du plafond",
+      noyee.dedans.ciel);
+    const sautN = sautMax(noyee.ys);
+    verifier(sautN <= 0.05, nom + "noyée : la tête passe sous l'eau puis sous le ciel sans à-coup (" + sautN +
+      " m au plus par 0,1 m de marche)", { saut: sautN });
+    verifier(noyee.dedans.sol === -1.5 && Math.abs(noyee.dedans.vide - 1.2) < 0.01 && noyee.mini >= 0.8 &&
+      noyee.dedans.sous === true && noyee.dedans.y < -0.3,
+      nom + "noyée : passage noyé de 1,2 m au milieu (jamais moins de 0,8 m le long de la traversée), vue sous l'eau",
+      { vide: noyee.dedans.vide, mini: noyee.mini, y: noyee.dedans.y });
+    verifier(noyee.sortie.x > Z.n[1] + 1 && noyee.sortie.sous === false,
+      nom + "noyée : on la traverse à pied en 3D et l'on ressort de l'autre côté", noyee.sortie);
+    // Profonde trop courte : pente montée à 30° au plus, fond réduit mesuré au centre, ciel qui suit, caméra lissée
+    // (0,05 m au plus par 0,1 m). Noyée trop courte : vrai siphon (fond à 1,1 m, ciel à −0,3 m, passage ≥ 0,8 m), la
+    // caméra y descend plus vite (le minimum possible) et ne passe jamais au-dessus du ciel.
+    for (const k of ["c", "cn"]) {
+      const courte = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+        const ys = await window.__eauMarcher(q.milieu - q.x0);
+        const pas1 = window.__eauPas, e = K.etat();
+        const ici = { sol: e.masses.sol, ciel: e.eau.ici ? e.eau.ici.ciel : null, sous: e.eau.sous, y: e.cameraY };
+        const b = e.eau.bassins.filter(function (x) { return x.uid === q.uid; })[0];
+        let mini = Infinity;
+        for (let x = q.z[0] + 0.05; x < q.z[1]; x += 0.1) {
+          const f = window.__eauRayon(x, -0.04, false).filter(function (v) { return v.mat === "fondEau"; })[0];
+          const c = f ? window.__eauRayon(x, f.y + 0.05, true).filter(function (v) { return v.famille === "plafond"; })[0] : null;
+          if (f && c) mini = Math.min(mini, c.y - f.y);
+        }
+        const ys2 = await window.__eauMarcher(q.x1 - q.milieu);
+        const e2 = K.etat();
+        return { ici: ici, b: b, mini: +mini.toFixed(3), ys: ys.concat(ys2), pas: pas1.concat(window.__eauPas),
+          h: e.hauteur, sortie: { x: window.__fxRel(e2.pos)[0], y: e2.cameraY, sol: e2.masses.sol } };
+      }, { x0: Z[k][0] - 2, milieu: milieu(Z[k]), x1: Z[k][1] + 2, z: Z[k], uid: "zn_eau_" + k });
+      const degC = pente(courte.pas), sautC = sautMax(courte.ys), noy = k === "cn";
+      const sousCiel = courte.pas.reduce(function (v, p) { return p.ciel === null ? v : Math.max(v, p.y - p.ciel); }, -Infinity);
+      const sortie = courte.sortie.x > Z[k][1] + 1 && courte.sortie.sol === 0;
+      if (!noy) {
+        verifier(Math.abs(courte.ici.sol + EAU_COURTE) < 0.005 && degC <= 30.5 && degC > 25 && sautC <= 0.05 &&
+          Math.abs(courte.ici.ciel - (courte.h - EAU_COURTE)) < 0.01 && sortie,
+          nom + "profonde trop courte (2 m du centre à la rive) : au centre, fond à −" + EAU_COURTE.toFixed(3) +
+          " m, pente de " + degC + "° au plus (≤ 30°), caméra lissée : " + sautC + " m au plus par 0,1 m, ciel " +
+          "descendu d'autant, ressortie", { ici: courte.ici, pente: degC, saut: sautC, sortie: courte.sortie });
+      } else {
+        verifier(Math.abs(courte.ici.sol + EAU_COURTE_NOYEE) < 0.005 && Math.abs(courte.ici.ciel + 0.3) < 0.01 &&
+          courte.mini >= 0.79 && courte.ici.sous === true && courte.ici.y < courte.ici.ciel && sortie,
+          nom + "noyée trop courte (2 m du centre à la rive) : vrai siphon — fond à −1,1 m, ciel à −0,3 m (sous la " +
+          "surface), passage de " + courte.mini + " m au moins, vue sous l'eau, ressortie",
+          { ici: courte.ici, mini: courte.mini, b: courte.b, sortie: courte.sortie });
+        verifier(sautC <= 0.12 && sousCiel < -0.05 && degC <= 40,
+          nom + "noyée trop courte : pente du sol de " + degC + "° (fond gardé pour le siphon), la caméra descend " +
+          "plus vite mais lissée — " + sautC + " m au plus par 0,1 m de marche (pente de descente " +
+          (courte.b && courte.b.oeilPente) + " m/m), jamais au-dessus du ciel (" + sousCiel.toFixed(3) + " m sous lui au plus près)",
+          { saut: sautC, pente: degC, sousCiel: sousCiel, oeilPente: courte.b && courte.b.oeilPente });
+      }
+    }
+    // 4) Animation : 30 images par seconde au plus, seulement de l'eau en vue.
+    const anim = await page.evaluate(async function (q) {
+      const K = window.KtaVue3D, lire = function () { const e = K.etat(); return { n: e.eau.anime.images, t: e.eau.anime.temps,
+        vue: e.eau.anime.vue, b: e.boucle.images }; };
+      const attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const fenetre = async function (ms) {
+        await attendre(300);
+        const a = lire(); await attendre(ms); const b = lire();
+        return { images: b.n - a.n, boucle: b.b - a.b, vue: b.vue, temps: +(b.t - a.t).toFixed(2) };
+      };
+      await window.__fxOuvrir(q.devant, 0, 90, 0, "galerie");
+      const out = { devant: await fenetre(2000) };
+      // Dos à toute eau (cap ouest, à l'ouest de la première) : rien à animer.
+      await window.__fxOuvrir(q.dos, 0, 270, 0, "galerie");
+      out.dos = await fenetre(1500);
+      // Page cachée (document.hidden simulé + événement) : arrêt ; revue : reprise.
+      await window.__fxOuvrir(q.devant, 0, 90, 0, "galerie");
+      await attendre(400);
+      Object.defineProperty(document, "hidden", { configurable: true, get: function () { return true; } });
+      document.dispatchEvent(new Event("visibilitychange"));
+      out.cachee = await fenetre(1500);
+      out.cacheeMinuterie = K.etat().eau.anime.minuterie;
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+      out.revue = await fenetre(1500);
+      // Vue d'édition, eau en vue : animée aussi ; jamais « sous l'eau ».
+      K.basculerVue();
+      await window.__fxImages(30);
+      out.edition = await fenetre(1500);
+      out.editionSous = K.etat().eau.sous;
+      K.basculerVue();
+      await K.fermer();
+      out.ferme = K.etat().ouvert === false;
+      return out;
+    }, { devant: Z.g[0] - 3, dos: Z.f[0] - 3 });
+    // 🩸 Plancher bas : WebKit sans carte graphique dessine une dizaine d'images par seconde ; le plafond, lui, est le
+    // contrat (30 par seconde : 2 s + la marge d'une image de chaque côté).
+    verifier(anim.devant.vue === true && anim.devant.images >= 8 && anim.devant.images <= 62 && anim.devant.temps > 1.5,
+      nom + "eau en vue, immobile : la surface est animée, 30 images par seconde au plus (" + anim.devant.images +
+      " images en 2 s)", anim.devant);
+    verifier(anim.dos.images === 0 && anim.dos.boucle === 0 && anim.dos.vue === false,
+      nom + "aucune eau dans le champ : aucune image, la boucle dort", anim.dos);
+    verifier(anim.cachee.images === 0 && anim.cachee.boucle === 0 && anim.cacheeMinuterie === false,
+      nom + "page cachée : animation arrêtée (aucune image, minuterie retirée)", anim.cachee);
+    verifier(anim.revue.images >= 4, nom + "page revue : l'animation reprend", anim.revue);
+    verifier(anim.edition.images >= 4 && anim.editionSous === false && anim.ferme,
+      nom + "vue d'édition : eau en vue animée aussi, jamais de vue sous l'eau ; vue fermée sans erreur", anim);
+    if (CAPTURES && moteur === "chromium") await capturesEau(page);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page (un niveau)", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+  // 5) Niveau dessous : le fond s'arrête avant (roche gardée, dalle jamais percée).
+  t = await pageEau(nav, [0, -1], { "0": -10, "-1": -13.2 });
+  page = t.page;
+  try {
+    const lire = function (a) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D, pid = window._currentLoadedPlanId;
+        window.setPlanPlanchersNiveaux(pid, q.plancher === null ? {} : { "0": q.plancher });
+        window.setPlanProfondeurs(pid, { "0": -10, "-1": q.sol });
+        await window.__fxOuvrir(q.x, 0, 90, 0, q.rendu);
+        K.reglerNiveauxVus("voisins");
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        const e = K.etat(), out = { bassins: e.eau.bassins, vus: {} };
+        ["g", "p", "n"].forEach(function (k) {
+          const x = (q.Z[k][0] + q.Z[k][1]) / 2;
+          out.vus[k] = window.__eauRayon(x, -0.04, false).slice(0, 4);
+        });
+        const p = window.__fxP((q.Z.n[0] + q.Z.n[1]) / 2, 0);
+        K.placer(p.x, p.y, 90);
+        await window.__fxImages(20);
+        const e2 = K.etat();
+        out.noyee = { ici: e2.eau.ici, vide: e2.masses.vide, sous: e2.eau.sous, y: e2.cameraY };
+        return out;
+      }, Object.assign({ Z: Z, x: -46.5, rendu: "galerie", plancher: null }, a));
+    };
+    const b = function (r, uid) { return r.bassins.filter(function (x) { return x.uid === uid; })[0] || {}; };
+    // Niveau du dessous à 3,2 m : son plafond à −0,7 m, 0,3 m de roche gardée → fond à −0,4 m au plus.
+    for (const rendu of ["galerie", "structures"]) {
+      const r = await lire({ sol: -13.2, rendu: rendu });
+      verifier(b(r, "zn_eau_f").fond === -0.15 && !b(r, "zn_eau_f").borne && b(r, "zn_eau_g").fond === -0.4 &&
+        b(r, "zn_eau_g").borne && b(r, "zn_eau_p").fond === -0.4 && b(r, "zn_eau_p").borne,
+        nom + rendu + ", niveau dessous à 3,2 m (plafond à −0,7 m) : fond borné à −0,4 m (0,3 m de roche gardée), " +
+        "la flaque garde ses 0,15 m", r.bassins);
+      const f = r.vus.p[0] || {};
+      verifier(f.mat === "fondEau" && Math.abs(f.y + 0.4) < 0.03,
+        nom + rendu + " : fond mesuré dans la scène à −0,4 m", r.vus.p);
+      verifier(b(r, "zn_eau_n").ciel === 0.4 && r.noyee.ici.ciel === 0.4 && Math.abs(r.noyee.vide - 0.8) < 0.01,
+        nom + rendu + " : noyée bornée — le ciel descend moins (0,4 m au-dessus de la surface) pour garder 0,8 m de passage",
+        { b: b(r, "zn_eau_n"), noyee: r.noyee });
+    }
+    // Niveaux entremêlés (dessous à 1,5 m) : la dalle sous notre sol (plancher de 1 m, 0,8 m une fois gardé le
+    // passage du dessous) n'est jamais percée — fond à 0,1 m au-dessus de sa face du dessous.
+    const e1 = await lire({ sol: -11.5, plancher: 1 });
+    const fe = e1.vus.p[0] || {};
+    verifier(b(e1, "zn_eau_p").fond === -0.7 && b(e1, "zn_eau_p").borne && fe.mat === "fondEau" && Math.abs(fe.y + 0.7) < 0.03,
+      nom + "entremêlés, dalle de 0,8 m sous notre sol : fond à −0,7 m (0,1 m de dalle gardé)", e1.vus.p);
+    const dessous = await page.evaluate(async function (q) {
+      const K = window.KtaVue3D;
+      await window.__fxOuvrir(q.x, 0, 90, -1, "galerie");
+      K.reglerNiveauxVus("voisins");
+      await window.__fxImages(90);
+      // Vu du niveau du dessous (repère de son sol : le nôtre est 1,5 m plus haut), rayon vers le haut.
+      return { niveau: K.etat().niveau, faces: window.__eauRayon(q.x, 0.2, true).slice(0, 3),
+        dalles: K.entremeles().dalles };
+    }, { x: milieu(Z.p) });
+    const face = dessous.faces[0] || {};
+    verifier(dessous.niveau === -1 && face.famille === "dalleEntre" && Math.abs(face.y - 0.7) < 0.03,
+      nom + "entremêlés, vu du niveau du dessous : la face du dessous de la dalle (à 0,7 m de son sol) est entière " +
+      "sous l'eau — jamais percée, le fond creusé reste 0,1 m au-dessus", dessous);
+    const e0 = await lire({ sol: -11.5, plancher: null });
+    verifier(b(e0, "zn_eau_p").fond === -0.4 && b(e0, "zn_eau_g").fond === -0.4 && b(e0, "zn_eau_f").fond === -0.15,
+      nom + "entremêlés, dalle par défaut (0,5 m) : fond à −0,4 m au plus", e0.bassins);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page (deux niveaux)", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+  // 6) L'appareil demande moins de mouvement : pas d'animation au repos.
+  t = await pageEau(nav, [0], { "0": -10 }, { reducedMotion: "reduce" });
+  try {
+    const r = await t.page.evaluate(async function (q) {
+      const K = window.KtaVue3D;
+      await window.__fxOuvrir(q.x, 0, 90, 0, "galerie");
+      await new Promise(function (ok) { setTimeout(ok, 500); });
+      const a = K.etat();
+      await new Promise(function (ok) { setTimeout(ok, 1500); });
+      const b = K.etat();
+      await K.fermer();
+      return { images: b.eau.anime.images - a.eau.anime.images, boucle: b.boucle.images - a.boucle.images,
+        vue: b.eau.anime.vue, bassins: b.eau.bassins.length };
+    }, { x: Z.g[0] - 3 });
+    verifier(r.images === 0 && r.boucle === 0 && r.vue === true && r.bassins === 7,
+      nom + "mouvement réduit demandé par l'appareil : eau en vue mais immobile au repos (aucune image)", r);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page (mouvement réduit)", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+  await sectionEauVoisines(nav);
+}
+
+// 7) Eaux voisines (vue3dEau.js > _groupeEau, contrat EAU « eaux voisines ») : un bord partagé avec une autre eau
+// n'est pas une rive. Le fond passe d'une profondeur à l'autre en S dans la plus profonde (18° au plus), le plafond
+// suit (hauteur libre constante) ; noyée : son ciel part de celui de la voisine ; recouvrement : une seule surface,
+// la plus profonde l'emporte ; même cran : un seul bassin ; joint de 0,1 m : comblé.
+async function sectionEauVoisines(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 61 eaux voisines (" + moteur + ") ";
+  const V = EAU_VOISINES;
+  const t = await pageEau(nav, [0], { "0": -10 }, {}, semerEauVoisines);
+  const page = t.page;
+  // Le relevé d'une coupe : par x, les surfaces vues d'en haut, le fond et le ciel (rayons à 1 m de l'axe).
+  const coupe = function (x0, x1, pas) {
+    return page.evaluate(function (q) {
+      const out = [];
+      for (let x = q.x0; x <= q.x1 + 1e-6; x += q.pas) {
+        const bas = window.__eauRayon(x, 1.2, false).filter(function (v) { return v.famille !== "plafond"; });
+        const f = bas.filter(function (v) { return v.mat !== "eauVive"; })[0];
+        const c = f ? window.__eauRayon(x, f.y + 0.05, true).filter(function (v) { return v.famille === "plafond"; })[0] : null;
+        out.push({ x: +x.toFixed(2), surfaces: bas.filter(function (v) { return v.mat === "eauVive"; }).length,
+          fond: f ? +f.y.toFixed(3) : null, mat: f ? f.mat : null, ciel: c ? +c.y.toFixed(3) : null });
+      }
+      return out;
+    }, { x0: x0, x1: x1, pas: pas });
+  };
+  const monotone = function (l, cle) {
+    return l.every(function (v, i) { return !i || v[cle] <= l[i - 1][cle] + 0.005; });
+  };
+  const sautMax = function (ys) {
+    let v = 0;
+    ys.forEach(function (y, i) { if (i) v = Math.max(v, Math.abs(y - ys[i - 1])); });
+    return +v.toFixed(4);
+  };
+  try {
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(-47, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        return K.etat().eau.bassins;
+      }, { rendu: rendu });
+      const b = function (k) { return r.filter(function (x) { return x.uid === "zn_eauv_" + k; })[0] || {}; };
+      verifier(r.length === 9 && b("k").fond === -0.6 && b("p").fond === -1.5 && b("n").fond === -1.5 &&
+        b("ga").fond === -0.6 && b("gb").fond === -0.6 && b("f").fond === -0.15 && b("g").fond === -0.6 &&
+        b("q").fond === -1.5 && r.every(function (x) { return !x.court; }),
+        nom + rendu + " : neuf bassins à la profondeur de leur cran, aucun réduit", r);
+      if (rendu === "galerie") {
+        verifier(b("k").rives === 1 && b("p").rives === 0 && b("n").rives === 1 && b("ga").rives === 1 &&
+          b("gb").rives === 1 && b("j").rives === 1 && b("q").rives === 1,
+          nom + "galerie : un bord partagé avec une autre eau n'est pas une rive (profonde entre deux eaux : aucune)",
+          r.map(function (x) { return [x.uid, x.rives]; }));
+      }
+      // Fond au bord commun : la profondeur de la moins profonde, jamais une berge qui remonte vers 0.
+      const pres = await coupe(-6.4, -5.6, 0.2), meme = await coupe(-41, -39, 0.25), joint = await coupe(35.8, 36.4, 0.1);
+      const pn = await coupe(9.6, 10.4, 0.2);
+      // Rendu structures : tout bord hors d'une autre eau est une rive, les bords en long aussi — à 1 m de l'axe, le
+      // fond de la profonde et de la noyée suit leur berge en long (≈ −1,27 m), le même des deux côtés.
+      const fondPn = rendu === "structures" ? -1.2 : -1.45;
+      const ecart = function (l, cle) {
+        const v = l.map(function (o) { return o[cle]; });
+        return Math.max.apply(null, v) - Math.min.apply(null, v);
+      };
+      verifier(pres.every(function (v) { return v.fond !== null && v.fond <= -0.55; }) &&
+        pn.every(function (v) { return v.fond !== null && v.fond <= fondPn && v.ciel !== null; }) &&
+        ecart(pn, "fond") <= 0.03 && ecart(pn, "ciel") <= 0.1,
+        nom + rendu + " : au bord commun genoux-cuisses | profonde, fond à −0,6 m (pas de berge qui remonte) ; " +
+        "profonde | noyée, fond à " + fondPn + " m au moins, sans marche ni ciel qui saute", { pres: pres, pn: pn });
+      verifier(meme.every(function (v) { return v.fond !== null && Math.abs(v.fond + 0.6) < 0.02 && v.surfaces === 1; }),
+        nom + rendu + " : deux genoux-cuisses accolées = un seul bassin (fond à −0,6 m au bord commun, une surface)", meme);
+      verifier(joint.every(function (v) { return v.fond !== null && v.fond <= -0.55 && v.surfaces === 1; }) &&
+        monotone(joint, "fond"),
+        nom + rendu + " : joint de 0,1 m entre genoux-cuisses et profonde comblé par l'eau (fond continu, une surface)",
+        joint);
+    }
+    // Genoux-cuisses → profonde, marché d'ouest en est (galerie).
+    const m = await page.evaluate(async function (q) {
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      await window.__fxImages(30);
+      const ys = await window.__eauMarcher(q.x1 - q.x0);
+      return { ys: ys, pas: window.__eauPas, h: window.KtaVue3D.etat().hauteur };
+    }, { x0: V.k[0] - 2, x1: V.p[0] + 10 });
+    const traverse = m.pas.filter(function (p) { return p.x >= V.k[0] + 3 && p.x <= V.p[0] + 5; });
+    let deg = 0;
+    for (let i = 1; i < m.pas.length; i++) {
+      const dx = Math.abs(m.pas[i].x - m.pas[i - 1].x);
+      if (dx > 0.05) deg = Math.max(deg, Math.atan(Math.abs(m.pas[i].sol - m.pas[i - 1].sol) / dx) * 180 / Math.PI);
+    }
+    const saut = sautMax(m.ys), fin = m.pas[m.pas.length - 1];
+    verifier(traverse.length > 50 && monotone(traverse, "sol") && Math.abs(fin.sol + 1.5) < 0.01 &&
+      deg <= 18.5 && saut <= 0.05,
+      nom + "genoux-cuisses → profonde à pied : fond monotone de −0,6 à −1,5 m à travers le bord commun, pente " +
+      deg.toFixed(2) + "° (≤ 18°), caméra " + saut + " m au plus par 0,1 m",
+      traverse.filter(function (p, i) { return i % 10 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.sol]; }));
+    // Frontière de couleur fondue sur ~1 m (vue3dEau.js > _teinteEau) : pas de saut de teinte d'un pas de 0,1 m à
+    // l'autre — au plus le quart de l'écart entre les deux crans, avec des teintes intermédiaires.
+    const teintes = m.pas.filter(function (p) { return p.teinte && p.x >= V.p[0] - 2 && p.x <= V.p[0] + 2; });
+    const ecartT = function (a, b) { return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])); };
+    let sautT = 0, milieux = 0;
+    const tA = teintes.length ? teintes[0].teinte : null, tB = teintes.length ? teintes[teintes.length - 1].teinte : null;
+    teintes.forEach(function (p, i) {
+      if (i) sautT = Math.max(sautT, ecartT(p.teinte, teintes[i - 1].teinte));
+      if (tA && ecartT(p.teinte, tA) > 0.01 && ecartT(p.teinte, tB) > 0.01) milieux++;
+    });
+    const totalT = tA && tB ? ecartT(tA, tB) : 0;
+    verifier(teintes.length > 30 && totalT > 0.02 && sautT <= totalT / 4 && milieux >= 5,
+      nom + "genoux-cuisses → profonde : couleur de la surface fondue au bord commun (" + milieux + " pas de teinte " +
+      "intermédiaire, saut " + sautT.toFixed(4) + " par 0,1 m pour un écart de " + totalT.toFixed(4) + ")",
+      teintes.filter(function (p, i) { return i % 4 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.teinte]; }));
+    const libres = (await coupe(V.k[0] + 0.5, V.p[1] - 1, 0.5)).filter(function (v) { return v.ciel !== null; });
+    verifier(libres.length > 40 && libres.every(function (v) { return Math.abs(v.ciel - v.fond - m.h) <= 0.05; }) &&
+      libres.every(function (v) { return v.surfaces === 1; }),
+      nom + "le plafond suit le fond à travers le bord commun : hauteur libre " + m.h + " m ± 0,05, une seule surface",
+      libres.filter(function (v, i) { return i % 4 === 0; }));
+    // Recouvrement flaque / genoux-cuisses : une seule surface, fond continu.
+    const rec = await coupe(V.f[1] - 4, V.g[0] + 4, 0.2);
+    verifier(rec.every(function (v) { return v.surfaces === 1 && v.fond !== null && v.fond <= -0.14 && v.fond >= -0.62; }) &&
+      monotone(rec, "fond"),
+      nom + "flaque qui recouvre une genoux-cuisses : une seule surface, la plus profonde l'emporte, fond " +
+      "continu de −0,15 à −0,6 m", rec.filter(function (v, i) { return i % 3 === 0; }));
+    // Profonde → noyée : le ciel du siphon part de celui de la profonde, passage gardé, caméra sous le ciel.
+    const n = await page.evaluate(async function (q) {
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      await window.__fxImages(30);
+      const ys = await window.__eauMarcher(q.x1 - q.x0);
+      return { ys: ys, pas: window.__eauPas };
+    }, { x0: V.p[1] - 6, x1: V.n[0] + 9 });
+    const cn = await coupe(V.p[1] - 6, V.n[1] - 0.25, 0.25);
+    let dCiel = 0;
+    // Ciel continu du bord commun au cœur du siphon (au-delà, il remonte vers la rive est : la berge d'une noyée).
+    cn.forEach(function (v, i) {
+      if (i && v.x <= V.n[0] + 7 && v.ciel !== null && cn[i - 1].ciel !== null) {
+        dCiel = Math.max(dCiel, Math.abs(v.ciel - cn[i - 1].ciel));
+      }
+    });
+    const siphon = cn.filter(function (v) { return v.x >= V.n[0] + 6.5 && v.x <= V.n[0] + 7.5; });
+    const sautN = sautMax(n.ys), sousCiel = n.pas.every(function (p) { return p.ciel === null || p.y < p.ciel - 0.05; });
+    verifier(cn.every(function (v) { return v.ciel !== null && v.ciel - v.fond >= 0.79; }) && dCiel <= 0.1 &&
+      siphon.length > 4 && siphon.every(function (v) { return v.ciel <= -0.25; }) && sautN <= 0.05 && sousCiel,
+      nom + "profonde → noyée : ciel continu (" + dCiel.toFixed(3) + " m au plus par 0,25 m) qui descend sous la " +
+      "surface, passage ≥ 0,8 m, caméra sous le ciel, " + sautN + " m au plus par 0,1 m",
+      { ciel: cn.filter(function (v, i) { return i % 4 === 0; }), saut: sautN, sousCiel: sousCiel });
+    if (CAPTURES && moteur === "chromium") {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      for (const v of [["bord", V.k[0] - 1.5], ["frontiere", V.p[0] - 2.5], ["descente", V.p[0] + 1.5]]) {
+        await page.evaluate(async function (q) {
+          await window.__fxOuvrir(q.x, 0, 90, 0, "galerie");
+          await window.__fxImages(40);
+          window.__eauToasts();
+        }, { x: v[1] });
+        await page.waitForTimeout(500);
+        await capture(page, (process.env.KTA_V3D_CAP_PREFIXE || "apres") + "-eau-voisines-1024-" + v[0]);
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// Mesure (KTA_V3D_SEUL=eau KTA_V3D_PERF=eau ; Chromium, téléphone émulé : 393 × 852 × 3, processeur ralenti × 4) :
+// galerie avec deux eaux devant soi (genoux-cuisses, profonde), 🧱 allumé. Coût d'une image dessinée (temps JS de la
+// boucle par image, intervalle médian entre deux images) pendant qu'on tourne la tête, puis au repos (images par
+// seconde et temps JS par seconde : l'animation de l'eau). Ne lit que l'API commune : jouable sur une version sans
+// eau creusée, pour comparer. 🩸 Le temps de la carte graphique n'est pas dans le temps JS : sur ce poste, l'intervalle
+// reste celui de l'écran ; le coût en pixels d'un vrai téléphone ne se mesure que sur l'appareil.
+async function perfEau(nav) {
+  if (nav.browserType().name() !== "chromium") return;
+  console.log("§ 61 — mesure de l'eau (téléphone émulé, processeur × 4)");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-eau-perf", [0], { "0": -10 }, { "0": 2.5 }, function () {
+    const P = window.__fxP;
+    const rect = function (x0, x1, l) { return [P(x0, -l), P(x1, -l), P(x1, l), P(x0, l)]; };
+    window.setRoads([{ uid: "rd_ep_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] }]);
+    window.__epEaux = [
+      { uid: "zn_ep_g", type: "eau", level: 0, profondeurEau: "genoux", points: rect(-26, -20, 4) },
+      { uid: "zn_ep_p", type: "eau", level: 0, profondeurEau: "profonde", points: rect(-16, -6, 4) }];
+  }, { viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const page = t.page;
+  try {
+    const cdp = await t.ctx.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    for (const avec of [false, true]) {
+      const m = await page.evaluate(async function (a) {
+        const K = window.KtaVue3D, attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+        window.setZones(a.avec ? window.__epEaux.slice() : []);
+        window.setVue3DTextures(true);
+        await window.__fxOuvrir(-30, 0, 90, 0, "galerie");
+        await window.__fxImages(90);
+        const lire = function () { const e = K.etat(); return { images: e.images, boucle: e.boucle.images, ms: e.boucle.ms }; };
+        // Tête qui oscille de 1° : une image dessinée par image d'écran, l'eau reste devant.
+        const a0 = lire(), ts = [];
+        for (let i = 0; i < 180; i++) {
+          K.tourner(i % 2 ? -1 : 1);
+          ts.push(await new Promise(function (ok) { requestAnimationFrame(ok); }));
+        }
+        const a1 = lire(), ecarts = [];
+        for (let i = 1; i < ts.length; i++) ecarts.push(ts[i] - ts[i - 1]);
+        ecarts.sort(function (x, y) { return x - y; });
+        await attendre(500);
+        const r0 = lire();
+        await attendre(3000);
+        const r1 = lire(), e = K.etat();
+        await K.fermer();
+        return { dessinees: a1.images - a0.images, msImage: +((a1.ms - a0.ms) / Math.max(1, a1.boucle - a0.boucle)).toFixed(2),
+          mediane: +ecarts[ecarts.length >> 1].toFixed(1), p90: +ecarts[Math.floor(ecarts.length * 0.9)].toFixed(1),
+          reposImages: +((r1.images - r0.images) / 3).toFixed(1), reposMs: +((r1.ms - r0.ms) / 3).toFixed(1),
+          triangles: e.triangles === undefined ? null : e.triangles, densite: e.densite === undefined ? null : e.densite,
+          creusee: !!(e.eau && e.eau.bassins.length) };
+      }, { avec: avec });
+      console.log("  ℹ️ " + (avec ? "avec deux eaux en vue" + (m.creusee ? " (creusées, animées)" : " (nappe)") : "sans eau") +
+        " : en tournant, " + m.msImage + " ms de boucle par image (" + m.dessinees + " images, intervalle médian " +
+        m.mediane + " ms, p90 " + m.p90 + " ms) ; au repos, " + m.reposImages + " images/s, " + m.reposMs +
+        " ms de boucle par seconde");
+    }
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// Captures de l'eau (KTA_V3D_CAPTURES ; relevé fictif) : PC 1024 px puis téléphone 390 px.
+async function capturesEau(page) {
+  const Z = EAU_ZONES;
+  // Eaux de loin (vers l'ouest : les deux courtes, la flaque sans cran et la noyée), profonde et noyée courtes depuis
+  // la rive, profonde depuis la rive, à mi-pente de sa berge, au fond ; noyée depuis la rive et dedans.
+  const vues = [["loin", Z.m[0] - 3, 270, "galerie", 0], ["flaque-bord", Z.f[0] - 2.5, 90, "galerie", 0],
+    ["courte-bord", Z.c[0] - 2.5, 90, "galerie", 0], ["noyee-courte-bord", Z.cn[0] - 2.5, 90, "galerie", 0],
+    ["profonde-bord", Z.p[0] - 2.5, 90, "galerie", 0], ["profonde-mi-pente", Z.p[0] + EAU_BERGE(1.5) / 2, 90, "galerie", 0],
+    ["profonde-fond", (Z.p[0] + Z.p[1]) / 2 - 0.5, 90, "galerie", 0],
+    ["noyee-bord", Z.n[0] - 3.5, 90, "galerie", 0], ["noyee-dedans", (Z.n[0] + Z.n[1]) / 2 - 1, 90, "galerie", 0],
+    ["profonde-structures", Z.p[0] - 2.5, 90, "structures", 0], ["edition", -12, 90, "galerie", 1]];
+  for (const taille of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width: taille[0], height: taille[1] });
+    for (const v of vues) {
+      await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(q.x, 0, q.cap, 0, q.rendu);
+        if (q.edition) { K.basculerVue(); K.zoomer(2.2); }
+        await window.__fxImages(40);
+        window.__eauToasts();
+      }, { x: v[1], cap: v[2], rendu: v[3], edition: v[4] });
+      await page.waitForTimeout(500);
+      await capture(page, "eau-" + taille[0] + "-" + v[0]);
+      if (v[4]) await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
 }
 
 // ── 60. Filtre changé sans tout refaire (vue3d.js > _reindexer({ filtres }), _sigFiltres, _contenuTuiles ;
@@ -19125,6 +19846,61 @@ async function sectionMiniCarte(nav) {
       nom + "guidage actif (PC) : bandeau visible, mini-carte dessous, aucun chevauchement (rectangles)", gp);
     verifier(gp.m.iti && gp.m.iti.morceaux >= 1 && gp.m.iti.marques >= 1 && gp.m.iti.cible,
       nom + "itinéraire sur la mini-carte : ruban, arrivée, prochaine consigne du guidage", gp.m.iti);
+    // ── Autre trajet (itiAlternative.js > trace) : ses seuls écarts, en points du canon `itinerary-alt`, comparé
+    // (« depart »), proposé au carrefour, gardé (« retenu »), puis « Masquer l'autre itinéraire » (masquerAutre). Pixels
+    // du médaillon à la teinte du canon comptés : le Puits fictif (liseré du tracé jonction) en porte déjà ──
+    const altMc = await page.evaluate(async function () {
+      const P = window.__fxP, IA = window.ItiAlternative;
+      const st = window.ktaResolveStyle("calcules", "itinerary-alt", { flat: true });
+      const h = String(st.color).replace("#", ""), cr = parseInt(h.slice(0, 2), 16), cg = parseInt(h.slice(2, 4), 16),
+        cb = parseInt(h.slice(4, 6), 16);
+      const pixels = function () {
+        const cv = document.querySelector("#kta-vue3d .kta-v3d-minicarte-canvas");
+        const px = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (Math.abs(px[i] - cr) < 40 && Math.abs(px[i + 1] - cg) < 50 && Math.abs(px[i + 2] - cb) < 50) n++;
+        }
+        return n;
+      };
+      const lire = async function () {
+        await new Promise(function (ok) { setTimeout(ok, 700); });
+        await window.__fxImages(8);
+        return { alt: window.__mc().iti.alt, morceaux: window.__mc().iti.morceaux, px: pixels() };
+      };
+      const it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+      const autre = [P(-20, 0), P(-20, -12), P(-8, -12), P(0, -12), P(0, -25)].map(function (q) {
+        return Object.assign(q, { level: 0 });
+      });
+      const r = { avant: await lire(), ecarts: 0 };
+      IA.montrer(autre, { proprio: "depart", reference: it.points });
+      r.ecarts = (IA.trace() || { morceaux: [] }).morceaux.length;
+      r.compare = await lire();
+      IA.montrer(autre, { proprio: "carrefour", reference: it.points });
+      r.carrefour = await lire();
+      IA.montrer(autre, { proprio: "retenu", reference: it.points });
+      r.garde = await lire();
+      window.__mcAltLire = lire;
+      return r;
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(900);
+    await capture(page, "minicarte-autre-trajet-390");
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.waitForTimeout(900);
+    altMc.masque = await page.evaluate(async function () {
+      window.ItiAlternative.masquerAutre();
+      return window.__mcAltLire();
+    });
+    verifier(altMc.avant.alt === 0 && altMc.ecarts >= 1 && altMc.compare.alt === altMc.ecarts &&
+      altMc.compare.px > altMc.avant.px + 20 && altMc.compare.morceaux === altMc.avant.morceaux,
+      nom + "autre trajet comparé : ses écarts sur la mini-carte (" + altMc.compare.alt + " morceau(x), " +
+      (altMc.compare.px - altMc.avant.px) + " px magenta de plus), itinéraire inchangé", altMc);
+    verifier(altMc.carrefour.alt === altMc.ecarts && altMc.carrefour.px > altMc.avant.px + 20 &&
+      altMc.garde.alt === altMc.ecarts && altMc.garde.px > altMc.avant.px + 20,
+      nom + "autre sortie proposée au carrefour et autre trajet gardé : sur la mini-carte", altMc);
+    verifier(altMc.masque.alt === 0 && altMc.masque.px <= altMc.avant.px + 4,
+      nom + "« Masquer l'autre itinéraire » : retiré de la mini-carte", altMc);
     for (const vp of [[393, 852, "telephone"], [360, 640, "petit-telephone"]]) {
       await page.setViewportSize({ width: vp[0], height: vp[1] });
       const gt = await guid(vp[2]);
@@ -19462,6 +20238,189 @@ async function sectionEstomper(nav) {
     pb(nom + "exception du harnais : " + (err && err.message));
   } finally {
     await t.ctx.close();
+  }
+}
+
+// ── 46 ter. Interrupteurs de la tuile ⚙️ au doigt sur tablette (KTA_V3D_SEUL=estomperDoigt, Chromium puis WebKit) ──
+// iPad émulé (UA « Macintosh », maxTouchPoints 5, toucher, 1024 × 1366 et 1366 × 1024, x2), iPhone et PC : chaque
+// toucher de 🌫️ bascule le réglage UNE fois, et la case dessinée (::before) suit, sur le seul bouton du DOM ; mêmes
+// relevés pour ☀️, 🛡️ et les trois choix 🏗️.
+async function sectionEstomperDoigt(nav) {
+  const moteur = nav.browserType().name();
+  const UA_IPAD = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) " +
+    "Version/18.0 Safari/605.1.15";
+  const UA_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) " +
+    "Version/18.0 Mobile/15E148 Safari/604.1";
+  const profils = [
+    { nom: "iPad portrait", ctx: { viewport: { width: 1024, height: 1366 }, deviceScaleFactor: 2, hasTouch: true,
+      userAgent: UA_IPAD }, ipad: true, doigt: true },
+    { nom: "iPad paysage", ctx: { viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true,
+      userAgent: UA_IPAD }, ipad: true, doigt: true },
+    { nom: "iPhone", ctx: Object.assign({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, hasTouch: true,
+      userAgent: UA_IPHONE }, moteur === "webkit" ? {} : { isMobile: true }), doigt: true },
+    { nom: "PC", ctx: { viewport: { width: 1280, height: 800 } }, doigt: false }
+  ];
+  // KTA_V3D_PROFIL=<nom> (ex. « iPad portrait ») : ce profil seul (mise au point).
+  const seulProfil = process.env.KTA_V3D_PROFIL || "";
+  for (const pr of profils.filter(function (p) { return !seulProfil || p.nom === seulProfil; })) {
+    const nom = "§ 46 ter (" + moteur + ", " + pr.nom + ") ";
+    console.log("§ 46 ter — interrupteurs de la tuile ⚙️ au " + (pr.doigt ? "doigt" : "pointeur") + " : " + moteur +
+      ", " + pr.nom);
+    const t = await pageNiveauxFictifs(nav, "v3d-checkup-estomper-doigt", [0, 1], { "1": -21, "0": -25 },
+      { "1": 2.5, "0": 2.5 }, function () {
+        const P = window.__fxP;
+        window.setRoads([
+          { uid: "rd_ed_0", type: "principal", level: 0, points: [P(-12, -80), P(-12, 80)] },
+          { uid: "rd_ed_p1", type: "principal", level: 1, points: [P(12, -80), P(12, 80)] }
+        ]);
+      }, pr.ctx);
+    const page = t.page;
+    try {
+      await page.evaluate(function (ipad) {
+        if (ipad) Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: function () { return 5; } });
+        // Appels au réglage (vue3dNiveaux.js > reglerEstomper l'écrit à chaque bascule) et événements reçus.
+        window.__edAppels = 0;
+        const set = window.setVue3DEstomper;
+        window.setVue3DEstomper = function (v) { window.__edAppels++; return set(v); };
+        window.__edEv = [];
+        ["pointerdown", "pointerup", "pointercancel", "touchstart", "touchend", "click"].forEach(function (ty) {
+          document.addEventListener(ty, function (ev) {
+            const b = ev.target && ev.target.closest && ev.target.closest(".kta-v3d-reglages [data-v3d]");
+            if (b) window.__edEv.push(ty + (ev.pointerType ? ":" + ev.pointerType : ""));
+          }, true);
+        });
+        localStorage.removeItem("myktamap_v3d_estomper_v1");
+      }, !!pr.ipad);
+      await page.evaluate(async function () {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(0, 30, 0, 0, "galerie");
+        if (K.etat().eclairage.active.jour) K.reglerPleinJour(false);
+        if (K.etat().vue !== "plongee") K.basculerVue();
+        await window.__fxImages(20);
+      });
+      const toucher = async function (sel) {
+        const loc = page.locator("#kta-vue3d " + sel).first();
+        if (pr.doigt) await loc.tap(); else await loc.click();
+        await page.waitForTimeout(1200);   // au-delà d'APPUI_CLIC : un click tardif aurait joué
+      };
+      const relever = function () {
+        return page.evaluate(function () {
+          const bs = Array.prototype.slice.call(document.querySelectorAll(".kta-v3d-btn-estomper"));
+          const b = bs[0], cs = b ? getComputedStyle(b, "::before") : null;
+          const r = window.__edEv.slice(); window.__edEv.length = 0;
+          return { ls: localStorage.getItem("myktamap_v3d_estomper_v1"), etat: window.KtaVue3D.etat().voisins.estomper,
+            boutons: bs.length, presses: bs.map(function (x) { return x.getAttribute("aria-pressed"); }),
+            visible: !!b && b.getClientRects().length > 0, coche: cs ? cs.content : null, fond: cs ? cs.backgroundColor :
+              null, appels: window.__edAppels, ev: r };
+        });
+      };
+      // ⚙️ au doigt comme le reste.
+      await toucher('[data-v3d="reglages"]');
+      const ouverte = await page.evaluate(function () { return !document.getElementById("kta-v3d-reglages").hidden; });
+      const r0 = await relever();
+      const rel = [r0];
+      for (let i = 0; i < 3; i++) { await toucher(".kta-v3d-btn-estomper"); rel.push(await relever()); }
+      if (CAPTURES) {
+        await page.locator("#kta-v3d-reglages").screenshot({ path: path.join(CAPTURES, "estomper-doigt-" + moteur + "-" +
+          pr.nom.replace(/\s+/g, "-") + ".png") }).catch(function () {});
+      }
+      console.log("    relevés : " + JSON.stringify(rel));
+      const attendu = [true, false, true, false];
+      const bon = rel.every(function (r, i) {
+        const v = attendu[i];
+        return r.boutons === 1 && r.visible && r.etat === v && r.presses[0] === String(v) && r.appels === i &&
+          (v ? /✓/.test(r.coche) : !/✓/.test(r.coche)) && r.ls === (i === 0 ? null : v ? "1" : "0");
+      });
+      verifier(ouverte && bon, nom + "🌫️ touché 3 fois : une bascule par toucher, case (::before) et aria-pressed " +
+        "suivent le réglage, un seul bouton dans le DOM", rel);
+      // Autres interrupteurs de la tuile : même mécanisme (aria-pressed relu de l'état après chaque toucher).
+      const autres = await (async function () {
+        const out = [];
+        const lire = function () {
+          return page.evaluate(function () {
+            const K = window.KtaVue3D, e = K.etat();
+            const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+            const cs = function (el) { return el ? getComputedStyle(el, "::before").content : null; };
+            const n = Array.prototype.map.call(document.querySelectorAll("#kta-vue3d .kta-v3d-btn-niveaux"),
+              function (b) { return b.dataset.niveauxVus + ":" + b.getAttribute("aria-pressed"); });
+            return { jour: e.eclairage.active.jour, jourPresse: q(".kta-v3d-btn-jour").getAttribute("aria-pressed"),
+              jourCoche: cs(q(".kta-v3d-btn-jour")), limite: e.portee.limitee,
+              limitePresse: q(".kta-v3d-btn-limiter").getAttribute("aria-pressed"),
+              limiteCoche: cs(q(".kta-v3d-btn-limiter")), niveaux: e.voisins.mode, niveauxPresses: n };
+          });
+        };
+        out.push(await lire());
+        await toucher(".kta-v3d-btn-jour"); out.push(await lire());
+        await toucher(".kta-v3d-btn-jour"); out.push(await lire());
+        await toucher('.kta-v3d-btn-niveaux[data-niveaux-vus="tous"]'); out.push(await lire());
+        await toucher('.kta-v3d-btn-niveaux[data-niveaux-vus="voisins"]'); out.push(await lire());
+        return out;
+      })();
+      console.log("    autres : " + JSON.stringify(autres));
+      const coh = autres.every(function (r) {
+        return r.jourPresse === String(r.jour) && (r.jour ? /✓/.test(r.jourCoche) : !/✓/.test(r.jourCoche)) &&
+          (r.limite === undefined || (r.limitePresse === String(r.limite) &&
+            (r.limite ? /✓/.test(r.limiteCoche) : !/✓/.test(r.limiteCoche)))) &&
+          r.niveauxPresses.filter(function (x) { return /:true$/.test(x); }).length === 1 &&
+          r.niveauxPresses.indexOf(r.niveaux + ":true") >= 0;
+      });
+      const bascule = autres[1].jour !== autres[0].jour && autres[2].jour === autres[0].jour &&
+        autres[3].niveaux === "tous" && autres[4].niveaux === "voisins";
+      // 🛡️ relu sans être touché : le décocher ouvre une confirmation (limiterPortee).
+      verifier(coh && bascule, nom + "☀️ et 🏗️ au toucher : une bascule, case et aria-pressed suivent l'état (🛡️ relu)",
+        autres);
+      verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+      // Stockage du site plein (localStorage refuse toute écriture) : chaque interrupteur bascule quand même dans la
+      // page (case et rendu), sans être retenu. 🌫️ coupé d'abord (clé « 0 » écrite), puis clé retirée : l'état est le
+      // défaut (coché), la nouvelle clé ne tient plus.
+      if (pr.nom === "iPad portrait") {
+        await page.evaluate(function () {
+          localStorage.removeItem("myktamap_v3d_estomper_v1");
+          ["myktamap_v3d_boussole_v1", "myktamap_v3d_fiches_v1"].forEach(function (k) { localStorage.removeItem(k); });
+          let n = 0;
+          for (let taille = 1 << 20; taille >= 1; taille = taille >> 1) {
+            const bloc = "x".repeat(taille);
+            for (;;) {
+              try { localStorage.setItem("__kta_plein_" + (n++), bloc); } catch (err) { break; }
+            }
+          }
+          window.__edPlein = n;
+          window.KtaVue3D.reglerEstomper(true);
+        });
+        const lirePlein = function () {
+          return page.evaluate(function () {
+            const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
+            const e = window.KtaVue3D.etat();
+            const r = { estomper: e.voisins.estomper, estomperPresse: q(".kta-v3d-btn-estomper").getAttribute("aria-pressed"),
+              boussolePresse: q(".kta-v3d-btn-boussole").getAttribute("aria-pressed"),
+              boussoleVue: !!document.querySelector("#kta-vue3d .kta-v3d-boussole:not([hidden])"),
+              fichesPresse: q(".kta-v3d-btn-fiches").getAttribute("aria-pressed") };
+            try { localStorage.setItem("__kta_sonde", "1"); localStorage.removeItem("__kta_sonde"); r.plein = false; }
+            catch (err) { r.plein = true; }
+            return r;
+          });
+        };
+        const p0 = await lirePlein();
+        await toucher(".kta-v3d-btn-estomper"); const p1 = await lirePlein();
+        await toucher(".kta-v3d-btn-estomper"); const p2 = await lirePlein();
+        await toucher(".kta-v3d-btn-boussole"); const p3 = await lirePlein();
+        await toucher(".kta-v3d-btn-fiches"); const p4 = await lirePlein();
+        await page.evaluate(function () {
+          for (let i = 0; i < window.__edPlein; i++) localStorage.removeItem("__kta_plein_" + i);
+        });
+        console.log("    stockage plein : " + JSON.stringify([p0, p1, p2, p3, p4]));
+        verifier(p0.plein && p0.estomper === true && p0.estomperPresse === "true" &&
+          p1.estomper === false && p1.estomperPresse === "false" && p2.estomper === true && p2.estomperPresse === "true",
+          nom + "stockage du site plein : 🌫️ bascule quand même à chaque toucher (case et rendu), sans être retenu",
+          [p0, p1, p2]);
+        verifier(p3.boussolePresse === "false" && !p3.boussoleVue && p4.fichesPresse !== p3.fichesPresse,
+          nom + "stockage du site plein : 🧭 et Fiches basculent aussi", [p2, p3, p4]);
+      }
+    } catch (err) {
+      pb(nom + "exception du harnais : " + (err && err.message));
+    } finally {
+      await t.ctx.close();
+    }
   }
 }
 
@@ -21124,41 +22083,74 @@ async function sectionReglagesLegers(nav) {
     });
     verifier(a.pref === "default", nom + "powerPreference = default (carte dédiée non réveillée)", a);
     verifier(a.dpr === 2 && a.densite === 2 && a.cran === 0, nom + "écran ×2 : densité de départ 2", a);
-    // Charge simulée : chaque image arrive après 35 ms de travail (le rAF est enveloppé), la vue tourne en continu.
-    await page.evaluate(function () {
-      window.__rafOrig = window.requestAnimationFrame;
-      window.requestAnimationFrame = function (cb) {
-        return window.__rafOrig.call(window, function (ts) {
-          const t0 = performance.now(); while (performance.now() - t0 < 60) { /* charge */ }
-          cb(ts);
-        });
-      };
-    });
+    // ⚠️ Cadre des contrôles de charge : un moteur qui dessine la vue à plus de 10 images par seconde sans charge.
+    // La vue ne compte que les images à moins de 100 ms d'écart (vue3d.js > _mesurerImage, dt < 0,1 s) ; le WebKit
+    // de Playwright sous Windows met ~110 ms par image de la vue, même sans charge (mesuré : ~7 ms de JS, le reste
+    // dans son rendu WebGL ; ~16 ms sur une page vide) : aucune image mesurable, la densité ne peut pas bouger.
+    // Cadence mesurée ici, vue en mouvement, plutôt que déduite du moteur : un moteur assez rapide joue ces contrôles.
     await page.keyboard.down("ArrowRight");
-    let bas = null;
-    for (let i = 0; i < 40 && !(bas && bas.densiteCran >= 1); i++) {
-      await page.waitForTimeout(250);
-      bas = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
-    }
-    verifier(bas && bas.densiteCran >= 1 && bas.densite < 2 && bas.densite >= 1.25,
-      nom + "sous charge (60 ms par image, dès l'ouverture) : la densité descend d'un cran (2 → 1,5)", bas);
-    for (let i = 0; i < 80 && !(bas && bas.densiteCran >= 2); i++) {
-      await page.waitForTimeout(250);
-      bas = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
-    }
-    verifier(bas && bas.densite === 1.25, nom + "toujours en charge : 1,25, jamais en dessous", bas);
-    await page.waitForTimeout(3000);
-    const plancher = await page.evaluate(function () { return window.KtaVue3D.etat().densite; });
-    verifier(plancher === 1.25, nom + "le plancher tient après 3 s de charge", { plancher: plancher });
-    // Charge levée : remontée d'un cran à la fois, sans dépasser 2.
-    await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
-    let haut = null;
-    for (let i = 0; i < 80 && !(haut && haut.densite === 2); i++) {
-      await page.waitForTimeout(250);
-      haut = await page.evaluate(function () { const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran }; });
-    }
+    const cadence = await page.evaluate(function () {
+      return new Promise(function (ok) {
+        const t = []; let p = 0;
+        const f = function (ts) {
+          if (p) t.push(ts - p);
+          p = ts;
+          if (t.length < 20) requestAnimationFrame(f); else ok(t);
+        };
+        requestAnimationFrame(f);
+      }).then(function (t) { t.sort(function (x, y) { return x - y; }); return Math.round(t[t.length >> 1]); });
+    });
     await page.keyboard.up("ArrowRight");
-    verifier(haut && haut.densite === 2 && haut.densiteCran === 0, nom + "charge levée : la densité remonte à 2", haut);
+    const horsCadre = cadence >= 100;
+    if (horsCadre) {
+      console.log("  ⚠️ " + nom + "densité sous charge, plancher, remontée, 30 Hz avec et sans charge " +
+        "(5 contrôles) : SAUTÉS, hors cadre — la vue dessine une image toutes les " + cadence + " ms sans charge " +
+        "sous " + nav.browserType().name() + " (≥ 100 ms : aucune image mesurable)");
+    }
+    if (!horsCadre) {
+      // Charge simulée : chaque image arrive après 60 ms de travail (le rAF est enveloppé), la vue tourne en continu.
+      await page.evaluate(function () {
+        window.__rafOrig = window.requestAnimationFrame;
+        window.requestAnimationFrame = function (cb) {
+          return window.__rafOrig.call(window, function (ts) {
+            const t0 = performance.now(); while (performance.now() - t0 < 60) { /* charge */ }
+            cb(ts);
+          });
+        };
+      });
+      await page.keyboard.down("ArrowRight");
+      let bas = null;
+      for (let i = 0; i < 40 && !(bas && bas.densiteCran >= 1); i++) {
+        await page.waitForTimeout(250);
+        bas = await page.evaluate(function () {
+          const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran };
+        });
+      }
+      verifier(bas && bas.densiteCran >= 1 && bas.densite < 2 && bas.densite >= 1.25,
+        nom + "sous charge (60 ms par image, dès l'ouverture) : la densité descend d'un cran (2 → 1,5)", bas);
+      for (let i = 0; i < 80 && !(bas && bas.densiteCran >= 2); i++) {
+        await page.waitForTimeout(250);
+        bas = await page.evaluate(function () {
+          const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran };
+        });
+      }
+      verifier(bas && bas.densite === 1.25, nom + "toujours en charge : 1,25, jamais en dessous", bas);
+      await page.waitForTimeout(3000);
+      const plancher = await page.evaluate(function () { return window.KtaVue3D.etat().densite; });
+      verifier(plancher === 1.25, nom + "le plancher tient après 3 s de charge", { plancher: plancher });
+      // Charge levée : remontée d'un cran à la fois, sans dépasser 2.
+      await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
+      let haut = null;
+      for (let i = 0; i < 80 && !(haut && haut.densite === 2); i++) {
+        await page.waitForTimeout(250);
+        haut = await page.evaluate(function () {
+          const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran };
+        });
+      }
+      await page.keyboard.up("ArrowRight");
+      verifier(haut && haut.densite === 2 && haut.densiteCran === 0, nom + "charge levée : la densité remonte à 2",
+        haut);
+    }
     // Fenêtre passée sur un autre écran : la densité est relue (plafond 2 : un écran ×3 reste à 2).
     const dpr = await page.evaluate(async function () {
       const r = [];
@@ -21175,42 +22167,46 @@ async function sectionReglagesLegers(nav) {
     });
     verifier(JSON.stringify(dpr) === JSON.stringify([[1, 1], [1.5, 1.5], [3, 2], [2, 2]]),
       nom + "dpr 1 / 1,5 / 3 / 2 : densité relue (1, 1,5, 2, 2)", dpr);
-    // Affichage plafonné à 30 Hz (économie d'énergie) : image toutes les 33 ms SANS charge, la densité ne bouge pas ;
-    // même base avec 27 ms de travail en plus (intervalle de 60 ms) : elle descend. Vue rouverte : base neuve.
-    await page.evaluate(async function () {
-      await window.KtaVue3D.fermer();
-      const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
-      await window.KtaVue3D.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90, niveau: window.APP_CONFIG.activeLevel } });
-      window.__charge = 0;
-      window.requestAnimationFrame = function (cb) {
-        return setTimeout(function () {
-          const t0 = performance.now(); while (performance.now() - t0 < window.__charge) { /* charge */ }
-          cb(performance.now());
-        }, 33);
-      };
-    });
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(14000);
-    const v30 = await page.evaluate(function () {
-      const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
-    });
-    verifier(v30.densite === 2 && v30.cran === 0 && v30.base > 28,
-      nom + "30 Hz plafonné sans charge (33 ms) : la densité reste 2, base mesurée ~33 ms", v30);
-    await page.evaluate(function () { window.__charge = 27; });
-    let v60 = null;
-    for (let i = 0; i < 60 && !(v60 && v60.cran >= 1); i++) {
-      await page.waitForTimeout(500);
+    if (!horsCadre) {
+      // Affichage plafonné à 30 Hz (économie d'énergie) : image toutes les 33 ms SANS charge, la densité ne bouge
+      // pas ; même base avec 27 ms de travail en plus (intervalle de 60 ms) : elle descend. Vue rouverte : base neuve.
+      await page.evaluate(async function () {
+        await window.KtaVue3D.fermer();
+        const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
+        await window.KtaVue3D.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 90,
+          niveau: window.APP_CONFIG.activeLevel } });
+        window.__charge = 0;
+        window.requestAnimationFrame = function (cb) {
+          return setTimeout(function () {
+            const t0 = performance.now(); while (performance.now() - t0 < window.__charge) { /* charge */ }
+            cb(performance.now());
+          }, 33);
+        };
+      });
+      await page.keyboard.down("ArrowRight");
+      await page.waitForTimeout(14000);
+      const v30 = await page.evaluate(function () {
+        const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
+      });
+      verifier(v30.densite === 2 && v30.cran === 0 && v30.base > 28,
+        nom + "30 Hz plafonné sans charge (33 ms) : la densité reste 2, base mesurée ~33 ms", v30);
+      await page.evaluate(function () { window.__charge = 27; });
+      let v60 = null;
+      for (let i = 0; i < 60 && !(v60 && v60.cran >= 1); i++) {
+        await page.waitForTimeout(500);
+        v60 = await page.evaluate(function () {
+          const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
+        });
+      }
+      await page.waitForTimeout(400);
       v60 = await page.evaluate(function () {
         const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
       });
+      await page.keyboard.up("ArrowRight");
+      verifier(v60 && v60.cran >= 1 && v60.densite < 2, nom + "base 33 ms + charge (60 ms par image) : elle descend",
+        v60);
+      await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
     }
-    await page.waitForTimeout(400);
-    v60 = await page.evaluate(function () {
-      const s = window.KtaVue3D.etat(); return { densite: s.densite, cran: s.densiteCran, base: s.densiteBaseMs };
-    });
-    await page.keyboard.up("ArrowRight");
-    verifier(v60 && v60.cran >= 1 && v60.densite < 2, nom + "base 33 ms + charge (60 ms par image) : elle descend", v60);
-    await page.evaluate(function () { window.requestAnimationFrame = window.__rafOrig; });
     // Panneaux de POI : canvas libérés, cartes coupées au texte.
     const pan = await page.evaluate(async function () {
       for (let i = 0; i < 40; i++) await new Promise(function (ok) { requestAnimationFrame(ok); });
@@ -23260,8 +24256,8 @@ async function sectionCapture(nav) {
       SEUL === "fiches" || SEUL === "photosPoi" || SEUL === "gestes" || SEUL === "colonne" || SEUL === "limiter" || SEUL === "panneaux" ||
       SEUL === "passagecalque" || SEUL === "mesures" || SEUL === "tuile" || SEUL === "recherche" ||
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
-      SEUL === "estomper" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
-      SEUL === "solfiltre" ||
+      SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
+      SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -23333,6 +24329,12 @@ async function sectionCapture(nav) {
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMasseSol(page);
       if (CAPTURES) await capturesMasseSol(page);
+    } else if (SEUL === "edition") {
+      ouvert = true;
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
+      await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
+      await sectionNiveauEdition(page);
+      await sectionEditionRetenue(page);
     } else if (SEUL === "tuilecolonne") {
       ouvert = true;
       await page.evaluate(function () { return window.ktaChargerVue3D(); });
@@ -24912,9 +25914,14 @@ async function sectionCapture(nav) {
       const dans = function (bb, x0, x1) {
         return !!bb && bb.z0 >= -1.26 && bb.z1 <= 1.26 && bb.x0 >= x0 - 0.01 && bb.x1 <= x1 + 0.01;
       };
-      verifier(dans(zp.eau, 2, 4) && dans(zp.remblais, 6, 8) && dans(zp.sol, 10, 11) &&
+      // Eau : creusée à sa profondeur, dessinée entière (vue3dEau.js : son fond passe sous les parois, prolongées
+      // jusqu'à lui) — sa surface à 3 cm sous le sol sur tout son contour (6 m de large).
+      const eauEntiere = !!zp.eau && zp.eau.x0 >= 1.99 && zp.eau.x1 <= 4.01 && zp.eau.z0 >= -3.01 && zp.eau.z1 <= 3.01 &&
+        Math.abs(zp.eau.y1 + 0.03) < 0.005;
+      verifier(eauEntiere && dans(zp.remblais, 6, 8) && dans(zp.sol, 10, 11) &&
         Math.abs(zp.remblais.y1 - zp.hauteur) < 0.01 && zp.faces === 2,
-        "zones coupées au tube (2,5 m) : eau, Comblé jusqu'au ciel (parois du tube tapissées), inaccessible", zp);
+        "zones coupées au tube (2,5 m) : Comblé jusqu'au ciel (parois du tube tapissées), inaccessible ; eau creusée " +
+        "entière, surface sous le sol", zp);
       verifier(zp.rideaux.length === 2 && zp.rideaux.indexOf(10) >= 0 && zp.rideaux.indexOf(11) >= 0 &&
         dans(zp.rideau, 10, 11), "inaccessible : un rideau en travers du tube à chaque bord qui coupe l'axe", zp.rideaux);
       const p2 = zp.poi.filter(function (q) { return q.nom === "POI 2 m v3d"; })[0];
@@ -26276,10 +27283,11 @@ async function sectionCapture(nav) {
           "scène du niveau −1 construite pendant le noir ; bandeau « " + (apres.filter(function (q) { return q.bandeau; })[0] || {}).bandeau + " »",
           auNoir);
         const repos = await page.evaluate(function () {
-          const K = window.KtaVue3D, i0 = K.etat().images;
+          // Images dues à la seule animation d'une eau en vue (vue3dEau.js) : décomptées.
+          const K = window.KtaVue3D, e0 = K.etat(), i0 = e0.images, a0 = e0.eau.anime.images;
           return new Promise(function (r) { setTimeout(r, 1500); }).then(function () {
             const e = K.etat();
-            return { images: e.images - i0, bandeau: e.bandeauNiveau, geste: e.geste };
+            return { images: e.images - i0 - (e.eau.anime.images - a0), bandeau: e.bandeauNiveau, geste: e.geste };
           });
         });
         verifier(repos.images === 0 && repos.bandeau === null && !repos.geste,
@@ -28875,7 +29883,13 @@ async function sectionCapture(nav) {
       const sol = D0.aretes.filter(function (x) { return x.mat === "paroi" && x.sens === "v" && Math.abs(x.y) < 1e-6; });
       verifier(sol.length > 0 && sol.every(function (x) { return Math.abs(x.v0) < 1e-6; }),
         "parois : une assise part toujours du sol (v = 0 à y = 0, " + sol.length + " arêtes)", sol.slice(0, 3));
-      const unies = function (t) { return t.couleurs.paroiUnie || []; };
+      // Sans la pierre mouillée d'une paroi prolongée sous une eau (vue3dEau.js > _paroiSousEau : la couleur de
+      // légende × EAU.mouille, 0,62).
+      const mouillee = function (hex) {
+        const n = parseInt(TX.legendeTube.slice(1), 16), m = parseInt(String(hex).slice(1), 16);
+        return [16, 8, 0].every(function (d) { return Math.abs(((m >> d) & 255) - Math.round(((n >> d) & 255) * 0.62)) <= 2; });
+      };
+      const unies = function (t) { return (t.couleurs.paroiUnie || []).filter(function (c) { return !mouillee(c); }); };
       verifier(!C0.maillages.paroi && C0.maillages.paroiUnie >= 1 && contient(unies(C0), TX.legendeTube) &&
         unies(C0).length === 1 && JSON.stringify(unies(C0)) === JSON.stringify(unies(R0)) && D0.maillages.paroi >= 1 &&
         !D0.maillages.paroiUnie, "🧱 coupé : parois des tubes unies à la couleur de légende de leur tracé, comme une vue " +
@@ -29823,6 +30837,19 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "voisins") await sectionNiveauxVoisins(nav);
     if (!SEUL || SEUL === "solzones") await sectionSolZones(nav);
     if (!SEUL || SEUL === "estomper") await sectionEstomper(nav);
+    if (!SEUL || SEUL === "estomperDoigt") {
+      await sectionEstomperDoigt(nav);
+      const wk = await lancerNavigateur.lancerMoteur("webkit");
+      if (wk) {
+        const ctxWk = wk.newContext.bind(wk);
+        wk.newContext = async function (options) {
+          const c = await ctxWk(options);
+          await c.addInitScript(brancherReleve);
+          return c;
+        };
+        try { await sectionEstomperDoigt(wk); } finally { await wk.close(); }
+      } else console.log("  ℹ️ WebKit absent : § 46 ter jouée sous Chromium seul");
+    }
     if (!SEUL || SEUL === "transparence") await sectionTransparence(nav);
     if (!SEUL || SEUL === "voisinspassages") await sectionVoisinsPassages(nav);
     if (!SEUL || SEUL === "fantome") await sectionFantome(nav);
@@ -29870,6 +30897,21 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "minicarte") await sectionMiniCarte(nav);
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "filtresincr") await sectionFiltresIncrementaux(nav);
+    if (SEUL === "eau" && process.env.KTA_V3D_PERF === "eau") await perfEau(nav);
+    else if (!SEUL || SEUL === "eau" || SEUL === "eauvoisines") {
+      const jouerEau = SEUL === "eauvoisines" ? sectionEauVoisines : sectionEau;
+      await jouerEau(nav);
+      const wkEau = await lancerNavigateur.lancerMoteur("webkit");
+      if (wkEau) {
+        const ctxEau = wkEau.newContext.bind(wkEau);
+        wkEau.newContext = async function (options) {
+          const c = await ctxEau(options);
+          await c.addInitScript(brancherReleve);
+          return c;
+        };
+        try { await jouerEau(wkEau); } finally { await wkEau.close(); }
+      } else console.log("  ℹ️ WebKit absent : § 61 jouée sous Chromium seul");
+    }
     if (!SEUL || SEUL === "menusHaut") await sectionMenusHaut(nav);
     if (!SEUL || SEUL === "capture") {
       await sectionCapture(nav);

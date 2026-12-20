@@ -237,7 +237,7 @@ Tout est **en lecture seule** ; un add-on n'écrit que dans son état, son group
 | Le réseau | `RoadGraph.getGraph()` (graphe en cache : `nodes`, `edges[i] = [{to, weight}]`), `Pathfinder.snapPointToGraph(g, p)` |
 | Passages d'un tronçon | `Pathfinder.passagesDesSegments([{ a: {x, y}, b: {x, y}, level }], { seuilBasM })` → `[{ basPx, eauGenouxPx, eauProfondePx, chatieres, coupe }]` : chatières, passages bas (vide sous `seuilBasM`), eau, masse qui coupe, mesurés comme l'itinéraire (`multilevel-pathfinding.md` § Passages bas, chatières, eau) ; mesures du plan reprises 1 s, on peut sonder à chaque image |
 | Langue, textes | `I18n.getLang()` ; `ktaEsc(s)` pour tout texte mis dans un message HTML |
-| Fenêtres | `ktaConfirm(html, opts)` (opts `choix` = boutons radio), `ktaAlerte(texte)` ; jamais `alert` / `confirm` |
+| Fenêtres | `ktaConfirm(texte, opts)` (texte échappé ; balisage voulu : `opts.html: true` et données passées par `ktaEsc` ; opts `choix` = boutons radio), `ktaAlerte(texte)` ; jamais `alert` / `confirm` |
 | Distances | `formatDistance(m, décimales)` |
 | Installation | `KtaExtensions.etat().etat`, `KtaInstance.etat().reglages` |
 | État de terrain | `getTrackingActif()`, `EmergencyMode.isActif()`, `SecoursMode.isOpen()` |

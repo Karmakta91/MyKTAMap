@@ -31,7 +31,7 @@
 // =========================
 
 // ⚠️ Bumpé avec version.json > version et js/copyright.js > __MKM__.build (skill `release`).
-const CACHE_NAME = "myktamap-cache-v2.41.0";
+const CACHE_NAME = "myktamap-cache-v2.42.1";
 
 // CACHES DE PLAN HORS-LIGNE (un par plan serveur pré-téléchargé).
 // 🩸 POURQUOI UN CACHE À PART, et pas le cache principal :
@@ -279,6 +279,7 @@ const ASSETS_TO_CACHE = [
   "./js/vue3dObjets.js",
   "./js/vue3dTextures.js",
   "./js/vue3dNiveaux.js",
+  "./js/vue3dEau.js",
   "./js/vue3dDeplacement.js",
   "./js/vue3dInterface.js",
   "./js/vue3dOutils.js",
@@ -552,6 +553,8 @@ const ASSETS_TO_CACHE = [
   "./js/interfaceItineraire.js",
   // Guidage de l'itinéraire (consignes, feuille de route, bandeau)
   "./js/itiGuidage.js",
+  // Deuxième trajet comparé (évitements de Y aller, autre sortie d'un carrefour)
+  "./js/itiAlternative.js",
   // Survol de l'itinéraire : règle commune (vue 3D et carte) puis survol de la carte
   "./js/itiSurvol.js",
   "./js/itiSurvolCarte.js",

@@ -1752,7 +1752,7 @@ function _resetConfigExecuter() {
   if (typeof window.resetPlanNorthOffset === "function") window.resetPlanNorthOffset(null);
   // La navigation intelligente vit dans les mêmes préférences du plan : relue avant, réécrite après.
   const nav = typeof window.getPlanSmartNav === "function" ? window.getPlanSmartNav(pid) : null;
-  try { localStorage.removeItem("myktamap_plan_prefs_" + pid); } catch (e) {}
+  window.ktaEffacerPrefsPlan(pid);
   if (nav && typeof window.setPlanSmartNav === "function") window.setPlanSmartNav(pid, nav);
   APP_CONFIG.scale         = usine("scale");
   APP_CONFIG.startX        = usine("startX");

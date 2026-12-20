@@ -83,6 +83,8 @@ function fauxElement() {
     style: {}, textContent: "", innerHTML: "", title: "", isConnected: true,
     classList: { toggle(c, on) { if (on) classes.add(c); else classes.delete(c); }, contains: c => classes.has(c) },
     setAttribute() {},
+    // bandeau posé en haut : bas à 149 px (toasts placés dessous, itiGuidage.js > _placerToasts)
+    getBoundingClientRect() { return { top: 52, bottom: 149, left: 54, right: 336, width: 282, height: 97 }; },
     // garde le handler « click » : `__clic()` le déclenche (croix du bandeau)
     addEventListener(type, fn) { if (type === "click") el.__onclick = fn; },
     __clic() { if (el.__onclick) el.__onclick({ target: el }); },
@@ -101,8 +103,12 @@ async function bandeau() {
   const pos = { x: 20, y: 500 };
   let actif = true, iti = it.road;
   const ls = {};
+  // <html> : classe et variable qui placent les toasts sous le bandeau (css/style.css § toasts).
+  const html = { classes: new Set(), vars: {} };
+  html.classList = { toggle(c, on) { if (on) html.classes.add(c); else html.classes.delete(c); } };
+  html.style = { setProperty(k, v) { html.vars[k] = v; }, removeProperty(k) { delete html.vars[k]; } };
   Object.assign(w, {
-    document: { body: { appendChild() {} }, createElement: () => (w.__bandeau = fauxElement()) },
+    document: { body: { appendChild() {} }, documentElement: html, createElement: () => (w.__bandeau = fauxElement()) },
     localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); } },
     getTrackingActif: () => actif,
     getTrackingPosition: () => pos,
@@ -117,6 +123,8 @@ async function bandeau() {
   t("bandeau : « dans … tourner à droite »",
     /guid\.bandeau\.dans/.test(e.principal) && /tournerDroite/.test(e.principal));
   t("bandeau : mètres nets avec la navigation intelligente", !/~/.test(e.principal));
+  t("bandeau montré : les toasts passent dessous (html.kta-guid-montre, --kta-guid-sous = bas + 8 px)",
+    html.classes.has("kta-guid-montre") && html.vars["--kta-guid-sous"] === "157px");
   e = aller(396, 500);
   t("bandeau : à l'approche, « maintenant »", /guid\.bandeau\.maintenant/.test(e.principal));
 
@@ -139,6 +147,8 @@ async function bandeau() {
   // Réglage « Jamais » et croix
   G.setPref("jamais");
   t("réglage Jamais : bandeau masqué", G.etat().visible === false);
+  t("bandeau masqué : les toasts reprennent leur place", !html.classes.has("kta-guid-montre") &&
+    html.vars["--kta-guid-sous"] === undefined);
   G.setPref("auto");
   t("réglage Auto : bandeau de retour", G.etat().visible === true);
   iti = Object.assign({}, it.road, { urgence: true });

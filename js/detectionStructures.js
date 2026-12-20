@@ -1037,9 +1037,9 @@ window.KtaDetectionUI = (function () {
       _enCalcul(e, false);
     }
     if (!plusGrand) return;
-    const oui = await window.ktaConfirm(_esc(_t("detect.remplir.refus.tropGrandEssai", { n: plusGrand.n })), {
-      titre: _esc(_t("detect.titre")), id: "kta-detect-plus-grand",
-      okLabel: _esc(_t("detect.remplir.plusGrand", { n: plusGrand.n2 })) });
+    const oui = await window.ktaConfirm(_t("detect.remplir.refus.tropGrandEssai", { n: plusGrand.n }), {
+      titre: _t("detect.titre"), id: "kta-detect-plus-grand",
+      okLabel: _t("detect.remplir.plusGrand", { n: plusGrand.n2 }) });
     if (oui && vivant()) await _remplirEn(x, y, plusGrand.facteur);
   }
   // Front : le trait touché, suivi jusqu'à ses bouts ou au premier carrefour (ktaDetection.js > suivreTrait), dans

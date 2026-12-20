@@ -1071,7 +1071,7 @@
             typeof PR.transferAssociatedData !== "function") return false;
         if (window._currentLoadedPlanId === planLocal.id && typeof window.ktaPlanAffiche === "function" && window.ktaPlanAffiche()) return false;
         const oui = await window.ktaConfirm(
-          t("home.plans.info.basculeMsg", { nom: escapeHtml(PR.displayName(planLocal)) }),
+          t("home.plans.info.basculeMsg", { nom: PR.displayName(planLocal) }),
           { titre: t("home.plans.info.basculeTitre"), okLabel: t("home.plans.info.basculeOk") });
         if (!oui) return false;
         // L'entrée de l'installation arrive par la relecture de la liste (événement de publication).
@@ -1618,7 +1618,7 @@ function planRowHTML(plan) {
             if (bMaj) bMaj.addEventListener("click", lancer);
             if (bDel) bDel.addEventListener("click", function () {
               const msg = _t("home.plans.offline.confirmRetirer");
-              const confirmer = window.ktaConfirm(msg, { okLabel: window.ktaIcone("trash-2") + " " + escapeHtml(_t("home.plans.offline.btnRetirer")) });
+              const confirmer = window.ktaConfirm(msg, { okIcone: "trash-2", okLabel: _t("home.plans.offline.btnRetirer") });
               confirmer.then(function (okc) {
                 if (!okc) return;
                 window.PlanOffline.supprimer(plan.id).then(rendreOffline);
@@ -2514,7 +2514,7 @@ function planRowHTML(plan) {
           const del = ov.querySelector("[data-del]");
           if (del && !verrou) del.addEventListener("click", async function() {
             const n = PR.getAll().filter(function(p) { return PR.planFolderId(p) === f.id; }).length;
-            const oui = await window.ktaConfirm(t("home.plans.folders.deleteConfirm", { nom: escapeHtml(f.name), n: n }), { okLabel: t("home.plans.folders.delete") });
+            const oui = await window.ktaConfirm(t("home.plans.folders.deleteConfirm", { nom: f.name, n: n }), { okLabel: t("home.plans.folders.delete") });
             if (!oui) return;
             PR.deleteFolder(f.id); fermer(); window.refreshPlansList();
           });

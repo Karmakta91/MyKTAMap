@@ -137,9 +137,9 @@ const TRK = lire("js/trackerReglages.js");
                .split("\n").filter(function (l) { return !/^\s*\/\//.test(l); }).join("\n");
   t("🩸 reset : plus aucune écriture globale (sauvegarderPrefsUtilisateur) ni Object.assign(APP_CONFIG, DEFAULT_CONFIG)", !/sauvegarderPrefsUtilisateur/.test(r) && !/Object\.assign\(APP_CONFIG, DEFAULT_CONFIG\)/.test(r));
   t("🩸 reset du plan : la navigation intelligente (mêmes préférences du plan) est relue avant, réécrite après",
-    /getPlanSmartNav\(pid\)[\s\S]{0,200}localStorage\.removeItem\("myktamap_plan_prefs_" \+ pid\)[\s\S]{0,120}setPlanSmartNav\(pid, nav\)/.test(r));
+    /getPlanSmartNav\(pid\)[\s\S]{0,200}window\.ktaEffacerPrefsPlan\(pid\)[\s\S]{0,120}setPlanSmartNav\(pid, nav\)/.test(r));
   t("reset : prefs du plan retirées, Nord remis, suivi replacé, confirmation en amont (ktaConfirm dans resetConfig)",
-    /localStorage\.removeItem\("myktamap_plan_prefs_" \+ pid\)/.test(r) && /resetPlanNorthOffset\(null\)/.test(r) && /resetTrackingPosition\(\)/.test(r) &&
+    /window\.ktaEffacerPrefsPlan\(pid\)/.test(r) && /resetPlanNorthOffset\(null\)/.test(r) && /resetTrackingPosition\(\)/.test(r) &&
     /function resetConfig\(\) \{[\s\S]{0,400}ktaConfirm\(/.test(UIC));
   t("🩸 Q61 : wake lock ET vocal non supportés passent par ktaCapteurRefuse avec la raison « navigateur »", (UIC.match(/_capteurRefuse\((wlRow|voiceRow), \w+, document\.getElementById\("cfg_(wake_lock|voice)_hint"\), "config\.capteurs\.nonSupporte"\)/g) || []).length === 2);
   const U = lire("js/utils.js");

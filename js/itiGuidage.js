@@ -21,7 +21,8 @@
 //   · agir("recalculer"|"ici"|"ignorer"[, {apres}])
 //   · rendreEncart(conteneur, resume) (encart « reste » : _resume, bandeau 2D, vue 3D, écran XL)
 //   · survol(fournisseur | null) (survol de la carte : le bandeau parle pour lui, itiSurvolCarte.js)
-//   · heberger(hote | null) / montrer(v) (le MÊME bandeau posé et rempli par la vue 3D : un seul dans le DOM).
+//   · heberger(hote | null) / montrer(v) (le MÊME bandeau posé et rempli par la vue 3D : un seul dans le DOM)
+//   · ouvrirEvitements() (bouton « Évitements » sous la croix, et pastille de secours : _majPastille).
 // ⚠️ Cap : degrés, 0 = haut du plan, sens horaire (= tracking.js) ; écart sortie − entrée > 0 = DROITE.
 // Garde-fou : scripts/check-guidage.js · Doc : docs/architecture/tracking.md §Guidage
 // =========================
@@ -277,6 +278,11 @@
       const zoneMembre = g.map(function(x) { return x.carrefour.zone; }).find(Boolean) || null;
       const sortiesCarrefour = (zoneMembre && Array.isArray(zoneMembre.sorties)) ? zoneMembre.sorties
         : (rep.carrefour.sorties || []);
+      // Lus par l'autre sortie proposée en marche (itiAlternative.js > carrefour).
+      c.sorties = sortiesCarrefour.slice();
+      c.capIn = ci; c.capOut = co; c.sOut = sOut;
+      c.centre = zoneMembre ? { x: zoneMembre.x, y: zoneMembre.y, r: zoneMembre.r || 0 }
+        : { x: rep.carrefour.x, y: rep.carrefour.y, r: 0 };
       const cote = delta > 0 ? "droite" : "gauche";
 
       // « Demi-tour » seulement si le trajet REVIENT SUR LUI-MÊME (fenêtres avant et après superposées) ; une
@@ -754,6 +760,167 @@
     _sPrev = 0; _sMax = 0; _dejaSurTrajet = false;
     _horsCompte = 0; _demiCompte = 0;
     _alerte = null; _ignoreEcart = false;
+    _oublierAlternative();
+  }
+
+  // ── Autre sortie proposée à l'approche d'un carrefour (itiAlternative.js > carrefour) ──
+  // ⚠️ contrat : examinée UNE fois par carrefour, à ALT_APPROCHE_M au plus, hors du pas (setTimeout), une à la fois ;
+  // jamais en sortie d'urgence, évacuation, parcours d'équipe, survol (carte ou 3D), ni avec une étape intermédiaire
+  // à venir (le calcul vise l'arrivée). Montrée en ligne d'action du bandeau (carte et vue 3D : etat().actions) et en
+  // pointillé ; retirée une fois le carrefour passé. Pas de voix : le guidage n'en a pas.
+  const ALT_APPROCHE_M = 50;
+  let _alt = { vus: new Set(), enCours: false, prop: null, stats: {} };
+  function _oublierAlternative() {
+    if (_alt.prop && window.ItiAlternative) window.ItiAlternative.retirer("carrefour");
+    _alt = { vus: new Set(), enCours: false, prop: null, stats: {} };
+  }
+  function _alternativePermise(road) {
+    if (!road || road.urgence || road.evacuation || road.secours || _survol || !window.ItiAlternative) return false;
+    // Survol de la vue 3D : une simulation, et le calcul bloquerait son défilement.
+    const V = window.KtaVue3D;
+    if (V && V.survol && typeof V.survol.actif === "function" && V.survol.actif()) return false;
+    const wps = Array.isArray(road.waypoints) ? road.waypoints : [];
+    return wps.filter(function(w) { return !w.done && w.source !== "tracker"; }).length <= 1;
+  }
+  function _veillerAlternative(r) {
+    const e = _guide.echelle;
+    // Pointillé remplacé (comparaison du départ ouverte par-dessus) : la proposition part avec lui.
+    const tr = window.ItiAlternative ? window.ItiAlternative.trace() : null;
+    if (_alt.prop && (!tr || tr.proprio !== "carrefour")) { _alt.prop = null; _dernierRendu = ""; }
+    if (_alt.prop && r.s > _alt.prop.sFin + ZONE_ECART_M * e) {
+      _alt.prop = null;
+      window.ItiAlternative.retirer("carrefour");
+      _dernierRendu = "";
+    }
+    if (_alt.enCours || _alt.prop || r.mode !== "guide" || !_alternativePermise(_road)) return;
+    const c = _guide.consignes.find(function(x) {
+      return x.carrefour && x.centre && x.s > r.s && x.s - r.s <= ALT_APPROCHE_M * e;
+    });
+    if (!c || _alt.vus.has(Math.round(c.s))) return;
+    _alt.vus.add(Math.round(c.s));
+    _alt.enCours = true;
+    const road = _road, guide = _guide, etatAlt = _alt;
+    setTimeout(function() {
+      const cp = _coupeA(guide, road, c.s), prefixe = cp.prefixe, suite = cp.suite, niv = cp.entree.level;
+      // Abandon : itinéraire changé, autre examen, ou carrefour atteint avant la fin du calcul (rien de proposé).
+      const annule = function() { return _alt !== etatAlt || _road !== road || _sPrev >= c.s; };
+      Promise.resolve(window.ItiAlternative.carrefour(road, {
+        centre: c.centre, sorties: c.sorties, capIn: c.capIn, capOut: c.capOut, prefixe: prefixe, suite: suite,
+        niveau: Number.isInteger(niv) ? niv : undefined, annule: annule, stats: etatAlt.stats
+      })).catch(function(err) { console.warn("[ItiGuidage] autre sortie :", err); return null; }).then(function(p) {
+        etatAlt.enCours = false;
+        if (_alt !== etatAlt || _road !== road || !p) return;
+        _alt.prop = Object.assign({ s: c.s, sFin: c.sOut }, p);
+        window.ItiAlternative.montrer(p.suite, {
+          proprio: "carrefour", reference: road.points, onToucher: function() { _action("alternative"); }
+        });
+        _dernierRendu = "";
+        _maj();
+      });
+    }, 0);
+  }
+  // Trajet coupé à l'abscisse `s` → { entree (point du trajet, niveau compris), prefixe (points avant, entrée
+  // comprise), suite (de l'entrée à l'arrivée) } : comparaison depuis un point du trajet (carrefour, bouton
+  // « Évitements »), la partie faite gardée devant.
+  function _coupeA(guide, road, s) {
+    const ch = guide.ch, entree = _pointA(ch, s), niv = _niveauA(ch, s);
+    if (Number.isInteger(niv)) entree.level = niv;
+    const prefixe = [], suite = [entree];
+    road.points.forEach(function(q, i) { (ch.cum[i] < s ? prefixe : suite).push(q); });
+    prefixe.push(entree);
+    return { entree: entree, prefixe: prefixe, suite: suite };
+  }
+
+  // ── Évitements à la demande (itiAlternative.js > ouvrirFenetre) ──
+  // ⚠️ contrat (décision produit) : un bouton SOUS la croix du bandeau, carte comme vue 3D (même bandeau), tout le
+  // trajet durant ; jamais en sortie d'urgence, évacuation, parcours d'équipe ni survol. Il compare depuis la
+  // position montrée sur le trajet (`_vu.s`) quand on y est déjà avancé et qu'aucune étape intermédiaire n'est à
+  // venir (le calcul vise l'arrivée), sinon depuis le départ. Bandeau absent (guidage coupé par sa croix, position
+  // inconnue) : la PASTILLE de secours le remplace pour l'itinéraire de « Y aller » (ItiAlternative.pastillePermise).
+  let _vu = null;              // { s, mode } de la consigne peinte (carte ou hôte)
+  let _pastille = null;
+  function _evitementsPermis(road) {
+    return !!(road && !road.urgence && !road.evacuation && !road.secours && window.ItiAlternative &&
+      typeof window.ItiAlternative.ouvrirFenetre === "function");
+  }
+  function _coupeIci(road) {
+    if (!_vu || _vu.mode === "rejoindre" || typeof _vu.s !== "number") return null;
+    const guide = (road === _road && _guide) ? _guide : construire(road);
+    if (!guide || _vu.s < guide.echelle || _vu.s > guide.longueurPx - guide.echelle) return null;
+    const wps = Array.isArray(road.waypoints) ? road.waypoints : [];
+    if (wps.filter(function(w) { return !w.done && w.source !== "tracker"; }).length > 1) return null;
+    return _coupeA(guide, road, _vu.s);
+  }
+  function _ouvrirEvitements(depuisIci) {
+    const road = _roadActive();
+    if (!_evitementsPermis(road)) return;
+    window.ItiAlternative.ouvrirFenetre(road, depuisIci ? _coupeIci(road) : null);
+    _majPastille();
+  }
+  function _majPastille() {
+    const road = _roadActive(), IA = window.ItiAlternative;
+    const bandeau = !!_el && _el.isConnected && _el.style.display !== "none";
+    const voulu = !bandeau && _evitementsPermis(road) && typeof IA.pastillePermise === "function" &&
+      IA.pastillePermise(road);
+    if (!voulu) { if (_pastille) _pastille.style.display = "none"; _placerToasts(); return; }
+    // Deux boutons dans la pastille : l'ouvrir (fenêtre des évitements) et sa croix, qui l'écarte pour cet
+    // itinéraire et efface l'autre trajet gardé à l'écran (ItiAlternative.ecarterPastille) ; le guidage et
+    // l'itinéraire ne changent pas.
+    if (!_pastille) {
+      _pastille = document.createElement("div");
+      _pastille.id = "kta-guid-pastille";
+      _pastille.className = "kta-guid-pastille";
+      _pastille.innerHTML = '<button type="button" class="kta-guid-pastille-ouvrir"></button>' +
+        '<button type="button" class="kta-guid-fermer">' + window.ktaIcone("x") + '</button>';
+      _pastille.querySelector(".kta-guid-pastille-ouvrir").addEventListener("click", function() {
+        _ouvrirEvitements(false);
+      });
+      _pastille.querySelector(".kta-guid-fermer").addEventListener("click", function() {
+        IA.ecarterPastille(_roadActive());
+        _majPastille();
+      });
+    }
+    const nom = _t("guid.bandeau.evitements"), ouvrir = _pastille.querySelector(".kta-guid-pastille-ouvrir");
+    ouvrir.title = nom;
+    ouvrir.setAttribute("aria-label", nom);
+    ouvrir.setAttribute("aria-pressed", IA.autreAffiche() ? "true" : "false");
+    ouvrir.innerHTML = window.ktaIcone("split") + '<span>' + _esc(_t("iti.alt.btn")) + '</span>';
+    const croix = _pastille.querySelector(".kta-guid-fermer"), nomCroix = _t("guid.pastille.fermer");
+    croix.title = nomCroix;
+    croix.setAttribute("aria-label", nomCroix);
+    // Vue 3D : posée dans la vue (sous sa rangée du haut, css/vue3d.css), sinon elle resterait dessous.
+    const parent = (_hote && _hote.parent) || document.body;
+    if (_pastille.parentNode !== parent) parent.appendChild(_pastille);
+    _pastille.style.display = "";
+    _placerToasts();
+  }
+
+  // ⚠️ contrat (css/style.css § toasts) : sur la carte, bandeau ou pastille montrés, la pile des toasts passe dessous
+  // (html.kta-guid-montre, --kta-guid-sous), comme dans la vue 3D (--kta-v3d-sous-haut, qui compte le bandeau hébergé).
+  // 🩸 Posé dessus, un toast cachait la croix sans la couvrir : la pile laisse passer les touchers, et un doigt sur le
+  // toast (le fermer, le lire) coupait le guidage sans rien montrer.
+  let _sousToasts = "";
+  function _placerToasts() {
+    let bas = 0;
+    if (!_hote) {
+      [_el, _pastille].forEach(function(x) {
+        if (x && x.isConnected && x.style.display !== "none") bas = Math.max(bas, x.getBoundingClientRect().bottom);
+      });
+    }
+    const v = bas > 0 ? Math.round(bas + 8) + "px" : "";
+    if (v === _sousToasts) return;
+    _sousToasts = v;
+    const html = document.documentElement;
+    html.classList.toggle("kta-guid-montre", !!v);
+    if (v) html.style.setProperty("--kta-guid-sous", v); else html.style.removeProperty("--kta-guid-sous");
+  }
+
+  function _prendreAlternative() {
+    const p = _alt.prop;
+    if (!p || !window.ItiAlternative) return;
+    _alt.prop = null;
+    window.ItiAlternative.prendre(p.road);
+    _toast(_t("guid.alt.pris", { detail: window.ItiAlternative.texteDetail(p.cmp) }), "success");
   }
 
   // ⚠️ contrat : UN seul bandeau dans le DOM, pour la carte comme pour la vue 3D (heberger). Retiré du document par
@@ -777,7 +944,10 @@
             '<span class="kta-guid-sous"></span>' +
           '</span>' +
         '</button>' +
-        '<button type="button" class="kta-guid-fermer">✕</button>' +
+        '<span class="kta-guid-cote">' +
+          '<button type="button" class="kta-guid-fermer">✕</button>' +
+          '<button type="button" class="kta-guid-evitements">' + window.ktaIcone("split") + '</button>' +
+        '</span>' +
       '</div>' +
       '<div class="kta-guid-resume kta-guid-resume-ligne"></div>' +
       '<div class="kta-guid-actions"></div>';
@@ -800,6 +970,7 @@
         if (typeof _hote.maj === "function") _hote.maj();
       }
     });
+    _el.querySelector(".kta-guid-evitements").addEventListener("click", function() { _ouvrirEvitements(true); });
     _el.querySelector(".kta-guid-actions").addEventListener("click", function(ev) {
       const b = ev.target.closest && ev.target.closest("[data-guid-action]");
       if (b) {
@@ -832,6 +1003,7 @@
     if (_hote) return;
     if (_el) _el.style.display = "none";
     _dernierRendu = "";
+    _majPastille();
   }
 
   function _toast(msg, type) {
@@ -862,6 +1034,9 @@
           if (opts && typeof opts.apres === "function") opts.apres(p);
         }, { ico: "mouse-pointer-click", texte: _t("guid.pick") });
       }
+    } else if (nom === "alternative") {
+      _prendreAlternative();
+      return;
     } else if (nom === "ignorer") {
       if (_alerte === "ecart") _ignoreEcart = true;          // F : jusqu'au retour sur le chemin
       if (_alerte === "demi") { _sMax = _sPrev; _demiCompte = 0; }   // on repart de là
@@ -988,6 +1163,8 @@
     const cap = (typeof window.getPlanRelHeading === "function") ? window.getPlanRelHeading() : null;
     const tx = _textes(r, _guide, urgence, cap);
     const resume = _resume(_guide, _road, r.s, r.mode === "rejoindre" ? r.distM : 0, _niveauTracker());
+    // Autre sortie proposée : une ligne d'action discrète, touchée = prise (_prendreAlternative).
+    if (r.mode === "guide" && _alt.prop) tx.actions = [{ id: "alternative", label: _alt.prop.texte, discret: true }];
     _peindre({ mode: r.mode, icone: tx.icone, principal: tx.principal, sous: tx.sous, actions: tx.actions,
                fleche: tx.fleche, urgence: urgence, picto: tx.picto, s: r.s, sCible: r.sCible, resume: resume });
   }
@@ -1012,11 +1189,16 @@
     const icone = v.icone || "", principal = v.principal || "", sous = v.sous || "", actions = v.actions || [];
     const fleche = typeof v.fleche === "number" ? v.fleche : null;
     const picto = v.picto, urgence = !!v.urgence, resume = v.resume || null, commandes = v.commandes || null;
-    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto,
-                 actions.map(function(a) { return a.id; }).join(), resume ? resume.texte : "",
+    const evit = !urgence && !commandes && !v.survol && _evitementsPermis(_roadActive());
+    const autre = evit && typeof window.ItiAlternative.autreAffiche === "function" &&
+      window.ItiAlternative.autreAffiche();
+    _vu = { s: v.s, mode: v.mode };
+    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto, evit ? "evit" : "", autre ? "autre" : "",
+                 actions.map(function(a) { return a.id + ":" + a.label; }).join(), resume ? resume.texte : "",
                  commandes ? commandes.map(function(c) { return c.id + (c.ico || "") + (c.presse ? "*" : ""); }).join() : "",
                  v.danger ? "danger" : "", v.survol ? "survol" : ""].join("|");
     el.style.display = "";
+    _majPastille();
     if (cle === _dernierRendu) return;
     _dernierRendu = cle;
 
@@ -1039,13 +1221,23 @@
     fermer.style.display = _croixCachee ? "none" : "";
     fermer.title = _t("guid.bandeau.fermer");
     fermer.setAttribute("aria-label", _t("guid.bandeau.fermer"));
+    const ev = el.querySelector(".kta-guid-evitements");
+    ev.style.display = evit ? "" : "none";
+    ev.title = _t("guid.bandeau.evitements");
+    ev.setAttribute("aria-label", _t("guid.bandeau.evitements"));
+    // Allumé tant qu'un autre trajet reste dessiné après le choix : la fenêtre propose alors de le masquer.
+    ev.setAttribute("aria-pressed", autre ? "true" : "false");
+    el.querySelector(".kta-guid-cote").style.display = (_croixCachee && !evit) ? "none" : "";
     _rendreEncart(el.querySelector(".kta-guid-resume"), resume);
     const zone = el.querySelector(".kta-guid-actions");
-    if (commandes) { _peindreCommandes(zone, commandes); return; }
-    zone.innerHTML = actions.map(function(a, i) {
-      return '<button type="button" class="kta-btn ' + (i === 0 ? "kta-btn-primary" : "kta-btn-ghost") +
-             ' kta-guid-btn" data-guid-action="' + a.id + '">' + _esc(a.label) + '</button>';
-    }).join("");
+    if (commandes) _peindreCommandes(zone, commandes);
+    else {
+      zone.innerHTML = actions.map(function(a, i) {
+        return '<button type="button" class="kta-btn ' + (i === 0 && !a.discret ? "kta-btn-primary" : "kta-btn-ghost") +
+               ' kta-guid-btn" data-guid-action="' + a.id + '">' + _esc(a.label) + '</button>';
+      }).join("");
+    }
+    _placerToasts();
   }
 
   // Commandes du survol dans la rangée d'actions du bandeau. Refaites sous le doigt : le focus clavier reste sur le
@@ -1105,7 +1297,9 @@
     if (!pos) { _cacher(); return; }
     const r = _calculer(pos);
     if (!r) { _cacher(); return; }
+    _veillerAlternative(r);
     _rendu(r);
+    _majPastille();
 
     // UNE suggestion, la première fois, si les mètres sont approximatifs.
     if (!_smartNav()) {
@@ -1182,6 +1376,7 @@
       if (hote.classe) el.classList.add(hote.classe);
       el.style.display = "none";
       hote.parent.appendChild(el);
+      _placerToasts();   // la vue 3D place elle-même la pile (--kta-v3d-sous-haut)
       return el;
     }
     _hote = null;
@@ -1200,6 +1395,7 @@
     if (!v || v.visible === false || (!v.urgence && !v.survol && getPref() !== "auto")) {
       el.style.display = "none";
       _dernierRendu = "";
+      _majPastille();
       return false;
     }
     _dessiner(v);
@@ -1247,6 +1443,7 @@
   G.survol               = function(f) { _survol = (typeof f === "function") ? f : null; _dernierRendu = ""; _maj(); };
   G.heberger             = heberger;                     // vue 3D : le bandeau posé chez elle (null : rendu)
   G.montrer              = montrer;                      // vue 3D : ce que le bandeau hébergé dit
+  G.ouvrirEvitements     = function() { _ouvrirEvitements(true); };   // bouton sous la croix (checkups)
 
   window.ItiGuidage = G;
   console.log("[ItiGuidage] Module chargé");

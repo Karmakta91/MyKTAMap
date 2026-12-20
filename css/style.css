@@ -1239,8 +1239,14 @@ body.kta-theme-light .kta-trk-regl .kta-cfg-input {
   min-height: var(--kta-cible-toucher);
 }
 .kta-bcal-nord { width: 100%; font-size: 14px; }
-.kta-bcal-pas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.kta-bcal-pas .kta-btn { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+/* Six pas (−90 −5 −1 +1 +5 +90) sur une seule rangée : icône AU-DESSUS du nombre, sinon un bouton de la fenêtre
+   de la boussole au téléphone (≈ 38 px de large) ne tient pas « icône + −90° » sur une ligne. */
+.kta-bcal-pas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.kta-bcal .kta-bcal-pas .kta-btn {
+  flex-direction: column; gap: 2px; padding: 5px 2px;
+  font-size: 12.5px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.kta-bcal-pas .kta-ico { width: 15px; height: 15px; }
 .kta-bcal-pied { display: flex; justify-content: flex-end; }
 
 /* ── Fiche des raccourcis (touche ?) : chrome .kta-readme-modal-*, sections <details>, grille de touches ── */
@@ -8945,6 +8951,15 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   gap: 8px;
   z-index: 100000;
   pointer-events: none;
+}
+/* Bandeau de guidage (ou sa pastille) montré sur la carte : la pile passe dessous (itiGuidage.js > _placerToasts),
+   et sous le panneau de comparaison des itinéraires s'il est là (itiAlternative.js, --kta-iti-alt-h) — jamais
+   dessus : la croix cachée sous un toast restait touchable à travers lui. Vue 3D : css/vue3d.css. */
+html.kta-guid-montre:not(.kta-vue3d-ouverte) .kta-toasts {
+  top: calc(var(--kta-guid-sous) + var(--kta-iti-alt-h, 0px));
+}
+html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toasts {
+  top: calc(52px + env(safe-area-inset-top, 0px) + var(--kta-iti-alt-h, 0px));
 }
 .kta-toast {
   position: relative;
@@ -20002,6 +20017,72 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
   cursor: pointer;
 }
 .kta-guid-fermer:hover { color: var(--kta-texte); }
+/* Colonne de droite du bandeau : la croix (coupe le guidage) et, dessous, « Évitements et autres itinéraires »
+   (itiGuidage.js > _ouvrirEvitements), 34 px de haut au moins chacun (cible ≥ 32 px sans trop grandir le bandeau) ;
+   cachée en urgence et en survol. */
+.kta-guid-cote {
+  flex: 0 0 38px; display: flex; flex-direction: column; border-left: 1px solid var(--kta-bordure);
+}
+.kta-guid-cote .kta-guid-fermer { flex: 1 1 auto; min-height: 34px; border-left: 0; }
+.kta-guid-evitements {
+  position: relative; flex: 1 1 auto; width: 38px; min-height: 34px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-top: 1px solid var(--kta-bordure);
+  color: var(--kta-interaction); cursor: pointer;
+}
+.kta-guid-evitements:hover { color: var(--kta-texte); }
+.kta-guid-evitements .kta-ico { width: 18px; height: 18px; }
+/* Bouton « Évitements » allumé (bandeau et pastille) : un autre itinéraire reste dessiné après le choix ; la fenêtre
+   des évitements propose alors de le masquer (itiAlternative.js > ouvrirFenetre). Icône et libellé dorés ; le liseré
+   suit la forme de ce qui l'entoure, jamais un rectangle posé sur un bord : dans le bandeau, un anneau arrondi en
+   retrait (::after, loin du cadre doré et des filets ; un border-radius sur le bouton courberait son filet du haut) ;
+   dans la pastille, le liseré et le fond passent à la pilule entière, croix comprise (:has ; sans :has, le doré seul).
+   🩸 Pas de box-shadow inset sur le bouton de la pastille : rectangle rogné par l'arrondi à gauche, trait devant la
+   croix à droite. */
+.kta-guid-evitements[aria-pressed="true"], .kta-guid-pastille-ouvrir[aria-pressed="true"] {
+  color: var(--kta-accent-texte);
+}
+.kta-guid-evitements[aria-pressed="true"] .kta-ico, .kta-guid-pastille-ouvrir[aria-pressed="true"] .kta-ico {
+  color: var(--kta-accent-texte);
+}
+.kta-guid-evitements[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 8px; pointer-events: none;
+  background: var(--kta-accent-fond); border: 2px solid var(--kta-accent);
+}
+.kta-guid-pastille:has(.kta-guid-pastille-ouvrir[aria-pressed="true"]) {
+  background: linear-gradient(var(--kta-accent-fond), var(--kta-accent-fond)), var(--kta-surface);
+  border-color: var(--kta-accent); outline: 1px solid var(--kta-accent);
+}
+.kta-guid-pastille:has(.kta-guid-pastille-ouvrir[aria-pressed="true"]) .kta-guid-fermer {
+  border-left-color: var(--kta-accent-bord);
+}
+/* Focus clavier : anneau --kta-focus EN RETRAIT (l'overflow de la pastille rognerait un anneau extérieur) ; dans la
+   pastille, il suit la moitié de pilule de chaque bouton (leur border-radius). */
+.kta-guid-cote button:focus-visible, .kta-guid-pastille button:focus-visible {
+  outline: 2px solid var(--kta-focus); outline-offset: -3px;
+}
+/* Pastille « Évitements » de secours (itiGuidage.js > _majPastille) : à la place du bandeau quand il manque
+   (guidage coupé, position inconnue), sous l'en-tête et centrée entre les colonnes de boutons ; jamais en bas.
+   Deux cibles de 36 px de haut : l'ouvrir (fenêtre des évitements) et sa croix à droite (l'écarte, efface l'autre
+   itinéraire). */
+.kta-guid-pastille {
+  position: fixed; top: calc(52px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 1100; min-height: 36px; display: inline-flex; align-items: stretch;
+  padding: 0; border-radius: 999px; overflow: hidden; font-size: 13px; white-space: nowrap;
+  background: var(--kta-surface); border: 1px solid var(--kta-accent-bord); color: var(--kta-texte);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.kta-guid-pastille-ouvrir {
+  min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 14px;
+  background: none; border: 0; border-radius: 999px 0 0 999px; color: inherit; font: inherit; cursor: pointer;
+}
+.kta-guid-pastille .kta-ico { width: 16px; height: 16px; color: var(--kta-interaction); }
+.kta-guid-pastille .kta-guid-fermer {
+  min-height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 2px 0 0;
+  border-radius: 0 999px 999px 0;
+}
+.kta-guid-pastille .kta-guid-fermer .kta-ico { color: var(--kta-texte-3); }
+.kta-guid-pastille .kta-guid-fermer:hover .kta-ico { color: var(--kta-texte); }
 /* Encart « reste » (itiGuidage.js > _rendreEncart) : destination, distance et temps restants sur UNE ligne sous la
    consigne, toujours affiché (bandeau 2D, vue 3D, écran XL). Seule la destination rétrécit (ellipse) : distance et
    temps restent entiers, en portrait comme en paysage. */
@@ -20650,6 +20731,12 @@ button.kta-cfg-ligne-action {
   background: var(--kta-surface); color: var(--kta-texte-2); font-size: 13px;
   border: 1px solid var(--kta-bordure); border-left: 3px solid var(--kta-accent); border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+/* Comparaison des itinéraires et ses messages (itiAlternative.js > _peindre) : en haut, sous le bandeau de guidage ou
+   sa pastille, à leur place s'ils manquent (vue 3D : css/vue3d.css). */
+.kta-racc-bandeau.kta-iti-alt-haut {
+  top: var(--kta-guid-sous, calc(52px + env(safe-area-inset-top, 0px)));
+  bottom: auto;
 }
 .kta-racc-bandeau .kta-btn, .kta-ajuster-bandeau .kta-btn { flex-shrink: 0; font-size: 12px; padding: 6px 12px; }
 .kta-ajuster-bandeau-titre { color: var(--kta-accent-texte); font-weight: 700; }

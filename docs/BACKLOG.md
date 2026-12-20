@@ -76,12 +76,6 @@
   `qui: Claude · action: scénario pro sur la pile (calque copié en session, 1re suppression depuis la fiche, chiffré)
   · fini: reproduit puis corrigé · depuis: 20/10/2026 · taille: S · id: objet-supprime-affiche`
 
-- **Textes insérés en HTML : infobulle de l'Éditeur de données et `ktaConfirm`** — le nom d'un point (synchronisé
-  depuis un autre membre en pro) part en HTML dans l'infobulle « voir sur la carte » (`tableEditor.js`, `bindTooltip`) ;
-  `ktaConfirm` insère texte et libellés en HTML sans garde-fou. CSP : HTML seulement, aucun script. Audit pro du 12/12.
-  `qui: Claude · action: ktaEsc dans l'infobulle, ktaConfirm échappé par défaut avec opts.html explicite et cliquet
-  · fini: nom piégé affiché en texte, garde-fou bloquant · depuis: 12/12/2026 · taille: S · id: html-infobulle-confirm`
-
 - **Appliquer le calage A/B/C aux données** — un plan décalqué sur un JPEG faux et calé sur 3 points n'est juste
   qu'une fois reprojeté. Carte de l'Éditeur de données › Transformer : objets déplacés sur place (tous niveaux, calques,
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
@@ -102,23 +96,11 @@
   structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
   · taille: S · id: carte-structures-recoupe`
 
-- **Checkups qui échouent hors de leur cadre** — sous WebKit : photosPoi (Blob refusé par IndexedDB sous Windows) et 5
-  « réglages » (charge simulée par CDP, propre à Chromium) ; sans relevé fictif (copie de travail) : osm-empilement,
-  calage-projection, rotation-manuelle, plan-hd. Présents sur la base : à rendre conditionnels, avec la raison.
-  `qui: Claude · action: les marquer sautés hors de leur cadre, avec la raison · fini: 0 KO sous WebKit et en copie
-  · depuis: 05/12/2026 · taille: S · id: checkup-3d-webkit`
-
 - **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
   la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
   par décision KARMA du 18/12/2026 (QCM de l'accueil en paysage).
   `qui: Claude · action: topo (cibles, place prise, téléphone et tablette) puis QCM · fini: cibles d'au moins 32 px au
   doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
-
-- **Deux checkups rouges sur la base** — rails-toucher : en téléphone paysage (844 × 390), 3 boutons de rail à 27 px
-  de haut au lieu de 30 ; osm-empilement : 4 contrôles « taille de la carte » (canvas des vecteurs trop petit, carte
-  de 1229 × 597), vus en copie de travail sans relevé fictif. Rouges avant le lot accueil-tablette-paysage (18/12).
-  `qui: Claude · action: reproduire sur Karma_dev, trouver la cause, corriger ou marquer hors cadre avec la raison
-  · fini: les deux checkups verts · depuis: 18/12/2026 · taille: S · id: checkups-rouges-base`
 
 ## Plus tard
 
@@ -128,18 +110,17 @@
   `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
-- **Checkup Cavale : trois tests de la police instables** — § 23 (voiture de police arrêtée à 14-15 m du point connu
-  sans déposer ses agents, 3 KO sur ~10 passages), § 24 (cran à 5 en renversant un agent, cause non prouvée), § 31
-  (cran 3 : aucun policier en 30 s en suite complète le 17/12, 3/3 verts seul).
-  `qui: Claude · action: lot S, rejouer en boucle § 23, 24 et 31, trouver la cause (seuil d'arrêt, hasard des trajets),
-  corriger · fini: 10 passages de KTA_CAVALE_SEUL=voiture et =passants sans KO · depuis: 15/12/2026 · taille: S
-  · id: cavale-checkup-instable`
+- **Checkup Cavale : § 32 (pression par cran) instable en suite complète** — « la pression monte avec les crans »
+  rouge 2 suites sur 3 le 19/12 (cran 4 à 2,8-3,1 contre 1,3-1,8 au cran 2 : marge + 2 non tenue), vert 3/3 seul
+  (cran 2 de 0 à 1,6, cran 4 de 3,9 à 5,5) ; 🔬 hasard sur 2 tours et arrestations au cran 4 (1 à 2 par tour).
+  `qui: Claude · action: lot S, mesurer en boucle, prouver la cause (arrestations, hasard), corriger · fini: 2
+  suites complètes et 10 passages de KTA_CAVALE_SEUL=police verts · depuis: 19/12/2026 · taille: S
+  · id: cavale-checkup-pression`
 
-- **Vue 3D : l'eau à sa profondeur** — la profondeur d'eau est une donnée (crans), dessiner la
-  surface à sa hauteur et le fond creusé sous le sol, avec le cas d'un niveau en dessous, et celui d'une eau qui
-  remplit toute la galerie ou tout le niveau (galerie noyée jusqu'au plafond). Pas prioritaire (KARMA 06/12/2026).
-  `qui: Claude · action: étude courte (fond, niveau dessous, marche) puis QCM · fini: eau profonde rendue en 3D sans casser les
-  niveaux entremêlés, checkup vert · depuis: 06/12/2026 · taille: M · id: vue3d-eau-profonde`
+- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé ou abaissé garde
+  la nappe à 4 cm (ni fond creusé, ni vue sous l'eau, ni ciel abaissé d'une noyée) : `vue3dEau.js > _eauEnPente`.
+  `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
+  pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
   modeste, plan dense ; images/s, mémoire, chauffe, décharge sur 30 min (KtaVue3D.etat / mesurer).
   `qui: KARMA · action: séance de mesure guidée (feuille par Claude) · fini: chiffres relevés, priorités 3D revues · depuis: 02/12/2026 · taille: S · id: vue3d-mesure-vrai-telephone`
@@ -162,3 +143,18 @@
   en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
 ## Entrant
+
+- **Vue 3D : densité adaptative muette sous 10 images par seconde** — 🔬 hypothèse : un appareil qui met plus de 100 ms
+  par image ne baisse jamais sa densité (vue3d.js > _mesurerImage ne compte que dt < 0,1 s), alors qu'il en a le plus
+  besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
+  `id: vue3d-densite-lente`
+
+- **Vue 3D : eau sous un sol abaissé mal dessinée** — vu par KARMA le 20/12/2026 : une zone d'eau recouverte par un sol
+  abaissé (masse au sol négative) s'affiche mal en 3D. 🔬 piste : le bassin d'eau creusé (js/vue3dEau.js) et le talus
+  du sol abaissé (js/masseSol.js, _videMasse) creusent tous deux le sol sans se connaître (fond, surface, berges).
+  `id: vue3d-eau-sous-sol-abaisse`
+
+- **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
+  tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
+  e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
+  `id: iti-alternative-longue-tache`
