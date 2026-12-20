@@ -96,6 +96,21 @@ iOS Safari et Android Chrome tuent silencieusement les PWA qui dépassent leur b
 
 **Toast quota** : `sessionPersist.js` détecte `QuotaExceededError` au save et appelle `OOMGuard.showToast(...)` pour avertir l'utilisateur d'exporter manuellement (anti-spam : 1 fois max tant que le quota dure).
 
+**localStorage plein** (`config.js > ktaStockagePlein`, `_ecrireStockage`) : toutes les écritures de `config.js`
+(`app_user_prefs`, préférences par plan, réglages de la 3D) passent par `_ecrireStockage`. Un `QuotaExceededError` (ou
+`NS_ERROR_DOM_QUOTA_REACHED`, codes 22 / 1014) donne UN toast `warn` par page, `stockage.plein.toast` (« Mémoire du
+navigateur pleine… Voir Configuration › Inspecteur › État mémoire »), émis après `I18n.init` et derrière le splash ;
+un accès refusé (`SecurityError`) ou un stockage déjà plein au démarrage a son propre message (`utils.js >
+ktaStockageIndispo`, `stockage.refuse`) : pas de toast en plus. 🩸 Plein, une valeur qui
+RACCOURCIT passe encore (place libérée comptée), une qui s'allonge est refusée : symptômes à sens unique (case figée
+dans un sens, vue d'édition retenue mais pas la hauteur d'yeux). Valeur refusée = gardée pour la page
+(`_PLAN_PREFS_PAGE`, `_V3D_PAGE`, `APP_CONFIG`) ; effacer les préférences d'un plan passe par `ktaEffacerPrefsPlan`.
+`kta_debug_logs` (300 lignes tournantes, `debug.js > _save`, réécrit à chaque avertissement, et à chaque log en mode
+debug) change de taille sans cesse : il libère ou reprend quelques octets, d'où des écritures qui passent au hasard
+quand le stockage est plein. Garde-fou : `scripts/smoke/checkup-vue3d-vue-retenue.js`.
+⚠️ La barre de quota de l'Inspecteur (`navigator.storage.estimate`)
+ne dit pas si le localStorage est plein (limite propre, ~5 Mo par site) : son total est celui du tableau des clés.
+
 🆕 **v1.31.1 (P7) — Pause sur `visibilitychange`** : avant v1.31.1, le heartbeat 5 s écrivait
 dans `localStorage` en continu même onglet en arrière-plan (mobile lockscreen, autre app au
 premier plan), ce qui drainait inutilement la batterie. Depuis v1.31.1, `start()` bind un
