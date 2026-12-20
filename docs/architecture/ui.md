@@ -2684,8 +2684,11 @@ icônes.
 - **Bandeau de guidage** (`_e.bandeau`) : le bandeau de la carte (`#kta-guid-bandeau`, `style.css >
   .kta-guid-bandeau`), posé dans la vue avec la classe de placement `.kta-v3d-bandeau` (`css/vue3d.css` : position
   absolue sous la rangée du haut, au lieu de fixée à l'écran ; boutons d'écart à 44 px) ; caché sans itinéraire.
-  Même habillage, même croix, mêmes liserés (orange en écart, rouge en urgence ou près d'un danger), aucune marque
-  d'aperçu en mode libre. Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
+  Même habillage, même croix et, dessous dans la même colonne (`.kta-guid-cote`), le bouton « Évitements et autres
+  itinéraires » (`.kta-guid-evitements`, icône `split`, 34 px de haut au moins chacun ; colonne cachée en urgence et en
+  survol) ; mêmes liserés (orange en écart, rouge en urgence ou près d'un danger), aucune marque d'aperçu en mode
+  libre. Bandeau absent juste après « Y aller » (guidage coupé, position inconnue) : pastille `.kta-guid-pastille`
+  centrée sous l'en-tête (2D) ou sous la rangée du haut (`--kta-v3d-sous-rangee`, 3D) — `tracking.md` § Guidage. Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
   `--kta-v3d-sous-haut`, qui le compte, il descendait à chaque appel) ; les toasts et la fiche passent dessous. Ce
   qu'il dit : `vue3d.md` § Guidage.
   Bandeau 2D et écran XL : même encart sous la consigne (12,5 px, `--kta-texte-2`, filet `--kta-bordure` en 2D),
