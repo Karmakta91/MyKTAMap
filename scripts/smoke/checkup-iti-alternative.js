@@ -10,7 +10,8 @@
 // fenêtre lue dans les préférences de l'itinéraire ; Annuler ne change rien ; Comparer → deux tracés (pointillé de
 // l'autre), comparaison exacte (distance et temps mesurés), Garder ne change rien, Prendre bascule l'itinéraire et
 // écrit la case (cochée dans la fenêtre Itinéraire) ; « rien ne change », « aucun autre chemin », « aucun chemin » ;
-// « Éviter : eau » sur une eau SANS cran puis « genoux » (contournée), zones du plan sur un niveau ≠ 0 dans la liste ;
+// « Éviter : eau » par cran (sans cran = profondeur inconnue, genoux : contournées ; flaque décochée : gardée), zones
+// du plan sur un niveau ≠ 0 dans la liste, jamais l'eau ;
 // eau profonde sans case : le plus court la traverse, petite fenêtre d'avertissement (profonde seulement, une fois,
 // jamais en urgence), « Éviter » → comparaison ;
 // comparé depuis la position sur le trajet ; pastille de secours (guidage coupé, position inconnue), absente avec le
@@ -133,7 +134,11 @@ const BOUTON = "#kta-guid-bandeau .kta-guid-evitements";
 async function comparerAvec(page, cases, zones) {
   await page.click(BOUTON);
   await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000);
-  for (const c of cases) await page.click('#kta-iti-alt-fenetre [data-iti-alt-passage="' + c + '"]');
+  // « eau:<cran> » : la case de ce cran d'eau (Flaque, Genoux-cuisses, Profonde, Profondeur inconnue).
+  for (const c of cases) {
+    await page.click(c.indexOf("eau:") === 0 ? '#kta-iti-alt-fenetre [data-iti-alt-eau="' + c.slice(4) + '"]'
+      : '#kta-iti-alt-fenetre [data-iti-alt-passage="' + c + '"]');
+  }
   for (const z of zones || []) await page.click('#kta-iti-alt-fenetre [data-iti-alt-zone="' + z + '"]');
   await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
   await attendre(page, function () {
@@ -187,7 +192,7 @@ async function suite(nav) {
     window.getTrackingPosition = function () { return window.__iaPos; };
     window.getTrackingPositionEtat = function () { return { confirmee: !!window.__iaPos, ts: Date.now(), suiviActif: true }; };
   });
-  await prefs(page, { eviterBas: false, eviterChatieres: false, eviterEau: false, zones: [], points: [], tags: [] });
+  await prefs(page, { eviterBas: false, eviterChatieres: false, eviterEauCrans: [], zones: [], points: [], tags: [] });
 
   try {
     // ── A. Au départ : Y aller ──
@@ -227,11 +232,13 @@ async function suite(nav) {
       const boite = f.querySelector(".kta-readme-modal-boite").getBoundingClientRect();
       return { cases: cases, croixDroite: croix.right > boite.right - 60 && croix.top < boite.top + 60,
         boite: [Math.round(boite.left), Math.round(boite.right)], w: innerWidth,
-        libelle: f.querySelector('[data-iti-alt-passage="eviterEau"]').parentNode.textContent.trim(),
-        attenduEau: window.I18n.t("iti.passages.eviterEau") };
+        crans: Array.from(f.querySelectorAll("[data-iti-alt-eau]")).map(function (c) {
+          return c.getAttribute("data-iti-alt-eau") + ":" + c.checked; }),
+        titreEau: f.textContent.indexOf(window.I18n.t("iti.passages.eviterEau")) >= 0 };
     });
-    verifier(JSON.stringify(f0.cases) === "[false,false,false]", "fenêtre : trois cases lues dans les préférences (décochées)", f0);
-    verifier(f0.libelle === f0.attenduEau && !/profonde/i.test(f0.libelle), "case « " + f0.libelle + " » (toute eau)", f0);
+    verifier(JSON.stringify(f0.cases) === "[false,false]", "fenêtre : cases passages bas et chatières lues dans les préférences (décochées)", f0);
+    verifier(JSON.stringify(f0.crans) === '["flaque:false","genoux:false","profonde:false","inconnue:false"]' && f0.titreEau,
+      "« Éviter : eau » : une case par cran (flaque, genoux, profonde, inconnue), décochées", f0);
     verifier(f0.croixDroite && f0.boite[0] >= 0 && f0.boite[1] <= f0.w, "390 px : croix en haut à droite, fenêtre dans la largeur", f0);
     await capture(page, "a2-fenetre-390");
     await page.click('#kta-iti-alt-fenetre [data-iti-alt-passage="eviterChatieres"]');
@@ -315,12 +322,12 @@ async function suite(nav) {
     // Rien ne change : aucune chatière, case cochée.
     await semer(page, { chatiere: false });
     await yAller(page);
-    s = await comparerAvec(page, ["eviterEau"]);
+    s = await comparerAvec(page, ["eau:profonde"]);
     verifier(!s.comparaison && !s.trace && s.message === await page.evaluate(function () { return window.I18n.t("iti.alt.rienNeChange"); }),
       "rien ne change : dit, un seul tracé", s);
     await capture(page, "a4-rien-ne-change-390");
     await page.click('#kta-iti-alt-bandeau [data-iti-alt="ok"]');
-    await prefs(page, { eviterEau: false });
+    await prefs(page, { eviterEauCrans: [] });
 
     // Aucun autre chemin : chatière sur le seul chemin.
     await semer(page, { chatiere: true, detour: false });
@@ -346,22 +353,31 @@ async function suite(nav) {
     await page.click('#kta-iti-alt-bandeau [data-iti-alt="ok"]').catch(function () {});
     await prefs(page, { eviterChatieres: false });
 
-    // ── Eau : « Éviter : eau » vise toute eau (sans cran, puis genoux-cuisses), zone d'eau du PLAN (calque) ──
-    for (const cas of [{ cran: null, cat: "eau", nom: "sans cran" }, { cran: "genoux", cat: "eauGenoux", nom: "genoux" }]) {
+    // ── Eau : une case par cran (sans cran = « profondeur inconnue », genoux-cuisses), zone d'eau du PLAN (calque) ──
+    for (const cas of [{ cran: null, cat: "eauInconnue", nom: "sans cran", c: "inconnue" },
+      { cran: "genoux", cat: "eauGenoux", nom: "genoux", c: "genoux" }]) {
       await semer(page, { eau: cas.cran || "" });
       L = await yAller(page);
-      s = await comparerAvec(page, ["eviterEau"]);
+      s = await comparerAvec(page, ["eau:" + cas.c]);
       const alt = await page.evaluate(function () {
         const tr = window.ItiAlternative.trace(), e = window.__ia.e;
         let l = 0; if (tr) for (let i = 1; i < tr.points.length; i++) l += Math.hypot(tr.points[i].x - tr.points[i - 1].x, tr.points[i].y - tr.points[i - 1].y);
         return Math.round(l / e);
       });
       verifier(L === 120 && s.comparaison && alt === 170 && s.cmp && JSON.stringify(s.cmp.evites) === JSON.stringify([cas.cat]),
-        "eau " + cas.nom + " du plan sur le trajet, « Éviter : eau » : 2e trajet qui la contourne (170 m, évite " + cas.cat + ")",
+        "eau " + cas.nom + " du plan sur le trajet, son cran coché : 2e trajet qui la contourne (170 m, évite " + cas.cat + ")",
         { L: L, alt: alt, s: s });
       await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]').catch(function () {});
-      await prefs(page, { eviterEau: false });
+      await prefs(page, { eviterEauCrans: [] });
     }
+    // Flaque sur le trajet, genoux + profonde cochés (flaque décochée) : rien ne change, la flaque est gardée.
+    await semer(page, { eau: "flaque" });
+    L = await yAller(page);
+    s = await comparerAvec(page, ["eau:genoux", "eau:profonde"]);
+    verifier(L === 120 && !s.comparaison && !s.trace && !!s.message,
+      "flaque sur le trajet, genoux et profonde cochés : rien ne change, la flaque est gardée", { L: L, s: s });
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="ok"]').catch(function () {});
+    await prefs(page, { eviterEauCrans: [] });
     await capture(page, "a9-eau-390");
     // Sans case, l'eau ne fait jamais détourner : le plus court traverse l'eau profonde, une petite fenêtre l'avertit
     // (profonde seulement, une fois) ; « Éviter » mène à la comparaison avec l'eau évitée.
@@ -398,9 +414,9 @@ async function suite(nav) {
     await yAller(page, true);
     fe = await fenEau();
     verifier(!fe.fen, "sortie d'urgence dans l'eau profonde : pas d'avertissement", fe);
-    await prefs(page, { eviterEau: false });
-    // Zones du plan sur un autre niveau (calque) : listées dans « Zones à éviter » ; la case « Eau » de la liste
-    // contourne aussi l'eau du plan.
+    await prefs(page, { eviterEauCrans: [] });
+    // Zones du plan sur un autre niveau (calque) : listées dans « Zones à éviter », jamais l'eau (réglée par cran
+    // dans « Passages difficiles »).
     await semer(page, { eau: "", eauNiveau1: true });
     await yAller(page);
     await page.click(BOUTON);
@@ -409,12 +425,9 @@ async function suite(nav) {
       return Array.from(document.querySelectorAll("#kta-iti-alt-fenetre [data-iti-alt-zone]")).map(function (c) {
         return c.getAttribute("data-iti-alt-zone"); });
     });
-    verifier(zl.indexOf("eau") >= 0 && zl.indexOf("pente") >= 0,
-      "zones du plan (calque, niveau 1 compris) listées dans « Zones à éviter »", zl);
+    verifier(zl.indexOf("eau") < 0 && zl.indexOf("pente") >= 0,
+      "zones du plan (calque, niveau 1 compris) listées dans « Zones à éviter », sans l'eau (pas de doublon)", zl);
     await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="annuler"]');
-    s = await comparerAvec(page, [], ["eau"]);
-    verifier(s.comparaison && s.cmp && s.cmp.evites.indexOf("eau") >= 0, "« Zones à éviter → Eau » : l'eau du plan contournée", s);
-    await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]').catch(function () {});
     await prefs(page, { zones: [] });
 
     // Comparé depuis la position sur le trajet (5 m après le départ, avant le carrefour), la partie faite gardée.
@@ -582,6 +595,28 @@ async function suite(nav) {
     await marcher(20, 70);
     b = await lireB();
     verifier(!b.bouton && !b.trace, "carrefour passé : proposition et pointillé retirés", b);
+
+    // Eau, aucune case cochée : une eau PROFONDE fait toujours proposer l'autre sortie ; genoux-cuisses, non.
+    for (const cas of [{ cran: "profonde", propose: true }, { cran: "genoux", propose: false }]) {
+      await prefs(page, { eviterEauCrans: [] });
+      await semer(page, { eau: cas.cran });
+      await yAller(page);
+      await page.evaluate(function () {
+        const c = document.querySelector('#kta-iti-eau-fenetre [data-iti-eau="continuer"]'); if (c) c.click();
+      });
+      await marcher(0, 30);
+      if (cas.propose) {
+        await attendre(page, function () { return !!document.querySelector('#kta-guid-bandeau [data-guid-action="alternative"]'); }, 15000)
+          .catch(function () {});
+      } else {
+        await page.waitForTimeout(2500);
+      }
+      await marcher(30, 45);
+      b = await lireB();
+      verifier(cas.propose ? (!!b.bouton && b.trace === "carrefour") : (!b.bouton && !b.trace),
+        "eau " + cas.cran + " après le carrefour, aucune case cochée : " + (cas.propose ? "autre sortie proposée"
+          : "rien de proposé"), b);
+    }
 
     // Sans obstacle : examiné, rien de proposé.
     await semer(page, { chatiere: false });

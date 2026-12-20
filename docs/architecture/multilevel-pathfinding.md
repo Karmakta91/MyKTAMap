@@ -690,7 +690,7 @@ code disait le contraire de ses propres commentaires.
 | Masse au sol (`masse-sol`) | session + `_ktaDataPolygons` | **coût selon le vide**, **coupée** sous 0,5 m, jamais levée | case « Éviter : passages bas < 1,5 m » ; brancard : sous 1,8 m évitée |
 | Chatière (POI `chatiere`, `hauteurLibre`) | points de session + calques | **coût selon la hauteur** sur 1,8 m, jamais coupée | case « Éviter : chatières < 1 m » ; brancard : sous 1,8 m évitée |
 | Eau noyée (`eau`, cran `noyee`) | session + `_ktaDataPolygons` | **dure**, comme une zone inaccessible (`zoneDure`) | ✅ case « Respecter… » |
-| Eau (`eau`, autres crans de `profondeurEau` ou cran non renseigné) | session + `_ktaDataPolygons` | **ralentit le temps** (genoux-cuisses, profonde), jamais le choix du chemin ni bloquante | case « Éviter : eau » (toute eau) ; aussi « Zones à éviter » (souple) |
+| Eau (`eau`, autres crans de `profondeurEau` ou cran non renseigné) | session + `_ktaDataPolygons` | **ralentit le temps** (genoux-cuisses, profonde), jamais le choix du chemin ni bloquante | cases « Éviter : eau » par cran (flaque, genoux-cuisses, profonde, profondeur inconnue) ; jamais dans « Zones à éviter » |
 | Autres types de zones | idem | souple (relâchée en passe 2) | ✅ cases « 🚫 Préférences d'évitement » |
 | Points / tags à éviter | `SearchPoints` | souple | ✅ |
 | **Autres structures** (piliers, mur polygone, fronts, arc de soutènement `arc`) | — | **aucune** | sans objet |
@@ -821,11 +821,18 @@ Décision de KARMA (QCM du 11/11/2026, `docs/ETUDE_REMBLAIS.md` § 8 et 11, lot 
 Décision de KARMA (QCM du 06/12/2026). `pathfinder.js > _coutPassagesSegment` (eau, chatières) et `_coutMasseSegment >
 sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
 
-- **Trois cases** dans « 🚫 Préférences d'évitement » de la fenêtre Itinéraire, groupe « Passages difficiles » :
-  « Éviter : passages bas < 1,5 m », « Éviter : chatières < 1 m », « Éviter : eau » — **décochées par
-  défaut**, retenues avec les autres préférences du plan (`myktamap_route_avoid_<plan>` : `eviterBas`,
-  `eviterChatieres`, `eviterEau`) et remises à décochées par « Réinitialiser ». Moteur : `computeRoute(…, {
-  eviterBas, eviterChatieres, eviterEau })`, aussi `computeRouteOnRoads` (inter-plans, préférences de chaque plan :
+- **Cases** dans « 🚫 Préférences d'évitement » de la fenêtre Itinéraire, groupe « Passages difficiles » :
+  « Éviter : passages bas < 1,5 m », « Éviter : chatières < 1 m » et « Éviter : eau », une case **par cran**
+  (Flaque, Genoux-cuisses, Profonde, Profondeur inconnue ; la Noyée reste un obstacle dur, sans case) — **décochées
+  par défaut**, retenues avec les autres préférences du plan (`myktamap_route_avoid_<plan>` : `eviterBas`,
+  `eviterChatieres`, `eviterEauCrans`, liste ⊂ `PASSAGES.CRANS_EAU_EVITABLES`) et remises à décochées par
+  « Réinitialiser ». ⚠️ contrat : un seul jeu de préférences, les mêmes cases dans la fenêtre des évitements du
+  guidage (`interfaceItineraire.js > itineraireCasesEauHtml`). Migration douce (`Pathfinder.cransEauEvites`) :
+  l'ancienne case unique `eviterEau: true`, ou le type `eau` dans les zones à éviter, valent tous les crans — repris
+  à la lecture, écrits au prochain choix ; le type `eau` ne figure plus dans « Zones à éviter »
+  (`getAvoidableZoneTypes`) et les préférences le retirent à la lecture ; le moteur l'accepte encore en `avoidZones`
+  (contraintes de l'évacuation au brancard, `secoursMode.js > BRANCARD_COCHES`). Moteur : `computeRoute(…, { eviterBas,
+  eviterChatieres, eviterEauCrans })`, aussi `computeRouteOnRoads` (inter-plans, préférences de chaque plan :
   `interPlanRoute.js > _eviterDe`) et la replanification. La sortie d'urgence et le Secours ne les passent pas
   (comportement sûr, comme la case « Respecter… ») ; le brancard a sa propre règle (ci-dessous).
 - **Case décochée** : chatières et masses pèsent leur ralentissement sur le choix du chemin (un détour plus court en
@@ -855,10 +862,13 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   Inter-plans : les POI du plan distant ne sont pas chargés, aucune chatière.
 - **Eau** : cran `profondeurEau` de la zone (`styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`) ; ralentissement
   du TEMPS estimé seulement : inconnue et flaque ×1, genoux-cuisses ×1,5, profonde ×3 (`EAU_FACTEUR`, les facteurs de
-  la masse). **La case vise TOUTE eau** (décision produit, QCM du 20/12/2026), quel que soit son cran,
-  renseigné ou non : un relevé laisse souvent le cran vide, et « rien ne change » sur une eau bien visible ne se
-  comprend pas. Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`) ne compte pas, comme pour les
-  zones à coût. Le choix « Zones à éviter → Eau » (souple, relâché en passe 2) reste à côté, inchangé. Le brancard
+  la masse). **Seuls les crans cochés pèsent** (décision produit : éviter profonde et genoux mais prendre la flaque) ;
+  sans cran renseigné = « Profondeur inconnue », sa propre case ; une Noyée traversée (case « Respecter… » décochée)
+  compte comme Profonde. Le résultat garde `eviter.eauCrans` (`eviter.eau` = au moins un) : `textesPassages` ne dit
+  « aucun autre chemin ne l'évite » que pour les crans cochés, et ne parle de flaque ou d'eau sans cran que si leur
+  case l'était. L'autre sortie proposée au carrefour (`itiAlternative.js > carrefour`) compte toujours une eau
+  profonde comme obstacle, les autres crans seulement s'ils sont cochés. Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`) ne
+  compte pas, comme pour les zones à coût. Le brancard
   (Secours « Évacuer ») et les voitures de `cavale` (`passagesDesSegments` : genoux et profonde seulement) ne lisent
   pas la case.
 - **Eau noyée** (cran `noyee` : galerie pleine jusqu'au plafond, siphon ; décision produit) : **obstacle dur**, comme

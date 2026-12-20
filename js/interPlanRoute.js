@@ -87,18 +87,21 @@
         return {
           points: Array.isArray(p.points) ? p.points : [],
           tags:   Array.isArray(p.tags)   ? p.tags   : [],
-          zones:  Array.isArray(p.zones)  ? p.zones  : [],
+          zones:  Array.isArray(p.zones)  ? p.zones.filter(function(t) { return t !== "eau"; }) : [],
           radius: (Number.isFinite(p.radius) && p.radius > 0) ? p.radius : 100,
-          eviterBas: p.eviterBas === true, eviterChatieres: p.eviterChatieres === true, eviterEau: p.eviterEau === true
+          eviterBas: p.eviterBas === true, eviterChatieres: p.eviterChatieres === true,
+          // Eau par cran ; ancienne case unique ou `eau` dans les zones = tous (pathfinder.js > cransEauEvites).
+          eviterEauCrans: (window.Pathfinder && typeof window.Pathfinder.cransEauEvites === "function")
+            ? window.Pathfinder.cransEauEvites(p) : []
         };
       }
     } catch(e) {}
     return { points: [], tags: [], zones: [], radius: 100 };
   }
-  // Cases « Éviter : passages bas / chatières / eau profonde » d'un plan → options du moteur (pathfinder.js).
+  // Cases « Éviter : passages bas / chatières / eau (par cran) » d'un plan → options du moteur (pathfinder.js).
   function _eviterDe(p) {
     return { eviterBas: !!(p && p.eviterBas), eviterChatieres: !!(p && p.eviterChatieres),
-             eviterEau: !!(p && p.eviterEau) };
+             eviterEauCrans: (p && Array.isArray(p.eviterEauCrans)) ? p.eviterEauCrans.slice() : [] };
   }
 
   // ── Méta-graphe des plans (BFS pour NO_DIRECT_LINK) ──────────

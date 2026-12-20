@@ -1531,8 +1531,8 @@ demi-tours en 350 m sous 4 m de bruit).
   prefs, { discret })` (`interfaceItineraire.js` : mêmes options du moteur que « Y aller », `_optsEvitement`, et
   mêmes champs de guidage, `_champsGuidage`) et compare (`comparer`) : distance (raccords compris), temps à l'allure et
   aux pauses de l'itinéraire (`getItiTempsMinutes`, ralentissements compris), catégories traversées (`obstacles` :
-  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau genoux / profonde / autre (flaque ou
-  cran non renseigné, `eau`), passage bas ;
+  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau par cran (`eauProfonde`, `eauGenoux`,
+  `eauFlaque`, `eauInconnue` : cran non renseigné), passage bas ;
   `Pathfinder.controle` pour Comblé et effondrement), `evites` / `ajoutes`, `identique`. Le trajet complet rendu est
   prêt à prendre (`prendre` → `itineraireActiverRoad`, le guidage se réinitialise sur lui). L'autre trajet est dessiné
   par `montrer` (style canon `calcules/itinerary-alt` : magenta de la charte en points ronds sur un halo sombre, pour le
@@ -1547,16 +1547,22 @@ demi-tours en 350 m sous 4 m de bruit).
   change » ou « aucun autre chemin » (préférences écrites : elles ne changent pas le trajet) ; calcul en échec →
   « aucun chemin », l'actuel gardé. `coupe` (`itiGuidage.js > _coupeA`) : comparé depuis la position peinte sur le
   trajet quand on y a avancé d'au moins 1 m et qu'aucune étape intermédiaire n'est à venir, la partie faite gardée
-  devant ; sinon depuis le départ. Le panneau du bas `.kta-racc-bandeau` ne porte que la comparaison (ou son
-  message) : il n'existe pas sans elle, se ferme si l'itinéraire change ailleurs (`kta:itineraireChange`). **Pastille
+  devant ; sinon depuis le départ. Le panneau `.kta-racc-bandeau.kta-iti-alt-haut` ne porte que la comparaison (ou
+  son message) : il n'existe pas sans elle, se ferme si l'itinéraire change ailleurs (`kta:itineraireChange`). Il se
+  pose **en haut**, sous le bandeau ou sa pastille (`--kta-guid-sous`, vue 3D `--kta-v3d-sous-haut`), à leur place
+  s'ils manquent ; sa hauteur (`--kta-iti-alt-h`) fait descendre les toasts d'autant. **Toasts sous le bandeau**
+  (⚠️ contrat, `itiGuidage.js > _placerToasts`) : sur la carte, bandeau ou pastille montrés, la pile `#kta-toasts`
+  passe dessous (`html.kta-guid-montre`), comme dans la vue 3D. 🩸 Posé dessus, un toast cachait la croix sans la
+  couvrir (la pile laisse passer les touchers) : au téléphone, un doigt posé sur le toast, à côté de sa croix,
+  coupait le guidage sans le montrer (`checkup-guidage-bandeau.js`, au doigt). **Pastille
   de secours** `#kta-guid-pastille` (`_majPastille`) : le bouton n'existe qu'avec le bandeau ; s'il manque (guidage
   coupé par sa croix, position inconnue), l'itinéraire de « Y aller » (`ItiAlternative.retenirYAller`, suivi s'il est
   remplacé par Prendre) a une pastille « Évitements » en haut, centrée sous l'en-tête (vue 3D : sous sa rangée du
   haut), qui ouvre la même fenêtre depuis le départ ; effacée dès que le bandeau revient, pendant la fenêtre ou la
   comparaison, quand l'itinéraire change ; jamais en urgence. **Eau profonde** (`avertirEauProfonde`) : sans la case
-  « Éviter : eau », l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
+  « Éviter : eau » de son cran, l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
   enregistré par la fenêtre Itinéraire qui traverse au moins 0,5 m d'eau Profonde ouvre une fois une petite fenêtre
-  (jamais une alerte ni un toast) : **Éviter** compare avec l'eau évitée, **Continuer** ne change rien ; jamais en
+  (jamais une alerte ni un toast) : **Éviter** compare avec le cran Profonde coché en plus, **Continuer** ne change rien ; jamais en
   urgence, évacuation ou parcours d'équipe. **En marche** : `itiGuidage.js > _veillerAlternative`, à chaque
   `_maj` en mode `guide`, cherche la prochaine consigne de carrefour à `ALT_APPROCHE_M` (50 m) ; ⚠️ contrat : **un
   examen par carrefour** (abscisse retenue dans `_alt.vus`), hors du pas (`setTimeout`), un à la fois, jamais en
@@ -1564,7 +1570,9 @@ demi-tours en 350 m sous 4 m de bruit).
   pour chaque autre sortie (au plus 2, ni celle prise ni celle d'où l'on vient), un trajet depuis un départ posé à 6 m
   au-delà du bord du carrefour dans l'axe de la sortie (cases « Éviter » cochées) ; une sortie compte si le départ se
   cale à ≤ 2 m, part dans l'axe, ne revient pas par le carrefour, ne passe près d'aucun point à éviter, et **évite une
-  catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. La proposition est une action discrète du
+  catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. ⚠️ contrat (décision produit) : une eau
+  **profonde** compte toujours (une proposition, jamais forcée, comme l'avertissement au départ) ; flaque,
+  genoux-cuisses et profondeur inconnue seulement si leur cran est coché dans « Éviter : eau ». La proposition est une action discrète du
   bandeau (`etat().actions`, id `alternative`, lue aussi par la vue 3D en suivi) ; `agir("alternative")` la prend ;
   retirée une fois l'abscisse de sortie du carrefour dépassée de `ZONE_ECART_M`. Consignes de carrefour : `construire`
   y range `sorties`, `capIn`, `capOut`, `sOut` et `centre`. **Coût** : ⚠️ contrat — en marche, le calcul ne fige

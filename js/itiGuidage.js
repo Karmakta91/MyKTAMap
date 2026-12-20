@@ -862,7 +862,7 @@
     const bandeau = !!_el && _el.isConnected && _el.style.display !== "none";
     const voulu = !bandeau && _evitementsPermis(road) && typeof IA.pastillePermise === "function" &&
       IA.pastillePermise(road);
-    if (!voulu) { if (_pastille) _pastille.style.display = "none"; return; }
+    if (!voulu) { if (_pastille) _pastille.style.display = "none"; _placerToasts(); return; }
     if (!_pastille) {
       _pastille = document.createElement("button");
       _pastille.type = "button";
@@ -878,6 +878,27 @@
     const parent = (_hote && _hote.parent) || document.body;
     if (_pastille.parentNode !== parent) parent.appendChild(_pastille);
     _pastille.style.display = "";
+    _placerToasts();
+  }
+
+  // ⚠️ contrat (css/style.css § toasts) : sur la carte, bandeau ou pastille montrés, la pile des toasts passe dessous
+  // (html.kta-guid-montre, --kta-guid-sous), comme dans la vue 3D (--kta-v3d-sous-haut, qui compte le bandeau hébergé).
+  // 🩸 Posé dessus, un toast cachait la croix sans la couvrir : la pile laisse passer les touchers, et un doigt sur le
+  // toast (le fermer, le lire) coupait le guidage sans rien montrer.
+  let _sousToasts = "";
+  function _placerToasts() {
+    let bas = 0;
+    if (!_hote) {
+      [_el, _pastille].forEach(function(x) {
+        if (x && x.isConnected && x.style.display !== "none") bas = Math.max(bas, x.getBoundingClientRect().bottom);
+      });
+    }
+    const v = bas > 0 ? Math.round(bas + 8) + "px" : "";
+    if (v === _sousToasts) return;
+    _sousToasts = v;
+    const html = document.documentElement;
+    html.classList.toggle("kta-guid-montre", !!v);
+    if (v) html.style.setProperty("--kta-guid-sous", v); else html.style.removeProperty("--kta-guid-sous");
   }
 
   function _prendreAlternative() {
@@ -1191,11 +1212,14 @@
     el.querySelector(".kta-guid-cote").style.display = (_croixCachee && !evit) ? "none" : "";
     _rendreEncart(el.querySelector(".kta-guid-resume"), resume);
     const zone = el.querySelector(".kta-guid-actions");
-    if (commandes) { _peindreCommandes(zone, commandes); return; }
-    zone.innerHTML = actions.map(function(a, i) {
-      return '<button type="button" class="kta-btn ' + (i === 0 && !a.discret ? "kta-btn-primary" : "kta-btn-ghost") +
-             ' kta-guid-btn" data-guid-action="' + a.id + '">' + _esc(a.label) + '</button>';
-    }).join("");
+    if (commandes) _peindreCommandes(zone, commandes);
+    else {
+      zone.innerHTML = actions.map(function(a, i) {
+        return '<button type="button" class="kta-btn ' + (i === 0 && !a.discret ? "kta-btn-primary" : "kta-btn-ghost") +
+               ' kta-guid-btn" data-guid-action="' + a.id + '">' + _esc(a.label) + '</button>';
+      }).join("");
+    }
+    _placerToasts();
   }
 
   // Commandes du survol dans la rangée d'actions du bandeau. Refaites sous le doigt : le focus clavier reste sur le
@@ -1334,6 +1358,7 @@
       if (hote.classe) el.classList.add(hote.classe);
       el.style.display = "none";
       hote.parent.appendChild(el);
+      _placerToasts();   // la vue 3D place elle-même la pile (--kta-v3d-sous-haut)
       return el;
     }
     _hote = null;

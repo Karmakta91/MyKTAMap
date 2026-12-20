@@ -13,12 +13,16 @@
 //   clé de la vue ignorée et retirée · urgence et survol : bandeau et chevrons montrés même réglé sur « Jamais »,
 //   sans croix · fermeture : Oui garde l'itinéraire de la vue,
 //   Non remet celui d'avant à l'identique, Non sans itinéraire avant le retire, sans question (tracker arrêté) il
-//   est gardé, rien n'a changé = rien à faire · zéro erreur console / pageerror / clé i18n manquante.
+//   est gardé, rien n'a changé = rien à faire · zéro erreur console / pageerror / clé i18n manquante ·
+//   au doigt (iPhone, iPad ; Chromium et WebKit), carte et vue 3D : bandeau toujours là 3 s après Y aller, la tuile
+//   et 🪧, un toast se pose SOUS le bandeau et le toucher ne coupe rien, comparaison et messages en haut sous lui,
+//   Garder / Prendre retirent panneau et pointillé (GB_SHOTS=<dossier> : captures du message).
 // Usage : node scripts/smoke/checkup-guidage-bandeau.js (SMOKE_PORT au choix)
 "use strict";
 
 const { chromium } = require("playwright");
 const lancerNavigateur = require("./navigateur.js");
+const { moteurs, lancerMoteur } = lancerNavigateur;
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 require("./server.js");
 
@@ -38,12 +42,20 @@ function verifier(cond, msg, detail) {
   console.log("  ❌ " + msg + (detail === undefined ? "" : " — " + JSON.stringify(detail)));
 }
 
-async function ouvrirPage(nav) {
-  const ctx = await nav.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
+// `opts` : options du contexte (profil au doigt : viewport, hasTouch, isMobile ; maxTouchPoints forcé à 5 avec
+// hasTouch, comme un iPhone ou un iPad).
+async function ouvrirPage(nav, opts) {
+  const ctx = await nav.newContext(Object.assign({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" },
+    opts || {}));
   const page = await ctx.newPage();
   await page.addInitScript(function (ls) {
     for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) { /* stockage refusé */ } }
   }, LS_PREGATES);
+  if (opts && opts.hasTouch) {
+    await page.addInitScript(function () {
+      try { Object.defineProperty(navigator, "maxTouchPoints", { get: function () { return 5; } }); } catch (e) { /* */ }
+    });
+  }
   page.on("console", function (m) {
     const t = m.text();
     if (m.type() === "error" && !/version\.json|ping\.html|live-config|favicon|Licence-pro|404/i.test(t)) {
@@ -196,6 +208,210 @@ async function tuileGuidage(page) {
     }
   });
   return r;
+}
+
+// ── 12. Au doigt (iPhone / iPad émulés : toucher, maxTouchPoints 5), carte puis vue 3D ──
+// Réseau FICTIF avec un détour : galerie O → E (carrefour au milieu), boucle par le nord, eau profonde en travers à
+// l'est du carrefour (l'avertissement s'ouvre à Y aller ; « Éviter : eau » fait prendre le détour).
+const PROFILS = {
+  iphone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  ipad: { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
+};
+async function taper(page, sel) {
+  const l = page.locator(sel).first();
+  await l.scrollIntoViewIfNeeded().catch(function () {});
+  const q = await l.boundingBox();
+  if (!q) return false;
+  await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2);
+  return true;
+}
+// État relevé après une attente : bandeau visible, réglage, pastille, panneau de comparaison, pointillé, feuille.
+function etatDoigt(page) {
+  return page.evaluate(function () {
+    const vu = function (id) {
+      const e = document.getElementById(id);
+      return !!e && e.isConnected && e.style.display !== "none" && e.getClientRects().length > 0;
+    };
+    return { bandeau: vu("kta-guid-bandeau"), pref: window.ItiGuidage.getPref(), pastille: vu("kta-guid-pastille"),
+      panneau: !!document.getElementById("kta-iti-alt-bandeau"), trace: !!window.ItiAlternative.trace(),
+      feuille: !!document.getElementById("kta-guid-feuille") };
+  });
+}
+// Évitements depuis le bouton sous la croix (toucher), « Éviter : eau » cochée, Comparer, puis `choix` (garder |
+// prendre) au toucher ; l'état relevé 3,2 s après le choix. → { comparaison, change, apres }.
+async function evitementsAuDoigt(page, choix) {
+  const avant = await page.evaluate(function () { return window.__gb.iti(); });
+  await page.evaluate(function () { window.__gbAvant = window.__gb.iti(); });
+  await taper(page, "#kta-guid-bandeau .kta-guid-evitements");
+  await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000).catch(function () {});
+  await taper(page, '#kta-iti-alt-fenetre [data-iti-alt-eau="profonde"]');
+  await taper(page, '#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
+  await attendre(page, function () { return window.ItiAlternative.etat().comparaison; }, 15000).catch(function () {});
+  const comparaison = await page.evaluate(function () { return window.ItiAlternative.etat().comparaison; });
+  const place = await placePanneau(page);
+  await taper(page, '#kta-iti-alt-bandeau [data-iti-alt="' + choix + '"]');
+  await page.waitForTimeout(3200);
+  const apres = await etatDoigt(page);
+  const change = await page.evaluate(function () { return window.__gb.iti() !== window.__gbAvant; });
+  await page.evaluate(function () {
+    localStorage.setItem("myktamap_route_avoid_" + (window._currentLoadedPlanId || "default"), "{}");
+  });
+  return { comparaison: comparaison, change: change, apres: apres, avant: !!avant, place: place };
+}
+// Panneau de la comparaison (ou son message) : en haut, sous le bandeau de guidage, et les toasts sous lui.
+function placePanneau(page) {
+  return page.evaluate(async function () {
+    const p = document.getElementById("kta-iti-alt-bandeau"), b = document.getElementById("kta-guid-bandeau");
+    if (!p) return { panneau: false };
+    window.OOMGuard.showToast("Avertissement fictif pendant la comparaison.", "warn");
+    await window.__gb.pause(400);
+    const t = document.querySelector(".kta-toast"), rp = p.getBoundingClientRect();
+    const rb = b && b.style.display !== "none" ? b.getBoundingClientRect() : null;
+    const r = { panneau: true, haut: Math.round(rp.top), bas: Math.round(rp.bottom), basBandeau: rb ? Math.round(rb.bottom) : null,
+      hautToast: t ? Math.round(t.getBoundingClientRect().top) : null, h: innerHeight };
+    document.querySelectorAll(".kta-toast").forEach(function (x) { x.remove(); });
+    r.enHaut = r.haut < r.h * 0.4 && (r.basBandeau === null || r.haut >= r.basBandeau) &&
+      (r.hautToast === null || r.hautToast >= r.bas);
+    return r;
+  });
+}
+// Évitements sans case cochée → Comparer : « rien ne change », dit EN HAUT (sous le bandeau), OK le retire.
+async function messageAuDoigt(page, capture) {
+  await taper(page, "#kta-guid-bandeau .kta-guid-evitements");
+  await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000).catch(function () {});
+  await taper(page, '#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
+  await attendre(page, function () { return !!window.ItiAlternative.etat().message; }, 15000).catch(function () {});
+  const place = await placePanneau(page);
+  place.message = await page.evaluate(function () { return window.ItiAlternative.etat().message; });
+  if (capture && process.env.GB_SHOTS) {
+    await page.screenshot({ path: require("path").join(process.env.GB_SHOTS, capture + ".png") });
+  }
+  await taper(page, '#kta-iti-alt-bandeau [data-iti-alt="ok"]');
+  await page.waitForTimeout(400);
+  place.apres = await etatDoigt(page);
+  return place;
+}
+
+async function auDoigt(navX, moteur, nomProfil) {
+  const page = await ouvrirPage(navX, PROFILS[nomProfil]);
+  const tag = "[" + moteur + " " + nomProfil + "] ";
+  await page.evaluate(function () { return window.ktaChargerVue3D(); });
+  await page.evaluate(function () {
+    const S = window.__gb, P = S.P;
+    window.setRoads([
+      { uid: "rd_gb_d1", type: "principal", points: [P(-120, 0), P(-60, 0), P(0, 0), P(60, 0), P(120, 0)] },
+      { uid: "rd_gb_d2", type: "principal", points: [P(0, 0), P(0, -25), P(120, -25), P(120, 0)] }
+    ]);
+    window._ktaDataPolygons = [{ uid: "zn_gb_eau", type: "eau", level: 0, profondeurEau: "profonde",
+      points: [P(55, -5), P(65, -5), P(65, 5), P(55, 5)] }];
+    localStorage.setItem("myktamap_route_avoid_" + (window._currentLoadedPlanId || "default"), "{}");
+    window.ItiGuidage.setPref("auto");
+    S.tracker();
+    const a = P(100, 0);
+    window.itineraireYAller(a.x, a.y, "Arrivée fictive");
+  });
+  // Y aller : la petite fenêtre « eaux profondes », Continuer au toucher ; le bandeau reste.
+  await attendre(page, function () { return !!document.querySelector('[data-iti-eau="continuer"]'); }, 15000)
+    .catch(function () {});
+  await taper(page, '[data-iti-eau="continuer"]');
+  await page.waitForTimeout(3200);
+  const yAller = await etatDoigt(page);
+  verifier(yAller.bandeau && yAller.pref === "auto" && !yAller.pastille,
+    tag + "carte, Y aller (avertissement eau profonde, Continuer) : bandeau toujours là 3 s après, « Auto »", yAller);
+
+  // Un toast d'avertissement : sous le bandeau, jamais dessus ; un doigt sur le toast ne touche pas le bandeau.
+  const toast = await page.evaluate(async function () {
+    const S = window.__gb;
+    window.OOMGuard.showToast("Avertissement fictif sur deux lignes pour couvrir la largeur du bandeau.", "warn");
+    await S.pause(500);
+    const t = document.querySelector(".kta-toast").getBoundingClientRect();
+    const x = document.querySelector(".kta-toast .kta-toast-close").getBoundingClientRect();
+    const b = document.getElementById("kta-guid-bandeau").getBoundingClientRect();
+    return { haut: Math.round(t.top), basBandeau: Math.round(b.bottom), x: x.left - 12, y: x.top + x.height / 2 };
+  });
+  verifier(toast.haut >= toast.basBandeau, tag + "carte : un toast se pose sous le bandeau de guidage", toast);
+  await page.touchscreen.tap(toast.x, toast.y);
+  await page.waitForTimeout(900);
+  const surToast = await etatDoigt(page);
+  verifier(surToast.bandeau && surToast.pref === "auto" && !surToast.feuille,
+    tag + "carte : toucher le toast (à côté de sa croix) ne coupe pas le guidage ni n'ouvre la feuille", surToast);
+  await page.evaluate(function () {
+    const f = document.getElementById("kta-guid-feuille"); if (f) f.remove();
+    document.querySelectorAll(".kta-toast").forEach(function (t) { t.remove(); });
+  });
+
+  // Tuile Guidage du menu Tracker au toucher, guidage coupé avant : il revient et reste.
+  await page.evaluate(function () { window.ItiGuidage.setPref("jamais"); window.ouvrirMenuTracker(); });
+  await page.waitForSelector(".kta-tracker-modal-overlay", { timeout: 5000 });
+  const lib = await page.evaluate(function () { return window.I18n.t("ui.subaction.guidage"); });
+  const tuile = page.locator(".kta-tracker-modal-tile", { hasText: lib }).first();
+  await tuile.scrollIntoViewIfNeeded();
+  const qt = await tuile.boundingBox();
+  await page.touchscreen.tap(qt.x + qt.width / 2, qt.y + qt.height / 2);
+  await page.waitForTimeout(3200);
+  const allume = await etatDoigt(page);
+  verifier(allume.bandeau && allume.pref === "auto",
+    tag + "carte, tuile Guidage au toucher : bandeau rallumé, toujours là 3 s après", allume);
+
+  // « Aucun autre chemin / rien ne change » : dit en haut, sous le bandeau, plus en bas de l'écran.
+  const msg = await messageAuDoigt(page, moteur + "-" + nomProfil + "-message");
+  verifier(msg.panneau && !!msg.message && msg.enHaut && !msg.apres.panneau && msg.apres.bandeau,
+    tag + "carte, comparaison sans changement : le message s'affiche en haut sous le bandeau, OK le retire", msg);
+
+  // Évitements → Garder, puis → Prendre : panneau et pointillé partis, pas de pastille, le bandeau reste.
+  const garder = await evitementsAuDoigt(page, "garder");
+  verifier(garder.comparaison && !garder.change && !garder.apres.panneau && !garder.apres.trace &&
+    !garder.apres.pastille && garder.apres.bandeau && garder.apres.pref === "auto",
+    tag + "carte, Évitements → Garder : comparaison retirée, bandeau toujours là, sans pastille", garder);
+  verifier(garder.place.enHaut, tag + "carte : la comparaison (Garder / Prendre) en haut, sous le bandeau, toasts dessous",
+    garder.place);
+  const prendre = await evitementsAuDoigt(page, "prendre");
+  verifier(prendre.comparaison && prendre.change && !prendre.apres.panneau && !prendre.apres.trace &&
+    !prendre.apres.pastille && prendre.apres.bandeau && prendre.apres.pref === "auto",
+    tag + "carte, Évitements → Prendre : trajet pris, comparaison retirée, bandeau toujours là", prendre);
+
+  // Vue 3D : même bandeau ; toast dessous ; 🪧 de la tuile ⚙️ au toucher ; Évitements → Garder / Prendre.
+  await page.evaluate(async function () {
+    const S = window.__gb, a = S.P(100, 0);
+    S.effacer();
+    window.itineraireYAller(a.x, a.y, "Arrivée fictive");
+    await S.pause(1500);
+    const f = document.querySelector('[data-iti-eau="continuer"]'); if (f) f.click();
+    await window.KtaVue3D.ouvrir({ depart: Object.assign(S.P(-60, 0), { cap: 90 }) });
+    await S.pause(1500);
+  });
+  const toast3 = await page.evaluate(async function () {
+    window.OOMGuard.showToast("Avertissement fictif dans la vue.", "warn");
+    await window.__gb.pause(500);
+    const t = document.querySelector(".kta-toast").getBoundingClientRect();
+    const b = document.getElementById("kta-guid-bandeau").getBoundingClientRect();
+    document.querySelectorAll(".kta-toast").forEach(function (x) { x.remove(); });
+    return { haut: Math.round(t.top), basBandeau: Math.round(b.bottom), dansVue: !!document.querySelector("#kta-vue3d #kta-guid-bandeau") };
+  });
+  verifier(toast3.dansVue && toast3.haut >= toast3.basBandeau, tag + "vue 3D : un toast se pose sous le bandeau", toast3);
+  await page.evaluate(function () { window.ItiGuidage.setPref("jamais"); });
+  await page.waitForTimeout(600);
+  await taper(page, '#kta-vue3d [data-v3d="reglages"]');
+  await page.waitForTimeout(500);
+  await taper(page, '#kta-vue3d [data-v3d="guidage"]');
+  await taper(page, '#kta-vue3d [data-v3d="reglages"]');
+  await page.waitForTimeout(3200);
+  const allume3 = await etatDoigt(page);
+  verifier(allume3.bandeau && allume3.pref === "auto",
+    tag + "vue 3D, 🪧 de la tuile ⚙️ au toucher : bandeau rallumé, toujours là 3 s après", allume3);
+  const msg3 = await messageAuDoigt(page, moteur + "-" + nomProfil + "-message-3d");
+  verifier(msg3.panneau && !!msg3.message && msg3.enHaut && !msg3.apres.panneau && msg3.apres.bandeau,
+    tag + "vue 3D, comparaison sans changement : le message en haut sous le bandeau, OK le retire", msg3);
+  const garder3 = await evitementsAuDoigt(page, "garder");
+  verifier(garder3.comparaison && !garder3.change && !garder3.apres.panneau && !garder3.apres.trace &&
+    !garder3.apres.pastille && garder3.apres.bandeau && garder3.apres.pref === "auto",
+    tag + "vue 3D, Évitements → Garder : comparaison retirée, bandeau toujours là", garder3);
+  verifier(garder3.place.enHaut, tag + "vue 3D : la comparaison en haut, sous le bandeau, toasts dessous", garder3.place);
+  const prendre3 = await evitementsAuDoigt(page, "prendre");
+  verifier(prendre3.comparaison && prendre3.change && !prendre3.apres.panneau && !prendre3.apres.trace &&
+    !prendre3.apres.pastille && prendre3.apres.bandeau && prendre3.apres.pref === "auto",
+    tag + "vue 3D, Évitements → Prendre : trajet pris, comparaison retirée, bandeau toujours là", prendre3);
+  await page.context().close();
 }
 
 (async function main() {
@@ -472,6 +688,16 @@ async function tuileGuidage(page) {
   await ctx2.close();
   verifier(K11.cle === null && K11.pref === "auto" && K11.ancien === "undefined",
     "ancienne clé du guidage 3D : retirée au chargement, le guidage de l'app reste « Auto »", K11);
+
+  // 12. Au doigt, Chromium puis WebKit (KTA_MOTEURS), iPhone et iPad (CHECKUP_DOIGT=0 : sauté).
+  if (process.env.CHECKUP_DOIGT !== "0") {
+    for (const moteur of moteurs()) {
+      const navX = moteur === "chromium" ? nav : await lancerMoteur("webkit");
+      if (!navX) { console.log("  ⚠️ " + moteur + " absent : au doigt sauté"); continue; }
+      for (const profil of Object.keys(PROFILS)) await auDoigt(navX, moteur, profil);
+      if (navX !== nav) await navX.close();
+    }
+  }
 
   const navs = nav;
   await navs.close();

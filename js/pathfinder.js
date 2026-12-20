@@ -18,7 +18,7 @@
 //   ensemble par `respecterInaccessibles: false` (case de la modale) ; aucune autre structure ne compte. Zones À
 //   COÛT (TYPES_ZONES_COUT) : évitées dès qu'un autre chemin existe, jamais bloquantes. Masse au sol : coût selon
 //   le vide restant, passage coupé sous 0,5 m (_coutMasseSegment, sol de masseSol.js). Eau et chatières ralentissent ;
-//   cases eviterBas / eviterChatieres / eviterEau = évités comme une zone à coût (_coutPassagesSegment).
+//   cases eviterBas / eviterChatieres / eviterEauCrans (eau par cran) = évités comme une zone à coût.
 // ⚠️ computeRoute → { path:[{x, y, level}], totalDistance, segmentCount, snappedPoints, raccords, carrefours, cout,
 //   zonesTraversees:[{ type, longueurPx, objet }] } ; `cout` ≠ `totalDistance` dès qu'une zone à coût est traversée.
 //   `level` = entier du niveau s'il est UNIVOQUE, sinon null (nœud fusionné multi-niveaux, milieu de jonction).
@@ -282,7 +282,7 @@
   }
 
   // ── Passages bas, chatières, eau : ralentissement et évitement à la demande ──────────
-  // ⚠️ contrat (décision produit) : trois cases de l'itinéraire (opts.eviterBas / eviterChatieres / eviterEau,
+  // ⚠️ contrat (décision produit) : cases de l'itinéraire (opts.eviterBas / eviterChatieres / eviterEauCrans,
   // décochées par défaut). Cochée, la longueur visée pèse comme une zone à coût (PENALITE_ZONE_COUT) : contournée dès
   // qu'un autre chemin existe, traversée sinon, et le résumé le dit — JAMAIS une impasse. Sans case, seul le
   // ralentissement compte : temps estimé, et choix d'un détour plus court en temps pour les chatières et les masses ;
@@ -299,11 +299,12 @@
   //     (_facteurVide) mais jamais coupée : une chatière est un passage, même à 0,4 m. Évitée avec la case sous
   //     SEUIL_CHATIERE_M, et par le brancard sous 1,8 m (comme une masse) ;
   //   • eau : zone `eau`, cran styleResolver.js > ktaProfondeurEau. EAU_FACTEUR ralentit genoux-cuisses et profonde
-  //     dans le TEMPS estimé seulement (sans case, le plus court passe dans l'eau) ; la case vise TOUTE eau, quel que
-  //     soit son cran (flaque, genoux, profonde, ou non renseigné) : un relevé ne renseigne souvent pas le cran, et
-  //     « rien ne change » sur une eau bien visible ne se comprend pas. Une traversée courte (TOLERANCE_ZONE_COUT_M)
-  //     ne compte pas, comme les zones à coût. Noyée : obstacle DUR (_zoneDure) ; traversée seulement si la case
-  //     « Respecter… » est décochée, elle compte alors comme une eau profonde (temps).
+  //     dans le TEMPS estimé seulement (sans case, le plus court passe dans l'eau). « Éviter : eau » est une case PAR
+  //     CRAN (opts.eviterEauCrans ⊂ CRANS_EAU_EVITABLES : flaque, genoux, profonde, inconnue = cran non renseigné) ;
+  //     seuls les crans cochés pèsent (_cransEauEvites ; l'ancienne case unique `eviterEau: true` = tous). Une
+  //     traversée courte (TOLERANCE_ZONE_COUT_M) ne compte pas, comme les zones à coût. Noyée : obstacle DUR
+  //     (_zoneDure), sans case ; traversée seulement si la case « Respecter… » est décochée, elle compte alors comme
+  //     une eau profonde (temps et case).
   // 🩸 Sans échelle du plan, aucune chatière ne compte (ni projection ni longueur en mètres) ; l'eau compte quand même
   // (facteurs sur des px). Un ancien plan sans hauteur ni cran : chatière « sous 1 m » (ralentit, évitée seulement si
   // la case est cochée), eau sans cran ni flaque = aucun ralentissement, mais visée par la case (mesurée `eauAutre`).
@@ -312,6 +313,22 @@
   const CHATIERE_LONG_M = 1.8;   // même longueur que la 3D (vue3d.js > CHATIERE.long)
   const CHATIERE_PROJ_M = 3;
   const EAU_FACTEUR = { genoux: 1.5, profonde: 3, noyee: 3 };
+  const CRANS_EAU_EVITABLES = ["flaque", "genoux", "profonde", "inconnue"];
+  // ⚠️ contrat : crans d'eau à éviter d'un jeu d'options ou de préférences → sous-liste de CRANS_EAU_EVITABLES, dans
+  // son ordre. `eviterEauCrans` (options, préférences) ou `eauCrans` (cases gardées sur un itinéraire, `eviter`) fait
+  // foi ; sinon l'ancienne case unique (`eviterEau: true`, `eviter.eau: true`), ou le type `eau` dans les zones à
+  // éviter (avant qu'il ne quitte cette liste), valent tous les crans.
+  function _cransEauEvites(o) {
+    if (!o) return [];
+    const liste = Array.isArray(o.eviterEauCrans) ? o.eviterEauCrans : (Array.isArray(o.eauCrans) ? o.eauCrans : null);
+    if (liste) return CRANS_EAU_EVITABLES.filter(function(c) { return liste.indexOf(c) >= 0; });
+    if (o.eviterEau === true || o.eau === true || (Array.isArray(o.zones) && o.zones.indexOf("eau") >= 0)) {
+      return CRANS_EAU_EVITABLES.slice();
+    }
+    return [];
+  }
+  // Cran d'une zone d'eau compté par les cases : noyée traversée = profonde, sans cran = inconnue.
+  function _cranCase(cran) { return cran === "noyee" ? "profonde" : (cran || "inconnue"); }
   function _facteurChatiere(h) {
     return (typeof h === "number" && h >= MASSE_VIDE.ramper) ? _facteurVide(h) : MASSE_FACTEUR.ramper;
   }
@@ -372,7 +389,8 @@
     if (eau) eau.courtes = _traverseesCourtes(roads, eaux, _toleranceZonePx(echelle));
     return {
       eau: eau, chatieres: chatieres, brancard: opts.brancard === true, eauPesee: opts.eauPesee === true,
-      eviter: { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true, eau: opts.eviterEau === true }
+      eviter: { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true,
+        eauCrans: _cransEauEvites(opts) }
     };
   }
   // Passages du plan ouvert (zones de session + calques, POI de session + calques, tous les tracés).
@@ -389,11 +407,13 @@
   }
   // Passages traversés par p1→p2 au niveau `lvl` → { extra (px de ralentissement), penal (px à pénaliser selon les
   // cases et le brancard ; `extraEau` = part de l'eau dans `extra`, comptée dans le temps, jamais dans le poids),
-  // chatieres: [chatière], eauGenoux, eauProfonde, eauAutre (flaque ou cran non renseigné) (px) } | null.
+  // chatieres: [chatière], eauGenoux, eauProfonde, eauFlaque, eauInconnue (cran non renseigné), eauAutre (les deux
+  // derniers ensemble) (px) } | null.
   function _coutPassagesSegment(ps, p1, p2, lvl) {
     if (!ps || lvl === "transit") return null;
     const mlOn = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
-    let extra = 0, extraEau = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, eauAutre = 0, touche = false;
+    let extra = 0, extraEau = 0, penal = 0, eauGenoux = 0, eauProfonde = 0, eauFlaque = 0, eauInconnue = 0;
+    let touche = false;
     const vues = [];
     if (ps.eau) {
       _zonesQuiBloquent(p1, p2, lvl, _zonesCandidates(ps.eau, p1, p2), true).forEach(function(z) {
@@ -401,10 +421,12 @@
         if (l <= 1e-6 || _areteExemptee(ps.eau.courtes, z, p1, p2)) return;
         touche = true;
         extraEau += l * ((EAU_FACTEUR[z.cran] || 1) - 1);
-        if (ps.eviter.eau) penal += l;
-        if (z.cran === "genoux") eauGenoux += l;
-        else if (EAU_FACTEUR[z.cran]) eauProfonde += l;
-        else eauAutre += l;
+        const c = _cranCase(z.cran);
+        if (ps.eviter.eauCrans.indexOf(c) >= 0) penal += l;
+        if (c === "genoux") eauGenoux += l;
+        else if (c === "profonde") eauProfonde += l;
+        else if (c === "flaque") eauFlaque += l;
+        else eauInconnue += l;
       });
     }
     const x0 = Math.min(p1.x, p2.x), x1 = Math.max(p1.x, p2.x), y0 = Math.min(p1.y, p2.y), y1 = Math.max(p1.y, p2.y);
@@ -421,7 +443,8 @@
       if ((ps.eviter.chatieres && sous1) || (ps.brancard && sousDebout)) penal += l;
     });
     return touche ? { extra: extra + extraEau, extraEau: extraEau, penal: penal, chatieres: vues, eauGenoux: eauGenoux,
-      eauProfonde: eauProfonde, eauAutre: eauAutre } : null;
+      eauProfonde: eauProfonde, eauFlaque: eauFlaque, eauInconnue: eauInconnue, eauAutre: eauFlaque + eauInconnue }
+      : null;
   }
 
   // Niveau d'un morceau de trajet déjà calculé : multi-niveau, celui de ses deux bouts s'il est le même (sinon puits
@@ -454,7 +477,7 @@
   // le graphe.
   function resumeMasseTrajet(points) {
     const out = { extraPx: 0, courbePx: 0, ramperPx: 0, basPx: 0, eauGenouxPx: 0, eauProfondePx: 0, eauAutrePx: 0,
-      chatieres: [] };
+      eauFlaquePx: 0, eauInconnuePx: 0, chatieres: [] };
     if (!Array.isArray(points) || points.length < 2) return out;
     const masses = _massesDuPlan(false), passages = _passagesDuPlan();
     if (!masses && !passages) return out;
@@ -469,7 +492,7 @@
       const q = passages ? _coutPassagesSegment(passages, a, b, lvl) : null;
       if (!q) continue;
       out.extraPx += q.extra; out.eauGenouxPx += q.eauGenoux; out.eauProfondePx += q.eauProfonde;
-      out.eauAutrePx += q.eauAutre;
+      out.eauAutrePx += q.eauAutre; out.eauFlaquePx += q.eauFlaque; out.eauInconnuePx += q.eauInconnue;
       q.chatieres.forEach(function(c) {
         if (vues.has(c.objet)) return;
         vues.add(c.objet);
@@ -542,11 +565,16 @@
       }
       out.push(txt);
     }
+    // Crans cochés (`ev.eauCrans` ; ancien itinéraire : `ev.eau: true` = tous) : « aucun autre chemin ne l'évite ».
+    // Flaque et eau sans cran ne sont dites que si leur case était cochée.
+    const crans = _cransEauEvites(ev), coche = function(c) { return crans.indexOf(c) >= 0; };
+    const inev = function(c) { return coche(c) ? " " + T("iti.passages.inevitable") : ""; };
     const mg = metres(resume.eauGenouxPx || 0), mp = metres(resume.eauProfondePx || 0);
-    const ma = metres(resume.eauAutrePx || 0), inev = ev.eau ? " " + T("iti.passages.inevitable") : "";
-    if (mg >= 0.5) out.push(T("iti.passages.eauGenoux", { d: fmt(mg, 0) }) + inev);
-    if (mp >= 0.5) out.push(T("iti.passages.eauProfonde", { d: fmt(mp, 0) }) + inev);
-    if (ev.eau && ma >= 0.5) out.push(T("iti.passages.eau", { d: fmt(ma, 0) }) + inev);
+    const ma = metres((coche("flaque") ? resume.eauFlaquePx || 0 : 0) +
+      (coche("inconnue") ? resume.eauInconnuePx || 0 : 0));
+    if (mg >= 0.5) out.push(T("iti.passages.eauGenoux", { d: fmt(mg, 0) }) + inev("genoux"));
+    if (mp >= 0.5) out.push(T("iti.passages.eauProfonde", { d: fmt(mp, 0) }) + inev("profonde"));
+    if (ma >= 0.5) out.push(T("iti.passages.eau", { d: fmt(ma, 0) }) + " " + T("iti.passages.inevitable"));
     const mb = metres(resume.basPx || 0);
     if (ev.bas && mb >= 0.5) out.push(T("iti.passages.bas", { d: fmt(mb, 0) }) + " " + T("iti.passages.inevitable"));
     return out;
@@ -865,10 +893,11 @@
 
   // Types évitables distincts, SAUF les types durs (bloqués d'office) et à coût (évités d'office)
   // → [{ type, label, count }].
+  // ⚠️ contrat (décision produit) : jamais `eau`, réglée par cran dans « Passages difficiles » (eviterEauCrans).
   function _listerTypesZonesEvitables() {
     var counts = {};
     function _compter(z) {
-      if (!z || _zoneDure(z) || _estZoneCout(z.type)) return;
+      if (!z || z.type === "eau" || _zoneDure(z) || _estZoneCout(z.type)) return;
       if (!Array.isArray(z.points) || z.points.length < 3) return;
       counts[z.type] = (counts[z.type] || 0) + 1;
     }
@@ -889,6 +918,8 @@
   function _collecterZonesAEviter(avoidTypes) {
     if (!Array.isArray(avoidTypes) || avoidTypes.length === 0) return [];
     var set = {};
+    // `eau` reste permis ici (évacuation au brancard : avoidZones de ses contraintes) ; les préférences de
+    // l'itinéraire ne le passent plus (interfaceItineraire.js > _getItiAvoidPrefs : repris par les crans).
     avoidTypes.forEach(function(t) { set[t] = 1; });
     var out = [];
     function _pousser(z) {
@@ -2284,8 +2315,9 @@
   //   (développés en points via SearchPoints) · avoidRadius px (défaut 100) · avoidZones (types) ·
   //   respecterInaccessibles (false = SUSPEND les contraintes dures ; absent = respecter) · corde (true =
   //   équipe équipée : les puits sans échelon entre niveaux deviennent praticables) · brancard (true = masse au sol
-  //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEau (cases de
-  //   l'itinéraire : passages bas, chatières sous 1 m, toute eau évités comme une zone à coût) · eauPesee (true =
+  //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEauCrans (cases de
+  //   l'itinéraire : passages bas, chatières sous 1 m, crans d'eau cochés évités comme une zone à coût ; ancienne
+  //   case `eviterEau: true` = tous les crans) · eauPesee (true =
   //   règle sûre de l'urgence et du Secours : le ralentissement de l'eau pèse sur le choix du chemin) · tranches
   //   ({ budgetMs, annule, stats } : calcul déroulé par tranches rendues au navigateur, _parTranches ; abandon =
   //   erreur de code "ANNULE", sans passe 2). Sans `tranches`, le calcul se déroule d'un trait.
@@ -2408,7 +2440,7 @@
       avoidedThrough:  avoidedThrough,
       avoidRadius:     avoidRadius,
       eviter:          { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true,
-                         eau: opts.eviterEau === true }
+                         eauCrans: _cransEauEvites(opts), eau: _cransEauEvites(opts).length > 0 }
     });
   }
 
@@ -2889,7 +2921,11 @@
     // Passages bas, chatières, eau : seuils et facteurs du graphe, phrases du résumé (fenêtre Itinéraire, feuille de
     // route).
     PASSAGES:          { SEUIL_BAS_M: SEUIL_BAS_M, SEUIL_CHATIERE_M: SEUIL_CHATIERE_M, CHATIERE_LONG_M: CHATIERE_LONG_M,
-                         CHATIERE_PROJ_M: CHATIERE_PROJ_M, EAU_FACTEUR: Object.assign({}, EAU_FACTEUR) },
+                         CHATIERE_PROJ_M: CHATIERE_PROJ_M, EAU_FACTEUR: Object.assign({}, EAU_FACTEUR),
+                         CRANS_EAU_EVITABLES: CRANS_EAU_EVITABLES.slice() },
+    // Crans d'eau à éviter d'options, de préférences ou des cases d'un itinéraire (ancienne case unique comprise) :
+    // fenêtre Itinéraire, fenêtre des évitements, itinéraire inter-plans, autre sortie au carrefour.
+    cransEauEvites:    _cransEauEvites,
     textesPassages:    textesPassages,
     // « Vérifier le plan » (verifierPlan.js) : les tests du graphe eux-mêmes, jamais une copie, sinon l'outil et
     // l'itinéraire divergent. ⚠️ contrat : obstaclesDuPlan() → la liste que lit _buildGraph (plan ouvert) ;

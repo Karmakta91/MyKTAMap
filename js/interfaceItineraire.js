@@ -35,10 +35,15 @@ function _champsGuidage(result) {
   return out;
 }
 
-// Cases « Éviter : passages bas / chatières < 1 m / eau profonde » des préférences → options du moteur.
+// Cases « Éviter : passages bas / chatières < 1 m / eau (par cran) » des préférences → options du moteur.
 function _optsPassages(avoidPrefs) {
   return { eviterBas: !!(avoidPrefs && avoidPrefs.eviterBas), eviterChatieres: !!(avoidPrefs && avoidPrefs.eviterChatieres),
-           eviterEau: !!(avoidPrefs && avoidPrefs.eviterEau) };
+           eviterEauCrans: _cransEau(avoidPrefs) };
+}
+// Crans d'eau à éviter (pathfinder.js > cransEauEvites : ancienne case unique et type `eau` des zones compris).
+function _cransEau(o) {
+  return (window.Pathfinder && typeof window.Pathfinder.cransEauEvites === "function")
+    ? window.Pathfinder.cransEauEvites(o) : [];
 }
 
 // Plan sans aucun tracé → on avertit au lancement : le calcul échouerait sur un message technique
@@ -1283,17 +1288,19 @@ function _getItiAvoidPrefs() {
     return {
       points: Array.isArray(obj.points) ? obj.points : [],
       tags:   Array.isArray(obj.tags)   ? obj.tags   : [],
-      zones:  Array.isArray(obj.zones)  ? obj.zones  : [],   // ids dérivés des zones à éviter
+      // Types de zones à éviter ; `eau` n'en est plus (réglée par cran ci-dessous, qui la reprend).
+      zones:  Array.isArray(obj.zones)  ? obj.zones.filter(function(t) { return t !== "eau"; }) : [],
       radius: Number.isFinite(obj.radius) ? obj.radius : ITI_AVOID_DEFAULT_RADIUS,
       // Seule contrainte DURE du moteur, débrayable. `!== false` : une préférence sans le champ
       // garde le comportement par défaut (respecter).
       respecterInaccessibles: obj.respecterInaccessibles !== false,
       // Puits sans échelon entre niveaux : hors itinéraire sauf équipe équipée (case cochée exprès).
       corde: obj.corde === true,
-      // Passages bas, chatières sous 1 m, eau profonde : évités si possible, cases décochées par défaut.
+      // Passages bas, chatières sous 1 m, eau par cran : évités si possible, cases décochées par défaut. Migration
+      // douce : l'ancienne case unique `eviterEau` ou `eau` dans les zones = tous les crans (écrits au prochain choix).
       eviterBas: obj.eviterBas === true,
       eviterChatieres: obj.eviterChatieres === true,
-      eviterEau: obj.eviterEau === true
+      eviterEauCrans: _cransEau(obj)
     };
   } catch(e) {
     return { points: [], tags: [], zones: [], radius: ITI_AVOID_DEFAULT_RADIUS,
@@ -1310,6 +1317,31 @@ function _setItiAvoidPrefs(prefs) {
 window.itineraireGetAvoidPrefs = _getItiAvoidPrefs;
 window.itineraireSetAvoidPrefs = _setItiAvoidPrefs;
 window.itineraireTextesPassages = _textesPassagesTrajet;
+
+// ⚠️ contrat : les cases « Éviter : eau » par cran (pathfinder.js > PASSAGES.CRANS_EAU_EVITABLES : Flaque,
+// Genoux-cuisses, Profonde, Profondeur inconnue ; la Noyée reste un obstacle dur, sans case), les mêmes dans la
+// fenêtre Itinéraire et la fenêtre des évitements (itiAlternative.js) : `attr` marque chaque case de son cran,
+// `coches` = crans cochés. Une rangée qui passe à la ligne, cibles ≥ 36 px.
+const _LIBELLES_CRANS = { flaque: "iti.passages.eauFlaque", genoux: "iti.passages.eauGenouxCase",
+  profonde: "iti.passages.eauProfondeCase", inconnue: "iti.passages.eauInconnue" };
+window.itineraireCasesEauHtml = function(attr, coches) {
+  const crans = (window.Pathfinder && window.Pathfinder.PASSAGES && window.Pathfinder.PASSAGES.CRANS_EAU_EVITABLES) || [];
+  const c = Array.isArray(coches) ? coches : [];
+  return '<div style="padding:6px 2px 0; font-size:13px;">' + window.ktaEsc(window.I18n.t("iti.passages.eviterEau")) + '</div>' +
+    '<div style="display:flex; flex-wrap:wrap; gap:0 14px; padding-left:24px;">' +
+    crans.map(function(cran) {
+      return '<label class="kta-iti-avoid-zone-row" style="min-height:36px; box-sizing:border-box;">' +
+        '<input type="checkbox" ' + attr + '="' + cran + '"' + (c.indexOf(cran) >= 0 ? " checked" : "") + '> ' +
+        '<span>' + window.ktaEsc(window.I18n.t(_LIBELLES_CRANS[cran])) + '</span></label>';
+    }).join("") +
+    '</div>';
+};
+// Crans cochés sous `racine` (cases marquées `attr`), dans l'ordre de CRANS_EAU_EVITABLES.
+window.itineraireCransCoches = function(racine, attr) {
+  const vus = [];
+  racine.querySelectorAll("input[" + attr + "]").forEach(function(cb) { if (cb.checked) vus.push(cb.getAttribute(attr)); });
+  return _cransEau({ eviterEauCrans: vus });
+};
 
 // Trajet calculé avec des préférences données, sans rien remplacer (alternative comparée, itiAlternative.js) : mêmes
 // options du moteur que Y aller (_optsEvitement) et mêmes champs de guidage (_champsGuidage). `opts.discret` : sans
@@ -1504,14 +1536,14 @@ function _htmlSectionAvoidItineraire(prefs) {
         '<div class="kta-iti-avoid-group">' +
           '<div class="kta-iti-avoid-group-titre">' + window.ktaIcone("snail") + " " + window.I18n.t("iti.passages.title") + '</div>' +
           [["kta-iti-eviter-bas", "eviterBas", "iti.passages.eviterBas"],
-           ["kta-iti-eviter-chatieres", "eviterChatieres", "iti.passages.eviterChatieres"],
-           ["kta-iti-eviter-eau", "eviterEau", "iti.passages.eviterEau"]].map(function(c) {
+           ["kta-iti-eviter-chatieres", "eviterChatieres", "iti.passages.eviterChatieres"]].map(function(c) {
             return '<label class="kta-iti-avoid-zone-row">' +
                      '<input type="checkbox" id="' + c[0] + '" data-kta-passage="' + c[1] + '"' +
                        (prefs[c[1]] === true ? ' checked' : '') + '>' +
                      '<span>' + window.ktaEsc(window.I18n.t(c[2])) + '</span>' +
                    '</label>';
           }).join("") +
+          window.itineraireCasesEauHtml("data-kta-eau-cran", prefs.eviterEauCrans) +
           '<p class="kta-iti-help" style="margin:2px 0 0; font-size:11.5px;">' + window.ktaEsc(window.I18n.t("iti.passages.help")) + '</p>' +
         '</div>' +
 
@@ -1741,6 +1773,13 @@ function _bindAvoidSectionHandlers() {
       _setItiAvoidPrefs(p);
     });
   });
+  document.querySelectorAll("input[data-kta-eau-cran]").forEach(function (cb) {
+    cb.addEventListener("change", function () {
+      const p = _getItiAvoidPrefs();
+      p.eviterEauCrans = window.itineraireCransCoches(document, "data-kta-eau-cran");
+      _setItiAvoidPrefs(p);
+    });
+  });
   const cordeCb = document.getElementById("kta-iti-corde");
   if (cordeCb) {
     cordeCb.addEventListener("change", function () {
@@ -1763,7 +1802,9 @@ function _bindAvoidSectionHandlers() {
       const cbC = document.getElementById("kta-iti-corde");
       if (cbC) cbC.checked = false;
       // Passages difficiles : retour aux cases décochées (le défaut).
-      document.querySelectorAll("input[data-kta-passage]").forEach(function (cb) { cb.checked = false; });
+      document.querySelectorAll("input[data-kta-passage], input[data-kta-eau-cran]").forEach(function (cb) {
+        cb.checked = false;
+      });
       _rafraichirListeAvoidPoints();
       _rafraichirChipsAvoidTags();
       _rafraichirListeAvoidZones();
@@ -2308,7 +2349,7 @@ window.ouvrirItinerairModal = function() {
           corde: avoidPrefs.corde === true,
           eviterBas: avoidPrefs.eviterBas === true,
           eviterChatieres: avoidPrefs.eviterChatieres === true,
-          eviterEau: avoidPrefs.eviterEau === true
+          eviterEauCrans: _cransEau(avoidPrefs)
         });
       });
       // 🩸 La modale a pu être fermée pendant l'await : écrire dans resEl détaché puis chercher
