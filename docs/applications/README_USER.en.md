@@ -1682,7 +1682,7 @@ The **⚙️** button at the top of the home screen opens **⚙️ Configuration
   - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics).
 - **🛠️ System & maintenance**:
   - **🛠️ Developer Mode**: verbose logs to copy when reporting a problem, plus technical tools — see “🔭 Going further”;
-  - **📊 View memory state**: what the app takes up on your device, with **📋 Copy the report** to report a problem;
+  - **📊 View memory state**: what the app takes up on your device, including the **local storage** gauge (about 5 MB per site depending on the browser; when full, settings are no longer kept, and the gauge says what to free), with **📋 Copy the report** to report a problem;
   - **🔧 Troubleshooting**: a window that lists, from the gentlest to the most radical, **🔄 Force the update**, **🔧 Open the Kill SW tool** (SW = *Service Worker*, the part of the app that keeps it stored for offline use) and **💥 Reset everything** — see “🔧 Troubleshooting”.
 
 ### ⚙️ Settings (in map mode) — this map

@@ -9,9 +9,10 @@
 // =========================
 // MEMINSPECTOR.JS — état lisible de ce que l'app garde en local
 // =========================
-// localStorage, IndexedDB, cache PWA, estimation de stockage, runtime (PLAN_CONFIG, session, modules), crashs,
-// données orphelines. Pour diagnostiquer « ma session disparaît », vérifier un reset, partager un rapport
-// (📋 Copier). Ouvert depuis ⚙️ Configuration → 📊 Inspecteur → 📊 État mémoire.
+// localStorage (jauge rapportée à la limite du site, perf-memory.md §60.2), IndexedDB, cache PWA, estimation de
+// stockage, runtime (PLAN_CONFIG, session, modules), crashs, données orphelines. Pour diagnostiquer « ma session
+// disparaît » ou « mes réglages ne se retiennent pas », vérifier un reset, partager un rapport (📋 Copier).
+// Ouvert depuis ⚙️ Configuration → 📊 Inspecteur → 📊 État mémoire.
 // Expose window.MemInspector ; KNOWN_IDB_DBS sert aussi de référence à « tout effacer »
 // (interfaceMaintenance.js).
 // =========================
@@ -44,32 +45,60 @@
   function _escapeHtml(s) { return window.ktaEsc(s); }
 
   // ── localStorage ──
+  // 🩸 Compté comme le navigateur, nom de la clé compris (mesuré sous Chromium et WebKit) : Chromium accepte
+  // 5 Mi caractères ; WebKit (Safari, tout navigateur d'iPhone ou d'iPad) 5 Mio, 1 octet par caractère pour une
+  // chaîne qui tient en Latin-1, 2 dès qu'elle contient un autre signe (emoji, apostrophe typographique). Le modèle
+  // WebKit est pris : exact sous Safari, prudent ailleurs. Une chaîne en « 2 octets par caractère » partout
+  // doublerait l'occupation d'un JSON en ASCII et dirait plein un stockage à moitié vide.
+  const LIMITE_LS = 5 * 1024 * 1024;
+  const SEUIL_LS_PRESQUE = 0.8;
+  const SEUIL_LS_PLEIN = 0.9;
+  const _HORS_LATIN1 = /[^\u0000-\u00ff]/;
+  function _octetsStockage(s) {
+    s = String(s == null ? "" : s);
+    return _HORS_LATIN1.test(s) ? s.length * 2 : s.length;
+  }
+  // Clé de l'app : préfixe myktamap_ / kta_ ou préférences. Les autres clés de l'origine (page voisine du même
+  // domaine, outil de développement) comptent dans le total mais restent groupées, sans leur nom : le rapport se
+  // copie et se partage.
+  function _cleDeLApp(k) {
+    return /^myktamap_/i.test(k) || /^app_user_prefs$/i.test(k) || /^kta_/i.test(k);
+  }
+
   function _collectLocalStorage() {
-    const result = { keys: [], totalBytes: 0, error: null };
+    const result = { keys: [], totalBytes: 0, appBytes: 0, autres: { count: 0, sizeBytes: 0 },
+      limite: LIMITE_LS, ratio: 0, niveau: "ok", pleinVu: false, error: null };
     try {
+      result.pleinVu = !!(window.ktaStockagePlein && typeof window.ktaStockagePlein.vu === "function" &&
+        window.ktaStockagePlein.vu());
       const interesting = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (k == null) continue;
-        // Préfixe MyKTAMap + quelques clés de l'app.
-        const isOurs = /^myktamap_/i.test(k)
-                    || /^app_user_prefs$/i.test(k)
-                    || /^kta_/i.test(k);
-        if (!isOurs) continue;
-        try {
-          const v = localStorage.getItem(k) || "";
-          // UTF-16 ≈ 2 octets par caractère (approximation suffisante).
-          const sizeBytes = v.length * 2;
-          interesting.push({ key: k, sizeBytes: sizeBytes, sizePretty: _formatBytes(sizeBytes) });
-          result.totalBytes += sizeBytes;
-        } catch(e) { /* skip clé inaccessible */ }
+        let sizeBytes = 0;
+        try { sizeBytes = _octetsStockage(k) + _octetsStockage(localStorage.getItem(k)); } catch(e) { continue; }
+        result.totalBytes += sizeBytes;
+        if (!_cleDeLApp(k)) { result.autres.count++; result.autres.sizeBytes += sizeBytes; continue; }
+        interesting.push({ key: k, sizeBytes: sizeBytes, sizePretty: _formatBytes(sizeBytes) });
+        result.appBytes += sizeBytes;
       }
       interesting.sort(function(a, b) { return b.sizeBytes - a.sizeBytes; });
       result.keys = interesting;
+      result.ratio = result.totalBytes / LIMITE_LS;
+      result.niveau = result.ratio >= SEUIL_LS_PLEIN ? "plein" : (result.ratio >= SEUIL_LS_PRESQUE ? "presque" : "ok");
     } catch(e) {
       result.error = String(e.message || e);
     }
     return result;
+  }
+
+  // « 4,8 Mo », « 2,4 Ko » dans la langue de l'interface (Kio / Mio, comme la limite du navigateur).
+  function _mo(octets) {
+    const loc = window.ktaLocale ? window.ktaLocale() : "fr-FR";
+    const enMo = octets >= 0.1 * 1024 * 1024;
+    const n = octets / (enMo ? 1024 * 1024 : 1024);
+    return n.toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " " +
+      (enMo ? _t("ls.unite") : _t("ls.uniteKo"));
   }
 
   // ── IndexedDB ──
@@ -512,10 +541,18 @@
     if (rep.localStorage.error) {
       lines.push(_t("report.error", { detail: rep.localStorage.error }));
     } else {
-      lines.push(_t("report.ls.total", { count: rep.localStorage.keys.length, size: _formatBytes(rep.localStorage.totalBytes) }));
-      rep.localStorage.keys.forEach(function(k) {
+      const ls = rep.localStorage;
+      if (ls.pleinVu) lines.push(_t("report.ls.pleinVu"));
+      lines.push(_t("report.ls.jauge",
+        { occupe: _mo(ls.totalBytes), limite: _mo(ls.limite), pct: Math.round(ls.ratio * 100) }));
+      lines.push(_t("report.ls.total", { count: ls.keys.length, size: _formatBytes(ls.appBytes) }));
+      ls.keys.forEach(function(k) {
         lines.push("  " + k.sizePretty.padStart(10, " ") + "  " + k.key);
       });
+      if (ls.autres.count > 0) {
+        lines.push("  " + _formatBytes(ls.autres.sizeBytes).padStart(10, " ") + "  " +
+          _t("ls.autres", { count: ls.autres.count }));
+      }
     }
     lines.push("");
 
@@ -642,6 +679,12 @@
     html += _t("stamp", { date: _escapeHtml(new Date(rep.timestamp).toLocaleString(_locale())), version: _escapeHtml(r.appVersion) });
     html += '</div>';
 
+    // Écriture refusée dans la page (config.js > ktaStockagePlein.vu) : rappelée avant tout le reste.
+    if (ls.pleinVu) {
+      html += '<div class="kta-mem-section" id="kta-mem-plein-vu"><div class="kta-memoire-conseil kta-tx-err">' +
+                window.ktaIcone("triangle-alert") + " " + _t("ls.pleinVu") + '</div></div>';
+    }
+
     html += '<div class="kta-mem-section">';
     html += '<div class="kta-mem-section-titre">' + window.ktaIcone("cpu") + " " + _t("runtime.titre") + '</div>';
     if (r.planLoaded) {
@@ -693,27 +736,47 @@
     }
     html += '</div>';
 
-    html += '<div class="kta-mem-section">';
-    html += '<div class="kta-mem-section-titre">' + window.ktaIcone("folder") + " " + _t("ls.titre") + ' <span class="kta-mem-total">' +
-              _t("ls.count", { count: ls.keys.length, size: _formatBytes(ls.totalBytes) }) +
+    html += '<div class="kta-mem-section" id="kta-mem-ls">';
+    html += '<div class="kta-mem-section-titre">' + window.ktaIcone("hard-drive") + " " + _t("ls.titre") +
+              ' <span class="kta-mem-total">' +
+              _t("ls.count", { count: ls.keys.length + ls.autres.count, size: _mo(ls.totalBytes) }) +
             '</span></div>';
     if (ls.error) {
       html += '<div class="kta-mem-warn">⚠️ ' + _escapeHtml(ls.error) + '</div>';
-    } else if (ls.keys.length === 0) {
-      html += '<div class="kta-mem-dim">' + _t("ls.empty") + '</div>';
     } else {
-      html += '<table class="kta-mem-table">';
-      html += '<thead><tr><th>' + _t("ls.col.key") + '</th><th class="kta-mem-num">' + _t("ls.col.size") + '</th></tr></thead><tbody>';
-      ls.keys.forEach(function(k) {
-        const pct = ls.totalBytes > 0 ? (k.sizeBytes / ls.totalBytes * 100) : 0;
-        html += '<tr>';
-        html += '<td><code>' + _escapeHtml(k.key) + '</code>';
-        html += '<div class="kta-mem-bar-wrap"><div class="kta-mem-bar-fill" style="width:' + pct.toFixed(1) + '%"></div></div>';
-        html += '</td>';
-        html += '<td class="kta-mem-num">' + _escapeHtml(k.sizePretty) + '</td>';
-        html += '</tr>';
-      });
-      html += '</tbody></table>';
+      // Jauge : classes de la jauge « Mémoire » des sessions (refonteInterface.js), seuils propres à l'Inspecteur.
+      const pct = Math.round(ls.ratio * 100);
+      const txNiveau = ls.niveau === "plein" ? " kta-tx-err" : (ls.niveau === "presque" ? " kta-tx-warn" : "");
+      html += '<div class="kta-memoire-conseil' + txNiveau + '" id="kta-mem-ls-chiffres">' +
+                _t("ls.jauge", { occupe: _mo(ls.totalBytes), limite: _mo(ls.limite), pct: pct }) + '</div>';
+      html += '<div class="kta-memoire-jauge" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
+                Math.min(100, pct) + '" aria-label="' + _escapeHtml(_t("ls.jaugeAria")) + '">' +
+              '<div class="kta-memoire-barre kta-memoire-' + ls.niveau + '" style="width:' + Math.min(100, pct) +
+              '%"></div></div>';
+      html += '<div class="kta-memoire-legende">' + _t("ls.mesure") + '</div>';
+      html += '<div class="kta-memoire-legende" id="kta-mem-ls-aide">' + _t("ls.aide") + '</div>';
+      const lignes = ls.keys.slice();
+      if (ls.autres.count > 0) lignes.push({ autres: true, sizeBytes: ls.autres.sizeBytes });
+      lignes.sort(function(a, b) { return b.sizeBytes - a.sizeBytes; });
+      if (lignes.length === 0) {
+        html += '<div class="kta-mem-dim">' + _t("ls.empty") + '</div>';
+      } else {
+        html += '<table class="kta-mem-table" id="kta-mem-ls-table">';
+        html += '<thead><tr><th>' + _t("ls.col.key") + '</th><th class="kta-mem-num">' + _t("ls.col.size") +
+                '</th></tr></thead><tbody>';
+        lignes.forEach(function(k) {
+          const part = ls.totalBytes > 0 ? (k.sizeBytes / ls.totalBytes * 100) : 0;
+          html += '<tr' + (k.autres ? ' data-autres="1"' : '') + '>';
+          html += k.autres ? '<td><span class="kta-mem-dim">' + _t("ls.autres", { count: ls.autres.count }) + '</span>'
+                           : '<td><code>' + _escapeHtml(k.key) + '</code>';
+          html += '<div class="kta-mem-bar-wrap"><div class="kta-mem-bar-fill" style="width:' + part.toFixed(1) +
+                  '%"></div></div>';
+          html += '</td>';
+          html += '<td class="kta-mem-num" data-octets="' + k.sizeBytes + '">' + _escapeHtml(_mo(k.sizeBytes)) + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+      }
     }
     html += '</div>';
 

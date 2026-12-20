@@ -1682,7 +1682,7 @@ El botón **⚙️** arriba en la pantalla de inicio abre **⚙️ Configuració
   - **📚 Mapas del sitio**: **🚫 No cargar los mapas del sitio al arrancar**, si solo usas tus propios mapas (tras recargar, desaparecen de la lista y de las estadísticas).
 - **🛠️ Sistema y mantenimiento**:
   - **🛠️ Modo Desarrollador**: registros detallados para copiar al informar de un problema, y herramientas técnicas — ver «🔭 Para ir más lejos»;
-  - **📊 Ver el estado de memoria**: lo que ocupa la app en tu dispositivo, con **📋 Copiar el informe** para señalar un problema;
+  - **📊 Ver el estado de memoria**: lo que ocupa la app en tu dispositivo, incluido el indicador del **almacenamiento local** (unos 5 MB por sitio según el navegador; lleno, los ajustes ya no se conservan, y el indicador dice qué liberar), con **📋 Copiar el informe** para señalar un problema;
   - **🔧 Resolución de problemas**: una ventana que ordena, de lo más suave a lo más radical, **🔄 Forzar la actualización**, **🔧 Abrir la herramienta Kill SW** (SW = *Service Worker*, la parte de la app que la guarda para usarla sin conexión) y **💥 Reiniciar todo** — ver «🔧 En caso de problema».
 
 ### ⚙️ Ajustes (en modo mapa) — este mapa
