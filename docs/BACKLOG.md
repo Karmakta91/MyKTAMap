@@ -153,3 +153,8 @@
   abaissé (masse au sol négative) s'affiche mal en 3D. 🔬 piste : le bassin d'eau creusé (js/vue3dEau.js) et le talus
   du sol abaissé (js/masseSol.js, _videMasse) creusent tous deux le sol sans se connaître (fond, surface, berges).
   `id: vue3d-eau-sous-sol-abaisse`
+
+- **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
+  tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
+  e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
+  `id: iti-alternative-longue-tache`
