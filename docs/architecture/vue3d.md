@@ -40,7 +40,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 505 | 257 |
 | `vue3dTextures.js` | Textures peintes 🧱 et leurs matériaux | 1 210 | 70 |
 | `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 690 | 145 |
-| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berges, borne du niveau du dessous, ciel abaissé d'une noyée, surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 558 | 32 |
+| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 664 | 39 |
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
@@ -1403,8 +1403,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 
 - **Modèle « trou creusé »** (décision produit) : la **surface** reste au niveau du sol du niveau (`EAU.surface` =
   3 cm dessous, pour une rive nette) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
-  Profonde 1,5 m · Noyée 1,5 m (`EAU.prof`) ; **eau sans cran = flaque**. Le bassin est une **masse au sol négative**
-  (`_bassinDe` : mêmes champs que `vue3d.js > _masseDe`, plus `m.eau`) rangée dans `e.masses` par
+  Profonde 1,5 m · Noyée 1,5 m (`EAU.prof` ; moins dans une zone courte, ci-dessous) ; **eau sans cran = flaque**.
+  Le bassin est une **masse au sol négative** (`_bassinDe` : mêmes champs que `vue3d.js > _masseDe`, plus `m.eau`)
+  rangée dans `e.masses` par
   `_massesDuNiveau` : le sol sous les pieds (`_solMasseDe` → `_solBassin`), le pied des structures (`_fondPied` : un
   pilier dans l'eau descend jusqu'au fond), les rubans des tracés (`_rubanSol`) et le trou du sol par le gabarit sont
   ceux d'un sol abaissé, sans machinerie neuve. `etat().masses` ne compte que les masses au sol ; les bassins sont
@@ -1416,9 +1417,17 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   du dessous + `MASSE.margeDessous` (0,3 m de roche) ; niveau **entremêlé** (son plafond passe au-dessus de notre
   sol) : la dalle sous notre sol (`_epDalleEntre`) moins `EAU.margeDalle` (0,1 m) — la dalle n'est **jamais percée**,
   sa face du dessous reste entière. Fond possible sous `EAU.min` (5 cm) : pas de bassin.
-- **Berge, sans marche** : le fond descend de la rive à la profondeur sur `EAU.berge` (1 m) au plus, à 45° sinon,
-  lissé (`_solBassin`) ; on entre et on sort à pied quelle que soit la profondeur, sans chute ni ralenti
-  (`_ralentiMasse` vaut 1 dans un bassin, `_chuteDepuis` n'y lance ni chute ni montée). ⚠️ contrat : une **rive** est un bord du contour dont l'**extérieur** est
+- **Berge douce, sans marche** (décision produit) : le fond descend de la rive au centre en **S** (`_partFond`,
+  `_lisse`), pente la plus forte de `EAU.pente` (18°) là où il y a la place : longueur de berge = 1,5 × profondeur / tan 18° (`EAU.forme`,
+  pente la plus forte du S) — 0,69 m pour une flaque, 2,77 m pour genoux-cuisses, 6,92 m pour profonde et noyée. On
+  entre et on sort à pied quelle que soit la profondeur, sans chute ni ralenti (`_ralentiMasse` vaut 1 dans un
+  bassin, `_chuteDepuis` n'y lance ni chute ni montée). ⚠️ contrat (décision produit) : **zone trop courte** pour
+  cette pente — la distance de son centre praticable à la rive la plus proche (`_centreRive` : points du contour dans
+  le vide du niveau, grille puis affinage) est sous la longueur de berge — la berge prend toute cette distance et la
+  pente **monte jusqu'à `EAU.penteMax` (30°)** ; au-delà, la **profondeur est réduite** (`m.eau.court`) : le fond,
+  mesuré au centre, vaut distance × tan 30° / 1,5. Une profonde de 10 m de long entre deux rives garde ses 1,5 m
+  (pente de 24°) ; de 4 m, 0,77 m. Une flaque de 1 m de large garde ses 0,15 m ; une eau de moins de 0,13 m du
+  centre à la rive n'a plus de bassin (`EAU.min`, la nappe). ⚠️ contrat : une **rive** est un bord du contour dont l'**extérieur** est
   praticable dans le rendu affiché (`_rivesDe` : point à `EAU.dehors` m dehors, jugé par `vue3dNiveaux.js > _videDe`).
   Un bord pris dans la roche (contour dessiné au-delà d'une paroi de galerie) n'en est pas une : le fond y garde sa
   profondeur, fermé par un pan — sans cette règle, une eau de la largeur de la galerie serait un V. Rendu structures :
@@ -1426,16 +1435,39 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 - **Pas de bassin → la nappe d'origine** (4 cm au-dessus du sol, matériaux `transp` / `eauGalerie`, découpée aux
   pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou sur une **masse au sol**
   (`_eauEnPente` ; hors lot, `BACKLOG.md` id `vue3d-eau-pente`), fond borné à moins de 5 cm.
-- **Noyée (siphon)** : en plus du fond, le **ciel est abaissé** (`_cielBassin`, `_cielEau`) : du plafond à la rive
-  jusqu'à `EAU.ciel` (0,3 m) **sous** la surface, sur `EAU.cielBerge` (1 m) ; le passage noyé garde `EAU.passage`
-  (0,8 m) de haut — fond borné par un niveau dessous : le ciel descend moins (il peut rester au-dessus de la surface).
-  Le plafond du niveau est troué sur le contour (gabarit), le ciel abaissé prend le matériau du plafond (famille
-  `plafond` : caché en vue d'édition). La règle du vide est celle de la masse (`_videMasse` lit `_cielBassin` : œil
-  abaissé, jamais bloqué, 0,8 m ≥ `MASSE.ramper`). On la traverse à pied en 3D ; l'**itinéraire** ne la prend jamais
-  (`multilevel-pathfinding.md` § Eau noyée).
-- **Tête sous l'eau** : dans une eau de plus de `EAU.plonge` (0,6 à 1,45 m, lissé : la tête descend tout au long de la berge) de fond, l'œil **plonge** à
-  `EAU.tete` (0,25 m) sous la surface (`_teteSousEau`, ajouté à l'abaissement de `_placerCamera`) — jamais posé au ras
-  de l'eau, où le plan proche couperait la surface en travers de l'écran. Caméra sous la surface d'un bassin
+- **Le ciel descend avec le fond** (décision produit : même hauteur de galerie) : sur **tout** bassin, le plafond du
+  niveau est troué sur le contour (gabarit) et remplacé par un ciel qui suit le fond, même profil (`_cielBassin`,
+  `_cielEau`) : hauteur libre du niveau partout dans l'eau, surface toujours au niveau du sol. Sous la dalle d'un
+  entremêlé du dessus, c'est la face du dessous de la dalle qui descend (`_basDalleEntre`). Le ciel ne monte jamais :
+  aucun niveau du dessus n'est coupé, la dalle d'un entremêlé reste entière (le fond, lui, est borné ci-dessus). La
+  règle du vide ne change pas dans l'eau (`_videMasse` : même vide qu'à la rive). Conséquence assumée : en Profonde,
+  1 m d'air entre la surface et le plafond au centre (niveau de 2,5 m). Ciel en famille `plafond` : caché en vue
+  d'édition.
+- **Noyée (siphon)** : le ciel descend en S du plafond à la rive jusqu'à `EAU.ciel` (0,3 m) **sous** la surface au
+  centre, sur toute la distance du centre à la rive (`m.eau.cielBerge`, au moins la berge du fond : sur un fond peu
+  profond, borné par un niveau dessous, le plafond ne tombe pas de 2 m sur la seule berge) ; le passage noyé garde `EAU.passage` (0,8 m) de haut (1,2 m au centre d'une noyée de 1,5 m) —
+  fond borné par un niveau dessous : le ciel descend moins (il peut rester au-dessus de la surface), seule exception.
+  ⚠️ contrat (décision produit) : **la noyée est toujours un vrai siphon**, jamais d'air, quelle que soit sa longueur —
+  dans une noyée courte, le fond garde `EAU.ciel` + `EAU.passage` (1,1 m), quitte à dépasser `EAU.penteMax` (39,5°
+  pour 4 m de long entre deux rives, au lieu de 0,77 m à 30°), et la caméra y descend **plus vite et plus tôt**
+  (`_descenteNoyee` : plafond d'œil anticipé, pente de descente la plus petite qui reste `EAU.oeilCiel` sous le ciel,
+  au moins `EAU.oeilPente`) : 1,09 m par mètre pour 4 m de long, 0,111 m par 0,1 m de marche mesurés, le
+  minimum possible (le plafond y tombe de 2,8 m en 2 m). Noyée longue : 0,48 m par mètre, inchangée. Ciel en **pierre
+  mouillée** (`e.mats.cielMouille`, `_matCielMouille` : carte et relief du plafond, couleur × `EAU.cielMouille`,
+  teintée du bleu de l'eau (le canon) en approchant de la surface et dessous,
+  reflet Phong de la lampe) : depuis la rive, on lit l'eau qui monte au plafond, pas un mur. La règle du vide est
+  celle de la masse (`_videMasse` lit `_cielBassin` : œil abaissé, jamais bloqué, 0,8 m ≥ `MASSE.ramper`). On la
+  traverse à pied en 3D ; l'**itinéraire** ne la prend jamais (`multilevel-pathfinding.md` § Eau noyée).
+- **Tête sous l'eau, sans à-coup** : dans une eau de plus de `EAU.plonge` (0,6 à 1,45 m, lissé) au centre, l'œil
+  **plonge en proportion de la profondeur locale** (`_teteSousEau`, `_plongeeFond`) jusqu'à `EAU.tete` (0,25 m) sous
+  la surface au fond — noyée : jusqu'à `MASSE.marge` sous son ciel ; le plus bas de cet abaissement et de celui du
+  vide (`_placerCamera`), jamais leur somme. L'œil descend donc avec le fond, d'un même S : 0,04 m (profonde) et
+  0,046 m (noyée) par 0,1 m de marche, jamais posé au ras de l'eau, où le plan proche couperait la surface en travers
+  de l'écran. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
+  `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une berge à
+  30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à `EAU.oeilVitesse`
+  (0,4 m/s) ; jamais sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau,
+  en vue d'édition, ou après un déplacement de plus de 2 m d'un coup. Caméra sous la surface d'un bassin
   (`_majSousEau`, hauteur d'yeux seulement) : `e.sousEau` ; `_appliquerPortee` pose alors un brouillard court
   (`EAU.brume` : 0,2 à 8 m, même portée non limitée) et un fond à la teinte de l'eau assombrie (`_brumeEau`, le canon),
   `_lampeGreffe` atténue la lampe (`EAU.lampe` × force, `EAU.lampePortee` × portée). La surface, double face, se voit
@@ -1445,13 +1477,17 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   - **surface** `eauVive` (`_matSurface`, Phong transparent, famille `eau`) : couleur des sommets = bleu du cran
     par le canon (`_couleurEau` → `ktaResolveStyle("zones", "eau", { profondeurEau })`, couleur de légende comprise),
     foncée avec la profondeur **locale** portée par chaque sommet (coordonnée de texture `u`, m) ; liseré clair à la
-    rive ; normale ondulée (`ktaOnde`, quatre trains d'ondes) ; **Fresnel** (plus opaque et plus brillante en
+    rive ; normale ondulée (`ktaOnde` : huit trains d'ondes de directions étalées à l'angle d'or, 1,7 à 0,1 m, sans
+    texture) — ⚠️ contrat : aucun motif périodique (deux trains à angle droit dessinaient un damier, les « petits
+    carrés »), chaque train **effacé quand sa longueur d'onde approche le pixel** (`fwidth`) : de loin et en rasant,
+    une eau lisse qui garde son reflet, ni moiré ni scintillement ; **Fresnel** (plus opaque et plus brillante en
     rasant) ; **reflet du faisceau** : la lumière de la lampe qui arrive sur l'eau (`getSpotLightInfo`, première
-    lumière ponctuelle) renvoyée selon Fresnel, scintillante ; fond visible à travers une eau peu profonde ;
+    lumière ponctuelle) : un voile faible selon Fresnel et des éclats rares aux crêtes des ondes — jamais une nappe
+    blanche à ses pieds ; fond visible à travers une eau peu profonde ;
   - **fond** `fondEau` (`_matFond`, copie du sol des galeries, famille `sol`) : pierre mouillée, assombrie et teintée
     du bleu de l'eau (uniforme, le canon) avec la profondeur, **caustiques** animées multipliées à la couleur
-    (visibles là où la lampe ou le jour éclairent) ;
-  - **ciel abaissé** (noyée) : matériau du plafond des pentes.
+    (visibles là où la lampe ou le jour éclairent, effacées quand leurs crêtes passent sous le pixel) ;
+  - **ciel abaissé** : matériau du plafond des pentes ; noyée : pierre mouillée (`cielMouille`).
   Rendus galerie et mixte : le bassin est dessiné **entier** (plus découpé aux pièces), et les **parois du tube sont
   prolongées sous le sol** jusqu'au fond (`_paroiSousEau`, pierre mouillée) : sans elles on verrait sous le mur.
   **Vue d'édition** : la teinte de la surface dit la profondeur (même canon que la carte) — surface presque
@@ -1466,8 +1502,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   ne bouge alors qu'avec la vue). Une image d'eau seule ne compte pas dans la densité adaptative (`_mesurerImage`
   ne mesure que des images d'affilée). `etat().eau.anime` : `vue`, `minuterie`, `images` (dues à l'eau seule).
 - **Limites** : eau sur un sol en pente (ci-dessus) ; rendu structures : la berge suit tout le contour, même le
-  long d'un pilier ; le ciel abaissé d'une noyée garde la pierre sèche du plafond ; sous l'eau, seul le brouillard
-  teinte la scène (pas de voile sur l'écran).
+  long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
+  (ci-dessus) ; le ciel d'une eau
+  creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
+  seul le brouillard teinte la scène (pas de voile sur l'écran).
 - **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
   deux eaux devant soi, deux séries ; même mesure sur la version à nappe) : en tournant la tête, 6,4 à 6,5 ms de
   boucle par image avec l'eau creusée contre 4,6 à 5,5 ms avec la nappe (4 ms sans eau), intervalle médian de 16,7 ms
@@ -1476,9 +1514,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   pixels sur un vrai téléphone reste à relever sur l'appareil. L'animation au repos est le seul coût permanent, borné
   par `EAU.ips` et par la règle « en vue ».
 - **Garde-fou** : `scripts/smoke/checkup-vue-3d.js` § 61 (`KTA_V3D_SEUL=eau`, Chromium puis WebKit) : fond mesuré
-  dans la scène par cran et par rendu, nappe sur une masse, rives, marche au fond sans chute, tête sous l'eau puis
-  sortie, noyée (ciel, passage ≥ 0,8 m), animation (plafond d'images, sans eau en vue, page cachée, vue d'édition,
-  mouvement réduit), fond borné par un niveau dessous et dalle entière vue d'en bas. Itinéraire d'une noyée :
+  dans la scène par cran et par rendu, nappe sur une masse, rives, longueur de berge, marche au fond sans chute
+  (pente du sol ≤ 18°, caméra ≤ 0,05 m par 0,1 m), hauteur libre constante (± 0,05 m), profonde et noyée courtes
+  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie, noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup),
+  animation (plafond d'images, sans eau en vue, page cachée, vue d'édition, mouvement réduit), fond borné par un
+  niveau dessous et dalle entière vue d'en bas. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

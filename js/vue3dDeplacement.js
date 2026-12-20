@@ -13,7 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { _brumeEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
@@ -358,11 +358,14 @@
       const fr = Math.max(0, Math.min(1, (sol - ch.de) / (ch.vers - ch.de)));
       baisse = ch.b0 + (baisse - ch.b0) * fr;
     }
-    // Eau profonde : la tête plonge sous la surface (vue3dEau.js > _teteSousEau), jamais au ras de l'eau.
+    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
+    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
     if (e.vue === "plongee") e.dansEau = null;
-    else baisse += _teteSousEau(x, z, e.oeil + (e.dy || 0) - baisse + sol);
+    else baisse += _teteSousEau(x, z, baisse);
     e.baisse = baisse;
-    const dy = (e.dy || 0) - baisse + sol;
+    let dy = (e.dy || 0) - baisse + sol;
+    // Dans l'eau, la hauteur d'yeux est lissée (berge raide d'une zone courte : vue3dEau.js > _lisserOeilEau).
+    dy = _lisserOeilEau(x, z, e.oeil + dy, sol + (e.dy || 0) + 0.3, (e.dy || 0) + _cielIci(x, z) - 0.1, e.dy) - e.oeil;
     _majSousEau(e.oeil + dy);
     e.tete.position.set(x, e.oeil + dy, z);
     e.tete.rotation.set(e.tangage, -cap, 0);

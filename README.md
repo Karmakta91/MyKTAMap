@@ -490,7 +490,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dObjets.js` | Vue 3D : structures, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire — chargé avec `vue3d.js` |
 | `vue3dTextures.js` | Vue 3D : textures peintes (🧱 roche, parpaing, pierre de taille, sol et ciel) et leurs matériaux — chargé avec `vue3d.js` |
 | `vue3dNiveaux.js` | Vue 3D : niveaux voisins, leurs passages, niveaux entremêlés et dalle, niveaux estompés, caches par niveau — chargé avec `vue3d.js` |
-| `vue3dEau.js` | Vue 3D : eau à sa profondeur (bassin creusé selon le cran, berges, borne du niveau du dessous, ciel abaissé d'une galerie noyée, surface animée, fond à caustiques, vue sous l'eau) — chargé avec `vue3d.js` |
+| `vue3dEau.js` | Vue 3D : eau à sa profondeur (bassin creusé selon le cran, berge douce en S et profondeur réduite d'une zone courte, borne du niveau du dessous, plafond qui descend avec le fond, siphon d'une galerie noyée en pierre mouillée, surface animée sans motif répété, fond à caustiques, vue sous l'eau) — chargé avec `vue3d.js` |
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
