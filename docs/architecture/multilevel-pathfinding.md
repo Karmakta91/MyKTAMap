@@ -829,11 +829,16 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   `interPlanRoute.js > _eviterDe`) et la replanification. La sortie d'urgence et le Secours ne les passent pas
   (comportement sûr, comme la case « Respecter… ») ; le brancard a sa propre règle (ci-dessous).
 - **Case décochée** : chatières et masses pèsent leur ralentissement sur le choix du chemin (un détour plus court en
-  temps l'emporte) ; **l'eau jamais** (décision produit, QCM du 20/12/2026) : `_coutPassagesSegment > extraEau` reste
-  hors du poids des arêtes (`_addEdge`), le plus court passe dans l'eau profonde et seul le temps estimé la compte.
-  Vaut pour tous les appelants qui ne passent pas la case : sortie d'urgence, Secours (parcours d'équipe, brancard
-  dont les règles propres — masse et chatière sous 1,8 m — ne changent pas), inter-plans case décochée. « Vérifier le
-  plan » ne lit pas ces coûts. Un itinéraire demandé (« Y aller », Enregistrer) qui traverse une eau Profonde l'avertit
+  temps l'emporte) ; **l'eau, non** (décision produit, QCM du 20/12/2026) : `_coutPassagesSegment > extraEau` reste
+  hors du poids des arêtes (`_addEdge`), le plus court passe dans l'eau profonde et seul le temps estimé la compte —
+  itinéraire de l'utilisateur (« Y aller », fenêtre Itinéraire, replanification), inter-plans, comparaisons. ⚠️
+  contrat : **`opts.eauPesee`** garde la règle sûre (ralentissement de l'eau dans le poids : genoux ×1,5, profonde ×3,
+  un détour plus court en temps l'emporte, jamais une impasse), passé EXPLICITEMENT par la sortie d'urgence
+  (`sortieUrgence.js > _calculerDistPathfinder`, « Y aller » `urgence` / `evacuation` et `_optsEvitement` d'une
+  évacuation), les parcours d'équipe du Secours (`secoursMode.js`, ses trois calculs) et la replanification d'un
+  itinéraire d'urgence, d'évacuation ou d'équipe (balayage compris) — jamais déduit de l'appelant. Le brancard garde
+  ses règles propres (masse et chatière sous 1,8 m). L'add-on `mkmg` ne le passe pas (règle de l'itinéraire). « Vérifier
+  le plan » ne lit pas ces coûts. Garde-fou : `check-iti-passages.js` (règle et câblage). Un itinéraire demandé (« Y aller », Enregistrer) qui traverse une eau Profonde l'avertit
   par une petite fenêtre (`itiAlternative.js > avertirEauProfonde`).
 - **Case cochée = règle des zones à coût** : la longueur visée pèse `PENALITE_ZONE_COUT` par pixel, contournée dès
   qu'un autre chemin existe, traversée sinon — **jamais une impasse**. Le résultat porte `eviter` (les cases du

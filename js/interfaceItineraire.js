@@ -177,7 +177,8 @@ function _optsEvitement(avoidPrefs, evC) {
   if (evC) {
     return { avoidPoints: [], avoidTags: [], avoidRadius: 0,
              avoidZones: Array.isArray(evC.avoidZones) ? evC.avoidZones : [],
-             respecterInaccessibles: evC.respecterInaccessibles !== false, brancard: evC.brancard === true };
+             respecterInaccessibles: evC.respecterInaccessibles !== false, brancard: evC.brancard === true,
+             eauPesee: true };
   }
   return Object.assign({
     avoidPoints: avoidPrefs.points || [],
@@ -333,7 +334,9 @@ window.itineraireYAller = function(x, y, nom, opts) {
       // Évacuation (Mode Secours) : ses contraintes remplacent les préférences.
       const evC = opts.evacuation && opts.evacuation.contraintes;
       const result = await _withItiComputeLoader(function() {
-        return window.Pathfinder.computeRoute(waypoints, _optsEvitement(avoidPrefs, evC));
+        // Sortie d'urgence, évacuation : règle sûre, l'eau lente fait détourner (pathfinder.js > eauPesee).
+        return window.Pathfinder.computeRoute(waypoints, Object.assign(_optsEvitement(avoidPrefs, evC),
+          (opts.urgence || opts.evacuation) ? { eauPesee: true } : {}));
       });
 
       const newRoad = Object.assign({
@@ -1187,7 +1190,7 @@ async function _replanifierDepuis(px, py, niveau, opts) {
       }
       const rj = await _withItiComputeLoader(function() {
         return window.Pathfinder.computeRoute([origin, { x: B[k].x, y: B[k].y, level: B[k].level }],
-          { avoidPoints: sec.avoidPoints || [], avoidRadius: sec.avoidRadius || 30 });
+          { avoidPoints: sec.avoidPoints || [], avoidRadius: sec.avoidRadius || 30, eauPesee: true });
       });
       const chemin = rj.path.concat(B.slice(k + 1));
       const graphe = window.Pathfinder.buildNetworkGraph({ includeZones: true });
@@ -1216,7 +1219,9 @@ async function _replanifierDepuis(px, py, niveau, opts) {
         // la seule contrainte DURE du moteur suit la case de la modale.
         respecterInaccessibles: avoidPrefs.respecterInaccessibles !== false,
         avoidRadius: sec ? (sec.avoidRadius || 30) : (avoidPrefs.radius || ITI_AVOID_DEFAULT_RADIUS),
-        corde: !sec && avoidPrefs.corde === true
+        corde: !sec && avoidPrefs.corde === true,
+        // Sortie d'urgence, évacuation ou parcours d'équipe replanifiés : la règle sûre de l'eau reste la leur.
+        eauPesee: !!(road.urgence || road.evacuation || sec)
       }, sec ? {} : _optsPassages(avoidPrefs)));
     });
     // road.waypoints garde TOUTES les étapes (validées incluses) ; seul l'ancien point 0 tracker est

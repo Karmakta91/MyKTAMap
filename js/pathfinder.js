@@ -286,8 +286,11 @@
   // décochées par défaut). Cochée, la longueur visée pèse comme une zone à coût (PENALITE_ZONE_COUT) : contournée dès
   // qu'un autre chemin existe, traversée sinon, et le résumé le dit — JAMAIS une impasse. Sans case, seul le
   // ralentissement compte : temps estimé, et choix d'un détour plus court en temps pour les chatières et les masses ;
-  // l'EAU, elle, ne pèse jamais sur le choix du chemin sans sa case (`extraEau` hors du poids des arêtes : le plus
-  // court passe dans l'eau profonde, l'utilisateur en est averti et choisit, interfaceItineraire.js).
+  // l'EAU, elle, ne pèse pas sur le choix du chemin sans sa case (`extraEau` hors du poids des arêtes : le plus
+  // court passe dans l'eau profonde, l'utilisateur en est averti et choisit, itiAlternative.js). Exception explicite :
+  // `opts.eauPesee` (sortie d'urgence, Évacuer et parcours d'équipe du Secours, leurs replanifications) garde la
+  // règle sûre, le ralentissement de l'eau dans le poids — un détour plus court en temps l'emporte, jamais une
+  // impasse. Jamais déduit de l'appelant : c'est lui qui le passe.
   //   • passage bas : vide d'une masse au sol sous SEUIL_BAS_M (_coutMasseSegment > sousBas), en plus du coût courbé /
   //     ramper qui ne change pas ;
   //   • chatière : POI `chatiere`, hauteur libre de sa fiche (poiChatiere.js > hauteur ; vide = sous 1 m). Le tronçon
@@ -368,7 +371,7 @@
     const eau = eaux.length ? _grilleZones(eaux) : null;
     if (eau) eau.courtes = _traverseesCourtes(roads, eaux, _toleranceZonePx(echelle));
     return {
-      eau: eau, chatieres: chatieres, brancard: opts.brancard === true,
+      eau: eau, chatieres: chatieres, brancard: opts.brancard === true, eauPesee: opts.eauPesee === true,
       eviter: { bas: opts.eviterBas === true, chatieres: opts.eviterChatieres === true, eau: opts.eviterEau === true }
     };
   }
@@ -1072,7 +1075,7 @@
   // Masse au sol (_coutMasseSegment) : coût selon le vide en plus ; arête COUPÉE (non posée) sous 0,5 m de vide — un
   // morceau découpé hors du passage bas (croisement, calage) garde la sienne. Passages (_coutPassagesSegment : eau,
   // chatières) : ralentissement des chatières plus la pénalité des cases cochées (l'eau ne ralentit que le temps
-  // estimé, jamais le poids) ; jamais coupés.
+  // estimé, sauf `eauPesee`) ; jamais coupés.
   function _addEdge(graph, a, b, longueur, niveau) {
     if (a === b) return;
     const c = _coutZonesArete(graph, a, b, niveau);
@@ -1093,7 +1096,7 @@
       let sp = 0;
       _niveauxArete(graph, a, b, niveau).forEach(function(lvl) {
         const q = _coutPassagesSegment(graph.passages, p1, p2, lvl);
-        if (q) sp = Math.max(sp, q.extra - q.extraEau + q.penal * PENALITE_ZONE_COUT);
+        if (q) sp = Math.max(sp, q.extra - (graph.passages.eauPesee ? 0 : q.extraEau) + q.penal * PENALITE_ZONE_COUT);
       });
       surcout += sp;
     }
@@ -2282,7 +2285,8 @@
   //   respecterInaccessibles (false = SUSPEND les contraintes dures ; absent = respecter) · corde (true =
   //   équipe équipée : les puits sans échelon entre niveaux deviennent praticables) · brancard (true = masse au sol
   //   et chatière sous 1,8 m évitées comme une zone à coût) · eviterBas / eviterChatieres / eviterEau (cases de
-  //   l'itinéraire : passages bas, chatières sous 1 m, eau profonde évités comme une zone à coût) · tranches
+  //   l'itinéraire : passages bas, chatières sous 1 m, toute eau évités comme une zone à coût) · eauPesee (true =
+  //   règle sûre de l'urgence et du Secours : le ralentissement de l'eau pèse sur le choix du chemin) · tranches
   //   ({ budgetMs, annule, stats } : calcul déroulé par tranches rendues au navigateur, _parTranches ; abandon =
   //   erreur de code "ANNULE", sans passe 2). Sans `tranches`, le calcul se déroule d'un trait.
   // Passe 1 : zones inaccessibles (dur) + évitements (souple) + coût des zones à coût. Échec avec évitements →

@@ -2312,8 +2312,9 @@
     // Données absentes (scénario ancien) ou périmées : on recalcule ici.
     if (!gd || gd.n !== points.length) {
       try {
+        // eauPesee : règle sûre du Secours, l'eau lente fait détourner (pathfinder.js > _preparerPassages).
         const r = await window.Pathfinder.computeRoute(waypoints.map(function(w) { return Object.assign({}, w, { done: false }); }),
-          avoidPoints.length ? { avoidPoints: avoidPoints, avoidRadius: 30 } : {});
+          avoidPoints.length ? { avoidPoints: avoidPoints, avoidRadius: 30, eauPesee: true } : { eauPesee: true });
         if (r && Array.isArray(r.path) && r.path.length >= 2) { points = r.path; gd = _donneesGuidage(r); }
       } catch(e) { console.warn("[SecoursMode] Suivre : recalcul du guidage échoué :", e); }
     }
@@ -11666,9 +11667,10 @@
       // Évitements entre équipes : points et zones des autres équipes passés au Pathfinder, qui préfère un chemin
       // qui les contourne (pas de chevauchement involontaire). avoidRadius 30 px ≈ une galerie de large.
       const avoidPoints = _collecterAvoidPointsAutresEquipes(scenarioId, groupeId);
+      // eauPesee : règle sûre du Secours, l'eau lente fait détourner (pathfinder.js > _preparerPassages).
       const pfOpts = (avoidPoints.length > 0)
-                     ? { avoidPoints: avoidPoints, avoidRadius: 30 }
-                     : {};
+                     ? { avoidPoints: avoidPoints, avoidRadius: 30, eauPesee: true }
+                     : { eauPesee: true };
       // ⚠️ computeRoute peut lever en synchrone (waypoints insuffisants) OU rejeter en async (chemin introuvable,
       // composantes séparées) : les deux sont gérés.
       const result = window.Pathfinder.computeRoute(waypoints, pfOpts);
@@ -12060,8 +12062,8 @@
         // Évitements entre équipes (comme la version synchrone).
         const avoidPoints = _collecterAvoidPointsAutresEquipes(scenarioId, groupeId);
         const pfOpts = (avoidPoints.length > 0)
-                       ? { avoidPoints: avoidPoints, avoidRadius: 30 }
-                       : {};
+                       ? { avoidPoints: avoidPoints, avoidRadius: 30, eauPesee: true }
+                       : { eauPesee: true };
         Promise.resolve(window.Pathfinder.computeRoute(waypoints, pfOpts)).then(function(r) {
           if (!r || !Array.isArray(r.path) || r.path.length === 0) { resolve(false); return; }
           const scale = (window.APP_CONFIG && window.APP_CONFIG.scale > 0)

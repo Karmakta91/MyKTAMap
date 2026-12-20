@@ -200,6 +200,17 @@ async function route(w, opts) {
       const r = await route(w);
       t("eau profonde sans case, détour de 250 px : le plus court passe dans l'eau (200 px)", !r.erreur &&
         proche(r.totalDistance, 200), r.erreur || r.totalDistance);
+      // Sortie d'urgence et Secours (`eauPesee`) : l'ancienne règle, le ralentissement pèse sur le choix du chemin.
+      let ru = await route(w, { eauPesee: true });
+      t("eauPesee (urgence, Secours) : eau profonde contournée par le détour de 250 px (coût 280 > 250)", !ru.erreur &&
+        proche(ru.totalDistance, 250), ru.erreur || ru.totalDistance);
+      const court2 = R("rd_court2", "principal", [[0, 0], [0, 21], [200, 21], [200, 0]]);
+      for (const cas of [["genoux", 220], [null, 200]]) {
+        const w2 = bac({ roads: [droite, court2], zones: [eau(cas[0])] });
+        ru = await route(w2, { eauPesee: true });
+        t("eauPesee, eau " + (cas[0] || "sans cran") + " : pesée comme avant (coût " + cas[1] + " px < 242), droite prise",
+          !ru.erreur && proche(ru.totalDistance, 200) && proche(ru.cout, cas[1], 1e-6), ru.erreur || [ru.totalDistance, ru.cout]);
+      }
     }
     // Case « Éviter : eau » = TOUTE eau, quel que soit son cran (renseigné ou non).
     let w, r;
@@ -304,6 +315,12 @@ async function route(w, opts) {
   {
     const pc = lire(".githooks/pre-commit");
     t("branché au pre-commit", /node scripts\/check-iti-passages\.js/.test(pc));
+    const nb = (f, motif) => (lire(f).match(motif) || []).length;
+    t("câblage eauPesee : sortie d'urgence, Y aller en urgence / évacuation et sa replanification, Secours (3 calculs)",
+      nb("js/sortieUrgence.js", /eauPesee: true/g) >= 1 && nb("js/secoursMode.js", /eauPesee: true/g) >= 3 &&
+      nb("js/interfaceItineraire.js", /eauPesee: true/g) >= 3,
+      [nb("js/sortieUrgence.js", /eauPesee: true/g), nb("js/secoursMode.js", /eauPesee: true/g),
+        nb("js/interfaceItineraire.js", /eauPesee: true/g)]);
     const ui = lire("js/interfaceItineraire.js");
     t("fenêtre Itinéraire : trois cases (eviterBas, eviterChatieres, eviterEau), retenues avec les préférences",
       /"eviterBas", "iti\.passages\.eviterBas"/.test(ui) && /"eviterChatieres", "iti\.passages\.eviterChatieres"/.test(ui) &&
