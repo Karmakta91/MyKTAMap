@@ -14334,11 +14334,21 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
 // 0,3 m, dalle jamais percée). KTA_V3D_CAPTURES : captures (PC et téléphone) ; KTA_V3D_PERF=eau : coût d'une image,
 // téléphone émulé (Chromium).
 // Longueur de berge = 1,5 × profondeur / tan 18° (vue3dEau.js > EAU) : 6,92 m pour 1,5 m, 2,77 m pour 0,6 m — la
-// profonde et la noyée ont 7 m du centre à chaque rive ; la courte 2 m : fond à 2 × tan 18° / 1,5 = 0,433 m.
-const EAU_ZONES = { f: [-44, -40], g: [-36, -29], p: [-25, -11], n: [-6, 8], s: [13, 17], c: [22, 26], m: [40, 43] };
+// profonde et la noyée ont 7 m du centre à chaque rive. Les courtes (profonde, noyée) 2 m : berge de 2 m, pente
+// montée à 30°, fond réduit à 2 × tan 30° / 1,5 = 0,770 m.
+const EAU_ZONES = { f: [-44, -40], g: [-36, -29], p: [-25, -11], n: [-6, 8], s: [13, 17], c: [22, 26], cn: [30, 34],
+  m: [40, 43] };
 const EAU_LARGE = { p: 7.5, n: 7.5 };
 const EAU_BERGE = function (P) { return 1.5 * P / Math.tan(18 * Math.PI / 180); };
-const EAU_COURTE = 2 * Math.tan(18 * Math.PI / 180) / 1.5;
+const EAU_COURTE = 2 * Math.tan(30 * Math.PI / 180) / 1.5;
+// Ciel de la noyée courte : le plus bas que la caméra lissée suit (vue3dEau.js > _cielSuivable : œil à 1,6 m, 0,48 m
+// par mètre depuis la rive, marge de 0,2 m sous le ciel, niveau de 2,5 m, berge de 2 m).
+const EAU_CIEL_COURTE = (function () {
+  const lisse = function (x) { return x * x * (3 - 2 * x); };
+  let c = -Infinity;
+  for (let k = 1; k <= 40; k++) { const r = 2 * k / 40; c = Math.max(c, 2.5 - (2.5 - (1.8 - 0.48 * r)) / lisse(r / 2)); }
+  return Math.max(-0.3, 0.8 - EAU_COURTE, c);
+})();
 function semerEau() {
   const P = window.__fxP;
   const rect = function (b, l) { return [P(b[0], -l), P(b[1], -l), P(b[1], l), P(b[0], l)]; };
@@ -14352,6 +14362,7 @@ function semerEau() {
     { uid: "zn_eau_n", type: "eau", level: 0, profondeurEau: "noyee", points: rect(Z.n, L.n) },
     { uid: "zn_eau_s", type: "eau", level: 0, points: rect(Z.s, 4) },
     { uid: "zn_eau_c", type: "eau", level: 0, profondeurEau: "profonde", points: rect(Z.c, 4) },
+    { uid: "zn_eau_cn", type: "eau", level: 0, profondeurEau: "noyee", points: rect(Z.cn, 4) },
     { uid: "zn_eau_m", type: "eau", level: 0, profondeurEau: "profonde", points: rect(Z.m, 4) },
     { uid: "zn_eau_ms", type: "masse-sol", level: 0, comble: 0.25, points: rect([39, 44], 5) }
   ]);
@@ -14422,17 +14433,17 @@ async function sectionEau(nav) {
       const b = function (uid) { return r.bassins.filter(function (x) { return x.uid === uid; })[0] || {}; };
       verifier(b("zn_eau_f").fond === -0.15 && b("zn_eau_g").fond === -0.6 && b("zn_eau_p").fond === -1.5 &&
         b("zn_eau_n").fond === -1.5 && b("zn_eau_s").fond === -0.15 && r.bassins.every(function (x) { return !x.borne; }) &&
-        r.bassins.every(function (x) { return x.uid === "zn_eau_c" || !x.court; }),
+        r.bassins.every(function (x) { return x.uid === "zn_eau_c" || x.uid === "zn_eau_cn" || !x.court; }),
         nom + rendu + " : fond creusé de 0,15 / 0,6 / 1,5 / 1,5 m (flaque, genoux, profonde, noyée), eau sans cran = " +
         "flaque, aucun borné sans niveau dessous, aucune réduite quand la zone est assez longue", r.bassins);
       verifier(b("zn_eau_c").court === true && Math.abs(b("zn_eau_c").fond + EAU_COURTE) < 0.002 &&
         b("zn_eau_c").voulu === 1.5 && Math.abs(b("zn_eau_c").berge - 2) < 0.01,
-        nom + rendu + " : profonde trop courte (2 m du centre à la rive) : profondeur réduite à " +
-        EAU_COURTE.toFixed(3) + " m au centre, berge de toute la demi-longueur, la pente n'est pas raidie", b("zn_eau_c"));
-      verifier(r.bassins.length === 6 && !b("zn_eau_m").uid && r.masses === 1 && r.fonds.length === 1,
+        nom + rendu + " : profonde trop courte (2 m du centre à la rive) : berge de toute la demi-longueur, pente " +
+        "montée à 30°, profondeur réduite à " + EAU_COURTE.toFixed(3) + " m au centre", b("zn_eau_c"));
+      verifier(r.bassins.length === 7 && !b("zn_eau_m").uid && r.masses === 1 && r.fonds.length === 1,
         nom + rendu + " : eau posée sur une masse au sol = pas de bassin (nappe), et les masses relevées à part " +
         "ne comptent pas les bassins", { n: r.bassins.length, masses: r.masses });
-      const prof = { f: 0.15, g: 0.6, p: 1.5, n: 1.5, s: 0.15, c: EAU_COURTE };
+      const prof = { f: 0.15, g: 0.6, p: 1.5, n: 1.5, s: 0.15, c: EAU_COURTE, cn: EAU_COURTE };
       const mes = Object.keys(prof).map(function (k) {
         const v = r.vus[k], s = v.dessus[0] || {}, f = v.fond || {};
         return { k: k, surface: s.y, matS: s.mat, fond: f.y, matF: f.mat,
@@ -14502,10 +14513,10 @@ async function sectionEau(nav) {
       return +v.toFixed(4);
     };
     const saut = sautMax(marche.ys), degP = pente(marche.pas);
-    verifier(marche.fond.sol === -1.5 && degP <= 20 && degP > 10 && saut <= 0.05 &&
+    verifier(marche.fond.sol === -1.5 && degP <= 18.5 && degP > 10 && saut <= 0.05 &&
       marche.apres.chutes === marche.avant.chutes && marche.apres.montees === 0,
       nom + "on descend au fond de l'eau profonde à pied (sol à −1,5 m), sans chute ni marche : pente du sol de " +
-      degP + "° au plus (≤ 20°), la caméra ne saute jamais de plus de 0,05 m en 0,1 m de marche (" + saut + " m)",
+      degP + "° au plus (18°, arrondi du relevé compris), la caméra ne saute jamais de plus de 0,05 m en 0,1 m de marche (" + saut + " m)",
       { saut: saut, pente: degP, fond: marche.fond.sol });
     const libresOk = marche.libres.filter(function (l) { return l.libre !== null; });
     verifier(libresOk.length >= 20 && libresOk.every(function (l) { return Math.abs(l.libre - marche.h) <= 0.05; }) &&
@@ -14570,21 +14581,31 @@ async function sectionEau(nav) {
       { vide: noyee.dedans.vide, mini: noyee.mini, y: noyee.dedans.y });
     verifier(noyee.sortie.x > Z.n[1] + 1 && noyee.sortie.sous === false,
       nom + "noyée : on la traverse à pied en 3D et l'on ressort de l'autre côté", noyee.sortie);
-    // Profonde trop courte : fond réduit mesuré au centre, même pente au plus, ciel qui suit.
-    const courte = await page.evaluate(async function (q) {
-      const K = window.KtaVue3D;
-      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
-      const ys = await window.__eauMarcher(q.milieu - q.x0);
-      const pas1 = window.__eauPas, e = K.etat();
-      const ici = { sol: e.masses.sol, ciel: e.eau.ici ? e.eau.ici.ciel : null, sous: e.eau.sous, y: e.cameraY };
-      const ys2 = await window.__eauMarcher(q.x1 - q.milieu);
-      return { ici: ici, ys: ys.concat(ys2), pas: pas1.concat(window.__eauPas), h: e.hauteur };
-    }, { x0: Z.c[0] - 2, milieu: milieu(Z.c), x1: Z.c[1] + 2 });
-    const degC = pente(courte.pas), sautC = sautMax(courte.ys);
-    verifier(Math.abs(courte.ici.sol + EAU_COURTE) < 0.005 && degC <= 20 && sautC <= 0.05 && courte.ici.sous === false &&
-      Math.abs(courte.ici.ciel - (courte.h - EAU_COURTE)) < 0.01,
-      nom + "profonde trop courte : au centre, fond à −" + EAU_COURTE.toFixed(3) + " m (réduit), pente de " + degC +
-      "° au plus, ciel descendu d'autant, tête à l'air", { ici: courte.ici, pente: degC, saut: sautC });
+    // Profonde et noyée trop courtes : pente montée à 30° au plus, fond réduit mesuré au centre, ciel qui suit,
+    // caméra lissée (jamais plus de 0,05 m par 0,1 m), jamais au-dessus du ciel d'une noyée.
+    for (const k of ["c", "cn"]) {
+      const courte = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+        const ys = await window.__eauMarcher(q.milieu - q.x0);
+        const pas1 = window.__eauPas, e = K.etat();
+        const ici = { sol: e.masses.sol, ciel: e.eau.ici ? e.eau.ici.ciel : null, sous: e.eau.sous, y: e.cameraY };
+        const ys2 = await window.__eauMarcher(q.x1 - q.milieu);
+        const e2 = K.etat();
+        return { ici: ici, ys: ys.concat(ys2), pas: pas1.concat(window.__eauPas), h: e.hauteur,
+          sortie: { x: window.__fxRel(e2.pos)[0], y: e2.cameraY, sol: e2.masses.sol } };
+      }, { x0: Z[k][0] - 2, milieu: milieu(Z[k]), x1: Z[k][1] + 2 });
+      const degC = pente(courte.pas), sautC = sautMax(courte.ys), noy = k === "cn";
+      const ciel = noy ? EAU_CIEL_COURTE : courte.h - EAU_COURTE;
+      verifier(Math.abs(courte.ici.sol + EAU_COURTE) < 0.005 && degC <= 30.5 && degC > 25 && sautC <= 0.05 &&
+        Math.abs(courte.ici.ciel - ciel) < 0.01 && (!noy || courte.ici.y < courte.ici.ciel) &&
+        courte.sortie.x > Z[k][1] + 1 && courte.sortie.sol === 0,
+        nom + (noy ? "noyée" : "profonde") + " trop courte (2 m du centre à la rive) : au centre, fond à −" +
+        EAU_COURTE.toFixed(3) + " m, pente de " + degC + "° au plus (≤ 30°), caméra lissée : " + sautC +
+        " m au plus par 0,1 m" + (noy ? ", ciel gardé à +" + EAU_CIEL_COURTE.toFixed(2) + " m (suivi par la caméra), œil " +
+        "dessous" : ", ciel descendu d'autant") + ", ressortie",
+        { ici: courte.ici, pente: degC, saut: sautC, sortie: courte.sortie });
+    }
     // 4) Animation : 30 images par seconde au plus, seulement de l'eau en vue.
     const anim = await page.evaluate(async function (q) {
       const K = window.KtaVue3D, lire = function () { const e = K.etat(); return { n: e.eau.anime.images, t: e.eau.anime.temps,
@@ -14718,7 +14739,7 @@ async function sectionEau(nav) {
       return { images: b.eau.anime.images - a.eau.anime.images, boucle: b.boucle.images - a.boucle.images,
         vue: b.eau.anime.vue, bassins: b.eau.bassins.length };
     }, { x: Z.g[0] - 3 });
-    verifier(r.images === 0 && r.boucle === 0 && r.vue === true && r.bassins === 6,
+    verifier(r.images === 0 && r.boucle === 0 && r.vue === true && r.bassins === 7,
       nom + "mouvement réduit demandé par l'appareil : eau en vue mais immobile au repos (aucune image)", r);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page (mouvement réduit)", t.erreurs.slice(0, 4));
   } finally {
@@ -14788,9 +14809,10 @@ async function perfEau(nav) {
 // Captures de l'eau (KTA_V3D_CAPTURES ; relevé fictif) : PC 1024 px puis téléphone 390 px.
 async function capturesEau(page) {
   const Z = EAU_ZONES;
-  // Eaux de loin (dos aux eaux de l'est, vers la courte, la flaque sans cran et la noyée), profonde depuis la rive,
-  // à mi-pente de sa berge, au fond ; noyée depuis la rive et dedans.
-  const vues = [["loin", Z.c[1] + 6, 270, "galerie", 0], ["flaque-bord", Z.f[0] - 2.5, 90, "galerie", 0],
+  // Eaux de loin (vers l'ouest : les deux courtes, la flaque sans cran et la noyée), profonde et noyée courtes depuis
+  // la rive, profonde depuis la rive, à mi-pente de sa berge, au fond ; noyée depuis la rive et dedans.
+  const vues = [["loin", Z.m[0] - 3, 270, "galerie", 0], ["flaque-bord", Z.f[0] - 2.5, 90, "galerie", 0],
+    ["courte-bord", Z.c[0] - 2.5, 90, "galerie", 0], ["noyee-courte-bord", Z.cn[0] - 2.5, 90, "galerie", 0],
     ["profonde-bord", Z.p[0] - 2.5, 90, "galerie", 0], ["profonde-mi-pente", Z.p[0] + EAU_BERGE(1.5) / 2, 90, "galerie", 0],
     ["profonde-fond", (Z.p[0] + Z.p[1]) / 2 - 0.5, 90, "galerie", 0],
     ["noyee-bord", Z.n[0] - 3.5, 90, "galerie", 0], ["noyee-dedans", (Z.n[0] + Z.n[1]) / 2 - 1, 90, "galerie", 0],
