@@ -1936,9 +1936,10 @@
   // `rayon` (m) par défaut, bornes ; `grande` : facteur du rayon une fois agrandie ; `fenetre` : demi-côté du fond en
   // rayons montrés ; `ms` entre deux mises à jour ; `bouge` (m) ; `densite` : pixels par px CSS au plus ; `fondMax` :
   // côté du fond (px) ; `cone` : demi-angle du cône (°) ; `traitM` : largeur d'un tracé (m), jamais moins de
-  // `traitPx` px CSS ; `poiPx` : rayon d'une pastille de POI (px CSS).
+  // `traitPx` px CSS ; `poiPx` : rayon d'une pastille de POI (px CSS) ; `altPx` : diamètre des points de l'autre
+  // trajet (px CSS).
   const MINI_CARTE = { rayon: 30, min: 10, max: 100, grande: 2, fenetre: 3, ms: 100, bouge: 0.3, densite: 2,
-    fondMax: 2048, cone: 35, traitM: 1, traitPx: 1.5, poiPx: 8, voisinAlpha: 0.35,
+    fondMax: 2048, cone: 35, traitM: 1, traitPx: 1.5, poiPx: 8, voisinAlpha: 0.35, altPx: 3,
     // Masse au sol : opacité du sable = masse[0] + masse[1] × |cran| (¼ clair → ¾ dense) ; sol abaissé : creux.
     masse: [0.2, 0.7], creux: 0.12 };
   let _rayonMiniCarte = MINI_CARTE.rayon;   // retenu tant que la page vit (vue refermée puis rouverte)
@@ -2135,9 +2136,24 @@
     if (e.mc) e.mc.fondSale = true;
   }
 
-  // Itinéraire du niveau (_itiDuNiveau : morceaux avec leurs abscisses en px) et ses marqueurs, en mètres.
-  function _itiMiniCarte(morceaux) {
+  // Itinéraire du niveau (_itiDuNiveau : morceaux avec leurs abscisses en px) et ses marqueurs, en mètres. Les morceaux
+  // marqués `alternative` (autre trajet comparé, proposé au carrefour ou gardé : ses seuls écarts, itiAlternative.js >
+  // trace) vont à part, `alt`, avec le style canon `calcules/itinerary-alt` lu ici (pas à chaque image).
+  function _itiMiniCarte(tous) {
     const e = _e, sc = e.sc, road = _itineraire(), marques = [];
+    const enMetres = function (r) {
+      const pts = [], abs = [];
+      r.points.forEach(function (q, i) {
+        if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return;
+        pts.push(q.x / sc, q.y / sc);
+        abs.push(r.abscisses ? r.abscisses[i] : 0);
+      });
+      return { pts: pts, abs: abs };
+    };
+    const morceaux = (tous || []).filter(function (r) { return !r.alternative; });
+    const alt = (tous || []).filter(function (r) { return r.alternative; }).map(enMetres);
+    const styleAlt = alt.length && typeof window.ktaResolveStyle === "function"
+      ? window.ktaResolveStyle("calcules", "itinerary-alt", { flat: true }) : null;
     const auNiveau = function (n) { return e.niveau === null || n === e.niveau; };
     if (road) {
       (Array.isArray(road.raccords) ? road.raccords : []).forEach(function (r) {
@@ -2152,15 +2168,8 @@
         marques.push({ x: fin.x / sc, z: fin.y / sc, genre: "arrivee" });
       }
     }
-    e.mcIti = { morceaux: (morceaux || []).map(function (r) {
-      const pts = [], abs = [];
-      r.points.forEach(function (q, i) {
-        if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return;
-        pts.push(q.x / sc, q.y / sc);
-        abs.push(r.abscisses ? r.abscisses[i] : 0);
-      });
-      return { pts: pts, abs: abs };
-    }), marques: marques };
+    e.mcIti = { morceaux: morceaux.map(enMetres), marques: marques, alt: alt,
+      styleAlt: styleAlt && styleAlt.color ? styleAlt : null };
     if (e.mc) e.mc.sale = true;
   }
 
@@ -2434,8 +2443,29 @@
     ctx.drawImage(m.fond, 0, 0);
     const M = _matriceMiniCarte(x, z, k, S);
     ctx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
-    // Itinéraire : ruban de la couleur de celui de la scène, liseré sombre (lisible sur un tracé de même teinte).
     const it = e.mcIti;
+    // Autre trajet (ses écarts) SOUS l'itinéraire : points ronds du canon sur un halo en points plus larges, comme la
+    // carte (itiAlternative.js > montrer) ; écart des points et largeurs donnés en px CSS, ramenés en mètres (matrice M).
+    if (it && it.alt.length && it.styleAlt) {
+      const sa = it.styleAlt, w = MINI_CARTE.altPx, pas = w / 6;
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.setLineDash([pas * d / k, 11 * pas * d / k]);
+      [[sa.halo, w + 2], [sa.color, w]].forEach(function (c) {
+        if (!c[0]) return;
+        ctx.strokeStyle = c[0];
+        ctx.lineWidth = c[1] * d / k;
+        ctx.beginPath();
+        it.alt.forEach(function (mo) {
+          const p = mo.pts;
+          for (let i = 0; i + 1 < p.length; i += 2) {
+            if (i === 0) ctx.moveTo(p[i], p[i + 1]); else ctx.lineTo(p[i], p[i + 1]);
+          }
+        });
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+    }
+    // Itinéraire : ruban de la couleur de celui de la scène, liseré sombre (lisible sur un tracé de même teinte).
     if (it && it.morceaux.length) {
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       [[j.fond, 4], [ruban, 2.2]].forEach(function (c) {
@@ -2576,7 +2606,7 @@
       pois: e.mcDonnees ? e.mcDonnees.pois.map(function (q) { return q.genre; }) : [],
       formes: fm.filter(function (f) { return !f.voisin; }).length, zones: m.f ? m.f.zones : [],
       voisins: fm.filter(function (f) { return f.voisin; }).map(function (f) { return f.voisin; }),
-      iti: e.mcIti ? { morceaux: e.mcIti.morceaux.length, marques: e.mcIti.marques.length,
+      iti: e.mcIti ? { morceaux: e.mcIti.morceaux.length, marques: e.mcIti.marques.length, alt: e.mcIti.alt.length,
         cible: !!_pointItiMiniCarte(e.mcCible) } : null,
       boite: { x: r.left, y: r.top, w: r.width, h: r.height },
       cote: !!m.el.parentNode && m.el.parentNode.classList.contains("kta-v3d-mc-cote"),

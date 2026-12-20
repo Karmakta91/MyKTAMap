@@ -704,7 +704,7 @@
     delete e.rubans.itineraireAlternatif;
     e.itiChevrons = 0;
     _poserTuilesIti(iti);
-    _itiMiniCarte(iti.filter(function (r) { return !r.alternative; }));
+    _itiMiniCarte(iti);
     _gererTuiles(true);
     _majMarqueursIti();
     _majItiPentes();
