@@ -596,6 +596,28 @@ async function suite(nav) {
     b = await lireB();
     verifier(!b.bouton && !b.trace, "carrefour passé : proposition et pointillé retirés", b);
 
+    // Eau, aucune case cochée : une eau PROFONDE fait toujours proposer l'autre sortie ; genoux-cuisses, non.
+    for (const cas of [{ cran: "profonde", propose: true }, { cran: "genoux", propose: false }]) {
+      await prefs(page, { eviterEauCrans: [] });
+      await semer(page, { eau: cas.cran });
+      await yAller(page);
+      await page.evaluate(function () {
+        const c = document.querySelector('#kta-iti-eau-fenetre [data-iti-eau="continuer"]'); if (c) c.click();
+      });
+      await marcher(0, 30);
+      if (cas.propose) {
+        await attendre(page, function () { return !!document.querySelector('#kta-guid-bandeau [data-guid-action="alternative"]'); }, 15000)
+          .catch(function () {});
+      } else {
+        await page.waitForTimeout(2500);
+      }
+      await marcher(30, 45);
+      b = await lireB();
+      verifier(cas.propose ? (!!b.bouton && b.trace === "carrefour") : (!b.bouton && !b.trace),
+        "eau " + cas.cran + " après le carrefour, aucune case cochée : " + (cas.propose ? "autre sortie proposée"
+          : "rien de proposé"), b);
+    }
+
     // Sans obstacle : examiné, rien de proposé.
     await semer(page, { chatiere: false });
     await yAller(page);

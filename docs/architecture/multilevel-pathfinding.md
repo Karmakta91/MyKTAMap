@@ -866,8 +866,8 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   sans cran renseigné = « Profondeur inconnue », sa propre case ; une Noyée traversée (case « Respecter… » décochée)
   compte comme Profonde. Le résultat garde `eviter.eauCrans` (`eviter.eau` = au moins un) : `textesPassages` ne dit
   « aucun autre chemin ne l'évite » que pour les crans cochés, et ne parle de flaque ou d'eau sans cran que si leur
-  case l'était. L'autre sortie proposée au carrefour (`itiAlternative.js > carrefour`) ne compte une eau comme
-  obstacle que si son cran est coché. Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`) ne
+  case l'était. L'autre sortie proposée au carrefour (`itiAlternative.js > carrefour`) compte toujours une eau
+  profonde comme obstacle, les autres crans seulement s'ils sont cochés. Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`) ne
   compte pas, comme pour les zones à coût. Le brancard
   (Secours « Évacuer ») et les voitures de `cavale` (`passagesDesSegments` : genoux et profonde seulement) ne lisent
   pas la case.

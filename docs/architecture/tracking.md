@@ -1531,8 +1531,8 @@ demi-tours en 350 m sous 4 m de bruit).
   prefs, { discret })` (`interfaceItineraire.js` : mêmes options du moteur que « Y aller », `_optsEvitement`, et
   mêmes champs de guidage, `_champsGuidage`) et compare (`comparer`) : distance (raccords compris), temps à l'allure et
   aux pauses de l'itinéraire (`getItiTempsMinutes`, ralentissements compris), catégories traversées (`obstacles` :
-  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau genoux / profonde / autre (flaque ou
-  cran non renseigné, `eau`), passage bas ;
+  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau par cran (`eauProfonde`, `eauGenoux`,
+  `eauFlaque`, `eauInconnue` : cran non renseigné), passage bas ;
   `Pathfinder.controle` pour Comblé et effondrement), `evites` / `ajoutes`, `identique`. Le trajet complet rendu est
   prêt à prendre (`prendre` → `itineraireActiverRoad`, le guidage se réinitialise sur lui). L'autre trajet est dessiné
   par `montrer` (style canon `calcules/itinerary-alt` : magenta de la charte en points ronds sur un halo sombre, pour le
@@ -1570,7 +1570,9 @@ demi-tours en 350 m sous 4 m de bruit).
   pour chaque autre sortie (au plus 2, ni celle prise ni celle d'où l'on vient), un trajet depuis un départ posé à 6 m
   au-delà du bord du carrefour dans l'axe de la sortie (cases « Éviter » cochées) ; une sortie compte si le départ se
   cale à ≤ 2 m, part dans l'axe, ne revient pas par le carrefour, ne passe près d'aucun point à éviter, et **évite une
-  catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. La proposition est une action discrète du
+  catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. ⚠️ contrat (décision produit) : une eau
+  **profonde** compte toujours (une proposition, jamais forcée, comme l'avertissement au départ) ; flaque,
+  genoux-cuisses et profondeur inconnue seulement si leur cran est coché dans « Éviter : eau ». La proposition est une action discrète du
   bandeau (`etat().actions`, id `alternative`, lue aussi par la vue 3D en suivi) ; `agir("alternative")` la prend ;
   retirée une fois l'abscisse de sortie du carrefour dépassée de `ZONE_ECART_M`. Consignes de carrefour : `construire`
   y range `sorties`, `capIn`, `capOut`, `sOut` et `centre`. **Coût** : ⚠️ contrat — en marche, le calcul ne fige

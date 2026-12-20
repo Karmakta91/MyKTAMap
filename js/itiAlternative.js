@@ -596,8 +596,9 @@
   // entrée comprise), suite (de l'entrée à l'arrivée), niveau }. Un calcul par autre sortie (MAX_SORTIES au plus),
   // départ posé à DEPART_SORTIE_M au-delà du bord du carrefour dans l'axe de la sortie, cases « Éviter » cochées. Une
   // sortie n'est proposée que si elle évite un obstacle que la suite traverse, sans en ajouter, et sans revenir par
-  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. Une eau ne compte que si son cran est coché
-  // dans « Éviter : eau » (décision produit) : sans case, elle ne vaut pas un détour proposé d'office.
+  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. ⚠️ contrat (décision produit) : une eau
+  // PROFONDE compte toujours (une proposition, jamais forcée, comme l'avertissement au départ) ; flaque, genoux-cuisses
+  // et profondeur inconnue seulement si leur cran est coché dans « Éviter : eau ».
   // ⚠️ contrat : calcul par tranches (TRANCHE_MS, `c.annule()` → true : abandon, carrefour passé ou itinéraire
   // changé), jamais une longue tâche ; `c.stats` reçoit { tranches, maxMs } (mesure du checkup).
   // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
@@ -636,9 +637,10 @@
       if (Math.abs(_norm180(_cap(centre, r.result.path[0]) - cap)) > CAP_SORTIE_DEG) continue;
       const rayon = (c.centre.r || 0) + RETOUR_M * e;
       if (r.result.path.some(function (q) { return Math.hypot(q.x - centre.x, q.y - centre.y) < rayon; })) continue;
-      // Une eau ne compte que si son cran est coché (décision produit : prendre la flaque, éviter le reste…).
       const crans = _crans(base);
-      const compte = function (cat) { return !CRAN_DE_CAT[cat] || crans.indexOf(CRAN_DE_CAT[cat]) >= 0; };
+      const compte = function (cat) {
+        return !CRAN_DE_CAT[cat] || cat === "eauProfonde" || crans.indexOf(CRAN_DE_CAT[cat]) >= 0;
+      };
       if (!r.cmp.evites.some(compte) || r.cmp.ajoutes.some(compte) || r.cmp.identique) continue;
       const rayonEv = Number(base.radius) > 0 ? Number(base.radius) : 0;
       const pres = (base.points || []).some(function (ap) {
