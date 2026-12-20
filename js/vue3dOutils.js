@@ -3225,6 +3225,8 @@
       _noterItineraire();
       e.itiChange = true; e.guidageForce = true; e.apS = undefined;
     });
+    // Autre trajet comparé montré ou retiré (itiAlternative.js) : ses tuiles refaites avec celles de l'itinéraire.
+    on(window, "kta:itiAlternativeChange", function () { e.itiChange = true; e.guidageForce = true; });
     // Réglage du guidage changé (🪧 du menu Tracker ouvert devant la vue, croix, 🪧 de ⚙️) : bouton, bandeau et
     // chevrons relus aussitôt.
     on(window, "kta:guidagePrefChange", function () { _appliquerGuidage(); });

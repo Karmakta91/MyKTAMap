@@ -1526,6 +1526,22 @@ demi-tours en 350 m sous 4 m de bruit).
   urgence, évacuation, suite inter-plans gardées), sans indicateur ni toast, résultat `{ ok, raison }` ; jamais de
   clôture ni de parcours d'équipe ; résultat jeté si l'itinéraire actif a changé pendant le calcul ou si `valide()`
   rend false ; pas de chemin → itinéraire gardé (`raison: "chemin"`).
+- **Deuxième trajet comparé** (`js/itiAlternative.js`, QCM du 20/12/2026, `ETUDE_GUIDAGE.md`) : une seule fonction,
+  `ItiAlternative.calculerEtComparer(road, depart, prefs, opts)`, calcule par la prise `itineraireCalculerAvec(waypoints,
+  prefs, { discret })` (`interfaceItineraire.js` : mêmes options du moteur que « Y aller », `_optsEvitement`, et
+  mêmes champs de guidage, `_champsGuidage`) et compare (`comparer`) : distance (raccords compris), temps à l'allure et
+  aux pauses de l'itinéraire (`getItiTempsMinutes`, ralentissements compris), catégories traversées (`obstacles` :
+  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau genoux / profonde, passage bas ;
+  `Pathfinder.controle` pour Comblé et effondrement), `evites` / `ajoutes`, `identique`. Le trajet complet rendu est
+  prêt à prendre (`prendre` → `itineraireActiverRoad`, le guidage se réinitialise sur lui). L'autre trajet est dessiné
+  par `montrer` (style canon `traces/itinerary` en pointillé, plus fin) et rendu à la vue 3D par `trace()` +
+  `kta:itiAlternativeChange` (ruban en tirets sans chevrons, `vue3d.js > _rubanAlternatif`, hors mini-carte).
+  **Au départ** : `itineraireYAller` appelle `ItiAlternative.proposer(road)` (pas en urgence ni évacuation) → bandeau
+  `.kta-racc-bandeau` « Ajouter des évitements » → fenêtre `ktaFenetre` (cases lues dans `itineraireGetAvoidPrefs`,
+  rien d'écrit avant le choix) → comparaison, **Garder** (rien n'est écrit) / **Prendre** (préférences écrites par
+  `itineraireSetAvoidPrefs`) ; même trajet → « rien ne change » ou « aucun autre chemin » (préférences écrites : elles
+  ne changent pas le trajet) ; calcul en échec → « aucun chemin », l'actuel gardé. Le bandeau se ferme si
+  l'itinéraire change ailleurs (`kta:itineraireChange`). Contrôle : `scripts/smoke/checkup-iti-alternative.js`.
 - **Pas de « mode Navigation »** : livré puis retiré le 27/09/2026 (KARMA 3:a). Le guidage ne touche NI
   `MapBearing` NI `WakeLock` : « Plan orienté » (menu Tracker) et l'écran allumé (Réglages) restent les seuls
   interrupteurs — un doublon sans libellé dans le bandeau n'était pas lisible.

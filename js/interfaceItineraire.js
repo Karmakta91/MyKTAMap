@@ -367,6 +367,8 @@ window.itineraireYAller = function(x, y, nom, opts) {
       if (alerteZones) _toastIti("⚠️ " + alerteZones, "warn");
       // Passage qu'une case « Éviter : … » visait, pris faute d'autre chemin : on le dit aussi.
       _textesPassagesTrajet(result.path, result.eviter, true).forEach(function(txt) { _toastIti("⚠️ " + txt, "warn"); });
+      // Bandeau « Ajouter des évitements » (itiAlternative.js) : jamais pour une sortie d'urgence ni une évacuation.
+      if (!opts.urgence && !opts.evacuation && window.ItiAlternative) window.ItiAlternative.proposer(newRoad);
 
     } catch(err) {
       window.ktaAlerte(window.I18n.t("iti.err.compute", { err: (err.message || err) }), { type: "erreur" });
@@ -1294,6 +1296,26 @@ function _setItiAvoidPrefs(prefs) {
     localStorage.setItem(_itiAvoidLsKey(), JSON.stringify(prefs));
   } catch(e) {}
 }
+// ⚠️ contrat : le seul jeu de préférences d'évitement ; itiAlternative.js le lit et l'écrit par ces deux fonctions.
+window.itineraireGetAvoidPrefs = _getItiAvoidPrefs;
+window.itineraireSetAvoidPrefs = _setItiAvoidPrefs;
+window.itineraireTextesPassages = _textesPassagesTrajet;
+
+// Trajet calculé avec des préférences données, sans rien remplacer (alternative comparée, itiAlternative.js) : mêmes
+// options du moteur que Y aller (_optsEvitement) et mêmes champs de guidage (_champsGuidage). `opts.discret` : sans
+// indicateur de calcul (en marche). → Promise<{ result, road }> ; rejetée s'il n'y a pas de chemin.
+window.itineraireCalculerAvec = async function(waypoints, avoidPrefs, opts) {
+  opts = opts || {};
+  if (!window.Pathfinder || !Array.isArray(waypoints) || waypoints.length < 2) throw new Error("pathfinder");
+  const result = await (opts.discret ? _sansIndicateur : _withItiComputeLoader)(function() {
+    return window.Pathfinder.computeRoute(waypoints, _optsEvitement(avoidPrefs || _getItiAvoidPrefs(), null));
+  });
+  const road = Object.assign({
+    type: "itinerary", points: result.path,
+    waypoints: waypoints.map(function(w) { return Object.assign({}, w); })
+  }, _champsGuidage(result));
+  return { result: result, road: road };
+};
 
 // Types de zones à éviter (une case par TYPE, pas par instance) : window.getAvoidableZoneTypes()
 // (types des zones session + embarquées, sauf les types durs et à coût : pathfinder.js > TYPES_ZONES_DURS,

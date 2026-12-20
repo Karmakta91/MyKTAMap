@@ -1,0 +1,551 @@
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+
+// itiAlternative.js — un deuxième trajet comparé à l'itinéraire actif, montré à côté de lui avant d'être pris : au
+//   départ de « Y aller » (bandeau « Ajouter des évitements », petite fenêtre des cases) et en marche, à l'approche
+//   d'un carrefour (itiGuidage.js le demande : carrefour()).
+// Expose window.ItiAlternative : calculerEtComparer(road, depart, prefs, opts) (la fonction partagée des deux cas) ·
+//   obstacles(points) · comparer(actuel, alt) · texteComparaison(cmp) / texteDetail(cmp) · carrefour(road, c) ·
+//   proposer(road) (bandeau de Y aller) · ouvrirFenetre() · montrer(points, opts) / retirer(proprio) (pointillé de
+//   la carte ; trace() le rend à la vue 3D, signal `kta:itiAlternativeChange`) · prendre(road) · etat() (checkups).
+// ⚠️ contrat : jamais pour une sortie d'urgence, une évacuation ni un parcours d'équipe (road.urgence / evacuation /
+//   secours). Un seul jeu de préférences, celui de la fenêtre Itinéraire (itineraireGetAvoidPrefs) : les cases de la
+//   petite fenêtre y sont écrites quand le trajet qui les suit est pris (ou ne change rien), jamais sur « Garder ».
+// 🩸 Le calcul bloque le fil 1 à 3 s sur un réseau dense : en marche, un seul examen par carrefour, au plus
+//   MAX_SORTIES calculs, lancé hors du pas (setTimeout) ; jamais pendant qu'une comparaison est montrée.
+// Doc : docs/architecture/tracking.md § Guidage (alternatives) · docs/ETUDE_GUIDAGE.md · checkup :
+//   scripts/smoke/checkup-iti-alternative.js
+
+(function () {
+  "use strict";
+
+  const A = {};
+  const SEUIL_M = 0.5;               // moins de 0,5 m d'eau ou de passage bas : rien (comme textesPassages)
+  const IDENTIQUE_PX = 1;
+  const DEPART_SORTIE_M = 6;         // départ de l'autre sortie, compté depuis le bord du carrefour
+  const SNAP_SORTIE_M = 2;           // départ calé plus loin que ça : ce n'est pas la galerie de cette sortie
+  const RETOUR_M = 3;                // trajet qui repasse si près du centre : il revient par le carrefour
+  const CAP_SORTIE_DEG = 25;
+  const REVERS_DEG = 30;             // même tolérance que itiGuidage.js > REVERS_DEG
+  const TOUT_DROIT_DEG = 25;
+  const MAX_SORTIES = 2;
+  const CATS = ["chatiere", "eauProfonde", "eauGenoux", "bas", "comble", "effondrement"];
+  const HAUT = 'style="min-height:36px;"';   // cible au doigt ≥ 32 px (charte), boutons du bandeau et de la fenêtre
+
+  function _t(k, p) { return window.I18n.t(k, p); }
+  function _esc(s) { return window.ktaEsc(s); }
+  function _ico(n) { return typeof window.ktaIcone === "function" ? window.ktaIcone(n) : ""; }
+  function _echelle() {
+    const s = window.APP_CONFIG && Number(window.APP_CONFIG.scale);
+    return s > 0 ? s : 1;
+  }
+  function _mlOn() { return !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true); }
+  function _norm180(d) { return ((d + 180) % 360 + 360) % 360 - 180; }
+  function _cap(a, b) { return (Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI + 360) % 360; }
+  function _longueurPx(pts) {
+    let L = 0;
+    for (let i = 1; i < (pts || []).length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return L;
+  }
+  function _raccords(road) { return Array.isArray(road && road.raccords) ? road.raccords : []; }
+  function _raccordPx(road, role) {
+    const r = _raccords(road).find(function (x) { return x.role === role; });
+    return r ? (Number(r.distPx) || 0) : 0;
+  }
+  function _toast(msg, type) {
+    if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") window.OOMGuard.showToast(msg, type);
+  }
+  function _signaler() {
+    try { window.dispatchEvent(new CustomEvent("kta:itiAlternativeChange", { detail: { trace: A.trace() } })); }
+    catch (e) { console.warn("[ItiAlternative] signal :", e); }
+  }
+  function _interdit(road) { return !road || !!(road.urgence || road.evacuation || road.secours); }
+
+  const _etat = { calculs: 0, examens: 0, prises: 0, gardes: 0 };
+
+  // ── Ce qu'un trajet traverse ──
+  // Mêmes mesures que la fenêtre Itinéraire et la feuille de route (pathfinder.js > resumeMasseTrajet) ; les zones à
+  // coût (Comblé, effondrement) par les tests du graphe (Pathfinder.controle). → mètres et nombre de chatières (sous
+  // 1 m ou de hauteur inconnue, celles que vise la case), `extraM` = ralentissement compté dans le temps.
+  function obstacles(points) {
+    const out = { chatieres: 0, eauProfondeM: 0, eauGenouxM: 0, basM: 0, combleM: 0, effondrementM: 0, extraM: 0 };
+    const P = window.Pathfinder, e = _echelle();
+    if (!P || !Array.isArray(points) || points.length < 2) return out;
+    const r = P.resumeMasseTrajet(points);
+    const seuilCh = P.PASSAGES ? P.PASSAGES.SEUIL_CHATIERE_M : 1;
+    out.chatieres = (r.chatieres || []).filter(function (c) { return !(typeof c.h === "number" && c.h >= seuilCh); })
+      .length;
+    out.eauProfondeM = (r.eauProfondePx || 0) / e;
+    out.eauGenouxM = (r.eauGenouxPx || 0) / e;
+    out.basM = (r.basPx || 0) / e;
+    out.extraM = (r.extraPx || 0) / e;
+    const C = P.controle;
+    if (!C || typeof C.zonesCoutDuPlan !== "function") return out;
+    const ml = _mlOn();
+    C.zonesCoutDuPlan().forEach(function (z) {
+      const type = z.objet && z.objet.type;
+      if (type !== "remblais" && type !== "effondrement") return;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      z.points.forEach(function (q) {
+        x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+      });
+      let px = 0;
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i];
+        if (Math.max(a.x, b.x) < x0 || Math.min(a.x, b.x) > x1) continue;
+        if (Math.max(a.y, b.y) < y0 || Math.min(a.y, b.y) > y1) continue;
+        if (ml) {
+          if (!(Number.isInteger(a.level) && a.level === b.level)) continue;
+          if (Array.isArray(z.niveaux) && z.niveaux.indexOf(a.level) < 0) continue;
+        }
+        px += C.longueurDansPolygone(a, b, z.points);
+      }
+      if (type === "remblais") out.combleM += px / e; else out.effondrementM += px / e;
+    });
+    return out;
+  }
+
+  function _presents(o) {
+    const P = window.Pathfinder;
+    const tol = (P && P.controle && P.controle.TOLERANCE_ZONE_COUT_M) || 1;
+    return { chatiere: o.chatieres > 0, eauProfonde: o.eauProfondeM >= SEUIL_M, eauGenoux: o.eauGenouxM >= SEUIL_M,
+             bas: o.basM >= SEUIL_M, comble: o.combleM >= tol, effondrement: o.effondrementM >= tol };
+  }
+
+  function _tempsMin(m, nbWp) {
+    if (typeof window.getItiTempsMinutes === "function") return window.getItiTempsMinutes(m, nbWp);
+    return m / 50;
+  }
+
+  function _memeTrajet(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y) > IDENTIQUE_PX) return false;
+    }
+    return true;
+  }
+
+  // actuel / alt = { points, raccordsPx (vol d'oiseau compté avec, px), etapes (intermédiaires, pour les pauses) }.
+  // ⚠️ contrat : temps à l'allure et avec les pauses de l'itinéraire (getItiTempsMinutes), ralentissements compris,
+  // comme le libellé de l'itinéraire et l'encart du guidage ; les deux trajets ont les mêmes étapes, donc les mêmes
+  // pauses. → { identique, distActuelM, distAltM, dDistM, tempsActuelMin, tempsAltMin, dMin, evites, ajoutes,
+  // obsActuel, obsAlt } ; `evites` / `ajoutes` : catégories de CATS.
+  function comparer(actuel, alt) {
+    const e = _echelle();
+    const oa = obstacles(actuel.points), ob = obstacles(alt.points);
+    const da = (_longueurPx(actuel.points) + (actuel.raccordsPx || 0)) / e;
+    const db = (_longueurPx(alt.points) + (alt.raccordsPx || 0)) / e;
+    const nb = 2 + (actuel.etapes || 0);
+    const ta = _tempsMin(da + oa.extraM, nb), tb = _tempsMin(db + ob.extraM, nb);
+    const pa = _presents(oa), pb = _presents(ob);
+    return {
+      identique: _memeTrajet(actuel.points, alt.points),
+      distActuelM: da, distAltM: db, dDistM: db - da, tempsActuelMin: ta, tempsAltMin: tb, dMin: tb - ta,
+      evites: CATS.filter(function (c) { return pa[c] && !pb[c]; }),
+      ajoutes: CATS.filter(function (c) { return !pa[c] && pb[c]; }),
+      obsActuel: oa, obsAlt: ob
+    };
+  }
+
+  // ── Textes ──
+  function _liste(items) {
+    if (items.length <= 1) return items.join("");
+    return items.slice(0, -1).join(", ") + " " + _t("iti.alt.et") + " " + items[items.length - 1];
+  }
+  function _libelle(cat, o) {
+    if (cat === "chatiere") {
+      return o.chatieres > 1 ? _t("iti.alt.obs.chatiereN", { n: o.chatieres }) : _t("iti.alt.obs.chatiere1");
+    }
+    return _t("iti.alt.obs." + cat);
+  }
+  // « 2 chatières et l'eau profonde » : catégories `cats` nommées d'après les mesures `o`.
+  function _listeCats(cats, o) { return _liste(cats.map(function (c) { return _libelle(c, o); })); }
+  function _texteEffet(cmp) {
+    const parts = [];
+    if (cmp.evites.length) {
+      parts.push(_t("iti.alt.evite", { liste: _listeCats(cmp.evites, cmp.obsActuel) }));
+    }
+    if (cmp.ajoutes.length) {
+      parts.push(_t("iti.alt.passePar", { liste: _listeCats(cmp.ajoutes, cmp.obsAlt) }));
+    }
+    return parts.length ? parts.join(" ; ") : _t("iti.alt.memesPassages");
+  }
+  function _texteDistance(cmp) {
+    const d = cmp.dDistM;
+    if (Math.abs(d) < 1) return _t("iti.alt.memeDistance");
+    return (d > 0 ? "+" : "−") + window.formatDistance(Math.abs(d), 0);
+  }
+  function _texteTemps(cmp) {
+    const m = Math.round(cmp.dMin);
+    if (m === 0) return _t("iti.alt.memeTemps");
+    return (m > 0 ? "+" : "−") + _t("iti.alt.minutes", { n: Math.abs(m) });
+  }
+  // « +120 m, +3 min — évite 2 chatières et l'eau profonde ».
+  function texteComparaison(cmp) {
+    return _t("iti.alt.ligne", { ecart: _texteDistance(cmp) + ", " + _texteTemps(cmp), effet: _texteEffet(cmp) });
+  }
+  // « évite l'eau profonde, +2 min » (ligne du bandeau de guidage).
+  function texteDetail(cmp) { return _t("iti.alt.detail", { effet: _texteEffet(cmp), temps: _texteTemps(cmp) }); }
+
+  // ── La fonction partagée : calculer un deuxième trajet et le comparer ──
+  // `depart` = { waypoints (départ → arrivée du calcul), prefixe (points du trajet actuel gardés devant le calcul ;
+  // [] au départ), lien (points entre le préfixe et le calcul, comptés dans la comparaison), actuel (points du trajet
+  // actuel comparés), etapes }. `prefs` : préférences d'évitement du calcul. opts.discret : sans indicateur.
+  // → Promise<{ ok: true, road (trajet complet, prêt à prendre), result, cmp } | { ok: false, raison: "chemin" }>.
+  async function calculerEtComparer(road, depart, prefs, opts) {
+    if (typeof window.itineraireCalculerAvec !== "function") return { ok: false, raison: "chemin" };
+    _etat.calculs++;
+    let calc;
+    try { calc = await window.itineraireCalculerAvec(depart.waypoints, prefs, { discret: !!(opts && opts.discret) }); }
+    catch (err) { return { ok: false, raison: "chemin", err: (err && err.message) || String(err) }; }
+    const prefixe = depart.prefixe || [], lien = depart.lien || [];
+    let complet = calc.road;
+    if (prefixe.length) {
+      const dep = _raccords(road).filter(function (x) { return x.role === "depart"; });
+      const arr = _raccords(calc.road).filter(function (x) { return x.role === "arrivee"; });
+      complet = Object.assign({}, calc.road, {
+        points: prefixe.concat(lien, calc.road.points),
+        waypoints: (road.waypoints || []).map(function (w) { return Object.assign({}, w); }),
+        raccords: dep.concat(arr),
+        carrefours: (road.carrefours || []).concat(calc.road.carrefours || [])
+      });
+      if (road.suite) complet.suite = road.suite;
+    }
+    const cmp = comparer(
+      { points: depart.actuel, raccordsPx: prefixe.length ? _raccordPx(road, "arrivee") : _raccordsTotal(road),
+        etapes: depart.etapes || 0 },
+      { points: lien.concat(calc.road.points),
+        raccordsPx: prefixe.length ? _raccordPx(calc.road, "arrivee") : _raccordsTotal(calc.road),
+        etapes: depart.etapes || 0 });
+    return { ok: true, road: complet, result: calc.result, cmp: cmp };
+  }
+  function _raccordsTotal(road) {
+    return (window.ItiGuidage && typeof window.ItiGuidage.longueurRaccordsPx === "function")
+      ? window.ItiGuidage.longueurRaccordsPx(road) : 0;
+  }
+
+  // ── Pointillé de la carte (et de la vue 3D) ──
+  let _trace = null;   // { points, proprio: "depart" | "carrefour", couche }
+  // Style de l'itinéraire (canon), en pointillé plus fin et un peu effacé : l'autre trajet, pas le chemin suivi.
+  // `opts.onToucher` : le toucher le prend ; `opts.cadrer` : la carte cadre les deux trajets.
+  function montrer(points, opts) {
+    opts = opts || {};
+    retirer();
+    if (!Array.isArray(points) || points.length < 2) return;
+    _trace = { points: points, proprio: opts.proprio || "depart", couche: null };
+    const map = window.map;
+    if (map && typeof window.convertCoord === "function" && typeof window.ktaResolveStyle === "function") {
+      const st = window.ktaResolveStyle("traces", "itinerary") || {};
+      const base = Number(st.weight) > 0 ? Number(st.weight) : 7;
+      const couche = L.polyline(points.map(function (p) { return window.convertCoord(p.x, p.y); }), {
+        color: st.color, weight: Math.max(3, Math.round(base * 0.6)), opacity: 0.8, dashArray: "10 9",
+        lineCap: "round", interactive: typeof opts.onToucher === "function", bubblingMouseEvents: false
+      });
+      couche._ktaAlternative = true;
+      if (typeof opts.onToucher === "function") couche.on("click", function () { opts.onToucher(); });
+      couche.addTo(map);
+      _trace.couche = couche;
+      if (opts.cadrer) {
+        try {
+          const actuel = (opts.cadrer.points || []).map(function (p) { return window.convertCoord(p.x, p.y); });
+          map.fitBounds(L.latLngBounds(actuel.concat(couche.getLatLngs())),
+            { padding: [40, 40], maxZoom: map.getZoom() });
+        } catch (e) { /* carte détruite pendant le calcul */ }
+      }
+    }
+    _signaler();
+  }
+  // `proprio` : ne retire que le sien (le carrefour ne retire pas la comparaison du départ).
+  function retirer(proprio) {
+    if (!_trace || (proprio && _trace.proprio !== proprio)) return;
+    if (_trace.couche) { try { _trace.couche.remove(); } catch (e) { /* carte détruite */ } }
+    _trace = null;
+    _signaler();
+  }
+
+  // Prend un trajet calculé ici : il remplace l'itinéraire (le guidage le suit), `prefs` écrites si données.
+  function prendre(road, prefs) {
+    if (!road || typeof window.itineraireActiverRoad !== "function") return;
+    if (prefs && typeof window.itineraireSetAvoidPrefs === "function") window.itineraireSetAvoidPrefs(prefs);
+    _etat.prises++;
+    retirer();
+    window.itineraireActiverRoad(road, { silencieux: true });
+  }
+
+  // ── Au départ : bandeau de Y aller ──
+  let _yaller = null;   // { road (celui de Y aller), alt: { road, cmp, prefs } | null, message }
+  let _bandeau = null;
+
+  function proposer(road) {
+    if (_interdit(road)) return;
+    retirer();
+    _yaller = { road: road, alt: null, message: "" };
+    _peindre();
+  }
+
+  function _fermer() {
+    if (_yaller && _yaller.alt) retirer("depart");
+    _yaller = null;
+    if (_bandeau) { _bandeau.remove(); _bandeau = null; }
+  }
+
+  function _nomArrivee(road) {
+    const w = Array.isArray(road.waypoints) && road.waypoints.length ? road.waypoints[road.waypoints.length - 1] : null;
+    return (w && w.label) ? String(w.label) : _t("guid.resume.arrivee");
+  }
+
+  function _peindre() {
+    if (!_yaller) return;
+    if (!_bandeau) {
+      _bandeau = document.createElement("div");
+      _bandeau.id = "kta-iti-alt-bandeau";
+      _bandeau.className = "kta-racc-bandeau";
+      _bandeau.setAttribute("role", "status");
+      _bandeau.addEventListener("click", function (ev) {
+        const b = ev.target.closest && ev.target.closest("[data-iti-alt]");
+        if (b) _agir(b.getAttribute("data-iti-alt"));
+      });
+      document.body.appendChild(_bandeau);
+    }
+    const y = _yaller, btn = function (id, classe, texte, ico) {
+      return '<button type="button" class="kta-btn ' + classe + '" data-iti-alt="' + id + '" ' + HAUT + '>' +
+        (ico ? _ico(ico) + " " : "") + _esc(texte) + '</button>';
+    };
+    const nomFermer = _esc(_t("iti.alt.fermer"));
+    const fermer = '<button type="button" class="kta-btn kta-btn-ghost" data-iti-alt="fermer" ' + HAUT + ' title="' +
+      nomFermer + '" aria-label="' + nomFermer + '">' + _ico("x") + '</button>';
+    let info, actions;
+    if (y.alt) {
+      const inev = typeof window.itineraireTextesPassages === "function"
+        ? window.itineraireTextesPassages(y.alt.road.points, y.alt.road.eviter, true) : [];
+      info = '<strong>' + _esc(_t("iti.alt.avec")) + '</strong> ' + _esc(texteComparaison(y.alt.cmp)) +
+        inev.map(function (t) { return '<br><span class="kta-tx-warn">' + _esc(t) + '</span>'; }).join("");
+      actions = btn("garder", "kta-btn-ghost", _t("iti.alt.garder")) +
+        btn("prendre", "kta-btn-primary", _t("iti.alt.prendre"));
+    } else if (y.message) {
+      info = _esc(y.message);
+      actions = btn("ok", "kta-btn-ghost", _t("iti.alt.ok"));
+    } else {
+      info = _ico("route") + " " + _esc(_t("iti.alt.vers", { nom: _nomArrivee(y.road) }));
+      actions = btn("evitements", "kta-btn-primary", _t("iti.alt.btn"), "ban") + fermer;
+    }
+    _bandeau.innerHTML = '<span class="kta-racc-info">' + info + '</span>' +
+      '<span class="kta-racc-actions">' + actions + '</span>';
+    _bandeau.style.display = "";
+  }
+
+  function _agir(id) {
+    const y = _yaller;
+    if (!y) return;
+    if (id === "fermer") { _fermer(); return; }
+    if (id === "evitements") { ouvrirFenetre(); return; }
+    if (id === "ok") { y.message = ""; _peindre(); return; }
+    if (id === "garder") {
+      _etat.gardes++;
+      retirer("depart");
+      _fermer();
+      return;
+    }
+    if (id === "prendre" && y.alt) {
+      const alt = y.alt, effet = alt.cmp.evites.length
+        ? _t("iti.alt.pris", { liste: _listeCats(alt.cmp.evites, alt.cmp.obsActuel) })
+        : _t("iti.alt.prisSimple");
+      _yaller = null;
+      if (_bandeau) { _bandeau.remove(); _bandeau = null; }
+      prendre(alt.road, alt.prefs);
+      _toast(effet, "success");
+    }
+  }
+
+  // La 3D est-elle ouverte ? La fenêtre passe alors au-dessus d'elle.
+  function _vue3dOuverte() {
+    const v = document.getElementById("kta-vue3d");
+    return !!(v && v.isConnected && v.getClientRects().length);
+  }
+
+  // Petite fenêtre propre à Y aller : cases « Passages difficiles » et types de zones de la fenêtre Itinéraire, lues
+  // dans ses préférences ; « Comparer » calcule l'autre trajet, « Annuler » ne change rien (rien n'est écrit ici).
+  function ouvrirFenetre() {
+    if (!_yaller || typeof window.ktaFenetre !== "function") return;
+    if (typeof window.itineraireGetAvoidPrefs !== "function") return;
+    const prefs = window.itineraireGetAvoidPrefs();
+    const zones = typeof window.getAvoidableZoneTypes === "function" ? window.getAvoidableZoneTypes() : [];
+    const ligne = function (attr, val, coche, texte) {
+      return '<label class="kta-iti-avoid-zone-row" style="min-height:36px; box-sizing:border-box;">' +
+        '<input type="checkbox" ' + attr + '="' + _esc(val) + '"' + (coche ? " checked" : "") + '> ' +
+        '<span>' + _esc(texte) + '</span></label>';
+    };
+    const corps =
+      '<p class="kta-iti-help">' + _esc(_t("iti.alt.intro")) + '</p>' +
+      '<div class="kta-iti-avoid-group" style="display:flex; flex-direction:column; gap:4px;">' +
+        '<div class="kta-iti-avoid-group-titre">' + _ico("snail") + " " + _esc(_t("iti.passages.title")) + '</div>' +
+        [["eviterBas", "iti.passages.eviterBas"], ["eviterChatieres", "iti.passages.eviterChatieres"],
+         ["eviterEau", "iti.passages.eviterEau"]].map(function (c) {
+          return ligne("data-iti-alt-passage", c[0], prefs[c[0]] === true, _t(c[1]));
+        }).join("") +
+      '</div>' +
+      (zones.length
+        ? '<div class="kta-iti-avoid-group" style="display:flex; flex-direction:column; gap:4px;">' +
+            '<div class="kta-iti-avoid-group-titre">' + _ico("m-zone") + " " + _esc(_t("iti.alt.zones")) + '</div>' +
+            zones.map(function (z) {
+              return ligne("data-iti-alt-zone", z.type, prefs.zones.indexOf(z.type) >= 0, z.label);
+            }).join("") +
+          '</div>'
+        : '') +
+      '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-iti-alt-fen="plus" ' + HAUT + '>' +
+        _ico("settings") + " " + _esc(_t("iti.alt.plus")) + '</button>' +
+      '<div class="kta-modal-actions" style="margin-top:14px;">' +
+        '<button type="button" class="kta-btn kta-btn-ghost" data-iti-alt-fen="annuler" ' + HAUT + '>' +
+          _esc(_t("iti.alt.annuler")) + '</button>' +
+        '<button type="button" class="kta-btn kta-btn-primary" data-iti-alt-fen="comparer" ' + HAUT + '>' +
+          _esc(_t("iti.alt.comparer")) + '</button>' +
+      '</div>';
+    if (_bandeau) _bandeau.style.display = "none";
+    const fen = window.ktaFenetre({
+      id: "kta-iti-alt-fenetre", titre: _t("iti.alt.titre"), icone: "ban", largeur: 420, corps: corps,
+      zIndex: _vue3dOuverte() ? "sous-modale" : undefined, label: "iti-alternative",
+      onClose: function () { if (_bandeau && _yaller) _bandeau.style.display = ""; }
+    });
+    fen.corps.addEventListener("click", function (ev) {
+      const b = ev.target.closest && ev.target.closest("[data-iti-alt-fen]");
+      if (!b) return;
+      const id = b.getAttribute("data-iti-alt-fen");
+      if (id === "annuler") { fen.close("code"); return; }
+      if (id === "plus") {
+        fen.close("code");
+        if (typeof window.ouvrirItinerairModal === "function") window.ouvrirItinerairModal();
+        return;
+      }
+      if (id === "comparer") {
+        const voulu = Object.assign({}, window.itineraireGetAvoidPrefs());
+        voulu.zones = (voulu.zones || []).slice();
+        fen.corps.querySelectorAll("[data-iti-alt-passage]").forEach(function (cb) {
+          voulu[cb.getAttribute("data-iti-alt-passage")] = !!cb.checked;
+        });
+        fen.corps.querySelectorAll("[data-iti-alt-zone]").forEach(function (cb) {
+          const z = cb.getAttribute("data-iti-alt-zone"), i = voulu.zones.indexOf(z);
+          if (cb.checked && i < 0) voulu.zones.push(z);
+          else if (!cb.checked && i >= 0) voulu.zones.splice(i, 1);
+        });
+        fen.close("code");
+        _comparerDepart(voulu);
+      }
+    });
+    return fen;
+  }
+
+  // Calcul de l'autre trajet de Y aller (mêmes étapes, préférences `voulu`) puis : deux tracés et la comparaison ; même
+  // trajet → dit (rien ne change, ou aucun autre chemin), un seul tracé ; aucun chemin → dit, l'actuel gardé.
+  async function _comparerDepart(voulu) {
+    const y = _yaller;
+    if (!y) return;
+    const road = y.road;
+    const wps = (road.waypoints || []).filter(function (w) { return !w.done; })
+      .map(function (w) { return Object.assign({}, w); });
+    const r = await calculerEtComparer(road,
+      { waypoints: wps, prefixe: [], lien: [], actuel: road.points, etapes: Math.max(0, wps.length - 2) }, voulu);
+    if (_yaller !== y) return;   // fermé ou remplacé pendant le calcul
+    if (!r.ok) { y.message = _t("iti.alt.aucunChemin"); _peindre(); return; }
+    if (r.cmp.identique) {
+      // Les cases ne changent pas ce trajet : elles sont gardées (la fenêtre Itinéraire les montre cochées).
+      if (typeof window.itineraireSetAvoidPrefs === "function") window.itineraireSetAvoidPrefs(voulu);
+      const inev = typeof window.itineraireTextesPassages === "function"
+        ? window.itineraireTextesPassages(r.road.points, r.road.eviter, true) : [];
+      y.message = inev.length ? _t("iti.alt.aucunAutre") + " " + inev.join(" ") : _t("iti.alt.rienNeChange");
+      _peindre();
+      return;
+    }
+    y.alt = { road: r.road, cmp: r.cmp, prefs: voulu };
+    montrer(r.road.points, { proprio: "depart", cadrer: road, onToucher: function () { _agir("prendre"); } });
+    _peindre();
+  }
+
+  // ── En marche : l'autre sortie d'un carrefour ──
+  // `c` = { centre {x, y, r}, sorties [cap°], capIn, capOut, prefixe (points du trajet jusqu'à l'entrée du carrefour,
+  // entrée comprise), suite (de l'entrée à l'arrivée), niveau }. Un calcul par autre sortie (MAX_SORTIES au plus),
+  // départ posé à DEPART_SORTIE_M au-delà du bord du carrefour dans l'axe de la sortie, cases « Éviter » cochées. Une
+  // sortie n'est proposée que si elle évite un obstacle que la suite traverse, sans en ajouter, et sans revenir par
+  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne.
+  // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
+  async function carrefour(road, c) {
+    if (_interdit(road) || !c || !c.centre || !Array.isArray(c.sorties)) return null;
+    if (_trace && _trace.proprio === "depart") return null;
+    const wps = Array.isArray(road.waypoints) ? road.waypoints : [];
+    const arrivee = wps[wps.length - 1];
+    if (!arrivee) return null;
+    _etat.examens++;
+    const e = _echelle();
+    const base = window.itineraireGetAvoidPrefs ? window.itineraireGetAvoidPrefs() : {};
+    const prefs = Object.assign({}, base, { eviterBas: true, eviterChatieres: true, eviterEau: true });
+    const prise = c.sorties.reduce(function (m, s) {
+      return Math.abs(_norm180(s - c.capOut)) < Math.abs(_norm180(m - c.capOut)) ? s : m;
+    }, c.sorties[0]);
+    const autres = c.sorties.filter(function (s) {
+      return s !== prise && Math.abs(_norm180(s - (c.capIn + 180))) > REVERS_DEG;
+    }).slice(0, MAX_SORTIES);
+    const centre = { x: c.centre.x, y: c.centre.y };
+    if (Number.isInteger(c.niveau)) centre.level = c.niveau;
+    let mieux = null;
+    for (let k = 0; k < autres.length; k++) {
+      const cap = autres[k], d = (c.centre.r || 0) + DEPART_SORTIE_M * e, rad = cap * Math.PI / 180;
+      const dep = { x: centre.x + Math.sin(rad) * d, y: centre.y - Math.cos(rad) * d, source: "tracker",
+        label: _t("iti.wp.currentPos", { x: Math.round(centre.x), y: Math.round(centre.y) }) };
+      if (Number.isInteger(c.niveau)) dep.level = c.niveau;
+      const r = await calculerEtComparer(road, {
+        waypoints: [dep, Object.assign({}, arrivee)], prefixe: c.prefixe, lien: [centre], actuel: c.suite, etapes: 0
+      }, prefs, { discret: true });
+      if (!r.ok || !r.result.path.length) continue;
+      const rc = (r.result.raccords || [])[0];
+      if (rc && rc.distPx / e > SNAP_SORTIE_M) continue;
+      if (Math.abs(_norm180(_cap(centre, r.result.path[0]) - cap)) > CAP_SORTIE_DEG) continue;
+      const rayon = (c.centre.r || 0) + RETOUR_M * e;
+      if (r.result.path.some(function (q) { return Math.hypot(q.x - centre.x, q.y - centre.y) < rayon; })) continue;
+      if (!r.cmp.evites.length || r.cmp.ajoutes.length || r.cmp.identique) continue;
+      const rayonEv = Number(base.radius) > 0 ? Number(base.radius) : 0;
+      const pres = (base.points || []).some(function (ap) {
+        return r.result.path.some(function (q) { return Math.hypot(q.x - ap.x, q.y - ap.y) < rayonEv; });
+      });
+      if (pres) continue;
+      if (!mieux || r.cmp.dMin < mieux.cmp.dMin) mieux = Object.assign({ cap: cap }, r);
+    }
+    if (!mieux) return null;
+    const rel = _norm180(mieux.cap - c.capIn);
+    const cote = Math.abs(rel) < TOUT_DROIT_DEG ? "toutDroit" : (rel > 0 ? "droite" : "gauche");
+    return { road: mieux.road, cmp: mieux.cmp, cote: cote,
+             texte: _t("guid.alt." + cote, { detail: texteDetail(mieux.cmp) }),
+             suite: [centre].concat(mieux.result.path) };
+  }
+
+  // Itinéraire remplacé ou effacé ailleurs : le bandeau de Y aller et sa comparaison n'ont plus d'objet.
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("kta:itineraireChange", function (ev) {
+      const road = ev && ev.detail ? ev.detail.road : null;
+      if (_yaller && road !== _yaller.road) _fermer();
+    });
+    window.addEventListener("kta:avantChangementPlan", function () { _fermer(); retirer(); });
+  }
+
+  A.obstacles = obstacles;
+  A.comparer = comparer;
+  A.texteComparaison = texteComparaison;
+  A.texteDetail = texteDetail;
+  A.calculerEtComparer = calculerEtComparer;
+  A.carrefour = carrefour;
+  A.proposer = proposer;
+  A.ouvrirFenetre = ouvrirFenetre;
+  A.montrer = montrer;
+  A.retirer = retirer;
+  A.prendre = prendre;
+  // Pointillé montré (vue 3D) : { points, proprio } ou null.
+  A.trace = function () { return _trace ? { points: _trace.points, proprio: _trace.proprio } : null; };
+  A.etat = function () {
+    return Object.assign({}, _etat, {
+      bandeau: !!_bandeau, comparaison: !!(_yaller && _yaller.alt), message: _yaller ? _yaller.message : "",
+      cmp: _yaller && _yaller.alt ? _yaller.alt.cmp : null, trace: A.trace(), couche: !!(_trace && _trace.couche)
+    });
+  };
+  window.ItiAlternative = A;
+})();

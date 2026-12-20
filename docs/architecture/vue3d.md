@@ -1511,7 +1511,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   effacé ; pas sur une étape validée), **seuls** ses tuiles et ses marqueurs sont refaits (`_refaireIti`, quelques ms ;
   chevrons et bandeau relus par le guidage), jamais la scène : un recalcul en libre ne refait ni structures, ni
   parois, ni volumes (ceux que le ruban enjambe ne dépendent que des zones). Un itinéraire tracé pendant la vue (🚨,
-  fiche, recalcul du guidage) s'y montre aussitôt. Mesure (`KTA_V3D_PERF=iti KTA_V3D_TEL=1`, iPhone émulé, réseau
+  fiche, recalcul du guidage) s'y montre aussitôt. L'**autre trajet comparé** (`itiAlternative.js > trace`, au départ
+  de « Y aller », `tracking.md` § Guidage) suit la même découpe, marqué `alternative`
+  (`_itiDuNiveau`) : tirets de 0,9 m tous les 1,6 m, de la couleur du ruban, 0,6 × sa largeur, sans liseré ni
+  chevrons (`_rubanAlternatif`), hors mini-carte ; refait à `kta:itiAlternativeChange` comme à `kta:itineraireChange`. Mesure (`KTA_V3D_PERF=iti KTA_V3D_TEL=1`, iPhone émulé, réseau
   fictif de 3 120 tronçons) : le recalcul ne fige plus qu'une image, celle du calcul du chemin lui-même
   (`Pathfinder.computeRoute`, 210 à 300 ms) et du rendu de la carte (20 à 40 ms) ; l'itinéraire 3D, 2 à 12 ms.
 - **Bandeau** (décision produit) : **un seul bandeau**, celui de la carte (`#kta-guid-bandeau`, fabriqué par

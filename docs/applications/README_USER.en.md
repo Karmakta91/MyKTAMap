@@ -908,6 +908,8 @@ If no other path exists, the route goes through anyway and says so: **⚠️ Can
 
 **Difficult passages**: three boxes, unticked at first and remembered with your preferences — **Avoid: low passages < 1.5 m** (a raised floor leaving less than 1.5 m under the ceiling), **Avoid: crawlways < 1 m** (a crawlway whose clear height is under 1 m, or not set) and **Avoid: deep water** (water whose depth is "Deep"). Ticked, the route goes around that passage **whenever another way exists**; otherwise it goes through anyway and says so ("Goes through a crawlway (height unknown). No other way avoids it."). Even without a box, a crawlway slows the estimated time over its length (1.8 m): stooping between 1 and 1.8 m high, crawling below that or with no height; **knee to thigh** or **deep** water slows it too, and the Route window and the route sheet say so ("Deep water (over 1 m) for ~8 m"). A crawlway's **clear height** is entered in the point's window ("Clear height (m)" field, shown for a crawlway), a water zone's **depth** in its popup: **Unknown**, **Puddle** (under 0.3 m), **Knee to thigh** (0.3 to 1 m), **Deep** (over 1 m) or **Flooded** (sump: the gallery is full up to the ceiling); on the map, the water is a darker blue at each step. **Flooded** water is not a way through: the route always goes around it, like an Inaccessible zone, emergency exit and guidance included. Both follow the plan in **KMZ** and **GeoJSON** exports.
 
+**Add things to avoid from 🧭 Go there**: after **Go there**, a banner at the bottom of the screen offers **Add things to avoid**, without going through the Tracker menu. It opens a small window with the **Difficult passages** boxes and the **zones to avoid** of the Route window (the same settings: what you tick here is ticked there too). **Compare** computes a **second route** that respects them and shows it **dotted** next to the current one, the map framing both, with the difference: "+120 m, +3 min — avoids 2 crawlways and deep water". **Take this one** (or tap the dotted line) keeps it, guidance follows it, and the boxes are saved; **Keep the current one** changes nothing. If the boxes do not change the route, or if no other way respects them, the app says so and keeps the current route. **Cancel** closes the window without changing anything; **More options** opens the Route window (points, tags, margin). No banner for an emergency exit.
+
 ---
 
 ## 🌀 Inter-plan links
@@ -1225,7 +1227,7 @@ A tap on a **marker** shows its name, type, note and these buttons:
 | Button | What it's for |
 |---|---|
 | **📍 I am here** | Recalibrates tracking on this point and **confirms your position**: 🚨 Emergency exit and 🧭 Go there then start from here |
-| **🧭 Go there** | Calculates a route from your position to this point. Tracking stopped: **Where are you starting from?** — **My last position** (N min ago), **Set my position** on the map, or Cancel |
+| **🧭 Go there** | Calculates a route from your position to this point. Tracking stopped: **Where are you starting from?** — **My last position** (N min ago), **Set my position** on the map, or Cancel. Then the **Add things to avoid** banner compares a route that respects them |
 | **➕ Route** | Adds the point as a stop on a route |
 | **☆ Favorite** | Adds or removes the point from ⭐ Favorites |
 | **🔊** | Reads the note aloud |

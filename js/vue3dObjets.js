@@ -650,7 +650,10 @@
   // Tuile de l'itinéraire seul (_poserTuilesIti) : son ruban et ses chevrons, même matériau et même ordre que dans une tuile du plan.
   function _construireTuileIti(t) {
     const lumineux = new Lot(), groupe = new THREE.Group();
-    for (let i = 0; i < t.r.length; i++) { _compter(_e.rubans, t.r[i].type); _rubanIti(lumineux, t.r[i]); }
+    for (let i = 0; i < t.r.length; i++) {
+      _compter(_e.rubans, t.r[i].alternative ? "itineraireAlternatif" : t.r[i].type);
+      _rubanIti(lumineux, t.r[i]);
+    }
     const g = lumineux.geometrie();
     if (g) {
       const m = new THREE.Mesh(g, _e.mats.iti);
@@ -687,9 +690,10 @@
     const iti = _itiDuNiveau(sessionRoads, e.niveau);
     if (e.compte) e.compte.roads += iti.length - e.compteIti;
     delete e.rubans.itinerary;
+    delete e.rubans.itineraireAlternatif;
     e.itiChevrons = 0;
     _poserTuilesIti(iti);
-    _itiMiniCarte(iti);
+    _itiMiniCarte(iti.filter(function (r) { return !r.alternative; }));
     _gererTuiles(true);
     _majMarqueursIti();
     _majItiPentes();

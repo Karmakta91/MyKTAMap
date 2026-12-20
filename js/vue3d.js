@@ -591,10 +591,15 @@
   // du niveau affiché, sinon un itinéraire au −1 (tracé sans `level` = 0) disparaissait tout entier.
   // Chaque morceau garde l'abscisse (px, depuis le début du trajet, tronçons des autres niveaux compris) de ses
   // points : chevrons de sens réguliers d'un morceau et d'une tuile à l'autre.
+  // L'autre trajet comparé (itiAlternative.js > trace) suit la même découpe, marqué `alternative` : pointillé sans
+  // chevrons (_rubanIti), hors de la mini-carte.
   function _itiDuNiveau(sessionRoads, niveau) {
     const itiDuNiveau = [];
     if (!_permisGreffe("itineraire")) return itiDuNiveau;
-    sessionRoads.forEach(function (r) {
+    const IA = window.ItiAlternative, alt = IA && typeof IA.trace === "function" ? IA.trace() : null;
+    const roads = alt ? sessionRoads.concat([{ type: "itinerary", alternative: true, points: alt.points }])
+      : sessionRoads;
+    roads.forEach(function (r) {
       if (r.type !== "itinerary" || !Array.isArray(r.points)) return;
       const defaut = Number.isInteger(r.level) ? r.level : 0;
       let cur = [], abs = [], s = 0, prec = null;
@@ -2033,7 +2038,9 @@
         if (!a || !b) continue;
         const k = cle((a.x + b.x) / 2 / sc, (a.y + b.y) / 2 / sc);
         const t = range(k[0], k[1]);
-        t.r.push({ type: r.type, a: a, b: b, s0: r.abscisses ? r.abscisses[j] : 0 });
+        const seg = { type: r.type, a: a, b: b, s0: r.abscisses ? r.abscisses[j] : 0 };
+        if (r.alternative) seg.alternative = true;
+        t.r.push(seg);
         emprise(t, [a, b]);
       }
     }
@@ -2592,6 +2599,7 @@
     const e = _e, sc = e.sc, ax = r.a.x / sc, az = r.a.y / sc, bx = r.b.x / sc, bz = r.b.y / sc;
     const L = Math.hypot(bx - ax, bz - az), s0 = (r.s0 || 0) / sc, P = ITI.pas;
     if (L < 1e-6) return;
+    if (r.alternative) { _rubanAlternatif(lot, ax, az, bx, bz, L, s0); return; }
     const ux = (bx - ax) / L, uz = (bz - az) / L, cols = _couleursIti(), m = ITI.lisere, w = LARGEUR_ITI / 2;
     const mc = _morceauxIti(ax, az, ux, uz, L);
     for (let i = 0; i < mc.length; i++) {
@@ -2622,6 +2630,19 @@
       const d = Math.max(0, P / 2 + k * P - s0), cx = ax + ux * d, cz = az + uz * d;
       _chevronIti(lot, cx, cz, ux, uz, _dessusIti(cx, cz) + ITI.y + ITI.dy, cols.lisere);
       e.itiChevrons++;
+    }
+  }
+
+  // Autre trajet comparé (itiAlternative.js) : tirets de la couleur du ruban, plus étroits, sans liseré ni chevrons,
+  // posés sur le dessus du sol comme lui (_dessusIti) ; tirets réguliers d'un segment à l'autre (abscisse s0, m).
+  const ALT_TIRET = { long: 0.9, pas: 1.6, largeur: 0.6 };
+  function _rubanAlternatif(lot, ax, az, bx, bz, L, s0) {
+    const ux = (bx - ax) / L, uz = (bz - az) / L, col = _couleursIti().ruban, w = LARGEUR_ITI * ALT_TIRET.largeur;
+    for (let k = Math.floor(s0 / ALT_TIRET.pas); k * ALT_TIRET.pas < s0 + L; k++) {
+      const d0 = Math.max(0, k * ALT_TIRET.pas - s0), d1 = Math.min(L, k * ALT_TIRET.pas + ALT_TIRET.long - s0);
+      if (d1 - d0 < 0.05) continue;
+      const x0 = ax + ux * d0, z0 = az + uz * d0, x1 = ax + ux * d1, z1 = az + uz * d1;
+      _bande(lot, x0, z0, x1, z1, w, _dessusIti(x0, z0) + ITI.y, col, _dessusIti(x1, z1) + ITI.y);
     }
   }
 
@@ -2804,7 +2825,7 @@
     // Objets dessinés que la visée cherche sous le doigt (_objetAuPoint) : ni structures en galerie (pas dessinées),
     // ni itinéraire (calculé), ni jonction (jamais dessinée).
     _donneesMiniCarte(d);
-    _itiMiniCarte(d.roads.filter(function (r) { return r.type === "itinerary"; }));
+    _itiMiniCarte(d.roads.filter(function (r) { return r.type === "itinerary" && !r.alternative; }));
     e.vus = { structures: e.galerie ? [] : d.structures, zones: d.zones,
       roads: d.roads.filter(function (r) { return r.type !== "itinerary" && r.type !== "jonction"; }) };
     e.msIndex = performance.now() - t0;

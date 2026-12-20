@@ -65,6 +65,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Recalage : clic carte, « 📍 Je suis ici », arrivée de portail | `tracking.js` |
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
+| **Deuxième trajet comparé** : « Ajouter des évitements » après « Y aller » (deux tracés, écart de distance et de temps, Garder / Prendre) (carte et 3D) | `itiAlternative.js`, `interfaceItineraire.js` |
 | Replay session tracker (timeline + slider + export CSV) | `trackerReplay.js` |
 | Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
@@ -222,7 +223,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (181 modules)
+## 🟢 L'application : modules JS (182 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -439,6 +440,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `interfaceImportExport.js` | Import / export de session JSON, ZIP, GPX (sélecteur unique, aperçu, validation) |
 | `interfaceItineraire.js` | Modale itinéraire : étapes, vitesse, pauses, évitements, calcul et aperçu |
 | `itiGuidage.js` | Guidage de l'itinéraire : consignes « dans X m, tourner à gauche » |
+| `itiAlternative.js` | Deuxième trajet comparé à l'itinéraire : « Ajouter des évitements » de Y aller, autre sortie proposée à l'approche d'un carrefour, pointillé sur la carte et en 3D |
 | `itiSurvol.js` | Survol de l'itinéraire, règle commune à la vue 3D et à la carte : trajet préparé, vitesses, ralenti aux étapes, niveau à l'abscisse, état d'urgence |
 | `itiSurvolCarte.js` | Survol de l'itinéraire sur la carte 2D : marqueur qui parcourt le trajet, carte qui le suit, commandes dans le bandeau du guidage |
 | `interfaceMaintenance.js` | Calibrage d'échelle, réinitialisation complète, mise à jour du code seul |
@@ -800,6 +802,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-verifier-plan.js` | « Vérifier le plan » depuis l'Éditeur de données : liste par gravité, clic qui centre et ouvre la fiche, Précédent / Suivant, « vu, normal » retenu au rechargement, avertissement à la saisie, C4 à C10 (piliers détectés en double, Raccorder), renvoi des liaisons |
 | `smoke/checkup-verifier-plan-auto.js` | Passe légère de Vérifier le plan : pastilles (carte et tuile Éditeur de données), un seul toast, rien à la réouverture au même nombre, un nouveau s'il change, rien pendant l'urgence ni en lecture seule, moteur qui lève sans effet, tâches longues pendant la passe |
 | `smoke/checkup-iti-passages.js` | Fiche d'un POI chatière (hauteur libre), fiche d'une eau (crans, rendu), cases « Éviter : … » de l'itinéraire : contourné si possible, traversé et dit sinon (toast, fenêtre, feuille de route) ; Chromium et WebKit |
+| `smoke/checkup-iti-alternative.js` | Deuxième trajet comparé : « Ajouter des évitements » de Y aller (bandeau, petite fenêtre, deux tracés et écart mesuré, Garder / Prendre, rien ne change, aucun chemin, depuis la vue 3D) ; Chromium et WebKit |
 | `smoke/checkup-comble-itineraire.js` | Comblé et effondrement sur le relevé fictif : évités quand un détour existe, traversés et dits sinon (résultat, toast de « Y aller »), sortie d'urgence et brancard, `inaccessible` toujours dure, C12 de « Vérifier le plan » en « À revoir » |
 | `smoke/checkup-recalage-scan.js` | « Recaler des données sur un autre scan » sur des jeux fictifs |
 | `smoke/checkup-ktafenetre.js` | Constructeur `window.ktaFenetre` (Chromium et WebKit) : cadre de la charte, croix en haut à droite, Échap / croix / fond et leur `onClose`, écouteurs et minuteries retirés au close, sous-modale à 100001, `ktaConfirm` ou overlay maison par-dessus, fenêtre cachée, refus de fermeture, même id, overlay retiré ailleurs, aide contextuelle ; les 11 fenêtres migrées ouvertes puis fermées par Échap et par la croix à 390 et 1280 px |

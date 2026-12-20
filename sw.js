@@ -553,6 +553,8 @@ const ASSETS_TO_CACHE = [
   "./js/interfaceItineraire.js",
   // Guidage de l'itinéraire (consignes, feuille de route, bandeau)
   "./js/itiGuidage.js",
+  // Deuxième trajet comparé (évitements de Y aller, autre sortie d'un carrefour)
+  "./js/itiAlternative.js",
   // Survol de l'itinéraire : règle commune (vue 3D et carte) puis survol de la carte
   "./js/itiSurvol.js",
   "./js/itiSurvolCarte.js",

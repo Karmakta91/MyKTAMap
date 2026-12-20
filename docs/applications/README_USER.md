@@ -908,6 +908,8 @@ Les zones **Comblé** et **Effondrement** ne bloquent jamais : l'itinéraire les
 
 **Passages difficiles** : trois cases, décochées au départ et mémorisées avec tes préférences — **Éviter : passages bas < 1,5 m** (un sol relevé qui laisse moins de 1,5 m sous le plafond), **Éviter : chatières < 1 m** (une chatière dont la hauteur libre est sous 1 m, ou n'est pas renseignée) et **Éviter : eau profonde** (une eau de profondeur « Profonde »). Cochée, l'itinéraire contourne ce passage **dès qu'un autre chemin existe** ; sinon il passe quand même et le dit (« Passe par une chatière (hauteur inconnue). Aucun autre chemin ne l'évite. »). Même sans case, une chatière ralentit le temps estimé sur sa longueur (1,8 m) : courbé entre 1 et 1,8 m de haut, à plat ventre en dessous ou sans hauteur ; une eau **genoux-cuisses** ou **profonde** le ralentit aussi, et la fenêtre Itinéraire comme la feuille de route le disent (« Eau profonde (plus d'1 m) sur ~8 m »). La **hauteur libre** d'une chatière se saisit dans la fenêtre du point (champ « Hauteur libre (m) », visible pour une chatière), la **profondeur** d'une eau dans sa bulle : **Inconnue**, **Flaque** (moins de 0,3 m), **Genoux-cuisses** (0,3 à 1 m), **Profonde** (plus d'1 m) ou **Noyée** (siphon : la galerie est pleine jusqu'au plafond) ; sur la carte, l'eau est d'un bleu plus sombre à chaque cran. Une eau **Noyée** n'est pas un passage : l'itinéraire la contourne toujours, comme une zone Inaccessible, sortie d'urgence et guidage compris. Les deux suivent le plan dans les exports **KMZ** et **GeoJSON**.
 
+**Ajouter des évitements depuis 🧭 Y aller** : après **Y aller**, un bandeau en bas de l'écran propose **Ajouter des évitements**, sans passer par le menu Tracker. Il ouvre une petite fenêtre avec les cases **Passages difficiles** et les **zones à éviter** de la fenêtre Itinéraire (les mêmes réglages : ce que tu coches ici y est coché aussi). **Comparer** calcule un **deuxième itinéraire** qui les respecte et le montre **en pointillé** à côté de l'actuel, la carte cadrant les deux, avec l'écart : « +120 m, +3 min — évite 2 chatières et l'eau profonde ». **Prendre celui-ci** (ou toucher le pointillé) le garde, le guidage le suit, et les cases sont enregistrées ; **Garder l'actuel** ne change rien. Si les cases ne changent pas le trajet, ou si aucun autre chemin ne les respecte, l'app le dit et garde l'itinéraire actuel. **Annuler** ferme la fenêtre sans rien changer ; **Plus d'options** ouvre la fenêtre Itinéraire (points, tags, marge). Pas de bandeau pour une sortie d'urgence.
+
 ---
 
 ## 🌀 Liaisons inter-plan
@@ -1225,7 +1227,7 @@ Un tap sur un **marqueur** affiche son nom, son type, sa note et ces boutons :
 | Bouton | À quoi ça sert |
 |---|---|
 | **📍 Je suis ici** | Recale le suivi sur ce point et **confirme ta position** : 🚨 Sortie d'urgence et 🧭 Y aller partent ensuite de là |
-| **🧭 Y aller** | Calcule un itinéraire depuis ta position jusqu'à ce point. Suivi arrêté : **D'où pars-tu ?** — **Ma dernière position** (il y a N min), **Me repositionner** sur la carte, ou Annuler |
+| **🧭 Y aller** | Calcule un itinéraire depuis ta position jusqu'à ce point. Suivi arrêté : **D'où pars-tu ?** — **Ma dernière position** (il y a N min), **Me repositionner** sur la carte, ou Annuler. Puis le bandeau **Ajouter des évitements** compare un trajet qui les respecte |
 | **➕ Itinéraire** | Ajoute le point comme étape d'un itinéraire |
 | **☆ Favori** | Ajoute ou retire le point de ⭐ Favoris |
 | **🔊** | Lit la note à voix haute |

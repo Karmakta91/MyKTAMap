@@ -908,6 +908,8 @@ Las zonas **Colmatado** y **Derrumbe** nunca bloquean: el itinerario **las evita
 
 **Pasos difíciles**: tres casillas, desmarcadas al principio y memorizadas con tus preferencias — **Evitar: pasos bajos < 1,5 m** (un suelo elevado que deja menos de 1,5 m bajo el techo), **Evitar: gateras < 1 m** (una gatera cuya altura libre es inferior a 1 m, o no está indicada) y **Evitar: agua profunda** (un agua de profundidad «Profunda»). Marcada, el itinerario rodea ese paso **si existe otro camino**; si no, pasa de todos modos y lo indica («Pasa por una gatera (altura desconocida). Ningún otro camino lo evita.»). Incluso sin casilla, una gatera ralentiza el tiempo estimado en su longitud (1,8 m): agachado entre 1 y 1,8 m de alto, a rastras por debajo o sin altura; un agua **rodillas-muslos** o **profunda** también lo ralentiza, y la ventana Itinerario y la hoja de ruta lo indican («Agua profunda (más de 1 m) en ~8 m»). La **altura libre** de una gatera se introduce en la ventana del punto (campo «Altura libre (m)», visible para una gatera), la **profundidad** de un agua en su ficha: **Desconocida**, **Charco** (menos de 0,3 m), **Rodillas-muslos** (0,3 a 1 m), **Profunda** (más de 1 m) o **Inundada** (sifón: la galería está llena hasta el techo); en el mapa, el agua es de un azul más oscuro en cada nivel. Un agua **Inundada** no es un paso: el itinerario siempre la rodea, como una zona Inaccesible, salida de emergencia y guiado incluidos. Ambas siguen el plano en las exportaciones **KMZ** y **GeoJSON**.
 
+**Añadir evitaciones desde 🧭 Ir allí**: tras **Ir allí**, un aviso en la parte inferior de la pantalla propone **Añadir evitaciones**, sin pasar por el menú del Tracker. Abre una pequeña ventana con las casillas **Pasos difíciles** y las **zonas a evitar** de la ventana Itinerario (los mismos ajustes: lo que marcas aquí queda marcado allí también). **Comparar** calcula una **segunda ruta** que los respeta y la muestra **punteada** junto a la actual, con el mapa encuadrando ambas, y la diferencia: «+120 m, +3 min — evita 2 gateras y el agua profunda». **Tomar esta** (o tocar el punteado) la conserva, el guiado la sigue y las casillas se guardan; **Mantener la actual** no cambia nada. Si las casillas no cambian el trayecto, o si ningún otro camino las respeta, la app lo dice y conserva la ruta actual. **Cancelar** cierra la ventana sin cambiar nada; **Más opciones** abre la ventana Itinerario (puntos, etiquetas, margen). Sin aviso para una salida de emergencia.
+
 ---
 
 ## 🌀 Enlaces entre mapas
@@ -1225,7 +1227,7 @@ Un toque en un **marcador** muestra su nombre, su tipo, su nota y estos botones:
 | Botón | Para qué sirve |
 |---|---|
 | **📍 Estoy aquí** | Recalibra el seguimiento en este punto y **confirma tu posición**: 🚨 Salida de emergencia y 🧭 Ir allí parten luego de aquí |
-| **🧭 Ir allí** | Calcula una ruta desde tu posición hasta este punto. Seguimiento detenido: **¿Desde dónde sales?** — **Mi última posición** (hace N min), **Recolocarme** en el mapa, o Cancelar |
+| **🧭 Ir allí** | Calcula una ruta desde tu posición hasta este punto. Seguimiento detenido: **¿Desde dónde sales?** — **Mi última posición** (hace N min), **Recolocarme** en el mapa, o Cancelar. Luego el aviso **Añadir evitaciones** compara una ruta que las respeta |
 | **➕ Ruta** | Añade el punto como etapa de una ruta |
 | **☆ Favorito** | Añade o quita el punto de ⭐ Favoritos |
 | **🔊** | Lee la nota en voz alta |

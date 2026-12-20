@@ -1,0 +1,388 @@
+#!/usr/bin/env node
+/* eslint-disable no-console */
+// =====================================================================
+// checkup-iti-alternative.js — checkup (Playwright) : deuxième trajet comparé à l'itinéraire
+// =====================================================================
+// Réseau FICTIF posé au centre de la vue (relevé fictif, ou le plan synthétique d'une copie sans data/test), calques du
+// plan masqués le temps du test : galerie droite O → C → E avec une chatière entre C et E, détour par le nord depuis le
+// carrefour C. Vue de 390 px (téléphone), puis 1024 px pour les captures du départ.
+// Départ (Y aller) : bandeau « Ajouter des évitements » ; petite fenêtre lue dans les préférences de l'itinéraire ;
+// Annuler ne change rien ; Comparer → deux tracés (pointillé de l'autre), comparaison exacte (distance et temps
+// mesurés), Garder ne change rien, Prendre bascule l'itinéraire et écrit la case (cochée dans la fenêtre Itinéraire) ;
+// « rien ne change », « aucun autre chemin », « aucun chemin ».
+// Y aller depuis la vue 3D : bandeau et fenêtre au premier plan, autre trajet en tirets dans la scène. Chromium puis
+// WebKit (KTA_MOTEURS).
+// Usage : node scripts/smoke/checkup-iti-alternative.js (SMOKE_PORT pour une autre copie ; IA_SHOTS=<dossier> garde les
+// captures) · code : js/itiAlternative.js · doc : tracking.md § Guidage
+// =====================================================================
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const lancerNavigateur = require("./navigateur.js");
+const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
+const server = require("./server.js");
+
+const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
+const LS_PREGATES = {
+  "myktamap_unlock_v1": "89e39e7658b8352ab93330b78ccc32db93c90dbc3a5d364ac0c3fbde38b8f4ae",
+  "myktamap_terms_accepted_v1": "2",
+  "myktamap_alert_seen_offline-precache-2026-06": "2026-06-13T12:00:00Z",
+  "myktamap_tutorial_seen_v1": "1"
+};
+const SORTIE = process.env.IA_SHOTS || "";
+
+const problemes = [];
+let moteurCourant = "";
+function pb(msg) { problemes.push("[" + moteurCourant + "] " + msg); console.log("  ❌ " + msg); }
+function ok(msg) { console.log("  ✅ " + msg); }
+function verifier(c, msg, detail) { if (c) ok(msg); else pb(msg + (detail !== undefined ? " " + JSON.stringify(detail) : "")); }
+async function capture(page, nom) {
+  if (!SORTIE) return;
+  fs.mkdirSync(SORTIE, { recursive: true });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(SORTIE, moteurCourant + "-" + nom + ".png") });
+}
+
+// Réseau en mètres (échelle du plan) autour du centre de la vue : principal O(0,0) → C(60,0) → E(120,0), points tous
+// les 10 m ; détour C → (60,−25) → (120,−25) → E. Chatière (hauteur inconnue) à (90,0) si `chatiere`.
+function semer(page, opts) {
+  return page.evaluate(function (opts) {
+    const e = Number(window.APP_CONFIG.scale) || 1;
+    const c = window.map.getCenter();
+    const x = Math.round(c.lng) - 60 * e, y = Math.round(window.PLAN_CONFIG.plan.imageHeight - c.lat);
+    window.__ia = { x: x, y: y, e: e };
+    const rd = function (uid, pts) {
+      return { uid: uid, type: "principal", level: 0, points: pts.map(function (p) { return { x: x + p[0] * e, y: y + p[1] * e }; }) };
+    };
+    const droite = [];
+    for (let m = 0; m <= 120; m += 10) droite.push([m, 0]);
+    const roads = [rd("rd_ia_droite", droite)];
+    if (opts.detour !== false) roads.push(rd("rd_ia_nord", [[60, 0], [60, -25], [120, -25], [120, 0]]));
+    window.setRoads(roads);
+    window.setZones([]);
+    window.setEditorPoints(opts.chatiere ? [{ uid: "pt_ia_ch", id: "Chatière test", nom: "Chatière test",
+      tags: ["chatiere"], x: x + 90 * e, y: y, level: 0 }] : []);
+    if (typeof window.renderRoads === "function") window.renderRoads();
+    if (typeof window.renderEditorPoints === "function") window.renderEditorPoints();
+  }, opts);
+}
+
+function prefs(page, valeurs) {
+  return page.evaluate(function (v) {
+    const k = "myktamap_route_avoid_" + (window._currentLoadedPlanId || "default");
+    let p = {};
+    try { p = JSON.parse(localStorage.getItem(k) || "{}"); } catch (e) { p = {}; }
+    if (v) { Object.assign(p, v); localStorage.setItem(k, JSON.stringify(p)); }
+    return p;
+  }, valeurs || null);
+}
+
+// « Y aller » de O vers E (origine imposée, comme la question « D'où pars-tu ? » répondue). `urgence` : sortie
+// d'urgence. → longueur du tracé (m).
+async function yAller(page, urgence) {
+  await page.evaluate(function (urgence) {
+    window.setRoads((window.getRoads() || []).filter(function (x) { return x.type !== "itinerary"; }));
+    const o = window.__ia;
+    // Position pilotée par le test (partie B) : ramenée au départ, le battement du guidage la relit chaque seconde.
+    if (window.__iaPos) window.__iaPos = { x: o.x, y: o.y };
+    window.itineraireYAller(o.x + 120 * o.e, o.y, "Arrivée", { origine: { x: o.x, y: o.y, level: 0 }, urgence: !!urgence });
+  }, !!urgence);
+  await attendre(page, function () {
+    return (window.getRoads() || []).some(function (r) { return r.type === "itinerary"; });
+  }, 15000).catch(function () {});
+  await page.waitForTimeout(400);
+  return longueur(page);
+}
+function longueur(page) {
+  return page.evaluate(function () {
+    const it = (window.getRoads() || []).find(function (r) { return r.type === "itinerary"; });
+    let L = 0;
+    if (it) for (let i = 1; i < it.points.length; i++) {
+      L += Math.hypot(it.points[i].x - it.points[i - 1].x, it.points[i].y - it.points[i - 1].y);
+    }
+    return Math.round(L / window.__ia.e);
+  });
+}
+
+async function comparerAvec(page, cases) {
+  await page.click('#kta-iti-alt-bandeau [data-iti-alt="evitements"]');
+  await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000);
+  for (const c of cases) await page.click('#kta-iti-alt-fenetre [data-iti-alt-passage="' + c + '"]');
+  await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
+  await attendre(page, function () {
+    const s = window.ItiAlternative.etat();
+    return s.comparaison || !!s.message;
+  }, 15000).catch(function () {});
+  await page.waitForTimeout(300);
+  return page.evaluate(function () { return window.ItiAlternative.etat(); });
+}
+
+async function suite(nav) {
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await page.addInitScript(function (ls) {
+    for (const k in ls) { try { localStorage.setItem(k, ls[k]); } catch (e) {} }
+  }, LS_PREGATES);
+  const erreurs = [];
+  page.on("pageerror", function (e) { erreurs.push(String(e && e.message)); });
+  page.on("console", function (m) { if (/\[I18n\] Clé manquante/.test(m.text())) erreurs.push(m.text()); });
+  await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
+  await attendre(page, function () {
+    return !!window.PlanRegistry && typeof window.chargerPlanDuRegistre === "function" &&
+      window.PlanRegistry.getAll().length > 0;
+  }, 30000);
+  await page.waitForTimeout(1500);
+  await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
+  await page.evaluate(function () {
+    const tous = window.PlanRegistry.getAll();
+    const p = tous.find(function (x) { return /fictif/i.test(x.name || ""); }) || tous[0];
+    window.__pret = false;
+    Promise.resolve(window.chargerPlanDuRegistre(p.id)).then(function () { window.__pret = true; });
+  });
+  await attendre(page, function () {
+    return window.__pret && !!window.map && !!window.PLAN_CONFIG && !!window.Pathfinder && !!window.ItiAlternative &&
+      !!window.ItiGuidage && !!window.KtaPoiChatiere;
+  }, 40000);
+  await page.waitForTimeout(1500);
+  await page.evaluate(function () {
+    const m = document.getElementById("kta-session-modal");
+    if (m) { const x = m.querySelector(".kta-panneau-close"); if (x) x.click(); else m.remove(); }
+    if (window.APP_CONFIG && window.APP_CONFIG.multiLevel === true) window.APP_CONFIG.activeLevel = 0;
+    window.__iaOrig = { r: window.getAllEmbeddedRoads, p: window.getAllEmbeddedPoints, z: window._ktaDataPolygons,
+      s: window._ktaDataStructurePolygons };
+    window.getAllEmbeddedRoads = function () { return []; };
+    window.getAllEmbeddedPoints = function () { return []; };
+    window._ktaDataPolygons = [];
+    window._ktaDataStructurePolygons = [];
+    if (typeof window.setStructures === "function") window.setStructures([]);
+    window.ItiGuidage.setPref("auto");
+  });
+  await prefs(page, { eviterBas: false, eviterChatieres: false, eviterEau: false, zones: [], points: [], tags: [] });
+
+  try {
+    // ── A. Au départ : Y aller ──
+    console.log("— A. départ (Y aller)");
+    await semer(page, { chatiere: true });
+    let L = await yAller(page);
+    verifier(L === 120, "Y aller sans case : tout droit par la chatière (120 m)", L);
+    const b0 = await page.evaluate(function () {
+      const b = document.getElementById("kta-iti-alt-bandeau");
+      const btn = b && b.querySelector('[data-iti-alt="evitements"]');
+      const r = btn ? btn.getBoundingClientRect() : null;
+      return { bandeau: !!b && b.style.display !== "none", bouton: !!btn, texte: btn ? btn.textContent.trim() : "",
+        attendu: window.I18n.t("iti.alt.btn"), h: r ? Math.round(r.height) : 0, dans: r ? r.left >= 0 && r.right <= innerWidth : false };
+    });
+    verifier(b0.bandeau && b0.bouton && b0.texte === b0.attendu, "bandeau de Y aller : bouton « " + b0.attendu + " »", b0);
+    verifier(b0.h >= 32 && b0.dans, "bouton touchable (≥ 32 px) et dans la largeur", b0);
+    await capture(page, "a1-bandeau-390");
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="evitements"]');
+    await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000);
+    const f0 = await page.evaluate(function () {
+      const f = document.getElementById("kta-iti-alt-fenetre");
+      const cases = Array.from(f.querySelectorAll("[data-iti-alt-passage]")).map(function (c) { return c.checked; });
+      const croix = f.querySelector(".kta-panneau-close").getBoundingClientRect();
+      const boite = f.querySelector(".kta-readme-modal-boite").getBoundingClientRect();
+      return { cases: cases, croixDroite: croix.right > boite.right - 60 && croix.top < boite.top + 60,
+        boite: [Math.round(boite.left), Math.round(boite.right)], w: innerWidth,
+        bandeauCache: document.getElementById("kta-iti-alt-bandeau").style.display === "none" };
+    });
+    verifier(JSON.stringify(f0.cases) === "[false,false,false]", "fenêtre : trois cases lues dans les préférences (décochées)", f0);
+    verifier(f0.croixDroite && f0.boite[0] >= 0 && f0.boite[1] <= f0.w, "390 px : croix en haut à droite, fenêtre dans la largeur", f0);
+    await capture(page, "a2-fenetre-390");
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-passage="eviterChatieres"]');
+    const avantAnnuler = await page.evaluate(function () {
+      return (window.getRoads().find(function (r) { return r.type === "itinerary"; }) || {}).points;
+    }).then(function (p) { return p ? p.length : 0; });
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="annuler"]');
+    await page.waitForTimeout(300);
+    const annule = await page.evaluate(function () {
+      return { fen: !!document.getElementById("kta-iti-alt-fenetre"), trace: window.ItiAlternative.trace(),
+        pts: (window.getRoads().find(function (r) { return r.type === "itinerary"; }) || {}).points.length,
+        bandeau: document.getElementById("kta-iti-alt-bandeau").style.display !== "none" };
+    });
+    const pAnnule = await prefs(page);
+    verifier(!annule.fen && !annule.trace && annule.pts === avantAnnuler && annule.bandeau && pAnnule.eviterChatieres === false,
+      "Annuler : rien ne change (case non écrite, itinéraire et bandeau inchangés)", { annule: annule, prefs: pAnnule });
+
+    let s = await comparerAvec(page, ["eviterChatieres"]);
+    const deux = await page.evaluate(function () {
+      const it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+      const e = window.__ia.e, len = function (p) {
+        let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return L / e;
+      };
+      const tr = window.ItiAlternative.trace();
+      let couche = 0;
+      window.map.eachLayer(function (l) { if (l._ktaAlternative) couche++; });
+      const cmp = window.ItiAlternative.etat().cmp;
+      const t = function (m) { return window.getItiTempsMinutes(m, 2); };
+      const extra = function (pts) { return window.Pathfinder.resumeMasseTrajet(pts).extraPx / e; };
+      return { actuel: Math.round(len(it.points)), alt: tr ? Math.round(len(tr.points)) : 0, couche: couche,
+        dDist: cmp ? cmp.dDistM : null, dMin: cmp ? cmp.dMin : null,
+        dMinAttendu: tr ? t(len(tr.points) + extra(tr.points)) - t(len(it.points) + extra(it.points)) : null,
+        evites: cmp ? cmp.evites : null, texte: document.querySelector("#kta-iti-alt-bandeau .kta-racc-info").textContent,
+        ligne: cmp ? window.ItiAlternative.texteComparaison(cmp) : "",
+        boutons: Array.from(document.querySelectorAll("#kta-iti-alt-bandeau [data-iti-alt]")).map(function (b) {
+          return b.getAttribute("data-iti-alt"); }) };
+    });
+    verifier(s.comparaison && deux.actuel === 120 && deux.alt === 170 && deux.couche === 1,
+      "Comparer : deux tracés, l'actuel (120 m) gardé et l'autre en pointillé (170 m)", deux);
+    verifier(Math.abs(deux.dDist - 50) < 0.05, "comparaison : +50 m mesurés (" + (deux.dDist || 0).toFixed(2) + " m)", deux);
+    verifier(Math.abs(deux.dMin - deux.dMinAttendu) < 1e-6, "comparaison : écart de temps à l'allure de l'itinéraire", deux);
+    verifier(JSON.stringify(deux.evites) === '["chatiere"]' && deux.texte.indexOf(deux.ligne) >= 0,
+      "ligne : « " + deux.ligne + " »", deux);
+    verifier(JSON.stringify(deux.boutons) === '["garder","prendre"]', "deux choix : Garder l'actuel / Prendre celui-ci", deux.boutons);
+    const pCmp = await prefs(page);
+    verifier(pCmp.eviterChatieres === false, "comparaison montrée : la case n'est pas encore écrite", pCmp);
+    await capture(page, "a3-comparaison-390");
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]');
+    await page.waitForTimeout(300);
+    L = await longueur(page);
+    const garde = await page.evaluate(function () {
+      return { trace: window.ItiAlternative.trace(), bandeau: !!document.getElementById("kta-iti-alt-bandeau") };
+    });
+    verifier(L === 120 && !garde.trace && !garde.bandeau && (await prefs(page)).eviterChatieres === false,
+      "Garder l'actuel : itinéraire inchangé, pointillé et bandeau retirés, case non écrite", { L: L, garde: garde });
+
+    await yAller(page);
+    s = await comparerAvec(page, ["eviterChatieres"]);
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="prendre"]');
+    await page.waitForTimeout(600);
+    L = await longueur(page);
+    const pPris = await prefs(page);
+    const pris = await page.evaluate(function () {
+      const it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+      window.ouvrirItinerairModal();
+      const cb = document.getElementById("kta-iti-eviter-chatieres");
+      return { trace: window.ItiAlternative.trace(), coche: !!cb && cb.checked, eviter: it.eviter,
+        guide: !!window.ItiGuidage.construire(it) };
+    });
+    verifier(L === 170 && !pris.trace && pris.guide, "Prendre celui-ci : l'itinéraire devient le détour (170 m), guidage refait dessus", { L: L, pris: pris });
+    verifier(pPris.eviterChatieres === true && pris.coche, "la case est écrite : cochée dans la fenêtre Itinéraire", { prefs: pPris, pris: pris });
+    await page.evaluate(function () { const m = document.getElementById("kta-itinerary-modal"); if (m) m.remove(); });
+    await prefs(page, { eviterChatieres: false });
+
+    // Rien ne change : aucune chatière, case cochée.
+    await semer(page, { chatiere: false });
+    await yAller(page);
+    s = await comparerAvec(page, ["eviterEau"]);
+    verifier(!s.comparaison && !s.trace && s.message === await page.evaluate(function () { return window.I18n.t("iti.alt.rienNeChange"); }),
+      "rien ne change : dit, un seul tracé", s);
+    await capture(page, "a4-rien-ne-change-390");
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="ok"]');
+    await prefs(page, { eviterEau: false });
+
+    // Aucun autre chemin : chatière sur le seul chemin.
+    await semer(page, { chatiere: true, detour: false });
+    await yAller(page);
+    s = await comparerAvec(page, ["eviterChatieres"]);
+    const debut = await page.evaluate(function () { return window.I18n.t("iti.alt.aucunAutre"); });
+    verifier(!s.comparaison && !s.trace && s.message.indexOf(debut) === 0, "aucun autre chemin : dit, l'actuel gardé", s);
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="ok"]');
+    await prefs(page, { eviterChatieres: false });
+
+    // Aucun chemin : le calcul échoue (réseau coupé simulé), l'actuel est gardé.
+    await semer(page, { chatiere: true });
+    await yAller(page);
+    await page.evaluate(function () {
+      window.__iaCalc = window.itineraireCalculerAvec;
+      window.itineraireCalculerAvec = function () { return Promise.reject(new Error("pas de chemin")); };
+    });
+    s = await comparerAvec(page, ["eviterChatieres"]);
+    await page.evaluate(function () { window.itineraireCalculerAvec = window.__iaCalc; });
+    L = await longueur(page);
+    verifier(!s.comparaison && L === 120 && s.message === await page.evaluate(function () { return window.I18n.t("iti.alt.aucunChemin"); }),
+      "aucun chemin : dit, l'actuel gardé", { s: s, L: L });
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="fermer"]').catch(function () {});
+    await prefs(page, { eviterChatieres: false });
+
+    // Urgence : pas de bandeau.
+    await yAller(page, true);
+    verifier(!(await page.evaluate(function () { return !!document.getElementById("kta-iti-alt-bandeau"); })),
+      "sortie d'urgence : aucun bandeau d'évitements");
+
+    // Y aller depuis la vue 3D : bandeau et fenêtre au premier plan, au-dessus de la vue.
+    await semer(page, { chatiere: true });
+    await page.evaluate(async function () {
+      await window.ktaChargerVue3D();
+      const o = window.__ia;
+      await window.KtaVue3D.ouvrir({ depart: { x: o.x + 10 * o.e, y: o.y, cap: 90 }, commandes: "pave" });
+    });
+    await yAller(page);
+    const dessus = function (sel) {
+      return page.evaluate(function (sel) {
+        const el = document.querySelector(sel);
+        if (!el) return false;
+        const r = el.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!h && (h === el || el.contains(h));
+      }, sel);
+    };
+    const v3a = { bandeau: await dessus('#kta-iti-alt-bandeau [data-iti-alt="evitements"]') };
+    await capture(page, "a7-vue3d-bandeau-390");
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="evitements"]');
+    await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000).catch(function () {});
+    v3a.fenetre = await dessus('#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-passage="eviterChatieres"]');
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
+    await attendre(page, function () { return window.ItiAlternative.etat().comparaison; }, 15000).catch(function () {});
+    await page.waitForTimeout(1500);
+    v3a.ruban = await page.evaluate(function () {
+      const st = window.KtaVue3D.etat();
+      return (st.rubans && st.rubans.itineraireAlternatif) || 0;
+    });
+    v3a.choix = await dessus('#kta-iti-alt-bandeau [data-iti-alt="prendre"]');
+    await capture(page, "a8-vue3d-comparaison-390");
+    verifier(v3a.bandeau && v3a.fenetre && v3a.choix && v3a.ruban > 0,
+      "vue 3D : bandeau, fenêtre et choix au premier plan, autre trajet en tirets dans la scène", v3a);
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]').catch(function () {});
+    // Itinéraire changé pendant la vue : « Je suis ici ? » à la fermeture (vue3d.md), répondu Oui.
+    await page.evaluate(function () { window.KtaVue3D.fermer(); });
+    await page.waitForTimeout(800);
+    await page.evaluate(function () { const b = document.getElementById("kta-confirm-oui"); if (b) b.click(); });
+    await page.waitForTimeout(500);
+
+    // Captures 1024 px du départ.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await semer(page, { chatiere: true });
+    await yAller(page);
+    await capture(page, "a5-bandeau-1024");
+    await comparerAvec(page, ["eviterChatieres"]);
+    await capture(page, "a6-comparaison-1024");
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]').catch(function () {});
+
+    verifier(erreurs.length === 0, "aucune erreur de page ni clé manquante", erreurs.slice(0, 4));
+  } finally {
+    await page.evaluate(function () {
+      const o = window.__iaOrig;
+      if (!o) return;
+      window.getAllEmbeddedRoads = o.r; window.getAllEmbeddedPoints = o.p;
+      window._ktaDataPolygons = o.z; window._ktaDataStructurePolygons = o.s;
+    }).catch(function () {});
+    await ctx.close();
+  }
+}
+
+(async function main() {
+  const liste = lancerNavigateur.moteurs();
+  try {
+    for (const nom of liste) {
+      moteurCourant = nom;
+      console.log("\n══ Moteur : " + nom + " ══");
+      const nav = await lancerNavigateur.lancerMoteur(nom);
+      if (!nav) { pb("moteur absent : rien n'a été vérifié"); continue; }
+      try { await suite(nav); }
+      catch (err) { pb("exception du harnais : " + (err && err.message)); }
+      finally { await nav.close(); }
+    }
+  } finally {
+    server.close();
+  }
+  console.log("");
+  if (problemes.length) {
+    console.log("❌ CHECKUP ROUGE — " + problemes.length + " problème(s)");
+    problemes.forEach(function (p) { console.log("   " + p); });
+    process.exit(1);
+  }
+  console.log("🎉 CHECKUP VERT — évitements de Y aller comparés (deux tracés, Garder / Prendre), carte et 3D.");
+  process.exit(0);
+})();
