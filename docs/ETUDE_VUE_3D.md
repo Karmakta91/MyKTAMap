@@ -188,9 +188,15 @@ canon au milieu du sol. Détail : `docs/architecture/vue3d.md` § galerie inclin
 | 7 | Galerie noyée | Nouveau cran **Noyée** (siphon) : fond creusé **et plafond abaissé** sous la surface (0,3 m dessous, passage de 0,8 m gardé) ; **bloque l'itinéraire** ; bleu le plus foncé sur la carte |
 | 8 | Hors lot | Eau sur un sol en pente : nappe gardée (`BACKLOG.md`, id `vue3d-eau-pente`) |
 
-Choix d'exécution, à valider à l'usage : berge de 1 m au plus (45° sinon) ; en eau de plus de 0,6 m la tête descend, et à 1,45 m elle
-**plonge** à 0,25 m sous la surface (à 1,5 m de fond, des yeux à 1,6 m resteraient au ras de l'eau) ; l'appareil
-qui demande moins de mouvement n'anime pas l'eau au repos ; une eau masquée par les filtres n'est pas creusée.
+Choix d'exécution : en eau de plus de 0,6 m au centre la tête descend, et à 1,45 m elle **plonge** à 0,25 m sous la
+surface (à 1,5 m de fond, des yeux à 1,6 m resteraient au ras de l'eau) ; l'appareil qui demande moins de mouvement
+n'anime pas l'eau au repos ; une eau masquée par les filtres n'est pas creusée.
+
+Retour de KARMA après essai (20/12/2026), appliqué : la surface ne montre plus de « petits carrés » ni de moiré au
+loin (aucun motif périodique, détail effacé sous le pixel) ; la **descente est douce** — berge en S, pente du sol de
+18° au plus, la tête descend avec le fond sans à-coup ; une zone trop courte pour cette pente est **moins profonde**
+que son cran (la pente n'est jamais raidie) ; le **plafond descend avec le fond** (même hauteur de galerie, la
+surface ne bouge pas), la noyée garde son siphon (0,3 m sous la surface, passage de 0,8 m) en pierre mouillée.
 État actuel : `docs/architecture/vue3d.md` § Eau à sa profondeur.
 
 ## Décisions de KARMA (QCM du 07/11/2026) : niveaux voisins (lot C du multi-niveau en 3D)
