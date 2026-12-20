@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.42.1 (correctifs après essai sur iPhone et iPad)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** Les correctifs (évitements de l’eau, guidage, mémoire du navigateur pleine) restent sur l’appareil : la jauge du stockage local lit la mémoire du navigateur sans rien envoyer, et le ménage des anciennes copies de session se fait sur place.
+
 ### v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** L’eau creusée de la vue 3D et les trajets comparés de « Y aller » sont calculés sur l’appareil, à partir du plan déjà chargé ; l’app gagne deux fichiers, servis par le même site et mis en cache comme les autres. Le calage de la boussole au degré et le relevé des blocages du mode développeur restent sur l’appareil ; ce relevé ne part que si tu exportes toi-même tes logs.

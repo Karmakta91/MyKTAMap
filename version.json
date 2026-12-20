@@ -1,5 +1,5 @@
 {
-  "version": "v2.42.0",
+  "version": "v2.42.1",
   "released": "2026-12-20",
   "notes": [
     "💧 Vue 3D : l’eau a sa profondeur. On y descend en pente douce et on marche au fond, jusqu’à passer sous la surface en eau profonde. Nouvelle profondeur « Noyée » pour un siphon : l’itinéraire ne passe jamais par là.",

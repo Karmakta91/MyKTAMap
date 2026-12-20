@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.42.0` (20/12/2026)
+## 📦 Version courante — `v2.42.1` (20/12/2026)
 
-> 💧 **v2.42.0 — L’eau à sa profondeur en 3D, itinéraires comparés, calage au degré** : en **vue 3D**, l’eau est **creusée** sous le sol selon sa profondeur (flaque, genoux, profonde), on y descend **en pente douce**, le plafond plonge avec le fond, on **marche au fond** et la vue passe **sous l’eau** ; surface animée ; nouveau cran **Noyée** (siphon) que l’itinéraire contourne toujours. **« Y aller » → Ajouter des évitements** : un deuxième trajet comparé sur la carte, et en marche l’autre sortie d’un carrefour proposée si elle évite un obstacle. **Calage de la boussole** au degré près. Correctifs : confirmations échappées par défaut, réglages 3D même stockage plein, effacement complet du plan ouvert à la déconnexion d’une extension, relevé des blocages en mode développeur.
+> 🛠️ **v2.42.1 — Correctifs après essai sur iPhone et iPad** : par-dessus la v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré). **Évitements** : une case par profondeur d’eau, l’eau ne fait plus détourner l’itinéraire sans case (seule la Noyée, et l’urgence et le Secours contournent l’eau profonde), avertissement si le trajet traverse une eau profonde, bouton sous la croix du guidage, autre trajet en magenta sur ses seuls écarts et gardé à l’écran, mini-carte 3D comprise. **Guidage** : le bandeau ne se coupe plus sous le doigt sur iPhone. **3D** : deux eaux qui se touchent forment un seul plan d’eau. **Mémoire du navigateur pleine** : réglages et vue 3D retenus quand même, alerte, jauge dans l’Inspecteur, anciennes copies de session purgées plus tôt.
 
 ---
 
@@ -955,6 +955,16 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.42.1 (20/12/2026) — Correctifs après essai sur iPhone et iPad (branche `Karma_dev`)
+
+> Écart avec la prod v2.41.0 : tout ce qui suit **et** la v2.42.0 ci-dessous (jamais mise en prod seule). Les lignes de détail de ces correctifs ont été ajoutées au fil des lots dans l’entrée v2.42.0 ; ce résumé les regroupe.
+
+- 🚰 **Évitement de l’eau** (`pathfinder.js`, `itiAlternative.js`, `interfaceItineraire.js`) : une case par profondeur (Flaque, Genoux-cuisses, Profonde, Profondeur inconnue ; Noyée toujours contournée), « Eau » retirée des zones à éviter ; sans case, l’eau ne pèse plus que sur le temps estimé (option `eauPesee` pour la sortie d’urgence et le Secours, qui contournent toujours l’eau profonde) ; petite fenêtre si le trajet traverse une eau profonde (Éviter / Continuer) ; au carrefour, une eau profonde fait toujours proposer l’autre sortie.
+- 🔀 **Comparaison d’itinéraires** : bouton Évitements sous la croix du bandeau de guidage, pastille de secours (avec sa croix) quand le bandeau est absent ; autre trajet en points magenta (canon `calcules/itinerary-alt`) dessiné sur ses seuls écarts, gardé à l’écran après le choix jusqu’à « Masquer l’autre itinéraire », aussi sur la mini-carte 3D ; messages et panneau en haut.
+- 🪧 **Guidage sur iPhone** : les toasts passent sous le bandeau (un toast posé dessus laissait passer le toucher vers la croix cachée et coupait le guidage).
+- 💧 **Eaux voisines en 3D** (`vue3dEau.js`) : un bord partagé n’est plus une rive, transition en S dans la plus profonde, couleur fondue sur ~1 m, joint de moins de 0,3 m rempli.
+- 🧊 **Mémoire du navigateur pleine** (`config.js`, `sessionStore.js`, `memInspector.js`) : préférences de plan (dont la vue de la 3D) gardées pour la page si l’écriture est refusée, toast une fois par page ; jauge du stockage local dans l’Inspecteur, compte façon Safari partagé (`window.ktaCompteLocalStorage`) ; anciennes copies de session gardées 7 jours, purge d’urgence dès 80 %, refus signalés par `mktm:stockage-plein`.
 
 #### v2.42.0 (20/12/2026) — L’eau à sa profondeur en 3D, itinéraires comparés, calage au degré, correctifs (branche `Karma_dev`)
 
@@ -10693,6 +10703,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 💧 **v2.42.0 — L’eau à sa profondeur en 3D, itinéraires comparés, calage au degré** : en **vue 3D**, l’eau est **creusée** sous le sol selon sa profondeur (flaque, genoux, profonde), on y descend **en pente douce**, le plafond plonge avec le fond, on **marche au fond** et la vue passe **sous l’eau** ; surface animée ; nouveau cran **Noyée** (siphon) que l’itinéraire contourne toujours. **« Y aller » → Ajouter des évitements** : un deuxième trajet comparé sur la carte, et en marche l’autre sortie d’un carrefour proposée si elle évite un obstacle. **Calage de la boussole** au degré près. Correctifs : confirmations échappées par défaut, réglages 3D même stockage plein, effacement complet du plan ouvert à la déconnexion d’une extension, relevé des blocages en mode développeur.
 
 > 🧭 **v2.41.0 — Calage de la boussole, tablettes, Cavale au doigt** : **calage de la boussole** propre à l’appareil, un par sens d’écran (« Je regarde le Nord », moyenne de la dernière seconde, ou rose tournée de ±5° / ±90°), dans la boussole agrandie et les Réglages du tracker ; sur iPad, l’angle d’écran n’est plus ajouté à un cap d’iOS qui le suit déjà. **Tablettes** : accueil empilé en portrait, cibles au doigt sous `any-pointer: coarse` (tablette avec souris). **Cavale** : bandeau juste sous Safari, Quitter au doigt, tir à hauteur de pouce sur tablette, bouton **Accélérer** au volant.
 
