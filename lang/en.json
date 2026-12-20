@@ -7528,7 +7528,7 @@
   "reperes.vider.confirm": "Remove every point from the list ({n})? They will not come back the next time the map opens. Export the list first to keep it.",
   "reperes.vider.ok": "Empty",
   "reperes.vider.titre": "Empty the surveyed points",
-  "stockage.plein.toast": "Browser storage is full: some settings will not be kept. See Configuration › Inspector › Memory state.",
+  "stockage.plein.toast": "Browser storage is full: some settings will not be kept. See Configuration › System & maintenance › Inspector › View memory state.",
   "stockage.refuse.message": "Your browser refuses to save MyKTAMap's data: your acceptance of the terms, your maps and your sessions will not be kept. Allow cookies and site data (Chrome › Site settings) or free up space on the device, then reopen the app.",
   "stockage.refuse.titre": "Data not saved"
 }

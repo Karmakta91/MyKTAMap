@@ -7528,7 +7528,7 @@
   "reperes.vider.confirm": "¿Quitar todos los puntos de la lista ({n})? No volverán la próxima vez que se abra el plano. Exporta antes la lista para conservarla.",
   "reperes.vider.ok": "Vaciar",
   "reperes.vider.titre": "Vaciar los puntos medidos",
-  "stockage.plein.toast": "Memoria del navegador llena: algunos ajustes no se conservarán. Ver Configuración › Inspector › Estado de la memoria.",
+  "stockage.plein.toast": "Memoria del navegador llena: algunos ajustes no se conservarán. Ver Configuración › Sistema y mantenimiento › Inspector › Ver el estado de memoria.",
   "stockage.refuse.message": "Tu navegador se niega a guardar los datos de MyKTAMap: la aceptación de las condiciones, tus planos y tus sesiones no se conservarán. Permite las cookies y los datos del sitio (Chrome › Configuración de sitios) o libera espacio en el dispositivo y vuelve a abrir la app.",
   "stockage.refuse.titre": "Datos no guardados"
 }
