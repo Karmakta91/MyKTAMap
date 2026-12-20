@@ -9,7 +9,7 @@
 // champ retiré quand le POI change de type) ; fiche d'une eau (crans appliqués au toucher, rendu plus sombre, retour à
 // « Inconnue ») ; options de l'itinéraire (trois cases décochées par défaut, retenues) ; « Y aller » qui contourne la
 // chatière quand un détour existe, la traverse sinon et le dit (toast, fenêtre Itinéraire, feuille de route) ; eau
-// profonde et passage bas avec leur case. Chromium puis WebKit (KTA_MOTEURS).
+// (tout cran, renseigné ou non) et passage bas avec leur case. Chromium puis WebKit (KTA_MOTEURS).
 // 🩸 check-iti-passages.js teste la règle dans un `vm` ; seul ce parcours voit les vrais registres, fiches et textes.
 // Usage : node scripts/smoke/checkup-iti-passages.js (SMOKE_PORT pour une autre copie ; IP_SHOTS=<dossier> garde les
 // captures) · code : pathfinder.js > _coutPassagesSegment · doc : docs/architecture/multilevel-pathfinding.md
@@ -327,15 +327,19 @@ async function suite(nav) {
     r = await yAller(page);
     verifier(r.L === 200, "chatière de 1,2 m, case cochée : pas visée, chemin direct (200 px)", r);
 
-    // ── D. Eau profonde et passage bas ──
-    console.log("— eau profonde et passage bas");
+    // ── D. Eau et passage bas ──
+    console.log("— eau et passage bas");
     await prefs(page, { eviterChatieres: false, eviterEau: true, eviterBas: true });
     await semer(page, { zone: "eau", cran: "profonde", detour: true });
     r = await yAller(page);
-    verifier(r.L === 400, "case « eau profonde » + détour : eau profonde contournée (400 px)", r);
+    verifier(r.L === 400, "case « eau » + détour : eau profonde contournée (400 px)", r);
+    // « Éviter : eau » vise toute eau : genoux-cuisses et cran non renseigné aussi.
     await semer(page, { zone: "eau", cran: "genoux", detour: true });
     r = await yAller(page);
-    verifier(r.L === 200, "eau genoux-cuisses : pas visée par la case, chemin direct (200 px)", r);
+    verifier(r.L === 400, "case « eau » + détour : eau genoux-cuisses contournée (400 px)", r);
+    await semer(page, { zone: "eau", detour: true });
+    r = await yAller(page);
+    verifier(r.L === 400, "case « eau » + détour : eau sans profondeur renseignée contournée (400 px)", r);
     await semer(page, { zone: "masse-sol", comble: 0.5, detour: true });
     r = await yAller(page);
     verifier(r.L === 400, "case « passages bas » + masse ½ (vide 1 m) + détour : contournée (400 px)", r);

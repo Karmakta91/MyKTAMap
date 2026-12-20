@@ -34,7 +34,8 @@
   const TOUT_DROIT_DEG = 25;
   const MAX_SORTIES = 2;
   const TRANCHE_MS = 8;              // tranche de calcul en marche : bien sous les 50 ms d'une longue tâche
-  const CATS = ["chatiere", "eauProfonde", "eauGenoux", "bas", "comble", "effondrement"];
+  // `eau` : flaque ou eau au cran non renseigné (pathfinder.js > eauAutre), visée par la case « Éviter : eau » seule.
+  const CATS = ["chatiere", "eauProfonde", "eauGenoux", "eau", "bas", "comble", "effondrement"];
   const HAUT = 'style="min-height:36px;"';   // cible au doigt ≥ 32 px (charte), boutons du bandeau et de la fenêtre
 
   function _t(k, p) { return window.I18n.t(k, p); }
@@ -73,7 +74,8 @@
   // coût (Comblé, effondrement) par les tests du graphe (Pathfinder.controle). → mètres et nombre de chatières (sous
   // 1 m ou de hauteur inconnue, celles que vise la case), `extraM` = ralentissement compté dans le temps.
   function obstacles(points) {
-    const out = { chatieres: 0, eauProfondeM: 0, eauGenouxM: 0, basM: 0, combleM: 0, effondrementM: 0, extraM: 0 };
+    const out = { chatieres: 0, eauProfondeM: 0, eauGenouxM: 0, eauM: 0, basM: 0, combleM: 0, effondrementM: 0,
+      extraM: 0 };
     const P = window.Pathfinder, e = _echelle();
     if (!P || !Array.isArray(points) || points.length < 2) return out;
     const r = P.resumeMasseTrajet(points);
@@ -82,6 +84,7 @@
       .length;
     out.eauProfondeM = (r.eauProfondePx || 0) / e;
     out.eauGenouxM = (r.eauGenouxPx || 0) / e;
+    out.eauM = (r.eauAutrePx || 0) / e;
     out.basM = (r.basPx || 0) / e;
     out.extraM = (r.extraPx || 0) / e;
     const C = P.controle;
@@ -114,7 +117,8 @@
     const P = window.Pathfinder;
     const tol = (P && P.controle && P.controle.TOLERANCE_ZONE_COUT_M) || 1;
     return { chatiere: o.chatieres > 0, eauProfonde: o.eauProfondeM >= SEUIL_M, eauGenoux: o.eauGenouxM >= SEUIL_M,
-             bas: o.basM >= SEUIL_M, comble: o.combleM >= tol, effondrement: o.effondrementM >= tol };
+             eau: o.eauM >= SEUIL_M, bas: o.basM >= SEUIL_M, comble: o.combleM >= tol,
+             effondrement: o.effondrementM >= tol };
   }
 
   function _tempsMin(m, nbWp) {
@@ -480,7 +484,8 @@
   // entrée comprise), suite (de l'entrée à l'arrivée), niveau }. Un calcul par autre sortie (MAX_SORTIES au plus),
   // départ posé à DEPART_SORTIE_M au-delà du bord du carrefour dans l'axe de la sortie, cases « Éviter » cochées. Une
   // sortie n'est proposée que si elle évite un obstacle que la suite traverse, sans en ajouter, et sans revenir par
-  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. ⚠️ contrat : calcul par tranches
+  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. Une flaque ou une eau sans cran (`eau`)
+  // ne compte que si « Éviter : eau » est cochée : sans ralentissement, elle ne vaut pas un détour proposé d'office. ⚠️ contrat : calcul par tranches
   // (TRANCHE_MS, `c.annule()` → true : abandon, carrefour passé ou itinéraire changé), jamais une longue tâche ;
   // `c.stats` reçoit { tranches, maxMs } (mesure du checkup).
   // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
@@ -518,7 +523,8 @@
       if (Math.abs(_norm180(_cap(centre, r.result.path[0]) - cap)) > CAP_SORTIE_DEG) continue;
       const rayon = (c.centre.r || 0) + RETOUR_M * e;
       if (r.result.path.some(function (q) { return Math.hypot(q.x - centre.x, q.y - centre.y) < rayon; })) continue;
-      if (!r.cmp.evites.length || r.cmp.ajoutes.length || r.cmp.identique) continue;
+      const compte = function (cat) { return cat !== "eau" || base.eviterEau === true; };
+      if (!r.cmp.evites.some(compte) || r.cmp.ajoutes.some(compte) || r.cmp.identique) continue;
       const rayonEv = Number(base.radius) > 0 ? Number(base.radius) : 0;
       const pres = (base.points || []).some(function (ap) {
         return r.result.path.some(function (q) { return Math.hypot(q.x - ap.x, q.y - ap.y) < rayonEv; });

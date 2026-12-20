@@ -690,7 +690,7 @@ code disait le contraire de ses propres commentaires.
 | Masse au sol (`masse-sol`) | session + `_ktaDataPolygons` | **coût selon le vide**, **coupée** sous 0,5 m, jamais levée | case « Éviter : passages bas < 1,5 m » ; brancard : sous 1,8 m évitée |
 | Chatière (POI `chatiere`, `hauteurLibre`) | points de session + calques | **coût selon la hauteur** sur 1,8 m, jamais coupée | case « Éviter : chatières < 1 m » ; brancard : sous 1,8 m évitée |
 | Eau noyée (`eau`, cran `noyee`) | session + `_ktaDataPolygons` | **dure**, comme une zone inaccessible (`zoneDure`) | ✅ case « Respecter… » |
-| Eau (`eau`, autres crans de `profondeurEau`) | session + `_ktaDataPolygons` | **ralentit** (genoux-cuisses, profonde), jamais bloquante | case « Éviter : eau profonde » ; aussi « Zones à éviter » (souple) |
+| Eau (`eau`, autres crans de `profondeurEau` ou cran non renseigné) | session + `_ktaDataPolygons` | **ralentit** (genoux-cuisses, profonde), jamais bloquante | case « Éviter : eau » (toute eau) ; aussi « Zones à éviter » (souple) |
 | Autres types de zones | idem | souple (relâchée en passe 2) | ✅ cases « 🚫 Préférences d'évitement » |
 | Points / tags à éviter | `SearchPoints` | souple | ✅ |
 | **Autres structures** (piliers, mur polygone, fronts, arc de soutènement `arc`) | — | **aucune** | sans objet |
@@ -822,7 +822,7 @@ Décision de KARMA (QCM du 06/12/2026). `pathfinder.js > _coutPassagesSegment` (
 sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
 
 - **Trois cases** dans « 🚫 Préférences d'évitement » de la fenêtre Itinéraire, groupe « Passages difficiles » :
-  « Éviter : passages bas < 1,5 m », « Éviter : chatières < 1 m », « Éviter : eau profonde » — **décochées par
+  « Éviter : passages bas < 1,5 m », « Éviter : chatières < 1 m », « Éviter : eau » — **décochées par
   défaut**, retenues avec les autres préférences du plan (`myktamap_route_avoid_<plan>` : `eviterBas`,
   `eviterChatieres`, `eviterEau`) et remises à décochées par « Réinitialiser ». Moteur : `computeRoute(…, {
   eviterBas, eviterChatieres, eviterEau })`, aussi `computeRouteOnRoads` (inter-plans, préférences de chaque plan :
@@ -841,25 +841,29 @@ sousBas` (passage bas) ; seuils et facteurs exposés `Pathfinder.PASSAGES`.
   hauteur), **jamais coupée** — une chatière est un passage, même à 0,4 m. Case : visée sous `SEUIL_CHATIERE_M` (1 m)
   ou sans hauteur. Brancard : visée sous 1,8 m, comme une masse. Sans échelle du plan : aucune chatière ne compte.
   Inter-plans : les POI du plan distant ne sont pas chargés, aucune chatière.
-- **Eau** : cran `profondeurEau` de la zone (`styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`) ; inconnue et
-  flaque : rien ; genoux-cuisses ×1,5, profonde ×3 (`EAU_FACTEUR`, proposition du lot : les facteurs de la masse,
-  documentés ici). La case vise « profonde ». Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`)
-  ne compte pas, comme pour les zones à coût. Le choix « Zones à éviter → Eau » (souple, toutes profondeurs) reste à
-  côté, inchangé.
+- **Eau** : cran `profondeurEau` de la zone (`styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`) ; ralentissement :
+  inconnue et flaque ×1, genoux-cuisses ×1,5, profonde ×3 (`EAU_FACTEUR`, proposition du lot : les facteurs de la
+  masse, documentés ici). **La case vise TOUTE eau** (décision produit, QCM du 20/12/2026), quel que soit son cran,
+  renseigné ou non : un relevé laisse souvent le cran vide, et « rien ne change » sur une eau bien visible ne se
+  comprend pas. Une traversée de moins d'1 m (`TOLERANCE_ZONE_COUT_M`, `_areteExemptee`) ne compte pas, comme pour les
+  zones à coût. Le choix « Zones à éviter → Eau » (souple, relâché en passe 2) reste à côté, inchangé. Le brancard
+  (Secours « Évacuer ») et les voitures de `cavale` (`passagesDesSegments` : genoux et profonde seulement) ne lisent
+  pas la case.
 - **Eau noyée** (cran `noyee` : galerie pleine jusqu'au plafond, siphon ; décision produit) : **obstacle dur**, comme
   une zone inaccessible — `_zoneDure(zone)` (type dur **ou** eau à ce cran, `CRAN_EAU_DUR`), lu par le graphe
   (`_zonesDuresDe`), la sortie d'urgence, l'inter-plans (`computeRouteOnRoads`) et « Vérifier le plan »
   (`Pathfinder.zoneDure`) ; aucune tolérance de contour. Le blocage tient à l'objet, pas au type : `estZoneDure("eau")`
   reste faux. Levée par la case « Respecter… » comme les autres contraintes dures ; traversée alors, elle compte comme
   une eau profonde (×3, phrase du résumé).
-- **Coût, pas distance** : ralentissement et pénalité vont dans `weight`, jamais dans `len` ; sans eau à cran ni
-  chatière, le graphe est le même qu'avant (`graph.passages` null).
-- **Le résultat le dit** : `resumeMasseTrajet(points)` rend aussi `basPx`, `eauGenouxPx`, `eauProfondePx` et
-  `chatieres` (`[{ h, objet }]`, dans l'ordre du trajet) ; `extraPx` compte masses, eau et chatières (temps
+- **Coût, pas distance** : ralentissement et pénalité vont dans `weight`, jamais dans `len` ; sans eau ni chatière,
+  `graph.passages` est null ; une eau sans cran (ou une flaque) ne pèse que case cochée.
+- **Le résultat le dit** : `resumeMasseTrajet(points)` rend aussi `basPx`, `eauGenouxPx`, `eauProfondePx`,
+  `eauAutrePx` (flaque ou cran non renseigné) et `chatieres` (`[{ h, objet }]`, dans l'ordre du trajet) ; `extraPx` compte masses, eau et chatières (temps
   estimé de la fenêtre et de la sortie d'urgence). `Pathfinder.textesPassages(resume, eviter)` donne les phrases
   (`iti.passages.*`) : « Passe par une chatière (~0,6 m de haut / hauteur inconnue) », « Eau aux genoux ou aux cuisses
-  sur ~d », « Eau profonde sur ~d », et « Passage bas sur ~d » (avec sa case seulement : la ligne « courbé / à plat
-  ventre » de la masse le dit déjà) ; « Aucun autre chemin ne l'évite » s'ajoute quand une case visait le passage.
+  sur ~d », « Eau profonde sur ~d », « Eau (flaque ou profondeur non renseignée) sur ~d » et « Passage bas sur ~d »
+  (ces deux derniers avec leur case seulement : rien ne ralentit, ou la ligne « courbé / à plat ventre » de la masse
+  le dit déjà) ; « Aucun autre chemin ne l'évite » s'ajoute quand une case visait le passage.
   Affichées par la fenêtre Itinéraire (`kta-iti-passages`) et la feuille de route (`kta-guid-passage`) ; « Y aller »
   n'en fait un toast que pour ce qu'une case visait. Le guidage compte le ralentissement dans le temps restant
   (`surcoutMasseTrajet`) ; pas de consigne « chatière dans 20 m » dans le bandeau (plus tard).

@@ -9,9 +9,10 @@
  *   • cases décochées : seul le ralentissement compte (chatière ×1,5 / ×3 sur 1,8 m, eau genoux ×1,5, profonde ×3),
  *     la distance rendue reste la vraie ;
  *   • case cochée : contourné dès qu'un autre chemin existe, traversé sinon (jamais « aucun chemin ») et dit
- *     inévitable ; passage bas = vide de masse sous 1,5 m, chatière sous 1 m ou sans hauteur, eau « profonde » ;
+ *     inévitable ; passage bas = vide de masse sous 1,5 m, chatière sous 1 m ou sans hauteur, eau de tout cran ;
  *   • chatière jamais coupée (même à 0,3 m), ignorée loin du tracé, sur un autre niveau ou sans échelle ; brancard ;
- *   • eau : inconnue et flaque sans effet, traversée courte (< 1 m) ignorée, inter-plans (computeRouteOnRoads) ;
+ *   • eau : inconnue et flaque sans ralentissement, la case « eau » vise toute eau (tout cran, renseigné ou non),
+ *     traversée courte (< 1 m) ignorée, inter-plans (computeRouteOnRoads) ;
  *   • résumé (resumeMasseTrajet), ralentissement cumulé du guidage (surcoutMasseTrajet), phrases (textesPassages) ;
  *   • modèle : hauteur de chatière validée (poiChatiere.js), crans d'eau et bleu plus sombre à chaque cran.
  *
@@ -187,14 +188,26 @@ async function route(w, opts) {
       t("eau " + (cas[0] || "inconnue") + " : coût " + cas[1] + " px, droite prise, distance 200 px", !r.erreur &&
         proche(r.cout, cas[1], 1e-6) && proche(r.totalDistance, 200), r.erreur || [r.cout, r.totalDistance]);
     }
-    let w = bac({ roads: [droite, detour], zones: [eau("profonde")] });
-    let r = await route(w, { eviterEau: true });
-    t("case « eau profonde » : détour pris (400 px)", !r.erreur && proche(r.totalDistance, 400),
-      r.erreur || r.totalDistance);
-    w = bac({ roads: [droite, detour], zones: [eau("genoux")] });
+    // Case « Éviter : eau » = TOUTE eau, quel que soit son cran (renseigné ou non).
+    let w, r;
+    for (const cran of [null, "flaque", "genoux", "profonde"]) {
+      w = bac({ roads: [droite, detour], zones: [eau(cran)] });
+      r = await route(w, { eviterEau: true });
+      t("case « eau » sur une eau " + (cran || "sans cran") + " : détour pris (400 px)", !r.erreur &&
+        proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    }
+    w = bac({ roads: [droite], zones: [eau()] });
     r = await route(w, { eviterEau: true });
-    t("case « eau profonde » sur une eau genoux-cuisses : pas visée (droite, 220 px)", !r.erreur &&
-      proche(r.totalDistance, 200) && proche(r.cout, 220, 1e-6), r.erreur || [r.totalDistance, r.cout]);
+    const resI = w.Pathfinder.resumeMasseTrajet(r.path || []);
+    const txtI = w.Pathfinder.textesPassages(resI, r.eviter);
+    t("eau sans cran, seul chemin, case cochée : passe, 10 m mesurés, sans ralentissement, dite inévitable",
+      !r.erreur && proche(r.totalDistance, 200) && proche(resI.eauAutrePx, 40, 1e-6) &&
+      proche(resI.extraPx, 0, 1e-6) && txtI.length === 1 && txtI[0].indexOf("iti.passages.eau") === 0 &&
+      txtI[0].indexOf("inevitable") > 0, r.erreur || [resI, txtI]);
+    r = await route(w);
+    t("eau sans cran, case décochée : rien n'est dit", !r.erreur &&
+      w.Pathfinder.textesPassages(w.Pathfinder.resumeMasseTrajet(r.path || []), r.eviter).length === 0,
+      r.erreur);
     w = bac({ roads: [droite], zones: [eau("profonde")] });
     r = await route(w, { eviterEau: true });
     t("eau profonde, seul chemin, case cochée : l'itinéraire passe", !r.erreur && proche(r.totalDistance, 200),
@@ -213,9 +226,9 @@ async function route(w, opts) {
     let ro;
     try {
       ro = w.Pathfinder.computeRouteOnRoads([A, B], [droite, detour], { allowedTypes: ["principal"],
-        zones: [eau("profonde")], echelle: ECHELLE, profondeurs: {}, eviterEau: true });
+        zones: [eau()], echelle: ECHELLE, profondeurs: {}, eviterEau: true });
     } catch (e) { ro = { erreur: e.code }; }
-    t("inter-plans (computeRouteOnRoads) : même règle, détour pris", !ro.erreur && proche(ro.totalDistance, 400),
+    t("inter-plans (computeRouteOnRoads) : eau sans cran, même règle, détour pris", !ro.erreur && proche(ro.totalDistance, 400),
       ro.erreur || ro.totalDistance);
   }
 
