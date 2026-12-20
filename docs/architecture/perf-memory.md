@@ -99,7 +99,7 @@ iOS Safari et Android Chrome tuent silencieusement les PWA qui dépassent leur b
 **localStorage plein** (`config.js > ktaStockagePlein`, `_ecrireStockage`) : toutes les écritures de `config.js`
 (`app_user_prefs`, préférences par plan, réglages de la 3D) passent par `_ecrireStockage`. Un `QuotaExceededError` (ou
 `NS_ERROR_DOM_QUOTA_REACHED`, codes 22 / 1014) donne UN toast `warn` par page, `stockage.plein.toast` (« Mémoire du
-navigateur pleine… Voir Configuration › Inspecteur › État mémoire »), émis après `I18n.init` et derrière le splash ;
+navigateur pleine… Voir Configuration › Système & maintenance › Inspecteur › Voir l'état mémoire »), émis après `I18n.init` et derrière le splash ;
 un accès refusé (`SecurityError`) ou un stockage déjà plein au démarrage a son propre message (`utils.js >
 ktaStockageIndispo`, `stockage.refuse`) : pas de toast en plus. 🩸 Plein, une valeur qui
 RACCOURCIT passe encore (place libérée comptée), une qui s'allonge est refusée : symptômes à sens unique (case figée
