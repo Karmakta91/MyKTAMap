@@ -963,7 +963,8 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   29 s de constructions saccadées en iPhone émulé (mesures : ETUDE_VUE_3D.md).
 - **Réglages de cet appareil** (cases et curseurs de la tuile ⚙️, `config.js > _lireReglageV3D / _ecrireReglageV3D`) :
   retenus dans `localStorage`, relus à chaque usage. 🩸 Stockage du site plein ou refusé : la valeur vaut pour la page
-  (case et rendu basculent), sans être retenue — sinon la case restait figée sur l'ancien état (checkup § 46 ter).
+  (case et rendu basculent), sans être retenue — sinon la case restait figée sur l'ancien état (checkup § 46 ter) ;
+  plein : avertissement unique (`ktaStockagePlein`).
 - **Portée** (curseur 🔭 de la tuile ⚙️, `config.js > getVue3DPortee`, réglage de cet appareil, décision produit) :
   15 à 100 m au mètre près, 30 m par défaut (`V3D_PORTEE`) ; `reglerPortee(m)`. Brouillard noir complet à la portée,
   profondeur de la caméra (portée + 5 m), portée de la lampe et rayon des tuiles suivent à l'image suivante
@@ -1072,6 +1073,11 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   ou une inclinaison, et à la fermeture ; jamais la caméra libre (on rouvre sur sa place) ni un outil armé. Tracker en
   marche : ouverte en vue d'édition quand même, caméra sur le tracker (le suivi garde la place, la vue retenue garde la
   façon de regarder). Greffe qui interdit la vue d'édition : ouverte à hauteur d'yeux, rien d'écrit (réglage intact).
+  🩸 Stockage du site plein : une valeur plus courte passe encore, une plus longue est refusée — revenir à hauteur
+  d'yeux (`"on":false`) était oublié, l'édition retenue. L'écriture refusée garde les préférences du plan pour la page
+  (`config.js > _writePlanPrefs`, `_PLAN_PREFS_PAGE`) et prévient une fois (`ktaStockagePlein`, cf `perf-memory.md`
+  § localStorage plein). Garde-fou : `scripts/smoke/checkup-vue3d-vue-retenue.js` (iPad émulé, au doigt, Chromium et
+  WebKit) ; `checkup-vue-3d.js` `KTA_V3D_SEUL=edition`.
 - **Le tracker n'est pas déplacé** par la vue (décision produit). `fermer()` (✕, Échap) : si le suivi est actif
   (`getTrackingActif`) et qu'un déplacement en mode libre a écarté la vue d'au moins 0,5 m du tracker, ou l'a menée à
   un autre niveau que le sien (🪜, texte `vue3d.jeSuisIci.texteNiveau`), `ktaConfirm` « 📍 Je suis ici ? » ; Oui =

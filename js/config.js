@@ -16,7 +16,42 @@
 //          🩸 Réglages par plan appliqués APRÈS la pose de _currentLoadedPlanId (appliquer*PerPlan).
 // Garde-fous : check-tracking-defaults.js, check-podometre-global.js, check-plan-config-borne.js,
 //              check-prefs-survival.js, check-portee-reglages.js · Doc : docs/architecture/data-formats.md
+//          🩸 Stockage plein : une écriture refusée garde la valeur pour la page et prévient une fois (ktaStockagePlein).
 // =========================
+
+// ── Stockage local plein : prévenir une fois par page ──────────────────────
+// 🩸 Une écriture localStorage refusée (quota atteint, vu sur iPad) passait en silence : le réglage revenait à son
+// ancienne valeur au prochain usage. Une valeur plus COURTE passe encore (le navigateur compte la place libérée), une
+// plus longue non : d'où des symptômes à sens unique (vue d'édition de la 3D retenue, hauteur d'yeux oubliée).
+// ⚠️ contrat : ktaStockagePlein(err) → true si `err` est un quota dépassé ; la première fois de la page, un toast warn
+// (OOMGuard, après I18n.init) renvoie vers Inspecteur › État mémoire ; les suivantes se taisent. Un accès refusé
+// (SecurityError) n'est pas un quota : il a son message au démarrage (stockage.refuse).
+// Déclaré AVANT les migrations, qui écrivent au chargement (pas de `let` en zone morte).
+let _stockagePleinDit = false;
+function ktaStockagePlein(err) {
+  const quota = !!err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    err.code === 22 || err.code === 1014);
+  if (!quota) return false;
+  if (_stockagePleinDit) return true;
+  _stockagePleinDit = true;
+  console.warn("[Config] stockage local plein : écriture refusée, réglages gardés pour cette page seulement");
+  const dire = function () {
+    // Déjà dit au démarrage (utils.js > ktaStockageIndispo : message « Données non enregistrées ») : pas de doublon.
+    if (window.ktaStockageIndispo) return;
+    if (!window.OOMGuard || typeof window.OOMGuard.showToast !== "function" || !window.I18n) return;
+    window.I18n.init().then(function () {
+      window.OOMGuard.showToast(window.I18n.t("stockage.plein.toast"), "warn");
+    });
+  };
+  // OOMGuard est chargé après ce fichier : une écriture refusée au chargement attend la fin des scripts.
+  if (window.OOMGuard) dire(); else document.addEventListener("DOMContentLoaded", dire, { once: true });
+  return true;
+}
+window.ktaStockagePlein = ktaStockagePlein;
+// Écriture commune : true si la valeur est sur l'appareil ; refusée → false (et l'avertissement ci-dessus).
+function _ecrireStockage(cle, valeur) {
+  try { localStorage.setItem(cle, valeur); return true; } catch (e) { ktaStockagePlein(e); return false; }
+}
 
 // ── Migrations de préférences ──────────────────────
 // Anciennes clés `motionDebug` → `debugMode` ; `perfMode` global supprimé (perfPreset est par plan). Idempotent.
@@ -38,8 +73,7 @@
       changed = true;
     }
 
-    if (changed) {
-      localStorage.setItem("app_user_prefs", JSON.stringify(saved));
+    if (changed && _ecrireStockage("app_user_prefs", JSON.stringify(saved))) {
       console.log("[Config] Préférences migrées (v1 → v2)");
     }
   } catch(e) {
@@ -59,11 +93,12 @@
       const saved = JSON.parse(raw);
       if (saved.batterieEnabled === true) {
         saved.batterieEnabled = false;
-        localStorage.setItem("app_user_prefs", JSON.stringify(saved));
+        // Refusée : pas de marqueur, la migration sera refaite au prochain lancement.
+        if (!_ecrireStockage("app_user_prefs", JSON.stringify(saved))) return;
         console.log("[Config] Batterie passée en fonctionnalité optionnelle (OFF)");
       }
     }
-    localStorage.setItem(MARQUEUR, "1");
+    _ecrireStockage(MARQUEUR, "1");
   } catch(e) {
     console.warn("[Config] Échec migration fonctionnalités optionnelles :", e);
   }
@@ -701,7 +736,7 @@ function sauvegarderPrefsUtilisateur() {
     existing.replayEnabled         = APP_CONFIG.replayEnabled === true;         // défaut OFF
     existing.heatmapEnabled        = APP_CONFIG.heatmapEnabled === true;        // défaut OFF
     if (Number.isFinite(APP_CONFIG.snapDrawPx) && APP_CONFIG.snapDrawPx > 0) existing.snapDrawPx = APP_CONFIG.snapDrawPx;
-    localStorage.setItem("app_user_prefs", JSON.stringify(existing));
+    _ecrireStockage("app_user_prefs", JSON.stringify(existing));
   } catch(e) {}
 }
 
@@ -730,9 +765,16 @@ function _planPrefsKey(planId) {
   return PLAN_PREFS_KEY_PREFIX + (planId || "default");
 }
 
+// 🩸 Écriture refusée (stockage plein) : l'objet ENTIER est gardé pour la page (_PLAN_PREFS_PAGE, relu avant le
+// stockage) — chaque setter relit puis réécrit tout l'objet, aucune autre préférence du plan n'est perdue. Une écriture
+// qui passe efface la copie. ⚠️ contrat : effacer les préférences d'un plan passe par ktaEffacerPrefsPlan (sinon la
+// copie de la page les ferait revenir jusqu'au rechargement).
+const _PLAN_PREFS_PAGE = {};
 function _readPlanPrefs(planId) {
   try {
-    const raw = localStorage.getItem(_planPrefsKey(planId));
+    const cle = _planPrefsKey(planId);
+    const raw = Object.prototype.hasOwnProperty.call(_PLAN_PREFS_PAGE, cle) ? _PLAN_PREFS_PAGE[cle]
+      : localStorage.getItem(cle);
     if (!raw) return {};
     const obj = JSON.parse(raw);
     return (obj && typeof obj === "object") ? obj : {};
@@ -740,10 +782,17 @@ function _readPlanPrefs(planId) {
 }
 
 function _writePlanPrefs(planId, prefs) {
-  try {
-    localStorage.setItem(_planPrefsKey(planId), JSON.stringify(prefs || {}));
-  } catch(e) { console.warn("[Config] writePlanPrefs failed:", e); }
+  const cle = _planPrefsKey(planId), json = JSON.stringify(prefs || {});
+  if (_ecrireStockage(cle, json)) delete _PLAN_PREFS_PAGE[cle];
+  else _PLAN_PREFS_PAGE[cle] = json;
 }
+
+function ktaEffacerPrefsPlan(planId) {
+  const cle = _planPrefsKey(planId);
+  delete _PLAN_PREFS_PAGE[cle];
+  try { localStorage.removeItem(cle); } catch (e) { /* stockage indisponible : rien à retirer */ }
+}
+window.ktaEffacerPrefsPlan = ktaEffacerPrefsPlan;
 
 // Cascade (boolean) : pref du plan → pref globale → false. Un choix explicite (plan ou global) est gardé.
 function getPlanShowsIntersections(planId) {
@@ -989,7 +1038,7 @@ function setGlobalPodoCadenceRef(valeur) {
   try { saved = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { saved = {}; }
   if (valeur === null) delete saved.podoCadenceRef; else saved.podoCadenceRef = Math.round(v * 100) / 100;
   if (window.APP_CONFIG) window.APP_CONFIG.podoCadenceRef = valeur === null ? PODO_CADENCE_REF.usine : saved.podoCadenceRef;
-  try { localStorage.setItem("app_user_prefs", JSON.stringify(saved)); } catch (e) {}
+  _ecrireStockage("app_user_prefs", JSON.stringify(saved));
   return true;
 }
 // `valeur` : booléen, ou null pour revenir à l'usine (clé retirée des préférences).
@@ -1000,7 +1049,7 @@ function setGlobalPodoOption(cle, valeur) {
   try { saved = JSON.parse(localStorage.getItem("app_user_prefs") || "{}"); } catch (e) { saved = {}; }
   if (valeur === null) delete saved[cle]; else saved[cle] = valeur;
   if (window.APP_CONFIG) window.APP_CONFIG[cle] = valeur === null ? PODO_OPTIONS[cle] : valeur;
-  try { localStorage.setItem("app_user_prefs", JSON.stringify(saved)); } catch (e) {}
+  _ecrireStockage("app_user_prefs", JSON.stringify(saved));
   console.log("[Config] 👣 option du podomètre " + cle + " →", valeur);
   return true;
 }
@@ -1020,7 +1069,7 @@ function setGlobalPodometre(patch) {
     n++;
   });
   if (!n) return false;
-  try { localStorage.setItem("app_user_prefs", JSON.stringify(saved)); } catch (e) {}
+  _ecrireStockage("app_user_prefs", JSON.stringify(saved));
   console.log("[Config] 👣 podomètre global →", n, "réglage(s) enregistré(s)");
   return true;
 }
@@ -1530,7 +1579,7 @@ function _lireReglageV3D(cle) {
   try { return localStorage.getItem(cle); } catch (e) { return null; }
 }
 function _ecrireReglageV3D(cle, v) {
-  try { localStorage.setItem(cle, v); } catch (e) { _V3D_PAGE[cle] = v; return false; }
+  if (!_ecrireStockage(cle, v)) { _V3D_PAGE[cle] = v; return false; }
   delete _V3D_PAGE[cle];
   return true;
 }
