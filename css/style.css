@@ -20008,6 +20008,31 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
   cursor: pointer;
 }
 .kta-guid-fermer:hover { color: var(--kta-texte); }
+/* Colonne de droite du bandeau : la croix (coupe le guidage) et, dessous, « Évitements et autres itinéraires »
+   (itiGuidage.js > _ouvrirEvitements), 34 px de haut au moins chacun (cible ≥ 32 px sans trop grandir le bandeau) ;
+   cachée en urgence et en survol. */
+.kta-guid-cote {
+  flex: 0 0 38px; display: flex; flex-direction: column; border-left: 1px solid var(--kta-bordure);
+}
+.kta-guid-cote .kta-guid-fermer { flex: 1 1 auto; min-height: 34px; border-left: 0; }
+.kta-guid-evitements {
+  flex: 1 1 auto; width: 38px; min-height: 34px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-top: 1px solid var(--kta-bordure);
+  color: var(--kta-interaction); cursor: pointer;
+}
+.kta-guid-evitements:hover { color: var(--kta-texte); }
+.kta-guid-evitements .kta-ico { width: 18px; height: 18px; }
+/* Pastille « Évitements » de secours (itiGuidage.js > _majPastille) : à la place du bandeau quand il manque
+   (guidage coupé, position inconnue), sous l'en-tête et centrée entre les colonnes de boutons ; jamais en bas. */
+.kta-guid-pastille {
+  position: fixed; top: calc(52px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 1100; min-height: 36px; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px; font-size: 13px; white-space: nowrap;
+  background: var(--kta-surface); border: 1px solid var(--kta-accent-bord); color: var(--kta-texte);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.kta-guid-pastille .kta-ico { width: 16px; height: 16px; color: var(--kta-interaction); }
 /* Encart « reste » (itiGuidage.js > _rendreEncart) : destination, distance et temps restants sur UNE ligne sous la
    consigne, toujours affiché (bandeau 2D, vue 3D, écran XL). Seule la destination rétrécit (ellipse) : distance et
    temps restent entiers, en portrait comme en paysage. */

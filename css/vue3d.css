@@ -273,6 +273,8 @@ span.kta-v3d-btn-icone { display: inline-flex; align-items: center; justify-cont
   position: absolute; top: 80px; left: 10px; right: 10px; z-index: auto; box-shadow: var(--kta-v3d-ombre);
 }
 .kta-v3d-bandeau .kta-guid-btn { min-height: var(--kta-v3d-cible); }
+/* Pastille « Évitements » de secours posée dans la vue (itiGuidage.js > _majPastille) : sous la rangée du haut. */
+.kta-vue3d .kta-guid-pastille { position: absolute; top: var(--kta-v3d-sous-rangee, 80px); z-index: auto; }
 
 /* Fiche d'un POI (vue3dInterface.js > _ouvrirFiche) : celle de la carte, dans un cadre sous le bandeau, défilable. */
 .kta-v3d-fiche {

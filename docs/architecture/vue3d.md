@@ -1551,8 +1551,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   effacé ; pas sur une étape validée), **seuls** ses tuiles et ses marqueurs sont refaits (`_refaireIti`, quelques ms ;
   chevrons et bandeau relus par le guidage), jamais la scène : un recalcul en libre ne refait ni structures, ni
   parois, ni volumes (ceux que le ruban enjambe ne dépendent que des zones). Un itinéraire tracé pendant la vue (🚨,
-  fiche, recalcul du guidage) s'y montre aussitôt. L'**autre trajet comparé** (`itiAlternative.js > trace`, au départ
-  de « Y aller » ou à l'approche d'un carrefour, `tracking.md` § Guidage) suit la même découpe, marqué `alternative`
+  fiche, recalcul du guidage) s'y montre aussitôt. L'**autre trajet comparé** (`itiAlternative.js > trace`, demandé par
+  le bouton sous la croix du bandeau ou proposé à l'approche d'un carrefour, `tracking.md` § Guidage) suit la même découpe, marqué `alternative`
   (`_itiDuNiveau`) : tirets de 0,9 m tous les 1,6 m, de la couleur du ruban, 0,6 × sa largeur, sans liseré ni
   chevrons (`_rubanAlternatif`), hors mini-carte ; refait à `kta:itiAlternativeChange` comme à `kta:itineraireChange`.
   Sa proposition au carrefour arrive dans le bandeau par `ItiGuidage.etat().actions` (suivi). Mesure (`KTA_V3D_PERF=iti KTA_V3D_TEL=1`, iPhone émulé, réseau

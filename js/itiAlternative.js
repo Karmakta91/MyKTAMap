@@ -4,13 +4,15 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// itiAlternative.js — un deuxième trajet comparé à l'itinéraire actif, montré à côté de lui avant d'être pris : au
-//   départ de « Y aller » (bandeau « Ajouter des évitements », petite fenêtre des cases) et en marche, à l'approche
-//   d'un carrefour (itiGuidage.js le demande : carrefour()).
+// itiAlternative.js — un deuxième trajet comparé à l'itinéraire actif, montré à côté de lui avant d'être pris : à la
+//   demande (bouton « Évitements » sous la croix du bandeau de guidage, ou pastille de secours après « Y aller » :
+//   petite fenêtre des cases) et en marche, à l'approche d'un carrefour (itiGuidage.js le demande : carrefour()).
 // Expose window.ItiAlternative : calculerEtComparer(road, depart, prefs, opts) (la fonction partagée des deux cas) ·
 //   obstacles(points) · comparer(actuel, alt) · texteComparaison(cmp) / texteDetail(cmp) · carrefour(road, c) ·
-//   proposer(road) (bandeau de Y aller) · ouvrirFenetre() · montrer(points, opts) / retirer(proprio) (pointillé de
-//   la carte ; trace() le rend à la vue 3D, signal `kta:itiAlternativeChange`) · prendre(road) · etat() (checkups).
+//   ouvrirFenetre(road, coupe) · retenirYAller(road) / pastillePermise(road) (pastille de secours) ·
+//   avertirEauProfonde(road) (petite fenêtre, une fois par itinéraire) ·
+//   montrer(points, opts) / retirer(proprio) (pointillé de la carte ; trace() le rend à la vue 3D, signal
+//   `kta:itiAlternativeChange`) · prendre(road) · etat() (checkups).
 // ⚠️ contrat : jamais pour une sortie d'urgence, une évacuation ni un parcours d'équipe (road.urgence / evacuation /
 //   secours). Un seul jeu de préférences, celui de la fenêtre Itinéraire (itineraireGetAvoidPrefs) : les cases de la
 //   petite fenêtre y sont écrites quand le trajet qui les suit est pris (ou ne change rien), jamais sur « Garder ».
@@ -126,8 +128,17 @@
     return m / 50;
   }
 
+  // 🩸 Sans les points répétés : comparé depuis un point du trajet, l'autre commence par ce point puis par son
+  // départ calé dessus (le même), et deux trajets identiques différeraient d'un point.
+  function _sansDoublons(pts) {
+    return (pts || []).filter(function (p, i, t) {
+      return i === 0 || Math.hypot(p.x - t[i - 1].x, p.y - t[i - 1].y) > IDENTIQUE_PX;
+    });
+  }
   function _memeTrajet(a, b) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    a = _sansDoublons(a); b = _sansDoublons(b);
+    if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
       if (Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y) > IDENTIQUE_PX) return false;
     }
@@ -284,34 +295,47 @@
     if (!road || typeof window.itineraireActiverRoad !== "function") return;
     if (prefs && typeof window.itineraireSetAvoidPrefs === "function") window.itineraireSetAvoidPrefs(prefs);
     _etat.prises++;
+    if (_yAller && _yAller === _roadActive()) _yAller = road;   // la pastille suit le trajet pris
     retirer();
     window.itineraireActiverRoad(road, { silencieux: true });
   }
 
-  // ── Au départ : bandeau de Y aller ──
-  let _yaller = null;   // { road (celui de Y aller), alt: { road, cmp, prefs } | null, message }
+  // ── À la demande : fenêtre des évitements, puis comparaison ──
+  // Ouverte par le bouton du bandeau de guidage (sous sa croix, carte et vue 3D : itiGuidage.js) ou par la pastille
+  // de secours (guidage coupé ou sans position, juste après « Y aller »). Le panneau du bas ne porte que la
+  // comparaison (deux tracés, Garder / Prendre) ou le message qui la remplace ; il n'existe pas sans elle.
+  let _demande = null;  // { road, coupe ({ entree, prefixe, suite } | null), alt: { road, cmp, prefs } | null, message }
   let _bandeau = null;
+  let _yAller = null;   // itinéraire tracé par « Y aller » (pastille de secours), suivi s'il est remplacé par Prendre
 
-  function proposer(road) {
-    if (_interdit(road)) return;
-    retirer();
-    _yaller = { road: road, alt: null, message: "" };
-    _peindre();
+  function _roadActive() {
+    const roads = typeof window.getRoads === "function" ? (window.getRoads() || []) : [];
+    return roads.find(function (r) { return r && r.type === "itinerary" && !r._preview; }) || null;
+  }
+
+  // « Y aller » vient de tracer `road` : la pastille de secours peut le servir (itiGuidage.js > _majPastille).
+  function retenirYAller(road) {
+    _yAller = _interdit(road) ? null : road;
+    if (window.ItiGuidage && typeof window.ItiGuidage.rafraichir === "function") {
+      try { window.ItiGuidage.rafraichir(); } catch (e) { console.warn("[ItiAlternative] guidage :", e); }
+    }
+  }
+  // ⚠️ contrat : pastille permise pour l'itinéraire de « Y aller » encore actif, jamais en urgence, évacuation ou
+  // parcours d'équipe, ni pendant que la fenêtre ou une comparaison est ouverte. Le guidage la montre seulement si
+  // son bandeau est absent (le bouton sous la croix prend le relais).
+  function pastillePermise(road) {
+    return !!road && road === _yAller && !_interdit(road) && !_demande;
   }
 
   function _fermer() {
-    if (_yaller && _yaller.alt) retirer("depart");
-    _yaller = null;
+    if (_demande && _demande.alt) retirer("depart");
+    _demande = null;
     if (_bandeau) { _bandeau.remove(); _bandeau = null; }
   }
 
-  function _nomArrivee(road) {
-    const w = Array.isArray(road.waypoints) && road.waypoints.length ? road.waypoints[road.waypoints.length - 1] : null;
-    return (w && w.label) ? String(w.label) : _t("guid.resume.arrivee");
-  }
-
   function _peindre() {
-    if (!_yaller) return;
+    const y = _demande;
+    if (!y || (!y.alt && !y.message)) { if (_bandeau) { _bandeau.remove(); _bandeau = null; } return; }
     if (!_bandeau) {
       _bandeau = document.createElement("div");
       _bandeau.id = "kta-iti-alt-bandeau";
@@ -323,13 +347,10 @@
       });
       document.body.appendChild(_bandeau);
     }
-    const y = _yaller, btn = function (id, classe, texte, ico) {
+    const btn = function (id, classe, texte) {
       return '<button type="button" class="kta-btn ' + classe + '" data-iti-alt="' + id + '" ' + HAUT + '>' +
-        (ico ? _ico(ico) + " " : "") + _esc(texte) + '</button>';
+        _esc(texte) + '</button>';
     };
-    const nomFermer = _esc(_t("iti.alt.fermer"));
-    const fermer = '<button type="button" class="kta-btn kta-btn-ghost" data-iti-alt="fermer" ' + HAUT + ' title="' +
-      nomFermer + '" aria-label="' + nomFermer + '">' + _ico("x") + '</button>';
     let info, actions;
     if (y.alt) {
       const inev = typeof window.itineraireTextesPassages === "function"
@@ -338,29 +359,22 @@
         inev.map(function (t) { return '<br><span class="kta-tx-warn">' + _esc(t) + '</span>'; }).join("");
       actions = btn("garder", "kta-btn-ghost", _t("iti.alt.garder")) +
         btn("prendre", "kta-btn-primary", _t("iti.alt.prendre"));
-    } else if (y.message) {
+    } else {
       info = _esc(y.message);
       actions = btn("ok", "kta-btn-ghost", _t("iti.alt.ok"));
-    } else {
-      info = _ico("route") + " " + _esc(_t("iti.alt.vers", { nom: _nomArrivee(y.road) }));
-      actions = btn("evitements", "kta-btn-primary", _t("iti.alt.btn"), "ban") + fermer;
     }
     _bandeau.innerHTML = '<span class="kta-racc-info">' + info + '</span>' +
       '<span class="kta-racc-actions">' + actions + '</span>';
-    _bandeau.style.display = "";
     // Vue 3D ouverte : au-dessus de ses commandes du bas (pavé, boussole), qu'il couvrirait sinon.
     _bandeau.style.bottom = _vue3dOuverte() ? "calc(150px + env(safe-area-inset-bottom, 0px))" : "";
   }
 
   function _agir(id) {
-    const y = _yaller;
+    const y = _demande;
     if (!y) return;
-    if (id === "fermer") { _fermer(); return; }
-    if (id === "evitements") { ouvrirFenetre(); return; }
-    if (id === "ok") { y.message = ""; _peindre(); return; }
+    if (id === "ok") { _fermer(); return; }
     if (id === "garder") {
       _etat.gardes++;
-      retirer("depart");
       _fermer();
       return;
     }
@@ -368,7 +382,7 @@
       const alt = y.alt, effet = alt.cmp.evites.length
         ? _t("iti.alt.pris", { liste: _listeCats(alt.cmp.evites, alt.cmp.obsActuel) })
         : _t("iti.alt.prisSimple");
-      _yaller = null;
+      _demande = null;
       if (_bandeau) { _bandeau.remove(); _bandeau = null; }
       prendre(alt.road, alt.prefs);
       _toast(effet, "success");
@@ -381,11 +395,16 @@
     return !!(v && v.isConnected && v.getClientRects().length);
   }
 
-  // Petite fenêtre propre à Y aller : cases « Passages difficiles » et types de zones de la fenêtre Itinéraire, lues
+  // Petite fenêtre des évitements : cases « Passages difficiles » et types de zones de la fenêtre Itinéraire, lues
   // dans ses préférences ; « Comparer » calcule l'autre trajet, « Annuler » ne change rien (rien n'est écrit ici).
-  function ouvrirFenetre() {
-    if (!_yaller || typeof window.ktaFenetre !== "function") return;
+  // `road` : l'itinéraire comparé (défaut : l'actif) ; `coupe` (itiGuidage.js > _coupeA) : comparé depuis ce point
+  // du trajet, la partie faite gardée devant ; null : depuis son départ. Une comparaison montrée est retirée.
+  function ouvrirFenetre(road, coupe) {
+    road = road || _roadActive();
+    if (_interdit(road) || typeof window.ktaFenetre !== "function") return;
     if (typeof window.itineraireGetAvoidPrefs !== "function") return;
+    _fermer();
+    _demande = { road: road, coupe: coupe || null, alt: null, message: "" };
     const prefs = window.itineraireGetAvoidPrefs();
     const zones = typeof window.getAvoidableZoneTypes === "function" ? window.getAvoidableZoneTypes() : [];
     const ligne = function (attr, val, coche, texte) {
@@ -418,20 +437,21 @@
         '<button type="button" class="kta-btn kta-btn-primary" data-iti-alt-fen="comparer" ' + HAUT + '>' +
           _esc(_t("iti.alt.comparer")) + '</button>' +
       '</div>';
-    if (_bandeau) _bandeau.style.display = "none";
+    const demande = _demande;
     const fen = window.ktaFenetre({
       id: "kta-iti-alt-fenetre", titre: _t("iti.alt.titre"), icone: "ban", largeur: 420, corps: corps,
       zIndex: _vue3dOuverte() ? "sous-modale" : undefined, label: "iti-alternative",
-      onClose: function () { if (_bandeau && _yaller) _bandeau.style.display = ""; }
+      // Croix, Échap, fond : rien n'est comparé. « Comparer » ferme par le code et garde la demande.
+      onClose: function (raison) { if (raison !== "code" && _demande === demande) _fermer(); }
     });
     fen.corps.addEventListener("click", function (ev) {
       const b = ev.target.closest && ev.target.closest("[data-iti-alt-fen]");
       if (!b) return;
       const id = b.getAttribute("data-iti-alt-fen");
-      if (id === "annuler") { fen.close("code"); return; }
+      if (id === "annuler") { fen.close("code"); _fermer(); return; }
       if (id === "plus") {
         fen.close("code");
-        _fermer();   // la fenêtre Itinéraire prend le relais : le bandeau ne reste pas devant elle
+        _fermer();
         if (typeof window.ouvrirItinerairModal === "function") window.ouvrirItinerairModal();
         return;
       }
@@ -447,23 +467,78 @@
           else if (!cb.checked && i >= 0) voulu.zones.splice(i, 1);
         });
         fen.close("code");
-        _comparerDepart(voulu);
+        _comparerDemande(voulu);
       }
     });
     return fen;
   }
 
-  // Calcul de l'autre trajet de Y aller (mêmes étapes, préférences `voulu`) puis : deux tracés et la comparaison ; même
-  // trajet → dit (rien ne change, ou aucun autre chemin), un seul tracé ; aucun chemin → dit, l'actuel gardé.
-  async function _comparerDepart(voulu) {
-    const y = _yaller;
+  // ── Avertissement « eaux profondes » ──
+  // ⚠️ contrat (décision produit) : sans la case « Éviter : eau », l'eau ne fait jamais détourner (pathfinder.js >
+  // _addEdge) ; un itinéraire demandé par l'utilisateur (« Y aller », Enregistrer de la fenêtre Itinéraire) qui
+  // traverse une eau PROFONDE (ce cran seul, au moins SEUIL_M) l'avertit une fois, par une petite fenêtre — jamais
+  // une alerte ni un toast : « Éviter » compare avec l'eau évitée (deux tracés, Garder / Prendre), « Continuer » ne
+  // change rien. Jamais en urgence, évacuation ou parcours d'équipe, ni si la case était cochée (le résumé dit alors
+  // l'eau inévitable). → true si la fenêtre est ouverte.
+  const _avertis = typeof WeakSet === "function" ? new WeakSet() : null;
+  function avertirEauProfonde(road) {
+    const P = window.Pathfinder;
+    if (_interdit(road) || !_avertis || _avertis.has(road) || (road.eviter && road.eviter.eau === true)) return false;
+    if (!P || typeof P.resumeMasseTrajet !== "function" || typeof window.ktaFenetre !== "function") return false;
+    const m = (P.resumeMasseTrajet(road.points).eauProfondePx || 0) / _echelle();
+    if (m < SEUIL_M) return false;
+    _avertis.add(road);
+    _etat.avertissements = (_etat.avertissements || 0) + 1;
+    const corps = '<p class="kta-iti-help">' +
+        _esc(_t("iti.eauProfonde.texte", { d: window.formatDistance(m, 0) })) + '</p>' +
+      '<div class="kta-modal-actions" style="margin-top:14px;">' +
+        '<button type="button" class="kta-btn kta-btn-ghost" data-iti-eau="continuer" ' + HAUT + '>' +
+          _esc(_t("iti.eauProfonde.continuer")) + '</button>' +
+        '<button type="button" class="kta-btn kta-btn-primary" data-iti-eau="eviter" ' + HAUT + '>' +
+          _ico("ban") + " " + _esc(_t("iti.eauProfonde.eviter")) + '</button>' +
+      '</div>';
+    const fen = window.ktaFenetre({
+      id: "kta-iti-eau-fenetre", titre: _t("iti.eauProfonde.titre"), icone: "triangle-alert", largeur: 380,
+      corps: corps, zIndex: _vue3dOuverte() ? "sous-modale" : undefined, label: "iti-eau-profonde"
+    });
+    fen.corps.addEventListener("click", function (ev) {
+      const btn = ev.target.closest && ev.target.closest("[data-iti-eau]");
+      if (!btn) return;
+      fen.close("code");
+      if (btn.getAttribute("data-iti-eau") !== "eviter" || _roadActive() !== road) return;
+      if (typeof window.itineraireGetAvoidPrefs !== "function") return;
+      const voulu = Object.assign({}, window.itineraireGetAvoidPrefs(), { eviterEau: true });
+      voulu.zones = (voulu.zones || []).slice();
+      _fermer();
+      _demande = { road: road, coupe: null, alt: null, message: "" };
+      _comparerDemande(voulu);
+    });
+    return true;
+  }
+
+  // Calcul de l'autre trajet (préférences `voulu`) puis : deux tracés et la comparaison ; même trajet → dit (rien ne
+  // change, ou aucun autre chemin), un seul tracé ; aucun chemin → dit, l'actuel gardé. Sans coupe : mêmes étapes
+  // depuis le départ ; avec coupe : de ce point du trajet à l'arrivée (le guidage n'en donne une que sans étape
+  // intermédiaire à venir), la partie faite gardée devant.
+  async function _comparerDemande(voulu) {
+    const y = _demande;
     if (!y) return;
-    const road = y.road;
-    const wps = (road.waypoints || []).filter(function (w) { return !w.done; })
-      .map(function (w) { return Object.assign({}, w); });
-    const r = await calculerEtComparer(road,
-      { waypoints: wps, prefixe: [], lien: [], actuel: road.points, etapes: Math.max(0, wps.length - 2) }, voulu);
-    if (_yaller !== y) return;   // fermé ou remplacé pendant le calcul
+    const road = y.road, c = y.coupe;
+    let depart;
+    if (c) {
+      const wps = road.waypoints || [], arrivee = wps[wps.length - 1];
+      const dep = { x: c.entree.x, y: c.entree.y, source: "tracker",
+        label: _t("iti.wp.currentPos", { x: Math.round(c.entree.x), y: Math.round(c.entree.y) }) };
+      if (Number.isInteger(c.entree.level)) dep.level = c.entree.level;
+      depart = { waypoints: [dep, Object.assign({}, arrivee)], prefixe: c.prefixe, lien: [], actuel: c.suite,
+        etapes: 0 };
+    } else {
+      const wps = (road.waypoints || []).filter(function (w) { return !w.done; })
+        .map(function (w) { return Object.assign({}, w); });
+      depart = { waypoints: wps, prefixe: [], lien: [], actuel: road.points, etapes: Math.max(0, wps.length - 2) };
+    }
+    const r = await calculerEtComparer(road, depart, voulu);
+    if (_demande !== y) return;   // fermé ou remplacé pendant le calcul
     if (!r.ok) { y.message = _t("iti.alt.aucunChemin"); _peindre(); return; }
     if (r.cmp.identique) {
       // Les cases ne changent pas ce trajet : elles sont gardées (la fenêtre Itinéraire les montre cochées).
@@ -541,13 +616,13 @@
              suite: [centre].concat(mieux.result.path) };
   }
 
-  // Itinéraire remplacé ou effacé ailleurs : le bandeau de Y aller et sa comparaison n'ont plus d'objet.
+  // Itinéraire remplacé ou effacé ailleurs : la demande et sa comparaison n'ont plus d'objet.
   if (typeof window.addEventListener === "function") {
     window.addEventListener("kta:itineraireChange", function (ev) {
       const road = ev && ev.detail ? ev.detail.road : null;
-      if (_yaller && road !== _yaller.road) _fermer();
+      if (_demande && road !== _demande.road) _fermer();
     });
-    window.addEventListener("kta:avantChangementPlan", function () { _fermer(); retirer(); });
+    window.addEventListener("kta:avantChangementPlan", function () { _fermer(); retirer(); _yAller = null; });
   }
 
   A.obstacles = obstacles;
@@ -556,7 +631,9 @@
   A.texteDetail = texteDetail;
   A.calculerEtComparer = calculerEtComparer;
   A.carrefour = carrefour;
-  A.proposer = proposer;
+  A.retenirYAller = retenirYAller;
+  A.avertirEauProfonde = avertirEauProfonde;
+  A.pastillePermise = pastillePermise;
   A.ouvrirFenetre = ouvrirFenetre;
   A.montrer = montrer;
   A.retirer = retirer;
@@ -565,8 +642,9 @@
   A.trace = function () { return _trace ? { points: _trace.points, proprio: _trace.proprio } : null; };
   A.etat = function () {
     return Object.assign({}, _etat, {
-      bandeau: !!_bandeau, comparaison: !!(_yaller && _yaller.alt), message: _yaller ? _yaller.message : "",
-      cmp: _yaller && _yaller.alt ? _yaller.alt.cmp : null, trace: A.trace(), couche: !!(_trace && _trace.couche)
+      bandeau: !!_bandeau, comparaison: !!(_demande && _demande.alt), message: _demande ? _demande.message : "",
+      cmp: _demande && _demande.alt ? _demande.alt.cmp : null, depuis: _demande ? (_demande.coupe ? "ici" : "depart")
+        : null, trace: A.trace(), couche: !!(_trace && _trace.couche)
     });
   };
   window.ItiAlternative = A;

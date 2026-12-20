@@ -1531,17 +1531,32 @@ demi-tours en 350 m sous 4 m de bruit).
   prefs, { discret })` (`interfaceItineraire.js` : mêmes options du moteur que « Y aller », `_optsEvitement`, et
   mêmes champs de guidage, `_champsGuidage`) et compare (`comparer`) : distance (raccords compris), temps à l'allure et
   aux pauses de l'itinéraire (`getItiTempsMinutes`, ralentissements compris), catégories traversées (`obstacles` :
-  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau genoux / profonde, passage bas ;
+  `Pathfinder.resumeMasseTrajet` pour chatières sous 1 m ou sans hauteur, eau genoux / profonde / autre (flaque ou
+  cran non renseigné, `eau`), passage bas ;
   `Pathfinder.controle` pour Comblé et effondrement), `evites` / `ajoutes`, `identique`. Le trajet complet rendu est
   prêt à prendre (`prendre` → `itineraireActiverRoad`, le guidage se réinitialise sur lui). L'autre trajet est dessiné
   par `montrer` (style canon `traces/itinerary` en pointillé, plus fin) et rendu à la vue 3D par `trace()` +
   `kta:itiAlternativeChange` (ruban en tirets sans chevrons, `vue3d.js > _rubanAlternatif`, hors mini-carte).
-  **Au départ** : `itineraireYAller` appelle `ItiAlternative.proposer(road)` (pas en urgence ni évacuation) → bandeau
-  `.kta-racc-bandeau` « Ajouter des évitements » → fenêtre `ktaFenetre` (cases lues dans `itineraireGetAvoidPrefs`,
-  rien d'écrit avant le choix) → comparaison, **Garder** (rien n'est écrit) / **Prendre** (préférences écrites par
-  `itineraireSetAvoidPrefs`) ; même trajet → « rien ne change » ou « aucun autre chemin » (préférences écrites : elles
-  ne changent pas le trajet) ; calcul en échec → « aucun chemin », l'actuel gardé. Le bandeau se ferme si
-  l'itinéraire change ailleurs (`kta:itineraireChange`). **En marche** : `itiGuidage.js > _veillerAlternative`, à chaque
+  **À la demande** (décision produit, QCM du 20/12/2026) : ⚠️ contrat — un bouton `.kta-guid-evitements` (icône
+  `split`, « Évitements et autres itinéraires ») **sous la croix** du bandeau de guidage, même colonne
+  (`.kta-guid-cote`), carte et vue 3D (bandeau unique), tout le trajet durant ; caché en urgence, évacuation, parcours
+  d'équipe et survol (la colonne avec la croix). Il ouvre `ItiAlternative.ouvrirFenetre(road, coupe)` : fenêtre
+  `ktaFenetre` (cases lues dans `itineraireGetAvoidPrefs`, rien d'écrit avant le choix) → comparaison, **Garder**
+  (rien n'est écrit) / **Prendre** (préférences écrites par `itineraireSetAvoidPrefs`) ; même trajet → « rien ne
+  change » ou « aucun autre chemin » (préférences écrites : elles ne changent pas le trajet) ; calcul en échec →
+  « aucun chemin », l'actuel gardé. `coupe` (`itiGuidage.js > _coupeA`) : comparé depuis la position peinte sur le
+  trajet quand on y a avancé d'au moins 1 m et qu'aucune étape intermédiaire n'est à venir, la partie faite gardée
+  devant ; sinon depuis le départ. Le panneau du bas `.kta-racc-bandeau` ne porte que la comparaison (ou son
+  message) : il n'existe pas sans elle, se ferme si l'itinéraire change ailleurs (`kta:itineraireChange`). **Pastille
+  de secours** `#kta-guid-pastille` (`_majPastille`) : le bouton n'existe qu'avec le bandeau ; s'il manque (guidage
+  coupé par sa croix, position inconnue), l'itinéraire de « Y aller » (`ItiAlternative.retenirYAller`, suivi s'il est
+  remplacé par Prendre) a une pastille « Évitements » en haut, centrée sous l'en-tête (vue 3D : sous sa rangée du
+  haut), qui ouvre la même fenêtre depuis le départ ; effacée dès que le bandeau revient, pendant la fenêtre ou la
+  comparaison, quand l'itinéraire change ; jamais en urgence. **Eau profonde** (`avertirEauProfonde`) : sans la case
+  « Éviter : eau », l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
+  enregistré par la fenêtre Itinéraire qui traverse au moins 0,5 m d'eau Profonde ouvre une fois une petite fenêtre
+  (jamais une alerte ni un toast) : **Éviter** compare avec l'eau évitée, **Continuer** ne change rien ; jamais en
+  urgence, évacuation ou parcours d'équipe. **En marche** : `itiGuidage.js > _veillerAlternative`, à chaque
   `_maj` en mode `guide`, cherche la prochaine consigne de carrefour à `ALT_APPROCHE_M` (50 m) ; ⚠️ contrat : **un
   examen par carrefour** (abscisse retenue dans `_alt.vus`), hors du pas (`setTimeout`), un à la fois, jamais en
   urgence / évacuation / Secours / survol (carte ou 3D) ni avec une étape intermédiaire à venir. `ItiAlternative.carrefour` calcule,

@@ -21,7 +21,8 @@
 //   · agir("recalculer"|"ici"|"ignorer"[, {apres}])
 //   · rendreEncart(conteneur, resume) (encart « reste » : _resume, bandeau 2D, vue 3D, écran XL)
 //   · survol(fournisseur | null) (survol de la carte : le bandeau parle pour lui, itiSurvolCarte.js)
-//   · heberger(hote | null) / montrer(v) (le MÊME bandeau posé et rempli par la vue 3D : un seul dans le DOM).
+//   · heberger(hote | null) / montrer(v) (le MÊME bandeau posé et rempli par la vue 3D : un seul dans le DOM)
+//   · ouvrirEvitements() (bouton « Évitements » sous la croix, et pastille de secours : _majPastille).
 // ⚠️ Cap : degrés, 0 = haut du plan, sens horaire (= tracking.js) ; écart sortie − entrée > 0 = DROITE.
 // Garde-fou : scripts/check-guidage.js · Doc : docs/architecture/tracking.md §Guidage
 // =========================
@@ -800,11 +801,7 @@
     _alt.enCours = true;
     const road = _road, guide = _guide, etatAlt = _alt;
     setTimeout(function() {
-      const ch = guide.ch, entree = _pointA(ch, c.s), niv = _niveauA(ch, c.s);
-      if (Number.isInteger(niv)) entree.level = niv;
-      const prefixe = [], suite = [entree];
-      road.points.forEach(function(q, i) { (ch.cum[i] < c.s ? prefixe : suite).push(q); });
-      prefixe.push(entree);
+      const cp = _coupeA(guide, road, c.s), prefixe = cp.prefixe, suite = cp.suite, niv = cp.entree.level;
       // Abandon : itinéraire changé, autre examen, ou carrefour atteint avant la fin du calcul (rien de proposé).
       const annule = function() { return _alt !== etatAlt || _road !== road || _sPrev >= c.s; };
       Promise.resolve(window.ItiAlternative.carrefour(road, {
@@ -822,6 +819,67 @@
       });
     }, 0);
   }
+  // Trajet coupé à l'abscisse `s` → { entree (point du trajet, niveau compris), prefixe (points avant, entrée
+  // comprise), suite (de l'entrée à l'arrivée) } : comparaison depuis un point du trajet (carrefour, bouton
+  // « Évitements »), la partie faite gardée devant.
+  function _coupeA(guide, road, s) {
+    const ch = guide.ch, entree = _pointA(ch, s), niv = _niveauA(ch, s);
+    if (Number.isInteger(niv)) entree.level = niv;
+    const prefixe = [], suite = [entree];
+    road.points.forEach(function(q, i) { (ch.cum[i] < s ? prefixe : suite).push(q); });
+    prefixe.push(entree);
+    return { entree: entree, prefixe: prefixe, suite: suite };
+  }
+
+  // ── Évitements à la demande (itiAlternative.js > ouvrirFenetre) ──
+  // ⚠️ contrat (décision produit) : un bouton SOUS la croix du bandeau, carte comme vue 3D (même bandeau), tout le
+  // trajet durant ; jamais en sortie d'urgence, évacuation, parcours d'équipe ni survol. Il compare depuis la
+  // position montrée sur le trajet (`_vu.s`) quand on y est déjà avancé et qu'aucune étape intermédiaire n'est à
+  // venir (le calcul vise l'arrivée), sinon depuis le départ. Bandeau absent (guidage coupé par sa croix, position
+  // inconnue) : la PASTILLE de secours le remplace pour l'itinéraire de « Y aller » (ItiAlternative.pastillePermise).
+  let _vu = null;              // { s, mode } de la consigne peinte (carte ou hôte)
+  let _pastille = null;
+  function _evitementsPermis(road) {
+    return !!(road && !road.urgence && !road.evacuation && !road.secours && window.ItiAlternative &&
+      typeof window.ItiAlternative.ouvrirFenetre === "function");
+  }
+  function _coupeIci(road) {
+    if (!_vu || _vu.mode === "rejoindre" || typeof _vu.s !== "number") return null;
+    const guide = (road === _road && _guide) ? _guide : construire(road);
+    if (!guide || _vu.s < guide.echelle || _vu.s > guide.longueurPx - guide.echelle) return null;
+    const wps = Array.isArray(road.waypoints) ? road.waypoints : [];
+    if (wps.filter(function(w) { return !w.done && w.source !== "tracker"; }).length > 1) return null;
+    return _coupeA(guide, road, _vu.s);
+  }
+  function _ouvrirEvitements(depuisIci) {
+    const road = _roadActive();
+    if (!_evitementsPermis(road)) return;
+    window.ItiAlternative.ouvrirFenetre(road, depuisIci ? _coupeIci(road) : null);
+    _majPastille();
+  }
+  function _majPastille() {
+    const road = _roadActive(), IA = window.ItiAlternative;
+    const bandeau = !!_el && _el.isConnected && _el.style.display !== "none";
+    const voulu = !bandeau && _evitementsPermis(road) && typeof IA.pastillePermise === "function" &&
+      IA.pastillePermise(road);
+    if (!voulu) { if (_pastille) _pastille.style.display = "none"; return; }
+    if (!_pastille) {
+      _pastille = document.createElement("button");
+      _pastille.type = "button";
+      _pastille.id = "kta-guid-pastille";
+      _pastille.className = "kta-btn kta-btn-ghost kta-guid-pastille";
+      _pastille.addEventListener("click", function() { _ouvrirEvitements(false); });
+    }
+    const nom = _t("guid.bandeau.evitements");
+    _pastille.title = nom;
+    _pastille.setAttribute("aria-label", nom);
+    _pastille.innerHTML = window.ktaIcone("split") + '<span>' + _esc(_t("iti.alt.btn")) + '</span>';
+    // Vue 3D : posée dans la vue (sous sa rangée du haut, css/vue3d.css), sinon elle resterait dessous.
+    const parent = (_hote && _hote.parent) || document.body;
+    if (_pastille.parentNode !== parent) parent.appendChild(_pastille);
+    _pastille.style.display = "";
+  }
+
   function _prendreAlternative() {
     const p = _alt.prop;
     if (!p || !window.ItiAlternative) return;
@@ -851,7 +909,10 @@
             '<span class="kta-guid-sous"></span>' +
           '</span>' +
         '</button>' +
-        '<button type="button" class="kta-guid-fermer">✕</button>' +
+        '<span class="kta-guid-cote">' +
+          '<button type="button" class="kta-guid-fermer">✕</button>' +
+          '<button type="button" class="kta-guid-evitements">' + window.ktaIcone("split") + '</button>' +
+        '</span>' +
       '</div>' +
       '<div class="kta-guid-resume kta-guid-resume-ligne"></div>' +
       '<div class="kta-guid-actions"></div>';
@@ -874,6 +935,7 @@
         if (typeof _hote.maj === "function") _hote.maj();
       }
     });
+    _el.querySelector(".kta-guid-evitements").addEventListener("click", function() { _ouvrirEvitements(true); });
     _el.querySelector(".kta-guid-actions").addEventListener("click", function(ev) {
       const b = ev.target.closest && ev.target.closest("[data-guid-action]");
       if (b) {
@@ -906,6 +968,7 @@
     if (_hote) return;
     if (_el) _el.style.display = "none";
     _dernierRendu = "";
+    _majPastille();
   }
 
   function _toast(msg, type) {
@@ -1091,11 +1154,14 @@
     const icone = v.icone || "", principal = v.principal || "", sous = v.sous || "", actions = v.actions || [];
     const fleche = typeof v.fleche === "number" ? v.fleche : null;
     const picto = v.picto, urgence = !!v.urgence, resume = v.resume || null, commandes = v.commandes || null;
-    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto,
+    const evit = !urgence && !commandes && !v.survol && _evitementsPermis(_roadActive());
+    _vu = { s: v.s, mode: v.mode };
+    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto, evit ? "evit" : "",
                  actions.map(function(a) { return a.id + ":" + a.label; }).join(), resume ? resume.texte : "",
                  commandes ? commandes.map(function(c) { return c.id + (c.ico || "") + (c.presse ? "*" : ""); }).join() : "",
                  v.danger ? "danger" : "", v.survol ? "survol" : ""].join("|");
     el.style.display = "";
+    _majPastille();
     if (cle === _dernierRendu) return;
     _dernierRendu = cle;
 
@@ -1118,6 +1184,11 @@
     fermer.style.display = _croixCachee ? "none" : "";
     fermer.title = _t("guid.bandeau.fermer");
     fermer.setAttribute("aria-label", _t("guid.bandeau.fermer"));
+    const ev = el.querySelector(".kta-guid-evitements");
+    ev.style.display = evit ? "" : "none";
+    ev.title = _t("guid.bandeau.evitements");
+    ev.setAttribute("aria-label", _t("guid.bandeau.evitements"));
+    el.querySelector(".kta-guid-cote").style.display = (_croixCachee && !evit) ? "none" : "";
     _rendreEncart(el.querySelector(".kta-guid-resume"), resume);
     const zone = el.querySelector(".kta-guid-actions");
     if (commandes) { _peindreCommandes(zone, commandes); return; }
@@ -1186,6 +1257,7 @@
     if (!r) { _cacher(); return; }
     _veillerAlternative(r);
     _rendu(r);
+    _majPastille();
 
     // UNE suggestion, la première fois, si les mètres sont approximatifs.
     if (!_smartNav()) {
@@ -1280,6 +1352,7 @@
     if (!v || v.visible === false || (!v.urgence && !v.survol && getPref() !== "auto")) {
       el.style.display = "none";
       _dernierRendu = "";
+      _majPastille();
       return false;
     }
     _dessiner(v);
@@ -1327,6 +1400,7 @@
   G.survol               = function(f) { _survol = (typeof f === "function") ? f : null; _dernierRendu = ""; _maj(); };
   G.heberger             = heberger;                     // vue 3D : le bandeau posé chez elle (null : rendu)
   G.montrer              = montrer;                      // vue 3D : ce que le bandeau hébergé dit
+  G.ouvrirEvitements     = function() { _ouvrirEvitements(true); };   // bouton sous la croix (checkups)
 
   window.ItiGuidage = G;
   console.log("[ItiGuidage] Module chargé");

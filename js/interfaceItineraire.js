@@ -367,8 +367,13 @@ window.itineraireYAller = function(x, y, nom, opts) {
       if (alerteZones) _toastIti("⚠️ " + alerteZones, "warn");
       // Passage qu'une case « Éviter : … » visait, pris faute d'autre chemin : on le dit aussi.
       _textesPassagesTrajet(result.path, result.eviter, true).forEach(function(txt) { _toastIti("⚠️ " + txt, "warn"); });
-      // Bandeau « Ajouter des évitements » (itiAlternative.js) : jamais pour une sortie d'urgence ni une évacuation.
-      if (!opts.urgence && !opts.evacuation && window.ItiAlternative) window.ItiAlternative.proposer(newRoad);
+      // Pastille « Évitements » de secours (itiAlternative.js, montrée par itiGuidage.js quand son bandeau manque) :
+      // jamais pour une sortie d'urgence ni une évacuation.
+      if (!opts.urgence && !opts.evacuation && window.ItiAlternative) {
+        window.ItiAlternative.retenirYAller(newRoad);
+        // Eau profonde traversée (le plus court y passe sans la case « Éviter : eau ») : petite fenêtre, une fois.
+        window.ItiAlternative.avertirEauProfonde(newRoad);
+      }
 
     } catch(err) {
       window.ktaAlerte(window.I18n.t("iti.err.compute", { err: (err.message || err) }), { type: "erreur" });
@@ -2379,6 +2384,9 @@ window.ouvrirItinerairModal = function() {
         if (window.setRoads) window.setRoads(roadsNow);
         _majLabelDistanceItineraire();
         fermer();
+        // Itinéraire enregistré qui traverse une eau profonde : la même petite fenêtre que « Y aller », une fois.
+        const actif = roadsNow.find(function(r) { return r.type === "itinerary"; });
+        if (actif && window.ItiAlternative) window.ItiAlternative.avertirEauProfonde(actif);
       });
       document.getElementById("kta-iti-discard").addEventListener("click", function() {
         const roadsNow = (window.getRoads ? window.getRoads() : []).filter(function(r) { return !r._preview; });
