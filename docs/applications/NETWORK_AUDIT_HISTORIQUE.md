@@ -8,6 +8,10 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.42.0 (eau à sa profondeur en 3D, calage au degré)
+
+**Aucune requête nouvelle, aucun domaine nouveau.** L’eau creusée de la vue 3D est dessinée sur l’appareil, à partir du plan déjà chargé ; l’app gagne un fichier, servi par le même site et mis en cache comme les autres. Le calage de la boussole au degré et le relevé des blocages du mode développeur restent sur l’appareil ; ce relevé ne part que si tu exportes toi-même tes logs.
+
 ### v2.41.0 (calage de la boussole, tablettes, Cavale au doigt)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Le calage de la boussole reste sur l’appareil (une préférence locale) et ne part nulle part, pas même dans l’export du profil. L’app gagne un fichier, servi par le même site et mis en cache comme les autres. Les fichiers modifiés du jeu Cavale, dont le manifeste ne change pas, sont repris en arrière-plan au lancement suivant du jeu et servent à celui d’après.

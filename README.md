@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.41.0` (18/12/2026)
+## 📦 Version courante — `v2.42.0` (20/12/2026)
 
-> 🧭 **v2.41.0 — Calage de la boussole, tablettes, Cavale au doigt** : **calage de la boussole** propre à l’appareil, un par sens d’écran (« Je regarde le Nord », moyenne de la dernière seconde, ou rose tournée de ±5° / ±90°), dans la boussole agrandie et les Réglages du tracker ; sur iPad, l’angle d’écran n’est plus ajouté à un cap d’iOS qui le suit déjà. **Tablettes** : accueil empilé en portrait, cibles au doigt sous `any-pointer: coarse` (tablette avec souris). **Cavale** : bandeau juste sous Safari, Quitter au doigt, tir à hauteur de pouce sur tablette, bouton **Accélérer** au volant.
+> 💧 **v2.42.0 — L’eau à sa profondeur en 3D, calage au degré** : en **vue 3D**, l’eau est **creusée** sous le sol selon sa profondeur (flaque, genoux, profonde), on y **marche au fond** et la vue passe **sous l’eau** ; surface animée ; nouveau cran **Noyée** (siphon, plafond abaissé) que l’itinéraire contourne toujours. **Calage de la boussole** au degré près. Correctifs : confirmations échappées par défaut, réglages 3D même stockage plein, effacement complet du plan ouvert à la déconnexion d’une extension, relevé des blocages en mode développeur.
 
 ---
 
@@ -948,6 +948,19 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.42.0 (20/12/2026) — L’eau à sa profondeur en 3D, calage au degré, correctifs (branche `Karma_dev`)
+
+> Écart avec la prod v2.41.0.
+
+- 💧 **Eau à sa profondeur en 3D** (`js/vue3dEau.js`, nouveau : 9 fichiers 3D) : une zone `eau` est creusée sous le sol selon son cran (flaque 0,15 m, genoux 0,6 m, profonde 1,5 m ; sans cran = flaque), fond borné au-dessus de la dalle d’un niveau inférieur ; berges en pente (1 m au plus) là où l’on peut marcher ; marche au fond et vue sous l’eau (brouillard bleu, surface vue d’en dessous, lampe atténuée) ; surface animée (reflet de la lampe, Fresnel, caustiques sur le fond), animation seulement si de l’eau est en vue, 30 images/s au plus, arrêtée page cachée et au repos sous `prefers-reduced-motion`. Eau sur sol en pente : nappe d’origine (backlog `vue3d-eau-pente`). Checkup vue 3D § 61.
+- 🌊 **Cran « Noyée »** (`KTA_CRANS_EAU`) : siphon, galerie pleine jusqu’au plafond ; en 3D sol creusé et plafond abaissé à 0,3 m sous la surface (passage ≥ 0,8 m) ; **bloque l’itinéraire** comme une zone Inaccessible, urgence comprise (traversée seulement si « Respecter… » est décochée, au coût d’une eau profonde) ; bleu le plus foncé sur la carte. Fiche, légende, dicos fr/en/es, `check-iti-passages`.
+- 🧭 **Calage de la boussole au degré** (`js/boussoleCalage.js`) : six pas −90 −5 −1 +1 +5 +90 ; checkup sous Chromium et WebKit.
+- 🔒 **Confirmations échappées par défaut** (`window.ktaConfirm`) : message, titre et libellés passés en texte ; balisage seulement avec `opts.html` (6 appels, données échappées par l’appelant) ; repère `ktaConfirm.texteEchappe` pour les extensions (`community-server-line.md` §3) ; infobulle « Voir sur la carte » de l’Éditeur de données échappée ; `check-xss.js` §6-8.
+- 🧊 **Réglages de la vue 3D même stockage plein** (`config.js > _lireReglageV3D`, `_ecrireReglageV3D`) : un réglage dont l’écriture est refusée garde sa valeur pour la page (la coche « Niveaux en transparence » restait cochée alors que le réglage était coupé).
+- 🔌 **Effacement à la déconnexion d’une extension** (`ktaExtensions.js > effacerDonneesExtension`) : le plan ☁️ encore ouvert est gelé (`SessionPersist.oublier`, `KtaVuePlan.oublier`) avant le retrait de sa session, puis l’écriture du retrait est attendue (3 s au plus) ; les décomptes du profil d’un plan effacé ne sont plus réécrits. Sans extension, rien ne change. Checkup `checkup-effacement-plan-ouvert.js`.
+- 🩺 **Relevé des blocages** (`js/debug.js > KtaReleveGel`, avec « Logs détaillés ») : une ligne par seconde gardée sur l’appareil, les 3 sessions précédentes jointes à l’export des logs, pour diagnostiquer une page qui se fige.
+- 🧪 Checkups verts en copie de travail : rails au doigt, Vue OSM, calage en projection, plan HD, vue 3D sous WebKit, Cavale (§ 23, 24, 31).
 
 #### v2.41.0 (18/12/2026) — Calage de la boussole, tablettes, Cavale au doigt (branche `Karma_dev`)
 
@@ -10658,6 +10671,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🧭 **v2.41.0 — Calage de la boussole, tablettes, Cavale au doigt** : **calage de la boussole** propre à l’appareil, un par sens d’écran (« Je regarde le Nord », moyenne de la dernière seconde, ou rose tournée de ±5° / ±90°), dans la boussole agrandie et les Réglages du tracker ; sur iPad, l’angle d’écran n’est plus ajouté à un cap d’iOS qui le suit déjà. **Tablettes** : accueil empilé en portrait, cibles au doigt sous `any-pointer: coarse` (tablette avec souris). **Cavale** : bandeau juste sous Safari, Quitter au doigt, tir à hauteur de pouce sur tablette, bouton **Accélérer** au volant.
 
 > 🎮 **v2.40.1 — Cavale : étoiles, police plus présente, sang et victimes** : correctif du jeu **Cavale** seul. La recherche se lit en **étoiles** dans un bandeau compact (moitié moins haut au téléphone) ; la **police** est bien plus présente aux crans hauts (un quota de voitures lisait par erreur une couleur, patrouilles hors de vue autour du joueur aux crans 3 à 5, voitures garées qui repartent) et plus lente à réagir aux crans 1-2 ; **moteur** plus grave et bien moins fort. Les **corps restent au sol** (30 au plus) avec flaque et gerbe, traînée et taches de pare-brise à l’écrasement, case **« Sang »** pour les masquer, bruit d’écrasement, **compteur et record de victimes**.
 

@@ -1,8 +1,8 @@
 {
-  "version": "v2.41.0",
-  "released": "2026-12-18",
+  "version": "v2.42.0",
+  "released": "2026-12-20",
   "notes": [
-    "🧭 Boussole : si le Nord est faux sur ton appareil, « Calage de la boussole » (dans la boussole agrandie et les Réglages du tracker) le corrige pour cet appareil, un calage par sens d’écran. Il te faut le Nord donné par une autre boussole, ou tourner la rose à la main.",
-    "📱 Tablettes : l’accueil s’empile en portrait et les boutons restent faciles à toucher, même avec une souris. 🎮 Cavale : Quitter répond au doigt, les boutons de tir sont plus hauts sur tablette, et un bouton Accélérer apparaît au volant."
+    "💧 Vue 3D : l’eau a sa profondeur. On y entre et on marche au fond, jusqu’à passer sous la surface en eau profonde. Nouvelle profondeur « Noyée » pour un siphon (galerie pleine d’eau jusqu’au plafond) : l’itinéraire ne passe jamais par là.",
+    "🧭 Le calage de la boussole se règle maintenant au degré près. Et des correctifs : les réglages de la vue 3D répondent même quand la mémoire du navigateur est pleine."
   ]
 }
