@@ -244,7 +244,7 @@ async function evitementsAuDoigt(page, choix) {
   await page.evaluate(function () { window.__gbAvant = window.__gb.iti(); });
   await taper(page, "#kta-guid-bandeau .kta-guid-evitements");
   await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000).catch(function () {});
-  await taper(page, '#kta-iti-alt-fenetre [data-iti-alt-passage="eviterEau"]');
+  await taper(page, '#kta-iti-alt-fenetre [data-iti-alt-eau="profonde"]');
   await taper(page, '#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
   await attendre(page, function () { return window.ItiAlternative.etat().comparaison; }, 15000).catch(function () {});
   const comparaison = await page.evaluate(function () { return window.ItiAlternative.etat().comparaison; });

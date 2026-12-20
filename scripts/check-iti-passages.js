@@ -212,13 +212,44 @@ async function route(w, opts) {
           !ru.erreur && proche(ru.totalDistance, 200) && proche(ru.cout, cas[1], 1e-6), ru.erreur || [ru.totalDistance, ru.cout]);
       }
     }
-    // Case « Éviter : eau » = TOUTE eau, quel que soit son cran (renseigné ou non).
+    // Ancienne case unique « Éviter : eau » (`eviterEau: true`) = tous les crans (renseigné ou non).
     let w, r;
     for (const cran of [null, "flaque", "genoux", "profonde"]) {
       w = bac({ roads: [droite, detour], zones: [eau(cran)] });
       r = await route(w, { eviterEau: true });
-      t("case « eau » sur une eau " + (cran || "sans cran") + " : détour pris (400 px)", !r.erreur &&
+      t("ancienne case « eau » sur une eau " + (cran || "sans cran") + " : détour pris (400 px)", !r.erreur &&
         proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    }
+    // Une case par cran (eviterEauCrans) : profonde + genoux cochées, flaque et inconnue non → la flaque et l'eau
+    // sans cran restent sur le plus court, genoux et profonde sont contournées.
+    for (const cas of [["flaque", 200], [null, 200], ["genoux", 400], ["profonde", 400]]) {
+      w = bac({ roads: [droite, detour], zones: [eau(cas[0])] });
+      r = await route(w, { eviterEauCrans: ["profonde", "genoux"] });
+      t("crans profonde + genoux cochés, eau " + (cas[0] || "sans cran") + " : " + (cas[1] === 200 ? "gardée (200 px)"
+        : "contournée (400 px)"), !r.erreur && proche(r.totalDistance, cas[1]), r.erreur || r.totalDistance);
+    }
+    w = bac({ roads: [droite, detour], zones: [eau()] });
+    r = await route(w, { eviterEauCrans: ["inconnue"] });
+    t("cran « profondeur inconnue » coché : l'eau sans cran est contournée (400 px)", !r.erreur &&
+      proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    w = bac({ roads: [droite, detour], zones: [eau("flaque"), eau("genoux", 40, 60)] });
+    r = await route(w, { eviterEauCrans: ["genoux"] });
+    t("trajet coupé par une flaque et une eau aux genoux, genoux coché : détour (400 px)", !r.erreur &&
+      proche(r.totalDistance, 400), r.erreur || r.totalDistance);
+    t("cases gardées sur l'itinéraire : eviter.eauCrans = [\"genoux\"]", !r.erreur && r.eviter &&
+      JSON.stringify(r.eviter.eauCrans) === '["genoux"]' && r.eviter.eau === true, r.eviter);
+    {
+      const C = w.Pathfinder.cransEauEvites, tous = '["flaque","genoux","profonde","inconnue"]';
+      t("migration : ancienne case unique → tous les crans", JSON.stringify(C({ eviterEau: true })) === tous);
+      t("migration : « eau » dans les zones à éviter → tous les crans",
+        JSON.stringify(C({ zones: ["eau", "pente"] })) === tous);
+      t("crans cochés : la liste fait foi (ordre canonique, inconnus écartés)",
+        JSON.stringify(C({ eviterEauCrans: ["profonde", "zz", "flaque"], eviterEau: true, zones: ["eau"] })) ===
+        '["flaque","profonde"]' && JSON.stringify(C({ eviterEauCrans: [] })) === "[]" && C(null).length === 0);
+      const wz = bac({ roads: [droite], zones: [eau("profonde"), Object.assign(eau(), { type: "pente" })] });
+      const types = wz.getAvoidableZoneTypes().map(function (z) { return z.type; });
+      t("« Zones à éviter » : jamais le type eau (réglé par cran plus haut)", types.indexOf("eau") < 0 &&
+        types.indexOf("pente") >= 0, types);
     }
     w = bac({ roads: [droite], zones: [eau()] });
     r = await route(w, { eviterEau: true });
@@ -322,12 +353,17 @@ async function route(w, opts) {
       [nb("js/sortieUrgence.js", /eauPesee: true/g), nb("js/secoursMode.js", /eauPesee: true/g),
         nb("js/interfaceItineraire.js", /eauPesee: true/g)]);
     const ui = lire("js/interfaceItineraire.js");
-    t("fenêtre Itinéraire : trois cases (eviterBas, eviterChatieres, eviterEau), retenues avec les préférences",
+    t("fenêtre Itinéraire : cases eviterBas, eviterChatieres et l'eau par cran, retenues avec les préférences",
       /"eviterBas", "iti\.passages\.eviterBas"/.test(ui) && /"eviterChatieres", "iti\.passages\.eviterChatieres"/.test(ui) &&
-      /"eviterEau", "iti\.passages\.eviterEau"/.test(ui) && /eviterBas: obj\.eviterBas === true/.test(ui));
+      /itineraireCasesEauHtml\("data-kta-eau-cran"/.test(ui) && /eviterEauCrans: _cransEau\(obj\)/.test(ui) &&
+      /eviterBas: obj\.eviterBas === true/.test(ui));
+    t("fenêtre des évitements : les MÊMES cases d'eau (fonction partagée), le même jeu de préférences",
+      /itineraireCasesEauHtml\("data-iti-alt-eau"/.test(lire("js/itiAlternative.js")) &&
+      /itineraireCransCoches\(fen\.corps, "data-iti-alt-eau"\)/.test(lire("js/itiAlternative.js")));
     const dicos = ["fr", "en", "es"].map(l => JSON.parse(lire("lang/" + l + ".json")));
     const cles = ["iti.passages.title", "iti.passages.eviterBas", "iti.passages.eviterChatieres",
-      "iti.passages.eviterEau", "iti.passages.chatiere1", "iti.passages.chatiereN", "iti.passages.eauGenoux",
+      "iti.passages.eviterEau", "iti.passages.eauFlaque", "iti.passages.eauGenouxCase", "iti.passages.eauProfondeCase",
+      "iti.passages.eauInconnue", "iti.alt.obs.eauFlaque", "iti.alt.obs.eauInconnue", "iti.passages.chatiere1", "iti.passages.chatiereN", "iti.passages.eauGenoux",
       "iti.passages.eauProfonde", "iti.passages.bas", "iti.passages.inevitable", "poiChatiere.label",
       "eau.profondeur.titre", "eau.cran.inconnue", "eau.cran.flaque", "eau.cran.genoux", "eau.cran.profonde",
       "eau.cran.noyee"];

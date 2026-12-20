@@ -639,7 +639,7 @@ La zone apparaît avec un **motif hachuré rouge sombre** à 45°. Tout itinéra
 4. **Tags à éviter** :
    - Clique sur un chip de tag pour le toggler (gris → orange)
    - Tous les points du plan portant ce tag seront évités
-5. **Types de zones à éviter** : checklist « Zones à éviter », une case par type (Eau, types personnalisés… — pas Inaccessible, déjà bloquante ; ni Comblé ni Effondrement, toujours évités).
+5. **Types de zones à éviter** : checklist « Zones à éviter », une case par type (types personnalisés… — pas l'Eau, réglée par profondeur dans « Passages difficiles » ; pas Inaccessible, déjà bloquante ; ni Comblé ni Effondrement, toujours évités).
 6. **Marge (px)** : tout segment de route à moins de cette distance d'un point évité est exclu du graphe (défaut 100px).
 7. Ajoute tes waypoints + clique **🎯 Calculer**.
 
@@ -713,7 +713,7 @@ Symptôme : le plan est géoréférencé, une moitié tombe juste sur la vue aé
 
 ### 🚧 Éviter les passages bas, les chatières et l'eau profonde
 
-Dans les options de l'itinéraire, trois cases (décochées par défaut, retenues sur l'appareil) : **Éviter : passages bas < 1,5 m** (sol relevé qui laisse moins de 1,5 m), **chatières < 1 m**, **eau profonde**. Cochée = le passage est contourné dès qu'un autre chemin existe ; sinon l'itinéraire y passe et le dit (« Aucun autre chemin ne l'évite ») — jamais d'impasse. Pour que ça marche :
+Dans les options de l'itinéraire (et la fenêtre **Évitements** du bandeau de guidage, mêmes réglages), des cases décochées par défaut, retenues sur l'appareil : **Éviter : passages bas < 1,5 m** (sol relevé qui laisse moins de 1,5 m), **chatières < 1 m**, et **Éviter : eau** avec une case par profondeur (**Flaque**, **Genoux-cuisses**, **Profonde**, **Profondeur inconnue** ; une eau **Noyée** est toujours contournée, sans case) — par exemple éviter profonde et genoux mais passer dans les flaques. L'eau n'est plus dans « Zones à éviter » (doublon retiré ; une ancienne préférence est reprise en cochant toutes les profondeurs). Cochée = le passage est contourné dès qu'un autre chemin existe ; sinon l'itinéraire y passe et le dit (« Aucun autre chemin ne l'évite ») — jamais d'impasse. Pour que ça marche :
 
 - **Chatière** : dans la fenêtre du point (type Chatière), champ **Hauteur libre (m)** ; vide = considérée sous 1 m. L'itinéraire compte 1,8 m de tracé sous le point.
 - **Eau** : dans la fiche d'une zone d'eau, la **profondeur** en crans : Inconnue / Flaque (< 0,3 m) / Genoux-cuisses (0,3 à 1 m) / Profonde (> 1 m) / Noyée (siphon, galerie pleine jusqu'au plafond). Les crans genoux-cuisses et profonde ralentissent aussi le temps estimé ; le bleu fonce à chaque cran. Une eau **Noyée** bloque l'itinéraire comme une zone Inaccessible (sortie d'urgence comprise). En **vue 3D**, l'eau est creusée à sa profondeur (Flaque 0,15 m, Genoux-cuisses 0,6 m, Profonde et Noyée 1,5 m, sans profondeur = flaque) : on y descend en pente douce (18° au plus ; jusqu'à 30° si l'eau est courte, qui est alors moins profonde) et le plafond descend avec le fond, la galerie garde sa hauteur ; on marche au fond, la tête passe sous l'eau en eau profonde ; une Noyée est toujours un siphon, son plafond passe sous la surface, même courte.

@@ -1560,9 +1560,9 @@ demi-tours en 350 m sous 4 m de bruit).
   remplacé par Prendre) a une pastille « Évitements » en haut, centrée sous l'en-tête (vue 3D : sous sa rangée du
   haut), qui ouvre la même fenêtre depuis le départ ; effacée dès que le bandeau revient, pendant la fenêtre ou la
   comparaison, quand l'itinéraire change ; jamais en urgence. **Eau profonde** (`avertirEauProfonde`) : sans la case
-  « Éviter : eau », l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
+  « Éviter : eau » de son cran, l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
   enregistré par la fenêtre Itinéraire qui traverse au moins 0,5 m d'eau Profonde ouvre une fois une petite fenêtre
-  (jamais une alerte ni un toast) : **Éviter** compare avec l'eau évitée, **Continuer** ne change rien ; jamais en
+  (jamais une alerte ni un toast) : **Éviter** compare avec le cran Profonde coché en plus, **Continuer** ne change rien ; jamais en
   urgence, évacuation ou parcours d'équipe. **En marche** : `itiGuidage.js > _veillerAlternative`, à chaque
   `_maj` en mode `guide`, cherche la prochaine consigne de carrefour à `ALT_APPROCHE_M` (50 m) ; ⚠️ contrat : **un
   examen par carrefour** (abscisse retenue dans `_alt.vus`), hors du pas (`setTimeout`), un à la fois, jamais en

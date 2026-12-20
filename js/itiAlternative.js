@@ -36,8 +36,14 @@
   const TOUT_DROIT_DEG = 25;
   const MAX_SORTIES = 2;
   const TRANCHE_MS = 8;              // tranche de calcul en marche : bien sous les 50 ms d'une longue tâche
-  // `eau` : flaque ou eau au cran non renseigné (pathfinder.js > eauAutre), visée par la case « Éviter : eau » seule.
-  const CATS = ["chatiere", "eauProfonde", "eauGenoux", "eau", "bas", "comble", "effondrement"];
+  // Eau : une catégorie par cran de la case « Éviter : eau » (pathfinder.js > CRANS_EAU_EVITABLES ; eauInconnue = cran
+  // non renseigné) ; CRAN_DE_CAT les relie.
+  const CATS = ["chatiere", "eauProfonde", "eauGenoux", "eauFlaque", "eauInconnue", "bas", "comble", "effondrement"];
+  const CRAN_DE_CAT = { eauProfonde: "profonde", eauGenoux: "genoux", eauFlaque: "flaque", eauInconnue: "inconnue" };
+  function _crans(o) {
+    return window.Pathfinder && typeof window.Pathfinder.cransEauEvites === "function"
+      ? window.Pathfinder.cransEauEvites(o) : [];
+  }
   const HAUT = 'style="min-height:36px;"';   // cible au doigt ≥ 32 px (charte), boutons du bandeau et de la fenêtre
 
   function _t(k, p) { return window.I18n.t(k, p); }
@@ -76,8 +82,8 @@
   // coût (Comblé, effondrement) par les tests du graphe (Pathfinder.controle). → mètres et nombre de chatières (sous
   // 1 m ou de hauteur inconnue, celles que vise la case), `extraM` = ralentissement compté dans le temps.
   function obstacles(points) {
-    const out = { chatieres: 0, eauProfondeM: 0, eauGenouxM: 0, eauM: 0, basM: 0, combleM: 0, effondrementM: 0,
-      extraM: 0 };
+    const out = { chatieres: 0, eauProfondeM: 0, eauGenouxM: 0, eauFlaqueM: 0, eauInconnueM: 0, basM: 0, combleM: 0,
+      effondrementM: 0, extraM: 0 };
     const P = window.Pathfinder, e = _echelle();
     if (!P || !Array.isArray(points) || points.length < 2) return out;
     const r = P.resumeMasseTrajet(points);
@@ -86,7 +92,8 @@
       .length;
     out.eauProfondeM = (r.eauProfondePx || 0) / e;
     out.eauGenouxM = (r.eauGenouxPx || 0) / e;
-    out.eauM = (r.eauAutrePx || 0) / e;
+    out.eauFlaqueM = (r.eauFlaquePx || 0) / e;
+    out.eauInconnueM = (r.eauInconnuePx || 0) / e;
     out.basM = (r.basPx || 0) / e;
     out.extraM = (r.extraPx || 0) / e;
     const C = P.controle;
@@ -119,7 +126,7 @@
     const P = window.Pathfinder;
     const tol = (P && P.controle && P.controle.TOLERANCE_ZONE_COUT_M) || 1;
     return { chatiere: o.chatieres > 0, eauProfonde: o.eauProfondeM >= SEUIL_M, eauGenoux: o.eauGenouxM >= SEUIL_M,
-             eau: o.eauM >= SEUIL_M, bas: o.basM >= SEUIL_M, comble: o.combleM >= tol,
+             eauFlaque: o.eauFlaqueM >= SEUIL_M, eauInconnue: o.eauInconnueM >= SEUIL_M, bas: o.basM >= SEUIL_M, comble: o.combleM >= tol,
              effondrement: o.effondrementM >= tol };
   }
 
@@ -440,10 +447,11 @@
       '<p class="kta-iti-help">' + _esc(_t("iti.alt.intro")) + '</p>' +
       '<div class="kta-iti-avoid-group" style="display:flex; flex-direction:column; gap:4px;">' +
         '<div class="kta-iti-avoid-group-titre">' + _ico("snail") + " " + _esc(_t("iti.passages.title")) + '</div>' +
-        [["eviterBas", "iti.passages.eviterBas"], ["eviterChatieres", "iti.passages.eviterChatieres"],
-         ["eviterEau", "iti.passages.eviterEau"]].map(function (c) {
+        [["eviterBas", "iti.passages.eviterBas"], ["eviterChatieres", "iti.passages.eviterChatieres"]].map(function (c) {
           return ligne("data-iti-alt-passage", c[0], prefs[c[0]] === true, _t(c[1]));
         }).join("") +
+        (typeof window.itineraireCasesEauHtml === "function"
+          ? window.itineraireCasesEauHtml("data-iti-alt-eau", prefs.eviterEauCrans) : "") +
       '</div>' +
       (zones.length
         ? '<div class="kta-iti-avoid-group" style="display:flex; flex-direction:column; gap:4px;">' +
@@ -485,6 +493,9 @@
         fen.corps.querySelectorAll("[data-iti-alt-passage]").forEach(function (cb) {
           voulu[cb.getAttribute("data-iti-alt-passage")] = !!cb.checked;
         });
+        delete voulu.eviterEau;
+        voulu.eviterEauCrans = typeof window.itineraireCransCoches === "function"
+          ? window.itineraireCransCoches(fen.corps, "data-iti-alt-eau") : [];
         fen.corps.querySelectorAll("[data-iti-alt-zone]").forEach(function (cb) {
           const z = cb.getAttribute("data-iti-alt-zone"), i = voulu.zones.indexOf(z);
           if (cb.checked && i < 0) voulu.zones.push(z);
@@ -498,16 +509,17 @@
   }
 
   // ── Avertissement « eaux profondes » ──
-  // ⚠️ contrat (décision produit) : sans la case « Éviter : eau », l'eau ne fait jamais détourner (pathfinder.js >
-  // _addEdge) ; un itinéraire demandé par l'utilisateur (« Y aller », Enregistrer de la fenêtre Itinéraire) qui
-  // traverse une eau PROFONDE (ce cran seul, au moins SEUIL_M) l'avertit une fois, par une petite fenêtre — jamais
-  // une alerte ni un toast : « Éviter » compare avec l'eau évitée (deux tracés, Garder / Prendre), « Continuer » ne
-  // change rien. Jamais en urgence, évacuation ou parcours d'équipe, ni si la case était cochée (le résumé dit alors
-  // l'eau inévitable). → true si la fenêtre est ouverte.
+  // ⚠️ contrat (décision produit) : sans sa case « Éviter : eau », un cran d'eau ne fait jamais détourner
+  // (pathfinder.js > _addEdge) ; un itinéraire demandé par l'utilisateur (« Y aller », Enregistrer de la fenêtre
+  // Itinéraire) qui traverse une eau PROFONDE (ce cran seul, au moins SEUIL_M) l'avertit une fois, par une petite
+  // fenêtre — jamais une alerte ni un toast : « Éviter » compare avec le cran Profonde coché en plus (deux tracés,
+  // Garder / Prendre), « Continuer » ne change rien. Jamais en urgence, évacuation ou parcours d'équipe, ni si le cran
+  // Profonde était coché (le résumé dit alors l'eau inévitable). → true si la fenêtre est ouverte.
   const _avertis = typeof WeakSet === "function" ? new WeakSet() : null;
   function avertirEauProfonde(road) {
     const P = window.Pathfinder;
-    if (_interdit(road) || !_avertis || _avertis.has(road) || (road.eviter && road.eviter.eau === true)) return false;
+    if (_interdit(road) || !_avertis || _avertis.has(road)) return false;
+    if (road.eviter && _crans(road.eviter).indexOf("profonde") >= 0) return false;
     if (!P || typeof P.resumeMasseTrajet !== "function" || typeof window.ktaFenetre !== "function") return false;
     const m = (P.resumeMasseTrajet(road.points).eauProfondePx || 0) / _echelle();
     if (m < SEUIL_M) return false;
@@ -531,7 +543,8 @@
       fen.close("code");
       if (btn.getAttribute("data-iti-eau") !== "eviter" || _roadActive() !== road) return;
       if (typeof window.itineraireGetAvoidPrefs !== "function") return;
-      const voulu = Object.assign({}, window.itineraireGetAvoidPrefs(), { eviterEau: true });
+      const voulu = Object.assign({}, window.itineraireGetAvoidPrefs());
+      voulu.eviterEauCrans = _crans({ eviterEauCrans: (voulu.eviterEauCrans || []).concat(["profonde"]) });
       voulu.zones = (voulu.zones || []).slice();
       _fermer();
       _demande = { road: road, coupe: null, alt: null, message: "" };
@@ -583,8 +596,8 @@
   // entrée comprise), suite (de l'entrée à l'arrivée), niveau }. Un calcul par autre sortie (MAX_SORTIES au plus),
   // départ posé à DEPART_SORTIE_M au-delà du bord du carrefour dans l'axe de la sortie, cases « Éviter » cochées. Une
   // sortie n'est proposée que si elle évite un obstacle que la suite traverse, sans en ajouter, et sans revenir par
-  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. Une flaque ou une eau sans cran (`eau`)
-  // ne compte que si « Éviter : eau » est cochée : sans ralentissement, elle ne vaut pas un détour proposé d'office.
+  // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. Une eau ne compte que si son cran est coché
+  // dans « Éviter : eau » (décision produit) : sans case, elle ne vaut pas un détour proposé d'office.
   // ⚠️ contrat : calcul par tranches (TRANCHE_MS, `c.annule()` → true : abandon, carrefour passé ou itinéraire
   // changé), jamais une longue tâche ; `c.stats` reçoit { tranches, maxMs } (mesure du checkup).
   // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
@@ -597,7 +610,8 @@
     _etat.examens++;
     const e = _echelle();
     const base = window.itineraireGetAvoidPrefs ? window.itineraireGetAvoidPrefs() : {};
-    const prefs = Object.assign({}, base, { eviterBas: true, eviterChatieres: true, eviterEau: true });
+    const prefs = Object.assign({}, base, { eviterBas: true, eviterChatieres: true,
+      eviterEauCrans: ["flaque", "genoux", "profonde", "inconnue"] });
     const prise = c.sorties.reduce(function (m, s) {
       return Math.abs(_norm180(s - c.capOut)) < Math.abs(_norm180(m - c.capOut)) ? s : m;
     }, c.sorties[0]);
@@ -622,7 +636,9 @@
       if (Math.abs(_norm180(_cap(centre, r.result.path[0]) - cap)) > CAP_SORTIE_DEG) continue;
       const rayon = (c.centre.r || 0) + RETOUR_M * e;
       if (r.result.path.some(function (q) { return Math.hypot(q.x - centre.x, q.y - centre.y) < rayon; })) continue;
-      const compte = function (cat) { return cat !== "eau" || base.eviterEau === true; };
+      // Une eau ne compte que si son cran est coché (décision produit : prendre la flaque, éviter le reste…).
+      const crans = _crans(base);
+      const compte = function (cat) { return !CRAN_DE_CAT[cat] || crans.indexOf(CRAN_DE_CAT[cat]) >= 0; };
       if (!r.cmp.evites.some(compte) || r.cmp.ajoutes.some(compte) || r.cmp.identique) continue;
       const rayonEv = Number(base.radius) > 0 ? Number(base.radius) : 0;
       const pres = (base.points || []).some(function (ap) {
