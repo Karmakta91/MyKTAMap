@@ -574,16 +574,24 @@ async function collecter() {
 
 `_collectLocalStorage` lit **toutes** les clés de l'origine : le localStorage a sa propre limite (~5 Mo par site),
 que la barre de `navigator.storage.estimate` (§60.5) ne montre pas. Une clé pèse **nom + valeur**, comptée comme
-WebKit (`_octetsStockage`) : 1 octet par caractère si la chaîne tient en Latin-1, 2 dès qu'elle contient un autre
-signe (emoji, apostrophe typographique). Limite `LIMITE_LS` = 5 Mio.
+WebKit : 1 octet par caractère si la chaîne tient en Latin-1, 2 pour toute la chaîne dès qu'elle contient un autre
+signe (emoji, apostrophe typographique). Limite 5 Mio (5 242 880).
+- **Un seul compte** : `sessionStore.js > window.ktaCompteLocalStorage` (`LIMITE`, `octets`, `entree`, `total`),
+  défini dans le premier chargé des trois modules qui s'en servent — la jauge, `utils.js > ktaStockageLocal.mesurer`
+  (mémoire des sessions en repli localStorage, son alerte à 80 % et le badge de l'accueil) et `sessionStore.js`
+  (purge d'urgence des anciennes copies à 90 %, `etat().lsRatio`). Aucune copie de la règle ailleurs :
+  `checkup-compte-stockage.js` vérifie, IndexedDB coupé, sous Chromium et WebKit, que les trois disent le même total
+  pour une session avec apostrophe typographique et emoji, et que l'alerte dépasse son seuil avant le refus réel.
 - Mesuré (Chromium et WebKit de Playwright, `checkup-jauge-stockage.js` § c) : WebKit (Safari, tout navigateur
   d'iPhone et d'iPad) refuse au-delà de 5 242 880 octets ainsi comptés — la jauge dit 100,00 % au refus ; Chromium
   accepte 5 Mi **caractères** quel que soit le signe : le modèle y est exact pour un texte Latin-1 et prudent sinon
   (jusqu'à ~104 % affiché au refus quand une clé contient des signes hors Latin-1).
 - 🩸 « 2 octets par caractère » partout (UTF-16) doublerait l'occupation d'un JSON en ASCII et dirait plein un
-  stockage à moitié vide ; « 1 caractère = 1 » (`utils.js > ktaStockageLocal.mesurer`, `sessionStore.js >
-  LIMITE_LS`, 5 000 000 caractères) sous-estime Safari jusqu'à 2× quand les valeurs contiennent des signes hors
-  Latin-1.
+  stockage à moitié vide ; « 1 caractère = 1 » sur 5 000 000 sous-estime Safari jusqu'à 2× quand une valeur
+  contient un signe hors Latin-1 (mesuré : refus de WebKit à 52 % ainsi compté, alerte jamais sonnée).
+- Prix du modèle hors Safari : sous Chromium, une session d'une seule chaîne qui contient un signe hors Latin-1 est
+  comptée double — l'alerte de 80 % y sonne vers 40 % de la place réelle, et la jauge peut dépasser 100 % (200 %
+  mesuré au refus pour une session entière hors Latin-1). Prudent, jamais en retard.
 - Rendu : chiffres « 4,8 Mo sur ~5,0 Mo · 95 % » et jauge (classes `kta-memoire-jauge` / `kta-memoire-barre` de la
   jauge « Mémoire » des sessions) ; `presque` dès 80 %, `plein` (rouge, chiffres en `.kta-tx-err`) dès 90 % ; une
   ligne dit comment c'est compté, une autre quoi faire si c'est plein (supprimer un plan, Données orphelines,

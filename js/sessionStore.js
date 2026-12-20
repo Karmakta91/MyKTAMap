@@ -10,14 +10,45 @@
 // par plan, la plus récente gagne.
 // 🩸 Une écriture IDB dans beforeunload peut ne pas aboutir : toute écriture FORCÉE et toute
 //   écriture en vol au pagehide est doublée d'un TAMPON synchrone localStorage
-//   (`myktamap_session_tampon_v1_<planId>`, tenu seulement si la session tient en ~5 Mo).
+//   (`myktamap_session_tampon_v1_<planId>`, tenu seulement si le navigateur l'accepte : ~5 Mo par site).
 // Migration depuis `myktamap_session_v1_<planId>` : copie RELUE et comparée, ancienne copie gardée
 //   30 jours (retirée tout de suite, après Backup, si le localStorage est plein à ≥ 90 %).
 //   Idempotente, reprise si interrompue ; IDB indisponible ou ?incognito=1 → mode « ls ».
 // Expose : window.KtaSessionStore { init/pret, mode → "attente" | "idb" | "ls", lire, ecrire(planId,
 //   brut, { force }) (en « ls », l'exception de quota remonte), ecrireDurable, retirer, ids, taille,
 //   attendre, surResultat(fn), estimation, actualiserEstimation, purgerAnciennesCopies, etat }
+//   et window.ktaCompteLocalStorage, LE compte du localStorage (jauge de l'Inspecteur, mesure des sessions, ce
+//   module) : défini ici, le premier des trois chargés.
 // Garde-fou : scripts/check-session-store.js · Doc : docs/architecture/session-data.md §9.0
+
+// ── Compte du localStorage, comme le navigateur (perf-memory.md §60.2) ──
+// 🩸 Mesuré sous Chromium et WebKit, nom de la clé compris : Chromium accepte 5 Mi caractères ; WebKit (Safari,
+// tout navigateur d'iPhone ou d'iPad) 5 Mio, 1 octet par caractère pour une chaîne qui tient en Latin-1, 2 pour
+// TOUTE la chaîne dès qu'elle contient un autre signe (emoji, apostrophe typographique). Le modèle WebKit est
+// pris : exact sous Safari, prudent ailleurs. « 1 caractère = 1 » sous-estimait Safari jusqu'à 2× (alerte jamais
+// sonnée avant le refus) ; « 2 par caractère » partout dirait plein un stockage à moitié vide.
+// ⚠️ contrat : window.ktaCompteLocalStorage = { LIMITE, octets(chaine), entree(cle, valeur), total() } ; total()
+//   rend 0 si le stockage est inaccessible. Aucune autre copie de cette règle (jauge, mesure, seuils).
+(function () {
+  "use strict";
+  const HORS_LATIN1 = /[^\u0000-\u00ff]/;
+  function octets(s) {
+    s = String(s == null ? "" : s);
+    return HORS_LATIN1.test(s) ? s.length * 2 : s.length;
+  }
+  function entree(cle, valeur) { return octets(cle) + octets(valeur); }
+  function total() {
+    let n = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k != null) n += entree(k, localStorage.getItem(k));
+      }
+    } catch (e) { return 0; }
+    return n;
+  }
+  window.ktaCompteLocalStorage = { LIMITE: 5 * 1024 * 1024, octets: octets, entree: entree, total: total };
+})();
 
 (function () {
   "use strict";
@@ -30,7 +61,6 @@
   const PREFIXE_TAMPON = "myktamap_session_tampon_v1_";
   const GARDE_ANCIENNE_COPIE_MS = 30 * 24 * 3600 * 1000;
   const SEUIL_LS_URGENCE = 0.9;
-  const LIMITE_LS = 5000000;
   const DELAI_OUVERTURE_MS = 8000;
 
   let _mode = "attente";
@@ -73,14 +103,8 @@
   function _lsLire(cle) { try { return localStorage.getItem(cle); } catch (e) { return null; } }
   function _lsRetirer(cle) { try { localStorage.removeItem(cle); } catch (e) { /* rien */ } }
   function _lsRatio() {
-    let car = 0;
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || "";
-        car += k.length + (localStorage.getItem(k) || "").length;
-      }
-    } catch (e) { return 0; }
-    return car / LIMITE_LS;
+    const C = window.ktaCompteLocalStorage;
+    return C.total() / C.LIMITE;
   }
 
   // ── IndexedDB ──
@@ -462,7 +486,7 @@
   function etat() {
     return {
       mode: _mode, sessions: ids().length, migrees: _migrees.size,
-      anciennesCopies: _lsCles(PREFIXE_LS).length, tampons: _lsCles(PREFIXE_TAMPON).length,
+      anciennesCopies: _lsCles(PREFIXE_LS).length, tampons: _lsCles(PREFIXE_TAMPON).length, lsRatio: _lsRatio(),
       enVol: _enVol.size + _aEcrire.size, estimation: _estim
     };
   }

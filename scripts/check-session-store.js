@@ -12,7 +12,7 @@
 // 🩸 Relire `localStorage["myktamap_session_v1_<planId>"]` rend une ANCIENNE copie (gardée 30 jours après la
 // migration) ou rien ; y écrire est ignoré, ou recopié par-dessus la session à jour au démarrage suivant
 // (la plus récente gagne). Vérifie aussi le câblage : chargement avant les modules de l'accueil, précache
-// hors ligne, init attendue au démarrage.
+// hors ligne, init attendue au démarrage, et le compte unique du localStorage (ktaCompteLocalStorage).
 // =====================================================================
 "use strict";
 const fs = require("fs");
@@ -52,6 +52,16 @@ t("SessionPersist passe par le module (ecrire / lire / retirer)",
 const st = lire("js/sessionStore.js");
 t("la migration relit et compare la copie avant de la compter (copie vérifiée)", /relu !== brut/.test(st));
 t("tampon de fermeture posé au pagehide", /addEventListener\("pagehide"/.test(st));
+
+// 🩸 Un compte du localStorage à part (« 1 caractère = 1 » sur 5 000 000) sous-estimait Safari jusqu'à 2× : la
+// jauge, la mesure des sessions et la purge d'urgence passent toutes par sessionStore.js > ktaCompteLocalStorage.
+t("sessionStore.js définit window.ktaCompteLocalStorage (compte de WebKit, limite 5 Mio)",
+  /window\.ktaCompteLocalStorage\s*=/.test(st) && /5 \* 1024 \* 1024/.test(st));
+t("utils.js (mesure des sessions) et memInspector.js (jauge) comptent par ktaCompteLocalStorage",
+  /ktaCompteLocalStorage/.test(lire("js/utils.js")) && /ktaCompteLocalStorage/.test(lire("js/memInspector.js")));
+const copies = fs.readdirSync("js").filter((f) => f.endsWith(".js") && f !== "sessionStore.js").map((f) => "js/" + f)
+  .concat(jsAddons()).filter((f) => /u00ff\]|\b5000000\b|\b5242880\b/i.test(lire(f)));
+t("aucune autre copie de la règle de compte (plage Latin-1, limite en dur)", copies.length === 0, copies.join(", "));
 
 if (ko) { console.log("❌ [check-session-store] " + ko + " échec(s)"); process.exit(1); }
 console.log("✅ [check-session-store] sessions : un seul chemin d'accès");

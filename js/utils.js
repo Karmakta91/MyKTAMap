@@ -4374,15 +4374,15 @@ window.ktaCopierTexte = function (txt) {
 // ── window.ktaStockageLocal : mémoire des sessions ──────────
 // Les sessions vivent en IndexedDB (js/sessionStore.js) : la limite qui compte est le QUOTA du site
 // (navigator.storage.estimate, plans, photos et caches compris). En repli localStorage (~5 Mo par site,
-// plein = QuotaExceededError sans prévenir), on MESURE l'occupation face à une limite prudente.
+// plein = QuotaExceededError sans prévenir), on MESURE l'occupation comme le navigateur.
 //   mesurer() → { mode, car, limite, ratio, sessions: [{ planId, car }], autres, carSessions }
 //     mode « idb » : car = usage du site, limite = quota (null si le navigateur ne le
 //     donne pas : ratio 0), carSessions = total des sessions.
-//     mode « ls »  : car = occupation du localStorage, limite = 5 000 000.
+//     mode « ls »  : car = octets du localStorage au compte de WebKit (sessionStore.js >
+//     ktaCompteLocalStorage, celui de la jauge de l'Inspecteur), limite = 5 Mio.
 //   ecrire(cle, valeur) → bool : écriture localStorage protégée ; plein → événement
 //     `mktm:stockage-plein` (une fois par page), jamais d'exception.
 (function () {
-  const LIMITE = 5000000;   // ~5 Mo : Chrome/Edge 5 Mi car., Firefox 5 Mio, Safari ~5 Mo — prudent
   const PREFIXE_SESSION = "myktamap_session_v1_";
   let _signale = false;
 
@@ -4401,20 +4401,21 @@ window.ktaCopierTexte = function (txt) {
   function mesurer() {
     const st = window.KtaSessionStore;
     if (st && st.mode() === "idb") return _mesurerIdb(st);
+    const C = window.ktaCompteLocalStorage;
     let car = 0, autres = 0, carSessions = 0;
     const sessions = [];
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        const v = localStorage.getItem(k) || "";
-        const n = k.length + v.length;
+        if (k == null) continue;
+        const n = C.entree(k, localStorage.getItem(k));
         car += n;
         if (k.indexOf(PREFIXE_SESSION) === 0) { sessions.push({ planId: k.slice(PREFIXE_SESSION.length), car: n }); carSessions += n; }
         else autres += n;
       }
     } catch (e) { /* stockage inaccessible (navigation privée stricte) : mesure nulle */ }
     sessions.sort(function (a, b) { return b.car - a.car; });
-    return { mode: "ls", car: car, limite: LIMITE, ratio: car / LIMITE, sessions: sessions, autres: autres, carSessions: carSessions };
+    return { mode: "ls", car: car, limite: C.LIMITE, ratio: car / C.LIMITE, sessions: sessions, autres: autres, carSessions: carSessions };
   }
 
   function _plein(e) {
@@ -4434,12 +4435,15 @@ window.ktaCopierTexte = function (txt) {
     }
   }
 
-  // « 3,8 Mo » / « 1,2 Go » : 1 caractère ≈ 1 octet pour ces données (JSON en ASCII surtout).
-  function mo(car) {
+  // « 3,8 Mo » / « 1,2 Go » en Mio / Gio, comme la limite (5 Mio = « 5,0 Mo ») et la jauge de l'Inspecteur.
+  function mo(octets) {
     const loc = window.ktaLocale ? window.ktaLocale() : "fr-FR";
-    const go = car >= 1e9;
-    return (car / (go ? 1e9 : 1e6)).toLocaleString(loc, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + (go ? " Go" : " Mo");
+    const go = octets >= 1024 * 1024 * 1024;
+    return (octets / (go ? 1024 * 1024 * 1024 : 1024 * 1024)).toLocaleString(loc,
+      { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + (go ? " Go" : " Mo");
   }
 
-  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, mo: mo, LIMITE: LIMITE, SEUIL_ALERTE: 0.8 };
+  // LIMITE lue à l'appel : charger ce fichier seul (garde-fous qui l'évaluent hors de la page) ne casse rien.
+  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, mo: mo, SEUIL_ALERTE: 0.8,
+    get LIMITE() { return window.ktaCompteLocalStorage.LIMITE; } };
 })();

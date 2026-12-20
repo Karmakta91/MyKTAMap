@@ -2,7 +2,8 @@
 /* eslint-disable no-console */
 // =====================================================================
 // checkup-jauge-stockage.js — checkup (Playwright, pas un hook) : jauge du stockage local dans l'Inspecteur
-// (js/memInspector.js > _collectLocalStorage, _octetsStockage ; js/config.js > ktaStockagePlein.vu)
+// (js/memInspector.js > _collectLocalStorage ; js/sessionStore.js > ktaCompteLocalStorage ;
+// js/config.js > ktaStockagePlein.vu)
 // =====================================================================
 // Téléphone 390×844, Inspecteur ouvert par ⚙️ Configuration › Voir l'état mémoire (clics), Chromium puis WebKit :
 //   (a) au démarrage : jauge basse, total = somme recalculée ici (nom + valeur, modèle de WebKit), clés triées ;

@@ -45,19 +45,10 @@
   function _escapeHtml(s) { return window.ktaEsc(s); }
 
   // ── localStorage ──
-  // 🩸 Compté comme le navigateur, nom de la clé compris (mesuré sous Chromium et WebKit) : Chromium accepte
-  // 5 Mi caractères ; WebKit (Safari, tout navigateur d'iPhone ou d'iPad) 5 Mio, 1 octet par caractère pour une
-  // chaîne qui tient en Latin-1, 2 dès qu'elle contient un autre signe (emoji, apostrophe typographique). Le modèle
-  // WebKit est pris : exact sous Safari, prudent ailleurs. Une chaîne en « 2 octets par caractère » partout
-  // doublerait l'occupation d'un JSON en ASCII et dirait plein un stockage à moitié vide.
-  const LIMITE_LS = 5 * 1024 * 1024;
+  // Compté comme le navigateur, nom de la clé compris, par sessionStore.js > ktaCompteLocalStorage (compte de
+  // WebKit, limite 5 Mio) : la jauge, la mesure des sessions et leurs alertes disent le même chiffre.
   const SEUIL_LS_PRESQUE = 0.8;
   const SEUIL_LS_PLEIN = 0.9;
-  const _HORS_LATIN1 = /[^\u0000-\u00ff]/;
-  function _octetsStockage(s) {
-    s = String(s == null ? "" : s);
-    return _HORS_LATIN1.test(s) ? s.length * 2 : s.length;
-  }
   // Clé de l'app : préfixe myktamap_ / kta_ ou préférences. Les autres clés de l'origine (page voisine du même
   // domaine, outil de développement) comptent dans le total mais restent groupées, sans leur nom : le rapport se
   // copie et se partage.
@@ -66,8 +57,9 @@
   }
 
   function _collectLocalStorage() {
+    const C = window.ktaCompteLocalStorage;
     const result = { keys: [], totalBytes: 0, appBytes: 0, autres: { count: 0, sizeBytes: 0 },
-      limite: LIMITE_LS, ratio: 0, niveau: "ok", pleinVu: false, error: null };
+      limite: C.LIMITE, ratio: 0, niveau: "ok", pleinVu: false, error: null };
     try {
       result.pleinVu = !!(window.ktaStockagePlein && typeof window.ktaStockagePlein.vu === "function" &&
         window.ktaStockagePlein.vu());
@@ -76,7 +68,7 @@
         const k = localStorage.key(i);
         if (k == null) continue;
         let sizeBytes = 0;
-        try { sizeBytes = _octetsStockage(k) + _octetsStockage(localStorage.getItem(k)); } catch(e) { continue; }
+        try { sizeBytes = C.entree(k, localStorage.getItem(k)); } catch(e) { continue; }
         result.totalBytes += sizeBytes;
         if (!_cleDeLApp(k)) { result.autres.count++; result.autres.sizeBytes += sizeBytes; continue; }
         interesting.push({ key: k, sizeBytes: sizeBytes, sizePretty: _formatBytes(sizeBytes) });
@@ -84,7 +76,7 @@
       }
       interesting.sort(function(a, b) { return b.sizeBytes - a.sizeBytes; });
       result.keys = interesting;
-      result.ratio = result.totalBytes / LIMITE_LS;
+      result.ratio = result.totalBytes / C.LIMITE;
       result.niveau = result.ratio >= SEUIL_LS_PLEIN ? "plein" : (result.ratio >= SEUIL_LS_PRESQUE ? "presque" : "ok");
     } catch(e) {
       result.error = String(e.message || e);
