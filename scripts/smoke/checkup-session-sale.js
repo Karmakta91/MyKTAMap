@@ -122,10 +122,15 @@ async function etape(page, nom, fn, arg, attendu) {
     window.setRoads(window.getRoads().concat([{ uid: "rd_ss1", type: "galerie", level: 0,
       points: [{ x: b.x, y: b.y }, { x: b.x + 40, y: b.y }, { x: b.x + 80, y: b.y + 20 }] }]));
   }, base, function (s) { return s.roads.indexOf("rd_ss1") >= 0; });
+  // 🩸 Deux types de zone : un filtre « eau seule » sur un plan dont l'eau est le seul type n'en est pas un, le
+  // panneau le ramène à « tout visible » (filterPanel.js > _lierZoneJonction) et l'étape « filtres » ne verrait
+  // rien changer. Le plan synthétique (copie sans relevé fictif) n'a aucune zone à lui.
   await etape(page, "zone", function (b) {
     window.setZones(window.getZones().concat([{ uid: "zn_ss1", type: "eau", level: 0, description: "",
-      points: [{ x: b.x, y: b.y + 50 }, { x: b.x + 40, y: b.y + 50 }, { x: b.x + 40, y: b.y + 90 }] }]));
-  }, base, function (s) { return s.zones.indexOf("zn_ss1") >= 0; });
+      points: [{ x: b.x, y: b.y + 50 }, { x: b.x + 40, y: b.y + 50 }, { x: b.x + 40, y: b.y + 90 }] },
+    { uid: "zn_ss0", type: "inaccessible", level: 0, description: "",
+      points: [{ x: b.x + 100, y: b.y + 50 }, { x: b.x + 140, y: b.y + 50 }, { x: b.x + 140, y: b.y + 90 }] }]));
+  }, base, function (s) { return s.zones.indexOf("zn_ss1") >= 0 && s.zones.indexOf("zn_ss0") >= 0; });
   await etape(page, "structure", function (b) {
     window.setStructures(window.getStructures().concat([{ uid: "st_ss1", type: "pilier-1", level: 0,
       points: [{ x: b.x - 60, y: b.y }, { x: b.x - 40, y: b.y }, { x: b.x - 40, y: b.y + 20 }, { x: b.x - 60, y: b.y + 20 }] }]));
