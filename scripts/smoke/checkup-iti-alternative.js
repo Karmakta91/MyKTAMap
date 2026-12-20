@@ -6,14 +6,16 @@
 // Réseau FICTIF posé au centre de la vue (relevé fictif, ou le plan synthétique d'une copie sans data/test), calques du
 // plan masqués le temps du test : galerie droite O → C → E avec une chatière entre C et E, détour par le nord depuis le
 // carrefour C. Vue de 390 px (téléphone), puis 1024 px pour les captures du départ.
-// Départ (Y aller) : bandeau « Ajouter des évitements » ; petite fenêtre lue dans les préférences de l'itinéraire ;
+// A (départ, Y aller) : bandeau « Ajouter des évitements » ; petite fenêtre lue dans les préférences de l'itinéraire ;
 // Annuler ne change rien ; Comparer → deux tracés (pointillé de l'autre), comparaison exacte (distance et temps
 // mesurés), Garder ne change rien, Prendre bascule l'itinéraire et écrit la case (cochée dans la fenêtre Itinéraire) ;
 // « rien ne change », « aucun autre chemin », « aucun chemin ».
-// Y aller depuis la vue 3D : bandeau et fenêtre au premier plan, autre trajet en tirets dans la scène. Chromium puis
-// WebKit (KTA_MOTEURS).
+// B (en marche) : autre sortie proposée dans le bandeau du guidage avant le carrefour seulement si elle évite un
+// obstacle, un seul examen par carrefour, absente sans obstacle et en urgence, toucher = bascule, retirée une fois le
+// carrefour passé, pointillé sur la carte et dans la vue 3D. Y aller depuis la vue 3D : bandeau et fenêtre au premier
+// plan. Chromium puis WebKit (KTA_MOTEURS).
 // Usage : node scripts/smoke/checkup-iti-alternative.js (SMOKE_PORT pour une autre copie ; IA_SHOTS=<dossier> garde les
-// captures) · code : js/itiAlternative.js · doc : tracking.md § Guidage
+// captures) · code : js/itiAlternative.js, js/itiGuidage.js > _veillerAlternative · doc : tracking.md § Guidage
 // =====================================================================
 "use strict";
 
@@ -301,6 +303,118 @@ async function suite(nav) {
     verifier(!(await page.evaluate(function () { return !!document.getElementById("kta-iti-alt-bandeau"); })),
       "sortie d'urgence : aucun bandeau d'évitements");
 
+    // ── B. En marche : autre sortie au carrefour ──
+    console.log("— B. en marche (carrefour)");
+    await page.evaluate(function () {
+      window.__iaPos = { x: window.__ia.x, y: window.__ia.y };
+      window.getTrackingPosition = function () { return window.__iaPos; };
+      window.getTrackingPositionEtat = function () { return { confirmee: true, ts: Date.now(), suiviActif: true }; };
+    });
+    // Avance le long du trajet jusqu'à `m` mètres (pas de 1 m) → état du guidage et de l'alternative.
+    const marcher = function (de, a) {
+      return page.evaluate(function (o) {
+        const e = window.__ia.e;
+        for (let m = o.de; m <= o.a; m += 1) {
+          window.__iaPos = { x: window.__ia.x + m * e, y: window.__ia.y };
+          window.ItiGuidage.onPosition(window.__iaPos);
+        }
+        return null;
+      }, { de: de, a: a });
+    };
+    const lireB = function () {
+      return page.evaluate(function () {
+        const st = window.ItiGuidage.etat(), ia = window.ItiAlternative.etat();
+        const btn = document.querySelector('#kta-guid-bandeau [data-guid-action="alternative"]');
+        return { mode: st.mode, actions: (st.actions || []).map(function (a) { return a.id + ":" + a.label; }),
+          bouton: btn ? btn.textContent : null, trace: ia.trace ? ia.trace.proprio : null, examens: ia.examens,
+          calculs: ia.calculs };
+      });
+    };
+    await semer(page, { chatiere: true });
+    await yAller(page);
+    await page.evaluate(function () { const b = document.getElementById("kta-iti-alt-bandeau"); if (b) b.remove(); });
+    await marcher(0, 8);
+    let b = await lireB();
+    verifier(b.mode === "guide" && !b.bouton && !b.trace, "à plus de 50 m du carrefour : rien de proposé", b);
+    const e0 = b.examens, c0 = b.calculs;
+    await marcher(9, 30);
+    await attendre(page, function () { return !!document.querySelector('#kta-guid-bandeau [data-guid-action="alternative"]'); }, 15000)
+      .catch(function () {});
+    await marcher(30, 45);
+    b = await lireB();
+    const attenduB = await page.evaluate(function () { return window.I18n.t("guid.alt.gauche", { detail: "§" }).split("§")[0]; });
+    verifier(!!b.bouton && b.bouton.indexOf(attenduB) === 0 && b.trace === "carrefour",
+      "avant le carrefour : « " + (b.bouton || "") + " » + pointillé", b);
+    verifier(b.examens - e0 === 1 && b.calculs - c0 === 1, "un seul examen et un seul calcul pour ce carrefour", { b: b, e0: e0, c0: c0 });
+    await capture(page, "b1-bandeau-carrefour-390");
+
+    // Vue 3D ouverte en suivi : la même ligne dans le bandeau, le pointillé dans la scène.
+    {
+      await page.evaluate(function () { window.startTracking(); });
+      const v3 = await page.evaluate(async function () {
+        await window.ktaChargerVue3D();
+        const K = window.KtaVue3D;
+        await K.ouvrir({ commandes: "pave" });
+        await new Promise(function (r) { setTimeout(r, 1500); });
+        const st = K.etat();
+        return { alt: (st.rubans && st.rubans.itineraireAlternatif) || 0, iti: (st.rubans && st.rubans.itinerary) || 0,
+          actions: st.bandeau && st.bandeau.actions, affiche: st.bandeau && st.bandeau.affiche };
+      });
+      verifier(v3.alt > 0 && v3.iti > 0, "vue 3D : itinéraire et pointillé de l'autre sortie dessinés", v3);
+      verifier(v3.affiche && (v3.actions || []).indexOf("alternative") >= 0, "vue 3D : la ligne de l'autre sortie dans le bandeau", v3);
+      await capture(page, "b2-vue3d-carrefour-390");
+      // Vue d'en haut (Édition) : les deux rubans se voient ensemble pour la capture.
+      await page.evaluate(function () { window.KtaVue3D.basculerVue(); window.KtaVue3D.zoomer(2.5); });
+      await page.waitForTimeout(1200);
+      await capture(page, "b3-vue3d-dessus-390");
+      await page.evaluate(function () { return window.KtaVue3D.fermer(); });
+      await page.evaluate(function () { window.stopTracking(); });
+      await page.waitForTimeout(500);
+    }
+
+    await page.click('#kta-guid-bandeau [data-guid-action="alternative"]');
+    await page.waitForTimeout(500);
+    L = await longueur(page);
+    await marcher(46, 60);
+    const bascule = await page.evaluate(function () {
+      const it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+      const minY = Math.min.apply(null, it.points.map(function (p) { return p.y; }));
+      return { nord: Math.round((window.__ia.y - minY) / window.__ia.e), mode: window.ItiGuidage.etat().mode,
+        trace: window.ItiAlternative.trace() };
+    });
+    verifier(L === 170 && bascule.nord === 25 && bascule.mode === "guide" && !bascule.trace,
+      "toucher la ligne : l'itinéraire passe par le nord (170 m), le guidage le suit", { L: L, bascule: bascule });
+
+    // Carrefour passé sans choisir : la proposition disparaît.
+    await semer(page, { chatiere: true });
+    await yAller(page);
+    await page.evaluate(function () { const b = document.getElementById("kta-iti-alt-bandeau"); if (b) b.remove(); });
+    await marcher(0, 20);
+    await attendre(page, function () { return !!window.ItiAlternative.trace(); }, 15000).catch(function () {});
+    await marcher(20, 70);
+    b = await lireB();
+    verifier(!b.bouton && !b.trace, "carrefour passé : proposition et pointillé retirés", b);
+
+    // Sans obstacle : examiné, rien de proposé.
+    await semer(page, { chatiere: false });
+    await yAller(page);
+    await page.evaluate(function () { const b = document.getElementById("kta-iti-alt-bandeau"); if (b) b.remove(); });
+    const avant = await lireB();
+    await marcher(0, 30);
+    await page.waitForTimeout(800);
+    await marcher(30, 45);
+    b = await lireB();
+    verifier(b.examens - avant.examens === 1 && !b.bouton && !b.trace, "sans obstacle : examiné une fois, rien de proposé", { b: b, avant: avant });
+
+    // Urgence : jamais examiné.
+    await semer(page, { chatiere: true });
+    await yAller(page, true);
+    const avantU = await lireB();
+    await marcher(0, 45);
+    await page.waitForTimeout(800);
+    b = await lireB();
+    verifier(b.examens === avantU.examens && !b.bouton, "sortie d'urgence : aucune autre sortie examinée", b);
+
     // Y aller depuis la vue 3D : bandeau et fenêtre au premier plan, au-dessus de la vue.
     await semer(page, { chatiere: true });
     await page.evaluate(async function () {
@@ -383,6 +497,7 @@ async function suite(nav) {
     problemes.forEach(function (p) { console.log("   " + p); });
     process.exit(1);
   }
-  console.log("🎉 CHECKUP VERT — évitements de Y aller comparés (deux tracés, Garder / Prendre), carte et 3D.");
+  console.log("🎉 CHECKUP VERT — évitements de Y aller comparés (deux tracés, Garder / Prendre) et autre sortie proposée au " +
+    "carrefour (une fois, si elle évite un obstacle, carte et 3D).");
   process.exit(0);
 })();

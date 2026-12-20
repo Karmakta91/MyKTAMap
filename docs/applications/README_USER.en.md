@@ -873,6 +873,8 @@ Under the instruction, a strip shows **🏁 the destination** (with its level if
 
 **The banner's ✕ turns guidance off**, on the map as in the 3D view; the **🪧 Itinerary guidance** tile of the Tracker menu turns it back on, without recomputing.
 
+**Another way avoids an obstacle?** When you get near a crossing (about fifty metres before), the app checks once whether another gallery of that crossing also leads to the destination while avoiding a **crawlway**, **water**, a **low passage**, a **Filled to roof** zone or a **collapse** that your route goes through further on. If so, a line is added under the instruction ("Left: avoids a crawlway, +2 min") and that other route appears **dotted**, on the map as in the 3D view. **Tap the line** (or the dotted line on the map) to take it: guidance follows it at once. Otherwise, carry on: the suggestion disappears once the crossing is behind you. Nothing is suggested during an emergency exit, in Rescue Mode or while a stop remains before the arrival.
+
 > 🚨 During an **emergency exit**, the banner has no ✕ and shows even with guidance off; if you stray, it offers **Nearest exit from here**. The XL display repeats the instruction in large print.
 
 ### ▶️ Flying through the route on the map

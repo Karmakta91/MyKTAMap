@@ -873,6 +873,8 @@ Sous la consigne, un encart dit **🏁 la destination** (avec son niveau s'il n'
 
 **Le ✕ du bandeau coupe le guidage**, sur la carte comme en vue 3D ; la tuile **🪧 Guidage de l'itinéraire** du menu Tracker le rallume, sans recalcul.
 
+**Un autre chemin évite un obstacle ?** À l'approche d'un carrefour (une cinquantaine de mètres avant), l'app regarde une fois si une autre galerie du carrefour mène aussi à la destination en évitant une **chatière**, de l'**eau**, un **passage bas**, une zone **Comblé** ou un **effondrement** que ton trajet traverse plus loin. Si oui, une ligne s'ajoute sous la consigne (« À gauche : évite une chatière, +2 min ») et cet autre trajet apparaît en **pointillé**, sur la carte comme en vue 3D. **Touche la ligne** (ou le pointillé sur la carte) pour le prendre : le guidage le suit aussitôt. Sinon, continue : la proposition disparaît une fois le carrefour passé. Rien n'est proposé en sortie d'urgence, en Mode Secours ni s'il reste une étape avant l'arrivée.
+
 > 🚨 En **sortie d'urgence**, le bandeau n'a pas de ✕ et s'affiche même guidage coupé ; en cas d'écart, il propose **Sortie la plus proche d'ici**. L'Affichage XL reprend la consigne en gros.
 
 ### ▶️ Survoler l'itinéraire sur la carte

@@ -277,6 +277,11 @@
       const zoneMembre = g.map(function(x) { return x.carrefour.zone; }).find(Boolean) || null;
       const sortiesCarrefour = (zoneMembre && Array.isArray(zoneMembre.sorties)) ? zoneMembre.sorties
         : (rep.carrefour.sorties || []);
+      // Lus par l'autre sortie proposée en marche (itiAlternative.js > carrefour).
+      c.sorties = sortiesCarrefour.slice();
+      c.capIn = ci; c.capOut = co; c.sOut = sOut;
+      c.centre = zoneMembre ? { x: zoneMembre.x, y: zoneMembre.y, r: zoneMembre.r || 0 }
+        : { x: rep.carrefour.x, y: rep.carrefour.y, r: 0 };
       const cote = delta > 0 ? "droite" : "gauche";
 
       // « Demi-tour » seulement si le trajet REVIENT SUR LUI-MÊME (fenêtres avant et après superposées) ; une
@@ -754,6 +759,73 @@
     _sPrev = 0; _sMax = 0; _dejaSurTrajet = false;
     _horsCompte = 0; _demiCompte = 0;
     _alerte = null; _ignoreEcart = false;
+    _oublierAlternative();
+  }
+
+  // ── Autre sortie proposée à l'approche d'un carrefour (itiAlternative.js > carrefour) ──
+  // ⚠️ contrat : examinée UNE fois par carrefour, à ALT_APPROCHE_M au plus, hors du pas (setTimeout), une à la fois ;
+  // jamais en sortie d'urgence, évacuation, parcours d'équipe, survol (carte ou 3D), ni avec une étape intermédiaire
+  // à venir (le calcul vise l'arrivée). Montrée en ligne d'action du bandeau (carte et vue 3D : etat().actions) et en
+  // pointillé ; retirée une fois le carrefour passé. Pas de voix : le guidage n'en a pas.
+  const ALT_APPROCHE_M = 50;
+  let _alt = { vus: new Set(), enCours: false, prop: null };
+  function _oublierAlternative() {
+    if (_alt.prop && window.ItiAlternative) window.ItiAlternative.retirer("carrefour");
+    _alt = { vus: new Set(), enCours: false, prop: null };
+  }
+  function _alternativePermise(road) {
+    if (!road || road.urgence || road.evacuation || road.secours || _survol || !window.ItiAlternative) return false;
+    // Survol de la vue 3D : une simulation, et le calcul bloquerait son défilement.
+    const V = window.KtaVue3D;
+    if (V && V.survol && typeof V.survol.actif === "function" && V.survol.actif()) return false;
+    const wps = Array.isArray(road.waypoints) ? road.waypoints : [];
+    return wps.filter(function(w) { return !w.done && w.source !== "tracker"; }).length <= 1;
+  }
+  function _veillerAlternative(r) {
+    const e = _guide.echelle;
+    // Pointillé remplacé (comparaison du départ ouverte par-dessus) : la proposition part avec lui.
+    const tr = window.ItiAlternative ? window.ItiAlternative.trace() : null;
+    if (_alt.prop && (!tr || tr.proprio !== "carrefour")) { _alt.prop = null; _dernierRendu = ""; }
+    if (_alt.prop && r.s > _alt.prop.sFin + ZONE_ECART_M * e) {
+      _alt.prop = null;
+      window.ItiAlternative.retirer("carrefour");
+      _dernierRendu = "";
+    }
+    if (_alt.enCours || _alt.prop || r.mode !== "guide" || !_alternativePermise(_road)) return;
+    const c = _guide.consignes.find(function(x) {
+      return x.carrefour && x.centre && x.s > r.s && x.s - r.s <= ALT_APPROCHE_M * e;
+    });
+    if (!c || _alt.vus.has(Math.round(c.s))) return;
+    _alt.vus.add(Math.round(c.s));
+    _alt.enCours = true;
+    const road = _road, guide = _guide, etatAlt = _alt;
+    setTimeout(function() {
+      const ch = guide.ch, entree = _pointA(ch, c.s), niv = _niveauA(ch, c.s);
+      if (Number.isInteger(niv)) entree.level = niv;
+      const prefixe = [], suite = [entree];
+      road.points.forEach(function(q, i) { (ch.cum[i] < c.s ? prefixe : suite).push(q); });
+      prefixe.push(entree);
+      Promise.resolve(window.ItiAlternative.carrefour(road, {
+        centre: c.centre, sorties: c.sorties, capIn: c.capIn, capOut: c.capOut, prefixe: prefixe, suite: suite,
+        niveau: Number.isInteger(niv) ? niv : undefined
+      })).catch(function(err) { console.warn("[ItiGuidage] autre sortie :", err); return null; }).then(function(p) {
+        etatAlt.enCours = false;
+        if (_alt !== etatAlt || _road !== road || !p) return;
+        _alt.prop = Object.assign({ s: c.s, sFin: c.sOut }, p);
+        window.ItiAlternative.montrer(p.suite, {
+          proprio: "carrefour", onToucher: function() { _action("alternative"); }
+        });
+        _dernierRendu = "";
+        _maj();
+      });
+    }, 0);
+  }
+  function _prendreAlternative() {
+    const p = _alt.prop;
+    if (!p || !window.ItiAlternative) return;
+    _alt.prop = null;
+    window.ItiAlternative.prendre(p.road);
+    _toast(_t("guid.alt.pris", { detail: window.ItiAlternative.texteDetail(p.cmp) }), "success");
   }
 
   // ⚠️ contrat : UN seul bandeau dans le DOM, pour la carte comme pour la vue 3D (heberger). Retiré du document par
@@ -862,6 +934,9 @@
           if (opts && typeof opts.apres === "function") opts.apres(p);
         }, { ico: "mouse-pointer-click", texte: _t("guid.pick") });
       }
+    } else if (nom === "alternative") {
+      _prendreAlternative();
+      return;
     } else if (nom === "ignorer") {
       if (_alerte === "ecart") _ignoreEcart = true;          // F : jusqu'au retour sur le chemin
       if (_alerte === "demi") { _sMax = _sPrev; _demiCompte = 0; }   // on repart de là
@@ -988,6 +1063,8 @@
     const cap = (typeof window.getPlanRelHeading === "function") ? window.getPlanRelHeading() : null;
     const tx = _textes(r, _guide, urgence, cap);
     const resume = _resume(_guide, _road, r.s, r.mode === "rejoindre" ? r.distM : 0, _niveauTracker());
+    // Autre sortie proposée : une ligne d'action discrète, touchée = prise (_prendreAlternative).
+    if (r.mode === "guide" && _alt.prop) tx.actions = [{ id: "alternative", label: _alt.prop.texte, discret: true }];
     _peindre({ mode: r.mode, icone: tx.icone, principal: tx.principal, sous: tx.sous, actions: tx.actions,
                fleche: tx.fleche, urgence: urgence, picto: tx.picto, s: r.s, sCible: r.sCible, resume: resume });
   }
@@ -1013,7 +1090,7 @@
     const fleche = typeof v.fleche === "number" ? v.fleche : null;
     const picto = v.picto, urgence = !!v.urgence, resume = v.resume || null, commandes = v.commandes || null;
     const cle = [v.mode, icone, principal, sous, fleche, urgence, picto,
-                 actions.map(function(a) { return a.id; }).join(), resume ? resume.texte : "",
+                 actions.map(function(a) { return a.id + ":" + a.label; }).join(), resume ? resume.texte : "",
                  commandes ? commandes.map(function(c) { return c.id + (c.ico || "") + (c.presse ? "*" : ""); }).join() : "",
                  v.danger ? "danger" : "", v.survol ? "survol" : ""].join("|");
     el.style.display = "";
@@ -1043,7 +1120,7 @@
     const zone = el.querySelector(".kta-guid-actions");
     if (commandes) { _peindreCommandes(zone, commandes); return; }
     zone.innerHTML = actions.map(function(a, i) {
-      return '<button type="button" class="kta-btn ' + (i === 0 ? "kta-btn-primary" : "kta-btn-ghost") +
+      return '<button type="button" class="kta-btn ' + (i === 0 && !a.discret ? "kta-btn-primary" : "kta-btn-ghost") +
              ' kta-guid-btn" data-guid-action="' + a.id + '">' + _esc(a.label) + '</button>';
     }).join("");
   }
@@ -1105,6 +1182,7 @@
     if (!pos) { _cacher(); return; }
     const r = _calculer(pos);
     if (!r) { _cacher(); return; }
+    _veillerAlternative(r);
     _rendu(r);
 
     // UNE suggestion, la première fois, si les mètres sont approximatifs.

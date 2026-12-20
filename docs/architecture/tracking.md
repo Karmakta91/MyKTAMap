@@ -1541,7 +1541,19 @@ demi-tours en 350 m sous 4 m de bruit).
   rien d'écrit avant le choix) → comparaison, **Garder** (rien n'est écrit) / **Prendre** (préférences écrites par
   `itineraireSetAvoidPrefs`) ; même trajet → « rien ne change » ou « aucun autre chemin » (préférences écrites : elles
   ne changent pas le trajet) ; calcul en échec → « aucun chemin », l'actuel gardé. Le bandeau se ferme si
-  l'itinéraire change ailleurs (`kta:itineraireChange`). Contrôle : `scripts/smoke/checkup-iti-alternative.js`.
+  l'itinéraire change ailleurs (`kta:itineraireChange`). **En marche** : `itiGuidage.js > _veillerAlternative`, à chaque
+  `_maj` en mode `guide`, cherche la prochaine consigne de carrefour à `ALT_APPROCHE_M` (50 m) ; ⚠️ contrat : **un
+  examen par carrefour** (abscisse retenue dans `_alt.vus`), hors du pas (`setTimeout`), un à la fois, jamais en
+  urgence / évacuation / Secours / survol (carte ou 3D) ni avec une étape intermédiaire à venir. `ItiAlternative.carrefour` calcule,
+  pour chaque autre sortie (au plus 2, ni celle prise ni celle d'où l'on vient), un trajet depuis un départ posé à 6 m
+  au-delà du bord du carrefour dans l'axe de la sortie (cases « Éviter » cochées) ; une sortie compte si le départ se
+  cale à ≤ 2 m, part dans l'axe, ne revient pas par le carrefour, ne passe près d'aucun point à éviter, et **évite une
+  catégorie que la suite traverse sans en ajouter** ; la plus rapide gagne. La proposition est une action discrète du
+  bandeau (`etat().actions`, id `alternative`, lue aussi par la vue 3D en suivi) ; `agir("alternative")` la prend ;
+  retirée une fois l'abscisse de sortie du carrefour dépassée de `ZONE_ECART_M`. Consignes de carrefour : `construire`
+  y range `sorties`, `capIn`, `capOut`, `sOut` et `centre`. 🩸 Le calcul bloque le fil 1 à 3 s sur un réseau dense :
+  d'où un examen par carrefour. Limites : un point à éviter n'est que vérifié après coup ; pas de voix (le guidage n'en
+  a pas). Contrôle : `scripts/smoke/checkup-iti-alternative.js`.
 - **Pas de « mode Navigation »** : livré puis retiré le 27/09/2026 (KARMA 3:a). Le guidage ne touche NI
   `MapBearing` NI `WakeLock` : « Plan orienté » (menu Tracker) et l'écran allumé (Réglages) restent les seuls
   interrupteurs — un doublon sans libellé dans le bandeau n'était pas lisible.

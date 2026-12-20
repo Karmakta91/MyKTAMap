@@ -192,8 +192,9 @@
 
   // ── La fonction partagée : calculer un deuxième trajet et le comparer ──
   // `depart` = { waypoints (départ → arrivée du calcul), prefixe (points du trajet actuel gardés devant le calcul ;
-  // [] au départ), lien (points entre le préfixe et le calcul, comptés dans la comparaison), actuel (points du trajet
-  // actuel comparés), etapes }. `prefs` : préférences d'évitement du calcul. opts.discret : sans indicateur.
+  // [] au départ), lien (points entre le préfixe et le calcul), actuel (points du trajet actuel comparés, depuis le
+  // dernier point du préfixe), etapes } ; l'autre trajet est comparé depuis ce même point, lien compris. `prefs` :
+  // préférences d'évitement du calcul. opts.discret : sans indicateur.
   // → Promise<{ ok: true, road (trajet complet, prêt à prendre), result, cmp } | { ok: false, raison: "chemin" }>.
   async function calculerEtComparer(road, depart, prefs, opts) {
     if (typeof window.itineraireCalculerAvec !== "function") return { ok: false, raison: "chemin" };
@@ -217,7 +218,7 @@
     const cmp = comparer(
       { points: depart.actuel, raccordsPx: prefixe.length ? _raccordPx(road, "arrivee") : _raccordsTotal(road),
         etapes: depart.etapes || 0 },
-      { points: lien.concat(calc.road.points),
+      { points: prefixe.slice(-1).concat(lien, calc.road.points),
         raccordsPx: prefixe.length ? _raccordPx(calc.road, "arrivee") : _raccordsTotal(calc.road),
         etapes: depart.etapes || 0 });
     return { ok: true, road: complet, result: calc.result, cmp: cmp };
@@ -335,6 +336,8 @@
     _bandeau.innerHTML = '<span class="kta-racc-info">' + info + '</span>' +
       '<span class="kta-racc-actions">' + actions + '</span>';
     _bandeau.style.display = "";
+    // Vue 3D ouverte : au-dessus de ses commandes du bas (pavé, boussole), qu'il couvrirait sinon.
+    _bandeau.style.bottom = _vue3dOuverte() ? "calc(150px + env(safe-area-inset-bottom, 0px))" : "";
   }
 
   function _agir(id) {
@@ -416,6 +419,7 @@
       if (id === "annuler") { fen.close("code"); return; }
       if (id === "plus") {
         fen.close("code");
+        _fermer();   // la fenêtre Itinéraire prend le relais : le bandeau ne reste pas devant elle
         if (typeof window.ouvrirItinerairModal === "function") window.ouvrirItinerairModal();
         return;
       }
