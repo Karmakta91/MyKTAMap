@@ -41,15 +41,16 @@
   // du S) de EAU.pente degrés ; longueur de berge = EAU.forme × profondeur / tan(EAU.pente), sans marche. Zone trop
   // courte (distance de son centre praticable à la rive la plus proche, _centreRive, sous cette longueur) : la berge
   // prend toute cette distance et la pente monte jusqu'à EAU.penteMax degrés ; au-delà, la PROFONDEUR est réduite
-  // (m.eau.court). La caméra descend sans à-coup même là (_lisserOeilEau). Une RIVE est un bord du contour dont l'extérieur est praticable
-  // dans le rendu affiché (_rivesDe) ; un bord dans la roche (contour dessiné au-delà d'une paroi de galerie) n'en est
-  // pas une : le fond y garde sa profondeur, fermé par un pan.
+  // (m.eau.court). La caméra est lissée dans l'eau (_lisserOeilEau). Une RIVE est un bord du contour dont
+  // l'extérieur est praticable dans le rendu affiché (_rivesDe) ; un bord dans la roche (contour dessiné au-delà
+  // d'une paroi de galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan.
   // Ciel (décision produit : même hauteur de galerie) : sur tout bassin, le plafond (ou la dalle d'un entremêlé du
   // dessus) descend avec le fond, même profil : la hauteur libre reste celle du niveau, la surface ne bouge pas. Il ne
-  // monte jamais : aucun niveau du dessus n'est coupé. Noyée (siphon) : le ciel descend en S, sur toute la distance
-  // du centre à la rive, jusqu'à EAU.ciel m SOUS la surface au centre ; le passage noyé garde EAU.passage m de haut (fond borné : le ciel descend
-  // moins ; noyée courte : jamais plus bas que ce que la caméra lissée suit, _cielSuivable) ; pierre mouillée
-  // (e.mats.cielMouille) pour qu'on lise l'eau depuis la rive.
+  // monte jamais : aucun niveau du dessus n'est coupé. Noyée (décision produit : toujours un vrai siphon, jamais
+  // d'air) : le ciel descend en S, sur toute la distance du centre à la rive, jusqu'à EAU.ciel m SOUS la surface au
+  // centre ; le passage noyé garde EAU.passage m de haut. Noyée courte : le fond garde EAU.ciel + EAU.passage, quitte
+  // à dépasser EAU.penteMax, et la caméra y descend plus vite (_descenteNoyee). Seule exception : fond borné par le
+  // niveau du dessous, le ciel descend moins pour garder le passage. Pierre mouillée (e.mats.cielMouille).
   // Tête sous l'eau : dans une eau de plus de EAU.plonge m au centre, l'œil plonge en proportion de la profondeur
   // locale jusqu'à EAU.tete m sous la surface au fond (noyée : sous son ciel), sans à-coup (jamais posé au ras de
   // l'eau) ; brouillard à la teinte de l'eau, lampe atténuée et plus courte (_brumeEau, EAU.lampe).
@@ -59,7 +60,7 @@
   // Fresnel, ondes et caustiques sont calculés dans les matériaux (_matSurface, _matFond) ; tout détail plus fin que
   // le pixel s'efface (fwidth), aucun motif périodique : ni carrés ni moiré au loin.
   const EAU = { prof: { flaque: 0.15, genoux: 0.6, profonde: 1.5, noyee: 1.5 }, pente: 18, penteMax: 30, forme: 1.5,
-    min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2,
+    min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
     paroi: 0.25, caches: 8 };
@@ -164,18 +165,24 @@
     return b.d;
   }
 
-  // Ciel (m) le plus bas qu'une noyée de berge `L` m peut avoir au centre sans que la caméra lissée (EAU.oeilPente m
-  // par mètre depuis la rive) passe au-dessus de son ciel moins MASSE.marge : sans effet sur une berge longue (6,92 m :
-  // bien plus bas que EAU.ciel) ; dans une noyée courte, le ciel reste plus haut — un plafond qui tombe de toute la
-  // hauteur du niveau en 2 m ne se suit pas sans à-coup (contrat : EAU, noyée).
-  function _cielSuivable(L) {
-    const e = _e, h = e.hauteur;
-    let c = -Infinity;
-    for (let k = 1; k <= 40; k++) {
-      const r = L * k / 40, s = _lisse(r / L), T = e.oeil + MASSE.marge - EAU.oeilPente * r;
-      if (s > 1e-6) c = Math.max(c, h - (h - T) / s);
+  // Descente anticipée de l'œil dans la noyée `m` → { pente (m par mètre parcouru), plafond [] } : `plafond[i]`,
+  // hauteur d'œil la plus haute permise à la distance i × pas de la rive (pas = m.eau.cielBerge / EAU.oeilPas), qui
+  // reste EAU.oeilCiel sous le ciel plus loin en ne descendant jamais plus vite que `pente`. `pente` = la plus petite
+  // qui part de la hauteur d'yeux à la rive (le plus fort de (œil − (ciel − EAU.oeilCiel)) / distance), au moins
+  // EAU.oeilPente. Noyée longue : EAU.oeilPente, plafond au-dessus de l'œil visé ; courte, dont le ciel tombe de toute la
+  // hauteur du niveau en quelques mètres : la caméra descend plus vite et plus tôt, le siphon ne garde jamais d'air
+  // (contrat : EAU, noyée). Le minimum possible : moins raide, elle passerait au-dessus du ciel.
+  function _descenteNoyee(m) {
+    const e = _e, E = m.eau, L = Math.max(E.cielBerge, 1e-3), n = EAU.oeilPas, dr = L / n, ciel = [];
+    let k = EAU.oeilPente;
+    for (let i = 0; i <= n; i++) {
+      const r = i * dr, sol = m.H * (r >= E.berge ? 1 : _lisse(r / E.berge));
+      ciel.push(Math.max(E.h + (E.ciel - E.h) * _lisse(r / L), sol + EAU.passage) - EAU.oeilCiel);
+      if (i) k = Math.max(k, (e.oeil - ciel[i]) / r);
     }
-    return c;
+    const plafond = ciel.slice();
+    for (let i = n - 1; i >= 0; i--) plafond[i] = Math.min(ciel[i], plafond[i + 1] + k * dr);
+    return { pente: k, plafond: plafond, pas: dr };
   }
 
   // Part (0..1) de la profondeur du bassin `m` atteinte en (x, z) m : le profil en S de la berge (contrat : EAU).
@@ -264,15 +271,21 @@
         // profondeur réduite (contrat : EAU, berge).
         const rives = _rivesDe(ring), d = _centreRive(ring, rives, bo), noyee = cran === "noyee";
         let Pc = P, berge = EAU.forme * P / Math.tan(EAU.pente * Math.PI / 180);
-        if (berge > d) { Pc = Math.min(P, d * Math.tan(EAU.penteMax * Math.PI / 180) / EAU.forme); berge = d; }
+        if (berge > d) {
+          Pc = Math.min(P, d * Math.tan(EAU.penteMax * Math.PI / 180) / EAU.forme);
+          // Noyée : toujours un vrai siphon (ciel EAU.ciel sous la surface, EAU.passage de haut) — le fond garde
+          // ce qu'il faut, quitte à dépasser EAU.penteMax (borné par le niveau du dessous seulement : P).
+          if (noyee) Pc = Math.max(Pc, Math.min(P, EAU.ciel + EAU.passage));
+          berge = d;
+        }
         if (Pc >= EAU.min) {
           m = { z: z, ring: ring, H: -Pc, borne: P < voulu - 1e-6, ouverts: [], fermes: 0, debouche: null, decale: 0,
             rampes: [], sigRampes: "", x0: bo.x0, z0: bo.z0, x1: bo.x1, z1: bo.z1,
             eau: { cran: cran, voulu: voulu, court: Pc < P - 1e-6, berge: berge, rives: rives,
               noyee: noyee, h: e.hauteur,
               cielBerge: noyee && d < Infinity ? Math.max(berge, d) : berge,
-              ciel: noyee ? Math.min(e.hauteur, Math.max(-EAU.ciel, EAU.passage - Pc,
-                _cielSuivable(d < Infinity ? Math.max(berge, d) : berge))) : null } };
+              ciel: noyee ? Math.min(e.hauteur, Math.max(-EAU.ciel, EAU.passage - Pc)) : null } };
+          if (noyee) m.eau.descente = _descenteNoyee(m);
         }
       }
     }
@@ -643,17 +656,27 @@
   }
 
   // Hauteur d'yeux `y` (m, repère du niveau) en (x, z) m, lissée dans l'eau : la caméra ne monte ni ne descend de plus
-  // de EAU.oeilPente m par mètre parcouru (berge à EAU.penteMax d'une zone courte, tête qui plonge) ; arrêté plus de
+  // de EAU.oeilPente m par mètre parcouru (berge à EAU.penteMax d'une zone courte, tête qui plonge ; noyée : sa pente,
+  // m.eau.descente, plus forte si elle est courte, œil jamais au-dessus de son plafond) ;
+  // arrêté plus de
   // EAU.oeilRepos s, elle rejoint sa hauteur à EAU.oeilVitesse m/s. Bornes : `bas` (sol + marge) et `haut` (ciel d'une
   // noyée), jamais franchies. Hors de l'eau, rattrapée, ou déplacée de plus de EAU.oeilSaut m d'un coup (placée,
   // niveau changé) : la hauteur exacte. Vue d'édition : jamais lissée.
-  function _lisserOeilEau(x, z, y, bas, haut) {
-    const e = _e, L = e.oeilEau, t = performance.now();
+  function _lisserOeilEau(x, z, y, bas, haut, dy0) {
+    const e = _e, L = e.oeilEau, t = performance.now(), m = e.dansEau;
+    // Noyée : œil jamais au-dessus de sa descente anticipée (_descenteNoyee).
+    const D = m && m.eau && m.eau.descente;
+    if (D) {
+      const f = Math.min(_distRive(m, x, z) / D.pas, D.plafond.length - 1), i = Math.floor(f);
+      const p = i + 1 < D.plafond.length ? D.plafond[i] + (D.plafond[i + 1] - D.plafond[i]) * (f - i) : D.plafond[i];
+      y = Math.min(y, (dy0 || 0) + p);
+    }
     if (e.vue === "plongee" || (!e.dansEau && (!L || Math.abs(L.y - y) < 1e-3))) { e.oeilEau = null; return y; }
     const d = L ? Math.hypot(x - L.x, z - L.z) : Infinity;
-    if (d > EAU.oeilSaut) { e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t }; return y; }
+    if (d > EAU.oeilSaut) { e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente }; return y; }
     if (d > 1e-4) L.bouge = t;
-    let pas = EAU.oeilPente * d;
+    if (m) L.pente = D ? D.pente * 1.02 : EAU.oeilPente;
+    let pas = (L.pente || EAU.oeilPente) * d;
     if (t - L.bouge > EAU.oeilRepos * 1000) pas += EAU.oeilVitesse * (t - L.t) / 1000;
     let v = L.y + Math.max(-pas, Math.min(pas, y - L.y));
     v = Math.max(Math.min(v, haut), Math.min(bas, haut));
@@ -695,7 +718,7 @@
       bassins: (e.masses || []).filter(function (b) { return !!b.eau; }).map(function (b) {
         return { uid: b.z.uid || null, cran: b.eau.cran, fond: +b.H.toFixed(3), voulu: b.eau.voulu, borne: !!b.borne,
           court: !!b.eau.court, berge: +b.eau.berge.toFixed(3), rives: b.eau.rives.length, noyee: b.eau.noyee,
-          plongee: +_plongeeFond(b).toFixed(3),
+          plongee: +_plongeeFond(b).toFixed(3), oeilPente: b.eau.descente ? +b.eau.descente.pente.toFixed(3) : null,
           couleur: "#" + _couleurEau(b.z).getHexString(),
           ciel: b.eau.ciel === null ? null : +b.eau.ciel.toFixed(3) };
       }),

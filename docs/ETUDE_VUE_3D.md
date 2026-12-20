@@ -195,7 +195,8 @@ n'anime pas l'eau au repos ; une eau masquée par les filtres n'est pas creusée
 Retour de KARMA après essai (20/12/2026), appliqué : la surface ne montre plus de « petits carrés » ni de moiré au
 loin (aucun motif périodique, détail effacé sous le pixel) ; la **descente est douce** — berge en S, pente du sol de
 18° là où il y a la place, la tête descend avec le fond sans à-coup ; une zone trop courte pour cette pente a une berge
-plus raide, **jusqu'à 30°** (choix b de KARMA), au-delà elle est **moins profonde** que son cran (caméra lissée) ; le **plafond descend avec le fond** (même hauteur de galerie, la
+plus raide, **jusqu'à 30°** (choix b de KARMA), au-delà elle est **moins profonde** que son cran (caméra lissée) —
+sauf la **noyée, toujours un vrai siphon** (fond gardé, pente au-delà de 30°, caméra qui descend plus vite) ; le **plafond descend avec le fond** (même hauteur de galerie, la
 surface ne bouge pas), la noyée garde son siphon (0,3 m sous la surface, passage de 0,8 m) en pierre mouillée.
 État actuel : `docs/architecture/vue3d.md` § Eau à sa profondeur.
 

@@ -1446,12 +1446,13 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 - **Noyée (siphon)** : le ciel descend en S du plafond à la rive jusqu'à `EAU.ciel` (0,3 m) **sous** la surface au
   centre, sur toute la distance du centre à la rive (`m.eau.cielBerge`, au moins la berge du fond : sur un fond peu
   profond, borné par un niveau dessous, le plafond ne tombe pas de 2 m sur la seule berge) ; le passage noyé garde `EAU.passage` (0,8 m) de haut (1,2 m au centre d'une noyée de 1,5 m) —
-  fond borné par un niveau dessous : le ciel descend moins (il peut rester au-dessus de la surface). ⚠️ contrat :
-  **noyée courte** — le ciel ne descend jamais plus bas que ce que la caméra lissée peut suivre sans passer au-dessus
-  de lui (`_cielSuivable` : œil qui descend de 0,48 m par mètre depuis la rive, `MASSE.marge` sous le ciel) : un
-  plafond qui tomberait de toute la hauteur du niveau en 2 m ne se suit pas sans à-coup (0,18 m par pas mesurés).
-  Niveau de 2,5 m : siphon entier (−0,3 m) à partir de 5 m du centre à la rive (10 m de long entre deux rives) ;
-  +0,02 m à 4 m, +0,45 m à 3 m, +0,89 m à 2 m (4 m de long) — là, une galerie basse dans l'eau. Ciel en **pierre
+  fond borné par un niveau dessous : le ciel descend moins (il peut rester au-dessus de la surface), seule exception.
+  ⚠️ contrat (décision produit) : **la noyée est toujours un vrai siphon**, jamais d'air, quelle que soit sa longueur —
+  dans une noyée courte, le fond garde `EAU.ciel` + `EAU.passage` (1,1 m), quitte à dépasser `EAU.penteMax` (39,5°
+  pour 4 m de long entre deux rives, au lieu de 0,77 m à 30°), et la caméra y descend **plus vite et plus tôt**
+  (`_descenteNoyee` : plafond d'œil anticipé, pente de descente la plus petite qui reste `EAU.oeilCiel` sous le ciel,
+  au moins `EAU.oeilPente`) : 1,09 m par mètre pour 4 m de long, 0,111 m par 0,1 m de marche mesurés, le
+  minimum possible (le plafond y tombe de 2,8 m en 2 m). Noyée longue : 0,48 m par mètre, inchangée. Ciel en **pierre
   mouillée** (`e.mats.cielMouille`, `_matCielMouille` : carte et relief du plafond, couleur × `EAU.cielMouille`,
   teintée du bleu de l'eau (le canon) en approchant de la surface et dessous,
   reflet Phong de la lampe) : depuis la rive, on lit l'eau qui monte au plafond, pas un mur. La règle du vide est
