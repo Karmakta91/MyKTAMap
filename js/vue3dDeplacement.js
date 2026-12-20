@@ -358,9 +358,10 @@
       const fr = Math.max(0, Math.min(1, (sol - ch.de) / (ch.vers - ch.de)));
       baisse = ch.b0 + (baisse - ch.b0) * fr;
     }
-    // Eau profonde : la tête plonge sous la surface (vue3dEau.js > _teteSousEau), jamais au ras de l'eau.
+    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
+    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
     if (e.vue === "plongee") e.dansEau = null;
-    else baisse += _teteSousEau(x, z, e.oeil + (e.dy || 0) - baisse + sol);
+    else baisse += _teteSousEau(x, z, baisse);
     e.baisse = baisse;
     const dy = (e.dy || 0) - baisse + sol;
     _majSousEau(e.oeil + dy);

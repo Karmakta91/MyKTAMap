@@ -1524,9 +1524,10 @@
     const q = masses ? _masseSous(x, z) : { sol: 0, m: null };
     // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
     if (q.m && q.m.decale) return Infinity;
-    // Eau noyée : le ciel abaissé du bassin (vue3dEau.js > _cielBassin), jamais sous EAU.passage de vide.
-    const v = q.sol > 0 ? e.hauteur - q.sol : q.m && q.m.eau && q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol
-      : Infinity;
+    // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
+    // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide.
+    if (q.m && q.m.eau) return q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol : dalle;
+    const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
     return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
   }
 
