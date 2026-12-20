@@ -179,7 +179,9 @@
     if (window.FondOsmPlan) window.FondOsmPlan.retirer(id);   // transparence du fond OSM sous le plan
     // Couleurs de la détection (detectionStructures.js), propres à l'appareil.
     try { localStorage.removeItem("myktamap_detect_couleurs_v1_" + id); } catch(e) {}
-    try { localStorage.removeItem("myktamap_plan_prefs_" + id); } catch(e) {}   // réglages par plan (config.js)
+    // Réglages par plan (config.js), copie de la page comprise.
+    if (typeof window.ktaEffacerPrefsPlan === "function") window.ktaEffacerPrefsPlan(id);
+    else { try { localStorage.removeItem("myktamap_plan_prefs_" + id); } catch(e) {} }
     try {
       if (localStorage.getItem("myktamap_kmz_calib_" + id) != null) {
         localStorage.removeItem("myktamap_kmz_calib_" + id);

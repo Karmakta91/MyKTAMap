@@ -9516,7 +9516,8 @@ async function sectionNiveauEdition(page) {
 
 // Vue d'édition retenue par plan : fermer et rouvrir, recharger la page (nouvel onglet, même appareil) → vue d'édition,
 // même zoom et inclinaison, caméra sur la place ; autre plan → sa valeur ; greffe qui l'interdit → hauteur d'yeux,
-// réglage intact.
+// réglage intact (KTA_V3D_SEUL=edition, avec le niveau en vue d'édition). Retour à hauteur d'yeux et stockage plein,
+// au doigt sur iPad émulé : checkup-vue3d-vue-retenue.js.
 async function sectionEditionRetenue(page) {
   const r = await page.evaluate(async function () {
     const K = window.KtaVue3D, W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
@@ -24272,6 +24273,12 @@ async function sectionCapture(nav) {
       await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
       await sectionMasseSol(page);
       if (CAPTURES) await capturesMasseSol(page);
+    } else if (SEUL === "edition") {
+      ouvert = true;
+      await page.evaluate(function () { return window.ktaChargerVue3D(); });
+      await page.evaluate(function () { window.__v3dPoints = (window.getEditorPoints() || []).slice(); });
+      await sectionNiveauEdition(page);
+      await sectionEditionRetenue(page);
     } else if (SEUL === "tuilecolonne") {
       ouvert = true;
       await page.evaluate(function () { return window.ktaChargerVue3D(); });
