@@ -14403,7 +14403,7 @@ async function pageEau(nav, niveaux, sols, contexte, semer) {
         const e = K.etat();
         ys.push(e.cameraY);
         window.__eauPas.push({ x: window.__fxRel(e.pos)[0], sol: e.masses.sol, y: e.cameraY,
-          ciel: e.eau.ici ? e.eau.ici.ciel : null });
+          ciel: e.eau.ici ? e.eau.ici.ciel : null, teinte: e.eau.ici ? e.eau.ici.teinte || null : null });
       }
       await window.__fxImages(40);   // une chute éventuelle finie
       return ys;
@@ -14871,6 +14871,21 @@ async function sectionEauVoisines(nav) {
       nom + "genoux-cuisses → profonde à pied : fond monotone de −0,6 à −1,5 m à travers le bord commun, pente " +
       deg.toFixed(2) + "° (≤ 18°), caméra " + saut + " m au plus par 0,1 m",
       traverse.filter(function (p, i) { return i % 10 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.sol]; }));
+    // Frontière de couleur fondue sur ~1 m (vue3dEau.js > _teinteEau) : pas de saut de teinte d'un pas de 0,1 m à
+    // l'autre — au plus le quart de l'écart entre les deux crans, avec des teintes intermédiaires.
+    const teintes = m.pas.filter(function (p) { return p.teinte && p.x >= V.p[0] - 2 && p.x <= V.p[0] + 2; });
+    const ecartT = function (a, b) { return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])); };
+    let sautT = 0, milieux = 0;
+    const tA = teintes.length ? teintes[0].teinte : null, tB = teintes.length ? teintes[teintes.length - 1].teinte : null;
+    teintes.forEach(function (p, i) {
+      if (i) sautT = Math.max(sautT, ecartT(p.teinte, teintes[i - 1].teinte));
+      if (tA && ecartT(p.teinte, tA) > 0.01 && ecartT(p.teinte, tB) > 0.01) milieux++;
+    });
+    const totalT = tA && tB ? ecartT(tA, tB) : 0;
+    verifier(teintes.length > 30 && totalT > 0.02 && sautT <= totalT / 4 && milieux >= 5,
+      nom + "genoux-cuisses → profonde : couleur de la surface fondue au bord commun (" + milieux + " pas de teinte " +
+      "intermédiaire, saut " + sautT.toFixed(4) + " par 0,1 m pour un écart de " + totalT.toFixed(4) + ")",
+      teintes.filter(function (p, i) { return i % 4 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.teinte]; }));
     const libres = (await coupe(V.k[0] + 0.5, V.p[1] - 1, 0.5)).filter(function (v) { return v.ciel !== null; });
     verifier(libres.length > 40 && libres.every(function (v) { return Math.abs(v.ciel - v.fond - m.h) <= 0.05; }) &&
       libres.every(function (v) { return v.surfaces === 1; }),

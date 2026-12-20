@@ -70,7 +70,7 @@
     min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
-    paroi: 0.25, caches: 8, sonde: 0.05 };
+    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5 };
   // Rang d'une eau dans un recouvrement (contrat : EAU, eaux voisines) : la plus profonde l'emporte ; à cran égal,
   // la dernière de la liste des zones.
   const RANG = { flaque: 0, genoux: 1, profonde: 2, noyee: 3 };
@@ -384,7 +384,7 @@
       eau: { cran: k.cran, voulu: k.voulu, court: Pc < P - 1e-6, berge: berge, rives: rives, noyee: noyee,
         h: e.hauteur, cielBerge: noyee && d < Infinity ? Math.max(berge, d) : berge,
         ciel: noyee ? Math.min(e.hauteur, Math.max(-EAU.ciel, EAU.passage - Pc)) : null,
-        rang: k.rang, morceaux: bords.morceaux, partages: 0, transitions: [], cielSources: [], dt: Infinity,
+        rang: k.rang, morceaux: bords.morceaux, partages: 0, bords: [], transitions: [], cielSources: [], dt: Infinity,
         dessus: [], voisins: [], descente: null, descentePartage: null } };
   }
 
@@ -425,6 +425,7 @@
       if (la < ia - 1e-3 || lb < ib - 1e-3) moins.push(r);
     });
     E.partages = part.length;
+    E.bords = part;
     if (!part.length) return;
     E.transitions = _reunir(moins);
     if (E.transitions.length) E.dt = _centreRive(m.ring, E.rives.concat(E.transitions), m);
@@ -670,16 +671,36 @@
 
   // Surface du bassin : à EAU.surface sous le sol, maillée comme le fond ; chaque sommet porte la profondeur locale
   // (coordonnée de texture u, m) : teinte, opacité et ondes du matériau en dépendent (_matSurface).
+  // Contre une autre eau, la couleur de chaque sommet est fondue vers la sienne (_teinteEau).
   function _surfaceEau(lot, m, col) {
-    const haut = [0, 1, 0], y = -EAU.surface;
+    const haut = [0, 1, 0], y = -EAU.surface, fondu = m.eau.voisins.length > 0;
     _casesBassin(m, function (poly, tris) {
       const pr = poly.map(function (q) { return _profBassin(m, q[0], q[1]); });
+      const cs = fondu ? poly.map(function (q) { return _teinteEau(m, q[0], q[1]); }) : null;
       tris.forEach(function (t) {
         const a = poly[t[0]], b = poly[t[1]], c = poly[t[2]];
-        lot.tri([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], haut, col,
+        lot.tri([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], haut, cs ? [cs[t[0]], cs[t[1]], cs[t[2]]] : col,
           [pr[t[0]], 0, pr[t[1]], 0, pr[t[2]], 0]);
       });
     });
+  }
+
+  // Couleur de la surface du bassin `m` en (x, z) m → { r, g, b } (contrat : EAU, eaux voisines ; décision produit :
+  // frontière fondue). Sa couleur (le canon, _couleurEau), mêlée à celle de chaque voisine à moins de EAU.fondu m du
+  // bord commun : moitié-moitié au bord, en S jusqu'à la sienne seule à EAU.fondu m — continu d'un bassin à l'autre,
+  // sur 2 × EAU.fondu m. Le bord commun est celui de l'eau de plus haut rang (ses morceaux partagés : c'est son contour
+  // qu'on voit quand les deux se recouvrent ou qu'un joint a été comblé).
+  function _teinteEau(m, x, z) {
+    const E = m.eau, base = _couleurEau(m.z), c = { r: base.r, g: base.g, b: base.b };
+    E.voisins.forEach(function (n) {
+      const haut = E.rang > n.eau.rang ? m : n, bas = haut === m ? n : m, B = haut.eau.bords;
+      let d = Infinity;
+      for (let i = 0; i < B.length; i++) if (B[i][6] === bas) d = Math.min(d, _pied(B[i], x, z)[0]);
+      if (d >= EAU.fondu) return;
+      const w = 0.5 * (1 - _lisse(d / EAU.fondu)), o = _couleurEau(n.z);
+      c.r += (o.r - c.r) * w; c.g += (o.g - c.g) * w; c.b += (o.b - c.b) * w;
+    });
+    return c;
   }
 
   // Ciel abaissé du bassin (_cielBassin), tourné vers le bas, coordonnées de texture du plafond (monde / SOL.m).
@@ -1060,7 +1081,8 @@
           couleur: "#" + _couleurEau(b.z).getHexString(),
           ciel: b.eau.ciel === null ? null : +b.eau.ciel.toFixed(3) };
       }),
-      ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3), ciel: +_cielBassin(m, x, z).toFixed(3) } : null,
+      ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3), ciel: +_cielBassin(m, x, z).toFixed(3),
+        teinte: (function (c) { return [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)]; })(_teinteEau(m, x, z)) } : null,
       sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0,
       dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, ms: +(E.ms || 0).toFixed(1),
       anime: { vue: !!E.vue, minuterie: !!E.minuterie, images: E.images || 0, ips: EAU.ips,

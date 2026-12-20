@@ -40,7 +40,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 505 | 257 |
 | `vue3dTextures.js` | Textures peintes 🧱 et leurs matériaux | 1 210 | 70 |
 | `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 690 | 145 |
-| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, eaux voisines (bord commun, recouvrement, joint), borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 1 076 | 62 |
+| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, eaux voisines (bord commun, recouvrement, joint, couleur fondue), borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 1 098 | 63 |
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
@@ -1452,7 +1452,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   rang plus bas est repoussé de 0,3 m sous la plus haute le long du bord commun (`_anneauRepousse`) — l'eau comble le
   joint. Pans du bord commun (`_bordEau`, lu par `vue3d.js > _maillageMasse`) : aucun si les fonds se rejoignent ;
   sinon du fond à celui de la voisine, par la plus profonde (ou, recouvrement, par celle dont le bord est dans
-  l'autre).
+  l'autre). **Couleur fondue** (décision produit) : la couleur de la surface (le canon par cran, `_couleurEau`) se
+  mêle à celle de la voisine à moins de `EAU.fondu` (0,5 m) du bord commun — moitié-moitié au bord, en S jusqu'à la
+  sienne seule (`_teinteEau`, une couleur par sommet : `vue3d.js > Lot.prototype.tri` accepte [ca, cb, cc]) : ~1 m de
+  fondu, aucune couture. Bord commun = le contour de l'eau de plus haut rang (celui qu'on voit). Le fond garde sa
+  teinte unique (uniforme du matériau).
 - **Pas de bassin → la nappe d'origine** (4 cm au-dessus du sol, matériaux `transp` / `eauGalerie`, découpée aux
   pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou sur une **masse au sol**
   (`_eauEnPente` ; hors lot, `BACKLOG.md` id `vue3d-eau-pente`), fond borné à moins de 5 cm.
@@ -1543,7 +1547,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   `KTA_V3D_SEUL=eauvoisines`) : genoux-cuisses | profonde | noyée accolées, deux genoux-cuisses accolées, flaque qui
   recouvre une genoux-cuisses, joint de 0,1 m — aucun bord commun n'est une rive, fond monotone de −0,6 à −1,5 m à
   travers le bord (pente ≤ 18°), hauteur libre constante, une seule surface, ciel du siphon continu (≤ 0,1 m par
-  0,25 m) et sous la surface au cœur, caméra sous le ciel et ≤ 0,05 m par 0,1 m, trois rendus. Itinéraire d'une noyée :
+  0,25 m) et sous la surface au cœur, caméra sous le ciel et ≤ 0,05 m par 0,1 m, couleur fondue (saut de teinte ≤ le
+  quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

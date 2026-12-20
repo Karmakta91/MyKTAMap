@@ -2139,8 +2139,23 @@
   const BLANC = { r: 1, g: 1, b: 1 };
 
   // Triangle orienté vers `n` (l'ordre des sommets est corrigé au besoin : face avant = côté de la normale).
-  // `uv` facultatif : [ua, va, ub, vb, uc, vc] (lots texturés : sol, plafond, parois du mode galerie).
+  // `uv` facultatif : [ua, va, ub, vb, uc, vc] (lots texturés : sol, plafond, parois du mode galerie). `col` : une
+  // couleur { r, g, b }, ou une par sommet [ca, cb, cc] (surface de l'eau fondue au bord commun : vue3dEau.js).
   Lot.prototype.tri = function (a, b, c, n, col, uv) {
+    if (Array.isArray(col)) {
+      const i0 = this.c.length;
+      this.tri(a, b, c, n, col[0], uv);
+      // Ordre des sommets posés : a, puis b et c échangés si le triangle a été retourné (même test que ci-dessous).
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const inv = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0;
+      const s = [col[0], inv ? col[2] : col[1], inv ? col[1] : col[2]];
+      for (let i = 0; i < 3; i++) {
+        this.c[i0 + i * 3] = Math.round(s[i].r * 255);
+        this.c[i0 + i * 3 + 1] = Math.round(s[i].g * 255);
+        this.c[i0 + i * 3 + 2] = Math.round(s[i].b * 255);
+      }
+      return;
+    }
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
