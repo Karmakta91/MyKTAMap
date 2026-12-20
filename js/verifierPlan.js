@@ -1627,7 +1627,7 @@ window.KtaVerifierPlan = (function () {
     const PF = window.Pathfinder;
     if (_galerie(o)) return true;
     if (o.type === "mur-ligne") return true;
-    return !!(PF && typeof PF.estZoneDure === "function" && PF.estZoneDure(o.type));
+    return !!(PF && typeof PF.zoneDure === "function" && PF.zoneDure(o));
   }
 
   function _verifierSaisie() {

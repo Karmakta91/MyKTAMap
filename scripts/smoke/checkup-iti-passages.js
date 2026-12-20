@@ -248,8 +248,8 @@ async function suite(nav) {
         return r.value + (r.checked ? "*" : "");
       });
     });
-    verifier(JSON.stringify(radios) === JSON.stringify(["inconnue*", "flaque", "genoux", "profonde"]),
-      "fiche d'une eau : quatre crans, « Inconnue » cochée par défaut", radios);
+    verifier(JSON.stringify(radios) === JSON.stringify(["inconnue*", "flaque", "genoux", "profonde", "noyee"]),
+      "fiche d'une eau : cinq choix (quatre crans, noyée comprise), « Inconnue » cochée par défaut", radios);
     const fondAvant = await page.evaluate(function () {
       let f = null;
       window.map.eachLayer(function (l) { if (l._ktaUid === "zn_cip" && l.options) f = l.options.fillColor; });

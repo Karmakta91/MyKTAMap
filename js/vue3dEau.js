@@ -1,0 +1,558 @@
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+
+// vue3dEau.js — eau de la vue 3D à sa profondeur (zone `eau`, cran styleResolver.js > ktaProfondeurEau) : bassin
+// creusé sous le sol (modèle, berges, borne du niveau du dessous), ciel abaissé d'une galerie noyée, surface animée
+// et fond à caustiques (matériaux), vue sous l'eau, cadence de l'animation. Partie de la vue 3D : espace partagé et
+// contrats en tête de vue3d.js.
+// Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
+// _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _majSousEau, _brumeEau, _etatEau.
+// 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
+// à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
+// matériau gardé d'un ancien contexte WebGL ne se recompile pas.
+// Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionEau (KTA_V3D_SEUL=eau) · doc : docs/architecture/vue3d.md § Eau.
+
+(function () {
+  "use strict";
+
+  const V = window.KtaVue3DInterne;
+  const { BLANC, GABARIT, Lot, MASSE, ORDRE_SOL, SOL, _altitudeVoisin, _anneau, _boucle, _caseDe, _dansRing,
+    _decouperCase, _dessus, _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente,
+    _sigFiltres, _structuresZonesMontrees, _suivreCartes, _surPente, _tab, _videDe, _zoneSurNiveau } = V;
+  // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
+  let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
+  V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
+  let THREE = V.THREE;
+  V.suivreEtat("THREE", function (v) { THREE = v; });
+  let _e = V._e;
+  V.suivreEtat("_e", function (v) { _e = v; });
+
+  // ⚠️ contrat (décision produit) — modèle « trou creusé » : la SURFACE de l'eau reste au niveau du sol du niveau
+  // (EAU.surface m dessous, pour une rive nette) ; le FOND est creusé sous le sol de la profondeur du cran
+  // (EAU.prof ; eau sans cran = flaque). Jamais plus bas que le niveau du dessous : son plafond + MASSE.margeDessous
+  // de roche, ou, s'il est entremêlé (son plafond passe au-dessus de notre sol), la dalle sous notre sol moins
+  // EAU.margeDalle — la dalle n'est jamais percée (_fondEau). Sous EAU.min de fond possible, ou sur un sol en pente
+  // (galerie inclinée, masse au sol : _eauEnPente), pas de bassin : la nappe posée sur le sol (vue3dObjets.js).
+  // Berge : le fond descend du bord à la profondeur sur EAU.berge m au plus (pente de 45° sinon), sans marche — on y
+  // entre et on en sort à pied, quelle que soit la profondeur. Une RIVE est un bord du contour dont l'extérieur est
+  // praticable dans le rendu affiché (_rivesDe) ; un bord dans la roche (contour dessiné au-delà d'une paroi de
+  // galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan.
+  // Noyée (siphon) : en plus, le CIEL descend du plafond jusqu'à EAU.ciel m SOUS la surface, sur EAU.cielBerge m
+  // depuis la rive ; le passage noyé garde EAU.passage m de haut (fond borné : le ciel descend moins).
+  // Tête sous l'eau : dans une eau de plus de EAU.plonge m, l'œil plonge à EAU.tete m sous la surface (jamais posé
+  // au ras de l'eau) ; brouillard à la teinte de l'eau, lampe atténuée et plus courte (_brumeEau, EAU.lampe).
+  // Animation (décision produit : surface toujours animée) : au repos, une image par minuterie à EAU.ips par
+  // seconde au plus, seulement si de l'eau est dans le champ ou qu'on est dedans ; jamais page cachée, vue fermée
+  // ou mouvement réduit demandé par l'appareil (_planifierEau). Aucun rendu supplémentaire : reflet de la lampe,
+  // Fresnel, ondes et caustiques sont calculés dans les matériaux (_matSurface, _matFond).
+  const EAU = { prof: { flaque: 0.15, genoux: 0.6, profonde: 1.5, noyee: 1.5 }, berge: 1, min: 0.05, surface: 0.03,
+    rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, cielBerge: 1, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
+    ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, paroi: 0.25, caches: 8 };
+
+  function _cranEau(z) {
+    return (typeof window.ktaProfondeurEau === "function" && window.ktaProfondeurEau(z)) || "flaque";
+  }
+
+  // Bleu de l'eau de la zone (canon : cran connu = sa teinte, sinon le bleu de base ; couleur choisie en légende
+  // comprise), en cache pour la vue.
+  function _couleurEau(z) {
+    const o = typeof window.ktaStyleOptsZone === "function" ? window.ktaStyleOptsZone(z) : undefined;
+    const cran = (o && o.profondeurEau) || "", k = "zones|eau|fillColor|" + cran;
+    let c = _e.couleurs.get(k);
+    if (c) return c;
+    const s = typeof window.ktaResolveStyle === "function"
+      ? window.ktaResolveStyle("zones", "eau", Object.assign({ flat: true }, o || {})) : null;
+    c = new THREE.Color();
+    try { c.setStyle((s && s.fillColor) || "#888888"); } catch (err) { c.set(0x888888); }
+    _e.couleurs.set(k, c);
+    return c;
+  }
+
+  // Plus bas permis (m, ≤ 0 ; −Infinity sans niveau dessous) pour le fond d'une eau au niveau de la scène, contexte
+  // d'un voisin compris (contrat : EAU).
+  function _fondEau() {
+    const e = _e, l = _niveauxEdition(), i = l.indexOf(e.niveau);
+    let b = -Infinity;
+    if (i < 0) return b;
+    [l[i - 1], l[i + 1]].forEach(function (n) {
+      if (!Number.isInteger(n)) return;
+      const a = _altitudeVoisin(n);
+      if (a.dessus) return;
+      const hN = _hauteurDuNiveau(n), toit = a.dy + hN;
+      if (toit <= 0) b = Math.max(b, Math.min(0, toit + MASSE.margeDessous));
+      else b = Math.max(b, Math.min(0, EAU.margeDalle - _epDalleEntre(e.niveau, -a.dy, hN)));
+    });
+    return b;
+  }
+
+  // Rives du contour `ring` (m, sens positif) → [[ax, az, bx, bz]] : ses morceaux (EAU.rive m) dont le point à
+  // EAU.dehors m à l'EXTÉRIEUR est dans le vide du niveau (rendu affiché : _videDe). Morceaux voisins réunis.
+  function _rivesDe(ring) {
+    const e = _e, sc = e.sc, vide = _videDe(e.niveau === null ? undefined : e.niveau), out = [];
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) continue;
+      // Contour de sens positif : l'intérieur est à gauche, l'extérieur du côté (dz, −dx).
+      const k = Math.max(1, Math.ceil(l / EAU.rive)), ox = dz / l * EAU.dehors, oz = -dx / l * EAU.dehors;
+      let cours = null;
+      for (let j = 0; j < k; j++) {
+        const t0 = j / k, t1 = (j + 1) / k, mx = p[0] + dx * (t0 + t1) / 2 + ox, mz = p[1] + dz * (t0 + t1) / 2 + oz;
+        if (!vide.partout && !vide.vide(mx * sc, mz * sc)) { cours = null; continue; }
+        if (cours) { cours[2] = p[0] + dx * t1; cours[3] = p[1] + dz * t1; }
+        else out.push(cours = [p[0] + dx * t0, p[1] + dz * t0, p[0] + dx * t1, p[1] + dz * t1]);
+      }
+    }
+    return out;
+  }
+
+  // Distance (m) de (x, z) à la rive la plus proche du bassin ; Infinity sans rive.
+  function _distRive(m, x, z) {
+    const R = m.eau.rives;
+    let d2 = Infinity;
+    for (let i = 0; i < R.length; i++) {
+      const r = R[i], dx = r[2] - r[0], dz = r[3] - r[1], l2 = dx * dx + dz * dz;
+      const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((x - r[0]) * dx + (z - r[1]) * dz) / l2)) : 0;
+      const ex = x - r[0] - dx * t, ez = z - r[1] - dz * t, v = ex * ex + ez * ez;
+      if (v < d2) d2 = v;
+    }
+    return Math.sqrt(d2);
+  }
+
+  // Fond (m, ≤ 0) du bassin `m` en (x, z) m, la place supposée dans son contour (contrat : EAU, berge).
+  function _solBassin(m, x, z) {
+    const d = _distRive(m, x, z);
+    return d >= m.eau.berge ? m.H : m.H * _lisse(d / m.eau.berge);
+  }
+
+  // Ciel (m, repère du niveau) d'une eau noyée en (x, z) m : du plafond à la rive jusqu'à m.eau.ciel, jamais à moins
+  // de EAU.passage du fond.
+  function _cielBassin(m, x, z) {
+    const E = m.eau, d = _distRive(m, x, z), k = d >= EAU.cielBerge ? 1 : _lisse(d / EAU.cielBerge);
+    return Math.max(E.h + (E.ciel - E.h) * k, _solBassin(m, x, z) + EAU.passage);
+  }
+
+  // Eau posée sur un sol en pente (galerie inclinée) ou sur une masse au sol du niveau : pas de bassin.
+  function _eauEnPente(ring, bo) {
+    const e = _e;
+    let cx = 0, cz = 0;
+    for (let i = 0; i < ring.length; i++) {
+      if (_surPente(ring[i][0], ring[i][1], 0)) return true;
+      cx += ring[i][0] / ring.length; cz += ring[i][1] / ring.length;
+    }
+    if (_surPente(cx, cz, 0)) return true;
+    return _tab(window.getZones).concat(_tab(window.getAllEmbeddedZones)).some(function (z) {
+      if (!z || z.type !== "masse-sol" || !_zoneSurNiveau(z, e.niveau)) return false;
+      const mm = _masseDe(z);
+      if (!mm || mm.x1 < bo.x0 || mm.x0 > bo.x1 || mm.z1 < bo.z0 || mm.z0 > bo.z1) return false;
+      return _dansRing(mm.ring, cx, cz) || ring.some(function (q) { return _dansRing(mm.ring, q[0], q[1]); }) ||
+        mm.ring.some(function (q) { return _dansRing(ring, q[0], q[1]); });
+    });
+  }
+
+  // Cache des bassins d'un contexte (niveau, hauteur, rendu, données, filtres de la carte) : contour → bassin, et
+  // leur liste. Un par contexte, EAU.caches au plus (le niveau actif et ses voisins se relaient tuile après tuile),
+  // tous vidés au-delà.
+  function _cacheBassins() {
+    const e = _e, cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.niveau + "|" + e.hauteur + "|" + e.rendu +
+      "|" + _sigFiltres();
+    const C = e.bassinsCaches || (e.bassinsCaches = new Map());
+    let c = C.get(cle);
+    if (!c) {
+      if (C.size >= EAU.caches) C.clear();
+      C.set(cle, c = { parPoints: new Map(), liste: null });
+    }
+    return c;
+  }
+
+  // Bassin de la zone d'eau `z` au niveau de la scène → masse au sol négative (mêmes champs que vue3d.js > _masseDe :
+  // ring, H, bornes) + `eau` { cran, voulu, berge, rives, noyee, ciel, h } ; null sans bassin (contrat : EAU). En cache
+  // par contour, niveau, hauteur, rendu et état des données.
+  function _bassinDe(z) {
+    const e = _e;
+    if (!z || z.type !== "eau" || !Array.isArray(z.points)) return null;
+    const C = _cacheBassins().parPoints, cran = _cranEau(z), vu = C.get(z.points);
+    if (vu && vu.cran === cran) return vu.m;
+    const ring = _anneau(z.points, e.sc);
+    let m = null;
+    if (ring.length >= 3) {
+      const voulu = EAU.prof[cran] || EAU.prof.flaque, P = Math.min(voulu, -_fondEau());
+      const bo = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+      ring.forEach(function (q) {
+        bo.x0 = Math.min(bo.x0, q[0]); bo.x1 = Math.max(bo.x1, q[0]);
+        bo.z0 = Math.min(bo.z0, q[1]); bo.z1 = Math.max(bo.z1, q[1]);
+      });
+      if (P >= EAU.min && !_eauEnPente(ring, bo)) {
+        const noyee = cran === "noyee";
+        m = { z: z, ring: ring, H: -P, borne: P < voulu - 1e-6, ouverts: [], fermes: 0, debouche: null, decale: 0,
+          rampes: [], sigRampes: "", x0: bo.x0, z0: bo.z0, x1: bo.x1, z1: bo.z1,
+          eau: { cran: cran, voulu: voulu, berge: Math.min(EAU.berge, P), rives: _rivesDe(ring), noyee: noyee,
+            h: e.hauteur, ciel: noyee ? Math.min(e.hauteur, Math.max(-EAU.ciel, EAU.passage - P)) : null } };
+      }
+    }
+    C.set(z.points, { cran: cran, m: m });
+    return m;
+  }
+
+  // Bassins du niveau de la scène (contexte d'un voisin compris). ⚠️ contrat : seulement les eaux MONTRÉES par les
+  // filtres de la carte (au contraire d'une masse au sol) — une eau masquée garde son sol plat : sans sa surface ni
+  // son trou dessinés, on s'enfoncerait sous un sol intact.
+  function _bassinsDuNiveau() {
+    const e = _e, out = [];
+    _structuresZonesMontrees().zones.forEach(function (z) {
+      if (!z || z.type !== "eau" || !_zoneSurNiveau(z, e.niveau)) return;
+      const m = _bassinDe(z);
+      if (m) out.push(m);
+    });
+    _cacheBassins().liste = out;
+    return out;
+  }
+
+  // Les mêmes, relus du cache tant que rien n'a changé (parois des tubes : une lecture par segment).
+  function _bassinsConnus() {
+    return _cacheBassins().liste || _bassinsDuNiveau();
+  }
+
+  // ── Géométrie ───────────────────────────────────────────────────────────────────────────────────────
+
+  // Cases de la grille du bassin découpées à son contour → fn(sommets [[x, z]], triangles [[i, j, k]]).
+  function _casesBassin(m, fn) {
+    const g = _grilleMasse(m.ring);
+    for (let i = 0; i < g.nx; i++) {
+      for (let j = 0; j < g.nz; j++) {
+        const c = _caseDe(g, i, j), poly = _decouperCase(m.ring, c[0], c[1], c[2], c[3]);
+        if (poly.length < 3) continue;
+        let tris;
+        if (poly.length === 3) tris = [[0, 1, 2]];
+        else if (poly.length === 4) tris = [[0, 1, 2], [0, 2, 3]];
+        else {
+          try {
+            tris = THREE.ShapeUtils.triangulateShape(poly.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []);
+          } catch (err) { continue; }
+        }
+        fn(poly, tris);
+      }
+    }
+  }
+
+  // Surface du bassin : à EAU.surface sous le sol, maillée comme le fond ; chaque sommet porte la profondeur locale
+  // (coordonnée de texture u, m) : teinte, opacité et ondes du matériau en dépendent (_matSurface).
+  function _surfaceEau(lot, m, col) {
+    const haut = [0, 1, 0], y = -EAU.surface;
+    _casesBassin(m, function (poly, tris) {
+      const pr = poly.map(function (q) { return -_solBassin(m, q[0], q[1]); });
+      tris.forEach(function (t) {
+        const a = poly[t[0]], b = poly[t[1]], c = poly[t[2]];
+        lot.tri([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], haut, col,
+          [pr[t[0]], 0, pr[t[1]], 0, pr[t[2]], 0]);
+      });
+    });
+  }
+
+  // Ciel abaissé d'une eau noyée (_cielBassin), tourné vers le bas, coordonnées de texture du plafond (monde / SOL.m).
+  function _cielEau(lot, m) {
+    const g = SOL.m;
+    _casesBassin(m, function (poly, tris) {
+      const v = poly.map(function (q) { return [q[0], _cielBassin(m, q[0], q[1]), q[1]]; });
+      tris.forEach(function (t) {
+        const a = v[t[0]], b = v[t[1]], c = v[t[2]];
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+        let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+        const l = Math.hypot(nx, ny, nz);
+        if (l < 1e-9) return;
+        if (ny > 0) { nx = -nx; ny = -ny; nz = -nz; }
+        lot.tri(a, b, c, [nx / l, ny / l, nz / l], BLANC, [a[0] / g, a[2] / g, b[0] / g, b[2] / g, c[0] / g, c[2] / g]);
+      });
+    });
+  }
+
+  // Zone d'eau `z` dessinée en bassin dans les lots `L` { trous, fond, surface, ciel } → false sans bassin (l'appelant
+  // pose la nappe). Le sol du niveau (ou du voisin construit, e.bitsPlans) est troué sur le contour par le gabarit,
+  // comme un sol abaissé ; noyée : le plafond aussi, remplacé par le ciel abaissé.
+  function _eauCreusee(z, L) {
+    const e = _e, m = _bassinDe(z);
+    if (!m || !L || !L.trous || !L.fond || !L.surface) return false;
+    const t0 = performance.now(), bits = e.bitsPlans || { sol: GABARIT.sol, plafond: GABARIT.plafond };
+    const trou = function (bit, y) { _dessus(L.trous[bit] || (L.trous[bit] = new Lot()), m.ring, y, BLANC); };
+    trou(bits.sol, 0);
+    const n = _maillageMasse(L.fond, m, BLANC, true, SOL.m);
+    _surfaceEau(L.surface, m, _couleurEau(z));
+    if (m.eau.noyee && L.ciel) { trou(bits.plafond, e.hauteur); _cielEau(L.ciel, m); }
+    const E = e.eau || (e.eau = {});
+    E.dessinees = (E.dessinees || 0) + 1;
+    E.triangles = (E.triangles || 0) + n;
+    E.ms = (E.ms || 0) + performance.now() - t0;
+    return true;
+  }
+
+  // Paroi de tube (x0, z0)-(x1, z1) m prolongée SOUS le sol jusqu'au fond des bassins du niveau qu'elle longe (le
+  // fond passe sous les parois : sans elle, on verrait sous le mur) ; pierre mouillée, assombrie de EAU.mouille.
+  // `col` : paroi unie à cette couleur (🧱 coupé), sinon coordonnées de texture en mètres comme la paroi.
+  function _paroiSousEau(lot, x0, z0, x1, z1, col) {
+    const L = _bassinsConnus();
+    if (!L.length) return;
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
+    if (l < 1e-6) return;
+    const bx0 = Math.min(x0, x1), bx1 = Math.max(x0, x1), bz0 = Math.min(z0, z1), bz1 = Math.max(z0, z1);
+    const B = L.filter(function (m) { return !(m.x1 < bx0 || m.x0 > bx1 || m.z1 < bz0 || m.z0 > bz1); });
+    if (!B.length) return;
+    const fond = function (x, z) {
+      let f = 0;
+      for (let i = 0; i < B.length; i++) {
+        const m = B[i];
+        if (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && _dansRing(m.ring, x, z)) f = Math.min(f, _solBassin(m, x, z));
+      }
+      return f;
+    };
+    const k = Math.max(1, Math.ceil(l / EAU.paroi)), n = [-dz / l, 0, dx / l], u0 = (x0 * dx + z0 * dz) / l;
+    const base = col || BLANC, c = { r: base.r * EAU.mouille, g: base.g * EAU.mouille, b: base.b * EAU.mouille };
+    let fa = fond(x0, z0);
+    for (let j = 0; j < k; j++) {
+      const ax = x0 + dx * j / k, az = z0 + dz * j / k, bx = x0 + dx * (j + 1) / k, bz = z0 + dz * (j + 1) / k;
+      const fb = fond(bx, bz), ua = u0 + l * j / k, ub = u0 + l * (j + 1) / k;
+      if (fa < -0.01 || fb < -0.01) {
+        lot.quad([ax, fa, az], [bx, fb, bz], [bx, 0, bz], [ax, 0, az], n, c, col ? undefined : [ua, fa, ub, fb, ub, 0, ua, 0]);
+        _e.eau = _e.eau || {};
+        _e.eau.parois = (_e.eau.parois || 0) + 1;
+      }
+      fa = fb;
+    }
+  }
+
+  // ── Matériaux ───────────────────────────────────────────────────────────────────────────────────────
+
+  // Temps (s) partagé par les matériaux de l'eau, avancé à chaque image dessinée (_majEau).
+  function _tempsEau() { return _e.eauTemps || (_e.eauTemps = { value: 0 }); }
+
+  const HOULE = "uniform float ktaEauT;\nuniform float ktaEauHaut;\nvarying vec3 vKtaEauP;\nvarying float vKtaEauProf;\n" +
+    // Pente (dérivées en x et z) d'un champ d'ondes : quatre trains de directions et de vitesses différentes.
+    "vec2 ktaOnde( vec2 p, float t ) {\n" +
+    "  vec2 g = vec2( 0.80, 0.60 ) * cos( dot( p, vec2( 0.80, 0.60 ) ) * 2.1 + t * 1.1 );\n" +
+    "  g += vec2( -0.55, 0.83 ) * cos( dot( p, vec2( -0.55, 0.83 ) ) * 3.7 - t * 1.6 ) * 0.7;\n" +
+    "  g += vec2( 0.30, -0.95 ) * cos( dot( p, vec2( 0.30, -0.95 ) ) * 6.3 + t * 2.3 ) * 0.45;\n" +
+    "  g += vec2( -0.92, -0.38 ) * cos( dot( p, vec2( -0.92, -0.38 ) ) * 11.0 - t * 3.1 ) * 0.25;\n" +
+    "  return g;\n}\n";
+  const SOMMET = ["#include <common>", "#include <common>\nvarying vec3 vKtaEauP;\nvarying float vKtaEauProf;",
+    "#include <begin_vertex>", "#include <begin_vertex>\nvKtaEauP = transformed;\nvKtaEauProf = uv.x;"];
+
+  // Surface : couleur du sommet (bleu du cran, par le canon) foncée avec la profondeur locale, liseré clair à la
+  // rive, normale ondulée (ktaOnde) qui fait danser le reflet de la lampe, Fresnel (plus opaque et plus brillante
+  // en rasant), fond visible à travers une eau peu profonde ; vue d'en dessous, un miroir clair. Vue d'édition
+  // (uniforme ktaEauHaut, posé par _majEau) : presque opaque et à peine foncée, la teinte du cran se lit d'en haut.
+  function _matSurface() {
+    const mat = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, depthWrite: false,
+      side: THREE.DoubleSide, shininess: 110, specular: new THREE.Color(0.6, 0.62, 0.66) });
+    const T = _tempsEau(), haut = _e.eauHaut || (_e.eauHaut = { value: 0 });
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.ktaEauT = T;
+      sh.uniforms.ktaEauHaut = haut;
+      sh.vertexShader = sh.vertexShader.replace(SOMMET[0], SOMMET[1]).replace(SOMMET[2], SOMMET[3]);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + HOULE)
+        .replace("#include <color_fragment>", "#include <color_fragment>\n" +
+          "diffuseColor.rgb *= mix( 1.0, mix( 0.5, 0.9, ktaEauHaut ), smoothstep( 0.0, 1.5, vKtaEauProf ) );\n" +
+          "diffuseColor.rgb += 0.12 * ( 1.0 - smoothstep( 0.0, 0.06, vKtaEauProf ) );")
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" +
+          "vec2 ktaG = ktaOnde( vKtaEauP.xz, ktaEauT ) * 0.07 * mix( 0.35, 1.0, smoothstep( 0.0, 0.5, vKtaEauProf ) );\n" +
+          "normal = normalize( ( viewMatrix * vec4( normalize( vec3( -ktaG.x, 1.0, -ktaG.y ) ), 0.0 ) ).xyz ) * faceDirection;")
+        .replace("#include <opaque_fragment>",
+          "float ktaFres = pow( 1.0 - clamp( abs( dot( normal, normalize( vViewPosition ) ) ), 0.0, 1.0 ), 3.0 );\n" +
+          "float ktaA = max( mix( 0.3, 0.88, smoothstep( 0.0, 1.0, vKtaEauProf ) ), 0.8 * ktaEauHaut );\n" +
+          "ktaA = faceDirection > 0.0 ? mix( ktaA, 0.97, ktaFres ) : mix( 0.5, 0.95, ktaFres );\n" +
+          "vec3 ktaReflet = reflectedLight.directSpecular * ktaFres * 2.0;\n" +
+          // Reflet du faisceau : la lumière de la lampe (1re lumière ponctuelle de la scène) qui arrive sur l'eau,
+          // renvoyée vers l'œil selon Fresnel, scintillant avec les ondes ; sous l'eau, la surface éclairée.
+          "#if NUM_SPOT_LIGHTS > 0\n" +
+          "IncidentLight ktaL;\ngetSpotLightInfo( spotLights[ 0 ], geometryPosition, ktaL );\n" +
+          "float ktaEclat = 0.5 + smoothstep( 0.35, 1.3, length( ktaOnde( vKtaEauP.xz * 1.9, ktaEauT * 1.4 ) ) );\n" +
+          "ktaReflet += ktaL.color * ktaEclat * ( faceDirection > 0.0 ? ktaFres * 0.05 : 0.012 );\n" +
+          "#endif\n" +
+          "outgoingLight += ktaReflet;\n" +
+          "diffuseColor.a = max( ktaA, min( 1.0, dot( ktaReflet, vec3( 0.34 ) ) ) );\n" +
+          "#include <opaque_fragment>");
+    };
+    mat.customProgramCacheKey = function () { return "kta-eau-surface"; };
+    return mat;
+  }
+
+  // Fond : le sol de pierre du niveau (copie du sol des galeries, sans gabarit), mouillé (assombri avec la
+  // profondeur, teinté du bleu de l'eau : uniforme, le canon) et parcouru de caustiques animées (crêtes fines de
+  // deux réseaux d'ondes croisés), multipliées à la couleur : visibles là où la lampe ou le jour éclairent.
+  function _matFond() {
+    const mat = _e.mats.solGalerie.clone(), T = _tempsEau(), teinte = { value: new THREE.Color() };
+    mat.stencilWrite = false;
+    mat.stencilFunc = THREE.AlwaysStencilFunc;
+    mat.side = THREE.DoubleSide;
+    mat.userData.ktaTeinte = teinte;
+    mat.onBeforeCompile = function (sh) {
+      sh.uniforms.ktaEauT = T;
+      sh.uniforms.ktaEauTeinte = teinte;
+      sh.vertexShader = sh.vertexShader.replace(SOMMET[0], "#include <common>\nvarying vec3 vKtaEauP;")
+        .replace(SOMMET[2], "#include <begin_vertex>\nvKtaEauP = transformed;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float ktaEauT;\nuniform vec3 ktaEauTeinte;\n" +
+          "varying vec3 vKtaEauP;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\n" +
+          "float ktaProf = clamp( -vKtaEauP.y, 0.0, 2.0 );\n" +
+          "vec2 ktaQ = vKtaEauP.xz * 2.6;\n" +
+          "float ktaC = sin( ktaQ.x * 1.7 + sin( ktaQ.y * 1.3 + ktaEauT * 0.9 ) * 1.6 + ktaEauT * 0.7 );\n" +
+          "ktaC += sin( ktaQ.y * 1.9 + sin( ktaQ.x * 1.1 - ktaEauT * 1.1 ) * 1.8 - ktaEauT * 0.5 );\n" +
+          "ktaC += sin( ( ktaQ.x + ktaQ.y ) * 1.3 + sin( ( ktaQ.x - ktaQ.y ) * 0.9 + ktaEauT * 0.8 ) * 1.4 );\n" +
+          "ktaC = pow( 1.0 - abs( ktaC ) / 3.0, 7.0 ) * smoothstep( 0.03, 0.35, ktaProf );\n" +
+          "vec3 ktaT = mix( vec3( 1.0 ), ktaEauTeinte / max( 0.001, max( ktaEauTeinte.r, max( ktaEauTeinte.g, " +
+          "ktaEauTeinte.b ) ) ), 0.25 + 0.45 * smoothstep( 0.0, 1.5, ktaProf ) );\n" +
+          "diffuseColor.rgb *= ktaT * mix( 0.85, 0.5, smoothstep( 0.0, 1.5, ktaProf ) ) * ( 1.0 + 1.8 * ktaC );");
+    };
+    mat.customProgramCacheKey = function () { return "kta-eau-fond"; };
+    return mat;
+  }
+
+  // Matériaux de l'eau de la scène (faits à la première eau creusée, refaits avec la scène : _materiaux vide e.mats) ;
+  // le fond suit la carte et la couleur du sol (🧱, Textures HD) à chaque appel.
+  function _matsEau() {
+    const e = _e, M = e.mats;
+    if (!M.eauVive) { M.eauVive = _matSurface(); M.fondEau = _matFond(); }
+    _suivreCartes(M.fondEau, M.solGalerie);
+    const s = typeof window.ktaResolveStyle === "function" ? window.ktaResolveStyle("zones", "eau", { flat: true }) : null;
+    try { M.fondEau.userData.ktaTeinte.value.setStyle((s && s.fillColor) || "#888888"); } catch (err) { /* teinte gardée */ }
+    return M;
+  }
+
+  // Lots d'eau d'une tuile posés dans son groupe : fond (famille « sol », comme un sol abaissé), ciel abaissé
+  // (famille « plafond » : caché en vue d'édition), surface (transparente, après les opaques). `ajouter` : la
+  // fonction de la tuile ; les maillages animés sont notés sur la tuile (t.eau : _eauEnVue).
+  function _poserEau(t, groupe, L, ajouter) {
+    t.eau = null;
+    if (!L.surface.plein() && !L.fond.plein()) return;
+    const M = _matsEau(), avant = groupe.children.length;
+    ajouter(L.fond, M.fondEau, ORDRE_SOL, "sol");
+    if (L.ciel.plein()) ajouter(L.ciel, _matsPente().plafond, 0, "plafond");
+    ajouter(L.surface, M.eauVive, 2, "eau");
+    t.eau = groupe.children.slice(avant).filter(function (o) { return o.material === M.eauVive || o.material === M.fondEau; });
+  }
+
+  // Lots d'eau neufs d'une tuile (avec les trous du gabarit de la tuile).
+  function _lotsEau(trous) { return { trous: trous, fond: new Lot(), surface: new Lot(), ciel: new Lot() }; }
+
+  // ── Animation ───────────────────────────────────────────────────────────────────────────────────────
+
+  // De l'eau animée à l'écran ? Tête sous l'eau ou pieds dans un bassin : oui. Sinon un maillage d'eau d'une tuile
+  // montrée (niveau actif, voisins) dans le champ de la caméra, à sa portée.
+  function _eauEnVue() {
+    const e = _e;
+    if (!e || !e.mats || !e.mats.eauVive || e.perdu) return false;
+    if (e.sousEau || e.dansEau) return true;
+    const F = e.eauChamp || (e.eauChamp = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere() });
+    e.camera.updateMatrixWorld();   // la caméra vient d'être placée : sa matrice n'est refaite qu'au rendu
+    F.f.setFromProjectionMatrix(F.m.multiplyMatrices(e.camera.projectionMatrix, e.camera.matrixWorldInverse));
+    // 🩸 Les tuiles sont rangées dans une Map (vue3d.js > _indexer) : forEach, jamais un indice.
+    const vue = function (tuiles) {
+      let oui = false;
+      tuiles.forEach(function (t) {
+        if (oui || !t.eau || !t.obj || !t.obj.visible || t.obj.parent !== e.scene) return;
+        for (let j = 0; j < t.eau.length && !oui; j++) {
+          const o = t.eau[j];
+          if (!o.visible || !o.geometry.boundingSphere) continue;
+          F.s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          oui = F.f.intersectsSphere(F.s);
+        }
+      });
+      return oui;
+    };
+    if (e.tuiles && vue(e.tuiles)) return true;
+    return (e.voisins || []).some(function (v) { return !!v.tuiles && vue(v.tuiles); });
+  }
+
+  // À chaque image dessinée, avant le rendu : le temps des matériaux avance, l'image est datée, et l'on note si
+  // de l'eau est en vue (la caméra vient d'être placée).
+  function _majEau(ts) {
+    const e = _e, E = e.eau || (e.eau = {});
+    if (!e.mats || !e.mats.eauVive) { E.vue = false; return; }
+    _tempsEau().value = (ts / 1000) % 3600;
+    if (e.eauHaut) e.eauHaut.value = e.vue === "plongee" ? 1 : 0;
+    E.vue = _eauEnVue();
+    E.dernier = performance.now();
+    if (E.tic) { E.tic = false; E.images = (E.images || 0) + 1; }
+  }
+
+  // Boucle endormie (vue3d.js > _image) : de l'eau en vue redemande une image, par minuterie, EAU.ips fois par
+  // seconde au plus (contrat : EAU, animation). Rien page cachée, mouvement réduit demandé, contexte perdu.
+  function _planifierEau() {
+    const e = _e, E = e && e.eau;
+    if (!e || !E || !E.vue || E.minuterie || e.perdu || document.hidden || _mouvementReduit()) return;
+    const attente = Math.max(0, 1000 / EAU.ips - (performance.now() - (E.dernier || 0)));
+    E.minuterie = setTimeout(function () {
+      E.minuterie = 0;
+      if (_e !== e || document.hidden) return;
+      E.tic = true;
+      e.sale = true;
+    }, attente);
+  }
+
+  // Minuterie de l'animation arrêtée (page cachée, vue fermée) ; la prochaine image dessinée la relance s'il y a lieu.
+  function _arreterEau() {
+    const E = _e && _e.eau;
+    if (!E || !E.minuterie) return;
+    clearTimeout(E.minuterie);
+    E.minuterie = 0;
+  }
+
+  // ── Tête sous l'eau ─────────────────────────────────────────────────────────────────────────────────
+
+  // Abaissement (m, ≥ 0) de l'œil posé à `y` m (repère du niveau) en (x, z) m : dans une eau de plus de EAU.plonge
+  // de fond, la tête plonge à EAU.tete sous la surface (contrat : EAU). Note e.dansEau (pieds dans un bassin).
+  function _teteSousEau(x, z, y) {
+    const e = _e, q = e.masses && e.masses.length && e.massesNiveau === e.niveau ? _masseSous(x, z) : null;
+    const m = q && q.m && q.m.eau ? q.m : null;
+    e.dansEau = m;
+    if (!m) return 0;
+    const k = _lisse((-q.sol - EAU.plonge[0]) / (EAU.plonge[1] - EAU.plonge[0]));
+    return k > 0 && y > -EAU.tete ? k * (y + EAU.tete) : 0;
+  }
+
+  // Caméra placée à `y` m (repère du niveau), à hauteur d'yeux : sous la surface d'un bassin, la vue passe sous
+  // l'eau (brouillard, lampe : _appliquerPortee relit e.sousEau) ; au-dessus, elle en sort.
+  function _majSousEau(y) {
+    const e = _e, sous = e.vue !== "plongee" && !!e.dansEau && y < -EAU.surface ? e.dansEau : null;
+    if (sous === (e.sousEau || null)) return;
+    e.sousEau = sous;
+    const E = e.eau || (e.eau = {});
+    if (sous) E.plongees = (E.plongees || 0) + 1; else E.sorties = (E.sorties || 0) + 1;
+    _appliquerPortee();
+  }
+
+  // Sous l'eau → { couleur (THREE.Color : le bleu du bassin assombri de EAU.sombre), near, far (m) } du brouillard ;
+  // null à l'air.
+  function _brumeEau() {
+    const e = _e, m = e && e.sousEau;
+    if (!m) return null;
+    const c = (e.brumeEau || (e.brumeEau = new THREE.Color())).copy(_couleurEau(m.z)).multiplyScalar(EAU.sombre);
+    return { couleur: c, near: EAU.brume[0], far: EAU.brume[1] };
+  }
+
+  // Relevé du checkup (etat().eau).
+  function _etatEau() {
+    const e = _e, E = e.eau || {}, x = e.pos.x / e.sc, z = e.pos.y / e.sc;
+    const q = e.masses && e.masses.length ? _masseSous(x, z) : null, m = q && q.m && q.m.eau ? q.m : null;
+    return {
+      bassins: (e.masses || []).filter(function (b) { return !!b.eau; }).map(function (b) {
+        return { uid: b.z.uid || null, cran: b.eau.cran, fond: +b.H.toFixed(3), voulu: b.eau.voulu, borne: !!b.borne,
+          berge: +b.eau.berge.toFixed(3), rives: b.eau.rives.length, noyee: b.eau.noyee,
+          couleur: "#" + _couleurEau(b.z).getHexString(),
+          ciel: b.eau.ciel === null ? null : +b.eau.ciel.toFixed(3) };
+      }),
+      ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3),
+        ciel: m.eau.noyee ? +_cielBassin(m, x, z).toFixed(3) : null } : null,
+      sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0,
+      dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, ms: +(E.ms || 0).toFixed(1),
+      anime: { vue: !!E.vue, minuterie: !!E.minuterie, images: E.images || 0, ips: EAU.ips,
+        temps: +_tempsEau().value.toFixed(3) },
+      materiaux: !!(e.mats && e.mats.eauVive),
+      boucleImages: _boucle().images
+    };
+  }
+
+  Object.assign(V, { EAU, _arreterEau, _bassinDe, _bassinsDuNiveau, _brumeEau, _cielBassin, _eauCreusee, _etatEau,
+    _lotsEau, _majEau, _majSousEau, _paroiSousEau, _planifierEau, _poserEau, _solBassin, _teteSousEau });
+})();

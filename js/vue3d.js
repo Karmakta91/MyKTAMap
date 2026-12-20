@@ -83,6 +83,7 @@
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
+    _bassinsDuNiveau, _cielBassin, _majEau, _planifierEau, _solBassin,
     _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
@@ -98,6 +99,7 @@
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
+    _bassinsDuNiveau, _cielBassin, _majEau, _planifierEau, _solBassin,
     _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
@@ -1443,13 +1445,15 @@
       const m = _masseDe(z);
       if (m) out.push(m);
     });
-    return out;
+    // Eaux creusées (vue3dEau.js > _bassinDe) : la même règle du sol, des pieds des structures et des rubans.
+    return out.concat(_bassinsDuNiveau());
   }
 
   // Sol (m, négatif pour un sol abaissé) de la masse `m` en (x, z) m, la place supposée dans son contour. Débouché :
   // là où il ne perce pas, jamais plus bas que son fond borgne ; emprunté (m.decale = D), de 0 au pied à D en haut,
   // au-dessus du sol du niveau de la scène.
   function _solMasseDe(m, x, z) {
+    if (m.eau) return _solBassin(m, x, z);
     const s = window.KtaMasseSol.sol(m, x, z);
     if (!m.perces) return (m.decale || 0) + s;
     return m.decale + (_perce(m.perces, x, z) ? s : Math.max(s, m.debouche.borgne));
@@ -1520,7 +1524,9 @@
     const q = masses ? _masseSous(x, z) : { sol: 0, m: null };
     // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
     if (q.m && q.m.decale) return Infinity;
-    const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
+    // Eau noyée : le ciel abaissé du bassin (vue3dEau.js > _cielBassin), jamais sous EAU.passage de vide.
+    const v = q.sol > 0 ? e.hauteur - q.sol : q.m && q.m.eau && q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol
+      : Infinity;
     return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
   }
 
@@ -1536,12 +1542,15 @@
   // Facteur de vitesse (0..1) sur une masse au sol, dans le sens (ux, uz) : pente du sol sous les pieds (différence
   // centrée sur ±0,1 m, montée comme descente) ; 1 jusqu'à MASSE.lent degrés, puis décroît jusqu'à MASSE.lentPlancher
   // à 30° (la pente du talus), sans descendre plus bas. ⚠️ contrat : 1 dans une galerie inclinée ou une zone jonction
-  // (leur règle, _surPente) et hors masse.
+  // (leur règle, _surPente), dans une eau et hors masse.
   function _ralentiMasse(ux, uz) {
     const e = _e;
     if (!e.masses || !e.masses.length) return 1;
     const x = e.pos.x / e.sc, z = e.pos.y / e.sc;
     if (_surPente(x, z, 0)) return 1;
+    // Berge d'une eau (vue3dEau.js) : on y entre et on en sort à pied, sans ralenti.
+    const ici = _masseSous(x, z).m;
+    if (ici && ici.eau) return 1;
     const h = 0.1, ds = _solMasse(x + ux * h, z + uz * h) - _solMasse(x - ux * h, z - uz * h);
     const deg = Math.atan(Math.abs(ds) / (2 * h)) * 180 / Math.PI;
     if (deg <= MASSE.lent) return 1;
@@ -2848,6 +2857,8 @@
   // à construire, données en attente de la fin de leur rafale, mini-carte ou guidage en retard sur la place (leur
   // cadence), greffe posée (surImage et
   // veille du refus de terrain à chaque image, comme avant). Sinon la boucle s'endort : aucune image JS.
+  // Seule exception au repos : de l'eau en vue (vue3dEau.js > _planifierEau) redemande une image par minuterie, à
+  // EAU.ips images par seconde au plus ; rien sans eau à l'écran, page cachée ou vue fermée.
   // Réveil (_reveiller, une image demandée) : toute écriture vraie d'un drapeau d'état (`sale`, filtres, itinéraire,
   // ronds, distance, guidage, scène, données, mini-carte : _armerReveil, posé par vue3dApi.js > ouvrir et
   // vue3dOutils.js > _monterMiniCarte), tout geste, touche, saisie ou molette sur le document, taille ou orientation
@@ -2963,7 +2974,7 @@
       b.ms += performance.now() - t0;
       if (_e === e && !e.raf) {
         if (_eveillee(e)) e.raf = requestAnimationFrame(_image);
-        else { e.endormie = true; b.sommeils++; }
+        else { e.endormie = true; b.sommeils++; _planifierEau(); }
       }
     }
   }
@@ -3072,6 +3083,7 @@
     if (!e.sale) return;
     e.sale = false;
     _placerCamera();
+    _majEau(ts);
     e.renderer.render(e.scene, e.camera);
     e.images++;
     e.dessinee = true;
@@ -3160,13 +3172,13 @@
     ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
-    _dansDebouche,
+    _dansDebouche, _caseDe, _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
-    _refaireTuiles, _reveiller, _sigFiltres, _veille,
+    _refaireTuiles, _reveiller, _sigFiltres, _structuresZonesMontrees, _veille,
     _reindexer, _ruban, _rubanIti, _rubanSol, _segmentDuNiveau, _solColimacon, _solEn, _solMasse, _solMasseDe, _solPlace,
     _surColimacon, _surNiveau, _surPente, _surPenteDe, _t, _tab, _tenirColimacon, _toast, _typeTraceMontre, _videMasse, _zonesDebouche });
   V.partagerEtat("THREE", THREE, function (v) { THREE = v; });

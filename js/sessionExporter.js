@@ -1820,7 +1820,7 @@
         if (Array.isArray(z.niveaux)) out.niveaux = z.niveaux.slice();
         // Eau : cran de profondeur, mesure du relevé ; seuls les crans connus (styleResolver.js > KTA_CRANS_EAU, recopiés :
         // pas de window ici), jamais un texte libre.
-        if (z.type === "eau" && ["flaque", "genoux", "profonde"].indexOf(z.profondeurEau) >= 0) {
+        if (z.type === "eau" && ["flaque", "genoux", "profonde", "noyee"].indexOf(z.profondeurEau) >= 0) {
           out.profondeurEau = z.profondeurEau;
         }
         return out;
