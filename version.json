@@ -2,7 +2,7 @@
   "version": "v2.42.0",
   "released": "2026-12-20",
   "notes": [
-    "💧 Vue 3D : l’eau a sa profondeur. On y entre et on marche au fond, jusqu’à passer sous la surface en eau profonde. Nouvelle profondeur « Noyée » pour un siphon (galerie pleine d’eau jusqu’au plafond) : l’itinéraire ne passe jamais par là.",
-    "🧭 Le calage de la boussole se règle maintenant au degré près. Et des correctifs : les réglages de la vue 3D répondent même quand la mémoire du navigateur est pleine."
+    "💧 Vue 3D : l’eau a sa profondeur. On y descend en pente douce et on marche au fond, jusqu’à passer sous la surface en eau profonde. Nouvelle profondeur « Noyée » pour un siphon : l’itinéraire ne passe jamais par là.",
+    "🧭 « Y aller » : « Ajouter des évitements » compare un deuxième trajet sur la carte avant de choisir, et en marche l’app propose l’autre sortie d’un carrefour si elle évite l’eau ou une chatière. Et la boussole se cale au degré près."
   ]
 }

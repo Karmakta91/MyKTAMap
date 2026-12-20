@@ -8,9 +8,9 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
-### v2.42.0 (eau à sa profondeur en 3D, calage au degré)
+### v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré)
 
-**Aucune requête nouvelle, aucun domaine nouveau.** L’eau creusée de la vue 3D est dessinée sur l’appareil, à partir du plan déjà chargé ; l’app gagne un fichier, servi par le même site et mis en cache comme les autres. Le calage de la boussole au degré et le relevé des blocages du mode développeur restent sur l’appareil ; ce relevé ne part que si tu exportes toi-même tes logs.
+**Aucune requête nouvelle, aucun domaine nouveau.** L’eau creusée de la vue 3D et les trajets comparés de « Y aller » sont calculés sur l’appareil, à partir du plan déjà chargé ; l’app gagne deux fichiers, servis par le même site et mis en cache comme les autres. Le calage de la boussole au degré et le relevé des blocages du mode développeur restent sur l’appareil ; ce relevé ne part que si tu exportes toi-même tes logs.
 
 ### v2.41.0 (calage de la boussole, tablettes, Cavale au doigt)
 
