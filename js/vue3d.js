@@ -2634,11 +2634,12 @@
     }
   }
 
-  // Autre trajet comparé (itiAlternative.js) : tirets de la couleur du ruban, plus étroits, sans liseré ni chevrons,
+  // Autre trajet comparé (itiAlternative.js) : tirets magenta (_couleursIti().alt, canon de la carte), plus étroits que
+  // le ruban, sans liseré ni chevrons,
   // posés sur le dessus du sol comme lui (_dessusIti) ; tirets réguliers d'un segment à l'autre (abscisse s0, m).
   const ALT_TIRET = { long: 0.9, pas: 1.6, largeur: 0.6 };
   function _rubanAlternatif(lot, ax, az, bx, bz, L, s0) {
-    const ux = (bx - ax) / L, uz = (bz - az) / L, col = _couleursIti().ruban, w = LARGEUR_ITI * ALT_TIRET.largeur;
+    const ux = (bx - ax) / L, uz = (bz - az) / L, col = _couleursIti().alt, w = LARGEUR_ITI * ALT_TIRET.largeur;
     for (let k = Math.floor(s0 / ALT_TIRET.pas); k * ALT_TIRET.pas < s0 + L; k++) {
       const d0 = Math.max(0, k * ALT_TIRET.pas - s0), d1 = Math.min(L, k * ALT_TIRET.pas + ALT_TIRET.long - s0);
       if (d1 - d0 < 0.05) continue;

@@ -1553,7 +1553,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   parois, ni volumes (ceux que le ruban enjambe ne dépendent que des zones). Un itinéraire tracé pendant la vue (🚨,
   fiche, recalcul du guidage) s'y montre aussitôt. L'**autre trajet comparé** (`itiAlternative.js > trace`, demandé par
   le bouton sous la croix du bandeau ou proposé à l'approche d'un carrefour, `tracking.md` § Guidage) suit la même découpe, marqué `alternative`
-  (`_itiDuNiveau`) : tirets de 0,9 m tous les 1,6 m, de la couleur du ruban, 0,6 × sa largeur, sans liseré ni
+  (`_itiDuNiveau`) : tirets de 0,9 m tous les 1,6 m, magenta (canon `calcules/itinerary-alt`, la teinte de la carte), 0,6 × sa largeur, sans liseré ni
   chevrons (`_rubanAlternatif`), hors mini-carte ; refait à `kta:itiAlternativeChange` comme à `kta:itineraireChange`.
   Sa proposition au carrefour arrive dans le bandeau par `ItiGuidage.etat().actions` (suivi). Mesure (`KTA_V3D_PERF=iti KTA_V3D_TEL=1`, iPhone émulé, réseau
   fictif de 3 120 tronçons) : le recalcul ne fige plus qu'une image, celle du calcul du chemin lui-même

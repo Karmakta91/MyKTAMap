@@ -1535,7 +1535,8 @@ demi-tours en 350 m sous 4 m de bruit).
   cran non renseigné, `eau`), passage bas ;
   `Pathfinder.controle` pour Comblé et effondrement), `evites` / `ajoutes`, `identique`. Le trajet complet rendu est
   prêt à prendre (`prendre` → `itineraireActiverRoad`, le guidage se réinitialise sur lui). L'autre trajet est dessiné
-  par `montrer` (style canon `traces/itinerary` en pointillé, plus fin) et rendu à la vue 3D par `trace()` +
+  par `montrer` (style canon `calcules/itinerary-alt` : magenta de la charte en points ronds sur un halo sombre, pour le
+  distinguer du bleu de l'itinéraire suivi — décision produit, QCM du 20/12/2026) et rendu à la vue 3D par `trace()` +
   `kta:itiAlternativeChange` (ruban en tirets sans chevrons, `vue3d.js > _rubanAlternatif`, hors mini-carte).
   **À la demande** (décision produit, QCM du 20/12/2026) : ⚠️ contrat — un bouton `.kta-guid-evitements` (icône
   `split`, « Évitements et autres itinéraires ») **sous la croix** du bandeau de guidage, même colonne

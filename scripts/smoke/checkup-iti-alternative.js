@@ -257,12 +257,15 @@ async function suite(nav) {
         let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y); return L / e;
       };
       const tr = window.ItiAlternative.trace();
-      let couche = 0;
-      window.map.eachLayer(function (l) { if (l._ktaAlternative) couche++; });
+      let couche = 0, style = null;
+      window.map.eachLayer(function (l) { if (l._ktaAlternative) { couche++; style = l.options; } });
+      const canon = window.ktaResolveStyle("calcules", "itinerary-alt"), bleu = window.ktaResolveStyle("traces", "itinerary");
       const cmp = window.ItiAlternative.etat().cmp;
       const t = function (m) { return window.getItiTempsMinutes(m, 2); };
       const extra = function (pts) { return window.Pathfinder.resumeMasseTrajet(pts).extraPx / e; };
       return { actuel: Math.round(len(it.points)), alt: tr ? Math.round(len(tr.points)) : 0, couche: couche,
+        couleur: style && style.color, dash: style && style.dashArray, canon: canon && canon.color, bleu: bleu.color,
+        dashCanon: canon && canon.dashArray,
         dDist: cmp ? cmp.dDistM : null, dMin: cmp ? cmp.dMin : null,
         dMinAttendu: tr ? t(len(tr.points) + extra(tr.points)) - t(len(it.points) + extra(it.points)) : null,
         evites: cmp ? cmp.evites : null, texte: document.querySelector("#kta-iti-alt-bandeau .kta-racc-info").textContent,
@@ -272,6 +275,8 @@ async function suite(nav) {
     });
     verifier(s.comparaison && deux.actuel === 120 && deux.alt === 170 && deux.couche === 1,
       "Comparer : deux tracés, l'actuel (120 m) gardé et l'autre en pointillé (170 m)", deux);
+    verifier(!!deux.canon && deux.couleur === deux.canon && deux.couleur !== deux.bleu && deux.dash === deux.dashCanon,
+      "autre trajet au style canon « itinerary-alt » (" + deux.couleur + ", points " + deux.dash + "), pas le bleu de l'itinéraire", deux);
     verifier(Math.abs(deux.dDist - 50) < 0.05, "comparaison : +50 m mesurés (" + (deux.dDist || 0).toFixed(2) + " m)", deux);
     verifier(Math.abs(deux.dMin - deux.dMinAttendu) < 1e-6, "comparaison : écart de temps à l'allure de l'itinéraire", deux);
     verifier(JSON.stringify(deux.evites) === '["chatiere"]' && deux.texte.indexOf(deux.ligne) >= 0,

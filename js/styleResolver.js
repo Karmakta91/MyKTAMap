@@ -123,6 +123,16 @@
       // ⚠️ Aucun rôle d'obstacle : ni itinéraire, ni tracker, ni vue 3D (clé absente de leurs tables).
       "arc": { color: "#1e3a8a", fillColor: "#1e3a8a", fillOpacity: 1, weight: 6, opacity: 1, isPolyline: true,
                rayures: { color: "#cc0000" } }
+    },
+    // Tracés CALCULÉS, jamais saisis ni exportés : catégorie à part, hors de ktaStyleBuiltins("traces") (conversion,
+    // KML, légende ne les voient pas).
+    calcules: {
+      // Autre itinéraire comparé (itiAlternative.js > montrer, ruban de la vue 3D) : magenta de la charte
+      // (--kta-magenta du thème sombre ; une carte ne change pas de couleurs avec le thème), en POINTS ronds — jamais
+      // les tirets 10 6 de la jonction, du même magenta — sur un `halo` sombre (≥ 3:1 sur un plan clair, que le
+      // magenta seul n'atteint pas).
+      "itinerary-alt": { color: "#ff4ecb", weight: 6, opacity: 1, dashArray: "1 11", lineCap: "round",
+                         halo: "#0a0d18", smoothFactor: 1.5 }
     }
   };
 

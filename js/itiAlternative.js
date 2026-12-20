@@ -11,8 +11,8 @@
 //   obstacles(points) · comparer(actuel, alt) · texteComparaison(cmp) / texteDetail(cmp) · carrefour(road, c) ·
 //   ouvrirFenetre(road, coupe) · retenirYAller(road) / pastillePermise(road) (pastille de secours) ·
 //   avertirEauProfonde(road) (petite fenêtre, une fois par itinéraire) ·
-//   montrer(points, opts) / retirer(proprio) (pointillé de la carte ; trace() le rend à la vue 3D, signal
-//   `kta:itiAlternativeChange`) · prendre(road) · etat() (checkups).
+//   montrer(points, opts) / retirer(proprio) (pointillé magenta de la carte, style canon `itinerary-alt` ; trace() le
+//   rend à la vue 3D, signal `kta:itiAlternativeChange`) · prendre(road) · etat() (checkups).
 // ⚠️ contrat : jamais pour une sortie d'urgence, une évacuation ni un parcours d'équipe (road.urgence / evacuation /
 //   secours). Un seul jeu de préférences, celui de la fenêtre Itinéraire (itineraireGetAvoidPrefs) : les cases de la
 //   petite fenêtre y sont écrites quand le trajet qui les suit est pris (ou ne change rien), jamais sur « Garder ».
@@ -253,8 +253,8 @@
 
   // ── Pointillé de la carte (et de la vue 3D) ──
   let _trace = null;   // { points, proprio: "depart" | "carrefour", couche }
-  // Style de l'itinéraire (canon), en pointillé plus fin et un peu effacé : l'autre trajet, pas le chemin suivi.
-  // `opts.onToucher` : le toucher le prend ; `opts.cadrer` : la carte cadre les deux trajets.
+  // Style canon `calcules/itinerary-alt` (magenta en points ronds sur un halo sombre) : l'autre trajet se distingue du
+  // bleu de l'itinéraire suivi. `opts.onToucher` : le toucher le prend ; `opts.cadrer` : la carte cadre les deux.
   function montrer(points, opts) {
     opts = opts || {};
     retirer();
@@ -262,16 +262,23 @@
     _trace = { points: points, proprio: opts.proprio || "depart", couche: null };
     const map = window.map;
     if (map && typeof window.convertCoord === "function" && typeof window.ktaResolveStyle === "function") {
-      const st = window.ktaResolveStyle("traces", "itinerary") || {};
-      const base = Number(st.weight) > 0 ? Number(st.weight) : 7;
-      const couche = L.polyline(points.map(function (p) { return window.convertCoord(p.x, p.y); }), {
-        color: st.color, weight: Math.max(3, Math.round(base * 0.6)), opacity: 0.8, dashArray: "10 9",
-        lineCap: "round", interactive: typeof opts.onToucher === "function", bubblingMouseEvents: false
+      const st = window.ktaResolveStyle("calcules", "itinerary-alt") || {};
+      const lls = points.map(function (p) { return window.convertCoord(p.x, p.y); });
+      const poids = Number(st.weight) > 0 ? Number(st.weight) : 6;
+      // Halo : mêmes points, plus larges, dessous ; sans prise pour le doigt (le trait du dessus la porte).
+      const halo = st.halo ? L.polyline(lls, { color: st.halo, weight: poids + 4, opacity: 0.9, dashArray: st.dashArray,
+        lineCap: st.lineCap || "round", interactive: false }) : null;
+      const couche = L.polyline(lls, {
+        color: st.color, weight: poids, opacity: Number(st.opacity) > 0 ? Number(st.opacity) : 1,
+        dashArray: st.dashArray, lineCap: st.lineCap || "round", interactive: typeof opts.onToucher === "function",
+        bubblingMouseEvents: false
       });
       couche._ktaAlternative = true;
       if (typeof opts.onToucher === "function") couche.on("click", function () { opts.onToucher(); });
+      if (halo) halo.addTo(map);
       couche.addTo(map);
       _trace.couche = couche;
+      _trace.halo = halo;
       if (opts.cadrer) {
         try {
           const actuel = (opts.cadrer.points || []).map(function (p) { return window.convertCoord(p.x, p.y); });
@@ -286,6 +293,7 @@
   function retirer(proprio) {
     if (!_trace || (proprio && _trace.proprio !== proprio)) return;
     if (_trace.couche) { try { _trace.couche.remove(); } catch (e) { /* carte détruite */ } }
+    if (_trace.halo) { try { _trace.halo.remove(); } catch (e) { /* carte détruite */ } }
     _trace = null;
     _signaler();
   }
@@ -304,7 +312,8 @@
   // Ouverte par le bouton du bandeau de guidage (sous sa croix, carte et vue 3D : itiGuidage.js) ou par la pastille
   // de secours (guidage coupé ou sans position, juste après « Y aller »). Le panneau du bas ne porte que la
   // comparaison (deux tracés, Garder / Prendre) ou le message qui la remplace ; il n'existe pas sans elle.
-  let _demande = null;  // { road, coupe ({ entree, prefixe, suite } | null), alt: { road, cmp, prefs } | null, message }
+  // { road, coupe ({ entree, prefixe, suite } | null), alt: { road, cmp, prefs } | null, message }
+  let _demande = null;
   let _bandeau = null;
   let _yAller = null;   // itinéraire tracé par « Y aller » (pastille de secours), suivi s'il est remplacé par Prendre
 
@@ -560,9 +569,9 @@
   // départ posé à DEPART_SORTIE_M au-delà du bord du carrefour dans l'axe de la sortie, cases « Éviter » cochées. Une
   // sortie n'est proposée que si elle évite un obstacle que la suite traverse, sans en ajouter, et sans revenir par
   // le carrefour ni passer près d'un point à éviter ; la plus rapide gagne. Une flaque ou une eau sans cran (`eau`)
-  // ne compte que si « Éviter : eau » est cochée : sans ralentissement, elle ne vaut pas un détour proposé d'office. ⚠️ contrat : calcul par tranches
-  // (TRANCHE_MS, `c.annule()` → true : abandon, carrefour passé ou itinéraire changé), jamais une longue tâche ;
-  // `c.stats` reçoit { tranches, maxMs } (mesure du checkup).
+  // ne compte que si « Éviter : eau » est cochée : sans ralentissement, elle ne vaut pas un détour proposé d'office.
+  // ⚠️ contrat : calcul par tranches (TRANCHE_MS, `c.annule()` → true : abandon, carrefour passé ou itinéraire
+  // changé), jamais une longue tâche ; `c.stats` reçoit { tranches, maxMs } (mesure du checkup).
   // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
   async function carrefour(road, c) {
     if (_interdit(road) || !c || !c.centre || !Array.isArray(c.sorties)) return null;

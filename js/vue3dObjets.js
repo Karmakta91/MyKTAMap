@@ -309,13 +309,16 @@
 
   // Couleurs de l'itinéraire, jetons du thème sombre (la scène est noire dans les deux thèmes) : ruban
   // --kta-interaction, liseré et chevrons de sens --kta-fond.
+  // `alt` : l'autre itinéraire comparé, à la teinte de la carte (canon `calcules/itinerary-alt`, magenta), pas au bleu.
   function _couleursIti() {
     const e = _e;
     if (e.itiCouleurs) return e.itiCouleurs;
-    const j = _jetonsSombres(), ruban = new THREE.Color(), lisere = new THREE.Color();
+    const j = _jetonsSombres(), ruban = new THREE.Color(), lisere = new THREE.Color(), alt = new THREE.Color();
     try { ruban.setStyle(j.interaction); } catch (err) { ruban.set(0x8cb4ff); }
     try { lisere.setStyle(j.fond); } catch (err) { lisere.set(0x0a0d18); }
-    return (e.itiCouleurs = { ruban: ruban, lisere: lisere, hexRuban: j.interaction, hexLisere: j.fond });
+    const sa = typeof window.ktaResolveStyle === "function" ? window.ktaResolveStyle("calcules", "itinerary-alt") : null;
+    try { alt.setStyle(sa && sa.color ? sa.color : j.interaction); } catch (err) { alt.copy(ruban); }
+    return (e.itiCouleurs = { ruban: ruban, lisere: lisere, alt: alt, hexRuban: j.interaction, hexLisere: j.fond });
   }
 
   // Teinte d'une structure en roche brute : celle de sa masse (blanc, TEINTE_MASSE_2), nuancée (NUANCE_ROCHE).
