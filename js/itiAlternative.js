@@ -9,10 +9,11 @@
 //   petite fenêtre des cases) et en marche, à l'approche d'un carrefour (itiGuidage.js le demande : carrefour()).
 // Expose window.ItiAlternative : calculerEtComparer(road, depart, prefs, opts) (la fonction partagée des deux cas) ·
 //   obstacles(points) · comparer(actuel, alt) · texteComparaison(cmp) / texteDetail(cmp) · carrefour(road, c) ·
-//   ouvrirFenetre(road, coupe) · retenirYAller(road) / pastillePermise(road) (pastille de secours) ·
-//   avertirEauProfonde(road) (petite fenêtre, une fois par itinéraire) ·
-//   montrer(points, opts) / retirer(proprio) (pointillé magenta de la carte, style canon `itinerary-alt` ; trace() le
-//   rend à la vue 3D, signal `kta:itiAlternativeChange`) · prendre(road) · etat() (checkups).
+//   ouvrirFenetre(road, coupe) · retenirYAller(road) / pastillePermise(road) / ecarterPastille(road) (pastille de
+//   secours) · avertirEauProfonde(road) (petite fenêtre, une fois par itinéraire) ·
+//   montrer(points, opts) / retirer(proprio) (pointillé magenta de la carte, style canon `itinerary-alt`, écarts
+//   seulement : ecarts(alt, ref) ; trace() le rend à la vue 3D, signal `kta:itiAlternativeChange`) ·
+//   autreAffiche() / masquerAutre() (l'autre trajet gardé à l'écran après le choix) · prendre(road) · etat().
 // ⚠️ contrat : jamais pour une sortie d'urgence, une évacuation ni un parcours d'équipe (road.urgence / evacuation /
 //   secours). Un seul jeu de préférences, celui de la fenêtre Itinéraire (itineraireGetAvoidPrefs) : les cases de la
 //   petite fenêtre y sont écrites quand le trajet qui les suit est pris (ou ne change rien), jamais sur « Garder ».
@@ -258,19 +259,141 @@
       ? window.ItiGuidage.longueurRaccordsPx(road) : 0;
   }
 
+  // ── Écarts : l'autre trajet n'est dessiné que là où il quitte le trajet suivi ──
+  // ⚠️ contrat (décision produit) : un tronçon de l'autre trajet à moins de CONFONDU_M du trajet suivi (même niveau)
+  // ne se dessine pas, en 2D comme en 3D : du magenta posé sur le bleu, là où les deux passent par les mêmes galeries,
+  // brouillait la lecture. Chaque écart est prolongé à ses deux bouts jusqu'au point où les deux trajets se touchent
+  // (RACCORD_EPS_M), sans dépasser RACCORD_MAX_M (deux trajets parallèles qui ne se touchent jamais) : il part du
+  // trait bleu et y revient, sans trou ni chevauchement. La comparaison chiffrée, elle, compte les trajets entiers.
+  const CONFONDU_M = 1;
+  const RACCORD_EPS_M = 0.1;
+  const RACCORD_MAX_M = 3;
+  const ECART_MIN_M = 1;      // écart plus court : bruit de calage (bout d'un raccord), pas un autre passage
+  const PAS_ECART_M = 0.5;    // pas de l'examen le long de l'autre trajet
+  const ARRIVEE_M = 3;        // trajet recalculé vers la même arrivée (à ce près) : l'autre trajet le suit
+  const CASE_ECART_M = 8;     // maille de l'index des segments du trajet suivi
+  function _niv(q) {
+    if (!_mlOn()) return 0;
+    if (Number.isInteger(q.level)) return q.level;
+    return q.level === null ? "transit" : 0;
+  }
+  function _distSeg(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+    return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+  }
+  // `alt`, `ref` : points (px, niveau par point). → morceaux de `alt` à dessiner (tableaux de points), [] si `alt`
+  // est entièrement confondu avec `ref`.
+  function ecarts(alt, ref) {
+    alt = (alt || []).filter(function (q) { return q && Number.isFinite(q.x) && Number.isFinite(q.y); });
+    ref = (ref || []).filter(function (q) { return q && Number.isFinite(q.x) && Number.isFinite(q.y); });
+    if (alt.length < 2) return [];
+    if (ref.length < 2) return [alt];
+    const e = _echelle(), tol = CONFONDU_M * e, eps = RACCORD_EPS_M * e, cell = CASE_ECART_M * e;
+    const grille = new Map();
+    for (let i = 1; i < ref.length; i++) {
+      const a = ref[i - 1], b = ref[i];
+      const x0 = Math.floor(Math.min(a.x, b.x) / cell), x1 = Math.floor(Math.max(a.x, b.x) / cell);
+      const y0 = Math.floor(Math.min(a.y, b.y) / cell), y1 = Math.floor(Math.max(a.y, b.y) / cell);
+      for (let gx = x0; gx <= x1; gx++) {
+        for (let gy = y0; gy <= y1; gy++) {
+          const k = gx + "," + gy;
+          if (!grille.has(k)) grille.set(k, []);
+          grille.get(k).push(i);
+        }
+      }
+    }
+    // Segments du trajet suivi proches d'un segment de l'autre (mailles de sa boîte élargie de `tol`), d'un niveau
+    // commun : cherchés une fois par segment, pas à chaque échantillon (le coût compte : refait à chaque montrer).
+    const vu = new Int32Array(ref.length);
+    let tampon = 0;
+    const candidats = function (a, b) {
+      const na = _niv(a), nb = _niv(b), out = [];
+      tampon++;
+      const x0 = Math.floor((Math.min(a.x, b.x) - tol) / cell), x1 = Math.floor((Math.max(a.x, b.x) + tol) / cell);
+      const y0 = Math.floor((Math.min(a.y, b.y) - tol) / cell), y1 = Math.floor((Math.max(a.y, b.y) + tol) / cell);
+      for (let gx = x0; gx <= x1; gx++) {
+        for (let gy = y0; gy <= y1; gy++) {
+          const l = grille.get(gx + "," + gy);
+          if (!l) continue;
+          for (let j = 0; j < l.length; j++) {
+            const i = l[j];
+            if (vu[i] === tampon) continue;
+            vu[i] = tampon;
+            const ra = _niv(ref[i - 1]), rb = _niv(ref[i]);
+            if (ra === na || ra === nb || rb === na || rb === nb) out.push(i);
+          }
+        }
+      }
+      return out;
+    };
+    // Échantillons le long de l'autre trajet : position u (indice de sommet + fraction), abscisse S (px), distance D
+    // au trajet suivi (Infinity sans segment proche).
+    const U = [], S = [], D = [];
+    let s = 0;
+    for (let i = 1; i < alt.length; i++) {
+      const a = alt[i - 1], b = alt[i], L = Math.hypot(b.x - a.x, b.y - a.y), cand = candidats(a, b);
+      const k = Math.max(1, Math.ceil(L / (PAS_ECART_M * e)));
+      for (let j = i === 1 ? 0 : 1; j <= k; j++) {
+        const t = j / k, p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        let d = Infinity;
+        for (let c = 0; c < cand.length; c++) d = Math.min(d, _distSeg(p, ref[cand[c] - 1], ref[cand[c]]));
+        U.push(i - 1 + t); S.push(s + L * t); D.push(d);
+      }
+      s += L;
+    }
+    const N = U.length, plages = [];
+    for (let j = 0; j < N; j++) {
+      if (D[j] <= tol) continue;
+      let f = j;
+      while (f + 1 < N && D[f + 1] > tol) f++;
+      if (S[f] - S[j] >= ECART_MIN_M * e) {
+        // Raccords : du dernier point confondu, jusqu'au contact (eps) ou RACCORD_MAX_M au plus.
+        let d0 = Math.max(0, j - 1), d1 = Math.min(N - 1, f + 1);
+        while (d0 > 0 && D[d0] > eps && S[j] - S[d0 - 1] <= RACCORD_MAX_M * e) d0--;
+        while (d1 < N - 1 && D[d1] > eps && S[d1 + 1] - S[f] <= RACCORD_MAX_M * e) d1++;
+        const der = plages[plages.length - 1];
+        if (der && U[d0] <= der.u1) der.u1 = Math.max(der.u1, U[d1]);
+        else plages.push({ u0: U[d0], u1: U[d1] });
+      }
+      j = f;
+    }
+    const en = function (u) {
+      const i = Math.min(Math.floor(u), alt.length - 2), t = u - i, a = alt[i], b = alt[i + 1];
+      const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, base = t < 0.5 ? a : b;
+      if ("level" in base) q.level = base.level;
+      return q;
+    };
+    return plages.map(function (pl) {
+      const pts = [en(pl.u0)];
+      for (let k = Math.floor(pl.u0) + 1; k < pl.u1; k++) if (k > pl.u0) pts.push(alt[k]);
+      pts.push(en(pl.u1));
+      return _sansDoublons(pts);
+    }).filter(function (m) { return m.length > 1; });
+  }
+
   // ── Pointillé de la carte (et de la vue 3D) ──
-  let _trace = null;   // { points, proprio: "depart" | "carrefour", couche }
+  // { points (trajet entier), morceaux (écarts dessinés), proprio: "depart" | "carrefour" | "retenu", reference
+  //   (points du trajet suivi), couche, halo, arrivee (retenu : arrivée du trajet suivi) }
+  let _trace = null;
   // Style canon `calcules/itinerary-alt` (magenta en points ronds sur un halo sombre) : l'autre trajet se distingue du
-  // bleu de l'itinéraire suivi. `opts.onToucher` : le toucher le prend ; `opts.cadrer` : la carte cadre les deux.
+  // bleu de l'itinéraire suivi. Seuls ses écarts sont dessinés (ecarts ; `opts.reference` : le trajet suivi, défaut
+  // l'itinéraire actif). `opts.onToucher` : le toucher le prend ; `opts.cadrer` : la carte cadre les deux.
   function montrer(points, opts) {
     opts = opts || {};
     retirer();
     if (!Array.isArray(points) || points.length < 2) return;
-    _trace = { points: points, proprio: opts.proprio || "depart", couche: null };
+    const actif = _roadActive();
+    const reference = Array.isArray(opts.reference) ? opts.reference : (actif ? actif.points : []);
+    _trace = { points: points, morceaux: ecarts(points, reference), proprio: opts.proprio || "depart",
+      reference: reference, couche: null };
     const map = window.map;
-    if (map && typeof window.convertCoord === "function" && typeof window.ktaResolveStyle === "function") {
+    if (_trace.morceaux.length && map && typeof window.convertCoord === "function" &&
+        typeof window.ktaResolveStyle === "function") {
       const st = window.ktaResolveStyle("calcules", "itinerary-alt") || {};
-      const lls = points.map(function (p) { return window.convertCoord(p.x, p.y); });
+      const lls = _trace.morceaux.map(function (m) {
+        return m.map(function (p) { return window.convertCoord(p.x, p.y); });
+      });
       const poids = Number(st.weight) > 0 ? Number(st.weight) : 6;
       // Halo : mêmes points, plus larges, dessous ; sans prise pour le doigt (le trait du dessus la porte).
       const halo = st.halo ? L.polyline(lls, { color: st.halo, weight: poids + 4, opacity: 0.9, dashArray: st.dashArray,
@@ -289,7 +412,7 @@
       if (opts.cadrer) {
         try {
           const actuel = (opts.cadrer.points || []).map(function (p) { return window.convertCoord(p.x, p.y); });
-          map.fitBounds(L.latLngBounds(actuel.concat(couche.getLatLngs())),
+          map.fitBounds(L.latLngBounds(actuel).extend(couche.getBounds()),
             { padding: [40, 40], maxZoom: map.getZoom() });
         } catch (e) { /* carte détruite pendant le calcul */ }
       }
@@ -299,10 +422,65 @@
   // `proprio` : ne retire que le sien (le carrefour ne retire pas la comparaison du départ).
   function retirer(proprio) {
     if (!_trace || (proprio && _trace.proprio !== proprio)) return;
+    const retenu = _trace.proprio === "retenu";
     if (_trace.couche) { try { _trace.couche.remove(); } catch (e) { /* carte détruite */ } }
     if (_trace.halo) { try { _trace.halo.remove(); } catch (e) { /* carte détruite */ } }
     _trace = null;
     _signaler();
+    if (retenu) _rafraichirGuidage();
+  }
+
+  // ── L'autre trajet gardé à l'écran après le choix ──
+  // ⚠️ contrat (décision produit) : après Garder ou Prendre, l'autre trajet (l'alternatif gardé de côté, ou l'ancien
+  // trajet après Prendre) reste dessiné, ses écarts seulement : on n'en suit qu'un, mais en arrivant à un carrefour on
+  // voit qu'un autre passage existe. Il suit les recalculs du trajet suivi (même arrivée) et disparaît s'il ne s'en
+  // écarte plus ; effacé par « Masquer l'autre itinéraire » (fenêtre des évitements), la croix de la pastille, un
+  // nouveau « Y aller », l'itinéraire effacé ou remplacé vers une autre arrivée, une sortie d'urgence, une évacuation
+  // ou un parcours d'équipe. Tant qu'il est là, le bouton « Évitements » du bandeau est allumé (itiGuidage.js).
+  function _arriveeDe(road) {
+    const wps = road && Array.isArray(road.waypoints) ? road.waypoints : [];
+    const a = wps.length ? wps[wps.length - 1] : (road && road.points ? road.points[road.points.length - 1] : null);
+    return a ? { x: a.x, y: a.y } : null;
+  }
+  function _retenir(points, suivi) {
+    montrer(points, { proprio: "retenu", reference: suivi.points });
+    if (!_trace) return;
+    _trace.arrivee = _arriveeDe(suivi);
+    if (!_trace.morceaux.length) retirer();
+    _rafraichirGuidage();
+  }
+  function _suivreRecalcul(road) {
+    if (!_trace || _trace.proprio !== "retenu") return;
+    const a = _arriveeDe(road), b = _trace.arrivee;
+    const meme = !!(a && b && Math.hypot(a.x - b.x, a.y - b.y) <= ARRIVEE_M * _echelle());
+    if (!road || _interdit(road) || !meme) { retirer(); return; }
+    if (road.points === _trace.reference) return;
+    _retenir(_couperAvant(_trace.points, road.points[0]), road);
+  }
+  // 🩸 Recalcul depuis la position (ou partie faite retirée par « Je suis ici ») : le trajet suivi part d'ici ; sans
+  // cette coupe, la partie de l'autre déjà derrière soi n'avait plus rien à côté d'elle et se dessinait en fantôme.
+  // → les points de `pts` depuis leur point le plus proche de `p`.
+  function _couperAvant(pts, p) {
+    if (!p || !Array.isArray(pts) || pts.length < 2) return pts;
+    let best = Infinity, iBest = 0, q = null;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+      const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+      const x = a.x + dx * t, y = a.y + dy * t, d = Math.hypot(p.x - x, p.y - y);
+      if (d >= best) continue;
+      best = d; iBest = i;
+      q = { x: x, y: y };
+      const base = t < 0.5 ? a : b;
+      if ("level" in base) q.level = base.level;
+    }
+    return [q].concat(pts.slice(iBest));
+  }
+  function autreAffiche() { return !!(_trace && _trace.proprio === "retenu"); }
+  function masquerAutre() { retirer("retenu"); }
+  function _rafraichirGuidage() {
+    if (window.ItiGuidage && typeof window.ItiGuidage.rafraichir === "function") {
+      try { window.ItiGuidage.rafraichir(); } catch (e) { console.warn("[ItiAlternative] guidage :", e); }
+    }
   }
 
   // Prend un trajet calculé ici : il remplace l'itinéraire (le guidage le suit), `prefs` écrites si données.
@@ -330,11 +508,19 @@
   }
 
   // « Y aller » vient de tracer `road` : la pastille de secours peut le servir (itiGuidage.js > _majPastille).
+  // Un nouveau « Y aller » efface l'autre trajet gardé à l'écran.
   function retenirYAller(road) {
     _yAller = _interdit(road) ? null : road;
-    if (window.ItiGuidage && typeof window.ItiGuidage.rafraichir === "function") {
-      try { window.ItiGuidage.rafraichir(); } catch (e) { console.warn("[ItiAlternative] guidage :", e); }
-    }
+    retirer("retenu");
+    _rafraichirGuidage();
+  }
+  // Croix de la pastille (itiGuidage.js > _majPastille) : la pastille ne revient plus pour cet itinéraire (le
+  // prochain « Y aller » la rend) et l'autre trajet gardé à l'écran est effacé. Ni le guidage ni l'itinéraire ne
+  // changent.
+  function ecarterPastille(road) {
+    if (!road || road === _yAller) _yAller = null;
+    retirer("retenu");
+    _rafraichirGuidage();
   }
   // ⚠️ contrat : pastille permise pour l'itinéraire de « Y aller » encore actif, jamais en urgence, évacuation ou
   // parcours d'équipe, ni pendant que la fenêtre ou une comparaison est ouverte. Le guidage la montre seulement si
@@ -404,18 +590,24 @@
     const y = _demande;
     if (!y) return;
     if (id === "ok") { _fermer(); return; }
+    // Le panneau se referme au choix ; l'autre trajet reste dessiné (_retenir).
     if (id === "garder") {
       _etat.gardes++;
-      _fermer();
+      const alt = y.alt;
+      _demande = null;
+      _retirerPanneau();
+      if (alt) _retenir(alt.road.points, y.road); else retirer("depart");
       return;
     }
     if (id === "prendre" && y.alt) {
-      const alt = y.alt, effet = alt.cmp.evites.length
+      const alt = y.alt, ancien = y.road, effet = alt.cmp.evites.length
         ? _t("iti.alt.pris", { liste: _listeCats(alt.cmp.evites, alt.cmp.obsActuel) })
         : _t("iti.alt.prisSimple");
       _demande = null;
       _retirerPanneau();
       prendre(alt.road, alt.prefs);
+      // Rôles inversés : l'ancien trajet devient l'autre, dessiné là où il quitte celui qu'on suit désormais.
+      _retenir(ancien.points, _roadActive() || alt.road);
       _toast(effet, "success");
     }
   }
@@ -443,7 +635,14 @@
         '<input type="checkbox" ' + attr + '="' + _esc(val) + '"' + (coche ? " checked" : "") + '> ' +
         '<span>' + _esc(texte) + '</span></label>';
     };
+    const autre = autreAffiche();
     const corps =
+      (autre
+        ? '<p class="kta-iti-help">' + _esc(_t("iti.alt.autreAffiche")) + '</p>' +
+          '<button type="button" class="kta-btn kta-btn-ghost" data-iti-alt-fen="masquer" ' +
+            'style="min-height:36px; margin-bottom:12px;">' +
+            _ico("eraser") + " " + _esc(_t("iti.alt.masquerAutre")) + '</button>'
+        : '') +
       '<p class="kta-iti-help">' + _esc(_t("iti.alt.intro")) + '</p>' +
       '<div class="kta-iti-avoid-group" style="display:flex; flex-direction:column; gap:4px;">' +
         '<div class="kta-iti-avoid-group-titre">' + _ico("snail") + " " + _esc(_t("iti.passages.title")) + '</div>' +
@@ -467,7 +666,7 @@
         '<button type="button" class="kta-btn kta-btn-ghost" data-iti-alt-fen="annuler" ' + HAUT + '>' +
           _esc(_t("iti.alt.annuler")) + '</button>' +
         '<button type="button" class="kta-btn kta-btn-primary" data-iti-alt-fen="comparer" ' + HAUT + '>' +
-          _esc(_t("iti.alt.comparer")) + '</button>' +
+          _esc(_t(autre ? "iti.alt.comparerEncore" : "iti.alt.comparer")) + '</button>' +
       '</div>';
     const demande = _demande;
     const fen = window.ktaFenetre({
@@ -481,6 +680,7 @@
       if (!b) return;
       const id = b.getAttribute("data-iti-alt-fen");
       if (id === "annuler") { fen.close("code"); _fermer(); return; }
+      if (id === "masquer") { fen.close("code"); _fermer(); masquerAutre(); return; }
       if (id === "plus") {
         fen.close("code");
         _fermer();
@@ -604,7 +804,8 @@
   // → Promise<{ road, cmp, cote: "gauche" | "droite" | "toutDroit", texte, suite (points montrés) } | null>.
   async function carrefour(road, c) {
     if (_interdit(road) || !c || !c.centre || !Array.isArray(c.sorties)) return null;
-    if (_trace && _trace.proprio === "depart") return null;
+    // Un autre trajet déjà montré (comparaison ouverte, ou gardé à l'écran après le choix) : rien de plus.
+    if (_trace && (_trace.proprio === "depart" || _trace.proprio === "retenu")) return null;
     const wps = Array.isArray(road.waypoints) ? road.waypoints : [];
     const arrivee = wps[wps.length - 1];
     if (!arrivee) return null;
@@ -663,6 +864,7 @@
     window.addEventListener("kta:itineraireChange", function (ev) {
       const road = ev && ev.detail ? ev.detail.road : null;
       if (_demande && road !== _demande.road) _fermer();
+      _suivreRecalcul(road);
     });
     window.addEventListener("kta:avantChangementPlan", function () { _fermer(); retirer(); _yAller = null; });
   }
@@ -677,11 +879,17 @@
   A.avertirEauProfonde = avertirEauProfonde;
   A.pastillePermise = pastillePermise;
   A.ouvrirFenetre = ouvrirFenetre;
+  A.ecarterPastille = ecarterPastille;
+  A.autreAffiche = autreAffiche;
+  A.masquerAutre = masquerAutre;
+  A.ecarts = ecarts;
   A.montrer = montrer;
   A.retirer = retirer;
   A.prendre = prendre;
-  // Pointillé montré (vue 3D) : { points, proprio } ou null.
-  A.trace = function () { return _trace ? { points: _trace.points, proprio: _trace.proprio } : null; };
+  // Pointillé montré (vue 3D) : { points (trajet entier), morceaux (écarts dessinés), proprio } ou null.
+  A.trace = function () {
+    return _trace ? { points: _trace.points, morceaux: _trace.morceaux, proprio: _trace.proprio } : null;
+  };
   A.etat = function () {
     return Object.assign({}, _etat, {
       bandeau: !!_bandeau, comparaison: !!(_demande && _demande.alt), message: _demande ? _demande.message : "",

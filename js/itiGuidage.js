@@ -812,7 +812,7 @@
         if (_alt !== etatAlt || _road !== road || !p) return;
         _alt.prop = Object.assign({ s: c.s, sFin: c.sOut }, p);
         window.ItiAlternative.montrer(p.suite, {
-          proprio: "carrefour", onToucher: function() { _action("alternative"); }
+          proprio: "carrefour", reference: road.points, onToucher: function() { _action("alternative"); }
         });
         _dernierRendu = "";
         _maj();
@@ -863,17 +863,31 @@
     const voulu = !bandeau && _evitementsPermis(road) && typeof IA.pastillePermise === "function" &&
       IA.pastillePermise(road);
     if (!voulu) { if (_pastille) _pastille.style.display = "none"; _placerToasts(); return; }
+    // Deux boutons dans la pastille : l'ouvrir (fenêtre des évitements) et sa croix, qui l'écarte pour cet
+    // itinéraire et efface l'autre trajet gardé à l'écran (ItiAlternative.ecarterPastille) ; le guidage et
+    // l'itinéraire ne changent pas.
     if (!_pastille) {
-      _pastille = document.createElement("button");
-      _pastille.type = "button";
+      _pastille = document.createElement("div");
       _pastille.id = "kta-guid-pastille";
-      _pastille.className = "kta-btn kta-btn-ghost kta-guid-pastille";
-      _pastille.addEventListener("click", function() { _ouvrirEvitements(false); });
+      _pastille.className = "kta-guid-pastille";
+      _pastille.innerHTML = '<button type="button" class="kta-guid-pastille-ouvrir"></button>' +
+        '<button type="button" class="kta-guid-fermer">' + window.ktaIcone("x") + '</button>';
+      _pastille.querySelector(".kta-guid-pastille-ouvrir").addEventListener("click", function() {
+        _ouvrirEvitements(false);
+      });
+      _pastille.querySelector(".kta-guid-fermer").addEventListener("click", function() {
+        IA.ecarterPastille(_roadActive());
+        _majPastille();
+      });
     }
-    const nom = _t("guid.bandeau.evitements");
-    _pastille.title = nom;
-    _pastille.setAttribute("aria-label", nom);
-    _pastille.innerHTML = window.ktaIcone("split") + '<span>' + _esc(_t("iti.alt.btn")) + '</span>';
+    const nom = _t("guid.bandeau.evitements"), ouvrir = _pastille.querySelector(".kta-guid-pastille-ouvrir");
+    ouvrir.title = nom;
+    ouvrir.setAttribute("aria-label", nom);
+    ouvrir.setAttribute("aria-pressed", IA.autreAffiche() ? "true" : "false");
+    ouvrir.innerHTML = window.ktaIcone("split") + '<span>' + _esc(_t("iti.alt.btn")) + '</span>';
+    const croix = _pastille.querySelector(".kta-guid-fermer"), nomCroix = _t("guid.pastille.fermer");
+    croix.title = nomCroix;
+    croix.setAttribute("aria-label", nomCroix);
     // Vue 3D : posée dans la vue (sous sa rangée du haut, css/vue3d.css), sinon elle resterait dessous.
     const parent = (_hote && _hote.parent) || document.body;
     if (_pastille.parentNode !== parent) parent.appendChild(_pastille);
@@ -1176,8 +1190,10 @@
     const fleche = typeof v.fleche === "number" ? v.fleche : null;
     const picto = v.picto, urgence = !!v.urgence, resume = v.resume || null, commandes = v.commandes || null;
     const evit = !urgence && !commandes && !v.survol && _evitementsPermis(_roadActive());
+    const autre = evit && typeof window.ItiAlternative.autreAffiche === "function" &&
+      window.ItiAlternative.autreAffiche();
     _vu = { s: v.s, mode: v.mode };
-    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto, evit ? "evit" : "",
+    const cle = [v.mode, icone, principal, sous, fleche, urgence, picto, evit ? "evit" : "", autre ? "autre" : "",
                  actions.map(function(a) { return a.id + ":" + a.label; }).join(), resume ? resume.texte : "",
                  commandes ? commandes.map(function(c) { return c.id + (c.ico || "") + (c.presse ? "*" : ""); }).join() : "",
                  v.danger ? "danger" : "", v.survol ? "survol" : ""].join("|");
@@ -1209,6 +1225,8 @@
     ev.style.display = evit ? "" : "none";
     ev.title = _t("guid.bandeau.evitements");
     ev.setAttribute("aria-label", _t("guid.bandeau.evitements"));
+    // Allumé tant qu'un autre trajet reste dessiné après le choix : la fenêtre propose alors de le masquer.
+    ev.setAttribute("aria-pressed", autre ? "true" : "false");
     el.querySelector(".kta-guid-cote").style.display = (_croixCachee && !evit) ? "none" : "";
     _rendreEncart(el.querySelector(".kta-guid-resume"), resume);
     const zone = el.querySelector(".kta-guid-actions");

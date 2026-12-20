@@ -16,7 +16,7 @@
 //   est gardé, rien n'a changé = rien à faire · zéro erreur console / pageerror / clé i18n manquante ·
 //   au doigt (iPhone, iPad ; Chromium et WebKit), carte et vue 3D : bandeau toujours là 3 s après Y aller, la tuile
 //   et 🪧, un toast se pose SOUS le bandeau et le toucher ne coupe rien, comparaison et messages en haut sous lui,
-//   Garder / Prendre retirent panneau et pointillé (GB_SHOTS=<dossier> : captures du message).
+//   Garder / Prendre retirent le panneau, l'autre trajet reste dessiné, bouton allumé (GB_SHOTS=<dossier> : captures).
 // Usage : node scripts/smoke/checkup-guidage-bandeau.js (SMOKE_PORT au choix)
 "use strict";
 
@@ -225,7 +225,8 @@ async function taper(page, sel) {
   await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2);
   return true;
 }
-// État relevé après une attente : bandeau visible, réglage, pastille, panneau de comparaison, pointillé, feuille.
+// État relevé après une attente : bandeau visible, réglage, pastille, panneau de comparaison, pointillé, feuille ;
+// `autre` : l'autre trajet reste dessiné après le choix, `allume` : bouton Évitements allumé.
 function etatDoigt(page) {
   return page.evaluate(function () {
     const vu = function (id) {
@@ -234,7 +235,9 @@ function etatDoigt(page) {
     };
     return { bandeau: vu("kta-guid-bandeau"), pref: window.ItiGuidage.getPref(), pastille: vu("kta-guid-pastille"),
       panneau: !!document.getElementById("kta-iti-alt-bandeau"), trace: !!window.ItiAlternative.trace(),
-      feuille: !!document.getElementById("kta-guid-feuille") };
+      autre: window.ItiAlternative.autreAffiche(), feuille: !!document.getElementById("kta-guid-feuille"),
+      allume: (document.querySelector("#kta-guid-bandeau .kta-guid-evitements") || { getAttribute: function () { return ""; } })
+        .getAttribute("aria-pressed") === "true" };
   });
 }
 // Évitements depuis le bouton sous la croix (toucher), « Éviter : eau » cochée, Comparer, puis `choix` (garder |
@@ -358,17 +361,18 @@ async function auDoigt(navX, moteur, nomProfil) {
   verifier(msg.panneau && !!msg.message && msg.enHaut && !msg.apres.panneau && msg.apres.bandeau,
     tag + "carte, comparaison sans changement : le message s'affiche en haut sous le bandeau, OK le retire", msg);
 
-  // Évitements → Garder, puis → Prendre : panneau et pointillé partis, pas de pastille, le bandeau reste.
+  // Évitements → Garder, puis → Prendre : panneau parti, l'autre trajet reste dessiné (bouton allumé), pas de
+  // pastille, le bandeau reste.
   const garder = await evitementsAuDoigt(page, "garder");
-  verifier(garder.comparaison && !garder.change && !garder.apres.panneau && !garder.apres.trace &&
+  verifier(garder.comparaison && !garder.change && !garder.apres.panneau && garder.apres.autre && garder.apres.allume &&
     !garder.apres.pastille && garder.apres.bandeau && garder.apres.pref === "auto",
-    tag + "carte, Évitements → Garder : comparaison retirée, bandeau toujours là, sans pastille", garder);
+    tag + "carte, Évitements → Garder : panneau retiré, l'autre reste dessiné (bouton allumé), bandeau toujours là, sans pastille", garder);
   verifier(garder.place.enHaut, tag + "carte : la comparaison (Garder / Prendre) en haut, sous le bandeau, toasts dessous",
     garder.place);
   const prendre = await evitementsAuDoigt(page, "prendre");
-  verifier(prendre.comparaison && prendre.change && !prendre.apres.panneau && !prendre.apres.trace &&
+  verifier(prendre.comparaison && prendre.change && !prendre.apres.panneau && prendre.apres.autre && prendre.apres.allume &&
     !prendre.apres.pastille && prendre.apres.bandeau && prendre.apres.pref === "auto",
-    tag + "carte, Évitements → Prendre : trajet pris, comparaison retirée, bandeau toujours là", prendre);
+    tag + "carte, Évitements → Prendre : trajet pris, panneau retiré, l'ancien reste dessiné, bandeau toujours là", prendre);
 
   // Vue 3D : même bandeau ; toast dessous ; 🪧 de la tuile ⚙️ au toucher ; Évitements → Garder / Prendre.
   await page.evaluate(async function () {
@@ -403,14 +407,14 @@ async function auDoigt(navX, moteur, nomProfil) {
   verifier(msg3.panneau && !!msg3.message && msg3.enHaut && !msg3.apres.panneau && msg3.apres.bandeau,
     tag + "vue 3D, comparaison sans changement : le message en haut sous le bandeau, OK le retire", msg3);
   const garder3 = await evitementsAuDoigt(page, "garder");
-  verifier(garder3.comparaison && !garder3.change && !garder3.apres.panneau && !garder3.apres.trace &&
+  verifier(garder3.comparaison && !garder3.change && !garder3.apres.panneau && garder3.apres.autre && garder3.apres.allume &&
     !garder3.apres.pastille && garder3.apres.bandeau && garder3.apres.pref === "auto",
-    tag + "vue 3D, Évitements → Garder : comparaison retirée, bandeau toujours là", garder3);
+    tag + "vue 3D, Évitements → Garder : panneau retiré, l'autre reste dessiné (bouton allumé), bandeau toujours là", garder3);
   verifier(garder3.place.enHaut, tag + "vue 3D : la comparaison en haut, sous le bandeau, toasts dessous", garder3.place);
   const prendre3 = await evitementsAuDoigt(page, "prendre");
-  verifier(prendre3.comparaison && prendre3.change && !prendre3.apres.panneau && !prendre3.apres.trace &&
+  verifier(prendre3.comparaison && prendre3.change && !prendre3.apres.panneau && prendre3.apres.autre && prendre3.apres.allume &&
     !prendre3.apres.pastille && prendre3.apres.bandeau && prendre3.apres.pref === "auto",
-    tag + "vue 3D, Évitements → Prendre : trajet pris, comparaison retirée, bandeau toujours là", prendre3);
+    tag + "vue 3D, Évitements → Prendre : trajet pris, panneau retiré, l'ancien reste dessiné, bandeau toujours là", prendre3);
   await page.context().close();
 }
 
