@@ -1591,7 +1591,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   le bouton sous la croix du bandeau ou proposé à l'approche d'un carrefour, ou resté dessiné après le choix,
   `tracking.md` § Guidage) n'est rendu que sur ses écarts au trajet suivi (`trace().morceaux`), même découpe, marqué
   `alternative` (`_itiDuNiveau` ; longueur confiée au ruban : `etat().itiAlternatifM`) : tirets de 0,9 m tous les 1,6 m, magenta (canon `calcules/itinerary-alt`, la teinte de la carte), 0,6 × sa largeur, sans liseré ni
-  chevrons (`_rubanAlternatif`), hors mini-carte ; refait à `kta:itiAlternativeChange` comme à `kta:itineraireChange`.
+  chevrons (`_rubanAlternatif`) ; sur la mini-carte aussi (§ Mini-carte) ; refait à `kta:itiAlternativeChange` comme à
+  `kta:itineraireChange`.
   Sa proposition au carrefour arrive dans le bandeau par `ItiGuidage.etat().actions` (suivi). Mesure (`KTA_V3D_PERF=iti KTA_V3D_TEL=1`, iPhone émulé, réseau
   fictif de 3 120 tronçons) : le recalcul ne fige plus qu'une image, celle du calcul du chemin lui-même
   (`Pathfinder.computeRoute`, 210 à 300 ms) et du rendu de la carte (20 à 40 ms) ; l'itinéraire 3D, 2 à 12 ms.
@@ -2282,7 +2283,9 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   actif, dessus en `--kta-interaction`, dessous en tirets `--kta-texte-3` ; jamais leurs POI ni leurs zones. Couleurs : `ktaResolveStyle(cat, clé, { flat: true })` (légende personnalisée
   comprise), jetons du thème **sombre** (`_jetonsSombres`) comme les panneaux. Par-dessus, à chaque mise à jour :
   **itinéraire** du niveau (`_itiMiniCarte` : ruban à la couleur de celui de la scène sur un liseré `--kta-fond`,
-  étapes, arrivée ⚑), **prochaine consigne** du guidage (anneau doré au point que visent les chevrons, `sCible` de
+  étapes, arrivée ⚑) et, **sous** lui, l'**autre trajet** comparé, proposé au carrefour ou gardé (morceaux marqués
+  `alternative` de `_itiDuNiveau`, donc ses seuls écarts comme sur la carte : points ronds du canon
+  `calcules/itinerary-alt` sur leur halo, `MINI_CARTE.altPx` ; retiré avec lui), **prochaine consigne** du guidage (anneau doré au point que visent les chevrons, `sCible` de
   `_lireGuidage` ; rien quand le guidage est sur « Jamais »), **membres** d'une extension au niveau (`KtaPresences.liste`,
   leur couleur ; rien sans extension).
 - **Orientation** (décision produit) : plan **fixe, nord réel en haut** (cap plan du nord `e.nord`, `_lireNord` ;

@@ -19,7 +19,8 @@
 // jamais en urgence), « Éviter » → comparaison ;
 // comparé depuis la position sur le trajet ; pastille de secours (guidage coupé, position inconnue), absente avec le
 // bandeau et en urgence, sa croix (≥ 32 px) efface pastille et autre trajet jusqu'au Y aller suivant ; ni bouton ni
-// pastille en urgence.
+// pastille en urgence. Bouton allumé : anneau arrondi en retrait dans le bandeau, liseré sur la pilule entière dans la
+// pastille (rien sur le bouton), focus clavier en retrait, thème clair.
 // B (en marche) : autre sortie proposée dans le bandeau du guidage avant le carrefour seulement si elle évite un
 // obstacle, un seul examen par carrefour, absente sans obstacle et en urgence, toucher = bascule, retirée une fois le
 // carrefour passé, pointillé sur la carte et dans la vue 3D. Y aller depuis la vue 3D : bandeau et fenêtre au premier
@@ -175,6 +176,44 @@ function dessin(page) {
   });
 }
 const pres = function (a, b) { return !!a && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3; };
+
+// Forme du bouton « Évitements » allumé (css/style.css § bouton allumé) : styles calculés du bouton du bandeau (anneau
+// ::after en retrait), de la pastille (liseré sur la pilule entière, rien sur le bouton) et du focus clavier ; couleurs
+// comparées au jeton --kta-accent / --kta-focus résolu par le navigateur.
+function formeAllumee(page) {
+  return page.evaluate(function () {
+    const jeton = function (nom) {
+      const t = document.createElement("span");
+      t.style.color = "var(" + nom + ")";
+      document.body.appendChild(t);
+      const c = getComputedStyle(t).color;
+      t.remove();
+      return c;
+    };
+    const r = { accent: jeton("--kta-accent"), focus: jeton("--kta-focus") };
+    const ev = document.querySelector("#kta-guid-bandeau .kta-guid-evitements");
+    if (ev && ev.offsetParent) {
+      const cs = getComputedStyle(ev), ap = getComputedStyle(ev, "::after");
+      r.bandeau = { ombre: cs.boxShadow, anneau: ap.borderTopColor, epaisseur: ap.borderTopWidth,
+        rayon: parseFloat(ap.borderTopLeftRadius), retrait: parseFloat(ap.top), contenu: ap.content };
+    }
+    const pa = document.getElementById("kta-guid-pastille");
+    if (pa && pa.style.display !== "none") {
+      const cp = getComputedStyle(pa), o = pa.querySelector(".kta-guid-pastille-ouvrir"), co = getComputedStyle(o);
+      const x = pa.querySelector(".kta-guid-fermer"), cx = getComputedStyle(x);
+      r.pastille = { bord: cp.borderTopColor, lisere: cp.outlineStyle + " " + cp.outlineColor, ombreBouton: co.boxShadow,
+        fondBouton: co.backgroundColor, rayonBouton: parseFloat(co.borderTopLeftRadius),
+        rayonCroix: parseFloat(cx.borderTopRightRadius), filetCroix: cx.borderLeftStyle };
+    }
+    const f = document.activeElement;
+    if (f && f !== document.body) {
+      const cf = getComputedStyle(f);
+      r.focusEl = { cls: f.className, visible: f.matches(":focus-visible"), outline: cf.outlineStyle + " " + cf.outlineColor,
+        retrait: cf.outlineOffset };
+    }
+    return r;
+  });
+}
 
 async function suite(nav) {
   const ctx = await nav.newContext({ viewport: { width: 390, height: 844 } });
@@ -338,6 +377,9 @@ async function suite(nav) {
     verifier(Math.abs(d.m - 110) < 0.5 && d.allume && bGarde.bandeau && bGarde.bouton,
       "après Garder : l'autre dessiné là où il diffère (" + d.m + " m), bouton Évitements allumé, guidage visible", { d: d, b: bGarde });
     await capture(page, "a3b-autre-garde-390");
+    const fb = await formeAllumee(page);
+    verifier(!!fb.bandeau && fb.bandeau.ombre === "none" && fb.bandeau.anneau === fb.accent && fb.bandeau.rayon >= 6 &&
+      fb.bandeau.retrait >= 3, "bandeau, bouton allumé : anneau doré arrondi en retrait, aucun liseré sur le bord", fb);
     // Le bouton allumé rouvre la fenêtre : « Masquer l'autre itinéraire » et « Comparer à nouveau ».
     await page.click(BOUTON);
     await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000);
@@ -596,6 +638,38 @@ async function suite(nav) {
       "guidage coupé, après Garder : pastille revenue allumée, l'autre dessiné (" + d.m + " m)", { d: d, pa: pa });
     await page.evaluate(function () { document.querySelectorAll(".kta-toast").forEach(function (t) { t.remove(); }); });
     await capture(page, "a10b-pastille-allumee-390");
+    // Allumée : le liseré et le fond suivent la pilule, croix comprise ; rien de rectangulaire sur le bouton.
+    const fp1 = await formeAllumee(page);
+    verifier(!!fp1.pastille && fp1.pastille.bord === fp1.accent && fp1.pastille.lisere === "solid " + fp1.accent &&
+      fp1.pastille.ombreBouton === "none" && fp1.pastille.fondBouton === "rgba(0, 0, 0, 0)" &&
+      fp1.pastille.rayonBouton > 100 && fp1.pastille.rayonCroix > 100 && fp1.pastille.filetCroix === "solid",
+      "pastille allumée : liseré doré sur la pilule entière, aucun liseré ni fond sur le bouton, filet discret avant la croix",
+      fp1);
+    // Focus clavier (Tab / Maj+Tab depuis l'autre bouton : WebKit ne montre pas :focus-visible sur un focus posé par
+    // le script après un clic) : anneau --kta-focus en retrait sur chaque bouton de la pastille.
+    for (const c of [[".kta-guid-pastille-ouvrir", ".kta-guid-fermer", "Shift+Tab"],
+      [".kta-guid-fermer", ".kta-guid-pastille-ouvrir", "Tab"]]) {
+      const cible = c[0];
+      await page.evaluate(function (d) { document.querySelector("#kta-guid-pastille " + d).focus(); }, c[1]);
+      await page.keyboard.press(c[2]);
+      const ff = await formeAllumee(page);
+      verifier(!!ff.focusEl && ff.focusEl.visible && ff.focusEl.outline === "solid " + ff.focus && ff.focusEl.retrait === "-3px",
+        "pastille, focus clavier sur " + cible + " : anneau --kta-focus en retrait (non rogné)", ff.focusEl);
+      if (cible === ".kta-guid-pastille-ouvrir") await capture(page, "a10c-pastille-focus-390");
+    }
+    await page.evaluate(function () { document.activeElement.blur(); });
+    // Thème clair : mêmes règles, jetons du thème clair.
+    await page.evaluate(function () {
+      document.documentElement.classList.add("kta-theme-light"); document.body.classList.add("kta-theme-light");
+    });
+    await page.waitForTimeout(200);
+    await capture(page, "a10d-pastille-allumee-clair-390");
+    const fp2 = await formeAllumee(page);
+    await page.evaluate(function () {
+      document.documentElement.classList.remove("kta-theme-light"); document.body.classList.remove("kta-theme-light");
+    });
+    verifier(!!fp2.pastille && fp2.pastille.bord === fp2.accent && fp2.pastille.ombreBouton === "none",
+      "pastille allumée, thème clair : liseré au doré du thème clair sur la pilule", fp2);
     await page.click("#kta-guid-pastille .kta-guid-fermer");
     await page.waitForTimeout(300);
     d = await dessin(page);

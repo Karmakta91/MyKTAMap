@@ -134,7 +134,8 @@
 // (unités seules), eau sans bandes du sol (structures, mixte ; 150 m et tout le plan), niveau du dessous invisible.
 // Mini-carte (55, =minicarte) : par défaut en haut à droite, niveau actif, POI importants, nord fixe, filtres, ⚙️
 // retenu, vue d'édition, greffe, gestes (ni cap ni place), agrandie au toucher, guidage (sous le bandeau, PC et
-// téléphones), coût sur 9 000 piliers.
+// téléphones), autre trajet en points magenta (comparé, au carrefour, gardé ; retiré par « Masquer »), coût sur 9 000
+// piliers.
 // Niveau du dessous estompé en vue d'édition (46, =estomper) : par défaut, bouton 🌫️, retenu, hauteur d'yeux intacte.
 // Interrupteurs de la tuile ⚙️ au doigt (46 ter, =estomperDoigt, Chromium puis WebKit ; KTA_V3D_PROFIL=<nom> : un profil) :
 //   iPad émulé (portrait, paysage), iPhone, PC : une bascule par toucher, case suivie ; stockage du site plein : bascule
@@ -19845,6 +19846,61 @@ async function sectionMiniCarte(nav) {
       nom + "guidage actif (PC) : bandeau visible, mini-carte dessous, aucun chevauchement (rectangles)", gp);
     verifier(gp.m.iti && gp.m.iti.morceaux >= 1 && gp.m.iti.marques >= 1 && gp.m.iti.cible,
       nom + "itinéraire sur la mini-carte : ruban, arrivée, prochaine consigne du guidage", gp.m.iti);
+    // ── Autre trajet (itiAlternative.js > trace) : ses seuls écarts, en points du canon `itinerary-alt`, comparé
+    // (« depart »), proposé au carrefour, gardé (« retenu »), puis « Masquer l'autre itinéraire » (masquerAutre). Pixels
+    // du médaillon à la teinte du canon comptés : le Puits fictif (liseré du tracé jonction) en porte déjà ──
+    const altMc = await page.evaluate(async function () {
+      const P = window.__fxP, IA = window.ItiAlternative;
+      const st = window.ktaResolveStyle("calcules", "itinerary-alt", { flat: true });
+      const h = String(st.color).replace("#", ""), cr = parseInt(h.slice(0, 2), 16), cg = parseInt(h.slice(2, 4), 16),
+        cb = parseInt(h.slice(4, 6), 16);
+      const pixels = function () {
+        const cv = document.querySelector("#kta-vue3d .kta-v3d-minicarte-canvas");
+        const px = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (Math.abs(px[i] - cr) < 40 && Math.abs(px[i + 1] - cg) < 50 && Math.abs(px[i + 2] - cb) < 50) n++;
+        }
+        return n;
+      };
+      const lire = async function () {
+        await new Promise(function (ok) { setTimeout(ok, 700); });
+        await window.__fxImages(8);
+        return { alt: window.__mc().iti.alt, morceaux: window.__mc().iti.morceaux, px: pixels() };
+      };
+      const it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+      const autre = [P(-20, 0), P(-20, -12), P(-8, -12), P(0, -12), P(0, -25)].map(function (q) {
+        return Object.assign(q, { level: 0 });
+      });
+      const r = { avant: await lire(), ecarts: 0 };
+      IA.montrer(autre, { proprio: "depart", reference: it.points });
+      r.ecarts = (IA.trace() || { morceaux: [] }).morceaux.length;
+      r.compare = await lire();
+      IA.montrer(autre, { proprio: "carrefour", reference: it.points });
+      r.carrefour = await lire();
+      IA.montrer(autre, { proprio: "retenu", reference: it.points });
+      r.garde = await lire();
+      window.__mcAltLire = lire;
+      return r;
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(900);
+    await capture(page, "minicarte-autre-trajet-390");
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.waitForTimeout(900);
+    altMc.masque = await page.evaluate(async function () {
+      window.ItiAlternative.masquerAutre();
+      return window.__mcAltLire();
+    });
+    verifier(altMc.avant.alt === 0 && altMc.ecarts >= 1 && altMc.compare.alt === altMc.ecarts &&
+      altMc.compare.px > altMc.avant.px + 20 && altMc.compare.morceaux === altMc.avant.morceaux,
+      nom + "autre trajet comparé : ses écarts sur la mini-carte (" + altMc.compare.alt + " morceau(x), " +
+      (altMc.compare.px - altMc.avant.px) + " px magenta de plus), itinéraire inchangé", altMc);
+    verifier(altMc.carrefour.alt === altMc.ecarts && altMc.carrefour.px > altMc.avant.px + 20 &&
+      altMc.garde.alt === altMc.ecarts && altMc.garde.px > altMc.avant.px + 20,
+      nom + "autre sortie proposée au carrefour et autre trajet gardé : sur la mini-carte", altMc);
+    verifier(altMc.masque.alt === 0 && altMc.masque.px <= altMc.avant.px + 4,
+      nom + "« Masquer l'autre itinéraire » : retiré de la mini-carte", altMc);
     for (const vp of [[393, 852, "telephone"], [360, 640, "petit-telephone"]]) {
       await page.setViewportSize({ width: vp[0], height: vp[1] });
       const gt = await guid(vp[2]);

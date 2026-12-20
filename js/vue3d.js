@@ -2856,7 +2856,7 @@
     // Objets dessinés que la visée cherche sous le doigt (_objetAuPoint) : ni structures en galerie (pas dessinées),
     // ni itinéraire (calculé), ni jonction (jamais dessinée).
     _donneesMiniCarte(d);
-    _itiMiniCarte(d.roads.filter(function (r) { return r.type === "itinerary" && !r.alternative; }));
+    _itiMiniCarte(d.roads.filter(function (r) { return r.type === "itinerary"; }));
     e.vus = { structures: e.galerie ? [] : d.structures, zones: d.zones,
       roads: d.roads.filter(function (r) { return r.type !== "itinerary" && r.type !== "jonction"; }) };
     e.msIndex = performance.now() - t0;
