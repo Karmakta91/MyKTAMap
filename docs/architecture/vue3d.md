@@ -40,7 +40,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dObjets.js` | Tuiles des structures et de l'itinéraire, mode galerie, Comblé, POI en panneaux et vignette photo, membres d'une extension, volumes des passages, accès de surface, arc et patrimoine, marqueurs de l'itinéraire, ronds, surlignage 📏 | 4 505 | 257 |
 | `vue3dTextures.js` | Textures peintes 🧱 et leurs matériaux | 1 210 | 70 |
 | `vue3dNiveaux.js` | Niveaux voisins et leurs passages, entremêlés et dalle, estompés, caches par niveau | 2 690 | 145 |
-| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 664 | 39 |
+| `vue3dEau.js` | Eau à sa profondeur : bassin creusé, berge douce et zone courte, eaux voisines (bord commun, recouvrement, joint), borne du niveau du dessous, ciel qui suit le fond (noyée : siphon mouillé), surface animée et fond à caustiques, vue sous l'eau, cadence de l'animation | 1 076 | 62 |
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
@@ -1427,11 +1427,32 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   pente **monte jusqu'à `EAU.penteMax` (30°)** ; au-delà, la **profondeur est réduite** (`m.eau.court`) : le fond,
   mesuré au centre, vaut distance × tan 30° / 1,5. Une profonde de 10 m de long entre deux rives garde ses 1,5 m
   (pente de 24°) ; de 4 m, 0,77 m. Une flaque de 1 m de large garde ses 0,15 m ; une eau de moins de 0,13 m du
-  centre à la rive n'a plus de bassin (`EAU.min`, la nappe). ⚠️ contrat : une **rive** est un bord du contour dont l'**extérieur** est
-  praticable dans le rendu affiché (`_rivesDe` : point à `EAU.dehors` m dehors, jugé par `vue3dNiveaux.js > _videDe`).
-  Un bord pris dans la roche (contour dessiné au-delà d'une paroi de galerie) n'en est pas une : le fond y garde sa
-  profondeur, fermé par un pan — sans cette règle, une eau de la largeur de la galerie serait un V. Rendu structures :
-  tout le contour est une rive.
+  centre à la rive n'a plus de bassin (`EAU.min`, la nappe). ⚠️ contrat : une **rive** est un bord du contour dont
+  l'**extérieur** est praticable dans le rendu affiché et **hors de toute autre eau** du niveau (`_bordsDe` : point à
+  `EAU.dehors` m dehors, jugé par `vue3dNiveaux.js > _videDe`). Un bord pris dans la roche (contour dessiné au-delà
+  d'une paroi de galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan — sans cette règle, une
+  eau de la largeur de la galerie serait un V. Rendu structures : tout le contour hors des autres eaux est une rive.
+- **Eaux voisines : un seul plan d'eau** (décision produit) — les bassins d'un niveau sont calculés ensemble
+  (`_groupeEau`). Un bord dont l'extérieur (à `EAU.dehors`, 0,3 m) est dans une autre eau montrée **n'est pas une
+  rive** : avant, chaque bassin remontait vers la surface au bord commun, et les deux berges (et les deux ciels qui les
+  suivent) s'entremêlaient. Au bord commun, le fond vaut la profondeur de la **moins profonde** des deux (profils de
+  rive seuls, `_profRive`) ; de là, une **transition en S** (`m.eau.transitions`, `_profBassin`) le mène à la
+  profondeur de l'eau la plus profonde, **chez elle** : même pente que la berge (18°, `_longTransition`), bornée par la
+  place (`m.eau.dt`, centre au plus proche bord) mais jamais plus raide que 30° — 4,15 m de genoux-cuisses à profonde.
+  🩸 Seuls les morceaux où la voisine est moins profonde portent une transition : un S part à plat, et ceux d'un coin
+  (presque pas de fond à la rive) rabotaient le fond en éventail. Le plafond suit le fond (hauteur libre constante).
+  Deux eaux de même cran accolées : aucune berge au milieu. **Noyée contre une eau à l'air** : son ciel part du ciel
+  « à l'air » au bord commun (plafond + fond, celui de la voisine) et descend en S jusqu'au siphon
+  (`m.eau.cielSources`, longueur = distance du centre au plus proche bord, rives comprises), passage ≥ 0,8 m ; la
+  caméra suit une descente anticipée depuis ce bord (`_descentePartage`), la plus haute des deux descentes compte.
+  **Recouvrement** : le plus haut **rang** (cran : flaque < genoux < profonde < noyée, puis ordre des zones) prend tout
+  ce qu'il couvre — les triangles de fond, de surface et de ciel de l'autre sont coupés à son contour (`_eauDecoupe`),
+  le sol sous les pieds est le sien (`vue3d.js > _masseSous` passe une eau couverte : `_eauCouvre`) : une seule
+  surface, pas de double fond. **Joint** de moins de 0,3 m entre deux eaux dessinées à la main : le contour de l'eau de
+  rang plus bas est repoussé de 0,3 m sous la plus haute le long du bord commun (`_anneauRepousse`) — l'eau comble le
+  joint. Pans du bord commun (`_bordEau`, lu par `vue3d.js > _maillageMasse`) : aucun si les fonds se rejoignent ;
+  sinon du fond à celui de la voisine, par la plus profonde (ou, recouvrement, par celle dont le bord est dans
+  l'autre).
 - **Pas de bassin → la nappe d'origine** (4 cm au-dessus du sol, matériaux `transp` / `eauGalerie`, découpée aux
   pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou sur une **masse au sol**
   (`_eauEnPente` ; hors lot, `BACKLOG.md` id `vue3d-eau-pente`), fond borné à moins de 5 cm.
@@ -1518,7 +1539,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   (pente du sol ≤ 18°, caméra ≤ 0,05 m par 0,1 m), hauteur libre constante (± 0,05 m), profonde et noyée courtes
   (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie, noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup),
   animation (plafond d'images, sans eau en vue, page cachée, vue d'édition, mouvement réduit), fond borné par un
-  niveau dessous et dalle entière vue d'en bas. Itinéraire d'une noyée :
+  niveau dessous et dalle entière vue d'en bas ; **eaux voisines** (`sectionEauVoisines`, seule :
+  `KTA_V3D_SEUL=eauvoisines`) : genoux-cuisses | profonde | noyée accolées, deux genoux-cuisses accolées, flaque qui
+  recouvre une genoux-cuisses, joint de 0,1 m — aucun bord commun n'est une rive, fond monotone de −0,6 à −1,5 m à
+  travers le bord (pente ≤ 18°), hauteur libre constante, une seule surface, ciel du siphon continu (≤ 0,1 m par
+  0,25 m) et sous la surface au cœur, caméra sous le ciel et ≤ 0,05 m par 0,1 m, trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
