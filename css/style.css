@@ -8952,6 +8952,15 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   z-index: 100000;
   pointer-events: none;
 }
+/* Bandeau de guidage (ou sa pastille) montré sur la carte : la pile passe dessous (itiGuidage.js > _placerToasts),
+   et sous le panneau de comparaison des itinéraires s'il est là (itiAlternative.js, --kta-iti-alt-h) — jamais
+   dessus : la croix cachée sous un toast restait touchable à travers lui. Vue 3D : css/vue3d.css. */
+html.kta-guid-montre:not(.kta-vue3d-ouverte) .kta-toasts {
+  top: calc(var(--kta-guid-sous) + var(--kta-iti-alt-h, 0px));
+}
+html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toasts {
+  top: calc(52px + env(safe-area-inset-top, 0px) + var(--kta-iti-alt-h, 0px));
+}
 .kta-toast {
   position: relative;
   z-index: 100000;
@@ -20681,6 +20690,12 @@ button.kta-cfg-ligne-action {
   background: var(--kta-surface); color: var(--kta-texte-2); font-size: 13px;
   border: 1px solid var(--kta-bordure); border-left: 3px solid var(--kta-accent); border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+/* Comparaison des itinéraires et ses messages (itiAlternative.js > _peindre) : en haut, sous le bandeau de guidage ou
+   sa pastille, à leur place s'ils manquent (vue 3D : css/vue3d.css). */
+.kta-racc-bandeau.kta-iti-alt-haut {
+  top: var(--kta-guid-sous, calc(52px + env(safe-area-inset-top, 0px)));
+  bottom: auto;
 }
 .kta-racc-bandeau .kta-btn, .kta-ajuster-bandeau .kta-btn { flex-shrink: 0; font-size: 12px; padding: 6px 12px; }
 .kta-ajuster-bandeau-titre { color: var(--kta-accent-texte); font-weight: 700; }

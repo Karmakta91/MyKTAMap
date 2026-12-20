@@ -339,16 +339,32 @@
   function _fermer() {
     if (_demande && _demande.alt) retirer("depart");
     _demande = null;
+    _retirerPanneau();
+  }
+
+  // ⚠️ contrat (css/style.css § toasts, css/vue3d.css) : le panneau se pose EN HAUT, sous le bandeau de guidage ou sa
+  // pastille (--kta-guid-sous ; dans la vue 3D --kta-v3d-sous-haut), à leur place s'ils manquent ; sa hauteur
+  // (--kta-iti-alt-h, html.kta-iti-alt-montre) fait descendre la pile des toasts d'autant, qui ne le couvre jamais.
+  function _retirerPanneau() {
     if (_bandeau) { _bandeau.remove(); _bandeau = null; }
+    const html = document.documentElement;
+    html.classList.remove("kta-iti-alt-montre");
+    html.style.removeProperty("--kta-iti-alt-h");
+  }
+  function _majHauteurPanneau() {
+    if (!_bandeau) return;
+    const html = document.documentElement;
+    html.style.setProperty("--kta-iti-alt-h", Math.round(_bandeau.getBoundingClientRect().height + 8) + "px");
+    html.classList.add("kta-iti-alt-montre");
   }
 
   function _peindre() {
     const y = _demande;
-    if (!y || (!y.alt && !y.message)) { if (_bandeau) { _bandeau.remove(); _bandeau = null; } return; }
+    if (!y || (!y.alt && !y.message)) { _retirerPanneau(); return; }
     if (!_bandeau) {
       _bandeau = document.createElement("div");
       _bandeau.id = "kta-iti-alt-bandeau";
-      _bandeau.className = "kta-racc-bandeau";
+      _bandeau.className = "kta-racc-bandeau kta-iti-alt-haut";
       _bandeau.setAttribute("role", "status");
       _bandeau.addEventListener("click", function (ev) {
         const b = ev.target.closest && ev.target.closest("[data-iti-alt]");
@@ -374,8 +390,7 @@
     }
     _bandeau.innerHTML = '<span class="kta-racc-info">' + info + '</span>' +
       '<span class="kta-racc-actions">' + actions + '</span>';
-    // Vue 3D ouverte : au-dessus de ses commandes du bas (pavé, boussole), qu'il couvrirait sinon.
-    _bandeau.style.bottom = _vue3dOuverte() ? "calc(150px + env(safe-area-inset-bottom, 0px))" : "";
+    _majHauteurPanneau();
   }
 
   function _agir(id) {
@@ -392,7 +407,7 @@
         ? _t("iti.alt.pris", { liste: _listeCats(alt.cmp.evites, alt.cmp.obsActuel) })
         : _t("iti.alt.prisSimple");
       _demande = null;
-      if (_bandeau) { _bandeau.remove(); _bandeau = null; }
+      _retirerPanneau();
       prendre(alt.road, alt.prefs);
       _toast(effet, "success");
     }

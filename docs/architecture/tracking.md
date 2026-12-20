@@ -1547,8 +1547,14 @@ demi-tours en 350 m sous 4 m de bruit).
   change » ou « aucun autre chemin » (préférences écrites : elles ne changent pas le trajet) ; calcul en échec →
   « aucun chemin », l'actuel gardé. `coupe` (`itiGuidage.js > _coupeA`) : comparé depuis la position peinte sur le
   trajet quand on y a avancé d'au moins 1 m et qu'aucune étape intermédiaire n'est à venir, la partie faite gardée
-  devant ; sinon depuis le départ. Le panneau du bas `.kta-racc-bandeau` ne porte que la comparaison (ou son
-  message) : il n'existe pas sans elle, se ferme si l'itinéraire change ailleurs (`kta:itineraireChange`). **Pastille
+  devant ; sinon depuis le départ. Le panneau `.kta-racc-bandeau.kta-iti-alt-haut` ne porte que la comparaison (ou
+  son message) : il n'existe pas sans elle, se ferme si l'itinéraire change ailleurs (`kta:itineraireChange`). Il se
+  pose **en haut**, sous le bandeau ou sa pastille (`--kta-guid-sous`, vue 3D `--kta-v3d-sous-haut`), à leur place
+  s'ils manquent ; sa hauteur (`--kta-iti-alt-h`) fait descendre les toasts d'autant. **Toasts sous le bandeau**
+  (⚠️ contrat, `itiGuidage.js > _placerToasts`) : sur la carte, bandeau ou pastille montrés, la pile `#kta-toasts`
+  passe dessous (`html.kta-guid-montre`), comme dans la vue 3D. 🩸 Posé dessus, un toast cachait la croix sans la
+  couvrir (la pile laisse passer les touchers) : au téléphone, un doigt posé sur le toast, à côté de sa croix,
+  coupait le guidage sans le montrer (`checkup-guidage-bandeau.js`, au doigt). **Pastille
   de secours** `#kta-guid-pastille` (`_majPastille`) : le bouton n'existe qu'avec le bandeau ; s'il manque (guidage
   coupé par sa croix, position inconnue), l'itinéraire de « Y aller » (`ItiAlternative.retenirYAller`, suivi s'il est
   remplacé par Prendre) a une pastille « Évitements » en haut, centrée sous l'en-tête (vue 3D : sous sa rangée du

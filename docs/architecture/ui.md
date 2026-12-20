@@ -212,7 +212,9 @@ liseré `--kta-ok`), jamais en `warn` : ⚠️ sur une réussite ment sur ce qui
 `opts.action` `{ libelle, onClick }` ajoute un bouton (`kta-btn kta-btn-ghost kta-btn-small kta-toast-action`, seul
 élément touchable de la pile avec la croix) : le toucher ferme le toast et lance l'action ; un toast à bouton reste
 10 s (ignoré avec `opts.groupe`). Exemple : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
-- **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée), le plus récent en bas, **3 visibles
+- **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée ; sous le bandeau de guidage et le
+  panneau de comparaison des itinéraires quand ils sont là, carte comme vue 3D : `tracking.md` § Guidage — jamais
+  sur un bouton, la pile laissant passer les touchers), le plus récent en bas, **3 visibles
   au plus** ; au-delà, le plus ancien part, une erreur en dernier. Un message identique déjà affiché redescend au
   lieu de doubler. `info` et `success` partent seuls après 6 s, `warn` et `error` après 10 s. Le plus récent
   porte l'id `#kta-toast`. Échap ferme le plus récent. Couleurs : jetons seulement (bloc « Toasts empilés » de
