@@ -8,14 +8,18 @@
 // carrefour C. Vue de 390 px (téléphone), puis 1024 px pour les captures du départ.
 // A (départ, Y aller) : bouton « Évitements » sous la croix du bandeau de guidage (aucun bandeau en bas) ; petite
 // fenêtre lue dans les préférences de l'itinéraire ; Annuler ne change rien ; Comparer → deux tracés (pointillé de
-// l'autre), comparaison exacte (distance et temps mesurés), Garder ne change rien, Prendre bascule l'itinéraire et
-// écrit la case (cochée dans la fenêtre Itinéraire) ; « rien ne change », « aucun autre chemin », « aucun chemin » ;
+// l'autre sur son seul écart : 110 m dessinés sur 170, de C à E, carte et ruban 3D), comparaison exacte (distance et
+// temps mesurés), Garder ne change rien mais garde l'autre dessiné (bouton Évitements allumé, « Masquer l'autre
+// itinéraire » dans la fenêtre l'efface), Prendre bascule l'itinéraire, écrit la case (cochée dans la fenêtre
+// Itinéraire) et dessine l'ancien sur son écart (60 m) ; nouveau Y aller → effacé ; « rien ne change », « aucun autre
+// chemin », « aucun chemin » ;
 // « Éviter : eau » par cran (sans cran = profondeur inconnue, genoux : contournées ; flaque décochée : gardée), zones
 // du plan sur un niveau ≠ 0 dans la liste, jamais l'eau ;
 // eau profonde sans case : le plus court la traverse, petite fenêtre d'avertissement (profonde seulement, une fois,
 // jamais en urgence), « Éviter » → comparaison ;
 // comparé depuis la position sur le trajet ; pastille de secours (guidage coupé, position inconnue), absente avec le
-// bandeau et en urgence ; ni bouton ni pastille en urgence.
+// bandeau et en urgence, sa croix (≥ 32 px) efface pastille et autre trajet jusqu'au Y aller suivant ; ni bouton ni
+// pastille en urgence.
 // B (en marche) : autre sortie proposée dans le bandeau du guidage avant le carrefour seulement si elle évite un
 // obstacle, un seul examen par carrefour, absente sans obstacle et en urgence, toucher = bascule, retirée une fois le
 // carrefour passé, pointillé sur la carte et dans la vue 3D. Y aller depuis la vue 3D : bandeau et fenêtre au premier
@@ -148,6 +152,29 @@ async function comparerAvec(page, cases, zones) {
   await page.waitForTimeout(300);
   return page.evaluate(function () { return window.ItiAlternative.etat(); });
 }
+
+// Ce que la carte DESSINE de l'autre trajet : longueur (m) des traits de la couche Leaflet (relus en px image),
+// nombre de morceaux, premier et dernier point du premier / dernier morceau (m, depuis O), propriétaire du tracé, état
+// du bouton « Évitements » (bandeau et pastille).
+function dessin(page) {
+  return page.evaluate(function () {
+    const o = window.__ia, H = window.PLAN_CONFIG.plan.imageHeight;
+    let couche = null;
+    window.map.eachLayer(function (l) { if (l._ktaAlternative) couche = l; });
+    let lls = couche ? couche.getLatLngs() : [];
+    if (lls.length && !Array.isArray(lls[0])) lls = [lls];
+    const m = lls.map(function (t) { return t.map(function (ll) { return { x: (ll.lng - o.x) / o.e, y: (H - ll.lat - o.y) / o.e }; }); });
+    let L = 0;
+    m.forEach(function (t) { for (let i = 1; i < t.length; i++) L += Math.hypot(t[i].x - t[i - 1].x, t[i].y - t[i - 1].y); });
+    const tr = window.ItiAlternative.trace(), r1 = function (q) { return q ? [Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10] : null; };
+    const ev = document.querySelector("#kta-guid-bandeau .kta-guid-evitements");
+    const po = document.querySelector("#kta-guid-pastille .kta-guid-pastille-ouvrir");
+    return { m: Math.round(L * 10) / 10, n: m.length, debut: m.length ? r1(m[0][0]) : null,
+      fin: m.length ? r1(m[m.length - 1][m[m.length - 1].length - 1]) : null, proprio: tr ? tr.proprio : null,
+      allume: !!ev && ev.getAttribute("aria-pressed") === "true", pastilleAllumee: !!po && po.getAttribute("aria-pressed") === "true" };
+  });
+}
+const pres = function (a, b) { return !!a && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.3; };
 
 async function suite(nav) {
   const ctx = await nav.newContext({ viewport: { width: 390, height: 844 } });
@@ -282,6 +309,11 @@ async function suite(nav) {
     });
     verifier(s.comparaison && deux.actuel === 120 && deux.alt === 170 && deux.couche === 1,
       "Comparer : deux tracés, l'actuel (120 m) gardé et l'autre en pointillé (170 m)", deux);
+    // Seul l'écart est dessiné : C → nord → E (110 m), pas le tronçon O → C commun aux deux ; il part de C et
+    // revient à E, sur le trait bleu (raccords sans trou ni chevauchement).
+    let d = await dessin(page);
+    verifier(Math.abs(d.m - 110) < 0.5 && d.n === 1 && pres(d.debut, [60, 0]) && pres(d.fin, [120, 0]),
+      "carte : seul l'écart est dessiné (" + d.m + " m sur 170, de C à E), rien sur le tronçon commun", d);
     verifier(!!deux.canon && deux.couleur === deux.canon && deux.couleur !== deux.bleu && deux.dash === deux.dashCanon,
       "autre trajet au style canon « itinerary-alt » (" + deux.couleur + ", points " + deux.dash + "), pas le bleu de l'itinéraire", deux);
     verifier(Math.abs(deux.dDist - 50) < 0.05, "comparaison : +50 m mesurés (" + (deux.dDist || 0).toFixed(2) + " m)", deux);
@@ -298,8 +330,35 @@ async function suite(nav) {
     const garde = await page.evaluate(function () {
       return { trace: window.ItiAlternative.trace(), bandeau: !!document.getElementById("kta-iti-alt-bandeau") };
     });
-    verifier(L === 120 && !garde.trace && !garde.bandeau && (await prefs(page)).eviterChatieres === false,
-      "Garder l'actuel : itinéraire inchangé, pointillé et bandeau retirés, case non écrite", { L: L, garde: garde });
+    d = await dessin(page);
+    const bGarde = await geo();
+    verifier(L === 120 && !!garde.trace && garde.trace.proprio === "retenu" && !garde.bandeau &&
+      (await prefs(page)).eviterChatieres === false,
+      "Garder l'actuel : itinéraire inchangé, panneau refermé, case non écrite, l'autre reste dessiné", { L: L, garde: garde });
+    verifier(Math.abs(d.m - 110) < 0.5 && d.allume && bGarde.bandeau && bGarde.bouton,
+      "après Garder : l'autre dessiné là où il diffère (" + d.m + " m), bouton Évitements allumé, guidage visible", { d: d, b: bGarde });
+    await capture(page, "a3b-autre-garde-390");
+    // Le bouton allumé rouvre la fenêtre : « Masquer l'autre itinéraire » et « Comparer à nouveau ».
+    await page.click(BOUTON);
+    await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000);
+    const fm = await page.evaluate(function () {
+      const f = document.getElementById("kta-iti-alt-fenetre"), b = f.querySelector('[data-iti-alt-fen="masquer"]');
+      const c = f.querySelector('[data-iti-alt-fen="comparer"]');
+      return { masquer: b ? b.textContent.trim() : "", h: b ? b.getBoundingClientRect().height : 0,
+        comparer: c ? c.textContent.trim() : "", attM: window.I18n.t("iti.alt.masquerAutre"),
+        attC: window.I18n.t("iti.alt.comparerEncore"), trace: !!window.ItiAlternative.trace() };
+    });
+    verifier(fm.masquer === fm.attM && fm.h >= 32 && fm.comparer === fm.attC && fm.trace,
+      "fenêtre rouverte : « " + fm.attM + " » et « " + fm.attC + " », l'autre toujours dessiné", fm);
+    await capture(page, "a3c-fenetre-masquer-390");
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="masquer"]');
+    await page.waitForTimeout(300);
+    d = await dessin(page);
+    L = await longueur(page);
+    const bMasque = await geo();
+    verifier(!d.proprio && d.n === 0 && !d.allume && L === 120 && bMasque.bandeau && bMasque.bouton &&
+      !(await page.evaluate(function () { return !!document.getElementById("kta-iti-alt-fenetre"); })),
+      "« Masquer l'autre itinéraire » : tracé effacé, bouton éteint, itinéraire et guidage intacts", { d: d, L: L, b: bMasque });
 
     await yAller(page);
     s = await comparerAvec(page, ["eviterChatieres"]);
@@ -314,7 +373,40 @@ async function suite(nav) {
       return { trace: window.ItiAlternative.trace(), coche: !!cb && cb.checked, eviter: it.eviter,
         guide: !!window.ItiGuidage.construire(it) };
     });
-    verifier(L === 170 && !pris.trace && pris.guide, "Prendre celui-ci : l'itinéraire devient le détour (170 m), guidage refait dessus", { L: L, pris: pris });
+    verifier(L === 170 && pris.guide, "Prendre celui-ci : l'itinéraire devient le détour (170 m), guidage refait dessus", { L: L, pris: pris });
+    // Rôles inversés : l'ancien trajet (tout droit) devient l'autre, dessiné sur son seul écart C → E (60 m).
+    await page.evaluate(function () { const m = document.getElementById("kta-itinerary-modal"); if (m) m.remove(); });
+    d = await dessin(page);
+    verifier(!!pris.trace && pris.trace.proprio === "retenu" && Math.abs(d.m - 60) < 0.5 && pres(d.debut, [60, 0]) &&
+      pres(d.fin, [120, 0]) && d.allume, "après Prendre : rôles inversés, l'ancien trajet dessiné sur son écart (" + d.m +
+      " m, C → E), bouton allumé", { d: d, trace: pris.trace && pris.trace.proprio });
+    // Recalcul depuis la position (30 m) : l'autre suit le nouveau trajet, rien n'est dessiné derrière soi.
+    const rec = await page.evaluate(async function () {
+      const o = window.__ia;
+      const r = await window.itineraireReplanifierDepuis(o.x + 30 * o.e, o.y, 0, { discret: true });
+      return { ok: !!(r && r.ok) };
+    });
+    await page.waitForTimeout(300);
+    d = await dessin(page);
+    verifier(rec.ok && d.proprio === "retenu" && Math.abs(d.m - 60) < 0.5 && pres(d.debut, [60, 0]),
+      "recalcul depuis la position : l'autre suit (" + d.m + " m, C → E), pas de trace derrière soi", { rec: rec, d: d });
+    await yAller(page);
+    d = await dessin(page);
+    verifier(!d.proprio && d.n === 0 && !d.allume, "nouveau « Y aller » : l'autre itinéraire est effacé", d);
+    // L'autre ne s'écarte plus du trajet suivi (même trajet pris par ailleurs) : il disparaît, bouton éteint.
+    await comparerAvec(page, ["eviterChatieres"]);
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]');
+    await page.waitForTimeout(300);
+    const avantConf = await dessin(page);
+    await page.evaluate(function () {
+      const it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+      const autre = window.ItiAlternative.trace().points.map(function (q) { return Object.assign({}, q); });
+      window.itineraireActiverRoad(Object.assign({}, it, { points: autre }), { silencieux: true });
+    });
+    await page.waitForTimeout(300);
+    d = await dessin(page);
+    verifier(avantConf.proprio === "retenu" && !d.proprio && d.n === 0 && !d.allume,
+      "l'autre confondu avec le trajet suivi : il disparaît, bouton éteint", { avant: avantConf, d: d });
     verifier(pPris.eviterChatieres === true && pris.coche, "la case est écrite : cochée dans la fenêtre Itinéraire", { prefs: pPris, pris: pris });
     await page.evaluate(function () { const m = document.getElementById("kta-itinerary-modal"); if (m) m.remove(); });
     await prefs(page, { eviterChatieres: false });
@@ -471,22 +563,54 @@ async function suite(nav) {
     let pa = await geo();
     const pastGeo = await page.evaluate(function () {
       const p = document.getElementById("kta-guid-pastille");
-      const r = p ? p.getBoundingClientRect() : null;
+      const r = p ? p.getBoundingClientRect() : null, x = p && p.querySelector(".kta-guid-fermer");
+      const rx = x ? x.getBoundingClientRect() : null;
       return r ? { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height),
-        texte: p.textContent.trim(), attendu: window.I18n.t("iti.alt.btn") } : null;
+        texte: p.textContent.trim(), attendu: window.I18n.t("iti.alt.btn"),
+        croix: rx ? { w: Math.round(rx.width), h: Math.round(rx.height), droite: rx.right >= r.right - 4, ico: !!x.querySelector(".kta-ico-x"),
+          nom: x.getAttribute("aria-label"), attendu: window.I18n.t("guid.pastille.fermer") } : null } : null;
     });
     verifier(!pa.bandeau && pa.pastille && pastGeo && pastGeo.h >= 32 && pastGeo.t < 140 && pastGeo.l >= 0 && pastGeo.r <= pa.w &&
       pastGeo.texte === pastGeo.attendu, "guidage coupé : pastille « " + (pastGeo && pastGeo.texte) + " » en haut (≥ 32 px)", { pa: pa, g: pastGeo });
+    const cx = pastGeo && pastGeo.croix;
+    verifier(!!cx && cx.w >= 32 && cx.h >= 32 && cx.droite && cx.ico && cx.nom === cx.attendu,
+      "pastille : croix à droite (icône x, ≥ 32 px, « " + (cx && cx.nom) + " »)", pastGeo);
     // Les toasts du haut (passent devant, quelques secondes) : retirés pour la capture seulement.
     await page.evaluate(function () { document.querySelectorAll(".kta-toast").forEach(function (t) { t.remove(); }); });
     await capture(page, "a10-pastille-390");
-    await page.click("#kta-guid-pastille");
+    await page.click("#kta-guid-pastille .kta-guid-pastille-ouvrir");
     await attendre(page, function () { return !!document.getElementById("kta-iti-alt-fenetre"); }, 5000).catch(function () {});
     const fp = await page.evaluate(function () {
       return { fen: !!document.getElementById("kta-iti-alt-fenetre"), pastille: document.getElementById("kta-guid-pastille").style.display !== "none" };
     });
     verifier(fp.fen && !fp.pastille, "toucher la pastille : la fenêtre des évitements, pastille rangée", fp);
-    await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="annuler"]');
+    // Comparer puis Garder : l'autre reste dessiné, la pastille revient allumée ; sa croix efface pastille + autre.
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-passage="eviterChatieres"]');
+    await page.click('#kta-iti-alt-fenetre [data-iti-alt-fen="comparer"]');
+    await attendre(page, function () { return window.ItiAlternative.etat().comparaison; }, 15000).catch(function () {});
+    await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]');
+    await page.waitForTimeout(400);
+    d = await dessin(page);
+    pa = await geo();
+    verifier(d.proprio === "retenu" && Math.abs(d.m - 110) < 0.5 && pa.pastille && d.pastilleAllumee && !pa.bandeau,
+      "guidage coupé, après Garder : pastille revenue allumée, l'autre dessiné (" + d.m + " m)", { d: d, pa: pa });
+    await page.evaluate(function () { document.querySelectorAll(".kta-toast").forEach(function (t) { t.remove(); }); });
+    await capture(page, "a10b-pastille-allumee-390");
+    await page.click("#kta-guid-pastille .kta-guid-fermer");
+    await page.waitForTimeout(300);
+    d = await dessin(page);
+    pa = await geo();
+    L = await longueur(page);
+    const prefG = await page.evaluate(function () { return window.ItiGuidage.getPref(); });
+    verifier(!pa.pastille && !d.proprio && d.n === 0 && L === 120 && prefG === "jamais",
+      "croix de la pastille : pastille et autre itinéraire effacés, itinéraire et réglage du guidage inchangés", { d: d, pa: pa, L: L, prefG: prefG });
+    await page.evaluate(function () { window.ItiGuidage.rafraichir(); });
+    await page.waitForTimeout(300);
+    pa = await geo();
+    verifier(!pa.pastille, "pastille écartée : ne revient pas pour cet itinéraire", pa);
+    await yAller(page);
+    pa = await geo();
+    verifier(pa.pastille, "nouveau « Y aller » : la pastille revient", pa);
     await page.evaluate(function () { window.ItiGuidage.setPref("auto"); window.__iaSansPos = true; });
     await yAller(page);
     pa = await geo();
@@ -560,9 +684,12 @@ async function suite(nav) {
         await new Promise(function (r) { setTimeout(r, 1500); });
         const st = K.etat();
         return { alt: (st.rubans && st.rubans.itineraireAlternatif) || 0, iti: (st.rubans && st.rubans.itinerary) || 0,
-          actions: st.bandeau && st.bandeau.actions, affiche: st.bandeau && st.bandeau.affiche };
+          altM: Math.round(st.itiAlternatifM * 10) / 10, actions: st.bandeau && st.bandeau.actions, affiche: st.bandeau && st.bandeau.affiche };
       });
+      const d2 = await dessin(page);
       verifier(v3.alt > 0 && v3.iti > 0, "vue 3D : itinéraire et pointillé de l'autre sortie dessinés", v3);
+      verifier(d2.m > 50 && d2.m < 125 && Math.abs(v3.altM - d2.m) < 0.5,
+        "autre sortie : seul l'écart dessiné, carte " + d2.m + " m = ruban 3D " + v3.altM + " m", { v3: v3, d2: d2 });
       verifier(v3.affiche && (v3.actions || []).indexOf("alternative") >= 0, "vue 3D : la ligne de l'autre sortie dans le bandeau", v3);
       await capture(page, "b2-vue3d-carrefour-390");
       // Vue d'en haut (Édition) : les deux rubans se voient ensemble pour la capture.
@@ -666,11 +793,27 @@ async function suite(nav) {
       const st = window.KtaVue3D.etat();
       return (st.rubans && st.rubans.itineraireAlternatif) || 0;
     });
+    v3a.altM = await page.evaluate(function () { return Math.round(window.KtaVue3D.etat().itiAlternatifM * 10) / 10; });
+    verifier(Math.abs(v3a.altM - 110) < 0.5, "vue 3D : le ruban magenta ne couvre que l'écart (" + v3a.altM + " m sur 170)", v3a);
     v3a.choix = await dessus('#kta-iti-alt-bandeau [data-iti-alt="prendre"]');
     await capture(page, "a8-vue3d-comparaison-390");
     verifier(v3a.bandeau && v3a.fenetre && v3a.choix && v3a.ruban > 0,
       "vue 3D : bouton sous la croix du bandeau, fenêtre et choix au premier plan, autre trajet en tirets dans la scène", v3a);
     await page.click('#kta-iti-alt-bandeau [data-iti-alt="garder"]').catch(function () {});
+    await page.waitForTimeout(1200);
+    const g3 = await page.evaluate(function () {
+      return { proprio: (window.ItiAlternative.trace() || {}).proprio, altM: Math.round(window.KtaVue3D.etat().itiAlternatifM * 10) / 10,
+        allume: (document.querySelector("#kta-vue3d .kta-guid-evitements") || { getAttribute: function () { return ""; } })
+          .getAttribute("aria-pressed") === "true" };
+    });
+    verifier(g3.proprio === "retenu" && Math.abs(g3.altM - 110) < 0.5 && g3.allume,
+      "vue 3D, après Garder : l'autre reste en tirets sur son seul écart (" + g3.altM + " m), bouton allumé", g3);
+    // Vue d'en haut (Édition, celle de l'ouverture) reculée : les deux trajets ensemble pour la capture.
+    await page.evaluate(function () { window.KtaVue3D.zoomer(2); });
+    await page.waitForTimeout(1500);
+    await capture(page, "a8b-vue3d-autre-garde-dessus-390");
+    await page.evaluate(function () { window.KtaVue3D.zoomer(0.5); });
+    await page.waitForTimeout(600);
     // Vue 3D, guidage coupé : la pastille, dans la vue et au premier plan.
     await page.evaluate(function () { window.ItiGuidage.setPref("jamais"); });
     await yAller(page);
@@ -750,7 +893,12 @@ async function suite(nav) {
         await new Promise(function (r) { setTimeout(r, 300); });
         obs.disconnect();
         const ia = window.ItiAlternative.etat();
-        return { prop: prop, delaiMs: delaiMs, plusLongue: longues.length ? Math.max.apply(null, longues) : 0,
+        // Coût des écarts dessinés (ItiAlternative.ecarts, refait à chaque montrer), au même ralentissement.
+        const tr = window.ItiAlternative.trace(), it = window.getRoads().find(function (r) { return r.type === "itinerary"; });
+        const te = performance.now();
+        if (tr && it) window.ItiAlternative.ecarts(tr.points, it.points);
+        const ecartsMs = Math.round(performance.now() - te);
+        return { prop: prop, delaiMs: delaiMs, ecartsMs: ecartsMs, plusLongue: longues.length ? Math.max.apply(null, longues) : 0,
           nbSup50: longues.filter(function (d) { return d > 50; }).length, examens: ia.examens - avant,
           tranches: ia.tranches };
       });

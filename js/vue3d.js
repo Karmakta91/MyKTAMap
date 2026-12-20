@@ -591,14 +591,15 @@
   // du niveau affiché, sinon un itinéraire au −1 (tracé sans `level` = 0) disparaissait tout entier.
   // Chaque morceau garde l'abscisse (px, depuis le début du trajet, tronçons des autres niveaux compris) de ses
   // points : chevrons de sens réguliers d'un morceau et d'une tuile à l'autre.
-  // L'autre trajet comparé (itiAlternative.js > trace) suit la même découpe, marqué `alternative` : pointillé sans
-  // chevrons (_rubanIti), hors de la mini-carte.
+  // L'autre trajet comparé (itiAlternative.js > trace) : ses écarts seulement (`morceaux`, là où il quitte le trajet
+  // suivi), même découpe, marqués `alternative` : pointillé sans chevrons (_rubanIti), hors de la mini-carte.
   function _itiDuNiveau(sessionRoads, niveau) {
     const itiDuNiveau = [];
     if (!_permisGreffe("itineraire")) return itiDuNiveau;
     const IA = window.ItiAlternative, alt = IA && typeof IA.trace === "function" ? IA.trace() : null;
-    const roads = alt ? sessionRoads.concat([{ type: "itinerary", alternative: true, points: alt.points }])
-      : sessionRoads;
+    const roads = alt ? sessionRoads.concat((alt.morceaux || []).map(function (m) {
+      return { type: "itinerary", alternative: true, points: m };
+    })) : sessionRoads;
     roads.forEach(function (r) {
       if (r.type !== "itinerary" || !Array.isArray(r.points)) return;
       const defaut = Number.isInteger(r.level) ? r.level : 0;

@@ -674,8 +674,16 @@
   // construites, montrées et jetées comme elles (_gererTuiles), seules refaites quand seul l'itinéraire change
   // (_refaireIti). Posées après _reprendreTuiles, elles ne sont jamais reprises : un trajet neuf peut garder le
   // compte de segments et l'emprise d'une tuile.
+  // e.itiAlternatifM : longueur (m) de l'autre trajet confiée au ruban (ses écarts au niveau affiché ; checkup).
   function _poserTuilesIti(iti) {
     const e = _e, taille = e.tuilesActives ? TUILE : 0;
+    e.itiAlternatifM = iti.reduce(function (s, r) {
+      if (!r.alternative) return s;
+      for (let i = 1; i < r.points.length; i++) {
+        s += Math.hypot(r.points[i].x - r.points[i - 1].x, r.points[i].y - r.points[i - 1].y) / e.sc;
+      }
+      return s;
+    }, 0);
     _indexer({ structures: [], zones: [], roads: iti, points: [] }, e.sc, taille).forEach(function (t, k) {
       t.iti = true; t.cle = "i:" + k;
       e.tuiles.set(t.cle, t);

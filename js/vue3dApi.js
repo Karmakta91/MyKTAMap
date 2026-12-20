@@ -867,6 +867,7 @@
       rendu: e.rendu, poiMasques: e.poiMasques, zonesDecoupees: e.zonesDecoupees, rideaux: e.rideaux.slice(),
       facesRemblais: e.facesRemblais, facesEboulis: e.facesEboulis, zonesCreusees: e.zonesCreusees || 0,
       volumesIti: (e.volumesIti || []).length, rubans: Object.assign({}, e.rubans),
+      itiAlternatifM: e.itiAlternatifM || 0,
       liseres: Object.assign({}, e.liseres), arcs: _etatArcs(),
       piliersBras: e.piliersBras ? Object.fromEntries(e.piliersBras) : {},
       zonesTube: e.zonesTube, poiTube: e.poiTube, halos: e.halos,

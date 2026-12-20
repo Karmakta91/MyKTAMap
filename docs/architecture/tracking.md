@@ -1538,6 +1538,26 @@ demi-tours en 350 m sous 4 m de bruit).
   par `montrer` (style canon `calcules/itinerary-alt` : magenta de la charte en points ronds sur un halo sombre, pour le
   distinguer du bleu de l'itinéraire suivi — décision produit, QCM du 20/12/2026) et rendu à la vue 3D par `trace()` +
   `kta:itiAlternativeChange` (ruban en tirets sans chevrons, `vue3d.js > _rubanAlternatif`, hors mini-carte).
+  **Écarts seulement** (⚠️ contrat, décision produit) : `ItiAlternative.ecarts(alt, ref)` ne garde de l'autre trajet
+  que ses tronçons à plus de 1 m du trajet suivi (même niveau ; examen tous les 0,5 m, segments proches cherchés une
+  fois par segment dans un index en mailles de 8 m), en 2D (`montrer`, une polyligne à plusieurs morceaux) comme en 3D (`trace().morceaux`, `vue3d.js > _itiDuNiveau`) :
+  du magenta posé sur le bleu là où les deux passent par les mêmes galeries brouillait la lecture. Chaque écart est
+  prolongé à ses deux bouts jusqu'au point où les deux se touchent (0,1 m), 3 m au plus : il part du trait bleu et y
+  revient, sans trou ni chevauchement ; un écart de moins de 1 m est ignoré (bruit de calage). Entièrement confondu :
+  rien n'est dessiné. La comparaison chiffrée compte les trajets entiers. Même règle pour l'autre sortie d'un
+  carrefour (référence : l'itinéraire suivi). La vue 3D expose la longueur confiée au ruban (`etat().itiAlternatifM`).
+  🩸 Coût : refait à chaque `montrer`, dans la même tâche que le tracé et le bandeau ; un examen à chaque échantillon
+  (0,25 m, 9 mailles) coûtait 15 ms au processeur ×4 et faisait passer cette tâche au-dessus de 50 ms sur le réseau
+  dense du checkup ; 3 ms aujourd'hui (`ecartsMs` du checkup).
+  **Après le choix** (⚠️ contrat, décision produit) : le panneau se referme, l'autre trajet **reste dessiné**
+  (`proprio: "retenu"`, ses écarts seulement) — **Garder** garde l'alternatif à l'écran, **Prendre** inverse les rôles
+  (l'ancien trajet devient l'autre). On n'en suit qu'un ; l'autre montre, en arrivant à un carrefour, qu'un autre
+  passage existe. Il suit les recalculs du trajet suivi vers la même arrivée (à 3 m près ; disparaît s'il ne s'en
+  écarte plus) et s'efface par « Masquer l'autre itinéraire » (fenêtre des évitements), la croix de la pastille, un
+  nouveau « Y aller », l'itinéraire effacé ou remplacé vers une autre arrivée, une sortie d'urgence, une évacuation
+  ou un parcours d'équipe. Tant qu'il est là : le bouton « Évitements » (bandeau et pastille) est **allumé**
+  (`aria-pressed="true"`, fond et liseré doré) et la fenêtre commence par « Masquer l'autre itinéraire », son bouton
+  principal devient « Comparer à nouveau » ; aucune autre sortie de carrefour n'est examinée (`carrefour` rend null).
   **À la demande** (décision produit, QCM du 20/12/2026) : ⚠️ contrat — un bouton `.kta-guid-evitements` (icône
   `split`, « Évitements et autres itinéraires ») **sous la croix** du bandeau de guidage, même colonne
   (`.kta-guid-cote`), carte et vue 3D (bandeau unique), tout le trajet durant ; caché en urgence, évacuation, parcours
@@ -1559,7 +1579,9 @@ demi-tours en 350 m sous 4 m de bruit).
   coupé par sa croix, position inconnue), l'itinéraire de « Y aller » (`ItiAlternative.retenirYAller`, suivi s'il est
   remplacé par Prendre) a une pastille « Évitements » en haut, centrée sous l'en-tête (vue 3D : sous sa rangée du
   haut), qui ouvre la même fenêtre depuis le départ ; effacée dès que le bandeau revient, pendant la fenêtre ou la
-  comparaison, quand l'itinéraire change ; jamais en urgence. **Eau profonde** (`avertirEauProfonde`) : sans la case
+  comparaison, quand l'itinéraire change ; jamais en urgence. Sa **croix** (`.kta-guid-fermer`, icône `x`, ≥ 32 px,
+  `ItiAlternative.ecarterPastille`) l'écarte pour cet itinéraire et efface l'autre trajet resté dessiné ; ni le
+  guidage ni l'itinéraire ne changent ; le prochain « Y aller » la rend. **Eau profonde** (`avertirEauProfonde`) : sans la case
   « Éviter : eau » de son cran, l'eau ne fait pas détourner (`multilevel-pathfinding.md`) ; un itinéraire de « Y aller » ou
   enregistré par la fenêtre Itinéraire qui traverse au moins 0,5 m d'eau Profonde ouvre une fois une petite fenêtre
   (jamais une alerte ni un toast) : **Éviter** compare avec le cran Profonde coché en plus, **Continuer** ne change rien ; jamais en
