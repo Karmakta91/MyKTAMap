@@ -2692,8 +2692,12 @@ icônes.
   libre. Bandeau absent juste après « Y aller » (guidage coupé, position inconnue) : pastille `.kta-guid-pastille`
   centrée sous l'en-tête (2D) ou sous la rangée du haut (`--kta-v3d-sous-rangee`, 3D), deux cibles de 36 px :
   `.kta-guid-pastille-ouvrir` et sa croix `.kta-guid-fermer` (icône `x`) à droite — `tracking.md` § Guidage. Bouton
-  « Évitements » allumé (bandeau et pastille, `aria-pressed="true"`) : fond `--kta-accent-fond`, liseré intérieur
-  `--kta-accent`, icône `--kta-accent-texte` (un autre itinéraire reste dessiné). Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
+  « Évitements » allumé (bandeau et pastille, `aria-pressed="true"`, un autre itinéraire reste dessiné) : icône et
+  libellé `--kta-accent-texte` ; le liseré suit la forme qui l'entoure, jamais un rectangle sur un bord — dans le
+  bandeau, anneau arrondi `--kta-accent` en retrait sur fond `--kta-accent-fond` (`::after`) ; dans la pastille, fond
+  `--kta-accent-fond` et liseré `--kta-accent` sur la pilule entière, croix comprise (`:has`), filet
+  `--kta-accent-bord` avant la croix. Focus clavier : anneau `--kta-focus` en retrait (l'`overflow` de la pastille
+  rognerait un anneau extérieur), qui suit la moitié de pilule de chaque bouton. Son `top` est posé par `_majSousHaut` sous la rangée **seule** (🩸 posé sous
   `--kta-v3d-sous-haut`, qui le compte, il descendait à chaque appel) ; les toasts et la fiche passent dessous. Ce
   qu'il dit : `vue3d.md` § Guidage.
   Bandeau 2D et écran XL : même encart sous la consigne (12,5 px, `--kta-texte-2`, filet `--kta-bordure` en 2D),

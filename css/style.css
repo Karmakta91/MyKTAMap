@@ -20025,7 +20025,7 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
 }
 .kta-guid-cote .kta-guid-fermer { flex: 1 1 auto; min-height: 34px; border-left: 0; }
 .kta-guid-evitements {
-  flex: 1 1 auto; width: 38px; min-height: 34px; padding: 0;
+  position: relative; flex: 1 1 auto; width: 38px; min-height: 34px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   background: none; border: 0; border-top: 1px solid var(--kta-bordure);
   color: var(--kta-interaction); cursor: pointer;
@@ -20033,12 +20033,33 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
 .kta-guid-evitements:hover { color: var(--kta-texte); }
 .kta-guid-evitements .kta-ico { width: 18px; height: 18px; }
 /* Bouton « Évitements » allumé (bandeau et pastille) : un autre itinéraire reste dessiné après le choix ; la fenêtre
-   des évitements propose alors de le masquer (itiAlternative.js > ouvrirFenetre). */
+   des évitements propose alors de le masquer (itiAlternative.js > ouvrirFenetre). Icône et libellé dorés ; le liseré
+   suit la forme de ce qui l'entoure, jamais un rectangle posé sur un bord : dans le bandeau, un anneau arrondi en
+   retrait (::after, loin du cadre doré et des filets ; un border-radius sur le bouton courberait son filet du haut) ;
+   dans la pastille, le liseré et le fond passent à la pilule entière, croix comprise (:has ; sans :has, le doré seul).
+   🩸 Pas de box-shadow inset sur le bouton de la pastille : rectangle rogné par l'arrondi à gauche, trait devant la
+   croix à droite. */
 .kta-guid-evitements[aria-pressed="true"], .kta-guid-pastille-ouvrir[aria-pressed="true"] {
-  background: var(--kta-accent-fond); color: var(--kta-accent-texte); box-shadow: inset 0 0 0 2px var(--kta-accent);
+  color: var(--kta-accent-texte);
 }
 .kta-guid-evitements[aria-pressed="true"] .kta-ico, .kta-guid-pastille-ouvrir[aria-pressed="true"] .kta-ico {
   color: var(--kta-accent-texte);
+}
+.kta-guid-evitements[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 8px; pointer-events: none;
+  background: var(--kta-accent-fond); border: 2px solid var(--kta-accent);
+}
+.kta-guid-pastille:has(.kta-guid-pastille-ouvrir[aria-pressed="true"]) {
+  background: linear-gradient(var(--kta-accent-fond), var(--kta-accent-fond)), var(--kta-surface);
+  border-color: var(--kta-accent); outline: 1px solid var(--kta-accent);
+}
+.kta-guid-pastille:has(.kta-guid-pastille-ouvrir[aria-pressed="true"]) .kta-guid-fermer {
+  border-left-color: var(--kta-accent-bord);
+}
+/* Focus clavier : anneau --kta-focus EN RETRAIT (l'overflow de la pastille rognerait un anneau extérieur) ; dans la
+   pastille, il suit la moitié de pilule de chaque bouton (leur border-radius). */
+.kta-guid-cote button:focus-visible, .kta-guid-pastille button:focus-visible {
+  outline: 2px solid var(--kta-focus); outline-offset: -3px;
 }
 /* Pastille « Évitements » de secours (itiGuidage.js > _majPastille) : à la place du bandeau quand il manque
    (guidage coupé, position inconnue), sous l'en-tête et centrée entre les colonnes de boutons ; jamais en bas.
@@ -20053,11 +20074,12 @@ html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
 }
 .kta-guid-pastille-ouvrir {
   min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 14px;
-  background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+  background: none; border: 0; border-radius: 999px 0 0 999px; color: inherit; font: inherit; cursor: pointer;
 }
 .kta-guid-pastille .kta-ico { width: 16px; height: 16px; color: var(--kta-interaction); }
 .kta-guid-pastille .kta-guid-fermer {
   min-height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 2px 0 0;
+  border-radius: 0 999px 999px 0;
 }
 .kta-guid-pastille .kta-guid-fermer .kta-ico { color: var(--kta-texte-3); }
 .kta-guid-pastille .kta-guid-fermer:hover .kta-ico { color: var(--kta-texte); }
