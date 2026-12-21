@@ -471,8 +471,9 @@ const ON = { serverConnection: { state: "on", api: "https://api.exemple.org", mo
     const U = lire("js/utils.js");
     t("fiches de session : l'uid de l'objet est porté par la fiche (point + tracé/zone/structure)",
       /data-kta-uid="' \+ _escAttr\(point\.uid\)/.test(U) && /data-kta-uid="' \+ _esc\(_uid\)/.test(U));
-    // Fiche d'un point rendue pour de vrai (fonction extraite de utils.js, dépendances simulées).
-    const src = U.slice(U.indexOf("function buildPointPopupHtml("), U.indexOf("window.buildPointPopupHtml = buildPointPopupHtml;"));
+    // Fiche d'un point rendue pour de vrai (fonctions extraites de utils.js : haut commun de la fiche, puis la fiche ;
+    // dépendances simulées).
+    const src = U.slice(U.indexOf("function ktaFichePointTeteHtml("), U.indexOf("window.buildPointPopupHtml = buildPointPopupHtml;"));
     const cf = vm.createContext({ window: { ktaEsc: (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";"),
       I18n: { t: (k) => k } }, _planXyToGps: () => null, _formatGps: () => "", _icoFiche: () => "" });
     vm.runInContext(src + ";window.f = buildPointPopupHtml;", cf);

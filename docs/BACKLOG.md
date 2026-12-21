@@ -82,13 +82,6 @@
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
-- **Fiche d'un POI sur la carte de l'accueil : plus complète** — aujourd'hui nom, description courte, tag (et la ligne
-  GPS en v2.37.0). Ajouter au moins la description entière, les photos du point et un bouton « Ouvrir le plan sur ce
-  point » ; reprendre le rendu de la fiche du plan plutôt que d'en écrire une deuxième. Demande KARMA 06/12/2026.
-  `qui: Claude · action: topo (contenu, ce qui est lisible sans ouvrir le plan) puis lot
-  · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
-  · taille: S · id: home-fiche-poi`
-
 - **Carte 2D : structures d'un niveau qui recoupe le niveau affiché** — au niveau du dessus d'un niveau haut (plancher
   entre les deux), les piliers du dessous qui montent jusqu'en haut arrêtent le pas en 3D (vue3dNiveaux.js >
   _niveauxQuiBloquent) mais n'apparaissent pas sur la carte de ce niveau. Les montrer en grisé, non éditables. KARMA 06/12/2026.

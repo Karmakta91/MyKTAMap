@@ -3808,6 +3808,8 @@
   "osm_home.offline.title": "Offline",
   "osm_home.poi.levelSuffix": " · level {lvl}",
   "osm_home.poi.noName": "(no name)",
+  "osm_home.poi.ouvrirPlan": "Open the map on this point",
+  "osm_home.poi.ouvrirPlanTitre": "Open “{plan}”, centred on this point, with its card open",
   "osm_home.select.title": "Select a georeferenced map",
   "osm_home.tagchip.all": "All",
   "osm_home.tagchip.count": "{count} POI",

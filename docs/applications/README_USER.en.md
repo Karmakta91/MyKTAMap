@@ -946,6 +946,7 @@ By default, the route crosses only one border (your map and the destination map)
 The Map view lays your **georeferenced** maps over the OpenStreetMap map, with their points, paths, zones and structures, in your legend colours. It is **on by default**: the background map comes from OpenStreetMap, which therefore sees the areas you look at; no data from your maps leaves the device. To turn it off: ⚙️ Configuration.
 
 - **On the home screen**, the **🌍 Map view** widget; its **⛶** button opens the OSM mode full screen.
+- **Card of a point on the home screen map**: tapping a point shows its full description, its tag and level, its GPS position and its photos (those of its card, stored on this device; photos shipped in a map are added once it has been opened). **Open the map on this point** opens the map centred on it, at its level, with its card open. On a phone, it opens in a window like the card on the map (**Open cards in a window** box).
 - **On a map**, the **🌍** button in the top bar does not open the Map view: it puts a basemap **under** the map (“Basemap under the map”, below). Rescue Mode still opens the Map view window.
 - A map only shows up once it has been **opened at least once**: that is when the app reads its georeferencing.
 - **Offline**: **💾 Save Offline** downloads the tiles of the visible area in advance.

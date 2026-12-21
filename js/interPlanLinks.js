@@ -976,8 +976,10 @@
 
   // ── Navigation : goTo générique + pile de retour ──────────
   // goTo(planId, target, opts), utilisé par les liaisons (naviguerVers), le bouton ↩️ Retour et la recherche
-  // multi-plans. target = { x, y, level?, tag?, zoom?, label?, planName? } ; opts = { confirm: bool
+  // multi-plans. target = { x, y, level?, tag?, zoom?, label?, planName?, uid?, fiche? } ; opts = { confirm: bool
   // (mini-modale avant changement), noStack: bool (ne pas empiler l'origine : le retour lui-même) }.
+  // `fiche` (« Ouvrir le plan sur ce point » de la carte de l'accueil) : à l'arrivée, niveau du point rendu actif et
+  // sa fiche ouverte (marqueur retrouvé par `uid`, sinon à x / y exacts : _ouvrirFicheCible).
   function goTo(planId, target, opts) {
     opts = opts || {};
     const plan = window.PlanRegistry ? window.PlanRegistry.findById(planId) : null;
@@ -994,7 +996,8 @@
       _annoncerDepart();
       if (window.map) try { window.map.closePopup(); } catch(e) {}
       _pendingTarget = { x: target.x, y: target.y, level: target.level,
-                         tag: target.tag, zoom: target.zoom, samePlan: true };
+                         tag: target.tag, zoom: target.zoom, samePlan: true,
+                         uid: target.uid, fiche: !!target.fiche };
       _pendingConsumed = false;
       _consumePendingTarget();
       return;
@@ -1015,7 +1018,8 @@
       _pendingTarget = target
         ? { x: target.x, y: target.y, level: target.level,
             tag: target.tag, zoom: target.zoom,
-            recale: !!opts.recalerTracker }
+            recale: !!opts.recalerTracker,
+            uid: target.uid, fiche: !!target.fiche }
         : null;
       _pendingConsumed = false;
       try {
@@ -1214,8 +1218,13 @@
     _pendingTarget = null;
 
     // Bascule de niveau : un portail amène AU niveau du point cible (sinon, sur un plan multi-niveau affiché à un
-    // autre niveau, le POI reste invisible, opacité 0).
-    if (Number.isInteger(t.level) && window.APP_CONFIG
+    // autre niveau, le POI reste invisible, opacité 0). Une fiche visée rend son niveau ACTIF, même déjà affiché :
+    // on arrive pour travailler sur ce point.
+    if (t.fiche && Number.isInteger(t.level) && window.APP_CONFIG && window.APP_CONFIG.multiLevel === true
+        && window.APP_CONFIG.activeLevel !== t.level && typeof window.ktaSetActiveLevel === "function") {
+      try { window.ktaSetActiveLevel(t.level, { source: "fiche-visee" }); }
+      catch(e) { console.warn("[InterPlanLinks] niveau de la fiche visée :", e); }
+    } else if (Number.isInteger(t.level) && window.APP_CONFIG
         && Array.isArray(window.APP_CONFIG.visibleLevels)
         && window.APP_CONFIG.visibleLevels.indexOf(t.level) === -1
         && typeof window._changerNiveauActif === "function") {
@@ -1247,7 +1256,7 @@
     // (setView silencieux) pour garder la vue finale.
     _panEtFlash(t, true);
     setTimeout(function() { _panEtFlash(t, false); }, 1600);
-    setTimeout(function() { _panEtFlash(t, false); }, 2600);
+    setTimeout(function() { t.dernierePasse = true; _panEtFlash(t, false); }, 2600);
 
     // Retour vers l'origine proposé (bouton 15 s) une fois l'arrivée peinte, pour TOUTES les navigations goTo ;
     // après un retour, il revient s'il reste des niveaux à dépiler.
@@ -1295,6 +1304,10 @@
       const latlng = window.convertCoord(t.x, t.y);
       const z = (typeof t.zoom === "number") ? t.zoom : window.map.getZoom();
       window.map.setView(latlng, z, { animate: false });
+      // Fiche visée : après le rendu (marqueurs hors vue rattachés au déplacement), à la DERNIÈRE passe seulement —
+      // une passe suivante recentrerait sur le point et pousserait hors de l'écran la bulle que Leaflet vient d'y
+      // faire tenir (autoPan).
+      if (t.fiche && (t.samePlan || t.dernierePasse)) setTimeout(function() { _ouvrirFicheCible(t); }, 150);
       if (withFlash) {
         const flash = L.circleMarker(latlng, {
           radius: 24, color: "#8cb4ff", fillColor: "#8cb4ff",
@@ -1303,6 +1316,32 @@
         setTimeout(function() { try { window.map.removeLayer(flash); } catch(e) {} }, 3500);
       }
     } catch(e) { console.warn("[InterPlanLinks] pan/flash échoué :", e); }
+  }
+
+  // Fiche du point visé (goTo, `fiche`) : marqueur de session (layerEditor) ou de calque (_ktaDataMarkers) par uid
+  // (une copie sur la carte d'abord), sinon le premier à x / y exacts (comme searchPoints > _ouvrirPopupEtFlash).
+  // Introuvable ou masqué (calque éteint, filtre) : la carte reste centrée sans fiche.
+  function _ouvrirFicheCible(t) {
+    const carte = window.map;
+    if (!carte || !window.APP_CONFIG) return;
+    const h = window.APP_CONFIG.imageHeight || 0;
+    const tous = [];
+    if (window.layerEditor && typeof window.layerEditor.eachLayer === "function") {
+      window.layerEditor.eachLayer(function(l) { tous.push(l); });
+    }
+    if (Array.isArray(window._ktaDataMarkers)) Array.prototype.push.apply(tous, window._ktaDataMarkers);
+    let parUid = null, parPos = null;
+    tous.forEach(function(m) {
+      if (!m || typeof m.getLatLng !== "function" || typeof m.getPopup !== "function" || !m.getPopup()) return;
+      if (t.uid && m._ktaUid === t.uid && (!parUid || (!parUid._map && m._map))) parUid = m;
+      if (!parPos) {
+        const ll = m.getLatLng();
+        if (Math.abs(ll.lng - t.x) < 0.5 && Math.abs((h - ll.lat) - t.y) < 0.5) parPos = m;
+      }
+    });
+    const m = parUid || parPos;
+    if (!m || !m._map) return;
+    try { m.openPopup(); } catch(e) { console.warn("[InterPlanLinks] fiche visée :", e); }
   }
 
   // Liens embarqués vus au popup (rempli par buildPopupHtml), pour naviguerVers vers un lien absent du registre.
