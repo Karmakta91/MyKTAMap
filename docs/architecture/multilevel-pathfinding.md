@@ -1213,7 +1213,8 @@ l'écart saisi fait foi, négatif compris) et leurs deux hauteurs ; les **niveau
 de la vue 3D (`vue3dNiveaux.js > _altitudeVoisin`, même dénivelé) et ses puits, escaliers et échelles, dessinés d'un niveau
 à l'autre à leur altitude réelle (`_etenduePassage`) ; l'**entremêlement** (écart négatif) : union des vides des
 niveaux montrés dans la tranche commune (une galerie du dessus y garde son sol et sa dalle), structures d'un niveau entremêlé qui arrêtent le pas (`vue3dNiveaux.js > _entreDe`,
-`_niveauxQuiBloquent` ; `vue3d.md` § Niveaux entremêlés et zones jonction). **Données incohérentes** : pour deux
+`_niveauxQuiBloquent` ; `vue3d.md` § Niveaux entremêlés et zones jonction) ; sur la carte 2D, celles d'un niveau
+entremêlé non affiché, en grisé, dans les deux sens (même règle, `galerieEmprise.js > niveauxQuiRecoupent` ; `rendering-leaflet.md` § 0.2). **Données incohérentes** : pour deux
 niveaux qui se suivent dans la table avec un sol chacun (H au-dessus, B au-dessous), chevauchement = `sol(B) +
 hauteur(B) − sol(H)` (l'écart de B changé de signe quand H = B + 1), arrondi au mm ; un message par paire, le plus
 grave : **ordre** (`sol(H) ≤ sol(B)`), **noyé** (chevauchement ≥ la plus petite des deux hauteurs), **écart négatif**

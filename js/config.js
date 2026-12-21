@@ -1180,6 +1180,12 @@ function getPlanProfondeurs(planId) {
   return (duPlan && typeof duPlan === "object") ? duPlan : {};
 }
 
+// Sols, hauteurs ou planchers des niveaux changés : `kta:niveauxVerticauxChange` (la carte regrise les structures d'un
+// niveau entremêlé, structures.js > ktaPrevoirStructuresRecoupe).
+function _signalerNiveauxVerticaux() {
+  try { window.dispatchEvent(new CustomEvent("kta:niveauxVerticauxChange")); } catch (e) { /* vieux navigateur */ }
+}
+
 function setPlanProfondeurs(planId, table) {
   const pid = planId || window._currentLoadedPlanId || "default";
   if (!table || typeof table !== "object") return false;
@@ -1194,6 +1200,7 @@ function setPlanProfondeurs(planId, table) {
   const prefs = _readPlanPrefs(pid);
   prefs.niveauxProfondeur = propre;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   console.log("[Config] profondeurs (plan " + pid + ") →", propre);
   return true;
 }
@@ -1398,6 +1405,7 @@ function setHauteurNiveau(niveau, value, planId) {
   t[_cleNiveau(niveau)] = v;
   prefs.niveauxHauteur = t;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   return true;
 }
 
@@ -1414,6 +1422,7 @@ function setPlanHauteursNiveaux(planId, table) {
   delete prefs.hauteurGalerieM;
   if (Object.keys(garde).length) prefs.niveauxHauteur = garde; else delete prefs.niveauxHauteur;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   console.log("[Config] hauteurs des niveaux (plan " + pid + ") →", garde);
   return true;
 }
@@ -1433,6 +1442,7 @@ function setPlanPlanchersNiveaux(planId, table) {
   const prefs = _readPlanPrefs(pid);
   if (Object.keys(garde).length) prefs.niveauxPlancher = garde; else delete prefs.niveauxPlancher;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   console.log("[Config] planchers des niveaux (plan " + pid + ") →", garde);
   return true;
 }
@@ -1446,6 +1456,7 @@ function effacerReglagesNiveaux(planId) {
   delete prefs.niveauxPlancher;
   delete prefs.hauteurGalerieM;
   _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
   return true;
 }
 

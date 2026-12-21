@@ -89,13 +89,6 @@
   · fini: fiche de l'accueil avec description, photos et ouverture du plan sur le point, checkup vert · depuis: 06/12/2026
   · taille: S · id: home-fiche-poi`
 
-- **Carte 2D : structures d'un niveau qui recoupe le niveau affiché** — au niveau du dessus d'un niveau haut (plancher
-  entre les deux), les piliers du dessous qui montent jusqu'en haut arrêtent le pas en 3D (vue3dNiveaux.js >
-  _niveauxQuiBloquent) mais n'apparaissent pas sur la carte de ce niveau. Les montrer en grisé, non éditables. KARMA 06/12/2026.
-  `qui: Claude · action: topo (grisé, filtres, exports) puis lot · fini: au niveau du dessus, les
-  structures du niveau qui le recoupe se voient en grisé sans être éditables, checkup vert · depuis: 06/12/2026
-  · taille: S · id: carte-structures-recoupe`
-
 - **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
   la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
   le 18/12/2026. QCM du 21/12/2026 : 32 px au doigt seulement (pointeur tactile), PC à la souris inchangé.

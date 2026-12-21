@@ -2204,7 +2204,9 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   la tranche recoupe la nôtre **arrête le pas** (`_niveauxQuiBloquent` → `_juger`, `ktaSegmentsBloquesParStructure`
   au niveau de la structure), montrée ou non (masquer ne retire que le dessin) ; au-dessus ou au-dessous sans
   recouvrement, jamais. Hauteur d'une structure = celle de son niveau. Rendu galerie : rien (les structures n'y bloquent
-  pas). Tout le reste suit le niveau actif (suivi, panneaux, visée, passages, ▲▼).
+  pas). Tout le reste suit le niveau actif (suivi, panneaux, visée, passages, ▲▼). La règle est celle de la carte 2D
+  (`galerieEmprise.js > niveauxQuiRecoupent`, altitude par `altitude`, que `_altitudeVoisin` lit aussi) : la carte
+  grise les mêmes, dans les deux sens, quand leur niveau n'est pas affiché (`rendering-leaflet.md` § 0.2).
 - **Zone jonction** (zone de type `pente`, `KtaGalerie.penteDeZone`, décision produit ; mixte et structures, en galerie le tracé reste la
   galerie inclinée seule) : la galerie inclinée qui la traverse porte ses zones (`_pentesDuNiveau > p.zones`) ; toute
   place dans la zone est « sur la pente » (`_surPente > zone`), son sol et son plafond = projection sur le tracé

@@ -81,14 +81,11 @@
     return [l[i - 1], l[i + 1]].filter(Number.isInteger).filter(vu);
   }
 
-  // Altitude (m) du sol du niveau n au-dessus de celui de la scène, et son côté (_auDessus : l'ordre de ▲▼).
-  // 🩸 Données incohérentes (deux sols égaux, sol du dessus plus bas que celui du dessous : signalées dans la table des
-  // niveaux, profondeurNiveaux.js) : jamais du mauvais côté, au pire à la même altitude ; rien ne s'inverse.
+  // Altitude (m) du sol du niveau n au-dessus de celui de la scène, et son côté (l'ordre de ▲▼) : la règle de la carte
+  // (galerieEmprise.js > altitude, données incohérentes comprises).
   function _altitudeVoisin(n) {
-    const G = window.KtaGalerie, N = _e.niveau, dessus = _auDessus(n, N);
-    let dy = G && typeof G.denivele === "function" ? G.denivele(N, n) : 0;
-    if (!Number.isFinite(dy) || (dessus && dy < 0) || (!dessus && dy > 0)) dy = 0;
-    return { dy: dy, dessus: dessus };
+    const G = window.KtaGalerie;
+    return G && typeof G.altitude === "function" ? G.altitude(_e.niveau, n) : { dy: 0, dessus: _auDessus(n, _e.niveau) };
   }
 
   // Ce qui, hors du niveau, fait refaire un voisin : rendu, textures, données, filtres de la carte, greffe.
@@ -761,16 +758,15 @@
   }
 
   // Niveaux dont les structures arrêtent le pas au niveau actif : leur tranche [sol, plafond] recoupe la nôtre
-  // (décision produit), montrés ou non. Rendu galerie : aucun (les structures n'y bloquent pas).
+  // (décision produit), montrés ou non, des deux côtés. Rendu galerie : aucun (les structures n'y bloquent pas).
+  // ⚠️ contrat : la règle de la carte 2D (galerieEmprise.js > niveauxQuiRecoupent), qui grise les mêmes quand leur
+  // niveau n'est pas affiché.
   function _niveauxQuiBloquent() {
-    const e = _e, out = [];
-    if (!Number.isInteger(e.niveau) || e.rendu === "galerie") return out;
-    _niveauxEdition().forEach(function (n) {
-      if (n === e.niveau) return;
-      const a = _altitudeVoisin(n), y0 = Math.max(0, a.dy), y1 = Math.min(e.hauteur, a.dy + _hauteurDuNiveau(n));
-      if (y1 - y0 > ENTRE.eps) out.push(n);
-    });
-    return out;
+    const e = _e, G = window.KtaGalerie;
+    if (!Number.isInteger(e.niveau) || e.rendu === "galerie" || !G || typeof G.niveauxQuiRecoupent !== "function") {
+      return [];
+    }
+    return G.niveauxQuiRecoupent(e.niveau, _niveauxEdition(), e.hauteur).map(function (o) { return o.niveau; });
   }
 
   // Faces du dessous des dalles au-dessus du niveau actif (m, repère de la scène), montrées ou non (contrat de la
