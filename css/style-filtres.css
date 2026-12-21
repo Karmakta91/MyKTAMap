@@ -374,6 +374,17 @@
   font-style: italic;
 }
 
+/* Au doigt : toute cible de la fenêtre fait au moins 32 px de haut (décision produit : à la souris, la densité est
+   gardée ; police inchangée). Même règle que l'accueil (style.css). 🩸 APRÈS les règles de base, sélecteurs au moins
+   aussi précis qu'elles. 🛡️ scripts/smoke/checkup-cibles-accueil.js */
+@media (any-pointer: coarse) {
+  .kta-fp-lvl-btn,
+  .kta-fp-mini-btn,
+  .kta-fp-row-cb,
+  .kta-fp-boite .kta-btn,
+  .kta-fp-opacite input[type="range"] { min-height: 32px; }
+}
+
 /* Bouton custom L.Control ≡ — sizing only.
    🐛 v1.21.5-fix2 (KARMA "en mode sombre, je fond de l'icone filtre est blanc
    au lieu du fond habituel en mode sombre") : on NE force PAS color/background

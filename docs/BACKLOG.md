@@ -82,12 +82,6 @@
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
-- **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
-  la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
-  le 18/12/2026. QCM du 21/12/2026 : 32 px au doigt seulement (pointeur tactile), PC à la souris inchangé.
-  `qui: Claude · action: lot S dès qu'une place se libère · fini: cibles d'au moins 32 px au
-  doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
-
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.

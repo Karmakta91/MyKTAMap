@@ -20584,6 +20584,51 @@ button.kta-cfg-ligne-action {
   .kta-readme-toc-toggle { width: 32px; height: 40px; }
 }
 
+/* Accueil au doigt : toute cible d'au moins 32 px dans les deux sens (décision produit : à la souris, la liste garde
+   sa densité ; police inchangée, seule la boîte grandit). Pendant de la fenêtre Filtres (style-filtres.css). 🩸 Doit
+   rester APRÈS les règles de base (un @media n'ajoute aucune spécificité). ⚠️ Une zone étendue par un pseudo-élément
+   ne doit jamais dépasser sa ligne : elle prendrait le toucher de la voisine. 🛡️ scripts/smoke/checkup-cibles-accueil.js */
+@media (any-pointer: coarse) {
+  .plan-row-btn { width: 32px; height: 32px; }
+  .kta-plans-view-btn,
+  .kta-plans-head-btn,
+  .kta-osm-home-tag-chip,
+  .kta-plans-select-bar .kta-btn,
+  .kta-osm-defaut-ok,
+  .kta-footer-toggle,
+  .kta-osm-home-bandeau select,
+  .kta-osm-home-search input { min-height: 32px; }
+  .kta-plans-head-btn,
+  .kta-osm-home-bandeau .kta-osm-home-fullscreen { min-width: 32px; }
+  .kta-osm-home-tag-chip { border-radius: 16px; }   /* reste une pilule à 32 px de haut */
+  /* La rangée « Afficher les plans du site » prend la hauteur de sa carte : rien n'est ajouté que le manque. */
+  .loader-plans-filters { padding-top: 0; padding-bottom: 0; }
+  .loader-plans-filter-row { min-height: 32px; }
+  /* Pied de l'accueil et de la Vue carte : les lignes qui portent un lien passent à 32 px, et chaque lien reçoit une
+     zone transparente de 32 px de haut, contenue dans sa ligne (soulignement et badge de version restent collés au
+     texte). */
+  .kta-loader-copyright-line2,
+  .kta-loader-contact,
+  .kta-osm-home-attr { line-height: 32px; }
+  .kta-loader-copyright-version { line-height: 15px; }
+  .kta-loader-copyright a,
+  .kta-osm-home-attr a,
+  .kta-loader-copyright-version { position: relative; white-space: nowrap; }
+  .kta-loader-copyright a::after,
+  .kta-osm-home-attr a::after,
+  .kta-loader-copyright-version::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 32px;
+    transform: translateY(-50%);
+  }
+  .kta-cnx-chip { min-height: 32px; }
+  .kta-offline-dot { width: 32px; height: 32px; }
+}
+
 /* Titre du bandeau profil « Bienvenue, <pseudo> » : 2 lignes au plus, sinon le pseudo disparaissait sous
    l'ellipse dès 390 px (la salutation prend toute la ligne). */
 .kta-loader-profile-surnom {

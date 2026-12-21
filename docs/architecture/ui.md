@@ -2520,6 +2520,19 @@ Vue OSM de l'accueil (40 px de haut, pas en largeur : gap de 6 px) et pour le �
 Un PC sans écran tactile n'est pas concerné. Les choix de comportement (joystick ou pavé en vue 3D, fiche en fenêtre,
 plancher de dézoom) restent sur `pointer` : ils suivent l'outil principal, pas la taille d'une cible.
 
+**Accueil et fenêtre ≡ Filtres au doigt : 32 px au moins** (décision produit : à la souris, la liste de plans et la
+fenêtre gardent leur densité ; police jamais agrandie). Sous `any-pointer: coarse`, la boîte grandit là où la place le
+permet : boutons d'une ligne de plan et menu d'un dossier 32 × 32 (`.plan-row-btn`), bascule Tout / Dossiers,
+Nouveau dossier / Sélectionner, puces d'étiquette (pilule gardée), boutons de la barre de sélection, rangée « Afficher
+les plans du site » (la carte qui l'entoure perd son retrait vertical : elle ne grandit que du manque), sélecteur de
+plan, deux boutons étroits et recherche de la Vue carte, « J'ai compris », ▾ du pied ; dans Filtres, niveau actif,
+Tous / Actif seul / Tout afficher / Tout masquer, lignes à case des calques, boutons et curseur d'opacité. **Pied de
+l'accueil et de la Vue carte** : les lignes qui portent un lien passent à 32 px de haut et chaque lien (et le badge
+de version) reçoit un `::after` transparent de 32 px contenu dans sa ligne, soulignement et badge collés au texte ;
+pastille hors ligne et pastille de connexion à 32 px. Rien de coupé à 390 px ni en paysage tablette (1180 × 820,
+1366 × 1024 : la grille perd la hauteur prise par le pied, « Charger ce plan » reste visible). 🛡️
+`scripts/smoke/checkup-cibles-accueil.js` (Chromium et WebKit, zone sondée au pixel ; souris : tailles d'avant).
+
 ---
 
 ### 97. Légende : la SESSION se superpose au PLAN — et `updateCustomEntry` l'ignorait (v1.82.0)
