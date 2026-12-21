@@ -18,7 +18,8 @@
 //   CREUSABLES et dansCouloir(x, y, niveau) (Comblé et effondrement praticables dans l'emprise d'un tracé), ACCES / ACCES_DIM / PAROI (accès sans passage et
 //   formes de POI : formes et dimensions des volumes, formes posées sur la paroi), comblementPorte(x, y, ang, w,
 //   niveau, rendu) (pierre de taille d'un cavage), pente(r, niveau) / denivele(a, b) / demiPente(p, t) (galerie inclinée d'un tracé
-//   jonction vue d'un niveau, lue par vue3d.js), estZoneJonction(z) / penteDeZone(z) / zonesDePente(r) (zone jonction,
+//   jonction vue d'un niveau, lue par vue3d.js), altitude(de, vers) / niveauxQuiRecoupent(n, niveaux[, hN]) (niveaux
+//   entremêlés : vue 3D et carte 2D), estZoneJonction(z) / penteDeZone(z) / zonesDePente(r) (zone jonction,
 //   type `pente` : sa pente est celle du tracé jonction qui la traverse), memeObjet(a, b) (même tracé ou même zone,
 //   copies des calques comprises).
 // Modèle MIXTE (vue 3D par défaut) : chaque côté du tube est jugé à part ; une structure du niveau (intégrée ou
@@ -271,6 +272,33 @@
     let d = 0;
     for (let n = Math.min(a, b); n < Math.max(a, b); n++) d += _vertical(n).h + _vertical(n + 1).plancher;
     return b > a ? d : -d;
+  }
+
+  // Altitude (m) du sol du niveau `vers` au-dessus de celui du niveau `de`, et son côté (_auDessus).
+  // 🩸 Données incohérentes (deux sols égaux, sol du dessus plus bas que celui du dessous : signalées dans la table des
+  // niveaux, profondeurNiveaux.js) : jamais du mauvais côté, au pire à la même altitude ; rien ne s'inverse.
+  function altitude(de, vers) {
+    const dessus = _auDessus(vers, de);
+    let dy = denivele(de, vers);
+    if (!Number.isFinite(dy) || (dessus && dy < 0) || (!dessus && dy > 0)) dy = 0;
+    return { dy: dy, dessus: dessus };
+  }
+
+  // Niveaux de `niveaux` dont la tranche [sol, plafond] recoupe celle du niveau n (hauteur hN, absente = la sienne)
+  // → [{ niveau, dessus, y0, y1 (tranche commune, repère de n) }].
+  // ⚠️ contrat (décision produit) : la seule règle « une structure d'un autre niveau entre dans ma tranche ». Lue par
+  // la vue 3D (vue3dNiveaux.js > _niveauxQuiBloquent : ses structures arrêtent le pas) et par la carte 2D
+  // (structures.js > ktaRendreStructuresRecoupe : celles d'un niveau du dessous dessinées en grisé).
+  function niveauxQuiRecoupent(n, niveaux, hN) {
+    const out = [];
+    if (!Number.isInteger(n) || !Array.isArray(niveaux)) return out;
+    const h = Number.isFinite(hN) && hN > 0 ? hN : _vertical(n).h;
+    niveaux.forEach(function (m) {
+      if (!Number.isInteger(m) || m === n) return;
+      const a = altitude(n, m), y0 = Math.max(0, a.dy), y1 = Math.min(h, a.dy + _vertical(m).h);
+      if (y1 - y0 > 1e-3) out.push({ niveau: m, dessus: a.dessus, y0: y0, y1: y1 });
+    });
+    return out;
   }
 
   // Tracé r vu du niveau `niveau` → { pts: [[x, y] px] depuis le bout du niveau, cum (m), tot (m), dY, hA, hB, autre,
@@ -2189,6 +2217,7 @@
     PAROI: Object.assign({}, PAROI),
     COTES_CERCLE: COTES_CERCLE, comblementPorte: comblementPorte, COMBLE_MAX_M: COMBLE_MAX_M,
     pente: pente, denivele: denivele, demiPente: demiPente, ROCHE_SANS_SOLS_M: ROCHE_SANS_SOLS_M,
+    altitude: altitude, niveauxQuiRecoupent: niveauxQuiRecoupent,
     estZoneJonction: estZoneJonction, penteDeZone: penteDeZone, zonesDePente: zonesDePente, memeObjet: memeObjet,
     CONE_MIN_M: CONE_MIN_M, margellePuits: margellePuits, MARGELLE: Object.assign({}, MARGELLE),
     CAGE_COTES: CAGE_COTES, contourCage: contourCage, NICHE_OUVERTE_M: NICHE_OUVERTE_M
