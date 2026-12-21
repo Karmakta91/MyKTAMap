@@ -397,6 +397,17 @@ async function _osmServeur() {
     }
   }
   t("🌐 le chargeur serveur est extractible", d >= 0 && f > d);
+  // Repli des icônes commun aux voies ZIP et serveur : exécuté avec le chargeur.
+  const dc = OHP.indexOf("async function _completerParCatalogue(iconUrls, resoudre) {");
+  let fc = -1;
+  if (dc >= 0) {
+    let prof = 0;
+    for (let k = OHP.indexOf("{", dc); k < OHP.length; k++) {
+      if (OHP[k] === "{") prof++;
+      else if (OHP[k] === "}") { prof--; if (prof === 0) { fc = k + 1; break; } }
+    }
+  }
+  t("🎨 le repli des icônes sur le catalogue est extractible", dc >= 0 && fc > dc);
   t("🩸 il est BRANCHÉ sur le type de plan, AVANT la voie ZIP",
     (function () {
       // 🩸 Borner au CORPS de `_lirePlanDataForPreview` (la lecture, derrière `_loadPlanDataForPreview` qui partage
@@ -435,12 +446,15 @@ async function _osmServeur() {
   };
   win.ktaResoudreRacineTuiles = async function () { return "data/p/data/tiles"; };
   win.ktaTileExt = function () { return "jpg"; };
+  win._ktaBuiltinIconUrls = { salle: "icon/house.png", info: "icon/info.png" };
+  win._ktaIconeDefaut = "icon/default.png";
 
   let res = null, err = null;
   try {
     const ctx = vm7.createContext(win);
     vm7.runInContext("var window = this; var fetch = this.fetch; var console = this.console;" +
                      "function _chooseTileLevelForHome(){ return -2; }" +
+                     (fc > dc ? OHP.slice(dc, fc) : "") +
                      OHP.slice(d, f) + ";this.__load = _loadPlanDataServeur;", ctx);
     res = await win.__load({ id: "p1", path: "data/p" });
   } catch (e) { err = e; }
@@ -457,6 +471,8 @@ async function _osmServeur() {
     res.tilesOverview.tiles[0].url.indexOf("data/p/data/tiles/z-2/") === 0);
   t("🎨 les icônes sont reprises telles quelles (rien à extraire en HTTP)",
     res.iconUrls.salle === "icon/house.png" && res.iconUrls.perso === "data/p/icon/x.png");
+  t("🎨 un tag du catalogue absent de `icons` reçoit l'icône du catalogue, et l'icône par défaut est posée",
+    res.iconUrls.info === "icon/info.png" && res.iconUrls.default === "icon/default.png");
   t("🛟 aucune blob URL créée côté serveur (rien à révoquer, donc rien à fuir)",
     OHP.slice(d, f).indexOf("createObjectURL") < 0);
 }

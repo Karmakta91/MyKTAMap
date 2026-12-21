@@ -1030,7 +1030,8 @@
       }
     }
 
-    // ── icônes : déjà des URLs après resolveServerPaths (config.js > resoudreIconesPlanServeur) ──
+    // ── icônes : celles du plan (chemins réécrits et valeurs impossibles retirées par resolveServerPaths), puis le
+    // catalogue de l'app pour chaque tag qu'il ne déclare pas (plan-config sans `icons`, écrit à la main) ──
     const iconUrls = {};
     if (config.icons) {
       Object.keys(config.icons).forEach(function (tag) {
@@ -1038,6 +1039,7 @@
         if (typeof u === "string" && u) iconUrls[tag] = u;
       });
     }
+    await _completerParCatalogue(iconUrls);
 
     console.log("[OsmHomePreview] plan serveur chargé en HTTP :", plan.id,
                 "— " + dataLayers.length + " calque(s)" + (tilesOverview ? ", aperçu tuilé" : ""));
@@ -1151,6 +1153,25 @@
     }
   }
 
+  // Repli commun des deux branches (ZIP et serveur) : chaque tag du catalogue de l'app que le plan ne déclare pas
+  // reçoit l'icône du catalogue, puis l'icône par défaut de l'app (POI sans tag, tag personnalisé sans icône),
+  // comme utils.js > getIconUrlForPoint en mode plan. Une icône déclarée par le plan garde la priorité.
+  // `resoudre(tag, chemin)` (branche ZIP) cherche d'abord le fichier dans le ZIP ; sans lui, URL de l'app telle quelle.
+  async function _completerParCatalogue(iconUrls, resoudre) {
+    // `window._ktaBuiltinIconUrls` (map.js), copie locale en repli seulement
+    const CATALOGUE = window._ktaBuiltinIconUrls || TAGS_BUILTIN_HOME;
+    for (const tag in CATALOGUE) {
+      if (iconUrls[tag]) continue;
+      if (resoudre) await resoudre(tag, CATALOGUE[tag]);
+      else iconUrls[tag] = CATALOGUE[tag];
+    }
+    // remplace aussi l'ancien pin Leaflet écrit par le Générateur
+    if (!iconUrls.default || /marker-icon\.png$/.test(iconUrls.default)) {
+      iconUrls.default = window._ktaIconeDefaut || "icon/default.png";
+    }
+    return iconUrls;
+  }
+
   // Icônes des POI : config.icons (tag → fichier, du Générateur), puis le catalogue built-in.
   // ⚠️ Les chemins "icon/…" ou "lib/leaflet/…" sont des URLs de l'APPLI (servies et mises en cache par le
   // SW), pas des fichiers du ZIP : le Générateur n'y met que les icônes personnalisées. Donc : chemin présent
@@ -1186,16 +1207,8 @@
         await _resolveIcon(tag, config.icons[tag]);
       }
     }
-    // 2. catalogue built-in : `window._ktaBuiltinIconUrls` (map.js), copie locale en repli seulement
-    const CATALOGUE = window._ktaBuiltinIconUrls || TAGS_BUILTIN_HOME;
-    for (const tag in CATALOGUE) {
-      if (iconUrls[tag]) continue;
-      await _resolveIcon(tag, CATALOGUE[tag]);
-    }
-    // 3. repli : icône par défaut de l'app (POI sans tag) ; remplace l'ancien pin Leaflet écrit par le Générateur
-    if (!iconUrls.default || /marker-icon\.png$/.test(iconUrls.default)) {
-      iconUrls.default = window._ktaIconeDefaut || "icon/default.png";
-    }
+    // 2. catalogue de l'app, puis icône par défaut
+    await _completerParCatalogue(iconUrls, _resolveIcon);
     console.log("[OsmHomePreview] Icons résolus : " + Object.keys(iconUrls).length + " tag(s) (" + nFromZip + " depuis ZIP custom · " + nFromApp + " depuis URLs app)");
     return iconUrls;
   }
