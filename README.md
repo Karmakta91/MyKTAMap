@@ -798,6 +798,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-detection.js` | Détecter piliers et fronts : pipette, cadre, aperçu, Valider en une étape ⏪, doublons, multi-niveau, deux entrées, sur une scène fabriquée |
 | `smoke/checkup-largeur-osm-home.js` | Fronts, tracés et contours des piliers et murs à la loi de largeur sur la carte OSM de l'accueil (plan principal et plan empilé, très dézoomé, de près, après re-rendu) et dans la Vue OSM, sur un relevé fictif dense fabriqué ; réglage « Épaisseur des traits » à ×2 sur les deux cartes, itinéraire de la Vue OSM compris |
 | `smoke/checkup-rails-toucher.js` | Zone de toucher des rails latéraux de la carte (tactile et souris) |
+| `smoke/checkup-cibles-accueil.js` | Cibles d'au moins 32 px au doigt sur l'accueil et la fenêtre Filtres, densité gardée à la souris (Chromium puis WebKit) |
 | `smoke/checkup-dessin-sans-fiche.js` | Outil armé (dessin, mesure, ajout de point, pickers) : tout toucher pose au point touché, aucune fiche, un seul outil à la fois (2D et 3D, doigt et souris) |
 | `smoke/checkup-raccords.js` | Règle stricte des jonctions (galeries parallèles : pas de traversée du mur) et « 🔗 Raccords à vérifier » : Raccorder, Ctrl+Z, Ignorer retenu au rechargement |
 | `smoke/checkup-verifier-plan.js` | « Vérifier le plan » depuis l'Éditeur de données : liste par gravité, clic qui centre et ouvre la fiche, Précédent / Suivant, « vu, normal » retenu au rechargement, avertissement à la saisie, C4 à C10 (piliers détectés en double, Raccorder), renvoi des liaisons |
