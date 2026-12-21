@@ -2904,6 +2904,8 @@ window._applyLevelFilterToDataZones = function() {
 window._applyLevelFilterToDataStructures = function() {
   if (!Array.isArray(window._ktaDataStructurePolygons)) return;
   window._ktaDataStructurePolygons.forEach(function(e) { _filtreNiveauSurPolygonData(e, "structs"); });
+  // Structures d'un niveau entremêlé du dessous, grisées (structures.js) : niveaux ou types affichés ont changé.
+  if (typeof window.ktaPrevoirStructuresRecoupe === "function") window.ktaPrevoirStructuresRecoupe();
 };
 
 // ── Tout ce que porte le plan : session + calques de données ──────────
@@ -3579,6 +3581,7 @@ function ajouterPointsDepuisJSON(url, layer) {
           window._ktaDataStructurePolygons.push(entry);
           _filtreNiveauSurPolygonData(entry);
         });
+        if (typeof window.ktaPrevoirStructuresRecoupe === "function") window.ktaPrevoirStructuresRecoupe();
       }
 
       // Zones embarquées en lecture seule. Ordre (KTA_ORDRE_ZONES) : jonction (arrière) → eau → masse au sol →

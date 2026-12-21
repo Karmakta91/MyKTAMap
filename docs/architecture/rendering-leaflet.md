@@ -88,6 +88,36 @@ qu'il est un mur) : il garde sa place. Un mur d'un **autre** niveau n'est pas co
   tous les calques d'un plan rassemblées, toujours par niveau) appliquent la même fonction. Exports : `exports.md` §45.
 - Preuve : `scripts/smoke/checkup-mur-dessous.js` (index de dessin + pixel au croisement, carte et exports).
 
+### 0.2 🌫️ Structures d'un niveau du dessous entremêlé — grisées (décision produit)
+
+**Règle** : niveaux entremêlés (écart négatif, `multilevel-pathfinding.md` § niveaux verticaux). Une structure (pilier,
+mur, front, arc, type perso) d'un niveau **non affiché**, situé **sous** un niveau affiché dont la tranche [sol,
+plafond] recoupe la sienne, est dessinée **en grisé** sur la carte 2D : ce sont les structures qui arrêtent le pas en
+vue 3D à ce niveau. Une seule règle, pure, pour la carte et la 3D : `galerieEmprise.js > niveauxQuiRecoupent(n,
+niveaux[, hN])` (→ `{ niveau, dessus, y0, y1 }`, altitude par `altitude(de, vers)`, sols et hauteurs de
+`getNiveauVertical`). La 3D (`vue3dNiveaux.js > _niveauxQuiBloquent`) prend les deux côtés ; la carte, le dessous
+seulement (`!dessus`) : au niveau du dessous, rien ne change. Plan à un niveau, niveau du dessous affiché, ou aucun
+écart négatif : rien.
+
+**Mécanisme** (`js/structures.js > ktaRendreStructuresRecoupe`, regroupé par `ktaPrevoirStructuresRecoupe` en
+micro-tâche) :
+- Sources : session (sauf structure en cours ; rien si « Mes annotations » est masqué) et registre des calques
+  (`ktaHorsCalquesEnModification`, calque masqué exclu) ; filtres Types de structures et état d'une extension suivis.
+- Style : `ktaResolveStyle("structures", type, { autreNiveau: true })` (`styleResolver.js > _styleAutreNiveau`) — même
+  géométrie, deux tons de la charte lus au rendu (le canvas ne lit pas `var()`) : plein `--kta-texte-3`, bord
+  `--kta-fond` (polygone : plein à 0,8, bord tireté ; ligne : trait plein sur un halo du bord). Contraste plein/bord
+  ≥ 5,7:1 dans les deux thèmes ; plein sur le fond du thème ≥ 3,7:1. Ni couleur de type, ni motif, croix ou rayures.
+- Couches dans un `L.layerGroup` à part sur la carte, `interactive: false` (ni fiche, ni sommets, ni sélection : le
+  clic passe à la carte), **sans** `ktaStructType` (hors règle des murs), remises sous tout le canvas commun
+  (`bringToBack`, halo sous son trait). Épaisseurs au zoom par `majLargeurFronts` (`_majLargeurRecoupe`).
+- **Dans aucun registre** : absentes des exports (qui peignent les données : PNG/PDF avancé selon les niveaux cochés,
+  rapide selon `visibleLevels`, KMZ, GPX), des compteurs, de la recherche, des statistiques, de Vérifier le plan.
+- Rafraîchi par : `renderStructures` (édition, filtres, niveaux), `_applyLevelFilterToDataStructures` (niveaux et
+  types des calques), un calque chargé (`ajouterPointsDepuisJSON`) ou basculé (`layeradd`/`layerremove` d'un groupe de
+  `dataLayerGroups` ou de `layerEditor`), `kta:niveauxVerticauxChange` (`config.js` : sols, hauteurs, planchers
+  enregistrés), `ThemeManager.onChange`.
+- Preuve : `scripts/smoke/checkup-structures-recoupe.js` (Chromium et WebKit).
+
 ---
 
 ### 1. Cycle de vie d'un plan

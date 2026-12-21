@@ -756,6 +756,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-raccourcis.js` | Fiche des raccourcis : chaque ligne affichée (carte 2D, actions globales, vue 3D) jouée et son effet vérifié, téléphone compris, Chromium et WebKit |
 | `smoke/checkup-mesure-annulable.js` | Mesure 📐 annulable (⏪ / ⏩) tant que l'outil est armé, entrées purgées à sa fermeture, pile partagée avec une zone, vue 3D comprise, Chromium et WebKit |
 | `smoke/checkup-mur-dessous.js` | Un mur sous les piliers et fronts de son niveau (session × calque, mur en ligne × front, autre niveau) : ordre du canvas et pixel au croisement, sur la carte et dans les exports image |
+| `smoke/checkup-structures-recoupe.js` | Niveaux entremêlés sur la carte 2D (Chromium et WebKit) : au niveau du dessus seul, structures du dessous (session et calque) en grisé de la charte, sous le canvas, sans fiche ni sommets, absentes des exports image ; filtre Types de structures, calque masqué, édition, sols changés et thème clair suivis ; rien au niveau du dessous |
 | `smoke/checkup-inaccessible-sous-structures.js` | Zones (inaccessible comprise) sous les structures sur le canvas commun après chargement, édition, ⏪ et filtre ; hachures en CanvasPattern ; fiche au clic |
 | `smoke/checkup-niveau-objet.js` | Changer le niveau d'un objet de session sur un plan multi-niveau |
 | `smoke/checkup-fiches-gps-precis.js` | Ligne GPS des fiches du plan, de la Vue OSM et de l'accueil : position du point précis, copie (Chromium et WebKit) |
