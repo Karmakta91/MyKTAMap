@@ -9,7 +9,7 @@
 // en pierre mouillée), surface animée et fond à caustiques (matériaux), vue sous l'eau, cadence de l'animation. Partie
 // de la vue 3D : espace partagé et contrats en tête de vue3d.js.
 // Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
-// _fondEauSous, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _lisserOeilEau, _cielIci,
+// _fondSous, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _lisserOeilEau, _cielIci,
 // _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
@@ -779,7 +779,7 @@
   // Fond (m, ≤ 0) des bassins du niveau qui touchent la boîte [x0, x1] × [z0, z1] m → fonction (x, z) : le plus bas
   // des fonds des bassins qui contiennent le point (hors de la part qu'une eau de rang plus haut leur prend), 0 hors
   // de toute eau ; null si aucun bassin ne touche la boîte. Ce qui descend au fond : parois des tubes
-  // (_paroiSousEau), faces du Comblé et de l'effondrement (vue3dObjets.js > _volumeCreuse).
+  // (_paroiSousEau), faces du Comblé et de l'effondrement (par _fondSous).
   function _fondEauSous(x0, z0, x1, z1) {
     const L = _bassinsConnus();
     if (!L.length) return null;
@@ -796,10 +796,30 @@
     };
   }
 
+  // Sol le plus bas (m, ≤ 0) sous la boîte [x0, x1] × [z0, z1] m → fonction (x, z) : le fond d'un bassin
+  // (_fondEauSous) ou le sol local d'un sol abaissé (rampes comprises, la règle de la nappe : _solDesMasses, un relevé
+  // qui le couvre l'emporte), le plus bas des deux ; 0 ailleurs (rien sous le sol) ; null si ni bassin ni sol abaissé
+  // ne touche la boîte. Ce qui y descend : faces du Comblé et de l'effondrement (vue3dObjets.js > _volumeCreuse).
+  function _fondSous(x0, z0, x1, z1) {
+    const eau = _fondEauSous(x0, z0, x1, z1);
+    const M = _massesNappe().filter(function (m) { return !(m.x1 < x0 || m.x0 > x1 || m.z1 < z0 || m.z0 > z1); });
+    if (!M.some(function (m) { return m.H < 0; })) return eau;
+    const dans = [];
+    return function (x, z) {
+      dans.length = 0;
+      for (let i = 0; i < M.length; i++) {
+        const m = M[i];
+        if (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && _dansRing(m.ring, x, z)) dans.push(m);
+      }
+      return Math.min(eau ? eau(x, z) : 0, dans.length ? _solDesMasses(dans, x, z) : 0);
+    };
+  }
+
   // ── Nappe d'une eau sans bassin ─────────────────────────────────────────────────────────────────────
 
   // Masses au sol du niveau de la scène (toutes : un filtre ≡ ne retire que le dessin), en cache par contexte
-  // (niveau, hauteur, rendu, état des données : un voisin construit lit les siennes).
+  // (niveau, hauteur, rendu, état des données : un voisin construit lit les siennes). Lues par la nappe et par le
+  // fond du Comblé (_fondSous).
   function _massesNappe() {
     const e = _e, cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.niveau + "|" + e.hauteur + "|" + e.rendu;
     const C = e.nappeMasses || (e.nappeMasses = new Map());
@@ -1217,5 +1237,5 @@
 
   Object.assign(V, { EAU, _arreterEau, _bassinDe, _bassinsDuNiveau, _bordEau, _brumeEau, _cielBassin, _eauCouvre,
     _eauCreusee, _eauDecoupe, _etatEau, _cielIci, _lisserOeilEau, _lotsEau, _majEau, _majSousEau, _paroiSousEau,
-    _fondEauSous, _nappe, _planifierEau, _poserEau, _solBassin, _teteSousEau });
+    _fondSous, _nappe, _planifierEau, _poserEau, _solBassin, _teteSousEau });
 })();

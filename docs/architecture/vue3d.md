@@ -120,12 +120,15 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   effondrement à 60 % ; `_volumeCreuse` retire le couloir du volume (dessus = zone moins les pièces, `_moinsConvexe` ;
   faces = bords de la zone hors des pièces et parois des pièces prises dans la zone, tournées vers le couloir,
   décollées de `COULOIR_FACE`) ; en galerie, le tube est le couloir : ses parois dans la zone sont tapissées de
-  remblai ou d'éboulis. ⚠️ contrat (décision produit) : dans une eau creusée, chaque face descend au **fond du
-  bassin** sous elle (`vue3dEau.js > _fondEauSous`, pas de `FOND_PAS` = 0,25 m, comme les parois de tube) : le
-  volume est planté dans l'eau, jamais posé sur sa surface ; hors de l'eau, la face part du sol (rien sous le sol) ;
-  le bassin et l'itinéraire n'en savent rien. L'itinéraire y passe au sol (`ITI_SUR` vide). Masse au sol : hors
-  de ces zones (règle par point, ci-dessous). Garde-fou : `checkup-vue-3d.js > sectionComble`
-  (`KTA_V3D_SEUL=comble`) ; dans l'eau : § 61 bis (`KTA_V3D_SEUL=eaumasse`). ⚠️ contrat : la 3D
+  remblai ou d'éboulis. ⚠️ contrat (décision produit) : chaque face descend au **sol le plus bas** sous elle
+  (`vue3dEau.js > _fondSous`, pas de `FOND_PAS` = 0,25 m, comme les parois de tube) : fond d'une eau creusée
+  (`_fondEauSous`) ou sol local d'un **sol abaissé**, rampes comprises (la règle de la nappe, `_solDesMasses` : un
+  relevé qui le couvre l'emporte). Le volume est planté dans l'eau et dans le creux, jamais posé à la hauteur de
+  l'ancien sol ; ailleurs la face part du sol du niveau (rien sous le sol) ; sur un sol relevé, son pied reste caché
+  dans le relief. Le dessus ne bouge pas ; bassin, masse au sol et itinéraire n'en savent rien. L'itinéraire y passe
+  au sol (`ITI_SUR` vide). Masse au sol : hors de ces zones (règle par point, ci-dessous). Garde-fou :
+  `checkup-vue-3d.js > sectionComble` (`KTA_V3D_SEUL=comble`) ; dans l'eau : § 61 bis ; dans un sol abaissé, sur sa
+  rampe, dans un relevé : § 61 ter (les deux : `KTA_V3D_SEUL=eaumasse`). ⚠️ contrat : la 3D
   seulement ; `ktaSegmentsBloquesParStructure` (pas du tracker), `versGalerie` (recalage), l'itinéraire, le guidage
   et la carte ne lisent aucune de ces zones (l'itinéraire 2D garde sa règle : seul l'inaccessible le coupe).
   Les **obstacles des accès** (cône d'un puits comblé `pc` / `psf`, cavage fermé `caf`, comblement d'un cavage,
@@ -433,8 +436,8 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   légende (`ktaResolveStyle`) ; itinéraire en ruban lumineux ; un tracé jonction n'est pas un tube : c'est une
   galerie inclinée qu'on marche (ci-dessous). Structures (intégrées et perso)
   ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau **creusée à sa profondeur, entière** (§ Eau à sa profondeur ; sans bassin, la nappe 4 cm au-dessus du sol réel, matériau
-  à profondeur stricte, sinon les recouvrements se mélangent deux fois), Comblé (jusqu'au ciel) et effondrement (60 %) avec une
-  face seulement là où ils donnent sur la galerie (`_remblaisGalerie`), inaccessible au sol + **rideau rouge hachuré en travers du tube** à chaque point où le
+  à profondeur stricte, sinon les recouvrements se mélangent deux fois), Comblé (jusqu'au ciel) et effondrement (60 %) : les
+  parois du tube prises dans la zone tapissées de remblai ou d'éboulis (`_volumeCreuse`, le tube est le couloir), inaccessible au sol + **rideau rouge hachuré en travers du tube** à chaque point où le
   contour coupe l'axe (`_hachurer`), perso au sol. **POI** à moins de 10 m de l'axe d'un tracé, ramenés
   contre la paroi la plus proche (8 cm devant) s'ils sont au-delà ; plus loin, masqués ; toujours sans test de
   profondeur. Vue d'édition : plafond des pièces masqué, parois vues des deux côtés.
@@ -1314,10 +1317,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   hauteur en facettes, la plus haute surface gardée ; `_poserBloc`), normal map `_carteNormale`. Forme : deux
   volumes : Comblé jusqu'au ciel, effondrement à 60 % de la hauteur (`HAUTEUR_ZONE` ; on voit par-dessus l'éboulis), creusés le long des tracés (`_volumeCreuse`). Un matériau par type (`_matZone` :
   `remblais`, `eboulis`), fait à la première zone du type, un lot par tuile (chambres et tubes ensemble). ⚠️ contrat :
-  coordonnées de texture en mètres, comme `_prisme` : dessus projeté au sol, flancs u = abscisse sur le contour de
-  la zone depuis la même origine (`_origineMotif`), v = hauteur ; découpé au tube (`_remblaisGalerie`), un flanc
-  prend l'abscisse de son bord sur le contour entier (`_abscisse`) : une zone coupée par le tube garde le dessin
-  qu'elle aurait en chambre. Un type de zone perso `cust-…` garde sa couleur (décision : son entrée de légende n'a ni
+  coordonnées de texture en mètres, en chambre comme au tube (`_volumeCreuse`) : dessus projeté au sol, chaque face
+  u = abscisse le long de la face depuis une origine tirée de son premier point, v = hauteur (la part sous le sol,
+  dans l'eau ou un sol abaissé, comprise). Un type de zone perso `cust-…` garde sa couleur (décision : son entrée de légende n'a ni
   type de base ni forme propre — toutes les zones sont des polygones — et il est dessiné au sol, pas en volume ; rien
   ne permet de le rattacher au remblais). Eau et hachures de l'inaccessible inchangées. Coupé : lots et matériau
   `opaque` d'origine, couleur de la légende exacte, volume gardé.
@@ -1569,7 +1571,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus ; **Comblé dans l'eau, eau sur
   une masse au sol** (§ 61 bis, `sectionEauMasse`, seule : `KTA_V3D_SEUL=eaumasse`) : rayons sous la surface qui
   touchent les faces du Comblé (couloir et bord), rien du Comblé sous le sol hors de l'eau, nappe 4 cm au-dessus d'un
-  sol abaissé, d'un relevé et à cheval sur leurs bords (coupée à 0,15 m près), trois rendus. Itinéraire d'une noyée :
+  sol abaissé, d'un relevé et à cheval sur leurs bords (coupée à 0,15 m près), trois rendus ; **Comblé dans un sol
+  abaissé** (§ 61 ter, `sectionMasseSuites`, jouée avec le § 61 bis) : rayons sous le sol du niveau qui touchent les
+  faces du Comblé dans le creux (couloir et bord), rien hors du creux, sur une rampe au-dessus du sol local et rien
+  en dessous, dans un relevé vu au-dessus du relevé qui reste le sol, trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

@@ -15093,6 +15093,118 @@ async function sectionEauMasse(nav) {
   } finally {
     await t.ctx.close();
   }
+  await sectionMasseSuites(nav);
+}
+
+// ── 61 ter. Comblé dans un sol abaissé (vue3dObjets.js > _volumeCreuse ; vue3dEau.js > _fondSous ;
+// KTA_V3D_SEUL=eau, ou =eaumasse avec le § 61 bis) : relevé FICTIF en mémoire, une galerie
+// est-ouest. Un Comblé à cheval sur le bord d'un sol abaissé sans eau descend au sol abaissé (rayon horizontal sous
+// le sol du niveau : il touche le volume dans le creux, rien hors du creux) ; dans un sol abaissé à rampe, le bas
+// suit la pente (touché au-dessus du sol local, jamais en dessous) ; dans un sol relevé, le Comblé est vu au-dessus
+// du relevé et le relevé reste le sol. Trois rendus.
+const MASSE_SUITES = { bas: [-40, -20, -8, 8], comble: [-26, -14, -6, 6], rampe: [-8, 10, -8, 8],
+  combleRampe: [-2, 6, -6, 6], haut: [14, 30, -8, 8], combleHaut: [18, 26, -6, 6] };
+function semerMasseSuites() {
+  const P = window.__fxP, M = window.__masseSuites;
+  const rect = function (b) { return [P(b[0], b[2]), P(b[1], b[2]), P(b[1], b[3]), P(b[0], b[3])]; };
+  window.setRoads([{ uid: "rd_msu_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] }]);
+  window.setZones([
+    { uid: "zn_msu_bas", type: "masse-sol", level: 0, comble: -0.25, points: rect(M.bas) },
+    { uid: "zn_msu_cb", type: "remblais", level: 0, points: rect(M.comble) },
+    // Rampe sur le bord ouest (bord 3), jusqu'au bord est : sol de 0 à −0,625 m sur 18 m.
+    { uid: "zn_msu_rp", type: "masse-sol", level: 0, comble: -0.25, points: rect(M.rampe),
+      rampes: [{ bord: 3, fin: P(M.rampe[1], 0) }] },
+    { uid: "zn_msu_cbr", type: "remblais", level: 0, points: rect(M.combleRampe) },
+    { uid: "zn_msu_haut", type: "masse-sol", level: 0, comble: 0.25, points: rect(M.haut) },
+    { uid: "zn_msu_cbh", type: "remblais", level: 0, points: rect(M.combleHaut) }
+  ]);
+}
+async function sectionMasseSuites(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 61 ter (" + moteur + ") ";
+  console.log("§ 61 ter — Comblé dans un sol abaissé (" + moteur + ")");
+  const M = MASSE_SUITES, S = EAU_MASSE_SOL;
+  const t = await pageEau(nav, [0], { "0": -10 }, {}, async function () {});
+  const page = t.page;
+  // Sol de la rampe en x (m) : 0 au bord ouest, −S au bord est.
+  const solRampe = function (x) { return -S * (x - M.rampe[0]) / (M.rampe[1] - M.rampe[0]); };
+  try {
+    await page.evaluate(function (m) { window.__masseSuites = m; }, M);
+    await page.evaluate(semerMasseSuites);
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        window.KtaGalerie.invalider();
+        await window.__fxOuvrir(-47.5, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        const vus = function (x, z, y, dir) {
+          const p = window.__fxP(x, z), v = K.rayon(p.x, p.y, y, dir);
+          return v.faces.filter(function (f) { return f.famille !== "plafond"; })
+            .map(function (f) { return { y: f.y, dist: f.dist, mat: f.mat, famille: f.famille }; });
+        };
+        const deuxCotes = function (x, y) { return vus(x, 0, y, [0, 0, 1]).concat(vus(x, 0, y, [0, 0, -1])); };
+        return {
+          // Couloir creusé dans le Comblé : dans le creux (sous le sol du niveau), hors du creux.
+          creux: [vus(-23, 0, -0.3, [0, 0, 1])[0] || null, vus(-23, 0, -0.3, [0, 0, -1])[0] || null],
+          horsCreux: deuxCotes(-17, -0.3),
+          // Bord ouest du Comblé (x = −26) depuis le creux, hors du couloir.
+          bord: vus(-30, 5, -0.3, [1, 0, 0])[0] || null,
+          // Rampe : touché au-dessus du sol local, rien en dessous ; haut de la rampe (sol plus haut que le rayon).
+          rampe: [vus(4, 0, q.rampe[0], [0, 0, 1])[0] || null, vus(4, 0, q.rampe[0], [0, 0, -1])[0] || null],
+          sousRampe: deuxCotes(4, q.rampe[1]), hautRampe: deuxCotes(-1, -0.3),
+          // Relevé : Comblé vu au-dessus du relevé ; le relevé reste le sol dans le couloir.
+          releve: [vus(22, 0, q.s + 0.3, [0, 0, 1])[0] || null, vus(22, 0, q.s + 0.3, [0, 0, -1])[0] || null],
+          solReleve: vus(22, 1, 1.2, [0, -1, 0]).slice(0, 2) };
+      }, { rendu: rendu, s: S, rampe: [solRampe(4) + 0.1, solRampe(4) - 0.08] });
+      const remblai = function (f) { return !!f && f.famille === "remblais"; };
+      const pres = function (f) { return remblai(f) && f.dist < 3; };
+      verifier(pres(r.creux[0]) && pres(r.creux[1]),
+        nom + rendu + " : Comblé dans un sol abaissé sans eau — sous le sol du niveau (−0,3 m), les parois du couloir " +
+        "creusé dans le Comblé sont en remblai (il descend au sol abaissé, ne flotte pas)", r.creux);
+      verifier(!r.horsCreux.some(remblai),
+        nom + rendu + " : hors du sol abaissé, rien du Comblé sous le sol", r.horsCreux.slice(0, 4));
+      if (rendu === "structures") {
+        verifier(remblai(r.bord) && Math.abs(r.bord.dist - 4) < 0.1,
+          nom + "structures : le bord du Comblé dans le sol abaissé est vu sous le sol du niveau, à sa place (4 m)",
+          r.bord);
+      }
+      verifier(pres(r.rampe[0]) && pres(r.rampe[1]) && !r.sousRampe.some(remblai) && !r.hautRampe.some(remblai),
+        nom + rendu + " : Comblé sur la rampe d'un sol abaissé — le bas suit le sol local (touché 0,1 m au-dessus, " +
+        "rien 0,08 m en dessous ni plus haut sur la rampe)",
+        { rampe: r.rampe, sous: r.sousRampe.slice(0, 3), haut: r.hautRampe.slice(0, 3) });
+      verifier(pres(r.releve[0]) && pres(r.releve[1]) && !!r.solReleve[0] && Math.abs(r.solReleve[0].y - S) < 0.012,
+        nom + rendu + " : Comblé dans un sol relevé — vu au-dessus du relevé, le relevé reste le sol du couloir (" +
+        S.toFixed(3) + " m)", { releve: r.releve, sol: r.solReleve });
+    }
+    if (CAPTURES && moteur === "chromium") await capturesMasseSuites(page);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// Captures du § 61 ter (KTA_V3D_CAPTURES ; relevé fictif) : Comblé dans un sol abaissé, sur sa rampe, dans un
+// relevé ; PC 1024 px puis téléphone 390 px.
+async function capturesMasseSuites(page) {
+  const vues = [["comble-abaisse", -36, 5, 80, "structures", 0], ["comble-abaisse-galerie", -30, 0, 90, "galerie", 0],
+    ["comble-rampe", -6, 5, 80, "structures", 0], ["comble-releve", 15, 5, 80, "structures", 0],
+    ["edition", -20, 0, 90, "structures", 1]];
+  for (const taille of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width: taille[0], height: taille[1] });
+    for (const v of vues) {
+      await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(q.x, q.z, q.cap, 0, q.rendu);
+        if (q.edition) { K.basculerVue(); K.zoomer(2.2); }
+        await window.__fxImages(40);
+        window.__eauToasts();
+      }, { x: v[1], z: v[2], cap: v[3], rendu: v[4], edition: v[5] });
+      await page.waitForTimeout(500);
+      await capture(page, "masse-suites-" + taille[0] + "-" + v[0]);
+      if (v[5]) await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
 }
 
 // Captures du § 61 bis (KTA_V3D_CAPTURES ; relevé fictif) : Comblé dans l'eau, eau dans un sol abaissé, à cheval sur

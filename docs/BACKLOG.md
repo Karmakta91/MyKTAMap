@@ -155,11 +155,6 @@
   le sol local, berges, ciel), avec la pente (`vue3dEau.js > _eauEnPente`, entrée `vue3d-eau-pente`).
   `id: vue3d-eau-sous-sol-abaisse`
 
-- **Vue 3D : Comblé posé dans un sol abaissé sans eau** — 🔬 hypothèse : le volume part du sol normal du niveau
-  (`vue3dObjets.js > _volumeCreuse`), il flotterait au-dessus du creux comme il flottait sur l'eau. Même mécanique que
-  la descente au fond du bassin (`vue3dEau.js > _fondEauSous`), à étendre au sol local des masses.
-  `id: vue3d-comble-sol-abaisse`
-
 - **Vue 3D : eau et masse au sol croisées en « + » non détectées** — 🔬 hypothèse : `vue3dEau.js > _eauEnPente` ne
   teste que les sommets et le centre de chaque contour dans l'autre ; deux bandes qui se croisent sans coin dedans
   donnent un bassin à l'eau malgré la masse. Ajouter un test de croisement des bords.

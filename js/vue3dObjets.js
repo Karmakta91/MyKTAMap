@@ -18,12 +18,12 @@
     LARGEUR_TRACE, Lot, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PENTE, PIERRE, PLAQUE, POI_GALERIE,
     PORTAIL, REMBLAIS, ROCHE, SOL, SURLIGNE, TUILE, VOLUME, _anneau, _couleur, _dessus, _epaisseurLigne, _estLigne,
     _etendueDebouche, _faceOmbree, _fondPied, _heliceDe, _indexer, _itiDuNiveau, _masseSol, _murLigne, _murLigneMemo,
-    _origineMotif, _police,
+    _police,
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _eauCreusee, _fondEauSous, _lotsEau, _nappe, _paroiSousEau, _poserEau;
-  V.aLier.push(function () { ({ _eauCreusee, _fondEauSous, _lotsEau, _nappe, _paroiSousEau, _poserEau } = V); });
+  let _eauCreusee, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau;
+  V.aLier.push(function () { ({ _eauCreusee, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau } = V); });
   let ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
     _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
     _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
@@ -73,15 +73,15 @@
   // Part de la hauteur du plan des deux volumes qui bouchent (même règle du pas, KtaGalerie) : ⚠️ contrat (décision
   // produit, révision du 14/11/2026) : Comblé (`remblais`) monte JUSQU'AU CIEL (comblement total) ; l'effondrement
   // garde 60 % (on voit par-dessus l'éboulis). Le long d'un tracé qui les traverse, la galerie est creusée dedans
-  // (_volumeCreuse, couloir = KtaGalerie.dansCouloir). Dans une eau creusée, ils descendent au fond du bassin.
+  // (_volumeCreuse, couloir = KtaGalerie.dansCouloir). Dans une eau creusée ou un sol abaissé, ils descendent au fond.
   const HAUTEUR_ZONE = { remblais: 1, effondrement: 0.6 };
   // Effondrement : la hauteur des volumes posés « comme un éboulis » (cône d'un puits comblé, itinéraire enjambé).
   const HAUTEUR_REMBLAIS = HAUTEUR_ZONE.effondrement;
   // Comblé jusqu'au ciel : dessus un peu sous le plafond (pas de scintillement avec lui) ; faces du couloir décollées
   // de COULOIR_FACE vers l'intérieur (pas de scintillement avec la paroi d'un tube).
   const SOUS_CIEL = 0.004, COULOIR_FACE = 0.02;
-  // Pas (m) des faces du Comblé et de l'effondrement qui descendent au fond d'une eau (celui des parois de tube :
-  // vue3dEau.js > EAU.paroi).
+  // Pas (m) des faces du Comblé et de l'effondrement qui descendent au fond d'une eau ou d'un sol abaissé (celui des
+  // parois de tube : vue3dEau.js > EAU.paroi).
   const FOND_PAS = 0.25;
   const PANNEAU = { l: 1.6, h: 0.5 };   // m : taille d'un panneau de POI de près
   // De près : rien sous PRES.min, fondu jusqu'à PRES.net ; jamais plus large que PRES.ecran de la largeur de l'écran
@@ -1001,36 +1001,6 @@
     });
   }
 
-  // Remblais (ou effondrement) découpé : dessus, et une face sur chaque bord qui donne sur la galerie (pas contre une
-  // paroi ni à l'intérieur de la zone, où elle ne se verrait pas ou scintillerait contre la paroi). `tm` (m par
-  // motif, 🧱) : coordonnées de texture de _prisme sur le contour entier de la zone (u = abscisse du bord sur `ring`,
-  // même origine ; v = hauteur), dessus projeté au sol : une zone coupée par le tube garde le dessin d'une chambre.
-  // `compteur` : compteur de faces de l'état (facesRemblais par défaut, facesEboulis).
-  function _remblaisGalerie(lot, c, ring, m, hr, col, tm, compteur) {
-    const sc = m.sc, dedansZone = function (x, z) {
-      let r = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const p = ring[i], q = ring[j];
-        if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) r = !r;
-      }
-      return r;
-    };
-    for (let i = 0; i < c.length; i++) {
-      const p = c[i], q = c[(i + 1) % c.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
-      if (l < 1e-6) continue;
-      const x = (p[0] + q[0]) / 2 + dz / l * 0.01, z = (p[1] + q[1]) / 2 - dx / l * 0.01;
-      if (!m.dedans(x * sc, z * sc) || dedansZone(x, z)) continue;
-      let uv;
-      if (tm) {
-        const s = (_origineMotif(ring, tm) + _abscisse(ring, p[0], p[1])) / tm;
-        uv = [s, 0, s + l / tm, 0, s + l / tm, hr / tm, s, hr / tm];
-      }
-      lot.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], hr, q[1]], [p[0], hr, p[1]], [dz / l, 0, -dx / l], col, uv);
-      _e[compteur || "facesRemblais"]++;
-    }
-    _dessus(lot, c, hr, col, tm);
-  }
-
   // ── Comblé et effondrement creusés le long des tracés ─────────────────────────────────────────────────────────
   // ⚠️ contrat (décision produit, révision du 14/11/2026) : le volume d'un Comblé (jusqu'au ciel) ou d'un effondrement
   // (60 %) s'arrête au COULOIR des tracés qui le traversent (pièces du modèle galerie du niveau, la même emprise que
@@ -1038,9 +1008,11 @@
   // _moinsConvexe) ; faces = bords de la zone hors des pièces, et parois des pièces prises dans la zone, tournées vers
   // le couloir et décollées de COULOIR_FACE. `galerie` : seules les parois du couloir (le reste de la zone est dans la
   // roche). `tm` (m par motif, 🧱) : coordonnées de texture en mètres. Compte ses faces dans _e[compteur].
-  // ⚠️ contrat (décision produit) : dans une eau creusée, chaque face descend au fond du bassin sous elle
-  // (vue3dEau.js > _fondEauSous, par pas de FOND_PAS m) : le volume est planté dans l'eau, jamais posé sur sa surface ;
-  // hors de l'eau, la face part du sol du niveau (rien sous le sol). Le bassin et l'itinéraire n'en savent rien.
+  // ⚠️ contrat (décision produit) : chaque face descend au sol le plus bas sous elle, fond d'une eau creusée ou sol
+  // local d'un sol abaissé, rampes comprises (vue3dEau.js > _fondSous, par pas de FOND_PAS m) : le volume est planté
+  // dans l'eau et dans le creux, jamais posé à la hauteur de l'ancien sol ; ailleurs (sol relevé compris : son pied
+  // reste caché dans le relief), la face part du sol du niveau (rien sous le sol). Bassin, masse au sol et itinéraire
+  // n'en savent rien ; le dessus ne bouge pas.
   function _volumeCreuse(z, ring, lot, col, tm, galerie, compteur) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, niv = e.niveau === null ? undefined : e.niveau;
     const hz = z.type === "remblais" ? e.hauteur - SOUS_CIEL : e.hauteur * HAUTEUR_ZONE.effondrement;
@@ -1053,8 +1025,8 @@
       return m.pieces[i].genre !== "niche";
     }) : [];
     const pieces = ids.map(function (i) { return _sensPositif(_metres(m.pieces[i].pts, sc)); });
-    const fond = _fondEauSous(x0, z0, x1, z1);
-    // Face de a à b (m), du fond sous chaque point (0 hors de l'eau) au dessus du volume ; coordonnées de texture :
+    const fond = _fondSous(x0, z0, x1, z1);
+    // Face de a à b (m), du fond sous chaque point (0 hors de l'eau et du creux) au dessus du volume ; texture :
     // u = abscisse depuis a (origine tirée de a), v = hauteur.
     const face = function (a, b, n) {
       const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), s0 = (a[0] + a[1]) / (tm || 1);
@@ -1191,21 +1163,6 @@
       if (ts[i + 1] - ts[i] > 1e-6 && _dansRing(ring, A[0] + dx * tm, A[1] + dz * tm)) out.push([ts[i], ts[i + 1]]);
     }
     return out;
-  }
-
-  // Abscisse (m) du point (x, z) sur le contour `ring`, depuis son premier sommet : celle du point le plus proche sur
-  // le bord le plus proche (à égalité, le premier : un point posé sur ring[0] vaut 0, jamais le périmètre).
-  function _abscisse(ring, x, z) {
-    let best = Infinity, s = 0, cumul = 0;
-    for (let i = 0; i < ring.length; i++) {
-      const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1];
-      const l2 = dx * dx + dz * dz, l = Math.sqrt(l2);
-      const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2)) : 0;
-      const d = Math.hypot(p[0] + dx * t - x, p[1] + dz * t - z);
-      if (d < best - 1e-9) { best = d; s = cumul + t * l; }
-      cumul += l;
-    }
-    return s;
   }
 
   // ── POI : panneau (icône + nom) toujours face à la caméra, à hauteur de tête ─────────────────────────
