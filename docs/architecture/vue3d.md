@@ -1484,7 +1484,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 - **Le ciel descend avec le fond** (décision produit : même hauteur de galerie) : sur **tout** bassin, le plafond du
   niveau est troué sur le contour (gabarit) et remplacé par un ciel qui suit le fond, même profil (`_cielBassin`,
   `_cielEau`) : hauteur libre du niveau partout dans l'eau, surface toujours au niveau du sol. Sous la dalle d'un
-  entremêlé du dessus, c'est la face du dessous de la dalle qui descend (`_basDalleEntre`). Le ciel ne monte jamais :
+  entremêlé du dessus, c'est la face du dessous de la dalle qui descend (`_basDalleEntre`), que le niveau de l'eau
+  soit le niveau actif ou un voisin montré : un voisin est construit avec les dalles au-dessus de lui
+  (`vue3dNiveaux.js > _dallesVoisin`, `v.dalles`, dans sa signature) — sans elles, vu du niveau du dessus, le ciel de
+  l'eau du dessous partait de sa hauteur nominale et sortait du sol du dessus (jusqu'à 1 m, tous crans). Le ciel est
+  donc le même vu des deux niveaux. Le ciel ne monte jamais :
   aucun niveau du dessus n'est coupé, la dalle d'un entremêlé reste entière (le fond, lui, est borné ci-dessus). La
   règle du vide ne change pas dans l'eau (`_videMasse` : même vide qu'à la rive). Conséquence assumée : en Profonde,
   1 m d'air entre la surface et le plafond au centre (niveau de 2,5 m). Ciel en famille `plafond` : caché en vue
@@ -1552,7 +1556,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
   (ci-dessus) ; le ciel d'une eau
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
-  seul le brouillard teinte la scène (pas de voile sur l'écran).
+  seul le brouillard teinte la scène (pas de voile sur l'écran). **Sol abaissé qui débouche au-dessus d'une eau**
+  (tous crans) : le fond du débouché (sol du niveau du dessous) couvre l'eau 3 cm au-dessus de sa surface, le ciel de
+  l'eau continue sous le trou, et la caméra saute d'environ 2,7 m en passant au niveau du dessous (relevés « • attendu »
+  du § 61 quater, exigés par `KTA_V3D_DEBOUCHE_EAU=1`). L'itinéraire n'y passe jamais vers une Noyée (obstacle dur).
 - **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
   deux eaux devant soi, deux séries ; même mesure sur la version à nappe) : en tournant la tête, 6,4 à 6,5 ms de
   boucle par image avec l'eau creusée contre 4,6 à 5,5 ms avec la nappe (4 ms sans eau), intervalle médian de 16,7 ms
@@ -1577,7 +1584,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   abaissé** (§ 61 ter, `sectionMasseSuites`, jouée avec le § 61 bis) : rayons sous le sol du niveau qui touchent les
   faces du Comblé dans le creux (couloir et bord), rien hors du creux, sur une rampe au-dessus du sol local et rien
   en dessous, dans un relevé vu au-dessus du relevé qui reste le sol ; eau et sol abaissé croisés en « + » : pas de
-  bassin, nappe 4 cm au-dessus du sol abaissé ; trois rendus. Itinéraire d'une noyée :
+  bassin, nappe 4 cm au-dessus du sol abaissé ; trois rendus. **Eau sous un niveau entremêlé** (§ 61 quater,
+  `sectionNoyeeEntremeles`, seule : `KTA_V3D_SEUL=noyee-entremeles`, Chromium) : Noyée (avec et sans débouché
+  au-dessus), Profonde et Flaque au niveau du dessous ; rayons verticaux : vu du dessus, son sol d'abord et rien entre
+  son sol et son plafond, parois comprises ; vu du dessous, le ciel sous la face de la dalle sans double surface ; le
+  même ciel vu des deux niveaux ; descendu à pied par le débouché, la tête sous l'eau ; trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
@@ -2194,8 +2205,9 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     mi-épaisseur aux bords, et visées à 2 cm de part et d'autre du bord du débouché et du pont depuis des œils
     dessous, dessus, de biais et de loin : le même contour sur les deux plans).
   - **Marche** (niveau actif dessous) : le plafond est la face du dessous partout où le sol du dessus n'est pas troué —
-    dans un tube du niveau, sous le vide du dessus seulement ; en mixte hors des tubes, partout ; en structures, dans
-    l'emprise du dessus (`e.dallesPas`, `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
+    dans un tube du niveau, sous le vide du dessus seulement ; hors des tubes (galerie, mixte), partout — le ciel
+    d'une eau dessinée au-delà d'une paroi en part ; en structures, dans l'emprise du dessus (`e.dallesPas`,
+    `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
     `_oeilMasse`, `_masseBloque`) : debout à 1,8 m ou plus, courbé, à plat ventre sous 1 m ; jamais arrêté par la dalle
     seule (0,7 m). Un débouché emprunté et une zone jonction passent avant (`_videMasse`). Montrée ou non, comme la
     collision ci-dessous. Niveau actif dessus : on marche sur son sol, jamais de chute dans la galerie du dessous hors

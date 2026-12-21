@@ -261,11 +261,23 @@
     e.sale = true;
   }
 
+  // Dalles au-dessus du voisin n (hauteur h, dessus : son côté), vues de son niveau (_dallesDe dans son contexte).
+  function _dallesVoisin(n, h, dessus) {
+    return _avecVoisin({ niveau: n, hauteur: h, dessus: dessus, galerie: null, mixte: null }, null, _dallesDe);
+  }
+
+  // Signature d'un voisin (_voisinNeuf, _voisinsPreparer) : celle de la scène, son altitude, sa hauteur, ses
+  // entremêlés et les faces de ses dalles (le ciel de ses eaux en part : _basDalleEntre).
+  function _sigVoisin(sig, a, h, entre, dalles) {
+    return sig + "|" + a.dy + "|" + h + "|" + _sigEntre(entre) + "|" + dalles.pas.join(",");
+  }
+
   function _voisinNeuf(n, sig) {
     const e = _e, t0 = performance.now(), a = _altitudeVoisin(n), h = _hauteurDuNiveau(n);
-    const entre = _entreDe(n, a.dy, h);
+    const entre = _entreDe(n, a.dy, h), dalles = _dallesVoisin(n, h, a.dessus);
     const v = { niveau: n, dy: a.dy, dessus: a.dessus, hauteur: h, galerie: null, mixte: null, plans: null,
-      sig: sig + "|" + a.dy + "|" + h + "|" + _sigEntre(entre), entre: entre, plansCaches: _plansCaches(entre, h, n) };
+      sig: _sigVoisin(sig, a, h, entre, dalles), entre: entre, dalles: dalles,
+      plansCaches: _plansCaches(entre, h, n) };
     v.cle = _cleVoisin(v);
     v.scene = e.sceneNiveau;
     _purgerCachesNiveau(false);
@@ -311,7 +323,8 @@
     (e.voisins || []).forEach(function (v) {
       const a = voulus.indexOf(v.niveau) >= 0 ? _altitudeVoisin(v.niveau) : null;
       const hv = a ? _hauteurDuNiveau(v.niveau) : 0;
-      if (!tout && a && v.sig === sig + "|" + a.dy + "|" + hv + "|" + _sigEntre(_entreDe(v.niveau, a.dy, hv))) {
+      if (!tout && a && v.sig === _sigVoisin(sig, a, hv, _entreDe(v.niveau, a.dy, hv),
+        _dallesVoisin(v.niveau, hv, a.dessus))) {
         v.dessus = a.dessus;
         gardes.push(v);
       } else if (tout) _libererVoisin(v);
@@ -361,6 +374,7 @@
     const e = _e, M = _matsVoisins(v.dessus ? "haut" : "bas");
     const garde = { galerie: e.galerie, mixte: e.mixte, hauteur: e.hauteur, poiMasques: e.poiMasques,
       niveau: e.niveau, pentes: e.pentes, entre: e.entre, bitsPlans: e.bitsPlans, dyContexte: e.dyContexte,
+      dallesPas: e.dallesPas, dallesPasV: e.dallesPasV, dallesPasE: e.dallesPasE,
       zonesDecoupees: e.zonesDecoupees, rideaux: e.rideaux, facesRemblais: e.facesRemblais,
       facesEboulis: e.facesEboulis, rubans: e.rubans, liseres: e.liseres, zonesTube: e.zonesTube,
       poiTube: e.poiTube, halos: e.halos, itiChevrons: e.itiChevrons };
@@ -369,6 +383,8 @@
     e.galerie = v.galerie; e.mixte = v.mixte; e.hauteur = v.hauteur;
     e.niveau = v.niveau; e.pentes = v.pentes || []; e.entre = v.entre || []; e.bitsPlans = _bitsVoisin(v.dessus);
     e.dyContexte = v.dy;
+    const D = v.dalles || { pas: [], V: [], E: [] };
+    e.dallesPas = D.pas; e.dallesPasV = D.V; e.dallesPasE = D.E;
     _razCompteurs();
     try {
       _construireTuile(t);
@@ -769,38 +785,51 @@
     return G.niveauxQuiRecoupent(e.niveau, _niveauxEdition(), e.hauteur).map(function (o) { return o.niveau; });
   }
 
-  // Faces du dessous des dalles au-dessus du niveau actif (m, repère de la scène), montrées ou non (contrat de la
-  // dalle : la marche ne suit pas le réglage « Niveaux ») ; e.dallesPasV : le vide du niveau de chacune (_videDe),
-  // e.dallesPasE : son emprise en rendu structures (_empriseDessus, null = tout le plan).
-  function _dallesPas() {
-    const e = _e, out = [];
-    e.dallesPasV = []; e.dallesPasE = [];
-    if (!Number.isInteger(e.niveau)) return out;
+  // Faces du dessous des dalles au-dessus du niveau du contexte (e.niveau, e.hauteur : le niveau actif, ou un voisin)
+  // → { pas (m, repère de ce niveau), V (le vide du niveau de chacune, _videDe), E (son emprise en rendu structures,
+  // _empriseDessus, null = tout le plan) }, montrées ou non (contrat de la dalle : la marche ne suit pas le réglage
+  // « Niveaux »). Ne touche pas la scène.
+  function _dallesDe() {
+    const e = _e, r = { pas: [], V: [], E: [] };
+    if (!Number.isInteger(e.niveau)) return r;
     _niveauxEdition().forEach(function (n) {
       if (n === e.niveau) return;
       const a = _altitudeVoisin(n);
       if (!a.dessus) return;
       const ep = _epDalleEntre(n, a.dy, e.hauteur);
       if (!(ep > 0)) return;
-      out.push(+(a.dy - ep).toFixed(4));
-      e.dallesPasV.push(_videDe(n));
-      e.dallesPasE.push(_empriseDessus(n));
+      r.pas.push(+(a.dy - ep).toFixed(4));
+      r.V.push(_videDe(n));
+      r.E.push(_empriseDessus(n));
     });
-    return out;
+    return r;
   }
 
-  // Face du dessous de la dalle la plus basse au-dessus de (x, z) m, niveau actif ; Infinity sans dalle. Là où le sol
-  // du dessus est troué (contrat : dans un tube du niveau, hors du vide du dessus), pas de dalle ; en galerie, le sol
-  // du dessus n'existe que dans son vide. Galerie inclinée, débouché : écartés par _videMasse.
+  // Dalles au-dessus du niveau actif (_dallesDe) : e.dallesPasV et e.dallesPasE posés, les faces rendues.
+  function _dallesPas() {
+    const e = _e, r = _dallesDe();
+    e.dallesPasV = r.V; e.dallesPasE = r.E;
+    return r.pas;
+  }
+
+  // Face du dessous de la dalle la plus basse au-dessus de (x, z) m, niveau du contexte (niveau actif, ou voisin
+  // pendant la construction de ses tuiles : _construireTuileVoisin pose ses dalles, v.dalles) ; Infinity sans dalle.
+  // Là où le sol du dessus est troué (contrat : dans un tube du niveau, hors du vide du dessus), pas de dalle ; en
+  // galerie, le sol du dessus n'existe que dans son vide. Galerie inclinée, débouché : écartés par _videMasse.
+  // 🩸 Le ciel d'une eau creusée en part (vue3dEau.js > _cielBassin) : sans les dalles du voisin, l'eau d'un niveau
+  // entremêlé du dessous, construite comme voisin, partait de sa hauteur nominale et son ciel sortait du sol du dessus.
+  // Hors des tubes du niveau (roche, galerie comme mixte), la dalle vaut partout : sinon le ciel d'une eau dessinée
+  // au-delà d'une paroi remontait à la hauteur nominale, et ses triangles à cheval sur la paroi pointaient dans la
+  // galerie du dessus.
   function _basDalleEntre(x, z) {
     const e = _e, l = e.dallesPas;
-    if (!l || !l.length || e.dyContexte) return Infinity;
+    if (!l || !l.length) return Infinity;
     const m = e.mixte || e.galerie, px = x * e.sc, pz = z * e.sc;
     const tube = !!(m && m.pieces.length && m.dedans(px, pz));
     let bas = Infinity;
     l.forEach(function (y, i) {
       const V = (e.dallesPasV || [])[i], E = (e.dallesPasE || [])[i];
-      if ((tube || !e.mixte) && !(V && V.vide(px, pz))) return;
+      if ((tube || !m) && !(V && V.vide(px, pz))) return;
       if (E && !(px >= E.x0 && px <= E.x1 && pz >= E.y0 && pz <= E.y1)) return;
       if (y < bas) bas = y;
     });
