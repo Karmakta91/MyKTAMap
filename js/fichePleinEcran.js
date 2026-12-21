@@ -16,7 +16,8 @@
 // (`estTelephone` : tactile ET moins de 900 px de large, lu à chaque ouverture) ; un choix est gardé dans
 // localStorage[LS_CLE] ("1" / "0"), jamais dans la session ni un export.
 // ⚠️ contrat : la MÊME popup Leaflet que sur la carte, pas une copie. `L.Popup.prototype.getPane` rend le corps de la
-//   fenêtre pour une popup de fiche (option `ktaFiche` de `window.KTA_POPUP_OPTS`) ouverte sur la carte du plan :
+//   fenêtre pour une popup de fiche (option `ktaFiche` de `window.KTA_POPUP_OPTS`) ouverte sur la carte du plan, ou
+//   sur une autre carte créée avec l'option `ktaFiches: true` (carte de l'accueil, osmHomePreview.js) :
 //   Leaflet y pose son conteneur, construit le contenu, émet popupopen / popupclose ; les écouteurs des fiches
 //   (`utils.js > attacherNotePopup`, `_ktaPopupAction` en capture sur document, photos) agissent tels quels.
 // 🩸 `_adjustPan` coupé pour ces popups : la carte ne bouge pas derrière. Position et largeur posées par Leaflet
@@ -72,7 +73,7 @@
 
   function _estFiche(popup, map) {
     if (!popup || !popup.options || popup.options.ktaFiche !== true) return false;
-    if (!map || map !== window.map) return false;
+    if (!map || (map !== window.map && !(map.options && map.options.ktaFiches === true))) return false;
     // Mode « clic carte » (pose, choix d'un point) : la carte referme aussitôt la popup (map.js) — pas d'hôte.
     if (typeof window._modeClicCarteActif === "function" && window._modeClicCarteActif()) return false;
     return actif();

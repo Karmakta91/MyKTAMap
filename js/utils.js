@@ -2184,11 +2184,52 @@ window.ktaDetecterAlpha = function(source, mimeHint) {
   }
 };
 
+// Haut de la fiche d'un point, le même pour la fiche du plan (buildPointPopupHtml) et celle de la carte de l'accueil
+// (osmHomePreview.js) : nom (1er <b> : titre de la fiche en fenêtre), description entière (lecture à voix haute),
+// `o.apresDesc` (HTML déjà échappé de l'appelant), ligne GPS, lignes du tag (danger, chatière), slot des photos.
+// o = { versGps(x, y) → { lat, lng } | null, nom?, apresDesc?, planCourant, parties }. ⚠️ `planCourant` : l'avertissement
+// de repère relevé et les raccords d'un passage entre niveaux lisent le plan CHARGÉ ; hors de lui (accueil), omis.
+// `parties` : rend { titre, corps } (sans le <br> qui les sépare) pour un appelant qui fait défiler le corps seul.
+function ktaFichePointTeteHtml(point, o) {
+  o = o || {};
+  const esc = window.ktaEsc;
+  const nom  = String(o.nom || point.nom || "(sans nom)");
+  const desc = String(point.description || "");
+  // Lecture de la description (VoiceTts) si Speech Synthesis est dispo, jamais d'auto-lecture. Texte en
+  // data-tts-text (robuste aux sauts de ligne et apostrophes).
+  let ttsBtnHtml = "";
+  if (desc && window.VoiceTts && typeof window.VoiceTts.isSupported === "function" && window.VoiceTts.isSupported()) {
+    ttsBtnHtml = '<button class="kta-popup-tts-btn" type="button" ' +
+                   'data-tts-text="' + esc(desc) + '" data-kta-act="tts" ' +
+                   'title="' + window.I18n.t("poi.readNote") + '">' +
+                   _icoFiche("volume-2") +
+                 '</button>';
+  }
+  const KR = window.KtaReperes;
+  const repereAvert = (o.planCourant && KR && typeof KR.htmlFiche === "function") ? KR.htmlFiche(point) : "";
+  // Passage entre niveaux : niveaux desservis et raccords validés (poiJonction.js).
+  const jonctionHtml = (o.planCourant && window.KtaPoiJonction) ? window.KtaPoiJonction.htmlFiche(point) : "";
+  // POI danger : date de constat et mention de non-certification (poiDanger.js) ; chatière : hauteur libre.
+  const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
+  const chatiereHtml = window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFiche(point) : "";
+  const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, o.versGps) : "";
+  // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
+  const photosSlot = '<div class="kta-popup-photos" data-pointid="' + esc(String(point.id || "")) + '"></div>';
+  const titre = '<b>' + esc(nom) + '</b>';
+  const corps = (desc ? '<span class="kta-popup-desc">' + ttsBtnHtml + esc(desc) + '</span>' : '') +
+         (o.apresDesc || "") +
+         gpsLineHtml +
+         repereAvert +
+         jonctionHtml +
+         dangerHtml + chatiereHtml +
+         photosSlot;
+  if (o.parties) return { titre: titre, corps: corps };
+  return titre + (desc ? '<br>' : '') + corps;
+}
+window.ktaFichePointTeteHtml = ktaFichePointTeteHtml;
+
 function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   const nom  = String(point.nom || "(sans nom)");
-  const desc = String(point.description || "");
-  const safeName = window.ktaEsc(nom);
-  const safeDesc = window.ktaEsc(desc);
   const id     = String(point.id || "");
   const x = Number(point.x) || 0;
   const y = Number(point.y) || 0;
@@ -2241,10 +2282,9 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // du point).
   const _cib = window.KtaPoiPrecis ? window.KtaPoiPrecis.cible(point) : { x: x, y: y };
   const _cibAttr = 'data-kta-cx="' + _cib.x + '" data-kta-cy="' + _cib.y + '" ';
-  // Repères relevés (reperesReleves.js) : écart au calage au-delà du seuil, bouton « Relever ma position » (hors
-  // modification aussi : il écrit dans la liste des repères, jamais dans le point).
+  // Bouton « Relever ma position » des repères relevés (reperesReleves.js), hors modification aussi : il écrit dans la
+  // liste des repères, jamais dans le point.
   const KR = window.KtaReperes;
-  const repereAvert = (KR && typeof KR.htmlFiche === "function") ? KR.htmlFiche(point) : "";
   const repereRow = (KR && typeof KR.htmlBoutonFiche === "function") ? KR.htmlBoutonFiche(point) : "";
   const deleteRow = showSessionActions
     ? '<div class="kta-popup-actions kta-popup-actions-danger">' +
@@ -2254,29 +2294,6 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
         '</button>' +
       '</div>'
     : '';
-
-  // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
-  const photosSlot = '<div class="kta-popup-photos" data-pointid="' + _escAttr(id) + '"></div>';
-
-  // Ligne GPS si le plan est calibré, pour tout point (session et data layer) : point précis s'il existe, copie.
-  // Passage entre niveaux : niveaux desservis et raccords validés (poiJonction.js).
-  const jonctionHtml = window.KtaPoiJonction ? window.KtaPoiJonction.htmlFiche(point) : "";
-  // POI danger : date de constat et mention de non-certification (poiDanger.js).
-  const dangerHtml = window.KtaPoiDanger ? window.KtaPoiDanger.htmlFiche(point) : "";
-  // POI chatière : hauteur libre (poiChatiere.js), « inconnue » sans valeur.
-  const chatiereHtml = window.KtaPoiChatiere ? window.KtaPoiChatiere.htmlFiche(point) : "";
-  const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, _planXyToGps) : "";
-
-  // Lecture de la description (VoiceTts) si elle existe et si Speech Synthesis est dispo. Jamais
-  // d'auto-lecture. Texte passé en data-tts-text (robuste aux sauts de ligne et apostrophes).
-  let ttsBtnHtml = "";
-  if (safeDesc && window.VoiceTts && typeof window.VoiceTts.isSupported === "function" && window.VoiceTts.isSupported()) {
-    ttsBtnHtml = '<button class="kta-popup-tts-btn" type="button" ' +
-                   'data-tts-text="' + _escAttr(desc) + '" data-kta-act="tts" ' +
-                   'title="' + window.I18n.t("poi.readNote") + '">' +
-                   _icoFiche("volume-2") +
-                 '</button>';
-  }
 
   // Liaisons inter-plan (registre localStorage + liens embarqués `point.interPlanLinks`) et « Lier à un
   // autre plan ». Tout point est liable (js/interPlanLinks.js).
@@ -2290,13 +2307,7 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // rend rien éditable : modifier, déplacer et supprimer restent liés à isEditorSession (ci-dessus).
   const _uidAttr = (typeof point.uid === "string" && point.uid) ? ' data-kta-uid="' + _escAttr(point.uid) + '"' : "";
   return '<div class="kta-popup-point"' + _uidAttr + '>' +
-           '<b>' + safeName + '</b>' +
-           (safeDesc ? '<br><span class="kta-popup-desc">' + ttsBtnHtml + safeDesc + '</span>' : '') +
-           gpsLineHtml +
-           repereAvert +
-           jonctionHtml +
-           dangerHtml + chatiereHtml +
-           photosSlot +
+           ktaFichePointTeteHtml(point, { versGps: _planXyToGps, planCourant: true }) +
            '<div class="kta-popup-actions">' +
              '<button class="kta-popup-btn kta-popup-btn-here" type="button" ' + _act("ici") + _niveauIci + _cibAttr +
                'title="' + window.I18n.t("poi.iAmHere") + '">' +
@@ -2499,9 +2510,11 @@ window.toggleFavoriPoint = function(pointId, x, y, nom, tag, layerId, layerLabel
   }
 };
 
-// ── Photos de la popup d'un point : attachPopupPhotos(marker, pointId) ──────────
+// ── Photos de la popup d'un point : attachPopupPhotos(marker, pointId, pointUid, opts) ──────────
 // Au popupopen, remplit le slot `.kta-popup-photos` (miniatures → visionneuse) ; aucune photo → slot vide
 // masqué en CSS. Idempotent (_ktaPhotosAttached). Les objectURLs sont révoquées au popupclose.
+// `opts.planId` : fiche d'un plan qui n'est pas chargé (carte de l'accueil) — photos de CE plan, sans le bouton
+// « à rattacher » (il compte les points du plan chargé, et rattacher est un geste du plan ouvert).
 // ⚠️ _ktaAllPhotoUrls : registre GLOBAL de toutes les objectURLs de photos (popups, éditeur, Secours),
 // vidé par _revokeAllPhotoObjectUrls() au changement de plan (main.js > _libererRessourcesPlanPrecedent) :
 // sans lui, les blobs des popups jamais fermées restent épinglés jusqu'au rechargement (crash mémoire iOS).
@@ -2530,8 +2543,9 @@ function _ktaCompterPointsNommes(nom) {
 }
 window._ktaCompterPointsNommes = _ktaCompterPointsNommes;
 
-function attachPopupPhotos(marker, pointId, pointUid) {
+function attachPopupPhotos(marker, pointId, pointUid, opts) {
   if (!marker || !pointId) return;
+  const _planHors = (opts && typeof opts.planId === "string" && opts.planId) ? opts.planId : null;
   if (marker._ktaPhotosAttached) return;
   marker._ktaPhotosAttached = true;
 
@@ -2563,12 +2577,12 @@ function attachPopupPhotos(marker, pointId, pointUid) {
     slot.innerHTML = "";
     slot.dataset.loaded = "0";
 
-    const planId = window._currentLoadedPlanId || "default";
+    const planId = _planHors || window._currentLoadedPlanId || "default";
     // double lecture : sous l'uid du point, puis sous son nom
     const _lecture = (pointUid && window.MyKTAMapPhotos.getPhotosForPointRef)
       ? window.MyKTAMapPhotos.getPhotosForPointRef(planId, { uid: pointUid, id: pid })
       : window.MyKTAMapPhotos.getPhotosForPoint(planId, pid);
-    const _nomAmbigu = !!pointUid && _ktaCompterPointsNommes(pid) > 1;
+    const _nomAmbigu = !_planHors && !!pointUid && _ktaCompterPointsNommes(pid) > 1;
     _lecture.then(function(arr) {
       if (!arr || arr.length === 0) {
         slot.innerHTML = "";

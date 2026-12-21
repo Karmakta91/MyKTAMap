@@ -3808,6 +3808,8 @@
   "osm_home.offline.title": "Hors-ligne",
   "osm_home.poi.levelSuffix": " · niveau {lvl}",
   "osm_home.poi.noName": "(sans nom)",
+  "osm_home.poi.ouvrirPlan": "Ouvrir le plan sur ce point",
+  "osm_home.poi.ouvrirPlanTitre": "Ouvrir « {plan} », centré sur ce point, sa fiche ouverte",
   "osm_home.select.title": "Sélectionner un plan georef",
   "osm_home.tagchip.all": "Tout",
   "osm_home.tagchip.count": "{count} POI",

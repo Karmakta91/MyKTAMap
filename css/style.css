@@ -2063,12 +2063,15 @@ html body .kta-fiche-modale .leaflet-popup-content-wrapper {
 
 /* ── Popup d'un point : actions ── */
 
+/* Description entière : ses retours à la ligne gardés, un mot long (adresse, lien) coupé plutôt que d'élargir. */
 .kta-popup-point .kta-popup-desc {
   display: block;
   margin-top: 4px;
   color: var(--kta-texte-2);
   font-size: 12px;
   line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 /* Panneau d'une extension (prise `panneau`) : fenêtre compacte. */
 .kta-ext-panneau-boite { max-width: 460px; height: auto; max-height: 82vh; max-height: 82dvh; }

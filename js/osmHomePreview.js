@@ -764,6 +764,7 @@
     }
 
     _mapInstance = L.map(mapDiv, {
+      ktaFiches: true,   // fiches des POI en fenêtre au téléphone (fichePleinEcran.js)
       worldCopyJump: false,
       attributionControl: false, // mention compacte dans le pied du widget
       zoomControl: false,   // boutons +/− selon le réglage (ktaBoutonsZoom)
@@ -1340,6 +1341,137 @@
   // Réglage d'épaisseur changé à l'accueil : traits de la carte repeints tout de suite.
   window.addEventListener("kta:epaisseurTraitsChange", function () { _majLargeurFrontsHome(); });
 
+  // ── Fiche d'un POI ──────────
+  // Haut de la fiche du plan (utils.js > ktaFichePointTeteHtml : nom, description entière, ligne GPS projetée par le
+  // calage du marqueur, danger, chatière, photos), puis tag et niveau, le badge d'un point de session et « Ouvrir le
+  // plan sur ce point ». Pas les actions du plan (Je suis ici, Y aller…) : elles agissent sur le plan chargé.
+  // ⚠️ La racine porte `kta-popup-point` : style, copie GPS et lecture (utils.js > _ktaPopupAction) en dépendent.
+  function _fichePoiHtml(p, tag, layer, planId, proj, isMultiLevel) {
+    const nom = p.nom || p.label || p.name || window.I18n.t("osm_home.poi.noName");
+    const lvl = (typeof p.level === "number") ? p.level : 0;
+    const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
+    const meta = '<div class="kta-popup-desc kta-tx-muted">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) +
+      _escapeHtml(lvlSfx) + '</div>';
+    const versGps = function (x, y) { return proj.planToLatLng(x, y); };
+    const tete = typeof window.ktaFichePointTeteHtml === "function"
+      ? window.ktaFichePointTeteHtml(p, { nom: nom, versGps: versGps, apresDesc: meta, planCourant: false,
+        parties: true })
+      : { titre: '<b>' + _escapeHtml(nom) + '</b>', corps: meta };
+    const plan = window.PlanRegistry && typeof window.PlanRegistry.findById === "function"
+      ? window.PlanRegistry.findById(planId) : null;
+    const uidAttr = (typeof p.uid === "string" && p.uid) ? ' data-kta-uid="' + _escapeHtml(p.uid) + '"' : '';
+    // Titre (1er <b> : en-tête de la fiche en fenêtre), corps qui défile seul (_bornerFiche), bouton toujours visible.
+    return '<div class="kta-popup-point"' + uidAttr + '>' + tete.titre +
+      '<div data-kta-fiche-corps="1">' + tete.corps +
+      // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
+      (layer.estSession
+        ? '<div class="kta-popup-desc kta-tx-accent">' + window.ktaIcone("pencil-line") + ' ' +
+          _escapeHtml(window.I18n.t("osm_home.session.badge")) + '</div>'
+        : '') +
+      '</div>' +
+      (plan
+        ? '<div class="kta-popup-actions"><button class="kta-popup-btn" type="button" data-kta-ouvrir-plan="1" ' +
+            'title="' + _escapeHtml(window.I18n.t("osm_home.poi.ouvrirPlanTitre", { plan: plan.name || planId })) + '">' +
+            window.ktaIcone("map-pinned") + ' ' + _escapeHtml(window.I18n.t("osm_home.poi.ouvrirPlan")) +
+          '</button></div>'
+        : '') +
+      '</div>';
+  }
+
+  // Hauteur de la fiche bornée à la place disponible (la carte pour la bulle, la fenêtre au téléphone) : seul le corps
+  // (description, GPS, photos) défile ; titre, croix et « Ouvrir le plan sur ce point » restent à l'écran.
+  // 🩸 Pas l'option `maxHeight` de Leaflet : elle fait défiler TOUT le contenu, le bouton passait sous le défilement.
+  function _bornerFiche(popup) {
+    const el = popup && popup.getElement && popup.getElement();
+    const fiche = el && el.querySelector(".kta-popup-point");
+    const corps = fiche && fiche.querySelector("[data-kta-fiche-corps]");
+    if (!corps || !_mapInstance) return;
+    corps.style.maxHeight = "";
+    let place;
+    const fen = el.closest(".kta-fiche-modale");
+    const px = function (x, prop) { return x ? parseFloat(getComputedStyle(x)[prop]) || 0 : 0; };
+    const contenu = el.querySelector(".leaflet-popup-content");
+    const marges = px(contenu, "marginTop") + px(contenu, "marginBottom") + 4;
+    if (fen) {
+      // Fenêtre : hauteur max de la boîte, moins son en-tête et les marges du corps et du contenu.
+      const boite = fen.querySelector(".kta-fiche-modale-boite"), tete = fen.querySelector(".kta-tracker-modal-header");
+      const corpsFen = fen.querySelector(".kta-fiche-modale-corps");
+      const max = boite ? px(boite, "maxHeight") || window.innerHeight * 0.92 : window.innerHeight * 0.92;
+      place = max - (tete ? tete.offsetHeight : 0) - px(corpsFen, "paddingTop") - px(corpsFen, "paddingBottom") - marges;
+    } else {
+      // Bulle : la carte moins les marges de l'autoPan, la pointe (marge basse de la bulle) et le cadre du contenu.
+      const cadre = el.querySelector(".leaflet-popup-content-wrapper");
+      const mHaut = popup.options.autoPanPaddingTopLeft, mBas = popup.options.autoPanPaddingBottomRight;
+      place = _mapInstance.getSize().y - (mHaut ? mHaut.y : 0) - (mBas ? mBas.y : 0) - px(el, "marginBottom") -
+        px(cadre, "paddingTop") -
+        px(cadre, "paddingBottom") - px(cadre, "borderTopWidth") - px(cadre, "borderBottomWidth") - marges;
+    }
+    const autour = fiche.offsetHeight - corps.offsetHeight;   // titre, bouton
+    corps.style.overflowY = "auto";
+    corps.style.overscrollBehavior = "contain";
+    corps.style.maxHeight = Math.max(36, Math.floor(place - autour)) + "px";   // 36 px : deux lignes au moins
+  }
+
+  // Ouverture d'une fiche : photos du point (celles de la fiche du plan, lues pour CE plan sans le charger), bouton
+  // « Ouvrir le plan sur ce point », hauteur bornée (_bornerFiche, refaite si la carte change de taille).
+  // 🩸 Bornée dès `contentupdate`, AVANT la mise en page et l'autoPan de Leaflet : bornée au popupopen, la bulle
+  // pleine hauteur avait déjà fait glisser la carte, et la bulle raccourcie se retrouvait hors de la carte. Largeur
+  // posée à `maxWidth` le temps de mesurer (celle d'une longue description ; Leaflet la recalcule juste après).
+  function _brancherFiche(marker, p, planId) {
+    let surResize = null;
+    const pp = marker.getPopup && marker.getPopup();
+    if (pp) pp.on("contentupdate", function () {
+      // Marge haute de l'autoPan : 60 px en plein écran (la barre de recherche couvre le haut de la carte), 12 px dans
+      // le widget, où la carte est courte (téléphone) et rien ne la recouvre.
+      pp.options.autoPanPaddingTopLeft = L.point(20, _isFullscreen ? 60 : 12);
+      const contenu = pp._contentNode;
+      if (contenu && !pp._ktaHotePe) contenu.style.width = (pp.options.maxWidth || 260) + "px";
+      _bornerFiche(pp);
+    });
+    marker.on("popupopen", function (ev) {
+      const popup = ev.popup, el = popup && popup.getElement && popup.getElement();
+      if (!el) return;
+      _bornerFiche(popup);
+      if (_mapInstance && !surResize) {
+        surResize = function () { _bornerFiche(popup); };
+        _mapInstance.on("resize", surResize);
+      }
+      const b = el.querySelector("[data-kta-ouvrir-plan]");
+      if (b) b.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        _ouvrirPlanSurPoint(p, planId);
+      });
+    });
+    marker.on("popupclose", function () {
+      if (surResize && _mapInstance) _mapInstance.off("resize", surResize);
+      surResize = null;
+    });
+    if (typeof window.attachPopupPhotos === "function") {
+      window.attachPopupPhotos(marker, String(p.id || p.uid || ""), p.uid, { planId: planId });
+    }
+  }
+
+  // Même chemin que la recherche multi-plans (crossPlanSearch.js) : InterPlanLinks.goTo charge le plan, centre sur le
+  // point, met son niveau actif et ouvre sa fiche (`fiche`). L'ouverture ferme l'accueil et ses outils
+  // (main.js > _libererRessourcesPlanPrecedent → fermerOutils).
+  function _ouvrirPlanSurPoint(p, planId) {
+    const IPL = window.InterPlanLinks;
+    if (!IPL || typeof IPL.goTo !== "function") return;
+    const plan = window.PlanRegistry && window.PlanRegistry.findById ? window.PlanRegistry.findById(planId) : null;
+    try { if (_mapInstance) _mapInstance.closePopup(); } catch (e) { /* fiche déjà fermée */ }
+    const planAffiche = typeof window.ktaPlanAffiche === "function" && window.ktaPlanAffiche();
+    IPL.goTo(planId, {
+      x: p.x, y: p.y,
+      level: Number.isInteger(p.level) ? p.level : undefined,
+      tag: (Array.isArray(p.tags) && p.tags[0]) || undefined,
+      uid: (typeof p.uid === "string" && p.uid) ? p.uid : undefined,
+      fiche: true,
+      planName: (plan && plan.name) || planId,
+      label: p.nom || p.label || p.name || (p.x + "," + p.y)
+    }, { confirm: planAffiche });
+  }
+
   function _renderDataLayersOnMiniMap(data, georef, cible, planIdPourPane) {
     // Sans `cible` : groupes du MODULE (plan principal, clear inclus). Avec `cible` ({data, poi, roads, zones,
     // struct}) : groupes d'un plan AJOUTÉ de la pile ; ceux du module ne sont pas touchés.
@@ -1394,8 +1526,12 @@
       // plan (⊞ Calques), et la Vue OSM n'a pas de bascule par calque — les sauter les rendrait inaccessibles.
       // Ici décident les filtres (catégories globales et par plan, tags).
 
-      // POI : icônes natives, popup, filtres
-      const isMultiLevel = !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel);
+      // POI : icônes natives, popup, filtres. Multi-niveau : celui de CE plan (choix de l'appareil, puis plan-config),
+      // pas APP_CONFIG, qui garde le dernier plan ouvert à l'accueil.
+      const cfgPlan = data.config && data.config.plan;
+      const isMultiLevel = (window.PlanRegistry && typeof window.PlanRegistry.getMultiLevel === "function")
+        ? !!window.PlanRegistry.getMultiLevel(planIdFx, !!(cfgPlan && cfgPlan.multiLevel === true))
+        : !!(cfgPlan && cfgPlan.multiLevel === true);
       for (const p of layer.points) {
         if (typeof p.x !== "number" || typeof p.y !== "number") continue;
         const ll = proj.planToLatLng(p.x, p.y);
@@ -1405,30 +1541,7 @@
         if (!_passeNiveau(p)) continue;
         if (_homeTagFilter && _homeTagFilter.size > 0 && !_homeTagFilter.has(tag)) continue;
         const icon = _getOrBuildIcon(tag) || _getOrBuildIcon("default");
-        // popup : nom, description, puis tag en petit (et niveau en multi-niveau)
-        const nom  = p.nom || p.label || p.name || window.I18n.t("osm_home.poi.noName");
-        const lvl  = (typeof p.level === "number") ? p.level : 0;
-        const lvlSfx = isMultiLevel ? window.I18n.t("osm_home.poi.levelSuffix", { lvl: lvl }) : '';
-        const desc = (p.description || "").trim();
-        // Ligne GPS de la fiche du plan (utils.js > ktaLigneGpsHtml) : point précis s'il existe, sinon l'icône,
-        // projeté par le même calage que le marqueur. ⚠️ La racine porte `kta-popup-point` : style et copie en dépendent.
-        const gpsHtml = typeof window.ktaLigneGpsHtml === "function"
-          ? window.ktaLigneGpsHtml(p, function (x, y) { return proj.planToLatLng(x, y); })
-          : '';
-        const popupHtml =
-          '<div class="kta-popup-point" style="font-size:13px; min-width:140px; max-width:260px;">' +
-            '<b>' + _escapeHtml(nom) + '</b><br>' +
-            '<span style="color:var(--kta-texte-2); font-size:12px;">' +
-              (desc ? _escapeHtml(desc) : _escapeHtml(tag)) + lvlSfx +
-            '</span>' +
-            (desc ? '<br><span style="color:var(--kta-texte-3); font-size:10.5px;">' + window.ktaIcone("tag") + ' ' + _escapeHtml(tag) + '</span>' : '') +
-            gpsHtml +
-            // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
-            (layer.estSession
-              ? '<br><span style="color:var(--kta-accent-texte); font-size:10.5px;">' + window.ktaIcone("pencil-line") + ' ' +
-                _escapeHtml(window.I18n.t("osm_home.session.badge")) + '</span>'
-              : '') +
-          '</div>';
+        const popupHtml = _fichePoiHtml(p, tag, layer, planIdFx, proj, isMultiLevel);
         let marker;
         if (icon) {
           marker = L.marker(ll, Object.assign({ icon: icon, interactive: true }, optsPane));
@@ -1441,16 +1554,20 @@
           nPoiFallback++;
           unmatchedTags[tag] = (unmatchedTags[tag] || 0) + 1;
         }
-        // autoPan + marges : la popup tient dans la mini-carte
+        // autoPan + marges : la popup tient dans la mini-carte. ⚠️ `ktaFiche` : au téléphone, fenêtre comme la fiche
+        // du plan (fichePleinEcran.js, carte créée avec `ktaFiches`).
         marker.bindPopup(popupHtml, {
           closeButton: true,
           autoClose: true,
           autoPan: true,
           autoPanPaddingTopLeft: L.point(20, 60),
           autoPanPaddingBottomRight: L.point(20, 20),
-          maxWidth: 240,
-          className: "kta-osm-popup"
+          minWidth: 200,
+          maxWidth: 260,
+          className: "kta-osm-popup",
+          ktaFiche: true
         });
+        _brancherFiche(marker, p, planIdFx);
         marker.addTo(poiL);
         nPoi++;
       }

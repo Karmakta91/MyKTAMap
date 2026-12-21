@@ -3830,6 +3830,8 @@
   "osm_home.offline.title": "Sin conexión",
   "osm_home.poi.levelSuffix": " · nivel {lvl}",
   "osm_home.poi.noName": "(sin nombre)",
+  "osm_home.poi.ouvrirPlan": "Abrir el plano en este punto",
+  "osm_home.poi.ouvrirPlanTitre": "Abrir «{plan}», centrado en este punto, con su ficha abierta",
   "osm_home.select.title": "Seleccionar un mapa georef",
   "osm_home.tagchip.all": "Todo",
   "osm_home.tagchip.count": "{count} POI",

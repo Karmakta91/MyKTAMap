@@ -946,6 +946,7 @@ Par défaut, le trajet ne franchit qu'une frontière (ton plan et le plan d'arri
 La Vue carte pose tes plans **géoréférencés** sur la carte OpenStreetMap, avec leurs points, tracés, zones et structures, dans tes couleurs de légende. Elle est **active par défaut** : le fond de carte vient d'OpenStreetMap, qui voit donc les zones que tu regardes ; aucune donnée de tes plans ne sort. Pour la couper : ⚙️ Configuration.
 
 - **Sur l'accueil**, le widget **🌍 Vue carte** ; son bouton **⛶** ouvre le mode OSM en plein écran.
+- **Fiche d'un point de la carte de l'accueil** : toucher un point montre sa description entière, son tag et son niveau, sa position GPS et ses photos (celles prises ou ajoutées sur cet appareil ; les photos livrées dans le fichier d'un plan n'y apparaissent qu'une fois ce plan ouvert une première fois). **Ouvrir le plan sur ce point** ouvre le plan centré dessus, à son niveau, sa fiche ouverte. Au téléphone, elle s'ouvre en fenêtre comme la fiche du plan (case **Ouvrir les fiches dans une fenêtre**).
 - **Sur un plan**, le bouton **🌍** de la barre du haut n'ouvre pas la Vue carte : il pose un fond de carte **sous** le plan (« Fond de carte sous le plan », ci-dessous). Le Mode Secours, lui, ouvre la fenêtre Vue carte.
 - Un plan n'y apparaît qu'une fois **ouvert au moins une fois** : c'est à l'ouverture que l'app lit son géoréférencement.
 - **Hors connexion** : **💾 Sauvegarder hors-ligne** télécharge à l'avance les tuiles de la zone visible.

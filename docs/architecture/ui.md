@@ -3023,7 +3023,9 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
 
 - **Toutes les fiches** : celles qui portent `window.KTA_POPUP_OPTS` (`map.js`, option `ktaFiche`) — points de
   session et de calque (`editor.js`, `utils.js > ajouterPointsDepuisJSON`), tracés, zones et structures
-  (`utils.js > attacherNotePopup`). Les autres popups (itinéraire, Mode perdu, cartes OSM, fond OSM) gardent la bulle.
+  (`utils.js > attacherNotePopup`), et celle d'un POI de la carte de l'accueil (`osmHomePreview.js`, option `ktaFiche`,
+  carte créée avec `ktaFiches: true` ; vue-osm.md § 3.10). Les autres popups (itinéraire, Mode perdu, Vue carte, fond
+  OSM) gardent la bulle.
 - **Téléphone** = tactile (`maxTouchPoints` ou `(pointer: coarse)`) ET `innerWidth` < 900 px, lu à chaque
   ouverture : une tablette en paysage reste en bulle.
 - **Réglage d'appareil** : ⚙️ Configuration de l'accueil › Affichage › « Ouvrir les fiches dans une fenêtre »
@@ -3038,9 +3040,9 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
   l'icône de son marqueur, type et pastille d'une forme (un tracé, une zone, une structure n'ont pas de nom) ;
   masqué dans le corps, relu quand le contenu change (`MutationObserver` sur le contenu de la popup).
 - **La même fiche, pas une copie** : `L.Popup.prototype.getPane` rend le corps de la fenêtre pour une popup de
-  fiche ouverte sur `window.map` ; Leaflet y pose SON conteneur, construit le contenu (fonction de `bindPopup`) et
-  émet `popupopen` / `popupclose` comme d'habitude. Les écouteurs des fiches (`_ktaPopupAction` en capture sur
-  document, `attacherNotePopup`, photos) agissent sans changement ; `isPopupOpen`, `closePopup` et la fermeture
+  fiche ouverte sur `window.map` (ou une carte `ktaFiches`) ; Leaflet y pose SON conteneur, construit le contenu
+  (fonction de `bindPopup`) et émet `popupopen` / `popupclose` comme d'habitude. Les écouteurs des fiches
+  (`_ktaPopupAction` en capture sur document, `attacherNotePopup`, photos) agissent sans changement ; `isPopupOpen`, `closePopup` et la fermeture
   automatique à l'ouverture d'une autre popup aussi. Les actions qui mènent à la carte (Y aller, Je suis ici,
   Repositionner, Point précis…) appellent déjà `map.closePopup()` : la fenêtre part avec la popup.
 - **La carte ne bouge pas** : `_adjustPan` est coupé pour ces popups ; la position, le transform et les largeurs que
