@@ -14325,6 +14325,176 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
   return { ctx: ctx, page: page, erreurs: erreurs };
 }
 
+// ── 61 quater. Noyée sous un niveau entremêlé (vue3dEau.js > _cielBassin, _eauCreusee ; vue3dNiveaux.js >
+// _basDalleEntre ; vue3d.js > DEBOUCHE ; KTA_V3D_SEUL=noyee-entremeles) ────────────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 (6 m de haut) et +1 (sol 5 m plus haut, 2,5 m) : entremêlés, dalle par défaut
+// (0,5 m : face du dessous à 4,5 m du sol du 0). Galerie est-ouest aux deux niveaux ; eau Noyée au 0 (x ∈ [0, 16],
+// z ∈ [−4, 4]), avec ou sans sol abaissé qui débouche au +1 au-dessus du cœur de l'eau (x ∈ [6, 9], z ∈ [−1, 1]) ;
+// Profonde et Flaque au même endroit, sans débouché.
+// Trois rendus. Rayons verticaux depuis le +1 (au-dessus de la rive, de l'eau, du débouché) et depuis le 0 (dans
+// l'eau, sous la dalle et sous le débouché). Attendu : vu du +1, hors du débouché, son sol (y = 0) est le premier
+// touché vers le bas et rien n'est entre son sol et son plafond ; vu du 0, le ciel du siphon reste sous la face du
+// dessous de la dalle (4,5 m), sans double surface. Débouché : vu du +1, l'eau du 0 au fond du trou (surface à
+// −5,03), sans couvercle ni ciel du siphon dessous ; vu du 0 sous le trou, rien entre la surface et le plafond du +1 ;
+// descendu à pied par le trou, on arrive au 0, la tête sous l'eau.
+async function sectionNoyeeEntremeles(nav) {
+  const nom = "§ 61 quater ";
+  console.log("§ 61 quater — noyée sous un niveau entremêlé (avec et sans débouché)");
+  for (const cas of [{ nomCas: "sans débouché", deb: false, cran: "noyee" },
+    { nomCas: "avec débouché", deb: true, cran: "noyee" }, { nomCas: "profonde", deb: false, cran: "profonde" },
+    { nomCas: "flaque", deb: false, cran: "flaque" }]) {
+    const t = await pageNiveauxFictifs(nav, "v3d-checkup-noyee-entre", [0, 1], { "0": -10, "1": -5 },
+      { "0": 6, "1": 2.5 }, function () {}, { reducedMotion: "reduce" });
+    const page = t.page;
+    try {
+      await page.evaluate(function (q) {
+        const P = window.__fxP;
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        window.ktaNiveauxOccupes = function () { return [0, 1]; };
+        window.setRoads([
+          { uid: "rd_ne_0", type: "principal", level: 0, points: [P(-20, 0), P(30, 0)] },
+          { uid: "rd_ne_1", type: "principal", level: 1, points: [P(-20, 0), P(30, 0)] }
+        ]);
+        const zones = [{ uid: "zn_ne_eau", type: "eau", level: 0, profondeurEau: q.cran, points: rect(0, -4, 16, 4) }];
+        if (q.deb) {
+          zones.push({ uid: "zn_ne_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true,
+            points: rect(6, -1, 9, 1) });
+        }
+        window.setZones(zones);
+        window.KtaGalerie.invalider();
+      }, cas);
+      const tirer = function (a) {
+        return page.evaluate(async function (q) {
+          const K = window.KtaVue3D, P = window.__fxP;
+          window.ktaSetActiveLevel(q.niv);
+          await window.__fxOuvrir(q.x, 0, 90, q.niv, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          K.reglerPortee(100);
+          await window.__fxImages(90);
+          const e = K.etat();
+          return { niveau: e.niveau, bassins: e.eau.bassins, rayons: q.rayons.map(function (r) {
+            const p = P(r[0], r[1]);
+            const f = K.rayon(p.x, p.y, r[2], [0, r[3], 0]).faces.filter(function (o) {
+              return o.dist > 0.005 && o.famille !== "rubans";
+            });
+            return { x: r[0], y0: r[2], faces: f.slice(0, 4).map(function (o) {
+              return { y: +o.y.toFixed(3), mat: o.mat, famille: o.famille, voisin: o.voisin };
+            }) };
+          }) };
+        }, a);
+      };
+      const premier = function (r) { return (r.faces[0] || {}); };
+      for (const rendu of ["galerie", "mixte", "structures"]) {
+        // Vu du +1 (repère du +1) : vers le bas au-dessus de la rive (x = 0,3 ; 1) et de l'eau (4) ; vers le haut
+        // depuis 2 cm au-dessus de son sol près de la rive ; vers le bas dans le débouché (7,5).
+        const r1 = await tirer({ rendu: rendu, niv: 1, x: -3, rayons: [[0.3, 1, 1.7, -1], [1, 1, 1.7, -1],
+          [4, 1, 1.7, -1], [0.3, 1, 0.02, 1], [1, 1, 0.02, 1], [-0.3, 1, 0.02, 1], [7.5, 0.5, 1.7, -1]] });
+        // Vu du 0 (repère du 0) : vers le haut depuis 2 cm sous la surface près de la rive et sous la dalle hors du
+        // débouché ; sous le débouché (7,5), depuis 1 cm sous la surface.
+        const r0 = await tirer({ rendu: rendu, niv: 0, x: -3, rayons: [[0.3, 1, -0.05, 1], [1, 1, -0.1, 1],
+          [3, 1, -0.2, 1], [12, 1, 0.3, 1], [7.5, 0.5, -0.01, 1]] });
+        console.log("    [" + cas.nomCas + ", " + rendu + "] du +1 : " + JSON.stringify(r1));
+        console.log("    [" + cas.nomCas + ", " + rendu + "] du 0 : " + JSON.stringify(r0));
+        const solHaut = [0, 1, 2].every(function (i) { return Math.abs((premier(r1.rayons[i]).y || 9) - 0) < 0.05; });
+        verifier(solHaut, nom + cas.nomCas + ", " + rendu + " : vu du +1, au-dessus de l'eau du 0, le premier touché " +
+          "vers le bas est son sol (y = 0), aucun ciel du siphon au-dessus", r1.rayons.slice(0, 3));
+        const libreHaut = [3, 4, 5].every(function (i) {
+          return Math.abs((premier(r1.rayons[i]).y || -9) - 2.5) < 0.05;
+        });
+        verifier(libreHaut, nom + cas.nomCas + ", " + rendu + " : vu du +1 près de la rive, rien entre son sol et " +
+          "son plafond (2,5 m)", r1.rayons.slice(3, 6));
+        // Vu du 0 hors du débouché : le premier plafond touché (ciel du siphon) est sous la face de la dalle, et pas
+        // deux faces à moins d'un centimètre l'une de l'autre.
+        const sousDalle = [0, 1, 2, 3].every(function (i) {
+          const f = r0.rayons[i].faces.filter(function (o) { return o.famille !== "eau"; });
+          return f[0] && f[0].y <= 4.5 + 0.01 && !(f[1] && Math.abs(f[1].y - f[0].y) < 0.01);
+        });
+        verifier(sousDalle, nom + cas.nomCas + ", " + rendu + " : vu du 0 dans l'eau, ciel du siphon sous la dalle " +
+          "(4,5 m), sans double surface", r0.rayons.slice(0, 4));
+        if (!cas.deb) continue;
+        const f1 = r1.rayons[6].faces;
+        verifier(!!f1[0] && f1[0].famille === "eau" && Math.abs(f1[0].y + 5.03) < 0.05 &&
+          !f1.some(function (o) { return o.mat === "cielMouille"; }),
+        nom + rendu + " : vu du +1 dans le débouché, l'eau du 0 au fond du trou (surface à −5,03), ni couvercle ni " +
+          "ciel du siphon dessous", r1.rayons[6]);
+        const f0 = r0.rayons[4].faces[0] || {};
+        verifier(f0.y > 4.5 + 0.01, nom + rendu + " : vu du 0 sous le débouché, rien entre la surface de l'eau et le " +
+          "haut du trou (ni couvercle à 0, ni ciel du siphon)", r0.rayons[4]);
+      }
+      if (cas.deb) {
+        // Descendu à pied par le trou depuis le +1 : arrivée au 0, la tête sous l'eau.
+        for (const rendu of ["galerie", "mixte", "structures"]) {
+          const w = await page.evaluate(async function (q) {
+            const K = window.KtaVue3D;
+            window.ktaSetActiveLevel(1);
+            await window.__fxOuvrir(5, 0, 90, 1, q.rendu);
+            K.reglerNiveauxVus("voisins");
+            await window.__fxImages(30);
+            const trace = [];
+            for (let i = 0; i < 40 && K.etat().niveau !== 0; i++) {
+              K.avancer(0.2);
+              await window.__fxImages(4);
+              const e = K.etat();
+              trace.push([window.__fxRel(e.pos)[0], e.niveau, +e.cameraY.toFixed(2)]);
+            }
+            for (let i = 0; i < 10; i++) { K.avancer(0.1); await window.__fxImages(4); }
+            await window.__fxImages(90);
+            const e = K.etat();
+            const r = { niveau: e.niveau, pos: window.__fxRel(e.pos), cameraY: +e.cameraY.toFixed(3), sous: e.eau.sous,
+              ici: e.eau.ici, sol: e.masses.sol, vide: e.masses.vide, trace: trace.slice(-8) };
+            window.ktaSetActiveLevel(0);
+            return r;
+          }, { rendu: rendu });
+          console.log("    [descente, " + rendu + "] " + JSON.stringify(w));
+          verifier(w.niveau === 0 && w.sous === true, nom + rendu + " : descendu à pied par le débouché depuis le +1," +
+            " on arrive au 0 la tête sous l'eau", w);
+        }
+      }
+      if (CAPTURES) {
+        for (const vp of [[1024, 768], [390, 844]]) {
+          await page.setViewportSize({ width: vp[0], height: vp[1] });
+          for (const rendu of ["galerie", "mixte", "structures"]) {
+            // [nom, niveau, x, glisser vertical (px, > 0 = regarder vers le bas), vue d'édition]
+            const vues = [["du1-rive", 1, -4, 60, false], ["du1-edition", 1, -6, 0, true],
+              ["du0-rive", 0, -3, -80, false], ["du0-edition", 0, -6, 0, true]];
+            if (cas.deb) vues.push(["du1-trou", 1, 5.3, 330, false], ["du0-sous-trou", 0, 4, -260, false]);
+            for (const v of vues) {
+              await page.evaluate(async function (q) {
+                const K = window.KtaVue3D;
+                window.ktaSetActiveLevel(q.niv);
+                await window.__fxOuvrir(q.x, 0, 90, q.niv, q.rendu);
+                K.reglerNiveauxVus("voisins");
+                K.reglerPortee(100);
+                K.reglerPleinJour(true);
+                if (q.plonge && K.etat().vue !== "plongee") K.basculerVue();
+                if (!q.plonge && K.etat().vue === "plongee") K.basculerVue();
+                await window.__fxImages(80);
+              }, { x: v[2], niv: v[1], rendu: rendu, plonge: v[4] });
+              const cv = await page.$("#kta-vue3d canvas");
+              const bb = cv ? await cv.boundingBox() : null;
+              if (bb && v[3]) {
+                await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+                await page.mouse.down();
+                await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + v[3], { steps: 6 });
+                await page.mouse.up();
+              }
+              await page.evaluate(function () { return window.__fxImages(40); });
+              const cle = cas.deb ? "debouche" : cas.cran === "noyee" ? "sans" : cas.cran;
+              await capture(page, "noyee-entre-" + cle + "-" + rendu + "-" + v[0] + "-" + vp[0]);
+            }
+          }
+        }
+        await page.evaluate(function () { window.KtaVue3D.reglerPleinJour(false); window.ktaSetActiveLevel(0); });
+      }
+      verifier(t.erreurs.length === 0, nom + cas.nomCas + " : aucune erreur de page", t.erreurs.slice(0, 3));
+    } catch (err) {
+      pb(nom + "exception du harnais : " + (err && err.message));
+    } finally {
+      await t.ctx.close();
+    }
+  }
+}
+
 // ── 61. Eau à sa profondeur (vue3dEau.js ; KTA_V3D_SEUL=eau, Chromium puis WebKit) : relevé FICTIF en mémoire, une
 // galerie est-ouest et sept eaux en travers (flaque, genoux-cuisses, profonde, noyée, sans cran, profonde trop courte
 // pour sa pente, une sur une masse au sol). Fond creusé à la profondeur du cran, mesuré dans la scène (rayon) dans les
@@ -24505,6 +24675,7 @@ async function sectionCapture(nav) {
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
+      SEUL === "noyee-entremeles" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -31108,6 +31279,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "dalle-epaisseur") await sectionDalleEpaisseur(nav);
     if (!SEUL || SEUL === "plafond-debouche") await sectionPlafondDebouche(nav);
     if (!SEUL || SEUL === "plafond-debouche") await sectionPlafondEntremeles(nav);
+    if (!SEUL || SEUL === "noyee-entremeles") await sectionNoyeeEntremeles(nav);
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "margelle") await sectionMargelle(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
