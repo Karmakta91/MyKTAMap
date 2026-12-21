@@ -288,7 +288,7 @@
   // → [{ niveau, dessus, y0, y1 (tranche commune, repère de n) }].
   // ⚠️ contrat (décision produit) : la seule règle « une structure d'un autre niveau entre dans ma tranche ». Lue par
   // la vue 3D (vue3dNiveaux.js > _niveauxQuiBloquent : ses structures arrêtent le pas) et par la carte 2D
-  // (structures.js > ktaRendreStructuresRecoupe : celles d'un niveau du dessous dessinées en grisé).
+  // (structures.js > ktaRendreStructuresRecoupe : celles d'un niveau non affiché en grisé, dans les deux sens).
   function niveauxQuiRecoupent(n, niveaux, hN) {
     const out = [];
     if (!Number.isInteger(n) || !Array.isArray(niveaux)) return out;

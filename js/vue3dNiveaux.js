@@ -759,7 +759,8 @@
 
   // Niveaux dont les structures arrêtent le pas au niveau actif : leur tranche [sol, plafond] recoupe la nôtre
   // (décision produit), montrés ou non, des deux côtés. Rendu galerie : aucun (les structures n'y bloquent pas).
-  // ⚠️ contrat : la règle de la carte 2D (galerieEmprise.js > niveauxQuiRecoupent), qui grise celles du dessous.
+  // ⚠️ contrat : la règle de la carte 2D (galerieEmprise.js > niveauxQuiRecoupent), qui grise les mêmes quand leur
+  // niveau n'est pas affiché.
   function _niveauxQuiBloquent() {
     const e = _e, G = window.KtaGalerie;
     if (!Number.isInteger(e.niveau) || e.rendu === "galerie" || !G || typeof G.niveauxQuiRecoupent !== "function") {

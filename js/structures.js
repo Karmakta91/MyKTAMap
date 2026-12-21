@@ -15,8 +15,8 @@
 //   ktaPolygoneStructure,
 //   ktaLargeurRayePourRatio, majLargeurFronts, brancherLargeurFronts,
 //   ktaLargeur{FrontPourRatio,FrontPourPxParMetre,TracePourRatio,LigneStructurePourRatio}, ktaPxParMetreOsm,
-//   ktaStructuresAuDessus, ktaRendreStructuresRecoupe / ktaPrevoirStructuresRecoupe (structures d'un niveau du dessous
-//   entremêlé, grisées : contrat à leur section),
+//   ktaStructuresAuDessus, ktaRendreStructuresRecoupe / ktaPrevoirStructuresRecoupe (structures d'un niveau
+//   entremêlé non affiché, grisées : contrat à leur section),
 //   KtaEpaisseurTraits (réglage d'appareil : facteur d'écran des traits, jamais appliqué aux exports),
 //   ktaMursSousPiliers / ktaOrdonnerMursCarte (un mur sous les piliers et fronts de son niveau, carte et exports).
 // ⚠️ Aucune couleur ici : la source est js/styleResolver.js (l'utilisateur choisit dans ≡ Légende).
@@ -1039,17 +1039,16 @@ window.ktaStructuresAuDessus = function() {
   _ordonnerMursCarte();
 };
 
-// ── Structures d'un niveau du dessous qui montent dans la tranche d'un niveau affiché ──────────────
-// ⚠️ contrat (décision produit) : niveaux entremêlés (écart négatif). Une structure d'un niveau NON affiché, situé
-// sous un niveau affiché dont la tranche [sol, plafond] recoupe la sienne (galerieEmprise.js > niveauxQuiRecoupent,
-// la règle qui la fait arrêter le pas en 3D), est dessinée en grisé (styleResolver.js, opts.autreNiveau) : non
-// interactive (ni fiche, ni sélection, ni sommets : le clic passe à la carte), sous tout le reste du canvas, filtre
-// Structures (types), état d'une extension et calque masqué suivis. Couches à part, dans AUCUN registre : absentes
-// des exports, compteurs, recherche, statistiques, Vérifier le plan. Les structures d'un niveau du DESSUS qui
-// descendent dans la tranche (elles arrêtent aussi le pas en 3D) ne sont pas montrées : au niveau du dessous, la
-// carte ne change pas (décision produit). Plan à un niveau, ou tous les niveaux affichés : rien.
+// ── Structures d'un niveau entremêlé qui entrent dans la tranche d'un niveau affiché ──────────────
+// ⚠️ contrat (décision produit) : niveaux entremêlés (écart négatif). Une structure d'un niveau NON affiché dont la
+// tranche [sol, plafond] recoupe celle d'un niveau affiché (galerieEmprise.js > niveauxQuiRecoupent, la règle qui la
+// fait arrêter le pas en 3D), dans les DEUX sens comme la 3D (niveau du dessous qui monte, niveau du dessus qui
+// descend), est dessinée en grisé (styleResolver.js, opts.autreNiveau) : non interactive (ni fiche, ni sélection, ni
+// sommets : le clic passe à la carte, aucun niveau annoncé), sous tout le reste du canvas, filtre Structures (types),
+// état d'une extension et calque masqué suivis. Couches à part, dans AUCUN registre : absentes des exports,
+// compteurs, recherche, statistiques, Vérifier le plan. Plan à un niveau, ou tous les niveaux affichés : rien.
 // Rendu regroupé (une micro-tâche) : renderStructures, filtres de niveau des calques (utils.js), calque chargé ou
-// basculé, table des niveaux enregistrée (profondeurNiveaux.js), thème.
+// basculé, table des niveaux enregistrée (config.js > kta:niveauxVerticauxChange), thème.
 let _recoupeGroupe = null;
 let _recoupeCouches = [];   // [{ couche, halo, haloPx }] ; épaisseurs au zoom par majLargeurFronts
 let _recoupePrevu = false;
@@ -1085,7 +1084,7 @@ function _structuresRecoupe() {
   const niveaux = tous.map(niv).filter(function (n, i, l) { return l.indexOf(n) === i; });
   const gris = new Set();
   vis.forEach(function (v) {
-    G.niveauxQuiRecoupent(v, niveaux).forEach(function (o) { if (!o.dessus) gris.add(o.niveau); });
+    G.niveauxQuiRecoupent(v, niveaux).forEach(function (o) { gris.add(o.niveau); });
   });
   return tous.filter(function (s) { return gris.has(niv(s)) && _passeFiltresRecoupe(s); });
 }

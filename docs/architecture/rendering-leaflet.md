@@ -88,16 +88,16 @@ qu'il est un mur) : il garde sa place. Un mur d'un **autre** niveau n'est pas co
   tous les calques d'un plan rassemblées, toujours par niveau) appliquent la même fonction. Exports : `exports.md` §45.
 - Preuve : `scripts/smoke/checkup-mur-dessous.js` (index de dessin + pixel au croisement, carte et exports).
 
-### 0.2 🌫️ Structures d'un niveau du dessous entremêlé — grisées (décision produit)
+### 0.2 🌫️ Structures d'un niveau entremêlé non affiché — grisées (décision produit)
 
 **Règle** : niveaux entremêlés (écart négatif, `multilevel-pathfinding.md` § niveaux verticaux). Une structure (pilier,
-mur, front, arc, type perso) d'un niveau **non affiché**, situé **sous** un niveau affiché dont la tranche [sol,
-plafond] recoupe la sienne, est dessinée **en grisé** sur la carte 2D : ce sont les structures qui arrêtent le pas en
-vue 3D à ce niveau. Une seule règle, pure, pour la carte et la 3D : `galerieEmprise.js > niveauxQuiRecoupent(n,
-niveaux[, hN])` (→ `{ niveau, dessus, y0, y1 }`, altitude par `altitude(de, vers)`, sols et hauteurs de
-`getNiveauVertical`). La 3D (`vue3dNiveaux.js > _niveauxQuiBloquent`) prend les deux côtés ; la carte, le dessous
-seulement (`!dessus`) : au niveau du dessous, rien ne change. Plan à un niveau, niveau du dessous affiché, ou aucun
-écart négatif : rien.
+mur, front, arc, type perso) d'un niveau **non affiché** dont la tranche [sol, plafond] recoupe celle d'un niveau
+affiché est dessinée **en grisé** sur la carte 2D, dans les **deux sens** comme la 3D : au niveau du dessus, celles du
+dessous qui y montent ; au niveau du dessous, celles du dessus qui y descendent. Ce sont les structures qui arrêtent
+le pas en vue 3D à ce niveau. Une seule règle, pure, pour la carte et la 3D : `galerieEmprise.js >
+niveauxQuiRecoupent(n, niveaux[, hN])` (→ `{ niveau, dessus, y0, y1 }`, altitude par `altitude(de, vers)`, sols et
+hauteurs de `getNiveauVertical`), lue telle quelle par `vue3dNiveaux.js > _niveauxQuiBloquent` et par la carte. Un clic
+n'annonce rien (non interactives). Plan à un niveau, niveau recoupé affiché lui aussi, ou aucun écart négatif : rien.
 
 **Mécanisme** (`js/structures.js > ktaRendreStructuresRecoupe`, regroupé par `ktaPrevoirStructuresRecoupe` en
 micro-tâche) :

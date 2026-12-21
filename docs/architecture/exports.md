@@ -530,7 +530,7 @@ tardif passait sur le pilier d'un autre. Les deux pipelines canvas posent donc z
 d'intersection ; les icônes restent dessinées après. Le **KMZ** passe sa liste de structures (session + calques) par la
 même fonction : l'ordre du document est celui que la plupart des lecteurs KML suivent, sans garantie du format.
 
-**Structures grisées d'un niveau du dessous entremêlé** (`rendering-leaflet.md` §0.2) : jamais exportées. Elles ne
+**Structures grisées d'un niveau entremêlé non affiché** (`rendering-leaflet.md` §0.2) : jamais exportées. Elles ne
 vivent que sur la carte (couches à part, dans aucun registre) ; les pipelines peignent les données, filtrées par
 `passeFiltreNiveau` (rapide) ou les niveaux cochés (`_itemPasseLevels`), où elles appartiennent à leur propre niveau.
 

@@ -2,16 +2,16 @@
 /* eslint-disable no-console */
 // =====================================================================
 // checkup-structures-recoupe.js — checkup (Playwright) : sur la carte 2D d'un niveau affiché, les structures d'un
-// niveau du dessous entremêlé (sa tranche monte dans la nôtre) sont dessinées en grisé, sous chaque moteur de
-// KTA_MOTEURS (Chromium et WebKit)
+// niveau entremêlé non affiché (sa tranche recoupe la nôtre, dans les deux sens comme la 3D) sont dessinées en grisé,
+// sous chaque moteur de KTA_MOTEURS (Chromium et WebKit)
 // =====================================================================
 // Relevé fictif, multi-niveau forcé en mémoire, sols et hauteurs posés pour le plan : −1 (sol −40, 3 m), 0 (sol −30,
 // 4 m), +1 (sol −28, 3 m : entremêlé avec le 0 sur 2 m), +2 (sol −15). Structures FICTIVES : pilier et front du 0
 // (session), pilier 2e masse du 0 (calque factice servi par une URL blob:), un pilier du −1, du +1 et du +2.
 // Au +1 seul : les trois du 0 en grisé (couleurs de la charte, sous tout le canvas, non interactives : ni fiche ni
 // sommets), rien du −1 ni du +2 ; filtre Structures, calque masqué, structure déplacée, sols changés et thème clair
-// suivis ; absentes de l'export image (PNG / PDF) et d'aucun registre. Au 0 (le dessous) et avec les deux niveaux
-// affichés : aucun grisé.
+// suivis ; absentes de l'export image (PNG / PDF) et d'aucun registre. Au 0 seul : le pilier du +1, qui descend
+// dans sa tranche, grisé (sans fiche, sommets, export ; filtre suivi), rien du +2. Les deux affichés : aucun grisé.
 // Usage : SMOKE_PORT=8190 node scripts/smoke/checkup-structures-recoupe.js · code : js/structures.js >
 // ktaRendreStructuresRecoupe, js/galerieEmprise.js > niveauxQuiRecoupent · doc : docs/architecture/rendering-leaflet.md
 // =====================================================================
@@ -362,15 +362,53 @@ async function suite(nav) {
     window.ktaRendreStructuresRecoupe();
   });
 
-  // ── 10. Le 0 (le dessous) seul, puis le 0 et le +1 : rien de grisé ──
+  // ── 10. Le 0 (le dessous) seul : l'autre sens, le pilier du +1 qui descend dans sa tranche, grisé ──
   await afficher(page, [0], 0);
   e = await lire(page, o);
-  verifier(e.n === 0 && e.px.st_ckrec_f[3] === 0 && e.px.st_ckrec_a[3] > 0 && dist(e.px.st_ckrec_a, plein) > 120,
-    "au 0 seul (le dessous) : aucune grisée, le pilier du +1 absent, le sien à sa couleur",
-    { n: e.n, a: e.px.st_ckrec_a, f: e.px.st_ckrec_f });
+  const g0 = uidsGrises(e, o);
+  verifier(JSON.stringify(g0) === JSON.stringify(["st_ckrec_f"]) && e.n === 1 && e.px.st_ckrec_f[3] > 0 &&
+    dist(e.px.st_ckrec_f, plein) < 40 && e.px.st_ckrec_a[3] > 0 && dist(e.px.st_ckrec_a, plein) > 120 &&
+    e.boites.every(function (b) { return b.interactive === false && b.type === null && b.idx < e.premierAutre; }),
+  "au 0 seul : le pilier du +1 entremêlé (il descend) grisé, sous le canvas, non interactif ; rien du +2 (au-dessus " +
+    "sans recouvrement) ni du −1 ; le pilier du 0 à sa couleur", { g: g0, a: e.px.st_ckrec_a, f: e.px.st_ckrec_f });
+  const ecran0 = await page.evaluate(function (c) {
+    const p = window.map.latLngToContainerPoint(window.convertCoord(c.x, c.y));
+    const r = window.map.getContainer().getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, centre(o, OBJETS[5][3]));
+  await page.mouse.click(ecran0.x, ecran0.y);
+  await page.waitForTimeout(400);
+  const bas = await page.evaluate(async function (a) {
+    const fiche = document.querySelectorAll(".leaflet-popup").length;
+    window.map.closePopup();
+    const cv = await window.MyKTAMapExporterGenererCanvas({ ann: { points: false, roads: false, zones: false,
+      structures: true, levels: new Set(window.APP_CONFIG.visibleLevels) }, scale: 1, bg: "white",
+    includeImgLayers: false, dataLayers: { "ck-rec": true } });
+    const c2 = cv.getContext("2d"), sx = cv.width / window.PLAN_CONFIG.plan.imageWidth;
+    const lirePx = function (c) {
+      const d = c2.getImageData(Math.round(c.x * sx), Math.round(c.y * sx), 1, 1).data;
+      return [d[0], d[1], d[2]];
+    };
+    return { fiche: fiche, f: lirePx(a.f), a: lirePx(a.a),
+      ajustables: window.ktaFormesAjustables.structures.objets().map(function (s) { return s.uid; }) };
+  }, { a: centre(o, OBJETS[0][3]), f: centre(o, OBJETS[5][3]) });
+  verifier(bas.fiche === 0 && bas.ajustables.indexOf("st_ckrec_f") < 0 && dist(bas.f, [255, 255, 255]) < 10 &&
+    dist(bas.a, [255, 255, 255]) > 60,
+  "au 0 seul : aucune fiche ni sommets sur la grisée du +1, absente de l'export image (le pilier du 0 y est)", bas);
+  await page.evaluate(function () {
+    window._ktaRuntimeFilters = { tags: null, roadTypes: null, zoneTypes: null, structTypes: new Set(["front-1"]) };
+    window.appliquerFiltreRuntime();
+  });
+  await page.waitForTimeout(250);
+  const filtre0 = (await lire(page, o)).n;
+  await page.evaluate(function () { window._ktaRuntimeFilters.structTypes = null; window.appliquerFiltreRuntime(); });
+  await page.waitForTimeout(250);
+  verifier(filtre0 === 0, "au 0 seul : filtre Structures sans pilier, la grisée du +1 part", filtre0);
+
+  // ── 11. Le 0 et le +1 affichés : rien de grisé (chacun à ses couleurs) ──
   await afficher(page, [0, 1], 1);
   e = await lire(page, o);
-  verifier(e.n === 0, "le 0 et le +1 affichés : aucune grisée (le 0 est dessiné à ses couleurs)", e.n);
+  verifier(e.n === 0, "le 0 et le +1 affichés : aucune grisée (chacun dessiné à ses couleurs)", e.n);
 
   verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 4));
   await ctx.close();
@@ -397,6 +435,6 @@ async function suite(nav) {
     problemes.forEach(function (p) { console.log("   · " + p); });
     process.exit(1);
   }
-  console.log("🎉 CHECKUP VERT — structures d'un niveau du dessous entremêlé grisées, non éditables, hors exports.");
+  console.log("🎉 CHECKUP VERT — structures d'un niveau entremêlé grisées dans les deux sens, non éditables, hors exports.");
   process.exit(0);
 })();
