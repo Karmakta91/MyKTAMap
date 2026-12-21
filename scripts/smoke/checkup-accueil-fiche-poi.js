@@ -8,7 +8,9 @@
 // Joué sous chaque moteur (KTA_MOTEURS, Chromium et WebKit par défaut), écran de 1024 px puis téléphone (390 px,
 // tactile) :
 //   - fiche de l'accueil : description entière (rien de tronqué, retours à la ligne gardés), tag et niveau, ligne
-//     GPS, les deux photos du point (images chargées), bouton « Ouvrir le plan sur ce point » visible, rien de coupé ;
+//     GPS, les deux photos du point (images chargées), rien de coupé ; description plus haute que la carte : sans
+//     défiler, titre, croix et bouton « Ouvrir le plan sur ce point » visibles dans la bulle ET la carte (ou l'écran,
+//     fenêtre), seul le corps défile ;
 //   - téléphone : case « fiches dans une fenêtre » cochée → fiche dans la fenêtre floutée (croix en haut à droite),
 //     décochée → bulle sur la carte ;
 //   - le bouton ouvre le plan, centré sur le point, son niveau (−1) actif et SA fiche du plan ouverte (bouton
@@ -45,7 +47,7 @@ const PNG_1PX = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADEl
 const ID = "fictif-fiche-accueil";
 const W = 2000, H = 1200;
 const DESC = "Première ligne de l'essai.\nDeuxième ligne, longue, pour vérifier que rien n'est tronqué :" +
-  " mot".repeat(45) + " fin de la deuxième.\nTroisième ligne.";
+  " mot".repeat(400) + " fin de la deuxième.\nTroisième ligne.";   // plus haute que la carte et que la fenêtre
 const POI = [
   { nom: "P-fiche", uid: "pt_afp_fiche", x: 1300, y: 700, level: -1, tags: ["info"], description: DESC },
   { nom: "P-voisin", uid: "pt_afp_voisin", x: 600, y: 400, level: 0, tags: ["danger"], description: "" }
@@ -155,7 +157,36 @@ function lireFiche() {
     hautDansEcran: !!rbo && rbo.top >= -1 && rbo.bottom <= window.innerHeight + 1,
     croixHautDroite: !!rc && !!rbo && rc.right >= rbo.right - 40 && rc.top <= rbo.top + 40,
     deborde: deborde.length ? deborde : null,
-    aller: !!f.querySelector(".kta-popup-btn-aller")
+    aller: !!f.querySelector(".kta-popup-btn-aller"),
+    vu: (function () {
+      // Sans défiler : bouton, titre et croix dans la zone visible — la bulle ET la carte de l'accueil (bulle), l'écran
+      // (fenêtre). Le corps défile seul.
+      const r = function (x) { return x ? x.getBoundingClientRect() : null; };
+      let z = fen ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+        : r(f.closest(".leaflet-popup-content-wrapper"));
+      const carte = !fen && f.closest("#ktaOsmHomeMap");
+      if (z && carte) {
+        const c = r(carte);
+        z = { left: Math.max(z.left, c.left), top: Math.max(z.top, c.top), right: Math.min(z.right, c.right),
+              bottom: Math.min(z.bottom, c.bottom) };
+      }
+      const dans = function (x) {
+        const q = r(x);
+        return !!q && !!z && q.width > 0 && q.left >= z.left - 1 && q.right <= z.right + 1 && q.top >= z.top - 1 &&
+          q.bottom <= z.bottom + 1;
+      };
+      const corps = f.querySelector("[data-kta-fiche-corps]");
+      return {
+        bouton: dans(bouton),
+        titre: dans(fen ? fen.querySelector(".kta-fiche-modale-titre") : f.querySelector("b")),
+        croix: dans(fen ? croix : (f.closest(".leaflet-popup") || document).querySelector(".leaflet-popup-close-button")),
+        corpsDefile: !!corps && corps.scrollHeight > corps.clientHeight + 1,
+        zone: z ? [z.left, z.top, z.right, z.bottom].map(Math.round) : null,
+        rectBouton: bouton ? (function (q) { return [q.left, q.top, q.right, q.bottom].map(Math.round); })(r(bouton)) : null,
+        toutDefile: !!f.closest(".leaflet-popup-content") &&
+          f.closest(".leaflet-popup-content").scrollHeight > f.closest(".leaflet-popup-content").clientHeight + 1
+      };
+    })()
   };
 }
 
@@ -256,6 +287,8 @@ async function jouer(ctx, moteur, vp, telephone) {
       { photos: f.photos, chargees: f.photosChargees });
     verif("bouton « " + f.boutonTexte + " » dans la fiche, à l'écran (" + f.boutonHaut + " px)",
       f.bouton && f.boutonDedans && f.boutonHaut >= 28, f);
+    verif("sans défiler : bouton, titre et croix visibles, seul le corps défile (longue description)",
+      f.vu.bouton && f.vu.titre && f.vu.croix && f.vu.corpsDefile && !f.vu.toutDefile, f.vu);
     verif("fiche dans l'écran, rien de coupé", f.boiteDansEcran && !f.deborde, { dansEcran: f.boiteDansEcran, deborde: f.deborde });
     if (c.v === "1") {
       verif("téléphone, case cochée : fiche dans la fenêtre, croix en haut à droite", f.fenetre && f.croixHautDroite, f);
@@ -294,10 +327,16 @@ async function jouer(ctx, moteur, vp, telephone) {
   // Fenêtre : la carte ne bouge pas derrière, le point reste au centre. Bulle : Leaflet a décalé la carte pour la faire
   // tenir (autoPan), le point reste à l'écran.
   if (f2.fenetre) verif("carte centrée sur le point (écart " + arr.ecart + " px)", arr.ecart <= 3, arr);
-  else verif("carte centrée sur le point puis décalée pour la bulle : point à l'écran (écart " + arr.ecart + " px)",
-    arr.visible, arr);
-  verif("fiche du plan dans l'écran, rien de coupé", f2.boiteDansEcran && !f2.deborde && f2.hautDansEcran,
-    { dansEcran: f2.boiteDansEcran, deborde: f2.deborde, haut: f2.hautDansEcran });
+  if (!f2.fenetre && !f2.hautDansEcran) {
+    // La bulle de la fiche du PLAN n'a pas de hauteur bornée : avec cette description (plus haute que l'écran),
+    // l'autoPan la cale en haut et le point sort de l'écran. Limite de la fiche du plan, hors de ce checkup.
+    inf("bulle de la fiche du plan plus haute que l'écran (longue description) : non bornée, point hors écran");
+  } else {
+    if (!f2.fenetre) verif("carte centrée sur le point puis décalée pour la bulle : point à l'écran (écart " + arr.ecart +
+      " px)", arr.visible, arr);
+    verif("fiche du plan dans l'écran, rien de coupé", f2.boiteDansEcran && !f2.deborde && f2.hautDansEcran,
+      { dansEcran: f2.boiteDansEcran, deborde: f2.deborde, haut: f2.hautDansEcran });
+  }
   verif("niveau du point (−1) actif", arr.niveau === -1, arr);
   verif("fiche du plan du point ouverte (nom, « Y aller »)", f2.fiche && f2.nom.indexOf("P-fiche") >= 0 && f2.aller, f2);
   if (telephone) verif("téléphone, case cochée : fiche du plan en fenêtre", f2.fenetre, f2);

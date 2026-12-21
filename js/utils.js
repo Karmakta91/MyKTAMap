@@ -2187,8 +2187,9 @@ window.ktaDetecterAlpha = function(source, mimeHint) {
 // Haut de la fiche d'un point, le même pour la fiche du plan (buildPointPopupHtml) et celle de la carte de l'accueil
 // (osmHomePreview.js) : nom (1er <b> : titre de la fiche en fenêtre), description entière (lecture à voix haute),
 // `o.apresDesc` (HTML déjà échappé de l'appelant), ligne GPS, lignes du tag (danger, chatière), slot des photos.
-// o = { versGps(x, y) → { lat, lng } | null, nom?, apresDesc?, planCourant }. ⚠️ `planCourant` : l'avertissement
+// o = { versGps(x, y) → { lat, lng } | null, nom?, apresDesc?, planCourant, parties }. ⚠️ `planCourant` : l'avertissement
 // de repère relevé et les raccords d'un passage entre niveaux lisent le plan CHARGÉ ; hors de lui (accueil), omis.
+// `parties` : rend { titre, corps } (sans le <br> qui les sépare) pour un appelant qui fait défiler le corps seul.
 function ktaFichePointTeteHtml(point, o) {
   o = o || {};
   const esc = window.ktaEsc;
@@ -2214,14 +2215,16 @@ function ktaFichePointTeteHtml(point, o) {
   const gpsLineHtml = typeof window.ktaLigneGpsHtml === "function" ? window.ktaLigneGpsHtml(point, o.versGps) : "";
   // Photos hydratées en async au popupopen (window.attachPopupPhotos) ; vide → masqué en CSS (:empty).
   const photosSlot = '<div class="kta-popup-photos" data-pointid="' + esc(String(point.id || "")) + '"></div>';
-  return '<b>' + esc(nom) + '</b>' +
-         (desc ? '<br><span class="kta-popup-desc">' + ttsBtnHtml + esc(desc) + '</span>' : '') +
+  const titre = '<b>' + esc(nom) + '</b>';
+  const corps = (desc ? '<span class="kta-popup-desc">' + ttsBtnHtml + esc(desc) + '</span>' : '') +
          (o.apresDesc || "") +
          gpsLineHtml +
          repereAvert +
          jonctionHtml +
          dangerHtml + chatiereHtml +
          photosSlot;
+  if (o.parties) return { titre: titre, corps: corps };
+  return titre + (desc ? '<br>' : '') + corps;
 }
 window.ktaFichePointTeteHtml = ktaFichePointTeteHtml;
 

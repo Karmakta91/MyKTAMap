@@ -161,3 +161,8 @@
   marche » une fois sur 3 passages de KTA_V3D_SEUL=eau (seuil dépassé, jamais au-dessus du ciel), vert les 2 autres ;
   code de la caméra non touché. 🔬 cadence d'images de WebKit : mesurer en boucle avant d'élargir le seuil.
   `id: checkup-noyee-courte-webkit`
+
+- **« Ouvrir le plan sur ce point » : fiche ouverte 2,7 s après le chargement** — 🔬 goTo recentre en 3 passes (0 / 1,6 /
+  2,6 s, contre la restauration de session) et la fiche visée attend la dernière : mesurer ce qui recentre encore avant
+  de réduire les passes (`interPlanLinks.js > _consumePendingTarget`).
+  `id: goto-fiche-delai`
