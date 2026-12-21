@@ -230,7 +230,7 @@ tournée, 33 à 48 images OSM décodées (~8 à 12 Mo) ; tout rendu à l'extinct
 
 - le `plan-config.json` passe par **`resolveServerPaths`**, exactement comme au chargement réel — sinon l'aperçu et le mode plan divergeraient sur les mêmes fichiers ;
 - les tuiles sont demandées à la racine **SONDÉE** (`ktaResoudreRacineTuiles`, `tiling.js`) : la deviner ici rejouerait le bug de la v1.88.3 ;
-- les icônes sont déjà des URLs utilisables après résolution — **rien à extraire** ;
+- les icônes déclarées par le plan sont déjà des URLs après `resolveServerPaths` (chemins réécrits, valeurs impossibles retirées) — **rien à extraire** ; puis le **même repli que la voie ZIP**, `_completerParCatalogue` : l'icône du catalogue de l'app (`window._ktaBuiltinIconUrls`) pour chaque tag que le plan ne déclare pas, puis l'icône par défaut (POI sans tag, tag personnalisé sans icône), comme `utils.js > getIconUrlForPoint` en mode plan. 🩸 Sans ce repli, un plan-config sans table `icons` (écrit à la main) montrait tous ses POI en ronds. Preuve : `scripts/smoke/checkup-accueil-icones-poi.js` (Chromium puis WebKit, plan sans `icons` et plan aux `icons` partielles). ⚠️ Limite : une icône propre au plan rangée sous `icon/` n'est pas sondée ici (pas de `config.js > resoudreIconesPlanServeur`) : elle est cherchée à la racine de l'app ;
 - 🛟 **aucune blob URL n'est créée** côté serveur : rien à révoquer, donc rien à fuir, contrairement à la voie ZIP qui doit gérer son cycle de vie (cf `_iconBlobUrls`).
 
 🛡️ Vérifié par `scripts/check-tiling.js` §18, qui **exécute** le chargeur dans un `vm` avec `fetch` stubé et contrôle que la branche serveur est prise **avant** la voie ZIP.
@@ -579,7 +579,7 @@ async function _resolveIcon(tag, path) {
 }
 ```
 
-Cohérent avec `getIconUrlForPoint` (`utils.js:38`) qui fait pareil pour la map principale.
+Cohérent avec `utils.js > getIconUrlForPoint`, qui fait pareil pour la map principale. Les tags du catalogue que le plan ne déclare pas et l'icône par défaut passent ensuite par `_completerParCatalogue`, repli commun aux voies ZIP et serveur.
 
 ### 3.6 Couleurs roads natives (v1.40.13)
 

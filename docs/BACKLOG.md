@@ -131,12 +131,6 @@
   `qui: Claude · action: repousser Expires d'un an (moins d'un an d'avance) · fini: fichier servi, date à jour
   · depuis: 23/10/2026 · taille: XS · id: security-txt`
 
-- **Accueil : icônes des POI d'un plan serveur sans `icons`** — sur la carte de l'accueil, un plan serveur dont la
-  config n'a pas de table `icons` (écrite à la main ; le Générateur la pose) montre ses POI en ronds au lieu des
-  icônes du catalogue. 🔬 hypothèse (repéré par le lot des checkups de rotation, 08/12/2026).
-  `qui: Claude · action: reproduire puis replier sur _ktaBuiltinIconUrls · fini: icônes du catalogue affichées, checkup
-  le prouve · depuis: 08/12/2026 · taille: S · id: accueil-poi-icones-sans-config`
-
 - **Vue 3D : rejouer une trace (replay du tracker, sortie du Carnet)** — le replay (`js/trackerReplay.js` : trace
   entière, marqueur mobile, 0,5× à 10×) ne joue que sur la carte 2D. Le rejouer en 3D à hauteur d'yeux, depuis le replay
   ou une sortie du Carnet, en reprenant le survol de l'itinéraire (`js/itiSurvol.js`) plutôt qu'une deuxième caméra.

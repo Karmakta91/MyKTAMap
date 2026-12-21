@@ -727,6 +727,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-recaler-niveau.js` | « Dans quel niveau es-tu ? » au recalage sur la carte et au picker « Où es-tu ? » (plan multi-niveau) |
 | `smoke/checkup-home-scroll.js` | Accueil atteignable en petite fenêtre PC |
 | `smoke/checkup-icone-defaut.js` | Icône d'un point sans tag quand le plan-config déclare l'ancien pin par défaut |
+| `smoke/checkup-accueil-icones-poi.js` | Carte de l'accueil, plan serveur fictif sans table `icons` ou aux `icons` partielles : icônes du catalogue, icône du plan gardée, aucun rond (Chromium puis WebKit) |
 | `smoke/checkup-icones-ui.js` | Icônes SVG de l'interface (accueil, Configuration et ses fenêtres, barre de la carte, Tracker, export, fenêtres d'outils de la carte, barres du haut et du bas, fiche d'un point, Mode Secours, vue 3D, Générateur, Tableur, Mes photos, tutoriel, pied de page, Profil et son export, sélection multiple, recalage, rapport de session, recherche multi-plans, Mes liaisons, calibrage, ConfAdmin) sans emoji ; Documentation et Aide : bonne icône pour 🧭 Tracker / 🧭 Boussole, aucun emoji migré hors « autre sens » |
 | `smoke/checkup-icones-zip.js` | Icônes personnalisées embarquées dans un plan ZIP |
 | `smoke/checkup-import-masse.js` | Copie réelle (lisible) d'un ZIP mémorisé par l'import multiple |
