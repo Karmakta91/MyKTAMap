@@ -168,3 +168,13 @@
   carte-structures-recoupe (niveau 0 seul affiché) : message resté d'un changement de filtre pendant le test, ou faux
   message ? Reproduire avant tout.
   `id: toast-niveau-masque`
+
+- **Vue 3D : sol abaissé qui débouche au-dessus d'une eau** — ✅ mesuré (21/12/2026, § 61 quater) : couvercle de pierre
+  3 cm au-dessus de l'eau, ciel du siphon qui continue sous le trou, caméra qui saute de 2,7 m en descendant. Option 1b de
+  l'analyse : le trou donne dans l'eau (QCM 21/12 : surface au niveau de l'eau du dessous, Noyée reste obstacle dur).
+  `id: vue3d-debouche-eau`
+
+- **Option « niveau noyé » dans les réglages des niveaux** — idée KARMA (21/12/2026) : tout le niveau sous l'eau, sans
+  bassin ni ciel abaissé, retenu par ses fronts ; repère 2D, obstacle dur pour l'itinéraire. L, 3 à 5 jours ; ne remplace
+  pas les correctifs du bassin. QCM après vue3d-debouche-eau.
+  `id: niveau-noye · après: vue3d-debouche-eau`
