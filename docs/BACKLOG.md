@@ -98,8 +98,8 @@
 
 - **Accueil et Filtres : petites cibles au doigt** — lignes de plan à 28 px, bascule Tout / Dossiers à 23 px, boutons de
   la fenêtre Filtres à 25-28 px, téléphone compris (règle : 32 px au moins). Relevé du lot tablette, laissé tel quel
-  par décision KARMA du 18/12/2026 (QCM de l'accueil en paysage).
-  `qui: Claude · action: topo (cibles, place prise, téléphone et tablette) puis QCM · fini: cibles d'au moins 32 px au
+  le 18/12/2026. QCM du 21/12/2026 : 32 px au doigt seulement (pointeur tactile), PC à la souris inchangé.
+  `qui: Claude · action: lot S dès qu'une place se libère · fini: cibles d'au moins 32 px au
   doigt sur ces écrans, checkup qui les mesure vert · depuis: 18/12/2026 · taille: S · id: accueil-petits-boutons`
 
 ## Plus tard
