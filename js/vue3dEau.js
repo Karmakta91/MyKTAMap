@@ -310,7 +310,9 @@
     return k * Math.max(0, e.oeil - P - cible);
   }
 
-  // Eau posée sur un sol en pente (galerie inclinée) ou sur une masse au sol du niveau : pas de bassin.
+  // Eau posée sur un sol en pente (galerie inclinée) ou sur une masse au sol du niveau (contours qui se recouvrent :
+  // un sommet ou le centre de l'eau dans l'autre, un sommet de la masse dans l'eau, ou des bords qui se croisent) :
+  // pas de bassin.
   function _eauEnPente(ring, bo) {
     const e = _e;
     let cx = 0, cz = 0;
@@ -324,8 +326,30 @@
       const mm = _masseDe(z);
       if (!mm || mm.x1 < bo.x0 || mm.x0 > bo.x1 || mm.z1 < bo.z0 || mm.z0 > bo.z1) return false;
       return _dansRing(mm.ring, cx, cz) || ring.some(function (q) { return _dansRing(mm.ring, q[0], q[1]); }) ||
-        mm.ring.some(function (q) { return _dansRing(ring, q[0], q[1]); });
+        mm.ring.some(function (q) { return _dansRing(ring, q[0], q[1]); }) || _bordsCroises(ring, mm.ring);
     });
+  }
+
+  // Un bord du contour `a` croise-t-il un bord de `b` ([x, z] m) ? 🩸 Sans lui, deux bandes croisées en « + » (aucun
+  // sommet de l'une dans l'autre) passaient pour disjointes. Croisement strict : deux contours qui se touchent par un
+  // bord ou un sommet ne se croisent pas (une eau accolée à une masse garde son bassin). Boîtes des bords d'abord.
+  function _bordsCroises(a, b) {
+    for (let i = 0; i < a.length; i++) {
+      const p = a[i], q = a[(i + 1) % a.length], rx = q[0] - p[0], rz = q[1] - p[1];
+      const ax0 = Math.min(p[0], q[0]), ax1 = Math.max(p[0], q[0]);
+      const az0 = Math.min(p[1], q[1]), az1 = Math.max(p[1], q[1]);
+      for (let j = 0; j < b.length; j++) {
+        const c = b[j], d = b[(j + 1) % b.length];
+        if (Math.max(c[0], d[0]) <= ax0 || Math.min(c[0], d[0]) >= ax1 || Math.max(c[1], d[1]) <= az0 ||
+            Math.min(c[1], d[1]) >= az1) continue;
+        const sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+        if (Math.abs(den) < 1e-12) continue;
+        const t = ((c[0] - p[0]) * sz - (c[1] - p[1]) * sx) / den;
+        const u = ((c[0] - p[0]) * rz - (c[1] - p[1]) * rx) / den;
+        if (t > 1e-9 && t < 1 - 1e-9 && u > 1e-9 && u < 1 - 1e-9) return true;
+      }
+    }
+    return false;
   }
 
   // Cache des bassins d'un contexte (niveau, hauteur, rendu, données, filtres de la carte) : contour → bassin, et

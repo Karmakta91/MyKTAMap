@@ -1471,7 +1471,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   teinte unique (uniforme du matériau).
 - **Pas de bassin → la nappe** (`_nappe`, `EAU.nappe` = 4 cm au-dessus du sol **réel**, matériaux `transp` /
   `eauGalerie`, découpée aux pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou
-  sur une **masse au sol** (`_eauEnPente`), fond borné à moins de 5 cm. ⚠️ contrat (décision produit) : toujours
+  sur une **masse au sol** (`_eauEnPente` : contours qui se recouvrent, un sommet ou le centre de l'eau dans la
+  masse, un sommet de la masse dans l'eau, ou des bords qui se croisent — deux bandes en « + », `_bordsCroises` ;
+  se toucher par un bord ne compte pas), fond borné à moins de 5 cm. ⚠️ contrat (décision produit) : toujours
   visible, sans profondeur. Sur une masse au sol (sol abaissé ou relevé, rampes comprises), chaque sommet est posé
   à son sol local (`_solDesMasses`, la règle de `vue3d.js > _masseSous` ; maille de `_grilleMasse`) ; à cheval
   sur un bord, la nappe est coupée au contour de la masse (distance signée, `_demiPoly` ; un coin de la masse pris
@@ -1574,7 +1576,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   sol abaissé, d'un relevé et à cheval sur leurs bords (coupée à 0,15 m près), trois rendus ; **Comblé dans un sol
   abaissé** (§ 61 ter, `sectionMasseSuites`, jouée avec le § 61 bis) : rayons sous le sol du niveau qui touchent les
   faces du Comblé dans le creux (couloir et bord), rien hors du creux, sur une rampe au-dessus du sol local et rien
-  en dessous, dans un relevé vu au-dessus du relevé qui reste le sol, trois rendus. Itinéraire d'une noyée :
+  en dessous, dans un relevé vu au-dessus du relevé qui reste le sol ; eau et sol abaissé croisés en « + » : pas de
+  bassin, nappe 4 cm au-dessus du sol abaissé ; trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

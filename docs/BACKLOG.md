@@ -155,11 +155,6 @@
   le sol local, berges, ciel), avec la pente (`vue3dEau.js > _eauEnPente`, entrée `vue3d-eau-pente`).
   `id: vue3d-eau-sous-sol-abaisse`
 
-- **Vue 3D : eau et masse au sol croisées en « + » non détectées** — 🔬 hypothèse : `vue3dEau.js > _eauEnPente` ne
-  teste que les sommets et le centre de chaque contour dans l'autre ; deux bandes qui se croisent sans coin dedans
-  donnent un bassin à l'eau malgré la masse. Ajouter un test de croisement des bords.
-  `id: vue3d-eau-masse-croisees`
-
 - **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
   tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.

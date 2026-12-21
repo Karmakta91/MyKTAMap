@@ -15096,14 +15096,16 @@ async function sectionEauMasse(nav) {
   await sectionMasseSuites(nav);
 }
 
-// ── 61 ter. Comblé dans un sol abaissé (vue3dObjets.js > _volumeCreuse ; vue3dEau.js > _fondSous ;
-// KTA_V3D_SEUL=eau, ou =eaumasse avec le § 61 bis) : relevé FICTIF en mémoire, une galerie
+// ── 61 ter. Comblé dans un sol abaissé, eau et masse croisées (vue3dObjets.js > _volumeCreuse ; vue3dEau.js >
+// _fondSous, _eauEnPente ; KTA_V3D_SEUL=eau, ou =eaumasse avec le § 61 bis) : relevé FICTIF en mémoire, une galerie
 // est-ouest. Un Comblé à cheval sur le bord d'un sol abaissé sans eau descend au sol abaissé (rayon horizontal sous
 // le sol du niveau : il touche le volume dans le creux, rien hors du creux) ; dans un sol abaissé à rampe, le bas
 // suit la pente (touché au-dessus du sol local, jamais en dessous) ; dans un sol relevé, le Comblé est vu au-dessus
-// du relevé et le relevé reste le sol. Trois rendus.
+// du relevé et le relevé reste le sol. Une eau et un sol abaissé croisés en « + » (aucun coin de l'une dans l'autre,
+// centre de l'eau hors de la masse) : pas de bassin, la nappe posée sur le sol abaissé. Trois rendus.
 const MASSE_SUITES = { bas: [-40, -20, -8, 8], comble: [-26, -14, -6, 6], rampe: [-8, 10, -8, 8],
-  combleRampe: [-2, 6, -6, 6], haut: [14, 30, -8, 8], combleHaut: [18, 26, -6, 6] };
+  combleRampe: [-2, 6, -6, 6], haut: [14, 30, -8, 8], combleHaut: [18, 26, -6, 6], croixMasse: [34, 46, -1.5, 1.5],
+  croixEau: [38, 42, -6, 10] };
 function semerMasseSuites() {
   const P = window.__fxP, M = window.__masseSuites;
   const rect = function (b) { return [P(b[0], b[2]), P(b[1], b[2]), P(b[1], b[3]), P(b[0], b[3])]; };
@@ -15116,12 +15118,14 @@ function semerMasseSuites() {
       rampes: [{ bord: 3, fin: P(M.rampe[1], 0) }] },
     { uid: "zn_msu_cbr", type: "remblais", level: 0, points: rect(M.combleRampe) },
     { uid: "zn_msu_haut", type: "masse-sol", level: 0, comble: 0.25, points: rect(M.haut) },
-    { uid: "zn_msu_cbh", type: "remblais", level: 0, points: rect(M.combleHaut) }
+    { uid: "zn_msu_cbh", type: "remblais", level: 0, points: rect(M.combleHaut) },
+    { uid: "zn_msu_cm", type: "masse-sol", level: 0, comble: -0.25, points: rect(M.croixMasse) },
+    { uid: "zn_msu_ce", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.croixEau) }
   ]);
 }
 async function sectionMasseSuites(nav) {
   const moteur = nav.browserType().name(), nom = "§ 61 ter (" + moteur + ") ";
-  console.log("§ 61 ter — Comblé dans un sol abaissé (" + moteur + ")");
+  console.log("§ 61 ter — Comblé dans un sol abaissé, eau et masse croisées (" + moteur + ")");
   const M = MASSE_SUITES, S = EAU_MASSE_SOL;
   const t = await pageEau(nav, [0], { "0": -10 }, {}, async function () {});
   const page = t.page;
@@ -15143,7 +15147,8 @@ async function sectionMasseSuites(nav) {
             .map(function (f) { return { y: f.y, dist: f.dist, mat: f.mat, famille: f.famille }; });
         };
         const deuxCotes = function (x, y) { return vus(x, 0, y, [0, 0, 1]).concat(vus(x, 0, y, [0, 0, -1])); };
-        return {
+        const e = K.etat();
+        return { bassins: e.eau.bassins.map(function (x) { return x.uid; }),
           // Couloir creusé dans le Comblé : dans le creux (sous le sol du niveau), hors du creux.
           creux: [vus(-23, 0, -0.3, [0, 0, 1])[0] || null, vus(-23, 0, -0.3, [0, 0, -1])[0] || null],
           horsCreux: deuxCotes(-17, -0.3),
@@ -15154,7 +15159,8 @@ async function sectionMasseSuites(nav) {
           sousRampe: deuxCotes(4, q.rampe[1]), hautRampe: deuxCotes(-1, -0.3),
           // Relevé : Comblé vu au-dessus du relevé ; le relevé reste le sol dans le couloir.
           releve: [vus(22, 0, q.s + 0.3, [0, 0, 1])[0] || null, vus(22, 0, q.s + 0.3, [0, 0, -1])[0] || null],
-          solReleve: vus(22, 1, 1.2, [0, -1, 0]).slice(0, 2) };
+          solReleve: vus(22, 1, 1.2, [0, -1, 0]).slice(0, 2),
+          croix: vus(40, 1, 1.2, [0, -1, 0]).slice(0, 2) };
       }, { rendu: rendu, s: S, rampe: [solRampe(4) + 0.1, solRampe(4) - 0.08] });
       const remblai = function (f) { return !!f && f.famille === "remblais"; };
       const pres = function (f) { return remblai(f) && f.dist < 3; };
@@ -15175,6 +15181,12 @@ async function sectionMasseSuites(nav) {
       verifier(pres(r.releve[0]) && pres(r.releve[1]) && !!r.solReleve[0] && Math.abs(r.solReleve[0].y - S) < 0.012,
         nom + rendu + " : Comblé dans un sol relevé — vu au-dessus du relevé, le relevé reste le sol du couloir (" +
         S.toFixed(3) + " m)", { releve: r.releve, sol: r.solReleve });
+      const eau = function (f, y) {
+        return !!f && (f.mat === "transp" || f.mat === "eauGalerie") && Math.abs(f.y - y) < 0.012;
+      };
+      verifier(r.bassins.indexOf("zn_msu_ce") < 0 && eau(r.croix[0], -S + 0.04),
+        nom + rendu + " : eau et sol abaissé croisés en « + » — pas de bassin, la nappe 4 cm au-dessus du sol abaissé (" +
+        (0.04 - S).toFixed(3) + " m)", { bassins: r.bassins, nappe: r.croix });
     }
     if (CAPTURES && moteur === "chromium") await capturesMasseSuites(page);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
@@ -15183,12 +15195,12 @@ async function sectionMasseSuites(nav) {
   }
 }
 
-// Captures du § 61 ter (KTA_V3D_CAPTURES ; relevé fictif) : Comblé dans un sol abaissé, sur sa rampe, dans un
-// relevé ; PC 1024 px puis téléphone 390 px.
+// Captures du § 61 ter (KTA_V3D_CAPTURES ; relevé fictif) : Comblé dans un sol abaissé, sur sa rampe, dans un relevé,
+// eau et masse croisées ; PC 1024 px puis téléphone 390 px.
 async function capturesMasseSuites(page) {
   const vues = [["comble-abaisse", -36, 5, 80, "structures", 0], ["comble-abaisse-galerie", -30, 0, 90, "galerie", 0],
     ["comble-rampe", -6, 5, 80, "structures", 0], ["comble-releve", 15, 5, 80, "structures", 0],
-    ["edition", -20, 0, 90, "structures", 1]];
+    ["croix", 36, 4, 110, "structures", 0], ["edition", -20, 0, 90, "structures", 1]];
   for (const taille of [[1024, 768], [390, 844]]) {
     await page.setViewportSize({ width: taille[0], height: taille[1] });
     for (const v of vues) {
