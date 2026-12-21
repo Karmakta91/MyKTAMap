@@ -14779,6 +14779,7 @@ async function sectionEau(nav) {
     await t.ctx.close();
   }
   await sectionEauVoisines(nav);
+  await sectionEauMasse(nav);
 }
 
 // 7) Eaux voisines (vue3dEau.js > _groupeEau, contrat EAU « eaux voisines ») : un bord partagé avec une autre eau
@@ -14996,6 +14997,128 @@ async function perfEau(nav) {
   } finally {
     await t.ctx.close();
   }
+}
+
+// ── 61 bis. Comblé dans l'eau, eau sur une masse au sol (vue3dObjets.js > _volumeCreuse ; vue3dEau.js > _fondEauSous,
+// _nappe ; KTA_V3D_SEUL=eau, ou =eaumasse seule) : relevé FICTIF en mémoire, une galerie est-ouest. Un Comblé dont
+// le bord ouest est au milieu d'une eau profonde descend au fond du bassin (rayon horizontal sous la surface : il
+// touche le volume, jamais la paroi derrière), sans rien dessiner sous le sol hors de l'eau. Une eau posée dans un
+// sol abaissé, à cheval sur son bord, dans un sol relevé et à cheval sur son bord : pas de bassin, la nappe 4 cm
+// au-dessus du sol RÉEL sous chaque point (jamais enterrée dans le relevé, jamais en l'air au-dessus de l'abaissé).
+// Trois rendus. KTA_V3D_CAPTURES : captures (PC et téléphone).
+const EAU_MASSE = { eauA: [-46, -30, 10], comble: [-38, -26, 8], bas: [-20, -8, 8], eauBas: [-17, -11, 4],
+  basBord: [0, 10, 8], eauBasBord: [-4, 4, 4], haut: [16, 28, 8], eauHaut: [19, 25, 4], eauHautBord: [26, 32, 4] };
+// Part −0,25 / +0,25 d'un niveau de 2,5 m : sol à −0,625 / +0,625 m ; nappe 4 cm au-dessus.
+const EAU_MASSE_SOL = 0.625;
+function semerEauMasse() {
+  const P = window.__fxP, M = window.__eauMasse;
+  const rect = function (b) { return [P(b[0], -b[2]), P(b[1], -b[2]), P(b[1], b[2]), P(b[0], b[2])]; };
+  window.setRoads([{ uid: "rd_eaum_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] }]);
+  window.setZones([
+    { uid: "zn_eaum_a", type: "eau", level: 0, profondeurEau: "profonde", points: rect(M.eauA) },
+    { uid: "zn_eaum_cb", type: "remblais", level: 0, points: rect(M.comble) },
+    { uid: "zn_eaum_bas", type: "masse-sol", level: 0, comble: -0.25, points: rect(M.bas) },
+    { uid: "zn_eaum_eb", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.eauBas) },
+    { uid: "zn_eaum_basb", type: "masse-sol", level: 0, comble: -0.25, points: rect(M.basBord) },
+    { uid: "zn_eaum_ebb", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.eauBasBord) },
+    { uid: "zn_eaum_haut", type: "masse-sol", level: 0, comble: 0.25, points: rect(M.haut) },
+    { uid: "zn_eaum_eh", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.eauHaut) },
+    { uid: "zn_eaum_ehb", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.eauHautBord) }
+  ]);
+}
+async function sectionEauMasse(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 61 bis (" + moteur + ") ";
+  console.log("§ 61 bis — Comblé dans l'eau, eau sur une masse au sol (" + moteur + ")");
+  const M = EAU_MASSE, S = EAU_MASSE_SOL;
+  const t = await pageEau(nav, [0], { "0": -10 }, {}, async function () {});
+  const page = t.page;
+  try {
+    await page.evaluate(function (m) { window.__eauMasse = m; }, M);
+    await page.evaluate(semerEauMasse);
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        window.KtaGalerie.invalider();
+        await window.__fxOuvrir(-47.5, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        // Faces vues le long d'un rayon parti de (x, z, y) m vers `dir`.
+        const vus = function (x, z, y, dir) {
+          const p = window.__fxP(x, z), v = K.rayon(p.x, p.y, y, dir);
+          return v.faces.filter(function (f) { return f.famille !== "plafond"; })
+            .map(function (f) { return { y: f.y, dist: f.dist, mat: f.mat, famille: f.famille }; });
+        };
+        const e = K.etat(), b = e.eau.bassins.filter(function (x) { return x.uid === "zn_eaum_a"; })[0] || null;
+        const out = { bassin: b, bassins: e.eau.bassins.map(function (x) { return x.uid; }),
+          // Paroi du couloir dans le Comblé, sous la surface, des deux côtés ; puis hors de l'eau.
+          couloir: [vus(-34, 0, -0.25, [0, 0, 1])[0] || null, vus(-34, 0, -0.25, [0, 0, -1])[0] || null],
+          sec: vus(-27, 0, -0.25, [0, 0, 1]).concat(vus(-27, 0, -0.25, [0, 0, -1])),
+          // Bord ouest du Comblé (x = −38) depuis l'eau, hors du couloir.
+          bord: vus(-40, 5, -0.25, [1, 0, 0])[0] || null, nappes: {} };
+        q.nappes.forEach(function (n) { out.nappes[n[0]] = vus(n[1], 1, 1.2, [0, -1, 0]).slice(0, 2); });
+        return out;
+      }, { rendu: rendu, nappes: [["bas", -14], ["basBordSec", -2], ["basBordBas", 2], ["basBordJoint", -0.15],
+        ["basBordJointBas", 0.15], ["haut", 22], ["hautBordHaut", 27], ["hautBordSec", 30]] });
+      verifier(!!r.bassin && r.bassin.fond === -1.5 && r.bassins.length === 1,
+        nom + rendu + " : l'eau profonde sous le Comblé garde son bassin (fond à −1,5 m), aucune eau sur une masse " +
+        "au sol n'en a", r.bassins);
+      const remblai = function (f) { return !!f && f.famille === "remblais"; };
+      verifier(remblai(r.couloir[0]) && remblai(r.couloir[1]) && r.couloir[0].dist < 3 && r.couloir[1].dist < 3,
+        nom + rendu + " : dans l'eau, le Comblé descend au fond — sous la surface (−0,25 m), les parois du couloir " +
+        "creusé dans le Comblé sont en remblai, pas la pierre derrière", r.couloir);
+      verifier(!r.sec.some(remblai),
+        nom + rendu + " : hors de l'eau, rien du Comblé sous le sol", r.sec.slice(0, 4));
+      if (rendu === "structures") {
+        verifier(remblai(r.bord) && Math.abs(r.bord.dist - 2) < 0.1,
+          nom + "structures : le bord du Comblé pris dans l'eau est vu sous la surface, à sa place (2 m)", r.bord);
+      }
+      const N = r.nappes, eau = function (f, y) {
+        return !!f && (f.mat === "transp" || f.mat === "eauGalerie") && Math.abs(f.y - y) < 0.012;
+      };
+      verifier(eau(N.bas[0], -S + 0.04) && !!N.bas[1] && Math.abs(N.bas[1].y + S) < 0.012,
+        nom + rendu + " : eau dans un sol abaissé — la nappe 4 cm au-dessus du sol abaissé (" + (0.04 - S).toFixed(3) +
+        " m), visible, pas au niveau de l'ancien sol", N.bas);
+      verifier(eau(N.basBordSec[0], 0.04) && eau(N.basBordBas[0], -S + 0.04) && eau(N.basBordJoint[0], 0.04) &&
+        eau(N.basBordJointBas[0], -S + 0.04),
+        nom + rendu + " : eau à cheval sur le bord d'un sol abaissé — la nappe suit le sol, coupée au bord " +
+        "(0,15 m de part et d'autre)",
+        { sec: N.basBordSec, bas: N.basBordBas, joint: N.basBordJoint, jointBas: N.basBordJointBas });
+      verifier(eau(N.haut[0], S + 0.04) && eau(N.hautBordHaut[0], S + 0.04) && eau(N.hautBordSec[0], 0.04),
+        nom + rendu + " : eau dans un sol relevé et à cheval sur son bord — la nappe 4 cm au-dessus du relevé (" +
+        (S + 0.04).toFixed(3) + " m), jamais enterrée dedans",
+        { haut: N.haut, bord: N.hautBordHaut, sec: N.hautBordSec });
+    }
+    if (CAPTURES && moteur === "chromium") await capturesEauMasse(page);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// Captures du § 61 bis (KTA_V3D_CAPTURES ; relevé fictif) : Comblé dans l'eau, eau dans un sol abaissé, à cheval sur
+// son bord, dans un sol relevé ; PC 1024 px puis téléphone 390 px.
+async function capturesEauMasse(page) {
+  const vues = [["comble-galerie", -45, 0, 90, "galerie", 0], ["comble-structures", -45, 5, 70, "structures", 0],
+    ["comble-edition", -40, 0, 90, "structures", 1], ["abaisse", -23, 2, 90, "structures", 0],
+    ["abaisse-dedans", -19.5, 2, 90, "structures", 0], ["abaisse-galerie", -19.5, 0, 90, "galerie", 0],
+    ["abaisse-bord", -7, 2, 90, "structures", 0], ["releve", 13, 2, 90, "structures", 0],
+    ["masses-edition", 6, 0, 90, "structures", 1]];
+  for (const taille of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width: taille[0], height: taille[1] });
+    for (const v of vues) {
+      await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        await window.__fxOuvrir(q.x, q.z, q.cap, 0, q.rendu);
+        if (q.edition) { K.basculerVue(); K.zoomer(2.2); }
+        await window.__fxImages(40);
+        window.__eauToasts();
+      }, { x: v[1], z: v[2], cap: v[3], rendu: v[4], edition: v[5] });
+      await page.waitForTimeout(500);
+      await capture(page, "eau-masse-" + taille[0] + "-" + v[0]);
+      if (v[5]) await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
 }
 
 // Captures de l'eau (KTA_V3D_CAPTURES ; relevé fictif) : PC 1024 px puis téléphone 390 px.
@@ -24257,7 +24380,7 @@ async function sectionCapture(nav) {
       SEUL === "passagecalque" || SEUL === "mesures" || SEUL === "tuile" || SEUL === "recherche" ||
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
-      SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" ||
+      SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -30898,8 +31021,8 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "filtresincr") await sectionFiltresIncrementaux(nav);
     if (SEUL === "eau" && process.env.KTA_V3D_PERF === "eau") await perfEau(nav);
-    else if (!SEUL || SEUL === "eau" || SEUL === "eauvoisines") {
-      const jouerEau = SEUL === "eauvoisines" ? sectionEauVoisines : sectionEau;
+    else if (!SEUL || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse") {
+      const jouerEau = SEUL === "eauvoisines" ? sectionEauVoisines : SEUL === "eaumasse" ? sectionEauMasse : sectionEau;
       await jouerEau(nav);
       const wkEau = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEau) {

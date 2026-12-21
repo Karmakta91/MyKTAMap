@@ -117,8 +117,9 @@
   suites complètes et 10 passages de KTA_CAVALE_SEUL=police verts · depuis: 19/12/2026 · taille: S
   · id: cavale-checkup-pression`
 
-- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé ou abaissé garde
-  la nappe à 4 cm (ni fond creusé, ni vue sous l'eau, ni ciel abaissé d'une noyée) : `vue3dEau.js > _eauEnPente`.
+- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé ou abaissé n'a
+  qu'une nappe 4 cm au-dessus du sol (posée au sol réel sur une masse au sol : `vue3dEau.js > _nappe`) : ni fond
+  creusé, ni vue sous l'eau, ni ciel abaissé d'une noyée (`vue3dEau.js > _eauEnPente`).
   `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
   pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
@@ -149,9 +150,9 @@
   besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
   `id: vue3d-densite-lente`
 
-- **Vue 3D : eau sous un sol abaissé mal dessinée** — vu par KARMA le 20/12/2026 : une zone d'eau recouverte par un sol
-  abaissé (masse au sol négative) s'affiche mal en 3D. 🔬 piste : le bassin d'eau creusé (js/vue3dEau.js) et le talus
-  du sol abaissé (js/masseSol.js, _videMasse) creusent tous deux le sol sans se connaître (fond, surface, berges).
+- **Vue 3D : bassin creusé depuis un sol abaissé** — une eau sur une masse au sol n'a qu'une nappe posée 4 cm
+  au-dessus du sol réel (vue3d.md § Eau, « Pas de bassin »). Reste : creuser le bassin depuis le sol abaissé (fond sous
+  le sol local, berges, ciel), avec la pente (`vue3dEau.js > _eauEnPente`, entrée `vue3d-eau-pente`).
   `id: vue3d-eau-sous-sol-abaisse`
 
 - **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue

@@ -9,8 +9,8 @@
 // en pierre mouillée), surface animée et fond à caustiques (matériaux), vue sous l'eau, cadence de l'animation. Partie
 // de la vue 3D : espace partagé et contrats en tête de vue3d.js.
 // Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
-// _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _lisserOeilEau, _cielIci, _majSousEau, _brumeEau,
-// _etatEau, _eauCouvre, _eauDecoupe, _bordEau.
+// _fondEauSous, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _lisserOeilEau, _cielIci,
+// _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
 // matériau gardé d'un ancien contexte WebGL ne se recompile pas.
@@ -22,7 +22,7 @@
   const V = window.KtaVue3DInterne;
   const { BLANC, GABARIT, Lot, MASSE, ORDRE_SOL, SOL, _altitudeVoisin, _anneau, _basDalleEntre, _boucle, _caseDe,
     _dansRing, _decouperCase, _dessus, _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente,
-    _sigFiltres, _structuresZonesMontrees, _suivreCartes, _surPente, _tab, _videDe, _zoneSurNiveau } = V;
+    _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surPente, _tab, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
   V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
@@ -36,7 +36,7 @@
   // (EAU.prof ; eau sans cran = flaque). Jamais plus bas que le niveau du dessous : son plafond + MASSE.margeDessous
   // de roche, ou, s'il est entremêlé (son plafond passe au-dessus de notre sol), la dalle sous notre sol moins
   // EAU.margeDalle — la dalle n'est jamais percée (_fondEau). Sous EAU.min de fond possible, ou sur un sol en pente
-  // (galerie inclinée, masse au sol : _eauEnPente), pas de bassin : la nappe posée sur le sol (vue3dObjets.js).
+  // (galerie inclinée, masse au sol : _eauEnPente), pas de bassin : la nappe à EAU.nappe au-dessus du sol (_nappe).
   // Berge (décision produit : descente douce) : profil en S (_lisse) de la rive au fond, pente du sol (la plus forte
   // du S) de EAU.pente degrés ; longueur de berge = EAU.forme × profondeur / tan(EAU.pente), sans marche. Zone trop
   // courte (distance de son centre praticable à la rive la plus proche, _centreRive, sous cette longueur) : la berge
@@ -70,7 +70,7 @@
     min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
-    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5 };
+    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04 };
   // Rang d'une eau dans un recouvrement (contrat : EAU, eaux voisines) : la plus profonde l'emporte ; à cran égal,
   // la dernière de la liste des zones.
   const RANG = { flaque: 0, genoux: 1, profonde: 2, noyee: 3 };
@@ -580,28 +580,37 @@
         const s = p.map(function (q) { return _distSignee(n.ring, q[0], q[1]); });
         if (s.every(function (v) { return v >= 0; })) { out.push(p); return; }
         if (s.every(function (v) { return v <= 0; })) return;
-        const r = [];
-        const poser = function (q) {
-          const d = r[r.length - 1];
-          if (!d || Math.abs(d[0] - q[0]) > 1e-9 || Math.abs(d[1] - q[1]) > 1e-9) r.push(q);
-        };
-        for (let j = 0; j < p.length; j++) {
-          const A = p[j], B = p[(j + 1) % p.length], sa = s[j], sb = s[(j + 1) % p.length];
-          if (sa >= 0) poser(A);
-          if ((sa >= 0) !== (sb >= 0)) {
-            const t = sa / (sa - sb);
-            poser([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
-          }
-        }
-        if (r.length > 2 && Math.abs(r[0][0] - r[r.length - 1][0]) < 1e-9 &&
-            Math.abs(r[0][1] - r[r.length - 1][1]) < 1e-9) r.pop();
-        if (r.length >= 3) out.push(r);
+        const r = _demiPoly(p, s, true);
+        if (r) out.push(r);
       });
       polys = out;
     }
     const tris = [];
     polys.forEach(function (p) { for (let j = 1; j + 1 < p.length; j++) tris.push([p[0], p[j], p[j + 1]]); });
     return tris;
+  }
+
+  // Polygone convexe `p` ([x, z] m) coupé où la distance signée `s` (une par sommet) change de signe : la part
+  // dehors (s ≥ 0) ou dedans (s < 0), interpolée le long des arêtes (exact le long d'un bord droit) → polygone, ou
+  // null s'il en reste moins de trois sommets.
+  function _demiPoly(p, s, dehors) {
+    const r = [];
+    const poser = function (q) {
+      const d = r[r.length - 1];
+      if (!d || Math.abs(d[0] - q[0]) > 1e-9 || Math.abs(d[1] - q[1]) > 1e-9) r.push(q);
+    };
+    for (let j = 0; j < p.length; j++) {
+      const A = p[j], B = p[(j + 1) % p.length], sa = s[j], sb = s[(j + 1) % p.length];
+      const ia = dehors ? sa >= 0 : sa < 0, ib = dehors ? sb >= 0 : sb < 0;
+      if (ia) poser(A);
+      if (ia !== ib) {
+        const t = sa / (sa - sb);
+        poser([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
+      }
+    }
+    if (r.length > 2 && Math.abs(r[0][0] - r[r.length - 1][0]) < 1e-9 &&
+        Math.abs(r[0][1] - r[r.length - 1][1]) < 1e-9) r.pop();
+    return r.length >= 3 ? r : null;
   }
 
   // Bassin de plus haut rang parmi `W` qui contient (x, z) m, ou null.
@@ -650,11 +659,14 @@
     } else _casesBassinSeul(m, fn);
   }
 
-  function _casesBassinSeul(m, fn) {
-    const g = _grilleMasse(m.ring);
+  function _casesBassinSeul(m, fn) { _casesAnneau(m.ring, fn); }
+
+  // Cases de la grille d'une masse (vue3d.js > _grilleMasse) posée sur le contour `ring` (m), découpées à lui.
+  function _casesAnneau(ring, fn) {
+    const g = _grilleMasse(ring);
     for (let i = 0; i < g.nx; i++) {
       for (let j = 0; j < g.nz; j++) {
-        const c = _caseDe(g, i, j), poly = _decouperCase(m.ring, c[0], c[1], c[2], c[3]);
+        const c = _caseDe(g, i, j), poly = _decouperCase(ring, c[0], c[1], c[2], c[3]);
         if (poly.length < 3) continue;
         let tris;
         if (poly.length === 3) tris = [[0, 1, 2]];
@@ -745,22 +757,10 @@
   // fond passe sous les parois : sans elle, on verrait sous le mur) ; pierre mouillée, assombrie de EAU.mouille.
   // `col` : paroi unie à cette couleur (🧱 coupé), sinon coordonnées de texture en mètres comme la paroi.
   function _paroiSousEau(lot, x0, z0, x1, z1, col) {
-    const L = _bassinsConnus();
-    if (!L.length) return;
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
     if (l < 1e-6) return;
-    const bx0 = Math.min(x0, x1), bx1 = Math.max(x0, x1), bz0 = Math.min(z0, z1), bz1 = Math.max(z0, z1);
-    const B = L.filter(function (m) { return !(m.x1 < bx0 || m.x0 > bx1 || m.z1 < bz0 || m.z0 > bz1); });
-    if (!B.length) return;
-    const fond = function (x, z) {
-      let f = 0;
-      for (let i = 0; i < B.length; i++) {
-        const m = B[i];
-        if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z) || _eauCouvre(m, x, z)) continue;
-        f = Math.min(f, _solBassin(m, x, z));
-      }
-      return f;
-    };
+    const fond = _fondEauSous(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
+    if (!fond) return;
     const k = Math.max(1, Math.ceil(l / EAU.paroi)), n = [-dz / l, 0, dx / l], u0 = (x0 * dx + z0 * dz) / l;
     const base = col || BLANC, c = { r: base.r * EAU.mouille, g: base.g * EAU.mouille, b: base.b * EAU.mouille };
     let fa = fond(x0, z0);
@@ -774,6 +774,129 @@
       }
       fa = fb;
     }
+  }
+
+  // Fond (m, ≤ 0) des bassins du niveau qui touchent la boîte [x0, x1] × [z0, z1] m → fonction (x, z) : le plus bas
+  // des fonds des bassins qui contiennent le point (hors de la part qu'une eau de rang plus haut leur prend), 0 hors
+  // de toute eau ; null si aucun bassin ne touche la boîte. Ce qui descend au fond : parois des tubes
+  // (_paroiSousEau), faces du Comblé et de l'effondrement (vue3dObjets.js > _volumeCreuse).
+  function _fondEauSous(x0, z0, x1, z1) {
+    const L = _bassinsConnus();
+    if (!L.length) return null;
+    const B = L.filter(function (m) { return !(m.x1 < x0 || m.x0 > x1 || m.z1 < z0 || m.z0 > z1); });
+    if (!B.length) return null;
+    return function (x, z) {
+      let f = 0;
+      for (let i = 0; i < B.length; i++) {
+        const m = B[i];
+        if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z) || _eauCouvre(m, x, z)) continue;
+        f = Math.min(f, _solBassin(m, x, z));
+      }
+      return f;
+    };
+  }
+
+  // ── Nappe d'une eau sans bassin ─────────────────────────────────────────────────────────────────────
+
+  // Masses au sol du niveau de la scène (toutes : un filtre ≡ ne retire que le dessin), en cache par contexte
+  // (niveau, hauteur, rendu, état des données : un voisin construit lit les siennes).
+  function _massesNappe() {
+    const e = _e, cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.niveau + "|" + e.hauteur + "|" + e.rendu;
+    const C = e.nappeMasses || (e.nappeMasses = new Map());
+    let l = C.get(cle);
+    if (!l) {
+      if (C.size >= EAU.caches) C.clear();
+      l = [];
+      _tab(window.getZones).concat(_tab(window.getAllEmbeddedZones)).forEach(function (z) {
+        if (!z || z.type !== "masse-sol" || !_zoneSurNiveau(z, e.niveau)) return;
+        const m = _masseDe(z);
+        if (m) l.push(m);
+      });
+      C.set(cle, l);
+    }
+    return l;
+  }
+
+  // Sol (m) en (x, z) m des masses `dans` (celles qui couvrent ce morceau de nappe) : la règle de vue3d.js >
+  // _masseSous, le plus haut des remblais, sinon le plus bas des sols abaissés ; 0 sans masse.
+  function _solDesMasses(dans, x, z) {
+    let haut = 0, bas = 0;
+    for (let i = 0; i < dans.length; i++) {
+      const s = _solMasseDe(dans[i], x, z);
+      haut = Math.max(haut, s);
+      bas = Math.min(bas, s);
+    }
+    return haut > 0 ? haut : bas;
+  }
+
+  // Triangle `t` ([x, z] m ×3) partagé en éventail à chaque sommet de `ring` pris strictement dedans : un coin de la
+  // masse devient un sommet, la coupe par distance signée (_demiPoly) passe par lui au lieu de le rogner.
+  function _eventailCoins(t, ring) {
+    let tris = [t];
+    for (let k = 0; k < ring.length; k++) {
+      const q = ring[k], suite = [];
+      tris.forEach(function (T) {
+        const a = T[0], b = T[1], c = T[2];
+        const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+        if (Math.abs(d) < 1e-12) { suite.push(T); return; }
+        const u = ((b[1] - c[1]) * (q[0] - c[0]) + (c[0] - b[0]) * (q[1] - c[1])) / d;
+        const v = ((c[1] - a[1]) * (q[0] - c[0]) + (a[0] - c[0]) * (q[1] - c[1])) / d;
+        if (u > 1e-6 && v > 1e-6 && 1 - u - v > 1e-6) suite.push([a, b, q], [b, c, q], [c, a, q]);
+        else suite.push(T);
+      });
+      tris = suite;
+    }
+    return tris;
+  }
+
+  // Morceau `q` { p : polygone convexe [x, z] m, dans : masses qui le couvrent } coupé au contour de la masse `m` →
+  // morceaux dehors (même `dans`) et dedans (`dans` + m), poussés dans `out`.
+  function _couperMasse(q, m, out) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    q.p.forEach(function (v) {
+      x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); z0 = Math.min(z0, v[1]); z1 = Math.max(z1, v[1]);
+    });
+    if (m.x1 < x0 || m.x0 > x1 || m.z1 < z0 || m.z0 > z1) { out.push(q); return; }
+    for (let j = 1; j + 1 < q.p.length; j++) {
+      _eventailCoins([q.p[0], q.p[j], q.p[j + 1]], m.ring).forEach(function (T) {
+        const s = T.map(function (v) { return _distSignee(m.ring, v[0], v[1]); });
+        const hors = _demiPoly(T, s, true), dedans = _demiPoly(T, s, false);
+        if (hors) out.push({ p: hors, dans: q.dans });
+        if (dedans) out.push({ p: dedans, dans: q.dans.concat([m]) });
+      });
+    }
+  }
+
+  // ⚠️ contrat (décision produit) : une eau SANS bassin (sol en pente, masse au sol, fond impossible : _candidat) est
+  // une nappe à EAU.nappe au-dessus du sol RÉEL, toujours visible, sans profondeur. Sur une masse au sol (sol abaissé
+  // ou relevé, rampes comprises), chaque sommet est posé à son sol local (maille de la masse au sol) ; à cheval sur
+  // un bord, la nappe est coupée au contour de la masse et fait la marche du front : ni enterrée dans un relevé, ni
+  // en l'air au-dessus d'un abaissé. Sans masse sous le contour : à plat, à EAU.nappe au-dessus du sol du niveau
+  // (galerie inclinée comprise). `ring` : contour (m), déjà découpé au besoin (pièce du tube, vue3dObjets.js >
+  // _zoneGalerie).
+  function _nappe(lot, ring, col) {
+    if (ring.length < 3) return;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    ring.forEach(function (q) {
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]);
+    });
+    const M = _massesNappe().filter(function (m) { return !(m.x1 < x0 || m.x0 > x1 || m.z1 < z0 || m.z0 > z1); });
+    if (!M.length) { _dessus(lot, ring, EAU.nappe, col); return; }
+    const haut = [0, 1, 0];
+    _casesAnneau(ring, function (poly, tris) {
+      tris.forEach(function (t3) {
+        let morceaux = [{ p: [poly[t3[0]], poly[t3[1]], poly[t3[2]]], dans: [] }];
+        M.forEach(function (m) {
+          const out = [];
+          morceaux.forEach(function (q) { _couperMasse(q, m, out); });
+          morceaux = out;
+        });
+        morceaux.forEach(function (q) {
+          const v = q.p.map(function (s) { return [s[0], _solDesMasses(q.dans, s[0], s[1]) + EAU.nappe, s[1]]; });
+          for (let j = 1; j + 1 < v.length; j++) lot.tri(v[0], v[j], v[j + 1], haut, col);
+        });
+      });
+    });
   }
 
   // ── Matériaux ───────────────────────────────────────────────────────────────────────────────────────
@@ -1094,5 +1217,5 @@
 
   Object.assign(V, { EAU, _arreterEau, _bassinDe, _bassinsDuNiveau, _bordEau, _brumeEau, _cielBassin, _eauCouvre,
     _eauCreusee, _eauDecoupe, _etatEau, _cielIci, _lisserOeilEau, _lotsEau, _majEau, _majSousEau, _paroiSousEau,
-    _planifierEau, _poserEau, _solBassin, _teteSousEau });
+    _fondEauSous, _nappe, _planifierEau, _poserEau, _solBassin, _teteSousEau });
 })();

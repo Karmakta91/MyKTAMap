@@ -120,8 +120,12 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   effondrement à 60 % ; `_volumeCreuse` retire le couloir du volume (dessus = zone moins les pièces, `_moinsConvexe` ;
   faces = bords de la zone hors des pièces et parois des pièces prises dans la zone, tournées vers le couloir,
   décollées de `COULOIR_FACE`) ; en galerie, le tube est le couloir : ses parois dans la zone sont tapissées de
-  remblai ou d'éboulis. L'itinéraire y passe au sol (`ITI_SUR` vide). Masse au sol : hors de ces zones (règle par
-  point, ci-dessous). Garde-fou : `checkup-vue-3d.js > sectionComble` (`KTA_V3D_SEUL=comble`). ⚠️ contrat : la 3D
+  remblai ou d'éboulis. ⚠️ contrat (décision produit) : dans une eau creusée, chaque face descend au **fond du
+  bassin** sous elle (`vue3dEau.js > _fondEauSous`, pas de `FOND_PAS` = 0,25 m, comme les parois de tube) : le
+  volume est planté dans l'eau, jamais posé sur sa surface ; hors de l'eau, la face part du sol (rien sous le sol) ;
+  le bassin et l'itinéraire n'en savent rien. L'itinéraire y passe au sol (`ITI_SUR` vide). Masse au sol : hors
+  de ces zones (règle par point, ci-dessous). Garde-fou : `checkup-vue-3d.js > sectionComble`
+  (`KTA_V3D_SEUL=comble`) ; dans l'eau : § 61 bis (`KTA_V3D_SEUL=eaumasse`). ⚠️ contrat : la 3D
   seulement ; `ktaSegmentsBloquesParStructure` (pas du tracker), `versGalerie` (recalage), l'itinéraire, le guidage
   et la carte ne lisent aucune de ces zones (l'itinéraire 2D garde sa règle : seul l'inaccessible le coupe).
   Les **obstacles des accès** (cône d'un puits comblé `pc` / `psf`, cavage fermé `caf`, comblement d'un cavage,
@@ -428,7 +432,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   la bascule ne remplace que la carte du matériau (aucun matériau de plus) ; liseré au sol de 15 cm, couleur de la
   légende (`ktaResolveStyle`) ; itinéraire en ruban lumineux ; un tracé jonction n'est pas un tube : c'est une
   galerie inclinée qu'on marche (ci-dessous). Structures (intégrées et perso)
-  ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau **creusée à sa profondeur, entière** (§ Eau à sa profondeur ; sans bassin, la nappe à 4 cm, matériau
+  ni dessinées ni bloquantes (sauf en rendu mixte, ci-dessus). Zones découpées à chaque pièce (Sutherland-Hodgman, CPU, par tuile) : eau **creusée à sa profondeur, entière** (§ Eau à sa profondeur ; sans bassin, la nappe 4 cm au-dessus du sol réel, matériau
   à profondeur stricte, sinon les recouvrements se mélangent deux fois), Comblé (jusqu'au ciel) et effondrement (60 %) avec une
   face seulement là où ils donnent sur la galerie (`_remblaisGalerie`), inaccessible au sol + **rideau rouge hachuré en travers du tube** à chaque point où le
   contour coupe l'axe (`_hachurer`), perso au sol. **POI** à moins de 10 m de l'axe d'un tracé, ramenés
@@ -1463,9 +1467,16 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   sienne seule (`_teinteEau`, une couleur par sommet : `vue3d.js > Lot.prototype.tri` accepte [ca, cb, cc]) : ~1 m de
   fondu, aucune couture. Bord commun = le contour de l'eau de plus haut rang (celui qu'on voit). Le fond garde sa
   teinte unique (uniforme du matériau).
-- **Pas de bassin → la nappe d'origine** (4 cm au-dessus du sol, matériaux `transp` / `eauGalerie`, découpée aux
-  pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou sur une **masse au sol**
-  (`_eauEnPente` ; hors lot, `BACKLOG.md` id `vue3d-eau-pente`), fond borné à moins de 5 cm.
+- **Pas de bassin → la nappe** (`_nappe`, `EAU.nappe` = 4 cm au-dessus du sol **réel**, matériaux `transp` /
+  `eauGalerie`, découpée aux pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou
+  sur une **masse au sol** (`_eauEnPente`), fond borné à moins de 5 cm. ⚠️ contrat (décision produit) : toujours
+  visible, sans profondeur. Sur une masse au sol (sol abaissé ou relevé, rampes comprises), chaque sommet est posé
+  à son sol local (`_solDesMasses`, la règle de `vue3d.js > _masseSous` ; maille de `_grilleMasse`) ; à cheval
+  sur un bord, la nappe est coupée au contour de la masse (distance signée, `_demiPoly` ; un coin de la masse pris
+  dans un triangle en devient un sommet, `_eventailCoins`) et fait la marche du front : jamais enterrée dans un
+  relevé, jamais en l'air au-dessus d'un abaissé. Sans masse sous le contour, à plat (galerie inclinée comprise :
+  `BACKLOG.md` id `vue3d-eau-pente`). Bassin creusé depuis un sol abaissé : `BACKLOG.md` id
+  `vue3d-eau-sous-sol-abaisse`.
 - **Le ciel descend avec le fond** (décision produit : même hauteur de galerie) : sur **tout** bassin, le plafond du
   niveau est troué sur le contour (gabarit) et remplacé par un ciel qui suit le fond, même profil (`_cielBassin`,
   `_cielEau`) : hauteur libre du niveau partout dans l'eau, surface toujours au niveau du sol. Sous la dalle d'un
@@ -1521,6 +1532,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   - **ciel abaissé** : matériau du plafond des pentes ; noyée : pierre mouillée (`cielMouille`).
   Rendus galerie et mixte : le bassin est dessiné **entier** (plus découpé aux pièces), et les **parois du tube sont
   prolongées sous le sol** jusqu'au fond (`_paroiSousEau`, pierre mouillée) : sans elles on verrait sous le mur.
+  Même règle pour les faces du Comblé et de l'effondrement pris dans l'eau (`_fondEauSous`, § Zones obstacles).
   **Vue d'édition** : la teinte de la surface dit la profondeur (même canon que la carte) — surface presque
   opaque et à peine foncée (uniforme `ktaEauHaut`, posé par `_majEau`). Niveau voisin : son eau
   est creusée dans son contexte (`e.bitsPlans`), la vue sous l'eau ne vaut qu'au niveau actif.
@@ -1554,7 +1566,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   recouvre une genoux-cuisses, joint de 0,1 m — aucun bord commun n'est une rive, fond monotone de −0,6 à −1,5 m à
   travers le bord (pente ≤ 18°), hauteur libre constante, une seule surface, ciel du siphon continu (≤ 0,1 m par
   0,25 m) et sous la surface au cœur, caméra sous le ciel et ≤ 0,05 m par 0,1 m, couleur fondue (saut de teinte ≤ le
-  quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus. Itinéraire d'une noyée :
+  quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus ; **Comblé dans l'eau, eau sur
+  une masse au sol** (§ 61 bis, `sectionEauMasse`, seule : `KTA_V3D_SEUL=eaumasse`) : rayons sous la surface qui
+  touchent les faces du Comblé (couloir et bord), rien du Comblé sous le sol hors de l'eau, nappe 4 cm au-dessus d'un
+  sol abaissé, d'un relevé et à cheval sur leurs bords (coupée à 0,15 m près), trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

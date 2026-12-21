@@ -22,8 +22,8 @@
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _eauCreusee, _lotsEau, _paroiSousEau, _poserEau;
-  V.aLier.push(function () { ({ _eauCreusee, _lotsEau, _paroiSousEau, _poserEau } = V); });
+  let _eauCreusee, _fondEauSous, _lotsEau, _nappe, _paroiSousEau, _poserEau;
+  V.aLier.push(function () { ({ _eauCreusee, _fondEauSous, _lotsEau, _nappe, _paroiSousEau, _poserEau } = V); });
   let ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
     _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
     _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
@@ -73,13 +73,16 @@
   // Part de la hauteur du plan des deux volumes qui bouchent (même règle du pas, KtaGalerie) : ⚠️ contrat (décision
   // produit, révision du 14/11/2026) : Comblé (`remblais`) monte JUSQU'AU CIEL (comblement total) ; l'effondrement
   // garde 60 % (on voit par-dessus l'éboulis). Le long d'un tracé qui les traverse, la galerie est creusée dedans
-  // (_volumeCreuse, couloir = KtaGalerie.dansCouloir).
+  // (_volumeCreuse, couloir = KtaGalerie.dansCouloir). Dans une eau creusée, ils descendent au fond du bassin.
   const HAUTEUR_ZONE = { remblais: 1, effondrement: 0.6 };
   // Effondrement : la hauteur des volumes posés « comme un éboulis » (cône d'un puits comblé, itinéraire enjambé).
   const HAUTEUR_REMBLAIS = HAUTEUR_ZONE.effondrement;
   // Comblé jusqu'au ciel : dessus un peu sous le plafond (pas de scintillement avec lui) ; faces du couloir décollées
   // de COULOIR_FACE vers l'intérieur (pas de scintillement avec la paroi d'un tube).
   const SOUS_CIEL = 0.004, COULOIR_FACE = 0.02;
+  // Pas (m) des faces du Comblé et de l'effondrement qui descendent au fond d'une eau (celui des parois de tube :
+  // vue3dEau.js > EAU.paroi).
+  const FOND_PAS = 0.25;
   const PANNEAU = { l: 1.6, h: 0.5 };   // m : taille d'un panneau de POI de près
   // De près : rien sous PRES.min, fondu jusqu'à PRES.net ; jamais plus large que PRES.ecran de la largeur de l'écran
   // (au téléphone en portrait, un panneau de 1,6 m à 2 m couvrait tout l'écran).
@@ -572,8 +575,9 @@
       }
       if (mx && _zoneDeTube(z, ring, mx)) { _e.zonesTube++; _zoneGalerie(z, mx, lotsTube); continue; }
       if (z.type === "eau") {
-        // Creusée à sa profondeur (vue3dEau.js) ; sur un sol en pente ou sans fond possible : la nappe à 4 cm.
-        if (!_eauCreusee(z, eaux)) _dessus(transp, ring, 0.04, _couleur("zones", z.type, "fillColor"));
+        // Creusée à sa profondeur (vue3dEau.js) ; sans bassin (sol en pente, masse au sol, fond impossible) : la
+        // nappe posée sur le sol réel (vue3dEau.js > _nappe).
+        if (!_eauCreusee(z, eaux)) _nappe(transp, ring, _couleur("zones", z.type, "fillColor"));
       } else if (z.type === "inaccessible") {
         // Rouge hachuré comme sur la carte : sol et rideau (visible des deux côtés) en matériaux à hachures.
         _dessus(hachSol, ring, 0.02, _couleur("zones", z.type, "fillColor"));
@@ -936,7 +940,8 @@
     return true;
   }
 
-  // Zone en mode galerie : découpée à chaque pièce de l'emprise qu'elle touche. Eau à 4 cm ; remblais et
+  // Zone en mode galerie : découpée à chaque pièce de l'emprise qu'elle touche. Eau sans bassin : la nappe sur le sol
+  // réel (vue3dEau.js > _nappe) ; remblais et
   // effondrement en volume (faces seulement là où il donne sur la galerie) ; inaccessible au sol + rideau en travers
   // du tube là où son contour coupe l'axe ; types perso au sol. `lots.texRemblais` / `lots.eboulis` (🧱) : remblais et
   // effondrement en blanc avec des coordonnées de texture en mètres, comme en chambre (_construireTuile) ; 🧱 coupé,
@@ -965,7 +970,7 @@
       const c = _decouper(ring, _metres(m.pieces[pieces[i]].pts, sc));
       if (!c) continue;
       e.zonesDecoupees[z.type] = (e.zonesDecoupees[z.type] || 0) + 1;
-      if (z.type === "eau") _dessus(lots.eau, c, 0.04, col);
+      if (z.type === "eau") _nappe(lots.eau, c, col);
       else if (z.type === "inaccessible") _dessus(lots.hachSol, c, 0.02, col);
       else if (z.type === "remblais" || z.type === "effondrement") continue;   // _volumeCreuse, plus bas
       else _dessus(lots.opaque, c, 0.02, col);
@@ -1033,6 +1038,9 @@
   // _moinsConvexe) ; faces = bords de la zone hors des pièces, et parois des pièces prises dans la zone, tournées vers
   // le couloir et décollées de COULOIR_FACE. `galerie` : seules les parois du couloir (le reste de la zone est dans la
   // roche). `tm` (m par motif, 🧱) : coordonnées de texture en mètres. Compte ses faces dans _e[compteur].
+  // ⚠️ contrat (décision produit) : dans une eau creusée, chaque face descend au fond du bassin sous elle
+  // (vue3dEau.js > _fondEauSous, par pas de FOND_PAS m) : le volume est planté dans l'eau, jamais posé sur sa surface ;
+  // hors de l'eau, la face part du sol du niveau (rien sous le sol). Le bassin et l'itinéraire n'en savent rien.
   function _volumeCreuse(z, ring, lot, col, tm, galerie, compteur) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, niv = e.niveau === null ? undefined : e.niveau;
     const hz = z.type === "remblais" ? e.hauteur - SOUS_CIEL : e.hauteur * HAUTEUR_ZONE.effondrement;
@@ -1045,13 +1053,24 @@
       return m.pieces[i].genre !== "niche";
     }) : [];
     const pieces = ids.map(function (i) { return _sensPositif(_metres(m.pieces[i].pts, sc)); });
-    const uvH = function (a, b, y0, y1) {
-      if (!tm) return undefined;
-      const s0 = (a[0] + a[1]) / tm, s1 = s0 + Math.hypot(b[0] - a[0], b[1] - a[1]) / tm;
-      return [s0, y0 / tm, s1, y0 / tm, s1, y1 / tm, s0, y1 / tm];
-    };
+    const fond = _fondEauSous(x0, z0, x1, z1);
+    // Face de a à b (m), du fond sous chaque point (0 hors de l'eau) au dessus du volume ; coordonnées de texture :
+    // u = abscisse depuis a (origine tirée de a), v = hauteur.
     const face = function (a, b, n) {
-      lot.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], hz, b[1]], [a[0], hz, a[1]], [n[0], 0, n[1]], col, uvH(a, b, 0, hz));
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), s0 = (a[0] + a[1]) / (tm || 1);
+      let k = 1, fonds = [0, 0];
+      if (fond) {
+        k = Math.max(1, Math.ceil(l / FOND_PAS));
+        fonds = [];
+        for (let j = 0; j <= k; j++) fonds.push(fond(a[0] + dx * j / k, a[1] + dz * j / k));
+        if (fonds.every(function (f) { return f > -0.01; })) { k = 1; fonds = [0, 0]; }
+      }
+      for (let j = 0; j < k; j++) {
+        const A = [a[0] + dx * j / k, a[1] + dz * j / k], B = [a[0] + dx * (j + 1) / k, a[1] + dz * (j + 1) / k];
+        const fa = fonds[j], fb = fonds[j + 1], ua = s0 + l * j / k / (tm || 1), ub = s0 + l * (j + 1) / k / (tm || 1);
+        lot.quad([A[0], fa, A[1]], [B[0], fb, B[1]], [B[0], hz, B[1]], [A[0], hz, A[1]], [n[0], 0, n[1]], col,
+          tm ? [ua, fa / tm, ub, fb / tm, ub, hz / tm, ua, hz / tm] : undefined);
+      }
       e[compteur] = (e[compteur] || 0) + 1;
     };
     if (!galerie) {
