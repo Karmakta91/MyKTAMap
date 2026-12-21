@@ -153,3 +153,13 @@
   tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
+
+- **Accueil : icône propre à un plan serveur cherchée à la racine de l'app** — ✅ vérifié (21/12/2026) : la branche
+  serveur de `osmHomePreview.js` n'appelle pas `config.js > resoudreIconesPlanServeur` ; une icône rangée sous `icon/`
+  dans le dossier du plan y est cherchée à la racine (le mode plan la trouve). Limite écrite dans vue-osm.md.
+  `id: accueil-icone-plan-serveur`
+
+- **Checkup osm-taille-icones rouge sans plan de test** — ✅ vérifié (21/12/2026) : dans une copie sans `data/test`, le
+  plan synthétique servi n'a aucun POI (le checkup n'appelle pas `avecPoi()`), 10 problèmes avant comme après le lot
+  accueil-poi-icones. Défaut du checkup, pas de l'app.
+  `id: checkup-osm-taille-icones-sans-poi`
