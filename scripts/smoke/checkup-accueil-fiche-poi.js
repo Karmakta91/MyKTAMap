@@ -14,10 +14,13 @@
 //   - téléphone : case « fiches dans une fenêtre » cochée → fiche dans la fenêtre floutée (croix en haut à droite),
 //     décochée → bulle sur la carte ;
 //   - le bouton ouvre le plan, centré sur le point, son niveau (−1) actif et SA fiche du plan ouverte (bouton
-//     « Y aller » : la fiche du plan, pas celle de l'accueil) — en fenêtre au téléphone avec la case.
+//     « Y aller » : la fiche du plan, pas celle de l'accueil) — en fenêtre au téléphone avec la case (elle y défile
+//     entière) ; en bulle (écran large), hauteur bornée comme à l'accueil : titre, croix et actions visibles sans
+//     défiler, seul le corps défile, le point reste à l'écran ; au téléphone, case décochée, la même bulle bornée.
 // Usage : node scripts/smoke/checkup-accueil-fiche-poi.js (SMOKE_PORT pour une copie de travail ; KTA_AFP_CAPTURES=
 // <dossier> pour des captures ; KTA_AFP_AVANT=1 : captures seulement, sur un arbre sans la fiche complète)
-// Code : js/osmHomePreview.js > _fichePoiHtml, js/utils.js > ktaFichePointTeteHtml, js/interPlanLinks.js > goTo ·
+// Code : js/osmHomePreview.js > _fichePoiHtml, js/utils.js > ktaFichePointTeteHtml, js/fichePleinEcran.js > borner,
+// js/interPlanLinks.js > goTo ·
 // doc : vue-osm.md § Fiche d'un POI
 // =====================================================================
 "use strict";
@@ -69,6 +72,48 @@ async function capture(page, nom) {
   fs.mkdirSync(CAPTURES, { recursive: true });
   await page.screenshot({ path: path.join(CAPTURES, (AVANT ? "avant-" : "apres-") +
     _prefixe.replace(/[^\w]+/g, "-") + nom + ".png") });
+}
+// Même vue en thème clair, puis retour au sombre : les classes que pose themeManager.js > _applyToDom, sans ses
+// écouteurs (ils redessinent la carte du plan, hors de ce qu'on capture).
+async function captureClair(page, nom) {
+  if (!CAPTURES) return;
+  const poser = function (clair) {
+    [document.documentElement, document.body].forEach(function (x) {
+      x.classList.toggle("kta-theme-light", clair);
+      x.classList.toggle("kta-theme-dark", !clair);
+    });
+  };
+  await page.evaluate(poser, true);
+  await page.waitForTimeout(300);
+  await capture(page, nom + "-clair");
+  await page.evaluate(poser, false);
+}
+
+// Point du plan vu à l'écran : dans la fenêtre du navigateur, sous l'en-tête et au-dessus de la barre d'état (la carte
+// du plan descend sous elles : ses bords cachés ne comptent pas), à 10 px des bords au moins.
+function pointVu(a) {
+  const rc = window.map.getContainer().getBoundingClientRect();
+  const p = window.map.latLngToContainerPoint(window.convertCoord(a.x, a.y));
+  const x = rc.left + p.x, y = rc.top + p.y;
+  const barre = document.querySelector(".kta-refonte-statusbar"), rb = barre && barre.getBoundingClientRect();
+  const bas = Math.min(window.innerHeight, rb && rb.height > 0 ? rb.top : Infinity);
+  return x >= Math.max(0, rc.left) + 10 && x <= Math.min(window.innerWidth, rc.right) - 10 &&
+    y >= Math.max(0, rc.top) + 10 && y <= bas - 10;
+}
+
+// Fiche du plan du point cible rouverte sur la carte du plan (marqueur trouvé à ses coordonnées).
+function ouvrirFichePlan(a) {
+  const ll = window.convertCoord(a.x, a.y);
+  let mk = null;
+  window.map.eachLayer(function (l) {
+    if (!mk && l instanceof window.L.Marker && l.getPopup && l.getPopup() && l.getLatLng &&
+      l.getLatLng().equals(window.L.latLng(ll[0], ll[1]))) mk = l;
+  });
+  if (!mk) return false;
+  window.map.closePopup();
+  window.map.setView(mk.getLatLng(), window.map.getZoom(), { animate: false });
+  mk.openPopup();
+  return true;
 }
 
 function configDe() {
@@ -186,6 +231,24 @@ function lireFiche() {
         toutDefile: !!f.closest(".leaflet-popup-content") &&
           f.closest(".leaflet-popup-content").scrollHeight > f.closest(".leaflet-popup-content").clientHeight + 1
       };
+    })(),
+    // Fiche du plan : chaque bouton d'action dans la bulle ET la carte du plan (écran pour la fenêtre), corps borné ou non.
+    vuPlan: (function () {
+      const btns = Array.prototype.slice.call(f.querySelectorAll(".kta-popup-actions .kta-popup-btn"));
+      const z0 = fen ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+        : f.closest(".leaflet-popup-content-wrapper").getBoundingClientRect();
+      const carte = !fen && window.map && window.map.getContainer && window.map.getContainer().getBoundingClientRect();
+      const z = carte ? { left: Math.max(z0.left, carte.left), top: Math.max(z0.top, carte.top),
+        right: Math.min(z0.right, carte.right), bottom: Math.min(z0.bottom, carte.bottom) } : z0;
+      const hors = btns.filter(function (b) {
+        const q = b.getBoundingClientRect();
+        return !(q.width > 0 && q.left >= z.left - 1 && q.right <= z.right + 1 && q.top >= z.top - 1 &&
+          q.bottom <= z.bottom + 1);
+      });
+      const corps = f.querySelector("[data-kta-fiche-corps]");
+      return { actions: btns.length, actionsVues: btns.length > 0 && !hors.length,
+               hors: hors.map(function (b) { return b.className; }).slice(0, 4),
+               corpsBorne: !!corps && !!corps.style.maxHeight };
     })()
   };
 }
@@ -278,6 +341,7 @@ async function jouer(ctx, moteur, vp, telephone) {
     const f = await page.evaluate(lireFiche);
     if (!f.fiche) { pb("fiche de l'accueil introuvable"); continue; }
     await capture(page, "accueil" + (c.v === null ? "" : (c.v === "1" ? "-fenetre" : "-bulle")));
+    await captureClair(page, "accueil" + (c.v === null ? "" : (c.v === "1" ? "-fenetre" : "-bulle")));
     verif("description entière, retours à la ligne gardés (" + f.lignesDesc + " lignes)",
       f.desc === DESC && f.whiteSpace === "pre-line" && f.lignesDesc >= 4, { desc: f.desc && f.desc.slice(0, 60), ws: f.whiteSpace });
     verif("tag et niveau du point sous la description", f.meta.some(function (m) { return /^info\b/.test(m) && /-1/.test(m); }),
@@ -318,29 +382,54 @@ async function jouer(ctx, moteur, vp, telephone) {
   const arr = await page.evaluate(function (a) {
     const c = window.map.getSize(), p = window.map.latLngToContainerPoint(window.convertCoord(a.x, a.y));
     return { plan: window._currentLoadedPlanId, niveau: window.APP_CONFIG.activeLevel,
-             ecart: Math.round(Math.hypot(p.x - c.x / 2, p.y - c.y / 2)),
-             visible: p.x >= 20 && p.y >= 20 && p.x <= c.x - 20 && p.y <= c.y - 20 };
+             ecart: Math.round(Math.hypot(p.x - c.x / 2, p.y - c.y / 2)) };
   }, CIBLE);
+  arr.visible = await page.evaluate(pointVu, CIBLE);
   const f2 = await page.evaluate(lireFiche);
   await capture(page, "plan-arrivee");
+  await captureClair(page, "plan-arrivee");
   verif("le plan du point est ouvert", arr.plan === rid, arr);
   // Fenêtre : la carte ne bouge pas derrière, le point reste au centre. Bulle : Leaflet a décalé la carte pour la faire
   // tenir (autoPan), le point reste à l'écran.
   if (f2.fenetre) verif("carte centrée sur le point (écart " + arr.ecart + " px)", arr.ecart <= 3, arr);
-  if (!f2.fenetre && !f2.hautDansEcran) {
-    // La bulle de la fiche du PLAN n'a pas de hauteur bornée : avec cette description (plus haute que l'écran),
-    // l'autoPan la cale en haut et le point sort de l'écran. Limite de la fiche du plan, hors de ce checkup.
-    inf("bulle de la fiche du plan plus haute que l'écran (longue description) : non bornée, point hors écran");
+  // Bulle de la fiche du PLAN : hauteur bornée comme celle de l'accueil (fichePleinEcran.js > borner), la longue
+  // description défile seule, l'autoPan garde le point à l'écran.
+  if (!f2.fenetre) {
+    verif("carte centrée sur le point puis décalée pour la bulle : point à l'écran (écart " + arr.ecart + " px)",
+      arr.visible, arr);
+    verif("bulle du plan, sans défiler : titre, croix et actions (" + f2.vuPlan.actions + ") visibles, seul le corps " +
+      "défile", f2.vu.titre && f2.vu.croix && f2.vuPlan.actionsVues && f2.vu.corpsDefile && !f2.vu.toutDefile,
+      { vu: f2.vu, plan: f2.vuPlan });
   } else {
-    if (!f2.fenetre) verif("carte centrée sur le point puis décalée pour la bulle : point à l'écran (écart " + arr.ecart +
-      " px)", arr.visible, arr);
-    verif("fiche du plan dans l'écran, rien de coupé", f2.boiteDansEcran && !f2.deborde && f2.hautDansEcran,
-      { dansEcran: f2.boiteDansEcran, deborde: f2.deborde, haut: f2.hautDansEcran });
+    verif("fenêtre du plan : la fiche défile entière dans la fenêtre (corps non borné)", !f2.vuPlan.corpsBorne,
+      f2.vuPlan);
   }
+  verif("fiche du plan dans l'écran, rien de coupé", f2.boiteDansEcran && !f2.deborde && f2.hautDansEcran,
+    { dansEcran: f2.boiteDansEcran, deborde: f2.deborde, haut: f2.hautDansEcran });
   verif("niveau du point (−1) actif", arr.niveau === -1, arr);
   verif("fiche du plan du point ouverte (nom, « Y aller »)", f2.fiche && f2.nom.indexOf("P-fiche") >= 0 && f2.aller, f2);
   if (telephone) verif("téléphone, case cochée : fiche du plan en fenêtre", f2.fenetre, f2);
   verif("photos dans la fiche du plan", f2.photos === 2, f2);
+
+  // ── 3. téléphone, case décochée : la fiche du plan en bulle, bornée comme sur PC ──
+  if (telephone) {
+    console.log("— fiche du plan en bulle au téléphone (case décochée) —");
+    await page.evaluate(function (a) { localStorage.setItem(a[0], a[1]); }, [LS_FICHE, "0"]);
+    if (!(await page.evaluate(ouvrirFichePlan, CIBLE))) { pb("marqueur du point introuvable sur la carte du plan"); }
+    else {
+      await page.waitForTimeout(900);
+      const f3 = await page.evaluate(lireFiche);
+      const vis = await page.evaluate(pointVu, CIBLE);
+      await capture(page, "plan-bulle");
+      await captureClair(page, "plan-bulle");
+      verif("téléphone, case décochée : fiche du plan en bulle", f3.fiche && !f3.fenetre, f3);
+      verif("bulle du plan au téléphone, sans défiler : titre, croix et actions (" + f3.vuPlan.actions + ") visibles, " +
+        "seul le corps défile", f3.vu.titre && f3.vu.croix && f3.vuPlan.actionsVues && f3.vu.corpsDefile &&
+        !f3.vu.toutDefile, { vu: f3.vu, plan: f3.vuPlan });
+      verif("bulle du plan au téléphone dans l'écran, point à l'écran", f3.boiteDansEcran && f3.hautDansEcran &&
+        !f3.deborde && vis, { dansEcran: f3.boiteDansEcran, haut: f3.hautDansEcran, deborde: f3.deborde, point: vis });
+    }
+  }
 
   if (erreurs.length) pb("erreurs de page : " + erreurs.slice(0, 3).join(" | "));
 }

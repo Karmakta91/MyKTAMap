@@ -3067,6 +3067,19 @@ Tracker (l'app floutée derrière), au lieu de la bulle Leaflet (trop grande pou
   aucune de ses fenêtres (pas d'`history.pushState`).
 - **z-index 99998**, juste sous les modales (99999) : Modifier, Convertir, photos, `ktaConfirm` s'ouvrent dessus
   quel que soit l'ordre du DOM.
+- **Hauteur bornée dans la bulle** (`fichePleinEcran.js > borner`, décision KARMA du 22/12/2026, comme la fiche de
+  l'accueil) : la fiche d'un point (`utils.js > buildPointPopupHtml`, session et calque, et celle de l'accueil) est
+  rendue en trois parties — titre (1er `<b>`), corps `[data-kta-fiche-corps]` (description, GPS, repère, passage,
+  danger, chatière, photos), actions. Dans la bulle, seul le corps défile (`max-height` = la carte moins les marges
+  de l'autoPan, la pointe, le cadre, le titre et les actions ; 36 px au moins) : titre, croix et actions restent à
+  l'écran, l'autoPan garde le point visé dans la vue. Borné juste après `L.Popup._updateLayout` (largeur fixée), avant
+  l'autoPan, et refait au `resize` de la carte. 🩸 Pas l'option `maxHeight` de Leaflet : elle fait défiler tout le
+  contenu, actions comprises. 🩸 Carte du plan : `#map` descend sous la barre d'état (hauteur pleine sous l'en-tête) ;
+  la marge basse de l'autoPan de la fiche couvre la partie cachée + 12 px (`_margeBasCarteDuPlan`), sinon le bas de la
+  bulle et le point finissaient sous la barre. **Dans la fenêtre**, la fiche du plan défile entière (inchangé) ; seule
+  celle de l'accueil, qui n'a qu'un bouton, y est bornée aussi (option `ktaBorneFenetre`). Fiches d'un tracé, d'une
+  zone, d'une structure : pas de corps, rien de borné (note en lecture limitée à 240 px, zone de saisie à 4 lignes).
+  Preuve : `checkup-accueil-fiche-poi.js` (bulle du plan sur PC et au téléphone case décochée, Chromium et WebKit).
 - Mode « clic carte » actif (`_modeClicCarteActif`) : pas d'hôte, `map.js` referme déjà la popup.
 - Hors champ : la fiche de la 🧊 Vue 3D (`vue3dInterface.js > _ouvrirFicheObjet`, hôte propre, pas une popup Leaflet).
 - Noms hérités du premier essai en plein écran, gardés pour ne pas perdre les choix enregistrés : module

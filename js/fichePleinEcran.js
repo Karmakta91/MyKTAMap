@@ -26,6 +26,8 @@
 //   confirmation) passe dessus, quel que soit l'ordre du DOM.
 // Fermer : ✕, Échap, toucher le voile (comme la modale Tracker), ou tout `closePopup` (une action qui mène à la carte
 //   ferme sa fiche, comme la bulle).
+// Hauteur bornée (borner) : dans la bulle d'une fiche, le seul `[data-kta-fiche-corps]` défile ; titre, croix et actions
+//   restent à l'écran. En fenêtre, seulement si la popup porte `ktaBorneFenetre` (fiche de l'accueil).
 // Expose window.KtaFichePleinEcran · Doc : docs/architecture/ui.md § Fiche en fenêtre
 // =========================
 
@@ -151,6 +153,67 @@
     if (_ouverte) _fermerPopup(_ouverte.popup);
   }
 
+  // 🩸 La carte du plan descend sous la barre d'état (#map en hauteur pleine sous l'en-tête) : Leaflet compte ce bas
+  // caché comme visible, l'autoPan y posait le bas de la bulle et le point visé. Marge basse de l'autoPan de la fiche =
+  // la partie cachée + 12 px, jamais moins que celle des options (gardée à la première ouverture).
+  function _margeBasCarteDuPlan(popup, map) {
+    const L = window.L, o = popup.options;
+    if (!popup._ktaMargeBas0) popup._ktaMargeBas0 = L.point(o.autoPanPaddingBottomRight || o.autoPanPadding || [0, 0]);
+    const base = popup._ktaMargeBas0;
+    const barre = document.querySelector(".kta-refonte-statusbar");
+    const rb = barre ? barre.getBoundingClientRect() : null;
+    const limite = Math.min(window.innerHeight, rb && rb.height > 0 ? rb.top : Infinity);
+    const cache = Math.max(0, map.getContainer().getBoundingClientRect().bottom - limite);
+    o.autoPanPaddingBottomRight = L.point(base.x, Math.max(base.y, Math.ceil(cache) + 12));
+  }
+
+  // Hauteur de la fiche bornée à la place disponible (la carte pour la bulle, la boîte pour la fenêtre) : seul le corps
+  // `[data-kta-fiche-corps]` (description, GPS, photos) défile ; titre, croix et actions restent à l'écran. Sans corps
+  // (fiche d'une forme, autre popup) : rien. Position de défilement du corps gardée (contenu remis à jour).
+  // 🩸 Pas l'option `maxHeight` de Leaflet : elle fait défiler TOUT le contenu, les actions passaient sous le défilement.
+  function borner(popup) {
+    const el = popup && popup.getElement && popup.getElement();
+    const fiche = el && el.querySelector(".kta-popup-point");
+    const corps = fiche && fiche.querySelector("[data-kta-fiche-corps]");
+    const map = popup && popup._map;
+    if (!corps || !map) return;
+    const fen = el.closest(".kta-fiche-modale");
+    if (fen && popup.options.ktaBorneFenetre !== true) {
+      // La fenêtre défile entière (décision produit) ; une bulle devenue fenêtre ne garde rien.
+      corps.style.maxHeight = "";
+      corps.style.overflowY = "";
+      return;
+    }
+    const defile = corps.scrollTop;
+    corps.style.maxHeight = "";
+    let place;
+    const px = function (x, prop) { return x ? parseFloat(getComputedStyle(x)[prop]) || 0 : 0; };
+    const contenu = el.querySelector(".leaflet-popup-content");
+    const marges = px(contenu, "marginTop") + px(contenu, "marginBottom") + 4;
+    if (fen) {
+      // Fenêtre : hauteur max de la boîte, moins son en-tête et les marges du corps et du contenu.
+      const boite = fen.querySelector(".kta-fiche-modale-boite"), tete = fen.querySelector(".kta-tracker-modal-header");
+      const corpsFen = fen.querySelector(".kta-fiche-modale-corps");
+      const max = boite ? px(boite, "maxHeight") || window.innerHeight * 0.92 : window.innerHeight * 0.92;
+      place = max - (tete ? tete.offsetHeight : 0) - px(corpsFen, "paddingTop") - px(corpsFen, "paddingBottom") - marges;
+    } else {
+      // Bulle : la carte moins les marges de l'autoPan (même lecture que Leaflet > _adjustPan), la pointe (marge basse
+      // de la bulle) et le cadre du contenu.
+      if (map === window.map) _margeBasCarteDuPlan(popup, map);
+      const L = window.L, o = popup.options;
+      const mHaut = L.point(o.autoPanPaddingTopLeft || o.autoPanPadding || [0, 0]);
+      const mBas = L.point(o.autoPanPaddingBottomRight || o.autoPanPadding || [0, 0]);
+      const cadre = el.querySelector(".leaflet-popup-content-wrapper");
+      place = map.getSize().y - mHaut.y - mBas.y - px(el, "marginBottom") - px(cadre, "paddingTop") -
+        px(cadre, "paddingBottom") - px(cadre, "borderTopWidth") - px(cadre, "borderBottomWidth") - marges;
+    }
+    const autour = fiche.offsetHeight - corps.offsetHeight;   // titre, actions
+    corps.style.overflowY = "auto";
+    corps.style.overscrollBehavior = "contain";
+    corps.style.maxHeight = Math.max(36, Math.floor(place - autour)) + "px";   // 36 px : deux lignes au moins
+    if (defile) corps.scrollTop = defile;
+  }
+
   function _installer() {
     const L = window.L;
     if (!L || !L.Popup || L.Popup.prototype._ktaPleinEcran) return;
@@ -158,6 +221,7 @@
     P._ktaPleinEcran = true;
 
     const onAdd = P.onAdd, onRemove = P.onRemove, getPane = P.getPane, adjustPan = P._adjustPan;
+    const updateLayout = P._updateLayout;
 
     P.onAdd = function (map) {
       if (_ouverte && _ouverte.popup !== this) _retirerHote(_ouverte.popup);
@@ -182,6 +246,12 @@
         this._ktaHotePe = null;
       }
       onAdd.call(this, map);
+      // Carte redimensionnée (fenêtre du navigateur, téléphone tourné) : hauteur de la fiche refaite.
+      if (this.options && this.options.ktaFiche === true && !this._ktaSurResize) {
+        const popup = this;
+        this._ktaSurResize = function () { borner(popup); };
+        map.on("resize", this._ktaSurResize);
+      }
       const o = _ouverte;
       if (this._ktaHotePe && o && o.popup === this) {
         _majTitre(o);
@@ -197,6 +267,7 @@
 
     P.onRemove = function (map) {
       const avait = !!this._ktaHotePe;
+      if (this._ktaSurResize) { map.off("resize", this._ktaSurResize); this._ktaSurResize = null; }
       onRemove.call(this, map);
       if (avait) _retirerHote(this);
     };
@@ -208,6 +279,15 @@
     P._adjustPan = function () {
       if (this._ktaHotePe) return;
       return adjustPan.apply(this, arguments);
+    };
+
+    // 🩸 Fiche bornée juste après la mise en page de Leaflet (sa largeur est fixée) et AVANT l'autoPan (update :
+    //   contenu → _updateLayout → position, ancrée par le bas → _adjustPan) : bornée au popupopen, la bulle pleine
+    //   hauteur avait déjà fait glisser la carte, et la bulle raccourcie se retrouvait hors de la carte.
+    P._updateLayout = function () {
+      const r = updateLayout.apply(this, arguments);
+      if (this.options && this.options.ktaFiche === true) borner(this);
+      return r;
     };
   }
 
@@ -221,6 +301,7 @@
     poser: poser,
     actif: actif,
     fermer: fermer,
+    borner: borner,
     ouverte: function () { return !!_ouverte; }
   };
 })();

@@ -661,13 +661,11 @@ fiche du plan repris, au téléphone le même affichage que la fiche du plan.
   première ouverture du plan (`main.js > startImportedPlan`) ; avant, l'accueil ne les montre pas (le ZIP n'est pas
   relu pour elles ; décision KARMA du 21/12/2026 : limite écrite, pas de lecture du ZIP depuis l'accueil).
 - **Titre et bouton toujours visibles** (décision KARMA du 21/12/2026) : `<b>` titre, puis `[data-kta-fiche-corps]`
-  (description, GPS, photos, badge), puis le bouton. `_bornerFiche` borne le seul corps (`max-height`, défilement) à la
-  place disponible : la carte moins les marges de l'autoPan, la pointe et le cadre (bulle), la hauteur max de la boîte
-  moins son en-tête (fenêtre) ; refait au `resize` de la carte. 🩸 Pas l'option `maxHeight` de Leaflet (elle fait
-  défiler tout le contenu, bouton compris). 🩸 Borné dès `contentupdate`, largeur posée à `maxWidth` le temps de
-  mesurer, donc AVANT la mise en page et l'autoPan : borné au `popupopen`, la bulle pleine hauteur avait déjà fait
-  glisser la carte et la bulle raccourcie sortait de la carte. Marge haute de l'autoPan : 60 px en plein écran (barre
-  de recherche), 12 px dans le widget (carte courte au téléphone).
+  (description, GPS, photos, badge), puis le bouton. Le corps seul est borné (`max-height`, défilement) par
+  **`fichePleinEcran.js > borner`**, le même que la bulle de la fiche du plan (ui.md § Fiche en fenêtre, hauteur
+  bornée) ; la popup de l'accueil porte en plus `ktaBorneFenetre` : bornée aussi dans la fenêtre du téléphone (un seul
+  bouton sous le corps). Marge haute de l'autoPan, posée au `contentupdate` (lue par la mise en page qui borne) :
+  60 px en plein écran (barre de recherche), 12 px dans le widget (carte courte au téléphone).
 - **« Ouvrir le plan sur ce point »** (`data-kta-ouvrir-plan`) : `InterPlanLinks.goTo(planId, { x, y, level, tag,
   uid, fiche: true }, { confirm: ktaPlanAffiche() })`, le chemin de la recherche multi-plans (chargement, recentrage en
   trois passes contre la restauration de session). `fiche` : niveau du point rendu **actif** (`ktaSetActiveLevel`, même

@@ -144,11 +144,6 @@
   de réduire les passes (`interPlanLinks.js > _consumePendingTarget`).
   `id: goto-fiche-delai`
 
-- **Fiche d'un point du plan : bulle sans hauteur bornée** — ✅ vu (21/12/2026, checkup-accueil-fiche-poi, ligne •) : avec
-  une description plus haute que l'écran, sur PC la bulle de la fiche du plan sort de l'écran et le point visé sort de
-  la vue. Même traitement que la fiche de l'accueil (corps qui défile, titre et actions visibles).
-  `id: fiche-plan-hauteur`
-
 - **Vue carte de l'accueil : sélecteur de plan illisible sous WebKit** — ✅ vu (21/12/2026, lot accueil-petits-boutons) :
   fond blanc et texte presque invisible à 390 px et en tablette, déjà avant ce lot, sous le WebKit de Playwright
   (Windows). 🔬 à vérifier sur un vrai Safari iPhone avant de corriger.

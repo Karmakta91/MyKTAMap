@@ -285,7 +285,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `imageLayerCalibrationPicker.js` | Modale de calage 2 ancres (deux mini-cartes source / plan) |
 | `mapBearing.js` | Rotation d'une carte Leaflet, une instance par carte : plan orienté pendant le suivi et rotation manuelle à deux doigts avec bouton nord sur la carte 2D, rotation manuelle seule pour les cartes OSM (`creerRotationManuelle`) ; pane intercalaire `.kta-rotate-pane` |
 | `map.js` | Carte Leaflet du plan (CRS.Simple), catalogue `TAGS_BUILTIN`, `_iconMap`, calques, filtre de niveau |
-| `fichePleinEcran.js` | Fiches des points, tracés, zones et structures en plein écran au téléphone : la popup Leaflet posée dans une fenêtre qui défile (réglage d'appareil) |
+| `fichePleinEcran.js` | Fiches des points, tracés, zones et structures en plein écran au téléphone : la popup Leaflet posée dans une fenêtre qui défile (réglage d'appareil) ; hauteur bornée d'une fiche de point dans la bulle (le corps défile, titre et actions restent visibles) |
 | `ktaPodometre.js` | Comptage des pas à partir de l'accéléromètre : calcul pur (comptage à seuil fixe et par pics, crans de sensibilité et d'allure, pas le long d'une galerie, conseil de calibrage, longueur de pas apprise des trajets, compteurs de diagnostic, relecture des traces de capteurs), chargé aussi par Node pour le banc de rejeu |
 | `tracking.js` | Tracker podométrique sans GPS : position, cap, recalage, map-matching, timeline du parcours |
 | `podoAssistant.js` | Outils autour du comptage des pas : panneau de diagnostic (mode debug), enregistreur de traces de capteurs sans position ni plan, calibrage guidé (20 pas, deux points), taille de pas proposée d'après les trajets |

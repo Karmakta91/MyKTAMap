@@ -1365,7 +1365,8 @@
     const plan = window.PlanRegistry && typeof window.PlanRegistry.findById === "function"
       ? window.PlanRegistry.findById(planId) : null;
     const uidAttr = (typeof p.uid === "string" && p.uid) ? ' data-kta-uid="' + _escapeHtml(p.uid) + '"' : '';
-    // Titre (1er <b> : en-tête de la fiche en fenêtre), corps qui défile seul (_bornerFiche), bouton toujours visible.
+    // Titre (1er <b> : en-tête de la fiche en fenêtre), corps qui défile seul (fichePleinEcran.js > borner), bouton
+    // toujours visible.
     return '<div class="kta-popup-point"' + uidAttr + '>' + tete.titre +
       '<div data-kta-fiche-corps="1">' + tete.corps +
       // le point de session est NOMMÉ comme tel : la Vue OSM montre l'état enregistré
@@ -1383,74 +1384,26 @@
       '</div>';
   }
 
-  // Hauteur de la fiche bornée à la place disponible (la carte pour la bulle, la fenêtre au téléphone) : seul le corps
-  // (description, GPS, photos) défile ; titre, croix et « Ouvrir le plan sur ce point » restent à l'écran.
-  // 🩸 Pas l'option `maxHeight` de Leaflet : elle fait défiler TOUT le contenu, le bouton passait sous le défilement.
-  function _bornerFiche(popup) {
-    const el = popup && popup.getElement && popup.getElement();
-    const fiche = el && el.querySelector(".kta-popup-point");
-    const corps = fiche && fiche.querySelector("[data-kta-fiche-corps]");
-    if (!corps || !_mapInstance) return;
-    corps.style.maxHeight = "";
-    let place;
-    const fen = el.closest(".kta-fiche-modale");
-    const px = function (x, prop) { return x ? parseFloat(getComputedStyle(x)[prop]) || 0 : 0; };
-    const contenu = el.querySelector(".leaflet-popup-content");
-    const marges = px(contenu, "marginTop") + px(contenu, "marginBottom") + 4;
-    if (fen) {
-      // Fenêtre : hauteur max de la boîte, moins son en-tête et les marges du corps et du contenu.
-      const boite = fen.querySelector(".kta-fiche-modale-boite"), tete = fen.querySelector(".kta-tracker-modal-header");
-      const corpsFen = fen.querySelector(".kta-fiche-modale-corps");
-      const max = boite ? px(boite, "maxHeight") || window.innerHeight * 0.92 : window.innerHeight * 0.92;
-      place = max - (tete ? tete.offsetHeight : 0) - px(corpsFen, "paddingTop") - px(corpsFen, "paddingBottom") - marges;
-    } else {
-      // Bulle : la carte moins les marges de l'autoPan, la pointe (marge basse de la bulle) et le cadre du contenu.
-      const cadre = el.querySelector(".leaflet-popup-content-wrapper");
-      const mHaut = popup.options.autoPanPaddingTopLeft, mBas = popup.options.autoPanPaddingBottomRight;
-      place = _mapInstance.getSize().y - (mHaut ? mHaut.y : 0) - (mBas ? mBas.y : 0) - px(el, "marginBottom") -
-        px(cadre, "paddingTop") -
-        px(cadre, "paddingBottom") - px(cadre, "borderTopWidth") - px(cadre, "borderBottomWidth") - marges;
-    }
-    const autour = fiche.offsetHeight - corps.offsetHeight;   // titre, bouton
-    corps.style.overflowY = "auto";
-    corps.style.overscrollBehavior = "contain";
-    corps.style.maxHeight = Math.max(36, Math.floor(place - autour)) + "px";   // 36 px : deux lignes au moins
-  }
-
   // Ouverture d'une fiche : photos du point (celles de la fiche du plan, lues pour CE plan sans le charger), bouton
-  // « Ouvrir le plan sur ce point », hauteur bornée (_bornerFiche, refaite si la carte change de taille).
-  // 🩸 Bornée dès `contentupdate`, AVANT la mise en page et l'autoPan de Leaflet : bornée au popupopen, la bulle
-  // pleine hauteur avait déjà fait glisser la carte, et la bulle raccourcie se retrouvait hors de la carte. Largeur
-  // posée à `maxWidth` le temps de mesurer (celle d'une longue description ; Leaflet la recalcule juste après).
+  // « Ouvrir le plan sur ce point ». Hauteur bornée, en bulle comme en fenêtre (`ktaBorneFenetre`), par
+  // fichePleinEcran.js > borner, avant la mise en page de Leaflet et à chaque redimensionnement de la carte.
   function _brancherFiche(marker, p, planId) {
-    let surResize = null;
     const pp = marker.getPopup && marker.getPopup();
+    // ⚠️ Posée au `contentupdate`, juste avant la mise en page qui borne la fiche (elle lit cette marge). Marge haute de
+    // l'autoPan : 60 px en plein écran (la barre de recherche couvre le haut de la carte), 12 px dans le widget, où la
+    // carte est courte (téléphone) et rien ne la recouvre.
     if (pp) pp.on("contentupdate", function () {
-      // Marge haute de l'autoPan : 60 px en plein écran (la barre de recherche couvre le haut de la carte), 12 px dans
-      // le widget, où la carte est courte (téléphone) et rien ne la recouvre.
       pp.options.autoPanPaddingTopLeft = L.point(20, _isFullscreen ? 60 : 12);
-      const contenu = pp._contentNode;
-      if (contenu && !pp._ktaHotePe) contenu.style.width = (pp.options.maxWidth || 260) + "px";
-      _bornerFiche(pp);
     });
     marker.on("popupopen", function (ev) {
       const popup = ev.popup, el = popup && popup.getElement && popup.getElement();
       if (!el) return;
-      _bornerFiche(popup);
-      if (_mapInstance && !surResize) {
-        surResize = function () { _bornerFiche(popup); };
-        _mapInstance.on("resize", surResize);
-      }
       const b = el.querySelector("[data-kta-ouvrir-plan]");
       if (b) b.addEventListener("click", function (e) {
         e.preventDefault();
         e.stopPropagation();
         _ouvrirPlanSurPoint(p, planId);
       });
-    });
-    marker.on("popupclose", function () {
-      if (surResize && _mapInstance) _mapInstance.off("resize", surResize);
-      surResize = null;
     });
     if (typeof window.attachPopupPhotos === "function") {
       window.attachPopupPhotos(marker, String(p.id || p.uid || ""), p.uid, { planId: planId });
@@ -1570,7 +1523,8 @@
           minWidth: 200,
           maxWidth: 260,
           className: "kta-osm-popup",
-          ktaFiche: true
+          ktaFiche: true,
+          ktaBorneFenetre: true   // un seul bouton sous le corps : borné aussi en fenêtre (fichePleinEcran.js > borner)
         });
         _brancherFiche(marker, p, planIdFx);
         marker.addTo(poiL);

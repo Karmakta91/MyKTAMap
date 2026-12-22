@@ -2306,8 +2306,10 @@ function buildPointPopupHtml(point, isEditorSession, layerInfo) {
   // uid du point, de session ou de calque : une extension y accroche ses actions (prise actionsObjet). ⚠️ Il ne
   // rend rien éditable : modifier, déplacer et supprimer restent liés à isEditorSession (ci-dessus).
   const _uidAttr = (typeof point.uid === "string" && point.uid) ? ' data-kta-uid="' + _escAttr(point.uid) + '"' : "";
+  // Titre (1er <b>), corps qui défile seul dans la bulle (fichePleinEcran.js > borner), actions toujours visibles.
+  const _tete = ktaFichePointTeteHtml(point, { versGps: _planXyToGps, planCourant: true, parties: true });
   return '<div class="kta-popup-point"' + _uidAttr + '>' +
-           ktaFichePointTeteHtml(point, { versGps: _planXyToGps, planCourant: true }) +
+           _tete.titre + '<div data-kta-fiche-corps="1">' + _tete.corps + '</div>' +
            '<div class="kta-popup-actions">' +
              '<button class="kta-popup-btn kta-popup-btn-here" type="button" ' + _act("ici") + _niveauIci + _cibAttr +
                'title="' + window.I18n.t("poi.iAmHere") + '">' +
