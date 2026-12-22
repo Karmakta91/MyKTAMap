@@ -7,6 +7,7 @@
 // data/), calage fictif en mer, deux photos fictives déposées pour le point (IndexedDB des photos, par son uid).
 // Joué sous chaque moteur (KTA_MOTEURS, Chromium et WebKit par défaut), écran de 1024 px puis téléphone (390 px,
 // tactile) :
+//   - thème clair puis sombre à chaud depuis l'accueil (ThemeManager.setTheme) : aucune erreur de page ;
 //   - fiche de l'accueil : description entière (rien de tronqué, retours à la ligne gardés), tag et niveau, ligne
 //     GPS, les deux photos du point (images chargées), rien de coupé ; description plus haute que la carte : sans
 //     défiler, titre, croix et bouton « Ouvrir le plan sur ce point » visibles dans la bulle ET la carte (ou l'écran,
@@ -73,20 +74,13 @@ async function capture(page, nom) {
   await page.screenshot({ path: path.join(CAPTURES, (AVANT ? "avant-" : "apres-") +
     _prefixe.replace(/[^\w]+/g, "-") + nom + ".png") });
 }
-// Même vue en thème clair, puis retour au sombre : les classes que pose themeManager.js > _applyToDom, sans ses
-// écouteurs (ils redessinent la carte du plan, hors de ce qu'on capture).
+// Même vue en thème clair, puis retour au sombre (themeManager.js > setTheme, écouteurs compris).
 async function captureClair(page, nom) {
   if (!CAPTURES) return;
-  const poser = function (clair) {
-    [document.documentElement, document.body].forEach(function (x) {
-      x.classList.toggle("kta-theme-light", clair);
-      x.classList.toggle("kta-theme-dark", !clair);
-    });
-  };
-  await page.evaluate(poser, true);
+  await page.evaluate(function () { window.ThemeManager.setTheme("light"); });
   await page.waitForTimeout(300);
   await capture(page, nom + "-clair");
-  await page.evaluate(poser, false);
+  await page.evaluate(function () { window.ThemeManager.setTheme("dark"); });
 }
 
 // Point du plan vu à l'écran : dans la fenêtre du navigateur, sous l'en-tête et au-dessus de la barre d'état (la carte
@@ -330,6 +324,23 @@ async function jouer(ctx, moteur, vp, telephone) {
     return r.id;
   }, { id: ID, uid: CIBLE.uid });
   if (!rid) { pb("plan fictif absent du registre"); return; }
+
+  // ── 0. thème changé à chaud depuis l'accueil (commande vocale « thème clair ») : aucun écouteur ne suppose une carte
+  // du plan (window.map y est l'élément #map) ──
+  console.log("— thème clair puis sombre depuis l'accueil —");
+  const avantTheme = erreurs.length;
+  const themes = await page.evaluate(async function () {
+    const T = window.ThemeManager, vus = [];
+    for (const t of ["light", "dark"]) {
+      T.setTheme(t);
+      await new Promise(function (r) { setTimeout(r, 400); });
+      vus.push(T.getCurrent() + ":" + document.documentElement.classList.contains("kta-theme-light"));
+    }
+    return { vus: vus, carte: !!(window.map && window.L && window.map instanceof window.L.Map) };
+  });
+  verif("setTheme clair puis sombre à l'accueil : thème appliqué, aucune erreur de page",
+    themes.vus.join() === "light:true,dark:false" && !themes.carte && erreurs.length === avantTheme,
+    { themes: themes, erreurs: erreurs.slice(avantTheme, avantTheme + 3) });
 
   // ── 1. fiche de l'accueil ──
   const cas = telephone ? [{ lib: "case cochée", v: "1" }, { lib: "case décochée", v: "0" }] : [{ lib: "", v: null }];

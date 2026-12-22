@@ -1096,7 +1096,9 @@ function ktaRendreStructuresRecoupe() {
   if (_recoupeGroupe && _recoupeGroupe._map !== m) _recoupeGroupe = null;
   if (_recoupeGroupe) _recoupeGroupe.clearLayers();
   _recoupeCouches = [];
-  if (!m) return 0;
+  // 🩸 Hors plan (accueil), `window.map` est l'élément #map (accès nommé par id), pas une carte Leaflet : un changement
+  // de thème ou de niveaux appelé là n'a rien à dessiner.
+  if (!m || !(window.L && m instanceof window.L.Map)) return 0;
   if (!m._ktaRecoupeBound) {
     m.on("layeradd layerremove", _surBasculeCalque);
     m._ktaRecoupeBound = true;
