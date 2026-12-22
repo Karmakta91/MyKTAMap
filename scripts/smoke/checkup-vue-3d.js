@@ -14647,6 +14647,30 @@ function semerEau() {
     { uid: "zn_eau_ms", type: "masse-sol", level: 0, comble: 0.25, points: rect([39, 44], 5) }
   ]);
 }
+// Saut de la caméra d'un pas de 0,1 m au suivant (`pas` : window.__eauPas, marches mises bout à bout), jugé contre
+// `seuil` (m). ⚠️ contrat (vue3dEau.js > _lisserOeilEau) : arrêtée plus de EAU.oeilRepos (0,3 s), la caméra
+// rejoint sa hauteur à EAU.oeilVitesse (0,4 m/s). 🩸 Une pause du navigateur entre deux pas (image lente,
+// ramasse-miettes, tuiles : WebKit sans carte graphique) est un repos, pas de la marche : le retard de l'œil
+// (jusqu'à 0,13 m sur la berge d'une noyée courte) y est rattrapé et s'ajoute au pas. Chaque pas a donc droit au
+// seuil plus 0,4 m/s × le temps passé au-delà de 0,3 s depuis le début du pas d'avant (0 en marche continue) ;
+// `saut` = le plus grand des pas sans pause, `pauses` = ceux qui ont eu droit au rattrapage, un sur dix au plus
+// (au-delà, la marche n'est plus mesurée).
+const OEIL_REPOS = 0.3, OEIL_VITESSE = 0.4;
+function sautMarche(pas, seuil) {
+  let saut = 0, pauses = 0, hors = [];
+  for (let i = 1; i < pas.length; i++) {
+    const s = Math.abs(pas[i].y - pas[i - 1].y);
+    // Depuis le début du pas d'avant : le lissage date le dernier mouvement à l'image de ce pas, qui vient après.
+    const repos = Math.max(0, (pas[i].t - pas[i - 1].t0) / 1000 - OEIL_REPOS), droit = OEIL_VITESSE * repos;
+    if (repos > 0) pauses++;
+    else saut = Math.max(saut, s);
+    if (s > seuil + droit + 1e-4) {
+      hors.push({ i: i, x: +pas[i].x.toFixed(2), saut: +s.toFixed(4), repos: +repos.toFixed(3) });
+    }
+  }
+  const ok = hors.length === 0 && pauses <= Math.max(2, Math.ceil(pas.length / 10));
+  return { saut: +saut.toFixed(4), pauses: pauses, ok: ok, hors: hors.slice(0, 4), n: pas.length };
+}
 async function pageEau(nav, niveaux, sols, contexte, semer) {
   const ctxInit = { reducedMotion: "no-preference" };
   const t = await pageNiveauxFictifs(nav, "v3d-checkup-eau", niveaux, sols,
@@ -14663,17 +14687,19 @@ async function pageEau(nav, niveaux, sols, contexte, semer) {
       return r.faces.map(function (f) { return { y: f.y, mat: f.mat, famille: f.famille }; });
     };
     // Avance de `m` m par pas de 0,1 m (une image entre deux) → hauteur de la caméra à chaque pas ; le sol sous les
-    // pieds et la place à chaque pas dans window.__eauPas ({ x, sol }).
+    // pieds, la place et l'heure (t0 : avant le pas, t : au relevé ; ms) à chaque pas dans window.__eauPas.
     window.__eauMarcher = async function (m) {
       const K = window.KtaVue3D, ys = [];
       window.__eauPas = [];
       for (let i = 0; i < Math.round(m / 0.1); i++) {
+        const t0 = performance.now();
         K.avancer(0.1);
         await window.__fxImages(2);
         const e = K.etat();
         ys.push(e.cameraY);
         window.__eauPas.push({ x: window.__fxRel(e.pos)[0], sol: e.masses.sol, y: e.cameraY,
-          ciel: e.eau.ici ? e.eau.ici.ciel : null, teinte: e.eau.ici ? e.eau.ici.teinte || null : null });
+          ciel: e.eau.ici ? e.eau.ici.ciel : null, teinte: e.eau.ici ? e.eau.ici.teinte || null : null,
+          t0: t0, t: performance.now() });
       }
       await window.__fxImages(40);   // une chute éventuelle finie
       return ys;
@@ -14789,17 +14815,13 @@ async function sectionEau(nav) {
       }
       return +deg.toFixed(2);
     };
-    const sautMax = function (ys) {
-      let v = 0;
-      ys.forEach(function (y, i) { if (i) v = Math.max(v, Math.abs(y - ys[i - 1])); });
-      return +v.toFixed(4);
-    };
-    const saut = sautMax(marche.ys), degP = pente(marche.pas);
-    verifier(marche.fond.sol === -1.5 && degP <= 18.5 && degP > 10 && saut <= 0.05 &&
+    const sm = sautMarche(marche.pas, 0.05), saut = sm.saut, degP = pente(marche.pas);
+    verifier(marche.fond.sol === -1.5 && degP <= 18.5 && degP > 10 && sm.ok &&
       marche.apres.chutes === marche.avant.chutes && marche.apres.montees === 0,
       nom + "on descend au fond de l'eau profonde à pied (sol à −1,5 m), sans chute ni marche : pente du sol de " +
-      degP + "° au plus (18°, arrondi du relevé compris), la caméra ne saute jamais de plus de 0,05 m en 0,1 m de marche (" + saut + " m)",
-      { saut: saut, pente: degP, fond: marche.fond.sol });
+      degP + "° au plus (18°, arrondi du relevé compris), la caméra ne saute jamais de plus de 0,05 m en 0,1 m " +
+      "de marche (" + saut + " m ; " + sm.pauses + " pause(s) sur " + sm.n + " pas)",
+      { saut: sm, pente: degP, fond: marche.fond.sol });
     const libresOk = marche.libres.filter(function (l) { return l.libre !== null; });
     verifier(libresOk.length >= 20 && libresOk.every(function (l) { return Math.abs(l.libre - marche.h) <= 0.05; }) &&
       libresOk.some(function (l) { return l.ciel < marche.h - 1.4; }),
@@ -14831,7 +14853,7 @@ async function sectionEau(nav) {
       await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
       const bord = { dessus: window.__eauRayon(q.x0, 1, true)[0] || null };
       const ys = await window.__eauMarcher(q.milieu - q.x0);
-      const e = K.etat();
+      const pas1 = window.__eauPas, e = K.etat();
       const dedans = { y: e.cameraY, sol: e.masses.sol, vide: e.masses.vide, sous: e.eau.sous, ici: e.eau.ici,
         ramper: e.ramper, ciel: window.__eauRayon(q.milieu, e.cameraY, true)[0] || null,
         b: e.eau.bassins.filter(function (x) { return x.uid === "zn_eau_n"; })[0] };
@@ -14845,7 +14867,7 @@ async function sectionEau(nav) {
       const ys2 = await window.__eauMarcher(q.x1 - q.milieu);
       const e2 = K.etat();
       return { bord: bord, dedans: dedans, mini: +mini.toFixed(3), ys: ys.concat(ys2),
-        sortie: { x: window.__fxRel(e2.pos)[0], sous: e2.eau.sous, y: e2.cameraY } };
+        pas: pas1.concat(window.__eauPas), sortie: { x: window.__fxRel(e2.pos)[0], sous: e2.eau.sous, y: e2.cameraY } };
     }, { x0: Z.n[0] - 2, milieu: milieu(Z.n), x1: Z.n[1] + 4, z: Z.n });
     verifier(noyee.dedans.b.ciel === -0.3 && noyee.dedans.ici.ciel === -0.3 && !!noyee.dedans.ciel &&
       noyee.dedans.ciel.famille === "plafond" && Math.abs(noyee.dedans.ciel.y + 0.3) < 0.03,
@@ -14854,9 +14876,9 @@ async function sectionEau(nav) {
     verifier(noyee.dedans.ciel && noyee.dedans.ciel.mat === "cielMouille" && noyee.dedans.b.court === false,
       nom + "noyée : son ciel est en pierre mouillée (matériau à part, sombre et brillant), pas la pierre sèche du plafond",
       noyee.dedans.ciel);
-    const sautN = sautMax(noyee.ys);
-    verifier(sautN <= 0.05, nom + "noyée : la tête passe sous l'eau puis sous le ciel sans à-coup (" + sautN +
-      " m au plus par 0,1 m de marche)", { saut: sautN });
+    const smN = sautMarche(noyee.pas, 0.05);
+    verifier(smN.ok, nom + "noyée : la tête passe sous l'eau puis sous le ciel sans à-coup (" + smN.saut +
+      " m au plus par 0,1 m de marche ; " + smN.pauses + " pause(s) sur " + smN.n + " pas)", smN);
     verifier(noyee.dedans.sol === -1.5 && Math.abs(noyee.dedans.vide - 1.2) < 0.01 && noyee.mini >= 0.8 &&
       noyee.dedans.sous === true && noyee.dedans.y < -0.3,
       nom + "noyée : passage noyé de 1,2 m au milieu (jamais moins de 0,8 m le long de la traversée), vue sous l'eau",
@@ -14885,26 +14907,28 @@ async function sectionEau(nav) {
         return { ici: ici, b: b, mini: +mini.toFixed(3), ys: ys.concat(ys2), pas: pas1.concat(window.__eauPas),
           h: e.hauteur, sortie: { x: window.__fxRel(e2.pos)[0], y: e2.cameraY, sol: e2.masses.sol } };
       }, { x0: Z[k][0] - 2, milieu: milieu(Z[k]), x1: Z[k][1] + 2, z: Z[k], uid: "zn_eau_" + k });
-      const degC = pente(courte.pas), sautC = sautMax(courte.ys), noy = k === "cn";
+      const degC = pente(courte.pas), noy = k === "cn", smC = sautMarche(courte.pas, noy ? 0.12 : 0.05);
+      const sautC = smC.saut, pausesC = " ; " + smC.pauses + " pause(s) sur " + smC.n + " pas";
       const sousCiel = courte.pas.reduce(function (v, p) { return p.ciel === null ? v : Math.max(v, p.y - p.ciel); }, -Infinity);
       const sortie = courte.sortie.x > Z[k][1] + 1 && courte.sortie.sol === 0;
       if (!noy) {
-        verifier(Math.abs(courte.ici.sol + EAU_COURTE) < 0.005 && degC <= 30.5 && degC > 25 && sautC <= 0.05 &&
+        verifier(Math.abs(courte.ici.sol + EAU_COURTE) < 0.005 && degC <= 30.5 && degC > 25 && smC.ok &&
           Math.abs(courte.ici.ciel - (courte.h - EAU_COURTE)) < 0.01 && sortie,
           nom + "profonde trop courte (2 m du centre à la rive) : au centre, fond à −" + EAU_COURTE.toFixed(3) +
-          " m, pente de " + degC + "° au plus (≤ 30°), caméra lissée : " + sautC + " m au plus par 0,1 m, ciel " +
-          "descendu d'autant, ressortie", { ici: courte.ici, pente: degC, saut: sautC, sortie: courte.sortie });
+          " m, pente de " + degC + "° au plus (≤ 30°), caméra lissée : " + sautC + " m au plus par 0,1 m" +
+          pausesC + ", ciel descendu d'autant, ressortie",
+          { ici: courte.ici, pente: degC, saut: smC, sortie: courte.sortie });
       } else {
         verifier(Math.abs(courte.ici.sol + EAU_COURTE_NOYEE) < 0.005 && Math.abs(courte.ici.ciel + 0.3) < 0.01 &&
           courte.mini >= 0.79 && courte.ici.sous === true && courte.ici.y < courte.ici.ciel && sortie,
           nom + "noyée trop courte (2 m du centre à la rive) : vrai siphon — fond à −1,1 m, ciel à −0,3 m (sous la " +
           "surface), passage de " + courte.mini + " m au moins, vue sous l'eau, ressortie",
           { ici: courte.ici, mini: courte.mini, b: courte.b, sortie: courte.sortie });
-        verifier(sautC <= 0.12 && sousCiel < -0.05 && degC <= 40,
+        verifier(smC.ok && sousCiel < -0.05 && degC <= 40,
           nom + "noyée trop courte : pente du sol de " + degC + "° (fond gardé pour le siphon), la caméra descend " +
-          "plus vite mais lissée — " + sautC + " m au plus par 0,1 m de marche (pente de descente " +
+          "plus vite mais lissée — " + sautC + " m au plus par 0,1 m de marche" + pausesC + " (pente de descente " +
           (courte.b && courte.b.oeilPente) + " m/m), jamais au-dessus du ciel (" + sousCiel.toFixed(3) + " m sous lui au plus près)",
-          { saut: sautC, pente: degC, sousCiel: sousCiel, oeilPente: courte.b && courte.b.oeilPente });
+          { saut: smC, pente: degC, sousCiel: sousCiel, oeilPente: courte.b && courte.b.oeilPente });
       }
     }
     // 4) Animation : 30 images par seconde au plus, seulement de l'eau en vue.
@@ -15076,11 +15100,6 @@ async function sectionEauVoisines(nav) {
   const monotone = function (l, cle) {
     return l.every(function (v, i) { return !i || v[cle] <= l[i - 1][cle] + 0.005; });
   };
-  const sautMax = function (ys) {
-    let v = 0;
-    ys.forEach(function (y, i) { if (i) v = Math.max(v, Math.abs(y - ys[i - 1])); });
-    return +v.toFixed(4);
-  };
   try {
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const r = await page.evaluate(async function (q) {
@@ -15136,11 +15155,12 @@ async function sectionEauVoisines(nav) {
       const dx = Math.abs(m.pas[i].x - m.pas[i - 1].x);
       if (dx > 0.05) deg = Math.max(deg, Math.atan(Math.abs(m.pas[i].sol - m.pas[i - 1].sol) / dx) * 180 / Math.PI);
     }
-    const saut = sautMax(m.ys), fin = m.pas[m.pas.length - 1];
+    const sm = sautMarche(m.pas, 0.05), saut = sm.saut, fin = m.pas[m.pas.length - 1];
     verifier(traverse.length > 50 && monotone(traverse, "sol") && Math.abs(fin.sol + 1.5) < 0.01 &&
-      deg <= 18.5 && saut <= 0.05,
+      deg <= 18.5 && sm.ok,
       nom + "genoux-cuisses → profonde à pied : fond monotone de −0,6 à −1,5 m à travers le bord commun, pente " +
-      deg.toFixed(2) + "° (≤ 18°), caméra " + saut + " m au plus par 0,1 m",
+      deg.toFixed(2) + "° (≤ 18°), caméra " + saut + " m au plus par 0,1 m (" + sm.pauses + " pause(s) sur " +
+      sm.n + ")",
       traverse.filter(function (p, i) { return i % 10 === 0; }).map(function (p) { return [+p.x.toFixed(2), p.sol]; }));
     // Frontière de couleur fondue sur ~1 m (vue3dEau.js > _teinteEau) : pas de saut de teinte d'un pas de 0,1 m à
     // l'autre — au plus le quart de l'écart entre les deux crans, avec des teintes intermédiaires.
@@ -15184,11 +15204,13 @@ async function sectionEauVoisines(nav) {
       }
     });
     const siphon = cn.filter(function (v) { return v.x >= V.n[0] + 6.5 && v.x <= V.n[0] + 7.5; });
-    const sautN = sautMax(n.ys), sousCiel = n.pas.every(function (p) { return p.ciel === null || p.y < p.ciel - 0.05; });
+    const smN = sautMarche(n.pas, 0.05), sautN = smN.saut;
+    const sousCiel = n.pas.every(function (p) { return p.ciel === null || p.y < p.ciel - 0.05; });
     verifier(cn.every(function (v) { return v.ciel !== null && v.ciel - v.fond >= 0.79; }) && dCiel <= 0.1 &&
-      siphon.length > 4 && siphon.every(function (v) { return v.ciel <= -0.25; }) && sautN <= 0.05 && sousCiel,
+      siphon.length > 4 && siphon.every(function (v) { return v.ciel <= -0.25; }) && smN.ok && sousCiel,
       nom + "profonde → noyée : ciel continu (" + dCiel.toFixed(3) + " m au plus par 0,25 m) qui descend sous la " +
-      "surface, passage ≥ 0,8 m, caméra sous le ciel, " + sautN + " m au plus par 0,1 m",
+      "surface, passage ≥ 0,8 m, caméra sous le ciel, " + sautN + " m au plus par 0,1 m (" + smN.pauses +
+      " pause(s) sur " + smN.n + ")",
       { ciel: cn.filter(function (v, i) { return i % 4 === 0; }), saut: sautN, sousCiel: sousCiel });
     if (CAPTURES && moteur === "chromium") {
       await page.setViewportSize({ width: 1024, height: 768 });

@@ -1538,7 +1538,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   s'endormait à mi-chemin). **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
   `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une berge à
   30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à `EAU.oeilVitesse`
-  (0,4 m/s) ; jamais sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau,
+  (0,4 m/s), temps compté depuis la fin du délai (une image lente n'y ajoute pas le délai) ; jamais sous le sol +
+  0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau,
   en vue d'édition, ou après un déplacement de plus de 2 m d'un coup. Caméra sous la surface d'un bassin
   (`_majSousEau`, hauteur d'yeux seulement) : `e.sousEau` ; `_appliquerPortee` pose alors un brouillard court
   (`EAU.brume` : 0,2 à 8 m, même portée non limitée) et un fond à la teinte de l'eau assombrie (`_brumeEau`, le canon),
@@ -1592,8 +1593,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 - **Garde-fou** : `scripts/smoke/checkup-vue-3d.js` § 61 (`KTA_V3D_SEUL=eau`, Chromium puis WebKit) : fond mesuré
   dans la scène par cran et par rendu, nappe sur une masse, rives, longueur de berge, marche au fond sans chute
   (pente du sol ≤ 18°, caméra ≤ 0,05 m par 0,1 m), hauteur libre constante (± 0,05 m), profonde et noyée courtes
-  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie, noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup),
-  animation (plafond d'images, sans eau en vue, page cachée, vue d'édition, mouvement réduit), fond borné par un
+  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie,
+  noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup) ; saut de la caméra jugé à chaque pas de 0,1 m, une
+  pause du navigateur de plus de 0,3 s entre deux pas comptée comme un repos (droit au rattrapage à 0,4 m/s, un pas
+  sur dix au plus : `sautMarche`) ; animation (plafond d'images, sans eau en vue, page cachée, vue d'édition,
+  mouvement réduit), fond borné par un
   niveau dessous et dalle entière vue d'en bas ; **eaux voisines** (`sectionEauVoisines`, seule :
   `KTA_V3D_SEUL=eauvoisines`) : genoux-cuisses | profonde | noyée accolées, deux genoux-cuisses accolées, flaque qui
   recouvre une genoux-cuisses, joint de 0,1 m — aucun bord commun n'est une rive, fond monotone de −0,6 à −1,5 m à

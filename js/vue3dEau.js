@@ -1383,7 +1383,10 @@
     if (d > 1e-4) L.bouge = t;
     if (m) L.pente = D ? Math.max(D.pente, DP ? DP.pente : 0) * 1.02 : EAU.oeilPente;
     let pas = (L.pente || EAU.oeilPente) * d;
-    if (t - L.bouge > EAU.oeilRepos * 1000) pas += EAU.oeilVitesse * (t - L.t) / 1000;
+    // 🩸 Rattrapage au repos compté depuis la fin du délai, pas depuis l'image d'avant : sinon une image lente
+    // (0,4 s, WebKit sans carte graphique) y ajoute le délai lui-même et la caméra saute de tout son retard d'un coup.
+    const repos = L.bouge + EAU.oeilRepos * 1000;
+    if (t > repos) pas += EAU.oeilVitesse * (t - Math.max(L.t, repos)) / 1000;
     // Plongeon (_plongerDansEau) : jusqu'à sa hauteur dans l'eau à EAU.plongeon m/s, sans attendre le repos.
     if (L.plonge) pas = Math.max(pas, EAU.plongeon * (t - L.t) / 1000);
     let v = L.y + Math.max(-pas, Math.min(pas, y - L.y));
