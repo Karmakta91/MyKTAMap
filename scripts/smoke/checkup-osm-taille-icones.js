@@ -19,6 +19,9 @@ const attendre = require("./attendre.js");   // pas de waitForFunction : refusé
 const fs = require("fs");
 const path = require("path");
 const server = require("./server.js");
+// Copie de travail sans data/test : le plan synthétique porte 9 POI fictifs, que les 1 500 synthétiques recopient
+// (sans effet sur le vrai relevé fictif).
+require("./plan-synthetique.js").avecPoi();
 
 const BASE = "http://127.0.0.1:" + (parseInt(process.env.SMOKE_PORT, 10) || 8123);
 const LS_PREGATES = {
@@ -218,9 +221,9 @@ async function tempsZoom(page, anime) {
         synth.push(Object.assign({}, s, { x: (i * 7919) % W, y: (i * 104729) % H, nom: "synthétique " + i }));
       }
       window.getAllEmbeddedPoints = function () { return reels.concat(synth); };
-      return { W: W, H: H, nPoi: reels.length + synth.length };
+      return { W: W, H: H, nPoi: reels.length + synth.length, nSynth: synth.length };
     }, { png: PNG_TUILE, deg: DEG_PAR_PX, n: N_POI_SYNTH });
-    inf("plan " + prep.W + "×" + prep.H + " px, " + prep.nPoi + " POI (dont " + N_POI_SYNTH + " synthétiques)");
+    inf("plan " + prep.W + "×" + prep.H + " px, " + prep.nPoi + " POI (dont " + prep.nSynth + " synthétiques)");
 
     await page.evaluate(function () { window.APP_CONFIG.scaledMarkers = true; window.OsmView.open(); });
     await attendre(page, function () {

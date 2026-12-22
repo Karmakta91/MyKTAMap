@@ -29,7 +29,7 @@ adaptative, § réglages : sautés et annoncés) ; pas de session CDP
 **Copie de travail sans relevé fictif** (`data/` n'est pas suivi) : `server.js` sert à sa place le plan synthétique
 de `plan-synthetique.js` (même nom, image unie, aucun calque). Un checkup qui a besoin de POI de calque appelle
 `avecPoi()` (9 POI fictifs ; sans effet sur le vrai relevé) : `checkup-rotation-manuelle.js`, `checkup-osm-rotation.js`,
-`checkup-osm-empilement.js`, `checkup-calage-projection.js`, `checkup-plan-hd.js`.
+`checkup-osm-empilement.js`, `checkup-osm-taille-icones.js`, `checkup-calage-projection.js`, `checkup-plan-hd.js`.
 
 Sert le repo en local (port 8123, ou `SMOKE_PORT` pour deux copies de travail en même temps), boote l'app dans Chromium headless,
 passe les gates (mdp communautaire, CGU, tutoriel, alerte, proposition PIN

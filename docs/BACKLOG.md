@@ -139,11 +139,6 @@
   dans le dossier du plan y est cherchée à la racine (le mode plan la trouve). Limite écrite dans vue-osm.md.
   `id: accueil-icone-plan-serveur`
 
-- **Checkup osm-taille-icones rouge sans plan de test** — ✅ vérifié (21/12/2026) : dans une copie sans `data/test`, le
-  plan synthétique servi n'a aucun POI (le checkup n'appelle pas `avecPoi()`), 10 problèmes avant comme après le lot
-  accueil-poi-icones. Défaut du checkup, pas de l'app.
-  `id: checkup-osm-taille-icones-sans-poi`
-
 - **Checkup vue 3D § 61 : noyée trop courte instable sous WebKit** — ✅ vu (21/12/2026) : « 0,24 m au plus par 0,1 m de
   marche » une fois sur 3 passages de KTA_V3D_SEUL=eau (seuil dépassé, jamais au-dessus du ciel), vert les 2 autres ;
   code de la caméra non touché. 🔬 cadence d'images de WebKit : mesurer en boucle avant d'élargir le seuil.
