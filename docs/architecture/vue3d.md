@@ -1534,12 +1534,16 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   de l'écran. Sous un débouché qui perce (`_deboucheOuvert`), ni le ciel d'une noyée ni sa descente anticipée ne
   bornent l'œil (`_cielIci`) : on y voit le trou. **Plongeon** (`_plongerDansEau`) : tombé dans l'eau par un
   débouché, la caméra part de sa hauteur de chute et descend à `EAU.plongeon` (2 m/s) jusqu'à sa hauteur dans l'eau,
-  sans attendre le repos ; 🩸 le plongeon redemande ses images lui-même (sans eau animée, mouvement réduit, la boucle
-  s'endormait à mi-chemin). **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
-  `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une berge à
-  30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à `EAU.oeilVitesse`
-  (0,4 m/s) ; jamais sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau,
-  en vue d'édition, ou après un déplacement de plus de 2 m d'un coup. Caméra sous la surface d'un bassin
+  sans attendre le repos. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de
+  plus de `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une
+  berge à 30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à
+  `EAU.oeilVitesse` (0,4 m/s), temps compté depuis la fin du délai (une image lente n'y ajoute pas le délai) ; jamais
+  sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau, en vue d'édition, ou
+  après un déplacement de plus de 2 m d'un coup. 🩸 Le lissage et le plongeon **font leurs images eux-mêmes**
+  tant que l'œil n'est pas arrivé (`e.sale`, cible bornée) : sans eau animée (mouvement réduit), la boucle
+  s'endormait à mi-chemin, la caméra en l'air jusqu'au prochain geste. Pendant le délai de repos, une seule
+  minuterie à sa fin, pas d'images ; arrivé, rien n'en redemande : avec le mouvement réduit, l'eau ne s'anime
+  toujours pas au repos (contrôle : `etat().eau.oeil`, hauteur lissée et cible). Caméra sous la surface d'un bassin
   (`_majSousEau`, hauteur d'yeux seulement) : `e.sousEau` ; `_appliquerPortee` pose alors un brouillard court
   (`EAU.brume` : 0,2 à 8 m, même portée non limitée) et un fond à la teinte de l'eau assombrie (`_brumeEau`, le canon),
   `_lampeGreffe` atténue la lampe (`EAU.lampe` × force, `EAU.lampePortee` × portée). La surface, double face, se voit
@@ -1578,8 +1582,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
   (ci-dessus) ; le ciel d'une eau
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
-  seul le brouillard teinte la scène (pas de voile sur l'écran) ; au repos, sans eau animée (mouvement réduit), le
-  lissage de l'œil ne fait pas d'image de lui-même (le plongeon seul en fait). Sol abaissé qui débouche au-dessus
+  seul le brouillard teinte la scène (pas de voile sur l'écran). Sol abaissé qui débouche au-dessus
   d'une eau : avec « Le mien » (voisins coupés), le fond du trou reste dessiné à la hauteur de l'eau (§ Contrats) ;
   l'itinéraire n'y passe jamais vers une Noyée (obstacle dur).
 - **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
@@ -1592,8 +1595,12 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 - **Garde-fou** : `scripts/smoke/checkup-vue-3d.js` § 61 (`KTA_V3D_SEUL=eau`, Chromium puis WebKit) : fond mesuré
   dans la scène par cran et par rendu, nappe sur une masse, rives, longueur de berge, marche au fond sans chute
   (pente du sol ≤ 18°, caméra ≤ 0,05 m par 0,1 m), hauteur libre constante (± 0,05 m), profonde et noyée courtes
-  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie, noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup),
-  animation (plafond d'images, sans eau en vue, page cachée, vue d'édition, mouvement réduit), fond borné par un
+  (pente ≤ 30°, profondeur réduite mesurée au centre, caméra lissée, œil sous le ciel), tête sous l'eau puis sortie,
+  noyée (ciel, pierre mouillée, passage ≥ 0,8 m, sans à-coup) ; saut de la caméra jugé à chaque pas de 0,1 m, une
+  pause du navigateur de plus de 0,3 s entre deux pas comptée comme un repos (droit au rattrapage à 0,4 m/s, un pas
+  sur dix au plus : `sautMarche`) ; animation (plafond d'images, sans eau en vue, page cachée, vue d'édition,
+  mouvement réduit : aucune image au repos, et l'œil arrêté en retard sur la berge d'une noyée courte rejoint sa
+  hauteur sans geste puis la boucle se rendort), fond borné par un
   niveau dessous et dalle entière vue d'en bas ; **eaux voisines** (`sectionEauVoisines`, seule :
   `KTA_V3D_SEUL=eauvoisines`) : genoux-cuisses | profonde | noyée accolées, deux genoux-cuisses accolées, flaque qui
   recouvre une genoux-cuisses, joint de 0,1 m — aucun bord commun n'est une rive, fond monotone de −0,6 à −1,5 m à
@@ -1614,7 +1621,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   trou (surface à sa hauteur), ni couvercle ni ciel dessous ; vu du dessous, rien entre la surface et le haut du trou ;
   parois du puits touchées à 1,5 m des deux côtés (rayons horizontaux, des deux niveaux) ; descendu à pied par le
   débouché (tête sous l'eau sauf en flaque), caméra relevée à chaque image : 1 m au plus au passage, chute comprise,
-  puis plongeon à 2 m/s au plus ; trois rendus. Itinéraire d'une noyée :
+  puis plongeon sans à-coup (0,35 m au plus par image, 2,6 m/s en moyenne de la descente jusqu'à son point le plus
+  bas, marche comprise : `vitesseDescente`, jamais au croisement de la hauteur finale) ; trois rendus. Itinéraire
+  d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

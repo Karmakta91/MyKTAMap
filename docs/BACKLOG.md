@@ -134,11 +134,6 @@
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
 
-- **Checkup vue 3D § 61 : noyée trop courte instable sous WebKit** — ✅ vu (21/12/2026) : « 0,24 m au plus par 0,1 m de
-  marche » une fois sur 3 passages de KTA_V3D_SEUL=eau (seuil dépassé, jamais au-dessus du ciel), vert les 2 autres ;
-  code de la caméra non touché. 🔬 cadence d'images de WebKit : mesurer en boucle avant d'élargir le seuil.
-  `id: checkup-noyee-courte-webkit`
-
 - **« Ouvrir le plan sur ce point » : fiche ouverte 2,7 s après le chargement** — 🔬 goTo recentre en 3 passes (0 / 1,6 /
   2,6 s, contre la restauration de session) et la fiche visée attend la dernière : mesurer ce qui recentre encore avant
   de réduire les passes (`interPlanLinks.js > _consumePendingTarget`).
@@ -158,8 +153,3 @@
   bassin ni ciel abaissé, retenu par ses fronts ; repère 2D, obstacle dur pour l'itinéraire. L, 3 à 5 jours ; ne remplace
   pas les correctifs du bassin. QCM à faire (le débouché au-dessus d'une eau est traité).
   `id: niveau-noye`
-
-- **Vue 3D, animations réduites : caméra qui reste en l'air dans l'eau au repos** — ✅ vu (22/12/2026, lot
-  vue3d-debouche-eau, bloquée à 0,29 m) : avec la réduction des animations, l'eau n'est pas animée et rien ne redemande
-  d'image au repos ; le lissage de l'œil s'arrête jusqu'au prochain geste (le plongeon, lui, redemande ses images).
-  `id: vue3d-eau-repos-anim-reduite`
