@@ -5,9 +5,13 @@
 // =====================================================================
 // Deux plans serveur fictifs, servis par interception (index, plan-config, calque de POI ; rien lu dans data/) :
 //   A. plan-config sans table `icons` (écrit à la main) ;
-//   B. table `icons` partielle : `info` en data-URI propre au plan, `danger` au chemin impossible (ignoré).
+//   B. table `icons` partielle : `info` en data-URI propre au plan, `danger` au chemin impossible (ignoré) ;
+//   C. icône propre au plan rangée sous `icon/` dans son dossier (`info`, sondée), et `danger` sous `icon/` absent du
+//      dossier (reste l'icône de l'app, à la racine) : config.js > resoudreIconesPlanServeur, comme le mode plan ;
+//   D. la même icône déclarée par `iconsEmbarquees` (aucune sonde).
 // Contrôles, par plan sélectionné dans le widget : un marqueur à icône par POI (aucun rond), l'icône du catalogue de
-// l'app (`window._ktaBuiltinIconUrls`) pour un tag qu'il ne déclare pas, l'icône déclarée par le plan gardée, l'icône
+// l'app (`window._ktaBuiltinIconUrls`) pour un tag qu'il ne déclare pas, l'icône déclarée par le plan gardée (celle de
+// son dossier pour C et D, jamais cherchée à la racine de l'app), l'icône
 // par défaut de l'app pour un POI sans tag ou d'un tag personnalisé sans icône (comme la branche ZIP et le mode plan),
 // chaque image chargée. Chromium puis WebKit (KTA_MOTEURS). Captures 1024 et 390 px dans $ACCPOI_SHOTS si fourni.
 // Usage : node scripts/smoke/checkup-accueil-icones-poi.js   (SMOKE_PORT pour une copie de travail)
@@ -55,6 +59,8 @@ const SVG_PLAN = "data:image/svg+xml," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#0a0"/></svg>');
 
 const W = 2000, H = 1200;
+// Icône propre aux plans C et D : servie dans le dossier du plan seulement (absente de la racine de l'app).
+const ICONE_PROPRE = "fictif-propre.png";
 // POI : nom = clé du contrôle. Tags du catalogue (info, danger, portail), sans tag, tag personnalisé.
 const POI = [
   { nom: "P-info", tags: ["info"], x: 400, y: 300 },
@@ -75,6 +81,18 @@ const PLANS = {
     icons: { info: SVG_PLAN, danger: "Icône SVG intégrée à l'application" },
     attendu: { "P-info": "plan", "P-danger": "cat:danger", "P-portail": "cat:portail",
                "P-sans-tag": "defaut", "P-perso": "defaut" }
+  },
+  "fictif-icones-c": {
+    nom: "Plan fictif à l'icône rangée dans son dossier", lat: 0.004, lng: 0.021,
+    icons: { info: "icon/" + ICONE_PROPRE, danger: "icon/danger.png" },
+    attendu: { "P-info": "url:data/fictif-icones-c/icon/" + ICONE_PROPRE, "P-danger": "url:icon/danger.png",
+               "P-portail": "cat:portail", "P-sans-tag": "defaut", "P-perso": "defaut" }
+  },
+  "fictif-icones-d": {
+    nom: "Plan fictif à l'icône déclarée embarquée", lat: 0.004, lng: 0.031,
+    icons: { info: "icon/" + ICONE_PROPRE }, iconsEmbarquees: ["icon/" + ICONE_PROPRE],
+    attendu: { "P-info": "url:data/fictif-icones-d/icon/" + ICONE_PROPRE, "P-danger": "cat:danger",
+               "P-portail": "cat:portail", "P-sans-tag": "defaut", "P-perso": "defaut" }
   }
 };
 const DEG_PAR_PX = 2e-6;
@@ -92,6 +110,7 @@ function configDe(id) {
     tracking: { startX: W / 2, startY: H / 2, scale: 5 }
   };
   if (p.icons) cfg.icons = p.icons;
+  if (p.iconsEmbarquees) cfg.iconsEmbarquees = p.iconsEmbarquees;
   return cfg;
 }
 
@@ -107,7 +126,7 @@ async function routes(ctx) {
       const plans = Object.keys(PLANS).map(function (id) { return { id: id, path: "data/" + id, name: PLANS[id].nom }; });
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ plans: plans }) });
     }
-    const m = p.match(/^\/data\/(fictif-icones-[ab])\/(.+)$/);
+    const m = p.match(/^\/data\/(fictif-icones-[a-d])\/(.+)$/);
     if (m) {
       if (m[2] === "plan-config.json") {
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(configDe(m[1])) });
@@ -119,8 +138,13 @@ async function routes(ctx) {
         });
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: data }) });
       }
+      // dossier icon/ du plan : seule l'icône propre y est ; une autre (danger.png) y est absente
+      if (m[2].indexOf("icon/") === 0 && m[2] !== "icon/" + ICONE_PROPRE) {
+        return route.fulfill({ status: 404, contentType: "text/plain", body: "absent" });
+      }
       return route.fulfill({ status: 200, contentType: "image/png", body: PNG_1PX });
     }
+    if (p === "/icon/" + ICONE_PROPRE) return route.fulfill({ status: 404, contentType: "text/plain", body: "absent" });
     return route.continue();
   });
 }
@@ -167,7 +191,8 @@ async function suite(nav) {
   await page.goto(BASE + "/index.html", { waitUntil: "domcontentloaded" });
   // 🩸 Le splash couvre l'accueil quelques secondes : capturé avant, le widget est caché dessous.
   await page.waitForSelector("#splashOverlay", { state: "detached", timeout: 25000 }).catch(function () {});
-  await attendre(page, function () { return !!window.PlanRegistry && (window.PlanRegistry.getAll() || []).length >= 2; }, 30000);
+  await attendre(page, new Function("return !!window.PlanRegistry && (window.PlanRegistry.getAll() || []).length >= " +
+    Object.keys(PLANS).length), 30000);
   await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
   const catalogue = await page.evaluate(function (a) {
     // le registre préfixe l'identifiant d'un plan serveur (server_<id>)
@@ -223,9 +248,11 @@ async function suite(nav) {
       if (v.rond) { pb(q.nom + " : rond au lieu d'une icône (attendu " + att + ")"); continue; }
       let urlAttendue;
       if (att === "plan") urlAttendue = plan.icons.info;
+      else if (att.indexOf("url:") === 0) urlAttendue = att.slice(4);
       else if (att === "defaut") urlAttendue = catalogue.defaut;
       else urlAttendue = catalogue.cat[att.slice(4)];
       const lib = att === "plan" ? "icône déclarée par le plan" : att === "defaut" ? "icône par défaut" :
+        att.indexOf("url:") === 0 ? "icône " + urlAttendue :
         "icône du catalogue " + path.basename(String(urlAttendue));
       if (v.url !== urlAttendue) pb(q.nom + " : " + String(v.url).slice(0, 60) + " au lieu de l'" + lib);
       else if (!v.chargee) pb(q.nom + " : " + lib + " non chargée");
@@ -276,6 +303,7 @@ async function suite(nav) {
     problemes.forEach(function (p) { console.log("   • " + p); });
     process.exit(1);
   }
-  console.log("🎉 CHECKUP VERT — accueil : icônes des POI d'un plan serveur, avec ou sans table `icons`.");
+  console.log("🎉 CHECKUP VERT — accueil : icônes des POI d'un plan serveur, avec ou sans table `icons`, " +
+    "icône du dossier du plan comprise.");
   process.exit(0);
 })();

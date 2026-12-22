@@ -134,11 +134,6 @@
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
 
-- **Accueil : icône propre à un plan serveur cherchée à la racine de l'app** — ✅ vérifié (21/12/2026) : la branche
-  serveur de `osmHomePreview.js` n'appelle pas `config.js > resoudreIconesPlanServeur` ; une icône rangée sous `icon/`
-  dans le dossier du plan y est cherchée à la racine (le mode plan la trouve). Limite écrite dans vue-osm.md.
-  `id: accueil-icone-plan-serveur`
-
 - **Checkup vue 3D § 61 : noyée trop courte instable sous WebKit** — ✅ vu (21/12/2026) : « 0,24 m au plus par 0,1 m de
   marche » une fois sur 3 passages de KTA_V3D_SEUL=eau (seuil dépassé, jamais au-dessus du ciel), vert les 2 autres ;
   code de la caméra non touché. 🔬 cadence d'images de WebKit : mesurer en boucle avant d'élargir le seuil.

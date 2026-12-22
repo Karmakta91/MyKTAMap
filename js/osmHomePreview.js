@@ -973,6 +973,11 @@
       return null;
     }
     if (typeof window.resolveServerPaths === "function") config = window.resolveServerPaths(config, dir);
+    // Icône propre au plan rangée sous `icon/` dans son dossier : la même résolution que le mode plan (config.js >
+    // loadAppConfig), sinon elle est cherchée à la racine de l'app. Pas de sonde si le plan déclare ce qu'il embarque.
+    if (typeof window.resoudreIconesPlanServeur === "function") {
+      config = await window.resoudreIconesPlanServeur(config, dir);
+    }
     config._baseDir = dir;
 
     // ── calques de données ──
@@ -1031,8 +1036,8 @@
       }
     }
 
-    // ── icônes : celles du plan (chemins réécrits et valeurs impossibles retirées par resolveServerPaths), puis le
-    // catalogue de l'app pour chaque tag qu'il ne déclare pas (plan-config sans `icons`, écrit à la main) ──
+    // ── icônes : celles du plan (chemins réécrits et valeurs impossibles retirées par resolveServerPaths, `icon/` du
+    // dossier du plan résolu plus haut), puis le catalogue de l'app pour chaque tag qu'il ne déclare pas ──
     const iconUrls = {};
     if (config.icons) {
       Object.keys(config.icons).forEach(function (tag) {

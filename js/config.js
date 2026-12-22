@@ -684,7 +684,7 @@ async function resoudreIconesPlanServeur(config, baseDir) {
 }
 
 // ⚠️ Exposé : planOffline.js doit énumérer EXACTEMENT les mêmes icônes que le chargement, sinon pré-cache et rendu
-// divergent.
+// divergent ; la carte de l'accueil (osmHomePreview.js > _loadPlanDataServeur) montre les mêmes icônes que le plan.
 window.resoudreIconesPlanServeur = resoudreIconesPlanServeur;
 
 async function loadAppConfig(planPath) {
