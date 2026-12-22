@@ -248,9 +248,22 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   colimaçon).
   Le tracé jonction qui sert de raccord à l'itinéraire n'est pas une galerie inclinée (`KtaGalerie.pente` nul).
   **Niveaux entremêlés** (D inférieur à la hauteur du niveau du dessous) : aucune roche, le trou suit l'union des
-  vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous). 🩸 Limites : la
-  mini-carte et le survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins coupés) ne montre pas
-  l'autre niveau au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois rendus).
+  vides (fond borgne = le sol du niveau : rien n'est creusé au-dessus de la roche du dessous).
+  **Au-dessus d'une eau** du niveau du dessous (décision produit : le trou donne dans l'eau ; tous crans, trois
+  rendus) : le fond des cases percées n'est pas dessiné sur ses bassins (`_maillageMasse`, `vue3dEau.js >
+  _eauxSousDebouche`) — la surface de l'eau du dessous est le fond du trou, à sa hauteur (3 cm sous le sol du
+  dessous) ; une pente posée garde son dessus. Bassins lus dans le contexte du niveau du dessous (`_bassinsDe`), et
+  seulement s'il est dessiné depuis là (`_bitsPlansDe`, la règle des trous de ses plans) : avec « Le mien » ou entre
+  deux voisins, le fond du trou reste. Le ciel du bassin est ouvert sous les cases percées et le puits a ses parois,
+  du ciel à la roche du plancher (`_toitDebouche`) : § Eau, le ciel. On y tombe : la chute finit à la surface, la
+  scène passe au niveau du dessous et la caméra **plonge** de sa hauteur de chute jusqu'à sa hauteur dans l'eau, à
+  `EAU.plongeon` (2 m/s, `vue3dEau.js > _plongerDansEau`) — posée d'un coup, elle sautait de 2 m. Sous le trou, le
+  vide est ouvert vers le haut : `_videMasse` lit le débouché avant l'eau (`_deboucheOuvert`), ni siphon ni descente
+  anticipée ne bornent l'œil. ⚠️ contrat (décision produit) : l'itinéraire ne change pas, une **Noyée reste un
+  obstacle dur**, même par un débouché. Relevé : `checkup-vue-3d.js` § 61 quater.
+  🩸 Limites : la mini-carte et le survol de l'itinéraire ne connaissent pas le débouché ; « Le mien » (voisins
+  coupés) ne montre pas l'autre niveau au-delà du contour. Checkup : `scripts/smoke/checkup-debouche.js` (trois
+  rendus).
   ⚠️ contrat : un pilier, un mur ou un front posé dans un sol abaissé est **une** géométrie qui descend jusqu'au fond
   (`_prismePied` : même nuance, coordonnées de texture calées au monde, ombre de contact au nouveau pied ; niveau actif
   seulement, un voisin montré garde son pied au sol du niveau).
@@ -1492,7 +1505,12 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   aucun niveau du dessus n'est coupé, la dalle d'un entremêlé reste entière (le fond, lui, est borné ci-dessus). La
   règle du vide ne change pas dans l'eau (`_videMasse` : même vide qu'à la rive). Conséquence assumée : en Profonde,
   1 m d'air entre la surface et le plafond au centre (niveau de 2,5 m). Ciel en famille `plafond` : caché en vue
-  d'édition.
+  d'édition. **Sous un sol abaissé du niveau du dessus qui débouche ici** (§ Contrats, au-dessus d'une eau) : le ciel
+  est ouvert sur ses cases percées (`_horsPuits` : coupé au contour de la zone, coins compris, puis aux cases borgnes)
+  et le **puits** a ses parois le long du bord des cases percées, du ciel du bassin au bas de la roche du plancher
+  (`_paroisPuits`, même matériau que le ciel : pierre mouillée pour une noyée), tournées vers le trou ; au-dessus de
+  la roche du niveau (rendu galerie), la tranche du débouché ferme déjà le haut : la paroi s'arrête au sol. Sous le
+  trou, la surface reste au niveau du sol et l'air monte jusqu'au niveau du dessus.
 - **Noyée (siphon)** : le ciel descend en S du plafond à la rive jusqu'à `EAU.ciel` (0,3 m) **sous** la surface au
   centre, sur toute la distance du centre à la rive (`m.eau.cielBerge`, au moins la berge du fond : sur un fond peu
   profond, borné par un niveau dessous, le plafond ne tombe pas de 2 m sur la seule berge) ; le passage noyé garde `EAU.passage` (0,8 m) de haut (1,2 m au centre d'une noyée de 1,5 m) —
@@ -1513,7 +1531,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   la surface au fond — noyée : jusqu'à `MASSE.marge` sous son ciel ; le plus bas de cet abaissement et de celui du
   vide (`_placerCamera`), jamais leur somme. L'œil descend donc avec le fond, d'un même S : 0,04 m (profonde) et
   0,046 m (noyée) par 0,1 m de marche, jamais posé au ras de l'eau, où le plan proche couperait la surface en travers
-  de l'écran. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
+  de l'écran. Sous un débouché qui perce (`_deboucheOuvert`), ni le ciel d'une noyée ni sa descente anticipée ne
+  bornent l'œil (`_cielIci`) : on y voit le trou. **Plongeon** (`_plongerDansEau`) : tombé dans l'eau par un
+  débouché, la caméra part de sa hauteur de chute et descend à `EAU.plongeon` (2 m/s) jusqu'à sa hauteur dans l'eau,
+  sans attendre le repos ; 🩸 le plongeon redemande ses images lui-même (sans eau animée, mouvement réduit, la boucle
+  s'endormait à mi-chemin). **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de plus de
   `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une berge à
   30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à `EAU.oeilVitesse`
   (0,4 m/s) ; jamais sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau,
@@ -1556,10 +1578,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
   (ci-dessus) ; le ciel d'une eau
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
-  seul le brouillard teinte la scène (pas de voile sur l'écran). **Sol abaissé qui débouche au-dessus d'une eau**
-  (tous crans) : le fond du débouché (sol du niveau du dessous) couvre l'eau 3 cm au-dessus de sa surface, le ciel de
-  l'eau continue sous le trou, et la caméra saute d'environ 2,7 m en passant au niveau du dessous (relevés « • attendu »
-  du § 61 quater, exigés par `KTA_V3D_DEBOUCHE_EAU=1`). L'itinéraire n'y passe jamais vers une Noyée (obstacle dur).
+  seul le brouillard teinte la scène (pas de voile sur l'écran) ; au repos, sans eau animée (mouvement réduit), le
+  lissage de l'œil ne fait pas d'image de lui-même (le plongeon seul en fait). Sol abaissé qui débouche au-dessus
+  d'une eau : avec « Le mien » (voisins coupés), le fond du trou reste dessiné à la hauteur de l'eau (§ Contrats) ;
+  l'itinéraire n'y passe jamais vers une Noyée (obstacle dur).
 - **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
   deux eaux devant soi, deux séries ; même mesure sur la version à nappe) : en tournant la tête, 6,4 à 6,5 ms de
   boucle par image avec l'eau creusée contre 4,6 à 5,5 ms avec la nappe (4 ms sans eau), intervalle médian de 16,7 ms
@@ -1586,9 +1608,13 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   en dessous, dans un relevé vu au-dessus du relevé qui reste le sol ; eau et sol abaissé croisés en « + » : pas de
   bassin, nappe 4 cm au-dessus du sol abaissé ; trois rendus. **Eau sous un niveau entremêlé** (§ 61 quater,
   `sectionNoyeeEntremeles`, seule : `KTA_V3D_SEUL=noyee-entremeles`, Chromium) : Noyée (avec et sans débouché
-  au-dessus), Profonde et Flaque au niveau du dessous ; rayons verticaux : vu du dessus, son sol d'abord et rien entre
-  son sol et son plafond, parois comprises ; vu du dessous, le ciel sous la face de la dalle sans double surface ; le
-  même ciel vu des deux niveaux ; descendu à pied par le débouché, la tête sous l'eau ; trois rendus. Itinéraire d'une noyée :
+  au-dessus), Profonde et Flaque (avec et sans débouché) au niveau du dessous ; rayons verticaux : vu du dessus, son
+  sol d'abord et rien entre son sol et son plafond, parois comprises ; vu du dessous, le ciel sous la face de la
+  dalle sans double surface ; le même ciel vu des deux niveaux ; débouché : vu du dessus, l'eau du dessous au fond du
+  trou (surface à sa hauteur), ni couvercle ni ciel dessous ; vu du dessous, rien entre la surface et le haut du trou ;
+  parois du puits touchées à 1,5 m des deux côtés (rayons horizontaux, des deux niveaux) ; descendu à pied par le
+  débouché (tête sous l'eau sauf en flaque), caméra relevée à chaque image : 1 m au plus au passage, chute comprise,
+  puis plongeon à 2 m/s au plus ; trois rendus. Itinéraire d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)

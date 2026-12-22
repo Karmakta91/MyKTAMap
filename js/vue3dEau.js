@@ -10,7 +10,7 @@
 // de la vue 3D : espace partagé et contrats en tête de vue3d.js.
 // Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
 // _fondSous, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _lisserOeilEau, _cielIci,
-// _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau.
+// _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche, _horsEaux, _plongerDansEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
 // matériau gardé d'un ancien contexte WebGL ne se recompile pas.
@@ -20,9 +20,10 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { BLANC, GABARIT, Lot, MASSE, ORDRE_SOL, SOL, _altitudeVoisin, _anneau, _basDalleEntre, _boucle, _caseDe,
-    _dansRing, _decouperCase, _dessus, _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente,
-    _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surPente, _tab, _videDe, _zoneSurNiveau } = V;
+  const { BLANC, GABARIT, Lot, MASSE, ORDRE_SOL, SOL, _altitudeVoisin, _anneau, _basDalleEntre, _bitsPlansDe, _boucle,
+    _caseDe, _collecter, _dansRing, _deboucheOuvert, _debouchesEmpruntes, _decouperCase, _dessus, _epDalleEntre,
+    _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _pentesDuNiveau, _perce, _polysPerces, _sigFiltres,
+    _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surPente, _tab, _toitDebouche, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
   V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
@@ -58,6 +59,12 @@
   // centre ; le passage noyé garde EAU.passage m de haut. Noyée courte : le fond garde EAU.ciel + EAU.passage, quitte
   // à dépasser EAU.penteMax, et la caméra y descend plus vite (_descenteNoyee). Seule exception : fond borné par le
   // niveau du dessous, le ciel descend moins pour garder le passage. Pierre mouillée (e.mats.cielMouille).
+  // Débouché au-dessus d'une eau (décision produit : le trou donne dans l'eau ; vue3d.js > DEBOUCHE) : sous les cases
+  // percées d'un sol abaissé du niveau du dessus qui débouche ici, le ciel du bassin est ouvert (_horsPuits) et le
+  // puits a ses parois, du ciel à la roche du plancher (_paroisPuits) ; la surface reste au niveau du sol, le fond du
+  // trou n'est pas dessiné au-dessus (_eauxSousDebouche) ; sous le trou, ni siphon ni descente anticipée ne bornent
+  // l'œil (_cielIci, _lisserOeilEau). Tombé par le trou, la caméra plonge depuis sa hauteur de chute à
+  // EAU.plongeon m/s (_plongerDansEau).
   // Tête sous l'eau : dans une eau de plus de EAU.plonge m au centre, l'œil plonge en proportion de la profondeur
   // locale jusqu'à EAU.tete m sous la surface au fond (noyée : sous son ciel), sans à-coup (jamais posé au ras de
   // l'eau) ; brouillard à la teinte de l'eau, lampe atténuée et plus courte (_brumeEau, EAU.lampe).
@@ -70,7 +77,7 @@
     min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
-    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04 };
+    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04, plongeon: 2 };
   // Rang d'une eau dans un recouvrement (contrat : EAU, eaux voisines) : la plus profonde l'emporte ; à cran égal,
   // la dernière de la liste des zones.
   const RANG = { flaque: 0, genoux: 1, profonde: 2, noyee: 3 };
@@ -590,8 +597,11 @@
   // Triangle (a, b, c : [x, z] m) du bassin `m` privé de ce que prennent les eaux de rang plus haut (m.eau.dessus) :
   // coupé à leur contour (distance signée interpolée le long des arêtes : exact le long d'un bord droit) →
   // triangles [[a, b, c]], même sens.
-  function _eauDecoupe(m, a, b, c) {
-    const D = m.eau && m.eau.dessus;
+  function _eauDecoupe(m, a, b, c) { return _decoupeHors(m.eau && m.eau.dessus, a, b, c); }
+
+  // Triangle (a, b, c : [x, z] m) privé de ce qui est dans les contours `D` ({ ring, x0, z0, x1, z1 }) →
+  // triangles [[a, b, c]], même sens (la coupe de _eauDecoupe).
+  function _decoupeHors(D, a, b, c) {
     if (!D || !D.length) return [[a, b, c]];
     const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]);
     const z0 = Math.min(a[1], b[1], c[1]), z1 = Math.max(a[1], b[1], c[1]);
@@ -635,6 +645,164 @@
     if (r.length > 2 && Math.abs(r[0][0] - r[r.length - 1][0]) < 1e-9 &&
         Math.abs(r[0][1] - r[r.length - 1][1]) < 1e-9) r.pop();
     return r.length >= 3 ? r : null;
+  }
+
+  // Bassins DESSINÉS du niveau `n` vus du contexte (le fond d'un débouché qui y donne, dessiné par le niveau de la
+  // zone : _eauxSousDebouche) : ceux du niveau du contexte lui-même ; d'un autre, seulement si ses plans sont troués
+  // depuis ce contexte (vue3d.js > _bitsPlansDe : voisin montré depuis le niveau actif, ou le niveau actif depuis un
+  // voisin), calculés dans le contexte de n (niveau, hauteur, galeries inclinées : ceux de sa construction, même
+  // cache). Aucun sinon (« Le mien », entre deux voisins, aucune eau montrée à ce niveau : le fond du trou reste).
+  // 🩸 Les tuiles du niveau actif sont faites avant ses voisins (vue3d.js > _reindexer) : les galeries inclinées
+  // d'un voisin pas encore construit sont relues ici.
+  function _bassinsDe(n) {
+    const e = _e;
+    if (n === e.niveau) return _bassinsConnus();
+    if (!_bitsPlansDe(n) || !_structuresZonesMontrees().zones.some(function (z) {
+      return !!z && z.type === "eau" && _zoneSurNiveau(z, n);
+    })) return [];
+    const v = (e.voisins || []).filter(function (o) { return o.niveau === n && Array.isArray(o.pentes); })[0];
+    const garde = { niveau: e.niveau, hauteur: e.hauteur, pentes: e.pentes };
+    e.niveau = n; e.hauteur = _hauteurDuNiveau(n);
+    e.pentes = v ? v.pentes : _pentesDuNiveau(n, _collecter(n).jonctions);
+    try {
+      return _bassinsConnus();
+    } finally {
+      Object.keys(garde).forEach(function (k) { e[k] = garde[k]; });
+    }
+  }
+
+  // Bassins du niveau du dessous d'un sol abaissé qui débouche (masse `m` de vue3d.js > _masseDe) qui touchent son
+  // contour (contrat : EAU, débouché au-dessus d'une eau) : le fond de ses cases percées n'y est pas dessiné
+  // (vue3d.js > _maillageMasse).
+  function _eauxSousDebouche(m) {
+    const d = m && m.debouche;
+    if (!d || !Number.isInteger(d.dessous)) return [];
+    return _bassinsDe(d.dessous).filter(function (b) {
+      return !(b.x1 < m.x0 || b.x0 > m.x1 || b.z1 < m.z0 || b.z0 > m.z1);
+    });
+  }
+
+  // Triangle (a, b, c : [x, z] m) privé de ce qui est dans les bassins `eaux` (leurs coins pris dedans deviennent des
+  // sommets : _eventailCoins) → triangles.
+  function _horsEaux(eaux, a, b, c) {
+    let tris = [[a, b, c]];
+    eaux.forEach(function (w) {
+      const suite = [];
+      tris.forEach(function (t) {
+        _eventailCoins(t, w.ring).forEach(function (u) {
+          _decoupeHors([w], u[0], u[1], u[2]).forEach(function (T) { suite.push(T); });
+        });
+      });
+      tris = suite;
+    });
+    return tris;
+  }
+
+  // Boîte [x0, z0, x1, z1] d'un polygone [x, z] m.
+  function _boite(p) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    p.forEach(function (q) {
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]);
+    });
+    return [x0, z0, x1, z1];
+  }
+
+  // Sols abaissés du niveau du dessus qui débouchent ici et percent au-dessus du bassin `m` (contrat : EAU, débouché
+  // au-dessus d'une eau ; filtres de la carte, comme leur dessin) → [{ m (masse empruntée, repère du niveau de la
+  // scène), toit (bas de la roche du plancher : vue3d.js > _toitDebouche) }].
+  function _puitsSur(m) {
+    const e = _e, out = [];
+    if (!Number.isInteger(e.niveau)) return out;
+    _debouchesEmpruntes(e.niveau).forEach(function (z) {
+      const d = _masseDe(z);
+      if (!d || !d.decale || !d.perces || d.perces.aucun) return;
+      if (d.x1 < m.x0 || d.x0 > m.x1 || d.z1 < m.z0 || d.z0 > m.z1) return;
+      out.push({ m: d, toit: _toitDebouche(d) });
+    });
+    return out;
+  }
+
+  // Polygone convexe `p` ([x, z] m) privé des cases percées des débouchés `P` (_puitsSur) → polygones convexes.
+  // Coupé au contour de la zone (coins pris dedans devenus sommets) ; la part dedans, aux cases borgnes seulement
+  // (grille de la masse : vue3d.js > _percesDe).
+  function _horsPuits(P, p) {
+    let parts = [p];
+    P.forEach(function (q) {
+      const d = q.m, g = d.perces, suite = [];
+      parts.forEach(function (poly) {
+        const bo = _boite(poly);
+        if (bo[2] < d.x0 || bo[0] > d.x1 || bo[3] < d.z0 || bo[1] > d.z1) { suite.push(poly); return; }
+        for (let j = 1; j + 1 < poly.length; j++) {
+          _eventailCoins([poly[0], poly[j], poly[j + 1]], d.ring).forEach(function (u) {
+            const sd = u.map(function (v) { return _distSignee(d.ring, v[0], v[1]); });
+            if (sd.every(function (v) { return v >= 0; })) { suite.push(u); return; }
+            const dehors = _demiPoly(u, sd, true);
+            if (dehors) suite.push(dehors);
+            if (g.tout) return;
+            const dedans = sd.every(function (v) { return v < 0; }) ? u : _demiPoly(u, sd, false);
+            if (dedans) _casesBorgnes(dedans, g, suite);
+          });
+        }
+      });
+      parts = suite;
+    });
+    return parts;
+  }
+
+  // Part du polygone convexe `p` dans les cases borgnes de la grille `g` (cases percées d'un débouché), poussée dans
+  // `out`, une par case.
+  function _casesBorgnes(p, g, out) {
+    const bo = _boite(p), k = function (v, o, n) { return Math.max(0, Math.min(n - 1, Math.floor((v - o) / g.pas))); };
+    for (let i = k(bo[0], g.x0, g.nx); i <= k(bo[2], g.x0, g.nx); i++) {
+      for (let j = k(bo[1], g.z0, g.nz); j <= k(bo[3], g.z0, g.nz); j++) {
+        const c = _caseDe(g, i, j);
+        if (_perce(g, (c[0] + c[2]) / 2, (c[1] + c[3]) / 2)) continue;
+        const r = _decouperCase(p, c[0], c[1], c[2], c[3]);
+        if (r.length >= 3) out.push(r);
+      }
+    }
+  }
+
+  // Parois du puits d'un débouché `q` (_puitsSur) au-dessus du bassin `m` : le long du bord de ses cases percées (le
+  // contour de la zone, ou une case voisine borgne), du ciel du bassin (_cielBassin) au bas de la roche du plancher
+  // (q.toit), tournées vers le trou, par morceaux de EAU.paroi m, là où le bord est dans ce bassin (hors de la part
+  // d'une eau de rang plus haut). Sur le contour, au-dessus de la roche du niveau (rendu galerie), la tranche du
+  // débouché ferme déjà le haut (vue3d.js > _pansDebouche) : la paroi s'arrête au sol du niveau.
+  function _paroisPuits(lot, m, q) {
+    const e = _e, d = q.m, g = d.perces, V = g.V, sc = e.sc, s = EAU.sonde, gm = SOL.m;
+    const solDb = d.decale - d.debouche.D;
+    let n = 0;
+    _polysPerces(g).forEach(function (poly) {
+      let aire = 0;
+      for (let k = 0; k < poly.length; k++) {
+        const a = poly[k], b = poly[(k + 1) % poly.length];
+        aire += a[0] * b[1] - b[0] * a[1];
+      }
+      const sg = aire > 0 ? 1 : -1;
+      for (let k = 0; k < poly.length; k++) {
+        const a = poly[k], b = poly[(k + 1) % poly.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+        if (l < 1e-6) continue;
+        const ox = sg * dz / l, oz = -sg * dx / l, mx = (a[0] + b[0]) / 2 + ox * s, mz = (a[1] + b[1]) / 2 + oz * s;
+        const dansZone = _dansRing(d.ring, mx, mz);
+        if (dansZone && _perce(g, mx, mz)) continue;
+        const toit = !dansZone && !(V.partout || V.vide(mx * sc, mz * sc)) ? Math.min(q.toit, solDb) : q.toit;
+        const nb = Math.max(1, Math.ceil(l / EAU.paroi)), u0 = (a[0] * dx + a[1] * dz) / l;
+        for (let j = 0; j < nb; j++) {
+          const ax = a[0] + dx * j / nb, az = a[1] + dz * j / nb;
+          const bx = a[0] + dx * (j + 1) / nb, bz = a[1] + dz * (j + 1) / nb;
+          const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+          if (cx < m.x0 || cx > m.x1 || cz < m.z0 || cz > m.z1) continue;
+          if (!_dansRing(m.ring, cx, cz) || _eauCouvre(m, cx, cz)) continue;
+          const ya = Math.min(toit, _cielBassin(m, ax, az)), yb = Math.min(toit, _cielBassin(m, bx, bz));
+          if (toit - ya < 0.01 && toit - yb < 0.01) continue;
+          const ua = u0 + l * j / nb, ub = u0 + l * (j + 1) / nb;
+          lot.quad([ax, ya, az], [bx, yb, bz], [bx, toit, bz], [ax, toit, az], [-ox, 0, -oz], BLANC,
+            [ua / gm, ya / gm, ub / gm, yb / gm, ub / gm, toit / gm, ua / gm, toit / gm]);
+          n++;
+        }
+      }
+    });
+    if (n) { const E = e.eau || (e.eau = {}); E.puits = (E.puits || 0) + n; }
   }
 
   // Bassin de plus haut rang parmi `W` qui contient (x, z) m, ou null.
@@ -740,20 +908,33 @@
   }
 
   // Ciel abaissé du bassin (_cielBassin), tourné vers le bas, coordonnées de texture du plafond (monde / SOL.m).
+  // Sous un sol abaissé du niveau du dessus qui débouche ici, ouvert sur ses cases percées, avec les parois du puits
+  // (contrat : EAU, débouché au-dessus d'une eau).
   function _cielEau(lot, m) {
-    const g = SOL.m;
+    const g = SOL.m, P = _puitsSur(m);
+    const poser = function (a, b, c) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-9) return;
+      if (ny > 0) { nx = -nx; ny = -ny; nz = -nz; }
+      lot.tri(a, b, c, [nx / l, ny / l, nz / l], BLANC, [a[0] / g, a[2] / g, b[0] / g, b[2] / g, c[0] / g, c[2] / g]);
+    };
+    const haut = function (q) { return [q[0], _cielBassin(m, q[0], q[1]), q[1]]; };
     _casesBassin(m, function (poly, tris) {
-      const v = poly.map(function (q) { return [q[0], _cielBassin(m, q[0], q[1]), q[1]]; });
+      if (!P.length) {
+        const v = poly.map(haut);
+        tris.forEach(function (t) { poser(v[t[0]], v[t[1]], v[t[2]]); });
+        return;
+      }
       tris.forEach(function (t) {
-        const a = v[t[0]], b = v[t[1]], c = v[t[2]];
-        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
-        let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-        const l = Math.hypot(nx, ny, nz);
-        if (l < 1e-9) return;
-        if (ny > 0) { nx = -nx; ny = -ny; nz = -nz; }
-        lot.tri(a, b, c, [nx / l, ny / l, nz / l], BLANC, [a[0] / g, a[2] / g, b[0] / g, b[2] / g, c[0] / g, c[2] / g]);
+        _horsPuits(P, [poly[t[0]], poly[t[1]], poly[t[2]]]).forEach(function (p) {
+          const v = p.map(haut);
+          for (let j = 1; j + 1 < v.length; j++) poser(v[0], v[j], v[j + 1]);
+        });
       });
     });
+    P.forEach(function (q) { _paroisPuits(lot, m, q); });
   }
 
   // Zone d'eau `z` dessinée en bassin dans les lots `L` { trous, fond, surface, ciel, mouille } → false sans bassin
@@ -1190,7 +1371,8 @@
     // Noyée : œil jamais au-dessus de sa descente anticipée (_descenteNoyee) ; depuis un bord commun avec une eau à
     // l'air, la sienne (_descentePartage) — le plus haut des deux, comme son ciel.
     const D = m && m.eau && m.eau.descente, DP = D && m.eau.descentePartage;
-    if (D) {
+    // Sous un débouché qui perce : ciel ouvert, aucune descente anticipée (contrat : EAU, débouché).
+    if (D && !_deboucheOuvert(x, z)) {
       let p = _plafondDe(D, _distRive(m, x, z));
       if (DP) p = Math.max(p, _plafondDe(DP, _distMorceaux(m.eau.cielSources, x, z)));
       y = Math.min(y, (dy0 || 0) + p);
@@ -1202,16 +1384,32 @@
     if (m) L.pente = D ? Math.max(D.pente, DP ? DP.pente : 0) * 1.02 : EAU.oeilPente;
     let pas = (L.pente || EAU.oeilPente) * d;
     if (t - L.bouge > EAU.oeilRepos * 1000) pas += EAU.oeilVitesse * (t - L.t) / 1000;
+    // Plongeon (_plongerDansEau) : jusqu'à sa hauteur dans l'eau à EAU.plongeon m/s, sans attendre le repos.
+    if (L.plonge) pas = Math.max(pas, EAU.plongeon * (t - L.t) / 1000);
     let v = L.y + Math.max(-pas, Math.min(pas, y - L.y));
     v = Math.max(Math.min(v, haut), Math.min(bas, haut));
+    // 🩸 Le plongeon fait ses images lui-même : sans eau animée (mouvement réduit), la boucle s'endormait à mi-chemin.
+    if (L.plonge) { if (Math.abs(v - y) < 1e-3) L.plonge = false; else e.sale = true; }
     L.x = x; L.z = z; L.t = t; L.y = v;
     return v;
   }
 
-  // Ciel (m) d'une noyée sous les pieds en (x, z) m ; Infinity ailleurs (borne de _lisserOeilEau).
+  // Arrivée dans une eau par un débouché (vue3d.js > _suivreDebouche), la caméra à `y` m (repère du niveau, sa hauteur
+  // en tombant) : elle plonge de là jusqu'à sa hauteur dans l'eau, à EAU.plongeon m/s (_lisserOeilEau), jamais posée
+  // d'un coup. Pieds hors d'un bassin ou vue d'édition : rien.
+  function _plongerDansEau(y) {
+    const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc;
+    const q = e.masses && e.masses.length ? _masseSous(x, z) : null;
+    if (e.vue === "plongee" || !q || !q.m || !q.m.eau || !Number.isFinite(y)) return;
+    const t = performance.now();
+    e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true };
+  }
+
+  // Ciel (m) d'une noyée sous les pieds en (x, z) m ; Infinity ailleurs, et sous un débouché qui perce (ciel ouvert :
+  // contrat EAU, débouché) — borne de _lisserOeilEau.
   function _cielIci(x, z) {
     const m = _e.dansEau;
-    return m && m.eau && m.eau.noyee ? _cielBassin(m, x, z) : Infinity;
+    return m && m.eau && m.eau.noyee && !_deboucheOuvert(x, z) ? _cielBassin(m, x, z) : Infinity;
   }
 
   // Caméra placée à `y` m (repère du niveau), à hauteur d'yeux : sous la surface d'un bassin, la vue passe sous
@@ -1251,7 +1449,8 @@
       ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3), ciel: +_cielBassin(m, x, z).toFixed(3),
         teinte: (function (c) { return [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)]; })(_teinteEau(m, x, z)) } : null,
       sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0,
-      dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, ms: +(E.ms || 0).toFixed(1),
+      dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, puits: E.puits || 0,
+      ms: +(E.ms || 0).toFixed(1),
       anime: { vue: !!E.vue, minuterie: !!E.minuterie, images: E.images || 0, ips: EAU.ips,
         temps: +_tempsEau().value.toFixed(3) },
       materiaux: !!(e.mats && e.mats.eauVive),
@@ -1260,6 +1459,7 @@
   }
 
   Object.assign(V, { EAU, _arreterEau, _bassinDe, _bassinsDuNiveau, _bordEau, _brumeEau, _cielBassin, _eauCouvre,
-    _eauCreusee, _eauDecoupe, _etatEau, _cielIci, _lisserOeilEau, _lotsEau, _majEau, _majSousEau, _paroiSousEau,
-    _fondSous, _nappe, _planifierEau, _poserEau, _solBassin, _teteSousEau });
+    _eauCreusee, _eauDecoupe, _eauxSousDebouche, _etatEau, _cielIci, _horsEaux, _lisserOeilEau, _lotsEau, _majEau,
+    _majSousEau, _paroiSousEau, _fondSous, _nappe, _planifierEau, _plongerDansEau, _poserEau, _solBassin,
+    _teteSousEau });
 })();

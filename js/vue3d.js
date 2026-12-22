@@ -83,8 +83,9 @@
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
-    _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM, _centreScene, _cleNiveau,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
+    _planifierEau, _plongerDansEau, _solBassin, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee,
+    _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
     _guidageAttend, _hachage,
@@ -99,8 +100,9 @@
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _majEau, _planifierEau, _solBassin,
-    _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
+    _planifierEau, _plongerDansEau, _solBassin, _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin,
+    _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
     _gererVoisins,
@@ -1008,7 +1010,14 @@
   // zone : seuls ses morceaux au-dessus du trou percé descendent, le reste garde son niveau (_morceauxLigne) ; un arc
   // de soutènement tient au plafond, il ne descend pas.
   // Niveau du dessous entremêlé (D < sa hauteur) : aucune roche, le trou suit l'union des vides.
-  // Garde-fou : scripts/smoke/checkup-debouche.js.
+  // Au-dessus d'une eau du niveau du dessous (décision produit : le trou donne dans l'eau) : le fond des cases percées
+  // n'est pas dessiné sur ses bassins (_maillageMasse, vue3dEau.js > _eauxSousDebouche) : la surface de l'eau du
+  // dessous est le fond du trou, à sa hauteur ; le ciel du bassin est ouvert sous le trou et le puits a ses parois de
+  // l'eau à la roche du plancher (vue3dEau.js > _cielEau). On y tombe : la caméra plonge depuis sa hauteur de chute,
+  // sans saut (vue3dEau.js > _plongerDansEau) ; sous le trou, le vide est ouvert vers le haut (_videMasse,
+  // _deboucheOuvert).
+  // L'itinéraire n'en sait rien : une Noyée reste un obstacle dur, même par un débouché.
+  // Garde-fous : scripts/smoke/checkup-debouche.js ; au-dessus d'une eau, checkup-vue-3d.js § 61 quater.
   const DEBOUCHE = { hyst: 0.15, sonde: 0.05, eps: 0.01 };
   // pas des maillages : masseSol.js (KtaMasseSol), la règle partagée avec la fiche et l'itinéraire.
   // Ruban d'un tracé sur une masse au sol (_rubanSol) : marche (m) au-delà de laquelle on cherche un front, nombre de
@@ -1240,6 +1249,19 @@
       const m = l[i];
       if (!m.debouche || x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z)) continue;
       if (!m.decale || _perce(m.perces, x, z)) return m;
+    }
+    return null;
+  }
+
+  // Débouché du niveau du dessus, emprunté (m.decale = D), qui perce en (x, z) m au niveau de la scène, ou null : le
+  // plafond y est ouvert vers le niveau du dessus, même au-dessus d'une eau (son ciel y est ouvert : vue3dEau.js >
+  // _cielEau). Niveau actif seulement (e.masses).
+  function _deboucheOuvert(x, z) {
+    const l = (_e && _e.masses) || [];
+    for (let i = 0; i < l.length; i++) {
+      const m = l[i];
+      if (!m.decale || !m.debouche || x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1) continue;
+      if (_dansRing(m.ring, x, z) && _perce(m.perces, x, z)) return m;
     }
     return null;
   }
@@ -1530,8 +1552,10 @@
     const e = _e, dalle = _basDalleEntre(x, z), masses = !!(e.masses && e.masses.length);
     if ((!masses && dalle === Infinity) || _surPente(x, z, 0)) return Infinity;
     const q = masses ? _masseSous(x, z) : { sol: 0, m: null };
-    // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus.
-    if (q.m && q.m.decale) return Infinity;
+    // Débouché emprunté : le plafond du niveau est ouvert sur son contour, on monte vers le niveau du dessus. Jugé
+    // avant l'eau : au-dessus d'un bassin, le sol est le sien (_masseSous), mais le trou est là et le ciel du bassin y
+    // est ouvert (vue3dEau.js > _cielEau) — lire son siphon abaissait l'œil sous le trou.
+    if (q.m && (q.m.decale || (q.m.eau && _deboucheOuvert(x, z)))) return Infinity;
     // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
     // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide.
     if (q.m && q.m.eau) return q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol : dalle;
@@ -1635,14 +1659,19 @@
     const R = db ? _e.pansDebouche || (_e.pansDebouche = { roche: 0, tranche: 0, ouverts: 0, flanc: 0, marches: 0,
       percees: 0, borgnes: 0 }) : null;
     const ciel = db ? Math.min(m.decale, m.decale - db.D + db.hDessous) : 0;
+    // Au-dessus d'une eau du niveau du dessous (contrat : DEBOUCHE) : bassins sous le contour, et le fond du trou (sol
+    // du niveau du dessous) ; une pente posée plus haut garde son dessus.
+    const eaux = db ? _eauxSousDebouche(m) : null, fondDb = db ? m.decale - db.D + DEBOUCHE.eps : 0;
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
         const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
         if (dansRoche(x0, z0, x1, z1)) continue;
         const poly = _decouperCase(m.ring, x0, z0, x1, z1);
         if (poly.length < 3) continue;
+        let surEau = false;
         if (db) {
           const perce = _perceCase(m.perces, i, j);
+          surEau = perce && eaux.length > 0;
           H = function (x, z) { return solCase(perce, x, z); };
           if (perce) R.percees++; else R.borgnes++;
           // Marche : côté de la case borgne partagé avec une case percée, de la roche du plancher (au plus bas le
@@ -1670,6 +1699,16 @@
           // Eau recouverte en partie par une eau de rang plus haut : son fond s'arrête au contour de celle-ci.
           tris.forEach(function (t3) {
             _eauDecoupe(m, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
+              tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
+                [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
+            });
+          });
+        } else if (surEau) {
+          // Le trou donne dans l'eau : rien sur ses bassins, au fond du trou ; ailleurs le fond (ou la pente).
+          tris.forEach(function (t3) {
+            const a = v3[t3[0]], b = v3[t3[1]], c = v3[t3[2]];
+            if (a[1] > fondDb || b[1] > fondDb || c[1] > fondDb) { tri(a, b, c); return; }
+            _horsEaux(eaux, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
               tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
                 [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
             });
@@ -1724,6 +1763,14 @@
     return true;
   }
 
+  // Bas de la roche du plancher d'un débouché `m` (m, repère du contexte) : le plafond du niveau du dessous, ou entre
+  // deux niveaux entremêlés la face du dessous de la dalle (contrat de la dalle : la tranche du percement). Sous lui,
+  // au-dessus d'une eau, les parois du puits (vue3dEau.js > _cielEau).
+  function _toitDebouche(m) {
+    const d = m.debouche, b = m.decale, ciel = Math.min(b, b - d.D + d.hDessous);
+    return Math.min(ciel, b - _epDalleEntre(d.niveau, d.D, d.hDessous));
+  }
+
   // Bords d'un sol abaissé qui débouche (contrat : DEBOUCHE), par morceaux de `pas` m, dans le lot des pans `P`
   // ({ lot, col, tex, motif }). Repère du contexte : b = sol du niveau de la zone (m.decale), fond = b − D (sol du
   // niveau du dessous), ciel = fond + sa hauteur. Par morceau, la classe de la case juste dedans et son sol s :
@@ -1737,7 +1784,7 @@
   // etat().debouches.
   function _pansDebouche(P, m, pas, solCase) {
     const e = _e, d = m.debouche, b = m.decale, fond = b - d.D, ciel = Math.min(b, fond + d.hDessous);
-    const toit = Math.min(ciel, b - _epDalleEntre(d.niveau, d.D, d.hDessous));
+    const toit = _toitDebouche(m);
     const V = m.perces.V, R = e.pansDebouche;
     for (let i = 0; i < m.ring.length; i++) {
       const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
@@ -1879,7 +1926,7 @@
     const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
     // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
     if (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) return false;
-    const descend = !m.decale;
+    const descend = !m.decale, yOeil = e.camera ? e.camera.position.y : null;
     const cfg = window.APP_CONFIG || {};
     e.niveauLibre = d.autre;
     e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
@@ -1887,7 +1934,12 @@
     e.debouchesFranchis = (e.debouchesFranchis || 0) + 1;
     console.log("[Vue3D] sol abaissé qui débouche : passage au niveau " + d.autre);
     _reindexer();
-    if (descend) _degager();
+    if (descend) {
+      _degager();
+      // Tombé dans une eau du niveau du dessous : la caméra part d'où elle était (repère du dessous : plus haut du
+      // dénivelé) et plonge (vue3dEau.js > _plongerDansEau) ; posée d'un coup à sa hauteur dans l'eau, elle sautait.
+      if (yOeil !== null) _plongerDansEau(yOeil + d.D);
+    }
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
@@ -3225,7 +3277,8 @@
     ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
-    _dansDebouche, _caseDe, _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
+    _bitsPlansDe, _dansDebouche, _deboucheOuvert, _debouchesEmpruntes, _polysPerces, _toitDebouche, _caseDe,
+    _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,

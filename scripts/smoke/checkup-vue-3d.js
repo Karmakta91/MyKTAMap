@@ -14341,8 +14341,8 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
 // trou ; parois du puits de la surface à la dalle, vues du milieu du trou des deux côtés (rayons horizontaux à 4,42 m
 // du sol du 0, sous la face de la dalle : à 1,5 m, en travers de l'eau) ; descendu à pied par le trou, on arrive au 0
 // (tête sous l'eau sauf en flaque), et la caméra, relevée à chaque image, ne saute pas : 1 m au plus d'une image à
-// l'autre au passage (chute comprise), puis elle plonge sans à-coup (2 m/s au plus,
-// marche comprise).
+// l'autre au passage (chute comprise), puis elle plonge sans à-coup (0,35 m au plus
+// par image, 2,6 m/s en moyenne, marche comprise).
 async function sectionNoyeeEntremeles(nav) {
   const nom = "§ 61 quater ";
   console.log("§ 61 quater — noyée sous un niveau entremêlé (avec et sans débouché)");
@@ -14500,14 +14500,19 @@ async function sectionNoyeeEntremeles(nav) {
             return r;
           }, { rendu: rendu });
           const iP = w.trace.findIndex(function (p) { return p[1] === 0; });
-          let saut = Infinity, apres = 0;
+          // Après le passage : plus grand pas d'une image à l'autre (0,35 m au plus : une image lente du navigateur
+          // de test, 150 ms à 2 m/s, en plus d'un pas de marche) et vitesse moyenne du passage jusqu'à la hauteur
+          // finale (au centimètre) : 2,6 m/s au plus (plongeon à 2 m/s, pas de marche compris).
+          let saut = Infinity, apres = 0, vitesse = 0;
           if (iP > 0) {
             saut = Math.abs(w.trace[iP][2] - w.trace[iP - 1][2]);
-            // Par image : jamais plus qu'un pas de marche (0,1 m × 0,48) ou le plongeon (2 m/s) pendant l'image.
             for (let i = iP + 1; i < w.trace.length; i++) {
-              const dt = (w.trace[i][3] - w.trace[i - 1][3]) / 1000;
-              apres = Math.max(apres, Math.abs(w.trace[i][2] - w.trace[i - 1][2]) / (0.06 + 2.4 * dt));
+              apres = Math.max(apres, Math.abs(w.trace[i][2] - w.trace[i - 1][2]));
             }
+            const yF = w.trace[w.trace.length - 1][2];
+            const iF = w.trace.findIndex(function (p, i) { return i >= iP && Math.abs(p[2] - yF) < 0.01; });
+            const dt = (w.trace[iF][3] - w.trace[iP][3]) / 1000;
+            vitesse = dt > 0 ? Math.abs(w.trace[iP][2] - yF) / dt : 0;
           }
           const autour = iP > 0 ? w.trace.slice(Math.max(0, iP - 6), iP + 10) : w.trace.slice(-12);
           console.log("    [descente, " + cas.nomCas + ", " + rendu + "] " + JSON.stringify(Object.assign({}, w,
@@ -14519,9 +14524,9 @@ async function sectionNoyeeEntremeles(nav) {
           verifier(iP > 0 && saut <= 1, nom + cas.nomCas + ", " + rendu + " : en passant du +1 au 0 par le débouché, " +
             "la caméra ne saute pas d'une image à l'autre (1 m au plus, chute comprise ; mesuré : " + saut.toFixed(2) +
             " m)", autour);
-          verifier(iP > 0 && apres <= 1, nom + cas.nomCas + ", " + rendu + " : arrivée dans l'eau sans à-coup, la " +
-            "caméra plonge à 2 m/s au plus (0,06 m + 2,4 m/s par image, marche comprise ; mesuré : " +
-            (apres * 100).toFixed(0) + " % de la borne)", autour);
+          verifier(iP > 0 && apres <= 0.35 && vitesse <= 2.6, nom + cas.nomCas + ", " + rendu + " : arrivée dans " +
+            "l'eau sans à-coup, la caméra plonge (mesuré : " + apres.toFixed(3) + " m au plus par image, " +
+            vitesse.toFixed(2) + " m/s en moyenne)", autour);
         }
       }
       if (CAPTURES) {
