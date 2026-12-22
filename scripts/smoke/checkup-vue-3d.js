@@ -14330,28 +14330,26 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
 // Plan FICTIF en mémoire : niveaux 0 (6 m de haut) et +1 (sol 5 m plus haut, 2,5 m) : entremêlés, dalle par défaut
 // (0,5 m : face du dessous à 4,5 m du sol du 0). Galerie est-ouest aux deux niveaux ; eau Noyée au 0 (x ∈ [0, 16],
 // z ∈ [−4, 4]), avec ou sans sol abaissé qui débouche au +1 au-dessus du cœur de l'eau (x ∈ [6, 9], z ∈ [−1, 1]) ;
-// Profonde et Flaque au même endroit, sans débouché.
+// Profonde et Flaque au même endroit, avec et sans débouché.
 // Trois rendus. Rayons verticaux depuis le +1 (au-dessus de la rive, de l'eau, du débouché) et depuis le 0 (dans
 // l'eau, sous la dalle et sous le débouché). Exigé : vu du +1, hors du débouché, son sol (y = 0) est le premier touché
 // vers le bas et rien n'est entre son sol et son plafond ; vu du 0, le ciel de l'eau reste sous la face du dessous de
 // la dalle (4,5 m), sans double surface ; le ciel est le même vu des deux niveaux (vue3dNiveaux.js > _dallesVoisin :
-// le voisin du dessous construit avec les dalles au-dessus de lui) ; descendu à pied par le trou, on arrive au 0, la
-// tête sous l'eau. Débouché au-dessus de l'eau (pas encore corrigé : NOYEE_DEBOUCHE) : vu du +1, l'eau du 0 au fond
-// du trou (surface à −5,03), sans couvercle ni ciel dessous ; vu du 0 sous le trou, rien entre la surface et le haut
-// du trou ; la caméra ne saute pas (1 m au plus) en passant au 0. Relevés en « • attendu » tant que
-// KTA_V3D_DEBOUCHE_EAU=1 ne les exige pas (la suite reste verte).
-const NOYEE_DEBOUCHE = process.env.KTA_V3D_DEBOUCHE_EAU === "1";
-function attenduDebouche(c, msg, detail) {
-  if (NOYEE_DEBOUCHE || c) { verifier(c, msg, detail); return; }
-  console.log("  • attendu (débouché au-dessus d'une eau, KTA_V3D_DEBOUCHE_EAU=1 pour l'exiger) : " + msg +
-    (detail !== undefined ? " " + JSON.stringify(detail).slice(0, 300) : ""));
-}
+// le voisin du dessous construit avec les dalles au-dessus de lui). Débouché au-dessus de l'eau (le trou donne dans
+// l'eau : vue3d.js > DEBOUCHE, vue3dEau.js > _cielEau) : vu du +1, l'eau du 0 au fond du trou (surface à −5,03, celle
+// de l'eau du dessous), ni couvercle ni ciel dessous ; vu du 0 sous le trou, rien entre la surface et le haut du
+// trou ; parois du puits de la surface à la dalle, vues du milieu du trou des deux côtés (rayons horizontaux à 4,42 m
+// du sol du 0, sous la face de la dalle : à 1,5 m, en travers de l'eau) ; descendu à pied par le trou, on arrive au 0
+// (tête sous l'eau sauf en flaque), et la caméra, relevée à chaque image, ne saute pas : 1 m au plus d'une image à
+// l'autre au passage (chute comprise), puis elle plonge sans à-coup (2 m/s au plus,
+// marche comprise).
 async function sectionNoyeeEntremeles(nav) {
   const nom = "§ 61 quater ";
   console.log("§ 61 quater — noyée sous un niveau entremêlé (avec et sans débouché)");
   for (const cas of [{ nomCas: "sans débouché", deb: false, cran: "noyee" },
     { nomCas: "avec débouché", deb: true, cran: "noyee" }, { nomCas: "profonde", deb: false, cran: "profonde" },
-    { nomCas: "flaque", deb: false, cran: "flaque" }]) {
+    { nomCas: "flaque", deb: false, cran: "flaque" }, { nomCas: "profonde avec débouché", deb: true, cran: "profonde" },
+    { nomCas: "flaque avec débouché", deb: true, cran: "flaque" }]) {
     const t = await pageNiveauxFictifs(nav, "v3d-checkup-noyee-entre", [0, 1], { "0": -10, "1": -5 },
       { "0": 6, "1": 2.5 }, function () {}, { reducedMotion: "reduce" });
     const page = t.page;
@@ -14393,13 +14391,15 @@ async function sectionNoyeeEntremeles(nav) {
               }
             });
           }
-          return { niveau: e.niveau, bassins: e.eau.bassins, bord: bord, rayons: q.rayons.map(function (r) {
+          // Rayon [x, z, y0, sens vertical] ; un 5e terme [dx, 0, dz] le tire à l'horizontale.
+          return { niveau: e.niveau, bassins: e.eau.bassins, bord: bord, puits: e.eau.puits,
+            rayons: q.rayons.map(function (r) {
             const p = P(r[0], r[1]);
-            const f = K.rayon(p.x, p.y, r[2], [0, r[3], 0]).faces.filter(function (o) {
+            const f = K.rayon(p.x, p.y, r[2], r[4] || [0, r[3], 0]).faces.filter(function (o) {
               return o.dist > 0.005 && o.famille !== "rubans";
             });
             return { x: r[0], y0: r[2], faces: f.slice(0, 4).map(function (o) {
-              return { y: +o.y.toFixed(3), mat: o.mat, famille: o.famille, voisin: o.voisin };
+              return { y: +o.y.toFixed(3), dist: +o.dist.toFixed(3), mat: o.mat, famille: o.famille, voisin: o.voisin };
             }) };
           }) };
         }, a);
@@ -14408,14 +14408,16 @@ async function sectionNoyeeEntremeles(nav) {
       const aY = function (r, y) { const f = premier(r); return typeof f.y === "number" && Math.abs(f.y - y) < 0.05; };
       for (const rendu of ["galerie", "mixte", "structures"]) {
         // Vu du +1 (repère du +1) : vers le bas au-dessus de la rive (x = 0,3 ; 1) et de l'eau (4) ; vers le haut
-        // depuis 2 cm au-dessus de son sol près de la rive ; vers le bas dans le débouché (7,5).
+        // depuis 2 cm au-dessus de son sol près de la rive ; vers le bas dans le débouché (7,5) ; du milieu du trou,
+        // 8 cm sous la face de la dalle, vers l'est et vers l'ouest (parois du puits à 1,5 m).
         const r1 = await tirer({ rendu: rendu, niv: 1, x: -3, bord: true, rayons: [[0.3, 1, 1.7, -1], [1, 1, 1.7, -1],
           [4, 1, 1.7, -1], [0.3, 1, 0.02, 1], [1, 1, 0.02, 1], [-0.3, 1, 0.02, 1], [7.5, 0.5, 1.7, -1],
-          [3, 1, 1.7, -1], [12, 1, 1.7, -1]] });
+          [3, 1, 1.7, -1], [12, 1, 1.7, -1], [7.5, 0.5, -0.58, 0, [1, 0, 0]], [7.5, 0.5, -0.58, 0, [-1, 0, 0]]] });
         // Vu du 0 (repère du 0) : vers le haut depuis 2 cm sous la surface près de la rive et sous la dalle hors du
-        // débouché ; sous le débouché (7,5), depuis 1 cm sous la surface.
+        // débouché ; sous le débouché (7,5), depuis 1 cm sous la surface ; les mêmes rayons horizontaux (4,42 m).
         const r0 = await tirer({ rendu: rendu, niv: 0, x: -3, rayons: [[0.3, 1, -0.05, 1], [1, 1, -0.1, 1],
-          [3, 1, -0.2, 1], [12, 1, 0.3, 1], [7.5, 0.5, -0.01, 1]] });
+          [3, 1, -0.2, 1], [12, 1, 0.3, 1], [7.5, 0.5, -0.01, 1], [7.5, 0.5, 4.42, 0, [1, 0, 0]],
+          [7.5, 0.5, 4.42, 0, [-1, 0, 0]]] });
         console.log("    [" + cas.nomCas + ", " + rendu + "] du +1 : " + JSON.stringify(r1));
         console.log("    [" + cas.nomCas + ", " + rendu + "] du 0 : " + JSON.stringify(r0));
         const solHaut = [0, 1, 2].every(function (i) { return aY(r1.rayons[i], 0); });
@@ -14447,17 +14449,31 @@ async function sectionNoyeeEntremeles(nav) {
         }),
           nom + cas.nomCas + ", " + rendu + " : le ciel de l'eau est le même vu du 0 et vu du +1 (x = 3 et 12)", memes);
         if (!cas.deb) continue;
+        // Le trou donne dans l'eau : sa surface au niveau de celle de l'eau du dessous (−5,03 vu du +1), aucun
+        // couvercle de pierre au-dessus, aucun ciel de l'eau (pierre mouillée ou plafond du voisin) sous le trou.
         const f1 = r1.rayons[6].faces;
-        attenduDebouche(!!f1[0] && f1[0].famille === "eau" && Math.abs(f1[0].y + 5.03) < 0.05 &&
-          !f1.some(function (o) { return o.mat === "cielMouille"; }),
-        nom + rendu + " : vu du +1 dans le débouché, l'eau du 0 au fond du trou (surface à −5,03), ni couvercle ni " +
-          "ciel du siphon dessous", r1.rayons[6]);
+        verifier(!!f1[0] && f1[0].famille === "eau" && Math.abs(f1[0].y + 5.03) < 0.02 &&
+          !f1.some(function (o) { return o.mat === "cielMouille" || (o.famille === "plafond" && o.voisin === 0); }),
+        nom + cas.nomCas + ", " + rendu + " : vu du +1 dans le débouché, l'eau du 0 au fond du trou (surface à " +
+          "−5,03), ni couvercle ni ciel de l'eau dessous", r1.rayons[6]);
         const f0 = r0.rayons[4].faces[0] || {};
-        attenduDebouche(f0.y > 4.5 + 0.01, nom + rendu + " : vu du 0 sous le débouché, rien entre la surface " +
-          "de l'eau et le haut du trou (ni couvercle à 0, ni ciel du siphon)", r0.rayons[4]);
+        verifier(f0.y > 4.5 + 0.01, nom + cas.nomCas + ", " + rendu + " : vu du 0 sous le débouché, rien entre la " +
+          "surface de l'eau et le haut du trou (ni couvercle à 0, ni ciel de l'eau)", r0.rayons[4]);
+        // Parois du puits, de l'eau à la dalle : touchées à 1,5 m du milieu du trou, des deux côtés, vues des deux
+        // niveaux (ciel de l'eau : famille plafond).
+        const paroi = function (r, voisin) {
+          const f = r.faces[0] || {};
+          return f.famille === "plafond" && f.voisin === voisin && Math.abs(f.dist - 1.5) < 0.05;
+        };
+        verifier(paroi(r0.rayons[5], null) && paroi(r0.rayons[6], null) && paroi(r1.rayons[9], 0) &&
+          paroi(r1.rayons[10], 0) && r0.puits > 0, nom + cas.nomCas + ", " + rendu + " : parois du puits de l'eau à " +
+          "la dalle, à 1,5 m du milieu du trou des deux côtés, vues du 0 et du +1",
+        { du0: r0.rayons.slice(5, 7), du1: r1.rayons.slice(9, 11), puits: r0.puits });
       }
       if (cas.deb) {
-        // Descendu à pied par le trou depuis le +1 : arrivée au 0, la tête sous l'eau.
+        // Descendu à pied par le trou depuis le +1 : arrivée au 0 (la tête sous l'eau, sauf en flaque). Hauteur de la
+        // caméra relevée à CHAQUE image, dans le repère du 0 (le +1 est 5 m plus haut).
+        const sousVoulu = cas.cran !== "flaque";
         for (const rendu of ["galerie", "mixte", "structures"]) {
           const w = await page.evaluate(async function (q) {
             const K = window.KtaVue3D;
@@ -14466,33 +14482,46 @@ async function sectionNoyeeEntremeles(nav) {
             K.reglerNiveauxVus("voisins");
             await window.__fxImages(30);
             const trace = [];
-            for (let i = 0; i < 40 && K.etat().niveau !== 0; i++) {
-              K.avancer(0.2);
-              await window.__fxImages(4);
-              const e = K.etat();
-              trace.push([window.__fxRel(e.pos)[0], e.niveau, +e.cameraY.toFixed(2)]);
-            }
-            for (let i = 0; i < 10; i++) { K.avancer(0.1); await window.__fxImages(4); }
-            await window.__fxImages(90);
+            const relever = async function (n) {
+              for (let k = 0; k < n; k++) {
+                await window.__fxImages(1);
+                const e = K.etat();
+                trace.push([window.__fxRel(e.pos)[0], e.niveau, +(e.cameraY + (e.niveau === 1 ? 5 : 0)).toFixed(3),
+                  Math.round(performance.now())]);
+              }
+            };
+            for (let i = 0; i < 40 && K.etat().niveau !== 0; i++) { K.avancer(0.2); await relever(4); }
+            for (let i = 0; i < 10; i++) { K.avancer(0.1); await relever(4); }
+            await relever(90);
             const e = K.etat();
             const r = { niveau: e.niveau, pos: window.__fxRel(e.pos), cameraY: +e.cameraY.toFixed(3), sous: e.eau.sous,
-              ici: e.eau.ici, sol: e.masses.sol, vide: e.masses.vide, trace: trace.slice(-8) };
+              ici: e.eau.ici, sol: e.masses.sol, vide: e.masses.vide, trace: trace };
             window.ktaSetActiveLevel(0);
             return r;
           }, { rendu: rendu });
-          console.log("    [descente, " + rendu + "] " + JSON.stringify(w));
-          verifier(w.niveau === 0 && w.sous === true, nom + rendu + " : descendu à pied par le débouché depuis le +1," +
-            " on arrive au 0 la tête sous l'eau", w);
-          // Hauteur de la caméra dans le repère du 0 (le +1 est 5 m plus haut) au pas où la scène change de niveau
-          // (4 images de chute comprises : 1 m au plus).
-          let saut = 0;
-          for (let i = 1; i < w.trace.length; i++) {
-            const a = w.trace[i - 1], b = w.trace[i];
-            if (a[1] === b[1]) continue;
-            saut = Math.abs((b[2] + (b[1] === 1 ? 5 : 0)) - (a[2] + (a[1] === 1 ? 5 : 0)));
+          const iP = w.trace.findIndex(function (p) { return p[1] === 0; });
+          let saut = Infinity, apres = 0;
+          if (iP > 0) {
+            saut = Math.abs(w.trace[iP][2] - w.trace[iP - 1][2]);
+            // Par image : jamais plus qu'un pas de marche (0,1 m × 0,48) ou le plongeon (2 m/s) pendant l'image.
+            for (let i = iP + 1; i < w.trace.length; i++) {
+              const dt = (w.trace[i][3] - w.trace[i - 1][3]) / 1000;
+              apres = Math.max(apres, Math.abs(w.trace[i][2] - w.trace[i - 1][2]) / (0.06 + 2.4 * dt));
+            }
           }
-          attenduDebouche(saut <= 1, nom + rendu + " : en passant du +1 au 0 par le débouché, la caméra ne saute pas " +
-            "(1 m au plus, chute comprise ; mesuré : " + saut.toFixed(2) + " m)", w.trace);
+          const autour = iP > 0 ? w.trace.slice(Math.max(0, iP - 6), iP + 10) : w.trace.slice(-12);
+          console.log("    [descente, " + cas.nomCas + ", " + rendu + "] " + JSON.stringify(Object.assign({}, w,
+            { trace: autour, fin: w.trace.slice(-3) })));
+          verifier(w.niveau === 0 && w.sous === sousVoulu, nom + cas.nomCas + ", " + rendu + " : descendu à pied par " +
+            "le débouché depuis le +1, on arrive au 0" +
+            (sousVoulu ? " la tête sous l'eau" : " (flaque : tête à l'air)"),
+          { niveau: w.niveau, sous: w.sous, cameraY: w.cameraY, sol: w.sol, fin: w.trace.slice(-3) });
+          verifier(iP > 0 && saut <= 1, nom + cas.nomCas + ", " + rendu + " : en passant du +1 au 0 par le débouché, " +
+            "la caméra ne saute pas d'une image à l'autre (1 m au plus, chute comprise ; mesuré : " + saut.toFixed(2) +
+            " m)", autour);
+          verifier(iP > 0 && apres <= 1, nom + cas.nomCas + ", " + rendu + " : arrivée dans l'eau sans à-coup, la " +
+            "caméra plonge à 2 m/s au plus (0,06 m + 2,4 m/s par image, marche comprise ; mesuré : " +
+            (apres * 100).toFixed(0) + " % de la borne)", autour);
         }
       }
       if (CAPTURES) {
@@ -14524,9 +14553,28 @@ async function sectionNoyeeEntremeles(nav) {
                 await page.mouse.up();
               }
               await page.evaluate(function () { return window.__fxImages(40); });
-              const cle = cas.deb ? "debouche" : cas.cran === "noyee" ? "sans" : cas.cran;
+              const cle = cas.deb ? "debouche" + (cas.cran === "noyee" ? "" : "-" + cas.cran)
+                : cas.cran === "noyee" ? "sans" : cas.cran;
               await capture(page, "noyee-entre-" + cle + "-" + rendu + "-" + v[0] + "-" + vp[0]);
             }
+            if (!cas.deb) continue;
+            // Descente par le trou : juste arrivé au 0 (6 images après le passage), puis la caméra posée.
+            const cleD = "noyee-entre-debouche" + (cas.cran === "noyee" ? "" : "-" + cas.cran) + "-" + rendu;
+            await page.evaluate(async function (q) {
+              const K = window.KtaVue3D;
+              window.ktaSetActiveLevel(1);
+              await window.__fxOuvrir(5, 0, 90, 1, q.rendu);
+              K.reglerNiveauxVus("voisins");
+              K.reglerPortee(100);
+              K.reglerPleinJour(true);
+              if (K.etat().vue === "plongee") K.basculerVue();
+              await window.__fxImages(60);
+              for (let i = 0; i < 40 && K.etat().niveau !== 0; i++) { K.avancer(0.2); await window.__fxImages(4); }
+              await window.__fxImages(6);
+            }, { rendu: rendu });
+            await capture(page, cleD + "-descente-arrivee-" + vp[0]);
+            await page.evaluate(function () { return window.__fxImages(150); });
+            await capture(page, cleD + "-descente-posee-" + vp[0]);
           }
         }
         await page.evaluate(function () { window.KtaVue3D.reglerPleinJour(false); window.ktaSetActiveLevel(0); });
