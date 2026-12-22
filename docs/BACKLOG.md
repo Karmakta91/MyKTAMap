@@ -168,8 +168,3 @@
   bassin ni ciel abaissé, retenu par ses fronts ; repère 2D, obstacle dur pour l'itinéraire. L, 3 à 5 jours ; ne remplace
   pas les correctifs du bassin. QCM à faire (le débouché au-dessus d'une eau est traité).
   `id: niveau-noye`
-
-- **Vue 3D, animations réduites : caméra qui reste en l'air dans l'eau au repos** — ✅ vu (22/12/2026, lot
-  vue3d-debouche-eau, bloquée à 0,29 m) : avec la réduction des animations, l'eau n'est pas animée et rien ne redemande
-  d'image au repos ; le lissage de l'œil s'arrête jusqu'au prochain geste (le plongeon, lui, redemande ses images).
-  `id: vue3d-eau-repos-anim-reduite`

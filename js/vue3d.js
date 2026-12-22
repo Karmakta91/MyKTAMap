@@ -2962,8 +2962,10 @@
   // à construire, données en attente de la fin de leur rafale, mini-carte ou guidage en retard sur la place (leur
   // cadence), greffe posée (surImage et
   // veille du refus de terrain à chaque image, comme avant). Sinon la boucle s'endort : aucune image JS.
-  // Seule exception au repos : de l'eau en vue (vue3dEau.js > _planifierEau) redemande une image par minuterie, à
-  // EAU.ips images par seconde au plus ; rien sans eau à l'écran, page cachée ou vue fermée.
+  // Exceptions au repos : de l'eau en vue (vue3dEau.js > _planifierEau) redemande une image par minuterie, à
+  // EAU.ips images par seconde au plus ; rien sans eau à l'écran, page cachée ou vue fermée. L'œil lissé dans
+  // l'eau pas encore à sa hauteur (vue3dEau.js > _lisserOeilEau) : une minuterie à la fin du délai de repos, puis
+  // `sale` jusqu'à l'arrivée.
   // Réveil (_reveiller, une image demandée) : toute écriture vraie d'un drapeau d'état (`sale`, filtres, itinéraire,
   // ronds, distance, guidage, scène, données, mini-carte : _armerReveil, posé par vue3dApi.js > ouvrir et
   // vue3dOutils.js > _monterMiniCarte), tout geste, touche, saisie ou molette sur le document, taille ou orientation

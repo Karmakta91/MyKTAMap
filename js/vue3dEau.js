@@ -1384,15 +1384,28 @@
     if (m) L.pente = D ? Math.max(D.pente, DP ? DP.pente : 0) * 1.02 : EAU.oeilPente;
     let pas = (L.pente || EAU.oeilPente) * d;
     // 🩸 Rattrapage au repos compté depuis la fin du délai, pas depuis l'image d'avant : sinon une image lente
-    // (0,4 s, WebKit sans carte graphique) y ajoute le délai lui-même et la caméra saute de tout son retard d'un coup.
+    // (0,4 s, WebKit sans carte graphique) ou la minuterie ci-dessous y ajoute le délai lui-même et la caméra saute
+    // de tout son retard d'un coup.
     const repos = L.bouge + EAU.oeilRepos * 1000;
     if (t > repos) pas += EAU.oeilVitesse * (t - Math.max(L.t, repos)) / 1000;
     // Plongeon (_plongerDansEau) : jusqu'à sa hauteur dans l'eau à EAU.plongeon m/s, sans attendre le repos.
     if (L.plonge) pas = Math.max(pas, EAU.plongeon * (t - L.t) / 1000);
+    const cible = Math.max(Math.min(y, haut), Math.min(bas, haut));
     let v = L.y + Math.max(-pas, Math.min(pas, y - L.y));
     v = Math.max(Math.min(v, haut), Math.min(bas, haut));
-    // 🩸 Le plongeon fait ses images lui-même : sans eau animée (mouvement réduit), la boucle s'endormait à mi-chemin.
-    if (L.plonge) { if (Math.abs(v - y) < 1e-3) L.plonge = false; else e.sale = true; }
+    L.cible = cible;
+    // 🩸 Le lissage fait ses images lui-même tant que l'œil n'est pas arrivé (cible bornée : une hauteur hors des
+    // bornes ne s'atteint jamais) : sans eau animée (mouvement réduit), la boucle s'endormait à mi-chemin, l'œil
+    // suspendu jusqu'au prochain geste. Pendant le délai de repos, rien ne bouge : une seule minuterie à sa fin, pas
+    // d'images ; arrivé, plus rien n'en redemande (la boucle se rendort).
+    if (Math.abs(v - cible) < 1e-3) L.plonge = false;
+    else if (L.plonge || t > repos) e.sale = true;
+    else if (!L.reveil) {
+      L.reveil = setTimeout(function () {
+        L.reveil = 0;
+        if (_e === e && e.oeilEau === L) e.sale = true;
+      }, repos - t + 1);
+    }
     L.x = x; L.z = z; L.t = t; L.y = v;
     return v;
   }
@@ -1456,6 +1469,8 @@
       ms: +(E.ms || 0).toFixed(1),
       anime: { vue: !!E.vue, minuterie: !!E.minuterie, images: E.images || 0, ips: EAU.ips,
         temps: +_tempsEau().value.toFixed(3) },
+      oeil: e.oeilEau ? { y: +e.oeilEau.y.toFixed(4), plonge: !!e.oeilEau.plonge,
+        cible: Number.isFinite(e.oeilEau.cible) ? +e.oeilEau.cible.toFixed(4) : null } : null,
       materiaux: !!(e.mats && e.mats.eauVive),
       boucleImages: _boucle().images
     };

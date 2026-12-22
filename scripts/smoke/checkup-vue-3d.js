@@ -15066,6 +15066,37 @@ async function sectionEau(nav) {
     }, { x: Z.g[0] - 3 });
     verifier(r.images === 0 && r.boucle === 0 && r.vue === true && r.bassins === 7,
       nom + "mouvement réduit demandé par l'appareil : eau en vue mais immobile au repos (aucune image)", r);
+    // Arrêté sur la berge d'une noyée courte, l'œil en retard sur sa hauteur (lissage : 0,111 m au plus par 0,1 m
+    // de marche) : sans aucun geste, la caméra la rejoint (vue3dEau.js > _lisserOeilEau fait ses images), à la
+    // hauteur qu'elle a quand on ouvre la vue à cette place, puis la boucle se rendort (ni image ni eau animée).
+    const lisse = await t.page.evaluate(async function (q) {
+      const K = window.KtaVue3D;
+      const attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      const lire = function () {
+        const e = K.etat();
+        return { y: e.cameraY, oeil: e.eau.oeil, b: e.boucle.images, a: e.eau.anime.images,
+          x: window.__fxRel(e.pos)[0] };
+      };
+      await window.__fxOuvrir(q.x0, 0, 90, 0, "galerie");
+      for (let i = 0; i < q.n; i++) { K.avancer(0.1); await window.__fxImages(2); }
+      const arret = lire();
+      await attendre(2500);
+      const repos = lire();
+      await attendre(1500);
+      const dort = lire();
+      await window.__fxOuvrir(repos.x, 0, 90, 0, "galerie");
+      const exacte = K.etat().cameraY;
+      await K.fermer();
+      return { arret: arret, repos: repos, dort: dort, exacte: exacte,
+        images: repos.b - arret.b, imagesDort: dort.b - repos.b, eauDort: dort.a - repos.a };
+    }, { x0: Z.cn[0] - 2, n: 38 });
+    const retard0 = lisse.arret.oeil ? lisse.arret.y - lisse.arret.oeil.cible : 0;
+    verifier(retard0 > 0.05 && Math.abs(lisse.repos.y - lisse.exacte) < 0.002 && lisse.images > 0 &&
+      lisse.imagesDort === 0 && lisse.eauDort === 0,
+      nom + "mouvement réduit : arrêté l'œil " + retard0.toFixed(3) + " m au-dessus de sa hauteur (berge d'une " +
+      "noyée courte), la caméra la rejoint sans geste (" + lisse.images + " images, à " +
+      Math.abs(lisse.repos.y - lisse.exacte).toFixed(4) + " m de la hauteur d'une vue ouverte là), puis aucune image",
+      lisse);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page (mouvement réduit)", t.erreurs.slice(0, 4));
   } finally {
     await t.ctx.close();
