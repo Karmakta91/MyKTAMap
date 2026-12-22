@@ -168,8 +168,3 @@
   bassin ni ciel abaissé, retenu par ses fronts ; repère 2D, obstacle dur pour l'itinéraire. L, 3 à 5 jours ; ne remplace
   pas les correctifs du bassin. QCM à faire (le débouché au-dessus d'une eau est traité).
   `id: niveau-noye`
-
-- **Checkup § 61 quater : vitesse du plongeon instable en flaque avec débouché** — ✅ vu (22/12/2026, lot
-  vue3d-eau-suites, sur la base aussi : 0,65 à 2,92 m/s, 4 rouges sur 15) : la hauteur finale (1,45 m) n'est pas le bas
-  du plongeon (1,39 m), l'arrivée se lit au croisement, à l'image près. Mesurer la vitesse sur une fenêtre d'images.
-  `id: checkup-plongeon-flaque`

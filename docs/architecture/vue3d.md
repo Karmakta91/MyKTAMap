@@ -1621,7 +1621,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   trou (surface à sa hauteur), ni couvercle ni ciel dessous ; vu du dessous, rien entre la surface et le haut du trou ;
   parois du puits touchées à 1,5 m des deux côtés (rayons horizontaux, des deux niveaux) ; descendu à pied par le
   débouché (tête sous l'eau sauf en flaque), caméra relevée à chaque image : 1 m au plus au passage, chute comprise,
-  puis plongeon à 2 m/s au plus ; trois rendus. Itinéraire d'une noyée :
+  puis plongeon sans à-coup (0,35 m au plus par image, 2,6 m/s en moyenne de la descente jusqu'à son point le plus
+  bas, marche comprise : `vitesseDescente`, jamais au croisement de la hauteur finale) ; trois rendus. Itinéraire
+  d'une noyée :
   `scripts/check-iti-passages.js`.
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
