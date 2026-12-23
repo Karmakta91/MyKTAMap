@@ -42,7 +42,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 |---|---|
 | Affichage plan image haute résolution (tiling runtime V1, 5 presets) | `map.js`, `tiling.js`, `config.js` |
 | **Tuiles V2** build-time type Google Maps (4 niveaux de zoom, WebP/PNG si source transparente) | `createConf.js > _genererTuilesV2`, `tiling.js` |
-| **Multi-niveau (M-LVL)** : étages, jonctions interniveau (fiche : note, niveaux reliés, suppression), filtre de niveau, niveau d'un objet modifiable, sol / hauteur de galerie / écart par niveau (Générateur, ⚙️ Réglages) | `interface.js`, `config.js`, `convertirObjet.js`, `profondeurNiveaux.js` |
+| **Multi-niveau (M-LVL)** : étages, jonctions interniveau (fiche : note, niveaux reliés, suppression), filtre de niveau, niveau d'un objet modifiable, sol / hauteur de galerie / écart par niveau (Générateur, ⚙️ Réglages), niveau **noyé** (obstacle dur de l'itinéraire, vague sur la pastille) | `interface.js`, `config.js`, `convertirObjet.js`, `profondeurNiveaux.js`, `pathfinder.js` |
 | Calques image (légende, surimpressions) + calibration 2 points | `map.js`, `imageLayerCalibration*.js` |
 | Calques de données (`devmap-data` JSON) | `utils.js > ajouterPointsDepuisJSON` |
 | Points d'intérêt : tags, notes, photos IDB (ré-encodées sans EXIF) | `editor.js`, `photos.js`, `photoViewer.js` |
@@ -640,6 +640,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-reperes-releves.js` | Repères relevés : format du fichier qui dérive, fusion par uid fausse (plus ancien gagnant, repère supprimé qui ressuscite, deux repères pour un même point), relevé loin du plan écrit sans question (500 m), avertissement de la fiche au mauvais seuil, GPS jugé stable trop tôt ; câblage (session, fiche, Générateur, plan serveur déclaré) et dictionnaires | pre-commit |
 | `check-zones-cout.js` | Zone Comblé ou effondrée devenue bloquante, plus évitée quand un autre chemin existe, traversée sans le dire, distance gonflée par son coût, ou `inaccessible` plus dure | pre-commit |
 | `check-iti-passages.js` | Passage bas, chatière ou eau (tout cran) qui bloque l'itinéraire, n'est plus contourné quand sa case est cochée, n'est plus dit, ralentissement faux ; hauteur de chatière ou cran d'eau mal lus | pre-commit |
+| `check-niveau-noye.js` | Niveau noyé que l'itinéraire traverse (tracé du niveau, jonction ou POI de passage qui y arrive ou le traverse sans s'y arrêter), levé par autre chose que la case de la fenêtre Itinéraire (urgence, Évacuer, Secours, inter-plans), échec qui ne le nomme plus ; C15 de « Vérifier le plan » qui compte autrement que le graphe | pre-commit |
 | `check-popups-natives.js` | `alert` / `confirm` / `prompt` natifs (cliquet à 0) | pre-commit |
 | `check-telechargement.js` | Lien `download` posé à la main, jsPDF `.save()`, `saveAs`, partage de fichiers hors `ktaFichier.js` ; exceptions nommées au nombre exact (cliquet) | pre-commit |
 | `check-fenetres-main.js` | Fenêtre fabriquée à la main (overlay `kta-readme-modal-overlay` posé hors `window.ktaFenetre`), cliquet ; `ktaFenetre.js` chargé avant `utils.js` | pre-commit |
@@ -851,6 +852,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-distance-totale.js` | 📏 Distance totale : niveau affiché compté, case « Tous les niveaux » retenue par plan, changement de niveau, 3D, plan à un niveau |
 | `smoke/checkup-volume-exploite.js` | ⛏️ Volume exploité : secteur ♦️, piliers de session et de calque coupés, remblais, hauteur retenue pour le niveau mesuré |
 | `smoke/checkup-niveaux-verticaux.js` | Sol, hauteur et écart par niveau : Générateur (ZIP rouvert puis relu), `getNiveauVertical`, ⚙️ Réglages (écart négatif saisi et signalé, pref, ↺), téléphone |
+| `smoke/checkup-niveau-noye.js` | Niveau noyé, Chromium et WebKit, 1024 et 390 px : colonne « Noyé » du Générateur (ZIP rouvert puis relu) et des Réglages (pref), badge vague de la pastille et de la fenêtre Niveaux, message à l'arrivée, itinéraire refusé qui le dit, C15, vue 3D qui s'ouvre |
 | `smoke/checkup-rendu-3d-defaut.js` | Rendu 3D par défaut d'un plan : Générateur (champ, ZIP généré relu), vue 3D ouverte sur le rendu du plan-config, choix retenu prioritaire après rechargement, repli Mixte (absent, inconnu) |
 | `smoke/mesure-ouverture-3d.js` | Outil de mesure : première ouverture de la vue 3D en téléphone émulé (processeur ×4, relevé fictif) — fichiers prêts, analyse et exécution des scripts, ouverture, première image ; médiane de N passages |
 | `smoke/checkup-visionneuse-pdf.js` | Visionneuse PDF : Mode Histoire et Carnet (12 pages jsPDF, canvas non blanc, rendu paresseux, zoom bouton et Ctrl + molette, plein écran, libération à la fermeture), appareil sans les API du build moderne (pas de visionneuse, jamais d'iframe : « Ouvrir / Enregistrer » ou lien), hors ligne par le précache (Chromium) ; WebKit sans Carnet ni hors ligne (limites du banc) |

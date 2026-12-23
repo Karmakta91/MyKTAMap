@@ -735,6 +735,7 @@
     let scale = null;   // px/mètre du plan distant (cfg.tracking.scale) — nécessaire
                         // pour sommer les legs en MÈTRES (⚠️ les px de deux plans n'ont pas la même échelle)
     let profondeursCfg = null;   // cfg.plan.niveauxProfondeur du plan distant
+    let noyesCfg = null, multiCfg = false;   // cfg.plan.niveauxNoye et cfg.plan.multiLevel du plan distant
     function _absorber(objRoads, objZones, objStructures) {
       (objRoads || []).forEach(function(r) {
         if (r && Array.isArray(r.points) && r.points.length >= 2 && r.type !== "itinerary") roads.push(r);
@@ -758,7 +759,10 @@
       if (plan.type === "server" && plan.path && !plan.zip) {
         const cfg = await (await fetch(plan.path + "/plan-config.json", { cache: "no-cache" })).json();
         if (cfg && cfg.tracking && Number.isFinite(cfg.tracking.scale) && cfg.tracking.scale > 0) scale = cfg.tracking.scale;
-        if (cfg && cfg.plan) profondeursCfg = cfg.plan.niveauxProfondeur;
+        if (cfg && cfg.plan) {
+          profondeursCfg = cfg.plan.niveauxProfondeur;
+          noyesCfg = cfg.plan.niveauxNoye; multiCfg = cfg.plan.multiLevel === true;
+        }
         const layers = (cfg && cfg.dataLayers) || [];
         for (let i = 0; i < layers.length; i++) {
           try {
@@ -780,7 +784,10 @@
             const baseDir = cfgFile.name.replace(/plan-config\.json$/, "");
             const cfg = JSON.parse(await cfgFile.async("string"));
             if (cfg && cfg.tracking && Number.isFinite(cfg.tracking.scale) && cfg.tracking.scale > 0) scale = cfg.tracking.scale;
-            if (cfg && cfg.plan) profondeursCfg = cfg.plan.niveauxProfondeur;
+            if (cfg && cfg.plan) {
+              profondeursCfg = cfg.plan.niveauxProfondeur;
+              noyesCfg = cfg.plan.niveauxNoye; multiCfg = cfg.plan.multiLevel === true;
+            }
             const layers = (cfg && cfg.dataLayers) || [];
             for (let i = 0; i < layers.length; i++) {
               const f = zip.file(baseDir + layers[i].file) || zip.file(layers[i].file);
@@ -813,7 +820,11 @@
     } else if (profondeursCfg && typeof profondeursCfg === "object") {
       profondeurs = profondeursCfg;
     }
-    return { roads: roads, zones: zones, murs: murs, scale: scale, profondeurs: profondeurs };
+    // Niveaux noyés du plan distant : même résolution que le plan ouvert (config.js > niveauxNoyesDe), plan
+    // multi-niveau seulement ; obstacle dur jamais levé pour l'inter-plans (pathfinder.js > _lienNoye).
+    const noyes = ((multiCfg || plan.multiLevel === true) && typeof window.niveauxNoyesDe === "function")
+      ? window.niveauxNoyesDe(prefs.niveauxNoye, noyesCfg) : [];
+    return { roads: roads, zones: zones, murs: murs, scale: scale, profondeurs: profondeurs, noyes: noyes };
   }
 
   // ── Modale de création : plan cible → recherche du point → créer ──────────

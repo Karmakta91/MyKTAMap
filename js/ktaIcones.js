@@ -45,6 +45,10 @@
     "m-sol-abaisse": '<path d="M2 5h4l2.5 7h7l2.5-7h4"/><path d="M12 16v5"/><path d="m9.5 18.5 2.5 2.5 2.5-2.5"/>',
     // Pilier à bras : le carré barré de la carte (styleResolver.js > CANON.structures["pilier-bras"]).
     "m-pilier-bras": '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M5 5l14 14M19 5 5 19"/>',
+    // Niveau noyé (pastille du niveau, fenêtre Niveaux).
+    "waves": '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>' +
+      '<path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>' +
+      '<path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
     "m-pilier": '<rect x="6" y="3" width="12" height="18" rx="1"/><path d="M6 9h12M6 15h12M11 3v6M14 9v6M10 15v6"/>',
     "ruler": '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 ' +
       '0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 ' +

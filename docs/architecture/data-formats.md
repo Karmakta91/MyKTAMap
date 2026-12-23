@@ -423,6 +423,18 @@ celui du dessous non renseigné) : avec deux sols, l'épaisseur est l'écart du 
 Lecture : `getNiveauVertical(n).plancherM` (pref `niveauxPlancher` du plan → plan-config → 2 m), consommée par
 `galerieEmprise.js > denivele` seulement.
 
+### `plan.niveauxNoye` — plan-config.json
+
+```json
+"plan": { "multiLevel": true, "niveauxNoye": { "-1": true } }
+```
+
+Niveaux **noyés** (tout le niveau sous l'eau) : `true` seulement, une autre valeur est ignorée ; clé absente = pas
+noyé. Le Générateur n'écrit que les cases cochées (aucune : champ absent). Sans effet sur un plan à un niveau. Pref par
+plan `niveauxNoye` (`{ "<n>": true | false }`, seul ce qui diffère du plan-config : `false` lève un noyé du plan), qui
+prime. Lecture : `getNiveauVertical(n).noye`, liste `getNiveauxNoyes()` ; effet sur l'itinéraire :
+`multilevel-pathfinding.md` §31.1 ter.
+
 ### `plan.vue3dRendu` — plan-config.json
 
 ```json

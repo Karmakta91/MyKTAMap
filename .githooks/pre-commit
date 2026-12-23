@@ -329,6 +329,10 @@ node scripts/check-zones-cout.js || exit $?
 # un autre chemin existe, jamais une impasse ; resume, guidage, hauteur de chatiere et crans d'eau.
 node scripts/check-iti-passages.js || exit $?
 
+# Niveau noye : obstacle dur de l'itineraire (traces du niveau, jonctions qui y arrivent ou le traversent), leve par la
+# seule case de la fenetre Itineraire, garde par le Secours, l'urgence et l'inter-plans ; C15 de Verifier le plan.
+node scripts/check-niveau-noye.js || exit $?
+
 # Niveaux en hauteur : sol, hauteur et ecart par niveau lus par un seul acces (getNiveauVertical), plan sans la
 # donnee inchange, pref locale qui gagne, ecart jamais stocke.
 node scripts/check-niveaux-verticaux.js || exit $?

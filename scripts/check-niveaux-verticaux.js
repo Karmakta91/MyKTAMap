@@ -11,7 +11,9 @@
 //   3. la pref locale ne gagne plus sur le plan-config (correction de ⚙️ perdue) ;
 //   4. l'ancienne pref unique `hauteurGalerieM` est oubliée (hauteur réglée avant la table perdue) ;
 //   5. saisir un écart ne déplace pas les niveaux du dessous (leur écart change en silence) ;
-//   6. un consommateur relit `getPlanHauteurGalerie` (supprimée) ou les tables à la main.
+//   6. un consommateur relit `getPlanHauteurGalerie` (supprimée) ou les tables à la main ;
+//   7. niveau NOYÉ : la pref ne gagne plus (dans les deux sens), un plan à un niveau en a un, l'enregistrement
+//      n'émet plus `kta:niveauxVerticauxChange`, « ↺ » le garde, la table ou le Générateur ne le lit / l'écrit plus.
 // `js/config.js` est EXÉCUTÉ dans un bac à sable (localStorage en mémoire), PLAN_CONFIG fictif.
 // Usage : node scripts/check-niveaux-verticaux.js [racine] · Doc : docs/architecture/multilevel-pathfinding.md
 "use strict";
@@ -29,7 +31,7 @@ function t(msg, cond, detail) {
   if (!cond) echecs++;
 }
 
-function bac(prefsPlan, planConfig) {
+function bac(prefsPlan, planConfig, multi) {
   const mem = {};
   if (prefsPlan) mem["myktamap_plan_prefs_p1"] = JSON.stringify(prefsPlan);
   const localStorage = {
@@ -37,7 +39,9 @@ function bac(prefsPlan, planConfig) {
     setItem: function (k, v) { mem[k] = String(v); },
     removeItem: function (k) { delete mem[k]; }
   };
-  const win = { addEventListener: function () {}, localStorage: localStorage, I18n: { t: function (k) { return k; } } };
+  const evts = [];
+  const win = { addEventListener: function () {}, localStorage: localStorage, I18n: { t: function (k) { return k; } },
+    dispatchEvent: function (e) { evts.push(e && e.type); return true; } };
   const sb = {
     window: win, localStorage: localStorage,
     console: { log: function () {}, warn: function () {}, error: function () {} },
@@ -48,14 +52,15 @@ function bac(prefsPlan, planConfig) {
     URL: { createObjectURL: function () { return ""; } },
     fetch: function () { return Promise.reject(new Error("pas de réseau")); },
     Blob: function () {}, File: function () {},
-    Image: function () {}
+    Image: function () {},
+    CustomEvent: function (type) { this.type = type; }
   };
   sb.self = sb.window; sb.globalThis = sb;
   vm.runInNewContext(lire("js/config.js"), sb, { filename: "config.js" });
   win._currentLoadedPlanId = "p1";
   win.PLAN_CONFIG = { plan: planConfig || {} };
-  win.APP_CONFIG = { availableLevels: [1, 0, -1] };
-  return { w: win, prefs: function () { return JSON.parse(mem["myktamap_plan_prefs_p1"] || "{}"); } };
+  win.APP_CONFIG = { availableLevels: [1, 0, -1], multiLevel: multi === true };
+  return { w: win, evts: evts, prefs: function () { return JSON.parse(mem["myktamap_plan_prefs_p1"] || "{}"); } };
 }
 
 // ── 1. Sans donnée : exactement comme avant ──
@@ -160,6 +165,50 @@ function bac(prefsPlan, planConfig) {
     /plancher: v && Number\.isFinite\(v\.plancherM\) && v\.plancherM > 0 \? v\.plancherM : ROCHE_SANS_SOLS_M/.test(src));
 }
 
+// ── 4 ter. Niveau noyé : pref (vrai ou faux) → plan-config (vrai) → faux ; plan multi-niveau seulement ──
+{
+  const plan = { niveauxNoye: { "-1": true, "0": false, "1": "oui" } };
+  const d = bac(null, null, true).w.getNiveauVertical(-1);
+  t("noyé sans donnée : faux, source « defaut »", d.noye === false && d.sourceNoye === "defaut", d);
+  let b = bac(null, plan, true);
+  t("noyé du plan-config lu (source « plan »), valeur non booléenne ignorée",
+    b.w.getNiveauVertical(-1).noye === true && b.w.getNiveauVertical(-1).sourceNoye === "plan" &&
+    b.w.getNiveauVertical(1).noye === false && b.w.getNiveauVertical(0).noye === false);
+  t("getNiveauxNoyes : la liste du plan ouvert", JSON.stringify(b.w.getNiveauxNoyes()) === "[-1]",
+    b.w.getNiveauxNoyes());
+  t("plan à un niveau : jamais noyé (même si le plan-config le dit)",
+    bac(null, plan, false).w.getNiveauVertical(-1).noye === false &&
+    bac(null, plan, false).w.getNiveauxNoyes().length === 0);
+  b = bac({ niveauxNoye: { "-1": false, "1": true } }, plan, true);
+  t("pref gagne dans les deux sens : faux lève le noyé du plan, vrai en pose un",
+    b.w.getNiveauVertical(-1).noye === false && b.w.getNiveauVertical(-1).sourceNoye === "pref" &&
+    b.w.getNiveauVertical(1).noye === true && JSON.stringify(b.w.getNiveauxNoyes()) === "[1]" &&
+    b.w.getNiveauNoyeDuPlan(-1) === true);
+  t("getPlanNiveauxVerticaux porte noye", b.w.getPlanNiveauxVerticaux().some(function (v) {
+    return v.niveau === 1 && v.noye === true; }));
+  b = bac(null, plan, true);
+  b.w.setPlanNiveauxNoyes(null, { "1": true, "0": false, "-1": true });
+  t("setPlanNiveauxNoyes : ne garde que ce qui diffère du plan, et émet kta:niveauxVerticauxChange",
+    JSON.stringify(b.prefs().niveauxNoye) === JSON.stringify({ "1": true }) &&
+    b.evts.indexOf("kta:niveauxVerticauxChange") >= 0, [b.prefs(), b.evts]);
+  b.w.setPlanNiveauxNoyes(null, { "-1": false });
+  t("setPlanNiveauxNoyes : décocher un noyé du plan = pref faux", b.prefs().niveauxNoye &&
+    b.prefs().niveauxNoye["-1"] === false && b.w.getNiveauxNoyes().length === 0, b.prefs());
+  b.w.setPlanNiveauxNoyes(null, { "-1": true, "1": false });
+  t("setPlanNiveauxNoyes : table égale au plan → aucune pref", !("niveauxNoye" in b.prefs()), b.prefs());
+  b = bac({ niveauxNoye: { "0": true }, autre: 1 }, plan, true);
+  b.w.effacerReglagesNiveaux(null);
+  t("effacerReglagesNiveaux : le noyé revient au plan", !b.prefs().niveauxNoye && b.prefs().autre === 1 &&
+    JSON.stringify(b.w.getNiveauxNoyes()) === "[-1]");
+  t("niveauxNoyesDe : calcul pur (inter-plans), du haut vers le bas",
+    JSON.stringify(b.w.niveauxNoyesDe({ "-2": true, "-1": false }, { "-1": true, "0": true })) === "[0,-2]");
+  const tb = lire("js/profondeurNiveaux.js"), cc = lire("js/createConf.js");
+  t("table des niveaux : case data-noye lue (vrai ou faux) et enregistrée par setPlanNiveauxNoyes",
+    /noyes\[k\] = cn\.checked === true/.test(tb) && /setPlanNiveauxNoyes\(null, lu\.noyes\)/.test(tb));
+  t("Générateur : niveauxNoye relu du ZIP et écrit (cases cochées seulement)",
+    /noyes: _objet\(plan\.niveauxNoye\)/.test(cc) && /planObj\.niveauxNoye = _noyes/.test(cc));
+}
+
 // ── 5. Saisie d'un écart (calcul pur, partagé par ⚙️ et le Générateur) ──
 {
   const { w } = bac();
@@ -185,6 +234,13 @@ function bac(prefsPlan, planConfig) {
   });
   t("niveauxHauteur / hauteurGalerieM lus seulement par config.js (et écrits par le Générateur)", lecteurs.length === 0,
     lecteurs);
+  // Inter-plans : lit les tables d'un plan non chargé, mais par la résolution de config.js (niveauxNoyesDe).
+  const noyeLus = fichiers.filter(function (f) {
+    return ["config.js", "createConf.js", "interPlanLinks.js"].indexOf(f) < 0 &&
+      /\.niveauxNoye\b/.test(lire("js/" + f));
+  });
+  t("niveauxNoye lu seulement par config.js (Générateur, inter-plans par niveauxNoyesDe)", noyeLus.length === 0 &&
+    /niveauxNoyesDe\(prefs\.niveauxNoye, noyesCfg\)/.test(lire("js/interPlanLinks.js")), noyeLus);
   t("vue 3D : hauteur du niveau affiché par getNiveauVertical, écrite par setHauteurNiveau",
     /getNiveauVertical\(niveau\)\.hauteurM/.test(lireVue3D()) &&
     /setHauteurNiveau\(e\.niveau, v\)/.test(lireVue3D()));
