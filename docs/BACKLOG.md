@@ -143,7 +143,7 @@
   message ? Reproduire avant tout.
   `id: toast-niveau-masque`
 
-- **Option « niveau noyé » dans les réglages des niveaux** — idée KARMA (21/12/2026) : tout le niveau sous l'eau, sans
-  bassin ni ciel abaissé, retenu par ses fronts ; repère 2D, obstacle dur pour l'itinéraire. L, 3 à 5 jours ; ne remplace
-  pas les correctifs du bassin. QCM à faire (le débouché au-dessus d'une eau est traité).
+- **Niveau noyé en 3D (lot B)** — donnée, 2D, itinéraire et C15 faits (lot A, `multilevel-pathfinding.md` §31.1 ter) ;
+  reste la 3D (QCM 23/12/2026) : eau jusqu'au plafond sur tout le niveau, vue sous l'eau partout, plongeon depuis un
+  débouché ou un puits, surface vue d'en haut. Lire d'abord `getNiveauVertical(n).noye`, `vue3dEau.js`, `vue3d.md`.
   `id: niveau-noye`
