@@ -10318,10 +10318,11 @@
     corps.querySelectorAll('[data-action="suivre-parcours"]').forEach(function(btn) {
       btn.addEventListener("click", function() {
         // « Suivre » démarre aussi le suivi (sinon bandeau de guidage vide), ICI dans le geste : iOS n'accorde la
-        // permission des capteurs que sur un geste. Même chemin que la tuile de lancement du tracker.
+        // permission des capteurs que sur un geste. Même chemin que la tuile de lancement du tracker, sans la
+        // proposition de prise en main (une intervention n'est pas le moment).
         const actif = (typeof window.getTrackingActif === "function") && window.getTrackingActif();
         if (!actif && typeof window.ktaDemarrerSuivi === "function") {
-          try { window.ktaDemarrerSuivi(); } catch(e) { console.warn("[SecoursMode] démarrage du suivi :", e); }
+          try { window.ktaDemarrerSuivi({ priseEnMain: false }); } catch(e) { console.warn("[SecoursMode] démarrage du suivi :", e); }
         }
         _suivreParcours(s.id, btn.getAttribute("data-gid"));
       });

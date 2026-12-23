@@ -514,8 +514,10 @@
         "suivi on", "suivi marche", "active le suivi"
       ],
       labelKey: "voice.cmd.trackerStart",
+      // Même chemin que la tuile ▶️ (prise en main proposée, avertissement, permission). 🩸 Une phrase reconnue
+      // n'est pas un geste pour iOS : `geste: false`, la permission n'est demandée que par un bouton touché.
       handler:  function() {
-        if (typeof window.startTracking === "function") window.startTracking();
+        if (typeof window.ktaDemarrerSuivi === "function") window.ktaDemarrerSuivi({ geste: false });
       }
     });
     registerCommand({
@@ -530,7 +532,8 @@
       ],
       labelKey: "voice.cmd.trackerStop",
       handler:  function() {
-        if (typeof window.stopTracking === "function") window.stopTracking();
+        if (typeof window.ktaArreterSuivi === "function") window.ktaArreterSuivi();
+        else if (typeof window.stopTracking === "function") window.stopTracking();
       }
     });
     registerCommand({

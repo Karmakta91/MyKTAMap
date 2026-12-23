@@ -9,7 +9,8 @@
 // =========================
 // interface.js — barres d'outils du plan : titre et plan switcher, groupes de la sidebar
 // (accordéon, flyout, modal de tuiles), modes exclusifs clic-carte, suppression au clic.
-// Expose : window.initInterface, ouvrirMenuTracker, ktaDemarrerSuivi, ktaCouperModesOutils,
+// Expose : window.initInterface, ouvrirMenuTracker, ktaDemarrerSuivi(opts), ktaArreterSuivi, ktaArmerRecalage,
+//   ktaSuiviAvertissement, ktaCouperModesOutils,
 //   ktaMajOutilsLectureSeule, _desactiverTousLesModes, ktaInscrireModeClic/ktaRetirerModeClic,
 //   _fermerModeZone/Structure/Recalage, _groupes.
 // Le reste de l'interface vit dans interfaceConfig/Docs/Legende/ImportExport/Itineraire/
@@ -670,6 +671,23 @@ window._fermerModeStructure = _fermerModeStructure;
 // est appelé directement dans le handler de « J'ai compris » : ni setTimeout ni await avant,
 // sinon la demande de permission iOS ne s'affiche pas.
 let _trackerWarningAcknowledged = false;
+// Capteurs accordés dans cette page (réponse vraie de requestPermission, rendue dans un geste) : seul cas où un
+// démarrage hors geste (commande vocale) part sans redemander.
+let _capteursAccordes = false;
+
+// Étape « avant de partir » de la prise en main (trackerPriseEnMain.js) : elle tient lieu de cet avertissement.
+// ⚠️ contrat : noter(ok) est appelé dans le clic qui a demandé les capteurs (`ok` = leur réponse, plus tard) ;
+//   refus() montre la même fenêtre que le refus au démarrage.
+window.ktaSuiviAvertissement = {
+  vu: function() { return _trackerWarningAcknowledged; },
+  noter: function(ok) {
+    _trackerWarningAcknowledged = true;
+    if (ok === true) _capteursAccordes = true;
+  },
+  refus: function() {
+    _alertCharte(window.I18n.t("ui.trackerWarn.refusTitre"), window.I18n.t("ui.trackerWarn.refusTexte"), "ban");
+  }
+};
 
 function _afficherAvertissementTracker(onConfirm) {
   if (document.getElementById("kta-tracker-warn-overlay")) return;
@@ -2420,11 +2438,15 @@ function initInterface() {
   // Tracker : modal de tuiles. Icône Play/Stop dynamique, plusieurs états actifs en parallèle
   // (Play, Recalage, Boussole) → isActive par tuile.
   let isTracking = false;
-  // Seul chemin de démarrage du suivi (tuile Play et relance d'une sortie du carnet) :
+  // Seul chemin de démarrage du suivi (tuile Play, relance d'une sortie du carnet, Secours, commande
+  // vocale, fin de la prise en main) : prise en main proposée au premier démarrage sur l'appareil,
   // avertissement de première fois, permission capteurs, puis tuile + voyant. `btnSub` absent
-  // pour une relance.
-  function _demarrerSuivi(btnSub) {
+  // hors tuile. `opts.priseEnMain === false` : jamais de proposition (Secours). `opts.geste === false`
+  // (commande vocale, qui n'est pas un geste pour iOS) : la permission n'est jamais demandée hors
+  // geste ; capteurs pas encore accordés dans la page → l'avertissement, dont le bouton est le geste.
+  function _demarrerSuivi(btnSub, opts) {
     if (isTracking) return;
+    opts = opts || {};
     // 🩸 requestPermission() est appelé dans le geste utilisateur (« J'ai compris », iOS) et sa
     // réponse (Promise<boolean>) est ATTENDUE avant startTracking() : sinon un refus laisse la
     // pastille ON et zéro pas. Refus → pas de démarrage, modale avec le chemin de réactivation.
@@ -2437,23 +2459,66 @@ function initInterface() {
                        window.I18n.t("ui.trackerWarn.refusTexte"), "ban");
           return;
         }
+        _capteursAccordes = true;
         _doStartSuite();
       });
     };
     const _doStartSuite = function() {
+      if (isTracking) return;
       startTracking();
       if (btnSub) btnSub.innerHTML = window.ktaIcone("square");
       // L'icône principale reste 🧭 (identité du groupe) ; kta-group-mode-actif signale le suivi.
       _setGroupeModeActif("tracker", true, null);
       isTracking = true;
     };
-    if (_trackerWarningAcknowledged) {
-      _doStart();
-    } else {
-      _afficherAvertissementTracker(_doStart);
+    // 🩸 Appelée dans le geste (« Démarrer directement » de la proposition compris) : _doStart demande
+    // la permission sans attente devant.
+    const _avertirPuisDemarrer = function() {
+      if (!_trackerWarningAcknowledged) _afficherAvertissementTracker(_doStart);
+      else if (opts.geste !== false) _doStart();
+      else if (_capteursAccordes) _doStartSuite();
+      else _afficherAvertissementTracker(_doStart);
+    };
+    const P = window.KtaTrackerPriseEnMain;
+    if (opts.priseEnMain !== false && P && P.aProposer()) {
+      P.proposer(_avertirPuisDemarrer);
+      return;
     }
+    _avertirPuisDemarrer();
   }
-  window.ktaDemarrerSuivi = function() { _demarrerSuivi(null); };
+  window.ktaDemarrerSuivi = function(opts) { _demarrerSuivi(null, opts); };
+  // Arrêt hors tuile (commande vocale) : même effet que la tuile, voyant et icône compris.
+  function _arreterSuivi(btnSub) {
+    stopTracking();
+    if (btnSub) btnSub.innerHTML = window.ktaIcone("play");
+    _setGroupeModeActif("tracker", false);
+    isTracking = false;
+  }
+  window.ktaArreterSuivi = function() { _arreterSuivi(null); };
+  // Recalage au toucher de la carte armé (tuile 📍, étape « Je suis ici » de la prise en main) : les autres
+  // outils clic-carte tombent d'abord. `btnSub` : tuile à allumer, ou null.
+  function _armerRecalage(btnSub) {
+    _desactiverTousLesModes();
+    window.modeRecalage = true;
+    if (btnSub) btnSub.classList.add("kta-actif");
+    // Exposée à tracking.js (window._fermerModeRecalage), qui la rappelle après le clic carte.
+    const _desactiverFn = function() {
+      window.modeRecalage = false;
+      if (btnSub) btnSub.classList.remove("kta-actif");
+      delete _modesActifs["recalage"];
+      // 🩸 Remettre 🧭 à la main : _setGroupeModeActif(true, null) ne touche pas l'icône,
+      // restée à 📍 si le suivi tourne.
+      const g = _groupes["tracker"];
+      if (g && g.btnPrincipal && g.btnPrincipal.dataset.iconeOriginale) {
+        g.btnPrincipal.innerHTML = g.btnPrincipal.dataset.iconeOriginale;
+      }
+      _setGroupeModeActif("tracker", isTracking, null);
+    };
+    _modesActifs["recalage"] = { btnEl: btnSub, desactiverFn: _desactiverFn };
+    window._fermerModeRecalage = _desactiverFn;
+    _setGroupeModeActif("tracker", true, window.ktaIcone("map-pin-check"));
+  }
+  window.ktaArmerRecalage = function() { _armerRecalage(null); };
   // Tuile « Partager ma position sur ce plan » : seulement si une installation reliée sait publier
   // une présence (prise neutre `presence`, js/ktaExtensions.js).
   function _tuilePresence() {
@@ -2487,13 +2552,7 @@ function initInterface() {
         dynamicIcon: function() { return isTracking ? window.ktaIcone("square") : window.ktaIcone("play"); },
         isActive:    function() { return isTracking === true; },
         onClick: function(btnSub) {
-          if (isTracking) {
-            stopTracking();
-            btnSub.innerHTML = window.ktaIcone("play");
-            _setGroupeModeActif("tracker", false);
-            isTracking = false;
-            return;
-          }
+          if (isTracking) { _arreterSuivi(btnSub); return; }
           _demarrerSuivi(btnSub);
         }
       },
@@ -2606,24 +2665,7 @@ function initInterface() {
 _setGroupeModeActif("tracker", isTracking, null);
             return;
           }
-          window.modeRecalage = true;
-          btnSub.classList.add("kta-actif");
-          // Exposée à tracking.js (window._fermerModeRecalage), qui la rappelle après le clic carte.
-          const _desactiverFn = function() {
-            window.modeRecalage = false;
-            btnSub.classList.remove("kta-actif");
-            delete _modesActifs["recalage"];
-            // 🩸 Remettre 🧭 à la main : _setGroupeModeActif(true, null) ne touche pas l'icône,
-            // restée à 📍 si le suivi tourne.
-            const g = _groupes["tracker"];
-            if (g && g.btnPrincipal && g.btnPrincipal.dataset.iconeOriginale) {
-              g.btnPrincipal.innerHTML = g.btnPrincipal.dataset.iconeOriginale;
-            }
-            _setGroupeModeActif("tracker", isTracking, null);
-          };
-          _modesActifs["recalage"] = { btnEl: btnSub, desactiverFn: _desactiverFn };
-          window._fermerModeRecalage = _desactiverFn;
-          _setGroupeModeActif("tracker", true, window.ktaIcone("map-pin-check"));
+          _armerRecalage(btnSub);
         }
       },
       {
