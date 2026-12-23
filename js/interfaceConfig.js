@@ -1778,13 +1778,16 @@ function _ouvrirSelecteurNiveau(btnPastille) {
   // (push/unshift des boutons +/-).
   levels.sort(function(a, b) { return a - b; });
 
-  // Segmented (niveau actif) encadré de [-] et [+].
+  // Segmented (niveau actif) encadré de [-] et [+]. Niveau noyé : vague après le chiffre (repère, pas un blocage).
   let segmented = "";
   levels.forEach(function(lvl) {
     const active = (lvl === cur);
+    const noye = _niveauEstNoye(lvl);
     segmented +=
-      '<button type="button" class="kta-niv-seg-btn' + (active ? ' kta-actif' : '') +
-      '" data-level="' + lvl + '">' + lvl + '</button>';
+      '<button type="button" class="kta-niv-seg-btn' + (active ? ' kta-actif' : '') + (noye ? ' kta-niv-noye' : '') +
+      '" data-level="' + lvl + '"' +
+      (noye ? ' title="' + window.ktaEsc(window.I18n.t("config.niveaux.noyeTitre", { lvl: lvl })) + '"' : '') + '>' +
+      lvl + (noye ? window.ktaIcone("waves", { classe: "kta-niv-noye-ico" }) : '') + '</button>';
   });
 
   // Cases (niveaux visibles), même ordre croissant.
@@ -1960,6 +1963,7 @@ window.ktaSetActiveLevel = function(newLevel, opts) {
   if (!Number.isInteger(newLevel)) return false;
   opts = opts || {};
   if (!window.APP_CONFIG) return false;
+  const avant = APP_CONFIG.activeLevel;
 
   // Annule le tracé en cours (un tracé n'enjambe pas deux niveaux).
   if (typeof _fermerModeRoad === "function") {
@@ -1978,6 +1982,13 @@ window.ktaSetActiveLevel = function(newLevel, opts) {
 
   const pill = document.getElementById("kta-niv-pastille-icone");
   if (pill) pill.textContent = String(newLevel);
+  _majPastilleNoye();
+  // Arrivée sur un niveau noyé : dit une fois, au changement (info d'état, pas un problème du geste).
+  if (avant !== newLevel && _niveauEstNoye(newLevel) && window.OOMGuard &&
+      typeof window.OOMGuard.showToast === "function") {
+    window.OOMGuard.showToast(window.I18n.t("config.niveaux.noyeArrivee", { lvl: window.ktaFormatNiveau
+      ? window.ktaFormatNiveau(newLevel) : String(newLevel) }), "info");
+  }
 
   // Propage à tous les modules level-aware ; resynchronise aussi la modale ≡ ouverte (FilterPanel.onLevelChange).
   // ⚠️ Niveau déjà visible : tracés, zones et structures de session ne dépendent que des niveaux VISIBLES et des
@@ -2214,9 +2225,36 @@ function _activerJonctionMode(btnCible, fromLvl, toLvl) {
 }
 
 
+// Niveau noyé (config.js > getNiveauVertical) : repère de la pastille et de la fenêtre Niveaux, jamais une teinte de
+// la carte (décision produit).
+function _niveauEstNoye(lvl) {
+  if (typeof window.getNiveauVertical !== "function") return false;
+  try { return window.getNiveauVertical(lvl).noye === true; } catch(e) { return false; }
+}
+// Badge « vague » posé dans le coin du bouton de la pastille, et titre qui le dit ; le chiffre
+// (#kta-niv-pastille-icone) reste seul dans la pastille. Rappelé au changement de niveau et à chaque table enregistrée.
+function _majPastilleNoye() {
+  const pill = document.getElementById("kta-niv-pastille-icone");
+  const btn = pill && pill.parentNode;
+  if (!btn) return;
+  const lvl = Number.isInteger(APP_CONFIG.activeLevel) ? APP_CONFIG.activeLevel : 0;
+  const noye = _niveauEstNoye(lvl);
+  let badge = btn.querySelector(".kta-niv-noye-badge");
+  if (noye && !badge) {
+    badge = document.createElement("span");
+    badge.className = "kta-niv-noye-badge";
+    badge.innerHTML = window.ktaIcone("waves");
+    btn.appendChild(badge);
+  } else if (!noye && badge) badge.remove();
+  btn.classList.toggle("kta-niv-noye", noye);
+  btn.title = noye ? window.I18n.t("config.niveaux.controlTitleNoye", { lvl: lvl })
+    : window.I18n.t("config.niveaux.controlTitle");
+}
+window.addEventListener("kta:niveauxVerticauxChange", function() { _majPastilleNoye(); });
+
 // ── Multi-niveau : pastille du niveau actif (contrôle Leaflet en haut à gauche) ──────────
 // Bouton 30×30 sous le zoom (.leaflet-bar), chiffre du niveau actif ; clic → modale Niveaux. Le chiffre est
-// rafraîchi via l'ID kta-niv-pastille-icone.
+// rafraîchi via l'ID kta-niv-pastille-icone ; niveau noyé : badge vague (_majPastilleNoye).
 function _initLevelFilterControl() {
   if (!window.map) return;
   if (!window.APP_CONFIG || window.APP_CONFIG.multiLevel !== true) return;
@@ -2246,6 +2284,7 @@ function _initLevelFilterControl() {
   };
   ctrl.addTo(window.map);
   window._levelFilterControl = ctrl;
+  _majPastilleNoye();
   console.log("[MultiNiveau] Level filter control créé (top-left)");
 }
 

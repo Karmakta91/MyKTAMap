@@ -10703,6 +10703,20 @@ a.kta-level-btn {
   color: #1a1f2e;
   box-shadow: 0 0 0 1px #1a1f2e;
 }
+/* Niveau noyé (interfaceConfig.js > _majPastilleNoye) : badge vague dans le coin du bouton, la pastille garde son
+   chiffre ; la carte n'est pas teintée (décision produit). 🩸 Badge DANS le bouton : au PC, le conteneur de la barre
+   coupe ce qui dépasse. */
+a.kta-level-btn.kta-niv-noye { position: relative; }
+.kta-level-btn.kta-niv-noye .kta-niv-pastille { margin-right: 9px; }   /* le chiffre laisse la place au badge */
+.kta-niv-noye-badge {
+  position: absolute; right: 1px; bottom: 1px;
+  width: 14px; height: 14px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--kta-primaire); color: var(--kta-sur-primaire);
+  box-shadow: 0 0 0 1.5px #fff;
+  pointer-events: none;
+}
+.kta-niv-noye-badge .kta-ico { width: 10px; height: 10px; stroke-width: 2.8; }
 
 /* Modal sélecteur de niveau */
 .kta-niv-modal-boite {
@@ -10762,6 +10776,10 @@ a.kta-level-btn {
   color: var(--kta-sur-accent);
   border-color: #f4c542;
 }
+.kta-niv-seg-btn .kta-niv-noye-ico {
+  width: 15px; height: 15px; margin-left: 5px; vertical-align: -2px; color: var(--kta-interaction);
+}
+.kta-niv-seg-btn.kta-actif .kta-niv-noye-ico { color: var(--kta-sur-accent); }
 .kta-niv-seg-add {
   background: rgba(255, 255, 255, 0.02);
   color: var(--kta-texte-3);
