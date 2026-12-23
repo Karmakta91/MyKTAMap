@@ -486,7 +486,7 @@ Four short steps, in a panel placed at the bottom left of the map (the map stays
 
 1. **Before you go**: the reminder that the tracker is experimental, **Keep screen on**, then **Allow the sensors** (the phone may ask for your consent).
 2. **The compass**: the heading shown should be the way you are facing; if not, calibrate it (**I'm facing North**, or the rose turned by hand, as in the enlarged compass).
-3. **I am here**: tap the map where you are. **Use a point** lets you open the card of a nearby point and tap **I am here**.
+3. **I am here**: tap the map where you are. **Choose a point** lets you open the card of a nearby point and tap **I am here**.
 4. **Your steps**: step length, sensitivity and pace, the same settings as the Tracker settings (for all your plans). **Calibrate sensitivity (20 steps)** is offered, never imposed.
 
 Each step has **Skip** and **Back**; the last button, **Start tracking**, starts tracking (without the warning again if you did step 1). The cross closes the panel without starting. Your choice (follow the guide or start right away) is remembered on the device: the offer does not come back. To run it again: **Tracker settings → Run the guide again**, or **❓ Help → Getting started with the tracker**.

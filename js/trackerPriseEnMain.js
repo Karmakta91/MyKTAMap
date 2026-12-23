@@ -157,7 +157,7 @@
         esc(titre) + "</div>" +
       _corps() + _points() + _actions();
     if (_e.etape === 2 && window.KtaBoussoleCalage) {
-      window.KtaBoussoleCalage.rendre(document.getElementById("kta-tpm-boussole"), { cap: true });
+      window.KtaBoussoleCalage.rendre(document.getElementById("kta-tpm-boussole"), { cap: true, nordDiscret: true });
     }
     if (_e.etape === 4 && !_e.calibrage && window.KtaTrackerReglages) {
       window.KtaTrackerReglages.rendrePas(document.getElementById("kta-tpm-pas"));

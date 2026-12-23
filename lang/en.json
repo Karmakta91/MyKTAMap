@@ -5982,7 +5982,7 @@
   "tpm.e3.texte": "Tap the map where you are.",
   "tpm.e3.fiche": "Open the card of a nearby point and tap “I am here”.",
   "tpm.e3.pose": "Position set. To correct it, tap “Tap the map”; otherwise, go on.",
-  "tpm.e3.btnFiche": "Use a point",
+  "tpm.e3.btnFiche": "Choose a point",
   "tpm.e3.btnCarte": "Tap the map",
   "tpm.e4.titre": "Your steps",
   "tpm.e4.texte": "These settings apply to all plans. Keep them at first; change them if the counter is wrong, or calibrate by walking 20 steps.",

@@ -20999,6 +20999,11 @@ html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
 .kta-podo-diag .kta-btn:disabled {
   background: var(--kta-surface-2); border-color: var(--kta-bordure); color: var(--kta-texte-3); cursor: not-allowed;
 }
+/* Thème clair : le bouton bleu y est imposé (!important) ; inactif, il doit rester gris. */
+html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
+  background: var(--kta-surface-2) !important; border-color: var(--kta-bordure) !important;
+  color: var(--kta-texte-3) !important;
+}
 
 /* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
 .kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }

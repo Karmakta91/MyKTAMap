@@ -321,12 +321,18 @@ async function sectionParcours(nav, taille, nom) {
     }
     await window.__tp.pause(400);
     const a = document.querySelector('#kta-tpm-boussole [data-bcal="actions"]');
-    return { actions: !!a && !a.hidden && window.__tp.visible(a),
+    const nord = document.querySelector("#kta-tpm-boussole .kta-bcal-nord");
+    const bleus = Array.prototype.filter.call(document.querySelectorAll("#kta-tpm .kta-btn-primary"), function (b) {
+      return window.__tp.visible(b); }).map(function (b) { return b.getAttribute("data-tpm") || b.textContent.trim(); });
+    return { actions: !!a && !a.hidden && window.__tp.visible(a), bleus: bleus,
+      nordDiscret: !!nord && nord.classList.contains("kta-btn-ghost") && !nord.classList.contains("kta-btn-primary"),
       cap: (document.querySelector('#kta-tpm-boussole [data-bcal="cap"]') || {}).textContent || "",
       dansEcran: window.__tp.dansEcran(document.getElementById("kta-tpm")) };
   });
   verifier(B3.actions && /37/.test(B3.cap) && B3.dansEcran,
     "étape 2, cap reçu : calage proposé (Je regarde le Nord, ±1° ±5° ±90°), cap lu (« " + B3.cap + " »)", B3);
+  verifier(B3.nordDiscret && B3.bleus.length === 1 && B3.bleus[0] === "suivant",
+    "étape 2 : « Je regarde le Nord » en bouton secondaire, « Suivant » seul bouton bleu", B3);
   await capture(page, nom + "-4-etape2");
   await bouton(page, "suivant");
   E = await etat(page);
@@ -335,6 +341,10 @@ async function sectionParcours(nav, taille, nom) {
     "étape 3 : toucher de la carte armé, Suivant grisé tant que rien n'est posé", { e: E, arm: arm });
   await capture(page, nom + "-5-etape3");
   // « Choisir un point » désarme, « Toucher la carte » réarme.
+  const libFiche = await page.evaluate(function () {
+    const b = document.querySelector('#kta-tpm [data-tpm="fiche"]'); return b ? b.textContent.trim() : "";
+  });
+  verifier(libFiche === "Choisir un point", "étape 3 : bouton « Choisir un point » (pas « Passer par un point »)", libFiche);
   await bouton(page, "fiche");
   const dés = await page.evaluate(function () { return window.modeRecalage === true; });
   await bouton(page, "carte");
@@ -472,6 +482,16 @@ async function sectionToutPasser(nav, taille, nom) {
   });
   verifier(G.bouton && G.enTete && G.texte === G.attendu && G.svg,
     "Réglages du tracker : « " + G.attendu + " » en tête, icône dessinée", G);
+  const NR = await page.evaluate(async function () {
+    const f = document.getElementById("kta-trk-regl");
+    f.querySelector('[data-trk-section="boussole"] .kta-trk-regl-titre').click();
+    await window.__tp.pause(150);
+    const n = f.querySelector(".kta-bcal-nord");
+    const r = { nord: !!n, primaire: !!n && n.classList.contains("kta-btn-primary") };
+    f.querySelector('[data-trk-section="boussole"] .kta-trk-regl-titre').click();
+    return r;
+  });
+  verifier(NR.nord && NR.primaire, "Réglages du tracker › Boussole : « Je regarde le Nord » reste le bouton principal", NR);
   await capture(page, nom + "-9-reglages");
   await cliquer(page, "#kta-trk-regl-pem");
   let E2 = await etat(page);
@@ -614,9 +634,35 @@ async function sectionTheme(nav, taille, nom) {
   });
   verifier(C.clair, "thème clair actif", C);
   await capture(page, nom + "-clair-2-etape1");
-  await bouton(page, "passer");
+  await bouton(page, "autoriser");
+  await page.waitForTimeout(300);
+  // Cap simulé : le calage (et son bouton « Je regarde le Nord ») apparaît, comme sur un téléphone.
+  const N = await page.evaluate(async function () {
+    for (let i = 0; i < 6; i++) {
+      ["deviceorientationabsolute", "deviceorientation"].forEach(function (type) {
+        const ev = new Event(type);
+        Object.defineProperty(ev, "webkitCompassHeading", { value: 37 });
+        window.dispatchEvent(ev);
+      });
+      await window.__tp.pause(60);
+    }
+    await window.__tp.pause(400);
+    const n = document.querySelector("#kta-tpm-boussole .kta-bcal-nord");
+    return { etape: window.KtaTrackerPriseEnMain.etat().etape, vu: window.__tp.visible(n),
+      discret: !!n && n.classList.contains("kta-btn-ghost") };
+  });
+  verifier(N.etape === 2 && N.vu && N.discret, "thème clair, étape 2 : « Je regarde le Nord » visible, en bouton secondaire", N);
   await capture(page, nom + "-clair-3-etape2");
-  await bouton(page, "passer");
+  await bouton(page, "suivant");
+  // Suivant inactif (rien de posé) : gris de la charte, pas le bleu imposé du thème clair.
+  const G = await page.evaluate(function () {
+    const b = document.querySelector('#kta-tpm [data-tpm="suivant"]'), t = document.createElement("span");
+    t.style.background = "var(--kta-surface-2)"; document.body.appendChild(t);
+    const attendu = getComputedStyle(t).backgroundColor; t.remove();
+    return { inactif: !!b && b.disabled, fond: b ? getComputedStyle(b).backgroundColor : null, attendu: attendu };
+  });
+  verifier(G.inactif && G.fond === G.attendu, "thème clair, étape 3 : Suivant inactif en gris (surface 2), pas en bleu", G);
+  await page.mouse.move(5, 5);
   await capture(page, nom + "-clair-4-etape3");
   await bouton(page, "passer");
   await capture(page, nom + "-clair-5-etape4");

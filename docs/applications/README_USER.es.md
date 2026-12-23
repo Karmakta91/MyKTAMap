@@ -486,7 +486,7 @@ Cuatro pasos cortos, en un panel colocado abajo a la izquierda del mapa (el mapa
 
 1. **Antes de salir**: el recordatorio de que el tracker es experimental, **Mantener la pantalla encendida**, y luego **Permitir los sensores** (el teléfono puede pedirte el consentimiento).
 2. **La brújula**: el rumbo mostrado debe ser hacia donde miras; si no, calíbrala (**Estoy mirando al Norte**, o la rosa girada a mano, como en la brújula ampliada).
-3. **Estoy aquí**: toca el mapa en el lugar donde estás. **Usar un punto** te deja abrir la ficha de un punto cercano y tocar **Estoy aquí**.
+3. **Estoy aquí**: toca el mapa en el lugar donde estás. **Elegir un punto** te deja abrir la ficha de un punto cercano y tocar **Estoy aquí**.
 4. **Tus pasos**: longitud del paso, sensibilidad y ritmo, los mismos ajustes que los Ajustes del tracker (para todos tus planos). **Calibrar la sensibilidad (20 pasos)** se propone, nunca se impone.
 
 Cada paso tiene **Saltar** y **Anterior**; el último botón, **Iniciar el seguimiento**, inicia el seguimiento (sin volver a mostrar el aviso si hiciste el paso 1). La cruz cierra el panel sin iniciar. Tu elección (seguir la guía o iniciar directamente) se recuerda en el dispositivo: la propuesta no vuelve. Para repetirla: **Ajustes del tracker → Repetir la guía**, o **❓ Ayuda → Primeros pasos con el tracker**.

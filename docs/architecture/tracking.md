@@ -140,8 +140,9 @@ relancée par **Réglages du tracker › Refaire la prise en main** (bouton en t
   1. *Avant de partir* : texte de l'avertissement, case Garder l'écran allumé, **Autoriser les capteurs** (permission
      dans le clic, écran allumé depuis le même geste ; accordés → étape 2 ; refusés → fenêtre du refus d'aujourd'hui,
      l'étape reste) ;
-  2. *La boussole* : `KtaBoussoleCalage.rendre(el, { cap: true })`, le même bloc que la boussole agrandie et les
-     Réglages (calage facultatif ; « Activer les capteurs » si l'étape 1 a été passée) ;
+  2. *La boussole* : `KtaBoussoleCalage.rendre(el, { cap: true, nordDiscret: true })`, le même bloc que la boussole
+     agrandie et les Réglages, « Je regarde le Nord » en bouton secondaire (« Suivant » reste la seule action bleue)
+     (calage facultatif ; « Activer les capteurs » si l'étape 1 a été passée) ;
   3. *Je suis ici* : recalage au toucher de la carte armé en entrant (`window.ktaArmerRecalage`, même mécanique que la
      tuile 📍, autres outils désarmés) ; « Choisir un point » le désarme pour ouvrir une fiche et toucher « Je suis
      ici ». L'étape attend `kta:trackerRecalage` (Suivant grisé avant) et désarme en la quittant ;

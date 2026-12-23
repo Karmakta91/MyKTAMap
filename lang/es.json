@@ -5982,7 +5982,7 @@
   "tpm.e3.texte": "Toca el mapa en el lugar donde estás.",
   "tpm.e3.fiche": "Abre la ficha de un punto cercano y toca «Estoy aquí».",
   "tpm.e3.pose": "Posición fijada. Para corregirla, toca «Tocar el mapa»; si no, continúa.",
-  "tpm.e3.btnFiche": "Usar un punto",
+  "tpm.e3.btnFiche": "Elegir un punto",
   "tpm.e3.btnCarte": "Tocar el mapa",
   "tpm.e4.titre": "Tus pasos",
   "tpm.e4.texte": "Estos ajustes valen para todos los planos. Mantenlos al principio; cámbialos si el contador se equivoca, o calibra caminando 20 pasos.",
