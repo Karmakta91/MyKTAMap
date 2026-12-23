@@ -1926,7 +1926,11 @@
     const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
     // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
     if (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) return false;
-    const descend = !m.decale, yOeil = e.camera ? e.camera.position.y : null;
+    // 🩸 Hauteur de la caméra seulement si elle a été posée à ce niveau (vue3dDeplacement.js > _placerCamera,
+    // e.cameraNiveau) : arrivé par 🪜 dans le trou (raccord sans bord libre), la bascule tombe à l'image qui suit le
+    // passage, caméra encore au niveau quitté ; son plongeon partait alors du plafond du dessous, voire de la dalle.
+    const descend = !m.decale;
+    const yOeil = e.camera && e.cameraNiveau === e.niveau ? e.camera.position.y : null;
     const cfg = window.APP_CONFIG || {};
     e.niveauLibre = d.autre;
     e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;

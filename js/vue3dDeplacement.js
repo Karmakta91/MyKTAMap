@@ -382,9 +382,13 @@
       const v = _viseeCamera(), vx = v.x, vz = v.z, h = e.recul * Math.cos(i), y0 = e.vise ? 0 : sol;
       e.camera.position.set(vx - fx * h, y0 + e.recul * Math.sin(i), vz - fz * h);
       e.camera.lookAt(vx, y0, vz);
+      e.cameraNiveau = null;
     } else {
       e.camera.position.set(x, e.oeil + dy, z);
       e.camera.rotation.set(e.tangage, -cap, 0);
+      // Niveau où la caméra est posée à hauteur d'yeux : un passage change e.niveau avant l'image suivante
+      // (vue3d.js > _suivreDebouche ne lit la hauteur de la caméra que si elle est de ce niveau).
+      e.cameraNiveau = e.niveau;
     }
     _majPanneaux();
     _majBoussole();
