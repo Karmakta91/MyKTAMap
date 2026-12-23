@@ -257,7 +257,11 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   deux voisins, le fond du trou reste. Le ciel du bassin est ouvert sous les cases percées et le puits a ses parois,
   du ciel à la roche du plancher (`_toitDebouche`) : § Eau, le ciel. On y tombe : la chute finit à la surface, la
   scène passe au niveau du dessous et la caméra **plonge** de sa hauteur de chute jusqu'à sa hauteur dans l'eau, à
-  `EAU.plongeon` (2 m/s, `vue3dEau.js > _plongerDansEau`) — posée d'un coup, elle sautait de 2 m. Sous le trou, le
+  `EAU.plongeon` (2 m/s, `vue3dEau.js > _plongerDansEau`) — posée d'un coup, elle sautait de 2 m. 🩸 Hauteur de chute
+  = celle de la caméra seulement si elle a été posée à ce niveau (`e.cameraNiveau`, `_placerCamera`) : arrivé par 🪜
+  dans le trou (raccord sans bord libre), on retombe à l'image qui suit le passage, caméra encore au niveau quitté ;
+  sinon le plongeon partirait de la dalle, sans eau ni tête sous l'eau pendant 2 s. Là, posée à sa hauteur dans l'eau.
+  Sous le trou, le
   vide est ouvert vers le haut : `_videMasse` lit le débouché avant l'eau (`_deboucheOuvert`), ni siphon ni descente
   anticipée ne bornent l'œil. ⚠️ contrat (décision produit) : l'itinéraire ne change pas, une **Noyée reste un
   obstacle dur**, même par un débouché. Relevé : `checkup-vue-3d.js` § 61 quater.
@@ -1538,9 +1542,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   plus de `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une
   berge à 30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à
   `EAU.oeilVitesse` (0,4 m/s), temps compté depuis la fin du délai (une image lente n'y ajoute pas le délai) ; jamais
-  sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau, en vue d'édition, ou
-  après un déplacement de plus de 2 m d'un coup. 🩸 Le lissage et le plongeon **font leurs images eux-mêmes**
-  tant que l'œil n'est pas arrivé (`e.sale`, cible bornée) : sans eau animée (mouvement réduit), la boucle
+  sous le sol + 0,3 m ni au-dessus du ciel d'une noyée − 0,1 m ; hauteur exacte hors de l'eau, en vue d'édition,
+  après un déplacement de plus de 2 m d'un coup, ou au niveau changé (`oeilEau.niveau` : un 🪜 garde la place, sorti
+  de l'eau par l'échelle, l'œil repartirait sinon de 0,3 m au-dessus du sol).
+  🩸 Le lissage et le plongeon **font leurs images eux-mêmes** tant que l'œil n'est pas arrivé (`e.sale`, cible
+  bornée) : sans eau animée (mouvement réduit), la boucle
   s'endormait à mi-chemin, la caméra en l'air jusqu'au prochain geste. Pendant le délai de repos, une seule
   minuterie à sa fin, pas d'images ; arrivé, rien n'en redemande : avec le mouvement réduit, l'eau ne s'anime
   toujours pas au repos (contrôle : `etat().eau.oeil`, hauteur lissée et cible). Caméra sous la surface d'un bassin
@@ -1622,7 +1628,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   parois du puits touchées à 1,5 m des deux côtés (rayons horizontaux, des deux niveaux) ; descendu à pied par le
   débouché (tête sous l'eau sauf en flaque), caméra relevée à chaque image : 1 m au plus au passage, chute comprise,
   puis plongeon sans à-coup (0,35 m au plus par image, 2,6 m/s en moyenne de la descente jusqu'à son point le plus
-  bas, marche comprise : `vitesseDescente`, jamais au croisement de la hauteur finale) ; trois rendus. Itinéraire
+  bas, marche comprise : `vitesseDescente`, jamais au croisement de la hauteur finale) ; trois rendus. **Échelle
+  sous un débouché** (§ 61 quinquies, `sectionEchelleNoyee`, seule : `KTA_V3D_SEUL=echelle-noyee`) : 🪜 dont le
+  raccord du dessus est dans le trou (on y retombe) : caméra sous la surface à chaque image et tête sous l'eau ;
+  🪜 pris dans l'eau vers le dessus : œil à sa hauteur dès l'arrivée ; 🪜 vers le dessous jusque dans l'eau, et à sec
+  dans les deux sens : hauteur de la scène ouverte sur place ; trois rendus. Itinéraire
   d'une noyée :
   `scripts/check-iti-passages.js`.
 

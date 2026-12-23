@@ -1377,9 +1377,18 @@
       if (DP) p = Math.max(p, _plafondDe(DP, _distMorceaux(m.eau.cielSources, x, z)));
       y = Math.min(y, (dy0 || 0) + p);
     }
-    if (e.vue === "plongee" || (!e.dansEau && (!L || Math.abs(L.y - y) < 1e-3))) { e.oeilEau = null; return y; }
-    const d = L ? Math.hypot(x - L.x, z - L.z) : Infinity;
-    if (d > EAU.oeilSaut) { e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente }; return y; }
+    // 🩸 Niveau changé (L.niveau) : la hauteur exacte, comme un saut. Un 🪜 garde la place : sorti d'une eau par
+    // l'échelle, l'œil partait de sa hauteur dans l'eau, repère du niveau quitté, et se relevait lentement au-dessus.
+    const autre = !!L && L.niveau !== e.niveau;
+    if (e.vue === "plongee" || (!e.dansEau && (!L || autre || Math.abs(L.y - y) < 1e-3))) {
+      e.oeilEau = null;
+      return y;
+    }
+    const d = L && !autre ? Math.hypot(x - L.x, z - L.z) : Infinity;
+    if (d > EAU.oeilSaut) {
+      e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, niveau: e.niveau };
+      return y;
+    }
     if (d > 1e-4) L.bouge = t;
     if (m) L.pente = D ? Math.max(D.pente, DP ? DP.pente : 0) * 1.02 : EAU.oeilPente;
     let pas = (L.pente || EAU.oeilPente) * d;
@@ -1418,7 +1427,7 @@
     const q = e.masses && e.masses.length ? _masseSous(x, z) : null;
     if (e.vue === "plongee" || !q || !q.m || !q.m.eau || !Number.isFinite(y)) return;
     const t = performance.now();
-    e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true };
+    e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true, niveau: e.niveau };
   }
 
   // Ciel (m) d'une noyée sous les pieds en (x, z) m ; Infinity ailleurs, et sous un débouché qui perce (ciel ouvert :
