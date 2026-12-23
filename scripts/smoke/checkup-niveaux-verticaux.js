@@ -405,9 +405,9 @@ function saisir(page, sel, valeur) {
     await attendre(page, function () { return !!document.getElementById("kta-prof-table"); }, 5000);
     await page.waitForTimeout(300);
     const aReg = await aide(page, "#kta-prof-table");
-    verifier(aReg.visible && aReg.lignes === 5 && !aReg.vides && aReg.police >= 12.5 && !aReg.tronques.length &&
-      aReg.entetes.length === 5 && !aReg.champsCoupes.length,
-      "390 px, ⚙️ : aide des 5 colonnes visible (≥ 12,5 px), en-têtes et valeurs entiers", aReg);
+    verifier(aReg.visible && aReg.lignes === 6 && !aReg.vides && aReg.police >= 12.5 && !aReg.tronques.length &&
+      aReg.entetes.length === 6 && !aReg.champsCoupes.length,
+      "390 px, ⚙️ : aide des 6 colonnes visible (≥ 12,5 px), en-têtes et valeurs entiers", aReg);
     const tel = await page.evaluate(function () {
       const t = document.getElementById("kta-prof-table");
       const champs = Array.prototype.slice.call(t.querySelectorAll("input[type=number]"));
@@ -445,7 +445,7 @@ function saisir(page, sel, valeur) {
     });
     await page.waitForTimeout(300);
     const aGen = await aide(page, "#pl_niveaux_table");
-    verifier(aMono.lignes === 0 && aGen.visible && aGen.lignes === 5 && aGen.police >= 12.5 && !aGen.tronques.length &&
+    verifier(aMono.lignes === 0 && aGen.visible && aGen.lignes === 6 && aGen.police >= 12.5 && !aGen.tronques.length &&
       !aGen.champsCoupes.length,
       "390 px, Générateur : aide visible sous la table multi-niveau (absente à un niveau), en-têtes et valeurs entiers",
       { mono: aMono, multi: aGen });

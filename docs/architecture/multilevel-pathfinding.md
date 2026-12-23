@@ -1147,7 +1147,7 @@ Chaque niveau a un **sol** (la profondeur ci-dessus), une **hauteur de galerie**
 dessus. Ce sont les données que la jonction en pente, les niveaux voisins en 3D et l'entremêlement consomment.
 
 **⚠️ Contrat — un seul accès** : `config.js > getNiveauVertical(niveau, planId)` →
-`{ niveau, solM, hauteurM, plafondM, ecartM, sourceHauteur, plancherM, sourcePlancher }`. `getPlanNiveauxVerticaux(planId, niveaux?)` rend la
+`{ niveau, solM, hauteurM, plafondM, ecartM, sourceHauteur, plancherM, sourcePlancher, noye, sourceNoye }`. `getPlanNiveauxVerticaux(planId, niveaux?)` rend la
 liste du haut vers le bas. Personne ne relit `niveauxProfondeur` / `niveauxHauteur` à la main
 (`check-niveaux-verticaux.js` le vérifie pour la hauteur).
 
@@ -1159,6 +1159,7 @@ liste du haut vers le bas. Personne ne relit `niveauxProfondeur` / `niveauxHaute
 | `ecartM` | `sol(n + 1) − plafond(n)`, `null` si un des deux sols manque ; **négatif = entremêlé** d'autant |
 | `sourceHauteur` | `"pref"`, `"plan"` ou `"defaut"` |
 | `plancherM` | épaisseur de roche sous le sol du niveau, **réglée** : pref du niveau (`niveauxPlancher`) → plan-config (`plan.niveauxPlancher`) → 2 m ; `sourcePlancher` de même |
+| `noye` | niveau **noyé** (§31.1 ter) : pref du niveau (`niveauxNoye`, vrai **ou faux** : la pref lève un noyé du plan) → plan-config (`plan.niveauxNoye`, vrai seulement) → faux ; toujours faux sur un plan à un niveau ; `sourceNoye` de même. Liste : `getNiveauxNoyes()` |
 
 **Le plancher n'est pas une seconde vérité** (décision produit) : il ne sert que là où les sols ne disent rien. Entre
 deux niveaux dont les sols sont renseignés, la roche est l'écart du niveau du dessous ; sinon `galerieEmprise.js >
@@ -1178,7 +1179,9 @@ plafond ni écart ; l'itinéraire lit toujours `getProfondeurNiveau`, inchangé.
 des appelants est rangé sous la clé `"0"`.
 
 **Saisie** — une seule table (`profondeurNiveaux.js > tableHtml / brancherTable / lireTable`), colonnes Sol /
-Hauteur / Écart / Plancher / Sans (en-têtes courts, sans unité, qui passent à la ligne plutôt que d'être coupés).
+Hauteur / Écart / Plancher / Sans / Noyé (en-têtes courts, sans unité, qui passent à la ligne plutôt que d'être coupés ;
+Sans et Noyé masqués sur un plan à un niveau). `lireTable(…).noyes` rend chaque ligne, vrai ou faux ;
+`setPlanNiveauxNoyes` garde en pref ce qui diffère du plan-config (faux compris) et émet `kta:niveauxVerticauxChange`.
 Sous la table (plan multi-niveau), une **aide visible** explique chaque colonne (`_aideHtml`, clés `prof.aide.*`) :
 les infobulles (`title`) ne se lisent pas au toucher. Le champ Plancher a trois états (`data-etat`) :
 - `regle` : le sol du niveau ou de celui du dessous manque → le réglage, saisissable (2 m affichés sans réglage) ;
@@ -1195,11 +1198,13 @@ réglés. Un même chiffre sert donc de roche sous le sol quand les sols manquen
 entremêlé (jamais les deux à la fois). `effacerReglagesNiveaux` le retire aussi :
 - **Générateur** : sous la case multi-niveau, cinq niveaux proposés (0 à −25 m, 5 m d'un sol au suivant, galeries
   de 2 m, donc écart 3 m), un plan rouvert repris tel quel (`null` et trous compris). Écrit `niveauxProfondeur` et
-  `niveauxHauteur` ; plan à un niveau : la hauteur seule, écrite seulement si elle diffère de 2 m.
+  `niveauxHauteur`, `niveauxNoye` des seules cases cochées ; plan à un niveau : la hauteur seule, écrite seulement si
+  elle diffère de 2 m.
 - **⚙️ Réglages › 📐 Plan › 📉 Niveaux : profondeur et hauteur** (et au bas de la fenêtre 🏗️ Niveaux) : la même
   table. Valider écrit la table des sols en pref (`setPlanProfondeurs`, table entière comme avant) et les hauteurs
   par `setPlanHauteursNiveaux` (seules celles qui diffèrent du plan restent en pref, l'ancienne pref unique est
-  retirée). **↺ Valeurs du plan** = `effacerReglagesNiveaux`.
+  retirée), les noyés par `setPlanNiveauxNoyes`. **↺ Valeurs du plan** = `effacerReglagesNiveaux` (sols, hauteurs,
+  planchers et noyés).
 - **Vue 3D** (⛏️ − / +, `reglerHauteur`) et **⛏️ Volume exploité** : `setHauteurNiveau(niveau, m)` sur un plan à un
   niveau seulement. Plan à étages : rien d'autre que Réglages n'écrit la hauteur d'un niveau (⛏️ de la 3D grisé,
   `reglerHauteur` sans effet, champ du Volume exploité de calcul seulement) : la changer recalcule les pentes des jonctions.

@@ -142,7 +142,7 @@ function _plannerLireNiveaux() {
   if (!racine.querySelector(".kta-prof-ligne[data-ligne]")) return null;
   return window.ProfondeurNiveaux.lireTable(racine);
 }
-// `etat` = { profondeurs, hauteurs, planchers } (null : valeurs proposées ; profondeurs null : sols proposés).
+// `etat` = { profondeurs, hauteurs, planchers, noyes } (null : valeurs proposées ; profondeurs null : sols proposés).
 function _plannerRendreNiveaux(etat) {
   const racine = document.getElementById("pl_niveaux_table");
   if (!racine || !window.ProfondeurNiveaux) return;
@@ -159,7 +159,7 @@ function _plannerRendreNiveaux(etat) {
     : (typeof window.proposerProfondeurs === "function" ? window.proposerProfondeurs(niveaux) : {});
   // 🩸 Un niveau : aucun sol dans la table (un sol caché serait relu au retour en multi-niveau).
   racine.innerHTML = window.ProfondeurNiveaux.tableHtml(multi ? niveaux : [0], multi ? sols : {}, e.hauteurs || {},
-    { mono: !multi, planchers: e.planchers || {} });
+    { mono: !multi, planchers: e.planchers || {}, noyes: e.noyes || {} });
   window.ProfondeurNiveaux.brancherTable(racine);
 }
 
@@ -1035,7 +1035,7 @@ function afficherPlanner() {
       const g = _plannerNiveauxGardes;
       if (g && lu && lu.hauteurs["0"]) g.hauteurs["0"] = lu.hauteurs["0"];
       _plannerRendreNiveaux(g || { profondeurs: null, hauteurs: lu ? lu.hauteurs : {},
-        planchers: lu ? lu.planchers : {} });
+        planchers: lu ? lu.planchers : {}, noyes: {} });
     });
   }
   if (mlCbBind) {
@@ -1979,7 +1979,7 @@ function _preRemplirFormulaire(config) {
   const _objet = function (v) { return (v && typeof v === "object") ? v : null; };
   _plannerNiveauxGardes = null;
   _plannerRendreNiveaux({ profondeurs: _objet(plan.niveauxProfondeur), hauteurs: _objet(plan.niveauxHauteur),
-    planchers: _objet(plan.niveauxPlancher) });
+    planchers: _objet(plan.niveauxPlancher), noyes: _objet(plan.niveauxNoye) });
 
   // Légende du plan reprise de plan.customLegend (sinon null = défaut). _appliquerPlannerMode synchronise
   // l'UI et masque le switcher.
@@ -4322,6 +4322,10 @@ async function _genererZip() {
     // un plan qui n'y touche pas). ⚠️ 2 m saisis restent écrits : comme dalle d'un niveau entremêlé, ils ne valent
     // pas le défaut (config.js > DALLE_ENTRE_DEFAUT).
     if (_niv && multiLevel && Object.keys(_niv.planchers || {}).length) planObj.niveauxPlancher = _niv.planchers;
+    // Niveaux noyés : les cases cochées seulement (`"<n>": true`) ; aucune → champ absent (JSON inchangé).
+    const _noyes = {};
+    Object.keys((_niv && _niv.noyes) || {}).forEach(function (k) { if (_niv.noyes[k] === true) _noyes[k] = true; });
+    if (multiLevel && Object.keys(_noyes).length) planObj.niveauxNoye = _noyes;
     if (_niv && !multiLevel && _h0 && _h0 !== window.HAUTEUR_GALERIE_DEFAUT) {
       planObj.niveauxHauteur = { "0": _niv.hauteurs["0"] };
     }

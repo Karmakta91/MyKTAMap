@@ -1180,8 +1180,8 @@ function getPlanProfondeurs(planId) {
   return (duPlan && typeof duPlan === "object") ? duPlan : {};
 }
 
-// Sols, hauteurs ou planchers des niveaux changés : `kta:niveauxVerticauxChange` (la carte regrise les structures d'un
-// niveau entremêlé, structures.js > ktaPrevoirStructuresRecoupe).
+// Sols, hauteurs, planchers ou noyés des niveaux changés : `kta:niveauxVerticauxChange` (la carte regrise les
+// structures d'un niveau entremêlé, structures.js > ktaPrevoirStructuresRecoupe ; la pastille suit l'état noyé).
 function _signalerNiveauxVerticaux() {
   try { window.dispatchEvent(new CustomEvent("kta:niveauxVerticauxChange")); } catch (e) { /* vieux navigateur */ }
 }
@@ -1245,6 +1245,9 @@ window.proposerProfondeurs  = proposerProfondeurs;
 //               dessous (galerieEmprise.js > denivele, la seule lecture : vue 3D, galerie inclinée, sol abaissé qui
 //               débouche). Niveau ENTREMÊLÉ (écart du niveau du dessous négatif) : le plancher réglé est l'épaisseur
 //               de la DALLE sous son sol (vue3dNiveaux.js > _epDalleEntre) ; sans réglage, DALLE_ENTRE_DEFAUT.
+//   noye     = niveau NOYÉ (tout le niveau sous l'eau, retenu par ses fronts) : obstacle dur de l'itinéraire
+//              (pathfinder.js > _niveauNoye), pastille de la carte ; sourceNoye = "pref" | "plan" | "defaut".
+//              ⚠️ Plan multi-niveau seulement : un plan à un niveau n'a jamais de niveau noyé (getNiveauxNoyes).
 // Une seule vérité verticale : le SOL (niveauxProfondeur, que l'itinéraire lit déjà) et la HAUTEUR (niveauxHauteur).
 // L'écart n'est jamais stocké : le garder en plus des sols ferait deux vérités qui se contredisent, le stocker à la
 // place ferait bouger les sols (donc les distances de l'itinéraire) à chaque hauteur changée. Saisir un écart
@@ -1252,6 +1255,8 @@ window.proposerProfondeurs  = proposerProfondeurs;
 // Cascade de la hauteur d'un niveau : pref du niveau (`niveauxHauteur`) → ancienne pref unique du plan
 // (`hauteurGalerieM`, plus écrite, relue pour ne rien perdre) → plan-config (`plan.niveauxHauteur`) → défaut.
 // Cascade du plancher : pref du niveau (`niveauxPlancher`) → plan-config (`plan.niveauxPlancher`) → défaut.
+// Cascade du noyé : pref du niveau (`niveauxNoye`, vrai OU faux : la pref peut lever un noyé du plan) → plan-config
+// (`plan.niveauxNoye`, vrai seulement) → faux.
 // 🩸 Plan à un seul niveau : le niveau `null` des appelants se range sous la clé "0".
 // Garde-fou : scripts/check-niveaux-verticaux.js
 const HAUTEUR_GALERIE_DEFAUT = 2;   // m, comme ⛏️ Volume exploité et la vue 3D
@@ -1342,6 +1347,61 @@ function calculerNiveauVertical(niveau, profondeurs, hauteurDe) {
   };
 }
 
+// ── Niveau noyé ──
+// Table propre { "<n>": booléen } ; `seulVrai` (plan-config) ne garde que les vrais : le plan ne dit que « noyé ».
+function _tableNoyePropre(t, seulVrai) {
+  const out = {};
+  if (!t || typeof t !== "object") return out;
+  Object.keys(t).forEach(function (k) {
+    if (!/^-?\d+$/.test(k)) return;
+    if (t[k] === true) out[k] = true;
+    else if (t[k] === false && !seulVrai) out[k] = false;
+  });
+  return out;
+}
+// Noyés du plan-config. 🩸 Même limite que _hauteursDuPlan : PLAN_CONFIG ne répond que pour le plan ouvert.
+function _noyesDuPlan(planId) {
+  if (planId && window._currentLoadedPlanId && planId !== window._currentLoadedPlanId) return {};
+  const p = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+  return _tableNoyePropre(p && p.niveauxNoye, true);
+}
+// Résolution pure (pref du plan, plan-config) → { noye, source } : partagée avec l'inter-plans (interPlanLinks.js),
+// qui lit les tables d'un plan non chargé.
+function resoudreNiveauNoye(niveau, prefsNoye, planNoye) {
+  const k = _cleNiveau(niveau);
+  const pr = _tableNoyePropre(prefsNoye, false), pl = _tableNoyePropre(planNoye, true);
+  if (Object.prototype.hasOwnProperty.call(pr, k)) return { noye: pr[k], source: "pref" };
+  if (pl[k] === true) return { noye: true, source: "plan" };
+  return { noye: false, source: "defaut" };
+}
+// Niveaux noyés (entiers, du haut vers le bas) d'après les deux tables : `niveaux` = niveaux à juger (absent : ceux
+// qu'elles citent).
+function niveauxNoyesDe(prefsNoye, planNoye, niveaux) {
+  const vus = {};
+  (Array.isArray(niveaux) ? niveaux.map(String)
+    : Object.keys(_tableNoyePropre(prefsNoye, false)).concat(Object.keys(_tableNoyePropre(planNoye, true))))
+    .forEach(function (k) { if (/^-?\d+$/.test(k)) vus[k] = 1; });
+  return Object.keys(vus).filter(function (k) { return resoudreNiveauNoye(k, prefsNoye, planNoye).noye; })
+    .map(Number).sort(function (a, b) { return b - a; });
+}
+function _noyeResolu(niveau, planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  return resoudreNiveauNoye(niveau, _readPlanPrefs(pid).niveauxNoye, _noyesDuPlan(planId));
+}
+function _planMultiNiveau(planId) {
+  const ouvert = !planId || !window._currentLoadedPlanId || planId === window._currentLoadedPlanId;
+  return ouvert && !!(window.APP_CONFIG && window.APP_CONFIG.multiLevel === true);
+}
+// Niveaux noyés du plan ouvert (entiers, du haut vers le bas) ; [] pour un plan à un niveau.
+// ⚠️ contrat : la seule liste que lit l'itinéraire (pathfinder.js > _niveauxNoyesDuPlan) et Vérifier le plan.
+function getNiveauxNoyes(planId) {
+  if (!_planMultiNiveau(planId)) return [];
+  const pid = planId || window._currentLoadedPlanId || "default";
+  return niveauxNoyesDe(_readPlanPrefs(pid).niveauxNoye, _noyesDuPlan(planId));
+}
+// Niveau noyé d'après le plan-config seul (la valeur à laquelle « ↺ » revient).
+function getNiveauNoyeDuPlan(niveau, planId) { return _noyesDuPlan(planId)[_cleNiveau(niveau)] === true; }
+
 function getNiveauVertical(niveau, planId) {
   const r = _hauteurResolue(niveau, planId);
   const out = calculerNiveauVertical(niveau, getPlanProfondeurs(planId), function () { return r.m; });
@@ -1349,6 +1409,9 @@ function getNiveauVertical(niveau, planId) {
   const pl = _plancherResolu(niveau, planId);
   out.plancherM = pl.m;
   out.sourcePlancher = pl.source;
+  const ny = _noyeResolu(niveau, planId);
+  out.noye = ny.noye && _planMultiNiveau(planId);
+  out.sourceNoye = ny.source;
   return out;
 }
 
@@ -1364,6 +1427,8 @@ function getPlanNiveauxVerticaux(planId, niveaux) {
     Object.keys(_tableHauteursPropre(_readPlanPrefs(pid).niveauxHauteur)).forEach(function (k) { vus[k] = 1; });
     Object.keys(_planchersDuPlan(planId)).forEach(function (k) { vus[k] = 1; });
     Object.keys(_tableHauteursPropre(_readPlanPrefs(pid).niveauxPlancher)).forEach(function (k) { vus[k] = 1; });
+    Object.keys(_noyesDuPlan(planId)).forEach(function (k) { vus[k] = 1; });
+    Object.keys(_tableNoyePropre(_readPlanPrefs(pid).niveauxNoye, false)).forEach(function (k) { vus[k] = 1; });
     const lv = window.APP_CONFIG && window.APP_CONFIG.availableLevels;
     if (ouvert && Array.isArray(lv)) lv.forEach(function (n) { vus[String(n)] = 1; });
     liste = Object.keys(vus).filter(function (k) { return /^-?\d+$/.test(k); }).map(Number);
@@ -1447,13 +1512,32 @@ function setPlanPlanchersNiveaux(planId, table) {
   return true;
 }
 
-// « ↺ Valeurs du plan » : sols, hauteurs et planchers reviennent au plan-config (prefs retirées).
+// Correction de la table des noyés (⚙️ Réglages du plan) : `table` = { "<n>": booléen } de la saisie ; seul l'état
+// qui diffère du plan-config reste en pref (faux compris : la pref lève alors un noyé du plan).
+function setPlanNiveauxNoyes(planId, table) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const propre = _tableNoyePropre(table, false);
+  const duPlan = _noyesDuPlan(planId);
+  const garde = {};
+  Object.keys(propre).forEach(function (k) {
+    if (propre[k] !== (duPlan[k] === true)) garde[k] = propre[k];
+  });
+  const prefs = _readPlanPrefs(pid);
+  if (Object.keys(garde).length) prefs.niveauxNoye = garde; else delete prefs.niveauxNoye;
+  _writePlanPrefs(pid, prefs);
+  _signalerNiveauxVerticaux();
+  console.log("[Config] niveaux noyés (plan " + pid + ") →", garde);
+  return true;
+}
+
+// « ↺ Valeurs du plan » : sols, hauteurs, planchers et noyés reviennent au plan-config (prefs retirées).
 function effacerReglagesNiveaux(planId) {
   const pid = planId || window._currentLoadedPlanId || "default";
   const prefs = _readPlanPrefs(pid);
   delete prefs.niveauxProfondeur;
   delete prefs.niveauxHauteur;
   delete prefs.niveauxPlancher;
+  delete prefs.niveauxNoye;
   delete prefs.hauteurGalerieM;
   _writePlanPrefs(pid, prefs);
   _signalerNiveauxVerticaux();
@@ -1475,6 +1559,11 @@ window.DALLE_ENTRE_DEFAUT       = DALLE_ENTRE_DEFAUT;
 window.getPlancherNiveau       = getPlancherNiveau;
 window.getPlancherNiveauDuPlan = getPlancherNiveauDuPlan;
 window.setPlanPlanchersNiveaux = setPlanPlanchersNiveaux;
+window.getNiveauxNoyes         = getNiveauxNoyes;
+window.getNiveauNoyeDuPlan     = getNiveauNoyeDuPlan;
+window.setPlanNiveauxNoyes     = setPlanNiveauxNoyes;
+window.resoudreNiveauNoye      = resoudreNiveauNoye;
+window.niveauxNoyesDe          = niveauxNoyesDe;
 
 // ── Raccords ignorés (🔗 Raccords à vérifier, js/raccordsTraces.js) ──────────────────────
 // Par plan, pref `raccordsIgnores` = clés d'écart (chaînes) que l'auteur a déclarées voulues ; absente → [].
