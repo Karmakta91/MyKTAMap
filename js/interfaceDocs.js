@@ -714,6 +714,7 @@ const AIDE_PAR_MODALE = {
   "kta-histoire-modal":       "histoire",
   "kta-tracker-modal":        "menu-tracker",
   "kta-trk-regl":             "tracker",
+  "kta-tpm-proposition":      "prise-en-main-tracker",
   "kta-planner-modal":        "creer-modifier-plan",
   "kta-jrn-modal":            "carnet",
   "kta-osm-filters-modal":    "vue-osm",
@@ -864,13 +865,13 @@ const AIDE_SECTIONS = [
   "vue-osm",
   "heatmap", "vibration",
   "je-suis-perdu", "urgence-xl", "itineraire", "corriger", "multi-niveau", "vue-3d",
-  "detection"
+  "detection", "prise-en-main-tracker"
 ];
 
 // Catégories dans l'ordre des chapitres du guide. « Pour aller plus loin » reçoit ce qui est désactivé
 // par défaut, le Mode Secours et les outils des créateurs de plans.
 const AIDE_CATEGORIES = [
-  { cle: "prise-en-main", slugs: ["aide-doc-legende", "astuces"] },
+  { cle: "prise-en-main", slugs: ["aide-doc-legende", "astuces", "prise-en-main-tracker"] },
   { cle: "urgence",       slugs: ["sortie-urgence", "urgence-xl", "je-suis-perdu"] },
   { cle: "carte",         slugs: ["legende", "recherche", "vue-osm", "histoire", "liaisons-inter-plan"] },
   { cle: "reperer",       slugs: ["menu-tracker", "tracker", "itineraire", "vue-3d", "mesure", "multi-niveau"] },
@@ -1060,6 +1061,25 @@ function _aideFicheEnPlace() {
   catch (e) { return false; }
 }
 
+// Bouton d'action dans le corps d'une section (balisage des dicos : `data-aide-action="<nom>"`). L'action rend false
+// quand elle ne peut pas partir (elle le dit) : l'Aide reste ouverte ; sinon l'Aide se ferme.
+// ⚠️ contrat : une action = une entrée ici, jamais de code dans un dico.
+const AIDE_ACTIONS = {
+  "tracker-prise-en-main": function() {
+    return !!window.KtaTrackerPriseEnMain && window.KtaTrackerPriseEnMain.lancer();
+  }
+};
+function _aideSurAction(e) {
+  const b = e.target.closest("[data-aide-action]");
+  const f = b && AIDE_ACTIONS[b.getAttribute("data-aide-action")];
+  if (!f) return;
+  e.preventDefault();
+  if (f() === false) return;
+  _aideFermerSousModal();
+  const hub = document.getElementById("kta-aide-modal");
+  if (hub) { _aideRetourHub(hub); hub.remove(); }
+}
+
 // Section reconstruite depuis les dicos (titre + corps) : un seul rendu pour la sous-fenêtre et le hub.
 function _aideBlocSection(section) {
   const bloc = document.createElement("div");
@@ -1071,6 +1091,7 @@ function _aideBlocSection(section) {
   const c = document.createElement("div");
   c.innerHTML = section.html || "";
   while (c.firstChild) bloc.appendChild(c.firstChild);
+  if (bloc.querySelector("[data-aide-action]")) bloc.addEventListener("click", _aideSurAction);
   return bloc;
 }
 

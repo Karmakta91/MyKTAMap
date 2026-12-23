@@ -471,12 +471,25 @@ Navigation intelligente (verrou sur tracé), plan orienté, itinéraire via plus
 
 ### ▶️ Démarrer le suivi
 
-1. Touche **▶️**. La première fois après chaque rechargement de l'app, une fenêtre rappelle que le tracker est **expérimental** (il dérive) et propose **📱 Garder l'écran allumé**, cochée d'office : un écran qui s'éteint, ce sont des pas perdus. Valide avec **J'ai compris — Démarrer**.
+1. Touche **▶️**. La toute première fois sur l'appareil, l'app propose la **prise en main du tracker** (ci-dessous) : **Faire la prise en main** ou **Démarrer directement**. Ensuite, la première fois après chaque rechargement de l'app, une fenêtre rappelle que le tracker est **expérimental** (il dérive) et propose **📱 Garder l'écran allumé**, cochée d'office : un écran qui s'éteint, ce sont des pas perdus. Valide avec **J'ai compris — Démarrer**.
 2. Sur téléphone, accepte l'accès aux capteurs de mouvement.
 3. Ton icône (un cône bleu) apparaît au point de départ et pointe dans ta direction de marche (vers le Nord quand le suivi est arrêté) ; un tracé enregistre ton chemin.
 4. **⏹️** arrête le suivi.
 
 > ⚠️ La dérive s'accumule : **recale-toi environ tous les 50 m** sur un repère du plan. Les armatures métalliques faussent la boussole du téléphone — garde une vraie boussole.
+
+La commande vocale « démarre le tracker » suit le même chemin : la prise en main la première fois, puis la fenêtre d'avertissement tant que tu ne l'as pas validée depuis le rechargement de l'app.
+
+### 🎓 Prise en main du tracker
+
+Quatre étapes courtes, dans un panneau posé en bas à gauche de la carte (la carte reste utilisable) :
+
+1. **Avant de partir** : le rappel du tracker expérimental, **Garder l'écran allumé**, puis **Autoriser les capteurs** (le téléphone peut te demander l'accord).
+2. **La boussole** : le cap affiché doit être celui où tu regardes ; sinon, cale-la (**Je regarde le Nord**, ou la rose tournée à la main, comme dans la boussole agrandie).
+3. **Je suis ici** : touche la carte à l'endroit où tu te trouves. **Choisir un point** te laisse ouvrir la fiche d'un point proche et toucher **Je suis ici**.
+4. **Tes pas** : taille du pas, sensibilité et allure, les mêmes réglages que les Réglages du tracker (pour tous tes plans). **Calibrer la sensibilité (20 pas)** est proposé, jamais imposé.
+
+Chaque étape a **Passer** et **Précédent** ; le dernier bouton, **Démarrer le suivi**, lance le suivi (sans redemander l'avertissement si tu as fait l'étape 1). La croix ferme le panneau sans démarrer. Ton choix (faire la prise en main ou démarrer directement) est retenu sur l'appareil : la proposition ne revient pas. Pour la refaire : **Réglages du tracker → Refaire la prise en main**, ou **❓ Aide → Prise en main du tracker**.
 
 ### 📍 Recaler sa position
 
@@ -787,6 +800,8 @@ Pour préparer une sortie : la vue parcourt l'itinéraire à ta place, comme si 
 ### ⚙️ Réglages du tracker
 
 La tuile **⚙️ Réglages** du menu Tracker ouvre la fenêtre **Réglages du tracker**. On y arrive aussi par **⚙️ Réglages → 📍 Navigation & tracker → Réglages du tracker**, et depuis la vue 3D sans la quitter : la fenêtre se pose devant.
+
+En tête, **Refaire la prise en main** relance la prise en main du tracker (fenêtre fermée, panneau sur la carte).
 
 Ses sections se déplient d'un appui sur leur titre, et chaque titre affiche la valeur en cours (par exemple « Pas : Sensible · Normale · 0,70 m »). Pas de bouton Appliquer : tout s'enregistre dès la modification. ✕, Échap ou un appui à côté ferment la fenêtre. Au téléphone, chaque champ passe sous son libellé, sur toute la largeur.
 

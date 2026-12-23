@@ -63,6 +63,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 |---|---|
 | Tracker PDR (capteurs mobile, expérimental) + timeline persistée par plan | `tracking.js`, `ktaPodometre.js`, `compass.js` |
 | Recalage : clic carte, « 📍 Je suis ici », arrivée de portail | `tracking.js` |
+| Prise en main du tracker en 4 étapes (capteurs, boussole, « Je suis ici », pas), proposée au premier démarrage, relançable | `trackerPriseEnMain.js` |
 | Itinéraire Dijkstra sur le réseau de tracés (waypoints, évitements par tag, pauses estimées) | `pathfinder.js`, `roadGraph.js`, `interfaceItineraire.js` |
 | **Itinéraire vivant** : replanification au recalage + validation d'étapes au passage | `interfaceItineraire.js`, `tracking.js` |
 | **Deuxième trajet comparé** : « Ajouter des évitements » après « Y aller » (deux tracés, écart de distance et de temps, Garder / Prendre) et autre sortie proposée à l'approche d'un carrefour quand elle évite un obstacle (carte et 3D) | `itiAlternative.js`, `itiGuidage.js` |
@@ -223,7 +224,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (182 modules)
+## 🟢 L'application : modules JS (183 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -447,6 +448,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `northPicker.js` | Calibrage du Nord du plan en 2 clics |
 | `interfaceConfig.js` | Modale ⚙️ Réglages du plan, Perf ULTRA, multi-niveau, géoréférencement, niveau de travail |
 | `trackerReglages.js` | Fenêtre « Réglages du tracker » : pas (taille, sensibilité, allure), calibrage, navigation intelligente, réglages à l'essai, diagnostic en mode développeur ; sections repliables, valeur en cours sur chaque titre ; ouverte par la tuile « Réglages » du menu Tracker et la ligne de ⚙️ Réglages |
+| `trackerPriseEnMain.js` | Prise en main du tracker en quatre étapes (capteurs, boussole, « Je suis ici », pas), panneau sur la carte : proposée au premier démarrage du suivi sur l'appareil, relancée depuis les Réglages du tracker et l'Aide |
 | `filterPanel.js` | Modale ≡ Filtres : calques, niveaux, filtres de tags et de types |
 
 ### 🆘 Secours et confort
@@ -784,6 +786,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-poi-jonction.js` | POI entre niveaux : raccords proposés et validés, itinéraire |
 | `smoke/checkup-podometre.js` | Comptage des pas dans l'app, capteurs simulés : réglages d'usine = le banc Node pas pour pas, diagnostic et enregistreur, crans, chaque réglage à l'essai allumé puis éteint, calibrage, taille de pas proposée (proposition, refus, remise à zéro, plan à l'échelle douteuse) |
 | `smoke/checkup-tracker-reglages.js` | Fenêtre « Réglages du tracker », PC puis téléphone 390 px : tuile du menu Tracker, sections repliées et valeur sur chaque titre, réglage écrit comme avant (pas en global, navigation intelligente au plan) et gardé au rechargement, toast au-dessus, fermetures, ligne de ⚙️ Réglages sans les anciens champs, Diagnostic en mode développeur, ouverture devant la vue 3D |
+| `smoke/checkup-tracker-prise-en-main.js` | Prise en main du tracker, Chromium et WebKit, PC 1024 px puis téléphone 390 px : proposition au 1er ▶️ avant l'avertissement, « Démarrer directement » = chemin d'aujourd'hui et choix gardé, 4 étapes avec Passer et Précédent, capteurs autorisés ou refusés, « Je suis ici » posé au toucher de la carte, pas écrits comme les Réglages du tracker, calibrage proposé, départ à la fin, relances des Réglages et de l'Aide, Secours sans proposition, commande vocale jamais sans avertissement, thème clair |
 | `smoke/checkup-point-precis.js` | Point précis d'un POI : pose depuis la fiche, pointillé 2D, session, itinéraire |
 | `smoke/checkup-masse-sol.js` | Masse au sol : motif par part comblée sur la carte, légende, fiche (segment Relevé / Abaissé, crans appliqués au toucher, ⏪, passage en Comblé), Tableur, KMZ relu |
 | `smoke/checkup-sol-relief.js` | Outil « Sol et relief » de la barre et fiche en étapes d'un sol (relevé fictif, PC 1300 × 850, téléphone 390 × 844 et couché 667 × 375) : place du groupe entre l'ajout de point et Tracés, panneau (Sol relevé, Sol abaissé, Zone jonction, outils), panneau Zones sans masse au sol ni jonction, zone dessinée à −½ ou sans `comble` selon l'entrée ; fiche : titre, segment du sens, crans et mètres, « Jusqu'en bas », « Autre » (±, ✓, Entrée, refus, Comblé), une entrée ⏪ par geste, fiche restée ouverte, lignes repliées gardées ouvertes, lecture seule, fiche hébergée hors de la carte (hôte de la vue 3D simulé) réécrite sur place ; dessin 2D allégé (liseré avant la zone, export image au voile léger) ; téléphone : barre de droite sans débordement, fiche en fenêtre, crans ≥ 44 px, toucher au doigt |

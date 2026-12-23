@@ -471,12 +471,25 @@ Navegación inteligente (bloqueo en trazado), mapa orientado, itinerario a trav�
 
 ### ▶️ Iniciar el seguimiento
 
-1. Toca **▶️**. La primera vez tras cada recarga de la app, una ventana recuerda que el tracker es **experimental** (deriva) y propone **📱 Mantener la pantalla encendida**, marcada de entrada: una pantalla que se apaga son pasos perdidos. Confirma con **Entendido — Iniciar**.
+1. Toca **▶️**. La primerísima vez en el dispositivo, la app propone los **primeros pasos con el tracker** (abajo): **Seguir la guía** o **Iniciar directamente**. Después, la primera vez tras cada recarga de la app, una ventana recuerda que el tracker es **experimental** (deriva) y propone **📱 Mantener la pantalla encendida**, marcada de entrada: una pantalla que se apaga son pasos perdidos. Confirma con **Entendido — Iniciar**.
 2. En el teléfono, acepta el acceso a los sensores de movimiento.
 3. Tu icono (un cono azul) aparece en el punto de partida y apunta en tu dirección de marcha (hacia el Norte cuando el seguimiento está detenido); un trazado registra tu camino.
 4. **⏹️** detiene el seguimiento.
 
 > ⚠️ La deriva se acumula: **recolócate aproximadamente cada 50 m** sobre una referencia del mapa. Las armaduras metálicas falsean la brújula del teléfono — lleva una brújula de verdad.
+
+El comando de voz «démarre le tracker» (solo en francés) sigue el mismo camino: la guía la primera vez, y luego la ventana de aviso mientras no la hayas confirmado desde la recarga de la app.
+
+### 🎓 Primeros pasos con el tracker
+
+Cuatro pasos cortos, en un panel colocado abajo a la izquierda del mapa (el mapa sigue utilizable):
+
+1. **Antes de salir**: el recordatorio de que el tracker es experimental, **Mantener la pantalla encendida**, y luego **Permitir los sensores** (el teléfono puede pedirte el consentimiento).
+2. **La brújula**: el rumbo mostrado debe ser hacia donde miras; si no, calíbrala (**Estoy mirando al Norte**, o la rosa girada a mano, como en la brújula ampliada).
+3. **Estoy aquí**: toca el mapa en el lugar donde estás. **Usar un punto** te deja abrir la ficha de un punto cercano y tocar **Estoy aquí**.
+4. **Tus pasos**: longitud del paso, sensibilidad y ritmo, los mismos ajustes que los Ajustes del tracker (para todos tus planos). **Calibrar la sensibilidad (20 pasos)** se propone, nunca se impone.
+
+Cada paso tiene **Saltar** y **Anterior**; el último botón, **Iniciar el seguimiento**, inicia el seguimiento (sin volver a mostrar el aviso si hiciste el paso 1). La cruz cierra el panel sin iniciar. Tu elección (seguir la guía o iniciar directamente) se recuerda en el dispositivo: la propuesta no vuelve. Para repetirla: **Ajustes del tracker → Repetir la guía**, o **❓ Ayuda → Primeros pasos con el tracker**.
 
 ### 📍 Recolocar tu posición
 
@@ -787,6 +800,8 @@ Para preparar una salida: la vista recorre el itinerario por ti, como si lo cami
 ### ⚙️ Ajustes del tracker
 
 La ficha **⚙️ Ajustes** del menú Tracker abre la ventana **Ajustes del tracker**. También se llega por **⚙️ Ajustes → 📍 Navegación y tracker → Ajustes del tracker**, y desde la vista 3D sin salir de ella: la ventana se abre delante.
+
+Arriba, **Repetir la guía** vuelve a lanzar los primeros pasos con el tracker (ventana cerrada, panel en el mapa).
 
 Sus secciones se despliegan al tocar su título, y cada título muestra el valor actual (por ejemplo «Pasos: Sensible · Normal · 0,70 m»). Sin botón Aplicar: todo se guarda en cuanto lo cambias. ✕, Esc o un toque fuera cierran la ventana. En el teléfono, cada campo pasa bajo su etiqueta, a todo el ancho.
 

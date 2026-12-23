@@ -567,6 +567,7 @@ const ASSETS_TO_CACHE = [
   "./js/interfaceConfig.js",
   // Fenêtre « Réglages du tracker » (pas, calibrage, navigation intelligente)
   "./js/trackerReglages.js",
+  "./js/trackerPriseEnMain.js",
   // FilterPanel (modale unifiée Filtres ≡)
   "./js/filterPanel.js",
   // Helper window._loadCssOnce(href, id).

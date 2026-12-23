@@ -471,12 +471,25 @@ Smart navigation (trace lock), oriented map, route across multiple plans, replay
 
 ### ▶️ Starting tracking
 
-1. Tap **▶️**. The first time after each reload of the app, a window reminds you that the tracker is **experimental** (it drifts) and offers **📱 Keep screen on**, ticked by default: a screen that goes to sleep means lost steps. Confirm with **Got it — Start**.
+1. Tap **▶️**. The very first time on the device, the app offers **getting started with the tracker** (below): **Follow the guide** or **Start right away**. After that, the first time after each reload of the app, a window reminds you that the tracker is **experimental** (it drifts) and offers **📱 Keep screen on**, ticked by default: a screen that goes to sleep means lost steps. Confirm with **Got it — Start**.
 2. On a phone, allow access to the motion sensors.
 3. Your icon (a blue cone) appears at the starting point and points in your walking direction (North when tracking is stopped); a trail records your path.
 4. **⏹️** stops tracking.
 
 > ⚠️ Drift builds up: **realign yourself about every 50 m** on a landmark of the map. Metal reinforcements distort the phone's compass — keep a real compass.
+
+The voice command “démarre le tracker” (French only) follows the same path: the guide the first time, then the warning window until you have confirmed it since the app was reloaded.
+
+### 🎓 Getting started with the tracker
+
+Four short steps, in a panel placed at the bottom left of the map (the map stays usable):
+
+1. **Before you go**: the reminder that the tracker is experimental, **Keep screen on**, then **Allow the sensors** (the phone may ask for your consent).
+2. **The compass**: the heading shown should be the way you are facing; if not, calibrate it (**I'm facing North**, or the rose turned by hand, as in the enlarged compass).
+3. **I am here**: tap the map where you are. **Use a point** lets you open the card of a nearby point and tap **I am here**.
+4. **Your steps**: step length, sensitivity and pace, the same settings as the Tracker settings (for all your plans). **Calibrate sensitivity (20 steps)** is offered, never imposed.
+
+Each step has **Skip** and **Back**; the last button, **Start tracking**, starts tracking (without the warning again if you did step 1). The cross closes the panel without starting. Your choice (follow the guide or start right away) is remembered on the device: the offer does not come back. To run it again: **Tracker settings → Run the guide again**, or **❓ Help → Getting started with the tracker**.
 
 ### 📍 Realigning your position
 
@@ -787,6 +800,8 @@ To prepare a trip: the view goes along the route for you, as if you were walking
 ### ⚙️ Tracker settings
 
 The **⚙️ Settings** tile of the Tracker menu opens the **Tracker settings** window. You can also reach it through **⚙️ Settings → 📍 Navigation & tracker → Tracker settings**, and from the 3D view without leaving it: the window opens in front.
+
+At the top, **Run the guide again** restarts getting started with the tracker (window closed, panel on the map).
 
 Its sections unfold when you tap their title, and each title shows the current value (for example “Steps: Sensitive · Normal · 0.70 m”). No Apply button: everything is saved as you change it. ✕, Esc or a tap outside close the window. On a phone, each field sits under its label, across the full width.
 

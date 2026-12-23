@@ -3019,6 +3019,8 @@ hors de ⚙️ Réglages. Contenu, écrivains et portées : `tracking.md` § Ré
   et icône `smartphone`) est dite en tête du contenu. Sous 480 px, la grille des champs passe sur une colonne :
   chaque champ sous son libellé, pleine largeur (un cran nommé ne tient pas sur une demi-ligne). La section Boussole
   est le bloc de calage de `boussoleCalage.js` (`tracking.md` § Calage de la boussole, styles `.kta-bcal-*`). En pied, bouton « Valeurs par défaut » (`rotate-ccw`, confirmation `ktaConfirm`).
+- **En tête**, avant les sections : « Refaire la prise en main » (`graduation-cap`, `.kta-trk-regl-tete`) ferme la
+  fenêtre (et la vue 3D) et pose le panneau de la prise en main sur la carte (`tracking.md` § 25.3).
 - ⚠️ **Rang** : pas de z-index propre, celui de la modale Tracker (99999). Posée en fin de document, la fenêtre
   passe devant la vue 3D (même rang, plus tôt dans le document) ; les toasts (100000) restent au-dessus, chaque
   réglage confirmant par un toast. À 100001 (rang des sous-modales) les toasts seraient floutés derrière le voile.
@@ -3340,7 +3342,10 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `ruler`, mode présentation `presentation`, incognito `venetian-mask`, Mode ULTRA `rocket` (ses sous-options : texte).
   Fenêtres Niveaux et Nouvelle jonction ; reflet du bouton Tracés en mode jonction `m-echelle`.
 - **Réglages du tracker** : titre et tuile du menu Tracker `settings` ; sections Pas `footprints`, Calibrer `ruler`,
-  Navigation `magnet`, Boussole `compass`, À l'essai `sparkles`, Diagnostic `bug`. Calage de la boussole (même bloc
+  Navigation `magnet`, Boussole `compass`, À l'essai `sparkles`, Diagnostic `bug` ; Refaire la prise en main
+  `graduation-cap`. Prise en main (`trackerPriseEnMain.js`) : proposition `navigation`, « Faire la prise en main »
+  `graduation-cap`, « Démarrer directement » `play`, en-tête du panneau `graduation-cap`, « Choisir un point »
+  `map-pin`, « Toucher la carte » `map-pin-check`, calibrage `footprints` ; Précédent, Passer, Suivant sans icône. Calage de la boussole (même bloc
   dans la fenêtre de la boussole) : « Je regarde le Nord » `crosshair`, −90° / −5° `rotate-ccw`, +5° / +90°
   `rotate-cw`, Remettre à zéro `rotate-ccw`, Activer les capteurs `smartphone`.
 - **Fenêtres d'outils de la carte** (titre, sections, boutons) : Filtres (sections Calques d'image `image`, de données

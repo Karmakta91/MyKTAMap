@@ -1192,6 +1192,8 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
 .kta-trk-regl-portee { display: flex; justify-content: flex-end; margin-top: 8px; }
 .kta-trk-regl-intro { margin-top: 8px; }
 .kta-trk-regl-pied { display: flex; justify-content: flex-end; margin-top: 12px; }
+/* « Refaire la prise en main » (trackerPriseEnMain.js), en tête de la fenêtre, avant les sections. */
+.kta-trk-regl-tete { display: flex; justify-content: flex-start; margin: 2px 0 10px; }
 /* Téléphone : chaque champ passe sous son libellé, sur toute la largeur (un cran nommé ne tient pas sur une demi-ligne). */
 @media (max-width: 480px) {
   .kta-trk-regl-contenu .kta-cfg-grille { grid-template-columns: 1fr; gap: 4px; }
@@ -1207,8 +1209,9 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   border: 1px solid rgba(255, 180, 80, 0.3);
   border-radius: 6px;
 }
-/* Thème clair : .kta-cfg-input est sombre hors des fenêtres .kta-readme-modal-corps (leur filet le reteint). */
-body.kta-theme-light .kta-trk-regl .kta-cfg-input {
+/* Thème clair : .kta-cfg-input est sombre hors des fenêtres .kta-readme-modal-corps (leur filet le reteint) ; les
+   panneaux posés sur la carte (calibrage, prise en main) aussi. */
+body.kta-theme-light .kta-trk-regl .kta-cfg-input, body.kta-theme-light .kta-podo-diag .kta-cfg-input {
   background: #fff;
   color: var(--kta-light-text);
   border: 1px solid var(--kta-light-border-strong);
@@ -20989,6 +20992,13 @@ html.kta-theme-light .kta-verif-pastille { color: var(--kta-fond); }
 .kta-podo-etat { color: var(--kta-texte); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .kta-podo-note { color: var(--kta-texte-3); line-height: 1.4; }
 .kta-podo-texte { margin: 0 0 8px; line-height: 1.45; color: var(--kta-texte); white-space: pre-line; }
+/* Champs du pas de la prise en main (trackerPriseEnMain.js) : panneau étroit, chaque champ sous son libellé. */
+.kta-podo-diag .kta-cfg-grille { grid-template-columns: 1fr; gap: 4px; margin: 0; }
+.kta-podo-diag .kta-cfg-grille > .kta-cfg-input { margin-bottom: 6px; }
+/* Bouton inactif d'un panneau (Suivant tant que « Je suis ici » n'est pas posé) : couleurs de la charte, sans opacité. */
+.kta-podo-diag .kta-btn:disabled {
+  background: var(--kta-surface-2); border-color: var(--kta-bordure); color: var(--kta-texte-3); cursor: not-allowed;
+}
 
 /* ── Réglages › Détection des pas : aide sous les crans, sous-titre des réglages à l'essai ── */
 .kta-cfg-aide-ligne { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--kta-texte-3); }
