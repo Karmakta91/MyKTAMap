@@ -1430,13 +1430,18 @@
   // Sur mobile le bandeau prend ~60 % de l'écran. État persisté en localStorage.
   const LS_CONTROLS_COLLAPSED_KEY = "myktamap_osm_controls_collapsed";
 
+  // Stockage plein : vaut pour la page (utils.js > ktaStockageLocal), sinon le 2e toucher ne replierait plus rien.
   function _getControlsCollapsed() {
+    const S = window.ktaStockageLocal;
+    if (S) return S.lire(LS_CONTROLS_COLLAPSED_KEY) === "1";
     try { return localStorage.getItem(LS_CONTROLS_COLLAPSED_KEY) === "1"; }
     catch(e) { return false; }
   }
 
   function _applyControlsCollapsed(collapsed) {
-    try { localStorage.setItem(LS_CONTROLS_COLLAPSED_KEY, collapsed ? "1" : "0"); } catch(e) {}
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(LS_CONTROLS_COLLAPSED_KEY, collapsed ? "1" : "0");
+    else try { localStorage.setItem(LS_CONTROLS_COLLAPSED_KEY, collapsed ? "1" : "0"); } catch(e) { /* non retenu */ }
     const wrapper = document.getElementById("kta-osm-controls-wrapper");
     const btn     = document.getElementById("kta-osm-toggle-controls");
     if (wrapper) wrapper.style.display = collapsed ? "none" : "";

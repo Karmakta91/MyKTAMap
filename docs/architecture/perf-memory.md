@@ -105,6 +105,21 @@ ktaStockageIndispo`, `stockage.refuse`) : pas de toast en plus. 🩸 Plein, une 
 RACCOURCIT passe encore (place libérée comptée), une qui s'allonge est refusée : symptômes à sens unique (case figée
 dans un sens, vue d'édition retenue mais pas la hauteur d'yeux). Valeur refusée = gardée pour la page
 (`_PLAN_PREFS_PAGE`, `_V3D_PAGE`, `APP_CONFIG`) ; effacer les préférences d'un plan passe par `ktaEffacerPrefsPlan`.
+**Préférences d'interface hors `config.js`** : `utils.js > ktaStockageLocal.ecrire / lire / retirer`. Une écriture
+refusée garde la valeur pour la page (`lire` la rend avant le stockage, jusqu'à la prochaine écriture réussie ou le
+rechargement) et passe par `ktaStockagePlein` (le même toast unique, le même événement). ⚠️ contrat : une préférence
+qui se relit après l'avoir écrite s'écrit ET se lit par là ; une écriture puis une relecture directe au stockage la
+fait revenir à l'ancienne valeur dès le repeint (croix du guidage : bandeau rouvert dans la seconde). Passent par
+là : guidage (`itiGuidage.js`, réglage et astuce), notifications (`oomGuard.js`), Mode Développeur, add-ons
+(`ktaAddons.js`), épaisseur des traits (`structures.js`), cases et astuce de la détection, repli des contrôles de la
+Vue OSM. Garde-fou : `scripts/smoke/checkup-prefs-stockage-plein.js`. 🩸 Restent relues au stockage (même symptôme,
+entrée `prefs-stockage-plein-reste` du backlog) : pause, minutes, allure et évitements de l'itinéraire
+(`interfaceItineraire.js`), multi-saut (`interPlanRoute.js`), mode du bouton Retour (`interPlanLinks.js`), plans
+serveur de l'accueil (`homeLoader.js`, la case « ne pas charger » sans try/catch), langue de la doc
+(`interfaceDocs.js`), opt-in OSM (`osmView.js`, lecteur jumeau d'`osmHomePreview.js`), secteurs et estimation
+(`volumeExploite.js`), transparence du fond OSM (`fondOsmPlan.js`) ; aide contextuelle et mémoriser le plan
+(lecteur et écrivain dans deux fichiers) ; calibrage d'un calque (`myktamap_plan_prefs_*`, partagé avec `config.js`) ;
+thème (écrit puis rechargement : la mémoire de la page n'y survit pas).
 `kta_debug_logs` (300 lignes tournantes, `debug.js > _save`, réécrit à chaque avertissement, et à chaque log en mode
 debug) change de taille sans cesse : il libère ou reprend quelques octets, d'où des écritures qui passent au hasard
 quand le stockage est plein. Garde-fou : `scripts/smoke/checkup-vue3d-vue-retenue.js`.
@@ -600,8 +615,8 @@ signe (emoji, apostrophe typographique). Limite 5 Mio (5 242 880).
   de l'origine (page voisine du même domaine, outil de développement) en **une ligne « Autres clés du site (N) »**,
   comptées dans le total mais sans leur nom (le rapport 📋 se copie et se partage).
 - Rappel en tête : si une écriture a été refusée dans la page (`config.js > ktaStockagePlein.vu()`, vrai après un
-  événement `mktm:stockage-plein` : refus de `_ecrireStockage`, de `ktaStockageLocal.ecrire` ou d'une session en repli
-  localStorage, chacun émis une fois par page), un encart rouge sous l'horodatage renvoie à la jauge ; le rapport
+  événement `mktm:stockage-plein` : refus de `_ecrireStockage` ou de `ktaStockageLocal.ecrire` (qui passe par
+  `ktaStockagePlein`, un seul événement pour les deux) ou d'une session en repli localStorage, émis une fois par page), un encart rouge sous l'horodatage renvoie à la jauge ; le rapport
   copié porte la même ligne. Le même événement lance la purge d'urgence des anciennes copies de session
   (`session-data.md` §9.0, une fois par page).
 

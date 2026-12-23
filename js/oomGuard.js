@@ -138,13 +138,18 @@
   // Défaut « essential » (décision produit) : les messages qui confirment un geste sont tus ; « Toutes »
   // reste un choix explicite dans ⚙️ Configuration.
   const NOTIFS_DEFAUT = "essential";
+  // Stockage plein : le choix vaut pour la page (utils.js > ktaStockageLocal), sinon « silent » refusé ne tairait rien.
   function niveauNotifs() {
-    try { const v = localStorage.getItem(NOTIFS_KEY); return NOTIFS_NIVEAUX.indexOf(v) >= 0 ? v : NOTIFS_DEFAUT; }
-    catch (e) { return NOTIFS_DEFAUT; }
+    const S = window.ktaStockageLocal;
+    try {
+      const v = S ? S.lire(NOTIFS_KEY) : localStorage.getItem(NOTIFS_KEY);
+      return NOTIFS_NIVEAUX.indexOf(v) >= 0 ? v : NOTIFS_DEFAUT;
+    } catch (e) { return NOTIFS_DEFAUT; }
   }
   function setNiveauNotifs(n) {
     if (NOTIFS_NIVEAUX.indexOf(n) < 0) return false;
-    try { localStorage.setItem(NOTIFS_KEY, n); } catch (e) {}
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(NOTIFS_KEY, n); else try { localStorage.setItem(NOTIFS_KEY, n); } catch (e) { /* non retenu */ }
     console.log("[OOMGuard] 🔕 notifications :", n);
     return true;
   }

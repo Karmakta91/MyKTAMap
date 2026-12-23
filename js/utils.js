@@ -4341,7 +4341,7 @@ window.ktaCopierTexte = function (txt) {
   return Promise.resolve(repli());
 };
 
-// ── window.ktaStockageLocal : mémoire des sessions ──────────
+// ── window.ktaStockageLocal : mémoire des sessions et des préférences ──────────
 // Les sessions vivent en IndexedDB (js/sessionStore.js) : la limite qui compte est le QUOTA du site
 // (navigator.storage.estimate, plans, photos et caches compris). En repli localStorage (~5 Mo par site,
 // plein = QuotaExceededError sans prévenir), on MESURE l'occupation comme le navigateur.
@@ -4350,11 +4350,18 @@ window.ktaCopierTexte = function (txt) {
 //     donne pas : ratio 0), carSessions = total des sessions.
 //     mode « ls »  : car = octets du localStorage au compte de WebKit (sessionStore.js >
 //     ktaCompteLocalStorage, celui de la jauge de l'Inspecteur), limite = 5 Mio.
-//   ecrire(cle, valeur) → bool : écriture localStorage protégée ; plein → événement
-//     `mktm:stockage-plein` (une fois par page), jamais d'exception.
+//   ecrire(cle, valeur) → bool : écriture localStorage protégée, jamais d'exception. Refusée → valeur gardée
+//     pour la page (lire la rend) ; plein → config.js > ktaStockagePlein (toast « mémoire pleine » et
+//     événement `mktm:stockage-plein`, une fois par page). Réussie → la valeur de la page s'efface.
+//   lire(cle) → string | null : la valeur gardée pour la page si son écriture a été refusée, sinon le stockage.
+//   retirer(cle) : efface la clé et sa valeur de page.
+// 🩸 Une préférence qui écrit puis se relit au stockage revenait à l'ancienne valeur dès le repeint quand le
+// stockage est plein (croix du guidage : bandeau rouvert aussitôt). Une valeur plus courte passe encore, une plus
+// longue ou une clé nouvelle non. ⚠️ contrat : une préférence d'interface s'écrit ET se relit par ici.
 (function () {
   const PREFIXE_SESSION = "myktamap_session_v1_";
   let _signale = false;
+  const _page = Object.create(null);   // cle → valeur refusée par le stockage, pour cette page
 
   function _mesurerIdb(st) {
     const sessions = st.ids().map(function (id) { return { planId: id, car: st.taille(id) }; });
@@ -4394,15 +4401,31 @@ window.ktaCopierTexte = function (txt) {
   }
 
   function ecrire(cle, valeur) {
-    try { localStorage.setItem(cle, valeur); return true; }
+    const v = String(valeur);
+    try { localStorage.setItem(cle, v); delete _page[cle]; return true; }
     catch (e) {
-      if (_plein(e) && !_signale) {
+      _page[cle] = v;
+      if (!_plein(e)) return false;
+      // config.js (chargé avant) prévient une fois par page ; sans lui : l'événement seul.
+      const P = window.ktaStockagePlein;
+      if (typeof P === "function" && P(e, cle)) return false;
+      if (!_signale && !(P && typeof P.vu === "function" && P.vu())) {
         _signale = true;
         console.warn("[Stockage] localStorage plein : écriture de « " + cle + " » refusée");
         try { window.dispatchEvent(new CustomEvent("mktm:stockage-plein", { detail: { cle: cle } })); } catch (e2) { /* rien */ }
       }
       return false;
     }
+  }
+
+  function lire(cle) {
+    if (cle in _page) return _page[cle];
+    try { return localStorage.getItem(cle); } catch (e) { return null; }
+  }
+
+  function retirer(cle) {
+    delete _page[cle];
+    try { localStorage.removeItem(cle); } catch (e) { /* stockage inaccessible : rien à effacer */ }
   }
 
   // « 3,8 Mo » / « 1,2 Go » en Mio / Gio, comme la limite (5 Mio = « 5,0 Mo ») et la jauge de l'Inspecteur.
@@ -4414,6 +4437,6 @@ window.ktaCopierTexte = function (txt) {
   }
 
   // LIMITE lue à l'appel : charger ce fichier seul (garde-fous qui l'évaluent hors de la page) ne casse rien.
-  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, mo: mo, SEUIL_ALERTE: 0.8,
+  window.ktaStockageLocal = { mesurer: mesurer, ecrire: ecrire, lire: lire, retirer: retirer, mo: mo, SEUIL_ALERTE: 0.8,
     get LIMITE() { return window.ktaCompteLocalStorage.LIMITE; } };
 })();

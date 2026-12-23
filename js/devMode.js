@@ -28,8 +28,15 @@
 
   function t(k, p) { return (window.I18n && window.I18n.t) ? window.I18n.t(k, p) : k; }
 
+  // Stockage plein : l'interrupteur vaut pour la page (utils.js > ktaStockageLocal), sinon il ne basculerait plus.
   function isActive() {
+    const S = window.ktaStockageLocal;
+    if (S) return S.lire(LS_ACTIVE) === "1";
     try { return localStorage.getItem(LS_ACTIVE) === "1"; } catch(e) { return false; }
+  }
+  function _poserActif(v) {
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(LS_ACTIVE, v); else try { localStorage.setItem(LS_ACTIVE, v); } catch(e) { /* non retenu */ }
   }
 
   // Confirmation d'activation : texte du dico, aucune donnée d'utilisateur.
@@ -75,12 +82,12 @@
       const toggle = document.getElementById("kta-devmode-toggle");
       toggle.addEventListener("click", async function() {
         if (isActive()) {
-          try { localStorage.setItem(LS_ACTIVE, "0"); } catch(e) {}
+          _poserActif("0");
           rendre();
           return;
         }
         if (!(await _confirmerActivation())) return;
-        try { localStorage.setItem(LS_ACTIVE, "1"); } catch(e) {}
+        _poserActif("1");
         rendre();
       });
       if (actif) {

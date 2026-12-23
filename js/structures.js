@@ -286,8 +286,9 @@ window.ktaLargeurLigneStructurePourRatio = function (style, ratio) {
 // l'accueil) : tracés, fronts, murs en ligne, arcs. Les contours des piliers et murs gardent la loi seule.
 // ⚠️ contrat : les lois ci-dessus (ktaLargeur*PourRatio / PourPxParMetre) restent SANS facteur, les exports PNG/PDF
 //   les appellent et ne doivent pas changer ; un consommateur d'écran passe sa largeur par `ecran(w)`.
-// Gardé dans localStorage[LS_EPAISSEUR_TRAITS] (copie en mémoire si le stockage est refusé), jamais dans la session
-// ni un export. Un changement émet `kta:epaisseurTraitsChange` : les cartes ouvertes se repeignent.
+// Gardé dans localStorage[LS_EPAISSEUR_TRAITS] par utils.js > ktaStockageLocal (refusé : vaut pour la page),
+// jamais dans la session ni un export. Un changement émet `kta:epaisseurTraitsChange` : les cartes ouvertes se
+// repeignent.
 const LS_EPAISSEUR_TRAITS = "myktamap_epaisseur_traits_v1";
 const EPAISSEUR_TRAITS_MIN = 0.75;
 const EPAISSEUR_TRAITS_MAX = 2;
@@ -301,15 +302,19 @@ window.KtaEpaisseurTraits = {
   MIN: EPAISSEUR_TRAITS_MIN,
   MAX: EPAISSEUR_TRAITS_MAX,
   facteur: function () {
+    const S = window.ktaStockageLocal;
     let v = null;
-    try { v = localStorage.getItem(LS_EPAISSEUR_TRAITS); } catch (e) { v = null; }
+    if (S) v = S.lire(LS_EPAISSEUR_TRAITS);
+    else try { v = localStorage.getItem(LS_EPAISSEUR_TRAITS); } catch (e) { v = null; }
     if (v === null || v === undefined) v = _epaisseurTraitsMemoire;
     return (v === null || v === undefined) ? 1 : _bornerEpaisseurTraits(Number.parseFloat(v));
   },
   poser: function (f) {
     const b = _bornerEpaisseurTraits(f);
     _epaisseurTraitsMemoire = String(b);
-    try { localStorage.setItem(LS_EPAISSEUR_TRAITS, String(b)); } catch (e) { /* gardé en mémoire */ }
+    const S = window.ktaStockageLocal;
+    if (S) S.ecrire(LS_EPAISSEUR_TRAITS, String(b));
+    else try { localStorage.setItem(LS_EPAISSEUR_TRAITS, String(b)); } catch (e) { /* gardé en mémoire */ }
     console.log("[Structures] Épaisseur des traits : ×" + b);
     try {
       if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
