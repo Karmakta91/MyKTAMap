@@ -73,6 +73,9 @@ node scripts/check-pdf-texte.js || exit $?
 # Popups natives : cliquet a 0 (ktaAlerte / ktaConfirm / toast).
 node scripts/check-popups-natives.js || exit $?
 
+# Telechargements : un fichier fabrique s'enregistre par ktaEnregistrerFichier (partage iPhone), cliquet.
+node scripts/check-telechargement.js || exit $?
+
 # Fenetres : une fenetre = window.ktaFenetre ; overlays poses a la main, cliquet (ne peut que baisser).
 node scripts/check-fenetres-main.js || exit $?
 
