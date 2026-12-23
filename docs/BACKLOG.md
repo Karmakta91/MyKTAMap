@@ -147,3 +147,8 @@
   bassin ni ciel abaissé, retenu par ses fronts ; repère 2D, obstacle dur pour l'itinéraire. L, 3 à 5 jours ; ne remplace
   pas les correctifs du bassin. QCM à faire (le débouché au-dessus d'une eau est traité).
   `id: niveau-noye`
+
+- **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
+  direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
+  avec exception non rattrapée, OSM…). Liste et méthode : perf-memory.md § localStorage plein (ktaStockageLocal).
+  `id: prefs-stockage-plein-reste`

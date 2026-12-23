@@ -12,7 +12,8 @@
 //       revenu ; aucun toast « mémoire pleine »
 //   (b) localStorage rempli jusqu'au QuotaExceededError : croix → bandeau caché et toujours caché 2 s après une
 //       position, réglage « Jamais » gardé pour la page ; tuile → rallumé, re-tuile → coupé (même mémoire) ; un seul
-//       toast warn « mémoire pleine », texte du dictionnaire
+//       toast warn « mémoire pleine », texte du dictionnaire ; notifications, épaisseur des traits, add-on gardés pour
+//       la page
 //   (c) place libérée : l'écriture suivante arrive au stockage et la mémoire de la page s'efface
 //   zéro erreur console / pageerror / clé i18n manquante. PSP_SHOTS=<dossier> : captures.
 // Usage : node scripts/smoke/checkup-prefs-stockage-plein.js (SMOKE_PORT, KTA_MOTEURS au choix)
@@ -246,6 +247,23 @@ async function sectionPleine(page) {
   });
   verifier(p.n === 1 && p.types[0] === "warn" && !p.brut,
     "(b) un seul toast warn « mémoire pleine », texte du dictionnaire", p);
+  // Les autres préférences passées par la même mémoire : relues aussitôt à la valeur posée (clés nouvelles ou plus
+  // longues, refusées par le stockage). Rendues à leur valeur d'avant ensuite.
+  const autres = await page.evaluate(function () {
+    const O = window.OOMGuard, E = window.KtaEpaisseurTraits, A = window.KtaRegistreAddons;
+    const av = { n: O.niveauNotifs(), e: E.facteur() };
+    O.setNiveauNotifs("silent");
+    E.poser(1.25);
+    A.regler("addon-checkup-fictif", false);
+    const r = { notifs: O.niveauNotifs(), epaisseur: E.facteur(),
+      addon: A.actif({ nom: "addon-checkup-fictif" }), stockeNotifs: localStorage.getItem("myktamap_notifs") };
+    O.setNiveauNotifs(av.n); E.poser(av.e);
+    return r;
+  });
+  verifier(autres.notifs === "silent" && autres.epaisseur === 1.25 && autres.addon === false &&
+    autres.stockeNotifs !== "silent", "(b) stockage plein : notifications, épaisseur des traits, add-on gardés pour la page",
+  autres);
+  await page.evaluate(function () { window.KtaRegistreAddons.regler("addon-checkup-fictif", true); });
   // Place libérée : la préférence suivante arrive au stockage, la mémoire de la page s'efface.
   const libre = await page.evaluate(function () {
     window.__remplissage.forEach(function (k) { localStorage.removeItem(k); });
