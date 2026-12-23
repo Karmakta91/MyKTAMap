@@ -113,6 +113,11 @@
 
 ## Entrant
 
+- **Vérifier le plan : C2 sur un niveau noyé** — ✅ vu (lot niveau-noye-a, 23/12/2026) : un passage entre niveaux sans
+  raccord sur un niveau noyé reste signalé par C2, alors que l'itinéraire refuse de toute façon ce maillon (C15 le
+  compte). Laissé tel quel (décision KARMA) ; à trier : taire C2 sur un niveau noyé ou garder.
+  `id: c2-niveau-noye`
+
 - **Vue 3D : densité adaptative muette sous 10 images par seconde** — 🔬 hypothèse : un appareil qui met plus de 100 ms
   par image ne baisse jamais sa densité (vue3d.js > _mesurerImage ne compte que dt < 0,1 s), alors qu'il en a le plus
   besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.

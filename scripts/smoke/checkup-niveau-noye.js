@@ -10,7 +10,8 @@
 // B. Plan ouvert : getNiveauVertical(−2).noye, source « plan ».
 // C. Réglages (fenêtre Niveaux : profondeur et hauteur) : −2 décoché, −1 coché → prefs, getNiveauxNoyes ; en-têtes et
 //    valeurs entiers, aide de la colonne, table sans débordement à 390 px.
-// D. Pastille : badge vague sur le niveau actif noyé seulement, titre qui le dit, message (toast info) à l'arrivée ;
+// D. Pastille : badge vague sur le niveau actif noyé seulement, titre qui le dit, avertissement à l'arrivée (vu en
+//    notifications par défaut) ;
 //    fenêtre Niveaux : vague sur le bouton du niveau noyé seulement ; badge parti quand la case est décochée.
 // E. Itinéraire 0 → −2 à travers le −1 noyé : refusé, le message nomme le niveau ; C15 de « Vérifier le plan ».
 // F. Vue 3D : s'ouvre et se ferme sans erreur sur ce plan (le niveau noyé n'y est pas encore montré).
@@ -32,8 +33,7 @@ const LS_PREGATES = {
   "myktamap_unlock_v1": "89e39e7658b8352ab93330b78ccc32db93c90dbc3a5d364ac0c3fbde38b8f4ae",
   "myktamap_terms_accepted_v1": "2",
   "myktamap_alert_seen_offline-precache-2026-06": "2026-06-13T12:00:00Z",
-  "myktamap_tutorial_seen_v1": "1",
-  "myktamap_notifs": "all"
+  "myktamap_tutorial_seen_v1": "1"
 };
 const NOM_PLAN = "Plan fictif niveau noyé";
 
@@ -252,14 +252,20 @@ async function scenario(nav, nom, largeur, fichierZip, b64) {
         dedans: !!r && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth,
         fond: b ? getComputedStyle(b).backgroundColor : "", toasts: window.__toasts.slice(),
         attendu: window.I18n.t("config.niveaux.noyeArrivee", { lvl: "-1" }),
+        reglage: window.OOMGuard.niveauNotifs(),
+        affiche: Array.prototype.some.call(document.querySelectorAll("#kta-toasts .kta-toast"), function (t) {
+          return t.textContent.indexOf(window.I18n.t("config.niveaux.noyeArrivee", { lvl: "-1" })) >= 0;
+        }),
         clip: ra ? { x: Math.max(0, ra.left - 10), y: Math.max(0, ra.top - 40), width: 160, height: 110 } : null,
         // Badge entier dans le bouton (le conteneur de la barre coupe ce qui dépasse au PC).
         dansBouton: !!r && !!ra && r.right <= ra.right + 0.5 && r.bottom <= ra.bottom + 0.5 };
     });
     verifier(pas.badge && pas.chiffre === "-1" && /noy|flood|inund/i.test(pas.titre) && pas.dedans && pas.dansBouton &&
       pas.fond === "rgb(26, 95, 214)", "pastille du −1 : badge vague (bleu de la charte), chiffre gardé, titre", pas);
-    verifier(pas.toasts.length === 1 && pas.toasts[0].type === "info" && pas.toasts[0].msg === pas.attendu,
-      "arrivée sur le −1 : un message (info) qui le dit", pas.toasts);
+    verifier(pas.toasts.length === 1 && pas.toasts[0].type === "warn" && pas.toasts[0].msg === pas.attendu &&
+      pas.affiche && pas.reglage === "essential",
+      "arrivée sur le −1 : un avertissement qui le dit, affiché en notifications par défaut (Essentiel)",
+      { toasts: pas.toasts, affiche: pas.affiche, reglage: pas.reglage });
     await deuxThemes(page, "message");
     // Le message couvre la pastille au téléphone : retiré pour la capture de la pastille.
     await page.evaluate(function () {

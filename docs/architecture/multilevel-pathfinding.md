@@ -486,7 +486,7 @@ les inaccessibles) le gardent, comme `computeReachable` (Secours, Perdu) et l'in
 compte pas (case d'Évacuer). Garde-fou : `scripts/check-niveau-noye.js`.
 
 **2D** : badge vague sur la pastille du niveau actif et sur le bouton du niveau dans la fenêtre 🏗️ Niveaux, message
-(toast `info`) à l'arrivée sur le niveau ; la carte n'est pas teintée (`interfaceConfig.js > _majPastilleNoye`,
+(toast `warn`, toujours vu même en notifications « Essentiel ») à l'arrivée sur le niveau ; la carte n'est pas teintée (`interfaceConfig.js > _majPastilleNoye`,
 `ktaSetActiveLevel`, `_ouvrirSelecteurNiveau` ; badge tenu DANS le bouton, le conteneur de la barre coupe ce qui
 dépasse au PC). **C15** de « Vérifier le plan » (ci-dessous) dit à l'auteur ce que l'itinéraire écarte. **3D** : rien encore
 (lot suivant, `docs/BACKLOG.md` « niveau-noye »).

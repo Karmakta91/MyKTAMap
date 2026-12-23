@@ -1983,11 +1983,12 @@ window.ktaSetActiveLevel = function(newLevel, opts) {
   const pill = document.getElementById("kta-niv-pastille-icone");
   if (pill) pill.textContent = String(newLevel);
   _majPastilleNoye();
-  // Arrivée sur un niveau noyé : dit une fois, au changement (info d'état, pas un problème du geste).
+  // Arrivée sur un niveau noyé : dit une fois, au changement. Avertissement (décision produit) : toujours vu, même en
+  // notifications « Essentiel » (une info y serait tue).
   if (avant !== newLevel && _niveauEstNoye(newLevel) && window.OOMGuard &&
       typeof window.OOMGuard.showToast === "function") {
     window.OOMGuard.showToast(window.I18n.t("config.niveaux.noyeArrivee", { lvl: window.ktaFormatNiveau
-      ? window.ktaFormatNiveau(newLevel) : String(newLevel) }), "info");
+      ? window.ktaFormatNiveau(newLevel) : String(newLevel) }), "warn");
   }
 
   // Propage à tous les modules level-aware ; resynchronise aussi la modale ≡ ouverte (FilterPanel.onLevelChange).
