@@ -234,6 +234,13 @@ function bac(prefsPlan, planConfig, multi) {
   });
   t("niveauxHauteur / hauteurGalerieM lus seulement par config.js (et écrits par le Générateur)", lecteurs.length === 0,
     lecteurs);
+  // Inter-plans : lit les tables d'un plan non chargé, mais par la résolution de config.js (niveauxNoyesDe).
+  const noyeLus = fichiers.filter(function (f) {
+    return ["config.js", "createConf.js", "interPlanLinks.js"].indexOf(f) < 0 &&
+      /\.niveauxNoye\b/.test(lire("js/" + f));
+  });
+  t("niveauxNoye lu seulement par config.js (Générateur, inter-plans par niveauxNoyesDe)", noyeLus.length === 0 &&
+    /niveauxNoyesDe\(prefs\.niveauxNoye, noyesCfg\)/.test(lire("js/interPlanLinks.js")), noyeLus);
   t("vue 3D : hauteur du niveau affiché par getNiveauVertical, écrite par setHauteurNiveau",
     /getNiveauVertical\(niveau\)\.hauteurM/.test(lireVue3D()) &&
     /setHauteurNiveau\(e\.niveau, v\)/.test(lireVue3D()));

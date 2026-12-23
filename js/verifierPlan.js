@@ -11,8 +11,9 @@
 // se recoupe, C7 hors de l'image, C8 niveau inconnu, C9 type hors légende, C10 sommets en double (compte seul),
 // C12 tracé qui traverse une zone à coût, C13 sol abaissé qui débouche sans tracé jonction (masseSol.js >
 // raccordDebouche, la règle de la fiche et de la vue 3D), C14 niveaux entremêlés (écart négatif, config.js >
-// getPlanNiveauxVerticaux ; constat sans objet : `niveaux`) ; renvoi C11 (liaisons vers un plan absent) au
-// gestionnaire des liaisons.
+// getPlanNiveauxVerticaux ; constat sans objet : `niveaux`), C15 niveau noyé (ce que l'itinéraire écarte : tracés,
+// POI, passages qui y arrivent ou le traversent ; Pathfinder.controle.lienNoye) ; renvoi C11 (liaisons vers un plan
+// absent) au gestionnaire des liaisons.
 // ⚠️ contrat : C1, C3, C12 lisent les tests du graphe (Pathfinder.controle), C5 KtaRaccords.detecter, C9
 // ktaResolveStyle, C10 ktaDedupliquerFichier (tableEditor.js) : jamais une copie, sinon deux vérités.
 // Moteur PUR : analyser(donnees?) → { liste, vus } ; sans argument, le plan ouvert (collecter()). C4, C6 à C10 sont
@@ -39,7 +40,7 @@ window.KtaVerifierPlan = (function () {
   // C12 n'est pas une erreur : un tracé posé exprès à travers un Comblé dit que ça passe (l'itinéraire l'évite
   // seulement) ; il est à confirmer (décision produit).
   const CONTROLES = { C1: "bloquant", C2: "bloquant", C3: "bloquant", C4: "revoir", C5: "revoir", C6: "revoir",
-    C7: "info", C8: "revoir", C9: "info", C10: "info", C12: "revoir", C13: "revoir", C14: "info" };
+    C7: "info", C8: "revoir", C9: "info", C10: "info", C12: "revoir", C13: "revoir", C14: "info", C15: "info" };
   // C13 « sans effet » : la case est cochée mais rien ne débouche (zone sur plusieurs niveaux, aucun niveau dessous) ;
   // l'itinéraire n'est pas trompé.
   const GRAVITE_C13_SANS_EFFET = "info";
@@ -49,7 +50,7 @@ window.KtaVerifierPlan = (function () {
   // C1 « lien » : le tracé n'est pas coupé, c'est son bout qui n'est pas raccordé (souvent un cul-de-sac voulu contre
   // le mur ; sinon « Vu, normal » ou galerie condamnée) (décision produit).
   const GRAVITE_C1_LIEN = "revoir";
-  const ORDRE_CONTROLES = ["C1", "C2", "C3", "C13", "C12", "C4", "C5", "C6", "C8", "C7", "C14", "C9", "C10"];
+  const ORDRE_CONTROLES = ["C1", "C2", "C3", "C13", "C12", "C4", "C5", "C6", "C8", "C7", "C14", "C15", "C9", "C10"];
   // C4 : champs hors comparaison « identiques en tout » (identité, date, provenance) ; un champ `_…` est interne.
   // polygon, origOpacity, origFillOpacity : affichage des registres de calque (utils.js, _ktaDataPolygons et
   // _ktaDataStructurePolygons), pas des données.
@@ -419,6 +420,48 @@ window.KtaVerifierPlan = (function () {
       return { controle: "C14", gravite: CONTROLES.C14, cle: "C14|" + (v.niveau + 1) + "|" + v.niveau, motif: "ecart",
         niveau: v.niveau + 1, niveaux: [v.niveau + 1, v.niveau], ecartM: v.ecartM, objet: {}, famille: "niveaux",
         ancre: null, boite: { x0: 0, y0: 0, x1: w, y1: h } };
+    });
+  }
+
+  // ── C15 : niveau noyé ──────────
+  // Un constat par niveau noyé : un choix de l'auteur, dont il voit l'effet sur l'itinéraire (rien n'y entre) —
+  // tracés et POI du niveau, passages entre niveaux refusés : tracés jonction et POI de passage (moyen connu, deux
+  // niveaux au moins) qui y arrivent, ou le traversent sans s'y arrêter. ⚠️ contrat : la règle d'un lien est
+  // Pathfinder.controle.lienNoye, celle du graphe. Plan ouvert : controle.niveauxNoyesDuPlan ; `d.noyes` sinon.
+  // Constat sans objet (comme C14) : `niveau` = le niveau noyé, cadré sur toute l'image.
+  function _c15(d) {
+    const C = _ctl();
+    if (!d.multiLevel || !C || typeof C.lienNoye !== "function") return [];
+    const noyes = Array.isArray(d.noyes) ? d.noyes
+      : (d.planOuvert && typeof C.niveauxNoyesDuPlan === "function" ? C.niveauxNoyesDuPlan() : []);
+    if (!noyes.length) return [];
+    const PJ = window.KtaPoiJonction;
+    const ent = function (v) { return Number.isInteger(v) ? v : 0; };
+    const w = (d.image && d.image.w) || 0, h = (d.image && d.image.h) || 0;
+    return noyes.filter(Number.isInteger).map(function (n) {
+      const c = { controle: "C15", gravite: CONTROLES.C15, cle: "C15|" + n, motif: "noye", niveau: n, traces: 0,
+        pois: 0, arrivent: 0, traversent: 0, objet: {}, famille: "niveaux", ancre: null,
+        boite: { x0: 0, y0: 0, x1: w, y1: h } };
+      const compter = function (l) { if (l) { if (l.motif === "traverse") c.traversent++; else c.arrivent++; } };
+      (d.roads || []).forEach(function (r) {
+        if (!r || r.type === "itinerary" || r._preview || !Array.isArray(r.points) || r.points.length < 2) return;
+        if (r.type === "jonction") compter(C.lienNoye(ent(r.fromLevel), ent(r.toLevel), [n]));
+        else if (_niv(r) === n) c.traces++;
+      });
+      (d.points || []).forEach(function (p) {
+        if (!p) return;
+        if (_niv(p) === n) c.pois++;
+        const tag = Array.isArray(p.tags) ? String(p.tags[0] || "") : "";
+        const nivs = PJ && typeof PJ.niveaux === "function" && typeof PJ.moyen === "function" && PJ.moyen(tag)
+          ? PJ.niveaux(p) : [];
+        let pire = null;
+        for (let i = 1; i < nivs.length; i++) {
+          const l = C.lienNoye(nivs[i - 1], nivs[i], [n]);
+          if (l && (!pire || l.motif === "arrive")) pire = l;
+        }
+        compter(pire);
+      });
+      return c;
     });
   }
 
@@ -844,7 +887,7 @@ window.KtaVerifierPlan = (function () {
     const vus = new Set((opts && Array.isArray(opts.vus)) ? opts.vus : _vusDuPlan());
     const objs = _objets(d);
     const tous = _c1(d).concat(_c1Liens(d), _c2(d), _c3(d), _c13(d), _c12(d), _c4(d, objs), _c5(d, !donnees),
-      _c6(objs), _c7(d, objs), _c14(d), _c8(d, objs), _c9(d, objs), _c10(objs));
+      _c6(objs), _c7(d, objs), _c14(d), _c15(d), _c8(d, objs), _c9(d, objs), _c10(objs));
     return {
       liste: _trier(tous.filter(function (c) { return !vus.has(c.cle); })),
       vus: _trier(tous.filter(function (c) { return vus.has(c.cle); }))
@@ -1212,6 +1255,10 @@ window.KtaVerifierPlan = (function () {
       const m = typeof window.formatDistance === "function" ? window.formatDistance(-c.ecartM, 1) : -c.ecartM + " m";
       return { objet: _t("verif.c14.objet", { haut: _fmtNiv(c.niveaux[0]), bas: _fmtNiv(c.niveaux[1]) }),
         detail: _t("verif.c14.ecart", { m: m, bas: _fmtNiv(c.niveaux[1]), haut: _fmtNiv(c.niveaux[0]) }) };
+    }
+    if (c.controle === "C15") {
+      return { objet: _t("verif.c15.objet", { n: _fmtNiv(c.niveau) }),
+        detail: _t("verif.c15.noye", { t: c.traces, p: c.pois, j: c.arrivent + c.traversent, x: c.traversent }) };
     }
     const objet = _nomObjet(c.famille, c.objet);
     let detail = "";

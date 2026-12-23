@@ -459,6 +459,38 @@ seulement. Sauf `multiLevel: false` (comparaison à plat). Segments `"transit"` 
 
 **Import SIG** : une valeur « mur » sur une **ligne** est proposée en `struct:mur-ligne` (`createConf.js > _sigImpRendreTables`) ; sous « une couleur par niveau », un mur en ligne garde sa clé (`sigImport.js > _typeNiveau`), sinon il serait fondu dans le type de niveau des fronts et perdrait son rôle.
 
+#### 31.1 ter Niveau noyé (contrainte DURE)
+
+**Donnée** : case « Noyé » de la table des niveaux (§ Hauteur et écart par niveau), `getNiveauVertical(n).noye` ; liste
+du plan ouvert `config.js > getNiveauxNoyes()` (plan multi-niveau seulement, `[]` sinon). Tout le niveau est sous
+l'eau, retenu par ses fronts : ni bassin ni plafond abaissé.
+
+**Effet pathfinder** (décision produit, obstacle dur, traversée refusée) : le niveau voyage dans la liste des obstacles
+durs sous la forme `{ niveauNoye: n }` (`_obstaclesNoyes`), rangé par `_preparerObstacles` dans `obstacles.noyes`.
+- aucun tracé du niveau n'entre au graphe (`_buildGraphG` saute le tracé, ni nœud ni segment) ;
+- un lien vertical qui **arrive** sur le niveau ou le **traverse** sans s'y arrêter est refusé — tracé jonction
+  (`fromLevel` → `toLevel`), maillon d'un POI de passage (`_injecterJonctionsPoi`, raccords de débouché compris : ils
+  passent par les mêmes maillons) ; règle unique `_lienNoye(a, b, noyes)` → `null` ou `{ niveau, motif: "arrive" |
+  "traverse" }` (puits du 0 au −2 à travers le −1 noyé : « traverse ») ;
+- un départ, une étape ou une arrivée posés sur le niveau : erreur `NIVEAU_NOYE` (`iti.err.niveauNoye`), sinon le
+  point serait calé sur la galerie d'un autre étage ;
+- aucun chemin quand un niveau noyé a écarté quelque chose (`graph.refusNoye`) : `NO_PATH` dit le niveau
+  (`iti.err.pasDeCheminNoye`). Aucune autre cause de blocage n'est nommée par le moteur.
+
+**Qui le lève** : `computeRoute(…, { respecterNiveauxNoyes: false })` seulement, passé par la fenêtre Itinéraire depuis
+sa case « Respecter… » (`interfaceItineraire.js > _optsEvitement`, la replanification hors urgence, le calcul de la
+fenêtre). `respecterInaccessibles: false` ne le lève pas : la sortie d'urgence et « 🚑 Évacuer » (qui peuvent lever
+les inaccessibles) le gardent, comme `computeReachable` (Secours, Perdu) et l'inter-plans (`computeRouteOnRoads(…,
+{ niveauxNoyes })`, liste du plan distant résolue par `config.js > niveauxNoyesDe` dans
+`InterPlanLinks._collecterRoutingDuPlan`, plan distant multi-niveau seulement). `Pathfinder.nbObstaclesDurs()` ne le
+compte pas (case d'Évacuer). Garde-fou : `scripts/check-niveau-noye.js`.
+
+**2D** : badge vague sur la pastille du niveau actif et sur le bouton du niveau dans la fenêtre 🏗️ Niveaux, message
+(toast `info`) à l'arrivée sur le niveau ; la carte n'est pas teintée (`interfaceConfig.js > _majPastilleNoye`,
+`ktaSetActiveLevel`, `_ouvrirSelecteurNiveau` ; badge tenu DANS le bouton, le conteneur de la barre coupe ce qui
+dépasse au PC). **C15** de « Vérifier le plan » (ci-dessous) dit à l'auteur ce que l'itinéraire écarte. **3D** : rien encore
+(lot suivant, `docs/BACKLOG.md` « niveau-noye »).
+
 #### 31.2 Préférences d'évitement (contrainte SOUPLE)
 
 **Configurées dans la modale itinéraire**, section repliable "🚫 Préférences d'évitement (optionnel)". Persisté en localStorage par plan : `localStorage["myktamap_route_avoid_<planId>"] = { points: [{x,y,label,id?}], tags: [...], zones: [...], radius: 100 }`.
@@ -704,14 +736,15 @@ pilier ou un front levé n'est pas une paroi continue).
 parti en structures : **aucun itinéraire n'est possible**, pas même dégradé.
 C'est ce qui motive le reclassement d'objet (cf. `session-data.md`).
 
-### La case « Respecter les zones inaccessibles et les murs (ligne) »
+### La case « Respecter les zones inaccessibles, les murs (ligne) et les niveaux noyés »
 
-Les zones `inaccessible` et les murs en ligne sont les **seules** contraintes que le
+Les zones `inaccessible`, les murs en ligne et les niveaux noyés (§31.1 ter) sont les **seules** contraintes que le
 moteur ne relâche jamais — même la passe 2 les garde. Sur un relevé encore incomplet,
 un objet typé par erreur ferme donc un passage réel, sans recours.
 
-`computeRoute(waypoints, { respecterInaccessibles: false })` les suspend **ensemble**
-(le nom de l'option est historique). Case
+`computeRoute(waypoints, { respecterInaccessibles: false })` suspend zones et murs **ensemble**
+(le nom de l'option est historique) ; la fenêtre Itinéraire passe en même temps `respecterNiveauxNoyes: false`, que
+rien d'autre ne passe (le niveau noyé reste gardé par l'urgence et Évacuer). Case
 dans la section « 🚫 Préférences d'évitement », **cochée par défaut**, persistée
 avec les autres préférences (`respecterInaccessibles !== false` : une préférence
 enregistrée avant cette version n'a pas le champ et garde le comportement
@@ -984,6 +1017,7 @@ déclarés coupés sont exactement ceux que `grapheDeTraces(…, { includeZones:
 | **C3** tracé jonction mal posé | `fromLevel` = `toLevel`, ou un bout à plus de `PROXIMITY_TOLERANCE` de toute galerie de son niveau (le graphe ne le raccroche à rien) | Bloquant |
 | **C13** sol abaissé qui débouche sans raccord | Zone `masse-sol` dont `debouche` vaut vrai : aucun tracé jonction ne la relie au niveau du dessous (`KtaMasseSol.raccordDebouche`, la règle de la fiche et de la 3D) ; motif « puits borgne » à la place quand rien n'est relevé au niveau du dessous sous son contour (`KtaMasseSol.releveDessous`) ; motif « sans effet » quand la case ne débouche sur rien (`KtaMasseSol.debouche` nul : zone sur plusieurs niveaux, aucun niveau dessous) | À revoir ; **Info** pour « sans effet » |
 | **C14** niveaux entremêlés | Écart négatif entre deux niveaux qui se suivent (`getPlanNiveauxVerticaux`, plan ouvert seulement) : les deux niveaux et l'écart. Constat sans objet (`niveaux`), la carte reste entière ; rien sur la carte 2D | Info |
+| **C15** niveau noyé | Un constat par niveau noyé (`controle.niveauxNoyesDuPlan`, plan ouvert ; `d.noyes` pour des données fournies) : ce que l'itinéraire écarte — tracés et POI du niveau, passages refusés (tracés jonction, POI de passage avec un moyen et deux niveaux au moins) qui y arrivent ou le traversent, comptés par `controle.lienNoye`, la règle du graphe. Constat sans objet, cadré sur l'image, le niveau affiché | Info |
 | **C12** tracé qui traverse une zone Comblé ou effondrée | Même parcours que C1 (`_traversees`), sur les zones à coût que lit le graphe (`controle.zonesCoutDuPlan` / `zonesCoutDe`) : un constat par paire, longueur dans la zone, « au bord » sous 0,5 m. Ce n'est pas une erreur : l'itinéraire l'évite s'il peut et dit quand il y passe ; on confirme la galerie ou on corrige la zone (décision produit) | À revoir |
 | **C4** objets en double | Même famille, même type, même niveau (`level`, `niveaux`, bouts d'une jonction), même géométrie au **cm** près (échelle du plan, sinon 10 px/m) ; contour fermé : départ et sens quelconques ; point : même position, même tag, même nom. Table de hachage des empreintes, un constat par groupe (clé `C4|uid|uid…` triés). `identiques` : égaux en tout hors `uid`, `updatedAt`, `id`, `layerId`, champs `_…` et champs d'affichage des registres de calque (`polygon`, `origOpacity`, `origFillOpacity`) ; 🩸 la comparaison (`_stable`) ne descend que dans les tableaux et les objets simples, cycles gardés : une couche Leaflet compte comme un jeton fixe (deux doublons d'un calque faisaient déborder la pile). 🩸 Arrondi : deux copies de part et d'autre d'une frontière (écart < 1 cm) ne sont pas vues. Les deux morceaux d'un ✂️ (`ajusterSommets.js > _couper`) partagent un sommet mais pas leur géométrie : jamais en double | À revoir |
 | **C5** écart du réseau | `KtaRaccords.detecter()` tel quel (plan ouvert seulement). Bandeau : **Raccorder** (`KtaRaccords.raccorder`, son historique et le rapatriement d'un calque) ; **Vu, normal** = `KtaRaccords.ignorer` (une seule mémoire, celle de la carte Raccords, qui reste, décision 10a) | À revoir |
