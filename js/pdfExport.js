@@ -516,7 +516,7 @@
     const planName = _planNameSafe();
     const date = _dateString();
     const filename = planName + "_" + date + ".pdf";
-    pdf.save(filename);
+    window.ktaEnregistrerFichier(pdf.output("blob"), filename);
     console.log("[PdfExport] PDF généré :", filename);
   }
 

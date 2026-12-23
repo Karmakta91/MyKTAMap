@@ -673,13 +673,8 @@
   function _telecharger(res) {
     const nomPlan = String((window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.name) || "plan")
       .replace(/[^a-z0-9]+/gi, "_");
-    const a = document.createElement("a");
-    const url = URL.createObjectURL(res.blob);
-    a.href = url;
-    a.download = "MyKTAMap_" + nomPlan + "_" + new Date().toISOString().slice(0, 10) + "_" +
-                 (res.epsg === EPSG_WGS84 ? "WGS84" : "L93") + ".tif";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(res.blob, "MyKTAMap_" + nomPlan + "_" + new Date().toISOString().slice(0, 10) + "_" +
+                 (res.epsg === EPSG_WGS84 ? "WGS84" : "L93") + ".tif");
     if (window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
       window.OOMGuard.showToast(t(res.plafonne ? "geotiff.faitPlafonne" : "geotiff.fait", {
         w: res.w, h: res.h, mo: (res.octets / 1048576).toFixed(1), s: Math.round(res.dureeMs / 1000)

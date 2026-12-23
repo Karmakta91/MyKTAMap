@@ -224,7 +224,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (183 modules)
+## 🟢 L'application : modules JS (184 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -251,6 +251,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `memInspector.js` | Inspecteur de ce que l'app garde en local (localStorage, IDB, cache PWA, runtime, orphelins) |
 | `modalLifecycle.js` | Helper opt-in du cycle de vie d'une modale (timers, écouteurs, blob URLs, async) |
 | `ktaFenetre.js` | Constructeur unique des fenêtres (`window.ktaFenetre` : fond, en-tête, croix, Échap, z-index, cycle de vie) |
+| `ktaFichier.js` | Enregistrer un fichier fabriqué par l'app (`ktaEnregistrerFichier`, `ktaEnregistrerFichiers`) : feuille de partage sur iPhone / iPad (fenêtre « Fichier prêt » quand l'export a attendu), sinon téléchargement ; `ktaEstIos` ; aussi chargé par `confadmin.html` |
 | `swInspector.js` | Inspecteur du cache PWA (attendu ↔ présent), récupération des manquants, auto-réparation au boot |
 | `statsGlobales.js` | Modale de statistiques du plan entier, export PDF et CSV |
 | `tutorial.js` | Cartes du premier lancement, réouvrables depuis la Documentation |

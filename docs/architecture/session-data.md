@@ -671,7 +671,7 @@ Implémentation dans `js/refonteInterface.js` :
 
 Boutons :
 - 📋 **Copier** : `navigator.clipboard.writeText(_genererStatsAggregeesTXT(stats))`
-- 💾 **Export TXT** : `Blob` + `URL.createObjectURL` + `<a download>`
+- 💾 **Export TXT** : `Blob` enregistré par `ktaEnregistrerFichier` (`exports.md` § Enregistrer un fichier)
 
 #### 49.2 Helpers `js/utils.js`
 
@@ -876,7 +876,7 @@ function exporterCSV() {
     csv += row + "\n";
   });
   
-  // Download via Blob + <a download>
+  // Blob enregistré par window.ktaEnregistrerFichier (exports.md § Enregistrer un fichier)
 }
 ```
 

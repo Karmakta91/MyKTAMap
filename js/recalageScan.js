@@ -1121,25 +1121,22 @@
     });
     if ($("kta-recal-apercu")) $("kta-recal-apercu").addEventListener("click", montrerApercu);
 
-    // Chaque fichier est retéléchargé « <nom>_conv.json » (copie : l'original lu reste intact pour un autre essai).
+    // Chaque fichier est retéléchargé « <nom>_conv.json » (copie : l'original lu reste intact pour un autre essai),
+    // tous ensemble : une seule feuille de partage sur iPhone.
     function telecharger() {
       const res = construire();
       if (!res.M || res.err || !etat.fichiers.length) return;   // refus, pas de clamp
-      const bilans = [], echecs = [];
+      const bilans = [], echecs = [], sorties = [];
       etat.fichiers.forEach(function (f) {
         const obj = JSON.parse(JSON.stringify(f.obj));
         const compte = transformerCoordsFichier(obj, res.M);
         const total = Object.keys(compte).reduce(function (acc, k) { return acc + compte[k]; }, 0);
         if (!total) { echecs.push(f.name + " (" + t("recalscan.aucuneCoord") + ")"); return; }
-        const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = f.name.replace(/\.json$/i, "") + "_conv.json";
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        sorties.push({ blob: new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
+                       nom: f.name.replace(/\.json$/i, "") + "_conv.json" });
         bilans.push(f.name + " → " + total);
       });
+      if (sorties.length) window.ktaEnregistrerFichiers(sorties);
       etat.illisibles.forEach(function (n) { echecs.push(n + " (" + t("recalscan.errLecture") + ")"); });
       let msg = t("recalscan.okMulti", { ok: bilans.length, detail: bilans.join("\n") || "—" });
       if (echecs.length) msg += "\n\n⚠️ " + t("recalscan.echecs", { n: echecs.length }) + "\n" + echecs.join("\n");

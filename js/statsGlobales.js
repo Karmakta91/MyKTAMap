@@ -1040,7 +1040,7 @@
     const planName = (meta.name || "Plan").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40);
     const dateStr  = new Date(rep.timestamp).toISOString().slice(0, 10);
     const filename = "MyKTAMap_Stats_" + planName + "_" + dateStr + ".pdf";
-    pdf.save(filename);
+    window.ktaEnregistrerFichier(pdf.output("blob"), filename);
 
     return { ok: true, filename: filename };
   }
@@ -1205,15 +1205,8 @@
     zip.file("_README.txt", "﻿" + readme);
 
     const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-    const url  = URL.createObjectURL(blob);
     const filename = "MyKTAMap_CSV_" + planName + "_" + dateStr + ".zip";
-    const a = document.createElement("a");
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click();
-    setTimeout(function() {
-      a.remove();
-      URL.revokeObjectURL(url);
-    }, 500);
+    window.ktaEnregistrerFichier(blob, filename);
 
     return { ok: true, filename: filename, counts: {
       points: pointsRows.length,

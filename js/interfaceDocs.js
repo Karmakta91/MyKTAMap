@@ -1419,17 +1419,9 @@ window.afficherModaleAideIA = function() {
     btn.textContent = window.I18n.t("aiia.dl.generating");
 
     const res = await _genererContexte(statusEl);
-    const blob = new Blob([res.contenu], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-
     const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "MyKTAMap-AI-Context-" + res.profil + "-" + ts + ".md";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(new Blob([res.contenu], { type: "text/markdown;charset=utf-8" }),
+      "MyKTAMap-AI-Context-" + res.profil + "-" + ts + ".md");
 
     statusEl.textContent = window.I18n.t("aiia.dl.done", { ko: Math.round(res.contenu.length / 1024) });
     btn.innerHTML = window.ktaIcone("arrow-down-to-line") + " " + window.ktaEsc(window.I18n.t("aiia.btn.download"));

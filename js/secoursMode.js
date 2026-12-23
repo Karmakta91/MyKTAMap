@@ -2845,13 +2845,8 @@
     };
     try {
       const txt = JSON.stringify(payload, null, 2);
-      const blob = new Blob([txt], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const filename = "Secours_" + _slug(s.nom) + "_" + _shortDate() + ".mkmsec.json";
-      const a = document.createElement("a");
-      a.href = url; a.download = filename; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(new Blob([txt], { type: "application/json" }), filename);
       _toast(t("secours.toast.planExporte", { filename: filename }), "info");
       return filename;
     } catch(e) {
@@ -5126,14 +5121,9 @@
     if (!reportData) return null;
     try {
       const txt = JSON.stringify(reportData, null, 2);
-      const blob = new Blob([txt], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const slug = _slug(reportData.scenario.nom || "rapport");
       const filename = "Rapport_" + slug + "_" + reportData.scope + "_" + _shortDate() + ".mkmsec.report.json";
-      const a = document.createElement("a");
-      a.href = url; a.download = filename; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(new Blob([txt], { type: "application/json" }), filename);
       _marquerRapportExporte(reportData);
       return filename;
     } catch(e) {
@@ -5510,7 +5500,7 @@
 
       const slug = _slug(r.scenario.nom || "rapport");
       const filename = "Rapport_" + slug + "_" + r.scope + "_" + _shortDate() + ".pdf";
-      pdf.save(filename);
+      window.ktaEnregistrerFichier(pdf.output("blob"), filename);
       _marquerRapportExporte(r);
       return filename;
     } catch(e) {
@@ -6209,7 +6199,7 @@
                margin, pageH - 6);
       pdf.setTextColor(0);
       const filename = "Briefing_pompiers_" + _slug(s.nom || "scenario") + "_" + _shortDate() + ".pdf";
-      pdf.save(filename);
+      window.ktaEnregistrerFichier(pdf.output("blob"), filename);
       _toast(t("secours.toast.briefingExporte", { filename: filename }), "success");
       return filename;
     } catch(e) {
@@ -7250,7 +7240,7 @@
                  margin, pdf.internal.pageSize.getHeight() - 6);
       }
       const filename = "Secours_" + _slug(s.nom) + "_" + _shortDate() + ".pdf";
-      pdf.save(filename);
+      window.ktaEnregistrerFichier(pdf.output("blob"), filename);
       if (window.OOMGuard) {
         window.OOMGuard.showToast(t("secours.toast.pdfGenerePages", { n: s.groupes.length }), "info");
       }
@@ -7740,11 +7730,7 @@
         return;
       }
       const filename = "Secours_" + _slug(s.nom) + "_" + _shortDate() + ".kmz";
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = filename; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(blob, filename);
       if (window.OOMGuard) {
         window.OOMGuard.showToast(t("secours.toast.kmzExporte", { filename: filename }), "info");
       }

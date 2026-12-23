@@ -1429,15 +1429,8 @@
         netLogExport.addEventListener("click", function() {
           if (!window.NetworkAudit) return;
           const txt = window.NetworkAudit.exportJson();
-          const blob = new Blob([txt], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "myktamap-network-audit-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
-          document.documentElement.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+          window.ktaEnregistrerFichier(new Blob([txt], { type: "application/json" }),
+            "myktamap-network-audit-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json");
         });
       }
       const netLogClear = document.getElementById("loaderNetLogClear");

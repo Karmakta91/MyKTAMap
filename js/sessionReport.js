@@ -627,16 +627,7 @@
   // ── Téléchargement ───────────────────────────────────────────────────────
 
   function _telechargerBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function() {
-      if (a.parentNode) a.parentNode.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 0);
+    window.ktaEnregistrerFichier(blob, filename);
   }
 
   function _telechargerTexte(txt, filename) {
@@ -854,7 +845,7 @@
         try {
           const pdf = _genererPDF(filtered, opts, mapDataUrl);
           const fn = _filename(filtered.plan.name, "pdf");
-          pdf.save(fn);
+          window.ktaEnregistrerFichier(pdf.output("blob"), fn);
           _setStatus("✅ " + window.I18n.t("report.status_pdf_ok"));
         } catch (e) {
           console.error("[SessionReport] PDF KO :", e);

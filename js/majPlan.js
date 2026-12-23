@@ -386,12 +386,7 @@ window.MajPlan = (function () {
 
   // ── Étape 4 : la suite selon l'origine du plan ──────────
   function _telecharger(blob, nom) {
-    const url = URL.createObjectURL(blob);
-    try {
-      const a = document.createElement("a");
-      a.href = url; a.download = nom;
-      a.click();
-    } finally { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }
+    window.ktaEnregistrerFichier(blob, nom);
   }
 
   function _etape4(etat, blob, nomZip) {

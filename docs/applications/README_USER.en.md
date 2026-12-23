@@ -1543,6 +1543,8 @@ In the Profile window, **📤 Export my profile** produces a file that carries e
 
 Every export starts from the **⬆️ Export** group of the sidebar: it opens a tile launcher in four parts — **🖼️ Image**, **💾 Session**, **🗺️ Map** (🔄 Update the map, above), **🌍 External export**. Before sharing an image, a PDF or a KMZ, check that it reveals nothing sensitive (entrances, private site).
 
+On iPhone and iPad, every exported file opens the share sheet (**Save to Files**, Mail, Messages…); elsewhere it is downloaded. When the export took a moment (archive, PDF, map image), a small **File ready** window shows up first: tap **Save** to open the share sheet.
+
 ### 📤 Exporting your session
 
 **⬆️ Export → 💾 Session** offers two tiles:

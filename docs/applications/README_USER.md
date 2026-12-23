@@ -1544,6 +1544,8 @@ Dans la fenêtre Profil, **📤 Exporter mon profil** produit un fichier qui tra
 
 Tous les exports partent du groupe **⬆️ Exporter** de la barre latérale : il ouvre un lanceur à tuiles en quatre parties — **🖼️ Image**, **💾 Session**, **🗺️ Plan** (🔄 Mettre à jour le plan, ci-dessus), **🌍 Export externe**. Avant de partager une image, un PDF ou un KMZ, vérifie qu'il ne révèle rien de sensible (accès, lieu privé).
 
+Sur iPhone et iPad, chaque fichier exporté ouvre la feuille de partage (**Enregistrer dans Fichiers**, Mail, Messages…) ; ailleurs, il est téléchargé. Quand l'export a pris un moment (archive, PDF, image du plan), une petite fenêtre **Fichier prêt** s'affiche d'abord : touche **Enregistrer** pour ouvrir la feuille de partage.
+
 ### 📤 Exporter ta session
 
 **⬆️ Exporter → 💾 Session** propose deux tuiles :

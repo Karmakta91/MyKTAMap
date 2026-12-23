@@ -538,15 +538,7 @@
 
   // ── Téléchargement ──────────
   function _telechargerFichier(content, filename, mime) {
-    const blob = new Blob([content], { type: mime || "text/plain" });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement("a");
-    a.href     = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(new Blob([content], { type: mime || "text/plain" }), filename);
   }
 
   // ── Export global ──────────

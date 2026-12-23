@@ -337,6 +337,8 @@ const ASSETS_TO_CACHE = [
   "./js/memInspector.js",
   "./js/modalLifecycle.js",
   "./js/ktaFenetre.js",
+  // ktaFichier — enregistrer un fichier fabriqué (partage iPhone, sinon téléchargement)
+  "./js/ktaFichier.js",
   // SwInspector — inspecteur cache Service Worker (diff attendus vs présents)
   "./js/swInspector.js",
   // StatsGlobales — modale stats agrégées plan complet (session + embedded)

@@ -59,8 +59,9 @@ function monter(calque, sessionInitiale) {
       addLayer: (g) => { surCarte[g.__id] = true; }
     },
     I18n: { t: (k) => k },
-    URL: { createObjectURL: (b) => { ctx.__blob = b; return "blob:x"; }, revokeObjectURL() {} },
-    document: { createElement: () => ({ click() { ctx.__telecharge = true; } }) }
+    // js/ktaFichier.js > ktaEnregistrerFichier : la fonction commune, factice ici.
+    ktaEnregistrerFichier: (b) => { ctx.__blob = b; ctx.__telecharge = true; },
+    document: { createElement: () => ({ click() {} }) }
   };
   ctx.window = ctx;
   vm.createContext(ctx);

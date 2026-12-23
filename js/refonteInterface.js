@@ -1758,13 +1758,8 @@
         const dateStr = date.getFullYear() + "-" +
                         String(date.getMonth() + 1).padStart(2, "0") + "-" +
                         String(date.getDate()).padStart(2, "0");
-        const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = safePlan + "_stats_" + dateStr + ".txt";
-        link.click();
-        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+        window.ktaEnregistrerFichier(new Blob([txt], { type: "text/plain;charset=utf-8" }),
+          safePlan + "_stats_" + dateStr + ".txt");
         if (window.OOMGuard && window.OOMGuard.showToast) window.OOMGuard.showToast(window.I18n.t("ui.refonte.toast_export_ok"), "info");
       });
     }

@@ -4487,16 +4487,7 @@ async function _genererZip() {
       return;
     }
 
-    const url  = URL.createObjectURL(blob);
-    // try/finally : blob URL toujours révoqué, même si a.click() lève (navigateur strict, sandbox).
-    try {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = nomZip;
-      a.click();
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    window.ktaEnregistrerFichier(blob, nomZip);
 
     // Publication par l'extension (prises « publierPlan » / « publierVersion »). Sans extension, rien ne change.
     const X = window.KtaExtensions;
@@ -5232,12 +5223,8 @@ async function _kmzImpGenerer() {
       if (v2Overlay && v2Overlay.parentNode) v2Overlay.remove();
     }
 
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_kmz.zip";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(blob,
+      "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_kmz.zip");
 
     const s = ingested.stats;
     status.innerHTML = window.I18n.t("gen.kmz.zipGenere") + " " +
@@ -5591,12 +5578,8 @@ async function _gpxImpGenerer() {
       onTilingProgress: onTilingProgress
     });
 
-    const url = URL.createObjectURL(result.blob);
-    const a   = document.createElement("a");
-    a.href = url;
-    a.download = "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_gpx.zip";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(result.blob,
+      "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_gpx.zip");
 
     const s = result.stats;
     status.innerHTML = window.I18n.t("gen.gpx.zipGenere", {
@@ -6299,12 +6282,8 @@ async function _sigImpGenerer() {
                  planLegend: _sigPlanLegend || null }
     });
 
-    const url = URL.createObjectURL(result.blob);
-    const a   = document.createElement("a");
-    a.href = url;
-    a.download = "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_sig.zip";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(result.blob,
+      "plan_" + name.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase() + "_from_sig.zip");
 
     status.style.color = "var(--kta-ok)";
     status.textContent = T("gen.sig.zipGenere", {

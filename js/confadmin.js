@@ -642,12 +642,8 @@
   }
   $("caReglagesDownload").addEventListener("click", function() {
     const contenu = ktaReglagesExport(ktaAccueilExport(_accueilSaisi()), $("caSubtitle").value, _addonsCoches);
-    const blob = new Blob([JSON.stringify(contenu, null, 2) + "\n"], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "reglages.json";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+    window.ktaEnregistrerFichier(new Blob([JSON.stringify(contenu, null, 2) + "\n"], { type: "application/json" }),
+      "reglages.json");
   });
   $("caReglagesLoad").addEventListener("click", function() { $("caReglagesInput").click(); });
   // reglages.json repris : titre, description, sous-titre et add-ons cochés remplacent les champs ; toute autre clé est
@@ -759,11 +755,7 @@
   $("caDownload").addEventListener("click", function() {
     if (!_connexionSaisie().valide) return;   // 🩸 jamais d'index qui casserait la connexion
     const blob = new Blob([JSON.stringify(_construire(), null, 2) + "\n"], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "index.json";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+    window.ktaEnregistrerFichier(blob, "index.json");
   });
   // Libellé du bouton (icône SVG posée par ktaIcones.js, chargé avant) : remis après la confirmation « Copié ».
   const _libelleCopier = $("caCopy").innerHTML;

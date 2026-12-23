@@ -1744,13 +1744,8 @@
 
   function _telecharger() {
     const obj = _construireObjetSortie();
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = _sourceMeta.fileName || (_kind || "data") + ".json";
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
+      _sourceMeta.fileName || (_kind || "data") + ".json");
   }
 
   // ⚠️ Objet source COMPLET, seul le tableau édité (_kind) est remplacé : aucun autre champ perdu.
@@ -1935,10 +1930,11 @@
       $("kta-tbl-dedup-go").disabled = !fichiers.length;
     });
 
-    // Chaque fichier modifié est retéléchargé « <nom>_dedup.json » ; un fichier illisible n'arrête pas le lot.
+    // Chaque fichier modifié est retéléchargé « <nom>_dedup.json », tous ensemble à la fin (une seule feuille de
+    // partage sur iPhone) ; un fichier illisible n'arrête pas le lot.
     $("kta-tbl-dedup-go").addEventListener("click", function() {
       if (!fichiers.length) return;
-      const bilans = [], echecs = [];
+      const bilans = [], echecs = [], sorties = [];
       let ok = 0, restants = fichiers.length;
       fichiers.forEach(function(f) {
         f.text().then(function(txt) {
@@ -1948,13 +1944,8 @@
             bilans.push(f.name + " → " + t("tabledit.dedup.propre"));
             return;
           }
-          const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = f.name.replace(/\.json$/i, "") + "_dedup.json";
-          a.click();
-          setTimeout(function() { URL.revokeObjectURL(url); }, 4000);
+          sorties.push({ blob: new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }),
+                         nom: f.name.replace(/\.json$/i, "") + "_dedup.json" });
           ok++;
           bilans.push(f.name + " → " + t("tabledit.dedup.bilan", {
             sommets: b.sommets,
@@ -1965,6 +1956,7 @@
         }).finally(function() {
           restants--;
           if (restants === 0) {
+            if (sorties.length) window.ktaEnregistrerFichiers(sorties);
             let msg = t("tabledit.dedup.okMulti", { ok: ok, detail: bilans.join("\n") || "—" });
             if (echecs.length) msg += "\n\n⚠️ " + t("tabledit.dedup.echecs", { n: echecs.length }) + "\n" + echecs.join("\n");
             window.ktaAlerte(msg).then(function() { if (ok) fermer(); });   // bilan lu avant la fermeture

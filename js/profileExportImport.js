@@ -651,14 +651,10 @@
   async function exportToFile(opts) {
     const profile = await buildProfile(opts || {});
     const json = JSON.stringify(profile, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url  = URL.createObjectURL(blob);
     const d = new Date();
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
     const filename = (opts && opts.filename) || ("myktamap_profile_" + stamp + ".json");
-    const a = document.createElement("a");
-    a.href = url; a.download = filename; a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(new Blob([json], { type: "application/json" }), filename);
     return { ok: true, filename: filename, bytes: json.length };
   }
 
@@ -720,10 +716,7 @@
     const d = new Date();
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
     const filename = "myktamap_profil_complet_" + stamp + ".zip";
-    const url = URL.createObjectURL(res.blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = filename; a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 4000);
+    window.ktaEnregistrerFichier(res.blob, filename);
     return { ok: true, filename: filename, bytes: res.blob.size, nb: res.nb, sautes: res.sautes };
   }
 

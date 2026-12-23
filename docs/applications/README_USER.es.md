@@ -1543,6 +1543,8 @@ En la ventana Perfil, **📤 Exportar mi perfil** genera un archivo que lleva to
 
 Todas las exportaciones parten del grupo **⬆️ Exportar** de la barra lateral: abre un lanzador de mosaicos en cuatro partes — **🖼️ Imagen**, **💾 Sesión**, **🗺️ Mapa** (🔄 Actualizar el mapa, más arriba), **🌍 Exportación externa**. Antes de compartir una imagen, un PDF o un KMZ, comprueba que no revela nada sensible (accesos, lugar privado).
 
+En iPhone y iPad, cada archivo exportado abre la hoja de compartir (**Guardar en Archivos**, Mail, Mensajes…); en otros dispositivos se descarga. Cuando la exportación ha tardado un poco (archivo comprimido, PDF, imagen del mapa), aparece primero una pequeña ventana **Archivo listo**: toca **Guardar** para abrir la hoja de compartir.
+
 ### 📤 Exportar tu sesión
 
 **⬆️ Exportar → 💾 Sesión** ofrece dos mosaicos:

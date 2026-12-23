@@ -1841,11 +1841,7 @@ function planRowHTML(plan) {
               const nom = plan.originalFilename
                        || ("plan_" + String(plan.name || plan.id).replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
                            + (plan.version ? "_" + String(plan.version).replace(/[^a-zA-Z0-9_.-]/g, "") : "") + ".zip");
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url; a.download = nom;
-              a.click();
-              setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+              window.ktaEnregistrerFichier(blob, nom);
               st.style.color = "var(--kta-ok)";
               st.textContent = _t("home.plans.info.dlZipOk", { nom: nom, taille: fmtSize(blob.size) });
             } catch(e) {

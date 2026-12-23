@@ -2111,8 +2111,9 @@ filtres, pente du sol, bandeau à refaire).
   en SYNCHRONE (`toDataURL` → Blob, pas `toBlob` dont le rappel tardif ferait refuser le partage iOS)
   (le tampon d'un contexte sans `preserveDrawingBuffer` est vidé après l'image montrée :
   jamais `preserveDrawingBuffer: true`, coût permanent). Agit au `click` (le partage iOS exige une activation, que le
-  toucher ne donne qu'au relâchement). Enregistrement par `utils.js > ktaEnregistrerFichier(blob, nom, surOk)` :
-  feuille de partage avec le fichier sur iPhone / iPad (`canShare({files})`), sinon lien `download` ; toast de succès.
+  toucher ne donne qu'au relâchement). Enregistrement par `ktaFichier.js > ktaEnregistrerFichier(blob, nom, surOk)` :
+  feuille de partage avec le fichier sur iPhone / iPad (`canShare({files})`), sinon lien `download` ; toast de succès
+  (`exports.md` § Enregistrer un fichier).
   Checkup `KTA_V3D_SEUL=capture` (§ capture, Chromium puis WebKit, iPhone simulé par partage factice).
 - **Sol du niveau actif en vue d'édition** (`_maniereSol`, `_majSolActif`, décision produit ; rendus structures et
   mixte, dont le sol d'un seul tenant cachait tout le dessous ; pas en galerie, où rien de plein n'est sous les

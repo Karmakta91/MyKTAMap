@@ -768,14 +768,8 @@
       return t.slice(a, b).slice(0, 40) || "photos";
     };
     const jour = new Date().toISOString().slice(0, 10);
-    const a = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    a.href = url;
-    a.download = "myktamap-photos-" + propre(_nomPlan(planId)) + "-" + propre(nom) + "-" + jour + ".zip";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    window.ktaEnregistrerFichier(blob,
+      "myktamap-photos-" + propre(_nomPlan(planId)) + "-" + propre(nom) + "-" + jour + ".zip");
     _toast(_t("photosgal.enregistre", { n: n }), "info");
   }
 

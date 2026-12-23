@@ -304,54 +304,18 @@
     ].concat(_logBuffer, _rgTexte()).join("\n") + "\n";
   }
 
-  // ⚠️ Appelé dans le geste (clic) : navigator.share et window.open exigent une activation utilisateur, un
-  // .then() avant eux la perdrait sur iOS.
-  // Ordre : iPhone/iPad → feuille de partage avec le fichier (Enregistrer dans Fichiers, Mail…), le lien
-  // `download` d'un Blob étant capricieux dans la PWA posée sur l'écran d'accueil ; ailleurs, lien `download`
-  // comme les autres exports de l'app ; navigateur sans attribut `download` → le texte dans un nouvel onglet.
+  // ⚠️ Appelé dans le geste (clic) : la feuille de partage de l'iPhone exige une activation utilisateur
+  // (js/ktaFichier.js > ktaEnregistrerFichier : partage sur iPhone / iPad, sinon téléchargement).
   function _exporterJournal() {
     const d = new Date();
     const nom = "myktamap-journal-" + d.getFullYear() + _deuxChiffres(d.getMonth() + 1) + _deuxChiffres(d.getDate()) +
                 "-" + _deuxChiffres(d.getHours()) + _deuxChiffres(d.getMinutes()) + ".txt";
-    const texte = _contenuExport(d);
-    const blob = new Blob([texte], { type: "text/plain;charset=utf-8" });
-    const toastOk = function() {
+    const blob = new Blob([_contenuExport(d)], { type: "text/plain;charset=utf-8" });
+    window.ktaEnregistrerFichier(blob, nom, function() {
       if (window.OOMGuard && window.OOMGuard.showToast) {
         window.OOMGuard.showToast(window.I18n.t("debug.logsExported", { name: nom }), "success");
       }
-    };
-
-    let fichier = null;
-    try { fichier = new File([blob], nom, { type: "text/plain" }); } catch (e) { fichier = null; }
-    const ios = typeof window.ktaEstIos === "function" && window.ktaEstIos();
-    let partageable = false;
-    try {
-      partageable = ios && !!fichier && typeof navigator.share === "function" &&
-                    typeof navigator.canShare === "function" && navigator.canShare({ files: [fichier] });
-    } catch (e) { partageable = false; }
-    if (partageable) {
-      navigator.share({ files: [fichier], title: nom }).then(toastOk).catch(function(err) {
-        if (err && err.name === "AbortError") return;   // feuille fermée par l'utilisateur
-        console.warn("[Debug] partage du journal impossible, téléchargement :", err);
-        _telecharger(blob, nom, toastOk);
-      });
-      return;
-    }
-    _telecharger(blob, nom, toastOk);
-  }
-
-  function _telecharger(blob, nom, toastOk) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    if ("download" in a) {
-      a.href = url; a.download = nom; a.style.display = "none";
-      document.body.appendChild(a); a.click(); a.remove();
-      toastOk();
-    } else {
-      window.open(url, "_blank", "noopener");
-    }
-    // Délai large : l'onglet ouvert lit encore l'URL après le retour de window.open.
-    setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+    });
   }
 
   window.afficherLogsDebug = function() {

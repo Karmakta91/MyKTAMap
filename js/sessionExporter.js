@@ -2907,14 +2907,7 @@
   }
 
   function _telechargerBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    window.ktaEnregistrerFichier(blob, filename);
   }
 
   function _detacherEchap() {
@@ -4161,13 +4154,9 @@
         })()
       });
 
-      const url = URL.createObjectURL(kmzBlob);
-      const a = document.createElement("a");
       const planName = (window.PLAN_CONFIG?.plan?.name) || "plan";
-      a.href = url;
-      a.download = "MyKTAMap_" + planName.replace(/[^a-z0-9]+/gi, "_") + "_" + new Date().toISOString().slice(0, 10) + ".kmz";
-      a.click();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(kmzBlob,
+        "MyKTAMap_" + planName.replace(/[^a-z0-9]+/gi, "_") + "_" + new Date().toISOString().slice(0, 10) + ".kmz");
 
       _fermer();
     } catch(e) {
@@ -4206,13 +4195,8 @@
       const fc = window.GeojsonExport.generer({ transform: transform, epsg: epsg, planName: planName,
                                                 include: sel.include, levels: sel.levels, data: sel.data });
       if (!fc.features.length) { _avertirRienAExporter(t("export.geojson.vide")); return; }
-      const blob = new Blob([JSON.stringify(fc)], { type: "application/geo+json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = window.GeojsonExport.nomFichier(planName, epsg);
-      a.click();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+      window.ktaEnregistrerFichier(new Blob([JSON.stringify(fc)], { type: "application/geo+json" }),
+        window.GeojsonExport.nomFichier(planName, epsg));
       if (window.OOMGuard && window.OOMGuard.showToast) {
         window.OOMGuard.showToast(t("export.geojson.exporte", { n: fc.features.length,
           proj: epsg === 4326 ? "WGS84" : "Lambert 93" }), "success");

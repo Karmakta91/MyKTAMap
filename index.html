@@ -277,6 +277,9 @@
   <!-- ⚠️ ktaFenetre.js : window.ktaFenetre, constructeur de toute fenêtre (fond, en-tête, croix, Échap, cycle de vie).
        Après modalLifecycle.js, avant utils.js : son Échap en capture passe avant celui de ktaConfirm. -->
   <script src="js/ktaFenetre.js"></script>
+  <!-- ktaFichier.js : enregistrer un fichier fabriqué (partage sur iPhone, sinon téléchargement) ; seul lien
+       `download` sur un Blob de l'app (scripts/check-telechargement.js). -->
+  <script src="js/ktaFichier.js"></script>
 
   <!-- swInspector.js : compare ASSETS_TO_CACHE (demandé au SW par MessageChannel) au contenu réel du cache,
        et propose de récupérer les manquants. -->
