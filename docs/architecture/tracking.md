@@ -1484,7 +1484,9 @@ sans quoi la position vaut le départ du plan) + (urgence OU réglage « auto »
 la carte comme dans la vue 3D (même bandeau, `vue3d.md` § Guidage) : plus d'état « masqué pour cet itinéraire », la
 tuile 🪧 du menu Tracker et le 🪧 de la tuile ⚙️ de la vue 3D écrivent le **même** réglage (`setPref`, seul
 interrupteur, annoncé par `kta:guidagePrefChange` : la vue y relit bouton, bandeau et chevrons ; pas de réglage propre
-à la 3D, l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée et retirée au chargement par `config.js`). ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
+à la 3D, l'ancienne clé `myktamap_v3d_guidage_v1` est ignorée et retirée au chargement par `config.js`). Réglage lu
+et écrit par `utils.js > ktaStockageLocal` : stockage plein, « jamais » vaut pour la page (`perf-memory.md`
+§ localStorage plein ; relu au stockage, la croix rouvrait le bandeau aussitôt). ⚠️ contrat : **un seul bandeau dans le DOM** (`_creerBandeau` ne le
 recrée jamais : retiré du document hors hébergement, il est remis au `<body>`). Hébergé par la vue 3D
 (`heberger(hote)`), `_peindre` tient l'état sans peindre et `montrer(v)` peint ce que l'hôte donne (`_dessiner`) ;
 `heberger(null)` le rend à la carte, qui reprend la main aussitôt.
