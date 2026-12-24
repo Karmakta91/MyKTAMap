@@ -3107,6 +3107,7 @@
   "vue3d.passageNomme": "{fleche} {n} · {nom} ({moyen})",
   "vue3d.passageSansNom": "{fleche} {n} ({moyen})",
   "vue3d.passageBord": "{fleche} {n} · remonter au bord du trou",
+  "vue3d.passageSansBord": "L'arrivée de ce passage tombe dans un trou sans bord libre : tu restes ici.",
   "vue3d.ficheDescendre": "▼ Descendre au niveau {n} ({moyen})",
   "vue3d.ficheMonter": "▲ Monter au niveau {n} ({moyen})",
   "vue3d.passerPlan": "🌀 Passer au plan {plan}",

@@ -988,6 +988,8 @@
           bascule: +m.debouche.bascule.toFixed(3), aucun: m.perces.aucun, tout: m.perces.tout };
       }), dessines: e.debouchesDessines || 0, pans: Object.assign({}, e.pansDebouche || {}),
       franchis: e.debouchesFranchis || 0, piliers: e.piliersDebouche || 0,
+      // Arrivées d'un passage 🪜 dans le trou (_arriveeHorsTrou) : posées au bord, refusées faute de bord libre.
+      auBord: e.arriveesAuBord || 0, sansBord: e.arriveesSansBord || 0,
       plongeants: (e.plongeNiveaux || []).slice(),
       dedans: !!_masseDebouche(e.pos.x / e.sc, e.pos.y / e.sc) },
       plaques: e.plaques ? { n: e.plaques.size, octets: Array.from(e.plaques.values()).reduce(function (s, t) {

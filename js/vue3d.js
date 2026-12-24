@@ -1919,16 +1919,13 @@
   function _suivreDebouche() {
     const e = _e;
     if (e.mode !== "libre" || e.geste || e.vue === "plongee" || !Number.isInteger(e.niveau) || _enChute()) return false;
-    const x = e.pos.x / e.sc, z = e.pos.y / e.sc;
-    if (_surPente(x, z, 0)) return false;
-    const m = _masseDebouche(x, z);
+    const m = _basculeDebouche(e.pos.x / e.sc, e.pos.y / e.sc);
     if (!m) return false;
-    const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
-    // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
-    if (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) return false;
+    const d = m.debouche;
     // 🩸 Hauteur de la caméra seulement si elle a été posée à ce niveau (vue3dDeplacement.js > _placerCamera,
-    // e.cameraNiveau) : arrivé par 🪜 dans le trou (raccord sans bord libre), la bascule tombe à l'image qui suit le
-    // passage, caméra encore au niveau quitté ; son plongeon partait alors du plafond du dessous, voire de la dalle.
+    // e.cameraNiveau) : arrivé dans le trou par un passage qui ne pose pas au bord (colimaçon sans vis en face,
+    // _suivreColimacon ; un 🪜 y pose : vue3dDeplacement.js > _arriveeHorsTrou), la bascule tombe à l'image qui suit,
+    // caméra encore au niveau quitté ; son plongeon partait alors du plafond du dessous, voire de la dalle.
     const descend = !m.decale;
     const yOeil = e.camera && e.cameraNiveau === e.niveau ? e.camera.position.y : null;
     const cfg = window.APP_CONFIG || {};
@@ -1948,6 +1945,17 @@
     _annoncerNiveau();
     e.sale = true;
     return true;
+  }
+
+  // Débouché dont la place (x, z m) a les pieds au-delà de d.bascule (plus DEBOUCHE.hyst), hors d'une galerie
+  // inclinée : la scène y passerait au niveau d'en face (_suivreDebouche). → la masse, ou null.
+  function _basculeDebouche(x, z) {
+    if (_surPente(x, z, 0)) return null;
+    const m = _masseDebouche(x, z);
+    if (!m) return null;
+    const d = m.debouche, s = _solMasseDe(m, x, z) - m.decale, hy = Math.min(DEBOUCHE.hyst, d.D / 8);
+    // s : sol dans le repère du niveau de la zone (0 en haut, −D au fond).
+    return (m.decale ? s <= -d.bascule + hy : s >= -d.bascule - hy) ? null : m;
   }
 
   // Colimaçon gravi ou descendu à pied (contrat : COLIMACON) : les pieds passés au-delà du seuil de la volée, la scène
@@ -3287,7 +3295,8 @@
     _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
-    _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant, _oeilMasse, _origineMotif,
+    _basculeDebouche, _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant,
+    _oeilMasse, _origineMotif,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
     _refaireTuiles, _reveiller, _sigFiltres, _structuresZonesMontrees, _veille,

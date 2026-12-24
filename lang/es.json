@@ -3107,6 +3107,7 @@
   "vue3d.passageNomme": "{fleche} {n} · {nom} ({moyen})",
   "vue3d.passageSansNom": "{fleche} {n} ({moyen})",
   "vue3d.passageBord": "{fleche} {n} · volver a subir al borde del hueco",
+  "vue3d.passageSansBord": "Este paso termina en un hueco sin borde libre: te quedas aquí.",
   "vue3d.ficheDescendre": "▼ Bajar al nivel {n} ({moyen})",
   "vue3d.ficheMonter": "▲ Subir al nivel {n} ({moyen})",
   "vue3d.passerPlan": "🌀 Pasar al plano {plan}",

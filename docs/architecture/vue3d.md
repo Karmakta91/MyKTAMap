@@ -241,6 +241,13 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   face du point du bord le plus proche (`_bordDebouche` : jamais dans un contour qui débouche, une structure de ce
   niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; le point suivant le long du bord
   sinon). Ni tracé ni POI requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages.
+  **Arrivée d'un 🪜 dans le trou** (décision produit ; contrat `ARRIVÉE HORS DU TROU`, `vue3dDeplacement.js >
+  _arriveeHorsTrou`) : un passage dont l'arrivée (raccord validé ou POI) tombe dans la partie percée d'un débouché du
+  niveau d'arrivée y ferait retomber à l'image suivante. Elle est posée au **bord libre le plus proche**, même étroit
+  et à toute distance (`_bordDebouche` comme ci-dessus, plus la règle du pas du niveau d'arrivée : `_coince`, qui
+  écarte en rendu mixte une place hors des parois des tubes), debout sur le sol du niveau, sans rebond ; cap :
+  § Passages de niveau. **Aucun bord libre** (trou de paroi à paroi, entouré de structures) : passage refusé, place
+  et niveau quittés rendus, toast d'avertissement `vue3d.passageSansBord`. Même règle pour un 🪜 de la fiche du POI.
   **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
   `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
   au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
@@ -258,9 +265,10 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   du ciel à la roche du plancher (`_toitDebouche`) : § Eau, le ciel. On y tombe : la chute finit à la surface, la
   scène passe au niveau du dessous et la caméra **plonge** de sa hauteur de chute jusqu'à sa hauteur dans l'eau, à
   `EAU.plongeon` (2 m/s, `vue3dEau.js > _plongerDansEau`) — posée d'un coup, elle sautait de 2 m. 🩸 Hauteur de chute
-  = celle de la caméra seulement si elle a été posée à ce niveau (`e.cameraNiveau`, `_placerCamera`) : arrivé par 🪜
-  dans le trou (raccord sans bord libre), on retombe à l'image qui suit le passage, caméra encore au niveau quitté ;
-  sinon le plongeon partirait de la dalle, sans eau ni tête sous l'eau pendant 2 s. Là, posée à sa hauteur dans l'eau.
+  = celle de la caméra seulement si elle a été posée à ce niveau (`e.cameraNiveau`, `_placerCamera`) : arrivé dans le
+  trou par un passage qui ne pose pas au bord (colimaçon sans vis en face ; un 🪜 y pose, ci-dessus), on retombe à
+  l'image qui suit, caméra encore au niveau quitté ; sinon le plongeon partirait de la dalle, sans eau ni tête sous
+  l'eau pendant 2 s. Là, posée à sa hauteur dans l'eau.
   Sous le trou, le
   vide est ouvert vers le haut : `_videMasse` lit le débouché avant l'eau (`_deboucheOuvert`), ni siphon ni descente
   anticipée ne bornent l'œil. ⚠️ contrat (décision produit) : l'itinéraire ne change pas, une **Noyée reste un
@@ -466,9 +474,13 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   une liste s'il y en a plus d'un de chaque côté. La fiche du POI jonction propose les mêmes niveaux (ci-dessous).
   Un tracé `jonction` n'a pas de 🪜 : il se marche (galerie inclinée, ci-dessous).
   Arrivée (`_basculerNiveau`) : raccord validé du niveau, sinon le point (s'il est
-  à plus de 2 m) ; ramenée dans le tube si elle tombe à côté (`_degager`) ; cap (`_capArrivee`) le long de
+  à plus de 2 m) ; ramenée dans le tube si elle tombe à côté (`_degager`) ; dans le trou d'un sol abaissé qui
+  débouche : au bord libre le plus proche, sinon passage refusé (§ Sol abaissé qui débouche, arrivée d'un 🪜 dans le
+  trou) ; cap (`_capArrivee`) le long de
   l'itinéraire s'il passe à moins de 3 m (`apercu > capTrajet`, vers sa prochaine consigne), sinon le long de l'axe de
-  galerie le plus proche, du côté où il est le plus long, sinon gardé. ⚠️ contrat (décision produit) : la 3D change
+  galerie le plus proche, du côté où il est le plus long, sinon gardé. Posée au bord d'un trou, sans itinéraire :
+  l'axe dans le sens qui **s'éloigne du trou** s'il le quitte à moins de 60°, sinon son côté le plus long (il longe le
+  bord) ; sans axe, dos au trou — jamais le regard dans le trou où le premier pas ferait retomber. ⚠️ contrat (décision produit) : la 3D change
   seulement **son** niveau (`niveauLibre`, oublié si le niveau actif de la carte change ou en repassant en suivi) ; ni
   le tracker ni la carte 2D ne bougent pendant la 3D. **Ouverture en libre** sur la place d'un tracker recalé
   (`getTrackingPositionEtat().confirmee`) : `niveauLibre` = niveau du **tracker** (un « Je suis ici » sur un POI du −1
@@ -1630,7 +1642,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   puis plongeon sans à-coup (0,35 m au plus par image, 2,6 m/s en moyenne de la descente jusqu'à son point le plus
   bas, marche comprise : `vitesseDescente`, jamais au croisement de la hauteur finale) ; trois rendus. **Échelle
   sous un débouché** (§ 61 quinquies, `sectionEchelleNoyee`, seule : `KTA_V3D_SEUL=echelle-noyee`) : 🪜 dont le
-  raccord du dessus est dans le trou (on y retombe) : caméra sous la surface à chaque image et tête sous l'eau ;
+  raccord du dessus est dans le trou : posé au bord le plus proche (0,7 m du contour), au niveau du dessus à chaque
+  image (40, sans bascule), hors de l'eau, œil à la hauteur de la scène ouverte sur place, regard qui ne plonge pas
+  dans le trou ; trou sans bord libre (galerie du dessus toute dans le trou, quatre murs autour) : passage refusé,
+  à la place quittée, un toast d'avertissement ;
   🪜 pris dans l'eau vers le dessus : œil à sa hauteur dès l'arrivée ; 🪜 vers le dessous jusque dans l'eau, et à sec
   dans les deux sens : hauteur de la scène ouverte sur place ; trois rendus. Itinéraire
   d'une noyée :

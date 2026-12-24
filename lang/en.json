@@ -3107,6 +3107,7 @@
   "vue3d.passageNomme": "{fleche} {n} · {nom} ({moyen})",
   "vue3d.passageSansNom": "{fleche} {n} ({moyen})",
   "vue3d.passageBord": "{fleche} {n} · climb back to the edge of the hole",
+  "vue3d.passageSansBord": "This passage ends in a hole with no free edge: you stay here.",
   "vue3d.ficheDescendre": "▼ Go down to level {n} ({moyen})",
   "vue3d.ficheMonter": "▲ Go up to level {n} ({moyen})",
   "vue3d.passerPlan": "🌀 Go to plan {plan}",

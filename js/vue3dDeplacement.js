@@ -17,7 +17,8 @@
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
-    _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing, _echelleMurs, _estLigne,
+    _basculeDebouche, _calerCarre, _colimaconEn, _construireTuile, _couleurFixe, _croisement, _dansDebouche, _dansRing,
+    _echelleMurs, _estLigne,
     _fmtNiveau, _jetonsSombres, _libererTuile, _majLampesMembres, _majPanneaux, _majSolActif, _masseBloque,
     _masseDebouche, _oeilMasse, _perce, _percesDe, _placerDalleActif, _placerVoisins, _plongeIci, _poiMasques,
     _premierTag,
@@ -1451,11 +1452,12 @@
   // toucher pose sur le sol du niveau de la zone, juste au bord, côté extérieur (_bordDebouche), scène passée à ce
   // niveau, par le geste des passages. Ni tracé ni POI requis ; l'itinéraire n'en sait rien.
   // Place libre (px du plan) sur le sol du niveau de la zone `z` (débouché `d`), à REMONTEE.dehors m hors du
-  // contour, en face du point du bord percé le plus proche de (x, zz) m, à `max` m au plus → { x, y, d (m) } | null.
+  // contour, en face du point du bord percé le plus proche de (x, zz) m, à `max` m au plus → { x, y, d (m), bx, by
+  // (px, ce point du bord) } | null.
   // Libre : hors de tout contour qui débouche, de toute structure de ce niveau et de toute zone qui bouche, dans
-  // l'emprise de ses tubes en rendu galerie, dans l'image du plan.
+  // l'emprise de ses tubes en rendu galerie, dans l'image du plan ; `garder(px, py)`, s'il est donné, en plus.
   const REMONTEE = { dehors: 0.7, pas: 0.5 };
-  function _bordDebouche(z, d, x, zz, max) {
+  function _bordDebouche(z, d, x, zz, max, garder) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, p = _percesDe(z, d.dessous), ring = p.ring, cand = [];
     if (p.aucun || ring.length < 3) return null;
     for (let i = 0; i < ring.length; i++) {
@@ -1489,9 +1491,30 @@
         const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
         if (S(segs, d.niveau, true).some(Boolean)) continue;
       }
-      return { x: px, y: py, d: c.d };
+      if (garder && !garder(px, py)) continue;
+      return { x: px, y: py, d: c.d, bx: c.bx * sc, by: c.bz * sc };
     }
     return null;
+  }
+
+  // ⚠️ contrat (décision produit) — ARRIVÉE HORS DU TROU : l'arrivée d'un passage 🪜 dans la partie percée d'un sol
+  // abaissé qui débouche du niveau d'arrivée (raccord ou POI posé dans le trou) y ferait retomber à l'image suivante
+  // (vue3d.js > _suivreDebouche). Elle est posée au bord libre le plus proche (_bordDebouche, à toute distance),
+  // debout sur le sol du niveau, à une place que la règle du pas du niveau d'arrivée ne juge pas coincée (_coince :
+  // en rendu mixte, hors des parois des tubes). → null hors du trou ; posée au bord : { x, y } (px, du bord vers la
+  // place : la direction qui s'éloigne du trou, _capArrivee) ; false si aucun bord libre (trou de paroi à paroi,
+  // entouré de structures) : l'appelant reste au niveau quitté.
+  function _arriveeHorsTrou() {
+    const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _basculeDebouche(x, z);
+    if (!m || m.decale) return null;
+    const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, Infinity,
+      function (px, py) { return !_coince(px, py); });
+    if (!b) return false;
+    e.pos.x = b.x; e.pos.y = b.y;
+    e.arriveesAuBord = (e.arriveesAuBord || 0) + 1;
+    console.log("[Vue3D] arrivée dans le trou d'un sol abaissé qui débouche : posée au bord, à " + b.d.toFixed(2) +
+      " m");
+    return { x: b.x - b.bx, y: b.y - b.by };
   }
 
   // Niveaux proposés : ceux des passages à moins de PASSAGE m, le plus proche d'abord.
@@ -1605,21 +1628,35 @@
 
   // ⚠️ contrat (décision produit) : arrivée au raccord validé du niveau, sinon au point ; ramenée dans le tube si
   // elle tombe à côté (_degager) ; cap vers la prochaine consigne si un itinéraire passe là, sinon vers la galerie
-  // d'arrivée (_capArrivee).
+  // d'arrivée (_capArrivee). Arrivée dans le trou d'un débouché : au bord libre le plus proche, sinon le passage est
+  // refusé, place et niveau quittés rendus, avertissement (_arriveeHorsTrou).
   function _basculerNiveau(c) {
     const e = _e;
     if (!e) return false;
     const cfg = window.APP_CONFIG || {};
+    const avant = { niveauLibre: e.niveauLibre, actifVu: e.actifVu, x: e.pos.x, y: e.pos.y };
     e.niveauLibre = c.niveau;
     e.actifVu = Number.isInteger(cfg.activeLevel) ? cfg.activeLevel : 0;
     if (Number.isFinite(c.x) && Number.isFinite(c.y)) { e.pos.x = c.x; e.pos.y = c.y; }
     else if (c.depuis && !c.proche) { e.pos.x = c.depuis.x; e.pos.y = c.depuis.y; }
     e.aBouge = true; e.libreBouge = true;
-    e.changementsNiveau++;
     console.log("[Vue3D] passage vers le niveau " + c.niveau);
     _reindexer();
     _degager();
-    e.cap = _capArrivee();
+    const bord = _arriveeHorsTrou();
+    if (bord === false) {
+      e.niveauLibre = avant.niveauLibre; e.actifVu = avant.actifVu;
+      e.pos.x = avant.x; e.pos.y = avant.y;
+      e.arriveesSansBord = (e.arriveesSansBord || 0) + 1;
+      console.log("[Vue3D] arrivée dans le trou d'un sol abaissé qui débouche, sans bord libre : passage refusé");
+      _reindexer();
+      _majPassage();
+      _toast(_t("vue3d.passageSansBord"), "warn");
+      e.sale = true;
+      return false;
+    }
+    e.changementsNiveau++;
+    e.cap = _capArrivee(bord);
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
@@ -1628,8 +1665,10 @@
 
   // Cap à l'arrivée d'un passage : le long de l'itinéraire s'il passe à moins de PASSAGE_ITI m (vers sa prochaine
   // consigne, ItiGuidage.apercu > capTrajet), sinon le long de l'axe de galerie le plus proche, du côté où il est le
-  // plus long ; rien de tout cela : cap gardé.
-  function _capArrivee() {
+  // plus long ; rien de tout cela : cap gardé. Arrivée posée au bord d'un trou (`dos` : direction px qui s'en
+  // éloigne, _arriveeHorsTrou) : l'axe dans le sens qui s'éloigne du trou s'il le quitte à moins de 60°, sinon son
+  // côté le plus long (il longe le bord) ; sans axe, `dos` lui-même.
+  function _capArrivee(dos) {
     const e = _e, G = window.ItiGuidage, niv = e.niveau === null ? undefined : e.niveau;
     if (G && typeof G.apercu === "function" && _itineraire()) {
       const ap = G.apercu(e.pos, { niveau: niv });
@@ -1637,11 +1676,18 @@
     }
     const m = e.galerie || e.mixte || (window.KtaGalerie ? window.KtaGalerie.modele(niv) : null);
     const pp = m ? m.plusProche(e.pos.x, e.pos.y, _rayonLibre()) : null;
-    if (!pp) return e.cap;
-    const r = m.aretes[pp.arete], sens = 1 - pp.t >= pp.t ? 1 : -1;
-    const dx = (r.bx - r.ax) * sens, dy = (r.by - r.ay) * sens;
-    if (Math.abs(dx) + Math.abs(dy) < 1e-9) return e.cap;
-    return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+    const ld = dos ? Math.hypot(dos.x, dos.y) : 0;
+    const cap = function (dx, dy) { return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360; };
+    if (!pp) return ld > 1e-9 ? cap(dos.x, dos.y) : e.cap;
+    const r = m.aretes[pp.arete];
+    let sens = 1 - pp.t >= pp.t ? 1 : -1;
+    const ax = r.bx - r.ax, ay = r.by - r.ay, la = Math.hypot(ax, ay);
+    if (la < 1e-9) return ld > 1e-9 ? cap(dos.x, dos.y) : e.cap;
+    if (ld > 1e-9) {
+      const p = (ax * dos.x + ay * dos.y) / (la * ld);
+      if (Math.abs(p) >= 0.5) sens = p > 0 ? 1 : -1;
+    }
+    return cap(ax * sens, ay * sens);
   }
 
   // sens : "haut", "bas" ou un numéro de niveau, parmi les passages proches. → true si la scène a changé de niveau.
