@@ -15088,8 +15088,9 @@ async function sectionSiphonPassagesCas(nav, cfg) {
 //   hors du contour, la place serait à 10 cm de la paroi du tube (trois rendus).
 // Exigé, invite proposée : au +1 à chaque image, hors du contour, sur un sol libre pour la règle du pas du rendu, comme
 // à pied — en mixte, dans un tube ou une chambre (pas dans la roche entre ses parois, à moins de 6 m d'un axe), et le
-// corps (rayons de 0,4 m) ne touche aucune paroi ni structure ; puis 2 m de marche sans refus le long de la galerie, du
-// côté qui s'éloigne du trou.
+// corps (rayons de 0,4 m) ne touche aucune paroi ni structure ; regard dos au trou ou le long du bord (_capArrivee,
+// comme l'échelle et le colimaçon posés au bord) ; puis 2 m de marche sans refus le long de la galerie, du côté qui
+// s'éloigne du trou.
 async function sectionRemonterMixte(nav) {
   const nom = "§ 61 octies ";
   console.log("§ 61 octies — remonter au bord du trou en rendu mixte : posé sur un sol libre");
@@ -15153,8 +15154,8 @@ async function sectionRemonterMixte(nav) {
           const W = q.rendu === "galerie" ? G.segmentsBloques(segs, 1)
             : q.rendu === "mixte" ? G.paroisBloquent(segs, 1) : segs.map(function () { return false; });
           o.corps = segs.filter(function (s, i) { return (q.rendu !== "galerie" && S[i]) || W[i]; }).length;
-          // 2 m le long de la galerie, du côté qui s'éloigne du milieu du trou (x = 7,5) : le regard d'arrivée
-          // n'est pas jugé ici.
+          // 2 m le long de la galerie, du côté qui s'éloigne du milieu du trou (x = 7,5), cap posé à la main : la
+          // marche est jugée seule, le regard d'arrivée l'est plus haut (o.cap).
           K.placer(px, py, o.arrivee[0] >= 7.5 ? 90 : 270);
           let refus = 0;
           for (let k = 0; k < 8; k++) { if (!K.avancer(0.25)) refus++; await window.__fxImages(1); }
@@ -15183,6 +15184,13 @@ async function sectionRemonterMixte(nav) {
           ? "dans un tube ou une chambre du +1, pas dans la roche entre ses parois, " : "") +
           "corps loin de toute paroi (" + r.corps + " rayon(s) de 0,4 m bloqué(s))", { mixte: r.mixte, corps: r.corps,
           arrivee: a });
+        // Regard d'arrivée (vue3dDeplacement.js > _capArrivee) : comme l'échelle et le colimaçon posés au bord, dos
+        // au trou ou le long du bord, jamais vers le contour où le premier pas ferait retomber.
+        const fx = Math.sin(r.cap * Math.PI / 180), fz = -Math.cos(r.cap * Math.PI / 180);
+        const ox = a[0] - Math.max(tr[0], Math.min(tr[2], a[0])), oz = a[1] - Math.max(tr[1], Math.min(tr[3], a[1]));
+        const dos = +((fx * ox + fz * oz) / Math.max(1e-9, Math.hypot(ox, oz))).toFixed(3);
+        verifier(dos > -0.01, tn + "à l'arrivée, le regard ne plonge pas dans le trou (cap " + Math.round(r.cap) +
+          "°, produit avec la sortie du trou : " + dos + ")", { cap: r.cap, arrivee: a });
         verifier(r.marche.refus === 0 && r.marche.niveau === 1,
           tn + "2 m de marche le long de la galerie sans refus, au +1 (" + r.marche.refus + " refus)", r.marche);
         if (CAPTURES) {
