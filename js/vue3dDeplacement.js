@@ -1550,7 +1550,8 @@
       const x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _masseDebouche(x, z);
       if (m && m.decale && !vus[m.debouche.niveau] && _solMasseDe(m, x, z) < MASSE.marche) {
         const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, PASSAGE);
-        if (b) out.push({ niveau: m.debouche.niveau, x: b.x, y: b.y, depuis: null, proche: true, bord: true });
+        if (b) out.push({ niveau: m.debouche.niveau, x: b.x, y: b.y, depuis: null, proche: true, bord: true,
+          dos: { x: b.x - b.bx, y: b.y - b.by } });
       }
     }
     return out;
@@ -1640,7 +1641,8 @@
   // ⚠️ contrat (décision produit) : arrivée au raccord validé du niveau, sinon au point ; ramenée dans le tube si
   // elle tombe à côté (_degager) ; cap vers la prochaine consigne si un itinéraire passe là, sinon vers la galerie
   // d'arrivée (_capArrivee). Arrivée dans le trou d'un débouché : au bord libre le plus proche, sinon le passage est
-  // refusé, place et niveau quittés rendus, avertissement (_arriveeHorsTrou).
+  // refusé, place et niveau quittés rendus, avertissement (_arriveeHorsTrou). Posée au bord (là, ou par « remonter »,
+  // c.dos) : dos au trou.
   function _basculerNiveau(c) {
     const e = _e;
     if (!e) return false;
@@ -1667,7 +1669,9 @@
       return false;
     }
     e.changementsNiveau++;
-    e.cap = _capArrivee(bord);
+    // Remonter au bord (c.dos) : la place est déjà hors du trou, _arriveeHorsTrou n'a rien posé ; même regard que
+    // l'échelle posée au bord, sinon l'axe pris du côté le plus long pouvait faire face au trou.
+    e.cap = _capArrivee(bord || c.dos || null);
     _majPassage();
     _annoncerNiveau();
     e.sale = true;
