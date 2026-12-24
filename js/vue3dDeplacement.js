@@ -1507,18 +1507,19 @@
     return null;
   }
 
-  // ⚠️ contrat (décision produit) — ARRIVÉE HORS DU TROU : l'arrivée d'un passage 🪜 dans la partie percée d'un sol
-  // abaissé qui débouche du niveau d'arrivée (raccord ou POI posé dans le trou) y ferait retomber à l'image suivante
-  // (vue3d.js > _suivreDebouche). Elle est posée au bord libre le plus proche (_bordDebouche, à toute distance),
-  // debout sur le sol du niveau, à une place que la règle du pas du niveau d'arrivée ne juge pas coincée (_coince :
-  // en rendu mixte, hors des parois des tubes). → null hors du trou ; posée au bord : { x, y } (px, du bord vers la
+  // ⚠️ contrat (décision produit) — ARRIVÉE HORS DU TROU : l'arrivée d'un passage 🪜, ou d'un colimaçon gravi à pied
+  // (vue3d.js > _suivreColimacon), dans la partie percée d'un sol abaissé qui débouche du niveau d'arrivée (raccord ou
+  // POI posé dans le trou) y ferait retomber à l'image suivante (vue3d.js > _suivreDebouche). Elle est posée au bord
+  // libre le plus proche (_bordDebouche, à toute distance), debout sur le sol du niveau, à une place que la règle du
+  // pas du niveau d'arrivée ne juge pas coincée (_coince : en rendu mixte, hors des parois des tubes) et que
+  // `garder(px, py)`, s'il est donné, accepte. → null hors du trou ; posée au bord : { x, y } (px, du bord vers la
   // place : la direction qui s'éloigne du trou, _capArrivee) ; false si aucun bord libre (trou de paroi à paroi,
   // entouré de structures) : l'appelant reste au niveau quitté.
-  function _arriveeHorsTrou() {
+  function _arriveeHorsTrou(garder) {
     const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _basculeDebouche(x, z);
     if (!m || m.decale) return null;
     const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, Infinity,
-      function (px, py) { return !_coince(px, py); });
+      function (px, py) { return !_coince(px, py) && (!garder || garder(px, py)); });
     if (!b) return false;
     e.pos.x = b.x; e.pos.y = b.y;
     e.arriveesAuBord = (e.arriveesAuBord || 0) + 1;
@@ -1747,7 +1748,8 @@
   }
 
   Object.assign(V, { _mouvementReduit, _allerNiveau, _annoncerNiveau, _appliquerGreffeReglages, _appliquerPortee, _appliquerRendu,
-    _appliquerVue, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis, _coince, _degager, _diagPlan,
+    _appliquerVue, _arriveeHorsTrou, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis,
+    _coince, _degager, _diagPlan,
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
     _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,

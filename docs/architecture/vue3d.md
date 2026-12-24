@@ -245,13 +245,19 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   Aucun bord libre à moins de 2 m (en face, la roche du mixte ou de la galerie) : pas d'invite. Ni tracé ni POI
   requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages. Relevé : checkup § 61 octies
   (`KTA_V3D_SEUL=remonter-mixte`).
-  **Arrivée d'un 🪜 dans le trou** (décision produit ; contrat `ARRIVÉE HORS DU TROU`, `vue3dDeplacement.js >
-  _arriveeHorsTrou`) : un passage dont l'arrivée (raccord validé ou POI) tombe dans la partie percée d'un débouché du
-  niveau d'arrivée y ferait retomber à l'image suivante. Elle est posée au **bord libre le plus proche**, même étroit
-  et à toute distance (`_bordDebouche` comme ci-dessus, plus la règle du pas du niveau d'arrivée : `_coince`, qui
-  écarte en rendu mixte une place hors des parois des tubes), debout sur le sol du niveau, sans rebond ; cap :
-  § Passages de niveau. **Aucun bord libre** (trou de paroi à paroi, entouré de structures) : passage refusé, place
-  et niveau quittés rendus, toast d'avertissement `vue3d.passageSansBord`. Même règle pour un 🪜 de la fiche du POI.
+  **Arrivée d'un 🪜 ou d'un colimaçon dans le trou** (décision produit ; contrat `ARRIVÉE HORS DU TROU`,
+  `vue3dDeplacement.js > _arriveeHorsTrou`) : un passage dont l'arrivée (raccord validé ou POI) tombe dans la partie
+  percée d'un débouché du niveau d'arrivée y ferait retomber à l'image suivante. Elle est posée au **bord libre le
+  plus proche**, même étroit et à toute distance (`_bordDebouche` comme ci-dessus, plus la règle du pas du niveau
+  d'arrivée : `_coince`, qui écarte en rendu mixte une place hors des parois des tubes), debout sur le sol du niveau,
+  sans rebond ; cap : § Passages de niveau. **Aucun bord libre** (trou de paroi à paroi, entouré de structures) :
+  passage refusé, place et niveau quittés rendus, toast d'avertissement `vue3d.passageSansBord`. Même règle pour un
+  🪜 de la fiche du POI. **Colimaçon gravi à pied** (`vue3d.js > _suivreColimacon`, `_palierDansTrou`) : sans vis en
+  face, son raccord, dès la bascule ; avec elle, son palier d'arrivée dans le trou, dès que la place tenue sur lui y
+  entre (le palier peut être à cheval sur le bord ; on y restait au milieu du vide, sans pouvoir en descendre) —
+  posé au bord, hors de toute cage d'escalier (`_horsCage` : sinon au-dessus de la vis, à hauteur du sol). Escalier à
+  ciel ouvert : son palier est au bord par construction, rien ne change. Aucun bord libre : l'arrivée reste où elle
+  est (pas de refus à pied). Relevé : checkup § 61 nonies (`KTA_V3D_SEUL=colimacon-trou`).
   **POI de passage dans le contour** (escalier, puits à échelons ou sans échelon ; `masseSol.js > deboucheDuPoi`,
   `multilevel-pathfinding.md` § Sol abaissé qui débouche) : `_passages` le relie aux deux niveaux sans raccord —
   au niveau du dessous le 🪜 est au POI et remonte au bord du trou le plus proche de lui ; au niveau de la zone il
@@ -270,9 +276,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   scène passe au niveau du dessous et la caméra **plonge** de sa hauteur de chute jusqu'à sa hauteur dans l'eau, à
   `EAU.plongeon` (2 m/s, `vue3dEau.js > _plongerDansEau`) — posée d'un coup, elle sautait de 2 m. 🩸 Hauteur de chute
   = celle de la caméra seulement si elle a été posée à ce niveau (`e.cameraNiveau`, `_placerCamera`) : arrivé dans le
-  trou par un passage qui ne pose pas au bord (colimaçon sans vis en face ; un 🪜 y pose, ci-dessus), on retombe à
-  l'image qui suit, caméra encore au niveau quitté ; sinon le plongeon partirait de la dalle, sans eau ni tête sous
-  l'eau pendant 2 s. Là, posée à sa hauteur dans l'eau.
+  trou sans bord libre (colimaçon gravi à pied, ci-dessus), on retombe à l'image qui suit, caméra encore au niveau
+  quitté ; sinon le plongeon partirait de la dalle, sans eau ni tête sous l'eau pendant 2 s. Là, posée à sa hauteur
+  dans l'eau.
   Sous le trou, le
   vide est ouvert vers le haut : `_videMasse` lit le débouché avant l'eau (`_deboucheOuvert`), ni siphon ni descente
   anticipée ne bornent l'œil. ⚠️ contrat (décision produit) : l'itinéraire ne change pas, une **Noyée reste un
@@ -724,7 +730,8 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   entremêlés : la mi-hauteur de la volée ; hystérésis 0,15 m), la scène passe au niveau lié ; place et cap sont
   reportés sur la vis de ce niveau, tournée du nombre de quarts de tour de la volée — la caméra ne saute pas, même
   quand les deux niveaux rangent l'escalier dans des niches différentes. Sans vis superposable en face : l'arrivée
-  d'un passage 🪜. Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
+  d'un passage 🪜. Arrivée (raccord ou palier d'en face) dans la partie percée d'un sol abaissé qui débouche : posée
+  au bord du trou (§ Sol abaissé qui débouche, arrivée dans le trou). Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
   sous la vis est celui du trou, pas celui des pieds). Le 🪜 reste le raccourci. Vue
   d'édition, suivi du tracker, itinéraire, survol, urgence, greffe d'add-on (`ctx.libre`, `ctx.sol`) : inchangés.
   🩸 Limite : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
