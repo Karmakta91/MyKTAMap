@@ -34,12 +34,6 @@
 
 ## Maintenant
 
-- **Vue 3D : bassin creusé au fond d'un sol abaissé** — QCM 24/12/2026 : eau dans le contour d'un sol abaissé =
-  bassin au fond du creux (surface au sol local, fond creusé par le cran, berge, ciel selon le réglage), la rampe sort
-  de l'eau et fait la berge ; sol relevé : règle actuelle. Plan de travail : rapport du lot niveau-noye-b.
-  `qui: Claude · action: lot eau-sol-abaisse puis le présenter à KARMA · fini: section eaumasse réécrite et verte,
-  intégré · depuis: 19/12/2026 · taille: M · id: vue3d-eau-sous-sol-abaisse`
-
 - **Vue 3D : regard et bord du trou, test solniveaux** — après « remonter », le regard peut faire face au trou
   (`_basculerNiveau` appelle `_capArrivee(null)`) ; en galerie au +1, des pas refusés à 5 cm dans le contour du trou
   sans chute (vu une fois) ; checkup `solniveaux` rouge déjà sur cab69fe1 (plan au sol non refait au niveau changé).
@@ -58,7 +52,7 @@
   (`masseSol.js`, généralisé), aucune pente = berge automatique, au moins une = seules elles en pente, autres bords à
   pic ; chevrons, session, ZIP, `check-masse-sol.js`. Plan de travail : rapport du lot niveau-noye-b.
   `qui: Claude · action: lot après l eau dans un sol abaissé · fini: pentes saisies, rendues en 3D, gardées au ZIP,
-  checkup vert · depuis: 24/12/2026 · taille: M · après: vue3d-eau-sous-sol-abaisse · id: vue3d-eau-pentes`
+  checkup vert · depuis: 24/12/2026 · taille: M · id: vue3d-eau-pentes`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
@@ -110,7 +104,7 @@
 
 - **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé n'a qu'une
   nappe 4 cm au-dessus du sol (`vue3dEau.js > _nappe`, `_eauEnPente`) : ni fond creusé, ni vue sous l'eau, ni ciel
-  abaissé d'une noyée. Le sol abaissé a son entrée (`vue3d-eau-sous-sol-abaisse`).
+  abaissé d'une noyée. Dans un sol abaissé, l'eau a son bassin au fond du creux (`vue3d.md` § Eau).
   `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
   pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android

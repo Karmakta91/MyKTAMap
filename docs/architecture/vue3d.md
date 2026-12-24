@@ -177,7 +177,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   grandit (rien n'arrête, on descend debout) ; le sol du niveau (ou du voisin construit, `e.bitsPlans`) est troué sur
   son contour par le gabarit, comme la bouche d'un puits ; fond, pentes et pans prennent le **sol de pierre du niveau**
   (matériau des sols des galeries sans gabarit, `_matsPente`, coordonnées en m / `SOL.m`, grain HD compris) ; en
-  galerie, le fond passe sous les parois jusqu'au contour. ⚠️ contrat : jamais plus bas que le plafond du niveau du
+  galerie, le fond passe sous les parois jusqu'au contour. Une eau dessinée dedans est un bassin creusé au fond du
+  creux (§ Eau à sa profondeur, eau dans un sol abaissé) : sous elle, le fond du sol abaissé n'est pas dessiné
+  (`_maillageMasse`, `vue3dEau.js > _eauxDuCreux`), celui du bassin le remplace. ⚠️ contrat : jamais plus bas que le plafond du niveau du
   dessous + `MASSE.margeDessous` (0,3 m) (`_fondMasse`, `m.borne` ; sans niveau dessous, une hauteur de niveau), sauf
   s'il débouche (ci-dessous).
   **Sol abaissé qui débouche** (case de la fiche, `masseSol.js > debouche` ; décision produit, contrat dans
@@ -1491,7 +1493,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   par ailleurs en vue. Garde-fou : § 61 undecies (`sectionNiveauNoye3D`, `KTA_V3D_SEUL=niveau-noye-3d`).
 
 - **Modèle « trou creusé »** (décision produit) : la **surface** reste au niveau du sol du niveau (`EAU.surface` =
-  3 cm dessous, pour une rive nette) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
+  3 cm dessous, pour une rive nette ; dans un sol abaissé, au sol du creux : ci-dessous) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
   Profonde 1,5 m · Noyée 1,5 m (`EAU.prof` ; moins dans une zone courte, ci-dessous) ; **eau sans cran = flaque**.
   Le bassin est une **masse au sol négative** (`_bassinDe` : mêmes champs que `vue3d.js > _masseDe`, plus `m.eau`)
   rangée dans `e.masses` par
@@ -1547,17 +1549,40 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   fondu, aucune couture. Bord commun = le contour de l'eau de plus haut rang (celui qu'on voit). Le fond garde sa
   teinte unique (uniforme du matériau).
 - **Pas de bassin → la nappe** (`_nappe`, `EAU.nappe` = 4 cm au-dessus du sol **réel**, matériaux `transp` /
-  `eauGalerie`, découpée aux pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction) ou
-  sur une **masse au sol** (`_eauEnPente` : contours qui se recouvrent, un sommet ou le centre de l'eau dans la
-  masse, un sommet de la masse dans l'eau, ou des bords qui se croisent — deux bandes en « + », `_bordsCroises` ;
-  se toucher par un bord ne compte pas), fond borné à moins de 5 cm. ⚠️ contrat (décision produit) : toujours
-  visible, sans profondeur. Sur une masse au sol (sol abaissé ou relevé, rampes comprises), chaque sommet est posé
+  `eauGalerie`, découpée aux pièces en galerie) : eau sur un **sol en pente** (galerie inclinée, zone jonction :
+  `_eauEnPente`) ou sur une **masse au sol** qui n'est pas un creux pour elle (`_creuxDe` : contours qui se
+  recouvrent, un sommet ou le centre de l'eau dans la masse, un sommet de la masse dans l'eau, ou des bords qui se
+  croisent — deux bandes en « + », `_bordsCroises` ; se toucher par un bord ne compte pas ; le creux : ci-dessous),
+  fond borné à moins de 5 cm. ⚠️ contrat (décision produit) : toujours visible, sans profondeur. Sur une masse au sol (sol abaissé ou relevé, rampes comprises), chaque sommet est posé
   à son sol local (`_solDesMasses`, la règle de `vue3d.js > _masseSous` ; maille de `_grilleMasse`) ; à cheval
   sur un bord, la nappe est coupée au contour de la masse (distance signée, `_demiPoly` ; un coin de la masse pris
   dans un triangle en devient un sommet, `_eventailCoins`) et fait la marche du front : jamais enterrée dans un
   relevé, jamais en l'air au-dessus d'un abaissé. Sans masse sous le contour, à plat (galerie inclinée comprise :
-  `BACKLOG.md` id `vue3d-eau-pente`). Bassin creusé depuis un sol abaissé : `BACKLOG.md` id
-  `vue3d-eau-sous-sol-abaisse`.
+  `BACKLOG.md` id `vue3d-eau-pente`).
+- **Eau dans un sol abaissé : bassin au fond du creux** (QCM du 24/12/2026, contrat de `vue3dEau.js > _creuxDe`) —
+  une eau qui ne touche qu'**une** masse au sol, un **sol abaissé sans débouché** de son niveau qui en contient **plus
+  de la moitié** (`_partDans`, grille de `EAU.partGrille` cases), est creusée au fond du creux : sa **surface** au sol
+  du creux (`m.eau.base` = `m.H` de la masse, 3 cm dessous), son **fond** creusé dessous selon le cran, toutes les
+  règles d'un bassin comptées depuis cette base (berge, zone courte, fond borné par le niveau du dessous ou la dalle
+  — `_fondEau`, la profondeur possible est base − borne —, ciel selon « Plafond sur l'eau », siphon de la Noyée,
+  tête sous l'eau, rideau d'une Noyée pleine ; un niveau noyé l'emporte). ⚠️ contrat : `m.H` d'un bassin est sa
+  profondeur sous la surface, `m.eau.base` le sol où elle est posée (0 ailleurs) ; `_solBassin` = base − profondeur,
+  et en « Toujours » le ciel descend de la profondeur (`_cielBassin` : la hauteur libre du creux est gardée, le
+  plafond reste continu à la rive). **Contour** : celui de l'eau coupé au contour du creux (`_interCreux` :
+  Sutherland-Hodgman par le convexe des deux) puis au **fond plat** du creux — chaque rampe coupe là où son sol
+  atteint le cran (sa fin, `_couperDemi`) : la rampe sort de l'eau et y fait la rive (la surface reste plane, la rampe
+  la coupe) ; ce qui déborde du creux ou monte sur la rampe reste **sec**, le sol y est plus haut que la surface.
+  Le bord au contour du creux est une rive comme une autre (dehors praticable : la berge part du pied du front).
+  Dessin : le fond du sol abaissé n'est pas dessiné sous le bassin (`vue3d.js > _maillageMasse`, `_eauxDuCreux`,
+  coupe `_horsEaux`) ; pans du bassin du fond à la base (`_bordEau`) ; parois de tube prolongées du fond à la base
+  (`_paroiSousEau`, `_fondEauSous(...).base`). Seules les eaux posées à la **même base** sont voisines (un seul plan
+  d'eau) : une eau du creux et une eau du sol du niveau ne se fondent jamais. Restent une nappe : eau surtout hors du
+  creux (moitié ou moins), sur un **sol relevé** (décision prise : la règle actuelle, la masse du dessus gagnerait sur
+  le bassin dans `_masseSous`), sur deux masses (creux dans un creux), dans un **débouché** (son fond est le sol du
+  niveau du dessous), contours tous deux concaves qui se recoupent (pas de découpe générale), ou plus rien de plat
+  (eau toute sur la rampe). L'itinéraire et la fiche ne lisent que le cran (`pathfinder.js > _cranEau`) : rien ne
+  change pour eux. `etat().eau.bassins[].base`. Garde-fou : § 61 terdecies (`sectionEauSolAbaisse`,
+  `KTA_V3D_SEUL=eau-sol-abaisse`).
 - **Plafond au-dessus de l'eau : trois crans** (QCM du 24/12/2026, contrat « ciel qui descend » de `vue3dEau.js`) —
   réglage par plan, cascade `config.js > getCielEauVue3D` : choix de cet appareil (pref `vue3dCielEau`, les trois
   pastilles « Plafond sur l'eau » de la tuile ⚙️, `reglerCielEau` : retenu, scène refaite) → plan-config
@@ -1626,7 +1651,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   de l'écran. Sous un débouché qui perce (`_deboucheOuvert`), ni le ciel d'une noyée ni sa descente anticipée ne
   bornent l'œil (`_cielIci`) : on y voit le trou. **Plongeon** (`_plongerDansEau`) : tombé dans l'eau par un
   débouché, la caméra part de sa hauteur de chute et descend à `EAU.plongeon` (2 m/s) jusqu'à sa hauteur dans l'eau,
-  sans attendre le repos. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de
+  sans attendre le repos ; de même, entré dans l'eau d'un pas depuis plus haut (par-dessus le front d'un sol abaissé
+  qui la porte : la place est dans le bassin, rien ne chute), elle plonge depuis sa dernière hauteur à l'air
+  (`_lisserOeilEau`, `e.oeilAir`), jamais posée d'un coup de toute la hauteur du front. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de
   plus de `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une
   berge à 30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à
   `EAU.oeilVitesse` (0,4 m/s), temps compté depuis la fin du délai (une image lente n'y ajoute pas le délai) ; jamais
@@ -1678,7 +1705,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
   seul le brouillard teinte la scène (pas de voile sur l'écran). Sol abaissé qui débouche au-dessus
   d'une eau : avec « Le mien » (voisins coupés), le fond du trou reste dessiné à la hauteur de l'eau (§ Contrats) ;
-  l'itinéraire n'y passe jamais vers une Noyée (obstacle dur).
+  l'itinéraire n'y passe jamais vers une Noyée (obstacle dur). Eau d'un sol abaissé (ci-dessus) : sol relevé, creux
+  dans un creux, débouché, contours concaves croisés : la nappe.
 - **Coût** (`KTA_V3D_SEUL=eau KTA_V3D_PERF=eau` : Chromium, téléphone émulé 393 × 852 × 3, processeur × 4, galerie,
   deux eaux devant soi, deux séries ; même mesure sur la version à nappe) : en tournant la tête, 6,4 à 6,5 ms de
   boucle par image avec l'eau creusée contre 4,6 à 5,5 ms avec la nappe (4 ms sans eau), intervalle médian de 16,7 ms
@@ -1703,11 +1731,21 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   quart de l'écart des deux crans par 0,1 m, `etat().eau.ici.teinte`), trois rendus ; **Comblé dans l'eau, eau sur
   une masse au sol** (§ 61 bis, `sectionEauMasse`, seule : `KTA_V3D_SEUL=eaumasse`) : rayons sous la surface qui
   touchent les faces du Comblé (couloir et bord), rien du Comblé sous le sol hors de l'eau, nappe 4 cm au-dessus d'un
-  sol abaissé, d'un relevé et à cheval sur leurs bords (coupée à 0,15 m près), trois rendus ; **Comblé dans un sol
+  relevé, à cheval sur son bord et sur celui d'un sol abaissé (moitié dedans ; coupée à 0,15 m près), bassin au fond
+  d'un sol abaissé (surface 3 cm sous le creux, fond genoux-cuisses dessous), trois rendus ; **Comblé dans un sol
   abaissé** (§ 61 ter, `sectionMasseSuites`, jouée avec le § 61 bis) : rayons sous le sol du niveau qui touchent les
   faces du Comblé dans le creux (couloir et bord), rien hors du creux, sur une rampe au-dessus du sol local et rien
   en dessous, dans un relevé vu au-dessus du relevé qui reste le sol ; eau et sol abaissé croisés en « + » : pas de
-  bassin, nappe 4 cm au-dessus du sol abaissé ; trois rendus. **Eau sous un niveau entremêlé** (§ 61 quater,
+  bassin (moins de la moitié de l'eau dans le creux), nappe 4 cm au-dessus du sol abaissé ; trois rendus. **Eau dans
+  un sol abaissé** (§ 61 terdecies, `sectionEauSolAbaisse`, seule : `KTA_V3D_SEUL=eau-sol-abaisse`, Chromium) :
+  sols abaissés plat (genoux-cuisses), à rampe (profonde qui monte sur la rampe), débordé de 2 m (genoux-cuisses),
+  plat (Noyée), crans « Toujours » et « Noyée seule », trois rendus — un bassin par eau, base au sol du creux,
+  surface première face vue d'en haut (ni fond du creux ni nappe au-dessus), fond creusé dessous, sec sur la rampe et
+  hors du creux, hauteur libre du creux gardée en « Toujours », plafond du lieu en « Noyée seule », siphon de la Noyée
+  sous la surface du creux (passage ≥ 0,8 m) ; à pied (mixte) du sol du niveau par la rampe au cœur de la profonde,
+  sans chute ni saut, tête sous l'eau ; par-dessus le front du creux dans l'eau qui déborde : la caméra plonge (0,2 m
+  au plus par 0,1 m de marche) ; deux niveaux (mixte, structures) : fond borné par la roche au-dessus du
+  niveau du dessous, flaque dans un sol abaissé qui débouche = nappe, niveau noyé qui l'emporte. **Eau sous un niveau entremêlé** (§ 61 quater,
   `sectionNoyeeEntremeles`, seule : `KTA_V3D_SEUL=noyee-entremeles`, Chromium) : Noyée (avec et sans débouché
   au-dessus), Profonde et Flaque (avec et sans débouché) au niveau du dessous ; rayons verticaux : vu du dessus, son
   sol d'abord et rien entre son sol et son plafond, parois comprises ; vu du dessous, le ciel sous la face de la
