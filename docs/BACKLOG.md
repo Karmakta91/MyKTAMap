@@ -141,11 +141,6 @@
   message ? Reproduire avant tout.
   `id: toast-niveau-masque`
 
-- **Niveau noyé en 3D (lot B)** — donnée, 2D, itinéraire et C15 faits (lot A, `multilevel-pathfinding.md` §31.1 ter) ;
-  reste la 3D (QCM 23/12/2026) : eau jusqu'au plafond sur tout le niveau, vue sous l'eau partout, plongeon depuis un
-  débouché ou un puits, surface vue d'en haut. Lire d'abord `getNiveauVertical(n).noye`, `vue3dEau.js`, `vue3d.md`.
-  `id: niveau-noye`
-
 - **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
   direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
   avec exception non rattrapée, OSM…). Liste et méthode : perf-memory.md § localStorage plein (ktaStockageLocal).

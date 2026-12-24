@@ -1450,6 +1450,29 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 `js/vue3dEau.js` (contrat en tête du fichier, constantes `EAU`). Une zone `eau` n'est plus une nappe posée sur le sol :
 elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfondeurEau`, `KTA_CRANS_EAU`).
 
+- **Niveau noyé** (case « Noyé » de la table des niveaux, `config.js > getNiveauxNoyes`, plan multi-niveau seulement ;
+  QCM du 23 et du 24/12/2026, contrat « niveau noyé » de `vue3dEau.js`) : l'eau monte **jusqu'au plafond du lieu**
+  sur tout le niveau (`_hautNoye` : le plafond du niveau, ou la face du dessous de la dalle d'un entremêlé du dessus,
+  jamais au-delà) ; le plafond **reste à sa hauteur**, aucun ciel ne descend. ⚠️ contrat (décision produit) : la case
+  **l'emporte** sur les eaux dessinées du niveau — ni bassin, ni nappe, ni ciel en S (`_groupeEau`, `_bassinDe`,
+  `_bassinsAuNiveau`, `_nappe` ; la liste est relue une fois par plan, `kta:niveauxVerticauxChange` la vide) ; le sol
+  reste plat, un passage qui en part a son pied au sol. **Vue sous l'eau** dès que l'œil est sous le haut de l'eau
+  (`_majSousEau`) : brouillard, fond et lampe d'une Noyée (`_eauNoyeeDe`, sa couleur par le canon) ; l'œil garde sa
+  hauteur (on marche au fond, décision prise comme la Noyée : rien ne l'abaisse, le plafond ne descend pas). Vue
+  d'édition : hors de l'eau. **Surface** : au niveau actif, le carré du plafond à `EAU.surface` sous lui, à sa place
+  et à son échelle (`_majEauNoyee`, matériau `e.mats.eauNoyee` : la surface sans couleur ni profondeur par sommet), qui
+  teste le gabarit comme le plafond, sans le bit de la transparence (sous un voisin montré en transparence, l'eau
+  reste) : trouée sous la dalle d'un entremêlé (sa face est le haut de l'eau), dans les bouches et les trous des
+  débouchés ; là, une surface au même endroit, dessinée par celui qui construit l'ouverture, vue des deux niveaux —
+  bouche d'un passage (`_eauNoyeePassage`, appelé par `vue3dObjets.js > _construireVolume` : passage qui monte du
+  niveau noyé, ou qui descend vers lui, au plafond du dessous ou sous la face de la dalle de notre sol) et cases
+  percées d'un débouché (`_eauNoyeeDebouche`, appelé avec `_masseSol` : masse empruntée par le niveau noyé, ou trou
+  vu du niveau de la zone). En montant un passage, la tête sort de l'eau au passage du plafond ; sous le trou d'un
+  débouché, au-dessus du haut de l'eau, on est hors de l'eau. Caché en vue d'édition (il couvrirait le niveau), comme
+  le plafond. `etat().eau.noye` : `{ haut, surface }`. Limites : un voisin noyé n'a pas de surface hors de ses
+  ouvertures (vu en transparence, rien ne dit l'eau) ; la surface d'une ouverture ne s'anime que si de l'eau est
+  par ailleurs en vue. Garde-fou : § 61 octies (`sectionNiveauNoye3D`, `KTA_V3D_SEUL=niveau-noye-3d`).
+
 - **Modèle « trou creusé »** (décision produit) : la **surface** reste au niveau du sol du niveau (`EAU.surface` =
   3 cm dessous, pour une rive nette) ; le **fond** est creusé sous le sol : Flaque 0,15 m · Genoux-cuisses 0,6 m ·
   Profonde 1,5 m · Noyée 1,5 m (`EAU.prof` ; moins dans une zone courte, ci-dessous) ; **eau sans cran = flaque**.
