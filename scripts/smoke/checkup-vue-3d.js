@@ -14612,14 +14612,19 @@ async function sectionNoyeeEntremeles(nav) {
 // Plan FICTIF en mémoire, celui du § 61 quater : niveaux 0 (6 m) et +1 (sol 5 m plus haut, 2,5 m), entremêlés, dalle
 // de 0,5 m ; galerie est-ouest aux deux niveaux ; Noyée au 0 (x ∈ [0, 16], z ∈ [−4, 4]), sol abaissé qui débouche au
 // +1 au-dessus de son cœur (x ∈ [6, 9], z ∈ [−1, 1]). Trois puits à échelons (🪜) entre 0 et +1 : A dans l'eau à
-// x = 4,5, raccord du +1 DANS le trou (7,5 ; 0) : arrivé là-haut, on retombe aussitôt dans l'eau ; B dans l'eau
-// loin du trou (x = 12) ; C à sec (x = −6). Passages sans geste (gesteAnime(false)), caméra relevée à chaque image,
-// repère du 0 (+5 m au +1). Exigé, trois rendus :
-// - A, pris de l'eau vers le +1 : retombé au 0, la caméra reste sous la surface (−0,03) à chaque image et la tête
-//   sous l'eau ; jamais posée en l'air (le plongeon partait de la hauteur de la caméra au niveau quitté : la dalle) ;
+// x = 4,5, raccord du +1 DANS le trou (7,5 ; 0) ; B dans l'eau loin du trou (x = 12) ; C à sec (x = −6). Passages
+// sans geste (gesteAnime(false)), caméra relevée à chaque image, repère du 0 (+5 m au +1). Exigé, trois rendus :
+// - A, pris de l'eau vers le +1 (vue3dDeplacement.js > _arriveeHorsTrou) : posé au bord libre le plus proche du
+//   trou, à REMONTEE.dehors (0,7 m) du contour, au +1 à chaque image (pas de rebond), hors de l'eau, œil à la
+//   hauteur de la scène ouverte sur place (± 2 cm) dès la 2e image ; aucune bascule de débouché ; cap qui ne
+//   regarde pas dans le trou (le long de la galerie, dans le sens qui s'en éloigne, ou le long du bord) ;
 // - B, pris de l'eau vers le +1 : œil à sa hauteur (1,6 m) dès la 2e image, sans remontée lente depuis le sol ;
 //   pris du +1 vers l'eau : hauteur de la scène ouverte sur place (± 2 cm), sous l'eau comme elle ;
 // - C, dans les deux sens : hauteur de la scène ouverte sur place (± 2 cm) dès la 2e image.
+// Puis, sans bord libre (même page, formes remplacées) : trou du +1 (x ∈ [4, 11], z ∈ [−5, 5]) qui contient toute la
+// galerie du +1 (x ∈ [6, 9]), entouré de quatre murs à 0,2 m de son contour ; 🪜 D au 0, à sec (x = 1), raccord du
+// +1 dans le trou (7,5 ; 0). Exigé, trois rendus : passage refusé, au 0 à chaque image, à la place quittée (± 5 cm),
+// un toast d'avertissement (vue3d.passageSansBord).
 async function sectionEchelleNoyee(nav) {
   const nom = "§ 61 quinquies ";
   console.log("§ 61 quinquies — échelle entre deux niveaux entremêlés, Noyée au dessous, débouché au dessus");
@@ -14656,19 +14661,31 @@ async function sectionEchelleNoyee(nav) {
         K.reglerNiveauxVus("voisins");
         K.gesteAnime(false);
         await window.__fxImages(60);
+        const toasts = [], O = window.OOMGuard, avant = K.etat(), depart = window.__fxRel(avant.pos);
+        const showToast = O.showToast;
+        O.showToast = function (texte, type) {
+          toasts.push([String(texte), type]);
+          return showToast.apply(this, arguments);
+        };
         const fait = K.changerNiveau(q.sens), trace = [];
         for (let k = 0; k < 40; k++) {
           await window.__fxImages(1);
           const e = K.etat();
-          trace.push([e.niveau, +(e.cameraY + (e.niveau === 1 ? 5 : 0)).toFixed(3), e.eau.sous]);
+          trace.push([e.niveau, +(e.cameraY + (e.niveau === 1 ? 5 : 0)).toFixed(3), e.eau.sous]
+            .concat(window.__fxRel(e.pos)));
         }
+        O.showToast = showToast;
         const fin = K.etat(), arrivee = window.__fxRel(fin.pos);
+        const db = { franchis: fin.debouches.franchis - avant.debouches.franchis,
+          auBord: fin.debouches.auBord - avant.debouches.auBord,
+          sansBord: fin.debouches.sansBord - avant.debouches.sansBord };
         window.ktaSetActiveLevel(fin.niveau);
         await window.__fxOuvrir(arrivee[0], arrivee[1], 90, fin.niveau, q.rendu);
         await window.__fxImages(90);
         const ref = K.etat();
         window.ktaSetActiveLevel(0);
-        return { fait: fait, trace: trace, arrivee: arrivee,
+        return { fait: fait, trace: trace, arrivee: arrivee, depart: depart, db: db, toasts: toasts, cap: fin.cap,
+          texteSansBord: window.I18n.t("vue3d.passageSansBord"),
           ref: { niveau: ref.niveau, y: +(ref.cameraY + (ref.niveau === 1 ? 5 : 0)).toFixed(3), sous: ref.eau.sous } };
       }, a);
     };
@@ -14676,10 +14693,29 @@ async function sectionEchelleNoyee(nav) {
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const A = await passer({ rendu: rendu, x: 4.5, dep: 0, sens: "haut" });
       console.log("    [A, " + rendu + "] " + JSON.stringify(court(A, 12)));
-      const auPlusHaut = Math.max.apply(null, A.trace.map(function (p) { return p[1]; }));
-      verifier(A.fait && A.trace.every(function (p) { return p[0] === 0 && p[1] < -0.03 && p[2]; }),
-        nom + rendu + " : 🪜 pris de l'eau, raccord du dessus dans le trou : retombé au 0, la caméra reste sous la " +
-        "surface à chaque image, tête sous l'eau (au plus haut : " + auPlusHaut + " m)", A.trace.slice(0, 10));
+      // Distance (m) de l'arrivée au contour du trou (x ∈ [6, 9], z ∈ [−1, 1]), 0 dedans.
+      const horsTrou = function (q) {
+        return Math.hypot(Math.max(6 - q[0], 0, q[0] - 9), Math.max(-1 - q[1], 0, q[1] - 1));
+      };
+      const dA = +horsTrou(A.arrivee).toFixed(3);
+      verifier(A.fait && A.trace.every(function (p) { return p[0] === 1 && !p[2]; }) && A.db.franchis === 0,
+        nom + rendu + " : 🪜 pris de l'eau, raccord du dessus dans le trou : arrivé au +1 et y reste à chaque image " +
+        "(40), hors de l'eau, sans bascule de débouché (" + A.db.franchis + ")",
+        { trace: A.trace.slice(0, 10), db: A.db });
+      verifier(A.db.auBord === 1 && dA > 0.65 && dA < 0.75,
+        nom + rendu + " : arrivée posée au bord du trou, à 0,7 m de son contour (" + dA + " m, place " +
+        JSON.stringify(A.arrivee) + ")", A.db);
+      // Cap : regard vers (sin, −cos) en (x, z) ; produit avec la direction du trou vers la place ≥ 0 (dos au trou
+      // ou le long du bord).
+      const fx = Math.sin(A.cap * Math.PI / 180), fz = -Math.cos(A.cap * Math.PI / 180);
+      const ox = A.arrivee[0] - Math.max(6, Math.min(9, A.arrivee[0])), oz = A.arrivee[1] - Math.max(-1, Math.min(1,
+        A.arrivee[1]));
+      const dos = +((fx * ox + fz * oz) / Math.max(1e-9, Math.hypot(ox, oz))).toFixed(3);
+      verifier(dos > -0.01, nom + rendu + " : à l'arrivée, le regard ne plonge pas dans le trou (cap " +
+        Math.round(A.cap) + "°, produit avec la sortie du trou : " + dos + ")", { cap: A.cap, arrivee: A.arrivee });
+      verifier(A.trace.slice(1).every(function (p) { return Math.abs(p[1] - A.ref.y) < 0.02; }),
+        nom + rendu + " : œil à sa hauteur dès la 2e image (scène ouverte sur place : " + A.ref.y + " m, repère du 0)",
+        A.trace.slice(0, 10));
       const B1 = await passer({ rendu: rendu, x: 12, dep: 0, sens: "haut" });
       console.log("    [B haut, " + rendu + "] " + JSON.stringify(court(B1, 12)));
       verifier(B1.fait && B1.trace.slice(1).every(function (p) {
@@ -14713,6 +14749,51 @@ async function sectionEchelleNoyee(nav) {
           await window.__fxImages(8);
         }, { rendu: rendu });
         await capture(page, "echelle-noyee-" + rendu + "-A-arrivee-1024");
+        await page.setViewportSize({ width: 1200, height: 800 });
+      }
+    }
+    // Sans bord libre : le trou contient toute la galerie du +1, quatre murs l'entourent.
+    await page.evaluate(function () {
+      const P = window.__fxP;
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      window.setRoads([
+        { uid: "rd_en_0", type: "principal", level: 0, points: [P(-20, 0), P(30, 0)] },
+        { uid: "rd_en_1", type: "principal", level: 1, points: [P(6, 0), P(9, 0)] }
+      ]);
+      window.setZones([
+        { uid: "zn_en_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true, points: rect(4, -5, 11, 5) }
+      ]);
+      window.setStructures([[2.8, -6.5, 3.8, 6.5], [11.2, -6.5, 12.2, 6.5], [3.8, 5.2, 11.2, 6.2],
+        [3.8, -6.2, 11.2, -5.2]].map(function (r, i) {
+        return { uid: "st_en_mur" + i, type: "pilier-1", level: 1, points: rect(r[0], r[1], r[2], r[3]) };
+      }));
+      const p = P(1, 0.5), a = P(7.5, 0);
+      window.setEditorPoints([{ id: "pt_en_D", uid: "pt_en_D", nom: "Échelle fictive D", level: 0, tags: ["jpe"],
+        updatedAt: 1000, x: p.x, y: p.y, niveaux: [0, 1], accroches: [{ level: 1, x: a.x, y: a.y }] }]);
+      window.KtaGalerie.invalider();
+    });
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const D = await passer({ rendu: rendu, x: 1, dep: 0, sens: "haut" });
+      console.log("    [D, " + rendu + "] " + JSON.stringify(court(D, 6)));
+      const ecart = +Math.hypot(D.arrivee[0] - D.depart[0], D.arrivee[1] - D.depart[1]).toFixed(3);
+      verifier(!D.fait && D.trace.every(function (p) { return p[0] === 0; }) && ecart < 0.05 && D.db.sansBord === 1,
+        nom + rendu + " : 🪜 dont l'arrivée tombe dans un trou sans bord libre : passage refusé, reste au 0 à la " +
+        "place quittée (écart " + ecart + " m)", { fait: D.fait, db: D.db, trace: D.trace.slice(0, 6) });
+      verifier(D.toasts.length === 1 && D.toasts[0][0] === D.texteSansBord && D.toasts[0][1] === "warn",
+        nom + rendu + " : un avertissement dit pourquoi (" + JSON.stringify(D.toasts) + ")", D.toasts);
+      if (CAPTURES) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(async function (q) {
+          const K = window.KtaVue3D;
+          window.ktaSetActiveLevel(0);
+          await window.__fxOuvrir(1, 0.5, 90, 0, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          K.gesteAnime(false);
+          await window.__fxImages(60);
+          K.changerNiveau("haut");
+          await window.__fxImages(8);
+        }, { rendu: rendu });
+        await capture(page, "echelle-noyee-" + rendu + "-D-sans-bord-390");
         await page.setViewportSize({ width: 1200, height: 800 });
       }
     }
