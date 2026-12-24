@@ -14993,11 +14993,10 @@ async function sectionSiphonPassagesCas(nav, cfg) {
         // Saut permis d'une foulée à l'autre : 13 cm tête hors de l'eau (du palier à la 1re marche, la vis lissée
         // monte d'une demi-marche plus la foulée : 0,12 m mesuré, comme à sec au § 14 undecies) ; tête sous l'eau, elle
         // en sort en montant (vue3dEau.js > _teteSousEau) : la caméra monte jusqu'à 1,4 fois plus vite que les
-        // marches, 17 cm. À la bascule, la caméra change de repère (D m) : entremêlés, la face de la dalle abaisse
-        // l'œil de 0,3 m au 0 (vue3d.js > _videMasse) et pas au +1 — même écart sur un escalier à sec (mesuré :
-        // 1,677 m au lieu de 2), hors de ce lot.
+        // marches, 17 cm. À la bascule, la caméra change de repère (D m), l'œil non : entremêlés, la baisse sous la
+        // face de la dalle s'efface sur la vis avant la bascule (vue3d.js > _videVis ; à sec : § 61 decies).
         const M = r.monte, D = r.descend, sous = cran[2] > 1, SAUT = sous ? 0.17 : 0.13;
-        const BASCULE = cfg.D >= 3 ? SAUT : 0.35;
+        const BASCULE = SAUT;
         const sauts = function (rel) {
           const l = [];
           for (let i = 1; i < rel.camY.length; i++) {
@@ -15064,6 +15063,362 @@ async function sectionSiphonPassagesCas(nav, cfg) {
         await capture(page, "siphon-" + (cfg.D >= 3 ? "separes" : "entremeles") + "-" + v[0]);
       }
       await page.setViewportSize({ width: 1200, height: 800 });
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 61 octies. Remonter au bord du trou en rendu mixte (vue3dDeplacement.js > _ciblesProches, _bordDebouche ;
+// KTA_V3D_SEUL=remonter-mixte, ou =restes-trou avec les §§ 61 nonies et decies) ─────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 5 m au-dessus de celui du 0 (séparés). Au +1, une
+// galerie est-ouest (z = 0, paroi du tube à 1,25 m de l'axe) ; au 0, une galerie est-ouest et une nord-sud
+// (x = 7,5) qui passent sous le sol abaissé qui débouche du +1. Debout au 0 dans le trou, loin de tout passage, la
+// boîte 🪜 propose de remonter, on la touche :
+// - A, trou plus large que la galerie du +1 (x ∈ [6, 9], z ∈ [−3, 3]), près de son bord nord (7,5 ; 2,4) : en face,
+//   0,7 m hors du contour, c'est la roche entre les parois du tube en mixte et en galerie, et aucun autre bord libre
+//   n'est à moins de 2 m : pas d'invite ; en structures, le sol du +1 est libre partout : invite, posé en face ;
+// - B, bord sud du trou à 0,45 m de l'axe (x ∈ [6, 9], z ∈ [−0,45 ; 3]), près de lui (7,5 ; −0,2) : en face, 0,7 m
+//   hors du contour, la place serait à 10 cm de la paroi du tube (trois rendus).
+// Exigé, invite proposée : au +1 à chaque image, hors du contour, sur un sol libre pour la règle du pas du rendu, comme
+// à pied — en mixte, dans un tube ou une chambre (pas dans la roche entre ses parois, à moins de 6 m d'un axe), et le
+// corps (rayons de 0,4 m) ne touche aucune paroi ni structure ; puis 2 m de marche sans refus le long de la galerie, du
+// côté qui s'éloigne du trou.
+async function sectionRemonterMixte(nav) {
+  const nom = "§ 61 octies ";
+  console.log("§ 61 octies — remonter au bord du trou en rendu mixte : posé sur un sol libre");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-remonter-mixte", [0, 1], { "0": -10, "1": -5 },
+    { "0": 2.5, "1": 2.5 }, function () {});
+  const page = t.page;
+  const CAS = [
+    { cas: "A", trou: [6, -3, 9, 3], dep: [7.5, 2.4], sansInvite: ["mixte", "galerie"] },
+    { cas: "B", trou: [6, -0.45, 9, 3], dep: [7.5, -0.2], sansInvite: [] }
+  ];
+  try {
+    for (const c of CAS) {
+      await page.evaluate(function (trou) {
+        const P = window.__fxP;
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        window.ktaNiveauxOccupes = function () { return [0, 1]; };
+        window.setRoads([
+          { uid: "rd_rm_0", type: "principal", level: 0, points: [P(-20, 0), P(30, 0)] },
+          { uid: "rd_rm_0ns", type: "principal", level: 0, points: [P(7.5, -20), P(7.5, 20)] },
+          { uid: "rd_rm_1", type: "principal", level: 1, points: [P(-20, 0), P(30, 0)] }
+        ]);
+        window.setZones([{ uid: "zn_rm_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true,
+          points: rect(trou[0], trou[1], trou[2], trou[3]) }]);
+        window.setEditorPoints([]);
+        window.KtaGalerie.invalider();
+      }, c.trou);
+      for (const rendu of ["mixte", "structures", "galerie"]) {
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, G = window.KtaGalerie, C = window.APP_CONFIG, sc = C.scale;
+          window.ktaSetActiveLevel(0);
+          await window.__fxOuvrir(q.dep[0], q.dep[1], 0, 0, q.rendu);
+          K.gesteAnime(false);
+          await window.__fxImages(30);
+          const avant = K.etat();
+          const o = { depart: { niveau: avant.niveau, pos: window.__fxRel(avant.pos), passage: avant.passage } };
+          o.fait = K.changerNiveau("haut");
+          const trace = [];
+          for (let k = 0; k < 20; k++) {
+            await window.__fxImages(1);
+            const e = K.etat();
+            trace.push([e.niveau].concat(window.__fxRel(e.pos)));
+          }
+          o.trace = trace;
+          const e = K.etat();
+          o.niveau = e.niveau; o.arrivee = window.__fxRel(e.pos); o.cap = e.cap;
+          // Règle du mixte au +1 (vue3dDeplacement.js > _coince) : hors des tubes et des chambres, à moins de
+          // smartNavRadiusM d'un axe en tube = dans la roche.
+          const m = G.modele(1, true), px = e.pos.x, py = e.pos.y;
+          const R = (Number(C.smartNavRadiusM) > 0 ? Number(C.smartNavRadiusM) : 6) * sc;
+          const pp = m.plusProche(px, py, R);
+          o.mixte = { dedans: !!m.dedans(px, py), chambre: !!m.enChambre(px, py),
+            tube: !!(pp && m.tubeAu(pp.arete, pp.t)) };
+          o.roche = q.rendu === "mixte" && !o.mixte.dedans && !o.mixte.chambre && o.mixte.tube;
+          // Corps : 16 rayons de 0,4 m jugés par la règle du rendu au +1 (vue3dDeplacement.js > _juger).
+          const segs = [];
+          for (let k = 0; k < 16; k++) {
+            const a = k * Math.PI / 8;
+            segs.push([px, py, px + Math.cos(a) * 0.4 * sc, py + Math.sin(a) * 0.4 * sc]);
+          }
+          const S = window.ktaSegmentsBloquesParStructure(segs, 1, true);
+          const W = q.rendu === "galerie" ? G.segmentsBloques(segs, 1)
+            : q.rendu === "mixte" ? G.paroisBloquent(segs, 1) : segs.map(function () { return false; });
+          o.corps = segs.filter(function (s, i) { return (q.rendu !== "galerie" && S[i]) || W[i]; }).length;
+          // 2 m le long de la galerie, du côté qui s'éloigne du milieu du trou (x = 7,5) : le regard d'arrivée
+          // n'est pas jugé ici.
+          K.placer(px, py, o.arrivee[0] >= 7.5 ? 90 : 270);
+          let refus = 0;
+          for (let k = 0; k < 8; k++) { if (!K.avancer(0.25)) refus++; await window.__fxImages(1); }
+          const f = K.etat();
+          o.marche = { refus: refus, niveau: f.niveau, pos: window.__fxRel(f.pos) };
+          return o;
+        }, { rendu: rendu, dep: c.dep });
+        const tn = nom + c.cas + ", " + rendu + " : ";
+        console.log("    [" + c.cas + ", " + rendu + "] " +
+          JSON.stringify(Object.assign({}, r, { trace: r.trace.slice(0, 3) })));
+        const a = r.arrivee, tr = c.trou;
+        const horsTrou = Math.hypot(Math.max(tr[0] - a[0], 0, a[0] - tr[2]), Math.max(tr[1] - a[1], 0, a[1] - tr[3]));
+        if (c.sansInvite.indexOf(rendu) >= 0) {
+          verifier(r.depart.niveau === 0 && !r.depart.passage.visible && !r.fait &&
+            r.trace.every(function (p) { return p[0] === 0; }),
+            tn + "au 0 dans le trou, en face de la roche du +1, aucun bord libre à moins de 2 m : pas d'invite, on " +
+            "reste au 0", { depart: r.depart, fait: r.fait, trace: r.trace.slice(0, 3) });
+          continue;
+        }
+        verifier(r.depart.niveau === 0 && r.depart.passage.visible && r.depart.passage.bord,
+          tn + "au 0 dans le trou, près du bord : la boîte 🪜 propose de remonter", r.depart);
+        verifier(r.fait && r.trace.every(function (p) { return p[0] === 1; }) && horsTrou > 0.3,
+          tn + "toucher : au +1 à chaque image (20), hors du contour (" + horsTrou.toFixed(2) + " m, place " +
+          JSON.stringify(a) + ")", r.trace.slice(0, 6));
+        verifier(!r.roche && r.corps === 0, tn + "posé sur un sol libre : " + (rendu === "mixte"
+          ? "dans un tube ou une chambre du +1, pas dans la roche entre ses parois, " : "") +
+          "corps loin de toute paroi (" + r.corps + " rayon(s) de 0,4 m bloqué(s))", { mixte: r.mixte, corps: r.corps,
+          arrivee: a });
+        verifier(r.marche.refus === 0 && r.marche.niveau === 1,
+          tn + "2 m de marche le long de la galerie sans refus, au +1 (" + r.marche.refus + " refus)", r.marche);
+        if (CAPTURES) {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.evaluate(async function (q) {
+            const K = window.KtaVue3D;
+            window.ktaSetActiveLevel(0);
+            await window.__fxOuvrir(q.dep[0], q.dep[1], 0, 0, q.rendu);
+            K.gesteAnime(false);
+            await window.__fxImages(30);
+            K.changerNiveau("haut");
+            await window.__fxImages(30);
+          }, { rendu: rendu, dep: c.dep });
+          await capture(page, "remonter-" + c.cas + "-" + rendu + "-arrivee-390");
+          await page.setViewportSize({ width: 1200, height: 800 });
+        }
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 61 nonies. Colimaçon dont l'arrivée tombe dans le trou d'un débouché (vue3d.js > _suivreColimacon ;
+// vue3dDeplacement.js > _arriveeHorsTrou ; KTA_V3D_SEUL=colimacon-trou, ou =restes-trou) ──────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 5 m au-dessus de celui du 0 (séparés) ; galerie
+// est-ouest aux deux niveaux ; sol abaissé qui débouche au +1 (x ∈ [6, 9], z ∈ [−1,5 ; 1,5]). Escalier (jes, 0 ↔ +1)
+// posé au 0 en (2 ; −3), raccord validé du +1 DANS le trou (7,5 ; 0). Deux cas :
+// - à sec : la vis du +1, dessinée au raccord, se superpose à celle du 0 (on passe de l'une à l'autre à mi-roche) ;
+//   son palier d'arrivée est dans le trou ;
+// - eau Noyée au 0 sous le trou (x ∈ [4, 12], z ∈ [−4, 4]), pas sous le POI : la vis du +1 descend jusqu'au fond de
+//   l'eau, pas celle du 0 (aucune vis superposable en face : arrivée d'un passage 🪜 au raccord).
+// Gravi à pied depuis le sol du 0 jusqu'à quitter la vis au +1. Exigé, trois rendus (même règle que le 🪜, § 61
+// quinquies) : niveau changé une fois, puis au +1 à chaque image (40, aucun rebond), aucune bascule de débouché, place
+// posée au bord libre le plus proche, à 0,7 m du contour, debout, hors de la vis et de sa cage ; regard qui ne plonge
+// pas dans le trou (le long de la galerie, dans le sens qui s'en éloigne, ou le long du bord) ; œil à la hauteur de la
+// scène ouverte sur place (± 2 cm) dès la 2e image.
+async function sectionColimaconTrou(nav) {
+  const nom = "§ 61 nonies ";
+  console.log("§ 61 nonies — colimaçon dont l'arrivée tombe dans le trou d'un débouché : posé au bord");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-colimacon-trou", [0, 1], { "0": -10, "1": -5 },
+    { "0": 2.5, "1": 2.5 }, function () {});
+  const page = t.page;
+  try {
+    await page.evaluate(outilsColimacon);
+    for (const cas of [{ nomCas: "à sec", eau: false }, { nomCas: "eau sous le trou", eau: true }]) {
+      await page.evaluate(function (eau) {
+        const P = window.__fxP;
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        window.ktaNiveauxOccupes = function () { return [0, 1]; };
+        window.setRoads([
+          { uid: "rd_ct_0", type: "principal", level: 0, points: [P(-25, 0), P(30, 0)] },
+          { uid: "rd_ct_1", type: "principal", level: 1, points: [P(-25, 0), P(30, 0)] }
+        ]);
+        window.setZones([{ uid: "zn_ct_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true,
+          points: rect(6, -1.5, 9, 1.5) }].concat(eau ? [{ uid: "zn_ct_eau", type: "eau", level: 0,
+          profondeurEau: "noyee", points: rect(4, -4, 12, 4) }] : []));
+        const a = P(7.5, 0);
+        window.setEditorPoints([Object.assign({ id: "Escalier", uid: "pt_ct_jes", nom: "Escalier fictif", level: 0,
+          niveaux: [0, 1], tags: ["jes"], updatedAt: 1000, accroches: [{ level: 1, x: a.x, y: a.y }] }, P(2, -3))]);
+        window.KtaGalerie.invalider();
+      }, cas.eau);
+      for (const rendu of ["mixte", "structures", "galerie"]) {
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D;
+          window.ktaSetActiveLevel(0);
+          await window.__fxOuvrir(2, 0, 0, 0, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(30);
+          const avant = K.etat();
+          // Jusqu'au +1, hors de la vis (posé au bord, ou sorti du palier) : 900 foulées au plus.
+          let basc = null;
+          const m = await window.__coMarcher("jes", 1, 900, function (a) {
+            if (a.niveau === 1) basc = { pos: window.__fxRel(a.pos), cap: a.cap, esc: a.colimacon };
+            return a.niveau === 1 && !a.colimacon.sur;
+          });
+          const trace = [];
+          for (let k = 0; k < 40; k++) {
+            await window.__fxImages(1);
+            const e = K.etat();
+            trace.push([e.niveau, +(e.cameraY + (e.niveau === 1 ? 5 : 0)).toFixed(3)].concat(window.__fxRel(e.pos)));
+          }
+          const fin = K.etat(), arrivee = window.__fxRel(fin.pos), sc = window.APP_CONFIG.scale;
+          // Cage de l'escalier au +1 (repère de la scène) : distance de l'arrivée à son centre, et son rayon.
+          const vol = window.__coVol("jes"), G = vol && window.__coCage(vol);
+          const cage = G ? { d: +Math.hypot(fin.pos.x / sc - G.c[0], fin.pos.y / sc - G.c[1]).toFixed(3),
+            r: +(Math.max(G.la, G.lb) / 2).toFixed(3) } : null;
+          const o = { basc: basc, niveaux: m.niveaux, trace: trace, arrivee: arrivee, esc: fin.colimacon, cage: cage,
+            db: { franchis: fin.debouches.franchis - avant.debouches.franchis,
+              auBord: fin.debouches.auBord - avant.debouches.auBord } };
+          window.ktaSetActiveLevel(fin.niveau);
+          await window.__fxOuvrir(arrivee[0], arrivee[1], 90, fin.niveau, q.rendu);
+          await window.__fxImages(60);
+          const ref = K.etat();
+          o.ref = { niveau: ref.niveau, y: +(ref.cameraY + (ref.niveau === 1 ? 5 : 0)).toFixed(3) };
+          window.ktaSetActiveLevel(0);
+          return o;
+        }, { rendu: rendu });
+        console.log("    [" + cas.nomCas + ", " + rendu + "] " +
+          JSON.stringify(Object.assign({}, r, { trace: r.trace.slice(0, 5) })));
+        const tn = nom + cas.nomCas + ", " + rendu + " : ";
+        const horsTrou = function (q) {
+          return Math.hypot(Math.max(6 - q[0], 0, q[0] - 9), Math.max(-1.5 - q[1], 0, q[1] - 1.5));
+        };
+        const dA = +horsTrou(r.arrivee).toFixed(3);
+        verifier(r.niveaux.join() === "0,1" && r.trace.every(function (p) { return p[0] === 1; }) &&
+          r.db.franchis === 0,
+          tn + "gravi à pied, raccord du dessus dans le trou : arrivé au +1 et y reste à chaque image (40), sans " +
+          "bascule de débouché (" + r.db.franchis + ")", { niveaux: r.niveaux, trace: r.trace.slice(0, 10), db: r.db });
+        verifier(r.db.auBord === 1 && dA > 0.65 && dA < 0.75 && !r.esc.sur && !!r.cage && r.cage.d > r.cage.r,
+          tn + "arrivée posée au bord du trou, à 0,7 m de son contour, debout hors de la vis et de sa cage (" + dA +
+          " m, place " + JSON.stringify(r.arrivee) + ")", { db: r.db, esc: r.esc, cage: r.cage });
+        if (r.basc) {
+          const fx = Math.sin(r.basc.cap * Math.PI / 180), fz = -Math.cos(r.basc.cap * Math.PI / 180);
+          const ox = r.arrivee[0] - Math.max(6, Math.min(9, r.arrivee[0]));
+          const oz = r.arrivee[1] - Math.max(-1.5, Math.min(1.5, r.arrivee[1]));
+          const dos = +((fx * ox + fz * oz) / Math.max(1e-9, Math.hypot(ox, oz))).toFixed(3);
+          verifier(dos > -0.01, tn + "à l'arrivée, le regard ne plonge pas dans le trou (cap " +
+            Math.round(r.basc.cap) + "°, produit avec la sortie du trou : " + dos + ")", r.basc);
+        } else pb(tn + "aucune bascule au +1");
+        verifier(r.trace.slice(1).every(function (p) { return Math.abs(p[1] - r.ref.y) < 0.02; }),
+          tn + "œil à sa hauteur dès la 2e image (scène ouverte sur place : " + r.ref.y + " m, repère du 0)",
+          r.trace.slice(0, 8));
+        if (CAPTURES) {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.evaluate(async function (q) {
+            const K = window.KtaVue3D;
+            window.ktaSetActiveLevel(0);
+            await window.__fxOuvrir(2, 0, 0, 0, q.rendu);
+            K.reglerNiveauxVus("voisins");
+            await window.__fxImages(30);
+            await window.__coMarcher("jes", 1, 900, function (a) { return a.niveau === 1 && !a.colimacon.sur; });
+            await window.__fxImages(30);
+          }, { rendu: rendu });
+          await capture(page, "colimacon-trou-" + (cas.eau ? "eau" : "sec") + "-" + rendu + "-arrivee-390");
+          await page.setViewportSize({ width: 1200, height: 800 });
+        }
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 61 decies. Colimaçon entre niveaux entremêlés, à sec : pas de saut de caméra à la bascule (vue3d.js >
+// _videMasse, _suivreColimacon ; KTA_V3D_SEUL=colimacon-saut, ou =restes-trou) ───────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 2 m au-dessus de celui du 0 (entremêlés, dalle de
+// 0,5 m : face du dessous à 1,5 m du sol du 0, où l'œil se baisse) ; galerie est-ouest aux deux niveaux ; escalier
+// (jes, 0 ↔ +1) posé au 0 en (4 ; −3), à sec. Gravi à pied du sol du 0 au +1, puis redescendu, trois rendus.
+// Exigé : niveau changé une fois dans chaque sens ; caméra (repère du 0) sans saut de plus de 13 cm d'une foulée à
+// l'autre, bascule comprise (son écart moins le dénivelé de 2 m : la scène change de repère, pas l'œil) ; aucun
+// rebond sur les marches en montant.
+async function sectionColimaconSaut(nav) {
+  const nom = "§ 61 decies ";
+  console.log("§ 61 decies — colimaçon entre niveaux entremêlés, à sec : pas de saut de caméra à la bascule");
+  const D = 2, SAUT = 0.13;
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-colimacon-saut", [0, 1], { "0": -10, "1": -10 + D },
+    { "0": 2.5, "1": 2.5 }, function () {
+      const P = window.__fxP;
+      window.ktaNiveauxOccupes = function () { return [0, 1]; };
+      window.setRoads([
+        { uid: "rd_cs_0", type: "principal", level: 0, points: [P(-25, 0), P(30, 0)] },
+        { uid: "rd_cs_1", type: "principal", level: 1, points: [P(-25, 0), P(30, 0)] }
+      ]);
+      window.setEditorPoints([Object.assign({ id: "Escalier", uid: "pt_cs_jes", nom: "Escalier fictif", level: 0,
+        niveaux: [0, 1], tags: ["jes"], updatedAt: 1000 }, P(4, -3))]);
+    });
+  const page = t.page;
+  try {
+    await page.evaluate(outilsColimacon);
+    for (const rendu of ["structures", "mixte", "galerie"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+        window.ktaSetActiveLevel(0);
+        await window.__fxOuvrir(4, 0.5, 0, 0, q.rendu);
+        K.reglerNiveauxVus("voisins");
+        await window.__fxImages(30);
+        const sorti = function (a, niv) {
+          const v = window.__coVol("jes"), G = v && window.__coCage(v);
+          return a.niveau === niv && !a.colimacon.sur && !!G &&
+            Math.hypot(a.pos.x / sc - G.c[0], a.pos.y / sc - G.c[1]) > 1.7;
+        };
+        const monte = await window.__coMarcher("jes", 1, 900, function (a) { return sorti(a, 1); });
+        await window.__fxImages(10);
+        const descend = await window.__coMarcher("jes", -1, 900, function (a) { return sorti(a, 0); });
+        window.ktaSetActiveLevel(0);
+        return { monte: monte, descend: descend };
+      }, { rendu: rendu });
+      // Repère du 0 : la caméra du +1 est D m plus haut.
+      const monde = function (rel) {
+        return rel.camY.map(function (y, i) { return y + (rel.nivs[i] === 1 ? D : 0); });
+      };
+      const sauts = function (rel) {
+        const y = monde(rel), l = [];
+        for (let i = 1; i < y.length; i++) {
+          const d = y[i] - y[i - 1];
+          if (Math.abs(d) > SAUT) {
+            l.push([i, rel.nivs[i - 1] + ">" + rel.nivs[i], +d.toFixed(3), rel.ks[i - 1], rel.ks[i]]);
+          }
+        }
+        return l;
+      };
+      const bascule = function (rel) {
+        const y = monde(rel);
+        for (let i = 1; i < y.length; i++) if (rel.nivs[i] !== rel.nivs[i - 1]) return +(y[i] - y[i - 1]).toFixed(3);
+        return null;
+      };
+      const M = r.monte, Dd = r.descend, rebonds = [];
+      for (let i = 1; i < M.camY.length; i++) {
+        if (M.nivs[i] === M.nivs[i - 1] && M.ks[i] > 0 && M.ks[i - 1] > 0 && M.camY[i] < M.camY[i - 1] - 0.02) {
+          rebonds.push([i, M.camY[i - 1], M.camY[i]]);
+        }
+      }
+      const resume = function (rel) {
+        const y = monde(rel);
+        let max = 0;
+        for (let i = 1; i < y.length; i++) max = Math.max(max, Math.abs(y[i] - y[i - 1]));
+        return { fin: rel.fin, niveaux: rel.niveaux, pas: rel.pas, bascule: bascule(rel), max: +max.toFixed(3),
+          sauts: sauts(rel).slice(0, 5) };
+      };
+      console.log("    [" + rendu + "] " + JSON.stringify({ monte: resume(M), descend: resume(Dd),
+        rebonds: rebonds.slice(0, 4) }));
+      const tn = nom + rendu + " : ";
+      verifier(M.fin.niveau === 1 && M.niveaux.join() === "0,1" && Dd.fin.niveau === 0 && Dd.niveaux.join() === "1,0",
+        tn + "monté à pied du 0 au +1 par la vis puis redescendu : niveau changé une fois dans chaque sens",
+        { monte: resume(M), descend: resume(Dd) });
+      verifier(sauts(M).length === 0 && rebonds.length === 0,
+        tn + "en montant, caméra sans saut de plus de " + SAUT * 100 + " cm d'une foulée à l'autre, bascule " +
+        "comprise (" + bascule(M) + " m à la bascule), ni rebond",
+        { sauts: sauts(M).slice(0, 5), rebonds: rebonds.slice(0, 4) });
+      verifier(sauts(Dd).length === 0,
+        tn + "en descendant, caméra sans saut de plus de " + SAUT * 100 + " cm, bascule comprise (" + bascule(Dd) +
+        " m à la bascule)", sauts(Dd).slice(0, 5));
     }
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } catch (err) {
@@ -25307,6 +25662,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
+      SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -31913,6 +32269,9 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "noyee-entremeles") await sectionNoyeeEntremeles(nav);
     if (!SEUL || SEUL === "echelle-noyee") await sectionEchelleNoyee(nav);
     if (!SEUL || SEUL === "siphon-passages") await sectionSiphonPassages(nav);
+    if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
+    if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
+    if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-saut") await sectionColimaconSaut(nav);
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "margelle") await sectionMargelle(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);

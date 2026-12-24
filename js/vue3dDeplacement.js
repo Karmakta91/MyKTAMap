@@ -1456,6 +1456,10 @@
   // (px, ce point du bord) } | null.
   // Libre : hors de tout contour qui débouche, de toute structure de ce niveau et de toute zone qui bouche, dans
   // l'emprise de ses tubes en rendu galerie, dans l'image du plan ; `garder(px, py)`, s'il est donné, en plus.
+  // 🩸 Rendu mixte : la règle du pas de ce niveau (_juger, _coince) jugée avec SON modèle, la place étant lue depuis le
+  // niveau du dessous (remonter) — jamais dans la roche entre les parois d'un tube (hors tube et chambre, à moins de
+  // smartNavRadiusM d'un axe en tube), ni un corps qui touche une paroi ; sinon, posé à 10 cm d'une paroi ou derrière
+  // elle, on voyait au travers.
   const REMONTEE = { dehors: 0.7, pas: 0.5 };
   function _bordDebouche(z, d, x, zz, max, garder) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, p = _percesDe(z, d.dessous), ring = p.ring, cand = [];
@@ -1476,6 +1480,7 @@
     cand.sort(function (u, v) { return u.d - v.d; });
     const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan, S = window.ktaSegmentsBloquesParStructure;
     const mod = e.rendu === "galerie" && G ? G.modele(d.niveau) : null;
+    const mix = e.rendu === "mixte" && G ? G.modele(d.niveau, true) : null, R = _rayonLibre();
     const trous = _zonesDebouche().map(function (o) { return _percesDe(o.z, o.d.dessous).ring; });
     for (let i = 0; i < cand.length; i++) {
       const c = cand[i], px = c.x * sc, py = c.z * sc;
@@ -1487,9 +1492,14 @@
         return !mod.dedans(r[2], r[3]);
       }))) continue;
       if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu, _poiMasques())) continue;
+      if (mix && mix.pieces.length && !mix.dedans(px, py) && !mix.enChambre(px, py)) {
+        const pp = mix.plusProche(px, py, R);
+        if (pp && mix.tubeAu(pp.arete, pp.t)) continue;
+      }
       if (e.rendu !== "galerie" && typeof S === "function") {
         const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
         if (S(segs, d.niveau, true).some(Boolean)) continue;
+        if (mix && G.paroisBloquent(segs, d.niveau).some(Boolean)) continue;
       }
       if (garder && !garder(px, py)) continue;
       return { x: px, y: py, d: c.d, bx: c.bx * sc, by: c.bz * sc };
@@ -1497,18 +1507,19 @@
     return null;
   }
 
-  // ⚠️ contrat (décision produit) — ARRIVÉE HORS DU TROU : l'arrivée d'un passage 🪜 dans la partie percée d'un sol
-  // abaissé qui débouche du niveau d'arrivée (raccord ou POI posé dans le trou) y ferait retomber à l'image suivante
-  // (vue3d.js > _suivreDebouche). Elle est posée au bord libre le plus proche (_bordDebouche, à toute distance),
-  // debout sur le sol du niveau, à une place que la règle du pas du niveau d'arrivée ne juge pas coincée (_coince :
-  // en rendu mixte, hors des parois des tubes). → null hors du trou ; posée au bord : { x, y } (px, du bord vers la
+  // ⚠️ contrat (décision produit) — ARRIVÉE HORS DU TROU : l'arrivée d'un passage 🪜, ou d'un colimaçon gravi à pied
+  // (vue3d.js > _suivreColimacon), dans la partie percée d'un sol abaissé qui débouche du niveau d'arrivée (raccord ou
+  // POI posé dans le trou) y ferait retomber à l'image suivante (vue3d.js > _suivreDebouche). Elle est posée au bord
+  // libre le plus proche (_bordDebouche, à toute distance), debout sur le sol du niveau, à une place que la règle du
+  // pas du niveau d'arrivée ne juge pas coincée (_coince : en rendu mixte, hors des parois des tubes) et que
+  // `garder(px, py)`, s'il est donné, accepte. → null hors du trou ; posée au bord : { x, y } (px, du bord vers la
   // place : la direction qui s'éloigne du trou, _capArrivee) ; false si aucun bord libre (trou de paroi à paroi,
   // entouré de structures) : l'appelant reste au niveau quitté.
-  function _arriveeHorsTrou() {
+  function _arriveeHorsTrou(garder) {
     const e = _e, x = e.pos.x / e.sc, z = e.pos.y / e.sc, m = _basculeDebouche(x, z);
     if (!m || m.decale) return null;
     const b = _bordDebouche(m.z, { niveau: m.debouche.niveau, dessous: m.debouche.dessous }, x, z, Infinity,
-      function (px, py) { return !_coince(px, py); });
+      function (px, py) { return !_coince(px, py) && (!garder || garder(px, py)); });
     if (!b) return false;
     e.pos.x = b.x; e.pos.y = b.y;
     e.arriveesAuBord = (e.arriveesAuBord || 0) + 1;
@@ -1737,7 +1748,8 @@
   }
 
   Object.assign(V, { _mouvementReduit, _allerNiveau, _annoncerNiveau, _appliquerGreffeReglages, _appliquerPortee, _appliquerRendu,
-    _appliquerVue, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis, _coince, _degager, _diagPlan,
+    _appliquerVue, _arriveeHorsTrou, _auDessus, _balayage, _bordDebouche, _capArrivee, _centreScene, _chuteDepuis,
+    _coince, _degager, _diagPlan,
     _distTuile, _distanceEnVigueur, _ecartTuiles, _enChute, _fige, _gererTuiles, _juger, _lampeEnVigueur,
     _lampeVoulue, _lancerGeste, _limitee, _limiterVoulu, _lireNord, _lisse, _majBandeauNiveau, _majBoutonPlace,
     _majBoutonsIncl, _majGeste, _majLampe, _majLimiter, _majNiveauEdition, _majPassage, _majPortee, _niveauPas,

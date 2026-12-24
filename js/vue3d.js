@@ -85,7 +85,7 @@
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _basDalleEntre, _bitsVoisin, _bordDebouche,
-    _cacheNiveau, _capArrivee,
+    _arriveeHorsTrou, _cacheNiveau, _capArrivee,
     _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
@@ -104,7 +104,7 @@
     _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _appliquerPortee, _appliquerRendu, _basDalleEntre,
     _bitsVoisin,
-    _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
+    _arriveeHorsTrou, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
     _gererVoisins,
@@ -1556,7 +1556,8 @@
 
   // Vide restant (m) en (x, z) m au-dessus d'une masse, ou sous la dalle d'un niveau entremêlé du dessus (plafond
   // abaissé, _basDalleEntre) : la même règle pour les deux ; Infinity hors des deux, sur un sol abaissé sans dalle
-  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle).
+  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle). Sur la vis d'un colimaçon
+  // qui monte au travers de la dalle, celui de la dalle s'efface (_videVis).
   function _videMasse(x, z) {
     const e = _e, dalle = _basDalleEntre(x, z), masses = !!(e.masses && e.masses.length);
     if ((!masses && dalle === Infinity) || _surPente(x, z, 0)) return Infinity;
@@ -1568,9 +1569,27 @@
     // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
     // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide, sauf au droit d'un passage qui monte
     // (vue3dEau.js > _passageOuvert : ciel ouvert sur sa bouche) — le vide de la rive, celui de l'escalier à sec.
-    if (q.m && q.m.eau) return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol : dalle;
+    if (q.m && q.m.eau) {
+      return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol : _videVis(x, z, dalle);
+    }
     const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
-    return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
+    return dalle === Infinity ? v : Math.min(v, _videVis(x, z, dalle - q.sol));
+  }
+
+  // ⚠️ contrat — vide `v` (m) sous la dalle d'un entremêlé du dessus, en (x, z) m, sur la vis d'un colimaçon qui la
+  // traverse en montant (sa cage en est le trou) : l'œil, baissé sous la face de la dalle au palier comme dans la
+  // galerie, se redresse à mesure que les pieds montent — rien de la baisse à la première marche, plus rien à la
+  // hauteur où la scène du dessus, sans dalle au-dessus de ses yeux, revient en descendant (seuil de bascule moins
+  // l'hystérésis et une marche : la hauteur lissée y suit la marche à 0,1 m près). 🩸 Sinon, la caméra sautait de la
+  // baisse (0,32 m sous une dalle à 1,5 m) à chaque bascule, dans les deux sens, à sec comme dans l'eau. Ailleurs : v.
+  function _videVis(x, z, v) {
+    const e = _e, c = _surColimacon(), C = COLIMACON;
+    if (!c || !Number.isFinite(v)) return v;
+    const w = c.v, H = _heliceDe(w), q = _dansCage(w, x, z);
+    if (!H.haut || H.nHaut === null || q.r > w.a) return v;
+    const a = H.pied + C.marche, b = H.pied + _seuilVolee(H.haut, e.hauteur - H.pied) - C.hyst - C.marche;
+    const f = b > a + 1e-6 ? Math.max(0, Math.min(1, (c.vu - a) / (b - a))) : (c.vu > a ? 1 : 0);
+    return v + f * Math.max(0, e.oeil + MASSE.marge - v);
   }
 
   // Œil (m au-dessus du sol) pour un vide `v` : debout (e.oeil, abaissé à v − marge), puis ramper sous MASSE.courbe,
@@ -1933,9 +1952,9 @@
     if (!m) return false;
     const d = m.debouche;
     // 🩸 Hauteur de la caméra seulement si elle a été posée à ce niveau (vue3dDeplacement.js > _placerCamera,
-    // e.cameraNiveau) : arrivé dans le trou par un passage qui ne pose pas au bord (colimaçon sans vis en face,
-    // _suivreColimacon ; un 🪜 y pose : vue3dDeplacement.js > _arriveeHorsTrou), la bascule tombe à l'image qui suit,
-    // caméra encore au niveau quitté ; son plongeon partait alors du plafond du dessous, voire de la dalle.
+    // e.cameraNiveau) : arrivé dans le trou sans bord libre (colimaçon gravi à pied, _suivreColimacon ; ailleurs,
+    // posé au bord : vue3dDeplacement.js > _arriveeHorsTrou), la bascule tombe à l'image qui suit, caméra encore au
+    // niveau quitté ; son plongeon partait alors du plafond du dessous, voire de la dalle.
     const descend = !m.decale;
     const yOeil = e.camera && e.cameraNiveau === e.niveau ? e.camera.position.y : null;
     const cfg = window.APP_CONFIG || {};
@@ -1974,16 +1993,13 @@
   // sur elle, la caméra ne saute pas. Seuil : l'œil à mi-épaisseur de la roche entre les deux niveaux (dans la cage
   // fermée, où les deux scènes dessinent la même chose) ; niveaux entremêlés : la mi-hauteur de la volée. Sans vis
   // superposable en face (volume absent) : l'arrivée d'un passage 🪜 (raccord validé, sinon le POI ; _degager,
-  // _capArrivee). Le niveau est tenu comme après 🪜 (niveauLibre). → true si basculé.
+  // _capArrivee). Arrivée dans le trou d'un sol abaissé qui débouche : posée au bord (_palierDansTrou). Le niveau est
+  // tenu comme après 🪜 (niveauLibre). → true si basculé (ou posé au bord).
   function _suivreColimacon() {
     const e = _e, c = _surColimacon(), C = COLIMACON;
     if (!c || e.geste || !Number.isInteger(e.niveau)) return false;
-    const v = c.v, H = _heliceDe(v);
-    const seuil = function (f, hDessous) {
-      if (f.H < 4 * C.hyst) return f.H / 2;
-      const y = f.H > hDessous ? (hDessous + f.H) / 2 - e.oeil : f.H / 2;
-      return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
-    };
+    if (_palierDansTrou(c)) return true;
+    const v = c.v, H = _heliceDe(v), seuil = _seuilVolee;
     let vers = null, f = null, sens = 0;
     if (H.haut && H.nHaut !== null && c.y > H.pied + seuil(H.haut, e.hauteur - H.pied) + C.hyst) {
       vers = H.nHaut; f = H.haut; sens = 1;
@@ -2005,6 +2021,7 @@
       return o.forme === "escalier" && !Number.isInteger(o.traverse) && _memePoi(o.point, src);
     })[0] || null;
     const g = w ? (sens > 0 ? _heliceDe(w).bas : _heliceDe(w).haut) : null;
+    e.colimaconArrivee = null;
     if (g && g.n === f.n && Math.abs(g.delta - f.delta) < 1e-9 && Math.abs(w.a - v.a) < 1e-6) {
       // Monter : la vis d'en face est celle-ci tournée de −quarts de tour autour de son axe ; descendre : +quarts.
       const rot = -sens * f.quarts * Math.PI / 2, ca = Math.cos(rot), sa = Math.sin(rot);
@@ -2014,11 +2031,14 @@
       e.cap = ((e.cap + ((w.dir || 0) - (v.dir || 0) + rot) * 180 / Math.PI) % 360 + 360) % 360;
       // Hauteur des pieds dans le repère d'arrivée : le palier d'en face est au pied de la vis qui monte (_heliceDe).
       _tenirColimacon(w, _solColimacon(w, x, z, sens > 0 ? c.y - H.pied - f.H : c.y + f.H + _heliceDe(w).pied));
+      // Son palier d'arrivée, une fois atteint, est jugé comme l'arrivée d'un 🪜 (_palierDansTrou).
+      if (!w.aCiel) e.colimaconArrivee = { point: src, niveau: vers };
     } else {
       if (cible && Number.isFinite(cible.x) && Number.isFinite(cible.y)) { e.pos.x = cible.x; e.pos.y = cible.y; }
       e.esc = null;
       _degager();
-      e.cap = _capArrivee();
+      const bord = _arriveeHorsTrou(_horsCage);
+      e.cap = _capArrivee(bord || undefined);
     }
     e.aBouge = true; e.libreBouge = true;
     _majPassage();
@@ -2026,6 +2046,40 @@
     e.sale = true;
     return true;
   }
+
+  // Seuil de bascule d'une volée `f` (m au-dessus de son pied), sous un niveau de `hDessous` m (contrat ci-dessus) :
+  // l'œil à mi-épaisseur de la roche entre les deux niveaux, la mi-hauteur de la volée s'ils sont entremêlés.
+  function _seuilVolee(f, hDessous) {
+    const C = COLIMACON;
+    if (f.H < 4 * C.hyst) return f.H / 2;
+    const y = f.H > hDessous ? (hDessous + f.H) / 2 - _e.oeil : f.H / 2;
+    return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
+  }
+
+  // ⚠️ contrat : ARRIVÉE HORS DU TROU, la règle du 🪜 (vue3dDeplacement.js > _arriveeHorsTrou), pour un colimaçon
+  // gravi à pied dont l'arrivée tombe dans la partie percée d'un sol abaissé qui débouche : sans vis en face, le
+  // raccord, dès la bascule (_suivreColimacon) ; avec elle, son palier d'arrivée, une fois atteint (on y restait
+  // au milieu du vide, sans pouvoir en descendre) — posé debout au bord libre le plus proche, hors de toute cage
+  // d'escalier (_horsCage : sinon au-dessus de la vis, au niveau du sol), dos au trou (_capArrivee). Escalier à ciel
+  // ouvert (aCiel) : son palier est au bord par construction, rien ne change. Aucun bord libre : l'arrivée reste où
+  // elle est. → true si la place a été posée au bord.
+  function _palierDansTrou(c) {
+    const e = _e, a = e.colimaconArrivee;
+    if (!a || c.k !== 0 || a.niveau !== e.niveau || !_memePoi(a.point, c.v.point)) return false;
+    // Le palier peut être à cheval sur le bord : jugé à chaque place tenue, jusqu'à celle qui est dans le trou.
+    const bord = _arriveeHorsTrou(_horsCage);
+    if (bord === null) return false;
+    e.colimaconArrivee = null;
+    if (!bord) return false;
+    e.esc = null;
+    e.cap = _capArrivee(bord);
+    e.aBouge = true; e.libreBouge = true;
+    _majPassage();
+    e.sale = true;
+    return true;
+  }
+
+  function _horsCage(px, py) { return !_colimaconEn(px / _e.sc, py / _e.sc); }
 
   // Même POI (objets relus à chaque scène : identifiant stable, sinon la place et le tag).
   function _memePoi(a, b) {
@@ -3155,7 +3209,10 @@
       // Sur les marches d'un colimaçon, sa bascule seule : dans un sol abaissé qui débouche, le sol sous la vis
       // est celui du trou, pas celui des pieds.
       if (_surColimacon()) _suivreColimacon();
-      else if (!_suivrePente()) _suivreDebouche();
+      else {
+        e.colimaconArrivee = null;
+        if (!_suivrePente()) _suivreDebouche();
+      }
       _majPassage();
     }
     const niv = _niveauCourant();
