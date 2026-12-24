@@ -17,6 +17,8 @@
 // F. Rampes : « Placer une pente » (bord bas puis fin), chevrons, légende, ✕ et ⏪ dans la fiche.
 // G. Ajuster les sommets (prise `plan` de ajusterSommets.js) : la rampe suit son segment (insertion avant, sommet né
 //    sur son bord), disparaît avec lui (sommet supprimé) ; ⏪ remet tout.
+// H. Pentes d'une eau (même saisie) : fiche de l'eau, bord puis « Sans fin », chevrons, légende, liste « descend vers »
+//    et bords à pic, ✕ et ⏪, sommet inséré (la pente suit), session du plan, KMZ relu.
 // Sol abaissé (part négative, deuxième rangée −¼ −½ −¾) : motif à grains clairs en creux, distinct de chaque cran
 // positif, densité qui suit |comble| ; fiche : segment Abaissé, −½ appliqué, mètres « sous le sol ».
 // KTA_CAPTURES=<dossier hors dépôt> : captures de la carte (proche, dézoomée), de la légende, de la fiche, du Tableur.
@@ -522,6 +524,141 @@ const zoneDe = (page, uid) => page.evaluate(function (uid) {
     verifier(bg.genre3 === "sommet" && bg.supprime === true && bg.apresSuppr.n === 3 && !bg.apresSuppr.rampes &&
       J(bg.annuleSuppr) === J(bg.avant),
       "rampes : sommet supprimé au bout du bord de la rampe → segment disparu, rampe retirée ; ⏪ la remet", bg);
+
+    // ── H. Pentes d'une eau : même saisie que le sol abaissé (fiche, deux touchers), chevrons, légende, ✕ et ⏪,
+    // contour édité, session, KMZ relu ──
+    const zep = await page.evaluate(function () {
+      window.map.closePopup();
+      const sc = window.APP_CONFIG.scale, c = window.map.getCenter(), H = window.APP_CONFIG.imageHeight;
+      const x0 = Math.round(c.lng), y0 = Math.round(H - c.lat) + 14 * sc;
+      const pts = [{ x: x0, y: y0 }, { x: x0 + 20 * sc, y: y0 }, { x: x0 + 20 * sc, y: y0 + 10 * sc },
+        { x: x0, y: y0 + 10 * sc }];
+      window.setZones(window.getZones().concat([{ uid: "zn_ep", type: "eau", profondeurEau: "profonde",
+        points: pts }]));
+      window.map.fitBounds([[H - y0 - 12 * sc, x0 - 2 * sc], [H - y0 + 2 * sc, x0 + 22 * sc]], { animate: false });
+      return { x0: x0, y0: y0, sc: sc, avant: window.__ktaChevrons() };
+    });
+    await page.waitForTimeout(500);
+    verifier(await ouvrirFiche(page, "zn_ep"), "pentes d'une eau : fiche de l'eau ouverte");
+    await page.waitForTimeout(400);
+    const e0 = await page.evaluate(function () {
+      const v = document.querySelector(".leaflet-popup-content .kta-note-popup-eau .kta-note-popup-rampes");
+      const b = document.querySelector(".leaflet-popup-content .kta-note-popup-eau .kta-note-popup-rampe-placer");
+      if (b) b.click();
+      return { pli: !!v, aucune: v ? v.textContent : "", bouton: !!b };
+    });
+    await page.waitForTimeout(300);
+    const eArme = await page.evaluate(function () {
+      const fl = document.getElementById("kta-rampe-floater");
+      return fl ? fl.textContent : null;
+    });
+    await toucher(zep.x0 + 0.2 * zep.sc, zep.y0 + 5 * zep.sc);
+    await page.waitForTimeout(300);
+    const eFin = await page.evaluate(function () {
+      const fl = document.getElementById("kta-rampe-floater"), sb = document.getElementById("kta-rampe-sansfin");
+      const t = fl ? fl.textContent : null;
+      if (sb) sb.click();
+      return { bandeau: t, sansFin: sb ? sb.textContent : null };
+    });
+    await page.waitForTimeout(500);
+    const ePose = await page.evaluate(function () {
+      const z = window.getZones().filter(function (q) { return q.uid === "zn_ep"; })[0];
+      return { rampes: z && z.rampes ? JSON.stringify(z.rampes) : null, chevrons: window.__ktaChevrons(),
+        bandeau: !!document.getElementById("kta-rampe-floater") };
+    });
+    verifier(e0.pli && e0.bouton && /berge douce/.test(e0.aucune) && /bord de l'eau/.test(eArme || "") &&
+      /atteint le fond/.test(eFin.bandeau || "") && /berge habituelle/.test(eFin.sansFin || "") &&
+      ePose.rampes === JSON.stringify([{ bord: 3 }]) && !ePose.bandeau && ePose.chevrons > zep.avant,
+    "pentes d'une eau : « Placer une pente » dans la fiche de l'eau, bord ouest puis « Sans fin » → pente posée, " +
+      "chevrons sur la carte", { e0: e0, arme: eArme, fin: eFin, pose: ePose, avant: zep.avant });
+    await capture(page, "10-carte-eau-pente");
+    await page.evaluate(function () { window.afficherLegende(); });
+    await page.waitForSelector("#kta-legende-modal");
+    const lgE = await page.evaluate(function () {
+      const l = Array.from(document.querySelectorAll("#kta-legende-modal .kta-legende-ligne")).find(function (x) {
+        return /Pente d'une eau/.test(x.textContent);
+      });
+      const m = document.getElementById("kta-legende-modal");
+      const out = { ligne: !!l, svg: !!(l && l.querySelector(".kta-legende-rampe svg")) };
+      const x = m && m.querySelector(".kta-panneau-close, .kta-readme-modal-close");
+      if (x) x.click(); else if (m) m.remove();
+      return out;
+    });
+    verifier(lgE.ligne && lgE.svg, "légende : ligne « Pente d'une eau » (chevron) quand une eau a une pente", lgE);
+    verifier(await ouvrirFiche(page, "zn_ep"), "pentes d'une eau : fiche rouverte");
+    await page.waitForTimeout(400);
+    await capture(page, "11-fiche-eau-pentes");
+    const eLst = await page.evaluate(function () {
+      const r = document.querySelector(".leaflet-popup-content .kta-note-popup-eau .kta-note-popup-rampes");
+      const l = Array.from(document.querySelectorAll(
+        ".leaflet-popup-content .kta-note-popup-eau .kta-note-popup-rampe"));
+      const b = document.querySelector(".leaflet-popup-content .kta-note-popup-eau .kta-note-popup-rampe-retirer");
+      const out = { lignes: l.map(function (x) { return x.textContent.trim(); }), texte: r ? r.textContent : "" };
+      if (b) b.click();
+      return out;
+    });
+    await page.waitForTimeout(400);
+    const eRet = await page.evaluate(function () {
+      const z = window.getZones().filter(function (q) { return q.uid === "zn_ep"; })[0];
+      const out = { rampes: !!z && "rampes" in z };
+      window.HistoryManager.undo();
+      return out;
+    });
+    await page.waitForTimeout(300);
+    const eAnn = await page.evaluate(function () {
+      const z = window.getZones().filter(function (q) { return q.uid === "zn_ep"; })[0];
+      return z && z.rampes ? JSON.stringify(z.rampes) : null;
+    });
+    verifier(eLst.lignes.length === 1 && /descend vers →/.test(eLst.lignes[0]) && /à pic/.test(eLst.texte) &&
+      !eRet.rampes && eAnn === JSON.stringify([{ bord: 3 }]),
+    "pentes d'une eau : la fiche liste la pente (descend vers →) et dit les autres bords à pic, ✕ la retire, ⏪ la " +
+      "remet", { lst: eLst, ret: eRet, annule: eAnn });
+    const eBg = await page.evaluate(async function () {
+      window.map.closePopup();
+      const A = window.KtaAjusterSommets.plan, H = window.HistoryManager;
+      const z = function () { return window.getZones().filter(function (q) { return q.uid === "zn_ep"; })[0]; };
+      const p = z().points.map(function (q) { return { x: q.x, y: q.y }; }), r = {};
+      const c1 = A.saisir((p[0].x + p[1].x) / 2, p[0].y, 2, function (f, o) { return o.uid === "zn_ep"; });
+      r.ajoute = A.lacher(c1, null, 2);
+      const o = z(), q = o.rampes && o.rampes[0];
+      r.insere = q ? { bord: q.bord, n: o.points.length, a: [o.points[q.bord].x, o.points[q.bord].y],
+        b: [o.points[(q.bord + 1) % o.points.length].x, o.points[(q.bord + 1) % o.points.length].y] } : null;
+      r.p = p.map(function (v) { return [v.x, v.y]; });
+      H.undo();
+      r.annule = JSON.stringify(z().rampes || null);
+      // Session : la pente est écrite avec l'eau (stockage de la session du plan).
+      await window.SessionPersist.save({ force: true });
+      await new Promise(function (ok) { setTimeout(ok, 800); });
+      const brut = window.KtaSessionStore.lire(window._currentLoadedPlanId);
+      let s = null;
+      try { s = typeof brut === "string" ? JSON.parse(brut) : brut; } catch (err) { s = null; }
+      const zs = s && (s.zones || (s.data && s.data.zones)) || [];
+      const lu = zs.filter(function (v) { return v && v.uid === "zn_ep"; })[0];
+      r.session = lu ? JSON.stringify(lu.rampes || null) : "absente";
+      // KMZ écrit puis relu par l'import de l'app : l'eau garde sa pente.
+      const W = window.APP_CONFIG.imageWidth, HH = window.APP_CONFIG.imageHeight;
+      const tr = window.KmzExport.buildTransformCalib({
+        pointA: { x: 0, y: HH, lat: 46.5, lng: 3.0 }, pointB: { x: W, y: 0, lat: 46.51, lng: 3.02 },
+        pointC: { x: W, y: HH, lat: 46.5, lng: 3.02 }
+      });
+      const kml = window.KmzExport.genererKml({ transform: tr, planName: "Test", include: { zones: true },
+        levels: null, data: { editorPoints: [], roads: [], structures: [], zones: [z()] } });
+      const doc = new DOMParser().parseFromString(kml, "application/xml");
+      const trImp = window.KmzImport.buildTransform({ nw: { lat: 46.51, lng: 3.0 }, ne: { lat: 46.51, lng: 3.02 } },
+        W, HH);
+      const kz = window.KmzImport.ingestPlacemarks(doc, trImp, { pointTag: "info", roadType: "chemin",
+        zoneType: "masse-sol" }).zones[0];
+      r.kmz = kz ? { type: kz.type, rampes: JSON.stringify(kz.rampes || null) } : null;
+      return r;
+    });
+    verifier(eBg.ajoute === "ajoute" && !!eBg.insere && eBg.insere.bord === 4 && eBg.insere.n === 5 &&
+      JSON.stringify(eBg.insere.a) === JSON.stringify(eBg.p[3]) &&
+      JSON.stringify(eBg.insere.b) === JSON.stringify(eBg.p[0]) && eBg.annule === JSON.stringify([{ bord: 3 }]),
+    "pentes d'une eau : sommet inséré avant son bord, la pente suit son segment (3 → 4) ; ⏪ la remet", eBg);
+    verifier(eBg.session === JSON.stringify([{ bord: 3 }]),
+      "pentes d'une eau : écrite dans la session du plan avec l'eau", eBg.session);
+    verifier(!!eBg.kmz && eBg.kmz.type === "eau" && eBg.kmz.rampes === JSON.stringify([{ bord: 3 }]),
+      "pentes d'une eau : KMZ écrit puis relu, l'eau garde sa pente", eBg.kmz);
 
     verifier(erreurs.length === 0, "aucune erreur de page", erreurs.slice(0, 3));
   } catch (e) {

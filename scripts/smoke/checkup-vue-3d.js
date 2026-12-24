@@ -17079,6 +17079,259 @@ async function sectionEauSolAbaisseNiveaux(nav) {
   }
 }
 
+// ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
+// _remonteePic ; KTA_V3D_SEUL=eau-pentes, Chromium) ──────────────────────────────────────────────────────────────────
+// Relevé FICTIF en mémoire, une galerie est-ouest, niveau de 2,5 m. Deux profondes identiques, l'une sans champ
+// `rampes`, l'autre avec une liste vide (a0, a1) : la berge automatique, la même. Profonde à une pente sans fin sur son
+// bord ouest (b), genoux-cuisses à une pente dont la fin est 4 m plus loin (c), profonde à deux pentes opposées (d),
+// Noyée à une pente (e), genoux-cuisses à une pente sur son bord est dans un sol abaissé de −0,625 m (f). Exigé :
+// sans pente, bassin et fond identiques ; une pente : le fond descend en S de 0 au bord jusqu'au fond (berge de la
+// longueur automatique sans fin, jusqu'à la fin sinon), tous les autres bords à pic (le fond y garde sa profondeur) ;
+// deux pentes : la moins profonde des deux ; « Toujours » : jamais de plafond qui pend au bord à pic (hauteur libre
+// d'au moins celle du niveau) ; « Noyée seule » : plafond du lieu sur l'eau à l'air, siphon de la Noyée sous la
+// surface, ciel au plafond au bord à pic ; « Jamais » : Noyée pleine ; niveau noyé : aucun bassin. À pied (mixte) :
+// entrée par la pente sans chute ni saut ; par-dessus un bord à pic, la caméra plonge (0,2 m au plus par 0,1 m) ;
+// remontée par le bord à pic refusée, sortie par la pente ; dans le creux, la pente part du fond du creux et le bord
+// à pic retient. Carte (fiche, chevrons, session, KMZ, contour édité) : checkup-masse-sol.js § H.
+const EAU_PENTES = { a0: [-48, -40, 3], a1: [-38, -30, 3], b: [-27, -13, 4], c: [-10, -2, 3], finC: -6,
+  d: [1, 17, 3], e: [20, 32, 3], sf: [35, 48, 5], f: [37, 46, 3] };
+const EP_BERGE = function (p) { return 1.5 * p / Math.tan(18 * Math.PI / 180); };
+const EP_S = function (t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+function semerEauPentes() {
+  const P = window.__fxP, M = window.__ep;
+  const rect = function (b) { return [P(b[0], -b[2]), P(b[1], -b[2]), P(b[1], b[2]), P(b[0], b[2])]; };
+  window.setRoads([{ uid: "rd_ep_0", type: "principal", level: 0, points: [P(-48, 0), P(48, 0)] }]);
+  // Bords d'un rectangle : 0 au sud (z = −w), 1 à l'est, 2 au nord, 3 à l'ouest.
+  window.setZones([
+    { uid: "zn_ep_a0", type: "eau", level: 0, profondeurEau: "profonde", points: rect(M.a0) },
+    { uid: "zn_ep_a1", type: "eau", level: 0, profondeurEau: "profonde", points: rect(M.a1), rampes: [] },
+    { uid: "zn_ep_b", type: "eau", level: 0, profondeurEau: "profonde", points: rect(M.b), rampes: [{ bord: 3 }] },
+    { uid: "zn_ep_c", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.c),
+      rampes: [{ bord: 3, fin: P(M.finC, 0) }] },
+    { uid: "zn_ep_d", type: "eau", level: 0, profondeurEau: "profonde", points: rect(M.d),
+      rampes: [{ bord: 3 }, { bord: 1 }] },
+    { uid: "zn_ep_e", type: "eau", level: 0, profondeurEau: "noyee", points: rect(M.e), rampes: [{ bord: 3 }] },
+    { uid: "zn_ep_sf", type: "masse-sol", level: 0, comble: -0.25, points: rect(M.sf) },
+    { uid: "zn_ep_f", type: "eau", level: 0, profondeurEau: "genoux", points: rect(M.f), rampes: [{ bord: 1 }] }
+  ]);
+}
+async function sectionEauPentes(nav) {
+  const nom = "§ 61 quattuordecies ";
+  console.log("§ 61 quattuordecies — pentes posées à la main sur une eau, autres bords à pic");
+  const M = EAU_PENTES, B = ESA_SOL, Bb = EP_BERGE(1.5), Bg = EP_BERGE(0.6);
+  const t = await pageEau(nav, [0], { "0": -10 }, {}, async function () {});
+  const page = t.page;
+  const pres = function (a, b, tol) { return Number.isFinite(a) && Math.abs(a - b) <= (tol || 0.03); };
+  try {
+    await page.evaluate(function (m) {
+      window.__ep = m;
+      window.__epTir = function (x, z, y0, dir) {
+        const K = window.KtaVue3D, s = window.__fxP(x, z);
+        return K.rayon(s.x, s.y, y0, dir).faces.filter(function (o) {
+          return o.dist > 0.005 && o.famille !== "rubans";
+        }).map(function (o) { return { y: +o.y.toFixed(3), mat: o.mat, famille: o.famille }; });
+      };
+    }, M);
+    await page.evaluate(semerEauPentes);
+    // Fond (rayon vers le bas, face du fond de l'eau) et ciel (premier plafond au-dessus du fond) en chaque point.
+    const PTS = {
+      a0: [[-47.9, 0], [-46, 0], [-44, 0], [-44, 2.9]], a1: [[-37.9, 0], [-36, 0], [-34, 0], [-34, 2.9]],
+      b: [[-26.9, 0], [-27 + Bb / 2, 0], [-19, 0], [-13.1, 0], [-17, 3.9], [-17, 0]],
+      c: [[-9.9, 0], [-8, 0], [-5, 0], [-2.1, 0], [-4, 2.9]],
+      d: [[1 + Bb / 2, 0], [9, 0], [17 - Bb / 2, 0], [9, 2.9]],
+      e: [[20.1, 0], [28, 2.9], [26, 0], [31.9, 0]],
+      f: [[45.9, 0], [40, 0], [37.1, 0], [41, 2.9]]
+    };
+    const lire = async function (mode, rendu) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D, T = window.__epTir;
+        window.setPlanCielEauVue3D("v3d-checkup-eau", q.mode);
+        window.KtaGalerie.invalider();
+        await window.__fxOuvrir(-29, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        const e = K.etat(), out = { mode: e.eau.cielMode, bassins: e.eau.bassins, pts: {} };
+        Object.keys(q.pts).forEach(function (k) {
+          out.pts[k] = q.pts[k].map(function (p) {
+            const f = T(p[0], p[1], 0.5, [0, -1, 0]).filter(function (v) { return v.mat === "fondEau"; })[0] || null;
+            const c = f ? T(p[0], p[1], f.y + 0.05, [0, 1, 0]).filter(function (v) {
+              return v.famille === "plafond";
+            })[0] || null : null;
+            return { fond: f ? f.y : null, ciel: c ? c.y : null };
+          });
+        });
+        return out;
+      }, { mode: mode, rendu: rendu, pts: PTS });
+    };
+    for (const mode of ["toujours", "noyee", "jamais"]) {
+      const r = await lire(mode, "structures");
+      const lieu = mode + ", structures";
+      console.log("    [" + lieu + "] " + JSON.stringify(r));
+      const b = function (u) { return r.bassins.filter(function (x) { return x.uid === "zn_ep_" + u; })[0] || null; };
+      const F = function (k, i) { return r.pts[k][i].fond; }, C = function (k, i) { return r.pts[k][i].ciel; };
+      if (mode === "toujours") {
+        const sans = function (o) { const c = Object.assign({}, o); delete c.uid; return JSON.stringify(c); };
+        verifier(!!b("a0") && !!b("a1") && sans(b("a0")) === sans(b("a1")) && b("a0").pentes === 0 &&
+          [0, 1, 2, 3].every(function (i) { return F("a0", i) !== null && F("a0", i) === F("a1", i); }),
+        nom + lieu + " : aucune pente (champ absent ou liste vide) — même bassin, même fond, berge automatique",
+        { a0: b("a0"), a1: b("a1"), fa0: r.pts.a0, fa1: r.pts.a1 });
+      }
+      verifier(!!b("b") && b("b").pentes === 1 && !!b("c") && b("c").pentes === 1 && !!b("d") && b("d").pentes === 2 &&
+        !!b("e") && b("e").pentes === 1 && !!b("f") && b("f").pentes === 1 && b("f").base === B,
+      nom + lieu + " : pentes relues (b, c, e, f : une ; d : deux), f au fond du creux", r.bassins);
+      verifier(F("b", 0) > -0.03 && pres(F("b", 1), -0.75, 0.04) && pres(F("b", 2), -1.5) && pres(F("b", 3), -1.5) &&
+        pres(F("b", 4), -1.5),
+      nom + lieu + " : une pente sans fin — 0 au bord, −0,75 m à mi-berge (" + (Bb / 2).toFixed(2) + " m), le fond " +
+        "au-delà ; bord est et bord nord à pic (−1,5 m contre le bord)", r.pts.b);
+      verifier(F("c", 0) > -0.03 && pres(F("c", 1), -0.3, 0.04) && pres(F("c", 2), -0.6) && pres(F("c", 3), -0.6) &&
+        pres(F("c", 4), -0.6),
+      nom + lieu + " : une pente à fin (4 m) — −0,3 m à mi-pente, le fond dès la fin, autres bords à pic", r.pts.c);
+      verifier(pres(F("d", 0), -0.75, 0.04) && pres(F("d", 1), -1.5) && pres(F("d", 2), -0.75, 0.04) &&
+        pres(F("d", 3), -1.5),
+      nom + lieu + " : deux pentes opposées — chacune sa berge, le fond entre les deux, bord nord à pic", r.pts.d);
+      verifier(F("f", 0) > B - 0.03 && pres(F("f", 1), B - 0.6) && pres(F("f", 2), B - 0.6) && pres(F("f", 3), B - 0.6),
+        nom + lieu + " : dans le sol abaissé, la pente part du fond du creux (" + B + " m), bords ouest et nord à " +
+        "pic (" + (B - 0.6).toFixed(3) + " m)", r.pts.f);
+      if (mode === "jamais") {
+        verifier(b("e").plein === true && b("e").noyee === false && pres(F("e", 2), -1.5),
+          nom + lieu + " : « Jamais », la Noyée à pente est pleine, fond creusé, bord à pic",
+          { e: b("e"), f: r.pts.e });
+      } else {
+        verifier(b("e").noyee === true && F("e", 0) > -0.03 && pres(F("e", 1), -1.5) && C("e", 2) !== null &&
+          C("e", 2) < -0.03 && C("e", 2) - F("e", 2) >= 0.78 && C("e", 1) !== null && C("e", 1) >= 2.3,
+        nom + lieu + " : Noyée à pente — siphon sous la surface (passage ≥ 0,8 m) ; contre le bord à pic, le ciel " +
+          "part du plafond (pas de mur)", r.pts.e);
+      }
+      if (mode === "toujours") {
+        verifier(pres(C("b", 5), 1.0, 0.05) && C("b", 4) !== null && C("b", 4) >= 2.44 &&
+          r.pts.b.every(function (p) { return p.fond === null || p.ciel === null || p.ciel - p.fond >= 2.44; }),
+        nom + lieu + " : « Toujours », le plafond suit le fond au cœur (1 m) ; au bord à pic, il reste au plafond " +
+          "(aucun plafond qui pend), hauteur libre d'au moins 2,5 m partout", r.pts.b);
+      } else if (mode === "noyee") {
+        verifier(r.pts.b.every(function (p) { return p.ciel === null || p.ciel >= 2.45; }),
+          nom + lieu + " : « Noyée seule », au-dessus de l'eau à l'air, le plafond du lieu", r.pts.b);
+      }
+    }
+    // Rendus galerie et mixte : mêmes fonds au cœur de la pente et contre le bord à pic de b.
+    for (const rendu of ["galerie", "mixte"]) {
+      const r = await lire("noyee", rendu);
+      const F = function (k, i) { return r.pts[k][i].fond; };
+      console.log("    [noyee, " + rendu + "] " + JSON.stringify({ b: r.pts.b, f: r.pts.f }));
+      verifier(F("b", 0) > -0.03 && pres(F("b", 1), -0.75, 0.04) && pres(F("b", 3), -1.5) && pres(F("f", 2), B - 0.6),
+        nom + rendu + " : pente et bord à pic dans ce rendu aussi", { b: r.pts.b, f: r.pts.f });
+    }
+    // Niveau noyé : la case l'emporte, aucune eau dessinée n'a de bassin.
+    const nn = await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      window.setPlanNiveauxNoyes("v3d-checkup-eau", { "0": true });
+      await window.__fxOuvrir(-19, 0, 90, 0, "structures");
+      await window.__fxImages(40);
+      const e = K.etat(), out = { bassins: e.eau.bassins.length, sous: e.eau.sous };
+      window.setPlanNiveauxNoyes("v3d-checkup-eau", { "0": false });
+      return out;
+    });
+    verifier(nn.bassins === 0 && nn.sous === true, nom + "niveau noyé : la case l'emporte sur les pentes de l'eau", nn);
+    // ── À pied (mixte, « Noyée seule ») ─────────────────────────────────────────────────────────────────────
+    const marche = function (x, cap, m) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        if (q.x !== null) {
+          window.setPlanCielEauVue3D("v3d-checkup-eau", "noyee");
+          await window.__fxOuvrir(q.x, 0, q.cap, 0, "mixte");
+          await window.__fxImages(30);
+        } else {
+          K.tourner(q.cap - K.etat().cap);
+          await window.__fxImages(10);
+        }
+        const e0 = K.etat(), avant = { x: window.__fxRel(e0.pos)[0], y: e0.cameraY, chutes: e0.masses.chutes,
+          montees: e0.masses.montees, sous: e0.eau.sous, sol: e0.masses.sol };
+        await window.__eauMarcher(q.m);
+        const e1 = K.etat();
+        return { avant: avant, pas: window.__eauPas, apres: { x: window.__fxRel(e1.pos)[0], sol: e1.masses.sol,
+          y: e1.cameraY, sous: e1.eau.sous, chutes: e1.masses.chutes, montees: e1.masses.montees,
+          ici: e1.eau.ici ? e1.eau.ici.uid : null } };
+      }, { x: x, cap: cap, m: m });
+    };
+    const saut = function (pas) {
+      let s = 0;
+      for (let i = 1; i < pas.length; i++) s = Math.max(s, Math.abs(pas[i].y - pas[i - 1].y));
+      return +s.toFixed(3);
+    };
+    // 1. Par la pente de b, du sol du niveau au fond.
+    const w1 = await marche(-29, 90, 9);
+    const s1 = sautMarche(w1.pas, 0.05);
+    console.log("    [pente] " + JSON.stringify({ avant: w1.avant, apres: w1.apres, saut: s1 }));
+    verifier(w1.apres.ici === "zn_ep_b" && w1.apres.sol < -1.4 && w1.apres.sous === true &&
+      w1.apres.chutes === w1.avant.chutes && w1.apres.montees === w1.avant.montees && s1.ok,
+    nom + "à pied, par la pente de b jusqu'au fond : sans chute ni montée, la caméra ne saute pas (" + s1.saut +
+      " m par 0,1 m), tête sous l'eau", { avant: w1.avant, apres: w1.apres, saut: s1 });
+    // 2. Par-dessus le bord à pic (est de b), du sol du niveau : on tombe dans l'eau, la caméra plonge.
+    const w2 = await marche(-11.5, 270, 2.5);
+    const s2 = saut(w2.pas);
+    console.log("    [à pic] " + JSON.stringify({ avant: w2.avant, apres: w2.apres, saut: s2,
+      pas: w2.pas.slice(10, 25).map(function (p) { return [p.x, p.sol, +p.y.toFixed(3)]; }) }));
+    verifier(w2.apres.ici === "zn_ep_b" && w2.apres.sol < -1.4 && w2.apres.y < w2.avant.y - 1 && s2 <= 0.2 &&
+      w2.apres.chutes === w2.avant.chutes,
+    nom + "à pied, par-dessus le bord à pic de b : au fond (−1,5 m) d'un pas, la caméra plonge sans être posée d'un " +
+      "coup (" + s2 + " m au plus par 0,1 m, 0,2 permis)", { avant: w2.avant, apres: w2.apres, saut: s2 });
+    // 3. Remonter par ce bord à pic : refusé ; 4. ressortir par la pente.
+    const w3 = await marche(null, 90, 3);
+    console.log("    [remonter à pic] " + JSON.stringify({ avant: w3.avant, apres: w3.apres }));
+    verifier(w3.apres.x < -13 + 0.02 && w3.apres.sol < -1.4 && w3.apres.montees === w3.avant.montees,
+      nom + "remonter par le bord à pic : refusé, on reste au fond contre le bord (x " + w3.apres.x + ")",
+      { avant: w3.avant, apres: w3.apres });
+    const w4 = await marche(null, 270, 14.5);
+    console.log("    [sortie pente] " + JSON.stringify({ avant: w4.avant, apres: w4.apres }));
+    verifier(w4.apres.x < -27.5 && Math.abs(w4.apres.sol) < 0.02 && w4.apres.montees === w4.avant.montees &&
+      w4.apres.chutes === w4.avant.chutes,
+    nom + "ressortir par la pente : on remonte à pied jusqu'au sol du niveau, sans montée hissée", w4.apres);
+    // 5. Dans le sol abaissé : du fond du creux par la pente de f, puis le bord à pic retient.
+    const w5 = await marche(47.5, 270, 4);
+    const s5 = sautMarche(w5.pas, 0.05);
+    console.log("    [creux pente] " + JSON.stringify({ avant: w5.avant, apres: w5.apres, saut: s5 }));
+    verifier(pres(w5.avant.sol, B, 0.02) && w5.apres.ici === "zn_ep_f" && w5.apres.sol < B - 0.5 &&
+      w5.apres.chutes === w5.avant.chutes && w5.apres.montees === w5.avant.montees && s5.ok,
+    nom + "dans le sol abaissé, du fond du creux par la pente de f : sans chute ni saut (" + s5.saut + " m)",
+    { avant: w5.avant, apres: w5.apres, saut: s5 });
+    const w6 = await marche(null, 270, 8);
+    console.log("    [creux à pic] " + JSON.stringify({ avant: w6.avant, apres: w6.apres }));
+    verifier(w6.apres.x > 37 - 0.02 && w6.apres.sol < B - 0.5 && w6.apres.montees === w6.avant.montees,
+      nom + "dans le sol abaissé, le bord à pic de f retient (pas de remontée sur le fond du creux)", w6.apres);
+    if (CAPTURES) await capturesEauPentes(page);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// Captures du § 61 quattuordecies (KTA_V3D_CAPTURES ; relevé fictif) : pente et bord à pic, deux pentes, Noyée à
+// pente, pente dans un sol abaissé, à hauteur d'yeux et en vue d'édition, PC 1024 px puis téléphone 390 px.
+async function capturesEauPentes(page) {
+  const vues = [["pente", -30, 2, 90, "structures", 0], ["pente-mixte", -29, 0, 90, "mixte", 0],
+    ["apic", -11, 2, 270, "structures", 0], ["apic-mixte", -11.5, 0, 270, "mixte", 0],
+    ["deux", -0.5, 2, 90, "structures", 0], ["noyee", 18.5, 2, 90, "structures", 0],
+    ["creux", 47.5, 2, 270, "structures", 0], ["edition", -19, 0, 90, "structures", 1]];
+  for (const taille of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width: taille[0], height: taille[1] });
+    for (const v of vues) {
+      await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        window.setPlanCielEauVue3D("v3d-checkup-eau", "noyee");
+        await window.__fxOuvrir(q.x, q.z, q.cap, 0, q.rendu);
+        if (q.edition) { K.basculerVue(); K.zoomer(2.2); }
+        await window.__fxImages(40);
+        window.__eauToasts();
+      }, { x: v[1], z: v[2], cap: v[3], rendu: v[4], edition: v[5] });
+      await page.waitForTimeout(500);
+      await capture(page, "eau-pentes-" + taille[0] + "-" + v[0]);
+      if (v[5]) await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+}
+
 // Captures du § 61 terdecies (KTA_V3D_CAPTURES ; relevé fictif) : eau au fond du creux (plat, rampe, débord, Noyée)
 // à hauteur d'yeux et en vue d'édition, PC 1024 px puis téléphone 390 px.
 async function capturesEauSolAbaisse(page) {
@@ -26391,7 +26644,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
-      SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" ||
+      SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -33002,6 +33255,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "niveau-noye-3d") await sectionNiveauNoye3D(nav);
     if (!SEUL || SEUL === "ciel-eau") await sectionCielEau(nav);
     if (!SEUL || SEUL === "eau-sol-abaisse") await sectionEauSolAbaisse(nav);
+    if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-saut") await sectionColimaconSaut(nav);
