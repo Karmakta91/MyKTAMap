@@ -16838,7 +16838,7 @@ async function capturesMasseSuites(page) {
 // rampe et hors du creux, sec (le sol, ni eau ni nappe) ; « Toujours » : le plafond suit le fond (hauteur libre du
 // creux gardée) ; « Noyée seule » : plafond du lieu au-dessus de l'eau à l'air, siphon sous la surface pour la Noyée.
 // À pied (mixte) : du sol du niveau, par la rampe, jusqu'au cœur de la profonde, sans chute ni saut de caméra, tête
-// sous l'eau au cœur. Deux niveaux (0 et +1, 5 m d'écart) : au +1, un sol abaissé de −0,5 (−1,25 m) avec une profonde
+// sous l'eau au cœur ; par-dessus le front du creux, dans l'eau qui déborde : la caméra plonge, jamais posée d'un coup. Deux niveaux (0 et +1, 5 m d'écart) : au +1, un sol abaissé de −0,5 (−1,25 m) avec une profonde
 // dont le fond est borné par la roche au-dessus du 0 (−2,2 m) ; une flaque dans un sol abaissé qui DÉBOUCHE garde la
 // nappe ; le +1 coché noyé l'emporte (aucun bassin).
 const EAU_SOL_ABAISSE = { sa: [-46, -30, 6], wa: [-43, -33, 4], sb: [-26, -6, 6], finB: -18, wb: [-24, -8, 4],
@@ -16968,6 +16968,27 @@ async function sectionEauSolAbaisse(nav) {
       sm.ok, nom + "à pied, du sol du niveau par la rampe jusqu'au cœur de la profonde du creux : sans chute ni " +
       "montée, la caméra ne saute pas (" + sm.saut + " m par 0,1 m), tête sous l'eau au cœur",
     { avant: w.avant, apres: w.apres, saut: sm });
+    // Par-dessus le front du creux (bord ouest de c, sans rampe) : du sol du niveau dans l'eau qui déborde.
+    const f = await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      await window.__fxOuvrir(-5, 0, 90, 0, "mixte");
+      await window.__fxImages(30);
+      const e0 = K.etat(), avant = { chutes: e0.masses.chutes, montees: e0.masses.montees };
+      await window.__eauMarcher(6);
+      const e1 = K.etat();
+      return { avant: avant, pas: window.__eauPas, apres: { x: window.__fxRel(e1.pos)[0], sol: e1.masses.sol,
+        y: e1.cameraY, chutes: e1.masses.chutes, montees: e1.masses.montees, ici: e1.eau.ici } };
+    });
+    // Le sol tombe de 0,625 m sous les pieds au bord : la caméra y plonge (2 m/s), jamais posée d'un coup.
+    let sautF = 0;
+    for (let i = 1; i < f.pas.length; i++) sautF = Math.max(sautF, Math.abs(f.pas[i].y - f.pas[i - 1].y));
+    console.log("    [front] " + JSON.stringify({ avant: f.avant, apres: f.apres, saut: +sautF.toFixed(3),
+      pas: f.pas.slice(20, 50).map(function (p) { return [p.x, p.sol, +p.y.toFixed(3)]; }) }));
+    verifier(!!f.apres.ici && f.apres.ici.uid === "zn_esa_wc" && f.apres.sol < B - 0.5 && sautF <= 0.2 &&
+      Math.abs(f.apres.y - (f.apres.sol + 1.6)) < 0.05,
+      nom + "à pied, du sol du niveau par-dessus le front du creux dans l'eau : on arrive au fond, la caméra plonge " +
+      "sans être posée d'un coup (" + sautF.toFixed(3) + " m au plus par 0,1 m de marche, 0,2 m permis)",
+    { apres: f.apres, saut: +sautF.toFixed(3) });
     if (CAPTURES) await capturesEauSolAbaisse(page);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
   } catch (err) {
