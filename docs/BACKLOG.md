@@ -34,25 +34,19 @@
 
 ## Maintenant
 
-- **Vue 3D : regard et bord du trou, test solniveaux** — après « remonter », le regard peut faire face au trou
-  (`_basculerNiveau` appelle `_capArrivee(null)`) ; en galerie au +1, des pas refusés à 5 cm dans le contour du trou
-  sans chute (vu une fois) ; checkup `solniveaux` rouge déjà sur cab69fe1 (plan au sol non refait au niveau changé).
-  `qui: Claude · action: petit lot dès qu une place se libère · fini: dos au trou après remonter, solniveaux vert
-  · depuis: 24/12/2026 · taille: S · id: vue3d-bord-trou-suites`
+- **Vue 3D : pentes posées à la main sur une zone d'eau** — QCM 24/12/2026 : `zone.rampes` et l'outil du sol abaissé
+  (`masseSol.js`, généralisé), aucune pente = berge automatique, au moins une = seules elles en pente, autres bords à
+  pic ; chevrons, session, ZIP, `check-masse-sol.js`. Plan de travail : rapport du lot niveau-noye-b.
+  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: pentes saisies, rendues en 3D, gardées au ZIP,
+  checkup vert · depuis: 24/12/2026 · taille: M · lot: eau-pentes · id: vue3d-eau-pentes`
 
-- **Tests sur dev en attente de KARMA** — échelle et colimaçon dans l'eau (siphon), échelle et colimaçon au bord du
-  trou, remonter en Mixte ; niveau noyé (table, pastille, itinéraire, 3D) et réglage « Plafond sur l'eau » ; exports
-  sur iPhone ; prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
+- **Tests sur dev en attente de KARMA** — siphon, échelle et colimaçon au bord du trou, remonter en Mixte (dos
+  au trou) ; eau dans un sol abaissé ; niveau noyé (table, pastille, itinéraire, 3D) et « Plafond sur l eau » ;
+  exports sur iPhone ; prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
 ## Ensuite
-
-- **Vue 3D : pentes posées à la main sur une zone d'eau** — QCM 24/12/2026 : `zone.rampes` et l'outil du sol abaissé
-  (`masseSol.js`, généralisé), aucune pente = berge automatique, au moins une = seules elles en pente, autres bords à
-  pic ; chevrons, session, ZIP, `check-masse-sol.js`. Plan de travail : rapport du lot niveau-noye-b.
-  `qui: Claude · action: lot après l eau dans un sol abaissé · fini: pentes saisies, rendues en 3D, gardées au ZIP,
-  checkup vert · depuis: 24/12/2026 · taille: M · id: vue3d-eau-pentes`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
