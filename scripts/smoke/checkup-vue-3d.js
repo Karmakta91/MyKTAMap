@@ -14993,11 +14993,10 @@ async function sectionSiphonPassagesCas(nav, cfg) {
         // Saut permis d'une foulée à l'autre : 13 cm tête hors de l'eau (du palier à la 1re marche, la vis lissée
         // monte d'une demi-marche plus la foulée : 0,12 m mesuré, comme à sec au § 14 undecies) ; tête sous l'eau, elle
         // en sort en montant (vue3dEau.js > _teteSousEau) : la caméra monte jusqu'à 1,4 fois plus vite que les
-        // marches, 17 cm. À la bascule, la caméra change de repère (D m) : entremêlés, la face de la dalle abaisse
-        // l'œil de 0,3 m au 0 (vue3d.js > _videMasse) et pas au +1 — même écart sur un escalier à sec (mesuré :
-        // 1,677 m au lieu de 2), hors de ce lot.
+        // marches, 17 cm. À la bascule, la caméra change de repère (D m), l'œil non : entremêlés, la baisse sous la
+        // face de la dalle s'efface sur la vis avant la bascule (vue3d.js > _videVis ; à sec : § 61 decies).
         const M = r.monte, D = r.descend, sous = cran[2] > 1, SAUT = sous ? 0.17 : 0.13;
-        const BASCULE = cfg.D >= 3 ? SAUT : 0.35;
+        const BASCULE = SAUT;
         const sauts = function (rel) {
           const l = [];
           for (let i = 1; i < rel.camY.length; i++) {
@@ -15322,6 +15321,104 @@ async function sectionColimaconTrou(nav) {
           await page.setViewportSize({ width: 1200, height: 800 });
         }
       }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 61 decies. Colimaçon entre niveaux entremêlés, à sec : pas de saut de caméra à la bascule (vue3d.js >
+// _videMasse, _suivreColimacon ; KTA_V3D_SEUL=colimacon-saut, ou =restes-trou) ───────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 2 m au-dessus de celui du 0 (entremêlés, dalle de
+// 0,5 m : face du dessous à 1,5 m du sol du 0, où l'œil se baisse) ; galerie est-ouest aux deux niveaux ; escalier
+// (jes, 0 ↔ +1) posé au 0 en (4 ; −3), à sec. Gravi à pied du sol du 0 au +1, puis redescendu, trois rendus.
+// Exigé : niveau changé une fois dans chaque sens ; caméra (repère du 0) sans saut de plus de 13 cm d'une foulée à
+// l'autre, bascule comprise (son écart moins le dénivelé de 2 m : la scène change de repère, pas l'œil) ; aucun
+// rebond sur les marches en montant.
+async function sectionColimaconSaut(nav) {
+  const nom = "§ 61 decies ";
+  console.log("§ 61 decies — colimaçon entre niveaux entremêlés, à sec : pas de saut de caméra à la bascule");
+  const D = 2, SAUT = 0.13;
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-colimacon-saut", [0, 1], { "0": -10, "1": -10 + D },
+    { "0": 2.5, "1": 2.5 }, function () {
+      const P = window.__fxP;
+      window.ktaNiveauxOccupes = function () { return [0, 1]; };
+      window.setRoads([
+        { uid: "rd_cs_0", type: "principal", level: 0, points: [P(-25, 0), P(30, 0)] },
+        { uid: "rd_cs_1", type: "principal", level: 1, points: [P(-25, 0), P(30, 0)] }
+      ]);
+      window.setEditorPoints([Object.assign({ id: "Escalier", uid: "pt_cs_jes", nom: "Escalier fictif", level: 0,
+        niveaux: [0, 1], tags: ["jes"], updatedAt: 1000 }, P(4, -3))]);
+    });
+  const page = t.page;
+  try {
+    await page.evaluate(outilsColimacon);
+    for (const rendu of ["structures", "mixte", "galerie"]) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+        window.ktaSetActiveLevel(0);
+        await window.__fxOuvrir(4, 0.5, 0, 0, q.rendu);
+        K.reglerNiveauxVus("voisins");
+        await window.__fxImages(30);
+        const sorti = function (a, niv) {
+          const v = window.__coVol("jes"), G = v && window.__coCage(v);
+          return a.niveau === niv && !a.colimacon.sur && !!G &&
+            Math.hypot(a.pos.x / sc - G.c[0], a.pos.y / sc - G.c[1]) > 1.7;
+        };
+        const monte = await window.__coMarcher("jes", 1, 900, function (a) { return sorti(a, 1); });
+        await window.__fxImages(10);
+        const descend = await window.__coMarcher("jes", -1, 900, function (a) { return sorti(a, 0); });
+        window.ktaSetActiveLevel(0);
+        return { monte: monte, descend: descend };
+      }, { rendu: rendu });
+      // Repère du 0 : la caméra du +1 est D m plus haut.
+      const monde = function (rel) {
+        return rel.camY.map(function (y, i) { return y + (rel.nivs[i] === 1 ? D : 0); });
+      };
+      const sauts = function (rel) {
+        const y = monde(rel), l = [];
+        for (let i = 1; i < y.length; i++) {
+          const d = y[i] - y[i - 1];
+          if (Math.abs(d) > SAUT) {
+            l.push([i, rel.nivs[i - 1] + ">" + rel.nivs[i], +d.toFixed(3), rel.ks[i - 1], rel.ks[i]]);
+          }
+        }
+        return l;
+      };
+      const bascule = function (rel) {
+        const y = monde(rel);
+        for (let i = 1; i < y.length; i++) if (rel.nivs[i] !== rel.nivs[i - 1]) return +(y[i] - y[i - 1]).toFixed(3);
+        return null;
+      };
+      const M = r.monte, Dd = r.descend, rebonds = [];
+      for (let i = 1; i < M.camY.length; i++) {
+        if (M.nivs[i] === M.nivs[i - 1] && M.ks[i] > 0 && M.ks[i - 1] > 0 && M.camY[i] < M.camY[i - 1] - 0.02) {
+          rebonds.push([i, M.camY[i - 1], M.camY[i]]);
+        }
+      }
+      const resume = function (rel) {
+        const y = monde(rel);
+        let max = 0;
+        for (let i = 1; i < y.length; i++) max = Math.max(max, Math.abs(y[i] - y[i - 1]));
+        return { fin: rel.fin, niveaux: rel.niveaux, pas: rel.pas, bascule: bascule(rel), max: +max.toFixed(3),
+          sauts: sauts(rel).slice(0, 5) };
+      };
+      console.log("    [" + rendu + "] " + JSON.stringify({ monte: resume(M), descend: resume(Dd),
+        rebonds: rebonds.slice(0, 4) }));
+      const tn = nom + rendu + " : ";
+      verifier(M.fin.niveau === 1 && M.niveaux.join() === "0,1" && Dd.fin.niveau === 0 && Dd.niveaux.join() === "1,0",
+        tn + "monté à pied du 0 au +1 par la vis puis redescendu : niveau changé une fois dans chaque sens",
+        { monte: resume(M), descend: resume(Dd) });
+      verifier(sauts(M).length === 0 && rebonds.length === 0,
+        tn + "en montant, caméra sans saut de plus de " + SAUT * 100 + " cm d'une foulée à l'autre, bascule " +
+        "comprise (" + bascule(M) + " m à la bascule), ni rebond",
+        { sauts: sauts(M).slice(0, 5), rebonds: rebonds.slice(0, 4) });
+      verifier(sauts(Dd).length === 0,
+        tn + "en descendant, caméra sans saut de plus de " + SAUT * 100 + " cm, bascule comprise (" + bascule(Dd) +
+        " m à la bascule)", sauts(Dd).slice(0, 5));
     }
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } catch (err) {
@@ -25565,7 +25662,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
-      SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "restes-trou" ||
+      SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -32174,6 +32271,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "siphon-passages") await sectionSiphonPassages(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
+    if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-saut") await sectionColimaconSaut(nav);
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "margelle") await sectionMargelle(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
