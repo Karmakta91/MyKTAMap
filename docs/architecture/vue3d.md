@@ -552,7 +552,13 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   parois (matériau des galeries) de notre sol au plafond du niveau lié le plus proche dessous (au moins jusqu'à la face
   du dessous de la dalle sous notre sol, § Niveaux entremêlés), vis de l'escalier jusqu'au sol du
   niveau lié (au moins 0,3 m), échelle d'un sol à l'autre (montants d'un mètre au-delà, même quand le sol du dessus
-  est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
+  est sous notre plafond : niveaux entremêlés) — la même altitude que les niveaux voisins montrés. **Pied dans
+  l'eau** (décision produit, tous crans ; `_etenduePassage`, `_piedDansEau`) : le bas d'un passage qui part d'un niveau
+  ayant de l'eau à sa place est le **fond** de cette eau (`vue3dEau.js > _fondEauNiveau`, eaux montrées par les filtres,
+  niveau montré ou non) — `ext.pied` au niveau qui ne fait qu'en monter, `ext.bas` abaissé d'autant vu du niveau du
+  dessus quand le passage s'arrête au niveau de l'eau (`basFin`) ; un passage qui traverse un niveau en eau y garde
+  son palier au sol (limite). Échelle, palier et vis, cadre doré : au fond ; le ciel de l'eau est ouvert au droit de la
+  bouche (§ Eau). **Vers le haut** (`_sommetPlafond`, décision produit), le niveau du dessus est le niveau lié
   le plus proche au-dessus, ou, sans niveau lié (aération `pa` d'un seul niveau), le niveau juste au-dessus, montré
   ou non.
   Toute la bouche sous une galerie de ce niveau (son vide ; en structures, ses galeries et chambres ; en mixte et en
@@ -667,7 +673,9 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   (28,8°) tel que palier + (n − 1) marches fasse un **nombre entier de quarts de tour** (le palier d'arrivée tombe sur
   un quart de la cage, et la vis vue du niveau d'en face se superpose à celle-ci) et que le **passage de tête** reste
   ≥ 1,9 m sous toute marche et tout palier (2 m : 23,3° ; 5 m : 27,5° ; 10 m : 28,2°). Altitudes réelles
-  (`_etenduePassage`) : du sol du niveau au sol du niveau lié ; sans niveau lié au-dessus (`eso` vers le jour, `esf`
+  (`_etenduePassage`) : du sol du niveau au sol du niveau lié — du fond de l'eau quand le pied y est (`_heliceDe >
+  pied` : palier, marches, bout et seuils de bascule décalés d'autant, la même vis vue des deux niveaux) ; sans niveau
+  lié au-dessus (`eso` vers le jour, `esf`
   sous sa dalle), la vis est dessinée sur la hauteur du niveau plus 6 m (2,5 m pour `esf`), mais **le pas s'arrête au
   plafond du niveau** (`_heliceDe > toit` : aucune marche plus haute ne se tient ; rien ne se gravit sans issue). Le
   **noyau s'arrête au dessus du palier le plus haut** : vu du niveau d'arrivée, rien du colimaçon ne dépasse de son
@@ -1514,7 +1522,17 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   et le **puits** a ses parois le long du bord des cases percées, du ciel du bassin au bas de la roche du plancher
   (`_paroisPuits`, même matériau que le ciel : pierre mouillée pour une noyée), tournées vers le trou ; au-dessus de
   la roche du niveau (rendu galerie), la tranche du débouché ferme déjà le haut : la paroi s'arrête au sol. Sous le
-  trou, la surface reste au niveau du sol et l'air monte jusqu'au niveau du dessus.
+  trou, la surface reste au niveau du sol et l'air monte jusqu'au niveau du dessus. **Au droit d'un passage qui
+  monte** depuis l'eau (escalier, puits à échelons ou à corde, puits de surface ; pied au fond : § Contrats,
+  pied dans l'eau des passages) : le
+  ciel est ouvert sur sa bouche (`_passagesCiel`, même découpe que sous un débouché) et le puits a ses parois le long
+  de la bouche, du ciel au plafond qu'il remplace — celui du niveau ou la face du dessous de la dalle d'un entremêlé,
+  là où les parois du volume reprennent (`_paroisPassage`, matériau du ciel). Vu du niveau du dessus, la même
+  ouverture : le voisin construit lit les passages du niveau actif qui descendent jusqu'à lui ; on voit l'eau au fond
+  du puits, l'échelle et la vis y descendent. À pied, au droit de la bouche, ni siphon ni descente anticipée ne
+  bornent l'œil (`_passageOuvert`, lu par `_videMasse`, `_cielIci`, `_lisserOeilEau`) ; sur la vis, la tête sort de
+  l'eau en proportion de la hauteur des marches sous la surface (`_teteSousEau`) et la caméra suit la vis sans le
+  lissage de l'eau (la vis l'est déjà ; lissée, elle traînait derrière les marches et sautait à la bascule).
 - **Noyée (siphon)** : le ciel descend en S du plafond à la rive jusqu'à `EAU.ciel` (0,3 m) **sous** la surface au
   centre, sur toute la distance du centre à la rive (`m.eau.cielBerge`, au moins la berge du fond : sur un fond peu
   profond, borné par un niveau dessous, le plafond ne tombe pas de 2 m sur la seule berge) ; le passage noyé garde `EAU.passage` (0,8 m) de haut (1,2 m au centre d'une noyée de 1,5 m) —
@@ -1632,7 +1650,15 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   sous un débouché** (§ 61 quinquies, `sectionEchelleNoyee`, seule : `KTA_V3D_SEUL=echelle-noyee`) : 🪜 dont le
   raccord du dessus est dans le trou (on y retombe) : caméra sous la surface à chaque image et tête sous l'eau ;
   🪜 pris dans l'eau vers le dessus : œil à sa hauteur dès l'arrivée ; 🪜 vers le dessous jusque dans l'eau, et à sec
-  dans les deux sens : hauteur de la scène ouverte sur place ; trois rendus. Itinéraire
+  dans les deux sens : hauteur de la scène ouverte sur place ; trois rendus. **Passages au pied dans l'eau** (§ 61
+  septies, `sectionSiphonPassages`, seule : `KTA_V3D_SEUL=siphon-passages`) : une eau par cran (Flaque à Noyée), un
+  escalier, un puits à échelons et un puits à corde dans chacune, niveaux séparés puis entremêlés ; vu du 0, palier
+  de la vis et bas de l'échelle au fond (± 2 cm), rayon vertical du pied au plafond sans ciel de l'eau, puits fermé
+  entre le ciel et le plafond (rayons horizontaux) ; vu du +1, vis et échelle jusqu'au même fond, l'eau au fond du
+  puits sans ciel au-dessus ni dessous ; trois rendus ; à pied (structures et mixte), du fond au +1 par la vis et
+  retour : niveau changé une fois dans chaque sens, sans saut (13 cm ; 17 cm tête sous l'eau, qui en sort en
+  montant) ni rebond (2 cm), tête sous l'eau au départ
+  (Profonde, Noyée) et hors de l'eau là-haut. Itinéraire
   d'une noyée :
   `scripts/check-iti-passages.js`.
 

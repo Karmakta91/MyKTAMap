@@ -84,7 +84,8 @@
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
-    _planifierEau, _plongerDansEau, _solBassin, _basDalleEntre, _bitsVoisin, _bordDebouche, _cacheNiveau, _capArrivee,
+    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _basDalleEntre, _bitsVoisin, _bordDebouche,
+    _cacheNiveau, _capArrivee,
     _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
@@ -101,7 +102,8 @@
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
     _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
-    _planifierEau, _plongerDansEau, _solBassin, _appliquerPortee, _appliquerRendu, _basDalleEntre, _bitsVoisin,
+    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _appliquerPortee, _appliquerRendu, _basDalleEntre,
+    _bitsVoisin,
     _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
@@ -876,15 +878,20 @@
 
   // Vis du volume v (forme « escalier », jamais un puits traversant) → { haut, bas (_volee | null), nHaut, nBas
   // (niveau lié de ce côté | null), hBas (m : hauteur du niveau lié dessous), toit (m : plus haute marche où l'on se
-  // tient, volée qui monte sans niveau lié ; null sinon) } ; gardée sur le volume.
+  // tient, volée qui monte sans niveau lié ; null sinon), pied (m, ≤ 0 : palier du niveau) } ; gardée sur le volume.
+  // ⚠️ contrat (vue3dNiveaux.js > _etenduePassage, pied dans l'eau) : la volée qui monte part de `pied`, le fond de
+  // l'eau sous l'escalier (0 hors de l'eau) : palier, marches, bout et seuils de bascule sont décalés d'autant ; la
+  // volée qui descend va jusqu'à X.bas, déjà au fond de l'eau du niveau du dessous.
   function _heliceDe(v) {
     if (v.helice) return v.helice;
     const X = v.ext || {}, lie = Number.isFinite(X.haut), C = COLIMACON;
     const monte = !!v.plafond && !v.grille && !Number.isInteger(v.traverse);
     const descend = !!v.sol && Number.isFinite(X.bas) && !Number.isInteger(v.traverse);
+    const pied = monte && !v.sol && Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
     v.helice = {
+      pied: pied,
       haut: !monte ? null
-        : _volee(lie ? Math.max(X.haut, C.min) : _e.hauteur + (v.ferme ? DIM_ACCES.fermeY : VOLUME.long)),
+        : _volee(lie ? Math.max(X.haut - pied, C.min) : _e.hauteur + (v.ferme ? DIM_ACCES.fermeY : VOLUME.long) - pied),
       bas: descend ? _volee(Math.max(-X.bas, C.min)) : null,
       nHaut: monte && lie && Number.isInteger(X.niveauHaut) ? X.niveauHaut : null,
       nBas: descend && Number.isInteger(X.niveauBas) ? X.niveauBas : null,
@@ -922,18 +929,18 @@
   // palier ou sol), bout (palier d'arrivée d'une volée) } ; false = nulle part (noyau, vide, trop près d'une paroi
   // hors de la tranche du niveau). La surface la plus proche de yRef parmi celles qui passent à cet angle.
   function _solColimacon(v, x, z, yRef) {
-    const C = COLIMACON, H = _heliceDe(v), q = _dansCage(v, x, z), T = 2 * Math.PI;
+    const C = COLIMACON, H = _heliceDe(v), q = _dansCage(v, x, z), T = 2 * Math.PI, p0 = H.pied;
     if (q.r < C.noyau + C.corps) return false;
     const norme = function (u) { u %= T; return u < 0 ? u + T : u; };
     let best = null, basse = Infinity;
     const voir = function (o) { if (!best || Math.abs(o.y - yRef) < Math.abs(best.y - yRef)) best = o; };
-    if (Math.abs(q.a) <= C.palier / 2) voir({ y: 0, vu: 0, k: 0, bout: false });
+    if (Math.abs(q.a) <= C.palier / 2) voir({ y: p0, vu: p0, k: 0, bout: false });
     let f = H.haut;
     if (f) {
       for (let u = norme(q.a - C.palier / 2); u < (f.n - 1) * f.delta + C.palier; u += T) {
         const k = Math.floor(u / f.delta + 1e-9) + 1;
-        const o = k >= f.n ? { y: f.H, vu: f.H, k: f.n, bout: true }
-          : { y: k * C.marche, vu: Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
+        const o = k >= f.n ? { y: p0 + f.H, vu: p0 + f.H, k: f.n, bout: true }
+          : { y: p0 + k * C.marche, vu: p0 + Math.min(f.H, C.marche * (u / f.delta + 0.5)), k: k, bout: false };
         basse = Math.min(basse, o.y);
         if (H.toit === null || o.y <= H.toit + 1e-6) voir(o);
       }
@@ -947,10 +954,12 @@
             k: -j, bout: false });
       }
     }
-    // Sol du niveau dans la cage d'une volée qui monte seule (aucune bouche), là où aucune marche ne le couvre de près.
-    if (!v.sol && basse > C.tete + C.marche) voir({ y: 0, vu: 0, k: 0, bout: false });
+    // Sol du niveau (le fond de l'eau sous l'escalier) dans la cage d'une volée qui monte seule (aucune bouche), là
+    // où aucune marche ne le couvre de près.
+    if (!v.sol && basse - p0 > C.tete + C.marche) voir({ y: p0, vu: p0, k: 0, bout: false });
     if (!best) return false;
-    const m = Math.abs(best.y) > C.pas ? C.paroi : 0;
+    // Hors de la tranche du niveau (du palier à son sol) : à COLIMACON.paroi des parois de la cage.
+    const m = best.y - p0 > C.pas || best.y < Math.min(p0, 0) - C.pas ? C.paroi : 0;
     return q.r > v.a - m ? false : best;
   }
 
@@ -1557,8 +1566,9 @@
     // est ouvert (vue3dEau.js > _cielEau) — lire son siphon abaissait l'œil sous le trou.
     if (q.m && (q.m.decale || (q.m.eau && _deboucheOuvert(x, z)))) return Infinity;
     // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
-    // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide.
-    if (q.m && q.m.eau) return q.m.eau.noyee ? _cielBassin(q.m, x, z) - q.sol : dalle;
+    // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide, sauf au droit d'un passage qui monte
+    // (vue3dEau.js > _passageOuvert : ciel ouvert sur sa bouche) — le vide de la rive, celui de l'escalier à sec.
+    if (q.m && q.m.eau) return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol : dalle;
     const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
     return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
   }
@@ -1967,7 +1977,9 @@
       return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
     };
     let vers = null, f = null, sens = 0;
-    if (H.haut && H.nHaut !== null && c.y > seuil(H.haut, e.hauteur) + C.hyst) { vers = H.nHaut; f = H.haut; sens = 1; }
+    if (H.haut && H.nHaut !== null && c.y > H.pied + seuil(H.haut, e.hauteur - H.pied) + C.hyst) {
+      vers = H.nHaut; f = H.haut; sens = 1;
+    }
     else if (H.bas && H.nBas !== null && c.y < -H.bas.H + seuil(H.bas, H.hBas) - C.hyst) {
       vers = H.nBas; f = H.bas; sens = -1;
     }
@@ -1992,7 +2004,8 @@
       const x = w.cx + ux * s2 - uz * t2, z = w.cz + uz * s2 + ux * t2;
       e.pos.x = x * e.sc; e.pos.y = z * e.sc;
       e.cap = ((e.cap + ((w.dir || 0) - (v.dir || 0) + rot) * 180 / Math.PI) % 360 + 360) % 360;
-      _tenirColimacon(w, _solColimacon(w, x, z, c.y - sens * f.H));
+      // Hauteur des pieds dans le repère d'arrivée : le palier d'en face est au pied de la vis qui monte (_heliceDe).
+      _tenirColimacon(w, _solColimacon(w, x, z, sens > 0 ? c.y - H.pied - f.H : c.y + f.H + _heliceDe(w).pied));
     } else {
       if (cible && Number.isFinite(cible.x) && Number.isFinite(cible.y)) { e.pos.x = cible.x; e.pos.y = cible.y; }
       e.esc = null;

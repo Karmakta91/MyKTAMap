@@ -2311,11 +2311,13 @@
       _jour(g, c[0], c[1], 2 * (v.echelons ? cote - JOUR.echelle : cote * JOUR.plein), cime);
     }
     v.yCage = Number.isFinite(yCage) ? +yCage.toFixed(3) : null;
-    if (v.passage && !v.aCiel && v.forme === "escalier") _cadreRond(v, lots, trav);
+    // Pied dans l'eau (vue3dNiveaux.js > _etenduePassage) : le cadre est posé au fond, autour du pied.
+    const p0 = !v.sol && Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
+    if (v.passage && !v.aCiel && v.forme === "escalier") _cadreRond(v, lots, trav, p0);
     else if (v.passage && !v.aCiel && v.margelle && v.margelle.ferme && v.sol && !trav) _cadreFerme(v, lots, Q);
     else if (v.passage && !v.aCiel) {
       // Cadre doré au sol autour de la bouche (accent sombre, non éclairé : lisible hors du faisceau).
-      const or = _couleurFixe(_jetonsSombres().accent), y = 0.025;
+      const or = _couleurFixe(_jetonsSombres().accent), y = 0.025 + p0;
       const a1 = a + VOLUME.marge, b1 = b + VOLUME.marge, a2 = a1 + VOLUME.cadre, b2 = b1 + VOLUME.cadre;
       // Sur une margelle (_margellePuits) : posé sur sa pierre, au sol du côté de l'échelle et hors de la pierre.
       const P = v.sol && !trav && v.margelle ? v.margelle.cotes : null, haut = DIM_ACCES.margelleH + 0.005;
@@ -2497,7 +2499,8 @@
   // Relevé (etat().volumes > marches) : { haut, bas : { n, marche, dernier, H (m), delta (°), quarts } | null,
   // palier : centre [x, z] du palier du niveau, sommet : celui du palier d'arrivée de la volée qui monte, entreeBas :
   // celui de la première marche de la volée qui descend, noyau : rayon (m), noyauHaut : dessus du noyau (m),
-  // dalles : nombre de dalles posées, rampe : { barreaux, haut (m : dessus de la main courante la plus haute) } }.
+  // dalles : nombre de dalles posées, rampe : { barreaux, haut (m : dessus de la main courante la plus haute) },
+  // pied : palier du niveau (m, ≤ 0 : le fond de l'eau sous l'escalier, vue3d.js > _heliceDe) }.
   // Rampe (décision produit) : métal, au bord extérieur des marches de chaque volée (à RAMPE.retrait de la paroi de la
   // cage, même contre elle), un barreau par marche et une main courante à GARDE_CORPS.haut au-dessus de chaque marche,
   // de la première à la dernière avant le palier d'arrivée : ouverte en bas et en haut. Dessin seul (le pas ne la lit
@@ -2520,14 +2523,19 @@
       return { n: f.n, marche: hm, dernier: f.dernier, H: +f.H.toFixed(3), delta: +(f.delta * 180 / Math.PI).toFixed(3),
         quarts: f.quarts };
     };
-    const R = { haut: null, bas: null, palier: milieu(0), sommet: null, entreeBas: null, noyau: C.noyau, dalles: 0 };
-    let y0 = 0, y1 = v.aCiel === "zone" ? -0.002 : 0;
+    const R = { haut: null, bas: null, palier: milieu(0), sommet: null, entreeBas: null, noyau: C.noyau, dalles: 0,
+      pied: H.pied };
+    // Pied dans l'eau (vue3d.js > _heliceDe) : la volée qui monte part de p0, le fond de l'eau sous l'escalier.
+    const p0 = H.pied;
+    let y0 = p0, y1 = v.aCiel === "zone" ? -0.002 : p0;
     if (H.haut) {
       const f = H.haut, fin = d + (f.n - 1) * f.delta;
-      for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, k * hm);
+      // Palier du niveau au fond de l'eau : une dalle sous les pieds, là où le fond descend encore autour de lui.
+      if (p0 < 0) dalle(-d, d, p0);
+      for (let k = 1; k < f.n; k++) dalle(d + (k - 1) * f.delta, d + k * f.delta, p0 + k * hm);
       // Palier d'arrivée, 2 mm sous le sol du niveau du dessus (pas de scintillement avec lui quand il est montré).
-      dalle(fin, fin + C.palier, f.H - 0.002);
-      y1 = f.H - 0.002;
+      dalle(fin, fin + C.palier, p0 + f.H - 0.002);
+      y1 = p0 + f.H - 0.002;
       R.haut = rel(f);
       R.sommet = milieu(fin + d);
     }
@@ -2540,7 +2548,7 @@
       R.entreeBas = milieu(-d - f.delta / 2);
     }
     if (!H.haut && !H.bas) { v.relMarches = R; return; }
-    R.rampe = _rampeColimacon(v, lot, Q, H);
+    R.rampe = _rampeColimacon(v, lot, Q, H, p0);
     const noyau = [];
     for (let k = 0; k < C.cotesNoyau; k++) {
       const a = 2 * Math.PI * k / C.cotesNoyau;
@@ -2554,7 +2562,7 @@
 
   // Rampe des volées du colimaçon de v (contrat : _colimacon), dans `lot` → relevé { barreaux, haut }.
   const RAMPE = { retrait: 0.06, barreau: 0.012, main: 0.022 };
-  function _rampeColimacon(v, lot, Q, H) {
+  function _rampeColimacon(v, lot, Q, H, p0) {
     const C = COLIMACON, hm = C.marche, d = C.palier / 2, r = v.a - RAMPE.retrait, haut = GARDE_CORPS.haut;
     const metal = _couleurFixe(COULEUR_METAL), out = { barreaux: 0, haut: null };
     const pt = function (a, y) {
@@ -2574,7 +2582,7 @@
       });
     };
     const monte = [], descend = [];
-    if (H.haut) for (let k = 1; k < H.haut.n; k++) monte.push([d + (k - 0.5) * H.haut.delta, k * hm]);
+    if (H.haut) for (let k = 1; k < H.haut.n; k++) monte.push([d + (k - 0.5) * H.haut.delta, (p0 || 0) + k * hm]);
     if (H.bas) {
       for (let j = 1; j < H.bas.n; j++) descend.push([-d - (j - 0.5) * H.bas.delta, -H.bas.H + (H.bas.n - j) * hm]);
     }
@@ -2613,7 +2621,9 @@
     // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie), même sous
     // notre plafond (niveau du dessus entremêlé) ; sans niveau de ce côté, VOLUME.long.
     const cime = Number.isFinite(X.haut) ? Math.max(X.haut, 0) : h + L;
-    const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L) : 0;
+    // Pied dans l'eau (vue3dNiveaux.js > _etenduePassage) : X.bas et X.pied sont au fond de l'eau.
+    const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L)
+      : Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
     const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? 1 : 0) : 1;
     const yR = bornes ? bornes[1] : v.plafond ? cime : 0;
     for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) {
@@ -2703,7 +2713,7 @@
   // Cadre doré rond autour de la bouche d'un escalier (cage ronde : _contourCage), de VOLUME.marge à VOLUME.marge +
   // VOLUME.cadre de son bord, un morceau par pas de l'arc de la margelle (MARGELLE.arc) : posé sur la pierre d'une
   // margelle ronde (_margellePuits), au sol ailleurs (ouverture, sans margelle).
-  function _cadreRond(v, lots, trav) {
+  function _cadreRond(v, lots, trav, p0) {
     const Q = _repere(v), or = _couleurFixe(_jetonsSombres().accent), T = 2 * Math.PI;
     const r1 = v.a + VOLUME.marge, r2 = r1 + VOLUME.cadre, haut = DIM_ACCES.margelleH + 0.005;
     const M = v.sol && !trav && v.margelle && v.margelle.forme === "rond" ? v.margelle : null;
@@ -2714,7 +2724,7 @@
       return M.arcs.some(function (q) { return w >= q.a0 - 1e-9 && w <= q.a1 + 1e-9; });
     };
     for (let i = 0; i < n; i++) {
-      const u = T * i / n, w = T * (i + 1) / n, y = surPierre((u + w) / 2) ? haut : 0.025;
+      const u = T * i / n, w = T * (i + 1) / n, y = surPierre((u + w) / 2) ? haut : 0.025 + (p0 || 0);
       const P = function (r, z) { return Q(r * Math.cos(z), r * Math.sin(z)); };
       _quadPlat(lots.lumineux, _sensPositif([P(r1, u), P(r2, u), P(r2, w), P(r1, w)]), y, or);
     }

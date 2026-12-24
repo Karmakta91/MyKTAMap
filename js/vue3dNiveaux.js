@@ -21,12 +21,13 @@
     _pointsMontres, _premierTag, _prisme, _razCompteurs, _reindexer, _rendrePlaque, _sceneChangee, _segmentsChatiere,
     _sigFiltres, _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _gererTuiles, _hauteurDuNiveau, _horsTrace,
-    _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas, _niveauxEdition, _objetVu, _ouvrirFiche,
+  let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau, _gererTuiles, _hauteurDuNiveau,
+    _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas, _niveauxEdition, _objetVu,
+    _ouvrirFiche,
     _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons, _traceEnCours;
-  V.aLier.push(function () { ({ _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _gererTuiles,
-    _hauteurDuNiveau, _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas, _niveauxEdition,
-    _objetVu, _ouvrirFiche, _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons,
+  V.aLier.push(function () { ({ _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau,
+    _gererTuiles, _hauteurDuNiveau, _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas,
+    _niveauxEdition, _objetVu, _ouvrirFiche, _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons,
     _traceEnCours } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -2362,6 +2363,8 @@
     };
     // Champs de place d'un volume posé en `pl` (px, ang) ; `panneau` : le panneau du POI suit ce volume.
     const placer = function (v, pl, dim, p, src, panneau) {
+      // Pied dans l'eau (contrat : _etenduePassage), avant la vis (_heliceDe) : à la place du volume.
+      if (v.moyen && !v.acces && !v.chatiere) _piedDansEau(v, pl.x / e.sc, pl.y / e.sc);
       v.cote = pl.paroi || 0;
       v.appui = !v.surParoi ? null : pl.structure ? "structure" : "paroi";
       v.point = src;
@@ -2454,19 +2457,42 @@
 
   // Étendue verticale (m, repère du niveau de la scène) d'un passage vers les niveaux qu'il relie : `bas` = sol du niveau
   // lié le plus proche au-dessous, `basParoi` = son plafond, `haut` = sol du niveau lié le plus proche au-dessus,
-  // `niveauHaut`, `niveauBas` = ces niveaux (null sans niveau de ce côté). ⚠️ contrat (décision produit) : puits, escalier et échelle
-  // vont d'un niveau à l'autre à leur altitude réelle (_altitudeVoisin : la même que les niveaux voisins montrés) ; vers
-  // le haut, le sommet du conduit suit _sommetPlafond ; jamais une géométrie inversée sur des données incohérentes.
+  // `niveauHaut`, `niveauBas` = ces niveaux (null sans niveau de ce côté), `basFin` = le passage s'arrête à ce niveau
+  // (aucun niveau lié plus bas). ⚠️ contrat (décision produit) : puits, escalier et échelle vont d'un niveau à l'autre
+  // à leur altitude réelle (_altitudeVoisin : la même que les niveaux voisins montrés) ; vers le haut, le sommet du
+  // conduit suit _sommetPlafond ; jamais une géométrie inversée sur des données incohérentes.
+  // ⚠️ contrat (décision produit) — pied dans l'eau (_piedDansEau, tous crans) : le bas d'un passage qui part d'un
+  // niveau ayant de l'eau à sa place est le FOND de cette eau, pas sa surface (le sol du niveau) — `pied` (m, ≤ 0) au
+  // niveau de la scène quand le passage ne fait qu'en monter, et `bas` abaissé du fond de l'eau du niveau lié dessous
+  // quand le passage s'y arrête (`basFin`). Un passage qui traverse un niveau en eau (lié au-dessus et au-dessous) y
+  // garde son palier au sol. Le ciel de l'eau est ouvert au droit du passage (vue3dEau.js > _passagesCiel) ; à pied, la
+  // vis part du fond (vue3d.js > _heliceDe). Le fond est celui des eaux montrées par les filtres, que le niveau soit
+  // montré ou non (vue3dEau.js > _fondEauNiveau) : la vis est la même vue des deux niveaux.
   function _etenduePassage(autres) {
-    const out = { bas: null, basParoi: null, haut: null, niveauHaut: null, niveauBas: null };
+    const out = { bas: null, basParoi: null, haut: null, niveauHaut: null, niveauBas: null, basFin: false, pied: 0 };
+    let dessous = 0;
     autres.forEach(function (n) {
       const a = _altitudeVoisin(n);
       if (a.dessus) { if (out.haut === null || a.dy < out.haut) { out.haut = a.dy; out.niveauHaut = n; } }
-      else if (out.bas === null || a.dy > out.bas) {
-        out.bas = a.dy; out.basParoi = a.dy + _hauteurDuNiveau(n); out.niveauBas = n;
+      else {
+        dessous++;
+        if (out.bas === null || a.dy > out.bas) {
+          out.bas = a.dy; out.basParoi = a.dy + _hauteurDuNiveau(n); out.niveauBas = n;
+        }
       }
     });
+    out.basFin = dessous === 1;
     return out;
+  }
+
+  // Pied du passage `v` dans l'eau, place (x, z) m (contrat : _etenduePassage) : v.ext.pied et v.ext.bas.
+  function _piedDansEau(v, x, z) {
+    const X = v.ext, e = _e;
+    if (!X || typeof _fondEauNiveau !== "function" || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    if (v.plafond && !v.sol && Number.isInteger(e.niveau)) X.pied = _fondEauNiveau(e.niveau, x, z);
+    if (v.sol && X.basFin && Number.isInteger(X.niveauBas) && Number.isFinite(X.bas)) {
+      X.bas += _fondEauNiveau(X.niveauBas, x, z);
+    }
   }
 
   // ⚠️ contrat (décision produit) : un puits ouvert au jour (peo, eso au plus haut de leurs niveaux : `ciel` de

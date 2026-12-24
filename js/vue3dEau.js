@@ -9,8 +9,9 @@
 // en pierre mouillée), surface animée et fond à caustiques (matériaux), vue sous l'eau, cadence de l'animation. Partie
 // de la vue 3D : espace partagé et contrats en tête de vue3d.js.
 // Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
-// _fondSous, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau, _lisserOeilEau, _cielIci,
-// _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche, _horsEaux, _plongerDansEau.
+// _fondSous, _fondEauNiveau, _passageOuvert, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau,
+// _lisserOeilEau, _cielIci, _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche,
+// _horsEaux, _plongerDansEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
 // matériau gardé d'un ancien contexte WebGL ne se recompile pas.
@@ -21,9 +22,10 @@
 
   const V = window.KtaVue3DInterne;
   const { BLANC, GABARIT, Lot, MASSE, ORDRE_SOL, SOL, _altitudeVoisin, _anneau, _basDalleEntre, _bitsPlansDe, _boucle,
-    _caseDe, _collecter, _dansRing, _deboucheOuvert, _debouchesEmpruntes, _decouperCase, _dessus, _epDalleEntre,
-    _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _pentesDuNiveau, _perce, _polysPerces, _sigFiltres,
-    _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surPente, _tab, _toitDebouche, _videDe, _zoneSurNiveau } = V;
+    _caseDe, _collecter, _contour, _dansRing, _deboucheOuvert, _debouchesEmpruntes, _decouperCase, _dessus,
+    _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _paroiTexturee, _pentesDuNiveau,
+    _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surPente,
+    _tab, _toitDebouche, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
   V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
@@ -65,6 +67,12 @@
   // trou n'est pas dessiné au-dessus (_eauxSousDebouche) ; sous le trou, ni siphon ni descente anticipée ne bornent
   // l'œil (_cielIci, _lisserOeilEau). Tombé par le trou, la caméra plonge depuis sa hauteur de chute à
   // EAU.plongeon m/s (_plongerDansEau).
+  // Passage au pied dans l'eau (décision produit, tous crans) : un escalier, un puits à échelons ou à corde qui monte
+  // depuis l'eau part de son FOND (vue3dNiveaux.js > _etenduePassage) ; le ciel du bassin est ouvert sur sa bouche et
+  // son puits a ses parois, du ciel au plafond qu'il remplace (_passagesCiel, _paroisPassage), vu des deux niveaux (un
+  // voisin construit lit les passages du niveau actif qui descendent jusqu'à lui). Au droit de la bouche, ni siphon ni
+  // descente anticipée ne bornent l'œil (_passageOuvert) ; sur la vis, la tête sort de l'eau avec les marches
+  // (_teteSousEau) et la caméra n'est pas lissée (_lisserOeilEau) : la vis l'est déjà.
   // Tête sous l'eau : dans une eau de plus de EAU.plonge m au centre, l'œil plonge en proportion de la profondeur
   // locale jusqu'à EAU.tete m sous la surface au fond (noyée : sous son ciel), sans à-coup (jamais posé au ras de
   // l'eau) ; brouillard à la teinte de l'eau, lampe atténuée et plus courte (_brumeEau, EAU.lampe).
@@ -657,7 +665,16 @@
   function _bassinsDe(n) {
     const e = _e;
     if (n === e.niveau) return _bassinsConnus();
-    if (!_bitsPlansDe(n) || !_structuresZonesMontrees().zones.some(function (z) {
+    if (!_bitsPlansDe(n)) return [];
+    return _bassinsAuNiveau(n);
+  }
+
+  // Bassins du niveau `n` calculés dans son contexte, montré ou non depuis la scène (le fond d'un débouché :
+  // _bassinsDe ; le pied d'un passage : _fondEauNiveau) ; aucun sans eau montrée par les filtres à ce niveau.
+  function _bassinsAuNiveau(n) {
+    const e = _e;
+    if (n === e.niveau) return _bassinsConnus();
+    if (!_structuresZonesMontrees().zones.some(function (z) {
       return !!z && z.type === "eau" && _zoneSurNiveau(z, n);
     })) return [];
     const v = (e.voisins || []).filter(function (o) { return o.niveau === n && Array.isArray(o.pentes); })[0];
@@ -669,6 +686,103 @@
     } finally {
       Object.keys(garde).forEach(function (k) { e[k] = garde[k]; });
     }
+  }
+
+  // Fond (m, ≤ 0, repère du niveau `n`) de l'eau du niveau `n` en (x, z) m : le plus bas des bassins qui contiennent
+  // le point (hors de la part d'une eau de rang plus haut) ; 0 hors de toute eau. Pied d'un passage (contrat : EAU,
+  // passages ; vue3dNiveaux.js > _etenduePassage).
+  function _fondEauNiveau(n, x, z) {
+    const L = _bassinsAuNiveau(n);
+    let f = 0;
+    for (let i = 0; i < L.length; i++) {
+      const m = L[i];
+      if (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1 || !_dansRing(m.ring, x, z) || _eauCouvre(m, x, z)) continue;
+      f = Math.min(f, _solBassin(m, x, z));
+    }
+    return f;
+  }
+
+  // Passages qui percent le ciel du bassin `m` (contrat : EAU, passages) → [{ m: { ring, x0, z0, x1, z1, perces },
+  // toit }] (la forme de _puitsSur, pour _horsPuits) : au niveau actif, ses passages qui montent (escalier, puits à
+  // échelons ou à corde, puits de surface ; ni accès, ni aération, ni chatière, ni puits traversant) ; à un voisin
+  // construit, ceux du niveau actif qui descendent jusqu'à lui. Contour de la bouche (vue3dObjets.js > _contour),
+  // gardé sur le volume (v.ringCiel).
+  function _passagesCiel(m) {
+    const e = _e, out = [], actif = e.niveau === e.sceneNiveau;
+    (e.volPassages || []).forEach(function (v) {
+      if (!_perceCiel(v) || !(actif ? v.plafond : v.sol && (v.ext || {}).niveauBas === e.niveau)) return;
+      if (v.cx + v.r < m.x0 || v.cx - v.r > m.x1 || v.cz + v.r < m.z0 || v.cz - v.r > m.z1) return;
+      const q = _bouchePassage(v);
+      if (q.ring.some(function (p) { return _dansRing(m.ring, p[0], p[1]); }) || _dansRing(m.ring, v.cx, v.cz)) {
+        out.push({ m: q, toit: Infinity });
+      }
+    });
+    return out;
+  }
+
+  function _perceCiel(v) {
+    return v.genre === "poi" && !!v.moyen && !v.acces && !v.chatiere && !Number.isInteger(v.traverse) &&
+      Number.isFinite(v.cx) && Number.isFinite(v.cz);
+  }
+
+  function _bouchePassage(v) {
+    if (v.ringCiel) return v.ringCiel;
+    const ring = _contour(v), bo = _boite(ring);
+    v.ringCiel = { ring: ring, x0: bo[0], z0: bo[1], x1: bo[2], z1: bo[3], perces: { tout: true } };
+    return v.ringCiel;
+  }
+
+  // Passage du niveau actif qui perce le ciel d'une eau en (x, z) m (_passagesCiel), ou null : le plafond y est ouvert
+  // vers le haut, comme sous un débouché (vue3d.js > _videMasse ; _cielIci, _lisserOeilEau).
+  function _passageOuvert(x, z) {
+    const e = _e, l = (e && e.volPassages) || [];
+    for (let i = 0; i < l.length; i++) {
+      const v = l[i];
+      if (!v.plafond || !_perceCiel(v) || Math.abs(x - v.cx) > v.r || Math.abs(z - v.cz) > v.r) continue;
+      if (_dansRing(_bouchePassage(v).ring, x, z)) return v;
+    }
+    return null;
+  }
+
+  // Parois du puits d'un passage `q` (_passagesCiel) dans le bassin `m` : le long de sa bouche, du ciel du bassin
+  // (_cielBassin) au plafond qu'il remplace (celui du niveau, ou la face du dessous de la dalle d'un entremêlé du
+  // dessus : là où les parois du volume du passage reprennent, vue3dObjets.js > _puits), tournées vers le puits, par
+  // morceaux de EAU.paroi m, là où la bouche est dans ce bassin (hors de la part d'une eau de rang plus haut).
+  // Noyée : dans `lot`, le ciel mouillé (coordonnées de texture du plafond) ; ailleurs, dans `paroi` (matériau des
+  // parois, coordonnées en mètres), pierre assombrie de EAU.mouille comme sous l'eau (_paroiSousEau). 🩸 Le matériau
+  // du plafond, sans couleur par sommet, brûlait de blanc ces faces verticales face à la lampe.
+  function _paroisPassage(lot, paroi, m, q) {
+    const e = _e, ring = q.m.ring, noyee = m.eau.noyee, gm = noyee ? SOL.m : 1, L = noyee ? lot : paroi;
+    const k = noyee ? 1 : EAU.mouille, col = { r: BLANC.r * k, g: BLANC.g * k, b: BLANC.b * k };
+    let aire = 0, n = 0;
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], b = ring[(k + 1) % ring.length];
+      aire += a[0] * b[1] - b[0] * a[1];
+    }
+    const sg = aire > 0 ? 1 : -1;
+    const toit = function (x, z) {
+      return Math.min(m.eau.h, typeof _basDalleEntre === "function" ? _basDalleEntre(x, z) : Infinity);
+    };
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], b = ring[(k + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) continue;
+      const ox = sg * dz / l, oz = -sg * dx / l, nb = Math.max(1, Math.ceil(l / EAU.paroi));
+      const u0 = (a[0] * dx + a[1] * dz) / l;
+      for (let j = 0; j < nb; j++) {
+        const ax = a[0] + dx * j / nb, az = a[1] + dz * j / nb;
+        const bx = a[0] + dx * (j + 1) / nb, bz = a[1] + dz * (j + 1) / nb;
+        const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+        if (!_dansRing(m.ring, cx, cz) || _eauCouvre(m, cx, cz)) continue;
+        const ta = toit(ax, az), tb = toit(bx, bz);
+        const ya = Math.min(ta, _cielBassin(m, ax, az)), yb = Math.min(tb, _cielBassin(m, bx, bz));
+        if (ta - ya < 0.01 && tb - yb < 0.01) continue;
+        const ua = u0 + l * j / nb, ub = u0 + l * (j + 1) / nb;
+        L.quad([ax, ya, az], [bx, yb, bz], [bx, tb, bz], [ax, ta, az], [-ox, 0, -oz], col,
+          [ua / gm, ya / gm, ub / gm, yb / gm, ub / gm, tb / gm, ua / gm, ta / gm]);
+        n++;
+      }
+    }
+    if (n) { const E = e.eau || (e.eau = {}); E.passages = (E.passages || 0) + n; }
   }
 
   // Bassins du niveau du dessous d'un sol abaissé qui débouche (masse `m` de vue3d.js > _masseDe) qui touchent son
@@ -909,9 +1023,10 @@
 
   // Ciel abaissé du bassin (_cielBassin), tourné vers le bas, coordonnées de texture du plafond (monde / SOL.m).
   // Sous un sol abaissé du niveau du dessus qui débouche ici, ouvert sur ses cases percées, avec les parois du puits
-  // (contrat : EAU, débouché au-dessus d'une eau).
-  function _cielEau(lot, m) {
-    const g = SOL.m, P = _puitsSur(m);
+  // (contrat : EAU, débouché au-dessus d'une eau) ; au droit d'un passage qui monte, ouvert sur sa bouche, avec les
+  // parois de son puits (contrat : EAU, passages ; `paroi` : _paroisPassage).
+  function _cielEau(lot, m, paroi) {
+    const g = SOL.m, Q = _passagesCiel(m), P = _puitsSur(m).concat(Q);
     const poser = function (a, b, c) {
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
       let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
@@ -934,11 +1049,11 @@
         });
       });
     });
-    P.forEach(function (q) { _paroisPuits(lot, m, q); });
+    P.forEach(function (q) { if (Q.indexOf(q) >= 0) _paroisPassage(lot, paroi, m, q); else _paroisPuits(lot, m, q); });
   }
 
-  // Zone d'eau `z` dessinée en bassin dans les lots `L` { trous, fond, surface, ciel, mouille } → false sans bassin
-  // (l'appelant pose la nappe). Le sol et le plafond du niveau (ou du voisin construit, e.bitsPlans) sont troués sur
+  // Zone d'eau `z` dessinée en bassin dans les lots `L` { trous, fond, surface, ciel, mouille, paroi } (_lotsEau) →
+  // false sans bassin (l'appelant pose la nappe). Le sol et le plafond du niveau (ou du voisin construit, e.bitsPlans) sont troués sur
   // le contour par le gabarit, comme un sol abaissé ; le plafond remplacé par le ciel qui suit le fond (noyée : en
   // pierre mouillée, lot `mouille`).
   function _eauCreusee(z, L) {
@@ -950,7 +1065,7 @@
     const n = _maillageMasse(L.fond, m, BLANC, true, SOL.m);
     _surfaceEau(L.surface, m, _couleurEau(z));
     const ciel = m.eau.noyee ? L.mouille : L.ciel;
-    if (ciel) { trou(bits.plafond, e.hauteur); _cielEau(ciel, m); }
+    if (ciel) { trou(bits.plafond, e.hauteur); _cielEau(ciel, m, L.paroi || ciel); }
     const E = e.eau || (e.eau = {});
     E.dessinees = (E.dessinees || 0) + 1;
     E.triangles = (E.triangles || 0) + n;
@@ -1264,8 +1379,9 @@
     return M;
   }
 
-  // Lots d'eau d'une tuile posés dans son groupe : fond (famille « sol », comme un sol abaissé), ciel abaissé et ciel
-  // mouillé d'une noyée (famille « plafond » : cachés en vue d'édition), surface (transparente, après les opaques).
+  // Lots d'eau d'une tuile posés dans son groupe : fond (famille « sol », comme un sol abaissé), ciel abaissé, ciel
+  // mouillé d'une noyée et parois des puits des passages (famille « plafond » : cachés en vue d'édition), surface
+  // (transparente, après les opaques).
   // `ajouter` : la fonction de la tuile ; les maillages animés sont notés sur la tuile (t.eau : _eauEnVue).
   function _poserEau(t, groupe, L, ajouter) {
     t.eau = null;
@@ -1274,13 +1390,14 @@
     ajouter(L.fond, M.fondEau, ORDRE_SOL, "sol");
     if (L.ciel.plein()) ajouter(L.ciel, _matsPente().plafond, 0, "plafond");
     if (L.mouille.plein()) ajouter(L.mouille, M.cielMouille, 0, "plafond");
+    if (L.paroi && L.paroi.plein()) { _paroiTexturee(); ajouter(L.paroi, _e.mats.paroi, 0, "plafond"); }
     ajouter(L.surface, M.eauVive, 2, "eau");
     t.eau = groupe.children.slice(avant).filter(function (o) { return o.material === M.eauVive || o.material === M.fondEau; });
   }
 
   // Lots d'eau neufs d'une tuile (avec les trous du gabarit de la tuile).
   function _lotsEau(trous) {
-    return { trous: trous, fond: new Lot(), surface: new Lot(), ciel: new Lot(), mouille: new Lot() };
+    return { trous: trous, fond: new Lot(), surface: new Lot(), ciel: new Lot(), mouille: new Lot(), paroi: new Lot() };
   }
 
   // ── Animation ───────────────────────────────────────────────────────────────────────────────────────
@@ -1350,13 +1467,16 @@
 
   // Abaissement (m, ≥ 0) à AJOUTER à celui déjà appliqué (`baisse`, m : masse, chatière) en (x, z) m : la tête
   // plonge en proportion de la profondeur locale (_plongeeFond au centre), si bien que l'œil descend avec le fond,
-  // sans à-coup, jusqu'à EAU.tete sous la surface (contrat : EAU). Note e.dansEau (pieds dans un bassin).
+  // sans à-coup, jusqu'à EAU.tete sous la surface (contrat : EAU). Note e.dansEau (pieds dans un bassin). Sur les
+  // marches d'un colimaçon qui monte de l'eau (vue3d.js > _surColimacon) : en proportion de la hauteur des marches
+  // sous la surface, la tête sort de l'eau en gravissant la vis (contrat : EAU, passages).
   function _teteSousEau(x, z, baisse) {
     const e = _e, q = e.masses && e.masses.length && e.massesNiveau === e.niveau ? _masseSous(x, z) : null;
     const m = q && q.m && q.m.eau ? q.m : null;
     e.dansEau = m;
     if (!m || !(m.H < 0)) return 0;
-    return Math.max(0, _plongeeFond(m) * Math.min(1, q.sol / m.H) - (baisse || 0));
+    const c = _surColimacon(), sol = c ? Math.min(c.vu, 0) : q.sol;
+    return Math.max(0, _plongeeFond(m) * Math.min(1, sol / m.H) - (baisse || 0));
   }
 
   // Hauteur d'yeux `y` (m, repère du niveau) en (x, z) m, lissée dans l'eau : la caméra ne monte ni ne descend de plus
@@ -1371,8 +1491,9 @@
     // Noyée : œil jamais au-dessus de sa descente anticipée (_descenteNoyee) ; depuis un bord commun avec une eau à
     // l'air, la sienne (_descentePartage) — le plus haut des deux, comme son ciel.
     const D = m && m.eau && m.eau.descente, DP = D && m.eau.descentePartage;
-    // Sous un débouché qui perce : ciel ouvert, aucune descente anticipée (contrat : EAU, débouché).
-    if (D && !_deboucheOuvert(x, z)) {
+    // Sous un débouché qui perce ou au droit d'un passage qui monte : ciel ouvert, aucune descente anticipée (contrat :
+    // EAU, débouché, passages).
+    if (D && !_deboucheOuvert(x, z) && !_passageOuvert(x, z)) {
       let p = _plafondDe(D, _distRive(m, x, z));
       if (DP) p = Math.max(p, _plafondDe(DP, _distMorceaux(m.eau.cielSources, x, z)));
       y = Math.min(y, (dy0 || 0) + p);
@@ -1380,7 +1501,9 @@
     // 🩸 Niveau changé (L.niveau) : la hauteur exacte, comme un saut. Un 🪜 garde la place : sorti d'une eau par
     // l'échelle, l'œil partait de sa hauteur dans l'eau, repère du niveau quitté, et se relevait lentement au-dessus.
     const autre = !!L && L.niveau !== e.niveau;
-    if (e.vue === "plongee" || (!e.dansEau && (!L || autre || Math.abs(L.y - y) < 1e-3))) {
+    // 🩸 Sur les marches d'un colimaçon (vue3d.js > _surColimacon) : la hauteur exacte, la vis est déjà lissée ;
+    // bornée à EAU.oeilPente par mètre, la caméra traînait derrière les marches et sautait à la bascule de niveau.
+    if (e.vue === "plongee" || _surColimacon() || (!e.dansEau && (!L || autre || Math.abs(L.y - y) < 1e-3))) {
       e.oeilEau = null;
       return y;
     }
@@ -1430,11 +1553,12 @@
     e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true, niveau: e.niveau };
   }
 
-  // Ciel (m) d'une noyée sous les pieds en (x, z) m ; Infinity ailleurs, et sous un débouché qui perce (ciel ouvert :
-  // contrat EAU, débouché) — borne de _lisserOeilEau.
+  // Ciel (m) d'une noyée sous les pieds en (x, z) m ; Infinity ailleurs, sous un débouché qui perce et au droit d'un
+  // passage qui monte (ciel ouvert : contrat EAU, débouché, passages) — borne de _lisserOeilEau.
   function _cielIci(x, z) {
     const m = _e.dansEau;
-    return m && m.eau && m.eau.noyee && !_deboucheOuvert(x, z) ? _cielBassin(m, x, z) : Infinity;
+    if (!m || !m.eau || !m.eau.noyee || _deboucheOuvert(x, z) || _passageOuvert(x, z)) return Infinity;
+    return _cielBassin(m, x, z);
   }
 
   // Caméra placée à `y` m (repère du niveau), à hauteur d'yeux : sous la surface d'un bassin, la vue passe sous
@@ -1475,6 +1599,7 @@
         teinte: (function (c) { return [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)]; })(_teinteEau(m, x, z)) } : null,
       sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0,
       dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, puits: E.puits || 0,
+      passages: E.passages || 0,
       ms: +(E.ms || 0).toFixed(1),
       anime: { vue: !!E.vue, minuterie: !!E.minuterie, images: E.images || 0, ips: EAU.ips,
         temps: +_tempsEau().value.toFixed(3) },
@@ -1486,7 +1611,7 @@
   }
 
   Object.assign(V, { EAU, _arreterEau, _bassinDe, _bassinsDuNiveau, _bordEau, _brumeEau, _cielBassin, _eauCouvre,
-    _eauCreusee, _eauDecoupe, _eauxSousDebouche, _etatEau, _cielIci, _horsEaux, _lisserOeilEau, _lotsEau, _majEau,
-    _majSousEau, _paroiSousEau, _fondSous, _nappe, _planifierEau, _plongerDansEau, _poserEau, _solBassin,
-    _teteSousEau });
+    _eauCreusee, _eauDecoupe, _eauxSousDebouche, _etatEau, _cielIci, _fondEauNiveau, _horsEaux, _lisserOeilEau,
+    _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
+    _poserEau, _solBassin, _teteSousEau });
 })();
