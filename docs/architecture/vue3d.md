@@ -1650,7 +1650,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   de l'écran. Sous un débouché qui perce (`_deboucheOuvert`), ni le ciel d'une noyée ni sa descente anticipée ne
   bornent l'œil (`_cielIci`) : on y voit le trou. **Plongeon** (`_plongerDansEau`) : tombé dans l'eau par un
   débouché, la caméra part de sa hauteur de chute et descend à `EAU.plongeon` (2 m/s) jusqu'à sa hauteur dans l'eau,
-  sans attendre le repos. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de
+  sans attendre le repos ; de même, entré dans l'eau d'un pas depuis plus haut (par-dessus le front d'un sol abaissé
+  qui la porte : la place est dans le bassin, rien ne chute), elle plonge depuis sa dernière hauteur à l'air
+  (`_lisserOeilEau`, `e.oeilAir`), jamais posée d'un coup de toute la hauteur du front. **Lissage** (`_lisserOeilEau`, dans l'eau seulement) : la caméra ne monte ni ne descend de
   plus de `EAU.oeilPente` (0,48 m) par mètre parcouru — sans effet sur une berge à 18°, il tient la caméra sur une
   berge à 30° d'une zone courte ; arrêté plus de `EAU.oeilRepos` (0,3 s), elle rejoint sa hauteur à
   `EAU.oeilVitesse` (0,4 m/s), temps compté depuis la fin du délai (une image lente n'y ajoute pas le délai) ; jamais
@@ -1740,7 +1742,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   surface première face vue d'en haut (ni fond du creux ni nappe au-dessus), fond creusé dessous, sec sur la rampe et
   hors du creux, hauteur libre du creux gardée en « Toujours », plafond du lieu en « Noyée seule », siphon de la Noyée
   sous la surface du creux (passage ≥ 0,8 m) ; à pied (mixte) du sol du niveau par la rampe au cœur de la profonde,
-  sans chute ni saut, tête sous l'eau ; deux niveaux (mixte, structures) : fond borné par la roche au-dessus du
+  sans chute ni saut, tête sous l'eau ; par-dessus le front du creux dans l'eau qui déborde : la caméra plonge (0,2 m
+  au plus par 0,1 m de marche) ; deux niveaux (mixte, structures) : fond borné par la roche au-dessus du
   niveau du dessous, flaque dans un sol abaissé qui débouche = nappe, niveau noyé qui l'emporte. **Eau sous un niveau entremêlé** (§ 61 quater,
   `sectionNoyeeEntremeles`, seule : `KTA_V3D_SEUL=noyee-entremeles`, Chromium) : Noyée (avec et sans débouché
   au-dessus), Profonde et Flaque (avec et sans débouché) au niveau du dessous ; rayons verticaux : vu du dessus, son

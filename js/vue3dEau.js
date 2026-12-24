@@ -1844,7 +1844,8 @@
   // arrêté plus de
   // EAU.oeilRepos s, elle rejoint sa hauteur à EAU.oeilVitesse m/s. Bornes : `bas` (sol + marge) et `haut` (ciel d'une
   // noyée), jamais franchies. Hors de l'eau, rattrapée, ou déplacée de plus de EAU.oeilSaut m d'un coup (placée,
-  // niveau changé) : la hauteur exacte. Vue d'édition : jamais lissée.
+  // niveau changé) : la hauteur exacte ; entrée d'un pas depuis plus haut (front d'un creux) : le plongeon. Vue
+  // d'édition : jamais lissée.
   function _lisserOeilEau(x, z, y, bas, haut, dy0) {
     const e = _e, L = e.oeilEau, t = performance.now(), m = e.dansEau;
     // Noyée : œil jamais au-dessus de sa descente anticipée (_descenteNoyee) ; depuis un bord commun avec une eau à
@@ -1864,10 +1865,21 @@
     // bornée à EAU.oeilPente par mètre, la caméra traînait derrière les marches et sautait à la bascule de niveau.
     if (e.vue === "plongee" || _surColimacon() || (!e.dansEau && (!L || autre || Math.abs(L.y - y) < 1e-3))) {
       e.oeilEau = null;
+      e.oeilAir = e.dansEau || e.vue === "plongee" ? null : { x: x, z: z, y: y, niveau: e.niveau };
       return y;
     }
     const d = L && !autre ? Math.hypot(x - L.x, z - L.z) : Infinity;
     if (d > EAU.oeilSaut) {
+      // ⚠️ contrat : entré dans l'eau d'un pas depuis plus haut (par-dessus le front du sol abaissé qui la porte : la
+      // place est dans le bassin, rien ne chute, vue3dDeplacement.js > _chuteDepuis), la caméra plonge depuis sa
+      // dernière hauteur à l'air, comme tombée d'un débouché (_plongerDansEau). 🩸 Posée d'un coup à sa hauteur dans
+      // l'eau, elle sautait de toute la hauteur du front.
+      const A = L ? null : e.oeilAir;
+      e.oeilAir = null;
+      if (A && A.niveau === e.niveau && Math.hypot(x - A.x, z - A.z) <= EAU.oeilSaut && A.y - y > MASSE.marche) {
+        e.oeilEau = { x: A.x, z: A.z, y: A.y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true, niveau: e.niveau };
+        return _lisserOeilEau(x, z, y, bas, haut, dy0);
+      }
       e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, niveau: e.niveau };
       return y;
     }
