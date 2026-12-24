@@ -15073,6 +15073,140 @@ async function sectionSiphonPassagesCas(nav, cfg) {
   }
 }
 
+// ── 61 octies. Remonter au bord du trou en rendu mixte (vue3dDeplacement.js > _ciblesProches, _bordDebouche ;
+// KTA_V3D_SEUL=remonter-mixte, ou =restes-trou avec les §§ 61 nonies et decies) ─────────────────────────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 5 m au-dessus de celui du 0 (séparés). Au +1, une
+// galerie est-ouest (z = 0, paroi du tube à 1,25 m de l'axe) ; au 0, une galerie est-ouest et une nord-sud
+// (x = 7,5) qui passent sous le sol abaissé qui débouche du +1. Debout au 0 dans le trou, loin de tout passage, la
+// boîte 🪜 propose de remonter, on la touche :
+// - A, trou plus large que la galerie du +1 (x ∈ [6, 9], z ∈ [−3, 3]), près de son bord nord (7,5 ; 2,4) : en face,
+//   0,7 m hors du contour, c'est la roche entre les parois du tube en mixte et en galerie, et aucun autre bord libre
+//   n'est à moins de 2 m : pas d'invite ; en structures, le sol du +1 est libre partout : invite, posé en face ;
+// - B, bord sud du trou à 0,45 m de l'axe (x ∈ [6, 9], z ∈ [−0,45 ; 3]), près de lui (7,5 ; −0,2) : en face, 0,7 m
+//   hors du contour, la place serait à 10 cm de la paroi du tube (trois rendus).
+// Exigé, invite proposée : au +1 à chaque image, hors du contour, sur un sol libre pour la règle du pas du rendu, comme
+// à pied — en mixte, dans un tube ou une chambre (pas dans la roche entre ses parois, à moins de 6 m d'un axe), et le
+// corps (rayons de 0,4 m) ne touche aucune paroi ni structure ; puis 2 m de marche sans refus le long de la galerie, du
+// côté qui s'éloigne du trou.
+async function sectionRemonterMixte(nav) {
+  const nom = "§ 61 octies ";
+  console.log("§ 61 octies — remonter au bord du trou en rendu mixte : posé sur un sol libre");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-remonter-mixte", [0, 1], { "0": -10, "1": -5 },
+    { "0": 2.5, "1": 2.5 }, function () {});
+  const page = t.page;
+  const CAS = [
+    { cas: "A", trou: [6, -3, 9, 3], dep: [7.5, 2.4], sansInvite: ["mixte", "galerie"] },
+    { cas: "B", trou: [6, -0.45, 9, 3], dep: [7.5, -0.2], sansInvite: [] }
+  ];
+  try {
+    for (const c of CAS) {
+      await page.evaluate(function (trou) {
+        const P = window.__fxP;
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        window.ktaNiveauxOccupes = function () { return [0, 1]; };
+        window.setRoads([
+          { uid: "rd_rm_0", type: "principal", level: 0, points: [P(-20, 0), P(30, 0)] },
+          { uid: "rd_rm_0ns", type: "principal", level: 0, points: [P(7.5, -20), P(7.5, 20)] },
+          { uid: "rd_rm_1", type: "principal", level: 1, points: [P(-20, 0), P(30, 0)] }
+        ]);
+        window.setZones([{ uid: "zn_rm_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true,
+          points: rect(trou[0], trou[1], trou[2], trou[3]) }]);
+        window.setEditorPoints([]);
+        window.KtaGalerie.invalider();
+      }, c.trou);
+      for (const rendu of ["mixte", "structures", "galerie"]) {
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, G = window.KtaGalerie, C = window.APP_CONFIG, sc = C.scale;
+          window.ktaSetActiveLevel(0);
+          await window.__fxOuvrir(q.dep[0], q.dep[1], 0, 0, q.rendu);
+          K.gesteAnime(false);
+          await window.__fxImages(30);
+          const avant = K.etat();
+          const o = { depart: { niveau: avant.niveau, pos: window.__fxRel(avant.pos), passage: avant.passage } };
+          o.fait = K.changerNiveau("haut");
+          const trace = [];
+          for (let k = 0; k < 20; k++) {
+            await window.__fxImages(1);
+            const e = K.etat();
+            trace.push([e.niveau].concat(window.__fxRel(e.pos)));
+          }
+          o.trace = trace;
+          const e = K.etat();
+          o.niveau = e.niveau; o.arrivee = window.__fxRel(e.pos); o.cap = e.cap;
+          // Règle du mixte au +1 (vue3dDeplacement.js > _coince) : hors des tubes et des chambres, à moins de
+          // smartNavRadiusM d'un axe en tube = dans la roche.
+          const m = G.modele(1, true), px = e.pos.x, py = e.pos.y;
+          const R = (Number(C.smartNavRadiusM) > 0 ? Number(C.smartNavRadiusM) : 6) * sc;
+          const pp = m.plusProche(px, py, R);
+          o.mixte = { dedans: !!m.dedans(px, py), chambre: !!m.enChambre(px, py),
+            tube: !!(pp && m.tubeAu(pp.arete, pp.t)) };
+          o.roche = q.rendu === "mixte" && !o.mixte.dedans && !o.mixte.chambre && o.mixte.tube;
+          // Corps : 16 rayons de 0,4 m jugés par la règle du rendu au +1 (vue3dDeplacement.js > _juger).
+          const segs = [];
+          for (let k = 0; k < 16; k++) {
+            const a = k * Math.PI / 8;
+            segs.push([px, py, px + Math.cos(a) * 0.4 * sc, py + Math.sin(a) * 0.4 * sc]);
+          }
+          const S = window.ktaSegmentsBloquesParStructure(segs, 1, true);
+          const W = q.rendu === "galerie" ? G.segmentsBloques(segs, 1)
+            : q.rendu === "mixte" ? G.paroisBloquent(segs, 1) : segs.map(function () { return false; });
+          o.corps = segs.filter(function (s, i) { return (q.rendu !== "galerie" && S[i]) || W[i]; }).length;
+          // 2 m le long de la galerie, du côté qui s'éloigne du milieu du trou (x = 7,5) : le regard d'arrivée
+          // n'est pas jugé ici.
+          K.placer(px, py, o.arrivee[0] >= 7.5 ? 90 : 270);
+          let refus = 0;
+          for (let k = 0; k < 8; k++) { if (!K.avancer(0.25)) refus++; await window.__fxImages(1); }
+          const f = K.etat();
+          o.marche = { refus: refus, niveau: f.niveau, pos: window.__fxRel(f.pos) };
+          return o;
+        }, { rendu: rendu, dep: c.dep });
+        const tn = nom + c.cas + ", " + rendu + " : ";
+        console.log("    [" + c.cas + ", " + rendu + "] " +
+          JSON.stringify(Object.assign({}, r, { trace: r.trace.slice(0, 3) })));
+        const a = r.arrivee, tr = c.trou;
+        const horsTrou = Math.hypot(Math.max(tr[0] - a[0], 0, a[0] - tr[2]), Math.max(tr[1] - a[1], 0, a[1] - tr[3]));
+        if (c.sansInvite.indexOf(rendu) >= 0) {
+          verifier(r.depart.niveau === 0 && !r.depart.passage.visible && !r.fait &&
+            r.trace.every(function (p) { return p[0] === 0; }),
+            tn + "au 0 dans le trou, en face de la roche du +1, aucun bord libre à moins de 2 m : pas d'invite, on " +
+            "reste au 0", { depart: r.depart, fait: r.fait, trace: r.trace.slice(0, 3) });
+          continue;
+        }
+        verifier(r.depart.niveau === 0 && r.depart.passage.visible && r.depart.passage.bord,
+          tn + "au 0 dans le trou, près du bord : la boîte 🪜 propose de remonter", r.depart);
+        verifier(r.fait && r.trace.every(function (p) { return p[0] === 1; }) && horsTrou > 0.3,
+          tn + "toucher : au +1 à chaque image (20), hors du contour (" + horsTrou.toFixed(2) + " m, place " +
+          JSON.stringify(a) + ")", r.trace.slice(0, 6));
+        verifier(!r.roche && r.corps === 0, tn + "posé sur un sol libre : " + (rendu === "mixte"
+          ? "dans un tube ou une chambre du +1, pas dans la roche entre ses parois, " : "") +
+          "corps loin de toute paroi (" + r.corps + " rayon(s) de 0,4 m bloqué(s))", { mixte: r.mixte, corps: r.corps,
+          arrivee: a });
+        verifier(r.marche.refus === 0 && r.marche.niveau === 1,
+          tn + "2 m de marche le long de la galerie sans refus, au +1 (" + r.marche.refus + " refus)", r.marche);
+        if (CAPTURES) {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.evaluate(async function (q) {
+            const K = window.KtaVue3D;
+            window.ktaSetActiveLevel(0);
+            await window.__fxOuvrir(q.dep[0], q.dep[1], 0, 0, q.rendu);
+            K.gesteAnime(false);
+            await window.__fxImages(30);
+            K.changerNiveau("haut");
+            await window.__fxImages(30);
+          }, { rendu: rendu, dep: c.dep });
+          await capture(page, "remonter-" + c.cas + "-" + rendu + "-arrivee-390");
+          await page.setViewportSize({ width: 1200, height: 800 });
+        }
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
 // ── 61. Eau à sa profondeur (vue3dEau.js ; KTA_V3D_SEUL=eau, Chromium puis WebKit) : relevé FICTIF en mémoire, une
 // galerie est-ouest et sept eaux en travers (flaque, genoux-cuisses, profonde, noyée, sans cran, profonde trop courte
 // pour sa pente, une sur une masse au sol). Fond creusé à la profondeur du cran, mesuré dans la scène (rayon) dans les
@@ -25307,6 +25441,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
+      SEUL === "remonter-mixte" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
       SEUL === "colimacon" || SEUL === "colimacon-vis" || SEUL === "colimacon-plancher" || SEUL === "ciel-ouvert" ||
@@ -31913,6 +32048,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "noyee-entremeles") await sectionNoyeeEntremeles(nav);
     if (!SEUL || SEUL === "echelle-noyee") await sectionEchelleNoyee(nav);
     if (!SEUL || SEUL === "siphon-passages") await sectionSiphonPassages(nav);
+    if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "tranche-puits") await sectionTranchePuits(nav);
     if (!SEUL || SEUL === "margelle") await sectionMargelle(nav);
     if (!SEUL || SEUL === "colimacon" || SEUL === "colimacon-vis") await sectionColimacon(nav);
