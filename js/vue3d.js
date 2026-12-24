@@ -83,7 +83,8 @@
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxDuCreux, _eauxSousDebouche, _horsEaux,
+    _majEau,
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _basDalleEntre, _bitsVoisin, _bordDebouche,
     _arriveeHorsTrou, _cacheNiveau, _capArrivee,
     _centreM, _centreScene, _cleNiveau,
@@ -101,7 +102,8 @@
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxSousDebouche, _horsEaux, _majEau,
+    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxDuCreux, _eauxSousDebouche, _horsEaux,
+    _majEau,
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _appliquerPortee, _appliquerRendu, _basDalleEntre,
     _bitsVoisin,
     _arriveeHorsTrou, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
@@ -1570,7 +1572,9 @@
     // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide, sauf au droit d'un passage qui monte
     // (vue3dEau.js > _passageOuvert : ciel ouvert sur sa bouche) — le vide de la rive, celui de l'escalier à sec.
     if (q.m && q.m.eau) {
-      return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol : _videVis(x, z, dalle);
+      // Le vide de la rive : sous une dalle, compté depuis le sol où l'eau est posée (le fond d'un creux compris).
+      return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol
+        : _videVis(x, z, dalle - (q.m.eau.base || 0));
     }
     const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
     return dalle === Infinity ? v : Math.min(v, _videVis(x, z, dalle - q.sol));
@@ -1691,6 +1695,9 @@
     // Au-dessus d'une eau du niveau du dessous (contrat : DEBOUCHE) : bassins sous le contour, et le fond du trou (sol
     // du niveau du dessous) ; une pente posée plus haut garde son dessus.
     const eaux = db ? _eauxSousDebouche(m) : null, fondDb = db ? m.decale - db.D + DEBOUCHE.eps : 0;
+    // Sol abaissé qui porte une eau (vue3dEau.js > _creuxDe) : son fond n'est pas dessiné sous elle, le fond du bassin
+    // le remplace (ses bords sont dans le fond plat du creux).
+    const creux = _eauxDuCreux(m);
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
         const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
@@ -1738,6 +1745,13 @@
             const a = v3[t3[0]], b = v3[t3[1]], c = v3[t3[2]];
             if (a[1] > fondDb || b[1] > fondDb || c[1] > fondDb) { tri(a, b, c); return; }
             _horsEaux(eaux, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
+              tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
+                [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
+            });
+          });
+        } else if (creux.length) {
+          tris.forEach(function (t3) {
+            _horsEaux(creux, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
               tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
                 [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
             });
