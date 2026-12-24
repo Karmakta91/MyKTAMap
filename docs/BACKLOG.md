@@ -116,10 +116,15 @@
   besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
   `id: vue3d-densite-lente`
 
-- **Vue 3D : bassin creusé depuis un sol abaissé** — une eau sur une masse au sol n'a qu'une nappe posée 4 cm
-  au-dessus du sol réel (vue3d.md § Eau, « Pas de bassin »). Reste : creuser le bassin depuis le sol abaissé (fond sous
-  le sol local, berges, ciel), avec la pente (`vue3dEau.js > _eauEnPente`, entrée `vue3d-eau-pente`).
+- **Vue 3D : bassin creusé depuis un sol abaissé** — décidé (QCM 24/12/2026) : eau dans le contour d'un sol abaissé =
+  bassin au fond du creux (surface au sol local, fond creusé par le cran, berge, borne, ciel selon le réglage), la
+  rampe sort de l'eau et fait la berge ; relevé : règle actuelle. Pas fait au lot niveau-noye-b (topo : son rapport).
   `id: vue3d-eau-sous-sol-abaisse`
+
+- **Vue 3D : pentes posées à la main sur une zone d'eau** — décidé (QCM 24/12/2026) : `zone.rampes` et l'outil du sol
+  abaissé (`masseSol.js`, réutilisé), aucune pente = berge automatique, au moins une = seules elles en pente, autres
+  bords à pic ; chevrons, session, ZIP. Pas fait au lot niveau-noye-b (topo : son rapport).
+  `id: vue3d-eau-pentes`
 
 - **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
   tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
