@@ -15,7 +15,7 @@
   const V = window.KtaVue3DInterne;
   const { BRUIT_CAP, GESTE, PASSAGE, PORTEE, RAFALE, REGLAGE_LAMPE, _allerNiveau, _annoncerNiveau, _auDessus,
     _coince, _estLigne, _fmtNiveau, _gererVolumes, _lampeEnVigueur, _lancerGeste, _libererVolume, _majItiPentes,
-    _majLampe, _majLimiter, _majMarqueursIti, _majNiveauEdition, _majNiveauxVus, _majPassage, _majPortee,
+    _majCielEau, _majLampe, _majLimiter, _majMarqueursIti, _majNiveauEdition, _majNiveauxVus, _majPassage, _majPortee,
     _memeObjet, _passerEnLibre, _pentesDuNiveau, _pointLibre, _premierTag, _rattacher, _refaireTuiles, _reindexer,
     _retrouver, _t, _tab, _toast, _volumesPentes, basculerRendu, surPlace } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
@@ -1451,6 +1451,25 @@
     icE.innerHTML = _ico("cloud-fog");
     e.boutonEstomper.appendChild(icE);
     e.boutonEstomper.appendChild(document.createTextNode(_t("vue3d.estomperNom")));
+    // Ciel qui descend sur l'eau (vue3dEau.js > reglerCielEau, retenu par plan) : nom sur sa ligne, trois crans
+    // exclusifs dessous, en pastilles comme les niveaux montrés ; tous les plans (l'eau n'a pas besoin de niveaux).
+    const ligneCiel = document.createElement("div");
+    ligneCiel.className = "kta-v3d-reglages-ligne kta-v3d-niveaux-vus";
+    ligneCiel.setAttribute("role", "group");
+    ligneCiel.setAttribute("aria-label", _t("vue3d.cielEauTitre"));
+    tuile.appendChild(ligneCiel);
+    const nomCiel = document.createElement("span");
+    nomCiel.className = "kta-v3d-niveaux-vus-nom";
+    nomCiel.setAttribute("aria-hidden", "true");
+    _poserIcone(nomCiel, "waves", _t("vue3d.cielEauNom"));
+    ligneCiel.appendChild(nomCiel);
+    e.boutonsCielEau = ["toujours", "noyee", "jamais"].map(function (k) {
+      const b = _bouton(ligneCiel, "kta-v3d-btn-mode kta-v3d-btn-niveaux", _t("vue3d.cielEau." + k),
+        _t("vue3d.cielEau." + k + "Aide"), "cielEau");
+      b.dataset.cielEau = k;
+      return b;
+    });
+    _majCielEau();
     // Capture de la vue : une ligne seule en bas de la tuile (la rangée du haut tient déjà 9 boutons au téléphone).
     const ligneC = document.createElement("div");
     ligneC.className = "kta-v3d-reglages-ligne";

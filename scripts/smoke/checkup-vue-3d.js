@@ -14301,6 +14301,9 @@ async function pageNiveauxFictifs(nav, pid, niveaux, sols, hauteurs, prep, conte
     window.ktaSetActiveLevel(0);
     window.setStructures([]); window.setRoads([]); window.setZones([]); window.setEditorPoints([]);
     window.effacerReglagesNiveaux(a.pid);
+    // Sections écrites avant le réglage du ciel sur l'eau : elles supposent « Toujours » (le défaut est « Noyée
+    // seule », config.js > getCielEauVue3D) ; § 61 duodecies règle le sien.
+    if (typeof window.setPlanCielEauVue3D === "function") window.setPlanCielEauVue3D(a.pid, "toujours");
     window.setPlanProfondeurs(a.pid, a.sols);
     window.setPlanHauteursNiveaux(a.pid, a.hauteurs);
     window.__fxP = P;
@@ -15420,6 +15423,454 @@ async function sectionColimaconSaut(nav) {
         tn + "en descendant, caméra sans saut de plus de " + SAUT * 100 + " cm, bascule comprise (" + bascule(Dd) +
         " m à la bascule)", sauts(Dd).slice(0, 5));
     }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 61 undecies. Niveau noyé (config.js > getNiveauVertical(n).noye ; vue3dEau.js > _niveauNoye, _hautNoye,
+// _majSousEau, _poserEauNoyee ; vue3dObjets.js > _construireVolume ; KTA_V3D_SEUL=niveau-noye-3d) ─────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, le 0 coché noyé (setPlanNiveauxNoyes) ; sol du +1 3 m (séparés)
+// puis 2 m (entremêlés, dalle de 0,5 m : face du dessous à 1,5 m du sol du 0) au-dessus de celui du 0. Galerie
+// est-ouest au 0 de x = −60 à 70, au +1 de −60 à 30 ; au 0, une Noyée (x ∈ [−50 ; −36]) et une Profonde
+// ([−28 ; −14]) dessinées, un escalier (jes, (0 ; −3)), un puits à échelons (jpe, (7 ; 0,5)) et un puits à corde
+// (jps, (12 ; 0,5)) vers le +1 ; au +1, un sol abaissé qui débouche au 0 (x ∈ [20 ; 23]). Plafond du lieu au 0 :
+// 2,5 m, ou la face de la dalle (1,5 m) là où le +1 a son vide au-dessus (entremêlés : partout en structures, sa
+// galerie seule en galerie et en mixte). Exigé, trois rendus, voisins montrés puis « Le mien » :
+// - la case l'emporte sur les eaux dessinées : aucun bassin au 0 ; un rayon vertical parti de 1,4 m sous le sol (sous
+//   le fond d'un bassin), dans les eaux dessinées comme hors d'elles, ne touche aucun plafond sous celui du lieu (pas de
+//   ciel en S) ; hors de la dalle, la surface de l'eau à 3 cm sous le plafond, première face touchée ;
+// - vue sous l'eau partout (eaux dessinées, galerie sèche sous le +1 et au-delà) : brouillard de 0,2 à 8 m, lampe
+//   atténuée ; vue d'édition : hors de l'eau ;
+// - vu du +1 : aucune eau entre son sol et son plafond ; l'eau au fond des puits et du débouché, à 3 cm sous le
+//   plafond du lieu au 0 ; vu du 0 sous ces ouvertures, la surface au même endroit ;
+// - le palier de l'escalier au sol du 0 (aucune eau creusée) ;
+// - case décochée : les deux bassins reviennent, hors d'eux pas sous l'eau (règle des zones inchangée).
+// À pied (structures et mixte, séparés ; structures, entremêlés) : du 0 au +1 par la vis, tête sous l'eau au départ,
+// hors de l'eau à l'arrivée, de nouveau sous l'eau au retour au 0.
+const NN_POINTS = [["noyee", -43, 0], ["profonde", -21, 0], ["sec", -8, 1], ["hors", 50, 0]];
+async function sectionNiveauNoye3D(nav) {
+  const tous = ["galerie", "mixte", "structures"];
+  for (const cfg of [{ nom: "séparés", D: 3, rendus: tous, pied: ["structures", "mixte"] },
+    { nom: "entremêlés", D: 2, rendus: tous, pied: ["structures"] }]) {
+    await sectionNiveauNoye3DCas(nav, cfg);
+  }
+}
+async function sectionNiveauNoye3DCas(nav, cfg) {
+  const nom = "§ 61 undecies (" + cfg.nom + ") ";
+  console.log("§ 61 undecies — niveau noyé en 3D, niveaux " + cfg.nom);
+  const pid = "v3d-checkup-niveau-noye";
+  const t = await pageNiveauxFictifs(nav, pid, [0, 1], { "0": -10, "1": -10 + cfg.D }, { "0": 2.5, "1": 2.5 },
+    function () {});
+  const page = t.page;
+  // Plafond du lieu au 0 (m, repère du 0) : le sien, ou la face du dessous de la dalle sous le vide du +1.
+  const haut = function (rendu, x) {
+    if (cfg.D >= 3) return 2.5;
+    return x > 32 && rendu !== "structures" ? 2.5 : cfg.D - 0.5;
+  };
+  try {
+    await page.evaluate(outilsColimacon);
+    await page.evaluate(function (p) {
+      window.__nnPid = p;
+      window.__nnSemer = function () {
+        const P = window.__fxP;
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        window.ktaNiveauxOccupes = function () { return [0, 1]; };
+        window.setRoads([
+          { uid: "rd_nn_0", type: "principal", level: 0, points: [P(-60, 0), P(70, 0)] },
+          { uid: "rd_nn_1", type: "principal", level: 1, points: [P(-60, 0), P(30, 0)] }
+        ]);
+        window.setZones([
+          { uid: "zn_nn_n", type: "eau", level: 0, profondeurEau: "noyee", points: rect(-50, -8, -36, 8) },
+          { uid: "zn_nn_p", type: "eau", level: 0, profondeurEau: "profonde", points: rect(-28, -8, -14, 8) },
+          { uid: "zn_nn_db", type: "masse-sol", comble: -0.5, level: 1, debouche: true, points: rect(20, -1, 23, 1) }
+        ]);
+        window.setEditorPoints([["jes", 0, -3], ["jpe", 7, 0.5], ["jps", 12, 0.5]].map(function (q) {
+          const p = P(q[1], q[2]);
+          return { id: "pt_nn_" + q[0], uid: "pt_nn_" + q[0], nom: "Passage fictif", level: 0, tags: [q[0]],
+            updatedAt: 1000, x: p.x, y: p.y, niveaux: [0, 1] };
+        }));
+        window.KtaGalerie.invalider();
+      };
+      window.__nnTir = function (x, z, y0, dir) {
+        const K = window.KtaVue3D, q = window.__fxP(x, z);
+        return K.rayon(q.x, q.y, y0, dir).faces.filter(function (o) {
+          return o.dist > 0.005 && o.famille !== "rubans" && o.famille !== "passage" && o.famille !== "paroiPassage";
+        }).map(function (o) { return { y: +o.y.toFixed(3), mat: o.mat, famille: o.famille, voisin: o.voisin }; });
+      };
+    }, pid);
+    await page.evaluate(function () {
+      window.__nnSemer();
+      window.setPlanNiveauxNoyes(window.__nnPid, { "0": true });
+    });
+    const noye = await page.evaluate(function () {
+      return { liste: window.getNiveauxNoyes(window.__nnPid), v0: window.getNiveauVertical(0, window.__nnPid).noye };
+    });
+    verifier(noye.liste.join() === "0" && noye.v0 === true, nom + "le 0 est coché noyé (config.js)", noye);
+    for (const rendu of cfg.rendus) {
+      for (const vus of ["voisins", "mien"]) {
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, out = { points: {}, dessus: {} };
+          window.ktaSetActiveLevel(0);
+          for (const p of q.points) {
+            await window.__fxOuvrir(p[1], p[2], 90, 0, q.rendu);
+            K.reglerNiveauxVus(q.vus);
+            await window.__fxImages(50);
+            const e = K.etat();
+            out.points[p[0]] = { sous: e.eau.sous, bassins: e.eau.bassins.length, brume: e.portee.brume,
+              lampe: e.lampe, camY: e.cameraY, monte: window.__nnTir(p[1], p[2], -1.4, [0, 1, 0]).slice(0, 4) };
+          }
+          // Ouvertures vues du 0 : sous le puits à échelons, le puits à corde et le trou du débouché.
+          await window.__fxOuvrir(-8, 1, 90, 0, q.rendu);
+          K.reglerNiveauxVus(q.vus);
+          await window.__fxImages(50);
+          out.ouvertures = {};
+          [["jpe", 7, 0.5], ["jps", 12, 0.5], ["trou", 21.5, 0]].forEach(function (o) {
+            out.ouvertures[o[0]] = window.__nnTir(o[1], o[2], 0.1, [0, 1, 0]).slice(0, 3);
+          });
+          const v = window.__coVol("jes");
+          out.pied = v && v.marches ? (Number.isFinite(v.marches.pied) ? v.marches.pied : 0) : null;
+          K.basculerVue();
+          await window.__fxImages(30);
+          out.edition = K.etat().eau.sous;
+          K.basculerVue();
+          await window.__fxImages(20);
+          if (q.vus === "voisins") {
+            window.ktaSetActiveLevel(1);
+            await window.__fxOuvrir(-8, 1, 90, 1, q.rendu);
+            K.reglerNiveauxVus("voisins");
+            await window.__fxImages(60);
+            out.dessus.sec = window.__nnTir(-8, 1, 0.1, [0, 1, 0]).concat(window.__nnTir(-8, 1, 2.4, [0, -1, 0]))
+              .filter(function (f) { return f.famille === "eau" && f.y > -0.05 && f.y < 2.55; });
+            out.dessus.sous = K.etat().eau.sous;
+            [["jpe", 7, 0.5], ["jps", 12, 0.5], ["trou", 21.5, 0]].forEach(function (o) {
+              out.dessus[o[0]] = window.__nnTir(o[1], o[2], 0.5, [0, -1, 0]).slice(0, 3);
+            });
+            window.ktaSetActiveLevel(0);
+          }
+          K.reglerNiveauxVus("voisins");
+          return out;
+        }, { rendu: rendu, vus: vus, points: NN_POINTS });
+        console.log("    [" + rendu + ", " + vus + "] " + JSON.stringify(r));
+        const lieu = rendu + ", " + (vus === "mien" ? "« Le mien »" : "voisins montrés");
+        for (const p of NN_POINTS) {
+          const o = r.points[p[0]], H = haut(rendu, p[1]);
+          verifier(o.bassins === 0, nom + lieu + ", " + p[0] + " : la case l'emporte, aucun bassin au 0", o.bassins);
+          verifier(o.sous === true && o.brume && o.brume[0] === 0.2 && o.brume[1] === 8 && o.lampe <= 0.61,
+            nom + lieu + ", " + p[0] + " : vue sous l'eau (brouillard 0,2 à 8 m, lampe atténuée)",
+            { sous: o.sous, brume: o.brume, lampe: o.lampe, camY: o.camY });
+          verifier(o.monte.every(function (f) { return f.famille !== "plafond" || f.y >= H - 0.05; }),
+            nom + lieu + ", " + p[0] + " : aucun plafond sous celui du lieu (" + H + " m) : pas de ciel en S",
+            o.monte);
+          if (vus === "voisins" && H > 2) {
+            verifier(!!o.monte[0] && o.monte[0].famille === "eau" && Math.abs(o.monte[0].y - (H - 0.03)) <= 0.02,
+              nom + lieu + ", " + p[0] + " : la surface de l'eau à 3 cm sous le plafond (" + (H - 0.03) +
+              " m), première face au-dessus du sol", o.monte);
+          }
+        }
+        verifier(r.pied === 0, nom + lieu + " : le palier de l'escalier au sol du 0 (aucune eau creusée)", r.pied);
+        verifier(r.edition === false, nom + lieu + " : vue d'édition hors de l'eau", r.edition);
+        if (vus !== "voisins") continue;
+        for (const o of ["jpe", "jps", "trou"]) {
+          const x = o === "jpe" ? 7 : o === "jps" ? 12 : 21.5, H = haut(rendu, x), f = r.ouvertures[o];
+          verifier(!!f[0] && f[0].famille === "eau" && Math.abs(f[0].y - (H - 0.03)) <= 0.03,
+            nom + lieu + ", " + o + " : vu du 0, la surface de l'eau sous l'ouverture à " + (H - 0.03) + " m", f);
+          const d = r.dessus[o], y = -cfg.D + H - 0.03;
+          verifier(!!d[0] && d[0].famille === "eau" && Math.abs(d[0].y - y) <= 0.03,
+            nom + lieu + ", " + o + " : vu du +1, l'eau au fond (" + +y.toFixed(2) + " m), première face", d);
+        }
+        verifier(r.dessus.sec.length === 0 && r.dessus.sous === false,
+          nom + lieu + " : vu du +1, aucune eau entre son sol et son plafond, hors de l'eau", r.dessus);
+      }
+    }
+    // ── À pied : du fond du 0 au +1 par la vis ───────────────────────────────────────────────────────────────
+    for (const rendu of cfg.pied) {
+      const r = await page.evaluate(async function (q) {
+        const K = window.KtaVue3D, sc = window.APP_CONFIG.scale;
+        window.ktaSetActiveLevel(0);
+        await window.__fxOuvrir(-4, 1, 0, 0, q.rendu);
+        K.reglerNiveauxVus("voisins");
+        await window.__fxImages(40);
+        const sorti = function (a, niv) {
+          const v = window.__coVol("jes"), G = v && window.__coCage(v);
+          return a.niveau === niv && !a.colimacon.sur && !!G &&
+            Math.hypot(a.pos.x / sc - G.c[0], a.pos.y / sc - G.c[1]) > 1.7;
+        };
+        const monte = await window.__coMarcher("jes", 1, 900, function (a) { return sorti(a, 1); });
+        await window.__fxImages(10);
+        const descend = await window.__coMarcher("jes", -1, 900, function (a) { return sorti(a, 0); });
+        await window.__fxImages(30);
+        const fin = K.etat();
+        window.ktaSetActiveLevel(0);
+        const res = function (m) {
+          return { niveaux: m.niveaux, pas: m.pas, sous0: m.sous[0], sousFin: m.sous[m.sous.length - 1],
+            bascules: m.sous.filter(function (s, i) { return i && s !== m.sous[i - 1]; }).length };
+        };
+        return { monte: res(monte), descend: res(descend), finSous: fin.eau.sous, finNiveau: fin.niveau };
+      }, { rendu: rendu });
+      console.log("    [à pied, " + rendu + "] " + JSON.stringify(r));
+      verifier(r.monte.niveaux.join() === "0,1" && r.monte.sous0 === true && r.monte.sousFin === false &&
+        r.monte.bascules === 1, nom + rendu + " : monté à pied du 0 au +1 par la vis, tête sous l'eau au départ, " +
+        "sortie de l'eau une fois, hors de l'eau à l'arrivée", r.monte);
+      verifier(r.descend.niveaux.join() === "1,0" && r.finSous === true && r.finNiveau === 0,
+        nom + rendu + " : redescendu au 0, de nouveau sous l'eau", { descend: r.descend, finSous: r.finSous });
+    }
+    // ── Case décochée : la règle des zones revient telle quelle ───────────────────────────────────────────
+    const d = await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      window.setPlanNiveauxNoyes(window.__nnPid, { "0": false });
+      window.ktaSetActiveLevel(0);
+      await window.__fxOuvrir(50, 0, 90, 0, "mixte");
+      K.reglerNiveauxVus("voisins");
+      await window.__fxImages(50);
+      const e = K.etat();
+      return { bassins: e.eau.bassins.map(function (b) { return b.uid + ":" + b.cran; }).sort(), sous: e.eau.sous,
+        monte: window.__nnTir(50, 0, 0.1, [0, 1, 0]).slice(0, 2) };
+    });
+    console.log("    [case décochée] " + JSON.stringify(d));
+    verifier(d.bassins.join() === "zn_nn_n:noyee,zn_nn_p:profonde" && d.sous === false &&
+      d.monte.every(function (f) { return f.famille !== "eau"; }),
+    nom + "case décochée : les deux bassins reviennent, hors d'eux ni vue sous l'eau ni surface au plafond", d);
+    if (CAPTURES) {
+      await page.evaluate(function () { window.setPlanNiveauxNoyes(window.__nnPid, { "0": true }); });
+      for (const taille of [[1024, 768], [390, 844]]) {
+        await page.setViewportSize({ width: taille[0], height: taille[1] });
+        // [nom, niveau, x, z, cap, glisser vertical (px : < 0 lève le regard)]
+        for (const v of [["noyee", 0, -43, 0, 90, -150], ["sec", 0, -6, 0.5, 90, -150],
+          ["dessus-echelle", 1, 5, 0.5, 90, 0], ["dessus-trou", 1, 19, 0, 90, 0]]) {
+          await page.evaluate(async function (q) {
+            window.ktaSetActiveLevel(q.niv);
+            await window.__fxOuvrir(q.x, q.z, q.cap, q.niv, "mixte");
+            window.KtaVue3D.reglerNiveauxVus("voisins");
+            await window.__fxImages(60);
+          }, { niv: v[1], x: v[2], z: v[3], cap: v[4] });
+          const cv = await page.$("#kta-vue3d canvas");
+          const bb = cv ? await cv.boundingBox() : null;
+          if (bb && v[5]) {
+            await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2 + v[5], { steps: 8 });
+            await page.mouse.up();
+            await page.evaluate(function () { return window.__fxImages(40); });
+          }
+          await page.evaluate(function () { const p = document.getElementById("kta-toasts"); if (p) p.remove(); });
+          await capture(page, "niveau-noye-" + (cfg.D >= 3 ? "separes" : "entremeles") + "-" + v[0] + "-" + taille[0]);
+        }
+      }
+      await page.setViewportSize({ width: 1200, height: 800 });
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// ── 61 duodecies. Ciel qui descend sur l'eau, réglage par plan (config.js > getCielEauVue3D ; vue3dEau.js >
+// _cielEauMode, reglerCielEau, _rideauxPlein ; vue3dInterface.js, tuile ⚙️ ; KTA_V3D_SEUL=ciel-eau) ────────────────
+// Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 3 m (séparés) puis 2 m (entremêlés : face de la dalle à
+// 1,5 m du sol du 0) au-dessus de celui du 0 ; galerie est-ouest aux deux niveaux (x ∈ [−60 ; 40]) ; au 0, une
+// Profonde (x ∈ [−30 ; −16]) et une Noyée ([5 ; 35]), 16 m de large, un puits à échelons dans la Noyée (jpe,
+// (26 ; 0,5) : hors du cœur où l'on mesure le ciel, à plus d'une berge de la rive). Plafond du lieu H : 2,5 m, ou
+// 1,5 m sous la dalle. Exigé, pour chaque cran, rendus mixte et structures (galerie : séparés) :
+// - « Toujours » (le comportement d'avant le réglage) : le plafond de la Profonde descend avec le fond (H − 1,5 m au
+//   cœur), celui de la Noyée passe sous la surface ;
+// - « Noyée seule » (défaut) : aucun plafond sous H dans la Profonde ; la Noyée garde son ciel sous la surface ;
+// - « Jamais » : aucun plafond sous H, ni dans la Profonde ni dans la Noyée ; la surface de la Noyée à 3 cm sous H,
+//   tête sous l'eau au cœur, hors de l'eau à 2 m de son bord, où un rayon vers elle touche son rideau d'eau ; vu du
+//   +1, l'eau au fond du puits à 3 cm sous H (repère du 0), le pied de l'échelle au fond de l'eau ;
+// - un niveau coché noyé l'emporte sur « Toujours » : aucun bassin ;
+// - cascade : rien → « Noyée seule » ; plan-config `vue3dCielEau` → lui ; choix de l'appareil → lui, retiré → le
+//   plan-config ; gardé au rechargement de la page ; les trois crans dans la tuile ⚙️ (celui en vigueur pressé), un
+//   toucher retient le cran pour le plan et refait la scène (capture à 390 px).
+const CIEL_EAU = { p: [-30, -16], n: [5, 35] };
+async function sectionCielEau(nav) {
+  for (const cfg of [{ nom: "séparés", D: 3, rendus: ["galerie", "mixte", "structures"] },
+    { nom: "entremêlés", D: 2, rendus: ["mixte", "structures"] }]) {
+    await sectionCielEauCas(nav, cfg);
+  }
+}
+async function sectionCielEauCas(nav, cfg) {
+  const nom = "§ 61 duodecies (" + cfg.nom + ") ";
+  console.log("§ 61 duodecies — ciel qui descend sur l'eau, niveaux " + cfg.nom);
+  const pid = "v3d-checkup-ciel-eau";
+  const t = await pageNiveauxFictifs(nav, pid, [0, 1], { "0": -10, "1": -10 + cfg.D }, { "0": 2.5, "1": 2.5 },
+    function () {});
+  const page = t.page;
+  const H = cfg.D >= 3 ? 2.5 : cfg.D - 0.5;
+  try {
+    await page.evaluate(function (q) {
+      window.__ceZ = q.z;
+      window.__cePid = q.pid;
+      const P = window.__fxP;
+      const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+      window.ktaNiveauxOccupes = function () { return [0, 1]; };
+      window.setRoads([
+        { uid: "rd_ce_0", type: "principal", level: 0, points: [P(-60, 0), P(40, 0)] },
+        { uid: "rd_ce_1", type: "principal", level: 1, points: [P(-60, 0), P(40, 0)] }
+      ]);
+      window.setZones([
+        { uid: "zn_ce_p", type: "eau", level: 0, profondeurEau: "profonde", points: rect(q.z.p[0], -8, q.z.p[1], 8) },
+        { uid: "zn_ce_n", type: "eau", level: 0, profondeurEau: "noyee", points: rect(q.z.n[0], -8, q.z.n[1], 8) }
+      ]);
+      const p = P(26, 0.5);
+      window.setEditorPoints([{ id: "pt_ce_jpe", uid: "pt_ce_jpe", nom: "Passage fictif", level: 0, tags: ["jpe"],
+        updatedAt: 1000, x: p.x, y: p.y, niveaux: [0, 1] }]);
+      window.KtaGalerie.invalider();
+      window.__ceTir = function (x, z, y0, dir) {
+        const K = window.KtaVue3D, s = window.__fxP(x, z);
+        return K.rayon(s.x, s.y, y0, dir).faces.filter(function (o) {
+          return o.dist > 0.005 && o.famille !== "rubans" && o.famille !== "passage" && o.famille !== "paroiPassage";
+        }).map(function (o) {
+          return { y: +o.y.toFixed(3), dist: +o.dist.toFixed(3), mat: o.mat, famille: o.famille };
+        });
+      };
+    }, { z: CIEL_EAU, pid: pid });
+    // ── Cascade et persistance (config.js) ──────────────────────────────────────────────────────────────
+    const c = await page.evaluate(function () {
+      const pid = window.__cePid, plan = window.PLAN_CONFIG.plan, r = {};
+      if (typeof window.getCielEauVue3D !== "function") return { absent: true };
+      window.setPlanCielEauVue3D(pid, null);
+      delete plan.vue3dCielEau;
+      r.defaut = window.getCielEauVue3D(pid);
+      plan.vue3dCielEau = "jamais";
+      r.plan = window.getCielEauVue3D(pid);
+      window.setPlanCielEauVue3D(pid, "toujours");
+      r.appareil = window.getCielEauVue3D(pid);
+      r.refus = window.setPlanCielEauVue3D(pid, "parfois");
+      window.setPlanCielEauVue3D(pid, null);
+      r.retire = window.getCielEauVue3D(pid);
+      delete plan.vue3dCielEau;
+      return r;
+    });
+    verifier(c.defaut === "noyee" && c.plan === "jamais" && c.appareil === "toujours" && c.refus === false &&
+      c.retire === "jamais", nom + "cascade : défaut « Noyée seule », puis le plan-config, puis le choix de " +
+      "l'appareil, retiré → le plan-config ; valeur inconnue refusée", c);
+    for (const mode of ["toujours", "noyee", "jamais"]) {
+      for (const rendu of cfg.rendus) {
+        const r = await page.evaluate(async function (q) {
+          const K = window.KtaVue3D, Z = window.__ceZ, out = {};
+          window.setPlanCielEauVue3D(window.__cePid, q.mode);
+          window.ktaSetActiveLevel(0);
+          await window.__fxOuvrir((Z.p[0] + Z.p[1]) / 2, 0, 90, 0, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(50);
+          let e = K.etat();
+          out.mode = e.eau.cielMode;
+          out.bassins = e.eau.bassins.map(function (b) {
+            return { uid: b.uid, plein: b.plein, noyee: b.noyee, descend: b.descend };
+          });
+          out.p = window.__ceTir((Z.p[0] + Z.p[1]) / 2, 0, -1.4, [0, 1, 0]).slice(0, 4);
+          await window.__fxOuvrir((Z.n[0] + Z.n[1]) / 2, 0, 90, 0, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(50);
+          e = K.etat();
+          out.nSous = e.eau.sous;
+          out.n = window.__ceTir((Z.n[0] + Z.n[1]) / 2, 0, -1.4, [0, 1, 0]).slice(0, 4);
+          await window.__fxOuvrir(Z.n[0] - 2, 0, 90, 0, q.rendu);
+          await window.__fxImages(50);
+          e = K.etat();
+          out.riveSous = e.eau.sous;
+          out.rive = window.__ceTir(Z.n[0] - 2, 0, 1.0, [1, 0, 0]).slice(0, 2);
+          window.ktaSetActiveLevel(1);
+          await window.__fxOuvrir(24, 0.5, 90, 1, q.rendu);
+          K.reglerNiveauxVus("voisins");
+          await window.__fxImages(60);
+          out.dessus = window.__ceTir(26, 0.5, 0.5, [0, -1, 0]).slice(0, 3);
+          const v = K.etat().volumes.filter(function (o) { return o.tag === "jpe" && o.traverse === null; })[0];
+          out.piedEchelle = v ? v.yMin : null;
+          window.ktaSetActiveLevel(0);
+          return out;
+        }, { mode: mode, rendu: rendu });
+        console.log("    [" + mode + ", " + rendu + "] " + JSON.stringify(r));
+        const lieu = mode + ", " + rendu;
+        const bas = function (l, y) { return l.filter(function (f) { return f.famille === "plafond" && f.y < y; }); };
+        verifier(r.mode === mode, nom + lieu + " : cran en vigueur dans la scène", r.mode);
+        if (mode === "toujours") {
+          verifier(bas(r.p, H - 0.05).some(function (f) { return Math.abs(f.y - (H - 1.5)) <= 0.06; }),
+            nom + lieu + " : Profonde, le plafond descend avec le fond (" + (H - 1.5) + " m au cœur)", r.p);
+        } else {
+          verifier(bas(r.p, H - 0.05).length === 0, nom + lieu + " : Profonde, aucun plafond sous celui du lieu (" + H +
+            " m)", r.p);
+        }
+        if (mode === "jamais") {
+          const pleine = r.bassins.filter(function (b) { return b.uid === "zn_ce_n"; })[0];
+          verifier(!!pleine && pleine.plein === true && pleine.noyee === false, nom + lieu + " : Noyée pleine (bassin)",
+            r.bassins);
+          verifier(bas(r.n, H - 0.05).length === 0 && !!r.n[0] && r.n[0].famille === "eau" &&
+            Math.abs(r.n[0].y - (H - 0.03)) <= 0.02, nom + lieu + " : Noyée, aucun ciel en S, surface à " +
+            (H - 0.03) + " m, première face", r.n);
+          verifier(r.nSous === true && r.riveSous === false, nom + lieu + " : tête sous l'eau au cœur de la Noyée, " +
+            "hors de l'eau à 2 m de son bord", { coeur: r.nSous, rive: r.riveSous });
+          verifier(!!r.rive[0] && r.rive[0].famille === "eau" && Math.abs(r.rive[0].dist - 2) <= 0.1,
+            nom + lieu + " : depuis la rive, le rideau d'eau au bord de la Noyée (2 m)", r.rive);
+          const yFond = -cfg.D + H - 0.03;
+          verifier(!!r.dessus[0] && r.dessus[0].famille === "eau" && Math.abs(r.dessus[0].y - yFond) <= 0.03,
+            nom + lieu + " : vu du +1, l'eau au fond du puits à " + +(-cfg.D + H - 0.03).toFixed(2) + " m", r.dessus);
+        } else {
+          verifier(bas(r.n, 0).length > 0 && r.nSous === true, nom + lieu + " : Noyée, siphon (ciel sous la " +
+            "surface), tête sous l'eau", { n: r.n, sous: r.nSous });
+          verifier(!!r.dessus[0] && r.dessus[0].famille === "eau" && Math.abs(r.dessus[0].y - (-cfg.D - 0.03)) <= 0.03,
+            nom + lieu + " : vu du +1, l'eau du siphon au fond du puits, à la surface (" + (-cfg.D - 0.03) + " m)",
+            r.dessus);
+        }
+        verifier(r.piedEchelle !== null && Math.abs(r.piedEchelle - (-cfg.D - 1.5)) <= 0.03,
+          nom + lieu + " : vu du +1, le pied de l'échelle au fond de la Noyée", r.piedEchelle);
+      }
+    }
+    // ── Niveau noyé : la case l'emporte sur « Toujours » ────────────────────────────────────────────────
+    const ny = await page.evaluate(async function () {
+      const K = window.KtaVue3D, Z = window.__ceZ;
+      window.setPlanCielEauVue3D(window.__cePid, "toujours");
+      window.setPlanNiveauxNoyes(window.__cePid, { "0": true });
+      window.ktaSetActiveLevel(0);
+      await window.__fxOuvrir((Z.p[0] + Z.p[1]) / 2, 0, 90, 0, "mixte");
+      await window.__fxImages(50);
+      const e = K.etat();
+      window.setPlanNiveauxNoyes(window.__cePid, { "0": false });
+      return { bassins: e.eau.bassins.length, sous: e.eau.sous };
+    });
+    verifier(ny.bassins === 0 && ny.sous === true, nom + "niveau coché noyé : l'emporte sur « Toujours » (aucun " +
+      "bassin, sous l'eau)", ny);
+    // ── Tuile ⚙️ : trois crans, un toucher retient le cran ───────────────────────────────────────────────
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(async function () {
+      window.setPlanCielEauVue3D(window.__cePid, null);
+      window.ktaSetActiveLevel(0);
+      await window.__fxOuvrir(0, 0, 90, 0, "mixte");
+      await window.__fxImages(30);
+    });
+    await reglages(page);
+    const u0 = await page.evaluate(function () {
+      const bs = Array.prototype.slice.call(document.querySelectorAll('#kta-v3d-reglages [data-v3d="cielEau"]'));
+      const b = bs[bs.length - 1];
+      if (b) b.scrollIntoView({ block: "center" });
+      return bs.map(function (x) { return x.dataset.cielEau + ":" + x.getAttribute("aria-pressed"); });
+    });
+    await page.waitForTimeout(300);
+    await capture(page, "ciel-eau-tuile-" + (cfg.D >= 3 ? "separes" : "entremeles") + "-390");
+    await page.click('#kta-v3d-reglages [data-v3d="cielEau"][data-ciel-eau="jamais"]');
+    await page.evaluate(function () { return window.__fxImages(30); });
+    const u1 = await page.evaluate(function () {
+      const bs = Array.prototype.slice.call(document.querySelectorAll('#kta-v3d-reglages [data-v3d="cielEau"]'));
+      return { boutons: bs.map(function (x) { return x.dataset.cielEau + ":" + x.getAttribute("aria-pressed"); }),
+        pref: window.getPlanCielEauVue3D(window.__cePid), scene: window.KtaVue3D.etat().eau.cielMode };
+    });
+    verifier(u0.join() === "toujours:false,noyee:true,jamais:false", nom + "tuile ⚙️ : trois crans, « Noyée " +
+      "seule » pressé par défaut", u0);
+    verifier(u1.boutons.join() === "toujours:false,noyee:false,jamais:true" && u1.pref === "jamais" &&
+      u1.scene === "jamais", nom + "tuile ⚙️ : « Jamais » touché, retenu pour le plan, scène refaite", u1);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); });
+    // ── Gardé au rechargement de la page ─────────────────────────────────────────────────────────────────
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await attendre(page, function () { return typeof window.getPlanCielEauVue3D === "function"; }, 20000);
+    const apres = await page.evaluate(function (p) { return window.getPlanCielEauVue3D(p); }, pid);
+    verifier(apres === "jamais", nom + "choix de l'appareil gardé au rechargement de la page", apres);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } catch (err) {
     pb(nom + "exception du harnais : " + (err && err.message));
@@ -25662,6 +26113,7 @@ async function sectionCapture(nav) {
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
+      SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -32269,6 +32721,8 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "noyee-entremeles") await sectionNoyeeEntremeles(nav);
     if (!SEUL || SEUL === "echelle-noyee") await sectionEchelleNoyee(nav);
     if (!SEUL || SEUL === "siphon-passages") await sectionSiphonPassages(nav);
+    if (!SEUL || SEUL === "niveau-noye-3d") await sectionNiveauNoye3D(nav);
+    if (!SEUL || SEUL === "ciel-eau") await sectionCielEau(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-saut") await sectionColimaconSaut(nav);

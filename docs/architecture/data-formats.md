@@ -446,6 +446,19 @@ Rendu de la vue 3D à l'ouverture du plan : `"mixte"` | `"structures"` | `"galer
 `vue3dRendu` (le bouton Rendu de la vue 3D) prime. Lecture par `config.js > getRenduVue3D` seulement : pref →
 plan-config → mixte. Sans KtaGalerie, la vue reste en structures.
 
+### `plan.vue3dCielEau` — plan-config.json
+
+```json
+"plan": { "vue3dCielEau": "toujours" }
+```
+
+Plafond au-dessus de l'eau en vue 3D : `"toujours"` (il descend avec le fond de toute eau, la Noyée en siphon) |
+`"noyee"` (seule la Noyée garde son siphon) | `"jamais"` (aucune descente, la Noyée remplie jusqu'au plafond). Écrit
+par le Générateur (**Plafond au-dessus de l'eau en 3D**) seulement s'il n'est pas `"noyee"`. Absent ou valeur
+inconnue = `"noyee"`. La pref par plan `vue3dCielEau` (les trois crans de la tuile ⚙️ de la vue 3D, cet appareil)
+prime. Lecture par `config.js > getCielEauVue3D` seulement : pref → plan-config → `"noyee"`. Contrat : `vue3d.md`
+§ Eau, ciel qui descend.
+
 ### `calquesSession` (v1.85.0) — payload de session
 
 ```json

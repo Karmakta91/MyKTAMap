@@ -34,25 +34,31 @@
 
 ## Maintenant
 
-- **Vue 3D : niveau noyé, ciel de l'eau, eau dans un sol abaissé, pentes de l'eau (lot B)** — QCM 23 et 24/12/2026 :
-  niveau coché noyé plein jusqu'au plafond (sous la dalle entre entremêlés) ; réglage par plan du ciel qui descend
-  (Toujours / Noyée seulement, défaut / Jamais) ; bassin creusé au fond d'un sol abaissé ; pentes posées à la main.
-  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: lot intégré sur Karma_dev, testé par KARMA sur
-  dev · depuis: 23/12/2026 · taille: L · lot: niveau-noye-b · id: niveau-noye`
+- **Vue 3D : bassin creusé au fond d'un sol abaissé** — QCM 24/12/2026 : eau dans le contour d'un sol abaissé =
+  bassin au fond du creux (surface au sol local, fond creusé par le cran, berge, ciel selon le réglage), la rampe sort
+  de l'eau et fait la berge ; sol relevé : règle actuelle. Plan de travail : rapport du lot niveau-noye-b.
+  `qui: Claude · action: lot eau-sol-abaisse puis le présenter à KARMA · fini: section eaumasse réécrite et verte,
+  intégré · depuis: 19/12/2026 · taille: M · id: vue3d-eau-sous-sol-abaisse`
 
-- **Vue 3D : restes du trou et du colimaçon** — remonter au bord d'un trou en Mixte (posé dans la roche), colimaçon
-  qui arrive dans le trou d'un débouché (même règle que l'échelle : au bord, dos au trou), saut de 0,32 m de la
-  caméra au changement de niveau dans un colimaçon entre entremêlés.
-  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: les trois cas couverts par le checkup, intégré
-  · depuis: 24/12/2026 · taille: S · lot: restes-trou-colimacon · id: vue3d-restes-trou-colimacon`
+- **Vue 3D : regard et bord du trou, test solniveaux** — après « remonter », le regard peut faire face au trou
+  (`_basculerNiveau` appelle `_capArrivee(null)`) ; en galerie au +1, des pas refusés à 5 cm dans le contour du trou
+  sans chute (vu une fois) ; checkup `solniveaux` rouge déjà sur cab69fe1 (plan au sol non refait au niveau changé).
+  `qui: Claude · action: petit lot dès qu une place se libère · fini: dos au trou après remonter, solniveaux vert
+  · depuis: 24/12/2026 · taille: S · id: vue3d-bord-trou-suites`
 
-- **Tests sur dev en attente de KARMA** — échelle et colimaçon dans l'eau (siphon) et échelle au bord du trou sur son
-  plan ; niveau noyé (lot A) : table des niveaux, pastille, itinéraire ; enregistrement des exports sur iPhone ;
-  prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
+- **Tests sur dev en attente de KARMA** — échelle et colimaçon dans l'eau (siphon), échelle et colimaçon au bord du
+  trou, remonter en Mixte ; niveau noyé (table, pastille, itinéraire, 3D) et réglage « Plafond sur l'eau » ; exports
+  sur iPhone ; prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
 ## Ensuite
+
+- **Vue 3D : pentes posées à la main sur une zone d'eau** — QCM 24/12/2026 : `zone.rampes` et l'outil du sol abaissé
+  (`masseSol.js`, généralisé), aucune pente = berge automatique, au moins une = seules elles en pente, autres bords à
+  pic ; chevrons, session, ZIP, `check-masse-sol.js`. Plan de travail : rapport du lot niveau-noye-b.
+  `qui: Claude · action: lot après l eau dans un sol abaissé · fini: pentes saisies, rendues en 3D, gardées au ZIP,
+  checkup vert · depuis: 24/12/2026 · taille: M · après: vue3d-eau-sous-sol-abaisse · id: vue3d-eau-pentes`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et
@@ -104,7 +110,7 @@
 
 - **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé n'a qu'une
   nappe 4 cm au-dessus du sol (`vue3dEau.js > _nappe`, `_eauEnPente`) : ni fond creusé, ni vue sous l'eau, ni ciel
-  abaissé d'une noyée. Le sol abaissé passe au lot B (entrée `niveau-noye`).
+  abaissé d'une noyée. Le sol abaissé a son entrée (`vue3d-eau-sous-sol-abaisse`).
   `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
   pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
@@ -123,6 +129,11 @@
   en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
 ## Entrant
+
+- **Escalier monté à pied qui arrive dans un trou sans bord libre** — rare, non vu sur un plan réel : l arrivée reste
+  où elle est et l on retombe dans le trou (`_arriveeHorsTrou` ne trouve aucun bord). Laissé tel quel (décision KARMA
+  24/12/2026) ; à trier : refuser la montée avec un message, ou garder.
+  `id: escalier-sans-bord-libre`
 
 - **Vérifier le plan : C2 sur un niveau noyé** — ✅ vu (lot niveau-noye-a, 23/12/2026) : un passage entre niveaux sans
   raccord sur un niveau noyé reste signalé par C2, alors que l'itinéraire refuse de toute façon ce maillon (C15 le

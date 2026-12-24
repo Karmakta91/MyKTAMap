@@ -22,8 +22,10 @@
     _premierTag, _prisme, _prismeEtendu, _prismePied, _ruban, _rubanIti, _rubanSol, _solMasse, _surNiveau,
     _surPente, _t, _tab, _typeTraceMontre } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _eauCreusee, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau;
-  V.aLier.push(function () { ({ _eauCreusee, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau } = V); });
+  let _eauCreusee, _eauNoyeeDebouche, _eauNoyeePassage, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau;
+  V.aLier.push(function () {
+    ({ _eauCreusee, _eauNoyeeDebouche, _eauNoyeePassage, _fondSous, _lotsEau, _nappe, _paroiSousEau, _poserEau } = V);
+  });
   let ENTRE, GABARIT, ORDRE_DALLE, _capDalle, _epDalleEntre, _maillesTrous,
     _ajouterTrous, _altitudeVoisin, _bitsVoisin, _canvasDe, _carteNormale, _centreScene,
     _champBoucle, _compter, _dallesGalerie, _detailler, _fin, _flancsDalleEntre, _gererTuiles, _habiller,
@@ -560,7 +562,11 @@
       const z = t.z[i], ring = _anneau(z.points, sc);
       if (ring.length < 3) continue;
       // Masse au sol : son dessus en talus (_masseSol), en chambre comme en tube ; ni prisme ni découpe aux parois.
-      if (z.type === "masse-sol") { _masseSol(remblaisTex, opaque, z, trous, solPente, solMasse, roche); continue; }
+      if (z.type === "masse-sol") {
+        _masseSol(remblaisTex, opaque, z, trous, solPente, solMasse, roche);
+        _eauNoyeeDebouche(z, eaux.surface);   // trou d'un débouché au-dessus d'un niveau noyé (vue3dEau.js)
+        continue;
+      }
       const pz = _penteDeLaZone(z);
       if (pz) {
         _zoneJonction(z, pz, { solPente: solPente, plafondPente: plafondPente, parois: parois, trous: trous });
@@ -952,6 +958,7 @@
     // Masse au sol : entière (les parois du tube cachent ce qui est dans la roche), pas découpée par pièce.
     if (z.type === "masse-sol") {
       _masseSol(lots.remblais, lots.opaque, z, lots.trous, lots.solCreux, lots.solMasse, lots.rocheMasse);
+      _eauNoyeeDebouche(z, lots.eaux && lots.eaux.surface);
       return;
     }
     // Eau creusée à sa profondeur : entière comme la masse (son fond passe sous les parois, prolongées jusqu'à lui :
@@ -2212,6 +2219,8 @@
     ajouter(lots.paroisPente, e.mats.paroi, 0, "paroiPente");
     ajouter(lots.opaque, e.mats.opaque, 0, "passage");
     ajouter(lots.lumineux, e.mats.lumineux, 1, "cadre");
+    // Niveau noyé au pied ou au bas du passage : la surface de son eau dans le puits (vue3dEau.js > _eauNoyeePassage).
+    if (v.genre !== "pente" && !v.acces) _eauNoyeePassage(v, ajouter);
     if (v.acces) _ajouterAcces(lots, ajouter);
     let y0 = Infinity, y1 = -Infinity, yo = -Infinity;
     [lots.parois, lots.paroisPente, lots.opaque].forEach(function (l) {
