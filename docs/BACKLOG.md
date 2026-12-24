@@ -34,6 +34,24 @@
 
 ## Maintenant
 
+- **Vue 3D : niveau noyé, ciel de l'eau, eau dans un sol abaissé, pentes de l'eau (lot B)** — QCM 23 et 24/12/2026 :
+  niveau coché noyé plein jusqu'au plafond (sous la dalle entre entremêlés) ; réglage par plan du ciel qui descend
+  (Toujours / Noyée seulement, défaut / Jamais) ; bassin creusé au fond d'un sol abaissé ; pentes posées à la main.
+  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: lot intégré sur Karma_dev, testé par KARMA sur
+  dev · depuis: 23/12/2026 · taille: L · lot: niveau-noye-b · id: niveau-noye`
+
+- **Vue 3D : restes du trou et du colimaçon** — remonter au bord d'un trou en Mixte (posé dans la roche), colimaçon
+  qui arrive dans le trou d'un débouché (même règle que l'échelle : au bord, dos au trou), saut de 0,32 m de la
+  caméra au changement de niveau dans un colimaçon entre entremêlés.
+  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: les trois cas couverts par le checkup, intégré
+  · depuis: 24/12/2026 · taille: S · lot: restes-trou-colimacon · id: vue3d-restes-trou-colimacon`
+
+- **Tests sur dev en attente de KARMA** — échelle et colimaçon dans l'eau (siphon) et échelle au bord du trou sur son
+  plan ; niveau noyé (lot A) : table des niveaux, pastille, itinéraire ; enregistrement des exports sur iPhone ;
+  prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
+  `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
+  entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
+
 ## Ensuite
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
@@ -84,9 +102,9 @@
   suites complètes et 10 passages de KTA_CAVALE_SEUL=police verts · depuis: 19/12/2026 · taille: S
   · id: cavale-checkup-pression`
 
-- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé ou abaissé n'a
-  qu'une nappe 4 cm au-dessus du sol (posée au sol réel sur une masse au sol : `vue3dEau.js > _nappe`) : ni fond
-  creusé, ni vue sous l'eau, ni ciel abaissé d'une noyée (`vue3dEau.js > _eauEnPente`).
+- **Vue 3D : eau sur un sol en pente** — une eau posée sur une galerie inclinée ou sur un sol relevé n'a qu'une
+  nappe 4 cm au-dessus du sol (`vue3dEau.js > _nappe`, `_eauEnPente`) : ni fond creusé, ni vue sous l'eau, ni ciel
+  abaissé d'une noyée. Le sol abaissé passe au lot B (entrée `niveau-noye`).
   `qui: Claude · action: topo (surface horizontale ou qui suit la pente, fond sous une masse) puis lot · fini: une eau en
   pente a son fond creusé et se marche comme les autres, checkup vert · depuis: 19/12/2026 · taille: M · id: vue3d-eau-pente`
 - **Vue 3D : mesure sur vrai téléphone** — l'étude et l'audit du 02/12 : rien n'a été mesuré sur iPhone ni Android
@@ -116,11 +134,6 @@
   besoin. Vu sur le WebKit de Playwright sous Windows (~110 ms par image), jamais mesuré sur un vrai appareil.
   `id: vue3d-densite-lente`
 
-- **Vue 3D : bassin creusé depuis un sol abaissé** — une eau sur une masse au sol n'a qu'une nappe posée 4 cm
-  au-dessus du sol réel (vue3d.md § Eau, « Pas de bassin »). Reste : creuser le bassin depuis le sol abaissé (fond sous
-  le sol local, berges, ciel), avec la pente (`vue3dEau.js > _eauEnPente`, entrée `vue3d-eau-pente`).
-  `id: vue3d-eau-sous-sol-abaisse`
-
 - **Checkup iti-alternative : longue tâche de 52 ms au carrefour (réseau dense, ×4)** — sous Chromium, « aucune longue
   tâche pendant l'examen » dépasse le seuil de 50 ms (52 ms, et 286 ms une fois sur poste chargé), déjà sur la base
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
@@ -140,11 +153,6 @@
   carte-structures-recoupe (niveau 0 seul affiché) : message resté d'un changement de filtre pendant le test, ou faux
   message ? Reproduire avant tout.
   `id: toast-niveau-masque`
-
-- **Niveau noyé en 3D (lot B)** — donnée, 2D, itinéraire et C15 faits (lot A, `multilevel-pathfinding.md` §31.1 ter) ;
-  reste la 3D (QCM 23/12/2026) : eau jusqu'au plafond sur tout le niveau, vue sous l'eau partout, plongeon depuis un
-  débouché ou un puits, surface vue d'en haut. Lire d'abord `getNiveauVertical(n).noye`, `vue3dEau.js`, `vue3d.md`.
-  `id: niveau-noye`
 
 - **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
   direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
