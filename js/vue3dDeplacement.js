@@ -1456,6 +1456,10 @@
   // (px, ce point du bord) } | null.
   // Libre : hors de tout contour qui débouche, de toute structure de ce niveau et de toute zone qui bouche, dans
   // l'emprise de ses tubes en rendu galerie, dans l'image du plan ; `garder(px, py)`, s'il est donné, en plus.
+  // 🩸 Rendu mixte : la règle du pas de ce niveau (_juger, _coince) jugée avec SON modèle, la place étant lue depuis le
+  // niveau du dessous (remonter) — jamais dans la roche entre les parois d'un tube (hors tube et chambre, à moins de
+  // smartNavRadiusM d'un axe en tube), ni un corps qui touche une paroi ; sinon, posé à 10 cm d'une paroi ou derrière
+  // elle, on voyait au travers.
   const REMONTEE = { dehors: 0.7, pas: 0.5 };
   function _bordDebouche(z, d, x, zz, max, garder) {
     const e = _e, sc = e.sc, G = window.KtaGalerie, p = _percesDe(z, d.dessous), ring = p.ring, cand = [];
@@ -1476,6 +1480,7 @@
     cand.sort(function (u, v) { return u.d - v.d; });
     const pc = window.PLAN_CONFIG && window.PLAN_CONFIG.plan, S = window.ktaSegmentsBloquesParStructure;
     const mod = e.rendu === "galerie" && G ? G.modele(d.niveau) : null;
+    const mix = e.rendu === "mixte" && G ? G.modele(d.niveau, true) : null, R = _rayonLibre();
     const trous = _zonesDebouche().map(function (o) { return _percesDe(o.z, o.d.dessous).ring; });
     for (let i = 0; i < cand.length; i++) {
       const c = cand[i], px = c.x * sc, py = c.z * sc;
@@ -1487,9 +1492,14 @@
         return !mod.dedans(r[2], r[3]);
       }))) continue;
       if (G && typeof G.dansZone === "function" && G.dansZone(px, py, d.niveau, e.rendu, _poiMasques())) continue;
+      if (mix && mix.pieces.length && !mix.dedans(px, py) && !mix.enChambre(px, py)) {
+        const pp = mix.plusProche(px, py, R);
+        if (pp && mix.tubeAu(pp.arete, pp.t)) continue;
+      }
       if (e.rendu !== "galerie" && typeof S === "function") {
         const segs = _rayons([[c.bx * sc, c.bz * sc, px, py]], px, py, RAYON_CORPS * sc);
         if (S(segs, d.niveau, true).some(Boolean)) continue;
+        if (mix && G.paroisBloquent(segs, d.niveau).some(Boolean)) continue;
       }
       if (garder && !garder(px, py)) continue;
       return { x: px, y: py, d: c.d, bx: c.bx * sc, by: c.bz * sc };

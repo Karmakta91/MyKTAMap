@@ -239,8 +239,12 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   (🪜) propose « remonter au bord du trou » (`_ciblesProches`, cible `bord`, relue à chaque toucher) ; le toucher,
   par le geste des passages, pose sur le sol du niveau de la zone à `REMONTEE.dehors` (0,7 m) hors du contour, en
   face du point du bord le plus proche (`_bordDebouche` : jamais dans un contour qui débouche, une structure de ce
-  niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; le point suivant le long du bord
-  sinon). Ni tracé ni POI requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages.
+  niveau, une zone qui bouche ni hors de l'emprise des tubes en rendu galerie ; en rendu mixte, la règle du pas de
+  ce niveau jugée avec son modèle — ni dans la roche entre les parois d'un tube, hors tube et chambre, à moins de
+  `smartNavRadiusM` d'un axe, ni un corps de 0,4 m qui touche une paroi ; le point suivant le long du bord sinon).
+  Aucun bord libre à moins de 2 m (en face, la roche du mixte ou de la galerie) : pas d'invite. Ni tracé ni POI
+  requis, l'itinéraire n'en sait rien ; cachée avec la boîte des passages. Relevé : checkup § 61 octies
+  (`KTA_V3D_SEUL=remonter-mixte`).
   **Arrivée d'un 🪜 dans le trou** (décision produit ; contrat `ARRIVÉE HORS DU TROU`, `vue3dDeplacement.js >
   _arriveeHorsTrou`) : un passage dont l'arrivée (raccord validé ou POI) tombe dans la partie percée d'un débouché du
   niveau d'arrivée y ferait retomber à l'image suivante. Elle est posée au **bord libre le plus proche**, même étroit
