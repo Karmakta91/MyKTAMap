@@ -14,6 +14,9 @@
 //   masse(zone, sc, H) → { ring, H, rampes, ouverts: [] } | null (les 4e et 5e paramètres d'avant sont ignorés) ;
 //   masseCarte(zone) → { m, h, sc } d'après la hauteur du niveau (fiche, itinéraire : pathfinder.js > _masseDuPlan) ;
 //   atteinteZone(zone) → { atteinte, H } (m, signés) ;
+//   TYPES_PENTES, pentesPermises(zone) → la zone peut-elle porter des pentes posées (masse au sol, eau) ;
+//   clePente(zone, k) → clé du texte `k` de la saisie des pentes (« masseSol.rampe.k », ou sa variante de l'eau) ;
+//   BERGE_EAU, bergeEau(prof) → berge d'une eau (profondeur par cran, longueur de berge pour `prof` m) ;
 //   rampesValides(zone) → indices des bords bas (`zone.rampes` = [{ bord, fin? }], un bord au plus une fois) ;
 //   suivreBords(zone, op, i, n) → les rampes suivent leur segment quand le contour change d'indices ;
 //   rampes(zone, sc) → [{ bord, ax, az, bx, bz, nx, nz, L, fin }] (m) ;
@@ -31,7 +34,9 @@
 // au bord bas, sinon le point du contour le plus loin dans cet axe. Le sol est le MINIMUM des profils de toutes les
 // rampes, plafonné au cran (on monte par n'importe laquelle) ; négatif : la même chose en descente.
 // La vue 3D (vue3d.js > _masseDe, _solMasseDe), la fiche (utils.js > _combleHtml) et l'itinéraire lisent ces
-// fonctions, jamais une copie. Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionMasseSol, check-masse-sol.js.
+// fonctions, jamais une copie. ⚠️ contrat : une zone `eau` porte les mêmes `rampes` (saisie, chevrons, suivi des
+// bords, échanges : pentesPermises) ; leur profil est celui de l'eau (vue3dEau.js > _pentesEau), pas `sol`.
+// Garde-fou : scripts/smoke/checkup-vue-3d.js > sectionMasseSol, sectionEauPentes, check-masse-sol.js.
 (function () {
   "use strict";
   const PENTE = Math.tan(30 * Math.PI / 180), PAS = 0.5;
@@ -90,6 +95,24 @@
     if (aire < 0) out.reverse();
     return out;
   }
+
+  // Types de zone dont les bords portent des pentes posées à la main : la masse au sol (rampe qui monte ou descend au
+  // cran) et l'eau (berge douce jusqu'au fond, ses autres bords à pic : vue3dEau.js). La fiche, la carte, les échanges
+  // et la vue 3D lisent cette liste, jamais un type écrit en dur.
+  const TYPES_PENTES = ["masse-sol", "eau"];
+  function pentesPermises(zone) { return !!zone && TYPES_PENTES.indexOf(zone.type) >= 0; }
+  // Textes de la saisie qui changent pour une eau (la pente y descend jusqu'au fond, ses autres bords sont à pic) ;
+  // les autres sont ceux de la masse au sol.
+  const CLES_EAU = { aucune: "eau.pente.aucune", aPic: "eau.pente.aPic", ligne: "eau.pente.ligne",
+    bandeau: "eau.pente.bandeau", bandeauFin: "eau.pente.bandeauFin", sansFin: "eau.pente.sansFin",
+    finRetirer: "eau.pente.finRetirer", finRetiree: "eau.pente.finRetiree" };
+  function clePente(zone, k) { return (zone && zone.type === "eau" && CLES_EAU[k]) || "masseSol.rampe." + k; }
+
+  // ⚠️ contrat — berge d'une eau (vue3dEau.js > EAU, qui lit cette table) : profondeur par cran (m), pente la plus
+  // forte du S (°), forme du S ; longueur de berge = forme × profondeur / tan(pente). Seule source : la vue 3D (fond,
+  // pente posée sans fin) et les chevrons de la carte d'une pente d'eau sans fin (posés sur cette longueur).
+  const BERGE_EAU = { prof: { flaque: 0.15, genoux: 0.6, profonde: 1.5, noyee: 1.5 }, pente: 18, forme: 1.5 };
+  function bergeEau(prof) { return BERGE_EAU.forme * prof / Math.tan(BERGE_EAU.pente * Math.PI / 180); }
 
   // Bords bas valides d'une zone (entiers dans [0, nombre de sommets[, chacun une fois), triés.
   function rampesValides(zone) {
@@ -166,10 +189,14 @@
   // Chevrons de pente d'une zone (carte) : pour chaque rampe, des « ^ » pointés vers le haut de la pente, sur la seule
   // longueur de pente (rangées le long de l'axe, une tous les ~4 m, 1 à 4 ; colonnes le long du bord bas, une tous les
   // ~4 m, 1 à 5), gardés dans le contour ; une rampe à fin a en plus un trait de fin (parallèle au bord bas, à L, pris
-  // dans le contour) → polylignes en px du plan.
+  // dans le contour) → polylignes en px du plan. Eau : pointés vers le fond ; sans fin, sur la berge de son cran
+  // (bergeEau ; sans cran, une flaque), comme en 3D.
   function chevrons(zone, sc) {
     const ring = anneau(zone && zone.points, sc), out = [];
+    const cran = zone && zone.type === "eau" && typeof window.ktaProfondeurEau === "function"
+      ? window.ktaProfondeurEau(zone) || "flaque" : null;
     rampes(zone, sc).forEach(function (r) {
+      if (cran && !r.fin) r = Object.assign({}, r, { L: bergeEau(BERGE_EAU.prof[cran] || BERGE_EAU.prof.flaque) });
       const w = Math.hypot(r.bx - r.ax, r.bz - r.az), ux = (r.bx - r.ax) / w, uz = (r.bz - r.az) / w;
       const nr = Math.max(1, Math.min(4, Math.round(r.L / 4))), nc = Math.max(1, Math.min(5, Math.round(w / 4)));
       const t = Math.max(0.4, Math.min(2.5, Math.min(r.L / nr, w / nc) * 0.6));
@@ -576,7 +603,9 @@
     return window.I18n.t(bas ? "ui.sol.abaisse" : "ui.sol.releve");
   }
 
-  window.KtaMasseSol = { PENTE: PENTE, PAS: PAS, sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
+  window.KtaMasseSol = { PENTE: PENTE, PAS: PAS, TYPES_PENTES: TYPES_PENTES, pentesPermises: pentesPermises,
+    clePente: clePente, BERGE_EAU: BERGE_EAU, bergeEau: bergeEau,
+    sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
     masseCarte: masseCarte, atteinteZone: atteinteZone, rampesValides: rampesValides, titre: titre,
     suivreBords: suivreBords, rampes: rampes,
     chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,

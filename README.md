@@ -71,7 +71,7 @@ Conçue pour le terrain : **100 % hors-ligne** par défaut (Service Worker + Ind
 | Boussole / heading + calage par appareil + définition du nord du plan | `compass.js`, `boussoleCalage.js`, `northPicker.js` |
 | ⛑️ **« Je suis perdu »** (isochrone Dijkstra) · 🚨 **Panique** · sortie d'urgence la plus proche | `lostMode.js`, `emergencyMode.js`, `sortieUrgence.js` |
 | 🎤 Commandes vocales (BETA, push-to-talk, ~18 commandes FR) + synthèse vocale | `voiceCommand.js`, `voiceTts.js` |
-| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
+| 🧊 **Vue 3D** autour de sa position : plan en relief, déplacement à la règle du pas, tracés jonction marchés en galerie en pente (changement de niveau sans écran noir), 🔍 recherche de la carte qui y emmène en 3D, « Je suis ici ? » à la fermeture, plafond au-dessus de l'eau réglable par plan (Toujours / Noyée seule / Jamais), eau d'un sol abaissé creusée au fond du creux, pentes posées à la main sur une eau (autres bords à pic) | `vue3d*.js` (huit fichiers et three.js dans `lib/three/`, chargés à la demande) |
 
 ### 🌀 Multi-plans et inter-plan
 

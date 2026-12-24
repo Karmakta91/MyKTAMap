@@ -1389,16 +1389,18 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
   // le restent quand la fiche du MÊME objet est rouverte après un geste (utils.js > _plisFicheSol).
   function _pliOuvert(o, nom) { return !!o && !!o.uid && _plisFicheSol.uid === o.uid && !!_plisFicheSol[nom]; }
   // Profondeur d'une eau (zone `eau`) : crans nommés (styleResolver.js > KTA_CRANS_EAU) et « Inconnue » (champ
-  // absent), appliqués au choix (KtaConvertir.changerProfondeurEau, une entrée ⏪), la fiche reste ouverte. Lecture
-  // seule : le cran s'il est connu, rien sinon.
+  // absent), appliqués au choix (KtaConvertir.changerProfondeurEau, une entrée ⏪), la fiche reste ouverte ; puis ses
+  // pentes posées, la ligne repliée du sol abaissé (_rampesHtml). Lecture seule : le cran s'il est connu, le nombre
+  // de pentes s'il y en a, rien sinon.
   function _eauHtml() {
     const o = (opts.convertir && opts.convertir.obj) || opts.objet;
     if (!o || o.type !== "eau" || typeof window.ktaProfondeurEau !== "function") return "";
     const cran = window.ktaProfondeurEau(o), t = function (c) { return window.I18n.t(c); };
     if (!opts.convertir || mode === "readonly") {
-      return cran ? '<div class="kta-note-popup-eau"><span class="kta-note-popup-comble-titre">' +
-        _esc(t("eau.profondeur.titre")) + '</span><div class="kta-note-popup-eau-lue">' +
-        _esc(t("eau.cran." + cran)) + '</div></div>' : "";
+      const pentes = window.KtaMasseSol && window.KtaMasseSol.rampesValides(o).length ? _rampesHtml(o, false) : "";
+      const lu = cran ? '<span class="kta-note-popup-comble-titre">' + _esc(t("eau.profondeur.titre")) +
+        '</span><div class="kta-note-popup-eau-lue">' + _esc(t("eau.cran." + cran)) + '</div>' : "";
+      return cran || pentes ? '<div class="kta-note-popup-eau">' + lu + pentes + '</div>' : "";
     }
     const radio = function (val, coche) {
       return '<label class="kta-note-popup-nature-option"><input type="radio" name="kta-eau" value="' + val + '"' +
@@ -1410,7 +1412,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                _esc(t("eau.profondeur.titre")) + '">' +
                radio("inconnue", !cran) +
                window.KTA_CRANS_EAU.map(function (c) { return radio(c, c === cran); }).join("") +
-             '</div></div>';
+             '</div>' + (window.KtaMasseSol ? _rampesHtml(o, true) : "") + '</div>';
   }
   // Sorte d'une masse au sol : Remblai (défaut) / Masse non exploitée, appliquée au choix (KtaConvertir.changerNature,
   // une entrée ⏪), la fiche reste ouverte. ⚠️ Cachée pour une part négative (sol abaissé : le champ n'a pas de sens).
@@ -1427,9 +1429,10 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
                radio("non-exploitee", "masseSol.nature.nonExploitee", ne) +
              '</div></div>';
   }
-  // Pentes (rampes) d'une masse au sol, ligne repliée « Pentes (n) » : dedans, une ligne par bord bas (« Pente 1 —
-  // monte vers ↗ », ✕ pour la retirer), « Placer une pente » (zones.js > ktaArmerRampe) ; sans pente, la pleine
-  // hauteur est rappelée. Lecture seule : le nombre.
+  // Pentes (rampes) d'une masse au sol ou d'une eau, ligne repliée « Pentes (n) » : dedans, une ligne par bord bas
+  // (« Pente 1 — monte vers ↗ », une eau : « descend vers »), ✕ pour la retirer, « Placer une pente » (zones.js >
+  // ktaArmerRampe) ; sans pente, la pleine hauteur (une eau : la berge douce) est rappelée ; avec, une eau rappelle
+  // ses autres bords à pic. Textes de l'eau : masseSol.js > clePente. Lecture seule : le nombre.
   // Sens de la montée d'une rampe (bord bas `b`) en flèche, dans le repère du plan (haut de l'image = ↑).
   function _sensRampe(o, b) {
     const sc = Number(window.APP_CONFIG && window.APP_CONFIG.scale) || 1;
@@ -1441,10 +1444,14 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     return ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][k];
   }
   function _rampesHtml(o, edit) {
-    const bords = window.KtaMasseSol ? window.KtaMasseSol.rampesValides(o) : [];
+    const M = window.KtaMasseSol, bords = M ? M.rampesValides(o) : [];
+    const cle = function (k) { return M ? M.clePente(o, k) : "masseSol.rampe." + k; };
     const titre = '<span class="kta-note-popup-comble-titre">' + _esc(window.I18n.t("masseSol.rampe.titre")) +
       '</span>';
-    const vide = '<div class="kta-note-popup-comble-metres">' + _esc(window.I18n.t("masseSol.rampe.aucune")) + '</div>';
+    const vide = '<div class="kta-note-popup-comble-metres">' + _esc(window.I18n.t(cle("aucune"))) + '</div>';
+    // Eau à pentes posées : ses autres bords sont à pic (vue3dEau.js, contrat EAU).
+    const pic = o.type === "eau" && bords.length
+      ? '<div class="kta-note-popup-comble-metres">' + _esc(window.I18n.t(cle("aPic"))) + '</div>' : "";
     if (!edit) {
       return '<div class="kta-note-popup-rampes">' + titre + ' <strong>' + bords.length + '</strong></div>';
     }
@@ -1452,8 +1459,8 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
     return '<details class="kta-sol-pli kta-note-popup-rampes" data-kta-pli="pentes"' +
       (_pliOuvert(o, "pentes") ? " open" : "") + '><summary><span>' +
       _esc(window.I18n.t("masseSol.pli.pentes", { n: bords.length })) + '</span></summary>' +
-      (bords.length ? bords.map(function (b, i) {
-        const lib = window.I18n.t("masseSol.rampe.ligne", { n: i + 1, sens: _sensRampe(o, b) });
+      (bords.length ? pic + bords.map(function (b, i) {
+        const lib = window.I18n.t(cle("ligne"), { n: i + 1, sens: _sensRampe(o, b) });
         const r = (o.rampes || []).filter(function (q) { return q && q.bord === b; })[0], aFin = !!(r && r.fin);
         // Fin : la poser ou la déplacer (un toucher), la retirer (la pente va alors jusqu'au bout de la zone).
         return '<div class="kta-note-popup-rampe"><span>' + _esc(lib) +
@@ -1462,7 +1469,7 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           '<button class="kta-popup-btn kta-note-popup-rampe-fin" type="button" data-bord="' + b + '">' +
           _esc(window.I18n.t(aFin ? "masseSol.rampe.finDeplacer" : "masseSol.rampe.finPlacer")) + '</button>' +
           (aFin ? '<button class="kta-popup-btn kta-note-popup-rampe-sansfin" type="button" data-bord="' + b + '">' +
-            _esc(window.I18n.t("masseSol.rampe.finRetirer")) + '</button>' : "") +
+            _esc(window.I18n.t(cle("finRetirer"))) + '</button>' : "") +
           '<button class="kta-popup-btn kta-note-popup-rampe-retirer" type="button" data-bord="' + b + '" title="' +
           _esc(window.I18n.t("masseSol.rampe.retirer")) + '" aria-label="' +
           _esc(window.I18n.t("masseSol.rampe.retirer")) + ' ' + _esc(lib) + '">' + croix + '</button></span></div>';
@@ -1835,6 +1842,18 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           _garderOuverte(obj, ll);
         });
       });
+      // Pentes d'une eau : sa ligne repliée garde son état ouvert d'un geste à l'autre, comme celle d'un sol.
+      popupRoot.querySelectorAll(".kta-note-popup-eau details.kta-sol-pli").forEach(function (d) {
+        const obj = opts.convertir && opts.convertir.obj;
+        if (!obj) return;
+        d.addEventListener("toggle", function () {
+          if (_plisFicheSol.uid !== obj.uid) { _plisFicheSol.uid = obj.uid; _plisFicheSol.raccord = false;
+            _plisFicheSol.pentes = false; }
+          _plisFicheSol[d.dataset.ktaPli] = d.open;
+          const pop = evt && evt.popup;
+          try { if (d.open && pop && typeof pop._adjustPan === "function") pop._adjustPan(); } catch (e) {}
+        });
+      });
       // Profondeur d'une eau : comme la sorte d'un sol relevé (popup fermée avant le setteur, fiche rouverte).
       popupRoot.querySelectorAll('.kta-note-popup-eau input[name="kta-eau"]').forEach(function (r) {
         if (!opts.convertir || !window.KtaConvertir || !window.KtaConvertir.changerProfondeurEau) return;
@@ -1857,7 +1876,8 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           window.ktaProposerRaccordDebouche(opts.convertir.obj);
         });
       }
-      // Pentes d'une masse au sol : « Placer une pente » arme le toucher du bord bas (zones.js > ktaArmerRampe) ;
+      // Pentes d'une masse au sol ou d'une eau : « Placer une pente » arme le toucher du bord bas (zones.js >
+      // ktaArmerRampe) ;
       // ✕ retire cette pente (une entrée ⏪), la fiche se ferme (la zone est redessinée).
       const rpPlacer = popupRoot.querySelector(".kta-note-popup-rampe-placer");
       if (rpPlacer && opts.convertir && typeof window.ktaArmerRampe === "function") {
@@ -1879,7 +1899,9 @@ window.attacherNotePopup = function(layer, getDescr, setDescr, titreType, opts) 
           try { if (layer && layer.closePopup) layer.closePopup(); } catch(e) {}
           const ok = window.KtaConvertir.changerFinRampe(opts.convertir.obj, Number(bt.dataset.bord), null);
           if (ok && window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
-            window.OOMGuard.showToast(window.I18n.t("masseSol.rampe.finRetiree"), "success");
+            const KMS = window.KtaMasseSol;
+            window.OOMGuard.showToast(window.I18n.t(KMS ? KMS.clePente(opts.convertir.obj, "finRetiree")
+              : "masseSol.rampe.finRetiree"), "success");
           }
         });
       });
@@ -3576,7 +3598,7 @@ function ajouterPointsDepuisJSON(url, layer) {
           // la zone avec ses marques de niveau (_filtreNiveauSurPolygonData).
           const lisere = typeof window.ktaLisereZone === "function" ? window.ktaLisereZone(zone, layer, style) : [];
           const polygon = L.polygon(latlngs, polyOpts).addTo(layer);
-          // Masse au sol : chevrons de pente de ses rampes (zones.js > ktaChevronsRampes).
+          // Masse au sol, eau : chevrons de ses pentes posées (zones.js > ktaChevronsRampes).
           if (typeof window.ktaChevronsRampes === "function") window.ktaChevronsRampes(zone, layer, style.color);
           // Sol abaissé qui débouche : flèche ↓ sur son niveau, contour de l'ouverture sur celui du dessous ; les deux
           // jeux sont posés, _filtreNiveauSurPolygonData montre celui du niveau affiché.
@@ -3635,7 +3657,7 @@ function ajouterPointsDepuisJSON(url, layer) {
             nature:          (zone.type === "masse-sol" && zone.nature === "non-exploitee") ? zone.nature : undefined,
             // Sol abaissé qui débouche : case gardée telle quelle (lue par masseSol.js > debouche).
             debouche:        (zone.type === "masse-sol" && zone.debouche === true) ? true : undefined,
-            // Masse au sol : rampes (bords bas, masseSol.js > rampes), gardées telles quelles.
+            // Masse au sol, eau : pentes posées (bords bas, masseSol.js > rampes), gardées telles quelles.
             rampes:          Array.isArray(zone.rampes) && zone.rampes.length
                                ? zone.rampes.map(function (r) {
                                    return r.fin ? { bord: r.bord, fin: { x: r.fin.x, y: r.fin.y } } : { bord: r.bord };

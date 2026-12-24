@@ -7,11 +7,13 @@
 // vue3dEau.js — eau de la vue 3D à sa profondeur (zone `eau`, cran styleResolver.js > ktaProfondeurEau) : bassin
 // creusé sous le sol (modèle, berge douce, borne du niveau du dessous), ciel qui descend avec le fond (noyée : siphon
 // en pierre mouillée ; trois crans réglables par plan), niveau noyé, surface animée et fond à caustiques (matériaux),
-// vue sous l'eau, cadence de l'animation. Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js.
+// vue sous l'eau, cadence de l'animation ; pentes posées à la main (zone.rampes), autres bords à pic. Partie de la vue
+// 3D : espace partagé et contrats en tête de vue3d.js.
 // Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
 // _fondSous, _fondEauNiveau, _passageOuvert, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau,
 // _lisserOeilEau, _cielIci, _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche,
-// _eauxDuCreux, _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage, _eauNoyeeDebouche, _majCielEau, reglerCielEau.
+// _eauxDuCreux, _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage, _eauNoyeeDebouche, _majCielEau,
+// reglerCielEau, _remonteePic.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
 // matériau gardé d'un ancien contexte WebGL ne se recompile pas.
@@ -44,7 +46,13 @@
   // du S) de EAU.pente degrés ; longueur de berge = EAU.forme × profondeur / tan(EAU.pente), sans marche. Zone trop
   // courte (distance de son centre praticable à la rive la plus proche, _centreRive, sous cette longueur) : la berge
   // prend toute cette distance et la pente monte jusqu'à EAU.penteMax degrés ; au-delà, la PROFONDEUR est réduite
-  // (m.eau.court). La caméra est lissée dans l'eau (_lisserOeilEau). Une RIVE est un bord du contour dont
+  // (m.eau.court). Pentes posées (décision produit, QCM du 24/12/2026 ; `zone.rampes`, la saisie du sol abaissé :
+  // masseSol.js) : aucune pente, la berge ci-dessus ; au moins une, seules les pentes descendent, en S, de leur bord
+  // (0) à leur fin (sans fin : la berge du cran), la moins profonde l'emporte (_pentesEau, _partFond) ; tous
+  // les autres bords sont À PIC — le fond y garde sa profondeur, fermé par un pan, sans profondeur réduite ; on y tombe
+  // dans l'eau (la caméra plonge : _lisserOeilEau) et l'on n'en remonte que par une pente (_remonteePic). Le ciel garde
+  // le profil de la berge automatique (_partRive, _cielBassin) : jamais de plafond qui pend au bord à pic.
+  // La caméra est lissée dans l'eau (_lisserOeilEau). Une RIVE est un bord du contour dont
   // l'extérieur est praticable dans le rendu affiché et hors de toute autre eau (_bordsDe) ; un bord dans la roche
   // (contour dessiné au-delà d'une paroi de galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan.
   // Eaux voisines (décision produit : un seul plan d'eau) : un bord dont l'extérieur (à EAU.dehors m) est dans une
@@ -81,7 +89,10 @@
   // ou mouvement réduit demandé par l'appareil (_planifierEau). Aucun rendu supplémentaire : reflet de la lampe,
   // Fresnel, ondes et caustiques sont calculés dans les matériaux (_matSurface, _matFond) ; tout détail plus fin que
   // le pixel s'efface (fwidth), aucun motif périodique : ni carrés ni moiré au loin.
-  const EAU = { prof: { flaque: 0.15, genoux: 0.6, profonde: 1.5, noyee: 1.5 }, pente: 18, penteMax: 30, forme: 1.5,
+  // Profondeur par cran, pente et forme de la berge : la table de masseSol.js > BERGE_EAU (seule source, la carte
+  // y pose les chevrons d'une pente sans fin).
+  const BERGE = window.KtaMasseSol.BERGE_EAU;
+  const EAU = { prof: BERGE.prof, pente: BERGE.pente, penteMax: 30, forme: BERGE.forme,
     min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
@@ -358,8 +369,10 @@
   function _descenteNoyee(m) {
     const e = _e, E = m.eau, B = E.base || 0, L = Math.max(E.cielBerge, 1e-3), n = EAU.oeilPas, dr = L / n, ciel = [];
     let k = EAU.oeilPente;
+    // Pentes posées : le fond peut être au plus bas dès la rive (bord à pic) — le ciel borné par le fond est alors
+    // compté au plus bas, jamais au-dessus du vrai.
     for (let i = 0; i <= n; i++) {
-      const r = i * dr, sol = B + m.H * (r >= E.berge ? 1 : _lisse(r / E.berge));
+      const r = i * dr, sol = B + m.H * (E.pentes.length || r >= E.berge ? 1 : _lisse(r / E.berge));
       ciel.push(Math.max(E.h + (E.ciel - E.h) * _lisse(r / L), sol + EAU.passage) - EAU.oeilCiel);
       if (i) k = Math.max(k, (B + e.oeil - ciel[i]) / r);
     }
@@ -397,10 +410,40 @@
     return i + 1 < D.plafond.length ? D.plafond[i] + (D.plafond[i + 1] - D.plafond[i]) * (f - i) : D.plafond[i];
   }
 
-  // Part (0..1) de la profondeur du bassin `m` atteinte en (x, z) m : le profil en S de la berge (contrat : EAU).
+  // Part (0..1) de la profondeur du bassin `m` atteinte en (x, z) m (contrat : EAU) : pentes posées, la moins avancée
+  // de leurs S (_partPentes) ; sinon le profil en S de la berge automatique (_partRive).
   function _partFond(m, x, z) {
+    const R = m.eau.pentes;
+    return R && R.length ? _partPentes(R, x, z) : _partRive(m, x, z);
+  }
+
+  // Profil en S de la berge automatique, depuis la rive la plus proche (sur m.eau.berge m).
+  function _partRive(m, x, z) {
     const d = _distRive(m, x, z);
     return d >= m.eau.berge ? 1 : _lisse(d / m.eau.berge);
+  }
+
+  // Pentes posées `R` (_pentesEau) : chacune en S de son bord (0) à L m dans l'axe de sa normale (1), au-delà le fond
+  // (en deçà : la rive) ; la moins avancée l'emporte, comme le minimum des rampes d'un sol abaissé (masseSol.js > sol).
+  function _partPentes(R, x, z) {
+    let p = 1;
+    for (let i = 0; i < R.length; i++) {
+      const r = R[i], t = ((x - r.ax) * r.nx + (z - r.az) * r.nz) / r.L;
+      p = Math.min(p, t <= 0 ? 0 : _lisse(t));
+    }
+    return p;
+  }
+
+  // Pentes posées de la zone d'eau `z` (masseSol.js > rampes : bord, axe vers l'intérieur, fin) → [{ bord, ax, az, nx,
+  // nz, fin, L }] (m) ; L = la fin projetée sur l'axe, ou, sans fin, la longueur de berge pour `prof` m (masseSol.js >
+  // bergeEau). [] sans pente valide.
+  function _pentesEau(z, prof) {
+    const M = window.KtaMasseSol;
+    if (!M || !Array.isArray(z.rampes) || !z.rampes.length) return [];
+    const auto = M.bergeEau(prof);
+    return M.rampes(z, _e.sc).map(function (r) {
+      return { bord: r.bord, ax: r.ax, az: r.az, nx: r.nx, nz: r.nz, fin: r.fin, L: r.fin ? r.L : auto };
+    });
   }
 
   // Longueur (m) d'une transition qui descend de dP m (contrat : EAU, eaux voisines) : celle de la berge
@@ -438,7 +481,10 @@
   // depuis le bord commun avec une eau à l'air, du ciel « à l'air » (plafond + fond : celui de la voisine au bord) ;
   // le plus haut l'emporte, jamais à moins de EAU.passage du fond (contrat : EAU, ciel).
   function _cielBassin(m, x, z) {
-    const E = m.eau, sol = _solBassin(m, x, z), prof = (E.base || 0) - sol;
+    // Pentes posées (contrat : EAU) : le ciel suit au plus le profil de la berge automatique — au bord à pic, où le
+    // fond tombe d'un coup, le plafond reste continu avec celui du lieu, la hauteur libre y grandit.
+    const E = m.eau, sol = _solBassin(m, x, z);
+    const prof = Math.min((E.base || 0) - sol, E.pentes.length ? -m.H * _partRive(m, x, z) : Infinity);
     const haut = Math.min(E.h, typeof _basDalleEntre === "function" ? _basDalleEntre(x, z) : Infinity);
     if (!E.noyee) return E.descend ? haut - prof : haut;
     const L = E.cielBerge, cible = Math.min(haut, E.ciel), d = _distRive(m, x, z), S = E.cielSources;
@@ -633,7 +679,8 @@
     const ring = creux ? creux.ring : ring0, base = creux ? creux.m.H : 0;
     const cran = _cranEau(z), voulu = EAU.prof[cran] || EAU.prof.flaque, P = Math.min(voulu, base - fond);
     const k = Object.assign({ z: z, ring: ring, cran: cran, voulu: voulu, P: P, base: base,
-      hote: creux ? creux.m : null, rang: (RANG[cran] || 0) * 1e5 + i, voisins: [] }, _bornesDe(ring));
+      hote: creux ? creux.m : null, rang: (RANG[cran] || 0) * 1e5 + i, voisins: [],
+      aPic: _pentesEau(z, 1).length > 0 }, _bornesDe(ring));
     return P >= EAU.min ? k : null;
   }
 
@@ -666,7 +713,9 @@
     const noyee = k.cran === "noyee" && !plein, P = k.P;
     let Pc = P, berge = EAU.forme * P / Math.tan(EAU.pente * Math.PI / 180);
     if (berge > d) {
-      Pc = Math.min(P, d * Math.tan(EAU.penteMax * Math.PI / 180) / EAU.forme);
+      // Pentes posées (contrat : EAU) : bords à pic, la profondeur n'est jamais réduite ; la berge automatique, qui
+      // ne donne plus que le profil du ciel, prend toute la distance.
+      if (!k.aPic) Pc = Math.min(P, d * Math.tan(EAU.penteMax * Math.PI / 180) / EAU.forme);
       // Noyée : toujours un vrai siphon (ciel EAU.ciel sous la surface, EAU.passage de haut) — le fond garde ce
       // qu'il faut, quitte à dépasser EAU.penteMax (borné par le niveau du dessous seulement : P).
       if (noyee) Pc = Math.max(Pc, Math.min(P, EAU.ciel + EAU.passage));
@@ -679,6 +728,7 @@
         plein: plein, descend: mode === "toujours", h: e.hauteur, base: k.base, hote: k.hote,
         cielBerge: noyee && d < Infinity ? Math.max(berge, d) : berge,
         ciel: noyee ? Math.min(e.hauteur, k.base + Math.max(-EAU.ciel, EAU.passage - Pc)) : null,
+        pentes: k.aPic ? _pentesEau(k.z, Pc) : [],
         rang: k.rang, morceaux: bords.morceaux, partages: 0, bords: [], transitions: [], cielSources: [], dt: Infinity,
         dessus: [], voisins: [], descente: null, descentePartage: null } };
   }
@@ -778,7 +828,8 @@
     const zones = _structuresZonesMontrees().zones.filter(function (z) {
       return !!z && z.type === "eau" && Array.isArray(z.points) && _zoneSurNiveau(z, e.niveau);
     });
-    const sig = zones.map(_cranEau).join(",");
+    // Cran et pentes posées de chaque eau : l'un ou l'autre changé, le groupe est refait.
+    const sig = zones.map(function (z) { return _cranEau(z) + JSON.stringify(z.rampes || []); }).join(",");
     if (c.liste && c.sig === sig) return c.liste;
     c.parPoints.clear();
     c.sig = sig;
@@ -950,6 +1001,23 @@
     } finally {
       Object.keys(garde).forEach(function (k) { e[k] = garde[k]; });
     }
+  }
+
+  // ⚠️ contrat (décision produit : pentes posées, bords à pic) — pas de (x0, y0) à (x1, y1) px qui SORT d'un bassin à
+  // pentes posées par un bord à pic : arrivée hors de toute eau, sur un sol plus haut de plus de MASSE.marche ; refusé
+  // (vue3dDeplacement.js > _pasSurPlace), on n'en remonte que par une pente. D'une eau à l'autre, vue d'édition, eau
+  // sans pente posée : rien ne change (on sort d'une berge automatique à pied). Compté dans e.eau.pics.
+  // 🩸 Au contraire d'un front de sol abaissé (vue3d.js > _masseBloque : hissé sur le dessus) (décision produit).
+  function _remonteePic(x0, y0, x1, y1) {
+    const e = _e;
+    if (!e.masses || !e.masses.length || e.vue === "plongee" || e.massesNiveau !== e.niveau) return false;
+    const a = _masseSous(x0 / e.sc, y0 / e.sc), m = a.m;
+    if (!m || !m.eau || !m.eau.pentes.length) return false;
+    const b = _masseSous(x1 / e.sc, y1 / e.sc);
+    if ((b.m && b.m.eau) || !(b.sol - a.sol > MASSE.marche)) return false;
+    const E = e.eau || (e.eau = {});
+    E.pics = (E.pics || 0) + 1;
+    return true;
   }
 
   // Fond (m, ≤ 0, repère du niveau `n`) de l'eau du niveau `n` en (x, z) m : le plus bas des bassins qui contiennent
@@ -1971,6 +2039,7 @@
         return { uid: b.z.uid || null, cran: b.eau.cran, fond: +b.H.toFixed(3), base: +(b.eau.base || 0).toFixed(3),
           voulu: b.eau.voulu, borne: !!b.borne,
           court: !!b.eau.court, berge: +b.eau.berge.toFixed(3), rives: b.eau.rives.length, noyee: b.eau.noyee,
+          pentes: b.eau.pentes.length,
           plein: b.eau.plein, descend: b.eau.descend,
           partages: b.eau.partages, transitions: b.eau.transitions.length, cielSources: b.eau.cielSources.length,
           dessus: b.eau.dessus.length, cielBerge: +b.eau.cielBerge.toFixed(3),
@@ -1981,6 +2050,7 @@
       ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3), ciel: +_cielBassin(m, x, z).toFixed(3),
         teinte: (function (c) { return [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)]; })(_teinteEau(m, x, z)) } : null,
       sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0, cielMode: _cielEauMode(),
+      pics: E.pics || 0,
       noye: _niveauNoye(e.niveau) ? { haut: +_hautNoye(x, z).toFixed(3),
         surface: !!(e.eauNoyee && e.eauNoyee.visible) } : null,
       dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, puits: E.puits || 0,
@@ -1999,5 +2069,6 @@
     _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxDuCreux, _eauxSousDebouche, _etatEau, _cielIci,
     _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye,
     _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
+    _remonteePic,
     _majCielEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
 })();

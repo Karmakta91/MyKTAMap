@@ -17193,7 +17193,7 @@ async function sectionEauPentes(nav) {
         nom + lieu + " : dans le sol abaissé, la pente part du fond du creux (" + B + " m), bords ouest et nord à " +
         "pic (" + (B - 0.6).toFixed(3) + " m)", r.pts.f);
       if (mode === "jamais") {
-        verifier(b("e").plein === true && b("e").noyee === false && pres(F("e", 2), -1.5),
+        verifier(b("e").plein === true && b("e").noyee === false && pres(F("e", 1), -1.5),
           nom + lieu + " : « Jamais », la Noyée à pente est pleine, fond creusé, bord à pic",
           { e: b("e"), f: r.pts.e });
       } else {

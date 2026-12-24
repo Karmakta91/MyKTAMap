@@ -195,17 +195,18 @@
           }
           // Sol abaissé qui débouche sur le niveau du dessous (relu par l'import SIG, colonne « debouche »).
           if (z.debouche === true && props.comble < 0) props.debouche = true;
-          // Rampes : indices des bords bas, ou { bord, fin: [lng, lat] } (fin en WGS84 quelle que soit la projection ;
-          // relues par l'import SIG, colonne « rampes »).
-          const rp = window.KtaMasseSol ? window.KtaMasseSol.rampesValides(z) : [];
-          if (rp.length) {
-            props.rampes = rp.map(function (b) {
-              const r = (z.rampes || []).filter(function (q) { return q && q.bord === b; })[0];
-              if (!r || !r.fin || !Number.isFinite(r.fin.x) || !Number.isFinite(r.fin.y)) return b;
-              const ll = window.KmzExport.planToGps(opts.transform, r.fin.x, r.fin.y);
-              return { bord: b, fin: [Number(ll.lng.toFixed(8)), Number(ll.lat.toFixed(8))] };
-            });
-          }
+        }
+        // Pentes posées d'une masse au sol ou d'une eau (masseSol.js > pentesPermises) : indices des bords bas, ou
+        // { bord, fin: [lng, lat] } (fin en WGS84 quelle que soit la projection ; relues par l'import SIG, colonne
+        // « rampes »).
+        const KMS = window.KtaMasseSol, rp = KMS && KMS.pentesPermises(z) ? KMS.rampesValides(z) : [];
+        if (rp.length) {
+          props.rampes = rp.map(function (b) {
+            const r = (z.rampes || []).filter(function (q) { return q && q.bord === b; })[0];
+            if (!r || !r.fin || !Number.isFinite(r.fin.x) || !Number.isFinite(r.fin.y)) return b;
+            const ll = window.KmzExport.planToGps(opts.transform, r.fin.x, r.fin.y);
+            return { bord: b, fin: [Number(ll.lng.toFixed(8)), Number(ll.lat.toFixed(8))] };
+          });
         }
         ajouter(polygone(z.points), props, z.uid);
       });

@@ -444,11 +444,11 @@
     delete neuf.toLevel;
     delete neuf.jonction;
     if (familleCible !== "zones") delete neuf.niveaux;   // plusieurs niveaux : propre aux zones (et aux POI)
-    if (typeCible !== "masse-sol") {   // part comblée, sorte et rampes : propres à la masse au sol
+    if (typeCible !== "masse-sol") {   // part comblée, sorte, débouché : masse au sol seule
       delete neuf.comble;
       delete neuf.nature;
-      delete neuf.rampes;
       delete neuf.debouche;
+      if (!_pentesPermises(neuf)) delete neuf.rampes;
     }
     if (familleCible === "zones" && typeCible === "pente" && niv && Number.isInteger(niv.de) &&
         Number.isInteger(niv.vers) && niv.de !== niv.vers) {
@@ -843,24 +843,27 @@
     return trace;
   }
 
-  // ── Rampes d'une masse au sol (fiche : « Placer une pente », ✕ d'une pente) ──────────
+  // ── Pentes posées (rampes) d'une masse au sol ou d'une eau (fiche : « Placer une pente », ✕ d'une pente) ──────────
   // `rampes` = [{ bord, fin? }] (bord = segment points[bord] → points[bord + 1], un bord une fois ; fin = { x, y } px
-  // du
-  // plan où la pente atteint le cran ; masseSol.js > rampes). Poser un bord déjà pris ou retirer un bord absent : rien
-  // à
-  // annuler. Liste vide → champ retiré (masse à pleine hauteur, fronts). Les fins des autres rampes sont gardées.
+  // du plan où la pente atteint le cran, ou le fond d'une eau ; masseSol.js > rampes). Poser un bord déjà pris ou
+  // retirer un bord absent : rien à annuler. Liste vide → champ retiré (masse à pleine hauteur, fronts ; eau à berge
+  // automatique). Les fins des autres rampes sont gardées. Types permis : masseSol.js > pentesPermises.
   // 🩸 Même objet muté en place (uid gardé, touch pour la synchro), une entrée ⏪ par geste.
   function _finLisible(f) { return !!f && Number.isFinite(f.x) && Number.isFinite(f.y); }
+  function _pentesPermises(o) {
+    const M = window.KtaMasseSol;
+    return M && typeof M.pentesPermises === "function" ? M.pentesPermises(o) : !!o && o.type === "masse-sol";
+  }
   function _changerRampes(obj, bord, poser, fin) {
     if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
-    if (!obj || obj.type !== "masse-sol" || !Number.isInteger(bord)) return false;
+    if (!_pentesPermises(obj) || !Number.isInteger(bord)) return false;
     const ecrire = _ecrivain("zones");
     if (typeof ecrire !== "function") return false;
     const liste = _lire("zones").slice();
     const idx = _indexDe(liste, obj);
     if (idx < 0) return _introuvable("zones");
     const cible = liste[idx], n = Array.isArray(cible.points) ? cible.points.length : 0;
-    if (cible.type !== "masse-sol" || bord < 0 || bord >= n) return false;
+    if (!_pentesPermises(cible) || bord < 0 || bord >= n) return false;
     const bords = (window.KtaMasseSol ? window.KtaMasseSol.rampesValides(cible) : []).slice();
     const i = bords.indexOf(bord);
     if (poser ? i >= 0 : i < 0) return false;
@@ -887,10 +890,11 @@
   }
   function ajouterRampe(obj, bord, fin) { return _changerRampes(obj, bord, true, fin); }
   function retirerRampe(obj, bord) { return _changerRampes(obj, bord, false); }
-  // Fin d'une rampe posée : { x, y } px du plan, ou null pour la retirer (la pente va alors jusqu'au bout de la zone).
+  // Fin d'une rampe posée : { x, y } px du plan, ou null pour la retirer (la pente va alors jusqu'au bout de la zone ;
+  // celle d'une eau, sur la longueur de berge de son cran).
   function changerFinRampe(obj, bord, fin) {
     if (typeof window.ktaEditionRefusee === "function" && window.ktaEditionRefusee()) return false;
-    if (!obj || obj.type !== "masse-sol" || !Number.isInteger(bord)) return false;
+    if (!_pentesPermises(obj) || !Number.isInteger(bord)) return false;
     if (fin !== null && !_finLisible(fin)) return false;
     const ecrire = _ecrivain("zones");
     if (typeof ecrire !== "function") return false;
@@ -1487,9 +1491,9 @@
     changerDebouche: changerDebouche,   // fiche d'un sol abaissé : cran « Jusqu'en bas »
     creerRaccordDebouche: creerRaccordDebouche,   // raccord proposé d'un débouché, validé par l'utilisateur
     poserNature:   poserNature,     // règle de la sorte sur un objet donné (Tableur : la copie éditée)
-    ajouterRampe:  ajouterRampe,    // fiche d'une masse au sol : « Placer une pente » (bord bas)
-    retirerRampe:  retirerRampe,    // fiche d'une masse au sol : ✕ d'une pente
-    changerFinRampe: changerFinRampe,   // fiche d'une masse au sol : fin d'une pente (posée, déplacée, retirée)
+    ajouterRampe:  ajouterRampe,    // fiche d'une masse au sol ou d'une eau : « Placer une pente » (bord bas)
+    retirerRampe:  retirerRampe,    // fiche d'une masse au sol ou d'une eau : ✕ d'une pente
+    changerFinRampe: changerFinRampe,   // fiche d'une masse au sol ou d'une eau : fin d'une pente
     // Règle seule, sans écriture ni historique : niveau en lot de la sélection (selectionZone.js > niveauLot).
     poserNiveau:   _poserNiveau,
     changerNiveauxPente: changerNiveauxPente,   // fiche d'une zone jonction (du niveau … au niveau …)

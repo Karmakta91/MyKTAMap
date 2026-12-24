@@ -13,7 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _remonteePic, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
@@ -1106,6 +1106,8 @@
       }
       // Masse au sol : moins de MASSE.ramper de vide à l'arrivée arrête le pas (en sortir reste permis).
       if (_masseBloque(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l)) continue;
+      // Eau à pentes posées : on n'en remonte que par une pente, pas par un bord à pic (vue3dEau.js > _remonteePic).
+      if (_remonteePic(e.pos.x, e.pos.y, x1, y1)) continue;
       // Sol abaissé qui débouche, au départ ou à l'arrivée : sa règle (contour = vide, sans paroi de tube).
       if (!pd && (dansDb || _dansDebouche(x1 / e.sc, y1 / e.sc))) {
         const nd = _bloqueDebouche(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l);

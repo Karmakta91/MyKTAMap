@@ -957,7 +957,7 @@
           contenu = !_sorteEditable(p) ? "" : _escapeHtml(window.I18n.t(window.ktaMasseNonExploitee(p)
             ? "masseSol.nature.nonExploitee" : "masseSol.nature.remblai"));
         } else if (col === "rampes") {
-          // Rampes d'une masse au sol : posées depuis la fiche de la zone (bord bas), jamais saisies ici.
+          // Pentes posées d'une masse au sol ou d'une eau : depuis la fiche de la zone (bord bas), jamais saisies ici.
           const n = Array.isArray(v) ? v.length : 0;
           contenu = n ? _escapeHtml(window.I18n.t("tabledit.col.rampes", { n: n })) : "";
         } else if (col === "niveaux" && Array.isArray(v)) {
