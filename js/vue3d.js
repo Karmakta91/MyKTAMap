@@ -1556,7 +1556,8 @@
 
   // Vide restant (m) en (x, z) m au-dessus d'une masse, ou sous la dalle d'un niveau entremêlé du dessus (plafond
   // abaissé, _basDalleEntre) : la même règle pour les deux ; Infinity hors des deux, sur un sol abaissé sans dalle
-  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle).
+  // (plus de vide que le niveau : rien ne change) ou dans une galerie inclinée (sa règle). Sur la vis d'un colimaçon
+  // qui monte au travers de la dalle, celui de la dalle s'efface (_videVis).
   function _videMasse(x, z) {
     const e = _e, dalle = _basDalleEntre(x, z), masses = !!(e.masses && e.masses.length);
     if ((!masses && dalle === Infinity) || _surPente(x, z, 0)) return Infinity;
@@ -1568,9 +1569,27 @@
     // Eau : le ciel du bassin descend avec le fond (vue3dEau.js > _cielBassin, dalle comprise) — même vide qu'à la
     // rive ; noyée : son ciel abaissé, jamais sous EAU.passage de vide, sauf au droit d'un passage qui monte
     // (vue3dEau.js > _passageOuvert : ciel ouvert sur sa bouche) — le vide de la rive, celui de l'escalier à sec.
-    if (q.m && q.m.eau) return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol : dalle;
+    if (q.m && q.m.eau) {
+      return q.m.eau.noyee && !_passageOuvert(x, z) ? _cielBassin(q.m, x, z) - q.sol : _videVis(x, z, dalle);
+    }
     const v = q.sol > 0 ? e.hauteur - q.sol : Infinity;
-    return dalle === Infinity ? v : Math.min(v, dalle - q.sol);
+    return dalle === Infinity ? v : Math.min(v, _videVis(x, z, dalle - q.sol));
+  }
+
+  // ⚠️ contrat — vide `v` (m) sous la dalle d'un entremêlé du dessus, en (x, z) m, sur la vis d'un colimaçon qui la
+  // traverse en montant (sa cage en est le trou) : l'œil, baissé sous la face de la dalle au palier comme dans la
+  // galerie, se redresse à mesure que les pieds montent — rien de la baisse à la première marche, plus rien à la
+  // hauteur où la scène du dessus, sans dalle au-dessus de ses yeux, revient en descendant (seuil de bascule moins
+  // l'hystérésis et une marche : la hauteur lissée y suit la marche à 0,1 m près). 🩸 Sinon, la caméra sautait de la
+  // baisse (0,32 m sous une dalle à 1,5 m) à chaque bascule, dans les deux sens, à sec comme dans l'eau. Ailleurs : v.
+  function _videVis(x, z, v) {
+    const e = _e, c = _surColimacon(), C = COLIMACON;
+    if (!c || !Number.isFinite(v)) return v;
+    const w = c.v, H = _heliceDe(w), q = _dansCage(w, x, z);
+    if (!H.haut || H.nHaut === null || q.r > w.a) return v;
+    const a = H.pied + C.marche, b = H.pied + _seuilVolee(H.haut, e.hauteur - H.pied) - C.hyst - C.marche;
+    const f = b > a + 1e-6 ? Math.max(0, Math.min(1, (c.vu - a) / (b - a))) : (c.vu > a ? 1 : 0);
+    return v + f * Math.max(0, e.oeil + MASSE.marge - v);
   }
 
   // Œil (m au-dessus du sol) pour un vide `v` : debout (e.oeil, abaissé à v − marge), puis ramper sous MASSE.courbe,
@@ -1980,12 +1999,7 @@
     const e = _e, c = _surColimacon(), C = COLIMACON;
     if (!c || e.geste || !Number.isInteger(e.niveau)) return false;
     if (_palierDansTrou(c)) return true;
-    const v = c.v, H = _heliceDe(v);
-    const seuil = function (f, hDessous) {
-      if (f.H < 4 * C.hyst) return f.H / 2;
-      const y = f.H > hDessous ? (hDessous + f.H) / 2 - e.oeil : f.H / 2;
-      return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
-    };
+    const v = c.v, H = _heliceDe(v), seuil = _seuilVolee;
     let vers = null, f = null, sens = 0;
     if (H.haut && H.nHaut !== null && c.y > H.pied + seuil(H.haut, e.hauteur - H.pied) + C.hyst) {
       vers = H.nHaut; f = H.haut; sens = 1;
@@ -2031,6 +2045,15 @@
     _annoncerNiveau();
     e.sale = true;
     return true;
+  }
+
+  // Seuil de bascule d'une volée `f` (m au-dessus de son pied), sous un niveau de `hDessous` m (contrat ci-dessus) :
+  // l'œil à mi-épaisseur de la roche entre les deux niveaux, la mi-hauteur de la volée s'ils sont entremêlés.
+  function _seuilVolee(f, hDessous) {
+    const C = COLIMACON;
+    if (f.H < 4 * C.hyst) return f.H / 2;
+    const y = f.H > hDessous ? (hDessous + f.H) / 2 - _e.oeil : f.H / 2;
+    return Math.max(2 * C.hyst, Math.min(f.H - 2 * C.hyst, y));
   }
 
   // ⚠️ contrat : ARRIVÉE HORS DU TROU, la règle du 🪜 (vue3dDeplacement.js > _arriveeHorsTrou), pour un colimaçon

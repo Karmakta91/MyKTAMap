@@ -732,7 +732,12 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   quand les deux niveaux rangent l'escalier dans des niches différentes. Sans vis superposable en face : l'arrivée
   d'un passage 🪜. Arrivée (raccord ou palier d'en face) dans la partie percée d'un sol abaissé qui débouche : posée
   au bord du trou (§ Sol abaissé qui débouche, arrivée dans le trou). Escalier posé dans un sol abaissé qui débouche : sur ses marches, cette bascule passe avant celle du trou (le sol
-  sous la vis est celui du trou, pas celui des pieds). Le 🪜 reste le raccourci. Vue
+  sous la vis est celui du trou, pas celui des pieds). Niveaux entremêlés : sous la face de la dalle du dessus,
+  l'œil est baissé au palier comme dans la galerie ; sur la vis qui monte au travers (sa cage en est le trou), il se
+  redresse à mesure que les pieds montent, de la première marche au seuil de bascule moins l'hystérésis et une
+  marche (`vue3d.js > _videVis`), et la scène du dessus le prend debout — sans cela, la caméra sautait de la baisse
+  (0,32 m sous une dalle à 1,5 m) à chaque bascule, à sec comme dans l'eau (checkup § 61 decies,
+  `KTA_V3D_SEUL=colimacon-saut` ; § 61 septies). Le 🪜 reste le raccourci. Vue
   d'édition, suivi du tracker, itinéraire, survol, urgence, greffe d'add-on (`ctx.libre`, `ctx.sol`) : inchangés.
   🩸 Limite : rien n'empêche de passer sous les premières marches d'une volée qui monte seule là où elles sont à
   plus de 2,1 m. Checkup : § 14 undecies (dont rien au-dessus du palier du haut, pas arrêté au plafond vers le
@@ -2307,7 +2312,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
     d'une eau dessinée au-delà d'une paroi en part ; en structures, dans l'emprise du dessus (`e.dallesPas`,
     `e.dallesPasV`, `e.dallesPasE`, `_basDalleEntre`) ; vide = dalle − sol local, la règle de la masse au sol (`_videMasse` →
     `_oeilMasse`, `_masseBloque`) : debout à 1,8 m ou plus, courbé, à plat ventre sous 1 m ; jamais arrêté par la dalle
-    seule (0,7 m). Un débouché emprunté et une zone jonction passent avant (`_videMasse`). Montrée ou non, comme la
+    seule (0,7 m). Sur la vis d'un colimaçon qui la traverse, la baisse s'efface en montant (`_videVis`, § Escalier
+    en colimaçon). Un débouché emprunté et une zone jonction passent avant (`_videMasse`). Montrée ou non, comme la
     collision ci-dessous. Niveau actif dessus : on marche sur son sol, jamais de chute dans la galerie du dessous hors
     d'un trou explicite. L'itinéraire de la carte ne la voit pas (entrée du backlog).
 - **Collision par tranche** (décision produit) : une structure (pilier, mur, front, type perso) d'un autre niveau dont
