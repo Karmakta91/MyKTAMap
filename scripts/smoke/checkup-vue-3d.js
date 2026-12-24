@@ -15319,9 +15319,9 @@ async function sectionNiveauNoye3DCas(nav, cfg) {
 // _cielEauMode, reglerCielEau, _rideauxPlein ; vue3dInterface.js, tuile ⚙️ ; KTA_V3D_SEUL=ciel-eau) ────────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 3 m (séparés) puis 2 m (entremêlés : face de la dalle à
 // 1,5 m du sol du 0) au-dessus de celui du 0 ; galerie est-ouest aux deux niveaux (x ∈ [−60 ; 40]) ; au 0, une
-// Profonde (x ∈ [−30 ; −16]) et une Noyée ([10 ; 24]), 16 m de large, un puits à échelons dans la Noyée (jpe,
-// (17 ; 0,5)). Plafond du lieu H : 2,5 m, ou 1,5 m sous la dalle. Exigé, pour chaque cran, rendus mixte et
-// structures (galerie : séparés) :
+// Profonde (x ∈ [−30 ; −16]) et une Noyée ([5 ; 35]), 16 m de large, un puits à échelons dans la Noyée (jpe,
+// (26 ; 0,5) : hors du cœur où l'on mesure le ciel, à plus d'une berge de la rive). Plafond du lieu H : 2,5 m, ou
+// 1,5 m sous la dalle. Exigé, pour chaque cran, rendus mixte et structures (galerie : séparés) :
 // - « Toujours » (le comportement d'avant le réglage) : le plafond de la Profonde descend avec le fond (H − 1,5 m au
 //   cœur), celui de la Noyée passe sous la surface ;
 // - « Noyée seule » (défaut) : aucun plafond sous H dans la Profonde ; la Noyée garde son ciel sous la surface ;
@@ -15332,7 +15332,7 @@ async function sectionNiveauNoye3DCas(nav, cfg) {
 // - cascade : rien → « Noyée seule » ; plan-config `vue3dCielEau` → lui ; choix de l'appareil → lui, retiré → le
 //   plan-config ; gardé au rechargement de la page ; les trois crans dans la tuile ⚙️ (celui en vigueur pressé), un
 //   toucher retient le cran pour le plan et refait la scène (capture à 390 px).
-const CIEL_EAU = { p: [-30, -16], n: [10, 24] };
+const CIEL_EAU = { p: [-30, -16], n: [5, 35] };
 async function sectionCielEau(nav) {
   for (const cfg of [{ nom: "séparés", D: 3, rendus: ["galerie", "mixte", "structures"] },
     { nom: "entremêlés", D: 2, rendus: ["mixte", "structures"] }]) {
@@ -15362,7 +15362,7 @@ async function sectionCielEauCas(nav, cfg) {
         { uid: "zn_ce_p", type: "eau", level: 0, profondeurEau: "profonde", points: rect(q.z.p[0], -8, q.z.p[1], 8) },
         { uid: "zn_ce_n", type: "eau", level: 0, profondeurEau: "noyee", points: rect(q.z.n[0], -8, q.z.n[1], 8) }
       ]);
-      const p = P(17, 0.5);
+      const p = P(26, 0.5);
       window.setEditorPoints([{ id: "pt_ce_jpe", uid: "pt_ce_jpe", nom: "Passage fictif", level: 0, tags: ["jpe"],
         updatedAt: 1000, x: p.x, y: p.y, niveaux: [0, 1] }]);
       window.KtaGalerie.invalider();
@@ -15422,10 +15422,10 @@ async function sectionCielEauCas(nav, cfg) {
           out.riveSous = e.eau.sous;
           out.rive = window.__ceTir(Z.n[0] - 2, 0, 1.0, [1, 0, 0]).slice(0, 2);
           window.ktaSetActiveLevel(1);
-          await window.__fxOuvrir(15, 0.5, 90, 1, q.rendu);
+          await window.__fxOuvrir(24, 0.5, 90, 1, q.rendu);
           K.reglerNiveauxVus("voisins");
           await window.__fxImages(60);
-          out.dessus = window.__ceTir(17, 0.5, 0.5, [0, -1, 0]).slice(0, 3);
+          out.dessus = window.__ceTir(26, 0.5, 0.5, [0, -1, 0]).slice(0, 3);
           const v = K.etat().volumes.filter(function (o) { return o.tag === "jpe" && o.traverse === null; })[0];
           out.piedEchelle = v ? v.yMin : null;
           window.ktaSetActiveLevel(0);
