@@ -8612,6 +8612,9 @@ async function sectionSautCarnet(page) {
 // ── 34. Plan au sol 🗺️ à tous les niveaux (vue3dOutils.js > _majPlanSol, _calquesNiveauSol) ───────────────────────────
 // Plan à trois niveaux, calque image FICTIF (rouge uni, en mémoire) au +1 seulement, jamais posé sur la carte : au −1
 // le plan de base, au +1 le calque du niveau ; bouton visible aux deux, pixels de la capture lus (sol avec / sans).
+// 🩸 Les trois niveaux sont posés comme occupés (ktaNiveauxOccupes remplacé le temps de la section) : ▲ ▼ de la vue
+// d'édition ne passe que par les niveaux qui portent quelque chose (vue3dDeplacement.js > _niveauxEdition), et le
+// plan synthétique du banc (plan-synthetique.js, servi sans data/test) n'en a aucun ; le calque du +1 restait seul.
 async function sectionPlanSolNiveaux(page) {
   const prep = await page.evaluate(async function () {
     const K = window.KtaVue3D, C = window.APP_CONFIG, sc = C.scale;
@@ -8619,7 +8622,8 @@ async function sectionPlanSolNiveaux(page) {
     if (K.etat().ouvert !== false) await K.fermer();
     if (window.getTrackingActif()) window.stopTracking();
     window.__v3dSolN = { ml: C.multiLevel, dispo: C.availableLevels, vis: C.visibleLevels, actif: C.activeLevel,
-      calques: window._ktaImageOverlays };
+      calques: window._ktaImageOverlays, occupes: window.ktaNiveauxOccupes };
+    window.ktaNiveauxOccupes = function () { return [-1, 0, 1]; };
     C.multiLevel = true; C.availableLevels = [-1, 0, 1]; C.visibleLevels = [-1, 0, 1]; C.activeLevel = 0;
     const cv = document.createElement("canvas");
     cv.width = cv.height = 64;
@@ -8691,7 +8695,7 @@ async function sectionPlanSolNiveaux(page) {
     const K = window.KtaVue3D, s = window.__v3dSolN, C = window.APP_CONFIG;
     if (K.etat().ouvert !== false) await K.fermer();
     C.multiLevel = s.ml; C.availableLevels = s.dispo; C.visibleLevels = s.vis; C.activeLevel = s.actif;
-    window._ktaImageOverlays = s.calques;
+    window._ktaImageOverlays = s.calques; window.ktaNiveauxOccupes = s.occupes;
   });
   console.log("§ 34 — plan au sol 🗺️ à tous les niveaux");
   verifier(m1.visible && m1.niveau === -1 && m1.plan && m1.plan.ok && m1.plan.niveau === -1 && m1.plan.calques === 0 &&
