@@ -331,6 +331,18 @@ function afficherPlanner() {
             <p class="kta-prof-hint" style="grid-column:1 / -1; margin:0;">${window.I18n.t("gen.rendu3d.hint")}</p>
           </div>
 
+          <!-- Plafond au-dessus de l'eau en 3D par défaut (plan.vue3dCielEau) : celui de la vue 3D tant que l'appareil
+               n'a pas choisi le sien pour ce plan (config.js > getCielEauVue3D). Noyée seule = champ absent. -->
+          <div class="kta-planner-grille" style="margin-top:12px;">
+            <label class="kta-cfg-label" for="pl_cieleau">${window.ktaIcone("waves") + " " + window.I18n.t("gen.cielEau.label")}</label>
+            <select class="kta-cfg-input" id="pl_cieleau" title="${window.I18n.t("gen.cielEau.hint")}">
+              <option value="noyee" selected>${window.I18n.t("vue3d.cielEau.noyee")}</option>
+              <option value="toujours">${window.I18n.t("vue3d.cielEau.toujours")}</option>
+              <option value="jamais">${window.I18n.t("vue3d.cielEau.jamais")}</option>
+            </select>
+            <p class="kta-prof-hint" style="grid-column:1 / -1; margin:0;">${window.I18n.t("gen.cielEau.hint")}</p>
+          </div>
+
           <!-- Tiling V2 (depuis v149) : opt-in conversion en plan tuile.
                Visible UNIQUEMENT en mode "Modifier" (besoin du File source du V1)
                ET seulement si le plan source n'a PAS deja une section tiling
@@ -1948,6 +1960,7 @@ function _preRemplirFormulaire(config) {
   sv("pl_fond",    ["noir", "blanc", "gris"].indexOf(plan.fondConseille) >= 0 ? plan.fondConseille : "");
   // Rendu 3D par défaut : valeur inconnue ou absente → Mixte (comme à la lecture, config.js > getRenduVue3D).
   sv("pl_rendu3d", ["structures", "galerie"].indexOf(plan.vue3dRendu) >= 0 ? plan.vue3dRendu : "mixte");
+  sv("pl_cieleau", ["toujours", "jamais"].indexOf(plan.vue3dCielEau) >= 0 ? plan.vue3dCielEau : "noyee");
   sv("pl_width",   plan.imageWidth  || "");
   sv("pl_height",  plan.imageHeight || "");
   // Un ZIP rechargé donne ses dimensions au plan vierge (sinon 4000 × 4000 et tout se décale).
@@ -4312,6 +4325,8 @@ async function _genererZip() {
     // Rendu 3D par défaut écrit seulement s'il n'est pas Mixte (le défaut de l'app).
     const _rendu3d = (document.getElementById("pl_rendu3d") || {}).value || "";
     if (["structures", "galerie"].indexOf(_rendu3d) >= 0) planObj.vue3dRendu = _rendu3d;
+    const _cielEau = (document.getElementById("pl_cieleau") || {}).value || "";
+    if (["toujours", "jamais"].indexOf(_cielEau) >= 0) planObj.vue3dCielEau = _cielEau;
     // Niveaux en hauteur (table de la page) : sols en multi-niveau seulement ; hauteurs de chaque niveau en
     // multi-niveau, et pour un plan à un niveau seulement si elle diffère du défaut (JSON inchangé sinon).
     const _niv = _plannerLireNiveaux();

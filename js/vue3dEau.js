@@ -6,12 +6,12 @@
 
 // vue3dEau.js — eau de la vue 3D à sa profondeur (zone `eau`, cran styleResolver.js > ktaProfondeurEau) : bassin
 // creusé sous le sol (modèle, berge douce, borne du niveau du dessous), ciel qui descend avec le fond (noyée : siphon
-// en pierre mouillée), surface animée et fond à caustiques (matériaux), vue sous l'eau, cadence de l'animation. Partie
-// de la vue 3D : espace partagé et contrats en tête de vue3d.js.
+// en pierre mouillée ; trois crans réglables par plan), niveau noyé, surface animée et fond à caustiques (matériaux),
+// vue sous l'eau, cadence de l'animation. Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js.
 // Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
 // _fondSous, _fondEauNiveau, _passageOuvert, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau,
 // _lisserOeilEau, _cielIci, _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche,
-// _horsEaux, _plongerDansEau.
+// _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage, _eauNoyeeDebouche, _majCielEau, reglerCielEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
 // matériau gardé d'un ancien contexte WebGL ne se recompile pas.
@@ -25,7 +25,7 @@
     _caseDe, _collecter, _contour, _dansRing, _deboucheOuvert, _debouchesEmpruntes, _decouperCase, _dessus,
     _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _paroiTexturee, _pentesDuNiveau,
     _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surPente,
-    _tab, _toitDebouche, _videDe, _zoneSurNiveau } = V;
+    _reindexer, _tab, _toitDebouche, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
   V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
@@ -116,6 +116,43 @@
       _noyes = { cle: cle, l: l };
     }
     return _noyes.l.indexOf(n) >= 0;
+  }
+
+  // ── Ciel qui descend sur l'eau (réglage par plan, config.js > getCielEauVue3D) ─────────────────────────
+  // ⚠️ contrat (décision produit, QCM du 24/12/2026) — trois crans, relus une fois par scène (e.cielEau) :
+  // « toujours » : le plafond descend avec le fond sur tout bassin, la Noyée en S sous la surface (siphon) ;
+  // « noyee » (défaut) : l'eau à l'air ne fait plus descendre le plafond (la hauteur libre au-dessus grandit), la
+  // Noyée garde son siphon ; « jamais » : aucune descente — une Noyée se remplit jusqu'au plafond du lieu (comme un
+  // niveau noyé, mais dans sa zone : m.eau.plein), surface au ras du plafond et rideau d'eau sur ses bords, vue sous
+  // l'eau dans la zone. Un niveau coché noyé l'emporte quel que soit le cran (contrat : niveau noyé).
+  const CIELS_EAU = ["toujours", "noyee", "jamais"];
+  function _cielEauMode() {
+    const e = _e;
+    if (!e.cielEau) {
+      const v = typeof window.getCielEauVue3D === "function" ? window.getCielEauVue3D() : null;
+      e.cielEau = CIELS_EAU.indexOf(v) >= 0 ? v : "noyee";
+    }
+    return e.cielEau;
+  }
+
+  // Cran `v` choisi sur cet appareil pour le plan (config.js > setPlanCielEauVue3D), scène refaite → le cran en
+  // vigueur.
+  function reglerCielEau(v) {
+    const e = _e;
+    if (!e || CIELS_EAU.indexOf(v) < 0) return e ? _cielEauMode() : null;
+    if (typeof window.setPlanCielEauVue3D === "function") window.setPlanCielEauVue3D(null, v);
+    e.cielEau = null;
+    _reindexer();
+    _majCielEau();
+    return _cielEauMode();
+  }
+
+  // Boutons du cran dans la tuile ⚙️ (vue3dInterface.js) : celui en vigueur pressé.
+  function _majCielEau() {
+    const e = _e, m = e && _cielEauMode();
+    (e && e.boutonsCielEau || []).forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.cielEau === m ? "true" : "false");
+    });
   }
 
   // Haut de l'eau d'un niveau noyé en (x, z) m (repère du niveau de la scène) : son plafond, ou la face du dessous
@@ -345,7 +382,7 @@
     let k = EAU.oeilPente;
     for (let i = 0; i <= n; i++) {
       const r = i * dr, prof = Lt ? b + (P - b) * (r >= Lt ? 1 : _lisse(r / Lt)) : Math.min(b, P);
-      const base = E.h - prof;
+      const base = E.descend ? E.h - prof : E.h;
       ciel.push(Math.max(base + (E.ciel - base) * _lisse(r / L), EAU.passage - prof) - EAU.oeilCiel);
       if (i) k = Math.max(k, (ciel[0] - ciel[i]) / r);
     }
@@ -401,13 +438,13 @@
   function _cielBassin(m, x, z) {
     const E = m.eau, sol = _solBassin(m, x, z);
     const haut = Math.min(E.h, typeof _basDalleEntre === "function" ? _basDalleEntre(x, z) : Infinity);
-    if (!E.noyee) return haut + sol;
+    if (!E.noyee) return E.descend ? haut + sol : haut;
     const L = E.cielBerge, cible = Math.min(haut, E.ciel), d = _distRive(m, x, z), S = E.cielSources;
     let c = haut + (cible - haut) * (d >= L ? 1 : _lisse(d / L));
     if (S.length) {
       // 🩸 Partir du ciel « à l'air » d'ici (haut + sol, continu au bord commun), jamais de celui de chaque morceau :
       // ceux d'un coin (peu de fond, ciel haut) relevaient tout le siphon en éventail.
-      const ds = _distMorceaux(S, x, z), air = haut + sol;
+      const ds = _distMorceaux(S, x, z), air = E.descend ? haut + sol : haut;
       if (air > c) c = air + (cible - air) * (ds >= L ? 1 : _lisse(ds / L));
     }
     return Math.max(c, sol + EAU.passage);
@@ -469,7 +506,7 @@
   // tous vidés au-delà.
   function _cacheBassins() {
     const e = _e, cle = (e.donnees ? e.donnees.empreinte : "") + "|" + e.niveau + "|" + e.hauteur + "|" + e.rendu +
-      "|" + _sigFiltres() + "|" + _niveauNoye(e.niveau);
+      "|" + _sigFiltres() + "|" + _niveauNoye(e.niveau) + "|" + _cielEauMode();
     const C = e.bassinsCaches || (e.bassinsCaches = new Map());
     let c = C.get(cle);
     if (!c) {
@@ -505,7 +542,10 @@
   // (contrat : EAU, berge).
   function _bassinSeul(k, W) {
     const e = _e, bords = _bordsDe(k.ring, W), rives = bords.rives, d = _centreRive(k.ring, rives, k);
-    const noyee = k.cran === "noyee", P = k.P;
+    // Ciel selon le cran du réglage (contrat : ciel qui descend) : `noyee` = vrai siphon (ciel en S), `plein` = Noyée
+    // remplie jusqu'au plafond, `descend` = plafond qui suit le fond d'une eau à l'air.
+    const mode = _cielEauMode(), plein = k.cran === "noyee" && mode === "jamais";
+    const noyee = k.cran === "noyee" && !plein, P = k.P;
     let Pc = P, berge = EAU.forme * P / Math.tan(EAU.pente * Math.PI / 180);
     if (berge > d) {
       Pc = Math.min(P, d * Math.tan(EAU.penteMax * Math.PI / 180) / EAU.forme);
@@ -518,7 +558,8 @@
     return { z: k.z, ring: k.ring, H: -Pc, borne: P < k.voulu - 1e-6, ouverts: [], fermes: 0, debouche: null, decale: 0,
       rampes: [], sigRampes: "", x0: k.x0, z0: k.z0, x1: k.x1, z1: k.z1,
       eau: { cran: k.cran, voulu: k.voulu, court: Pc < P - 1e-6, berge: berge, rives: rives, noyee: noyee,
-        h: e.hauteur, cielBerge: noyee && d < Infinity ? Math.max(berge, d) : berge,
+        plein: plein, descend: mode === "toujours", h: e.hauteur,
+        cielBerge: noyee && d < Infinity ? Math.max(berge, d) : berge,
         ciel: noyee ? Math.min(e.hauteur, Math.max(-EAU.ciel, EAU.passage - Pc)) : null,
         rang: k.rang, morceaux: bords.morceaux, partages: 0, bords: [], transitions: [], cielSources: [], dt: Infinity,
         dessus: [], voisins: [], descente: null, descentePartage: null } };
@@ -1092,9 +1133,13 @@
   // (coordonnée de texture u, m) : teinte, opacité et ondes du matériau en dépendent (_matSurface).
   // Contre une autre eau, la couleur de chaque sommet est fondue vers la sienne (_teinteEau).
   function _surfaceEau(lot, m, col) {
-    const haut = [0, 1, 0], y = -EAU.surface, fondu = m.eau.voisins.length > 0;
+    const haut = [0, 1, 0], plein = m.eau.plein, fondu = m.eau.voisins.length > 0;
+    let y = -EAU.surface;
     _casesBassin(m, function (poly, tris) {
-      const pr = poly.map(function (q) { return _profBassin(m, q[0], q[1]); });
+      // Noyée pleine (contrat : ciel qui descend) : au ras du plafond du lieu, à plat par case, au plus bas de ses
+      // sommets (sous la dalle d'un entremêlé, jamais au-dessus de sa face).
+      if (plein) y = Math.min.apply(null, poly.map(function (q) { return _hautNoye(q[0], q[1]); })) - EAU.surface;
+      const pr = poly.map(function (q) { return _profBassin(m, q[0], q[1]) + (plein ? y + EAU.surface : 0); });
       const cs = fondu ? poly.map(function (q) { return _teinteEau(m, q[0], q[1]); }) : null;
       tris.forEach(function (t) {
         const a = poly[t[0]], b = poly[t[1]], c = poly[t[2]];
@@ -1102,6 +1147,34 @@
           [pr[t[0]], 0, pr[t[1]], 0, pr[t[2]], 0]);
       });
     });
+  }
+
+  // Rideau d'eau d'une Noyée pleine (contrat : ciel qui descend, « jamais ») : sur son contour, de la surface au sol
+  // (EAU.surface sous lui) au haut de l'eau du lieu (_hautNoye), par morceaux de EAU.rive m, dans le lot de surface
+  // (couleur `col`, profondeur du cran), sauf là où le dehors est dans une autre eau pleine : l'eau monte au plafond
+  // dans la zone et s'arrête net à son bord.
+  function _rideauxPlein(lot, m, col) {
+    const ring = m.ring, P = -m.H, W = m.eau.voisins.filter(function (n) { return n.eau.plein; });
+    let aire = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      aire += a[0] * b[1] - b[0] * a[1];
+    }
+    const sg = aire > 0 ? 1 : -1, y0 = -EAU.surface;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 1e-6) continue;
+      const ox = sg * dz / l, oz = -sg * dx / l, nb = Math.max(1, Math.ceil(l / EAU.rive));
+      for (let j = 0; j < nb; j++) {
+        const ax = a[0] + dx * j / nb, az = a[1] + dz * j / nb;
+        const bx = a[0] + dx * (j + 1) / nb, bz = a[1] + dz * (j + 1) / nb;
+        const mx = (ax + bx) / 2 + ox * EAU.dehors, mz = (az + bz) / 2 + oz * EAU.dehors;
+        if (_eauIci(W, mx, mz)) continue;
+        const ya = _hautNoye(ax, az) - EAU.surface, yb = _hautNoye(bx, bz) - EAU.surface;
+        lot.quad([ax, y0, az], [bx, y0, bz], [bx, yb, bz], [ax, ya, az], [ox, 0, oz], col,
+          [P, 0, P, 0, P, 0, P, 0]);
+      }
+    }
   }
 
   // Couleur de la surface du bassin `m` en (x, z) m → { r, g, b } (contrat : EAU, eaux voisines ; décision produit :
@@ -1166,7 +1239,8 @@
     const n = _maillageMasse(L.fond, m, BLANC, true, SOL.m);
     _surfaceEau(L.surface, m, _couleurEau(z));
     const ciel = m.eau.noyee ? L.mouille : L.ciel;
-    if (ciel) { trou(bits.plafond, e.hauteur); _cielEau(ciel, m, L.paroi || ciel); }
+    if (ciel && (m.eau.noyee || m.eau.descend)) { trou(bits.plafond, e.hauteur); _cielEau(ciel, m, L.paroi || ciel); }
+    if (m.eau.plein) _rideauxPlein(L.surface, m, _couleurEau(z));
     const E = e.eau || (e.eau = {});
     E.dessinees = (E.dessinees || 0) + 1;
     E.triangles = (E.triangles || 0) + n;
@@ -1712,8 +1786,9 @@
     const e = _e;
     let sous = null;
     if (e.vue !== "plongee") {
-      if (e.dansEau && y < -EAU.surface) sous = e.dansEau;
-      else if (_niveauNoye(e.niveau) && y < _hautNoye(e.pos.x / e.sc, e.pos.y / e.sc) - EAU.surface) {
+      const D = e.dansEau, x = e.pos.x / e.sc, z = e.pos.y / e.sc;
+      if (D && y < (D.eau && D.eau.plein ? _hautNoye(x, z) : 0) - EAU.surface) sous = D;
+      else if (_niveauNoye(e.niveau) && y < _hautNoye(x, z) - EAU.surface) {
         sous = _eauNoyeeDe(e.niveau);
       }
     }
@@ -1741,6 +1816,7 @@
       bassins: (e.masses || []).filter(function (b) { return !!b.eau; }).map(function (b) {
         return { uid: b.z.uid || null, cran: b.eau.cran, fond: +b.H.toFixed(3), voulu: b.eau.voulu, borne: !!b.borne,
           court: !!b.eau.court, berge: +b.eau.berge.toFixed(3), rives: b.eau.rives.length, noyee: b.eau.noyee,
+          plein: b.eau.plein, descend: b.eau.descend,
           partages: b.eau.partages, transitions: b.eau.transitions.length, cielSources: b.eau.cielSources.length,
           dessus: b.eau.dessus.length, cielBerge: +b.eau.cielBerge.toFixed(3),
           plongee: +_plongeeFond(b).toFixed(3), oeilPente: b.eau.descente ? +b.eau.descente.pente.toFixed(3) : null,
@@ -1749,7 +1825,7 @@
       }),
       ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3), ciel: +_cielBassin(m, x, z).toFixed(3),
         teinte: (function (c) { return [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)]; })(_teinteEau(m, x, z)) } : null,
-      sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0,
+      sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0, cielMode: _cielEauMode(),
       noye: _niveauNoye(e.niveau) ? { haut: +_hautNoye(x, z).toFixed(3),
         surface: !!(e.eauNoyee && e.eauNoyee.visible) } : null,
       dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, puits: E.puits || 0,
@@ -1768,5 +1844,5 @@
     _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxSousDebouche, _etatEau, _cielIci,
     _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye,
     _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
-    _poserEau, _solBassin, _teteSousEau });
+    _majCielEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
 })();

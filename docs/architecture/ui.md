@@ -2656,7 +2656,10 @@ icônes.
   `myktamap_v3d_niveaux_vus_v1`, cet appareil ; au doigt, Voisins à chaque ouverture ; effets : `vue3d.md`
   › Niveaux voisins) ; dessous, 🌫️ **Niveaux en transparence** (interrupteur `aria-pressed`, `myktamap_v3d_estomper_v1`, cet
   appareil, activé par défaut ; en vue d'édition, dessous assombri et dessus en fantôme ; à hauteur d'yeux, voisins immédiats vus à travers le plafond et le sol voilés ; ligne cachée sur un plan à
-  un niveau) ; en dernier, **Capturer la vue** (icône caméra, PNG de la scène ; `vue3d.md`).
+  un niveau) ; puis **Plafond sur l'eau** (tous les plans, même gabarit que 🏗️ Niveaux, icône `waves` : Toujours /
+  Noyée seule / Jamais, `aria-pressed`, retenu **par plan** sur cet appareil, pref `vue3dCielEau` du plan, cascade
+  `config.js > getCielEauVue3D` ; effets : `vue3d.md` § Eau, plafond au-dessus de l'eau) ; en dernier, **Capturer la
+  vue** (icône caméra, PNG de la scène ; `vue3d.md`).
   La tuile tient au téléphone (393 px) ; les boutons de la vue d'édition (+ − ▲ ▼, montrés si
   la case « Boutons de zoom » de l'accueil est cochée, `vue3d.md`) sont en bas à droite, sous elle : ouverte, elle ne les recouvre pas. Fermée par ⚙️, Échap (avant tout le reste) ou un
   toucher ailleurs dans la vue (écouteur `pointerdown` en capture : le toucher garde son effet). Raccourcis clavier

@@ -32,7 +32,7 @@
     _trackerAttend,
     _urgence, _voirSurCarte, _voisinsPreparer, basculerRendu, basculerSuivi, changerNiveau, incliner, limiterPortee,
     niveauEdition, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerPortee, surPlace, zoomer } = V;
+    reglerCielEau, reglerPortee, surPlace, zoomer } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir;
   V.aLier.push(function () { ({ _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir } = V); });
@@ -2841,6 +2841,7 @@
     if (a === "pleinJour") { reglerPleinJour(!_lampeEnVigueur().jour); return true; }
     if (a === "limiter") { limiterPortee(!_limitee()); return true; }
     if (a === "niveauxVus") { reglerNiveauxVus(b.dataset.niveauxVus); return true; }
+    if (a === "cielEau") { reglerCielEau(b.dataset.cielEau); return true; }
     if (a === "estomper") { reglerEstomper(); return true; }
     return false;
   }

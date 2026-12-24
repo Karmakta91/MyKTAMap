@@ -1541,7 +1541,25 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   relevé, jamais en l'air au-dessus d'un abaissé. Sans masse sous le contour, à plat (galerie inclinée comprise :
   `BACKLOG.md` id `vue3d-eau-pente`). Bassin creusé depuis un sol abaissé : `BACKLOG.md` id
   `vue3d-eau-sous-sol-abaisse`.
-- **Le ciel descend avec le fond** (décision produit : même hauteur de galerie) : sur **tout** bassin, le plafond du
+- **Plafond au-dessus de l'eau : trois crans** (QCM du 24/12/2026, contrat « ciel qui descend » de `vue3dEau.js`) —
+  réglage par plan, cascade `config.js > getCielEauVue3D` : choix de cet appareil (pref `vue3dCielEau`, les trois
+  pastilles « Plafond sur l'eau » de la tuile ⚙️, `reglerCielEau` : retenu, scène refaite) → plan-config
+  `plan.vue3dCielEau` (Générateur) → **« Noyée seule »** (décision produit, contre la reco « inchangé » : les plans qui
+  n'ont rien réglé ont changé de rendu pour l'eau à l'air). Relu une fois par scène (`e.cielEau`, dans la clé du cache
+  des bassins). **Toujours** : la règle ci-dessous, telle qu'avant le réglage (`m.eau.descend`). **Noyée seule** :
+  l'eau à l'air ne fait plus descendre le plafond (ni trou, ni ciel : `_cielBassin` rend le plafond du lieu), la
+  hauteur libre au-dessus de l'eau grandit ; la Noyée garde son siphon, son ciel part du plafond (et non plus de
+  « plafond + fond ») au bord commun avec une eau à l'air (`_cielBassin`, `_descentePartage`). **Jamais** : aucune
+  descente ; une Noyée est **pleine** (`m.eau.plein`, `m.eau.noyee` faux : ni siphon, ni descente anticipée de
+  l'œil) — fond creusé comme d'habitude, surface au ras du plafond du lieu (`_surfaceEau` : plafond ou face de la
+  dalle d'un entremêlé, à plat par case au plus bas de ses sommets), **rideau d'eau** vertical sur son contour, de la
+  surface du sol à ce haut, sauf contre une autre eau pleine (`_rideauxPlein`), vue sous l'eau dans la zone quand l'œil
+  est sous ce haut (`_majSousEau`) ; un passage qui en part a son pied au fond, l'eau au fond de son puits (la surface
+  couvre la bouche). Un **niveau noyé** l'emporte quel que soit le cran (ci-dessus). Les sections du checkup écrites
+  avant le réglage sont jouées en « Toujours » (`pageNiveauxFictifs`). `etat().eau.cielMode`, et par bassin `plein`,
+  `descend`. Garde-fou : § 61 nonies (`sectionCielEau`, `KTA_V3D_SEUL=ciel-eau`).
+- **Le ciel descend avec le fond** (cran « Toujours » ; décision produit d'origine : même hauteur de galerie) : sur
+  **tout** bassin, le plafond du
   niveau est troué sur le contour (gabarit) et remplacé par un ciel qui suit le fond, même profil (`_cielBassin`,
   `_cielEau`) : hauteur libre du niveau partout dans l'eau, surface toujours au niveau du sol. Sous la dalle d'un
   entremêlé du dessus, c'est la face du dessous de la dalle qui descend (`_basDalleEntre`), que le niveau de l'eau

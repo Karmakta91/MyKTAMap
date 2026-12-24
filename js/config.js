@@ -1640,6 +1640,41 @@ window.setPlanRenduVue3D = setPlanRenduVue3D;
 window.getPlanRenduVue3DDuPlan = getPlanRenduVue3DDuPlan;
 window.getRenduVue3D = getRenduVue3D;
 
+// ── Ciel qui descend sur l'eau (js/vue3dEau.js) : "toujours", "noyee" ou "jamais", retenu par plan ──────────────
+// Par plan, pref `vue3dCielEau` (le choix fait sur cet appareil) ; absente → null. Autre valeur refusée.
+// ⚠️ contrat : le cran à appliquer se lit par getCielEauVue3D, jamais en relisant pref ou plan-config :
+//   choix de l'appareil (getPlanCielEauVue3D) → plan-config `plan.vue3dCielEau` (Générateur) → "noyee" (décision
+//   produit : l'eau à l'air ne fait plus descendre le plafond, la Noyée garde son siphon).
+const CIELS_EAU_VUE3D = ["toujours", "noyee", "jamais"];
+function _cielEauValide(v) { return CIELS_EAU_VUE3D.indexOf(v) >= 0 ? v : null; }
+// 🩸 Même limite que getPlanRenduVue3DDuPlan : PLAN_CONFIG ne répond que pour le plan ouvert.
+function getPlanCielEauVue3DDuPlan(planId) {
+  if (planId && window._currentLoadedPlanId && planId !== window._currentLoadedPlanId) return null;
+  const p = window.PLAN_CONFIG && window.PLAN_CONFIG.plan;
+  return _cielEauValide(p && p.vue3dCielEau);
+}
+function getPlanCielEauVue3D(planId) {
+  const pid = planId || window._currentLoadedPlanId || "default";
+  return _cielEauValide(_readPlanPrefs(pid).vue3dCielEau);
+}
+function getCielEauVue3D(planId) {
+  return getPlanCielEauVue3D(planId) || getPlanCielEauVue3DDuPlan(planId) || "noyee";
+}
+// `value` null : le choix de l'appareil est retiré (le plan-config, sinon le défaut, revient).
+function setPlanCielEauVue3D(planId, value) {
+  if (value !== null && !_cielEauValide(value)) return false;
+  const pid = planId || window._currentLoadedPlanId || "default";
+  const prefs = _readPlanPrefs(pid);
+  if (value === null) delete prefs.vue3dCielEau; else prefs.vue3dCielEau = value;
+  _writePlanPrefs(pid, prefs);
+  return true;
+}
+window.CIELS_EAU_VUE3D = CIELS_EAU_VUE3D;
+window.getPlanCielEauVue3D = getPlanCielEauVue3D;
+window.getPlanCielEauVue3DDuPlan = getPlanCielEauVue3DDuPlan;
+window.getCielEauVue3D = getCielEauVue3D;
+window.setPlanCielEauVue3D = setPlanCielEauVue3D;
+
 // ── 📏 Distance totale : case « Tous les niveaux » (js/interfaceDistanceTotale.js), retenue par plan ──────────
 // Par plan, pref `distTotTousNiveaux` ; absente → false (le niveau affiché seul compte).
 function getPlanDistTotTousNiveaux(planId) {

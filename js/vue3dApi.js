@@ -21,7 +21,7 @@
   }
 
   const V = window.KtaVue3DInterne;
-  const { EAU, _arreterEau, _etatEau } = V;   // vue3dEau.js
+  const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
     _appareilsMs, _armerReveil, _reveiller, _veille,
@@ -1460,6 +1460,7 @@
     avancer: avancer, tourner: tourner, suivre: suivre, placer: placer, reglerHauteur: reglerHauteur,
     reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,
+    reglerCielEau: reglerCielEau,
     reglerEstomper: reglerEstomper, altitude: altitude, entremeles: entremeles, rayon: rayon,
     origineItineraire: origineItineraire, placerSurTracker: placerSurTracker, allerSurTracker: allerSurTracker,
     trackerRecale: trackerRecale,
