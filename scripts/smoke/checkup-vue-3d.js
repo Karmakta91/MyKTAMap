@@ -17195,8 +17195,8 @@ async function sectionEauCreuxBord(nav) {
 // genoux-cuisses accolée dehors, un creux borné). Exigé, trois rendus : en CHAQUE point d'une grille (à plus de 0,12 m
 // d'un bord), la première face vue d'en haut est celle du sol où il tombe — surface à 3 cm sous le creux dedans, à 3 cm
 // sous le sol du niveau dehors, fond creusé dessous, sol du creux là où il n'y a pas d'eau — jamais de nappe ; un
-// bassin par part ; le front du creux entre les deux. Ciel des trois crans, niveau noyé, à pied par le front dans les
-// deux sens (plongeon, puis montée hissée), coût de la découpe.
+// bassin par part ; le front du creux entre les deux. Rampes du creux et pentes de l'eau à cheval. Ciel des trois
+// crans, niveau noyé, à pied par le front dans les deux sens (plongeon, puis montée hissée), coût de la découpe.
 const EAU_DECOUPE = {
   debords: [
     { uid: "d38", creux: [[-42, -4], [-37, -3.96], [-30, -4], [-30, 0.5], [-30.03, 1.2], [-30, 4], [-42, 4]],
@@ -17407,7 +17407,52 @@ async function sectionEauDecoupe(nav) {
       return { bassins: e.bassins.length, sous: e.sous };
     });
     verifier(nn.bassins === 0 && nn.sous === true, nom + "niveau noyé : la case l'emporte sur les deux parts", nn);
-    // 3. À pied (mixte) : du sol du niveau dans la part dehors, par le front dans celle du creux, puis retour.
+    // 3. Rampes du creux et pentes de l'eau, à cheval : la rampe à sec entre les deux parts (r), rien de plat sous
+    // l'eau et la nappe sur cette seule part (n), pente de l'eau sur son bord est : elle descend dans la part dehors,
+    // le front et les autres bords à pic des deux côtés (p).
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (rendu) {
+        const P = window.__fxP, T = window.__edTir, zones = [];
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        const poser = function (id, creux, rampesCreux, eau, rampesEau) {
+          zones.push({ uid: "zn_ed_m_" + id, type: "masse-sol", level: 0, comble: -0.25, points: rect(creux[0], -4,
+            creux[1], 4), rampes: rampesCreux });
+          zones.push({ uid: "zn_ed_" + id, type: "eau", level: 0, profondeurEau: "genoux", points: rect(eau[0], -1.5,
+            eau[1], 1.5), rampes: rampesEau });
+        };
+        poser("r", [-40, -26], [{ bord: 3, fin: P(-34, 0) }], [-46, -29], []);
+        poser("n", [-16, -6], [{ bord: 3 }], [-21, -9], []);
+        poser("p", [6, 16], [], [10, 24], [{ bord: 1, fin: P(18, 0) }]);
+        window.setZones(zones);
+        await window.__fxOuvrir(-47.5, 0, 90, 0, rendu);
+        window.KtaVue3D.reglerPortee(100);
+        await window.__fxImages(90);
+        const vus = {};
+        [-43, -37.5, -31.5, -18.5, -12, 13, 15.7, 16.3, 17, 21].forEach(function (x) {
+          vus[x] = T(x, 0.3, 1.2, [0, -1, 0]).filter(function (o) { return o.famille !== "plafond"; }).slice(0, 2);
+        });
+        return { vus: vus, bassins: window.KtaVue3D.etat().eau.bassins.map(function (b) { return [b.uid, b.base]; }) };
+      }, rendu);
+      const v = function (x) { return r.vus[x][0] || {}; }, fond = function (x) {
+        return (r.vus[x].filter(function (o) { return o.mat === "fondEau"; })[0] || {}).y;
+      };
+      const compte = function (id) {
+        const l = r.bassins.filter(function (b) { return b[0] === "zn_ed_" + id; }).map(function (b) { return b[1]; });
+        return [B, 0].map(function (s) { return l.filter(function (y) { return y === s; }).length; }).join();
+      };
+      const pres = function (a, b) { return Math.abs(a - b) < 0.02; };
+      verifier(compte("r") === "1,1" && v(-43).mat === "eauVive" && pres(v(-43).y, -0.03) &&
+        v(-31.5).mat === "eauVive" && pres(v(-31.5).y, B - 0.03) &&
+        ["eauVive", "transp", "eauGalerie"].indexOf(v(-37.5).mat) < 0 && pres(v(-37.5).y, B * 2.5 / 6),
+      nom + rendu + " : creux à rampe — un bassin au sol du niveau, un au fond plat, la rampe à sec entre les deux", r);
+      verifier(compte("n") === "0,1" && v(-18.5).mat === "eauVive" && (v(-12).mat === "transp" ||
+        v(-12).mat === "eauGalerie") && pres(v(-12).y, B * 0.4 + 0.04),
+      nom + rendu + " : creux sans fond plat — un bassin au sol du niveau, la nappe sur la seule part de la rampe", r);
+      verifier(compte("p") === "1,1" && pres(fond(13), B - 0.6) && pres(fond(15.7), B - 0.6) &&
+        pres(fond(16.3), -0.6) && pres(fond(17), -0.6) && Math.abs(fond(21) + 0.3) < 0.05,
+      nom + rendu + " : pente de l'eau à cheval — elle descend dans la part dehors, le front à pic des deux côtés", r);
+    }
+    // 4. À pied (mixte) : du sol du niveau dans la part dehors, par le front dans celle du creux, puis retour.
     const marche = function (x, cap, m) {
       return page.evaluate(async function (q) {
         const K = window.KtaVue3D;
@@ -17435,14 +17480,14 @@ async function sectionEauDecoupe(nav) {
       w1.apres.montees === w1.avant.montees && w1.saut <= 0.2 && Math.abs(w1.apres.y - w1.apres.sol - 1.6) < 0.05,
     nom + "à pied, d'une part à l'autre en descendant le front : la caméra plonge (" + w1.saut + " m au plus par " +
       "0,1 m), aucune chute comptée", { avant: w1.avant, apres: w1.apres, saut: w1.saut });
-    const w2 = await marche(null, 90, 6);
+    const w2 = await marche(null, 90, 7);
     console.log("    [sortir] " + JSON.stringify([w2.avant, w2.apres, w2.saut, w2.pas.slice(10, 34)]));
     verifier(w2.apres.x > -4.5 && Math.abs(w2.apres.sol) < 0.01 && w2.apres.montees === w2.avant.montees + 1 &&
       w2.apres.chutes === w2.avant.chutes && !!w2.apres.derniere && Math.abs(w2.apres.derniere.h + B) < 0.12 &&
       w2.saut <= 0.25 && Math.abs(w2.apres.y - 1.6) < 0.05,
     nom + "à pied, en remontant le front : hissé d'une part à l'autre (une montée de 0,6 m), puis à pied hors de l'eau",
     { avant: w2.avant, apres: w2.apres, saut: w2.saut });
-    // 4. Coût : contours de 300 sommets, creux et eau.
+    // 5. Coût : contours de 300 sommets, creux et eau.
     const cout = await page.evaluate(async function () {
       const P = window.__fxP, tour = function (cx, rx, rz, a, n) {
         const l = [];

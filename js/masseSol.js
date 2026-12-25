@@ -25,7 +25,8 @@
 //   window.ktaDeboucheZone ; niveauDessous(n) ; raccordDebouche(zone) → tracé jonction qui le relie | null ;
 //   proposerRaccord(zone) → tracé jonction proposé ; marquesDebouche(zone, sc) → flèche ↓ et ancre de l'étiquette ;
 //   releveDessous(zone) → quelque chose de relevé au niveau du dessous sous le contour (sinon puits borgne) ;
-//   titre(zone) → « Sol relevé » / « Sol abaissé » (titre de sa fiche), ou le nom donné au type dans la légende.
+//   titre(zone) → « Sol relevé » / « Sol abaissé » (titre de sa fiche), ou le nom donné au type dans la légende ;
+//   decouper(A, B) → { dedans, dehors } : découpe exacte de deux contours (m) ; ponts(ring) → ses allers-retours.
 // ⚠️ contrat (décision produit, révision du 15/11/2026, docs/ETUDE_REMBLAIS.md) : SANS rampe, la masse est à pleine
 // hauteur du cran partout (sol = H dans tout le contour), ses bords sont des FRONTS verticaux (vue3d.js >
 // _masseBloque : monter bloqué, descendre = chute). Une RAMPE monte linéairement de son bord bas (0) jusqu'à sa fin
@@ -603,6 +604,191 @@
     return window.I18n.t(bas ? "ui.sol.abaisse" : "ui.sol.releve");
   }
 
+  // ── Découpe exacte de deux contours ─────────────────────────────────────────────────────────────────
+
+  // ⚠️ contrat — decouper(A, B) : contours en m ([[x, z], …], sens et forme quelconques, concaves compris) →
+  // { dedans, dehors } : A ∩ B et A − B, chacun une liste de contours simples de sens positif (une forme peut donner
+  // plusieurs morceaux). Bords mis en réseau d'abord : tout sommet à TOL_DECOUPE d'un autre sommet ou d'un bord y est
+  // posé (l'aimant du dessin fabrique des sommets communs, des sommets sur un bord et des bords confondus), tout
+  // croisement devient un sommet des deux contours ; un tronçon est alors un bord du résultat si ses deux côtés ne
+  // sont pas du même avis (parité), et les morceaux se referment toujours. Un trou (B tout entier dans A) est relié à
+  // son contour par un aller-retour, sans épaisseur : `ponts[i]` vrai pour ces bords i → i + 1, qui ne sont pas une
+  // limite (ni rive, ni pan) ; pas de propriété `ponts` sans trou.
+  const TOL_DECOUPE = 1e-3;
+
+  function _aire(p) {
+    let a = 0;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1];
+    return a / 2;
+  }
+
+  // Point où les segments a-b et c-d se croisent, hors de leurs bouts, ou null.
+  function _croisement(a, b, c, d) {
+    const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+    if (Math.abs(den) < 1e-15) return null;
+    const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+    return t > 0 && t < 1 && u > 0 && u < 1 ? [a[0] + rx * t, a[1] + rz * t] : null;
+  }
+
+  // Bords de A et de B en réseau → { P : nœuds, E : [[u, v, contour (0 : A, 1 : B)]] } : deux tronçons ne se touchent
+  // plus que par leurs nœuds.
+  function _reseau(A, B) {
+    const P = [], T = TOL_DECOUPE;
+    const noeud = function (q) {
+      for (let i = 0; i < P.length; i++) {
+        const dx = P[i][0] - q[0], dz = P[i][1] - q[1];
+        if (dx <= T && dx >= -T && dz <= T && dz >= -T) return i;
+      }
+      return P.push([q[0], q[1]]) - 1;
+    };
+    let E = [];
+    // B d'abord : c'est A qu'on pose sur les sommets de B, pas l'inverse.
+    [[B, 1], [A, 0]].forEach(function (c) {
+      const ids = c[0].map(noeud);
+      ids.forEach(function (u, i) { const v = ids[(i + 1) % ids.length]; if (u !== v) E.push([u, v, c[1]]); });
+    });
+    for (let tour = 0, change = true; change && tour < 12; tour++) {
+      const nP = P.length, nE = E.length;
+      const bo = E.map(function (e) {
+        const a = P[e[0]], b = P[e[1]];
+        return [Math.min(a[0], b[0]) - T, Math.min(a[1], b[1]) - T, Math.max(a[0], b[0]) + T, Math.max(a[1], b[1]) + T];
+      });
+      for (let i = 0; i < E.length; i++) {
+        const e = E[i], p = bo[i];
+        for (let j = i + 1; j < E.length; j++) {
+          const f = E[j], q = bo[j];
+          if (q[0] > p[2] || q[2] < p[0] || q[1] > p[3] || q[3] < p[1]) continue;
+          if (e[0] === f[0] || e[0] === f[1] || e[1] === f[0] || e[1] === f[1]) continue;
+          const x = _croisement(P[e[0]], P[e[1]], P[f[0]], P[f[1]]);
+          if (x) noeud(x);
+        }
+      }
+      const suite = [];
+      E.forEach(function (e, i) {
+        const a = P[e[0]], b = P[e[1]], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, p = bo[i], sur = [];
+        for (let k = 0; k < P.length; k++) {
+          const q = P[k];
+          if (q[0] < p[0] || q[0] > p[2] || q[1] < p[1] || q[1] > p[3] || k === e[0] || k === e[1]) continue;
+          const t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / l2;
+          if (t > 0 && t < 1 && Math.hypot(a[0] + dx * t - q[0], a[1] + dz * t - q[1]) <= T) sur.push([t, k]);
+        }
+        let u = e[0];
+        sur.sort(function (m, n) { return m[0] - n[0]; }).concat([[1, e[1]]]).forEach(function (s) {
+          suite.push([u, s[1], e[2]]);
+          u = s[1];
+        });
+      });
+      E = suite;
+      change = P.length !== nP || E.length !== nE;
+    }
+    return { P: P, E: E };
+  }
+
+  // Tronçons orientés [[u, v]] (morceau à gauche) → contours [[x, z], …] refermés. À un nœud où deux morceaux se
+  // touchent, le virage le plus à gauche : chacun garde son contour.
+  function _chainer(P, S) {
+    const de = new Map(), out = [];
+    S.forEach(function (s) { if (!de.has(s[0])) de.set(s[0], []); de.get(s[0]).push(s); });
+    S.forEach(function (s0) {
+      if (s0.pris) return;
+      const ids = [];
+      let s = s0;
+      while (s && !s.pris) {
+        s.pris = true;
+        ids.push(s[0]);
+        if (s[1] === s0[0]) break;
+        const a = P[s[0]], b = P[s[1]], ux = b[0] - a[0], uz = b[1] - a[1];
+        let best = null, angle = -Infinity;
+        (de.get(s[1]) || []).forEach(function (o) {
+          if (o.pris) return;
+          const vx = P[o[1]][0] - b[0], vz = P[o[1]][1] - b[1], g = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz);
+          if (g > angle) { angle = g; best = o; }
+        });
+        s = best;
+      }
+      if (s && ids.length >= 3) out.push(ids.map(function (k) { return P[k].slice(); }));
+    });
+    return out;
+  }
+
+  // Trou `h` (sens négatif) relié au contour `c` par le plus court aller-retour entre deux sommets qui ne coupe rien
+  // (ni eux, ni les `autres` trous).
+  function _relier(c, h, autres) {
+    const L = [], murs = [c, h].concat(autres);
+    c.forEach(function (p, i) {
+      h.forEach(function (q, j) { L.push([(p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]), i, j]); });
+    });
+    L.sort(function (a, b) { return a[0] - b[0]; });
+    const libre = L.find(function (l) {
+      const p = c[l[1]], q = h[l[2]];
+      return !murs.some(function (m) {
+        return m.some(function (a, k) { return !!_croisement(p, q, a, m[(k + 1) % m.length]); });
+      });
+    }) || L[0];
+    const i = libre[1], j = libre[2];
+    return c.slice(0, i + 1).concat(h.slice(j), h.slice(0, j + 1), c.slice(i));
+  }
+
+  // Bords d'un contour parcourus dans les deux sens (l'aller-retour vers un trou) → [vrai, faux…], ou null sans aucun.
+  function ponts(ring) {
+    const cle = function (a, b) { return a[0] + "," + a[1] + ";" + b[0] + "," + b[1]; }, vus = new Set();
+    ring.forEach(function (a, i) { vus.add(cle(a, ring[(i + 1) % ring.length])); });
+    const l = ring.map(function (a, i) { return vus.has(cle(ring[(i + 1) % ring.length], a)); });
+    return l.indexOf(true) >= 0 ? l : null;
+  }
+
+  // Contours refermés → contours simples de sens positif, sommets alignés retirés, trous reliés.
+  function _sansTrous(anneaux) {
+    const pleins = [], trous = [];
+    anneaux.forEach(function (r) {
+      const p = r.filter(function (b, i) {
+        const a = r[(i + r.length - 1) % r.length], c = r[(i + 1) % r.length];
+        const x = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        return Math.abs(x) > 1e-9 || (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) < 0;
+      });
+      const s = p.length >= 3 ? _aire(p) : 0;
+      if (s > 1e-6) pleins.push(p); else if (s < -1e-6) trous.push(p);
+    });
+    pleins.sort(function (a, b) { return _aire(a) - _aire(b); });
+    trous.forEach(function (h, n) {
+      const i = pleins.findIndex(function (p) { return _dans(p, h[0][0], h[0][1]); });
+      if (i < 0) return;
+      const r = pleins[i] = _relier(pleins[i], h, trous.slice(n + 1));
+      r.ponts = ponts(r);
+    });
+    return pleins;
+  }
+
+  function decouper(A, B) {
+    const R = _reseau(A, B), P = R.P, vus = new Set(), S = { dedans: [], dehors: [] };
+    const bords = [0, 1].map(function (n) {
+      return R.E.filter(function (e) { return e[2] === n; }).map(function (e) { return [P[e[0]], P[e[1]]]; });
+    });
+    const dans = function (n, x, z) {
+      let r = false;
+      for (let i = 0, l = bords[n]; i < l.length; i++) {
+        const p = l[i][0], q = l[i][1];
+        if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) r = !r;
+      }
+      return r;
+    };
+    R.E.forEach(function (e) {
+      const cle = Math.min(e[0], e[1]) + ":" + Math.max(e[0], e[1]);
+      if (vus.has(cle)) return;
+      vus.add(cle);
+      // Les deux côtés du tronçon, jugés bien plus près que la plus petite distance entre deux tronçons du réseau.
+      const a = P[e[0]], b = P[e[1]], dx = b[0] - a[0], dz = b[1] - a[1], k = TOL_DECOUPE / 10 / Math.hypot(dx, dz);
+      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, gx = mx - dz * k, gz = mz + dx * k;
+      const rx = mx + dz * k, rz = mz - dx * k, ag = dans(0, gx, gz), ad = dans(0, rx, rz);
+      if (!ag && !ad) return;
+      const bg = dans(1, gx, gz), bd = dans(1, rx, rz);
+      [["dedans", ag && bg, ad && bd], ["dehors", ag && !bg, ad && !bd]].forEach(function (c) {
+        if (c[1] !== c[2]) S[c[0]].push(c[1] ? [e[0], e[1]] : [e[1], e[0]]);
+      });
+    });
+    return { dedans: _sansTrous(_chainer(P, S.dedans)), dehors: _sansTrous(_chainer(P, S.dehors)) };
+  }
+
   window.KtaMasseSol = { PENTE: PENTE, PAS: PAS, TYPES_PENTES: TYPES_PENTES, pentesPermises: pentesPermises,
     clePente: clePente, BERGE_EAU: BERGE_EAU, bergeEau: bergeEau,
     sol: sol, atteinte: atteinte, anneau: anneau, masse: masse,
@@ -611,6 +797,6 @@
     chevrons: chevrons, debouche: debouche, niveauDessous: niveauDessous, raccordDebouche: raccordDebouche,
     estRaccord: estRaccord, deboucheDuTrace: deboucheDuTrace, proposerRaccord: proposerRaccord,
     marquesDebouche: marquesDebouche, releveDessous: releveDessous, poiRaccord: poiRaccord,
-    deboucheDuPoi: deboucheDuPoi, accrochesPoi: accrochesPoi };
+    deboucheDuPoi: deboucheDuPoi, accrochesPoi: accrochesPoi, decouper: decouper, ponts: ponts };
   window.ktaDeboucheZone = debouche;
 })();

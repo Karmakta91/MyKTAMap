@@ -9,10 +9,10 @@
 // en pierre mouillée ; trois crans réglables par plan), niveau noyé, surface animée et fond à caustiques (matériaux),
 // vue sous l'eau, cadence de l'animation ; pentes posées à la main (zone.rampes), autres bords à pic. Partie de la vue
 // 3D : espace partagé et contrats en tête de vue3d.js.
-// Expose (espace partagé) : EAU, _bassinDe, _bassinsDuNiveau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
+// Expose (espace partagé) : EAU, _bassinsDuNiveau, _casesAnneau, _solBassin, _cielBassin, _eauCreusee, _paroiSousEau,
 // _fondSous, _fondEauNiveau, _passageOuvert, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau,
 // _lisserOeilEau, _cielIci, _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche,
-// _eauxDuCreux, _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage, _eauNoyeeDebouche, _majCielEau,
+// _solHorsEaux, _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage, _eauNoyeeDebouche, _majCielEau,
 // reglerCielEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
@@ -27,7 +27,7 @@
     _caseDe, _collecter, _contour, _dansRing, _deboucheOuvert, _debouchesEmpruntes, _decouperCase, _dessus,
     _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _paroiTexturee, _pentesDuNiveau,
     _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surPente,
-    _reindexer, _tab, _toitDebouche, _videDe, _zoneSurNiveau } = V;
+    _reindexer, _tab, _toitDebouche, _trisCase, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
   V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
@@ -97,8 +97,7 @@
     min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
-    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04, plongeon: 2, aireMin: 0.05, partGrille: 24,
-    surBord: 0.001 };
+    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04, plongeon: 2, aireMin: 0.05, partMin: 0.25 };
   // Rang d'une eau dans un recouvrement (contrat : EAU, eaux voisines) : la plus profonde l'emporte ; à cran égal,
   // la dernière de la liste des zones.
   const RANG = { flaque: 0, genoux: 1, profonde: 2, noyee: 3 };
@@ -111,11 +110,12 @@
   // ⚠️ contrat (décision produit) — niveau coché noyé (config.js > getNiveauxNoyes, plan multi-niveau seulement) :
   // l'eau monte jusqu'au PLAFOND du lieu sur tout le niveau (_hautNoye : celui du niveau, ou la face du dessous de la
   // dalle d'un entremêlé du dessus, jamais au-delà) ; le plafond reste à sa hauteur (aucun ciel qui descend). La case
-  // l'emporte sur les eaux dessinées du niveau : ni bassin, ni nappe, ni ciel (_groupeEau, _bassinDe, _nappe). Vue sous
-  // l'eau dès que l'œil est sous ce plafond (_majSousEau), à la couleur d'une Noyée (_eauNoyeeDe) ; surface : un plan
-  // au ras du plafond au niveau actif, troué comme lui (_majEauNoyee), et sous chaque ouverture (bouche d'un passage,
-  // trou d'un débouché) une surface au même endroit, vue des deux niveaux (_eauNoyeePassage, _eauNoyeeDebouche). Un
-  // passage qui en part a son pied au sol ; en montant, la tête sort de l'eau au passage du plafond.
+  // l'emporte sur les eaux dessinées du niveau : ni bassin, ni nappe, ni ciel (_groupeEau, _bassinsZone, _nappe). Vue
+  // sous l'eau dès que l'œil est sous ce plafond (_majSousEau), à la couleur d'une Noyée (_eauNoyeeDe) ; surface : un
+  // plan au ras du plafond au niveau actif, troué comme lui (_majEauNoyee), et sous chaque ouverture (bouche d'un
+  // passage, trou d'un débouché) une surface au même endroit, vue des deux niveaux (_eauNoyeePassage,
+  // _eauNoyeeDebouche). Un passage qui en part a son pied au sol ; en montant, la tête sort de l'eau au passage du
+  // plafond.
   // 🩸 La liste est relue une fois par plan (kta:niveauxVerticauxChange la vide) : la lire à chaque image relirait
   // les préférences du plan.
   let _noyes = null;
@@ -276,13 +276,15 @@
   // Bords du contour `ring` (m, sens positif) par morceaux de EAU.rive m, jugés au point à EAU.dehors m à
   // l'EXTÉRIEUR → { rives [[ax, az, bx, bz]] (morceaux voisins réunis), morceaux [{ a, b, v }] (tous, dans l'ordre du
   // contour) } : v = indice dans `voisins` ({ ring, x0, z0, x1, z1 } des autres eaux du niveau) de celle qui contient
-  // ce point, −1 sinon. Une rive : hors de toute voisine, point dans le vide du niveau (rendu affiché : _videDe).
+  // ce point, −1 sinon. Une rive : hors de toute voisine, point dans le vide du niveau (rendu affiché : _videDe) ;
+  // jamais un pont vers un trou du contour (masseSol.js > decouper).
   function _bordsDe(ring, voisins) {
     const e = _e, sc = e.sc, vide = _videDe(e.niveau === null ? undefined : e.niveau), rives = [], morceaux = [];
     const W = voisins || [];
     for (let i = 0; i < ring.length; i++) {
       const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
       if (l < 1e-6) continue;
+      if (ring.ponts && ring.ponts[i]) { morceaux.push({ a: p, b: q, v: -1 }); continue; }
       // Contour de sens positif : l'intérieur est à gauche, l'extérieur du côté (dz, −dx).
       const k = Math.max(1, Math.ceil(l / EAU.rive)), ox = dz / l * EAU.dehors, oz = -dx / l * EAU.dehors;
       let cours = null;
@@ -519,120 +521,47 @@
     return !!_surPente(cx, cz, 0);
   }
 
-  // ⚠️ contrat (décision produit) — eau sur une masse au sol du niveau (contours qui se recouvrent : un sommet ou le
-  // centre de l'eau dans la masse, un sommet de la masse dans l'eau, ou des bords qui se croisent ; se toucher par un
-  // bord ne compte pas) → null sans masse ; { m, ring } : bassin AU FOND DU CREUX ; false : la nappe (_nappe).
-  // Bassin au fond du creux : une seule masse touchée, un SOL ABAISSÉ sans débouché qui contient plus de la moitié de
-  // l'eau (_partDans). La surface est au sol du creux (m.H : m.eau.base), le fond creusé dessous selon le cran ; le
-  // contour du bassin est celui de l'eau coupé au contour du creux (_interCreux) puis au fond plat du creux : une
-  // rampe sort de l'eau à sa fin, là où son sol atteint le fond du creux, et y fait la rive (la surface reste plane,
-  // la rampe la coupe). Ce qui déborde du creux ou monte sur la rampe reste sec : le sol y est plus haut que la
-  // surface. Sinon la nappe : eau surtout hors du creux, sur un sol relevé, sur deux masses, dans un débouché (son
-  // fond est le sol du niveau du dessous), contours tous deux concaves qui se recoupent, ou plus rien de plat.
-  function _creuxDe(ring, bo) {
-    const e = _e, M = [];
-    let cx = 0, cz = 0;
-    ring.forEach(function (q) { cx += q[0] / ring.length; cz += q[1] / ring.length; });
+  // ⚠️ contrat (décision produit) — eau et sols abaissés : l'eau est COUPÉE PAR SOL, au contour exact du creux
+  // (masseSol.js > decouper : formes concaves, sommets sur un bord et bords confondus compris). Dans un sol abaissé
+  // sans débouché, la part dedans est un bassin AU FOND DU CREUX (surface au sol du creux, m.H : m.eau.base, fond
+  // creusé dessous selon le cran), chaque part dehors un bassin au sol du niveau, le front du creux entre les deux ;
+  // une seule zone pour l'utilisateur, autant de bassins que de morceaux. Rampe du creux : la part dedans s'arrête à sa
+  // fin, là où son sol atteint le fond du creux, et y fait la rive (la surface reste plane, la rampe la coupe) ; ce qui
+  // monte sur la rampe reste sec, son sol est plus haut que la surface ; rien de plat sous l'eau : la nappe sur cette
+  // part. Une part de moins de EAU.partMin m² (trait de travers sur le bord du creux) reste à sec, tant qu'une autre
+  // est plus grande. Nappe entière (_nappe) sur un sol relevé, sur deux masses, dans un débouché (son fond est le sol
+  // du niveau du dessous) ; une masse que l'eau recouvre de moins de EAU.aireMin m² (accolée, bord commun) ne compte
+  // pas.
+  // → [{ ring, m (la masse du creux, null au sol du niveau), nappe (vrai : pas de bassin) }], ou null : nappe entière.
+  function _partsEau(ring) {
+    const e = _e, couper = window.KtaMasseSol.decouper, bo = _bornesDe(ring), M = [];
     _tab(window.getZones).concat(_tab(window.getAllEmbeddedZones)).forEach(function (z) {
       if (!z || z.type !== "masse-sol" || !_zoneSurNiveau(z, e.niveau)) return;
-      const mm = _masseDe(z);
-      if (!mm || mm.x1 < bo.x0 || mm.x0 > bo.x1 || mm.z1 < bo.z0 || mm.z0 > bo.z1) return;
-      if (_dansRing(mm.ring, cx, cz) || ring.some(function (q) { return _dansRing(mm.ring, q[0], q[1]); }) ||
-        mm.ring.some(function (q) { return _dansRing(ring, q[0], q[1]); }) || _bordsCroises(ring, mm.ring)) M.push(mm);
+      const m = _masseDe(z);
+      if (!m || !_proches(m, bo, 0)) return;
+      const c = couper(ring, m.ring);
+      if (c.dedans.reduce(function (s, r) { return s + _aire(r); }, 0) >= EAU.aireMin) M.push({ m: m, c: c });
     });
-    if (!M.length) return null;
-    const m = M[0];
-    if (M.length > 1 || !(m.H < 0) || m.debouche || m.decale || _partDans(ring, bo, m.ring) <= 0.5) return false;
-    let r = _interCreux(ring, m.ring);
+    if (!M.length) return [{ ring: ring, m: null, nappe: false }];
+    const m = M[0].m, c = M[0].c;
+    if (M.length > 1 || !(m.H < 0) || m.debouche || m.decale) return null;
+    let plat = c.dehors.length ? c.dedans : [ring];
     (m.rampes || []).forEach(function (p) {
-      if (!r || r.length < 3) return;
-      r = _couperDemi(r, function (q) { return (q[0] - p.ax) * p.nx + (q[1] - p.az) * p.nz - p.L; });
+      // Demi-plan du fond plat, au-delà de la fin de la rampe : un rectangle plus grand que tout plan.
+      const x = p.ax + p.nx * p.L, z = p.az + p.nz * p.L, R = 1e4, nx = p.nx * R, nz = p.nz * R;
+      const demi = [[x + nz, z - nx], [x + nz + nx, z - nx + nz], [x - nz + nx, z + nx + nz], [x - nz, z + nx]];
+      plat = plat.reduce(function (l, r) { return l.concat(couper(r, demi).dedans); }, []);
     });
-    r = r ? _nettoyerAnneau(r) : null;
-    return r && Math.abs(_aire(r)) >= EAU.aireMin ? { m: m, ring: _aire(r) < 0 ? r.reverse() : r } : false;
-  }
-
-  // Part (0..1) de l'aire du contour `ring` (bornes `bo`) dans le contour `hote` : grille de EAU.partGrille cases de
-  // côté, centres des cases.
-  function _partDans(ring, bo, hote) {
-    const n = EAU.partGrille, dx = (bo.x1 - bo.x0) / n, dz = (bo.z1 - bo.z0) / n;
-    let tout = 0, dans = 0;
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const x = bo.x0 + (i + 0.5) * dx, z = bo.z0 + (j + 0.5) * dz;
-        if (!_dansRing(ring, x, z)) continue;
-        tout++;
-        if (_dansRing(hote, x, z)) dans++;
-      }
-    }
-    return tout ? dans / tout : 0;
-  }
-
-  // Contour `ring` coupé au contour `hote` (m, sens positif) → polygone, ou null s'ils sont tous deux concaves et se
-  // recoupent (pas de découpe générale : la nappe). Dedans tout entier (_dedans) : lui-même ; sinon Sutherland-Hodgman
-  // par le convexe des deux (exact : la découpe d'un polygone quelconque par un convexe).
-  function _interCreux(ring, hote) {
-    if (_dedans(ring, hote)) return ring.slice();
-    if (_convexe(hote)) return _couperConvexe(ring, hote);
-    if (_convexe(ring)) return _couperConvexe(hote, ring);
-    return null;
-  }
-
-  // `ring` tout entier dans `hote`, bord compris (m) ? Aucun bord croisé, chaque sommet dedans ou à EAU.surBord du
-  // bord, aucun sommet de `hote` franchement dans `ring` (une encoche du creux entre deux sommets posés sur son bord :
-  // l'eau en sort). 🩸 _dansRing (rayon vers +x) rend « dehors » un point posé sur un bord côté x ou z les plus grands :
-  // une eau dont l'aimant a posé des sommets sur le bord du creux passait pour en sortir, puis, contours concaves,
-  // pour une nappe.
-  function _dedans(ring, hote) {
-    const sur = function (a, q) { return Math.abs(_distSignee(a, q[0], q[1])) <= EAU.surBord; };
-    return !_bordsCroises(ring, hote) &&
-      ring.every(function (q) { return _dansRing(hote, q[0], q[1]) || sur(hote, q); }) &&
-      !hote.some(function (q) { return _dansRing(ring, q[0], q[1]) && !sur(ring, q); });
-  }
-
-  // Polygone de sens positif convexe (aucun virage à droite) ?
-  function _convexe(p) {
-    for (let i = 0; i < p.length; i++) {
-      const a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length];
-      if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -1e-9) return false;
-    }
-    return true;
-  }
-
-  // Polygone `p` coupé par chaque bord du convexe `c` (sens positif : on garde la gauche).
-  function _couperConvexe(p, c) {
-    let r = p;
-    for (let i = 0; i < c.length && r.length >= 3; i++) {
-      const A = c[i], B = c[(i + 1) % c.length], dx = B[0] - A[0], dz = B[1] - A[1];
-      r = _couperDemi(r, function (q) { return dx * (q[1] - A[1]) - dz * (q[0] - A[0]); });
-    }
-    return r;
-  }
-
-  // Polygone `p` ([x, z] m) gardé là où f ≥ 0 (demi-plan : f affine), coupé le long des arêtes (Sutherland-Hodgman).
-  function _couperDemi(p, f) {
-    const out = [];
-    for (let i = 0; i < p.length; i++) {
-      const A = p[i], B = p[(i + 1) % p.length], fa = f(A), fb = f(B);
-      if (fa >= 0) out.push(A);
-      if ((fa >= 0) !== (fb >= 0)) {
-        const t = fa / (fa - fb);
-        out.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t]);
-      }
-    }
-    return out;
-  }
-
-  // Sommets confondus (moins de 1 mm) retirés, fermeture comprise ; null s'il en reste moins de trois.
-  function _nettoyerAnneau(p) {
-    const out = [];
-    p.forEach(function (q) {
-      const d = out[out.length - 1];
-      if (!d || Math.abs(d[0] - q[0]) > 1e-3 || Math.abs(d[1] - q[1]) > 1e-3) out.push(q);
-    });
-    while (out.length > 2 && Math.abs(out[0][0] - out[out.length - 1][0]) <= 1e-3 &&
-      Math.abs(out[0][1] - out[out.length - 1][1]) <= 1e-3) out.pop();
-    return out.length >= 3 ? out : null;
+    const taille = function (r) { return Math.abs(_aire(r)); };
+    const min = Math.max.apply(null, plat.concat(c.dehors).map(taille).concat([0])) < EAU.partMin ? EAU.aireMin
+      : EAU.partMin;
+    const garder = function (l, creux, nappe) {
+      return l.filter(function (r) { return taille(r) >= min; }).map(function (r) {
+        return { ring: r, m: creux, nappe: nappe };
+      });
+    };
+    const parts = garder(plat, m, false);
+    return (parts.length ? parts : garder(c.dedans, m, true)).concat(garder(c.dehors, null, false));
   }
 
   // Aire signée (m², positive en sens positif) d'un polygone.
@@ -642,29 +571,7 @@
     return a / 2;
   }
 
-  // Un bord du contour `a` croise-t-il un bord de `b` ([x, z] m) ? 🩸 Sans lui, deux bandes croisées en « + » (aucun
-  // sommet de l'une dans l'autre) passaient pour disjointes. Croisement strict : deux contours qui se touchent par un
-  // bord ou un sommet ne se croisent pas (une eau accolée à une masse garde son bassin). Boîtes des bords d'abord.
-  function _bordsCroises(a, b) {
-    for (let i = 0; i < a.length; i++) {
-      const p = a[i], q = a[(i + 1) % a.length], rx = q[0] - p[0], rz = q[1] - p[1];
-      const ax0 = Math.min(p[0], q[0]), ax1 = Math.max(p[0], q[0]);
-      const az0 = Math.min(p[1], q[1]), az1 = Math.max(p[1], q[1]);
-      for (let j = 0; j < b.length; j++) {
-        const c = b[j], d = b[(j + 1) % b.length];
-        if (Math.max(c[0], d[0]) <= ax0 || Math.min(c[0], d[0]) >= ax1 || Math.max(c[1], d[1]) <= az0 ||
-            Math.min(c[1], d[1]) >= az1) continue;
-        const sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
-        if (Math.abs(den) < 1e-12) continue;
-        const t = ((c[0] - p[0]) * sz - (c[1] - p[1]) * sx) / den;
-        const u = ((c[0] - p[0]) * rz - (c[1] - p[1]) * rx) / den;
-        if (t > 1e-9 && t < 1 - 1e-9 && u > 1e-9 && u < 1 - 1e-9) return true;
-      }
-    }
-    return false;
-  }
-
-  // Cache des bassins d'un contexte (niveau, hauteur, rendu, données, filtres de la carte) : contour → bassin, et
+  // Cache des bassins d'un contexte (niveau, hauteur, rendu, données, filtres de la carte) : contour → bassins, et
   // leur liste. Un par contexte, EAU.caches au plus (le niveau actif et ses voisins se relaient tuile après tuile),
   // tous vidés au-delà.
   function _cacheBassins() {
@@ -679,21 +586,30 @@
     return c;
   }
 
-  // Eau `z` (rang i dans la liste) qui peut avoir un bassin → { z, ring, cran, voulu, P, base, hote, bornes, rang } ;
-  // null sinon (contour dégénéré, sol en pente, masse au sol sans creux pour elle, fond possible sous EAU.min).
-  // `fond` : _fondEau(). Dans un sol abaissé (_creuxDe) : `ring` = la part dans son fond plat, `base` = son sol (m,
-  // < 0 ; 0 ailleurs), `hote` = sa masse ; la profondeur est comptée sous `base`, bornée de même.
-  function _candidat(z, i, fond) {
-    const e = _e, ring0 = _anneau(z.points, e.sc);
-    if (ring0.length < 3 || _eauEnPente(ring0)) return null;
-    const creux = _creuxDe(ring0, _bornesDe(ring0));
-    if (creux === false) return null;
-    const ring = creux ? creux.ring : ring0, base = creux ? creux.m.H : 0;
-    const cran = _cranEau(z), voulu = EAU.prof[cran] || EAU.prof.flaque, P = Math.min(voulu, base - fond);
-    const k = Object.assign({ z: z, ring: ring, cran: cran, voulu: voulu, P: P, base: base,
-      hote: creux ? creux.m : null, rang: (RANG[cran] || 0) * 1e5 + i, voisins: [],
-      aPic: _pentesEau(z, 1).length > 0 }, _bornesDe(ring));
-    return P >= EAU.min ? k : null;
+  // Eau `z` (rang i dans la liste) → { ring (son contour), ks (parts qui peuvent avoir un bassin : { z, ring, cran,
+  // voulu, P, base, hote, bornes, rang }), restes (contours des parts laissées à la nappe) } ; `ks` vide : la nappe
+  // entière (contour dégénéré, masse au sol sans creux pour elle, plus rien de plat ou de creusable). Une part sur un
+  // sol en pente, ou dont le fond possible est sous EAU.min, garde la nappe. `fond` : _fondEau(). Part d'un sol
+  // abaissé (_partsEau) : `base` = son sol (m, < 0 ; 0 ailleurs), `hote` = sa masse ; la profondeur est comptée sous
+  // `base`, bornée de même.
+  function _candidats(z, i, fond) {
+    const ring0 = _anneau(z.points, _e.sc), out = { ring: ring0, ks: [], restes: [] };
+    const cran = _cranEau(z), voulu = EAU.prof[cran] || EAU.prof.flaque, aPic = _pentesEau(z, 1).length > 0;
+    (ring0.length >= 3 && _partsEau(ring0) || []).forEach(function (p) {
+      const base = p.m ? p.m.H : 0, P = Math.min(voulu, base - fond);
+      if (p.nappe || P < EAU.min || _eauEnPente(p.ring)) { out.restes.push(p.ring); return; }
+      out.ks.push(Object.assign({ z: z, ring: p.ring, cran: cran, voulu: voulu, P: P, base: base, hote: p.m,
+        rang: (RANG[cran] || 0) * 1e5 + i, voisins: [], aPic: aPic }, _bornesDe(p.ring)));
+    });
+    return out;
+  }
+
+  // Bassins d'une eau (candidats `q` : _candidats) → { cran, ms (un par part creusée), restes (contours laissés à la
+  // nappe) } ; `bassin(k)` : celui d'une part, null si elle est trop étroite pour un fond (à sec à côté d'une autre
+  // creusée). Aucune creusée : la nappe sur tout le contour.
+  function _bassinsDesParts(q, cran, bassin) {
+    const ms = q.ks.map(bassin).filter(Boolean);
+    return { cran: cran, ms: ms, restes: ms.length ? q.restes : [q.ring] };
   }
 
   // Bornes { x0, z0, x1, z1 } (m) d'un contour.
@@ -715,7 +631,7 @@
   // champs que vue3d.js > _masseDe : ring, H, bornes) + `eau` ; null si la zone courte n'a plus de fond. Zone trop
   // courte pour la pente : berge sur toute la distance au centre, pente jusqu'à EAU.penteMax, puis profondeur réduite
   // (contrat : EAU, berge). ⚠️ contrat : m.H est la profondeur sous la SURFACE (−Pc), m.eau.base le sol où elle est
-  // posée (0, ou le fond plat d'un sol abaissé : _creuxDe) ; le fond est base − profondeur (_solBassin), le ciel et
+  // posée (0, ou le fond plat d'un sol abaissé : _partsEau) ; le fond est base − profondeur (_solBassin), le ciel et
   // la surface se comptent depuis base.
   function _bassinSeul(k, W) {
     const e = _e, bords = _bordsDe(k.ring, W), rives = bords.rives, d = _centreRive(k.ring, rives, k);
@@ -818,7 +734,9 @@
     if (!pousse) return null;
     if (out.length > 2 && Math.abs(out[0][0] - out[out.length - 1][0]) < 1e-9 &&
         Math.abs(out[0][1] - out[out.length - 1][1]) < 1e-9) out.pop();
-    return out.length >= 3 ? out : null;
+    if (out.length < 3) return null;
+    if (k.ring.ponts) out.ponts = window.KtaMasseSol.ponts(out);
+    return out;
   }
 
   // Descentes d'œil d'une noyée, une fois ses bords connus.
@@ -845,12 +763,14 @@
     if (c.liste && c.sig === sig) return c.liste;
     c.parPoints.clear();
     c.sig = sig;
-    const fond = _fondEau(), cands = zones.map(function (z, i) { return _candidat(z, i, fond); });
-    const ok = cands.filter(Boolean);
+    const fond = _fondEau(), cands = zones.map(function (z, i) { return _candidats(z, i, fond); });
+    const ok = cands.reduce(function (l, q) { return l.concat(q.ks); }, []);
     ok.forEach(function (k) {
       // Un seul plan d'eau entre eaux posées au même sol : une eau au fond d'un creux n'est jamais la voisine d'une
-      // eau du sol du niveau (deux surfaces à deux hauteurs).
-      k.voisins = ok.filter(function (w) { return w !== k && w.base === k.base && _proches(w, k, EAU.dehors + 0.01); });
+      // eau du sol du niveau (deux surfaces à deux hauteurs), ni deux parts d'une même eau (un creux entre elles).
+      k.voisins = ok.filter(function (w) {
+        return w.z !== k.z && w.base === k.base && _proches(w, k, EAU.dehors + 0.01);
+      });
     });
     const ms = ok.map(function (k) { return _bassinSeul(k, k.voisins); });
     ok.forEach(function (k, i) { if (ms[i] && k.voisins.length) _lierVoisines(ms[i], k, ok, ms); });
@@ -867,32 +787,32 @@
     const liste = ms.filter(Boolean);
     liste.forEach(function (m) {
       m.eau.voisins = liste.filter(function (n) {
-        return n !== m && n.eau.base === m.eau.base && _proches(n, m, EAU.dehors + 0.01);
+        return n.z !== m.z && n.eau.base === m.eau.base && _proches(n, m, EAU.dehors + 0.01);
       });
       m.eau.dessus = m.eau.voisins.filter(function (n) { return n.eau.rang > m.eau.rang && _proches(n, m, 0); });
       _finirBassin(m);
     });
     zones.forEach(function (z, i) {
-      const j = cands[i] ? ok.indexOf(cands[i]) : -1;
-      c.parPoints.set(z.points, { cran: _cranEau(z), m: j >= 0 ? ms[j] : null });
+      c.parPoints.set(z.points, _bassinsDesParts(cands[i], _cranEau(z), function (k) { return ms[ok.indexOf(k)]; }));
     });
     c.liste = liste;
     return liste;
   }
 
-  // Bassin de la zone d'eau `z` au niveau de la scène → masse au sol négative (_bassinSeul) ; null sans bassin
-  // (contrat : EAU). Calculé avec les autres eaux du niveau (_groupeEau) ; une eau hors de ce groupe (masquée par les
-  // filtres) seule, sans voisines. En cache par contour, niveau, hauteur, rendu et état des données.
-  function _bassinDe(z) {
-    if (!z || z.type !== "eau" || !Array.isArray(z.points) || _niveauNoye(_e.niveau)) return null;
+  // Bassins de la zone d'eau `z` au niveau de la scène (contrat : EAU ; _partsEau) → { ms : masses au sol négatives
+  // (_bassinSeul), une par part ; restes : contours laissés à la nappe }. Calculés avec les autres eaux du niveau
+  // (_groupeEau) ; une eau hors de ce groupe (masquée par les filtres) seule, sans voisines. En cache par contour,
+  // niveau, hauteur, rendu et état des données.
+  function _bassinsZone(z) {
+    if (!z || z.type !== "eau" || !Array.isArray(z.points) || _niveauNoye(_e.niveau)) return { ms: [], restes: [] };
     const c = _cacheBassins();
     _groupeEau(c);
     const cran = _cranEau(z), vu = c.parPoints.get(z.points);
-    if (vu && vu.cran === cran) return vu.m;
-    const k = _candidat(z, 0, _fondEau()), m = k ? _bassinSeul(k, []) : null;
-    if (m) _finirBassin(m);
-    c.parPoints.set(z.points, { cran: cran, m: m });
-    return m;
+    if (vu && vu.cran === cran) return vu;
+    const b = _bassinsDesParts(_candidats(z, 0, _fondEau()), cran, function (k) { return _bassinSeul(k, []); });
+    b.ms.forEach(_finirBassin);
+    c.parPoints.set(z.points, b);
+    return b;
   }
 
   // Bassins du niveau de la scène (contexte d'un voisin compris) : ceux de _groupeEau.
@@ -916,10 +836,11 @@
     return false;
   }
 
-  // Distance signée (m) de (x, z) au contour `ring` : négative dedans.
+  // Distance signée (m) de (x, z) au contour `ring` : négative dedans (ponts vers un trou ignorés : pas une limite).
   function _distSignee(ring, x, z) {
     let d2 = Infinity;
     for (let i = 0; i < ring.length; i++) {
+      if (ring.ponts && ring.ponts[i]) continue;
       const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz;
       const t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2)) : 0;
       const ex = x - p[0] - dx * t, ez = z - p[1] - dz * t;
@@ -1123,11 +1044,16 @@
     });
   }
 
-  // Bassins du niveau de la scène posés au fond du sol abaissé `m` (vue3d.js > _masseDe ; contrat : _creuxDe) : son
-  // fond n'y est pas dessiné (vue3d.js > _maillageMasse), celui du bassin le remplace.
-  function _eauxDuCreux(m) {
-    if (!m || !(m.H < 0) || m.eau || m.debouche) return [];
-    return _bassinsConnus().filter(function (b) { return !!b.eau.hote && b.eau.hote.z === m.z; });
+  // Contours (m) du sol abaissé `m` (vue3d.js > _masseDe) hors des bassins posés à son fond (contrat : _partsEau) : ce
+  // qui reste de son sol à dessiner (vue3d.js > _maillageMasse), le fond de chaque bassin remplace le sien ; null s'il
+  // n'en porte aucun.
+  function _solHorsEaux(m) {
+    if (!m || !(m.H < 0) || m.eau || m.debouche) return null;
+    const L = _bassinsConnus().filter(function (b) { return !!b.eau.hote && b.eau.hote.z === m.z; });
+    if (!L.length) return null;
+    return L.reduce(function (sols, b) {
+      return sols.reduce(function (l, r) { return l.concat(window.KtaMasseSol.decouper(r, b.ring).dehors); }, []);
+    }, [m.ring]);
   }
 
   // Triangle (a, b, c : [x, z] m) privé de ce qui est dans les bassins `eaux` (leurs coins pris dedans deviennent des
@@ -1306,17 +1232,8 @@
     const g = _grilleMasse(ring);
     for (let i = 0; i < g.nx; i++) {
       for (let j = 0; j < g.nz; j++) {
-        const c = _caseDe(g, i, j), poly = _decouperCase(ring, c[0], c[1], c[2], c[3]);
-        if (poly.length < 3) continue;
-        let tris;
-        if (poly.length === 3) tris = [[0, 1, 2]];
-        else if (poly.length === 4) tris = [[0, 1, 2], [0, 2, 3]];
-        else {
-          try {
-            tris = THREE.ShapeUtils.triangulateShape(poly.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []);
-          } catch (err) { continue; }
-        }
-        fn(poly, tris);
+        const c = _caseDe(g, i, j), poly = _decouperCase(ring, c[0], c[1], c[2], c[3]), tris = _trisCase(poly);
+        if (tris.length) fn(poly, tris);
       }
     }
   }
@@ -1344,10 +1261,11 @@
 
   // Rideau d'eau d'une Noyée pleine (contrat : ciel qui descend, « jamais ») : sur son contour, de la surface au sol
   // (EAU.surface sous lui) au haut de l'eau du lieu (_hautNoye), par morceaux de EAU.rive m, dans le lot de surface
-  // (couleur `col`, profondeur du cran), sauf là où le dehors est dans une autre eau pleine : l'eau monte au plafond
-  // dans la zone et s'arrête net à son bord.
+  // (couleur `col`, profondeur du cran), sauf là où le dehors est dans une autre eau pleine, à quelque sol qu'elle soit
+  // posée (les deux parts d'une Noyée à cheval sur un creux) : l'eau monte au plafond dans la zone et s'arrête net à
+  // son bord.
   function _rideauxPlein(lot, m, col) {
-    const ring = m.ring, P = -m.H, W = m.eau.voisins.filter(function (n) { return n.eau.plein; });
+    const ring = m.ring, P = -m.H, W = _bassinsConnus().filter(function (n) { return n !== m && n.eau.plein; });
     let aire = 0;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length];
@@ -1356,7 +1274,7 @@
     const sg = aire > 0 ? 1 : -1, y0 = (m.eau.base || 0) - EAU.surface;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-      if (l < 1e-6) continue;
+      if (l < 1e-6 || (ring.ponts && ring.ponts[i])) continue;
       const ox = sg * dz / l, oz = -sg * dx / l, nb = Math.max(1, Math.ceil(l / EAU.rive));
       for (let j = 0; j < nb; j++) {
         const ax = a[0] + dx * j / nb, az = a[1] + dz * j / nb;
@@ -1419,26 +1337,29 @@
     P.forEach(function (q) { if (Q.indexOf(q) >= 0) _paroisPassage(lot, paroi, m, q); else _paroisPuits(lot, m, q); });
   }
 
-  // Zone d'eau `z` dessinée en bassin dans les lots `L` { trous, fond, surface, ciel, mouille, paroi } (_lotsEau) →
-  // false sans bassin (l'appelant pose la nappe). Le sol et le plafond du niveau (ou du voisin construit, e.bitsPlans) sont troués sur
-  // le contour par le gabarit, comme un sol abaissé ; le plafond remplacé par le ciel qui suit le fond (noyée : en
-  // pierre mouillée, lot `mouille`).
+  // Zone d'eau `z` dessinée en bassins (un par part : _partsEau) dans les lots `L` { trous, fond, surface, ciel,
+  // mouille, paroi } (_lotsEau) → contours (m) que l'appelant laisse à la nappe : tout le contour sans bassin, aucun si
+  // tout est creusé. Le sol et le plafond du niveau (ou du voisin construit, e.bitsPlans) sont troués sur chaque
+  // contour par le gabarit, comme un sol abaissé ; le plafond remplacé par le ciel qui suit le fond (noyée : en pierre
+  // mouillée, lot `mouille`).
   function _eauCreusee(z, L) {
-    const e = _e, m = _bassinDe(z);
-    if (!m || !L || !L.trous || !L.fond || !L.surface) return false;
+    const e = _e, b = _bassinsZone(z);
+    if (!b.ms.length) return b.restes;
+    if (!L || !L.trous || !L.fond || !L.surface) return [_anneau(z.points, e.sc)];
     const t0 = performance.now(), bits = e.bitsPlans || { sol: GABARIT.sol, plafond: GABARIT.plafond };
-    const trou = function (bit, y) { _dessus(L.trous[bit] || (L.trous[bit] = new Lot()), m.ring, y, BLANC); };
-    trou(bits.sol, 0);
-    const n = _maillageMasse(L.fond, m, BLANC, true, SOL.m);
-    _surfaceEau(L.surface, m, _couleurEau(z));
-    const ciel = m.eau.noyee ? L.mouille : L.ciel;
-    if (ciel && (m.eau.noyee || m.eau.descend)) { trou(bits.plafond, e.hauteur); _cielEau(ciel, m, L.paroi || ciel); }
-    if (m.eau.plein) _rideauxPlein(L.surface, m, _couleurEau(z));
-    const E = e.eau || (e.eau = {});
+    const E = e.eau || (e.eau = {}), col = _couleurEau(z);
+    b.ms.forEach(function (m) {
+      const trou = function (bit, y) { _dessus(L.trous[bit] || (L.trous[bit] = new Lot()), m.ring, y, BLANC); };
+      trou(bits.sol, 0);
+      E.triangles = (E.triangles || 0) + _maillageMasse(L.fond, m, BLANC, true, SOL.m);
+      _surfaceEau(L.surface, m, col);
+      const ciel = m.eau.noyee ? L.mouille : L.ciel;
+      if (ciel && (m.eau.noyee || m.eau.descend)) { trou(bits.plafond, e.hauteur); _cielEau(ciel, m, L.paroi || ciel); }
+      if (m.eau.plein) _rideauxPlein(L.surface, m, col);
+    });
     E.dessinees = (E.dessinees || 0) + 1;
-    E.triangles = (E.triangles || 0) + n;
     E.ms = (E.ms || 0) + performance.now() - t0;
-    return true;
+    return b.restes;
   }
 
   // Paroi de tube (x0, z0)-(x1, z1) m prolongée SOUS le sol jusqu'au fond des bassins du niveau qu'elle longe (le
@@ -1586,13 +1507,13 @@
     }
   }
 
-  // ⚠️ contrat (décision produit) : une eau SANS bassin (sol en pente, masse au sol, fond impossible : _candidat) est
+  // ⚠️ contrat (décision produit) : une eau SANS bassin (sol en pente, masse au sol, fond impossible : _candidats) est
   // une nappe à EAU.nappe au-dessus du sol RÉEL, toujours visible, sans profondeur. Sur une masse au sol (sol abaissé
   // ou relevé, rampes comprises), chaque sommet est posé à son sol local (maille de la masse au sol) ; à cheval sur
   // un bord, la nappe est coupée au contour de la masse et fait la marche du front : ni enterrée dans un relevé, ni
   // en l'air au-dessus d'un abaissé. Sans masse sous le contour : à plat, à EAU.nappe au-dessus du sol du niveau
-  // (galerie inclinée comprise). `ring` : contour (m), déjà découpé au besoin (pièce du tube, vue3dObjets.js >
-  // _zoneGalerie).
+  // (galerie inclinée comprise). `ring` : contour (m) de l'eau ou de la part sans bassin (_eauCreusee), déjà découpé au
+  // besoin (pièce du tube, vue3dObjets.js > _zoneGalerie).
   function _nappe(lot, ring, col) {
     if (ring.length < 3 || _niveauNoye(_e.niveau)) return;   // niveau noyé : la case l'emporte
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -1907,8 +1828,9 @@
   // arrêté plus de
   // EAU.oeilRepos s, elle rejoint sa hauteur à EAU.oeilVitesse m/s. Bornes : `bas` (sol + marge) et `haut` (ciel d'une
   // noyée), jamais franchies. Hors de l'eau, rattrapée, ou déplacée de plus de EAU.oeilSaut m d'un coup (placée,
-  // niveau changé) : la hauteur exacte ; entrée d'un pas depuis plus haut (front d'un creux) : le plongeon. Vue
-  // d'édition : jamais lissée.
+  // niveau changé) : la hauteur exacte ; entrée d'un pas depuis plus haut (front d'un creux, à l'air ou d'une part de
+  // l'eau à l'autre) : le plongeon ; hissé dans l'eau (_chuteDepuis) : la hauteur de la montée. Vue d'édition : jamais
+  // lissée.
   function _lisserOeilEau(x, z, y, bas, haut, dy0) {
     const e = _e, L = e.oeilEau, t = performance.now(), m = e.dansEau;
     // Noyée : œil jamais au-dessus de sa descente anticipée (_descenteNoyee) ; depuis un bord commun avec une eau à
@@ -1931,21 +1853,26 @@
       e.oeilAir = e.dansEau || e.vue === "plongee" ? null : { x: x, z: z, y: y, niveau: e.niveau };
       return y;
     }
-    const d = L && !autre ? Math.hypot(x - L.x, z - L.z) : Infinity;
+    const base = m ? m.eau.base || 0 : L.base, monte = !!m && !!e.chute && e.chute.monte;
+    const d = L && !autre && !monte ? Math.hypot(x - L.x, z - L.z) : Infinity;
     if (d > EAU.oeilSaut) {
       // ⚠️ contrat : entré dans l'eau d'un pas depuis plus haut (par-dessus le front du sol abaissé qui la porte : la
       // place est dans le bassin, rien ne chute, vue3dDeplacement.js > _chuteDepuis), la caméra plonge depuis sa
       // dernière hauteur à l'air, comme tombée d'un débouché (_plongerDansEau). 🩸 Posée d'un coup à sa hauteur dans
       // l'eau, elle sautait de toute la hauteur du front.
-      const A = L ? null : e.oeilAir;
+      const A = L || monte ? null : e.oeilAir;
       e.oeilAir = null;
       if (A && A.niveau === e.niveau && Math.hypot(x - A.x, z - A.z) <= EAU.oeilSaut && A.y - y > MASSE.marche) {
-        e.oeilEau = { x: A.x, z: A.z, y: A.y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true, niveau: e.niveau };
+        e.oeilEau = { x: A.x, z: A.z, y: A.y, t: t, bouge: t, pente: EAU.oeilPente, plonge: true, niveau: e.niveau,
+          base: base };
         return _lisserOeilEau(x, z, y, bas, haut, dy0);
       }
-      e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, niveau: e.niveau };
+      e.oeilEau = { x: x, z: z, y: y, t: t, bouge: t, pente: EAU.oeilPente, niveau: e.niveau, base: base };
       return y;
     }
+    // D'un plan d'eau à un autre plus bas (le front du creux entre deux parts) : le même plongeon.
+    if (base < L.base && L.y - y > MASSE.marche) L.plonge = true;
+    L.base = base;
     if (d > 1e-4) L.bouge = t;
     if (m) L.pente = D ? Math.max(D.pente, DP ? DP.pente : 0) * 1.02 : EAU.oeilPente;
     let pas = (L.pente || EAU.oeilPente) * d;
@@ -2059,9 +1986,9 @@
     };
   }
 
-  Object.assign(V, { EAU, _arreterEau, _bassinDe, _bassinsDuNiveau, _bordEau, _brumeEau, _cielBassin, _eauCouvre,
-    _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxDuCreux, _eauxSousDebouche, _etatEau, _cielIci,
-    _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye,
+  Object.assign(V, { EAU, _arreterEau, _bassinsDuNiveau, _bordEau, _brumeEau, _casesAnneau, _cielBassin, _eauCouvre,
+    _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxSousDebouche, _etatEau, _cielIci,
+    _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye, _solHorsEaux,
     _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
     _majCielEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
 })();

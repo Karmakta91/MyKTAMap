@@ -398,7 +398,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `pathfinder.js` | Itinéraire (Dijkstra) sur le réseau de tracés, isochrone du Mode Perdu |
 | `roadGraph.js` | Cache du graphe réseau par signature de contenu et map-matching de la navigation |
 | `galerieEmprise.js` | Emprise des galeries d'un niveau (tracés en couloirs : pièces, carrefours, parois ; en mode mixte, tubes ouverts près des structures), règles du pas des modes galerie et mixte de la vue 3D, galerie en pente d'un tracé jonction (dénivelé, part ouverte) |
-| `masseSol.js` | Sol d'une masse au sol (pleine hauteur sans rampe, pentes posées avec leur fin, hauteur atteinte à la demande, chevrons), règle unique de la vue 3D, de la fiche et de l'itinéraire |
+| `masseSol.js` | Sol d'une masse au sol (pleine hauteur sans rampe, pentes posées avec leur fin, hauteur atteinte à la demande, chevrons), règle unique de la vue 3D, de la fiche et de l'itinéraire ; découpe exacte de deux contours (eau à cheval sur un sol abaissé) |
 
 ### 🔄 Infra boot
 
@@ -629,7 +629,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-podometre-global.js` | Réglage de podomètre lu dans un plan-config au lieu du réglage global de l'appareil | pre-commit |
 | `check-poi-jonction.js` | POI entre niveaux (`jes` / `jpe` / `jps`) compté comme sortie de surface, jonctions absentes du graphe | pre-commit |
 | `check-niveaux-verticaux.js` | Géométrie verticale des niveaux (sol, hauteur de galerie, écart avec le dessus) : plan sans la donnée changé, pref locale qui ne gagne plus, écart stocké, consommateur qui relit les tables au lieu de `getNiveauVertical` | pre-commit |
-| `check-masse-sol.js` | Zone « Masse au sol » : grains qui ne suivent plus la part comblée, `comble` perdu par une copie ou à l'aller-retour KMZ / GeoJSON / SIG, fiche ou Tableur qui acceptent ≥ 1, défaut SIG d'un polygone non reconnu repassé en Comblé | pre-commit |
+| `check-masse-sol.js` | Zone « Masse au sol » : grains qui ne suivent plus la part comblée, `comble` perdu par une copie ou à l'aller-retour KMZ / GeoJSON / SIG, fiche ou Tableur qui acceptent ≥ 1, défaut SIG d'un polygone non reconnu repassé en Comblé, découpe de deux contours (`decouper`) qui perd un morceau | pre-commit |
 | `check-vue3d-fichiers.js` | Fichier de la vue 3D absent de la liste de chargement (`interface.js > VUE3D_FICHIERS`) ou du précache, nom d'un autre fichier lu sans être tiré de l'espace partagé, variable d'état partagée réécrite sans `V.poserEtat`, `KtaVue3D` posé avant la liaison | pre-commit |
 | `check-zones-niveaux.js` | Zone reliée à plusieurs niveaux (`niveaux`) affichée hors de ses niveaux, qui ne bloque plus l'itinéraire sur chacun, ou champ perdu à l'aller-retour session / KMZ / GeoJSON | pre-commit |
 | `check-verifier-plan.js` | « Vérifier le plan » qui ne dit plus la même chose que l'itinéraire (segments coupés), contrôles C1 à C10 ou « vu, normal » cassés (C4 à C10 éprouvés par falsification), test de zone dure écrit hors de la table unique, C12 cassé | pre-commit |
