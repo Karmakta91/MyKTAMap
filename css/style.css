@@ -13237,15 +13237,6 @@ html.kta-theme-light .leaflet-bar a:hover {
   background: var(--kta-light-bg-bar-deep) !important;
   color: #1a1612 !important;
 }
-body.kta-theme-light .leaflet-bar a.kta-sub {
-  background: var(--kta-light-bg-bar) !important;
-  border-bottom: 1px solid var(--kta-light-bg-bar-border) !important;
-  color: var(--kta-light-text) !important;
-}
-body.kta-theme-light .leaflet-bar a.kta-sub:hover {
-  background: var(--kta-light-bg-bar-deep) !important;
-  color: #1a1612 !important;
-}
 /* Mode actif : vert, comme en sombre. */
 body.kta-theme-light .leaflet-bar a.kta-actif,
 body.kta-theme-light .leaflet-bar a.kta-actif:hover {
@@ -13279,10 +13270,6 @@ body.kta-theme-light a.kta-sub.kta-sous-action-urgence:hover,
 body.kta-theme-light button.kta-group-flyout-btn.kta-sous-action-urgence:hover {
   background: #a33024 !important;
   border-color: #8b261c !important;
-}
-body.kta-theme-light button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-label,
-body.kta-theme-light button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
-  color: #fff !important;
 }
 
 /* Modal Tracker en thème clair */
@@ -15086,9 +15073,6 @@ body.kta-theme-light .kta-compass-widget:hover {
   box-shadow: 0 6px 24px var(--kta-light-shadow) !important;
 }
 
-body.kta-theme-light .kta-compass-close {
-  color: var(--kta-light-text-muted) !important;
-}
 body.kta-theme-light .kta-compass-close:hover,
 body.kta-theme-light .kta-compass-close:focus {
   background: rgba(255, 107, 107, 0.15) !important;
@@ -15423,9 +15407,6 @@ body.kta-theme-light .kta-group-flyout-header {
   border-bottom-color: var(--kta-light-border);
   /* Fond du header sticky : transparent, les items défileraient en filigrane sous le titre. */
   background: var(--kta-light-bg-elevated);
-}
-body.kta-theme-light .kta-group-flyout-title {
-  color: var(--kta-light-text);
 }
 body.kta-theme-light .kta-group-flyout-close {
   color: #555;
