@@ -66,6 +66,8 @@
 // perso jamais texturées ; couleur de la légende une fois coupé). Sol et ciel de carrière (§ 24 quater,
 // KTA_V3D_SEUL=textures) : deux motifs distincts avec relief, sans couture, sol peu contrasté, carré calé sur le monde,
 // noirs une fois coupé, reprise du contexte, temps de dessin.
+// Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint et galerie identiques, quatre effets, creux bornés, raccords
+// sans jour, collisions inchangées, mémoire rendue.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -17779,8 +17781,7 @@ const ENRICHI_SCENE = function () {
   ]);
   window.setEditorPoints([{ uid: "pt_en_pl", id: "Rue Fictive", nom: "Rue Fictive", level: 0, tags: ["plaque"],
     updatedAt: 1000, x: P(7, 1.8).x, y: P(7, 1.8).y }]);
-  window.setRoads([{ uid: "tr_en", type: "galerie", level: 0, a: Object.assign({ level: 0 }, P(-30, 0)),
-    b: Object.assign({ level: 0 }, P(30, 0)) }]);
+  window.setRoads([{ uid: "tr_en", type: "principal", level: 0, points: [P(-40, 0), P(30, 0)] }]);
 };
 async function sectionRenduEnrichi(nav) {
   const moteur = nav.browserType().name(), nom = "§ 62 " + (moteur === "webkit" ? "WebKit " : "");
@@ -17797,6 +17798,12 @@ async function sectionRenduEnrichi(nav) {
     if (!existe) return;
     verifier(await page.evaluate(function () { return window.getVue3DRenduEnrichi() === false; }),
       nom + "éteint par défaut");
+    // 🩸 Lignes de three.js cherchées par les shaders enrichis : une ligne changée, le remplacement ne ferait rien.
+    verifier(await page.evaluate(async function () {
+      const C = (await import(new URL("lib/three/three.module.js", document.baseURI).href)).ShaderChunk;
+      return C.lights_fragment_begin.split("#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )").length === 2 &&
+        C.normal_fragment_maps.split("vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;").length === 2;
+    }), nom + "les shaders de three.js gardent les lignes complétées (reflet de l'eau, relief)");
     // Image de la scène seule (interface cachée), une fois la boucle au repos.
     await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas) { visibility: hidden !important; }" });
     const image = async function () {
@@ -17812,7 +17819,7 @@ async function sectionRenduEnrichi(nav) {
     const releve = async function () {
       const s = await page.evaluate(function () {
         const e = window.KtaVue3D.etat({ scene: true });
-        return { scene: JSON.stringify(e.scene), enrichi: e.enrichi, geo: e.geometries, tex: e.textures,
+        return { scene: JSON.stringify(e.scene), enrichi: e.enrichi, pieces: e.compte.pieces, geo: e.geometries, tex: e.textures,
           ips: document.querySelectorAll("#kta-vue3d .kta-v3d-ips").length };
       });
       s.image = await image();
@@ -17838,6 +17845,7 @@ async function sectionRenduEnrichi(nav) {
       const n = nom + rendu + " : ";
       await ouvrir(rendu);
       const avant = await releve();
+      verifier(rendu === "structures" ? !avant.pieces : avant.pieces > 0, n + "galerie tracée en tube", avant.pieces);
       verifier(avant.enrichi && !avant.enrichi.actif && avant.enrichi.programmes === 0 && avant.ips === 0,
         n + "éteint, aucun programme enrichi, pas d'images par seconde", avant.enrichi);
       verifier(await basculer() === true, n + "bascule allumée");
