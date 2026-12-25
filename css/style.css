@@ -54,6 +54,8 @@
   :root { --kta-barre-bouton: 30px; }
 }
 
+/* Texte hérité : le clair le fonce à la racine, le sombre garde la valeur du navigateur (tout texte y pose la sienne). */
+html { color: var(--kta-light-text, canvastext); }
 html, body {
   /* Police de la charte posée à la base : sans elle, tout élément sans police explicite (fenêtres posées sur
      <html>, textes d'aide) retombe sur la police à empattements du navigateur. Aucune police propre aux titres. */
@@ -224,10 +226,10 @@ html, body {
   min-width: 280px;
   max-width: 360px;
   /* Même fond et bordure que #kta-titre-fixe.ouvert : le panneau prolonge le titre cliqué. */
-  background: var(--kta-surface-2);
-  border: 1px solid rgba(140,180,255,0.55);
+  background: var(--kta-light-bg-elevated, var(--kta-surface-2));
+  border: 1px solid var(--kta-light-border-strong, rgba(140,180,255,0.55));
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  box-shadow: 0 4px 16px var(--kta-light-shadow, rgba(0,0,0,0.45));
   padding: 8px 0;
   animation: ktaSwitcherIn 0.18s ease-out both;
   overflow: hidden;
@@ -13098,6 +13100,20 @@ body.kta-theme-light {
   --kta-light-accent-text:  #7a5a00;  /* ambre pour du TEXTE sur fond clair */
   --kta-light-accent-bg:    rgba(244,197,66,0.22);
   --kta-light-shadow:       rgba(80,60,30,0.18);
+  --kta-light-voile:        rgba(0,0,0,0.04);        /* ligne ou carte discrète sur une surface claire */
+  --kta-light-fond-fenetre: rgba(40,32,20,0.55);     /* fond derrière une fenêtre */
+  --kta-light-flottant:     rgba(253,248,235,0.95);  /* bloc posé sur la carte */
+  /* Alias : pour une règle de base dont la valeur sombre n'est pas celle du jeton commun. */
+  --kta-wall-rgb:           201, 184, 143;           /* voile du fond d'écran de l'accueil */
+  --kta-light-ok:           var(--kta-ok);
+  --kta-light-avert:        var(--kta-avert);
+  --kta-light-erreur:       var(--kta-erreur);
+  --kta-light-erreur-fond:  var(--kta-erreur-fond);
+  --kta-light-erreur-bord:  var(--kta-erreur-bord);
+  --kta-light-erreur-survol: rgba(204,51,51,0.20);
+  --kta-light-interaction:  var(--kta-interaction);
+  --kta-light-accent-fond:  var(--kta-accent-fond);
+  --kta-light-accent-bord:  var(--kta-accent-bord);
   /* Jetons communs (en tête de fichier), valeurs du clair. */
   --kta-fond:           #f0e8d8;
   --kta-surface:        #fdf8eb;
@@ -13183,7 +13199,7 @@ body.kta-theme-light .kta-refonte-statusbar {
   box-shadow: 0 -2px 4px rgba(80, 60, 30, 0.18) !important;
 }
 body.kta-theme-light .kta-refonte-stat {
-  background: rgba(255, 255, 255, 0.45) !important;
+  background: var(--kta-stat-fond, rgba(255, 255, 255, 0.45)) !important;
   border: 1px solid var(--kta-light-bg-bar-border) !important;
 }
 body.kta-theme-light .kta-refonte-statusbar-toggle {
@@ -13862,7 +13878,7 @@ body.kta-theme-light .leaflet-popup-content b,
 body.kta-theme-light .leaflet-popup-content a {
   color: var(--kta-light-text) !important;
 }
-body.kta-theme-light .kta-refonte-statusbar span {
+body.kta-theme-light .kta-refonte-statusbar span:where(:not(.kta-secours-footer-pastille, .kta-secours-footer-pastille *)) {
   color: var(--kta-light-text) !important;
 }
 
@@ -14017,27 +14033,11 @@ body.kta-theme-light #kta-load-message {
    classe sur <html> ; ce bloc reprend les overrides en html.kta-theme-light. */
 
 
-html.kta-theme-light .kta-readme-modal-overlay {
-  background: rgba(40, 32, 20, 0.55) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-boite {
-  background: var(--kta-surface) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid rgba(0,0,0,0.22) !important;
-  box-shadow: 0 10px 40px rgba(80,60,30,0.18) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-header {
-  background: var(--kta-surface-2) !important;
-  border-bottom: 1px solid rgba(0,0,0,0.12) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-titre {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps {
-  background: var(--kta-surface) !important;
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps * {
+/* 🩸 Filet : des enfants portent encore une couleur sombre en dur. Il saute les composants écrits en jetons
+   (:where = la liste ne change pas la priorité) ; un composant converti s'ajoute ici. */
+html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps :where(:not(.kta-btn, .kta-btn *, .kta-cfg-incognito-btn,
+  .kta-cfg-incognito-btn *, [class*="kta-tx-"], .kta-planner-mode-btn, .kta-net-doc-section-titre, .kta-net-log-meta,
+  .kta-debug-log-line, .kta-secours-lancer-bandeau-titre, .kta-secours-hint, .kta-fp-chip-label, .kta-popup-gps-val)) {
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps a {
