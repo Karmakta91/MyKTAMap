@@ -80,7 +80,7 @@
 }
 .kta-fp-section-body {
   padding: 10px 12px;
-  background: rgba(10, 13, 24, 0.35);
+  background: var(--kta-light-bg-elevated, rgba(10, 13, 24, 0.35));
 }
 .kta-fp-section-empty {
   color: var(--kta-texte-3);
@@ -130,7 +130,7 @@
   align-items: center;
   gap: 7px;
   padding: 6px 9px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--kta-light-bg, rgba(255, 255, 255, 0.04));
   border: 1px solid var(--kta-bordure);
   border-radius: 7px;
   cursor: pointer;
@@ -141,8 +141,8 @@
   min-height: 32px;
 }
 .kta-fp-chip:hover {
-  background: rgba(244, 197, 66, 0.10);
-  border-color: rgba(244, 197, 66, 0.30);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
+  border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.30));
 }
 .kta-fp-chip input[type="checkbox"] {
   flex-shrink: 0;
@@ -187,7 +187,7 @@
 /* État "masqué" : opacity + label barré pour signal visuel */
 .kta-fp-chip.kta-fp-chip-off {
   opacity: 0.5;
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--kta-light-voile, rgba(255, 255, 255, 0.015));
 }
 .kta-fp-chip.kta-fp-chip-off .kta-fp-chip-label {
   text-decoration: line-through;
@@ -209,8 +209,8 @@
   align-items: center;
   gap: 8px;
   padding: 6px 9px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--kta-light-bg, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.07));
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
@@ -219,7 +219,7 @@
   transition: background 0.12s;
 }
 .kta-fp-row-cb:hover {
-  background: rgba(244, 197, 66, 0.08);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.08));
 }
 .kta-fp-row-cb input[type="checkbox"] {
   flex-shrink: 0;
@@ -333,8 +333,8 @@
   flex-wrap: wrap;
 }
 .kta-fp-lvl-btn {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: var(--kta-light-bg, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
   color: var(--kta-texte-2);
   padding: 5px 11px;
   font-size: 12px;
@@ -347,13 +347,13 @@
   text-align: center;
 }
 .kta-fp-lvl-btn:hover {
-  background: rgba(244, 197, 66, 0.12);
-  border-color: rgba(244, 197, 66, 0.30);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.12));
+  border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.30));
 }
 .kta-fp-lvl-btn.kta-fp-lvl-btn-active {
-  background: #f4c542;
+  background: var(--kta-accent);
   color: var(--kta-sur-accent);
-  border-color: #f4c542;
+  border-color: var(--kta-light-accent-hover, #f4c542);
   font-weight: 600;
 }
 
@@ -364,8 +364,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  border-top: 1px solid rgba(244, 197, 66, 0.18);
-  background: rgba(10, 13, 24, 0.4);
+  border-top: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.18));
+  background: var(--kta-light-bg-deep, rgba(10, 13, 24, 0.4));
   border-radius: 0 0 12px 12px;
 }
 .kta-fp-status {
@@ -407,58 +407,6 @@
 }
 
 /* ─── Thème clair ─── */
-html.kta-theme-light .kta-fp-section-body {
-  background: var(--kta-light-bg-elevated, #fdf8eb) !important;
-}
-html.kta-theme-light .kta-fp-chip {
-  background: var(--kta-light-bg, #f0e8d8) !important;
-  border-color: var(--kta-light-border, rgba(0,0,0,0.12)) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-fp-chip:hover {
-  background: rgba(244, 197, 66, 0.18) !important;
-  border-color: var(--kta-light-accent-hover, #d9a82e) !important;
-}
-html.kta-theme-light .kta-fp-chip.kta-fp-chip-off {
-  background: rgba(0, 0, 0, 0.03) !important;
-}
-html.kta-theme-light .kta-fp-chip.kta-fp-chip-off .kta-fp-chip-label {
-  color: var(--kta-light-text-dim) !important;
-}
-html.kta-theme-light .kta-fp-row-cb {
-  background: var(--kta-light-bg, #f0e8d8) !important;
-  border-color: var(--kta-light-border, rgba(0,0,0,0.12)) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-fp-row-cb:hover {
-  background: rgba(244, 197, 66, 0.20) !important;
-}
-html.kta-theme-light .kta-fp-mini-btn {
-  background: rgba(30, 58, 138, 0.10) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-  border-color: rgba(30, 58, 138, 0.30) !important;
-}
-html.kta-theme-light .kta-fp-mini-btn:hover {
-  background: rgba(30, 58, 138, 0.20) !important;
-}
-html.kta-theme-light .kta-fp-lvl-btn {
-  background: var(--kta-light-bg, #f0e8d8) !important;
-  border-color: var(--kta-light-border, rgba(0,0,0,0.12)) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-fp-lvl-btn:hover {
-  background: rgba(244, 197, 66, 0.22) !important;
-  border-color: var(--kta-light-accent-hover, #d9a82e) !important;
-}
-html.kta-theme-light .kta-fp-lvl-btn.kta-fp-lvl-btn-active {
-  background: var(--kta-light-accent, #f4c542) !important;
-  color: var(--kta-sur-accent) !important;
-  border-color: var(--kta-light-accent-hover, #d9a82e) !important;
-}
-html.kta-theme-light .kta-fp-footer {
-  background: var(--kta-light-bg-deep, #e5dcc5) !important;
-  border-top-color: rgba(154, 135, 84, 0.35) !important;
-}
 
 /* Intégrer des ajouts : sous-fenêtre au-dessus du panneau (filterPanel.js > _ouvrirAjouts). */
 .kta-fp-ajouts-intro {
@@ -506,7 +454,7 @@ html.kta-theme-light .kta-fp-footer {
 .kta-fp-row-cb[hidden] { display: none; }
 html.kta-theme-light .kta-fp-ajouts-intro,
 html.kta-theme-light .kta-fp-ajouts-outils {
-  color: var(--kta-light-text, #2a2620) !important;
+  color: var(--kta-light-text) !important;
 }
 html.kta-theme-light .kta-fp-ajouts-meta {
   color: var(--kta-texte-3) !important;
@@ -515,9 +463,9 @@ html.kta-theme-light .kta-fp-ajouts-groupe {
   color: #9a6b00 !important;
 }
 html.kta-theme-light .kta-fp-ajouts-filtre select {
-  background: var(--kta-light-bg, #f0e8d8) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-  border-color: var(--kta-light-border, rgba(0,0,0,0.12)) !important;
+  background: var(--kta-light-bg) !important;
+  color: var(--kta-light-text) !important;
+  border-color: var(--kta-light-border) !important;
 }
 
 /* Assistant « Mettre à jour le plan » (js/majPlan.js) et son raccourci en tête des calques. */

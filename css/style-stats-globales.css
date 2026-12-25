@@ -44,8 +44,8 @@
 .kta-stats-glob-header {
   padding: 12px 14px;
   margin-bottom: 14px;
-  background: rgba(244, 197, 66, 0.06);
-  border: 1px solid rgba(244, 197, 66, 0.25);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.06));
+  border: 1px solid var(--kta-light-accent, rgba(244, 197, 66, 0.25));
   border-radius: 8px;
 }
 .kta-stats-glob-plan-name {
@@ -73,8 +73,8 @@
 }
 .kta-stats-glob-card {
   padding: 10px 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
   border-radius: 6px;
   text-align: center;
 }
@@ -99,8 +99,8 @@
 .kta-stats-glob-section {
   margin-bottom: 14px;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.07));
   border-radius: 8px;
   min-width: 0;
   overflow-x: hidden;
@@ -121,7 +121,7 @@
 .kta-stats-glob-total {
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--kta-interaction);
+  color: var(--kta-light-text, var(--kta-interaction));
   padding: 2px 8px;
   background: rgba(140, 180, 255, 0.10);
   border: 1px solid rgba(140, 180, 255, 0.25);
@@ -136,7 +136,7 @@
 .kta-stats-glob-list-compact {
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px dashed rgba(140, 180, 255, 0.18);
+  border-top: 1px dashed var(--kta-light-border, rgba(140, 180, 255, 0.18));
   opacity: 0.92;
 }
 
@@ -150,7 +150,7 @@
 }
 .kta-stats-glob-pie-svg {
   flex: 0 0 auto;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.30));
+  filter: drop-shadow(0 2px 6px var(--kta-light-shadow, rgba(0, 0, 0, 0.30)));
 }
 .kta-stats-glob-pie-legend {
   flex: 1 1 auto;
@@ -170,7 +170,7 @@
   color: var(--kta-texte-2);
 }
 .kta-stats-glob-pie-legend-row:hover {
-  background: rgba(140, 180, 255, 0.06);
+  background: var(--kta-light-voile, rgba(140, 180, 255, 0.06));
 }
 .kta-stats-glob-pie-legend-swatch {
   width: 12px;
@@ -198,15 +198,6 @@
 }
 
 /* Thème clair — overrides camemberts */
-html.kta-theme-light .kta-stats-glob-pie-legend-row:hover {
-  background: rgba(0, 0, 0, 0.05) !important;
-}
-html.kta-theme-light .kta-stats-glob-list-compact {
-  border-top-color: rgba(154, 135, 84, 0.30) !important;
-}
-html.kta-theme-light .kta-stats-glob-pie-svg {
-  filter: drop-shadow(0 2px 6px rgba(80, 60, 30, 0.18)) !important;
-}
 .kta-stats-glob-row {
   display: flex;
   justify-content: space-between;
@@ -249,20 +240,3 @@ html.kta-theme-light .kta-stats-glob-pie-svg {
 }
 
 /* Variants thème clair */
-html.kta-theme-light .kta-stats-glob-header {
-  background: var(--kta-light-accent-bg) !important;
-  border-color: var(--kta-light-accent) !important;
-}
-html.kta-theme-light .kta-stats-glob-card,
-html.kta-theme-light .kta-stats-glob-section {
-  background: var(--kta-light-bg-deep) !important;
-  border-color: var(--kta-light-border) !important;
-}
-html.kta-theme-light .kta-stats-glob-total {
-  background: rgba(140, 180, 255, 0.15) !important;
-  color: var(--kta-light-text) !important;
-  border-color: rgba(140, 180, 255, 0.35) !important;
-}
-html.kta-theme-light .kta-stats-glob-footer {
-  border-top-color: var(--kta-light-border) !important;
-}
