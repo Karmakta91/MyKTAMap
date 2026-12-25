@@ -107,7 +107,7 @@
       .kta-ses-section-title {
         font-size: 12px;
         font-weight: 600;
-        color: var(--kta-interaction);
+        color: var(--kta-light-accent-text, var(--kta-interaction));
         text-transform: uppercase;
         letter-spacing: 0.5px;
         margin-bottom: 8px;
@@ -124,7 +124,7 @@
         border-radius: 4px;
       }
       .kta-ses-cb-row:hover {
-        background: rgba(140,180,255,0.06);
+        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
       }
       .kta-ses-cb-row input[type="checkbox"] {
         width: 16px; height: 16px;
@@ -151,7 +151,7 @@
         border-radius: 4px;
       }
       .kta-ses-radio-row:hover {
-        background: rgba(140,180,255,0.06);
+        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
       }
       .kta-ses-radio-row input[type="radio"] {
         accent-color: #8cb4ff;
@@ -163,8 +163,8 @@
       }
 
       .kta-ses-summary {
-        background: rgba(140,180,255,0.06);
-        border: 1px solid rgba(140,180,255,0.18);
+        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
+        border: 1px solid var(--kta-light-accent-bord, rgba(140,180,255,0.18));
         border-radius: 6px;
         padding: 12px 14px;
         font-size: 13px;
@@ -182,7 +182,7 @@
       .kta-ses-empty {
         text-align: center;
         padding: 20px;
-        color: #ff8888;
+        color: var(--kta-light-erreur, #ff8888);
         font-size: 13px;
       }
 
@@ -191,7 +191,7 @@
         gap: 10px;
         justify-content: flex-end;
         padding: 14px 18px;
-        border-top: 1px solid rgba(255,255,255,0.06);
+        border-top: 1px solid var(--kta-light-border, rgba(255,255,255,0.06));
       }
       .kta-ses-btn {
         padding: 10px 18px;
@@ -204,32 +204,33 @@
         transition: all 0.12s;
       }
       .kta-ses-btn-primary {
-        background: #8cb4ff;
-        color: #1a1f2e;
+        background: var(--kta-light-accent, #8cb4ff);
+        color: var(--kta-sur-accent);
       }
+      html.kta-theme-light .kta-ses-btn-primary { border: 1px solid var(--kta-light-accent-hover); }
       .kta-ses-btn-primary:hover {
-        background: #aac6ff;
+        background: var(--kta-light-accent-hover, #aac6ff);
       }
       .kta-ses-btn-primary:disabled {
-        background: rgba(140,180,255,0.3);
-        color: rgba(255,255,255,0.4);
+        background: var(--kta-light-accent-bg, rgba(140,180,255,0.3));
+        color: var(--kta-light-text-dim, rgba(255,255,255,0.4));
         cursor: not-allowed;
       }
       .kta-ses-btn-secondary {
-        background: rgba(255,255,255,0.06);
+        background: var(--kta-light-voile, rgba(255,255,255,0.06));
         color: var(--kta-texte-2);
-        border: 1px solid rgba(255,255,255,0.12);
+        border: 1px solid var(--kta-light-border-strong, rgba(255,255,255,0.12));
       }
       .kta-ses-btn-secondary:hover {
-        background: rgba(255,255,255,0.1);
+        background: var(--kta-light-accent-fond, rgba(255,255,255,0.1));
       }
 
       /* 🌍 v169 (Karma_dev) : Onglet KMZ — calibrage 2 points + aperçu coins */
       .kta-kmz-section {
         margin: 14px 0;
         padding: 10px 12px;
-        background: rgba(140,180,255,0.04);
-        border: 1px solid rgba(140,180,255,0.18);
+        background: var(--kta-light-voile, rgba(140,180,255,0.04));
+        border: 1px solid var(--kta-light-border, rgba(140,180,255,0.18));
         border-radius: 6px;
       }
       .kta-kmz-section-titre {
@@ -368,16 +369,15 @@
         flex: 1;
         min-width: 0;
         max-width: 100%;
-        background: var(--kta-fond);
+        background: var(--kta-light-bg-elevated, var(--kta-fond));
         color: var(--kta-texte);
-        border: 1px solid rgba(140,180,255,0.35);
+        border: 1px solid var(--kta-light-border-strong, rgba(140,180,255,0.35));
         border-radius: 6px;
         padding: 4px 6px;
         font-size: 12px;
         text-overflow: ellipsis;
       }
       .kta-kmz-nettete select:disabled { opacity: 0.5; }
-      html.kta-theme-light .kta-kmz-nettete select { background: #fff; color: #1a1f2e; border-color: rgba(0,0,0,0.2); }
       .kta-extern-opts[data-fmt="geojson"] [data-kmz-seul="1"] { display: none; }
       .kta-kmz-opacity-row.disabled {
         opacity: 0.4;
@@ -406,7 +406,7 @@
         display: flex;
         gap: 4px;
         padding: 4px;
-        background: rgba(0,0,0,0.25);
+        background: var(--kta-light-voile, rgba(0,0,0,0.25));
         border: 1px solid var(--kta-bordure);
         border-radius: 8px;
         margin-bottom: 8px;
@@ -426,17 +426,17 @@
       }
       .kta-ses-fmt-pill:hover {
         color: var(--kta-texte-2);
-        background: rgba(140,180,255,0.06);
+        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
       }
       .kta-ses-fmt-pill.active {
-        background: linear-gradient(180deg, rgba(140,180,255,0.25), rgba(140,180,255,0.12));
-        color: #e8eaf0;
-        border-color: rgba(140,180,255,0.45);
+        background: var(--kta-light-accent, linear-gradient(180deg, rgba(140,180,255,0.25), rgba(140,180,255,0.12)));
+        color: var(--kta-texte);
+        border-color: var(--kta-light-accent-hover, rgba(140,180,255,0.45));
         box-shadow: 0 1px 0 rgba(140,180,255,0.15) inset;
       }
       .kta-ses-fmt-desc {
         font-size: 12px;
-        color: #a8b2c4;
+        color: var(--kta-light-text-muted, #a8b2c4);
         margin: 4px 2px 0;
         line-height: 1.5;
       }
@@ -444,29 +444,6 @@
         color: var(--kta-texte);
       }
 
-      /* Theme light : sélecteur format + onglets unifiés */
-      html.kta-theme-light .kta-ses-format-pills {
-        background: rgba(0,0,0,0.05);
-        border-color: rgba(0,0,0,0.12);
-      }
-      html.kta-theme-light .kta-ses-fmt-pill {
-        color: #6b5e3a;
-      }
-      html.kta-theme-light .kta-ses-fmt-pill:hover {
-        background: rgba(244,197,66,0.12);
-        color: #3a2f15;
-      }
-      html.kta-theme-light .kta-ses-fmt-pill.active {
-        background: linear-gradient(180deg, #f4c542, #e8b537);
-        color: #3a2f15;
-        border-color: #c99a1f;
-      }
-      html.kta-theme-light .kta-ses-fmt-desc {
-        color: #6b5e3a;
-      }
-      html.kta-theme-light .kta-ses-fmt-desc strong {
-        color: #3a2f15;
-      }
       /* 🔗 Fusion datalayers (v1.55.0) */
       .kta-fusion-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
       .kta-fusion-file { display: flex; justify-content: space-between; gap: 10px;
@@ -482,20 +459,17 @@
         color: var(--kta-accent-texte); font-size: 0.86em; }
       .kta-ses-filtre { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #2a3144; border-radius: 8px; }
       .kta-ses-filtre-titre { font-weight: 700; color: var(--kta-accent-texte); margin-bottom: 6px; font-size: 0.92em; }
-      .kta-ses-filtre-ligne { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 0.9em; }
+      .kta-ses-filtre-ligne { color-scheme: dark; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 0.9em; }
       /* 15/10/2026 (capture iPhone) : « Du » / « au » en noir sur fond sombre, dates et bouton en blanc natif. */
       .kta-ses-filtre-ligne label { display: flex; align-items: center; gap: 6px; color: var(--kta-texte-2); min-width: 0; }
       .kta-ses-filtre-ligne input, .kta-ses-filtre-ligne select {
-        background: var(--kta-fond); color: var(--kta-texte); border: 1px solid rgba(140,180,255,0.35); border-radius: 6px;
-        padding: 4px 6px; font: inherit; color-scheme: dark; min-width: 0; max-width: 100%; min-height: 30px;
+        background: var(--kta-light-bg-elevated, var(--kta-fond)); color: var(--kta-texte);
+        border: 1px solid var(--kta-light-border-strong, rgba(140,180,255,0.35)); border-radius: 6px;
+        padding: 4px 6px; font: inherit; min-width: 0; max-width: 100%; min-height: 30px;
       }
       .kta-ses-filtre-ligne input[type="date"] { width: 10em; }
       .kta-ses-filtre-ligne .kta-ses-btn { padding: 6px 12px; }
-      html.kta-theme-light .kta-ses-filtre-ligne label { color: #3a4254; }
-      html.kta-theme-light .kta-ses-filtre-ligne input,
-      html.kta-theme-light .kta-ses-filtre-ligne select {
-        background: #fff; color: #1a1f2e; border-color: rgba(0,0,0,0.2); color-scheme: light;
-      }
+      html.kta-theme-light .kta-ses-filtre-ligne { color-scheme: light; }
       .kta-ses-filtre-bilan { margin-top: 6px; font-size: 0.82em; color: var(--kta-texte-3); }
     `;
     document.head.appendChild(s);

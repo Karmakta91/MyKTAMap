@@ -13815,12 +13815,10 @@ body.kta-theme-light tr:hover {
 }
 .kta-export-radio-row.kta-disabled:hover { background: transparent; }
 .kta-export-radio-row.kta-disabled input { cursor: not-allowed; }
-body.kta-theme-light .kta-export-cb-row,
-body.kta-theme-light .kta-ses-cb-row {
+body.kta-theme-light .kta-export-cb-row {
   color: var(--kta-light-text);
 }
-body.kta-theme-light .kta-export-cb-row:hover,
-body.kta-theme-light .kta-ses-cb-row:hover {
+body.kta-theme-light .kta-export-cb-row:hover {
   background: var(--kta-light-accent-bg);
 }
 body.kta-theme-light .kta-conv-sens-btn {
@@ -14745,72 +14743,8 @@ html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
   max-width: 720px !important;
 }
 
-html.kta-theme-light .kta-ses-content {
-  background: var(--kta-surface) !important;
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-ses-intro {
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-ses-section-title {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
-html.kta-theme-light .kta-ses-cb-row:hover {
-  background: rgba(244, 197, 66, 0.10) !important;
-}
-html.kta-theme-light .kta-ses-cb-row .kta-ses-count {
-  color: var(--kta-light-text-muted) !important;
-}
-html.kta-theme-light .kta-ses-radio-row {
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-ses-radio-row:hover {
-  background: rgba(244, 197, 66, 0.10) !important;
-}
-html.kta-theme-light .kta-ses-radio-row .kta-ses-radio-hint {
-  color: var(--kta-light-text-muted) !important;
-}
 
-html.kta-theme-light .kta-ses-summary {
-  background: rgba(244, 197, 66, 0.10) !important;
-  border: 1px solid rgba(244, 197, 66, 0.35) !important;
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-ses-summary strong {
-  color: #1a1612 !important;
-}
-html.kta-theme-light .kta-ses-summary .kta-ses-zero {
-  color: var(--kta-light-text-muted) !important;
-}
-html.kta-theme-light .kta-ses-empty {
-  color: #b02020 !important;
-}
 
-html.kta-theme-light .kta-ses-actions {
-  background: var(--kta-surface) !important;
-  border-top: 1px solid var(--kta-light-border) !important;
-}
-html.kta-theme-light .kta-ses-btn-primary {
-  background: var(--kta-light-accent) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid var(--kta-light-accent-hover) !important;
-}
-html.kta-theme-light .kta-ses-btn-primary:hover {
-  background: var(--kta-light-accent-hover) !important;
-  color: #1a1612 !important;
-}
-html.kta-theme-light .kta-ses-btn-primary:disabled {
-  background: rgba(244, 197, 66, 0.30) !important;
-  color: rgba(0, 0, 0, 0.40) !important;
-}
-html.kta-theme-light .kta-ses-btn-secondary {
-  background: rgba(0, 0, 0, 0.04) !important;
-  color: var(--kta-light-text) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-}
-html.kta-theme-light .kta-ses-btn-secondary:hover {
-  background: rgba(0, 0, 0, 0.08) !important;
-}
 
 /* Onglet KMZ : calibrage et aperçu */
 html.kta-theme-light .kta-kmz-section {
