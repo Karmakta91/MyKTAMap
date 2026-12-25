@@ -97,7 +97,8 @@
     min: 0.05, oeilPente: 0.48, oeilRepos: 0.3, oeilVitesse: 0.4, oeilSaut: 2, oeilCiel: 0.12, oeilPas: 100,
     surface: 0.03, rive: 0.5, dehors: 0.3, margeDalle: 0.1, ciel: 0.3, passage: 0.8, plonge: [0.6, 1.45], tete: 0.25,
     centre: 48, ips: 30, brume: [0.2, 8], sombre: 0.3, lampe: 0.6, lampePortee: 0.5, mouille: 0.62, cielMouille: 0.45,
-    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04, plongeon: 2, aireMin: 0.05, partGrille: 24 };
+    paroi: 0.25, caches: 8, sonde: 0.05, fondu: 0.5, nappe: 0.04, plongeon: 2, aireMin: 0.05, partGrille: 24,
+    surBord: 0.001 };
   // Rang d'une eau dans un recouvrement (contrat : EAU, eaux voisines) : la plus profonde l'emporte ; à cran égal,
   // la dernière de la liste des zones.
   const RANG = { flaque: 0, genoux: 1, profonde: 2, noyee: 3 };
@@ -568,15 +569,25 @@
   }
 
   // Contour `ring` coupé au contour `hote` (m, sens positif) → polygone, ou null s'ils sont tous deux concaves et se
-  // recoupent (pas de découpe générale : la nappe). Dedans tout entier : lui-même ; sinon Sutherland-Hodgman par le
-  // convexe des deux (exact : la découpe d'un polygone quelconque par un convexe).
+  // recoupent (pas de découpe générale : la nappe). Dedans tout entier (_dedans) : lui-même ; sinon Sutherland-Hodgman
+  // par le convexe des deux (exact : la découpe d'un polygone quelconque par un convexe).
   function _interCreux(ring, hote) {
-    if (ring.every(function (q) { return _dansRing(hote, q[0], q[1]); }) && !_bordsCroises(ring, hote)) {
-      return ring.slice();
-    }
+    if (_dedans(ring, hote)) return ring.slice();
     if (_convexe(hote)) return _couperConvexe(ring, hote);
     if (_convexe(ring)) return _couperConvexe(hote, ring);
     return null;
+  }
+
+  // `ring` tout entier dans `hote`, bord compris (m) ? Aucun bord croisé, chaque sommet dedans ou à EAU.surBord du
+  // bord, aucun sommet de `hote` franchement dans `ring` (une encoche du creux entre deux sommets posés sur son bord :
+  // l'eau en sort). 🩸 _dansRing (rayon vers +x) rend « dehors » un point posé sur un bord côté x ou z les plus grands :
+  // une eau dont l'aimant a posé des sommets sur le bord du creux passait pour en sortir, puis, contours concaves,
+  // pour une nappe.
+  function _dedans(ring, hote) {
+    const sur = function (a, q) { return Math.abs(_distSignee(a, q[0], q[1])) <= EAU.surBord; };
+    return !_bordsCroises(ring, hote) &&
+      ring.every(function (q) { return _dansRing(hote, q[0], q[1]) || sur(hote, q); }) &&
+      !hote.some(function (q) { return _dansRing(ring, q[0], q[1]) && !sur(ring, q); });
   }
 
   // Polygone de sens positif convexe (aucun virage à droite) ?
