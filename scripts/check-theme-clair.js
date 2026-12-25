@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const PLAFOND_CSS = 913;
+const PLAFOND_CSS = 906;
 const PLAFOND_JS = 20;
 
 const sansCommentairesCss = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
