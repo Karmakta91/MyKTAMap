@@ -36,6 +36,8 @@
     _majRechercheHaut, _majRepere, _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise,
     _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
     _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
+  let _gererOmbres, _majEnrichi, _suivreEnrichi;   // vue3dEnrichi.js
+  V.aLier.push(function () { ({ _gererOmbres, _majEnrichi, _suivreEnrichi } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -181,6 +183,7 @@
   function _appliquerRendu() {
     const e = _e, gal = !!e.galerie, b = e.boutonRendu;
     const cache = e.plansCaches || {};
+    _majEnrichi();
     e.sol.visible = !gal && !cache.sol;
     _majSolActif();
     e.plafond.visible = !gal && e.vue !== "plongee" && !cache.plafond;
@@ -240,13 +243,15 @@
     if (construites) e.msTuiles += performance.now() - t0;
     e.construitesImage = construites;
     e.tuilesReste = reste;
+    _gererOmbres(tout);
   }
 
   // Compteurs du relevé (etat) tenus par la construction d'une tuile : sa part est gardée sur elle (t.compteurs) et
   // rejouée quand elle est reprise telle quelle (_reprendreTuiles) ; sans cela, une scène refaite en partie ne
   // compterait que ses tuiles refaites. ⚠️ contrat : un compteur ajouté à la construction d'une tuile va dans une de
   // ces listes (nombres ajoutés ; tables nom → nombre ; tableaux ; Map par objet).
-  const COMPTEURS = { nombres: ["poiMasques", "facesRemblais", "facesEboulis", "zonesTube", "poiTube", "halos",
+  const COMPTEURS = { nombres: ["poiMasques", "facesRemblais", "facesEboulis", "paroisIrregulieres",
+    "trianglesIrreguliers", "zonesTube", "poiTube", "halos",
     "zonesCreusees", "paroisCoupees", "zonesPente", "piliersDebouche", "debouchesDessines", "piedsMasse", "frontsMasse",
     "trianglesMasses"], tables: ["zonesDecoupees", "rubans", "liseres", "pansDebouche"], tableaux: ["rideaux"],
     maps: ["piliersBras"] };
@@ -392,6 +397,7 @@
       // (vue3d.js > _suivreDebouche ne lit la hauteur de la caméra que si elle est de ce niveau).
       e.cameraNiveau = e.niveau;
     }
+    _suivreEnrichi();
     _majPanneaux();
     _majBoussole();
   }

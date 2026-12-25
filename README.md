@@ -224,7 +224,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (184 modules)
+## 🟢 L'application : modules JS (185 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -497,6 +497,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
+| `vue3dEnrichi.js` | Vue 3D : « Rendu enrichi » (⚙️, éteint par défaut ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière, images par seconde — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---

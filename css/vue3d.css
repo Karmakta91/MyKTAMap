@@ -312,6 +312,14 @@ html.kta-vue3d-ouverte .kta-racc-bandeau.kta-iti-alt-haut { top: var(--kta-v3d-s
   font: 12px/1.4 monospace;
 }
 
+/* Images par seconde du rendu enrichi : discret, sous la rangée du haut, jamais touchable. */
+.kta-v3d-ips {
+  position: absolute; left: 10px; top: calc(var(--kta-v3d-sous-haut, 140px) + 4px);
+  padding: 2px 6px; border-radius: 6px; pointer-events: none;
+  background: var(--kta-fond); color: var(--kta-texte-2);
+  font: 11px/1.4 monospace;
+}
+
 /* Zoom (+ −) et inclinaison (▲ ▼) de la vue plongeante : petite grille en bas à droite, montrée seulement dans cette
    vue ; plus bas que la tuile ⚙️ ouverte, qui ne la recouvre pas. */
 .kta-v3d-incl {

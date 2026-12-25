@@ -1312,6 +1312,18 @@
     // Textures HD (réglage de cet appareil, coupé par défaut au doigt) : à côté de 🧱, grisé tant qu'il est coupé.
     e.boutonTexturesHD = _bouton(ligneRendu, "kta-v3d-btn-mode kta-v3d-btn-textures-hd", _t("vue3d.texturesHdNom"),
       _t("vue3d.texturesHdMontrer"), "texturesHD", "sparkles");
+    // Rendu enrichi (réglage de cet appareil, éteint par défaut) : grisé comme HD sans les textures.
+    const ligneEnrichi = document.createElement("div");
+    ligneEnrichi.className = "kta-v3d-reglages-ligne";
+    tuile.appendChild(ligneEnrichi);
+    e.boutonEnrichi = _bouton(ligneEnrichi, "kta-v3d-btn-mode kta-v3d-btn-enrichi", "", _t("vue3d.enrichiMontrer"),
+      "enrichi");
+    const icRe = document.createElement("span");
+    icRe.className = "kta-v3d-btn-icone";
+    icRe.setAttribute("aria-hidden", "true");
+    icRe.innerHTML = _ico("wand-sparkles");
+    e.boutonEnrichi.appendChild(icRe);
+    e.boutonEnrichi.appendChild(document.createTextNode(_t("vue3d.enrichiNom")));
     // Lignes au sol (rubans des tracés, liseré des galeries, ronds) : 3D seulement, l'itinéraire reste.
     const ligneSol = document.createElement("div");
     ligneSol.className = "kta-v3d-reglages-ligne";

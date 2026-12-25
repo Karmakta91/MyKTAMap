@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Dix fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -44,6 +44,7 @@ Neuf fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
+| `vue3dEnrichi.js` | Réglage « Rendu enrichi » : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières, images par seconde (§ Rendu enrichi) | 850 | 46 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1847,6 +1848,47 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   d'une noyée :
   `scripts/check-iti-passages.js`.
 
+## Rendu enrichi (réglage ⚙️, éteint par défaut)
+
+`js/vue3dEnrichi.js` ; bouton **Rendu enrichi** de la tuile ⚙️ (sous Rendu / Textures / HD), `config.js >
+getVue3DRenduEnrichi` (réglage de l'appareil, stockage plein : `_ecrireReglageV3D`, comme les autres réglages 3D).
+
+- ⚠️ contrat (décision produit) : actif en rendu **Mixte et Structures** seulement, avec 🧱 Textures (`_majEnrichi`,
+  relu avant toute construction de tuiles). En galerie, ou éteint, rien n'existe : ni maillage, ni lumière, ni
+  texture, ni ligne de shader ; la clé de programme des matériaux est vide (`_cleEnrichi`, `_cleEau`). Bouton grisé
+  🧱 coupé.
+- ⚠️ contrat : **du dessin seulement**. Collisions, itinéraire, mesures et rayons de la règle du pas lisent les données
+  du plan ; une paroi irrégulière se creuse vers l'intérieur de la roche, la caméra n'y entre donc jamais.
+- **Ombres aux raccords** (`_gererOmbres`, `_caseOmbre`, `OMBRE`) : précalculées, sans passe de rendu en plus. Par carré
+  de 32 m, une texture de 256 px dit la distance à la paroi la plus proche (jusqu'à 0,6 m : `_paroisDans`, faces des
+  structures et parois des tubes) ; elle est dessinée en noir transparent sur le sol et sous le plafond, au même test
+  de gabarit qu'eux (jamais sur une bouche, un bassin, un trou). Carrés tenus à 24 m à hauteur d'yeux, 64 m vu d'en
+  haut, un par image à l'approche. Pied et tête des parois : assombris dans leur shader ; la tête, pas en vue
+  d'édition (plafond caché).
+- **Textures sans répétition** (`_enrichirShader`, `_texBruit`) : sol, ciel et roche mêlent leur motif à lui-même tourné
+  et décalé, par plages ; le relief suit en Textures HD seulement (une lecture de moins par pixel au téléphone). Une
+  maçonnerie garde ses joints. Partout, taches larges en coordonnées du plan et bas de murs humides par endroits.
+- **Lampe** (`_allumer`, `_lampeEnrichie`, `LUMIERE`) : carte du faisceau (point chaud, couronne, bord doux), une lumière
+  ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`), des grains de
+  poussière visibles dans le faisceau seulement. Luminosité et ouverture restent celles des curseurs. 🩸 L'eau brille :
+  l'éclat des lampes ponctuelles y est ôté (`_eauSansRenvoi`), sinon la lumière renvoyée y pose une tache rose.
+- **Parois irrégulières** (`_paroisIrregulieres`, `PAROI`) : piliers et fronts en roche seulement ; mur, mur en ligne,
+  arc, pilier à bras, puits et portails restent droits. Creux de 0 à 10 cm, au plus 30 % de l'épaisseur ; nul au sol,
+  au plafond et près de ce qui touche la paroi (`_ancresDe` : plaques, portails, passages, autres structures, parois
+  de tube, bassins), donc aucun jour aux raccords. Un front est maillé d'un seul tenant (`_rubansLigne`). Maille de
+  40 cm, élargie au-delà de 6 000 triangles par contour. Structure en pente ou prise dans un
+  débouché : droite.
+- **Images par seconde** (`_compterIps`) : étiquette sous la rangée du haut, retirée avec le réglage ; mesurée pendant
+  que la vue dessine, « – » au repos (la boucle dort).
+- 🩸 **Matériau recompilé** (`_recompiler`) : `needsUpdate` seul garde l'ancien programme ; `dispose()` le rend.
+- **Coût** (relevé fictif de 13 700 structures, éteint / allumé alternés, carte graphique d'un PC, processeur ×4) :
+  ouverture 725 → 1 016 ms, tuiles 64 → 311 ms, image 2,9 → 6,2 ms, appels de dessin 29 → 42, triangles à l'image
+  3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est
+  le remplissage (surtout les textures) ; la densité adaptative (§ Rendu léger) le rattrape. Jamais mesuré sur la carte
+  graphique d'un vrai appareil.
+- Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois })`, effet par effet, jamais retenu ;
+  `etat().enrichi`.
+
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 
 - **Itinéraire** (décision produit) : ruban **plein** continu de 0,3 m (`LARGEUR_ITI`) à `--kta-interaction` (la
@@ -2758,6 +2800,10 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   ancre `tp`, validations et distance estimée inchangées, sortie du Carnet « bureau » ; « Je suis ici » d'une fiche en
   3D → une validation, « terrain ». Plan au sol par niveau (§ 34, `=solniveaux`) : 🗺️ visible et dessiné au −1 (plan
   de base) et au +1 (calque image fictif du niveau), pixels lus ; niveau changé vue ouverte → redessiné.
+  Rendu enrichi (§ 62, `KTA_V3D_SEUL=rendu-enrichi`, Chromium et WebKit) : éteint par défaut, image et scène
+  identiques avant et après une bascule, galerie identique allumé, chaque effet présent en mixte et en structures,
+  creux bornés et vers l'intérieur, collisions et caméra inchangées, plaque et porte en place, aucun jour aux
+  raccords, mémoire rendue après bascules et réouvertures.
   `KTA_V3D_PERF=galerie` : réseau synthétique de 3 120 tronçons ; `KTA_V3D_PERF=mixte` : ce réseau sur le plan dense
   gardé à l'est (tubes à l'ouest, chambres à l'est).
   `smoke.js` : rien de la 3D au démarrage.
