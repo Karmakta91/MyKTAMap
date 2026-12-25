@@ -197,6 +197,27 @@ async function sectionFiche(page) {
   verifier(v.three === false, "…sans charger three.js", v.three);
   verifier(v.vue === "V" && v.av.join(" ") === "↑ W Z", "touches de la 3D : V, ↑ / W / Z (ZQSD et WASD)", v);
 
+  // Touches lisibles dans les deux thèmes : texte / pavé ≥ 4,5:1 (le filet clair des fenêtres fonce le texte).
+  for (const clair of [false, true]) {
+    const c = await page.evaluate(function (clair) {
+      const H = document.documentElement, B = document.body, L = "kta-theme-light";
+      const avant = [H.classList.contains(L), B.classList.contains(L)];
+      H.classList.toggle(L, clair); B.classList.toggle(L, clair);
+      const lum = function (s) {
+        const v = s.match(/[\d.]+/g).slice(0, 3).map(function (x) {
+          x = x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+      };
+      const s = getComputedStyle(document.querySelector("#kta-cheatsheet-modal .kta-kbd"));
+      const a = lum(s.color), b = lum(s.backgroundColor);
+      const r = { texte: s.color, fond: s.backgroundColor,
+        ratio: +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) };
+      H.classList.toggle(L, avant[0]); B.classList.toggle(L, avant[1]);
+      return r;
+    }, clair);
+    verifier(c.ratio >= 4.5, "touches lisibles en thème " + (clair ? "clair" : "sombre") + " (" + c.ratio + ":1)", c);
+  }
+
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
   verifier(!(await page.evaluate(function () { return window.ShortcutsCheatsheet.isOpen(); })), "Échap ferme la fiche");

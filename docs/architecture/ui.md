@@ -840,10 +840,9 @@ Ce que les sélecteurs restants deviennent :
     de `--kta-texte` `#2a2620`, `#fff` ×26 au lieu de `--kta-surface`, `#24304a`, `#4a3f30`…) et le doré écrit en
     texte sur fond clair (`color: var(--kta-accent)`, à passer en `--kta-accent-texte`). Les aligner change le
     rendu : c'est un choix de couleur, pas une purge.
-    🩸 Défaut vu par le relevé : les touches de la fenêtre Raccourcis clavier sont illisibles en clair (pavé
-    sombre, texte sombre). Leur variante claire (`.kta-kbd` fond `#e9edf5`, texte `#1a1f2e`) était écrite avec le
-    préfixe `body.` sur une fenêtre posée dans `<html>` : jamais appliquée, retirée avec les autres règles mortes
-    (rendu inchangé). La corriger est un changement de couleur, à décider.
+    🩸 Un fond sombre écrit en dur dans une fenêtre devient illisible en clair : le filet
+    `.kta-readme-modal-corps *` y fonce le texte. Écrire fond ET texte en jetons dans la règle de base (exemple :
+    `.kta-kbd`, touches des Raccourcis clavier, contraste tenu par `checkup-raccourcis.js`).
 - **jamais atteints** (≈ 350) : aucun écran relevé ne crée l'élément (liaisons et itinéraires entre plans, mode
   présentation et compte du pro, navigation privée, commande vocale, inspecteurs mémoire et Service Worker en
   détail, Générateur en profondeur, fenêtres de dialogue de l'accueil, sous-fenêtres restantes du Secours…). Non

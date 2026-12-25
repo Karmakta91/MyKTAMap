@@ -1306,9 +1306,9 @@ body.kta-theme-light .kta-trk-regl .kta-cfg-input, body.kta-theme-light .kta-pod
   font-size: 12px;
   line-height: 1.3;
   text-align: center;
-  color: #e8eaf0;
-  background: #232a3d;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--kta-texte);
+  background: var(--kta-surface-2);
+  border: 1px solid color-mix(in srgb, var(--kta-texte) 18%, transparent);
   border-bottom-width: 2px;
   border-radius: 6px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
