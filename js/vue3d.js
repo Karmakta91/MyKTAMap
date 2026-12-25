@@ -83,10 +83,10 @@
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxDuCreux, _eauxSousDebouche, _horsEaux,
-    _majEau,
-    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _basDalleEntre, _bitsVoisin, _bordDebouche,
-    _arriveeHorsTrou, _cacheNiveau, _capArrivee,
+    _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
+    _horsEaux, _majEau, _portionsPan,
+    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _basDalleEntre, _bitsVoisin,
+    _bordDebouche, _arriveeHorsTrou, _cacheNiveau, _capArrivee,
     _centreM, _centreScene, _cleNiveau,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
@@ -102,10 +102,10 @@
     _voisinsPreparer,
     _volumesDuNiveau, _volumesIti, _volumesItiAcces, _zoneDePente;
   V.aLier.push(function () { ({ GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe,
-    _bassinsDuNiveau, _bordEau, _cielBassin, _eauCouvre, _eauDecoupe, _eauxDuCreux, _eauxSousDebouche, _horsEaux,
-    _majEau,
-    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _appliquerPortee, _appliquerRendu, _basDalleEntre,
-    _bitsVoisin,
+    _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
+    _horsEaux, _majEau, _portionsPan,
+    _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _appliquerPortee, _appliquerRendu,
+    _basDalleEntre, _bitsVoisin,
     _arriveeHorsTrou, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
     _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
     _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
@@ -1103,6 +1103,21 @@
     return [X(i), Z(j), X(i + 1), Z(j + 1)];
   }
 
+  // Morceau de case `poly` (_decouperCase) → triangles [[i, j, k]] ; [] sans surface. 🩸 Quatre sommets ne font pas
+  // toujours un convexe (coin rentrant du contour dans la case) : l'éventail seulement si ses deux triangles tournent
+  // dans le même sens.
+  function _trisCase(poly) {
+    if (poly.length < 3) return [];
+    if (poly.length === 3) return [[0, 1, 2]];
+    if (poly.length === 4) {
+      const cote = function (a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); };
+      if (cote(poly[0], poly[1], poly[2]) > 0 && cote(poly[0], poly[2], poly[3]) > 0) return [[0, 1, 2], [0, 2, 3]];
+    }
+    try {
+      return THREE.ShapeUtils.triangulateShape(poly.map(function (q) { return new THREE.Vector2(q[0], q[1]); }), []);
+    } catch (err) { return []; }
+  }
+
   // Découpe (Sutherland-Hodgman) de l'anneau par la case [x0, x1] × [z0, z1] (convexe : l'anneau peut être concave).
   function _decouperCase(ring, x0, z0, x1, z1) {
     let p = ring;
@@ -1484,7 +1499,7 @@
       const m = _masseDe(z);
       if (m) out.push(m);
     });
-    // Eaux creusées (vue3dEau.js > _bassinDe) : la même règle du sol, des pieds des structures et des rubans.
+    // Eaux creusées (vue3dEau.js > _bassinsZone) : la même règle du sol, des pieds des structures et des rubans.
     return out.concat(_bassinsDuNiveau());
   }
 
@@ -1515,7 +1530,8 @@
       if (m.decale && !_perce(m.perces, x, z)) continue;
       const s = _solMasseDe(m, x, z);
       if (s > haut) { haut = s; mh = m; }
-      if (s < bas) { bas = s; mb = m; }
+      // À sol égal, la Noyée à cheval sur le creux : son fond peut être le sien (niveau du dessous trop proche).
+      if (s < bas || (s < 0 && s === bas && m.eau && m.eau.cheval)) { bas = s; mb = m; }
     }
     return haut > 0 ? { sol: haut, m: mh } : { sol: bas, m: mb };
   }
@@ -1695,15 +1711,25 @@
     // Au-dessus d'une eau du niveau du dessous (contrat : DEBOUCHE) : bassins sous le contour, et le fond du trou (sol
     // du niveau du dessous) ; une pente posée plus haut garde son dessus.
     const eaux = db ? _eauxSousDebouche(m) : null, fondDb = db ? m.decale - db.D + DEBOUCHE.eps : 0;
-    // Sol abaissé qui porte une eau (vue3dEau.js > _creuxDe) : son fond n'est pas dessiné sous elle, le fond du bassin
-    // le remplace (ses bords sont dans le fond plat du creux).
-    const creux = _eauxDuCreux(m);
-    for (let i = 0; i < nx; i++) {
+    // Sol abaissé qui porte une eau, fond d'une Noyée à cheval (vue3dEau.js > _solHorsEaux) : sur des contours exacts,
+    // chacun avec son sol, à la place de la grille ; coupé au contour d'une eau de rang plus haut.
+    const sec = _solHorsEaux(m);
+    (sec || []).forEach(function (r) {
+      _casesAnneau(r.ring, function (poly, tris) {
+        tris.forEach(function (t) {
+          _eauDecoupe(m, poly[t[0]], poly[t[1]], poly[t[2]]).forEach(function (T) {
+            const v = T.map(function (q) { return [q[0], r.sol(q[0], q[1]), q[1]]; });
+            tri(v[0], v[1], v[2]);
+          });
+        });
+      });
+    });
+    for (let i = 0; !sec && i < nx; i++) {
       for (let j = 0; j < nz; j++) {
         const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
         if (dansRoche(x0, z0, x1, z1)) continue;
-        const poly = _decouperCase(m.ring, x0, z0, x1, z1);
-        if (poly.length < 3) continue;
+        const poly = _decouperCase(m.ring, x0, z0, x1, z1), tris = _trisCase(poly);
+        if (!tris.length) continue;
         let surEau = false;
         if (db) {
           const perce = _perceCase(m.perces, i, j);
@@ -1723,14 +1749,6 @@
           }
         }
         const v3 = poly.map(function (q) { return [q[0], H(q[0], q[1]), q[1]]; });
-        let tris;
-        if (poly.length === 3 || poly.length === 4) tris = poly.length === 3 ? [[0, 1, 2]] : [[0, 1, 2], [0, 2, 3]];
-        else {
-          try {
-            const v2 = poly.map(function (q) { return new THREE.Vector2(q[0], q[1]); });
-            tris = THREE.ShapeUtils.triangulateShape(v2, []);
-          } catch (err) { continue; }
-        }
         if (m.eau && m.eau.dessus.length) {
           // Eau recouverte en partie par une eau de rang plus haut : son fond s'arrête au contour de celle-ci.
           tris.forEach(function (t3) {
@@ -1749,30 +1767,31 @@
                 [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
             });
           });
-        } else if (creux.length) {
-          tris.forEach(function (t3) {
-            _horsEaux(creux, poly[t3[0]], poly[t3[1]], poly[t3[2]]).forEach(function (T) {
-              tri([T[0][0], H(T[0][0], T[0][1]), T[0][1]], [T[1][0], H(T[1][0], T[1][1]), T[1][1]],
-                [T[2][0], H(T[2][0], T[2][1]), T[2][1]]);
-            });
-          });
         } else tris.forEach(function (t3) { tri(v3[t3[0]], v3[t3[1]], v3[t3[2]]); });
       }
     }
     // Sol abaissé qui débouche : ses bords suivent la roche et l'union des vides (_pansDebouche).
     if (m.debouche) _pansDebouche(P, m, pas, solCase);
     // Pans : le long de chaque bord, du sol (0) au dessus calculé (ou au fond, tournés vers l'intérieur, pour un sol
-    // abaissé) ; nuls (talus) là où le bord est ouvert. Eau contre une autre eau : du fond à celui de la voisine, ou
-    // rien (vue3dEau.js > _bordEau).
+    // abaissé) ; nuls (talus) là où le bord est ouvert ; aucun sur un pont vers un trou (masseSol.js >
+    // decouper). Eau contre une autre eau : du fond à celui de la voisine, ou rien (vue3dEau.js > _bordEau) ; Noyée à
+    // cheval sur un creux : ses bords et ceux du creux par portions (_portionsPan).
+    const bords = [];
     for (let i = 0; !m.debouche && i < m.ring.length; i++) {
-      const p = m.ring[i], q = m.ring[(i + 1) % m.ring.length];
+      if (m.ring.ponts && m.ring.ponts[i]) continue;
+      _portionsPan(m, m.ring[i], m.ring[(i + 1) % m.ring.length]).forEach(function (b) { bords.push(b); });
+    }
+    for (let i = 0; i < bords.length; i++) {
+      const p = bords[i][0], q = bords[i][1], cotes = m.eau ? _cotesBord(m, p[0], p[1], q[0], q[1]) : null;
       const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
       if (l < 1e-6) continue;
       const k = Math.max(1, Math.ceil(l / pas)), n = m.H < 0 ? [-dz / l, 0, dx / l] : [dz / l, 0, -dx / l];
       for (let j = 0; j < k; j++) {
         const ax = p[0] + dx * j / k, az = p[1] + dz * j / k;
         const bx = p[0] + dx * (j + 1) / k, bz = p[1] + dz * (j + 1) / k;
-        const ha = H(ax, az), hb = H(bx, bz), bord = m.eau ? _bordEau(m, ax, az, bx, bz) : null;
+        const ha = m.eau ? _solBassin(m, ax, az, cotes[0]) : H(ax, az);
+        const hb = m.eau ? _solBassin(m, bx, bz, cotes[0]) : H(bx, bz);
+        const bord = m.eau ? _bordEau(m, ax, az, bx, bz, cotes) : null;
         if (m.eau && !bord) continue;
         const ta = bord ? bord[0] : 0, tb = bord ? bord[1] : 0, nn = bord && bord[2] ? [-n[0], 0, -n[2]] : n;
         if ((Math.abs(ha - ta) < 0.01 && Math.abs(hb - tb) < 0.01) || dansRoche(ax, az, bx, bz)) continue;
@@ -3376,7 +3395,7 @@
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
     _bitsPlansDe, _dansDebouche, _deboucheOuvert, _debouchesEmpruntes, _polysPerces, _toitDebouche, _caseDe,
-    _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _zoneSurNiveau,
+    _decouperCase, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _trisCase, _zoneSurNiveau,
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _basculeDebouche, _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant,

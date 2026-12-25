@@ -581,9 +581,9 @@
       }
       if (mx && _zoneDeTube(z, ring, mx)) { _e.zonesTube++; _zoneGalerie(z, mx, lotsTube); continue; }
       if (z.type === "eau") {
-        // Creusée à sa profondeur (vue3dEau.js) ; sans bassin (sol en pente, masse au sol, fond impossible) : la
-        // nappe posée sur le sol réel (vue3dEau.js > _nappe).
-        if (!_eauCreusee(z, eaux)) _nappe(transp, ring, _couleur("zones", z.type, "fillColor"));
+        // Creusée à sa profondeur (vue3dEau.js) ; là où il n'y a pas de bassin (sol en pente, masse au sol, fond
+        // impossible) : la nappe posée sur le sol réel (vue3dEau.js > _nappe).
+        _eauCreusee(z, eaux).forEach(function (r) { _nappe(transp, r, _couleur("zones", z.type, "fillColor")); });
       } else if (z.type === "inaccessible") {
         // Rouge hachuré comme sur la carte : sol et rideau (visible des deux côtés) en matériaux à hachures.
         _dessus(hachSol, ring, 0.02, _couleur("zones", z.type, "fillColor"));
@@ -962,8 +962,9 @@
       return;
     }
     // Eau creusée à sa profondeur : entière comme la masse (son fond passe sous les parois, prolongées jusqu'à lui :
-    // vue3dEau.js > _paroiSousEau) ; sans bassin, la nappe découpée aux pièces ci-dessous.
-    if (z.type === "eau" && _eauCreusee(z, lots.eaux)) {
+    // vue3dEau.js > _paroiSousEau) ; là où il n'y a pas de bassin, la nappe découpée aux pièces ci-dessous.
+    const nappes = z.type === "eau" ? _eauCreusee(z, lots.eaux) : [];
+    if (z.type === "eau" && !nappes.length) {
       e.zonesDecoupees.eau = (e.zonesDecoupees.eau || 0) + 1;
       return;
     }
@@ -974,11 +975,15 @@
     const col = _couleur("zones", z.type, "fillColor");
     const pieces = m.piecesPres(x0 * sc, y0 * sc, x1 * sc, y1 * sc);
     for (let i = 0; i < pieces.length; i++) {
-      const c = _decouper(ring, _metres(m.pieces[pieces[i]].pts, sc));
+      const piece = _metres(m.pieces[pieces[i]].pts, sc), c = _decouper(ring, piece);
       if (!c) continue;
       e.zonesDecoupees[z.type] = (e.zonesDecoupees[z.type] || 0) + 1;
-      if (z.type === "eau") _nappe(lots.eau, c, col);
-      else if (z.type === "inaccessible") _dessus(lots.hachSol, c, 0.02, col);
+      if (z.type === "eau") {
+        nappes.forEach(function (r) {
+          const n = _decouper(r, piece);
+          if (n) _nappe(lots.eau, n, col);
+        });
+      } else if (z.type === "inaccessible") _dessus(lots.hachSol, c, 0.02, col);
       else if (z.type === "remblais" || z.type === "effondrement") continue;   // _volumeCreuse, plus bas
       else _dessus(lots.opaque, c, 0.02, col);
     }
