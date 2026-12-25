@@ -18,7 +18,7 @@ const fs = require("fs");
 const path = require("path");
 
 const PLAFOND_CSS = 864;
-const PLAFOND_JS = 20;
+const PLAFOND_JS = 10;
 
 const sansCommentairesCss = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 // Dans un fichier JS, seul un sélecteur compte : préfixe html./body. suivi d'un espace, d'une classe, d'un id,
