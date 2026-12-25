@@ -2330,18 +2330,9 @@ html.kta-theme-light .kta-sortie-principal {
   background: rgba(220, 38, 38, 0.08) !important;
   border-color: rgba(220, 38, 38, 0.35) !important;
 }
-html.kta-theme-light .kta-sortie-nom {
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-sortie-dist {
-  color: #b35309 !important;
-}
 html.kta-theme-light .kta-sortie-niveau {
   color: #1d4ed8 !important;
   background: rgba(29, 78, 216, 0.10) !important;
-}
-html.kta-theme-light .kta-sortie-alt-toggle {
-  color: #1d4ed8 !important;
 }
 html.kta-theme-light .kta-sortie-alt-item {
   background: rgba(161, 110, 16, 0.08) !important;
@@ -13397,13 +13388,6 @@ html.kta-theme-light .kta-iti-search-item:hover,
 html.kta-theme-light .kta-iti-search-result:hover {
   background: rgba(244, 197, 66, 0.12);
 }
-html.kta-theme-light .kta-iti-search-name {
-  color: var(--kta-light-text);
-}
-html.kta-theme-light .kta-iti-search-meta {
-  color: var(--kta-texte-3);
-}
-html.kta-theme-light .kta-iti-search-empty,
 html.kta-theme-light .kta-iti-search-more {
   color: var(--kta-texte-3);
 }
@@ -13920,16 +13904,6 @@ body.kta-theme-light .kta-conv-sens-btn.active {
 }
 
 /* Itinéraire (modale, étapes, évitements) */
-body.kta-theme-light .kta-iti-modal-boite,
-body.kta-theme-light .kta-iti-avoid-chip {
-  background: var(--kta-light-bg-elevated);
-  color: var(--kta-light-text);
-  border-color: var(--kta-light-border);
-}
-body.kta-theme-light .kta-iti-avoid-chip {
-  background: rgba(255, 140, 0, 0.15);
-  color: var(--kta-avert);
-}
 
 body.kta-theme-light summary {
   color: var(--kta-light-text);
@@ -19515,11 +19489,9 @@ body.kta-theme-light #kta-osm-mes-floater {
 
 /* Thème clair de la Sortie d'urgence : body ET html, la modale est sur documentElement (ui.md §90.4). */
 body.kta-theme-light .kta-sortie-brancard,
-html.kta-theme-light .kta-sortie-origine,
 html.kta-theme-light .kta-sortie-alt-sep {
   color: var(--kta-texte-3);
 }
-html.kta-theme-light .kta-sortie-fallback-txt,
 html.kta-theme-light .kta-sortie-bandeau {
   color: #b3261e;
 }
@@ -19982,8 +19954,6 @@ html.kta-theme-light .kta-nord-btn { box-shadow: 0 6px 20px var(--kta-light-shad
 
 /* Feuille de route ajoutée à <html> : des règles « body » seules resteraient inertes. */
 html.kta-theme-light .kta-guid-feuille-ligne { color: #1a1f2e; border-bottom-color: rgba(0, 0, 0, 0.08); }
-html.kta-theme-light .kta-guid-feuille-resume { color: #3a4254; }
-html.kta-theme-light .kta-guid-feuille-icone { color: #8a6d00; }
 
 /* Bandeau en direct : sous l'en-tête, entre les colonnes de boutons ; même z-index que « Recentrer »
    (sous l'en-tête 1200 et les modales), hors du conteneur de carte (ne tourne pas). */
