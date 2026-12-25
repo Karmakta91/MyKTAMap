@@ -4939,6 +4939,21 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
   cursor: pointer;
 }
 .kta-osm-home-bandeau select option { background: var(--kta-surface); color: var(--kta-texte); }
+/* 🩸 WebKit peut peindre un <select> natif avec le fond du système (blanc) sans lire `background` : texte clair sur
+   blanc en sombre. Apparence native retirée là seulement (-webkit-hyphens : WebKit oui, Chromium non),
+   flèche redessinée à la couleur du texte. Garde-fou : scripts/smoke/checkup-accueil-select.js */
+@supports (-webkit-hyphens: none) {
+  .kta-osm-home-bandeau select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 24px;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(-45deg, transparent 50%, currentColor 50%);
+    background-size: 5px 5px;
+    background-position: right 12px center, right 7px center;
+    background-repeat: no-repeat;
+  }
+}
 .kta-osm-home-bandeau .kta-osm-home-fullscreen {
   padding: 3px 8px;
   font-size: 13px;

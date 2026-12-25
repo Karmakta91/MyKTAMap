@@ -1262,12 +1262,14 @@
       return;
     }
 
-    // Triple passe : le restore de session (SessionPersist) et le tracker (« démarrage sur la dernière position »)
-    // recentrent en async APRÈS lancerApplication. On repasse à +600 ms (setView + flash), puis +1600 / +2600 ms
-    // (setView silencieux) pour garder la vue finale.
+    // ⚠️ contrat : une seule passe. La session, la dernière position du tracker et la vue laissée recentrent PENDANT
+    // lancerApplication (synchrones), avant cette consommation ; les deux seules restaurations différées, celles de
+    // la vue laissée, cèdent ici. Un recentrage de plus reprendrait la main à l'utilisateur et chasserait la fiche.
+    // Garde-fou : scripts/smoke/checkup-goto-fiche.js.
+    if (window.KtaVuePlan && typeof window.KtaVuePlan.ceder === "function") {
+      window.KtaVuePlan.ceder(Number.isInteger(t.level));
+    }
     _panEtFlash(t, true);
-    setTimeout(function() { _panEtFlash(t, false); }, 1600);
-    setTimeout(function() { t.dernierePasse = true; _panEtFlash(t, false); }, 2600);
 
     // Retour vers l'origine proposé (bouton 15 s) une fois l'arrivée peinte, pour TOUTES les navigations goTo ;
     // après un retour, il revient s'il reste des niveaux à dépiler.
@@ -1315,10 +1317,7 @@
       const latlng = window.convertCoord(t.x, t.y);
       const z = (typeof t.zoom === "number") ? t.zoom : window.map.getZoom();
       window.map.setView(latlng, z, { animate: false });
-      // Fiche visée : après le rendu (marqueurs hors vue rattachés au déplacement), à la DERNIÈRE passe seulement —
-      // une passe suivante recentrerait sur le point et pousserait hors de l'écran la bulle que Leaflet vient d'y
-      // faire tenir (autoPan).
-      if (t.fiche && (t.samePlan || t.dernierePasse)) setTimeout(function() { _ouvrirFicheCible(t); }, 150);
+      if (t.fiche) _attendreFicheCible(t);
       if (withFlash) {
         const flash = L.circleMarker(latlng, {
           radius: 24, color: "#8cb4ff", fillColor: "#8cb4ff",
@@ -1329,12 +1328,40 @@
     } catch(e) { console.warn("[InterPlanLinks] pan/flash échoué :", e); }
   }
 
+  // Ouvre la fiche visée dès que son marqueur est sur la carte : 150 ms après le recentrage (marqueurs hors vue
+  // rattachés au déplacement), puis toutes les FICHE_PAS_MS tant que le calque se charge, FICHE_MAX_MS au plus.
+  // Abandonnée si l'utilisateur a repris la main : geste sur la carte (pas « Continuer » de la session restaurée),
+  // cible sortie de l'écran, autre niveau, autre fiche ouverte, autre carte.
+  const FICHE_PAS_MS = 250, FICHE_MAX_MS = 10000;
+  const GESTES = ["pointerdown", "wheel", "keydown"];
+  function _attendreFicheCible(t) {
+    const carte = window.map, zone = carte.getContainer(), fin = Date.now() + FICHE_MAX_MS;
+    let repris = false;
+    const reprendre = function() { repris = true; };
+    GESTES.forEach(function(g) { zone.addEventListener(g, reprendre, { capture: true, passive: true }); });
+    carte.on("popupopen", reprendre);
+    const finir = function() {
+      GESTES.forEach(function(g) { zone.removeEventListener(g, reprendre, true); });
+      carte.off("popupopen", reprendre);
+    };
+    const visee = function() {
+      const c = window.APP_CONFIG;
+      return !repris && window.map === carte && !!c && carte.getBounds().contains(window.convertCoord(t.x, t.y)) &&
+        !(c.multiLevel === true && Number.isInteger(t.level) && c.activeLevel !== t.level);
+    };
+    const essai = function() {
+      if (!visee() || _ouvrirFicheCible(t) || Date.now() > fin) { finir(); return; }
+      setTimeout(essai, FICHE_PAS_MS);
+    };
+    setTimeout(essai, 150);
+  }
+
   // Fiche du point visé (goTo, `fiche`) : marqueur de session (layerEditor) ou de calque (_ktaDataMarkers) par uid
   // (une copie sur la carte d'abord), sinon le premier à x / y exacts (comme searchPoints > _ouvrirPopupEtFlash).
-  // Introuvable ou masqué (calque éteint, filtre) : la carte reste centrée sans fiche.
+  // Introuvable ou masqué (calque éteint, filtre) : la carte reste centrée sans fiche. → true si la fiche est ouverte.
   function _ouvrirFicheCible(t) {
     const carte = window.map;
-    if (!carte || !window.APP_CONFIG) return;
+    if (!carte || !window.APP_CONFIG) return false;
     const h = window.APP_CONFIG.imageHeight || 0;
     const tous = [];
     if (window.layerEditor && typeof window.layerEditor.eachLayer === "function") {
@@ -1351,8 +1378,9 @@
       }
     });
     const m = parUid || parPos;
-    if (!m || !m._map) return;
+    if (!m || !m._map) return false;
     try { m.openPopup(); } catch(e) { console.warn("[InterPlanLinks] fiche visée :", e); }
+    return true;
   }
 
   // Liens embarqués vus au popup (rempli par buildPopupHtml), pour naviguerVers vers un lien absent du registre.

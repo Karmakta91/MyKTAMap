@@ -2090,13 +2090,16 @@
       const c = typeof window.ktaCombleZone === "function" ? window.ktaCombleZone(z) : 0.5;
       fo.cran = c;
       fo.bloque = c > 0 && e.hauteur * (1 - Math.min(1, c)) < MASSE.ramper;
+    };
+    // Pentes posées (masse au sol, eau) : les chevrons de la carte (masseSol.js > chevrons), en mètres.
+    const chevronsDe = function (z) {
       const M = window.KtaMasseSol;
-      fo.chevrons = M && typeof M.chevrons === "function" && Array.isArray(z.rampes) && z.rampes.length
-        ? M.chevrons(z, sc).map(function (l) {
-          const out = [];
-          l.forEach(function (q) { out.push(q.x / sc, q.y / sc); });
-          return out;
-        }) : [];
+      if (!M || !M.pentesPermises(z) || !Array.isArray(z.rampes) || !z.rampes.length) return [];
+      return M.chevrons(z, sc).map(function (l) {
+        const out = [];
+        l.forEach(function (q) { out.push(q.x / sc, q.y / sc); });
+        return out;
+      });
     };
     // Niveaux voisins (celui du dessus et celui du dessous, ordre de ▲▼ : _niveauxEdition), mêmes filtres que la
     // carte : structures et tracés seulement, dessinés estompés SOUS le niveau actif (_dessinerFondMiniCarte).
@@ -2117,6 +2120,7 @@
       if (!B[z.type] && z.type !== "masse-sol" && z.type !== "eau") return;
       const fo = forme(z, "zones", true);
       if (!fo) return;
+      fo.chevrons = chevronsDe(z);
       if (z.type === "masse-sol") masseDe(fo, z);
       else if (CR[z.type]) fo.couloir = couloirDe(fo);
     });
@@ -2236,18 +2240,32 @@
       ctx.stroke();
       ctx.restore();
     }
-    (f.chevrons || []).forEach(function (q) {
+    vues.push({ cle: "masse-sol", cran: c, alpha: +a.toFixed(3), bloque: !!f.bloque,
+      chevrons: _chevronsMiniCarte(ctx, f, s.color || sable, trait), tirets: true });
+  }
+
+  // Chevrons des pentes posées de la zone `f` (masse au sol, eau), à la couleur de son contour → nombre dessiné.
+  // `lisere` : liseré blanc dessous, comme sur la carte (zones.js > ktaChevronsRampes) ; sans lui, le bleu du contour
+  // d'une eau se perd dans son aplat (≈ 1,3:1).
+  function _chevronsMiniCarte(ctx, f, couleur, trait, lisere) {
+    const l = f.chevrons || [];
+    l.forEach(function (q) {
       ctx.beginPath();
       ctx.moveTo(q[0], q[1]);
       for (let i = 2; i < q.length; i += 2) ctx.lineTo(q[i], q[i + 1]);
+      if (lisere) {
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = trait * 1.2;
+        ctx.stroke();
+      }
       ctx.globalAlpha = 0.9;
-      ctx.strokeStyle = s.color || sable;
+      ctx.strokeStyle = couleur;
       ctx.lineWidth = trait * 0.4;
       ctx.stroke();
     });
     ctx.globalAlpha = 1;
-    vues.push({ cle: "masse-sol", cran: c, alpha: +a.toFixed(3), bloque: !!f.bloque,
-      chevrons: (f.chevrons || []).length, tirets: true });
+    return l.length;
   }
 
   // Matrice monde (m) → pixels d'un canvas de côté `cote`, centré sur (cx, cz), nord réel en haut, `k` px / m.
@@ -2331,7 +2349,10 @@
             ctx.fill();
             ctx.restore();
           }
-          if (cat === "zones") zonesVues.push({ cle: f.cle, couloir: f.couloir ? f.couloir.length : 0 });
+          if (cat === "zones") {
+            const nc = _chevronsMiniCarte(ctx, f, s.color || s.fillColor || "#888888", trait, true);
+            zonesVues.push({ cle: f.cle, couloir: f.couloir ? f.couloir.length : 0, chevrons: nc });
+          }
         } else {
           ctx.globalAlpha = Number.isFinite(s.opacity) ? s.opacity : 1;
           ctx.strokeStyle = s.color || s.fillColor || "#888888";

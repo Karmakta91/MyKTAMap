@@ -211,7 +211,8 @@ liseré `--kta-ok`), jamais en `warn` : ⚠️ sur une réussite ment sur ce qui
 `opts.groupe` fusionne les toasts d'un même groupe émis à quelques ms d'écart.
 `opts.action` `{ libelle, onClick }` ajoute un bouton (`kta-btn kta-btn-ghost kta-btn-small kta-toast-action`, seul
 élément touchable de la pile avec la croix) : le toucher ferme le toast et lance l'action ; un toast à bouton reste
-10 s (ignoré avec `opts.groupe`). Exemple : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
+10 s (ignoré avec `opts.groupe`). `opts.cle` nomme le message d'un **état** : `OOMGuard.retirerToast(cle)` le retire
+dès que l'état cesse (« Ta position est au niveau 0, actuellement masqué », `tracking.js`), sans attendre ses 10 s. Exemple de bouton : l'astuce du premier « Ajouter » de Détecter (`plans-loader.md`).
 - **Pile** : les toasts s'empilent dans `#kta-toasts` (sous l'en-tête, centrée ; sous le bandeau de guidage et le
   panneau de comparaison des itinéraires quand ils sont là, carte comme vue 3D : `tracking.md` § Guidage — jamais
   sur un bouton, la pile laissant passer les touchers), le plus récent en bas, **3 visibles

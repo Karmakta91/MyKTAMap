@@ -298,9 +298,13 @@ function _appliquerFiltreNiveauSurTracker() {
   // Le tracé parcouru suit le niveau du tracker.
   if (polyline) try { polyline.setStyle({ opacity: visible ? 1 : 0 }); } catch(e) {}
   // 🩸 Un tracker masqué par le filtre de niveau ressemble à « ma position a disparu » : on le dit, une fois par
-  // bascule visible → masqué.
+  // bascule visible → masqué ; le message part dès que le niveau revient, sinon il dirait masqué un niveau affiché.
   if (!visible && !_trackerMasqueParNiveau && window.OOMGuard && typeof window.OOMGuard.showToast === "function") {
-    window.OOMGuard.showToast(window.I18n.t("tracker.toast.masqueNiveau", { lvl: trackerLevel }), "warn");
+    window.OOMGuard.showToast(window.I18n.t("tracker.toast.masqueNiveau", { lvl: trackerLevel }), "warn",
+      { cle: "tracker-niveau" });
+  }
+  if (visible && _trackerMasqueParNiveau && window.OOMGuard && typeof window.OOMGuard.retirerToast === "function") {
+    window.OOMGuard.retirerToast("tracker-niveau");
   }
   _trackerMasqueParNiveau = !visible;
 }

@@ -14,7 +14,7 @@
 //   / warn / error, file d'attente derrière le splash ; opts.important survit à « Silence » ; opts.groupe
 //   fusionne les toasts émis à quelques ms d'écart ; opts.action { libelle, onClick } ajoute un bouton (le toast
 //   se ferme au clic, reste 10 s ; ignoré avec opts.groupe) · toastAutorise(type, opts) (même décision pour un toast
-//   maison) · niveauNotifs() / setNiveauNotifs("all"|"essential"|"silent") · flushPendingToasts().
+//   maison) · opts.cle + retirerToast(cle) (message d'un état : retiré dès que l'état cesse) · niveauNotifs() / setNiveauNotifs("all"|"essential"|"silent") · flushPendingToasts().
 // ⚠️ UN SEUL GOULOT pour les toasts, décision PURE `_decisionToast` (exécutée par scripts/check-notifs.js) :
 //   all = tout, vibration sur warn/error · essential = pas d'« info » (confirmation d'un geste visible),
 //   success et warn sans vibration · silent = success / warn importants et erreurs seulement. Un succès ne
@@ -60,7 +60,7 @@
     }
     return pile;
   }
-  function _renderToast(message, type, action) {
+  function _renderToast(message, type, action, cle) {
     const t = function(k, p) { return window.I18n ? window.I18n.t(k, p) : k; };
     type = _typeToast(type);
     const pile = _pileToasts();
@@ -88,6 +88,7 @@
     toast.id = "kta-toast";
     toast.className = "kta-toast kta-toast-" + type;
     toast.setAttribute("data-kta-type", type);
+    if (cle) toast.setAttribute("data-kta-cle", cle);
 
     const icon = ICONES_TOAST[type];
     toast.innerHTML =
@@ -199,10 +200,11 @@
     if (!d.afficher) { console.log("[OOMGuard] 🔕 toast tu (" + type + ") :", message); return; }
     // Splash encore affiché : en file (un toast derrière le dégradé serait invisible).
     if (!_splashGone) {
-      _toastQueue.push({ message: message, type: type, vibrer: d.vibrer, action: opts && opts.action });
+      _toastQueue.push({ message: message, type: type, vibrer: d.vibrer, action: opts && opts.action,
+        cle: opts && opts.cle });
       return;
     }
-    _renderToast(message, type, opts && opts.action);
+    _renderToast(message, type, opts && opts.action, opts && opts.cle);
     // Vibration selon le réglage (pas en « Essentiel » pour un warn) ; préférence et support : kta_vibrate.
     if (d.vibrer && window.kta_vibrate) window.kta_vibrate.error();
   }
@@ -211,6 +213,17 @@
     type = type || "warn";
     if (opts && opts.groupe) { _grouper(String(opts.groupe), message, type, opts); return; }
     _emettre(message, type, opts);
+  }
+
+  // Toasts émis avec `opts.cle` = cle : fermés, ou retirés de la file du splash.
+  function retirerToast(cle) {
+    for (let i = _toastQueue.length - 1; i >= 0; i--) if (_toastQueue[i].cle === cle) _toastQueue.splice(i, 1);
+    const pile = document.getElementById("kta-toasts");
+    if (!pile) return;
+    Array.prototype.slice.call(pile.children).forEach(function(el) {
+      const fermer = el.getAttribute("data-kta-cle") === cle && _fermetures.get(el);
+      if (fermer) fermer();
+    });
   }
 
   function flushPendingToasts() {
@@ -234,7 +247,7 @@
       // 3) Toasts en attente.
       while (_toastQueue.length > 0) {
         const t = _toastQueue.shift();
-        _renderToast(t.message, t.type, t.action);
+        _renderToast(t.message, t.type, t.action, t.cle);
         if (t.vibrer && window.kta_vibrate) window.kta_vibrate.error();   // vibration décidée à l'émission
       }   // tous à la suite : ils s'empilent, le plafond garde les plus récents
     }, 400);
@@ -556,7 +569,7 @@
       // Pas de modale kill générique ici (déjà écartée) : seulement les toasts en attente.
       while (_toastQueue.length > 0) {
         const t = _toastQueue.shift();
-        _renderToast(t.message, t.type, t.action);
+        _renderToast(t.message, t.type, t.action, t.cle);
         if (t.vibrer && window.kta_vibrate) window.kta_vibrate.error();   // vibration décidée à l'émission
       }
     }
@@ -574,6 +587,7 @@
   window.OOMGuard = {
     start:               start,
     showToast:           showToast,
+    retirerToast:        retirerToast,
     toastAutorise:       toastAutorise,     // pour les toasts maison (osmView)
     niveauNotifs:        niveauNotifs,
     setNiveauNotifs:     setNiveauNotifs,
