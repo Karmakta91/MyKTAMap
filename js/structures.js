@@ -396,9 +396,6 @@ function majLargeurFronts() {
     const r = window.map && window.map._renderer;
     // 🩸 Renderer pas encore (ou plus) sur la carte : pas de canvas à repeindre.
     if (r && r._map && r._ctx && typeof r._redraw === "function") {
-      // 🩸 Redessin en attente ANNULÉ d'abord : `_redraw` remet `_redrawRequest` à null sans annuler l'image
-      // programmée, qui partait ensuite sur un renderer démonté (carte quittée juste après l'ouverture).
-      if (r._redrawRequest) { L.Util.cancelAnimFrame(r._redrawRequest); r._redrawRequest = null; }
       // 🩸 `_redrawBounds` à null D'ABORD : `_redraw` clippe sur ces bornes (posées par un `_requestRedraw` en
       // attente) et le reste de la carte garderait l'ancienne largeur. À null, tout le canvas est repeint.
       r._redrawBounds = null;
@@ -500,7 +497,6 @@ function _ordonnerMursCarte() {
   r._drawFirst = tries[0];
   r._drawLast = tries[tries.length - 1];
   // Repeinture complète tout de suite : un redessin en attente ne couvrirait que les bornes des couches ajoutées.
-  if (r._redrawRequest) { L.Util.cancelAnimFrame(r._redrawRequest); r._redrawRequest = null; }
   r._redrawBounds = null;
   try { r._redraw(); } catch (e) { console.warn("[Structures] ordre des murs :", e); }
 }
