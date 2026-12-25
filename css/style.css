@@ -330,9 +330,9 @@ html, body {
 
 .kta-plan-switcher-modal-boite {
   background: var(--kta-surface);
-  border: 1px solid rgba(244, 197, 66, 0.20);
+  border: 1px solid var(--kta-light-border-strong, rgba(244, 197, 66, 0.20));
   border-radius: 14px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  box-shadow: 0 16px 48px var(--kta-light-shadow, rgba(0, 0, 0, 0.65)), 0 0 0 1px rgba(255, 255, 255, 0.03);
   width: min(440px, 92vw);
   max-height: min(82vh, 720px);
   max-height: min(82dvh, 720px);
@@ -353,14 +353,15 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
   flex-shrink: 0;
+  background: var(--kta-light-bg-deep, transparent);
 }
 
 .kta-plan-switcher-modal-titre {
   font-size: 15px;
   font-weight: 700;
-  color: var(--kta-accent-texte);
+  color: var(--kta-light-text, var(--kta-accent-texte));
   letter-spacing: 0.02em;
 }
 
@@ -376,7 +377,7 @@ html, body {
 
 /* ── Carte du plan en cours ── */
 .kta-plan-switcher-current {
-  background: linear-gradient(135deg, rgba(244, 197, 66, 0.08) 0%, rgba(244, 197, 66, 0.03) 100%);
+  background: var(--kta-light-accent-bg, linear-gradient(135deg, rgba(244, 197, 66, 0.08) 0%, rgba(244, 197, 66, 0.03) 100%));
   border: 1px solid rgba(244, 197, 66, 0.28);
   border-radius: 10px;
   padding: 12px 14px;
@@ -398,7 +399,7 @@ html, body {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--kta-texte-3);
+  color: var(--kta-light-accent-text, var(--kta-texte-3));
   margin-bottom: 6px;
 }
 .kta-plan-switcher-current-name {
@@ -407,11 +408,12 @@ html, body {
   gap: 6px;
   font-size: 16px;
   font-weight: 700;
-  color: var(--kta-accent-texte);
+  color: var(--kta-light-text, var(--kta-accent-texte));
   margin-bottom: 4px;
 }
 .kta-plan-switcher-current-icon {
   font-size: 14px;
+  color: var(--kta-light-accent-text, inherit);
 }
 .kta-plan-switcher-current-sub {
   font-size: 11px;
@@ -424,7 +426,7 @@ html, body {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--kta-interaction);
+  color: var(--kta-light-accent-text, var(--kta-interaction));
   font-weight: 700;
   margin: 0 0 8px 4px;
   padding: 0;
@@ -441,16 +443,16 @@ html, body {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--kta-light-voile, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.05));
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, transform 0.10s;
 }
 .kta-plan-switcher-modal-boite .kta-switcher-row:hover,
 .kta-plan-switcher-modal-boite .kta-switcher-row:focus-visible {
-  background: rgba(140, 180, 255, 0.10);
-  border-color: rgba(140, 180, 255, 0.35);
+  background: var(--kta-light-accent-fond, rgba(140, 180, 255, 0.10));
+  border-color: var(--kta-light-accent-bord, rgba(140, 180, 255, 0.35));
   transform: translateX(2px);
   outline: none;
 }
@@ -502,8 +504,8 @@ html, body {
 /* ── Pied de modale : CTA « Voir tous mes plans » ── */
 .kta-plan-switcher-modal-footer {
   padding: 12px 16px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(140, 180, 255, 0.02);
+  border-top: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
+  background: var(--kta-light-bg-deep, rgba(140, 180, 255, 0.02));
   flex-shrink: 0;
 }
 
@@ -514,9 +516,9 @@ html, body {
   align-items: center;
   gap: 2px;
   padding: 12px 16px;
-  background: linear-gradient(135deg, rgba(140, 180, 255, 0.15) 0%, rgba(140, 180, 255, 0.08) 100%);
-  color: #8cb4ff;
-  border: 1px solid rgba(140, 180, 255, 0.35);
+  background: var(--kta-light-accent, linear-gradient(135deg, rgba(140, 180, 255, 0.15) 0%, rgba(140, 180, 255, 0.08) 100%));
+  color: var(--kta-light-text, #8cb4ff);
+  border: 1px solid var(--kta-light-accent, rgba(140, 180, 255, 0.35));
   border-radius: 10px;
   cursor: pointer;
   font-family: inherit;
@@ -524,9 +526,9 @@ html, body {
 }
 .kta-plan-switcher-cta:hover,
 .kta-plan-switcher-cta:focus-visible {
-  background: linear-gradient(135deg, rgba(140, 180, 255, 0.22) 0%, rgba(140, 180, 255, 0.14) 100%);
+  background: var(--kta-light-accent-hover, linear-gradient(135deg, rgba(140, 180, 255, 0.22) 0%, rgba(140, 180, 255, 0.14) 100%));
   border-color: rgba(140, 180, 255, 0.65);
-  color: #b3ccff;
+  color: var(--kta-light-text, #b3ccff);
   transform: translateY(-1px);
   outline: none;
 }
@@ -544,7 +546,7 @@ html, body {
 }
 .kta-plan-switcher-cta-sub {
   font-size: 10px;
-  color: #6c8cc0;
+  color: var(--kta-light-text, var(--kta-texte-2));
   font-style: italic;
   margin-top: 1px;
 }
@@ -603,16 +605,16 @@ html, body {
 /* ── Charte : boutons de contrôle Leaflet ── */
 
 .leaflet-bar {
-  border: 1px solid var(--kta-bordure) !important;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.45) !important;
+  border: 1px solid var(--kta-light-border-strong, var(--kta-bordure)) !important;
+  box-shadow: 0 4px 16px var(--kta-light-shadow, rgba(0,0,0,0.45)) !important;
   border-radius: 10px !important;
   overflow: hidden;
 }
 
 .leaflet-bar a {
-  background: var(--kta-surface) !important;
+  background: var(--kta-light-bg-bar, var(--kta-surface)) !important;
   color: var(--kta-texte) !important;
-  border-bottom: 1px solid rgba(255,255,255,0.06) !important;
+  border-bottom: 1px solid var(--kta-light-bg-bar-border, rgba(255,255,255,0.06)) !important;
   width: 32px !important;
   height: 32px !important;
   line-height: 32px !important;
@@ -628,8 +630,8 @@ html, body {
 }
 
 .leaflet-bar a:hover {
-  background: #252c3f !important;
-  color: #fff !important;
+  background: var(--kta-light-bg-bar-deep, #252c3f) !important;
+  color: var(--kta-light-text, #fff) !important;
 }
 
 .leaflet-control-attribution {
@@ -973,7 +975,7 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   align-items: safe center;
   justify-content: center;
   padding: 14px;
-  background: rgba(6, 9, 18, 0.78);
+  background: var(--kta-light-fond-fenetre, rgba(6, 9, 18, 0.78));
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   overflow-y: auto;
@@ -985,10 +987,10 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   max-height: 92dvh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(160deg, #1a1f2e 0%, #0a0d18 100%);
-  border: 1px solid rgba(140, 180, 255, 0.18);
+  background: var(--kta-light-bg-elevated, linear-gradient(160deg, #1a1f2e 0%, #0a0d18 100%));
+  border: 1px solid var(--kta-light-border, rgba(140, 180, 255, 0.18));
   border-radius: 18px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 18px 50px var(--kta-light-shadow, rgba(0, 0, 0, 0.55));
   overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -997,7 +999,7 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   align-items: center;
   justify-content: space-between;
   padding: 11px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.07));
 }
 .kta-tracker-modal-title {
   display: flex;
@@ -1017,8 +1019,8 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   font-size: 17px;
   line-height: 1;
   color: var(--kta-texte-2);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--kta-light-voile, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.1));
   border-radius: 10px;
   cursor: pointer;
 }
@@ -1034,8 +1036,8 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   padding: 8px 16px;
   font-size: 13px;
   color: var(--kta-texte-3);
-  background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--kta-light-voile, rgba(255, 255, 255, 0.03));
+  border-bottom: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
 }
 .kta-tracker-modal-status-item {
   display: inline-flex;
@@ -1082,15 +1084,15 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
   padding: 6px 10px;
   font-family: inherit;
   color: var(--kta-texte);
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.045));
+  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.1));
   border-radius: 14px;
   cursor: pointer;
   text-align: left;
   transition: background 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
 }
 .kta-tracker-modal-tile:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--kta-light-accent-fond, rgba(255, 255, 255, 0.09));
   border-color: rgba(140, 180, 255, 0.4);
 }
 .kta-tracker-modal-tile:active {
@@ -1118,7 +1120,7 @@ button.kta-group-flyout-btn.kta-sous-action-urgence .kta-group-flyout-btn-icon {
 /* Tuile active (suivi, plan orienté, guidage, verrou…) : vert de .kta-tx-ok. En pause = orange,
    coupée dans la configuration = grisée. */
 .kta-tracker-modal-tile.kta-actif {
-  border-color: #6ee287;
+  border-color: var(--kta-light-ok, #6ee287);
   color: var(--kta-ok);
   background: rgba(110, 226, 135, 0.12);
   box-shadow: 0 0 0 1px rgba(110, 226, 135, 0.35) inset;
@@ -1906,7 +1908,7 @@ body.kta-detect-pick-mode .leaflet-container {
   color: var(--kta-texte) !important;
   border-radius: 10px !important;
   border: 1px solid var(--kta-bordure) !important;
-  box-shadow: 0 6px 24px rgba(0,0,0,0.5) !important;
+  box-shadow: 0 6px 24px var(--kta-light-shadow, rgba(0,0,0,0.5)) !important;
   padding: 0 !important;
 }
 
@@ -1919,7 +1921,7 @@ body.kta-detect-pick-mode .leaflet-container {
 }
 
 .leaflet-popup-content b {
-  color: var(--kta-interaction);
+  color: var(--kta-light-text, var(--kta-interaction));
   font-size: 15px;
 }
 
@@ -2008,10 +2010,10 @@ html body .kta-fiche-modale .leaflet-popup-content-wrapper {
 .leaflet-popup-content select {
   font-size: 14px !important;
   padding: 6px 8px !important;
-  background: #0d1117 !important;
-  border: 1px solid rgba(255,255,255,0.12) !important;
+  background: var(--kta-fond) !important;
+  border: 1px solid var(--kta-light-border, rgba(255,255,255,0.12)) !important;
   border-radius: 6px !important;
-  color: #e8eaf0 !important;
+  color: var(--kta-texte) !important;
   width: 100% !important;
   box-sizing: border-box !important;
   margin-top: 2px !important;
@@ -2674,7 +2676,7 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
 }
 .kta-popup-point .kta-popup-gps-val, #kta-poi-modal .kta-popup-gps-val {
   flex: 1;
-  color: #a8c5ff;
+  color: var(--kta-light-interaction, #a8c5ff);
   font-family: "KTA Emoji", ui-monospace, "SF Mono", Consolas, monospace;
   font-size: 11px;
   font-weight: 600;
@@ -2705,7 +2707,7 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
   gap: 4px;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.1));
   flex-wrap: wrap;
 }
 
@@ -2713,9 +2715,9 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
    de .leaflet-popup-content button. */
 .kta-popup-actions .kta-popup-btn {
   flex: 1 1 70px !important;
-  background: rgba(140, 180, 255, 0.12) !important;
-  border: 1px solid rgba(140, 180, 255, 0.4) !important;
-  color: var(--kta-interaction) !important;
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.12)) !important;
+  border: 1px solid var(--kta-light-accent-hover, rgba(140, 180, 255, 0.4)) !important;
+  color: var(--kta-light-accent-text, var(--kta-interaction)) !important;
   padding: 6px 4px !important;
   font-size: 11px !important;
   font-weight: 600 !important;
@@ -2731,7 +2733,7 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
 }
 
 .kta-popup-actions .kta-popup-btn:hover {
-  background: rgba(140, 180, 255, 0.22) !important;
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.22)) !important;
   opacity: 1 !important;
 }
 
@@ -2748,8 +2750,8 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
 
 /* « Y aller » : jaune charte (action principale). */
 .kta-popup-actions .kta-popup-btn-aller {
-  background: rgba(244, 197, 66, 0.15) !important;
-  border-color: rgba(244, 197, 66, 0.5) !important;
+  background: var(--kta-light-accent, rgba(244, 197, 66, 0.15)) !important;
+  border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.5)) !important;
   color: var(--kta-accent-texte) !important;
 }
 
@@ -2773,7 +2775,7 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
 
 .kta-popup-actions .kta-popup-btn-delete:hover {
   background: rgba(255, 107, 107, 0.22) !important;
-  color: #ff6b6b !important;
+  color: var(--kta-light-erreur, #ff6b6b) !important;
 }
 
 /* « Modifier » : bleu neutre, pleine largeur (seul sur sa ligne). */
@@ -2786,14 +2788,14 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
 
 .kta-popup-actions .kta-popup-btn-edit:hover {
   background: rgba(140, 180, 255, 0.25) !important;
-  color: #b4ccff !important;
+  color: var(--kta-light-interaction, #b4ccff) !important;
 }
 
 /* « Favori » : ambre atténué inactif, saturé + bordure marquée actif. */
 .kta-popup-actions .kta-popup-btn-fav {
   background: rgba(244, 197, 66, 0.08) !important;
   border-color: rgba(244, 197, 66, 0.3) !important;
-  color: #b89a4a !important;
+  color: var(--kta-light-accent-text, #b89a4a) !important;
 }
 .kta-popup-actions .kta-popup-btn-fav:hover {
   background: rgba(244, 197, 66, 0.18) !important;
@@ -3333,7 +3335,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
   border-right: 1px solid var(--kta-bordure);
   overflow-y: auto;
   padding: 16px 12px 18px;
-  background: rgba(0,0,0,0.16);
+  background: var(--kta-light-voile, rgba(0,0,0,0.16));
   scrollbar-width: thin;
   scrollbar-color: rgba(255,255,255,0.15) transparent;
   transition: width 0.25s ease, padding 0.25s ease, opacity 0.2s ease;
@@ -5065,22 +5067,6 @@ html.kta-theme-light .kta-osm-home-bandeau .kta-osm-home-fullscreen.kta-osm-home
   background: transparent;
 }
 /* Thème clair : fond beige, accent or sombre */
-html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-content-wrapper {
-  background: var(--kta-light-bg-elevated, #f5ecd6) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-  border-color: rgba(180, 130, 30, 0.4) !important;
-}
-html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-content b {
-  color: #8b6a14 !important;
-}
-html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-content span {
-  color: var(--kta-light-text-secondary, #5a4f40) !important;
-}
-html.kta-theme-light .leaflet-popup.kta-osm-popup .leaflet-popup-tip {
-  background: var(--kta-light-bg-elevated, #f5ecd6) !important;
-  border-left-color: rgba(180, 130, 30, 0.4) !important;
-  border-bottom-color: rgba(180, 130, 30, 0.4) !important;
-}
 
 /* Thème clair du widget : couleurs via --kta-light-* (texte gris muet et bordure blanche y seraient
    invisibles). */
@@ -5542,8 +5528,8 @@ html.kta-theme-light .kta-cfg-input option {
   overflow: hidden;
 }
 .kta-alert-absent-header {
-  background: linear-gradient(135deg, rgba(108,226,138,0.12), rgba(108,226,138,0.04));
-  border-bottom: 1px solid rgba(108, 226, 138, 0.25);
+  background: var(--kta-light-bg-deep, linear-gradient(135deg, rgba(108,226,138,0.12), rgba(108,226,138,0.04)));
+  border-bottom: 1px solid var(--kta-light-border, rgba(108, 226, 138, 0.25));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -6479,7 +6465,7 @@ html.kta-theme-light .kta-cfg-input option {
 .kta-alert-title-text {
   font-size: 18px;
   font-weight: 800;
-  color: #ffd0d0;
+  color: var(--kta-light-erreur, #ffd0d0);
   letter-spacing: 0.02em;
   text-shadow: 0 0 12px rgba(255, 107, 107, 0.55);
 }
@@ -6577,7 +6563,7 @@ html.kta-theme-light .kta-cfg-input option {
 .kta-alert-btn-ok {
   min-width: 200px;
   background: #c0392b !important;
-  border: 1px solid #ff6b6b !important;
+  border: 1px solid var(--kta-light-erreur, #ff6b6b) !important;
   color: #fff !important;
   font-weight: 700 !important;
   font-size: 14px !important;
@@ -6590,7 +6576,7 @@ html.kta-theme-light .kta-cfg-input option {
 
 /* Variante warning — orange/jaune */
 .kta-alert-overlay.kta-alert-level-warning .kta-alert-boite {
-  border-color: #ff8a5c !important;
+  border-color: var(--kta-light-avert, #ff8a5c) !important;
   animation: none;
   box-shadow: 0 0 0 1px rgba(255, 138, 92, 0.20),
               0 0 30px rgba(255, 138, 92, 0.30),
@@ -6605,16 +6591,17 @@ html.kta-theme-light .kta-cfg-input option {
   animation: none;
 }
 .kta-alert-overlay.kta-alert-level-warning .kta-alert-title-text {
-  color: #ffd4b8;
+  color: var(--kta-light-avert, #ffd4b8);
 }
 .kta-alert-overlay.kta-alert-level-warning .kta-alert-btn-ok {
   background: #ff8a5c !important;
   border-color: #ffb088 !important;
+  color: var(--kta-sur-accent) !important;
 }
 
 /* Variante info — bleu neutre */
 .kta-alert-overlay.kta-alert-level-info .kta-alert-boite {
-  border-color: #8cb4ff !important;
+  border-color: var(--kta-light-interaction, #8cb4ff) !important;
   animation: none;
   box-shadow: 0 0 0 1px rgba(140, 180, 255, 0.20),
               0 0 30px rgba(140, 180, 255, 0.25),
@@ -6629,7 +6616,7 @@ html.kta-theme-light .kta-cfg-input option {
   animation: none;
 }
 .kta-alert-overlay.kta-alert-level-info .kta-alert-title-text {
-  color: #c5d8ff;
+  color: var(--kta-light-interaction, #c5d8ff);
 }
 .kta-alert-overlay.kta-alert-level-info .kta-alert-btn-ok {
   background: var(--kta-primaire) !important;
@@ -8049,7 +8036,7 @@ html.kta-theme-light .kta-ipl-back-float {
 }
 .kta-osm-qualite-val { flex: 0 0 auto; color: var(--kta-accent-texte); }
 html.kta-theme-light .kta-osm-qualite-titre,
-html.kta-theme-light .kta-osm-qualite-ligne { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-osm-qualite-ligne { color: var(--kta-light-text); }
 
 .kta-ipl-mgr-ecart {
   flex: 0 0 auto;
@@ -8466,12 +8453,12 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
 
 /* Sous-action : même taille que les boutons principaux, fond plus sombre */
 .leaflet-bar a.kta-sub {
-  background: #141823 !important;
+  background: var(--kta-light-bg-bar, #141823) !important;
   border-bottom: 1px solid rgba(255,255,255,0.04) !important;
 }
 
 .leaflet-bar a.kta-sub:hover {
-  background: #1f2638 !important;
+  background: var(--kta-light-bg-bar-deep, #1f2638) !important;
 }
 
 /* Classe pour cacher les sous-actions (force priority sur display: block !important) */
@@ -8497,8 +8484,8 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
 
 /* Bouton principal d'un groupe quand il est ouvert (sous-actions visibles) */
 .leaflet-bar a.kta-group-open {
-  background: #2a3145 !important;
-  color: #8cb4ff !important;
+  background: var(--kta-light-bg-bar-deep, #2a3145) !important;
+  color: var(--kta-light-text, #8cb4ff) !important;
 }
 
 /* Groupe avec un mode actif (tracker, mesure, tracé…) : point pulsant + bordure jaune, visibles
@@ -8515,7 +8502,7 @@ html.kta-theme-light .kta-xps-plan-badge { color: #2c5faa; }
   right: 4px;
   width: 7px;
   height: 7px;
-  background: #f4c542;
+  background: var(--kta-accent);
   border-radius: 50%;
   box-shadow: 0 0 4px 1px rgba(244, 197, 66, 0.6);
   animation: kta-group-mode-pulse 1.6s ease-in-out infinite;
@@ -9050,11 +9037,11 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   align-items: center;
   gap: 4px;
   padding: 4px 4px 4px 10px;
-  background: rgba(255, 153, 51, 0.18);
-  border: 1px solid rgba(255, 153, 51, 0.45);
+  background: var(--kta-light-bg-elevated, rgba(255, 153, 51, 0.18));
+  border: 1px solid var(--kta-light-border, rgba(255, 153, 51, 0.45));
   border-radius: 14px;
   font-size: 12px;
-  color: #ffe4c2;
+  color: var(--kta-light-text, #ffe4c2);
 }
 .kta-iti-avoid-chip-remove {
   background: rgba(255, 255, 255, 0.10);
@@ -9326,10 +9313,10 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   margin-top: 4px;
   max-height: 220px;
   overflow-y: auto;
-  background: var(--kta-surface-2);
-  border: 1px solid rgba(140,180,255,0.35);
+  background: var(--kta-light-bg-elevated, var(--kta-surface-2));
+  border: 1px solid var(--kta-light-border, rgba(140,180,255,0.35));
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  box-shadow: 0 8px 24px var(--kta-light-shadow, rgba(0,0,0,0.55));
   z-index: 100002;  /* au-dessus de la modale */
   display: none;
 }
@@ -9340,9 +9327,9 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 .kta-iti-search-result {
   padding: 8px 12px;
   cursor: pointer;
-  border-bottom: 1px solid rgba(255,255,255,0.04);
+  border-bottom: 1px solid var(--kta-light-border, rgba(255,255,255,0.04));
   transition: background 0.12s;
-  background: var(--kta-surface-2);
+  background: var(--kta-light-bg-elevated, var(--kta-surface-2));
 }
 
 .kta-iti-search-item:last-child,
@@ -9352,7 +9339,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 
 .kta-iti-search-item:hover,
 .kta-iti-search-result:hover {
-  background: rgba(140,180,255,0.12);
+  background: var(--kta-light-accent-bg, rgba(140,180,255,0.12));
 }
 
 .kta-iti-search-name {
@@ -9375,7 +9362,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   color: var(--kta-texte-3);
   font-style: italic;
   text-align: center;
-  background: var(--kta-surface-2);
+  background: var(--kta-light-bg-elevated, var(--kta-surface-2));
 }
 
 /* Bouton retirer dans la liste de waypoints */
@@ -9663,8 +9650,8 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   position: absolute;
   transform: translate(-50%, -50%);
   background: var(--kta-surface);
-  color: var(--kta-accent-texte);
-  border: 1px solid rgba(244, 197, 66, 0.45);
+  color: var(--kta-light-avert, var(--kta-accent-texte));
+  border: 1px solid var(--kta-light-accent-hover, rgba(244, 197, 66, 0.45));
   border-radius: 4px;
   padding: 2px 7px;
   font-family: "KTA Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
@@ -9680,9 +9667,9 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   position: absolute;
   /* centré en Y, décalé de 12px en X pour ne pas masquer le point pivot */
   transform: translate(12px, -50%);
-  background: rgba(26, 31, 46, 0.92);
-  color: #c8d0e0;
-  border: 1px solid rgba(200, 208, 224, 0.35);
+  background: var(--kta-light-bg-elevated, rgba(26, 31, 46, 0.92));
+  color: var(--kta-texte-2);
+  border: 1px solid var(--kta-light-border, rgba(200, 208, 224, 0.35));
   border-radius: 3px;
   padding: 1px 5px;
   font-family: "KTA Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
@@ -11035,7 +11022,7 @@ a.kta-level-btn.kta-niv-noye { position: relative; }
 }
 
 .kta-tracker-warn-header .kta-readme-modal-titre {
-  color: #ff6b6b;
+  color: var(--kta-light-text, #ff6b6b);
   font-weight: 700;
 }
 
@@ -11081,11 +11068,11 @@ a.kta-level-btn.kta-niv-noye { position: relative; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: rgba(26, 31, 46, 0.88);                /* #1a1f2e charte avec alpha */
-  border: 1px solid rgba(244, 197, 66, 0.30);        /* liseré jaune accent */
+  background: var(--kta-light-flottant, rgba(26, 31, 46, 0.88));                /* #1a1f2e charte avec alpha */
+  border: 1px solid var(--kta-light-accent, rgba(244, 197, 66, 0.30));        /* liseré jaune accent */
   border-radius: 12px;
   padding: 10px 12px 8px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.50);
+  box-shadow: 0 6px 20px var(--kta-light-shadow, rgba(0, 0, 0, 0.50));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   user-select: none;
@@ -11111,7 +11098,7 @@ a.kta-level-btn.kta-niv-noye { position: relative; }
 .kta-compass-close:hover,
 .kta-compass-close:focus {
   background: rgba(255, 107, 107, 0.15);
-  color: #ff6b6b;
+  color: var(--kta-light-erreur, #ff6b6b);
   outline: none;
 }
 
@@ -11119,8 +11106,8 @@ a.kta-level-btn.kta-niv-noye { position: relative; }
   cursor: pointer;
 }
 .kta-compass-widget:hover {
-  border-color: rgba(244, 197, 66, 0.55);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.55));
+  box-shadow: 0 6px 24px var(--kta-light-shadow, rgba(0, 0, 0, 0.55));
 }
 
 .kta-compass-rose-wrap {
@@ -11908,7 +11895,7 @@ body.kta-refonte-v1 .kta-refonte-collapse-bar {
 
 body.kta-refonte-v1 .kta-refonte-collapse-btn {
   background: rgba(244, 197, 66, 0.10);
-  color: var(--kta-accent-texte) !important;
+  color: var(--kta-light-text, var(--kta-accent-texte)) !important;
   font-size: 20px !important;
   font-weight: 600;
   line-height: 36px !important;
@@ -11920,7 +11907,7 @@ body.kta-refonte-v1 .kta-refonte-collapse-btn {
 body.kta-refonte-v1 .kta-refonte-collapse-btn:hover,
 body.kta-refonte-v1 .kta-refonte-collapse-btn:focus-visible {
   background: rgba(244, 197, 66, 0.22);
-  color: #ffd766 !important;
+  color: var(--kta-light-text, #ffd766) !important;
   outline: none;
 }
 
@@ -13110,7 +13097,7 @@ body.kta-theme-light .kta-refonte-header {
   background: var(--kta-light-bg-bar) !important;
   color: var(--kta-light-text) !important;
   border-bottom: 2px solid var(--kta-light-bg-bar-border) !important;
-  box-shadow: 0 2px 4px rgba(80, 60, 30, 0.18) !important;
+  box-shadow: 0 2px 4px var(--kta-light-shadow) !important;
 }
 body.kta-theme-light .kta-refonte-header * {
   color: var(--kta-light-text) !important;
@@ -13137,7 +13124,7 @@ body.kta-theme-light .kta-refonte-statusbar {
   background: var(--kta-light-bg-bar) !important;
   color: var(--kta-light-text) !important;
   border-top: 2px solid var(--kta-light-bg-bar-border) !important;
-  box-shadow: 0 -2px 4px rgba(80, 60, 30, 0.18) !important;
+  box-shadow: 0 -2px 4px var(--kta-light-shadow) !important;
 }
 body.kta-theme-light .kta-refonte-stat {
   background: var(--kta-stat-fond, rgba(255, 255, 255, 0.45)) !important;
@@ -13154,17 +13141,11 @@ body.kta-theme-light .kta-refonte-statusbar-toggle:hover {
 
 /* Sidebars : classes de _creerGroupeAccordeon (.leaflet-bar a, a.kta-sub),
    !important pour battre les règles sombres ; fond = celui des barres. */
-html.kta-theme-light .leaflet-bar a {
-  background: var(--kta-light-bg-bar) !important;
-  color: var(--kta-light-text) !important;
-  border-bottom: 1px solid var(--kta-light-bg-bar-border) !important;
-}
-html.kta-theme-light .leaflet-bar a:hover {
-  background: var(--kta-light-bg-bar-deep) !important;
-  color: #1a1612 !important;
-}
 /* Mode actif : vert, comme en sombre. */
 body.kta-theme-light .leaflet-bar a.kta-actif,
+html.kta-theme-light .leaflet-bar a {
+  border-bottom: 1px solid var(--kta-light-bg-bar-border) !important;
+}
 body.kta-theme-light .leaflet-bar a.kta-actif:hover {
   background: #2e8b57 !important;
   color: #fff !important;
@@ -13178,11 +13159,10 @@ body.kta-theme-light .leaflet-bar a.kta-group-mode-actif {
 }
 body.kta-theme-light .leaflet-bar a.kta-group-mode-actif:hover {
   background: #fff8e1 !important;
-  color: #1a1612 !important;
+  color: var(--kta-texte) !important;
 }
 /* Pulsation de l'état actif en accent, visible sur le blanc. */
 body.kta-theme-light .leaflet-bar a.kta-group-mode-actif::after {
-  background: var(--kta-light-accent) !important;
   opacity: 0.6 !important;
 }
 /* Sous-action urgence : reste rouge en clair (lien et bouton flyout). */
@@ -13199,43 +13179,6 @@ body.kta-theme-light button.kta-group-flyout-btn.kta-sous-action-urgence:hover {
 }
 
 /* Modal Tracker en thème clair */
-body.kta-theme-light .kta-tracker-modal-overlay,
-body.kta-theme-light .kta-fiche-modale {
-  background: rgba(20, 28, 44, 0.55);
-}
-body.kta-theme-light .kta-tracker-modal-box {
-  background: #f4f6fb;
-  border-color: rgba(0, 0, 0, 0.12);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
-}
-body.kta-theme-light .kta-tracker-modal-title { color: #1a1f2e; }
-body.kta-theme-light .kta-tracker-modal-header,
-body.kta-theme-light .kta-tracker-modal-status {
-  border-bottom-color: rgba(0, 0, 0, 0.1);
-}
-body.kta-theme-light .kta-tracker-modal-status {
-  background: rgba(0, 0, 0, 0.03);
-  color: var(--kta-texte-3);
-}
-body.kta-theme-light .kta-tracker-modal-close {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: rgba(0, 0, 0, 0.12);
-  color: var(--kta-texte-2);
-}
-body.kta-theme-light .kta-tracker-modal-tile {
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.12);
-  color: #1a1f2e;
-}
-body.kta-theme-light .kta-tracker-modal-tile:hover {
-  background: #eef2fb;
-  border-color: rgba(90, 130, 220, 0.5);
-}
-body.kta-theme-light .kta-tracker-modal-tile.kta-actif {
-  border-color: #1e7a3a;
-  color: var(--kta-ok);
-  background: rgba(30, 122, 58, 0.1);
-}
 body.kta-theme-light .kta-tracker-modal-tile.kta-pause {
   border-color: var(--kta-avert);
   color: var(--kta-avert);
@@ -13252,10 +13195,6 @@ body.kta-theme-light .kta-tracker-modal-tile.kta-sous-action-urgence:hover {
   border-color: #8b261c !important;
 }
 
-body.kta-theme-light .leaflet-bar {
-  border: 1px solid var(--kta-light-border-strong) !important;
-  box-shadow: 0 2px 6px var(--kta-light-shadow) !important;
-}
 
 /* Bouton des calques : même fond que les autres boutons .leaflet-bar a. */
 html.kta-theme-light .leaflet-control-layers-toggle {
@@ -13286,20 +13225,8 @@ body.kta-theme-light .kta-readme-modal-corps * {
 
 /* Résultats de recherche de la modale Itinéraire. Double sélecteur body/html :
    la modale peut être insérée dans <html>. */
-html.kta-theme-light .kta-iti-search-results {
-  background: var(--kta-light-bg-elevated);
-  border-color: var(--kta-light-border);
-  box-shadow: 0 8px 24px var(--kta-light-shadow);
-}
-html.kta-theme-light .kta-iti-search-item,
-html.kta-theme-light .kta-iti-search-result,
 html.kta-theme-light .kta-iti-search-result-empty {
   border-bottom-color: rgba(0, 0, 0, 0.05);
-  background: var(--kta-light-bg-elevated);
-}
-html.kta-theme-light .kta-iti-search-item:hover,
-html.kta-theme-light .kta-iti-search-result:hover {
-  background: rgba(244, 197, 66, 0.12);
 }
 html.kta-theme-light .kta-iti-search-more {
   color: var(--kta-texte-3);
@@ -13386,16 +13313,6 @@ body.kta-theme-light .kta-iti-distance {
   box-shadow: 0 4px 12px var(--kta-light-shadow) !important;
 }
 
-body.kta-theme-light .kta-measure-seg-label {
-  background: var(--kta-light-bg-elevated);
-  color: var(--kta-avert);
-  border: 1px solid var(--kta-light-accent-hover);
-}
-body.kta-theme-light .kta-measure-angle-label {
-  background: var(--kta-light-bg-elevated);
-  color: var(--kta-light-text-muted);
-  border: 1px solid var(--kta-light-border);
-}
 
 /* ── Modale de confirmation du changement de thème ── */
 /* ⚠️ Affichée AVANT le reload, dans le thème qu'on quitte : les 2 variantes comptent. */
@@ -13537,7 +13454,7 @@ html.kta-theme-light .kta-session-modal-detail {
 }
 .kta-note-popup-textarea:focus {
   outline: none !important;
-  border-color: rgba(140,180,255,0.5) !important;
+  border-color: var(--kta-light-accent, rgba(140,180,255,0.5)) !important;
 }
 .kta-note-popup-actions {
   margin-top: 4px !important;
@@ -13551,7 +13468,6 @@ html.kta-theme-light .kta-session-modal-detail {
 }
 
 html.kta-theme-light .kta-note-popup-textarea:focus {
-  border-color: var(--kta-light-accent) !important;
   box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.20) !important;
 }
 
@@ -13599,72 +13515,20 @@ html.kta-theme-light .kta-note-popup-readonly-text {
 
 /* Popups Leaflet. 🩸 Les règles sombres sont en !important : les overrides
    clairs doivent l'être aussi, sinon le popup reste sombre. */
-html.kta-theme-light .leaflet-popup-content-wrapper {
-  background: var(--kta-light-bg-elevated) !important;
-  color: var(--kta-light-text) !important;
-  border: 1px solid var(--kta-light-border) !important;
-  box-shadow: 0 3px 14px var(--kta-light-shadow) !important;
-}
 /* Description point dans popup (.kta-popup-point .kta-popup-desc) */
-html.kta-theme-light .kta-popup-point .kta-popup-desc {
-  color: var(--kta-light-text-muted) !important;
-}
 html.kta-theme-light .kta-popup-ext-info {
   color: var(--kta-light-text-muted) !important;
 }
-html.kta-theme-light .kta-popup-point .kta-popup-gps, html.kta-theme-light #kta-poi-modal .kta-popup-gps {
-  background: rgba(40, 80, 160, 0.08) !important;
-  border-color: rgba(40, 80, 160, 0.30) !important;
-}
-html.kta-theme-light .kta-popup-point .kta-popup-gps-val, html.kta-theme-light #kta-poi-modal .kta-popup-gps-val {
-  color: #1a4a9e !important;
-}
-html.kta-theme-light .kta-popup-actions {
-  border-top: 1px solid var(--kta-light-border) !important;
-}
-html.kta-theme-light .kta-popup-actions .kta-popup-btn {
-  background: rgba(161, 110, 16, 0.10) !important;
-  border-color: rgba(161, 110, 16, 0.40) !important;
-  color: #6b4d10 !important;
-}
-html.kta-theme-light .kta-popup-actions .kta-popup-btn:hover {
-  background: rgba(161, 110, 16, 0.22) !important;
-}
 /* Je suis ici : vert */
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-here {
-  background: rgba(56, 142, 60, 0.12) !important;
-  border-color: rgba(56, 142, 60, 0.45) !important;
-  color: #2e7032 !important;
-}
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-here:hover {
-  background: rgba(56, 142, 60, 0.25) !important;
-}
 /* Aller : jaune */
 html.kta-theme-light .kta-popup-actions .kta-popup-btn-aller {
-  background: var(--kta-light-accent) !important;
-  border-color: #c99a1f !important;
   color: #3a2f15 !important;
 }
 html.kta-theme-light .kta-popup-actions .kta-popup-btn-aller:hover {
   background: #e8b537 !important;
 }
 /* Supprimer : rouge */
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-delete {
-  background: rgba(180, 30, 30, 0.10) !important;
-  border-color: rgba(180, 30, 30, 0.45) !important;
-  color: var(--kta-erreur) !important;
-}
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-delete:hover {
-  background: rgba(180, 30, 30, 0.22) !important;
-}
 /* Éditer / Ajouter */
-html.kta-theme-light .leaflet-popup-content input,
-html.kta-theme-light .leaflet-popup-content textarea,
-html.kta-theme-light .leaflet-popup-content select {
-  background: var(--kta-light-bg) !important;
-  border: 1px solid var(--kta-light-border) !important;
-  color: var(--kta-light-text) !important;
-}
 
 /* Aide / Doc */
 body.kta-theme-light .kta-aide-section-titre {
@@ -13769,7 +13633,6 @@ body.kta-theme-light .leaflet-popup-content p,
 body.kta-theme-light .leaflet-popup-content li,
 body.kta-theme-light .leaflet-popup-content strong,
 body.kta-theme-light .leaflet-popup-content em,
-body.kta-theme-light .leaflet-popup-content b,
 body.kta-theme-light .leaflet-popup-content a {
   color: var(--kta-light-text) !important;
 }
@@ -13878,6 +13741,9 @@ html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps a {
   color: var(--kta-light-accent-text) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps code {
+  border: 1px solid var(--kta-light-border) !important;
+}
+html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps code:where(:not(.kta-popup-gps-val)) {
   background: rgba(0,0,0,0.06) !important;
   color: var(--kta-avert) !important;
 }
@@ -14017,7 +13883,6 @@ html.kta-theme-light .kta-alert-overlay {
   background: rgba(40, 32, 20, 0.85) !important;
 }
 html.kta-theme-light .kta-alert-title-text {
-  color: #8a1818 !important;
   text-shadow: 0 0 6px rgba(220, 50, 50, 0.30) !important;
 }
 html.kta-theme-light .kta-alert-pulse-side {
@@ -14025,39 +13890,18 @@ html.kta-theme-light .kta-alert-pulse-side {
   text-shadow: 0 0 8px rgba(220, 50, 50, 0.50) !important;
 }
 html.kta-theme-light .kta-alert-details {
-  color: #4a3f30 !important;
-}
-html.kta-theme-light .kta-alert-released {
-  color: var(--kta-texte-3) !important;
-  border-top: 1px solid rgba(0, 0, 0, 0.12) !important;
-}
-html.kta-theme-light .kta-alert-btn-ok {
-  background: #c0392b !important;
-  border: 1px solid #8a1818 !important;
-  color: #fff !important;
+  color: var(--kta-texte-2) !important;
 }
 html.kta-theme-light .kta-alert-btn-ok:hover {
   background: #a82e22 !important;
-}
-html.kta-theme-light .kta-alert-overlay.kta-alert-level-warning .kta-alert-boite {
-  border-color: #d97a1c !important;
 }
 html.kta-theme-light .kta-alert-overlay.kta-alert-level-warning .kta-alert-header {
   background: linear-gradient(135deg, rgba(217, 122, 28, 0.22), rgba(217, 122, 28, 0.08)) !important;
   border-bottom: 1px solid rgba(217, 122, 28, 0.50) !important;
 }
-html.kta-theme-light .kta-alert-overlay.kta-alert-level-warning .kta-alert-title-text {
-  color: #8b4a0c !important;
-}
-html.kta-theme-light .kta-alert-overlay.kta-alert-level-info .kta-alert-boite {
-  border-color: #0a4f6b !important;
-}
 html.kta-theme-light .kta-alert-overlay.kta-alert-level-info .kta-alert-header {
   background: linear-gradient(135deg, rgba(10, 79, 107, 0.20), rgba(10, 79, 107, 0.08)) !important;
   border-bottom: 1px solid rgba(10, 79, 107, 0.50) !important;
-}
-html.kta-theme-light .kta-alert-overlay.kta-alert-level-info .kta-alert-title-text {
-  color: #0a4f6b !important;
 }
 
 /* « Aucune alerte » : modale neutre, suit le thème. */
@@ -14067,21 +13911,8 @@ html.kta-theme-light .kta-alert-absent-overlay {
 html.kta-theme-light .kta-alert-absent-boite {
   background: var(--kta-surface) !important;
   color: var(--kta-texte) !important;
-  border: 1px solid rgba(0, 0, 0, 0.22) !important;
-  box-shadow: 0 10px 40px rgba(80, 60, 30, 0.18) !important;
-}
-html.kta-theme-light .kta-alert-absent-header {
-  background: var(--kta-surface-2) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.12) !important;
-}
-html.kta-theme-light .kta-alert-absent-title {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-alert-absent-msg {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-alert-absent-msg strong {
-  color: #1a1612 !important;
+  border: 1px solid var(--kta-light-border-strong) !important;
+  box-shadow: 0 10px 40px var(--kta-light-shadow) !important;
 }
 html.kta-theme-light .kta-alert-absent-version-block {
   background: rgba(244, 197, 66, 0.10) !important;
@@ -14094,20 +13925,20 @@ html.kta-theme-light .kta-alert-absent-version-released strong {
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-alert-absent-version-notes-titre {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
+  color: var(--kta-light-accent-text) !important;
 }
 html.kta-theme-light .kta-alert-absent-version-notes {
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-alert-absent-version-notes li {
-  color: #4a3f30 !important;
+  color: var(--kta-texte-2) !important;
 }
 
 html.kta-theme-light #kta-alert-selector-modal,
 html.kta-theme-light .kta-alert-selector-row {
   background: var(--kta-surface) !important;
   color: var(--kta-texte) !important;
-  border-color: rgba(0, 0, 0, 0.12) !important;
+  border-color: var(--kta-light-border) !important;
 }
 html.kta-theme-light .kta-alert-selector-row:hover {
   background: rgba(244, 197, 66, 0.10) !important;
@@ -14131,76 +13962,14 @@ html.kta-theme-light #kta-alert-charte {
 
 /* ── Thème clair : sélecteur de plan ── */
 /* ⚠️ Les classes sont .kta-plan-switcher-* (pas .kta-refonte-plan-switch-*). */
-html.kta-theme-light .kta-plan-switcher-modal-boite {
-  background: var(--kta-surface) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid rgba(0, 0, 0, 0.22) !important;
-  box-shadow: 0 10px 40px rgba(80, 60, 30, 0.18) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-header {
-  background: var(--kta-surface-2) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.12) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-titre {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-corps {
-  background: var(--kta-surface) !important;
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-plan-switcher-current {
-  background: rgba(244, 197, 66, 0.18) !important;
-  border: 1px solid rgba(244, 197, 66, 0.45) !important;
-}
-html.kta-theme-light .kta-plan-switcher-current-label {
-  color: var(--kta-accent-texte) !important;
-}
-html.kta-theme-light .kta-plan-switcher-current-name {
-  color: #1a1612 !important;
-}
-html.kta-theme-light .kta-plan-switcher-current-icon {
-  color: var(--kta-accent-texte) !important;
-}
 html.kta-theme-light .kta-plan-switcher-section-titre {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.12) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-row {
-  background: rgba(0, 0, 0, 0.03) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid rgba(0, 0, 0, 0.12) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-row:hover,
-html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-row:focus-visible {
-  background: rgba(244, 197, 66, 0.15) !important;
-  border-color: rgba(244, 197, 66, 0.45) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-icon {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-name {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-sub {
-  color: var(--kta-texte-3) !important;
+  border-bottom: 1px solid var(--kta-light-border) !important;
 }
 html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-row-arrow {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
-html.kta-theme-light .kta-plan-switcher-modal-footer {
-  background: var(--kta-surface-2) !important;
-  border-top: 1px solid rgba(0, 0, 0, 0.12) !important;
+  color: var(--kta-light-accent-text) !important;
 }
 html.kta-theme-light .kta-plan-switcher-cta {
-  background: var(--kta-accent) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid var(--kta-light-accent-hover) !important;
   font-weight: 600 !important;
-}
-html.kta-theme-light .kta-plan-switcher-cta:hover,
-html.kta-theme-light .kta-plan-switcher-cta:focus-visible {
-  background: var(--kta-light-accent-hover) !important;
-  color: #1a1612 !important;
 }
 
 /* ── Thème clair : barrière d'accès (#kta-unlock-overlay), PIN ── */
@@ -14353,7 +14122,7 @@ html.kta-theme-light .kta-search-input-wrap input::placeholder {
 }
 html.kta-theme-light .kta-search-clear-filters {
   background: rgba(220, 50, 50, 0.10) !important;
-  color: #b02020 !important;
+  color: var(--kta-erreur) !important;
   border: 1px solid rgba(220, 50, 50, 0.30) !important;
 }
 html.kta-theme-light .kta-search-clear-filters:hover {
@@ -14433,11 +14202,6 @@ html.kta-theme-light #loaderNetDocWhitelist {
   border: 1px solid var(--kta-light-border) !important;
 }
 
-html.kta-theme-light .kta-iti-avoid-chip {
-  background: var(--kta-surface) !important;
-  color: var(--kta-texte) !important;
-  border-color: rgba(0,0,0,0.12) !important;
-}
 
 /* Reprendre : son dégradé sombre est en dur, d'où l'override complet. */
 
@@ -14463,25 +14227,10 @@ body.kta-theme-light .loader-btn-secondary.kta-debug-toggle.active {
 /* Inputs dans les modales (cherche, perf, etc.) */
 
 /* ── Thème clair : boussole réduite (.kta-compass-widget), sinon elle garde son fond sombre en dur ── */
-body.kta-theme-light .kta-compass-widget {
-  background: rgba(253, 248, 235, 0.92) !important;     /* --kta-light-bg-elevated avec alpha */
-  border-color: var(--kta-light-accent) !important;     /* jaune charte */
-  box-shadow: 0 6px 20px var(--kta-light-shadow) !important;
-}
-body.kta-theme-light .kta-compass-widget:hover {
-  border-color: var(--kta-light-accent-hover) !important;
-  box-shadow: 0 6px 24px var(--kta-light-shadow) !important;
-}
 
-body.kta-theme-light .kta-compass-close:hover,
-body.kta-theme-light .kta-compass-close:focus {
-  background: rgba(255, 107, 107, 0.15) !important;
-  color: #c33 !important;
-}
 
 /* Rose des vents : drop-shadow ambre conservé ; texte cardinal en accent, lisible sur le fond ambre clair. */
-body.kta-theme-light .kta-compass-info {
-  color: var(--kta-light-accent-text, #7a5a00) !important;       /* ambre plus saturé pour contraste */
+body.kta-theme-light .kta-compass-info {       /* ambre plus saturé pour contraste */
   text-shadow: 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
@@ -14493,9 +14242,9 @@ body.kta-theme-light .kta-compass-info {
   box-sizing: border-box;  /* le maxHeight calculé inclut padding + bordure (sinon +22 px sous l'écran) */
   z-index: 1050;  /* au-dessus des controls Leaflet (~800) et popups (~700) */
   background: var(--kta-surface);
-  border: 1px solid rgba(140, 180, 255, 0.25);
+  border: 1px solid var(--kta-light-border-strong, rgba(140, 180, 255, 0.25));
   border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 32px var(--kta-light-shadow, rgba(0, 0, 0, 0.55));
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -14559,7 +14308,7 @@ body.kta-theme-light .kta-compass-info {
 
 .kta-group-flyout-close {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--kta-light-border-strong, rgba(255, 255, 255, 0.1));
   color: var(--kta-texte-3);
   border-radius: 5px;
   width: 24px;
@@ -14571,7 +14320,7 @@ body.kta-theme-light .kta-compass-info {
   transition: background 0.15s, color 0.15s;
 }
 .kta-group-flyout-close:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--kta-light-voile, rgba(255, 255, 255, 0.05));
   color: var(--kta-texte);
 }
 /* Mode CENTRÉ (défaut) : modale Tracker, fond assombri, croix 36 px. Le fond reste sous la barre du haut et
@@ -14580,11 +14329,10 @@ body.kta-theme-light .kta-compass-info {
   position: fixed;
   inset: 0;
   z-index: 1049;
-  background: rgba(6, 9, 18, 0.55);
+  background: var(--kta-light-fond-fenetre, rgba(6, 9, 18, 0.55));
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
-body.kta-theme-light .kta-group-flyout-fond { background: rgba(20, 28, 44, 0.35); }
 .kta-group-flyout.kta-flyout-centre .kta-group-flyout-close {
   flex: 0 0 auto;   /* sinon un 2e bouton d'en-tête (Zones) la comprime à 30 px */
   width: 36px;
@@ -14613,10 +14361,10 @@ body.kta-theme-light .kta-group-flyout-fond { background: rgba(20, 28, 44, 0.35)
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  background: #141823;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--kta-light-bg, #141823);
+  border: 1px solid var(--kta-light-border-strong, rgba(255, 255, 255, 0.06));
   border-radius: 6px;
-  color: #e8eaf0;
+  color: var(--kta-texte);
   cursor: pointer;
   text-align: left;
   font-size: 13px;
@@ -14626,15 +14374,15 @@ body.kta-theme-light .kta-group-flyout-fond { background: rgba(20, 28, 44, 0.35)
 }
 .kta-group-flyout-btn:hover {
   background: #1f2638;
-  border-color: rgba(140, 180, 255, 0.3);
+  border-color: var(--kta-light-accent, rgba(140, 180, 255, 0.3));
 }
 .kta-group-flyout-btn:active {
   transform: scale(0.98);
 }
 .kta-group-flyout-btn.kta-actif {
   background: #2a3145;
-  border-color: rgba(244, 197, 66, 0.65);
-  color: #f4c542;
+  border-color: var(--kta-light-accent, rgba(244, 197, 66, 0.65));
+  color: var(--kta-accent-texte);
   box-shadow: 0 0 0 1px rgba(244, 197, 66, 0.25) inset;
 }
 
@@ -14751,7 +14499,7 @@ body.kta-theme-light .kta-refonte-counter-osm.kta-fond-osm-indispo {
 /* Séparateur + rubrique « Outils » entre la dernière action type et le premier outil (interface.js > _ouvrirFlyout). */
 .kta-group-flyout-sep {
   height: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--kta-light-border, rgba(255, 255, 255, 0.08));
   margin: 4px 2px;
 }
 .kta-group-flyout-rubrique {
@@ -14798,40 +14546,11 @@ body.kta-theme-light .kta-refonte-counter-osm.kta-fond-osm-indispo {
 .kta-group-flyout.kta-flyout-suite-haut > .kta-group-flyout-header::after { opacity: 1; }
 
 /* Thème clair — overrides */
-body.kta-theme-light .kta-group-flyout {
-  background: var(--kta-light-bg-elevated);
-  border-color: var(--kta-light-border-strong);
-  box-shadow: 0 12px 32px var(--kta-light-shadow);
-}
-body.kta-theme-light .kta-group-flyout-header {
-  border-bottom-color: var(--kta-light-border);
-  /* Fond du header sticky : transparent, les items défileraient en filigrane sous le titre. */
-  background: var(--kta-light-bg-elevated);
-}
-body.kta-theme-light .kta-group-flyout-close {
-  color: #555;
-  border-color: var(--kta-light-border-strong);
-}
-body.kta-theme-light .kta-group-flyout-close:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: var(--kta-light-text);
-}
-body.kta-theme-light .kta-group-flyout-btn {
-  background: var(--kta-light-bg);
-  color: var(--kta-light-text);
-  border-color: var(--kta-light-border-strong);
-}
 body.kta-theme-light .kta-group-flyout-btn:hover {
   background: rgba(244, 197, 66, 0.08);
-  border-color: var(--kta-light-accent);
 }
 body.kta-theme-light .kta-group-flyout-btn.kta-actif {
   background: rgba(244, 197, 66, 0.15);
-  border-color: var(--kta-light-accent);
-  color: var(--kta-light-accent-text, #7a5a00);
-}
-body.kta-theme-light .kta-group-flyout-sep {
-  background: var(--kta-light-border);
 }
 
 /* ── Personnalisation de la légende (modale Export PNG) ── */
@@ -15069,8 +14788,8 @@ body.kta-theme-light .kta-legend-label:focus {
   justify-content: center;
   margin: 4px 0 6px;
   padding: 4px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--kta-light-border-strong, rgba(255, 255, 255, 0.06));
   border-radius: 10px;
 }
 
@@ -15150,14 +14869,6 @@ body.kta-theme-light .kta-legend-label:focus {
 
 /* ── Générateur : thème clair ── */
 
-html.kta-theme-light .kta-planner-mode-switcher {
-  background: var(--kta-light-bg-deep) !important;
-  border-color: var(--kta-light-border-strong) !important;
-}
-html.kta-theme-light .kta-planner-mode-btn:hover {
-  background: var(--kta-light-accent-bg) !important;
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
 /* Bouton de mode actif en thème clair : sélecteur très spécifique (#kta-planner-corps, body ET html) et
    HEX en dur, pour gagner la cascade sans dépendre d'une variable. */
 html.kta-theme-light .kta-planner-mode-btn.kta-actif {
@@ -16357,7 +16068,7 @@ html.kta-theme-light .kta-kmz-search-item .kta-kmz-search-meta {
 }
 .kta-scale-coherence-alert .kta-scale-coherence-titre,
 .kta-scale-coherence-alert .kta-scale-coherence-delta {
-  color: #ff5c5c;
+  color: var(--kta-erreur);
 }
 
 /* === Niveau CRITICAL (rouge clair translucide marqué > 10%) === */
@@ -16365,15 +16076,15 @@ html.kta-theme-light .kta-kmz-search-item .kta-kmz-search-meta {
    sans override. Se distingue d'alert par la saturation, la bordure gauche épaisse et l'ombre. */
 .kta-scale-coherence-critical {
   background: rgba(255, 60, 60, 0.16);
-  border-color: #ff3030;
-  border-left-color: #ff0000;
+  border-color: var(--kta-light-erreur, #ff3030);
+  border-left-color: var(--kta-light-erreur, #ff0000);
   border-width: 1px;
   border-left-width: 6px;
   box-shadow: 0 0 0 1px rgba(255, 48, 48, 0.22) inset;
 }
 .kta-scale-coherence-critical .kta-scale-coherence-titre,
 .kta-scale-coherence-critical .kta-scale-coherence-delta {
-  color: #ff4040;
+  color: var(--kta-erreur);
 }
 
 /* === Variants thème clair === */
@@ -16396,11 +16107,6 @@ html.kta-theme-light .kta-scale-coherence-alert .kta-scale-coherence-delta {
   color: #a32020;
 }
 /* Critical thème clair : rouge clair translucide, les textes sombres restent lisibles sans override. */
-html.kta-theme-light .kta-scale-coherence-critical {
-  background: rgba(220, 30, 30, 0.13);
-  border-color: #d01818;
-  border-left-color: #ff0000;
-}
 
 /* ── Accessibilité : prefers-reduced-motion — animations ramenées à 0.01ms (WCAG 2.3.3, ui.md §88.1) ── */
 @media (prefers-reduced-motion: reduce) {
@@ -16863,11 +16569,11 @@ html.kta-theme-light .kta-voice-live-close {
   pointer-events: auto;
 }
 .kta-north-picker-card {
-  background: rgba(26, 31, 46, 0.96);
-  border: 1px solid rgba(244, 197, 66, 0.4);
+  background: var(--kta-light-flottant, rgba(26, 31, 46, 0.96));
+  border: 1px solid var(--kta-light-accent-hover, rgba(244, 197, 66, 0.4));
   border-radius: 12px;
   padding: 12px 16px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px var(--kta-light-shadow, rgba(0, 0, 0, 0.5));
   color: var(--kta-texte);
   font-size: 13px;
   min-width: 320px;
@@ -16920,14 +16626,6 @@ html.kta-theme-light .kta-voice-live-close {
   font-size: 14px;
 }
 /* Variant thème clair */
-html.kta-theme-light .kta-north-picker-card {
-  background: rgba(255, 252, 240, 0.97) !important;
-  border-color: var(--kta-light-accent-hover) !important;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18) !important;
-}
-html.kta-theme-light .kta-north-picker-step {
-  color: var(--kta-light-text) !important;
-}
 
 /* ── Thème clair du HOME : hiérarchie à 3 niveaux ── */
 /* --kta-light-bg = wrapper neutre, --kta-light-bg-elevated = cards, --kta-light-bg-deep = header/footer.
@@ -18374,8 +18072,6 @@ html.kta-theme-light .kta-plans-swatch.kta-actif { border-color: #1a1f2e; box-sh
   padding: 4px 6px;
   font-size: 12px;
 }
-html.kta-theme-light .kta-note-popup-niveau-ligne,
-html.kta-theme-light .kta-note-popup-niveaux-zone { color: #24304a; }
 html.kta-theme-light .kta-note-popup-jct-niveau {
   background: var(--kta-light-bg);
   border-color: var(--kta-light-border-strong);
@@ -18495,11 +18191,11 @@ html.kta-theme-light .kta-note-popup-jct-niveau {
 .kta-note-popup-comble .kta-note-popup-actions { margin-top: 6px; }
 .kta-note-popup-zone-jonction-avis { margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--kta-texte-2); }
 .kta-note-popup-jct-statut { margin-top: 6px; font-size: 12px; line-height: 1.4; }
-body.kta-theme-light .kta-convert-source { color: #1a1f2e; }
+body.kta-theme-light .kta-convert-source { color: var(--kta-texte); }
 body.kta-theme-light .kta-convert-choix {
   background: rgba(0, 0, 0, 0.03);
   border-color: rgba(0, 0, 0, 0.10);
-  color: #24304a;
+  color: var(--kta-texte);
 }
 body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0.10); }
 
@@ -18571,7 +18267,7 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
   stroke-linejoin: round; stroke-linecap: round;
 }
 body.kta-theme-light .kta-profil-svg { background: rgba(0, 0, 0, 0.05); }
-body.kta-theme-light .kta-profil-grille { stroke: rgba(0, 0, 0, 0.12); }
+body.kta-theme-light .kta-profil-grille { stroke: var(--kta-light-border); }
 body.kta-theme-light .kta-profil-tick   { fill: #5a6478; }
 
 /* ── Mesure dans la Vue OSM ── */
@@ -18631,12 +18327,12 @@ body.kta-theme-light .kta-profil-tick   { fill: #5a6478; }
   user-select: text; -webkit-user-select: text;
 }
 body.kta-theme-light #kta-osm-coord-floater {
-  background: #ffffff; color: #24304a; border-color: rgba(60, 110, 200, 0.5);
+  background: #ffffff; color: var(--kta-texte); border-color: rgba(60, 110, 200, 0.5);
 }
 body.kta-theme-light .kta-osm-coord-info { color: #1c4fa8; }
 
 body.kta-theme-light #kta-osm-mes-floater {
-  background: #ffffff; color: #24304a; border-color: rgba(180, 140, 20, 0.5);
+  background: #ffffff; color: var(--kta-texte); border-color: rgba(180, 140, 20, 0.5);
 }
 
 /* champs de profondeur du Générateur (sous la case multi-niveau) */
@@ -19033,8 +18729,8 @@ html.kta-theme-light .kta-impm-nom { color: var(--kta-texte); }
   padding: 8px 16px;
   border: 1px solid #f4c542;
   border-radius: 20px;
-  background: rgba(26, 31, 46, 0.94);
-  color: #f4c542;
+  background: var(--kta-light-flottant, rgba(26, 31, 46, 0.94));
+  color: var(--kta-accent-texte);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -19042,10 +18738,6 @@ html.kta-theme-light .kta-impm-nom { color: var(--kta-texte); }
 }
 .kta-bearing-recentrer:hover { background: rgba(38, 45, 66, 0.96); }
 
-html.kta-theme-light .kta-bearing-recentrer {
-  background: rgba(255, 255, 255, 0.96);
-  color: #8a6d00;
-}
 
 /* prefers-reduced-motion est géré côté JS (mapBearing.js > _mouvementReduit) ; ici, le seul bouton. */
 @media (prefers-reduced-motion: reduce) {
@@ -19101,13 +18793,12 @@ body.kta-presentation-mode .leaflet-control.kta-nord-ctrl {
   border-radius: 12px;
   background: color-mix(in srgb, var(--kta-surface) 88%, transparent);
   border: 1px solid color-mix(in srgb, var(--kta-accent) 30%, transparent);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 20px var(--kta-light-shadow, rgba(0, 0, 0, 0.5));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   cursor: pointer;
 }
 .kta-nord-btn:hover { border-color: color-mix(in srgb, var(--kta-accent) 55%, transparent); }
-html.kta-theme-light .kta-nord-btn { box-shadow: 0 6px 20px var(--kta-light-shadow); }
 .kta-nord-btn:focus-visible { outline: 2px solid var(--kta-interaction); outline-offset: 2px; }
 .kta-nord-picto {
   width: 24px;
@@ -19156,7 +18847,7 @@ html.kta-theme-light .kta-nord-btn { box-shadow: 0 6px 20px var(--kta-light-shad
   align-items: flex-start;
   gap: 8px;
   padding: 8px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
   cursor: pointer;
   color: var(--kta-texte);
   font-size: 14px;
@@ -19170,7 +18861,6 @@ html.kta-theme-light .kta-nord-btn { box-shadow: 0 6px 20px var(--kta-light-shad
 .kta-guid-feuille-txt { flex: 1; }
 
 /* Feuille de route ajoutée à <html> : des règles « body » seules resteraient inertes. */
-html.kta-theme-light .kta-guid-feuille-ligne { color: #1a1f2e; border-bottom-color: rgba(0, 0, 0, 0.08); }
 
 /* Bandeau en direct : sous l'en-tête, entre les colonnes de boutons ; même z-index que « Recentrer »
    (sous l'en-tête 1200 et les modales), hors du conteneur de carte (ne tourne pas). */
@@ -19182,11 +18872,11 @@ html.kta-theme-light .kta-guid-feuille-ligne { color: #1a1f2e; border-bottom-col
   max-width: 520px;
   margin: 0 auto;
   z-index: 1100;
-  background: rgba(26, 31, 46, 0.96);
+  background: var(--kta-light-flottant, rgba(26, 31, 46, 0.96));
   border: 1px solid rgba(244, 197, 66, 0.55);
   border-radius: 12px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-  color: #e8eaf0;
+  color: var(--kta-texte);
   font-family: "KTA Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 }
 .kta-guid-ligne { display: flex; align-items: stretch; }
@@ -19343,9 +19033,6 @@ html.kta-theme-light .kta-guid-feuille-ligne { color: #1a1f2e; border-bottom-col
 @media (prefers-reduced-motion: reduce) {
   .kta-guid-icone { transition: none; }
 }
-body.kta-theme-light .kta-guid-bandeau { background: rgba(255, 255, 255, 0.97); color: #1a1f2e; }
-body.kta-theme-light .kta-guid-sous { color: #3a4254; }
-body.kta-theme-light .kta-guid-icone { color: #8a6d00; }
 body.kta-theme-light .kta-guid-bandeau.kta-guid-alerte-on { background: #fff4e8; }
 
 /* Guidage sur l'écran XL : consigne en gros ; fond et bordure viennent de .kta-emergency-bloc. */
