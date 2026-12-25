@@ -1461,9 +1461,6 @@ html.kta-theme-light .kta-secours-pick-hint {
   isolation: isolate;
   flex-wrap: wrap;
 }
-html.kta-theme-light .kta-secours-live-header {
-  border-width: 1px 1px 2px !important;   /* bat la bordure des variantes et le liseré posé en ligne */
-}
 .kta-secours-live-header-titre {
   display: flex;
   align-items: center;

@@ -13405,10 +13405,6 @@ html.kta-theme-light .kta-theme-confirm-actions .kta-theme-confirm-ok {
 }
 
 /* Modale « Session précédente restaurée » (.kta-session-modal-*). */
-/* Contour de 1 px pour toute fenêtre en clair : ni liseré épais ni cadre double posés en ligne ou par une variante. */
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-boite {
-  border-width: 1px !important;
-}
 html.kta-theme-light .kta-session-modal-boite {
   background: var(--kta-light-bg-elevated) !important;
   color: var(--kta-light-text) !important;

@@ -846,8 +846,7 @@ Ce que sont les sélecteurs restants :
 - **voulus** : les barres beige du mode carte (`--kta-light-bg-bar` : en-tête, barre d'état, boutons de la barre) et leur
   bouton actif blanc, le filet des fenêtres et ce qui l'accompagne (lien, `code`, citation, tableau, `details`), les
   boutons rouges d'urgence, l'icône du sélecteur de calques ;
-- **géométrie, ombre, opacité** : graisse, rayon, marge, contour de 1 px propres au clair (une fenêtre n'y montre donc
-  ni le liseré de 6 px à la couleur de l'équipe ni le cadre de 2 px d'une alerte). Les reverser dans la base
+- **géométrie, ombre, opacité** : graisse, rayon, marge, contour de 1 px propres au clair. Les reverser dans la base
   changerait le sombre ou déplacerait le clair ;
 - **états sans jeton** : retours du Secours (orange, rouge, manquant), victime, pastilles de mémoire, niveaux d'alerte,
   point hors ligne, dégradés du bouton Reprendre et des écrans PIN ;
