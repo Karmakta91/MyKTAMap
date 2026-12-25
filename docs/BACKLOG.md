@@ -40,12 +40,12 @@
   `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: débordement et contours irréguliers rendus en
   bassins, checkup vert · depuis: 25/12/2026 · taille: M · lot: eau-decoupe-exacte · id: vue3d-eau-decoupe-exacte`
 
-- **Thème clair : nettoyer les surcharges historiques** — purge décidée par KARMA (25/12) ; 967 sélecteurs mesurés.
-  Restent ≈ 545 jamais atteints par le relevé (Secours, itinéraire, fiches en édition, PIN, panneaux de groupe,
-  Éditeur de données) et ≈ 370 gardés sur mesure (`ui.md` §53.3) ; cliquet du compte prévu dans le lot.
-  `qui: Claude · action: ajouter ces écrans à scripts/smoke/releve-theme-ecrans.js puis retirer ce que le relevé
-  prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
-  · lot: theme-clair-purge · id: theme-clair-surcharges`
+- **Thème clair : aligner les teintes sur la charte** — 1re partie livrée le 25/12 (955 → 864 sélecteurs, rendu
+  inchangé, cliquet `check-theme-clair.js`). Reste ≈ 510 qui changent le rendu : KARMA accepte de légers écarts de
+  teinte, captures avant/après validées avant intégration ; ≈ 350 jamais atteints par le relevé (`ui.md` §53.3).
+  `qui: Claude · action: finir le lot puis présenter la planche avant/après à KARMA · fini: teintes proches passées en
+  jetons, contrastes ≥ 4,5:1, cliquet abaissé · depuis: 20/10/2026 · taille: L · lot: theme-clair-teintes
+  · id: theme-clair-surcharges`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
