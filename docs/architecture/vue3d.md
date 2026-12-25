@@ -1563,7 +1563,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   dans un triangle en devient un sommet, `_eventailCoins`) et fait la marche du front : jamais enterrée dans un
   relevé, jamais en l'air au-dessus d'un abaissé. Sans masse sous le contour, à plat (galerie inclinée comprise :
   `BACKLOG.md` id `vue3d-eau-pente`).
-- **Eau et sol abaissé : l'eau est coupée par sol** (QCM du 24 et du 25/12/2026, contrat de `vue3dEau.js >
+- **Eau et sol abaissé : l'eau est coupée par sol, sauf une Noyée** (QCM du 24 et du 25/12/2026, contrat de `vue3dEau.js >
   _partsEau`) — une eau qui ne recouvre qu'**une** masse au sol, un **sol abaissé sans débouché** de son niveau, est
   coupée à son contour : chaque morceau **dans le creux** est un bassin **au fond du creux**, chaque morceau
   **dehors** un bassin au sol du niveau, le front du creux entre les deux. Une seule zone (fiche, POI, itinéraire),
@@ -1581,11 +1581,28 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   l'aimant sur le bord, bords confondus et mêmes contours compris. Un trou (creux tout entier dans l'eau, bassin tout
   entier dans le creux) est relié à son contour par un aller-retour, `ring.ponts[i]` : jamais une rive, un pan ni un
   rideau. Coût : ~10 ms pour deux contours de 300 sommets, à la construction seulement (cache des bassins).
+  **Noyée à cheval : un seul siphon** (décision produit, `m.eau.cheval`) — cran Noyée, au moins une part gardée dans le
+  creux et une dehors (`_partsEau`) : la zone n'est pas coupée, un seul bassin de base 0. **Surface** au sol du niveau
+  partout ; dans le creux l'eau monte de son fond jusqu'à elle, sur sa rampe aussi (aucune bande sèche au milieu).
+  **Fond** : le sol qu'elle recouvre (`_solHote` : 0 dehors, le sol du creux dedans) moins le même profil de berge
+  (`_profBassin`), donc plus bas dans le creux de la hauteur du front ; borné par le niveau du dessous
+  (`m.eau.fondMin`), au pire celui du creux lui-même (`_masseSous` : à sol égal, l'eau l'emporte). **Ciel** : le profil
+  seul, comme sans le creux — il descend une fois depuis les rives de l'ensemble et passe le front sans marche ; le
+  front est sous l'eau dès que l'eau y est profonde (près d'une rive, le plafond n'est pas encore descendu, comme dans
+  toute Noyée). « Jamais » : pleine d'un seul tenant, « Toujours » : le même siphon. **Dessin** : fond sur un contour de
+  chaque côté du front (`_solHorsEaux`), front dessiné entre les deux fonds seulement (`_frontSousEau`), pans du creux
+  pris dans le siphon supprimés (`_portionsPan`) ; là où l'eau finit au milieu d'un creux à sec, un **rideau d'eau** du
+  sol du creux à la surface (`_rideauxEau`) : l'eau s'arrête à son contour, elle n'envahit pas le reste du creux.
+  Une autre eau au fond du même creux est recouverte par le siphon là où ils se croisent (`m.eau.dessus`), séparée par
+  ce rideau ailleurs. **À pied** : l'œil garde dans le creux la hauteur qu'il aurait dehors, ou plus bas si le fond l'y
+  met (`_teteSousEau`) — la tête ne remonte pas au passage du front ; descendre un front en eau peu profonde est un
+  plongeon, le remonter une montée hissée (`_poseEau`, `e.poseEau`). Sol en pente ou fond impossible au sol du niveau :
+  la coupe par sol.
   **Rampes du creux** : la part dedans s'arrête au **fond plat**, à la fin de chaque rampe : la rampe sort de l'eau et
   y fait la rive (la surface reste plane, la rampe la coupe) ; ce qui monte dessus reste **sec**, le sol y est plus
   haut que la surface. **Petites parts** : moins de `EAU.partMin` (0,25 m²), ou trop étroite pour un fond (moins de
-  ~26 cm de large), une part reste sèche à côté d'une autre creusée : un trait de travers sur le bord du creux ne fait
-  pas une flaque de plus.
+  ~26 cm de large ; `_partLarge` pour une Noyée, dont la profondeur n'est jamais réduite), une part reste sèche à côté
+  d'une autre creusée : un trait de travers sur le bord du creux ne fait ni une flaque de plus, ni une Noyée à cheval.
   Le bord au contour du creux est une rive comme une autre, des deux côtés (dehors praticable) : la berge part du pied
   du front dans le creux, de son arête dehors. À pied, passer le front vers le creux est un **plongeon** (aucune chute
   comptée : `_lisserOeilEau`, bases comparées), le remonter une **montée** hissée (`_chuteDepuis`) ; sortir de l'eau
@@ -1595,13 +1612,13 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   à la base (`_paroiSousEau`, `_fondEauSous(...).base`). Seules les eaux posées à la **même base** sont voisines (un
   seul plan d'eau) : une eau du creux et une eau du sol du niveau ne se fondent jamais ; la part dehors et une eau
   voisine du même sol, si ; deux Noyées pleines (« Jamais ») n'ont pas de rideau entre elles, quelle que soit leur
-  base (`_rideauxPlein`). Restent une nappe : l'eau entière sur un **sol relevé** (décision prise : la règle actuelle,
+  base (`_rideauxEau`). Restent une nappe : l'eau entière sur un **sol relevé** (décision prise : la règle actuelle,
   la masse du dessus gagnerait sur le bassin dans `_masseSous`), sur deux masses (creux dans un creux), dans un
   **débouché** (son fond est le sol du niveau du dessous) ; la seule part concernée s'il n'y a plus rien de plat sous
   elle (toute sur la rampe) ou de creusable (roche du dessous trop proche). L'itinéraire et la fiche ne lisent que le
   cran (`pathfinder.js > _cranEau`) : rien ne change pour eux. `etat().eau.bassins[].base` (un relevé par bassin, même
-  `uid`). Garde-fou : § 61 terdecies (`sectionEauSolAbaisse`, `KTA_V3D_SEUL=eau-sol-abaisse`) ; eau accrochée au bord du
-  creux : § 61 terdecies bis (`sectionEauCreuxBord`, `KTA_V3D_SEUL=eau-creux-bord`) ; eau à cheval : § 61 terdecies ter
+  `uid`) et `.cheval`. Garde-fou : § 61 terdecies (`sectionEauSolAbaisse`, `KTA_V3D_SEUL=eau-sol-abaisse`) ; eau
+  accrochée au bord du creux : § 61 terdecies bis (`sectionEauCreuxBord`, `KTA_V3D_SEUL=eau-creux-bord`) ; eau à cheval : § 61 terdecies ter
   (`sectionEauDecoupe`, `KTA_V3D_SEUL=eau-decoupe`) ; découpe seule : `check-masse-sol.js`.
 - **Pentes posées à la main** (QCM du 24/12/2026, contrat EAU de `vue3dEau.js`) — une eau porte les `rampes` d'un sol
   abaissé (`[{ bord, fin? }]`, même saisie : fiche de l'eau, « Placer une pente », bord puis fin ou « Sans fin » ;
@@ -1641,7 +1658,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   descente ; une Noyée est **pleine** (`m.eau.plein`, `m.eau.noyee` faux : ni siphon, ni descente anticipée de
   l'œil) — fond creusé comme d'habitude, surface au ras du plafond du lieu (`_surfaceEau` : plafond ou face de la
   dalle d'un entremêlé, à plat par case au plus bas de ses sommets), **rideau d'eau** vertical sur son contour, de la
-  surface du sol à ce haut, sauf contre une autre eau pleine (`_rideauxPlein`), vue sous l'eau dans la zone quand l'œil
+  surface du sol à ce haut, sauf contre une autre eau pleine (`_rideauxEau`), vue sous l'eau dans la zone quand l'œil
   est sous ce haut (`_majSousEau`) ; un passage qui en part a son pied au fond, l'eau au fond de son puits (la surface
   couvre la bouche). Un **niveau noyé** l'emporte quel que soit le cran (ci-dessus). Les sections du checkup écrites
   avant le réglage sont jouées en « Toujours » (`pageNiveauxFictifs`). `etat().eau.cielMode`, et par bassin `plein`,
@@ -1798,7 +1815,11 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   aux contours irréguliers, bandes de 3 cm, creux et eau en L, eau qui traverse, deux parts dehors entre les dents d'un
   creux, creux tout entier dans l'eau, même contour, accolée, bords confondus, bord en biais ; trois rendus, chaque
   point d'une grille au sol où il tombe et un bassin par part ; ciel des trois crans, rideau, eau voisine, niveau noyé ;
-  à pied par le front dans les deux sens ; coût de la découpe. **Eau sous un niveau entremêlé** (§ 61 quater,
+  à pied par le front dans les deux sens ; coût de la découpe. Noyée à cheval (traversée, creux en L, creux entouré,
+  rampe, pente sur l'eau, fronts loin des bords, profonde voisine, eaux au fond du même creux, niveau du dessous
+  proche) : trois rendus et trois crans du plafond — un bassin, surface au sol du niveau partout, ciel qui descend une
+  seule fois, front visible entre les deux fonds seulement ; à pied, tête sous l'eau d'un front à l'autre ; débord mince
+  ou étroit : coupée par sol. **Eau sous un niveau entremêlé** (§ 61 quater,
   `sectionNoyeeEntremeles`, seule : `KTA_V3D_SEUL=noyee-entremeles`, Chromium) : Noyée (avec et sans débouché
   au-dessus), Profonde et Flaque (avec et sans débouché) au niveau du dessous ; rayons verticaux : vu du dessus, son
   sol d'abord et rien entre son sol et son plafond, parois comprises ; vu du dessous, le ciel sous la face de la

@@ -13,7 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _poseEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
@@ -965,11 +965,12 @@
     // qu'on reste dans des eaux posées au même sol ; entré dans l'eau d'un pas depuis plus haut (bord à pic, front du
     // creux qui la porte, part de la même eau dehors), la caméra plonge (vue3dEau.js > _lisserOeilEau). ⚠️ contrat
     // (décision produit) : sorti de l'eau par un bord à pic, ou remonté par le front d'un creux jusqu'à une eau posée
-    // plus haut, hissé comme sur un front de sol abaissé ; sorti par un front qui descend, la chute — l'œil lissé de
-    // l'eau oublié (sinon il traînerait derrière).
+    // plus haut (ou dans un même siphon : e.poseEau, _teteSousEau), hissé comme sur un front de sol abaissé ; sorti
+    // par un front qui descend, la chute — l'œil lissé de l'eau oublié (sinon il traînerait derrière).
     const avant = e.dansEau, q = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
     const ici = q && q.eau ? q : null;
-    if (ici && ((avant && (avant.eau.base || 0) === (ici.eau.base || 0)) || !(s1 - s0 > MASSE.marche))) return;
+    const pose = ici ? _poseEau(ici, e.pos.x / e.sc, e.pos.y / e.sc) : 0;
+    if (ici && ((avant && e.poseEau === pose) || !(s1 - s0 > MASSE.marche))) return;
     if (avant && Math.abs(s1 - s0) > MASSE.marche) e.oeilEau = null;
     if (s0 - s1 > MASSE.marche) {
       const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
