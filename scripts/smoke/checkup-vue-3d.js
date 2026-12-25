@@ -15683,7 +15683,7 @@ async function sectionNiveauNoye3DCas(nav, cfg) {
 }
 
 // ── 61 duodecies. Ciel qui descend sur l'eau, réglage par plan (config.js > getCielEauVue3D ; vue3dEau.js >
-// _cielEauMode, reglerCielEau, _rideauxPlein ; vue3dInterface.js, tuile ⚙️ ; KTA_V3D_SEUL=ciel-eau) ────────────────
+// _cielEauMode, reglerCielEau, _rideauxEau ; vue3dInterface.js, tuile ⚙️ ; KTA_V3D_SEUL=ciel-eau) ────────────────
 // Plan FICTIF en mémoire : niveaux 0 et +1 de 2,5 m, sol du +1 3 m (séparés) puis 2 m (entremêlés : face de la dalle à
 // 1,5 m du sol du 0) au-dessus de celui du 0 ; galerie est-ouest aux deux niveaux (x ∈ [−60 ; 40]) ; au 0, une
 // Profonde (x ∈ [−30 ; −16]) et une Noyée ([5 ; 35]), 16 m de large, un puits à échelons dans la Noyée (jpe,
@@ -15997,7 +15997,7 @@ async function pageEau(nav, niveaux, sols, contexte, semer) {
         ys.push(e.cameraY);
         window.__eauPas.push({ x: window.__fxRel(e.pos)[0], sol: e.masses.sol, y: e.cameraY,
           ciel: e.eau.ici ? e.eau.ici.ciel : null, teinte: e.eau.ici ? e.eau.ici.teinte || null : null,
-          t0: t0, t: performance.now() });
+          sous: e.eau.sous, t0: t0, t: performance.now() });
       }
       await window.__fxImages(40);   // une chute éventuelle finie
       return ys;
@@ -16622,9 +16622,9 @@ async function perfEau(nav) {
 // _nappe ; KTA_V3D_SEUL=eau, ou =eaumasse seule) : relevé FICTIF en mémoire, une galerie est-ouest. Un Comblé dont
 // le bord ouest est au milieu d'une eau profonde descend au fond du bassin (rayon horizontal sous la surface : il
 // touche le volume, jamais la paroi derrière), sans rien dessiner sous le sol hors de l'eau. Une eau posée dans un
-// sol abaissé : bassin au fond du creux (surface au sol abaissé, fond dessous ; § 61 terdecies). À cheval sur le
-// bord d'un sol abaissé (moitié dedans), dans un sol relevé et à cheval sur son bord : pas de bassin, la nappe 4 cm
-// au-dessus du sol RÉEL sous chaque point (jamais enterrée dans le relevé, jamais en l'air au-dessus de l'abaissé).
+// sol abaissé : bassin au fond du creux (surface au sol abaissé, fond dessous ; § 61 terdecies) ; à cheval sur son
+// bord : coupée par sol, un bassin de chaque côté. Dans un sol relevé et à cheval sur son bord : pas de bassin, la
+// nappe 4 cm au-dessus du sol RÉEL sous chaque point (jamais enterrée dans le relevé).
 // Trois rendus. KTA_V3D_CAPTURES : captures (PC et téléphone).
 const EAU_MASSE = { eauA: [-46, -30, 10], comble: [-38, -26, 8], bas: [-20, -8, 8], eauBas: [-17, -11, 4],
   basBord: [0, 10, 8], eauBasBord: [-4, 4, 4], haut: [16, 28, 8], eauHaut: [19, 25, 4], eauHautBord: [26, 32, 4] };
@@ -16679,9 +16679,11 @@ async function sectionEauMasse(nav) {
         return out;
       }, { rendu: rendu, nappes: [["bas", -14], ["basBordSec", -2], ["basBordBas", 2], ["basBordJoint", -0.15],
         ["basBordJointBas", 0.15], ["haut", 22], ["hautBordHaut", 27], ["hautBordSec", 30]] });
-      verifier(!!r.bassin && r.bassin.fond === -1.5 && r.bassins.join() === "zn_eaum_a,zn_eaum_eb",
+      verifier(!!r.bassin && r.bassin.fond === -1.5 && r.bassins.join() ===
+        "zn_eaum_a,zn_eaum_eb,zn_eaum_ebb,zn_eaum_ebb",
         nom + rendu + " : l'eau profonde sous le Comblé garde son bassin (fond à −1,5 m) ; des eaux sur une masse " +
-        "au sol, seule celle dans le sol abaissé en a un (au fond du creux, § 61 terdecies)", r.bassins);
+        "au sol, celle du sol abaissé en a un, celle à cheval sur son bord un de chaque côté, celles du relevé aucun",
+        r.bassins);
       const remblai = function (f) { return !!f && f.famille === "remblais"; };
       verifier(remblai(r.couloir[0]) && remblai(r.couloir[1]) && r.couloir[0].dist < 3 && r.couloir[1].dist < 3,
         nom + rendu + " : dans l'eau, le Comblé descend au fond — sous la surface (−0,25 m), les parois du couloir " +
@@ -16699,10 +16701,15 @@ async function sectionEauMasse(nav) {
         N.bas[1].mat === "fondEau" && Math.abs(N.bas[1].y + S + 0.6) < 0.03,
         nom + rendu + " : eau dans un sol abaissé — bassin au fond du creux : surface 3 cm sous le sol abaissé (" +
         (-S - 0.03).toFixed(3) + " m), fond genoux-cuisses 0,6 m dessous, pas de nappe", N.bas);
-      verifier(eau(N.basBordSec[0], 0.04) && eau(N.basBordBas[0], -S + 0.04) && eau(N.basBordJoint[0], 0.04) &&
-        eau(N.basBordJointBas[0], -S + 0.04),
-        nom + rendu + " : eau à cheval sur le bord d'un sol abaissé — la nappe suit le sol, coupée au bord " +
-        "(0,15 m de part et d'autre)",
+      // Bassin dont la surface est 3 cm sous `sol` (à la rive, le fond passe au-dessus d'elle).
+      const bassin = function (l, sol) {
+        return l.some(function (f) { return f.mat === "eauVive" && Math.abs(f.y - sol + 0.03) < 0.006; }) &&
+          l.every(function (f) { return f.mat === "eauVive" || f.mat === "fondEau"; });
+      };
+      verifier(bassin(N.basBordSec, 0) && bassin(N.basBordBas, -S) && bassin(N.basBordJoint, 0) &&
+        bassin(N.basBordJointBas, -S),
+        nom + rendu + " : eau à cheval sur le bord d'un sol abaissé — coupée au bord, un bassin au sol du niveau, un " +
+        "au fond du creux (0,15 m de part et d'autre)",
         { sec: N.basBordSec, bas: N.basBordBas, joint: N.basBordJoint, jointBas: N.basBordJointBas });
       verifier(eau(N.haut[0], S + 0.04) && eau(N.hautBordHaut[0], S + 0.04) && eau(N.hautBordSec[0], 0.04),
         nom + rendu + " : eau dans un sol relevé et à cheval sur son bord — la nappe 4 cm au-dessus du relevé (" +
@@ -16723,7 +16730,7 @@ async function sectionEauMasse(nav) {
 // le sol du niveau : il touche le volume dans le creux, rien hors du creux) ; dans un sol abaissé à rampe, le bas
 // suit la pente (touché au-dessus du sol local, jamais en dessous) ; dans un sol relevé, le Comblé est vu au-dessus
 // du relevé et le relevé reste le sol. Une eau et un sol abaissé croisés en « + » (aucun coin de l'une dans l'autre,
-// centre de l'eau hors de la masse) : pas de bassin, la nappe posée sur le sol abaissé. Trois rendus.
+// centre de l'eau hors de la masse) : un bassin au fond du creux, un de chaque côté. Trois rendus.
 const MASSE_SUITES = { bas: [-40, -20, -8, 8], comble: [-26, -14, -6, 6], rampe: [-8, 10, -8, 8],
   combleRampe: [-2, 6, -6, 6], haut: [14, 30, -8, 8], combleHaut: [18, 26, -6, 6], croixMasse: [34, 46, -1.5, 1.5],
   croixEau: [38, 42, -6, 10] };
@@ -16802,12 +16809,10 @@ async function sectionMasseSuites(nav) {
       verifier(pres(r.releve[0]) && pres(r.releve[1]) && !!r.solReleve[0] && Math.abs(r.solReleve[0].y - S) < 0.012,
         nom + rendu + " : Comblé dans un sol relevé — vu au-dessus du relevé, le relevé reste le sol du couloir (" +
         S.toFixed(3) + " m)", { releve: r.releve, sol: r.solReleve });
-      const eau = function (f, y) {
-        return !!f && (f.mat === "transp" || f.mat === "eauGalerie") && Math.abs(f.y - y) < 0.012;
-      };
-      verifier(r.bassins.indexOf("zn_msu_ce") < 0 && eau(r.croix[0], -S + 0.04),
-        nom + rendu + " : eau et sol abaissé croisés en « + » — pas de bassin, la nappe 4 cm au-dessus du sol abaissé (" +
-        (0.04 - S).toFixed(3) + " m)", { bassins: r.bassins, nappe: r.croix });
+      verifier(r.bassins.filter(function (u) { return u === "zn_msu_ce"; }).length === 3 &&
+        r.croix[0].mat === "eauVive" && Math.abs(r.croix[0].y + S + 0.03) < 0.006,
+        nom + rendu + " : eau et sol abaissé croisés en « + » — trois bassins, celui du creux 3 cm sous son sol (" +
+        (-0.03 - S).toFixed(3) + " m)", { bassins: r.bassins, vus: r.croix });
     }
     if (CAPTURES && moteur === "chromium") await capturesMasseSuites(page);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
@@ -16840,19 +16845,21 @@ async function capturesMasseSuites(page) {
   await page.setViewportSize({ width: 1200, height: 800 });
 }
 
-// ── 61 terdecies. Eau dans un sol abaissé : bassin creusé au fond du creux (vue3dEau.js > _creuxDe, _candidat,
+// ── 61 terdecies. Eau dans un sol abaissé : bassin creusé au fond du creux (vue3dEau.js > _partsEau, _candidats,
 // _cielBassin ; vue3d.js > _maillageMasse ; KTA_V3D_SEUL=eau-sol-abaisse, Chromium) ────────────────────────────────
 // Relevé FICTIF en mémoire, une galerie est-ouest, niveau de 2,5 m ; sols abaissés de part −0,25 (sol à −0,625 m) :
 // plat avec une genoux-cuisses dedans (a), à rampe (bord ouest, fin 8 m plus loin) avec une profonde qui monte sur la
 // rampe (b), plat avec une genoux-cuisses qui en déborde de 2 m (c), plat avec une Noyée (d). Exigé, trois rendus et
-// deux crans du plafond (« Toujours », « Noyée seule ») : un bassin par eau, sa surface au sol du creux (3 cm dessous,
-// première face vue d'en haut : le fond du creux n'est plus dessiné sous l'eau), son fond creusé dessous ; sur la
-// rampe et hors du creux, sec (le sol, ni eau ni nappe) ; « Toujours » : le plafond suit le fond (hauteur libre du
-// creux gardée) ; « Noyée seule » : plafond du lieu au-dessus de l'eau à l'air, siphon sous la surface pour la Noyée.
-// À pied (mixte) : du sol du niveau, par la rampe, jusqu'au cœur de la profonde, sans chute ni saut de caméra, tête
-// sous l'eau au cœur ; par-dessus le front du creux, dans l'eau qui déborde : la caméra plonge, jamais posée d'un coup. Deux niveaux (0 et +1, 5 m d'écart) : au +1, un sol abaissé de −0,5 (−1,25 m) avec une profonde
-// dont le fond est borné par la roche au-dessus du 0 (−2,2 m) ; une flaque dans un sol abaissé qui DÉBOUCHE garde la
-// nappe ; le +1 coché noyé l'emporte (aucun bassin).
+// deux crans du plafond (« Toujours », « Noyée seule ») : un bassin par sol, celui du creux avec sa surface au sol du
+// creux (3 cm dessous, première face vue d'en haut : le fond du creux n'est plus dessiné sous l'eau), son fond creusé
+// dessous ; sur la rampe, sec (le sol, ni eau ni nappe) ; hors du creux, un bassin au sol du niveau ; « Toujours » : le
+// plafond suit le fond (hauteur libre du creux gardée) ; « Noyée seule » : plafond du lieu au-dessus de l'eau
+// à l'air, siphon sous la surface pour la Noyée. À pied (mixte) : du sol du niveau, par la rampe,
+// jusqu'au cœur de la profonde, sans chute ni saut de caméra, tête sous l'eau au cœur ; par-dessus le front du creux,
+// dans l'eau qui déborde : la caméra plonge, jamais posée d'un coup. Deux niveaux (0 et +1, 5 m d'écart) : au +1, un
+// sol abaissé de −0,5 (−1,25 m) avec une profonde dont le fond
+// est borné par la roche au-dessus du 0 (−2,2 m) ; une flaque dans un sol abaissé qui DÉBOUCHE garde la nappe ; le +1
+// coché noyé l'emporte (aucun bassin).
 const EAU_SOL_ABAISSE = { sa: [-46, -30, 6], wa: [-43, -33, 4], sb: [-26, -6, 6], finB: -18, wb: [-24, -8, 4],
   sc: [-2, 10, 6], wc: [-4, 8, 4], sd: [14, 32, 7.5], wd: [15, 31, 6] };
 const ESA_SOL = -0.625;
@@ -16943,8 +16950,9 @@ async function sectionEauSolAbaisse(nav) {
         verifier(sec(V.creuxSec, B), nom + lieu + " : dans le creux hors de l'eau, son sol (" + B + " m)", V.creuxSec);
         verifier(sec(V.rampe, solRampe(-21)), nom + lieu + " : sur la rampe, au-dessus du fond du creux, sec — la " +
           "rampe sort de l'eau (sol " + solRampe(-21).toFixed(3) + " m, ni surface ni nappe)", V.rampe);
-        verifier(sec(V.deborde, 0), nom + lieu + " : l'eau qui déborde du creux reste sèche sur le sol du niveau",
-          V.deborde);
+        verifier(r.bassins.some(function (x) { return x.uid === "zn_esa_wc" && x.base === 0; }) &&
+          (V.deborde.dessus[0] || {}).mat === "eauVive" && Math.abs(V.deborde.dessus[0].y + 0.03) < 0.006,
+        nom + lieu + " : l'eau qui déborde du creux a son bassin au sol du niveau", V.deborde);
         const libre = function (v) { return v.fond && v.ciel ? +(v.ciel.y - v.fond.y).toFixed(3) : null; };
         if (mode === "toujours") {
           verifier([V.a, V.b, V.c].every(function (v) { return Math.abs(libre(v) - (2.5 - B)) < 0.06; }),
@@ -16980,7 +16988,7 @@ async function sectionEauSolAbaisse(nav) {
       sm.ok, nom + "à pied, du sol du niveau par la rampe jusqu'au cœur de la profonde du creux : sans chute ni " +
       "montée, la caméra ne saute pas (" + sm.saut + " m par 0,1 m), tête sous l'eau au cœur",
     { avant: w.avant, apres: w.apres, saut: sm });
-    // Par-dessus le front du creux (bord ouest de c, sans rampe) : du sol du niveau dans l'eau qui déborde.
+    // Par-dessus le front du creux (bord ouest de c, sans rampe) : de la part qui déborde dans celle du creux.
     const f = await page.evaluate(async function () {
       const K = window.KtaVue3D;
       await window.__fxOuvrir(-5, 0, 90, 0, "mixte");
@@ -16998,7 +17006,7 @@ async function sectionEauSolAbaisse(nav) {
       pas: f.pas.slice(20, 50).map(function (p) { return [p.x, p.sol, +p.y.toFixed(3)]; }) }));
     verifier(!!f.apres.ici && f.apres.ici.uid === "zn_esa_wc" && f.apres.sol < B - 0.5 && sautF <= 0.2 &&
       Math.abs(f.apres.y - (f.apres.sol + 1.6)) < 0.05,
-      nom + "à pied, du sol du niveau par-dessus le front du creux dans l'eau : on arrive au fond, la caméra plonge " +
+      nom + "à pied, de la part qui déborde par-dessus le front du creux : on arrive au fond, la caméra plonge " +
       "sans être posée d'un coup (" + sautF.toFixed(3) + " m au plus par 0,1 m de marche, 0,2 m permis)",
     { apres: f.apres, saut: +sautF.toFixed(3) });
     if (CAPTURES) await capturesEauSolAbaisse(page);
@@ -17029,7 +17037,10 @@ async function sectionEauSolAbaisseNiveaux(nav) {
         { uid: "zn_esn_s6", type: "masse-sol", level: 1, comble: -0.5, points: rect(-20, -6, -8, 6) },
         { uid: "zn_esn_w6", type: "eau", level: 1, profondeurEau: "profonde", points: rect(-18, -4, -10, 4) },
         { uid: "zn_esn_s5", type: "masse-sol", level: 1, comble: -0.5, debouche: true, points: rect(0, -2, 6, 2) },
-        { uid: "zn_esn_w5", type: "eau", level: 1, profondeurEau: "flaque", points: rect(1, -1.5, 5, 1.5) }
+        { uid: "zn_esn_w5", type: "eau", level: 1, profondeurEau: "flaque", points: rect(1, -1.5, 5, 1.5) },
+        // À cheval sur un creux qui touche déjà la roche au-dessus du 0 : rien à creuser sous lui.
+        { uid: "zn_esn_s8", type: "masse-sol", level: 1, comble: -1, points: rect(9, -2, 14, 2) },
+        { uid: "zn_esn_w8", type: "eau", level: 1, profondeurEau: "genoux", points: rect(11, -1.5, 18, 1.5) }
       ]);
       window.KtaGalerie.invalider();
     }, pid);
@@ -17048,7 +17059,8 @@ async function sectionEauSolAbaisseNiveaux(nav) {
           }).slice(0, 3).map(function (o) { return { y: +o.y.toFixed(3), mat: o.mat, famille: o.famille }; });
         };
         const e = K.etat();
-        const out = { niveau: e.niveau, bassins: e.eau.bassins, w6: tir(-14, 0.5), w5: tir(3, 0.5) };
+        const out = { niveau: e.niveau, bassins: e.eau.bassins, w6: tir(-14, 0.5), w5: tir(3, 0.5),
+          w8: [tir(12.5, 0.5), tir(16, 0.5)] };
         window.setPlanNiveauxNoyes(window.__esaPid, { "1": true });
         await window.__fxOuvrir(-14, 0.5, 90, 1, q.rendu);
         await window.__fxImages(40);
@@ -17068,6 +17080,11 @@ async function sectionEauSolAbaisseNiveaux(nav) {
       verifier(!r.bassins.some(function (x) { return x.uid === "zn_esn_w5"; }) &&
         !r.w5.some(function (f) { return f.mat === "eauVive"; }),
         nom + rendu + " : flaque dans un sol abaissé qui débouche — pas de bassin (la nappe)", r.w5);
+      const b8 = r.bassins.filter(function (x) { return x.uid === "zn_esn_w8"; }), n8 = r.w8[0][0] || {};
+      verifier(b8.length === 1 && b8[0].base === 0 && (r.w8[1][0] || {}).mat === "eauVive" &&
+        (n8.mat === "transp" || n8.mat === "eauGalerie") && Math.abs(n8.y + 2.16) < 0.012,
+      nom + rendu + " : à cheval sur un creux posé sur la roche au-dessus du 0 (−2,2 m, rien à creuser dessous) — la " +
+        "nappe sur la seule part du creux, un bassin dehors", { bassins: b8, vus: r.w8 });
       verifier(r.noye.bassins === 0 && r.noye.sous === true,
         nom + rendu + " : le +1 coché noyé l'emporte sur l'eau du creux (aucun bassin, sous l'eau)", r.noye);
     }
@@ -17079,17 +17096,17 @@ async function sectionEauSolAbaisseNiveaux(nav) {
   }
 }
 
-// ── 61 terdecies bis. Eau toute dans un creux, accrochée à son bord (vue3dEau.js > _creuxDe, _interCreux, _dedans ;
+// ── 61 terdecies bis. Eau toute dans un creux, accrochée à son bord (vue3dEau.js > _partsEau, masseSol.js > decouper ;
 // KTA_V3D_SEUL=eau-creux-bord, joué aussi par eau-sol-abaisse, Chromium) ────────────────────────────────────────────
 // Relevé FICTIF en mémoire, une galerie est-ouest ; cinq sols abaissés de part −0,25 (sol à −0,625 m), chacun avec
 // une genoux-cuisses DEDANS. Contours tracés à la main : chaque masse et chaque eau a un sommet décalé de 2 cm qui la
-// rend concave (la découpe par un convexe ne sert pas). Quatre eaux posent deux sommets SUR un bord du creux (sud =
+// rend concave. Quatre eaux posent deux sommets SUR un bord du creux (sud =
 // z le plus grand, nord, est = x le plus grand, ouest ; sommets accrochés à son contour, comme l'aimant les pose) :
 // tout entières dans le creux, exigé un bassin chacune, surface au sol du creux, fond creusé dessous (réduit d'une
 // zone courte permis), sur les quatre côtés. 🩸 Le test du point dans un contour (rayon vers +x) rend « dehors » un
 // point posé sur un bord sud ou est : l'eau passait pour sortir du creux, puis, les deux contours concaves, pour une
 // nappe. Cinquième : une encoche du creux entre deux sommets de l'eau posés sur son bord (l'eau sort du creux par
-// l'encoche, contours tous deux concaves) : la nappe du contrat, jamais un bassin entier.
+// l'encoche, contours tous deux concaves) : un bassin au fond du creux, un au sol du niveau dans l'encoche.
 const EAU_CREUX_BORD = [-40, -20, 0, 20, 40];
 function semerEauCreuxBord() {
   const P = window.__fxP, C = window.__ecb;
@@ -17156,8 +17173,9 @@ async function sectionEauCreuxBord(nav) {
           nom + rendu + " : eau toute dans le creux, deux sommets sur son bord " + k + " — bassin au fond du creux " +
           "(surface " + (B - 0.03).toFixed(3) + " m, fond creusé dessous), jamais une nappe", { bassin: bk, vu: r.vus[k] });
       });
-      verifier(!b("zn_ecb_w_encoche"), nom + rendu + " : eau qui sort du creux par une encoche entre deux sommets " +
-        "posés sur son bord (contours concaves) : pas de bassin entier, la nappe du contrat", b("zn_ecb_w_encoche"));
+      const be = r.bassins.filter(function (x) { return x.uid === "zn_ecb_w_encoche"; });
+      verifier(be.map(function (x) { return x.base; }).join() === B + ",0", nom + rendu + " : eau qui sort du creux " +
+        "par une encoche entre deux sommets posés sur son bord (contours concaves) : un bassin de chaque côté", be);
     }
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
   } catch (err) {
@@ -17165,6 +17183,576 @@ async function sectionEauCreuxBord(nav) {
   } finally {
     await t.ctx.close();
   }
+}
+
+// ── 61 terdecies ter. Eau à cheval sur un sol abaissé : coupée par sol, découpe exacte (masseSol.js > decouper ;
+// vue3dEau.js > _partsEau, _candidats ; vue3dDeplacement.js > _chuteDepuis ; KTA_V3D_SEUL=eau-decoupe, Chromium) ────
+// Relevé FICTIF en mémoire, une galerie est-ouest, sols abaissés de part −0,25 (sol à −0,625 m). Quatre planches :
+// débords (38, 62 et 85 % de l'eau dans le creux, contours irréguliers comme à la main, et deux débords d'une bande de
+// 3 cm, sous le seuil de 0,25 m²) ; formes (creux en L, eau en L, eau qui traverse, creux en peigne : deux parts dehors
+// entre ses dents, petit creux tout entier dans l'eau : la part dehors a un trou) ; bords (eau du même contour que le
+// creux, accolée à lui, bord confondu, sommets posés sur un bord en biais) ; crans (Noyée et profonde à cheval, une
+// genoux-cuisses accolée dehors, un creux borné). Exigé, trois rendus : en CHAQUE point d'une grille (à plus de 0,12 m
+// d'un bord), la première face vue d'en haut est celle du sol où il tombe — surface à 3 cm sous le creux dedans, à 3 cm
+// sous le sol du niveau dehors, fond creusé dessous, sol du creux là où il n'y a pas d'eau — jamais de nappe ; un
+// bassin par part ; le front du creux entre les deux. Rampes du creux et pentes de l'eau à cheval. Ciel des trois
+// crans, niveau noyé, à pied par le front dans les deux sens (plongeon, puis montée hissée), coût de la découpe.
+// Noyée à cheval (`siphon`) : UN SEUL siphon. Planche siphons : traversée de part en part, creux en L, petit creux
+// entouré, creux à rampe, pente posée sur l'eau ; siphonsLongs : fronts loin des bords, Noyée voisine d'une profonde ;
+// siphonsVoisins : une genoux-cuisses et
+// une Noyée au fond du même creux, sous le siphon et contre lui ; siphonsBords : Noyée toute dans le creux, débord
+// mince, débord long mais étroit (coupée par sol, comme les autres crans). Exigé, trois rendus et trois crans du
+// plafond : un bassin, la surface au sol de la galerie partout, le fond sous celui du creux ; ciel qui descend
+// puis remonte une seule fois ; le front seulement entre les deux fonds, aucun mur au-dessus ; à pied, la tête reste
+// sous l'eau d'un front à l'autre.
+const EAU_DECOUPE = {
+  debords: [
+    { uid: "d38", creux: [[-42, -4], [-37, -3.96], [-30, -4], [-30, 0.5], [-30.03, 1.2], [-30, 4], [-42, 4]],
+      eau: [[-32.3, -2], [-29, -2.02], [-26.3, -2], [-26.34, 0.3], [-26.3, 2], [-29.5, 1.97], [-32.3, 2]],
+      parts: [1, 1] },
+    { uid: "d62", creux: [[-20, -4], [-13, -3.98], [-8, -4], [-8.02, 0.7], [-8, 4], [-20, 4]],
+      eau: [[-11.7, -2], [-8.5, -1.96], [-5.7, -2], [-5.7, 2], [-9, 1.98], [-11.7, 2], [-11.66, 0.4]], parts: [1, 1] },
+    { uid: "d85", creux: [[2, -4], [9, -3.98], [14, -4], [14.02, 0.2], [14, 4], [2, 4]],
+      eau: [[8.9, -2], [12, -2.02], [15.3, -2], [15.3, 2], [12, 1.97], [8.9, 2]], parts: [1, 1] },
+    { uid: "mince", creux: [[26, -4], [32, -3.98], [38, -4], [38, 4], [26, 4]],
+      eau: [[25.97, -2], [28, -1.98], [30, -2], [30, 2], [25.97, 2]], parts: [1, 0] },
+    { uid: "mince2", creux: null,
+      eau: [[37.97, -2], [41, -1.98], [44, -2], [44, 2], [37.97, 2]], parts: [0, 1] }
+  ],
+  formes: [
+    { uid: "creuxL", creux: [[-46, -4], [-34, -4], [-34, 0], [-40, 0.03], [-40, 4], [-46, 4]],
+      eau: [[-44, -2.5], [-38, -2.46], [-36, -2.5], [-36, 3], [-39, 2.97], [-44, 3]], parts: [1, 1] },
+    { uid: "eauL", creux: [[-28, -3], [-22, -2.98], [-18, -3], [-18, 3], [-28, 3]],
+      eau: [[-26, -1.5], [-14, -1.5], [-14, 4.5], [-16.5, 4.5], [-16.5, 1.5], [-20, 1.52], [-26, 1.5]], parts: [1, 1] },
+    { uid: "travers", creux: [[-6, -5], [0, -5], [0.03, 1], [0, 5], [-6, 5]],
+      eau: [[-10, -2], [-3, -1.97], [5, -2], [5, 2], [-10, 2]], parts: [1, 2] },
+    { uid: "peigne", creux: [[12, -4], [16, -4], [16, 0.5], [18.5, 0.5], [18.5, -4], [22, -4], [22, 0.5], [24.5, 0.5],
+      [24.5, -4], [28, -4], [28, 4], [12, 4]],
+    eau: [[14, -2], [20, -2.03], [26, -2], [26, 2], [14, 2]], parts: [1, 2] },
+    { uid: "trou", creux: [[37, -1.2], [40, -1.2], [40, 1.2], [38.5, 1.17], [37, 1.2]],
+      eau: [[32, -4], [38, -3.96], [46, -4], [46, 4], [32, 4]], parts: [1, 1] }
+  ],
+  bords: [
+    { uid: "meme", creux: [[-46, -3], [-40, -2.98], [-34, -3], [-34, 3], [-46, 3]], parts: [1, 0],
+      eau: [[-46, -3], [-40, -2.98], [-34, -3], [-34, 3], [-46, 3]] },
+    { uid: "accolee", creux: [[-28, -3], [-20, -3], [-20, 3], [-24, 2.98], [-28, 3]],
+      eau: [[-20, -3], [-12, -3], [-12, 3], [-20, 3]], parts: [0, 1] },
+    { uid: "confondu", creux: [[-6, -3], [4, -3], [4, 3], [-6, 3]],
+      eau: [[-3, -1], [1, -0.97], [9, -1], [9, 3], [-3, 3]], parts: [1, 1] },
+    { uid: "biais", creux: [[14, -3], [22, -3], [26, 3], [14, 3]],
+      eau: [[17, -1.5], [23, -1.5], [30, -1.5], [30, 1.5], [25, 1.5], [17, 1.5]], parts: [1, 1] }
+  ],
+  crans: [
+    { uid: "noyee", cran: "noyee", creux: [[-46, -5], [-32, -5], [-32.03, 1], [-32, 5], [-46, 5]],
+      eau: [[-44, -3.5], [-30, -3.46], [-20, -3.5], [-20, 3.5], [-44, 3.5]], parts: [0, 1], siphon: true },
+    { uid: "profonde", cran: "profonde", creux: [[-8, -5], [6, -5], [6.03, 1], [6, 5], [-8, 5]],
+      eau: [[-6, -3.5], [5, -3.46], [18, -3.5], [18, 3.5], [-6, 3.5]], parts: [1, 1] },
+    { uid: "voisine", cran: "genoux", creux: null, eau: [[18, -3.5], [28, -3.5], [28, 3.5], [18, 3.5]], parts: [0, 1] }
+  ],
+  // `front` : x d'un front du creux et sens (±1) du creux vers le dehors ; `z` : la coupe est-ouest jugée.
+  siphons: [
+    { uid: "travers", cran: "noyee", siphon: true, parts: [0, 1], z: 0.3, front: [-38, 1],
+      creux: [[-44, -5], [-38, -5], [-38, 5], [-44, 5]], eau: [[-47, -3], [-34, -3], [-34, 3], [-47, 3]] },
+    { uid: "creuxL", cran: "noyee", siphon: true, parts: [0, 1], z: 0.6, front: [-25, 1],
+      creux: [[-30, -4], [-20, -4], [-20, 0], [-25, 0.03], [-25, 4], [-30, 4]],
+      eau: [[-28, -2.5], [-18, -2.5], [-18, 3], [-28, 3]] },
+    { uid: "entoure", cran: "noyee", siphon: true, parts: [0, 1], z: 0.3, front: [-7, 1],
+      creux: [[-10, -1.2], [-7, -1.2], [-7, 1.2], [-10, 1.2]], eau: [[-14, -4], [-3, -4], [-3, 4], [-14, 4]] },
+    { uid: "rampe", cran: "noyee", siphon: true, parts: [0, 1], z: 0.3, finCreux: [9, 0],
+      creux: [[4, -4], [14, -4], [14, 4], [4, 4]], eau: [[1, -2.5], [12, -2.5], [12, 2.5], [1, 2.5]] },
+    { uid: "pente", cran: "noyee", siphon: true, parts: [0, 1], z: 0.3, front: [28, 1], finEau: [30, 0],
+      creux: [[20, -4], [28, -4], [28, 4], [20, 4]], eau: [[22, -2.5], [33, -2.5], [33, 2.5], [22, 2.5]] }
+  ],
+  siphonsLongs: [
+    { uid: "long", cran: "noyee", siphon: true, parts: [0, 1], z: 0.3, front: [-22, 1],
+      creux: [[-32, -5], [-22, -5], [-22, 5], [-32, 5]], eau: [[-40, -3], [-14, -3], [-14, 3], [-40, 3]] },
+    { uid: "contre", cran: "noyee", siphon: true, parts: [0, 1], z: 0.3, front: [12, 1],
+      creux: [[-4, -4], [12, -4], [12, 4], [-4, 4]], eau: [[0, -3], [24, -3], [24, 3], [0, 3]] },
+    { uid: "profonde2", cran: "profonde", creux: null, parts: [0, 1], eau: [[24, -3], [34, -3], [34, 3], [24, 3]] }
+  ],
+  siphonsVoisins: [
+    { uid: "sv1", cran: "noyee", siphon: true, parts: [0, 1], creux: [[-44, -5], [-20, -5], [-20, 5], [-44, 5]],
+      eau: [[-34, -3], [-12, -3], [-12, 3], [-34, 3]] },
+    { uid: "recouverte", cran: "genoux", creux: null, parts: [1, 0], eau: [[-41, -2], [-30, -2], [-30, 2], [-41, 2]] },
+    { uid: "sv2", cran: "noyee", siphon: true, parts: [0, 1], creux: [[0, -5], [20, -5], [20, 5], [0, 5]],
+      eau: [[12, -3], [28, -3], [28, 3], [12, 3]] },
+    { uid: "aufond", cran: "noyee", creux: null, parts: [1, 0], eau: [[2, -3], [12, -3], [12, 3], [2, 3]] }
+  ],
+  siphonsBords: [
+    { uid: "dedans", cran: "noyee", parts: [1, 0], creux: [[-46, -5], [-32, -5], [-32, 5], [-46, 5]],
+      eau: [[-44, -3], [-34, -3], [-34, 3], [-44, 3]] },
+    { uid: "debord", cran: "noyee", parts: [1, 0], creux: [[-24, -5], [-10, -5], [-10, 5], [-24, 5]],
+      eau: [[-22, -3], [-9.97, -3], [-9.97, 3], [-22, 3]] },
+    { uid: "etroite", cran: "noyee", parts: [1, 0], creux: [[2, -5], [16, -5], [16, 5], [2, 5]],
+      eau: [[4, -3], [16.1, -3], [16.1, 3], [4, 3]] }
+  ]
+};
+function semerEauDecoupe(formes) {
+  const P = window.__fxP, zones = [];
+  const pts = function (l) { return l.map(function (q) { return P(q[0], q[1]); }); };
+  formes.forEach(function (f) {
+    if (!f.creux) return;
+    zones.push({ uid: "zn_ed_m_" + f.uid, type: "masse-sol", level: 0, comble: -0.25, points: pts(f.creux),
+      rampes: f.finCreux ? [{ bord: 3, fin: pts([f.finCreux])[0] }] : [] });
+  });
+  formes.forEach(function (f) {
+    zones.push({ uid: "zn_ed_" + f.uid, type: "eau", level: 0, profondeurEau: f.cran || "genoux", points: pts(f.eau),
+      rampes: f.finEau ? [{ bord: 1, fin: pts([f.finEau])[0] }] : [] });
+  });
+  // Une galerie au niveau du dessous (page à deux niveaux) : il ne compte pour l'eau que s'il porte des données.
+  window.setRoads([0].concat(window.__edDessous ? [-1] : []).map(function (n) {
+    return { uid: "rd_ed_" + n, type: "principal", level: n, points: [P(-48, 0), P(48, 0)] };
+  }));
+  window.setZones(zones);
+}
+async function sectionEauDecoupe(nav) {
+  const nom = "§ 61 terdecies ter ", B = ESA_SOL;
+  console.log("§ 61 terdecies ter — eau à cheval sur un sol abaissé : coupée par sol, découpe exacte");
+  let t = await pageEau(nav, [0], { "0": -10 }, {}, async function () {}), page = t.page;
+  try {
+    // Outils de la page : tir, grille et coupe ; `sol` = le sol des creux (m).
+    const preparer = function (sol) { return page.evaluate(function (q) {
+      window.__edB = q.B;
+      const dans = function (r, x, z) {
+        let o = false;
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+          const p = r[i], q = r[j];
+          if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) o = !o;
+        }
+        return o;
+      };
+      const loin = function (r, x, z) {
+        return r.every(function (p, i) {
+          const q = r[(i + 1) % r.length], dx = q[0] - p[0], dz = q[1] - p[1], l = dx * dx + dz * dz;
+          const k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l));
+          return Math.hypot(p[0] + dx * k - x, p[1] + dz * k - z) > 0.12;
+        });
+      };
+      window.__edTir = function (x, z, y0, dir) {
+        const s = window.__fxP(x, z);
+        return window.KtaVue3D.rayon(s.x, s.y, y0, dir).faces.filter(function (o) {
+          return o.dist > 0.005 && o.famille !== "rubans" && o.famille !== "voile";
+        }).map(function (o) {
+          return { y: +o.y.toFixed(3), dist: +o.dist.toFixed(3), mat: o.mat, famille: o.famille };
+        });
+      };
+      // Sol sec (m) du creux de la forme `f` en x (rampe de son bord ouest comprise).
+      const solCreux = function (f, x) {
+        const x0 = f.finCreux ? f.creux[0][0] : 0;
+        return window.__edB * (f.finCreux ? Math.max(0, Math.min(1, (x - x0) / (f.finCreux[0] - x0))) : 1);
+      };
+      // Coupe est-ouest du siphon `f`, à f.z → { n, bas (plus bas du ciel), remontees (ciel qui remonte avant son plus
+      // bas ou redescend après), mini (plus petit passage), faux [] }.
+      window.__edCoupe = function (f) {
+        const xs = f.eau.map(function (p) { return p[0]; }), l = [], T = window.__edTir;
+        for (let x = Math.min.apply(null, xs) + 0.25; x < Math.max.apply(null, xs) - 0.1; x += 0.25) {
+          const v = T(x, f.z, 0.5, [0, -1, 0]).filter(function (o) { return o.mat === "fondEau"; })[0];
+          const c = v ? T(x, f.z, v.y + 0.05, [0, 1, 0]).filter(function (o) { return o.famille === "plafond"; })[0]
+            : null;
+          l.push({ x: +x.toFixed(2), fond: v ? v.y : null, ciel: c ? c.y : 2.5 });
+        }
+        let k = 0, remontees = 0;
+        l.forEach(function (o, i) { if (o.ciel < l[k].ciel) k = i; });
+        l.forEach(function (o, i) {
+          if (i && (i <= k ? o.ciel > l[i - 1].ciel + 0.02 : o.ciel < l[i - 1].ciel - 0.02)) remontees++;
+        });
+        return { n: l.length, bas: l[k].ciel, remontees: remontees, sansFond: l.filter(function (o) {
+          return o.fond === null; }).length, mini: +Math.min.apply(null, l.map(function (o) {
+          return o.ciel - o.fond; })).toFixed(3), coupe: l.filter(function (o, i) { return i % 4 === 0; }) };
+      };
+      // Grille de points du creux et de l'eau de la forme `f` : première et deuxième faces vues d'en haut jugées selon
+      // le sol où le point tombe → { eauCreux, eauDehors, sec (points jugés), faux [] }.
+      window.__edGrille = function (f, formes) {
+        const out = { eauCreux: 0, eauDehors: 0, sec: 0, faux: [] }, B = window.__edB;
+        const tous = [], creux = formes.map(function (g) { return g.creux; }).filter(Boolean);
+        const eaux = formes.map(function (g) { return g.eau; });
+        creux.concat(eaux).forEach(function (r) { tous.push(r); });
+        const ici = (f.creux || []).concat(f.eau), xs = ici.map(function (p) { return p[0]; });
+        const zs = ici.map(function (p) { return p[1]; });
+        for (let x = Math.min.apply(null, xs) + 0.17; x < Math.max.apply(null, xs); x += 0.83) {
+          for (let z = Math.min.apply(null, zs) + 0.21; z < Math.max.apply(null, zs); z += 0.71) {
+            const ici1 = function (r) { return dans(r, x, z); }, e = eaux.some(ici1), c = creux.some(ici1);
+            if ((!e && !c) || !tous.every(function (r) { return loin(r, x, z); })) continue;
+            const l = window.__edTir(x, z, 1.2, [0, -1, 0]).filter(function (o) { return o.famille !== "plafond"; });
+            const a = l[0] || {}, b = l[1] || {}, sol = c ? solCreux(f, x) : 0;
+            const base = formes.some(function (g) { return g.siphon && ici1(g.eau); }) ? 0 : sol;
+            // À la rive, le fond passe au-dessus de la surface (3 cm sous le sol) : la rive nette.
+            const s = a.mat === "eauVive" ? a : b, fd = s === a ? b : a;
+            const bon = e ? s.mat === "eauVive" && Math.abs(s.y - (base - 0.03)) < 0.006 && fd.mat === "fondEau" &&
+              fd.y < sol + 0.005
+              : Math.abs(a.y - sol) < 0.01 && a.mat !== "eauVive" && a.mat !== "transp" && a.mat !== "eauGalerie";
+            out[e ? (c ? "eauCreux" : "eauDehors") : "sec"]++;
+            if (!bon && out.faux.length < 6) out.faux.push([+x.toFixed(2), +z.toFixed(2), e, c, a, b]);
+          }
+        }
+        return out;
+      };
+    }, { B: sol }); };
+    await preparer(B);
+    const ouvrir = async function (planche, rendu, mode, x) {
+      await page.evaluate(semerEauDecoupe, EAU_DECOUPE[planche]);
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        window.setPlanCielEauVue3D("v3d-checkup-eau", q.mode);
+        window.KtaGalerie.invalider();
+        await window.__fxOuvrir(q.x, 0, 90, 0, q.rendu);
+        K.reglerPortee(100);
+        await window.__fxImages(90);
+        return K.etat().eau;
+      }, { rendu: rendu, mode: mode, x: x === undefined ? -47.5 : x });
+    };
+    const parts = function (E, uid) {
+      const l = E.bassins.filter(function (b) { return b.uid === "zn_ed_" + uid; });
+      return [B, 0].map(function (s) { return l.filter(function (b) { return b.base === s; }).length; });
+    };
+    // 1. Chaque point d'une grille, sur les trois rendus.
+    for (const planche of ["debords", "formes", "bords", "crans", "siphons", "siphonsLongs", "siphonsVoisins",
+      "siphonsBords"]) {
+      const formes = EAU_DECOUPE[planche];
+      for (const rendu of ["galerie", "mixte", "structures"]) {
+        const E = await ouvrir(planche, rendu, "noyee");
+        const g = await page.evaluate(function (l) {
+          return l.map(function (f) { return window.__edGrille(f, l); });
+        }, formes);
+        formes.forEach(function (f, i) {
+          const p = parts(E, f.uid), r = g[i], lieu = planche + ", " + rendu + ", " + f.uid;
+          verifier(p.join() === f.parts.join() && r.faux.length === 0 &&
+            (!f.parts[0] && !f.siphon || r.eauCreux > 0) && (!f.parts[1] || r.eauDehors > 0),
+          nom + lieu + (f.siphon ? " : un seul siphon, surface au sol de la galerie jusque dans le creux ("
+            : " : " + f.parts[0] + " bassin au fond du creux, " + f.parts[1] + " au sol de la galerie, " +
+            "chaque point au sol où il tombe (") + r.eauCreux + " dans le creux, " + r.eauDehors + " dehors, " +
+            r.sec + " à sec)",
+          { parts: p, faux: r.faux, points: [r.eauCreux, r.eauDehors, r.sec] });
+        });
+        if (planche !== "debords") continue;
+        const fr = await page.evaluate(function () { return window.__edTir(-9, 0.3, -0.3, [1, 0, 0])[0] || null; });
+        verifier(!!fr && fr.famille === "sol" && Math.abs(fr.dist - 1) < 0.1,
+          nom + rendu + " : le front du creux reste entre les deux parts (vu du creux, à 1 m)", fr);
+      }
+    }
+    // 1 bis. Noyée à cheval, trois rendus et trois crans : un seul siphon d'un bord à l'autre.
+    const TOUS = [];
+    ["siphons", "siphonsLongs"].forEach(function (planche) {
+      ["galerie", "mixte", "structures"].forEach(function (rendu) {
+        ["toujours", "noyee", "jamais"].forEach(function (mode) { TOUS.push([planche, rendu, mode]); });
+      });
+    });
+    for (const cas of TOUS) {
+      const SIPHONS = EAU_DECOUPE[cas[0]].filter(function (f) { return f.siphon; }), rendu = cas[1], mode = cas[2];
+      const E = await ouvrir(cas[0], rendu, mode);
+      const r = await page.evaluate(function (l) {
+        const T = window.__edTir;
+        return l.map(function (f) {
+          const out = { coupe: window.__edCoupe(f), front: null, mur: null, rideaux: null }, F = f.front;
+          if (F) {
+            // Du creux vers le dehors, à 0,5 m du front : au ras du fond, le front ; au-dessus du fond du dehors, rien.
+            const x = F[0] - 0.5 * F[1], fond = function (u) {
+              return (T(u, f.z, 0.5, [0, -1, 0]).filter(function (o) { return o.mat === "fondEau"; })[0] || {}).y;
+            };
+            const fi = fond(F[0] - 0.1 * F[1]), fo = fond(F[0] + 0.1 * F[1]);
+            out.fonds = [fi, fo];
+            out.front = T(x, f.z, (fi + fo) / 2, [F[1], 0, 0])[0] || null;
+            out.mur = [-0.25, fo + 0.25].map(function (y) {
+              return T(x, f.z, y, [F[1], 0, 0]).filter(function (o) {
+                return o.dist < 1.1 && o.famille !== "plafond"; })[0] || null;
+            });
+          }
+          const xs = f.eau.map(function (p) { return p[0]; }), x0 = Math.min.apply(null, xs);
+          const x1 = Math.max.apply(null, xs), x = (x0 + x1) / 2;
+          out.rideaux = [[1, x1 - x], [-1, x - x0]].map(function (q) {
+            const o = T(x, f.z, 1, [q[0], 0, 0]).filter(function (v) { return v.mat === "eauVive"; })[0];
+            return o ? +(o.dist - q[1]).toFixed(2) : null;
+          });
+          return out;
+        });
+      }, SIPHONS);
+      SIPHONS.forEach(function (f, i) {
+        const o = r[i], c = o.coupe, lieu = "siphon " + f.uid + ", " + rendu + ", « " + mode + " »";
+        const b = E.bassins.filter(function (x) { return x.uid === "zn_ed_" + f.uid; });
+        verifier(b.length === 1 && b[0].base === 0 && b[0].cheval === true && c.sansFond === 0 &&
+          (mode === "jamais" ? b[0].plein === true && c.bas > 2.4
+            : b[0].noyee === true && c.bas < -0.05 && c.remontees === 0 && c.mini > 0.78),
+        nom + lieu + (mode === "jamais" ? " : pleine jusqu'au plafond d'un seul tenant"
+          : " : le plafond descend une seule fois (au plus bas " + c.bas + " m), passage de 0,8 m au moins"),
+        { bassins: b, coupe: c });
+        verifier(!f.front || (!!o.front && o.front.famille === "sol" && Math.abs(o.front.dist - 0.5) < 0.1 &&
+          o.fonds[0] < o.fonds[1] - 0.4 && o.mur.every(function (m) { return !m; })),
+        nom + lieu + " : le front n'est visible qu'entre les deux fonds, sous l'eau ; aucun mur au-dessus",
+        { fonds: o.fonds, front: o.front, mur: o.mur });
+        verifier(mode === "jamais" ? o.rideaux.every(function (d) { return d !== null && Math.abs(d) < 0.05; })
+          : o.rideaux.every(function (d) { return d === null; }),
+        nom + lieu + (mode === "jamais" ? " : aucun rideau d'eau avant ses bords est et ouest"
+          : " : rien au-dessus de la surface"), o.rideaux);
+      });
+    }
+    // Noyée toute dans le creux, débord mince ou étroit : au fond du creux, coupée par sol (siphon sous SA surface).
+    for (const mode of ["toujours", "noyee", "jamais"]) {
+      const E = await ouvrir("siphonsBords", "structures", mode);
+      const l = E.bassins.filter(function (b) { return /^zn_ed_/.test(b.uid || ""); });
+      verifier(l.length === 3 && l.every(function (b) {
+        return b.base === B && !b.cheval && (mode === "jamais" ? b.plein : b.noyee && b.ciel < B - 0.25);
+      }), nom + "« " + mode + " » : Noyée toute dans le creux, débord mince ou étroit (à sec) — siphon au fond du creux",
+      l);
+    }
+    // 2. Ciel des trois crans : hauteur libre et siphon de chaque part, rideau d'une Noyée pleine sur son seul bord.
+    const COEURS = { noyee: [-38, -26], profonde: [-1, 12] };
+    for (const mode of ["toujours", "noyee", "jamais"]) {
+      const E = await ouvrir("crans", "structures", mode);
+      const r = await page.evaluate(function (C) {
+        const T = window.__edTir, out = { rideau: T(-33.5, 0.4, 1, [1, 0, 0]).filter(function (f) {
+          return f.mat === "eauVive"; })[0] || null };
+        Object.keys(C).forEach(function (k) {
+          out[k] = C[k].map(function (x) {
+            const f = T(x, 0.4, -0.7, [0, -1, 0]).filter(function (v) { return v.mat === "fondEau"; })[0] || null;
+            const c = f ? T(x, 0.4, f.y + 0.05, [0, 1, 0]).filter(function (v) {
+              return v.famille === "plafond"; })[0] : null;
+            return { fond: f ? f.y : null, ciel: c ? c.y : null };
+          });
+        });
+        return out;
+      }, COEURS);
+      console.log("    [" + mode + "] " + JSON.stringify(r));
+      const b = function (uid, base) {
+        return E.bassins.filter(function (x) { return x.uid === "zn_ed_" + uid && x.base === base; })[0] || {};
+      };
+      verifier(r.noyee[0].fond < B - 1.1 && r.noyee[1].fond < -1.1 && r.profonde[0].fond < B - 1 &&
+        r.profonde[1].fond < -1, nom + mode + " : chaque part a son fond, sous son sol", r);
+      const libre = function (q) { return q.ciel === null ? null : q.ciel - q.fond; };
+      if (mode === "toujours") {
+        verifier(Math.abs(libre(r.profonde[0]) - (2.5 - B)) < 0.06 && Math.abs(libre(r.profonde[1]) - 2.5) < 0.06,
+          nom + "« Toujours » : le plafond suit le fond de chaque part (hauteur libre du creux, de la galerie)",
+          r.profonde);
+      } else {
+        verifier(r.profonde.every(function (q) { return q.ciel === null || q.ciel >= 2.45; }),
+          nom + mode + " : au-dessus de l'eau à l'air, le plafond du lieu sur les deux parts", r.profonde);
+      }
+      if (mode !== "jamais") {
+        verifier(Math.abs(r.noyee[0].ciel - r.noyee[1].ciel) < 0.03 && r.noyee[0].ciel < -0.05 &&
+          r.noyee.every(function (q) { return libre(q) >= 0.78; }),
+        nom + mode + " : Noyée à cheval, le même ciel des deux côtés du front, sous la surface de la galerie",
+        r.noyee);
+      } else {
+        verifier(b("noyee", 0).plein === true && b("noyee", 0).cheval === true && !!r.rideau &&
+          Math.abs(r.rideau.dist - 13.5) < 0.1,
+        nom + "« Jamais » : Noyée pleine d'un seul tenant, aucun rideau d'eau au front (le premier au bord est)",
+        { bassins: E.bassins, rideau: r.rideau });
+      }
+      verifier(b("profonde", 0).partages > 0 && b("profonde", B).partages === 0 && b("voisine", 0).partages > 0,
+        nom + mode + " : la part au sol de la galerie fait un seul plan d'eau avec l'eau voisine du même sol, " +
+        "jamais la part du creux", E.bassins.map(function (x) { return [x.uid, x.base, x.partages]; }));
+    }
+    const nn = await page.evaluate(async function () {
+      window.setPlanNiveauxNoyes("v3d-checkup-eau", { "0": true });
+      await window.__fxOuvrir(-26, 0, 90, 0, "structures");
+      const e = window.KtaVue3D.etat().eau;
+      window.setPlanNiveauxNoyes("v3d-checkup-eau", { "0": false });
+      return { bassins: e.bassins.length, sous: e.sous };
+    });
+    verifier(nn.bassins === 0 && nn.sous === true, nom + "niveau noyé : la case l'emporte sur les deux parts", nn);
+    // 3. Rampes du creux et pentes de l'eau, à cheval : la rampe à sec entre les deux parts (r), rien de plat sous
+    // l'eau et la nappe sur cette seule part (n), pente de l'eau sur son bord est : elle descend dans la part dehors,
+    // le front et les autres bords à pic des deux côtés (p).
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const r = await page.evaluate(async function (rendu) {
+        const P = window.__fxP, T = window.__edTir, zones = [];
+        const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+        const poser = function (id, creux, rampesCreux, eau, rampesEau) {
+          zones.push({ uid: "zn_ed_m_" + id, type: "masse-sol", level: 0, comble: -0.25, points: rect(creux[0], -4,
+            creux[1], 4), rampes: rampesCreux });
+          zones.push({ uid: "zn_ed_" + id, type: "eau", level: 0, profondeurEau: "genoux", points: rect(eau[0], -1.5,
+            eau[1], 1.5), rampes: rampesEau });
+        };
+        poser("r", [-40, -26], [{ bord: 3, fin: P(-34, 0) }], [-46, -29], []);
+        poser("n", [-16, -6], [{ bord: 3 }], [-21, -9], []);
+        poser("p", [6, 16], [], [10, 24], [{ bord: 1, fin: P(18, 0) }]);
+        window.setZones(zones);
+        await window.__fxOuvrir(-47.5, 0, 90, 0, rendu);
+        window.KtaVue3D.reglerPortee(100);
+        await window.__fxImages(90);
+        const vus = {};
+        [-43, -37.5, -31.5, -18.5, -12, 13, 15.7, 16.3, 17, 21].forEach(function (x) {
+          vus[x] = T(x, 0.3, 1.2, [0, -1, 0]).filter(function (o) { return o.famille !== "plafond"; }).slice(0, 2);
+        });
+        return { vus: vus, bassins: window.KtaVue3D.etat().eau.bassins.map(function (b) { return [b.uid, b.base]; }) };
+      }, rendu);
+      const v = function (x) { return r.vus[x][0] || {}; }, fond = function (x) {
+        return (r.vus[x].filter(function (o) { return o.mat === "fondEau"; })[0] || {}).y;
+      };
+      const compte = function (id) {
+        const l = r.bassins.filter(function (b) { return b[0] === "zn_ed_" + id; }).map(function (b) { return b[1]; });
+        return [B, 0].map(function (s) { return l.filter(function (y) { return y === s; }).length; }).join();
+      };
+      const pres = function (a, b) { return Math.abs(a - b) < 0.02; };
+      verifier(compte("r") === "1,1" && v(-43).mat === "eauVive" && pres(v(-43).y, -0.03) &&
+        v(-31.5).mat === "eauVive" && pres(v(-31.5).y, B - 0.03) &&
+        ["eauVive", "transp", "eauGalerie"].indexOf(v(-37.5).mat) < 0 && pres(v(-37.5).y, B * 2.5 / 6),
+      nom + rendu + " : creux à rampe — un bassin au sol du niveau, un au fond plat, la rampe à sec entre les deux", r);
+      verifier(compte("n") === "0,1" && v(-18.5).mat === "eauVive" && (v(-12).mat === "transp" ||
+        v(-12).mat === "eauGalerie") && pres(v(-12).y, B * 0.4 + 0.04),
+      nom + rendu + " : creux sans fond plat — un bassin au sol du niveau, la nappe sur la seule part de la rampe", r);
+      verifier(compte("p") === "1,1" && pres(fond(13), B - 0.6) && pres(fond(15.7), B - 0.6) &&
+        pres(fond(16.3), -0.6) && pres(fond(17), -0.6) && Math.abs(fond(21) + 0.3) < 0.05,
+      nom + rendu + " : pente de l'eau à cheval — elle descend dans la part dehors, le front à pic des deux côtés", r);
+    }
+    // 4. À pied (mixte) : du sol du niveau dans la part dehors, par le front dans celle du creux, puis retour.
+    const marche = function (x, cap, m) {
+      return page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        if (q.x !== null) { await window.__fxOuvrir(q.x, 0, q.cap, 0, "mixte"); await window.__fxImages(30); }
+        else { K.tourner(q.cap - K.etat().cap); await window.__fxImages(10); }
+        const lire = function () {
+          const e = K.etat();
+          return { x: window.__fxRel(e.pos)[0], sol: e.masses.sol, y: e.cameraY, sous: e.eau.sous,
+            chutes: e.masses.chutes, montees: e.masses.montees, derniere: e.masses.derniereMontee,
+            ici: e.eau.ici ? e.eau.ici.uid : null };
+        };
+        const avant = lire();
+        await window.__eauMarcher(q.m);
+        const apres = lire(), y = window.__eauPas.map(function (p) { return p.y; });
+        let saut = 0;
+        for (let i = 1; i < y.length; i++) saut = Math.max(saut, Math.abs(y[i] - y[i - 1]));
+        return { avant: avant, apres: apres, saut: +saut.toFixed(3), pas: window.__eauPas.map(function (p) {
+          return [p.x, p.sol, +p.y.toFixed(3), p.sous]; }) };
+      }, { x: x, cap: cap, m: m });
+    };
+    await ouvrir("debords", "mixte", "noyee", -4);
+    const w1 = await marche(-4, 270, 5.8);
+    console.log("    [entrer] " + JSON.stringify([w1.avant, w1.apres, w1.saut, w1.pas.slice(36, 50)]));
+    verifier(w1.apres.ici === "zn_ed_d62" && w1.apres.sol < B - 0.2 && w1.apres.chutes === w1.avant.chutes &&
+      w1.apres.montees === w1.avant.montees && w1.saut <= 0.2 && Math.abs(w1.apres.y - w1.apres.sol - 1.6) < 0.05,
+    nom + "à pied, d'une part à l'autre en descendant le front : la caméra plonge (" + w1.saut + " m au plus par " +
+      "0,1 m), aucune chute comptée", { avant: w1.avant, apres: w1.apres, saut: w1.saut });
+    const w2 = await marche(null, 90, 7);
+    console.log("    [sortir] " + JSON.stringify([w2.avant, w2.apres, w2.saut, w2.pas.slice(10, 34)]));
+    verifier(w2.apres.x > -4.5 && Math.abs(w2.apres.sol) < 0.01 && w2.apres.montees === w2.avant.montees + 1 &&
+      w2.apres.chutes === w2.avant.chutes && !!w2.apres.derniere && Math.abs(w2.apres.derniere.h + B) < 0.12 &&
+      w2.saut <= 0.25 && Math.abs(w2.apres.y - 1.6) < 0.05,
+    nom + "à pied, en remontant le front : hissé d'une part à l'autre (une montée de 0,6 m), puis à pied hors de l'eau",
+    { avant: w2.avant, apres: w2.apres, saut: w2.saut });
+    // 4 bis. À pied dans une Noyée à cheval : par deux fronts loin des bords (la tête passe chacun sous l'eau), par la
+    // traversée et le petit creux (fronts à mi-berge), par la rampe ; la tête passe sous l'eau une fois et n'en ressort
+    // qu'en approchant de l'autre bord. [forme, départ, cap, mètres, montées attendues, planche]
+    for (const w of [["long", -11, 270, 32, 1, "siphonsLongs"], ["travers", -31, 270, 19, 1, "siphons"],
+      ["entoure", -1, 270, 15, 1, "siphons"], ["rampe", -1, 90, 14, 0, "siphons"]]) {
+      await ouvrir(w[5], "mixte", "noyee", w[1]);
+      const r = await marche(w[1], w[2], w[3]);
+      const f = EAU_DECOUPE[w[5]].filter(function (g) { return g.uid === w[0]; })[0];
+      const sous = r.pas.map(function (p) { return p[3]; }), i0 = sous.indexOf(true), i1 = sous.lastIndexOf(true);
+      const trou = sous.slice(i0, i1 + 1).filter(function (s) { return !s; }).length;
+      const longueur = i0 < 0 ? 0 : Math.abs(r.pas[i1][0] - r.pas[i0][0]);
+      const x = f.creux.map(function (p) { return p[0]; }), c0 = Math.min.apply(null, x), c1 = Math.max.apply(null, x);
+      const dedans = r.pas.filter(function (p) { return p[0] > c0 + 0.1 && p[0] < c1 - 0.1 && p[3]; });
+      const haut = Math.max.apply(null, r.pas.slice(i0, i1 + 1).map(function (p) { return p[2]; }));
+      console.log("    [" + w[0] + "] " + JSON.stringify([r.avant, r.apres, r.saut, longueur, haut,
+        r.pas.filter(function (p, i) { return i % 6 === 0; })]));
+      const fronts = w[0] !== "long" || r.pas.every(function (p) {
+        return p[0] < c0 - 1.5 || p[0] > c1 + 1.5 || (p[3] === true && p[2] < -0.3); });
+      verifier(i0 > 0 && trou === 0 && longueur > 2.5 && dedans.length > 10 && r.apres.sous === false && fronts &&
+        r.saut <= 0.2 &&
+        r.apres.chutes === r.avant.chutes && r.apres.montees === r.avant.montees + w[4] &&
+        Math.abs(r.apres.y - r.apres.sol - 1.6) < 0.06,
+      nom + "à pied, siphon " + w[0] + " : sous l'eau d'un trait (" + longueur.toFixed(1) + " m), sans que la tête " +
+        "en sorte, caméra sans saut (" + r.saut + " m au plus par 0,1 m), " + w[4] + " montée, aucune chute",
+      { avant: r.avant, apres: r.apres, saut: r.saut, trou: trou, longueur: longueur });
+    }
+    // 5. Coût : contours de 300 sommets, creux et eau.
+    const cout = await page.evaluate(async function () {
+      const P = window.__fxP, tour = function (cx, rx, rz, a, n) {
+        const l = [];
+        for (let i = 0; i < n; i++) {
+          const t = i / n * 2 * Math.PI, k = 1 + 0.03 * Math.sin(a * t);
+          l.push(P(cx + rx * k * Math.cos(t), rz * k * Math.sin(t)));
+        }
+        return l;
+      };
+      window.setZones([
+        { uid: "zn_ed_m_300", type: "masse-sol", level: 0, comble: -0.25, points: tour(-3, 9, 6, 37, 300) },
+        { uid: "zn_ed_300", type: "eau", level: 0, profondeurEau: "profonde", points: tour(5, 9, 5, 41, 300) }]);
+      const M = window.KtaMasseSol, sc = window.APP_CONFIG.scale, z = window.getZones();
+      let ms = null;
+      if (M.decouper) {
+        const a = M.anneau(z[1].points, sc), b = M.anneau(z[0].points, sc), t0 = performance.now();
+        for (let i = 0; i < 10; i++) M.decouper(a, b);
+        ms = (performance.now() - t0) / 10;
+      }
+      await window.__fxOuvrir(-20, 0, 90, 0, "structures");
+      const e = window.KtaVue3D.etat();
+      return { decoupe: ms === null ? null : +ms.toFixed(1), eau: e.eau.ms, bassins: e.eau.bassins.map(function (b) {
+        return [b.base, b.fond]; }) };
+    });
+    console.log("    [coût, 300 + 300 sommets] " + JSON.stringify(cout));
+    verifier(cout.decoupe !== null && cout.decoupe < 60 && cout.bassins.length >= 2,
+      nom + "contours de 300 sommets : une découpe en " + cout.decoupe + " ms (60 permises), à la construction " +
+      "seulement", cout);
+    if (CAPTURES) await capturesEauDecoupe(page);
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+    // 6. Niveau du dessous tout près (son plafond à 0,75 m sous le sol, 0,3 m de roche gardés ; creux borné de même, à
+    // −0,45 m) : le siphon à cheval garde sa surface ; son fond,
+    // borné des deux côtés du front, est dans le creux celui du creux.
+    await t.ctx.close();
+    t = await pageEau(nav, [0, -1], { "0": -10, "-1": -13.25 }, {}, async function () {});
+    page = t.page;
+    await preparer(-0.45);
+    await page.evaluate(function () { window.__edDessous = true; });
+    for (const rendu of ["mixte", "structures"]) {
+      const E = await ouvrir("siphons", rendu, "noyee");
+      const r = await page.evaluate(function (l) {
+        return l.map(function (f) { return { g: window.__edGrille(f, l), c: window.__edCoupe(f) }; });
+      }, EAU_DECOUPE.siphons);
+      EAU_DECOUPE.siphons.forEach(function (f, i) {
+        const b = E.bassins.filter(function (x) { return x.uid === "zn_ed_" + f.uid; }), c = r[i].c;
+        const bas = Math.min.apply(null, c.coupe.map(function (o) { return o.fond; }));
+        verifier(b.length === 1 && b[0].cheval === true && b[0].borne === true && r[i].g.faux.length === 0 &&
+          r[i].g.eauCreux > 0 && bas > -0.455 && c.remontees === 0 && c.mini > 0.78,
+        nom + "niveau du dessous proche, " + rendu + ", siphon " + f.uid + " : fond borné (au plus bas " + bas +
+          " m), surface au sol de la galerie partout", { bassins: b, faux: r[i].g.faux, coupe: c });
+      });
+    }
+    verifier(t.erreurs.length === 0, nom + "deux niveaux : aucune erreur de page", t.erreurs.slice(0, 4));
+  } catch (err) {
+    pb(nom + "exception du harnais : " + (err && err.message));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
+// Captures du § 61 terdecies ter (KTA_V3D_CAPTURES ; relevé fictif ; KTA_V3D_CAP_PREFIXE) : parts de l'eau de chaque
+// côté du front, formes en L, traversée, trou, Noyée ; à hauteur d'yeux et en vue d'édition, PC 1024 puis 390 px.
+async function capturesEauDecoupe(page) {
+  const vues = [["d62-dehors", "debords", -4, 1, 270, "structures", 0],
+    ["d62-creux", "debords", -13, 1, 90, "structures", 0],
+    ["d62-galerie", "debords", -4, 0, 270, "galerie", 0], ["debords-edition", "debords", -8, 0, 0, "structures", 1],
+    ["travers", "formes", -12, 1, 90, "structures", 0], ["formes-edition-o", "formes", -30, 0, 0, "structures", 1],
+    ["formes-edition-e", "formes", 25, 0, 0, "structures", 1], ["trou", "formes", 31, 1, 90, "structures", 0],
+    ["biais-edition", "bords", 20, 0, 0, "structures", 1], ["noyee", "crans", -18, 1, 270, "structures", 0]];
+  const siphons = [["bord", -31, 0.5, 270, "structures", 0], ["galerie", -31, 0.5, 270, "galerie", 0],
+    ["creux", -40, 0.5, 90, "structures", 0], ["dehors", -36, 0.5, 270, "structures", 0],
+    ["rideau", 13.2, 0.5, 270, "structures", 0], ["edition", -24, 0, 0, "structures", 1]];
+  ["noyee", "toujours", "jamais"].forEach(function (mode) {
+    siphons.forEach(function (v) {
+      if (mode === "toujours" && v[0] !== "bord") return;
+      vues.push(["siphon-" + v[0] + "-" + mode, "siphons"].concat(v.slice(1), mode));
+    });
+  });
+  const prefixe = (process.env.KTA_V3D_CAP_PREFIXE || "apres") + "-eau-decoupe-";
+  for (const taille of [[1024, 768], [390, 844]]) {
+    await page.setViewportSize({ width: taille[0], height: taille[1] });
+    for (const v of vues) {
+      await page.evaluate(semerEauDecoupe, EAU_DECOUPE[v[1]]);
+      await page.evaluate(async function (q) {
+        const K = window.KtaVue3D;
+        window.setPlanCielEauVue3D("v3d-checkup-eau", q.mode);
+        await window.__fxOuvrir(q.x, q.z, q.cap, 0, q.rendu);
+        if (q.edition) { K.basculerVue(); K.zoomer(2.2); }
+        await window.__fxImages(40);
+        window.__eauToasts();
+      }, { x: v[2], z: v[3], cap: v[4], rendu: v[5], edition: v[6], mode: v[7] || "noyee" });
+      await page.waitForTimeout(500);
+      await capture(page, prefixe + taille[0] + "-" + v[0]);
+      if (v[6]) await page.evaluate(function () { window.KtaVue3D.basculerVue(); });
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
 }
 
 // ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
@@ -26749,7 +27337,7 @@ async function sectionCapture(nav) {
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
-      SEUL === "eau-creux-bord" ||
+      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -33361,6 +33949,7 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "ciel-eau") await sectionCielEau(nav);
     if (!SEUL || SEUL === "eau-sol-abaisse") await sectionEauSolAbaisse(nav);
     if (!SEUL || SEUL === "eau-sol-abaisse" || SEUL === "eau-creux-bord") await sectionEauCreuxBord(nav);
+    if (!SEUL || SEUL === "eau-decoupe") await sectionEauDecoupe(nav);
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);

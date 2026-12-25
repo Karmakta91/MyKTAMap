@@ -300,6 +300,32 @@ function charger(win, fichiers) {
       t("chevrons d'une eau : pente sans fin sur la berge de son cran (6,92 m), une masse au sol sur toute la zone",
         Math.abs(M.bergeEau(1.5) - 6.9245) < 1e-3 && ce.length > 0 && xMax(ce) <= 69.3 && xMax(cm) > 75,
         { eau: xMax(ce), masse: xMax(cm) });
+      // Découpe exacte (decouper) : aires des morceaux, m².
+      const R = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+      const S = (r) => r.reduce((s, p, i) => {
+        const q = r[(i + 1) % r.length];
+        return s + p[0] * q[1] - q[0] * p[1];
+      }, 0) / 2;
+      const D = (a, b) => {
+        const d = M.decouper(a, b);
+        return [d.dedans, d.dehors].map(l => l.map(r => +S(r).toFixed(1)).sort((x, y) => x - y));
+      };
+      const L = [[0, 0], [6, 0], [6, 2], [2, 2], [2, 6], [0, 6]];
+      const P2 = R(0, 0, 10, 4), D2 = (b) => D(P2, b);
+      t("decouper : à cheval, traversée, disjointes, dans un sens comme dans l'autre",
+        J(D2(R(6, -1, 12, 5))) === J([[16], [24]]) && J(D2(R(4, -1, 6, 5))) === J([[8], [16, 16]]) &&
+        J(D2(R(20, 0, 22, 4))) === J([[], [40]]) && J(D2(R(6, -1, 12, 5).reverse())) === J([[16], [24]]) &&
+        J(D(P2.slice().reverse(), R(6, -1, 12, 5))) === J([[16], [24]]), D2(R(4, -1, 6, 5)));
+      t("decouper : deux contours concaves (L et C), plusieurs morceaux",
+        J(D(L, [[1, 1], [8, 1], [8, 8], [1, 8], [1, 5], [5, 5], [5, 3], [1, 3]])) === J([[1, 6], [13]]));
+      t("decouper : même contour, bord commun, accolées, sommets à 0,5 mm du bord — aucun morceau fantôme",
+        J(D2(P2)) === J([[40], []]) && J(D2(R(-3, 0, 4, 4))) === J([[16], [24]]) &&
+        J(D2(R(10, 0, 14, 4))) === J([[], [40]]) &&
+        J(D2(R(-0.0005, 0.0004, 10.0005, 4.0004))) === J([[40], []]), [D2(P2), D2(R(-3, 0, 4, 4))]);
+      const trou = M.decouper(P2, R(4, 1, 6, 3)), h = trou.dehors[0] || [];
+      t("decouper : B tout entier dans A → un trou, relié par un aller-retour marqué (ponts)",
+        J(D2(R(4, 1, 6, 3))) === J([[4], [36]]) && (h.ponts || []).filter(Boolean).length === 2 &&
+        !trou.dedans[0].ponts && J(M.ponts(h)) === J(h.ponts), h.ponts);
       t("berge de l'eau : la vue 3D lit la table de masseSol.js (BERGE_EAU), aucune copie",
         /const BERGE = window\.KtaMasseSol\.BERGE_EAU;/.test(lire("js/vue3dEau.js")) &&
         !/flaque: 0\.15/.test(lire("js/vue3dEau.js")));

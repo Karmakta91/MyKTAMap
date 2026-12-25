@@ -13,7 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _poseEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
@@ -351,18 +351,19 @@
     }
     // Geste d'un passage (_majGeste) : la caméra descend ou monte dans le volume ; galerie inclinée : sur sa pente.
     const sol = _solAffiche(_solPlace());
-    // 🩸 Chute ou montée en cours (_pas) : l'abaissement de l'œil (vide de la place d'ARRIVÉE) suit la même fraction
-    // que le sol affiché, depuis celui du départ (ch.b0) ; appliqué d'un coup, l'œil plongeait (ou se redressait)
-    // avant que la caméra ne monte (ou ne tombe) : la hauteur de la caméra est monotone sur toute l'animation.
+    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
+    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
+    if (e.vue === "plongee") e.dansEau = null;
+    else baisse += _teteSousEau(x, z, baisse);
+    // 🩸 Chute ou montée en cours (_pas) : l'abaissement de l'œil (vide et eau de la place d'ARRIVÉE) suit la même
+    // fraction que le sol affiché, depuis celui du départ (ch.b0) ; appliqué d'un coup, l'œil plongeait (ou se
+    // redressait) avant que la caméra ne monte (ou ne tombe) : la hauteur de la caméra est monotone sur toute
+    // l'animation.
     const ch = e.chute;
     if (ch && Math.abs(ch.vers - ch.de) > 1e-6) {
       const fr = Math.max(0, Math.min(1, (sol - ch.de) / (ch.vers - ch.de)));
       baisse = ch.b0 + (baisse - ch.b0) * fr;
     }
-    // Eau profonde : la tête plonge avec le fond (vue3dEau.js > _teteSousEau), jamais au ras de l'eau ; le plus bas
-    // des deux abaissements (ciel d'une noyée, plongée), sans les ajouter.
-    if (e.vue === "plongee") e.dansEau = null;
-    else baisse += _teteSousEau(x, z, baisse);
     e.baisse = baisse;
     let dy = (e.dy || 0) - baisse + sol;
     // Dans l'eau, la hauteur d'yeux est lissée (berge raide d'une zone courte : vue3dEau.js > _lisserOeilEau).
@@ -960,13 +961,17 @@
   // de plus de MASSE.marche (contrat de _pas).
   function _chuteDepuis(s0) {
     const e = _e, s1 = _solPlace();
-    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas ;
-    // entré par un bord à pic, la caméra plonge (vue3dEau.js > _lisserOeilEau). ⚠️ contrat (décision produit) : sorti
-    // de l'eau par un bord à pic (eau à pentes posées), hissé comme sur un front de sol abaissé — la montée ci-dessous,
-    // l'œil lissé de l'eau oublié (sinon il traînerait derrière la montée).
-    const ici = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
-    if ((ici && ici.eau) || (e.dansEau && !(s1 - s0 > MASSE.marche))) return;
-    if (e.dansEau) e.oeilEau = null;
+    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas, tant
+    // qu'on reste dans des eaux posées au même sol ; entré dans l'eau d'un pas depuis plus haut (bord à pic, front du
+    // creux qui la porte, part de la même eau dehors), la caméra plonge (vue3dEau.js > _lisserOeilEau). ⚠️ contrat
+    // (décision produit) : sorti de l'eau par un bord à pic, ou remonté par le front d'un creux jusqu'à une eau posée
+    // plus haut (ou dans un même siphon : e.poseEau, _teteSousEau), hissé comme sur un front de sol abaissé ; sorti
+    // par un front qui descend, la chute — l'œil lissé de l'eau oublié (sinon il traînerait derrière).
+    const avant = e.dansEau, q = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
+    const ici = q && q.eau ? q : null;
+    const pose = ici ? _poseEau(ici, e.pos.x / e.sc, e.pos.y / e.sc) : 0;
+    if (ici && ((avant && e.poseEau === pose) || !(s1 - s0 > MASSE.marche))) return;
+    if (avant && Math.abs(s1 - s0) > MASSE.marche) e.oeilEau = null;
     if (s0 - s1 > MASSE.marche) {
       const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
       e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
