@@ -791,11 +791,7 @@ html.kta-credits-masques .kta-osm-home-footer { display: none !important; }
 }
 .kta-readme-modal-close:hover {
   color: var(--kta-texte);
-  background: rgba(255,255,255,0.08);
-}
-html.kta-theme-light .kta-readme-modal-close:hover {
-  color: #1a1f2e;
-  background: rgba(0,0,0,0.06);
+  background: var(--kta-light-voile, rgba(255,255,255,0.08));
 }
 /* ⚠️ Convention : les cibles « au doigt » s'agrandissent sous @media (any-pointer: coarse), jamais par un seuil
    de largeur. 🩸 any-pointer et non pointer : une tablette à laquelle on branche une souris ou un trackpad
@@ -873,9 +869,9 @@ html.kta-theme-light .kta-readme-modal-close:hover {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  background: rgba(255,255,255,0.07);
+  background: var(--kta-light-bg-elevated, rgba(255,255,255,0.07));
   color: var(--kta-texte-2);
-  border: 1px solid rgba(255,255,255,0.12);
+  border: 1px solid var(--kta-light-border-strong, rgba(255,255,255,0.12));
   transition: opacity 0.15s, background 0.15s;
 }
 .kta-btn:hover { opacity: 0.85; }
@@ -883,27 +879,27 @@ html.kta-theme-light .kta-readme-modal-close:hover {
 
 .kta-btn-primary {
   background: var(--kta-primaire);
-  color: #fff;
+  color: var(--kta-sur-primaire);
   border: none;
 }
 
 .kta-btn-ghost {
-  background: rgba(255,255,255,0.07);
+  background: var(--kta-light-voile, rgba(255,255,255,0.07));
   color: var(--kta-texte-2);
-  border: 1px solid rgba(255,255,255,0.12);
+  border: 1px solid var(--kta-light-border-strong, rgba(255,255,255,0.12));
 }
 
 /* ⚠️ Déclaré AVANT .kta-btn-danger : un bouton « secondary danger » garde le rouge. */
 .kta-btn-secondary {
-  background: rgba(255,255,255,0.07);
+  background: var(--kta-light-bg-elevated, rgba(255,255,255,0.07));
   color: var(--kta-texte-2);
-  border: 1px solid rgba(255,255,255,0.14);
+  border: 1px solid var(--kta-light-border-strong, rgba(255,255,255,0.14));
 }
 
 .kta-btn-danger {
-  background: #8b1a1a;
-  color: #ffd0d0;
-  border: 1px solid #c0392b;
+  background: var(--kta-light-erreur-fond, #8b1a1a);
+  color: var(--kta-light-erreur, #ffd0d0);
+  border: 1px solid var(--kta-light-erreur-bord, #c0392b);
 }
 .kta-btn-danger:hover {
   background: #c0392b;
@@ -2236,7 +2232,7 @@ body.kta-refonte-v1 .kta-refonte-counter-histoire .kta-refonte-counter-icon {
 .kta-sortie-alternatives {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #2a3142;
+  border-top: 1px solid var(--kta-light-border, #2a3142);
 }
 .kta-sortie-alt-toggle {
   -webkit-appearance: none;
@@ -2266,8 +2262,8 @@ body.kta-refonte-v1 .kta-refonte-counter-histoire .kta-refonte-counter-icon {
   display: block;
   width: 100%;
   text-align: left;
-  background: rgba(140, 180, 255, 0.06);
-  border: 1px solid rgba(140, 180, 255, 0.20);
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.06));
+  border: 1px solid var(--kta-light-accent-hover, rgba(140, 180, 255, 0.20));
   border-radius: 5px;
   color: var(--kta-texte-2);
   font-size: 13px;
@@ -2298,21 +2294,9 @@ body.kta-refonte-v1 .kta-refonte-counter-histoire .kta-refonte-counter-icon {
 }
 
 /* Thème clair */
-html.kta-theme-light .kta-sortie-principal {
-  background: rgba(220, 38, 38, 0.08) !important;
-  border-color: rgba(220, 38, 38, 0.35) !important;
-}
 html.kta-theme-light .kta-sortie-niveau {
   color: #1d4ed8 !important;
   background: rgba(29, 78, 216, 0.10) !important;
-}
-html.kta-theme-light .kta-sortie-alt-item {
-  background: rgba(161, 110, 16, 0.08) !important;
-  border-color: rgba(161, 110, 16, 0.30) !important;
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-sortie-alternatives {
-  border-top-color: var(--kta-light-border) !important;
 }
 
 /* Modale Mode Histoire : structure kta-readme-modal-* */
@@ -2328,8 +2312,8 @@ html.kta-theme-light .kta-sortie-alternatives {
   display: flex;
   gap: 4px;
   padding: 8px 16px 0;
-  border-bottom: 1px solid #2a3142;
-  background: var(--kta-surface);
+  border-bottom: 1px solid var(--kta-light-border, #2a3142);
+  background: var(--kta-light-bg-deep, var(--kta-surface));
 }
 .kta-histoire-tab {
   padding: 8px 16px;
@@ -2344,13 +2328,13 @@ html.kta-theme-light .kta-sortie-alternatives {
 }
 .kta-histoire-tab:hover {
   color: var(--kta-texte-2);
-  background: rgba(140, 180, 255, 0.08);
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.08));
 }
 .kta-histoire-tab-active {
-  color: var(--kta-accent-texte);
-  border-color: #2a3142;
-  background: var(--kta-fond);
-  border-bottom: 1px solid #0a0d18;
+  color: var(--kta-light-avert, var(--kta-accent-texte));
+  border-color: var(--kta-light-border, #2a3142);
+  background: var(--kta-light-bg-elevated, var(--kta-fond));
+  border-bottom: 1px solid var(--kta-light-bg-elevated, #0a0d18);
   margin-bottom: -1px;
   font-weight: 600;
 }
@@ -2420,8 +2404,8 @@ html.kta-theme-light .kta-sortie-alternatives {
   flex-wrap: wrap;
   margin-bottom: 6px;
   padding: 6px 8px;
-  background: rgba(140, 180, 255, 0.04);
-  border: 1px solid #2a3142;
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.04));
+  border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px 6px 0 0;
 }
 .kta-md-tb-btn {
@@ -2436,11 +2420,11 @@ html.kta-theme-light .kta-sortie-alternatives {
   min-width: 28px;
 }
 .kta-md-tb-btn:hover {
-  background: rgba(140, 180, 255, 0.12);
-  border-color: #2a3142;
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.12));
+  border-color: var(--kta-light-border, #2a3142);
 }
 .kta-md-tb-btn:active {
-  background: rgba(140, 180, 255, 0.20);
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.20));
 }
 
 /* Mode lecture : rendu Markdown */
@@ -2526,8 +2510,8 @@ html.kta-theme-light .kta-sortie-alternatives {
   flex-wrap: wrap;
   margin-bottom: 8px;
   padding: 8px 12px;
-  background: rgba(140, 180, 255, 0.05);
-  border: 1px solid #2a3142;
+  background: var(--kta-light-accent-bg, rgba(140, 180, 255, 0.05));
+  border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px;
 }
 .kta-histoire-pdf-meta {
@@ -2544,8 +2528,8 @@ html.kta-theme-light .kta-sortie-alternatives {
   flex: 1;
   overflow: hidden;
   position: relative;
-  background: var(--kta-fond);
-  border: 1px solid #2a3142;
+  background: var(--kta-light-bg-deep, var(--kta-fond));
+  border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px;
 }
 .kta-histoire-pdf-iframe {
@@ -2976,7 +2960,7 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   color: var(--kta-texte);
   border-radius: 14px;
   border: 1px solid var(--kta-bordure);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+  box-shadow: 0 12px 40px var(--kta-light-shadow, rgba(0,0,0,0.6));
   padding: 24px 22px 20px;
   max-width: 360px;
   width: 100%;
@@ -2998,18 +2982,18 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   font-size: 17px;
   font-weight: 700;
   margin-bottom: 12px;
-  color: #fff;
+  color: var(--kta-light-text, #fff);
 }
 
 .kta-modal-texte {
   font-size: 13px;
   line-height: 1.6;
-  color: #a0aabb;
+  color: var(--kta-light-text, #a0aabb);
   margin-bottom: 20px;
 }
 
 .kta-modal-texte strong {
-  color: #ffb3b3;
+  color: var(--kta-light-erreur, #ffb3b3);
 }
 
 .kta-modal-actions {
@@ -3182,7 +3166,7 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   position: fixed;
   inset: 0;
   z-index: 99999;
-  background: rgba(5, 8, 15, 0.88);
+  background: var(--kta-light-fond-fenetre, rgba(5, 8, 15, 0.88));
   display: flex;
   /* `safe center` : une boîte plus haute que le viewport s'aligne en haut au lieu d'être coupée
      (mobile portrait + safe-area + contenu dense). Vaut pour toutes les modales. */
@@ -3198,9 +3182,9 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 
 .kta-readme-modal-boite {
   background: var(--kta-surface);
-  border: 1px solid var(--kta-bordure);
+  border: 1px solid var(--kta-light-border-strong, var(--kta-bordure));
   border-radius: 14px;
-  box-shadow: 0 16px 48px rgba(0,0,0,0.65);
+  box-shadow: 0 16px 48px var(--kta-light-shadow, rgba(0,0,0,0.65));
   width: min(960px, 96vw);
   /* vh puis dvh : sur iOS PWA (cover), dvh = écran physique entier.
      max-height et non height : une modale courte prend sa taille naturelle, une longue plafonne et défile
@@ -3244,18 +3228,19 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   padding: 14px 18px 12px;
   border-bottom: 1px solid var(--kta-bordure);
   flex-shrink: 0;
+  background-color: var(--kta-light-bg-deep, transparent);
 }
 
 .kta-readme-modal-titre {
   font-size: 15px;
   font-weight: 700;
-  color: var(--kta-interaction);
+  color: var(--kta-light-text, var(--kta-interaction));
   letter-spacing: 0.04em;
   flex: 1;
 }
 /* Conditions d'utilisation : titre doré (charte : titres en accent), le bleu reste celui des modales d'aide. */
 #kta-legal-gate-overlay .kta-readme-modal-titre,
-#kta-legal-full-overlay .kta-readme-modal-titre { color: var(--kta-accent-texte); }
+#kta-legal-full-overlay .kta-readme-modal-titre { color: var(--kta-light-text, var(--kta-accent-texte)); }
 
 /* Bouton bascule du sommaire (à gauche du titre) */
 .kta-readme-toc-toggle-btn {
@@ -3309,14 +3294,6 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   background: rgba(244, 197, 66, 0.22);
   border-color: rgba(244, 197, 66, 0.55);
   transform: scale(1.05);
-}
-html.kta-theme-light .kta-readme-tutorial-btn {
-  background: rgba(161, 110, 16, 0.10) !important;
-  border-color: rgba(161, 110, 16, 0.45) !important;
-  color: #6b4d10 !important;
-}
-html.kta-theme-light .kta-readme-tutorial-btn:hover {
-  background: rgba(161, 110, 16, 0.22) !important;
 }
 
 /* Langue de la doc : menu déroulant, accent bleu d'interaction, hauteur alignée sur les boutons voisins. */
@@ -3374,7 +3351,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 .kta-readme-toc-title {
   font-size: 11px;
   font-weight: 700;
-  color: var(--kta-interaction);
+  color: var(--kta-light-interaction, var(--kta-interaction));
   letter-spacing: 0.08em;
   text-transform: uppercase;
   margin: 0 0 10px;
@@ -3401,7 +3378,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 }
 
 .kta-readme-toc-row:hover {
-  background: rgba(140, 180, 255, 0.06);
+  background: var(--kta-light-accent-fond, rgba(140, 180, 255, 0.06));
 }
 
 .kta-readme-toc-toggle {
@@ -3429,7 +3406,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #4d5663;
+  color: var(--kta-light-text-muted, #4d5663);
   font-size: 14px;
   width: 18px;
   height: 22px;
@@ -3461,13 +3438,13 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 }
 
 .kta-readme-toc-row:has(.kta-readme-toc-link.active) {
-  background: rgba(244, 197, 66, 0.10);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
 }
 
 .kta-readme-toc-sublist {
   margin: 2px 0 6px 22px;
   padding: 0 0 0 8px;
-  border-left: 1px solid rgba(255,255,255,0.07);
+  border-left: 1px solid var(--kta-light-border-strong, rgba(255,255,255,0.07));
 }
 
 .kta-readme-toc-sublist li {
@@ -3483,12 +3460,12 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 }
 
 .kta-readme-toc-link-h3:hover {
-  background: rgba(140, 180, 255, 0.06);
+  background: var(--kta-light-accent-fond, rgba(140, 180, 255, 0.06));
   color: var(--kta-texte-2);
 }
 
 .kta-readme-toc-link-h3.active {
-  background: rgba(244, 197, 66, 0.10);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
   color: var(--kta-accent-texte);
 }
 
@@ -3583,7 +3560,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 }
 
 .kta-readme-corps pre {
-  background: #0d1117;
+  background: var(--kta-light-bg-deep, #0d1117);
   border-radius: 8px;
   padding: 14px 16px;
   overflow-x: auto;
@@ -4206,8 +4183,8 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
   flex: 1;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.1);
-  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--kta-light-border, rgba(255,255,255,0.1));
+  background: var(--kta-light-voile, rgba(255,255,255,0.04));
   color: var(--kta-texte-3);
   cursor: pointer;
   text-align: center;
@@ -4216,13 +4193,13 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 }
 
 .kta-conv-sens-btn.active {
-  background: #1a3a5c;
-  border-color: #4d8aff;
+  background: var(--kta-light-accent, #1a3a5c);
+  border-color: var(--kta-light-accent, #4d8aff);
   color: var(--kta-texte);
 }
 
 .kta-conv-sens-btn:hover:not(.active) {
-  background: rgba(255,255,255,0.08);
+  background: var(--kta-light-accent-bg, rgba(255,255,255,0.08));
   color: var(--kta-texte-2);
 }
 
@@ -7804,7 +7781,7 @@ html.kta-theme-light .kta-legal-accept:disabled {
 }
 .kta-legal-back { font-size: 13px; padding: 4px 10px; }
 /* Thème clair */
-html.kta-theme-light .kta-legal-check { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-legal-check { color: var(--kta-light-text); }
 html.kta-theme-light .kta-legal-art { color: var(--kta-light-text-2, #38414f); }
 
 /* ── Liaisons inter-plan (interPlanLinks.js) ── */
@@ -7906,7 +7883,7 @@ html.kta-theme-light .kta-legal-art { color: var(--kta-light-text-2, #38414f); }
 .kta-ipl-back { font-size: 12.5px; padding: 4px 10px; margin-bottom: 4px; }
 /* Thème clair */
 html.kta-theme-light .kta-ipl-plan-btn,
-html.kta-theme-light .kta-ipl-pt-btn { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-ipl-pt-btn { color: var(--kta-light-text); }
 
 /* ── Bouton flottant « Retour » après un saut inter-plan ── */
 /* Le flottant est un conteneur (bouton principal + réduire + fermer) ou une mini-pastille. */
@@ -8115,7 +8092,7 @@ html.kta-theme-light .kta-ipl-mgr-ecart { color: var(--kta-light-text-2, #4a5568
   .kta-ipl-mgr-sides { flex: 1 1 100%; }
   .kta-ipl-mgr-actions { margin-left: auto; }
 }
-html.kta-theme-light .kta-ipl-mgr-side { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-ipl-mgr-side { color: var(--kta-light-text); }
 
 /* Itinéraire inter-plan */
 .kta-ipr-step {
@@ -8938,7 +8915,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   border: 1px solid var(--kta-bordure);
   border-left: 3px solid var(--kta-accent-texte);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 16px var(--kta-light-shadow, rgba(0, 0, 0, 0.45));
   padding: 11px 12px 11px 13px;
   display: flex;
   align-items: flex-start;
@@ -8980,7 +8957,6 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
 .kta-toast-close:hover { color: var(--kta-texte); }
 /* Bouton d'un toast (oomGuard.js > opts.action) : touchable malgré la pile qui laisse passer les touchers. */
 .kta-toast-action { pointer-events: auto; flex-shrink: 0; align-self: center; }
-html.kta-theme-light .kta-toast { box-shadow: 0 4px 16px var(--kta-light-shadow); }
 @keyframes kta-toast-in {
   from { opacity: 0; transform: translateY(-10px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -10370,10 +10346,6 @@ body.kta-theme-light .loader-btn-help.kta-offline-hdr {
 }
 .kta-offline-msg.kta-offline-msg-ok { border-color: #6ee287; }
 .kta-offline-msg.kta-offline-msg-ko { border-color: var(--kta-erreur); }
-html.kta-theme-light .kta-offline-msg {
-  background: #ffffff;
-  color: var(--kta-texte);
-}
 html.kta-theme-light .kta-offline-msg.kta-offline-msg-ok { border-color: #1e7a3a; }
 
 /* « Installation indisponible » (module de connexion absent ou gate
@@ -10967,7 +10939,7 @@ a.kta-level-btn.kta-niv-noye { position: relative; }
   max-width: 560px;
 }
 .kta-v2-error-header .kta-readme-modal-titre {
-  color: #ff8a8a;
+  color: var(--kta-light-text, #ff8a8a);
   font-weight: 700;
 }
 .kta-v2-error-message {
@@ -11026,7 +10998,7 @@ a.kta-level-btn.kta-niv-noye { position: relative; }
   overflow-y: auto !important;
 }
 .kta-v2-warn-header .kta-readme-modal-titre {
-  color: #d29bff;
+  color: var(--kta-light-text, #d29bff);
   font-weight: 700;
 }
 .kta-v2-warn-lead {
@@ -13159,10 +13131,6 @@ body.kta-fond-noir  #map.leaflet-container { background: #000000 !important; }
 body.kta-fond-blanc #map.leaflet-container { background: #ffffff !important; }
 body.kta-fond-gris  #map.leaflet-container { background: #808080 !important; }
 
-body.kta-theme-light {
-  background: var(--kta-light-bg);
-  color: var(--kta-light-text);
-}
 
 /* Header : brun-beige + bordure forte pour se détacher du body beige. */
 body.kta-theme-light .kta-refonte-header {
@@ -13367,32 +13335,7 @@ html.kta-theme-light .kta-iti-search-more {
 /* Mode Histoire. 🩸 Double sélecteur obligatoire : la modale est insérée dans
    <html> (sœur de body), body.kta-theme-light seul ne la matche pas. */
 
-html.kta-theme-light .kta-histoire-tabs {
-  background: var(--kta-light-bg-deep);
-  border-bottom-color: var(--kta-light-border);
-}
-html.kta-theme-light .kta-histoire-tab:hover {
-  color: var(--kta-light-text);
-  background: rgba(244, 197, 66, 0.12);
-}
-html.kta-theme-light .kta-histoire-tab-active {
-  color: var(--kta-avert);  /* accent jaune-charte rendu sur fond clair */
-  background: var(--kta-light-bg-elevated);
-  border-color: var(--kta-light-border);
-  border-bottom-color: var(--kta-light-bg-elevated);
-}
 /* Éditeur Markdown de la note libre */
-html.kta-theme-light .kta-histoire-md-toolbar {
-  background: rgba(217, 119, 6, 0.05);
-  border-color: var(--kta-light-border);
-}
-html.kta-theme-light .kta-md-tb-btn:hover {
-  background: rgba(217, 119, 6, 0.12);
-  border-color: var(--kta-light-border);
-}
-html.kta-theme-light .kta-md-tb-btn:active {
-  background: rgba(217, 119, 6, 0.22);
-}
 html.kta-theme-light .kta-histoire-note-rendered {
   background: var(--kta-light-bg-deep);
   border-color: var(--kta-light-border);
@@ -13422,13 +13365,9 @@ html.kta-theme-light .kta-histoire-note-rendered blockquote {
   color: var(--kta-light-text);
 }
 html.kta-theme-light .kta-histoire-note-empty {
-  color: var(--kta-light-text-muted, #777);
+  color: var(--kta-light-text-muted);
 }
 /* PDF wrap + placeholders */
-html.kta-theme-light .kta-histoire-pdf-wrap {
-  background: var(--kta-light-bg-deep);
-  border-color: var(--kta-light-border);
-}
 html.kta-theme-light .kta-histoire-pdf-fallback {
   color: var(--kta-light-text);
 }
@@ -13438,10 +13377,6 @@ html.kta-theme-light .kta-histoire-pdf-fallback p {
 html.kta-theme-light .kta-histoire-pdf-empty p code {
   background: rgba(0,0,0,0.06);
   color: var(--kta-avert);
-}
-html.kta-theme-light .kta-histoire-pdf-toolbar {
-  background: rgba(244, 197, 66, 0.08);
-  border-color: var(--kta-light-border);
 }
 
 body.kta-theme-light .kta-readme-modal-corps input[type="text"],
@@ -13592,6 +13527,10 @@ html.kta-theme-light .kta-theme-confirm-actions .kta-theme-confirm-ok:hover {
 }
 
 /* Modale « Session précédente restaurée » (.kta-session-modal-*). */
+/* Contour de 1 px pour toute fenêtre en clair : ni liseré épais ni cadre double posés en ligne ou par une variante. */
+html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-boite {
+  border-width: 1px !important;
+}
 html.kta-theme-light .kta-session-modal-boite {
   background: var(--kta-light-bg-elevated) !important;
   color: var(--kta-light-text) !important;
@@ -13768,7 +13707,7 @@ html.kta-theme-light .leaflet-popup-content select {
 
 /* Aide / Doc */
 body.kta-theme-light .kta-aide-section-titre {
-  color: var(--kta-light-accent-text, #7a5a00);
+  color: var(--kta-light-accent-text);
   border-bottom: 1px solid var(--kta-light-border);
 }
 body.kta-theme-light tr:hover {
@@ -13861,9 +13800,6 @@ body.kta-theme-light .kta-readme-modal-corps h3,
 body.kta-theme-light .kta-readme-modal-corps h4,
 body.kta-theme-light .kta-readme-modal-corps h5 {
   color: var(--kta-light-text);
-}
-body.kta-theme-light .kta-readme-modal-header * {
-  color: var(--kta-light-text) !important;
 }
 body.kta-theme-light .leaflet-popup-content h1,
 body.kta-theme-light .leaflet-popup-content h2,
@@ -14039,20 +13975,11 @@ html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps :where(:n
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps a {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
+  color: var(--kta-light-accent-text) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps code {
   background: rgba(0,0,0,0.06) !important;
   color: var(--kta-avert) !important;
-  border: 1px solid rgba(0,0,0,0.12) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps strong,
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h1,
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h2,
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h3,
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h4,
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h5 {
-  color: #1a1612 !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps em,
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps i {
@@ -14065,31 +13992,31 @@ html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps blockquot
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps table th,
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps table td {
-  border-color: rgba(0,0,0,0.12) !important;
+  border-color: var(--kta-light-border) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps table th {
   background: var(--kta-surface-2) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps details {
   background: rgba(0,0,0,0.02) !important;
-  border: 1px solid rgba(0,0,0,0.12) !important;
+  border: 1px solid var(--kta-light-border) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps summary {
   background: rgba(244, 197, 66, 0.08) !important;
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps summary:hover {
-  background: rgba(244, 197, 66, 0.22) !important;
+  background: var(--kta-light-accent-bg) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-panneau-close {
   background: rgba(0,0,0,0.05) !important;
   color: var(--kta-texte) !important;
-  border: 1px solid rgba(0,0,0,0.12) !important;
+  border: 1px solid var(--kta-light-border) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-panneau-close:hover {
   background: rgba(220, 50, 50, 0.15) !important;
   border-color: rgba(220, 50, 50, 0.5) !important;
-  color: #b02020 !important;
+  color: var(--kta-erreur) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay input[type="text"],
 html.kta-theme-light .kta-readme-modal-overlay input[type="number"],
@@ -14097,9 +14024,9 @@ html.kta-theme-light .kta-readme-modal-overlay input[type="search"],
 html.kta-theme-light .kta-readme-modal-overlay input[type="password"],
 html.kta-theme-light .kta-readme-modal-overlay select,
 html.kta-theme-light .kta-readme-modal-overlay textarea {
-  background: #fff !important;
+  background: var(--kta-surface) !important;
   color: var(--kta-texte) !important;
-  border: 1px solid rgba(0,0,0,0.22) !important;
+  border: 1px solid var(--kta-light-border-strong) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay input:focus,
 html.kta-theme-light .kta-readme-modal-overlay select:focus,
@@ -14112,43 +14039,25 @@ html.kta-theme-light .kta-readme-modal-overlay textarea:focus {
 /* Sommaire des modales Doc/Aide (.kta-readme-toc-*). 🩸 Le filet
    .kta-readme-modal-corps * (!important) aplatit la hiérarchie H2/H3 : ces
    sélecteurs plus spécifiques la rétablissent. */
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-row:hover {
-  background: rgba(244, 197, 66, 0.08) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-row:has(.kta-readme-toc-link.active) {
-  background: rgba(244, 197, 66, 0.18) !important;
-}
 /* H2 = titres de section */
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h2 {
   font-weight: 700 !important;
-  color: #1a1612 !important;
+  color: var(--kta-texte) !important;
 }
 /* H3 = sous-items */
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-title {
-  color: #16497a !important;   /* #8cb4ff sur beige : contraste 1,36 */
+  color: var(--kta-interaction) !important;   /* #8cb4ff sur beige : contraste 1,36 */
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h3 {
-  color: #544c3e !important;   /* #6b6354 : contraste 3,87, insuffisant */
+  color: var(--kta-texte-3) !important;   /* #6b6354 : contraste 3,87, insuffisant */
   font-weight: 400 !important;
-  border-radius: 4px !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h3:hover {
-  background: rgba(244, 197, 66, 0.08) !important;
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h3.active {
-  background: rgba(244, 197, 66, 0.22) !important;
   color: var(--kta-texte) !important;   /* le doré texte sur ce fond doré : 4,08:1 mesuré */
   font-weight: 600 !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-sublist {
-  border-left: 1px solid rgba(154, 135, 84, 0.4) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-bullet {
-  color: var(--kta-texte-3) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-toggle:hover {
-  color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-item > .kta-readme-toc-row {
   border-bottom: 1px solid rgba(154, 135, 84, 0.15) !important;
@@ -14172,10 +14081,7 @@ html.kta-theme-light .kta-btn:hover {
 /* Action principale : bleu dans les deux thèmes (décision produit). !important requis : la règle .kta-btn
    ci-dessus l'est aussi et vise le même bouton. */
 html.kta-theme-light .kta-btn-primary {
-  background: var(--kta-primaire) !important;
-  color: var(--kta-sur-primaire) !important;
-  border: 1px solid transparent !important;
-  font-weight: 600 !important;
+  border: 1px solid transparent;
 }
 html.kta-theme-light .kta-btn-primary:hover {
   background: var(--kta-primaire-survol) !important;
@@ -14210,35 +14116,27 @@ html.kta-theme-light .kta-btn-ghost:hover {
 }
 html.kta-theme-light .kta-btn-link {
   background: transparent !important;
-  color: var(--kta-light-accent-text, #7a5a00) !important;
+  color: var(--kta-light-accent-text) !important;
   border: none !important;
   text-decoration: underline !important;
 }
 html.kta-theme-light .kta-btn-link:hover {
   color: var(--kta-accent-texte) !important;
 }
-html.kta-theme-light .kta-btn.kta-btn-danger,
-html.kta-theme-light .kta-btn-secondary.kta-btn-danger {
-  background: rgba(220, 50, 50, 0.10) !important;
-  color: #b02020 !important;
-  border: 1px solid rgba(220, 50, 50, 0.45) !important;
-}
 html.kta-theme-light .kta-btn.kta-btn-danger:hover,
 html.kta-theme-light .kta-btn-secondary.kta-btn-danger:hover {
   background: rgba(220, 50, 50, 0.20) !important;
+  color: var(--kta-erreur) !important;
+  border-color: var(--kta-erreur-bord) !important;
 }
 html.kta-theme-light .kta-update-link-danger {
-  color: #b02020 !important;
+  color: var(--kta-erreur) !important;
 }
 html.kta-theme-light .kta-update-link-danger:hover {
   color: #8a1818 !important;
 }
 
 /* Modale de mise à jour (#kta-update-modal) : l'encadré des versions passe par --kta-info-fond / -bord. */
-html.kta-theme-light #kta-update-modal .kta-readme-modal-corps {
-  background: var(--kta-surface) !important;
-  color: var(--kta-texte) !important;
-}
 
 /* Alerte publique d'urgence : reste rouge en clair (décision produit), texte lisible. */
 html.kta-theme-light .kta-alert-overlay {
@@ -14682,10 +14580,10 @@ html.kta-theme-light .kta-load-spinner {
   border-top-color: var(--kta-light-accent-hover) !important;
 }
 html.kta-theme-light .kta-load-titre {
-  color: #1a1612 !important;
+  color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-load-message {
-  color: #4a3f30 !important;
+  color: var(--kta-texte-2) !important;
 }
 html.kta-theme-light .kta-load-hint {
   color: var(--kta-texte-3) !important;
@@ -14713,19 +14611,10 @@ html.kta-theme-light .kta-search-clear-filters:hover {
 }
 
 /* Onglets de mode (.kta-conv-sens-btn) : l'actif a un fond bleu nuit en dur. */
-html.kta-theme-light .kta-conv-sens-btn {
-  background: rgba(0, 0, 0, 0.03) !important;
-  color: var(--kta-texte-3) !important;
-  border: 1px solid rgba(154, 135, 84, 0.30) !important;
-}
 html.kta-theme-light .kta-conv-sens-btn:hover:not(.active) {
-  background: rgba(244, 197, 66, 0.12) !important;
-  color: var(--kta-texte) !important;
   border-color: rgba(244, 197, 66, 0.45) !important;
 }
 html.kta-theme-light .kta-conv-sens-btn.active {
-  background: var(--kta-accent) !important;
-  border-color: var(--kta-light-accent-hover) !important;
   font-weight: 600 !important;
 }
 html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
@@ -14747,10 +14636,10 @@ html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
 
 
 /* Onglet KMZ : calibrage et aperçu */
+
 html.kta-theme-light .kta-kmz-section {
-  background: rgba(0, 0, 0, 0.02) !important;
+  background: var(--kta-light-voile) !important;
   border: 1px solid var(--kta-light-border) !important;
-  color: var(--kta-light-text) !important;
 }
 
 /* ── Thème clair des modales .kta-modal-* (pas .kta-readme-modal-*) ── */
@@ -14759,28 +14648,10 @@ html.kta-theme-light .kta-kmz-section {
 html.kta-theme-light .kta-modal-overlay {
   background: rgba(40, 32, 20, 0.65) !important;
 }
-html.kta-theme-light .kta-modal {
-  background: var(--kta-surface) !important;
-  color: var(--kta-light-text) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-  box-shadow: 0 12px 40px rgba(80, 60, 30, 0.25) !important;
-}
 html.kta-theme-light .kta-modal-danger {
   border-color: #c0392b !important;
   box-shadow: 0 12px 40px rgba(80, 60, 30, 0.25),
               0 0 0 1px #c0392b !important;
-}
-html.kta-theme-light .kta-modal-icon {
-  color: var(--kta-light-text) !important;
-}
-html.kta-theme-light .kta-modal-titre {
-  color: #1a1612 !important;
-}
-html.kta-theme-light .kta-modal-texte {
-  color: #4a3f30 !important;
-}
-html.kta-theme-light .kta-modal-texte strong {
-  color: #b02020 !important;  /* strong = avertissement */
 }
 html.kta-theme-light .kta-modal-texte em,
 html.kta-theme-light .kta-modal-texte i {
@@ -14788,33 +14659,8 @@ html.kta-theme-light .kta-modal-texte i {
 }
 /* Boutons .kta-btn ou inline : style forcé. */
 html.kta-theme-light .kta-modal-actions button {
-  background: rgba(0, 0, 0, 0.04) !important;
-  color: var(--kta-light-text) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
   padding: 8px 16px !important;
   border-radius: 8px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-}
-html.kta-theme-light .kta-modal-actions button:hover {
-  background: rgba(244, 197, 66, 0.18) !important;
-  border-color: var(--kta-light-accent) !important;
-}
-html.kta-theme-light .kta-modal-actions button.kta-btn-primary {
-  background: var(--kta-primaire) !important;
-  color: var(--kta-sur-primaire) !important;
-  border-color: transparent !important;
-}
-html.kta-theme-light .kta-modal-actions button.kta-btn-primary:hover {
-  background: var(--kta-primaire-survol) !important;
-}
-html.kta-theme-light .kta-modal-actions button.kta-btn-danger {
-  background: rgba(220, 50, 50, 0.10) !important;
-  color: #b02020 !important;
-  border-color: rgba(220, 50, 50, 0.45) !important;
-}
-html.kta-theme-light .kta-modal-actions button.kta-btn-danger:hover {
-  background: rgba(220, 50, 50, 0.22) !important;
 }
 
 /* Configuration de la HOME */
@@ -14825,7 +14671,7 @@ html.kta-theme-light .kta-net-paranoia-toggle {
 }
 html.kta-theme-light .kta-aide-section {
   background: rgba(0,0,0,0.02) !important;
-  border: 1px solid rgba(0,0,0,0.12) !important;
+  border: 1px solid var(--kta-light-border) !important;
 }
 
 /* Audit réseau */
@@ -14883,49 +14729,7 @@ body.kta-theme-light .loader-btn-secondary.kta-debug-toggle.active {
 
 /* ── Thème clair : modales (.kta-readme-modal-overlay, sa boîte et ses descendants) ── */
 /* Texte foncé forcé sur TOUS les descendants : !important requis, des enfants portent une couleur en dur. */
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps a {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h1,
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h2,
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h3,
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h4,
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps h5 {
-  color: #1a1612 !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps i,
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps blockquote {
-  color: var(--kta-light-text-muted) !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps blockquote {
-  background: rgba(244, 197, 66, 0.08) !important;
-  border-left: 4px solid var(--kta-light-accent) !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps details {
-  background: rgba(0,0,0,0.02) !important;
-  border: 1px solid var(--kta-light-border) !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps summary {
-  background: rgba(244, 197, 66, 0.08) !important;
-  color: var(--kta-light-text) !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps summary:hover {
-  background: var(--kta-light-accent-bg) !important;
-}
 /* Inputs dans les modales (cherche, perf, etc.) */
-body.kta-theme-light .kta-readme-modal-overlay input[type="text"],
-body.kta-theme-light .kta-readme-modal-overlay input[type="search"],
-body.kta-theme-light .kta-readme-modal-overlay input[type="password"],
-body.kta-theme-light .kta-readme-modal-overlay textarea {
-  background: #fff !important;
-  color: var(--kta-light-text) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-}
-body.kta-theme-light .kta-readme-modal-overlay textarea:focus {
-  border-color: var(--kta-light-accent) !important;
-  outline: none !important;
-  box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.25) !important;
-}
 
 /* ── Thème clair : boussole réduite (.kta-compass-widget), sinon elle garde son fond sombre en dur ── */
 body.kta-theme-light .kta-compass-widget {
@@ -15553,7 +15357,7 @@ body.kta-theme-light .kta-legend-label:focus {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .kta-planner-mode-btn:hover {
-  background: rgba(244, 197, 66, 0.10);
+  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
   color: var(--kta-accent-texte);
 }
 .kta-planner-mode-btn.kta-actif {
@@ -15654,12 +15458,12 @@ html.kta-theme-light .kta-planner-legend-status-actif {
 /* Logs de débogage : classes posées par js/debug.js > _refreshModal (overridables, pas d'inline). */
 .kta-debug-log-line {
   padding: 2px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.04));
   color: var(--kta-texte-2);
   word-break: break-all;
 }
 .kta-debug-log-line.kta-debug-log-error { color: #ff6b6b; }
-.kta-debug-log-line.kta-debug-log-warn  { color: #ffcc00; }
+.kta-debug-log-line.kta-debug-log-warn  { color: var(--kta-light-avert, #ffcc00); }
 .kta-debug-log-line.kta-debug-log-crash { color: #888; }
 
 /* Overrides thème clair — fond zone logs + couleurs lignes */
@@ -15667,17 +15471,9 @@ html.kta-theme-light #kta-debug-logzone {
   background: var(--kta-light-bg-deep) !important;
   color: var(--kta-light-text) !important;
 }
-html.kta-theme-light .kta-debug-log-line {
-  color: var(--kta-light-text) !important;
-  border-bottom-color: var(--kta-light-border) !important;
-}
 html.kta-theme-light .kta-debug-log-line.kta-debug-log-error {
   /* Rouge plus saturé pour rester lisible sur fond clair */
   color: #b91c1c !important;
-}
-html.kta-theme-light .kta-debug-log-line.kta-debug-log-warn {
-  /* Orange ambré pour contraste sur fond clair (le jaune clair ne marche pas) */
-  color: #b45309 !important;
 }
 html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   color: var(--kta-light-text-muted) !important;
@@ -16723,7 +16519,7 @@ body.kta-presentation-mode .kta-compass-widget {
 /* Variant thème clair */
 html.kta-theme-light .kta-presentation-exit-btn {
   background: rgba(253, 248, 235, 0.75) !important;
-  color: var(--kta-light-accent-text, #7a5a00) !important;
+  color: var(--kta-light-accent-text) !important;
   border-color: var(--kta-light-accent-hover, #d9a82e) !important;
   box-shadow: 0 2px 8px rgba(80, 60, 30, 0.20) !important;
 }
@@ -16787,17 +16583,17 @@ html.kta-theme-light .kta-presentation-exit-btn:focus-visible {
 /* Variants thème clair pour le picker */
 html.kta-theme-light .kta-kmz-search-results {
   background: rgba(0,0,0,0.06) !important;
-  border-color: var(--kta-light-border-strong, rgba(0,0,0,0.22)) !important;
+  border-color: var(--kta-light-border-strong, var(--kta-light-border-strong)) !important;
 }
 html.kta-theme-light .kta-kmz-search-item {
-  color: var(--kta-light-text, #2a2620) !important;
+  color: var(--kta-light-text) !important;
 }
 html.kta-theme-light .kta-kmz-search-item:hover {
   background: rgba(244,197,66,0.18) !important;
-  color: var(--kta-light-text, #2a2620) !important;
+  color: var(--kta-light-text) !important;
 }
 html.kta-theme-light .kta-kmz-search-item strong {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
+  color: var(--kta-light-accent-text) !important;
 }
 html.kta-theme-light .kta-kmz-search-empty,
 html.kta-theme-light .kta-kmz-search-item .kta-kmz-search-meta {
@@ -17123,7 +16919,7 @@ html.kta-theme-light.kta-incognito .kta-incognito-badge {
 .kta-report-date {
   flex: 1;
   background: var(--kta-surface);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--kta-light-border-strong, rgba(255, 255, 255, 0.12));
   color: var(--kta-texte);
   padding: 6px 8px;
   border-radius: 6px;
@@ -17217,15 +17013,6 @@ html.kta-theme-light.kta-incognito .kta-incognito-badge {
 }
 
 /* Variante thème clair */
-html.kta-theme-light .kta-report-date {
-  background: #ffffff;
-  color: #1a1f2e;
-  border-color: rgba(0, 0, 0, 0.18);
-}
-html.kta-theme-light .kta-report-preview {
-  background: rgba(140, 180, 255, 0.10);
-  color: #1a1f2e;
-}
 
 /* Mobile : actions wrappent en 2 lignes si écran étroit */
 @media (max-width: 480px) {
@@ -17374,15 +17161,11 @@ html.kta-theme-light .kta-report-preview {
 /* Variante thème clair */
 html.kta-theme-light .kta-voice-live {
   background: rgba(255, 255, 255, 0.95);
-  color: #1a1f2e;
+  color: var(--kta-texte);
   border-color: rgba(124, 58, 237, 0.4);
 }
 html.kta-theme-light .kta-voice-live-close {
   color: #555;
-}
-html.kta-theme-light .kta-voice-aide-list li {
-  background: rgba(140, 180, 255, 0.12);
-  color: #1a1f2e;
 }
 
 /* Mobile : bouton à 120 px du bas (au-dessus du footer + safe-area), collé à droite (safe-area seule). */
@@ -17630,7 +17413,7 @@ html.kta-theme-light #planLoaderBox {
 }
 
 /* ── Thème clair ── */
-html.kta-theme-light .kta-jrn-row-plan { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-jrn-row-plan { color: var(--kta-light-text); }
 html.kta-theme-light .kta-jrn-row-note { color: var(--kta-texte-2); }
 html.kta-theme-light .kta-jrn-trace-wrap { background: rgba(255, 255, 255, 0.55); }
 
@@ -17695,7 +17478,7 @@ html.kta-theme-light .kta-jrn-trace-wrap { background: rgba(255, 255, 255, 0.55)
   border-radius: 6px;
   background: var(--kta-fond);
 }
-html.kta-theme-light .kta-jrn-recit-rendu { color: var(--kta-light-text, #1a1f2e); background: rgba(255,255,255,0.5); }
+html.kta-theme-light .kta-jrn-recit-rendu { color: var(--kta-light-text); background: rgba(255,255,255,0.5); }
 
 /* Mode Histoire : liste de documents PDF (N par plan) */
 .kta-histoire-pdf-docs {
@@ -17762,7 +17545,7 @@ html.kta-theme-light .kta-jrn-recit-rendu { color: var(--kta-light-text, #1a1f2e
   min-height: 38px;
 }
 html.kta-theme-light .kta-histoire-doc,
-html.kta-theme-light .kta-jrn-doc-open { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-jrn-doc-open { color: var(--kta-light-text); }
 
 /* ── Le Carnet sur grand écran (≥ 1024 px, seuil de Réglages) : mobile inchangé ── */
 @media (min-width: 1024px) {
@@ -18266,7 +18049,7 @@ html.kta-theme-light .kta-planner-hist-nom { color: var(--kta-texte-2); }
   line-height: 1.6;
 }
 #kta-wiz-toggle { margin-left: 8px; }
-html.kta-theme-light .kta-wiz-resume-nom { color: #1a1f2e; }
+html.kta-theme-light .kta-wiz-resume-nom { color: var(--kta-texte); }
 html.kta-theme-light .kta-wiz-resume-warns { color: #6a5a1e; }
 
 /* Résultats live de la barre du HOME : comme la recherche OSM (fixed, top/left/width posés en JS). */
@@ -19472,7 +19255,7 @@ input.kta-cfg-ko { border-color: #ff5b45 !important; box-shadow: 0 0 0 2px rgba(
 .kta-cfg-globaux-liste dd { color: var(--kta-texte); font-weight: 600; margin: 0; text-align: right; white-space: nowrap; }
 .kta-cfg-georef-etat { font-size: 12px; color: var(--kta-texte-3); line-height: 1.45; }
 .kta-cfg-georef-etat.kta-cfg-georef-etat-ok { color: #4ade80; }
-.kta-cfg-sub-overlay { z-index: 100001; background: rgba(5, 8, 15, 0.7); }
+.kta-cfg-sub-overlay { z-index: 100001; background: var(--kta-light-fond-fenetre, rgba(5, 8, 15, 0.7)); }
 .kta-cfg-sub-boite {
   max-width: 560px !important;
   width: min(560px, 96vw) !important;
@@ -19481,7 +19264,7 @@ input.kta-cfg-ko { border-color: #ff5b45 !important; box-shadow: 0 0 0 2px rgba(
   max-height: 90dvh !important;
 }
 .kta-cfg-sub-corps { columns: 1 !important; }
-html.kta-theme-light .kta-cfg-scope-mixte { color: var(--kta-texte-3); border-color: rgba(90, 100, 120, 0.4); }
+html.kta-theme-light .kta-cfg-scope-mixte { border-color: rgba(90, 100, 120, 0.4); }
 
 /* Aide contextuelle : bouton d'aide de l'en-tête des modales, même gabarit que la croix voisine. */
 .kta-aide-ctx-btn {
@@ -19576,7 +19359,7 @@ html.kta-theme-light .kta-cfg-scope-mixte { color: var(--kta-texte-3); border-co
 .kta-impm-refus   .kta-impm-act { color: #ff5b45; }
 .kta-impm-refus   .kta-impm-det { color: #ff9b8a; white-space: normal; }
 .kta-impm-prog { margin-top: 10px; font-size: 12.5px; color: var(--kta-interaction); }
-html.kta-theme-light .kta-impm-nom { color: #1a1f2e; }
+html.kta-theme-light .kta-impm-nom { color: var(--kta-texte); }
 
 /* ── Mode « plan orienté » (js/mapBearing.js) ── */
 /* 🩸 La rotation vit sur le pane intercalaire, entre .leaflet-map-pane et ses enfants : posée sur le
@@ -20052,7 +19835,7 @@ html.kta-theme-light .kta-readme-modal-overlay select option { background: var(-
   border-radius: 999px; background: rgba(140, 180, 255, 0.1); font: inherit; font-size: 13px; font-weight: 600;
   color: var(--kta-texte-2); text-decoration: none; cursor: pointer; white-space: nowrap; }
 .kta-ext-compte-lien:hover { border-color: #8cb4ff; color: var(--kta-texte); }
-html.kta-theme-light .kta-ext-compte-lien { color: #1a1f2e; background: rgba(140, 180, 255, 0.15); }
+html.kta-theme-light .kta-ext-compte-lien { color: var(--kta-texte); background: rgba(140, 180, 255, 0.15); }
 /* Action à part, en bas (Se déconnecter) : séparée, sobre. */
 .kta-ext-compte-fin { display: block; width: 100%; margin-top: 16px; padding: 10px; border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.12); background: transparent; color: var(--kta-texte-2); font: inherit;
@@ -20064,9 +19847,9 @@ html.kta-theme-light .kta-ext-compte-lien { color: #1a1f2e; background: rgba(140
   border: 1px solid rgba(140, 180, 255, 0.35); border-radius: 999px; background: rgba(140, 180, 255, 0.1);
   color: var(--kta-texte-2); text-decoration: none; font-size: 14px; font-weight: 600; }
 .kta-ext-compte-gerer:hover { border-color: #8cb4ff; color: var(--kta-texte); }
-html.kta-theme-light .kta-ext-compte-gerer { color: #1a1f2e; background: rgba(140, 180, 255, 0.15); }
+html.kta-theme-light .kta-ext-compte-gerer { color: var(--kta-texte); background: rgba(140, 180, 255, 0.15); }
 .kta-ext-outil-boite { max-width: 520px; width: calc(100% - 32px); }
-html.kta-theme-light .kta-ext-compte-pseudo { color: #1a1f2e; }
+html.kta-theme-light .kta-ext-compte-pseudo { color: var(--kta-texte); }
 html.kta-theme-light .kta-ext-compte-etat,
 html.kta-theme-light .kta-ext-compte-fin { color: #3a4458; }
 html.kta-theme-light .kta-ext-compte-fin { border-color: rgba(0, 0, 0, 0.15); }
@@ -20146,8 +19929,8 @@ html.kta-theme-light .kta-ext-compte-fin { border-color: rgba(0, 0, 0, 0.15); }
 }
 
 /* ── Mémoire des sessions (Détails de la session) : jauge localStorage (~5 Mo) + plans les plus lourds ── */
-.kta-memoire-jauge { height: 10px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; margin: 4px 0 6px; }
-.kta-memoire-barre { height: 100%; border-radius: 6px; background: #6ee287; transition: width .3s; }
+.kta-memoire-jauge { height: 10px; border-radius: 6px; background: var(--kta-light-voile, rgba(255,255,255,.08)); overflow: hidden; margin: 4px 0 6px; }
+.kta-memoire-barre { height: 100%; border-radius: 6px; background: var(--kta-light-ok, #6ee287); transition: width .3s; }
 .kta-memoire-barre.kta-memoire-presque { background: #f4c542; }
 .kta-memoire-barre.kta-memoire-plein { background: #ff8c8c; }
 .kta-refonte-session-badge.kta-memoire-presque { color: var(--kta-accent-texte); }
@@ -20159,8 +19942,6 @@ html.kta-theme-light .kta-ext-compte-fin { border-color: rgba(0, 0, 0, 0.15); }
   padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
 .kta-memoire-plans li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kta-memoire-plans li b { font-weight: 600; color: var(--kta-texte); white-space: nowrap; }
-html.kta-theme-light .kta-memoire-jauge { background: rgba(0,0,0,.08); }
-html.kta-theme-light .kta-memoire-barre { background: #1e7a3a; }
 html.kta-theme-light .kta-memoire-barre.kta-memoire-presque { background: #b8860b; }
 html.kta-theme-light .kta-memoire-barre.kta-memoire-plein { background: var(--kta-erreur); }
 html.kta-theme-light .kta-memoire-plans li { color: var(--kta-texte); border-bottom-color: rgba(0,0,0,.08); }
@@ -20231,11 +20012,11 @@ html.kta-theme-light .kta-loader-copyright-version.kta-loader-copyright-version-
 .kta-phg-floater { border-left-color: #8cb4ff; }
 .kta-phg-signal-x { background: none; border: none; color: var(--kta-texte-3); font-size: 15px; cursor: pointer; padding: 2px 4px; }
 html.kta-theme-light .kta-phg-section-titre,
-html.kta-theme-light .kta-phg-carte-titre { color: var(--kta-light-text, #1a1f2e); }
+html.kta-theme-light .kta-phg-carte-titre { color: var(--kta-light-text); }
 html.kta-theme-light .kta-phg-texte { color: var(--kta-light-text-2, #38414f); }
 html.kta-theme-light .kta-phg-plan-titre { color: var(--kta-accent-texte); }
 html.kta-theme-light .kta-phg-signal,
-html.kta-theme-light .kta-phg-floater { background: #ffffff; color: var(--kta-light-text, #1a1f2e); border-color: rgba(0, 0, 0, 0.12); }
+html.kta-theme-light .kta-phg-floater { background: #ffffff; color: var(--kta-light-text); border-color: var(--kta-light-border); }
 html.kta-theme-light .kta-phg-signal { border-left-color: #b8860b; }
 html.kta-theme-light .kta-phg-floater { border-left-color: #3a6fd8; }
 
