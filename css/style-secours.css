@@ -2621,7 +2621,7 @@ html.kta-theme-light .kta-secours-sub-modal textarea {
 @media (prefers-reduced-motion: reduce) {
   .kta-refonte-stat.kta-secours-footer-pastille { animation: none; }
 }
-html.kta-theme-light .kta-refonte-stat.kta-secours-footer-pastille { background: #a01818 !important; color: #fff !important; }
+html.kta-theme-light .kta-refonte-stat.kta-secours-footer-pastille { background: var(--kta-erreur) !important; color: #fff !important; }
 
 /* A3 (vague 5) : victime — bloc équipier, bandeau opérateur, marqueur carte */
 .kta-secours-victime-bloc, .kta-secours-victime-bandeau {
@@ -2655,9 +2655,9 @@ html.kta-theme-light .kta-secours-victime-bloc, html.kta-theme-light .kta-secour
 .kta-secours-retour--rouge { background: rgba(255, 50, 50, 0.20); border-color: #ff3b3b; color: #ffc0c0; font-weight: 700; }
 .kta-secours-retour--rentree { color: var(--kta-ok); }
 .kta-refonte-stat.kta-secours-footer-pastille.kta-secours-footer-pastille--orange { background: #c46a00; }
-html.kta-theme-light .kta-secours-retour { background: #f3ecdc !important; color: #2a2620 !important; border-color: rgba(0,0,0,0.15) !important; }
-html.kta-theme-light .kta-secours-retour--orange { background: #ffe3bf !important; color: #8b3a00 !important; border-color: #c46a00 !important; }
-html.kta-theme-light .kta-secours-retour--rouge { background: #fde2e0 !important; color: #a01818 !important; border-color: #c62828 !important; }
+html.kta-theme-light .kta-secours-retour { background: #f3ecdc !important; color: var(--kta-texte) !important; border-color: rgba(0,0,0,0.15) !important; }
+html.kta-theme-light .kta-secours-retour--orange { background: #ffe3bf !important; color: var(--kta-avert) !important; border-color: #c46a00 !important; }
+html.kta-theme-light .kta-secours-retour--rouge { background: #fde2e0 !important; color: var(--kta-erreur) !important; border-color: #c62828 !important; }
 html.kta-theme-light .kta-refonte-stat.kta-secours-footer-pastille.kta-secours-footer-pastille--orange { background: #a85a00 !important; }
 
 /* Rappel (vague 5) : violet — un ordre donné par l'opérateur */

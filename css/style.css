@@ -2894,7 +2894,7 @@ img.kta-popup-photo-mini:focus-visible {
   font-size: 11px;
   text-align: left;
 }
-html.kta-theme-light .kta-popup-photo-mini.kta-popup-photo-arattacher { outline-color: #8b3a00; }
+html.kta-theme-light .kta-popup-photo-mini.kta-popup-photo-arattacher { outline-color: var(--kta-avert); }
 html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert); }
 .kta-popup-photos-count {
   margin-top: 5px;
@@ -10068,7 +10068,7 @@ body.kta-instance-pro .kta-titre-suffix-pro {
 /* Thème clair : même jaune #f4c542 qu'en sombre (décision produit). ⚠️ Règle nécessaire pour
    battre body.kta-theme-light #planLoaderBox *, qui écraserait la couleur. */
 html.kta-theme-light .kta-titre-suffix-pro {
-  color: #f4c542;
+  color: var(--kta-accent);
 }
 
 /* Badge « Licence professionnelle active » : vert sobre. */
@@ -10328,8 +10328,8 @@ html.kta-theme-light .kta-profile-pro-hint {
   50% { opacity: 0.35; }
 }
 html.kta-theme-light .kta-offline-dot.kta-offline-ok::before   { background: #1e7a3a; }
-html.kta-theme-light .kta-offline-dot.kta-offline-ko::before   { background: #a01818; box-shadow: none; }
-html.kta-theme-light .kta-offline-dot.kta-offline-wait::before { background: #8b3a00; }
+html.kta-theme-light .kta-offline-dot.kta-offline-ko::before   { background: var(--kta-erreur); box-shadow: none; }
+html.kta-theme-light .kta-offline-dot.kta-offline-wait::before { background: var(--kta-avert); }
 html.kta-theme-light .kta-offline-dot.kta-offline-off::before  { background: #6b6354; }
 
 /* Indicateur d'en-tête : même rouge que l'alerte « emergency », sans pulsation. */
@@ -10344,7 +10344,7 @@ html.kta-theme-light .kta-offline-dot.kta-offline-off::before  { background: #6b
 }
 body.kta-theme-light .loader-btn-help.kta-offline-hdr {
   background: #fde3e3 !important;
-  border: 1px solid #a01818 !important;
+  border: 1px solid var(--kta-erreur) !important;
 }
 
 /* Message court (progression / résultat) au-dessus de l'accueil. */
@@ -10370,7 +10370,7 @@ body.kta-theme-light .loader-btn-help.kta-offline-hdr {
 .kta-offline-msg.kta-offline-msg-ko { border-color: var(--kta-erreur); }
 html.kta-theme-light .kta-offline-msg {
   background: #ffffff;
-  color: #2a2620;
+  color: var(--kta-texte);
 }
 html.kta-theme-light .kta-offline-msg.kta-offline-msg-ok { border-color: #1e7a3a; }
 
@@ -13216,7 +13216,7 @@ body.kta-theme-light .leaflet-bar a.kta-actif:hover {
 /* Bouton de groupe actif : fond blanc opaque, tranche sur le brun (décision produit). */
 body.kta-theme-light .leaflet-bar a.kta-group-mode-actif {
   background: #ffffff !important;
-  color: #2a2620 !important;
+  color: var(--kta-texte) !important;
   box-shadow: inset 0 0 0 2px var(--kta-light-accent) !important;
 }
 body.kta-theme-light .leaflet-bar a.kta-group-mode-actif:hover {
@@ -13280,7 +13280,7 @@ body.kta-theme-light .kta-tracker-modal-tile.kta-actif {
   background: rgba(30, 122, 58, 0.1);
 }
 body.kta-theme-light .kta-tracker-modal-tile.kta-pause {
-  border-color: #8b3a00;
+  border-color: var(--kta-avert);
   color: var(--kta-avert);
   background: rgba(139, 58, 0, 0.1);
 }
@@ -13566,7 +13566,7 @@ html.kta-theme-light .kta-theme-confirm-actions {
   border-top-color: var(--kta-light-border) !important;
 }
 html.kta-theme-light .kta-theme-confirm-actions .kta-theme-confirm-ok {
-  background: linear-gradient(180deg, #f4c542, #d9a82e) !important;
+  background: linear-gradient(180deg, var(--kta-accent), var(--kta-light-accent-hover)) !important;
   border-color: #c99a1f !important;
   color: #3a2f15 !important;
   box-shadow: 0 2px 8px rgba(161, 110, 16, 0.25) !important;
@@ -13934,7 +13934,7 @@ body.kta-theme-light .kta-loader-copyright-warn {
 /* 🩸 Suffixe « -pro » du header de la HOME : body.kta-theme-light #planLoaderBox *
    le passerait en texte foncé ; cette règle (plus spécifique) rend le jaune accent. */
 body.kta-theme-light #planLoaderBox .kta-titre-suffix-pro {
-  color: #f4c542;
+  color: var(--kta-accent);
 }
 
 /* « Reprendre » : carte claire, bordure marquée. Mes plans, Vue OSM et Ajouter un plan n'en ont pas : leur
@@ -14062,7 +14062,7 @@ html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps i {
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps blockquote {
   background: rgba(244, 197, 66, 0.08) !important;
-  border-left: 4px solid #f4c542 !important;
+  border-left: 4px solid var(--kta-accent) !important;
   color: var(--kta-texte-3) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps table th,
@@ -14100,13 +14100,13 @@ html.kta-theme-light .kta-readme-modal-overlay input[type="password"],
 html.kta-theme-light .kta-readme-modal-overlay select,
 html.kta-theme-light .kta-readme-modal-overlay textarea {
   background: #fff !important;
-  color: #2a2620 !important;
+  color: var(--kta-texte) !important;
   border: 1px solid rgba(0,0,0,0.22) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay input:focus,
 html.kta-theme-light .kta-readme-modal-overlay select:focus,
 html.kta-theme-light .kta-readme-modal-overlay textarea:focus {
-  border-color: #f4c542 !important;
+  border-color: var(--kta-accent) !important;
   outline: none !important;
   box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.25) !important;
 }
@@ -14168,7 +14168,7 @@ html.kta-theme-light .kta-btn {
 }
 html.kta-theme-light .kta-btn:hover {
   background: rgba(244, 197, 66, 0.18) !important;
-  border-color: #f4c542 !important;
+  border-color: var(--kta-accent) !important;
   color: #1a1612 !important;
 }
 /* Action principale : bleu dans les deux thèmes (décision produit). !important requis : la règle .kta-btn
@@ -14198,7 +14198,7 @@ html.kta-theme-light .kta-btn-secondary {
 }
 html.kta-theme-light .kta-btn-secondary:hover {
   background: rgba(244, 197, 66, 0.15) !important;
-  border-color: #f4c542 !important;
+  border-color: var(--kta-accent) !important;
 }
 html.kta-theme-light .kta-btn-ghost {
   background: rgba(0, 0, 0, 0.04) !important;
@@ -14422,21 +14422,21 @@ html.kta-theme-light .kta-plan-switcher-modal-footer {
   border-top: 1px solid rgba(0, 0, 0, 0.12) !important;
 }
 html.kta-theme-light .kta-plan-switcher-cta {
-  background: #f4c542 !important;
-  color: #2a2620 !important;
-  border: 1px solid #d9a82e !important;
+  background: var(--kta-accent) !important;
+  color: var(--kta-texte) !important;
+  border: 1px solid var(--kta-light-accent-hover) !important;
   font-weight: 600 !important;
 }
 html.kta-theme-light .kta-plan-switcher-cta:hover,
 html.kta-theme-light .kta-plan-switcher-cta:focus-visible {
-  background: #d9a82e !important;
+  background: var(--kta-light-accent-hover) !important;
   color: #1a1612 !important;
 }
 
 /* ── Thème clair : barrière d'accès (#kta-unlock-overlay), PIN ── */
 
 html.kta-theme-light #kta-unlock-overlay {
-  background: linear-gradient(135deg, #f0e8d8 0%, #c9b88f 100%) !important;
+  background: linear-gradient(135deg, var(--kta-fond) 0%, var(--kta-light-bg-bar) 100%) !important;
 }
 html.kta-theme-light .kta-unlock-box {
   background: var(--kta-surface) !important;
@@ -14461,22 +14461,22 @@ html.kta-theme-light .kta-unlock-info a:hover {
 }
 html.kta-theme-light #kta-unlock-input {
   background: #ffffff !important;
-  color: #2a2620 !important;
+  color: var(--kta-texte) !important;
   border: 1px solid rgba(0, 0, 0, 0.22) !important;
 }
 html.kta-theme-light #kta-unlock-input:focus {
-  border-color: #f4c542 !important;
+  border-color: var(--kta-accent) !important;
   box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.25) !important;
   outline: none !important;
 }
 html.kta-theme-light #kta-unlock-btn {
-  background: #f4c542 !important;
-  color: #2a2620 !important;
-  border: 1px solid #d9a82e !important;
+  background: var(--kta-accent) !important;
+  color: var(--kta-texte) !important;
+  border: 1px solid var(--kta-light-accent-hover) !important;
   font-weight: 600 !important;
 }
 html.kta-theme-light #kta-unlock-btn:hover {
-  background: #d9a82e !important;
+  background: var(--kta-light-accent-hover) !important;
   color: #1a1612 !important;
 }
 html.kta-theme-light .kta-unlock-error {
@@ -14506,7 +14506,7 @@ html.kta-theme-light .kta-unlock-lockout-msg {
 
 /* Saisie du PIN */
 html.kta-theme-light .kta-pin-gate-overlay {
-  background: linear-gradient(135deg, #f0e8d8 0%, #c9b88f 100%) !important;
+  background: linear-gradient(135deg, var(--kta-fond) 0%, var(--kta-light-bg-bar) 100%) !important;
 }
 html.kta-theme-light .kta-pin-gate-box {
   background: var(--kta-surface) !important;
@@ -14529,9 +14529,9 @@ html.kta-theme-light .kta-pin-dot {
   color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-pin-dot-filled {
-  background: #f4c542 !important;
-  border-color: #d9a82e !important;
-  color: #2a2620 !important;
+  background: var(--kta-accent) !important;
+  border-color: var(--kta-light-accent-hover) !important;
+  color: var(--kta-texte) !important;
 }
 html.kta-theme-light .kta-pin-dot-visible {
   color: var(--kta-texte) !important;
@@ -14550,7 +14550,7 @@ html.kta-theme-light .kta-pin-gate-key {
 }
 html.kta-theme-light .kta-pin-gate-key:hover {
   background: rgba(244, 197, 66, 0.18) !important;
-  border-color: #f4c542 !important;
+  border-color: var(--kta-accent) !important;
 }
 html.kta-theme-light .kta-pin-gate-key:active {
   background: rgba(244, 197, 66, 0.30) !important;
@@ -14565,7 +14565,7 @@ html.kta-theme-light .kta-pin-gate-key-erase:hover {
   border-color: rgba(220, 50, 50, 0.50) !important;
 }
 html.kta-theme-light .kta-pin-gate-key-validate:hover:not(:disabled) {
-  background: #d9a82e !important;
+  background: var(--kta-light-accent-hover) !important;
   color: #1a1612 !important;
 }
 html.kta-theme-light .kta-pin-gate-key-validate:disabled {
@@ -14581,7 +14581,7 @@ html.kta-theme-light .kta-pin-gate-bio-btn {
 }
 html.kta-theme-light .kta-pin-gate-bio-btn:hover {
   background: rgba(244, 197, 66, 0.18) !important;
-  border-color: #d9a82e !important;
+  border-color: var(--kta-light-accent-hover) !important;
 }
 html.kta-theme-light .kta-pin-gate-bio-btn:active {
   background: rgba(244, 197, 66, 0.30) !important;
@@ -14615,7 +14615,7 @@ html.kta-theme-light .zip-drop-zone {
 html.kta-theme-light .zip-drop-zone:hover,
 html.kta-theme-light .zip-drop-zone.dragover {   /* classe posée par homeLoader.js */
   background: rgba(244, 197, 66, 0.10) !important;
-  border-color: #f4c542 !important;
+  border-color: var(--kta-accent) !important;
 }
 html.kta-theme-light .zip-icon {
   color: var(--kta-accent-texte) !important;
@@ -14681,7 +14681,7 @@ html.kta-theme-light .kta-load-box {
 }
 html.kta-theme-light .kta-load-spinner {
   border: 4px solid rgba(244, 197, 66, 0.18) !important;
-  border-top-color: #d9a82e !important;
+  border-top-color: var(--kta-light-accent-hover) !important;
 }
 html.kta-theme-light .kta-load-titre {
   color: #1a1612 !important;
@@ -14726,8 +14726,8 @@ html.kta-theme-light .kta-conv-sens-btn:hover:not(.active) {
   border-color: rgba(244, 197, 66, 0.45) !important;
 }
 html.kta-theme-light .kta-conv-sens-btn.active {
-  background: #f4c542 !important;
-  border-color: #d9a82e !important;
+  background: var(--kta-accent) !important;
+  border-color: var(--kta-light-accent-hover) !important;
   font-weight: 600 !important;
 }
 html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
@@ -18628,7 +18628,7 @@ body.kta-theme-light #planLoaderBox.kta-has-wall .loader-section-head * {
     background: linear-gradient(to top, #161b2b 78%, rgba(22, 27, 43, 0));
   }
   html.kta-theme-light .loader-col-actions #panelZip .loaderActions {
-    background: linear-gradient(to top, #fdf8eb 78%, rgba(253, 248, 235, 0));
+    background: linear-gradient(to top, var(--kta-surface) 78%, rgba(253, 248, 235, 0));
   }
   .loader-col-actions .zip-drop-sig { display: none; }
   .loader-col-actions .loader-secondary-actions .loader-btn-secondary {
@@ -19433,7 +19433,7 @@ html.kta-theme-light .kta-storage-banner {
   box-sizing: border-box;
   pointer-events: none;
 }
-html.kta-theme-light .kta-filter-ctrl a.kta-filter-ctrl-actif::after { box-shadow: 0 0 0 2px #f0e8d8; }
+html.kta-theme-light .kta-filter-ctrl a.kta-filter-ctrl-actif::after { box-shadow: 0 0 0 2px var(--kta-fond); }
 
 /* Bouton Vue 3D, sous ≡ dans la barre de droite : picto cube au trait (js/ktaPictos.js) en currentColor, la
    couleur et le fond du thème venant de .leaflet-bar a, comme ≡. */
@@ -20228,7 +20228,7 @@ html.kta-theme-light .kta-ext-compte-fin { border-color: rgba(0, 0, 0, 0.15); }
 html.kta-theme-light .kta-memoire-jauge { background: rgba(0,0,0,.08); }
 html.kta-theme-light .kta-memoire-barre { background: #1e7a3a; }
 html.kta-theme-light .kta-memoire-barre.kta-memoire-presque { background: #b8860b; }
-html.kta-theme-light .kta-memoire-barre.kta-memoire-plein { background: #a01818; }
+html.kta-theme-light .kta-memoire-barre.kta-memoire-plein { background: var(--kta-erreur); }
 html.kta-theme-light .kta-memoire-plans li { color: var(--kta-texte); border-bottom-color: rgba(0,0,0,.08); }
 html.kta-theme-light .kta-memoire-plans li b { color: var(--kta-texte); }
 
