@@ -34,10 +34,11 @@
 
 ## Maintenant
 
-- **Vue 3D : eau dans un sol abaissé toujours au sol sur le plan réel** — testé par KARMA sur iPad le 25/12 : l eau
-  reste posée au sol de la galerie, pas de creux visible. Lot : reproduire sur le plan réel, cas voulu (QCM) ou bug.
-  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: cause prouvée, corrigée ou tranchée, checkup
-  vert · depuis: 25/12/2026 · taille: M · lot: eau-creux-reel · id: vue3d-eau-creux-reel`
+- **Vue 3D : eau qui déborde d'un sol abaissé, contours tracés à la main** — QCM 25/12/2026 : eau coupée par sol (bassin
+  au fond du creux, bassin au sol de la galerie, front visible entre les deux) ; découpe exacte de toute forme, en L
+  comprise. Aujourd'hui deux contours irréguliers qui se coupent restent une nappe (`vue3dEau.js > _interCreux`).
+  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: débordement et contours irréguliers rendus en
+  bassins, checkup vert · depuis: 25/12/2026 · taille: M · lot: eau-decoupe-exacte · id: vue3d-eau-decoupe-exacte`
 
 - **Thème clair : nettoyer les surcharges historiques** — purge décidée par KARMA (25/12) ; 967 sélecteurs mesurés.
   Restent ≈ 545 jamais atteints par le relevé (Secours, itinéraire, fiches en édition, PIN, panneaux de groupe,
@@ -47,8 +48,8 @@
   · lot: theme-clair-purge · id: theme-clair-surcharges`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
-  « Plafond sur l eau » (3 crans) ; exports sur iPhone. Validés le 25/12 : siphon, pentes de l eau, niveau noyé,
-  prise en main du tracker.
+  « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
+  le correctif du 25/12 (sommets accrochés au bord du creux).
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
