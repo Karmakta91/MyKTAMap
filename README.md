@@ -566,6 +566,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-connexion-serveur.js` | Validation de `serverConnection` divergente entre l'app et ConfAdmin, index injoignable pris pour OFF, requête parasite | pre-commit |
 | `check-constantes-orphelines.js` | Constante MAJUSCULE utilisée dans `js/` mais déclarée nulle part | pre-commit |
 | `check-couleurs-inline.js` | Couleur hex en dur dans un style posé par le JS au-delà du cliquet (la charte s'écrit `var(--kta-…)`) | pre-commit |
+| `check-theme-clair.js` | Surcharge `.kta-theme-light` ajoutée dans `css/` ou dans une feuille posée par `js/`, au-delà du cliquet (une couleur claire = un jeton `--kta-*`) | pre-commit |
 | `check-csp-inline.js` | Script inline (`onclick=`, `javascript:`, `<script>` sans `src`) bloqué par la CSP stricte | pre-commit |
 | `check-data-hors-git.js` | Commit qui embarque un fichier de `data/` (relevés réels), sauf ligne `Data-deroge:` écrite par KARMA (ou, commit déjà poussé, son SHA complet dans `ci-derogations-data.txt`) | commit-msg + ci-commits |
 | `check-derogations-data.js` | `ci-derogations-data.txt` mal formé (SHA abrégé, motif vide), ou contrôle `data/` qui laisserait passer un commit non listé | pre-commit |
