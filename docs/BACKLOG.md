@@ -34,22 +34,21 @@
 
 ## Maintenant
 
-- **Vue 3D : eau qui déborde d'un sol abaissé, contours tracés à la main** — QCM 25/12/2026 : eau coupée par sol (bassin
-  au fond du creux, bassin au sol de la galerie, front visible entre les deux) ; découpe exacte de toute forme, en L
-  comprise. Aujourd'hui deux contours irréguliers qui se coupent restent une nappe (`vue3dEau.js > _interCreux`).
-  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: débordement et contours irréguliers rendus en
-  bassins, checkup vert · depuis: 25/12/2026 · taille: M · lot: eau-decoupe-exacte · id: vue3d-eau-decoupe-exacte`
+- **Thème clair : fin de la purge** — 1re partie validée par KARMA sur planche (25/12). Suite finie dans sa copie
+  (479 → 383 sélecteurs, 17 variables communes) mais quelques teintes bougent hors des points validés : « Déverrouiller »
+  en bleu, cadre de la liste blanche, survol doré des boutons discrets.
+  `qui: KARMA · action: valider la 2e planche, puis Claude intègre · fini: suite intégrée sur dev, cliquet abaissé
+  · depuis: 20/10/2026 · taille: S · lot: theme-clair-teintes · id: theme-clair-surcharges`
 
-- **Thème clair : aligner les teintes sur la charte** — 1re partie livrée le 25/12 (955 → 864 sélecteurs, rendu
-  inchangé, cliquet `check-theme-clair.js`). Reste ≈ 510 qui changent le rendu : KARMA accepte de légers écarts de
-  teinte, captures avant/après validées avant intégration ; ≈ 350 jamais atteints par le relevé (`ui.md` §53.3).
-  `qui: Claude · action: finir le lot puis présenter la planche avant/après à KARMA · fini: teintes proches passées en
-  jetons, contrastes ≥ 4,5:1, cliquet abaissé · depuis: 20/10/2026 · taille: L · lot: theme-clair-teintes
-  · id: theme-clair-surcharges`
+- **Vue 3D : rendu enrichi (essai)** — KARMA, 25/12/2026 : occlusion précalculée, textures sans répétition, lampe
+  plus réelle, piliers et fronts irréguliers (≈ 10 cm, visuel). Réglage éteint par défaut ; rendus Mixte et
+  Structures seulement, le rendu Galeries ne change pas.
+  `qui: Claude · action: finir le lot, planche avant/après puis dev · fini: réglage sur dev, coût
+  mesuré, KARMA juge sur iPad · depuis: 25/12/2026 · taille: L · lot: essai-rendu-3d · id: vue3d-rendu-enrichi`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
-  le correctif du 25/12 (sommets accrochés au bord du creux).
+  le correctif du 25/12 ; eau qui déborde d'un creux, creux en L, Noyée à cheval sur un creux.
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
@@ -82,6 +81,11 @@
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
 ## Plus tard
+
+- **Vue 3D : irrégularités aussi sur les maçonneries** — « Partout » demandé par KARMA (25/12/2026) : murs maçonnés un
+  peu bombés, raccords à surveiller avec portes, plaques, arcs et puits. Seulement si l'essai de rendu est validé.
+  `qui: Claude · action: lot après validation de l'essai sur iPad · fini: maçonneries irrégulières sans raccord ouvert,
+  checkup vert · depuis: 25/12/2026 · taille: M · id: vue3d-irregulier-partout · après: vue3d-rendu-enrichi`
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
   Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Cavale testée
@@ -118,10 +122,6 @@
 
 ## Entrant
 
-- **Mini-carte 3D : chevrons des pentes de l'eau** — vu au lot eau-pentes (25/12/2026) : la carte 2D les dessine, la
-  mini-carte de la vue 3D non. À trier : les ajouter ou garder.
-  `id: minicarte-chevrons-eau`
-
 - **Escalier monté à pied qui arrive dans un trou sans bord libre** — rare, non vu sur un plan réel : l arrivée reste
   où elle est et l on retombe dans le trou (`_arriveeHorsTrou` ne trouve aucun bord). Laissé tel quel (décision KARMA
   24/12/2026) ; à trier : refuser la montée avec un message, ou garder.
@@ -142,22 +142,11 @@
   e3d9c8de (20/12/2026) ; vert sous WebKit. 🔬 à mesurer sur un poste au calme avant de réduire les tranches.
   `id: iti-alternative-longue-tache`
 
-- **« Ouvrir le plan sur ce point » : fiche ouverte 2,7 s après le chargement** — 🔬 goTo recentre en 3 passes (0 / 1,6 /
-  2,6 s, contre la restauration de session) et la fiche visée attend la dernière : mesurer ce qui recentre encore avant
-  de réduire les passes (`interPlanLinks.js > _consumePendingTarget`).
-  `id: goto-fiche-delai`
-
-- **Vue carte de l'accueil : sélecteur de plan illisible sous WebKit** — ✅ vu (21/12/2026, lot accueil-petits-boutons) :
-  fond blanc et texte presque invisible à 390 px et en tablette, déjà avant ce lot, sous le WebKit de Playwright
-  (Windows). 🔬 à vérifier sur un vrai Safari iPhone avant de corriger.
-  `id: accueil-select-webkit`
-
-- **« Ta position est au niveau 0, actuellement masqué » avec le niveau 0 affiché** — 🔬 vu sur les captures du lot
-  carte-structures-recoupe (niveau 0 seul affiché) : message resté d'un changement de filtre pendant le test, ou faux
-  message ? Reproduire avant tout.
-  `id: toast-niveau-masque`
-
 - **Stockage plein : préférences restantes relues au stockage** — ✅ vérifié (23/12/2026) : écrites puis relues en
   direct, elles reviennent à l'ancienne valeur, localStorage plein (pause, allure, évitements, multi-saut, plans serveur
   avec exception non rattrapée, OSM…). Liste et méthode : perf-memory.md § localStorage plein (ktaStockageLocal).
   `id: prefs-stockage-plein-reste`
+
+- **Autres listes déroulantes sous WebKit** — le sélecteur de l'accueil est corrigé (26/12/2026) ; les autres `<select>`
+  peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
+  `id: select-webkit-autres`
