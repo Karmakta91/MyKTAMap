@@ -7423,7 +7423,7 @@
   "eau.cran.profonde": "Deep (> 1 m)",
   "eau.cran.noyee": "Flooded (sump, up to the ceiling)",
   "eau.pente.aucune": "No slope placed: a gentle bank all around the water.",
-  "eau.pente.aPic": "The other edges are sheer: you fall into the water there and come out by a slope.",
+  "eau.pente.aPic": "The other edges are sheer: you fall into the water there and get out hoisted (or on foot by a slope).",
   "eau.pente.ligne": "Slope {n} — goes down towards {sens}",
   "eau.pente.bandeau": "Tap the edge of the water where the slope starts (where you walk in)",
   "eau.pente.bandeauFin": "Tap where the slope reaches the bottom (beyond: full depth)",

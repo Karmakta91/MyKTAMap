@@ -7423,7 +7423,7 @@
   "eau.cran.profonde": "Profonde (> 1 m)",
   "eau.cran.noyee": "Noyée (siphon, jusqu'au plafond)",
   "eau.pente.aucune": "Aucune pente posée : berge douce tout autour de l'eau.",
-  "eau.pente.aPic": "Les autres bords sont à pic : on y tombe dans l'eau, on en ressort par une pente.",
+  "eau.pente.aPic": "Les autres bords sont à pic : on y tombe dans l'eau, on en ressort hissé (ou à pied par une pente).",
   "eau.pente.ligne": "Pente {n} — descend vers {sens}",
   "eau.pente.bandeau": "Touchez le bord de l'eau d'où part la pente (là où l'on entre)",
   "eau.pente.bandeauFin": "Touchez l'endroit où la pente atteint le fond (au-delà : toute la profondeur)",

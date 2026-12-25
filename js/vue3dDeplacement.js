@@ -13,7 +13,7 @@
   "use strict";
 
   const V = window.KtaVue3DInterne;
-  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _remonteePic, _teteSousEau } = V;   // vue3dEau.js
+  const { _brumeEau, _cielIci, _lisserOeilEau, _majSousEau, _teteSousEau } = V;   // vue3dEau.js
   const { _masseSous } = V;
   const { AMBIANCE, CHATIERE, COLIMACON, DEBOUCHE, GESTE, INCLINAISON, MASSE, PASSAGE, PENOMBRE, PENTE, PORTEE, RAILS,
     RAYON_CORPS, RECUL, REGLAGE_LAMPE, SOLEIL, SOL_PAR_RECUL, TUILE, _bloqueDebouche, _bloqueEnZone, _boucle,
@@ -960,9 +960,13 @@
   // de plus de MASSE.marche (contrat de _pas).
   function _chuteDepuis(s0) {
     const e = _e, s1 = _solPlace();
-    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas.
+    // Berge d'une eau (vue3dEau.js) : une pente qu'on marche, jamais une chute ni une montée, même d'un grand pas ;
+    // entré par un bord à pic, la caméra plonge (vue3dEau.js > _lisserOeilEau). ⚠️ contrat (décision produit) : sorti
+    // de l'eau par un bord à pic (eau à pentes posées), hissé comme sur un front de sol abaissé — la montée ci-dessous,
+    // l'œil lissé de l'eau oublié (sinon il traînerait derrière la montée).
     const ici = e.masses && e.masses.length ? _masseSous(e.pos.x / e.sc, e.pos.y / e.sc).m : null;
-    if (e.dansEau || (ici && ici.eau)) return;
+    if ((ici && ici.eau) || (e.dansEau && !(s1 - s0 > MASSE.marche))) return;
+    if (e.dansEau) e.oeilEau = null;
     if (s0 - s1 > MASSE.marche) {
       const h = s0 - s1, d = Math.max(MASSE.chute[0], Math.min(MASSE.chute[1], Math.sqrt(2 * h / 9.81)));
       e.chute = { de: s0, vers: s1, t0: performance.now(), d: d, g: 2 * h / (d * d), b0: e.baisse || 0 };
@@ -1106,8 +1110,6 @@
       }
       // Masse au sol : moins de MASSE.ramper de vide à l'arrivée arrête le pas (en sortir reste permis).
       if (_masseBloque(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l)) continue;
-      // Eau à pentes posées : on n'en remonte que par une pente, pas par un bord à pic (vue3dEau.js > _remonteePic).
-      if (_remonteePic(e.pos.x, e.pos.y, x1, y1)) continue;
       // Sol abaissé qui débouche, au départ ou à l'arrivée : sa règle (contour = vide, sans paroi de tube).
       if (!pd && (dansDb || _dansDebouche(x1 / e.sc, y1 / e.sc))) {
         const nd = _bloqueDebouche(e.pos.x, e.pos.y, x1, y1, sx / l, sy / l);

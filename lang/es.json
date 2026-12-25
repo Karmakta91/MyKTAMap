@@ -7423,7 +7423,7 @@
   "eau.cran.profonde": "Profunda (> 1 m)",
   "eau.cran.noyee": "Inundada (sifón, hasta el techo)",
   "eau.pente.aucune": "Ninguna pendiente puesta: orilla suave alrededor de toda el agua.",
-  "eau.pente.aPic": "Los demás bordes son a pico: ahí se cae al agua, se sale por una pendiente.",
+  "eau.pente.aPic": "Los demás bordes son a pico: ahí se cae al agua y se sale aupado (o a pie por una pendiente).",
   "eau.pente.ligne": "Pendiente {n} — baja hacia {sens}",
   "eau.pente.bandeau": "Toca el borde del agua donde empieza la pendiente (por donde se entra)",
   "eau.pente.bandeauFin": "Toca el punto donde la pendiente llega al fondo (más allá: toda la profundidad)",

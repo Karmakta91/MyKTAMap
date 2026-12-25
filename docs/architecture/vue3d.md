@@ -1595,17 +1595,19 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   `_partPentes`, lus par `_partFond`). ⚠️ contrat (décision produit : « bord à pic ») : tous les autres bords sont **à
   pic** — le fond y garde toute sa profondeur, fermé par un pan (`_bordEau`), jamais de profondeur réduite d'une zone
   courte ; on y entre en tombant (la caméra plonge depuis sa dernière hauteur à l'air : `_lisserOeilEau`, `e.oeilAir`,
-  aucune chute comptée) et l'on **n'en remonte que par une pente** : un pas qui sort du bassin hors de toute eau sur un
-  sol plus haut de plus de `MASSE.marche` est refusé (`_remonteePic`, lu par `vue3dDeplacement.js > _pasSurPlace` ;
-  `etat().eau.pics`). 🩸 Au contraire d'un front de sol abaissé, qu'on monte hissé (`vue3d.js > _masseBloque`) :
-  décision du lot, à confirmer. D'une eau à l'autre, rien ne change. **Ciel** : il suit au plus le profil de la berge
+  aucune chute comptée) et l'on en remonte **hissé, comme d'un front de sol abaissé** (décision produit) : le pas qui
+  sort de l'eau sur un sol plus haut de plus de `MASSE.marche` lance la même montée (`vue3dDeplacement.js >
+  _chuteDepuis` : durée `MASSE.chute[0]` + 0,1 × h bornée à `MASSE.chute`, compte `e.montees`), l'œil lissé de l'eau
+  oublié ; seule limite, la règle du vide (`_masseBloque`). D'une eau à l'autre, ni chute ni montée (la berge).
+  **Ciel** : il suit au plus le profil de la berge
   automatique (`_partRive`, `_cielBassin`) — en « Toujours », pas de plafond qui pend au bord à pic (la hauteur libre y
   grandit) ; en « Noyée seule », plafond du lieu sur l'eau à l'air, siphon de la Noyée qui part du plafond à chaque rive
   (le ciel borné par le fond est compté au plus bas pour la descente anticipée : `_descenteNoyee`) ; « Jamais » : la
   Noyée pleine ; niveau noyé : la case l'emporte. **Dans un sol abaissé** : même découpe du contour (`_creuxDe`), la
   pente part du fond du creux (`m.eau.base`), un bord à pic retient au-dessus du fond du creux. Carte : chevrons
   pointés vers le fond (`zones.js > ktaChevronsRampes`), ligne de légende « Pente d'une eau ». L'itinéraire ne lit
-  que le cran (`pathfinder.js > _cranEau`) : un bord à pic n'y est pas une chute (limite). `etat().eau.bassins[].pentes`.
+  que le cran (`pathfinder.js > _cranEau`) : un bord à pic s'y franchit dans les deux sens, comme en 3D et comme un
+  front de sol abaissé. `etat().eau.bassins[].pentes`.
   Garde-fou : § 61 quattuordecies (`sectionEauPentes`, `KTA_V3D_SEUL=eau-pentes`) ; carte : `checkup-masse-sol.js` § H.
 - **Plafond au-dessus de l'eau : trois crans** (QCM du 24/12/2026, contrat « ciel qui descend » de `vue3dEau.js`) —
   réglage par plan, cascade `config.js > getCielEauVue3D` : choix de cet appareil (pref `vue3dCielEau`, les trois
@@ -1723,8 +1725,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   (`_demonter`), contexte perdu, ni quand l'appareil demande **moins de mouvement** (`prefers-reduced-motion` : l'eau
   ne bouge alors qu'avec la vue). Une image d'eau seule ne compte pas dans la densité adaptative (`_mesurerImage`
   ne mesure que des images d'affilée). `etat().eau.anime` : `vue`, `minuterie`, `images` (dues à l'eau seule).
-- **Limites** : eau sur un sol en pente (ci-dessus) ; pentes posées : la mini-carte n'en dessine pas les chevrons,
-  l'itinéraire ignore les bords à pic ; rendu structures : la berge suit tout le contour, même le
+- **Limites** : eau sur un sol en pente (ci-dessus) ; pentes posées : la mini-carte n'en dessine pas les chevrons ;
+  rendu structures : la berge suit tout le contour, même le
   long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
   (ci-dessus) ; le ciel d'une eau
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,

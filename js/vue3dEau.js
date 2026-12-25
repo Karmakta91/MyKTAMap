@@ -13,7 +13,7 @@
 // _fondSous, _fondEauNiveau, _passageOuvert, _nappe, _poserEau, _majEau, _planifierEau, _arreterEau, _teteSousEau,
 // _lisserOeilEau, _cielIci, _majSousEau, _brumeEau, _etatEau, _eauCouvre, _eauDecoupe, _bordEau, _eauxSousDebouche,
 // _eauxDuCreux, _horsEaux, _plongerDansEau, _niveauNoye, _eauNoyeePassage, _eauNoyeeDebouche, _majCielEau,
-// reglerCielEau, _remonteePic.
+// reglerCielEau.
 // 🩸 Le sol sous les pieds vient de la FORMULE (_solBassin), jamais du maillage : le fond dessiné l'échantillonne
 // à la maille de la masse au sol. 🩸 Les matériaux de l'eau vivent dans e.mats (refaits avec la scène) : un
 // matériau gardé d'un ancien contexte WebGL ne se recompile pas.
@@ -50,8 +50,9 @@
   // masseSol.js) : aucune pente, la berge ci-dessus ; au moins une, seules les pentes descendent, en S, de leur bord
   // (0) à leur fin (sans fin : la berge du cran), la moins profonde l'emporte (_pentesEau, _partFond) ; tous
   // les autres bords sont À PIC — le fond y garde sa profondeur, fermé par un pan, sans profondeur réduite ; on y tombe
-  // dans l'eau (la caméra plonge : _lisserOeilEau) et l'on n'en remonte que par une pente (_remonteePic). Le ciel garde
-  // le profil de la berge automatique (_partRive, _cielBassin) : jamais de plafond qui pend au bord à pic.
+  // dans l'eau (la caméra plonge : _lisserOeilEau) ; on en remonte hissé, comme d'un front de sol abaissé
+  // (vue3dDeplacement.js > _chuteDepuis). Le ciel garde le profil de la berge automatique (_partRive, _cielBassin) :
+  // jamais de plafond qui pend au bord à pic.
   // La caméra est lissée dans l'eau (_lisserOeilEau). Une RIVE est un bord du contour dont
   // l'extérieur est praticable dans le rendu affiché et hors de toute autre eau (_bordsDe) ; un bord dans la roche
   // (contour dessiné au-delà d'une paroi de galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan.
@@ -1001,23 +1002,6 @@
     } finally {
       Object.keys(garde).forEach(function (k) { e[k] = garde[k]; });
     }
-  }
-
-  // ⚠️ contrat (décision produit : pentes posées, bords à pic) — pas de (x0, y0) à (x1, y1) px qui SORT d'un bassin à
-  // pentes posées par un bord à pic : arrivée hors de toute eau, sur un sol plus haut de plus de MASSE.marche ; refusé
-  // (vue3dDeplacement.js > _pasSurPlace), on n'en remonte que par une pente. D'une eau à l'autre, vue d'édition, eau
-  // sans pente posée : rien ne change (on sort d'une berge automatique à pied). Compté dans e.eau.pics.
-  // 🩸 Au contraire d'un front de sol abaissé (vue3d.js > _masseBloque : hissé sur le dessus) (décision produit).
-  function _remonteePic(x0, y0, x1, y1) {
-    const e = _e;
-    if (!e.masses || !e.masses.length || e.vue === "plongee" || e.massesNiveau !== e.niveau) return false;
-    const a = _masseSous(x0 / e.sc, y0 / e.sc), m = a.m;
-    if (!m || !m.eau || !m.eau.pentes.length) return false;
-    const b = _masseSous(x1 / e.sc, y1 / e.sc);
-    if ((b.m && b.m.eau) || !(b.sol - a.sol > MASSE.marche)) return false;
-    const E = e.eau || (e.eau = {});
-    E.pics = (E.pics || 0) + 1;
-    return true;
   }
 
   // Fond (m, ≤ 0, repère du niveau `n`) de l'eau du niveau `n` en (x, z) m : le plus bas des bassins qui contiennent
@@ -2050,7 +2034,6 @@
       ici: m ? { uid: m.z.uid || null, fond: +q.sol.toFixed(3), ciel: +_cielBassin(m, x, z).toFixed(3),
         teinte: (function (c) { return [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)]; })(_teinteEau(m, x, z)) } : null,
       sous: !!e.sousEau, plongees: E.plongees || 0, sorties: E.sorties || 0, cielMode: _cielEauMode(),
-      pics: E.pics || 0,
       noye: _niveauNoye(e.niveau) ? { haut: +_hautNoye(x, z).toFixed(3),
         surface: !!(e.eauNoyee && e.eauNoyee.visible) } : null,
       dessinees: E.dessinees || 0, triangles: E.triangles || 0, parois: E.parois || 0, puits: E.puits || 0,
@@ -2069,6 +2052,5 @@
     _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxDuCreux, _eauxSousDebouche, _etatEau, _cielIci,
     _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye,
     _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
-    _remonteePic,
     _majCielEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });
 })();
