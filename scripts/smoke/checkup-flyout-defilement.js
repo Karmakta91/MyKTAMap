@@ -103,17 +103,38 @@ function mesurer(sel) {
   const entete = fly.querySelector(".kta-group-flyout-header");
   const fonduBas = getComputedStyle(fly, "::after");
   const fonduHaut = entete ? getComputedStyle(entete, "::after") : null;
+  const suiteBas = fly.classList.contains("kta-flyout-suite-bas");
+  const suiteHaut = fly.classList.contains("kta-flyout-suite-haut");
+  const reste = fly.scrollHeight - fly.clientHeight - fly.scrollTop;
   return {
+    opacites: [fonduBas.opacity, fonduHaut ? fonduHaut.opacity : ""], classes: [suiteBas, suiteHaut],
+    pose: suiteBas === (reste > 2) && suiteHaut === (fly.scrollTop > 2) &&
+      fonduBas.opacity === (suiteBas ? "1" : "0") && (!fonduHaut || fonduHaut.opacity === (suiteHaut ? "1" : "0")),
     haut: Math.round(rf.top), bas: Math.round(rf.bottom), ecran: innerHeight,
     barreHaut: rh ? Math.round(rh.bottom) : 0, barreBas: rs ? Math.round(rs.top) : innerHeight,
     deborde: fly.scrollHeight > fly.clientHeight + 2,
     scrollTop: Math.round(fly.scrollTop),
-    bas1: fly.classList.contains("kta-flyout-suite-bas") && fonduBas.opacity === "1",
-    haut1: fly.classList.contains("kta-flyout-suite-haut") && !!fonduHaut && fonduHaut.opacity === "1",
+    bas1: suiteBas && fonduBas.opacity === "1",
+    haut1: suiteHaut && !!fonduHaut && fonduHaut.opacity === "1",
     fondPanneau: getComputedStyle(fly).backgroundColor,
     degradeBas: fonduBas.backgroundImage, degradeHaut: fonduHaut ? fonduHaut.backgroundImage : "",
     pointerBas: fonduBas.pointerEvents, pointerHaut: fonduHaut ? fonduHaut.pointerEvents : ""
   };
+}
+
+// Mesure prise une fois les fondus posés : classe conforme au défilement et transition finie (3 s au plus). Un délai
+// fixe lisait l'opacité en pleine transition sur un poste chargé ; un fondu qui ne vient jamais échoue toujours.
+async function mesurerPose(page, sel) {
+  const debut = Date.now();
+  let m = null, pose = false;
+  while (!pose && Date.now() - debut < 3000) {
+    m = await page.evaluate(mesurer, sel);
+    pose = m.absent || m.pose;
+    if (!pose) await page.waitForTimeout(50);
+  }
+  const ms = Date.now() - debut;
+  if (ms > 200) console.log("  •  fondus posés après " + ms + " ms de plus que l'attente fixe" + (pose ? "" : " (JAMAIS)"));
+  return m;
 }
 
 // D3 : un bouton coupé par le bas du panneau (donc sous le fondu) reste touchable.
@@ -184,7 +205,7 @@ function memeFond(m) {
 async function controlerPanneau(page, etiquette, sel, opts) {
   const o = opts || {};
   await page.waitForTimeout(350);   // ouverture animée + fondu (transition 0,15 s)
-  const m = await page.evaluate(mesurer, sel);
+  const m = await mesurerPose(page, sel);
   if (m.absent) { pb(etiquette + " : le panneau ne s'ouvre pas"); return null; }
   verifier(m.haut >= m.barreHaut && m.bas <= m.barreBas,
     etiquette + " : D1 panneau " + m.haut + "→" + m.bas + " dans la bande " + m.barreHaut + "→" + m.barreBas);
@@ -214,7 +235,7 @@ async function controlerPanneau(page, etiquette, sel, opts) {
   }
   await page.evaluate(defilerEnBas, sel);
   await page.waitForTimeout(300);
-  const m2 = await page.evaluate(mesurer, sel);
+  const m2 = await mesurerPose(page, sel);
   const d = await page.evaluate(dernierBouton, sel);
   if (d.aucun) { pb(etiquette + " : aucun bouton dans le panneau"); return m; }
   verifier(d.entier && d.sousDoigt && d.croixLibre && d.rienAuDessus,
@@ -288,7 +309,7 @@ async function controlerDynamique(page, f) {
   const sel = ".kta-group-flyout:not(.kta-fond-osm-panneau)";
   await ouvrirGroupe(page, "favoris");
   await page.waitForTimeout(350);
-  const avant = await page.evaluate(mesurer, sel);
+  const avant = await mesurerPose(page, sel);
   if (!avant.absent && !avant.deborde) {
     await page.evaluate(function () {
       const g = document.querySelector(".kta-group-flyout .kta-group-flyout-grid");
@@ -298,7 +319,7 @@ async function controlerDynamique(page, f) {
       }
     });
     await page.waitForTimeout(300);
-    const apres = await page.evaluate(mesurer, sel);
+    const apres = await mesurerPose(page, sel);
     verifier(apres.deborde && apres.bas1, f.nom + " : D7 boutons ajoutés sans resize → fondu bas allumé", apres);
   } else {
     console.log("  •  " + f.nom + " : Favoris déborde déjà ou absent, contrôle « liste allongée » sauté");
@@ -313,7 +334,7 @@ async function controlerDynamique(page, f) {
     const fly = document.querySelector(s);
     return fly ? { ouvert: true, n: fly.querySelectorAll("[data-custom-type]").length } : { ouvert: false };
   }, sel);
-  const mz = await page.evaluate(mesurer, sel);
+  const mz = await mesurerPose(page, sel);
   verifier(z.ouvert && z.n >= 12 && mz.deborde === mz.bas1,
     f.nom + " : D7 types ajoutés panneau ouvert → liste reconstruite, fondu bas = débordement", { z: z, m: mz });
   await fermerFlyout(page);
@@ -323,12 +344,12 @@ async function controlerDynamique(page, f) {
   const tourne = { width: f.vp.height, height: f.vp.width };
   await page.setViewportSize(tourne);
   await page.waitForTimeout(600);
-  const mr = await page.evaluate(mesurer, sel);
+  const mr = await mesurerPose(page, sel);
   verifier(!mr.absent && mr.haut >= mr.barreHaut && mr.bas <= mr.barreBas && mr.deborde === mr.bas1,
     f.nom + " : D7 rotation " + tourne.width + "×" + tourne.height + " panneau ouvert → bande et fondu à jour", mr);
   await page.setViewportSize(f.vp);
   await page.waitForTimeout(600);
-  const mr2 = await page.evaluate(mesurer, sel);
+  const mr2 = await mesurerPose(page, sel);
   verifier(!mr2.absent && mr2.deborde === mr2.bas1, f.nom + " : D7 retour à " + f.vp.width + "×" + f.vp.height, mr2);
   await fermerFlyout(page);
 }
