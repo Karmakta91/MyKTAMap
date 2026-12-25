@@ -130,7 +130,7 @@
   align-items: center;
   gap: 7px;
   padding: 6px 9px;
-  background: var(--kta-light-bg, rgba(255, 255, 255, 0.04));
+  background: var(--kta-carte);
   border: 1px solid var(--kta-bordure);
   border-radius: 7px;
   cursor: pointer;
@@ -141,7 +141,7 @@
   min-height: 32px;
 }
 .kta-fp-chip:hover {
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
+  background: var(--kta-accent-survol);
   border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.30));
 }
 .kta-fp-chip input[type="checkbox"] {
@@ -209,8 +209,8 @@
   align-items: center;
   gap: 8px;
   padding: 6px 9px;
-  background: var(--kta-light-bg, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.07));
+  background: var(--kta-carte);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
@@ -219,7 +219,7 @@
   transition: background 0.12s;
 }
 .kta-fp-row-cb:hover {
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.08));
+  background: var(--kta-accent-survol);
 }
 .kta-fp-row-cb input[type="checkbox"] {
   flex-shrink: 0;
@@ -333,8 +333,8 @@
   flex-wrap: wrap;
 }
 .kta-fp-lvl-btn {
-  background: var(--kta-light-bg, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  background: var(--kta-carte);
+  border: 1px solid var(--kta-bordure);
   color: var(--kta-texte-2);
   padding: 5px 11px;
   font-size: 12px;
@@ -347,7 +347,7 @@
   text-align: center;
 }
 .kta-fp-lvl-btn:hover {
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.12));
+  background: var(--kta-accent-survol);
   border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.30));
 }
 .kta-fp-lvl-btn.kta-fp-lvl-btn-active {
@@ -364,7 +364,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  border-top: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.18));
+  border-top: 1px solid var(--kta-bordure-doree);
   background: var(--kta-light-bg-deep, rgba(10, 13, 24, 0.4));
   border-radius: 0 0 12px 12px;
 }

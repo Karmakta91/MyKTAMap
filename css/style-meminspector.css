@@ -68,16 +68,16 @@
   text-align: center;
   margin: 4px 0 12px;
   padding: 6px 10px;
-  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
+  background: var(--kta-creux);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
 }
 
 .kta-mem-section {
   margin-bottom: 14px;
   padding: 12px 14px;
-  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.07));
+  background: var(--kta-creux);
+  border: 1px solid var(--kta-bordure);
   border-radius: 8px;
   /* Filet anti-débordement mobile : si un contenu très long passe les
      autres protections (word-break, overflow-wrap), on coupe net pour
@@ -90,7 +90,7 @@
 .kta-mem-section-titre {
   font-size: 14px;
   font-weight: 700;
-  color: var(--kta-light-text, var(--kta-accent-texte));
+  color: var(--kta-titre);
   margin-bottom: 10px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--kta-light-accent, rgba(244, 197, 66, 0.20));
@@ -154,7 +154,7 @@
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 10px;
-  background: var(--kta-light-voile, rgba(255, 255, 255, 0.04));
+  background: var(--kta-voile);
   color: var(--kta-texte-3);
   border: 1px solid var(--kta-bordure);
   white-space: nowrap;
@@ -227,7 +227,7 @@
 .kta-mem-bar-wrap {
   margin-top: 3px;
   height: 3px;
-  background: var(--kta-light-voile, rgba(255, 255, 255, 0.06));
+  background: var(--kta-voile);
   border-radius: 2px;
   overflow: hidden;
 }
@@ -348,7 +348,7 @@
   width: 160px;
   max-width: 60%;
   height: 8px;
-  background: var(--kta-light-voile, rgba(255, 255, 255, 0.06));
+  background: var(--kta-voile);
   border-radius: 4px;
   overflow: hidden;
   vertical-align: middle;
@@ -454,8 +454,8 @@ html.kta-theme-light .kta-mem-asset {
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
+  background: var(--kta-creux);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -493,7 +493,7 @@ html.kta-theme-light .kta-mem-asset {
 .kta-profile-row-meta {
   font-size: 11.5px;
   color: var(--kta-accent-texte);
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
+  background: var(--kta-accent-survol);
   border: 1px solid var(--kta-light-accent, rgba(244, 197, 66, 0.25));
   padding: 1px 8px;
   border-radius: 10px;
@@ -525,8 +525,8 @@ html.kta-theme-light .kta-mem-asset {
 .kta-profile-mode {
   margin-top: 12px;
   padding: 10px 12px;
-  background: var(--kta-light-bg-deep, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
+  background: var(--kta-creux);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
 }
 .kta-profile-mode-titre {
@@ -693,7 +693,7 @@ html.kta-theme-light .kta-profile-banner-legacy {
   height: 10px;
   border-radius: 50%;
   background: var(--kta-light-border, rgba(255, 255, 255, 0.18));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  border: 1px solid var(--kta-bordure);
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
