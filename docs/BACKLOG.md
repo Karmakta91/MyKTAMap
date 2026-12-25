@@ -34,14 +34,8 @@
 
 ## Maintenant
 
-- **Vue 3D : pentes posées à la main sur une zone d'eau** — QCM 24/12/2026 : `zone.rampes` et l'outil du sol abaissé
-  (`masseSol.js`, généralisé), aucune pente = berge automatique, au moins une = seules elles en pente, autres bords à
-  pic ; chevrons, session, ZIP, `check-masse-sol.js`. Plan de travail : rapport du lot niveau-noye-b.
-  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: pentes saisies, rendues en 3D, gardées au ZIP,
-  checkup vert · depuis: 24/12/2026 · taille: M · lot: eau-pentes · id: vue3d-eau-pentes`
-
-- **Tests sur dev en attente de KARMA** — siphon, échelle et colimaçon au bord du trou, remonter en Mixte (dos
-  au trou) ; eau dans un sol abaissé ; niveau noyé (table, pastille, itinéraire, 3D) et « Plafond sur l eau » ;
+- **Tests sur dev en attente de KARMA** — siphon ; échelle et colimaçon au bord du trou, remonter en Mixte ; eau
+  dans un sol abaissé ; pentes de l eau (bord à pic : ressortir hissé) ; niveau noyé et « Plafond sur l eau » ;
   exports sur iPhone ; prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
@@ -117,6 +111,10 @@
   en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
 ## Entrant
+
+- **Mini-carte 3D : chevrons des pentes de l'eau** — vu au lot eau-pentes (25/12/2026) : la carte 2D les dessine, la
+  mini-carte de la vue 3D non. À trier : les ajouter ou garder.
+  `id: minicarte-chevrons-eau`
 
 - **Escalier monté à pied qui arrive dans un trou sans bord libre** — rare, non vu sur un plan réel : l arrivée reste
   où elle est et l on retombe dans le trou (`_arriveeHorsTrou` ne trouve aucun bord). Laissé tel quel (décision KARMA
