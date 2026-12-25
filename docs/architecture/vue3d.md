@@ -1571,8 +1571,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   tête sous l'eau, rideau d'une Noyée pleine ; un niveau noyé l'emporte). ⚠️ contrat : `m.H` d'un bassin est sa
   profondeur sous la surface, `m.eau.base` le sol où elle est posée (0 ailleurs) ; `_solBassin` = base − profondeur,
   et en « Toujours » le ciel descend de la profondeur (`_cielBassin` : la hauteur libre du creux est gardée, le
-  plafond reste continu à la rive). **Contour** : celui de l'eau coupé au contour du creux (`_interCreux` :
-  Sutherland-Hodgman par le convexe des deux) puis au **fond plat** du creux — chaque rampe coupe là où son sol
+  plafond reste continu à la rive). **Contour** : celui de l'eau coupé au contour du creux (`_interCreux` : l'eau
+  elle-même si elle est tout entière dedans, bord compris — sommets posés par l'aimant sur le bord du creux, `_dedans` ;
+  sinon Sutherland-Hodgman par le convexe des deux) puis au **fond plat** du creux — chaque rampe coupe là où son sol
   atteint le cran (sa fin, `_couperDemi`) : la rampe sort de l'eau et y fait la rive (la surface reste plane, la rampe
   la coupe) ; ce qui déborde du creux ou monte sur la rampe reste **sec**, le sol y est plus haut que la surface.
   Le bord au contour du creux est une rive comme une autre (dehors praticable : la berge part du pied du front).
@@ -1585,7 +1586,8 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   niveau du dessous), contours tous deux concaves qui se recoupent (pas de découpe générale), ou plus rien de plat
   (eau toute sur la rampe). L'itinéraire et la fiche ne lisent que le cran (`pathfinder.js > _cranEau`) : rien ne
   change pour eux. `etat().eau.bassins[].base`. Garde-fou : § 61 terdecies (`sectionEauSolAbaisse`,
-  `KTA_V3D_SEUL=eau-sol-abaisse`).
+  `KTA_V3D_SEUL=eau-sol-abaisse`) ; eau accrochée au bord du creux : § 61 terdecies bis (`sectionEauCreuxBord`,
+  `KTA_V3D_SEUL=eau-creux-bord`).
 - **Pentes posées à la main** (QCM du 24/12/2026, contrat EAU de `vue3dEau.js`) — une eau porte les `rampes` d'un sol
   abaissé (`[{ bord, fin? }]`, même saisie : fiche de l'eau, « Placer une pente », bord puis fin ou « Sans fin » ;
   `masseSol.js > pentesPermises`, `data-formats.md`). **Aucune pente** (champ absent ou liste vide) : la berge

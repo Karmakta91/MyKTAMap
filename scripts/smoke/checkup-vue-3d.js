@@ -17083,12 +17083,13 @@ async function sectionEauSolAbaisseNiveaux(nav) {
 // KTA_V3D_SEUL=eau-creux-bord, joué aussi par eau-sol-abaisse, Chromium) ────────────────────────────────────────────
 // Relevé FICTIF en mémoire, une galerie est-ouest ; cinq sols abaissés de part −0,25 (sol à −0,625 m), chacun avec
 // une genoux-cuisses DEDANS. Contours tracés à la main : chaque masse et chaque eau a un sommet décalé de 2 cm qui la
-// rend concave (la découpe par un convexe ne sert pas). Quatre eaux posent deux sommets SUR un bord du creux (haut,
-// bas, est, ouest : sommets accrochés à son contour, comme l'aimant les pose) : tout entières dans le creux, exigé un
-// bassin chacune, surface au sol du creux, fond creusé dessous (réduit d'une zone courte permis), sur les quatre côtés. 🩸 Le test du point dans un contour (rayon
-// vers +x) rend « dehors » un point posé sur un bord haut ou est : l'eau passait pour sortir du creux, puis, les deux
-// contours concaves, pour une nappe. Cinquième : une encoche du creux entre deux sommets de l'eau posés sur son bord
-// (l'eau sort du creux par l'encoche, contours tous deux concaves) : la nappe du contrat, jamais un bassin entier.
+// rend concave (la découpe par un convexe ne sert pas). Quatre eaux posent deux sommets SUR un bord du creux (sud =
+// z le plus grand, nord, est = x le plus grand, ouest ; sommets accrochés à son contour, comme l'aimant les pose) :
+// tout entières dans le creux, exigé un bassin chacune, surface au sol du creux, fond creusé dessous (réduit d'une
+// zone courte permis), sur les quatre côtés. 🩸 Le test du point dans un contour (rayon vers +x) rend « dehors » un
+// point posé sur un bord sud ou est : l'eau passait pour sortir du creux, puis, les deux contours concaves, pour une
+// nappe. Cinquième : une encoche du creux entre deux sommets de l'eau posés sur son bord (l'eau sort du creux par
+// l'encoche, contours tous deux concaves) : la nappe du contrat, jamais un bassin entier.
 const EAU_CREUX_BORD = [-40, -20, 0, 20, 40];
 function semerEauCreuxBord() {
   const P = window.__fxP, C = window.__ecb;
@@ -17101,15 +17102,15 @@ function semerEauCreuxBord() {
       [[x0, -3], [cx - 2, -2.98], [x1, -3], [x1, 3], [x0, 3]];
   };
   const eaux = {
-    haut: function (cx) { return [[cx - 3, -1], [cx, -0.98], [cx + 3, -1], [cx + 3, 3], [cx - 3, 3]]; },
-    bas: function (cx) { return [[cx - 3, -3], [cx + 3, -3], [cx + 3, 1], [cx, 0.98], [cx - 3, 1]]; },
+    sud: function (cx) { return [[cx - 3, -1], [cx, -0.98], [cx + 3, -1], [cx + 3, 3], [cx - 3, 3]]; },
+    nord: function (cx) { return [[cx - 3, -3], [cx + 3, -3], [cx + 3, 1], [cx, 0.98], [cx - 3, 1]]; },
     est: function (cx) { return [[cx, -1], [cx + 6, -1], [cx + 6, 1], [cx, 1], [cx + 0.02, 0]]; },
     ouest: function (cx) { return [[cx - 6, -1], [cx - 0.02, 0], [cx, -1], [cx, 1], [cx - 6, 1]].reverse(); }
   };
-  ["haut", "bas", "est", "ouest"].forEach(function (k, i) {
+  ["sud", "nord", "est", "ouest"].forEach(function (k, i) {
     const cx = C[i];
     zones.push({ uid: "zn_ecb_m_" + k, type: "masse-sol", level: 0, comble: -0.25,
-      points: pts(masse(cx, k === "haut" || k === "bas")) });
+      points: pts(masse(cx, k === "sud" || k === "nord")) });
     zones.push({ uid: "zn_ecb_w_" + k, type: "eau", level: 0, profondeurEau: "genoux", points: pts(eaux[k](cx)) });
   });
   const cx = C[4], x0 = cx - 6, x1 = cx + 6;
@@ -17144,12 +17145,12 @@ async function sectionEauCreuxBord(nav) {
           }).slice(0, 2).map(function (o) { return { y: +o.y.toFixed(3), mat: o.mat }; });
         };
         return { bassins: e.eau.bassins.map(function (b) { return { uid: b.uid, base: b.base, fond: b.fond }; }),
-          vus: { haut: dessus(q.C[0], 0.3), bas: dessus(q.C[1], 0.3), est: dessus(q.C[2] + 3, 0.3),
+          vus: { sud: dessus(q.C[0], 0.3), nord: dessus(q.C[1], 0.3), est: dessus(q.C[2] + 3, 0.3),
             ouest: dessus(q.C[3] - 3, 0.3) } };
       }, { rendu: rendu, C: C });
       console.log("    [" + rendu + "] " + JSON.stringify(r));
       const b = function (uid) { return r.bassins.filter(function (x) { return x.uid === uid; })[0] || null; };
-      ["haut", "bas", "est", "ouest"].forEach(function (k) {
+      ["sud", "nord", "est", "ouest"].forEach(function (k) {
         const v = r.vus[k][0] || {}, bk = b("zn_ecb_w_" + k);
         verifier(!!bk && bk.base === B && bk.fond <= -0.3 && v.mat === "eauVive" && Math.abs(v.y - (B - 0.03)) < 0.006,
           nom + rendu + " : eau toute dans le creux, deux sommets sur son bord " + k + " — bassin au fond du creux " +
