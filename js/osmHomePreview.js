@@ -613,8 +613,7 @@
         '</select>' +
         // « Moi » : un fix ponctuel, rien stocké
         '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeMyGpsBtn" type="button" ' +
-                'title="' + _escapeHtml(window.I18n.t("osm_home.gps.btnTitle")) + '" ' +
-                'style="background: rgba(0,212,255,0.12); border-color: rgba(0,212,255,0.4); color: #00d4ff;">' +
+                'title="' + _escapeHtml(window.I18n.t("osm_home.gps.btnTitle")) + '">' +
           window.ktaIcone("locate-fixed") +
         '</button>' +
         // cache hors ligne (partagé avec la modale Vue OSM et le Mode Secours, store IDB myktamap_osm_tiles)
