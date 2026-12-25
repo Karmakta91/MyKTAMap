@@ -16,7 +16,7 @@
 //   le chargement écrirait le cadrage par défaut par-dessus la vue laissée.
 // ⚠️ Vue ignorée si l'image du plan a changé (dimensions, fichier de base, version : `img`) ; centre borné à
 //   l'image, zoom borné à la carte ; niveau hors des niveaux du plan → niveau par défaut.
-// Expose : window.KtaVuePlan { memoriser, liberer, oublier, appliquer, lire, retirer, transferer, PREFIXE }
+// Expose : window.KtaVuePlan { memoriser, liberer, oublier, appliquer, ceder, lire, retirer, transferer, PREFIXE }
 // Doc : docs/architecture/plans-loader.md (Fermer un plan) · Preuve : scripts/smoke/checkup-retour-accueil.js
 
 (function () {
@@ -29,6 +29,7 @@
   // Plan dont la vue est affichée et peut être mémorisée : { id, img, h } (posé par appliquer).
   let _etat = null;
   let _minuterieNiveau = null;
+  let _pose = 0;   // pose de vue en cours ; changé par ceder : une pose différée devient sans effet
 
   function _log() { try { console.log.apply(console, ["[VuePlan]"].concat([].slice.call(arguments))); } catch (e) { /* rien */ } }
 
@@ -163,9 +164,9 @@
         }, DELAI_NIVEAU_MS);
       }
     }
-    const etat = _etat;
+    const etat = _etat, pose = ++_pose;
     const poser = function () {
-      if (_etat !== etat || _carte() !== map) return;
+      if (_etat !== etat || _carte() !== map || _pose !== pose) return;
       try { map.setView([h - y, x], zoom, { animate: false }); } catch (e) {
         console.warn("[VuePlan] vue mémorisée non appliquée :", e);
       }
@@ -178,6 +179,13 @@
     return vue;
   }
 
+  // Une cible demandée (portail, « Ouvrir le plan sur ce point » : interPlanLinks.js) l'emporte sur la vue laissée :
+  // la pose et, si la cible a son niveau, la relecture du niveau encore en attente sont abandonnées.
+  function ceder(niveauAussi) {
+    _pose++;
+    if (niveauAussi && _minuterieNiveau !== null) { clearTimeout(_minuterieNiveau); _minuterieNiveau = null; }
+  }
+
   window.addEventListener("pagehide", memoriser);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") memoriser();
@@ -188,6 +196,7 @@
     liberer: liberer,
     oublier: oublier,
     appliquer: appliquer,
+    ceder: ceder,
     lire: lire,
     retirer: retirer,
     transferer: transferer,

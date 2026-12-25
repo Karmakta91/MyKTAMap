@@ -667,12 +667,16 @@ fiche du plan repris, au téléphone le même affichage que la fiche du plan.
   bouton sous le corps). Marge haute de l'autoPan, posée au `contentupdate` (lue par la mise en page qui borne) :
   60 px en plein écran (barre de recherche), 12 px dans le widget (carte courte au téléphone).
 - **« Ouvrir le plan sur ce point »** (`data-kta-ouvrir-plan`) : `InterPlanLinks.goTo(planId, { x, y, level, tag,
-  uid, fiche: true }, { confirm: ktaPlanAffiche() })`, le chemin de la recherche multi-plans (chargement, recentrage en
-  trois passes contre la restauration de session). `fiche` : niveau du point rendu **actif** (`ktaSetActiveLevel`, même
-  déjà affiché), puis à la DERNIÈRE passe (+2,6 s) sa fiche ouverte (`interPlanLinks.js > _ouvrirFicheCible` : marqueur
-  de session ou de calque par `_ktaUid`, sinon à x / y exacts) — ouverte plus tôt, la passe suivante recentrait sur le
-  point et poussait hors de l'écran la bulle que l'autoPan venait d'y faire tenir. Marqueur introuvable ou masqué :
-  carte centrée sans fiche.
+  uid, fiche: true }, { confirm: ktaPlanAffiche() })`, le chemin de la recherche multi-plans (chargement, puis **un seul**
+  recentrage). ⚠️ contrat : la session, la dernière position du tracker et la vue laissée recentrent **pendant**
+  `lancerApplication`, avant que la cible soit consommée ; ce qui resterait différé de la vue laissée (pose en fin de
+  zoom, niveau connu d'un calque encore en lecture) est abandonné par `KtaVuePlan.ceder`. Rien ne recentre après :
+  mesuré, processeur ralenti × 6 compris. `fiche` : niveau du point rendu **actif** (`ktaSetActiveLevel`, même déjà
+  affiché), puis sa fiche ouverte dès que son marqueur est sur la carte (`interPlanLinks.js > _attendreFicheCible` :
+  150 ms après le recentrage, puis toutes les 250 ms pendant 10 s au plus, un calque lent compris ;
+  `_ouvrirFicheCible` : marqueur de session ou de calque par `_ktaUid`, sinon à x / y exacts). Abandon si
+  l'utilisateur a repris la main : geste sur la carte, cible sortie de l'écran, autre niveau, autre fiche. Marqueur
+  introuvable ou masqué : carte centrée sans fiche. Preuve : `scripts/smoke/checkup-goto-fiche.js`.
 - **Téléphone** : la carte de l'accueil est créée avec `ktaFiches: true` et la popup porte `ktaFiche` :
   `fichePleinEcran.js` l'ouvre dans la fenêtre floutée quand la case « Ouvrir les fiches dans une fenêtre » le dit,
   comme la fiche du plan (bulle sinon).

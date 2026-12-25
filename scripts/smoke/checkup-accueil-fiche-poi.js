@@ -388,7 +388,7 @@ async function jouer(ctx, moteur, vp, telephone) {
         document.getElementById("planLoaderOverlay").style.display === "none";
     }, 90000);
   } catch (e) { pb("le plan ne s'ouvre pas"); return; }
-  // Les passes de recentrage de goTo (restauration de session) finissent à +2,6 s.
+  // Fiche ouverte juste après le recentrage ; attente au-delà des derniers différés du chargement (session, niveaux).
   await page.waitForTimeout(3800);
   const arr = await page.evaluate(function (a) {
     const c = window.map.getSize(), p = window.map.latLngToContainerPoint(window.convertCoord(a.x, a.y));
