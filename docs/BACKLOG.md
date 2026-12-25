@@ -34,9 +34,9 @@
 
 ## Maintenant
 
-- **Tests sur dev en attente de KARMA** — siphon ; échelle et colimaçon au bord du trou, remonter en Mixte ; eau
-  dans un sol abaissé ; pentes de l eau (bord à pic : ressortir hissé) ; niveau noyé et « Plafond sur l eau » ;
-  exports sur iPhone ; prise en main du tracker sur un vrai iPhone (autorisation iOS, voix).
+- **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
+  eau dans un sol abaissé ; « Plafond sur l eau » (3 crans) ; exports sur iPhone. Validés le 25/12 : siphon, pentes
+  de l eau, niveau noyé, prise en main du tracker.
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
@@ -78,9 +78,9 @@
 ## Plus tard
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
-  Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Reste : mkmg
-  sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise, à trancher).
-  `qui: KARMA · action: tester Cavale en voiture sur dev, puis dire quand lancer mkmg sur la bibliothèque · fini: 4 lots
+  Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Cavale testée
+  par KARMA (25/12). Reste : mkmg sur la bibliothèque ; voitures du jeu qui bloquent le piéton (ouverture de prise).
+  `qui: KARMA · action: dire quand lancer mkmg sur la bibliothèque et trancher les voitures qui bloquent · fini: 4 lots
   de l'étude livrés, checkups § 21 et § 23 verts · depuis: 07/12/2026 · taille: L · id: addon-bac-a-sable`
 
 - **Checkup Cavale : § 32 (pression par cran) instable en suite complète** — « la pression monte avec les crans »
