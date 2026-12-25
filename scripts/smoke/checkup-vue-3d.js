@@ -17091,7 +17091,8 @@ async function sectionEauSolAbaisseNiveaux(nav) {
 // d'au moins celle du niveau) ; « Noyée seule » : plafond du lieu sur l'eau à l'air, siphon de la Noyée sous la
 // surface, ciel au plafond au bord à pic ; « Jamais » : Noyée pleine ; niveau noyé : aucun bassin. À pied (mixte) :
 // entrée par la pente sans chute ni saut ; par-dessus un bord à pic, la caméra plonge (0,2 m au plus par 0,1 m) ;
-// remontée par le bord à pic refusée, sortie par la pente ; dans le creux, la pente part du fond du creux et le bord
+// sortie par la pente ; par le bord à pic, hissé comme sur un front de sol abaissé (même montée, même délai, même
+// hauteur d'arrivée) ; dans le creux, la pente part du fond du creux et le bord
 // à pic retient. Carte (fiche, chevrons, session, KMZ, contour édité) : checkup-masse-sol.js § H.
 const EAU_PENTES = { a0: [-48, -40, 3], a1: [-38, -30, 3], b: [-27, -13, 4], c: [-10, -2, 3], finC: -6,
   d: [1, 17, 3], e: [20, 32, 3], sf: [35, 48, 5], f: [37, 46, 3] };
@@ -17249,7 +17250,7 @@ async function sectionEauPentes(nav) {
         const e1 = K.etat();
         return { avant: avant, pas: window.__eauPas, apres: { x: window.__fxRel(e1.pos)[0], sol: e1.masses.sol,
           y: e1.cameraY, sous: e1.eau.sous, chutes: e1.masses.chutes, montees: e1.masses.montees,
-          ici: e1.eau.ici ? e1.eau.ici.uid : null } };
+          derniere: e1.masses.derniereMontee, ici: e1.eau.ici ? e1.eau.ici.uid : null } };
       }, { x: x, cap: cap, m: m });
     };
     const saut = function (pas) {
@@ -17274,18 +17275,32 @@ async function sectionEauPentes(nav) {
       w2.apres.chutes === w2.avant.chutes,
     nom + "à pied, par-dessus le bord à pic de b : au fond (−1,5 m) d'un pas, la caméra plonge sans être posée d'un " +
       "coup (" + s2 + " m au plus par 0,1 m, 0,2 permis)", { avant: w2.avant, apres: w2.apres, saut: s2 });
-    // 3. Remonter par ce bord à pic : refusé ; 4. ressortir par la pente.
-    const w3 = await marche(null, 90, 3);
-    console.log("    [remonter à pic] " + JSON.stringify({ avant: w3.avant, apres: w3.apres }));
-    verifier(w3.apres.x < -13 + 0.02 && w3.apres.sol < -1.4 && w3.apres.montees === w3.avant.montees,
-      nom + "remonter par le bord à pic : refusé, on reste au fond contre le bord (x " + w3.apres.x + ")",
-      { avant: w3.avant, apres: w3.apres });
+    // 3. Ressortir par la pente, à pied ; 4. retomber par le bord à pic, puis remonter par lui : hissé.
     const w4 = await marche(null, 270, 14.5);
     console.log("    [sortie pente] " + JSON.stringify({ avant: w4.avant, apres: w4.apres }));
     verifier(w4.apres.x < -27.5 && Math.abs(w4.apres.sol) < 0.02 && w4.apres.montees === w4.avant.montees &&
       w4.apres.chutes === w4.avant.chutes,
     nom + "ressortir par la pente : on remonte à pied jusqu'au sol du niveau, sans montée hissée", w4.apres);
-    // 5. Dans le sol abaissé : du fond du creux par la pente de f, puis le bord à pic retient.
+    // Montée d'un front de sol abaissé (vue3dDeplacement.js > _chuteDepuis) : durée MASSE.chute[0] + 0,1 × h, bornée
+    // à MASSE.chute (0,3 à 0,5 s) ; caméra à la hauteur d'yeux du sol d'arrivée.
+    const dureeMontee = function (h) { return Math.max(0.3, Math.min(0.5, 0.3 + 0.1 * h)); };
+    const hisse = function (w, h, sol) {
+      const d = w.apres.derniere;
+      let baisse = 0;
+      for (let i = 1; i < w.pas.length; i++) baisse = Math.max(baisse, w.pas[i - 1].y - w.pas[i].y);
+      return w.apres.montees === w.avant.montees + 1 && w.apres.chutes === w.avant.chutes && !!d &&
+        Math.abs(d.h - h) < 0.03 && Math.abs(d.d - dureeMontee(d.h)) < 0.002 && pres(w.apres.sol, sol, 0.02) &&
+        pres(w.apres.y, sol + 1.6, 0.03) && baisse <= 0.01;
+    };
+    await marche(-11.5, 270, 2.5);
+    const w3 = await marche(null, 90, 3);
+    console.log("    [remonter à pic] " + JSON.stringify({ avant: w3.avant, apres: w3.apres,
+      pas: w3.pas.slice(0, 20).map(function (p) { return [p.x, p.sol, +p.y.toFixed(3)]; }) }));
+    verifier(w3.apres.x > -13 && hisse(w3, 1.5, 0),
+      nom + "remonter par le bord à pic de b : hissé comme sur un front de sol abaissé (une montée de 1,5 m en " +
+      dureeMontee(1.5) + " s, caméra qui ne redescend pas, à hauteur d'yeux sur le sol du niveau)",
+      { avant: w3.avant, apres: w3.apres });
+    // 5. Dans le sol abaissé : du fond du creux par la pente de f, puis hissé par le bord à pic sur le fond du creux.
     const w5 = await marche(47.5, 270, 4);
     const s5 = sautMarche(w5.pas, 0.05);
     console.log("    [creux pente] " + JSON.stringify({ avant: w5.avant, apres: w5.apres, saut: s5 }));
@@ -17295,8 +17310,9 @@ async function sectionEauPentes(nav) {
     { avant: w5.avant, apres: w5.apres, saut: s5 });
     const w6 = await marche(null, 270, 8);
     console.log("    [creux à pic] " + JSON.stringify({ avant: w6.avant, apres: w6.apres }));
-    verifier(w6.apres.x > 37 - 0.02 && w6.apres.sol < B - 0.5 && w6.apres.montees === w6.avant.montees,
-      nom + "dans le sol abaissé, le bord à pic de f retient (pas de remontée sur le fond du creux)", w6.apres);
+    verifier(w6.apres.x < 37 && hisse(w6, 0.6, B),
+      nom + "dans le sol abaissé, par le bord à pic de f : hissé sur le fond du creux (0,6 m), comme un front",
+      { avant: w6.avant, apres: w6.apres });
     if (CAPTURES) await capturesEauPentes(page);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
   } catch (err) {
