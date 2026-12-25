@@ -25,12 +25,12 @@
    chaque feature aura son propre chunk lazy à terme.
    ================================================================= */
 
-   dans la modale Mode Secours (section 📝 Contexte). */
+/* Encadré « contexte importé » du Mode Perdu, section Contexte de la modale Mode Secours. */
 .kta-secours-context-imported {
   margin-top: 10px;
   padding: 10px 12px;
   background: rgba(255, 70, 70, 0.08);
-  border: 1px solid rgba(255, 70, 70, 0.25);
+  border: 1px solid var(--kta-erreur-bord);
   border-left: 4px solid #ff4444;
   border-radius: 6px;
 }
@@ -53,10 +53,6 @@
   gap: 6px;
   margin-top: 8px;
   flex-wrap: wrap;
-}
-html.kta-theme-light .kta-secours-context-imported {
-  background: rgba(255, 70, 70, 0.10) !important;
-  border-color: rgba(255, 70, 70, 0.40) !important;
 }
 
 /* 🆕 v1.23.0 Phase 2 / Feature D — Bloc outils d'analyse (heatmap) dans
@@ -269,21 +265,14 @@ html.kta-theme-light .kta-search-result-assign:hover {
   color: #fff !important;
 }
 
-   ───────────────────────────────────────────────────────────────────────────
+/* ───────────────────────────────────────────────────────────────────────────
    3 vues dans la modale 🚨 Mode Secours :
      • LIST   : table des scénarios sauvegardés + bouton "Nouveau"
      • CREATE : stepper léger (nom + notes + heure incident)
      • EDIT   : free-form 3 sections (Contexte / Équipes / Export)
    ─────────────────────────────────────────────────────────────────────────── */
 
-/* Boîte principale (cohérent KMZ / Aide / Stats Globales) */
-.kta-secours-modal-boite {
-  max-width: 560px !important;
-  width: calc(100vw - 24px);
-  height: auto !important;
-  max-height: 92vh !important;
-  max-height: 92dvh !important;
-}
+/* Largeur bornée sur PC ; en dessous, celle de .kta-readme-modal-boite. */
 @media (min-width: 1024px) {
   .kta-secours-modal-boite { max-width: 760px !important; }
 }
