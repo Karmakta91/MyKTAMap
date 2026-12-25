@@ -58,12 +58,6 @@ html.kta-theme-light .kta-secours-context-imported {
   background: rgba(255, 70, 70, 0.10) !important;
   border-color: rgba(255, 70, 70, 0.40) !important;
 }
-html.kta-theme-light .kta-secours-context-imported-row {
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-secours-context-imported-row strong {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
 
 /* 🆕 v1.23.0 Phase 2 / Feature D — Bloc outils d'analyse (heatmap) dans
    la section 📝 Contexte de la modale Mode Secours. */
@@ -195,9 +189,6 @@ html.kta-theme-light .kta-secours-pick-favoris {
   background: rgba(244, 197, 66, 0.18) !important;
   border-color: rgba(154, 135, 84, 0.50) !important;
 }
-html.kta-theme-light .kta-secours-pick-favoris-titre {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
 html.kta-theme-light .kta-secours-pick-favori {
   background: rgba(244, 197, 66, 0.30) !important;
   border-color: rgba(217, 168, 46, 0.60) !important;
@@ -308,9 +299,6 @@ html.kta-theme-light .kta-search-result-assign:hover {
 html.kta-theme-light .kta-secours-assign-info {
   background: rgba(30, 58, 138, 0.10) !important;
   color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-secours-assign-info strong {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
 }
 html.kta-theme-light .kta-secours-assign-role {
   background: var(--kta-light-bg, #f0e8d8) !important;
@@ -818,9 +806,6 @@ html.kta-theme-light .kta-secours-list-row {
   background: rgba(255, 70, 70, 0.06) !important;
   border-color: rgba(255, 70, 70, 0.25) !important;
 }
-html.kta-theme-light .kta-secours-empty-small {
-  color: var(--kta-texte-3) !important;
-}
 html.kta-theme-light .kta-secours-form-hint {
   color: var(--kta-light-text, #2a2620) !important;
 }
@@ -1088,12 +1073,6 @@ html.kta-theme-light .kta-search-gps-hint {
   color: var(--kta-texte-3) !important;
   background: rgba(140, 180, 255, 0.10) !important;
 }
-html.kta-theme-light .kta-search-gps-card-msg {
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-search-gps-card-subtitle {
-  color: var(--kta-texte-3) !important;
-}
 html.kta-theme-light .kta-search-gps-poi-info {
   background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.18)) !important;
   color: var(--kta-light-text, #2a2620) !important;
@@ -1330,9 +1309,7 @@ html.kta-theme-light .kta-secours-parcours-row {
   background: var(--kta-light-bg-elevated, #fdf8eb) !important;
   color: var(--kta-light-text, #2a2620) !important;
 }
-html.kta-theme-light .kta-secours-pick-meta,
-html.kta-theme-light .kta-secours-pick-hint,
-html.kta-theme-light .kta-secours-pick-or {
+html.kta-theme-light .kta-secours-pick-hint {
   color: var(--kta-texte-3) !important;
 }
 html.kta-theme-light #kta-secours-pick-search,
@@ -1340,9 +1317,6 @@ html.kta-theme-light .kta-secours-pick-result {
   background: var(--kta-light-bg-elevated, #fdf8eb) !important;
   border-color: var(--kta-light-border, rgba(0,0,0,0.12)) !important;
   color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-secours-pick-result strong {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
 }
 
 /* ============================================================
@@ -2334,12 +2308,6 @@ html.kta-theme-light .kta-secours-phase-row {
   background: var(--kta-light-bg-elevated, #fdf8eb) !important;
   border-color: rgba(217, 168, 46, 0.35) !important;
 }
-html.kta-theme-light .kta-secours-phase-row-head {
-  color: var(--kta-light-text, #2a2620) !important;
-}
-html.kta-theme-light .kta-secours-phase-row-meta {
-  color: var(--kta-texte-3) !important;
-}
 html.kta-theme-light .kta-secours-phase-status-active {
   color: #2e7d40 !important;
 }
@@ -2348,9 +2316,6 @@ html.kta-theme-light .kta-secours-phase-status-end {
 }
 html.kta-theme-light .kta-secours-phase-status-paused {
   color: #b8651a !important;
-}
-html.kta-theme-light .kta-secours-phase-status-pending {
-  color: var(--kta-texte-3) !important;
 }
 html.kta-theme-light .kta-secours-phase-equipes-list {
   background: var(--kta-light-bg-deep, #e5dcc5) !important;
@@ -2373,27 +2338,12 @@ html.kta-theme-light .kta-secours-op-card {
   border-color: var(--kta-light-border, rgba(0, 0, 0, 0.12)) !important;
   color: var(--kta-light-text, #2a2620) !important;
 }
-html.kta-theme-light .kta-secours-live-etape-titre {
-  color: var(--kta-light-accent-text, #7a5a00) !important;
-}
-html.kta-theme-light .kta-secours-live-etape-textarea {
-  background: #fff !important;
-  border-color: var(--kta-light-border-strong, rgba(0, 0, 0, 0.22)) !important;
-  color: var(--kta-light-text, #2a2620) !important;
-}
 html.kta-theme-light .kta-secours-live-statut-btn {
   background: var(--kta-light-bg-elevated, #fdf8eb) !important;
   color: var(--kta-light-text, #2a2620) !important;
 }
 html.kta-theme-light .kta-secours-live-statut-btn-sel {
   color: #1a1f2e !important;
-}
-html.kta-theme-light .kta-secours-op-card-obs,
-html.kta-theme-light .kta-secours-live-note-texte {
-  color: var(--kta-texte-3) !important;
-}
-html.kta-theme-light .kta-secours-live-note-ts {
-  color: var(--kta-light-text-dim) !important;
 }
 
 /* ============================================================
@@ -2671,7 +2621,7 @@ html.kta-theme-light .kta-secours-sub-modal textarea {
 @media (prefers-reduced-motion: reduce) {
   .kta-refonte-stat.kta-secours-footer-pastille { animation: none; }
 }
-html.kta-theme-light .kta-refonte-stat.kta-secours-footer-pastille { background: #a01818 !important; color: #fff !important; }
+html.kta-theme-light .kta-refonte-stat.kta-secours-footer-pastille { background: var(--kta-erreur) !important; color: #fff !important; }
 
 /* A3 (vague 5) : victime — bloc équipier, bandeau opérateur, marqueur carte */
 .kta-secours-victime-bloc, .kta-secours-victime-bandeau {
@@ -2705,10 +2655,9 @@ html.kta-theme-light .kta-secours-victime-bloc, html.kta-theme-light .kta-secour
 .kta-secours-retour--rouge { background: rgba(255, 50, 50, 0.20); border-color: #ff3b3b; color: #ffc0c0; font-weight: 700; }
 .kta-secours-retour--rentree { color: var(--kta-ok); }
 .kta-refonte-stat.kta-secours-footer-pastille.kta-secours-footer-pastille--orange { background: #c46a00; }
-html.kta-theme-light .kta-secours-retour { background: #f3ecdc !important; color: #2a2620 !important; border-color: rgba(0,0,0,0.15) !important; }
-html.kta-theme-light .kta-secours-retour--orange { background: #ffe3bf !important; color: #8b3a00 !important; border-color: #c46a00 !important; }
-html.kta-theme-light .kta-secours-retour--rouge { background: #fde2e0 !important; color: #a01818 !important; border-color: #c62828 !important; }
-html.kta-theme-light .kta-secours-retour--rentree { color: var(--kta-ok) !important; }
+html.kta-theme-light .kta-secours-retour { background: #f3ecdc !important; color: var(--kta-texte) !important; border-color: rgba(0,0,0,0.15) !important; }
+html.kta-theme-light .kta-secours-retour--orange { background: #ffe3bf !important; color: var(--kta-avert) !important; border-color: #c46a00 !important; }
+html.kta-theme-light .kta-secours-retour--rouge { background: #fde2e0 !important; color: var(--kta-erreur) !important; border-color: #c62828 !important; }
 html.kta-theme-light .kta-refonte-stat.kta-secours-footer-pastille.kta-secours-footer-pastille--orange { background: #a85a00 !important; }
 
 /* Rappel (vague 5) : violet — un ordre donné par l'opérateur */

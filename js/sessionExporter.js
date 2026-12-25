@@ -377,7 +377,6 @@
         text-overflow: ellipsis;
       }
       .kta-kmz-nettete select:disabled { opacity: 0.5; }
-      body.kta-theme-light .kta-kmz-nettete select,
       html.kta-theme-light .kta-kmz-nettete select { background: #fff; color: #1a1f2e; border-color: rgba(0,0,0,0.2); }
       .kta-extern-opts[data-fmt="geojson"] [data-kmz-seul="1"] { display: none; }
       .kta-kmz-opacity-row.disabled {
@@ -446,31 +445,25 @@
       }
 
       /* Theme light : sélecteur format + onglets unifiés */
-      body.kta-theme-light .kta-ses-format-pills,
       html.kta-theme-light .kta-ses-format-pills {
         background: rgba(0,0,0,0.05);
         border-color: rgba(0,0,0,0.12);
       }
-      body.kta-theme-light .kta-ses-fmt-pill,
       html.kta-theme-light .kta-ses-fmt-pill {
         color: #6b5e3a;
       }
-      body.kta-theme-light .kta-ses-fmt-pill:hover,
       html.kta-theme-light .kta-ses-fmt-pill:hover {
         background: rgba(244,197,66,0.12);
         color: #3a2f15;
       }
-      body.kta-theme-light .kta-ses-fmt-pill.active,
       html.kta-theme-light .kta-ses-fmt-pill.active {
         background: linear-gradient(180deg, #f4c542, #e8b537);
         color: #3a2f15;
         border-color: #c99a1f;
       }
-      body.kta-theme-light .kta-ses-fmt-desc,
       html.kta-theme-light .kta-ses-fmt-desc {
         color: #6b5e3a;
       }
-      body.kta-theme-light .kta-ses-fmt-desc strong,
       html.kta-theme-light .kta-ses-fmt-desc strong {
         color: #3a2f15;
       }
@@ -498,9 +491,9 @@
       }
       .kta-ses-filtre-ligne input[type="date"] { width: 10em; }
       .kta-ses-filtre-ligne .kta-ses-btn { padding: 6px 12px; }
-      body.kta-theme-light .kta-ses-filtre-ligne label, html.kta-theme-light .kta-ses-filtre-ligne label { color: #3a4254; }
-      body.kta-theme-light .kta-ses-filtre-ligne input, html.kta-theme-light .kta-ses-filtre-ligne input,
-      body.kta-theme-light .kta-ses-filtre-ligne select, html.kta-theme-light .kta-ses-filtre-ligne select {
+      html.kta-theme-light .kta-ses-filtre-ligne label { color: #3a4254; }
+      html.kta-theme-light .kta-ses-filtre-ligne input,
+      html.kta-theme-light .kta-ses-filtre-ligne select {
         background: #fff; color: #1a1f2e; border-color: rgba(0,0,0,0.2); color-scheme: light;
       }
       .kta-ses-filtre-bilan { margin-top: 6px; font-size: 0.82em; color: var(--kta-texte-3); }
