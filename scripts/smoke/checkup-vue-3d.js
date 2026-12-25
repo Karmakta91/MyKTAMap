@@ -22571,12 +22571,30 @@ async function sectionMiniCarte(nav) {
         { uid: "zn_mc_b", type: "masse-sol", level: 0, comble: 0.9, points: carre(6, 8, 2) },
         { uid: "zn_mc_n", type: "masse-sol", level: 0, comble: -0.5, points: carre(12, 8, 2) },
         { uid: "zn_mc_c", type: "remblais", level: 0, points: [P(-20, -3), P(-14, -3), P(-14, 3), P(-20, 3)] },
-        { uid: "zn_mc_e", type: "eau", level: 0, points: carre(-4, -6, 2) }
+        { uid: "zn_mc_e", type: "eau", level: 0, points: carre(-4, -6, 2) },
+        { uid: "zn_mc_p", type: "eau", level: 0, profondeurEau: "genoux", points: carre(-10, -16, 4), rampes: [{ bord: 3 }] }
       ]);
       await window.__fxOuvrir(-8, 0, 90, 0, "structures");
       await window.__fxImages(20);
       const m = window.__mc(), b = window.__mcEl().getBoundingClientRect();
+      const pente = window.getZones().filter(function (z) { return z.uid === "zn_mc_p"; })[0];
+      // Pixels de l'eau en pente (x −14 à −6 m, z −20 à −12 m, 0,6 m de marge) à 3:1 au moins du bleu de l'eau (médiane).
+      const cv = window.__mcEl().querySelector("canvas"), k = cv.width / (2 * m.rayonMontre), cote = Math.round(6.8 * k);
+      const px = cv.getContext("2d").getImageData(Math.round(cv.width / 2 + (-13.4 + 8) * k),
+        Math.round(cv.height / 2 - 19.4 * k), cote, cote).data, lum = [];
+      for (let i = 0; i < px.length; i += 4) {
+        const v = [px[i], px[i + 1], px[i + 2]].map(function (c) {
+          c /= 255;
+          return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        lum.push(0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]);
+      }
+      const med = lum.slice().sort(function (a, b) { return a - b; })[lum.length >> 1];
+      const lisibles = lum.filter(function (l) {
+        return (Math.max(l, med) + 0.05) / (Math.min(l, med) + 0.05) >= 3;
+      }).length;
       return { zones: m.zones, boite: { x: b.left, y: b.top, width: b.width, height: b.height }, av: true,
+        lisibles: lisibles, maxi: (Math.max.apply(null, lum) + 0.05) / (med + 0.05), chevronsCarte: window.KtaMasseSol.chevrons(pente, Number(window.APP_CONFIG.scale)).length,
         restaurer: JSON.stringify({ n: av.z.length }) };
     });
     if (CAPTURES) {
@@ -22610,8 +22628,13 @@ async function sectionMiniCarte(nav) {
       "jamais un obstacle", qn);
     verifier(q2 && q2.chevrons > 0 && q1 && q1.chevrons === 0, nom + "rampe de la ½ en chevrons (" +
       (q2 && q2.chevrons) + "), aucune sur une masse sans rampe", { q1: q1, q2: q2 });
-    verifier((zm.zones || []).some(function (q) { return q.cle === "eau"; }),
-      nom + "zone d'eau dessinée (un repère, pas un obstacle)", zm.zones);
+    const eaux = (zm.zones || []).filter(function (q) { return q.cle === "eau"; });
+    verifier(eaux.length === 2, nom + "zones d'eau dessinées (un repère, pas un obstacle)", zm.zones);
+    verifier(eaux.length === 2 && !eaux[0].chevrons && eaux[1].chevrons > 0 && eaux[1].chevrons === zm.chevronsCarte,
+      nom + "pente d'une eau en chevrons (" + (eaux[1] && eaux[1].chevrons) + ", ceux de la carte : " +
+      zm.chevronsCarte + "), aucun sur une eau sans pente", eaux);
+    verifier(zm.lisibles >= 10, nom + "chevrons de l'eau lisibles sur son bleu (" + zm.lisibles + " px à 3:1 au moins, meilleur " + zm.maxi.toFixed(2) + ")",
+      zm.lisibles);
     verifier(cb && cb.couloir > 0, nom + "Comblé traversé par le tracé : couloir creusé laissé ouvert (" +
       (cb && cb.couloir) + " pièce(s) du modèle galerie)", cb);
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));

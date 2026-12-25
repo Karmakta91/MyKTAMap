@@ -1727,8 +1727,7 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   (`_demonter`), contexte perdu, ni quand l'appareil demande **moins de mouvement** (`prefers-reduced-motion` : l'eau
   ne bouge alors qu'avec la vue). Une image d'eau seule ne compte pas dans la densité adaptative (`_mesurerImage`
   ne mesure que des images d'affilée). `etat().eau.anime` : `vue`, `minuterie`, `images` (dues à l'eau seule).
-- **Limites** : eau sur un sol en pente (ci-dessus) ; pentes posées : la mini-carte n'en dessine pas les chevrons ;
-  rendu structures : la berge suit tout le contour, même le
+- **Limites** : eau sur un sol en pente (ci-dessus) ; rendu structures : la berge suit tout le contour, même le
   long d'un pilier ; une eau courte a une berge plus raide, une eau très courte est moins profonde que son cran
   (ci-dessus) ; le ciel d'une eau
   creusée peut passer sous une structure suspendue au plafond (arc, palier) posée au-dessus de l'eau ; sous l'eau,
@@ -2523,7 +2522,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   `MINI_CARTE.masse` selon |cran|, contour tireté ; sol abaissé presque transparent, `MINI_CARTE.creux` ; hachure de
   l'inaccessible seulement si le cran laisse moins de `MASSE.ramper` sous le plafond ; rampes en chevrons,
   `KtaMasseSol.chevrons`, illisibles au-delà de quelques mètres de rayon : jamais un obstacle sinon), **eau** (aplat du
-  canon, un repère et non un obstacle : on la voit en 3D, elle aide à s'orienter), structures (polygones remplis, murs en ligne et fronts en trait), tracés (sans les `jonction`, jamais dessinés),
+  canon, un repère et non un obstacle : on la voit en 3D, elle aide à s'orienter ; pentes posées en chevrons, ceux de
+  la carte, avec leur liseré blanc sans lequel ils se perdent dans le bleu : `_chevronsMiniCarte`), structures (polygones remplis, murs en ligne et fronts en trait), tracés (sans les `jonction`, jamais dessinés),
   **tous les POI** montrés par les filtres, en pastille avec leur icône (`getIconUrlForPoint`, liseré
   `--kta-texte-3`) ; par-dessus eux, liseré propre : **passage** vers un autre niveau (`_estPassage`, liseré du tracé
   jonction et ↕ au coin, la marque du panneau), **danger** (`_estDanger`, liseré `--kta-erreur`), **sortie**
