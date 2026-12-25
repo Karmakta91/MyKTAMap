@@ -110,6 +110,10 @@ function initTracking() {
   // Reset complet : la carte a pu changer (changement de plan).
   position.x = APP_CONFIG.startX;
   position.y = APP_CONFIG.startY;
+  // 🩸 Le niveau aussi : gardé du plan quitté, il masquait le tracker du plan ouvert (« Ta position est au niveau 1 »
+  // sur un plan jamais visité) et faisait partir ses itinéraires du mauvais niveau. Le niveau laissé sur ce plan
+  // revient ensuite avec sa trace (_rebuildTrailFromTimeline).
+  trackerLevel = (APP_CONFIG.multiLevel === true && Number.isInteger(APP_CONFIG.activeLevel)) ? APP_CONFIG.activeLevel : 0;
   stepCount  = 0;
   if (_podoAncien) _podoAncien.raz();
   if (_podoPics) _podoPics.raz();
