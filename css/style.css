@@ -13678,11 +13678,6 @@ html.kta-theme-light .kta-session-modal-detail {
   font-weight: 600;
 }
 
-html.kta-theme-light .kta-note-popup-textarea {
-  background: var(--kta-light-bg) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-  color: var(--kta-light-text) !important;
-}
 html.kta-theme-light .kta-note-popup-textarea:focus {
   border-color: var(--kta-light-accent) !important;
   box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.20) !important;
@@ -13791,14 +13786,6 @@ html.kta-theme-light .kta-popup-actions .kta-popup-btn-delete:hover {
   background: rgba(180, 30, 30, 0.22) !important;
 }
 /* Éditer / Ajouter */
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-edit {
-  background: rgba(161, 110, 16, 0.10) !important;
-  border-color: rgba(161, 110, 16, 0.40) !important;
-  color: #6b4d10 !important;
-}
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-edit:hover {
-  background: rgba(161, 110, 16, 0.22) !important;
-}
 html.kta-theme-light .leaflet-popup-content input,
 html.kta-theme-light .leaflet-popup-content textarea,
 html.kta-theme-light .leaflet-popup-content select {
@@ -19156,7 +19143,6 @@ html.kta-theme-light .kta-unlock-lang-btn.kta-actif {
 }
 html.kta-theme-light .kta-note-popup-niveau-ligne,
 html.kta-theme-light .kta-note-popup-niveaux-zone { color: #24304a; }
-html.kta-theme-light .kta-note-popup-niveau,
 html.kta-theme-light .kta-note-popup-jct-niveau {
   background: var(--kta-light-bg);
   border-color: var(--kta-light-border-strong);
