@@ -34,9 +34,21 @@
 
 ## Maintenant
 
+- **Vue 3D : eau dans un sol abaissé toujours au sol sur le plan réel** — testé par KARMA sur iPad le 25/12 : l eau
+  reste posée au sol de la galerie, pas de creux visible. Lot : reproduire sur le plan réel, cas voulu (QCM) ou bug.
+  `qui: Claude · action: finir le lot puis le présenter à KARMA · fini: cause prouvée, corrigée ou tranchée, checkup
+  vert · depuis: 25/12/2026 · taille: M · lot: eau-creux-reel · id: vue3d-eau-creux-reel`
+
+- **Thème clair : nettoyer les surcharges historiques** — purge décidée par KARMA (25/12) ; 967 sélecteurs mesurés.
+  Restent ≈ 545 jamais atteints par le relevé (Secours, itinéraire, fiches en édition, PIN, panneaux de groupe,
+  Éditeur de données) et ≈ 370 gardés sur mesure (`ui.md` §53.3) ; cliquet du compte prévu dans le lot.
+  `qui: Claude · action: ajouter ces écrans à scripts/smoke/releve-theme-ecrans.js puis retirer ce que le relevé
+  prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
+  · lot: theme-clair-purge · id: theme-clair-surcharges`
+
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
-  eau dans un sol abaissé ; « Plafond sur l eau » (3 crans) ; exports sur iPhone. Validés le 25/12 : siphon, pentes
-  de l eau, niveau noyé, prise en main du tracker.
+  « Plafond sur l eau » (3 crans) ; exports sur iPhone. Validés le 25/12 : siphon, pentes de l eau, niveau noyé,
+  prise en main du tracker.
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
@@ -48,13 +60,6 @@
   `qui: KARMA · action: séance terrain T1 à T5 de docs/ETUDE_PRECISION_TRACKER_SEANCE.md, réglages à l essai éteints puis allumés
   · fini: tableau T1 à T5 rempli avant et après, comptage par défaut tranché · depuis: 03/12/2026 · taille: M
   · lot: tracker-v2 · id: tracker-precision-pas`
-
-- **Thème clair : nettoyer les surcharges historiques** — 997 → 952 sélecteurs le 05/12 (relevé étendu à la Vue
-  OSM, à la carte de repli d'entrée, aux sous-fenêtres). Restent ≈ 545 jamais atteints (Secours, itinéraire, fiches
-  en édition, PIN, panneaux de groupe, Éditeur de données) et ≈ 370 gardés sur mesure (`ui.md` §53.3).
-  `qui: Claude · action: ajouter ces écrans à scripts/smoke/releve-theme-ecrans.js puis retirer ce que le relevé
-  prouve · fini: plus de surcharge claire de couleur là où un jeton existe · depuis: 20/10/2026 · taille: L
-  · id: theme-clair-surcharges`
 
 - **Échelle typographique** — ✅ vérifié 20/10 : ~35 tailles de texte dans `css/` ; 11 / 11,5 / 12 / 12,5 / 13 px se
   suivent à moins de 5 %. Reste de l'audit d'interface (M1) : 6 rôles proposés (11 méta, 12,5 libellé, 14 corps,
