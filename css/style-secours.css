@@ -123,8 +123,6 @@
   color: var(--kta-texte-3);
   font-size: 12px;
 }
-/* Thème clair */
-
 /* 🆕 v1.23.0 Phase 2 / Feature F — Favoris en accès rapide dans la modale
    "Choisir un point" Mode Secours. */
 .kta-secours-pick-favoris {
@@ -261,9 +259,6 @@ html.kta-theme-light .kta-secours-pick-favoris-more {
   accent-color: #f4c542;
 }
 
-html.kta-theme-light .kta-search-result-assign:hover {
-  color: #fff !important;
-}
 
 /* ───────────────────────────────────────────────────────────────────────────
    3 vues dans la modale 🚨 Mode Secours :
@@ -505,7 +500,7 @@ html.kta-theme-light .kta-secours-import-preview-equipes li {
 .kta-secours-form-row textarea,
 .kta-secours-form-row select {
   background: var(--kta-champ);
-  border: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.25));
+  border: 1px solid var(--kta-light-border-strong, rgba(244, 197, 66, 0.25));
   border-radius: 6px;
   padding: 7px 10px;
   color: var(--kta-texte);
@@ -2320,8 +2315,6 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
   line-height: 1.35;
 }
 
-/* Variants thème clair */
-
 /* =================================================================
    🆕 hotfix21 — Input GPS combiné "lat, lng" (Settings + KMZ Export)
    =================================================================
@@ -2357,8 +2350,8 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
   color: var(--kta-erreur);
   padding: 6px 10px;
   margin: 6px 0 0;
-  background: rgba(255, 140, 140, 0.06);
-  border-left: 3px solid #ff8c8c;
+  background: var(--kta-erreur-fond);
+  border-left: 3px solid var(--kta-erreur);
   border-radius: 0 4px 4px 0;
 }
 
@@ -2367,11 +2360,6 @@ html.kta-theme-light .kta-gps-coords-input.kta-gps-invalid {
   border-color: #c14545 !important;
   background-color: rgba(193, 69, 69, 0.08) !important;
   box-shadow: 0 0 0 1px rgba(193, 69, 69, 0.25) !important;
-}
-html.kta-theme-light .kta-gps-coords-error {
-  color: var(--kta-erreur);
-  background: rgba(176, 48, 48, 0.08);
-  border-left-color: #c14545;
 }
 
 /* =================================================================
@@ -2402,20 +2390,6 @@ html.kta-theme-light .kta-secours-imported-chip {
   background: rgba(70, 110, 200, 0.12) !important;
   border-color: rgba(70, 110, 200, 0.45) !important;
   color: #3856a8 !important;
-}
-
-/* Sous-modales du Mode Secours en clair : textes et bordures inline passent par les jetons --kta-*
-   (css/style.css, en tête) ; il ne reste ici que les blocs propres à ces fenêtres. */
-
-/* Hints (descriptifs courts) : texte gris clair → gris foncé */
-
-/* Inputs texte (champs nom phase, debrief…) : fond clair + texte foncé.
-   Le defaut .kta-readme-modal-overlay les rendait avec fond dark inline. */
-html.kta-theme-light .kta-secours-sub-modal input[type="text"],
-html.kta-theme-light .kta-secours-sub-modal textarea {
-  background: var(--kta-surface) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-  color: var(--kta-texte) !important;
 }
 
 /* Zones des autres équipes pendant le dessin (29/09/2026) : étiquette discrète */
@@ -2511,7 +2485,6 @@ html.kta-theme-light .kta-secours-rappel-badge { background: #ece6ff !important;
 .kta-secours-mc-liste li { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .kta-secours-mc-h { font-variant-numeric: tabular-nums; color: var(--kta-interaction); margin-right: 4px; }
 .kta-secours-mc-note { font-style: italic; }
-html.kta-theme-light .kta-secours-mc-h { color: var(--kta-interaction) !important; }
 
 /* B9 (vague 7) : chef / effectif, personnes manquantes */
 .kta-secours-retour--manquant { background: rgba(255, 30, 30, 0.28); border: 2px solid #ff3b3b; color: #fff; font-weight: 800; }

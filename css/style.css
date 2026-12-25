@@ -53,9 +53,13 @@
   --kta-accent-survol:  rgba(244, 197, 66, 0.10);    /* survol ou état doré */
   --kta-bordure-forte:  rgba(255, 255, 255, 0.12);   /* contour d'un champ, d'un bouton */
   --kta-bordure-doree:  rgba(244, 197, 66, 0.20);    /* filet doré en sombre, neutre en clair */
+  --kta-bandeau:        var(--kta-surface);          /* en-tête collant d'un tableau, bas d'un écran de verrou */
   --kta-ombre:          rgba(0, 0, 0, 0.55);         /* ombre d'une fenêtre, d'un panneau */
   --kta-titre:          var(--kta-accent-texte);     /* titre doré en sombre, encre en clair */
   --kta-titre-bleu:     var(--kta-interaction);      /* titre bleu en sombre, encre en clair */
+  --kta-wall-fond:      rgba(10, 13, 24, 0.72);      /* zone posée sur le fond d'écran de l'accueil */
+  --kta-wall-fond-fort: rgba(10, 13, 24, 0.78);      /* bandeau profil sur ce fond d'écran */
+  --kta-wall-halo:      0 1px 3px rgba(0, 0, 0, 0.75);   /* ombre portée d'un texte sur ce fond d'écran */
   --kta-titre-section:  var(--kta-interaction);      /* titre de section : bleu en sombre, ambre en clair */
   /* Gabarit des boutons de barre (barres latérales de la carte, vue 3D) : côté sans le liseré, rayon de la pilule,
      zone de toucher minimale. Thème indifférent. */
@@ -346,7 +350,7 @@ html, body {
   background: var(--kta-surface);
   border: 1px solid var(--kta-light-border-strong, rgba(244, 197, 66, 0.20));
   border-radius: 14px;
-  box-shadow: 0 16px 48px var(--kta-light-shadow, rgba(0, 0, 0, 0.65)), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  box-shadow: 0 16px 48px var(--kta-ombre), 0 0 0 1px rgba(255, 255, 255, 0.03);
   width: min(440px, 92vw);
   max-height: min(82vh, 720px);
   max-height: min(82dvh, 720px);
@@ -626,7 +630,7 @@ html, body {
 }
 
 .leaflet-bar a {
-  background: var(--kta-light-bg-bar, var(--kta-surface)) !important;
+  background: var(--kta-bandeau) !important;
   color: var(--kta-texte) !important;
   border-bottom: 1px solid var(--kta-light-bg-bar-border, rgba(255,255,255,0.06)) !important;
   width: 32px !important;
@@ -2348,7 +2352,7 @@ html.kta-theme-light .kta-sortie-niveau {
 }
 .kta-histoire-tab-active {
   color: var(--kta-light-avert, var(--kta-accent-texte));
-  border-color: var(--kta-bordure);
+  border-color: var(--kta-light-border, #2a3142);
   background: var(--kta-light-bg-elevated, var(--kta-fond));
   border-bottom: 1px solid var(--kta-light-bg-elevated, #0a0d18);
   margin-bottom: -1px;
@@ -2448,7 +2452,7 @@ html.kta-theme-light .kta-sortie-niveau {
   flex: 1;
   overflow-y: auto;
   background: var(--kta-fond);
-  border: 1px solid #2a3142;
+  border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px;
   color: var(--kta-texte-2);
   font-size: 14px;
@@ -2545,7 +2549,7 @@ html.kta-theme-light .kta-sortie-niveau {
   overflow: hidden;
   position: relative;
   background: var(--kta-light-bg-deep, var(--kta-fond));
-  border: 1px solid var(--kta-bordure);
+  border: 1px solid var(--kta-light-border, #2a3142);
   border-radius: 6px;
 }
 .kta-histoire-pdf-iframe {
@@ -2766,11 +2770,11 @@ html.kta-theme-light .kta-histoire-pdf-action-open:hover {
 .kta-popup-actions .kta-popup-btn-aller {
   background: var(--kta-light-accent, rgba(244, 197, 66, 0.15)) !important;
   border-color: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.5)) !important;
-  color: var(--kta-accent-texte) !important;
+  color: var(--kta-titre) !important;
 }
 
 .kta-popup-actions .kta-popup-btn-aller:hover {
-  background: rgba(244, 197, 66, 0.28) !important;
+  background: var(--kta-light-accent-hover, rgba(244, 197, 66, 0.28)) !important;
 }
 
 /* Ligne « danger » (suppression) séparée des actions principales contre les clics accidentels. */
@@ -3025,7 +3029,7 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   position: fixed;
   inset: 0;
   z-index: 100100;
-  background: linear-gradient(180deg, #0a0d18 0%, #1a1f2e 100%);
+  background: linear-gradient(180deg, var(--kta-fond) 0%, var(--kta-bandeau) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3043,9 +3047,9 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
 
 .kta-unlock-box {
   background: var(--kta-light-bg-elevated, #141823);
-  border: 1px solid rgba(244, 197, 66, 0.25);
+  border: 1px solid var(--kta-accent-bord);
   border-radius: 14px;
-  box-shadow: 0 16px 48px var(--kta-light-shadow, rgba(0, 0, 0, 0.65));
+  box-shadow: 0 16px 48px var(--kta-ombre);
   padding: 32px 28px 24px;
   max-width: 440px;
   width: 100%;
@@ -3201,7 +3205,7 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   background: var(--kta-surface);
   border: 1px solid var(--kta-light-border-strong, var(--kta-bordure));
   border-radius: 14px;
-  box-shadow: 0 16px 48px var(--kta-light-shadow, rgba(0,0,0,0.65));
+  box-shadow: 0 16px 48px var(--kta-ombre);
   width: min(960px, 96vw);
   /* vh puis dvh : sur iOS PWA (cover), dvh = écran physique entier.
      max-height et non height : une modale courte prend sa taille naturelle, une longue plafonne et défile
@@ -3332,7 +3336,6 @@ html.kta-theme-light .kta-popup-photos-arattacher-titre { color: var(--kta-avert
   border-color: rgba(140, 180, 255, 0.70);
 }
 .kta-readme-lang-select option { background: var(--kta-surface); color: var(--kta-texte); }
-html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color: #0f3d66; }
 
 /* Layout : sommaire + corps (+ bouton retour-haut en absolute) */
 .kta-readme-modal-layout {
@@ -3451,7 +3454,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 }
 
 .kta-readme-toc-link.active {
-  color: var(--kta-accent-texte);
+  color: var(--kta-titre);
 }
 
 .kta-readme-toc-row:has(.kta-readme-toc-link.active) {
@@ -3483,7 +3486,7 @@ html.kta-theme-light .kta-readme-lang-select option { background: #ffffff; color
 
 .kta-readme-toc-link-h3.active {
   background: var(--kta-accent-survol);
-  color: var(--kta-accent-texte);
+  color: var(--kta-titre);
 }
 
 .kta-readme-toc-item.collapsed .kta-readme-toc-sublist { display: none; }
@@ -5084,10 +5087,6 @@ html.kta-theme-light .kta-osm-home-bandeau .kta-osm-home-fullscreen.kta-osm-home
 
 /* Thème clair du widget : couleurs via --kta-light-* (texte gris muet et bordure blanche y seraient
    invisibles). */
-html.kta-theme-light .kta-osm-home-bandeau select option {
-  background: var(--kta-light-bg, #fffaee) !important;
-  color: var(--kta-light-text) !important;
-}
 html.kta-theme-light .kta-osm-home-loading {
   color: var(--kta-light-text) !important;
 }
@@ -5335,11 +5334,6 @@ html.kta-theme-light .kta-osm-home-box.kta-osm-home-fullscreen-active .loader-se
 .kta-cfg-input option {
   background: var(--kta-surface);
   color: var(--kta-texte);
-}
-html.kta-theme-light .kta-cfg-lang-select option,
-html.kta-theme-light .kta-cfg-input option {
-  background: #f5edda;
-  color: #2a2118;
 }
 
 /* ── Mode Performance ULTRA : toggles de la modale Réglages ── */
@@ -5622,9 +5616,9 @@ html.kta-theme-light .kta-cfg-input option {
   width: 100%;
   font-size: 13px;
   margin-bottom: 4px;
-  color: #c8d0e0;
-  background: #0d1117;
-  border: 1px solid rgba(255,255,255,0.1);
+  color: var(--kta-texte-2);
+  background: var(--kta-fond);
+  border: 1px solid var(--kta-bordure-forte);
   border-radius: 6px;
   padding: 6px 8px;
   box-sizing: border-box;
@@ -5632,8 +5626,8 @@ html.kta-theme-light .kta-cfg-input option {
 }
 
 #planLoaderBox input[type="file"]::-webkit-file-upload-button {
-  background: rgba(255,255,255,0.07);
-  border: 1px solid rgba(255,255,255,0.12);
+  background: var(--kta-champ);
+  border: 1px solid var(--kta-bordure-forte);
   border-radius: 5px;
   color: var(--kta-texte-2);
   padding: 4px 10px;
@@ -6825,7 +6819,7 @@ html.kta-theme-light .kta-cfg-input option {
 .kta-pin-gate-overlay {
   position: fixed;
   inset: 0;
-  background: linear-gradient(135deg, #0a0d18 0%, #1a1f2e 100%);
+  background: linear-gradient(135deg, var(--kta-fond) 0%, var(--kta-bandeau) 100%);
   z-index: 100002;  /* au-dessus de tout (modales 100001) */
   display: flex;
   align-items: center;
@@ -7026,7 +7020,7 @@ html.kta-theme-light .kta-cfg-input option {
 }
 
 .kta-pin-gate-key-validate:hover:not(:disabled) {
-  background: var(--kta-light-accent-hover, rgba(108, 226, 138, 0.3));
+  background: rgba(108, 226, 138, 0.3);
   border-color: rgba(108, 226, 138, 0.6);
 }
 
@@ -8189,7 +8183,7 @@ html.kta-theme-light .kta-ipl-mgr-side { color: var(--kta-light-text); }
   overflow: hidden;
   border: 1px solid var(--kta-bordure);
   border-radius: 10px;
-  background: rgba(10, 13, 24, 0.55);
+  background: color-mix(in srgb, var(--kta-fond) 55%, transparent);
 }
 .kta-pnet-svg { display: block; touch-action: none; }
 .kta-pnet-edge {
@@ -8253,7 +8247,6 @@ html.kta-theme-light .kta-ipl-mgr-side { color: var(--kta-light-text); }
   fill: #8892a4;
   font: 600 11px 'Segoe UI', Arial, sans-serif;
 }
-html.kta-theme-light .kta-pnet-wrap { background: rgba(240, 232, 216, 0.5); border-color: rgba(0,0,0,0.1); }
 html.kta-theme-light .kta-pnet-disc { fill: #f5f1e6; stroke: #a99c78; }
 html.kta-theme-light .kta-pnet-name { fill: #1a1f2e; }
 html.kta-theme-light .kta-pnet-badges, html.kta-theme-light .kta-pnet-sep-titre { fill: #6a7488; }
@@ -9449,13 +9442,13 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
    dernier control ajouté au-dessus. */
 .kta-iti-distance {
   background: var(--kta-surface) !important;
-  color: #00d4ff !important;
+  color: var(--kta-interaction) !important;
   padding: 8px 12px !important;
   font-size: 14px !important;
   font-weight: 600 !important;
-  border: 1px solid rgba(0, 212, 255, 0.4) !important;
+  border: 1px solid var(--kta-info-bord-fort) !important;
   border-radius: 6px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 4px 12px var(--kta-ombre) !important;
   letter-spacing: 0.02em;
 }
 
@@ -9627,7 +9620,7 @@ html.kta-iti-alt-montre:not(.kta-guid-montre):not(.kta-vue3d-ouverte) .kta-toast
   font-weight: 600 !important;
   border: 1px solid rgba(244, 197, 66, 0.4) !important;
   border-radius: 6px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 4px 12px var(--kta-ombre) !important;
   letter-spacing: 0.02em;
 }
 
@@ -9978,7 +9971,7 @@ body.kta-instance-pro .kta-licence-pro {
 /* Suffixe « -pro » (span après MyKTAMap dans .loader-titre-nom et #splashTitle) : porte aussi
    .kta-licence-pro, donc invisible en community. */
 .kta-titre-suffix-pro {
-  color: #f4c542;
+  color: var(--kta-accent);
   font-weight: 600;
   letter-spacing: 0.5px;
   margin-left: 1px;
@@ -10025,11 +10018,6 @@ body.kta-instance-pro .kta-titre-suffix-pro {
   100% { clip-path: inset(0 0    0 0); }   /* + p finale */
 }
 
-/* Thème clair : même jaune #f4c542 qu'en sombre (décision produit). ⚠️ Règle nécessaire pour
-   battre body.kta-theme-light #planLoaderBox *, qui écraserait la couleur. */
-html.kta-theme-light .kta-titre-suffix-pro {
-  color: var(--kta-accent);
-}
 
 /* Badge « Licence professionnelle active » : vert sobre. */
 .kta-loader-copyright-pro-badge {
@@ -10046,21 +10034,14 @@ html.kta-theme-light .kta-titre-suffix-pro {
 /* 🩸 Thème clair : body.kta-theme-light .kta-loader-copyright * (0,2,1, !important, plus bas)
    gagnerait par l'ordre ; la chaîne html… body… (0,3,2) la bat quel que soit l'ordre.
    Vert #1d8a3a, contraste AA sur beige. */
-html.kta-theme-light body .kta-loader-copyright .kta-loader-copyright-pro-badge,
-body.kta-theme-light .kta-loader-copyright .kta-loader-copyright-pro-badge {
-  color: #1d8a3a !important;
-}
-html.kta-theme-light .kta-loader-copyright-edition-title {
-  color: var(--kta-accent-texte);
-}
 
 /* ── Section « Édition pro » de la modale Mon profil : import manuel de Licence-pro.json ── */
 
 .kta-profile-pro-section {
   margin-top: 22px;
   padding: 16px 18px;
-  background: rgba(244, 197, 66, 0.05);
-  border: 1px solid rgba(244, 197, 66, 0.22);
+  background: var(--kta-accent-fond);
+  border: 1px solid var(--kta-accent-bord);
   border-radius: 10px;
 }
 .kta-profile-pro-header {
@@ -10153,16 +10134,6 @@ html.kta-theme-light .kta-loader-copyright-edition-title {
 }
 
 /* Thème clair */
-html.kta-theme-light .kta-profile-pro-section {
-  background: rgba(184, 134, 11, 0.08);
-  border-color: rgba(184, 134, 11, 0.32);
-}
-html.kta-theme-light .kta-profile-pro-header {
-  color: var(--kta-accent-texte);
-}
-html.kta-theme-light .kta-profile-pro-body {
-  color: var(--kta-texte);
-}
 html.kta-theme-light .kta-profile-pro-status {
   background: rgba(29, 138, 58, 0.08);
   border-color: rgba(29, 138, 58, 0.32);
@@ -11353,7 +11324,7 @@ body.kta-multilevel-active .kta-compass-widget {
 .kta-net-log-table thead {
   position: sticky;
   top: 0;
-  background: var(--kta-light-bg-bar, var(--kta-surface));
+  background: var(--kta-bandeau);
   z-index: 1;
 }
 .kta-net-log-table thead th {
@@ -11373,7 +11344,7 @@ body.kta-multilevel-active .kta-compass-widget {
   vertical-align: top;
 }
 .kta-net-log-table tbody tr:hover {
-  background: rgba(140, 180, 255, 0.04);
+  background: var(--kta-survol);
 }
 
 .kta-net-cell-time   { color: var(--kta-texte-3); white-space: nowrap; font-size: 10px; }
@@ -13051,7 +13022,6 @@ body.kta-theme-light {
   --kta-light-flottant:     rgba(253,248,235,0.95);  /* bloc posé sur la carte */
   /* Alias : pour une règle de base dont la valeur sombre n'est pas celle du jeton commun. */
   --kta-wall-rgb:           201, 184, 143;           /* voile du fond d'écran de l'accueil */
-  --kta-light-ok:           var(--kta-ok);
   --kta-light-avert:        var(--kta-avert);
   --kta-light-erreur:       var(--kta-erreur);
   --kta-light-erreur-fond:  var(--kta-erreur-fond);
@@ -13095,10 +13065,14 @@ body.kta-theme-light {
   --kta-accent-survol:  var(--kta-light-accent-bg);
   --kta-bordure-forte:  var(--kta-light-border-strong);
   --kta-bordure-doree:  var(--kta-light-border);
+  --kta-bandeau:        var(--kta-light-bg-bar);
   --kta-ombre:          var(--kta-light-shadow);
   --kta-titre:          var(--kta-light-text);
   --kta-titre-bleu:     var(--kta-light-text);
   --kta-titre-section:  var(--kta-light-accent-text);
+  --kta-wall-fond:      rgba(244, 236, 216, 0.82);
+  --kta-wall-fond-fort: rgba(244, 236, 216, 0.86);
+  --kta-wall-halo:      0 1px 2px rgba(255, 255, 255, 0.6);
 }
 
 /* Barres du mode carte en clair (fond #c9b88f) : le texte secondaire y fonce pour tenir 4,5:1. */
@@ -13117,7 +13091,6 @@ body.kta-theme-light .leaflet-container {
 body.kta-fond-noir  #map.leaflet-container { background: #000000 !important; }
 body.kta-fond-blanc #map.leaflet-container { background: #ffffff !important; }
 body.kta-fond-gris  #map.leaflet-container { background: #808080 !important; }
-
 
 /* Header : brun-beige + bordure forte pour se détacher du body beige. */
 body.kta-theme-light .kta-refonte-header {
@@ -13222,7 +13195,6 @@ body.kta-theme-light .kta-tracker-modal-tile.kta-sous-action-urgence:hover {
   border-color: #8b261c !important;
 }
 
-
 /* Bouton des calques : même fond que les autres boutons .leaflet-bar a. */
 html.kta-theme-light .leaflet-control-layers-toggle {
   background-color: var(--kta-light-bg-bar) !important;
@@ -13252,9 +13224,6 @@ body.kta-theme-light .kta-readme-modal-corps * {
 
 /* Résultats de recherche de la modale Itinéraire. Double sélecteur body/html :
    la modale peut être insérée dans <html>. */
-html.kta-theme-light .kta-iti-search-result-empty {
-  border-bottom-color: rgba(0, 0, 0, 0.05);
-}
 html.kta-theme-light .kta-iti-search-more {
   color: var(--kta-texte-3);
 }
@@ -13263,18 +13232,10 @@ html.kta-theme-light .kta-iti-search-more {
    <html> (sœur de body), body.kta-theme-light seul ne la matche pas. */
 
 /* Éditeur Markdown de la note libre */
-html.kta-theme-light .kta-histoire-note-rendered {
-  background: var(--kta-light-bg-deep);
-  border-color: var(--kta-light-border);
-  color: var(--kta-light-text);
-}
 html.kta-theme-light .kta-histoire-note-rendered h1,
 html.kta-theme-light .kta-histoire-note-rendered h2,
 html.kta-theme-light .kta-histoire-note-rendered h3 {
   color: #b35309;  /* accent orange foncé (lisible sur fond clair) */
-}
-html.kta-theme-light .kta-histoire-note-rendered strong {
-  color: var(--kta-light-text);
 }
 html.kta-theme-light .kta-histoire-note-rendered a {
   color: #1d4ed8;  /* lien bleu lisible sur fond clair */
@@ -13290,9 +13251,6 @@ html.kta-theme-light .kta-histoire-note-rendered blockquote {
   border-left-color: #d97706;
   background: rgba(217, 119, 6, 0.08);
   color: var(--kta-light-text);
-}
-html.kta-theme-light .kta-histoire-note-empty {
-  color: var(--kta-light-text-muted);
 }
 /* PDF wrap + placeholders */
 html.kta-theme-light .kta-histoire-pdf-fallback {
@@ -13320,27 +13278,6 @@ body.kta-theme-light .kta-readme-modal-corps textarea:focus {
   box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.25);
 }
 
-body.kta-theme-light .kta-measure-distance {
-  background: var(--kta-light-bg-elevated) !important;
-  color: var(--kta-avert) !important;
-  border-color: var(--kta-light-accent-hover) !important;
-  box-shadow: 0 4px 12px var(--kta-light-shadow) !important;
-}
-body.kta-theme-light .kta-measure-distance .kta-measure-active-line {
-  border-left-color: var(--kta-light-accent-hover);
-  background: rgba(244, 197, 66, 0.18);
-}
-body.kta-theme-light .kta-measure-distance .kta-measure-line + .kta-measure-line {
-  border-top-color: var(--kta-light-border);
-}
-body.kta-theme-light .kta-iti-distance {
-  background: var(--kta-light-bg-elevated) !important;
-  color: #0a4f6b !important;
-  border-color: rgba(10, 79, 107, 0.4) !important;
-  box-shadow: 0 4px 12px var(--kta-light-shadow) !important;
-}
-
-
 /* ── Modale de confirmation du changement de thème ── */
 /* ⚠️ Affichée AVANT le reload, dans le thème qu'on quitte : les 2 variantes comptent. */
 .kta-theme-confirm-overlay {
@@ -13355,7 +13292,7 @@ body.kta-theme-light .kta-iti-distance {
   flex-direction: column !important;
   border: 1px solid rgba(244, 197, 66, 0.32) !important;
   box-shadow: 0 0 0 1px rgba(244, 197, 66, 0.12),
-              0 18px 60px var(--kta-light-shadow, rgba(0, 0, 0, 0.65)) !important;
+              0 18px 60px var(--kta-ombre) !important;
 }
 .kta-theme-confirm-corps {
   padding: 22px 24px 14px !important;
@@ -13425,12 +13362,6 @@ body.kta-theme-light .kta-iti-distance {
   outline-offset: 2px;
 }
 
-html.kta-theme-light .kta-theme-confirm-actions .kta-theme-confirm-ok {
-  background: linear-gradient(180deg, var(--kta-accent), var(--kta-light-accent-hover)) !important;
-  color: #3a2f15 !important;
-  box-shadow: 0 2px 8px rgba(161, 110, 16, 0.25) !important;
-}
-
 /* Modale « Session précédente restaurée » (.kta-session-modal-*). */
 html.kta-theme-light .kta-session-modal-boite {
   background: var(--kta-light-bg-elevated) !important;
@@ -13490,10 +13421,6 @@ html.kta-theme-light .kta-session-modal-detail {
   font-weight: 600;
 }
 
-html.kta-theme-light .kta-note-popup-textarea:focus {
-  box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.20) !important;
-}
-
 /* Lecture seule (calque data) : texte, pas de textarea. */
 .kta-note-popup-readonly-label {
   font-size: 11px;
@@ -13542,28 +13469,12 @@ html.kta-theme-light .kta-note-popup-readonly-text {
 html.kta-theme-light .kta-popup-ext-info {
   color: var(--kta-light-text-muted) !important;
 }
-/* Je suis ici : vert */
-/* Aller : jaune */
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-aller {
-  color: #3a2f15 !important;
-}
-html.kta-theme-light .kta-popup-actions .kta-popup-btn-aller:hover {
-  background: #e8b537 !important;
-}
-/* Supprimer : rouge */
-/* Éditer / Ajouter */
 
 /* Aide / Doc */
 body.kta-theme-light .kta-aide-section-titre {
   color: var(--kta-light-accent-text);
   border-bottom: 1px solid var(--kta-light-border);
 }
-body.kta-theme-light tr:hover {
-  background: var(--kta-light-accent-bg);
-}
-
-/* Stats de la modale Session */
-
 
 /* La visionneuse photo reste sombre en clair (décision produit). */
 
@@ -13618,8 +13529,6 @@ body.kta-theme-light .kta-conv-sens-btn.active {
   background: var(--kta-light-accent-bg);
   border-color: var(--kta-light-accent);
 }
-
-/* Itinéraire (modale, étapes, évitements) */
 
 body.kta-theme-light summary {
   color: var(--kta-light-text);
@@ -13680,23 +13589,7 @@ body.kta-theme-light .leaflet-tooltip {
 /* ⚠️ .leaflet-bar a en clair est défini une seule fois (plus haut, --kta-light-bg-bar) :
    ne pas le redéclarer ici. */
 
-
 /* ── Thème clair : HOME, loader, Configuration, Audit réseau, docs ── */
-
-/* Loader plein écran : fond des barres du mode carte, les cartes ressortent en clair. */
-
-/* Boutons utilitaires du header de la HOME : blanc opaque (un fond à 5 % paraît transparent). */
-/* 🩸 :hover sous @media (hover: hover) : au tactile il reste collé après un tap. */
-@media (hover: hover) {
-  body.kta-theme-light .loader-btn-secondary:hover {
-    background: var(--kta-light-accent-bg) !important;
-    border-color: var(--kta-light-accent) !important;
-  }
-}
-
-
-/* 🩸 Suffixe « -pro » du header de la HOME : body.kta-theme-light #planLoaderBox *
-   le passerait en texte foncé ; cette règle (plus spécifique) rend le jaune accent. */
 
 /* « Reprendre » : carte claire, bordure marquée. Mes plans, Vue OSM et Ajouter un plan n'en ont pas : leur
    colonne (.loader-col) est déjà la carte, comme en sombre. */
@@ -13713,7 +13606,6 @@ body.kta-theme-light #allPlansList li:hover {
 body.kta-theme-light .kta-aide-section-titre {
   color: var(--kta-light-accent-text);
 }
-
 
 /* Petites modales système */
 body.kta-theme-light #kta-fu-cancel,
@@ -13734,15 +13626,6 @@ body.kta-theme-light #ktaPinPromptCancel {
   border: 1px solid var(--kta-light-border-strong) !important;
 }
 
-body.kta-theme-light #planLoaderBox input[type="file"] {
-  color: var(--kta-light-text);
-}
-body.kta-theme-light #planLoaderBox input[type="file"]::-webkit-file-upload-button {
-  background: var(--kta-light-bg-elevated) !important;
-  color: var(--kta-light-text) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-}
-
 body.kta-theme-light #kta-load-message {
   color: var(--kta-light-text-muted) !important;
 }
@@ -13752,15 +13635,16 @@ body.kta-theme-light #kta-load-message {
    body) : body.kta-theme-light ne les matche jamais. ThemeManager pose aussi la
    classe sur <html> ; ce bloc reprend les overrides en html.kta-theme-light. */
 
-
 /* 🩸 Filet : des enfants portent encore une couleur sombre en dur. Il saute les composants écrits en jetons
    (:where = la liste ne change pas la priorité) ; un composant converti s'ajoute ici. */
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps :where(:not(.kta-btn, .kta-btn *, .kta-cfg-incognito-btn,
   .kta-cfg-incognito-btn *, [class*="kta-tx-"], .kta-planner-mode-btn, .kta-net-doc-section-titre, .kta-net-log-meta,
-  .kta-debug-log-line, .kta-secours-lancer-bandeau-titre, .kta-secours-hint, .kta-fp-chip-label, .kta-popup-gps-val)) {
+  .kta-debug-log-line, .kta-secours-lancer-bandeau-titre, .kta-secours-hint, .kta-fp-chip-label, .kta-popup-gps-val,
+  .kta-secours-mc-h, .kta-readme-toc-title, .kta-readme-toc-link, .kta-readme-toc-link *,
+  .kta-conv-sens-desc)) {
   color: var(--kta-texte) !important;
 }
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps a {
+html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps a:where(:not(.kta-readme-toc-link)) {
   color: var(--kta-light-accent-text) !important;
 }
 html.kta-theme-light .kta-readme-modal-overlay .kta-readme-modal-corps code {
@@ -13825,36 +13709,6 @@ html.kta-theme-light .kta-readme-modal-overlay textarea:focus {
   box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.25) !important;
 }
 
-/* Sommaire des modales Doc/Aide (.kta-readme-toc-*). 🩸 Le filet
-   .kta-readme-modal-corps * (!important) aplatit la hiérarchie H2/H3 : ces
-   sélecteurs plus spécifiques la rétablissent. */
-/* H2 = titres de section */
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h2 {
-  font-weight: 700 !important;
-  color: var(--kta-texte) !important;
-}
-/* H3 = sous-items */
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-title {
-  color: var(--kta-interaction) !important;   /* #8cb4ff sur beige : contraste 1,36 */
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h3 {
-  color: var(--kta-texte-3) !important;   /* #6b6354 : contraste 3,87, insuffisant */
-  font-weight: 400 !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h3:hover {
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-link-h3.active {
-  color: var(--kta-texte) !important;   /* le doré texte sur ce fond doré : 4,08:1 mesuré */
-  font-weight: 600 !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-item > .kta-readme-toc-row {
-  border-bottom: 1px solid rgba(154, 135, 84, 0.15) !important;
-}
-html.kta-theme-light .kta-readme-modal-overlay .kta-readme-toc-item:last-child > .kta-readme-toc-row {
-  border-bottom: none !important;
-}
-
 /* ── Thème clair : boutons .kta-btn-*, modale de mise à jour, alertes ── */
 
 html.kta-theme-light .kta-btn:where(:not(.kta-theme-confirm-ok)):hover {
@@ -13871,11 +13725,7 @@ html.kta-theme-light .kta-btn-primary:where(:not(.kta-theme-confirm-ok)):hover {
   background: var(--kta-primaire-survol) !important;
   color: var(--kta-sur-primaire) !important;
   border-color: transparent !important;
-}
-html.kta-theme-light .kta-btn-ghost:hover {
-  background: rgba(0, 0, 0, 0.08) !important;
-  color: var(--kta-texte) !important;
-  border-color: rgba(0, 0, 0, 0.30) !important;
+  opacity: 1;   /* 4,2:1 sinon : l'opacité du survol pâlit le texte blanc */
 }
 html.kta-theme-light .kta-btn-link {
   background: transparent !important;
@@ -13985,44 +13835,13 @@ html.kta-theme-light #kta-alert-charte {
 
 /* ── Thème clair : sélecteur de plan ── */
 /* ⚠️ Les classes sont .kta-plan-switcher-* (pas .kta-refonte-plan-switch-*). */
-html.kta-theme-light .kta-plan-switcher-section-titre {
-  border-bottom: 1px solid var(--kta-light-border) !important;
-}
 html.kta-theme-light .kta-plan-switcher-modal-boite .kta-switcher-row-arrow {
   color: var(--kta-light-accent-text) !important;
-}
-html.kta-theme-light .kta-plan-switcher-cta {
-  font-weight: 600 !important;
 }
 
 /* ── Thème clair : barrière d'accès (#kta-unlock-overlay), PIN ── */
 
-html.kta-theme-light #kta-unlock-overlay {
-  background: linear-gradient(135deg, var(--kta-fond) 0%, var(--kta-light-bg-bar) 100%) !important;
-}
-html.kta-theme-light .kta-unlock-box {
-  border: 2px solid rgba(244, 197, 66, 0.55) !important;
-}
-html.kta-theme-light #kta-unlock-input:focus {
-  box-shadow: 0 0 0 2px rgba(244, 197, 66, 0.25) !important;
-}
-html.kta-theme-light #kta-unlock-btn {
-  background: var(--kta-accent) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid var(--kta-light-accent-hover) !important;
-}
-html.kta-theme-light #kta-unlock-btn:hover {
-  background: var(--kta-light-accent-hover) !important;
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light .kta-unlock-lockout {
-  color: var(--kta-erreur) !important;
-}
-
 /* Saisie du PIN */
-html.kta-theme-light .kta-pin-gate-overlay {
-  background: linear-gradient(135deg, var(--kta-fond) 0%, var(--kta-light-bg-bar) 100%) !important;
-}
 html.kta-theme-light .kta-pin-gate-box {
   box-shadow: 0 8px 40px rgba(80, 60, 30, 0.25) !important;
 }
@@ -14038,20 +13857,11 @@ html.kta-theme-light .kta-pin-dot-visible {
   color: var(--kta-texte) !important;
   font-weight: 700 !important;
 }
-html.kta-theme-light .kta-pin-gate-key-erase:hover {
-  border-color: rgba(220, 50, 50, 0.50) !important;
-}
-html.kta-theme-light .kta-pin-gate-key-validate:hover:not(:disabled) {
-  color: var(--kta-texte) !important;
-}
 html.kta-theme-light .kta-pin-gate-key-validate:disabled {
   opacity: 0.55 !important;
 }
 html.kta-theme-light .kta-pin-gate-bio-btn {
   border: 1px solid rgba(244, 197, 66, 0.45) !important;
-}
-html.kta-theme-light .kta-pin-gate-bio-btn:active {
-  background: rgba(244, 197, 66, 0.30) !important;
 }
 /* Temporisation après échecs */
 html.kta-theme-light .kta-pin-gate-overlay-lockout {
@@ -14060,9 +13870,6 @@ html.kta-theme-light .kta-pin-gate-overlay-lockout {
 html.kta-theme-light .kta-pin-gate-box-lockout {
   background: var(--kta-surface) !important;
   border: 2px solid #c0392b !important;
-}
-html.kta-theme-light .kta-pin-gate-lockout-explication p {
-  color: var(--kta-texte-2) !important;
 }
 
 html.kta-theme-light .zip-drop-zone.dragover {   /* classe posée par homeLoader.js */
@@ -14075,8 +13882,6 @@ html.kta-theme-light #loadPlanBtn {
   border-radius: 10px;
   padding: 12px 18px;
 }
-
-
 
 html.kta-theme-light .loader-plans-filter-row {
   border-radius: 6px !important;
@@ -14095,14 +13900,6 @@ html.kta-theme-light .loader-plans-list li {
 html.kta-theme-light .loader-plans-list li:hover {
   background: rgba(244, 197, 66, 0.10) !important;
   border-color: var(--kta-light-accent) !important;
-}
-
-html.kta-theme-light #resumeBox {
-  border-radius: 14px !important;
-  padding: 0 !important;  /* le bouton Reprendre porte son padding */
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
 }
 
 /* Overlay de chargement d'un plan (.kta-load-overlay). */
@@ -14136,32 +13933,8 @@ html.kta-theme-light .kta-load-hint {
 
 /* Recherche unifiée : ses styles sont injectés par searchPoints.js > _injecterStyles,
    d'où spécificité + !important. */
-html.kta-theme-light .kta-search-input-wrap {
-  background: var(--kta-surface) !important;
-  border-bottom: 1px solid rgba(154, 135, 84, 0.25) !important;
-}
 html.kta-theme-light .kta-search-input-wrap input::placeholder {
   color: var(--kta-light-text-dim) !important;
-}
-html.kta-theme-light .kta-search-clear-filters {
-  background: rgba(220, 50, 50, 0.10) !important;
-  color: var(--kta-erreur) !important;
-  border: 1px solid rgba(220, 50, 50, 0.30) !important;
-}
-html.kta-theme-light .kta-search-clear-filters:hover {
-  background: rgba(220, 50, 50, 0.20) !important;
-}
-
-/* Onglets de mode (.kta-conv-sens-btn) : l'actif a un fond bleu nuit en dur. */
-html.kta-theme-light .kta-conv-sens-btn:hover:not(.active) {
-  border-color: rgba(244, 197, 66, 0.45) !important;
-}
-html.kta-theme-light .kta-conv-sens-btn.active {
-  font-weight: 600 !important;
-}
-html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
-  color: inherit !important;
-  opacity: 0.75 !important;
 }
 
 /* Enregistrer la session : styles injectés par sessionExporter.js > _injecterStyles. */
@@ -14173,9 +13946,6 @@ html.kta-theme-light .kta-conv-sens-btn .kta-conv-sens-desc {
   max-height: 90dvh !important;
   max-width: 720px !important;
 }
-
-
-
 
 /* Onglet KMZ : calibrage et aperçu */
 
@@ -14211,21 +13981,6 @@ html.kta-theme-light .kta-aide-section {
   border: 1px solid var(--kta-light-border) !important;
 }
 
-/* Audit réseau */
-html.kta-theme-light #loaderNetLogTbody tr {
-  background: rgba(0,0,0,0.02) !important;
-  color: var(--kta-texte) !important;
-}
-html.kta-theme-light #loaderNetLogTbody tr:nth-child(even) {
-  background: rgba(0,0,0,0.05) !important;
-}
-html.kta-theme-light #loaderNetDocWhitelist {
-  background: rgba(0,0,0,0.04) !important;
-  color: var(--kta-texte) !important;
-  border: 1px solid var(--kta-light-border) !important;
-}
-
-
 /* Reprendre : son dégradé sombre est en dur, d'où l'override complet. */
 
 body.kta-theme-light .loader-btn-resume {
@@ -14235,26 +13990,11 @@ body.kta-theme-light .loader-btn-resume {
 body.kta-theme-light .loader-btn-resume:hover {
   background: linear-gradient(135deg, #fffaef 0%, #f4ecd4 100%) !important;
 }
-body.kta-theme-light .loader-btn-resume strong {
-  font-weight: 700 !important;
-}
 
 body.kta-theme-light .loader-btn-secondary.kta-debug-toggle.active {
   background: rgba(244, 197, 66, 0.20) !important;
   color: var(--kta-light-text) !important;
   border-color: var(--kta-light-accent) !important;
-}
-
-/* ── Thème clair : modales (.kta-readme-modal-overlay, sa boîte et ses descendants) ── */
-/* Texte foncé forcé sur TOUS les descendants : !important requis, des enfants portent une couleur en dur. */
-/* Inputs dans les modales (cherche, perf, etc.) */
-
-/* ── Thème clair : boussole réduite (.kta-compass-widget), sinon elle garde son fond sombre en dur ── */
-
-
-/* Rose des vents : drop-shadow ambre conservé ; texte cardinal en accent, lisible sur le fond ambre clair. */
-body.kta-theme-light .kta-compass-info {       /* ambre plus saturé pour contraste */
-  text-shadow: 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
 /* ── Sidebar flyout : panneau latéral des sous-actions (la cascade verticale débordait de l'écran) ── */
@@ -14866,8 +14606,8 @@ body.kta-theme-light .kta-legend-label:focus {
   padding: 8px 12px;
   font-size: 12.5px;
   color: var(--kta-texte-3);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--kta-creux);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
   font-style: italic;
   line-height: 1.5;
@@ -14908,18 +14648,11 @@ html.kta-theme-light .kta-planner-mode-btn.kta-actif {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.30);
 }
 
-html.kta-theme-light .kta-planner-legend-status {
-  background: var(--kta-light-bg-deep) !important;
-  border-color: var(--kta-light-border) !important;
-  color: var(--kta-light-text-muted) !important;
-}
 html.kta-theme-light .kta-planner-legend-status-actif {
   background: var(--kta-light-accent-bg) !important;
   border-color: var(--kta-light-accent) !important;
   color: var(--kta-light-text) !important;
 }
-/* ── Thème clair : modales Logs (debug + réseau) — fond #0d1117 et texte clair en dur, illisibles sinon ── */
-
 /* Logs de débogage : classes posées par js/debug.js > _refreshModal (overridables, pas d'inline). */
 .kta-debug-log-line {
   padding: 2px 0;
@@ -14931,11 +14664,7 @@ html.kta-theme-light .kta-planner-legend-status-actif {
 .kta-debug-log-line.kta-debug-log-warn  { color: var(--kta-light-avert, #ffcc00); }
 .kta-debug-log-line.kta-debug-log-crash { color: #888; }
 
-/* Overrides thème clair — fond zone logs + couleurs lignes */
-html.kta-theme-light #kta-debug-logzone {
-  background: var(--kta-light-bg-deep) !important;
-  color: var(--kta-light-text) !important;
-}
+/* Thème clair : couleurs des lignes */
 html.kta-theme-light .kta-debug-log-line.kta-debug-log-error {
   /* Rouge plus saturé pour rester lisible sur fond clair */
   color: #b91c1c !important;
@@ -14944,7 +14673,6 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   color: var(--kta-light-text-muted) !important;
 }
 
-/* Journal réseau — thème clair */
 
 /* ── Profil utilisateur : bandeau loader + modale détails ── */
 
@@ -15167,7 +14895,6 @@ html.kta-theme-light .kta-debug-log-line.kta-debug-log-crash {
   color: var(--kta-light-text, var(--kta-rank-fg, #8892a4));
 }
 .kta-loader-profile-rank:empty { display: none; }
-body.kta-theme-light .kta-loader-profile-badge { background: var(--kta-surface); }
 
 /* Hauts faits (succès) dans la modale Détails profil */
 .kta-profile-details-feats {
@@ -15415,8 +15142,8 @@ body.kta-theme-light .kta-loader-profile-badge { background: var(--kta-surface);
   font-family: "KTA Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 }
 .kta-profile-details-avatar-initial.kta-profile-details-avatar-empty {
-  background: #2a2f3e;
-  color: #8892a4;
+  background: var(--kta-light-bg-deep, #2a2f3e);
+  color: var(--kta-light-text-muted, #8892a4);
   font-size: 50px;
   font-weight: 400;
 }
@@ -15823,24 +15550,8 @@ body.kta-theme-light .kta-loader-profile-badge { background: var(--kta-surface);
 
 /* ─── THÈME CLAIR — overrides bandeau + modale ─── */
 /* Bandeau : même card que Mes plans / Reprendre (fond uni, bordure ocre, radius 14 px), pas de dégradé. */
-html.kta-theme-light .kta-loader-profile-bar {
-  border-radius: 14px !important;
-  box-shadow: 0 4px 14px rgba(80, 60, 30, 0.10) !important;
-}
-html.kta-theme-light .kta-loader-profile-bar:focus-visible {
-  /* Hover : juste subtle tint warm + bordure ambre */
-  background: #fdfaef !important;
-  box-shadow: 0 5px 18px rgba(80, 60, 30, 0.14) !important;
-}
-html.kta-theme-light .kta-loader-profile-surnom-empty {
-  color: var(--kta-texte-3) !important;
-}
 
 /* Modale détails */
-html.kta-theme-light .kta-profile-details-avatar-empty {
-  background: var(--kta-light-bg-deep, #e5dcc5) !important;
-  color: var(--kta-texte-3) !important;
-}
 
 /* ── Mode présentation (touche F, presentationMode.js) : restent la carte, le zoom et la boussole ── */
 
@@ -15934,7 +15645,7 @@ html.kta-theme-light .kta-presentation-exit-btn:focus-visible {
 .kta-kmz-search-results {
   margin-top: 6px;
   padding: 8px;
-  background: rgba(0,0,0,0.25);
+  background: var(--kta-light-voile, rgba(0,0,0,0.25));
   border: 1px solid var(--kta-bordure);
   border-radius: 4px;
   max-height: 200px;
@@ -15974,10 +15685,6 @@ html.kta-theme-light .kta-presentation-exit-btn:focus-visible {
 }
 
 /* Variants thème clair pour le picker */
-html.kta-theme-light .kta-kmz-search-results {
-  background: rgba(0,0,0,0.06) !important;
-  border-color: var(--kta-light-border-strong) !important;
-}
 html.kta-theme-light .kta-kmz-search-item {
   color: var(--kta-light-text) !important;
 }
@@ -16741,7 +16448,7 @@ html.kta-theme-light .kta-voice-live-close {
   padding: 2px 7px;
 }
 .kta-jrn-trace-wrap {
-  background: rgba(10, 13, 24, 0.55);
+  background: color-mix(in srgb, var(--kta-fond) 55%, transparent);
   border: 1px solid rgba(140, 180, 255, 0.18);
   border-radius: 6px;
   padding: 8px;
@@ -16790,9 +16497,7 @@ html.kta-theme-light .kta-voice-live-close {
 }
 
 /* ── Thème clair ── */
-html.kta-theme-light .kta-jrn-row-plan { color: var(--kta-light-text); }
 html.kta-theme-light .kta-jrn-row-note { color: var(--kta-texte-2); }
-html.kta-theme-light .kta-jrn-trace-wrap { background: rgba(255, 255, 255, 0.55); }
 
 /* Distinction sortie terrain / travail sur plan */
 .kta-jrn-totaux-bureau { color: var(--kta-texte-3); font-style: italic; }
@@ -17030,7 +16735,6 @@ html.kta-theme-light .kta-jrn-doc-open { color: var(--kta-light-text); }
   cursor: pointer;
 }
 .loader-search-btn:hover { border-color: rgba(140, 180, 255, 0.5); color: var(--kta-texte); }
-html.kta-theme-light .loader-search-input::placeholder { color: var(--kta-texte-3); }
 @media (max-width: 1023px) {
   /* Le header s'enroule : logo + chips en 1re ligne, recherche pleine largeur en 2e ligne. */
   .loader-header { flex-wrap: wrap; }
@@ -17143,7 +16847,7 @@ html.kta-theme-light .loader-col {
   max-height: 46vh;
   max-height: 46dvh;
   overflow-y: auto;
-  background: #121726;
+  background: var(--kta-light-bg, #121726);
   border: 1px solid rgba(140, 180, 255, 0.25);
   border-radius: 10px;
   z-index: 100000;            /* au-dessus du mode OSM fullscreen (9999) et du ✕ (10001) */
@@ -17182,7 +16886,6 @@ html.kta-theme-light .loader-col {
   font-style: italic;
   text-align: center;
 }
-html.kta-theme-light .kta-osm-home-search-results { background: #f4ecd8; }
 html.kta-theme-light .kta-osm-search-row { color: var(--kta-texte-2); }
 
 /* ── Mode OSM : multi-plans — styles .kta-osm-multi-* réutilisés par la modale ≡ (aucun panneau flottant) ── */
@@ -17199,15 +16902,14 @@ html.kta-theme-light .kta-osm-search-row { color: var(--kta-texte-2); }
 .kta-osm-filters-hint { font-size: 11.5px; color: var(--kta-texte-3); margin: 0 0 10px; line-height: 1.5; }
 .kta-osm-filters-add {
   width: 100%;
-  background: #0f1420;
-  color: #8cb4ff;
+  background: var(--kta-light-bg-elevated, #0f1420);
+  color: var(--kta-interaction);
   border: 1px solid rgba(140, 180, 255, 0.25);
   border-radius: 6px;
   padding: 7px 8px;
   font-size: 12px;
   margin-bottom: 8px;
 }
-html.kta-theme-light .kta-osm-filters-add { background: rgba(255,255,255,0.8); color: #2d5aa8; }
 .kta-osm-multi-row {
   display: flex;
   align-items: center;
@@ -17539,7 +17241,7 @@ html.kta-theme-light .kta-wiz-resume-warns { color: #6a5a1e; }
 /* ── Fond d'écran : lisibilité du header et du bandeau profil ── */
 /* Posés à même l'image, ils reçoivent leur propre fond semi-opaque (scopé .kta-has-wall). */
 #planLoaderBox.kta-has-wall .loader-header {
-  background: rgba(10, 13, 24, 0.72);
+  background: var(--kta-wall-fond);
   border-radius: 10px;
   padding: 8px 10px;
   box-shadow: 0 2px 14px var(--kta-light-shadow, rgba(0, 0, 0, 0.35));
@@ -17549,75 +17251,44 @@ html.kta-theme-light .kta-wiz-resume-warns { color: #6a5a1e; }
 #planLoaderBox.kta-has-wall .kta-loader-profile-bar {
   background:
     linear-gradient(135deg, rgba(244,197,66,0.16), rgba(140,180,255,0.10)),
-    rgba(10, 13, 24, 0.78) !important;
+    var(--kta-wall-fond-fort) !important;
   border-color: rgba(244,197,66,0.42) !important;
-  box-shadow: 0 2px 14px rgba(0,0,0,0.35), 0 0 0 1px rgba(244,197,66,0.10);
+  box-shadow: 0 2px 14px var(--kta-light-shadow, rgba(0, 0, 0, 0.35)), 0 0 0 1px rgba(244,197,66,0.10);
 }
 /* Le hover d'origine n'a pas de !important : rejoué, sinon battu par la règle ci-dessus. */
 #planLoaderBox.kta-has-wall .kta-loader-profile-bar:hover,
 #planLoaderBox.kta-has-wall .kta-loader-profile-bar:focus-visible {
   background:
     linear-gradient(135deg, rgba(244,197,66,0.26), rgba(140,180,255,0.16)),
-    rgba(10, 13, 24, 0.80) !important;
+    var(--kta-wall-fond-fort) !important;
   border-color: rgba(244,197,66,0.60) !important;
 }
 /* Ombre portée : titre et icônes lisibles même voile à 0 sur une photo claire. */
 #planLoaderBox.kta-has-wall .loader-titre-nom,
 #planLoaderBox.kta-has-wall .loader-titre-tagline,
 #planLoaderBox.kta-has-wall .kta-loader-profile-surnom {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  text-shadow: var(--kta-wall-halo);
 }
 #planLoaderBox.kta-has-wall .loader-btn-help {
   background: var(--kta-light-bg-elevated, rgba(10, 13, 24, 0.55));
   border-radius: 8px;
 }
-/* Thème clair : voile local clair, texte sombre. */
-body.kta-theme-light #planLoaderBox.kta-has-wall .loader-header {
-  background: rgba(244, 236, 216, 0.82) !important;
-}
-/* Thème clair : même empilement sur aplat beige, alpha du dégradé doré relevé. */
-body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-bar {
-  background:
-    linear-gradient(135deg, rgba(244,197,66,0.30), rgba(140,180,255,0.12)),
-    rgba(244, 236, 216, 0.86) !important;
-  box-shadow: 0 2px 14px rgba(0,0,0,0.18);
-}
-body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-bar:focus-visible {
-  background:
-    linear-gradient(135deg, rgba(244,197,66,0.42), rgba(140,180,255,0.18)),
-    rgba(244, 236, 216, 0.88) !important;
-}
-body.kta-theme-light #planLoaderBox.kta-has-wall .loader-titre-nom,
-body.kta-theme-light #planLoaderBox.kta-has-wall .loader-titre-tagline,
-body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-profile-surnom {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
-}
 
 /* Fond d'écran : le footer (.kta-loader-copyright) n'a pas de fond propre non plus. Zones du HOME sans fond
    propre : header, bandeau profil, footer, titres de section — le reste a déjà le sien. */
 #planLoaderBox.kta-has-wall .kta-loader-copyright {
-  background: rgba(10, 13, 24, 0.72);
+  background: var(--kta-wall-fond);
   border-radius: 10px;
   padding: 10px 12px;
   box-shadow: 0 2px 14px var(--kta-light-shadow, rgba(0, 0, 0, 0.35));
 }
 #planLoaderBox.kta-has-wall .kta-loader-copyright a {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  text-shadow: var(--kta-wall-halo);
 }
 /* Titres de section : ombre portée seule (un panneau par titre alourdirait la page). */
 #planLoaderBox.kta-has-wall .loader-section-head,
 #planLoaderBox.kta-has-wall .loader-section-head * {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
-}
-body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-copyright {
-  background: rgba(244, 236, 216, 0.82);
-}
-body.kta-theme-light #planLoaderBox.kta-has-wall .kta-loader-copyright a {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
-}
-body.kta-theme-light #planLoaderBox.kta-has-wall .loader-section-head,
-body.kta-theme-light #planLoaderBox.kta-has-wall .loader-section-head * {
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
+  text-shadow: var(--kta-wall-halo);
 }
 
 /* 🩸 Mobile (< 640 px) : padding horizontal du panneau header à 0. Le calage du header est serré (14 px
@@ -18487,13 +18158,12 @@ html.kta-theme-light .kta-storage-banner {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #f4c542;
+  background: var(--kta-accent);
   /* Liseré sombre : point visible sur une zone claire, sans ombre qui bave au zoom. */
-  box-shadow: 0 0 0 2px #1a1f2e;
+  box-shadow: 0 0 0 2px var(--kta-surface);
   box-sizing: border-box;
   pointer-events: none;
 }
-html.kta-theme-light .kta-filter-ctrl a.kta-filter-ctrl-actif::after { box-shadow: 0 0 0 2px var(--kta-fond); }
 
 /* Bouton Vue 3D, sous ≡ dans la barre de droite : picto cube au trait (js/ktaPictos.js) en currentColor, la
    couleur et le fond du thème venant de .leaflet-bar a, comme ≡. */
@@ -19143,7 +18813,6 @@ body.kta-theme-light .kta-guid-picto-centre,
 /* 🩸 <option> ouverte (Windows/Chrome) : texte clair hérité sur fond système BLANC. Couleur fixée pour
    toutes les fenêtres, variante claire incluse. */
 .kta-readme-modal-overlay select option { background: var(--kta-surface); color: var(--kta-texte); }
-html.kta-theme-light .kta-readme-modal-overlay select option { background: var(--kta-surface); color: var(--kta-texte); }
 
 /* Actions du compte d'une installation reliée (KtaExtensions.blocActionsCompte). */
 .kta-ext-compte { margin-bottom: 12px; font-family: "KTA Emoji", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }

@@ -563,9 +563,6 @@ html.kta-theme-light .kta-mem-asset {
 }
 
 /* Variants thème clair */
-html.kta-theme-light .kta-profile-row-label strong {
-  font-weight: 700;
-}
 html.kta-theme-light .kta-profile-banner-legacy {
   background: rgba(180, 80, 30, 0.08) !important;
   border-color: rgba(180, 80, 30, 0.30) !important;
@@ -851,9 +848,6 @@ html.kta-theme-light .kta-mem-crash-detail-pre {
 }
 
 /* === Thème clair pour la modale SwInspector === */
-html.kta-theme-light #kta-sw-inspector-body {
-  color: var(--kta-light-text) !important;
-}
 html.kta-theme-light #kta-sw-inspector-body code {
   background: var(--kta-light-bg-deep) !important;
   color: var(--kta-light-accent-text) !important;

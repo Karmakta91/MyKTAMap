@@ -348,7 +348,7 @@
             padding:10px 14px;
             height:100%;
             overflow-y:auto;
-            background:#0d1117;
+            background:var(--kta-fond);
           "></div>
         </div>
       </div>
