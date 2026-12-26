@@ -24589,7 +24589,9 @@ async function sectionEstomperDoigt(nav) {
               boussolePresse: q(".kta-v3d-btn-boussole").getAttribute("aria-pressed"),
               boussoleVue: !!document.querySelector("#kta-vue3d .kta-v3d-boussole:not([hidden])"),
               fichesPresse: q(".kta-v3d-btn-fiches").getAttribute("aria-pressed") };
-            try { localStorage.setItem("__kta_sonde", "1"); localStorage.removeItem("__kta_sonde"); r.plein = false; }
+            // 🩸 Sonde plus longue que les clés de remplissage : une plus courte tient parfois dans le reste.
+            const cle = "__kta_sonde_du_stockage_plein";
+            try { localStorage.setItem(cle, "1"); localStorage.removeItem(cle); r.plein = false; }
             catch (err) { r.plein = true; }
             return r;
           });
