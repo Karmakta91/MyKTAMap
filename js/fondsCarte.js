@@ -33,10 +33,14 @@
   const CLE_CREDITS = "myktamap_credits_cartes_masques_v1";
   const IGN_WMTS = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal" +
     "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+  // Chaque crédit nomme la licence des données et y mène : « © OpenStreetMap » seul ne dit pas ce qu'on a le droit d'en faire.
+  const LIEN_LICENCE_OUVERTE = '<a href="https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf" ' +
+    'target="_blank" rel="noopener noreferrer">Licence Ouverte 2.0</a>';
   const ATTR_OSM = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" ' +
-    'rel="noopener noreferrer">OpenStreetMap</a>';
+    'rel="noopener noreferrer">OpenStreetMap</a> (<a href="https://opendatacommons.org/licenses/odbl/" ' +
+    'target="_blank" rel="noopener noreferrer">ODbL</a>)';
   const ATTR_IGN = '&copy; <a href="https://cartes.gouv.fr/" target="_blank" rel="noopener noreferrer">IGN</a>' +
-    ' – Géoplateforme';
+    ' – Géoplateforme (' + LIEN_LICENCE_OUVERTE + ')';
 
   // ⚠️ Ordre = ordre des sélecteurs. `osm` reste le premier et le défaut.
   const FONDS = [
@@ -200,6 +204,7 @@
     OSM: OSM,
     CLE: CLE,
     ATTR_OSM: ATTR_OSM,
+    LIEN_LICENCE_OUVERTE: LIEN_LICENCE_OUVERTE,
     liste: liste,
     fond: fond,
     courant: courant,

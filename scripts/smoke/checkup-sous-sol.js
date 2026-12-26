@@ -299,12 +299,14 @@ async function accordEtResultats(navig, fermer) {
   verif("points regroupés, aucun perdu", total === TOTAL, total);
   const av0 = await texte(p, ".kta-soussol-avert");
   verif("avertissement visible sur les résultats, avec la date", await vu(p, ".kta-soussol-avert") && /incomplètes/.test(av0) && /\d{4}/.test(av0), av0);
-  verif("crédit BRGM et IGN au pied de la carte", /BRGM.*IGN/.test(await texte(p, "#ktaOsmHomeAttr")), await texte(p, "#ktaOsmHomeAttr"));
+  verif("crédit BRGM et IGN avec leur licence au pied de la carte", /BRGM.*IGN.*Licence Ouverte 2\.0/.test(await texte(p, "#ktaOsmHomeAttr")), await texte(p, "#ktaOsmHomeAttr"));
   await capture(p, "s3-resultats");
   await p.click(".kta-soussol-avert");
   const av = await texte(p, "#kta-sous-sol-avert");
   verif("détail au toucher : incomplet, approximatif, absence, descente, accès",
     [/jamais complets/, /approximatives/, /ni cavité ni danger/, /descente/, /droit d'accès/].every(function (r) { return r.test(av); }), av);
+  verif("détail : sources, date des données et licence, avec son lien", /Sources : BRGM.*\d{4}.*IGN.*Licence Ouverte 2\.0/s.test(av) &&
+    await p.evaluate(function () { return !!document.querySelector('#kta-sous-sol-avert a[href*="etalab"]'); }), av);
   await capture(p, "s3-avertissement");
   await p.keyboard.press("Escape");
   await p.waitForTimeout(200);

@@ -20,10 +20,11 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 4. **Case à part** dans Configuration, comme celle de la Vue carte. Pas de réponse = question avant le premier envoi,
    qui nomme les domaines et ce qui part. Refusé ou décoché = aucune requête, l'outil le dit et ne montre que les zones
    gardées. Incognito = aucune requête.
-5. **Mode Développeur seulement** tant que le BRGM n'a pas confirmé par écrit la licence de réutilisation : une
-   constante, `js/sousSolDonnees.js > LICENCE_CONFIRMEE`.
+5. **Mode Développeur seulement** tant que l'outil n'a pas été essayé sur appareil et que les serveurs n'ont pas la
+   CSP : une constante, `js/sousSolDonnees.js > OUVERT_A_TOUS`.
 6. **Avertissement** avant le premier envoi et sur tout résultat (zone vide et zone gardée comprises), et
    transparence technique à jour partout où l'app dit ce qu'elle contacte.
+7. **Licence affichée** partout où une donnée s'affiche, comme pour OpenStreetMap et l'IGN (§ Licences).
 
 ## Services
 
@@ -42,6 +43,17 @@ Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne réponda
 Ce qui part : un rectangle arrondi à ~100 m vers l'extérieur (BRGM), le nom de ville tapé ou le point touché (IGN).
 Jamais la position de l'appareil ni un contenu de plan.
 
+## Licences
+
+| Source | Licence | Ce qu'elle demande | Où c'est écrit |
+|---|---|---|---|
+| BRGM | Licence Ouverte 2.0 (Etalab) | citer la source et la date des données, ne pas les altérer | « Conditions d'utilisation des données » d'InfoTerre (lue le 26/12/2026 dans les archives du web, le site étant fermé) |
+| IGN (fonds, villes, altitude) | Licence Ouverte 2.0 (Etalab) | citer la source et la date | fiches des jeux de l'IGN sur data.gouv.fr |
+| OpenStreetMap | ODbL | créditer et mener à la licence | openstreetmap.org/copyright |
+
+Aucune autorisation à demander au BRGM. Sa licence vaut « sauf mention contraire » : une couche ajoutée = relire sa fiche.
+Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir plus » (`js/fondsCarte.js` porte les liens).
+
 ## Limites connues
 
 - **1 000 objets par réponse**, sans total : l'app lit jusqu'à 5 pages par couche, puis dit la couche tronquée. Une
@@ -58,7 +70,7 @@ Jamais la position de l'appareil ni un contenu de plan.
 
 ## Ce qui reste
 
-- **Licence** : réponse écrite du BRGM, puis `LICENCE_CONFIRMEE = true` et les guides.
+- **Ouverture à tous** : CSP des serveurs, essai sur appareil, puis `OUVERT_A_TOUS = true` et les guides.
 - **Lot 2, mode plan** : même moteur (`window.KtaSousSol`, positions WGS84), converti par le calage du plan. À décider :
   réservé aux plans calés, zone prise sur l'emprise du plan ou le point visé, calque à part jamais enregistré, place du
   bouton, exports sans ces points, profondeur des forages en regard des niveaux.

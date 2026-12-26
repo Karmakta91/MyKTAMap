@@ -19701,6 +19701,8 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
 .kta-soussol-avert .kta-ico { flex: 0 0 auto; margin-top: 1px; color: var(--kta-accent-texte); }
 .kta-soussol-avert-liste { margin: 0; padding-left: 18px; line-height: 1.5; color: var(--kta-texte-2); }
 .kta-soussol-avert-liste li + li { margin-top: 8px; }
+.kta-soussol-source { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--kta-texte-3); }
+.kta-soussol-source a { color: var(--kta-interaction); }
 
 /* Repères des calques, communs à la carte, aux puces et aux listes */
 .kta-soussol-forme {

@@ -369,7 +369,7 @@ ajoute, c'est un store IDB local (cf. section « Stockage local »). La
 feature « Save Offline » n'ajoute **aucune** surface réseau sortante.
 
 **Politique de privacy OSM** : OpenStreetMap est une fondation
-non-commerciale (OpenStreetMap Foundation), les tuiles sont distribuées
+non-commerciale (OpenStreetMap Foundation), ses données sont
 sous licence ODbL. Leur politique de logs CDN est publiée publiquement
 (`https://wiki.osmfoundation.org/wiki/Privacy_Policy`). Pas de tracking
 publicitaire, pas de monétisation, juste un référant HTTP standard et
@@ -401,6 +401,17 @@ Géoplateforme de l'IGN (`data.geopf.fr`, service WMTS public, sans clé).
 Si tu préfères ne contacter aucun service tiers, **décoche la case 🗺️ Vue carte** (elle est activée par
 défaut) : l'app ne contacte alors plus que son propre serveur, tant que tu n'as pas autorisé l'outil Sous-sol
 (cf. « Couper les sites extérieurs »).
+
+### Sources et licences des données de carte
+
+| Source | Ce qu'elle fournit | Licence | Où elle est citée dans l'app |
+|---|---|---|---|
+| **OpenStreetMap** et ses contributeurs | Fond par défaut | [ODbL](https://opendatacommons.org/licenses/odbl/) | Coin de chaque carte : « © OpenStreetMap (ODbL) » |
+| **IGN – Géoplateforme** | Photos aériennes, plan, position des villes, altitude du sol | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf) | Coin de la carte : « © IGN – Géoplateforme (Licence Ouverte 2.0) » ; pied de la carte pour l'outil Sous-sol |
+| **BRGM** | Points de l'outil Sous-sol | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf) | Pied de la carte et fenêtre « En savoir plus », avec la date de réception |
+
+Ces licences permettent la réutilisation gratuite, à condition de citer la source. Les liens ne s'ouvrent que si tu
+les touches : l'app ne contacte pas ces sites d'elle-même.
 
 ### À propos de l'outil Sous-sol `geoservices.brgm.fr` et `data.geopf.fr`
 

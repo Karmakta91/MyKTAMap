@@ -7648,6 +7648,8 @@
   "soussol.avert.decision": "Do not use it to decide on a descent or to judge whether ground is stable.",
   "soussol.avert.acces": "A point on the map gives no right of access: the land has an owner, and entry may be forbidden.",
   "soussol.avert.doublon": "The same site can appear twice, in two layers.",
+  "soussol.avert.source": "Sources: BRGM for the points, IGN for towns and elevation",
+  "soussol.avert.sourceDate": "Sources: BRGM for the points (data received on {date}), IGN for towns and elevation",
   "soussol.err.service": "This tool is only open with Developer Mode.",
   "soussol.err.incognito": "Incognito mode: the Subsurface tool sends nothing and reads no kept area.",
   "soussol.err.coupe": "The Subsurface tool is cut off: no request is sent.",

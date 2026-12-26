@@ -57,8 +57,8 @@ et s'il se garde hors ligne. Aucune autre URL de tuile n'est écrite dans `osmVi
 
 | id | Couche | URL | Zoom max | Attribution | Hors ligne |
 |---|---|---|---|---|---|
-| `osm` (défaut) | OpenStreetMap | `tile.openstreetmap.org/{z}/{x}/{y}.png` | 19 | « © OpenStreetMap » (lien copyright) | oui (`OsmTilesCache`) |
-| `ign-aerien` | `ORTHOIMAGERY.ORTHOPHOTOS`, JPEG | WMTS `data.geopf.fr`, `TILEMATRIXSET=PM` | 19 | « © IGN – Géoplateforme » (lien cartes.gouv.fr) | non |
+| `osm` (défaut) | OpenStreetMap | `tile.openstreetmap.org/{z}/{x}/{y}.png` | 19 | « © OpenStreetMap (ODbL) » (liens copyright et licence) | oui (`OsmTilesCache`) |
+| `ign-aerien` | `ORTHOIMAGERY.ORTHOPHOTOS`, JPEG | WMTS `data.geopf.fr`, `TILEMATRIXSET=PM` | 19 | « © IGN – Géoplateforme (Licence Ouverte 2.0) » (liens cartes.gouv.fr et licence) | non |
 | `ign-plan` | `GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2`, PNG | idem | 19 | idem | non |
 
 - **Choix de l'appareil**, partagé par les vues : `localStorage` `myktamap_fond_carte_v1` (lecture et écriture en
@@ -116,7 +116,7 @@ et s'il se garde hors ligne. Aucune autre URL de tuile n'est écrite dans `osmVi
   préfixe « Leaflet » (`setPrefix(false)`). Petit, en coin bas à droite, fond `--kta-fond` voilé à 90 %, texte
   `--kta-texte-3`, liens `--kta-texte-2` : ≥ 4,5:1 sur une tuile blanche comme noire (mesuré 5,87:1 en sombre,
   4,64:1 en clair). Sur le plan, le contrôle est fixé au-dessus de la barre d'état (`#map` descend sous elle).
-- **Texte** : l'option `attribution` de la couche (« © OpenStreetMap » ou « © IGN – Géoplateforme »). Fond IGN :
+- **Texte** : l'option `attribution` de la couche (tableau ci-dessus, licence comprise). Fond IGN :
   le crédit OSM s'ajoute tant qu'au moins une tuile remplacée est gardée par la couche (compte à la pose, décompte au
   `tileunload`), puis se retire. Fond sous le plan : il reste jusqu'au changement de fond ou à l'extinction (les tuiles
   OSM sont peintes dans les canvas, rien ne dit quand la dernière quitte l'écran), et hors ligne.
@@ -946,7 +946,7 @@ Pattern **sync gate + async refresh** : permet à `isAvailable()` de rester sync
 |---|---|
 | Surface réseau | Aucune nouvelle URL — uniquement les `GET https://tile.openstreetmap.org/{z}/{x}/{y}.png` existants, juste pré-déclenchés au moment du clic « Cacher » |
 | Cache local | 100% client (IndexedDB local), jamais transmis ni synchronisé |
-| Politique OSM | `MAX_TILES_PER_CACHE = 200` par clic + 3 niveaux de zoom seulement (actuel ±1) = bulk-download raisonnable, conforme à l'esprit du [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) |
+| Politique OSM | ⚠️ **Non conforme** au [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) : il interdit l'usage hors ligne de `tile.openstreetmap.org` et les boutons « télécharger pour le hors-ligne », quel que soit le nombre de tuiles (ici 200 par clic au plus, 3 niveaux de zoom), et permet de bloquer l'app sans préavis. Même texte : le crédit ne doit pas pouvoir être masqué, or la case « Masquer les crédits des cartes » le fait. Décision à prendre : `docs/BACKLOG.md`, `osm-regles-tuiles` |
 | Cookies / tracking | Idem que sans cache : `crossOrigin: true` mais pas de credentials |
 | Opt-in refusé / Incognito | Le bouton « Cacher » vit dans la carte Vue carte : sans opt-in ou en incognito, la carte ne s'ouvre pas, donc aucun préchargement possible |
 
@@ -1565,7 +1565,7 @@ Leaflet ni plan ; il est fait pour servir aussi au mode plan. `sousSolCarte.js` 
 l'interface, montée et démontée par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol`.
 
 **🔒 Porte unique.** Toute requête part de `_requete`, qui attend `_porte()` : `enService()` (constante
-`LICENCE_CONFIRMEE`, sinon Mode Développeur), incognito, accord, réseau. L'accord (`myktamap_sous_sol_opt_in_v1`) est
+`OUVERT_A_TOUS`, sinon Mode Développeur), incognito, accord, réseau. L'accord (`myktamap_sous_sol_opt_in_v1`) est
 tri-état : absent = `ktaConfirm` avant le premier envoi (une seule question pour des requêtes simultanées), `"1"`,
 `"0"` = zéro requête. La case de Configuration › Confidentialité & Audit écrit la même clé et repasse par la même question ; la
 décocher abandonne les requêtes en vol (`kta:sousSolOptInChange`). ⚠️ Contrairement à la Vue carte, l'absence de clé

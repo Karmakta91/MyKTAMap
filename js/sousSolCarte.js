@@ -73,8 +73,11 @@
       return "<li>" + esc(_t("soussol.avert." + k)) + "</li>";
     }).join("");
     const garde = _garde && _res ? '<p class="kta-soussol-note">' + esc(_t("soussol.avert.garde", { date: _jour(_res.date, true) })) + "</p>" : "";
+    // La licence demande de citer la source et la date des données : elle est ici aussi, pas seulement au pied de la carte.
+    const source = '<p class="kta-soussol-source">' + esc(_t(_res ? "soussol.avert.sourceDate" : "soussol.avert.source",
+      _res ? { date: _jour(_res.date, true) } : {})) + " (" + window.KtaFondsCarte.LIEN_LICENCE_OUVERTE + ")</p>";
     window.ktaFenetre({ id: "kta-sous-sol-avert", titre: _t("soussol.avert.titre"), icone: "triangle-alert", largeur: 460,
-      zIndex: "sous-modale", fondFerme: true, corps: '<ul class="kta-soussol-avert-liste">' + points + "</ul>" + garde });
+      zIndex: "sous-modale", fondFerme: true, corps: '<ul class="kta-soussol-avert-liste">' + points + "</ul>" + garde + source });
   }
 
   // ── Fiches ──────────
@@ -548,7 +551,8 @@
   function creditHtml() {
     if (!_map || !_reussie()) return "";
     return '&copy; <a href="https://www.brgm.fr/" target="_blank" rel="noopener noreferrer">BRGM</a>' +
-      (_ignCite ? ' · &copy; <a href="https://cartes.gouv.fr/" target="_blank" rel="noopener noreferrer">IGN</a>' : "");
+      (_ignCite ? ' et <a href="https://cartes.gouv.fr/" target="_blank" rel="noopener noreferrer">IGN</a>' : "") +
+      " (" + window.KtaFondsCarte.LIEN_LICENCE_OUVERTE + ")";
   }
 
   // Tuile « Outils », boutons de la carte, case de Configuration : marqués data-kta-sous-sol, montrés ensemble.

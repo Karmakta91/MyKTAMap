@@ -270,7 +270,7 @@ plus haut ; la whitelist endpoints reste la même (<code>tile.openstreetmap.org<
 ajoute, c&#39;est un store IDB local (cf. section « Stockage local »). La
 feature « Save Offline » n&#39;ajoute <strong>aucune</strong> surface réseau sortante.</p>
 <p><strong>Politique de privacy OSM</strong> : OpenStreetMap est une fondation
-non-commerciale (OpenStreetMap Foundation), les tuiles sont distribuées
+non-commerciale (OpenStreetMap Foundation), ses données sont
 sous licence ODbL. Leur politique de logs CDN est publiée publiquement
 (<code>https://wiki.osmfoundation.org/wiki/Privacy_Policy</code>). Pas de tracking
 publicitaire, pas de monétisation, juste un référant HTTP standard et
@@ -294,6 +294,10 @@ l&#39;IP et l&#39;en-tête standard du navigateur. Rien du plan.</li></ul>
 <p>Si tu préfères ne contacter aucun service tiers, <strong>décoche la case 🗺️ Vue carte</strong> (elle est activée par
 défaut) : l&#39;app ne contacte alors plus que son propre serveur, tant que tu n&#39;as pas autorisé l&#39;outil Sous-sol
 (cf. « Couper les sites extérieurs »).</p>
+<h3 id="sources-et-licences-des-données-de-carte">Sources et licences des données de carte <a class="kta-ancre" href="#sources-et-licences-des-données-de-carte" aria-label="Lien vers cette section">#</a></h3>
+<div class="kta-table"><table><thead><tr><th>Source</th><th>Ce qu&#39;elle fournit</th><th>Licence</th><th>Où elle est citée dans l&#39;app</th></tr></thead><tbody><tr><td><strong>OpenStreetMap</strong> et ses contributeurs</td><td>Fond par défaut</td><td><a href="https://opendatacommons.org/licenses/odbl/" class="kta-externe" target="_blank" rel="noopener noreferrer">ODbL</a></td><td>Coin de chaque carte : « © OpenStreetMap (ODbL) »</td></tr><tr><td><strong>IGN – Géoplateforme</strong></td><td>Photos aériennes, plan, position des villes, altitude du sol</td><td><a href="https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf" class="kta-externe" target="_blank" rel="noopener noreferrer">Licence Ouverte 2.0</a></td><td>Coin de la carte : « © IGN – Géoplateforme (Licence Ouverte 2.0) » ; pied de la carte pour l&#39;outil Sous-sol</td></tr><tr><td><strong>BRGM</strong></td><td>Points de l&#39;outil Sous-sol</td><td><a href="https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf" class="kta-externe" target="_blank" rel="noopener noreferrer">Licence Ouverte 2.0</a></td><td>Pied de la carte et fenêtre « En savoir plus », avec la date de réception</td></tr></tbody></table></div>
+<p>Ces licences permettent la réutilisation gratuite, à condition de citer la source. Les liens ne s&#39;ouvrent que si tu
+les touches : l&#39;app ne contacte pas ces sites d&#39;elle-même.</p>
 <h3 id="à-propos-de-loutil-sous-sol-geoservicesbrgmfr-et-datageopffr">À propos de l&#39;outil Sous-sol <code>geoservices.brgm.fr</code> et <code>data.geopf.fr</code> <a class="kta-ancre" href="#à-propos-de-loutil-sous-sol-geoservicesbrgmfr-et-datageopffr" aria-label="Lien vers cette section">#</a></h3>
 <p>L&#39;outil <strong>Sous-sol</strong> montre, sur la carte de l&#39;accueil, ce que les bases publiques connaissent autour d&#39;un lieu :
 forages et puits, carrières et mines fermées, mouvements de terrain, cavités (BRGM), avec l&#39;altitude du sol (IGN).

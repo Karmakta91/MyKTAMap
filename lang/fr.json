@@ -7648,6 +7648,8 @@
   "soussol.avert.decision": "Ne t'en sers pas pour décider d'une descente ni pour juger la solidité d'un terrain.",
   "soussol.avert.acces": "Un point affiché ne donne aucun droit d'accès : le terrain a un propriétaire, et l'entrée peut être interdite.",
   "soussol.avert.doublon": "Un même ouvrage peut apparaître deux fois, dans deux calques.",
+  "soussol.avert.source": "Sources : BRGM pour les points, IGN pour les villes et l'altitude",
+  "soussol.avert.sourceDate": "Sources : BRGM pour les points (données reçues le {date}), IGN pour les villes et l'altitude",
   "soussol.err.service": "Cet outil n'est ouvert qu'avec le Mode Développeur.",
   "soussol.err.incognito": "Mode incognito : l'outil Sous-sol n'envoie rien et ne relit aucune zone gardée.",
   "soussol.err.coupe": "L'outil Sous-sol est coupé : aucune requête ne part.",

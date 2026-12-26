@@ -22,9 +22,10 @@
 (function () {
   "use strict";
 
-  // Tant que le BRGM n'a pas confirmé par écrit la licence de réutilisation de ces couches, l'outil ne se montre
-  // (et n'émet) qu'avec le Mode Développeur. Confirmation reçue : passer à true, rien d'autre à changer.
-  const LICENCE_CONFIRMEE = false;
+  // Tant que l'outil n'a pas été essayé sur appareil et que la CSP des serveurs ne nomme pas les deux domaines, il ne
+  // se montre (et n'émet) qu'avec le Mode Développeur. Ouvrir à tous : passer à true, rien d'autre à changer.
+  // Licence des données : Licence Ouverte 2.0 (BRGM et IGN), source et date à citer (docs/ETUDE_SOUS_SOL.md).
+  const OUVERT_A_TOUS = false;
 
   const CLE = "myktamap_sous_sol_opt_in_v1";
   const URL_BRGM = "https://geoservices.brgm.fr/";
@@ -56,7 +57,7 @@
 
   // ── Porte ──────────
   function enService() {
-    if (LICENCE_CONFIRMEE) return true;
+    if (OUVERT_A_TOUS) return true;
     return !!(window.DevMode && typeof window.DevMode.isActive === "function" && window.DevMode.isActive());
   }
   function _incognito() {

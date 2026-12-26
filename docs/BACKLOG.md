@@ -15,12 +15,6 @@
 - **Pilotage** (décisions KARMA du 12/11/2026) : au-delà de **3 tests KARMA en attente**, Claude n'ouvre pas de
   lot M ou L (XS / S, tests instables, ou feuille de test pour KARMA) · **`## Entrant` trié chaque lundi** : une
   entrée de plus de 14 jours y passe en `## Ensuite` / `## Plus tard`, ou sort vers `IDEES.md`.
-- **Vue 3D : plafond et sol en relief, gravats, ouvrages** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un
-  lot chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais
-  au milieu du passage) ; échelles, portes et grilles en métal rouillé et bois.
-  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: trois lots sur dev, coût cumulé mesuré ·
-  depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages`
-
 - **Tester sur appareil APRÈS un bump** : un téléphone garde l'ancien JS jusqu'au changement de `CACHE_NAME`. La
   validation iOS/Safari d'un changement de rendu vit dans `docs/RELEASE_GATE.md`.
 - **Format** (lu par `scripts/check-backlog.js`, avertissement au pre-commit, et par la vue du backlog) :
@@ -52,10 +46,10 @@
   · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
 
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lot 1 fait (carte de l'accueil et tuile
-  Outils, Mode Développeur seulement). Restent la ligne CSP `connect-src` du serveur, sans laquelle rien n'arrive, la
-  licence écrite du BRGM (puis `LICENCE_CONFIRMEE`) et le lot 2, mode plan : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: poser la CSP sur dev, essayer sur iPhone et PC, écrire au BRGM pour la licence · fini: lots 1 et 2
-  sur dev, licence écrite, ouverture à tous · depuis: 26/12/2026 · taille: L · lot: sous-sol-osm · id: sous-sol-brgm`
+  Outils, Mode Développeur seulement). Restent la ligne CSP `connect-src` du serveur, sans laquelle rien n'arrive,
+  l'ouverture à tous (`OUVERT_A_TOUS`) et le lot 2, mode plan : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: poser la CSP sur dev, essayer sur iPhone et PC · fini: lots 1 et 2 sur dev, ouverture
+  à tous · depuis: 26/12/2026 · taille: L · lot: sous-sol-osm · id: sous-sol-brgm`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -63,7 +57,19 @@
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
+- **Fond OpenStreetMap : deux écarts aux règles du serveur de tuiles** — ✅ vérifié le 26/12/2026 : la case « Masquer
+  les crédits des cartes » et l'enregistrement hors ligne sont interdits par la Tile Usage Policy (blocage possible
+  sans préavis) : `docs/architecture/vue-osm.md` § 8.6.
+  `qui: KARMA · action: trancher les deux (retirer la case ; remplacer le hors-ligne, par le plan IGN par exemple) ·
+  fini: app conforme · depuis: 26/12/2026 · taille: M · id: osm-regles-tuiles`
+
 ## Ensuite
+
+- **Vue 3D : plafond et sol en relief, gravats, ouvrages** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un
+  lot chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais
+  au milieu du passage) ; échelles, portes et grilles en métal rouillé et bois.
+  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: trois lots sur dev, coût cumulé mesuré ·
+  depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et

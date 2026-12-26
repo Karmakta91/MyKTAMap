@@ -10,7 +10,7 @@
 // et à ce que chaque domaine soit dit. Le moteur est EXÉCUTÉ (faux navigateur, fetch espionné), pas relu au grep :
 //   1. une seule porte : un seul fetch dans le moteur, aucun dans l'interface, domaines écrits nulle part ailleurs ;
 //   2. zéro requête : Mode Développeur éteint, incognito, refus, accord sans interface pour le demander ;
-//   3. les deux valeurs de LICENCE_CONFIRMEE ;
+//   3. les deux valeurs de OUVERT_A_TOUS ;
 //   4. une question pour des requêtes parties ensemble, réponse retenue, coupure qui abandonne les requêtes en vol ;
 //   5. décodage (octets invalides), pages, couche en panne, saisie d'un point ;
 //   6. domaines cités par l'accord, la case, la fenêtre de transparence, NETWORK_AUDIT.md et les trois CSP.
@@ -105,15 +105,15 @@ const point = function (i, extra) {
   await tout(m);
   t("refus retenu : « 0 » écrit, question posée une fois", m.ls.myktamap_sous_sol_opt_in_v1 === "0" && m.etat.demandes === 1, m.ls);
 
-  // ── 3. Licence confirmée ou non ──────────
-  t("constante LICENCE_CONFIRMEE lisible (une seule)", (MOTEUR.match(/const LICENCE_CONFIRMEE = (true|false);/g) || []).length === 1);
-  const CONFIRMEE = MOTEUR.replace(/const LICENCE_CONFIRMEE = (true|false);/, "const LICENCE_CONFIRMEE = true;");
-  const ATTENTE = MOTEUR.replace(/const LICENCE_CONFIRMEE = (true|false);/, "const LICENCE_CONFIRMEE = false;");
-  t("licence en attente : service fermé sans Mode Développeur, ouvert avec",
-    monter({ source: ATTENTE, dev: false }).S.enService() === false && monter({ source: ATTENTE, dev: true }).S.enService() === true);
-  m = monter({ source: CONFIRMEE, dev: false, demande: async function () { return true; } });
+  // ── 3. Ouvert à tous ou non ──────────
+  t("constante OUVERT_A_TOUS lisible (une seule)", (MOTEUR.match(/const OUVERT_A_TOUS = (true|false);/g) || []).length === 1);
+  const OUVERT = MOTEUR.replace(/const OUVERT_A_TOUS = (true|false);/, "const OUVERT_A_TOUS = true;");
+  const RESERVE = MOTEUR.replace(/const OUVERT_A_TOUS = (true|false);/, "const OUVERT_A_TOUS = false;");
+  t("outil réservé : service fermé sans Mode Développeur, ouvert avec",
+    monter({ source: RESERVE, dev: false }).S.enService() === false && monter({ source: RESERVE, dev: true }).S.enService() === true);
+  m = monter({ source: OUVERT, dev: false, demande: async function () { return true; } });
   let codes = await tout(m);
-  t("licence confirmée : service ouvert sans Mode Développeur, accord toujours demandé",
+  t("outil ouvert à tous : service ouvert sans Mode Développeur, accord toujours demandé",
     m.S.enService() === true && m.etat.demandes === 1 && codes[0] === "ok", { codes: codes, demandes: m.etat.demandes });
 
   // ── 3 bis. Centre d'une ville : la mairie du même nom, jamais une annexe ──────────

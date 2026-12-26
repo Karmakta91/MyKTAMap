@@ -481,8 +481,8 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
       v1.tuilesOsm > 0 && s.etat.ign.length === 0 && /OpenStreetMap/.test(v1.attribution),
       { osm: v1.tuilesOsm, ign: s.etat.ign.length, attribution: v1.attribution });
     verif("OSM : « Sauvegarder hors-ligne » permis", v1.cacheDesactive === false, v1.cacheDesactive);
-    verif("crédit visible par défaut dans la Vue OSM, « © OpenStreetMap », sans préfixe Leaflet",
-      v1.creditVisible && !v1.prefixe && v1.attribution.trim() === "© OpenStreetMap", v1.attribution);
+    verif("crédit visible par défaut dans la Vue OSM, « © OpenStreetMap (ODbL) », sans préfixe Leaflet",
+      v1.creditVisible && !v1.prefixe && v1.attribution.trim() === "© OpenStreetMap (ODbL)", v1.attribution);
     const titreAttendu = await cle(page, "osm.modal.title");
     verif("titre neutre de la Vue OSM (ni OpenStreetMap ni IGN)",
       v1.titre === titreAttendu && !/OpenStreetMap|IGN/.test(v1.titre || ""), v1.titre);
@@ -499,8 +499,8 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
         const m = /TILEMATRIX=(\d+)&/.exec(u);
         return /LAYER=ORTHOIMAGERY\.ORTHOPHOTOS/.test(u) && m && +m[1] <= 19;
       }), s.etat.ign.slice(0, 2));
-    verif("IGN aérien : crédit visible « © IGN – Géoplateforme » seul",
-      v2.creditVisible && !v2.prefixe && v2.attribution.trim() === "© IGN – Géoplateforme", v2.attribution);
+    verif("IGN aérien : crédit visible « © IGN – Géoplateforme (Licence Ouverte 2.0) » seul",
+      v2.creditVisible && !v2.prefixe && v2.attribution.trim() === "© IGN – Géoplateforme (Licence Ouverte 2.0)", v2.attribution);
     const b2 = await page.evaluate(lireBoutonCache);
     verif("IGN : « Sauvegarder hors-ligne » visiblement grisé (bord pointillé, raison affichée, sans opacité), " +
       "contraste de la raison ≥ 4,5:1 (thème sombre : " + b2.ratio + ":1)",
@@ -529,7 +529,7 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await page.waitForTimeout(2500);
     const v3b = await page.evaluate(lireVue);
     verif("tuiles IGN revenues (zoom changé) : crédit OSM retiré, IGN seul",
-      v3b.tuilesIgn > 0 && v3b.tuilesOsm === 0 && v3b.attribution.trim() === "© IGN – Géoplateforme", v3b);
+      v3b.tuilesIgn > 0 && v3b.tuilesOsm === 0 && v3b.attribution.trim() === "© IGN – Géoplateforme (Licence Ouverte 2.0)", v3b);
 
     console.log("— V4 : choix partagé avec le fond sous le plan —");
     await fermerVueOsm(page);
@@ -564,12 +564,12 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await page.evaluate(function () { return window.FondOsmPlan.allumer(); });
     await page.waitForTimeout(2000);
     const p2 = await page.evaluate(lireCredit, "#map");
-    verif("fond OSM allumé : crédit visible « © OpenStreetMap », sans préfixe", p2.visible && !p2.prefixe &&
-      p2.texte === "© OpenStreetMap", p2);
+    verif("fond OSM allumé : crédit visible « © OpenStreetMap (ODbL) », sans préfixe", p2.visible && !p2.prefixe &&
+      p2.texte === "© OpenStreetMap (ODbL)", p2);
     await page.evaluate(function () { window.KtaFondsCarte.choisir("ign-aerien"); });
     await page.waitForTimeout(2000);
     const p3 = await page.evaluate(lireCredit, "#map");
-    verif("fond IGN aérien : crédit « © IGN – Géoplateforme » seul", p3.visible && p3.texte === "© IGN – Géoplateforme", p3);
+    verif("fond IGN aérien : crédit « © IGN – Géoplateforme (Licence Ouverte 2.0) » seul", p3.visible && p3.texte === "© IGN – Géoplateforme (Licence Ouverte 2.0)", p3);
     s.etat.ignHors = true;
     await page.evaluate(function () { window.KtaFondsCarte.choisir("ign-plan"); });
     await page.waitForTimeout(2500);
