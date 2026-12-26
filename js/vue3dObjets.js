@@ -43,7 +43,8 @@
     _rayonScene, _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
     _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous } = V); });
   let _paroisIrregulieres = V._paroisIrregulieres;   // vue3dEnrichi.js
-  V.aLier.push(function () { ({ _paroisIrregulieres } = V); });
+  let _decalageBloc, _montre;   // vue3dRoche.js, vue3dEnrichi.js
+  V.aLier.push(function () { ({ _decalageBloc, _montre, _paroisIrregulieres } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -433,8 +434,9 @@
           });
           c4.forEach(function (q) { debord = Math.max(debord, hors(q)); });
           const k = 1 - P.nuance * alea();
-          lot.dv = alea();
-          _prisme(lot, c4, yb, yt, { r: col.r * k, g: col.g * k, b: col.b * k }, i === n - 1, m, m * alea());
+          lot.dv = alea() + _decalageBloc();
+          _prisme(lot, c4, yb, yt, { r: col.r * k, g: col.g * k, b: col.b * k }, i === n - 1, m,
+            m * alea() * (_decalageBloc() || 1));
           blocs++;
           forme.push(c4.map(function (q) {
             return Math.round((q[0] - ring[0][0]) * 1000) + "," + Math.round((q[1] - ring[0][1]) * 1000);
@@ -520,7 +522,7 @@
     const roche = new Lot(), parpaing = new Lot(), pierreMur = new Lot(), tx = _e.textures === true;
     const remblaisTex = new Lot(), eboulis = new Lot(), arcs = _lotsArc(opaque, h);
     if (ombre) roche.ombre = parpaing.ombre = pierreMur.ombre = ombre;
-    roche.brise = true;
+    roche.brise = !_montre("roche");
     pierreMur.dv = -(h + MUR_PIERRE.tete) / MUR_PIERRE.m;
     const motifs = { roche: ROCHE.m, parpaing: PARPAING.m, pierre: MUR_PIERRE.m };
     const lotsTex = { roche: roche, parpaing: parpaing, pierre: pierreMur };

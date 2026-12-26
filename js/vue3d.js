@@ -60,7 +60,7 @@
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
 //   vue3dEnrichi.js (cran « Élevé » : ombres aux raccords, taches, lampe, roche irrégulière),
-//   vue3dHumide.js (cran « Élevé » : eau et roche mouillée),
+//   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (cran « Élevé » : roche redessinée),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -98,7 +98,7 @@
     _majEquipe, _majGeste, _majGuidage, _majItiPentes, _majMarqueursIti, _majMiniCarte, _majNiveauEdition,
     _majPassage, _majRonds, _majSurvol, _matsTextures, _miniCarteAttend, _montresAlt, _morceauxIti, _niveauxEdition,
     _pas,
-    _passerEnLibre, _permisGreffe, _placerCamera, _poserTuilesIti, _prendreHauteurDuNiveau, _publierPosition,
+    _passerEnLibre, _permisGreffe, _placerCamera, _plageRoche, _poserTuilesIti, _prendreHauteurDuNiveau, _publierPosition,
     _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques, _refaireIti, _renduVoulu, _reprendreTuiles,
     _sceneGreffe, _sigVoisins, _structuresEmpruntees, _traceEnCours, _trackerActif, _versionDonnees, _videDebouche,
     _voisinsPreparer,
@@ -117,7 +117,7 @@
     _majDessin, _majDistTot, _majDonnees, _majEntreActif, _majEquipe, _majGeste, _majGuidage, _majItiPentes,
     _majMarqueursIti, _majMiniCarte, _majNiveauEdition, _majPassage, _majRonds, _majSurvol, _matsTextures,
     _miniCarteAttend, _montresAlt, _morceauxIti, _niveauxEdition, _pas, _passerEnLibre, _permisGreffe, _placerCamera,
-    _poserTuilesIti,
+    _plageRoche, _poserTuilesIti,
     _prendreHauteurDuNiveau, _publierPosition, _puitsTraversants, _rattacher, _rayonScene, _redessinerPlaques,
     _refaireIti, _renduVoulu, _reprendreTuiles, _sceneGreffe, _sigVoisins, _structuresEmpruntees, _traceEnCours,
     _trackerActif, _versionDonnees, _videDebouche, _voisinsPreparer, _volumesDuNiveau, _volumesIti, _volumesItiAcces,
@@ -2626,7 +2626,10 @@
   // Origine du motif sur un contour (m) : tirée de la position de son premier sommet, deux volumes voisins ne montrent
   // pas le même dessin. ⚠️ contrat : la même pour un prisme (_prisme) et pour une structure dessinée par morceaux
   // (vue3dNiveaux.js).
-  function _origineMotif(ring, m) { return ((ring[0][0] * 0.37 + ring[0][1] * 0.61) % m + m) % m; }
+  // Roche redessinée (vue3dRoche.js) : chaque contour a en plus sa plage à lui, ses tirages ne reviennent sur aucun autre.
+  function _origineMotif(ring, m) {
+    return ((ring[0][0] * 0.37 + ring[0][1] * 0.61) % m + m) % m + (m === ROCHE.m ? _plageRoche(ring[0]) * m : 0);
+  }
 
   // Mur d'épaisseur réelle le long d'une polyligne : un pavé par segment, prolongé d'une demi-épaisseur aux deux
   // bouts pour fermer les angles. `m` : texture comme _prisme, l'appareil suit la longueur parcourue.
@@ -2634,7 +2637,7 @@
   // bouts.
   function _murLigne(lot, points, sc, ep, h, col, m, etendue) {
     const p0 = points[0], O = lot.ombre;
-    let parcouru = m && p0 ? ((p0.x / sc * 0.37 + p0.y / sc * 0.61) % m + m) % m : 0;
+    let parcouru = m && p0 ? _origineMotif([[p0.x / sc, p0.y / sc]], m) : 0;
     if (etendue && O) lot.ombre = Object.assign({}, O, { sol: etendue[0], plafond: etendue[1] });
     try {
       _pavesLigne(points, sc, ep).forEach(function (q) {
