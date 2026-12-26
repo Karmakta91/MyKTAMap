@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Treize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Quatorze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -48,6 +48,7 @@ Treize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ord
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
+| `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 538 | 33 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1921,7 +1922,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   le remplissage (surtout les textures) ; la densité adaptative (§ Rendu léger) le rattrape. Jamais mesuré sur la carte
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
-  roche })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  roche, ouvrages })`, effet par effet, jamais retenu ; `etat().enrichi`.
 
 ### Roche redessinée
 
@@ -2002,6 +2003,40 @@ cassés, arêtes abattues assise par assise.
 - **Limites** : vu de face, un mur change peu ; l'effet se lit de biais et aux arêtes. Un mur est bâti d'un coup : un
   mur de 120 m prend 20 à 35 ms sur une seule image (jusqu'à 110 ms la première fois). Jamais mesuré sur la carte
   graphique d'un vrai appareil.
+
+### Métal et bois
+
+`js/vue3dOuvrages.js`, effet `ouvrages` du rendu enrichi : mêmes contrats. Ce qui est en fer rouille, ce qui est en bois
+s'use.
+
+- **Ce qui est concerné**, et rien d'autre : en fer, les échelles scellées, la grille d'une aération, les garde-corps des
+  margelles, la rampe d'un colimaçon, le cadre et les pentures d'une porte de cavage, le cadre d'un portail éteint,
+  l'outil de carrier ; en bois, les battants d'une porte. ⚠️ contrat (décision produit) : aucun objet de plus. Gardent
+  leur dessin : portail allumé, plaque (pierre), véhicule (tôle peinte, sa propre texture), dalle d'un puits fermé,
+  marches (pierre).
+- **Greffe dans `vue3dObjets.js`** : `_ouvrager` donne au volume deux lots de plus (`metal`, `planches`) ; `_fer(lots,
+  nom, …)` rend le lot où dessiner une pièce, celui des couleurs unies sans l'effet. Les mêmes appels dessinent donc
+  l'objet simple et l'objet usé. Formes propres : `_echelleUsee` (échelons ronds, montants plats) et `_battantUse`
+  (planches de largeurs inégales, pied rogné, trois pentures effilées et leurs clous forgés des deux côtés, âme sombre
+  derrière les fentes). ⚠️ contrat : tout tient dans l'épaisseur de l'objet simple ; hauteurs, bouches et butée n'en
+  lisent rien.
+- **Ce qui varie est posé par sommet** (🩸 la couleur d'un sommet n'est pas une teinte ici) : rouille plus forte au pied,
+  aux soudures, sous l'eau et juste au-dessus ; échelon poli au milieu par les pieds ; bois plus sombre au pied et au
+  bout, coulure de rouille sous chaque penture, au droit des clous. Le reste est dans le shader : deux lectures de texture
+  par pixel, la même matière à deux échelles, la grande déformant la petite.
+- **Rien d'identique** : chaque pièce tire son numéro (place dans la matière, teinte) d'une graine liée à la place de
+  l'objet (`_tirer`) ; la même place redonne la même pièce à chaque ouverture.
+- ⚠️ contrat (décision produit) : le reflet éclaircit la teinte du métal, de 30 % au plus (`REFLET`) et moins sur la
+  rouille ; jamais d'éclat blanc.
+- **Niveaux voisins** : leurs objets restent en couleurs unies.
+- **Coût** (relevé fictif, carte graphique d'un PC, cran Élevé sans puis avec l'effet, mesures alternées) : tour complet
+  sur place, 0 à + 4 % (0 à 0,06 ms l'image) ; devant une margelle + 4 à 8 %, porte qui remplit l'écran + 5 à 8 %
+  (0,1 ms à 2 560 × 1 600). C'est un ou deux matériaux de plus par image, le même coût quel que soit le relevé ; retirer
+  les lectures de texture n'y change rien. Une échelle ou une margelle : 300 à 1 300 triangles ; une porte : 1 400. Première
+  ouverture + 50 ms (dessin des deux textures, gardé pour la page : 2 Mo), les suivantes rien. 2,7 Mo de textures sur la
+  carte graphique, rendues.
+- **Limites** : vu de loin, un garde-corps rouillé se détache moins que le gris clair de Moyen. Jamais mesuré sur la
+  carte graphique d'un vrai appareil.
 
 ### Eau et roche mouillée
 

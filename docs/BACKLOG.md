@@ -54,10 +54,10 @@
 
 ## Ensuite
 
-- **Vue 3D : plafond et sol en relief, gravats, ouvrages** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un
-  lot chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais
-  au milieu du passage) ; échelles, portes et grilles en métal rouillé et bois.
-  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: trois lots sur dev, coût cumulé mesuré ·
+- **Vue 3D : plafond et sol en relief, gravats** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un lot
+  chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais au
+  milieu du passage).
+  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: deux lots sur dev, coût cumulé mesuré ·
   depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
