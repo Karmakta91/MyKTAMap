@@ -1937,7 +1937,7 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
   par petites plages du sol (pas en vue d'édition : des taches sur le plan). ⚠️ contrat (décision produit) : une roche sèche reste mate. Le plafond n'est jamais
   mouillé ; sous l'eau, la pierre est sombre sans briller.
 - **Coût** (relevé fictif, bassin sur tout l'écran, rendu enrichi sans puis avec ces deux effets, mesures alternées) :
-  carte graphique d'un PC à 2 360 × 1 640, 1,5 → 1,6 ms l'image, et 5,3 → 6,1 ms processeur × 4 ; en rendu logiciel,
+  carte graphique d'un PC à 2 360 × 1 640, 1,4 → 1,5 ms l'image, et 4,6 → 5,2 ms processeur × 4 ; en rendu logiciel,
   + 12 à 17 %. Ni appel de dessin ni triangle de plus, une texture de 256 Ko. Carte d'humidité en marchant : 3 ms au plus
   sur une image, 15 ms processeur × 4.
 - **Limites** : le reflet ne montre que des parois droites sur toute la hauteur ; un pan de moins de 20 cm peut lui
