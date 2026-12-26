@@ -167,7 +167,7 @@
     "float ktaOuQ = vColor.g + ( ktaOuD.r - 0.5 ) * 1.05 + ( ktaOuM.r - 0.5 ) * 0.85;\n" +
     "float ktaOuK = smoothstep( 0.32, 0.68, ktaOuQ ), ktaOuV = smoothstep( 0.62, 1.05, ktaOuQ );\n" +
     "vec3 ktaOuC = vec3( 0.08, 0.061, 0.048 ) * ( 0.6 + 0.8 * vColor.b ) * ( 0.62 + 0.76 * ktaOuD.g );\n" +
-    "vec3 ktaOuO = mix( vec3( 0.12, 0.052, 0.024 ), vec3( 0.066, 0.032, 0.019 ), ktaOuV ) * ( 0.5 + ktaOuD.g );\n" +
+    "vec3 ktaOuO = mix( vec3( 0.11, 0.048, 0.022 ), vec3( 0.066, 0.032, 0.019 ), ktaOuV ) * ( 0.5 + ktaOuD.g );\n" +
     "ktaOuC = mix( ktaOuC, ktaOuO * ( 0.88 + 0.24 * vKtaOuT.z ), ktaOuK );\n" +
     "float ktaOuU = smoothstep( 0.8 - ktaOuL, 1.0, ktaOuB ) * ( 0.25 + 0.75 * ktaOuD.g );\n" +
     "ktaOuC += vec3( 0.062, 0.049, 0.038 ) * ktaOuU * ( 1.0 - 0.75 * ktaOuK );\n" +
@@ -181,7 +181,7 @@
       f(1 / MATIERE.veines[1]) + " ) + vKtaOuT.yx );\n" +
     "vec4 ktaOuD = texture2D( normalMap, vKtaOuP * vec2( " + f(1 / MATIERE.bois[0]) + ", " + f(1 / MATIERE.bois[1]) +
       " ) + vKtaOuT.xy );\n" +
-    "vec3 ktaOuC = mix( vec3( 0.058, 0.036, 0.021 ), vec3( 0.2, 0.135, 0.082 ), ktaOuD.r );\n" +
+    "vec3 ktaOuC = mix( vec3( 0.044, 0.026, 0.015 ), vec3( 0.152, 0.098, 0.057 ), ktaOuD.r );\n" +
     "vec3 ktaOuS = dot( ktaOuC, vec3( 0.45, 0.45, 0.1 ) ) * vec3( 1.06, 1.0, 0.9 );\n" +
     "ktaOuC = mix( ktaOuC, ktaOuS, 0.25 + 0.5 * vKtaOuT.w );\n" +
     "ktaOuC *= ( 0.62 + 0.62 * vKtaOuT.z ) * ( 0.72 + 0.56 * ktaOuM.r );\n" +

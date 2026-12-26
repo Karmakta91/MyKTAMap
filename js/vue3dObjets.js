@@ -4436,7 +4436,8 @@
   // une plate-forme à côté ; rouille et métal oxydé (OUTIL). ⚠️ contrat : l'obstacle est son rectangle au sol
   // (galerieEmprise.js > _obstaclesAcces, genre « outil »), comme le véhicule.
   function _outilCarrier(v, lots) {
-    const e = _e, O = OUTIL, Q = _repere(v), a = v.a, b = v.b, lot = _fer(lots, "outil", { clair: 0.35 });
+    const e = _e, O = OUTIL, Q = _repere(v), a = v.a, b = v.b, lot = _fer(lots, "outil", { fond: 0.5, clair: 0.3 });
+    const noirci = _fer(lots, "roues", { fond: 0.34, clair: 0 });   // roues, volant, poulie
     const H = Math.min(DIM_ACCES.outilH, e.hauteur - 0.1), R = O.roue;
     const alea = _aleaGraine(_hachage("outil," + v.cx.toFixed(2) + "," + v.cz.toFixed(2)));
     const rouille = function () { return _couleurFixe(O.rouilles[Math.floor(alea() * O.rouilles.length)]); };
@@ -4446,7 +4447,7 @@
     // Roues et essieux.
     [-sr, sr].forEach(function (s) {
       _pave(lot, Q, s - 0.03, s + 0.03, -b + 0.04, b - 0.04, R - 0.03, R + 0.03, metal);
-      [-1, 1].forEach(function (c) { _roueRayons(lot, v, s, R, c * (b - 0.04), c, sombre, metal); });
+      [-1, 1].forEach(function (c) { _roueRayons(noirci, v, s, R, c * (b - 0.04), c, sombre, metal); });
     });
     // Châssis : deux longerons, deux traverses.
     [-1, 1].forEach(function (c) {
@@ -4458,7 +4459,7 @@
     const c0 = -a + 0.2, c1 = 0.12, cs = (c0 + c1) / 2, yb = yC1 + O.caisse, cb = O.caisseB;
     _pave(lot, Q, c0, c1, -cb, cb, yC1, yb, rouille());
     const yv = yC1 + O.caisse * 0.55;
-    _cylindreT(lot, v, cs, yv, O.volant, cb + 0.02, cb + 0.06, O.cotes, sombre);
+    _cylindreT(noirci, v, cs, yv, O.volant, cb + 0.02, cb + 0.06, O.cotes, sombre);
     _cylindreT(lot, v, cs, yv, 0.04, cb, cb + 0.02, 6, metal);
     const yt = Math.max(yb + 0.15, H), bs = (c1 - c0) / 2 - 0.02, bt = cb - 0.02;
     const hs = bs + O.evase, ht = bt + O.evase * 0.8, ev = yt - yb;
@@ -4480,7 +4481,7 @@
     _pave(lot, Q, m0, m1, -cb, cb - 0.05, yC1, yp, metal);
     _cylindreT(lot, v, ms, ym, O.moteurR, -O.moteurL / 2, O.moteurL / 2, O.cotes, moteur);
     _cylindreT(lot, v, ms, ym, 0.025, O.moteurL / 2, cb + 0.02, 6, metal);
-    _cylindreT(lot, v, ms, ym, O.poulie, cb + 0.02, cb + 0.06, O.cotes, sombre);
+    _cylindreT(noirci, v, ms, ym, O.poulie, cb + 0.02, cb + 0.06, O.cotes, sombre);
     const tc = cb + 0.04;
     [[O.volant, O.poulie], [-O.volant, -O.poulie]].forEach(function (r) {
       const A0 = [cs, tc - 0.015, yv + r[0]], B0 = [ms, tc - 0.015, ym + r[1]];
