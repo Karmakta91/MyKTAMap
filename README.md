@@ -224,7 +224,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (186 modules)
+## 🟢 L'application : modules JS (187 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -499,6 +499,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
 | `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Qualité graphique › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
 | `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, reflet de la roche éclairée et rive fondue, teinte selon la profondeur, pierre mouillée au bord de l'eau — chargé avec `vue3d.js` |
+| `vue3dMacon.js` | Vue 3D : maçonneries du rendu enrichi (Élevé) — murs, parpaings, parois de galerie, puits, pilier à bras, arc et margelles bâtis pierre par pierre, quelques images après l'ouverture — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---

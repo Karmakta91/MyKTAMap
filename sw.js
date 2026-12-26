@@ -285,6 +285,7 @@ const ASSETS_TO_CACHE = [
   "./js/vue3dOutils.js",
   "./js/vue3dEnrichi.js",
   "./js/vue3dHumide.js",
+  "./js/vue3dMacon.js",
   "./js/vue3dApi.js",
   "./lib/three/three.module.js",
   "./lib/three/three.core.js",

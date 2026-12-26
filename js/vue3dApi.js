@@ -23,6 +23,7 @@
   const V = window.KtaVue3DInterne;
   const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
   const { _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
+  const { _finirMacon } = V;   // vue3dMacon.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
     _appareilsMs, _armerReveil, _reveiller, _veille,
@@ -784,12 +785,13 @@
   }
 
   // `o.profilIti` : ajoute le profil de l'itinéraire (_profilIti), coûteux : jamais lu image par image.
-  // `o.scene` : ajoute l'empreinte de la scène (_empreinteScene), coûteuse aussi.
+  // `o.scene` : ajoute l'empreinte de la scène (_empreinteScene), maçonneries bâties ; coûteuse aussi.
   function etat(o) {
     if (!_e) {
       return { ouvert: false, contexteLibere: _dernierGl ? _dernierGl.isContextLost() : null,
         fermeture: _derniereFermeture, observateursTaille: _observateursTaille };
     }
+    if (o && o.scene) _finirMacon(Infinity);
     const e = _e, info = e.renderer.info, lv = _lampeEnVigueur();
     // Masses au sol proprement dites : les bassins d'eau (mêmes règles du sol) sont relevés à part (eau).
     const seches = (e.masses || []).filter(function (m) { return !m.eau; });
@@ -1413,6 +1415,7 @@
     const cap0 = e.cap;
     _gererTuiles(true);
     _gererVoisins(true);
+    _finirMacon(Infinity);
     let tri = 0, appels = 0;
     const t00 = performance.now();
     for (let i = 0; i < 12; i++) {

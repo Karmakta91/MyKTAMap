@@ -34,11 +34,12 @@
 
 ## Maintenant
 
-- **Vue 3D : cran Élevé à juger sur iPad** — menu « Qualité graphique » (Désactivé / Bas / Moyen / Élevé), puis eau et
-  pierre mouillée (reflets, rive adoucie, profondeur), sur dev le 26/12/2026. Élevé inclut maintenant la HD, l'eau ajoute
-  7 à 17 % par image sur PC. Roche mouillée discrète loin de l'eau : à renforcer si KARMA la trouve trop faible.
-  `qui: KARMA · action: marcher en Élevé face à un grand bassin, dire si c'est fluide et si la pierre mouillée se voit
-  assez · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+- **Vue 3D : cran Élevé à juger sur iPad** — menu « Qualité graphique », Élevé : eau et pierre mouillée (reflets, rive
+  adoucie, 7 à 17 % par image sur PC), puis murs bâtis pierre par pierre (joints creusés, arêtes écornées, visibles de
+  biais). Discrets : la roche mouillée loin de l'eau, un mur vu de face. À renforcer si KARMA les trouve trop faibles.
+  `qui: KARMA · action: marcher en Élevé face à un grand bassin, puis longer un mur de pierre ; dire si c'est
+  fluide, si la pierre mouillée et le relief des murs se voient assez · fini: Élevé validé ou réglages demandés
+  · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -75,11 +76,6 @@
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
 ## Plus tard
-
-- **Vue 3D : irrégularités aussi sur les maçonneries** — « Partout » demandé par KARMA (25/12/2026) : murs maçonnés un
-  peu bombés, raccords à surveiller avec portes, plaques, arcs et puits. Seulement si l'essai de rendu est validé.
-  `qui: Claude · action: lot après validation de l'essai sur iPad · fini: maçonneries irrégulières sans raccord ouvert,
-  checkup vert · depuis: 25/12/2026 · taille: M · id: vue3d-irregulier-partout · après: vue3d-rendu-enrichi`
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
   Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Cavale testée

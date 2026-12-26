@@ -1150,7 +1150,7 @@
         if (!a || !a.obj || !meme(a, t) || !loin(t)) return;
         t.obj = a.obj; t.parois = a.parois; t.paroisY = a.paroisY; t.flancsDalle = a.flancsDalle;
         t.eau = a.eau;   // maillages d'eau animés (vue3dEau.js > _eauEnVue)
-        t.compteurs = a.compteurs;
+        t.compteurs = a.compteurs; t.macon = a.macon; t.finir = a.finir;
         a.obj = null;
         _rejouerCompteurs(t.compteurs);
         reprises++;
