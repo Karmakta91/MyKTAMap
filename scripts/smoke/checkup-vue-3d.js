@@ -17741,7 +17741,7 @@ async function capturesEauDecoupe(page) {
 // Relevé FICTIF en mémoire : deux piliers accolés, un pilier mince, un front en ligne brisée, un mur en surface, un mur
 // en ligne, un arc, une plaque sur la face d'un pilier, une galerie. Exigé : à partir de Moyen (mêmes textures HD), la
 // scène (empreinte et image) est la même avant Élevé et après, et aucun programme de rendu enrichi n'y existe ; rendu
-// Galeries identique, éteint ou allumé ; en Mixte et en Structures, chaque effet seul change l'image (sauf `eau` : ce
+// Galeries identique, éteint ou allumé ; en Mixte et en Structures, chaque effet seul change l'image (sauf `eau` et `mouille` : ce
 // relevé n'en a pas) et tous ensemble aussi. Parois irrégulières : le creux va de 0 à 10 cm vers l'intérieur, jamais
 // au-dehors, nul au sol, au plafond, à la plaque et au joint de deux piliers, nul partout sur les murs ; aucun rayon ne traverse un
 // pilier ou un front. Butée à pied au même endroit. Ni poussière ni images par seconde. Vingt bascules, puis
@@ -17798,7 +17798,7 @@ async function sectionRenduEnrichi(nav) {
       const s = await page.evaluate(function () {
         const e = window.KtaVue3D.etat({ scene: true });
         return { scene: JSON.stringify(e.scene), enrichi: e.enrichi, pieces: e.compte.pieces, geo: e.geometries, tex: e.textures,
-          ips: document.querySelectorAll("#kta-vue3d .kta-v3d-ips").length };
+          ips: document.querySelectorAll("#kta-vue3d .kta-v3d-stats").length };
       });
       s.image = await image();
       return s;
@@ -17841,8 +17841,9 @@ async function sectionRenduEnrichi(nav) {
           await effets(Object.assign({}, RIEN, { [k]: true }));
           const seul = await releve();
           // Relevé sans eau : l'effet `eau` n'y change aucun point (§ 63 : devant une eau).
-          verifier((seul.image !== avant.image) === (k !== "eau"), n + "effet « " + k + " » seul " +
-            (k === "eau" ? "sans effet au sec" : "visible"), seul.enrichi);
+          const sec = k === "eau" || k === "mouille";
+          verifier((seul.image !== avant.image) === !sec, n + "effet « " + k + " » seul " +
+            (sec ? "sans effet au sec" : "visible"), seul.enrichi);
           verifier((seul.scene !== avant.scene) === (k === "parois"),
             n + "« " + k + " » : géométries " + (k === "parois" ? "changées" : "inchangées"));
         }
@@ -17966,7 +17967,7 @@ async function sectionRenduEnrichi(nav) {
       const K = window.KtaVue3D;
       K.reglerQualite("desactive");
       await window.__fxImages(8);
-      const r = { actif: K.etat().enrichi.actif, ips: document.querySelectorAll(".kta-v3d-ips").length };
+      const r = { actif: K.etat().enrichi.actif, ips: document.querySelectorAll(".kta-v3d-stats").length };
       K.reglerQualite("eleve");
       await window.__fxImages(8);
       r.retour = K.etat().enrichi.actif;
@@ -18002,7 +18003,7 @@ async function sectionQualite(nav) {
       await window.__fxOuvrir(0, 0, 100, 0, "mixte");
       await window.__fxImages(20);
       const K = window.KtaVue3D, r = { enrichi: K.etat().enrichi.actif, grains: [],
-        ips: document.querySelectorAll(".kta-v3d-ips").length };
+        ips: document.querySelectorAll(".kta-v3d-stats").length };
       const deg = K.greffer({ nom: "v3d-qualite", scene: function (c) {
         let s = c.groupe;
         while (s.parent) s = s.parent;
@@ -18015,7 +18016,23 @@ async function sectionQualite(nav) {
     });
     verifier(ancien.enrichi, nom + "ancien « Rendu enrichi » allumé : toujours enrichi", ancien);
     verifier(ancien.grains.length === 0, nom + "aucun grain de poussière dans la scène", ancien.grains);
-    verifier(ancien.ips === 0, nom + "aucun compteur d'images par seconde");
+    verifier(ancien.ips === 0, nom + "aucun compteur d'images par seconde par défaut");
+    const cpt = await page.evaluate(async function () {
+      const DEV = "myktamap_devmode_active_v1", l = [];
+      for (const c of [["0", true], ["1", false], ["1", true]]) {
+        localStorage.setItem(DEV, c[0]); window.setVue3DIps(c[1]);
+        await window.__fxOuvrir(0, 0, 90, 0, "structures");
+        const K = window.KtaVue3D, t0 = performance.now();
+        while (performance.now() - t0 < 1500) { K.tourner(1); await window.__fxImages(1); }
+        const el = document.querySelector(".kta-v3d-stats");
+        l.push(el ? el.textContent + "|" + getComputedStyle(el).pointerEvents : null);
+        await K.fermer();
+      }
+      localStorage.removeItem(DEV); localStorage.removeItem("myktamap_v3d_ips_v1");
+      return l;
+    });
+    verifier(cpt[0] === null && cpt[1] === null && /^[1-9]\d* .*×[\d.]+\|none$/.test(cpt[2] || ""),
+      nom + "compteur d'images : Mode Développeur et réglage allumés, les deux, jamais touchable", cpt);
     const existe = await page.evaluate(function () {
       return typeof window.getVue3DQualite === "function" && typeof window.KtaVue3D.reglerQualite === "function";
     });
@@ -18248,9 +18265,8 @@ async function sectionQualite(nav) {
 // Relevé FICTIF en mémoire : grand bassin (genoux) avec un pilier dedans, flaque, eau profonde, Noyée, bassin au fond
 // d'un sol abaissé, nappe sur un sol relevé en pente, pilier et sol secs ; une galerie en tube avec deux eaux au nord.
 // Exigé : Moyen et Galeries, scène et image les mêmes avant, pendant (Galeries) et après ; chaque effet seul change
-// l'image devant l'eau, jamais les géométries ni la marche ; loin de l'eau, `eau` ne change rien et `mouille` laisse
-// secs le haut des parois et le plafond ; rive sans coupure, reflet de la roche sous le pilier, fond d'une flaque plus
-// visible que celui d'une eau profonde, surface claire vue de dessous, aucune tache rose ; aucune image ni carte
+// l'image devant l'eau, jamais les géométries ni la marche ; loin de l'eau, aucun des deux ne change rien ; une pierre
+// mouillée n'est jamais plus claire que sèche (aucun éclat) ; rive sans coupure, fond d'une flaque plus visible que celui d'une eau profonde, surface claire vue de dessous, aucune tache rose ; aucune image ni carte
 // d'humidité de plus au repos ; mémoire rendue.
 const HUMIDE_SCENE = function () {
   const P = window.__fxP;
@@ -18260,7 +18276,7 @@ const HUMIDE_SCENE = function () {
     rect(11, -10, 18, -6), rect(22, -4, 26, 4), rect(46, -4, 49, 4), rect(32, 6, 38, 9), rect(40, -9, 46, -6),
     rect(-12, 3, -7, 7), rect(-12, -7, -7, -3), rect(-22, -2, -19, 2), rect(-46, 3.5, -34, 7), rect(-46, -7, -34, -3.5),
     rect(-31, 2, -27, 6),
-    // Couloir inondé étroit : deux longues parois claires et un fond (reflet borné).
+    // Couloir inondé étroit : deux longues parois claires et un fond.
     rect(0, 54, 45, 59.6), rect(0, 64.4, 45, 70), rect(45, 58, 48, 66)].map(function (r, i) { return { uid: "st_hu" + i, type: "pilier-1", level: 0, points: r }; }));
   const eau = function (uid, cran, points) {
     return { uid: "zn_hu_" + uid, type: "eau", level: 0, profondeurEau: cran, points: points };
@@ -18372,10 +18388,13 @@ async function sectionEauEnrichie(nav) {
       r.png = b.toString("base64");
       return r;
     };
-    // Plus grand écart d'une composante entre deux images, sur la part haute `h` (1 : toute l'image).
+    // Plus grand gain de clarté d'une composante, de l'image `b` à l'image `a`.
+    const eclat = function (a, b) { return ecart(a, b, 1, true); };
+    // Plus grand écart d'une composante entre deux images, sur la part haute `h` (1 : toute l'image) ; `gain` : ce que
+    // la première a de plus clair, seulement.
     // 🩸 Un même état dessiné deux fois peut différer d'un niveau sur quelques points (arrondis de la carte graphique) :
     // « même image » = au plus 1.
-    const ecart = function (a, b, h) {
+    const ecart = function (a, b, h, gain) {
       return page.evaluate(async function (q) {
         const lire = function (s) {
           return new Promise(function (ok) {
@@ -18392,9 +18411,9 @@ async function sectionEauEnrichie(nav) {
         };
         const A = await lire(q.a), B = await lire(q.b);
         let m = A.length === B.length ? 0 : 255;
-        for (let i = 0; i < A.length; i++) m = Math.max(m, Math.abs(A[i] - B[i]));
+        for (let i = 0; i < A.length; i++) m = Math.max(m, q.gain ? A[i] - B[i] : Math.abs(A[i] - B[i]));
         return m;
-      }, { a: a.png, b: b.png, h: h || 1 });
+      }, { a: a.png, b: b.png, h: h || 1, gain: !!gain });
     };
     const scene = function () {
       return page.evaluate(function () { return JSON.stringify(window.KtaVue3D.etat({ scene: true }).scene); });
@@ -18478,11 +18497,9 @@ async function sectionEauEnrichie(nav) {
     // 3. Structures : chaque eau, chaque effet.
     await ouvrir("structures", VUES.bassin);
     await basculer();
-    const I = {};
     for (const k of Object.keys(VUES)) {
       // Rive : bande basse de l'image, au milieu (creux : sous la marche du sol abaissé).
       const Z = [[0.3, k === "creux" ? 0.67 : 0.5, 0.7, 0.98]];
-      if (k === "bassin") Z.push([0.44, 0.66, 0.56, 0.72], [0.24, 0.66, 0.34, 0.72]);
       await effets(false, false);
       await aller(VUES[k]);
       const s = await scene(), sans = await image(Z);
@@ -18492,9 +18509,16 @@ async function sectionEauEnrichie(nav) {
       const mou = await image(Z), sMou = await scene();
       await effets(true, true);
       const tout = await image(Z);
-      I[k] = { sans: sans, eau: eau, mou: mou, tout: tout };
       verifier(await ecart(eau, sans) > 10, nom + k + " : « eau » visible");
-      verifier(await ecart(mou, sans) > 10, nom + k + " : « mouille » visible");
+      if (k !== "profonde") verifier(await ecart(mou, sans) > 10, nom + k + " : « mouille » visible");
+      else {   // si près du bord, la rive est sous le cadre : la pierre mouillée se regarde de 2 m plus loin
+        await effets(false, false);
+        await aller([28, 0, 90]);
+        const loin = await image();
+        await effets(false, true);
+        verifier(await ecart(await image(), loin) > 10, nom + k + " : « mouille » visible de plus loin");
+      }
+      verifier(await eclat(mou, sans) <= 1, nom + k + " : pierre mouillée jamais plus claire que sèche");
       verifier(await ecart(tout, eau) > 10 && await ecart(tout, mou) > 10, nom + k + " : les deux ensemble");
       verifier(sEau === s && sMou === s, nom + k + " : géométries inchangées");
       verifier(tout.rose <= sans.rose + 5, nom + k + " : aucune tache rose", [sans.rose, tout.rose]);
@@ -18504,12 +18528,8 @@ async function sectionEauEnrichie(nav) {
           sans.zones[0].saut + " → " + tout.zones[0].saut + ")");
       }
     }
-    const chaud = function (z) { return z.m[0] / Math.max(1, z.m[2]); };   // roche ocre : rouge rapporté au bleu
-    verifier(chaud(I.bassin.eau.zones[1]) > 1.2 * chaud(I.bassin.eau.zones[2]) &&
-      chaud(I.bassin.eau.zones[1]) > 1.2 * chaud(I.bassin.sans.zones[1]),
-    nom + "le pilier se reflète dans l'eau devant lui", [I.bassin.eau.zones, I.bassin.sans.zones]);
 
-    // 3 bis. Couloir étroit, lampe au plus fort : toute la surface renvoie une paroi éclairée, l'eau reste bleue.
+    // 3 bis. Couloir étroit entre deux parois claires, lampe au plus fort : l'eau reste bleue jusqu'au fond.
     await effets(true, true);
     await aller([15, 62, 90]);
     const reglage = await page.evaluate(async function () {
@@ -18527,7 +18547,7 @@ async function sectionEauEnrichie(nav) {
       await window.__fxImages(20);
     }, reglage);
 
-    // 4. Au sec : l'eau n'y change rien, la roche reste mate.
+    // 4. Au sec : ni l'eau ni la roche mouillée n'y changent rien.
     const S0 = {};
     await aller(SEC);
     for (const k of [["sans", false, false], ["eau", true, false], ["mou", false, true]]) {
@@ -18535,7 +18555,7 @@ async function sectionEauEnrichie(nav) {
       S0[k[0]] = await image();
     }
     verifier(await ecart(S0.eau, S0.sans) <= 1, nom + "loin de l'eau, « eau » ne change aucun point");
-    verifier(await ecart(S0.mou, S0.sans, 0.45) <= 1 && await ecart(S0.mou, S0.sans) > 10, nom + "haut des parois et plafond : secs, au point près");
+    verifier(await ecart(S0.mou, S0.sans) <= 1, nom + "loin de l'eau, la roche reste sèche, au point près");
 
     // 5. Vu d'en haut, en plein jour : le fond d'une flaque se voit mieux que celui d'une eau profonde.
     await effets(true, true);
@@ -26126,10 +26146,24 @@ async function sectionReglagesLegers(nav) {
             cb(ts);
           });
         };
+        // 🩸 Toile redimensionnée APRÈS le rendu d'une image : elle est vide quand l'écran la montre (éclair noir).
+        const cv = document.querySelector("#kta-vue3d canvas.kta-v3d-canvas");
+        const gl = cv.getContext("webgl2") || cv.getContext("webgl"), v = window.__videsDens = { tailles: 0, vides: 0 };
+        const dessin = gl.drawElements, L = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width");
+        let dernier = "";
+        gl.drawElements = function () { dernier = "dessin"; return dessin.apply(gl, arguments); };
+        Object.defineProperty(cv, "width", { configurable: true, get: function () { return L.get.call(cv); },
+          set: function (x) { dernier = "toile"; v.tailles++; L.set.call(cv, x); } });
+        (function suivre() {
+          window.__rafOrig.call(window, function () {
+            setTimeout(function () { if (dernier === "toile") { v.vides++; dernier = ""; } }, 0);
+            suivre();
+          });
+        })();
       });
       await page.keyboard.down("ArrowRight");
       let bas = null;
-      for (let i = 0; i < 40 && !(bas && bas.densiteCran >= 1); i++) {
+      for (let i = 0; i < 40 && !(bas && bas.densiteCran >= 1 && bas.densite < 2); i++) {
         await page.waitForTimeout(250);
         bas = await page.evaluate(function () {
           const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran };
@@ -26137,7 +26171,7 @@ async function sectionReglagesLegers(nav) {
       }
       verifier(bas && bas.densiteCran >= 1 && bas.densite < 2 && bas.densite >= 1.25,
         nom + "sous charge (60 ms par image, dès l'ouverture) : la densité descend d'un cran (2 → 1,5)", bas);
-      for (let i = 0; i < 80 && !(bas && bas.densiteCran >= 2); i++) {
+      for (let i = 0; i < 80 && !(bas && bas.densiteCran >= 2 && bas.densite < 1.5); i++) {
         await page.waitForTimeout(250);
         bas = await page.evaluate(function () {
           const s = window.KtaVue3D.etat(); return { densite: s.densite, densiteCran: s.densiteCran };
@@ -26159,6 +26193,8 @@ async function sectionReglagesLegers(nav) {
       await page.keyboard.up("ArrowRight");
       verifier(haut && haut.densite === 2 && haut.densiteCran === 0, nom + "charge levée : la densité remonte à 2",
         haut);
+      const vides = await page.evaluate(function () { return window.__videsDens; });
+      verifier(vides.tailles >= 4 && vides.vides === 0, nom + "aucune image vide quand la densité change", vides);
     }
     // Fenêtre passée sur un autre écran : la densité est relue (plafond 2 : un écran ×3 reste à 2).
     const dpr = await page.evaluate(async function () {

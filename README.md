@@ -498,7 +498,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
 | `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Qualité graphique › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
-| `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, reflet de la roche éclairée et rive fondue, teinte selon la profondeur, pierre mouillée au bord de l'eau — chargé avec `vue3d.js` |
+| `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, rive fondue, teinte selon la profondeur, pierre plus sombre au bord de l'eau — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---

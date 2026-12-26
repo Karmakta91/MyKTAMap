@@ -40,11 +40,11 @@
 
 ## Maintenant
 
-- **Vue 3D : cran Élevé à juger sur iPad** — menu « Qualité graphique » (Désactivé / Bas / Moyen / Élevé), puis eau et
-  pierre mouillée (reflets, rive adoucie, profondeur), sur dev le 26/12/2026. Élevé inclut maintenant la HD, l'eau ajoute
-  7 à 17 % par image sur PC. Roche mouillée discrète loin de l'eau : à renforcer si KARMA la trouve trop faible.
-  `qui: KARMA · action: marcher en Élevé face à un grand bassin, dire si c'est fluide et si la pierre mouillée se voit
-  assez · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+- **Vue 3D : cran Élevé à juger sur iPhone et iPad** — sur dev le 26/12/2026. Après essai sur iPhone : reflet de la roche
+  dans l'eau et éclat du bas des piliers retirés (trop voyants, trop coûteux), image noire passagère corrigée quand la
+  finesse change. Compteur d'images : Mode Développeur, « Images par seconde en 3D ».
+  `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
+  · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Vue 3D : murs maçonnés irréguliers** — « partout » demandé par KARMA (25/12/2026) : murs, parpaings, arcs et puits
   un peu bombés, blocs décalés, arêtes usées, sans raccord ouvert ; cran Élevé, visuel seulement.

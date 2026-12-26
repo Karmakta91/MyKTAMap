@@ -45,7 +45,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
-| `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, reflet, rive, teinte, film d'eau (§ Eau et roche mouillée) | 355 | 22 |
+| `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -72,8 +72,9 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   l'écran **relue à chaque image** (fenêtre passée sur un autre écran), plafonnée à 2 (`densiteMax`), puis cran
   adaptatif : médiane du temps entre deux images dessinées d'affilée au-dessus de 25 ms sur 30 images **et** de
   1,5 × la période de base de l'appareil (plus petit p10 des 10 dernières fenêtres, plafonnée à 34 ms) → 1,5, puis 1,25 (jamais moins) ;
-  remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12 si la remontée vient d'échouer : pas de
-  pompage). Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
+  remontée d'un cran après 3 fenêtres sous max(18 ms, 1,15 × base) (6, 12… jusqu'à 96, une minute environ, quand
+  la remontée échoue : pas de pompage). 🩸 Le cran change après le rendu, la toile n'est redimensionnée qu'avant l'image
+  suivante (`_redimensionner`) : la redimensionner tout de suite l'efface, et l'écran montre une image noire. Seules les images dessinées sur deux ticks successifs comptent (repos, onglet masqué ignorés). Un
   affichage plafonné à 30 Hz (économie d'énergie iOS) a une base de 33 ms : il ne descend que sous charge réelle
   (≥ 50 ms). `etat().densite` / `densiteCran` / `densiteBaseMs`. Panneaux de POI
   (`_panneau`) : carte coupée à la largeur du texte (`userData.part`), canvas source vidé (0 x 0) par
@@ -1462,8 +1463,9 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   locale. Sol et plafond : `COULEUR_CALCAIRE` (sable calcaire, couleur de la scène, hors charte de l'UI), motif
   procédural de 128 px répété tous les 2 m, fixe sous les pieds. Lampe Normale : intensité 24, décroissance 1,2,
   portée = la portée réglée ; brouillard noir de 45 % à 100 % de la portée (§ Portée, § Lampe ci-dessus).
-- **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne de statistiques `vue3d.stats`, option
-  `stats` des mesures).
+- **Textes** : clés `vue3d.*` et `ui.vue3d.title`, lues au rendu (ligne `vue3d.stats` : images par seconde des
+  images qui se suivent, densité ; option `stats` des mesures, ou Mode Développeur et
+  `getVue3DIps` allumés, relus à l'ouverture).
 
 ## Eau à sa profondeur (QCM du 19/12/2026)
 
@@ -1916,35 +1918,30 @@ produit) : quatre crans (`config.js > V3D_QUALITES`), chacun contient le précé
 un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa profondeur).
 
 - **Carte d'humidité** (`CARTE`, `_suivreHumide`) : une texture de 256 px qui suit la vue (48 m de côté à hauteur
-  d'yeux, 144 m en vue d'édition) dit en chaque point la distance au bord de l'eau (signée, ± 2 m), la distance à la
-  paroi (4 m au plus) et la hauteur de l'eau. Tracée au processeur depuis les contours (`vue3dEau.js > _eauxDuNiveau`,
-  `vue3dEnrichi.js > _paroisDans`), refaite quand la scène change ou qu'on s'éloigne de son centre d'un huitième de
-  son côté — alors en cinq étapes, une par image, l'ancienne servant en attendant. Au repos, rien. Niveau actif seul :
-  les niveaux voisins gardent leur eau simple et leur roche sèche.
-- **Eau** (`_enrichirEau`, `_eclairerFond`) : plus on regarde loin et à plat, plus elle réfléchit (Schlick, puissance
-  5). ⚠️ contrat (décision produit) : le reflet reste **discret**, l'eau garde sa couleur — part renvoyée bornée
-  (`REFLET`), reflet teinté par l'eau et écrasé quand la lampe est forte. 🩸 Dans un couloir étroit, toute la surface
-  renvoie une paroi éclairée : non borné, elle devient laiteuse, couleur de roche. ⚠️ contrat (décision produit) :
-  **aucun second rendu** de la scène ; ce qui se reflète est la roche, calculée dans
-  le shader — un rayon avance dans la carte d'humidité (sept pas) jusqu'à une paroi ou au plafond, et la lampe éclaire
-  ce point comme la vraie paroi. Un objet (échelle, panneau, membre) n'a donc pas de reflet. Teinte et opacité suivent
-  l'épaisseur d'eau traversée : le fond d'une flaque se voit, celui d'une profonde se perd. La rive se fond sur
-  quelques centimètres d'eau ; le fond reprend la pierre du sol du niveau, sans teinte au bord. Les nappes (eau sans
-  bassin : `transp`, `eauGalerie`) ont le même dessin, rides **figées** : rien n'anime une nappe.
+  d'yeux, 144 m en vue d'édition) dit en chaque point la distance au bord de l'eau (signée, ± 2 m) et la hauteur de
+  l'eau. Tracée au processeur depuis les contours (`vue3dEau.js > _eauxDuNiveau`), refaite quand la scène change ou
+  qu'on s'éloigne de son centre d'un huitième de son côté — alors en deux étapes, une par image, l'ancienne servant en
+  attendant. Au repos, rien. Niveau actif seul : les niveaux voisins gardent leur eau simple et leur roche sèche.
+- **Eau** (`_enrichirEau`, `_eclairerFond`) : teinte et opacité suivent l'épaisseur d'eau traversée — le fond d'une
+  flaque se voit, celui d'une profonde se perd ; de loin et à plat, l'eau devient opaque et garde sa couleur, plus
+  sourde ; quelques éclats de la lampe sur les rides, près de soi. ⚠️ contrat (décision produit) : **la roche ne se
+  reflète pas** dans l'eau — au téléphone, dans un couloir étroit, un reflet calculé se voyait trop, et c'était
+  l'effet le plus coûteux du cran. La rive se fond sur quelques centimètres d'eau ; le fond reprend la pierre du sol du
+  niveau, sans teinte au bord. Les nappes (eau sans bassin : `transp`, `eauGalerie`) ont le même dessin, rides
+  **figées** : rien n'anime une nappe.
 - 🩸 `faceDirection` ne dit pas de quel côté on regarde la surface : three.js dessine un transparent à deux faces en
   deux passes, et la passe de l'envers se dit de face. Le shader compare la hauteur de la caméra à celle de l'eau.
-- 🩸 Seule la lampe frontale (première lumière à cône) se reflète ; la lumière renvoyée, ponctuelle, y poserait une
-  tache rose.
-- **Roche mouillée** (`_mouiller`) : pierre plus sombre et film brillant sous la lampe, au bord de l'eau (jusqu'à 1,1 m
-  environ, contour irrégulier) et au bas des parois et des piliers voisins ; ailleurs, sur les bas de murs humides et
-  par petites plages du sol (pas en vue d'édition : des taches sur le plan). ⚠️ contrat (décision produit) : une roche sèche reste mate. Le plafond n'est jamais
-  mouillé ; sous l'eau, la pierre est sombre sans briller.
-- **Coût** (relevé fictif, bassin sur tout l'écran, rendu enrichi sans puis avec ces deux effets, mesures alternées) :
-  carte graphique d'un PC à 2 360 × 1 640, 1,4 → 1,5 ms l'image, et 4,6 → 5,2 ms processeur × 4 ; en rendu logiciel,
-  + 12 à 17 %. Ni appel de dessin ni triangle de plus, une texture de 256 Ko. Carte d'humidité en marchant : 3 ms au plus
-  sur une image, 15 ms processeur × 4.
-- **Limites** : le reflet ne montre que des parois droites sur toute la hauteur ; un pan de moins de 20 cm peut lui
-  échapper. Jamais mesuré sur la carte graphique d'un vrai appareil.
+- 🩸 Seule la lampe frontale (première lumière à cône) fait des éclats ; la lumière renvoyée, ponctuelle, y poserait
+  une tache rose.
+- **Roche mouillée** (`_mouiller`) : pierre un peu plus sombre au bord de l'eau (jusqu'à 1,1 m environ, contour
+  irrégulier) et au bas des parois et des piliers voisins. ⚠️ contrat (décision produit) : **jamais d'éclat** — un film
+  brillant fait plastique sur la roche ; une pierre mouillée n'est nulle part plus claire que sèche. Loin de l'eau et
+  au plafond, rien.
+- **Coût** (relevé fictif, couloir inondé, image de 3 200 × 7 000 px, carte graphique d'un PC, au mieux de trois
+  tours) : 3,0 ms l'image au cran Élevé, 2,3 ms sans aucun effet ; avec le reflet calculé et l'éclat, c'était 4,2 ms.
+  Ni appel de dessin ni triangle de plus, une texture de 256 Ko.
+- **Limite** : jamais mesuré sur la carte graphique d'un vrai appareil (Mode Développeur, « Images par seconde en 3D »,
+  pour le lire sur place).
 
 ## Guidage, fiche d'un POI et « Y aller » (QCM du 02/11/2026)
 
@@ -2858,7 +2855,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   3D → une validation, « terrain ». Plan au sol par niveau (§ 34, `=solniveaux`) : 🗺️ visible et dessiné au −1 (plan
   de base) et au +1 (calque image fictif du niveau), pixels lus ; niveau changé vue ouverte → redessiné.
   Rendu enrichi (§ 62, `KTA_V3D_SEUL=rendu-enrichi`, Chromium et WebKit) : image et scène identiques
-  avant et après Élevé, galerie identique, ni poussière ni images par seconde, chaque effet présent en mixte et en structures,
+  avant et après Élevé, galerie identique, ni poussière ni images par seconde par défaut, chaque effet présent en mixte et en structures,
   creux bornés et vers l'intérieur, collisions et caméra inchangées, plaque et porte en place, aucun jour aux
   raccords, mémoire rendue après bascules et réouvertures. Qualité graphique (§ 63, `KTA_V3D_SEUL=qualite`, Chromium et
   WebKit) : reprise des anciens réglages (27 combinaisons), stockage plein, douze passages entre crans vue ouverte
@@ -2866,7 +2863,7 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   téléphone, sur tablette et au PC, deux thèmes.
   Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
   comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
-  inchangées, rive adoucie, aucune tache rose ; reflet du pilier, dessous de la surface clair, haut des parois sec ;
+  inchangées, rive adoucie, aucune tache rose ; pierre mouillée jamais plus claire que sèche, dessous de la surface clair, rien loin de l'eau ;
   marche inchangée ; ni image ni carte d'humidité de plus au repos ; mémoire rendue.
   `KTA_V3D_PERF=galerie` : réseau synthétique de 3 120 tronçons ; `KTA_V3D_PERF=mixte` : ce réseau sur le plan dense
   gardé à l'est (tubes à l'ouest, chambres à l'est).

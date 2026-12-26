@@ -1579,6 +1579,7 @@
     if (stats) {
       e.compteur = document.createElement("div");
       e.compteur.className = "kta-v3d-stats";
+      e.compteur.setAttribute("aria-hidden", "true");
       ov.appendChild(e.compteur);
     }
     // Passage vers un autre niveau (🪜), à gauche, montré près d'un passage en mode libre (_majPassage).

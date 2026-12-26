@@ -1743,6 +1743,19 @@ function setVue3DPave(oui) {
 window.getVue3DPave = getVue3DPave;
 window.setVue3DPave = setVue3DPave;
 
+// ── Images par seconde de la vue 3D, réglage de CET appareil, proposé dans le Mode Développeur (devMode.js) ─────
+// localStorage["myktamap_v3d_ips_v1"] = "1" | "0" (défaut : éteint). Lu à l'ouverture de la vue (vue3dApi.js > ouvrir),
+// sans effet quand le Mode Développeur est éteint.
+const V3D_IPS_CLE = "myktamap_v3d_ips_v1";
+function getVue3DIps() {
+  return _lireReglageV3D(V3D_IPS_CLE) === "1";
+}
+function setVue3DIps(oui) {
+  return _ecrireReglageV3D(V3D_IPS_CLE, oui ? "1" : "0");
+}
+window.getVue3DIps = getVue3DIps;
+window.setVue3DIps = setVue3DIps;
+
 // ── Boussole de la vue 3D (rose en bas à gauche) : montrée ou non, réglage de CET appareil ─────────────────────
 // localStorage["myktamap_v3d_boussole_v1"] = "0" (masquée) | "1" ; absente → montrée. Réglée dans la tuile ⚙️ de la
 // vue (vue3dInterface.js > _basculerBoussole).

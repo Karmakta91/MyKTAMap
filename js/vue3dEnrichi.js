@@ -178,8 +178,7 @@
   }
 
   // Parois prises dans un rectangle (m) → [[x0, z0, x1, z1]] : structures du niveau et parois des tubes (mixte).
-  // `o` facultatif : { zones : contours des zones en volume compris, sauf(contour) : contours écartés, contours :
-  // liste qui reçoit les contours fermés (m), dont les faces ne sont alors pas rendues }.
+  // `o` facultatif : { zones : contours des zones en volume compris, sauf(contour) : contours écartés }.
   function _paroisDans(x0, z0, x1, z1, o) {
     const e = _e, sc = e.sc, out = [], vus = new Set(), L = _lignesScene(), c = L.c, G = e.volumes && e.volumes.cases;
     const poser = function (a, b, d, f) {
@@ -190,7 +189,6 @@
       if (vus.has(r)) return;
       vus.add(r);
       if (o && o.sauf && o.sauf(r)) return;
-      if (o && o.contours) { o.contours.push(r); return; }
       for (let i = 0; i < r.length; i++) { const b = r[(i + 1) % r.length]; poser(r[i][0], r[i][1], b[0], b[1]); }
     };
     for (let i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) {
@@ -320,7 +318,7 @@
       if (mur) {
         teinte += "float ktaEnH = smoothstep( 0.42, 0.72, ktaEnB.r ) * smoothstep( -0.6, -0.1, vKtaEn.y );\n" +
           "ktaEnH *= 1.0 - smoothstep( 0.1, 0.35 + 0.75 * ktaEnB.b, vKtaEn.y );\n" +
-          "diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.50, 0.53, 0.52 ), ktaEnH );\n";
+          "diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.74, 0.75, 0.74 ), ktaEnH );\n";
       }
     }
     if (occ) {

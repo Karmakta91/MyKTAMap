@@ -3321,10 +3321,12 @@
     e.dessinee = true;
     _mesurerImage(ts, dt);
     if (e.compteur) {
-      e.compteurN++;
-      if (ts - e.compteurT0 > 1000) {
+      // Images qui se suivent seulement : la boucle dort au repos, un trou ne compte pas ; la dernière valeur reste.
+      if (ts - e.compteurVu > 250) { e.compteurT0 = ts; e.compteurN = 0; } else e.compteurN++;
+      e.compteurVu = ts;
+      if (ts - e.compteurT0 > 600) {
         e.compteur.textContent = _t("vue3d.stats", { ips: Math.round(e.compteurN * 1000 / (ts - e.compteurT0)),
-          tri: e.renderer.info.render.triangles, appels: e.renderer.info.render.calls });
+          dens: e.renderer.getPixelRatio() });
         e.compteurN = 0; e.compteurT0 = ts;
       }
     }
@@ -3337,7 +3339,9 @@
   // l'image est plafonnée à 30 Hz (économie d'énergie) a une base de 33 ms et ne descend pas sans charge réelle.
   // Base plafonnée à 34 ms (aucun affichage n'est plus lent que 30 Hz) : un appareil chargé dès l'ouverture, sans
   // image rapide à mesurer, descend quand même. Jamais sous 1,25.
-  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 12,
+  // 🩸 Le cran change ici, la toile avant l'image suivante (_redimensionner) : la redimensionner après le rendu l'efface,
+  // et une image noire passe à l'écran. `stablesMax` long : une remontée qui échoue se voit (netteté qui bat).
+  const DENSITE = { paliers: [1.5, 1.25], fenetre: 30, seuilMs: 25, seuilBasMs: 18, stables: 3, stablesMax: 96,
     memoire: 10, facteurHaut: 1.5, facteurBas: 1.15, baseMax: 34 };
 
   // Densité voulue : celle de l'écran (relue : la fenêtre peut changer d'écran), plafonnée, puis le cran adaptatif.
@@ -3372,12 +3376,10 @@
         // Descente aussitôt après une remontée : la remontée suivante attend deux fois plus (pas de pompage).
         if (d.monte) d.requis = Math.min(DENSITE.stablesMax, d.requis * 2);
         d.cran++; d.monte = false; e.sale = true;
-        e.renderer.setPixelRatio(_densiteCible());
       }
     } else if (med < Math.max(DENSITE.seuilBasMs, DENSITE.facteurBas * base) && d.cran > 0) {
       if (++d.bas >= d.requis) {
         d.cran--; d.bas = 0; d.monte = true; e.sale = true;
-        e.renderer.setPixelRatio(_densiteCible());
       }
     } else d.bas = 0;
   }

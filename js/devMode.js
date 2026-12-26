@@ -69,6 +69,9 @@
           '</button>' +
           '<button class="loader-btn-secondary" type="button" id="kta-devmode-logs-show" style="width:100%; margin-top:8px;">' +
             window.ktaIcone("scroll-text") + ' ' + t("home.debug.showLogs") + '</button>' +
+          '<button class="loader-btn-secondary kta-debug-toggle" type="button" id="kta-devmode-ips" aria-pressed="' + (window.getVue3DIps() ? "true" : "false") + '" style="width:100%; margin-top:8px;">' +
+            window.ktaIcone("gauge") + ' ' + t("devmode.ips") + ' <strong>' + (window.getVue3DIps() ? "ON" : "OFF") + '</strong>' +
+          '</button>' +
           '<button class="loader-btn-secondary" type="button" id="kta-devmode-confadmin" style="width:100%; margin-top:8px;">' +
             window.ktaIcone("server-cog") + ' ' + t("devmode.confadmin") + '</button>' +
           '<button class="loader-btn-secondary" type="button" id="loaderSwInspectorBtn" style="width:100%; margin-top:8px;">' +
@@ -99,6 +102,10 @@
         });
         document.getElementById("kta-devmode-logs-show").addEventListener("click", function() {
           if (typeof window.afficherLogsDebug === "function") window.afficherLogsDebug();
+        });
+        document.getElementById("kta-devmode-ips").addEventListener("click", function() {
+          window.setVue3DIps(!window.getVue3DIps());
+          rendre();
         });
         document.getElementById("kta-devmode-confadmin").addEventListener("click", function() {
           // Page statique du dépôt, dans un onglet à part : elle ne doit pas remplacer la session en cours.

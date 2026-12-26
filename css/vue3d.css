@@ -323,11 +323,12 @@ html.kta-vue3d-ouverte .kta-racc-bandeau.kta-iti-alt-haut { top: var(--kta-v3d-s
 /* 📍 tracker éteint : grisé sans opacité (texte-3, désaturé), toujours touchable pour dire pourquoi. */
 .kta-v3d-btn.kta-v3d-inactif { color: var(--kta-texte-3); filter: grayscale(1); cursor: default; }
 
+/* Images par seconde (Mode Développeur), sous la rangée du haut, jamais touchable. */
 .kta-v3d-stats {
-  position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px;
-  padding: 4px 8px; border-radius: 6px;
+  position: absolute; left: 10px; top: calc(var(--kta-v3d-sous-haut, 140px) + 4px);
+  max-width: calc(100% - 90px); padding: 2px 6px; border-radius: 6px; pointer-events: none;
   background: var(--kta-fond); color: var(--kta-texte-2);
-  font: 12px/1.4 monospace;
+  font: 11px/1.4 monospace;
 }
 
 /* Zoom (+ −) et inclinaison (▲ ▼) de la vue plongeante : petite grille en bas à droite, montrée seulement dans cette
