@@ -23441,7 +23441,7 @@ async function sectionEstomperDoigt(nav) {
             const K = window.KtaVue3D, e = K.etat();
             const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
             const cs = function (el) { return el ? getComputedStyle(el, "::before").content : null; };
-            const n = Array.prototype.map.call(document.querySelectorAll("#kta-vue3d .kta-v3d-btn-niveaux"),
+            const n = Array.prototype.map.call(document.querySelectorAll("#kta-vue3d .kta-v3d-btn-niveaux[data-niveaux-vus]"),
               function (b) { return b.dataset.niveauxVus + ":" + b.getAttribute("aria-pressed"); });
             return { jour: e.eclairage.active.jour, jourPresse: q(".kta-v3d-btn-jour").getAttribute("aria-pressed"),
               jourCoche: cs(q(".kta-v3d-btn-jour")), limite: e.portee.limitee,
