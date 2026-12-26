@@ -36,6 +36,8 @@
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir;
   V.aLier.push(function () { ({ _ecran, _fermerSansContexte, _permisGreffe, basculerVue, fermer, ouvrir } = V); });
+  let _appliquerEnrichi, _basculerEnrichi;   // vue3dEnrichi.js
+  V.aLier.push(function () { ({ _appliquerEnrichi, _basculerEnrichi } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -2690,6 +2692,7 @@
       e.boutonTexturesHD.setAttribute("aria-pressed", hd ? "true" : "false");
       e.boutonTexturesHD.disabled = !_texturesActives();
     }
+    _appliquerEnrichi();
     _majRepere();
   }
 
@@ -2825,6 +2828,7 @@
     if (a === "fichesObjets") { _basculerFichesObjets(); return true; }
     if (a === "textures") { _basculerTextures(); return true; }
     if (a === "texturesHD") { _basculerTexturesHD(); return true; }
+    if (a === "enrichi") { _basculerEnrichi(); return true; }
     if (a === "lignesSol") { _basculerLignesSol(); return true; }
     if (a === "rendu") { basculerRendu(); return true; }
     if (a === "hauteur") {

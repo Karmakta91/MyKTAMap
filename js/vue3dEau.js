@@ -29,8 +29,9 @@
     _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surPente,
     _reindexer, _tab, _toitDebouche, _trisCase, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
-  V.aLier.push(function () { ({ _appliquerPortee, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition } = V); });
+  let _appliquerPortee, _cleEau, _eauSansRenvoi, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
+  V.aLier.push(function () { ({ _appliquerPortee, _cleEau, _eauSansRenvoi, _hauteurDuNiveau, _lisse, _mouvementReduit,
+    _niveauxEdition } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -1749,9 +1750,10 @@
           "outgoingLight += ktaReflet;\n" +
           "diffuseColor.a = max( ktaA, min( 1.0, dot( ktaReflet, vec3( 0.34 ) ) ) );\n" +
           "#include <opaque_fragment>");
+      _eauSansRenvoi(sh);
     };
     const cle = plein ? "kta-eau-surface-" + prof.toFixed(3) : "kta-eau-surface";
-    mat.customProgramCacheKey = function () { return cle; };
+    mat.customProgramCacheKey = function () { return cle + _cleEau(); };
     return mat;
   }
 
@@ -1806,8 +1808,9 @@
         .replace("#include <color_fragment>", "#include <color_fragment>\n" +
           "vec3 ktaT = ktaEauTeinte / max( 0.001, max( ktaEauTeinte.r, max( ktaEauTeinte.g, ktaEauTeinte.b ) ) );\n" +
           "diffuseColor.rgb *= mix( vec3( 1.0 ), ktaT * 0.6, smoothstep( 0.8, -0.3, vKtaEauP.y ) );");
+      _eauSansRenvoi(sh);
     };
-    mat.customProgramCacheKey = function () { return "kta-eau-ciel"; };
+    mat.customProgramCacheKey = function () { return "kta-eau-ciel" + _cleEau(); };
     return mat;
   }
 

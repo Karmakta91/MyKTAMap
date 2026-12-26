@@ -59,6 +59,7 @@
 //   vue3dDeplacement.js (caméra, pas, portée et lampe, changement de niveau),
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
+//   vue3dEnrichi.js (rendu enrichi : ombres aux raccords, taches, lampe, roche irrégulière),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -87,7 +88,7 @@
     _horsEaux, _majEau, _portionsPan,
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _basDalleEntre, _bitsVoisin,
     _bordDebouche, _arriveeHorsTrou, _cacheNiveau, _capArrivee,
-    _centreM, _centreScene, _cleNiveau,
+    _centreM, _centreScene, _cleNiveau, _compterIps, _majEnrichi,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
     _guidageAttend, _hachage,
@@ -107,8 +108,8 @@
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _appliquerPortee, _appliquerRendu,
     _basDalleEntre, _bitsVoisin,
     _arriveeHorsTrou, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
-    _centreScene, _cleNiveau, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan,
-    _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
+    _centreScene, _cleNiveau, _compterIps, _majEnrichi, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti,
+    _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
     _gererVoisins,
     _gererVolumes, _grilleVolumes, _guidageAttend, _hachage, _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste,
     _libererTuile, _libererVolume, _lireTracker, _lisse, _majBandeauNiveau, _majBoutonSuivre, _majConduits,
@@ -2526,7 +2527,23 @@
   // face (_tonRoche) — deux origines prises au hasard se raccordent sur des taches larges différentes, et la
   // jointure se lit comme une ligne verticale. Relevé du checkup : e.pans (face → pans et leurs origines).
   function _faceBrisee(lot, p, q, y0, y1, n, col, m) {
-    const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+    const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), tir = _pansFace(p, q, y0, y1, m);
+    let s = 0;
+    for (let i = 0; i < tir.pans.length; i++) {
+      const t = tir.pans[i], pan = t[0], u = t[1], dv = t[2], u1 = u + t[3] * pan / m;
+      const a = [p[0] + dx * s / l, p[1] + dz * s / l], b = [p[0] + dx * (s + pan) / l, p[1] + dz * (s + pan) / l];
+      if (lot.ombre) _faceOmbree(lot, a, b, y0, y1, n, col, u, u1, m, dv);
+      else {
+        lot.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, col,
+          [u, y0 / m + dv, u1, y0 / m + dv, u1, y1 / m + dv, u, y1 / m + dv]);
+      }
+      s += pan;
+    }
+  }
+
+  // Pans de la face p → q (_tirerPans), relevés pour le checkup.
+  function _pansFace(p, q, y0, y1, m) {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const cle = p[0].toFixed(2) + "," + p[1].toFixed(2) + "," + q[0].toFixed(2) + "," + q[1].toFixed(2);
     const T = _tonRoche();
     // Découpage tiré une fois par page et par face exacte (_pansMemo) : le choix des origines (BRISE.essais tirages
@@ -2539,18 +2556,8 @@
       if (_pansMemo.size >= PANS_MEMO_MAX) _pansMemo.clear();
       _pansMemo.set(cleMemo, tir);
     }
-    let s = 0;
-    for (let i = 0; i < tir.pans.length; i++) {
-      const t = tir.pans[i], pan = t[0], u = t[1], dv = t[2], u1 = u + t[3] * pan / m;
-      const a = [p[0] + dx * s / l, p[1] + dz * s / l], b = [p[0] + dx * (s + pan) / l, p[1] + dz * (s + pan) / l];
-      if (lot.ombre) _faceOmbree(lot, a, b, y0, y1, n, col, u, u1, m, dv);
-      else {
-        lot.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], n, col,
-          [u, y0 / m + dv, u1, y0 / m + dv, u1, y1 / m + dv, u, y1 / m + dv]);
-      }
-      s += pan;
-    }
     _pansReleves().longues.set(cle, tir.sig);
+    return tir;
   }
 
   // Pans d'une face de longueur l (m) → { pans: [[longueur m, u, décalage de v, sens]], sig (relevé du checkup) }.
@@ -2914,12 +2921,14 @@
   function _razCompteurs() {
     const e = _e;
     e.poiMasques = 0; e.zonesDecoupees = {}; e.rideaux = []; e.facesRemblais = 0; e.facesEboulis = 0; e.rubans = {};
+    e.paroisIrregulieres = 0; e.trianglesIrreguliers = 0;
     e.liseres = {}; e.zonesTube = 0; e.poiTube = 0; e.halos = 0; e.itiChevrons = 0;
   }
 
   // Tuiles refaites sur place (hauteur, affichage) : même index, position, cap, niveau et rendu gardés.
   function _refaireTuiles() {
     const e = _e;
+    _majEnrichi();
     e.tuiles.forEach(_libererTuile);
     _razCompteurs();
     _majEntreActif();
@@ -3310,6 +3319,7 @@
     e.images++;
     e.dessinee = true;
     _mesurerImage(ts, dt);
+    _compterIps(ts);
     if (e.compteur) {
       e.compteurN++;
       if (ts - e.compteurT0 > 1000) {
@@ -3387,11 +3397,11 @@
     e.sale = true;
   }
 
-  Object.assign(V, { AMBIANCE, APPUI_LONG, BLANC, BLOCAGE, BRUIT_CAP, CHATIERE, CLAVEAU, COULEUR_CALCAIRE, DEBOUCHE,
-    COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot, MASSE,
-    MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, ORDRE_SOL, PANNEAU_REDUIT, PARPAING, PASSAGE, PENOMBRE,
-    PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE, REMBLAIS,
-    ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
+  Object.assign(V, { AMBIANCE, APPUI_LONG, BLANC, BLOCAGE, BRISE, BRUIT_CAP, CHATIERE, CLAVEAU, COULEUR_CALCAIRE,
+    DEBOUCHE, COLIMACON, DIM_ACCES, EBOULIS, EPURE, GESTE, HD, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, LARGEUR_TRACE, Lot,
+    MASSE, MASSE_SOL_SOMBRE, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, OMBRE_CONTACT, ORDRE_SOL, PANNEAU_REDUIT, PARPAING,
+    PASSAGE, PENOMBRE, PENTE, PIERRE, PLAQUE, POI_GALERIE, PORTAIL, PORTEE, RAFALE, RAILS, RAYON_CORPS, RECUL, REGLAGE_LAMPE,
+    REMBLAIS, ROCHE, SOL, SOLEIL, SOL_PAR_RECUL, SURLIGNE, TUILE, VEILLE_MS, VOLUME, DRAPEAUX_REVEIL, _alerte, _anneau,
     _appareils, _appareilsMs, _armerReveil, _boucle,
     _chargerCss, _chargerPolicePlaques, _chargerThree, _colimaconEn, _collecter, _couleur, _croisement, _dansCage,
     _bitsPlansDe, _dansDebouche, _deboucheOuvert, _debouchesEmpruntes, _polysPerces, _toitDebouche, _caseDe,
@@ -3399,7 +3409,7 @@
     _densiteCible, _dessus, _echelle, _empreinteDonnees, _epaisseurLigne, _estLigne, _etendueDebouche, _faceOmbree,
     _filtrer, _fmtNiveau, _fondPied, _heliceDe, _horsDebouchesActifs, _image, _indexer, _itiDuNiveau, _masseBloque,
     _basculeDebouche, _masseDebouche, _masseSol, _moellons, _monteIci, _murLigne, _murLigneMemo, _niveauCourant,
-    _oeilMasse, _origineMotif,
+    _oeilMasse, _origineMotif, _pansFace,
     _pavesLigne, _pentesDuNiveau, _perce, _percesDe, _plongeIci, _poiMasques, _pointsDuNiveau, _pointsMontres,
     _police, _premierTag, _prisme, _prismeEtendu, _prismePied, _ralentiMasse, _razCompteurs, _redimensionner,
     _refaireTuiles, _reveiller, _sigFiltres, _structuresZonesMontrees, _veille,

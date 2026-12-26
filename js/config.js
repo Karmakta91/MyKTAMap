@@ -1819,6 +1819,20 @@ function setVue3DTexturesHD(oui) {
 window.getVue3DTexturesHD = getVue3DTexturesHD;
 window.setVue3DTexturesHD = setVue3DTexturesHD;
 
+// ── Rendu enrichi de la vue 3D (ombres aux raccords, taches, lampe, roche irrégulière), réglage de CET appareil ───
+// localStorage["myktamap_v3d_rendu_enrichi_v1"] = "1" (allumé) | "0" ; absente → éteint partout (décision produit).
+// Réglé dans la tuile ⚙️ de la vue (vue3dEnrichi.js > _basculerEnrichi). ⚠️ contrat : rendus Mixte et Structures, et
+// seulement avec les textures (getVue3DTextures) ; sinon gardé tel quel, sans effet.
+const V3D_ENRICHI_CLE = "myktamap_v3d_rendu_enrichi_v1";
+function getVue3DRenduEnrichi() {
+  return _lireReglageV3D(V3D_ENRICHI_CLE) === "1";
+}
+function setVue3DRenduEnrichi(oui) {
+  return _ecrireReglageV3D(V3D_ENRICHI_CLE, oui ? "1" : "0");
+}
+window.getVue3DRenduEnrichi = getVue3DRenduEnrichi;
+window.setVue3DRenduEnrichi = setVue3DRenduEnrichi;
+
 // ── Fiches des objets au toucher dans la vue 3D (structure, zone, tracé), réglage de CET appareil ───────────────
 // localStorage["myktamap_v3d_fiches_objets_v1"] = "0" (coupé) | "1" ; absente → selon le pointeur (décision produit) :
 // coupé au doigt (window.ktaAppareilTactile, pointer: coarse : une fiche ouverte par erreur gêne l'écran), ouvert au

@@ -22,6 +22,7 @@
 
   const V = window.KtaVue3DInterne;
   const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
+  const { _basculerEnrichi, _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
     _appareilsMs, _armerReveil, _reveiller, _veille,
@@ -317,6 +318,7 @@
     e.lampe.angle = l.cone.angle;
     e.lampe.penumbra = l.cone.penombre;
     if (e.halo) e.halo.intensity = LAMPE.halo * m.halo * Math.max(0.35, k);
+    _lampeEnrichie();
   }
 
   function _sceneGreffe() {
@@ -531,6 +533,7 @@
     document.documentElement.style.removeProperty("--kta-v3d-sous-haut");
     document.documentElement.style.removeProperty("--kta-v3d-sous-rangee");
     if (e.renderer) {
+      _demonterEnrichi();
       e.tuiles.forEach(_libererTuile);
       (e.volPassages || []).forEach(_libererVolume);
       (e.voisins || []).forEach(_libererVoisin);
@@ -1078,7 +1081,7 @@
           z0: +e.distTot.geometry.boundingBox.min.z.toFixed(3), z1: +e.distTot.geometry.boundingBox.max.z.toFixed(3),
           y1: +e.distTot.geometry.boundingBox.max.y.toFixed(3) }) : null }, e.listeDistTot) : null,
       triangles: info.render.triangles, appels: info.render.calls,
-      geometries: info.memory.geometries, textures: info.memory.textures,
+      geometries: info.memory.geometries, textures: info.memory.textures, enrichi: _etatEnrichi(),
       msOuverture: Math.round(e.msOuverture || 0), msIndex: Math.round(e.msIndex), msTuiles: Math.round(e.msTuiles),
       msFaces: +(e.msFaces || 0).toFixed(2), facesStructures: e.facesStructures || 0
     };
@@ -1457,6 +1460,9 @@
     basculerSuivi: basculerSuivi, basculerRendu: basculerRendu, changerNiveau: changerNiveau, parois: parois,
     textures: textures, basculerTextures: function () { return _basculerTextures(); },
     basculerTexturesHD: function () { return _basculerTexturesHD(); },
+    // Rendu enrichi (vue3dEnrichi.js) : le réglage, et ses effets un à un pour le checkup et les comparaisons.
+    basculerEnrichi: function () { return _basculerEnrichi(); },
+    reglerEnrichi: function (effets) { return _reglerEnrichi(effets); },
     avancer: avancer, tourner: tourner, suivre: suivre, placer: placer, reglerHauteur: reglerHauteur,
     reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,
     reglerPleinJour: reglerPleinJour, limiterPortee: limiterPortee, zoomer: zoomer, reglerNiveauxVus: reglerNiveauxVus,

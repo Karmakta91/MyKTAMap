@@ -16,10 +16,10 @@
   const { AMBIANCE, BLOCAGE, CLAVEAU, EBOULIS, HD, LAMPE, ORDRE_SOL, PARPAING, PENOMBRE, PIERRE, REMBLAIS, ROCHE,
     SOL, SOLEIL, _appareils, _appareilsMs, _bois, _moellons, _vignetteNeuve } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let GABARIT, ORDRE_DALLE, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil,
-    _poserVoile;
-  V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente,
-    _orienterSoleil, _poserVoile } = V); });
+  let GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader, _lampeGreffe, _majSolActif, _majVoiles,
+    _matDalle, _matsPente, _orienterSoleil, _poserVoile;
+  V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader,
+    _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil, _poserVoile } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -621,7 +621,8 @@
     const fab = function (nom, dessin, O, recule) {
       const o = { vertexColors: true };
       if (recule) Object.assign(o, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-      return _habiller(_detailler(new THREE.MeshLambertMaterial(o), O.m), nom, dessin, O.graine);
+      return _habiller(_detailler(new THREE.MeshLambertMaterial(o), O.m, recule ? "macon" : "roche"), nom, dessin,
+        O.graine);
     };
     e.mats.roche = fab("roche", _rocheBrute, ROCHE, false);
     e.mats.parpaing = fab("parpaing", function (alea) { return _appareil(_assisesParpaing(alea), alea); },
@@ -638,7 +639,7 @@
     _paroiTexturee();
     if (!e.mats.murPierre) {
       e.mats.murPierre = _detailler(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true,
-        polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), PIERRE.m);
+        polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), PIERRE.m, "macon");
       _suivreMurPierre();
     }
     return e.mats.murPierre;
@@ -897,21 +898,27 @@
   // vide — les shaders sont ceux de three.js ; la bascule recompile ces matériaux (needsUpdate posé par l'appelant).
   // 🩸 clone() ne reprend pas onBeforeCompile : une copie (voisins, voile, sol en pente) reste sans grain, voulu
   // (plus loin, ou transparente).
-  function _detailler(mat, m) {
+  // `genre` facultatif (« sol », « ciel », « roche », « macon ») : ce matériau reçoit aussi le rendu enrichi
+  // (vue3dEnrichi.js > _enrichirShader ; éteint, il n'ajoute rien, ni au shader ni à la clé).
+  function _detailler(mat, m, genre) {
     mat.onBeforeCompile = function (sh) {
-      if (!_hdActif()) return;
-      sh.uniforms.ktaGrain = { value: _texGrain() };
-      sh.uniforms.ktaGrainK = { value: m / HD.grainM };
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D ktaGrain;\nuniform float ktaGrainK;")
-        .replace("#include <map_fragment>", "#include <map_fragment>\n#ifdef USE_MAP\n" +
-          "float ktaLoin = length( vViewPosition );\n" +
-          "if ( ktaLoin < " + HD.loin.toFixed(2) + " ) diffuseColor.rgb *= 1.0 + " + HD.force.toFixed(2) +
-          " * ( texture2D( ktaGrain, vMapUv * ktaGrainK ).r - 0.5 ) * ( 1.0 - smoothstep( " + HD.pres.toFixed(2) +
-          ", " + HD.loin.toFixed(2) + ", ktaLoin ) );\n#endif");
+      if (_hdActif()) _grainer(sh, m);
+      _enrichirShader(sh, genre);
     };
-    mat.customProgramCacheKey = function () { return _hdActif() ? "kta-grain" : ""; };
+    mat.customProgramCacheKey = function () { return (_hdActif() ? "kta-grain" : "") + _cleEnrichi(genre); };
     return mat;
+  }
+
+  function _grainer(sh, m) {
+    sh.uniforms.ktaGrain = { value: _texGrain() };
+    sh.uniforms.ktaGrainK = { value: m / HD.grainM };
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D ktaGrain;\nuniform float ktaGrainK;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n#ifdef USE_MAP\n" +
+        "float ktaLoin = length( vViewPosition );\n" +
+        "if ( ktaLoin < " + HD.loin.toFixed(2) + " ) diffuseColor.rgb *= 1.0 + " + HD.force.toFixed(2) +
+        " * ( texture2D( ktaGrain, vMapUv * ktaGrainK ).r - 0.5 ) * ( 1.0 - smoothstep( " + HD.pres.toFixed(2) +
+        ", " + HD.loin.toFixed(2) + ", ktaLoin ) );\n#endif");
   }
 
   // Changement de finesse (Textures HD basculé, 🧱 activé) : chaque matériau texturé reçoit le dessin de l'autre
@@ -1023,14 +1030,14 @@
       hachSol: _hachurer(new THREE.MeshLambertMaterial({ vertexColors: true })),
       hachRideau: _hachurer(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55,
         depthWrite: false, side: THREE.DoubleSide })),
-      sol: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m),
-      plafond: _detailler(new THREE.MeshLambertMaterial({ side: THREE.BackSide }), CIEL.m),
+      sol: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m, "sol"),
+      plafond: _detailler(new THREE.MeshLambertMaterial({ side: THREE.BackSide }), CIEL.m, "ciel"),
       avatar: new THREE.MeshBasicMaterial({ color: 0xf4c542 }),
       solGalerie: _detailler(new THREE.MeshLambertMaterial(Object.assign({}, SOL_RECULE)), SOL.m),
       plafondGalerie: _detailler(new THREE.MeshLambertMaterial({}), CIEL.m),
       // Couleurs des sommets : l'ombre de contact des parois de pierre (OMBRE_CONTACT) ; blanc partout ailleurs.
       paroi: _detailler(new THREE.MeshLambertMaterial({ map: _e.moellons, side: THREE.DoubleSide,
-        vertexColors: true }), PIERRE.m),
+        vertexColors: true }), PIERRE.m, "macon"),
       paroiUnie: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       // 🩸 Eau découpée en plusieurs pièces qui se recouvrent : sans écriture de profondeur stricte, chaque
       // recouvrement serait mélangé deux fois (taches plus sombres).
@@ -1131,6 +1138,7 @@
 
   function _monterScene() {
     const e = _e;
+    _demonterEnrichi();   // reprise du contexte : refait avec la scène (_majEnrichi, au _reindexer qui suit)
     // Reprise du contexte : les voisins de l'ancienne scène ne sont jamais libérés sur la nouvelle (_voisinsPreparer
     // les refait au _reindexer qui suit).
     e.voisins = []; e.matsV = null; e.matsEstompes = null; e.matsPente = null; e.matsTrous = null; e.entreSig = undefined;

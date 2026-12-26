@@ -42,6 +42,8 @@
     _montreDansScene, _montresAlt, _niveauxEdition, _paroiEntre, _paroiTexturee, _penteDeLaZone, _permisGreffe, _px,
     _rayonScene, _releverPente, _sceneGreffe, _structurePente, _structureSurPente, _structureSurTremie, _textureDe,
     _texturesPeintes, _trousEntre, _videDe, _vuSousPlafond, _zoneDePente, _zoneJonction, _zoneSous } = V); });
+  let _paroisIrregulieres = V._paroisIrregulieres;   // vue3dEnrichi.js
+  V.aLier.push(function () { ({ _paroisIrregulieres } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -549,6 +551,8 @@
       }
       if (pente) {
         _structureSurPente(lot, s, pente, hs, col, m);
+      } else if (tex === "roche" && !ed && _paroisIrregulieres(lot, s, hs, col, m)) {
+        // Rendu enrichi : faces creusées, même pied et même tête (vue3dEnrichi.js).
       } else if (_estLigne(s.type)) {
         if (monte) _murLigne(lot, s.points, sc, _epaisseurLigne(s.type), hs, col, m, monte);
         else _murLigneMemo(lot, s, sc, _epaisseurLigne(s.type), hs, col, m);
