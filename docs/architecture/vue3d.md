@@ -46,7 +46,7 @@ Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, reflet, rive, teinte, film d'eau (§ Eau et roche mouillée) | 355 | 22 |
-| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 655 | 39 |
+| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 688 | 41 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1922,6 +1922,8 @@ cassés, arêtes abattues assise par assise.
   vers l'intérieur du mur, au plus 28 % de son épaisseur ; rien n'avance dans le passage.
 - **Les pierres sont celles de la texture** (`_trame`) : même tirage que la peinture (`vue3dTextures.js >
   _assisesPierre`, `_assisesParpaing`), un joint peint tombe sur un joint creusé.
+  ⚠️ contrat : le mur bâti garde les joints du mur droit qu'il remplace (`_motifLigne`), sinon ses pierres glissent
+  sous les yeux à l'approche.
 - **Réglages** (`MACON`) : `pierre` (mur, mur en ligne, parois des galeries et des puits), `parpaing` (presque droit),
   `mince` (mur d'une porte, 12 cm en tout). Creux relevé : 7 cm au plus sur un mur, 10 cm sur une paroi de galerie,
   2 cm sur un parpaing, 5 cm sur le mur d'une porte.

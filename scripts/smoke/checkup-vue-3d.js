@@ -18754,6 +18754,17 @@ async function sectionMaconIrreguliere(nav) {
         return o;
       }, faces);
     };
+    // Texture lue en face, le long du mur en ligne et de son retour en T (deux contours d'un seul tenant).
+    const joints = function () {
+      return page.evaluate(function () {
+        const l = [];
+        for (let i = 0; i < 12; i++) {
+          const T = i > 7, p = T ? window.__fxP(7.4, 4.9 + (i - 8) * 0.7) : window.__fxP(4.6 + i * 0.4, 3.4);
+          l.push((window.KtaVue3D.rayon(p.x, p.y, 1.1, T ? [1, 0, 0] : [0, 0, 1]).vu || {}).u);
+        }
+        return l;
+      });
+    };
     const butee = function () {
       return page.evaluate(async function () {
         const K = window.KtaVue3D, l = [];
@@ -18777,9 +18788,12 @@ async function sectionMaconIrreguliere(nav) {
       verifier(!s0.macon || !s0.macon.triangles, n + "Moyen, aucune maçonnerie bâtie", s0.macon);
       await cran("eleve");
       await macon(false);
-      const plat = await lire(), droit = await rayons(F);
+      const plat = await lire(), droit = await rayons(F), peints = await joints();
       const attend = await macon(true);
-      const m = await lire(), creux = await rayons(F), loin = await lire();
+      const m = await lire(), creux = await rayons(F), loin = await lire(), batis = await joints();
+      const glisse = batis.map(function (u, i) { const d = Math.abs(u - peints[i]) % 1; return Math.min(d, 1 - d); });
+      verifier(peints.every(Number.isFinite) && Math.max.apply(null, glisse) < 0.02,
+        n + "bâti, le mur garde les joints du mur droit (rien ne glisse à l'approche)", [peints, batis]);
       verifier(attend > 0 && m.macon && m.macon.reste === 0, n + "tuile née droite, bâtie en quelques images", [attend, m.macon]);
       verifier(m.macon && m.macon.murs > 3 && m.macon.pierres > 300 && (rendu !== "mixte" || m.macon.feuilles > 2),
         n + "murs et parois bâtis pierre par pierre", m.macon);

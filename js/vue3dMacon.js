@@ -351,7 +351,8 @@
     return out;
   }
 
-  // Contour fermé `ring` (sens positif) de y0 à y1 : fond, pierres, arêtes, dessus.
+  // Contour fermé `ring` (sens positif) de y0 à y1 : fond, pierres, arêtes, dessus. o.motif(p, q) (facultatif) :
+  // texture d'une face en p (m), sinon l'appareil fait le tour du contour depuis `u0`.
   function _contourMacon(lot, ring, y0, y1, u0, genre, o) {
     const T = _trame(genre), N = ring.length, cotes = ring.map(function (p, i) {
       const q = ring[(i + 1) % N];
@@ -362,6 +363,7 @@
     ring.forEach(function (p, i) {
       const q = ring[(i + 1) % N], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (l < 1e-6) return;
+      if (o.motif) u = o.motif(p, q, u);
       faces.push(_face(p, q, (q[1] - p[1]) / l, -(q[0] - p[0]) / l, u, o));
       u += l; aire += l * (y1 - y0);
     });
@@ -392,6 +394,31 @@
 
   // ── Murs ──────────────────────────────────────────────────────────────────────────────────────────────
 
+  // Texture du mur en ligne droit (vue3d.js > _murLigne : pavé par pavé) lue sur le contour d'un seul tenant.
+  // ⚠️ contrat : le mur bâti garde les joints du mur droit qu'il remplace, sinon ses pierres glissent à l'approche.
+  function _motifLigne(points, paves, sc, m) {
+    const l = [];
+    let suivi = _origineMotif([[points[0].x / sc, points[0].y / sc]], m);
+    paves.forEach(function (v) {
+      let s = suivi;
+      v.ring.forEach(function (a, i) {
+        const b = v.ring[(i + 1) % v.ring.length], n = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        l.push({ x: a[0], z: a[1], ux: (b[0] - a[0]) / n, uz: (b[1] - a[1]) / n, l: n, s: s });
+        s += n;
+      });
+      suivi += v.l;
+    });
+    return function (p, q, u) {
+      const n = Math.hypot(q[0] - p[0], q[1] - p[1]), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      const f = l.find(function (c) {
+        const t = (mx - c.x) * c.ux + (mz - c.z) * c.uz;
+        return ((q[0] - p[0]) * c.ux + (q[1] - p[1]) * c.uz) / n > 0.999 && t > 0 && t < c.l &&
+          Math.abs((mx - c.x) * c.uz - (mz - c.z) * c.ux) < 0.12;
+      });
+      return f ? f.s + (p[0] - f.x) * f.ux + (p[1] - f.z) * f.uz : u;
+    };
+  }
+
   // Mur `s` (parpaing ou pierre de taille : `genre`) du pied au plafond h, dans son lot → relevé ; false : il reste
   // droit.
   function _murMacon(lot, s, h, genre) {
@@ -401,13 +428,16 @@
       .filter(function (r) { return r.length > 2; });
     if (!rings.length || !p0) return false;
     const m = genre === "parpaing" ? PARPAING.m : MUR_PIERRE.m;
-    const A = _ancresDe(ligne ? _pavesLigne(s.points, e.sc, ep).map(function (q) { return q.ring; }) : rings);
+    const paves = ligne ? _pavesLigne(s.points, e.sc, ep) : null;
+    const A = _ancresDe(ligne ? paves.map(function (q) { return q.ring; }) : rings);
+    const motif = ligne ? _motifLigne(s.points, paves, e.sc, m) : null;
     // Tête reculée seulement sous un plafond plein : ni trémie, ni niveau entremêlé, ni débouché.
     const tete = !(e.entre || []).length && !(e.pentes || []).length && !(e.masses || []).length;
     let n = 0;
     rings.forEach(function (ring) {
       const fond = _fondPied(ring) || 0;
-      const o = { R: MACON[genre], A: A, dv: lot.dv || 0, ombre: !!lot.ombre, sol: fond, tete: tete, n: 0 };
+      const o = { R: MACON[genre], A: A, dv: lot.dv || 0, ombre: !!lot.ombre, sol: fond, tete: tete, n: 0,
+        motif: motif };
       _contourMacon(lot, ligne ? _rentrerBouts(ring, A) : ring, fond, h, _origineMotif(ring, m), genre, o);
       n += o.n;
     });
