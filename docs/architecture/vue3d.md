@@ -1922,7 +1922,10 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
   son côté — alors en cinq étapes, une par image, l'ancienne servant en attendant. Au repos, rien. Niveau actif seul :
   les niveaux voisins gardent leur eau simple et leur roche sèche.
 - **Eau** (`_enrichirEau`, `_eclairerFond`) : plus on regarde loin et à plat, plus elle réfléchit (Schlick, puissance
-  4). ⚠️ contrat (décision produit) : **aucun second rendu** de la scène ; ce qui se reflète est la roche, calculée dans
+  5). ⚠️ contrat (décision produit) : le reflet reste **discret**, l'eau garde sa couleur — part renvoyée bornée
+  (`REFLET`), reflet teinté par l'eau et écrasé quand la lampe est forte. 🩸 Dans un couloir étroit, toute la surface
+  renvoie une paroi éclairée : non borné, elle devient laiteuse, couleur de roche. ⚠️ contrat (décision produit) :
+  **aucun second rendu** de la scène ; ce qui se reflète est la roche, calculée dans
   le shader — un rayon avance dans la carte d'humidité (sept pas) jusqu'à une paroi ou au plafond, et la lampe éclaire
   ce point comme la vraie paroi. Un objet (échelle, panneau, membre) n'a donc pas de reflet. Teinte et opacité suivent
   l'épaisseur d'eau traversée : le fond d'une flaque se voit, celui d'une profonde se perd. La rive se fond sur

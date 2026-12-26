@@ -18259,7 +18259,9 @@ const HUMIDE_SCENE = function () {
   window.setStructures([rect(9, -1.2, 11.5, 1.4), rect(3, 6, 9, 10), rect(12, 6, 19, 10), rect(3, -10, 8, -6),
     rect(11, -10, 18, -6), rect(22, -4, 26, 4), rect(46, -4, 49, 4), rect(32, 6, 38, 9), rect(40, -9, 46, -6),
     rect(-12, 3, -7, 7), rect(-12, -7, -7, -3), rect(-22, -2, -19, 2), rect(-46, 3.5, -34, 7), rect(-46, -7, -34, -3.5),
-    rect(-31, 2, -27, 6)].map(function (r, i) { return { uid: "st_hu" + i, type: "pilier-1", level: 0, points: r }; }));
+    rect(-31, 2, -27, 6),
+    // Couloir inondé étroit : deux longues parois claires et un fond (reflet borné).
+    rect(0, 54, 45, 59.6), rect(0, 64.4, 45, 70), rect(45, 58, 48, 66)].map(function (r, i) { return { uid: "st_hu" + i, type: "pilier-1", level: 0, points: r }; }));
   const eau = function (uid, cran, points) {
     return { uid: "zn_hu_" + uid, type: "eau", level: 0, profondeurEau: cran, points: points };
   };
@@ -18272,7 +18274,8 @@ const HUMIDE_SCENE = function () {
     { uid: "zn_hu_sr", type: "masse-sol", level: 0, comble: 0.2, points: rect(14, 18, 26, 28),
       rampes: [{ bord: 3, fin: P(18, 23) }] },
     eau("sr", "flaque", rect(15, 20, 24, 26)),
-    eau("ta", "genoux", rect(22, 34, 34, 40)), eau("tb", "flaque", rect(9, 35, 14, 40))
+    eau("ta", "genoux", rect(22, 34, 34, 40)), eau("tb", "flaque", rect(9, 35, 14, 40)),
+    eau("c", "genoux", rect(3, 59.2, 40, 64.8))
   ]);
   window.setRoads([{ uid: "tr_hu", type: "principal", level: 0, points: [P(-10, 37), P(48, 37)] }]);
 };
@@ -18501,10 +18504,28 @@ async function sectionEauEnrichie(nav) {
           sans.zones[0].saut + " → " + tout.zones[0].saut + ")");
       }
     }
-    const chaud = function (z) { return z.m[0] - z.m[2]; };   // roche ocre : rouge au-dessus du bleu
-    verifier(chaud(I.bassin.eau.zones[1]) > chaud(I.bassin.eau.zones[2]) + 8 &&
-      chaud(I.bassin.eau.zones[1]) > chaud(I.bassin.sans.zones[1]) + 8,
+    const chaud = function (z) { return z.m[0] / Math.max(1, z.m[2]); };   // roche ocre : rouge rapporté au bleu
+    verifier(chaud(I.bassin.eau.zones[1]) > 1.2 * chaud(I.bassin.eau.zones[2]) &&
+      chaud(I.bassin.eau.zones[1]) > 1.2 * chaud(I.bassin.sans.zones[1]),
     nom + "le pilier se reflète dans l'eau devant lui", [I.bassin.eau.zones, I.bassin.sans.zones]);
+
+    // 3 bis. Couloir étroit, lampe au plus fort : toute la surface renvoie une paroi éclairée, l'eau reste bleue.
+    await effets(true, true);
+    await aller([15, 62, 90]);
+    const reglage = await page.evaluate(async function () {
+      const K = window.KtaVue3D, av = [K.etat().lampe && K.etat().lampe.intensite, K.etat().portee];
+      K.reglerLampe(300); K.reglerPortee(70);
+      await window.__fxImages(20);
+      return av;
+    });
+    const couloir = await image([[0.4, 0.56, 0.6, 0.62], [0.35, 0.62, 0.65, 0.72], [0.3, 0.72, 0.7, 0.85]]);
+    verifier(couloir.zones.every(function (z, i) { return z.m[2] > z.m[0] * (i ? 1.15 : 1); }),
+      nom + "couloir étroit, lampe à 300 % : l'eau reste bleue, jamais couleur de roche au loin", couloir.zones);
+    await page.evaluate(async function (av) {
+      const K = window.KtaVue3D;
+      K.reglerLampe(av[0] || 100); K.reglerPortee(av[1] || 30);
+      await window.__fxImages(20);
+    }, reglage);
 
     // 4. Au sec : l'eau n'y change rien, la roche reste mate.
     const S0 = {};

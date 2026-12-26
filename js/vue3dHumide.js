@@ -26,6 +26,9 @@
   let _e = V._e;
   V.suivreEtat("_e", function (v) { _e = v; });
 
+  // Part de la lumière que la surface renvoie au plus, à plat (l'eau réelle tend vers 1).
+  const REFLET = 0.6;
+
   // Carte d'humidité : carré de `px` texels sur `cote` m (vue d'édition : `coteHaut`), qui suit la vue par pas de
   // `pas` × son côté. Portées codées sur 8 bits : `rive` m autour du bord de l'eau, `paroi` m, `y` m autour du sol.
   const CARTE = { px: 256, cote: 48, coteHaut: 144, pas: 0.125, rive: 2, paroi: 4, y: 2.55 };
@@ -290,11 +293,14 @@
       "if ( cameraPosition.y > vKtaHuP.y && ktaEauHaut < 0.5 ) {\n" +
       "  vec3 v = vKtaHuP - cameraPosition;\n  float loin = length( v );\n  v /= loin;\n" +
       "  vec3 n = normalize( vec3( -ktaG.x, 1.0, -ktaG.y ) );\n" +
-      "  float c = clamp( -dot( v, n ), 0.0, 1.0 ), f = 1.0 - c;\n  f = 0.03 + 0.97 * f * f * f * f;\n" +
+      "  float c = clamp( -dot( v, n ), 0.0, 1.0 ), f = 1.0 - c;\n  f = 0.02 + 0.98 * f * f * f * f * f;\n" +
       "  vec3 r = reflect( v, n );\n  r.y = max( abs( r.y ), 0.015 );\n" +
       // Presque à la verticale, l'eau ne renvoie rien qui se voie : pas de rayon.
-      "  vec3 k = f > 0.045 ? ktaHuReflet( vKtaHuP, r, loin, ktaHuQ.y ) * smoothstep( 0.045, 0.1, f ) :\n" +
+      "  vec3 k = f > 0.045 ? ktaHuReflet( vKtaHuP, r, loin, ktaHuQ.y ) * smoothstep( 0.045, 0.3, f ) :\n" +
       "    vec3( 0.0 );\n" +
+      // ⚠️ contrat (décision produit) : le reflet reste discret, l'eau garde sa couleur. Dans un couloir étroit, toute la
+      // surface renvoie une paroi éclairée : non borné, elle devient laiteuse, couleur de roche.
+      "  k *= vec3( 0.70, 0.86, 0.92 ) / ( 1.0 + 8.0 * dot( k, vec3( 0.34 ) ) );\n  f *= " + REFLET.toFixed(2) + ";\n" +
       // Épaisseur d'eau traversée : la profondeur, 1,6 fois plus au plus quand le regard est à plat (réfraction).
       "  float a = 1.0 - exp( -" + prof + " * 1.7 / sqrt( 1.0 - 0.56 * ( 1.0 - c * c ) ) );\n" +
       "  vec3 l = vec3( 0.0 );\n" +
@@ -302,7 +308,7 @@
       // Éclats de la lampe sur les crêtes des rides : près de soi seulement, là où une ride renvoie vers l'œil.
       "  l = s.color * vec3( 0.82, 0.95, 1.0 ) * ( 0.4 * pow( c, 90.0 ) +\n" +
       "    f * 0.05 * smoothstep( 1.9, 2.8, length( ktaO ) ) );\n#endif\n" +
-      "  k = k * f * 1.2 + l;\n  float t = 1.0 - ( 1.0 - f ) * ( 1.0 - a );\n" +
+      "  k = k * f + l;\n  float t = 1.0 - ( 1.0 - f ) * ( 1.0 - a );\n" +
       "  outgoingLight = ( k + ( 1.0 - f ) * a * outgoingLight * 0.5 ) / max( t, 0.01 );\n" +
       "  diffuseColor.a = t * ktaHuRive;\n} else {\n";
     if (!nappe) f = f.replace("float ktaFres = ", corps + "float ktaFres = ");
