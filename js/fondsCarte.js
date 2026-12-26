@@ -174,13 +174,17 @@
   // ── Crédit des données des cartes ──────────
   // Rend visible le contrôle d'attribution de `map` (le crée s'il manque), sans préfixe « Leaflet » : seul le crédit
   // des données compte. `actif` false le recache (carte sans fond). → le contrôle, ou null.
-  function montrerCredits(map, actif) {
+  // `qui` : le demandeur ("fond" par défaut, "sous-sol" : sousSolPlan.js). ⚠️ Recaché seulement quand plus aucun ne le
+  // demande : éteindre le fond ne doit pas emporter le crédit du BRGM, ni l'inverse.
+  function montrerCredits(map, actif, qui) {
     if (!map || typeof L === "undefined") return null;
+    const demandeurs = map._ktaCredits || (map._ktaCredits = new Set());
+    if (actif) demandeurs.add(qui || "fond"); else demandeurs.delete(qui || "fond");
     let ctrl = map.attributionControl;
     if (!ctrl && actif) { ctrl = L.control.attribution(); ctrl.addTo(map); map.attributionControl = ctrl; }
     if (ctrl) ctrl.setPrefix(false);
     const cont = map.getContainer && map.getContainer();
-    if (cont) cont.classList.toggle("kta-credits-carte", !!actif);
+    if (cont) cont.classList.toggle("kta-credits-carte", demandeurs.size > 0);
     return ctrl || null;
   }
 
