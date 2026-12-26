@@ -853,6 +853,9 @@ le clic de **📍 Mode recalage** (`tracking.js > initTracking`, `map.on("click"
 - ⚠️ **Niveau de l'ancre** : `_pushTimelinePoint` lit `trackerLevel`. Tout appelant (clic de recalage,
   `recalerTrackerSurPoint`, ancre `start` de `startTracking`) pose le niveau **avant** de pousser l'ancre : elle
   porte le niveau d'arrivée (replay, export CSV).
+- ⚠️ **Niveau au changement de plan** : `initTracking` remet `trackerLevel` au niveau actif (0) avec la position, puis
+  la trace restaurée repose le niveau laissé sur CE plan (`_rebuildTrailFromTimeline`, si la dernière entrée porte
+  `level`). Garde-fou : `scripts/smoke/checkup-tracker-niveau-plan.js`.
 - ⚠️ **Niveau rendu par le picker** : `onPick({ x, y, niveau })`, `niveau` = choisi dans la fenêtre, sinon le niveau
   actif d'un plan multi-niveau, sinon absent (mono-niveau). Les appelants en font le départ de l'itinéraire
   (waypoint `level`, cf `multilevel-pathfinding.md` § Départ d'un itinéraire et niveau) : « Y aller »
