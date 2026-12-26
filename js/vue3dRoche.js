@@ -186,7 +186,7 @@
     "  float x = ac - ( k + 0.5 ) * S - jeu * ( ( w.y - 0.5 ) * 0.45 + ( fract( w.y * 37.0 ) - 0.5 ) * 0.55 * t );\n" +
     "  float R = max( l, px * 1.15 ), z = clamp( x / R, -1.0, 1.0 );\n" +
     // Un coup entre franc et s'éteint : creux au départ, effilé au bout ; ceux du bord de la plage, plus légers.
-    "  float D = la * force * mix( 0.3, 1.2, w.z ) * smoothstep( -1.0, -0.8, t ) * ( 1.0 - smoothstep( -0.3, 1.0, t ) ) *\n" +
+    "  float D = la * force * mix( 0.3, 1.05, w.z ) * smoothstep( -1.0, -0.8, t ) * ( 1.0 - smoothstep( -0.3, 1.0, t ) ) *\n" +
     "    ( 1.15 - 0.7 * e ) * l / R, v = 1.0 - z * z;\n" +
     "  g += n * ( 4.0 * D * z * v * l / R );\n" +
     "  o += D * v * v * l / R;\n" +
@@ -269,7 +269,10 @@
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKtaRoMur;\n" + _GLSL)
       .replace("#include <map_fragment>", appel);
     if (plat) return;
+    // 🩸 Une paroi vue en rasant (couloir étroit) serre son relief en travers : sans l'adoucir, elle prend l'air d'une
+    // écorce, surtout la lampe à fond.
     sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>",
+      "ktaRoG *= mix( 0.3, 1.0, smoothstep( 0.05, 0.6, abs( dot( normal, normalize( vViewPosition ) ) ) ) );\n" +
       "normal = normalize( tbn * vec3( -ktaRoG, 1.0 ) );")
       // Le silex est lisse : éclat de la lampe, à la lumière qu'il reçoit (comme le film d'eau : vue3dHumide.js).
       .replace("#include <opaque_fragment>", "if ( ktaRoL > 0.02 ) {\n" +

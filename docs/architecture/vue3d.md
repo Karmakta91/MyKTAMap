@@ -1931,7 +1931,8 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
 - **Fissures** (`ktaRoFissure`) : une au plus par 3,9 m de face, longue, presque droite. **Silex** (`ktaRoSilex`) :
   rognons couchés sur quelques lits, seulement là où les taches larges le permettent, lisses sous la lampe.
 - **De loin** : un trait plus fin qu'un point s'élargit et pâlit d'autant (`px`, dérivées de la coordonnée), une plage
-  dont les coups se touchent s'efface : pas de moiré en marchant.
+  dont les coups se touchent s'efface : pas de moiré en marchant. **En rasant**, le relief s'adoucit : dans un couloir
+  étroit, serré en travers, il donnerait aux parois l'air d'une écorce.
 - 🩸 Coups et fissures sont en mètres le long de la face : une face y est **d'un seul tenant** (`lot.brise` faux, un
   pan dans `_prismeRoche`, front maillé d'une pièce), et chaque contour part d'un nombre entier de motifs tiré de son
   premier sommet (`_plageRoche`) — sinon tous les piliers porteraient les mêmes cases. L'effet qui s'allume refait
