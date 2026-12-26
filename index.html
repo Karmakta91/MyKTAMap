@@ -661,15 +661,6 @@
               <span class="kta-perf-ultra-hint" data-i18n="config.fichePe.hint">Les fiches des points, tracés, zones et structures s'ouvrent dans une fenêtre au milieu de l'écran, l'app floutée derrière, au lieu d'une bulle sur la carte. Au départ : cochée sur un téléphone, décochée sur un ordinateur ou une tablette en paysage.</span>
             </span>
           </label>
-          <!-- Crédits des cartes : réglage d'appareil, source de vérité KtaFondsCarte.creditsMasques() (fondsCarte.js),
-               pour la Vue carte et le fond sous le plan ; le pied de la carte de l'accueil garde sa ligne. -->
-          <label class="kta-perf-ultra-row" style="margin-top:10px;">
-            <input type="checkbox" id="loaderCreditsCartesCb">
-            <span class="kta-perf-ultra-text">
-              <span class="kta-perf-ultra-label"><span data-kta-ico="info"></span> <span data-i18n="config.creditsCartes.label">Masquer les crédits des cartes</span></span>
-              <span class="kta-perf-ultra-hint" data-i18n="config.creditsCartes.hint">Retire la mention « © OpenStreetMap » ou « © IGN – Géoplateforme » du coin de la fenêtre Vue carte et du fond sous le plan. Les fonds restent ceux d'OpenStreetMap et de l'IGN.</span>
-            </span>
-          </label>
           <!-- Épaisseur des traits : réglage d'appareil, source de vérité KtaEpaisseurTraits (structures.js), jamais
                exporté ; homeConfig.js > _initEpaisseurTraitsHome. -->
           <div class="kta-perf-ultra-row kta-epaisseur-row">
@@ -1131,16 +1122,13 @@
   <!-- visionneusePdf.js : visionneuse du Mode Histoire et du Carnet ; PDF.js (lib/pdfjs/) importé à la 1re ouverture. -->
   <script src="js/visionneusePdf.js" defer></script>
   <script src="js/kmzExport.js" defer></script>
-  <!-- ⚠️ fondsCarte.js (table unique des fonds de carte et choix de l'appareil) : AVANT osmTilesCache.js, osmView.js
-       et fondOsmPlan.js, qui y lisent leurs URL de tuiles. -->
+  <!-- ⚠️ fondsCarte.js (table unique des fonds de carte et choix de l'appareil) : AVANT osmView.js,
+       osmHomePreview.js et fondOsmPlan.js, qui y lisent leurs URL de tuiles. -->
   <script src="js/fondsCarte.js" defer></script>
-  <!-- ⚠️ osmTilesCache.js (cache OSM hors-ligne, IDB partagé Vue carte / accueil / Secours) : AVANT osmView.js
-       et osmHomePreview.js. -->
-  <script src="js/osmTilesCache.js" defer></script>
   <!-- ⚠️ osmView.js : APRÈS kmzExport (buildTransform / planToGps) et imageLayerCalibration
        (compute3CornersFromAnchorsPx). -->
   <script src="js/osmView.js" defer></script>
-  <!-- fondOsmPlan.js : APRÈS osmView.js (isOptedIn, géoréf effectif, emprise) et osmTilesCache.js. -->
+  <!-- fondOsmPlan.js : APRÈS osmView.js (isOptedIn, géoréf effectif, emprise). -->
   <script src="js/fondOsmPlan.js" defer></script>
   <!-- Outil Sous-sol : moteur (réseau, conversion, zones gardées) puis interface ; AVANT osmHomePreview.js, APRÈS
        devMode.js (visibilité) et recalerSecteur.js (lecture d'un point GPS). -->

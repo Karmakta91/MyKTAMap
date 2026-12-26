@@ -10,21 +10,20 @@
 // 🩸 Service worker bloqué : sinon il fait la requête à la place de la page et page.route ne la voit pas (son refus
 // d'intercepter data.geopf.fr est prouvé à part, dans un vm : scripts/check-plan-offline.js §9).
 // V1 Vue OSM ouverte sur OSM : sélecteur du fond dans le bandeau (3 fonds, OSM par défaut), aucune requête IGN,
-//   attribution OpenStreetMap · V2 IGN aérien : couche ORTHOPHOTOS, zoom ≤ 19, attribution IGN seule, « Sauvegarder
-//   hors-ligne » grisé avec sa raison, rien d'enregistré · V3 hors couverture (IGN en 404) : tuile OSM à la place,
+//   attribution OpenStreetMap · V2 IGN aérien : couche ORTHOPHOTOS, zoom ≤ 19, attribution IGN seule · V3 hors couverture (IGN en 404) : tuile OSM à la place,
 //   attribution OSM ajoutée · V4 choix partagé avec le fond sous le plan, dans les deux sens · V5 retour OSM : plus de
-//   requête IGN, sauvegarde permise · V6 rechargement : choix retrouvé · V7 Vue OSM refusée (fond IGN choisi) : aucune
+//   requête IGN · V6 rechargement : choix retrouvé · V7 Vue OSM refusée (fond IGN choisi) : aucune
 //   requête IGN · V8 incognito : idem · A1-A5 widget de l'accueil : suit le fond en direct, pied (domaine,
-//   attribution) et 💾 refusé avec sa raison en IGN, repli OSM tuile par tuile, retour OSM, aucune requête IGN sans
+//   attribution), repli OSM tuile par tuile, retour OSM, aucune requête IGN sans
 //   la case ni en incognito · S1-S4 briefing Secours : capture html2canvas lisible (canvas non souillé) avec les
 //   tuiles IGN, par la Vue OSM et par le repli hors écran, repli OSM sur 404, crédit du fond sous l'image du PDF ;
 //   sans la case et en incognito : AUCUNE requête de tuile (ni OSM ni IGN), cadre du plan et équipe sur fond blanc,
 //   aucun crédit · Crédits : visibles par défaut, sans préfixe « Leaflet », justes selon le fond dans la Vue OSM
 //   (V1-V3) et sur le fond sous le plan (P1-P5), les deux en repli, OSM retiré quand plus aucune tuile remplacée
-//   n'est affichée (V3b), rien sur le plan seul ; case « Masquer les crédits des cartes » : effet immédiat, retenue
-//   au rechargement (K1-K4) · Vue OSM : titre neutre, « Sauvegarder hors-ligne » grisé lisible avec sa raison
-//   (contraste mesuré) · A6 fond choisi dans « Plans & filtres de la carte » de l'accueil : suivi par le widget, la
-//   Vue carte et le fond sous le plan, retenu au rechargement, 💾 grisé en IGN
+//   n'est affichée (V3b), rien sur le plan seul ; aucun moyen de les masquer, ancienne case ignorée ;
+//   tuiles enregistrées par une ancienne version : base supprimée, message (K1) · Vue OSM : titre neutre ·
+//   A6 fond choisi dans « Plans & filtres de la carte » de l'accueil : suivi par le widget, la
+//   Vue carte et le fond sous le plan, retenu au rechargement
 //   · M1-M5 téléphone (390 px), thèmes sombre et clair : sélecteurs dans l'écran, crédit lisible
 //   (contraste ≥ 4,5:1 sur tuile blanche et noire) sans recouvrir de bouton · V9 aucune erreur de page.
 // Usage : node scripts/smoke/checkup-fonds-carte.js   (SMOKE_PORT pour une copie de travail ; CAPTURES=<dossier> :
@@ -231,18 +230,6 @@ function poserContraste() {
     }
   };
 }
-// « Sauvegarder hors-ligne » de la Vue OSM : grisé visible, raison affichée, contraste de la raison sur le bandeau.
-function lireBoutonCache() {
-  const b = document.getElementById("kta-osm-cache-btn");
-  if (!b) return null;
-  const r = b.querySelector(".kta-osm-cache-raison"), cs = getComputedStyle(b);
-  return {
-    desactive: b.disabled, classe: b.classList.contains("kta-osm-cache-indispo"), bord: cs.borderTopStyle,
-    opacite: cs.opacity, raison: r ? r.textContent : null,
-    raisonVisible: !!r && r.getBoundingClientRect().width > 0,
-    ratio: Math.round(window.__contraste.texte(r || b, null, [[255, 255, 255, 1]]) * 100) / 100
-  };
-}
 async function ouvrirVueOsm(page) {
   await page.evaluate(function () { window.OsmView.open(); });
   await attendre(page, function () { return !!document.getElementById("kta-osm-fond"); }, 30000);
@@ -252,19 +239,17 @@ async function fermerVueOsm(page) {
   await page.evaluate(function () { const b = document.getElementById("kta-osm-close"); if (b) b.click(); });
   await page.waitForTimeout(400);
 }
-// Bandeau de la Vue OSM : fond choisi, attribution Leaflet, tuiles du fond, bouton de sauvegarde.
+// Bandeau de la Vue OSM : fond choisi, attribution Leaflet, tuiles du fond.
 function lireVue() {
   const sel = document.getElementById("kta-osm-fond");
   const attr = document.querySelector("#kta-osm-map .leaflet-control-attribution");
   const tuiles = Array.from(document.querySelectorAll("#kta-osm-map .leaflet-tile-pane img.leaflet-tile"));
-  const btn = document.getElementById("kta-osm-cache-btn");
   return {
     select: !!sel, valeur: sel ? sel.value : null,
     options: sel ? Array.from(sel.options).map(function (o) { return o.value; }) : [],
     attribution: attr ? attr.textContent : "",
     tuilesIgn: tuiles.filter(function (t) { return /data\.geopf\.fr/.test(t.src) && t.classList.contains("leaflet-tile-loaded"); }).length,
     tuilesOsm: tuiles.filter(function (t) { return /tile\.openstreetmap\.org/.test(t.src) && t.classList.contains("leaflet-tile-loaded"); }).length,
-    cacheDesactive: btn ? btn.disabled : null, cacheTitre: btn ? btn.title : null,
     courant: window.KtaFondsCarte.courant().id,
     titre: (function () {
       const t = document.querySelector("#kta-osm-view-overlay .kta-readme-modal-titre");
@@ -297,7 +282,7 @@ async function allerAccueil(page) {
     window.__acc = null;
     window.afficherLoader();
   });
-  await attendre(page, function () { return !!window.__acc && !!document.getElementById("ktaOsmHomeCacheBtn"); }, 30000);
+  await attendre(page, function () { return !!window.__acc && !!document.getElementById("ktaOsmHomeAttr"); }, 30000);
   await page.waitForTimeout(2500);
 }
 // Accueil sans carte attendue (case décochée, incognito) : on y va et on laisse aux tuiles le temps de partir.
@@ -313,14 +298,10 @@ function lireAccueil() {
   const charge = function (re) {
     return tuiles.filter(function (t) { return re.test(t.src) && t.classList.contains("leaflet-tile-loaded"); }).length;
   };
-  const btn = document.getElementById("ktaOsmHomeCacheBtn");
-  const st = document.getElementById("ktaOsmHomeCacheStats");
   const pied = document.getElementById("ktaOsmHomeTuiles"), attr = document.getElementById("ktaOsmHomeAttr");
   return {
     tuilesIgn: charge(/data\.geopf\.fr/), tuilesOsm: charge(/tile\.openstreetmap\.org/),
-    pied: pied ? pied.textContent : null, attribution: attr ? attr.textContent : null,
-    cacheIndispo: btn ? (btn.getAttribute("aria-disabled") === "true" && btn.classList.contains("kta-osm-home-indispo")) : null,
-    cacheTitre: btn ? btn.title : null, statsTitre: st ? st.title : null
+    pied: pied ? pied.textContent : null, attribution: attr ? attr.textContent : null
   };
 }
 async function attendreAccueil(page) { await page.waitForTimeout(2000); return page.evaluate(lireAccueil); }
@@ -480,17 +461,13 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     verif("OSM : tuiles OSM, aucune requête IGN, attribution OpenStreetMap",
       v1.tuilesOsm > 0 && s.etat.ign.length === 0 && /OpenStreetMap/.test(v1.attribution),
       { osm: v1.tuilesOsm, ign: s.etat.ign.length, attribution: v1.attribution });
-    verif("OSM : « Sauvegarder hors-ligne » permis", v1.cacheDesactive === false, v1.cacheDesactive);
     verif("crédit visible par défaut dans la Vue OSM, « © OpenStreetMap (ODbL) », sans préfixe Leaflet",
       v1.creditVisible && !v1.prefixe && v1.attribution.trim() === "© OpenStreetMap (ODbL)", v1.attribution);
     const titreAttendu = await cle(page, "osm.modal.title");
     verif("titre neutre de la Vue OSM (ni OpenStreetMap ni IGN)",
       v1.titre === titreAttendu && !/OpenStreetMap|IGN/.test(v1.titre || ""), v1.titre);
-    const b1 = await page.evaluate(lireBoutonCache);
-    verif("OSM : « Sauvegarder hors-ligne » sans marque d'indisponibilité", !b1.classe && b1.raison === null, b1);
 
     console.log("— V2 : IGN aérien —");
-    const nOsm = s.etat.osm.length;
     await choisirVue(page, "ign-aerien");
     const v2 = await page.evaluate(lireVue);
     verif("IGN aérien : tuiles data.geopf.fr posées", v2.tuilesIgn > 0 && v2.tuilesOsm === 0, v2);
@@ -501,19 +478,6 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
       }), s.etat.ign.slice(0, 2));
     verif("IGN aérien : crédit visible « © IGN – Géoplateforme (Licence Ouverte 2.0) » seul",
       v2.creditVisible && !v2.prefixe && v2.attribution.trim() === "© IGN – Géoplateforme (Licence Ouverte 2.0)", v2.attribution);
-    const b2 = await page.evaluate(lireBoutonCache);
-    verif("IGN : « Sauvegarder hors-ligne » visiblement grisé (bord pointillé, raison affichée, sans opacité), " +
-      "contraste de la raison ≥ 4,5:1 (thème sombre : " + b2.ratio + ":1)",
-      b2.desactive && b2.classe && b2.bord === "dashed" && b2.opacite === "1" && b2.raisonVisible &&
-      b2.raison === await cle(page, "fondosm.cache.indispo.fond") && b2.ratio >= 4.5, b2);
-    verif("IGN : « Sauvegarder hors-ligne » grisé, raison au survol",
-      v2.cacheDesactive === true && v2.cacheTitre === await cle(page, "fondscarte.horsLigne.osmSeul"), v2);
-    const nCache = await page.evaluate(async function () { return (await window.OsmTilesCache.getStats()).count; });
-    await page.click("#kta-osm-cache-btn", { force: true }).catch(function () {});
-    await page.waitForTimeout(800);
-    const nCache2 = await page.evaluate(async function () { return (await window.OsmTilesCache.getStats()).count; });
-    verif("IGN : rien d'enregistré en silence, aucune tuile OSM demandée",
-      nCache2 === nCache && s.etat.osm.length === nOsm, { cache: [nCache, nCache2], osm: s.etat.osm.length - nOsm });
 
     console.log("— V3 : hors couverture (IGN en 404) —");
     s.etat.ignHors = true;
@@ -555,7 +519,6 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     verif("retour OSM : tuiles OSM, plus aucune requête IGN, attribution OpenStreetMap seule",
       v5.tuilesOsm > 0 && v5.tuilesIgn === 0 && s.etat.ign.length === nIgn && /OpenStreetMap/.test(v5.attribution) &&
       !/IGN/.test(v5.attribution), { v5: v5, ign: s.etat.ign.length - nIgn });
-    verif("retour OSM : « Sauvegarder hors-ligne » permis de nouveau", v5.cacheDesactive === false, v5.cacheDesactive);
 
     console.log("— P1-P5 : crédit du fond sous le plan —");
     await fermerVueOsm(page);
@@ -594,38 +557,45 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     const v6 = await page.evaluate(lireVue);
     verif("rechargement : la Vue OSM rouvre sur IGN plan", v6.valeur === "ign-plan" && v6.courant === "ign-plan" && v6.tuilesIgn > 0, v6);
 
-    console.log("— K1-K4 : case « Masquer les crédits des cartes » —");
-    await page.evaluate(function () { document.getElementById("loaderCreditsCartesCb").click(); });
-    await page.waitForTimeout(300);
-    const k1 = await page.evaluate(function () {
-      let ls = null;
-      try { ls = localStorage.getItem("myktamap_credits_cartes_masques_v1"); } catch (e) { ls = null; }
-      return { cb: document.getElementById("loaderCreditsCartesCb").checked, ls: ls };
-    });
-    const k1c = await page.evaluate(lireCredit, "#kta-osm-map");
-    verif("case cochée : crédit masqué aussitôt dans la Vue OSM ouverte, retenu sur l'appareil",
-      k1.cb && k1.ls === "1" && k1c.present && !k1c.visible, { k1: k1, credit: k1c });
+    console.log("— K1 : appareil qui vient d'une ancienne version —");
     await fermerVueOsm(page);
+    await page.evaluate(async function () {
+      localStorage.setItem("myktamap_credits_cartes_masques_v1", "1");
+      const db = await new Promise(function (res, rej) {
+        const q = indexedDB.open("myktamap_osm_tiles", 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore("tiles", { keyPath: "key" }); };
+        q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); };
+      });
+      await new Promise(function (res, rej) {
+        const tx = db.transaction("tiles", "readwrite");
+        tx.objectStore("tiles").put({ key: "1/0/0", addedAt: "" });
+        tx.oncomplete = res; tx.onerror = rej;
+      });
+      db.close();
+    });
+    const msgK = await cle(page, "fondscarte.horsLigne.retire");
+    const lireK = async function (msg) {
+      const bases = (await indexedDB.databases()).map(function (d) { return d.name; });
+      return { cle: localStorage.getItem("myktamap_credits_cartes_masques_v1"), base: bases.indexOf("myktamap_osm_tiles") >= 0,
+               message: document.documentElement.innerText.indexOf(msg.slice(0, 40)) >= 0 };
+    };
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(6000);
+    const k1 = await page.evaluate(lireK, msgK);
+    verif("tuiles enregistrées par une ancienne version : base supprimée, message affiché, ancienne case oubliée",
+      k1.cle === null && !k1.base && k1.message, k1);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(6000);
+    const k2 = await page.evaluate(lireK, msgK);
+    verif("ouverture suivante : base non recréée, plus de message", !k2.base && !k2.message, k2);
     await page.evaluate(function () { const b = document.getElementById("kta-alert-ok"); if (b) b.click(); });
     await accrocherVue(page);
     await ouvrirPlan(page, nom);
     await ouvrirVueOsm(page);
-    const k2 = await page.evaluate(function () { return document.getElementById("loaderCreditsCartesCb").checked; });
-    const k2c = await page.evaluate(lireCredit, "#kta-osm-map");
-    verif("rechargement : case toujours cochée, crédit de la Vue OSM masqué", k2 && k2c.present && !k2c.visible,
-      { case: k2, credit: k2c });
+    const k3 = await page.evaluate(lireCredit, "#kta-osm-map");
+    verif("crédit visible, aucun réglage pour le masquer", k3.visible && !await page.evaluate(function () {
+      return !!document.getElementById("loaderCreditsCartesCb"); }), k3);
     await fermerVueOsm(page);
-    await page.evaluate(function () { return window.FondOsmPlan.allumer(); });
-    await page.waitForTimeout(1500);
-    const k3 = await page.evaluate(lireCredit, "#map");
-    verif("case cochée : crédit du fond sous le plan masqué aussi", k3.present && !k3.visible, k3);
-    await page.evaluate(function () { document.getElementById("loaderCreditsCartesCb").click(); });
-    await page.waitForTimeout(300);
-    const k4 = await page.evaluate(lireCredit, "#map");
-    verif("case décochée : crédit du fond sous le plan revenu aussitôt", k4.visible && /IGN/.test(k4.texte), k4);
-    await page.evaluate(function () { window.FondOsmPlan.eteindre(); });
     erreurs.push.apply(erreurs, s.etat.erreurs);
     await s.ctx.close();
 
@@ -666,31 +636,18 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     page = s.page;
     await allerAccueil(page);
     const a1 = await attendreAccueil(page);
-    verif("accueil OSM : tuiles OSM, aucune requête IGN, pied tile.openstreetmap.org et © OpenStreetMap, 💾 permis",
+    verif("accueil OSM : tuiles OSM, aucune requête IGN, pied tile.openstreetmap.org et © OpenStreetMap (ODbL)",
       a1.tuilesOsm > 0 && a1.tuilesIgn === 0 && s.etat.ign.length === 0 && /tile\.openstreetmap\.org/.test(a1.pied || "") &&
-      /OpenStreetMap/.test(a1.attribution || "") && a1.cacheIndispo === false, a1);
+      a1.attribution === "© OpenStreetMap (ODbL)", a1);
 
     console.log("— A2 : le widget suit le fond choisi (IGN aérien) —");
     await page.evaluate(function () { window.KtaFondsCarte.choisir("ign-aerien"); });
     const a2 = await attendreAccueil(page);
-    const raison = await cle(page, "fondscarte.horsLigne.osmSeul");
     verif("accueil IGN aérien : tuiles data.geopf.fr à la place des tuiles OSM, sans recharger",
       a2.tuilesIgn > 0 && a2.tuilesOsm === 0 && s.etat.ign.some(function (u) { return /ORTHOPHOTOS/.test(u); }), a2);
     verif("accueil IGN : pied data.geopf.fr, attribution IGN seule",
       /data\.geopf\.fr/.test(a2.pied || "") && !/openstreetmap/.test(a2.pied || "") && /IGN/.test(a2.attribution || "") &&
       !/OpenStreetMap/.test(a2.attribution || ""), a2);
-    verif("accueil IGN : 💾 et stats du cache grisés, raison au survol",
-      a2.cacheIndispo === true && a2.cacheTitre === raison && a2.statsTitre === raison, a2);
-    const nCacheA = await page.evaluate(async function () { return (await window.OsmTilesCache.getStats()).count; });
-    const nOsmA = s.etat.osm.length;
-    await page.click("#ktaOsmHomeCacheBtn", { force: true });   // aria-disabled : Playwright le croit inactif
-    await page.waitForTimeout(800);
-    const a2b = await page.evaluate(async function () {
-      return { cache: (await window.OsmTilesCache.getStats()).count, toasts: window.__toasts.slice() };
-    });
-    verif("accueil IGN : toucher 💾 affiche la raison (avertissement), rien d'enregistré, aucune tuile OSM demandée",
-      a2b.cache === nCacheA && s.etat.osm.length === nOsmA &&
-      a2b.toasts.some(function (t) { return t.m === raison && t.type === "warn"; }), { a2b: a2b, osm: s.etat.osm.length - nOsmA });
 
     console.log("— A3 : hors couverture (IGN en 404) dans le widget —");
     s.etat.ignHors = true;
@@ -708,23 +665,10 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     const nIgnA = s.etat.ign.length;
     await page.evaluate(function () { window.__acc.setZoom(window.__acc.getZoom() + 1, { animate: false }); });
     const a4 = await attendreAccueil(page);
-    verif("accueil retour OSM : tuiles OSM, plus de requête IGN, pied et attribution OSM, 💾 permis",
+    verif("accueil retour OSM : tuiles OSM, plus de requête IGN, pied et attribution OSM",
       a4.tuilesOsm > 0 && a4.tuilesIgn === 0 && s.etat.ign.length === nIgnA && /tile\.openstreetmap\.org/.test(a4.pied || "") &&
-      !/IGN/.test(a4.attribution || "") && a4.cacheIndispo === false && a4.cacheTitre !== raison,
+      !/IGN/.test(a4.attribution || ""),
       { a4: a4, ign: s.etat.ign.length - nIgnA });
-
-    console.log("— A4b : case « Masquer les crédits des cartes » sur le pied du widget —");
-    const a5 = await page.evaluate(function () {
-      const pied = document.querySelector(".kta-osm-home-footer");
-      const vu = function () { return !!pied && getComputedStyle(pied).display !== "none"; };
-      const avant = vu();
-      window.KtaFondsCarte.masquerCredits(true);
-      const masque = !vu();
-      window.KtaFondsCarte.masquerCredits(false);
-      return { avant: avant, masque: masque, apres: vu() };
-    });
-    verif("accueil : case cochée = pied du widget masqué (domaine, crédit, stats), décochée = il revient",
-      a5.avant && a5.masque && a5.apres, a5);
 
     console.log("— A6 : fond choisi dans « Plans & filtres de la carte » de l'accueil —");
     await ouvrirFiltresAccueil(page);
@@ -736,9 +680,8 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await captureMobile(page, "filtres-accueil-selecteur");
     await page.selectOption("#ktaOsmFiltersFond", "ign-plan");
     const a6 = await attendreAccueil(page);
-    verif("choisi dans la fenêtre (IGN plan) : le widget passe aux tuiles IGN plan, 💾 et stats grisés",
-      a6.tuilesIgn > 0 && s.etat.ign.some(function (u) { return /PLANIGNV2/.test(u); }) && a6.cacheIndispo === true &&
-      a6.cacheTitre === raison && a6.statsTitre === raison, a6);
+    verif("choisi dans la fenêtre (IGN plan) : le widget passe aux tuiles IGN plan",
+      a6.tuilesIgn > 0 && s.etat.ign.some(function (u) { return /PLANIGNV2/.test(u); }), a6);
     await fermerFiltresAccueil(page);
     await ouvrirPlanSiBesoin(page, nom);
     await page.evaluate(function () { window.FondOsmPlan.basculerPanneau(document.getElementById("kta-refonte-counter-osm")); });
@@ -748,8 +691,8 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     verif("le fond sous le plan suit le choix de l'accueil (IGN plan)", a6p === "ign-plan", a6p);
     await ouvrirVueOsm(page);
     const a6v = await page.evaluate(lireVue);
-    verif("la Vue carte suit le choix de l'accueil (IGN plan, tuiles IGN, 💾 grisé)",
-      a6v.valeur === "ign-plan" && a6v.tuilesIgn > 0 && a6v.cacheDesactive === true, a6v);
+    verif("la Vue carte suit le choix de l'accueil (IGN plan, tuiles IGN)",
+      a6v.valeur === "ign-plan" && a6v.tuilesIgn > 0, a6v);
     await fermerVueOsm(page);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForTimeout(2500);
@@ -759,12 +702,12 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await ouvrirFiltresAccueil(page);
     const f1 = await page.evaluate(lireFiltresAccueil);
     const a6r = await attendreAccueil(page);
-    verif("rechargement : fenêtre et widget toujours sur IGN plan, 💾 grisé",
-      f1.valeur === "ign-plan" && a6r.tuilesIgn > 0 && a6r.cacheIndispo === true, { f1: f1, a6r: a6r });
+    verif("rechargement : fenêtre et widget toujours sur IGN plan",
+      f1.valeur === "ign-plan" && a6r.tuilesIgn > 0, { f1: f1, a6r: a6r });
     await page.selectOption("#ktaOsmFiltersFond", "osm");
     await page.waitForTimeout(800);
     const a6o = await attendreAccueil(page);
-    verif("retour OSM depuis la fenêtre : 💾 permis de nouveau", a6o.cacheIndispo === false, a6o);
+    verif("retour OSM depuis la fenêtre", a6o.tuilesOsm > 0 && a6o.tuilesIgn === 0, a6o);
     await fermerFiltresAccueil(page);
 
     console.log("— S1 : briefing Secours en IGN, capture par la Vue OSM —");
@@ -836,9 +779,6 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     verif("Vue OSM à 390 px : sélecteur du fond entier dans l'écran, pas de défilement horizontal", m1.ok, m1);
     await captureMobile(page, "m1-vue-osm");
     await verifCreditMobile(page, "#kta-osm-map", "Vue OSM", "sombre");
-    const mb = await page.evaluate(lireBoutonCache);
-    verif("Vue OSM à 390 px : bouton grisé, raison lisible (sombre : " + mb.ratio + ":1)", mb.desactive && mb.raisonVisible &&
-      mb.ratio >= 4.5, mb);
     await fermerVueOsm(page);
     await page.evaluate(function () { window.FondOsmPlan.basculerPanneau(document.getElementById("kta-refonte-counter-osm")); });
     await page.waitForTimeout(400);
@@ -851,9 +791,9 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     await captureMobile(page, "m2-fond-plan-credit");
     await page.evaluate(function () { window.FondOsmPlan.eteindre(); });
     await allerAccueil(page);
-    await page.evaluate(function () { const b = document.getElementById("ktaOsmHomeCacheStats"); if (b) b.scrollIntoView(); });
+    await page.evaluate(function () { const b = document.getElementById("ktaOsmHomeAttr"); if (b) b.scrollIntoView(); });
     await page.waitForTimeout(300);
-    const m3 = await page.evaluate(dansEcran, "#ktaOsmHomeCacheStats");
+    const m3 = await page.evaluate(dansEcran, "#ktaOsmHomeAttr");
     verif("accueil à 390 px (IGN) : pied du widget dans l'écran", m3.ok, m3);
     await captureMobile(page, "m3-accueil-ign");
     await ouvrirFiltresAccueil(page);
@@ -861,7 +801,7 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     verif("accueil à 390 px : sélecteur du fond de « Plans & filtres de la carte » entier dans l'écran", m3f.ok, m3f);
     await captureMobile(page, "m3-filtres-fond");
     await fermerFiltresAccueil(page);
-    await page.evaluate(function () { document.getElementById("ktaOsmHomeCacheBtn").scrollIntoView({ block: "center" }); });
+    await page.evaluate(function () { document.getElementById("ktaOsmHomeMyGpsBtn").scrollIntoView({ block: "center" }); });
     await captureMobile(page, "m3-accueil-bandeau");
     erreurs.push.apply(erreurs, s.etat.erreurs);
     await s.ctx.close();
@@ -874,9 +814,6 @@ async function verifCreditMobile(page, sel, nomCarte, theme) {
     if (!clair) pb("thème clair non appliqué : mesures du clair impossibles");
     await ouvrirVueOsm(page);
     await verifCreditMobile(page, "#kta-osm-map", "Vue OSM", "clair");
-    const mc = await page.evaluate(lireBoutonCache);
-    verif("Vue OSM à 390 px, clair : bouton grisé, raison lisible (clair : " + mc.ratio + ":1)", mc.desactive &&
-      mc.raisonVisible && mc.bord === "dashed" && mc.ratio >= 4.5, mc);
     await captureMobile(page, "m4-vue-osm-clair");
     await fermerVueOsm(page);
     await page.evaluate(function () { window.FondOsmPlan.allumer(); });

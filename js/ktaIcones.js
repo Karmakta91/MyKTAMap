@@ -939,7 +939,7 @@
       // emoji-texte-ok (ligne suivante) : motif comparé au texte nettoyé, sans U+FE0F (_nettoyer).
       a: /^(?:de la ligne d'un plan|on a ☁ map's row|de la fila de un mapa ☁|on a map's row|of a map's row|de la línea de un mapa|de sa ligne|on its row|of its row|de su línea|de su fila|\((?:plan|map|mapa) 📁|\(📁 map|le garde sans l'ouvrir|keeps it without opening|lo guarda sin abrirlo|Mémoriser les plans|Store (?:the )?maps|Memorizar los mapas|Mémoire des sessions|Session memory|Memoria de (?:las )?sesiones)/ },
     { e: "💾", i: "cloud-download",
-      a: /^(?:(?:💾 )?(?:Sauvegarder hors-ligne|Save [Oo]ffline|Guardar sin conexión)|Disponibilité hors-ligne|Offline availability|Disponibilidad sin conexión|Rendre un plan serveur disponible|Mak(?:e|ing) a server map available|Hacer (?:que un mapa de servidor esté )?disponible)/ },
+      a: /^(?:Disponibilité hors-ligne|Offline availability|Disponibilidad sin conexión|Rendre un plan serveur disponible|Mak(?:e|ing) a server map available|Hacer (?:que un mapa de servidor esté )?disponible)/ },
     { e: "💾", i: "archive", a: /^(?:Télécharger le ZIP|Download the ZIP|Descargar el ZIP)/ },
     { e: "💾", i: "save" },
     { e: "🧭", i: "layout-dashboard",

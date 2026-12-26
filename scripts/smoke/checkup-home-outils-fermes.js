@@ -9,6 +9,7 @@
 //      l'accueil → réactivable, et refermé par son bouton ;
 //   2. Coordonnées, même chose, plan ouvert par un clic dans la liste de l'accueil ;
 //   3. « 📍 Moi » : marqueur posé, plan ouvert → marqueur retiré de la carte de l'accueil ; retour → réactivable ;
+//      loin du plan sélectionné : position montrée quand même, distance dans la bulle ;
 //   4. réponse de position arrivée APRÈS l'ouverture du plan (demande retardée) → ni marqueur ni recadrage ;
 //   5. plein écran du widget puis un plan → verrou de défilement du <body> rendu ;
 //   6. Vue OSM (fenêtre du mode plan) : Mesurer ouvert puis fenêtre fermée → bandeau absent ;
@@ -219,6 +220,25 @@ function etat(page, nomCarte) {
     await page.click("#ktaOsmHomeMyGpsBtn");
     await page.waitForTimeout(1500);
     verif("retour à l'accueil : « Moi » réactivable", (await etat(page)).gps > 0);
+
+    const fix = await page.evaluate(function () { const c = window.__acc.getCenter(); return { lat: c.lat, lng: c.lng }; });
+    await ctx.setGeolocation({ latitude: fix.lat + 3, longitude: fix.lng, accuracy: 5 });
+    await page.waitForTimeout(300);
+    await page.evaluate(function () {   // fix de moins de 30 s accepté par le bouton : demande neuve imposée
+      const geo = navigator.geolocation, orig = geo.getCurrentPosition.bind(geo);
+      geo.getCurrentPosition = function (okFn, koFn) { orig(okFn, koFn, { maximumAge: 0 }); };
+    });
+    await page.click("#ktaOsmHomeMyGpsBtn");
+    await page.waitForTimeout(2000);
+    const loin = await page.evaluate(function () {
+      const b = window.__acc.getContainer().querySelector(".leaflet-popup-content");
+      const f = document.querySelector(".kta-fiche-modale");
+      return { lat: window.__acc.getCenter().lat, bulle: ((b || f || {}).textContent || "").trim() };
+    });
+    verif("position loin du plan sélectionné : montrée sur la carte de l'accueil, distance dans la bulle",
+      Math.abs(loin.lat - fix.lat - 3) < 0.05 && /33\d\.\d+ km/.test(loin.bulle), loin);
+    await page.evaluate(function () { delete navigator.geolocation.getCurrentPosition; });
+    await ctx.setGeolocation({ latitude: fix.lat, longitude: fix.lng, accuracy: 5 });
 
     // ── 4. réponse de position arrivée après l'ouverture du plan ──
     console.log("— 📍 Moi, réponse tardive —");

@@ -7,20 +7,19 @@
 // =====================================================================
 // fondsCarte.js — table UNIQUE des fonds de carte (OpenStreetMap, IGN aérien, IGN plan) et choix de l'appareil
 // =====================================================================
-// Lue par la Vue OSM (osmView.js), le fond sous le plan (fondOsmPlan.js) et le cache hors ligne (osmTilesCache.js) :
+// Lue par la Vue OSM (osmView.js), la carte de l'accueil (osmHomePreview.js) et le fond sous le plan (fondOsmPlan.js) :
 // aucune URL de tuile ne s'écrit ailleurs. Choix retenu sur l'appareil (localStorage `myktamap_fond_carte_v1`),
 // partagé par les vues ; un changement émet `kta:fondCarteChange` { id }.
-// Expose : window.KtaFondsCarte = { OSM, CLE, liste, fond, courant, choisir, estOsm, urlTuile, libelle,
-//   htmlOptions, htmlSelecteur, brancherSelecteur, creerCouche, creditsMasques, masquerCredits, montrerCredits }.
+// Expose : window.KtaFondsCarte = { OSM, CLE, liste, fond, courant, choisir, urlTuile, libelle, htmlOptions,
+//   htmlSelecteur, brancherSelecteur, creerCouche, montrerCredits, ATTR_OSM, LIEN_LICENCE_OUVERTE }.
 // Crédit des données : la Vue OSM et le fond sous le plan montrent le contrôle d'attribution Leaflet, sans préfixe
 //   (montrerCredits ; classe `kta-credits-carte` sur leur conteneur, le CSS global le masque partout ailleurs).
-//   Case « Masquer les crédits des cartes » (Configuration de l'accueil › Affichage) : classe `kta-credits-masques`
-//   sur <html>, retenue sur l'appareil (`myktamap_credits_cartes_masques_v1`), effet immédiat.
+//   ⚠️ Toujours visible : les règles d'OpenStreetMap interdisent de le cacher ou de le rendre masquable.
 // ⚠️ Hors couverture, l'IGN répond 404 : chaque tuile IGN manquante est remplacée par la tuile OSM (creerCouche,
 //   fondOsmPlan.js > _imageOsm). Une seule règle, pas de polygone de couverture à tenir à jour.
-// 🔒 Hors ligne = OpenStreetMap seul : les tuiles IGN ne sont jamais enregistrées (osmTilesCache.js) ni servies par
-//   le service worker (sw.js laisse data.geopf.fr au réseau). Aucune requête sans la case Vue OSM, ni en incognito :
-//   les vues appelantes gardent ces deux portes, la table n'émet rien.
+// 🔒 Aucun fond ne s'enregistre pour le hors ligne : les règles du serveur de tuiles d'OpenStreetMap l'interdisent
+//   (https://operations.osmfoundation.org/policies/tiles/), et sw.js laisse toutes les tuiles au réseau. Aucune requête
+//   sans la case Vue OSM, ni en incognito : les vues appelantes gardent ces deux portes.
 // 🩸 Le serveur IGN sert la grille Web Mercator `PM` du zoom 0 au zoom 19 (GetCapabilities : PM_0_19) ; au-delà,
 //   la tuile 19 est agrandie (maxNativeZoom), comme pour OSM.
 // Doc : docs/architecture/vue-osm.md (Fonds de carte).
@@ -30,7 +29,6 @@
 
   const OSM = "osm";
   const CLE = "myktamap_fond_carte_v1";
-  const CLE_CREDITS = "myktamap_credits_cartes_masques_v1";
   const IGN_WMTS = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal" +
     "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
   // Chaque crédit nomme la licence des données et y mène : « © OpenStreetMap » seul ne dit pas ce qu'on a le droit d'en faire.
@@ -45,13 +43,13 @@
   // ⚠️ Ordre = ordre des sélecteurs. `osm` reste le premier et le défaut.
   const FONDS = [
     { id: OSM, cle: "fondscarte.osm", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", zoomMax: 19,
-      attribution: ATTR_OSM, domaine: "tile.openstreetmap.org", horsLigne: true },
+      attribution: ATTR_OSM, domaine: "tile.openstreetmap.org" },
     { id: "ign-aerien", cle: "fondscarte.ignAerien",
       url: IGN_WMTS + "&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&FORMAT=image/jpeg", zoomMax: 19,
-      attribution: ATTR_IGN, domaine: "data.geopf.fr", horsLigne: false },
+      attribution: ATTR_IGN, domaine: "data.geopf.fr" },
     { id: "ign-plan", cle: "fondscarte.ignPlan",
       url: IGN_WMTS + "&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&FORMAT=image/png", zoomMax: 19,
-      attribution: ATTR_IGN, domaine: "data.geopf.fr", horsLigne: false }
+      attribution: ATTR_IGN, domaine: "data.geopf.fr" }
   ];
 
   function _copie(f) { return Object.assign({}, f); }
@@ -110,7 +108,6 @@
     document.querySelectorAll("select[data-kta-fond-choix]").forEach(function(sel) { sel.value = id; });
   });
 
-  function estOsm(id) { return (id || courant().id) === OSM; }
   function urlTuile(id, z, x, y) {
     return fond(id).url.replace("{z}", z).replace("{x}", x).replace("{y}", y);
   }
@@ -175,20 +172,8 @@
   }
 
   // ── Crédit des données des cartes ──────────
-  function creditsMasques() {
-    try { return localStorage.getItem(CLE_CREDITS) === "1"; } catch(e) { return false; }
-  }
-  function _appliquerCredits(masques) {
-    if (document && document.documentElement) document.documentElement.classList.toggle("kta-credits-masques", masques);
-  }
-  function masquerCredits(masques) {
-    const m = !!masques;
-    try { localStorage.setItem(CLE_CREDITS, m ? "1" : "0"); } catch(e) { /* stockage bloqué : vaut pour la page */ }
-    _appliquerCredits(m);
-    try { window.dispatchEvent(new CustomEvent("kta:creditsCartesChange", { detail: { masques: m } })); } catch(e) {}
-  }
   // Rend visible le contrôle d'attribution de `map` (le crée s'il manque), sans préfixe « Leaflet » : seul le crédit
-  // des données compte. `actif` false le rend au masquage global. → le contrôle, ou null.
+  // des données compte. `actif` false le recache (carte sans fond). → le contrôle, ou null.
   function montrerCredits(map, actif) {
     if (!map || typeof L === "undefined") return null;
     let ctrl = map.attributionControl;
@@ -198,7 +183,37 @@
     if (cont) cont.classList.toggle("kta-credits-carte", !!actif);
     return ctrl || null;
   }
-  _appliquerCredits(creditsMasques());
+
+  // ── Retrait des tuiles enregistrées par les versions passées ──────────
+  // Elles ne sont plus lues : la base est supprimée, et la personne prévenue si elle en avait.
+  // 🩸 Ouvrir une base absente la crée : l'annulation dans onupgradeneeded l'évite, sans indexedDB.databases()
+  //   (absent de certains navigateurs).
+  function _retirerTuilesEnregistrees() {
+    try { localStorage.removeItem("myktamap_credits_cartes_masques_v1"); } catch(e) { /* stockage bloqué */ }
+    if (!window.indexedDB) return;
+    const NOM = "myktamap_osm_tiles";
+    let req;
+    try { req = window.indexedDB.open(NOM); } catch(e) { return; }
+    req.onupgradeneeded = function() { req.transaction.abort(); };
+    req.onerror = function(e) { e.preventDefault(); };
+    req.onsuccess = function() {
+      const db = req.result;
+      const finir = function(n) {
+        db.close();
+        window.indexedDB.deleteDatabase(NOM);
+        console.log("[FondsCarte] tuiles hors ligne retirées :", n);
+        if (!n || !window.OOMGuard || !window.I18n) return;
+        Promise.resolve(window.I18n.init()).then(function() {
+          window.OOMGuard.showToast(window.I18n.t("fondscarte.horsLigne.retire"), "warn");
+        });
+      };
+      if (!db.objectStoreNames.contains("tiles")) { finir(0); return; }
+      const c = db.transaction("tiles", "readonly").objectStore("tiles").count();
+      c.onsuccess = function() { finir(c.result); };
+      c.onerror = function() { finir(0); };
+    };
+  }
+  setTimeout(_retirerTuilesEnregistrees, 3000);
 
   window.KtaFondsCarte = {
     OSM: OSM,
@@ -209,15 +224,12 @@
     fond: fond,
     courant: courant,
     choisir: choisir,
-    estOsm: estOsm,
     urlTuile: urlTuile,
     libelle: libelle,
     htmlOptions: htmlOptions,
     htmlSelecteur: htmlSelecteur,
     brancherSelecteur: brancherSelecteur,
     creerCouche: creerCouche,
-    creditsMasques: creditsMasques,
-    masquerCredits: masquerCredits,
     montrerCredits: montrerCredits
   };
 })();

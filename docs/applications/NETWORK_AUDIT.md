@@ -194,10 +194,9 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
      aucune tuile n'est demandée tant qu'on ne l'allume pas. Seules les
      tuiles qui couvrent la vue sont demandées, jamais au-delà du zoom 19
      (au-delà, la tuile 19 est agrandie). Hors ligne : **aucune requête**,
-     seules les tuiles déjà enregistrées (« Save Offline ») sont lues.
+     le fond reste vide.
      Refusé avec un message si la Vue carte est coupée ou en incognito ;
-     couper la Vue carte pendant qu'il est affiché l'éteint. Son panneau
-     porte aussi « Enregistrer hors ligne » (voir « Cache offline OSM »).
+     couper la Vue carte pendant qu'il est affiché l'éteint.
    - **Modale Vue carte full-screen** (Mode Secours : bouton 🌍 du scénario,
      capture du briefing PDF). Couvre les tuiles plan V2 projetées + POI +
      Tracker + Roads + Iti + Zones + Structures. Si la modale ne peut pas
@@ -222,11 +221,8 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
   donnée utilisateur n'est envoyée** : juste les coordonnées géographiques
   `{z}/{x}/{y}` de la tuile, c'est-à-dire un quadrillage Web Mercator
   standard partagé par tous les utilisateurs OSM.
-- **Cache PWA** : de base, les tuiles OSM ne sont **PAS** mises en cache par
-  le Service Worker — elles ne survivent pas au plan switch ni au refresh.
-  Seule exception : le cache offline OSM **opt-in user** (bouton « 💾 Cacher
-  pour offline »). Détails complets dans la sous-section dédiée plus bas
-  (« Cache offline OSM / « Save Offline » »).
+- **Aucune tuile gardée** : le Service Worker laisse passer les tuiles au
+  réseau, sans les mettre en cache (voir « Pas de carte hors ligne »).
 - **Widget HOME** : extraction du ZIP du plan
   sélectionné se fait **localement** dans le browser via JSZip (lecture
   IDB blob ou FS handle). Aucune donnée plan n'est envoyée à OSM ou à
@@ -235,7 +231,7 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
 - **Bouton « 📍 Ma position »** : disponible dans la
   modale Vue carte, dans le widget HOME Vue carte et dans le panneau du fond
   OSM sous le plan (« Ma position », point posé sur le plan, effacé au
-  plan suivant ; refusé hors de l'emprise du plan et en incognito). **Fix GPS ponctuel à la
+  plan suivant). Refusé en incognito. **Fix GPS ponctuel à la
   demande user** via `navigator.geolocation.getCurrentPosition()` — pas de
   watch continu (`watchPosition`), pas d'usage batterie en continu. La
   permission OS est demandée à la demande user (pas au boot), les
@@ -245,14 +241,12 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
   réseau (aucun fetch, aucun beacon). Au close de la modale / refresh
   du widget, le marker est supprimé. Re-clic = nouveau fix, l'ancien est
   remplacé.
-- **Garde-fou « GPS hors champ du plan »** : après un fix GPS
-  reçu, si la position est **très loin** de la bbox du plan georef sélectionné
-  (>50% au-delà des bords), le marker n'est **pas affiché** + toast warn avec
-  la distance approximative au centre du plan. Garantit qu'un user à Paris ne
-  voit pas son fix s'afficher sur un plan situé à Lyon par erreur.
-  Marge ×1.5 (= `bounds.pad(0.5)`) choisie permissive pour ne pas rejeter les
-  fix légitimes en bordure de plan. Si la bbox plan n'est pas calculable (dims
-  manquantes, georef absente), fallback safe : on autorise l'affichage du fix.
+- **Loin du plan** : dans la modale Vue carte et sous le plan, une position
+  très loin du plan (plus de 50 % au-delà de ses bords) n'est **pas affichée** ;
+  un message donne la distance. Si l'emprise du plan n'est pas calculable, elle s'affiche.
+  La carte de l'accueil, elle, n'est pas celle d'un seul plan : ta position s'y montre
+  partout, avec la distance au plan sélectionné. Les tuiles de l'endroit où tu es sont
+  alors demandées au fond choisi, comme quand tu y déplaces la carte.
 - **Header serveur requis** : pour que le bouton 📍 fonctionne,
   le header `Permissions-Policy` côté Nginx doit autoriser `geolocation=(self)`.
   Si le header est réglé à `geolocation=()`, l'API rejette
@@ -272,101 +266,15 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
     n'empêche **pas** le GPS — c'est l'intérêt principal (téléphone en
     avion mais GPS du device parfaitement fonctionnel).
 
-### Cache offline OSM / « Save Offline »
+### Pas de carte hors ligne
 
-Tu peux **mémoriser les tuiles
-OSM affichées** pour les consulter hors-ligne plus tard. C'est une feature
-**100% locale, opt-in user explicite**, qui ne change **aucune** garantie
-réseau ni privacy de l'app.
+L'app **n'enregistre aucun fond de carte** : la Vue carte et le fond sous le plan ont besoin du réseau. Les
+[règles du serveur de tuiles d'OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) interdisent
+d'enregistrer ses tuiles pour les relire hors ligne, et demandent que son crédit reste toujours visible.
 
-Le journal des correctifs de cette fonction (aucun n'a ajouté de surface réseau) est
-dans l'[historique des versions](NETWORK_AUDIT_HISTORIQUE.md).
-
-**Mécanisme** :
-
-- Module client `js/osmTilesCache.js` qui expose l'API
-  `window.OsmTilesCache` (`init` / `cacheVisibleTiles` / `getCachedTile` /
-  `getStats` / `hasCacheForBbox` / `clear`).
-- Store **IndexedDB** `myktamap_osm_tiles` (object store `tiles`,
-  schéma `{key: "z/x/y", blob, addedAt}`). Stocke les PNG de tuiles OSM en
-  blob, indexés par leur coordonnée Web Mercator standard `{z}/{x}/{y}`
-  (clé identique à l'URL CDN OSM, donc aucune donnée perso ne transite par
-  la clé). **Pur stockage local navigateur, jamais transmis nulle part.**
-- Le **Service Worker** `sw.js` intercepte les `fetch` sortants matchant
-  le pattern `tile.openstreetmap.org/{z}/{x}/{y}.png` : si la tuile est
-  présente en IDB, il retourne le blob directement (avec un header de
-  debug local `X-OSM-Cache: hit`) **sans toucher au réseau**. Sinon, il
-  laisse passer le `fetch` réseau normal (comportement habituel de la
-  Vue carte). **Aucune nouvelle URL n'est contactée par cette feature** —
-  c'est strictement un mécanisme de short-circuit local d'un fetch
-  existant déjà documenté dans la whitelist (`tile.openstreetmap.org`).
-
-**Déclenchement utilisateur** : le bouton « 💾 Cacher pour offline »
-apparaît dans **3 contextes** (tous opt-in user, tous soumis à la case
-🗺️ Vue carte) :
-
-1. **Modale Vue carte** (`osmView.js`) — clic sur le bouton dans la modale
-   full-screen.
-2. **Widget OSM accueil** (`osmHomePreview.js`) — clic depuis la
-   mini-preview HOME.
-3. **Mode Secours** — accessible indirectement via les boutons 🌍 Vue carte
-   du Mode Secours qui rouvrent la modale Vue carte standard (pas de chemin
-   indépendant).
-4. **Fond OSM sous le plan** (`fondOsmPlan.js`) — « Enregistrer hors
-   ligne » dans le panneau du bouton 🌍 du mode plan : les tuiles de
-   l'**emprise du plan** sur 3 zooms, 200 au plus, par le même code que
-   le bouton 💾. Grisé hors ligne, en incognito ou Vue carte coupée.
-
-Le cache est **GLOBAL** (partagé entre ces contextes) : si l'user a déjà
-caché une tuile depuis le widget HOME, elle est instantanément réutilisée
-dans la modale Vue carte et inversement (même clé `z/x/y`, pas de
-duplication).
-
-**Cap conformité OSM** : `MAX_TILES_PER_CACHE = 200 tuiles par opération`.
-Conforme à la politique d'usage du CDN officiel
-(`https://operations.osmfoundation.org/policies/tiles/`) — pas de
-téléchargement massif en masse, pas d'épuisement des quotas tiers, pas de
-scraping. L'user qui veut cacher une zone plus grande doit déplacer la
-carte et relancer l'opération (paliers de 200).
-
-**Mode dégradé hors-ligne** : si l'utilisateur lance la Vue carte **alors
-qu'il n'a pas Internet** mais qu'**un cache est déjà présent pour la bbox
-du plan**, la modale s'ouvre quand même (mode dégradé visuel avec tuiles
-cachées). La détection est faite par `_isOnlineOrCached()`. **Aucun appel
-réseau n'est tenté dans ce cas** — c'est lecture IDB pure. Si aucune tuile
-n'est cachée pour la bbox, la modale reste bloquée (toast warn).
-
-**Privacy — garanties** :
-
-- **Aucune donnée n'est envoyée** par cette feature. Les fetch vers
-  `tile.openstreetmap.org` qui se déclenchent lors de l'action « 💾 Cacher
-  pour offline » sont des `GET` HTTPS **standards**, strictement
-  identiques à une consultation OSM normale (= ceux déjà autorisés par la
-  whitelist `tile.openstreetmap.org` documentée plus haut).
-- **Aucun header custom** révélant l'usage offline n'est envoyé au CDN
-  OSM. Le header `X-OSM-Cache: hit` est ajouté **uniquement par le Service
-  Worker dans la réponse fournie au code applicatif** (debug local), il
-  n'est jamais émis dans une requête sortante.
-- **Pas de tracking, pas de télémétrie** : ni vers le serveur MyKTAMap
-  (qui n'a pas de backend applicatif), ni vers OSM (au-delà du `GET` brut
-  d'une tuile, identique à ce que fait n'importe quel client OSM).
-- **Le store `myktamap_osm_tiles` est strictement local** : inspectable
-  via F12 → Application → IndexedDB → `myktamap_osm_tiles` → store
-  `tiles`. Effaçable manuellement, ou via le bouton « 💥 Tout
-  réinitialiser » de ⚙️ Configuration, ou via le `OsmTilesCache.clear()`
-  exposé en console.
-- **Respect des réglages vie privée** : le bouton « 💾 Cacher pour offline »
-  vit dans la carte Vue carte — case 🗺️ Vue carte décochée ou Mode incognito
-  actif, la carte ne s'ouvre pas, donc aucun préchargement n'est possible
-  (gates `osmView.js` / `osmHomePreview.js`).
-
-**Verdict réseau** : ✅ cette fonction n'ajoute aucune URL à la liste
-blanche, n'envoie aucune catégorie de donnée et ne contacte aucun autre
-service tiers. Elle ne passe que par `tile.openstreetmap.org`, déjà listé
-plus haut ; la whitelist endpoints reste la même (`tile.openstreetmap.org`,
-`denylist.json`, `ping.html`, `version.json` + assets app). Ce qu'elle
-ajoute, c'est un store IDB local (cf. section « Stockage local »). La
-feature « Save Offline » n'ajoute **aucune** surface réseau sortante.
+Des versions passées proposaient cet enregistrement (« 💾 Sauvegarder hors-ligne », « Enregistrer hors ligne »).
+Il a été **retiré**. Si ton appareil avait gardé des tuiles, l'app les **supprime** à l'ouverture suivante (base
+locale `myktamap_osm_tiles`) et te le dit par un message ; tes plans ne sont pas touchés.
 
 **Politique de privacy OSM** : OpenStreetMap est une fondation
 non-commerciale (OpenStreetMap Foundation), ses données sont
@@ -390,11 +298,8 @@ Géoplateforme de l'IGN (`data.geopf.fr`, service WMTS public, sans clé).
 - **Couverture France** : hors couverture, le serveur IGN répond « pas de
   tuile » ; l'app demande alors la tuile OpenStreetMap à la place, et
   l'attribution OpenStreetMap s'affiche à côté de celle de l'IGN.
-- **Jamais hors ligne** : seules les tuiles OpenStreetMap s'enregistrent
-  (« Save Offline », « Enregistrer hors ligne »). Fond IGN choisi, ces
-  boutons sont grisés et disent pourquoi. Le service worker laisse passer
-  les tuiles IGN au réseau sans les garder. Hors ligne, un fond IGN choisi
-  montre les tuiles OpenStreetMap enregistrées.
+- **Jamais hors ligne** : aucune tuile n'est enregistrée ; le service worker
+  les laisse passer au réseau sans les garder.
 - Ce qui part : la couche et les coordonnées de la tuile (comme pour OSM),
   l'IP et l'en-tête standard du navigateur. Rien du plan.
 
@@ -527,8 +432,7 @@ carte est présent. Une case suffit à le couper :
 
 Décochée, la case coupe tous les fonds de carte (OpenStreetMap comme IGN) : ni le widget de
 l'accueil, ni la modale Vue carte, ni le fond sous le plan, ni la carte du briefing pompiers du Mode
-Secours ne chargent de tuile (le PDF garde le cadre du plan et les équipes sur fond blanc), et le
-préchargement « 💾 Save Offline » n'est plus accessible. Ton refus est mémorisé et
+Secours ne chargent de tuile (le PDF garde le cadre du plan et les équipes sur fond blanc). Ton refus est mémorisé et
 **aucune mise à jour ne revient dessus**. Le **mode incognito** coupe lui
 aussi la Vue carte et tous ces fonds de la même façon, ainsi que l'outil Sous-sol.
 
@@ -541,7 +445,7 @@ voir que ton domaine.
 L'app proposait une case **🔒 Mode hors-ligne strict**, censée bloquer
 toute requête vers un autre site. Elle a été **retirée**, parce qu'elle ne
 tenait pas sa promesse : en pratique, elle ne bloquait que le
-**préchargement des tuiles OSM** (« 💾 Save Offline »). Ses autres blocages
+préchargement des tuiles OSM, retiré depuis. Ses autres blocages
 annoncés — Vue carte, widget de l'accueil, Mode Secours, réparation
 automatique du cache — **ne fonctionnaient pas**, et l'affichage des tuiles
 OSM, fait par des images, lui échappait de toute façon. Comme tout le reste
@@ -684,7 +588,7 @@ navigateur. Tu peux les inspecter et les supprimer toi-même via `F12` :
 | **IndexedDB → `myktamap_photos`** | Photos POI compressées localement, max 5/point | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_crashes`** | Crash reports OOM (archive auto FIFO 5) | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_profile`** | Surnom + photo profil utilisateur (1 seule entry `id="me"`, schema v1). Photo en Blob IDB, compressée canvas (max 512px JPEG q88). Jamais transmise. | F12 → Application → IndexedDB |
-| **IndexedDB → `myktamap_osm_tiles`** | Cache offline OSM opt-in user. Object store `tiles`, schéma `{key: "z/x/y", blob, addedAt}`. Stocke des PNG de tuiles `tile.openstreetmap.org` pour consultation hors-ligne (modale Vue carte, widget HOME, Mode Secours via Vue carte). Cap `MAX_TILES_PER_CACHE = 200/opération` conforme à la politique d'usage OSM. Cache **GLOBAL** partagé entre les 3 contextes (clé `z/x/y` identique, pas de duplication). **Local pur, jamais transmis**. Effaçable via "💥 Tout réinitialiser" ou `OsmTilesCache.clear()` console. | F12 → Application → IndexedDB |
+| **IndexedDB → `myktamap_osm_tiles`** | N'existe plus. Une ancienne version y gardait des tuiles OpenStreetMap ; l'app supprime cette base à l'ouverture et prévient si elle contenait des tuiles. | F12 → Application → IndexedDB (absente) |
 | **localStorage → `myktamap_sous_sol_opt_in_v1`** | Ta réponse pour l'outil Sous-sol : `"1"` autorisé, `"0"` refusé, absente = jamais demandé. **Local pur, jamais transmis.** | F12 → Application → Local Storage |
 | **IndexedDB → `myktamap_sous_sol`** | Zones de l'outil Sous-sol que **tu** as gardées hors ligne (object store `zones`) : lieu cherché, rayon, date, points publics reçus du BRGM. Quelques Ko à quelques Mo par zone, poids affiché dans la fenêtre de l'outil, où chaque zone se supprime. Jamais relue en incognito. **Local pur, jamais transmis.** | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_journal`** | Le Carnet : archive de tes sorties (object store `sorties`, schema v1). Une entrée = `{id, type: "terrain"|"bureau", planId, planName, startedAt, endedAt, activeMs, distM, ajouts, levels, photoIds, track, note}` — **métadonnées + tracé décimé + REFS de photos**, jamais d'image copiée. ~2 à 8 Ko par sortie, purge FIFO au-delà de 500 sorties. **Local pur, jamais transmis** (aucun code réseau dans `js/journal.js`). Effaçable sortie par sortie (fiche → 🗑️) ou via « 💥 Tout réinitialiser ». | F12 → Application → IndexedDB |

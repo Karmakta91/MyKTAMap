@@ -5560,9 +5560,8 @@
     }
   }
 
-  // Fond du repli hors écran : null (aucune tuile) sans la case Vue OSM ou en incognito ; hors ligne, OSM (le
-  // service worker sert les tuiles enregistrées, une tuile IGN partirait au réseau pour rien) ; sinon le choix
-  // de l'appareil.
+  // Fond du repli hors écran : null (aucune tuile) sans la case Vue OSM, en incognito ou hors
+  // ligne ; sinon le choix de l'appareil.
   // 🔒 null = aucune couche de tuiles créée : ni OSM ni IGN, la capture garde le cadre du plan et les équipes sur fond
   //   blanc (promesse de NETWORK_AUDIT : la case coupe tous les fonds de carte).
   function _idFondBriefing() {
@@ -5573,7 +5572,7 @@
     catch(e) { incognito = false; }
     if (!autorise || incognito || !F) return null;
     const enLigne = typeof navigator === "undefined" || navigator.onLine !== false;
-    return enLigne ? F.courant().id : F.OSM;
+    return enLigne ? F.courant().id : null;
   }
 
   // Crédit du fond de la dernière capture (texte brut, pour la légende du PDF) ; null = capture sans tuile.

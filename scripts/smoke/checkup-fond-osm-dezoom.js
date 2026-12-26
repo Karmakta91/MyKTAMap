@@ -8,12 +8,11 @@
 // (graine KTA_GRAINE) : 80 à 400 ms la première fois qu'une URL est servie, 5 à 25 ms ensuite (cache disque du
 // navigateur, que page.route coupe). Passes : dézoom 0 → −2, rezoom −2 → 0, dézoom 0 → −2.
 // Mesuré dans la page (crochets posés par le harnais, rien dans le produit) : drawImage des canvas du fond, tileload de
-// la couche, durée des OsmTilesCache.getCachedTile ; temps comptés depuis la fin de l'animation de zoom.
+// la couche ; temps comptés depuis la fin de l'animation de zoom.
 // D1 aucune tuile ne garde du contenu dessiné en restant invisible (canvas posé avant la plus lente de ses images) ·
 // D2 délai moyen avant contenu visible, par tuile · D3 rezoom puis dézoom : les images déjà vues sont reprises en
 //   mémoire, presque aucune requête, affichage complet rapide · D4 cache plafonné à 200 images sur PC, à 48 au téléphone
-//   émulé (pointeur grossier, écran 390 × 844, quatre zooms parcourus), jamais dépassé · D5 réseau permis et rien
-//   d'enregistré : aucune lecture IndexedDB ; contre-essai, une tuile enregistrée et les lectures reprennent.
+//   émulé (pointeur grossier, écran 390 × 844, quatre zooms parcourus), jamais dépassé.
 // Usage : node scripts/smoke/checkup-fond-osm-dezoom.js   (SMOKE_PORT pour une copie de travail ;
 //   KTA_DEZOOM_JSON=<fichier> : chiffres bruts écrits dans ce fichier)
 "use strict";
@@ -155,7 +154,7 @@ function preterCalage() {
 
 // Crochets de mesure (dans la page, posés par le harnais) : dessins par canvas, tuiles de la couche, lectures IDB.
 function poserCrochets() {
-  const M = window.__mesure = { dessins: new WeakMap(), tuiles: [], idb: [], t0: 0, zoomFin: 0 };
+  const M = window.__mesure = { dessins: new WeakMap(), tuiles: [], t0: 0, zoomFin: 0 };
   performance.setResourceTimingBufferSize(5000);
   const proto = CanvasRenderingContext2D.prototype, orig = proto.drawImage;
   proto.drawImage = function () {
@@ -163,11 +162,6 @@ function poserCrochets() {
     const d = M.dessins.get(c);
     if (d) { d.dernier = t; d.n++; } else M.dessins.set(c, { premier: t, dernier: t, n: 1 });
     return orig.apply(this, arguments);
-  };
-  const cache = window.OsmTilesCache, lire = cache.getCachedTile;
-  cache.getCachedTile = function () {
-    const t = performance.now();
-    return lire.apply(cache, arguments).then(function (b) { M.idb.push({ debut: t, fin: performance.now(), trouve: !!b }); return b; });
   };
   window.map.on("zoomend", function () { M.zoomFin = performance.now(); });
 }
@@ -226,8 +220,6 @@ function chiffresPasse() {
   const moy = function (a) { return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; };
   const max = function (a) { return a.length ? Math.max.apply(null, a) : null; };
   const min = function (a) { return a.length ? Math.min.apply(null, a) : null; };
-  const idb = M.idb.filter(function (e) { return e.debut >= M.t0; });
-  const durIdb = idb.map(function (e) { return e.fin - e.debut; });
   const res = performance.getEntriesByType("resource").filter(function (e) {
     return /tile\.openstreetmap\.org/.test(e.name) && e.startTime >= M.t0;
   });
@@ -236,8 +228,6 @@ function chiffresPasse() {
     zoom: z, animationMs: Math.round(ref - M.t0), tuiles: tuiles.length, vides: vides,
     premierMs: min(visibles), visibleMoyenMs: moy(visibles), completMs: max(complets),
     invisibleMaxMs: max(invisibles), invisibleMoyenMs: moy(invisibles), etalementMoyenMs: moy(etalements),
-    idb: { n: idb.length, totalMs: durIdb.reduce(function (s, v) { return s + v; }, 0), maxMs: max(durIdb),
-           moyenMs: moy(durIdb), trouvees: idb.filter(function (e) { return e.trouve; }).length },
     reseauPage: { n: res.length, moyenMs: moy(res.map(function (e) { return e.duration; })),
                   maxMs: max(res.map(function (e) { return e.duration; })) },
     imagesEnMemoire: et.imagesEnMemoire, cacheRam: et.cacheRam, requetesModule: et.requetesReseau
@@ -275,7 +265,7 @@ async function passe(page, reseau, zoom, nom) {
       "premier contenu " + r(c.premierMs) + " ms, visible moyen " + r(c.visibleMoyenMs) + " ms, complet " + r(c.completMs) +
       " ms ; contenu caché max " + r(c.invisibleMaxMs) + " ms (moyen " + r(c.invisibleMoyenMs) + ")");
   inf("   réseau : " + c.reseau.servies + " requêtes (" + c.reseau.premieres + " neuves, délai moyen " + r(c.reseau.delaiMoyenMs) +
-      " ms, " + c.horsCacheRam + " images hors cache RAM) ; IDB : " + c.idb.n + " lectures, " + r(c.idb.moyenMs) + " ms en moyenne, max " + r(c.idb.maxMs) +
+      " ms, " + c.horsCacheRam + " images hors cache RAM)" +
       " ; écart première → dernière image d'une tuile " + r(c.etalementMoyenMs) + " ms ; images en mémoire " +
       c.imagesEnMemoire + " / " + c.cacheRam);
   return c;
@@ -326,33 +316,6 @@ async function preparer(page) {
       { p1: Math.round(p1.completMs), p3: Math.round(p3.completMs) });
     verifier(p1.cacheRam === 200 && Math.max(p1.imagesEnMemoire, p2.imagesEnMemoire, p3.imagesEnMemoire) <= 200,
       "D4 PC : cache de 200 images, jamais dépassé", { cache: p1.cacheRam, p3: p3.imagesEnMemoire });
-    verifier(p1.idb.n === 0, "D5 réseau permis, rien d'enregistré : aucune lecture IndexedDB au dézoom", p1.idb.n);
-    // contre-essai : une tuile enregistrée, la lecture IndexedDB revient (rallumage = nouveau compte)
-    await page.evaluate(async function () {
-      window.FondOsmPlan.eteindre();
-      const c = document.createElement("canvas"); c.width = 256; c.height = 256;
-      const blob = await new Promise(function (r) { c.toBlob(r, "image/png"); });
-      const db = await new Promise(function (res, rej) {
-        const q = indexedDB.open("myktamap_osm_tiles");
-        q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); };
-      });
-      await new Promise(function (res, rej) {
-        const tx = db.transaction("tiles", "readwrite");
-        tx.objectStore("tiles").put({ key: "0/0/0", blob: blob, addedAt: new Date().toISOString() });
-        tx.oncomplete = res; tx.onerror = rej;
-      });
-      window.__mesure.idb = [];
-      window.FondOsmPlan.allumer();
-    });
-    await attendre(page, brancherCouche, 5000);
-    await page.waitForTimeout(1500);
-    const idbAvecTuile = await page.evaluate(async function () {
-      const n = window.__mesure.idb.length;
-      window.FondOsmPlan.eteindre();
-      await window.OsmTilesCache.clear();
-      return n;
-    });
-    verifier(idbAvecTuile > 0, "D5 contre-essai : une tuile enregistrée, les lectures IndexedDB reprennent", idbAvecTuile);
     toutesErreurs.push.apply(toutesErreurs, s.erreurs);
     await s.ctx.close();
 
@@ -366,15 +329,25 @@ async function preparer(page) {
     inf("pointeur fin " + media.fin + ", grossier " + media.grossier + ", écran " + media.ecran);
     await preparer(page);
     await passe(page, s.reseau, null, "départ");
-    // quatre zooms parcourus : plus de 48 images vues, le plafond doit servir
+    // quatre zooms puis trois déplacements : plus de 48 images vues, le plafond doit servir
     const zMin = await page.evaluate(function () { return Math.max(window.map.getMinZoom(), -4); });
     const m1 = await passe(page, s.reseau, ZOOM_BAS, "M1 dézoom");
     const m2 = await passe(page, s.reseau, zMin, "M2 dézoom");
     const m3 = await passe(page, s.reseau, ZOOM_HAUT, "M3 rezoom");
     const m4 = await passe(page, s.reseau, 2, "M4 zoom");
-    brut.mobile = { media: media, m1: m1, m2: m2, m3: m3, m4: m4 };
-    const vues = [m1, m2, m3, m4].reduce(function (n, m) { return n + m.horsCacheRam; }, 0);
-    const maxMem = Math.max(m1.imagesEnMemoire, m2.imagesEnMemoire, m3.imagesEnMemoire, m4.imagesEnMemoire);
+    const passes = [m1, m2, m3, m4, await passe(page, s.reseau, ZOOM_HAUT, "M5 dézoom")];
+    for (let i = 1; i <= 3; i++) {
+      await page.evaluate(function () {
+        window.__mesure.t0 = performance.now();
+        window.map.setView(window.map.unproject(window.map.project(window.map.getCenter()).add([900, 0])),
+          window.map.getZoom(), { animate: false });
+      });
+      passes.push(await passe(page, s.reseau, null, "M" + (5 + i) + " déplacement"));
+    }
+    brut.mobile = { media: media, passes: passes };
+    // compteur du module depuis l'allumage : un déplacement demande ses images avant que la passe ne les compte
+    const vues = passes[passes.length - 1].requetesModule;
+    const maxMem = Math.max.apply(null, passes.map(function (m) { return m.imagesEnMemoire; }));
     verifier(media.grossier && !media.fin, "émulation : pointeur grossier", media);
     verifier(m1.cacheRam === 48 && maxMem <= 48 && vues > 48,
       "D4 téléphone : cache de 48 images (inchangé), plein mais jamais dépassé après " + vues + " images chargées",

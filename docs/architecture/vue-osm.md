@@ -45,21 +45,21 @@
 > géoréférencé — testés dans `mount()` **après** l'opt-in, et le garde-fou tient cet ordre.
 
 > Référence détaillée de la Vue carte. Lue à la demande.
-> Sections : fonds de carte (`fondsCarte.js`) · fond sous le plan (`fondOsmPlan.js`) · §1 vision · §2 modale `osmView.js` · §3 widget `osmHomePreview.js` · §4 sécurité · §5 pièges connus · §6 extension · §7 synergie Mode Secours · §8 cache OSM offline
+> Sections : fonds de carte (`fondsCarte.js`) · fond sous le plan (`fondOsmPlan.js`) · §1 vision · §2 modale `osmView.js` · §3 widget `osmHomePreview.js` · §4 sécurité · §5 pièges connus · §6 extension · §7 synergie Mode Secours · §8 pas de fond hors ligne
 
 ---
 
 ## 🗺️ Fonds de carte : OpenStreetMap, IGN aérien, IGN plan (`js/fondsCarte.js`)
 
-**Une seule table** (`window.KtaFondsCarte`) porte, pour chaque fond, son URL de tuile, son zoom max, son attribution
-et s'il se garde hors ligne. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsmPlan.js`,
-`osmTilesCache.js`, `osmHomePreview.js` ni `secoursMode.js`. Chargée par `index.html` avant `osmTilesCache.js`, précachée par `sw.js`.
+**Une seule table** (`window.KtaFondsCarte`) porte, pour chaque fond, son URL de tuile, son zoom max et son
+attribution. Aucune autre URL de tuile n'est écrite dans `osmView.js`, `fondOsmPlan.js`,
+`osmHomePreview.js` ni `secoursMode.js`. Chargée par `index.html` avant `osmView.js`, précachée par `sw.js`.
 
-| id | Couche | URL | Zoom max | Attribution | Hors ligne |
-|---|---|---|---|---|---|
-| `osm` (défaut) | OpenStreetMap | `tile.openstreetmap.org/{z}/{x}/{y}.png` | 19 | « © OpenStreetMap (ODbL) » (liens copyright et licence) | oui (`OsmTilesCache`) |
-| `ign-aerien` | `ORTHOIMAGERY.ORTHOPHOTOS`, JPEG | WMTS `data.geopf.fr`, `TILEMATRIXSET=PM` | 19 | « © IGN – Géoplateforme (Licence Ouverte 2.0) » (liens cartes.gouv.fr et licence) | non |
-| `ign-plan` | `GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2`, PNG | idem | 19 | idem | non |
+| id | Couche | URL | Zoom max | Attribution |
+|---|---|---|---|---|
+| `osm` (défaut) | OpenStreetMap | `tile.openstreetmap.org/{z}/{x}/{y}.png` | 19 | « © OpenStreetMap (ODbL) » (liens copyright et licence) |
+| `ign-aerien` | `ORTHOIMAGERY.ORTHOPHOTOS`, JPEG | WMTS `data.geopf.fr`, `TILEMATRIXSET=PM` | 19 | « © IGN – Géoplateforme (Licence Ouverte 2.0) » (liens cartes.gouv.fr et licence) |
+| `ign-plan` | `GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2`, PNG | idem | 19 | idem |
 
 - **Choix de l'appareil**, partagé par les vues : `localStorage` `myktamap_fond_carte_v1` (lecture et écriture en
   try/catch ; écriture refusée → le choix vaut pour la page). `KtaFondsCarte.choisir(id)` émet `kta:fondCarteChange`
@@ -78,12 +78,7 @@ et s'il se garde hors ligne. Aucune autre URL de tuile n'est écrite dans `osmVi
   (`KtaFondsCarte.creerCouche` pour Leaflet, `fondOsmPlan.js > _imageOsm` pour le canvas), et le crédit OSM
   s'ajoute au premier remplacement (§ Crédit des données ci-dessous). Une image refusée par la CSP tombe dans la même règle : un serveur dont la
   CSP n'autorise pas encore `data.geopf.fr` montre de l'OSM sous l'étiquette IGN, avec les deux attributions.
-- 🔒 **Hors ligne = OSM seul** : `osmTilesCache.js` n'enregistre que des tuiles OSM (URL de la table, fond `osm`) ;
-  `sw.js` sort tôt pour `data.geopf.fr` (pas de `respondWith` : ni `CACHE_NAME`, ni cache IDB) ; fond IGN choisi,
-  « 💾 Sauvegarder hors-ligne » (Vue carte, widget de l'accueil) et « Enregistrer hors ligne » (fond sous le plan) sont
-  grisés, raison
-  écrite (`fondscarte.horsLigne.osmSeul`, `fondosm.cache.indispo.fond`). Hors ligne avec un fond IGN, les tuiles
-  OSM enregistrées s'affichent (le repli tuile par tuile y mène tout seul).
+- 🔒 **Aucun fond hors ligne** (§ 8) : `sw.js` sort tôt pour les tuiles OSM et IGN (pas de `respondWith`, aucun cache).
 - 🔒 **Consentement** : la case « Vue carte » couvre tous les fonds ; décochée ou en incognito, aucune requête IGN
   (les portes sont celles des vues, la table n'émet rien). Textes : `home.privacy.osmToggle`, `home.netdoc.verify3`,
   `verify4`, `osm.open.optInConfirm`, `netaudit.whitelist.ign`, `NETWORK_AUDIT.md`.
@@ -91,18 +86,14 @@ et s'il se garde hors ligne. Aucune autre URL de tuile n'est écrite dans `osmVi
   `docs/nginx-csp-config.conf`) ; pas dans `connect-src` (le service worker ne la récupère pas). Le serveur public
   porte sa propre CSP hors de ce dépôt : sans la même ligne, le repli ci-dessus s'applique.
 - **Widget de l'accueil** (`osmHomePreview.js > _poserFond`) : `creerCouche(courant().id)`, remplacée à chaque
-  `kta:fondCarteChange` sans remonter le widget ; hors ligne, couche OSM directe (elle lit le cache « Save Offline »).
+  `kta:fondCarteChange` sans remonter le widget.
   Pas de contrôle d'attribution Leaflet : le pied (`_majPied`) écrit le domaine contacté (`osm_home.footer.tiles`,
   paramètre `{domaine}`) et l'attribution du fond, plus celle d'OSM et son domaine dès le premier remplacement d'une
-  tuile IGN (lu à `tileload`, `ktaReplis`). Fond IGN : 💾 en `aria-disabled` + `.kta-osm-home-indispo` (bordure
-  pointillée), **touchable** : le toucher affiche la raison (`fondscarte.horsLigne.osmSeul`, toast d'avertissement) au
-  lieu d'enregistrer, la raison se lit donc aussi au téléphone ; stats du cache en `--kta-texte-3`, même raison au
-  survol.
+  tuile IGN (lu à `tileload`, `ktaReplis`).
 - **Mode Secours** : sa carte est la fenêtre Vue carte (bouton 🌍 du scénario, capture du briefing), qui suit le fond.
   Le repli hors écran de la capture (`secoursMode.js > _captureOsmCanvasForBriefing`, Vue carte indisponible) prend
-  `_idFondBriefing()` : 🔒 **sans la case Vue carte ou en incognito, `null` : aucune couche de tuiles, aucune requête**
-  (ni OSM ni IGN), la capture garde le cadre du plan, son nom et les équipes sur fond blanc ; hors ligne, OSM (tuiles
-  enregistrées) ; sinon le fond de l'appareil, `creerCouche(id, { crossOrigin: "anonymous" })`. Carte de quelques
+  `_idFondBriefing()` : 🔒 **sans la case Vue carte, en incognito ou hors ligne, `null` : aucune couche de tuiles, aucune requête**
+  (ni OSM ni IGN), la capture garde le cadre du plan, son nom et les équipes sur fond blanc ; sinon le fond de l'appareil, `creerCouche(id, { crossOrigin: "anonymous" })`. Carte de quelques
   secondes : pas d'écoute de `kta:fondCarteChange`. html2canvas (`useCORS`, `allowTaint: false`) relit les tuiles en
   CORS ; l'IGN répond `Access-Control-Allow-Origin: *`. Seul le fond change, la palette du Secours reste la sienne.
   Sous l'image du PDF, une ligne `secours.surf.fondCredit` cite le fond capturé (lu dans le contrôle d'attribution de
@@ -119,15 +110,11 @@ et s'il se garde hors ligne. Aucune autre URL de tuile n'est écrite dans `osmVi
 - **Texte** : l'option `attribution` de la couche (tableau ci-dessus, licence comprise). Fond IGN :
   le crédit OSM s'ajoute tant qu'au moins une tuile remplacée est gardée par la couche (compte à la pose, décompte au
   `tileunload`), puis se retire. Fond sous le plan : il reste jusqu'au changement de fond ou à l'extinction (les tuiles
-  OSM sont peintes dans les canvas, rien ne dit quand la dernière quitte l'écran), et hors ligne.
-- **Case « Masquer les crédits des cartes »** (Configuration de l'accueil › Affichage, `#loaderCreditsCartesCb`,
-  `homeConfig.js > _initCreditsCartesHome`) : décochée par défaut ; `KtaFondsCarte.masquerCredits(bool)` écrit
-  `myktamap_credits_cartes_masques_v1` ("1"/"0", try/catch), pose `html.kta-credits-masques` (effet immédiat sur les
-  cartes ouvertes, appliqué au chargement du module) et émet `kta:creditsCartesChange`. Réglage d'appareil, non exporté.
-- La case retire aussi la ligne de pied du widget de l'accueil (domaine contacté, crédit, stats du cache) : choix
-  de l'utilisateur, même si cette ligne dit quel domaine la carte contacte (décision produit).
+  OSM sont peintes dans les canvas, rien ne dit quand la dernière quitte l'écran).
+- 🔒 **Toujours visible**, sur les cartes comme au pied du widget de l'accueil : la politique d'OpenStreetMap interdit de
+  cacher le crédit derrière un réglage. Ne pas réintroduire de case pour le masquer.
 
-🛡️ `scripts/smoke/checkup-fonds-carte.js` (Vue carte V1-V8, crédits V1-V3b et P1-P5, case des crédits K1-K4, widget de
+🛡️ `scripts/smoke/checkup-fonds-carte.js` (Vue carte V1-V8, crédits V1-V3b et P1-P5, crédit jamais masquable K1, widget de
 l'accueil A1-A4, briefing Secours S1-S2 et son crédit, case décochée et incognito A5/S3-S4 : zéro requête de tuile,
 téléphone 390 px sombre et clair M1-M5 : crédit lisible sans recouvrir de bouton, bouton de sauvegarde grisé lisible),
 `checkup-fond-osm.js` F8 et F13 (fond sous le plan) : tuiles
@@ -140,15 +127,14 @@ pas `data.geopf.fr`.
 
 En mode plan, le bouton carte de la barre du haut (`#kta-refonte-counter-osm`, `refonteInterface.js`) n'ouvre **plus**
 la fenêtre Vue carte (décision produit) : il ouvre un petit panneau ancré sous lui (classes `.kta-group-flyout`, mode
-ancré, sans fond assombri) avec cinq commandes. Le panneau se ferme (✕, Échap, toucher dehors) sans éteindre le fond.
+ancré, sans fond assombri) avec quatre commandes. Le panneau se ferme (✕, Échap, toucher dehors) sans éteindre le fond.
 
 | Commande | Effet |
 |---|---|
-| Interrupteur « Fond sous le plan » | `FondOsmPlan.allumer()` / `eteindre()` : couche du fond choisi dans la carte du plan, bouton du haut en état actif (`.kta-fond-osm-actif`), crédit du fond dans le contrôle d'attribution de la carte (§ Crédit des données ; plus « © OpenStreetMap » après un remplacement d'une tuile IGN ou hors ligne) |
+| Interrupteur « Fond sous le plan » | `FondOsmPlan.allumer()` / `eteindre()` : couche du fond choisi dans la carte du plan, bouton du haut en état actif (`.kta-fond-osm-actif`), crédit du fond dans le contrôle d'attribution de la carte (§ Crédit des données ; plus « © OpenStreetMap » après un remplacement d'une tuile IGN) |
 | Fond | liste des fonds de la table (§ Fonds de carte) ; changer redessine la couche allumée (images oubliées, génération suivante) sans l'éteindre |
 | Transparence du plan (0 → 100 %, 50 % au premier usage) | opacité de l'**image du plan** seulement : `tilePane` (tuiles V2) et overlays du fond (`_ktaBaseLayers` : rendu direct et repli V2 ; `_baseTiles` : tuiles V1), **multipliée** par le curseur d'opacité de l'image principale des filtres ≡ (`FondOsmPlan.facteurPlan` lu par `tiling.js > ktaAppliquerOpacitePlanDeBase`, seule à poser l'opacité ; `rendering-leaflet.md` § Opacité des images du plan). Le fond OSM reste opaque. Éteint : le curseur des filtres seul. **Retenue par plan** (décision produit) : localStorage `myktamap_fond_osm_v1_<planId>` ("0" à "100", lecture et écriture en try/catch), purgée et transférée avec les données du plan (`planRegistry.js > purgeAssociatedData`, `transferAssociatedData` → `FondOsmPlan.retirer` / `transferer`), exportée avec le profil (`profileExportImport.js > PER_PLAN_PREFIXES`) |
 | Ma position | un `getCurrentPosition` (jamais `watchPosition`, fix de moins de 10 s accepté), mêmes garde-fous que la fenêtre (§4) : refus hors de `OsmView.getPlanGpsBbox().pad(0.5)`, bloqué en incognito, rien de persisté ni d'envoyé. Point (`.kta-fond-osm-moi`) et cercle de précision posés sur le plan par `KmzExport.gpsToPlan`, en mémoire jusqu'au plan suivant |
-| Enregistrer hors ligne | l'emprise du plan (`OsmView.getPlanGpsBbox`) dans le cache « Save Offline » partagé, par le code du bouton 💾 : `OsmTilesCache.cacheTilesForBbox(bbox, z)` (seule implémentation, `cacheVisibleTiles` y passe aussi), `z = OsmTilesCache.zoomPourBbox(bbox, 18)` = le zoom le plus fin où l'emprise tient sur z − 1, z, z + 1 sous le plafond de 200 tuiles. Grisée, raison écrite dans la commande, si OSM est coupé, en incognito, avec un fond IGN (« OSM seulement », raison complète au survol) ou hors ligne (relu aux événements `online` / `offline`). Progression « fait / total » dans la commande, fin par un toast (compte des tuiles, déjà là, échecs, plafond) ; prévient la fenêtre Vue carte (`recheckOfflineCache`) |
 
 **Rendu.** Une `L.GridLayer` en canvas (`CoucheFondOsm`), pane `ktaFondOsm` z-index 150, sous `tilePane` (200). Pour
 chaque tuile de la carte du plan : les 3 coins (pixel projeté → `map.unproject` → pixel image → `KmzExport.planToGps`
@@ -179,28 +165,21 @@ aucune requête). Le calage est relu à chaque allumage (un géoréf saisi dans 
   réponse). 🩸 Attendre la plus lente laissait le canvas invisible (fondu Leaflet) : mesuré au dézoom d'un écran PC,
   jusqu'à 300 ms de contenu dessiné mais caché, des blocs qui surgissaient d'un coup. Rendre tout de suite, vide,
   ferait retirer par Leaflet les tuiles de l'ancien zoom avant qu'il y ait de quoi les remplacer.
-- **Images** : fond IGN, d'abord la tuile IGN si le réseau est permis (en erreur : la suite d'OSM, compteur
-  `replis`) ; puis le cache « Save Offline » (`OsmTilesCache.getCachedTile`, URL `blob:` révoquée après
-  décodage), puis le réseau OSM seulement si en ligne, OSM autorisé et hors incognito ; un échec n'est pas gardé.
-  🩸 Réseau permis et cache « Save Offline » vide (compté par `getStats` à l'allumage et après « Enregistrer hors
-  ligne ») : aucune lecture IndexedDB, qui coûtait 25 à 40 ms par image au dézoom PC, avant la requête. Compte vieilli
-  (tuiles enregistrées depuis la Vue carte) : en ligne, le service worker sert l'URL depuis le même cache ; hors ligne,
-  la lecture se fait toujours.
+- **Images** : réseau seul, si en ligne, OSM autorisé et hors incognito. Fond IGN : la tuile IGN, puis celle d'OSM en cas
+  d'erreur (compteur `replis`). Un échec n'est pas gardé ; au retour du réseau, la couche se redessine.
 - **Cache RAM** (LRU d'images décodées, 256 Ko chacune) : **48 au téléphone** (≈ 12 Mo, mesure ci-dessous), **200 sur
   un PC** (≈ 50 Mo) : pointeur fin (`(pointer: fine)`), écran ≥ 1 Mpx CSS (~1280 × 800), `navigator.deviceMemory`
   ≥ 4 s'il est connu ; un appareil tactile n'y entre que si sa mémoire est connue (Chromium) : iPhone et iPad, même
   au trackpad, restent à 48. 🩸 Un écran 1920 × 1080 montre ~80 images par zoom : à 48, le dézoom vidait déjà le
-  cache et chaque rezoom redemandait tout. `etat().cacheRam` dit le plafond retenu. 🩸 Sans réseau permis, une tuile absente à son zoom est prise dans une tuile enregistrée
-  jusqu'à 6 zooms plus large (morceau agrandi, `drawImage` sur un rectangle source) : « Enregistrer hors ligne » ne
-  garde que 3 zooms, le fond serait vide à tous les autres. Éteindre coupe les images en vol (`src = ""`), vide le cache, remet chaque canvas à 0 × 0
+  cache et chaque rezoom redemandait tout. `etat().cacheRam` dit le plafond retenu. Éteindre coupe les images en vol (`src = ""`), vide le cache, remet chaque canvas à 0 × 0
   (`tileunload` : iOS ne rend sa mémoire qu'ainsi).
 
 **Gates.** Bouton grisé (`.kta-fond-osm-indispo`, bordure pointillée, raison en `title` et en toast au toucher) sans
 géoréf effectif (`OsmView.getGeorefEffectif`, même cascade que la fenêtre, §2.2). Allumer est refusé avec un message
 si OSM est coupé (`OsmView.isOptedIn`, `ktaAlerte`) ou en incognito (toast) ; couper OSM pendant que le fond est
 affiché l'éteint (`kta:osmOptInChange`). Hors ligne : un toast à l'allumage, une phrase d'état en tête du panneau
-(`fondosm.horsLigne`, ou `fondscarte.horsLigne.fondIgn` avec un fond IGN ; `.kta-tx-warn`, relue aux événements
-`online` / `offline` sans rouvrir), tuiles OSM enregistrées seulement.
+(`fondosm.horsLigne`, `.kta-tx-warn`, relue aux événements
+`online` / `offline` sans rouvrir), fond vide.
 
 **À chaque plan ouvert** (décision produit) : interrupteur éteint (`mktm:plan-ferme`, `mktm:plan-pret`, et le polling
 2 s du bouton détecte une carte remplacée), point « Ma position » effacé ; la transparence, elle, reprend la valeur
@@ -287,8 +266,7 @@ consommateurs, tout de suite et au rechargement :
   écrit le localStorage, `PLAN_CONFIG.plan.georef` **en mémoire** (plan ouvert) et l'entrée du registre qui
   porte un géoréf (accueil), puis émet `kta:georefChange { planId }`. Le fond OSM allumé recalcule sa
   transformation et se redessine sans être rallumé (`fondOsmPlan.js > _surCalage`, « Ma position » posée avec
-  l'ancien calage retirée) ; `osmView.js` oublie sa projection mémorisée (emprise de « Ma position » et
-  d'« Enregistrer hors ligne »).
+  l'ancien calage retirée) ; `osmView.js` oublie sa projection mémorisée (emprise de « Ma position »).
 - **Chargement** (`main.js > _propagerGeorefVersKmzExport`) : localStorage vide → rempli depuis `plan.georef`
   (objet ENTIER) ; calage local valide (A, B et C dans le plan, transformation calculable) et différent →
   il remplace `plan.georef` en mémoire (le ZIP n'est pas réécrit) ; calage local périmé (point hors du plan :
@@ -689,7 +667,7 @@ Preuve : `scripts/smoke/checkup-accueil-fiche-poi.js` (Chromium et WebKit, 1024 
 
 | Aspect | Comportement |
 |---|---|
-| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON (défaut depuis v1.90.2), `"0"` = refus jamais réécrasé. **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré : il ne coupait que le préchargement des tuiles) |
+| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON (défaut depuis v1.90.2), `"0"` = refus jamais réécrasé. **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré) |
 | Pas opt-in | Modale : alert pédagogique / Widget HOME : colonne masquée |
 | Incognito | `IncognitoMode.isActive()` — Modale : toast warn / Widget HOME : `_renderIncognito` |
 | Hors-ligne navigator | Both : message "📴 Hors-ligne" |
@@ -699,7 +677,7 @@ Preuve : `scripts/smoke/checkup-accueil-fiche-poi.js` (Chromium et WebKit, 1024 
 | **Bouton « 📍 Moi » (v1.40.18)** | `navigator.geolocation.getCurrentPosition` — 1 fix ponctuel à la demande user, JAMAIS `watchPosition`. Permission OS demandée à la demande (pas au boot). Marker + cercle accuracy en RAM only — JAMAIS persistés en LS/IDB/cookie, JAMAIS envoyés réseau. Reset au close modale, au refresh widget et à l'ouverture d'un plan (réponse tardive ignorée, cf §9 Fermeture des outils). Présent dans osmView (`_showMyGpsPositionOsm` + state `_myGpsMarker` / `_myGpsAccuracyCircle`) et dans osmHomePreview (`_showMyGpsPositionHome` + state `_myGpsMarkerHome` / `_myGpsAccuracyCircleHome`). |
 | **Gating incognito** | Widget HOME : helper `_isIncognitoOn` (parité modale) + renderer `_renderIncognito` appelé AVANT `_renderOffline` au `mount()`. Bouton GPS : désactivé visuellement (`disabled` attribute) au build modale si incognito au moment du `open()` + early return runtime dans `_showMyGpsPositionOsm` / `_showMyGpsPositionHome` (toast warn) pour le cas où l'user passe en incognito PENDANT que la modale est ouverte. `check-osm-defaut.js` §5 bis **exécute** la garde avec le vrai module incognito. `navigator.onLine === false` ne bloque PAS le GPS (le GPS device marche sans Internet). |
 | **Header Permissions-Policy requis (v1.40.20)** | ⚠️ Pour que `navigator.geolocation.getCurrentPosition` fonctionne, le header serveur DOIT autoriser `geolocation=(self)`. Le default Nginx restrictif `geolocation=()` (en place v1.0 → v1.40.19) rejette l'API AVANT le prompt OS avec `crbug.com/414348233`. Configs mises à jour : `docs/nginx-csp-config.conf` (prod, ligne 141) + `docker/nginx-docker.conf` (self-host Docker, ligne 116). Cohérent avec `microphone=(self)` qui existait déjà pour la commande vocale E1. Déploiement prod = manuel par KARMA (FTP / redémarrage Nginx). |
-| **Garde-fou GPS hors champ plan (v1.40.21)** | Helpers `_getPlanGpsBbox()` (modale) / `_getPlanGpsBboxHome()` (widget) : projettent les 4 coins du plan via `_proj` + dims `imageWidth/Height` → `L.latLngBounds`. Au moment du fix GPS reçu, on étend la bbox via `bounds.pad(0.5)` (+50% chaque côté, marge généreuse) puis check `padded.contains([lat, lng])`. Si hors → toast warn avec distance Haversine au centre + console log + **pas de marker affiché** (privacy : aucune trace visuelle si user à des km du plan supposé). Si bbox impossible à calculer (dims manquantes, georef absente) → fallback safe : on autorise (= comportement v1.40.18-20 préservé). Marge `0.5` choisie pour être permissive : un fix à la frontière du plan reste accepté, seul un vrai "ailleurs" (autre ville, autre pays) déclenche le refus. |
+| **« Moi » loin du plan** | Emprise = 4 coins du plan projetés, élargie de moitié (`bounds.pad(0.5)`) ; incalculable = position affichée. **Vue carte et fond sous le plan** (cartes d'un seul plan) : au-delà, message avec la distance, pas de marqueur. **Carte de l'accueil** (`_showMyGpsPositionHome`) : position toujours montrée, la bulle dit la distance au plan sélectionné (`osm_home.gps.loinDuPlan`) — cette carte sert aussi à l'outil Sous-sol, n'importe où. |
 | **Popups POI cliquables widget HOME (v1.40.22)** | Fix CSS `overflow: hidden` → `overflow: visible` sur `.kta-osm-home-content` qui clippait silencieusement les popups Leaflet. Bouton `bindPopup` enrichi : `autoPan: true` + `autoPanPaddingTopLeft: L.point(20, 60)` + `maxWidth: 240` + `className: "kta-osm-popup"` pour activer auto-pan + clamp largeur + style charte. Idem modale OsmView (className + autoPan + maxWidth: 280). |
 | **Style popup POI charte dark (v1.40.22)** | Nouvelle classe CSS `.leaflet-popup.kta-osm-popup` (~60 lignes dans `style.css`) qui override le default Leaflet (fond blanc) pour appliquer la charte sombre : fond `#1a1f2e`, bordure `rgba(244, 197, 66, 0.35)` accent jaune, box-shadow soft, border-radius 8px, nom POI en `#f4c542`, close button discret. Variant `body.kta-theme-light` : fond `--kta-light-bg-elevated` + accent or sombre `#8b6a14`. Appliqué partout via le `className` passé au `bindPopup` (modale + widget HOME). |
 | **Modale Vue carte élargie WQHD/4K (v1.40.22)** | `max-width: 1200px → 1800px` + `height: 90vh → 92vh` côté `_buildModal()` osmView.js ligne 1028. En WQHD (2560×1440) la modale passe de 47% → 70% de la largeur écran. En 4K (3840) elle reste plafonnée à 1800px (le `width: 96vw` ne s'applique plus) — acceptable car 1800px reste large. Pas de breakpoint mobile à toucher (`96vw` gère). |
@@ -831,179 +809,20 @@ Voir `add-icon-tag` skill pour les 7 sites à toucher. Particularité : icône S
 
 ---
 
-## 8. Cache OSM offline (v1.43.0)
+## 8. Pas de fond de carte hors ligne
 
-### 8.1 Vue d'ensemble
+🔒 Aucune tuile n'est enregistrée, ni OSM ni IGN : hors ligne, la Vue carte ne s'ouvre pas (`osm.open.offline`), le widget
+de l'accueil montre « Hors-ligne » et le fond sous le plan reste vide. La
+[politique des tuiles d'OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/) interdit l'usage hors ligne de
+`tile.openstreetmap.org` et tout bouton de téléchargement, quel que soit le nombre de tuiles, et permet de bloquer
+l'app sans préavis. Ne pas réintroduire de réserve de tuiles OSM.
 
-Permet à l'utilisateur de **précharger les tuiles `tile.openstreetmap.org`** correspondant à la vue actuelle, afin de garder la Vue carte consultable **hors-ligne** (typique : descente en cata, terrain sans réseau). Disponible dans 3 contextes UI partageant le **même store IndexedDB** :
+**Ancienne réserve** : `fondsCarte.js > _retirerTuilesEnregistrees`, 3 s après le chargement, supprime la base
+`myktamap_osm_tiles` des appareils qui l'ont encore, avec un message (`fondscarte.horsLigne.retire`) si elle contenait
+des tuiles, et la clé de l'ancienne case des crédits. La base reste nommée dans `interfaceMaintenance.js` (tout
+réinitialiser).
 
-| Contexte | Bouton UI | Module |
-|---|---|---|
-| Modale Vue carte (plan georef, ouverte par le Mode Secours) | Bandeau « 💾 Cacher offline » | `osmView.js` |
-| Widget Vue carte HOME | Bandeau compact « 💾 » | `osmHomePreview.js` |
-| Mode Secours (icône 🌍) | Hérite modale Vue carte (même bouton) | `secoursMode.js` → `OsmView.open` |
-| Fond OSM sous le plan (mode plan) | « Enregistrer hors ligne » du panneau (emprise du plan) ; il **lit** ce cache, et hors ligne ne lit que lui | `fondOsmPlan.js` |
-
-### 8.2 Architecture modules
-
-```
-js/osmTilesCache.js (NOUVEAU, ~280 lignes)
-  ├─ IDB : "myktamap_osm_tiles" (DB v1) > store "tiles" { key: "z/x/y", blob: Blob, addedAt: ISO }
-  ├─ API : init() / cacheVisibleTiles(map, opts) / getCachedTile(z,x,y) / hasCachedTile /
-  │        getStats() / hasCacheForBbox(bbox, zoom) / clear() / enumerateTilesForBbox(bbox, zoom)
-  ├─ Helpers : _lat2tileY / _lng2tileX (slippy tilenames OSM convention)
-  └─ Constantes : MAX_TILES_PER_CACHE = 200 (politique OSM)
-
-sw.js (modifié)
-  └─ fetch handler : si URL match tile.openstreetmap.org/{z}/{x}/{y}.png
-     ├─ _osmTilesCacheLookup(z,x,y) → ouvre IDB local, retourne Blob ou null
-     ├─ hit → new Response(blob, {200, Content-Type:image/png, X-OSM-Cache:hit})
-     └─ miss → fetch réseau normal (fallback offline = 504)
-
-js/osmView.js (modifié)
-  ├─ Bouton bandeau "#kta-osm-cache-btn" + span stats "#kta-osm-cache-stats"
-  ├─ _runCacheOsmTiles(btn) → cacheVisibleTiles(_osmMap, {onProgress})
-  ├─ _refreshOsmCacheStats() → affiche stats dans bandeau
-  ├─ _planHasCachedTiles (bool sync) + _recheckCachedForCurrentPlan() (async)
-  ├─ _isOnlineOrCached() = _isOnline() OR _planHasCachedTiles
-  └─ isAvailable() utilise _isOnlineOrCached → autorise ouverture offline si cache présent
-  Exposé : window.OsmView.recheckOfflineCache
-
-js/osmHomePreview.js (modifié)
-  ├─ Bouton "#ktaOsmHomeCacheBtn" + span "#ktaOsmHomeCacheStats" dans footer
-  ├─ _runCacheTilesHome() / _refreshCacheStatsHome()
-  └─ Après cache → notifie OsmView.recheckOfflineCache() (sync gate offline modale)
-
-index.html : <script src="js/osmTilesCache.js" defer> AVANT osmView.js / osmHomePreview.js
-sw.js > ASSETS_TO_CACHE : ./js/osmTilesCache.js
-```
-
-### 8.3 API `window.OsmTilesCache`
-
-```js
-window.OsmTilesCache = {
-  init,                    // Promise<IDBDatabase> — idempotent
-  cacheVisibleTiles,       // (map, {onProgress, zoomDelta=1}) → Promise<{cached, skipped, total}>
-  cacheTilesForBbox,       // (bbox, zoom, {onProgress}) : même chose sur une bbox (seule implémentation)
-  zoomPourBbox,            // (bbox, zMax) → zoom le plus fin où la bbox tient sur 3 zooms sous 200 tuiles
-  getCachedTile,           // (z, x, y) → Promise<Blob|null>
-  hasCachedTile,           // (z, x, y) → Promise<boolean>
-  getStats,                // () → Promise<{count, sizeBytes, oldest, newest}>
-  hasCacheForBbox,         // (bbox: L.LatLngBounds, zoom: number) → Promise<boolean>
-  clear,                   // () → Promise<void>
-  enumerateTilesForBbox    // (bbox, zoom) → Array<{z, x, y}> (utilitaire, sync)
-}
-```
-
-**`cacheVisibleTiles(map, opts)`** : itère sur 3 niveaux de zoom (`zoomActuel - 1`, `zoomActuel`, `zoomActuel + 1`), énumère les tuiles couvrant `map.getBounds()`, plafonne à `MAX_TILES_PER_CACHE = 200` (politique OSM tile usage). Pour chaque tuile : skip si déjà en IDB, sinon `fetch()` puis `idb.put({key, blob, addedAt})`. Progress callback à chaque tuile pour mettre à jour le bouton.
-
-### 8.4 Service Worker — interception transparente
-
-Le SW intercepte les requêtes `tile.openstreetmap.org/{z}/{x}/{y}.png` **avant** qu'elles ne partent sur le réseau :
-
-```js
-// sw.js : fetch handler
-if (/tile\.openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)\.png/.test(url)) {
-  const [, z, x, y] = url.match(...);
-  const cachedBlob = await _osmTilesCacheLookup(z, x, y);
-  if (cachedBlob) {
-    return new Response(cachedBlob, {
-      status: 200,
-      headers: { "Content-Type": "image/png", "X-OSM-Cache": "hit" }
-    });
-  }
-  return fetch(event.request);  // offline = 504 natif Leaflet
-}
-```
-
-Bénéfices :
-- **Zéro modification Leaflet** : `L.tileLayer` continue de demander `tile.openstreetmap.org/...` comme avant
-- **Transparence offline** : si la tuile est en IDB → servie instantanément ; sinon réseau ; sinon 504 (placeholder Leaflet)
-- **Header `X-OSM-Cache: hit`** pour debug DevTools
-
-### 8.5 Gate offline (autoriser ouverture sans réseau)
-
-Avant v1.43.0, `OsmView.isAvailable()` bloquait l'ouverture si `navigator.onLine === false`. Désormais :
-
-```js
-async function _isOnlineOrCached() {
-  if (_isOnline()) return true;
-  // Hors-ligne : tente d'ouvrir si on a déjà des tuiles cachées pour ce plan
-  return _planHasCachedTiles;
-}
-```
-
-`_planHasCachedTiles` est un **bool synchrone** (state local) recalculé par `_recheckCachedForCurrentPlan()` qui appelle `hasCacheForBbox(planBbox, baselineZoom)`. Lancé :
-- Au chargement d'un plan georef
-- Après chaque clic « 💾 Cacher offline » (modale ou widget HOME)
-- Sur demande externe via `window.OsmView.recheckOfflineCache()`
-
-Pattern **sync gate + async refresh** : permet à `isAvailable()` de rester synchrone pour les callers (notamment widget HOME et Mode Secours), tout en restant cohérent avec l'état IDB.
-
-### 8.6 Privacy & politique OSM
-
-| Aspect | Comportement |
-|---|---|
-| Surface réseau | Aucune nouvelle URL — uniquement les `GET https://tile.openstreetmap.org/{z}/{x}/{y}.png` existants, juste pré-déclenchés au moment du clic « Cacher » |
-| Cache local | 100% client (IndexedDB local), jamais transmis ni synchronisé |
-| Politique OSM | ⚠️ **Non conforme** au [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) : il interdit l'usage hors ligne de `tile.openstreetmap.org` et les boutons « télécharger pour le hors-ligne », quel que soit le nombre de tuiles (ici 200 par clic au plus, 3 niveaux de zoom), et permet de bloquer l'app sans préavis. Même texte : le crédit ne doit pas pouvoir être masqué, or la case « Masquer les crédits des cartes » le fait. Décision à prendre : `docs/BACKLOG.md`, `osm-regles-tuiles` |
-| Cookies / tracking | Idem que sans cache : `crossOrigin: true` mais pas de credentials |
-| Opt-in refusé / Incognito | Le bouton « Cacher » vit dans la carte Vue carte : sans opt-in ou en incognito, la carte ne s'ouvre pas, donc aucun préchargement possible |
-
-### 8.7 Pièges & conventions
-
-⚠️ **Ordre de chargement** : `osmTilesCache.js` DOIT être chargé AVANT `osmView.js` et `osmHomePreview.js` dans `index.html` (sinon `window.OsmTilesCache` undefined au boot de la modale/widget).
-
-⚠️ **Service Worker activation** : après mise à jour du SW (`CACHE_NAME` bumpé), l'utilisateur DOIT rafraîchir/relancer la PWA pour que le nouveau fetch handler (interception OSM) soit actif. Avant ça, le cache IDB se remplit normalement mais les tuiles ne sont pas servies depuis l'IDB.
-
-⚠️ **Slippy tilenames OSM** : convention `z/x/y` avec `y` top-down ([wiki OSM](https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames)). Helpers `_lat2tileY` / `_lng2tileX` collés sur cette convention. Si on étend à d'autres providers (Mapbox, MapTiler…), vérifier leur convention de tile y (certains utilisent TMS bottom-up).
-
-⚠️ **Pas de TTL / LRU** sur le cache IDB v1.43.0 — l'user gère manuellement via bouton « Vider cache » futur (ou via DevTools). Acceptable car volume borné par `MAX_TILES_PER_CACHE = 200` par clic et l'user choisit explicitement quoi cacher.
-
-⚠️ **`hasCacheForBbox` est approximatif** : il vérifie que la bbox est couverte au zoom baseline (= au moment où l'utilisateur a cliqué « Cacher »). Si l'user a caché à un zoom différent de la bbox du plan, le gate peut renvoyer faux négatif → l'ouverture offline est refusée alors que des tuiles existent. Compromis acceptable car simple à debug ("tu n'as pas caché ce plan"). **→ Levé en v1.43.6 via mode any-zoom (cf §8.8)**.
-
-### 8.8 Évolution v1.43.1 → v1.43.8 — fixes & robustesse
-
-Suite à la sortie de v1.43.0, 8 patches successifs ont consolidé la feature (gates, UX, SW robustness, faux-négatifs offline). Récap :
-
-| Version | Sujet | Cause racine | Fix |
-|---|---|---|---|
-| **v1.43.1** | Gate offline async | `_isOnlineOrCached()` lisait `_planHasCachedTiles` au boot AVANT que `_recheckCachedForCurrentPlan()` ne se soit résolu → flag stale → ouverture refusée même avec cache présent | `open()` rendu async + `await _recheckCachedForCurrentPlan()` JIT juste avant le gate (recheck systématique au moment du clic, plus de course IDB) |
-| **v1.43.2** | Refresh immédiat bouton 🌍 | Toggle opt-in OSM via Configuration mettait à jour le LS, mais le bouton Vue carte dans la map mode ne s'actualisait qu'au polling 2s suivant → ressentait laggy | Dispatch event `kta:osmOptInChange` chaque fois que `setOptedIn()` mute le flag + listener côté `main.js` qui appelle `_refreshOsmButton()` → refresh < 16ms |
-| **v1.43.3** | Widget HOME — overlay « plan non caché » | Le widget HOME affichait OSM même si l'utilisateur n'avait jamais caché le plan sélectionné → en mode avion = tuiles cassées sans feedback | Ajout flag `_anyCachePresent` + overlay pédagogique « 📴 Plan non caché — clique 💾 pour télécharger » via `hasCacheForBbox(bboxA↔B)`. **Cache global partagé** : un plan A caché côté modale OSM est automatiquement détecté par le widget HOME (et inversement) |
-| **v1.43.4** | UX position bouton | Bouton « 💾 » au milieu du bandeau, peu visible | Repositionnement juste après « 📍 Moi » (groupe d'actions utilisateur) |
-| **v1.43.5** | SW robustesse | Pertes réseau intermittentes au moment de l'install du SW → certains assets critiques de l'app shell loupés silencieusement → boot cassé hors-ligne ensuite | Ajout `CRITICAL_APP_SHELL` (sous-ensemble obligatoire) + helper `_cacheWithRetry` (3 essais avec backoff) au moment de l'install + **self-heal au `activate`** : si un asset critique manque, on retente avant d'autoriser le SW à servir |
-| **v1.43.6** | `hasCacheForBbox` any-zoom | Le hardcode `zoom=14` faisait des faux-négatifs : si l'user avait caché à zoom 12 ou 16 (selon `getBoundsZoom`), `hasCacheForBbox` cherchait à 14 et renvoyait false → gate offline refusait l'ouverture | Signature étendue `hasCacheForBbox(bbox, zoom?)` : si zoom omis, on scanne 10→18 sur le **centre de la bbox** et on renvoie true au premier hit. Levée du compromis §8.7 |
-| **v1.43.7** | Bypass `_pingThenOpen` | En mode avion, `_pingThenOpen()` (timeout 5s vers `ping.html`) affichait le toast « Internet ne répond pas » avant l'ouverture, alors qu'on a explicitement un cache local exploitable | Si `_planHasCachedTiles === true` → bypass complet du ping, on ouvre direct. Cohérent avec la sémantique « cache présent = autorisé même offline » |
-| **v1.43.8** | UX i18n label | « Cacher offline » = jargon FR ambigü (verbe « cacher » au sens dissimuler) | Renommage en **« Save Offline »** (terme international compris partout, partagé avec la convention Google Maps / OSM Editor) |
-
-### 8.9 Garanties d'isolation cache global
-
-KARMA : *« si je cache Paris depuis la modale, et que j'ouvre Lyon depuis le widget HOME, est-ce que je risque de voir les tuiles parisiennes ? »*. Réponse : **non**, voici pourquoi.
-
-**Le store IDB est GLOBAL (un seul store `tiles`)** :
-- Pas de partitionnement par `planId`
-- Une seule DB `myktamap_osm_tiles` partagée entre modale, widget HOME, Mode Secours
-
-**MAIS l'isolation est NATURELLE via l'indexation `z/x/y` géographique** :
-
-```
-Clé IDB = "z/x/y" (slippy tilenames OSM, EPSG:3857)
-  ├─ Plan Paris (lat ~48.85, lng ~2.35) → tuiles z=14, x∈[8290..8294], y∈[5635..5639]
-  ├─ Plan Lyon  (lat ~45.75, lng ~4.85) → tuiles z=14, x∈[8388..8392], y∈[5817..5821]
-  └─ Plan NYC   (lat ~40.71, lng ~-74)  → tuiles z=14, x∈[4824..4828], y∈[6157..6161]
-
-→ Clés disjointes par construction (positions géographiques différentes)
-→ Aucune collision possible, aucune fuite cross-plan
-```
-
-**Bénéfices concrets** :
-- ✅ **Dédup automatique** si 2 plans overlap géographiquement (e.g. deux plans dans Paris) → 1 seule copie de la tuile partagée
-- ✅ **Cacher depuis modale OSM = visible depuis widget Home** (et vice-versa) — c'est ce que KARMA voulait, et c'est ce qui rend la feature « universelle » (peu importe d'où l'user déclenche le cache, ça profite à tous les contextes Vue carte)
-- ✅ **Pas de gestion de "qui possède quoi"** côté code : chaque plan demande ses tuiles via `hasCacheForBbox(planBbox)`, et la réponse dépend uniquement de la couverture géographique réelle
-
-**Limite** : pas de mécanisme « purge tuiles d'un plan spécifique » (volontaire — on purge tout via `clear()` ou rien). Si un user veut nettoyer les tuiles parisiennes après avoir supprimé son plan Paris, il faut « Vider le cache » global. Acceptable car les tuiles OSM sont publiques (pas de risque privacy) et borné (200 max par clic).
-
+Piste ouverte : la licence de l'IGN permet la réutilisation, un fond hors ligne IGN serait à étudier (`docs/IDEES.md`).
 
 ## 🔎 Mode OSM — lot 1 : recherche locale + sémantique « mode » (v1.70.0)
 

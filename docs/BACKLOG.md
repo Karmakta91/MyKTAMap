@@ -46,9 +46,9 @@
   · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
 
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lot 1 fait (carte de l'accueil et tuile
-  Outils, Mode Développeur seulement). Restent la ligne CSP `connect-src` du serveur, sans laquelle rien n'arrive,
-  l'ouverture à tous (`OUVERT_A_TOUS`) et le lot 2, mode plan : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: poser la CSP sur dev, essayer sur iPhone et PC · fini: lots 1 et 2 sur dev, ouverture
+  Outils, Mode Développeur seulement) ; marche sur le pro (essai du 26/12/2026). Restent la CSP de dev et de
+  myktamap.fr, l'ouverture à tous (`OUVERT_A_TOUS`) et le lot 2, mode plan : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: poser la CSP sur dev et myktamap.fr, dire si on ouvre à tous · fini: lots 1 et 2 sur dev, ouverture
   à tous · depuis: 26/12/2026 · taille: L · lot: sous-sol-osm · id: sous-sol-brgm`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
@@ -56,12 +56,6 @@
   le correctif du 25/12 ; eau qui déborde d'un creux, creux en L, Noyée à cheval sur un creux.
   `qui: KARMA · action: tester sur dev.myktamap.fr et dire ce qui reste faux · fini: chaque point validé ou rouvert en
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
-
-- **Fond OpenStreetMap : deux écarts aux règles du serveur de tuiles** — ✅ vérifié le 26/12/2026 : la case « Masquer
-  les crédits des cartes » et l'enregistrement hors ligne sont interdits par la Tile Usage Policy (blocage possible
-  sans préavis) : `docs/architecture/vue-osm.md` § 8.6.
-  `qui: KARMA · action: trancher les deux (retirer la case ; remplacer le hors-ligne, par le plan IGN par exemple) ·
-  fini: app conforme · depuis: 26/12/2026 · taille: M · id: osm-regles-tuiles`
 
 ## Ensuite
 
@@ -133,6 +127,11 @@
   en 2D, checkup vert · depuis: 02/12/2026 · taille: M · id: vue3d-rejouer-sortie · après: tracker-precision-pas`
 
 ## Entrant
+
+- **Carte de l'accueil en grand sur iPad, app en fenêtre** — ✅ vu sur une capture (26/12/2026) : les trois pastilles de
+  fenêtre d'iPadOS cachent le titre « Vue carte », et des lignes sombres suivent les bords des tuiles du fond.
+  🔬 zoom fractionnaire pour les lignes, comme le liseré déjà traité sous le plan (fondOsmPlan.js > _poserTuile).
+  `id: carte-accueil-ipad-fenetre`
 
 - **Réglages de niveaux propres à chaque appareil** — ✅ vérifié (26/12/2026) : sols, hauteurs et planchers saisis ne
   quittent pas l'appareil ; ailleurs, la même eau devient une nappe plate (vue3dEau.js > _fondEau), sans rien dire. À

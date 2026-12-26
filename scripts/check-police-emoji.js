@@ -165,7 +165,7 @@ const PLAFOND_HTML = {
   "js/majPlan.js": { "📊": 1 },
   "js/memInspector.js": { "⚠": 8, "ℹ": 1 },
   "js/oomGuard.js": { "⚠": 2 },
-  "js/osmHomePreview.js": { "📦": 1, "📁": 1 },
+  "js/osmHomePreview.js": { "📁": 1 },
   "js/planDenylist.js": { "⛔": 1, "⚠": 1, "📦": 1 },
   "js/profileExportImport.js": { "⏳": 1, "❌": 1, "⚠": 1 },
   "js/profondeurNiveaux.js": { "⚠": 2 },

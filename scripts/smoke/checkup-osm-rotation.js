@@ -366,12 +366,15 @@ async function testerWidget(nav) {
       let ouverte = null;
       m.eachLayer(function (l) { if (l instanceof L.Marker && l.isPopupOpen && l.isPopupOpen()) ouverte = L.stamp(l); });
       const w = m.getContainer().querySelector(".leaflet-popup-content-wrapper");
-      return { ouverte: ouverte, attendu: pid, t: w ? getComputedStyle(w).transform : null,
+      // Au téléphone, la fiche s'ouvre dans une fenêtre hors de la carte (js/fichePleinEcran.js), droite d'elle-même.
+      const fen = document.querySelector(".kta-fiche-modale .kta-popup-point");
+      return { fenetre: !!fen && fen.getClientRects().length > 0, ouverte: ouverte, attendu: pid, t: w ? getComputedStyle(w).transform : null,
                b: window.OsmHomePreview.getRotation().getBearing() };
     }, poi.id);
     bulle.angle = angleMatrice(bulle.t);
     verifier(bulle.ouverte === bulle.attendu, "toucher d'un POI sous rotation : SA bulle s'ouvre", bulle);
-    verifier(bulle.angle !== null && Math.abs(bulle.angle + bulle.b) < 1, "bulle contre-tournée (droite à l'écran)", bulle);
+    verifier(bulle.fenetre || (bulle.angle !== null && Math.abs(bulle.angle + bulle.b) < 1),
+      "fiche droite à l'écran (fenêtre au téléphone, sinon bulle contre-tournée)", bulle);
     await page.evaluate(function () { window.__acc.closePopup(); });
   }
 
@@ -606,10 +609,12 @@ async function testerWidget(nav) {
     // Pixels : seules les tuiles du plan restent visibles, opaques.
     // 🩸 Le crédit des données (coin bas droit de la fenêtre) couvre le coin bas droit : masqué le temps de la capture.
     const coinsMagenta = async function () {
-      await page.evaluate(function () { document.documentElement.classList.add("kta-credits-masques"); });
+      await page.evaluate(function () {
+        document.querySelectorAll(".leaflet-control-attribution").forEach(function (a) { a.style.visibility = "hidden"; });
+      });
       const shot = await page.screenshot();
       await page.evaluate(function () {
-        if (!window.KtaFondsCarte.creditsMasques()) document.documentElement.classList.remove("kta-credits-masques");
+        document.querySelectorAll(".leaflet-control-attribution").forEach(function (a) { a.style.visibility = ""; });
       });
       return page.evaluate(async function (d) {
         const img = await new Promise(function (res, rej) { const i = new Image(); i.onload = function () { res(i); }; i.onerror = rej; i.src = "data:image/png;base64," + d.b64; });

@@ -256,7 +256,7 @@ Chaque appel est **loggué** dans un **buffer circulaire de 500 entries** (RAM u
 
 ⚠️ Angle mort assumé : les images posées par Leaflet (`<img>` des tuiles OSM de la Vue OSM) ne passent par aucune de ces API — elles n'apparaissent pas dans le journal, seulement dans F12 → Réseau. La doc utilisateur (NETWORK_AUDIT) le dit.
 
-**Pas de mode de blocage côté client.** Les tiers que l'app peut contacter : les fonds de carte (`tile.openstreetmap.org`, `data.geopf.fr` si un fond IGN est choisi), coupés par la case 🗺️ Vue OSM (`OsmView.isOptedIn`, clé `myktamap_osm_view_opt_in`), et l'outil Sous-sol (`geoservices.brgm.fr`, `data.geopf.fr`), derrière sa propre case et sa porte unique (`js/sousSolDonnees.js > _porte`, clé `myktamap_sous_sol_opt_in_v1`, accord demandé avant le premier envoi, garde-fou `check-sous-sol.js`). Le mode incognito (`IncognitoMode.isActive()`) coupe tout. Un ancien « mode hors-ligne strict » (interception + rejet des requêtes non same-origin) a été retiré : il ne coupait en pratique que le préchargement des tuiles OSM (`osmTilesCache.js`, alors seul `fetch` cross-origin), ses autres gardes appelaient une fonction jamais définie. Ne pas le réintroduire sans un besoin qu'un `<img>` ne contourne pas.
+**Pas de mode de blocage côté client.** Les tiers que l'app peut contacter : les fonds de carte (`tile.openstreetmap.org`, `data.geopf.fr` si un fond IGN est choisi), coupés par la case 🗺️ Vue OSM (`OsmView.isOptedIn`, clé `myktamap_osm_view_opt_in`), et l'outil Sous-sol (`geoservices.brgm.fr`, `data.geopf.fr`), derrière sa propre case et sa porte unique (`js/sousSolDonnees.js > _porte`, clé `myktamap_sous_sol_opt_in_v1`, accord demandé avant le premier envoi, garde-fou `check-sous-sol.js`). Le mode incognito (`IncognitoMode.isActive()`) coupe tout. Un ancien « mode hors-ligne strict » (interception + rejet des requêtes non same-origin) a été retiré : il ne coupait en pratique que un préchargement de tuiles OSM, lui aussi retiré, ses autres gardes appelaient une fonction jamais définie. Ne pas le réintroduire sans un besoin qu'un `<img>` ne contourne pas.
 
 #### 40.2 Origines attendues (visibles côté UI)
 
@@ -324,7 +324,7 @@ La classe `.kta-net-paranoia-toggle` (nom historique) est la case à cocher gén
 | `local-blob` / `local-data` | `blob:` / `data:` | gris |
 | `unknown` | erreur de parsing URL | gris |
 
-Aide visuelle pour repérer rapidement les anomalies dans le journal (toute catégorie `external` devrait alarmer — seuls le préchargement « 💾 Save Offline » de tuiles OSM et l'outil Sous-sol en produisent légitimement).
+Aide visuelle pour repérer rapidement les anomalies dans le journal (toute catégorie `external` devrait alarmer — seul l'outil Sous-sol en produit légitimement).
 
 #### 40.6 Nouvelles API réseau
 

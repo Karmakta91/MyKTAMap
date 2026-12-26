@@ -503,7 +503,6 @@ const ASSETS_TO_CACHE = [
   "./js/planRegistry.js",
   "./js/planDenylist.js",
   "./js/fondsCarte.js",
-  "./js/osmTilesCache.js",
   "./js/sessionPersist.js",
   "./js/journal.js",
   "./js/journalUi.js",
@@ -1238,37 +1237,6 @@ function _scheduleEviction() {
   try { setTimeout(_run, 30000); } catch(e) { _run(); }
 }
 
-// Helper IDB lookup pour OSM tiles cache (cf js/osmTilesCache.js).
-// Doit être appelé depuis le fetch handler. Retourne Promise<Blob | null>.
-// IDB ouvert à chaque appel (overhead minime — IDB est rapide pour lookup
-// par primary key). Pas de cache mémoire pour éviter divergence avec
-// l'IDB modifié côté app.
-function _osmTilesCacheLookup(z, x, y) {
-  return new Promise(function(resolve) {
-    if (!self.indexedDB) { resolve(null); return; }
-    let req;
-    try { req = self.indexedDB.open("myktamap_osm_tiles", 1); }
-    catch(e) { resolve(null); return; }
-    req.onerror = function() { resolve(null); };
-    req.onsuccess = function() {
-      const db = req.result;
-      if (!db.objectStoreNames.contains("tiles")) { resolve(null); return; }
-      try {
-        const tx  = db.transaction("tiles", "readonly");
-        const st  = tx.objectStore("tiles");
-        const get = st.get(z + "/" + x + "/" + y);
-        get.onsuccess = function() {
-          const rec = get.result;
-          resolve(rec && rec.blob ? rec.blob : null);
-        };
-        get.onerror = function() { resolve(null); };
-      } catch(e) { resolve(null); }
-    };
-    // Pas d'upgradeneeded ici : si la DB n'existe pas encore (= jamais
-    // d'écriture côté app), on retourne juste null (miss).
-  });
-}
-
 // =========================
 // INSTALL LOG DB (SwInspector V2)
 // =========================
@@ -1567,7 +1535,7 @@ self.addEventListener("fetch", (event) => {
   // centaines d'entrées comptées dans le plafond du cache de l'app.
   // Même sortie pour l'outil Sous-sol (BRGM, recherche de ville et altitude IGN) : ses zones gardées vivent dans sa
   // base (js/sousSolDonnees.js), et rien d'une zone cherchée ne doit rester dans CACHE_NAME.
-  if (/^https?:\/\/(?:data\.geopf|geoservices\.brgm)\.fr\//i.test(reqUrl)) return;
+  if (/^https?:\/\/(?:data\.geopf\.fr|geoservices\.brgm\.fr|(?:[a-z]+\.)?tile\.openstreetmap\.org)\//i.test(reqUrl)) return;
 
   // PLAN ZIP DÉCLARÉ PAR L'INDEX (`"zip": "data/x.zip"`) : RÉSEAU SEUL.
   // Le hors-ligne d'un tel plan est la copie gardée en IndexedDB (PlanRegistry.saveBlob),
@@ -1643,45 +1611,6 @@ self.addEventListener("fetch", (event) => {
         }))
     );
     return;
-  }
-
-  // OSM TILES CACHE OFFLINE — Intercept des requêtes vers
-  // tile.openstreetmap.org pour servir depuis IndexedDB si l'user a
-  // pré-caché les tuiles via le bouton « 💾 Cacher pour offline » de
-  // Vue OSM (modale + Home widget). Permet d'utiliser Vue OSM en mode
-  // hors-réseau (= sortie terrain Mode Secours cellular faible/coupé).
-  // Architecture :
-  //   1. Match URL `*://*.tile.openstreetmap.org/{z}/{x}/{y}.png`
-  //   2. Lookup IDB store "myktamap_osm_tiles/tiles" (key="z/x/y")
-  //   3. Hit → return new Response(blob, {200, content-type:image/png})
-  //   4. Miss → fetch réseau (= comportement normal)
-  // Privacy : tout local, jamais transmis. Pattern cohérent avec
-  // Licence-pro.json et denylist.json (bypass conditionnel).
-  if (/(?:^https?:)?\/\/(?:[a-z]+\.)?tile\.openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)\.png/.test(reqUrl)) {
-    const m = reqUrl.match(/(\d+)\/(\d+)\/(\d+)\.png/);
-    if (m) {
-      const z = m[1], x = m[2], y = m[3];
-      event.respondWith(
-        _osmTilesCacheLookup(z, x, y).then(function(blob) {
-          if (blob) {
-            return new Response(blob, {
-              status: 200,
-              headers: { "Content-Type": "image/png", "X-OSM-Cache": "hit" }
-            });
-          }
-          // Miss : fetch réseau normal (peut échouer si offline → tile vide)
-          return fetch(event.request, { mode: "cors", credentials: "omit" });
-        }).catch(function() {
-          // Fail-safe : tentative réseau ultime
-          return fetch(event.request, { mode: "cors", credentials: "omit" })
-            .catch(function() {
-              // Vraiment offline + pas en cache → réponse vide pour ne pas casser
-              return new Response("", { status: 504 });
-            });
-        })
-      );
-      return;
-    }
   }
 
   // Bypass cache TOTAL pour /denylist.json (kill-switch

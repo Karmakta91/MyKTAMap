@@ -34,7 +34,6 @@
   const LS_LAST_SEL_KEY = "myktamap_osm_home_last_selected_plan";
   let _mapInstance   = null;  // mini-carte
   let _fondLayer     = null;  // fond de carte (couche de KtaFondsCarte.creerCouche)
-  let _statsCount    = 0;     // tuiles du cache hors ligne, relu par _majPied
   let _markerLayer   = null;  // markers du géoréf + ligne
   let _dataLayer     = null;  // parent des sous-couches par catégorie
   let _poiSubLayer       = null;
@@ -419,33 +418,6 @@
     return (typeof navigator === "undefined") || navigator.onLine !== false;
   }
 
-  // Cache OSM hors ligne : « au moins une tuile en cache quelque part » (synchrone). Au mount(), décide si le
-  // widget est bloqué hors ligne (cache vide partout) ou monté, selectPlan() arbitrant plan par plan.
-  // Rafraîchi en async par getStats() : boot, après chaque cache, événement.
-  let _anyCachePresent = false;
-  async function _refreshAnyCachePresent() {
-    try {
-      if (!window.OsmTilesCache) { _anyCachePresent = false; return; }
-      const s = await window.OsmTilesCache.getStats();
-      const before = _anyCachePresent;
-      _anyCachePresent = (s.count > 0);
-      // de « rien » à « quelque chose » hors ligne : re-mount pour rendre le widget accessible
-      if (!before && _anyCachePresent && !_isOnline()) {
-        refresh();
-      }
-    } catch(e) {}
-  }
-
-  // Bbox approximative d'un plan d'après ses 2 points calibrés (pour hasCacheForBbox).
-  function _bboxFromGeoref(georef) {
-    try {
-      if (!_isValidGeoref(georef)) return null;
-      return L.latLngBounds(
-        [georef.pointA.lat, georef.pointA.lng],
-        [georef.pointB.lat, georef.pointB.lng]
-      );
-    } catch(e) { return null; }
-  }
   // 🔒 Comme la modale OsmView : en incognito, aucune tuile OSM.
   function _isIncognitoOn() {
     try { return !!(window.IncognitoMode && window.IncognitoMode.isActive && window.IncognitoMode.isActive()); }
@@ -540,7 +512,7 @@
     _sousSol = false;
     if (window.KtaSousSolCarte) window.KtaSousSolCarte.demonter(_mapInstance);
     // Carte montée pour l'outil seul : le widget reprend son cas normal (message, ou colonne masquée).
-    if (!_selectedPlanId || !_isOptedIn() || (!_isOnline() && !_anyCachePresent)) mount();
+    if (!_selectedPlanId || !_isOptedIn() || !_isOnline()) mount();
   }
 
   // ── Rendus des cas particuliers ──────────
@@ -659,13 +631,6 @@
                 'title="' + _escapeHtml(window.I18n.t("osm_home.gps.btnTitle")) + '">' +
           window.ktaIcone("locate-fixed") +
         '</button>' +
-        // cache hors ligne (partagé avec la modale Vue OSM et le Mode Secours, store IDB myktamap_osm_tiles)
-        // 🔒 Vue carte coupée : pas de bouton, il demanderait des tuiles
-        (_fondPermis() ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeCacheBtn" type="button" ' +
-                'title="' + _escapeHtml(window.I18n.t("osm_home.cache.btnTitle")) + '" ' +
-                'style="background: rgba(166,215,133,0.10); border-color: rgba(166,215,133,0.35); color: var(--kta-ok);">' +
-          window.ktaIcone("save") +
-        '</button>' : '') +
         // Multi-plans (priorités, opacités, filtres par plan) : dans une MODALE, rien sur la carte.
         // Mesure : en vue OSM elle ne dépend d'AUCUN calibrage (les coordonnées sont déjà des lat/lng), donc plus
         // fiable qu'en mode plan où une échelle fausse fausse tout.
@@ -711,11 +676,10 @@
       // opacité par plan, filtres globaux et tags vivent dans la modale « 🎚️ Plans & filtres »
       '<div class="kta-osm-home-map" id="ktaOsmHomeMap"></div>' +
       '<div id="ktaSousSolBande"></div>' +   // bande de l'outil Sous-sol, vide tant qu'il est fermé
-      // pied : domaine contacté et attribution du fond affiché (_majPied), stats du cache hors ligne
+      // pied : domaine contacté et attribution du fond affiché (_majPied)
       '<div class="kta-osm-home-footer">' +
         '<span id="ktaOsmHomeTuiles"></span> ' +
-        '<span id="ktaOsmHomeAttr" class="kta-osm-home-attr"></span> · ' +
-        '<span id="ktaOsmHomeCacheStats" title="' + _escapeHtml(window.I18n.t("osm_home.cache.statsTitle")) + '">📦 …</span>' +
+        '<span id="ktaOsmHomeAttr" class="kta-osm-home-attr"></span>' +
       '</div>';
 
     const dropdown = container.querySelector("#ktaOsmHomePlanSelect");
@@ -764,15 +728,10 @@
     if (myGpsBtn) {
       myGpsBtn.addEventListener("click", _showMyGpsPositionHome);
     }
-    const cacheBtn = container.querySelector("#ktaOsmHomeCacheBtn");
-    if (cacheBtn) {
-      cacheBtn.addEventListener("click", _runCacheTilesHome);
-    }
     const sousSolBtn = container.querySelector("#ktaOsmHomeSousSolBtn");
     if (sousSolBtn) sousSolBtn.addEventListener("click", function () { ouvrirSousSol(); });
     if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
     _majPied();
-    _refreshCacheStatsHome();
 
     // mini-carte initialisée en différé (le DOM se peint d'abord)
     setTimeout(function() { _initMiniMap(sel ? sel.georef : null); }, 50);
@@ -1877,7 +1836,7 @@
     });
   }
 
-  // Bbox GPS du plan sélectionné (4 coins projetés), pour le garde « GPS hors champ » du bouton 📍.
+  // Bbox GPS du plan sélectionné (4 coins projetés) : « Moi » dit la distance quand on est loin de ce plan.
   function _getPlanGpsBboxHome() {
     if (!_selectedPlanId) return null;
     const data = _planDataCache[_selectedPlanId];
@@ -1942,24 +1901,13 @@
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         const acc = pos.coords.accuracy || 0;
-        // 🔒 fix à plus de 50 % au-delà de la bbox du plan sélectionné : refusé
+        // La carte de l'accueil n'est pas celle d'un seul plan (outil Sous-sol, plusieurs plans) : la position s'y
+        // montre partout. Loin du plan sélectionné (plus de 50 % au-delà de sa bbox), la bulle dit la distance.
         const bbox = _getPlanGpsBboxHome();
-        if (bbox) {
-          const padded = bbox.pad(0.5);
-          if (!padded.contains([lat, lng])) {
-            const center = bbox.getCenter();
-            const distKm = _haversineKmHome(lat, lng, center.lat, center.lng);
-            const msg = window.I18n.t("osm_home.gps.outOfBounds", { km: distKm.toFixed(1) });
-            if (window.OOMGuard && window.OOMGuard.showToast) {
-              window.OOMGuard.showToast(msg, "warn");
-            } else { window.ktaAlerte(msg); }
-            console.log("[OsmHomePreview] GPS rejeté : hors bbox plan (",
-                        lat.toFixed(5), ",", lng.toFixed(5),
-                        "→ distance centre", distKm.toFixed(2), "km)");
-            if (btn && originalHtml != null) { btn.disabled = false; btn.innerHTML = originalHtml; }
-            return;
-          }
-        }
+        const centre = bbox && !bbox.pad(0.5).contains([lat, lng]) ? bbox.getCenter() : null;
+        const loin = centre ? window.I18n.t("osm_home.gps.loinDuPlan", {
+          dist: window.formatDistance(_haversineKmHome(lat, lng, centre.lat, centre.lng) * 1000, 0)
+        }) : "";
         try {
           if (_myGpsMarkerHome && _mapInstance.hasLayer(_myGpsMarkerHome)) _mapInstance.removeLayer(_myGpsMarkerHome);
         } catch(e) {}
@@ -1982,6 +1930,7 @@
             '<span style="font-size:11.5px; color:var(--kta-texte-3);">' +
               lat.toFixed(5) + ", " + lng.toFixed(5) + '<br>' +
               window.I18n.t("osm_home.gps.accuracy", { acc: Math.round(acc) }) +
+              (loin ? '<br>' + window.ktaEsc(loin) : "") +
             '</span>' +
           '</div>',
           { closeButton: true, autoClose: true }
@@ -3304,7 +3253,7 @@
     // ⚠️ Au retour d'un plan, la pile repart de zéro avec ce seul plan. `preferId` n'est renseigné que par
     // main.js > refresh(planId) au retour à l'accueil.
     // 🩸 Règle posée au POINT D'ENTRÉE, pas dans _initMiniMap : les chemins qui ne recréent pas la carte
-    // (hors ligne sans cache, incognito, pas de #ktaOsmHomeMap) garderaient des plans aux couches mortes.
+    // (hors ligne, incognito, pas de #ktaOsmHomeMap) garderaient des plans aux couches mortes.
     // Les groupes de couches sont démontés au passage ; `_extraOpacity` est conservé (survit à un re-ajout).
     if (preferId) _reinitialiserPileAuRetour(preferId);
 
@@ -3337,16 +3286,11 @@
       _afficherBandeauDefaut(container);
       return;
     }
-    // Cas 2 : hors ligne → message SEULEMENT si aucun cache OSM n'existe ; sinon le widget se monte et
-    // selectPlan() arbitre plan par plan.
+    // Cas 2 : hors ligne → message, aucun fond ne s'enregistre
     if (!_isOnline()) {
-      // rafraîchissement async ; si le cache existe, _refreshAnyCachePresent appelle refresh()
-      _refreshAnyCachePresent();
-      if (!_anyCachePresent) {
-        _renderOffline(container);
-        _afficherBandeauDefaut(container);
-        return;
-      }
+      _renderOffline(container);
+      _afficherBandeauDefaut(container);
+      return;
     }
     // Cas 3 : aucun plan géoréférencé → message
     const plans = _listGeorefPlans();
@@ -3362,7 +3306,7 @@
     if (!initialId || !plans.find(function(p) { return p.id === initialId; })) {
       initialId = plans[0].id;
     }
-    // le plan quitté devient la sélection COURANTE pour les re-montages suivants (langue, cache…)
+    // le plan quitté devient la sélection COURANTE pour les re-montages suivants (langue…)
     if (preferId && initialId === preferId) _saveLastSelected(preferId);
     _renderWidget(container, plans, initialId);
     _afficherBandeauDefaut(container);
@@ -3414,8 +3358,6 @@
     _renderPortails();   // la pile a changé : les liaisons traçables aussi
     _saveLastSelected(planId);
     _renderGeorefMarkers(sel.georef);
-    // hors ligne : overlay « plan non mis en cache » si ce plan n'a pas de tuiles (sinon le SW les sert)
-    _maybeShowNotCachedOverlay(planId, sel.georef);
     _loadPlanDataForPreview(planId).then(function(data) {
       // 🩸 autre plan sélectionné pendant l'extraction : pas de rendu (le nouveau fait le sien)
       if (planId !== _selectedPlanId) return;
@@ -3450,122 +3392,6 @@
     window.I18n.onChange(function() { try { mount(); } catch(e) {} });
   }
 
-  // ── Overlay « ce plan n'est pas en cache hors ligne » ──────────
-  // Plan sélectionné hors ligne sans tuiles dans le store global : message clair + action suggérée.
-
-  async function _maybeShowNotCachedOverlay(planId, georef) {
-    _clearNotCachedOverlay();
-    if (_isOnline() || _sousSol) return; // en ligne : rendu normal ; Sous-sol : ses zones gardées se lisent sans tuile
-    if (!window.OsmTilesCache) return;
-    const bbox = _bboxFromGeoref(georef);
-    if (!bbox) return;
-    try {
-      // sans 2e argument : scan des zooms 10 à 18 (pas seulement 14)
-      const has = await window.OsmTilesCache.hasCacheForBbox(bbox);
-      // 🩸 autre plan sélectionné pendant la lecture IDB : abandon
-      if (planId !== _selectedPlanId) return;
-      if (has) return; // plan en cache : rendu normal
-      _showNotCachedOverlay();
-    } catch(e) {}
-  }
-
-  function _showNotCachedOverlay() {
-    const mapDiv = document.getElementById("ktaOsmHomeMap");
-    if (!mapDiv) return;
-    let ov = mapDiv.querySelector(".kta-osm-home-notcached");
-    if (!ov) {
-      ov = document.createElement("div");
-      ov.className = "kta-osm-home-notcached";
-      ov.style.cssText =
-        "position:absolute; inset:0; background:rgba(10,13,24,0.92); " +
-        "color:var(--kta-texte); display:flex; flex-direction:column; align-items:center; " +
-        "justify-content:center; text-align:center; padding:20px; z-index:500; " +
-        "border-radius:6px; gap:8px;";
-      ov.innerHTML =
-        '<div style="font-size:32px; line-height:0;">' + window.ktaIcone("wifi-off") + '</div>' +
-        '<div style="font-weight:600; color:var(--kta-accent-texte);">' + window.I18n.t("osm_home.notcached.title") + '</div>' +
-        '<div style="font-size:12.5px; color:var(--kta-texte-2); max-width:280px; line-height:1.4;">' +
-          window.I18n.t("osm_home.notcached.body") +
-        '</div>';
-      mapDiv.style.position = "relative";
-      mapDiv.appendChild(ov);
-    }
-    ov.style.display = "flex";
-  }
-
-  function _clearNotCachedOverlay() {
-    const mapDiv = document.getElementById("ktaOsmHomeMap");
-    if (!mapDiv) return;
-    const ov = mapDiv.querySelector(".kta-osm-home-notcached");
-    if (ov) ov.style.display = "none";
-  }
-
-  // ── Cache OSM hors ligne (bouton 💾 du widget) ──────────
-  // Délégué à OsmTilesCache. Store IDB GLOBAL (myktamap_osm_tiles, z/x/y) partagé avec la modale Vue OSM et le
-  // Mode Secours : aucune duplication.
-
-  async function _refreshCacheStatsHome() {
-    const span = document.getElementById("ktaOsmHomeCacheStats");
-    if (!span || !window.OsmTilesCache) return;
-    try {
-      const s = await window.OsmTilesCache.getStats();
-      _statsCount = s.count;
-      span.textContent = s.count > 0
-        ? window.I18n.t("osm_home.cache.statsCount",
-          { count: s.count, size: window.OsmTilesCache.formatBytes(s.sizeBytes) })
-        : window.I18n.t("osm_home.cache.statsEmpty");
-      _majPied();
-    } catch(e) {
-      span.textContent = "📦 ?";
-    }
-  }
-
-  async function _runCacheTilesHome() {
-    if (!window.OsmTilesCache || !_mapInstance) return;
-    const btn = document.getElementById("ktaOsmHomeCacheBtn");
-    // 🔒 Fond IGN : bouton grisé mais touchable, la raison s'affiche (au téléphone, pas de survol pour la lire)
-    if (!_fondEnregistrable()) {
-      _showHomeToast(window.I18n.t("fondscarte.horsLigne.osmSeul"), 4500, "warn");
-      return;
-    }
-    if (!navigator.onLine) {
-      _showHomeToast(window.I18n.t("osm_home.cache.noConnection"), 3500);
-      return;
-    }
-    const oldHtml = btn ? btn.innerHTML : null;
-    if (btn) { btn.disabled = true; btn.innerHTML = window.ktaIcone("loader-circle"); }
-    try {
-      const result = await window.OsmTilesCache.cacheVisibleTiles(_mapInstance, {
-        onProgress: function(done, total) {
-          if (btn) btn.innerHTML = window.ktaIcone("loader-circle") + " " + done + "/" + total;
-        }
-      });
-      let msg = window.I18n.t("osm_home.cache.cached", { cached: result.cached });
-      if (result.skipped) msg += window.I18n.t("osm_home.cache.skipped", { skipped: result.skipped });
-      if (result.failed)  msg += window.I18n.t("osm_home.cache.failed", { failed: result.failed });
-      if (result.capped)  msg += window.I18n.t("osm_home.cache.capped");
-      _showHomeToast(msg, 4500);
-    } catch(e) {
-      _showHomeToast(window.I18n.t("osm_home.cache.error", { err: (e.message || e) }), 4000);
-    } finally {
-      if (btn && oldHtml != null) { btn.disabled = false; btn.innerHTML = oldHtml; }
-      await _refreshCacheStatsHome();
-      // la gate hors ligne de la modale Vue OSM est prévenue
-      try {
-        if (window.OsmView && typeof window.OsmView.recheckOfflineCache === "function") {
-          window.OsmView.recheckOfflineCache();
-        }
-      } catch(e) {}
-      // flag globale + plan courant (retire l'overlay si le plan vient d'être mis en cache)
-      _refreshAnyCachePresent();
-      if (_selectedPlanId) {
-        const plans = _listGeorefPlans();
-        const cur = plans.find(function(p) { return p.id === _selectedPlanId; });
-        if (cur) _maybeShowNotCachedOverlay(_selectedPlanId, cur.georef);
-      }
-    }
-  }
-
   function _showHomeToast(msg, durationMs, type) {
     durationMs = durationMs || 3500;
     if (window.OOMGuard && window.OOMGuard.showToast) {
@@ -3594,15 +3420,10 @@
   }
 
   // ── Fond de carte (table js/fondsCarte.js) ──────────
-  // 🔒 Hors ligne = OSM seul : la couche OSM lit le cache « Save Offline » (sw.js), une tuile IGN partirait au
-  // réseau pour rien. Les portes (opt-in, incognito) sont celles de mount : sans elles, pas de carte, pas de couche.
-  function _idFondAffiche() {
-    const F = window.KtaFondsCarte;
-    return (F && _isOnline()) ? F.courant().id : "osm";
-  }
+  // 🔒 Les portes (opt-in, incognito) sont celles de mount : sans elles, pas de carte, pas de couche.
+  function _idFondAffiche() { return window.KtaFondsCarte ? window.KtaFondsCarte.courant().id : "osm"; }
   // 🔒 Porte des tuiles : mount() ne monte pas de carte sans elle, sauf pour l'outil Sous-sol, sur fond nu.
   function _fondPermis() { return _isOptedIn() && !_isIncognitoOn(); }
-  function _fondEnregistrable() { return !window.KtaFondsCarte || window.KtaFondsCarte.estOsm(); }
 
   // Couche du fond affiché : remplace la précédente (tilePane, donc sous les tuiles du plan et les données).
   function _poserFond() {
@@ -3622,8 +3443,7 @@
     _majPied();
   }
 
-  // Pied et bouton 💾 selon le fond : domaine contacté, attribution (plus celle d'OSM après un remplacement),
-  // cache refusé avec sa raison en fond IGN.
+  // Pied selon le fond : domaine contacté, attribution (plus celle d'OSM après un remplacement).
   function _majPied() {
     const F = window.KtaFondsCarte;
     if (!F) return;
@@ -3642,18 +3462,6 @@
         .filter(Boolean).join(" · ");
       attr.setAttribute("data-fond", affiche.id);
     }
-    const ok = _fondEnregistrable();
-    const btn = document.getElementById("ktaOsmHomeCacheBtn");
-    if (btn && !btn.disabled) {
-      btn.classList.toggle("kta-osm-home-indispo", !ok);
-      btn.setAttribute("aria-disabled", ok ? "false" : "true");
-      btn.title = window.I18n.t(ok ? "osm_home.cache.btnTitle" : "fondscarte.horsLigne.osmSeul");
-    }
-    const stats = document.getElementById("ktaOsmHomeCacheStats");
-    if (stats) {
-      stats.style.color = (ok && _statsCount > 0) ? "var(--kta-ok)" : "var(--kta-texte-3)";
-      stats.title = window.I18n.t(ok ? "osm_home.cache.statsTitle" : "fondscarte.horsLigne.osmSeul");
-    }
   }
 
   window.addEventListener("kta:fondCarteChange", function() {
@@ -3662,13 +3470,6 @@
   });
 
   window.addEventListener("kta:osmOptInChange", refresh);
-
-  // _anyCachePresent initialisée au boot, après OsmTilesCache.init() ; cache + hors ligne → refresh() auto
-  setTimeout(function() {
-    if (window.OsmTilesCache && typeof window.OsmTilesCache.init === "function") {
-      window.OsmTilesCache.init().then(_refreshAnyCachePresent);
-    }
-  }, 1500);
 
   window.OsmHomePreview = {
     mount:          mount,
