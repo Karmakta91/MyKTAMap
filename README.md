@@ -497,8 +497,8 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
-| `vue3dEnrichi.js` | Vue 3D : « Rendu enrichi » (⚙️, éteint par défaut ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière, images par seconde — chargé avec `vue3d.js` |
-| `vue3dHumide.js` | Vue 3D : eau et roche mouillée du « Rendu enrichi » — carte d'humidité qui suit la vue, reflet de la roche éclairée et rive fondue, teinte selon la profondeur, pierre mouillée au bord de l'eau — chargé avec `vue3d.js` |
+| `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Qualité graphique › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
+| `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, reflet de la roche éclairée et rive fondue, teinte selon la profondeur, pierre mouillée au bord de l'eau — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---
@@ -699,6 +699,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/server.js` | Serveur statique local des harnais (Service Worker, `data/index.json`) |
 | `smoke/navigateur.js` | Lance le navigateur des harnais avec replis (shell headless, Chromium, Edge), suit chaque navigateur ouvert (`fermerTout()` à la sortie en erreur) et coupe un harnais bloqué au-delà de `KTA_DELAI_HARNAIS_MS` (45 min par défaut : navigateurs fermés, sortie 124) ; seul lanceur permis (`check-harnais-navigateur.js`) |
 | `smoke/attendre.js` | Attente d'une condition dans la page compatible avec la CSP (remplace `waitForFunction`) |
+| `smoke/contrastes.js` | Contraste d'un menu déroulant (texte, flèche) mesuré sur les pixels de sa capture, commun aux checkups de l'accueil et de la vue 3D |
 | `smoke/planV2Fictif.js` | Plan tuilé V2 fictif fabriqué en mémoire pour les harnais (tuiles, plan-config, index ; rien sur disque) |
 | `smoke/repro-import.js` | Reproduction manuelle : l'import d'un profil complet ne reste pas bloqué |
 | `smoke/releve-theme.js` | Outil de mesure : surcharges claires sans effet (CSSOM), relevé du style calculé avant / après, clair et sombre, états forcés |

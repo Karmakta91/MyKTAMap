@@ -44,7 +44,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dDeplacement.js` | Geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau | 1 561 | 82 |
 | `vue3dInterface.js` | Menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, hauteur, fenêtres de l'app, clavier | 1 774 | 94 |
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
-| `vue3dEnrichi.js` | Réglage « Rendu enrichi » : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières, images par seconde (§ Rendu enrichi) | 850 | 46 |
+| `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, reflet, rive, teinte, film d'eau (§ Eau et roche mouillée) | 355 | 22 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
@@ -458,7 +458,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   proche (jamais coincé, ci-dessus). Parti d'en dehors des galeries (tracker hors tracé), on se déplace librement pour y entrer.
 - **Scène galerie** : sol et plafond = les pièces, sol damé et ciel de carrière posés en coordonnées monde (pièces
   superposées sans couture, § Sol et ciel de carrière) ; parois (galeries, tubes du mixte, puits et tranchées des passages : un seul matériau `paroi`) en
-  **pierre de taille** quand 🧱 Textures est activé (`_paroiTexturee` : `_appareil` + `_assisesPierre`, `PIERRE` :
+  **pierre de taille** quand 🧱 est activé (`_paroiTexturee` : `_appareil` + `_assisesPierre`, `PIERRE` :
   256 px, motif de 2 m, assises de hauteur tirée, blocs de longueur tirée, joints irréguliers, arêtes émoussées,
   normal map `_carteNormale`). 🧱 coupé (décision produit, révisée : `ETUDE_VUE_3D.md`) : parois des galeries et
   des tubes **unies à la couleur de légende du type de tracé** de leur pièce (`_couleurParoi` → `_couleur("traces",
@@ -1211,8 +1211,8 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   dans la clé des caches par niveau) ; son matériau est reculé en profondeur (`polygonOffset`) : là où il chevauche un
   pilier ou un front de son niveau, c'est le pilier ou le front qui se voit, sans scintillement. `etat().yMax.murs` =
   la hauteur montrée. Checkup `sectionMurPlafond` (`KTA_V3D_SEUL=murplafond`).
-- **Textures des structures et des parois** (interrupteur 🧱 de la tuile ⚙️, `config.js > getVue3DTextures`, actif
-  par défaut) : parois des galeries et des tubes en pierre de taille (§ Scène galerie ; coupé : couleur de légende du
+- **Textures des structures et des parois** (🧱 dans ce document : activé dès le cran Bas de § Qualité graphique,
+  coupé en Désactivé) : parois des galeries et des tubes en pierre de taille (§ Scène galerie ; coupé : couleur de légende du
   tracé) ;
   piliers (sauf le pilier à bras, maçonné : ci-dessous) et fronts en **roche brute** (décision produit : la masse
   calcaire laissée en place, jamais appareillée —
@@ -1281,26 +1281,24 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   dans la vue : 🧱 coupé (le mode simple) rend le **prisme d'origine** à la couleur de la légende, comme tout pilier.
   Relevé `etat().piliersBras` (uid → assises, blocs, triangles, débord, empreinte de la forme). Checkup
   `checkup-pilier-bras-3d.js` (300 piliers, joints au rayon, deux ouvertures identiques, 🧱 coupé, temps avant/après).
-- **Textures HD** (bouton **HD** de la tuile ⚙️, sur la ligne de 🧱 ; `config.js > getVue3DTexturesHD`, réglage de
-  l'appareil : **coupé par défaut au doigt** (`ktaAppareilTactile`), allumé au pointeur fin ; grisé et sans effet 🧱
-  coupé, le réglage est gardé) : chaque texture dessinée (roche, parpaing, pierre, remblais, éboulis, sol, ciel)
+- **Textures HD** (dès le cran Moyen de § Qualité graphique ; `_hdActif`) : chaque texture dessinée (roche, parpaing, pierre, remblais, éboulis, sol, ciel)
   passe de 256 à **512 px** (`HD.px`, `_px`, `_fin` ; jamais 1024) et un **grain de détail** est mêlé de près à la
   couleur (`_detailler` : texture de 64 px répétée tous les 25 cm, ± 18 %, pleine jusqu'à 1,2 m de l'œil, éteinte à
   4 m, une lecture de plus pour ces pixels seulement). ⚠️ contrat : le dessin HD est **le même, plus fin** — les
   longueurs écrites en pixels (rayon d'un creux, pas d'une fissure, pore, force du relief) sont multipliées par la
   finesse, jamais le nombre de tirages : fissures et blocs restent à leur place quand on bascule. ⚠️ contrat : HD
   coupé, `onBeforeCompile` ne touche à rien et la clé de programme est vide (les shaders de three.js, sans une ligne
-  de plus). Bascule **sur place** (`_basculerTexturesHD` → `_refaireCartes`) : les matériaux reçoivent le dessin de
+  de plus). Bascule **sur place** (`_changerQualite` → `_refaireCartes`) : les matériaux reçoivent le dessin de
   l'autre taille (`e.habits`, `_habiller`), les anciennes textures sont libérées, aucune géométrie ni tuile n'est
   refaite (coordonnées de texture en mètres) ; copies du sol (pente, voiles, sol voilé) resynchronisées, voisins par
   leur signature. Un dessin par finesse et par page (`_appareils` : « roche », « roche@2 »). Bois des battants et
   moellons : toujours 256 px. Mesures (checkup § 24 quater ; salle fictive de 2 025 piliers pour le temps par
   image) : premier dessin des cinq textures ~95 ms en 256 px et ~250 ms en 512 px au PC, ~350 ms et ~1,05 s au
-  téléphone ralenti × 4 (d'où le défaut coupé au doigt ; la bascule y fige l'écran une seconde) ; mémoire des
+  téléphone ralenti × 4 (d'où le défaut Bas au doigt ; la bascule y fige l'écran une seconde) ; mémoire des
   textures 3,3 → 13,3 Mo ; temps par image inchangé au PC (0,7 ms à 30 m, 0,9 ms à 100 m, avec ou sans HD), au
   téléphone émulé (processeur × 4, écran × 3, carte graphique du PC) 512 px seul sans surcoût, grain ~ + 0,3 ms
   par image. Jamais mesuré sur la carte graphique d'un vrai téléphone.
-- **Mur tracé en ligne en pierre de taille** (même interrupteur 🧱 ; décision produit : la surface fermée garde le
+- **Mur tracé en ligne en pierre de taille** (même réglage 🧱 ; décision produit : la surface fermée garde le
   parpaing, le tracé est bâti en pierre ; la forme est portée par le type, `isStructurePolylineType`) : le
   `mur-ligne` (épaisseur `EPAISSEUR_MUR_LIGNE`, jusqu'au plafond) prend la carte et le relief de la pierre de
   taille des parois (`PIERRE`, `e.texPierre`) — même teinte, sans nuance par structure, ombre de contact au pied,
@@ -1317,7 +1315,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   0,67 Mo, 2,67 en HD) ; un appel de dessin de plus pour une tuile qui porte à la fois un mur en surface et un mur
   en ligne, aucun sinon ; même programme que la roche et le parpaing. 🧱 coupé : couleur de la légende, inchangé.
   Garde-fou : § 24 quater (murs).
-- **Nuance de roche par structure** (même interrupteur 🧱, `NUANCE_ROCHE`, `_nuanceRoche`) : chaque pilier, front ou
+- **Nuance de roche par structure** (même réglage 🧱, `NUANCE_ROCHE`, `_nuanceRoche`) : chaque pilier, front ou
   type perso en roche reçoit une teinte à lui — celle de sa masse (blanc, `TEINTE_MASSE_2`) assombrie de 0 à 16 % et
   tirée de ± 6 % vers le chaud ou le froid — posée par sommet comme la 2e masse : deux piliers voisins ne sortent
   plus du même moule, la 2e masse reste reconnaissable (les plages des deux masses ne se recouvrent pas : rapport
@@ -1326,7 +1324,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   `Math.random` : la même à chaque reconstruction de tuile, à chaque ouverture, sur chaque appareil. Murs sans
   nuance (parpaing : un appareil régulier ; pierre de taille : la teinte des parois). Aucun coût : une couleur de
   sommet déjà écrite.
-- **Ombre de contact** (même interrupteur 🧱, `OMBRE_CONTACT`) : au pied des piliers, des fronts, des murs et des
+- **Ombre de contact** (même réglage 🧱, `OMBRE_CONTACT`) : au pied des piliers, des fronts, des murs et des
   parois des galeries et des tubes, la teinte descend à 50 % au contact du sol et revient à 100 % en 28 cm (au plus
   le tiers de la hauteur) : les volumes tiennent au sol. Au pied seul (décision produit) : en tête, l'ombre dessinait
   un collier sombre sous le dessus des piliers en vue d'édition, où le plafond est caché. ⚠️ contrat (décision
@@ -1341,7 +1339,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   PC) : sommets de la scène × 1,7 (79 300 → 136 100 à 100 m de portée, 8 800 → 14 900 à 30 m), triangles dessinés au
   plus 9 500 → 16 100, temps par image 0,6 → 0,7 ms ; aucun appel de dessin ni matériau de plus. Coupé : géométrie
   d'origine.
-- **Sol et ciel de carrière** (même interrupteur 🧱 ; coupé : noirs, ci-dessous) : deux textures distinctes, couleur
+- **Sol et ciel de carrière** (même réglage 🧱 ; coupé : noirs, ci-dessous) : deux textures distinctes, couleur
   et normal map, dessinées dans un canvas comme les autres (`_texturesPeintes`, aucune image). **Sol** (`SOL`,
   `_solDame`) : calcaire damé en bosses douces, plages de terre plus lisses et à peine plus sombres (35 % de la
   surface, bord fondu, teinte tirée d'au plus `terreForce` vers la terre), cailloutis d'éclats de 1 à 3,5 cm serrés
@@ -1369,7 +1367,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
   vue texturée de la page (`_cartesSol` : sol ~33 ms, ciel ~15 ms au PC ; ~100 et ~55 ms au téléphone ralenti × 4),
   quatre canvas de 256 px (1 Mo dans la page, 1,4 Mo de textures avec leurs mipmaps) ; `KtaVue3D.textures()` rend
   `sols`, `motifs` et `calage`.
-- **Remblais et effondrements texturés** (même interrupteur 🧱) : `remblais` en terre et sable calcaire tassés avec
+- **Remblais et effondrements texturés** (même réglage 🧱) : `remblais` en terre et sable calcaire tassés avec
   cailloux et blocs anguleux à moitié enfouis (`REMBLAIS` : motif de 2 m, du gravier de 1 cm aux blocs de 25 cm),
   `effondrement` en éboulis de fontis (`EBOULIS` : motif de 4 m, gros blocs cassés jusqu'à 60 cm, empilés, fissurés,
   peu de terre, relief plus fort). Un seul dessin pour les deux (`_pierraille` : blocs convexes en demi-plans,
@@ -1848,15 +1846,41 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   d'une noyée :
   `scripts/check-iti-passages.js`.
 
-## Rendu enrichi (réglage ⚙️, éteint par défaut)
+## Qualité graphique (un seul réglage, tuile ⚙️)
 
-`js/vue3dEnrichi.js` ; bouton **Rendu enrichi** de la tuile ⚙️ (sous Rendu / Textures / HD), `config.js >
-getVue3DRenduEnrichi` (réglage de l'appareil, stockage plein : `_ecrireReglageV3D`, comme les autres réglages 3D).
+Menu déroulant **Qualité graphique** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D). ⚠️ contrat (décision
+produit) : quatre crans (`config.js > V3D_QUALITES`), chacun contient le précédent.
 
-- ⚠️ contrat (décision produit) : actif en rendu **Mixte et Structures** seulement, avec 🧱 Textures (`_majEnrichi`,
-  relu avant toute construction de tuiles). En galerie, ou éteint, rien n'existe : ni maillage, ni lumière, ni
-  texture, ni ligne de shader ; la clé de programme des matériaux est vide (`_cleEnrichi`, `_cleEau`). Bouton grisé
-  🧱 coupé.
+| Cran | `e.textures` (🧱) | `e.hd` | Enrichi | Par défaut |
+|---|---|---|---|---|
+| `desactive` | non | non | non | — |
+| `bas` | oui | non | non | au doigt (`ktaAppareilTactile`) |
+| `moyen` | oui | oui | non | au pointeur fin |
+| `eleve` | oui | oui | oui (Mixte et Structures) | jamais |
+
+- **Réglage de l'appareil** : `getVue3DQualite` / `setVue3DQualite`, clé `myktamap_v3d_qualite_v1` (stockage plein :
+  `_ecrireReglageV3D`, le choix tient pour la page). ⚠️ contrat : trois anciens réglages (`V3D_QUALITE_AVANT` :
+  textures, Textures HD, rendu enrichi) sont **repris à la lecture**, sans rien écrire, tant qu'aucun cran n'a été
+  choisi : textures `"0"` → Désactivé, sinon enrichi `"1"` → Élevé, sinon HD `"1"` / `"0"` → Moyen / Bas, sinon le
+  défaut de l'appareil ; le premier choix les retire.
+- **État de la vue** : `e.qualite`, d'où sortent `e.textures` et `e.hd` (`vue3dTextures.js > _poserQualite`, le seul à
+  les écrire), posés à la construction des matériaux (`_materiaux`) et à chaque changement.
+- **Changer de cran** (`vue3dOutils.js > reglerQualite` → `_changerQualite`, API `KtaVue3D.reglerQualite`) : place, cap,
+  niveau et greffe gardés. Bas ↔ Moyen : cartes et shaders seulement, aucune géométrie ; depuis ou vers Désactivé, et
+  autour d'Élevé quand les parois changent : tuiles refaites une fois. Désactivé libère ce que les textures tenaient sur
+  la carte graphique (`_libererTextures` : matériaux des tuiles, cartes, grain, copies estompées) ; les dessins peints
+  restent dans la page (`_appareils`). La géométrie et la mémoire sont celles d'une ouverture directe au nouveau cran.
+- 🩸 **Matériau recompilé** (`_recompilerTous`) : three.js garde les programmes d'un matériau par clé ; `needsUpdate`
+  seul reprend l'ancien, avec les uniformes de l'autre cran (grain perdu au retour à Moyen). `dispose()` les rend. Les
+  copies d'un niveau estompé (`e.matsEstompes`) suivent leur original.
+
+### Rendu enrichi (cran Élevé)
+
+`js/vue3dEnrichi.js`.
+
+- ⚠️ contrat (décision produit) : actif en rendu **Mixte et Structures** seulement (`_majEnrichi`, relu avant toute
+  construction de tuiles). En galerie (même dessin que Moyen), ou à un autre cran, rien n'existe : ni maillage, ni
+  lumière, ni texture, ni ligne de shader ; la clé de programme des matériaux est vide (`_cleEnrichi`, `_cleEau`).
 - ⚠️ contrat : **du dessin seulement**. Collisions, itinéraire, mesures et rayons de la règle du pas lisent les données
   du plan ; une paroi irrégulière se creuse vers l'intérieur de la roche, la caméra n'y entre donc jamais.
 - **Ombres aux raccords** (`_gererOmbres`, `_caseOmbre`, `OMBRE`) : précalculées, sans passe de rendu en plus. Par carré
@@ -1866,11 +1890,11 @@ getVue3DRenduEnrichi` (réglage de l'appareil, stockage plein : `_ecrireReglageV
   haut, un par image à l'approche. Pied et tête des parois : assombris dans leur shader ; la tête, pas en vue
   d'édition (plafond caché).
 - **Textures sans répétition** (`_enrichirShader`, `_texBruit`) : sol, ciel et roche mêlent leur motif à lui-même tourné
-  et décalé, par plages ; le relief suit en Textures HD seulement (une lecture de moins par pixel au téléphone). Une
+  et décalé, par plages, relief compris. Une
   maçonnerie garde ses joints. Partout, taches larges en coordonnées du plan et bas de murs humides par endroits.
 - **Lampe** (`_allumer`, `_lampeEnrichie`, `LUMIERE`) : carte du faisceau (point chaud, couronne, bord doux), une lumière
-  ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`), des grains de
-  poussière visibles dans le faisceau seulement. Luminosité et ouverture restent celles des curseurs. 🩸 L'eau brille :
+  ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`). ⚠️ contrat (décision
+  produit) : pas de poussière en suspension. Luminosité et ouverture restent celles des curseurs. 🩸 L'eau brille :
   l'éclat des lampes ponctuelles y est ôté (`_eauSansRenvoi`), sinon la lumière renvoyée y pose une tache rose.
 - **Parois irrégulières** (`_paroisIrregulieres`, `PAROI`) : piliers et fronts en roche seulement ; mur, mur en ligne,
   arc, pilier à bras, puits et portails restent droits. Creux de 0 à 10 cm, au plus 30 % de l'épaisseur ; nul au sol,
@@ -1878,9 +1902,6 @@ getVue3DRenduEnrichi` (réglage de l'appareil, stockage plein : `_ecrireReglageV
   de tube, bassins), donc aucun jour aux raccords. Un front est maillé d'un seul tenant (`_rubansLigne`). Maille de
   40 cm, élargie au-delà de 6 000 triangles par contour. Structure en pente ou prise dans un
   débouché : droite.
-- **Images par seconde** (`_compterIps`) : étiquette sous la rangée du haut, retirée avec le réglage ; mesurée pendant
-  que la vue dessine, « – » au repos (la boucle dort).
-- 🩸 **Matériau recompilé** (`_recompiler`) : `needsUpdate` seul garde l'ancien programme ; `dispose()` le rend.
 - **Coût** (relevé fictif de 13 700 structures, éteint / allumé alternés, carte graphique d'un PC, processeur ×4) :
   ouverture 725 → 1 016 ms, tuiles 64 → 311 ms, image 2,9 → 6,2 ms, appels de dessin 29 → 42, triangles à l'image
   3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est
@@ -1891,8 +1912,8 @@ getVue3DRenduEnrichi` (réglage de l'appareil, stockage plein : `_ecrireReglageV
 
 ### Eau et roche mouillée
 
-`js/vue3dHumide.js`, effets `eau` et `mouille` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou
-éteint, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa profondeur).
+`js/vue3dHumide.js`, effets `eau` et `mouille` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à
+un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa profondeur).
 
 - **Carte d'humidité** (`CARTE`, `_suivreHumide`) : une texture de 256 px qui suit la vue (48 m de côté à hauteur
   d'yeux, 144 m en vue d'édition) dit en chaque point la distance au bord de l'eau (signée, ± 2 m), la distance à la
@@ -2819,9 +2840,8 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   contexte, temps du premier dessin (téléphone ralenti × 4) ; ombre de contact : teinte × 0,5 au pied des piliers
   (1re et 2e masse), du mur et des parois, pleine à 28 cm et jusqu'en tête, deux bandes par face, texture inchangée,
   rien 🧱 coupé ; nuance de roche : deux piliers de 1re masse différents, discrète, 2e masse reconnaissable, stable après
-  reconstruction et réouverture ; Textures HD : défaut selon l'appareil, bouton HD sur la ligne de 🧱 (393 px
-  compris), 512 px et grain, bascule sans géométrie refaite, grisé et sans effet 🧱 coupé, retour à 256 px sans
-  redessin, reprise du contexte, temps et mémoire ; tuile ⚙️
+  reconstruction et réouverture ; Textures HD : cran par défaut selon l'appareil, 512 px et grain, bascule sans géométrie
+  refaite, grain retrouvé après Désactivé, retour à 256 px sans redessin, reprise du contexte, temps et mémoire ; tuile ⚙️
   au-dessus de la colonne ✏️, curseurs entiers, sélecteur de niveau hors de la colonne, de la tuile et de la grille
   (portrait et paysage) ; ▼ en vue d'édition → la 3D au −1 sans passage, carte et tracker au 0, tracé dessiné au −1,
   retour à hauteur d'yeux dégagé, plan à un niveau sans sélecteur ; vue d'édition, zoom et inclinaison retrouvés à la
@@ -2834,11 +2854,14 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   ancre `tp`, validations et distance estimée inchangées, sortie du Carnet « bureau » ; « Je suis ici » d'une fiche en
   3D → une validation, « terrain ». Plan au sol par niveau (§ 34, `=solniveaux`) : 🗺️ visible et dessiné au −1 (plan
   de base) et au +1 (calque image fictif du niveau), pixels lus ; niveau changé vue ouverte → redessiné.
-  Rendu enrichi (§ 62, `KTA_V3D_SEUL=rendu-enrichi`, Chromium et WebKit) : éteint par défaut, image et scène
-  identiques avant et après une bascule, galerie identique allumé, chaque effet présent en mixte et en structures,
+  Rendu enrichi (§ 62, `KTA_V3D_SEUL=rendu-enrichi`, Chromium et WebKit) : image et scène identiques
+  avant et après Élevé, galerie identique, ni poussière ni images par seconde, chaque effet présent en mixte et en structures,
   creux bornés et vers l'intérieur, collisions et caméra inchangées, plaque et porte en place, aucun jour aux
-  raccords, mémoire rendue après bascules et réouvertures.
-  Eau et roche mouillée (§ 63, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : éteint et galerie identiques, eau
+  raccords, mémoire rendue après bascules et réouvertures. Qualité graphique (§ 63, `KTA_V3D_SEUL=qualite`, Chromium et
+  WebKit) : reprise des anciens réglages (27 combinaisons), stockage plein, douze passages entre crans vue ouverte
+  (image, scène et mémoire d'une ouverture directe, place et greffe gardées), clavier, menu lisible et ≥ 44 px au
+  téléphone, sur tablette et au PC, deux thèmes.
+  Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
   comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
   inchangées, rive adoucie, aucune tache rose ; reflet du pilier, dessous de la surface clair, haut des parois sec ;
   marche inchangée ; ni image ni carte d'humidité de plus au repos ; mémoire rendue.

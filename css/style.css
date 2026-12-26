@@ -4958,9 +4958,11 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
 .kta-osm-home-bandeau select option { background: var(--kta-surface); color: var(--kta-texte); }
 /* 🩸 WebKit peut peindre un <select> natif avec le fond du système (blanc) sans lire `background` : texte clair sur
    blanc en sombre. Apparence native retirée là seulement (-webkit-hyphens : WebKit oui, Chromium non),
-   flèche redessinée à la couleur du texte. Garde-fou : scripts/smoke/checkup-accueil-select.js */
+   flèche redessinée à la couleur du texte. Vaut aussi pour le menu « Qualité graphique » de la vue 3D (vue3d.css).
+   Garde-fous : scripts/smoke/checkup-accueil-select.js, checkup-vue-3d.js > sectionQualite */
 @supports (-webkit-hyphens: none) {
-  .kta-osm-home-bandeau select {
+  .kta-osm-home-bandeau select,
+  .kta-vue3d .kta-v3d-qualite-champ {
     -webkit-appearance: none;
     appearance: none;
     padding-right: 24px;

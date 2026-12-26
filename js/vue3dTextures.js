@@ -74,13 +74,16 @@
     return t;
   }
 
-  function _texturesVoulues() {
-    return typeof window.getVue3DTextures !== "function" || window.getVue3DTextures() === true;
+  // Cran de qualité graphique voulu sur l'appareil (config.js > getVue3DQualite ; sans config.js : "bas"), et ce qu'il
+  // met en vigueur. ⚠️ contrat : e.textures et e.hd ne s'écrivent qu'ici (_poserQualite), toujours d'après e.qualite.
+  function _qualiteVoulue() { return typeof window.getVue3DQualite === "function" ? window.getVue3DQualite() : "bas"; }
+  function _poserQualite(cran) {
+    const e = _e;
+    e.qualite = cran;
+    e.textures = cran !== "desactive";
+    e.hd = cran === "moyen" || cran === "eleve";
   }
-
-  // Textures HD : la préférence de l'appareil (sans config.js : coupé) ; en vigueur seulement avec les textures.
-  function _hdVoulu() { return typeof window.getVue3DTexturesHD === "function" && window.getVue3DTexturesHD() === true; }
-  function _hdActif() { return !!_e && _e.textures === true && _e.hd === true; }
+  function _hdActif() { return !!_e && _e.hd === true; }
 
   // Finesse du dessin : 1, ou HD.px en Textures HD. Taille en pixels d'une texture décrite par O (ROCHE, SOL…).
   // ⚠️ contrat : une longueur écrite en pixels dans un dessin (rayon d'un creux, pas d'une marche, pore) est
@@ -902,6 +905,7 @@
   // `genre` facultatif (« sol », « ciel », « roche », « macon ») : ce matériau reçoit aussi le rendu enrichi
   // (vue3dEnrichi.js > _enrichirShader ; éteint, il n'ajoute rien, ni au shader ni à la clé).
   function _detailler(mat, m, genre) {
+    _e.detailles.add(mat);
     mat.onBeforeCompile = function (sh) {
       if (_hdActif()) _grainer(sh, m);
       _enrichirShader(sh, genre);
@@ -931,6 +935,7 @@
       libres.push(h.t.couleur, h.t.normale);
       _habiller(mat, h.nom, h.dessin, h.graine);
     });
+    if (e.texGrain && !_hdActif()) { libres.push(e.texGrain); e.texGrain = null; }
     if (e.texPierre) {
       libres.push(e.texPierre.couleur, e.texPierre.normale);
       const pierre = e.paroiPierre === true;
@@ -954,8 +959,47 @@
       const i = e.texStructures.indexOf(t);
       if (i >= 0) e.texStructures.splice(i, 1);
     });
-    e.mats.paroi.needsUpdate = true;
+    _recompilerTous(e.detailles);
     e.sale = true;
+  }
+
+  // 🩸 needsUpdate seul garde l'ancien programme dans le matériau : au retour, three.js le reprend avec les uniformes de
+  // l'autre (grain de détail perdu). dispose() le rend, le matériau se recompile à l'image suivante (cartes et réglages
+  // gardés).
+  // ⚠️ contrat : les copies d'un voisin estompé portent le même shader (vue3dNiveaux.js > _matEstompe), elles suivent.
+  function _recompilerTous(mats) {
+    [mats, _e.matsEstompes || []].forEach(function (l) {
+      l.forEach(function (m) {
+        if (!m) return;
+        m.dispose();
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  // Cran « Désactivé » : matériaux texturés, textures et grain rendus, une fois la scène refaite sans eux
+  // (_refaireTuiles) ; ils sont refaits à la demande au cran suivant. Les canvas dessinés restent pour la page
+  // (_appareils). Copies du sol resynchronisées comme dans _refaireCartes.
+  function _libererTextures() {
+    const e = _e, faits = new Set(e.habits.keys());
+    [e.mats.murPierre, e.mats.porte].forEach(function (m) { if (m) faits.add(m); });
+    Object.keys(e.mats).forEach(function (k) { if (faits.has(e.mats[k])) delete e.mats[k]; });
+    faits.forEach(function (m) {
+      e.detailles.delete(m);
+      ["sombre", "fantome", "yeux"].forEach(function (mode) {
+        const cle = mode + "|" + m.uuid, copie = e.matsEstompes && e.matsEstompes.get(cle);
+        if (copie) { copie.dispose(); e.matsEstompes.delete(cle); }
+      });
+      m.dispose();
+    });
+    e.habits = new Map();
+    _paroiTexturee();   // moellons d'origine
+    if (e.matsPente) _matsPente();
+    _majVoiles();
+    _majSolActif();
+    e.texStructures.forEach(function (t) { t.dispose(); });
+    if (e.texGrain) e.texGrain.dispose();
+    e.texStructures = []; e.texPierre = null; e.cartesSol = null; e.texGrain = null;
   }
 
   // Parois (matériau `paroi`, un seul pour les galeries, les tubes et les puits) : pierre de taille avec relief si
@@ -1006,9 +1050,9 @@
     _e.moellons = _moellons();
     // Sol, ciel, roche, parpaing et pierre des parois (🧱) : faits à la demande (_cartesSol, _matsTextures,
     // _paroiTexturee) ; refaits avec la scène (reprise du contexte). La paroi naît en moellons, le sol sans carte.
-    _e.textures = _texturesVoulues();
-    _e.hd = _hdVoulu();
+    _poserQualite(_qualiteVoulue());
     _e.habits = new Map();
+    _e.detailles = new Set();
     _e.texGrain = null;
     _e.texStructures = [];
     _e.cartesSol = null;
@@ -1216,6 +1260,7 @@
   }
 
   Object.assign(V, { _calerCarre, _canvasDe, _carteNormale, _champBoucle, _detailler, _fin, _grainSol, _habiller,
-    _hdActif, _hdVoulu, _matBlocage, _matClaveau, _matMurPierre, _matZone, _matsTextures, _monterScene,
-    _paroiTexturee, _px, _refaireCartes, _suivreCartes, _textureDe, _texturesPeintes, _texturesVoulues });
+    _hdActif, _libererTextures, _matBlocage, _matClaveau, _matMurPierre, _matZone, _matsTextures, _monterScene,
+    _paroiTexturee, _poserQualite, _px, _qualiteVoulue, _recompilerTous, _refaireCartes, _suivreCartes, _textureDe,
+    _texturesPeintes });
 })();

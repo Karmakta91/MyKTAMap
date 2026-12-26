@@ -22,12 +22,12 @@
 
   const V = window.KtaVue3DInterne;
   const { EAU, _arreterEau, _etatEau, reglerCielEau } = V;   // vue3dEau.js
-  const { _basculerEnrichi, _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
+  const { _demonterEnrichi, _etatEnrichi, _lampeEnrichie, _reglerEnrichi } = V;   // vue3dEnrichi.js
   const { APPUI_LONG, EBOULIS, INCLINAISON, ITI, LAMPE, LARGEUR_ITI, MOELLON, MOELLONS_MOTIF, MUR_PIERRE, PARPAING,
     PIERRE, RAYON_CORPS, RECUL, REMBLAIS, ROCHE, SOL, SURLIGNE, DRAPEAUX_REVEIL, VEILLE_MS, _alerte, _appareils,
     _appareilsMs, _armerReveil, _reveiller, _veille,
-    _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _basculerTextures,
-    _basculerTexturesHD, _boucle, _brancher, _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
+    _appliquerGreffeReglages, _appliquerMiniCarte, _appliquerVue, _arreterSurvol, _balayage, _boucle, _brancher,
+    _centreScene, _chargerCss, _chargerPolicePlaques, _chargerThree, _coince,
     _commandesVoulues, _contour, _couleursIti, _degager, _densiteCible, _ecartTuiles, _echelle, _empreinteDonnees, _enChute,
     _etatArcs, _etatCacheNiveaux, _etatDessin, _etatMiniCarte, _etatSurvol, _etatVoisins, _fermerFiche, _fichesObjets,
     _fige, _fin, _fmtNiveau, _gererTuiles, _gererVoisins, _guidageMontre, _hachage, _hauteurDuNiveau, _hdActif,
@@ -36,13 +36,13 @@
     _majBoutonSuivre, _maniereSol, _masseBloque, _masseDebouche, _modeleVehicule, _monterDom, _monterScene,
     _niveauCourant,
     _niveauxVusVoulu, _oeil, _pas, _passerEnLibre, _placerCamera, _police, _porteeVoulue, _prisePresence,
-    _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
+    _qualite, _quitterDessin, _rattacher, _rayonScene, _rayonVue, _rayonsBloques, _recouverte, _reculMax, _redimensionner,
     _reindexer, _rendreBandeau, _repere, _retirerMarqueurSurvol, _solMasse, _surColimacon, _surPente, _survolMontre, _survolRaison,
-    _t, _texteIco, _texturesActives, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
+    _t, _texteIco, _toast, _trackerActif, _versionDonnees, _viderEquipe, _viderGroupe, _viseeCamera,
     _volumeContenant, allerA, allerSurTracker, altitude, basculerRendu, basculerSuivi, changerNiveau, entremeles,
     incliner, lancerSurvol, limiterPortee, niveauEdition, origineItineraire, panner, pauseSurvol, placerSurTracker,
     raccourcis, rayon, reglerEstomper, reglerFaisceau, reglerHauteur, reglerLampe, reglerNiveauxVus, reglerPleinJour,
-    reglerPortee, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
+    reglerPortee, reglerQualite, surPlace, trackerRecale, viser, vitesseSurvol, zoomer } = V;
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _dernierGl = V._dernierGl;
@@ -1230,7 +1230,7 @@
     const e = _e, mats = { roche: e.mats.roche, parpaing: e.mats.parpaing, opaque: e.mats.opaque, murs: e.mats.murs,
       paroi: e.mats.paroi, paroiUnie: e.mats.paroiUnie, remblais: e.mats.remblais, eboulis: e.mats.eboulis,
       porte: e.mats.porte, tole: e.mats.tole, murPierre: e.mats.murPierre };
-    const r = { actives: _texturesActives(), bouton: !!e.boutonTextures && e.boutonTextures.getAttribute("aria-pressed"),
+    const r = { actives: e.textures === true, qualite: _qualite(), menu: e.champQualite ? e.champQualite.value : null,
       uvParMetre: { roche: 1 / ROCHE.m, parpaing: 1 / PARPAING.m, pierre: 1 / PIERRE.m, remblais: 1 / REMBLAIS.m,
         eboulis: 1 / EBOULIS.m,
         moellons: { h: 1 / (MOELLON.l * MOELLONS_MOTIF.l), v: 1 / (MOELLON.h * MOELLONS_MOTIF.h) } },
@@ -1298,7 +1298,7 @@
     }
     if (r.materiaux.paroi.pierre) r.materiaux.paroi.moyenne = moyenne(e.mats.paroi.map.image);
     if (r.materiaux.murPierre) r.materiaux.murPierre.moyenne = moyenne(mats.murPierre.map.image);
-    // Textures HD : préférence, état en vigueur, bouton, grain de détail ; mémoire des textures de la vue (images
+    // Textures HD (crans Moyen et Élevé) : en vigueur, finesse, grain de détail ; mémoire des textures de la vue (images
     // distinctes × 4 octets, mipmaps compris : × 4 / 3).
     const images = new Set();
     (e.texStructures || []).forEach(function (t) { if (t.image) images.add(t.image); });
@@ -1310,9 +1310,7 @@
     pans.longues.forEach(function (sig, k) { nbPans += sig.length; lignes.push(k + ":" + sig.join("|")); });
     r.pans = { longues: pans.longues.size, pans: nbPans, courtes: pans.courtes.size,
       empreinte: _hachage(lignes.sort(function (a, b) { return a < b ? -1 : (a > b ? 1 : 0); }).join(";")) };
-    r.hd = { voulu: e.hd === true, actif: _hdActif(), finesse: _fin(),
-      bouton: e.boutonTexturesHD ? e.boutonTexturesHD.getAttribute("aria-pressed") : null,
-      grise: e.boutonTexturesHD ? e.boutonTexturesHD.disabled : null, grain: !!e.texGrain,
+    r.hd = { actif: _hdActif(), finesse: _fin(), grain: !!e.texGrain,
       cle: e.mats.sol.customProgramCacheKey ? e.mats.sol.customProgramCacheKey() : null,
       images: images.size, mo: +(octets / 1048576).toFixed(2) };
     // Sol et plafond (🧱 coupé : noirs, sans carte ni relief). `motif` : "sol" | "ciel" ; `calage` : coordonnées de
@@ -1458,10 +1456,8 @@
     raccourcis: raccourcis,
     panner: panner, surPlace: surPlace, niveauEdition: niveauEdition,
     basculerSuivi: basculerSuivi, basculerRendu: basculerRendu, changerNiveau: changerNiveau, parois: parois,
-    textures: textures, basculerTextures: function () { return _basculerTextures(); },
-    basculerTexturesHD: function () { return _basculerTexturesHD(); },
-    // Rendu enrichi (vue3dEnrichi.js) : le réglage, et ses effets un à un pour le checkup et les comparaisons.
-    basculerEnrichi: function () { return _basculerEnrichi(); },
+    textures: textures, reglerQualite: reglerQualite,
+    // Effets du rendu enrichi (cran Élevé, vue3dEnrichi.js) un à un, pour le checkup et les comparaisons.
     reglerEnrichi: function (effets) { return _reglerEnrichi(effets); },
     avancer: avancer, tourner: tourner, suivre: suivre, placer: placer, reglerHauteur: reglerHauteur,
     reglerPortee: reglerPortee, reglerLampe: reglerLampe, reglerFaisceau: reglerFaisceau,

@@ -4,7 +4,7 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// vue3dHumide.js — deux effets du « Rendu enrichi » de la vue 3D (vue3dEnrichi.js en tient l'état) : `eau` (surface
+// vue3dHumide.js — deux effets du rendu enrichi de la vue 3D (cran « Élevé » ; état : vue3dEnrichi.js) : `eau` (surface
 // qui réfléchit la roche éclairée en rasant, rive fondue, teinte selon la profondeur traversée) et `mouille` (roche
 // et sol plus sombres et brillants le long de l'eau, quelques zones humides ailleurs).
 // ⚠️ contrat : du dessin seulement, et rien sans le rendu enrichi — ni texture, ni ligne de shader, ni clé.
@@ -14,7 +14,7 @@
 // 🩸 Une seule lampe se reflète : la frontale (1re lumière à cône). La lumière renvoyée, ponctuelle, y poserait une
 // tache rose.
 // Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js · Doc : docs/architecture/vue3d.md § Eau et
-// roche mouillée · Garde-fou : checkup-vue-3d.js § 63 (KTA_V3D_SEUL=eau-enrichie).
+// roche mouillée · Garde-fou : checkup-vue-3d.js § 64 (KTA_V3D_SEUL=eau-enrichie).
 
 (function () {
   "use strict";
