@@ -236,7 +236,8 @@
         "  ( 1.0 - smoothstep( 0.1, 0.35 + 0.75 * ktaEnB.b, vKtaEn.y ) );\n" +
         (_montre("textures") ? "" : "diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.50, 0.53, 0.52 ), ktaHuA );\n") +
         "diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.50, 0.51, 0.52 ), ktaHuW * ( 1.0 - 0.7 * ktaHuA ) );\n"
-        : "float ktaHuA = smoothstep( 0.62, 0.86, ktaEnA.g * 0.7 + ktaEnB.r * 0.3 );\n" +
+        // Vue d'édition : pas de plages sur le sol, elles y feraient des taches sur le plan.
+        : "float ktaHuA = smoothstep( 0.62, 0.86, ktaEnA.g * 0.7 + ktaEnB.r * 0.3 ) * ( 1.0 - ktaHuCadre.w );\n" +
         "diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.50, 0.51, 0.52 ), max( ktaHuW, 0.8 * ktaHuA ) );\n") +
       "ktaHuFilm = max( ktaHuW * smoothstep( -0.06, -0.01, ktaHuH ), " + (mur ? "0.6" : "0.7") +
       " * ktaHuA ) * ( 1.0 - ktaHuSous );\n";

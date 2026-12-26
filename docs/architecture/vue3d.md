@@ -1934,7 +1934,7 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
   tache rose.
 - **Roche mouillée** (`_mouiller`) : pierre plus sombre et film brillant sous la lampe, au bord de l'eau (jusqu'à 1,1 m
   environ, contour irrégulier) et au bas des parois et des piliers voisins ; ailleurs, sur les bas de murs humides et
-  par petites plages du sol. ⚠️ contrat (décision produit) : une roche sèche reste mate. Le plafond n'est jamais
+  par petites plages du sol (pas en vue d'édition : des taches sur le plan). ⚠️ contrat (décision produit) : une roche sèche reste mate. Le plafond n'est jamais
   mouillé ; sous l'eau, la pierre est sombre sans briller.
 - **Coût** (relevé fictif, bassin sur tout l'écran, rendu enrichi sans puis avec ces deux effets, mesures alternées) :
   carte graphique d'un PC à 2 360 × 1 640, 1,5 → 1,6 ms l'image, et 5,3 → 6,1 ms processeur × 4 ; en rendu logiciel,
