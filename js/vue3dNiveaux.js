@@ -22,13 +22,13 @@
     _sigFiltres, _sommetPlafond, _suivreCartes, _surPente, _surPenteDe, _tab, _typeTraceMontre, _volumeAcces } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau, _gererTuiles, _hauteurDuNiveau,
-    _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas, _niveauxEdition, _objetVu,
-    _ouvrirFiche,
+    _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _mouillable, _niveauPas, _niveauxEdition,
+    _objetVu, _ouvrirFiche,
     _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons, _traceEnCours;
   V.aLier.push(function () { ({ _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau,
-    _gererTuiles, _hauteurDuNiveau, _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _niveauPas,
-    _niveauxEdition, _objetVu, _ouvrirFiche, _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons,
-    _traceEnCours } = V); });
+    _gererTuiles, _hauteurDuNiveau, _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _mouillable,
+    _niveauPas, _niveauxEdition, _objetVu, _ouvrirFiche, _ouvrirFicheObjet, _paroiTexturee, _permisGreffe,
+    _rayonScene, _rayons, _traceEnCours } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -1449,6 +1449,9 @@
         e.matsPente[k].stencilFunc = THREE.AlwaysStencilFunc;
         e.matsPente[k].side = THREE.DoubleSide;
       });
+      // Rendu enrichi : mouillés le long de l'eau, comme le sol du niveau.
+      _mouillable(e.matsPente.sol);
+      _mouillable(e.matsPente.solMasse);
     }
     [["sol", "solGalerie"], ["plafond", "plafondGalerie"]].forEach(function (q) {
       const a = e.mats[q[1]], b = e.matsPente[q[0]];

@@ -29,9 +29,10 @@
     _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surPente,
     _reindexer, _tab, _toitDebouche, _trisCase, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
-  let _appliquerPortee, _cleEau, _eauSansRenvoi, _hauteurDuNiveau, _lisse, _mouvementReduit, _niveauxEdition;
-  V.aLier.push(function () { ({ _appliquerPortee, _cleEau, _eauSansRenvoi, _hauteurDuNiveau, _lisse, _mouvementReduit,
-    _niveauxEdition } = V); });
+  let _appliquerPortee, _cleEau, _cleEauEnrichie, _cleEnrichi, _eauSansRenvoi, _eclairerFond, _enrichirEau,
+    _enrichirShader, _hauteurDuNiveau, _lisse, _montre, _mouvementReduit, _niveauxEdition;
+  V.aLier.push(function () { ({ _appliquerPortee, _cleEau, _cleEauEnrichie, _cleEnrichi, _eauSansRenvoi, _eclairerFond,
+    _enrichirEau, _enrichirShader, _hauteurDuNiveau, _lisse, _montre, _mouvementReduit, _niveauxEdition } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -868,6 +869,26 @@
     b.ms.forEach(_finirBassin);
     c.parPoints.set(z.points, b);
     return b;
+  }
+
+  // Eaux du niveau actif pour la carte d'humidité (vue3dHumide.js) → [{ ring (m), y : hauteur de la surface (m), ou
+  // fonction (x, z) pour une nappe posée sur une masse au sol }]. Vide sur un niveau noyé.
+  function _eauxDuNiveau() {
+    const e = _e, out = [];
+    (e.vus ? e.vus.zones : []).forEach(function (z) {
+      if (z.type !== "eau") return;
+      const b = _bassinsZone(z);
+      b.ms.forEach(function (m) {
+        out.push({ ring: m.ring, y: (m.eau.plein ? e.hauteur : m.eau.base || 0) - EAU.surface });
+      });
+      b.restes.forEach(function (r) {
+        const M = _massesNappe();
+        out.push({ ring: r, y: !M.length ? EAU.nappe : function (x, z) {
+          return EAU.nappe + _solDesMasses(M.filter(function (m) { return _dansRing(m.ring, x, z); }), x, z);
+        } });
+      });
+    });
+    return out;
   }
 
   // Bassins du niveau de la scène (contexte d'un voisin compris) : ceux de _groupeEau.
@@ -1751,9 +1772,10 @@
           "diffuseColor.a = max( ktaA, min( 1.0, dot( ktaReflet, vec3( 0.34 ) ) ) );\n" +
           "#include <opaque_fragment>");
       _eauSansRenvoi(sh);
+      if (!plein) _enrichirEau(sh);
     };
     const cle = plein ? "kta-eau-surface-" + prof.toFixed(3) : "kta-eau-surface";
-    mat.customProgramCacheKey = function () { return cle + _cleEau(); };
+    mat.customProgramCacheKey = function () { return cle + _cleEau() + (plein ? "" : _cleEauEnrichie()); };
     return mat;
   }
 
@@ -1786,9 +1808,21 @@
           "vec3 ktaT = mix( vec3( 1.0 ), ktaEauTeinte / max( 0.001, max( ktaEauTeinte.r, max( ktaEauTeinte.g, " +
           "ktaEauTeinte.b ) ) ), 0.25 + 0.45 * smoothstep( 0.0, 1.5, ktaProf ) );\n" +
           "diffuseColor.rgb *= ktaT * mix( 0.85, 0.5, smoothstep( 0.0, 1.5, ktaProf ) ) * ( 1.0 + 1.8 * ktaC );");
+      _fondEnrichi(sh);
     };
-    mat.customProgramCacheKey = function () { return "kta-eau-fond"; };
+    mat.customProgramCacheKey = function () {
+      return "kta-eau-fond" + (_montre("eau") ? _cleEauEnrichie() + _cleEnrichi("sol") : "");
+    };
     return mat;
+  }
+
+  // Rendu enrichi, effet `eau` : le fond reprend la pierre du sol du niveau (mêmes plages, mêmes taches), et n'est ni
+  // teinté ni assombri à la rive — sans quoi le contour du bassin se lit sur le sol. Plus sombre en eau profonde ;
+  // tête sous l'eau, il garde sa clarté.
+  function _fondEnrichi(sh) {
+    if (!_montre("eau")) return;
+    _enrichirShader(sh, "sol");
+    _eclairerFond(sh);
   }
 
   // Ciel d'une noyée : la pierre du plafond MOUILLÉE — carte et relief du plafond des galeries, couleur assombrie de
@@ -2138,9 +2172,10 @@
     };
   }
 
-  Object.assign(V, { EAU, _arreterEau, _bassinsDuNiveau, _bordEau, _brumeEau, _casesAnneau, _cielBassin, _cotesBord,
-    _eauCouvre, _portionsPan, _poseEau,
-    _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxSousDebouche, _etatEau, _cielIci,
+  Object.assign(V, { EAU, HOULE, _arreterEau, _bassinsDuNiveau, _bordEau, _brumeEau, _casesAnneau, _cielBassin,
+    _cotesBord, _eauCouvre, _portionsPan, _poseEau,
+    _eauCreusee, _eauDecoupe, _eauNoyeeDebouche, _eauNoyeePassage, _eauxDuNiveau, _eauxSousDebouche,
+    _etatEau, _cielIci,
     _fondEauNiveau, _horsEaux, _lisserOeilEau, _niveauNoye, _solHorsEaux,
     _lotsEau, _majEau, _majSousEau, _paroiSousEau, _passageOuvert, _fondSous, _nappe, _planifierEau, _plongerDansEau,
     _majCielEau, _poserEau, _solBassin, _teteSousEau, reglerCielEau });

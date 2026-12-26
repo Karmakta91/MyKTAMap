@@ -60,6 +60,7 @@
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
 //   vue3dEnrichi.js (rendu enrichi : ombres aux raccords, taches, lampe, roche irrégulière),
+//   vue3dHumide.js (rendu enrichi : eau et roche mouillée),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 

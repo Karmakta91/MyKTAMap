@@ -17,9 +17,10 @@
     SOL, SOLEIL, _appareils, _appareilsMs, _bois, _moellons, _vignetteNeuve } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader, _lampeGreffe, _majSolActif, _majVoiles,
-    _matDalle, _matsPente, _orienterSoleil, _poserVoile;
+    _matDalle, _matsPente, _nappeEnrichie, _orienterSoleil, _poserVoile;
   V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader,
-    _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _orienterSoleil, _poserVoile } = V); });
+    _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _nappeEnrichie, _orienterSoleil,
+    _poserVoile } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -1025,8 +1026,8 @@
       rubansFond: new THREE.MeshLambertMaterial({ vertexColors: true }),
       // Itinéraire et ronds d'intersection : couleurs exactes du jeton et de la légende (sans compression de tons).
       iti: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-      transp: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
-        depthWrite: false, side: THREE.DoubleSide }),
+      transp: _nappeEnrichie(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
+        depthWrite: false, side: THREE.DoubleSide })),
       hachSol: _hachurer(new THREE.MeshLambertMaterial({ vertexColors: true })),
       hachRideau: _hachurer(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55,
         depthWrite: false, side: THREE.DoubleSide })),
@@ -1041,8 +1042,8 @@
       paroiUnie: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       // 🩸 Eau découpée en plusieurs pièces qui se recouvrent : sans écriture de profondeur stricte, chaque
       // recouvrement serait mélangé deux fois (taches plus sombres).
-      eauGalerie: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
-        depthWrite: true, depthFunc: THREE.LessDepth, side: THREE.DoubleSide })
+      eauGalerie: _nappeEnrichie(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45,
+        depthWrite: true, depthFunc: THREE.LessDepth, side: THREE.DoubleSide }))
     };
     // Bouches des passages (_construireVolume) : dessinées avant tout (renderOrder −1), sans couleur ni profondeur,
     // elles marquent le gabarit (1 = sol, 2 = plafond) ; sol et plafond ne se dessinent pas là : on voit dans le puits.
