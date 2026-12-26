@@ -34,23 +34,11 @@
 
 ## Maintenant
 
-- **Thème clair : fin de la purge** — 1re partie validée par KARMA sur planche (25/12). Suite finie dans sa copie
-  (479 → 383 sélecteurs, 17 variables communes) mais quelques teintes bougent hors des points validés : « Déverrouiller »
-  en bleu, cadre de la liste blanche, survol doré des boutons discrets.
-  `qui: KARMA · action: valider la 2e planche, puis Claude intègre · fini: suite intégrée sur dev, cliquet abaissé
-  · depuis: 20/10/2026 · taille: S · lot: theme-clair-teintes · id: theme-clair-surcharges`
-
 - **Vue 3D : rendu enrichi (essai)** — sur dev depuis le 26/12/2026, tuile ⚙️, éteint par défaut : ombres aux
   raccords, textures sans répétition, lampe, piliers et fronts irréguliers (Mixte et Structures). Processeur ralenti
   × 4 : image 2,9 → 6,2 ms, ouverture + 40 % ; jamais mesuré sur un vrai iPad.
   `qui: KARMA · action: l'essayer sur iPad (images par seconde, front de près, vue d'en haut) et dire garder, régler
   ou retirer · fini: verdict de KARMA · depuis: 25/12/2026 · taille: S · id: vue3d-rendu-enrichi`
-
-- **Deux défauts corrigés, à intégrer sur accord** — erreur de redessin quand une carte se ferme en pleine ouverture
-  (toutes les cartes Leaflet, présente en production) ; niveau du tracker gardé en passant d'un plan à l'autre. Preuves
-  vertes, Secours et urgence compris.
-  `qui: KARMA · action: donner le go, puis Claude intègre · fini: branche fusionnée et poussée sur dev · depuis:
-  26/12/2026 · taille: S · lot: petits-defauts-suite · id: petits-defauts-suite`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -156,3 +144,8 @@
 - **Autres listes déroulantes sous WebKit** — le sélecteur de l'accueil est corrigé (26/12/2026) ; les autres `<select>`
   peuvent avoir le même fond blanc sous le WebKit de Playwright. 🔬 à voir sur un vrai iPhone avant d'étendre la règle.
   `id: select-webkit-autres`
+
+- **Textes sous 4,5:1 encore présents** — ✅ mesuré (lot theme-clair-teintes, 25/12/2026), déjà là avant : liste d'équipes
+  désactivée de « Lancer le plan » (3,0 en sombre, 2,3 en clair), aide en bas de « Mon profil » en sombre (3,3), deux
+  sous-textes de boutons bleus au survol en clair (3,6 et 4,2).
+  `id: contrastes-restants`
