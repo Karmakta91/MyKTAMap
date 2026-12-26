@@ -51,6 +51,12 @@
   `qui: Claude · action: intégrer le lot (fini) si l'iPhone tient en Élevé : 25 à 40 % de triangles en plus · fini: sur dev
   · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
 
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — décidé par KARMA (26/12/2026) : lot 1 Vue OSM et tuile
+  Outils (ville, point GPS ou endroit affiché, avec un rayon), lot 2 mode plan ; consultation, zone gardée hors ligne, case
+  pour couper tout appel. Visible avec le Mode Développeur seulement tant que la licence n'est pas confirmée.
+  `qui: Claude · action: lot 1 en cours, puis lot 2 ; KARMA écrit au BRGM pour la licence · fini: lots 1 et 2 sur dev,
+  licence écrite, ouverture à tous · depuis: 26/12/2026 · taille: L · lot: sous-sol-osm · id: sous-sol-brgm`
+
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
   le correctif du 25/12 ; eau qui déborde d'un creux, creux en L, Noyée à cheval sur un creux.
