@@ -34,16 +34,11 @@
 
 ## Maintenant
 
-- **Vue 3D : une seule qualité graphique** — menu Désactivé / Bas (textures) / Moyen (HD) / Élevé (enrichi) à la place
-  des trois interrupteurs, poussière et compteur d'images retirés. Élevé inclut maintenant toujours la HD : fluidité à
-  revérifier sur l'iPad (60 images/s mesurées avant ce regroupement).
-  `qui: KARMA · action: marcher en Élevé sur l'iPad et dire si c'est fluide · fini: Élevé validé avec la HD · depuis:
-  26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
-
-- **Vue 3D : eau et pierre mouillée** — demandé par KARMA (26/12/2026) : reflet rasant, rive adoucie, teinte selon la
-  profondeur, roche sombre et brillante au bord de l'eau. Qualité Élevé seulement, rendu Galeries inchangé, pas de miroir.
-  `qui: Claude · action: finir le lot et présenter la planche avant/après · fini: planche validée, sur dev, coût mesuré
-  · depuis: 26/12/2026 · taille: M · lot: eau-roche-mouillee-3d · id: vue3d-eau-roche-mouillee`
+- **Vue 3D : cran Élevé à juger sur iPad** — menu « Qualité graphique » (Désactivé / Bas / Moyen / Élevé), puis eau et
+  pierre mouillée (reflets, rive adoucie, profondeur), sur dev le 26/12/2026. Élevé inclut maintenant la HD, l'eau ajoute
+  7 à 17 % par image sur PC. Roche mouillée discrète loin de l'eau : à renforcer si KARMA la trouve trop faible.
+  `qui: KARMA · action: marcher en Élevé face à un grand bassin, dire si c'est fluide et si la pierre mouillée se voit
+  assez · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
