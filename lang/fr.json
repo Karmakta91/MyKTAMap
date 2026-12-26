@@ -188,7 +188,7 @@
   "config.display.v3dPave.label": "Pavé classique dans la vue 3D",
   "config.display.v3dPave.hint": "Au téléphone, les boutons ▲ ▼ ◀ ▶ ↶ ↷ à la place du joystick. Pris à la prochaine ouverture de la vue.",
   "config.display.voice.toastOff": "Commandes vocales désactivées.",
-  "config.display.voice.toastOn": "Commandes vocales activées. Bouton 🎤 visible en bas à droite.",
+  "config.display.voice.toastOn": "Commandes vocales activées. Bouton 🎤 visible en bas à droite. Ta voix est reconnue par le service de ton navigateur (Internet requis).",
   "config.display.wakelock.label": "Garder l'écran allumé (Wake Lock)",
   "config.scope.tousPlans": "(s'applique à tous tes plans)",
   "config.scope.badgeGlobal": "tous les plans",

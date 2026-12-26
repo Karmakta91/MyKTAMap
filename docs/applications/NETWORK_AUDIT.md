@@ -509,12 +509,13 @@ code).
 ## 🪪 Permissions API navigateur utilisées
 
 L'app utilise un nombre limité d'API navigateur qui peuvent demander
-une permission. Sur `myktamap.fr`, **aucune** de ces API ne fait sortir de donnée du
-navigateur. Tableau exhaustif :
+une permission. Sur `myktamap.fr`, **une seule** peut faire sortir quelque chose de ton appareil :
+la **commande vocale**, éteinte par défaut (voir ci-dessous). Tableau exhaustif :
 
 | API | Quand | Permission requise ? | Donnée envoyée ? |
 |---|---|---|---|
 | **Geolocation API** | Calibrage KMZ + Mode urgence + bouton 📍 « Ma position » dans la modale Vue carte et le widget HOME Vue carte si l'user le déclenche | Oui (prompt navigateur explicite à la demande, jamais au boot — header `Permissions-Policy: geolocation=(self)` côté Nginx ; restriction `(self)` = seule notre origine autorisée, JAMAIS un iframe tiers) | **Aucune** (lecture pure, jamais transmise, jamais stockée — coordonnées affichées sur la carte uniquement en RAM le temps de la session) |
+| **Micro et reconnaissance vocale (Web Speech API)** | Commandes vocales, **éteintes par défaut** (⚙️ Réglages → Affichage), et seulement après avoir touché 🎤 | Oui (prompt navigateur au premier usage ; header `Permissions-Policy: microphone=(self)`) | **Rien vers MyKTAMap.** Ta voix peut partir au service de reconnaissance **de ton navigateur** (voir ci-dessous) |
 | **DeviceMotion / DeviceOrientation** | Tracker (PDR + boussole) | Oui sur iOS (prompt explicite via user gesture) | **Aucune** (lecture pure capteurs locaux) |
 | **Wake Lock API** | Toggle ⚙️ Réglages → "Garder l'écran allumé" | Non (politique navigateur — accordée silencieusement en HTTPS si l'onglet a le focus) | **Aucune** (lock binaire) |
 | **Clipboard API** | Bouton 📋 dans popup point (coords GPS) + 📋 Copier dans modale audit, inspecteur mémoire, etc. | Non en écriture user-initiated en HTTPS (silencieuse via `writeText`) | **Aucune** (l'app écrit dans le presse-papier, ne le lit jamais) |
@@ -523,6 +524,14 @@ navigateur. Tableau exhaustif :
 | **Screen Orientation API** | Correction heading boussole en landscape | Aucune | **Aucune** |
 | **Storage API (`navigator.storage.estimate`, `persist`)** | Inspecteur mémoire + auto-persist mobile | Oui (`persist` prompt navigateur sur certains browsers) | **Aucune** |
 | **Notifications et Push API** | **Jamais sur `myktamap.fr`.** Installation reliée seulement : bouton « Activer » de la fenêtre 🚨 | Oui (prompt explicite, dans le geste, jamais au démarrage) | Sur `myktamap.fr` : **aucune**. Installation reliée : abonnement auprès du service de push du navigateur (voir ci-dessous) |
+
+### À propos de la commande vocale
+
+L'app n'enregistre pas ta voix et ne la reçoit pas : elle demande au navigateur de transformer ta phrase en texte, puis
+compare ce texte à sa liste de commandes. Mais **la plupart des navigateurs font cette transformation sur leurs
+serveurs** : Google pour Chrome, Apple pour Safari (parfois sur l'appareil). C'est leur service et leur politique de
+confidentialité ; ces envois n'apparaissent pas dans le journal réseau de l'app. Rien ne part tant que tu n'as pas activé
+les commandes vocales **et** touché 🎤. Pour ne jamais rien envoyer : laisse le réglage éteint.
 
 ### À propos du Wake Lock API
 

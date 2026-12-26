@@ -188,7 +188,7 @@
   "config.display.v3dPave.label": "Classic pad in the 3D view",
   "config.display.v3dPave.hint": "On a phone, the ▲ ▼ ◀ ▶ ↶ ↷ buttons instead of the joystick. Applied the next time the view opens.",
   "config.display.voice.toastOff": "Voice commands disabled.",
-  "config.display.voice.toastOn": "Voice commands enabled. 🎤 button shown at bottom right.",
+  "config.display.voice.toastOn": "Voice commands enabled. 🎤 button shown at bottom right. Your voice is recognised by your browser's service (Internet required).",
   "config.display.wakelock.label": "Keep screen on (Wake Lock)",
   "config.scope.tousPlans": "(applies to all your maps)",
   "config.scope.badgeGlobal": "all maps",
