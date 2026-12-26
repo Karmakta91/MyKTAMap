@@ -204,8 +204,11 @@
       // Éclats de la lampe sur les crêtes des rides : près de soi seulement, là où une ride renvoie vers l'œil.
       "  l = s.color * vec3( 0.82, 0.95, 1.0 ) * ( 0.4 * pow( c, 90.0 ) +\n" +
       "    f * 0.05 * smoothstep( 1.9, 2.8, length( ktaO ) ) );\n#endif\n" +
-      // En rasant, l'eau garde sa couleur, plus sourde : rien ne s'y reflète.
-      "  vec3 k = outgoingLight * 0.4 * f + l;\n  float t = 1.0 - ( 1.0 - f ) * ( 1.0 - a );\n" +
+      // En rasant, l'eau garde sa couleur, plus sourde, sous un voile de la lampe (sans lui, elle est noire au
+      // loin) : une lueur unie, jamais l'image des parois.
+      "  vec3 k = outgoingLight * 0.4 * f + l;\n" +
+      "#if NUM_SPOT_LIGHTS > 0\n  k += s.color * vec3( 0.42, 0.56, 0.68 ) * 0.007 * pow( 1.0 - c, 3.0 );\n#endif\n" +
+      "  float t = 1.0 - ( 1.0 - f ) * ( 1.0 - a );\n" +
       "  outgoingLight = ( k + ( 1.0 - f ) * a * outgoingLight * 0.5 ) / max( t, 0.01 );\n" +
       "  diffuseColor.a = t * ktaHuRive;\n} else {\n";
     if (!nappe) f = f.replace("float ktaFres = ", corps + "float ktaFres = ");

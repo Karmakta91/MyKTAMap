@@ -1532,7 +1532,10 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
   l'**extérieur** est praticable dans le rendu affiché et **hors de toute autre eau** du niveau (`_bordsDe` : point à
   `EAU.dehors` m dehors, jugé par `vue3dNiveaux.js > _videDe`). Un bord pris dans la roche (contour dessiné au-delà
   d'une paroi de galerie) n'en est pas une : le fond y garde sa profondeur, fermé par un pan — sans cette règle, une
-  eau de la largeur de la galerie serait un V. Rendu structures : tout le contour hors des autres eaux est une rive.
+  eau de la largeur de la galerie serait un V. Rendus **structures et mixte** : une
+  structure montrée (pilier, mur, front) entre le bord et ce point ferme le bord de même (`_pleinsDuNiveau`, lue à trois
+  distances : un mur est plus mince que `EAU.dehors`) — sans elle, l'eau d'un couloir de 1 m entre deux piliers perdait
+  les deux tiers de sa profondeur. Zone dessinée à plus de 0,3 m de la paroi : la bande sèche est une vraie rive.
 - **Eaux voisines : un seul plan d'eau** (décision produit) — les bassins d'un niveau sont calculés ensemble
   (`_groupeEau`). Un bord dont l'extérieur (à `EAU.dehors`, 0,3 m) est dans une autre eau montrée **n'est pas une
   rive** : avant, chaque bassin remontait vers la surface au bord commun, et les deux berges (et les deux ciels qui les
@@ -1929,7 +1932,8 @@ un autre cran, ni texture ni ligne de shader, et l'eau est celle de § Eau à sa
   attendant. Au repos, rien. Niveau actif seul : les niveaux voisins gardent leur eau simple et leur roche sèche.
 - **Eau** (`_enrichirEau`, `_eclairerFond`) : teinte et opacité suivent l'épaisseur d'eau traversée — le fond d'une
   flaque se voit, celui d'une profonde se perd ; de loin et à plat, l'eau devient opaque et garde sa couleur, plus
-  sourde ; quelques éclats de la lampe sur les rides, près de soi. ⚠️ contrat (décision produit) : **la roche ne se
+  sourde, sous un **voile de la lampe** (bleu gris uni, plus fort en rasant : sans lui elle est noire au bout d'un
+  couloir) ; quelques éclats de la lampe sur les rides, près de soi. ⚠️ contrat (décision produit) : **la roche ne se
   reflète pas** dans l'eau — au téléphone, dans un couloir étroit, un reflet calculé se voyait trop, et c'était
   l'effet le plus coûteux du cran. La rive se fond sur quelques centimètres d'eau ; le fond reprend la pierre du sol du
   niveau, sans teinte au bord. Les nappes (eau sans bassin : `transp`, `eauGalerie`) ont le même dessin, rides

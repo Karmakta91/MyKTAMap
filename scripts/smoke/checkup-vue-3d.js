@@ -15882,6 +15882,7 @@ async function sectionCielEauCas(nav, cfg) {
 // cachée, mouvement réduit ; vue d'édition : teinte du cran (canon). Avec un niveau dessous : fond borné (roche de
 // 0,3 m, dalle jamais percée). Eaux voisines (sectionEauVoisines ; seule : KTA_V3D_SEUL=eauvoisines) : bord commun
 // qui n'est pas une rive, transition dans la plus profonde, ciel du siphon depuis la voisine, recouvrement, joint.
+// Couloir étroit entre deux structures (sectionEauCouloir ; seule : KTA_V3D_SEUL=eaucouloir) : profondeur du cran.
 // KTA_V3D_CAPTURES : captures (PC et téléphone) ; KTA_V3D_PERF=eau : coût d'une image, téléphone émulé (Chromium).
 // Longueur de berge = 1,5 × profondeur / tan 18° (vue3dEau.js > EAU) : 6,92 m pour 1,5 m, 2,77 m pour 0,6 m — la
 // profonde et la noyée ont 7 m du centre à chaque rive. Les courtes (profonde, noyée) 2 m : berge de 2 m ; profonde :
@@ -16382,12 +16383,62 @@ async function sectionEau(nav) {
   }
   await sectionEauVoisines(nav);
   await sectionEauMasse(nav);
+  await sectionEauCouloir(nav);
 }
 
 // 7) Eaux voisines (vue3dEau.js > _groupeEau, contrat EAU « eaux voisines ») : un bord partagé avec une autre eau
 // n'est pas une rive. Le fond passe d'une profondeur à l'autre en S dans la plus profonde (18° au plus), le plafond
 // suit (hauteur libre constante) ; noyée : son ciel part de celui de la voisine ; recouvrement : une seule surface,
 // la plus profonde l'emporte ; même cran : un seul bassin ; joint de 0,1 m : comblé.
+// Eau d'un couloir étroit entre deux structures (vue3dEau.js > _bordsDe, _pleinsDuNiveau) : ses bords contre une
+// structure ne sont pas des rives, le fond garde la profondeur du cran, comme contre une paroi de galerie. Bords au ras,
+// à 0,2 m des parois, débordants, contre un mur en ligne ; témoin : la même eau en terrain ouvert reste réduite.
+function semerEauCouloir() {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  const st = [], zs = [];
+  const eau = function (uid, x0, z0, x1, z1) {
+    zs.push({ uid: uid, type: "eau", level: 0, profondeurEau: "genoux", points: rect(x0, z0, x1, z1) });
+  };
+  [["ras", 0], ["ecart", 0.2], ["deborde", -0.3]].forEach(function (c, i) {
+    const x = -45 + i * 25;
+    st.push({ uid: "st_ec_a" + i, type: "pilier-1", level: 0, points: rect(x, -4, x + 20, 0) });
+    st.push({ uid: "st_ec_b" + i, type: "pilier-1", level: 0, points: rect(x, 1.2, x + 20, 5) });
+    eau("zn_ec_" + c[0], x + 4, c[1], x + 16, 1.2 - c[1]);
+  });
+  st.push({ uid: "st_ec_m0", type: "mur-ligne", level: 0, points: [P(-45, 12), P(-25, 12)] });
+  st.push({ uid: "st_ec_m1", type: "mur-ligne", level: 0, points: [P(-45, 13.4), P(-25, 13.4)] });
+  eau("zn_ec_mur", -41, 12.2, -29, 13.2);
+  eau("zn_ec_ouvert", -10, 12, 2, 13.2);
+  window.setRoads([{ uid: "rd_ec", type: "principal", level: 0, points: [P(-48, 0.6), P(30, 0.6)] }]);
+  window.setStructures(st);
+  window.setZones(zs);
+}
+async function sectionEauCouloir(nav) {
+  const nom = "§ 61 couloir (" + nav.browserType().name() + ") ";
+  const t = await pageEau(nav, [0], { "0": -10 }, null, semerEauCouloir);
+  try {
+    for (const rendu of ["structures", "mixte"]) {
+      const b = await t.page.evaluate(async function (r) {
+        await window.__fxOuvrir(-46, 0.6, 90, 0, r);
+        await window.__fxImages(30);
+        return window.KtaVue3D.etat().eau.bassins;
+      }, rendu);
+      const de = function (k) { return b.filter(function (x) { return x.uid === "zn_ec_" + k; })[0] || {}; };
+      verifier(["ras", "ecart", "deborde", "mur"].every(function (k) { return de(k).fond === -0.6 && !de(k).court; }),
+        nom + rendu + " : eau de 1,2 m entre deux structures (au ras, à 0,2 m, débordante, entre deux murs en ligne) " +
+        "creusée à 0,6 m, pas réduite", b);
+      if (rendu === "structures") {
+        verifier(de("ouvert").court === true && de("ouvert").fond > -0.3 && de("ouvert").rives > de("ras").rives,
+          nom + "témoin : la même eau en terrain ouvert garde sa berge douce (profondeur réduite)", de("ouvert"));
+      }
+    }
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 4));
+  } finally {
+    await t.ctx.close();
+  }
+}
+
 async function sectionEauVoisines(nav) {
   const moteur = nav.browserType().name(), nom = "§ 61 eaux voisines (" + moteur + ") ";
   const V = EAU_VOISINES;
@@ -28333,7 +28384,7 @@ async function sectionCapture(nav) {
       SEUL === "passagecalque" || SEUL === "mesures" || SEUL === "tuile" || SEUL === "recherche" ||
       SEUL === "addons" || SEUL === "voisins" || SEUL === "colonneedit" || SEUL === "solzones" || SEUL === "textures" ||
       SEUL === "estomper" || SEUL === "estomperDoigt" || SEUL === "transparence" || SEUL === "voisinspassages" || SEUL === "fantome" || SEUL === "solvoile" ||
-      SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
+      SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" || SEUL === "eaucouloir" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
@@ -35008,8 +35059,10 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "mcbandeau") await sectionMiniCarteBandeau(nav);
     if (!SEUL || SEUL === "filtresincr") await sectionFiltresIncrementaux(nav);
     if (SEUL === "eau" && process.env.KTA_V3D_PERF === "eau") await perfEau(nav);
-    else if (!SEUL || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse") {
-      const jouerEau = SEUL === "eauvoisines" ? sectionEauVoisines : SEUL === "eaumasse" ? sectionEauMasse : sectionEau;
+    else if (!SEUL || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
+        SEUL === "eaucouloir") {
+      const jouerEau = SEUL === "eauvoisines" ? sectionEauVoisines : SEUL === "eaumasse" ? sectionEauMasse
+        : SEUL === "eaucouloir" ? sectionEauCouloir : sectionEau;
       await jouerEau(nav);
       const wkEau = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEau) {

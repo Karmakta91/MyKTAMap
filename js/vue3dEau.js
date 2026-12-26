@@ -25,9 +25,9 @@
   const V = window.KtaVue3DInterne;
   const { BLANC, GABARIT, Lot, MASSE, ORDRE_SOL, SOL, _altitudeVoisin, _anneau, _basDalleEntre, _bitsPlansDe, _boucle,
     _caseDe, _collecter, _contour, _dansRing, _deboucheOuvert, _debouchesEmpruntes, _decouperCase, _dessus,
-    _epDalleEntre, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _paroiTexturee, _pentesDuNiveau,
-    _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surPente,
-    _reindexer, _tab, _toitDebouche, _trisCase, _videDe, _zoneSurNiveau } = V;
+    _epDalleEntre, _epaisseurLigne, _estLigne, _grilleMasse, _maillageMasse, _masseDe, _masseSous, _matsPente, _paroiTexturee, _pavesLigne, _pentesDuNiveau,
+    _perce, _polysPerces, _sigFiltres, _solMasseDe, _structuresZonesMontrees, _suivreCartes, _surColimacon, _surNiveau,
+    _surPente,    _reindexer, _tab, _toitDebouche, _trisCase, _videDe, _zoneSurNiveau } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let _appliquerPortee, _cleEau, _cleEauEnrichie, _cleEnrichi, _eauSansRenvoi, _eclairerFond, _enrichirEau,
     _enrichirShader, _hauteurDuNiveau, _lisse, _montre, _mouvementReduit, _niveauxEdition;
@@ -275,14 +275,40 @@
     return b;
   }
 
+  // Contours pleins des structures du niveau de la scène (m, montrées par les filtres ; rendus mixte et structures)
+  // → [{ ring, x0, z0, x1, z1 }]. Vide en galerie, où les parois sont celles du modèle (_videDe).
+  function _pleinsDuNiveau() {
+    const e = _e;
+    if (e.rendu === "galerie") return [];
+    const src = _structuresZonesMontrees(), P = e.pleinsEau;
+    if (P && P.src === src && P.niveau === e.niveau) return P.liste;
+    const liste = [];
+    src.structures.forEach(function (s) {
+      if (!s || !Array.isArray(s.points) || s.type === "arc" || !_surNiveau(s, e.niveau)) return;
+      const anneaux = _estLigne(s.type)
+        ? _pavesLigne(s.points, e.sc, _epaisseurLigne(s.type)).map(function (q) { return q.ring; })
+        : [_anneau(s.points, e.sc)];
+      anneaux.forEach(function (ring) {
+        if (ring.length >= 3) liste.push(Object.assign({ ring: ring }, _bornesDe(ring)));
+      });
+    });
+    e.pleinsEau = { src: src, niveau: e.niveau, liste: liste };
+    return liste;
+  }
+
   // Bords du contour `ring` (m, sens positif) par morceaux de EAU.rive m, jugés au point à EAU.dehors m à
   // l'EXTÉRIEUR → { rives [[ax, az, bx, bz]] (morceaux voisins réunis), morceaux [{ a, b, v }] (tous, dans l'ordre du
   // contour) } : v = indice dans `voisins` ({ ring, x0, z0, x1, z1 } des autres eaux du niveau) de celle qui contient
-  // ce point, −1 sinon. Une rive : hors de toute voisine, point dans le vide du niveau (rendu affiché : _videDe) ;
-  // jamais un pont vers un trou du contour (masseSol.js > decouper).
+  // ce point, −1 sinon. Une rive : hors de toute voisine, point dans le vide du niveau (rendu affiché : _videDe), aucune
+  // structure entre le bord et ce point (lue à trois distances : un mur est plus mince que EAU.dehors) ; jamais un pont
+  // vers un trou du contour (masseSol.js > decouper).
   function _bordsDe(ring, voisins) {
     const e = _e, sc = e.sc, vide = _videDe(e.niveau === null ? undefined : e.niveau), rives = [], morceaux = [];
-    const W = voisins || [];
+    const W = voisins || [], B = _bornesDe(ring), D = EAU.dehors;
+    const S = _pleinsDuNiveau().filter(function (s) { return _proches(s, B, D); });
+    const plein = function (x, z) {
+      return S.some(function (s) { return x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && _dansRing(s.ring, x, z); });
+    };
     for (let i = 0; i < ring.length; i++) {
       const p = ring[i], q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
       if (l < 1e-6) continue;
@@ -299,7 +325,9 @@
           if (mx >= w.x0 && mx <= w.x1 && mz >= w.z0 && mz <= w.z1 && _dansRing(w.ring, mx, mz)) v = n;
         }
         morceaux.push({ a: a, b: b, v: v });
-        if (v >= 0 || (!vide.partout && !vide.vide(mx * sc, mz * sc))) { cours = null; continue; }
+        const roche = v < 0 && ((!vide.partout && !vide.vide(mx * sc, mz * sc)) ||
+          [1, 0.6, 0.2].some(function (f) { return plein(mx - ox * (1 - f), mz - oz * (1 - f)); }));
+        if (v >= 0 || roche) { cours = null; continue; }
         if (cours) { cours[2] = b[0]; cours[3] = b[1]; }
         else rives.push(cours = [a[0], a[1], b[0], b[1]]);
       }

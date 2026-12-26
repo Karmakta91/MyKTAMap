@@ -127,6 +127,11 @@
 
 ## Entrant
 
+- **Réglages de niveaux propres à chaque appareil** — ✅ vérifié (26/12/2026) : sols, hauteurs et planchers saisis ne
+  quittent pas l'appareil ; ailleurs, la même eau devient une nappe plate (vue3dEau.js > _fondEau), sans rien dire. À
+  trier : les partager avec l'organisation, et dire pourquoi l'eau est plate.
+  `id: niveaux-par-appareil`
+
 - **Escalier monté à pied qui arrive dans un trou sans bord libre** — rare, non vu sur un plan réel : l arrivée reste
   où elle est et l on retombe dans le trou (`_arriveeHorsTrou` ne trouve aucun bord). Laissé tel quel (décision KARMA
   24/12/2026) ; à trier : refuser la montée avec un message, ou garder.
