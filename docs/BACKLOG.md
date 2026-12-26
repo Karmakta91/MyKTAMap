@@ -15,6 +15,12 @@
 - **Pilotage** (décisions KARMA du 12/11/2026) : au-delà de **3 tests KARMA en attente**, Claude n'ouvre pas de
   lot M ou L (XS / S, tests instables, ou feuille de test pour KARMA) · **`## Entrant` trié chaque lundi** : une
   entrée de plus de 14 jours y passe en `## Ensuite` / `## Plus tard`, ou sort vers `IDEES.md`.
+- **Vue 3D : plafond et sol en relief, gravats, ouvrages** — retenus par KARMA (QCM du 26/12/2026), dans cet ordre, un
+  lot chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais
+  au milieu du passage) ; échelles, portes et grilles en métal rouillé et bois.
+  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: trois lots sur dev, coût cumulé mesuré ·
+  depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages · après: vue3d-roche-redessinee`
+
 - **Tester sur appareil APRÈS un bump** : un téléphone garde l'ancien JS jusqu'au changement de `CACHE_NAME`. La
   validation iOS/Safari d'un changement de rendu vit dans `docs/RELEASE_GATE.md`.
 - **Format** (lu par `scripts/check-backlog.js`, avertissement au pre-commit, et par la vue du backlog) :
@@ -39,6 +45,16 @@
   7 à 17 % par image sur PC. Roche mouillée discrète loin de l'eau : à renforcer si KARMA la trouve trop faible.
   `qui: KARMA · action: marcher en Élevé face à un grand bassin, dire si c'est fluide et si la pierre mouillée se voit
   assez · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+
+- **Vue 3D : murs maçonnés irréguliers** — « partout » demandé par KARMA (25/12/2026) : murs, parpaings, arcs et puits
+  un peu bombés, blocs décalés, arêtes usées, sans raccord ouvert ; cran Élevé, visuel seulement.
+  `qui: Claude · action: finir le lot, pousser sur dev si tout est vert, envoyer la planche · fini: sur dev, coût mesuré
+  · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
+
+- **Vue 3D : roche redessinée** — retenu par KARMA (QCM du 26/12/2026) : bancs de calcaire continus d'un pilier à
+  l'autre, silex, traces d'outils posées une à une à la place des hachures répétées ; cran Élevé.
+  `qui: Claude · action: finir le lot, pousser sur dev si tout est vert, envoyer la planche · fini: sur dev, coût mesuré
+  · depuis: 26/12/2026 · taille: M · lot: roche-redessinee-3d · id: vue3d-roche-redessinee`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -75,11 +91,6 @@
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
 
 ## Plus tard
-
-- **Vue 3D : irrégularités aussi sur les maçonneries** — « Partout » demandé par KARMA (25/12/2026) : murs maçonnés un
-  peu bombés, raccords à surveiller avec portes, plaques, arcs et puits. Seulement si l'essai de rendu est validé.
-  `qui: Claude · action: lot après validation de l'essai sur iPad · fini: maçonneries irrégulières sans raccord ouvert,
-  checkup vert · depuis: 25/12/2026 · taille: M · id: vue3d-irregulier-partout · après: vue3d-rendu-enrichi`
 
 - **Add-on « bac à sable » et prise des add-ons** — jeu libre en 3D qui révèle les manques de la prise des add-ons.
   Étude : `docs/ETUDE_ADDON_BAC_A_SABLE.md` ; prise, Cavale à pied et en voiture livrées (08/12/2026). Cavale testée
