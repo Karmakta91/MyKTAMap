@@ -34,11 +34,16 @@
 
 ## Maintenant
 
-- **Vue 3D : rendu enrichi (essai)** — sur dev depuis le 26/12/2026, tuile ⚙️, éteint par défaut : ombres aux
-  raccords, textures sans répétition, lampe, piliers et fronts irréguliers (Mixte et Structures). Processeur ralenti
-  × 4 : image 2,9 → 6,2 ms, ouverture + 40 % ; jamais mesuré sur un vrai iPad.
-  `qui: KARMA · action: l'essayer sur iPad (images par seconde, front de près, vue d'en haut) et dire garder, régler
-  ou retirer · fini: verdict de KARMA · depuis: 25/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+- **Vue 3D : une seule qualité graphique** — menu Désactivé / Bas (textures) / Moyen (HD) / Élevé (enrichi) à la place
+  des trois interrupteurs, poussière et compteur d'images retirés. Élevé inclut maintenant toujours la HD : fluidité à
+  revérifier sur l'iPad (60 images/s mesurées avant ce regroupement).
+  `qui: KARMA · action: marcher en Élevé sur l'iPad et dire si c'est fluide · fini: Élevé validé avec la HD · depuis:
+  26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+
+- **Vue 3D : eau et pierre mouillée** — demandé par KARMA (26/12/2026) : reflet rasant, rive adoucie, teinte selon la
+  profondeur, roche sombre et brillante au bord de l'eau. Qualité Élevé seulement, rendu Galeries inchangé, pas de miroir.
+  `qui: Claude · action: finir le lot et présenter la planche avant/après · fini: planche validée, sur dev, coût mesuré
+  · depuis: 26/12/2026 · taille: M · lot: eau-roche-mouillee-3d · id: vue3d-eau-roche-mouillee`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
