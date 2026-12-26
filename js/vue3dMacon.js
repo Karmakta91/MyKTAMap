@@ -36,16 +36,20 @@
   // mur sous le plafond ; `retrait` : pierre plus ou moins rentrée, `biais` : ses coins, `fond` : mortier derrière la
   // face ; `coin` : arête abattue aux angles du mur, tirée par assise ; `assise` : lits qui montent et descendent ;
   // `teinte` : écart de clarté d'une pierre à l'autre ; `penche` : normale penchée de même (la lampe accroche chaque
-  // pierre autrement) ; `jeu` : bords rognés à chaque coin ; `eclat` : part des coins cassés, de
-  // `brise` m. Parpaing : le même dessin, presque droit.
+  // pierre autrement), `bombe` : normales ouvertes vers les bords d'une pierre, [le long du mur, en hauteur]. 🩸 Le
+  // long du mur, à peine : dans un couloir étroit la lampe rase la paroi, une pierre un peu détournée devient noire.
+  // `jeu` : bords rognés à chaque coin ; `eclat` : part des coins cassés, de `brise` m. Parpaing : le même dessin, presque droit.
   const MACON = {
     pierre: { ventre: 0.045, onde: 2.4, tete: 0.03, retrait: 0.024, biais: 0.007, fond: 0.046, coin: [0.012, 0.075],
-      assise: 0.022, teinte: 0.2, penche: 0.3, jeu: 0.02, eclat: 0.16, brise: [0.03, 0.09] },
+      assise: 0.022, teinte: 0.2, penche: [0.08, 0.3], bombe: [0.05, 0.14], jeu: 0.02, eclat: 0.16,
+      brise: [0.03, 0.09] },
     parpaing: { ventre: 0.012, onde: 3, tete: 0.006, retrait: 0.004, biais: 0.0015, fond: 0.012, coin: [0.004, 0.022],
-      assise: 0.003, teinte: 0.08, penche: 0.08, jeu: 0.003, eclat: 0.07, brise: [0.015, 0.05] },
+      assise: 0.003, teinte: 0.08, penche: [0.03, 0.08], bombe: [0.02, 0.07], jeu: 0.003, eclat: 0.07,
+      brise: [0.015, 0.05] },
     // Mur d'une porte : 12 cm d'épaisseur en tout, creusé des deux côtés.
     mince: { ventre: 0.006, onde: 1.2, tete: 0, retrait: 0.012, biais: 0.003, fond: 0.02, coin: [0, 0],
-      assise: 0.014, teinte: 0.2, penche: 0.3, jeu: 0.014, eclat: 0.16, brise: [0.03, 0.09] }
+      assise: 0.014, teinte: 0.2, penche: [0.08, 0.3], bombe: [0.05, 0.14], jeu: 0.014, eclat: 0.16,
+      brise: [0.03, 0.09] }
   };
   const MACON_MS = 4;   // temps donné aux maçonneries à bâtir, par image (_finirMacon)
   const PRES = 10;      // m : au-delà, une tuile garde ses murs droits (quelques cm de creux ne s'y voient plus)
@@ -53,10 +57,10 @@
   const FEUILLE = { long: 0.75, haut: 0.6 };
   // Maillage du fond : colonnes tous les `pas` m (`pasPres` près de ce qui touche la face), lit de pose de `lit` m au
   // pied et à la tête ; `epaisseur` : part de l'épaisseur du mur que le creux peut prendre ; `pierres` : au plus par
-  // mur, au-delà le fond seul ; `sombre` : mortier assombri au fond d'un joint ; `bombe` : normales des bords
-  // ouvertes ; `mince` : morceau de pierre plus court que cela, laissé à sa voisine ; `bout` : distance sur laquelle
-  // une paroi de galerie revient au contour à ses deux bouts, `large` : ses colonnes plus espacées.
-  const MAILLE = { pas: 0.75, pasPres: 0.35, lit: 0.045, epaisseur: 0.28, pierres: 2600, sombre: 0.7, bombe: 0.14,
+  // mur, au-delà le fond seul ; `sombre` : mortier assombri au fond d'un joint ; `mince` : morceau de
+  // pierre plus court que cela, laissé à sa voisine ; `bout` : distance sur laquelle une paroi de galerie revient au
+  // contour à ses deux bouts, `large` : ses colonnes plus espacées.
+  const MAILLE = { pas: 0.75, pasPres: 0.35, lit: 0.045, epaisseur: 0.28, pierres: 2600, sombre: 0.7,
     mince: 0.06, bout: 0.4, large: 1.45, eps: 0.002 };
 
   // ── Trame de la texture ───────────────────────────────────────────────────────────────────────────────
@@ -274,11 +278,12 @@
       const ex = PX[3] - PX[1], ey = PY[3] - PY[1], ez = PZ[3] - PZ[1];
       let nx = ay * ez - az * ey, ny = az * ex - ax * ez, nz = ax * ey - ay * ex, l = Math.hypot(nx, ny, nz) || 1;
       if (nx * f.nx + nz * f.nz < 0) l = -l;
-      const pu = R.penche * libre * (h(5) - 0.5), pv = R.penche * libre * (h(6) - 0.5);
+      const pu = R.penche[0] * libre * (h(5) - 0.5), pv = R.penche[1] * libre * (h(6) - 0.5);
       nx = nx / l + f.ux * pu; ny = ny / l + pv; nz = nz / l + f.uz * pu;
-      const P = _points(), q = MAILLE.bombe;
+      const P = _points(), qu = R.bombe[0], qv = R.bombe[1];
       for (let c = 0; c < 4; c++) {
-        const cs = c === 0 || c === 3 ? -q : q, vx = nx + f.ux * cs, vy = ny + (c > 1 ? q : -q), vz = nz + f.uz * cs;
+        const cs = c === 0 || c === 3 ? -qu : qu;
+        const vx = nx + f.ux * cs, vy = ny + (c > 1 ? qv : -qv), vz = nz + f.uz * cs;
         const L2 = Math.hypot(vx, vy, vz);
         _point(P, PX[c], PY[c], PZ[c], vx / L2, vy / L2, vz / L2, clair * _contact(o, PY[c]), W[c][0], W[c][1]);
       }

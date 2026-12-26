@@ -46,7 +46,7 @@ Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, reflet, rive, teinte, film d'eau (§ Eau et roche mouillée) | 355 | 22 |
-| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 685 | 41 |
+| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 690 | 41 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1927,6 +1927,9 @@ cassés, arêtes abattues assise par assise.
 - **Réglages** (`MACON`) : `pierre` (mur, mur en ligne, parois des galeries et des puits), `parpaing` (presque droit),
   `mince` (mur d'une porte, 12 cm en tout). Creux relevé : 7 cm au plus sur un mur, 10 cm sur une paroi de galerie,
   2 cm sur un parpaing, 5 cm sur le mur d'une porte.
+- 🩸 **Lumière rasante** : le long du mur, la normale d'une pierre s'écarte à peine de celle du mur (`penche`, `bombe`).
+  Dans un couloir étroit la lampe rase la paroi ; au-delà de quelques centièmes, des pierres entières passent au noir,
+  surtout lampe à 300 %. À juger là avant de renforcer le relief.
 - **Raccords** : le fond revient au contour exact au pied, et partout où quelque chose touche le mur (`vue3dEnrichi.js >
   _ancresDe`, arcs compris). Une paroi de galerie y revient à ses deux bouts. Structure en pente, prise dans un
   débouché, paroi de moins de 75 cm sur 60 cm (`FEUILLE`) : droite.
