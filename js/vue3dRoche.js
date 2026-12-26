@@ -6,13 +6,14 @@
 
 // vue3dRoche.js — effet `roche` du rendu enrichi de la vue 3D (cran « Élevé » ; état : vue3dEnrichi.js) : piliers,
 // fronts et masse non exploitée en calcaire exploité à la main. Bancs couchés et joints à l'altitude du monde, traces
-// d'outil tirées une à une, fissures rares et longues, silex par endroits. Remplace le motif peint (_rocheBrute).
-// ⚠️ contrat (décision produit) : rien de reconnaissable ne sort d'une texture répétée. Les deux textures d'ici ne
-// portent que la colonne des bancs (une dimension, en hauteur) et un grain sans figure, lu déformé à deux échelles
-// sans mesure commune ; tout ce qui a une forme (coup, fissure, silex) est tiré par le shader, case par case.
+// d'outil, fissures rares et longues, silex par endroits ; mate partout. Remplace le motif peint (_rocheBrute).
+// ⚠️ contrat (décision produit) : rien de reconnaissable ne se répète. Les formes sortent d'une planche de huit tuiles ;
+// la face est découpée en cases décalées, chacune tire sa tuile, son miroir et ses silex, et les taches la déforment.
+// ⚠️ contrat (décision batterie) : trois lectures de texture par pixel, pas de boucle ni d'éclat. Une forme de plus se
+// dessine dans la planche (_planche), jamais dans le shader : calculées par pixel, elles coûtaient un quart de l'image.
 // ⚠️ contrat : du dessin seulement, et rien sans l'effet — ni texture, ni ligne de shader, ni clé de programme.
-// 🩸 Tirages en entiers (ktaRoTire), jamais sin() : sur un téléphone, sin() d'un grand nombre donne des motifs cassés.
-// 🩸 Coups et fissures sont en mètres le long de la face (coordonnées de texture d'un seul tenant : _faceBrisee et
+// 🩸 Tirages par fract() de petits nombres, jamais sin() : sur un téléphone, sin() d'un grand nombre casse les motifs.
+// 🩸 Les formes sont en mètres le long de la face (coordonnées de texture d'un seul tenant : _faceBrisee et
 // _pansFace ne découpent pas ces faces) ; bancs et taches, en coordonnées du monde.
 // Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js · Doc : docs/architecture/vue3d.md § Roche
 // redessinée · Garde-fou : checkup-vue-3d.js § 65 (KTA_V3D_SEUL=roche).
@@ -28,12 +29,16 @@
   V.suivreEtat("_e", function (v) { _e = v; });
 
   // Bancs : colonne de `haut` m sur `px` texels, épaisseurs `banc` m, joints de `joint` m de demi-largeur.
-  // Grain : `px` texels, lu sur `pres` m et `loin` m. `bloc` : décalage de v (motifs) qui marque un bloc détaché.
+  // Grain : `px` texels sur `m` m, un relief large et le même quatre fois plus serré ; dessiné sur `brut` texels.
+  // `bloc` : décalage de v (motifs) qui marque un bloc détaché.
   const BANCS = { haut: 12.8, px: 1024, banc: [0.24, 0.72], joint: [0.007, 0.02], graine: 613 };
-  const GRAIN = { px: 256, loin: 1.37, pres: 0.41, eclats: 11, pente: 6, graine: 1789 };
+  const GRAIN = { px: 512, m: 2.2, brut: 256, eclats: 11, pente: 6, graine: 1789 };
   // `PLAGES` : motifs entre lesquels tirer l'origine d'un contour. 🩸 Pas plus : au-delà, un flottant ne porte plus le
   // dixième de millimètre dans la coordonnée de texture.
   const BLOC = 64, PLAGES = 500;
+  // Planche : `n` × `l` tuiles de `px` texels, neutres sur leur bord, une par case de `larg` × `haut` m : des coups, un
+  // lit de silex que le shader montre ou non, une fissure sur deux d'entre elles. `pente`, `ombre` : un texel à fond.
+  const PLANCHE = { n: 4, l: 2, px: 256, larg: 1.7, haut: 2.3, pente: 1.6, ombre: 2.2, graine: 4099 };
 
   // ── Textures ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -49,7 +54,7 @@
       return t;
     };
     q.roche = { bancs: { value: poser(_colonne(), 1, BANCS.px) }, grain: { value: poser(_grain(), GRAIN.px, GRAIN.px) },
-      alt: { value: 0 } };
+      formes: { value: poser(_planche(), PLANCHE.n * PLANCHE.px, PLANCHE.l * PLANCHE.px) }, alt: { value: 0 } };
     q.roche.grain.value.anisotropy = 2;
     q.roche.ms = performance.now() - t0;
     return q.roche;
@@ -59,6 +64,7 @@
     if (!q.roche) return;
     q.roche.bancs.value.dispose();
     q.roche.grain.value.dispose();
+    q.roche.formes.value.dispose();
     q.roche = null;
   }
 
@@ -97,10 +103,9 @@
     return img;
   }
 
-  // Grain de la pierre, sans figure : pierre éclatée (facettes) sous un bruit à trois échelles. R, G pente (½ = plat),
-  // B hauteur, A pores et points clairs.
-  function _grain() {
-    const n = GRAIN.px, alea = _aleaGraine(GRAIN.graine), h = new Float32Array(n * n), img = new Uint8Array(n * n * 4);
+  // Relief brut : pierre éclatée (facettes) sous un bruit à trois échelles. R, G pente (½ = plat), B hauteur, A pores.
+  function _eclats() {
+    const n = GRAIN.brut, alea = _aleaGraine(GRAIN.graine), h = new Float32Array(n * n), img = new Uint8Array(n * n * 4);
     const a = _champBoucle(alea, 9, 9, n), b = _champBoucle(alea, 23, 23, n), c = _champBoucle(alea, 61, 61, n);
     const p = _champBoucle(alea, 83, 83, n);
     const g = GRAIN.eclats, pts = [], cote = n / g;
@@ -120,7 +125,7 @@
           }
         }
         const i = y * n + x;
-        h[i] = 0.75 * haut + 0.55 * a[i] + 0.3 * b[i] + 0.12 * c[i];
+        h[i] = 0.62 * haut + 0.3 * a[i] + 0.36 * b[i] + 0.14 * c[i];
       }
     }
     let bas = Infinity, som = -Infinity;
@@ -138,119 +143,162 @@
     return img;
   }
 
+  // Grain de la pierre, sans figure : ce relief à deux échelles, la petite tournée d'un quart de tour, en une texture —
+  // une seule lecture par pixel. Mêmes canaux.
+  function _grain() {
+    const n = GRAIN.px, b = GRAIN.brut, d = _eclats(), img = new Uint8Array(n * n * 4), k = b / n;
+    for (let y = 0; y < n; y++) {
+      const y0 = y * k | 0, y1 = (y0 + 1) % b, fy = y * k - y0;
+      for (let x = 0; x < n; x++) {
+        const x0 = x * k | 0, x1 = (x0 + 1) % b, fx = x * k - x0, i = (y * n + x) * 4;
+        const q = ((b - 1 - x * 2 % b) * b + y * 2 % b) * 4;
+        const a = (y0 * b + x0) * 4, c = (y0 * b + x1) * 4, e = (y1 * b + x0) * 4, g = (y1 * b + x1) * 4;
+        const wa = (1 - fx) * (1 - fy), wc = fx * (1 - fy), we = (1 - fx) * fy, wg = fx * fy;
+        img[i] = 0.65 * (d[a] * wa + d[c] * wc + d[e] * we + d[g] * wg) + 0.35 * (255 - d[q + 1]);
+        img[i + 1] = 0.65 * (d[a + 1] * wa + d[c + 1] * wc + d[e + 1] * we + d[g + 1] * wg) + 0.35 * d[q];
+        img[i + 2] = 0.64 * (d[a + 2] * wa + d[c + 2] * wc + d[e + 2] * we + d[g + 2] * wg) + 0.36 * d[q + 2];
+        img[i + 3] = d[q + 3];
+      }
+    }
+    return img;
+  }
+
+  // Planche des formes : R, G pente (½ = plat), B ombre, A silex (½ : sa gangue claire, 1 : la pierre noire).
+  function _planche() {
+    const m = PLANCHE.px, n = PLANCHE.n * m, img = new Uint8ClampedArray(n * PLANCHE.l * m * 4);
+    const alea = _aleaGraine(PLANCHE.graine), tire = function (a, b) { return a + alea() * (b - a); };
+    const tx = PLANCHE.larg / m, ty = PLANCHE.haut / m;
+    const calque = function () { return new Float32Array(m * m); };
+    const gx = calque(), gy = calque(), om = calque(), si = calque();
+    // Tremblé des contours : ici plutôt qu'au shader, où la planche attendrait la lecture du grain.
+    const bx = _champBoucle(alea, 37, 37, m), by = _champBoucle(alea, 37, 37, m);
+    // Texels d'un rectangle de la tuile (m, depuis son centre) ; ⚠️ le bord de la tuile n'est jamais touché.
+    const peindre = function (x0, y0, x1, y1, f) {
+      const borne = function (v) { return Math.max(4, Math.min(m - 5, v)); };
+      for (let j = borne(Math.floor(y0 / ty + m / 2)); j <= borne(Math.ceil(y1 / ty + m / 2)); j++) {
+        for (let i = borne(Math.floor(x0 / tx + m / 2)); i <= borne(Math.ceil(x1 / tx + m / 2)); i++) {
+          const p = j * m + i;
+          f(p, (i + 0.5 - m / 2) * tx + (bx[p] - 0.5) * 0.007, (j + 0.5 - m / 2) * ty + (by[p] - 0.5) * 0.007);
+        }
+      }
+    };
+    // Un coup de longueur 2 × `demi`, centré en (cx, cy), dans l'axe `an` : il entre franc et s'éteint.
+    const coup = function (cx, cy, an, demi, l, D) {
+      const c = Math.cos(an), s = Math.sin(an), R = Math.max(l, 0.011);
+      const lx = Math.abs(c) * demi + Math.abs(s) * R, ly = Math.abs(s) * demi + Math.abs(c) * R;
+      peindre(cx - lx - 0.01, cy - ly - 0.01, cx + lx + 0.01, cy + ly + 0.01, function (p, x, y) {
+        const t = ((x - cx) * c + (y - cy) * s) / demi, z = ((y - cy) * c - (x - cx) * s) / R;
+        if (Math.abs(t) >= 1 || Math.abs(z) >= 1) return;
+        const v = 1 - z * z, bout = Math.max(0, (t + 0.3) / 1.3);
+        const d = D * Math.min(1, (t + 1) / 0.2) * (1 - bout * bout * (3 - 2 * bout)) * l / R, g = 4 * d * z * v * l / R;
+        gx[p] -= g * s; gy[p] += g * c; om[p] += d * v * v * l / R;
+      });
+    };
+    // Plage de coups autour de (px, py), de demi-côtés (a, b) : un outil, un pas, une longueur ; chaque coup s'en écarte
+    // un peu, et reste entier dans la plage.
+    const plage = function (px, py, a, b, outil) {
+      const lance = outil === 2, an = lance ? 1.571 + tire(-0.2, 0.2) : (outil ? 2.25 : 0.92) + tire(-0.3, 0.3);
+      const S = lance ? tire(0.07, 0.14) : tire(0.045, 0.1), L = lance ? tire(0.35, 0.75) : tire(0.16, 0.4);
+      const c = Math.cos(an), s = Math.sin(an), q = Math.hypot(a, b);
+      for (let k = Math.floor(-q / S); k <= q / S; k++) {
+        for (let j = Math.floor(-q / L), dec = alea(); j <= q / L; j++) {
+          const r = alea(), saute = alea(), demi = L * 0.5 * tire(0.4, 0.97), w = tire(0.6, 1);
+          const le = (j + dec) * L + tire(-0.5, 0.5) * (L - 2 * demi), tr = (k + tire(0.2, 0.8)) * S;
+          const x = le * c - tr * s, y = le * s + tr * c;
+          const e = Math.hypot(x / Math.max(0.05, a - demi * Math.abs(c)), y / Math.max(0.05, b - demi * Math.abs(s)));
+          if (saute < 0.14 || e > 1 - 0.45 * r * r) continue;
+          coup(px + x, py + y, an + tire(-0.12, 0.12), demi, Math.min(S * 0.3, 0.026) * w,
+            (0.3 + 1.9 * (w - 0.6)) * (1.15 - 0.7 * e));
+        }
+      }
+    };
+    // Fissure de haut en bas de la tuile, presque droite, plus fine aux bouts.
+    const fissure = function (pente) {
+      const h = PLANCHE.haut * 0.47, a = alea(), b = alea(), c = alea();
+      const zig = function (v) { return Math.abs(v - Math.floor(v) - 0.5); };
+      peindre(-PLANCHE.larg / 2, -h, PLANCHE.larg / 2, h, function (p, x, y) {
+        const d = x - pente * y - 0.26 * (zig(0.47 * y + a) - 0.25) - 0.08 * (zig(1.63 * y + b) - 0.25) -
+          0.025 * (zig(5.3 * y + c) - 0.25);
+        const l = 0.0065 * Math.sqrt(Math.max(0, 1 - Math.abs(y) / h)), z = d / 0.0095;
+        if (Math.abs(z) >= 1) return;
+        const k = l / 0.0095;
+        gx[p] += 3.4 * z * (1 - z * z) * k; om[p] += 3.4 * (1 - z * z) * k;
+      });
+    };
+    // Silex : un lit de deux à quatre rognons couchés, au contour bosselé. 🩸 Un lit propre à chaque tuile : le même
+    // rang de rognons, sombre et net, se reconnaît d'un pilier à l'autre.
+    const silex = function (y0) {
+      for (let n = 2 + 3 * alea() | 0, x = tire(-0.7, 0.1); n > 0 && x < PLANCHE.larg / 2 - 0.3; n--) {
+        const r = alea(), a = 0.03 + 0.12 * r * r, b = Math.min(a * 0.62, tire(0.016, 0.042)), cy = y0 + tire(-0.05, 0.05);
+        const f1 = alea() * 6.28, f2 = alea() * 6.28, cx = x + a;
+        peindre(cx - a * 1.7, cy - b * 1.9, cx + a * 1.7, cy + b * 1.9, function (p, u, v) {
+          const X = (u - cx) / a, Y = (v - cy) / b, t = Math.atan2(Y, X);
+          const d = Math.hypot(X, Y) * (1 + 0.14 * Math.sin(3 * t + f1) + 0.09 * Math.sin(5 * t + f2));
+          const s = Math.max(0, Math.min(1, (1.42 - d) / 0.24)) * 0.5 + Math.max(0, Math.min(1, (1.06 - d) / 0.2)) * 0.5;
+          if (s <= si[p]) return;
+          si[p] = s;
+          if (d < 1) { gx[p] = X * 0.16; gy[p] = Y * 0.16; om[p] = 0; }
+        });
+        x += 2 * a + 0.07 + 0.4 * alea();
+      }
+    };
+    for (let k = 0; k < PLANCHE.n * PLANCHE.l; k++) {
+      gx.fill(0); gy.fill(0); om.fill(0); si.fill(0);
+      // Trois plages par tuile, sur trois hauteurs, de place et d'outil tirés.
+      for (let q = 0; q < 3; q++) {
+        const a = tire(0.42, 0.7), b = tire(0.3, 0.46), jx = PLANCHE.larg / 2 - 0.05 - a, h = PLANCHE.haut / 3;
+        plage(tire(-jx, jx), (q - 1) * h + tire(-0.06, 0.06), a, b, (k * 2 + q + (alea() < 0.3 ? 1 : 0)) % 3);
+      }
+      if (k === 5 || k === 6) fissure(k === 5 ? 0.16 : -0.1);
+      silex(tire(-0.8, 0.8));
+      const X = (k % PLANCHE.n) * m, Y = (k / PLANCHE.n | 0) * m;
+      const kp = 127.5 / PLANCHE.pente, ko = 255 / PLANCHE.ombre;
+      for (let p = 0; p < m * m; p++) {
+        const i = ((Y + (p / m | 0)) * n + X + p % m) * 4;
+        img[i] = 127.5 + kp * gx[p]; img[i + 1] = 127.5 + kp * gy[p];
+        img[i + 2] = ko * om[p]; img[i + 3] = 255 * si[p];
+      }
+    }
+    return new Uint8Array(img.buffer);
+  }
+
   // ── Shader ────────────────────────────────────────────────────────────────────────────────────────────
 
   const f = function (v) { return v.toFixed(4); };
 
   // ktaRoche : point `u` (m, le long de la face et en hauteur), `P` (repère de la scène), `mur` (1 paroi, 0 dessus),
-  // `bloc` (1 : bloc détaché, sans joint ni silex), A et B : taches (ktaEnBruit) → `c` couleur, `g` pente (dh/du),
-  // `luit` éclat (silex).
-  const _GLSL = "uniform sampler2D ktaRoBancs;\nuniform sampler2D ktaRoGrain;\nuniform float ktaRoAlt;\n" +
-    // Six tirages indépendants [0, 1] d'une case (entiers) : v & 65535 et v >> 16.
-    "uvec3 ktaRoTire( ivec3 i ) {\n  uvec3 v = uvec3( i ) * 1664525u + 1013904223u;\n" +
-    "  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;\n  v ^= v >> 16u;\n" +
-    "  v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;\n  return v;\n}\n" +
-    "vec3 ktaRoBas( uvec3 v ) { return vec3( v & 65535u ) / 65535.0; }\n" +
-    "vec3 ktaRoHaut( uvec3 v ) { return vec3( v >> 16u ) / 65535.0; }\n" +
-    // Plages de coups : une au plus par case de C m, décalées d'un rang à l'autre, de place et de taille tirées ; dans
-    // une plage, un outil (pic, aiguille ou lance), une orientation, un pas, une longueur ; chaque coup tire les siens
-    // et ne sort pas de sa plage, il n'est jamais coupé.
-    "void ktaRoCoups( vec2 u, float px, float force, inout vec2 g, inout float o ) {\n" +
-    "  const vec2 C = vec2( 1.5, 1.25 );\n" +
-    "  vec2 q = u / C;\n" +
-    "  q.x += fract( floor( q.y ) * 0.618 );\n" +
-    "  vec2 id = floor( q );\n" +
-    "  uvec3 h = ktaRoTire( ivec3( id, 7 ) );\n" +
-    "  vec3 a = ktaRoBas( h ), b = ktaRoHaut( h );\n" +
-    "  vec2 T = C * ( 0.5 - 0.14 * fract( b.yz * 23.0 ) );\n" +
-    "  vec2 p = ( q - id - 0.5 ) * C - ( C * 0.5 - T ) * ( 2.0 * fract( b.zx * 41.0 ) - 1.0 );\n" +
-    "  bool lance = b.z > 0.68;\n" +
-    "  float la = step( a.x, 0.84 );\n" +
-    "  float an = lance ? 1.571 + ( a.y - 0.5 ) * 0.4 : ( b.z < 0.45 ? 0.92 : 2.25 ) + ( a.y - 0.5 ) * 0.6;\n" +
-    "  vec2 d = vec2( cos( an ), sin( an ) ), n = vec2( -d.y, d.x );\n" +
-    "  float S = lance ? mix( 0.07, 0.15, a.z ) : mix( 0.045, 0.105, a.z );\n" +
-    "  la *= step( px, S );\n" +
-    "  float L = lance ? mix( 0.35, 0.8, b.x ) : mix( 0.16, 0.42, b.x * b.x );\n" +
-    "  float al = dot( p, d ), ac = dot( p, n ), k = floor( ac / S ), dec = fract( k * 0.7549 + b.y );\n" +
-    "  float j = floor( al / L + dec );\n" +
-    "  h = ktaRoTire( ivec3( int( k ), int( j ), int( h.x >> 8u ) ) );\n" +
-    "  vec3 m = ktaRoBas( h ), w = ktaRoHaut( h );\n" +
-    "  vec2 c = d * ( ( j + 0.5 - dec ) * L ) + n * ( ( k + 0.5 ) * S );\n" +
-    "  float e = length( c / max( T - 0.5 * L * abs( d ) - 0.5 * S * abs( n ), vec2( 0.05 ) ) );\n" +
-    "  la *= step( e, 1.0 - 0.45 * m.x * m.x ) * step( 0.14, m.y );\n" +
-    "  float demi = L * 0.5 * mix( 0.4, 0.97, m.z );\n" +
-    "  al -= ( j + 0.5 - dec ) * L + ( w.x - 0.5 ) * ( L - 2.0 * demi );\n" +
-    "  float t = clamp( al / demi, -1.0, 1.0 );\n" +
-    // Travers et place du coup : tout le jeu que sa largeur laisse dans son rang.
-    "  float l = min( S * 0.3, 0.026 ) * mix( 0.6, 1.0, w.z ), jeu = S - 2.0 * l;\n" +
-    "  float x = ac - ( k + 0.5 ) * S - jeu * ( ( w.y - 0.5 ) * 0.45 + ( fract( w.y * 37.0 ) - 0.5 ) * 0.55 * t );\n" +
-    "  float R = max( l, px * 1.15 ), z = clamp( x / R, -1.0, 1.0 );\n" +
-    // Un coup entre franc et s'éteint : creux au départ, effilé au bout ; ceux du bord de la plage, plus légers.
-    "  float D = la * force * mix( 0.3, 1.05, w.z ) * smoothstep( -1.0, -0.8, t ) * ( 1.0 - smoothstep( -0.3, 1.0, t ) ) *\n" +
-    "    ( 1.15 - 0.7 * e ) * l / R, v = 1.0 - z * z;\n" +
-    "  g += n * ( 4.0 * D * z * v * l / R );\n" +
-    "  o += D * v * v * l / R;\n" +
-    "}\n" +
-    // Fissure : une au plus par case de 3,9 m le long de la face, presque droite, du sol au ciel ou presque.
-    "void ktaRoFissure( vec2 u, float px, float bruit, inout vec2 g, inout float o ) {\n" +
-    "  float k = floor( u.x / 3.9 );\n" +
-    "  uvec3 h = ktaRoTire( ivec3( int( k ), 5, 21 ) );\n" +
-    "  vec3 a = ktaRoBas( h ), b = ktaRoHaut( h );\n" +
-    "  float y = u.y - mix( 0.4, 2.1, b.z ), demi = mix( 0.7, 2.1, b.x );\n" +
-    "  vec2 s = abs( fract( vec2( 0.47, 1.63 ) * y + b.xy ) - 0.5 );\n" +
-    "  float x = u.x - ( k + 0.35 + 0.3 * a.y ) * 3.9 - ( a.z - 0.5 ) * 0.7 * y - 0.3 * s.x - 0.07 * s.y - 0.04 * bruit;\n" +
-    "  float l = 0.0055 * step( a.x, 0.55 ) * sqrt( max( 0.0, 1.0 - abs( y ) / demi ) ), R = max( l, px * 1.15 );\n" +
-    "  float z = clamp( x / R, -1.0, 1.0 );\n" +
-    "  g.x += 2.2 * z * ( 1.0 - z * z ) * l / R;\n" +
-    "  o += 2.2 * ( 1.0 - z * z ) * l / R;\n" +
-    "}\n" +
-    // Silex : rognons couchés sur quelques lits, là où `ou` le permet → 1 dans le silex ; `croute` : sa gangue claire.
-    "float ktaRoSilex( float x, float y, float px, float ou, float bruit, inout vec2 g, out float croute ) {\n" +
-    "  float k = floor( y / 1.7 );\n" +
-    "  uvec3 h = ktaRoTire( ivec3( int( k ), 9, 33 ) );\n" +
-    "  vec3 a = ktaRoBas( h ), b = ktaRoHaut( h );\n" +
-    "  float dy = y - ( k + 0.2 + 0.6 * b.x ) * 1.7;\n" +
-    "  float la = step( a.x, 0.5 ) * step( abs( dy ), 0.17 );\n" +
-    "  float i = floor( x / 0.43 );\n" +
-    "  h = ktaRoTire( ivec3( int( i ), int( k ), 34 ) );\n" +
-    "  a = ktaRoBas( h ); b = ktaRoHaut( h );\n" +
-    "  la *= step( a.x, ou * 0.7 );\n" +
-    "  vec2 r = vec2( mix( 0.035, 0.18, b.x * b.x ), mix( 0.02, 0.06, b.y * b.y ) );\n" +
-    "  vec2 p = vec2( x - ( i + 0.5 ) * 0.43 - ( a.y - 0.5 ) * ( 0.41 - 2.0 * r.x ), dy - ( a.z - 0.5 ) * 0.17 ) / r;\n" +
-    "  float d = length( p ) + bruit, f = px / r.y + 0.05, s = la * ( 1.0 - smoothstep( 0.86 - f, 0.86 + f, d ) );\n" +
-    "  croute = la * ( 1.0 - smoothstep( 1.02, 1.42, d ) ) - s;\n" +
-    "  g = mix( g, g * 0.7 + p * 0.16, s );\n" +
-    "  return s;\n" +
-    "}\n" +
-    "void ktaRoche( vec2 u, vec3 P, float mur, float bloc, vec4 A, vec4 B, out vec3 c, out vec2 g, out float luit ) {\n" +
-    "  float px = max( length( dFdx( u ) ), length( dFdy( u ) ) );\n" +
-    "  luit = 0.0;\n" +
-    // Grain déformé par les taches : même à une période près, deux endroits ne se ressemblent pas.
-    "  vec2 w = u + ( A.rb - 0.5 ) * 0.9;\n" +
-    "  vec4 d1 = texture2D( ktaRoGrain, w / " + f(GRAIN.loin) + " );\n" +
-    "  vec4 d2 = texture2D( ktaRoGrain, vec2( w.y, -w.x ) / " + f(GRAIN.pres) + " + 0.31 );\n" +
-    "  float y = mix( P.y + ktaRoAlt, u.y * 1.7, bloc ) + ( A.a - 0.5 ) * 0.2 + ( B.b - 0.5 ) * 0.07 + ( d1.b - 0.5 ) * 0.025;\n" +
-    "  vec4 t = mix( vec4( 0.5, 0.5, 0.0, 0.5 ), texture2D( ktaRoBancs, vec2( 0.5, y / " + f(BANCS.haut) + " ) ), mur );\n" +
-    "  float net = ( 1.0 - bloc ) * ( 0.2 + 0.8 * smoothstep( 0.32, 0.62, B.r * 0.5 + A.g * 0.3 + d1.b * 0.2 ) );\n" +
-    "  g = ( ( d1.rg - 0.5 ) * 1.1 + vec2( 0.5 - d2.g, d2.r - 0.5 ) * 0.6 ) * mix( 1.2, 0.65, t.g ) * ( 0.45 + B.g );\n" +
+  // `bloc` (1 : bloc détaché, sans joint, fissure ni silex), A et B : taches (ktaEnBruit) → `c` couleur, `g` pente.
+  const _GLSL = "uniform sampler2D ktaRoBancs;\nuniform sampler2D ktaRoGrain;\nuniform sampler2D ktaRoFormes;\n" +
+    "uniform float ktaRoAlt;\n" +
+    "void ktaRoche( vec2 u, vec3 P, float mur, float bloc, vec4 A, vec4 B, out vec3 c, out vec2 g ) {\n" +
+    // Déformé par les taches : même à une période près, deux endroits ne se ressemblent pas.
+    "  vec2 w = u + ( A.rb - 0.5 ) * 1.25;\n" +
+    "  vec4 d = texture2D( ktaRoGrain, w * " + f(1 / GRAIN.m) + " );\n" +
+    "  float y = mix( P.y + ktaRoAlt, u.y * 1.7, bloc ) + ( A.a - 0.5 ) * 0.2 +\n" +
+    "    ( B.b - 0.5 ) * 0.07 + ( d.b - 0.5 ) * 0.025;\n" +
+    "  vec4 t = mix( vec4( 0.5, 0.5, 0.0, 0.5 ),\n    texture2D( ktaRoBancs, vec2( 0.5, y * " + f(1 / BANCS.haut) + " ) ), mur );\n" +
+    "  float net = ( 1.0 - bloc ) * ( 0.2 + 0.8 * clamp( B.r * 1.7 + A.g + d.b * 0.7 - 1.1, 0.0, 1.0 ) );\n" +
+    "  g = ( d.rg - 0.5 ) * ( 1.7 * ( 1.2 - 0.55 * t.g ) * ( 0.45 + B.g ) );\n" +
     "  g.y += ( t.a - 0.5 ) * 2.6 * net;\n" +
-    "  float o = 0.0, s = 0.0, croute = 0.0;\n" +
-    "  if ( mur > 0.5 && px < 0.1 ) {\n" +
-    "    ktaRoCoups( u, px, 0.45 + 0.4 * t.g, g, o );\n" +
-    "    if ( bloc < 0.5 ) {\n" +
-    "      ktaRoFissure( u, px, d1.b, g, o );\n" +
-    "      s = ktaRoSilex( u.x, y, px, smoothstep( 0.56, 0.8, A.r * 0.7 + B.a * 0.3 ), ( d1.b - 0.5 ) * 0.95 + ( d2.b - 0.5 ) * 0.3, g, croute );\n" +
-    "    }\n" +
-    "  }\n" +
-    // Teinte : bancs, taches larges, rouille par endroits, creux plus sombres et arêtes plus claires.
-    "  float T = 0.8 * ( t.r - 0.5 ) + ( A.b - 0.5 ) * 0.9 + ( B.a - 0.5 ) * 0.4;\n" +
-    "  c = vec3( 0.322, 0.238, 0.108 ) * ( 1.0 + 0.36 * T ) * mix( vec3( 0.95, 1.0, 1.16 ), vec3( 1.04, 1.0, 0.86 ),\n" +
-    "    clamp( 0.5 + 0.7 * ( t.r - 0.5 ) + 1.1 * ( A.g - 0.5 ), 0.0, 1.0 ) );\n" +
-    "  c *= mix( vec3( 1.0 ), vec3( 1.04, 0.86, 0.6 ), 0.7 * mur * smoothstep( 0.6, 0.85, B.b * 0.6 + A.r * 0.4 ) );\n" +
-    "  c *= ( 0.72 + 0.36 * d1.b + 0.2 * d2.b ) * ( 0.89 + 0.22 * d2.a );\n" +
-    "  c *= ( 1.0 - 0.5 * t.b * net ) * ( 1.0 - 0.32 * min( o, 2.4 ) );\n" +
-    "  c = mix( c * ( 1.0 + vec3( 0.26, 0.32, 0.5 ) * croute ), mix( vec3( 0.036, 0.034, 0.034 ), vec3( 0.12, 0.092, 0.062 ), smoothstep( 0.35, 0.75, d2.b * 0.6 + d2.a * 0.4 ) ), s );\n" +
-    "  luit = s;\n" +
+    // Formes : une tuile par case, tirée d'une suite sans période et retournée une fois sur deux. Le bord d'une tuile
+    // est neutre : la couture ne se voit pas. Un banc tendre se marque moins.
+    "  vec2 q = w * vec2( " + f(1 / PLANCHE.larg) + ", " + f(1 / PLANCHE.haut) + " );\n" +
+    "  float col = floor( q.x );\n  q.y += col * 0.618;\n" +
+    "  vec2 h = fract( ( col * 0.7549 + floor( q.y ) * 0.5698 ) * vec2( 1.0, 7.31 ) );\n" +
+    "  float rang = step( 0.62, h.y ) * ( 1.0 - bloc ), m = h.y > 0.31 && h.y < 0.81 ? -1.0 : 1.0;\n" +
+    "  q = fract( q );\n  q.x = 0.5 + m * ( q.x - 0.5 ) + floor( h.x * " + f(PLANCHE.n) + " );\n  q.y += rang;\n" +
+    "  vec4 F = texture2D( ktaRoFormes, q * vec2( " + f(1 / PLANCHE.n) + ", " + f(1 / PLANCHE.l) + " ) );\n" +
+    "  F.xyz = ( F.xyz - vec3( 0.5, 0.5, 0.0 ) ) * ( mur * ( 0.65 + 0.45 * t.g ) ) *\n" +
+    "    vec3( " + f(2 * PLANCHE.pente) + " * m, " + f(2 * PLANCHE.pente) + ", " + f(PLANCHE.ombre) + " );\n" +
+    "  float silex = mur * ( 1.0 - bloc ) * step( 0.64, fract( h.y * 5.77 ) );\n" +
+    "  float s = clamp( F.a * 4.0 - 2.4, 0.0, 1.0 ) * silex, croute = clamp( F.a * 3.3 - 0.5, 0.0, 1.0 ) * silex - s;\n" +
+    "  g = g * ( 1.0 - 0.3 * s ) + F.xy;\n" +
+    // Teinte : bancs froids ou chauds, taches larges, creux plus sombres et arêtes plus claires.
+    "  float T = 0.29 * t.r + 0.32 * A.b + 0.14 * B.a + 0.625;\n" +
+    "  c = mix( vec3( 0.306, 0.238, 0.125 ), vec3( 0.337, 0.233, 0.088 ), clamp( 0.7 * t.r + 1.3 * A.g - 0.5, 0.0, 1.0 ) );\n" +
+    "  c *= T * ( 0.72 + 0.56 * d.b ) * ( 0.89 + 0.22 * d.a ) * ( 1.0 - 0.5 * t.b * net ) *\n" +
+    "    ( 1.0 - 0.32 * min( F.z, 2.4 ) ) * ( 1.0 + 0.34 * croute );\n" +
+    "  c = mix( c, vec3( 0.036, 0.034, 0.034 ) * ( 1.0 + 2.0 * d.a ), s );\n" +
     "}\n";
 
   // Shader de la roche (vue3dEnrichi.js > _enrichirShader, qui a posé vKtaEn, ktaEnA et ktaEnB). `plat` : matériau sans
@@ -260,25 +308,22 @@
     _suivreRoche();
     sh.uniforms.ktaRoBancs = t.bancs;
     sh.uniforms.ktaRoGrain = t.grain;
+    sh.uniforms.ktaRoFormes = t.formes;
     sh.uniforms.ktaRoAlt = t.alt;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKtaRoMur;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKtaRoMur = 1.0 - abs( normal.y );");
-    const appel = "vec3 ktaRoC;\nvec2 ktaRoG;\nfloat ktaRoL;\n" +
+    const appel = "vec3 ktaRoC;\nvec2 ktaRoG;\n" +
       "ktaRoche( vec2( vMapUv.x, mod( vMapUv.y, " + f(BLOC) + " ) ) * " + f(ROCHE.m) + ", vKtaEn, step( 0.5, vKtaRoMur ), " +
-      "step( " + f(BLOC / 2) + ", vMapUv.y ), ktaEnA, ktaEnB, ktaRoC, ktaRoG, ktaRoL );\ndiffuseColor.rgb *= ktaRoC;\n";
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKtaRoMur;\n" + _GLSL)
+      "step( " + f(BLOC / 2) + ", vMapUv.y ), ktaEnA, ktaEnB, ktaRoC, ktaRoG );\ndiffuseColor.rgb *= ktaRoC;\n";
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>",
+      "#include <common>\nvarying float vKtaRoMur;\n" + _GLSL)
       .replace("#include <map_fragment>", appel);
     if (plat) return;
     // 🩸 Une paroi vue en rasant (couloir étroit) serre son relief en travers : sans l'adoucir, elle prend l'air d'une
     // écorce, surtout la lampe à fond.
     sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>",
-      "ktaRoG *= mix( 0.3, 1.0, smoothstep( 0.05, 0.6, abs( dot( normal, normalize( vViewPosition ) ) ) ) );\n" +
-      "normal = normalize( tbn * vec3( -ktaRoG, 1.0 ) );")
-      // Le silex est lisse : éclat de la lampe, à la lumière qu'il reçoit (comme le film d'eau : vue3dHumide.js).
-      .replace("#include <opaque_fragment>", "if ( ktaRoL > 0.02 ) {\n" +
-        "  float ktaRoV = clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );\n" +
-        "  outgoingLight += ktaRoL * 0.16 * pow( ktaRoV, 60.0 ) * reflectedLight.directDiffuse /\n" +
-        "    max( diffuseColor.rgb, vec3( 0.02 ) );\n}\n#include <opaque_fragment>");
+      "ktaRoG *= clamp( 0.1 + 1.4 * abs( dot( normal, normalize( vViewPosition ) ) ), 0.2, 1.0 );\n" +
+      "normal = normalize( tbn * vec3( -ktaRoG, 1.0 ) );");
   }
 
   // Voisin vu à travers le sol (vue3dNiveaux.js > _matEstompe, matériau sans lumière) : la même roche, sans relief.
@@ -309,7 +354,8 @@
   // Relevé du checkup : altitude (m) lue dans la colonne des bancs, octets sur la carte graphique, temps de dessin.
   function _etatRoche() {
     const r = _e.enrichi && _e.enrichi.roche;
-    return r ? { altitude: r.alt.value, octets: Math.round((BANCS.px + GRAIN.px * GRAIN.px) * 4 * 4 / 3),
+    return r ? { altitude: r.alt.value, octets: Math.round((BANCS.px + GRAIN.px * GRAIN.px +
+      PLANCHE.n * PLANCHE.l * PLANCHE.px * PLANCHE.px) * 4 * 4 / 3),
       ms: +r.ms.toFixed(1) } : null;
   }
 

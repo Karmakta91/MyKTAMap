@@ -18869,6 +18869,7 @@ async function sectionRoche(nav) {
       });
     };
     const FRONT = [-24, -16, -8, 0, 8, 16, 24], PILIER = [[-4, -1.9, 0], [4, -1.9, 0]], CADRE = [0.3, 0.12, 0.7, 0.88];
+    const LITS = [0.3, 0.26, 0.7, 0.88];   // sans l'ombre du plafond, la même partout
 
     // 1. Moyen et Galeries : rien ne change, rien ne reste.
     for (const rendu of ["galerie", "mixte", "structures"]) {
@@ -18913,7 +18914,7 @@ async function sectionRoche(nav) {
     // 3. Bancs : à la même hauteur sur deux piliers, à l'altitude du niveau (4 m plus haut : d'autres bancs).
     const paire = async function (k) {
       for (let i = 0; i < 2; i++) { await aller(PILIER[i]); await image(k + i); }
-      return page.evaluate(function (a) { return window.__ro.bancs(a[0] + 0, a[0] + 1, a[1]); }, [k, CADRE]);
+      return page.evaluate(function (a) { return window.__ro.bancs(a[0] + 0, a[0] + 1, a[1]); }, [k, LITS]);
     };
     const suivis = await paire("e");
     verifier(suivis > 0.6, nom + "les bancs se suivent d'un pilier à l'autre", suivis);
@@ -18921,9 +18922,9 @@ async function sectionRoche(nav) {
     const alt0 = (await etat()).enrichi.roche;
     await ouvrir("structures", PILIER[0], 1);
     await image("n1");
-    const alt1 = (await etat()).enrichi.roche, autre = await page.evaluate(function (r) { return window.__ro.bancs("e0", "n1", r); }, CADRE);
+    const alt1 = (await etat()).enrichi.roche, autre = await page.evaluate(function (r) { return window.__ro.bancs("e0", "n1", r); }, LITS);
     verifier(!!alt0 && !!alt1 && Math.abs(alt1.altitude - alt0.altitude - 4) < 0.01 && autre < suivis - 0.15,
-      nom + "niveau du dessus : 4 m plus haut dans la colonne des bancs", [alt0, alt1, autre]);
+      nom + "niveau du dessus : 4 m plus haut dans la colonne des bancs", [alt0, alt1, suivis, autre]);
 
     // 4. Teinte, maçonnerie, butée, stabilité.
     await ouvrir("structures", PILIER[0]);
@@ -18987,7 +18988,7 @@ async function sectionRoche(nav) {
     verifier(voisin.v.length === 1 && voisin.v[0].maniere === "fantomeYeux" && voisin.programmes.length >= 2,
       nom + "niveau du dessus en transparence : roche redessinée aussi", voisin);
 
-    // 7. Mémoire : deux petites textures, vingt bascules, rendues en quittant le cran.
+    // 7. Mémoire : trois textures, vingt bascules, rendues en quittant le cran.
     await ouvrir("structures", PILIER[0]);
     const mem = await page.evaluate(async function () {
       const K = window.KtaVue3D, l = [];
@@ -19001,7 +19002,7 @@ async function sectionRoche(nav) {
       r.l = [l[0], l[18], l[1], l[19]];
       return r;
     });
-    verifier(mem.octets > 0 && mem.octets < 1048576, nom + "moins de 1 Mo de textures", mem.octets);
+    verifier(mem.octets > 0 && mem.octets < 4.1 * 1048576, nom + "4 Mo de textures au plus", mem.octets);
     verifier(mem.l[0] === mem.l[1] && mem.l[2] === mem.l[3], nom + "vingt bascules sans géométrie ni texture de plus", mem.l);
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));

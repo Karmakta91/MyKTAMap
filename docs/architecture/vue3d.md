@@ -46,7 +46,7 @@ Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, reflet, rive, teinte, film d'eau (§ Eau et roche mouillée) | 355 | 22 |
-| `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs et du grain, shader des coups, fissures et silex, origine d'un contour (§ Roche redessinée) | 320 | 20 |
+| `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1917,37 +1917,37 @@ produit) : quatre crans (`config.js > V3D_QUALITES`), chacun contient le précé
 ni texture ni ligne de shader, et la roche est la carte peinte). Piliers, fronts, masse non exploitée et blocs d'un
 pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne changent pas.
 
-- ⚠️ contrat (décision produit) : **rien de reconnaissable ne sort d'une texture répétée**. Deux textures seulement :
-  la colonne des bancs (1 × 1 024 px, 12,8 m de haut : teinte, dureté, ombre et pente des joints) et un grain sans
-  figure (256 px), lu déformé par les taches à 1,37 m et 0,41 m, deux échelles sans mesure commune. Tout ce qui a une
-  forme est tiré case par case dans le shader (`_GLSL`).
+- ⚠️ contrat (décision produit) : **rien de reconnaissable ne se répète**. Trois textures : la colonne des bancs
+  (1 × 1 024 px, 12,8 m de haut : teinte, dureté, ombre et pente des joints), un grain sans figure (512 px sur 2,2 m,
+  un relief large et le même quatre fois plus serré, `_grain`) et une planche de huit tuiles qui porte tout ce qui a une
+  forme (`_planche`, 1 024 × 512 px). La face est découpée en cases de 1,7 × 2,3 m, décalées d'une colonne à l'autre ;
+  chacune tire sa tuile, son miroir et si ses silex se montrent, et les taches larges la déforment (`_GLSL`).
+- ⚠️ contrat (décision batterie) : **trois lectures de texture par pixel, ni boucle ni éclat**. La roche est mate, silex
+  compris. Une forme de plus se dessine dans la planche ; calculées par pixel, elles coûtaient un quart de l'image.
 - **Bancs** : lus à l'altitude du monde (`_suivreRoche` : altitude du niveau par `KtaGalerie.altitude`), donc à la même
   hauteur d'un pilier à l'autre, au tournant d'un angle et d'un niveau à l'autre ; ils ondulent d'une dizaine de
   centimètres avec les taches larges, en coordonnées du plan. Une même colonne pour tous les plans.
-- **Traces d'outil** (`ktaRoCoups`) : une plage au plus par case de 1,5 × 1,25 m, de place et de taille tirées ; elle
-  tire l'outil (pic ou aiguille, obliques ; lance, presque droite), l'orientation, l'écart et la longueur ; chaque
-  coup, sa place, son travers, sa largeur, sa profondeur, ou son absence. Un coup entre franc et s'éteint, et n'est
-  jamais coupé au bord de sa plage. Deux couches superposées, plus riches, coûtaient trop à l'image.
-- **Fissures** (`ktaRoFissure`) : une au plus par 3,9 m de face, longue, presque droite. **Silex** (`ktaRoSilex`) :
-  rognons couchés sur quelques lits, seulement là où les taches larges le permettent, lisses sous la lampe.
-- **De loin** : un trait plus fin qu'un point s'élargit et pâlit d'autant (`px`, dérivées de la coordonnée), une plage
-  dont les coups se touchent s'efface : pas de moiré en marchant. **En rasant**, le relief s'adoucit : dans un couloir
-  étroit, serré en travers, il donnerait aux parois l'air d'une écorce.
+- **Traces d'outil** (`plage`, `coup`) : trois plages par tuile ; chacune tire l'outil (pic ou aiguille, obliques ;
+  lance, presque droite), l'orientation, l'écart et la longueur ; chaque coup, sa place, son travers, sa largeur, sa
+  profondeur, ou son absence. Un coup entre franc et s'éteint, et n'est jamais coupé au bord de sa plage.
+- **Fissures** : sur deux tuiles, de haut en bas, presque droites. **Silex** : un lit de deux à quatre rognons couchés,
+  propre à chaque tuile, montré une fois sur trois.
+- 🩸 Le bord d'une tuile est neutre : à la couture de deux cases, la carte graphique lit la moyenne de la planche.
+- **De loin**, les réductions de la planche effacent les coups : pas de moiré en marchant. **En rasant**, le relief
+  s'adoucit : dans un couloir étroit, serré en travers, il donnerait aux parois l'air d'une écorce.
 - 🩸 Coups et fissures sont en mètres le long de la face : une face y est **d'un seul tenant** (`lot.brise` faux, un
   pan dans `_prismeRoche`, front maillé d'une pièce), et chaque contour part d'un nombre entier de motifs tiré de son
   premier sommet (`_plageRoche`) — sinon tous les piliers porteraient les mêmes cases. L'effet qui s'allume refait
   donc les tuiles une fois, mêmes points, autres coordonnées de texture.
-- 🩸 Tirages en **entiers** (`ktaRoTire`), jamais `sin()` : un grand nombre y donne des motifs cassés sur un téléphone.
-- 🩸 Ni `return` ni branche dans `ktaRoCoups`, `ktaRoFissure` et `ktaRoSilex` : des sorties anticipées allongent la
-  compilation sous Windows (la première ouverture le paie) sans rien rendre à l'image.
-- **Bloc de pilier à bras** (`_decalageBloc`, v décalé de 64 motifs) : pierre détachée de son banc, ni joint ni silex.
+- 🩸 Tirages par `fract()` de petits nombres, jamais `sin()` : un grand nombre y donne des motifs cassés sur un
+  téléphone.
+- **Bloc de pilier à bras** (`_decalageBloc`, v décalé de 64 motifs) : pierre détachée de son banc, ni joint, ni fissure, ni silex.
 - **Roche mouillée, ombres aux raccords, taches, lampe** : posées après, comme sur la carte peinte. Voisin vu à travers
   le sol (`_rocheEstompee`) : même roche, sans relief ; vu d'en haut, un voisin garde sa carte peinte.
-- **Coût** : (relevé fictif, effet éteint / allumé alternés) image pleine de roche à 2 360 × 1 640 sur la carte graphique
-  d'un PC, 0,96 → 1,09 ms (+ 5 à 14 % selon la vue), sans écart net processeur × 4 ni en rendu logiciel (le motif mêlé, la carte de relief et le
-  grain HD qu'il remplace coûtaient déjà autant de lectures). Première ouverture + 3 à + 10 % (compilation du
-  shader), les suivantes sans écart net. Ni appel de dessin ni triangle de plus ; 0,35 Mo de textures, dessinées en 15 à
-  25 ms, contre celles de la carte peinte, rendues.
+- **Coût** (relevé fictif, effet éteint / allumé alternés, carte graphique d'un PC, image de 7 054 × 4 703) : pilier de
+  face 3,60 → 3,67 ms, roche plein écran 3,72 → 3,85 ms, salle 3,40 → 3,49 ms, soit + 2 à + 4 %. Ni appel de dessin ni
+  triangle de plus. Première ouverture + 2 à + 6 % ; les suivantes, + 25 à 50 ms (les textures y sont redessinées).
+  4 Mo de textures, contre celles de la carte peinte, rendues.
 - **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
   tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
 
