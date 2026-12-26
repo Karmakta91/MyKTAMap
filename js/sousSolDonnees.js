@@ -5,13 +5,15 @@
  */
 
 // sousSolDonnees.js — moteur de l'outil « Sous-sol » : données publiques du BRGM autour d'un point, sans interface.
-// Expose window.KtaSousSol : enService, autorise, definirAutorise, definirDemande, demanderAccord, raison, lirePoint,
-//   chercherVille, centreVille, chercher, annuler, altitude, zones { lister, lire, garder, supprimer }, COUCHES, DOMAINES, RAYONS…
+// Expose window.KtaSousSol : enService, autorise, definirAutorise, raison, lirePoint,
+//   chercherVille, centreVille, chercher, annuler, altitude, zoneAutour, couvre, zones { lister, lire, garder, supprimer,
+//   couvrant }, COUCHES, DOMAINES, RAYONS… Une zone = un cercle { lat, lon, rayonKm } ou un rectangle { lat, lon, emprise }.
 // Aucune dépendance à Leaflet ni au plan : positions en { lat, lon } WGS84, à convertir par l'appelant.
-// 🔒 PORTE UNIQUE : toute requête de l'outil part de `_requete`, qui attend `_porte()`. Un appel posé ailleurs
+// 🔒 PORTE UNIQUE : toute requête de l'outil part de `_requete`, qui passe d'abord par `_porte()`. Un appel posé ailleurs
 //   échapperait à la case de Configuration, au mode incognito et au Mode Développeur (check-sous-sol.js).
-// 🔒 Accord tri-état (localStorage CLE) : absent = demandé avant le premier envoi, "1" = accepté, "0" = refusé.
-//   Sans fonction de demande posée par l'interface (definirDemande), l'absence d'accord vaut refus.
+// 🔒 Case tri-état (localStorage CLE), comme la Vue carte : absente = allumé, "1" = allumé, "0" = refus, jamais réécrasé.
+//   En contrepartie, chaque interface dit ce qui part et à qui AVANT la recherche ; ouvrir l'outil n'envoie rien.
+// 🔒 Zone d'un plan : `zoneAutour`, jamais son emprise (élargie puis calée sur une grille fixe).
 // 🩸 BRGM : 1 000 objets au plus par réponse quel que soit COUNT, sans total (numberMatched plafonne aussi) : pages
 //   par STARTINDEX. PROPERTYNAME est ignoré en GeoJSON : ~4 ko par forage, tous les champs reviennent.
 // 🩸 Couche sans objet dans l'emprise : réponse 200 en JSON, corps VIDE (zéro octet). C'est un zéro, pas une panne.
@@ -68,7 +70,7 @@
   function autorise() {
     let v = _memoire;
     if (v === null) { try { v = localStorage.getItem(CLE); } catch (e) { v = null; } }
-    return v === "1" ? true : v === "0" ? false : null;
+    return v !== "0";
   }
   function definirAutorise(oui) {
     _memoire = oui ? "1" : "0";
@@ -76,36 +78,17 @@
     if (!oui) _abandonnerTout();
     window.dispatchEvent(new CustomEvent("kta:sousSolOptInChange", { detail: { autorise: !!oui } }));
   }
-  let _demande = null;
-  let _accordEnCours = null;   // deux requêtes parties ensemble partagent UNE question
-  function definirDemande(fn) { _demande = typeof fn === "function" ? fn : null; }
-  // → Promise<bool>, réponse enregistrée. Seule voie vers "1" : la question citant les domaines a été lue.
-  function demanderAccord() {
-    if (!_demande || !enService() || _incognito()) return Promise.resolve(false);
-    if (!_accordEnCours) {
-      _accordEnCours = Promise.resolve().then(_demande).then(function (oui) {
-        definirAutorise(oui === true);
-        return oui === true;
-      }).finally(function () { _accordEnCours = null; });
-    }
-    return _accordEnCours;
-  }
-  // Ce qui bloque sans rien demander, ou null (accord absent compris : il se demande au premier envoi).
+  // Ce qui bloque, ou null.
   function raison() {
     if (!enService()) return "service";
     if (_incognito()) return "incognito";
-    if (autorise() === false) return "coupe";
+    if (!autorise()) return "coupe";
     if (navigator.onLine === false) return "horsligne";
     return null;
   }
-  async function _porte() {
-    let r = raison();
+  function _porte() {
+    const r = raison();
     if (r) throw _err(r);
-    if (autorise() !== true) {
-      await demanderAccord();
-      r = raison() || (autorise() === true ? null : "coupe");
-      if (r) throw _err(r);
-    }
   }
 
   // ── Requête ──────────
@@ -123,7 +106,7 @@
 
   // GET sans cookie ni référent → octets de la réponse. `signal` : abandon par l'appelant.
   async function _requete(url, signal) {
-    await _porte();
+    _porte();
     if (signal && signal.aborted) throw _err("annule");
     const ctrl = new AbortController();
     let depasse = false;
@@ -183,13 +166,38 @@
       Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.pow(Math.sin(dLon / 2), 2);
     return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
   }
-  // Rectangle envoyé au serveur : arrondi vers l'extérieur au millième de degré (~100 m), le tri au cercle est local.
+  // Rectangle envoyé au serveur : celui de la zone (zoneAutour) ou le carré du cercle, arrondi vers l'extérieur au
+  // millième de degré (~100 m) ; le tri au cercle est local.
   function emprise(zone) {
+    if (zone.emprise) return zone.emprise;
     const dLat = zone.rayonKm / 111.2;
     const dLon = dLat / Math.max(0.05, Math.cos(zone.lat * Math.PI / 180));
     const bas = function (v) { return Math.floor(v * 1000) / 1000; };
     const haut = function (v) { return Math.ceil(v * 1000) / 1000; };
     return { sud: bas(zone.lat - dLat), ouest: bas(zone.lon - dLon), nord: haut(zone.lat + dLat), est: haut(zone.lon + dLon) };
+  }
+  // 🔒 Zone demandée pour un plan : la requête dit le secteur, pas l'endroit. Emprise du plan élargie de MARGE_PLAN puis
+  // calée vers l'extérieur sur une grille FIXE de PAS_PLAN : chaque bord reste incertain d'un pas entier (~2,2 km du
+  // nord au sud, ~1,5 km d'est en ouest en France). 🩸 Pas de décalage au hasard : plusieurs demandes du même plan se
+  // recouperaient ; la grille rend toujours la même. Marge = un demi-pas : plus petite, un petit plan serait mieux situé.
+  const PAS_PLAN = 0.02, MARGE_PLAN = 0.01;
+  function zoneAutour(boite) {
+    const bas = function (v) { return Math.round(Math.floor((v - MARGE_PLAN) / PAS_PLAN) * PAS_PLAN * 1000) / 1000; };
+    const haut = function (v) { return Math.round(Math.ceil((v + MARGE_PLAN) / PAS_PLAN) * PAS_PLAN * 1000) / 1000; };
+    const e = { sud: bas(boite.sud), ouest: bas(boite.ouest), nord: haut(boite.nord), est: haut(boite.est) };
+    if (![e.sud, e.ouest, e.nord, e.est].every(Number.isFinite)) return null;
+    return { lat: (e.sud + e.nord) / 2, lon: (e.ouest + e.est) / 2, emprise: e, nom: "" };
+  }
+  // Point dans la zone (cercle ou rectangle) ; rectangle `boite` entier dans la zone (ses 4 coins : les deux sont convexes).
+  function _dedans(zone, p) {
+    const e = zone.emprise;
+    if (e) return p.lat >= e.sud && p.lat <= e.nord && p.lon >= e.ouest && p.lon <= e.est;
+    return distanceM(zone, p) <= zone.rayonKm * 1000;
+  }
+  function couvre(zone, boite) {
+    return [boite.sud, boite.nord].every(function (lat) {
+      return [boite.ouest, boite.est].every(function (lon) { return _dedans(zone, { lat: lat, lon: lon }); });
+    });
   }
   function cavitesNonPubliees(zone) {
     const e = emprise(zone), s = SANS_CAVITES;
@@ -248,10 +256,12 @@
       return defaut;
     }
   }
-  // Altitude du sol (m, RGE ALTI) ou null hors couverture (le service rend -99999).
-  async function altitude(lat, lon, signal) {
-    const j = _json(await _requete(URL_IGN + "altimetrie/1.0/calcul/alti/rest/elevation.json?lon=" + lon.toFixed(5) +
-      "&lat=" + lat.toFixed(5) + "&resource=ign_rge_alti_wld&zonly=true", signal));
+  // Altitude du sol (m, RGE ALTI) ou null hors couverture (le service rend -99999). `decimales` : 5 (~1 m) par défaut.
+  // 🔒 Mode plan : 4 (~10 m). Moins, l'altitude d'un versant ne voudrait plus rien dire ; plus, le point serait exact.
+  async function altitude(lat, lon, signal, decimales) {
+    const d = decimales === undefined ? 5 : decimales;
+    const j = _json(await _requete(URL_IGN + "altimetrie/1.0/calcul/alti/rest/elevation.json?lon=" + lon.toFixed(d) +
+      "&lat=" + lat.toFixed(d) + "&resource=ign_rge_alti_wld&zonly=true", signal));
     const z = Array.isArray(j.elevations) ? j.elevations[0] : null;
     const v = z && typeof z === "object" ? z.z : z;
     return Number.isFinite(v) && v > -9999 ? v : null;
@@ -262,6 +272,12 @@
   function _nombre(v) {
     const n = Number.parseFloat(String(v === null || v === undefined ? "" : v).replace(",", "."));
     return Number.isFinite(n) ? n : null;
+  }
+  // Altitude du sol de l'inventaire, null si elle manque ou ne tient pas debout : 0 y est lu comme « non renseigné »
+  // (l'IGN se demande alors depuis la fiche), hors de [-50 ; 5000] m aussi.
+  function _altitudeSol(v) {
+    const n = _nombre(v);
+    return n === null || n === 0 || n < -50 || n > 5000 ? null : n;
   }
   // Date ISO, ou "" : 1111-01-01 est le « sans date » du BRGM. Un 1er janvier n'y vaut souvent que l'année.
   function _date(v) {
@@ -278,7 +294,7 @@
     if (couche === "forages") {
       // 🩸 CAVITE-ANTHROPIQUE peut être une simple tranchée : reste un ouvrage déclaré, jamais une cavité.
       Object.assign(o, { id: _texte(p.bss_id) || _texte(p.gis), nom: _texte(p.lieu_dit) || _texte(p.nom_commune),
-        nature: _texte(p.nature), prof: _nombre(p.prof_atteinte), sol: _nombre(p.zsol), eau: _nombre(p.prof_eau_sol),
+        nature: _texte(p.nature), prof: _nombre(p.prof_atteinte), sol: _altitudeSol(p.zsol), eau: _nombre(p.prof_eau_sol),
         dateEau: _date(p.date_eau_sol), date: _date(p.date_realisation), precision: _texte(p.precision_xy),
         coupe: p.log_geol_valide === "Present" ? "validee" : /COUPE-GEOL/i.test(_texte(p.documents)) ? "dossier" : "" });
     } else if (couche === "carrieres") {
@@ -327,7 +343,7 @@
         if (vus.has(cle)) return;
         vus.add(cle);
         neufs++;
-        if (distanceM(zone, o) <= zone.rayonKm * 1000) objets.push(o);
+        if (_dedans(zone, o)) objets.push(o);
       });
       if (recus.length < TAILLE_PAGE) { tronque = false; break; }
       tronque = true;               // page pleine : il y en a peut-être d'autres
@@ -338,7 +354,7 @@
 
   let _recherche = null;
   function annuler() { if (_recherche) { _recherche.abort(); _recherche = null; } }
-  // zone { lat, lon, rayonKm, nom } → { zone, date, couches: { id: { n, tronque, erreur } }, objets }. Une recherche en
+  // zone { lat, lon, rayonKm | emprise, nom } → { zone, date, couches: { id: { n, tronque, erreur } }, objets }. Une recherche en
   // remplace une autre (la première rejette "annule"). `surCouche(id, etat)` : à chaque couche finie.
   async function chercher(zone, opts) {
     annuler();
@@ -388,7 +404,10 @@
       tx.onabort = tx.onerror = function () { reject(_err("stockage", tx.error && tx.error.message)); };
     });
   }
-  function _idZone(z) { return z.lat.toFixed(4) + "_" + z.lon.toFixed(4) + "_" + z.rayonKm; }
+  function _idZone(z) {
+    const e = z.emprise;
+    return e ? [e.sud, e.ouest, e.nord, e.est].join("_") : z.lat.toFixed(4) + "_" + z.lon.toFixed(4) + "_" + z.rayonKm;
+  }
   const zones = {
     // Résumés sans les objets, du plus récent au plus ancien.
     lister: async function () {
@@ -396,8 +415,13 @@
       return l.map(function (r) { return { id: r.id, zone: r.zone, date: r.date, n: r.objets.length, octets: r.octets }; })
         .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     },
+    // Zone gardée la plus récente qui couvre tout le rectangle `boite`, entière, ou null.
+    couvrant: async function (boite) {
+      const z = (await zones.lister()).find(function (r) { return couvre(r.zone, boite); });
+      return z ? (await zones.lire(z.id)) || null : null;
+    },
     lire: function (id) { return _magasin("readonly", function (s) { return s.get(id); }); },
-    // Même centre et même rayon : la zone gardée est remplacée. → { id, octets }.
+    // Même centre et même rayon, ou même rectangle : la zone gardée est remplacée. → { id, octets }.
     garder: async function (res) {
       const r = { id: _idZone(res.zone), zone: res.zone, date: res.date, couches: res.couches, objets: res.objets };
       r.octets = new Blob([JSON.stringify(r)]).size;
@@ -417,8 +441,6 @@
     enService: enService,
     autorise: autorise,
     definirAutorise: definirAutorise,
-    definirDemande: definirDemande,
-    demanderAccord: demanderAccord,
     raison: raison,
     lirePoint: lirePoint,
     ressembleAUnPoint: ressembleAUnPoint,
@@ -429,6 +451,8 @@
     altitude: altitude,
     distanceM: distanceM,
     emprise: emprise,
+    zoneAutour: zoneAutour,
+    couvre: couvre,
     cavitesNonPubliees: cavitesNonPubliees,
     convertir: convertir,
     decoder: decoder,

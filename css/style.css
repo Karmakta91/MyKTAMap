@@ -675,7 +675,8 @@ html, body {
 #map.kta-credits-carte .leaflet-control-attribution {
   position: fixed;
   right: 0;
-  bottom: var(--kta-statusbar-h, 52px);
+  /* Au-dessus de la bande de l'outil Sous-sol quand elle est ouverte (sousSolPlan.js). */
+  bottom: calc(var(--kta-statusbar-h, 52px) + var(--kta-soussol-bande-h, 0px));
 }
 .kta-credits-carte .leaflet-control-attribution a {
   font-size: inherit;
@@ -19724,6 +19725,87 @@ html.kta-theme-light .kta-podo-diag .kta-btn:disabled {
   font-variant-numeric: tabular-nums;
 }
 .kta-soussol-cercle { stroke: var(--kta-primaire); }
+/* Bande de l'accueil : viser puis chercher, sur une ligne */
+.kta-soussol-viser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.kta-soussol-viser .kta-btn { min-height: 36px; }
+.kta-soussol-raison:empty { display: none; }
+/* Rien ne peut partir : la raison remplace ce que l'envoi dirait. */
+.kta-soussol-raison:not(:empty) + .kta-soussol-envoi { display: none; }
+
+/* Bande sur la carte du plan (sousSolPlan.js), posée sur la barre d'état ; sous les panneaux de la barre du haut et les
+   fenêtres. Sa hauteur (--kta-soussol-bande-h) remonte le crédit des données et, au téléphone, la boussole et le bouton
+   nord : rien n'est caché dessous. */
+.kta-soussol-bande-plan {
+  position: fixed;
+  z-index: 1040;
+  left: 0;
+  right: 0;
+  bottom: var(--kta-statusbar-h, 52px);
+  box-sizing: border-box;
+  max-height: 36vh;
+  max-height: 36dvh;
+  box-shadow: 0 -4px 14px var(--kta-ombre);
+}
+/* Repliée : le titre et l'avertissement restent, jamais des points sans lui. */
+.kta-soussol-repliee .kta-soussol-puces,
+.kta-soussol-repliee .kta-soussol-messages,
+.kta-soussol-repliee > .kta-btn { display: none; }
+.kta-soussol-alti { flex: 1 0 100%; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.kta-soussol-alti-note { font-size: 11.5px; }
+.kta-popup-actions .kta-soussol-alti .kta-popup-btn { flex: 0 0 auto !important; }
+.kta-popup-actions .kta-soussol-alti .kta-popup-btn:disabled {
+  background: var(--kta-surface-2) !important; border-color: var(--kta-bordure) !important;
+  color: var(--kta-texte-3) !important; cursor: not-allowed !important;
+}
+.kta-soussol-bande-plan > .kta-btn { min-height: 40px; }
+.kta-soussol-bande-plan .kta-panneau-close { min-width: 32px; min-height: 32px; }
+/* Bande trop haute pour l'écran : elle défile, l'avertissement reste en vue (fond opaque sous son voile). */
+.kta-soussol-bande > .kta-soussol-avert {
+  position: sticky;
+  bottom: 0;
+  background: linear-gradient(var(--kta-accent-fond), var(--kta-accent-fond)) var(--kta-surface);
+}
+/* Barre d'outils de droite : elle s'arrête au-dessus de la bande et du crédit, son bas s'atteint en défilant. */
+body.kta-refonte-v1.kta-soussol-ouvert .leaflet-top.leaflet-right {
+  max-height: calc(100vh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - env(safe-area-inset-top, 0px));
+  max-height: calc(100dvh - 72px - var(--kta-statusbar-h, 52px) - var(--kta-soussol-bande-h, 0px) - env(safe-area-inset-top, 0px));
+}
+/* Plan orienté : chiffre et dessin restent droits (un losange tourné de 45° passerait pour le carré des carrières). */
+.kta-bearing-on .kta-soussol-groupe b,
+.kta-bearing-on .kta-soussol-pt > .kta-soussol-forme { rotate: calc(-1 * var(--kta-bearing, 0deg)); }
+@media (min-width: 700px) {
+  .kta-soussol-bande-plan {
+    left: auto;
+    width: 460px;
+    border: 1px solid var(--kta-info-bord);
+    border-right: none;
+    border-bottom: none;
+    border-radius: 10px 0 0 0;
+  }
+}
+/* Téléphone couché : les puces tiennent sur une ligne qui défile, la carte garde la hauteur. */
+@media (max-height: 500px) {
+  .kta-soussol-bande-plan { max-height: 50vh; max-height: 50dvh; padding-bottom: 12px; }
+  .kta-soussol-bande-plan > .kta-soussol-avert { bottom: -4px; }
+  .kta-soussol-bande .kta-soussol-puces { flex-wrap: nowrap; align-self: stretch; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
+  /* Accueil : viser et titre sur la même ligne */
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) { flex-flow: row wrap; gap: 4px 12px; padding: 4px 10px; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > * { flex: 1 1 100%; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-tete { flex: 1 1 200px; order: -1; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-soussol-viser { flex: 0 0 auto; order: -2; }
+  .kta-soussol-bande:not(.kta-soussol-bande-plan) > .kta-btn { flex: 0 0 auto; }
+  .kta-soussol-bande .kta-soussol-puce { flex: 0 0 auto; white-space: nowrap; }
+}
+@media (max-width: 699px) {
+  body.kta-refonte-v1 .kta-compass-widget,
+  body.kta-refonte-v1.kta-multilevel-active .kta-compass-widget {
+    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-soussol-bande-h, 0px)) !important;
+  }
+  .leaflet-control.kta-nord-ctrl {
+    bottom: calc(var(--kta-statusbar-h, 52px) + 36px + var(--kta-nord-sur-boussole) + var(--kta-soussol-bande-h, 0px));
+  }
+}
+body.kta-presentation-mode .kta-soussol-bande-plan { bottom: env(safe-area-inset-bottom, 0px); }
 
 /* Fenêtre de recherche */
 .kta-soussol-form { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: none; min-width: 0; }

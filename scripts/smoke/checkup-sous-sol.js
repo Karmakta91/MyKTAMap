@@ -8,12 +8,13 @@
 // checkup-sous-sol.js — checkup de release de l'outil « Sous-sol » (js/sousSolDonnees.js, js/sousSolCarte.js), sous
 // Chromium et WebKit. Réponses du BRGM et de l'IGN FABRIQUÉES ici (page.route) : aucune requête ne sort. 🩸 Service
 // worker bloqué, sinon page.route ne voit pas la page (sa sortie est prouvée par check-sous-sol.js).
-// S1 Mode Développeur éteint : ni tuile, ni bouton, ni case, zéro requête · S2 accord avant toute requête, domaines
-//   cités ; refus = zéro requête, dit, ré-autorisable · S3 aucun plan calé, plus de 1 000 points, avertissement,
+// S1 Mode Développeur éteint : ni tuile, ni bouton, ni case, zéro requête · S2 allumé d'office, ce qui part
+//   et à qui écrit avant l'envoi ; case décochée = zéro requête, dit, rallumable · S3 aucun plan calé, plus de 1 000 points, avertissement,
 //   compteurs, crédit, calque décoché, fiche, altitude · S4 texte piégé et octets invalides · S5 couche en panne ·
 //   S6 zone vide, recherches qui se remplacent · S8 zone gardée, relue hors ligne, supprimée · S9 case décochée,
 //   incognito, Vue carte coupée · S10 CSP du serveur sans les domaines · S11 fenêtre de transparence : tout domaine
-//   contacté y est cité · S12 avec un plan calé · T 390 px et tablette, deux thèmes : écran, cibles, contrastes.
+//   contacté y est cité · S12 viser : ouvrir, bouger,
+//   changer le rayon n'envoient rien, « Chercher ici » envoie le cercle montré ; plan calé · T 390 px et tablette, deux thèmes : écran, cibles, contrastes.
 // Usage : node scripts/smoke/checkup-sous-sol.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; CAPTURES=<dossier>)
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol)
 "use strict";
@@ -38,6 +39,7 @@ const RE_TUILE = /^https:\/\/(tile\.openstreetmap\.org|data\.geopf\.fr\/wmts)/;
 const CORS = { "access-control-allow-origin": "*" };
 const CENTRE = { lat: 46.5, lon: 2.5 };   // centre de la France, aucun lieu visé
 const FENETRE = "#kta-sous-sol-recherche", BANDE = "#ktaSousSolBande";
+const FICHE = ".kta-popup-point [data-kta-fiche-corps] > .kta-popup-desc";   // la liste d'un groupe n'en a pas en tête
 
 let moteur = "";
 const problemes = [];
@@ -69,7 +71,7 @@ function entite(couche, i, props) {
   const a = i * 2.399963, r = 0.0075 * Math.sqrt((i % 1300) / 1300);
   const base = {
     BSS_TOTAL_SANS_LABEL: { bss_id: "BSS" + i, lieu_dit: "Point " + i, nature: i % 3 ? "FORAGE" : "PUITS", prof_atteinte: String(5 + i % 40),
-      zsol: "101.5", prof_eau_sol: null, date_realisation: "1978-01-01T00:00:00", precision_xy: "25 m", log_geol_valide: "Present" },
+      zsol: "101.5", prof_eau_sol: null, date_realisation: "1978-01-01T00:00:00", precision_xy: "Précis: 25 m", log_geol_valide: "Present" },
     EXPLOIT_FERMEE_P: { id_exploitation: "EX" + i, nom_exploitation: i ? "Carrière " + i : "POINT BSS - 00000X0001" },
     MVT_LOCALISE: { id_mvt: "MV" + i, lieu_dit: "", type_mvt: "4", date_deb_mvt: "2001-05-12", com_lieu: "au bord du chemin" },
     CAVITE_LOCALISEE: { identifiant: "CA" + i, nom_cavite: "Cavité " + i, type_cavite: "carrière", reperage_geographique: "approché" }
@@ -167,11 +169,17 @@ const texte = function (page, sel) {
 const lireEtat = function (page) { return page.evaluate(function () { return window.KtaSousSolCarte.etat(); }); };
 async function parTuile(page) {
   await page.evaluate(function () { document.getElementById("loaderSousSolBtn").click(); });
+  await attendre(page, function () { return !!document.querySelector("#ktaSousSolBande .kta-soussol-viser"); }, 5000);
+  await page.waitForTimeout(400);
+}
+// Loupe de la bande : ville, point GPS, zones gardées.
+async function parLoupe(page) {
+  await page.click(BANDE + " .kta-soussol-tete [data-g='chercher']");
   await attendre(page, function () { return !!document.getElementById("kta-sous-sol-recherche"); }, 5000);
   await page.waitForTimeout(300);
 }
 async function chercher(page, saisie, rayon) {
-  if (!await vu(page, FENETRE)) await page.click(BANDE + " [data-g='chercher']");
+  if (!await vu(page, FENETRE)) await parLoupe(page);
   await page.fill("#kta-soussol-lieu", saisie);
   if (rayon) await page.check("[name='kta-soussol-rayon'][value='" + rayon + "']");
   await page.click(FENETRE + " [data-r='chercher']");
@@ -190,7 +198,7 @@ async function ouvrirUneFiche(page, seul) {
       if ((b.getAttribute("aria-pressed") === "true") !== (b.getAttribute("data-c") === c)) b.click();
     });
   }, seul);
-  for (let i = 0; i < 8 && !await vu(page, "[data-soussol-alti]"); i++) {
+  for (let i = 0; i < 8 && !await vu(page, FICHE); i++) {
     await page.waitForTimeout(700);
     await page.evaluate(function () { const m = document.querySelector(".kta-soussol-pt"); if (m) m.click(); });
     await page.waitForTimeout(300);
@@ -250,38 +258,40 @@ const CONTRASTE = function (sel) {
 };
 
 // ── Scénarios ──────────
-async function accordEtResultats(navig, fermer) {
+async function envoiEtResultats(navig, fermer) {
   console.log("— S1 : Mode Développeur éteint —");
   let s = await ouvrir(navig, { ls: { [DEV]: null, [CLE]: "1" } }), p = s.page;
   verif("ni tuile, ni bouton de carte, ni case", !await vu(p, "#loaderSousSolBtn") && !await vu(p, "#ktaOsmHomeSousSolBtn") &&
     await p.evaluate(function () { return document.getElementById("loaderSousSolCb").closest("label").hidden; }));
   await p.evaluate(function () {
-    window.OsmHomePreview.ouvrirSousSol({ recherche: true });
+    window.OsmHomePreview.ouvrirSousSol();
     return window.KtaSousSol.chercher({ lat: 46.5, lon: 2.5, rayonKm: 1 }).catch(function () { /* attendu */ });
   });
   verif("outil appelé par le code : rien ne s'ouvre, zéro requête", s.n() === 0 && !await vu(p, FENETRE), s.n());
   await fermer(s);
 
-  console.log("— S2 : accord —");
+  console.log("— S2 : allumé d'office, dit avant l'envoi —");
   s = await ouvrir(navig); p = s.page;
-  verif("tuile « Outils » visible", await p.evaluate(function () { return !document.getElementById("loaderSousSolBtn").hidden; }));
+  verif("appareil neuf : tuile « Outils » visible, case cochée, zéro requête", s.n() === 0 && await p.evaluate(function () {
+    return !document.getElementById("loaderSousSolBtn").hidden && document.getElementById("loaderSousSolCb").checked;
+  }));
   await parTuile(p);
+  await parLoupe(p);
   await capture(p, "s2-recherche");
+  const dit = await texte(p, FENETRE);
+  verif("fenêtre ouverte : deux domaines et ce qui part, au-dessus du bouton, zéro requête", s.n() === 0 && await vu(p, FENETRE + " .kta-soussol-envoi") &&
+    [/geoservices\.brgm\.fr/, /data\.geopf\.fr/].every(function (r) { return r.test(dit); }) && await p.evaluate(function () {
+    return document.querySelector("#kta-sous-sol-recherche .kta-soussol-envoi").getBoundingClientRect().bottom <= document.querySelector("[data-r='chercher']").getBoundingClientRect().top;
+  }), { n: s.n(), dit: dit });
+  await p.evaluate(function () { const c = document.getElementById("loaderSousSolCb"); c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); });
   await chercher(p, "Orléans");
-  await attendre(p, function () { return !!document.getElementById("kta-sous-sol-accord"); }, 5000);
-  const corps = await texte(p, "#kta-sous-sol-accord");
-  verif("question posée AVANT toute requête : deux domaines, ce qui part, ce qui ne part jamais, où couper", s.n() === 0 &&
-    [/geoservices\.brgm\.fr/, /data\.geopf\.fr/, /adresse IP/, /jamais/, /Configuration/].every(function (r) { return r.test(corps); }), { n: s.n(), corps: corps });
-  await capture(p, "s2-accord");
-  await p.click("#kta-confirm-non");
   await attendre(p, function () { return !!document.getElementById("kta-soussol-bloque"); }, 5000);
-  verif("refus : zéro requête, dit dans la fenêtre, recherche inactive, retenu", s.n() === 0 && await vu(p, "#kta-soussol-bloque") &&
+  verif("case décochée : zéro requête, dit dans la fenêtre, recherche inactive, retenu", s.n() === 0 && await vu(p, "#kta-soussol-bloque") &&
     await p.evaluate(function (k) { return document.querySelector(".kta-soussol-form").disabled && localStorage.getItem(k) === "0"; }, CLE));
-  await capture(p, "s2-refus");
-  await p.click(FENETRE + " [data-r='autoriser']");
-  await p.click("#kta-confirm-oui");
+  await capture(p, "s2-coupe");
+  await p.click(FENETRE + " [data-r='rallumer']");
   await attendre(p, function () { return !document.getElementById("kta-soussol-bloque"); }, 5000);
-  verif("ré-autorisation par la même question ; la case de Configuration suit", s.n() === 0 &&
+  verif("rallumé d'un geste, sans rien envoyer ; la case de Configuration suit", s.n() === 0 &&
     await p.evaluate(function () { return document.getElementById("loaderSousSolCb").checked; }));
 
   console.log("— S3 : aucun plan calé, plus de 1 000 points —");
@@ -316,13 +326,24 @@ async function accordEtResultats(navig, fermer) {
   verif("calque décoché : ses points quittent la carte", await p.evaluate(function () {
     return document.querySelectorAll(".kta-soussol-pt .kta-soussol-forme[data-c='forages']").length;
   }) === 0 && await p.getAttribute(".kta-soussol-puce[data-c='forages']", "aria-pressed") === "false");
-  await ouvrirUneFiche(p, "carrieres");
-  verif("toucher un groupe zoome, toucher un point ouvre sa fiche", await vu(p, "[data-soussol-alti]"), await texte(p, ".kta-popup-point"));
-  await capture(p, "s3-fiche");
   const avant = s.n();
+  await ouvrirUneFiche(p, "carrieres");
+  verif("toucher un groupe zoome, toucher un point ouvre sa fiche", await vu(p, FICHE), await texte(p, ".kta-popup-point"));
+  await capture(p, "s3-fiche");
+  verif("altitude non fournie par le BRGM : bouton, aucune requête à l'ouverture", await vu(p, "[data-soussol-alti]") && s.n() === avant,
+    { avant: avant, n: s.n() });
   await p.evaluate(function () { document.querySelector("[data-soussol-alti]").click(); });
   await p.waitForTimeout(500);
-  verif("altitude à la demande : une requête IGN, valeur affichée", s.n() === avant + 1 && /111,9/.test(await texte(p, "[data-soussol-alti]")), await texte(p, "[data-soussol-alti]"));
+  verif("altitude demandée : une requête IGN, la ligne prend la place du bouton", s.n() === avant + 1 && !await vu(p, "[data-soussol-alti]") &&
+    /Altitude du sol : 111,9 m \(IGN\)/.test(await texte(p, ".kta-popup-point")), await texte(p, ".kta-popup-point"));
+  await capture(p, "s3-altitude");
+  await p.evaluate(function () { document.querySelector(".kta-osm-popup .leaflet-popup-close-button").click(); });
+  await p.waitForTimeout(400);
+  await ouvrirUneFiche(p, "forages");
+  const forage = await texte(p, ".kta-popup-point");
+  verif("altitude donnée par le BRGM : sa ligne, pas de bouton, aucune requête", /Altitude du sol : 101,5 m/.test(forage) && !/IGN/.test(forage) &&
+    !await vu(p, "[data-soussol-alti]") && s.n() === avant + 1, forage);
+  verif("précision du point : deux-points à la française", /Précision du point : Précis : 25 m/.test(forage), forage);
 
   console.log("— S4 : texte piégé, octets invalides —");
   const PIEGE = "<img src=x onerror=window.__pirate=1>";
@@ -393,10 +414,15 @@ async function accordEtResultats(navig, fermer) {
     !await p.evaluate(function () { return document.body.classList.contains("kta-osm-home-fs-lock"); }));
   await p.reload({ waitUntil: "domcontentloaded" });
   await attendre(p, PRET, 20000);
-  await p.waitForTimeout(1500);
+  await p.waitForSelector("#splashOverlay", { state: "detached", timeout: 25000 });
   await s.ctx.setOffline(true);
   const n8 = s.n();
   await parTuile(p);
+  verif("hors ligne : la bande le dit, « Chercher ici » grisé, zones gardées à un toucher", /hors ligne/.test(await texte(p, BANDE + " .kta-soussol-raison")) &&
+    await p.isDisabled(BANDE + " [data-g='ici']"), await texte(p, BANDE));
+  await capture(p, "s8-bande-hors-ligne");
+  await p.click(BANDE + " > [data-g='chercher']");
+  await attendre(p, function () { return !!document.querySelector("#kta-soussol-gardees [data-ouvrir]"); }, 5000);
   verif("hors ligne : dit, zone listée avec son poids", /hors ligne/.test(await texte(p, "#kta-soussol-bloque")) && /(Ko|Mo)/.test(await texte(p, "#kta-soussol-gardees")),
     await texte(p, "#kta-soussol-gardees"));
   await capture(p, "s8-hors-ligne");
@@ -422,7 +448,14 @@ async function coupuresEtTransparence(navig, fermer) {
   console.log("— S9 : coupures —");
   let s = await ouvrir(navig, { ls: { [CLE]: "0" } }), p = s.page;
   await parTuile(p);
-  verif("case décochée : outil ouvert, dit coupé, zones gardées seules", await vu(p, "#kta-soussol-bloque [data-r='autoriser']") && await vu(p, "#kta-soussol-gardees"));
+  verif("case décochée : bande ouverte, dit coupé, « Chercher ici » grisé, zones gardées à un toucher", await p.evaluate(function (b) {
+    const x = document.querySelector(b);
+    return x.querySelector("[data-g='ici']").disabled && /coupé/.test(x.querySelector(".kta-soussol-raison").textContent) &&
+      !!x.querySelector("[data-g='rallumer']") && /Zones gardées/.test(x.textContent);
+  }, BANDE), await texte(p, BANDE));
+  await capture(p, "s9-coupe");
+  await parLoupe(p);
+  verif("case décochée : fenêtre coupée, zones gardées seules", await vu(p, "#kta-soussol-bloque [data-r='rallumer']") && await vu(p, "#kta-soussol-gardees"));
   await p.evaluate(function () {
     const S = window.KtaSousSol;
     return Promise.all([S.chercher({ lat: 46.5, lon: 2.5, rayonKm: 1 }), S.chercherVille("Orléans"), S.altitude(46.5, 2.5)].map(function (x) {
@@ -494,13 +527,49 @@ async function avecPlanCale(navig, fermer) {
   await p.waitForTimeout(1500);
   verif("bouton de la carte visible au PC", await vu(p, "#ktaOsmHomeSousSolBtn") && await vu(p, "#ktaOsmHomePlanSelect"));
   await p.click("#ktaOsmHomeSousSolBtn");
-  await attendre(p, function () { return !!document.getElementById("kta-sous-sol-recherche"); }, 5000);
-  await p.waitForTimeout(500);
-  await p.click("[data-r='ici']");
+  await attendre(p, function () { return !!window.KtaSousSolCarte.etat().visee; }, 5000);
+  await p.waitForTimeout(600);
+  // Cercle entier à l'écran, posé au centre de la carte ; `etat().visee` est lu sur le cercle dessiné.
+  const cercle = function () {
+    return p.evaluate(function () {
+      const c = document.querySelector(".kta-soussol-vise"), m = document.getElementById("ktaOsmHomeMap").getBoundingClientRect();
+      if (!c) return null;
+      const r = c.getBoundingClientRect();
+      return { dx: Math.abs(r.left + r.width / 2 - m.left - m.width / 2), dy: Math.abs(r.top + r.height / 2 - m.top - m.height / 2),
+        entier: r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom, w: r.width, v: window.KtaSousSolCarte.etat().visee };
+    });
+  };
+  const c0 = await cercle();
+  verif("bouton de la carte : bande prête, ni fenêtre ni requête, cercle entier au centre, ce qui part est écrit", s.n() === 0 && !await vu(p, FENETRE) &&
+    c0 && c0.entier && c0.dx < 3 && c0.dy < 3 && c0.v.rayonM === 1000 && /geoservices\.brgm\.fr/.test(await texte(p, BANDE)), c0);
+  await capture(p, "s12-prete");
+  await p.mouse.move(600, 300);
+  await p.mouse.down();
+  await p.mouse.move(520, 260, { steps: 6 });
+  await p.waitForTimeout(200);     // sans élan : la carte ne quitte pas les points fabriqués
+  await p.mouse.up();
+  await p.waitForTimeout(700);
+  await p.check("[name='kta-soussol-rayon-ici'][value='3']");
+  await p.waitForTimeout(400);
+  const c1 = await cercle();
+  verif("carte bougée, rayon changé : le cercle suit, reste entier, zéro requête", s.n() === 0 && c1 && c1.entier && c1.dx < 3 && c1.dy < 3 &&
+    c1.v.rayonM === 3000 && c1.v.lon !== c0.v.lon, c1);
+  await p.click(BANDE + " [data-g='ici']");
   await fini(p);
   let e = await lireEtat(p);
-  verif("« L'endroit affiché » cherche au centre du plan", e.res && Math.abs(e.res.zone.lat - CENTRE.lat) < 0.01 &&
-    Math.abs(e.res.zone.lon - CENTRE.lon) < 0.01, e.res && e.res.zone);
+  const env = new URL(s.etat.brgm[0]).searchParams.get("BBOX").split(",").slice(0, 4).map(Number), dLat = 3 / 111.32, dLon = dLat / Math.cos(c1.v.lat * Math.PI / 180);
+  verif("« Chercher ici » envoie la zone du cercle montré", e.res && e.res.zone.lat === c1.v.lat && e.res.zone.lon === c1.v.lon && e.res.zone.rayonKm === 3 &&
+    [c1.v.lat - dLat, c1.v.lon - dLon, c1.v.lat + dLat, c1.v.lon + dLon].every(function (v, i) { return Math.abs(v - env[i]) < 0.002; }), { env: env, c: c1.v });
+  await p.waitForTimeout(600);
+  verif("zone affichée : « Chercher ici » grisé, plus de cercle visé", await p.isDisabled(BANDE + " [data-g='ici']") && !await vu(p, ".kta-soussol-vise"));
+  await p.mouse.move(600, 300);
+  await p.mouse.down();
+  await p.mouse.move(450, 300, { steps: 6 });
+  await p.mouse.up();
+  await p.waitForTimeout(700);
+  const n1 = s.n();
+  verif("carte bougée : « Chercher ici » revient, avec son cercle", !await p.isDisabled(BANDE + " [data-g='ici']") && await vu(p, ".kta-soussol-vise") && s.n() === n1);
+  await capture(p, "s12-bougee");
   verif("plan toujours sélectionné, aucune session écrite", await vu(p, "#ktaOsmHomePlanSelect") && await p.evaluate(function () {
     return !Object.keys(localStorage).some(function (k) { return /session_v1/.test(k); });
   }));
@@ -517,14 +586,40 @@ async function avecPlanCale(navig, fermer) {
 }
 
 async function ecrans(navig, fermer) {
+  console.log("— T : cases de Configuration, 390 px —");
+  for (const theme of ["dark", "light"]) {
+    const s = await ouvrir(navig, { taille: { width: 390, height: 844 }, tactile: true, ls: { "myktamap_theme_v1": theme } }), p = s.page;
+    await p.evaluate(function () {
+      document.getElementById("loaderConfigBtn").click();
+      document.getElementById("loaderSousSolCb").closest(".kta-aide-section").scrollIntoView({ block: "center" });
+    });
+    await p.waitForTimeout(500);
+    const cases = await p.evaluate(function () {
+      return ["loaderOsmOptInCb", "loaderSousSolCb"].map(function (id) {
+        const c = document.getElementById(id), l = c.closest("label"), r = l.getBoundingClientRect();
+        return { coche: c.checked, titre: l.querySelector("strong").textContent, dedans: r.width > 0 && r.left >= 0 && r.right <= window.innerWidth };
+      });
+    });
+    verif("deux cases, une par usage, cochées par défaut, entières (" + theme + ")", cases[0].titre === "Fonds de carte" && cases[1].titre === "Outil Sous-sol" &&
+      cases.every(function (x) { return x.coche && x.dedans; }), cases);
+    await capture(p, "cases-" + theme);
+    await fermer(s);
+  }
   const TAILLES = [["390px", { width: 390, height: 844 }, "dark"], ["390px", { width: 390, height: 844 }, "light"],
-    ["tablette", { width: 820, height: 1180 }, "dark"], ["paysage", { width: 1180, height: 820 }, "light"]];
+    ["tablette", { width: 820, height: 1180 }, "dark"], ["paysage", { width: 1180, height: 820 }, "light"], ["couche", { width: 844, height: 390 }, "dark"]];
   for (const t of TAILLES) {
     const nom = t[0] + "-" + (t[2] === "light" ? "clair" : "sombre");
     console.log("— T : " + nom + " —");
     const s = await ouvrir(navig, { taille: t[1], tactile: true, ls: { [CLE]: "1", "myktamap_theme_v1": t[2] } }), p = s.page;
     verif("thème appliqué", await p.evaluate(function () { return document.documentElement.classList.contains("kta-theme-light"); }) === (t[2] === "light"));
     await parTuile(p);
+    await capture(p, nom + "-prete");
+    const pr = await p.evaluate(MESURE, BANDE), cp = await p.evaluate(CONTRASTE, BANDE + " *");
+    const part = await p.evaluate(function () { return document.getElementById("ktaOsmHomeMap").getBoundingClientRect().height / window.innerHeight; });
+    const mini = t[0] === "couche" ? 0.35 : 0.4;   // téléphone couché : bandeau et pied prennent déjà un tiers de l'écran
+    verif("bande prête : entière, touchable, lisible, carte à " + mini * 100 + " % au moins, zéro requête", !pr.hors.length && !pr.petits.length && !cp.length && part >= mini && s.n() === 0,
+      { m: pr, c: cp, part: part });
+    await parLoupe(p);
     await capture(p, nom + "-recherche");
     let m = await p.evaluate(MESURE, FENETRE), c = await p.evaluate(CONTRASTE, FENETRE + " *");
     verif("fenêtre de recherche : entière, touchable, lisible", !m.hors.length && !m.petits.length && !c.length, { m: m, c: c });
@@ -542,7 +637,7 @@ async function ecrans(navig, fermer) {
     c = await p.evaluate(CONTRASTE, BANDE + " *");
     verif("bande de résultats : entière, touchable, lisible", !m.hors.length && !m.petits.length && !c.length, { m: m, c: c });
     const h = await p.evaluate(function () { return document.getElementById("ktaOsmHomeMap").getBoundingClientRect().height / window.innerHeight; });
-    verif("la carte garde au moins 40 % de l'écran", h >= 0.4, h);
+    verif("la carte garde au moins " + mini * 100 + " % de l'écran", h >= mini, h);
     await ouvrirUneFiche(p, "carrieres");
     await p.waitForTimeout(300);
     await capture(p, nom + "-fiche");
@@ -555,7 +650,7 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs); await s.ctx.close(); };
-  for (const partie of [accordEtResultats, coupuresEtTransparence, avecPlanCale, ecrans]) {
+  for (const partie of [envoiEtResultats, coupuresEtTransparence, avecPlanCale, ecrans]) {
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }
   verif("aucune erreur de page ni clé de texte manquante", erreurs.length === 0, erreurs.slice(0, 4));

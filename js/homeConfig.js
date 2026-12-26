@@ -1348,7 +1348,7 @@
 
       // ── Confidentialité & audit réseau ──────────
       // Journal réseau (#loaderNetLogModal, en direct), « Que fait l'app sur le réseau ? » (#loaderNetDocModal),
-      // Vue OSM (OsmView.setOptedIn : fonds de carte), Sous-sol (KtaSousSol : BRGM et IGN).
+      // Fonds de carte (OsmView.setOptedIn), outil Sous-sol (KtaSousSol : BRGM et IGN).
 
       const osmOptInCb = document.getElementById("loaderOsmOptInCb");
       if (osmOptInCb && window.OsmView) {
@@ -1358,15 +1358,13 @@
         });
       }
 
-      // Sous-sol (BRGM, IGN) : cochée = accord donné. ⚠️ Cocher passe par la question qui cite les domaines
-      // (demanderAccord), jamais par une écriture directe. Rangée montrée par sousSolCarte.js > majVisibilite.
+      // Outil Sous-sol (BRGM, IGN) : cochée par défaut (KtaSousSol.autorise). Rangée montrée par sousSolCarte.js > majVisibilite.
       const sousSolCb = document.getElementById("loaderSousSolCb");
       if (sousSolCb && window.KtaSousSol) {
-        const relire = function() { sousSolCb.checked = window.KtaSousSol.autorise() === true; };
+        const relire = function() { sousSolCb.checked = window.KtaSousSol.autorise(); };
         relire();
         sousSolCb.addEventListener("change", function() {
-          if (sousSolCb.checked) window.KtaSousSol.demanderAccord().then(relire);
-          else window.KtaSousSol.definirAutorise(false);
+          window.KtaSousSol.definirAutorise(sousSolCb.checked);
         });
         window.addEventListener("kta:sousSolOptInChange", relire);
       }

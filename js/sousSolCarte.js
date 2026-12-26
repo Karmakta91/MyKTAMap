@@ -5,29 +5,30 @@
  */
 
 // sousSolCarte.js — interface de l'outil « Sous-sol » sur la carte de l'accueil en plein écran.
-// Fenêtre de recherche (ville, point GPS, endroit affiché, rayon, zones gardées), bande de résultats sous la carte
-//   (calques à cocher, états, avertissement), marqueurs regroupés, fiche au toucher.
-// Expose window.KtaSousSolCarte : monter(map, hote), demonter(map), ouvrirRecherche, aDesResultats, creditHtml,
-//   majVisibilite, etat. `hote` = { bande, zoneVue(pad), fermer(), surCredit() } (osmHomePreview.js).
-// Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte et sa question d'accord.
+// Bande sous la carte, prête dès l'ouverture : « Chercher ici » envoie la zone du cercle pointillé (centre de la carte,
+//   rayon choisi), puis calques à cocher, états, avertissement. Fenêtre (loupe) : ville, point GPS, zones gardées.
+//   Fiches, repères et textes communs avec la carte du plan : sousSolFiches.js.
+// Expose window.KtaSousSolCarte : monter(map, hote), demonter(map), ouvrirRecherche, creditHtml, majVisibilite,
+//   texteErreur, etat. `hote` = { bande, zoneVue(pad), fermer(), surCredit() } (osmHomePreview.js).
+// Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte. ⚠️ Ouvrir
+//   la bande, bouger la carte ou changer le rayon n'envoie rien ; ce qui part et à qui est écrit avant (bande, fenêtre).
 // ⚠️ Consultation seule : rien n'est écrit dans un plan ni une session.
 // 🔒 Tout texte venu du réseau passe par ktaEsc avant d'entrer dans le HTML.
-// 🩸 La fiche est une popup de la CARTE, pas du marqueur : l'autoPan déplace la vue, qui retire et repose les
-//   marqueurs ; liée au marqueur, elle se fermerait en s'ouvrant.
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol).
 
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol;
-  if (!S) { console.warn("[SousSol] sousSolDonnees.js absent : outil indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches;
+  if (!S || !F) { console.warn("[SousSol] sousSolDonnees.js ou sousSolFiches.js absent : outil indisponible"); return; }
 
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
   const ZOOM_DETAIL = 18;       // à partir d'ici, seuls les points superposés restent groupés
-  const LISTE_MAX = 40;         // lignes de la fiche d'un groupe
-  const ICONES = { forages: "circle-dot", carrieres: "pickaxe", mouvements: "triangle-alert", cavites: "m-sous-sol" };
+  const ZOOM_MIN = 9;           // en dessous, le centre de la carte ne désigne plus un endroit
+  const DEPLACE = 0.1;          // part du rayon : en dessous, la carte montre encore la zone déjà affichée
 
   let _map = null, _hote = null, _couche = null, _cercle = null;
+  let _vise = null, _svg = null; // cercle de la zone qui sera demandée ; rendu SVG commun aux deux cercles
   let _res = null;              // dernier résultat : gardé quand l'outil se ferme, jamais redemandé au réseau
   let _garde = null;            // id de la zone gardée hors ligne que montre _res, ou null
   let _attente = null;          // { zone, faites: { id: etat } } pendant une recherche
@@ -40,128 +41,15 @@
   let _fen = null;
 
   const esc = function (s) { return window.ktaEsc(s); };
-  function _t(cle, p) { return window.I18n && window.I18n.t ? window.I18n.t(cle, p) : cle; }
-  function _ico(n) { return window.ktaIcone(n); }
-  function _locale() { return window.ktaLocale ? window.ktaLocale() : "fr-FR"; }
-  function _nb(n) { return Number(n).toLocaleString(_locale()); }
-  function _poids(o) {
-    return o < 1048576 ? _t("soussol.poids.ko", { n: _nb(Math.max(1, Math.round(o / 1024))) })
-      : _t("soussol.poids.mo", { n: _nb(Math.round(o / 104857.6) / 10) });
-  }
-  function _jour(iso, heure) {
-    if (/^\d{4}$/.test(iso)) return iso;
-    const d = new Date(iso);
-    if (isNaN(d)) return "";
-    return d.toLocaleDateString(_locale()) + (heure ? " " + d.toLocaleTimeString(_locale(), { hour: "2-digit", minute: "2-digit" }) : "");
-  }
-  function _toast(msg, type) { if (window.OOMGuard && window.OOMGuard.showToast) window.OOMGuard.showToast(msg, type || "info"); }
-  function _texteErreur(code) {
-    return _t("soussol.err." + code, { brgm: S.DOMAINES.brgm, ign: S.DOMAINES.ign });
-  }
+  const _t = F.t, _ico = F.ico, _nb = F.nb, _poids = F.poids, _jour = F.jour, _toast = F.toast, _texteErreur = F.texteErreur;
+  const _vue = {
+    get map() { return _map; },
+    versCarte: function (o) { return [o.lat, o.lon]; },
+    surAltitude: function () { _ignCite = true; _majCredit(); },
+    get noteAltitude() { return _t("soussol.alti.note", { ign: S.DOMAINES.ign }); }
+  };
 
-  // ── Accord avant le premier envoi ──────────
-  S.definirDemande(function () {
-    return window.ktaConfirm(_t("soussol.accord.corps", { brgm: S.DOMAINES.brgm, ign: S.DOMAINES.ign }), {
-      id: "kta-sous-sol-accord", titre: _t("soussol.accord.titre"), icone: "globe",
-      okLabel: _t("soussol.accord.oui"), cancelLabel: _t("soussol.accord.non")
-    });
-  });
-
-  // ── Avertissement ──────────
-  function _ouvrirAvertissement() {
-    const points = ["indicatif", "position", "absence", "decision", "acces", "doublon"].map(function (k) {
-      return "<li>" + esc(_t("soussol.avert." + k)) + "</li>";
-    }).join("");
-    const garde = _garde && _res ? '<p class="kta-soussol-note">' + esc(_t("soussol.avert.garde", { date: _jour(_res.date, true) })) + "</p>" : "";
-    // La licence demande de citer la source et la date des données : elle est ici aussi, pas seulement au pied de la carte.
-    const source = '<p class="kta-soussol-source">' + esc(_t(_res ? "soussol.avert.sourceDate" : "soussol.avert.source",
-      _res ? { date: _jour(_res.date, true) } : {})) + " (" + window.KtaFondsCarte.LIEN_LICENCE_OUVERTE + ")</p>";
-    window.ktaFenetre({ id: "kta-sous-sol-avert", titre: _t("soussol.avert.titre"), icone: "triangle-alert", largeur: 460,
-      zIndex: "sous-modale", fondFerme: true, corps: '<ul class="kta-soussol-avert-liste">' + points + "</ul>" + garde + source });
-  }
-
-  // ── Fiches ──────────
-  function _ligne(cle, valeur) {
-    return valeur ? '<div class="kta-popup-desc"><span class="kta-tx-muted">' + esc(_t("soussol.fiche." + cle)) + "</span> " +
-      esc(valeur) + "</div>" : "";
-  }
-  function _metres(v) { return v === null || v === undefined ? "" : window.formatDistance(v, v % 1 ? 1 : 0); }
-  // Altitude : jamais en kilomètres, donc pas formatDistance.
-  function _alti(v) { return v === null || v === undefined ? "" : _nb(Math.round(v * 10) / 10) + " m"; }
-  // Libellé d'un code du BRGM s'il est au dictionnaire, sinon le texte reçu (échappé par l'appelant).
-  function _valeur(famille, v) {
-    const cle = "soussol." + famille + "." + String(v).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]+/g, "-");
-    return window.I18n && window.I18n.has && window.I18n.has(cle) ? _t(cle) : String(v);
-  }
-  function _nomDe(o) {
-    return o.nom || (o.c === "mouvements" && o.type ? _t("soussol.mvt." + o.type) : "") || _t("soussol.sansNom");
-  }
-  function _corpsFiche(o) {
-    let h = '<div class="kta-popup-desc kta-tx-muted">' + _ico(ICONES[o.c]) + " " + esc(_t("soussol.un." + o.c)) +
-      (o.id ? " · " + esc(o.id) : "") + "</div>";
-    if (o.c === "forages") {
-      h += _ligne("nature", o.nature && _valeur("nature", o.nature)) + _ligne("profondeur", o.prof > 0 ? _metres(o.prof) : "") +
-        _ligne("sol", _alti(o.sol)) +
-        _ligne("eau", o.eau === null ? "" : _metres(o.eau) + (o.dateEau ? " (" + _jour(o.dateEau) + ")" : "")) +
-        _ligne("date", o.date && _jour(o.date)) +
-        _ligne("coupe", o.coupe ? _t("soussol.coupe." + o.coupe) : "") + _ligne("precision", o.precision);
-    } else if (o.c === "carrieres") {
-      h += o.doublon ? '<div class="kta-popup-desc">' + esc(_t("soussol.fiche.doublon", { ref: o.doublon })) + "</div>" : "";
-    } else if (o.c === "mouvements") {
-      h += _ligne("nature", o.type ? _t("soussol.mvt." + o.type) : "") + _ligne("date", o.date && _jour(o.date)) + _ligne("note", o.note);
-    } else {
-      h += _ligne("nature", o.type && _valeur("cavite", o.type)) + _ligne("reperage", o.reperage) + _ligne("dateFiche", o.date && _jour(o.date));
-    }
-    return h;
-  }
-  const OPTS_POPUP = { closeButton: true, autoClose: true, autoPan: true, minWidth: 200, maxWidth: 270, className: "kta-osm-popup" };
-  function _popup(latlng, html, fiche) {
-    // Fiche d'un objet : fenêtre au téléphone, comme celle d'un POI (fichePleinEcran.js). Le sol reste une bulle.
-    const opts = Object.assign({ autoPanPaddingTopLeft: L.point(20, 60), autoPanPaddingBottomRight: L.point(20, 20) },
-      OPTS_POPUP, fiche ? { ktaFiche: true, ktaBorneFenetre: true } : null);
-    const p = L.popup(opts).setLatLng(latlng).setContent(html);
-    p.openOn(_map);
-    return p;
-  }
-  function _boutonAltitude() {
-    return '<button class="kta-popup-btn" type="button" data-soussol-alti="1" title="' + esc(_t("soussol.alti.titre", { ign: S.DOMAINES.ign })) +
-      '">' + _ico("m-sous-sol") + " " + esc(_t("soussol.alti.btn")) + "</button>";
-  }
-  // « à la demande » : l'altitude ne part au réseau que si on touche ce bouton.
-  function _brancherAltitude(popup, lat, lon) {
-    const el = popup.getElement && popup.getElement();
-    const b = el && el.querySelector("[data-soussol-alti]");
-    if (!b) return;
-    b.addEventListener("click", function (e) {
-      e.preventDefault(); e.stopPropagation();
-      b.disabled = true;
-      b.innerHTML = _ico("loader-circle") + " " + esc(_t("soussol.alti.attente"));
-      S.altitude(lat, lon).then(function (z) {
-        _ignCite = true;
-        _majCredit();
-        b.textContent = z === null ? _t("soussol.alti.aucune") : _t("soussol.alti.valeur", { z: _alti(z) });
-      }, function (x) { b.disabled = false; b.textContent = _texteErreur(x.code || "reseau"); });
-    });
-  }
-  function _ouvrirFiche(o) {
-    const p = _popup([o.lat, o.lon], '<div class="kta-popup-point"><b>' + esc(_nomDe(o)) + '</b><div data-kta-fiche-corps="1">' +
-      _corpsFiche(o) + '</div><div class="kta-popup-actions">' + _boutonAltitude() + "</div></div>", true);
-    _brancherAltitude(p, o.lat, o.lon);
-  }
-  function _ouvrirListe(g) {
-    const l = g.objets.slice(0, LISTE_MAX);
-    const p = _popup([g.lat, g.lon], '<div class="kta-popup-point"><b>' + esc(_t("soussol.groupe.titre", { n: _nb(g.objets.length) })) +
-      '</b><div data-kta-fiche-corps="1">' + l.map(function (o, i) {
-        return '<button type="button" class="kta-soussol-ligne" data-i="' + i + '"><i class="kta-soussol-forme" data-c="' + o.c + '"></i><span>' +
-          esc(_nomDe(o)) + '<small class="kta-tx-muted">' + esc(_t("soussol.un." + o.c)) + "</small></span></button>";
-      }).join("") + (g.objets.length > LISTE_MAX ? '<div class="kta-popup-desc kta-tx-muted">' +
-        esc(_t("soussol.groupe.reste", { n: _nb(g.objets.length - LISTE_MAX) })) + "</div>" : "") + "</div></div>", true);
-    const el = p.getElement && p.getElement();
-    if (el) el.querySelectorAll(".kta-soussol-ligne").forEach(function (b) {
-      b.addEventListener("click", function (e) { e.stopPropagation(); _ouvrirFiche(l[Number(b.getAttribute("data-i"))]); });
-    });
-  }
-  // Toucher le sol : coordonnées, altitude à la demande, « Chercher ici ». Muet si Mesurer ou Coordonnées est armé.
+  // Toucher le sol : coordonnées, altitude à la demande, recherche autour. Muet si Mesurer ou Coordonnées est armé.
   function _surClic(e) {
     if (!_map || _attente) return;
     const arme = function (m) { return !!(window[m] && window[m].estActif && window[m].estActif()); };
@@ -169,61 +57,31 @@
     const cible = e.originalEvent && e.originalEvent.target;
     if (cible && cible.closest && cible.closest(".leaflet-interactive, .leaflet-popup, .leaflet-control")) return;
     const lat = e.latlng.lat, lon = e.latlng.lng;
-    const p = _popup(e.latlng, '<div class="kta-popup-point"><b>' + esc(_t("soussol.sol.titre")) + '</b><div class="kta-popup-desc">' +
-      esc(window.formatGpsCoords(Number(lat.toFixed(5)), Number(lon.toFixed(5)))) + '</div><div class="kta-popup-actions">' + _boutonAltitude() +
+    const p = F.popup(_vue, { lat: lat, lon: lon }, '<div class="kta-popup-point"><b>' + esc(_t("soussol.sol.titre")) + '</b><div class="kta-popup-desc">' +
+      esc(window.formatGpsCoords(Number(lat.toFixed(5)), Number(lon.toFixed(5)))) + '</div><div class="kta-popup-actions">' + F.boutonAltitude(_vue) +
       '<button class="kta-popup-btn" type="button" data-soussol-ici="1">' + _ico("search") + " " +
       esc(_t("soussol.sol.chercher", { km: _dernierRayon })) + "</button></div></div>", false);
-    _brancherAltitude(p, lat, lon);
+    F.brancherAltitude(_vue, p, lat, lon);
     const b = p.getElement() && p.getElement().querySelector("[data-soussol-ici]");
     if (b) b.addEventListener("click", function (ev) { ev.stopPropagation(); _lancer({ lat: lat, lon: lon, rayonKm: _dernierRayon, nom: "" }); });
   }
 
   // ── Marqueurs ──────────
-  // Regroupement glouton au pixel, sur TOUS les objets cochés et non sur la vue : déplacer la carte ne rebat pas les
-  // groupes. Recalculé au changement de zoom ou de calques.
+  // Regroupement sur TOUS les objets cochés et non sur la vue : déplacer la carte ne rebat pas les groupes. Recalculé au
+  // changement de zoom ou de calques.
   function _grouper() {
     const z = _map.getZoom();
-    if (_groupes && _groupes.zoom === z) return _groupes.liste;
-    const r = z >= ZOOM_DETAIL ? 12 : RAYON_GROUPE, cases = new Map(), liste = [];
-    (_res ? _res.objets : []).forEach(function (o) {
-      if (!_coches[o.c]) return;
-      const p = _map.project([o.lat, o.lon], z), cx = Math.floor(p.x / r), cy = Math.floor(p.y / r);
-      let g = null;
-      for (let i = -1; i <= 1 && !g; i++) for (let j = -1; j <= 1 && !g; j++) {
-        const l = cases.get((cx + i) + ":" + (cy + j));
-        if (l) g = l.find(function (x) { return Math.hypot(x.px - p.x, x.py - p.y) < r; }) || null;
-      }
-      if (g) { g.objets.push(o); return; }
-      g = { cle: o.c + o.id + "@" + p.x.toFixed(1) + "," + p.y.toFixed(1), px: p.x, py: p.y, lat: o.lat, lon: o.lon, objets: [o] };
-      liste.push(g);
-      const k = cx + ":" + cy;
-      if (cases.has(k)) cases.get(k).push(g); else cases.set(k, [g]);
-    });
-    _groupes = { zoom: z, liste: liste };
-    return liste;
-  }
-  function _iconeGroupe(g) {
-    if (g.objets.length === 1) {
-      return L.divIcon({ className: "kta-soussol-pt", iconSize: [28, 28], html: '<i class="kta-soussol-forme" data-c="' + g.objets[0].c + '"></i>' });
+    if (!_groupes || _groupes.zoom !== z) {
+      _groupes = { zoom: z, liste: F.grouper(_res ? _res.objets : [], _coches,
+        function (o) { return _map.project([o.lat, o.lon], z); }, z >= ZOOM_DETAIL ? 12 : RAYON_GROUPE) };
     }
-    // Anneau partagé selon les calques présents : la couleur ne porte pas seule l'information, la fiche liste les noms.
-    const n = {};
-    g.objets.forEach(function (o) { n[o.c] = (n[o.c] || 0) + 1; });
-    let a = 0;
-    const parts = S.COUCHES.filter(function (c) { return n[c.id]; }).map(function (c) {
-      const d = a;
-      a += n[c.id] / g.objets.length * 100;
-      return "var(--kta-soussol-" + c.id + ") " + d.toFixed(1) + "% " + a.toFixed(1) + "%";
-    });
-    const t = g.objets.length < 10 ? 32 : g.objets.length < 100 ? 38 : 46;
-    return L.divIcon({ className: "kta-soussol-pt", iconSize: [t, t],
-      html: '<span class="kta-soussol-groupe" style="background:conic-gradient(' + parts.join(",") + ')"><b>' + _nb(g.objets.length) + "</b></span>" });
+    return _groupes.liste;
   }
   function _toucher(g) {
-    if (g.objets.length === 1) { _ouvrirFiche(g.objets[0]); return; }
+    if (g.objets.length === 1) { F.ouvrirFiche(_vue, g.objets[0]); return; }
     const z = _map.getZoom(), max = Math.min(19, _map.getMaxZoom());
     const b = L.latLngBounds(g.objets.map(function (o) { return [o.lat, o.lon]; }));
-    if (z >= max || b.getSouthWest().distanceTo(b.getNorthEast()) < 4) { _ouvrirListe(g); return; }
+    if (z >= max || b.getSouthWest().distanceTo(b.getNorthEast()) < 4) { F.ouvrirListe(_vue, g); return; }
     _map.setView(b.getCenter(), Math.max(z + 1, Math.min(max, _map.getBoundsZoom(b, false, L.point(40, 40)))));
   }
   function _dessiner() {
@@ -234,8 +92,7 @@
       if (!vue.contains([g.lat, g.lon])) return;
       garder.add(g.cle);
       if (_poses.has(g.cle)) return;
-      const nom = g.objets.length === 1 ? _nomDe(g.objets[0]) : _t("soussol.groupe.titre", { n: _nb(g.objets.length) });
-      const m = L.marker([g.lat, g.lon], { icon: _iconeGroupe(g), title: nom, alt: nom });
+      const m = F.marqueur(_vue, g);
       m.on("click", function () { _toucher(g); });
       m.addTo(_couche);
       _poses.set(g.cle, m);
@@ -243,81 +100,111 @@
     _poses.forEach(function (m, cle) { if (!garder.has(cle)) { _couche.removeLayer(m); _poses.delete(cle); } });
   }
   function _redessiner() { _groupes = null; _dessiner(); }
-  function _poserCercle(zone, cadrer) {
+  function _poserCercle(zone, cadrer, sansAnimation) {
     if (!_map) return;
     if (_cercle) _map.removeLayer(_cercle);
-    // SVG imposé : la carte dessine sur canvas, qui ne lit pas la couleur du thème posée en CSS.
-    _cercle = L.circle([zone.lat, zone.lon], { renderer: L.svg(), radius: zone.rayonKm * 1000, interactive: false,
-      fill: false, weight: 2, dashArray: "6 6", className: "kta-soussol-cercle" }).addTo(_map);
-    if (cadrer) { _map.invalidateSize(false); _map.fitBounds(_cercle.getBounds(), { padding: [12, 12], maxZoom: 17 }); }
+    const trait = { renderer: _svg, interactive: false, fill: false, weight: 2, className: "kta-soussol-cercle" };
+    const e = zone.emprise;     // zone gardée depuis un plan : un rectangle, sans rayon
+    _cercle = (e ? L.rectangle([[e.sud, e.ouest], [e.nord, e.est]], trait)
+      : L.circle([zone.lat, zone.lon], Object.assign({ radius: zone.rayonKm * 1000 }, trait))).addTo(_map);
+    if (cadrer) { _map.invalidateSize(false); _map.fitBounds(_cercle.getBounds(), Object.assign({ padding: [12, 12], maxZoom: 17 }, sansAnimation ? { animate: false } : {})); }
   }
 
-  // ── Bande de résultats ──────────
-  function _titreZone(z) { return (z.nom || window.formatGpsCoords(Number(z.lat.toFixed(4)), Number(z.lon.toFixed(4)))) + " · " + z.rayonKm + " km"; }
-  function _puces() {
-    return S.COUCHES.map(function (c) {
-      const e = _attente ? _attente.faites[c.id] : _res && _res.couches[c.id];
-      const compte = !e ? _ico("loader-circle") : e.erreur && !e.n ? _ico("circle-x") : _nb(e.n) + (e.tronque || e.erreur ? "+" : "");
-      return '<button type="button" class="kta-soussol-puce" data-c="' + c.id + '" aria-pressed="' + _coches[c.id] + '">' +
-        '<i class="kta-soussol-forme" data-c="' + c.id + '"></i><span>' + esc(_t("soussol.couche." + c.id)) + "</span><b>" + compte + "</b></button>";
+  // ── Viser : la zone du centre de la carte ──────────
+  function _zoneVisee() { const c = _map.getCenter().wrap(); return { lat: c.lat, lon: c.lng, rayonKm: _dernierRayon, nom: "" }; }
+  // La carte montre-t-elle encore la zone déjà affichée ?
+  function _dejaLa() {
+    const z = _res && _res.zone;
+    return !!z && !z.emprise && z.rayonKm === _dernierRayon && S.distanceM(z, _zoneVisee()) < z.rayonKm * 1000 * DEPLACE;
+  }
+  function _majVise() {
+    if (!_map) return;
+    const z = _zoneVisee(), montrer = !_attente && !_dejaLa() && _map.getZoom() >= ZOOM_MIN;
+    if (!montrer) { if (_vise) { _map.removeLayer(_vise); _vise = null; } }
+    else if (_vise) _vise.setLatLng([z.lat, z.lon]).setRadius(z.rayonKm * 1000);
+    else _vise = L.circle([z.lat, z.lon], { renderer: _svg, interactive: false, fill: false, weight: 2, dashArray: "6 6",
+      className: "kta-soussol-cercle kta-soussol-vise", radius: z.rayonKm * 1000 }).addTo(_map);
+    const b = _hote.bande.querySelector("[data-g='ici']"), r = _hote.bande.querySelector(".kta-soussol-raison");
+    if (!b) return;
+    const bloque = S.raison(), loin = _map.getZoom() < ZOOM_MIN, deja = _dejaLa();
+    b.disabled = !!bloque || loin || deja;
+    b.title = deja ? _t("soussol.viser.deja") : "";
+    const txt = bloque ? _texteErreur(bloque) : loin ? _t("soussol.rech.tropLoin") : "";
+    if (r.textContent !== txt) r.textContent = txt;
+  }
+  // Cercle plus grand que l'écran : la carte recule, son centre ne bouge pas.
+  function _cadrerVise() {
+    if (!_vise || _map.getBounds().contains(_vise.getBounds())) return;
+    _map.setView(_map.getCenter(), _map.getBoundsZoom(_vise.getBounds(), false, L.point(12, 12)), { animate: false });
+  }
+  function _htmlViser() {
+    return '<div class="kta-soussol-viser"><button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="ici">' + _ico("crosshair") + " " +
+      esc(_t("soussol.viser.btn")) + '</button><span class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '">' +
+      _rayons("kta-soussol-rayon-ici") + '</span></div><div class="kta-soussol-raison kta-tx-warn" role="status"></div>' +
+      (_res ? "" : '<div class="kta-tx-muted kta-soussol-envoi">' + esc(_t("soussol.viser.envoi", S.DOMAINES)) + "</div>");
+  }
+  function _rayons(nom) {
+    return S.RAYONS.map(function (r) {
+      return '<label><input type="radio" name="' + nom + '" value="' + r + '"' + (r === _dernierRayon ? " checked" : "") + "><span>" + r + " km</span></label>";
     }).join("");
+  }
+  function _surRayon(e) {
+    if (e.target.name !== "kta-soussol-rayon-ici") return;
+    _dernierRayon = Number(e.target.value);
+    _majVise();
+    _cadrerVise();
+  }
+
+  // ── Bande ──────────
+  function _titreZone(z) {
+    const e = z.emprise;
+    const taille = e ? window.formatDistance(S.distanceM({ lat: z.lat, lon: e.ouest }, { lat: z.lat, lon: e.est }), 1) + " × " +
+      window.formatDistance(S.distanceM({ lat: e.sud, lon: z.lon }, { lat: e.nord, lon: z.lon }), 1) : z.rayonKm + " km";
+    return (z.nom || window.formatGpsCoords(Number(z.lat.toFixed(4)), Number(z.lon.toFixed(4)))) + " · " + taille;
   }
   // Messages de la zone, du plus gênant au plus simple. → HTML de lignes déjà échappées.
   function _messages() {
     const l = [];
-    const dire = function (txt, classe) { l.push('<div class="' + (classe || "kta-tx-warn") + '">' + esc(txt) + "</div>"); };
+    const dire = function (txt, classe) { l.push(F.ligneMessage(txt, classe)); };
     if (_attente) { dire(_t("soussol.etat.attente"), "kta-tx-muted"); return l.join(""); }
-    if (_erreur) { dire(_texteErreur(_erreur)); return l.join(""); }
-    if (S.autorise() === false) dire(_texteErreur("coupe"), "kta-tx-muted");
+    // Ce qui bloque encore se lit sous « Chercher ici » (_majVise) : pas deux fois.
+    if (_erreur) { if (_erreur !== S.raison()) dire(_texteErreur(_erreur)); return l.join(""); }
     if (!_res) return l.join("");
-    const enPanne = S.COUCHES.filter(function (c) { return _res.couches[c.id] && _res.couches[c.id].erreur; });
-    const codes = enPanne.map(function (c) { return _res.couches[c.id].erreur; });
-    if (enPanne.length === S.COUCHES.length && codes.every(function (c) { return c === codes[0]; })) dire(_texteErreur(codes[0]));
-    else enPanne.forEach(function (c, i) {
-      dire(_t("soussol.couche." + c.id) + _t("soussol.deuxPoints") + _texteErreur(codes[i]));
-    });
+    const pannes = F.pannes(_res), muettes = F.cavitesMuettes(_res);
+    pannes.forEach(function (txt) { dire(txt); });
     S.COUCHES.forEach(function (c) {
       const e = _res.couches[c.id];
       if (e && e.tronque) dire(_t("soussol.etat.tronque", { couche: _t("soussol.couche." + c.id), n: _nb(e.n) }));
     });
-    const cav = _res.couches.cavites;
-    if (cav && !cav.erreur && !cav.n && S.cavitesNonPubliees(_res.zone)) {
-      dire(_t("soussol.etat.cavitesIdf", { deps: S.DEPS_SANS_CAVITES.join(", ") }));
-    }
-    if (!_res.objets.length && !enPanne.length) dire(_t("soussol.etat.vide"), "kta-tx-muted");
+    if (muettes) dire(muettes);
+    if (!_res.objets.length && !pannes.length) dire(_t("soussol.etat.vide"), "kta-tx-muted");
     return l.join("");
   }
-  // Au moins un calque reçu : sans cela, ni date de réception, ni crédit, ni zone à garder.
-  function _reussie() {
-    return !!_res && !_attente && !_erreur && S.COUCHES.some(function (c) { const e = _res.couches[c.id]; return e && !e.erreur; });
-  }
+  function _reussie() { return !_attente && !_erreur && F.reussie(_res); }
   function _majBande() {
     const b = _hote && _hote.bande;
     if (!b) return;
     const zone = _attente ? _attente.zone : _res && _res.zone;
-    const reussie = _reussie();
-    const rejouer = !_attente && zone && (_erreur ? _erreur !== "coupe" : _res && S.COUCHES.some(function (c) { return _res.couches[c.id].erreur; }));
-    const bouton = function (geste, ico, cle, off) {
-      return '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="' + geste + '" title="' + esc(_t(cle)) +
-        '" aria-label="' + esc(_t(cle)) + '"' + (off ? " disabled" : "") + ">" + _ico(ico) + "</button>";
-    };
+    const reussie = _reussie(), bloque = S.raison();
+    const rejouer = !_attente && !bloque && zone && (_erreur ? true : _res && S.COUCHES.some(function (c) { return _res.couches[c.id].erreur; }));
     b.className = "kta-soussol-bande";
     b.innerHTML =
       '<div class="kta-soussol-tete"><span class="kta-soussol-titre">' + _ico("m-sous-sol") + " <span>" +
         esc(zone ? _titreZone(zone) : _t("soussol.nom")) + "</span></span>" +
-        bouton("chercher", "search", "soussol.btn.chercher") +
-        bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde) +
+        F.bouton("chercher", "search", "soussol.btn.chercher") +
+        (!zone ? "" : F.bouton("garder", _garde ? "circle-check" : "save", _garde ? "soussol.btn.gardee" : "soussol.btn.garder", !reussie || !!_garde)) +
         '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button></div>' +
-      (zone ? '<div class="kta-soussol-puces">' + _puces() + "</div>" : "") +
+      (zone ? '<div class="kta-soussol-puces">' + F.puces(_coches, function (id) {
+        return _attente ? _attente.faites[id] : _res && _res.couches[id];
+      }) + "</div>" : "") +
       '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
-      (_erreur === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="autoriser">' + esc(_t("soussol.btn.autoriser")) + "</button>" : "") +
+      (_attente ? "" : _htmlViser()) +
+      (bloque === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>" : "") +
+      (bloque && !_attente ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="chercher">' + _ico("save") + " " + esc(_t("soussol.garde.titre")) + "</button>" : "") +
       (rejouer ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="rejouer">' + _ico("refresh-cw") + " " + esc(_t("soussol.btn.rejouer")) + "</button>" : "") +
-      // Toujours là, résultats, zone vide ou zone gardée : une carte sans point se lit sinon comme « rien dessous ».
-      '<button type="button" class="kta-soussol-avert" data-g="avert">' + _ico("triangle-alert") + " <span>" +
-        (reussie
-          ? esc(_t(_garde ? "soussol.avert.ligneGarde" : "soussol.avert.ligneDate", { date: _jour(_res.date, true) })) + " " : "") +
-        esc(_t("soussol.avert.ligne")) + " <u>" + esc(_t("soussol.avert.lire")) + "</u></span></button>";
-    // La bande prend sa hauteur à la carte ; centre gardé : « L'endroit affiché » le lit.
+      F.ligneAvertissement(reussie ? _res : null, !!_garde);
+    _majVise();
+    // La bande prend sa hauteur à la carte ; centre gardé : « Chercher ici » le lit.
     requestAnimationFrame(function () { if (_map) _map.invalidateSize(); });
   }
   function _surBande(e) {
@@ -333,13 +220,12 @@
     if (!g) return;
     const quoi = g.getAttribute("data-g");
     if (quoi === "chercher") ouvrirRecherche();
+    else if (quoi === "ici") _lancer(_zoneVisee());
     else if (quoi === "fermer") _hote.fermer();
-    else if (quoi === "avert") _ouvrirAvertissement();
+    else if (quoi === "avert") F.ouvrirAvertissement(_res, !!_garde);
     else if (quoi === "garder") _garder();
     else if (quoi === "rejouer") _lancer((_derniereZone || _res.zone));
-    else if (quoi === "autoriser") {
-      S.demanderAccord().then(function (oui) { if (oui && _derniereZone) _lancer(_derniereZone); });
-    }
+    else if (quoi === "rallumer") S.definirAutorise(true);
   }
   function _majCredit() { if (_hote && _hote.surCredit) _hote.surCredit(); }
 
@@ -355,7 +241,7 @@
     if (bloque && _res) { _toast(_texteErreur(bloque), "warn"); return; }
     const tour = ++_tour;
     _derniereZone = zone;
-    _dernierRayon = zone.rayonKm;
+    _dernierRayon = zone.rayonKm || _dernierRayon;
     _attente = { zone: zone, faites: {} };
     _erreur = null; _res = null; _garde = null;
     _redessiner();
@@ -392,7 +278,7 @@
     S.annuler();
     _tour++;
     _attente = null; _erreur = null;
-    _res = r; _garde = r.id; _derniereZone = r.zone; _dernierRayon = r.zone.rayonKm;
+    _res = r; _garde = r.id; _derniereZone = r.zone; _dernierRayon = r.zone.rayonKm || _dernierRayon;
     _majBande();
     _poserCercle(r.zone, true);
     _redessiner();
@@ -402,18 +288,15 @@
   function _htmlRecherche() {
     const bloque = S.raison();
     return (bloque ? '<div class="kta-soussol-note" id="kta-soussol-bloque"><span>' + esc(_texteErreur(bloque)) + " " + esc(_t("soussol.rech.seulesGardees")) + "</span>" +
-        (bloque === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-r="autoriser">' + esc(_t("soussol.btn.autoriser")) + "</button>" : "") + "</div>" : "") +
+        (bloque === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-r="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>" : "") + "</div>" : "") +
       '<fieldset class="kta-soussol-form"' + (bloque ? " disabled" : "") + ">" +
         '<label for="kta-soussol-lieu">' + esc(_t("soussol.rech.lieu")) + "</label>" +
         '<input type="text" id="kta-soussol-lieu" autocomplete="off" enterkeyhint="search" maxlength="120" placeholder="' + esc(_t("soussol.rech.exemple")) + '">' +
         '<div class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '"><span>' + esc(_t("soussol.rech.rayon")) + "</span>" +
-          S.RAYONS.map(function (r) {
-            return '<label><input type="radio" name="kta-soussol-rayon" value="' + r + '"' + (r === _dernierRayon ? " checked" : "") + "><span>" + r + " km</span></label>";
-          }).join("") + "</div>" +
+          _rayons("kta-soussol-rayon") + "</div>" +
         '<p class="kta-soussol-aide">' + esc(_t("soussol.rech.poids")) + "</p>" +
-        '<div class="kta-soussol-actions"><button type="button" class="kta-btn kta-btn-primary" data-r="chercher">' + _ico("search") + " " + esc(_t("soussol.rech.chercher")) + "</button>" +
-          '<button type="button" class="kta-btn kta-btn-ghost" data-r="ici">' + _ico("crosshair") + " " + esc(_t("soussol.rech.ici")) + "</button></div>" +
-        '<p class="kta-soussol-aide">' + esc(_t("soussol.rech.envoi")) + "</p></fieldset>" +
+        '<p class="kta-soussol-aide kta-soussol-envoi">' + esc(_t("soussol.rech.envoi", S.DOMAINES)) + "</p>" +
+        '<div class="kta-soussol-actions"><button type="button" class="kta-btn kta-btn-primary" data-r="chercher">' + _ico("search") + " " + esc(_t("soussol.rech.chercher")) + "</button></div></fieldset>" +
       '<div id="kta-soussol-reponse" role="status"></div>' +
       '<div class="kta-soussol-section">' + _ico("save") + " " + esc(_t("soussol.garde.titre")) + "</div>" +
       '<div id="kta-soussol-gardees"></div>';
@@ -485,12 +368,10 @@
       if (!cible || cible.disabled) return;
       const geste = cible.getAttribute("data-r");
       if (geste === "chercher") chercher();
-      else if (geste === "ici") {
-        const c = _map.getCenter();
-        if (_map.getZoom() < 9) { note(_t("soussol.rech.tropLoin")); return; }
-        _lancer({ lat: c.lat, lon: c.lng, rayonKm: rayon(), nom: "" });
-      } else if (geste === "autoriser") {
-        S.demanderAccord().then(function () { if (f.alive) { corps.innerHTML = _htmlRecherche(); _rendreGardees(corps); } });
+      else if (geste === "rallumer") {
+        S.definirAutorise(true);
+        corps.innerHTML = _htmlRecherche();
+        _rendreGardees(corps);
       } else if (cible.hasAttribute("data-ville")) {
         const v = villes[Number(cible.getAttribute("data-ville"))];
         if (v) viser(v);
@@ -521,12 +402,19 @@
     _map = map; _hote = hote;
     _couche = L.layerGroup().addTo(map);
     _groupes = null; _poses = new Map();
+    // SVG imposé : la carte dessine sur canvas, qui ne lit pas la couleur du thème posée en CSS.
+    _svg = L.svg();
     map.on("moveend zoomend", _dessiner);
+    map.on("move zoomend", _majVise);
     map.on("click", _surClic);
     hote.bande.addEventListener("click", _surBande);
-    _majBande();
+    hote.bande.addEventListener("change", _surRayon);
     const zone = _attente ? _attente.zone : _res && _res.zone;
-    if (zone) { _poserCercle(zone, true); _dessiner(); }
+    // Sans animation : les points se posent selon la vue finale, pas celle d'avant.
+    if (zone) { _poserCercle(zone, true, true); _dessiner(); }
+    _majBande();
+    // Carte agrandie et mesurée (openFullScreen) : le cercle visé doit y tenir.
+    if (!zone) setTimeout(function () { if (_map === map) { _majVise(); _cadrerVise(); } }, 200);
     _majCredit();
   }
   function demonter(map) {
@@ -534,15 +422,17 @@
     if (_fen && !_fen.closed) _fen.close();
     if (_attente) { S.annuler(); _tour++; _attente = null; }
     _map.off("moveend zoomend", _dessiner);
+    _map.off("move zoomend", _majVise);
     _map.off("click", _surClic);
     _map.closePopup();
     _map.removeLayer(_couche);
-    if (_cercle) _map.removeLayer(_cercle);
+    [_cercle, _vise, _svg].forEach(function (c) { if (c) c.remove(); });
     const h = _hote;
     h.bande.removeEventListener("click", _surBande);
+    h.bande.removeEventListener("change", _surRayon);
     h.bande.className = "";
     h.bande.innerHTML = "";
-    _map = _hote = _couche = _cercle = _groupes = null;
+    _map = _hote = _couche = _cercle = _vise = _svg = _groupes = null;
     _poses = new Map();
     if (h.surCredit) h.surCredit();
   }
@@ -550,9 +440,7 @@
   // Crédit des données affichées, ajouté au pied de la carte (osmHomePreview.js > _majPied), "" outil fermé.
   function creditHtml() {
     if (!_map || !_reussie()) return "";
-    return '&copy; <a href="https://www.brgm.fr/" target="_blank" rel="noopener noreferrer">BRGM</a>' +
-      (_ignCite ? ' et <a href="https://cartes.gouv.fr/" target="_blank" rel="noopener noreferrer">IGN</a>' : "") +
-      " (" + window.KtaFondsCarte.LIEN_LICENCE_OUVERTE + ")";
+    return F.creditHtml(_ignCite);
   }
 
   // Tuile « Outils », boutons de la carte, case de Configuration : marqués data-kta-sous-sol, montrés ensemble.
@@ -565,23 +453,29 @@
     majVisibilite();
     const tuile = document.getElementById("loaderSousSolBtn");
     if (tuile) tuile.addEventListener("click", function () {
-      if (window.OsmHomePreview) window.OsmHomePreview.ouvrirSousSol({ recherche: true });
+      if (window.OsmHomePreview) window.OsmHomePreview.ouvrirSousSol();
     });
   }
   window.addEventListener("kta:modeDevChange", majVisibilite);
   // Coupé depuis Configuration pendant qu'un résultat est à l'écran : la bande dit pourquoi plus rien ne part.
-  window.addEventListener("kta:sousSolOptInChange", function () { if (_map && !_attente) _majBande(); });
+  window.addEventListener("kta:sousSolOptInChange", function (e) {
+    if (_erreur === "coupe" && e.detail.autorise) _erreur = null;
+    if (_map && !_attente) _majBande();
+  });
+  ["online", "offline"].forEach(function (n) {
+    window.addEventListener(n, function () { if (_map && !_attente) { if (_erreur === "horsligne") _erreur = null; _majBande(); } });
+  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _boot); else _boot();
 
   window.KtaSousSolCarte = {
     monter: monter,
     demonter: demonter,
     ouvrirRecherche: ouvrirRecherche,
-    aDesResultats: function () { return !!(_res || _attente); },
     creditHtml: creditHtml,
     majVisibilite: majVisibilite,
     texteErreur: _texteErreur,
     // Lecture pour le harnais : jamais une voie d'écriture.
-    etat: function () { return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, marqueurs: _poses.size }; }
+    etat: function () { return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, marqueurs: _poses.size,
+      visee: _vise ? { lat: _vise.getLatLng().lat, lon: _vise.getLatLng().lng, rayonM: _vise.getRadius() } : null }; }
   };
 })();
