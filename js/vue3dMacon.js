@@ -38,7 +38,8 @@
   // `teinte` : écart de clarté d'une pierre à l'autre ; `penche` : normale penchée de même (la lampe accroche chaque
   // pierre autrement), `bombe` : normales ouvertes vers les bords d'une pierre, [le long du mur, en hauteur]. 🩸 Le
   // long du mur, à peine : dans un couloir étroit la lampe rase la paroi, une pierre un peu détournée devient noire.
-  // `jeu` : bords rognés à chaque coin ; `eclat` : part des coins cassés, de `brise` m. Parpaing : le même dessin, presque droit.
+  // `jeu` : bords rognés à chaque coin ; `eclat` : part des coins cassés, de `brise` m. Parpaing : le même
+  // dessin, presque droit.
   const MACON = {
     pierre: { ventre: 0.045, onde: 2.4, tete: 0.03, retrait: 0.024, biais: 0.007, fond: 0.046, coin: [0.012, 0.075],
       assise: 0.022, teinte: 0.2, penche: [0.08, 0.3], bombe: [0.05, 0.14], jeu: 0.02, eclat: 0.16,
