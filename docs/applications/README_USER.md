@@ -17,7 +17,7 @@ L'app n'a **aucune ambition de remplacer** les vieux plans papier annotés, les 
 ### La philosophie
 
 - 🌐 **100 % hors-ligne par défaut** — l'app fonctionne sans réseau une fois le plan chargé. Tu peux la lancer en avion, dans le métro, ou à 30 m sous terre.
-- 🔒 **Zéro télémétrie** — aucun service tiers n'est appelé pour te suivre. Les seuls accès extérieurs sont la vérification des mises à jour et, si un de tes plans est calibré GPS, le fond de carte OpenStreetMap de la Vue carte (active par défaut, désactivable dans ⚙️ Configuration) : aucune donnée de tes plans n'y part. L'auditeur peut vérifier dans `🔒 Audit réseau`.
+- 🔒 **Zéro télémétrie** — aucun service tiers n'est appelé pour te suivre. Les seuls accès extérieurs sont la vérification des mises à jour et, si un de tes plans est calibré GPS, le fond de carte de la Vue carte, OpenStreetMap ou l'IGN (active par défaut, désactivable dans ⚙️ Configuration) : aucune donnée de tes plans n'y part. S'y ajoutent, seulement si tu l'autorises, le BRGM et l'IGN pour l'outil **Sous-sol** (visible avec le Mode Développeur seulement), qui reçoivent l'endroit que tu cherches. L'auditeur peut vérifier dans `🔒 Audit réseau`.
 - 📦 **Propriété des données** — tes annotations, tes photos, tes mesures sont stockées **localement**, dans le navigateur. Personne d'autre que toi n'y a accès. Tu peux tout exporter à tout moment (`💾 Enregistrer session`) et tout effacer en 2 clics (`💥 Tout réinitialiser`).
 - 🤝 **Code ouvert** — la licence est `CC BY-NC-SA 4.0`. Tu peux lire le code, l'auditer. Pas de boîte noire, pas de marketing.
 - ⚖️ **Discrétion = respect** — un plan partagé n'importe comment, c'est un lieu fragilisé. L'app ne contient aucun plan par défaut ; c'est à chaque utilisateur de charger les siens, et de **ne pas les diffuser** au-delà du cercle de confiance.
@@ -125,7 +125,7 @@ L'auteur peut diffuser à toute la communauté des **alertes de sécurité** : i
 
 **Tes annotations, sessions, plans et données personnelles restent sur ton appareil : rien n'est envoyé à un serveur ni à un service tiers.**
 
-L'app ne contacte que son propre site (chargement, mises à jour, alertes, test de connexion) et OpenStreetMap, qui fournit le fond de la **Vue carte** — active par défaut, à couper dans ⚙️ Configuration. OpenStreetMap voit donc les zones que tu consultes, mais aucune donnée de tes plans.
+L'app ne contacte que son propre site (chargement, mises à jour, alertes, test de connexion) et OpenStreetMap, ou l'IGN si tu choisis un de ses fonds, qui fournit le fond de la **Vue carte** — active par défaut, à couper dans ⚙️ Configuration. Ce service voit donc les zones que tu consultes, mais aucune donnée de tes plans. L'outil **Sous-sol** (visible avec le Mode Développeur seulement) contacte aussi le BRGM et l'IGN, après t'avoir demandé ton accord.
 
 Pour le vérifier toi-même : ⚙️ Configuration (écran d'accueil) › **🔒 Confidentialité & Audit** :
 
@@ -1701,7 +1701,7 @@ Le bouton **⚙️** en haut de l'accueil ouvre **⚙️ Configuration** : les r
   - **📔 Tenir un carnet de mes sorties** (activé, voir « 📔 Mon carnet ») ;
   - **💾 Mémoriser le plan dans l'app au premier chargement** (activé) ;
   - **🔐 Code d'accès local** (PIN, Face ID) : voir « 🔭 Pour aller plus loin » ;
-  - **🔒 Confidentialité & Audit** : **📋 Voir le journal réseau**, **📖 Que fait l'app sur le réseau ?** et la case **🗺️ Vue carte** (voir « 🔴 Avertissements importants ») — l'app n'envoie aucune de tes données ; le seul site extérieur qu'elle contacte est OpenStreetMap (fond de carte de la Vue carte), que cette case coupe, et le journal réseau te le montre ;
+  - **🔒 Confidentialité & Audit** : **📋 Voir le journal réseau**, **📖 Que fait l'app sur le réseau ?** et la case **🗺️ Vue carte** (voir « 🔴 Avertissements importants ») — l'app n'envoie aucune de tes données ; les seuls sites extérieurs qu'elle contacte sont ceux du fond de la Vue carte (OpenStreetMap, ou l'IGN), que cette case coupe, et ceux de l'outil Sous-sol (Mode Développeur seulement), qui a sa propre case ;
   - **📚 Plans du site** : **🚫 Ne pas charger les plans du site au démarrage**, si tu n'utilises que tes propres plans (après rechargement, ils disparaissent de la liste et des statistiques).
 - **🛠️ Système & maintenance** :
   - **🛠️ Mode Développeur** : logs détaillés à copier pour signaler un problème, et outils techniques — voir « 🔭 Pour aller plus loin » ;

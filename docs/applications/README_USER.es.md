@@ -17,7 +17,7 @@ La app **no tiene ninguna pretensión de sustituir** a los viejos mapas de papel
 ### La filosofía
 
 - 🌐 **100 % sin conexión por defecto** — la app funciona sin red una vez cargado el mapa. Puedes usarla en un avión, en el metro o a 30 m bajo tierra.
-- 🔒 **Cero telemetría** — no se llama a ningún servicio de terceros para seguirte. Las únicas peticiones externas son la comprobación de actualizaciones y, si uno de tus mapas está calibrado GPS, el fondo de mapa OpenStreetMap de la Vista mapa (activa por defecto, desactivable en ⚙️ Configuración): ningún dato de tus mapas sale. Quien audite puede comprobarlo en `🔒 Auditoría de red`.
+- 🔒 **Cero telemetría** — no se llama a ningún servicio de terceros para seguirte. Las únicas peticiones externas son la comprobación de actualizaciones y, si uno de tus mapas está calibrado GPS, el fondo de la Vista mapa, OpenStreetMap o el IGN (activa por defecto, desactivable en ⚙️ Configuración): ningún dato de tus mapas sale. Se añaden, solo si lo autorizas, el BRGM y el IGN para la herramienta **Subsuelo** (visible solo con el Modo Desarrollador), que reciben el lugar que buscas. Quien audite puede comprobarlo en `🔒 Auditoría de red`.
 - 📦 **Propiedad de los datos** — tus anotaciones, tus fotos y tus mediciones se guardan **localmente**, en el navegador. Nadie más que tú tiene acceso. Puedes exportarlo todo en cualquier momento (`💾 Guardar sesión`) y borrarlo todo en 2 clics (`💥 Reiniciarlo todo`).
 - 🤝 **Código abierto** — la licencia es `CC BY-NC-SA 4.0`. Puedes leer el código y auditarlo. Sin cajas negras, sin marketing.
 - ⚖️ **Discreción = respeto** — un mapa compartido de cualquier manera es un lugar debilitado. La app no contiene ningún mapa por defecto; cada usuario carga los suyos y **no debe difundirlos** más allá del círculo de confianza.
@@ -125,7 +125,7 @@ El autor puede difundir a toda la comunidad **alertas de seguridad**: incendio, 
 
 **Tus anotaciones, sesiones, mapas y datos personales se quedan en tu dispositivo: nada se envía a un servidor ni a un servicio de terceros.**
 
-La app solo contacta con su propio sitio (carga, actualizaciones, alertas, prueba de conexión) y con OpenStreetMap, que proporciona el fondo de la **vista mapa** — activa por defecto, se desactiva en ⚙️ Configuración. OpenStreetMap ve por tanto las zonas que consultas, pero ningún dato de tus mapas.
+La app solo contacta con su propio sitio (carga, actualizaciones, alertas, prueba de conexión) y con OpenStreetMap, o el IGN si eliges uno de sus fondos, que proporciona el fondo de la **vista mapa** — activa por defecto, se desactiva en ⚙️ Configuración. Ese servicio ve por tanto las zonas que consultas, pero ningún dato de tus mapas. La herramienta **Subsuelo** (visible solo con el Modo Desarrollador) contacta también con el BRGM y el IGN, después de pedirte tu acuerdo.
 
 Para comprobarlo tú mismo: ⚙️ Configuración (pantalla de inicio) › **🔒 Privacidad y Auditoría**:
 
@@ -1700,7 +1700,7 @@ El botón **⚙️** arriba en la pantalla de inicio abre **⚙️ Configuració
   - **📔 Llevar un cuaderno de mis salidas** (activado, ver «📔 Mi cuaderno»);
   - **💾 Memorizar el mapa en la app en la primera carga** (activado);
   - **🔐 Código de acceso local** (PIN, Face ID): ver «🔭 Para ir más lejos»;
-  - **🔒 Privacidad y Auditoría**: **📋 Ver el registro de red**, **📖 ¿Qué hace la app en la red?** y la casilla **🗺️ Vista mapa** (ver «🔴 Advertencias importantes») — la app no envía ninguno de tus datos; el único sitio externo que contacta es OpenStreetMap (fondo de mapa de la Vista mapa), que esta casilla desactiva, y el registro de red te lo muestra;
+  - **🔒 Privacidad y Auditoría**: **📋 Ver el registro de red**, **📖 ¿Qué hace la app en la red?** y la casilla **🗺️ Vista mapa** (ver «🔴 Advertencias importantes») — la app no envía ninguno de tus datos; los únicos sitios externos que contacta son los del fondo de la Vista mapa (OpenStreetMap, o el IGN), que esta casilla desactiva, y los de la herramienta Subsuelo (solo Modo Desarrollador), que tiene su propia casilla;
   - **📚 Mapas del sitio**: **🚫 No cargar los mapas del sitio al arrancar**, si solo usas tus propios mapas (tras recargar, desaparecen de la lista y de las estadísticas).
 - **🛠️ Sistema y mantenimiento**:
   - **🛠️ Modo Desarrollador**: registros detallados para copiar al informar de un problema, y herramientas técnicas — ver «🔭 Para ir más lejos»;

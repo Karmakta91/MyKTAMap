@@ -256,7 +256,7 @@ Chaque appel est **loggué** dans un **buffer circulaire de 500 entries** (RAM u
 
 ⚠️ Angle mort assumé : les images posées par Leaflet (`<img>` des tuiles OSM de la Vue OSM) ne passent par aucune de ces API — elles n'apparaissent pas dans le journal, seulement dans F12 → Réseau. La doc utilisateur (NETWORK_AUDIT) le dit.
 
-**Pas de mode de blocage côté client.** Le seul tiers que l'app contacte est `tile.openstreetmap.org` (Vue OSM) ; il se coupe par la case 🗺️ Vue OSM (`OsmView.isOptedIn`, clé `myktamap_osm_view_opt_in`) et par le mode incognito (`IncognitoMode.isActive()`). Un ancien « mode hors-ligne strict » (interception + rejet des requêtes non same-origin) a été retiré : il ne coupait en pratique que le préchargement des tuiles OSM (`osmTilesCache.js`, seul `fetch` cross-origin), ses autres gardes appelaient une fonction jamais définie. Ne pas le réintroduire sans un besoin qu'un `<img>` ne contourne pas.
+**Pas de mode de blocage côté client.** Les tiers que l'app peut contacter : les fonds de carte (`tile.openstreetmap.org`, `data.geopf.fr` si un fond IGN est choisi), coupés par la case 🗺️ Vue OSM (`OsmView.isOptedIn`, clé `myktamap_osm_view_opt_in`), et l'outil Sous-sol (`geoservices.brgm.fr`, `data.geopf.fr`), derrière sa propre case et sa porte unique (`js/sousSolDonnees.js > _porte`, clé `myktamap_sous_sol_opt_in_v1`, accord demandé avant le premier envoi, garde-fou `check-sous-sol.js`). Le mode incognito (`IncognitoMode.isActive()`) coupe tout. Un ancien « mode hors-ligne strict » (interception + rejet des requêtes non same-origin) a été retiré : il ne coupait en pratique que le préchargement des tuiles OSM (`osmTilesCache.js`, alors seul `fetch` cross-origin), ses autres gardes appelaient une fonction jamais définie. Ne pas le réintroduire sans un besoin qu'un `<img>` ne contourne pas.
 
 #### 40.2 Origines attendues (visibles côté UI)
 
@@ -265,8 +265,10 @@ Chaque appel est **loggué** dans un **buffer circulaire de 500 entries** (RAM u
 1. **Même origine** : le domaine de l'app (assets, `version.json`, `alert.json`, `data/*`, `docs/*`, `lang/*`), dont le ping santé `<origin>/ping.html`
 2. **`blob:`** : tuiles V2 servies depuis le ZIP en mémoire
 3. **`data:`** : icônes SVG inline, exports
+4. **OpenStreetMap** et **IGN** : fonds de la Vue carte
+5. **BRGM** et **IGN** : outil Sous-sol, listés même quand l'outil est caché (la liste dit tout ce que le code peut contacter)
 
-Ce n'est qu'une description : aucune requête n'est filtrée sur cette liste. (Elle ne cite pas OpenStreetMap ; la modale le fait dans la puce `home.netdoc.verify3`.)
+Ce n'est qu'une description : aucune requête n'est filtrée sur cette liste. La puce `home.netdoc.verify3` dit comment couper chaque site.
 
 #### 40.3 API publique `window.NetworkAudit`
 
@@ -294,7 +296,8 @@ Ce n'est qu'une description : aucune requête n'est filtrée sur cette liste. (E
 Section "🔒 Confidentialité & Audit" dans `#loaderConfigModal` avec :
 - Bouton 📋 Voir le journal réseau → modale `#loaderNetLogModal` (tableau live + sticky header + scroll body + boutons 📋 Copier / 📤 Exporter / 🗑️ Vider)
 - Bouton 📖 Que fait l'app sur le réseau ? → modale `#loaderNetDocModal` (lead + whitelist + comment vérifier + CSP + bouton 📄 Ouvrir doc complète → `docs/NETWORK_AUDIT.md`)
-- Case 🗺️ Vue OSM (`#loaderOsmOptInCb` → `OsmView.setOptedIn`) — seul accès à un tiers
+- Case 🗺️ Vue OSM (`#loaderOsmOptInCb` → `OsmView.setOptedIn`) — fonds de carte
+- Case Sous-sol (`#loaderSousSolCb` → `KtaSousSol.demanderAccord` / `definirAutorise(false)`) — BRGM et IGN ; montrée avec l'outil (`KtaSousSol.enService()`)
 
 La classe `.kta-net-paranoia-toggle` (nom historique) est la case à cocher générique de toute la modale Configuration, pas seulement de cette section.
 
@@ -321,7 +324,7 @@ La classe `.kta-net-paranoia-toggle` (nom historique) est la case à cocher gén
 | `local-blob` / `local-data` | `blob:` / `data:` | gris |
 | `unknown` | erreur de parsing URL | gris |
 
-Aide visuelle pour repérer rapidement les anomalies dans le journal (toute catégorie `external` devrait alarmer — seul le préchargement « 💾 Save Offline » de tuiles OSM en produit légitimement).
+Aide visuelle pour repérer rapidement les anomalies dans le journal (toute catégorie `external` devrait alarmer — seuls le préchargement « 💾 Save Offline » de tuiles OSM et l'outil Sous-sol en produisent légitimement).
 
 #### 40.6 Nouvelles API réseau
 
@@ -335,10 +338,12 @@ Double protection : en plus du module JS, le serveur envoie un en-tête `Content
 Directives clés :
 ```
 connect-src 'self' blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org
-                                              ← LA garantie anti-exfiltration (OSM = tuiles en lecture, Vue OSM)
+            https://geoservices.brgm.fr https://data.geopf.fr
+                                              ← LA garantie anti-exfiltration (OSM = tuiles en lecture ; BRGM et IGN =
+                                                outil Sous-sol, js/sousSolDonnees.js)
 script-src 'self'                             ← en vigueur depuis la bascule du 10/10/2026 (40.7.1)
 style-src 'self' 'unsafe-inline'              ← assumé (style="…" partout ; un style injecté n'exécute rien)
-img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org
+img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://data.geopf.fr
 worker-src 'self' blob:                       ← Service Worker, worker du splash (js/ktaSplashWorker.js)
 frame-ancestors 'none'                        ← anti-clickjacking
 ```
@@ -395,7 +400,7 @@ Page de transparence détaillée (~300 lignes) servie en static depuis le SW (aj
 - Modèle technique (PWA pure)
 - Liste blanche commentée
 - Comment vérifier toi-même (3 méthodes : journal interne / F12 / lecture source)
-- Couper le seul tiers (case 🗺️ Vue OSM) + pourquoi il n'y a plus de « mode hors-ligne strict »
+- Couper les sites extérieurs (cases 🗺️ Vue OSM et Sous-sol) + pourquoi il n'y a plus de « mode hors-ligne strict »
 - CSP expliqué
 - Position de l'auteur
 
