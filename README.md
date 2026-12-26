@@ -224,7 +224,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (187 modules)
+## 🟢 L'application : modules JS (189 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -369,6 +369,8 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `osmTilesCache.js` | Cache hors ligne des tuiles OpenStreetMap seules (IDB, servi par le SW) |
 | `osmView.js` | Modale Vue OSM : le plan projeté sur OpenStreetMap par son géoréférencement |
 | `fondOsmPlan.js` | Fond de carte (OSM ou IGN) sous le plan, dans la carte du plan, et son petit panneau (bouton carte du haut) |
+| `sousSolDonnees.js` | Outil Sous-sol, moteur sans interface : données publiques du BRGM autour d'un point, ville et altitude IGN, porte unique des requêtes, zones gardées (IDB) |
+| `sousSolCarte.js` | Outil Sous-sol, interface sur la carte de l'accueil : recherche, calques, marqueurs regroupés, fiches |
 | `osmHomePreview.js` | Widget Vue OSM de l'accueil : plans géoréférencés empilés sur le fond choisi, sans charger de plan |
 | `kmzImport.js` | Import KMZ → ZIP de plan MyKTAMap |
 | `gpxIO.js` | Export / import GPX 1.1 de la session |
@@ -622,6 +624,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-osm-defaut.js` | Refus explicite de la Vue OSM réécrasé, ou deux lecteurs du réglage en désaccord | pre-commit |
 | `check-osm-etiquettes.js` | Ajout par étiquette dans la pile OSM de l'accueil sensible à la casse ou symétrique | pre-commit |
 | `check-osm-outils.js` | Outils mesure / coordonnées de la Vue OSM non exclusifs, différents entre les vues ou non démontés | pre-commit |
+| `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, partie sans accord, en incognito ou hors Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
 | `check-osm-pile.js` | Pile de plans du widget OSM : principal mal promu, groupes morts gardés | pre-commit |
 | `check-outils-dessin-sync.js` | Pastille d'outil de dessin qui ment après Ctrl+Z | pre-commit |
 | `check-pdf-texte.js` | Texte de PDF hors police (accents perdus, symboles) ou texte libre non filtré par `ktaTextePdf` | pre-commit |
@@ -779,6 +782,7 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-fond-osm.js` | Fond OSM sous le plan : bouton grisé sans géoréf, interrupteur, transparence de l'image du plan, calage au pixel au zoom max, plan orienté, extinction, hors ligne, OSM refusé et incognito sans requête, « Ma position » |
 | `smoke/checkup-fond-osm-dezoom.js` | Fond sous le plan au dézoom sur PC (1920 × 1080, réseau OSM simulé à délai variable) : aucune tuile cachée avec du contenu dessiné, contenu visible bien avant la plus lente, second dézoom repris du cache RAM (200 images sur PC, 48 au téléphone émulé), aucune lecture IndexedDB sans tuile enregistrée |
 | `smoke/checkup-fonds-carte.js` | Fonds de carte (OSM, IGN aérien, IGN plan ; tuiles fabriquées) de la Vue OSM, du widget de l'accueil et du briefing Secours : sélecteur, attribution, sauvegarde hors ligne grisée en IGN, repli OSM hors couverture, choix partagé, suivi en direct et retenu, capture du briefing lisible avec les tuiles IGN, aucune requête IGN sans la case Vue OSM ni en incognito, sélecteurs à 390 px |
+| `smoke/checkup-sous-sol.js` | Outil Sous-sol (réponses BRGM et IGN fabriquées) : accord avant toute requête, refus et incognito sans requête, calques, fiches, pannes, CSP, zones gardées hors ligne, transparence, 390 px et tablette |
 | `smoke/checkup-osm-empilement.js` | Vue OSM : les POI restent au-dessus des tuiles du plan |
 | `smoke/checkup-osm-legende.js` | Légende du plan en lecture seule depuis les deux cartes OSM |
 | `smoke/checkup-home-outils-fermes.js` | Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) fermés à l'ouverture d'un plan |

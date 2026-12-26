@@ -9,7 +9,8 @@
 // =====================================================================
 // Mini-carte du HOME (plein écran au ⛶, Échap pour réduire), sans charger le plan en mode carte. Un plan
 // principal (liste déroulante) + d'autres empilés (modale « Plans & filtres » : ordre, opacité, filtres).
-// Expose : window.OsmHomePreview = { mount, refresh, selectPlan, openFullScreen, fermerOutils, getRotation }.
+// Expose : window.OsmHomePreview = { mount, refresh, selectPlan, openFullScreen, fermerOutils, getRotation,
+//   ouvrirSousSol }.
 // Rotation manuelle (deux doigts, Maj + molette, bouton nord ; pas de cap) : _brancherRotation, nord en haut à
 // chaque carte recréée.
 // Données : plans de PlanRegistry, géoréf par KmzExport.getCalibration puis registre (p.georef) ; contenu
@@ -503,6 +504,45 @@
     }
   }
 
+  // ── Outil Sous-sol (sousSolCarte.js) ──────────
+  // La carte passe en plein écran et porte la bande de résultats ; réduire ferme l'outil. Il marche SANS plan calé,
+  // Vue carte coupée (carte nue, aucune tuile) et hors ligne : mount() saute alors les cas qui remplacent la carte
+  // par un message. Résultats gardés par sousSolCarte.js : rouvrir ne redemande rien au réseau.
+  let _sousSol = false;
+  function ouvrirSousSol(opts) {
+    const C = window.KtaSousSolCarte;
+    if (!C || !window.KtaSousSol.enService()) return;
+    // 🔒 Incognito : ni requête, ni zone gardée relue, comme le reste de la carte.
+    if (_isIncognitoOn()) { _showHomeToast(C.texteErreur("incognito"), 4500, "warn"); return; }
+    const recherche = !!(opts && opts.recherche) || !C.aDesResultats();
+    _sousSol = true;
+    if (!_mapInstance || !_mapInstance.getContainer().isConnected) mount();
+    if (!_isFullscreen) openFullScreen();
+    _monterSousSol();
+    if (!recherche) return;
+    // La carte naît 50 ms après le montage du widget : essais bornés.
+    let essais = 0;
+    (function ouvrir() {
+      if (_sousSol && _mapInstance && _mapInstance.getContainer().isConnected) { _monterSousSol(); C.ouvrirRecherche(); return; }
+      if (_sousSol && ++essais < 40) setTimeout(ouvrir, 50);
+    })();
+  }
+  function _monterSousSol() {
+    const bande = document.getElementById("ktaSousSolBande");
+    if (!_sousSol || !_mapInstance || !_mapInstance.getContainer().isConnected || !bande) return;
+    window.KtaSousSolCarte.monter(_mapInstance, {
+      bande: bande, zoneVue: _zoneVue, surCredit: _majPied,
+      fermer: function() { if (_isFullscreen) openFullScreen(); else _quitterSousSol(); }
+    });
+  }
+  function _quitterSousSol() {
+    if (!_sousSol) return;
+    _sousSol = false;
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.demonter(_mapInstance);
+    // Carte montée pour l'outil seul : le widget reprend son cas normal (message, ou colonne masquée).
+    if (!_selectedPlanId || !_isOptedIn() || (!_isOnline() && !_anyCachePresent)) mount();
+  }
+
   // ── Rendus des cas particuliers ──────────
   function _renderOptInNeeded(container) {
     // colonne entièrement masquée (pas de placeholder) ; on active OSM par ⚙️ Configuration
@@ -588,13 +628,14 @@
   }
 
   function _renderWidget(container, plans, selectedId) {
-    const sel = plans.find(function(p) { return p.id === selectedId; }) || plans[0];
+    // null : carte sans plan, pour l'outil Sous-sol seulement (mount)
+    const sel = plans.find(function(p) { return p.id === selectedId; }) || plans[0] || null;
     const _prevPrimary = _selectedPlanId;
-    _selectedPlanId = sel.id;
+    _selectedPlanId = sel ? sel.id : null;
     // 🩸 Ce chemin ne passe pas par selectPlan : le principal doit entrer dans _stackOrder (sinon ni curseur
     // d'opacité ni tags dans la modale), et l'ANCIEN principal en sortir (sinon fantôme inamovible) — même
     // règle que selectPlan.
-    _remplacerPrincipalDansPile(_stackOrder, _prevPrimary, sel.id);
+    if (sel) _remplacerPrincipalDansPile(_stackOrder, _prevPrimary, sel.id); else _stackOrder.length = 0;
 
     // bandeau (liste + ⛶) + mini-carte + pied
     let optionsHtml = "";
@@ -608,20 +649,23 @@
 
     container.innerHTML =
       '<div class="kta-osm-home-bandeau">' +
-        '<select id="ktaOsmHomePlanSelect" title="' + _escapeHtml(window.I18n.t("osm_home.select.title")) + '">' +
-          optionsHtml +
-        '</select>' +
+        (sel
+          ? '<select id="ktaOsmHomePlanSelect" title="' + _escapeHtml(window.I18n.t("osm_home.select.title")) + '">' +
+              optionsHtml +
+            '</select>'
+          : '<span class="kta-osm-home-sansplan">' + _escapeHtml(window.I18n.t("soussol.sansPlan")) + '</span>') +
         // « Moi » : un fix ponctuel, rien stocké
         '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeMyGpsBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_home.gps.btnTitle")) + '">' +
           window.ktaIcone("locate-fixed") +
         '</button>' +
         // cache hors ligne (partagé avec la modale Vue OSM et le Mode Secours, store IDB myktamap_osm_tiles)
-        '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeCacheBtn" type="button" ' +
+        // 🔒 Vue carte coupée : pas de bouton, il demanderait des tuiles
+        (_fondPermis() ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeCacheBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_home.cache.btnTitle")) + '" ' +
                 'style="background: rgba(166,215,133,0.10); border-color: rgba(166,215,133,0.35); color: var(--kta-ok);">' +
           window.ktaIcone("save") +
-        '</button>' +
+        '</button>' : '') +
         // Multi-plans (priorités, opacités, filtres par plan) : dans une MODALE, rien sur la carte.
         // Mesure : en vue OSM elle ne dépend d'AUCUN calibrage (les coordonnées sont déjà des lat/lng), donc plus
         // fiable qu'en mode plan où une échelle fausse fausse tout.
@@ -634,32 +678,39 @@
                 'title="' + _escapeHtml(window.I18n.t("osm.coords.btnTitle")) + '">' +
           window.ktaIcone("crosshair") +
         '</button>' +
+        // Outil Sous-sol : ici au PC, dans la fenêtre ≡ partout (au téléphone, le bandeau est plein : CSS)
+        '<button class="kta-osm-home-fullscreen kta-osm-home-soussol" id="ktaOsmHomeSousSolBtn" type="button" ' +
+                'data-kta-sous-sol="1" hidden title="' + _escapeHtml(window.I18n.t("soussol.btn.ouvrirTitre")) + '" ' +
+                'aria-label="' + _escapeHtml(window.I18n.t("soussol.nom")) + '">' +
+          window.ktaIcone("m-sous-sol") +
+        '</button>' +
         // légende en lecture seule (≡ est déjà « Plans & filtres ») : l'icône de la Légende du mode plan
-        '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeLegendeBtn" type="button" ' +
+        (sel ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeLegendeBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_home.legende.btnTitle")) + '" ' +
                 'aria-label="' + _escapeHtml(window.I18n.t("osm_home.legende.btnTitle")) + '">' +
           window.ktaIcone("list") +
-        '</button>' +
-        '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeFiltersBtn" type="button" ' +
+        '</button>' : '') +
+        (sel ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeFiltersBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_mode.filters.btnTitle")) + '" ' +
                 'style="background: rgba(244,197,66,0.10); border-color: rgba(244,197,66,0.4); color: var(--kta-accent-texte);">' +
           '≡' +
-        '</button>' +
+        '</button>' : '') +
         '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeFullBtn" type="button" ' +
-                'title="' + _escapeHtml(window.I18n.t("osm_home.fullscreen.enterTitle")) + '">' +
-          '⛶' +
+                'title="' + _escapeHtml(window.I18n.t(_isFullscreen ? "osm_home.fullscreen.exitTitle" : "osm_home.fullscreen.enterTitle")) + '">' +
+          (_isFullscreen ? '✕' : '⛶') +
         '</button>' +
       '</div>' +
       // Recherche PROPRE au mode OSM (plein écran seulement, CSS .kta-osm-home-fullscreen-active). 100 % LOCALE :
       // les plans géoréférencés et leurs POI (cache RAM) — aucune recherche d'adresse, aucune requête réseau.
-      '<div class="kta-osm-home-search" id="ktaOsmHomeSearch">' +
+      (sel ? '<div class="kta-osm-home-search" id="ktaOsmHomeSearch">' +
         '<input type="search" id="ktaOsmHomeSearchInput" ' +
                'placeholder="' + _escapeHtml(window.I18n.t("osm_mode.search.placeholder")) + '" autocomplete="off">' +
         '<div class="kta-osm-home-search-results" id="ktaOsmHomeSearchResults" style="display:none;"></div>' +
-      '</div>' +
+      '</div>' : '') +
 
       // opacité par plan, filtres globaux et tags vivent dans la modale « 🎚️ Plans & filtres »
       '<div class="kta-osm-home-map" id="ktaOsmHomeMap"></div>' +
+      '<div id="ktaSousSolBande"></div>' +   // bande de l'outil Sous-sol, vide tant qu'il est fermé
       // pied : domaine contacté et attribution du fond affiché (_majPied), stats du cache hors ligne
       '<div class="kta-osm-home-footer">' +
         '<span id="ktaOsmHomeTuiles"></span> ' +
@@ -717,13 +768,16 @@
     if (cacheBtn) {
       cacheBtn.addEventListener("click", _runCacheTilesHome);
     }
+    const sousSolBtn = container.querySelector("#ktaOsmHomeSousSolBtn");
+    if (sousSolBtn) sousSolBtn.addEventListener("click", function () { ouvrirSousSol(); });
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
     _majPied();
     _refreshCacheStatsHome();
 
     // mini-carte initialisée en différé (le DOM se peint d'abord)
-    setTimeout(function() { _initMiniMap(sel.georef); }, 50);
+    setTimeout(function() { _initMiniMap(sel ? sel.georef : null); }, 50);
 
-    _saveLastSelected(sel.id);
+    if (sel) _saveLastSelected(sel.id);
   }
 
   // ── Mini-carte Leaflet ──────────
@@ -785,7 +839,9 @@
     // conteneur : celle du body appartient au mode plan.
     mapDiv.style.setProperty("--kta-marker-scale", "1");
     _mapInstance.on("zoom zoomend", _majTailleIconesHome);
+    _lastFitGeoref = null;   // carte sans plan : pas de recadrage sur le plan d'avant
     _renderGeorefMarkers(georef);
+    _monterSousSol();
     // 🩸 Leaflet mesure le conteneur AVANT que le DOM du HOME soit stable (rendu progressif ; sur mobile PWA à
     // froid, dimensions stables après 0,5 à 1,5 s) : tuiles OSM jamais chargées. Trois filets redondants :
     //   1. requestAnimationFrame après le prochain paint ;
@@ -2668,6 +2724,8 @@
           (window.KtaFondsCarte
             ? '<div class="kta-osm-filters-fond">' + window.KtaFondsCarte.htmlSelecteur("ktaOsmFiltersFond") + '</div>'
             : '') +
+          '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" id="ktaOsmFiltersSousSol" data-kta-sous-sol="1" hidden>' +
+            window.ktaIcone("m-sous-sol") + ' ' + _escapeHtml(window.I18n.t("soussol.btn.ouvrir")) + '</button>' +
           '<p class="kta-osm-filters-hint">' + _escapeHtml(window.I18n.t("osm_mode.filters.hint")) + '</p>' +
           '<div class="kta-osm-filters-sect">' + _escapeHtml(window.I18n.t("osm_mode.filters.global")) + '</div>' +
           '<div class="kta-osm-multi-cats kta-osm-filters-globaux" id="ktaOsmFiltersGlobaux"></div>' +
@@ -2694,6 +2752,12 @@
     if (window.KtaFondsCarte) window.KtaFondsCarte.brancherSelecteur(overlay.querySelector("#ktaOsmFiltersFond"));
     overlay.addEventListener("click", function(e) { if (e.target === overlay) _fermerModalFiltresOsm(); });
     document.addEventListener("keydown", _escFiltresOsm, true);
+
+    overlay.querySelector("#ktaOsmFiltersSousSol").addEventListener("click", function() {
+      _fermerModalFiltresOsm();
+      ouvrirSousSol();
+    });
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
 
     const multiAdd = overlay.querySelector("#ktaOsmMultiAdd");
     if (multiAdd) {
@@ -3168,7 +3232,7 @@
     const box = document.getElementById("ktaOsmHomeBox");
     if (!box) return;
     if (_isFullscreen) {
-      _avertirPerfModeOsm();   // une fois, à la première ouverture du mode
+      if (!_sousSol) _avertirPerfModeOsm();   // une fois, à la première ouverture du mode ; Sous-sol n'empile pas de plans
       box.classList.add("kta-osm-home-fullscreen-active");
       document.body.classList.add("kta-osm-home-fs-lock");
       // Échap pour réduire
@@ -3179,6 +3243,7 @@
       };
       document.addEventListener("keydown", _fsEscapeHandler);
     } else {
+      _quitterSousSol();
       box.classList.remove("kta-osm-home-fullscreen-active");
       document.body.classList.remove("kta-osm-home-fs-lock");
       if (_fsEscapeHandler) {
@@ -3248,6 +3313,16 @@
 
     // la colonne d'abord (un mount précédent a pu la masquer)
     _setOsmColumnVisible(true);
+
+    // Outil Sous-sol ouvert : il lui faut une carte, sans plan, Vue carte coupée (_fondPermis : aucune tuile) ou hors
+    // ligne. L'incognito a déjà refusé l'outil (ouvrirSousSol).
+    if (_sousSol && !_isIncognitoOn()) {
+      const cales = _listGeorefPlans();
+      const garde = _selectedPlanId || preferId || _getLastSelectedFromLs();
+      _renderWidget(container, cales, garde);
+      _afficherBandeauDefaut(container);
+      return;
+    }
 
     // Cas 1 : pas d'opt-in → colonne masquée.
     // 🩸 Le SEUL chemin sans bandeau, voulu : rien où l'afficher, rien à annoncer — le refus est respecté en
@@ -3380,7 +3455,7 @@
 
   async function _maybeShowNotCachedOverlay(planId, georef) {
     _clearNotCachedOverlay();
-    if (_isOnline()) return; // en ligne : rendu normal
+    if (_isOnline() || _sousSol) return; // en ligne : rendu normal ; Sous-sol : ses zones gardées se lisent sans tuile
     if (!window.OsmTilesCache) return;
     const bbox = _bboxFromGeoref(georef);
     if (!bbox) return;
@@ -3525,6 +3600,8 @@
     const F = window.KtaFondsCarte;
     return (F && _isOnline()) ? F.courant().id : "osm";
   }
+  // 🔒 Porte des tuiles : mount() ne monte pas de carte sans elle, sauf pour l'outil Sous-sol, sur fond nu.
+  function _fondPermis() { return _isOptedIn() && !_isIncognitoOn(); }
   function _fondEnregistrable() { return !window.KtaFondsCarte || window.KtaFondsCarte.estOsm(); }
 
   // Couche du fond affiché : remplace la précédente (tilePane, donc sous les tuiles du plan et les données).
@@ -3532,6 +3609,9 @@
     const F = window.KtaFondsCarte;
     if (!_mapInstance || !F) return;
     if (_fondLayer) { try { _mapInstance.removeLayer(_fondLayer); } catch(e) {} }
+    _fondLayer = null;
+    // Sans couche de tuiles, Leaflet ne borne plus le zoom : même plafond que les fonds.
+    if (!_fondPermis()) { _mapInstance.setMaxZoom(19); _majPied(); return; }
     _fondLayer = F.creerCouche(_idFondAffiche());
     // ⚠️ La carte n'a pas de contrôle d'attribution (pied du widget) : le premier remplacement d'une tuile IGN
     // par OSM se lit ici, au chargement de la tuile de remplacement.
@@ -3551,13 +3631,15 @@
     const repli = affiche.id !== F.OSM && !!(_fondLayer && _fondLayer.ktaReplis);
     const tuiles = document.getElementById("ktaOsmHomeTuiles");
     if (tuiles) {
-      tuiles.textContent = window.I18n.t("osm_home.footer.tiles", {
-        domaine: affiche.domaine + (repli ? ", " + F.fond(F.OSM).domaine : "") });
+      tuiles.textContent = _fondPermis() ? window.I18n.t("osm_home.footer.tiles", {
+        domaine: affiche.domaine + (repli ? ", " + F.fond(F.OSM).domaine : "") }) : window.I18n.t("soussol.fondCoupe");
     }
     const attr = document.getElementById("ktaOsmHomeAttr");
     // innerHTML : attributions de la table (constantes du module, liens compris), rien de l'utilisateur
     if (attr) {
-      attr.innerHTML = affiche.attribution + (repli ? " · " + F.ATTR_OSM : "");
+      const sousSol = window.KtaSousSolCarte ? window.KtaSousSolCarte.creditHtml() : "";
+      attr.innerHTML = [_fondPermis() ? affiche.attribution + (repli ? " · " + F.ATTR_OSM : "") : "", sousSol]
+        .filter(Boolean).join(" · ");
       attr.setAttribute("data-fond", affiche.id);
     }
     const ok = _fondEnregistrable();
@@ -3594,6 +3676,7 @@
     selectPlan:     selectPlan,
     openFullScreen: openFullScreen,
     fermerOutils:   fermerOutils,
+    ouvrirSousSol:  ouvrirSousSol,
     // rotation manuelle de la mini-carte (null avant la première carte) : harnais
     getRotation:    function() { return _rotation; }
   };

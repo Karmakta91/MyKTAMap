@@ -49,7 +49,7 @@ function fonction(nom) {
   }
   const rw = HOME.slice(HOME.indexOf("function _renderWidget("), HOME.indexOf("function _renderWidget(") + 2500);
   t("🩸 _renderWidget (re-mount au retour home) passe par la règle", /_remplacerPrincipalDansPile\(_stackOrder, _prevPrimary, sel\.id\)/.test(rw));
-  t("🩸 …et mémorise l'ancien principal AVANT de poser le nouveau", /const _prevPrimary = _selectedPlanId;\n\s*_selectedPlanId = sel\.id;/.test(rw));
+  t("🩸 …et mémorise l'ancien principal AVANT de poser le nouveau", /const _prevPrimary = _selectedPlanId;\n\s*_selectedPlanId = sel \? sel\.id : null;/.test(rw));
   t("🩸 …sans plus d'unshift direct du principal", !/_stackOrder\.unshift\(sel\.id\)/.test(rw));
   const sp = HOME.slice(HOME.indexOf("function selectPlan("), HOME.indexOf("function selectPlan(") + 2500);
   t("🩸 selectPlan (dropdown) passe par la MÊME règle", /_remplacerPrincipalDansPile\(_stackOrder, _prevPrimary, planId\)/.test(sp));
