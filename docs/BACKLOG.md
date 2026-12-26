@@ -46,9 +46,9 @@
   · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
 
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lots 1 et 2 faits : carte de l'accueil, tuile Outils et
-  plan calé, Mode Développeur seulement. Reste l'ouverture à tous (`OUVERT_A_TOUS`), après la CSP de dev et de
-  myktamap.fr et un essai sur appareil : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: poser la CSP sur dev et myktamap.fr, essayer sur appareil, dire si on ouvre à tous · fini: ouvert
+  plan calé, Mode Développeur seulement. CSP posée sur les trois sites. Reste l'ouverture à tous (`OUVERT_A_TOUS`), après
+  un essai du mode plan sur appareil : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: essayer la bande de l'accueil et le mode plan sur iPhone, dire si on ouvre à tous · fini: ouvert
   à tous · depuis: 26/12/2026 · taille: S · lot: sous-sol-plan · id: sous-sol-brgm`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
