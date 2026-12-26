@@ -24,11 +24,11 @@
   let _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau, _gererTuiles, _hauteurDuNiveau,
     _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _mouillable, _niveauPas, _niveauxEdition,
     _objetVu, _ouvrirFiche,
-    _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons, _traceEnCours;
+    _ouvrirFicheObjet, _paroiTexturee, _permisGreffe, _rayonScene, _rayons, _rocheEstompee, _traceEnCours;
   V.aLier.push(function () { ({ _auDessus, _centreScene, _degager, _distTuile, _fermerFiche, _fondEauNiveau,
     _gererTuiles, _hauteurDuNiveau, _horsTrace, _htmlFiche, _lecteurs, _lignesSol, _montreDansScene, _mouillable,
     _niveauPas, _niveauxEdition, _objetVu, _ouvrirFiche, _ouvrirFicheObjet, _paroiTexturee, _permisGreffe,
-    _rayonScene, _rayons, _traceEnCours } = V); });
+    _rayonScene, _rayons, _rocheEstompee, _traceEnCours } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -995,7 +995,7 @@
     let pieces;
     if (_estLigne(s.type)) {
       const p0 = s.points[0];
-      let u = m && p0 ? ((p0.x / e.sc * 0.37 + p0.y / e.sc * 0.61) % m + m) % m : 0;
+      let u = m && p0 ? _origineMotif([[p0.x / e.sc, p0.y / e.sc]], m) : 0;
       pieces = _pavesLigne(s.points, e.sc, _epaisseurLigne(s.type)).map(function (q) {
         const o = { ring: q.ring, u0: u };
         u += q.l;
@@ -1823,6 +1823,7 @@
         transparent: !!m.transparent, opacity: m.opacity === undefined ? 1 : m.opacity, depthWrite: m.depthWrite });
       ["stencilWrite", "stencilRef", "stencilFuncMask", "stencilWriteMask", "stencilFunc", "stencilFail",
         "stencilZFail", "stencilZPass"].forEach(function (k) { a[k] = m[k]; });
+      if (m === e.mats.roche) _rocheEstompee(a);
       e.matsEstompes.set(cle, a);
     }
     if (!a) {

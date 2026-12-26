@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -46,6 +46,7 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
+| `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1899,8 +1900,8 @@ produit) : quatre crans (`config.js > V3D_QUALITES`), chacun contient le précé
   de gabarit qu'eux (jamais sur une bouche, un bassin, un trou). Carrés tenus à 24 m à hauteur d'yeux, 64 m vu d'en
   haut, un par image à l'approche. Pied et tête des parois : assombris dans leur shader ; la tête, pas en vue
   d'édition (plafond caché).
-- **Textures sans répétition** (`_enrichirShader`, `_texBruit`) : sol, ciel et roche mêlent leur motif à lui-même tourné
-  et décalé, par plages, relief compris. Une
+- **Textures sans répétition** (`_enrichirShader`, `_texBruit`) : sol et ciel mêlent leur motif à lui-même tourné et
+  décalé, par plages, relief compris (la roche des parois n'a plus de motif peint : § Roche redessinée). Une
   maçonnerie garde ses joints. Partout, taches larges en coordonnées du plan et bas de murs humides par endroits.
 - **Lampe** (`_allumer`, `_lampeEnrichie`, `LUMIERE`) : carte du faisceau (point chaud, couronne, bord doux), une lumière
   ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`). ⚠️ contrat (décision
@@ -1917,8 +1918,48 @@ produit) : quatre crans (`config.js > V3D_QUALITES`), chacun contient le précé
   3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est
   le remplissage (surtout les textures) ; la densité adaptative (§ Rendu léger) le rattrape. Jamais mesuré sur la carte
   graphique d'un vrai appareil.
-- Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, eau, mouille })`, effet par effet,
-  jamais retenu ; `etat().enrichi`.
+- Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, eau, mouille, roche })`, effet par
+  effet, jamais retenu ; `etat().enrichi`.
+
+### Roche redessinée
+
+`js/vue3dRoche.js`, effet `roche` du rendu enrichi : mêmes contrats (dessin seulement ; en galerie ou à un autre cran,
+ni texture ni ligne de shader, et la roche est la carte peinte). Piliers, fronts, masse non exploitée et blocs d'un
+pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne changent pas.
+
+- ⚠️ contrat (décision produit) : **rien de reconnaissable ne se répète**. Trois textures : la colonne des bancs
+  (1 × 1 024 px, 12,8 m de haut : teinte, dureté, ombre et pente des joints), un grain sans figure (512 px sur 2,2 m,
+  un relief large et le même quatre fois plus serré, `_grain`) et une planche de huit tuiles qui porte tout ce qui a une
+  forme (`_planche`, 1 024 × 512 px). La face est découpée en cases de 1,7 × 2,3 m, décalées d'une colonne à l'autre ;
+  chacune tire sa tuile, son miroir et si ses silex se montrent, et les taches larges la déforment (`_GLSL`).
+- ⚠️ contrat (décision batterie) : **trois lectures de texture par pixel, ni boucle ni éclat**. La roche est mate, silex
+  compris. Une forme de plus se dessine dans la planche ; calculées par pixel, elles coûtaient un quart de l'image.
+- **Bancs** : lus à l'altitude du monde (`_suivreRoche` : altitude du niveau par `KtaGalerie.altitude`), donc à la même
+  hauteur d'un pilier à l'autre, au tournant d'un angle et d'un niveau à l'autre ; ils ondulent d'une dizaine de
+  centimètres avec les taches larges, en coordonnées du plan. Une même colonne pour tous les plans.
+- **Traces d'outil** (`plage`, `coup`) : trois plages par tuile ; chacune tire l'outil (pic ou aiguille, obliques ;
+  lance, presque droite), l'orientation, l'écart et la longueur ; chaque coup, sa place, son travers, sa largeur, sa
+  profondeur, ou son absence. Un coup entre franc et s'éteint, et n'est jamais coupé au bord de sa plage.
+- **Fissures** : sur deux tuiles, de haut en bas, presque droites. **Silex** : un lit de deux à quatre rognons couchés,
+  propre à chaque tuile, montré une fois sur trois.
+- 🩸 Le bord d'une tuile est neutre : à la couture de deux cases, la carte graphique lit la moyenne de la planche.
+- **De loin**, les réductions de la planche effacent les coups : pas de moiré en marchant. **En rasant**, le relief
+  s'adoucit : dans un couloir étroit, serré en travers, il donnerait aux parois l'air d'une écorce.
+- 🩸 Coups et fissures sont en mètres le long de la face : une face y est **d'un seul tenant** (`lot.brise` faux, un
+  pan dans `_prismeRoche`, front maillé d'une pièce), et chaque contour part d'un nombre entier de motifs tiré de son
+  premier sommet (`_plageRoche`) — sinon tous les piliers porteraient les mêmes cases. L'effet qui s'allume refait
+  donc les tuiles une fois, mêmes points, autres coordonnées de texture.
+- 🩸 Tirages par `fract()` de petits nombres, jamais `sin()` : un grand nombre y donne des motifs cassés sur un
+  téléphone.
+- **Bloc de pilier à bras** (`_decalageBloc`, v décalé de 64 motifs) : pierre détachée de son banc, ni joint, ni fissure, ni silex.
+- **Roche mouillée, ombres aux raccords, taches, lampe** : posées après, comme sur la carte peinte. Voisin vu à travers
+  le sol (`_rocheEstompee`) : même roche, sans relief ; vu d'en haut, un voisin garde sa carte peinte.
+- **Coût** (relevé fictif, effet éteint / allumé alternés, carte graphique d'un PC, image de 7 054 × 4 703) : pilier de
+  face 3,60 → 3,67 ms, roche plein écran 3,72 → 3,85 ms, salle 3,40 → 3,49 ms, soit + 2 à + 4 %. Ni appel de dessin ni
+  triangle de plus. Première ouverture + 2 à + 6 % ; les suivantes, + 25 à 50 ms (les textures y sont redessinées).
+  4 Mo de textures, contre celles de la carte peinte, rendues.
+- **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
+  tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
 
 ### Eau et roche mouillée
 
@@ -2870,6 +2911,10 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   WebKit) : reprise des anciens réglages (27 combinaisons), stockage plein, douze passages entre crans vue ouverte
   (image, scène et mémoire d'une ouverture directe, place et greffe gardées), clavier, menu lisible et ≥ 44 px au
   téléphone, sur tablette et au PC, deux thèmes.
+  Roche redessinée (§ 65, `KTA_V3D_SEUL=roche`, Chromium et WebKit) : Moyen et galerie identiques ; répétition mesurée
+  (ressemblance du morceau de paroi le plus répété le long d'un front) ; bancs à la même hauteur sur deux piliers, 4 m
+  plus haut au niveau du dessus ; teinte moyenne gardée, parpaing, butées et marche inchangés ; scintillement en
+  marchant ; voisin en transparence ; mémoire rendue.
   Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
   comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
   inchangées, rive adoucie, aucune tache rose ; pierre mouillée jamais plus claire que sèche, dessous de la surface clair, rien loin de l'eau ;

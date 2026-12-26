@@ -17,9 +17,9 @@
     SOL, SOLEIL, _appareils, _appareilsMs, _bois, _moellons, _vignetteNeuve } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader, _lampeGreffe, _majSolActif, _majVoiles,
-    _matDalle, _matsPente, _nappeEnrichie, _orienterSoleil, _poserVoile;
+    _matDalle, _matsPente, _montre, _nappeEnrichie, _orienterSoleil, _poserVoile;
   V.aLier.push(function () { ({ GABARIT, ORDRE_DALLE, _cleEnrichi, _demonterEnrichi, _enrichirShader,
-    _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _nappeEnrichie, _orienterSoleil,
+    _lampeGreffe, _majSolActif, _majVoiles, _matDalle, _matsPente, _montre, _nappeEnrichie, _orienterSoleil,
     _poserVoile } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -907,12 +907,15 @@
   function _detailler(mat, m, genre) {
     _e.detailles.add(mat);
     mat.onBeforeCompile = function (sh) {
-      if (_hdActif()) _grainer(sh, m);
+      if (_grainDe(genre)) _grainer(sh, m);
       _enrichirShader(sh, genre);
     };
-    mat.customProgramCacheKey = function () { return (_hdActif() ? "kta-grain" : "") + _cleEnrichi(genre); };
+    mat.customProgramCacheKey = function () { return (_grainDe(genre) ? "kta-grain" : "") + _cleEnrichi(genre); };
     return mat;
   }
+
+  // La roche redessinée (vue3dRoche.js) porte son propre grain.
+  function _grainDe(genre) { return _hdActif() && !(genre === "roche" && _montre("roche")); }
 
   function _grainer(sh, m) {
     sh.uniforms.ktaGrain = { value: _texGrain() };

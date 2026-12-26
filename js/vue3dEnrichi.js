@@ -5,9 +5,10 @@
  */
 
 // vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Six effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// textures HD : le rendu enrichi. Sept effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
-// bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, eau et roche mouillée (vue3dHumide.js).
+// bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, eau et roche mouillée (vue3dHumide.js),
+// roche des piliers et des fronts redessinée (vue3dRoche.js).
 // ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
 // n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
@@ -25,7 +26,9 @@
   // Défini dans un fichier chargé après celui-ci : lié à la fin du chargement (V.aLier).
   let _lampeGreffe = V._lampeGreffe;
   let _libererHumide, _mouiller, _suivreHumide;   // vue3dHumide.js
-  V.aLier.push(function () { ({ _lampeGreffe, _libererHumide, _mouiller, _suivreHumide } = V); });
+  let _enrichirRoche, _etatRoche, _libererRoche, _suivreRoche;   // vue3dRoche.js
+  V.aLier.push(function () { ({ _enrichirRoche, _etatRoche, _lampeGreffe, _libererHumide, _libererRoche, _mouiller, _suivreHumide,
+    _suivreRoche } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -42,7 +45,7 @@
   // Lampe : facteur d'intensité (la carte du faisceau retire de la lumière hors du point chaud), pénombre ajoutée,
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
-  const EFFETS = ["occlusion", "textures", "lampe", "parois", "eau", "mouille"];
+  const EFFETS = ["occlusion", "textures", "lampe", "parois", "eau", "mouille", "roche"];
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -73,12 +76,16 @@
     const change = function (k) { return _a(avant, k) !== _a(cle, k); };
     q.actif = actif; q.cle = cle;
     if (cle !== avant) {
-      if (change("textures") || change("occlusion") || change("mouille") || change("eau")) _recompilerEnrichis();
+      if (["textures", "occlusion", "mouille", "eau", "roche"].some(change)) _recompilerEnrichis();
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
       if (!_a(cle, "eau") && !_a(cle, "mouille")) _libererHumide(q);
+      if (!_a(cle, "roche")) _libererRoche(q);
+      else if (change("roche") && e.mats.roche) {   // carte peinte plus lue : rendue, elle remonte d'elle-même au retour
+        [e.mats.roche.map, e.mats.roche.normalMap].forEach(function (t) { if (t) t.dispose(); });
+      }
       if (q.humide) q.humide.vus = null;   // carte refaite : l'effet `eau` seul y mesure les parois
-      if (q.bruit && !["occlusion", "textures", "eau", "mouille"].some(function (k) { return _a(cle, k); })) {
+      if (q.bruit && !["occlusion", "textures", "eau", "mouille", "roche"].some(function (k) { return _a(cle, k); })) {
         q.bruit.dispose(); q.bruit = null;
       }
       e.sale = true;
@@ -99,12 +106,13 @@
     _libererOmbres(q);
     _eteindre(q);
     _libererHumide(q);
+    _libererRoche(q);
     if (q.bruit) q.bruit.dispose();
     e.enrichi = null;
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, eau,
-  // mouille }.
+  // mouille, roche }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
@@ -114,12 +122,14 @@
     return Object.assign({}, q.effets);
   }
 
-  // Après un changement d'effet ou de cran : tuiles refaites seulement si les parois irrégulières viennent ou s'en vont,
-  // ou si `tuiles` l'exige. Rend true si elles l'ont été.
+  // Après un changement d'effet ou de cran : tuiles refaites seulement si les parois irrégulières ou la roche redessinée
+  // (coordonnées de texture d'un seul tenant) viennent ou s'en vont, ou si `tuiles` l'exige. Rend true si elles l'ont été.
   function _apresEnrichi(tuiles) {
-    const e = _e, parois = _a(_enrichi().cle, "parois");
+    const e = _e, avant = _enrichi().cle;
     _majEnrichi();
-    const refaire = !!e.tuiles && (tuiles === true || _montre("parois") !== parois);
+    const refaire = !!e.tuiles && (tuiles === true || ["parois", "roche"].some(function (k) {
+      return _montre(k) !== _a(avant, k);
+    }));
     if (refaire) _refaireTuiles();
     _gererOmbres(true);
     e.sale = true;
@@ -129,15 +139,17 @@
   function _etatEnrichi() {
     const e = _e, q = e.enrichi;
     if (!q) return { actif: false, programmes: 0 };
+    const programmes = (e.renderer.info.programs || []).map(function (p) {
+      return (/kta-enrichi[-a-z]*/.exec(p.cacheKey) || [""])[0];
+    }).filter(Boolean);
     let ombres = 0;
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
     return { actif: q.actif, effets: Object.assign({}, q.effets), ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
-      programmes: (e.renderer.info.programs || []).filter(function (p) {
-        return p.cacheKey.indexOf("kta-enrichi") >= 0;
-      }).length };
+      roche: _etatRoche(), programmes: programmes.length,
+      programmesRoche: programmes.filter(function (k) { return /kta-enrichi-roche(-voisin|[-a-z]*-r)\b/.test(k); }) };
   }
 
   // ── Parois de la scène ────────────────────────────────────────────────────────────────────────────────
@@ -267,9 +279,25 @@
   // au sol : mouillés seulement) ; vide sans effet.
   function _cleEnrichi(genre) {
     const t = _montre("textures") && genre !== "masse", h = _montre("mouille") && genre !== "ciel";
-    const o = _montre("occlusion") && (genre === "roche" || genre === "macon");
-    if (!genre || (!t && !o && !h)) return "";
-    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "");
+    const o = _montre("occlusion") && (genre === "roche" || genre === "macon"), r = _montre("roche") && genre === "roche";
+    if (!genre || (!t && !o && !h && !r)) return "";
+    return "kta-enrichi-" + genre + (t ? "-t" : "") + (o ? "-o" : "") + (h ? "-h" : "") + (r ? "-r" : "");
+  }
+
+  // Taches : le bruit lu deux fois en coordonnées du monde, A sur 17 m et B sur 5,3 m.
+  const LIRE = "vec2 ktaEnP = vKtaEn.xz + vKtaEn.y * vec2( 0.83, -0.61 );\n" +
+    "vec4 ktaEnA = texture2D( ktaEnBruit, ktaEnP / 17.0 );\n" +
+    "vec4 ktaEnB = texture2D( ktaEnBruit, ktaEnP / 5.3 + 0.37 );\n";
+
+  // Position dans la scène et bruit des taches, dans les deux shaders : ce que LIRE lit.
+  function _poserTaches(sh) {
+    sh.uniforms.ktaEnBruit = { value: _texBruit() };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vKtaEn;")
+      .replace("#include <begin_vertex>",
+        "#include <begin_vertex>\nvKtaEn = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>",
+      "#include <common>\nvarying vec3 vKtaEn;\nuniform sampler2D ktaEnBruit;");
   }
 
   // Complète le shader de three.js (vue3dTextures.js > _detailler). Sol, ciel et roche : le motif est mêlé à lui-même,
@@ -279,26 +307,19 @@
   function _enrichirShader(sh, genre) {
     if (!_cleEnrichi(genre)) return;
     const q = _enrichi(), tx = _montre("textures") && genre !== "masse", mur = genre === "roche" || genre === "macon";
-    const occ = mur && _montre("occlusion"), melange = tx && genre !== "macon";
+    const occ = mur && _montre("occlusion"), roche = genre === "roche" && _montre("roche");
+    const melange = tx && genre !== "macon" && !roche;
     const mouille = _montre("mouille") && genre !== "ciel";
-    if (!q.uni) q.uni = { bruit: { value: null }, tete: { value: 1 }, plafond: { value: _e.hauteur } };
-    q.uni.bruit.value = _texBruit();
+    if (!q.uni) q.uni = { tete: { value: 1 }, plafond: { value: _e.hauteur } };
     _majUniformes();
-    sh.uniforms.ktaEnBruit = q.uni.bruit;
     sh.uniforms.ktaEnTete = q.uni.tete;
     sh.uniforms.ktaEnPlafond = q.uni.plafond;
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vKtaEn;")
-      .replace("#include <begin_vertex>",
-        "#include <begin_vertex>\nvKtaEn = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
-    let f = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vKtaEn;\n" +
-      "uniform sampler2D ktaEnBruit;\nuniform float ktaEnTete;\nuniform float ktaEnPlafond;");
+    _poserTaches(sh);
+    let f = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float ktaEnTete;\n" +
+      "uniform float ktaEnPlafond;");
     const demi = genre === "roche";   // bancs couchés : un demi-tour ; sol et ciel : un quart de tour
-    const lire = "vec2 ktaEnP = vKtaEn.xz + vKtaEn.y * vec2( 0.83, -0.61 );\n" +
-      "vec4 ktaEnA = texture2D( ktaEnBruit, ktaEnP / 17.0 );\n" +
-      "vec4 ktaEnB = texture2D( ktaEnBruit, ktaEnP / 5.3 + 0.37 );\n";
     if (melange) {
-      f = f.replace("#include <map_fragment>", lire + "float ktaEnM = smoothstep( 0.44, 0.56, ktaEnA.r * 0.55 + " +
+      f = f.replace("#include <map_fragment>", LIRE + "float ktaEnM = smoothstep( 0.44, 0.56, ktaEnA.r * 0.55 + " +
         "ktaEnB.g * 0.45 );\n#ifdef USE_MAP\n" +
         "vec2 ktaEnUv = " + (demi ? "vec2( 0.37, 0.0 ) - vMapUv" : "vec2( 0.37 - vMapUv.y, vMapUv.x + 0.61 )") + ";\n" +
         "diffuseColor *= mix( texture2D( map, vMapUv ), texture2D( map, ktaEnUv ), ktaEnM );\n#endif");
@@ -308,10 +329,10 @@
         "vec3 ktaEnN = texture2D( normalMap, " + (demi ? "vec2( 0.37, 0.0 ) - vNormalMapUv"
           : "vec2( 0.37 - vNormalMapUv.y, vNormalMapUv.x + 0.61 )") + " ).xyz * 2.0 - 1.0;\n" +
         "mapN = mix( mapN, vec3( " + (demi ? "-ktaEnN.xy" : "ktaEnN.y, -ktaEnN.x") + ", ktaEnN.z ), ktaEnM );"));
-    } else if (tx || mouille) f = f.replace("#include <map_fragment>", lire + "#include <map_fragment>");
+    } else if (tx || mouille || roche) f = f.replace("#include <map_fragment>", LIRE + "#include <map_fragment>");
     let teinte = "";
     if (tx) {
-      teinte += "float ktaEnT = ( ktaEnA.b - 0.5 ) * 0.95 + ( ktaEnB.a - 0.5 ) * 0.45;\n" +
+      if (!roche) teinte += "float ktaEnT = ( ktaEnA.b - 0.5 ) * 0.95 + ( ktaEnB.a - 0.5 ) * 0.45;\n" +
         "diffuseColor.rgb *= 1.0 + " + (genre === "macon" ? "0.34" : "0.42") + " * ktaEnT;\n" +
         "diffuseColor.rgb *= mix( vec3( 1.05, 1.0, 0.93 ), vec3( 0.95, 0.96, 0.98 ), " +
         "smoothstep( 0.3, 0.7, ktaEnA.g ) );\n";
@@ -329,6 +350,7 @@
         "diffuseColor.rgb *= ( 1.0 - 0.38 * ktaEnPied ) * ( 1.0 - 0.58 * ktaEnHaut );\n";
     }
     sh.fragmentShader = f;
+    if (roche) _enrichirRoche(sh);
     if (mouille) teinte += _mouiller(sh, genre);
     sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>",
       "#include <color_fragment>\n{\n" + teinte + "}");
@@ -607,7 +629,7 @@
       const l = Math.hypot(c4[2] - c4[0], c4[3] - c4[1]);
       if (l < 1e-6) return;
       const f = { x: c4[0], z: c4[1], l: l, ux: (c4[2] - c4[0]) / l, uz: (c4[3] - c4[1]) / l, cols: [], pans: [] };
-      const pans = l > BRISE.long * m ? _pansFace([c4[0], c4[1]], [c4[2], c4[3]], y0, y1, m).pans
+      const pans = l > BRISE.long * m && !_montre("roche") ? _pansFace([c4[0], c4[1]], [c4[2], c4[3]], y0, y1, m).pans
         : [[l, cumul / m, 0, 1]];
       cumul += l;
       let s = 0;
@@ -749,6 +771,7 @@
     _majOmbres();
     _majUniformes();
     _suivreHumide();
+    _suivreRoche();
     const l = q.lampe;
     if (!l || !e.vus) return;
     const haut = e.vue === "plongee", T = e.tete.position, M = LUMIERE.renvoiMax;
@@ -770,7 +793,7 @@
     l.renvoi.intensity = haut ? 0 : e.lampe.intensity * LUMIERE.renvoi / (1 + 0.12 * d * d);
   }
 
-  Object.assign(V, { _apresEnrichi, _cleEau, _cleEnrichi, _demonterEnrichi, _eauSansRenvoi, _enrichirShader,
+  Object.assign(V, { LIRE, _apresEnrichi, _cleEau, _cleEnrichi, _demonterEnrichi, _eauSansRenvoi, _enrichirShader,
     _etatEnrichi, _gererOmbres, _lampeEnrichie, _majEnrichi, _montre, _mouillable, _paroisDans, _paroisIrregulieres,
-    _reglerEnrichi, _suivreEnrichi, _texBruit });
+    _poserTaches, _reglerEnrichi, _suivreEnrichi, _texBruit });
 })();

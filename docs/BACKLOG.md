@@ -19,7 +19,7 @@
   lot chacun, cran Élevé : ciel bombé et sol creusé par le passage ; petits cailloux au pied des parois (décor, jamais
   au milieu du passage) ; échelles, portes et grilles en métal rouillé et bois.
   `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: trois lots sur dev, coût cumulé mesuré ·
-  depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages · après: vue3d-roche-redessinee`
+  depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages`
 
 - **Tester sur appareil APRÈS un bump** : un téléphone garde l'ancien JS jusqu'au changement de `CACHE_NAME`. La
   validation iOS/Safari d'un changement de rendu vit dans `docs/RELEASE_GATE.md`.
@@ -42,19 +42,14 @@
 
 - **Vue 3D : cran Élevé à juger sur iPhone et iPad** — sur dev le 26/12/2026. Après essai sur iPhone : reflet de la roche
   dans l'eau et éclat du bas des piliers retirés (trop voyants, trop coûteux), image noire passagère corrigée quand la
-  finesse change. Compteur d'images : Mode Développeur, « Images par seconde en 3D ».
+  finesse change. Roche redessinée ajoutée ensuite. Compteur : Mode Développeur, « Images par seconde en 3D ».
   `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
 - **Vue 3D : murs maçonnés irréguliers** — « partout » demandé par KARMA (25/12/2026) : murs, parpaings, arcs et puits
   un peu bombés, blocs décalés, arêtes usées, sans raccord ouvert ; cran Élevé, visuel seulement.
-  `qui: Claude · action: finir le lot, pousser sur dev si tout est vert, envoyer la planche · fini: sur dev, coût mesuré
+  `qui: Claude · action: intégrer le lot (fini) si l'iPhone tient en Élevé : 25 à 40 % de triangles en plus · fini: sur dev
   · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
-
-- **Vue 3D : roche redessinée** — retenu par KARMA (QCM du 26/12/2026) : bancs de calcaire continus d'un pilier à
-  l'autre, silex, traces d'outils posées une à une à la place des hachures répétées ; cran Élevé.
-  `qui: Claude · action: finir le lot, pousser sur dev si tout est vert, envoyer la planche · fini: sur dev, coût mesuré
-  · depuis: 26/12/2026 · taille: M · lot: roche-redessinee-3d · id: vue3d-roche-redessinee`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
