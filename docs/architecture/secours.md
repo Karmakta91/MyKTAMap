@@ -1556,7 +1556,7 @@ Fonction publique : `SecoursMode.genererBriefingPompiersPDF(scenarioId)` async �
 Carte en tête de page : capture `html2canvas` (`_captureOsmCanvasForBriefing` — Vue OSM ouverte, sinon carte hors
 écran : fond de carte, cadre du plan, équipes GPS) ; liens cliquables OSM / Google Maps en plus. Le fond est celui
 choisi sur l'appareil (OpenStreetMap ou IGN, `vue-osm.md` § Fonds de carte), sans réglage propre au Secours.
-🔒 **Sans la case Vue OSM, en incognito ou hors ligne, la carte hors écran ne pose aucune couche de tuiles** (`_idFondBriefing` →
+🔒 **Sans la case « Fonds de carte », en incognito ou hors ligne, la carte hors écran ne pose aucune couche de tuiles** (`_idFondBriefing` →
 `null`, zéro requête, ni OSM ni IGN) : cadre du plan, étiquette et équipes sur fond blanc. Sous l'image, la légende `secours.surf.osmCaption` (neutre) et, si la capture a un fond,
 `secours.surf.fondCredit` (« Fond de carte : © IGN - Géoplateforme… », tiret simple : Helvetica latin1 de jsPDF).
 L'étiquette « 📍 site » de la carte hors écran porte la classe `kta-secours-osm-etiquette` (`style-secours.css`) :

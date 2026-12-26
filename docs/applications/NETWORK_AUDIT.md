@@ -5,8 +5,8 @@
 > Ce document explique **exactement** ce que l'application fait sur le réseau,
 > **comment vérifier toi-même** que rien ne fuit, et **comment couper les sites
 > extérieurs qu'elle contacte** (les fonds de carte : OpenStreetMap, et l'IGN si
-> tu choisis un de ses fonds ; le BRGM et l'IGN si tu autorises l'outil Sous-sol,
-> visible seulement avec le Mode Développeur).
+> tu choisis un de ses fonds ; le BRGM et l'IGN quand tu lances une recherche dans
+> l'outil Sous-sol, visible seulement avec le Mode Développeur).
 
 ---
 
@@ -18,7 +18,7 @@ sessions, plans ou données personnelles n'est jamais envoyée à un serveur,
 ni à un service tiers. Point final.**
 
 La seule chose que l'app peut dire à un tiers est **un endroit que tu regardes ou que tu cherches** : les
-tuiles de la Vue carte, et la zone tapée dans l'outil Sous-sol (détail plus bas, avec la case pour couper chacun).
+tuiles de la Vue carte, et la zone demandée dans l'outil Sous-sol (détail plus bas, avec la case pour couper chacun).
 
 C'est vérifiable **par toi-même** sans avoir à nous croire sur parole — la
 suite du document t'explique comment.
@@ -102,11 +102,11 @@ envoyé** (réponse : aucune de tes données ; pour l'outil Sous-sol, l'endroit 
 | `<origin>/lang/fr.json`, `<origin>/lang/en.json`, `<origin>/lang/es.json` | `GET` | Au boot (`I18n.init` : fr = fallback + langue active) puis au changement de langue | Charger les dicos de traduction multi-langue (français, anglais, espagnol) | **Aucune** (fichiers statiques same-origin, **network-first** + **cache-buster `?v=<build>`** — l'URL porte la version de build pour un dico frais après mise à jour ; fallback cache précaché si offline ; lecture seule) |
 | `<origin>/ping.html` | `GET` (same-origin, body lu) | Avant un reset complet, avant un Force update, avant ouverture Vue carte | Tester Internet + santé serveur MyKTAMap (DNS / SSL / Nginx, body attendu `"OK"`) | **Aucune** (GET sans paramètres, pas de cookies via `credentials: "omit"`, same-origin) |
 | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `GET` | Quand la **Vue carte** s'affiche pour un plan calibré GPS — widget de l'accueil (dès son chargement, sans clic), fenêtre Vue carte du Mode Secours, ou **fond OSM sous le plan** allumé à la main (bouton 🌍 du mode plan). **Active par défaut**, désactivable dans ⚙️ Configuration | Afficher les tuiles d'OpenStreetMap en fond du plan calibré GPS | **Aucune** (cookies omis, juste les coordonnées géographiques `{z}/{x}/{y}` de la tuile, anonymisé par CDN OSM) |
-| `https://data.geopf.fr/wmts?…&LAYER=…&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}` | `GET` | **Seulement si tu choisis un fond IGN** (« IGN – photos aériennes » ou « IGN – plan », dans le panneau du bouton 🌍 ou le bandeau de la Vue carte), puis aux mêmes moments que la ligne OpenStreetMap ci-dessus. Coupé par la même case 🗺️ Vue carte et par le mode incognito ; **jamais hors ligne** | Afficher les photos aériennes ou le plan de l'IGN (Géoplateforme) en fond du plan calibré GPS | **Aucune** (cookies omis, juste la couche et les coordonnées `{z}/{x}/{y}` de la tuile, comme pour OSM) |
-| `https://geoservices.brgm.fr/<service>?SERVICE=WFS&…&TYPENAMES=…&BBOX=…` (`<service>` = `geologie`, `odmgm` ou `risques`) | `GET` | **Outil Sous-sol seulement** (visible avec le Mode Développeur), **après ton accord**, quand tu lances une recherche : une requête par calque (4), plus une par tranche de 1 000 points (5 au plus par calque). Coupé par la case **Sous-sol** et par le mode incognito | Lire les données publiques du sous-sol autour d'un lieu : forages et puits, carrières et mines fermées, mouvements de terrain, cavités | **La zone cherchée** : un rectangle autour du centre et du rayon choisis, arrondi au millième de degré (une centaine de mètres). Ni cookie, ni page d'origine détaillée, rien de tes plans |
-| `https://data.geopf.fr/geocodage/search?q=…&type=municipality&limit=5` | `GET` | **Outil Sous-sol seulement**, après ton accord, quand tu cherches un nom de ville (jamais pendant la frappe) | Trouver la position de la ville | **Le texte tapé** |
+| `https://data.geopf.fr/wmts?…&LAYER=…&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}` | `GET` | **Seulement si tu choisis un fond IGN** (« IGN – photos aériennes » ou « IGN – plan », dans le panneau du bouton 🌍 ou le bandeau de la Vue carte), puis aux mêmes moments que la ligne OpenStreetMap ci-dessus. Coupé par la même case **Fonds de carte** et par le mode incognito ; **jamais hors ligne** | Afficher les photos aériennes ou le plan de l'IGN (Géoplateforme) en fond du plan calibré GPS | **Aucune** (cookies omis, juste la couche et les coordonnées `{z}/{x}/{y}` de la tuile, comme pour OSM) |
+| `https://geoservices.brgm.fr/<service>?SERVICE=WFS&…&TYPENAMES=…&BBOX=…` (`<service>` = `geologie`, `odmgm` ou `risques`) | `GET` | **Outil Sous-sol seulement** (visible avec le Mode Développeur), seulement **quand tu lances une recherche** (« Chercher ici », « Chercher autour du plan », une ville, un point) : une requête par calque (4), plus une par tranche de 1 000 points (5 au plus par calque). Coupé par la case **Outil Sous-sol** et par le mode incognito | Lire les données publiques du sous-sol autour d'un lieu ou d'un plan calé : forages et puits, carrières et mines fermées, mouvements de terrain, cavités | **La zone cherchée** : un rectangle autour du centre et du rayon choisis, arrondi au millième de degré (une centaine de mètres). Sur un plan, un rectangle élargi et arrondi à environ 2 km, pas l'emprise du plan. Ni cookie, ni page d'origine détaillée, rien de tes plans |
+| `https://data.geopf.fr/geocodage/search?q=…&type=municipality&limit=5` | `GET` | **Outil Sous-sol seulement**, quand tu cherches un nom de ville (jamais pendant la frappe) | Trouver la position de la ville | **Le texte tapé** |
 | `https://data.geopf.fr/geocodage/search?q=mairie&index=poi&citycode=…&limit=10` | `GET` | **Outil Sous-sol seulement**, juste après la ligne précédente, pour la ville retenue | Centrer la recherche sur la mairie plutôt que sur le milieu de la commune | **Le code de la commune trouvée** |
-| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, après ton accord, quand tu touches « Altitude du sol » dans une fiche | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m) |
+| `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres) |
 | `blob:<origin>/<uuid>` | `GET` | Chargement des tuiles V2 d'un plan tuilé | Déréférencer une tuile JPEG depuis le ZIP **déjà en mémoire** dans le navigateur | **Aucune** (blob URL = référence locale au navigateur, ne sort pas) |
 | `data:<mime>;base64,...` | `GET` | Icônes SVG inline, certains exports | Déréférencer une donnée encodée en base64 **dans le code de l'app** | **Aucune** (data URL = pas de fetch réseau réel) |
 
@@ -182,7 +182,7 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
 1. **Le plan a un georef GPS** (saisi via générateur avancé OU via Réglages
    map mode → Géoréférencement). Sans georef, le bouton 🌍 du mode plan est
    grisé et le fond OSM ne peut pas s'allumer.
-2. **L'utilisateur n'a pas désactivé la Vue carte** dans ⚙️ Configuration
+2. **L'utilisateur n'a pas décoché « Fonds de carte »** dans ⚙️ Configuration
    home. **Active par défaut** (un bandeau le signale au premier usage),
    persisté en `localStorage` sous la clé `myktamap_osm_view_opt_in` :
    un refus (« 0 ») est mémorisé et n'est jamais réécrasé.
@@ -195,8 +195,8 @@ un fond IGN**, `data.geopf.fr` (voir « À propos des fonds IGN » plus bas),
      tuiles qui couvrent la vue sont demandées, jamais au-delà du zoom 19
      (au-delà, la tuile 19 est agrandie). Hors ligne : **aucune requête**,
      le fond reste vide.
-     Refusé avec un message si la Vue carte est coupée ou en incognito ;
-     couper la Vue carte pendant qu'il est affiché l'éteint.
+     Refusé avec un message si « Fonds de carte » est décochée ou en incognito ;
+     la décocher pendant qu'il est affiché l'éteint.
    - **Modale Vue carte full-screen** (Mode Secours : bouton 🌍 du scénario,
      capture du briefing PDF). Couvre les tuiles plan V2 projetées + POI +
      Tracker + Roads + Iti + Zones + Structures. Si la modale ne peut pas
@@ -293,8 +293,9 @@ Géoplateforme de l'IGN (`data.geopf.fr`, service WMTS public, sans clé).
 - **Aucune requête IGN tant que tu ne choisis pas un fond IGN.** Le choix
   est retenu sur l'appareil (`localStorage`, clé `myktamap_fond_carte_v1`),
   pour toutes les cartes ; il n'est ni envoyé ni exporté.
-- **Mêmes portes qu'OpenStreetMap** : case 🗺️ Vue carte décochée ou mode
-  incognito, aucune tuile IGN n'est demandée non plus.
+- **Mêmes portes qu'OpenStreetMap** : case « Fonds de carte » décochée ou mode
+  incognito, aucune tuile IGN n'est demandée non plus. Cette case ne coupe pas les
+  villes ni les altitudes que l'IGN donne à l'outil Sous-sol : lui a sa propre case.
 - **Couverture France** : hors couverture, le serveur IGN répond « pas de
   tuile » ; l'app demande alors la tuile OpenStreetMap à la place, et
   l'attribution OpenStreetMap s'affiche à côté de celle de l'IGN.
@@ -303,9 +304,9 @@ Géoplateforme de l'IGN (`data.geopf.fr`, service WMTS public, sans clé).
 - Ce qui part : la couche et les coordonnées de la tuile (comme pour OSM),
   l'IP et l'en-tête standard du navigateur. Rien du plan.
 
-Si tu préfères ne contacter aucun service tiers, **décoche la case 🗺️ Vue carte** (elle est activée par
-défaut) : l'app ne contacte alors plus que son propre serveur, tant que tu n'as pas autorisé l'outil Sous-sol
-(cf. « Couper les sites extérieurs »).
+Si tu préfères ne contacter aucun service tiers, **décoche « Fonds de carte »** (activée par
+défaut) : l'app ne contacte alors plus que son propre serveur, sauf si tu lances une recherche dans l'outil Sous-sol,
+qui a sa propre case (cf. « Couper les sites extérieurs »).
 
 ### Sources et licences des données de carte
 
@@ -320,26 +321,33 @@ les touches : l'app ne contacte pas ces sites d'elle-même.
 
 ### À propos de l'outil Sous-sol `geoservices.brgm.fr` et `data.geopf.fr`
 
-L'outil **Sous-sol** montre, sur la carte de l'accueil, ce que les bases publiques connaissent autour d'un lieu :
+L'outil **Sous-sol** montre, sur la carte de l'accueil et sur un plan géoréférencé, ce que les bases publiques connaissent autour d'un lieu :
 forages et puits, carrières et mines fermées, mouvements de terrain, cavités (BRGM), avec l'altitude du sol (IGN).
 **Il n'est visible qu'avec le Mode Développeur** pour l'instant : sans ce mode, il n'apparaît pas et ne peut rien
 envoyer.
 
-- **Rien ne part sans ton accord.** Avant le tout premier envoi, une fenêtre cite les deux domaines et dit ce qui
-  part. Refusée, ou case **Sous-sol** décochée dans ⚙️ Configuration → 🔒 Confidentialité & Audit : **aucune requête**,
-  l'outil n'ouvre plus que les zones déjà gardées. Mode incognito : l'outil est fermé, zones gardées comprises.
-- **Ce qui part au BRGM** : la zone cherchée, sous forme d'un rectangle arrondi au millième de degré. On peut en
-  déduire le centre de ta recherche à une centaine de mètres près, et son rayon (1, 3 ou 5 km).
+- **L'outil est autorisé d'office, mais rien ne part sans un geste de ta part.** Ouvrir l'outil, déplacer la carte,
+  changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche ou le bouton « Altitude du sol » envoient ;
+  ce qui part et à qui est écrit à l'écran avant.
+- **Pour l'interdire** : décoche **Outil Sous-sol** dans ⚙️ Configuration → 🔒 Confidentialité & Audit. **Aucune
+  requête** ensuite, l'outil n'ouvre plus que les zones déjà gardées, et aucune mise à jour ne revient sur ton refus.
+  Mode incognito : l'outil est fermé, zones gardées comprises.
+- **Ce qui part au BRGM depuis l'accueil** : la zone cherchée, sous forme d'un rectangle arrondi au millième de degré.
+  On peut en déduire le centre de ta recherche à une centaine de mètres près, et son rayon (1, 3 ou 5 km).
+- **Ce qui part au BRGM depuis un plan** : un rectangle plus grand que le plan (au moins 700 m de plus de chaque côté),
+  calé sur une grille fixe d'environ 2 km. Il dit **le secteur** où se trouve ton plan, pas l'endroit exact ni sa forme.
+  Le nom, l'image et les points du plan ne partent pas. Si le secteur lui-même doit rester secret, ne lance pas la
+  recherche.
 - **Ce qui part à l'IGN** : le nom de ville tapé, quand tu lances la recherche ; le point dont tu demandes l'altitude,
-  quand tu touches le bouton.
+  quand tu touches le bouton (arrondi à une dizaine de mètres sur un plan).
 - **Aux deux, comme pour toute requête** : ton adresse IP, l'en-tête standard du navigateur et l'adresse du site
   (`https://myktamap.fr`, en-tête `Origin`). Les cookies sont omis, et la réponse ne peut pas en déposer.
 - **Ce qui ne part jamais** : tes plans, tes relevés, ta session. L'outil ne lit pas ta position GPS.
-- ⚠️ **« L'endroit affiché » et « Chercher ici » envoient l'endroit montré par la carte.** Si elle est centrée sur un
+- ⚠️ **Sur l'accueil, « Chercher ici » envoie le cercle montré par la carte.** Si elle est centrée sur un
   de tes plans, ou sur toi après « Ma position », c'est ce lieu que le BRGM reçoit. Un nom de ville envoie moins.
 - **Ce qui reste sur l'appareil** : rien d'automatique. Le bouton d'enregistrement garde une zone (lieu, date, points
-  reçus) dans la base locale `myktamap_sous_sol` ; la fenêtre de l'outil montre la liste, le poids et un bouton pour
-  supprimer chaque zone. « 💥 Tout réinitialiser » efface la base entière. Ta réponse à la question d'accord est dans
+  reçus ; depuis un plan, le rectangle élargi, sans nom ni identifiant du plan) dans la base locale `myktamap_sous_sol` ; la fenêtre de l'outil montre la liste, le poids et un bouton pour
+  supprimer chaque zone. « 💥 Tout réinitialiser » efface la base entière. L'état de la case est dans
   `localStorage`, clé `myktamap_sous_sol_opt_in_v1`.
 - **Le service worker n'y touche pas** : ces réponses ne sont jamais rangées dans le cache de l'app.
 - **Vérifier** : 📋 le journal réseau montre ces requêtes (ce sont des `fetch`), F12 → Réseau aussi. Une recherche par
@@ -414,23 +422,26 @@ Méthode 1. Tu peux le lire en intégralité pour comprendre la mécanique.
 
 ---
 
-## 🗺️ Couper les sites extérieurs : les cases Vue carte et Sous-sol
+## 🗺️ Couper les sites extérieurs : les cases Fonds de carte et Outil Sous-sol
 
 L'app n'envoie **aucune** de tes données. Toutes ses requêtes vont vers
 **son propre serveur** — sauf les **fonds de carte** : OpenStreetMap
 (`tile.openstreetmap.org`) et, seulement si tu choisis un fond IGN, la Géoplateforme de l'IGN (`data.geopf.fr`) — et
-l'**outil Sous-sol** (BRGM et IGN), si tu l'as autorisé. Ce
-sont les seuls tiers que l'app contacte. La case Vue carte est **activée PAR DÉFAUT** :
+l'**outil Sous-sol** (BRGM et IGN), quand tu y lances une recherche. Ce
+sont les seuls tiers que l'app contacte. Il y a **une case par usage**, chacune **activée PAR DÉFAUT**. Pour les fonds :
 sans geste de ta part, l'accueil affiche ce fond (et contacte donc `tile.openstreetmap.org`) dès qu'un plan calé sur la
-carte est présent. Une case suffit à le couper :
+carte est présent. Pour couper :
 
 1. **Page d'accueil → ⚙️ Configuration**
 2. Section **🔒 Confidentialité & Audit**
-3. Décoche **🗺️ Vue carte (OpenStreetMap et IGN)**
-4. Avec le Mode Développeur, décoche aussi **Sous-sol (BRGM et IGN)** si tu l'avais cochée (elle ne l'est jamais
-   d'office ; Mode Développeur éteint, l'outil est coupé de lui-même)
+3. Décoche **Fonds de carte** (OpenStreetMap, ou l'IGN si tu choisis un de ses fonds)
+4. Avec le Mode Développeur, décoche aussi **Outil Sous-sol** (BRGM pour les points, IGN pour les villes et les
+   altitudes). Mode Développeur éteint, la case n'est pas montrée et l'outil est coupé de lui-même
 
-Décochée, la case coupe tous les fonds de carte (OpenStreetMap comme IGN) : ni le widget de
+⚠️ L'IGN sert aux deux usages : décocher « Fonds de carte » ne l'empêche pas de répondre à l'outil Sous-sol, et
+inversement.
+
+Décochée, la case « Fonds de carte » coupe tous les fonds de carte (OpenStreetMap comme IGN) : ni le widget de
 l'accueil, ni la modale Vue carte, ni le fond sous le plan, ni la carte du briefing pompiers du Mode
 Secours ne chargent de tuile (le PDF garde le cadre du plan et les équipes sur fond blanc). Ton refus est mémorisé et
 **aucune mise à jour ne revient dessus**. Le **mode incognito** coupe lui
@@ -449,7 +460,7 @@ préchargement des tuiles OSM, retiré depuis. Ses autres blocages
 annoncés — Vue carte, widget de l'accueil, Mode Secours, réparation
 automatique du cache — **ne fonctionnaient pas**, et l'affichage des tuiles
 OSM, fait par des images, lui échappait de toute façon. Comme tout le reste
-du trafic de l'app va vers son propre serveur, les cases 🗺️ Vue carte et Sous-sol
+du trafic de l'app va vers son propre serveur, les cases « Fonds de carte » et « Outil Sous-sol »
 font ce travail — et elles, fonctionnent. Mieux vaut une case qui coupe vraiment
 qu'un mode qui rassure à tort.
 
@@ -480,7 +491,7 @@ Tu peux vérifier la CSP appliquée :
 
 La directive clé est `connect-src 'self' blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://geoservices.brgm.fr https://data.geopf.fr` — le
 navigateur n'acceptera pas d'envoyer des données ailleurs. OpenStreetMap ne sert que les images du fond de la
-Vue carte ; les deux derniers domaines ne servent qu'à l'outil Sous-sol, après ton accord. Un serveur dont la
+Vue carte ; les deux derniers domaines ne servent qu'à l'outil Sous-sol, quand tu y lances une recherche. Un serveur dont la
 configuration ne les cite pas encore bloque simplement cet outil, qui le dit. Les images des fonds IGN sont permises
 par `img-src` (`https://data.geopf.fr`) : une image ne peut rien emporter que l'adresse de la tuile.
 
@@ -598,8 +609,8 @@ navigateur. Tu peux les inspecter et les supprimer toi-même via `F12` :
 | **IndexedDB → `myktamap_crashes`** | Crash reports OOM (archive auto FIFO 5) | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_profile`** | Surnom + photo profil utilisateur (1 seule entry `id="me"`, schema v1). Photo en Blob IDB, compressée canvas (max 512px JPEG q88). Jamais transmise. | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_osm_tiles`** | N'existe plus. Une ancienne version y gardait des tuiles OpenStreetMap ; l'app supprime cette base à l'ouverture et prévient si elle contenait des tuiles. | F12 → Application → IndexedDB (absente) |
-| **localStorage → `myktamap_sous_sol_opt_in_v1`** | Ta réponse pour l'outil Sous-sol : `"1"` autorisé, `"0"` refusé, absente = jamais demandé. **Local pur, jamais transmis.** | F12 → Application → Local Storage |
-| **IndexedDB → `myktamap_sous_sol`** | Zones de l'outil Sous-sol que **tu** as gardées hors ligne (object store `zones`) : lieu cherché, rayon, date, points publics reçus du BRGM. Quelques Ko à quelques Mo par zone, poids affiché dans la fenêtre de l'outil, où chaque zone se supprime. Jamais relue en incognito. **Local pur, jamais transmis.** | F12 → Application → IndexedDB |
+| **localStorage → `myktamap_sous_sol_opt_in_v1`** | La case « Outil Sous-sol » : `"1"` cochée, `"0"` décochée (jamais réécrasé), absente = cochée d'office. **Local pur, jamais transmis.** | F12 → Application → Local Storage |
+| **IndexedDB → `myktamap_sous_sol`** | Zones de l'outil Sous-sol que **tu** as gardées hors ligne (object store `zones`) : lieu cherché et rayon, ou rectangle élargi d'un plan (sans son nom), date, points publics reçus du BRGM. Quelques Ko à quelques Mo par zone, poids affiché dans la fenêtre de l'outil, où chaque zone se supprime. Jamais relue en incognito. **Local pur, jamais transmis.** | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_journal`** | Le Carnet : archive de tes sorties (object store `sorties`, schema v1). Une entrée = `{id, type: "terrain"|"bureau", planId, planName, startedAt, endedAt, activeMs, distM, ajouts, levels, photoIds, track, note}` — **métadonnées + tracé décimé + REFS de photos**, jamais d'image copiée. ~2 à 8 Ko par sortie, purge FIFO au-delà de 500 sorties. **Local pur, jamais transmis** (aucun code réseau dans `js/journal.js`). Effaçable sortie par sortie (fiche → 🗑️) ou via « 💥 Tout réinitialiser ». | F12 → Application → IndexedDB |
 | **IndexedDB → `myktamap_histoire_pdfs`** (**multi-documents**) | Documents PDF du Mode Histoire que **tu** importes (récit, plan scanné, article…). **Jusqu'à 10 documents par plan** (store `pdfs` v2, keyPath `id` + index `by_plan` — migration auto des plans qui n'avaient qu'un PDF, aucun PDF perdu), avertissement au-delà de 25 Mo cumulés, refus au-delà de 100 Mo. **Local pur, jamais transmis.** Comptée dans « Stockage ». | F12 → Application → IndexedDB |
 | **Cache Storage** | Assets PWA pour le mode hors-ligne. Les fichiers d'un add-on (jeu de la vue 3D) n'y entrent qu'à son premier lancement (cache `myktamap-addons`, gardé aux mises à jour) : rien d'un jeu n'est téléchargé tant qu'on ne le lance pas. Même origine, aucun tiers | F12 → Application → Cache Storage |
