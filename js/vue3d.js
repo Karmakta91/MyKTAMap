@@ -60,7 +60,8 @@
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
 //   vue3dEnrichi.js (cran « Élevé » : ombres aux raccords, taches, lampe, roche irrégulière),
-//   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (cran « Élevé » : roche redessinée),
+//   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (de même : roche redessinée),
+//   vue3dMacon.js (de même : maçonneries irrégulières),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -84,6 +85,8 @@
   };
 
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
+  let MACON_MS, _finirMacon;   // vue3dMacon.js
+  V.aLier.push(function () { ({ MACON_MS, _finirMacon } = V); });
   let GABARIT, _aleaGraine, _altitudeVoisin, _annoncerNiveau, _appelGreffe, _appliquerPortee, _appliquerRendu,
     _bassinsDuNiveau, _bordEau, _casesAnneau, _cielBassin, _cotesBord, _eauCouvre, _eauDecoupe, _eauxSousDebouche,
     _horsEaux, _majEau, _portionsPan,
@@ -3130,7 +3133,7 @@
     if (k.av || k.ar || k.tg || k.td || k.ga || k.dr) return true;
     if ((e.stick && e.stick.m > 0) || e.geste || e.chute || e.atterri) return true;
     if (e.survol && !e.survol.pause) return true;
-    if (e.tuilesReste || e.voisinsReste) return true;
+    if (e.tuilesReste || e.voisinsReste || e.maconReste) return true;
     if (e.donnees.signal && !_traceEnCours()) return true;
     if (e.greffe) return true;
     return _miniCarteAttend() || _guidageAttend();
@@ -3306,6 +3309,7 @@
       _gererVoisins(false);
       _gererVolumes();
     } else e.construitesImage = 0;
+    if (e.maconReste) _finirMacon(MACON_MS);
     _majBandeauNiveau(ts);
     _majEquipe();
     _publierPosition();

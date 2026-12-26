@@ -1669,7 +1669,8 @@
   }
 
   // Relevé (checkup) : ce qu'on VOIT le long d'un rayon parti de (x, y px ; y0 m, repère du niveau de la scène) vers
-  // `dir` [dx, dy, dz] (vers le haut par défaut) → { vu: { y, dist, mat, voisin } | null, faces : les 6 premières }.
+  // `dir` [dx, dy, dz] (vers le haut par défaut) → { vu: { y, dist, mat, voisin, u (texture) } | null,
+  // faces : les 6 premières }.
   // Le gabarit est rejoué : une bouche ou un trou traversé par le rayon masque, sur lui, les matériaux qui testent son
   // bit (c'est ce que fait l'écran pour le pixel de ce rayon) ; une face tournée du mauvais côté ne compte pas.
   function rayon(x, y, y0, dir) {
@@ -1714,7 +1715,7 @@
       let v = null;
       for (let q = h.object; q && v === null; q = q.parent) if (q.userData.voisin !== undefined) v = q.userData.voisin;
       return { y: +h.point.y.toFixed(3), dist: +h.distance.toFixed(3), mat: nomMat(h.object.material),
-        famille: h.object.userData.famille || null, voisin: v };
+        famille: h.object.userData.famille || null, voisin: v, u: h.uv ? h.uv.x : null };
     });
     return { vu: faces[0] || null, faces: faces.slice(0, 6), bits: bits };
   }

@@ -40,11 +40,6 @@
   `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
-- **Vue 3D : murs maçonnés irréguliers** — « partout » demandé par KARMA (25/12/2026) : murs, parpaings, arcs et puits
-  un peu bombés, blocs décalés, arêtes usées, sans raccord ouvert ; cran Élevé, visuel seulement.
-  `qui: Claude · action: intégrer le lot (fini) si l'iPhone tient en Élevé : 25 à 40 % de triangles en plus · fini: sur dev
-  · depuis: 25/12/2026 · taille: M · lot: irregulier-partout-3d · id: vue3d-irregulier-partout`
-
 - **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lot 1 fait (carte de l'accueil et tuile
   Outils, Mode Développeur seulement) ; marche sur le pro (essai du 26/12/2026). Restent la CSP de dev et de
   myktamap.fr, l'ouverture à tous (`OUVERT_A_TOUS`) et le lot 2, mode plan : `docs/ETUDE_SOUS_SOL.md`.

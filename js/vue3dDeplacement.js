@@ -36,8 +36,8 @@
     _majRechercheHaut, _majRepere, _objetAuPoint, _outilArme, _ouvrirFiche, _ouvrirFicheObjet, _panneauVise,
     _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
     _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
-  let _gererOmbres, _majEnrichi, _suivreEnrichi;   // vue3dEnrichi.js
-  V.aLier.push(function () { ({ _gererOmbres, _majEnrichi, _suivreEnrichi } = V); });
+  let _gererOmbres, _majEnrichi, _montre, _suivreEnrichi;   // vue3dEnrichi.js
+  V.aLier.push(function () { ({ _gererOmbres, _majEnrichi, _montre, _suivreEnrichi } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -243,6 +243,7 @@
     if (construites) e.msTuiles += performance.now() - t0;
     e.construitesImage = construites;
     e.tuilesReste = reste;
+    if (_montre("macon")) e.maconReste = true;   // tuiles neuves ou montrées de nouveau (vue3dMacon.js > _finirMacon)
     _gererOmbres(tout);
   }
 

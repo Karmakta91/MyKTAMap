@@ -5,10 +5,10 @@
  */
 
 // vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Sept effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// textures HD : le rendu enrichi. Huit effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
-// bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, eau et roche mouillée (vue3dHumide.js),
-// roche des piliers et des fronts redessinée (vue3dRoche.js).
+// bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
+// roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js).
 // ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
 // n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
@@ -25,6 +25,9 @@
     _refaireTuiles } = V;
   // Défini dans un fichier chargé après celui-ci : lié à la fin du chargement (V.aLier).
   let _lampeGreffe = V._lampeGreffe;
+  let ARC;   // vue3dObjets.js
+  let _etatMacon;   // vue3dMacon.js
+  V.aLier.push(function () { ({ ARC, _etatMacon } = V); });
   let _libererHumide, _mouiller, _suivreHumide;   // vue3dHumide.js
   let _enrichirRoche, _etatRoche, _libererRoche, _suivreRoche;   // vue3dRoche.js
   V.aLier.push(function () { ({ _enrichirRoche, _etatRoche, _lampeGreffe, _libererHumide, _libererRoche, _mouiller, _suivreHumide,
@@ -45,7 +48,7 @@
   // Lampe : facteur d'intensité (la carte du faisceau retire de la lumière hors du point chaud), pénombre ajoutée,
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
-  const EFFETS = ["occlusion", "textures", "lampe", "parois", "eau", "mouille", "roche"];
+  const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche"];
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -111,8 +114,8 @@
     e.enrichi = null;
   }
 
-  // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, eau,
-  // mouille, roche }.
+  // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
+  // eau, mouille, roche }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
@@ -127,7 +130,7 @@
   function _apresEnrichi(tuiles) {
     const e = _e, avant = _enrichi().cle;
     _majEnrichi();
-    const refaire = !!e.tuiles && (tuiles === true || ["parois", "roche"].some(function (k) {
+    const refaire = !!e.tuiles && (tuiles === true || ["parois", "macon", "roche"].some(function (k) {
       return _montre(k) !== _a(avant, k);
     }));
     if (refaire) _refaireTuiles();
@@ -146,6 +149,7 @@
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
     return { actif: q.actif, effets: Object.assign({}, q.effets), ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
+      macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
       roche: _etatRoche(), programmes: programmes.length,
@@ -190,7 +194,9 @@
   }
 
   // Parois prises dans un rectangle (m) → [[x0, z0, x1, z1]] : structures du niveau et parois des tubes (mixte).
-  // `o` facultatif : { zones : contours des zones en volume compris, sauf(contour) : contours écartés }.
+  // `o` facultatif : { zones : contours des zones en volume compris, sauf(contour) : contours écartés, contours :
+  // liste qui reçoit les contours fermés (m), dont les faces ne sont alors pas rendues, sansTubes : structures et
+  // zones seules, arcs : liste qui reçoit les arcs }.
   function _paroisDans(x0, z0, x1, z1, o) {
     const e = _e, sc = e.sc, out = [], vus = new Set(), L = _lignesScene(), c = L.c, G = e.volumes && e.volumes.cases;
     const poser = function (a, b, d, f) {
@@ -208,11 +214,12 @@
         const k = i + "," + j;
         if (G) (G.get(k) || []).forEach(contour);
         (L.cases.get(k) || []).forEach(function (x) {
+          if (o && o.arcs && x.o.type === "arc" && o.arcs.indexOf(x.o) < 0) o.arcs.push(x.o);
           if (x.ligne || (o && o.zones)) _contoursDe(x).forEach(contour);
         });
       }
     }
-    if (e.mixte) {
+    if (e.mixte && !(o && o.sansTubes)) {
       e.mixte.piecesPres(x0 * sc, z0 * sc, x1 * sc, z1 * sc).forEach(function (i) {
         e.mixte.paroisDe(i).forEach(function (s) { poser(s[0] / sc, s[1] / sc, s[2] / sc, s[3] / sc); });
       });
@@ -566,8 +573,9 @@
     return r.length < 2 ? "" : r.length + "," + r[0][0].toFixed(3) + "," + r[0][1].toFixed(3) + "," + r[1][0].toFixed(3);
   }
 
-  // Ce qui touche les contours `rings` (m) → { segs: [[x0, z0, x1, z1]], ronds: [[x, z, r]] }.
-  function _ancresDe(rings) {
+  // Ce qui touche les contours `rings` (m) → { segs: [[x0, z0, x1, z1]], ronds: [[x, z, r]] }. Un piédroit d'arc s'y
+  // adosse sur toute sa profondeur. `sansTubes` : la paroi est celle d'un tube, les autres tubes ne la touchent pas.
+  function _ancresDe(rings, sansTubes) {
     const e = _e, M = PAROI.ancre + 0.1, miens = new Set();
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     rings.forEach(function (r) {
@@ -577,10 +585,21 @@
       });
     });
     x0 -= M; z0 -= M; x1 += M; z1 += M;
-    const segs = _paroisDans(x0, z0, x1, z1, { zones: true, sauf: function (r) { return miens.has(_cleRing(r)); } });
+    const arcs = [], segs = _paroisDans(x0, z0, x1, z1, { zones: true, sansTubes: sansTubes === true, arcs: arcs,
+      sauf: function (r) { return miens.has(_cleRing(r)); } });
     const ronds = (e.volPassages || []).filter(function (v) {
       return v.cx + v.r > x0 && v.cx - v.r < x1 && v.cz + v.r > z0 && v.cz - v.r < z1;
     }).map(function (v) { return [v.cx, v.cz, v.r]; });
+    if (_montre("macon")) arcs.forEach(function (s) {   // trois lignes en travers, prolongées : de paroi à paroi
+      for (let i = 0; i + 1 < s.points.length; i++) {
+        const a = s.points[i], b = s.points[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const ux = (b.x - a.x) / l, uz = (b.y - a.y) / l;
+        [-1, 0, 1].forEach(function (k) {
+          const d = k * ARC.prof / 2, x = -uz * d, z = ux * d;
+          segs.push([a.x / e.sc + x - ux, a.y / e.sc + z - uz, b.x / e.sc + x + ux, b.y / e.sc + z + uz]);
+        });
+      }
+    });
     return { segs: segs, ronds: ronds };
   }
 
@@ -793,7 +812,7 @@
     l.renvoi.intensity = haut ? 0 : e.lampe.intensity * LUMIERE.renvoi / (1 + 0.12 * d * d);
   }
 
-  Object.assign(V, { LIRE, _apresEnrichi, _cleEau, _cleEnrichi, _demonterEnrichi, _eauSansRenvoi, _enrichirShader,
-    _etatEnrichi, _gererOmbres, _lampeEnrichie, _majEnrichi, _montre, _mouillable, _paroisDans, _paroisIrregulieres,
-    _poserTaches, _reglerEnrichi, _suivreEnrichi, _texBruit });
+  Object.assign(V, { LIRE, _ancresDe, _apresEnrichi, _bruit3, _cleEau, _cleEnrichi, _demonterEnrichi, _doux,
+    _eauSansRenvoi, _enrichirShader, _etatEnrichi, _gererOmbres, _jusquA, _lampeEnrichie, _libreDe, _majEnrichi, _montre,
+    _mouillable, _paroisDans, _paroisIrregulieres, _poserTaches, _reglerEnrichi, _rubansLigne, _suivreEnrichi, _texBruit });
 })();

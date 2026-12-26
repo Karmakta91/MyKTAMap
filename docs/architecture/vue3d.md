@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Treize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -47,6 +47,7 @@ Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, rive, teinte, pierre assombrie (§ Eau et roche mouillée) | 259 | 16 |
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
+| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1908,8 +1909,8 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   ponctuelle faible au bout du faisceau pour la lumière renvoyée (cinq rayons au sol, `_jusquA`). ⚠️ contrat (décision
   produit) : pas de poussière en suspension. Luminosité et ouverture restent celles des curseurs. 🩸 L'eau brille :
   l'éclat des lampes ponctuelles y est ôté (`_eauSansRenvoi`), sinon la lumière renvoyée y pose une tache rose.
-- **Parois irrégulières** (`_paroisIrregulieres`, `PAROI`) : piliers et fronts en roche seulement ; mur, mur en ligne,
-  arc, pilier à bras, puits et portails restent droits. Creux de 0 à 10 cm, au plus 30 % de l'épaisseur ; nul au sol,
+- **Parois irrégulières** (`_paroisIrregulieres`, `PAROI`) : piliers et fronts en roche seulement ; ce qui est bâti a
+  son propre relief (§ Maçonneries irrégulières), les portails restent droits. Creux de 0 à 10 cm, au plus 30 % de l'épaisseur ; nul au sol,
   au plafond et près de ce qui touche la paroi (`_ancresDe` : plaques, portails, passages, autres structures, parois
   de tube, bassins), donc aucun jour aux raccords. Un front est maillé d'un seul tenant (`_rubansLigne`). Maille de
   40 cm, élargie au-delà de 6 000 triangles par contour. Structure en pente ou prise dans un
@@ -1919,8 +1920,8 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   3 300 → 14 100, moins de 1 Mo de textures en plus à hauteur d'yeux. En rendu logiciel, l'image prend ~ + 40 % : c'est
   le remplissage (surtout les textures) ; la densité adaptative (§ Rendu léger) le rattrape. Jamais mesuré sur la carte
   graphique d'un vrai appareil.
-- Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, eau, mouille, roche })`, effet par
-  effet, jamais retenu ; `etat().enrichi`.
+- Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
+  roche })`, effet par effet, jamais retenu ; `etat().enrichi`.
 
 ### Roche redessinée
 
@@ -1961,6 +1962,46 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
   4 Mo de textures, contre celles de la carte peinte, rendues.
 - **Limites** : un banc n'a ni pendage ni épaisseur qui change le long du plan ; un front en deux morceaux y a deux
   tirages de coups. Jamais mesuré sur la carte graphique d'un vrai appareil.
+
+### Maçonneries irrégulières
+
+`js/vue3dMacon.js`, effet `macon` du rendu enrichi : mêmes contrats. Un mur est bâti pierre par pierre, là où une paroi
+en roche ondule : lits qui montent et descendent, pierres plus ou moins rentrées et de travers, joints creusés, coins
+cassés, arêtes abattues assise par assise.
+
+- **Deux couches.** Un fond de mortier **fermé** d'un bord à l'autre de la face, puis devant lui une plaque par pierre,
+  sans chant. ⚠️ contrat : le fond seul bouche la vue ; une pierre mal posée ne peut pas ouvrir de jour. Tout se creuse
+  vers l'intérieur du mur, au plus 28 % de son épaisseur ; rien n'avance dans le passage.
+- **Les pierres sont celles de la texture** (`_trame`) : même tirage que la peinture (`vue3dTextures.js >
+  _assisesPierre`, `_assisesParpaing`), un joint peint tombe sur un joint creusé.
+  ⚠️ contrat : le mur bâti garde les joints du mur droit qu'il remplace (`_motifLigne`), sinon ses pierres glissent
+  sous les yeux à l'approche.
+- **Réglages** (`MACON`) : `pierre` (mur, mur en ligne, parois des galeries et des puits), `parpaing` (presque droit),
+  `mince` (mur d'une porte, 12 cm en tout). Creux relevé : 7 cm au plus sur un mur, 10 cm sur une paroi de galerie,
+  2 cm sur un parpaing, 5 cm sur le mur d'une porte.
+- 🩸 **Lumière rasante** : le long du mur, la normale d'une pierre s'écarte à peine de celle du mur (`penche`, `bombe`).
+  Dans un couloir étroit la lampe rase la paroi ; au-delà de quelques centièmes, des pierres entières passent au noir,
+  surtout lampe à 300 %. À juger là avant de renforcer le relief.
+- **Raccords** : le fond revient au contour exact au pied, et partout où quelque chose touche le mur (`vue3dEnrichi.js >
+  _ancresDe`, arcs compris). Une paroi de galerie y revient à ses deux bouts. Structure en pente, prise dans un
+  débouché, paroi de moins de 75 cm sur 60 cm (`FEUILLE`) : droite.
+- **Dessinés dans `vue3dObjets.js`** avec les constantes d'ici : pilier à bras (`_blocBras`, chaque bloc écorné, jamais
+  hors de son contour), arc (`_claveauBrut`, claveaux de travers et intrados relevé, sur un mortier fermé ; piédroits
+  `_piedMacon`), margelles, bassins et impostes (`_pierreMargelle`).
+- **Bâties après coup.** ⚠️ contrat : une tuile naît avec ses murs droits, l'ouverture n'attend pas ; `_finirMacon` les
+  remplace ensuite, 4 ms par image (`MACON_MS`), la tuile la plus proche d'abord et chacune d'un coup. `e.maconReste`
+  tient la boucle éveillée jusque-là, puis rien n'est refait. Une tuile à plus de 10 m (`PRES`) reste droite tant qu'on
+  ne s'en approche pas ; bâtie, elle le reste. `mesurer()` et `etat({ scene: true })` finissent d'abord.
+- **Niveaux voisins** : leurs maçonneries restent droites (`_faconDe`) ; en transparence, deux couches se verraient.
+- **Coût** (relevés fictifs, cran Élevé sans puis avec `macon`, mesures alternées) : carte graphique d'un PC à
+  2 360 × 1 640, moins de 0,2 ms l'image dans les trois scènes, aussi au processeur × 4 ; ouverture + 8 % au plus ; aucun
+  appel de dessin de plus. Triangles à l'image : scène ordinaire 10 500 → 12 500, damier de murs 6 700 → 24 600, grille
+  de galeries 1 900 → 16 700. Bâtir : 11 à 32 ms en tout, 120 ms processeur × 4, à 4 ms par image. En rendu logiciel
+  (aucune carte graphique) : rien en scène ordinaire, + 25 % l'image au milieu du damier, + 40 % dans la grille ; c'est
+  le nombre de bords de pierre par pixel. Variante plus légère si besoin : ne pas bâtir les parois de galerie.
+- **Limites** : vu de face, un mur change peu ; l'effet se lit de biais et aux arêtes. Un mur est bâti d'un coup : un
+  mur de 120 m prend 20 à 35 ms sur une seule image (jusqu'à 110 ms la première fois). Jamais mesuré sur la carte
+  graphique d'un vrai appareil.
 
 ### Eau et roche mouillée
 

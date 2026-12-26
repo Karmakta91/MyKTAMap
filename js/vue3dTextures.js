@@ -1262,8 +1262,9 @@
     if (e.greffe) { e.greffe.groupe = new THREE.Group(); e.scene.add(e.greffe.groupe); e.greffe.raison = "reprise"; }
   }
 
-  Object.assign(V, { _calerCarre, _canvasDe, _carteNormale, _champBoucle, _detailler, _fin, _grainSol, _habiller,
-    _hdActif, _libererTextures, _matBlocage, _matClaveau, _matMurPierre, _matZone, _matsTextures, _monterScene,
-    _paroiTexturee, _poserQualite, _px, _qualiteVoulue, _recompilerTous, _refaireCartes, _suivreCartes, _textureDe,
+  Object.assign(V, { _assisesParpaing, _assisesPierre, _calerCarre, _canvasDe, _carteNormale, _champBoucle,
+    _detailler, _fin, _grainSol, _habiller, _hdActif, _libererTextures, _matBlocage, _matClaveau, _matMurPierre,
+    _matZone, _matsTextures, _monterScene, _paroiTexturee, _poserQualite, _px, _qualiteVoulue,
+    _recompilerTous, _refaireCartes, _suivreCartes, _textureDe,
     _texturesPeintes });
 })();
