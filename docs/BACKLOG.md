@@ -40,11 +40,17 @@
   `qui: KARMA · action: valider la 2e planche, puis Claude intègre · fini: suite intégrée sur dev, cliquet abaissé
   · depuis: 20/10/2026 · taille: S · lot: theme-clair-teintes · id: theme-clair-surcharges`
 
-- **Vue 3D : rendu enrichi (essai)** — KARMA, 25/12/2026 : occlusion précalculée, textures sans répétition, lampe
-  plus réelle, piliers et fronts irréguliers (≈ 10 cm, visuel). Réglage éteint par défaut ; rendus Mixte et
-  Structures seulement, le rendu Galeries ne change pas.
-  `qui: Claude · action: finir le lot, planche avant/après puis dev · fini: réglage sur dev, coût
-  mesuré, KARMA juge sur iPad · depuis: 25/12/2026 · taille: L · lot: essai-rendu-3d · id: vue3d-rendu-enrichi`
+- **Vue 3D : rendu enrichi (essai)** — sur dev depuis le 26/12/2026, tuile ⚙️, éteint par défaut : ombres aux
+  raccords, textures sans répétition, lampe, piliers et fronts irréguliers (Mixte et Structures). Processeur ralenti
+  × 4 : image 2,9 → 6,2 ms, ouverture + 40 % ; jamais mesuré sur un vrai iPad.
+  `qui: KARMA · action: l'essayer sur iPad (images par seconde, front de près, vue d'en haut) et dire garder, régler
+  ou retirer · fini: verdict de KARMA · depuis: 25/12/2026 · taille: S · id: vue3d-rendu-enrichi`
+
+- **Deux défauts corrigés, à intégrer sur accord** — erreur de redessin quand une carte se ferme en pleine ouverture
+  (toutes les cartes Leaflet, présente en production) ; niveau du tracker gardé en passant d'un plan à l'autre. Preuves
+  vertes, Secours et urgence compris.
+  `qui: KARMA · action: donner le go, puis Claude intègre · fini: branche fusionnée et poussée sur dev · depuis:
+  26/12/2026 · taille: S · lot: petits-defauts-suite · id: petits-defauts-suite`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
