@@ -289,6 +289,9 @@ node scripts/check-import-masse.js || exit $?
 # HOME PC : orphelin pleine largeur, primaire epingle, aucune largeur en px sur la colonne Actions.
 node scripts/check-home-layout.js || exit $?
 
+# Outil Sous-sol (BRGM, IGN) : une seule porte vers le reseau, zero requete sans accord, domaines dits partout.
+node scripts/check-sous-sol.js || exit $?
+
 # Guidage de l'itineraire sur reseaux fictifs (quand annoncer, raccords a vol d'oiseau).
 node scripts/check-guidage.js || exit $?
 

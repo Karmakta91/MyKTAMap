@@ -17,7 +17,7 @@ The app has **no ambition to replace** old annotated paper maps, outings guided 
 ### The philosophy
 
 - 🌐 **100% offline by default** — the app works without a network once the map is loaded. You can launch it on a plane, in the metro, or 30 m underground.
-- 🔒 **Zero telemetry** — no third-party service is called to track you. The only outside requests are the update check and, if one of your maps is GPS-calibrated, the OpenStreetMap background of the Map view (on by default, can be turned off in ⚙️ Configuration): none of your map data goes out. The auditor can verify in `🔒 Network audit`.
+- 🔒 **Zero telemetry** — no third-party service is called to track you. The only outside requests are the update check and, if one of your maps is GPS-calibrated, the background of the Map view, OpenStreetMap or the IGN (on by default, can be turned off in ⚙️ Configuration): none of your map data goes out. Only if you allow it, the BRGM and the IGN are added for the **Subsurface** tool (visible with Developer Mode only): they receive the place you search. The auditor can verify in `🔒 Network audit`.
 - 📦 **Data ownership** — your annotations, your photos, your measurements are stored **locally**, in the browser. No one else has access to them. You can export everything at any time (`📤 Export`) and erase everything in 2 clicks (`💥 Reset everything`).
 - 🤝 **Open code** — the license is `CC BY-NC-SA 4.0`. You can read the code, audit it. No black box, no marketing.
 - ⚖️ **Discretion = respect** — a map shared carelessly is a weakened place. The app contains no maps by default; it is up to each user to load their own, and **not to distribute them** beyond the circle of trust.
@@ -125,7 +125,7 @@ The author can broadcast **safety alerts** to the whole community: fire, access 
 
 **Your annotations, sessions, maps and personal data stay on your device: nothing is sent to a server or to a third-party service.**
 
-The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. OpenStreetMap therefore sees the areas you look at, but none of your map data.
+The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool (visible with Developer Mode only) also contacts the BRGM and the IGN, after asking for your agreement.
 
 To check it yourself: ⚙️ Configuration (home screen) › **🔒 Privacy & Audit**:
 
@@ -1700,7 +1700,7 @@ The **⚙️** button at the top of the home screen opens **⚙️ Configuration
   - **📔 Keep a logbook of my outings** (on, see “📔 My logbook”);
   - **💾 Store the map in the app on first load** (on);
   - **🔐 Local access code** (PIN, Face ID): see “🔭 Going further”;
-  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **🗺️ Map view** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside site it contacts is OpenStreetMap (the Map view's background map), which this box turns off, and the network log shows it to you;
+  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **🗺️ Map view** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool (Developer Mode only), which has its own box;
   - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics).
 - **🛠️ System & maintenance**:
   - **🛠️ Developer Mode**: verbose logs to copy when reporting a problem, plus technical tools — see “🔭 Going further”;

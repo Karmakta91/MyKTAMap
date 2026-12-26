@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+/*!
+ * MyKTAMap (c) 2026 Flavien VIDAL (alias KARMA)
+ * https://myktamap.fr — Licence CC BY-NC-SA 4.0
+ * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
+ */
+/* eslint-disable no-console */
+// check-sous-sol.js — garde-fou BLOQUANT de l'outil Sous-sol (js/sousSolDonnees.js, js/sousSolCarte.js).
+// L'outil envoie une zone cherchée au BRGM et à l'IGN : la promesse tient à ce qu'AUCUNE requête ne parte sans accord,
+// et à ce que chaque domaine soit dit. Le moteur est EXÉCUTÉ (faux navigateur, fetch espionné), pas relu au grep :
+//   1. une seule porte : un seul fetch dans le moteur, aucun dans l'interface, domaines écrits nulle part ailleurs ;
+//   2. zéro requête : Mode Développeur éteint, incognito, refus, accord sans interface pour le demander ;
+//   3. les deux valeurs de LICENCE_CONFIRMEE ;
+//   4. une question pour des requêtes parties ensemble, réponse retenue, coupure qui abandonne les requêtes en vol ;
+//   5. décodage (octets invalides), pages, couche en panne, saisie d'un point ;
+//   6. domaines cités par l'accord, la case, la fenêtre de transparence, NETWORK_AUDIT.md et les trois CSP.
+"use strict";
+
+const fs = require("fs");
+const vm = require("vm");
+
+let ko = 0;
+const t = function (n, c, d) { console.log((c ? "✅ " : "❌ ") + n + (c || d === undefined ? "" : " — " + JSON.stringify(d))); if (!c) ko++; };
+const lire = function (p) { return fs.readFileSync(p, "utf8"); };
+const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""); };
+
+const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js");
+const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr"];
+
+// ── 1. Une seule porte ──────────
+const RESEAU = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|\.src\s*=/g;
+t("un seul appel réseau dans le moteur", (code(MOTEUR).match(RESEAU) || []).length === 1, code(MOTEUR).match(RESEAU));
+t("l'appel réseau attend la porte", /async function _requete\([^)]*\)\s*\{\s*await _porte\(\);/.test(MOTEUR));
+t("aucun appel réseau dans l'interface", !code(CARTE).match(RESEAU));
+const AILLEURS = fs.readdirSync("js").filter(function (f) { return f.endsWith(".js"); }).filter(function (f) {
+  return f !== "sousSolDonnees.js" && f !== "networkAudit.js" && code(lire("js/" + f)).indexOf("geoservices.brgm.fr") >= 0;
+});
+t("domaine du BRGM écrit dans le moteur seul (et la liste de transparence)", AILLEURS.length === 0, AILLEURS);
+
+// ── Faux navigateur ──────────
+// o : { source, dev, incognito, cle, demande(), reponse(url, n) } → { S, urls, ls, demandes, abandons }
+function monter(o) {
+  const urls = [], ls = {}, ecouteurs = {};
+  const etat = { demandes: 0, abandons: 0, dev: !!o.dev, incognito: !!o.incognito };
+  if (o.cle !== undefined) ls.myktamap_sous_sol_opt_in_v1 = o.cle;
+  const win = {
+    DevMode: { isActive: function () { return etat.dev; } },
+    IncognitoMode: { isActive: function () { return etat.incognito; } },
+    addEventListener: function (n, f) { (ecouteurs[n] = ecouteurs[n] || []).push(f); },
+    dispatchEvent: function (e) { (ecouteurs[e.type] || []).forEach(function (f) { f(e); }); }
+  };
+  const ctx = { window: win, document: { addEventListener: function () {} }, navigator: { onLine: true },
+    localStorage: { getItem: function (k) { return k in ls ? ls[k] : null; }, setItem: function (k, v) { ls[k] = String(v); } },
+    CustomEvent: function (type, i) { this.type = type; this.detail = i && i.detail; },
+    fetch: function (url, opts) {
+      urls.push(url);
+      return new Promise(function (resolve, reject) {
+        opts.signal.addEventListener("abort", function () { etat.abandons++; reject(new Error("abort")); });
+        const r = o.reponse ? o.reponse(url, urls.length) : { features: [] };
+        if (r === null) return;                    // ne répond jamais
+        const corps = Buffer.isBuffer(r) ? r : Buffer.from(JSON.stringify(r));
+        resolve({ ok: !r.http, status: r.http || 200,
+          headers: { get: function () { return o.type || "application/json; subtype=geojson; charset=utf-8"; } },
+          arrayBuffer: function () { return Promise.resolve(corps.buffer.slice(corps.byteOffset, corps.byteOffset + corps.length)); } });
+      });
+    },
+    AbortController: AbortController, TextDecoder: TextDecoder, TextEncoder: TextEncoder, URL: URL, Blob: Blob,
+    setTimeout: setTimeout, clearTimeout: clearTimeout, console: { warn: function () {}, log: function () {} } };
+  vm.createContext(ctx);
+  vm.runInContext(o.source || MOTEUR, ctx);
+  const S = win.KtaSousSol;
+  if (o.demande) S.definirDemande(function () { etat.demandes++; return o.demande(); });
+  return { S: S, urls: urls, ls: ls, etat: etat, win: win };
+}
+const ids4 = function (r) { return ["forages", "carrieres", "mouvements", "cavites"].map(function (i) { return r.couches[i]; }); };
+const ZONE = { lat: 46.5, lon: 2.5, rayonKm: 1, nom: "" };
+async function tout(m) {
+  const codes = [];
+  for (const g of [function () { return m.S.chercher(ZONE); }, function () { return m.S.chercherVille("Orléans"); },
+    function () { return m.S.centreVille({ nom: "Orléans", code: "45234", lat: 47.87, lon: 1.91 }); },
+    function () { return m.S.altitude(46.5, 2.5); }]) {
+    try { await g(); codes.push("ok"); } catch (e) { codes.push(e.code || String(e)); }
+  }
+  return codes;
+}
+const point = function (i, extra) {
+  return { type: "Feature", geometry: { type: "Point", coordinates: [2.5 + i * 1e-7, 46.5] },
+    properties: Object.assign({ bss_id: "F" + i, identifiant: "C" + i, id_mvt: "M" + i, id_exploitation: "E" + i }, extra || {}) };
+};
+
+(async function () {
+  // ── 2. Zéro requête ──────────
+  const REFUS = [
+    ["Mode Développeur éteint, accord pourtant donné", { dev: false, cle: "1", demande: async function () { return true; } }, "service"],
+    ["incognito, accord pourtant donné", { dev: true, incognito: true, cle: "1", demande: async function () { return true; } }, "incognito"],
+    ["case décochée", { dev: true, cle: "0", demande: async function () { return true; } }, "coupe"],
+    ["question refusée", { dev: true, demande: async function () { return false; } }, "coupe"],
+    ["aucune interface pour demander", { dev: true }, "coupe"]
+  ];
+  for (const r of REFUS) {
+    const m = monter(r[1]), codes = await tout(m);
+    t("zéro requête : " + r[0], m.urls.length === 0 && codes.every(function (c) { return c === r[2]; }), { urls: m.urls.length, codes: codes });
+  }
+  let m = monter({ dev: true, demande: async function () { return false; } });
+  await tout(m);
+  t("refus retenu : « 0 » écrit, question posée une fois", m.ls.myktamap_sous_sol_opt_in_v1 === "0" && m.etat.demandes === 1, m.ls);
+
+  // ── 3. Licence confirmée ou non ──────────
+  t("constante LICENCE_CONFIRMEE lisible (une seule)", (MOTEUR.match(/const LICENCE_CONFIRMEE = (true|false);/g) || []).length === 1);
+  const CONFIRMEE = MOTEUR.replace(/const LICENCE_CONFIRMEE = (true|false);/, "const LICENCE_CONFIRMEE = true;");
+  const ATTENTE = MOTEUR.replace(/const LICENCE_CONFIRMEE = (true|false);/, "const LICENCE_CONFIRMEE = false;");
+  t("licence en attente : service fermé sans Mode Développeur, ouvert avec",
+    monter({ source: ATTENTE, dev: false }).S.enService() === false && monter({ source: ATTENTE, dev: true }).S.enService() === true);
+  m = monter({ source: CONFIRMEE, dev: false, demande: async function () { return true; } });
+  let codes = await tout(m);
+  t("licence confirmée : service ouvert sans Mode Développeur, accord toujours demandé",
+    m.S.enService() === true && m.etat.demandes === 1 && codes[0] === "ok", { codes: codes, demandes: m.etat.demandes });
+
+  // ── 3 bis. Centre d'une ville : la mairie du même nom, jamais une annexe ──────────
+  const mairies = function (l) {
+    return { features: l.map(function (n, i) { return { geometry: { coordinates: [2 + i, 46 + i] }, properties: { toponym: n } }; }) };
+  };
+  for (const c of [
+    ["annexe en tête", "Orléans", ["Orléans - Mairie de Proximité Nord", "Mairie d'Orléans"], 47],
+    ["arrondissement en tête", "Lyon", ["Mairie de Lyon - 7e Arrondissement", "Mairie de Lyon"], 47],
+    ["commune déléguée en tête", "Saumur", ["Mairie de la Commune Déléguée de Dampierre-sur-Loire", "Mairie de Saumur"], 47],
+    ["article, accents, apostrophe courbe", "L’Haÿ-les-Roses", ["Mairie de L'Haÿ-les-Roses"], 46],
+    ["article contracté", "Le Mans", ["Mairie du Mans"], 46],
+    ["aucune mairie du même nom : point de la commune", "Paris", ["Mairie de Paris Centre"], 40],
+    ["aucune réponse", "Paris", [], 40]
+  ]) {
+    m = monter({ dev: true, cle: "1", reponse: function () { return mairies(c[2]); } });
+    const v = await m.S.centreVille({ nom: c[1], code: "45234", lat: 40, lon: 1 });
+    t("centre de la ville, " + c[0], v.lat === c[3], v);
+  }
+  m = monter({ dev: true, cle: "1", reponse: function () { return { http: 500 }; } });
+  const replie = await m.S.centreVille({ nom: "Orléans", code: "45234", lat: 40, lon: 1 });
+  t("centre de la ville, service en panne : point de la commune", replie.lat === 40, replie);
+
+  // ── 4. Accord partagé, coupure ──────────
+  m = monter({ dev: true, demande: function () { return new Promise(function (r) { setTimeout(function () { r(true); }, 20); }); } });
+  await Promise.all([m.S.altitude(46.5, 2.5).catch(function () {}), m.S.chercherVille("Orléans").catch(function () {})]);
+  t("deux demandes ensemble : une seule question, puis deux requêtes", m.etat.demandes === 1 && m.urls.length === 2, { q: m.etat.demandes, r: m.urls.length });
+  const horsListe = m.urls.concat(monter({}).urls).filter(function (u) { return DOMAINES.indexOf(new URL(u).hostname) < 0; });
+  t("aucun autre domaine appelé", horsListe.length === 0, horsListe);
+  m = monter({ dev: true, cle: "1", reponse: function () { return null; } });
+  let p = m.S.chercher(ZONE).then(function () { return "ok"; }, function (e) { return e.code; });
+  await new Promise(function (r) { setTimeout(r, 10); });
+  const parties = m.urls.length;
+  m.S.definirAutorise(false);
+  let fin = await p;
+  t("case décochée en cours de route : requêtes abandonnées, aucune nouvelle",
+    parties === 4 && m.etat.abandons === 4 && m.urls.length === 4 && fin !== "ok", { parties: parties, abandons: m.etat.abandons, fin: fin });
+  m = monter({ dev: true, cle: "1", reponse: function () { return null; } });
+  p = m.S.chercher(ZONE).then(function () { return "ok"; }, function (e) { return e.code; });
+  await new Promise(function (r) { setTimeout(r, 10); });
+  m.etat.dev = false; m.win.dispatchEvent({ type: "kta:modeDevChange" });
+  fin = await p;
+  t("Mode Développeur éteint en cours de route : requêtes abandonnées", m.etat.abandons === 4 && fin !== "ok", { abandons: m.etat.abandons, fin: fin });
+
+  // ── 5. Données ──────────
+  const dec = monter({ dev: true }).S.decoder;
+  const buf = function (l) { const b = Buffer.from(l); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  t("UTF-8 valide inchangé", dec(buf([...Buffer.from("créé Œuvre")])) === "créé Œuvre");
+  t("octet latin-1 isolé relu, lettres saines gardées", dec(buf([...Buffer.from("é"), 0x20, 0xE9, 0x61])) === "é éa", dec(buf([...Buffer.from("é"), 0x20, 0xE9, 0x61])));
+  t("lettre coupée en fin de champ retirée", dec(buf([0x61, 0xC3, 0x22])) === 'a"');
+  m = monter({ dev: true, cle: "1", reponse: function (u) {
+    const q = new URL(u).searchParams, debut = Number(q.get("STARTINDEX"));
+    if (q.get("TYPENAMES") !== "ms:BSS_TOTAL_SANS_LABEL") return q.get("TYPENAMES") === "ms:MVT_LOCALISE" ? { http: 500 } : { features: [point(1)] };
+    const n = debut === 0 ? 1000 : 618;
+    return { features: Array.from({ length: n }, function (_, i) { return point(debut + i); }) };
+  } });
+  let r = await m.S.chercher(ZONE);
+  t("plus de 1 000 forages : deuxième page lue, rien de tronqué", r.couches.forages.n === 1618 && !r.couches.forages.tronque, r.couches);
+  t("une couche en panne ne bloque pas les autres", r.couches.mouvements.erreur === "http" && r.couches.cavites.n === 1 && r.couches.carrieres.n === 1, r.couches);
+  m = monter({ dev: true, cle: "1", reponse: function () { return { features: Array.from({ length: 1000 }, function (_, i) { return point(i); }) }; } });
+  r = await m.S.chercher(ZONE);
+  t("serveur qui rend toujours la même page : arrêt, couche dite tronquée", m.urls.length === 8 && r.couches.forages.n === 1000 && r.couches.forages.tronque, { req: m.urls.length, c: r.couches.forages });
+  m = monter({ dev: true, cle: "1", reponse: function () { return Buffer.alloc(0); } });
+  r = await m.S.chercher(ZONE);
+  t("JSON au corps vide : zéro objet, pas une panne", ids4(r).every(function (c) { return c.n === 0 && !c.erreur && !c.tronque; }), r.couches);
+  m = monter({ dev: true, cle: "1", type: "text/html", reponse: function () { return Buffer.alloc(0); } });
+  r = await m.S.chercher(ZONE);
+  t("corps vide d'un autre type : panne, pas un zéro", ids4(r).every(function (c) { return c.erreur === "reponse"; }), r.couches);
+  t("un code postal est une ville, un point est un point", !m.S.ressembleAUnPoint("45000") && !m.S.ressembleAUnPoint("Orléans") &&
+    ["47.9029, 1.9093", "47,9029 1,9093", "47°54'10\"N 1°54'33\"E"].every(m.S.ressembleAUnPoint));
+  const b = new URL(m.urls[0]).searchParams.get("BBOX").split(",").slice(0, 4).map(Number);
+  t("emprise envoyée au millième de degré, latitude d'abord", /BBOX=\d+\.\d{3},\d+\.\d{3},\d+\.\d{3},\d+\.\d{3},urn:/.test(m.urls[0]) &&
+    b[0] < 46.5 && b[2] > 46.5 && b[1] < 2.5 && b[3] > 2.5, b);
+
+  // ── 6. Domaines dits partout ──────────
+  ["fr", "en", "es"].forEach(function (l) {
+    const d = JSON.parse(lire("lang/" + l + ".json"));
+    const cite = function (txt) { return DOMAINES.every(function (x) { return String(txt).indexOf(x) >= 0; }); };
+    t(l + " : la case et la fenêtre de transparence citent les deux domaines", cite(d["home.privacy.sousSolToggle"]) && cite(d["home.netdoc.verify3"]) &&
+      cite(d["netaudit.whitelist.brgm"] + d["netaudit.whitelist.ignSousSol"]));
+    t(l + " : la question d'accord les reçoit", /\{brgm\}/.test(d["soussol.accord.corps"]) && /\{ign\}/.test(d["soussol.accord.corps"]));
+    // Clés composées (« soussol.<famille>. » + valeur) : check-i18n.js ne les voit pas.
+    const ids = ["forages", "carrieres", "mouvements", "cavites"], manque = [].concat(
+      ids.map(function (i) { return "couche." + i; }), ids.map(function (i) { return "un." + i; }),
+      ["service", "incognito", "coupe", "horsligne", "csp", "delai", "reseau", "http", "reponse", "annule", "stockage"].map(function (i) { return "err." + i; }),
+      ["glissement", "eboulement", "coulee", "effondrement", "erosion"].map(function (i) { return "mvt." + i; }),
+      ["indicatif", "position", "absence", "decision", "acces", "doublon"].map(function (i) { return "avert." + i; }),
+      (CARTE.match(/_ligne\("(\w+)"/g) || []).map(function (x) { return "fiche." + x.slice(8, -1); })
+    ).filter(function (k) { return !d["soussol." + k]; });
+    t(l + " : toutes les clés composées existent", manque.length === 0, manque);
+  });
+  const audit = lire("docs/applications/NETWORK_AUDIT.md");
+  t("NETWORK_AUDIT.md cite les deux domaines, la base locale et la clé", DOMAINES.concat(["myktamap_sous_sol", "myktamap_sous_sol_opt_in_v1"])
+    .every(function (x) { return audit.indexOf(x) >= 0; }));
+  ["docker/nginx-docker.conf", "docs/nginx-csp-config.conf", "docs/nginx-myktamap.conf"].forEach(function (f) {
+    const l = (lire(f).match(/connect-src [^;"]+/g) || []).filter(function (x) { return /openstreetmap/.test(x); });
+    t(f + " : connect-src ouvre les deux domaines", l.length > 0 && l.every(function (x) { return DOMAINES.every(function (d) { return x.indexOf("https://" + d) >= 0; }); }), l.length);
+  });
+  const sorties = (lire("sw.js").match(/if \(\/\^https.*?\/i\.test\(reqUrl\)\) return;/g) || []).map(function (l) {
+    return vm.runInNewContext(l.slice(4, l.indexOf(".test(")));
+  });
+  t("le service worker laisse passer les deux domaines", DOMAINES.every(function (d) {
+    return sorties.some(function (re) { return re.test("https://" + d + "/x"); });
+  }), sorties.map(String));
+
+  console.log(ko ? "\n⛔ outil Sous-sol : " + ko + " contrôle(s) en échec" : "\n🎉 outil Sous-sol : rien ne part sans accord, tout est dit");
+  process.exit(ko ? 1 : 0);
+})();

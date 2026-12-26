@@ -12,7 +12,7 @@
 > 🩸 **Ce n'est pas un réglage d'affichage.** Le widget du HOME monte une carte Leaflet dont le fond vient de
 > `tile.openstreetmap.org` : actif par défaut, **l'accueil contacte un tiers au chargement, sans clic**, pour
 > qui possède au moins un plan géoréférencé. Avec les fonds IGN (seulement si l'utilisateur les choisit, § Fonds de
-> carte), ce sont les seules requêtes sortantes de l'app. Elles ne transportent **aucune donnée de plan** —
+> carte) et l'outil Sous-sol (sur accord, § Outil Sous-sol), ce sont les seules requêtes sortantes de l'app. Elles ne transportent **aucune donnée de plan** —
 > seulement les coordonnées des tuiles regardées.
 >
 > 🚨 **`isOptedIn` est DUPLIQUÉ** : `osmView.js` (modale) et `osmHomePreview.js` (widget). Les faire diverger
@@ -689,7 +689,7 @@ Preuve : `scripts/smoke/checkup-accueil-fiche-poi.js` (Chromium et WebKit, 1024 
 
 | Aspect | Comportement |
 |---|---|
-| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON (défaut depuis v1.90.2), `"0"` = refus jamais réécrasé. **Seul interrupteur du seul tiers contacté** — il n'existe pas de « mode hors-ligne strict » (retiré : il ne coupait que le préchargement des tuiles) |
+| Opt-in | LS `myktamap_osm_view_opt_in`, tri-état : absent → ON (défaut depuis v1.90.2), `"0"` = refus jamais réécrasé. **Interrupteur des tuiles** (OSM, IGN) ; l'outil Sous-sol a le sien (§ Outil Sous-sol) — il n'existe pas de « mode hors-ligne strict » (retiré : il ne coupait que le préchargement des tuiles) |
 | Pas opt-in | Modale : alert pédagogique / Widget HOME : colonne masquée |
 | Incognito | `IncognitoMode.isActive()` — Modale : toast warn / Widget HOME : `_renderIncognito` |
 | Hors-ligne navigator | Both : message "📴 Hors-ligne" |
@@ -1554,6 +1554,43 @@ image du plan seule, jusqu'au prochain déplacement). `osmView.js > _suivreTaill
 (`ResizeObserver`) et appelle `invalidateSize` une fois par image ; débranché à la fermeture.
 🛡️ `checkup-osm-empilement.js` (taille vue par Leaflet = taille réelle, canvas qui couvre la carte, à l'ouverture puis
 conteneur agrandi et rétréci ; contrôle négatif : l'ancien code échoue sur « conteneur agrandi »).
+
+## Outil Sous-sol (`js/sousSolDonnees.js`, `js/sousSolCarte.js`)
+
+Données publiques du BRGM autour d'un lieu (forages, exploitations fermées, mouvements de terrain, cavités), en
+consultation, sur la carte de l'accueil en plein écran. Décisions, services et limites : `docs/ETUDE_SOUS_SOL.md`.
+
+**Deux modules.** `sousSolDonnees.js` (`window.KtaSousSol`) est le moteur : porte, réseau, conversion, IDB, sans
+Leaflet ni plan ; il est fait pour servir aussi au mode plan. `sousSolCarte.js` (`window.KtaSousSolCarte`) est
+l'interface, montée et démontée par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol`.
+
+**🔒 Porte unique.** Toute requête part de `_requete`, qui attend `_porte()` : `enService()` (constante
+`LICENCE_CONFIRMEE`, sinon Mode Développeur), incognito, accord, réseau. L'accord (`myktamap_sous_sol_opt_in_v1`) est
+tri-état : absent = `ktaConfirm` avant le premier envoi (une seule question pour des requêtes simultanées), `"1"`,
+`"0"` = zéro requête. La case de Configuration › Confidentialité & Audit écrit la même clé et repasse par la même question ; la
+décocher abandonne les requêtes en vol (`kta:sousSolOptInChange`). ⚠️ Contrairement à la Vue carte, l'absence de clé
+ne vaut jamais accord.
+
+**Entrées.** Tuile des Outils de l'accueil, bouton du bandeau de la carte (masqué ≤ 600 px, le bandeau y est plein),
+ligne de la fenêtre ≡. Toutes portent `data-kta-sous-sol` et `hidden` : `KtaSousSolCarte.majVisibilite` les montre
+selon `enService()`.
+
+**Carte sans plan.** Outil ouvert, `mount()` rend le widget même sans plan calé, Vue carte coupée ou hors ligne ;
+`_renderWidget` accepte alors `sel` nul. 🔒 `_fondPermis()` garde les tuiles : Vue carte refusée, la carte est nue et le
+bouton 💾 absent. Réduire le plein écran ferme l'outil ; les résultats restent en mémoire, rouvrir ne redemande rien.
+
+**Dessin.** Un regroupement par grille de 44 px recalculé à chaque déplacement, limité à la vue ; à partir du zoom
+18, seuls les points superposés restent groupés. Une forme par calque en plus de la couleur (`--kta-soussol-*`). 🩸 Le
+cercle a son propre moteur SVG : la carte est en `preferCanvas`, et son canvas prendrait les touchers. 🩸 La fiche est une
+popup de la carte, pas du marqueur : l'autoPan retire et repose les marqueurs.
+
+**États.** Une couche en panne n'efface pas les autres ; date, crédit BRGM et 💾 n'apparaissent que si au moins une
+couche a répondu. Un refus de CSP est reconnu par `securitypolicyviolation` et dit comme tel : `connect-src` doit
+porter `https://geoservices.brgm.fr` et `https://data.geopf.fr` (les tuiles IGN passent, elles, par `img-src`).
+`sw.js` ne touche pas ces domaines. Zones gardées : IDB `myktamap_sous_sol`, magasin `zones`.
+
+🛡️ `check-sous-sol.js` (moteur exécuté, deux états de la licence, domaines cités dans les textes et les CSP) ·
+`checkup-sous-sol.js` (Chromium et WebKit).
 
 ## Diagnostic : une icône paraît sous les tuiles du plan
 

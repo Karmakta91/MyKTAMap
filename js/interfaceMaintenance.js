@@ -629,7 +629,7 @@ function _resetFlowConfirmation() {
             const knownDbs = [
               "myktamap_handles", "myktamap_backups", "myktamap_sessions", "myktamap_photos",
               "myktamap_profile", "myktamap_crashes", "myktamap_journal",
-              "myktamap_histoire_pdfs", "myktamap_secours_photos", "myktamap_osm_tiles"
+              "myktamap_histoire_pdfs", "myktamap_secours_photos", "myktamap_osm_tiles", "myktamap_sous_sol"
             ];
             await Promise.all(knownDbs.map(function(name) {
               return new Promise(function(resolve) {

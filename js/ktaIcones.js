@@ -43,6 +43,9 @@
     "m-sol-relief": '<path d="M2 13h3l2-5h4l2 10h4l2-5h3"/>',
     "m-sol-releve": '<path d="M2 19h4l2.5-7h7l2.5 7h4"/><path d="M12 8V3"/><path d="m9.5 5.5 2.5-2.5 2.5 2.5"/>',
     "m-sol-abaisse": '<path d="M2 5h4l2.5 7h7l2.5-7h4"/><path d="M12 16v5"/><path d="m9.5 18.5 2.5 2.5 2.5-2.5"/>',
+    // Sous-sol : le sol et un forage qui descend dans les couches (outil Sous-sol de l'accueil).
+    "m-sous-sol": '<path d="M2 6h20"/><path d="M12 3v17"/><path d="m9.5 17.5 2.5 2.5 2.5-2.5"/>' +
+      '<path d="M3 11.5h5M16 11.5h5M3 16.5h3.5M17.5 16.5H21"/>',
     // Pilier à bras : le carré barré de la carte (styleResolver.js > CANON.structures["pilier-bras"]).
     "m-pilier-bras": '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M5 5l14 14M19 5 5 19"/>',
     // Niveau noyé (pastille du niveau, fenêtre Niveaux).

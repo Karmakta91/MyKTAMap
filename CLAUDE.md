@@ -104,6 +104,7 @@
 | Sécurité : gates, PIN, audit, légal, licence | `docs/architecture/security-legal.md` |
 | Mode Secours (toutes phases) + urgence | `docs/architecture/secours.md` |
 | Vue OSM modale + widget HOME (georef, tuiles V2, opt-in) | `docs/architecture/vue-osm.md` |
+| **Outil « Sous-sol »** (données publiques du BRGM autour d'une ville ou d'un point, sur la carte de l'accueil ; Mode Développeur seulement tant que la licence n'est pas confirmée ; porte unique des requêtes) | `docs/ETUDE_SOUS_SOL.md` (décisions, services, lot 2) · `docs/architecture/vue-osm.md` § Outil Sous-sol · `js/sousSolDonnees.js` (moteur) · `js/sousSolCarte.js` · `scripts/check-sous-sol.js` |
 | Versioning, live-config, releases, DX (selfhost, hooks), logs | `docs/architecture/infra-versioning.md` |
 | Formats JSON (plan-config, point, session) | `docs/architecture/data-formats.md` |
 | Frontière community/pro, points d'extension (connexion serveur), mode serveur kiosque, confadmin | `docs/architecture/community-server-line.md` |

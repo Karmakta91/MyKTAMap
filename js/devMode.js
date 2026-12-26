@@ -37,6 +37,8 @@
   function _poserActif(v) {
     const S = window.ktaStockageLocal;
     if (S) S.ecrire(LS_ACTIVE, v); else try { localStorage.setItem(LS_ACTIVE, v); } catch(e) { /* non retenu */ }
+    // Outils montrés seulement dans ce mode (sousSolCarte.js) : apparaissent et disparaissent sans recharger.
+    window.dispatchEvent(new CustomEvent("kta:modeDevChange", { detail: { actif: v === "1" } }));
   }
 
   // Confirmation d'activation : texte du dico, aucune donnée d'utilisateur.

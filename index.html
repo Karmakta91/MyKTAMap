@@ -497,6 +497,9 @@
             <!-- Import multiple : parmi les outils occasionnels, pas dans « Ajouter un plan » entre deux gestes
                  quotidiens (décision produit). -->
             <button class="loader-btn-secondary" type="button" id="loaderImportMasseBtn"><span data-kta-ico="folder-input"></span> <span data-i18n="impmasse.btn.ouvrir">Importer plusieurs plans</span></button>
+            <!-- Données publiques du sous-sol (BRGM) sur la carte de l'accueil : js/sousSolCarte.js. Cachée tant que
+                 KtaSousSol.enService() est faux (js/sousSolDonnees.js > LICENCE_CONFIRMEE). -->
+            <button class="loader-btn-secondary" type="button" id="loaderSousSolBtn" data-kta-sous-sol="1" hidden><span data-kta-ico="m-sous-sol"></span> <span data-i18n="soussol.nom">Sous-sol</span></button>
           </div>
 
         </div><!-- /.loader-col-actions -->
@@ -802,7 +805,7 @@
           </div>
         </div>
 
-        <!-- 🔒 Confidentialité : journal réseau, explication réseau, opt-in Vue carte (seul tiers contacté).
+        <!-- 🔒 Confidentialité : journal réseau, explication réseau, cases Vue carte et Sous-sol (seuls tiers contactés).
              Doc complète : docs/NETWORK_AUDIT.md. -->
         <div class="kta-aide-section">
           <div class="kta-perf-titre"><span data-kta-ico="shield"></span> <span data-i18n="home.privacy.title">Confidentialité &amp; Audit</span></div>
@@ -813,6 +816,12 @@
           <label class="kta-net-paranoia-toggle">
             <input type="checkbox" id="loaderOsmOptInCb">
             <span data-kta-ico="map"></span><span data-i18n-html="home.privacy.osmToggle"><strong>Vue carte (OpenStreetMap et IGN)</strong> — contacte <code>tile.openstreetmap.org</code> quand l'accueil ou la Vue carte affiche la carte, et <code>data.geopf.fr</code> (IGN) si tu choisis un fond IGN. Activée par défaut.</span>
+          </label>
+          <!-- Outil Sous-sol : js/sousSolDonnees.js > _porte. Décochée = aucune requête vers le BRGM ni, pour cet outil,
+               vers l'IGN. Cachée avec l'outil (data-kta-sous-sol). -->
+          <label class="kta-net-paranoia-toggle" style="margin-top:8px;" data-kta-sous-sol="1" hidden>
+            <input type="checkbox" id="loaderSousSolCb">
+            <span data-kta-ico="m-sous-sol"></span><span data-i18n-html="home.privacy.sousSolToggle"><strong>Sous-sol (BRGM et IGN)</strong> — l'outil Sous-sol envoie la zone cherchée à <code>geoservices.brgm.fr</code> (BRGM), et le nom de la ville tapée ou le point dont tu demandes l'altitude à <code>data.geopf.fr</code> (IGN). Décochée : il n'envoie plus rien et n'ouvre que les zones gardées hors ligne.</span>
           </label>
         </div>
 
@@ -936,8 +945,8 @@
           <ol class="kta-net-doc-ol">
             <li data-i18n-html="home.netdoc.verify1"><strong>Journal interne</strong> : bouton « 📋 Voir le journal réseau » dans la même section — logue en temps réel toutes les requêtes émises par l'app.</li>
             <li data-i18n-html="home.netdoc.verify2"><strong>DevTools navigateur (F12)</strong> : onglet « Network » / « Réseau » → tu vois <strong>toutes</strong> les requêtes, indépendamment de ce que l'app raconte. Filtre par méthode pour vérifier qu'il n'y a aucun POST/PUT/PATCH/DELETE.</li>
-            <li data-i18n-html="home.netdoc.verify3"><strong>Deux sites extérieurs au plus</strong> : le fond de carte OpenStreetMap (<code>tile.openstreetmap.org</code>) et, seulement si tu choisis un fond IGN, la Géoplateforme de l'IGN (<code>data.geopf.fr</code>). Décoche la case « Vue carte » dans la même section (ou passe en mode incognito) : l'app ne contacte plus que son propre serveur — le journal et F12 te le montrent.</li>
-            <li data-i18n-html="home.netdoc.verify4"><strong>Content Security Policy</strong> : F12 → Network → première requête (HTML) → onglet Headers → cherche <code>Content-Security-Policy</code>. Le serveur Nginx demande au navigateur de bloquer toute connexion non whitelistée : seuls le site lui-même et les fonds de carte (OpenStreetMap, et l'IGN pour ses fonds) sont autorisés.</li>
+            <li data-i18n-html="home.netdoc.verify3"><strong>Trois sites extérieurs au plus</strong> : le fond de carte OpenStreetMap (<code>tile.openstreetmap.org</code>) ; la Géoplateforme de l'IGN (<code>data.geopf.fr</code>), si tu choisis un fond IGN ou cherches une ville ou une altitude dans l'outil Sous-sol ; le BRGM (<code>geoservices.brgm.fr</code>), si tu autorises cet outil (visible seulement avec le Mode Développeur). Décoche « Vue carte » et « Sous-sol » dans la même section (ou passe en mode incognito) : l'app ne contacte plus que son propre serveur — le journal et F12 te le montrent.</li>
+            <li data-i18n-html="home.netdoc.verify4"><strong>Content Security Policy</strong> : F12 → Network → première requête (HTML) → onglet Headers → cherche <code>Content-Security-Policy</code>. Le serveur Nginx demande au navigateur de bloquer toute connexion non whitelistée : seuls le site lui-même, les fonds de carte (OpenStreetMap et l'IGN) et les deux services de l'outil Sous-sol (BRGM et IGN) sont autorisés.</li>
           </ol>
         </div>
 
@@ -1133,6 +1142,10 @@
   <script src="js/osmView.js" defer></script>
   <!-- fondOsmPlan.js : APRÈS osmView.js (isOptedIn, géoréf effectif, emprise) et osmTilesCache.js. -->
   <script src="js/fondOsmPlan.js" defer></script>
+  <!-- Outil Sous-sol : moteur (réseau, conversion, zones gardées) puis interface ; AVANT osmHomePreview.js, APRÈS
+       devMode.js (visibilité) et recalerSecteur.js (lecture d'un point GPS). -->
+  <script src="js/sousSolDonnees.js" defer></script>
+  <script src="js/sousSolCarte.js" defer></script>
   <script src="js/osmHomePreview.js" defer></script>
   <script src="js/kmzImport.js" defer></script>
   <!-- gpxIO.js : APRÈS kmzExport.js (réutilise planToGps / gpsToPlan). -->
