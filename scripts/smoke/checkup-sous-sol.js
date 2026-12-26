@@ -87,8 +87,16 @@ async function repondre(route, etat) {
       .catch(function () { /* requête abandonnée par la page */ });
   };
   if (/geocodage/.test(u.pathname)) {
+    // Mairies : une annexe en tête (à ne pas prendre), puis celle de la commune, au milieu des points fabriqués.
+    if (q.get("index") === "poi") {
+      return envoyer(JSON.stringify({ features: [["Orléans - Mairie de Proximité Nord", 0.05], ["Mairie d'Orléans", 0]].map(function (m) {
+        return { geometry: { type: "Point", coordinates: [CENTRE.lon, CENTRE.lat + m[1]] }, properties: { toponym: m[0] } };
+      }) }));
+    }
     return envoyer(JSON.stringify({ features: (etat.villes || [["Orléans", "45, Loiret"]]).map(function (v) {
-      return { geometry: { type: "Point", coordinates: [CENTRE.lon, CENTRE.lat] }, properties: { label: v[0], context: v[1] } };
+      // Commune d'office : son point est à 5 km de sa mairie, une recherche centrée dessus ne trouverait rien.
+      return { geometry: { type: "Point", coordinates: [CENTRE.lon, CENTRE.lat + (etat.villes ? 0 : 0.045)] },
+        properties: { label: v[0], context: v[1], citycode: "45234" } };
     }) }));
   }
   if (/altimetrie/.test(u.pathname)) return envoyer('{"elevations":[111.92]}');
@@ -168,8 +176,12 @@ async function chercher(page, saisie, rayon) {
   if (rayon) await page.check("[name='kta-soussol-rayon'][value='" + rayon + "']");
   await page.click(FENETRE + " [data-r='chercher']");
 }
+// Fenêtre fermée = recherche lancée : tant que la mairie est demandée, `etat()` porte encore le résultat d'avant.
 function fini(page) {
-  return attendre(page, function () { const e = window.KtaSousSolCarte.etat(); return !e.attente && !!(e.res || e.erreur); }, 20000);
+  return attendre(page, function () {
+    const e = window.KtaSousSolCarte.etat();
+    return !document.getElementById("kta-sous-sol-recherche") && !e.attente && !!(e.res || e.erreur);
+  }, 20000);
 }
 // Ne garde que `seul` coché, puis touche des repères jusqu'à ouvrir une fiche de point.
 async function ouvrirUneFiche(page, seul) {

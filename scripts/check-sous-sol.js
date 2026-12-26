@@ -77,6 +77,7 @@ const ZONE = { lat: 46.5, lon: 2.5, rayonKm: 1, nom: "" };
 async function tout(m) {
   const codes = [];
   for (const g of [function () { return m.S.chercher(ZONE); }, function () { return m.S.chercherVille("Orléans"); },
+    function () { return m.S.centreVille({ nom: "Orléans", code: "45234", lat: 47.87, lon: 1.91 }); },
     function () { return m.S.altitude(46.5, 2.5); }]) {
     try { await g(); codes.push("ok"); } catch (e) { codes.push(e.code || String(e)); }
   }
@@ -114,6 +115,27 @@ const point = function (i, extra) {
   let codes = await tout(m);
   t("licence confirmée : service ouvert sans Mode Développeur, accord toujours demandé",
     m.S.enService() === true && m.etat.demandes === 1 && codes[0] === "ok", { codes: codes, demandes: m.etat.demandes });
+
+  // ── 3 bis. Centre d'une ville : la mairie du même nom, jamais une annexe ──────────
+  const mairies = function (l) {
+    return { features: l.map(function (n, i) { return { geometry: { coordinates: [2 + i, 46 + i] }, properties: { toponym: n } }; }) };
+  };
+  for (const c of [
+    ["annexe en tête", "Orléans", ["Orléans - Mairie de Proximité Nord", "Mairie d'Orléans"], 47],
+    ["arrondissement en tête", "Lyon", ["Mairie de Lyon - 7e Arrondissement", "Mairie de Lyon"], 47],
+    ["commune déléguée en tête", "Saumur", ["Mairie de la Commune Déléguée de Dampierre-sur-Loire", "Mairie de Saumur"], 47],
+    ["article, accents, apostrophe courbe", "L’Haÿ-les-Roses", ["Mairie de L'Haÿ-les-Roses"], 46],
+    ["article contracté", "Le Mans", ["Mairie du Mans"], 46],
+    ["aucune mairie du même nom : point de la commune", "Paris", ["Mairie de Paris Centre"], 40],
+    ["aucune réponse", "Paris", [], 40]
+  ]) {
+    m = monter({ dev: true, cle: "1", reponse: function () { return mairies(c[2]); } });
+    const v = await m.S.centreVille({ nom: c[1], code: "45234", lat: 40, lon: 1 });
+    t("centre de la ville, " + c[0], v.lat === c[3], v);
+  }
+  m = monter({ dev: true, cle: "1", reponse: function () { return { http: 500 }; } });
+  const replie = await m.S.centreVille({ nom: "Orléans", code: "45234", lat: 40, lon: 1 });
+  t("centre de la ville, service en panne : point de la commune", replie.lat === 40, replie);
 
   // ── 4. Accord partagé, coupure ──────────
   m = monter({ dev: true, demande: function () { return new Promise(function (r) { setTimeout(function () { r(true); }, 20); }); } });

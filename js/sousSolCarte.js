@@ -437,6 +437,20 @@
     const rayon = function () { const r = corps.querySelector("[name='kta-soussol-rayon']:checked"); return r ? Number(r.value) : _dernierRayon; };
     let villes = [], enCours = null;
     f.onClose(function () { if (enCours) enCours.abort(); });
+    // Ville choisie : sa mairie d'abord (une requête de plus), puis la recherche.
+    const viser = async function (v) {
+      if (enCours) enCours.abort();
+      const c = enCours = new AbortController();
+      note(_t("soussol.rech.attenteVille"));
+      try {
+        const p = await S.centreVille(v, c.signal);
+        if (!c.signal.aborted && f.alive) _lancer({ lat: p.lat, lon: p.lon, rayonKm: rayon(), nom: v.nom });
+      } catch (x) {
+        if (x.code === "annule" || !f.alive) return;
+        corps.innerHTML = _htmlRecherche();
+        _rendreGardees(corps);
+      }
+    };
     const chercher = async function () {
       const texte = corps.querySelector("#kta-soussol-lieu").value.trim();
       if (!texte) { note(_t("soussol.rech.videSaisie")); return; }
@@ -454,7 +468,7 @@
         villes = l;
         _ignCite = _ignCite || l.length > 0;
         if (!l.length) note(_t("soussol.rech.villeInconnue"));
-        else if (l.length === 1) _lancer({ lat: l[0].lat, lon: l[0].lon, rayonKm: rayon(), nom: l[0].nom });
+        else if (l.length === 1) viser(l[0]);
         else rep('<p class="kta-soussol-aide">' + esc(_t("soussol.rech.choisir")) + "</p>" + l.map(function (v, i) {
           return '<button type="button" class="kta-soussol-ligne" data-ville="' + i + '"><span>' + esc(v.nom) + '<small class="kta-tx-muted">' + esc(v.detail) + "</small></span></button>";
         }).join(""));
@@ -476,7 +490,7 @@
         S.demanderAccord().then(function () { if (f.alive) { corps.innerHTML = _htmlRecherche(); _rendreGardees(corps); } });
       } else if (cible.hasAttribute("data-ville")) {
         const v = villes[Number(cible.getAttribute("data-ville"))];
-        if (v) _lancer({ lat: v.lat, lon: v.lon, rayonKm: rayon(), nom: v.nom });
+        if (v) viser(v);
       } else if (cible.hasAttribute("data-ouvrir")) {
         _ouvrirGardee(cible.getAttribute("data-ouvrir"));
       } else if (cible.hasAttribute("data-suppr")) {

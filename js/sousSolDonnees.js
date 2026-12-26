@@ -6,7 +6,7 @@
 
 // sousSolDonnees.js — moteur de l'outil « Sous-sol » : données publiques du BRGM autour d'un point, sans interface.
 // Expose window.KtaSousSol : enService, autorise, definirAutorise, definirDemande, demanderAccord, raison, lirePoint,
-//   chercherVille, chercher, annuler, altitude, zones { lister, lire, garder, supprimer }, COUCHES, DOMAINES, RAYONS…
+//   chercherVille, centreVille, chercher, annuler, altitude, zones { lister, lire, garder, supprimer }, COUCHES, DOMAINES, RAYONS…
 // Aucune dépendance à Leaflet ni au plan : positions en { lat, lon } WGS84, à convertir par l'appelant.
 // 🔒 PORTE UNIQUE : toute requête de l'outil part de `_requete`, qui attend `_porte()`. Un appel posé ailleurs
 //   échapperait à la case de Configuration, au mode incognito et au Mode Développeur (check-sous-sol.js).
@@ -212,15 +212,40 @@
   }
 
   // ── IGN : ville, altitude ──────────
-  // → [{ nom, detail, lat, lon }] (5 au plus).
+  // → [{ nom, detail, code (INSEE), lat, lon }] (5 au plus).
   async function chercherVille(q, signal) {
     const j = _json(await _requete(URL_IGN + "geocodage/search?q=" + encodeURIComponent(String(q).trim().slice(0, 120)) +
       "&type=municipality&limit=5", signal));
     return (Array.isArray(j.features) ? j.features : []).map(function (f) {
       const c = f && f.geometry && f.geometry.coordinates, p = (f && f.properties) || {};
       return c && Number.isFinite(c[0]) && Number.isFinite(c[1])
-        ? { nom: String(p.label || p.name || ""), detail: String(p.context || ""), lat: c[1], lon: c[0] } : null;
+        ? { nom: String(p.label || p.name || ""), detail: String(p.context || ""), code: String(p.citycode || ""), lat: c[1], lon: c[0] } : null;
     }).filter(Boolean);
+  }
+  // 🩸 Le point d'une commune est le centre de son contour : à Orléans, 3 km au sud du centre-ville. On vise la mairie
+  // qui porte exactement le nom de la commune (pas une annexe ni un arrondissement) ; sans elle, ou service en panne,
+  // le centre du contour reste. → { lat, lon }
+  function _nomSimple(s) {
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "' ")
+      .replace(/[\s-]+/g, " ").trim();
+  }
+  async function centreVille(v, signal) {
+    const defaut = { lat: v.lat, lon: v.lon };
+    if (!/^[0-9AB]{5}$/.test(v.code || "")) return defaut;
+    const nom = _nomSimple(v.nom).replace(/^(le|la|les|l') /, "");
+    try {
+      const j = _json(await _requete(URL_IGN + "geocodage/search?q=mairie&index=poi&citycode=" + v.code + "&limit=10", signal));
+      const f = (Array.isArray(j.features) ? j.features : []).find(function (x) {
+        const c = x && x.geometry && x.geometry.coordinates, m = _nomSimple(x && x.properties && x.properties.toponym);
+        return c && Number.isFinite(c[0]) && Number.isFinite(c[1]) && /^mairie /.test(m) &&
+          m.replace(/^mairie (de la |de l' |des |du |de |d' )/, "") === nom;
+      });
+      return f ? { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] } : defaut;
+    } catch (e) {
+      // Panne seulement : une porte fermée (case, incognito) ou un abandon remonte à l'appelant.
+      if (["http", "reseau", "delai", "reponse", "csp", "horsligne"].indexOf(e && e.code) < 0) throw e;
+      return defaut;
+    }
   }
   // Altitude du sol (m, RGE ALTI) ou null hors couverture (le service rend -99999).
   async function altitude(lat, lon, signal) {
@@ -397,6 +422,7 @@
     lirePoint: lirePoint,
     ressembleAUnPoint: ressembleAUnPoint,
     chercherVille: chercherVille,
+    centreVille: centreVille,
     chercher: chercher,
     annuler: annuler,
     altitude: altitude,

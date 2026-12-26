@@ -35,7 +35,7 @@ Tous sans clé, en CORS ouvert, interrogés depuis le navigateur. Vérifiés à 
 | Exploitations fermées | `https://geoservices.brgm.fr/odmgm` | `EXPLOIT_FERMEE_P` |
 | Mouvements de terrain | `https://geoservices.brgm.fr/risques` | `MVT_LOCALISE` |
 | Cavités | `https://geoservices.brgm.fr/risques` | `CAVITE_LOCALISEE` |
-| Position d'une ville | `https://data.geopf.fr/geocodage/search` | communes |
+| Position d'une ville | `https://data.geopf.fr/geocodage/search` | communes, puis la mairie du même nom (le point d'une commune est le centre de son contour, parfois à 3 km du bourg) |
 | Altitude du sol | `https://data.geopf.fr/altimetrie/…/elevation.json` | `ign_rge_alti_wld` |
 
 Le site InfoTerre, l'API Géorisques et les fiches d'ouvrage du BRGM ne répondaient pas : aucun lien n'y mène.
