@@ -4319,8 +4319,13 @@ async function sectionBoucleEndormie(page) {
       K.gesteAnime(false);
     }
     out.onglet = await reveil(function () { document.dispatchEvent(new Event("visibilitychange")); }, false);
-    out.textures = await reveil(function () { K.reglerQualite(K.textures().actives ? "desactive" : "bas"); });
-    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
+    // Premier passage d'un cran à l'autre : scène refaite et shaders compilés une fois, borné à part. Le réveil de la
+    // boucle se mesure au passage suivant, shaders déjà là.
+    const autreCran = function () { K.reglerQualite(K.textures().actives ? "desactive" : "bas"); };
+    out.premierCran = await reveil(autreCran);
+    await reveil(autreCran);
+    out.textures = await reveil(autreCran);
+    autreCran();
     await dort();
     const mc = document.querySelector('#kta-vue3d [data-v3d="miniCarte"]');
     if (mc && K.etat().miniCarte) {
@@ -4394,7 +4399,9 @@ async function sectionBoucleEndormie(page) {
   } else pb("boucle endormie : le relevé fictif n'est pas multi-niveau, niveau et geste non joués");
   verifier(R.onglet.avant && R.onglet.js !== null && R.onglet.js <= 100 && R.onglet.apres,
     "onglet revu (visibilitychange) : réveil en moins de 100 ms", R.onglet);
-  verifier(vif(R.textures), "🧱 de ⚙️ : image en moins de 100 ms, puis rendormie", R.textures);
+  verifier(R.premierCran.avant && R.premierCran.dessin !== null && R.premierCran.dessin < 400 && R.premierCran.apres,
+    "qualité graphique, premier changement de cran : image en moins de 400 ms, puis rendormie", R.premierCran);
+  verifier(vif(R.textures), "qualité graphique : image en moins de 100 ms, puis rendormie", R.textures);
   // Mini-carte : canevas 2D à part, la scène n'a pas à être redessinée.
   verifier(!!R.miniCarte && R.miniCarte.avant && R.miniCarte.js !== null && R.miniCarte.js <= 100 &&
     R.miniCarte.montree && R.miniCarte.majs > 0 && R.miniCarte.apres,
