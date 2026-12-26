@@ -107,7 +107,7 @@
       .kta-ses-section-title {
         font-size: 12px;
         font-weight: 600;
-        color: var(--kta-light-accent-text, var(--kta-interaction));
+        color: var(--kta-titre-section);
         text-transform: uppercase;
         letter-spacing: 0.5px;
         margin-bottom: 8px;
@@ -124,7 +124,7 @@
         border-radius: 4px;
       }
       .kta-ses-cb-row:hover {
-        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
+        background: var(--kta-survol);
       }
       .kta-ses-cb-row input[type="checkbox"] {
         width: 16px; height: 16px;
@@ -151,7 +151,7 @@
         border-radius: 4px;
       }
       .kta-ses-radio-row:hover {
-        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
+        background: var(--kta-survol);
       }
       .kta-ses-radio-row input[type="radio"] {
         accent-color: #8cb4ff;
@@ -163,7 +163,7 @@
       }
 
       .kta-ses-summary {
-        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
+        background: var(--kta-survol);
         border: 1px solid var(--kta-light-accent-bord, rgba(140,180,255,0.18));
         border-radius: 6px;
         padding: 12px 14px;
@@ -191,7 +191,7 @@
         gap: 10px;
         justify-content: flex-end;
         padding: 14px 18px;
-        border-top: 1px solid var(--kta-light-border, rgba(255,255,255,0.06));
+        border-top: 1px solid var(--kta-bordure);
       }
       .kta-ses-btn {
         padding: 10px 18px;
@@ -217,9 +217,9 @@
         cursor: not-allowed;
       }
       .kta-ses-btn-secondary {
-        background: var(--kta-light-voile, rgba(255,255,255,0.06));
+        background: var(--kta-voile);
         color: var(--kta-texte-2);
-        border: 1px solid var(--kta-light-border-strong, rgba(255,255,255,0.12));
+        border: 1px solid var(--kta-bordure-forte);
       }
       .kta-ses-btn-secondary:hover {
         background: var(--kta-light-accent-fond, rgba(255,255,255,0.1));
@@ -426,7 +426,7 @@
       }
       .kta-ses-fmt-pill:hover {
         color: var(--kta-texte-2);
-        background: var(--kta-light-accent-fond, rgba(140,180,255,0.06));
+        background: var(--kta-survol);
       }
       .kta-ses-fmt-pill.active {
         background: var(--kta-light-accent, linear-gradient(180deg, rgba(140,180,255,0.25), rgba(140,180,255,0.12)));

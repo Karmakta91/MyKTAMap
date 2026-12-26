@@ -43,9 +43,9 @@
 
       .kta-search-input-wrap {
         position: sticky; top: 0; z-index: 2;
-        background: var(--bg-modal, #1a1f2e);
+        background: var(--kta-surface);
         padding-bottom: 10px;
-        border-bottom: 1px solid rgba(255,255,255,0.06);
+        border-bottom: 1px solid var(--kta-bordure);
       }
       .kta-search-input-wrap input {
         width: 100%; box-sizing: border-box;
@@ -72,8 +72,8 @@
         padding: 8px 0;
       }
       .kta-search-clear-filters {
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.10);
+        background: var(--kta-voile);
+        border: 1px solid var(--kta-bordure-forte);
         color: var(--kta-texte-2);
         font-size: 11px;
         padding: 4px 10px;

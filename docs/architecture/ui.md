@@ -748,9 +748,9 @@ sans surcharge. Les surcharges par sélecteur d'attribut (`[style*="color:#8892a
 🛡️ `scripts/check-couleurs-inline.js` (pré-commit bloquant, donc CI) compte les hex écrits dans un style posé par
 le JS (`js/*.js` : attribut `style="…"` d'un gabarit, `el.style.x =`, `cssText`, `setProperty`,
 `setAttribute("style")`). C'est un **cliquet** : le compte ne peut que baisser, une baisse se reporte dans
-`PLAFOND` le même commit. Restent comptées (6) des couleurs sans jeton dans la charte : l'orange de la carte
-de chaleur, le rouge plein du lancement Secours depuis le Mode Perdu, la console
-de débogage, le hachuré de la légende. Les fenêtres de `planDenylist.js`
+`PLAFOND` le même commit. Restent comptées (5) des couleurs sans jeton dans la charte : l'orange de la carte
+de chaleur, le rouge plein du lancement Secours depuis le Mode Perdu,
+le hachuré de la légende. Les fenêtres de `planDenylist.js`
 déclarent leur palette d'alarme par thème (`pal` / `pp`), hors charte. Ne comptent pas : le repli d'un
 `var(--kta-x, #…)`, une entité `&#…;`, la valeur d'un `<input type="color">`. Exception par ligne : marque
 `couleur-inline-ok` et sa raison (ex. conteneur de rendu hors écran exporté en image). Les palettes propres de
@@ -775,6 +775,16 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
 | `--kta-tuilage-v2` | violet du tuilage V2 (barres de progression, case et avertissement du Générateur) | `#bb5fff` | `#7a1fd6` |
 | `--kta-bordure` | séparateurs | blanc 8 % | `rgba(20,30,50,0.14)` |
 | `--kta-info-fond/-bord`, `--kta-accent-fond/-bord`, `--kta-ok-fond/-bord`, `--kta-erreur-fond/-bord` | encadrés teintés | | |
+| `--kta-voile` | ligne ou carte discrète | blanc 4 % | noir 4 % |
+| `--kta-champ` / `--kta-carte` | champ, bouton / tuile, puce | blanc 4 % / 3 % | `#fdf8eb` / `#f0e8d8` |
+| `--kta-creux` / `--kta-relief` | bandeau en retrait / bloc détaché de la fenêtre | blanc 3 % / `#232838` | `#e5dcc5` / `#fdf8eb` |
+| `--kta-bandeau` | en-tête collant d'un tableau, bas d'un écran de verrou | `#1a1f2e` | `#c9b88f` |
+| `--kta-survol` / `--kta-accent-survol` | ligne survolée / survol ou état doré | bleu 6 % / doré 10 % | doré 12 % / doré 22 % |
+| `--kta-bordure-forte` / `--kta-bordure-doree` | contour d'un champ, d'un bouton / filet doré | blanc 12 % / doré 20 % | noir 22 % / noir 12 % |
+| `--kta-ombre` | ombre d'une fenêtre, d'un panneau | noir 55 % | brun 18 % |
+| `--kta-titre` / `--kta-titre-bleu` | titre doré ou bleu en sombre, encre en clair | `#f4c542` / `#8cb4ff` | `#2a2620` |
+| `--kta-titre-section` | titre de section : bleu en sombre, ambre en clair | `#8cb4ff` | `#7a5a00` |
+| `--kta-wall-fond` / `-fond-fort` / `-halo` | zone, bandeau profil et ombre de texte posés sur le fond d'écran de l'accueil | nuit 72 % / 78 %, ombre noire | sable 82 % / 86 %, ombre blanche |
 
 - **Contrat** : chaque couple texte / fond de ce tableau tient **4,5:1** (WCAG AA). Mesuré dans le DOM sur 2 471
   textes de 30 écrans, PC 1280 et téléphone 390, dans les deux thèmes (méthode :
@@ -808,16 +818,19 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
 — enfant de `<html>`, sœur de `<body>` : `body.kta-theme-light .modal` ne les atteint pas. Les jetons, eux,
 cascadent depuis `<html>` : une règle de base écrite en jetons n'a besoin d'aucun des deux.
 
-**Surcharges claires** : 479 sélecteurs `.kta-theme-light` dans `css/` et 2 dans la feuille que pose
+**Surcharges claires** : 383 sélecteurs `.kta-theme-light` dans `css/` et 2 dans la feuille que pose
 `js/sessionExporter.js`. 🛡️ `scripts/check-theme-clair.js` (pré-commit bloquant, donc CI) est un **cliquet** sur ces
 deux comptes : ils ne peuvent que baisser, une baisse se reporte dans `PLAFOND_CSS` / `PLAFOND_JS` le même commit.
 Diagnostic : `node scripts/check-theme-clair.js --liste`.
 
-**Écrire une couleur claire dans la règle de base**, jamais en surcharge :
-- même rôle dans les deux thèmes → le jeton commun : `color: var(--kta-texte-3)` ;
-- valeur sombre propre à la règle, ou rôle différent en clair (titre doré en sombre, presque noir en clair) →
-  `var(--kta-light-x, <valeur sombre>)`. Les `--kta-light-*` ne sont définies que dans le bloc du thème clair : en
-  sombre, le repli s'applique tel quel. Ex. `background: var(--kta-light-bg-elevated, rgba(255,255,255,0.07))`.
+**Écrire une couleur claire dans la règle de base**, jamais en surcharge, dans cet ordre :
+1. un **jeton commun** : `color: var(--kta-texte-3)`. Quand la valeur change de nature d'un thème à l'autre (voile
+   blanc en sombre, beige en clair ; titre doré, puis encre), le jeton de rôle existe déjà : `--kta-voile`,
+   `--kta-champ`, `--kta-titre`… (tableau ci-dessus) ;
+2. une transparence d'un jeton : `color-mix(in srgb, var(--kta-fond) 55%, transparent)` ;
+3. **seulement si aucun ne convient**, `var(--kta-light-x, <valeur sombre>)`. Les `--kta-light-*` ne sont définies que
+   dans le bloc du thème clair : en sombre, le repli s'applique tel quel. Un même couple écrit cinq fois devient un
+   jeton de rôle, défini une fois dans les deux thèmes.
 
 | Variable du clair | Rôle |
 |---|---|
@@ -826,7 +839,7 @@ Diagnostic : `node scripts/check-theme-clair.js --liste`.
 | `--kta-light-fond-fenetre` / `-flottant` | voile derrière une fenêtre / bloc posé sur la carte |
 | `--kta-light-border` / `-border-strong` / `-shadow` | séparateur / contour d'un champ, d'un bouton, d'une fenêtre / ombre brune |
 | `--kta-light-accent-fond` / `-accent-bg` / `-accent-bord` | survol doré doux / état actif / filet doré |
-| `--kta-light-ok`, `-avert`, `-erreur` (+ `-fond`, `-bord`, `-survol`), `-interaction` | alias des jetons d'état, pour une base dont le sombre n'est pas le jeton |
+| `--kta-light-avert`, `-erreur` (+ `-fond`, `-bord`, `-survol`), `-interaction` | alias des jetons d'état, pour une base dont le sombre n'est pas le jeton |
 | `--kta-wall-rgb` | voile du fond d'écran de l'accueil (sable en clair, repli nuit en sombre) |
 
 Pièges d'une surcharge retirée :
@@ -847,13 +860,14 @@ Ce que sont les sélecteurs restants :
 - **voulus** : les barres beige du mode carte (`--kta-light-bg-bar` : en-tête, barre d'état, boutons de la barre) et leur
   bouton actif blanc, le filet des fenêtres et ce qui l'accompagne (lien, `code`, citation, tableau, `details`), les
   boutons rouges d'urgence, l'icône du sélecteur de calques ;
-- **géométrie, ombre, opacité** : graisse, rayon, marge, contour de 1 px propres au clair (une fenêtre n'y montre donc
-  ni le liseré de 6 px à la couleur de l'équipe ni le cadre de 2 px d'une alerte). Les reverser dans la base
+- **géométrie, ombre, opacité** : graisse, rayon, marge, contour de 1 px propres au clair. Les reverser dans la base
   changerait le sombre ou déplacerait le clair ;
 - **états sans jeton** : retours du Secours (orange, rouge, manquant), victime, pastilles de mémoire, niveaux d'alerte,
   point hors ligne, dégradés du bouton Reprendre et des écrans PIN ;
-- **atteints, encore à replier** (≈ 85) : champs et sommaire des fenêtres, voiles translucides de l'accueil, écran de
-  repli de l'entrée ; la teinte est déjà un jeton ou un neutre, reste à remonter la valeur dans la base ;
+- **filets de composants** : champs d'une fenêtre, boutons des petites fenêtres système, croix cerclée, cadre des
+  sections (`.kta-aide-section`, `.kta-kmz-section`), survol des boutons, colonnes translucides de l'accueil. Ils posent
+  en clair ce que le sombre n'a pas : les replier déplacerait un cadre ou changerait une teinte visible. Les autres
+  sélecteurs atteints demanderaient chacun un `var(--kta-light-x, …)` de plus : rien à y gagner ;
 - **jamais atteints** (≈ 300) : aucun écran relevé ne crée l'élément (liaisons et itinéraires entre plans, mode
   présentation, navigation privée, commande vocale, Générateur en profondeur, sous-fenêtres du Secours…). Non couvert
   n'est pas mort : ils restent tant qu'un écran ne les prouve pas. Une règle part sans écran dans deux cas seulement :

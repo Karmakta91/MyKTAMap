@@ -100,6 +100,9 @@ node scripts/check-couleurs-inline.js || exit $?
 # Surcharges du theme clair (.kta-theme-light) : cliquet (une couleur claire = un jeton --kta-...).
 node scripts/check-theme-clair.js || exit $?
 
+# Commentaire CSS mal ferme : la regle qui suit est perdue sans erreur.
+node scripts/check-css-syntaxe.js || exit $?
+
 # Forme du backlog : horizons, plafond de Maintenant, metadonnees des entrees (avertissement, jamais bloquant).
 node scripts/check-backlog.js
 

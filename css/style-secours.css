@@ -25,12 +25,12 @@
    chaque feature aura son propre chunk lazy à terme.
    ================================================================= */
 
-   dans la modale Mode Secours (section 📝 Contexte). */
+/* Encadré « contexte importé » du Mode Perdu, section Contexte de la modale Mode Secours. */
 .kta-secours-context-imported {
   margin-top: 10px;
   padding: 10px 12px;
   background: rgba(255, 70, 70, 0.08);
-  border: 1px solid rgba(255, 70, 70, 0.25);
+  border: 1px solid var(--kta-erreur-bord);
   border-left: 4px solid #ff4444;
   border-radius: 6px;
 }
@@ -53,10 +53,6 @@
   gap: 6px;
   margin-top: 8px;
   flex-wrap: wrap;
-}
-html.kta-theme-light .kta-secours-context-imported {
-  background: rgba(255, 70, 70, 0.10) !important;
-  border-color: rgba(255, 70, 70, 0.40) !important;
 }
 
 /* 🆕 v1.23.0 Phase 2 / Feature D — Bloc outils d'analyse (heatmap) dans
@@ -106,7 +102,7 @@ html.kta-theme-light .kta-secours-context-imported {
 .kta-secours-pause-input-wrap input[type="number"] {
   width: 60px;
   padding: 4px 6px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.05));
+  background: var(--kta-champ);
   border: 1px solid var(--kta-light-border-strong, rgba(244, 197, 66, 0.40));
   border-radius: 4px;
   color: var(--kta-texte);
@@ -127,14 +123,12 @@ html.kta-theme-light .kta-secours-context-imported {
   color: var(--kta-texte-3);
   font-size: 12px;
 }
-/* Thème clair */
-
 /* 🆕 v1.23.0 Phase 2 / Feature F — Favoris en accès rapide dans la modale
    "Choisir un point" Mode Secours. */
 .kta-secours-pick-favoris {
   margin-bottom: 14px;
   padding: 8px 10px;
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.10));
+  background: var(--kta-accent-survol);
   border: 1px solid rgba(244, 197, 66, 0.30);
   border-radius: 6px;
 }
@@ -244,8 +238,8 @@ html.kta-theme-light .kta-secours-pick-favoris-more {
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  background: var(--kta-light-bg, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  background: var(--kta-carte);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
   font-size: 13px;
   color: var(--kta-texte-2);
@@ -253,7 +247,7 @@ html.kta-theme-light .kta-secours-pick-favoris-more {
   transition: background 0.12s, border-color 0.12s;
 }
 .kta-secours-assign-role:hover {
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.12));
+  background: var(--kta-accent-survol);
   border-color: rgba(244, 197, 66, 0.35);
 }
 .kta-secours-assign-role input[type="radio"] {
@@ -265,25 +259,15 @@ html.kta-theme-light .kta-secours-pick-favoris-more {
   accent-color: #f4c542;
 }
 
-html.kta-theme-light .kta-search-result-assign:hover {
-  color: #fff !important;
-}
 
-   ───────────────────────────────────────────────────────────────────────────
+/* ───────────────────────────────────────────────────────────────────────────
    3 vues dans la modale 🚨 Mode Secours :
      • LIST   : table des scénarios sauvegardés + bouton "Nouveau"
      • CREATE : stepper léger (nom + notes + heure incident)
      • EDIT   : free-form 3 sections (Contexte / Équipes / Export)
    ─────────────────────────────────────────────────────────────────────────── */
 
-/* Boîte principale (cohérent KMZ / Aide / Stats Globales) */
-.kta-secours-modal-boite {
-  max-width: 560px !important;
-  width: calc(100vw - 24px);
-  height: auto !important;
-  max-height: 92vh !important;
-  max-height: 92dvh !important;
-}
+/* Largeur bornée sur PC ; en dessous, celle de .kta-readme-modal-boite. */
 @media (min-width: 1024px) {
   .kta-secours-modal-boite { max-width: 760px !important; }
 }
@@ -515,8 +499,8 @@ html.kta-theme-light .kta-secours-import-preview-equipes li {
 .kta-secours-form-row input[type="datetime-local"],
 .kta-secours-form-row textarea,
 .kta-secours-form-row select {
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.25));
+  background: var(--kta-champ);
+  border: 1px solid var(--kta-light-border-strong, rgba(244, 197, 66, 0.25));
   border-radius: 6px;
   padding: 7px 10px;
   color: var(--kta-texte);
@@ -612,7 +596,7 @@ html.kta-theme-light .kta-secours-import-preview-equipes li {
   gap: 10px;
 }
 .kta-secours-groupe-card {
-  background: var(--kta-light-bg, rgba(255, 255, 255, 0.03));
+  background: var(--kta-carte);
   border: 1px solid var(--kta-bordure);
   border-radius: 6px;
   padding: 10px;
@@ -696,8 +680,8 @@ html.kta-theme-light .kta-secours-import-preview-equipes li {
 .kta-secours-groupe-row input[type="time"],
 .kta-secours-groupe-row select {
   flex: 1;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.20));
+  background: var(--kta-champ);
+  border: 1px solid var(--kta-bordure-doree);
   border-radius: 4px;
   padding: 5px 8px;
   color: var(--kta-texte);
@@ -1024,7 +1008,7 @@ html.kta-theme-light .kta-search-gps-poi-info {
 .kta-secours-parcours {
   margin: 8px 0 4px 0;
   padding: 8px 10px;
-  background: var(--kta-light-bg, rgba(255, 255, 255, 0.03));
+  background: var(--kta-carte);
   border-radius: 6px;
   border: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.15));
 }
@@ -1046,7 +1030,7 @@ html.kta-theme-light .kta-search-gps-poi-info {
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.04));
+  background: var(--kta-champ);
   border-radius: 5px;
   font-size: 12px;
   color: var(--kta-texte-2);
@@ -1166,7 +1150,7 @@ html.kta-theme-light .kta-search-gps-poi-info {
   gap: 6px;
 }
 #kta-secours-pick-search {
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.05));
+  background: var(--kta-champ);
   border: 1px solid var(--kta-light-border, rgba(244, 197, 66, 0.25));
   border-radius: 6px;
   padding: 9px 12px;
@@ -1193,7 +1177,7 @@ html.kta-theme-light .kta-search-gps-poi-info {
   align-items: flex-start;
   gap: 2px;
   padding: 7px 10px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.03));
+  background: var(--kta-champ);
   border: 1px solid var(--kta-bordure);
   border-radius: 5px;
   color: var(--kta-texte-2);
@@ -1344,8 +1328,8 @@ html.kta-theme-light .kta-secours-pick-hint {
   line-height: 1;
 }
 .kta-secours-lancer-bandeau-disabled {
-  background: var(--kta-light-voile, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  background: var(--kta-voile);
+  border: 1px solid var(--kta-bordure);
   color: var(--kta-texte-3);
   font-style: italic;
   font-size: 13px;
@@ -1393,7 +1377,7 @@ html.kta-theme-light .kta-secours-pick-hint {
   gap: 10px;
   padding: 12px;
   border-radius: 6px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.03));
+  background: var(--kta-champ);
   border: 1px solid var(--kta-bordure);
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
@@ -1463,7 +1447,7 @@ html.kta-theme-light .kta-secours-pick-hint {
   background: var(--kta-surface);
   border: 1px solid var(--kta-light-border-strong, rgba(255, 255, 255, 0.18));
   border-bottom-width: 2px;
-  box-shadow: 0 6px 14px var(--kta-light-shadow, rgba(0, 0, 0, 0.55));
+  box-shadow: 0 6px 14px var(--kta-ombre);
   border-radius: 6px;
   margin-bottom: 10px;
   position: sticky;
@@ -1471,9 +1455,6 @@ html.kta-theme-light .kta-secours-pick-hint {
   z-index: 100;
   isolation: isolate;
   flex-wrap: wrap;
-}
-html.kta-theme-light .kta-secours-live-header {
-  border-width: 1px 1px 2px !important;   /* bat la bordure des variantes et le liseré posé en ligne */
 }
 .kta-secours-live-header-titre {
   display: flex;
@@ -1612,7 +1593,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
     "meta    actions";
   gap: 4px 12px;
   padding: 10px 12px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.03));
+  background: var(--kta-champ);
   border: 1px solid var(--kta-light-accent-hover, rgba(244, 197, 66, 0.18));
   border-radius: 6px;
 }
@@ -1692,7 +1673,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   overflow-y: auto;
   padding: 4px;
   background: var(--kta-light-bg-deep, rgba(0, 0, 0, 0.25));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--kta-bordure);
   border-radius: 4px;
 }
 .kta-secours-phase-equipe-cb {
@@ -1700,14 +1681,14 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.03));
+  background: var(--kta-champ);
   border-radius: 4px;
   cursor: pointer;
   transition: background 0.15s ease;
   user-select: none;
 }
 .kta-secours-phase-equipe-cb:hover {
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.08));
+  background: var(--kta-accent-survol);
 }
 .kta-secours-phase-equipe-cb input[type="checkbox"] {
   margin: 0;
@@ -1781,8 +1762,8 @@ html.kta-theme-light .kta-btn-phase-end-ready {
 
 /* ─── Bloc étape courante ─── */
 .kta-secours-live-etape {
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  background: var(--kta-champ);
+  border: 1px solid var(--kta-bordure);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 14px;
@@ -1858,7 +1839,7 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   align-items: center;
   gap: 4px;
   padding: 6px 10px;
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.04));
+  background: var(--kta-champ);
   border: 1.5px solid var(--kta-statut-color, rgba(255, 255, 255, 0.30));
   border-radius: 4px;
   color: var(--kta-texte);
@@ -1971,8 +1952,8 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   margin-bottom: 14px;
 }
 .kta-secours-op-card {
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  background: var(--kta-champ);
+  border: 1px solid var(--kta-bordure);
   border-radius: 8px;
   padding: 12px;
   display: flex;
@@ -2093,8 +2074,8 @@ html.kta-theme-light .kta-btn-phase-end-ready {
   margin-bottom: 12px;
 }
 .kta-secours-live-note {
-  background: var(--kta-light-bg-elevated, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10));
+  background: var(--kta-champ);
+  border: 1px solid var(--kta-bordure);
   border-radius: 6px;
   padding: 10px 12px;
 }
@@ -2259,7 +2240,7 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  background: var(--kta-light-accent-bg, rgba(244, 197, 66, 0.08));
+  background: var(--kta-accent-survol);
   border: 1px solid rgba(244, 197, 66, 0.35);
   border-radius: 6px;
   margin-bottom: 14px;
@@ -2334,8 +2315,6 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
   line-height: 1.35;
 }
 
-/* Variants thème clair */
-
 /* =================================================================
    🆕 hotfix21 — Input GPS combiné "lat, lng" (Settings + KMZ Export)
    =================================================================
@@ -2371,8 +2350,8 @@ html.kta-theme-light .kta-secours-lancer-bandeau-archived .kta-secours-lancer-ba
   color: var(--kta-erreur);
   padding: 6px 10px;
   margin: 6px 0 0;
-  background: rgba(255, 140, 140, 0.06);
-  border-left: 3px solid #ff8c8c;
+  background: var(--kta-erreur-fond);
+  border-left: 3px solid var(--kta-erreur);
   border-radius: 0 4px 4px 0;
 }
 
@@ -2381,11 +2360,6 @@ html.kta-theme-light .kta-gps-coords-input.kta-gps-invalid {
   border-color: #c14545 !important;
   background-color: rgba(193, 69, 69, 0.08) !important;
   box-shadow: 0 0 0 1px rgba(193, 69, 69, 0.25) !important;
-}
-html.kta-theme-light .kta-gps-coords-error {
-  color: var(--kta-erreur);
-  background: rgba(176, 48, 48, 0.08);
-  border-left-color: #c14545;
 }
 
 /* =================================================================
@@ -2416,20 +2390,6 @@ html.kta-theme-light .kta-secours-imported-chip {
   background: rgba(70, 110, 200, 0.12) !important;
   border-color: rgba(70, 110, 200, 0.45) !important;
   color: #3856a8 !important;
-}
-
-/* Sous-modales du Mode Secours en clair : textes et bordures inline passent par les jetons --kta-*
-   (css/style.css, en tête) ; il ne reste ici que les blocs propres à ces fenêtres. */
-
-/* Hints (descriptifs courts) : texte gris clair → gris foncé */
-
-/* Inputs texte (champs nom phase, debrief…) : fond clair + texte foncé.
-   Le defaut .kta-readme-modal-overlay les rendait avec fond dark inline. */
-html.kta-theme-light .kta-secours-sub-modal input[type="text"],
-html.kta-theme-light .kta-secours-sub-modal textarea {
-  background: var(--kta-surface) !important;
-  border: 1px solid var(--kta-light-border-strong) !important;
-  color: var(--kta-texte) !important;
 }
 
 /* Zones des autres équipes pendant le dessin (29/09/2026) : étiquette discrète */
@@ -2493,7 +2453,7 @@ html.kta-theme-light .kta-secours-victime-bloc, html.kta-theme-light .kta-secour
 .kta-secours-retour {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
   margin: 6px 0; padding: 5px 8px; border-radius: 6px; font-size: 12px;
-  background: var(--kta-light-voile, rgba(255, 255, 255, 0.04)); border: 1px solid var(--kta-light-border, rgba(255, 255, 255, 0.10)); color: var(--kta-texte-2);
+  background: var(--kta-voile); border: 1px solid var(--kta-bordure); color: var(--kta-texte-2);
 }
 .kta-secours-retour-btns { display: flex; gap: 6px; }
 .kta-secours-retour--orange { background: rgba(255, 140, 0, 0.16); border-color: #ff8c00; color: #ffc98a; font-weight: 600; }
@@ -2525,7 +2485,6 @@ html.kta-theme-light .kta-secours-rappel-badge { background: #ece6ff !important;
 .kta-secours-mc-liste li { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .kta-secours-mc-h { font-variant-numeric: tabular-nums; color: var(--kta-interaction); margin-right: 4px; }
 .kta-secours-mc-note { font-style: italic; }
-html.kta-theme-light .kta-secours-mc-h { color: var(--kta-interaction) !important; }
 
 /* B9 (vague 7) : chef / effectif, personnes manquantes */
 .kta-secours-retour--manquant { background: rgba(255, 30, 30, 0.28); border: 2px solid #ff3b3b; color: #fff; font-weight: 800; }
