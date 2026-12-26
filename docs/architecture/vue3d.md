@@ -46,7 +46,7 @@ Douze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordr
 | `vue3dOutils.js` | Visée et dessin en vue d'édition, ajuster, plan au sol, guidage, survol, mini-carte, capture PNG, joystick | 3 375 | 184 |
 | `vue3dEnrichi.js` | Rendu enrichi (cran Élevé) : ombres aux raccords, shaders des textures sans répétition, lampe, parois irrégulières (§ Qualité graphique) | 850 | 46 |
 | `vue3dHumide.js` | Eau et roche mouillée du rendu enrichi : carte d'humidité, reflet, rive, teinte, film d'eau (§ Eau et roche mouillée) | 355 | 22 |
-| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 688 | 41 |
+| `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 685 | 41 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1944,7 +1944,8 @@ cassés, arêtes abattues assise par assise.
   de galeries 1 900 → 16 700. Bâtir : 11 à 32 ms en tout, 120 ms processeur × 4, à 4 ms par image. En rendu logiciel
   (aucune carte graphique) : rien en scène ordinaire, + 25 % l'image au milieu du damier, + 40 % dans la grille ; c'est
   le nombre de bords de pierre par pixel. Variante plus légère si besoin : ne pas bâtir les parois de galerie.
-- **Limites** : vu de face, un mur change peu ; l'effet se lit de biais et aux arêtes. Jamais mesuré sur la carte
+- **Limites** : vu de face, un mur change peu ; l'effet se lit de biais et aux arêtes. Un mur est bâti d'un coup : un
+  mur de 120 m prend 20 à 35 ms sur une seule image (jusqu'à 110 ms la première fois). Jamais mesuré sur la carte
   graphique d'un vrai appareil.
 
 ### Eau et roche mouillée
