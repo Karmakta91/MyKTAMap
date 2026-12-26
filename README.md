@@ -497,7 +497,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dDeplacement.js` | Vue 3D : geste d'un passage, rendu mixte / structures / galerie, caméra plongeante, 🛡️ portée, lampe, pas, jamais coincé, changement de niveau — chargé avec `vue3d.js` |
 | `vue3dInterface.js` | Vue 3D : menus du haut, fiches, recherche, place montrée à l'équipe, DOM et écouteurs, tuile ⚙️, fenêtres de l'app et clavier — chargé avec `vue3d.js` |
 | `vue3dOutils.js` | Vue 3D : dessin en vue d'édition, guidage, survol de l'itinéraire, mini-carte, capture PNG, joystick — chargé avec `vue3d.js` |
-| `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Qualité graphique › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
+| `vue3dEnrichi.js` | Vue 3D : rendu enrichi (⚙️ Textures › Élevé ; Mixte et Structures) — ombres aux raccords, textures sans répétition, lampe, roche irrégulière — chargé avec `vue3d.js` |
 | `vue3dHumide.js` | Vue 3D : eau et roche mouillée du rendu enrichi (Élevé) — carte d'humidité qui suit la vue, rive fondue, teinte selon la profondeur, pierre plus sombre au bord de l'eau — chargé avec `vue3d.js` |
 | `vue3dRoche.js` | Vue 3D : roche redessinée du rendu enrichi (Élevé) — piliers et fronts en calcaire exploité à la main : bancs à l'altitude du monde, traces d'outil, fissures rares et silex tirés d'une planche de tuiles, case par case — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |

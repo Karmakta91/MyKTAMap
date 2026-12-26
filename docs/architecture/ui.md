@@ -2700,7 +2700,7 @@ icônes.
   (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
   `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
   un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`
-  l'emporte), **Qualité graphique** (menu déroulant natif `#kta-v3d-qualite`, sous Rendu, quatre crans — Désactivé, Bas,
+  l'emporte), **Textures** (menu déroulant natif `#kta-v3d-qualite`, sous Rendu, quatre crans — Couleurs de la légende, Bas,
   Moyen, Élevé —, `getVue3DQualite`, `myktamap_v3d_qualite_v1`, cet appareil ; ce que fait chaque cran :
   `vue3d.md` § Qualité graphique). `<label for>`, ≥ 44 px ; dessous, une ligne dit ce que fait le cran choisi
   (`aria-describedby`, `vue3d.qualite.aide.*`, `width: 0; min-width: 100%` : elle n'élargit pas la tuile). Le menu ouvert

@@ -3028,7 +3028,7 @@
     on(e.curseurPortee, "input", function () { reglerPortee(e.curseurPortee.value); });
     on(e.curseurLampe, "input", function () { reglerLampe(e.curseurLampe.value); });
     on(e.curseurFaisceau, "input", function () { reglerFaisceau(e.curseurFaisceau.value); });
-    // Menu « Qualité graphique ». Cran choisi à la souris ou au doigt : le focus revient à la vue, sinon ▲ ▼ changerait
+    // Menu « Textures ». Cran choisi à la souris ou au doigt : le focus revient à la vue, sinon ▲ ▼ changerait
     // de cran au lieu d'avancer ; choisi au clavier, le menu le garde.
     let auPointeur = false;
     on(e.champQualite, "pointerdown", function () { auPointeur = true; });
@@ -3334,7 +3334,7 @@
       if (ev.key === "Tab") { _tabulation(ev); return; }
       // Ctrl / Cmd + Z, Y : l'annulation de la carte (historyManager.js, écouteur de document), pas le pas avant de Z.
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && /^[zy]$/i.test(ev.key || "")) return;
-      // Menu « Qualité graphique » : ses touches l'ouvrent et choisissent ; les lettres (ZQSD) restent à la marche.
+      // Menu « Textures » : ses touches l'ouvrent et choisissent ; les lettres (ZQSD) restent à la marche.
       if (ev.target === e.champQualite && /^(Arrow|Page|Home$|End$|Enter$| $|F4$)/.test(ev.key)) {
         ev.stopPropagation();
         return;

@@ -4958,7 +4958,7 @@ body.kta-instance-pro #splashLicense .kta-licence-pro { display: inline-block; }
 .kta-osm-home-bandeau select option { background: var(--kta-surface); color: var(--kta-texte); }
 /* 🩸 WebKit peut peindre un <select> natif avec le fond du système (blanc) sans lire `background` : texte clair sur
    blanc en sombre. Apparence native retirée là seulement (-webkit-hyphens : WebKit oui, Chromium non),
-   flèche redessinée à la couleur du texte. Vaut aussi pour le menu « Qualité graphique » de la vue 3D (vue3d.css).
+   flèche redessinée à la couleur du texte. Vaut aussi pour le menu « Textures » de la vue 3D (vue3d.css).
    Garde-fous : scripts/smoke/checkup-accueil-select.js, checkup-vue-3d.js > sectionQualite */
 @supports (-webkit-hyphens: none) {
   .kta-osm-home-bandeau select,
@@ -17938,6 +17938,8 @@ body.kta-theme-light .kta-convert-choix:hover { background: rgba(60, 110, 200, 0
 .kta-prof-entete { align-items: end; }
 .kta-prof-col { font-size: 11px; color: var(--kta-texte-3); text-align: center; line-height: 1.2;
   overflow-wrap: anywhere; hyphens: auto; }
+/* Colonnes des cases à cocher : un mot court, jamais coupé. */
+.kta-prof-col-sans, .kta-prof-col-noye { white-space: nowrap; }
 .kta-prof-entete .kta-prof-niv { font-size: 11px; font-weight: 600; color: var(--kta-texte-3); }
 .kta-prof-mono .kta-prof-ligne { grid-template-columns: 38px minmax(0, 140px); }
 .kta-prof-mono .kta-prof-val, .kta-prof-mono .kta-prof-ecart, .kta-prof-mono .kta-prof-sans,
@@ -18059,7 +18061,7 @@ body.kta-theme-light #kta-osm-mes-floater {
    chiffres (« -26 » se lisait « -: » dans le Générateur à 390 px). */
 @media (max-width: 480px) {
   .kta-planner-prof-row { margin-left: 0; padding: 8px 4px; }
-  .kta-prof-ligne { grid-template-columns: 28px repeat(4, minmax(0, 1fr)) 26px 26px; gap: 4px; padding: 6px 4px; }
+  .kta-prof-ligne { grid-template-columns: 28px repeat(4, minmax(0, 1fr)) 30px 30px; gap: 3px; padding: 6px 4px; }
   .kta-prof-ligne .kta-cfg-input { padding-left: 4px; padding-right: 4px; -moz-appearance: textfield; }
   /* Flèches du champ nombre : inutiles au doigt, et Chrome leur garde une place qui coupe la valeur. */
   .kta-prof-ligne .kta-cfg-input::-webkit-inner-spin-button,

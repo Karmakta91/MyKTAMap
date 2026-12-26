@@ -67,7 +67,7 @@
 // KTA_V3D_SEUL=textures) : deux motifs distincts avec relief, sans couture, sol peu contrasté, carré calé sur le monde,
 // noirs une fois coupé, reprise du contexte, temps de dessin.
 // Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint et galerie identiques, quatre effets, creux bornés, raccords
-// sans jour, collisions inchangées, mémoire rendue. Menu « Qualité graphique » (§ 63, KTA_V3D_SEUL=qualite) : reprise
+// sans jour, collisions inchangées, mémoire rendue. Menu « Textures » (§ 63, KTA_V3D_SEUL=qualite) : reprise
 // des trois anciens réglages, bascule à chaud entre crans, mémoire, clavier, doigt, 390 px, tablette et PC, deux thèmes.
 // Eau et roche mouillée (§ 64, KTA_V3D_SEUL=eau-enrichie) : Moyen et Galeries identiques, chaque eau et chaque effet,
 // dessous de la surface, repos, mémoire. Roche redessinée (§ 65, KTA_V3D_SEUL=roche) : répétition mesurée, bancs suivis
@@ -18312,7 +18312,7 @@ async function sectionQualite(nav) {
         // Au milieu de la tuile : en bas, le dégradé de l'indice de suite passerait sur le menu.
         await sel.evaluate(function (s) { s.scrollIntoView({ block: "center" }); });
         const m = [];
-        for (const q of ["eleve", "bas"]) {
+        for (const q of ["eleve", "bas", "desactive"]) {
           await sel.selectOption(q);
           await u.page.waitForTimeout(150);
           m.push(await u.page.evaluate(function () {
@@ -18331,14 +18331,17 @@ async function sectionQualite(nav) {
         verifier(m[0].cran === "eleve" && m[1].cran === "bas" && m[0].aide !== m[1].aide && m[0].aide.length > 20,
           n + "le menu change de cran, l'aide suit", m);
         verifier(m.every(function (x) { return x.h >= 44 && x.touche && x.ouvert; }), n + "cible ≥ 44 px, tuile ouverte", m);
-        verifier(m.every(function (x) { return x.ecran && x.nom && x.defile; }) && m[0].large === m[1].large,
+        verifier(m.every(function (x) { return x.ecran && x.nom && x.defile && x.large === m[0].large; }),
           n + "dans l'écran, tuile de même largeur à tous les crans", m);
         verifier(c.texte.ratio >= 4.5 && c.fleche.ratio >= 3, n + "cran lisible (" + c.texte.ratio + ":1), flèche visible (" +
           c.fleche.ratio + ":1)", c);
         if (CAPTURES) {
-          await sel.selectOption("eleve");
-          await u.page.waitForTimeout(600);
-          await u.page.screenshot({ path: path.join(CAPTURES, "qualite-" + moteur + "-" + f[0] + "-" + theme + ".png") });
+          for (const q of ["desactive", "eleve"]) {
+            await sel.selectOption(q);
+            await u.page.waitForTimeout(600);
+            await u.page.screenshot({ path: path.join(CAPTURES,
+              "qualite-" + moteur + "-" + f[0] + "-" + theme + "-" + q + ".png") });
+          }
         }
         await u.page.evaluate(async function () { await window.KtaVue3D.fermer(); });
       }

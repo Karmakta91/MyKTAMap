@@ -1859,8 +1859,9 @@ elle est **creusée** à la profondeur de son cran (`styleResolver.js > ktaProfo
 
 ## Qualité graphique (un seul réglage, tuile ⚙️)
 
-Menu déroulant **Qualité graphique** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D). ⚠️ contrat (décision
-produit) : quatre crans (`config.js > V3D_QUALITES`), chacun contient le précédent.
+Menu déroulant **Textures** sous Rendu (`#kta-v3d-qualite`, UI : `ui.md` § Vue 3D) ; le cran `desactive`, « Désactivé »
+dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (décision produit) : quatre crans
+(`config.js > V3D_QUALITES`), chacun contient le précédent.
 
 | Cran | `e.textures` (🧱) | `e.hd` | Enrichi | Par défaut |
 |---|---|---|---|---|

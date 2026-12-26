@@ -1295,7 +1295,7 @@
     e.hauteurPlus = _bouton(regl, "", "+", _t("vue3d.hauteurPlus"), "hauteurPlus");
     tuile.appendChild(regl);
     e.reglageHauteur = regl;
-    // Rendu, puis « Qualité graphique » (réglage de cet appareil) : un <select> natif, son menu est celui du système
+    // Rendu, puis « Textures » (réglage de cet appareil) : un <select> natif, son menu est celui du système
     // (il ne sort pas de l'écran, ne ferme pas la tuile) ; dessous, ce que fait le cran choisi (_majQualite).
     const ligneRendu = document.createElement("div");
     ligneRendu.className = "kta-v3d-reglages-ligne";
@@ -1633,7 +1633,7 @@
     } else if (e.reglageHauteur && !e.reglageHauteur.hidden) {
       _basculerReglageHauteur();
     }
-    // Menu « Qualité graphique » caché avec le focus : ses flèches changeraient encore de cran (WebKit le lui laisse).
+    // Menu « Textures » caché avec le focus : ses flèches changeraient encore de cran (WebKit le lui laisse).
     if (!voulu && document.activeElement === e.champQualite) e.boutonReglages.focus({ preventScroll: true });
     t.hidden = !voulu;
     if (voulu) _majSuiteReglages();
