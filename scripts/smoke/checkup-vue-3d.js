@@ -74,6 +74,8 @@
 // d'un pilier à l'autre et d'un niveau à l'autre, teinte, scintillement, voisin en transparence, mémoire.
 // Maçonneries irrégulières (§ 66, KTA_V3D_SEUL=macon-irreguliere) : Moyen et Galeries identiques, aucun jour, rien dans
 // le passage, creux bornés, tuile bâtie après coup, repos, mêmes pierres à chaque ouverture, mémoire.
+// Métal et bois (§ 67, KTA_V3D_SEUL=ouvrages) : Moyen et Galeries identiques, dimensions et butée inchangées, deux
+// objets distincts et les mêmes à chaque ouverture, aucun motif répété, aucun éclat blanc, repos, mémoire.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -17871,9 +17873,9 @@ async function sectionRenduEnrichi(nav) {
       return page.evaluate(async function (o) { window.KtaVue3D.reglerEnrichi(o); await window.__fxImages(12); }, q);
     };
     const TOUS = { occlusion: true, textures: true, lampe: true, parois: true, macon: true, eau: true, mouille: true,
-      roche: true };
+      roche: true, ouvrages: true };
     const RIEN = { occlusion: false, textures: false, lampe: false, parois: false, macon: false, eau: false,
-      mouille: false, roche: false };
+      mouille: false, roche: false, ouvrages: false };
 
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
@@ -17897,8 +17899,9 @@ async function sectionRenduEnrichi(nav) {
           await effets(Object.assign({}, RIEN, { [k]: true }));
           const seul = await releve();
           // Relevé sans eau : `eau` et `mouille` n'y changent aucun point (§ 64 : devant une eau). Structures : les murs
-          // sont derrière le regard (§ 66 : devant eux) ; en Mixte, les parois du tube sont bâties.
-          const vu = k !== "eau" && k !== "mouille" && !(k === "macon" && rendu === "structures");
+          // sont derrière le regard (§ 66 : devant eux) ; en Mixte, les parois du tube sont bâties. Ni métal ni bois ici
+          // (`ouvrages` : § 67).
+          const vu = k !== "eau" && k !== "mouille" && k !== "ouvrages" && !(k === "macon" && rendu === "structures");
           verifier((seul.image !== avant.image) === vu, n + "effet « " + k + " » seul " +
             (vu ? "visible" : "sans effet là où rien ne le porte"), seul.enrichi);
           // `roche` : mêmes points, mais les faces de roche gardent des coordonnées de texture d'un seul tenant.
@@ -19334,6 +19337,355 @@ async function sectionMaconIrreguliere(nav) {
       verifier(s1.scene === s0.scene && s1.geo === s0.geo && s1.tex === s0.tex, n + "retour à Moyen, rien ne reste",
         [s0.geo, s1.geo, s0.tex, s1.tex]);
     }
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 67. Métal et bois du rendu enrichi (js/vue3dOuvrages.js ; KTA_V3D_SEUL=ouvrages, Chromium et WebKit) ───────────
+// Relevé FICTIF en mémoire : deux cavages fermés et une porte ouverte entre deux piliers, puits à échelons et sa
+// margelle, deux sorties à échelle, deux colimaçons, aération grillagée, outil de carrier, cadre de portail éteint.
+// Exigé : Moyen et Galeries, scène et image les mêmes ; effet coupé seul, tout revient ; deux portes et deux échelles ne
+// se ressemblent pas, les mêmes à chaque ouverture ; aucun motif d'un battant ne se retrouve sur l'autre ; mêmes
+// dimensions, rien devant l'objet simple, butée et sol inchangés ; aucun éclat blanc ; en marchant, pas plus de
+// scintillement ; au repos, rien n'est refait ; mémoire bornée et rendue.
+const OUVRAGES_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  const pt = function (id, tag, x, z, o) {
+    return Object.assign({ uid: "pt_ou_" + id, id: id, nom: id, level: 0, tags: [tag], updatedAt: 1000 }, P(x, z), o || {});
+  };
+  const flancs = [];
+  [[-34, -24], [-54, -44], [22, 28]].forEach(function (x) {
+    flancs.push(rect(x[0], 1.6, x[1], 9), rect(x[0], -9, x[1], -1.6));
+  });
+  window.setStructures(flancs.map(function (r, i) {
+    return { uid: "st_ou" + i, type: "pilier-1", level: 0, points: r };
+  }).concat([[0, 12], [0, -12], [-1, 9]].map(function (f, i) {
+    return { uid: "st_ouf" + i, type: "front-1", level: f[0], points: [P(-60, f[1]), P(50, f[1])] };
+  })));
+  window.setEditorPoints([pt("Cavage", "caf", -29, 0), pt("Cavage 2", "caf", -49, 0), pt("Porte", "cao", 25, 0),
+    pt("Puits", "jpe", 0, 0, { niveaux: [0, -1] }), pt("Vis", "jes", 6, -6, { niveaux: [0, 1] }),
+    pt("Vis 2", "jes", -6, -6, { niveaux: [0, -1] }), pt("Sortie", "peo", -6, 6), pt("Sortie 2", "peo", -14, 6),
+    pt("Air", "pa", 4, 6), pt("Outil", "outil", 16, 6), pt("Cadre", "portail", 22, 3.6)]);
+  window.setRoads([0, -1, 1].map(function (n) {
+    return { uid: "tr_ou" + n, type: "principal", level: n, points: [P(-60, 0), P(50, 0)] };
+  }));
+};
+async function sectionOuvrages(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 67 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 67 — métal et bois du rendu enrichi (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-ouvrages", [0, -1, 1], { "0": -9, "-1": -13, "1": -5 },
+    { "0": 2.6, "-1": 2.6, "1": 2.6 }, OUVRAGES_SCENE, { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.evaluate(function () { window.setVue3DQualite("moyen"); });
+    await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas), #kta-toasts { " +
+      "visibility: hidden !important; }" });
+    await page.evaluate(function () {
+      const Q = window.__ou = { im: {} };
+      Q.lire = function (k, b) {
+        return new Promise(function (ok) {
+          const img = new Image();
+          img.onload = function () {
+            const c = document.createElement("canvas"), W = c.width = img.width, H = c.height = img.height;
+            const g = c.getContext("2d");
+            g.drawImage(img, 0, 0);
+            const d = g.getImageData(0, 0, W, H).data, l = new Float32Array(W * H);
+            for (let i = 0; i < W * H; i++) l[i] = 0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2];
+            Q.im[k] = { W: W, H: H, l: l, d: d };
+            ok();
+          };
+          img.src = "data:image/png;base64," + b;
+        });
+      };
+      // Plus grand écart d'une composante et part (%) des points qui changent, dans le cadre `r` (parts de l'image).
+      Q.ecart = function (a, b, r) {
+        const A = Q.im[a], B = Q.im[b], z = r || [0, 0, 1, 1];
+        let m = A.d.length === B.d.length ? 0 : 255, n = 0, k = 0;
+        for (let y = Math.round(z[1] * A.H); y < z[3] * A.H; y++) {
+          for (let x = Math.round(z[0] * A.W); x < z[2] * A.W; x++) {
+            let e = 0;
+            for (let c = 0; c < 3; c++) e = Math.max(e, Math.abs(A.d[(y * A.W + x) * 4 + c] - B.d[(y * A.W + x) * 4 + c]));
+            m = Math.max(m, e); n++; if (e > 6) k++;
+          }
+        }
+        return { max: m, part: +(100 * k / n).toFixed(1) };
+      };
+      // Part (‰) des points presque blancs du cadre.
+      Q.blancs = function (k, r) {
+        const I = Q.im[k];
+        let n = 0, b = 0;
+        for (let y = Math.round(r[1] * I.H); y < r[3] * I.H; y++) {
+          for (let x = Math.round(r[0] * I.W); x < r[2] * I.W; x++) {
+            const o = (y * I.W + x) * 4;
+            n++; if (Math.min(I.d[o], I.d[o + 1], I.d[o + 2]) > 225) b++;
+          }
+        }
+        return +(1000 * b / n).toFixed(2);
+      };
+      // Morceaux du cadre `a` cherchés dans le cadre `b` de la même image, lampe et fil ôtés (moyenne glissante de
+      // 25 points en large, puis de 25 en haut) → corrélation la plus forte de chacun, la plus grande d'abord.
+      Q.retrouve = function (k, a, b) {
+        const I = Q.im[k], W = I.W, H = I.H, n = 12, P = 34;
+        const L = new Float32Array(W * H), M = new Float32Array(W * H);
+        for (let i = 0; i < W * H; i++) L[i] = Math.log(8 + I.l[i]);
+        const lisse = function (src, dst, pas, x, y) {
+          let s = 0;
+          for (let i = -n; i <= n; i++) s += src[y * W + x + i * pas];
+          dst[y * W + x] = src[y * W + x] - s / (2 * n + 1);
+        };
+        for (let y = 0; y < H; y++) for (let x = n; x < W - n; x++) lisse(L, M, 1, x, y);
+        const R = new Float32Array(W * H);
+        for (let y = n; y < H - n; y++) for (let x = n; x < W - n; x++) lisse(M, R, W, x, y);
+        const morceau = function (x, y) {
+          const o = new Float32Array(P * P);
+          let e = 0;
+          for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) { const v = R[(y + j) * W + x + i]; o[j * P + i] = v; e += v * v; }
+          return { o: o, e: Math.sqrt(e) || 1 };
+        };
+        const bornes = function (r) {
+          return [Math.round(r[0] * W), Math.round(r[1] * H), Math.round(r[2] * W) - P, Math.round(r[3] * H) - P];
+        };
+        const A = bornes(a), B = bornes(b), res = [];
+        for (let y = A[1]; y <= A[3]; y += P) {
+          for (let x = A[0]; x <= A[2]; x += P) {
+            const m = morceau(x, y);
+            let best = 0;
+            for (let v = B[1]; v <= B[3]; v++) {
+              for (let u = B[0]; u <= B[2]; u++) {
+                let s = 0, e = 0;
+                for (let j = 0; j < P; j += 2) {
+                  for (let i = 0; i < P; i += 2) { const w = R[(v + j) * W + u + i]; s += m.o[j * P + i] * w; e += w * w; }
+                }
+                best = Math.max(best, 4 * s / (m.e * Math.sqrt(4 * e) || 1));
+              }
+            }
+            res.push(+best.toFixed(2));
+          }
+        }
+        return res.sort(function (p, q) { return q - p; });
+      };
+      // Scintillement d'une suite d'images : écart moyen à un mouvement continu (dérivée seconde, 0 à 255).
+      Q.scintille = function (cles, r) {
+        const l = cles.map(function (k) { return Q.im[k]; }), W = l[0].W, H = l[0].H;
+        let n = 0, d2 = 0;
+        for (let i = 1; i + 1 < l.length; i++) {
+          for (let y = Math.round(r[1] * H); y < r[3] * H; y++) {
+            for (let x = Math.round(r[0] * W); x < r[2] * W; x++) {
+              const o = y * W + x, a = l[i - 1].l[o], b = l[i].l[o], c = l[i + 1].l[o];
+              n++; d2 += Math.abs(c - 2 * b + a);
+            }
+          }
+        }
+        return +(d2 / n).toFixed(3);
+      };
+    });
+    const image = async function (k) {
+      await page.evaluate(async function () {
+        document.getElementById("kta-vue3d").classList.add("kta-essai-nu");
+        await window.__fxImages(10);
+      });
+      await page.waitForTimeout(120);
+      const b = (await page.screenshot({ type: "png" })).toString("base64");
+      await page.evaluate(function (a) {
+        document.getElementById("kta-vue3d").classList.remove("kta-essai-nu");
+        return window.__ou.lire(a.k, a.b);
+      }, { k: k, b: b });
+    };
+    const ecart = function (a, b, r) {
+      return page.evaluate(function (q) { return window.__ou.ecart(q[0], q[1], q[2]); }, [a, b, r]);
+    };
+    const ouvrir = function (rendu, v, niveau) {
+      return page.evaluate(async function (a) { await window.__fxOuvrir(a.v[0], a.v[1], a.v[2], a.n, a.r); },
+        { r: rendu, v: v, n: niveau || 0 });
+    };
+    const aller = function (v) {
+      return page.evaluate(async function (q) {
+        const d = window.__fxP(q[0], q[1]);
+        window.KtaVue3D.placer(d.x, d.y, q[2]);
+        await window.__fxImages(8);
+      }, v);
+    };
+    const cran = function (q) {
+      return page.evaluate(async function (c) { window.KtaVue3D.reglerQualite(c); await window.__fxImages(12); }, q);
+    };
+    const effet = function (oui) {
+      return page.evaluate(async function (o) {
+        window.KtaVue3D.reglerEnrichi({ ouvrages: o });
+        await window.__fxImages(12);
+      }, oui);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), geo: e.geometries, tex: e.textures, enrichi: e.enrichi };
+      });
+    };
+    const CAVAGE = [-26.6, 0, 270], CAVAGE2 = [-46.6, 0, 270], ECHELLE = [-6, 9, 0], ECHELLE2 = [-14, 9, 0];
+    const VUES = { cavage: CAVAGE, echelle: ECHELLE, puits: [0, 3.4, 0], vis: [6, -2.6, 0], outil: [16, 9, 0],
+      cadre: [22, 1.6, 180] };
+
+    // 1. Moyen et Galeries : rien ne change, rien ne reste ; effet coupé seul, les objets simples reviennent.
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const n = nom + rendu + " : ";
+      await ouvrir(rendu, ECHELLE);
+      const a = await etat();
+      await image("a");
+      await cran("eleve");
+      const b = await etat();
+      await image("b");
+      if (rendu === "galerie") {
+        verifier(b.scene === a.scene && (await ecart("a", "b")).max <= 1 && !b.enrichi.ouvrages && b.enrichi.programmes === 0,
+          n + "Élevé, échelle visible, scène et image identiques", b.enrichi);
+      } else {
+        verifier(!!b.enrichi.ouvrages && b.enrichi.ouvrages.metal > 500 && b.enrichi.ouvrages.volumes > 3,
+          n + "Élevé : métal usé en vigueur", b.enrichi.ouvrages);
+        await effet(false);
+        const c = await etat();
+        verifier(!c.enrichi.ouvrages && c.scene !== b.scene, n + "effet coupé seul : objets simples", c.enrichi.ouvrages);
+        await effet(true);
+      }
+      await cran("moyen");
+      const c = await etat();
+      await image("c");
+      // Deux niveaux sur 255 tolérés : le bord d'un panneau de POI bouge d'autant d'un rendu à l'autre, effet ou non.
+      const d = await ecart("a", "c");
+      verifier(c.scene === a.scene && d.max <= 2, n + "retour à Moyen, scène et image identiques", [c.scene === a.scene, d]);
+      verifier(c.geo === a.geo && c.tex === a.tex && !c.enrichi.ouvrages && c.enrichi.programmes === 0,
+        n + "retour à Moyen, rien ne reste", [c.enrichi, a.geo, c.geo, a.tex, c.tex]);
+    }
+
+    // 2. Chaque objet prend sa matière (effet coupé puis allumé, tous les autres en vigueur), et seulement lui.
+    await ouvrir("structures", CAVAGE);
+    await image("moyen");
+    await cran("eleve");
+    for (const k of Object.keys(VUES)) {
+      await aller(VUES[k]);
+      await effet(false);
+      await image("s" + k);
+      await effet(true);
+      await image("u" + k);
+      const e = await ecart("s" + k, "u" + k);
+      verifier(e.max > 25 && e.part > 0.4, nom + k + " : l'objet change", e);
+      const autour = await ecart("s" + k, "u" + k, k === "cavage" ? [0, 0, 0.2, 1] : [0, 0, 1, 0.06]);
+      verifier(autour.max <= 1, nom + k + " : rien ne change autour", autour);
+    }
+    const blancs = await page.evaluate(function () {
+      return [window.__ou.blancs("uoutil", [0.2, 0.2, 0.8, 0.85]), window.__ou.blancs("uechelle", [0.42, 0, 0.58, 0.7])];
+    });
+    verifier(blancs[0] === 0 && blancs[1] === 0, nom + "métal en pleine lampe : aucun éclat blanc", blancs);
+
+    // 3. Deux objets voisins diffèrent ; le même est le même à chaque ouverture ; rien ne se répète d'un battant à l'autre.
+    for (const q of [["cavage", CAVAGE2], ["echelle", ECHELLE2]]) {
+      await aller(q[1]);
+      await image("deux");
+      const e = await ecart("u" + q[0], "deux", q[0] === "cavage" ? [0.3, 0.25, 0.7, 0.75] : [0.42, 0.1, 0.58, 0.8]);
+      verifier(e.part > (q[0] === "cavage" ? 20 : 4), nom + q[0] + " : le second n'est pas le même", e);
+    }
+    await ouvrir("structures", CAVAGE);
+    await image("encore");
+    verifier((await ecart("ucavage", "encore")).max <= 2, nom + "vue rouverte, les mêmes planches et la même rouille",
+      await ecart("ucavage", "encore"));
+    const G = [0.3, 0.27, 0.49, 0.72], D = [0.51, 0.27, 0.7, 0.72];
+    const rep = await page.evaluate(function (a) {
+      return { moyen: window.__ou.retrouve("moyen", a[0], a[1]), eleve: window.__ou.retrouve("encore", a[0], a[1]) };
+    }, [G, D]);
+    console.log("  📏 morceaux d'un battant retrouvés sur l'autre (corrélations les plus fortes) : " +
+      rep.moyen.slice(0, 4).join(" ") + " (Moyen), " + rep.eleve.slice(0, 4).join(" ") + " (Élevé)");
+    verifier(rep.moyen[2] > 0.7, nom + "la mesure voit le battant peint deux fois en Moyen", rep.moyen);
+    verifier(rep.eleve[0] < 0.72, nom + "aucun motif d'un battant sur l'autre", rep.eleve);
+
+    // 4. Dimensions, passages et butée : ceux des objets simples.
+    const mesures = function () {
+      return page.evaluate(async function () {
+        const K = window.KtaVue3D, vus = {}, o = { volumes: null, butee: [], porte: [] };
+        const noter = function () {   // un volume lointain n'est pas encore construit
+          K.etat().volumes.forEach(function (v, i) {
+            if (v.yMin === undefined || v.yMin === null) return;
+            vus[i] = [v.yMin, v.yMaxOpaque, v.yMaxCage, v.marches, v.margelle, v.battants, v.haut, v.largeur, v.long,
+              v.large, v.bouchesSol, v.bouchesPlafond, v.cadre, v.solLocal];
+          });
+        };
+        for (const q of [[-27, 0, 270], [0.2, 3, 0], [16, 9, 0], [21, 0, 90], [6, -2, 0], [-6, 9, 0]]) {
+          const p = window.__fxP(q[0], q[1]);
+          K.placer(p.x, p.y, q[2]);
+          for (let i = 0; i < 40; i++) K.avancer(0.1);
+          await window.__fxImages(6);
+          o.butee.push(window.__fxRel(K.etat().pos));
+          noter();
+        }
+        o.volumes = JSON.stringify(vus);
+        o.construits = Object.keys(vus).length;
+        const d = window.__fxP(-27, 0);
+        K.placer(d.x, d.y, 270);
+        await window.__fxImages(4);
+        for (let z = -1.15; z <= 1.15; z += 0.047) {
+          for (let y = 0.06; y < 2; y += 0.093) {
+            const p = window.__fxP(-28, z), v = K.rayon(p.x, p.y, y, [-1, 0, 0]).faces.filter(function (f) {
+              return f.mat !== "avatar" && f.mat !== "transp";
+            })[0];
+            o.porte.push(v ? +v.dist.toFixed(4) : 99);
+          }
+        }
+        return o;
+      });
+    };
+    const use = await mesures();
+    await effet(false);
+    const simple = await mesures();
+    await effet(true);
+    verifier(use.volumes === simple.volumes && use.construits > 9, nom + "mêmes hauteurs, marches, margelles, battants, bouches",
+      [simple.volumes, use.volumes]);
+    verifier(JSON.stringify(use.butee) === JSON.stringify(simple.butee), nom + "butée au même endroit devant chaque objet",
+      [simple.butee, use.butee]);
+    let devant = 0, perce = 0, fond = 0;
+    use.porte.forEach(function (d, i) {
+      const e = d - simple.porte[i];
+      if (e < -0.002) devant++;
+      if (e > 0.09) perce++; else fond = Math.max(fond, e);
+    });
+    verifier(devant === 0 && perce === 0 && fond > 0.01, nom + "porte fermée : rien devant l'épaisseur d'avant, aucun jour (" +
+      use.porte.length + " rayons)", { devant: devant, perce: perce, fond: fond });
+
+    // 5. En marchant devant la margelle, à 7 m : pas plus de scintillement que le métal uni.
+    const marche = async function (k) {
+      const l = [];
+      for (let i = 0; i < 9; i++) { await aller([i * 0.01, 7, 0]); await image(k + i); l.push(k + i); }
+      return page.evaluate(function (a) { return window.__ou.scintille(a, [0.38, 0.4, 0.62, 0.66]); }, l);
+    };
+    const sU = await marche("x");
+    await effet(false);
+    const sS = await marche("y");
+    await effet(true);
+    verifier(sU <= sS * 1.1, nom + "pas plus de scintillement en marchant que le métal uni", [sS, sU]);
+    console.log("  📏 scintillement : " + sS + " (uni), " + sU + " (usé)");
+
+    // 6. Au repos, rien n'est refait.
+    const repos = await page.evaluate(async function () {
+      await window.__fxImages(20);
+      const a = window.KtaVue3D.etat();
+      await new Promise(function (ok) { setTimeout(ok, 700); });
+      const b = window.KtaVue3D.etat();
+      return { images: [a.images, b.images], ms: [a.enrichi.ouvrages.ms, b.enrichi.ouvrages.ms] };
+    });
+    verifier(repos.images[0] === repos.images[1] && repos.ms[0] === repos.ms[1], nom + "au repos, rien n'est refait", repos);
+
+    // 7. Mémoire : deux textures, vingt bascules, rendues en quittant le cran.
+    const mem = await page.evaluate(async function () {
+      const K = window.KtaVue3D, l = [], r = { octets: K.etat().enrichi.ouvrages.octets, ms: K.etat().enrichi.ouvrages.ms };
+      for (let i = 0; i < 20; i++) {
+        K.reglerQualite(K.textures().qualite === "eleve" ? "moyen" : "eleve");
+        await window.__fxImages(4);
+        const e = K.etat();
+        l.push(e.geometries + "/" + e.textures);
+      }
+      r.l = [l[0], l[18], l[1], l[19]];
+      return r;
+    });
+    console.log("  📏 dessin des deux textures : " + mem.ms + " ms");
+    verifier(mem.octets > 0 && mem.octets < 2.8 * 1048576, nom + "3 Mo de textures au plus", mem.octets);
+    verifier(mem.l[0] === mem.l[1] && mem.l[2] === mem.l[3], nom + "vingt bascules sans géométrie ni texture de plus", mem.l);
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
@@ -28963,7 +29315,7 @@ async function sectionCapture(nav) {
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
-      SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" ||
+      SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "ouvrages" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -35580,10 +35932,11 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-decoupe") await sectionEauDecoupe(nav);
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
-      SEUL === "roche" || SEUL === "macon-irreguliere") {
+      SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "ouvrages") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
-        ["macon-irreguliere", sectionMaconIrreguliere]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["macon-irreguliere", sectionMaconIrreguliere],
+        ["ouvrages", sectionOuvrages]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -35594,7 +35947,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 à § 66 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 à § 67 jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
