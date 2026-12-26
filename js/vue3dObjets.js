@@ -51,6 +51,8 @@
     ({ CLAVEAU_BRUT, _aFinir, _blocBras, _bornerFinition, _entre, _feuilleMacon, _murMacon, _piedMacon,
       _pierreMargelle, _tirage } = V);
   });
+  let _ajouterOuvrages, _battantUse, _echelleUsee, _fer, _ouvrager;   // vue3dOuvrages.js
+  V.aLier.push(function () { ({ _ajouterOuvrages, _battantUse, _echelleUsee, _fer, _ouvrager } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -2137,6 +2139,7 @@
   // `m`, `u0` facultatifs : coordonnées de texture comme _prisme (dessous : projection monde / m).
   function _pave(lot, Q, s0, s1, t0, t1, y0, y1, col, m, u0) {
     const ring = _sensPositif([Q(s0, t0), Q(s1, t0), Q(s1, t1), Q(s0, t1)]);
+    if (lot.piece) lot.piece();   // métal usé (vue3dOuvrages.js > _fer) : chaque pavé a sa matière
     _prisme(lot, ring, y0, y1, col, true, m, u0);
     lot.quad([ring[0][0], y0, ring[0][1]], [ring[1][0], y0, ring[1][1]], [ring[2][0], y0, ring[2][1]],
       [ring[3][0], y0, ring[3][1]], [0, -1, 0], col, m ? [ring[0][0] / m, ring[0][1] / m, ring[1][0] / m,
@@ -2232,6 +2235,7 @@
     const g = new THREE.Group();
     g.userData.famille = "passage";
     lots.parois.macon = _faconDe(v);
+    _ouvrager(v, lots);
     v.margelleRel = null;
     v.yCage = null;
     if (v.genre === "pente") _pente(v, lots); else if (v.acces) _acces(v, lots, g); else _puits(v, lots, g);
@@ -2266,17 +2270,21 @@
     ajouter(lots.parois, e.mats.paroi, 0, "paroiPassage");
     ajouter(lots.paroisPente, e.mats.paroi, 0, "paroiPente");
     ajouter(lots.opaque, e.mats.opaque, 0, "passage");
+    _ajouterOuvrages(lots, ajouter);
     ajouter(lots.lumineux, e.mats.lumineux, 1, "cadre");
     // Niveau noyé au pied ou au bas du passage : la surface de son eau dans le puits (vue3dEau.js > _eauNoyeePassage).
     if (v.genre !== "pente" && !v.acces) _eauNoyeePassage(v, ajouter);
     if (v.acces) _ajouterAcces(lots, ajouter);
     let y0 = Infinity, y1 = -Infinity, yo = -Infinity;
-    [lots.parois, lots.paroisPente, lots.opaque].forEach(function (l) {
+    const pleins = lots.metal ? [lots.opaque, lots.metal, lots.planches] : [lots.opaque];
+    [lots.parois, lots.paroisPente].concat(pleins).forEach(function (l) {
       for (let i = 1; i < l.p.length; i += 3) { y0 = Math.min(y0, l.p[i]); y1 = Math.max(y1, l.p[i]); }
     });
-    for (let i = 1; i < lots.opaque.p.length; i += 3) yo = Math.max(yo, lots.opaque.p[i]);
+    pleins.forEach(function (l) { for (let i = 1; i < l.p.length; i += 3) yo = Math.max(yo, l.p[i]); });
     const n = function (l) { return l.p.length / 9; };
-    v.stats = { triangles: n(lots.parois) + n(lots.paroisPente) + n(lots.opaque) + n(lots.lumineux),
+    v.stats = { triangles: pleins.concat(lots.parois, lots.paroisPente, lots.lumineux).reduce(function (t, l) {
+      return t + n(l);
+    }, 0),
       paroisPassage: n(lots.parois), bouchesSol: n(lots.sol),
       bouchesPlafond: n(lots.plafond) + n(lots.plafondConduit), conduit: v.conduit || null,
       cadre: n(lots.lumineux) > 0, yMin: Number.isFinite(y0) ? +y0.toFixed(2) : null,
@@ -2348,19 +2356,19 @@
       (v.solsEntre || []).forEach(function (y) {
         _plat(lots.trous[GABARIT.vSolBas] || (lots.trous[GABARIT.vSolBas] = new Lot()), ring, y);
       });
-    } else if (v.forme === "escalier") _colimacon(v, lots.opaque, Q, _couleurFixe(COULEUR_CALCAIRE));
+    } else if (v.forme === "escalier") _colimacon(v, lots, Q, _couleurFixe(COULEUR_CALCAIRE));
     if (v.echelons && trav) {
       // Dans les parois seulement : rien ne pend dans notre galerie.
-      _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER), [v.pied, 0]);
-      _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER), [h, cime]);
-    } else if (v.echelons) _echellePuits(v, lots.opaque, Q, _couleurFixe(COULEUR_FER));
+      _echellePuits(v, lots, Q, _couleurFixe(COULEUR_FER), [v.pied, 0]);
+      _echellePuits(v, lots, Q, _couleurFixe(COULEUR_FER), [h, cime]);
+    } else if (v.echelons) _echellePuits(v, lots, Q, _couleurFixe(COULEUR_FER));
     if (v.grille) {
       // Grille au-dessus du plafond : barreaux croisés tous les 15 cm.
-      const fer = _couleurFixe(COULEUR_FER), y = h + 0.25;
+      const fer = _couleurFixe(COULEUR_FER), y = h + 0.25, lot = _fer(lots, "grille", { pied: null });
       for (let k = -2; k <= 2; k++) {
         const c = k * 0.15;
-        _pave(lots.opaque, Q, -a, a, c - 0.015, c + 0.015, y, y + 0.03, fer);
-        _pave(lots.opaque, Q, c - 0.015, c + 0.015, -b, b, y + 0.03, y + 0.06, fer);
+        _pave(lot, Q, -a, a, c - 0.015, c + 0.015, y, y + 0.03, fer);
+        _pave(lot, Q, c - 0.015, c + 0.015, -b, b, y + 0.03, y + 0.06, fer);
       }
     }
     if (v.ciel) {
@@ -2563,8 +2571,8 @@
   // de la première à la dernière avant le palier d'arrivée : ouverte en bas et en haut. Dessin seul (le pas ne la lit
   // pas : sur la vis, le corps reste déjà à COLIMACON.paroi de la paroi). Près du niveau d'arrivée, elle dépasse
   // de son sol au bord de la bouche, comme toute rampe qui mène à une sortie.
-  function _colimacon(v, lot, Q, col) {
-    const C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
+  function _colimacon(v, lots, Q, col) {
+    const lot = lots.opaque, C = COLIMACON, H = _heliceDe(v), hm = C.marche, d = C.palier / 2;
     let dalles = 0;
     const dalle = function (a0, a1, y) {
       const ring = _secteurCage(v, Q, a0, a1);
@@ -2605,7 +2613,7 @@
       R.entreeBas = milieu(-d - f.delta / 2);
     }
     if (!H.haut && !H.bas) { v.relMarches = R; return; }
-    R.rampe = _rampeColimacon(v, lot, Q, H, p0);
+    R.rampe = _rampeColimacon(v, lots, Q, H, p0);
     const noyau = [];
     for (let k = 0; k < C.cotesNoyau; k++) {
       const a = 2 * Math.PI * k / C.cotesNoyau;
@@ -2617,11 +2625,13 @@
     v.relMarches = R;
   }
 
-  // Rampe des volées du colimaçon de v (contrat : _colimacon), dans `lot` → relevé { barreaux, haut }.
+  // Rampe des volées du colimaçon de v (contrat : _colimacon) → relevé { barreaux, haut }.
   const RAMPE = { retrait: 0.06, barreau: 0.012, main: 0.022 };
-  function _rampeColimacon(v, lot, Q, H, p0) {
+  function _rampeColimacon(v, lots, Q, H, p0) {
     const C = COLIMACON, hm = C.marche, d = C.palier / 2, r = v.a - RAMPE.retrait, haut = GARDE_CORPS.haut;
     const metal = _couleurFixe(COULEUR_METAL), out = { barreaux: 0, haut: null };
+    const lot = _fer(lots, "barreaux", { pied: null, fond: 0.34, clair: 0.6 });
+    const main = _fer(lots, "main", { pied: null, fond: 0.2, clair: 0.8 });
     const pt = function (a, y) {
       const q = Q(r * Math.cos(a + Math.PI), r * Math.sin(a + Math.PI));
       return [q[0], y, q[1]];
@@ -2632,7 +2642,7 @@
       marches.forEach(function (m) {
         const tete = m[1] + haut, ici = pt(m[0], tete - RAMPE.main / 2);
         _barre(lot, pt(m[0], m[1]), pt(m[0], tete - RAMPE.main), RAMPE.barreau, metal);
-        if (avant) _barre(lot, avant, ici, RAMPE.main, metal);
+        if (avant) _barre(main, avant, ici, RAMPE.main, metal, true);
         avant = ici;
         out.barreaux++;
         out.haut = out.haut === null ? tete : Math.max(out.haut, tete);
@@ -2650,7 +2660,9 @@
   }
 
   // Barre de section carrée (demi-côté w, m) de p à q ([x, y, z] m), quatre faces vers l'extérieur, sans bouts.
-  function _barre(lot, p, q, w, col) {
+  // `suite` : prolonge la précédente de son lot (main courante) ; ne sert qu'au métal usé (vue3dOuvrages.js > _fer).
+  function _barre(lot, p, q, w, col, suite) {
+    if (lot.barre) { lot.barre(p, q, w, 4, suite ? null : [1, 1], 0, suite); return; }
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]);
     if (l < 1e-6) return;
     const u = [d[0] / l, d[1] / l, d[2] / l];
@@ -2673,7 +2685,7 @@
   // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants ; vers le bas, les montants
   // dépassent du sol d'un mètre (la sortie).
   // `bornes` [bas, haut] (m, facultatif) : échelons et montants entre les deux, sans sortie.
-  function _echellePuits(v, lot, Q, col, bornes) {
+  function _echellePuits(v, lots, Q, col, bornes) {
     const h = _e.hauteur, L = VOLUME.long, tw = -v.b + 0.12, X = v.ext || {};
     // Du sol du niveau lié dessous au sol du niveau lié dessus (montants d'un mètre au-delà : la sortie), même sous
     // notre plafond (niveau du dessus entremêlé) ; sans niveau de ce côté, VOLUME.long.
@@ -2682,7 +2694,8 @@
     const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L)
       : Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
     const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? 1 : 0) : 1;
-    const yR = bornes ? bornes[1] : v.plafond ? cime : 0;
+    const yR = bornes ? bornes[1] : v.plafond ? cime : 0, lot = lots.opaque;
+    if (lots.metal) { _echelleUsee(lots, Q, tw, yA, yB, yR); return; }
     for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) {
       _pave(lot, Q, -0.2, 0.2, tw - 0.02, tw + 0.02, y - 0.02, y + 0.02, col);
     }
@@ -2720,6 +2733,13 @@
     const metal = _couleurFixe(COULEUR_METAL), w = G.barreau / 2, m = G.main / 2, pierre = function (j) {
       return M.cotes[j].pierre;
     };
+    const lot = _fer(lots, "garde-corps", { pied: mh, fond: 0.34, clair: 0.6 });
+    const main = _fer(lots, "main", { pied: null, fond: 0.2, clair: 0.8 });
+    const barreau = function (s, t) {
+      const p = Q(s, t), y1 = G.haut - G.main;
+      if (lot.barre) lot.barre([p[0], mh, p[1]], [p[0], y1, p[1]], w, 4, [1, 1]);
+      else _pave(lot, Q, s - w, s + w, t - w, t + w, mh, y1, metal);
+    };
     if (rond) {
       // Le long de l'arc (rayon c) des quarts sur du vide, arrêté à G.bout du bord de l'ouverture.
       const bout = G.bout / c, debut = Math.PI + M.ouverture, fin = 3 * Math.PI - M.ouverture;
@@ -2730,9 +2750,9 @@
         let avant = null;
         for (let i = 0; i <= n; i++) {
           const u = a0 + (a1 - a0) * i / n, s = c * Math.cos(u), t = c * Math.sin(u), p = Q(s, t);
-          _pave(lots.opaque, Q, s - w, s + w, t - w, t + w, mh, G.haut - G.main, metal);
+          barreau(s, t);
           const ici = [p[0], G.haut - m, p[1]];
-          if (avant) _barre(lots.opaque, avant, ici, m, metal);
+          if (avant) _barre(main, avant, ici, m, metal, true);
           avant = ici;
         }
         rel.barreaux += n + 1;
@@ -2745,10 +2765,10 @@
       const l = Math.hypot(s1 - s0, t1 - t0), n = Math.max(1, Math.ceil(l / G.pas));
       for (let i = 0; i <= n; i++) {
         const s = s0 + (s1 - s0) * i / n, t = t0 + (t1 - t0) * i / n;
-        _pave(lots.opaque, Q, s - w, s + w, t - w, t + w, mh, G.haut - G.main, metal);
+        barreau(s, t);
       }
       rel.barreaux += n + 1;
-      _pave(lots.opaque, Q, Math.min(s0, s1) - m, Math.max(s0, s1) + m, Math.min(t0, t1) - m, Math.max(t0, t1) + m,
+      _pave(main, Q, Math.min(s0, s1) - m, Math.max(s0, s1) + m, Math.min(t0, t1) - m, Math.max(t0, t1) + m,
         G.haut - G.main, G.haut, metal);
     };
     if (M.ferme) {
@@ -3246,10 +3266,10 @@
   // des parois avec 🧱, unie (PIERRE.couleur) sinon (décision produit : mur de porte homogène).
   function _porte(v, lots) {
     const e = _e, h = e.hauteur, Q = _repere(v), w = v.b, c = PORTE.cadre, H = Math.min(PORTE.haut, h - c);
-    const fer = _couleurFixe(COULEUR_FER);
-    _pave(lots.opaque, Q, -c / 2, c / 2, -w, -w + c, 0, H, fer);
-    _pave(lots.opaque, Q, -c / 2, c / 2, w - c, w, 0, H, fer);
-    _pave(lots.opaque, Q, -c / 2, c / 2, -w, w, H, H + c, fer);
+    const fer = _couleurFixe(COULEUR_FER), cadre = _fer(lots, "cadre");
+    _pave(cadre, Q, -c / 2, c / 2, -w, -w + c, 0, H, fer);
+    _pave(cadre, Q, -c / 2, c / 2, w - c, w, 0, H, fer);
+    _pave(cadre, Q, -c / 2, c / 2, -w, w, H, H + c, fer);
     // Mur de la porte (au-dessus du linteau, comblement) : un seul matériau, pierre des parois avec 🧱, uni sinon.
     const cb = v.comblement || [0, 0], uni = e.textures !== true ? _couleurFixe(PIERRE.couleur) : null;
     const mur = function (a, b, y0, y1) {
@@ -3268,7 +3288,10 @@
     const col = tx ? BLANC : _couleurFixe(COULEUR_BOIS), lw = w - c, ep = PORTE.ep, j = PORTE.jeu;
     const battants = v.ouvert ? [[c / 2, c / 2 + lw, -lw, -lw + ep], [c / 2, c / 2 + lw, lw - ep, lw]]
       : [[-ep / 2, ep / 2, -lw, -j / 2], [-ep / 2, ep / 2, j / 2, lw]];
-    battants.forEach(function (b) { _battant(lot, Q, b, j, H - j, col, tx); });
+    battants.forEach(function (b, i) {
+      if (lots.planches) _battantUse(lots, Q, b, j, H - j, i && !v.ouvert ? 1 : -1);
+      else _battant(lot, Q, b, j, H - j, col, tx);
+    });
     v.trace = { largeur: +(2 * w).toFixed(3), haut: +H.toFixed(3), ouvert: !!v.ouvert,
       battants: battants.map(function (b) { return b.map(function (x) { return +x.toFixed(3); }); }),
       comble: cb.slice(), combleUni: !!uni, tympan: tympan, tympanUni: tympan && !!uni };
@@ -3737,9 +3760,10 @@
     const e = _e, F = _faceParoi(v), L = PORTAIL.l / 2, b = PORTAIL.bord, r = PORTAIL.recul, ep = PORTAIL.ep;
     const H = Math.min(PORTAIL.h, e.hauteur - PORTAIL.plafond), ux = Math.cos(v.dir || 0), uz = Math.sin(v.dir || 0);
     v.allume = _liaisonsPortail(v.point).length > 0;
-    const lot = v.allume ? lots.lumineux : lots.opaque;
+    const lot = v.allume ? lots.lumineux : _fer(lots, "portail");
     const col = _couleurFixe(v.allume ? _jetonsSombres().interaction : COULEUR_PORTAIL_ETEINT);
     const barre = function (s0, s1, y0, y1) {
+      if (lot.piece) lot.piece();
       _rectParoi(lot, F, s0, s1, y0, y1, r + ep, col);
       [[s0, -1], [s1, 1]].forEach(function (q) {
         const p = F.Q(q[0], r), p2 = F.Q(q[0], r + ep);
@@ -4301,6 +4325,7 @@
 
   // Cylindre d'axe t (repère du volume) : centre (s, y), rayon r, de t0 à t1, `cotes` faces et ses deux fonds.
   function _cylindreT(lot, v, s, y, r, t0, t1, cotes, col) {
+    if (lot.piece) lot.piece(true);
     for (let k = 0; k < cotes; k++) {
       const a0 = 2 * Math.PI * k / cotes, a1 = 2 * Math.PI * (k + 1) / cotes, am = (a0 + a1) / 2;
       const s0 = s + r * Math.cos(a0), y0 = y + r * Math.sin(a0), s1 = s + r * Math.cos(a1), y1 = y + r * Math.sin(a1);
@@ -4411,7 +4436,7 @@
   // une plate-forme à côté ; rouille et métal oxydé (OUTIL). ⚠️ contrat : l'obstacle est son rectangle au sol
   // (galerieEmprise.js > _obstaclesAcces, genre « outil »), comme le véhicule.
   function _outilCarrier(v, lots) {
-    const e = _e, O = OUTIL, Q = _repere(v), a = v.a, b = v.b, lot = lots.opaque;
+    const e = _e, O = OUTIL, Q = _repere(v), a = v.a, b = v.b, lot = _fer(lots, "outil", { clair: 0.35 });
     const H = Math.min(DIM_ACCES.outilH, e.hauteur - 0.1), R = O.roue;
     const alea = _aleaGraine(_hachage("outil," + v.cx.toFixed(2) + "," + v.cz.toFixed(2)));
     const rouille = function () { return _couleurFixe(O.rouilles[Math.floor(alea() * O.rouilles.length)]); };
@@ -4446,9 +4471,9 @@
         [cs + hau[0], hau[1], yt], [cs - hau[0], hau[1], yt]];
       const n = [d[0] * ev, -O.evase, d[1] * ev];
       _quadRepere(lot, v, p, n, rouille());
-      _quadRepere(lot, v, p, [-n[0], -n[1], -n[2]], creux);
+      _quadRepere(lots.opaque, v, p, [-n[0], -n[1], -n[2]], creux);
     });
-    _quadRepere(lot, v, [[cs - bs, -bt, yb + 0.01], [cs + bs, -bt, yb + 0.01], [cs + bs, bt, yb + 0.01],
+    _quadRepere(lots.opaque, v, [[cs - bs, -bt, yb + 0.01], [cs + bs, -bt, yb + 0.01], [cs + bs, bt, yb + 0.01],
       [cs - bs, bt, yb + 0.01]], [0, 1, 0], noir);
     // Moteur : plate-forme, cylindre couché en travers, arbre, poulie dans le plan du volant, courroie.
     const m0 = c1 + 0.12, m1 = a - 0.1, ms = (m0 + m1) / 2, yp = yC1 + 0.07, ym = yp + O.moteurR;
@@ -4461,7 +4486,7 @@
       const A0 = [cs, tc - 0.015, yv + r[0]], B0 = [ms, tc - 0.015, ym + r[1]];
       const A1 = [cs, tc + 0.015, yv + r[0]], B1 = [ms, tc + 0.015, ym + r[1]];
       const ds = ms - cs, dy = ym + r[1] - yv - r[0], sg = r[0] > 0 ? 1 : -1;
-      _quadRepere(lot, v, [A0, B0, B1, A1], [-dy * sg, ds * sg, 0], noir);
+      _quadRepere(lots.opaque, v, [A0, B0, B1, A1], [-dy * sg, ds * sg, 0], noir);
     });
     v.trace = { long: +(2 * a).toFixed(3), large: +(2 * b).toFixed(3), haut: +yt.toFixed(3), roues: 4 };
   }
@@ -4614,7 +4639,7 @@
       cote: v.cote || 0, appui: v.appui || null,
       dirParoi: v.surParoi ? +((v.dir || 0) * 180 / Math.PI).toFixed(2) : null, vehicule: !!v.vehicule,
       ossuaire: !!v.ossuaire, outil: !!v.outil, fontis: !!v.fontis,
-      roche: n(lots.roche), bois: n(lots.bois), tole: n(lots.tole),
+      roche: n(lots.roche), bois: n(lots.bois) + n(lots.planches), tole: n(lots.tole),
       remblais: n(lots.remblais),
       eau: n(lots.eau), porteTexturee: !!(porte && porte.material.map), remblaisTexture: !!(remblais &&
       remblais.material.map), familles: g.children.map(function (o) { return o.userData.famille; }) }, v.trace || {});

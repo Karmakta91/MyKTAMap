@@ -5,10 +5,11 @@
  */
 
 // vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Huit effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// textures HD : le rendu enrichi. Neuf effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
 // bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
-// roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js).
+// roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js), métal et bois
+// (vue3dOuvrages.js).
 // ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
 // n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
@@ -32,6 +33,8 @@
   let _enrichirRoche, _etatRoche, _libererRoche, _suivreRoche;   // vue3dRoche.js
   V.aLier.push(function () { ({ _enrichirRoche, _etatRoche, _lampeGreffe, _libererHumide, _libererRoche, _mouiller, _suivreHumide,
     _suivreRoche } = V); });
+  let _etatOuvrages, _libererOuvrages;   // vue3dOuvrages.js
+  V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -48,7 +51,8 @@
   // Lampe : facteur d'intensité (la carte du faisceau retire de la lumière hors du point chaud), pénombre ajoutée,
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
-  const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche"];
+  const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche",
+    "ouvrages"];
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -83,6 +87,7 @@
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
       if (!_a(cle, "eau") && !_a(cle, "mouille")) _libererHumide(q);
+      if (!_a(cle, "ouvrages")) _libererOuvrages(q);
       if (!_a(cle, "roche")) _libererRoche(q);
       else if (change("roche") && e.mats.roche) {   // carte peinte plus lue : rendue, elle remonte d'elle-même au retour
         [e.mats.roche.map, e.mats.roche.normalMap].forEach(function (t) { if (t) t.dispose(); });
@@ -110,12 +115,13 @@
     _eteindre(q);
     _libererHumide(q);
     _libererRoche(q);
+    _libererOuvrages(q);
     if (q.bruit) q.bruit.dispose();
     e.enrichi = null;
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche }.
+  // eau, mouille, roche, ouvrages }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
@@ -125,12 +131,13 @@
     return Object.assign({}, q.effets);
   }
 
-  // Après un changement d'effet ou de cran : tuiles refaites seulement si les parois irrégulières ou la roche redessinée
-  // (coordonnées de texture d'un seul tenant) viennent ou s'en vont, ou si `tuiles` l'exige. Rend true si elles l'ont été.
+  // Après un changement d'effet ou de cran : tuiles refaites seulement si les parois irrégulières, la roche redessinée
+  // (coordonnées de texture d'un seul tenant) ou les ouvrages viennent ou s'en vont, ou si `tuiles` l'exige. Rend true
+  // si elles l'ont été.
   function _apresEnrichi(tuiles) {
     const e = _e, avant = _enrichi().cle;
     _majEnrichi();
-    const refaire = !!e.tuiles && (tuiles === true || ["parois", "macon", "roche"].some(function (k) {
+    const refaire = !!e.tuiles && (tuiles === true || ["parois", "macon", "roche", "ouvrages"].some(function (k) {
       return _montre(k) !== _a(avant, k);
     }));
     if (refaire) _refaireTuiles();
@@ -152,7 +159,7 @@
       macon: _etatMacon(),
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
-      roche: _etatRoche(), programmes: programmes.length,
+      roche: _etatRoche(), ouvrages: _etatOuvrages(), programmes: programmes.length,
       programmesRoche: programmes.filter(function (k) { return /kta-enrichi-roche(-voisin|[-a-z]*-r)\b/.test(k); }) };
   }
 
