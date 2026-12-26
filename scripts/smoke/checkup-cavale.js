@@ -55,7 +55,7 @@ const LS = {
   "myktamap_terms_accepted_v1": "2",
   "myktamap_alert_seen_offline-precache-2026-06": "2026-06-13T12:00:00Z",
   "myktamap_tutorial_seen_v1": "1",
-  "myktamap_v3d_textures_hd_v1": "0"
+  "myktamap_v3d_qualite_v1": "bas"
 };
 
 const problemes = [];

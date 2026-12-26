@@ -2700,13 +2700,15 @@ icônes.
   (`getVue3DFichesObjets`, `myktamap_v3d_fiches_objets_v1`, cet appareil ; absent : coupé au pointeur grossier,
   `ktaAppareilTactile`, ouvert au pointeur fin ; coupé, `_toucher` n'ouvre la fiche d'aucune structure, zone ni tracé,
   un panneau de POI ouvre toujours la sienne, l'ajustement par appui long reste permis ; une greffe `fiches: false`
-  l'emporte), 🧱
-  Textures (`getVue3DTextures`, `myktamap_v3d_textures_v1`, cet appareil, actif par défaut : parois des galeries et
-  des tubes en pierre de taille, piliers et fronts en roche brute, murs en parpaing (en pierre de taille s'ils sont tracés en ligne), remblais en terre et cailloux,
-  effondrements en éboulis (deux volumes qui, comme la zone ⛔ inaccessible, arrêtent le pas en 3D dans les trois rendus),
-  battants de bois des cavages et remblais des puits comblés ; coupé : parois des galeries et des tubes à la couleur de légende de leur tracé, sol et plafond noirs, structures et zones aux couleurs de la légende, battants en bois uni ; contrats : `vue3d.md` ; sur la ligne du rendu,
-  Lignes au sol sur la suivante, Boussole et Mini-carte ensuite, Guidage et Fiches dessous ; basculer refait les tuiles sur place, `_basculerTextures` > `_refaireTuiles`,
-  sans toucher scène ni greffe), **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
+  l'emporte), **Qualité graphique** (menu déroulant natif `#kta-v3d-qualite`, sous Rendu, quatre crans — Désactivé, Bas,
+  Moyen, Élevé —, `getVue3DQualite`, `myktamap_v3d_qualite_v1`, cet appareil ; ce que fait chaque cran :
+  `vue3d.md` § Qualité graphique). `<label for>`, ≥ 44 px ; dessous, une ligne dit ce que fait le cran choisi
+  (`aria-describedby`, `vue3d.qualite.aide.*`, `width: 0; min-width: 100%` : elle n'élargit pas la tuile). Le menu ouvert
+  est celui du système : il ne sort pas de l'écran et ne ferme pas la tuile. 🩸 Sous WebKit, apparence native retirée et
+  flèche redessinée par la règle commune `@supports (-webkit-hyphens: none)` de `style.css` (sélecteur de l'accueil) :
+  le fond du menu s'écrit en `background-color`, le raccourci effacerait la flèche. Choisi au pointeur, le focus revient
+  à la vue (les flèches marchent) ; choisi au clavier, le menu le garde et ses lettres restent à la marche (`_brancher`).
+  Lignes au sol dessous, Boussole et Mini-carte ensuite, puis Guidage et Fiches ; **Lignes au sol** (`getVue3DLignesSol`, `myktamap_v3d_lignessol_v1`, cet appareil,
   montrées par défaut ; coupées, dans les trois rendus : ni rubans des tracés, ni liseré au sol des galeries, ni ronds
   d'intersection en 3D — l'itinéraire, ses chevrons, les tubes, les filtres ≡, la carte 2D et la mini-carte ne
   changent pas ; `_basculerLignesSol` > `_refaireTuiles` + `_majRonds`, voisins refaits par `_sigVoisins`), 🔭 **Portée** (curseur natif `input type=range` `#kta-v3d-portee`, 15 à 100 m,
@@ -3351,7 +3353,7 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   `circle-dashed` (zone d'incertitude), `pencil-line` (notes, observations), `zap` (saisie rapide, mode Simple du
   Générateur), `arrow-left` / `arrow-right` (retour, phase suivante), `grid-2x2` (tuilage V2), `minus` (étape vide de
   l'assistant), `merge` (fusionner des données), `cpu` (runtime de l'Inspecteur), `rotate-ccw` (recréer le point d'une
-  photo), `graduation-cap` (tutoriel), `bot` (Aide IA), `fingerprint` (biométrie du code d'accès) ; vue 3D : `brick-wall` (textures),
+  photo), `graduation-cap` (tutoriel), `bot` (Aide IA), `fingerprint` (biométrie du code d'accès) ; vue 3D : `brick-wall` (textures, dans les guides),
   `telescope` (portée), `sun` (plein jour), `cloud-fog` (estomper) ; vitesses de marche : `bandage` (blessé), `snail`
   (lente), `person-standing` (normale), `rabbit` (rapide) ; préréglage de performance : `power-off`, `wand-sparkles`,
   `gem`, `scale` (et `rocket` pour Performance) ; fin de la refonte : `briefcase` (édition pro, lien Licence pro),
@@ -3448,7 +3450,7 @@ Décision du lot D : la doc entière passe en SVG à l'affichage (§ Substitutio
   fiches de tracé : type Jonction `m-echelle`, itinéraire `route` (`attacherNotePopup`, `opts.ico`).
 - **Vue 3D** (`vue3dInterface.js > _bouton`, `_poserIcone`, gabarits seulement) : rangée du haut (recherche `search`, réglages
   `settings`, aide `circle-help`, Sortie d'urgence `siren`), tuile des réglages (suivi `navigation` / libre `joystick`,
-  Édition `pencil`, hauteur `pickaxe`, rendu `m-pilier` + `m-galerie`, textures `brick-wall`, guidage `signpost`, fiches
+  Édition `pencil`, hauteur `pickaxe`, rendu `m-pilier` + `m-galerie`, qualité graphique `sparkles`, guidage `signpost`, fiches
   `info`, portée `telescope`, lampe `lightbulb`, faisceau `flashlight`, plein jour `sun`, limiter `shield`, niveaux
   `m-niveaux`, estomper `cloud-fog`, add-ons `gamepad-2`), pastille de mode, plan au sol `map`, passage entre niveaux
   `m-echelle`, bandeau de mesure, Voir sur la carte `map`, boutons de la fiche (Modifier, Déplacer, précision).

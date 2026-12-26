@@ -58,7 +58,7 @@
 // icônes (☰ 🚨 ⚙️ ❓), cibles ≥ 44 px, pastille de mode ; interrupteurs de la tuile à Entrée et Espace, focus visible.
 // Interrupteur 🪧 Guidage (§ 22) : bandeau et chevrons masqués, ruban gardé, urgence affichée, retenu ; coché, il
 // suffit (§ 10) : bandeau 2D sur « Jamais », bandeau et chevrons en suivi (aperçu depuis le tracker) et en libre.
-// Interrupteur 🧱 Textures (§ 24) : roche brute (sans lits de mortier) et parpaing par défaut, taille réelle (mur de 2 m = mur de 40 m), coupé =
+// Textures 🧱 (§ 24, qualité « Bas ») : roche brute (sans lits de mortier) et parpaing par défaut, taille réelle (mur de 2 m = mur de 40 m), coupé =
 // couleurs de la légende (type perso compris), retenu, greffe intacte, mixte / structures / galerie ; parois des
 // tubes et des galeries en pierre de taille (lits de joint mesurés, 0,5 de texture par mètre à 2,5 m comme à 6 m de
 // hauteur, une assise part du sol), moellons d'origine une fois coupé, temps de dessin des textures ; remblais et
@@ -67,7 +67,8 @@
 // KTA_V3D_SEUL=textures) : deux motifs distincts avec relief, sans couture, sol peu contrasté, carré calé sur le monde,
 // noirs une fois coupé, reprise du contexte, temps de dessin.
 // Rendu enrichi (§ 62, KTA_V3D_SEUL=rendu-enrichi) : éteint et galerie identiques, quatre effets, creux bornés, raccords
-// sans jour, collisions inchangées, mémoire rendue.
+// sans jour, collisions inchangées, mémoire rendue. Menu « Qualité graphique » (§ 63, KTA_V3D_SEUL=qualite) : reprise
+// des trois anciens réglages, bascule à chaud entre crans, mémoire, clavier, doigt, 390 px, tablette et PC, deux thèmes.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -207,6 +208,7 @@
 const { chromium } = require("playwright");
 const path = require("path");
 const lancerNavigateur = require("./navigateur.js");
+const contrastes = require("./contrastes.js");
 const attendre = require("./attendre.js");   // pas de waitForFunction : refusé par la CSP de l'app
 const server = require("./server.js");
 
@@ -232,9 +234,9 @@ const LS_PREGATES = {
   // Case « Boutons de zoom » cochée : les sections existantes attendent + − ▲ ▼ en vue d'édition (décochée par défaut,
   // ils y sont cachés ; § case zoom la décoche).
   "app_user_prefs": JSON.stringify({ zoomBoutons: true }),
-  // Textures HD coupées (allumées par défaut au pointeur fin) : les sections mesurent les textures de 256 px et
-  // leurs temps de dessin ; § 24 quater les allume lui-même.
-  "myktamap_v3d_textures_hd_v1": "0"
+  // Qualité graphique « Bas » (« Moyen » par défaut au pointeur fin) : les sections mesurent les textures de 256 px et
+  // leurs temps de dessin ; § 24 quater, § 62 et § 63 changent de cran elles-mêmes.
+  "myktamap_v3d_qualite_v1": "bas"
 };
 // ☀️ Plein jour (vue3d.js > AMBIANCE.jour, SOLEIL.force, jeton --kta-texte-3 du brouillard et du fond).
 const PJ = { ambiance: 0.25, soleil: 1.8, fond: "#98a1b3", brume: 0.4 };
@@ -1374,7 +1376,7 @@ async function sectionTypeModifie(page) {
     };
     if (window.getTrackingActif()) window.stopTracking();
     window._currentLoadedPlanId = "v3d-checkup-type";
-    const texAvant = window.getVue3DTextures();
+    const texAvant = window.getVue3DQualite();
     window.setRoads([]); window.setZones([]); window.setStructures([]); window.setEditorPoints([]);
     // Ce que la scène montre : maillages par matériau, couleurs des sommets des maillages unis et teintes des
     // maillages texturés (triées).
@@ -1407,7 +1409,7 @@ async function sectionTypeModifie(page) {
     // Un cas : objets au type d'origine (`poser`), réglages (rendu, 🧱) ; `changer` = le geste de l'utilisateur.
     const jouer = async function (nom, o) {
       window.setPlanRenduVue3D(null, o.rendu);
-      window.setVue3DTextures(o.textures);
+      window.setVue3DQualite(o.textures ? "bas" : "desactive");
       const c = { rendu: o.rendu, textures: o.textures };
       // 1. Vue ouverte avant, type changé vue fermée, vue rouverte.
       o.poser(); window.KtaGalerie.invalider();
@@ -1525,7 +1527,7 @@ async function sectionTypeModifie(page) {
     window.getAllEmbeddedPoints = bouchons.p; window.getAllEmbeddedStructures = bouchons.s;
     window.__v3dReleve.aligner();
     window._currentLoadedPlanId = bouchons.id;
-    window.setVue3DTextures(texAvant);
+    window.setVue3DQualite(texAvant);
     window.setRoads([]); window.setZones([]); window.setStructures([]);
     window.KtaGalerie.invalider();
     return r;
@@ -2263,10 +2265,10 @@ async function sectionPleinJour(page) {
   r.pans = await page.evaluate(async function () {
     const K = window.KtaVue3D, pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
     const out = { actives: K.textures().actives, depart: K.textures().pans };
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await pause(200);
     out.coupe = K.textures().actives;
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await pause(300);
     out.refait = K.textures().pans;
     return out;
@@ -2555,7 +2557,7 @@ async function sectionConePassage(page) {
     window.ktaSetActiveLevel(0);
     if (K.etat().ouvert !== false) await K.fermer();
     if (window.getTrackingActif()) window.stopTracking();
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     // Galeries : principale à z = 0 (demi-largeur 1,25 m), secondaire à z = 30 (1 m), chemin à z = 60 (0,85 m : cône
     // réduit). POI (x, côté) sur chacune.
     const GAL = [["principal", 0, 1.25], ["secondaire", 30, 1], ["chemin", 60, 0.85]];
@@ -3512,13 +3514,13 @@ async function sectionMasseSol(page) {
     window.setPlanRenduVue3D(null, "structures");
     r.budget = {};
     for (const tex of [true, false]) {
-      window.setVue3DTextures(tex);
+      window.setVue3DQualite(tex ? "bas" : "desactive");
       await K.ouvrir({ depart: Object.assign(P(-45, 0), { cap: 90, niveau: 0 }), commandes: "pave", tuiles: false });
       await pause(200);
       r.budget[tex ? "textures" : "aplat"] = K.etat().masses;
       await K.fermer();
     }
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     window.setVue3DLignesSol(av.lignesSol);
 
     window.effacerReglagesNiveaux(PID);
@@ -3932,7 +3934,7 @@ async function capturesChatiereMasse(page) {
         window.setEditorPoints(fx.points);
         window.setPlanHauteursNiveaux(PID, { "0": 2.4 });
         window.setPlanRenduVue3D(null, c.rendu);
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.ktaSetActiveLevel(0);
         window.KtaGalerie.invalider();
         if (K.etat().ouvert !== false) await K.fermer();
@@ -4315,8 +4317,8 @@ async function sectionBoucleEndormie(page) {
       K.gesteAnime(false);
     }
     out.onglet = await reveil(function () { document.dispatchEvent(new Event("visibilitychange")); }, false);
-    out.textures = await reveil(function () { K.basculerTextures(); });
-    K.basculerTextures();
+    out.textures = await reveil(function () { K.reglerQualite(K.textures().actives ? "desactive" : "bas"); });
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await dort();
     const mc = document.querySelector('#kta-vue3d [data-v3d="miniCarte"]');
     if (mc && K.etat().miniCarte) {
@@ -4939,7 +4941,7 @@ async function sectionMurPlafond(page) {
           { uid: "st_mp_p", type: "pilier-1", level: 0, points: rect(5, 2.5, 7, 4.5) }]);
         window.setPlanHauteursNiveaux(PID, { "0": 2.4 });
         window.setPlanRenduVue3D(null, rd);
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.KtaGalerie.invalider();
         if (K.etat().ouvert !== false) await K.fermer();
         await K.ouvrir({ depart: Object.assign(P(4.2, 0), { cap: 90 }), commandes: "pave", tuiles: false });
@@ -5118,7 +5120,7 @@ async function sectionMasseNonExploitee(page) {
       window.setPlanRenduVue3D(null, rendu);
       out[rendu] = {};
       for (const tx of [true, false]) {
-        window.setVue3DTextures(tx);
+        window.setVue3DQualite(tx ? "bas" : "desactive");
         window.KtaGalerie.invalider();
         await K.ouvrir({ depart: Object.assign(P(-20, 0), { cap: 90 }), commandes: "pave", tuiles: false });
         await pause(250);
@@ -5156,7 +5158,7 @@ async function sectionMasseNonExploitee(page) {
         await K.fermer();
       }
     }
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     window.effacerReglagesNiveaux(PID);
     window.getAllEmbeddedRoads = av.r; window.getAllEmbeddedZones = av.z; window.getAllEmbeddedPoints = av.p;
     window.getAllEmbeddedStructures = av.s; window._currentLoadedPlanId = av.id;
@@ -5212,7 +5214,7 @@ async function capturesMasseNonExploitee(page) {
           { uid: "zn_ne_n", type: "masse-sol", level: 0, comble: 0.5, points: rect(4, -6, 16, 6), nature: "non-exploitee" }]);
         window.setPlanHauteursNiveaux(PID, { "0": 2.4 });
         window.setPlanRenduVue3D(null, c.rendu);
-        window.setVue3DTextures(c.tx);
+        window.setVue3DQualite(c.tx ? "bas" : "desactive");
         window.KtaGalerie.invalider();
         if (K.etat().ouvert !== false) await K.fermer();
         await K.ouvrir({ depart: Object.assign(P(1, 9), { cap: 0 }), commandes: "pave", tuiles: false });
@@ -5225,7 +5227,7 @@ async function capturesMasseNonExploitee(page) {
   }
   await page.evaluate(async function () {
     await window.KtaVue3D.fermer();
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     window.effacerReglagesNiveaux("v3d-checkup-non-exploitee");
     window.setZones([]); window.setRoads([]);
     const av = window.__neAv;
@@ -5284,8 +5286,7 @@ async function capturesMasseSol(page) {
         ]);
         window.setPlanHauteursNiveaux(PID, { "0": 2.4 });
         window.setPlanRenduVue3D(null, c.rendu);
-        window.setVue3DTextures(c.q[4]);
-        window.setVue3DTexturesHD(!!c.q[6]);
+        window.setVue3DQualite(!c.q[4] ? "desactive" : c.q[6] ? "moyen" : "bas");
         window.ktaSetActiveLevel(0);
         window.KtaGalerie.invalider();
         if (K.etat().ouvert !== false) await K.fermer();
@@ -5298,8 +5299,7 @@ async function capturesMasseSol(page) {
   }
   await page.evaluate(async function (v) {
     await window.KtaVue3D.fermer();
-    window.setVue3DTextures(true);
-    window.setVue3DTexturesHD(false);
+    window.setVue3DQualite("bas");
     window.setVue3DLignesSol(v);
     window.effacerReglagesNiveaux("v3d-checkup-masse");
   }, lignesSol);
@@ -5342,8 +5342,7 @@ async function perfMasseSol(nav) {
         const m = await page.evaluate(async function (a) {
           const K = window.KtaVue3D;
           window.setZones(a.avec ? window.__mpMasses.slice() : []);
-          window.setVue3DTextures(true);
-          window.setVue3DTexturesHD(a.hd);
+          window.setVue3DQualite(a.hd ? "moyen" : "bas");
           // Une ouverture de chauffe, puis la médiane de 3 (la dernière reste ouverte pour la rotation).
           await window.__fxOuvrir(-30, 0, 90, 0, "mixte");
           const t = [];
@@ -5374,7 +5373,7 @@ async function perfMasseSol(nav) {
       lignes);
   } finally {
     if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(function () { /* fermée */ });
-    await page.evaluate(function () { window.setVue3DTexturesHD(false); }).catch(function () { /* fermée */ });
+    await page.evaluate(function () { window.setVue3DQualite("bas"); }).catch(function () { /* fermée */ });
     await t.ctx.close();
   }
 }
@@ -5427,7 +5426,7 @@ async function sectionComble(page) {
       return Object.assign(lire(), { arrets: arrets });
     };
     const r = { cas: [] };
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     for (const rendu of ["galerie", "mixte", "structures"]) {
       window.setPlanRenduVue3D(null, rendu);
       window.KtaGalerie.invalider();
@@ -5519,7 +5518,7 @@ async function capturesComble(page) {
         ]);
         window.setPlanHauteursNiveaux(PID, { "0": 2.4 });
         window.setPlanRenduVue3D(null, c.rendu);
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.KtaGalerie.invalider();
         if (K.etat().ouvert !== false) await K.fermer();
         const d = P(c.q[1], c.q[2]);
@@ -5615,7 +5614,7 @@ async function sectionFormesPoi(page) {
     window.ktaSetActiveLevel(0);
     if (K.etat().ouvert !== false) await K.fermer();
     if (window.getTrackingActif()) window.stopTracking();
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     const poi = function (id, tag, x, z, nom) {
       return Object.assign({ id: id, nom: nom || id, uid: id, level: 0, tags: [tag] }, P(x, z));
     };
@@ -5787,7 +5786,7 @@ async function sectionFormesPoi(page) {
     // ── 🧱 coupé : la plaque garde son nom, chatière unie ; les formes restent ──
     await ouvrir("mixte", -6, 0, 90);
     const avantTx = K.etat().plaques;
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await pause(150); await images(3);
     r.sansTx = { plaques: K.etat().plaques, pl: (vol("plaque", "pt_f_pl_n") || {}).texture,
       plNom: (vol("plaque", "pt_f_pl_n") || {}).nom,
@@ -5797,16 +5796,16 @@ async function sectionFormesPoi(page) {
     lireCtx();
     r.sansTx.vehMaille = mailleVeh();
     r.sansTx.vehTole = (vol("vehicule") || {}).tole;
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await pause(150); await images(3);
     r.avecTx = K.etat().plaques;
     // Véhicule : Textures HD basculées vue ouverte (la tôle suit, la géométrie ne bouge pas), puis recoupées.
     lireCtx();
     r.vehRallume = mailleVeh();
-    K.basculerTexturesHD();
+    K.reglerQualite("moyen");
     await pause(400); await images(3);
     r.vehHd = { maille: mailleVeh(), tole: (K.textures().materiaux.tole || {}).carte, dessins: K.textures().dessins };
-    K.basculerTexturesHD();
+    K.reglerQualite("bas");
     await pause(300); await images(3);
     r.vehHdCoupe = (K.textures().materiaux.tole || {}).carte;
     await K.fermer();
@@ -6186,7 +6185,7 @@ async function sectionPlaques(page) {
     window.ktaSetActiveLevel(0);
     if (K.etat().ouvert !== false) await K.fermer();
     if (window.getTrackingActif()) window.stopTracking();
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     // Plaques côté nord (z = +2), tous les 3 m ; jumelles : même nom, uids différents, côté sud.
     const pts = DESC.map(function (d, i) {
       return Object.assign({ id: d[0], uid: d[0], nom: d[1], description: d[2], level: 0, tags: ["plaque"] },
@@ -6591,7 +6590,7 @@ async function poserFormesStructures(page) {
       window._currentLoadedPlanId = "v3d-checkup-formes";
       window.ktaSetActiveLevel(0);
       if (window.getTrackingActif()) window.stopTracking();
-      window.setVue3DTextures(true);
+      window.setVue3DQualite("bas");
       const carre = function (uid, x0, z0, x1, z1) {
         return { uid: uid, type: "pilier-1", level: 0, points: [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)] };
       };
@@ -6669,7 +6668,7 @@ async function capturesFormes(page) {
         window.__v3dReleve.aligner();
         window._currentLoadedPlanId = "v3d-checkup-formes";
         window.setPlanRenduVue3D(null, "mixte");
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.setStructures([]); window.setZones([]);
         window.setRoads([{ uid: "rd_f_p", type: "principal", level: 0, points: [P(-60, 0), P(60, 0)] }]);
         const poi = function (id, tag, x, z, nom) {
@@ -6756,7 +6755,7 @@ async function sectionModeles(page) {
     window.ktaSetActiveLevel(0);
     if (K.etat().ouvert !== false) await K.fermer();
     if (window.getTrackingActif()) window.stopTracking();
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     const poi = function (id, tag, x, z, nom) {
       return Object.assign({ id: id, nom: nom, uid: id, level: 0, tags: [tag] }, P(x, z));
     };
@@ -6882,7 +6881,7 @@ async function sectionModeles(page) {
     }
     // 🧱 coupé : l'arc prend la couleur de la légende (bleu de l'arc), toujours construit.
     await ouvrir("mixte", -34, 0, 90);
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await pause(150);
     r.sansTx = { arcs: K.etat().arcs.length, outil: !!(vol("outil") || {}).construit, jours: null };
     const degT = K.greffer({ nom: "v3d-modeles", scene: function (c) { ctx = c; scene = c.groupe.parent; } });
@@ -6891,15 +6890,15 @@ async function sectionModeles(page) {
     r.sansTx.mailles = maillesArc();
     r.sansTx.arc = K.etat().arcs[0];
     r.sansTx.legende = (K.textures().couleurs.opaque || []).slice();
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await pause(250);
     // 🧱 rallumé vue ouverte : l'arc reprend ses trois maillages texturés ; Textures HD : claveaux et moellons suivent.
     r.rallume = { mailles: maillesArc(), arc: K.etat().arcs[0] };
-    K.basculerTexturesHD();
+    K.reglerQualite("moyen");
     await pause(400);
     r.hd = { mailles: maillesArc(), claveau: K.textures().materiaux.claveau,
       blocage: K.textures().materiaux.blocage, dessins: K.textures().dessins };
-    K.basculerTexturesHD();
+    K.reglerQualite("bas");
     await pause(300);
     r.hdCoupe = (K.textures().materiaux.claveau || {}).carte;
     await K.fermer();
@@ -7552,7 +7551,7 @@ async function sectionCamera(page) {
     if (window.getTrackingActif()) window.stopTracking();
     const av = { ml: C.multiLevel, dispo: C.availableLevels, vis: C.visibleLevels, actif: C.activeLevel,
       r: window.getAllEmbeddedRoads, z: window.getAllEmbeddedZones, p: window.getAllEmbeddedPoints,
-      s: window.getAllEmbeddedStructures, id: window._currentLoadedPlanId, tx: window.getVue3DTextures() };
+      s: window.getAllEmbeddedStructures, id: window._currentLoadedPlanId, tx: window.getVue3DQualite() };
     const vide = function () { return []; };
     window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
     window.getAllEmbeddedStructures = vide;
@@ -7867,7 +7866,7 @@ async function sectionCamera(page) {
     window.stopTracking();
 
     // ── Plan au sol 🗺️ au point visé ; 🧱 coupé = sol uni ──
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     await ouvrir("structures", 0, 0, 0);
     K.panner(20, 0);
     await images(2);
@@ -7914,11 +7913,11 @@ async function sectionCamera(page) {
     }
     document.querySelector('#kta-vue3d [data-v3d="planSol"]').click();
     await images(2);
-    K.basculerTextures();
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     await images(2);
     r.solUni = { map: solM ? solM.material.map : "?", couleur: solM ? "#" + solM.material.color.getHexString() : null,
-      textures: window.getVue3DTextures() };
-    K.basculerTextures();
+      textures: window.getVue3DQualite() !== "desactive" };
+    K.reglerQualite(K.textures().actives ? "desactive" : "bas");
     r.solUni.rallume = solM ? !!solM.material.map : null;
     await K.fermer();
 
@@ -7934,7 +7933,7 @@ async function sectionCamera(page) {
         { uid: "rd_cam_c", type: "cust-v3d-galerie", level: 0, points: [P(0, 0), P(0, 30)] }]);
       window.setEditorPoints([]);
       window.KtaGalerie.invalider();
-      window.setVue3DTextures(false);
+      window.setVue3DQualite("desactive");
       await ouvrir("galerie", -5, 0, 90);
       K.basculerVue();
       await images(2);
@@ -7949,20 +7948,20 @@ async function sectionCamera(page) {
       r.paroisUnies.apresLegende = { couleurs: couleurs(), refaites: K.etat().donnees.refaites - n0,
         attendu: style("principal") };
       LC.setColor("traces", "principal", null);
-      K.basculerTextures();
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas");
       await images(2);
       r.paroisUnies.allume = Object.assign({}, K.textures().maillages);
       r.paroisUnies.solsAllumes = K.textures().sols;
       await K.fermer();
       // Sol et plafond noirs 🧱 coupé, dans les trois rendus.
-      window.setVue3DTextures(false);
+      window.setVue3DQualite("desactive");
       r.paroisUnies.solsCoupes = {};
       for (const rendu of ["mixte", "structures", "galerie"]) {
         await ouvrir(rendu, -5, 0, 90);
         r.paroisUnies.solsCoupes[rendu] = K.textures().sols;
         await K.fermer();
       }
-      window.setVue3DTextures(true);
+      window.setVue3DQualite("bas");
     } finally {
       LC.findCustomEntry = trouver;
     }
@@ -7974,7 +7973,7 @@ async function sectionCamera(page) {
     window.__v3dReleve.aligner();
     window.setRoads([]); window.setZones([]); window.setStructures([]);
     window.setEditorPoints(window.__v3dPoints || window.getEditorPoints());
-    window.setVue3DTextures(av.tx);
+    window.setVue3DQualite(av.tx);
     window.KtaGalerie.invalider();
     return r;
   });
@@ -8129,13 +8128,13 @@ async function sectionCameraPixels(page) {
     const K = window.KtaVue3D;
     const W = window.PLAN_CONFIG.plan.imageWidth, H = window.PLAN_CONFIG.plan.imageHeight;
     window.__v3dEmbCam = { r: window.getAllEmbeddedRoads, z: window.getAllEmbeddedZones, p: window.getAllEmbeddedPoints,
-      s: window.getAllEmbeddedStructures, tx: window.getVue3DTextures() };
+      s: window.getAllEmbeddedStructures, tx: window.getVue3DQualite() };
     const vide = function () { return []; };
     window.getAllEmbeddedRoads = window.getAllEmbeddedZones = window.getAllEmbeddedPoints = vide;
     window.getAllEmbeddedStructures = vide;
     window.__v3dReleve.aligner();
     window.setStructures([]); window.setRoads([]); window.setZones([]); window.setEditorPoints([]);
-    window.setVue3DTextures(true);
+    window.setVue3DQualite("bas");
     window.setPlanRenduVue3D(null, "structures");
     await K.ouvrir({ depart: { x: W / 2, y: H / 2, cap: 0, niveau: 0 }, commandes: "joystick" });
     K.basculerVue();
@@ -8182,7 +8181,7 @@ async function sectionCameraPixels(page) {
     { loin: loin, pixels: avecPlanLoin, sansPlan: sansPlan });
   await page.evaluate(function () {
     document.querySelector('#kta-vue3d [data-v3d="planSol"]').click();
-    window.KtaVue3D.basculerTextures();
+    window.KtaVue3D.reglerQualite(window.KtaVue3D.textures().actives ? "desactive" : "bas");
   });
   const uni = await mesure();
   await capture(page, "camera-2-sol-uni");
@@ -8203,7 +8202,7 @@ async function sectionCameraPixels(page) {
     window.getAllEmbeddedRoads = s.r; window.getAllEmbeddedZones = s.z; window.getAllEmbeddedPoints = s.p;
     window.getAllEmbeddedStructures = s.s;
     window.__v3dReleve.aligner();
-    window.setVue3DTextures(s.tx);
+    window.setVue3DQualite(s.tx);
     window.setEditorPoints(window.__v3dPoints || []);
     window.KtaGalerie.invalider();
   });
@@ -12497,7 +12496,7 @@ async function sectionFichesReglage(nav) {
 // rouverte). Murs (TEXTURE_TYPE, MUR_PIERRE) : en surface, parpaing ; tracé en ligne, pierre de taille des parois
 // (même carte, relief, tête sur une assise entière, ombre de contact, sans nuance, Textures HD suivies, légende
 // 🧱 coupé).
-// Traces d'outil de la roche (ROCHE.pic, ROCHE.lance) : passes de coups parallèles, une ou deux orientations. Textures HD (HD, config.js > getVue3DTexturesHD) : défaut selon l'appareil, bouton de la tuile, 512 px
+// Traces d'outil de la roche (ROCHE.pic, ROCHE.lance) : passes de coups parallèles, une ou deux orientations. Textures HD (cran Moyen, config.js > getVue3DQualite) : défaut selon l'appareil, 512 px
 // et grain de détail, bascule sans géométrie refaite, sans effet 🧱 coupé, retour à 256 px sans redessin, reprise du
 // contexte, temps et mémoire (PC, téléphone ralenti × 4).
 async function sectionTexturesSol(nav) {
@@ -12505,8 +12504,8 @@ async function sectionTexturesSol(nav) {
   const nom = "§ 24 quater ";
   console.log("§ 24 quater — sol et ciel de carrière texturés");
   const erreurs = [];
-  // `sansHD` : la clé du réglage Textures HD n'est pas posée (défaut de l'appareil).
-  const ouvrirPage = async function (opts, sansHD) {
+  // `sansCran` : la qualité graphique n'est pas posée (défaut de l'appareil).
+  const ouvrirPage = async function (opts, sansCran) {
     const ctx = await nav.newContext(Object.assign({ viewport: { width: 1200, height: 800 }, serviceWorkers: "block" },
       opts || {}));
     const page = await ctx.newPage();
@@ -12516,7 +12515,7 @@ async function sectionTexturesSol(nav) {
       if (m.type() === "error" && /THREE|WebGL|shader/i.test(m.text())) erreurs.push(m.text().slice(0, 200));
     });
     const ls = Object.assign({}, LS_PREGATES);
-    if (sansHD) delete ls.myktamap_v3d_textures_hd_v1;
+    if (sansCran) delete ls.myktamap_v3d_qualite_v1;
     await page.addInitScript(function (v) {
       for (const k in v) { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, v[k]); } catch (e) {} }
     }, ls);
@@ -12553,7 +12552,6 @@ async function sectionTexturesSol(nav) {
       window.__v3dReleve.aligner();
       window._currentLoadedPlanId = "v3d-checkup-textures-sol";
       C.multiLevel = false;
-      try { localStorage.removeItem("myktamap_v3d_textures_v1"); } catch (err) { /* lecture seule */ }
       const carre = function (cx, cz, r) { return [P(cx - r, cz - r), P(cx + r, cz - r), P(cx + r, cz + r), P(cx - r, cz + r)]; };
       window.setStructures([{ uid: "st_ts_1", type: "pilier-1", level: 0, points: carre(8, -5, 2) },
         { uid: "st_ts_2", type: "pilier-2", level: 0, points: carre(8, 5, 2) },
@@ -12632,7 +12630,7 @@ async function sectionTexturesSol(nav) {
       const ecartCalage = function (t) {
         return Math.max(Math.abs(t.calage.rendu[0] - t.calage.attendu[0]), Math.abs(t.calage.rendu[1] - t.calage.attendu[1]));
       };
-      window.setVue3DTextures(true);
+      window.setVue3DQualite("bas");
       await ouvrir("structures", 0, 0);
       const t0 = K.textures();
       r.defaut = { sols: t0.sols, motifs: t0.motifs, uv: t0.uvParMetre.sol, dessins: t0.dessins, msSol: t0.msSol,
@@ -12642,8 +12640,8 @@ async function sectionTexturesSol(nav) {
         sommets: t0.materiaux.parpaing.couleursSommets && t0.materiaux.roche.couleursSommets };
       // Nuance par structure : relue après une reconstruction des tuiles (🧱 basculé deux fois) et une réouverture.
       r.nuance = { depart: r.ombre.roche.pleins.slice().sort() };
-      K.basculerTextures(); await pause(150);
-      K.basculerTextures(); await pause(250);
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas"); await pause(150);
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas"); await pause(250);
       r.nuance.refaite = ombres("opaque", 3).pleins.slice().sort();
       await ouvrir("structures", 0, 0);
       r.nuance.rouverte = ombres("opaque", 3).pleins.slice().sort();
@@ -12660,11 +12658,11 @@ async function sectionTexturesSol(nav) {
       r.portee = { calage: ecartCalage(K.textures()), cote: K.textures().calage.cote };
       K.reglerPortee(typeof portee0 === "number" ? portee0 : 30);
       // Bascule 🧱 vue ouverte : noirs sans carte ni relief, puis les cartes reviennent sans nouveau dessin.
-      K.basculerTextures();
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas");
       await pause(200);
       r.coupe = K.textures().sols;
       r.ombre.coupe = { roche: ombres("opaque", 3), couleurs: K.textures().couleurs };
-      K.basculerTextures();
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas");
       await pause(200);
       r.rallume = { sols: K.textures().sols, dessins: K.textures().dessins };
       // Reprise du contexte WebGL : les cartes sont refaites avec la scène.
@@ -12689,7 +12687,7 @@ async function sectionTexturesSol(nav) {
       // Mixte : le carré dans la salle comme dans les tubes.
       await ouvrir("mixte", -20, 0);
       r.mixte = { sols: K.textures().sols, calage: ecartCalage(K.textures()) };
-      // Textures HD (réglage coupé par le harnais) : bouton de la tuile, bascule sur place, 🧱 coupé, retenue.
+      // Textures HD (cran Moyen) : bascule sur place depuis Bas, Désactivé puis retour, reprise du contexte.
       const q = function (s) { return document.querySelector("#kta-vue3d " + s); };
       const geo = function () {
         let ctx = null;
@@ -12707,26 +12705,17 @@ async function sectionTexturesSol(nav) {
       };
       const H = r.hd = {};
       let t = K.textures();
-      H.coupe = { hd: t.hd, tailles: tailles(t), geo: geo(), motif: t.motifs.sol, ls: localStorage.getItem("myktamap_v3d_textures_hd_v1") };
-      q(".kta-v3d-btn-reglages").click();
-      await pause(150);
-      const b = q(".kta-v3d-btn-textures-hd");
-      H.bouton = { present: !!b, texte: b ? b.textContent.trim() : null, titre: b ? b.title : null,
-        dansLaLigne: !!b && b.parentNode === q(".kta-v3d-btn-textures").parentNode };
-      b.click();
+      H.coupe = { hd: t.hd, tailles: tailles(t), geo: geo(), motif: t.motifs.sol };
+      K.reglerQualite("moyen");
       await pause(500);
       t = K.textures();
       H.allume = { hd: t.hd, tailles: tailles(t), geo: geo(), motif: t.motifs.sol, dessins: t.dessins,
-        calage: ecartCalage(t), ls: localStorage.getItem("myktamap_v3d_textures_hd_v1") };
-      // 🧱 coupé : bouton HD grisé, la bascule ne fait rien et n'écrit rien.
-      K.basculerTextures();
+        calage: ecartCalage(t) };
+      // Désactivé depuis Moyen, puis retour à Moyen : le grain revient (🩸 three.js garde les programmes par clé).
+      K.reglerQualite("desactive");
       await pause(200);
-      const avant = K.textures().hd;
-      const rendu = K.basculerTexturesHD();
-      b.click();
-      await pause(150);
-      H.sansTextures = { avant: avant, apres: K.textures().hd, rendu: rendu, ls: localStorage.getItem("myktamap_v3d_textures_hd_v1") };
-      K.basculerTextures();
+      H.sansTextures = K.textures().hd;
+      K.reglerQualite("moyen");
       await pause(300);
       H.rallume = { hd: K.textures().hd, tailles: tailles(K.textures()) };
       // Reprise du contexte en HD (contexte et extension relus : ceux d'avant la première perte ne valent plus).
@@ -12742,11 +12731,10 @@ async function sectionTexturesSol(nav) {
         H.reprise = { hd: K.textures().hd, tailles: tailles(K.textures()) };
       }
       // Retour à 256 px : aucun nouveau dessin.
-      b.click();
+      K.reglerQualite("bas");
       await pause(400);
       t = K.textures();
-      H.recoupe = { hd: t.hd, tailles: tailles(t), dessins: t.dessins, ls: localStorage.getItem("myktamap_v3d_textures_hd_v1") };
-      q(".kta-v3d-btn-reglages").click();
+      H.recoupe = { hd: t.hd, tailles: tailles(t), dessins: t.dessins };
       await K.fermer();
       // Murs : un mur en surface (parpaing) et un mur tracé en ligne, coudé (pierre de taille des parois), dans
       // la salle ; rendu structures, Textures HD allumé puis coupé, 🧱 coupé puis rallumé, puis mixte (parois de
@@ -12765,16 +12753,16 @@ async function sectionTexturesSol(nav) {
         mur: window.ktaSwatchColor("structures", "mur"), ligne: window.ktaSwatchColor("structures", "mur-ligne") } };
       await ouvrir("structures", 0, 0);
       M.structures = murs();
-      K.basculerTexturesHD();
+      K.reglerQualite("moyen");
       await pause(500);
       M.hd = murs();
-      K.basculerTexturesHD();
+      K.reglerQualite("bas");
       await pause(400);
       M.sd = murs();
-      K.basculerTextures();
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas");
       await pause(250);
       M.coupe = murs();
-      K.basculerTextures();
+      K.reglerQualite(K.textures().actives ? "desactive" : "bas");
       await pause(250);
       M.rallume = murs();
       await ouvrir("mixte", 0, 0);
@@ -12974,19 +12962,16 @@ async function sectionTexturesSol(nav) {
     nom + "🧱 coupé : murs en surface et en ligne à la couleur de la légende (" + W.legende.mur + ", " +
       W.legende.ligne + "), sans texture ; rallumé : parpaing et pierre de taille",
     { coupe: Wc.maillages, couleurs: Wc.couleurs, rallume: W.rallume.maillages });
-    // Textures HD (vue3d.js > HD, config.js > getVue3DTexturesHD).
+    // Textures HD (vue3d.js > HD, cran Moyen).
     const H = R.hd, T256 = { roche: "256x256", parpaing: "256x256", paroi: "256x256", sol: 256, plafond: 256 };
     const T512 = { roche: "512x512", parpaing: "512x512", paroi: "512x512", sol: 512, plafond: 512 };
     const memes = function (a, b) { return Object.keys(b).every(function (k) { return a[k] === b[k]; }); };
-    verifier(H.bouton.present && H.bouton.dansLaLigne && H.bouton.texte === "HD" && /HD/.test(H.bouton.titre || ""),
-      nom + "Textures HD : bouton « HD » dans la tuile ⚙️, sur la ligne de 🧱", H.bouton);
-    verifier(H.coupe.hd.voulu === false && !H.coupe.hd.actif && H.coupe.hd.bouton === "false" && H.coupe.hd.cle === "" &&
+    verifier(!H.coupe.hd.actif && H.coupe.hd.cle === "" &&
       !H.coupe.hd.grain && memes(H.coupe.tailles, T256),
     nom + "HD coupé : textures de 256 px, shaders de three.js sans grain (clé de programme vide)", H.coupe);
-    verifier(H.allume.hd.actif && H.allume.hd.finesse === 2 && H.allume.hd.bouton === "true" &&
-      H.allume.hd.cle === "kta-grain" && H.allume.hd.grain && memes(H.allume.tailles, T512) && H.allume.ls === "1",
-    nom + "HD allumé au bouton : roche, parpaing, pierre, sol et ciel en 512 px, grain de détail, retenu sur " +
-      "l'appareil", { hd: H.allume.hd, tailles: H.allume.tailles });
+    verifier(H.allume.hd.actif && H.allume.hd.finesse === 2 &&
+      H.allume.hd.cle === "kta-grain" && H.allume.hd.grain && memes(H.allume.tailles, T512),
+    nom + "HD allumé (Moyen) : roche, parpaing, pierre, sol et ciel en 512 px, grain de détail", { hd: H.allume.hd, tailles: H.allume.tailles });
     verifier(H.allume.geo === H.coupe.geo && H.allume.geo.length > 0 && H.allume.calage < 1e-3 &&
       H.allume.tailles.uv.join() === H.coupe.tailles.uv.join(),
     nom + "bascule HD sur place : aucune géométrie refaite, échelle des textures et calage du sol inchangés",
@@ -12996,17 +12981,15 @@ async function sectionTexturesSol(nav) {
     nom + "sol HD : le même dessin plus fin (luminance " + H.coupe.motif.moyenne + " → " + H.allume.motif.moyenne +
       ", pente du relief " + H.coupe.motif.pente + " → " + H.allume.motif.pente + ", sans couture)",
     { d256: H.coupe.motif, d512: H.allume.motif });
-    verifier(H.sansTextures.avant.grise === true && !H.sansTextures.avant.actif && H.sansTextures.avant.cle === "" &&
-      H.sansTextures.rendu === true && H.sansTextures.apres.voulu === true && H.sansTextures.ls === "1",
-    nom + "🧱 coupé : bouton HD grisé, sans effet (rien n'est écrit, aucun grain)", H.sansTextures);
-    verifier(H.rallume.hd.actif && !H.rallume.hd.grise && memes(H.rallume.tailles, T512),
-      nom + "🧱 rallumé : le HD revient avec lui", H.rallume);
+    verifier(!H.sansTextures.actif && H.sansTextures.cle === "" && !H.sansTextures.grain && H.sansTextures.images === 0,
+      nom + "Désactivé depuis Moyen : ni grain ni texture gardés par la vue", H.sansTextures);
+    verifier(H.rallume.hd.actif && memes(H.rallume.tailles, T512), nom + "retour à Moyen : 512 px et grain", H.rallume);
     if (H.reprise) {
       verifier(H.reprise.hd.actif && memes(H.reprise.tailles, T512),
         nom + "reprise du contexte WebGL en HD : textures de 512 px refaites", H.reprise);
     }
     const dh = H.allume.dessins, dr = H.recoupe.dessins;
-    verifier(!H.recoupe.hd.actif && H.recoupe.hd.cle === "" && memes(H.recoupe.tailles, T256) && H.recoupe.ls === "0" &&
+    verifier(!H.recoupe.hd.actif && H.recoupe.hd.cle === "" && memes(H.recoupe.tailles, T256) &&
       ["roche", "parpaing", "pierre", "sol", "ciel", "roche@2", "parpaing@2", "pierre@2", "sol@2", "ciel@2"]
         .every(function (k) { return dr[k] === dh[k] && dr[k] >= 0; }),
     nom + "HD recoupé : retour à 256 px sans rien redessiner (un dessin par finesse et par page)", H.recoupe);
@@ -13031,50 +13014,37 @@ async function sectionTexturesSol(nav) {
         const K = window.KtaVue3D, P = window.__txP;
         const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         const defautHD = { tactile: typeof window.ktaAppareilTactile === "function" && window.ktaAppareilTactile(),
-          voulu: window.getVue3DTexturesHD(), ls: localStorage.getItem("myktamap_v3d_textures_hd_v1") };
-        window.setVue3DTextures(false);
+          cran: window.getVue3DQualite(), ls: localStorage.getItem("myktamap_v3d_qualite_v1") };
+        window.setVue3DQualite("desactive");
         window.setPlanRenduVue3D(null, "mixte");
         await K.ouvrir({ depart: { x: P(0, 0).x, y: P(0, 0).y, cap: 90 } });
         await pause(300);
         const coupe = { sols: K.textures().sols, dessins: K.textures().dessins };
-        K.basculerTextures();
+        K.reglerQualite("bas");
         await pause(400);
         const t = K.textures();
-        // Tuile ⚙️ : la ligne de 🧱 tient dans la tuile avec le bouton HD.
-        document.querySelector("#kta-vue3d .kta-v3d-btn-reglages").click();
-        await pause(200);
-        const b = document.querySelector("#kta-vue3d .kta-v3d-btn-textures-hd"), l = b.parentNode;
-        const rb = b.getBoundingClientRect(), rl = l.getBoundingClientRect();
-        const tuile = { deborde: l.scrollWidth > l.clientWidth + 1, dedans: rb.right <= rl.right + 1 && rb.left >= rl.left - 1,
-          haut: +rb.height.toFixed(1), large: +rb.width.toFixed(1), ecran: rl.right <= window.innerWidth + 1 };
-        // HD allumé à la main sur ce téléphone : temps du dessin en 512 px.
+        // Moyen choisi sur ce téléphone : temps du dessin en 512 px.
         const t0 = performance.now();
-        K.basculerTexturesHD();
+        K.reglerQualite("moyen");
         const msBascule = Math.round(performance.now() - t0);
         await pause(600);
         const th = K.textures();
-        K.basculerTexturesHD();
-        document.querySelector("#kta-vue3d .kta-v3d-btn-reglages").click();
+        K.reglerQualite("bas");
         await K.fermer();
-        window.setVue3DTextures(true);
-        try { localStorage.removeItem("myktamap_v3d_textures_hd_v1"); } catch (err) { /* lecture seule */ }
-        return { coupe: coupe, dessins: t.dessins, msSol: t.msSol, sols: t.sols, defautHD: defautHD, tuile: tuile,
+        try { localStorage.removeItem("myktamap_v3d_qualite_v1"); } catch (err) { /* lecture seule */ }
+        return { coupe: coupe, dessins: t.dessins, msSol: t.msSol, sols: t.sols, defautHD: defautHD,
           hd: { hd: th.hd, dessins: th.dessins, msBascule: msBascule, t256: t.hd } };
       });
       if (cdp) await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       verifier(noirs(F.coupe.sols) && F.coupe.dessins.sol === undefined && F.coupe.dessins.ciel === undefined,
         nom + "vue ouverte 🧱 coupé : sol et ciel jamais dessinés (aucun coût)", F.coupe);
-      // Finesse de cette page : celle du défaut de l'appareil (HD au pointeur fin : dessins « sol@2 », « ciel@2 »).
-      const fs = F.defautHD.voulu ? "@2" : "", dSol = F.dessins["sol" + fs], dCiel = F.dessins["ciel" + fs];
+      const dSol = F.dessins.sol, dCiel = F.dessins.ciel;
       verifier(F.sols.sol.motif === "sol" && dSol >= 0 && dCiel >= 0 && (!chromiumNav || dSol + dCiel < 600),
         nom + "🧱 allumé vue ouverte" + (chromiumNav ? ", téléphone ralenti × 4" : "") + " : sol " + dSol +
         " ms, ciel " + dCiel + " ms", F.dessins);
-      verifier(F.defautHD.ls === null && F.defautHD.voulu === !F.defautHD.tactile && F.hd.t256.voulu === !F.defautHD.tactile,
-        nom + "Textures HD par défaut selon l'appareil (" + (F.defautHD.tactile ? "au doigt : coupé" :
-          "pointeur fin : allumé") + ")", F.defautHD);
-      verifier(!F.tuile.deborde && F.tuile.dedans && F.tuile.ecran && F.tuile.haut >= 44,
-        nom + "tuile ⚙️" + (chromiumNav ? " à 393 px" : "") + " : le bouton HD tient sur la ligne de 🧱 (" +
-          F.tuile.large + " × " + F.tuile.haut + " px, cible ≥ 44 px)", F.tuile);
+      verifier(F.defautHD.ls === null && F.defautHD.cran === (F.defautHD.tactile ? "bas" : "moyen"),
+        nom + "qualité par défaut selon l'appareil (" + (F.defautHD.tactile ? "au doigt : Bas" :
+          "pointeur fin : Moyen") + ")", F.defautHD);
       const hd4 = ["roche", "parpaing", "pierre", "sol", "ciel"].reduce(function (s, k) {
         return s + (F.hd.dessins[k + "@2"] || 0);
       }, 0);
@@ -13088,21 +13058,21 @@ async function sectionTexturesSol(nav) {
     } finally {
       await f.ctx.close();
     }
-    // Pointeur fin, clé absente : HD allumé d'office dès la première ouverture.
+    // Pointeur fin, réglage jamais touché : Moyen, HD allumé d'office dès la première ouverture.
     const g = await ouvrirPage(null, true);
     try {
       const G = await g.page.evaluate(async function () {
         const K = window.KtaVue3D, P = window.__txP;
-        const voulu = window.getVue3DTexturesHD(), tactile = window.ktaAppareilTactile();
+        const cran = window.getVue3DQualite(), tactile = window.ktaAppareilTactile();
         window.setPlanRenduVue3D(null, "structures");
         await K.ouvrir({ depart: { x: P(0, 0).x, y: P(0, 0).y, cap: 90 }, commandes: "pave" });
         await new Promise(function (ok) { setTimeout(ok, 400); });
         const t = K.textures();
         await K.fermer();
-        return { voulu: voulu, tactile: tactile, hd: t.hd, sol: t.sols.sol.taille, roche: t.materiaux.roche.carte,
-          ls: localStorage.getItem("myktamap_v3d_textures_hd_v1") };
+        return { cran: cran, tactile: tactile, hd: t.hd, sol: t.sols.sol.taille, roche: t.materiaux.roche.carte,
+          ls: localStorage.getItem("myktamap_v3d_qualite_v1") };
       });
-      verifier(G.tactile || (G.voulu === true && G.hd.actif && G.sol === 512 && G.roche === "512x512" && G.ls === null),
+      verifier(G.tactile || (G.cran === "moyen" && G.hd.actif && G.sol === 512 && G.roche === "512x512" && G.ls === null),
         nom + "pointeur fin, réglage jamais touché : Textures HD d'office (512 px), rien d'écrit sur l'appareil", G);
     } finally {
       await g.ctx.close();
@@ -14135,7 +14105,7 @@ async function sectionSolZones(nav) {
         window.KtaGalerie.invalider();
         window.setPlanRenduVue3D(null, a.rendu);
         await K.ouvrir({ depart: { x: P(0, 60).x, y: P(0, 60).y, cap: 0, niveau: 0 }, commandes: "pave" });
-        if (K.textures().actives) K.basculerTextures();
+        if (K.textures().actives) K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         if (K.etat().eclairage.active.jour) K.reglerPleinJour(false);
         // Sol plein (🌫️ coupé) : le cas où la profondeur départage l'eau et le sol (sol voilé ou invisible : § 49).
         K.reglerEstomper(false);
@@ -16586,7 +16556,7 @@ async function perfEau(nav) {
       const m = await page.evaluate(async function (a) {
         const K = window.KtaVue3D, attendre = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         window.setZones(a.avec ? window.__epEaux.slice() : []);
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         await window.__fxOuvrir(-30, 0, 90, 0, "galerie");
         await window.__fxImages(90);
         const lire = function () { const e = K.etat(); return { images: e.images, boucle: e.boucle.images, ms: e.boucle.ms }; };
@@ -17757,15 +17727,14 @@ async function capturesEauDecoupe(page) {
   await page.setViewportSize({ width: 1200, height: 800 });
 }
 
-// ── 62. Rendu enrichi (js/vue3dEnrichi.js, config.js > getVue3DRenduEnrichi ; KTA_V3D_SEUL=rendu-enrichi, Chromium et
-// WebKit) ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── 62. Rendu enrichi (cran Élevé : js/vue3dEnrichi.js, config.js > getVue3DQualite ; KTA_V3D_SEUL=rendu-enrichi,
+// Chromium et WebKit) ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Relevé FICTIF en mémoire : deux piliers accolés, un pilier mince, un front en ligne brisée, un mur en surface, un mur
-// en ligne, un arc, une plaque sur la face d'un pilier, une galerie. Exigé : réglage éteint par défaut, la scène
-// (empreinte et image) est la même avant de l'allumer, après l'avoir éteint, et aucun programme de rendu enrichi
-// n'existe ; rendu Galeries identique, éteint ou allumé ; en Mixte et en Structures, chaque effet seul change l'image
+// en ligne, un arc, une plaque sur la face d'un pilier, une galerie. Exigé : à partir de Moyen (mêmes textures HD), la
+// scène (empreinte et image) est la même avant Élevé et après, et aucun programme de rendu enrichi n'y existe ; rendu Galeries identique, éteint ou allumé ; en Mixte et en Structures, chaque effet seul change l'image
 // et les quatre ensemble aussi. Parois irrégulières : le creux va de 0 à 10 cm vers l'intérieur, jamais au-dehors,
 // nul au sol, au plafond, à la plaque et au joint de deux piliers, nul partout sur les murs ; aucun rayon ne traverse un
-// pilier ou un front. Butée à pied au même endroit. Images par seconde montrées allumé seulement. Vingt bascules, puis
+// pilier ou un front. Butée à pied au même endroit. Ni poussière ni images par seconde. Vingt bascules, puis
 // fermer et rouvrir : ni géométrie ni texture de plus.
 const ENRICHI_SCENE = function () {
   const P = window.__fxP;
@@ -17791,13 +17760,12 @@ async function sectionRenduEnrichi(nav) {
   const page = t.page;
   try {
     const existe = await page.evaluate(function () {
-      return typeof window.KtaVue3D.basculerEnrichi === "function" && typeof window.KtaVue3D.reglerEnrichi === "function" &&
-        typeof window.getVue3DRenduEnrichi === "function";
+      return typeof window.KtaVue3D.reglerQualite === "function" && typeof window.KtaVue3D.reglerEnrichi === "function" &&
+        typeof window.setVue3DQualite === "function";
     });
-    verifier(existe, nom + "le réglage existe (config.js, KtaVue3D.basculerEnrichi)");
+    verifier(existe, nom + "le réglage existe (config.js, KtaVue3D.reglerQualite)");
     if (!existe) return;
-    verifier(await page.evaluate(function () { return window.getVue3DRenduEnrichi() === false; }),
-      nom + "éteint par défaut");
+    await page.evaluate(function () { window.setVue3DQualite("moyen"); });
     // 🩸 Lignes de three.js cherchées par les shaders enrichis : une ligne changée, le remplacement ne ferait rien.
     verifier(await page.evaluate(async function () {
       const C = (await import(new URL("lib/three/three.module.js", document.baseURI).href)).ShaderChunk;
@@ -17830,9 +17798,9 @@ async function sectionRenduEnrichi(nav) {
     };
     const basculer = function () {
       return page.evaluate(async function () {
-        const r = window.KtaVue3D.basculerEnrichi();
+        const K = window.KtaVue3D, r = K.reglerQualite(K.textures().qualite === "eleve" ? "moyen" : "eleve");
         await window.__fxImages(12);
-        return r;
+        return r === "eleve";
       });
     };
     const effets = function (q) {
@@ -17847,7 +17815,7 @@ async function sectionRenduEnrichi(nav) {
       const avant = await releve();
       verifier(rendu === "structures" ? !avant.pieces : avant.pieces > 0, n + "galerie tracée en tube", avant.pieces);
       verifier(avant.enrichi && !avant.enrichi.actif && avant.enrichi.programmes === 0 && avant.ips === 0,
-        n + "éteint, aucun programme enrichi, pas d'images par seconde", avant.enrichi);
+        n + "Moyen, aucun programme enrichi, pas d'images par seconde", avant.enrichi);
       verifier(await basculer() === true, n + "bascule allumée");
       const allume = await releve();
       if (rendu === "galerie") {
@@ -17856,7 +17824,7 @@ async function sectionRenduEnrichi(nav) {
       } else {
         verifier(allume.enrichi.actif && allume.image !== avant.image && allume.scene !== avant.scene,
           n + "allumé, l'image et la scène changent", allume.enrichi);
-        verifier(allume.ips === 1, n + "images par seconde montrées");
+        verifier(allume.ips === 0 && !/poussi/i.test(allume.scene), n + "ni images par seconde ni poussière");
         verifier(allume.enrichi.ombres > 0 && allume.enrichi.programmes > 0 && allume.enrichi.lampe === true &&
           allume.enrichi.parois > 0, n + "les quatre effets sont en vigueur", allume.enrichi);
         for (const k of Object.keys(TOUS)) {
@@ -17958,7 +17926,7 @@ async function sectionRenduEnrichi(nav) {
       const mem = await page.evaluate(async function () {
         const K = window.KtaVue3D, l = [];
         for (let i = 0; i < 20; i++) {
-          K.basculerEnrichi();
+          K.reglerQualite(K.textures().qualite === "eleve" ? "moyen" : "eleve");
           await window.__fxImages(4);
           const e = K.etat();
           l.push([e.geometries, e.textures]);
@@ -17971,33 +17939,297 @@ async function sectionRenduEnrichi(nav) {
       await basculer();
     }
 
-    // Fermer et rouvrir : le réglage est retenu, la mémoire repart du même compte ; 🧱 coupé : rien d'enrichi.
+    // Fermer et rouvrir : le cran est retenu, la mémoire repart du même compte ; Désactivé : rien d'enrichi.
     await ouvrir("mixte");
     await basculer();
     const r1 = await page.evaluate(function () { const e = window.KtaVue3D.etat(); return [e.geometries, e.textures]; });
     await ouvrir("mixte");
     const r2 = await page.evaluate(function () {
-      const e = window.KtaVue3D.etat(), b = document.querySelector('#kta-vue3d [data-v3d="enrichi"]');
-      return { memoire: [e.geometries, e.textures], actif: e.enrichi.actif, presse: b && b.getAttribute("aria-pressed") };
+      const e = window.KtaVue3D.etat();
+      return { memoire: [e.geometries, e.textures], actif: e.enrichi.actif, menu: window.KtaVue3D.textures().menu };
     });
-    verifier(r2.actif && r2.presse === "true", nom + "réglage retenu à la réouverture, bouton enfoncé", r2);
+    verifier(r2.actif && r2.menu === "eleve", nom + "cran retenu à la réouverture, menu sur Élevé", r2);
     verifier(JSON.stringify(r1) === JSON.stringify(r2.memoire), nom + "rouvrir ne garde rien de plus en mémoire", [r1, r2]);
     const sansTx = await page.evaluate(async function () {
       const K = window.KtaVue3D;
-      K.basculerTextures();
+      K.reglerQualite("desactive");
       await window.__fxImages(8);
-      const b = document.querySelector('#kta-vue3d [data-v3d="enrichi"]'), e = K.etat().enrichi;
-      const r = { actif: e.actif, grise: !!(b && b.disabled), ips: document.querySelectorAll(".kta-v3d-ips").length };
-      K.basculerTextures();
+      const r = { actif: K.etat().enrichi.actif, ips: document.querySelectorAll(".kta-v3d-ips").length };
+      K.reglerQualite("eleve");
       await window.__fxImages(8);
       r.retour = K.etat().enrichi.actif;
       return r;
     });
-    verifier(!sansTx.actif && sansTx.grise && sansTx.ips === 0 && sansTx.retour, nom + "textures coupées : grisé et sans effet",
+    verifier(!sansTx.actif && sansTx.ips === 0 && sansTx.retour, nom + "Désactivé : rien d'enrichi ; retour à Élevé",
       sansTx);
-    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DRenduEnrichi(false); });
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
+}
+
+// ── 63. Qualité graphique (menu déroulant de la tuile ⚙️ ; config.js > getVue3DQualite, vue3dOutils.js > reglerQualite ;
+// KTA_V3D_SEUL=qualite, Chromium et WebKit) ──────────────────────────────────────────────────────────────────────────
+// Relevé FICTIF du § 62. Exigé : les 27 combinaisons des trois anciens réglages donnent le bon cran sans rien écrire ;
+// jamais touché : Bas au doigt, Moyen au pointeur fin, jamais Élevé ; un choix retire les anciens réglages, le stockage
+// plein garde le choix pour la page. Tout passage d'un cran à un autre, vue ouverte : place, cap et greffe gardés,
+// image et mémoire (géométries, textures) d'une ouverture directe à ce cran ; Bas ↔ Moyen ne refait aucune géométrie.
+// Clavier : les flèches choisissent, les lettres marchent ; choisi au pointeur, le focus revient à la vue. Au
+// téléphone, sur tablette et au PC, en sombre et en clair : menu ≥ 44 px, lisible (pixels), dans l'écran, tuile ouverte.
+const QUALITES = ["desactive", "bas", "moyen", "eleve"];
+async function sectionQualite(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 63 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 63 — qualité graphique (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-qualite", [0], { "0": -10 }, { "0": 2.5 }, ENRICHI_SCENE,
+    { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    // Appareil où le rendu enrichi était allumé (ancien réglage) : ni poussière ni images par seconde.
+    const ancien = await page.evaluate(async function () {
+      localStorage.removeItem("myktamap_v3d_qualite_v1");
+      localStorage.setItem("myktamap_v3d_rendu_enrichi_v1", "1");
+      await window.__fxOuvrir(0, 0, 100, 0, "mixte");
+      await window.__fxImages(20);
+      const K = window.KtaVue3D, r = { enrichi: K.etat().enrichi.actif, grains: [],
+        ips: document.querySelectorAll(".kta-v3d-ips").length };
+      const deg = K.greffer({ nom: "v3d-qualite", scene: function (c) {
+        let s = c.groupe;
+        while (s.parent) s = s.parent;
+        s.traverse(function (m) { if (m.isPoints || /poussi/i.test(m.userData.famille || "")) r.grains.push(m.userData.famille || m.type); });
+      } });
+      if (deg) deg();
+      await K.fermer();
+      localStorage.removeItem("myktamap_v3d_rendu_enrichi_v1");
+      return r;
+    });
+    verifier(ancien.enrichi, nom + "ancien « Rendu enrichi » allumé : toujours enrichi", ancien);
+    verifier(ancien.grains.length === 0, nom + "aucun grain de poussière dans la scène", ancien.grains);
+    verifier(ancien.ips === 0, nom + "aucun compteur d'images par seconde");
+    const existe = await page.evaluate(function () {
+      return typeof window.getVue3DQualite === "function" && typeof window.KtaVue3D.reglerQualite === "function";
+    });
+    verifier(existe, nom + "le réglage unique existe (config.js, KtaVue3D.reglerQualite)");
+    if (!existe) return;
+
+    // Reprise des anciens réglages.
+    const rep = await page.evaluate(function () {
+      const CLE = "myktamap_v3d_qualite_v1", A = ["myktamap_v3d_textures_v1", "myktamap_v3d_textures_hd_v1", "myktamap_v3d_rendu_enrichi_v1"];
+      const poser = function (k, v) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
+      const image = function () { return JSON.stringify([CLE].concat(A).map(function (k) { return localStorage.getItem(k); })); };
+      const usine = window.ktaAppareilTactile() ? "bas" : "moyen", o = { n: 0, faux: [], ecrit: 0 };
+      localStorage.removeItem(CLE);
+      [null, "0", "1"].forEach(function (tx) {
+        [null, "0", "1"].forEach(function (hd) {
+          [null, "0", "1"].forEach(function (en) {
+            poser(A[0], tx); poser(A[1], hd); poser(A[2], en);
+            const attendu = tx === "0" ? "desactive" : en === "1" ? "eleve" : hd === "1" ? "moyen" : hd === "0" ? "bas" : usine;
+            const avant = image(), lu = window.getVue3DQualite();
+            o.n++;
+            if (lu !== attendu) o.faux.push([tx, hd, en, lu, attendu]);
+            if (image() !== avant) o.ecrit++;
+          });
+        });
+      });
+      // Les trois anciens réglages allumés, puis un choix : lui seul reste.
+      window.setVue3DQualite("bas");
+      o.choix = image();
+      poser(A[2], "1");
+      o.gagne = window.getVue3DQualite();
+      localStorage.setItem(CLE, "ultra");
+      o.inconnu = window.getVue3DQualite();
+      o.refuse = window.setVue3DQualite("ultra");
+      A.forEach(function (k) { localStorage.removeItem(k); });
+      localStorage.removeItem(CLE);
+      o.usine = [window.getVue3DQualite(), window.ktaAppareilTactile()];
+      return o;
+    });
+    verifier(rep.n === 27 && rep.faux.length === 0, nom + "27 combinaisons des anciens réglages : le bon cran", rep.faux);
+    verifier(rep.ecrit === 0, nom + "la reprise n'écrit rien", rep.ecrit);
+    verifier(rep.choix === '["bas",null,null,null]', nom + "un choix retire les trois anciens réglages", rep.choix);
+    verifier(rep.gagne === "bas" && rep.inconnu === "eleve" && rep.refuse === false,
+      nom + "le nouveau réglage l'emporte ; valeur inconnue ignorée et refusée", rep);
+    verifier(rep.usine[0] === (rep.usine[1] ? "bas" : "moyen"), nom + "jamais touché : " + rep.usine[0], rep.usine);
+    // Chaque cran ouvert directement, puis chaque passage de l'un à l'autre, vue ouverte.
+    await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas) { visibility: hidden !important; }" });
+    const releve = async function () {
+      await page.evaluate(async function () {
+        document.getElementById("kta-vue3d").classList.add("kta-essai-nu");
+        await window.__fxImages(12);
+      });
+      await page.waitForTimeout(150);
+      const b = await page.screenshot();
+      const r = await page.evaluate(function () {
+        document.getElementById("kta-vue3d").classList.remove("kta-essai-nu");
+        const K = window.KtaVue3D, e = K.etat({ scene: true }), x = K.textures(), ids = [];
+        const deg = K.greffer({ nom: "v3d-qualite", scene: function (c) {
+          let s = c.groupe;
+          while (s.parent) s = s.parent;
+          s.traverse(function (m) { if (m.isMesh && m.userData.famille === "opaque") ids.push(m.geometry.uuid); });
+        } });
+        if (deg) deg();
+        return { geo: e.geometries, tex: e.textures, pos: JSON.stringify([window.__fxRel(e.pos), e.cap, e.niveau]),
+          scene: JSON.stringify(e.scene), cran: x.qualite, menu: x.menu, actives: x.actives, hd: x.hd.actif,
+          enrichi: e.enrichi.actif, ids: ids.sort().join() };
+      });
+      r.image = require("crypto").createHash("sha256").update(b).digest("hex");
+      r.png = b;
+      return r;
+    };
+    const directs = {};
+    for (const q of QUALITES) {
+      await page.evaluate(async function (c) {
+        window.setVue3DQualite(c);
+        await window.__fxOuvrir(1, 0.4, 100, 0, "mixte");
+      }, q);
+      const d = directs[q] = await releve();
+      verifier(d.cran === q && d.menu === q && d.actives === (q !== "desactive") && d.hd === (q === "moyen" || q === "eleve") &&
+        d.enrichi === (q === "eleve"), nom + q + " : textures " + d.actives + ", HD " + d.hd + ", enrichi " + d.enrichi, d);
+    }
+    verifier(new Set(QUALITES.map(function (q) { return directs[q].image; })).size === 4, nom + "quatre crans, quatre images");
+    let cran = "eleve";
+    const passer = async function (q) {
+      const avant = await releve();
+      const garde = await page.evaluate(async function (c) {
+        const K = window.KtaVue3D, s = document.getElementById("kta-v3d-qualite"), j = [];
+        window.__retirer = K.greffer({ nom: "temoin", scene: function (x, raison) { j.push(raison); }, demonter: function () { j.push("demonter"); } });
+        const n = j.length;
+        s.value = c;
+        s.dispatchEvent(new Event("change", { bubbles: true }));
+        await window.__fxImages(4);
+        return j.slice(n);
+      }, q);
+      await page.evaluate(function () { window.__retirer(); });
+      const r = await releve(), d = directs[q], n = nom + cran + " → " + q + " : ";
+      verifier(r.cran === q && r.pos === avant.pos && garde.length === 0, n + "place, cap et greffe gardés", [avant.pos, r.pos, garde]);
+      verifier(r.scene === d.scene, n + "scène d'une ouverture directe");
+      verifier(r.image === d.image, n + "image d'une ouverture directe, au pixel");
+      if (CAPTURES && r.image !== d.image) {
+        require("fs").writeFileSync(path.join(CAPTURES, "ecart-" + moteur + "-" + cran + "-" + q + ".png"), r.png);
+        require("fs").writeFileSync(path.join(CAPTURES, "ecart-" + moteur + "-direct-" + q + ".png"), d.png);
+      }
+      verifier(r.geo === d.geo && r.tex === d.tex, n + "ni géométrie ni texture de plus", [d.geo, r.geo, d.tex, r.tex]);
+      if ((cran === "bas" && q === "moyen") || (cran === "moyen" && q === "bas")) {
+        verifier(r.ids === avant.ids && r.ids.length > 0, n + "aucune géométrie refaite");
+      }
+      cran = q;
+    };
+    // Parcours qui passe au moins une fois par chacun des douze passages. La fin quitte un cran pour Désactivé et y
+    // revient : 🩸 le programme déjà compilé ne doit pas être repris sans son grain.
+    for (const q of ["desactive", "bas", "desactive", "moyen", "desactive", "eleve", "bas", "moyen", "bas", "eleve", "moyen", "eleve",
+      "moyen", "desactive", "moyen", "eleve", "desactive", "eleve"]) {
+      await passer(q);
+    }
+    const doublon = await page.evaluate(function () {
+      const K = window.KtaVue3D;
+      return [K.reglerQualite("eleve"), K.reglerQualite("ultra"), window.getVue3DQualite()];
+    });
+    verifier(doublon.join() === "eleve,eleve,eleve", nom + "même cran ou cran inconnu : rien ne change", doublon);
+
+    // Clavier.
+    await reglages(page);
+    const focus = function () { return page.evaluate(function () { return document.activeElement && document.activeElement.id; }); };
+    const lire = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat();
+        return { pos: window.__fxRel(e.pos), cran: window.KtaVue3D.textures().qualite, ouvert: e.reglages.ouvert,
+          aide: document.getElementById("kta-v3d-qualite-aide").textContent };
+      });
+    };
+    await page.focus("#kta-v3d-qualite");
+    const k0 = await lire();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForTimeout(150);
+    const ouvertParFleche = await page.evaluate(function () { return document.getElementById("kta-v3d-qualite").value; });
+    if (ouvertParFleche === "eleve") await page.keyboard.press("Escape");   // la flèche a ouvert le menu du système
+    const k1 = await lire();
+    verifier(JSON.stringify(k1.pos) === JSON.stringify(k0.pos) && k1.ouvert, nom + "flèche sur le menu : la vue ne bouge pas, tuile ouverte", [k0, k1]);
+    if (moteur === "chromium") verifier(k1.cran === "moyen" && await focus() === "kta-v3d-qualite", nom + "flèche haut : Élevé → Moyen, le menu garde le focus", k1);
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("KeyW");
+    const k2 = await lire();
+    verifier(k2.cran === k1.cran && Math.hypot(k2.pos[0] - k1.pos[0], k2.pos[1] - k1.pos[1]) > 0.3,
+      nom + "lettre de marche, focus sur le menu : la vue avance, le cran reste", [k1, k2]);
+    await page.keyboard.press("Escape");
+    const k3 = await lire();
+    verifier(!k3.ouvert && await focus() !== "kta-v3d-qualite", nom + "Échap ferme la tuile, le menu caché perd le focus", k3);
+    await reglages(page);
+    await page.evaluate(function () {
+      const s = document.getElementById("kta-v3d-qualite");
+      s.focus();
+      s.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+      s.value = "bas";
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    verifier(await focus() === "kta-vue3d" && (await lire()).ouvert, nom + "choisi au pointeur : focus rendu à la vue, tuile ouverte", await focus());
+    // En dernier : le stockage plein affiche un toast, qui passerait devant les images comparées.
+    const plein = await page.evaluate(function () {
+      localStorage.setItem("myktamap_v3d_rendu_enrichi_v1", "1");
+      const S = Storage.prototype, d = S.setItem;
+      S.setItem = function () { throw new DOMException("plein", "QuotaExceededError"); };
+      let r;
+      try { window.setVue3DQualite("desactive"); r = [window.getVue3DQualite()]; } finally { S.setItem = d; }
+      r.push(localStorage.getItem("myktamap_v3d_rendu_enrichi_v1"));
+      localStorage.removeItem("myktamap_v3d_rendu_enrichi_v1");
+      window.setVue3DQualite("bas");
+      return r;
+    });
+    verifier(plein[0] === "desactive" && plein[1] === "1",
+      nom + "stockage plein : le choix tient pour la page, l'ancien réglage reste sur l'appareil", plein);
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+
+  // Le menu à l'écran : téléphone, tablette, PC ; sombre et clair.
+  for (const f of [["390", { width: 390, height: 844 }, true], ["tablette", { width: 1024, height: 1366 }, true],
+    ["paysage", { width: 844, height: 390 }, true], ["pc", { width: 1280, height: 800 }, false]]) {
+    const u = await pageNiveauxFictifs(nav, "v3d-checkup-qualite", [0], { "0": -10 }, { "0": 2.5 }, ENRICHI_SCENE,
+      { viewport: f[1], hasTouch: f[2] });
+    try {
+      for (const theme of ["dark", "light"]) {
+        const n = nom + f[0] + " " + theme + " : ";
+        await u.page.evaluate(async function (th) {
+          window.ThemeManager.setTheme(th);
+          window.setVue3DQualite("moyen");
+          await window.__fxOuvrir(0, 0, 100, 0, "mixte");
+        }, theme);
+        await reglages(u.page);
+        const sel = u.page.locator("#kta-v3d-qualite");
+        // Au milieu de la tuile : en bas, le dégradé de l'indice de suite passerait sur le menu.
+        await sel.evaluate(function (s) { s.scrollIntoView({ block: "center" }); });
+        const m = [];
+        for (const q of ["eleve", "bas"]) {
+          await sel.selectOption(q);
+          await u.page.waitForTimeout(150);
+          m.push(await u.page.evaluate(function () {
+            const s = document.getElementById("kta-v3d-qualite"), a = document.getElementById("kta-v3d-qualite-aide");
+            const tuile = document.getElementById("kta-v3d-reglages"), b = s.getBoundingClientRect(), g = tuile.getBoundingClientRect();
+            const l = document.querySelector('label[for="kta-v3d-qualite"]').getBoundingClientRect(), y = a.getBoundingClientRect();
+            const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            return { cran: window.KtaVue3D.textures().qualite, h: b.height, touche: el === s,
+              ecran: g.left >= 0 && g.right <= window.innerWidth && b.left >= g.left && b.right <= g.right && y.right <= g.right + 1,
+              large: g.width, nom: l.right <= b.left + 1, defile: tuile.scrollWidth <= tuile.clientWidth + 1,
+              ouvert: !tuile.hidden, aide: a.textContent };
+          }));
+        }
+        const png = await sel.screenshot();
+        const c = await u.page.evaluate(contrastes, png.toString("base64"));
+        verifier(m[0].cran === "eleve" && m[1].cran === "bas" && m[0].aide !== m[1].aide && m[0].aide.length > 20,
+          n + "le menu change de cran, l'aide suit", m);
+        verifier(m.every(function (x) { return x.h >= 44 && x.touche && x.ouvert; }), n + "cible ≥ 44 px, tuile ouverte", m);
+        verifier(m.every(function (x) { return x.ecran && x.nom && x.defile; }) && m[0].large === m[1].large,
+          n + "dans l'écran, tuile de même largeur à tous les crans", m);
+        verifier(c.texte.ratio >= 4.5 && c.fleche.ratio >= 3, n + "cran lisible (" + c.texte.ratio + ":1), flèche visible (" +
+          c.fleche.ratio + ":1)", c);
+        if (CAPTURES) {
+          await sel.selectOption("eleve");
+          await u.page.waitForTimeout(600);
+          await u.page.screenshot({ path: path.join(CAPTURES, "qualite-" + moteur + "-" + f[0] + "-" + theme + ".png") });
+        }
+        await u.page.evaluate(async function () { await window.KtaVue3D.fermer(); });
+      }
+      verifier(u.erreurs.length === 0, nom + f[0] + " : aucune erreur de page", u.erreurs.slice(0, 3));
+    } finally { await u.ctx.close(); }
+  }
 }
 
 // ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
@@ -24126,7 +24358,7 @@ async function sectionSolVoile(nav) {
         const K = window.KtaVue3D;
         await window.__fxOuvrir(0, 30, 0, a.niveau, "structures");
         if (K.etat().eclairage.active.jour) K.reglerPleinJour(false);
-        if (K.textures().actives !== a.tex) K.basculerTextures();
+        if (K.textures().actives !== a.tex) K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         K.reglerNiveauxVus(a.vus);
         if (K.etat().vue !== "plongee") K.basculerVue();
         K.zoomer(40 / K.etat().portee.recul);
@@ -24200,7 +24432,7 @@ async function sectionSolVoile(nav) {
     const e = await page.evaluate(async function () {
       const K = window.KtaVue3D, r = {};
       await window.__fxOuvrir(0, 30, 0, 0, "structures");
-      if (K.textures().actives) K.basculerTextures();
+      if (K.textures().actives) K.reglerQualite(K.textures().actives ? "desactive" : "bas");
       K.reglerNiveauxVus("voisins");
       if (K.etat().vue !== "plongee") K.basculerVue();
       await window.__fxImages(30);
@@ -24273,7 +24505,7 @@ async function sectionSolFiltreNiveau(nav) {
         C.visibleLevels = q.visibles.slice();
         await window.__fxOuvrir(4, 0, 0, q.niveau, q.rendu);
         if (K.etat().eclairage.active.jour) K.reglerPleinJour(false);
-        if (!K.textures().actives) K.basculerTextures();
+        if (!K.textures().actives) K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         K.reglerNiveauxVus(q.vus);
         if ((K.etat().vue === "plongee") !== (q.vue === "plongee")) K.basculerVue();
         if (q.vue === "plongee") K.zoomer(30 / K.etat().portee.recul);
@@ -27605,7 +27837,7 @@ async function sectionCapture(nav) {
       SEUL === "solfiltre" || SEUL === "eau" || SEUL === "eauvoisines" || SEUL === "eaumasse" ||
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
-      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" ||
+      SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -28114,8 +28346,7 @@ async function sectionCapture(nav) {
             "vue3d.addons", "vue3d.suivre", "vue3d.plongee",
             window.APP_CONFIG.multiLevel === true ? "vue3d.hauteurNiveaux" : "vue3d.hauteur",
             "vue3d.hauteurMoins", "vue3d.hauteurPlus",
-            "vue3d.passerStructures", "vue3d.texturesMontrer", "vue3d.texturesHdMontrer", "vue3d.enrichiMontrer",
-            "vue3d.lignesSolMontrer",
+            "vue3d.passerStructures", "vue3d.lignesSolMontrer",
             "vue3d.boussoleMontrer", "vue3d.miniCarteMontrer",
             "vue3d.guidageMontrer", "vue3d.fichesMontrer",
             "vue3d.lampeJourAide", "vue3d.limiterAide", "vue3d.niveauxVus.voisinsAide", "vue3d.niveauxVus.tousAide",
@@ -28314,7 +28545,7 @@ async function sectionCapture(nav) {
       // jeton --kta-interaction ; un toucher (pointerdown puis click) ne bascule qu'une fois.
       await reglages(page);
       const clavier = [];
-      for (const a of ["boussole", "guidage", "textures", "pleinJour"]) {
+      for (const a of ["boussole", "guidage", "lignesSol", "pleinJour"]) {
         const sel = '#kta-vue3d [data-v3d="' + a + '"]';
         const lire = function (s) { return document.querySelector(s).getAttribute("aria-pressed"); };
         const avant = await page.evaluate(lire, sel);
@@ -31044,7 +31275,7 @@ async function sectionCapture(nav) {
         const P = function (x, z) { return { x: (a.ox + x) * sc, y: (a.oz + z) * sc }; };
         const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         window.ktaSetActiveLevel(0);
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.setStructures([]); window.setZones([]);
         window.setRoads([{ uid: "rd_ac", type: "principal", level: 0, points: [P(-70, 0), P(70, 0)] }]);
         const T = [["esf", -50], ["pef", -40], ["pb", -30], ["pc", -20], ["psf", -10], ["ps", 0], ["pe", 10],
@@ -31213,7 +31444,7 @@ async function sectionCapture(nav) {
         await K.fermer();
         window.setRoads([{ uid: "rd_ac", type: "principal", level: 0, points: [P(-70, 0), P(70, 0)] }]);
         // 🧱 coupé : couleurs unies, obstacles gardés.
-        window.setVue3DTextures(false);
+        window.setVue3DQualite("desactive");
         G.invalider();
         await K.ouvrir({ depart: Object.assign({ cap: 90 }, P(-60, 0)), distanceVue: 200, tuiles: false });
         await pause(50);
@@ -31221,7 +31452,7 @@ async function sectionCapture(nav) {
         K.etat().volumes.forEach(function (v) { if (v.acces) r.coupe.vol[v.tag] = v; });
         r.coupe.caf = marcher(26, 0, 80);
         await K.fermer();
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         // Mesures : ouverture avec et sans ces POI, temps de avancer (médiane, max) le long des accès.
         const mesure = async function () {
           G.invalider();
@@ -31387,7 +31618,7 @@ async function sectionCapture(nav) {
         const P = function (x, z) { return { x: (a.ox + x) * sc, y: (a.oz + z) * sc }; };
         const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         window.ktaSetActiveLevel(0);
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.setZones([]);
         const murs = [
           { uid: "st_cb_n", type: "mur", level: 0, points: [P(-20, 2), P(20, 2), P(20, 2.6), P(-20, 2.6)] },
@@ -31460,7 +31691,7 @@ async function sectionCapture(nav) {
         }
         // 🧱 coupé : comblement uni, toujours bloquant.
         window.setPlanRenduVue3D(null, "mixte");
-        window.setVue3DTextures(false);
+        window.setVue3DQualite("desactive");
         route(0); poser("caf", 0);
         await ouvrir();
         const u = vol();
@@ -31475,7 +31706,7 @@ async function sectionCapture(nav) {
         const u3 = vol();
         r.uni.haut = { tympan: u3 && u3.tympan, tympanUni: u3 && u3.tympanUni, combleUni: u3 && u3.combleUni };
         await K.fermer();
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         await ouvrir();
         const t3 = vol();
         r.uni.pierre = { tympan: t3 && t3.tympan, tympanUni: t3 && t3.tympanUni, combleUni: t3 && t3.combleUni };
@@ -33074,7 +33305,7 @@ async function sectionCapture(nav) {
       verifier(!GU.rouverte.bandeau && GU.rouverte.chevrons === 0 && GU.rouverte.ruban > 0 && !GU.rouverte.montre &&
         GU.rouverte.presse === "false", "réglage retenu (celui de l'app) : rouverte, guidage toujours coupé", GU.rouverte);
 
-      // ── 24. Interrupteur 🧱 Textures : roche brute et parpaing à l'échelle réelle, couleurs de la légende une fois coupé ──
+      // ── 24. Textures 🧱 : roche brute et parpaing à l'échelle réelle, couleurs de la légende une fois coupé ──
       const TX = await page.evaluate(async function (a) {
         const K = window.KtaVue3D, P = function (x, z) { return { x: (a.ox + x) * a.sc, y: (a.oz + z) * a.sc }; };
         const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
@@ -33086,7 +33317,7 @@ async function sectionCapture(nav) {
           return id === "cust-v3d-tex" ? { id: id, category: "structures", geometry: "polygon", fillColor: "#3c9be0" }
             : trouver.apply(LC, arguments);
         };
-        try { localStorage.removeItem("myktamap_v3d_textures_v1"); } catch (err) { /* lecture seule */ }
+        window.setVue3DQualite("bas");
         const carre = function (cx, cz, r) { return [P(cx - r, cz - r), P(cx + r, cz - r), P(cx + r, cz + r), P(cx - r, cz + r)]; };
         const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
         window.setRoads([{ uid: "rd_tx", type: "principal", level: 0, points: [P(-40, 0), P(-8, 0)] }]);
@@ -33124,7 +33355,7 @@ async function sectionCapture(nav) {
         await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 }, tuiles: false });
         await pause(100);
         r.defaut = lire();
-        r.defaut.pref = window.getVue3DTextures();
+        r.defaut.pref = window.getVue3DQualite();
         r.legende = legendeZ;
         r.legendeTube = window.ktaResolveStyle("traces", "principal", { flat: true }).color;
         // Parois à deux hauteurs de galerie : même échelle (aucun étirement), puis hauteur rendue. Plan multi-niveau :
@@ -33152,18 +33383,19 @@ async function sectionCapture(nav) {
         }, demonter: function (ctx, raison) { j.push("demonter:" + raison); } });
         await pause(50);
         q('[data-v3d="reglages"]').click();
-        q('[data-v3d="textures"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 6 }));
+        q("#kta-v3d-qualite").value = "desactive";
+        q("#kta-v3d-qualite").dispatchEvent(new Event("change", { bubbles: true }));
         await pause(100);
         r.coupe = lire();
-        r.coupe.pref = window.getVue3DTextures();
+        r.coupe.pref = window.getVue3DQualite();
         r.coupe.tuile = K.etat().reglages.ouvert;
-        r.coupe.dansTuile = !!q('[data-v3d="textures"]').closest("#kta-v3d-reglages");
+        r.coupe.dansTuile = !!q("#kta-v3d-qualite").closest("#kta-v3d-reglages");
         r.coupe.journal = j.slice();
-        K.basculerTextures();
+        K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         await pause(50);
         r.remis = lire();
         r.remis.journal = j.slice();
-        K.basculerTextures();
+        K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         await K.fermer();
         // Référence : vue ouverte d'emblée avec les textures coupées = le rendu d'origine.
         await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 }, tuiles: false });
@@ -33171,7 +33403,7 @@ async function sectionCapture(nav) {
         r.rouverte = lire();
         await K.fermer();
         // Structures seules, puis galerie (aucune structure : aucun matériau de texture).
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         await K.ouvrir({ depart: { x: d.x, y: d.y, cap: 90 }, tuiles: false });
         const renduAvant = K.etat().rendu;
         K.basculerRendu("structures");
@@ -33180,10 +33412,10 @@ async function sectionCapture(nav) {
         K.basculerRendu("galerie");
         await pause(50);
         r.galerie = lire();
-        K.basculerTextures();
+        K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         await pause(50);
         r.galerieCoupe = lire();
-        K.basculerTextures();
+        K.reglerQualite(K.textures().actives ? "desactive" : "bas");
         K.basculerRendu(renduAvant);
         await K.fermer();
         r.libere = K.textures() === null;
@@ -33250,7 +33482,7 @@ async function sectionCapture(nav) {
       verifier(dess.roche >= 0 && dess.parpaing >= 0 && dess.pierre >= 0 && D0.msParoi >= 0,
         "premier dessin des trois textures : roche " + dess.roche + " ms, parpaing " + dess.parpaing + " ms, pierre " +
         dess.pierre + " ms (à cette ouverture : structures " + D0.ms + " ms, parois " + D0.msParoi + " ms)", dess);
-      verifier(D0.actives && D0.bouton === "true" && TX.defaut.pref === true &&
+      verifier(D0.actives && D0.menu === "bas" && TX.defaut.pref === "bas" &&
         D0.maillages.roche >= 1 && D0.maillages.parpaing >= 1 && D0.maillages.murPierre >= 1 && !D0.maillages.murs,
         "textures actives par défaut : roche brute (piliers, fronts, type perso), parpaing (murs en surface) et " +
         "pierre de taille (mur tracé en ligne)",
@@ -33285,7 +33517,7 @@ async function sectionCapture(nav) {
       verifier(juste(ech.mur2, ap) && juste(ech.mur40, ap) && juste(ech.verticalesMur, ap) && juste(ech.roche, ar),
         "taille réelle : parpaing " + ap + " et roche " + ar + " de texture par mètre, sur le mur de 2 m comme sur " +
         "celui de 40 m, en hauteur et sur le dessus (aucun étirement)", ech);
-      verifier(!C0.actives && C0.bouton === "false" && TX.coupe.pref === false && !TX.coupe.repere && TX.coupe.tuile &&
+      verifier(!C0.actives && C0.menu === "desactive" && TX.coupe.pref === "desactive" && !TX.coupe.repere && TX.coupe.tuile &&
         TX.coupe.dansTuile && !C0.maillages.roche && !C0.maillages.parpaing && !C0.maillages.murPierre &&
         C0.maillages.opaque >= 1 &&
         C0.maillages.murs >= 1 && C0.aretes.every(function (x) { return x.mat === "paroi"; }),
@@ -33301,7 +33533,7 @@ async function sectionCapture(nav) {
         TX.coupe.journal.length === 1 && TX.coupe.journal[0] === "scene:greffe" && TX.remis.greffe &&
         TX.remis.greffe.dansScene && TX.remis.journal.length === 1,
         "bascule avec une greffe posée : groupe gardé dans la scène, ni demonter ni scene refaite", TX.coupe.journal);
-      verifier(TX.remis.t.actives && TX.remis.t.maillages.roche >= 1 && !R0.actives && R0.bouton === "false" &&
+      verifier(TX.remis.t.actives && TX.remis.t.maillages.roche >= 1 && !R0.actives && R0.menu === "desactive" &&
         !TX.rouverte.repere, "réglage retenu sur l'appareil : rouverte, textures toujours coupées",
         { remis: TX.remis.t.actives, rouverte: R0.actives });
       verifier(TX.defaut.rendu === "mixte" && TX.defaut.parois && TX.structures.t.maillages.roche >= 1 &&
@@ -33386,7 +33618,7 @@ async function sectionCapture(nav) {
         const P = function (x, z) { return { x: (a.ox + x) * a.sc, y: (a.oz + z) * a.sc }; };
         const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
         const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.setRoads([{ uid: "rd_ef", type: "principal", level: 0, points: [P(-40, 0), P(44, 0)] }]);
         // Faces des piliers sur des x entiers, atteints par les pas de 0,1 m : un rayon du corps aligné sur une
         // face sans la recouvrir ne compte pas comme un contact (tracking.js > _segmentsSeCoupent).
@@ -33487,7 +33719,7 @@ async function sectionCapture(nav) {
           }
         }
         // 🧱 coupé : le volume reste, à la couleur de la légende.
-        window.setVue3DTextures(false);
+        window.setVue3DQualite("desactive");
         window.setPlanRenduVue3D(null, "galerie");
         await K.ouvrir({ depart: Object.assign({ cap: 90 }, P(-22, 0)), tuiles: false });
         const ec = K.etat(), tc = K.textures();
@@ -33495,7 +33727,7 @@ async function sectionCapture(nav) {
           eboulis: tc.maillages.eboulis || 0, couleurs: tc.couleurs.opaque, tube: marcher(-22, 100),
           legende: window.ktaResolveStyle("zones", "effondrement", { flat: true }).fillColor };
         await K.fermer();
-        window.setVue3DTextures(true);
+        window.setVue3DQualite("bas");
         window.setPlanRenduVue3D(null, "mixte");
         window.setStructures([]); window.setRoads([]); window.setZones([]); G.invalider();
         r.Z = Z;
@@ -34221,8 +34453,10 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-sol-abaisse" || SEUL === "eau-creux-bord") await sectionEauCreuxBord(nav);
     if (!SEUL || SEUL === "eau-decoupe") await sectionEauDecoupe(nav);
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
-    if (!SEUL || SEUL === "rendu-enrichi") {
-      await sectionRenduEnrichi(nav);
+    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite") {
+      const sectionsEn = [SEUL !== "qualite" && sectionRenduEnrichi, SEUL !== "rendu-enrichi" && sectionQualite]
+        .filter(Boolean);
+      for (const s of sectionsEn) await s(nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
         const ctxEn = wkEn.newContext.bind(wkEn);
@@ -34231,8 +34465,8 @@ async function sectionCapture(nav) {
           await c.addInitScript(brancherReleve);
           return c;
         };
-        try { await sectionRenduEnrichi(wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 jouée sous Chromium seul");
+        try { for (const s of sectionsEn) await s(wkEn); } finally { await wkEn.close(); }
+      } else console.log("  ℹ️ WebKit absent : § 62 et § 63 jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);

@@ -36,7 +36,7 @@ const LS_PREGATES = {
   "myktamap_terms_accepted_v1": "2",
   "myktamap_alert_seen_offline-precache-2026-06": "2026-06-13T12:00:00Z",
   "myktamap_tutorial_seen_v1": "1",
-  "myktamap_v3d_textures_v1": "1"
+  "myktamap_v3d_qualite_v1": "moyen"
 };
 const COLS = 20, RANGS = 15, PAS_M = 3;
 const PLAFOND_TRIS = 320;      // triangles par pilier à bras, au plus
@@ -292,11 +292,11 @@ function releve(page) {
     await section("textures coupées", async function () {
       const r = await page.evaluate(function (pl) {
         const K = window.KtaVue3D, sc = window.__pb3d.sc;
-        K.basculerTextures();
+        K.reglerQualite("desactive");
         const e = K.etat(), P = e.piliersBras || {};
         const v = K.rayon(pl.cx - 1.5 * sc, pl.cy + 0.25 * sc, 1.0, [1, 0, 0]).vu;
         const v2 = K.rayon(pl.cx - 1.5 * sc, pl.cy + 0.25 * sc, 0.5, [1, 0, 0]).vu;
-        K.basculerTextures();
+        K.reglerQualite("moyen");
         return { modeles: Object.keys(P).length, d: v && v.dist, d2: v2 && v2.dist };
       }, place);
       verifier(r.modeles === 0 && Math.abs(r.d - 1) < 0.002 && Math.abs(r.d2 - 1) < 0.002,

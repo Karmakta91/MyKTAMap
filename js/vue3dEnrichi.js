@@ -4,12 +4,12 @@
  * Usage commercial interdit sans accord ecrit prealable. Voir LICENSE.
  */
 
-// vue3dEnrichi.js — « Rendu enrichi » de la vue 3D (réglage ⚙️ de l'appareil, éteint par défaut : config.js >
-// getVue3DRenduEnrichi). Quatre effets : occlusion précalculée (pied et tête des parois, ombre au sol et au plafond
-// le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud, bord
-// doux, lumière renvoyée, poussière) et parois irrégulières des piliers et des fronts.
-// ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement, avec les textures (🧱) ; en galerie, ou
-// éteint, rien d'ici n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
+// vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
+// textures HD : le rendu enrichi. Quatre effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
+// bord doux, lumière renvoyée) et parois irrégulières des piliers et des fronts.
+// ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
+// n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
 // se creuse vers l'intérieur de la roche seulement, la caméra n'y entre donc jamais.
 // Partie de la vue 3D : espace partagé et contrats en tête de vue3d.js · Doc : docs/architecture/vue3d.md § Rendu
@@ -20,8 +20,8 @@
 
   const V = window.KtaVue3DInterne;
   const { BRISE, OMBRE_CONTACT, ORDRE_SOL, _aleaGraine, _anneau, _centreScene, _champBoucle, _dessus, _epaisseurLigne,
-    _estLigne, _fondPied, _hdActif, _lampeEnVigueur, _origineMotif, _pansFace, _pavesLigne, _rayonScene,
-    _refaireTuiles, _t } = V;
+    _estLigne, _fondPied, _origineMotif, _pansFace, _pavesLigne, _rayonScene, _recompilerTous,
+    _refaireTuiles } = V;
   // Défini dans un fichier chargé après celui-ci : lié à la fin du chargement (V.aLier).
   let _lampeGreffe = V._lampeGreffe;
   V.aLier.push(function () { ({ _lampeGreffe } = V); });
@@ -39,23 +39,17 @@
   // hauteur d'yeux et vu d'en haut (m ; plus loin, l'ombre ne se voit plus). Peu de carrés : chacun se dessine à part.
   const OMBRE = { cote: 32, px: 256, portee: 0.6, sol: 0.62, plafond: 0.55, rayon: 24, rayonHaut: 64, parImage: 1 };
   // Lampe : facteur d'intensité (la carte du faisceau retire de la lumière hors du point chaud), pénombre ajoutée,
-  // lumière renvoyée (part de la lampe, portée m, distance m au plus), grains de poussière dans une boîte de `boite` m.
-  const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6,
-    grains: 700, boite: 6, taille: 0.009, poussiere: 1.1 };
+  // lumière renvoyée (part de la lampe, portée m, distance m au plus).
+  const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois"];
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
 
-  function _enrichiVoulu() {
-    return typeof window.getVue3DRenduEnrichi === "function" && window.getVue3DRenduEnrichi() === true;
-  }
-
-  // e.enrichi = { voulu, effets (chacun coupable : checkup, comparaisons), actif, et ses ressources tant qu'il l'est }.
+  // e.enrichi = { effets (chacun coupable : checkup, comparaisons), actif, et ses ressources tant qu'il l'est }.
   function _enrichi() {
     const e = _e;
     if (!e.enrichi) {
-      e.enrichi = { voulu: _enrichiVoulu(), effets: { occlusion: true, textures: true, lampe: true, parois: true },
-        actif: false, cle: "" };
+      e.enrichi = { effets: { occlusion: true, textures: true, lampe: true, parois: true }, actif: false, cle: "" };
     }
     return e.enrichi;
   }
@@ -67,34 +61,28 @@
     return !!q && _a(q.cle, effet);
   }
 
-  // Met l'état en accord avec le réglage, les textures et le rendu. ⚠️ contrat : appelée avant toute construction de
+  // Met l'état en accord avec le cran de qualité et le rendu. ⚠️ contrat : appelée avant toute construction de
   // tuiles (_appliquerRendu, _refaireTuiles) ; elle ne refait pas les tuiles elle-même (_apresEnrichi).
   function _majEnrichi() {
     const e = _e;
     if (!e || !e.mats) return;
-    const q = _enrichi(), actif = q.voulu && e.textures === true && !!e.rendu && e.rendu !== "galerie";
+    const q = _enrichi(), actif = e.qualite === "eleve" && !!e.rendu && e.rendu !== "galerie";
     const cle = actif ? EFFETS.filter(function (k) { return q.effets[k]; }).join("+") : "", avant = q.cle;
     const change = function (k) { return _a(avant, k) !== _a(cle, k); };
     q.actif = actif; q.cle = cle;
     if (cle !== avant) {
-      if (change("textures") || change("occlusion")) _recompiler();
+      if (change("textures") || change("occlusion")) _recompilerEnrichis();
       if (change("lampe")) { if (_a(cle, "lampe")) _allumer(q); else _eteindre(q); }
       if (!_a(cle, "occlusion")) _libererOmbres(q);
       if (!_a(cle, "occlusion") && !_a(cle, "textures") && q.bruit) { q.bruit.dispose(); q.bruit = null; }
       e.sale = true;
     }
-    _majIps();
   }
 
-  // Matériaux qui portent un shader enrichi (_enrichirShader). 🩸 needsUpdate seul garde l'ancien programme dans le
-  // matériau : dispose() le rend, le matériau se recompile à l'image suivante (cartes et réglages gardés).
-  function _recompiler() {
+  // Matériaux qui portent un shader enrichi (_enrichirShader).
+  function _recompilerEnrichis() {
     const m = _e.mats;
-    [m.sol, m.plafond, m.roche, m.parpaing, m.murPierre, m.paroi].forEach(function (x) {
-      if (!x) return;
-      x.dispose();
-      x.needsUpdate = true;
-    });
+    _recompilerTous([m.sol, m.plafond, m.roche, m.parpaing, m.murPierre, m.paroi]);
   }
 
   // Tout libéré : fermeture de la vue, ou scène refaite après une perte du contexte (_monterScene).
@@ -104,20 +92,7 @@
     _libererOmbres(q);
     _eteindre(q);
     if (q.bruit) q.bruit.dispose();
-    if (q.ips) q.ips.el.remove();
     e.enrichi = null;
-  }
-
-  // Bouton de la tuile ⚙️ : retenu sur l'appareil. 🧱 coupé : refusé (bouton grisé), rien n'est écrit.
-  function _basculerEnrichi() {
-    const e = _e;
-    if (!e || !e.mats) return null;
-    const q = _enrichi();
-    if (e.textures !== true) return q.voulu;
-    q.voulu = !q.voulu;
-    if (typeof window.setVue3DRenduEnrichi === "function") window.setVue3DRenduEnrichi(q.voulu);
-    _apresEnrichi();
-    return q.voulu;
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois }.
@@ -130,59 +105,29 @@
     return Object.assign({}, q.effets);
   }
 
-  function _apresEnrichi() {
+  // Après un changement d'effet ou de cran : tuiles refaites seulement si les parois irrégulières viennent ou s'en vont,
+  // ou si `tuiles` l'exige. Rend true si elles l'ont été.
+  function _apresEnrichi(tuiles) {
     const e = _e, parois = _a(_enrichi().cle, "parois");
     _majEnrichi();
-    if (e.tuiles && _montre("parois") !== parois) _refaireTuiles();
+    const refaire = !!e.tuiles && (tuiles === true || _montre("parois") !== parois);
+    if (refaire) _refaireTuiles();
     _gererOmbres(true);
-    _appliquerEnrichi();
     e.sale = true;
-  }
-
-  function _appliquerEnrichi() {
-    const e = _e, b = e.boutonEnrichi;
-    if (!b) return;
-    b.setAttribute("aria-pressed", (e.enrichi ? e.enrichi.voulu : _enrichiVoulu()) ? "true" : "false");
-    b.disabled = e.textures === false;
+    return refaire;
   }
 
   function _etatEnrichi() {
     const e = _e, q = e.enrichi;
-    if (!q) return { voulu: false, actif: false, programmes: 0 };
+    if (!q) return { actif: false, programmes: 0 };
     let ombres = 0;
     if (q.ombres) q.ombres.cases.forEach(function (c) { if (c) ombres++; });
-    return { voulu: q.voulu, actif: q.actif, effets: Object.assign({}, q.effets), ombres: ombres, lampe: !!q.lampe,
+    return { actif: q.actif, effets: Object.assign({}, q.effets), ombres: ombres, lampe: !!q.lampe,
       parois: e.paroisIrregulieres || 0, triangles: e.trianglesIrreguliers || 0,
-      msOmbres: +(q.msOmbres || 0).toFixed(1), ips: q.ips ? q.ips.valeur : null,
+      msOmbres: +(q.msOmbres || 0).toFixed(1),
       programmes: (e.renderer.info.programs || []).filter(function (p) {
         return p.cacheKey.indexOf("kta-enrichi") >= 0;
       }).length };
-  }
-
-  // Images par seconde, montrées tant que le rendu est enrichi : comptées sur des images qui se suivent (la boucle dort
-  // au repos), la dernière valeur reste affichée. Aucune image n'est demandée pour elle.
-  function _majIps() {
-    const e = _e, q = e.enrichi;
-    if (!e.ov) return;
-    if (q.actif && !q.ips) {
-      const el = document.createElement("div");
-      el.className = "kta-v3d-ips";
-      el.setAttribute("aria-hidden", "true");
-      el.textContent = _t("vue3d.enrichiIps", { n: "–" });
-      e.ov.appendChild(el);
-      q.ips = { el: el, t0: 0, n: 0, dernier: 0, valeur: null };
-    } else if (!q.actif && q.ips) { q.ips.el.remove(); q.ips = null; }
-  }
-
-  function _compterIps(ts) {
-    const q = _e.enrichi, k = q && q.ips;
-    if (!k) return;
-    if (ts - k.dernier > 250) { k.t0 = ts; k.n = 0; } else k.n++;
-    k.dernier = ts;
-    if (ts - k.t0 < 600) return;
-    k.valeur = Math.round(k.n * 1000 / (ts - k.t0));
-    k.el.textContent = _t("vue3d.enrichiIps", { n: k.valeur });
-    k.t0 = ts; k.n = 0;
   }
 
   // ── Parois de la scène ────────────────────────────────────────────────────────────────────────────────
@@ -315,7 +260,7 @@
   }
 
   // Complète le shader de three.js (vue3dTextures.js > _detailler). Sol, ciel et roche : le motif est mêlé à lui-même,
-  // tourné et décalé, par grandes plages (couleur, et relief en Textures HD) ; une maçonnerie garde ses joints. Partout : taches larges
+  // tourné et décalé, par grandes plages (couleur et relief) ; une maçonnerie garde ses joints. Partout : taches larges
   // en coordonnées du plan. Parois : bas humide par endroits, pied et tête assombris.
   // ⚠️ contrat (décision produit) : la tête n'est pas assombrie en vue d'édition, où le plafond est caché (ktaEnTete).
   function _enrichirShader(sh, genre) {
@@ -343,8 +288,7 @@
         "ktaEnB.g * 0.45 );\n#ifdef USE_MAP\n" +
         "vec2 ktaEnUv = " + (demi ? "vec2( 0.37, 0.0 ) - vMapUv" : "vec2( 0.37 - vMapUv.y, vMapUv.x + 0.61 )") + ";\n" +
         "diffuseColor *= mix( texture2D( map, vMapUv ), texture2D( map, ktaEnUv ), ktaEnM );\n#endif");
-      // Relief mêlé lui aussi en Textures HD seulement : une lecture de moins par pixel au téléphone.
-      if (_hdActif()) f = f.replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replace(
+      f = f.replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replace(
         "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;",
         "vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;\n" +
         "vec3 ktaEnN = texture2D( normalMap, " + (demi ? "vec2( 0.37, 0.0 ) - vNormalMapUv"
@@ -748,10 +692,9 @@
     const carte = new THREE.DataTexture(img, n, n);
     carte.magFilter = carte.minFilter = THREE.LinearFilter;
     carte.needsUpdate = true;
-    const l = q.lampe = { carte: carte, renvoi: new THREE.PointLight(0xe9cfa6, 0, LUMIERE.renvoiPortee, 1.4),
-      poussiere: _poussiere() };
+    const l = q.lampe = { carte: carte, renvoi: new THREE.PointLight(0xe9cfa6, 0, LUMIERE.renvoiPortee, 1.4) };
     e.lampe.map = carte;
-    e.scene.add(l.renvoi, l.poussiere);
+    e.scene.add(l.renvoi);
     _lampeGreffe();
   }
 
@@ -760,11 +703,9 @@
     if (!l) return;
     q.lampe = null;
     e.lampe.map = null;
-    e.scene.remove(l.renvoi, l.poussiere);
+    e.scene.remove(l.renvoi);
     l.carte.dispose();
     l.renvoi.dispose();
-    l.poussiere.geometry.dispose();
-    l.poussiere.material.dispose();
     _lampeGreffe();
   }
 
@@ -776,38 +717,7 @@
     e.lampe.penumbra = Math.min(1, e.lampe.penumbra + LUMIERE.penombre);
   }
 
-  // Poussière : grains fixes dans le plan, répétés autour de la tête (la même boîte partout), éclairés par le faisceau
-  // seul. Ils glissent avec la marche ; au repos rien ne bouge, aucune image n'est demandée pour eux.
-  function _poussiere() {
-    const n = LUMIERE.grains, B = LUMIERE.boite, alea = _aleaGraine(5309), p = new Float32Array(n * 3);
-    for (let i = 0; i < n * 3; i++) p[i] = alea() * B;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { tete: { value: new THREE.Vector3() }, axe: { value: new THREE.Vector3(0, 0, -1) },
-        cone: { value: 0.8 }, taille: { value: 4 }, force: { value: 1 } },
-      vertexShader: "uniform vec3 tete;\nuniform vec3 axe;\nuniform float cone;\nuniform float taille;\n" +
-        "varying float vA;\nvoid main() {\n  float B = " + B.toFixed(1) + ";\n" +
-        "  vec3 d = mod( position - tete, B ) - B * 0.5;\n  float l = length( d );\n" +
-        "  float c = dot( d, axe ) / max( l, 0.001 );\n" +
-        "  vA = smoothstep( cone, mix( cone, 1.0, 0.55 ), c ) * smoothstep( 0.35, 1.0, l ) *\n" +
-        "    ( 1.0 - smoothstep( B * 0.3, B * 0.5, l ) );\n" +
-        "  float g = fract( position.x * 7.31 + position.z * 3.17 );\n  vA *= 0.35 + 0.65 * g;\n" +
-        "  vec4 q = viewMatrix * vec4( tete + d, 1.0 );\n  gl_Position = projectionMatrix * q;\n" +
-        "  gl_PointSize = clamp( taille * ( 0.6 + 0.8 * g ) / max( 0.1, -q.z ), 1.0, 9.0 );\n}",
-      fragmentShader: "uniform float force;\nvarying float vA;\nvoid main() {\n" +
-        "  float r = length( gl_PointCoord - 0.5 ) * 2.0;\n  float a = vA * force * ( 1.0 - smoothstep( 0.2, 1.0, r ) );\n" +
-        "  if ( a < 0.004 ) discard;\n  gl_FragColor = vec4( vec3( 1.0, 0.93, 0.80 ) * a, 1.0 );\n}" });
-    mat.customProgramCacheKey = function () { return "kta-enrichi-poussiere"; };
-    const m = new THREE.Points(g, mat);
-    m.frustumCulled = false;
-    m.renderOrder = 4;
-    m.raycast = function () { /* jamais visée */ };
-    m.userData.famille = "poussiere";
-    return m;
-  }
-
-  // Avant chaque image (_placerCamera) : ombres, uniformes, lumière renvoyée au bout du faisceau, poussière.
+  // Avant chaque image (_placerCamera) : ombres, uniformes, lumière renvoyée au bout du faisceau.
   // Renvoi : moyenne de cinq rayons (le bord d'un pilier ne le fait pas sauter), jamais retardé (rien à animer).
   function _suivreEnrichi() {
     const e = _e, q = e.enrichi;
@@ -816,7 +726,7 @@
     _majUniformes();
     const l = q.lampe;
     if (!l || !e.vus) return;
-    const v = _lampeEnVigueur(), haut = e.vue === "plongee", T = e.tete.position, M = LUMIERE.renvoiMax;
+    const haut = e.vue === "plongee", T = e.tete.position, M = LUMIERE.renvoiMax;
     const cap = e.cap * Math.PI / 180, vise = (e.tangage || 0) - 0.34;   // la lampe vise un peu sous le regard
     if (l.vus !== e.vus || Math.hypot(T.x - l.x, T.z - l.z) > 1) {
       l.vus = e.vus; l.x = T.x; l.z = T.z;
@@ -833,17 +743,8 @@
     l.renvoi.position.set(T.x + Math.sin(cap) * d, T.y + Math.max(-1.3, Math.min(0.7, pente * d)),
       T.z - Math.cos(cap) * d);
     l.renvoi.intensity = haut ? 0 : e.lampe.intensity * LUMIERE.renvoi / (1 + 0.12 * d * d);
-    const P = l.poussiere, u = P.material.uniforms;
-    P.visible = !haut && !v.jour && !e.sousEau && e.lampe.intensity > 0.5;
-    if (!P.visible) return;
-    u.tete.value.copy(T);
-    u.axe.value.set(Math.sin(cap) * Math.cos(vise), Math.sin(vise), -Math.cos(cap) * Math.cos(vise));
-    u.cone.value = Math.cos(Math.min(1.35, e.lampe.angle));
-    u.taille.value = LUMIERE.taille * e.renderer.domElement.height / (2 * Math.tan(e.camera.fov * Math.PI / 360));
-    u.force.value = LUMIERE.poussiere * Math.min(1.2, v.intensite / 100);
   }
 
-  Object.assign(V, { _appliquerEnrichi, _basculerEnrichi, _cleEau, _cleEnrichi, _compterIps, _demonterEnrichi,
-    _eauSansRenvoi, _enrichirShader, _etatEnrichi, _gererOmbres, _lampeEnrichie, _majEnrichi, _paroisIrregulieres,
-    _reglerEnrichi, _suivreEnrichi });
+  Object.assign(V, { _apresEnrichi, _cleEau, _cleEnrichi, _demonterEnrichi, _eauSansRenvoi, _enrichirShader,
+    _etatEnrichi, _gererOmbres, _lampeEnrichie, _majEnrichi, _paroisIrregulieres, _reglerEnrichi, _suivreEnrichi });
 })();

@@ -9,10 +9,10 @@
 // la barre de droite (interface.js > _ouvrirVue3D, qui la charge à la demande avec css/vue3d.css) ; three.js
 // (lib/three/) n'est importé qu'à la première ouverture. Tout est précaché par sw.js (la 3D sert sous terre).
 // Expose : window.KtaVue3D = { ouvrir(opts) → Promise<bool>, fermer(opts) → Promise<bool recalé>, etat(o), parois(),
-//   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(), basculerTextures(),
-//   basculerTexturesHD(), incliner(deg),
-//   zoomer(facteur), panner(dx, dz), surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%),
-//   reglerFaisceau(°), reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
+//   textures(), mesurer(opts), basculerVue(), basculerSuivi(), basculerRendu(),
+//   reglerQualite("desactive" | "bas" | "moyen" | "eleve"), incliner(deg), zoomer(facteur), panner(dx, dz),
+//   surPlace(), niveauEdition(sens), reglerPortee(m), reglerLampe(%), reglerFaisceau(°),
+//   reglerPleinJour(bool), reglerNiveauxVus("voisins" | "tous" | "mien"), reglerEstomper(bool),
 //   changerNiveau(sens), avancer(m), tourner(deg), suivre(), placer(x, y, cap), reglerHauteur(m), origineItineraire(),
 //   placerSurTracker(), allerSurTracker(), trackerRecale(), charge(), gesteAnime(bool), greffer(g) (prise neutre
 //   d'un add-on, _ctxGreffe), viser(cx, cy) (colonne d'outils de la vue d'édition : outils de la carte, _poserSommet),
@@ -59,7 +59,7 @@
 //   vue3dDeplacement.js (caméra, pas, portée et lampe, changement de niveau),
 //   vue3dInterface.js (DOM, menus, fiches, recherche, réglages ⚙️),
 //   vue3dOutils.js (dessin, guidage, survol, mini-carte, capture PNG, joystick),
-//   vue3dEnrichi.js (rendu enrichi : ombres aux raccords, taches, lampe, roche irrégulière),
+//   vue3dEnrichi.js (cran « Élevé » : ombres aux raccords, taches, lampe, roche irrégulière),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 
@@ -88,7 +88,7 @@
     _horsEaux, _majEau, _portionsPan,
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _basDalleEntre, _bitsVoisin,
     _bordDebouche, _arriveeHorsTrou, _cacheNiveau, _capArrivee,
-    _centreM, _centreScene, _cleNiveau, _compterIps, _majEnrichi,
+    _centreM, _centreScene, _cleNiveau, _majEnrichi,
     _contremarche, _couleursIti, _dansRing, _degager, _dessusIti, _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute,
     _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles, _gererVoisins, _gererVolumes, _grilleVolumes,
     _guidageAttend, _hachage,
@@ -108,7 +108,7 @@
     _passageOuvert, _planifierEau, _plongerDansEau, _solBassin, _solHorsEaux, _appliquerPortee, _appliquerRendu,
     _basDalleEntre, _bitsVoisin,
     _arriveeHorsTrou, _bordDebouche, _cacheNiveau, _capArrivee, _centreM,
-    _centreScene, _cleNiveau, _compterIps, _majEnrichi, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti,
+    _centreScene, _cleNiveau, _majEnrichi, _contremarche, _couleursIti, _dansRing, _degager, _dessusIti,
     _diagPlan, _distanceEnVigueur, _donneesMiniCarte, _enChute, _epDalleEntre, _estomper, _facteurGreffe, _gererTuiles,
     _gererVoisins,
     _gererVolumes, _grilleVolumes, _guidageAttend, _hachage, _hauteurDuNiveau, _horsTrace, _itiMiniCarte, _lancerGeste,
@@ -201,18 +201,18 @@
   // Ordre de rendu du sol (carré qui suit et sol des galeries) : avant tout le reste, pour que le plan au sol
   // (PLAN_SOL.ordre) se pose dessus sans dépendre de la profondeur.
   const ORDRE_SOL = -0.6;
-  // Mode galerie : parois des galeries et des tubes en pierre de taille (🧱 Textures activé, PIERRE ci-dessous) ou
+  // Mode galerie : parois des galeries et des tubes en pierre de taille (🧱 textures activées, PIERRE ci-dessous) ou
   // en moellons de calcaire taillés (🧱 coupé : assises horizontales à joints décalés, dessinées dans un canvas comme
   // le grain du sol), liseré au sol de la couleur du tracé, POI proches seulement. Pierre plus claire et plus grise
   // que le sol, joints de mortier : la paroi se détache du sol.
   const MOELLON = { couleur: "#d4c9b2", l: 0.4, h: 0.25, joint: 0.015 };   // teinte de base ; bloc et joint en m
   const MOELLONS_MOTIF = { l: 4, h: 4 };   // blocs par motif (1,6 × 1 m), répété en mètres sur la paroi
   const MOELLON_PX_M = 160;                // px du motif par mètre de paroi
-  // Structures texturées (interrupteur 🧱 Textures de la tuile ⚙️, _textureDe) : appareil dessiné dans un canvas
-  // (couleur et normal map), motif carré de `m` m sur `px` px (puissance de 2 : mipmaps). Coordonnées de texture en
+  // Structures texturées (🧱 : dès le cran « Bas » de la qualité graphique, _textureDe) : appareil dessiné dans un
+  // canvas (couleur et normal map), motif carré de `m` m sur `px` px (puissance de 2 : mipmaps). Coordonnées de texture en
   // mètres / m, posées face par face (_prisme). ⚠️ `px` borne le temps de dessin à l'ouverture (~4 ms par texture
-  // de 256 px au PC, 4 fois plus au téléphone) : 512 px coûtait 0,4 s au téléphone ralenti, d'où le réglage
-  // « Textures HD » (HD ci-dessous), coupé par défaut au doigt.
+  // de 256 px au PC, 4 fois plus au téléphone) : 512 px coûtait 0,4 s au téléphone ralenti, d'où les
+  // Textures HD (HD ci-dessous) à partir du cran « Moyen », jamais par défaut au doigt.
   // Roche brute (piliers, fronts : la masse calcaire laissée en place, décision produit, jamais appareillée) :
   // motif de 3 m (85 px/m) — sans joints la répétition se voit plus, d'où un motif plus grand que l'appareil et des
   // taches à deux échelles ; strates tous les `strate` m (lit de `lit` m, ondulé de `onde` m), `fissures` fissures.
@@ -237,7 +237,7 @@
   // `essais` origines tirées par pan, la mieux raccordée en teinte gardée ; `ton` : cases par côté du motif pour
   // comparer les teintes (_tonRoche) ; `haut` : écart de v minimal (motifs) entre deux pans qui se suivent.
   const BRISE = { long: 2, pan: [1, 1.7], essais: 64, ton: 24, haut: 0.2 };
-  // Textures HD (réglage de l'appareil, config.js > getVue3DTexturesHD ; sans effet 🧱 coupé) : chaque texture est
+  // Textures HD (qualité graphique « Moyen » et « Élevé », config.js > getVue3DQualite) : chaque texture est
   // dessinée à `px` fois sa taille (512 px pour 256 ; jamais 1024 : seize fois les pixels), le même dessin plus fin
   // (longueurs en pixels et force du relief multipliées d'autant, tirages inchangés : _px, _fin), et un grain de
   // détail est mêlé de près à la couleur (_detailler) : petite texture `grainPx` px répétée tous les `grainM` m,
@@ -3319,7 +3319,6 @@
     e.images++;
     e.dessinee = true;
     _mesurerImage(ts, dt);
-    _compterIps(ts);
     if (e.compteur) {
       e.compteurN++;
       if (ts - e.compteurT0 > 1000) {

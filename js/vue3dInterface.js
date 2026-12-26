@@ -20,13 +20,13 @@
     _retrouver, _t, _tab, _toast, _volumesPentes, basculerRendu, surPlace } = V;
   // Définis dans un fichier chargé après celui-ci : liés à la fin du chargement (V.aLier).
   let DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu, _ajusteur, _appliquerFichesObjets,
-    _appliquerGuidage, _appliquerTextures, _arreterSurvol, _demonter, _dessinActif, _dessinPermis, _lecteurs,
+    _appliquerGuidage, _majQualite, _arreterSurvol, _demonter, _dessinActif, _dessinPermis, _lecteurs,
     _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol, _majBoutonAddons, _majPlanSol, _majRechercheHaut,
     _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils, _noterFin, _objetEnCours, _objetVu, _outilArme,
     _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin, _retenirEdition, _suivrePermisDessin, fermer,
     suivre, _hebergerBandeau;
   V.aLier.push(function () { ({ DESSIN, DESSIN_AVALER, GROUPES_DESSIN, _ajusterAnnuler, _ajusterFermerMenu,
-    _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _appliquerTextures, _arreterSurvol, _demonter,
+    _ajusteur, _appliquerFichesObjets, _appliquerGuidage, _majQualite, _arreterSurvol, _demonter,
     _dessinActif, _dessinPermis, _lecteurs, _lignesSol, _majApercu, _majBarreDessin, _majBarreSurvol,
     _majBoutonAddons, _majPlanSol, _majRechercheHaut, _majRepere, _majSousHaut, _monterMiniCarte, _monterOutils,
     _noterFin, _objetEnCours, _objetVu, _outilArme, _permisGreffe, _placerMenuAjuster, _rayonEcran, _refusDessin,
@@ -1295,35 +1295,35 @@
     e.hauteurPlus = _bouton(regl, "", "+", _t("vue3d.hauteurPlus"), "hauteurPlus");
     tuile.appendChild(regl);
     e.reglageHauteur = regl;
-    // Rendu et textures des structures (🧱, réglage de cet appareil, actif par défaut) côte à côte : la tuile tient
-    // au téléphone en hauteur (393 × 852 : elle finit au-dessus des boutons + − ▲ ▼ de la vue plongeante).
+    // Rendu, puis « Qualité graphique » (réglage de cet appareil) : un <select> natif, son menu est celui du système
+    // (il ne sort pas de l'écran, ne ferme pas la tuile) ; dessous, ce que fait le cran choisi (_majQualite).
     const ligneRendu = document.createElement("div");
     ligneRendu.className = "kta-v3d-reglages-ligne";
     tuile.appendChild(ligneRendu);
     e.boutonRendu = _bouton(ligneRendu, "kta-v3d-btn-mode kta-v3d-btn-rendu", "", "", "rendu");
-    e.boutonTextures = _bouton(ligneRendu, "kta-v3d-btn-mode kta-v3d-btn-textures", "", _t("vue3d.texturesMontrer"),
-      "textures");
-    const icT = document.createElement("span");
-    icT.className = "kta-v3d-btn-icone";
-    icT.setAttribute("aria-hidden", "true");
-    icT.innerHTML = _ico("brick-wall");
-    e.boutonTextures.appendChild(icT);
-    e.boutonTextures.appendChild(document.createTextNode(_t("vue3d.texturesNom")));
-    // Textures HD (réglage de cet appareil, coupé par défaut au doigt) : à côté de 🧱, grisé tant qu'il est coupé.
-    e.boutonTexturesHD = _bouton(ligneRendu, "kta-v3d-btn-mode kta-v3d-btn-textures-hd", _t("vue3d.texturesHdNom"),
-      _t("vue3d.texturesHdMontrer"), "texturesHD", "sparkles");
-    // Rendu enrichi (réglage de cet appareil, éteint par défaut) : grisé comme HD sans les textures.
-    const ligneEnrichi = document.createElement("div");
-    ligneEnrichi.className = "kta-v3d-reglages-ligne";
-    tuile.appendChild(ligneEnrichi);
-    e.boutonEnrichi = _bouton(ligneEnrichi, "kta-v3d-btn-mode kta-v3d-btn-enrichi", "", _t("vue3d.enrichiMontrer"),
-      "enrichi");
-    const icRe = document.createElement("span");
-    icRe.className = "kta-v3d-btn-icone";
-    icRe.setAttribute("aria-hidden", "true");
-    icRe.innerHTML = _ico("wand-sparkles");
-    e.boutonEnrichi.appendChild(icRe);
-    e.boutonEnrichi.appendChild(document.createTextNode(_t("vue3d.enrichiNom")));
+    const ligneQ = document.createElement("div");
+    ligneQ.className = "kta-v3d-qualite";
+    tuile.appendChild(ligneQ);
+    const nomQ = document.createElement("label");
+    nomQ.className = "kta-v3d-qualite-nom";
+    nomQ.htmlFor = "kta-v3d-qualite";
+    _poserIcone(nomQ, "sparkles", _t("vue3d.qualiteNom"));
+    ligneQ.appendChild(nomQ);
+    e.champQualite = document.createElement("select");
+    e.champQualite.id = "kta-v3d-qualite";
+    e.champQualite.className = "kta-v3d-qualite-champ";
+    e.champQualite.setAttribute("aria-describedby", "kta-v3d-qualite-aide");
+    (window.V3D_QUALITES || []).forEach(function (q) {
+      const o = document.createElement("option");
+      o.value = q;
+      o.textContent = _t("vue3d.qualite." + q);
+      e.champQualite.appendChild(o);
+    });
+    ligneQ.appendChild(e.champQualite);
+    e.aideQualite = document.createElement("span");
+    e.aideQualite.id = "kta-v3d-qualite-aide";
+    e.aideQualite.className = "kta-v3d-qualite-aide";
+    ligneQ.appendChild(e.aideQualite);
     // Lignes au sol (rubans des tracés, liseré des galeries, ronds) : 3D seulement, l'itinéraire reste.
     const ligneSol = document.createElement("div");
     ligneSol.className = "kta-v3d-reglages-ligne";
@@ -1575,7 +1575,7 @@
     _monterMiniCarte(ov);
     _appliquerGuidage();
     _appliquerFichesObjets();
-    _appliquerTextures();
+    _majQualite();
     if (stats) {
       e.compteur = document.createElement("div");
       e.compteur.className = "kta-v3d-stats";
@@ -1632,6 +1632,8 @@
     } else if (e.reglageHauteur && !e.reglageHauteur.hidden) {
       _basculerReglageHauteur();
     }
+    // Menu « Qualité graphique » caché avec le focus : ses flèches changeraient encore de cran (WebKit le lui laisse).
+    if (!voulu && document.activeElement === e.champQualite) e.boutonReglages.focus({ preventScroll: true });
     t.hidden = !voulu;
     if (voulu) _majSuiteReglages();
     e.boutonReglages.setAttribute("aria-expanded", voulu ? "true" : "false");
