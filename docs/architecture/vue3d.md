@@ -1944,7 +1944,7 @@ pilier à bras en calcaire exploité à la main ; maçonnerie, sol et plafond ne
 - **Roche mouillée, ombres aux raccords, taches, lampe** : posées après, comme sur la carte peinte. Voisin vu à travers
   le sol (`_rocheEstompee`) : même roche, sans relief ; vu d'en haut, un voisin garde sa carte peinte.
 - **Coût** : (relevé fictif, effet éteint / allumé alternés) image pleine de roche à 2 360 × 1 640 sur la carte graphique
-  d'un PC, 1,1 → 1,2 ms, sans écart net processeur × 4 ni en rendu logiciel (le motif mêlé, la carte de relief et le
+  d'un PC, 0,96 → 1,09 ms (+ 5 à 14 % selon la vue), sans écart net processeur × 4 ni en rendu logiciel (le motif mêlé, la carte de relief et le
   grain HD qu'il remplace coûtaient déjà autant de lectures). Première ouverture + 3 à + 10 % (compilation du
   shader), les suivantes sans écart net. Ni appel de dessin ni triangle de plus ; 0,35 Mo de textures, dessinées en 15 à
   25 ms, contre celles de la carte peinte, rendues.
