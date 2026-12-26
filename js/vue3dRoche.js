@@ -28,10 +28,12 @@
   let _e = V._e;
   V.suivreEtat("_e", function (v) { _e = v; });
 
-  // Bancs : colonne de `haut` m sur `px` texels, épaisseurs `banc` m, joints de `joint` m de demi-largeur.
+  // Bancs : colonne de `haut` m sur `px` texels, épaisseurs `banc` m (les minces plus nombreux), joints de `joint` m de
+  // demi-largeur. ⚠️ contrat (décision produit) : on lit la nuance d'un banc à l'autre, pas ses joints ; `marque` : part
+  // des limites qui en montrent un, clair et fin. Tous tracés, ils rayent le pilier de haut en bas.
   // Grain : `px` texels sur `m` m, un relief large et le même quatre fois plus serré ; dessiné sur `brut` texels.
   // `bloc` : décalage de v (motifs) qui marque un bloc détaché.
-  const BANCS = { haut: 12.8, px: 1024, banc: [0.24, 0.72], joint: [0.007, 0.02], graine: 613 };
+  const BANCS = { haut: 12.8, px: 1024, banc: [0.16, 0.95], joint: [0.005, 0.011], marque: 0.45, graine: 613 };
   const GRAIN = { px: 512, m: 2.2, brut: 256, eclats: 11, pente: 6, graine: 1789 };
   // `PLAGES` : motifs entre lesquels tirer l'origine d'un contour. 🩸 Pas plus : au-delà, un flottant ne porte plus le
   // dixième de millimètre dans la coordonnée de texture.
@@ -75,15 +77,17 @@
     const tire = function (b) { return b[0] + alea() * (b[1] - b[0]); };
     const lits = [];
     for (let y = 0; y < BANCS.haut - BANCS.banc[0];) {
-      lits.push({ y: y, j: tire(BANCS.joint), f: alea() < 0.3 ? 0.35 : 0.65 + 0.35 * alea(), t: alea(), d: alea(), g: alea() - 0.5 });
-      y += tire(BANCS.banc);
+      lits.push({ y: y, j: tire(BANCS.joint), f: alea() < BANCS.marque ? 0.4 + 0.5 * alea() : 0, t: alea(), d: alea(),
+        g: alea() - 0.5 });
+      const r = alea();
+      y += BANCS.banc[0] + r * r * (BANCS.banc[1] - BANCS.banc[0]);
     }
-    const creux = new Float32Array(n), teinte = new Float32Array(n), dur = new Float32Array(n);
+    const creux = new Float32Array(n), brut = new Float32Array(n), dur = new Float32Array(n), F = 3;
     lits.forEach(function (b, i) {
       const s = lits[(i + 1) % lits.length], fin = i + 1 < lits.length ? s.y : BANCS.haut;
       for (let p = Math.round(b.y * k); p < Math.round(fin * k); p++) {
         const r = (p + 0.5 - b.y * k) / ((fin - b.y) * k);
-        teinte[p] = Math.max(0, Math.min(1, b.t + b.g * 0.5 * (r - 0.5)));
+        brut[p] = Math.max(0, Math.min(1, b.t + b.g * 0.5 * (r - 0.5)));
         dur[p] = b.d;
       }
       const c = b.y * k, L = b.j * k;
@@ -93,9 +97,15 @@
         creux[m] = Math.max(creux[m], b.f * Math.exp(x > 0 ? -x * x * 1.6 : -x * x * 0.4));
       }
     });
+    // Un banc passe à l'autre sur quelques centimètres : sans joint, une limite nette ferait encore un trait.
+    const teinte = brut.map(function (v, p) {
+      let s = 0;
+      for (let i = -F; i <= F; i++) s += brut[(p + i + n) % n];
+      return s / (2 * F + 1);
+    });
     for (let p = 0; p < n; p++) {
       const pente = (creux[(p + n - 1) % n] - creux[(p + 1) % n]) * 0.5;
-      img[p * 4] = 255 * (teinte[(p + n - 1) % n] + 2 * teinte[p] + teinte[(p + 1) % n]) / 4;
+      img[p * 4] = 255 * teinte[p];
       img[p * 4 + 1] = 255 * dur[p];
       img[p * 4 + 2] = 255 * creux[p];
       img[p * 4 + 3] = Math.max(0, Math.min(255, 127.5 + 127.5 * pente * 1.6));
@@ -274,12 +284,13 @@
     // Déformé par les taches : même à une période près, deux endroits ne se ressemblent pas.
     "  vec2 w = u + ( A.rb - 0.5 ) * 1.25;\n" +
     "  vec4 d = texture2D( ktaRoGrain, w * " + f(1 / GRAIN.m) + " );\n" +
-    "  float y = mix( P.y + ktaRoAlt, u.y * 1.7, bloc ) + ( A.a - 0.5 ) * 0.2 +\n" +
-    "    ( B.b - 0.5 ) * 0.07 + ( d.b - 0.5 ) * 0.025;\n" +
+    "  float y = mix( P.y + ktaRoAlt, u.y * 1.7, bloc ) + ( A.a - 0.5 ) * 0.13 +\n" +
+    "    ( B.b - 0.5 ) * 0.1 + ( d.b - 0.5 ) * 0.04;\n" +
     "  vec4 t = mix( vec4( 0.5, 0.5, 0.0, 0.5 ),\n    texture2D( ktaRoBancs, vec2( 0.5, y * " + f(1 / BANCS.haut) + " ) ), mur );\n" +
-    "  float net = ( 1.0 - bloc ) * ( 0.2 + 0.8 * clamp( B.r * 1.7 + A.g + d.b * 0.7 - 1.1, 0.0, 1.0 ) );\n" +
+    // Un joint s'efface sur la moitié de sa longueur, et pas au même endroit que ses voisins (t.r, t.g : propres au banc).
+    "  float net = ( 1.0 - bloc ) * smoothstep( 0.35, 0.8, fract( t.g * 3.7 ) * 0.5 + B.r * 0.5 + A.g * 0.4 + d.b * 0.3 - 0.35 );\n" +
     "  g = ( d.rg - 0.5 ) * ( 1.7 * ( 1.2 - 0.55 * t.g ) * ( 0.45 + B.g ) );\n" +
-    "  g.y += ( t.a - 0.5 ) * 2.6 * net;\n" +
+    "  g.y += ( t.a - 0.5 ) * 1.5 * net;\n" +
     // Formes : une tuile par case, tirée d'une suite sans période et retournée une fois sur deux. Le bord d'une tuile
     // est neutre : la couture ne se voit pas. Un banc tendre se marque moins.
     "  vec2 q = w * vec2( " + f(1 / PLANCHE.larg) + ", " + f(1 / PLANCHE.haut) + " );\n" +
@@ -288,7 +299,7 @@
     "  float rang = step( 0.62, h.y ) * ( 1.0 - bloc ), m = h.y > 0.31 && h.y < 0.81 ? -1.0 : 1.0;\n" +
     "  q = fract( q );\n  q.x = 0.5 + m * ( q.x - 0.5 ) + floor( h.x * " + f(PLANCHE.n) + " );\n  q.y += rang;\n" +
     "  vec4 F = texture2D( ktaRoFormes, q * vec2( " + f(1 / PLANCHE.n) + ", " + f(1 / PLANCHE.l) + " ) );\n" +
-    "  F.xyz = ( F.xyz - vec3( 0.5, 0.5, 0.0 ) ) * ( mur * ( 0.65 + 0.45 * t.g ) ) *\n" +
+    "  F.xyz = ( F.xyz - vec3( 0.5, 0.5, 0.0 ) ) * ( mur * ( 0.45 + 0.35 * t.g ) ) *\n" +
     "    vec3( " + f(2 * PLANCHE.pente) + " * m, " + f(2 * PLANCHE.pente) + ", " + f(PLANCHE.ombre) + " );\n" +
     "  float silex = mur * ( 1.0 - bloc ) * step( 0.64, fract( h.y * 5.77 ) );\n" +
     "  float s = clamp( F.a * 4.0 - 2.4, 0.0, 1.0 ) * silex, croute = clamp( F.a * 3.3 - 0.5, 0.0, 1.0 ) * silex - s;\n" +
@@ -296,8 +307,8 @@
     // Teinte : bancs froids ou chauds, taches larges, creux plus sombres et arêtes plus claires.
     "  float T = 0.29 * t.r + 0.32 * A.b + 0.14 * B.a + 0.625;\n" +
     "  c = mix( vec3( 0.306, 0.238, 0.125 ), vec3( 0.337, 0.233, 0.088 ), clamp( 0.7 * t.r + 1.3 * A.g - 0.5, 0.0, 1.0 ) );\n" +
-    "  c *= T * ( 0.72 + 0.56 * d.b ) * ( 0.89 + 0.22 * d.a ) * ( 1.0 - 0.5 * t.b * net ) *\n" +
-    "    ( 1.0 - 0.32 * min( F.z, 2.4 ) ) * ( 1.0 + 0.34 * croute );\n" +
+    "  c *= T * ( 0.72 + 0.56 * d.b ) * ( 0.89 + 0.22 * d.a ) * ( 1.0 - 0.3 * t.b * net ) *\n" +
+    "    ( 1.0 - 0.26 * min( F.z, 1.7 ) ) * ( 1.0 + 0.34 * croute );\n" +
     "  c = mix( c, vec3( 0.036, 0.034, 0.034 ) * ( 1.0 + 2.0 * d.a ), s );\n" +
     "}\n";
 
