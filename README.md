@@ -16,9 +16,9 @@
 
 <img src="docs/architecture/overview.svg" alt="MyKTAMap — architecture générale" width="680">
 
-## 📦 Version courante — `v2.42.1` (20/12/2026)
+## 📦 Version courante — `v2.43.0` (26/12/2026)
 
-> 🛠️ **v2.42.1 — Correctifs après essai sur iPhone et iPad** : par-dessus la v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré). **Évitements** : une case par profondeur d’eau, l’eau ne fait plus détourner l’itinéraire sans case (seule la Noyée, et l’urgence et le Secours contournent l’eau profonde), avertissement si le trajet traverse une eau profonde, bouton sous la croix du guidage, autre trajet en magenta sur ses seuls écarts et gardé à l’écran, mini-carte 3D comprise. **Guidage** : le bandeau ne se coupe plus sous le doigt sur iPhone. **3D** : deux eaux qui se touchent forment un seul plan d’eau. **Mémoire du navigateur pleine** : réglages et vue 3D retenus quand même, alerte, jauge dans l’Inspecteur, anciennes copies de session purgées plus tôt.
+> 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, l’eau, la pierre mouillée et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** (données publiques du BRGM et de l’IGN) à l’essai, visible en Mode Développeur seulement.
 
 ---
 
@@ -979,6 +979,21 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 > Journal complet, du plus récent au plus ancien — l'historique de référence avec les commits Git. À chaque release, la nouvelle entrée s'ajoute **en tête de cette section** (le reste du README reste stable).
 
 ### 🕐 Versions récentes — entrées détaillées (v1.85.3 → v1.26)
+
+#### v2.43.0 (26/12/2026) — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, fonds de carte en règle (branche `Karma_dev`)
+
+> Écart avec la prod v2.42.1.
+
+- 🪨 **Menu « Textures » de la vue 3D** (`js/vue3dEnrichi.js`, `vue3dHumide.js`, `vue3dRoche.js`, nouveaux) : quatre crans qui se contiennent (Couleurs de la légende, Bas, Moyen, Élevé), retenus sur l’appareil. **Élevé** : ombres aux raccords, piliers et fronts en calcaire exploité à la main (bancs, traces d’outil, fissures), textures sans répétition visible, lampe plus réelle, eau et pierre mouillée ; Mixte et Structures, la Galerie garde le dessin de Moyen. Finesse baissée d’elle-même si l’appareil peine, compteur d’images par seconde en Mode Développeur.
+- 💧 **Eau en 3D** (`vue3dEau.js`) : bassin creusé au fond d’un sol abaissé, la rampe fait la berge ; pentes posées à la main, autres bords à pic ; découpe exacte au bord des sols ; Noyée à cheval sur un creux en un seul siphon ; échelle, puits et colimaçon dont le pied est dans l’eau ; débouché au-dessus d’une eau ; œil sans saut. **Plafond sur l’eau** réglable par plan (Toujours, Noyée seule, Jamais) : par défaut, seule une Noyée abaisse le plafond, **ce qui change l’allure des plans existants**.
+- 🌊 **Niveau noyé** : case de la table des niveaux ; obstacle dur pour l’itinéraire, traversées et urgence comprises ; vague sur la pastille et dans la fenêtre Niveaux, message à l’arrivée, contrôle C15 de Vérifier le plan ; en 3D, eau jusqu’au plafond sur tout le niveau.
+- 🎓 **Prise en main du tracker** (`js/trackerPriseEnMain.js`, nouveau) : quatre étapes dans un panneau sur la carte (avertissement et capteurs, boussole, Je suis ici, pas), proposée au premier démarrage, relançable des Réglages et de l’Aide ; la commande vocale suit le même chemin.
+- 📱 **Enregistrer un fichier** (`js/ktaFichier.js`, nouveau) : un seul chemin pour tous les exports, feuille de partage sur iPhone et iPad, fenêtre « Fichier prêt » quand l’export a pris un moment ; `check-telechargement.js`.
+- 🗺️ **Accueil et carte** : fiche complète d’un POI sur la carte de l’accueil, « Ouvrir le plan sur ce point » ; « Moi » montre ta position où que tu sois, avec la distance au plan sélectionné ; icônes du catalogue pour les plans serveur ; cibles d’au moins 32 px au doigt ; structures grisées d’un niveau entremêlé qui recoupe le niveau affiché, dans les deux sens.
+- ☀️ **Thème clair** : surcharges réécrites en jetons `--kta-*` communs aux deux thèmes ; `check-theme-clair.js` (cliquet).
+- 🧊 **Stockage local plein** : réglages du guidage, des notifications et de l’interface gardés pour la page.
+- ⚖️ **Fonds de carte en règle** (`fondsCarte.js`, `osmView.js`, `osmHomePreview.js`, `fondOsmPlan.js`, `sw.js`) : la licence suit chaque crédit (OSM : ODbL ; IGN et BRGM : Licence Ouverte 2.0) ; l’enregistrement hors ligne des tuiles OpenStreetMap et la case « Masquer les crédits des cartes » sont **retirés**, interdits par les règles de leur serveur de tuiles ; `js/osmTilesCache.js` supprimé ; la base `myktamap_osm_tiles` est effacée à l’ouverture, avec un message si elle contenait des tuiles.
+- 🕳️ **Outil Sous-sol, à l’essai** (`js/sousSolDonnees.js`, `sousSolCarte.js`, nouveaux) : forages, carrières, mouvements de terrain et cavités du BRGM autour d’une ville ou d’un point, altitude de l’IGN, sur la carte de l’accueil. Mode Développeur seulement, rien ne part sans accord ; demande deux domaines de plus dans `connect-src` de la CSP du serveur.
 
 #### v2.42.1 (20/12/2026) — Correctifs après essai sur iPhone et iPad (branche `Karma_dev`)
 
@@ -10727,6 +10742,8 @@ Pattern `height: auto !important; max-height: 90vh !important;` appliqué sur 6 
 </details>
 
 ### 🗂️ Résumés des versions précédentes
+
+> 🛠️ **v2.42.1 — Correctifs après essai sur iPhone et iPad** : par-dessus la v2.42.0 (eau à sa profondeur en 3D, itinéraires comparés, calage au degré). **Évitements** : une case par profondeur d’eau, l’eau ne fait plus détourner l’itinéraire sans case (seule la Noyée, et l’urgence et le Secours contournent l’eau profonde), avertissement si le trajet traverse une eau profonde, bouton sous la croix du guidage, autre trajet en magenta sur ses seuls écarts et gardé à l’écran, mini-carte 3D comprise. **Guidage** : le bandeau ne se coupe plus sous le doigt sur iPhone. **3D** : deux eaux qui se touchent forment un seul plan d’eau. **Mémoire du navigateur pleine** : réglages et vue 3D retenus quand même, alerte, jauge dans l’Inspecteur, anciennes copies de session purgées plus tôt.
 
 > 💧 **v2.42.0 — L’eau à sa profondeur en 3D, itinéraires comparés, calage au degré** : en **vue 3D**, l’eau est **creusée** sous le sol selon sa profondeur (flaque, genoux, profonde), on y descend **en pente douce**, le plafond plonge avec le fond, on **marche au fond** et la vue passe **sous l’eau** ; surface animée ; nouveau cran **Noyée** (siphon) que l’itinéraire contourne toujours. **« Y aller » → Ajouter des évitements** : un deuxième trajet comparé sur la carte, et en marche l’autre sortie d’un carrefour proposée si elle évite un obstacle. **Calage de la boussole** au degré près. Correctifs : confirmations échappées par défaut, réglages 3D même stockage plein, effacement complet du plan ouvert à la déconnexion d’une extension, relevé des blocages en mode développeur.
 

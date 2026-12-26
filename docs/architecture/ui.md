@@ -818,7 +818,7 @@ l'interface : leurs `style=` d'interface comptent comme les autres. Diagnostic :
 — enfant de `<html>`, sœur de `<body>` : `body.kta-theme-light .modal` ne les atteint pas. Les jetons, eux,
 cascadent depuis `<html>` : une règle de base écrite en jetons n'a besoin d'aucun des deux.
 
-**Surcharges claires** : 383 sélecteurs `.kta-theme-light` dans `css/` et 2 dans la feuille que pose
+**Surcharges claires** : 382 sélecteurs `.kta-theme-light` dans `css/` et 2 dans la feuille que pose
 `js/sessionExporter.js`. 🛡️ `scripts/check-theme-clair.js` (pré-commit bloquant, donc CI) est un **cliquet** sur ces
 deux comptes : ils ne peuvent que baisser, une baisse se reporte dans `PLAFOND_CSS` / `PLAFOND_JS` le même commit.
 Diagnostic : `node scripts/check-theme-clair.js --liste`.

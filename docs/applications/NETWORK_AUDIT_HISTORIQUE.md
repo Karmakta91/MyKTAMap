@@ -8,6 +8,12 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
+### v2.43.0 (outil Sous-sol à l’essai, plus de carte hors ligne)
+
+**Un domaine nouveau, `geoservices.brgm.fr` (BRGM), et deux usages de plus de `data.geopf.fr` (IGN), pour l’outil Sous-sol seulement.** Il n’est visible qu’avec le Mode Développeur, et rien ne part avant ton accord. Le BRGM reçoit la zone cherchée (un rectangle arrondi au millième de degré) ; l’IGN reçoit le nom de la ville tapée et le code de la commune trouvée, ou le point dont tu demandes l’altitude. Aucune donnée de tes plans n’y part.
+
+**En moins** : l’app n’enregistre plus aucune tuile OpenStreetMap pour les relire hors ligne, les règles de leur serveur l’interdisent. Les tuiles déjà gardées sont supprimées de l’appareil à l’ouverture, avec un message ; tes plans ne sont pas touchés. La case qui masquait les crédits des cartes est retirée pour la même raison : le crédit et sa licence s’affichent toujours.
+
 ### v2.42.1 (correctifs après essai sur iPhone et iPad)
 
 **Aucune requête nouvelle, aucun domaine nouveau.** Les correctifs (évitements de l’eau, guidage, mémoire du navigateur pleine) restent sur l’appareil : la jauge du stockage local lit la mémoire du navigateur sans rien envoyer, et le ménage des anciennes copies de session se fait sur place.

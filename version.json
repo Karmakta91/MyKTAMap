@@ -1,8 +1,8 @@
 {
-  "version": "v2.42.1",
-  "released": "2026-12-20",
+  "version": "v2.43.0",
+  "released": "2026-12-26",
   "notes": [
-    "💧 Vue 3D : l’eau a sa profondeur. On y descend en pente douce et on marche au fond, jusqu’à passer sous la surface en eau profonde. Nouvelle profondeur « Noyée » pour un siphon : l’itinéraire ne passe jamais par là.",
-    "🧭 « Y aller » : « Ajouter des évitements » compare un deuxième trajet sur la carte avant de choisir, et en marche l’app propose l’autre sortie d’un carrefour si elle évite l’eau ou une chatière. Et la boussole se cale au degré près."
+    "💧 Vue 3D : l’eau se pose aussi au fond d’un sol abaissé, on choisit ses pentes, et un niveau entier peut être déclaré « Noyé ». Le menu « Textures » a un cran Élevé : roche, eau et lumière plus réalistes, pour les appareils rapides.",
+    "📱 Le tracker se laisse prendre en main en quatre étapes, et sur iPhone les exports passent par la feuille de partage. 🗺️ La carte de surface ne s’enregistre plus hors ligne (règles d’OpenStreetMap) : les morceaux déjà gardés sont effacés, tes plans restent disponibles sous terre."
   ]
 }
