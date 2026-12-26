@@ -2993,6 +2993,7 @@
   "vue3d.sansEchelle": "Ce plan n'a pas d'échelle : la vue 3D ne peut pas donner leur vraie taille aux piliers et aux galeries. Renseigne l'échelle dans Réglages → Plan : échelle & géolocalisation.",
   "vue3d.indisponible": "Ce navigateur ne sait pas afficher la 3D (WebGL absent ou désactivé). Le reste de l'app fonctionne normalement.",
   "vue3d.chargementImpossible": "La vue 3D n'a pas pu être chargée. Ouvre l'app une fois avec du réseau après sa mise à jour pour la garder hors ligne, puis réessaie.",
+  "vue3d.ouvertureEchec": "La vue 3D n'a pas pu s'ouvrir. Si l'app vient d'être mise à jour, ferme-la complètement, rouvre-la, puis réessaie.",
   "vue3d.jeSuisIci.titre": "Je suis ici ?",
   "vue3d.jeSuisIci.texte": "Tu t'es déplacé dans la vue 3D. Recaler le tracker à l'endroit où tu t'es arrêté ?",
   "vue3d.jeSuisIci.oui": "📍 Oui, je suis ici",

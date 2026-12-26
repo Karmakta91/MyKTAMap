@@ -18033,6 +18033,37 @@ async function sectionQualite(nav) {
     });
     verifier(cpt[0] === null && cpt[1] === null && /^[1-9]\d* .*×[\d.]+\|none$/.test(cpt[2] || ""),
       nom + "compteur d'images : Mode Développeur et réglage allumés, les deux, jamais touchable", cpt);
+
+    // Page plus ancienne que les fichiers de la vue (mise à jour en cours) : un réglage manque, la vue s'ouvre. Erreur au
+    // milieu du montage : tout est retiré, un message, et la vue s'ouvre ensuite.
+    const ech = await page.evaluate(async function () {
+      const K = window.KtaVue3D, o = {}, ips = window.getVue3DIps, D = window.DevMode, sain = D.isActive;
+      const erreurs = [], noter = function (e) { erreurs.push(e.message); };
+      const ouvrir = async function () { return (await K.ouvrir({ depart: Object.assign(window.__fxP(0, 0), { cap: 90 }) })) === true; };
+      window.addEventListener("error", noter);
+      localStorage.setItem("myktamap_devmode_active_v1", "1");
+      delete window.getVue3DIps; window.getVue3DIps = undefined;
+      o.sansReglage = await ouvrir();
+      await K.fermer({ question: false });
+      window.getVue3DIps = function () { return true; };
+      D.isActive = function () { throw new Error("panne provoquée"); };
+      const alerte = window.ktaAlerte, dits = [];
+      window.ktaAlerte = function (texte) { dits.push(texte); };
+      o.panne = await ouvrir();
+      await new Promise(function (ok) { setTimeout(ok, 900); });
+      o.reste = !!document.getElementById("kta-vue3d") || document.documentElement.classList.contains("kta-vue3d-ouverte");
+      window.ktaAlerte = alerte;
+      o.dit = dits.length === 1 && dits[0] === window.I18n.t("vue3d.ouvertureEchec") && !/^vue3d\./.test(dits[0]);
+      D.isActive = sain; window.getVue3DIps = ips;
+      localStorage.removeItem("myktamap_devmode_active_v1");
+      o.apres = await ouvrir();
+      await K.fermer({ question: false });
+      window.removeEventListener("error", noter);
+      o.erreurs = erreurs;
+      return o;
+    });
+    verifier(ech.sansReglage && !ech.panne && !ech.reste && ech.dit && ech.apres && ech.erreurs.length === 0,
+      nom + "ouverture en panne : rien ne reste, un message, la vue s'ouvre ensuite ; réglage manquant sans effet", ech);
     const existe = await page.evaluate(function () {
       return typeof window.getVue3DQualite === "function" && typeof window.KtaVue3D.reglerQualite === "function";
     });

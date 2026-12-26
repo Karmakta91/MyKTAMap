@@ -460,7 +460,10 @@
         _e.actifVu = Number.isInteger(window.APP_CONFIG.activeLevel) ? window.APP_CONFIG.activeLevel : 0;
       }
       const t0 = performance.now();
-      _monterDom(!!o.stats || (!!window.DevMode && window.DevMode.isActive() && window.getVue3DIps()));
+      // 🩸 Page ouverte avant une mise à jour de l'app : ses fichiers sont anciens, ceux de la vue, chargés à la
+      // demande, récents. Un réglage lu dans config.js peut donc manquer.
+      _monterDom(!!o.stats || (typeof window.getVue3DIps === "function" && window.getVue3DIps() && !!window.DevMode &&
+        window.DevMode.isActive()));
       try {
         _e.renderer = new THREE.WebGLRenderer({ canvas: _e.cv, stencil: true, antialias: (window.devicePixelRatio || 1) < 2,
           powerPreference: "default" });
@@ -497,7 +500,28 @@
       try { _e.ov.focus({ preventScroll: true }); } catch (err) { /* focus refusé : sans effet sur la vue */ }
       console.log("[Vue3D] ouverte en " + Math.round(_e.msOuverture) + " ms (" + _e.tuiles.size + " tuiles)");
       return true;
+    }).catch(function (err) {
+      console.error("[Vue3D] ouverture interrompue :", err && err.message);
+      _abandonner();
+      _alerte("vue3d.ouvertureEchec");
+      return false;
     });
+  }
+
+  // Vue restée à moitié montée après une erreur d'ouverture : tout retirer. 🩸 Sans cela, la ronde de la minuterie
+  // relance la boucle sans fin sur un état incomplet, et la vue ne s'ouvre plus de la page (_e n'est pas vide).
+  function _abandonner() {
+    const e = _e;
+    if (!e) return;
+    try { _demonter("echec"); } catch (err) { console.warn("[Vue3D] démontage incomplet :", err && err.message); }
+    if (!_e) return;
+    clearInterval(e.veilleId);
+    clearInterval(e.minuterie);
+    if (e.raf) cancelAnimationFrame(e.raf);
+    e.ecouteurs.forEach(function (x) { x[0].removeEventListener(x[1], x[2], x[3]); });
+    document.documentElement.classList.remove("kta-vue3d-ouverte");
+    if (e.ov) e.ov.remove();
+    V.poserEtat("_e", null);
   }
 
   function _demonter(raison) {

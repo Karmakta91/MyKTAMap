@@ -83,6 +83,11 @@ Onze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre
 
 ## Contrats
 
+- **Ouverture en panne** (`vue3dApi.js > ouvrir`, `_abandonner`) : une erreur au milieu du montage retire tout (DOM,
+  minuteries, écouteurs, état) et affiche `vue3d.ouvertureEchec`. 🩸 Les fichiers de la vue sont chargés à la demande :
+  une page ouverte avant une mise à jour de l'app marie ses anciens `js/config.js`… aux nouveaux fichiers 3D. Une
+  fonction neuve d'un fichier chargé avec la page se teste (`typeof … === "function"`) avant l'appel.
+
 - **Déplacement** = règle du pas du tracker (`ktaSegmentsBloquesParStructure(…, niveau, true)`,
   plus haut), jamais une copie, appliquée à un **corps de 0,8 m** : chaque pas est balayé par trois segments
   parallèles (axe et ± 0,4 m) prolongés de 0,4 m devant, puis douze rayons de 0,4 m autour de l'arrivée doivent

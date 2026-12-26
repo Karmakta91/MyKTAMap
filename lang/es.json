@@ -3023,6 +3023,7 @@
   "vue3d.sansEchelle": "Este plano no tiene escala: la vista 3D no puede dar su tamaño real a los pilares y galerías. Indica la escala en Ajustes → Mapa: escala y geolocalización.",
   "vue3d.indisponible": "Este navegador no puede mostrar 3D (WebGL ausente o desactivado). El resto de la app funciona con normalidad.",
   "vue3d.chargementImpossible": "No se pudo cargar la vista 3D. Abre la app una vez con conexión después de su actualización para tenerla sin conexión, y vuelve a intentarlo.",
+  "vue3d.ouvertureEchec": "La vista 3D no se ha podido abrir. Si la app acaba de actualizarse, ciérrala por completo, vuelve a abrirla y reinténtalo.",
   "vue3d.jeSuisIci.titre": "¿Estoy aquí?",
   "vue3d.jeSuisIci.texte": "Te has desplazado en la vista 3D. ¿Recolocar el tracker donde te detuviste?",
   "vue3d.jeSuisIci.oui": "📍 Sí, estoy aquí",

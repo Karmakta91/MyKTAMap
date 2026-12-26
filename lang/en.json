@@ -3023,6 +3023,7 @@
   "vue3d.sansEchelle": "This map has no scale: the 3D view cannot give pillars and tunnels their real size. Set the scale in Settings → Map: scale & geolocation.",
   "vue3d.indisponible": "This browser cannot display 3D (WebGL missing or turned off). The rest of the app works normally.",
   "vue3d.chargementImpossible": "The 3D view could not be loaded. Open the app once with a network connection after its update to keep it offline, then try again.",
+  "vue3d.ouvertureEchec": "The 3D view could not open. If the app has just been updated, close it completely, open it again, then retry.",
   "vue3d.jeSuisIci.titre": "Am I here?",
   "vue3d.jeSuisIci.texte": "You moved in the 3D view. Realign the tracker where you stopped?",
   "vue3d.jeSuisIci.oui": "📍 Yes, I'm here",
