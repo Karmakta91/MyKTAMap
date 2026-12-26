@@ -70,7 +70,8 @@
 // sans jour, collisions inchangées, mémoire rendue. Menu « Qualité graphique » (§ 63, KTA_V3D_SEUL=qualite) : reprise
 // des trois anciens réglages, bascule à chaud entre crans, mémoire, clavier, doigt, 390 px, tablette et PC, deux thèmes.
 // Eau et roche mouillée (§ 64, KTA_V3D_SEUL=eau-enrichie) : Moyen et Galeries identiques, chaque eau et chaque effet,
-// dessous de la surface, repos, mémoire.
+// dessous de la surface, repos, mémoire. Roche redessinée (§ 65, KTA_V3D_SEUL=roche) : répétition mesurée, bancs suivis
+// d'un pilier à l'autre et d'un niveau à l'autre, teinte, scintillement, voisin en transparence, mémoire.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -17816,8 +17817,9 @@ async function sectionRenduEnrichi(nav) {
     const effets = function (q) {
       return page.evaluate(async function (o) { window.KtaVue3D.reglerEnrichi(o); await window.__fxImages(12); }, q);
     };
-    const TOUS = { occlusion: true, textures: true, lampe: true, parois: true, eau: true, mouille: true };
-    const RIEN = { occlusion: false, textures: false, lampe: false, parois: false, eau: false, mouille: false };
+    const TOUS = { occlusion: true, textures: true, lampe: true, parois: true, eau: true, mouille: true, roche: true };
+    const RIEN = { occlusion: false, textures: false, lampe: false, parois: false, eau: false, mouille: false,
+      roche: false };
 
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
@@ -17843,8 +17845,10 @@ async function sectionRenduEnrichi(nav) {
           // Relevé sans eau : l'effet `eau` n'y change aucun point (§ 63 : devant une eau).
           verifier((seul.image !== avant.image) === (k !== "eau"), n + "effet « " + k + " » seul " +
             (k === "eau" ? "sans effet au sec" : "visible"), seul.enrichi);
-          verifier((seul.scene !== avant.scene) === (k === "parois"),
-            n + "« " + k + " » : géométries " + (k === "parois" ? "changées" : "inchangées"));
+          // `roche` : mêmes points, mais les faces de roche gardent des coordonnées de texture d'un seul tenant.
+          const change = k === "parois" || k === "roche";
+          verifier((seul.scene !== avant.scene) === change,
+            n + "« " + k + " » : géométries " + (change ? "changées" : "inchangées"));
         }
         await effets(TOUS);
       }
@@ -18640,6 +18644,367 @@ async function sectionEauEnrichie(nav) {
     verifier(r.avec.ips > 3 && r.avec.ips <= 33 && r.avec.ips <= r.sans.ips + 5 && r.avec.cartes === 0,
       nom + "vue au repos : la surface bouge, sans image ni carte d'humidité de plus", r);
     verifier(t.erreurs.length === 0, nom + "eau animée : aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+}
+
+// ── 65. Roche redessinée du rendu enrichi (js/vue3dRoche.js ; KTA_V3D_SEUL=roche, Chromium et WebKit) ──────────────
+// Relevé FICTIF en mémoire : front de 60 m, deux piliers de même face à 8 m l'un de l'autre, pilier à bras, mur en
+// surface ; un pilier au niveau du dessus, sol 4 m plus haut. Exigé : Moyen et Galeries, scène et image les mêmes ;
+// les motifs marqués d'un front (coups, fissures) ne se retrouvent pas ailleurs, en Élevé, alors que ceux de la carte
+// peinte de Moyen reviennent ; bancs à la même hauteur d'un pilier à l'autre et à l'altitude du niveau ; teinte moyenne de la
+// roche peinte gardée ; maçonnerie, marche et butée inchangées ; image stable d'une ouverture à l'autre ; en marchant,
+// pas plus de scintillement que la carte peinte ; mémoire bornée et rendue.
+const ROCHE_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  window.setStructures([
+    { uid: "st_ro_f", type: "front-1", level: 0, points: [P(-30, 4), P(30, 4)] },
+    { uid: "st_ro_a", type: "pilier-1", level: 0, points: rect(-7, -9, -1, -4) },
+    { uid: "st_ro_b", type: "pilier-1", level: 0, points: rect(1, -9, 7, -4) },
+    { uid: "st_ro_br", type: "pilier-bras", level: 0, points: rect(12, -5, 13, -4) },
+    { uid: "st_ro_m", type: "mur", level: 0, points: rect(-24, -5, -14, -4.5) },
+    { uid: "st_ro_h", type: "pilier-1", level: 1, points: rect(-7, -9, -1, -4) }
+  ]);
+  window.setRoads([{ uid: "tr_ro", type: "principal", level: 0, points: [P(-40, 0), P(40, 0)] }]);
+};
+async function sectionRoche(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 65 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 65 — roche redessinée du rendu enrichi (" + moteur + ")");
+  const t = await pageNiveauxFictifs(nav, "v3d-checkup-roche", [0, 1], { "0": -14, "1": -10 }, { "0": 2.5, "1": 2.5 },
+    ROCHE_SCENE, { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  const page = t.page;
+  try {
+    await page.evaluate(function () { window.setVue3DQualite("moyen"); });
+    await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas) { visibility: hidden !important; }" });
+    await page.evaluate(function () {
+      const Q = window.__ro = { im: {} };
+      // Capture PNG → clarté (0 à 255) de chaque point, gardée sous le nom `k`.
+      Q.lire = function (k, b) {
+        return new Promise(function (ok) {
+          const img = new Image();
+          img.onload = function () {
+            const c = document.createElement("canvas"), W = c.width = img.width, H = c.height = img.height;
+            const g = c.getContext("2d");
+            g.drawImage(img, 0, 0);
+            const d = g.getImageData(0, 0, W, H).data, l = new Float32Array(W * H);
+            for (let i = 0; i < W * H; i++) l[i] = 0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2];
+            Q.im[k] = { W: W, H: H, l: l, d: d };
+            ok();
+          };
+          img.src = "data:image/png;base64," + b;
+        });
+      };
+      // Plus grand écart d'une composante entre deux captures, dans le cadre `r` ([x0, y0, x1, y1], parts de l'image).
+      Q.ecart = function (a, b, r) {
+        const A = Q.im[a], B = Q.im[b], z = r || [0, 0, 1, 1];
+        let m = A.d.length === B.d.length ? 0 : 255;
+        for (let y = Math.round(z[1] * A.H); y < z[3] * A.H; y++) {
+          for (let x = Math.round(z[0] * A.W); x < z[2] * A.W; x++) {
+            for (let k = 0; k < 3; k++) m = Math.max(m, Math.abs(A.d[(y * A.W + x) * 4 + k] - B.d[(y * A.W + x) * 4 + k]));
+          }
+        }
+        return m;
+      };
+      // Reliefs seuls, à demi-taille : clarté (log) moins sa moyenne à 12 points alentour (la lampe s'en va).
+      Q.reliefs = function (k) {
+        const I = Q.im[k], w = I.W >> 1, h = I.H >> 1, L = new Float64Array(w * h), S = new Float64Array((w + 1) * (h + 1));
+        for (let y = 0; y < h; y++) {
+          let s = 0;
+          for (let x = 0; x < w; x++) {
+            const o = 2 * y * I.W + 2 * x;
+            L[y * w + x] = Math.log(6 + (I.l[o] + I.l[o + 1] + I.l[o + I.W] + I.l[o + I.W + 1]) / 4);
+            s += L[y * w + x];
+            S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + s;
+          }
+        }
+        const R = new Float32Array(w * h), n = 12;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const x0 = Math.max(0, x - n), x1 = Math.min(w, x + n + 1), y0 = Math.max(0, y - n), y1 = Math.min(h, y + n + 1);
+            const m = S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0];
+            R[y * w + x] = L[y * w + x] - m / ((x1 - x0) * (y1 - y0));
+          }
+        }
+        return { w: w, h: h, r: R };
+      };
+      // Répétition : les trois morceaux les plus marqués (P × N points, environ 50 × 28 cm : une passe de coups, un
+      // bout de fissure) de chaque capture, cherchés dans toutes les autres, à l'endroit et tournés d'un demi-tour (le
+      // rendu enrichi mêle la carte peinte à elle-même tournée) → part de ceux qui s'y retrouvent (corrélation ≥ 0,6).
+      // Les lits sont ôtés (moyenne glissante de la rangée) : deux joints couchés se ressemblent, sans répétition.
+      Q.repetition = function (cles) {
+        const P = 48, N = 26, res = [], n = 9;
+        const L = cles.map(function (k) {
+          const R = Q.reliefs(k), z = new Float32Array(R.r.length);
+          for (let y = 0; y < R.h; y++) {
+            for (let x = n; x < R.w - n; x++) {
+              let s = 0;
+              for (let i = -n; i <= n; i++) s += R.r[y * R.w + x + i];
+              z[y * R.w + x] = R.r[y * R.w + x] - s / (2 * n + 1);
+            }
+          }
+          return { w: R.w, h: R.h, r: z };
+        });
+        const force = function (R, x, y) {
+          let e = 0;
+          for (let j = 0; j < N; j++) for (let i = 0; i < P; i++) { const v = R.r[(y + j) * R.w + x + i]; e += v * v; }
+          return e;
+        };
+        const ailleurs = function (A, U) {
+          let best = 0;
+          for (let y = Math.round(0.2 * U.h); y + N < 0.82 * U.h; y++) {
+            for (let x = Math.round(0.14 * U.w); x + P < 0.86 * U.w; x++) {
+              let a = 0, b = 0, e = 0;
+              for (let j = 0; j < N; j++) {
+                const o = (y + j) * U.w + x, d = j * P, t = (N - j) * P - 1;
+                for (let i = 0; i < P; i++) { const v = U.r[o + i]; a += A[d + i] * v; b += A[t - i] * v; e += v * v; }
+              }
+              best = Math.max(best, Math.max(a, b) / Math.sqrt(e || 1));
+            }
+          }
+          return best;
+        };
+        L.forEach(function (R, i) {
+          const c = [], pris = [];
+          for (let y = Math.round(0.24 * R.h); y + N < 0.78 * R.h; y += 6) {
+            for (let x = Math.round(0.16 * R.w); x + P < 0.84 * R.w; x += 6) c.push([force(R, x, y), x, y]);
+          }
+          c.sort(function (a, b) { return b[0] - a[0]; });
+          c.forEach(function (q) {
+            if (pris.length < 3 && pris.every(function (z) {
+              return Math.abs(z[1] - q[1]) > P * 0.8 || Math.abs(z[2] - q[2]) > N * 0.8;
+            })) pris.push(q);
+          });
+          pris.forEach(function (q) {
+            const A = new Float32Array(P * N), f = Math.sqrt(q[0]) || 1;
+            for (let j = 0; j < N; j++) for (let x = 0; x < P; x++) A[j * P + x] = R.r[(q[2] + j) * R.w + q[1] + x] / f;
+            res.push(Math.max.apply(null, L.map(function (U, k) { return k === i ? 0 : ailleurs(A, U); })));
+          });
+        });
+        return { part: +(res.filter(function (v) { return v >= 0.6; }).length / res.length).toFixed(2),
+          mediane: +res.sort(function (a, b) { return a - b; })[res.length >> 1].toFixed(2) };
+      };
+      // Profil des bancs : clarté moyenne de chaque rangée du cadre, sans la lampe ; ressemblance de deux profils.
+      Q.bancs = function (a, b, r) {
+        const f = function (k) {
+          const R = Q.reliefs(k), o = [];
+          for (let y = Math.round(r[1] * R.h); y < r[3] * R.h; y++) {
+            let m = 0, n = 0;
+            for (let x = Math.round(r[0] * R.w); x < r[2] * R.w; x++) { m += R.r[y * R.w + x]; n++; }
+            o.push(m / n);
+          }
+          return o;
+        };
+        const A = f(a), B = f(b), D = 7;
+        let pire = -1;
+        for (let d = -D; d <= D; d++) {   // les lits ondulent de quelques centimètres
+          let s = 0, u = 0, v = 0;
+          for (let i = D; i + D < A.length; i++) { s += A[i] * B[i + d]; u += A[i] * A[i]; v += B[i + d] * B[i + d]; }
+          pire = Math.max(pire, s / Math.sqrt(u * v || 1));
+        }
+        return +pire.toFixed(2);
+      };
+      Q.moyenne = function (k, r) {
+        const I = Q.im[k], m = [0, 0, 0];
+        let n = 0;
+        for (let y = Math.round(r[1] * I.H); y < r[3] * I.H; y++) {
+          for (let x = Math.round(r[0] * I.W); x < r[2] * I.W; x++) {
+            n++;
+            for (let c = 0; c < 3; c++) m[c] += I.d[(y * I.W + x) * 4 + c];
+          }
+        }
+        return m.map(function (v) { return +(v / n).toFixed(1); });
+      };
+      // Scintillement d'une suite d'images : écart à un mouvement continu (dérivée seconde), rapporté à ce qui change.
+      Q.scintille = function (cles, r) {
+        const l = cles.map(function (k) { return Q.im[k]; }), W = l[0].W, H = l[0].H;
+        let d1 = 0, d2 = 0;
+        for (let i = 1; i + 1 < l.length; i++) {
+          for (let y = Math.round(r[1] * H); y < r[3] * H; y++) {
+            for (let x = Math.round(r[0] * W); x < r[2] * W; x++) {
+              const o = y * W + x, a = l[i - 1].l[o], b = l[i].l[o], c = l[i + 1].l[o];
+              d1 += Math.abs(c - b); d2 += Math.abs(c - 2 * b + a);
+            }
+          }
+        }
+        return +(d2 / d1).toFixed(3);
+      };
+    });
+    const image = async function (k) {
+      await page.evaluate(async function () {
+        document.getElementById("kta-vue3d").classList.add("kta-essai-nu");
+        await window.__fxImages(10);
+      });
+      await page.waitForTimeout(120);
+      const b = (await page.screenshot({ type: "png" })).toString("base64");
+      await page.evaluate(function (a) {
+        document.getElementById("kta-vue3d").classList.remove("kta-essai-nu");
+        return window.__ro.lire(a.k, a.b);
+      }, { k: k, b: b });
+    };
+    const ecart = function (a, b, r) { return page.evaluate(function (q) { return window.__ro.ecart(q[0], q[1], q[2]); }, [a, b, r]); };
+    const ouvrir = function (rendu, v, niveau) {
+      return page.evaluate(async function (a) { await window.__fxOuvrir(a.v[0], a.v[1], a.v[2], a.n, a.r); },
+        { r: rendu, v: v, n: niveau || 0 });
+    };
+    const aller = function (v) {
+      return page.evaluate(async function (q) {
+        const d = window.__fxP(q[0], q[1]);
+        window.KtaVue3D.placer(d.x, d.y, q[2]);
+        await window.__fxImages(8);
+      }, v);
+    };
+    const cran = function (q) {
+      return page.evaluate(async function (c) { window.KtaVue3D.reglerQualite(c); await window.__fxImages(12); }, q);
+    };
+    const effet = function (oui) {
+      return page.evaluate(async function (o) {
+        window.KtaVue3D.reglerEnrichi({ roche: o });
+        await window.__fxImages(12);
+      }, oui);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), geo: e.geometries, tex: e.textures, enrichi: e.enrichi };
+      });
+    };
+    const FRONT = [-24, -16, -8, 0, 8, 16, 24], PILIER = [[-4, -1.9, 0], [4, -1.9, 0]], CADRE = [0.3, 0.12, 0.7, 0.88];
+
+    // 1. Moyen et Galeries : rien ne change, rien ne reste.
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const n = nom + rendu + " : ";
+      await ouvrir(rendu, PILIER[0]);
+      const a = await etat();
+      await image("a");
+      await cran("eleve");
+      const b = await etat();
+      await image("b");
+      if (rendu === "galerie") {
+        verifier(b.scene === a.scene && await ecart("a", "b") <= 1 && !b.enrichi.roche && b.enrichi.programmes === 0,
+          n + "Élevé, scène et image identiques", b.enrichi);
+      } else {
+        verifier(b.enrichi.effets.roche === true && !!b.enrichi.roche && await ecart("a", "b") > 20,
+          n + "Élevé : roche redessinée en vigueur", b.enrichi);
+      }
+      await cran("moyen");
+      const c = await etat();
+      await image("c");
+      const d = await ecart("a", "c");
+      verifier(c.scene === a.scene && d <= 1, n + "retour à Moyen, scène et image identiques", [c.scene === a.scene, d]);
+      verifier(c.geo === a.geo && c.tex === a.tex && !c.enrichi.roche && c.enrichi.programmes === 0,
+        n + "retour à Moyen, rien ne reste", [a.enrichi, c.enrichi, a.geo, c.geo, a.tex, c.tex]);
+    }
+
+    // 2. Répétition : le même endroit de la carte peinte revient le long du front ; la roche redessinée, jamais.
+    const serie = async function (prefixe) {
+      const l = [];
+      for (const x of FRONT) { await aller([x, 1.7, 180]); await image(prefixe + x); l.push(prefixe + x); }
+      return page.evaluate(function (k) { return window.__ro.repetition(k); }, l);
+    };
+    await ouvrir("structures", PILIER[0]);
+    const peinte = await serie("p");
+    await cran("eleve");
+    const redessinee = await serie("r");
+    console.log("  📏 motifs marqués retrouvés ailleurs : " + JSON.stringify(peinte) + " (Moyen), " +
+      JSON.stringify(redessinee) + " (Élevé)");
+    verifier(peinte.part > 0.4, nom + "la mesure voit la répétition de la carte peinte", peinte);
+    verifier(redessinee.part < 0.15, nom + "coups et fissures ne se répètent pas le long d'un front", redessinee);
+
+    // 3. Bancs : à la même hauteur sur deux piliers, à l'altitude du niveau (4 m plus haut : d'autres bancs).
+    const paire = async function (k) {
+      for (let i = 0; i < 2; i++) { await aller(PILIER[i]); await image(k + i); }
+      return page.evaluate(function (a) { return window.__ro.bancs(a[0] + 0, a[0] + 1, a[1]); }, [k, CADRE]);
+    };
+    const suivis = await paire("e");
+    verifier(suivis > 0.6, nom + "les bancs se suivent d'un pilier à l'autre", suivis);
+    const teintes = await page.evaluate(function (r) { return window.__ro.moyenne("e0", r); }, CADRE);
+    const alt0 = (await etat()).enrichi.roche;
+    await ouvrir("structures", PILIER[0], 1);
+    await image("n1");
+    const alt1 = (await etat()).enrichi.roche, autre = await page.evaluate(function (r) { return window.__ro.bancs("e0", "n1", r); }, CADRE);
+    verifier(!!alt0 && !!alt1 && Math.abs(alt1.altitude - alt0.altitude - 4) < 0.01 && autre < suivis - 0.15,
+      nom + "niveau du dessus : 4 m plus haut dans la colonne des bancs", [alt0, alt1, autre]);
+
+    // 4. Teinte, maçonnerie, butée, stabilité.
+    await ouvrir("structures", PILIER[0]);
+    await image("s");
+    verifier(await ecart("s", "e0") <= 1, nom + "même image à la réouverture", await ecart("s", "e0"));
+    await effet(false);
+    await image("v");
+    const T0 = await page.evaluate(function (r) { return window.__ro.moyenne("v", r); }, CADRE);
+    verifier(teintes.every(function (v, i) { return v > 0.8 * T0[i] && v < 1.25 * T0[i]; }),
+      nom + "clarté et couleur moyennes de la roche peinte gardées", [T0, teintes]);
+    const butee = function () {
+      return page.evaluate(async function () {
+        const K = window.KtaVue3D, l = [];
+        [[-4, -2, 0], [10, 1, 180], [12.5, -2, 0]].forEach(function (q) {
+          const p = window.__fxP(q[0], q[1]);
+          K.placer(p.x, p.y, q[2]);
+          for (let i = 0; i < 40; i++) K.avancer(0.1);
+          l.push(window.__fxRel(K.etat().pos));
+        });
+        return JSON.stringify(l);
+      });
+    };
+    const b0 = await butee();
+    await aller([-19, -2.6, 0]);
+    await image("mur0");
+    await aller([12.5, -2, 0]);
+    await image("bras0");
+    await effet(true);
+    verifier(await butee() === b0, nom + "butée au même endroit devant un pilier, un front, un pilier à bras", b0);
+    await aller([-19, -2.6, 0]);
+    await image("mur1");
+    const eMur = await ecart("mur0", "mur1", [0.1, 0.1, 0.9, 0.8]);
+    verifier(eMur <= 1, nom + "parpaing inchangé", eMur);
+    await aller([12.5, -2, 0]);
+    await image("bras1");
+    verifier(await ecart("bras0", "bras1") > 10, nom + "pilier à bras : ses blocs prennent la même pierre");
+
+    // 5. En marchant (front de biais, pas de 1 cm) : pas plus de scintillement que la carte peinte.
+    const marche = async function (k) {
+      const l = [];
+      for (let i = 0; i < 9; i++) { await aller([-20 + i * 0.01, 1.2, 130]); await image(k + i); l.push(k + i); }
+      return page.evaluate(function (a) { return window.__ro.scintille(a, [0.45, 0.35, 0.95, 0.55]); }, l);
+    };
+    const sR = await marche("x");
+    await effet(false);
+    const sP = await marche("y");
+    verifier(sR <= sP * 1.1, nom + "pas plus de scintillement en marchant que la carte peinte", [sP, sR]);
+    await effet(true);
+
+    // 6. Niveaux en transparence : le voisin porte la même roche.
+    await ouvrir("structures", [-4, 3, 0], 1);
+    const voisin = await page.evaluate(async function () {
+      const K = window.KtaVue3D;
+      window.APP_CONFIG.visibleLevels = [0, 1];
+      K.reglerNiveauxVus("tous");
+      K.reglerEstomper(true);
+      await window.__fxImages(40);
+      const v = K.etat().voisins.niveaux.map(function (q) { return { niveau: q.niveau, maniere: q.maniere }; });
+      return { v: v, programmes: K.etat().enrichi.programmesRoche };
+    });
+    verifier(voisin.v.length === 1 && voisin.v[0].maniere === "fantomeYeux" && voisin.programmes.length >= 2,
+      nom + "niveau du dessus en transparence : roche redessinée aussi", voisin);
+
+    // 7. Mémoire : deux petites textures, vingt bascules, rendues en quittant le cran.
+    await ouvrir("structures", PILIER[0]);
+    const mem = await page.evaluate(async function () {
+      const K = window.KtaVue3D, l = [];
+      const r = { octets: K.etat().enrichi.roche.octets };
+      for (let i = 0; i < 20; i++) {
+        K.reglerQualite(K.textures().qualite === "eleve" ? "moyen" : "eleve");
+        await window.__fxImages(4);
+        const e = K.etat();
+        l.push(e.geometries + "/" + e.textures);
+      }
+      r.l = [l[0], l[18], l[1], l[19]];
+      return r;
+    });
+    verifier(mem.octets > 0 && mem.octets < 1048576, nom + "moins de 1 Mo de textures", mem.octets);
+    verifier(mem.l[0] === mem.l[1] && mem.l[2] === mem.l[3], nom + "vingt bascules sans géométrie ni texture de plus", mem.l);
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
 }
 
@@ -28249,7 +28614,7 @@ async function sectionCapture(nav) {
       SEUL === "noyee-entremeles" || SEUL === "echelle-noyee" || SEUL === "siphon-passages" ||
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
-      SEUL === "eau-enrichie" ||
+      SEUL === "eau-enrichie" || SEUL === "roche" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -34865,9 +35230,10 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-sol-abaisse" || SEUL === "eau-creux-bord") await sectionEauCreuxBord(nav);
     if (!SEUL || SEUL === "eau-decoupe") await sectionEauDecoupe(nav);
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
-    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie") {
+    if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
+      SEUL === "roche") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
-        ["eau-enrichie", sectionEauEnrichie]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -34878,7 +35244,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62, § 63 et § 64 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 à § 65 jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
