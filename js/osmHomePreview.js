@@ -1521,7 +1521,9 @@
         const popupHtml = _fichePoiHtml(p, tag, layer, planIdFx, proj, isMultiLevel);
         let marker;
         if (icon) {
-          marker = L.marker(ll, Object.assign({ icon: icon, interactive: true }, optsPane));
+          // 🩸 Leaflet donne à un marqueur le z-index de sa hauteur à l'écran, négatif après un déplacement : sans
+          // décalage, les POI du haut de la carte passent sous la toile du plan.
+          marker = L.marker(ll, Object.assign({ icon: icon, interactive: true, zIndexOffset: 1000000 }, optsPane));
           nPoiWithIcon++;
         } else {
           marker = L.circleMarker(ll, Object.assign({
@@ -2053,7 +2055,7 @@
       // (translateZ + will-change), le remède au clignotement d'un calque semi-transparent.
       parent.insertBefore(pane, parent.firstChild);
       // 🩸 z-index 0 explicite : Leaflet donne 400 à TOUT pane créé (CSS .leaflet-pane), qui l'emporte sur l'ordre du
-      // DOM → tracés (z-index 200 de la toile) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
+      // DOM → tracés (z-index 100 de la toile) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
       // tuiles, de façon variable selon le zoom.
       pane.style.zIndex = "0";
       pane.style.transform = "translateZ(0)";
@@ -2372,8 +2374,7 @@
     _ClasseToile = L.Canvas.extend({
       _initContainer: function () {
         C._initContainer.call(this);
-        this._container.style.pointerEvents = "none";
-        this._container.style.zIndex = "200";   // au-dessus du sous-calque des tuiles (0)
+        this._container.style.pointerEvents = "none";   // z-index 100 (leaflet.css) : au-dessus des tuiles, sous les POI
       },
       _destroyContainer: function () {
         const c = this._container;

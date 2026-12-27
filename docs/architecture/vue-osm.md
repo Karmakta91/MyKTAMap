@@ -1229,6 +1229,8 @@ plan sont peints dans UN canvas, posé dans son pane au-dessus de ses tuiles.
   la vue ou si tout est coupé. Densité de l'écran, sous 16,8 Mpx par toile et 33,5 Mpx
   pour toute la pile (4 plans superposés en plein écran d'iPad à pleine densité ; au-delà,
   les toiles s'adoucissent au lieu de remplir la mémoire).
+- Sous les POI de son plan : `zIndexOffset` sur chaque marqueur (Leaflet leur donne le z-index de
+  leur hauteur à l'écran, négatif après un déplacement ; ceux du haut passaient dessous).
 - Transparente au toucher : les POI des plans du dessous restent touchables. Un POI sans
   icône (rond de repli, touchable) va dans un SVG à part (`_svgPour`).
 - Zone inaccessible : `_motifHachures`, CanvasPattern aux couleurs du canon (la légende

@@ -10,7 +10,7 @@
 //   fois · A3 un zoom : deux dessins au plus · A4 structures coupées puis remises : deux dessins au plus chacun, image
 //   retrouvée au pixel · A5 « Épaisseur des traits » : un seul dessin ;
 //   B1 mur sous le pilier et le front de son niveau, arc rayé, couleur de la légende du plan · B2 zone inaccessible
-//   hachurée ;
+//   hachurée · B3 un POI passe devant les objets de son plan, tout en haut de la carte et après un déplacement ;
 //   C1 plan du dessous touchable à travers la toile du dessus · C2 ordre de pile sur les panes, opacité sur les tuiles
 //   seules · C3 plan hors de la vue ou tout coupé : toile de 0 px, redessinée au retour · C4 surface des toiles bornée ;
 //   D1 vue tournée : la toile suit et couvre les coins.
@@ -266,6 +266,27 @@ async function suite(nav) {
   verif("B2 zone inaccessible hachurée", raies.length > 50 && Math.max.apply(null, raies) - Math.min.apply(null, raies) > 50,
     { min: Math.min.apply(null, raies), max: Math.max.apply(null, raies) });
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, moteurCourant + "-temoins.png") });
+
+  // Le POI tout en haut de la vue posée, puis amené de plus haut par un déplacement (hauteur de calque négative).
+  const b3 = [];
+  for (const dy of [0, 300]) {
+    await page.evaluate(function (dy) {
+      const m = window.__acc;
+      const p = m.project([0.004 - 500 * 2e-6, 0.001 + 4500 * 2e-6], 18);
+      m.setView(m.unproject(p.add([0, m.getSize().y / 2 - 40 + dy]), 18), 18, { reset: true });
+      if (dy) m.panBy([0, -dy], { animate: false });
+    }, dy);
+    await page.waitForTimeout(500);
+    b3.push(await page.evaluate(function () {
+      const p = document.querySelector("#ktaOsmHomeMap .leaflet-ktaOsmPlan_server_fictif-st-a-pane");
+      const i = p.querySelector(".leaflet-marker-icon"), t = p.querySelector("canvas");
+      const z = function (e) { return Number(getComputedStyle(e).zIndex) || 0; };
+      const r = i.getBoundingClientRect(), c = window.__acc.getContainer().getBoundingClientRect();
+      return { poi: z(i), toile: z(t), haut: Math.round(r.top - c.top) };
+    }));
+  }
+  verif("B3 POI devant les objets de son plan, tout en haut de la carte",
+    b3.every(function (q) { return q.haut >= 0 && q.haut < 60 && q.poi > q.toile; }), b3);
 
   console.log("— C : plans superposés —");
   await page.evaluate(async function () {
