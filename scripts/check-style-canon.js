@@ -21,7 +21,7 @@ const EXCEPTIONS = {
   "js/osmView.js":
     "table de repli locale sur fond de carte (inaccessible hachurée par le motif du canon, osmView.js > _hachuresZone)",
   "js/osmHomePreview.js":
-    "idem osmView, plans en SVG : motif SVG équivalent (osmHomePreview.js > _urlHachures)"
+    "idem osmView, légende relue PAR PLAN : hachures aux couleurs du canon (osmHomePreview.js > _motifHachures)"
 };
 
 const FICHIERS = [

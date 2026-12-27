@@ -863,7 +863,7 @@ Piste ouverte : la licence de l'IGN permet la réutilisation, un fond hors ligne
 - Garde anti-race : `_extraLayers[planId] !== g` après l'extraction ZIP async → abandon silencieux.
 - Avertissement `> 3` plans : 1× par session (`_warnedMulti`), même canal toast que le warn d'ouverture.
 
-**🧅 Panes par plan (v1.72.2)** : l'ordre de pile vit sur des **panes Leaflet dédiés** (`ktaOsmPlan_<id>`, zIndex 200+rang×5 posé sur le pane) — c'est la SEULE façon d'ordonner images ET vecteurs ensemble (les zIndex d'imageOverlay n'ordonnent que les images ; les L.Path ignorent `pane`, il faut leur donner un **`renderer: L.svg({pane})`** dédié). ⚠️ À la recréation de `_mapInstance`, `_panesParPlan` DOIT être vidé (les panes appartiennent à la carte détruite). ⚠️ Le principal doit être semé dans `_stackOrder` dès le rendu initial (chemin `_renderWidget` qui ne passe pas par `selectPlan`) — sinon pas de ligne ◉ ni d'opacité ni de tags pour lui.
+**🧅 Panes par plan (v1.72.2)** : l'ordre de pile vit sur des **panes Leaflet dédiés** (`ktaOsmPlan_<id>`, zIndex 200+rang×5 posé sur le pane) — c'est la SEULE façon d'ordonner images ET vecteurs ensemble (les zIndex d'imageOverlay n'ordonnent que les images ; les L.Path ignorent `pane`, il faut leur donner un renderer dédié : la **toile** du plan, `osmHomePreview.js > _creerToile`, § ci-dessous). ⚠️ À la recréation de `_mapInstance`, `_panesParPlan` DOIT être vidé (les panes appartiennent à la carte détruite). ⚠️ Le principal doit être semé dans `_stackOrder` dès le rendu initial (chemin `_renderWidget` qui ne passe pas par `selectPlan`) — sinon pas de ligne ◉ ni d'opacité ni de tags pour lui.
 
 **👁️ Datalayers `visible: false` (fix v1.73.1)** : `_renderDataLayersOnMiniMap` **ne skippe plus** les calques marqués non visibles (`if (!layer.visible) continue` supprimé — il sautait le calque ENTIER, tracés et zones compris). Raison : `layer.visible` est un défaut d'affichage du **MODE PLAN**, retoggable là-bas via ⊞ Calques ; la Vue carte n'ayant aucun toggle par calque, le skip = **zéro voie d'affichage**. L'affichage est désormais gouverné par les filtres existants (chips catégories globales + par plan, tags). Effet assumé : un calque volontairement masqué par défaut apparaît en Vue carte. `layer.visible` reste **parsé** (si des toggles par calque arrivent un jour dans la modale ≡). ⚠️ La modale OSM du **mode plan** n'est pas concernée : elle lit les calques vivants de la carte, pas le plan-config.
 
@@ -1206,20 +1206,34 @@ noir. Les zones gardent leur trait.
 **Arc de soutènement** : bleu rayé de rouge comme en mode plan (sinon on le confond
 avec le mur en ligne), à la loi des arcs (0,6 × front, plancher 2 px, comme
 `structures.js > ktaLargeurRayePourRatio`). Modale : `ktaPolylineStructure` peint les
-rayures sur le canvas. Widget : panes SVG, donc une seconde polyligne rouge en tirets
-par-dessus (classes `kta-osm-arc` / `kta-osm-arc-rayures`, tirets recalculés avec
-l'épaisseur). `checkup-largeur-osm-home.js` le vérifie sur les deux cartes.
+rayures sur le canvas. Widget : une seconde polyligne rouge en tirets par-dessus
+(`ktaRayeDessus`, tirets recalculés avec l'épaisseur). `checkup-largeur-osm-home.js` le vérifie sur les deux cartes.
 
 - **Modale** (`osmView.js > _majLargeurFrontsOsm`) : renderer canvas. On **mute
   `options.weight` en place** (relu à chaque frame), puis une repeinture **non
   clippée** (`_redrawBounds = null` avant `_redraw()`, cf. `gotchas.md`).
-- **Widget de l'accueil** (`osmHomePreview.js > _majLargeurFrontsHome`) : chaque
-  plan est dessiné par le renderer **SVG** de son pane (`_panePour`). 🩸 Le SVG ne
-  relit le style qu'à `setStyle` : un `weight` muté en place n'y change rien (la
-  loi est restée inerte ainsi, fronts figés à 4 px, plan illisible de haut). D'où
-  `setStyle`, seulement quand la valeur change. 🩸 Elle vise les sous-groupes
+- **Widget de l'accueil** (`osmHomePreview.js > _majLargeurFrontsHome`) : même
+  mutation en place, puis `repeindre()` une fois par toile touchée. Au `zoomend`, le
+  redessin demandé est annulé par celui du `moveend` qui suit : un seul dessin par zoom.
+  🩸 Elle vise les sous-groupes
   (`_structSubLayer`, `_roadsSubLayer`, `g.struct`, `g.roads`), pas
   `_dataLayer` / `g.data`, qui ne contiennent que des groupes.
+
+**Toile d'un plan** (`osmHomePreview.js > _creerToile`) : tracés, zones et structures d'un
+plan sont peints dans UN canvas, posé dans son pane au-dessus de ses tuiles.
+- 🩸 Jamais un élément SVG par objet : Safari paie chaque élément à chaque déplacement
+  (iPad 13" : carte presque figée avec des milliers de structures, fluide structures
+  coupées ; le mode plan, en canvas, restait fluide).
+- Déplacer la carte ne redessine rien ; la fin du geste et le zoom, une fois.
+- Réduite à la partie visible de l'emprise du plan (+ 40 px), 0 px si le plan est hors de
+  la vue ou si tout est coupé. Densité de l'écran, sous 16,8 Mpx par toile et 33,5 Mpx
+  pour toute la pile (4 plans superposés en plein écran d'iPad à pleine densité ; au-delà,
+  les toiles s'adoucissent au lieu de remplir la mémoire).
+- Transparente au toucher : les POI des plans du dessous restent touchables. Un POI sans
+  icône (rond de repli, touchable) va dans un SVG à part (`_svgPour`).
+- Zone inaccessible : `_motifHachures`, CanvasPattern aux couleurs du canon (la légende
+  de l'accueil se relit par plan, `ktaResolveStyle` donnerait celle d'un autre).
+- Garde-fou : `scripts/smoke/checkup-accueil-structures.js` (éléments et dessins comptés).
 
 Reposée au `zoomend` et après **chaque re-rendu** (recréer les layers remet le
 `weight` du gabarit) — dans le widget, après le rendu de TOUS les plans de la
