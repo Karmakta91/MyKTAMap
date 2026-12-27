@@ -725,6 +725,7 @@
       e.tuiles.set(t.cle, t);
     });
     e.compteIti = iti.length;
+    e.itiPoses = (e.itiPoses || 0) + 1;   // relu par les gravats, qui s'écartent du ruban (vue3dGravats.js)
   }
 
   // Itinéraire changé seul (`kta:itineraireChange`, données du plan inchangées) : ses tuiles et ses étapes refaites,

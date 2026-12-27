@@ -62,7 +62,7 @@
 //   vue3dEnrichi.js (cran « Élevé » : ombres aux raccords, taches, lampe, roche irrégulière),
 //   vue3dHumide.js (cran « Élevé » : eau et roche mouillée), vue3dRoche.js (de même : roche redessinée),
 //   vue3dMatieres.js (de même : effondrement, remblai, sol et ciel), vue3dMacon.js (de même : maçonneries irrégulières),
-//   vue3dOuvrages.js (de même : métal et bois usés),
+//   vue3dOuvrages.js (de même : métal et bois usés), vue3dGravats.js (de même : gravats au pied des parois),
 //   vue3dApi.js (greffe, ouvrir / fermer, état, window.KtaVue3D).
 // Doc : docs/ETUDE_VUE_3D.md, vue3d.md § ui.md § Vue 3D · Garde-fous : scripts/smoke/checkup-vue-3d.js, scripts/check-vue3d-fichiers.js
 

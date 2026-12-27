@@ -37,6 +37,8 @@
     _permisGreffe, _plaqueVisee, _pointVise, _poserAuSol, _poserIcone, _poserSommet, _rayonEcran, _refusDessin,
     _rendreFocus, _retenirEdition, _suivrePermisDessin } = V); });
   let _gererOmbres, _majEnrichi, _montre, _suivreEnrichi;   // vue3dEnrichi.js
+  let _gererGravats;   // vue3dGravats.js
+  V.aLier.push(function () { ({ _gererGravats } = V); });
   V.aLier.push(function () { ({ _gererOmbres, _majEnrichi, _montre, _suivreEnrichi } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
@@ -245,6 +247,7 @@
     e.tuilesReste = reste;
     if (_montre("macon")) e.maconReste = true;   // tuiles neuves ou montrées de nouveau (vue3dMacon.js > _finirMacon)
     _gererOmbres(tout);
+    _gererGravats(tout);
   }
 
   // Compteurs du relevé (etat) tenus par la construction d'une tuile : sa part est gardée sur elle (t.compteurs) et

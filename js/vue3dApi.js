@@ -1107,7 +1107,7 @@
           z0: +e.distTot.geometry.boundingBox.min.z.toFixed(3), z1: +e.distTot.geometry.boundingBox.max.z.toFixed(3),
           y1: +e.distTot.geometry.boundingBox.max.y.toFixed(3) }) : null }, e.listeDistTot) : null,
       triangles: info.render.triangles, appels: info.render.calls,
-      geometries: info.memory.geometries, textures: info.memory.textures, enrichi: _etatEnrichi(),
+      geometries: info.memory.geometries, textures: info.memory.textures, enrichi: _etatEnrichi(!!(o && o.gravats)),
       msOuverture: Math.round(e.msOuverture || 0), msIndex: Math.round(e.msIndex), msTuiles: Math.round(e.msTuiles),
       msFaces: +(e.msFaces || 0).toFixed(2), facesStructures: e.facesStructures || 0
     };

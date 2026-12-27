@@ -29,7 +29,7 @@ dans l'interface (z-index, filtres partagés, icônes) : `docs/architecture/ui.m
 
 ## Fichiers de la vue 3D
 
-Quatorze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
+Seize fichiers, chargés **tous** au premier toucher du bouton cube, dans l'ordre de `interface.js > VUE3D_FICHIERS`
 (téléchargés en parallèle, exécutés dans l'ordre : `async = false`). Un fichier en échec : rien n'est gardé
 (`KtaVue3D` retiré, scripts ôtés), le toucher suivant recharge le tout. Même liste dans `sw.js` et le `README.md`
 (`scripts/check-vue3d-fichiers.js`). Lignes et Ko : état du découpage (phase 1).
@@ -50,6 +50,7 @@ Quatorze fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
 | `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 538 | 33 |
+| `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
 | `vue3dApi.js` | Greffe d'un add-on, ouvrir / fermer, état relu par les checkups, liaison, `window.KtaVue3D` | 1 291 | 80 |
 
 - ⚠️ contrat **espace partagé** (en-tête de `vue3d.js`) : `vue3d.js` crée `window.KtaVue3DInterne` (`V`). Chaque
@@ -1925,7 +1926,7 @@ dans ce document, s'y affiche « Couleurs de la légende ». ⚠️ contrat (dé
   graphique d'un vrai appareil.
 - Mise au point : `KtaVue3D.reglerEnrichi({ occlusion, textures, lampe, parois, macon, eau, mouille,
   roche, eboulis, sol, ciel,
-  ouvrages })`, effet par effet, jamais retenu ; `etat().enrichi`.
+  ouvrages, gravats })`, effet par effet, jamais retenu ; `etat().enrichi`.
 - 🩸 **Motif peint à la demande** (`vue3dTextures.js > _habillerSiLu`, `_habillerDus`) : le motif peint de la roche et des
   tas n'est dessiné qu'au premier cran qui le lit ; en Élevé, le matériau porte une carte vide (sans elle, three.js ne
   compile ni les coordonnées de texture ni le repère de la face). C'est ce qui garde la première ouverture au temps
@@ -2084,6 +2085,39 @@ s'use.
   carte graphique, rendues.
 - **Limites** : vu de loin, un garde-corps rouillé se détache moins que le gris clair de Moyen. Jamais mesuré sur la
   carte graphique d'un vrai appareil.
+
+### Gravats
+
+`js/vue3dGravats.js`, effet `gravats` du rendu enrichi : mêmes contrats. Petits cailloux et éclats de calcaire au pied
+des parois, des piliers, des fronts et des murs du niveau affiché.
+
+- ⚠️ contrat (décision produit) : **du décor, au pied des parois, jamais au milieu du passage**. Bande de 45 cm au plus,
+  qui se resserre avec le couloir (`_bande` : 30 % de ce qui dépasse 1,05 m de large) et disparaît sous 1,1 m environ.
+- ⚠️ contrat : aucune pierre (`_permis`, marges dans `MARGE`, portée de la pierre comprise) sur un tracé du niveau, même
+  masqué par un filtre, ni sur l'itinéraire ; dans une porte, une bouche, un escalier, une échelle, un véhicule, sous un
+  arc, contre un POI ; dans ou au bord d'une zone (toutes : effondrement, Comblé, masse au sol, inaccessible, type
+  personnalisé), à moins de 90 cm d'une eau ; sur une galerie inclinée ; hors des galeries et des chambres en Mixte ;
+  sur un niveau noyé. Niveau actif seul.
+- **Tirage** (`_tirer`) : par carré de 40 cm du monde, graine liée à sa place ; amas d'un mètre environ et longues
+  portions nues (deux bruits), pierres serrées contre la paroi. Rayon de 9 à 50 mm, surtout petit, deux sur cent jusqu'à
+  10 cm. 🩸 Rien ne dépend de la paroi ni de la case : une paroi retouchée ne déplace pas les pierres d'à côté, la vue
+  rouverte retrouve les mêmes. Au-delà de 36 m de parois par case, les amas maigrissent.
+- **Pierre** (`_tailler`) : éclat à quatre à six pans, dessus penché, pied enfoui (rien ne flotte), sans dessous ; teinte
+  entre celle du sol et celle de la roche ; assombrie au pied et près de la paroi comme l'ombre du sol. Aucun
+  reflet. 🩸 La normale d'une facette est couchée vers celle du sol : à la lampe rasante, une facette debout prendrait
+  trois fois la lumière du sol et ferait un éclat blanc.
+- **Cases** (`_gererGravats`) de 8 m, une géométrie chacune, tenues avec les tuiles à 10,3 m autour de soi : toutes à
+  l'ouverture, une par image en marchant. Itinéraire changé : seules les cases qu'il touche sont refaites
+  (`_cleIti`). Au repos, rien. Un matériau pour toutes, le grain de la pierre (`_grainPierre`) en seule texture.
+- **Ni apparition ni scintillement** : chaque pierre s'enfonce dans le sol, dans le shader, à une distance qui suit sa
+  taille (4 m pour les plus petites, 8,8 m au plus), avant d'être plus petite qu'un point. `_majGravats` ne donne à
+  dessiner que la part de chaque case encore visible (pierres rangées par distance de disparition).
+- **Coût** (relevé fictif, carte graphique d'un PC, 2 560 × 1 600, éteint / allumé alternés trente fois) : salle à piliers,
+  couloir en Mixte, damier de murs, grille de galeries : + 1 à + 5 % par image (0,02 à 0,06 ms), + 2 000 à + 5 000
+  triangles à l'image, quatre ou cinq appels de dessin ; pose 10 à 35 ms à l'ouverture (jusqu'à 55 la première fois),
+  2 à 4 ms par case en marchant.
+- **Limites** : rien au pied des talus d'une masse au sol ni d'un effondrement, qui ont leurs propres cailloux ; de loin
+  l'effet ne se voit pas ; niveaux voisins sans gravats. Jamais mesuré sur la carte graphique d'un vrai appareil.
 
 ### Eau et roche mouillée
 
@@ -3046,6 +3080,10 @@ Contrat dans le code : `vue3d.js` § « Niveaux entremêlés et zones jonction �
   Métal et bois (§ 68, `KTA_V3D_SEUL=ouvrages`, Chromium et WebKit) : Moyen et galerie identiques ; dimensions, butée et
   sol inchangés ; deux portes et deux échelles distinctes, les mêmes à chaque ouverture ; aucun motif répété, aucun éclat
   blanc ; rien de refait au repos ; mémoire rendue.
+  Gravats (§ 69, `KTA_V3D_SEUL=gravats`, Chromium et WebKit) : Moyen et galerie identiques ; chaque pierre relue dans la
+  géométrie, aucune sur un tracé (même masqué par un filtre), l'itinéraire, un passage, une zone, une pente ou un arc,
+  toutes au pied d'une paroi (règles retirées du fichier servi : chaque faute est vue) ; amas et trous ; les mêmes à
+  chaque ouverture ; posées avant d'être vues en marchant ; butée et visée inchangées ; aucun éclat blanc ; repos, triangles bornés, mémoire rendue.
   Eau et roche mouillée (§ 64, `KTA_V3D_SEUL=eau-enrichie`, Chromium et WebKit) : Moyen et galerie identiques, eau
   comprise ; bassin, flaque, profonde, Noyée, creux, nappe en pente, tube : chaque effet visible, géométries
   inchangées, rive adoucie, aucune tache rose ; pierre mouillée jamais plus claire que sèche, dessous de la surface clair, rien loin de l'eau ;

@@ -36,7 +36,7 @@
 
 - **Vue 3D : cran Élevé à juger sur iPhone et iPad** — ajoutés depuis l'essai sur iPhone du 26/12/2026, jamais vus sur
   appareil : piliers aux stries adoucies, murs bâtis pierre par pierre, effondrement et remblai, sol, ciel,
-  métal et bois (`vue3d.md` § Qualité graphique). Compteur : Mode Développeur, « Images par seconde en 3D ».
+  métal et bois, gravats au pied des parois (`vue3d.md` § Qualité graphique). Compteur : Mode Développeur, « Images par seconde en 3D ».
   `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
@@ -53,11 +53,6 @@
   entrée · depuis: 24/12/2026 · taille: S · id: tests-dev-24-12`
 
 ## Ensuite
-
-- **Vue 3D : gravats au pied des murs** — dernier lot de la série retenue par KARMA (QCM du 26/12/2026), cran Élevé :
-  petits cailloux au pied des parois, décor seulement, jamais au milieu du passage.
-  `qui: Claude · action: lancer le suivant dès qu'une place se libère · fini: lot sur dev, coût cumulé mesuré ·
-  depuis: 26/12/2026 · taille: L · id: vue3d-relief-gravats-ouvrages`
 
 - **Tracker : précision de la détection de pas** — lots 1 à 5 de l'étude codés, à l'essai (éteints à l'usine, sauf
   la proposition de taille de pas) : nouveau comptage, avance le long de la galerie, calibrage, diagnostic et

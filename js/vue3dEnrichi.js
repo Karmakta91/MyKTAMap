@@ -5,11 +5,11 @@
  */
 
 // vue3dEnrichi.js — cran « Élevé » de la qualité graphique de la vue 3D (config.js > getVue3DQualite), avec les
-// textures HD : le rendu enrichi. Douze effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
+// textures HD : le rendu enrichi. Treize effets : occlusion précalculée (pied et tête des parois, ombre au sol et au
 // plafond le long des structures), textures sans répétition visible (taches, bas de murs humides), lampe (point chaud,
 // bord doux, lumière renvoyée), parois irrégulières des piliers et des fronts, maçonneries (vue3dMacon.js), eau et
 // roche mouillée (vue3dHumide.js), roche des piliers et des fronts redessinée (vue3dRoche.js), effondrement et remblai, sol,
-// ciel (vue3dMatieres.js), métal et bois (vue3dOuvrages.js).
+// ciel (vue3dMatieres.js), métal et bois (vue3dOuvrages.js), gravats au pied des parois (vue3dGravats.js).
 // ⚠️ contrat (décision produit) : rendus Mixte et Structures seulement ; en galerie, ou à un autre cran, rien d'ici
 // n'existe : ni maillage, ni lumière, ni texture, ni ligne de shader (clé de programme vide).
 // ⚠️ contrat : tout est dessin. Collisions, itinéraire et mesures lisent les données du plan ; une paroi irrégulière
@@ -37,6 +37,8 @@
     _suivreRoche } = V); });
   let _etatOuvrages, _libererOuvrages;   // vue3dOuvrages.js
   V.aLier.push(function () { ({ _etatOuvrages, _libererOuvrages } = V); });
+  let _etatGravats, _gererGravats, _libererGravats, _majGravats;   // vue3dGravats.js
+  V.aLier.push(function () { ({ _etatGravats, _gererGravats, _libererGravats, _majGravats } = V); });
   let THREE = V.THREE;
   V.suivreEtat("THREE", function (v) { THREE = v; });
   let _e = V._e;
@@ -54,7 +56,7 @@
   // lumière renvoyée (part de la lampe, portée m, distance m au plus).
   const LUMIERE = { carte: 256, force: 1.5, penombre: 0.15, renvoi: 0.075, renvoiPortee: 7, renvoiMax: 6 };
   const EFFETS = ["occlusion", "textures", "lampe", "parois", "macon", "eau", "mouille", "roche", "eboulis", "sol",
-    "ciel", "ouvrages"];
+    "ciel", "ouvrages", "gravats"];
   const TACHES = ["occlusion", "textures", "eau", "mouille", "roche", "eboulis", "sol", "ciel"];   // lisent le bruit
 
   // ── État ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -92,6 +94,7 @@
       if (!_a(cle, "eau") && !_a(cle, "mouille")) _libererHumide(q);
       _habillerDus();
       if (!_a(cle, "ouvrages")) _libererOuvrages(q);
+      if (!_a(cle, "gravats")) _libererGravats(q);
       if (!_a(cle, "roche")) _libererRoche(q);
       // Un effet s'allume : les cartes peintes sont rendues ; celles encore lues remontent d'elles-mêmes à l'image
       // suivante, les autres (sol, ciel, tas et roche redessinés, grain HD) ne restent pas en mémoire.
@@ -124,6 +127,7 @@
     _libererHumide(q);
     _libererRoche(q);
     _libererOuvrages(q);
+    _libererGravats(q);
     q.cle = "";
     _libererMatieres(q);
     _libererGrain(q);
@@ -132,7 +136,7 @@
   }
 
   // Effets un à un (checkup, planches de comparaison), jamais retenus : { occlusion, textures, lampe, parois, macon,
-  // eau, mouille, roche, eboulis, sol, ciel, ouvrages }.
+  // eau, mouille, roche, eboulis, sol, ciel, ouvrages, gravats }.
   function _reglerEnrichi(effets) {
     const e = _e;
     if (!e || !e.mats) return null;
@@ -153,11 +157,13 @@
     }));
     if (refaire) _refaireTuiles();
     _gererOmbres(true);
+    _gererGravats(true);
     e.sale = true;
     return refaire;
   }
 
-  function _etatEnrichi() {
+  // `gravats` : liste des pierres comprise (_etatGravats).
+  function _etatEnrichi(gravats) {
     const e = _e, q = e.enrichi;
     if (!q) return { actif: false, programmes: 0 };
     const programmes = (e.renderer.info.programs || []).map(function (p) {
@@ -171,6 +177,7 @@
       msOmbres: +(q.msOmbres || 0).toFixed(1),
       humide: q.humide ? { faites: q.humide.faites, ms: +q.humide.ms.toFixed(1) } : null,
       roche: _etatRoche(), matieres: _etatMatieres(), ouvrages: _etatOuvrages(),
+      gravats: _etatGravats(gravats),
       programmes: programmes.length,
       programmesRoche: programmes.filter(function (k) { return /kta-enrichi-roche(-voisin|[-a-z]*-r)\b/.test(k); }) };
   }
@@ -821,6 +828,7 @@
     const e = _e, q = e.enrichi;
     if (!q || !q.actif) return;
     _majOmbres();
+    _majGravats();
     _majUniformes();
     _suivreHumide();
     _suivreRoche();

@@ -223,7 +223,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (193 modules)
+## 🟢 L'application : modules JS (194 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -505,6 +505,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dMatieres.js` | Vue 3D : effondrement, remblai, sol et ciel du rendu enrichi (Élevé) — blocs enchevêtrés, terre et cailloux à moitié enfouis, sol lissé et creusé le long des tracés, ciel bombé aux fissures rares, tirés de planches de tuiles, case par case — chargé avec `vue3d.js` |
 | `vue3dMacon.js` | Vue 3D : maçonneries du rendu enrichi (Élevé) — murs, parpaings, parois de galerie, puits, pilier à bras, arc et margelles bâtis pierre par pierre, quelques images après l'ouverture — chargé avec `vue3d.js` |
 | `vue3dOuvrages.js` | Vue 3D : métal rouillé et bois usé du rendu enrichi (Élevé) — échelles, grille, garde-corps, rampe, portes de cavage, outil de carrier — chargé avec `vue3d.js` |
+| `vue3dGravats.js` | Vue 3D : gravats du rendu enrichi (Élevé) — petits cailloux et éclats de calcaire au pied des parois, jamais sur un tracé ni dans un passage — chargé avec `vue3d.js` |
 | `vue3dApi.js` | Vue 3D, dernier fichier : greffe d'un add-on, ouvrir / fermer, état relu par les checkups, `window.KtaVue3D` — chargé avec `vue3d.js` |
 
 ---
@@ -990,7 +991,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 
 > Écart avec la prod v2.42.1.
 
-- 🪨 **Menu « Textures » de la vue 3D** (`js/vue3dEnrichi.js`, `vue3dHumide.js`, `vue3dRoche.js`, `vue3dMacon.js`, `vue3dMatieres.js`, `vue3dOuvrages.js`, nouveaux) : quatre crans qui se contiennent (Couleurs de la légende, Bas, Moyen, Élevé), retenus sur l’appareil. **Élevé** : ombres aux raccords, piliers et fronts en calcaire exploité à la main (bancs, traces d’outil, fissures), murs maçonnés bâtis pierre par pierre, effondrements en gros blocs, remblais en terre et cailloux, sol lissé le long des tracés, ciel légèrement bombé, métal rouillé et bois usé (échelles, grilles, garde-corps, portes), textures sans répétition visible, lampe plus réelle, eau et pierre mouillée ; Mixte et Structures, la Galerie garde le dessin de Moyen. Finesse baissée d’elle-même si l’appareil peine, compteur d’images par seconde en Mode Développeur.
+- 🪨 **Menu « Textures » de la vue 3D** (`js/vue3dEnrichi.js`, `vue3dHumide.js`, `vue3dRoche.js`, `vue3dMacon.js`, `vue3dMatieres.js`, `vue3dOuvrages.js`, `vue3dGravats.js`, nouveaux) : quatre crans qui se contiennent (Couleurs de la légende, Bas, Moyen, Élevé), retenus sur l’appareil. **Élevé** : ombres aux raccords, piliers et fronts en calcaire exploité à la main (bancs, traces d’outil, fissures), murs maçonnés bâtis pierre par pierre, effondrements en gros blocs, remblais en terre et cailloux, sol lissé le long des tracés, ciel légèrement bombé, métal rouillé et bois usé (échelles, grilles, garde-corps, portes), gravats au pied des parois, textures sans répétition visible, lampe plus réelle, eau et pierre mouillée ; Mixte et Structures, la Galerie garde le dessin de Moyen. Finesse baissée d’elle-même si l’appareil peine, compteur d’images par seconde en Mode Développeur.
 - 💧 **Eau en 3D** (`vue3dEau.js`) : bassin creusé au fond d’un sol abaissé, la rampe fait la berge ; pentes posées à la main, autres bords à pic ; découpe exacte au bord des sols ; Noyée à cheval sur un creux en un seul siphon ; échelle, puits et colimaçon dont le pied est dans l’eau ; débouché au-dessus d’une eau ; œil sans saut. **Plafond sur l’eau** réglable par plan (Toujours, Noyée seule, Jamais) : par défaut, seule une Noyée abaisse le plafond, **ce qui change l’allure des plans existants**.
 - 🌊 **Niveau noyé** : case de la table des niveaux ; obstacle dur pour l’itinéraire, traversées et urgence comprises ; vague sur la pastille et dans la fenêtre Niveaux, message à l’arrivée, contrôle C15 de Vérifier le plan ; en 3D, eau jusqu’au plafond sur tout le niveau.
 - 🎓 **Prise en main du tracker** (`js/trackerPriseEnMain.js`, nouveau) : quatre étapes dans un panneau sur la carte (avertissement et capteurs, boussole, Je suis ici, pas), proposée au premier démarrage, relançable des Réglages et de l’Aide ; la commande vocale suit le même chemin.

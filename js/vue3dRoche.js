@@ -67,7 +67,7 @@
   }
 
   function _libererGrain(q) {
-    if (!q.grain || /(^|\+)(roche|eboulis|sol|ciel)(\+|$)/.test(q.cle)) return;
+    if (!q.grain || /(^|\+)(roche|eboulis|sol|ciel|gravats)(\+|$)/.test(q.cle)) return;
     q.grain.value.dispose();
     q.grain = null;
   }
