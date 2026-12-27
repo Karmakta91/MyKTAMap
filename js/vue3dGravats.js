@@ -191,7 +191,8 @@
       const alea = _aleaGraine(Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663) ^ 5081);
       let face = null;   // parois à portée du carré : celle d'en face est parmi elles
       for (let q = 0; q < GRAVAT.essais; q++) {
-        const x = (ix + alea()) * m, z = (iz + alea()) * m, garde = alea(), taille = alea(), graine = alea() * 1e9 | 0;
+        const x = (ix + alea()) * m, z = (iz + alea()) * m, garde = alea(), taille = alea(),
+          graine = Math.trunc(alea() * 1e9);
         // Amas d'un mètre environ, et de grandes longueurs de paroi sans rien.
         const v = 0.6 * _bruit3(x / 0.8 + 11, 0.5, z / 0.8) + 0.4 * _bruit3(x / 3.7, 7.5, z / 3.7 + 5);
         const amas = _doux((v - 0.42) / 0.24) * dense;

@@ -51,7 +51,8 @@
     const t0 = performance.now();
     if (neuve || loin > cote * CARTE.pas * 2 || !h.etapes) h.etapes = _etapesCarte(h, c, cote);
     h.vus = e.vus;
-    do { h.etapes.shift()(); } while (h.etapes.length && (neuve || loin > cote * CARTE.pas * 2));
+    const combien = neuve || loin > cote * CARTE.pas * 2 ? h.etapes.length : 1;
+    h.etapes.splice(0, combien).forEach(function (etape) { etape(); });
     if (!h.etapes.length) { h.etapes = null; h.faites++; }
     h.ms = Math.max(neuve ? 0 : h.ms, performance.now() - t0);
   }

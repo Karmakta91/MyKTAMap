@@ -156,7 +156,7 @@
     if (typeof v === "number") return String(v).replace(".", F.virgule());
     let s = String(v);
     if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
-    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    return /[;"\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
   }
   // BOM et « ; », comme les autres tableaux de l'app (statsGlobales.js). `lignes` = [{ o, d }].
   function csv(lignes, res) {

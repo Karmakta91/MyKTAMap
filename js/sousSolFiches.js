@@ -43,7 +43,7 @@
   function _jour(iso, heure) {
     if (/^\d{4}$/.test(iso)) return iso;
     const d = new Date(iso);
-    if (isNaN(d)) return "";
+    if (Number.isNaN(d.getTime())) return "";
     return d.toLocaleDateString(_locale()) + (heure ? " " + d.toLocaleTimeString(_locale(), { hour: "2-digit", minute: "2-digit" }) : "");
   }
   function _toast(msg, type) { if (window.OOMGuard && window.OOMGuard.showToast) window.OOMGuard.showToast(msg, type || "info"); }
@@ -338,7 +338,7 @@
   // « 27/12 11:57 » (« 27/12 » sans `heure`) ; l'année seulement si ce n'est pas celle en cours.
   function _jourCourt(iso, heure) {
     const d = new Date(iso);
-    if (isNaN(d)) return "";
+    if (Number.isNaN(d.getTime())) return "";
     const annee = d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" };
     return d.toLocaleDateString(_locale(), Object.assign({ day: "2-digit", month: "2-digit" }, annee)) +
       (heure ? " " + d.toLocaleTimeString(_locale(), { hour: "2-digit", minute: "2-digit" }) : "");

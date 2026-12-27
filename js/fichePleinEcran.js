@@ -187,7 +187,7 @@
     const defile = corps.scrollTop;
     corps.style.maxHeight = "";
     let place;
-    const px = function (x, prop) { return x ? parseFloat(getComputedStyle(x)[prop]) || 0 : 0; };
+    const px = function (x, prop) { return x ? Number.parseFloat(getComputedStyle(x)[prop]) || 0 : 0; };
     const contenu = el.querySelector(".leaflet-popup-content");
     const marges = px(contenu, "marginTop") + px(contenu, "marginBottom") + 4;
     if (fen) {

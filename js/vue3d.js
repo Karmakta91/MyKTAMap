@@ -1738,7 +1738,8 @@
         });
       });
     });
-    for (let i = 0; !sec && i < nx; i++) {
+    const colonnes = sec ? 0 : nx;
+    for (let i = 0; i < colonnes; i++) {
       for (let j = 0; j < nz; j++) {
         const c = _caseDe(g, i, j), x0 = c[0], z0 = c[1], x1 = c[2], z1 = c[3];
         if (dansRoche(x0, z0, x1, z1)) continue;

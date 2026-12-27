@@ -101,7 +101,7 @@
     const h = new Float32Array(m * m), gx = new Float32Array(m * m), gy = new Float32Array(m * m);
     const ton = new Float32Array(m * m);
     const bloc = function (L, r, poses, enfoui) {
-      const nf = 4 + (alea() * 3 | 0), a0 = alea() * 6.283, al = tire(1, 1.6), ax = tire(-0.6, 0.6), P = [];
+      const nf = 4 + Math.trunc(alea() * 3), a0 = alea() * 6.283, al = tire(1, 1.6), ax = tire(-0.6, 0.6), P = [];
       for (let f = 0; f < nf; f++) {
         const a = a0 + (f + tire(-0.3, 0.3)) * 6.283 / nf, s = tire(1.5, 3.4);
         const d = r * tire(0.72, 1) * (1 + (al - 1) * Math.abs(Math.cos(a - ax)));
@@ -116,7 +116,7 @@
       const H = r * tire(0.5, 0.95), jeu = L / 2 - R - 4 * L / m, base = enfoui ? -enfoui * r : alea() * 0.1;
       if (jeu <= 0) return;
       P.push([tire(-0.5, 0.5), tire(-0.5, 0.5), H, 1]);
-      for (let k = 1 + (alea() * 2.4 | 0); k > 0; k--) {   // éclat : un coin parti
+      for (let k = 1 + Math.trunc(alea() * 2.4); k > 0; k--) {   // éclat : un coin parti
         const a = alea() * 6.283, s = tire(0.6, 1.3);
         P.push([-s * Math.cos(a), -s * Math.sin(a), H + s * r * tire(0.15, 0.55), tire(0.94, 1.05)]);
       }
@@ -144,14 +144,14 @@
       }
     };
     for (let k = 0; k < T.n * T.l; k++) {
-      const g = k / T.n | 0, L = T.m[g], poses = [];
+      const g = Math.trunc(k / T.n), L = T.m[g], poses = [];
       h.fill(0); gx.fill(0); gy.fill(0); ton.fill(0.8);
       T.tailles[g].forEach(function (c) {
         for (let b = 0; b < c[2]; b++) bloc(L, tire(c[0], c[1]), poses, T.enfoui[g]);
       });
       const large = _flou(h, m, 13), pres = _flou(h, m, 3), X = (k % T.n) * m, Y = g * m, kp = 127.5 / T.pente;
       for (let p = 0; p < m * m; p++) {
-        const i = ((Y + (p / m | 0)) * n + X + p % m) * 4;
+        const i = ((Y + Math.trunc(p / m)) * n + X + p % m) * 4;
         const creux = Math.min(1, Math.max(0, large[p] - h[p]) * 5), joint = Math.min(1, Math.max(0, pres[p] - h[p]) * 9);
         img[i] = _borne(127.5 + kp * gx[p] + 0.5); img[i + 1] = _borne(127.5 + kp * gy[p] + 0.5);
         img[i + 2] = _borne(255 * h[p] / T.haut); img[i + 3] = _borne(250 * ton[p] * (1 - 0.6 * creux) * (1 - 0.45 * joint));
@@ -229,7 +229,7 @@
           if (Math.max(Math.abs(x), Math.abs(y)) < L) caillou(k, x, y, r, tire(-0.02, 0.3));
         }
       }
-      const X = (g % S.n) * m, Y = (g / S.n | 0) * m, kp = 127.5 / S.pente / (2 * k);
+      const X = (g % S.n) * m, Y = Math.trunc(g / S.n) * m, kp = 127.5 / S.pente / (2 * k);
       for (let y = 0; y < m; y++) {
         for (let x = 0; x < m; x++) {
           const p = y * m + x, i = ((Y + y) * n + X + x) * 4, bord = x < 1 || y < 1 || x > m - 2 || y > m - 2;

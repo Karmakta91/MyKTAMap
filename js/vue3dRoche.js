@@ -139,12 +139,13 @@
     const p = _champBoucle(alea, 83, 83, n);
     const g = GRAIN.eclats, pts = [], cote = n / g;
     for (let i = 0; i < g * g; i++) {
-      pts.push([(i % g + alea()) * cote, ((i / g | 0) + alea()) * cote, (alea() - 0.5) * 0.032, (alea() - 0.5) * 0.032]);
+      pts.push([(i % g + alea()) * cote, (Math.trunc(i / g) + alea()) * cote,
+        (alea() - 0.5) * 0.032, (alea() - 0.5) * 0.032]);
     }
     for (let y = 0; y < n; y++) {
-      const gy = y / cote | 0;
+      const gy = Math.trunc(y / cote);
       for (let x = 0; x < n; x++) {
-        const gx = x / cote | 0;
+        const gx = Math.trunc(x / cote);
         let haut = -9;
         for (let v = gy - 1; v <= gy + 1; v++) {
           for (let u = gx - 1; u <= gx + 1; u++) {
@@ -177,9 +178,9 @@
   function _grain() {
     const n = GRAIN.px, b = GRAIN.brut, d = _eclats(), img = new Uint8Array(n * n * 4), k = b / n;
     for (let y = 0; y < n; y++) {
-      const y0 = y * k | 0, y1 = (y0 + 1) % b, fy = y * k - y0;
+      const y0 = Math.trunc(y * k), y1 = (y0 + 1) % b, fy = y * k - y0;
       for (let x = 0; x < n; x++) {
-        const x0 = x * k | 0, x1 = (x0 + 1) % b, fx = x * k - x0, i = (y * n + x) * 4;
+        const x0 = Math.trunc(x * k), x1 = (x0 + 1) % b, fx = x * k - x0, i = (y * n + x) * 4;
         const q = ((b - 1 - x * 2 % b) * b + y * 2 % b) * 4;
         const a = (y0 * b + x0) * 4, c = (y0 * b + x1) * 4, e = (y1 * b + x0) * 4, g = (y1 * b + x1) * 4;
         const wa = (1 - fx) * (1 - fy), wc = fx * (1 - fy), we = (1 - fx) * fy, wg = fx * fy;
@@ -257,7 +258,7 @@
     // Silex : un lit de deux à quatre rognons couchés, au contour bosselé. 🩸 Un lit propre à chaque tuile : le même
     // rang de rognons, sombre et net, se reconnaît d'un pilier à l'autre.
     const silex = function (y0) {
-      for (let n = 2 + 3 * alea() | 0, x = tire(-0.7, 0.1); n > 0 && x < PLANCHE.larg / 2 - 0.3; n--) {
+      for (let n = Math.trunc(2 + 3 * alea()), x = tire(-0.7, 0.1); n > 0 && x < PLANCHE.larg / 2 - 0.3; n--) {
         const r = alea(), a = 0.03 + 0.12 * r * r, b = Math.min(a * 0.62, tire(0.016, 0.042)), cy = y0 + tire(-0.05, 0.05);
         const f1 = alea() * 6.28, f2 = alea() * 6.28, cx = x + a;
         peindre(cx - a * 1.7, cy - b * 1.9, cx + a * 1.7, cy + b * 1.9, function (p, u, v) {
@@ -280,10 +281,10 @@
       }
       if (k === 5 || k === 6) fissure(k === 5 ? 0.16 : -0.1);
       silex(tire(-0.8, 0.8));
-      const X = (k % PLANCHE.n) * m, Y = (k / PLANCHE.n | 0) * m;
+      const X = (k % PLANCHE.n) * m, Y = Math.trunc(k / PLANCHE.n) * m;
       const kp = 127.5 / PLANCHE.pente, ko = 255 / PLANCHE.ombre;
       for (let p = 0; p < m * m; p++) {
-        const i = ((Y + (p / m | 0)) * n + X + p % m) * 4;
+        const i = ((Y + Math.trunc(p / m)) * n + X + p % m) * 4;
         img[i] = 127.5 + kp * gx[p]; img[i + 1] = 127.5 + kp * gy[p];
         img[i + 2] = ko * om[p]; img[i + 3] = 255 * si[p];
       }
