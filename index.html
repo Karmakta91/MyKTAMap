@@ -944,7 +944,7 @@
           <ol class="kta-net-doc-ol">
             <li data-i18n-html="home.netdoc.verify1"><strong>Journal interne</strong> : bouton « 📋 Voir le journal réseau » dans la même section — logue en temps réel toutes les requêtes émises par l'app.</li>
             <li data-i18n-html="home.netdoc.verify2"><strong>DevTools navigateur (F12)</strong> : onglet « Network » / « Réseau » → tu vois <strong>toutes</strong> les requêtes, indépendamment de ce que l'app raconte. Filtre par méthode pour vérifier qu'il n'y a aucun POST/PUT/PATCH/DELETE.</li>
-            <li data-i18n-html="home.netdoc.verify3"><strong>Trois sites extérieurs au plus</strong> : le fond de carte OpenStreetMap (<code>tile.openstreetmap.org</code>) ; la Géoplateforme de l'IGN (<code>data.geopf.fr</code>), si tu choisis un fond IGN ou demandes une ville ou une altitude à l'outil Sous-sol ; le BRGM (<code>geoservices.brgm.fr</code>), si tu lances une recherche dans cet outil (visible seulement avec le Mode Développeur). Une case par usage : décocher « Fonds de carte » ne coupe pas l'IGN de l'outil Sous-sol. Décoche « Fonds de carte » et « Outil Sous-sol » dans la même section (ou passe en mode incognito) : l'app ne contacte plus que son propre serveur — le journal et F12 te le montrent.</li>
+            <li data-i18n-html="home.netdoc.verify3"><strong>Trois sites extérieurs au plus</strong> : le fond de carte OpenStreetMap (<code>tile.openstreetmap.org</code>) ; la Géoplateforme de l'IGN (<code>data.geopf.fr</code>), si tu choisis un fond IGN ou demandes une ville ou une altitude à l'outil Sous-sol ; le BRGM (<code>geoservices.brgm.fr</code>), si tu lances une recherche dans cet outil. Une case par usage : décocher « Fonds de carte » ne coupe pas l'IGN de l'outil Sous-sol. Décoche « Fonds de carte » et « Outil Sous-sol » dans la même section (ou passe en mode incognito) : l'app ne contacte plus que son propre serveur — le journal et F12 te le montrent.</li>
             <li data-i18n-html="home.netdoc.verify4"><strong>Content Security Policy</strong> : F12 → Network → première requête (HTML) → onglet Headers → cherche <code>Content-Security-Policy</code>. Le serveur Nginx demande au navigateur de bloquer toute connexion non whitelistée : seuls le site lui-même, les fonds de carte (OpenStreetMap et l'IGN) et les deux services de l'outil Sous-sol (BRGM et IGN) sont autorisés.</li>
           </ol>
         </div>
@@ -1142,6 +1142,7 @@
        devMode.js (visibilité) et recalerSecteur.js (lecture d'un point GPS). -->
   <script src="js/sousSolDonnees.js" defer></script>
   <script src="js/sousSolFiches.js" defer></script>
+  <script src="js/sousSolResultats.js" defer></script>
   <script src="js/sousSolCarte.js" defer></script>
   <script src="js/sousSolPlan.js" defer></script>
   <script src="js/osmHomePreview.js" defer></script>

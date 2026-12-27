@@ -10,7 +10,7 @@
 //   couvrant }, COUCHES, DOMAINES, RAYONS… Une zone = un cercle { lat, lon, rayonKm } ou un rectangle { lat, lon, emprise }.
 // Aucune dépendance à Leaflet ni au plan : positions en { lat, lon } WGS84, à convertir par l'appelant.
 // 🔒 PORTE UNIQUE : toute requête de l'outil part de `_requete`, qui passe d'abord par `_porte()`. Un appel posé ailleurs
-//   échapperait à la case de Configuration, au mode incognito et au Mode Développeur (check-sous-sol.js).
+//   échapperait à la case de Configuration, au mode incognito et à l'interrupteur OUVERT_A_TOUS (check-sous-sol.js).
 // 🔒 Case tri-état (localStorage CLE), comme la Vue carte : absente = allumé, "1" = allumé, "0" = refus, jamais réécrasé.
 //   En contrepartie, chaque interface dit ce qui part et à qui AVANT la recherche ; ouvrir l'outil n'envoie rien.
 // 🔒 Zone d'un plan : `zoneAutour`, jamais son emprise (élargie puis calée sur une grille fixe).
@@ -24,10 +24,10 @@
 (function () {
   "use strict";
 
-  // Tant que l'outil n'a pas été essayé sur appareil et que la CSP des serveurs ne nomme pas les deux domaines, il ne
-  // se montre (et n'émet) qu'avec le Mode Développeur. Ouvrir à tous : passer à true, rien d'autre à changer.
+  // Interrupteur de l'outil : false le remet au Mode Développeur seul, entrées, textes et requêtes comprises (les
+  // textes de transparence, eux, sont à reprendre). ⚠️ Ouvert, il suppose la CSP du serveur à jour (docs/nginx-csp-config.conf).
   // Licence des données : Licence Ouverte 2.0 (BRGM et IGN), source et date à citer (docs/ETUDE_SOUS_SOL.md).
-  const OUVERT_A_TOUS = false;
+  const OUVERT_A_TOUS = true;
 
   const CLE = "myktamap_sous_sol_opt_in_v1";
   const URL_BRGM = "https://geoservices.brgm.fr/";

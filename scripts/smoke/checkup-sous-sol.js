@@ -8,14 +8,15 @@
 // checkup-sous-sol.js — checkup de release de l'outil « Sous-sol » (js/sousSolDonnees.js, js/sousSolCarte.js), sous
 // Chromium et WebKit. Réponses du BRGM et de l'IGN FABRIQUÉES ici (page.route) : aucune requête ne sort. 🩸 Service
 // worker bloqué, sinon page.route ne voit pas la page (sa sortie est prouvée par check-sous-sol.js).
-// S1 Mode Développeur éteint : ni tuile, ni bouton, ni case, zéro requête · S2 allumé d'office, ce qui part
+// S1 sans Mode Développeur : tuile, bouton de carte, case ; outil réservé : rien de tout cela, zéro requête · S2 allumé d'office, ce qui part
 //   et à qui écrit avant l'envoi ; case décochée = zéro requête, dit, rallumable · S3 aucun plan calé, plus de 1 000 points, avertissement,
 //   compteurs, crédit, calque décoché, fiche, altitude · S4 texte piégé et octets invalides · S5 couche en panne ·
 //   S6 zone vide, recherches qui se remplacent · S8 zone gardée, relue hors ligne, supprimée · S9 case décochée,
 //   incognito, Vue carte coupée · S10 CSP du serveur sans les domaines · S11 fenêtre de transparence : tout domaine
 //   contacté y est cité · S12 viser : ouvrir, bouger,
-//   changer le rayon n'envoient rien, « Chercher ici » envoie le cercle montré ; plan calé · T 390 px et tablette, deux thèmes : écran, cibles, contrastes.
-// Usage : node scripts/smoke/checkup-sous-sol.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; CAPTURES=<dossier>)
+//   changer le rayon n'envoient rien, « Chercher ici » envoie le cercle montré ; plan calé · S13 icône de la carte de 320 px au
+//   PC, avertissement court · S14 résumé, liste triée, copier, partager, CSV et GeoJSON · S15 volume maximal : éléments bornés · T 390 px et tablette, deux thèmes : écran, cibles, contrastes.
+// Usage : node scripts/smoke/checkup-sous-sol.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=icone,ecrans ; CAPTURES=<dossier>)
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol)
 "use strict";
 
@@ -67,8 +68,8 @@ const TUILE = (function () {   // PNG gris 256 × 256
     bloc("IDAT", zlib.deflateSync(Buffer.concat(new Array(256).fill(ligne)))), bloc("IEND", Buffer.alloc(0))]);
 })();
 // Points en spirale dans le kilomètre, toujours les mêmes d'une page à l'autre.
-function entite(couche, i, props) {
-  const a = i * 2.399963, r = 0.0075 * Math.sqrt((i % 1300) / 1300);
+function entite(couche, i, props, etale) {
+  const a = i * 2.399963, r = etale ? 0.008 * Math.sqrt(i / 6000) : 0.0075 * Math.sqrt((i % 1300) / 1300);
   const base = {
     BSS_TOTAL_SANS_LABEL: { bss_id: "BSS" + i, lieu_dit: "Point " + i, nature: i % 3 ? "FORAGE" : "PUITS", prof_atteinte: String(5 + i % 40),
       zsol: "101.5", prof_eau_sol: null, date_realisation: "1978-01-01T00:00:00", precision_xy: "Précis: 25 m", log_geol_valide: "Present" },
@@ -80,6 +81,8 @@ function entite(couche, i, props) {
     properties: Object.assign({}, base, props || {}) };
 }
 const COMBIEN = { BSS_TOTAL_SANS_LABEL: 1250, EXPLOIT_FERMEE_P: 7, MVT_LOCALISE: 12, CAVITE_LOCALISEE: 40 };
+// Volume maximal de l'outil : cinq pages pleines de forages, et bien plus d'autres points que dans la vraie vie.
+const MAXIMUM = { BSS_TOTAL_SANS_LABEL: 6000, EXPLOIT_FERMEE_P: 900, MVT_LOCALISE: 600, CAVITE_LOCALISEE: 900 };
 const TOTAL = 1309;
 
 async function repondre(route, etat) {
@@ -106,8 +109,8 @@ async function repondre(route, etat) {
   if (etat.retard) await new Promise(function (r) { setTimeout(r, etat.retard); });
   if (etat.panne === couche) return envoyer("<ExceptionReport/>", 500);
   if (etat.vide) return envoyer("");   // le vrai service répond 200 et zéro octet quand l'emprise est sans objet
-  const n = Math.max(0, Math.min(1000, COMBIEN[couche] - debut));
-  const l = Array.from({ length: n }, function (_, i) { return entite(couche, debut + i, etat.props && etat.props[couche]); });
+  const n = Math.max(0, Math.min(1000, (etat.maximum ? MAXIMUM : COMBIEN)[couche] - debut));
+  const l = Array.from({ length: n }, function (_, i) { return entite(couche, debut + i, etat.props && etat.props[couche], etat.maximum); });
   let corps = Buffer.from(JSON.stringify({ type: "FeatureCollection", features: l }));
   // Latin-1 au milieu de l'UTF-8 (« @@ » → E9) et lettre coupée en fin de champ (« ## » → C3), comme le vrai service.
   if (etat.octets) corps = Buffer.from(corps.toString("latin1").replace(/@@/g, "\xE9").replace(/##/g, "\xC3"), "latin1");
@@ -115,6 +118,13 @@ async function repondre(route, etat) {
 }
 
 // ── Pages ──────────
+// Interrupteur OUVERT_A_TOUS baissé à la volée : l'outil redevient réservé au Mode Développeur.
+async function reserver(page) {
+  await page.route(/\/js\/sousSolDonnees\.js/, async function (route) {
+    const r = await route.fetch();
+    return route.fulfill({ response: r, body: (await r.text()).replace("const OUVERT_A_TOUS = true;", "const OUVERT_A_TOUS = false;") });
+  });
+}
 const PRET = function () {
   return !!window.KtaSousSolCarte && !!(window.I18n && window.I18n.has && window.I18n.has("soussol.nom")) &&
     !!document.getElementById("ktaOsmHomeContent");
@@ -137,7 +147,8 @@ async function ouvrir(navig, o) {
     for (const k in ls) {
       try { if (ls[k] !== null && localStorage.getItem(k) === null) localStorage.setItem(k, ls[k]); } catch (e) { /* refusé */ }
     }
-  }, Object.assign({}, LS, { [DEV]: "1" }, o.ls || {}));
+  }, Object.assign({}, LS, o.ls || {}));
+  if (o.reserve) await reserver(page);
   if (o.csp) {
     // Vraies adresses, jamais atteintes : c'est la CSP qui doit les arrêter. Filet : abandon si elle laisse passer.
     await page.route(BASE + "/index.html*", async function (route) {
@@ -259,9 +270,16 @@ const CONTRASTE = function (sel) {
 
 // ── Scénarios ──────────
 async function envoiEtResultats(navig, fermer) {
-  console.log("— S1 : Mode Développeur éteint —");
-  let s = await ouvrir(navig, { ls: { [DEV]: null, [CLE]: "1" } }), p = s.page;
-  verif("ni tuile, ni bouton de carte, ni case", !await vu(p, "#loaderSousSolBtn") && !await vu(p, "#ktaOsmHomeSousSolBtn") &&
+  console.log("— S1 : ouvert à tous, ou réservé au Mode Développeur —");
+  let s = await ouvrir(navig), p = s.page;
+  verif("sans Mode Développeur : tuile « Outils » et case de Configuration, zéro requête", await vu(p, "#loaderSousSolBtn") && s.n() === 0 &&
+    await p.evaluate(function () { return !window.DevMode.isActive() && !document.getElementById("loaderSousSolCb").closest("label").hidden; }));
+  await parTuile(p);
+  // Sans plan calé, la carte montre la France entière : trop loin pour « Chercher ici ».
+  verif("sans Mode Développeur : la bande s'ouvre et propose une ville ou un point GPS", await vu(p, BANDE + " .kta-soussol-loin"));
+  await fermer(s);
+  s = await ouvrir(navig, { reserve: true, ls: { [CLE]: "1" } }); p = s.page;
+  verif("outil réservé : ni tuile, ni bouton de carte, ni case", !await vu(p, "#loaderSousSolBtn") && !await vu(p, "#ktaOsmHomeSousSolBtn") &&
     await p.evaluate(function () { return document.getElementById("loaderSousSolCb").closest("label").hidden; }));
   await p.evaluate(function () {
     window.OsmHomePreview.ouvrirSousSol();
@@ -308,13 +326,13 @@ async function envoiEtResultats(navig, fermer) {
   });
   verif("points regroupés, aucun perdu", total === TOTAL, total);
   const av0 = await texte(p, ".kta-soussol-avert");
-  verif("avertissement visible sur les résultats, avec la date", await vu(p, ".kta-soussol-avert") && /incomplètes/.test(av0) && /\d{4}/.test(av0), av0);
+  verif("avertissement visible sur les résultats, avec la date", await vu(p, ".kta-soussol-avert") && /^\s*\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet/.test(av0), av0);
   verif("crédit BRGM et IGN avec leur licence au pied de la carte", /BRGM.*IGN.*Licence Ouverte 2\.0/.test(await texte(p, "#ktaOsmHomeAttr")), await texte(p, "#ktaOsmHomeAttr"));
   await capture(p, "s3-resultats");
   await p.click(".kta-soussol-avert");
   const av = await texte(p, "#kta-sous-sol-avert");
   verif("détail au toucher : incomplet, approximatif, absence, descente, accès",
-    [/jamais complets/, /approximatives/, /ni cavité ni danger/, /descente/, /droit d'accès/].every(function (r) { return r.test(av); }), av);
+    [/jamais complets/, /approximatives/, /Aucun point ne veut pas dire aucun danger/, /descente/, /droit d'accès/].every(function (r) { return r.test(av); }), av);
   verif("détail : sources, date des données et licence, avec son lien", /Sources : BRGM.*\d{4}.*IGN.*Licence Ouverte 2\.0/s.test(av) &&
     await p.evaluate(function () { return !!document.querySelector('#kta-sous-sol-avert a[href*="etalab"]'); }), av);
   await capture(p, "s3-avertissement");
@@ -386,8 +404,8 @@ async function envoiEtResultats(navig, fermer) {
   const ign6 = s.etat.ign.length;
   await chercher(p, "46.5, 2.5");
   await fini(p);
-  verif("zone vide : dite, avertissement toujours là, point GPS sans requête IGN", /Aucun point/.test(await texte(p, ".kta-soussol-messages")) &&
-    await vu(p, ".kta-soussol-avert") && s.etat.ign.length === ign6);
+  verif("zone vide : dite, avertissement en entier à l'écran, point GPS sans requête IGN", /Aucun point/.test(await texte(p, ".kta-soussol-messages")) &&
+    /aucun point ne veut pas dire aucun danger/.test(await texte(p, ".kta-soussol-avert")) && s.etat.ign.length === ign6, await texte(p, ".kta-soussol-avert"));
   await capture(p, "s6-vide");
   s.etat.reponse = { retard: 1500 };
   await chercher(p, "46.5, 2.5", 1);
@@ -408,7 +426,7 @@ async function envoiEtResultats(navig, fermer) {
   await attendre(p, function () { return !!window.KtaSousSolCarte.etat().garde; }, 5000);
   verif("zone gardée : bouton éteint, date du relevé dans l'avertissement", await p.evaluate(function () {
     return document.querySelector("[data-g='garder']").disabled;
-  }) && /relevée le/.test(await texte(p, ".kta-soussol-avert")), await texte(p, ".kta-soussol-avert"));
+  }) && /^\s*Gardée le \d\d\/\d\d · /.test(await texte(p, ".kta-soussol-avert")), await texte(p, ".kta-soussol-avert"));
   await p.click(BANDE + " [data-g='fermer']");
   verif("fermer : bande retirée, page rendue", !await vu(p, ".kta-soussol-bande") &&
     !await p.evaluate(function () { return document.body.classList.contains("kta-osm-home-fs-lock"); }));
@@ -431,7 +449,7 @@ async function envoiEtResultats(navig, fermer) {
   await p.waitForTimeout(600);
   e = await lireEtat(p);
   verif("zone relue hors ligne : points, avertissement et date, zéro requête", e.res.objets.length === TOTAL && e.marqueurs > 0 &&
-    /relevée le/.test(await texte(p, ".kta-soussol-avert")) && s.n() === n8, { n: e.res.objets.length, m: e.marqueurs });
+    /^\s*Gardée le/.test(await texte(p, ".kta-soussol-avert")) && s.n() === n8, { n: e.res.objets.length, m: e.marqueurs });
   await capture(p, "s8-relue");
   await p.click(BANDE + " [data-g='chercher']");
   await p.click("[data-suppr]");
@@ -495,7 +513,7 @@ async function coupuresEtTransparence(navig, fermer) {
   // Rien n'a été reçu : une date de réception ou un crédit BRGM laisserait croire le contraire.
   verif("rien de reçu : ni date, ni crédit BRGM, ni zone à garder", await p.evaluate(function (b) {
     const bande = document.querySelector(b), garder = bande.querySelector('[data-g="garder"]');
-    return !/Reçues/i.test(bande.textContent) && window.KtaSousSolCarte.creditHtml() === "" && !!garder && garder.disabled;
+    return !/\d\d\/\d\d|Reçues/i.test(bande.textContent + bande.querySelector(".kta-soussol-avert").getAttribute("aria-label")) && window.KtaSousSolCarte.creditHtml() === "" && !!garder && garder.disabled;
   }, BANDE), await texte(p, BANDE));
   await capture(p, "s10-csp");
   await fermer(s);
@@ -515,9 +533,8 @@ async function coupuresEtTransparence(navig, fermer) {
   await fermer(s);
 }
 
-async function avecPlanCale(navig, fermer) {
-  console.log("— S12 : avec un plan calé —");
-  const s = await ouvrir(navig, { ls: { [CLE]: "1" } }), p = s.page;
+// Cale le relevé fictif au milieu des points fabriqués : la carte de l'accueil montre ce plan.
+async function caler(p) {
   await p.evaluate(function (c) {
     const id = window.PlanRegistry.getAll()[0].id;
     window.KmzExport.setCalibration(id, { pointA: { x: 0, y: 0, lat: c.lat + 0.002, lng: c.lon - 0.003 },
@@ -525,6 +542,219 @@ async function avecPlanCale(navig, fermer) {
     window.OsmHomePreview.refresh();
   }, CENTRE);
   await p.waitForTimeout(1500);
+}
+
+// Rectangle et entourage de l'icône : nom, taille de toucher, rangée partagée avec ses voisines, rien de recouvert.
+const ICONE = function () {
+  const b = document.getElementById("ktaOsmHomeSousSolBtn");
+  b.scrollIntoView({ block: "center" });
+  const r = b.getBoundingClientRect(), z = getComputedStyle(b, "::after"), num = function (v) { return parseFloat(v) || 0; };
+  const bandeau = b.closest(".kta-osm-home-bandeau");
+  const voisins = bandeau ? Array.from(bandeau.querySelectorAll("button")).filter(function (x) { return x !== b && x.getClientRects().length; }) : [];
+  const q = voisins.map(function (x) { return x.getBoundingClientRect(); });
+  // Le bandeau garde sa hauteur sans l'icône : elle n'a rien poussé.
+  const haut = bandeau ? bandeau.getBoundingClientRect().height : 0;
+  b.style.setProperty("display", "none", "important");
+  const sans = bandeau ? bandeau.getBoundingClientRect().height : 0;
+  b.style.removeProperty("display");
+  const dessus = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { nom: b.getAttribute("aria-label"), titre: b.title, texte: b.textContent.trim(), w: r.width, h: Math.max(r.height, num(z.height)),
+    dedans: r.left >= 0 && r.right <= window.innerWidth, touchable: !!dessus && !!dessus.closest("#ktaOsmHomeSousSolBtn"), voisins: voisins.length,
+    pousse: haut - sans,
+    recouvre: q.some(function (x) { return x.left < r.right - 0.5 && x.right > r.left + 0.5 && x.top < r.bottom - 0.5 && x.bottom > r.top + 0.5; }) };
+};
+async function icone(navig, fermer) {
+  console.log("— S13 : l'icône de la carte —");
+  const TAILLES = [["320", { width: 320, height: 640 }, "dark"], ["390", { width: 390, height: 844 }, "light"], ["390", { width: 390, height: 844 }, "dark"],
+    ["tablette", { width: 820, height: 1180 }, "light"], ["pc", { width: 1440, height: 900 }, "dark"]];
+  for (const t of TAILLES) {
+    const nom = "s13-" + t[0] + "-" + t[2], doigt = t[0] !== "pc";
+    const s = await ouvrir(navig, { taille: t[1], tactile: doigt, ls: { "myktamap_theme_v1": t[2] } }), p = s.page;
+    verif(nom + " : aucun plan calé, l'icône est sous le message, nommée, sans texte", await vu(p, ".kta-osm-home-empty #ktaOsmHomeSousSolBtn"));
+    let i = await p.evaluate(ICONE);
+    verif(nom + " : 44 px, touchable", i.nom === "Sous-sol" && /BRGM/.test(i.titre) && !i.texte && i.w >= 44 && i.h >= 44 && i.dedans && i.touchable, i);
+    await capture(p, nom + "-sans-plan");
+    await caler(p);
+    i = await p.evaluate(ICONE);
+    verif(nom + " : plan calé, avec les autres outils, rien de poussé ni de recouvert", i.voisins >= 5 && i.pousse < 1 && !i.recouvre && i.dedans && i.touchable &&
+      !i.texte && i.nom === "Sous-sol" && (!doigt || (i.w >= 32 && i.h >= 40)), i);
+    await capture(p, nom + "-reduite");
+    await p.evaluate(function () { document.getElementById("ktaOsmHomeFullBtn").click(); });
+    await p.waitForTimeout(500);
+    i = await p.evaluate(ICONE);
+    verif(nom + " : carte agrandie, l'icône est là, dans l'écran", i.dedans && i.touchable && !i.recouvre && i.pousse < 1, i);
+    await capture(p, nom + "-agrandie");
+    await p.click("#ktaOsmHomeSousSolBtn");
+    await p.waitForTimeout(700);
+    const m = await p.evaluate(function (b) {
+      const c = document.getElementById("ktaOsmHomeMap").getBoundingClientRect(), ici = document.querySelector(b + " [data-g='ici']").getBoundingClientRect();
+      const bande = document.querySelector(b).getBoundingClientRect();
+      return { carte: c.height / window.innerHeight, ici: ici.height > 0 && ici.bottom <= bande.bottom + 0.5 && ici.bottom <= window.innerHeight };
+    }, BANDE);
+    verif(nom + " : outil ouvert, carte à 35 % au moins, « Chercher ici » visible sans défiler", m.carte >= 0.35 && m.ici && s.n() === 0, m);
+    await capture(p, nom + "-outil");
+    await p.click(BANDE + " [data-g='ici']");
+    await fini(p);
+    await p.waitForTimeout(600);
+    const g = await p.evaluate(function (b) {
+      const c = document.getElementById("ktaOsmHomeMap").getBoundingClientRect(), a = document.querySelector(b + " .kta-soussol-avert"), t = a.querySelector("span");
+      const l = parseFloat(getComputedStyle(t).lineHeight);
+      return { carte: c.height / window.innerHeight, lignes: Math.round(t.getBoundingClientRect().height / l), h: a.getBoundingClientRect().height, texte: t.textContent, nom: a.getAttribute("aria-label") };
+    }, BANDE);
+    verif(nom + " : résultats, carte à 35 % au moins, zone entière recadrée (« Chercher ici » grisé)", g.carte >= 0.35 && await p.isDisabled(BANDE + " [data-g='ici']") &&
+      await p.evaluate(function () {
+        const m = document.getElementById("ktaOsmHomeMap").getBoundingClientRect(), c = document.querySelector(".kta-soussol-cercle").getBoundingClientRect();
+        return !document.querySelector(".kta-soussol-vise") && c.top >= m.top && c.bottom <= m.bottom && c.left >= m.left && c.right <= m.right;
+      }), g.carte);
+    verif(nom + " : avertissement court, " + (t[0] === "320" ? "deux lignes au plus" : "une ligne") + ", 44 px, libellé entier", g.lignes <= (t[0] === "320" ? 2 : 1) && g.h >= 44 &&
+      /^\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet · En savoir plus$/.test(g.texte) && /aucun point ne veut pas dire aucun danger/.test(g.nom) && /\d{4}/.test(g.nom), g);
+    await capture(p, nom + "-resultats");
+    await fermer(s);
+  }
+}
+
+// Fichier et partage : ce que la page aurait enregistré, copié ou partagé, gardé en mémoire.
+function espionner(page) {
+  return page.evaluate(function () {
+    window.__sorties = [];
+    window.ktaEnregistrerFichier = function (blob, nom, surOk) { blob.text().then(function (x) { window.__sorties.push({ nom: nom, texte: x }); surOk(); }); };
+    window.ktaCopierTexte = function (x) { window.__sorties.push({ nom: "copie", texte: x }); return Promise.resolve(true); };
+  });
+}
+async function sortie(page) {
+  await attendre(page, function () { return window.__sorties.length > 0; }, 5000);
+  return page.evaluate(function () { return window.__sorties.shift(); });
+}
+async function resultats(navig, fermer) {
+  console.log("— S14 : résumé, liste, copie, fichiers —");
+  let s = await ouvrir(navig, { taille: { width: 390, height: 844 }, tactile: true }), p = s.page;
+  await espionner(p);
+  await p.evaluate(function () { navigator.share = function (o) { window.__sorties.push({ nom: "partage", texte: o.text }); return Promise.resolve(); }; });
+  // Nom qu'un tableur prendrait pour une formule, altitude négative : l'un est neutralisé, l'autre reste un nombre.
+  s.etat.reponse = { props: { CAVITE_LOCALISEE: { nom_cavite: "=HYPERLINK(\"http://x\";\"y\")" }, BSS_TOTAL_SANS_LABEL: { zsol: "-2.5" } } };
+  await parTuile(p);
+  await chercher(p, "46.5, 2.5", 1);
+  await fini(p);
+  await p.waitForTimeout(700);
+  const cases = await p.evaluate(function () { return Array.from(document.querySelectorAll(".kta-soussol-case")).map(function (b) { return b.textContent; }); });
+  verif("résumé : le plus proche, le forage le plus profond, la liste", cases.length === 3 && /proche0 m/.test(cases[0]) && /profond44 m/.test(cases[1]) && /1.309/.test(cases[2]), cases);
+  await p.click(".kta-soussol-case[data-g='profond']");
+  await p.waitForTimeout(700);
+  const fiche = await texte(p, ".kta-popup-point");
+  verif("toucher « le plus profond » : sa fiche, point au milieu de la carte", /Profondeur atteinte : 44 m/.test(fiche) && await vu(p, "[data-soussol-copier]"), fiche);
+  const n = s.n();
+  await p.evaluate(function () { document.querySelector("[data-soussol-copier]").click(); });
+  let x = await sortie(p);
+  verif("copier : texte, position, source, licence avec son lien, date, avertissement", /Profondeur atteinte : 44 m/.test(x.texte) && /Position : 46[.,]\d+/.test(x.texte) &&
+    /BRGM, Licence Ouverte 2\.0 \(https:\/\/\S*etalab\S*\).*\d{4}/.test(x.texte) && /aucun danger/.test(x.texte), x.texte);
+  await p.evaluate(function () { document.querySelector("[data-soussol-partager]").click(); });
+  const y = await sortie(p);
+  verif("partager : le même texte, aucune requête", y.nom === "partage" && y.texte === x.texte && s.n() === n);
+  await capture(p, "s14-fiche");
+  await p.evaluate(function () { const f = document.querySelector(".kta-popup-fermer, .kta-osm-popup .leaflet-popup-close-button"); if (f) f.click(); });
+  await p.waitForTimeout(400);
+  await p.click(".kta-soussol-case[data-g='liste']");
+  await p.waitForTimeout(400);
+  const lignes = function () {
+    return p.evaluate(function () {
+      return Array.from(document.querySelectorAll(".kta-soussol-liste .kta-soussol-ligne")).map(function (l) {
+        return { d: Number(l.querySelector(".kta-soussol-mesures b").textContent.replace(/[^\d]/g, "")), p: Number(((l.querySelector(".kta-soussol-mesures small") || {}).textContent || "").replace(/[^\d]/g, "")) };
+      });
+    });
+  };
+  let l = await lignes();
+  verif("liste : cent lignes d'abord, de la plus proche à la plus lointaine", l.length === 100 && l.every(function (v, i) { return !i || v.d >= l[i - 1].d; }), l.length);
+  await p.click(".kta-soussol-liste [data-l='suite']");
+  verif("« Afficher la suite » : cent de plus", (await lignes()).length === 200);
+  await capture(p, "s14-liste");
+  const LISTE = "#kta-sous-sol-liste", c = await p.evaluate(CONTRASTE, LISTE + " *"), m = await p.evaluate(MESURE, LISTE);
+  verif("liste : entière, touchable, lisible", !m.hors.length && !m.petits.length && !c.length, { m: m, c: c });
+  await p.check("[name='kta-soussol-tri'][value='profondeur']");
+  l = await lignes();
+  verif("tri par profondeur : la plus grande d'abord", l.length === 100 && l[0].p === 44 && l.every(function (v, i) { return !i || v.p <= l[i - 1].p; }), l.slice(0, 3));
+  await p.click(LISTE + " .kta-soussol-puce[data-c='forages']");
+  await p.waitForTimeout(300);
+  verif("case décochée dans la liste : la liste, la carte et la bande suivent", (await lignes()).length === 59 &&
+    await p.getAttribute(BANDE + " .kta-soussol-puce[data-c='forages']", "aria-pressed") === "false" && /59/.test(await texte(p, ".kta-soussol-case[data-g='liste']")));
+  await p.click(LISTE + " [data-l='fichier']");
+  await p.waitForTimeout(300);
+  verif("enregistrer : ce que le fichier révèle est écrit avant les boutons", await p.evaluate(function () {
+    const f = document.getElementById("kta-sous-sol-fichier");
+    return /voit l'endroit/.test(f.textContent) && f.querySelector(".kta-soussol-note").getBoundingClientRect().bottom <= f.querySelector("[data-f='csv']").getBoundingClientRect().top;
+  }), await texte(p, "#kta-sous-sol-fichier"));
+  await capture(p, "s14-fichier");
+  await p.click("[data-f='csv']");
+  x = await sortie(p);
+  const rangs = x.texte.split("\r\n");
+  verif("tableur : calques cochés seulement, source, licence et date sur chaque ligne, formule neutralisée", /^MyKTAMap_SousSol_\d{4}-\d\d-\d\d\.csv$/.test(x.nom) && rangs.length === 61 &&
+    rangs.slice(1, 60).every(function (r) { return /;BRGM;Licence Ouverte 2\.0 \(Etalab\);https:.*;\d{4}-\d\d-\d\d$/.test(r); }) && /;"'=HYPERLINK/.test(x.texte) && !/;"?=/.test(x.texte), { nom: x.nom, r: rangs.length, l: rangs[1] });
+  await p.waitForTimeout(400);
+  await p.click(LISTE + " .kta-soussol-puce[data-c='forages']");
+  await p.click(LISTE + " [data-l='fichier']");
+  await p.waitForTimeout(300);
+  await p.click("[data-f='geojson']");
+  x = await sortie(p);
+  const g = JSON.parse(x.texte);
+  verif("carte : GeoJSON complet, nombre négatif gardé, source et licence", g.features.length === TOTAL && g.licence === "Licence Ouverte 2.0 (Etalab)" && /etalab/.test(g.licence_url) &&
+    g.features.some(function (f) { return f.properties.altitude_sol_m === -2.5 && f.geometry.coordinates[0] > 2 && f.geometry.coordinates[1] > 46; }), g.features[0]);
+  await p.waitForTimeout(400);
+  await p.click(".kta-soussol-liste .kta-soussol-ligne");
+  await p.waitForTimeout(700);
+  verif("toucher une ligne : liste fermée, sa fiche ouverte, aucune requête", !await vu(p, LISTE) && await vu(p, FICHE) && s.n() === n);
+  await fermer(s);
+
+  console.log("— S15 : volume maximal —");
+  s = await ouvrir(navig, { taille: { width: 1024, height: 1366 }, tactile: true }); p = s.page;
+  s.etat.reponse = { maximum: true };
+  await parTuile(p);
+  await chercher(p, "46.5, 2.5", 1);
+  // Repères ajoutés par image affichée : posés d'un coup, plusieurs centaines figent l'écran d'une tablette.
+  await p.evaluate(function () {
+    window.__lots = [0];
+    const tour = function () { window.__lots.push(0); requestAnimationFrame(tour); };
+    requestAnimationFrame(tour);
+    new MutationObserver(function (l) {
+      l.forEach(function (m) { m.addedNodes.forEach(function (x) { if (x.classList && x.classList.contains("kta-soussol-pt")) window.__lots[window.__lots.length - 1]++; }); });
+    }).observe(document.getElementById("ktaOsmHomeMap"), { childList: true, subtree: true });
+  });
+  await fini(p);
+  await p.waitForTimeout(1500);
+  const poids = function () {
+    return p.evaluate(function () {
+      const t = Array.from(document.querySelectorAll(".kta-soussol-pt")), images = new Set();
+      let somme = 0, lourds = 0;
+      t.forEach(function (e) {
+        const b = e.querySelector("b"), r = e.querySelector(".kta-soussol-groupe");
+        somme += b ? Number(b.textContent.replace(/\D/g, "")) : 1;
+        if (!r) return;
+        const st = getComputedStyle(r);
+        images.add(st.backgroundImage);
+        if (st.boxShadow !== "none" || /gradient/.test(st.backgroundImage)) lourds++;
+      });
+      const m = document.getElementById("ktaOsmHomeMap").getBoundingClientRect();
+      return { n: t.length, somme: somme, lourds: lourds, images: images.size, lot: Math.max.apply(null, window.__lots), place: Math.round(m.width * m.height / (44 * 44)), etat: window.KtaSousSolCarte.etat().marqueurs };
+    });
+  };
+  const v = await poids(), e = await lireEtat(p);
+  verif("cinq pages lues, dites tronquées, aucun point perdu au regroupement", e.res.couches.forages.n === 5000 && e.res.couches.forages.tronque && e.res.objets.length === 7400 && v.somme === 7400, { s: v.somme, c: e.res.couches });
+  verif("repères bornés par la place à l'écran, posés cent par image au plus", v.n < v.place && v.n === v.etat && v.lot <= 100, v);
+  verif("pastilles en images partagées : ni dégradé ni ombre repeints à chaque image", v.lourds === 0 && v.images < 120, v);
+  await p.evaluate(function () { window.__lots = [0]; });
+  await p.mouse.move(512, 500);
+  await p.mouse.wheel(0, -120);
+  await p.waitForTimeout(1500);
+  const w = await poids();
+  verif("zoom : mêmes bornes", w.n < w.place * 1.7 && w.n > 50 && w.n === w.etat && w.lot <= 100, w);
+  await p.click(".kta-soussol-case[data-g='liste']");
+  await p.waitForTimeout(400);
+  verif("liste du volume maximal : cent lignes dans la page", await p.evaluate(function () { return document.querySelectorAll(".kta-soussol-liste .kta-soussol-ligne").length; }) === 100);
+  await fermer(s);
+}
+
+async function avecPlanCale(navig, fermer) {
+  console.log("— S12 : avec un plan calé —");
+  const s = await ouvrir(navig, { ls: { [CLE]: "1" } }), p = s.page;
+  await caler(p);
   verif("bouton de la carte visible au PC", await vu(p, "#ktaOsmHomeSousSolBtn") && await vu(p, "#ktaOsmHomePlanSelect"));
   await p.click("#ktaOsmHomeSousSolBtn");
   await attendre(p, function () { return !!window.KtaSousSolCarte.etat().visee; }, 5000);
@@ -650,7 +880,8 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs); await s.ctx.close(); };
-  for (const partie of [envoiEtResultats, coupuresEtTransparence, avecPlanCale, ecrans]) {
+  for (const partie of [envoiEtResultats, coupuresEtTransparence, avecPlanCale, icone, resultats, ecrans]) {
+    if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }
   verif("aucune erreur de page ni clé de texte manquante", erreurs.length === 0, erreurs.slice(0, 4));

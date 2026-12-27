@@ -6,17 +6,19 @@
  */
 /* eslint-disable no-console */
 // check-sous-sol.js — garde-fou BLOQUANT de l'outil Sous-sol (js/sousSolDonnees.js, moteur ; js/sousSolFiches.js,
-// js/sousSolCarte.js et js/sousSolPlan.js, interfaces).
+// js/sousSolResultats.js, js/sousSolCarte.js et js/sousSolPlan.js, interfaces).
 // L'outil envoie une zone cherchée au BRGM et à l'IGN : la promesse tient à ce qu'AUCUNE requête ne parte sans un geste
 // de recherche ni après un refus, et à ce que chaque domaine soit dit avant. Le moteur est EXÉCUTÉ (faux navigateur, fetch espionné), pas relu au grep :
 //   1. une seule porte : un seul fetch dans le moteur, aucun dans l'interface, domaines écrits nulle part ailleurs ;
-//   2. zéro requête : Mode Développeur éteint, incognito, case décochée ; clé absente = allumé, refus jamais réécrasé ;
-//   3. les deux valeurs de OUVERT_A_TOUS ;
+//   2. zéro requête : outil réservé et Mode Développeur éteint, incognito, case décochée ; clé absente = allumé, refus
+//      jamais réécrasé ;
+//   3. les deux valeurs de OUVERT_A_TOUS ; ouvert, aucun texte ne le dit réservé au Mode Développeur ;
 //   4. coupure qui abandonne les requêtes en vol ;
 //   5. décodage (octets invalides), pages, couche en panne, saisie d'un point ;
 //   5 bis. zone d'un plan : élargie, calée sur la grille, la même pour deux plans voisins, jamais l'emprise ; altitude
 //      arrondie ; zones gardées qui couvrent ou non un plan ; l'interface du plan ne demande que cette zone ;
 //   5 ter. altitude : celle du BRGM si elle tient debout, sinon l'IGN au toucher d'un bouton, jamais à l'ouverture ;
+//   5 quater. liste et fichiers : tri, source et licence, formule neutralisée, plan jamais situé ; repères sans dégradé ni ombre ;
 //   6. domaines cités par les interfaces avant l'envoi, la case, la fenêtre de transparence, NETWORK_AUDIT.md et les trois CSP.
 "use strict";
 
@@ -28,14 +30,17 @@ const t = function (n, c, d) { console.log((c ? "✅ " : "❌ ") + n + (c || d =
 const lire = function (p) { return fs.readFileSync(p, "utf8"); };
 const code = function (s) { return s.replace(/^[ \t]*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""); };
 
-const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js"), FICHES = lire("js/sousSolFiches.js"), PLAN = lire("js/sousSolPlan.js");
+const MOTEUR = lire("js/sousSolDonnees.js"), CARTE = lire("js/sousSolCarte.js"), FICHES = lire("js/sousSolFiches.js"), PLAN = lire("js/sousSolPlan.js"),
+  RESULTATS = lire("js/sousSolResultats.js");
+const CONSTANTE = /const OUVERT_A_TOUS = (true|false);/;
+const OUVERT = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = true;"), RESERVE = MOTEUR.replace(CONSTANTE, "const OUVERT_A_TOUS = false;");
 const DOMAINES = ["geoservices.brgm.fr", "data.geopf.fr"];
 
 // ── 1. Une seule porte ──────────
 const RESEAU = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|new\s+EventSource|\.src\s*=/g;
 t("un seul appel réseau dans le moteur", (code(MOTEUR).match(RESEAU) || []).length === 1, code(MOTEUR).match(RESEAU));
 t("l'appel réseau passe d'abord la porte", /async function _requete\([^)]*\)\s*\{\s*_porte\(\);/.test(MOTEUR));
-t("aucun appel réseau dans les interfaces", !code(CARTE + FICHES + PLAN).match(RESEAU));
+t("aucun appel réseau dans les interfaces", !code(CARTE + FICHES + PLAN + RESULTATS).match(RESEAU));
 const AILLEURS = fs.readdirSync("js").filter(function (f) { return f.endsWith(".js"); }).filter(function (f) {
   return f !== "sousSolDonnees.js" && f !== "networkAudit.js" && code(lire("js/" + f)).indexOf("geoservices.brgm.fr") >= 0;
 });
@@ -94,7 +99,7 @@ const point = function (i, extra) {
 (async function () {
   // ── 2. Zéro requête ──────────
   const REFUS = [
-    ["Mode Développeur éteint, case pourtant cochée", { dev: false, cle: "1" }, "service"],
+    ["outil réservé, Mode Développeur éteint, case pourtant cochée", { source: RESERVE, dev: false, cle: "1" }, "service"],
     ["incognito, case pourtant cochée", { dev: true, incognito: true, cle: "1" }, "incognito"],
     ["case décochée", { dev: true, cle: "0" }, "coupe"]
   ];
@@ -113,14 +118,27 @@ const point = function (i, extra) {
 
   // ── 3. Ouvert à tous ou non ──────────
   t("constante OUVERT_A_TOUS lisible (une seule)", (MOTEUR.match(/const OUVERT_A_TOUS = (true|false);/g) || []).length === 1);
-  const OUVERT = MOTEUR.replace(/const OUVERT_A_TOUS = (true|false);/, "const OUVERT_A_TOUS = true;");
-  const RESERVE = MOTEUR.replace(/const OUVERT_A_TOUS = (true|false);/, "const OUVERT_A_TOUS = false;");
   t("outil réservé : service fermé sans Mode Développeur, ouvert avec",
     monter({ source: RESERVE, dev: false }).S.enService() === false && monter({ source: RESERVE, dev: true }).S.enService() === true);
   m = monter({ source: OUVERT, dev: false, cle: "0" });
   const codes = await tout(m);
   t("outil ouvert à tous : service ouvert sans Mode Développeur, la case coupe toujours",
     m.S.enService() === true && m.urls.length === 0 && codes[0] === "coupe", codes);
+  // Ouvert, un texte qui le dit réservé envoie chercher un réglage inutile, et fait mentir la transparence réseau.
+  if (/const OUVERT_A_TOUS = true;/.test(MOTEUR)) {
+    const DEV = /mode d[ée]veloppeur|developer mode|modo desarrollador/i, SOL = /sous-sol|subsurface|subsuelo/i;
+    const reserves = [];
+    ["fr", "en", "es"].forEach(function (l) {
+      const d = JSON.parse(lire("lang/" + l + ".json"));
+      Object.keys(d).forEach(function (k) { if (DEV.test(d[k]) && SOL.test(d[k])) reserves.push(l + " " + k); });
+    });
+    ["index.html", "js/networkAudit.js", "CLAUDE.md", "docs/applications/NETWORK_AUDIT.md", "docs/applications/AI_CONTEXT.md",
+      "docs/applications/README_USER.md", "docs/applications/README_USER.en.md", "docs/applications/README_USER.es.md"].forEach(function (f) {
+      // Même phrase : une ligne de guide peut citer l'outil et, plus loin, un autre usage du Mode Développeur.
+      lire(f).split(/[.;:]\s|\n\s*\n/).forEach(function (p) { if (DEV.test(p) && SOL.test(p)) reserves.push(f + " : " + p.trim().slice(0, 60)); });
+    });
+    t("outil ouvert à tous : aucun texte ne le dit réservé au Mode Développeur", !reserves.length, reserves);
+  }
 
   // ── 3 bis. Centre d'une ville : la mairie du même nom, jamais une annexe ──────────
   const mairies = function (l) {
@@ -156,12 +174,12 @@ const point = function (i, extra) {
   let fin = await p;
   t("case décochée en cours de route : requêtes abandonnées, aucune nouvelle",
     parties === 4 && m.etat.abandons === 4 && m.urls.length === 4 && fin !== "ok", { parties: parties, abandons: m.etat.abandons, fin: fin });
-  m = monter({ dev: true, cle: "1", reponse: function () { return null; } });
+  m = monter({ source: RESERVE, dev: true, cle: "1", reponse: function () { return null; } });
   p = m.S.chercher(ZONE).then(function () { return "ok"; }, function (e) { return e.code; });
   await new Promise(function (r) { setTimeout(r, 10); });
   m.etat.dev = false; m.win.dispatchEvent({ type: "kta:modeDevChange" });
   fin = await p;
-  t("Mode Développeur éteint en cours de route : requêtes abandonnées", m.etat.abandons === 4 && fin !== "ok", { abandons: m.etat.abandons, fin: fin });
+  t("outil réservé, Mode Développeur éteint en cours de route : requêtes abandonnées", m.etat.abandons === 4 && fin !== "ok", { abandons: m.etat.abandons, fin: fin });
 
   // ── 5. Données ──────────
   const dec = monter({ dev: true }).S.decoder;
@@ -228,8 +246,28 @@ const point = function (i, extra) {
   const zsol = ["101.5", "0", "", null, "-99999", "99999", "-2,5"].map(function (z) { return m.S.convertir("forages", point(1, { zsol: z })).sol; });
   t("altitude du BRGM : gardée si elle tient debout, sinon « non fournie »", JSON.stringify(zsol) === "[101.5,null,null,null,null,null,-2.5]", zsol);
   t("altitude de l'IGN : un seul appel, dans le toucher du bouton ; pas de bouton si le BRGM la donne",
-    (code(FICHES + CARTE + PLAN).match(/S\.altitude\(/g) || []).length === 1 &&
+    (code(FICHES + CARTE + PLAN + RESULTATS).match(/S\.altitude\(/g) || []).length === 1 &&
     /b\.addEventListener\("click", function \(e\) \{[^}]*S\.altitude\(/.test(code(FICHES)) && /\(connue \? "" : /.test(FICHES));
+
+  // ── 5 quater. Liste, fichiers, repères ──────────
+  const f4 = { window: { KtaSousSol: m.S, KtaSousSolFiches: { t: function (k) { return k; }, ico: String, nb: String, nomDe: function (o) { return o.nom; },
+    virgule: function () { return ","; }, urlLicence: function () { return "https://licence"; } } } };
+  vm.runInNewContext(RESULTATS, f4);
+  const R = f4.window.KtaSousSolResultats, res4 = { date: "2026-01-02T03:04:05.000Z" };
+  const o4 = [["loin", 46.51, 12, "x"], ["près", 46.5001, null, "@SUM(A1)"], ["milieu", 46.505, 80, "-1+1"]].map(function (x) {
+    return m.S.convertir("forages", { geometry: { type: "Point", coordinates: [-2.5, x[1]] }, properties: { bss_id: x[0], lieu_dit: x[3], prof_atteinte: x[2], zsol: "-3.5" } });
+  });
+  const ordre = function (tri) { return R.trier(o4, { lat: 46.5, lon: -2.5 }, tri).map(function (x) { return x.o.id; }).join(); };
+  t("tri : par distance, puis par profondeur (inconnue à la fin)", ordre("distance") === "près,milieu,loin" && ordre("profondeur") === "milieu,loin,près", [ordre("distance"), ordre("profondeur")]);
+  const c4 = R.csv(R.trier(o4, { lat: 46.5, lon: -2.5 }, "distance"), res4).split("\r\n");
+  t("CSV : formule neutralisée, nombre négatif intact, source, licence et date par ligne", /;'@SUM\(A1\);/.test(c4[1]) && /;'-1\+1;/.test(c4[2]) &&
+    [1, 2, 3].every(function (i) { return /;-2,5;.*;-3,5;/.test(c4[i]) && /;BRGM;Licence Ouverte 2\.0 \(Etalab\);https:\/\/licence;2026-01-02$/.test(c4[i]); }), c4);
+  const sansD = o4.map(function (o) { return { o: o }; });
+  t("fichier d'un plan : aucune distance, ni colonne ni propriété", !/distance/.test(R.csv(sansD, res4)) && !/distance/.test(JSON.stringify(R.geojson(sansD, res4))) &&
+    /ctx\.secteur \? _coches\(ctx, ctx\.secteur\)\.map\(function \(o\) \{ return \{ o: o \}; \}\)/.test(RESULTATS) && /secteur: _res\.objets/.test(PLAN));
+  t("le texte partagé d'une fiche ne porte pas les niveaux du plan", !/niveaux/.test(FICHES.slice(FICHES.indexOf("function texteFiche"), FICHES.indexOf("function urlLicence"))));
+  const css = lire("css/style.css"), regle = css.slice(css.indexOf(".kta-soussol-groupe {"), css.indexOf(".kta-soussol-cercle"));
+  t("pastille d'un groupe : une image, ni dégradé ni ombre à repeindre", regle.length > 50 && !/gradient|box-shadow|filter/.test(regle + (FICHES.match(/kta-soussol-groupe" style="[^"]*/) || [""])[0]));
 
   // ── 6. Domaines dits partout ──────────
   ["fr", "en", "es"].forEach(function (l) {
@@ -246,7 +284,9 @@ const point = function (i, extra) {
       ["service", "incognito", "coupe", "horsligne", "csp", "delai", "reseau", "http", "reponse", "annule", "stockage"].map(function (i) { return "err." + i; }),
       ["glissement", "eboulement", "coulee", "effondrement", "erosion"].map(function (i) { return "mvt." + i; }),
       ["indicatif", "position", "absence", "decision", "acces", "doublon"].map(function (i) { return "avert." + i; }),
-      (FICHES.match(/_ligne\("(\w+)"/g) || []).map(function (x) { return "fiche." + x.slice(8, -1); })
+      ["court", "gardee"].map(function (i) { return "avert." + i; }), ids.map(function (i) { return "court." + i; }),
+      ["distance", "profondeur"].map(function (i) { return "res.tri." + i; }),
+      ((FICHES.slice(FICHES.indexOf("function _lignes"), FICHES.indexOf("function _corpsFiche"))).match(/\["(\w+)", /g) || []).map(function (x) { return "fiche." + x.slice(2, -3); })
     ).filter(function (k) { return !d["soussol." + k]; });
     t(l + " : toutes les clés composées existent", manque.length === 0, manque);
   });
