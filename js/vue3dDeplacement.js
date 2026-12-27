@@ -140,6 +140,7 @@
       e.ov.appendChild(b);
       e.bandeauNiveau = b;
     }
+    e.bandeauNiveau.classList.remove("kta-v3d-bandeau-phrase");
     e.bandeauNiveau.textContent = _t("vue3d.niveauBandeau", { n: _fmtNiveau(e.niveau) });
     e.bandeauNiveau.hidden = false;
     e.bandeauNiveauFin = performance.now() + GESTE.bandeau;

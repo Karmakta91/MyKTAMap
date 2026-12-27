@@ -13389,6 +13389,31 @@ async function sectionRecherche3D(nav) {
       bb.actif === 0 && bb.trackerNiveau === 0 && JSON.stringify(bb.tracker) === JSON.stringify(a0.tracker),
     nom + "POI du −1 : la vue reste au 0 et à sa place, tournée vers lui, bandeau « " + bb.texteAutre + " », sa " +
       "fiche ; niveau actif et tracker au 0", bb);
+    // La phrase tient dans l'écran d'un téléphone, à la taille d'un texte, dans les trois langues.
+    const phrase = [];
+    for (const lg of ["fr", "en", "es"]) {
+      for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+        await page.setViewportSize(vp);
+        phrase.push(await page.evaluate(async function (l) {
+          const b = document.querySelector("#kta-vue3d .kta-v3d-bandeau-niveau");
+          const d = await (await fetch("lang/" + l + ".json")).json();
+          const cache = b.hidden, texte = b.textContent;
+          b.hidden = false;
+          b.textContent = d["vue3d.rechercheAutreNiveau"].replace("{n}", "−1").replace("{ici}", "+1");
+          const r = b.getBoundingClientRect();
+          const m = { l: l, vw: innerWidth, x: Math.round(r.left), d: Math.round(r.right), h: Math.round(r.height),
+            police: parseFloat(getComputedStyle(b).fontSize), coupe: b.scrollWidth > b.clientWidth + 1 };
+          b.textContent = texte; b.hidden = cache;
+          return m;
+        }, lg));
+      }
+    }
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.waitForTimeout(300);
+    verifier(phrase.length === 6 && phrase.every(function (m) {
+      return m.x >= 8 && m.d <= m.vw - 8 && m.police <= 16 && m.h <= 64 && !m.coupe;
+    }), nom + "téléphone (390 et 320 px) : la phrase de l'autre niveau tient dans l'écran, en petit, dans les trois langues",
+      phrase);
 
     // 5. Tracé, zone, structure : fiche de l'objet comme un toucher, caméra tournée vers son milieu, place gardée.
     const obj = {};

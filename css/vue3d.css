@@ -488,6 +488,12 @@ html.kta-vue3d-ouverte .kta-racc-bandeau.kta-iti-alt-haut { top: var(--kta-v3d-s
   pointer-events: none; white-space: nowrap;
 }
 .kta-v3d-bandeau-niveau[hidden] { display: none; }
+/* La phrase « Au niveau n : la vue reste au niveau m » (vue3dInterface.js > _annoncerAutreNiveau) : taille d'un texte,
+   à la ligne si elle ne tient pas. À la taille de « Niveau n », elle débordait d'un écran de téléphone. */
+.kta-v3d-bandeau-niveau.kta-v3d-bandeau-phrase {
+  width: max-content; max-width: calc(100% - 20px); box-sizing: border-box; padding: 8px 14px; border-radius: 12px;
+  border-width: 1px; font-size: 14px; font-weight: 600; line-height: 1.35; white-space: normal; text-align: center;
+}
 
 /* Dessin depuis la vue d'édition (vue3dOutils.js > _monterOutils) : ▾ 🗺️ 🧭 📐 ✏️ 🛣️ ⬛ 🏛️, les boutons de la barre de droite 2D
    (.leaflet-bar a, leur taille et leurs états : style.css), en colonne à droite, au milieu. Le panneau d'un groupe

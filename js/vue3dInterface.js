@@ -853,6 +853,7 @@
     const e = _e;
     _annoncerNiveau();
     if (!e.bandeauNiveau) return;
+    e.bandeauNiveau.classList.add("kta-v3d-bandeau-phrase");
     e.bandeauNiveau.textContent = _t("vue3d.rechercheAutreNiveau", { n: _fmtNiveau(n), ici: _fmtNiveau(e.niveau) });
     e.bandeauNiveauFin = performance.now() + 2 * GESTE.bandeau;
   }
