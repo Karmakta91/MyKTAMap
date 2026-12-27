@@ -1,6 +1,6 @@
 # Étude — outil « Sous-sol » (données publiques autour d'un lieu)
 
-> Décisions de KARMA du 26/12/2026, services retenus et limites connues. L'état du code vit dans
+> Décisions de KARMA des 26 et 27/12/2026, services retenus et limites connues. L'état du code vit dans
 > `docs/architecture/vue-osm.md` § Outil Sous-sol ; ce document dit pourquoi, et ce qui reste.
 
 ## Le besoin
@@ -11,7 +11,8 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 
 ## Décisions
 
-1. **Trois entrées** : la carte de l'accueil, une tuile dans les Outils de l'accueil, qui ouvre la même carte, et le
+1. **Trois entrées** : la carte de l'accueil (l'icône seule, visible aussi au téléphone ; un bouton portant son nom a été
+   essayé puis écarté le 27/12/2026), une tuile dans les Outils de l'accueil, qui ouvre la même carte, et le
    panneau « Fond de carte » d'un plan ouvert (lot 2).
 2. **Recherche** : l'endroit affiché d'abord, directement depuis la carte (« Chercher ici », cercle montré, rayon de 1,
    3 ou 5 km) ; ville (IGN) ou point GPS (point, virgule ou degrés-minutes-secondes) par la loupe. La recherche en ligne
@@ -23,13 +24,24 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
    rien ne part sans une recherche ou une altitude demandée, et ce qui part, à qui, se lit avant de toucher le bouton.
    Décochée = aucune requête, l'outil le dit et ne montre que les zones gardées ; le refus n'est jamais réécrasé.
    Incognito = aucune requête.
-5. **Mode Développeur seulement** tant que l'outil n'a pas été essayé sur appareil et que les serveurs n'ont pas la
-   CSP : une constante, `js/sousSolDonnees.js > OUVERT_A_TOUS`.
+5. **Ouvert à tous** (décision du 27/12/2026, CSP posée sur les trois sites). Une constante, `js/sousSolDonnees.js >
+   OUVERT_A_TOUS`, le remet au Mode Développeur seul si un service ferme ou change ses règles.
 6. **Avertissement** avant le premier envoi et sur tout résultat (zone vide et zone gardée comprises), et
-   transparence technique à jour partout où l'app dit ce qu'elle contacte.
+   transparence technique à jour partout où l'app dit ce qu'elle contacte. Une seule ligne au téléphone (décision du
+   27/12/2026) : « 27/12 11:57 · Indicatif, incomplet · En savoir plus » avec des résultats (l'année en plus si ce n'est
+   pas l'année en cours), « Gardée le 27/12 · Indicatif, incomplet · En savoir plus » pour une zone gardée, « Indicatif,
+   incomplet · En savoir plus » sans résultat. Toute la ligne se touche ; son libellé accessible et la fenêtre portent
+   le texte entier et la date complète. Une recherche qui ne trouve **aucun point** garde la phrase entière à l'écran :
+   c'est là que « aucun point ne veut pas dire aucun danger » protège.
 7. **Licence affichée** partout où une donnée s'affiche, comme pour OpenStreetMap et l'IGN (§ Licences).
 8. **Altitude du sol** : celle du BRGM s'affiche dans la fiche. Quand il ne la donne pas, un bouton la demande à l'IGN ;
    jamais de requête à l'ouverture d'une fiche.
+9. **Après une recherche** (QCM du 27/12/2026) : un résumé (le plus proche, le plus profond, le total) et une liste
+   triée ; une fiche se copie et se partage ; les points s'enregistrent en CSV ou en GeoJSON, calques cochés seulement.
+   Écartés : ajouter un point au plan comme POI, montrer d'office les zones gardées.
+10. **Profondeur face aux niveaux** (même QCM) : sur un plan, la fiche d'un forage dit entre quels niveaux il s'arrête,
+    ordre de grandeur annoncé. Seulement si la profondeur des niveaux a été saisie : les valeurs que le Générateur
+    propose d'office ne comptent pas, situer un forage sur une valeur supposée serait pire que se taire.
 
 ## Mode plan (lot 2)
 
@@ -40,6 +52,8 @@ ou de l'endroit affiché, **sans avoir de plan calé, ni même de plan**.
 - **Points posés sur le plan**, quel que soit le niveau ouvert : ils sont en surface, l'outil ne les rattache à aucun
   niveau. Leur place dépend du calage, l'avertissement le dit.
 - **Consultation seule** : rien dans la session, les exports, l'itinéraire ni la 3D ; tout s'oublie en quittant le plan.
+- **Le fichier ne situe pas le plan** : il contient tous les points du secteur demandé, sans distance ni nom de plan.
+  Les seuls points « sur le plan », ou leur distance à son centre, en dessineraient l'emprise. La fenêtre le dit.
 - **Sous terre** : une zone gardée qui couvre le plan se rouvre d'elle-même, sans réseau, avec sa date.
 
 ## Services
@@ -87,5 +101,12 @@ Ces licences s'affichent au pied de la carte et dans la fenêtre « En savoir pl
 
 ## Ce qui reste
 
-- **Ouverture à tous** : CSP de dev et de myktamap.fr, essai sur appareil, puis `OUVERT_A_TOUS = true` et les guides.
-- Pistes non décidées : points dans les exports, profondeur des forages en regard des niveaux.
+- Essai sur appareil, accueil et mode plan : fluidité après une grosse recherche surtout.
+- **Coupe du sous-sol** (décision de KARMA du 27/12/2026, à faire **après la v2.43.1**, rien n'est codé) :
+  - une ligne tracée au doigt sur la carte, vue de profil, à plat, **sans bloc 3D** ;
+  - le relief de l'IGN en surface, les forages proches de la ligne à leur profondeur, et, sur un plan calé, ses niveaux
+    et ses galeries dessous avec l'épaisseur de terrain au-dessus ;
+  - **jamais de couches de roche interpolées** entre deux forages : l'app ne montre que ce qui a été relevé ;
+  - la carte géologique du BRGM au 1/50 000 en fond de carte : `img-src` de la CSP à compléter sur les trois serveurs ;
+  - la ligne part arrondie à l'IGN, et l'écran le dit avant l'envoi, comme pour une altitude.
+- Piste non décidée : les points dans les exports du plan.

@@ -17,7 +17,7 @@ La app **no tiene ninguna pretensión de sustituir** a los viejos mapas de papel
 ### La filosofía
 
 - 🌐 **100 % sin conexión por defecto** — la app funciona sin red una vez cargado el mapa. Puedes usarla en un avión, en el metro o a 30 m bajo tierra.
-- 🔒 **Cero telemetría** — no se llama a ningún servicio de terceros para seguirte. Las únicas peticiones externas son la comprobación de actualizaciones y, si uno de tus mapas está calibrado GPS, el fondo de la Vista mapa, OpenStreetMap o el IGN (activa por defecto, desactivable en ⚙️ Configuración): ningún dato de tus mapas sale. Se añaden, solo cuando lanzas en ella una búsqueda, el BRGM y el IGN para la herramienta **Subsuelo** (visible solo con el Modo Desarrollador), que reciben el lugar que buscas. Quien audite puede comprobarlo en `🔒 Auditoría de red`.
+- 🔒 **Cero telemetría** — no se llama a ningún servicio de terceros para seguirte. Las únicas peticiones externas son la comprobación de actualizaciones y, si uno de tus mapas está calibrado GPS, el fondo de la Vista mapa, OpenStreetMap o el IGN (activa por defecto, desactivable en ⚙️ Configuración): ningún dato de tus mapas sale. Se añaden, solo cuando lanzas en ella una búsqueda, el BRGM y el IGN para la herramienta **Subsuelo**, que reciben el lugar que buscas. Quien audite puede comprobarlo en `🔒 Auditoría de red`.
 - 📦 **Propiedad de los datos** — tus anotaciones, tus fotos y tus mediciones se guardan **localmente**, en el navegador. Nadie más que tú tiene acceso. Puedes exportarlo todo en cualquier momento (`💾 Guardar sesión`) y borrarlo todo en 2 clics (`💥 Reiniciarlo todo`).
 - 🤝 **Código abierto** — la licencia es `CC BY-NC-SA 4.0`. Puedes leer el código y auditarlo. Sin cajas negras, sin marketing.
 - ⚖️ **Discreción = respeto** — un mapa compartido de cualquier manera es un lugar debilitado. La app no contiene ningún mapa por defecto; cada usuario carga los suyos y **no debe difundirlos** más allá del círculo de confianza.
@@ -130,7 +130,7 @@ El autor puede difundir a toda la comunidad **alertas de seguridad**: incendio, 
 
 **Tus anotaciones, sesiones, mapas y datos personales se quedan en tu dispositivo: nada se envía a un servidor ni a un servicio de terceros.**
 
-La app solo contacta con su propio sitio (carga, actualizaciones, alertas, prueba de conexión) y con OpenStreetMap, o el IGN si eliges uno de sus fondos, que proporciona el fondo de la **vista mapa** — activa por defecto, se desactiva en ⚙️ Configuración. Ese servicio ve por tanto las zonas que consultas, pero ningún dato de tus mapas. La herramienta **Subsuelo** (visible solo con el Modo Desarrollador) contacta también con el BRGM y el IGN, pero solo cuando lanzas una búsqueda o pides una altitud; desde un plano, la zona enviada se amplía y se redondea. Dos casillas de ⚙️ Configuración cortan cada una su uso: **Fondos de mapa** y **Herramienta Subsuelo**.
+La app solo contacta con su propio sitio (carga, actualizaciones, alertas, prueba de conexión) y con OpenStreetMap, o el IGN si eliges uno de sus fondos, que proporciona el fondo de la **vista mapa** — activa por defecto, se desactiva en ⚙️ Configuración. Ese servicio ve por tanto las zonas que consultas, pero ningún dato de tus mapas. La herramienta **Subsuelo** contacta también con el BRGM y el IGN, pero solo cuando lanzas una búsqueda o pides una altitud; desde un plano, la zona enviada se amplía y se redondea. Dos casillas de ⚙️ Configuración cortan cada una su uso: **Fondos de mapa** y **Herramienta Subsuelo**.
 
 Para comprobarlo tú mismo: ⚙️ Configuración (pantalla de inicio) › **🔒 Privacidad y Auditoría**:
 
@@ -1002,6 +1002,20 @@ El fondo gira con el mapa orientado y se desactiva cada vez que se abre un mapa 
 - en cada línea, 5 minibotones ocultan la imagen, los puntos, los trazados, las zonas o las estructuras de ese mapa;
 - **por etiqueta**: las etiquetas compartidas por al menos dos de tus mapas georreferenciados aparecen como fichas; un clic muestra todos sus mapas, un segundo clic los retira. Más allá de 3 mapas, la app pide confirmación y los carga uno a uno (más lento en el móvil).
 
+### Herramienta Subsuelo
+
+La herramienta **Subsuelo** muestra lo que las bases públicas del BRGM conocen alrededor de un lugar, en Francia: sondeos y pozos, canteras y minas cerradas, movimientos del terreno, cavidades. Funciona sin ningún mapa tuyo.
+
+- **Abrirla**: en la pantalla de inicio, el icono **Subsuelo** del encabezado del mapa (o debajo del mensaje cuando ningún mapa está calibrado), o **Herramientas → Subsuelo**. En un mapa georreferenciado: botón **🌍** → **Subsuelo (datos BRGM)**.
+- **Buscar**: lleva el mapa al lugar deseado, elige 1, 3 o 5 km y luego **Buscar aquí**. La lupa busca una ciudad o un punto GPS. En un mapa tuyo: **Buscar alrededor del plano**. Nada sale antes de ese gesto, y lo que sale está escrito encima del botón.
+- **Leer**: un número agrupa varios puntos; tócalo para separarlos. Cada capa se marca y se desmarca. **El más cercano** y **El más profundo** llevan allí con un gesto; **Lista** muestra todos los puntos, ordenados por distancia o por profundidad: toca una línea para ir al punto y abrir su ficha.
+- **Copiar, compartir**: en la ficha de un punto, con su posición, la fuente, la licencia y la fecha.
+- **Guardar** (en la lista): un archivo para hoja de cálculo (CSV) o para mapa (GeoJSON), con las capas marcadas. ⚠️ Contiene la zona que has buscado. Desde un mapa tuyo, contiene todo el sector, sin nada del mapa.
+- **Profundidad frente a los niveles**: en un mapa cuyas profundidades de nivel has introducido, la ficha de un sondeo dice entre qué niveles se detiene. Es un orden de magnitud: no se tiene en cuenta el relieve.
+- **Bajo tierra**: el botón de guardar de la banda conserva la zona en el dispositivo; se vuelve a leer sin conexión.
+
+⚠️ Estos datos son indicativos e incompletos: ningún punto no significa ningún peligro. No dan ningún derecho de acceso ni sirven para decidir un descenso. Para desactivar la herramienta: ⚙️ Configuración → 🔒 Privacidad y Auditoría → **Herramienta Subsuelo**.
+
 ---
 
 ## 📖 Modo Historia
@@ -1704,7 +1718,7 @@ El botón **⚙️** arriba en la pantalla de inicio abre **⚙️ Configuració
   - **📔 Llevar un cuaderno de mis salidas** (activado, ver «📔 Mi cuaderno»);
   - **💾 Memorizar el mapa en la app en la primera carga** (activado);
   - **🔐 Código de acceso local** (PIN, Face ID): ver «🔭 Para ir más lejos»;
-  - **🔒 Privacidad y Auditoría**: **📋 Ver el registro de red**, **📖 ¿Qué hace la app en la red?** y la casilla **Fondos de mapa** (ver «🔴 Advertencias importantes») — la app no envía ninguno de tus datos; los únicos sitios externos que contacta son los del fondo de la Vista mapa (OpenStreetMap, o el IGN), que esta casilla desactiva, y los de la herramienta Subsuelo (solo Modo Desarrollador), que tiene su propia casilla, **Herramienta Subsuelo**;
+  - **🔒 Privacidad y Auditoría**: **📋 Ver el registro de red**, **📖 ¿Qué hace la app en la red?** y la casilla **Fondos de mapa** (ver «🔴 Advertencias importantes») — la app no envía ninguno de tus datos; los únicos sitios externos que contacta son los del fondo de la Vista mapa (OpenStreetMap, o el IGN), que esta casilla desactiva, y los de la herramienta Subsuelo, que tiene su propia casilla, **Herramienta Subsuelo**;
   - **📚 Mapas del sitio**: **🚫 No cargar los mapas del sitio al arrancar**, si solo usas tus propios mapas (tras recargar, desaparecen de la lista y de las estadísticas).
 - **🛠️ Sistema y mantenimiento**:
   - **🛠️ Modo Desarrollador**: registros detallados para copiar al informar de un problema, y herramientas técnicas — ver «🔭 Para ir más lejos»;

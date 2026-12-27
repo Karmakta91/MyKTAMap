@@ -40,11 +40,10 @@
   `qui: KARMA · action: marcher en Élevé, compteur allumé, dire si ça scintille encore et relever images/s et finesse
   · fini: Élevé validé ou réglages demandés · depuis: 26/12/2026 · taille: S · id: vue3d-rendu-enrichi`
 
-- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — lots 1 et 2 faits : carte de l'accueil, tuile Outils et
-  plan calé, Mode Développeur seulement. CSP posée sur les trois sites. Reste l'ouverture à tous (`OUVERT_A_TOUS`), après
-  un essai du mode plan sur appareil : `docs/ETUDE_SOUS_SOL.md`.
-  `qui: KARMA · action: essayer la bande de l'accueil et le mode plan sur iPhone, dire si on ouvre à tous · fini: ouvert
-  à tous · depuis: 26/12/2026 · taille: S · lot: sous-sol-plan · id: sous-sol-brgm`
+- **Outil « Sous-sol » (données publiques BRGM, altitude IGN)** — ouvert à tous, liste, fichiers et forages face aux niveaux
+  codés pour la v2.43.0 ; jamais essayé sur appareil (fluidité après une grosse recherche surtout) : `docs/ETUDE_SOUS_SOL.md`.
+  `qui: KARMA · action: sur iPad et iPhone, chercher à 5 km dans une grande ville puis glisser et zoomer, à l'accueil et
+  sur un plan calé · fini: validé sur appareil ou défauts listés · depuis: 26/12/2026 · taille: S · lot: sous-sol-ouvert · id: sous-sol-brgm`
 
 - **Tests sur dev en attente de KARMA** — échelle et colimaçon au bord du trou, remonter en Mixte (dos au trou) ;
   « Plafond sur l eau » (3 crans) ; exports sur iPhone ; eau entièrement dans un sol abaissé, à revoir sur l iPad après
@@ -79,6 +78,12 @@
   un Annuler, uid gardés, comme Recaler) pour garder leur position GPS, puis point C retiré ; l'image ne bouge pas.
   `qui: Claude · action: QCM (calques, aperçu, image, message) puis lot · fini: positions GPS
   inchangées à moins de 0,1 m, calage 2 points, checkup vert · depuis: 06/12/2026 · taille: S · id: regenerer-redresse`
+
+- **Outil Sous-sol : coupe du terrain** — décidée le 27/12/2026, à faire après la v2.43.1 : ligne tracée au doigt, relief de
+  l'IGN, forages proches à leur profondeur, niveaux d'un plan calé dessous. Contenu et limites :
+  `docs/ETUDE_SOUS_SOL.md` § Ce qui reste.
+  `qui: Claude · action: présenter une maquette et un QCM avant de coder · fini: coupe livrée ou écartée · depuis: 27/12/2026
+  · taille: L · id: sous-sol-coupe · après: sous-sol-brgm`
 
 ## Plus tard
 

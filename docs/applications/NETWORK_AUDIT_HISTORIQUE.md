@@ -8,9 +8,9 @@
 
 ## Notes par version (du plus récent au plus ancien)
 
-### v2.43.0 (outil Sous-sol à l’essai, plus de carte hors ligne)
+### v2.43.0 (outil Sous-sol, plus de carte hors ligne)
 
-**Un domaine nouveau, `geoservices.brgm.fr` (BRGM), et deux usages de plus de `data.geopf.fr` (IGN), pour l’outil Sous-sol seulement.** Il n’est visible qu’avec le Mode Développeur. Il est autorisé d’office, mais rien ne part sans une recherche ou une altitude demandée, et une case à part le coupe. Le BRGM reçoit la zone cherchée (un rectangle arrondi au millième de degré ; depuis un plan, un rectangle élargi et arrondi à environ 2 km) ; l’IGN reçoit le nom de la ville tapée et le code de la commune trouvée, ou le point dont tu demandes l’altitude (arrondi à une dizaine de mètres sur un plan). Aucune donnée de tes plans n’y part.
+**Un domaine nouveau, `geoservices.brgm.fr` (BRGM), et deux usages de plus de `data.geopf.fr` (IGN), pour l’outil Sous-sol seulement.** L’outil est ouvert à tous et autorisé d’office, mais rien ne part sans une recherche ou une altitude demandée, et une case à part le coupe. Le BRGM reçoit la zone cherchée (un rectangle arrondi au millième de degré ; depuis un plan, un rectangle élargi et arrondi à environ 2 km) ; l’IGN reçoit le nom de la ville tapée et le code de la commune trouvée, ou le point dont tu demandes l’altitude (arrondi à une dizaine de mètres sur un plan). Aucune donnée de tes plans n’y part.
 
 **Une case par usage** dans la Configuration : « Fonds de carte » (l’ancienne case « Vue carte ») et « Outil Sous-sol ». L’IGN sert aux deux, chaque case ne coupe que le sien.
 

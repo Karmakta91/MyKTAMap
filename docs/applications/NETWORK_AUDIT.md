@@ -6,7 +6,7 @@
 > **comment vérifier toi-même** que rien ne fuit, et **comment couper les sites
 > extérieurs qu'elle contacte** (les fonds de carte : OpenStreetMap, et l'IGN si
 > tu choisis un de ses fonds ; le BRGM et l'IGN quand tu lances une recherche dans
-> l'outil Sous-sol, visible seulement avec le Mode Développeur).
+> l'outil Sous-sol).
 
 ---
 
@@ -103,7 +103,7 @@ envoyé** (réponse : aucune de tes données ; pour l'outil Sous-sol, l'endroit 
 | `<origin>/ping.html` | `GET` (same-origin, body lu) | Avant un reset complet, avant un Force update, avant ouverture Vue carte | Tester Internet + santé serveur MyKTAMap (DNS / SSL / Nginx, body attendu `"OK"`) | **Aucune** (GET sans paramètres, pas de cookies via `credentials: "omit"`, same-origin) |
 | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | `GET` | Quand la **Vue carte** s'affiche pour un plan calibré GPS — widget de l'accueil (dès son chargement, sans clic), fenêtre Vue carte du Mode Secours, ou **fond OSM sous le plan** allumé à la main (bouton 🌍 du mode plan). **Active par défaut**, désactivable dans ⚙️ Configuration | Afficher les tuiles d'OpenStreetMap en fond du plan calibré GPS | **Aucune** (cookies omis, juste les coordonnées géographiques `{z}/{x}/{y}` de la tuile, anonymisé par CDN OSM) |
 | `https://data.geopf.fr/wmts?…&LAYER=…&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}` | `GET` | **Seulement si tu choisis un fond IGN** (« IGN – photos aériennes » ou « IGN – plan », dans le panneau du bouton 🌍 ou le bandeau de la Vue carte), puis aux mêmes moments que la ligne OpenStreetMap ci-dessus. Coupé par la même case **Fonds de carte** et par le mode incognito ; **jamais hors ligne** | Afficher les photos aériennes ou le plan de l'IGN (Géoplateforme) en fond du plan calibré GPS | **Aucune** (cookies omis, juste la couche et les coordonnées `{z}/{x}/{y}` de la tuile, comme pour OSM) |
-| `https://geoservices.brgm.fr/<service>?SERVICE=WFS&…&TYPENAMES=…&BBOX=…` (`<service>` = `geologie`, `odmgm` ou `risques`) | `GET` | **Outil Sous-sol seulement** (visible avec le Mode Développeur), seulement **quand tu lances une recherche** (« Chercher ici », « Chercher autour du plan », une ville, un point) : une requête par calque (4), plus une par tranche de 1 000 points (5 au plus par calque). Coupé par la case **Outil Sous-sol** et par le mode incognito | Lire les données publiques du sous-sol autour d'un lieu ou d'un plan calé : forages et puits, carrières et mines fermées, mouvements de terrain, cavités | **La zone cherchée** : un rectangle autour du centre et du rayon choisis, arrondi au millième de degré (une centaine de mètres). Sur un plan, un rectangle élargi et arrondi à environ 2 km, pas l'emprise du plan. Ni cookie, ni page d'origine détaillée, rien de tes plans |
+| `https://geoservices.brgm.fr/<service>?SERVICE=WFS&…&TYPENAMES=…&BBOX=…` (`<service>` = `geologie`, `odmgm` ou `risques`) | `GET` | **Outil Sous-sol seulement**, seulement **quand tu lances une recherche** (« Chercher ici », « Chercher autour du plan », une ville, un point) : une requête par calque (4), plus une par tranche de 1 000 points (5 au plus par calque). Coupé par la case **Outil Sous-sol** et par le mode incognito | Lire les données publiques du sous-sol autour d'un lieu ou d'un plan calé : forages et puits, carrières et mines fermées, mouvements de terrain, cavités | **La zone cherchée** : un rectangle autour du centre et du rayon choisis, arrondi au millième de degré (une centaine de mètres). Sur un plan, un rectangle élargi et arrondi à environ 2 km, pas l'emprise du plan. Ni cookie, ni page d'origine détaillée, rien de tes plans |
 | `https://data.geopf.fr/geocodage/search?q=…&type=municipality&limit=5` | `GET` | **Outil Sous-sol seulement**, quand tu cherches un nom de ville (jamais pendant la frappe) | Trouver la position de la ville | **Le texte tapé** |
 | `https://data.geopf.fr/geocodage/search?q=mairie&index=poi&citycode=…&limit=10` | `GET` | **Outil Sous-sol seulement**, juste après la ligne précédente, pour la ville retenue | Centrer la recherche sur la mairie plutôt que sur le milieu de la commune | **Le code de la commune trouvée** |
 | `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=…&lat=…` | `GET` | **Outil Sous-sol seulement**, quand tu touches « Altitude du sol » dans une fiche (le bouton n'est là que si le BRGM ne donne pas l'altitude) | Donner l'altitude du sol à ce point | **Le point touché** (5 décimales, environ 1 m ; sur un plan, 4 décimales, une dizaine de mètres) |
@@ -323,8 +323,7 @@ les touches : l'app ne contacte pas ces sites d'elle-même.
 
 L'outil **Sous-sol** montre, sur la carte de l'accueil et sur un plan géoréférencé, ce que les bases publiques connaissent autour d'un lieu :
 forages et puits, carrières et mines fermées, mouvements de terrain, cavités (BRGM), avec l'altitude du sol (IGN).
-**Il n'est visible qu'avec le Mode Développeur** pour l'instant : sans ce mode, il n'apparaît pas et ne peut rien
-envoyer.
+Il marche sans plan calé, et même sans plan.
 
 - **L'outil est autorisé d'office, mais rien ne part sans un geste de ta part.** Ouvrir l'outil, déplacer la carte,
   changer le rayon ou ouvrir une fiche n'envoie rien. Seuls une recherche ou le bouton « Altitude du sol » envoient ;
@@ -343,6 +342,9 @@ envoyer.
 - **Aux deux, comme pour toute requête** : ton adresse IP, l'en-tête standard du navigateur et l'adresse du site
   (`https://myktamap.fr`, en-tête `Origin`). Les cookies sont omis, et la réponse ne peut pas en déposer.
 - **Ce qui ne part jamais** : tes plans, tes relevés, ta session. L'outil ne lit pas ta position GPS.
+- **Copier, partager, enregistrer** : la liste, la fiche copiée ou partagée et le fichier (CSV, GeoJSON) sont fabriqués
+  sur l'appareil, sans aucune requête. Le fichier contient la zone cherchée : à qui tu l'envoies, c'est toi qui décides.
+  Depuis un plan, il contient tous les points du secteur, sans le nom du plan, ses bords ni aucune distance.
 - ⚠️ **Sur l'accueil, « Chercher ici » envoie le cercle montré par la carte.** Si elle est centrée sur un
   de tes plans, ou sur toi après « Ma position », c'est ce lieu que le BRGM reçoit. Un nom de ville envoie moins.
 - **Ce qui reste sur l'appareil** : rien d'automatique. Le bouton d'enregistrement garde une zone (lieu, date, points
@@ -435,8 +437,7 @@ carte est présent. Pour couper :
 1. **Page d'accueil → ⚙️ Configuration**
 2. Section **🔒 Confidentialité & Audit**
 3. Décoche **Fonds de carte** (OpenStreetMap, ou l'IGN si tu choisis un de ses fonds)
-4. Avec le Mode Développeur, décoche aussi **Outil Sous-sol** (BRGM pour les points, IGN pour les villes et les
-   altitudes). Mode Développeur éteint, la case n'est pas montrée et l'outil est coupé de lui-même
+4. Décoche aussi **Outil Sous-sol** (BRGM pour les points, IGN pour les villes et les altitudes)
 
 ⚠️ L'IGN sert aux deux usages : décocher « Fonds de carte » ne l'empêche pas de répondre à l'outil Sous-sol, et
 inversement.

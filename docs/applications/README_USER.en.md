@@ -17,7 +17,7 @@ The app has **no ambition to replace** old annotated paper maps, outings guided 
 ### The philosophy
 
 - 🌐 **100% offline by default** — the app works without a network once the map is loaded. You can launch it on a plane, in the metro, or 30 m underground.
-- 🔒 **Zero telemetry** — no third-party service is called to track you. The only outside requests are the update check and, if one of your maps is GPS-calibrated, the background of the Map view, OpenStreetMap or the IGN (on by default, can be turned off in ⚙️ Configuration): none of your map data goes out. Only when you start a search in it, the BRGM and the IGN are added for the **Subsurface** tool (visible with Developer Mode only): they receive the place you search. The auditor can verify in `🔒 Network audit`.
+- 🔒 **Zero telemetry** — no third-party service is called to track you. The only outside requests are the update check and, if one of your maps is GPS-calibrated, the background of the Map view, OpenStreetMap or the IGN (on by default, can be turned off in ⚙️ Configuration): none of your map data goes out. Only when you start a search in it, the BRGM and the IGN are added for the **Subsurface** tool: they receive the place you search. The auditor can verify in `🔒 Network audit`.
 - 📦 **Data ownership** — your annotations, your photos, your measurements are stored **locally**, in the browser. No one else has access to them. You can export everything at any time (`📤 Export`) and erase everything in 2 clicks (`💥 Reset everything`).
 - 🤝 **Open code** — the license is `CC BY-NC-SA 4.0`. You can read the code, audit it. No black box, no marketing.
 - ⚖️ **Discretion = respect** — a map shared carelessly is a weakened place. The app contains no maps by default; it is up to each user to load their own, and **not to distribute them** beyond the circle of trust.
@@ -130,7 +130,7 @@ The author can broadcast **safety alerts** to the whole community: fire, access 
 
 **Your annotations, sessions, maps and personal data stay on your device: nothing is sent to a server or to a third-party service.**
 
-The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool (visible with Developer Mode only) also contacts the BRGM and the IGN, but only when you start a search or ask for an elevation; from a map, the area sent is enlarged and rounded. Two boxes in ⚙️ Configuration each turn off their own use: **Basemaps** and **Subsurface tool**.
+The app only contacts its own site (loading, updates, alerts, connection test) and OpenStreetMap, or the IGN if you pick one of its backgrounds, which serves the background of the **Map view** — on by default, can be turned off in ⚙️ Configuration. That service therefore sees the areas you look at, but none of your map data. The **Subsurface** tool also contacts the BRGM and the IGN, but only when you start a search or ask for an elevation; from a map, the area sent is enlarged and rounded. Two boxes in ⚙️ Configuration each turn off their own use: **Basemaps** and **Subsurface tool**.
 
 To check it yourself: ⚙️ Configuration (home screen) › **🔒 Privacy & Audit**:
 
@@ -1002,6 +1002,20 @@ The background turns with the oriented map and is off every time a map opens (th
 - on each row, 5 mini-buttons hide the image, points, paths, zones or structures of that map;
 - **by label**: the labels shared by at least two of your georeferenced maps appear as chips; one click shows all their maps, a second one removes them. Beyond 3 maps, the app asks for confirmation and loads them one by one (slower on mobile).
 
+### Subsurface tool
+
+The **Subsurface** tool shows what the BRGM's public databases know around a place, in France: boreholes and wells, closed quarries and mines, ground movements, cavities. It works without any map.
+
+- **Open it**: on the home screen, the **Subsurface** icon of the map banner (or under the message when no map is calibrated), or **Tools → Subsurface**. On a georeferenced map: **🌍** button → **Subsurface (BRGM data)**.
+- **Search**: move the map to the place you want, pick 1, 3 or 5 km, then **Search here**. The magnifier looks for a town or a GPS point. On a map: **Search around the map**. Nothing goes out before that tap, and what goes out is written above the button.
+- **Read**: a number groups several points; tap it to separate them. Each layer can be ticked and unticked. **Nearest** and **Deepest** take you there in one tap; **List** shows every point, sorted by distance or by depth: tap a row to go to the point and open its details.
+- **Copy, share**: in a point's details, with its position, the source, the licence and the date.
+- **Save** (in the list): a file for a spreadsheet (CSV) or for a map (GeoJSON), with the ticked layers. ⚠️ It contains the area you searched. From a map, it contains the whole district, and nothing from the map.
+- **Depth against the levels**: on a map whose level depths you have entered, a borehole's details say between which levels it stops. It is a rough idea: the relief is not taken into account.
+- **Underground**: the save button of the band keeps the area on the device; it can be read again offline.
+
+⚠️ This data is indicative and incomplete: no point does not mean no danger. It gives no right of access and is not meant for deciding on a descent. To turn the tool off: ⚙️ Configuration → 🔒 Privacy & Audit → **Subsurface tool**.
+
 ---
 
 ## 📖 Story Mode
@@ -1704,7 +1718,7 @@ The **⚙️** button at the top of the home screen opens **⚙️ Configuration
   - **📔 Keep a logbook of my outings** (on, see “📔 My logbook”);
   - **💾 Store the map in the app on first load** (on);
   - **🔐 Local access code** (PIN, Face ID): see “🔭 Going further”;
-  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **Basemaps** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool (Developer Mode only), which has its own box, **Subsurface tool**;
+  - **🔒 Privacy & Audit**: **📋 View the network log**, **📖 What does the app do on the network?** and the **Basemaps** box (see “🔴 Important warnings”) — the app sends none of your data; the only outside sites it contacts are those of the Map view's background (OpenStreetMap, or the IGN), which this box turns off, and those of the Subsurface tool, which has its own box, **Subsurface tool**;
   - **📚 Site maps**: **🚫 Don't load the site's maps on startup**, if you only use your own maps (after a reload, they disappear from the list and the statistics).
 - **🛠️ System & maintenance**:
   - **🛠️ Developer Mode**: verbose logs to copy when reporting a problem, plus technical tools — see “🔭 Going further”;
