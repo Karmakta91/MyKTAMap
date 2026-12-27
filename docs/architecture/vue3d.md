@@ -49,7 +49,7 @@ Dix-huit fichiers, chargés **tous** au premier toucher du bouton cube, dans l'o
 | `vue3dRoche.js` | Roche redessinée du rendu enrichi : textures des bancs, du grain et des formes (coups, fissures, silex), shader qui les pose, origine d'un contour (§ Roche redessinée) | 365 | 20 |
 | `vue3dMatieres.js` | Effondrement, remblai, sol et ciel du rendu enrichi : planches de tuiles, carte de passage, shaders (§ Sol, ciel, effondrement et remblai) | 468 | 30 |
 | `vue3dMacon.js` | Maçonneries du rendu enrichi : murs, parpaings, parois en pierre, blocs de pilier à bras, piédroits, margelles, bâtis après coup (§ Maçonneries irrégulières) | 691 | 41 |
-| `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
+| `vue3dOuvrages.js` | Métal rouillé et bois usé du rendu enrichi : échelles, grille, garde-corps, rampe, porte, cadre, outil (§ Métal et bois) | 499 | 30 |
 | `vue3dGravats.js` | Gravats du rendu enrichi : places permises au pied des parois, tirage, pierres, cases autour de soi (§ Gravats) | 429 | 23 |
 | `vue3dAvance.js` | Matières préparées avant d'être rencontrées : shaders compilés ensemble, textures peintes à l'arrêt (§ Matières prêtes d'avance) | 213 | 10 |
 | `vue3dMesure.js` | « Mesurer la 3D » du Mode Développeur : compteur, relevé des images en marchant, mesure cran par cran et effet par effet (§ Mesurer la 3D) | 293 | 13 |
@@ -2060,11 +2060,12 @@ cassés, arêtes abattues assise par assise.
 `js/vue3dOuvrages.js`, effet `ouvrages` du rendu enrichi : mêmes contrats. Ce qui est en fer rouille, ce qui est en bois
 s'use.
 
-- **Ce qui est concerné**, et rien d'autre : en fer, la grille d'une aération, les garde-corps des margelles, la rampe
-  d'un colimaçon, le cadre et les pentures d'une porte de cavage, le cadre d'un portail éteint, l'outil de carrier ;
-  en bois, les battants d'une porte. ⚠️ contrat (décision produit) : aucun objet de plus. Gardent leur dessin :
-  échelle scellée (l'usure y coûtait quatre fois ses triangles et un matériau, et se voyait peu), portail allumé,
-  plaque (pierre), véhicule (tôle peinte, sa propre texture), dalle d'un puits fermé, marches (pierre).
+- **Ce qui est concerné**, et rien d'autre : en fer, les échelles scellées (la matière seule, forme de tous les crans :
+  échelons ronds et montants recoupés coûtaient quatre fois ses triangles), la grille d'une aération, les garde-corps
+  des margelles, la rampe d'un colimaçon, le cadre et les pentures d'une porte de cavage, le cadre d'un portail
+  éteint, l'outil de carrier ; en bois, les battants d'une porte. ⚠️ contrat (décision produit) : aucun objet de plus.
+  Gardent leur dessin : portail allumé, plaque (pierre), véhicule (tôle peinte, sa propre texture), dalle d'un puits
+  fermé, marches (pierre).
 - **Greffe dans `vue3dObjets.js`** : `_ouvrager` donne au volume deux lots de plus (`metal`, `planches`) ; `_fer(lots,
   nom, …)` rend le lot où dessiner une pièce, celui des couleurs unies sans l'effet. Les mêmes appels dessinent donc
   l'objet simple et l'objet usé. Forme propre : `_battantUse` (planches de largeurs inégales, pied rogné, trois

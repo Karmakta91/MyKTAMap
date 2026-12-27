@@ -97,7 +97,7 @@
       if (!tx) return;
       if (_montre("ouvrages")) {
         if (v.porte) voir("planches", function () { return [_matOuvrage("planches")]; }, true);
-        if (v.porte || v.outil || v.grille || v.margelle || v.forme === "escalier" || v.forme === "portail") {
+        if (v.porte || v.outil || v.grille || v.echelons || v.margelle || v.forme === "escalier" || v.forme === "portail") {
           voir("metal", function () { return [_matOuvrage("metal")]; }, true);
         }
       } else if (v.porte) voir("porte", function () { return [_matPorte()]; }, true);

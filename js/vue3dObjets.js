@@ -2688,8 +2688,8 @@
   }
 
   // Échelle scellée contre une paroi : échelons tous les VOLUME.echelon m et deux montants, qui dépassent de
-  // VOLUME.sortie le sol où l'on sort, vu du haut comme du bas. ⚠️ contrat (décision produit) : le même dessin à tous
-  // les crans, Élevé compris.
+  // VOLUME.sortie le sol où l'on sort, vu du haut comme du bas. ⚠️ contrat (décision produit) : la même forme à tous
+  // les crans ; en Élevé, elle prend seulement la matière du fer rouillé (vue3dOuvrages.js > _fer).
   // `bornes` [bas, haut] (m, facultatif) : échelons et montants entre les deux, sans sortie.
   function _echellePuits(v, lots, Q, col, bornes) {
     const h = _e.hauteur, L = VOLUME.long, tw = -v.b + 0.12, X = v.ext || {};
@@ -2700,7 +2700,8 @@
     const yA = bornes ? bornes[0] : v.sol ? (Number.isFinite(X.bas) ? Math.min(X.bas, 0) : -L)
       : Number.isFinite(X.pied) ? Math.min(X.pied, 0) : 0;
     const yB = bornes ? bornes[1] : v.plafond ? cime + (Number.isFinite(X.haut) ? VOLUME.sortie : 0) : VOLUME.sortie;
-    const yR = bornes ? bornes[1] : v.plafond ? cime : 0, lot = lots.opaque;
+    const yR = bornes ? bornes[1] : v.plafond ? cime : 0;
+    const lot = _fer(lots, "echelle" + yA.toFixed(2), { pied: yA });
     for (let y = yA + VOLUME.echelon / 2; y <= yR; y += VOLUME.echelon) {
       _pave(lot, Q, -0.2, 0.2, tw - 0.02, tw + 0.02, y - 0.02, y + 0.02, col);
     }

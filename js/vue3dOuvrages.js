@@ -5,7 +5,7 @@
  */
 
 // vue3dOuvrages.js — effet `ouvrages` du rendu enrichi de la vue 3D (cran « Élevé » ; état : vue3dEnrichi.js) : métal
-// rouillé et bois usé (grille, garde-corps, rampe, cadre et battants d'une porte, portail éteint, outil).
+// rouillé et bois usé (échelles, grille, garde-corps, rampe, cadre et battants d'une porte, portail éteint, outil).
 // ⚠️ contrat : du dessin seulement, dans l'encombrement de l'objet simple ; obstacles, passages et cibles n'en lisent
 // rien. Aucun objet de plus : ce qui n'est pas dessiné sans l'effet ne l'est pas avec lui.
 // ⚠️ contrat (décision batterie) : deux lectures de texture par pixel, ni boucle ni lumière de plus. Ce qui varie d'un

@@ -505,7 +505,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `vue3dRoche.js` | Vue 3D : roche redessinée du rendu enrichi (Élevé) — piliers et fronts en calcaire exploité à la main : bancs à l'altitude du monde, traces d'outil, fissures rares et silex tirés d'une planche de tuiles, case par case — chargé avec `vue3d.js` |
 | `vue3dMatieres.js` | Vue 3D : effondrement, remblai, sol et ciel du rendu enrichi (Élevé) — blocs enchevêtrés, terre et cailloux à moitié enfouis, sol lissé et creusé le long des tracés, ciel bombé aux fissures rares, tirés de planches de tuiles, case par case — chargé avec `vue3d.js` |
 | `vue3dMacon.js` | Vue 3D : maçonneries du rendu enrichi (Élevé) — murs, parpaings, parois de galerie, puits, pilier à bras, arc et margelles bâtis pierre par pierre, quelques images après l'ouverture — chargé avec `vue3d.js` |
-| `vue3dOuvrages.js` | Vue 3D : métal rouillé et bois usé du rendu enrichi (Élevé) — grille, garde-corps, rampe, portes de cavage, outil de carrier — chargé avec `vue3d.js` |
+| `vue3dOuvrages.js` | Vue 3D : métal rouillé et bois usé du rendu enrichi (Élevé) — échelles, grille, garde-corps, rampe, portes de cavage, outil de carrier — chargé avec `vue3d.js` |
 | `vue3dGravats.js` | Vue 3D : gravats du rendu enrichi (Élevé) — petits cailloux et éclats de calcaire au pied des parois, jamais sur un tracé ni dans un passage — chargé avec `vue3d.js` |
 | `vue3dAvance.js` | Vue 3D : matières préparées avant d'être rencontrées (shaders compilés ensemble, textures peintes à l'arrêt), pour ne plus figer en marchant — chargé avec `vue3d.js` |
 | `vue3dMesure.js` | Vue 3D : « Mesurer la 3D » du Mode Développeur (temps d'image par cran et par effet, images en marchant, rapport à copier) — chargé avec `vue3d.js` |

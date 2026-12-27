@@ -19709,8 +19709,8 @@ async function sectionMatieres(nav) {
 // ── 68. Métal et bois du rendu enrichi (js/vue3dOuvrages.js ; KTA_V3D_SEUL=ouvrages, Chromium et WebKit) ───────────
 // Relevé FICTIF en mémoire : deux cavages fermés et une porte ouverte entre deux piliers, puits à échelons et sa
 // margelle, une sortie à échelle, deux colimaçons, aération grillagée, outil de carrier, cadre de portail éteint.
-// Exigé : Moyen et Galeries, scène et image les mêmes ; effet coupé seul, tout revient ; l'échelle garde
-// le dessin de tous les crans ; deux portes ne se ressemblent pas, les mêmes à chaque ouverture ; aucun motif d'un
+// Exigé : Moyen et Galeries, scène et image les mêmes ; effet coupé seul, tout revient ; l'échelle rouille
+// sans changer de forme (moins du double de triangles) ; deux portes ne se ressemblent pas, les mêmes à chaque ouverture ; aucun motif d'un
 // battant ne se retrouve sur l'autre ; mêmes dimensions, rien devant l'objet simple, butée et sol inchangés ; aucun
 // éclat blanc ; en marchant, pas plus de scintillement ; au repos, rien n'est refait ; mémoire bornée et rendue.
 const OUVRAGES_SCENE = function () {
@@ -19931,8 +19931,23 @@ async function sectionOuvrages(nav) {
       await effet(true);
       await image("u" + k);
       const e = await ecart("s" + k, "u" + k);
-      // L'échelle, seule dans cette vue, garde son dessin (décision produit).
-      if (k === "echelle") { verifier(e.max <= 2, nom + "échelle : le dessin de tous les crans", e); continue; }
+      if (k === "echelle") {
+        // Le volume à échelle seule le plus proche de la vue : ses triangles, effet coupé puis allumé.
+        const tri = async function () {
+          return page.evaluate(function () {
+            return window.KtaVue3D.etat().volumes.filter(function (o) { return o.echelons && !o.margelle && o.triangles; })
+              .map(function (o) { return o.triangles; });
+          });
+        };
+        const use = await tri();
+        await effet(false);
+        const simple = await tri();
+        await effet(true);
+        console.log("  📏 triangles du volume : " + simple.join(", ") + " (unie), " + use.join(", ") + " (rouillée)");
+        verifier(simple.length > 0 && use.length === simple.length &&
+          use.every(function (t, i) { return t > simple[i] && t < 2 * simple[i]; }),
+        nom + "échelle : la rouille, pas une forme de plus (moins du double de triangles)", [simple, use]);
+      }
       verifier(e.max > 25 && e.part > 0.4, nom + k + " : l'objet change", e);
       const autour = await ecart("s" + k, "u" + k, k === "cavage" ? [0, 0, 0.2, 1] : [0, 0, 1, 0.06]);
       verifier(autour.max <= 1, nom + k + " : rien ne change autour", autour);
