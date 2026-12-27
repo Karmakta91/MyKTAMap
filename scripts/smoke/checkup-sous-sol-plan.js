@@ -16,7 +16,8 @@
 //   crédits, l'un survit à l'autre · P9 rien dans la session ni les groupes du plan ; plan quitté = oublié · P10 zone
 //   gardée relue hors ligne, hors ligne sans zone, zone dans la liste de l'accueil · P11 calage modifié · P12 case
 //   décochée, incognito, outil réservé et Mode Développeur coupé en route, panne ·
-//   P13 résumé, liste, fichier sans rien du plan, profondeur d'un forage face aux niveaux · T 390 px, paysage et PC, deux thèmes.
+//   P13 résumé, liste, fichier sans rien du plan, profondeur d'un forage face aux niveaux · P14 le bas du plan passe
+//   au-dessus de la bande par un vrai glissé, limites de la carte rendues à la fermeture · T 390 px, paysage et PC, deux thèmes.
 // Usage : node scripts/smoke/checkup-sous-sol-plan.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=resultats ; CAPTURES=<dossier>)
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol)
 "use strict";
@@ -534,6 +535,92 @@ async function resultats(navig, fermer) {
   await fermer(s);
 }
 
+// Glissés vers le haut jusqu'à la butée, à la souris → bas du plan et haut de la bande à l'écran (px).
+async function buter(page) {
+  const x = Math.round(page.viewportSize().width * 0.4);
+  const centre = function () { return page.evaluate(function () { return String(window.map.getCenter()); }); };
+  let avant = null;
+  for (let i = 0; i < 30; i++) {
+    if (i % 3 === 0) { const c = await centre(); if (c === avant) break; avant = c; }
+    await page.mouse.move(x, 330);
+    await page.mouse.down();
+    for (let y = 300; y >= 90; y -= 30) await page.mouse.move(x, y);
+    await page.waitForTimeout(120);          // immobile avant de lâcher : pas d'élan
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+  }
+  await page.waitForTimeout(500);
+  return page.evaluate(function (b) {
+    const c = window.map.getContainer(), r = c.getBoundingClientRect(), e = document.querySelector(b);
+    const t = [[0, 0], [0, window.APP_CONFIG.imageWidth], [window.APP_CONFIG.imageHeight, 0],
+      [window.APP_CONFIG.imageHeight, window.APP_CONFIG.imageWidth]].map(function (q) {
+      const m = L.marker(q, { icon: L.divIcon({ className: "", iconSize: [2, 2] }) }).addTo(window.map), g = m.getElement().getBoundingClientRect();
+      window.map.removeLayer(m);
+      return g.top + 1;
+    });
+    return { bas: Math.round(Math.max.apply(null, t)), bande: Math.round(e ? e.getBoundingClientRect().top : r.bottom) };
+  }, BANDE);
+}
+async function limites(navig, fermer) {
+  console.log("— P14 : le bas du plan au-dessus de la bande —");
+  const lire = function (p) { return p.evaluate(function () { return L.latLngBounds(window.map.options.maxBounds).toBBoxString(); }); };
+  const zoomer = function (p, z) {
+    return p.evaluate(function (n) { window.map.setView([window.APP_CONFIG.imageHeight / 3, window.APP_CONFIG.imageWidth / 2], n, { animate: false }); }, z);
+  };
+  for (const t of [[390, 844], [1366, 690], [1366, 1024]]) {
+    const nom = t.join("×");
+    const s = await ouvrir(navig, { taille: { width: t[0], height: t[1] }, tactile: t[0] < 600, ls: { [CLE]: "1" } }), p = s.page;
+    const avant = await lire(p);
+    await parPanneau(p);
+    await chercher(p);
+    const mal = [];
+    const essayer = async function (etat, zooms) {
+      for (const z of zooms || [-3, -2, -1]) {
+        await zoomer(p, z);
+        const r = await buter(p);
+        if (r.bas > r.bande + 2) mal.push(etat + " z" + z + " : " + (r.bas - r.bande) + " px cachés");
+      }
+    };
+    await essayer("dépliée");
+    verif(nom + " : bande dépliée, tout le bas du plan se remonte au-dessus", !mal.length, mal);
+    await capture(p, "p14-" + nom);
+    verif(nom + " : la zone demandée ne grandit pas", await p.evaluate(function (o) {
+      const m = window.map.options.maxBounds, v = o.split(",").map(Number), z = JSON.stringify(window.KtaSousSolPlan.etat().zone);
+      window.map.options.maxBounds = L.latLngBounds([[v[1], v[0]], [v[3], v[2]]]);
+      const seule = JSON.stringify(window.KtaSousSolPlan.etat().zone);
+      window.map.options.maxBounds = m;
+      return z === seule;
+    }, avant));
+    mal.length = 0;
+    await p.click(BANDE + " [data-g='replier']");
+    await p.waitForTimeout(300);
+    await essayer("réduite");
+    verif(nom + " : bande réduite, de même", !mal.length, mal);
+    mal.length = 0;
+    await p.evaluate(function () { window.ktaRecalculerLimitesCarte(); });
+    await essayer("limites reposées", [-2]);
+    for (const a of [90, 180, 215]) {
+      await p.evaluate(function (d) { window.MapBearing.setManuel(d); }, a);
+      await essayer("tournée de " + a + "°", [-2]);
+    }
+    verif(nom + " : limites reposées par la carte, puis vue tournée, de même", !mal.length, mal);
+    verif(nom + " : glisser le plan orienté n'ouvre pas la fiche du sol", !await vu(p, "#map .leaflet-popup"));
+    await capture(p, "p14-tournee-" + nom);
+    await p.evaluate(function () { window.MapBearing.reset(); });
+    await p.waitForTimeout(300);
+    await p.click(BANDE + " [data-g='fermer']");
+    await p.waitForTimeout(300);
+    verif(nom + " : outil fermé, limites de la carte identiques à avant", await lire(p) === avant, { avant: avant, apres: await lire(p) });
+    await zoomer(p, -2);
+    const f = await buter(p), dedans = await p.evaluate(function () {
+      const c = window.map.getCenter();
+      return window.map._limitCenter(c, window.map.getZoom(), L.latLngBounds(window.map.options.maxBounds)).equals(c);
+    });
+    verif(nom + " : outil fermé, la butée d'avant", dedans, f);
+    await fermer(s);
+  }
+}
+
 async function horsLigneEtCalage(navig, fermer) {
   console.log("— P10 : zone gardée —");
   let s = await ouvrir(navig, { ls: { [CLE]: "1" } }), p = s.page;
@@ -687,7 +774,7 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs); await s.ctx.close(); };
-  for (const partie of [portes, pointsEtFiches, horsLigneEtCalage, resultats, ecrans]) {
+  for (const partie of [portes, pointsEtFiches, horsLigneEtCalage, resultats, limites, ecrans]) {
     if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }
