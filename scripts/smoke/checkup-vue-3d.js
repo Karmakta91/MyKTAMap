@@ -77,6 +77,8 @@
 // effondrement et remblai (§ 67, KTA_V3D_SEUL=matieres) : chacun chez lui, répétition, carte de passage, mémoire.
 // Métal et bois (§ 68, KTA_V3D_SEUL=ouvrages) : Moyen et Galeries identiques, dimensions et butée inchangées, deux
 // objets distincts et les mêmes à chaque ouverture, aucun motif répété, aucun éclat blanc, repos, mémoire.
+// Gravats (§ 69, KTA_V3D_SEUL=gravats) : chaque pierre au pied d'une paroi, aucune sur un tracé, l'itinéraire, un
+// passage, une zone ou une pente (et le sabotage le voit), les mêmes à chaque ouverture, repos, mémoire.
 // Mixte par côté (pilier ou front d'un seul côté, deux côtés, structure dans l'axe : parois, pans de retour, fentes
 // cherchées par rayons, collisions) ; itinéraire en ruban plein (largeur, liseré, chevrons de sens, niveau, étape,
 // 🏁) ; ronds d'intersection de
@@ -17874,9 +17876,9 @@ async function sectionRenduEnrichi(nav) {
       return page.evaluate(async function (o) { window.KtaVue3D.reglerEnrichi(o); await window.__fxImages(12); }, q);
     };
     const TOUS = { occlusion: true, textures: true, lampe: true, parois: true, macon: true, eau: true, mouille: true,
-      roche: true, eboulis: true, sol: true, ciel: true, ouvrages: true };
+      roche: true, eboulis: true, sol: true, ciel: true, ouvrages: true, gravats: true };
     const RIEN = { occlusion: false, textures: false, lampe: false, parois: false, macon: false, eau: false,
-      mouille: false, roche: false, eboulis: false, sol: false, ciel: false, ouvrages: false };
+      mouille: false, roche: false, eboulis: false, sol: false, ciel: false, ouvrages: false, gravats: false };
 
     for (const rendu of ["galerie", "mixte", "structures"]) {
       const n = nom + rendu + " : ";
@@ -20018,6 +20020,447 @@ async function sectionOuvrages(nav) {
     await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
     verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
   } finally { await t.ctx.close(); }
+}
+
+// ── 69. Gravats du rendu enrichi (js/vue3dGravats.js ; KTA_V3D_SEUL=gravats, Chromium et WebKit) ──────────────────
+// Relevé FICTIF en mémoire : couloir de 3 m bordé de roche où se suivent une eau profonde, un effondrement, un remblai,
+// un sol relevé, un sol abaissé, un puits, un colimaçon, une échelle, une porte, un arc et une galerie inclinée, un tracé
+// au milieu et un autre près de la paroi ; un couloir de 1 m et un de 1,6 m ; une salle à piliers, mur et front.
+// Exigé (toutes les pierres relues dans la géométrie, règles refaites ici) : aucune sur un tracé, sur l'itinéraire, dans
+// un passage, une zone ou une pente ; toutes au pied d'une paroi, aucune dans le couloir de 1 m ; amas et trous ; petites
+// surtout ; les mêmes à chaque ouverture et quand une paroi change ailleurs ; déjà là avant d'être vues en marchant ;
+// Moyen, Galeries et niveau noyé sans rien ; pas, visée et repos inchangés ; aucun éclat blanc ; mémoire rendue.
+// 🩸 Sabotage : règles de pose neutralisées dans le fichier servi, chacune des fautes doit être vue.
+const GRAVATS_SCENE = function () {
+  const P = window.__fxP;
+  const rect = function (x0, z0, x1, z1) { return [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)]; };
+  const pt = function (id, tag, x, z, o) {
+    return Object.assign({ uid: "pt_gr_" + id, id: id, nom: id, level: 0, tags: [tag], updatedAt: 1000 }, P(x, z), o || {});
+  };
+  const st = [[-40, 1.5, 60, 9], [-40, -9, 60, -1.5], [0, 12, 30, 19.5], [0, 20.5, 30, 28], [32, 12, 62, 19.2],
+    [32, 20.8, 62, 28], [0, -30, 4, -26], [8, -30, 12, -26], [16, -30, 20, -26], [0, -22, 4, -18], [16, -22, 20, -18]]
+    .map(function (r, i) { return { uid: "st_gr" + i, type: "pilier-1", level: 0, points: rect(r[0], r[1], r[2], r[3]) }; });
+  st.push({ uid: "st_grm", type: "mur-ligne", level: 0, points: [P(7, -20), P(13, -20)] });
+  st.push({ uid: "st_grf", type: "front-1", level: 0, points: [P(-6, -33), P(24, -33)] });
+  st.push({ uid: "st_gra", type: "arc", level: 0, points: [P(26, -1.5), P(26, 1.5)] });
+  window.setStructures(st);
+  const zn = function (type, x0, x1, o) {
+    return Object.assign({ uid: "zn_gr" + x0, type: type, level: 0, points: rect(x0, -1.5, x1, 1.5) }, o || {});
+  };
+  window.setZones([zn("eau", -36, -30, { profondeurEau: "profonde" }), zn("effondrement", -26, -22),
+    zn("remblais", -20, -16), zn("masse-sol", -14, -10, { comble: 0.3 }), zn("masse-sol", -8, -4, { comble: -0.5 })]);
+  window.setEditorPoints([pt("Puits", "jpe", 2, 0, { niveaux: [0, -1] }), pt("Vis", "jes", 8, 0, { niveaux: [0, 1] }),
+    pt("Sortie", "peo", 14, 0), pt("Porte", "cao", 20, 0)]);
+  window.__grTraces = [0, -1, 1].map(function (n) {
+    return { uid: "tr_gr" + n, type: "principal", level: n, points: [P(-40, 0), P(60, 0)] };
+  }).concat([{ uid: "tr_grb", type: "secondaire", level: 0, points: [P(44, 1.05), P(58, 1.05)] },
+    { uid: "tr_grj", type: "jonction", level: 0, fromLevel: 0, toLevel: -1, points: [P(30, 0), P(40, 0)] }]);
+  window.setRoads(window.__grTraces.slice());
+};
+// Fautes d'une liste de pierres [x, z, portée, hauteur] (m), par règle → { règle: nombre } ; `iti` : segments [x0, z0, x1, z1].
+function fautesGravats(l, iti) {
+  const f = { trace: 0, zone: 0, passage: 0, pente: 0, arc: 0, etroit: 0, milieu: 0, iti: 0, haute: 0 };
+  const axe = function (q, s) {
+    const dx = s[2] - s[0], dz = s[3] - s[1];
+    const t = Math.max(0, Math.min(1, ((q[0] - s[0]) * dx + (q[1] - s[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(q[0] - s[0] - t * dx, q[1] - s[1] - t * dz);
+  };
+  const salle = [[0, -30, 4, -26], [8, -30, 12, -26], [16, -30, 20, -26], [0, -22, 4, -18], [16, -22, 20, -18]];
+  l.forEach(function (q) {
+    const x = q[0], z = q[1], r = q[2], A = Math.abs(z) < 1.5 && x > -40 && x < 60;
+    if (axe(q, [-40, 0, 60, 0]) < 0.125 + r || axe(q, [44, 1.05, 58, 1.05]) < 0.125 + r) f.trace++;
+    if (A && [[-36, -30], [-26, -22], [-20, -16], [-14, -10], [-8, -4]].some(function (b) {
+      return x > b[0] - r && x < b[1] + r;
+    })) f.zone++;
+    if (Math.hypot(x - 2, z) < 0.9 || Math.hypot(x - 8, z) < 1.15 || Math.hypot(x - 14, z) < 0.6 ||
+      (A && Math.abs(x - 20) < 0.3)) f.passage++;
+    if (A && x > 30.5 && x < 40 && Math.abs(z) < 1) f.pente++;
+    if (A && Math.abs(x - 26) < 0.25 + r) f.arc++;
+    if (x > 0 && x < 30 && z > 19.5 && z < 20.5) f.etroit++;
+    if ((iti || []).some(function (s) { return axe(q, s) < 0.15 + r; })) f.iti++;
+    if (q[3] > 0.2 || r > 0.2) f.haute++;
+    // Loin de toute paroi : couloirs (parois en z), salle (piliers, mur en ligne et front).
+    let d = Math.min(Math.abs(Math.abs(z) - 1.5), Math.abs(Math.abs(z) - 9), Math.abs(z - 12), Math.abs(z - 28),
+      Math.abs(z - 19.5), Math.abs(z - 20.5), Math.abs(z - 19.2), Math.abs(z - 20.8), Math.abs(z + 33), Math.abs(z + 20));
+    [-40, 60, 0, 30, 32, 62].forEach(function (b) { d = Math.min(d, Math.abs(x - b)); });
+    if (z < -12) salle.forEach(function (b) {
+      d = Math.min(d, Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])));
+    });
+    if (d > 0.62 || (x > 32 && x < 62 && z > 19.2 && z < 20.8 && Math.min(z - 19.2, 20.8 - z) + r > 0.24)) f.milieu++;
+  });
+  return f;
+}
+async function sectionGravats(nav) {
+  const moteur = nav.browserType().name(), nom = "§ 69 " + (moteur === "webkit" ? "WebKit " : "");
+  console.log("§ 69 — gravats du rendu enrichi (" + moteur + ")");
+  const PLACES = [[-28, 0], [-18, 0], [-2, 0], [11, 0], [26, 0], [42, 0], [54, 0], [10, 20], [24, 20], [40, 20], [54, 20],
+    [6, -24], [14, -24], [10, -31], [22, -24]];
+  const monter = function (n) {
+    return pageNiveauxFictifs(nav, "v3d-checkup-gravats" + n, [0, -1, 1], { "0": -9, "-1": -13, "1": -5 },
+      { "0": 2.6, "-1": 2.6, "1": 2.6 }, GRAVATS_SCENE, { reducedMotion: "reduce", viewport: { width: 640, height: 440 } });
+  };
+  // Toutes les pierres de la scène, relues dans la géométrie depuis `places`, sans doublon, triées.
+  const relever = function (page, places) {
+    return page.evaluate(async function (l) {
+      const K = window.KtaVue3D, vues = new Map(), o = window.__fxP(0, 0), sc = window.APP_CONFIG.scale;
+      for (const q of l) {
+        const d = window.__fxP(q[0], q[1]);
+        K.placer(d.x, d.y, 90);
+        await window.__fxImages(26);   // une case par image
+        const g = K.etat({ gravats: true }).enrichi.gravats;
+        if (g) g.liste.forEach(function (p) {
+          const r = [p[0] - o.x / sc, p[1] - o.y / sc, p[2], p[3]].map(function (v) { return +v.toFixed(3); });
+          vues.set(r.join(","), r);
+        });
+      }
+      return Array.from(vues.values()).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    }, places);
+  };
+  const somme = function (f) { return Object.keys(f).reduce(function (s, k) { return s + f[k]; }, 0); };
+  const t = await monter("");
+  const page = t.page;
+  try {
+    await page.evaluate(function () { window.setVue3DQualite("moyen"); });
+    await page.addStyleTag({ content: ".kta-vue3d.kta-essai-nu > *:not(canvas), #kta-toasts { " +
+      "visibility: hidden !important; }" });
+    const ouvrir = function (rendu, v) {
+      return page.evaluate(async function (a) { await window.__fxOuvrir(a.v[0], a.v[1], a.v[2], 0, a.r); }, { r: rendu, v: v });
+    };
+    const aller = function (v) {
+      return page.evaluate(async function (q) {
+        const d = window.__fxP(q[0], q[1]);
+        window.KtaVue3D.placer(d.x, d.y, q[2]);
+        await window.__fxImages(16);
+      }, v);
+    };
+    const cran = function (q) {
+      return page.evaluate(async function (c) { window.KtaVue3D.reglerQualite(c); await window.__fxImages(20); }, q);
+    };
+    const effet = function (oui) {
+      return page.evaluate(async function (o) {
+        window.KtaVue3D.reglerEnrichi({ gravats: o });
+        await window.__fxImages(12);
+      }, oui);
+    };
+    const etat = function () {
+      return page.evaluate(function () {
+        const e = window.KtaVue3D.etat({ scene: true });
+        return { scene: JSON.stringify(e.scene), geo: e.geometries, tex: e.textures, enrichi: e.enrichi };
+      });
+    };
+    // Image de la vue seule, gardée dans la page sous le nom k.
+    const image = async function (k) {
+      await page.evaluate(async function () {
+        document.getElementById("kta-vue3d").classList.add("kta-essai-nu");
+        await window.__fxImages(10);
+      });
+      await page.waitForTimeout(120);
+      const b = (await page.screenshot({ type: "png" })).toString("base64");
+      await page.evaluate(async function (a) {
+        document.getElementById("kta-vue3d").classList.remove("kta-essai-nu");
+        const img = new Image();
+        await new Promise(function (ok) { img.onload = ok; img.src = "data:image/png;base64," + a.b; });
+        const c = document.createElement("canvas");
+        c.width = img.width; c.height = img.height;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        (window.__gr = window.__gr || {})[a.k] = { d: g.getImageData(0, 0, c.width, c.height).data, W: c.width };
+      }, { k: k, b: b });
+    };
+    // Points qui changent de `a` à `b` : combien, plus grand écart, et combien deviennent presque blancs.
+    const ecart = function (a, b) {
+      return page.evaluate(function (q) {
+        const A = window.__gr[q[0]].d, B = window.__gr[q[1]].d, r = { n: 0, max: 0, blancs: 0 };
+        for (let i = 0; i < A.length; i += 4) {
+          const e = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]));
+          r.max = Math.max(r.max, e);
+          if (e > 6) { r.n++; if (Math.min(B[i], B[i + 1], B[i + 2]) > 215) r.blancs++; }
+        }
+        return r;
+      }, [a, b]);
+    };
+    const AMAS = [11, 0, 60];
+
+    // 1. Moyen et Galeries : rien ; effet coupé seul, la même image que sans lui.
+    for (const rendu of ["galerie", "mixte", "structures"]) {
+      const n = nom + rendu + " : ";
+      await ouvrir(rendu, AMAS);
+      const a = await etat();
+      await image("a");
+      await cran("eleve");
+      const b = await etat();
+      if (rendu === "galerie") {
+        await image("b");
+        verifier(b.scene === a.scene && (await ecart("a", "b")).max <= 1 && !b.enrichi.gravats, n + "Élevé, scène et image identiques",
+          b.enrichi.gravats);
+      } else {
+        verifier(!!b.enrichi.gravats && b.enrichi.gravats.pierres > 100, n + "Élevé : des gravats", b.enrichi.gravats);
+        await effet(false);
+        const c = await etat();
+        verifier(!c.enrichi.gravats && c.scene === b.scene, n + "effet coupé seul : plus rien, tuiles inchangées", c.enrichi.gravats);
+        await effet(true);
+      }
+      await cran("moyen");
+      const c = await etat();
+      await image("c");
+      const d = await ecart("a", "c");
+      verifier(c.scene === a.scene && d.max <= 2, n + "retour à Moyen, scène et image identiques", [c.scene === a.scene, d]);
+      verifier(c.geo === a.geo && c.tex === a.tex && !c.enrichi.gravats && c.enrichi.programmes === 0,
+        n + "retour à Moyen, rien ne reste", [c.enrichi, a.geo, c.geo, a.tex, c.tex]);
+    }
+
+    // 2. Où sont les pierres : règles refaites sur la géométrie.
+    await cran("eleve");
+    let toutes = null;
+    for (const rendu of ["mixte", "structures"]) {
+      await ouvrir(rendu, AMAS);
+      toutes = await relever(page, PLACES);
+      const f = fautesGravats(toutes);
+      verifier(toutes.length > 300 && somme(f) === 0, nom + rendu + " : " + toutes.length +
+        " pierres, toutes au pied d'une paroi, aucune sur un tracé, dans un passage, une zone ou une pente", f);
+    }
+    const petites = toutes.filter(function (q) { return q[2] < 0.07; }).length / toutes.length;
+    verifier(petites > 0.9, nom + "petites surtout", petites);
+    // Amas et trous : le pied des parois du couloir (hors zones et passages), par demi-mètre.
+    const bacs = [];
+    [[-1.5, 1], [1.5, -1]].forEach(function (p) {
+      for (let x = 41; x < 60 - 0.5; x += 0.5) {
+        bacs.push(toutes.filter(function (q) {
+          return q[0] >= x && q[0] < x + 0.5 && (q[1] - p[0]) * p[1] > 0 && (q[1] - p[0]) * p[1] < 0.5;
+        }).length);
+      }
+    });
+    const vides = bacs.filter(function (n) { return !n; }).length / bacs.length;
+    verifier(vides > 0.15 && vides < 0.8 && Math.max.apply(null, bacs) >= 6, nom + "amas et trous, ni bordure ni semis",
+      { vides: +vides.toFixed(2), plus: Math.max.apply(null, bacs) });
+
+    // 3. Les mêmes : vue rouverte ; paroi retouchée ailleurs.
+    await ouvrir("structures", [14, -24, 90]);
+    const encore = await relever(page, PLACES);
+    verifier(JSON.stringify(encore) === JSON.stringify(toutes), nom + "vue rouverte, les mêmes pierres aux mêmes places",
+      [toutes.length, encore.length]);
+    await page.evaluate(function () {
+      const l = window.getStructures().slice();
+      window.__grAvant = l;
+      window.setStructures(l.map(function (s) {
+        return s.uid === "st_gr10" ? Object.assign({}, s, { points: s.points.map(function (p) { return { x: p.x, y: p.y - 40 }; }) }) : s;
+      }));
+      if (window.ktaSignalerDonneesPlan) window.ktaSignalerDonneesPlan();
+    });
+    await page.waitForTimeout(700);
+    const loin = function (l) { return JSON.stringify(l.filter(function (q) { return q[1] > -12; })); };
+    const bouge = await relever(page, PLACES);
+    verifier(loin(bouge) === loin(toutes) && JSON.stringify(bouge) !== JSON.stringify(toutes),
+      nom + "un pilier déplacé ne bouge pas les pierres des autres parois", [toutes.length, bouge.length]);
+    await page.evaluate(function () { window.setStructures(window.__grAvant); });
+
+    // 4. Itinéraire au ras de la paroi : les pierres s'en écartent, les autres ne bougent pas ; effacé, elles reviennent.
+    const iti = function (oui) {
+      return page.evaluate(async function (o) {
+        const P = window.__fxP;
+        window.setRoads(window.__grTraces.concat(o ? [{ uid: "tr_grit", type: "itinerary", level: 0,
+          points: [P(41, -1.2), P(59, -1.2)] }] : []));
+        window.dispatchEvent(new CustomEvent("kta:itineraireChange", { detail: { road: null } }));
+        await window.__fxImages(12);
+      }, oui);
+    };
+    const LA = [[44, 0], [54, 0]], S = [[41, -1.2, 59, -1.2]];
+    await ouvrir("structures", [44, 0, 90]);
+    const sans = await relever(page, LA);
+    await iti(true);
+    const avec = await relever(page, LA);
+    const sur = fautesGravats(sans, S).iti;
+    verifier(sur > 5 && fautesGravats(avec, S).iti === 0, nom + "itinéraire au ras d'une paroi : aucune pierre dessus", [sur, fautesGravats(avec, S)]);
+    const autres = function (l) { return JSON.stringify(l.filter(function (q) { return q[1] > 0 && q[0] > 41 && q[0] < 59; })); };
+    verifier(autres(sans) === autres(avec), nom + "les pierres de l'autre paroi ne bougent pas");
+    await iti(false);
+    verifier(JSON.stringify(await relever(page, LA)) === JSON.stringify(sans), nom + "itinéraire effacé, elles reviennent");
+    // Tracés masqués par les filtres : plus de ruban au sol, le passage reste dégagé.
+    const filtrer = function (types) {
+      return page.evaluate(async function (l) {
+        window.FilterPanel.setFilters({ roadTypes: l && new Set(l) });
+        await new Promise(function (ok) { setTimeout(ok, 600); });
+        await window.__fxImages(12);
+        return Object.assign({}, window.KtaVue3D.etat().rubans);
+      }, types);
+    };
+    const vus = await filtrer(["jonction"]);
+    const caches = await relever(page, LA);
+    verifier(!vus.principal && !vus.secondaire && caches.length > 0 && JSON.stringify(caches) === JSON.stringify(sans),
+      nom + "tracés masqués par les filtres : les mêmes pierres, aucune sur le passage", [vus, sans.length, caches.length]);
+    await filtrer(null);
+
+    // 5. En marchant (0,25 m par pas, trois images) : une pierre à moins de 8 m est déjà là.
+    const marche = await page.evaluate(async function (l) {
+      const K = window.KtaVue3D, o = window.__fxP(0, 0), sc = window.APP_CONFIG.scale, r = { manque: 0, vus: 0, faites: 0 };
+      const d = window.__fxP(45, 0);   // loin de la galerie inclinée : la marche reste au niveau 0
+      K.placer(d.x, d.y, 90);
+      await window.__fxImages(26);
+      const f0 = K.etat().enrichi.gravats.faites;
+      for (let i = 0; i < 60; i++) {
+        K.avancer(0.25);
+        await window.__fxImages(3);
+        const e = K.etat({ gravats: true }), p = window.__fxRel(e.pos), la = new Map();
+        const cle = function (x, z) { return Math.round(x * 10) + "," + Math.round(z * 10); };
+        e.enrichi.gravats.liste.forEach(function (q) {
+          const x = q[0] - o.x / sc, z = q[1] - o.y / sc, k = cle(x, z);
+          if (la.has(k)) la.get(k).push([x, z]); else la.set(k, [[x, z]]);
+        });
+        l.forEach(function (q) {
+          if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 8) return;
+          r.vus++;
+          const ici = [-0.05, 0.05].some(function (a) {
+            return [-0.05, 0.05].some(function (b) {
+              return (la.get(cle(q[0] + a, q[1] + b)) || []).some(function (m) {
+                return Math.hypot(m[0] - q[0], m[1] - q[1]) < 0.002;
+              });
+            });
+          });
+          if (!ici) r.manque++;
+        });
+      }
+      r.faites = K.etat().enrichi.gravats.faites - f0;
+      return r;
+    }, toutes);
+    verifier(marche.vus > 1000 && marche.manque === 0 && marche.faites > 0, nom + "en marchant, chaque pierre est posée avant d'être vue",
+      marche);
+
+    // 6. Pas, visée, repos ; vue d'édition ; éclat.
+    const pas = function () {
+      return page.evaluate(async function () {
+        const K = window.KtaVue3D, r = [];
+        for (const q of [[46, 0, 0], [50, 0, 200], [10, -24, 45], [14, -24, 180], [10, -31, 200]]) {
+          const d = window.__fxP(q[0], q[1]);
+          K.placer(d.x, d.y, q[2]);
+          for (let i = 0; i < 40; i++) K.avancer(0.1);
+          await window.__fxImages(6);
+          const e = K.etat(), v = [];
+          for (let a = -1; a <= 1; a += 0.5) {
+            v.push(K.rayon(e.pos.x, e.pos.y, 1.2, [a, -0.6, 0.7]).faces.map(function (f) { return +f.dist.toFixed(3); }).join(","));
+          }
+          r.push([window.__fxRel(e.pos), e.cameraY, v]);
+        }
+        return JSON.stringify(r);
+      });
+    };
+    const p1 = await pas();
+    await effet(false);
+    const p0 = await pas();
+    await effet(true);
+    verifier(p0 === p1, nom + "butée, hauteur des yeux et objets sous le doigt inchangés");
+    let blancs = 0, vues = 0;
+    for (const v of [[46, 0, 70], [52, 0, 110], [6, -24, 90], [14, -24, 300]]) {
+      await aller(v);
+      await effet(false);
+      await image("s");
+      await effet(true);
+      await image("g");
+      const e = await ecart("s", "g");
+      vues += e.n; blancs += e.blancs;
+    }
+    verifier(vues > 200 && blancs === 0, nom + "gravats visibles, aucun éclat blanc", { points: vues, blancs: blancs });
+    const repos = await page.evaluate(async function () {
+      await window.__fxImages(20);
+      const a = window.KtaVue3D.etat();
+      await new Promise(function (ok) { setTimeout(ok, 700); });
+      const b = window.KtaVue3D.etat();
+      return { images: [a.images, b.images], faites: [a.enrichi.gravats.faites, b.enrichi.gravats.faites] };
+    });
+    verifier(repos.images[0] === repos.images[1] && repos.faites[0] === repos.faites[1], nom + "au repos, rien n'est refait", repos);
+    const haut = await page.evaluate(async function () {
+      const K = window.KtaVue3D, a = K.etat().enrichi.gravats.montres;
+      K.basculerVue(); await window.__fxImages(12);
+      const b = K.etat().enrichi.gravats.montres;
+      K.basculerVue(); await window.__fxImages(12);
+      return [a, b, K.etat().enrichi.gravats.montres];
+    });
+    verifier(haut[0] > 0 && haut[1] === 0 && haut[2] === haut[0], nom + "vue d'édition : rien de dessiné", haut);
+
+    // 7. Scintillement en marchant : pas plus que sans les gravats.
+    const suite = async function (k) {
+      const l = [];
+      for (let i = 0; i < 7; i++) { await aller([46 + i * 0.012, 0, 80]); await image(k + i); l.push(k + i); }
+      return page.evaluate(function (c) {
+        const I = c.map(function (q) { return window.__gr[q].d; });
+        let s = 0, n = 0;
+        for (let i = 1; i + 1 < I.length; i++) {
+          for (let o = 0; o < I[0].length; o += 4) { s += Math.abs(I[i + 1][o] - 2 * I[i][o] + I[i - 1][o]); n++; }
+        }
+        return +(s / n).toFixed(3);
+      }, l);
+    };
+    const sG = await suite("x");
+    await effet(false);
+    const sS = await suite("y");
+    await effet(true);
+    verifier(sG <= sS * 1.15 + 0.03, nom + "pas plus de scintillement en marchant", [sS, sG]);
+
+    // 8. Coût et mémoire : triangles bornés, vingt bascules, rendus en quittant.
+    const mem = await page.evaluate(async function () {
+      const K = window.KtaVue3D, l = [], r = { g: K.etat().enrichi.gravats };
+      const m1 = K.mesurer({ images: 36 }).trianglesMax;
+      K.reglerEnrichi({ gravats: false }); await window.__fxImages(6);
+      r.plus = m1 - K.mesurer({ images: 36 }).trianglesMax;
+      K.reglerEnrichi({ gravats: true }); await window.__fxImages(6);
+      for (let i = 0; i < 20; i++) {
+        K.reglerQualite(K.textures().qualite === "eleve" ? "moyen" : "eleve");
+        await window.__fxImages(8);
+        const e = K.etat();
+        l.push(e.geometries + "/" + e.textures);
+      }
+      r.l = [l[0], l[18], l[1], l[19]];
+      return r;
+    });
+    console.log("  📏 " + mem.g.pierres + " pierres en " + mem.g.cases + " cases, " + mem.plus +
+      " triangles de plus à l'image, " + mem.g.ms + " ms de pose en " + mem.g.faites + " cases");
+    verifier(mem.plus > 0 && mem.plus < 5000, nom + "5 000 triangles de plus à l'image, au plus", mem.plus);
+    verifier(mem.l[0] === mem.l[1] && mem.l[2] === mem.l[3], nom + "vingt bascules sans géométrie ni texture de plus", mem.l);
+
+    // 9. Niveau noyé : rien.
+    const noye = await page.evaluate(async function (pid) {
+      window.setPlanNiveauxNoyes(pid, { "0": true });
+      await window.__fxOuvrir(46, 0, 90, 0, "structures");
+      const n = window.KtaVue3D.etat().enrichi.gravats;
+      window.setPlanNiveauxNoyes(pid, { "0": false });
+      await window.__fxOuvrir(46, 0, 90, 0, "structures");
+      return [n ? n.pierres : 0, window.KtaVue3D.etat().enrichi.gravats.pierres];
+    }, "v3d-checkup-gravats");
+    verifier(noye[0] === 0 && noye[1] > 0, nom + "niveau noyé : aucune pierre", noye);
+    await page.evaluate(async function () { await window.KtaVue3D.fermer(); window.setVue3DQualite("bas"); });
+    verifier(t.erreurs.length === 0, nom + "aucune erreur de page", t.erreurs.slice(0, 3));
+  } finally { await t.ctx.close(); }
+  if (moteur !== "chromium") return;
+
+  // 10. Sabotage : fichier servi sans ses règles de pose.
+  const creer = nav.newContext;
+  let remplace = 0;
+  nav.newContext = async function (o) {
+    const c = await creer.call(nav, o);
+    await c.route(/\/js\/vue3dGravats\.js(\?|$)/, async function (r) {
+      const source = await (await r.fetch()).text();
+      const faux = source.replace(/function _permis\([^)]*\) \{/, "$&\n return true;")
+        .replace(/function _bande\([^)]*\) \{/, "$&\n return 1.5;").replace(/bande: 0\.45/, "bande: 1.5");
+      remplace = faux.length - source.length;
+      await r.fulfill({ contentType: "text/javascript", body: faux });
+    });
+    return c;
+  };
+  let s = null;
+  try {
+    s = await monter("-faux");
+    const f = await s.page.evaluate(async function () {
+      window.setVue3DQualite("eleve");
+      await window.__fxOuvrir(-2, 0, 90, 0, "structures");
+    }).then(function () { return relever(s.page, PLACES); }).then(function (l) {
+      return fautesGravats(l, [[41, -1.2, 59, -1.2]]);
+    });
+    delete f.haute;
+    verifier(remplace > 20 && Object.keys(f).every(function (k) { return f[k] > 0; }),
+      nom + "sabotage : une pierre au milieu, sur un tracé, dans un passage, une zone, une pente ou un arc est vue", f);
+  } finally {
+    nav.newContext = creer;
+    if (s) await s.ctx.close();
+  }
 }
 
 // ── 61 quattuordecies. Pentes posées à la main sur une eau (vue3dEau.js > _pentesEau, _partFond, _cielBassin,
@@ -29645,6 +30088,7 @@ async function sectionCapture(nav) {
       SEUL === "niveau-noye-3d" || SEUL === "ciel-eau" || SEUL === "eau-sol-abaisse" || SEUL === "eau-pentes" ||
       SEUL === "eau-creux-bord" || SEUL === "eau-decoupe" || SEUL === "rendu-enrichi" || SEUL === "qualite" ||
       SEUL === "eau-enrichie" || SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" || SEUL === "ouvrages" ||
+      SEUL === "gravats" ||
       SEUL === "remonter-mixte" || SEUL === "colimacon-trou" || SEUL === "colimacon-saut" || SEUL === "restes-trou" ||
       SEUL === "entremeles" || SEUL === "dalle" || SEUL === "dalle-dessus" || SEUL === "dalle-epaisseur" ||
       SEUL === "plafond-debouche" || SEUL === "tranche-puits" || SEUL === "margelle" || SEUL === "zonejonction" ||
@@ -36262,11 +36706,11 @@ async function sectionCapture(nav) {
     if (!SEUL || SEUL === "eau-pentes") await sectionEauPentes(nav);
     if (!SEUL || SEUL === "rendu-enrichi" || SEUL === "qualite" || SEUL === "eau-enrichie" ||
       SEUL === "roche" || SEUL === "macon-irreguliere" || SEUL === "matieres" ||
-      SEUL === "ouvrages") {
+      SEUL === "ouvrages" || SEUL === "gravats") {
       const sectionsEn = [["rendu-enrichi", sectionRenduEnrichi], ["qualite", sectionQualite],
         ["eau-enrichie", sectionEauEnrichie], ["roche", sectionRoche],
         ["macon-irreguliere", sectionMaconIrreguliere], ["matieres", sectionMatieres],
-        ["ouvrages", sectionOuvrages]].filter(function (s) { return !SEUL || SEUL === s[0]; });
+        ["ouvrages", sectionOuvrages], ["gravats", sectionGravats]].filter(function (s) { return !SEUL || SEUL === s[0]; });
       for (const s of sectionsEn) await s[1](nav);
       const wkEn = await lancerNavigateur.lancerMoteur("webkit");
       if (wkEn) {
@@ -36277,7 +36721,7 @@ async function sectionCapture(nav) {
           return c;
         };
         try { for (const s of sectionsEn) await s[1](wkEn); } finally { await wkEn.close(); }
-      } else console.log("  ℹ️ WebKit absent : § 62 à § 68 jouées sous Chromium seul");
+      } else console.log("  ℹ️ WebKit absent : § 62 à § 69 jouées sous Chromium seul");
     }
     if (!SEUL || SEUL === "restes-trou" || SEUL === "remonter-mixte") await sectionRemonterMixte(nav);
     if (!SEUL || SEUL === "restes-trou" || SEUL === "colimacon-trou") await sectionColimaconTrou(nav);
