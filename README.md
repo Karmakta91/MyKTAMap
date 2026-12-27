@@ -18,7 +18,7 @@
 
 ## 📦 Version courante — `v2.43.0` (26/12/2026)
 
-> 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** (données publiques du BRGM et de l’IGN) à l’essai, visible en Mode Développeur seulement.
+> 🪨 **v2.43.0 — Vue 3D plus réaliste, niveau noyé, prise en main du tracker, plus de carte de surface hors ligne** : menu **Textures** en quatre crans, le nouveau cran **Élevé** redessine la roche, les murs, les effondrements, le sol, le ciel, le métal, le bois, l’eau et la lampe (Mixte et Structures) ; eau au fond d’un **sol abaissé**, **pentes** de l’eau posées à la main, plafond au-dessus de l’eau réglable par plan ; **niveau noyé** (l’itinéraire n’y entre jamais) ; **prise en main du tracker** en quatre étapes ; exports par la feuille de partage sur **iPhone** ; fiche complète d’un point sur la carte de l’accueil ; thème clair réécrit en jetons. **Fonds de carte** : licence affichée avec chaque crédit, et plus d’enregistrement hors ligne ni de case pour masquer les crédits (règles d’OpenStreetMap). Outil **Sous-sol** : forages, carrières, mouvements de terrain et cavités du BRGM autour d’un lieu, depuis l’accueil ou un plan calé.
 
 ---
 
@@ -223,7 +223,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 
 ---
 
-## 🟢 L'application : modules JS (196 modules)
+## 🟢 L'application : modules JS (197 modules)
 
 > 137 modules chargés par `index.html` + 3 hors `index.html`. Pas de bundler ni de transpileur : la plupart sont des
 > **IIFE** qui exposent leur API sur `window` (`utils.js`, `config.js`, `map.js`… posent des globales). **L'ordre de
@@ -369,6 +369,7 @@ docs/applications/      ← Docs lues PAR l'app, seul dossier de docs/ livré (c
 | `fondOsmPlan.js` | Fond de carte (OSM ou IGN) sous le plan, dans la carte du plan, et son petit panneau (bouton carte du haut) |
 | `sousSolDonnees.js` | Outil Sous-sol, moteur sans interface : données publiques du BRGM autour d'un point, ville et altitude IGN, porte unique des requêtes, zones gardées (IDB) |
 | `sousSolFiches.js` | Outil Sous-sol, commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, crédit |
+| `sousSolResultats.js` | Outil Sous-sol, après une recherche : résumé, liste triée, fiche copiée ou partagée, fichiers CSV et GeoJSON (rien du plan) |
 | `sousSolCarte.js` | Outil Sous-sol, interface sur la carte de l'accueil : « Chercher ici », recherche par ville ou point, zones gardées |
 | `sousSolPlan.js` | Outil Sous-sol sur un plan calé : points posés par le géoréférencement, zone demandée élargie et arrondie, consultation seule |
 | `osmHomePreview.js` | Widget Vue OSM de l'accueil : plans géoréférencés empilés sur le fond choisi, sans charger de plan |
@@ -630,7 +631,7 @@ rejoue tout le pre-commit. Consultatif = appelé sans `|| exit`, il avertit sans
 | `check-osm-defaut.js` | Refus explicite de la Vue OSM réécrasé, ou deux lecteurs du réglage en désaccord | pre-commit |
 | `check-osm-etiquettes.js` | Ajout par étiquette dans la pile OSM de l'accueil sensible à la casse ou symétrique | pre-commit |
 | `check-osm-outils.js` | Outils mesure / coordonnées de la Vue OSM non exclusifs, différents entre les vues ou non démontés | pre-commit |
-| `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, case décochée, en incognito ou hors Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
+| `check-sous-sol.js` | Outil Sous-sol : requête hors de la porte unique, case décochée, en incognito ou interrupteur `OUVERT_A_TOUS` baissé, texte qui le dirait réservé au Mode Développeur, domaine absent d'un texte de transparence ou d'une CSP | pre-commit |
 | `check-osm-pile.js` | Pile de plans du widget OSM : principal mal promu, groupes morts gardés | pre-commit |
 | `check-outils-dessin-sync.js` | Pastille d'outil de dessin qui ment après Ctrl+Z | pre-commit |
 | `check-pdf-texte.js` | Texte de PDF hors police (accents perdus, symboles) ou texte libre non filtré par `ktaTextePdf` | pre-commit |
@@ -789,8 +790,8 @@ d'emploi : `scripts/smoke/README.md`.
 | `smoke/checkup-fond-osm.js` | Fond OSM sous le plan : bouton grisé sans géoréf, interrupteur, transparence de l'image du plan, calage au pixel au zoom max, plan orienté, extinction, hors ligne, OSM refusé et incognito sans requête, « Ma position » |
 | `smoke/checkup-fond-osm-dezoom.js` | Fond sous le plan au dézoom sur PC (1920 × 1080, réseau OSM simulé à délai variable) : aucune tuile cachée avec du contenu dessiné, contenu visible bien avant la plus lente, second dézoom repris du cache RAM (200 images sur PC, 48 au téléphone émulé), aucune lecture IndexedDB sans tuile enregistrée |
 | `smoke/checkup-fonds-carte.js` | Fonds de carte (OSM, IGN aérien, IGN plan ; tuiles fabriquées) de la Vue OSM, du widget de l'accueil et du briefing Secours : sélecteur, attribution toujours visible, anciennes tuiles retirées, repli OSM hors couverture, choix partagé, suivi en direct et retenu, capture du briefing lisible avec les tuiles IGN, aucune requête IGN sans la case Vue OSM ni en incognito, sélecteurs à 390 px |
-| `smoke/checkup-sous-sol.js` | Outil Sous-sol (réponses BRGM et IGN fabriquées) : ouvrir, bouger la carte et changer le rayon sans requête, « Chercher ici » = la zone du cercle, case décochée et incognito sans requête, calques, fiches, pannes, CSP, zones gardées hors ligne, transparence, 390 px et tablette |
-| `smoke/checkup-sous-sol-plan.js` | Outil Sous-sol sur un relevé fictif calé en mémoire (réponses fabriquées) : zone envoyée élargie et arrondie, points à leur place, altitude au toucher, plan orienté, plan non calé, hors ligne, rien dans la session ni les groupes du plan, 390 px et PC, sombre et clair |
+| `smoke/checkup-sous-sol.js` | Outil Sous-sol (réponses BRGM et IGN fabriquées) : ouvrir, bouger la carte et changer le rayon sans requête, « Chercher ici » = la zone du cercle, case décochée et incognito sans requête, calques, fiches, pannes, CSP, zones gardées hors ligne, transparence, icône au téléphone, résumé, liste, fichiers, volume maximal, 390 px et tablette |
+| `smoke/checkup-sous-sol-plan.js` | Outil Sous-sol sur un relevé fictif calé en mémoire (réponses fabriquées) : zone envoyée élargie et arrondie, points à leur place, altitude au toucher, plan orienté, plan non calé, hors ligne, rien dans la session ni les groupes du plan, forage face aux niveaux, bas du plan au-dessus de la bande par un vrai glissé, 390 px et PC, sombre et clair |
 | `smoke/checkup-osm-empilement.js` | Vue OSM : les POI restent au-dessus des tuiles du plan |
 | `smoke/checkup-osm-legende.js` | Légende du plan en lecture seule depuis les deux cartes OSM |
 | `smoke/checkup-home-outils-fermes.js` | Outils de la carte de l'accueil (Mesurer, Coordonnées, « 📍 Moi », plein écran) fermés à l'ouverture d'un plan |
@@ -1006,7 +1007,7 @@ lisible par un humain ou par son IA) : `docs/IA_POUR_LES_NULS.md`.
 - 🧊 **Stockage local plein** : réglages du guidage, des notifications et de l’interface gardés pour la page.
 - ⚖️ **Fonds de carte en règle** (`fondsCarte.js`, `osmView.js`, `osmHomePreview.js`, `fondOsmPlan.js`, `sw.js`) : la licence suit chaque crédit (OSM : ODbL ; IGN et BRGM : Licence Ouverte 2.0) ; l’enregistrement hors ligne des tuiles OpenStreetMap et la case « Masquer les crédits des cartes » sont **retirés**, interdits par les règles de leur serveur de tuiles ; `js/osmTilesCache.js` supprimé ; la base `myktamap_osm_tiles` est effacée à l’ouverture, avec un message si elle contenait des tuiles.
 - 🙏 **Crédits complétés** (`index.html`, `js/interfaceDocs.js`, `bienvenue.merci.l3`, guides) : IGN, BRGM, PDF.js et Lucide au splash, au pied de l’accueil et de la Documentation ; polices dans les guides ; licence de Lucide jointe (`icon/LICENSE-lucide.txt`) ; les trois listes tenues identiques par `check-icones-ui.js`.
-- 🕳️ **Outil Sous-sol, à l’essai** (`js/sousSolDonnees.js`, `sousSolFiches.js`, `sousSolCarte.js`, `sousSolPlan.js`, nouveaux) : forages, carrières, mouvements de terrain et cavités du BRGM autour de l’endroit montré, d’une ville ou d’un point, sur la carte de l’accueil, et autour d’un plan calé ; altitude de l’IGN quand le BRGM ne la donne pas. Mode Développeur seulement ; rien ne part sans une recherche, et la case « Outil Sous-sol » coupe tout ; demande deux domaines de plus dans `connect-src` de la CSP du serveur.
+- 🕳️ **Outil Sous-sol** (`js/sousSolDonnees.js`, `sousSolFiches.js`, `sousSolResultats.js`, `sousSolCarte.js`, `sousSolPlan.js`, nouveaux) : forages, carrières, mouvements de terrain et cavités du BRGM autour de l’endroit montré, d’une ville ou d’un point, sur la carte de l’accueil, et autour d’un plan calé ; altitude de l’IGN quand le BRGM ne la donne pas. Résumé (le plus proche, le plus profond), liste triée, fiche à copier ou partager, fichiers CSV et GeoJSON, forage situé face aux niveaux dont la profondeur est saisie. Repères en images partagées, posés par lots : glisser la carte coûte presque deux fois moins au volume maximal. Bande ouverte sur un plan : le bas du plan se remonte au-dessus. Ouvert à tous, icône de la carte comprise au téléphone ; rien ne part sans une recherche, et la case « Outil Sous-sol » coupe tout ; demande deux domaines de plus dans `connect-src` de la CSP du serveur.
 
 #### v2.42.1 (20/12/2026) — Correctifs après essai sur iPhone et iPad (branche `Karma_dev`)
 

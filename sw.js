@@ -477,6 +477,7 @@ const ASSETS_TO_CACHE = [
   "./js/fondOsmPlan.js",
   "./js/sousSolDonnees.js",
   "./js/sousSolFiches.js",
+  "./js/sousSolResultats.js",
   "./js/sousSolCarte.js",
   "./js/sousSolPlan.js",
   "./js/osmHomePreview.js",

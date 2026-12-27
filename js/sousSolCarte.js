@@ -7,7 +7,8 @@
 // sousSolCarte.js — interface de l'outil « Sous-sol » sur la carte de l'accueil en plein écran.
 // Bande sous la carte, prête dès l'ouverture : « Chercher ici » envoie la zone du cercle pointillé (centre de la carte,
 //   rayon choisi), puis calques à cocher, états, avertissement. Fenêtre (loupe) : ville, point GPS, zones gardées.
-//   Fiches, repères et textes communs avec la carte du plan : sousSolFiches.js.
+//   Fiches, repères et textes communs avec la carte du plan : sousSolFiches.js ; résumé, liste, fichiers :
+//   sousSolResultats.js.
 // Expose window.KtaSousSolCarte : monter(map, hote), demonter(map), ouvrirRecherche, creditHtml, majVisibilite,
 //   texteErreur, etat. `hote` = { bande, zoneVue(pad), fermer(), surCredit() } (osmHomePreview.js).
 // Aucune requête ici : tout passe par window.KtaSousSol (sousSolDonnees.js), sa porte. ⚠️ Ouvrir
@@ -19,12 +20,13 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches;
-  if (!S || !F) { console.warn("[SousSol] sousSolDonnees.js ou sousSolFiches.js absent : outil indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats;
+  if (!S || !F || !R) { console.warn("[SousSol] module de l'outil absent : outil indisponible"); return; }
 
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
   const ZOOM_DETAIL = 18;       // à partir d'ici, seuls les points superposés restent groupés
   const ZOOM_MIN = 9;           // en dessous, le centre de la carte ne désigne plus un endroit
+  const ZOOM_MONTRER = 16;      // point choisi dans la liste : sa rue, avec ses voisins
   const DEPLACE = 0.1;          // part du rayon : en dessous, la carte montre encore la zone déjà affichée
 
   let _map = null, _hote = null, _couche = null, _cercle = null;
@@ -37,13 +39,14 @@
   let _ignCite = false;         // une donnée de l'IGN (ville, altitude) est affichée : son crédit aussi
   const _coches = { forages: true, carrieres: true, mouvements: true, cavites: true };
   let _groupes = null;          // { zoom, liste } : regroupement calculé une fois par zoom et jeu de calques
-  let _poses = new Map();       // clé du groupe → marqueur posé
+  let _poseur = null;           // sousSolFiches.js > poseur
   let _fen = null;
 
   const esc = function (s) { return window.ktaEsc(s); };
   const _t = F.t, _ico = F.ico, _nb = F.nb, _poids = F.poids, _jour = F.jour, _toast = F.toast, _texteErreur = F.texteErreur;
   const _vue = {
     get map() { return _map; },
+    get res() { return _res; },
     versCarte: function (o) { return [o.lat, o.lon]; },
     surAltitude: function () { _ignCite = true; _majCredit(); },
     get noteAltitude() { return _t("soussol.alti.note", { ign: S.DOMAINES.ign }); }
@@ -69,14 +72,6 @@
   // ── Marqueurs ──────────
   // Regroupement sur TOUS les objets cochés et non sur la vue : déplacer la carte ne rebat pas les groupes. Recalculé au
   // changement de zoom ou de calques.
-  function _grouper() {
-    const z = _map.getZoom();
-    if (!_groupes || _groupes.zoom !== z) {
-      _groupes = { zoom: z, liste: F.grouper(_res ? _res.objets : [], _coches,
-        function (o) { return _map.project([o.lat, o.lon], z); }, z >= ZOOM_DETAIL ? 12 : RAYON_GROUPE) };
-    }
-    return _groupes.liste;
-  }
   function _toucher(g) {
     if (g.objets.length === 1) { F.ouvrirFiche(_vue, g.objets[0]); return; }
     const z = _map.getZoom(), max = Math.min(19, _map.getMaxZoom());
@@ -84,20 +79,17 @@
     if (z >= max || b.getSouthWest().distanceTo(b.getNorthEast()) < 4) { F.ouvrirListe(_vue, g); return; }
     _map.setView(b.getCenter(), Math.max(z + 1, Math.min(max, _map.getBoundsZoom(b, false, L.point(40, 40)))));
   }
+  let _boite = null;            // vue élargie de la dernière passe
+  function _dansVue(g) { return _boite.contains([g.lat, g.lon]); }
   function _dessiner() {
     if (!_map || !_couche) return;
-    if (!_groupes || _groupes.zoom !== _map.getZoom()) { _couche.clearLayers(); _poses = new Map(); }
-    const vue = _hote.zoneVue(0.15), garder = new Set();
-    _grouper().forEach(function (g) {
-      if (!vue.contains([g.lat, g.lon])) return;
-      garder.add(g.cle);
-      if (_poses.has(g.cle)) return;
-      const m = F.marqueur(_vue, g);
-      m.on("click", function () { _toucher(g); });
-      m.addTo(_couche);
-      _poses.set(g.cle, m);
-    });
-    _poses.forEach(function (m, cle) { if (!garder.has(cle)) { _couche.removeLayer(m); _poses.delete(cle); } });
+    const z = _map.getZoom(), neuf = !_groupes || _groupes.zoom !== z;
+    if (neuf) {
+      _groupes = { zoom: z, liste: F.grouper(_res ? _res.objets : [], _coches,
+        function (o) { return _map.project([o.lat, o.lon], z); }, z >= ZOOM_DETAIL ? 12 : RAYON_GROUPE) };
+    }
+    _boite = _hote.zoneVue(0.15);
+    _poseur.maj(_groupes.liste, neuf);
   }
   function _redessiner() { _groupes = null; _dessiner(); }
   function _poserCercle(zone, cadrer, sansAnimation) {
@@ -107,7 +99,32 @@
     const e = zone.emprise;     // zone gardée depuis un plan : un rectangle, sans rayon
     _cercle = (e ? L.rectangle([[e.sud, e.ouest], [e.nord, e.est]], trait)
       : L.circle([zone.lat, zone.lon], Object.assign({ radius: zone.rayonKm * 1000 }, trait))).addTo(_map);
-    if (cadrer) { _map.invalidateSize(false); _map.fitBounds(_cercle.getBounds(), Object.assign({ padding: [12, 12], maxZoom: 17 }, sansAnimation ? { animate: false } : {})); }
+    if (cadrer) _cadrerZone(sansAnimation);
+  }
+  let _aCadrer = false;         // zone cherchée, pas encore recadrée après sa bande de résultats
+  function _surGlisser() { _aCadrer = false; }
+  function _cadrerZone(sansAnimation) {
+    _map.invalidateSize(false);
+    _map.fitBounds(_cercle.getBounds(), Object.assign({ padding: [12, 12], maxZoom: 17 }, sansAnimation ? { animate: false } : {}));
+  }
+
+  // ── Résumé et liste ──────────
+  function _ctx() {
+    return { res: _res, garde: _garde, objets: _res.objets, coches: _coches, centre: _res.zone, distances: _t("soussol.res.depuisZone"),
+      etatDe: function (id) { return _res.couches[id]; }, montrer: _montrer, cocher: _cocher, noteFichier: _t("soussol.fichier.secteur") };
+  }
+  function _montrer(o) {
+    if (!_map) return;
+    _map.setView([o.lat, o.lon], Math.max(_map.getZoom(), ZOOM_MONTRER), { animate: false });
+    F.ouvrirFiche(_vue, o);
+  }
+  function _cocher(c) {
+    _coches[c] = !_coches[c];
+    if (!_hote) return;
+    const p = _hote.bande.querySelector('.kta-soussol-puce[data-c="' + c + '"]'), r = _hote.bande.querySelector(".kta-soussol-resume");
+    if (p) p.setAttribute("aria-pressed", String(_coches[c]));
+    if (r) r.outerHTML = R.resumeHtml(_ctx());
+    _redessiner();
   }
 
   // ── Viser : la zone du centre de la carte ──────────
@@ -121,7 +138,10 @@
     if (!_map) return;
     const z = _zoneVisee(), montrer = !_attente && !_dejaLa() && _map.getZoom() >= ZOOM_MIN;
     if (!montrer) { if (_vise) { _map.removeLayer(_vise); _vise = null; } }
-    else if (_vise) _vise.setLatLng([z.lat, z.lon]).setRadius(z.rayonKm * 1000);
+    else if (_vise) {
+      _vise.setLatLng([z.lat, z.lon]);
+      if (_vise.getRadius() !== z.rayonKm * 1000) _vise.setRadius(z.rayonKm * 1000);   // chacun redessine le cercle
+    }
     else _vise = L.circle([z.lat, z.lon], { renderer: _svg, interactive: false, fill: false, weight: 2, dashArray: "6 6",
       className: "kta-soussol-cercle kta-soussol-vise", radius: z.rayonKm * 1000 }).addTo(_map);
     const b = _hote.bande.querySelector("[data-g='ici']"), r = _hote.bande.querySelector(".kta-soussol-raison");
@@ -131,6 +151,9 @@
     b.title = deja ? _t("soussol.viser.deja") : "";
     const txt = bloque ? _texteErreur(bloque) : loin ? _t("soussol.rech.tropLoin") : "";
     if (r.textContent !== txt) r.textContent = txt;
+    // Carte trop large (aucun plan calé : la France entière) : la ville ou le point devient le geste principal.
+    b.hidden = loin && !bloque;
+    _hote.bande.querySelector(".kta-soussol-loin").hidden = !loin || !!bloque;
   }
   // Cercle plus grand que l'écran : la carte recule, son centre ne bouge pas.
   function _cadrerVise() {
@@ -139,7 +162,8 @@
   }
   function _htmlViser() {
     return '<div class="kta-soussol-viser"><button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="ici">' + _ico("crosshair") + " " +
-      esc(_t("soussol.viser.btn")) + '</button><span class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '">' +
+      esc(_t("soussol.viser.btn")) + '</button><button type="button" class="kta-btn kta-btn-primary kta-btn-small kta-soussol-loin" ' +
+      'data-g="chercher" hidden>' + _ico("search") + " " + esc(_t("soussol.rech.lieu")) + '</button><span class="kta-soussol-rayons" role="radiogroup" aria-label="' + esc(_t("soussol.rech.rayon")) + '">' +
       _rayons("kta-soussol-rayon-ici") + '</span></div><div class="kta-soussol-raison kta-tx-warn" role="status"></div>' +
       (_res ? "" : '<div class="kta-tx-muted kta-soussol-envoi">' + esc(_t("soussol.viser.envoi", S.DOMAINES)) + "</div>");
   }
@@ -197,23 +221,25 @@
       (zone ? '<div class="kta-soussol-puces">' + F.puces(_coches, function (id) {
         return _attente ? _attente.faites[id] : _res && _res.couches[id];
       }) + "</div>" : "") +
+      (reussie ? R.resumeHtml(_ctx()) : "") +
       '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
       (_attente ? "" : _htmlViser()) +
       (bloque === "coupe" ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>" : "") +
       (bloque && !_attente ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="chercher">' + _ico("save") + " " + esc(_t("soussol.garde.titre")) + "</button>" : "") +
       (rejouer ? '<button type="button" class="kta-btn kta-btn-ghost kta-btn-small" data-g="rejouer">' + _ico("refresh-cw") + " " + esc(_t("soussol.btn.rejouer")) + "</button>" : "") +
-      F.ligneAvertissement(reussie ? _res : null, !!_garde);
+      F.ligneAvertissement(reussie ? _res : null, !!_garde, reussie && !_res.objets.length);
     _majVise();
-    // La bande prend sa hauteur à la carte ; centre gardé : « Chercher ici » le lit.
-    requestAnimationFrame(function () { if (_map) _map.invalidateSize(); });
+    // La bande prend sa hauteur à la carte ; centre gardé : « Chercher ici » le lit. Fin de recherche : la zone entière
+    // est recadrée dans la carte restante, sauf si l'utilisateur l'a déplacée entre-temps.
+    requestAnimationFrame(function () {
+      if (!_map) return;
+      if (!_attente && _aCadrer && _cercle) { _aCadrer = false; _cadrerZone(true); } else _map.invalidateSize();
+    });
   }
   function _surBande(e) {
     const p = e.target.closest(".kta-soussol-puce");
     if (p) {
-      const c = p.getAttribute("data-c");
-      _coches[c] = !_coches[c];
-      p.setAttribute("aria-pressed", String(_coches[c]));
-      _redessiner();
+      _cocher(p.getAttribute("data-c"));
       return;
     }
     const g = e.target.closest("[data-g]");
@@ -226,6 +252,7 @@
     else if (quoi === "garder") _garder();
     else if (quoi === "rejouer") _lancer((_derniereZone || _res.zone));
     else if (quoi === "rallumer") S.definirAutorise(true);
+    else if (_res) R.geste(quoi, _ctx());
   }
   function _majCredit() { if (_hote && _hote.surCredit) _hote.surCredit(); }
 
@@ -247,6 +274,7 @@
     _redessiner();
     _majBande();
     _poserCercle(zone, true);
+    _aCadrer = true;
     try {
       const r = await S.chercher(zone, { surCouche: function (id, etat) {
         if (tour === _tour && _attente) { _attente.faites[id] = etat; _majBande(); }
@@ -401,11 +429,13 @@
     if (_map) demonter(_map);
     _map = map; _hote = hote;
     _couche = L.layerGroup().addTo(map);
-    _groupes = null; _poses = new Map();
+    _groupes = null;
+    _poseur = F.poseur(_vue, _couche, _dansVue, _toucher);
     // SVG imposé : la carte dessine sur canvas, qui ne lit pas la couleur du thème posée en CSS.
     _svg = L.svg();
-    map.on("moveend zoomend", _dessiner);
+    map.on("moveend", _dessiner);           // suit aussi tout zoom : zoomend en plus dessinerait deux fois
     map.on("move zoomend", _majVise);
+    map.on("dragstart", _surGlisser);
     map.on("click", _surClic);
     hote.bande.addEventListener("click", _surBande);
     hote.bande.addEventListener("change", _surRayon);
@@ -420,11 +450,14 @@
   function demonter(map) {
     if (!_map || (map && map !== _map)) return;
     if (_fen && !_fen.closed) _fen.close();
+    R.fermer();
     if (_attente) { S.annuler(); _tour++; _attente = null; }
-    _map.off("moveend zoomend", _dessiner);
+    _map.off("moveend", _dessiner);
     _map.off("move zoomend", _majVise);
+    _map.off("dragstart", _surGlisser);
     _map.off("click", _surClic);
     _map.closePopup();
+    _poseur.vider();
     _map.removeLayer(_couche);
     [_cercle, _vise, _svg].forEach(function (c) { if (c) c.remove(); });
     const h = _hote;
@@ -432,8 +465,7 @@
     h.bande.removeEventListener("change", _surRayon);
     h.bande.className = "";
     h.bande.innerHTML = "";
-    _map = _hote = _couche = _cercle = _vise = _svg = _groupes = null;
-    _poses = new Map();
+    _map = _hote = _couche = _cercle = _vise = _svg = _groupes = _poseur = null;
     if (h.surCredit) h.surCredit();
   }
 
@@ -475,7 +507,7 @@
     majVisibilite: majVisibilite,
     texteErreur: _texteErreur,
     // Lecture pour le harnais : jamais une voie d'écriture.
-    etat: function () { return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, marqueurs: _poses.size,
+    etat: function () { return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, marqueurs: _poseur ? _poseur.n() : 0,
       visee: _vise ? { lat: _vise.getLatLng().lat, lon: _vise.getLatLng().lng, rayonM: _vise.getRadius() } : null }; }
   };
 })();

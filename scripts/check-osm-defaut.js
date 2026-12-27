@@ -232,7 +232,8 @@ t("🩸 son texte passe par textContent, jamais innerHTML (contenu de dictionnai
         PlanRegistry: { getAll: function () { return sc[1]; } },
         I18n: { t: function (k) { demandees.push(k); return "[" + k + "]"; } },
         ktaIcone: function () { return ""; }   // ktaIcones.js (icône SVG), hors sujet ici
-      }
+      },
+      _ajouterSousSol: function () {}          // entrée de l'outil Sous-sol sous le message, hors sujet ici
     };
     let err = null;
     try {

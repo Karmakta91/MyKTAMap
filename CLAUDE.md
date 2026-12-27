@@ -104,7 +104,7 @@
 | Sécurité : gates, PIN, audit, légal, licence | `docs/architecture/security-legal.md` |
 | Mode Secours (toutes phases) + urgence | `docs/architecture/secours.md` |
 | Vue OSM modale + widget HOME (georef, tuiles V2, opt-in) | `docs/architecture/vue-osm.md` |
-| **Outil « Sous-sol »** (données publiques du BRGM, sur la carte de l'accueil et sur un plan calé ; case allumée d'office, rien ne part sans un geste ; Mode Développeur seulement tant qu'il n'est pas essayé sur appareil ; porte unique des requêtes) | `docs/ETUDE_SOUS_SOL.md` (décisions, services) · `docs/architecture/vue-osm.md` § Outil Sous-sol · `js/sousSolDonnees.js` (moteur) · `js/sousSolFiches.js` (commun) · `js/sousSolCarte.js` (accueil) · `js/sousSolPlan.js` (plan) · `scripts/check-sous-sol.js` |
+| **Outil « Sous-sol »** (données publiques du BRGM, sur la carte de l'accueil et sur un plan calé ; case allumée d'office, rien ne part sans un geste ; ouvert à tous (`OUVERT_A_TOUS`) ; porte unique des requêtes) | `docs/ETUDE_SOUS_SOL.md` (décisions, services) · `docs/architecture/vue-osm.md` § Outil Sous-sol · `js/sousSolDonnees.js` (moteur) · `js/sousSolFiches.js` (commun) · `js/sousSolResultats.js` (résumé, liste, fichiers) · `js/sousSolCarte.js` (accueil) · `js/sousSolPlan.js` (plan) · `scripts/check-sous-sol.js` |
 | Versioning, live-config, releases, DX (selfhost, hooks), logs | `docs/architecture/infra-versioning.md` |
 | Formats JSON (plan-config, point, session) | `docs/architecture/data-formats.md` |
 | Frontière community/pro, points d'extension (connexion serveur), mode serveur kiosque, confadmin | `docs/architecture/community-server-line.md` |

@@ -137,7 +137,7 @@ ancré, sans fond assombri) avec quatre commandes, plus l'entrée de l'outil Sou
 | Fond | liste des fonds de la table (§ Fonds de carte) ; changer redessine la couche allumée (images oubliées, génération suivante) sans l'éteindre |
 | Transparence du plan (0 → 100 %, 50 % au premier usage) | opacité de l'**image du plan** seulement : `tilePane` (tuiles V2) et overlays du fond (`_ktaBaseLayers` : rendu direct et repli V2 ; `_baseTiles` : tuiles V1), **multipliée** par le curseur d'opacité de l'image principale des filtres ≡ (`FondOsmPlan.facteurPlan` lu par `tiling.js > ktaAppliquerOpacitePlanDeBase`, seule à poser l'opacité ; `rendering-leaflet.md` § Opacité des images du plan). Le fond OSM reste opaque. Éteint : le curseur des filtres seul. **Retenue par plan** (décision produit) : localStorage `myktamap_fond_osm_v1_<planId>` ("0" à "100", lecture et écriture en try/catch), purgée et transférée avec les données du plan (`planRegistry.js > purgeAssociatedData`, `transferAssociatedData` → `FondOsmPlan.retirer` / `transferer`), exportée avec le profil (`profileExportImport.js > PER_PLAN_PREFIXES`) |
 | Ma position | un `getCurrentPosition` (jamais `watchPosition`, fix de moins de 10 s accepté), mêmes garde-fous que la fenêtre (§4) : refus hors de `OsmView.getPlanGpsBbox().pad(0.5)`, bloqué en incognito, rien de persisté ni d'envoyé. Point (`.kta-fond-osm-moi`) et cercle de précision posés sur le plan par `KmzExport.gpsToPlan`, en mémoire jusqu'au plan suivant |
-| Sous-sol (données BRGM) | `KtaSousSolPlan.basculer()`, ferme le panneau (§ Outil Sous-sol). Indépendant du fond et de sa case ; `hidden` hors Mode Développeur. Plan sans calage : le bouton du haut dit que l'outil a besoin d'un géoréférencement, sans rien demander |
+| Sous-sol (données BRGM) | `KtaSousSolPlan.basculer()`, ferme le panneau (§ Outil Sous-sol). Indépendant du fond et de sa case ; `hidden` si l'outil n'est pas en service. Plan sans calage : le bouton du haut dit que l'outil a besoin d'un géoréférencement, sans rien demander |
 
 **Rendu.** Une `L.GridLayer` en canvas (`CoucheFondOsm`), pane `ktaFondOsm` z-index 150, sous `tilePane` (200). Pour
 chaque tuile de la carte du plan : les 3 coins (pixel projeté → `map.unproject` → pixel image → `KmzExport.planToGps`
@@ -1229,6 +1229,8 @@ plan sont peints dans UN canvas, posé dans son pane au-dessus de ses tuiles.
   la vue ou si tout est coupé. Densité de l'écran, sous 16,8 Mpx par toile et 33,5 Mpx
   pour toute la pile (4 plans superposés en plein écran d'iPad à pleine densité ; au-delà,
   les toiles s'adoucissent au lieu de remplir la mémoire).
+- Sous les POI de son plan : `zIndexOffset` sur chaque marqueur (Leaflet leur donne le z-index de
+  leur hauteur à l'écran, négatif après un déplacement ; ceux du haut passaient dessous).
 - Transparente au toucher : les POI des plans du dessous restent touchables. Un POI sans
   icône (rond de repli, touchable) va dans un SVG à part (`_svgPour`).
 - Zone inaccessible : `_motifHachures`, CanvasPattern aux couleurs du canon (la légende
@@ -1401,18 +1403,21 @@ consultation, sur la carte de l'accueil en plein écran et sur un plan calé. D�
 |---|---|
 | `sousSolDonnees.js` (`window.KtaSousSol`) | moteur : porte, réseau, conversion, IDB ; sans interface, sans Leaflet, sans plan |
 | `sousSolFiches.js` (`window.KtaSousSolFiches`) | commun aux deux cartes : avertissement, fiches, altitude, regroupement, repères, puces, pannes, crédit |
+| `sousSolResultats.js` (`window.KtaSousSolResultats`) | commun : résumé, liste triée, fichiers CSV et GeoJSON. Reçoit un contexte de la carte appelante, n'en lit aucune |
 | `sousSolCarte.js` (`window.KtaSousSolCarte`) | carte de l'accueil ; monté et démonté par `osmHomePreview.js > ouvrirSousSol` / `_quitterSousSol` |
 | `sousSolPlan.js` (`window.KtaSousSolPlan`) | carte du plan ; ouvert par le panneau du fond de carte (`fondOsmPlan.js`) |
 
 **🔒 Porte unique.** Toute requête part de `_requete`, qui passe `_porte()` : `enService()` (constante
-`OUVERT_A_TOUS`, sinon Mode Développeur), incognito, case, réseau. La case (`myktamap_sous_sol_opt_in_v1`) est
+`OUVERT_A_TOUS`, vraie ; baissée, l'outil revient au Mode Développeur seul), incognito, case, réseau. La case (`myktamap_sous_sol_opt_in_v1`) est
 tri-état comme celle des fonds : absente = allumée, `"1"`, `"0"` = refus jamais réécrasé, zéro requête. La décocher
 abandonne les requêtes en vol (`kta:sousSolOptInChange`). ⚠️ Il n'y a pas de question préalable : ce qui la remplace,
 c'est que **seul un geste de recherche ou d'altitude envoie**, et que la ligne qui dit quoi et à qui est lisible avant
 ce geste. Ouvrir l'outil, bouger la carte, changer le rayon, ouvrir une fiche : zéro requête.
 
-**Entrées.** Tuile des Outils de l'accueil, bouton du bandeau de la carte (masqué ≤ 600 px, le bandeau y est plein),
-ligne de la fenêtre ≡, ligne du panneau « Fond de carte » du plan. Toutes portent `data-kta-sous-sol` et `hidden` :
+**Entrées.** Tuile des Outils de l'accueil, icône du bandeau de la carte (téléphone compris ; sans plan calé ou hors
+ligne, elle passe sous le message : `osmHomePreview.js > _ajouterSousSol`), ligne de la fenêtre ≡, ligne du panneau
+« Fond de carte » du plan. Outil ouvert au téléphone, la recherche et les boutons du bandeau s'effacent (classe
+`kta-osm-soussol-ouvert` sur `#ktaOsmHomeBox`). Toutes portent `data-kta-sous-sol` et `hidden` :
 `KtaSousSolCarte.majVisibilite` les montre selon `enService()`.
 
 ### Sur la carte de l'accueil
@@ -1442,6 +1447,11 @@ ligne de la fenêtre ≡, ligne du panneau « Fond de carte » du plan. Toutes p
 - Un outil armé (`_modeClicCarteActif`) ou un objet du plan touché passent avant la fiche du sol. Une urgence ferme
   l'outil et l'empêche de s'ouvrir.
 - La bande mesure sa hauteur dans `--kta-soussol-bande-h` : crédit, boussole et bouton nord passent au-dessus.
+- **Limite sud abaissée** (`_abaisser`) : tant que l'outil est ouvert, `map.options.maxBounds` descend de ce que la bande
+  cache, converti au zoom courant, sinon le bas du plan resterait dessous. Refait au zoom, au changement de taille de la
+  bande et chaque seconde ; vue tournée, les quatre côtés reculent. 🔒 `_limites()` rend toujours les limites
+  **d'origine** (zone demandée au BRGM, points « sur le plan ») ; elles sont rendues à la fermeture, celles que
+  `ktaRecalculerLimitesCarte` aurait reposées entre-temps comprises.
 
 ### Fiches et altitude
 
@@ -1450,9 +1460,27 @@ L'altitude fournie par le BRGM est une ligne de la fiche. Absente (vide, nulle, 
 « (IGN) ». Grisé avec sa raison quand rien ne peut partir. 🩸 La fiche est une popup de la carte, pas du marqueur :
 l'autoPan retire et repose les marqueurs.
 
+### Résultats
+
+Le résumé (le plus proche, le plus profond, la liste) suit les calques cochés. La liste montre cent lignes à la fois,
+triées par distance ou par profondeur ; une ligne mène au point et ouvre sa fiche. Copier et partager
+donnent position, source, licence et date. Fichiers : CSV (`;`, BOM, une cellule qui commencerait par `=`, `+`, `-` ou
+`@` est neutralisée) et GeoJSON, par `ktaEnregistrerFichier`. 🔒 Depuis un plan, le fichier contient **tout le secteur
+reçu**, sans distance ni nom : les seuls points du plan en dessineraient l'emprise.
+
+**Forage face aux niveaux** (`sousSolPlan.js > _faceAuxNiveaux`) : `getPlanProfondeurs()`, sols sous la surface
+seulement. Une table égale à `proposerProfondeurs` est tenue pour non saisie, et la fiche se tait.
+
+**Avertissement** (`sousSolFiches.js > ligneAvertissement`) : texte court d'une ligne, libellé accessible entier ;
+`vide` (aucun point trouvé) garde la phrase entière à l'écran.
+
 ### Dessin et états
 
-Regroupement par grille de 44 px recalculé à chaque déplacement, limité à la vue ; au plus près (zoom 18 à l'accueil,
+Regroupement par grille de 44 px, recalculé au changement de zoom ou de calque ; seuls les repères proches de la vue sont
+posés, cent par image au plus (`sousSolFiches.js > poseur`), et ceux qui restent ne sont pas refaits. 🩸 La pastille d'un
+groupe est une **image partagée** (`_pastille`, 12 parts), jamais un dégradé ni une ombre CSS : WebKit les repeint à
+chaque image du glissé, et c'est ce qui ralentissait la carte. 🩸 Dessiner à `moveend` seul : un zoom l'émet aussi, y
+ajouter `zoomend` poserait tout deux fois. Au plus près (zoom 18 à l'accueil,
 zoom maximal sur un plan), seuls les points superposés restent groupés. Une forme par calque en plus de la couleur
 (`--kta-soussol-*`). Une couche en panne n'efface pas les autres ; date, crédit BRGM et enregistrement n'apparaissent
 que si au moins une couche a répondu. Un refus de CSP est reconnu par `securitypolicyviolation` et dit comme tel :

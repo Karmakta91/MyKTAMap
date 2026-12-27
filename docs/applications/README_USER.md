@@ -17,7 +17,7 @@ L'app n'a **aucune ambition de remplacer** les vieux plans papier annotés, les 
 ### La philosophie
 
 - 🌐 **100 % hors-ligne par défaut** — l'app fonctionne sans réseau une fois le plan chargé. Tu peux la lancer en avion, dans le métro, ou à 30 m sous terre.
-- 🔒 **Zéro télémétrie** — aucun service tiers n'est appelé pour te suivre. Les seuls accès extérieurs sont la vérification des mises à jour et, si un de tes plans est calibré GPS, le fond de carte de la Vue carte, OpenStreetMap ou l'IGN (active par défaut, désactivable dans ⚙️ Configuration) : aucune donnée de tes plans n'y part. S'y ajoutent, seulement quand tu y lances une recherche, le BRGM et l'IGN pour l'outil **Sous-sol** (visible avec le Mode Développeur seulement), qui reçoivent l'endroit que tu cherches. L'auditeur peut vérifier dans `🔒 Audit réseau`.
+- 🔒 **Zéro télémétrie** — aucun service tiers n'est appelé pour te suivre. Les seuls accès extérieurs sont la vérification des mises à jour et, si un de tes plans est calibré GPS, le fond de carte de la Vue carte, OpenStreetMap ou l'IGN (active par défaut, désactivable dans ⚙️ Configuration) : aucune donnée de tes plans n'y part. S'y ajoutent, seulement quand tu y lances une recherche, le BRGM et l'IGN pour l'outil **Sous-sol**, qui reçoivent l'endroit que tu cherches. L'auditeur peut vérifier dans `🔒 Audit réseau`.
 - 📦 **Propriété des données** — tes annotations, tes photos, tes mesures sont stockées **localement**, dans le navigateur. Personne d'autre que toi n'y a accès. Tu peux tout exporter à tout moment (`💾 Enregistrer session`) et tout effacer en 2 clics (`💥 Tout réinitialiser`).
 - 🤝 **Code ouvert** — la licence est `CC BY-NC-SA 4.0`. Tu peux lire le code, l'auditer. Pas de boîte noire, pas de marketing.
 - ⚖️ **Discrétion = respect** — un plan partagé n'importe comment, c'est un lieu fragilisé. L'app ne contient aucun plan par défaut ; c'est à chaque utilisateur de charger les siens, et de **ne pas les diffuser** au-delà du cercle de confiance.
@@ -130,7 +130,7 @@ L'auteur peut diffuser à toute la communauté des **alertes de sécurité** : i
 
 **Tes annotations, sessions, plans et données personnelles restent sur ton appareil : rien n'est envoyé à un serveur ni à un service tiers.**
 
-L'app ne contacte que son propre site (chargement, mises à jour, alertes, test de connexion) et OpenStreetMap, ou l'IGN si tu choisis un de ses fonds, qui fournit le fond de la **Vue carte** — active par défaut, à couper dans ⚙️ Configuration. Ce service voit donc les zones que tu consultes, mais aucune donnée de tes plans. L'outil **Sous-sol** (visible avec le Mode Développeur seulement) contacte aussi le BRGM et l'IGN, mais seulement quand tu lances une recherche ou demandes une altitude ; depuis un plan, la zone envoyée est élargie et arrondie. Deux cases de ⚙️ Configuration coupent chacune leur usage : **Fonds de carte** et **Outil Sous-sol**.
+L'app ne contacte que son propre site (chargement, mises à jour, alertes, test de connexion) et OpenStreetMap, ou l'IGN si tu choisis un de ses fonds, qui fournit le fond de la **Vue carte** — active par défaut, à couper dans ⚙️ Configuration. Ce service voit donc les zones que tu consultes, mais aucune donnée de tes plans. L'outil **Sous-sol** contacte aussi le BRGM et l'IGN, mais seulement quand tu lances une recherche ou demandes une altitude ; depuis un plan, la zone envoyée est élargie et arrondie. Deux cases de ⚙️ Configuration coupent chacune leur usage : **Fonds de carte** et **Outil Sous-sol**.
 
 Pour le vérifier toi-même : ⚙️ Configuration (écran d'accueil) › **🔒 Confidentialité & Audit** :
 
@@ -1002,6 +1002,20 @@ Le fond tourne avec le plan orienté et s'éteint à chaque ouverture de plan (l
 - sur chaque ligne, 5 mini-boutons masquent l'image, les points, les tracés, les zones ou les structures de ce plan ;
 - **par étiquette** : les étiquettes partagées par au moins deux de tes plans géoréférencés apparaissent en puces ; un clic affiche tous leurs plans, un second les retire. Au-delà de 3 plans, l'app demande confirmation et les charge un par un (plus lent sur mobile).
 
+### Outil Sous-sol
+
+L'outil **Sous-sol** montre ce que les bases publiques du BRGM connaissent autour d'un lieu, en France : forages et puits, carrières et mines fermées, mouvements de terrain, cavités. Il marche sans plan.
+
+- **L'ouvrir** : sur l'accueil, l'icône **Sous-sol** du bandeau de la carte (ou sous le message quand aucun plan n'est calé), ou **Outils → Sous-sol**. Sur un plan géoréférencé : bouton **🌍** → **Sous-sol (données BRGM)**.
+- **Chercher** : amène la carte à l'endroit voulu, choisis 1, 3 ou 5 km, puis **Chercher ici**. La loupe cherche une ville ou un point GPS. Sur un plan : **Chercher autour du plan**. Rien ne part avant ce geste, et ce qui part est écrit au-dessus du bouton.
+- **Lire** : un nombre regroupe plusieurs points ; touche-le pour les séparer. Chaque calque se coche et se décoche. **Le plus proche** et **Le plus profond** y mènent d'un geste ; **Liste** montre tous les points, triés par distance ou par profondeur : touche une ligne pour aller au point et ouvrir sa fiche.
+- **Copier, partager** : dans la fiche d'un point, avec sa position, la source, la licence et la date.
+- **Enregistrer** (dans la liste) : un fichier pour tableur (CSV) ou pour carte (GeoJSON), avec les calques cochés. ⚠️ Il contient la zone que tu as cherchée. Depuis un plan, il contient tout le secteur, sans rien du plan.
+- **Profondeur face aux niveaux** : sur un plan dont tu as saisi la profondeur des niveaux, la fiche d'un forage dit entre quels niveaux il s'arrête. C'est un ordre de grandeur : le relief n'est pas pris en compte.
+- **Sous terre** : le bouton d'enregistrement de la bande garde la zone sur l'appareil ; elle se relit hors ligne.
+
+⚠️ Ces données sont indicatives et incomplètes : aucun point ne veut pas dire aucun danger. Elles ne donnent aucun droit d'accès et ne servent pas à décider d'une descente. Pour couper l'outil : ⚙️ Configuration → 🔒 Confidentialité & Audit → **Outil Sous-sol**.
+
 ---
 
 ## 📖 Mode Histoire
@@ -1705,7 +1719,7 @@ Le bouton **⚙️** en haut de l'accueil ouvre **⚙️ Configuration** : les r
   - **📔 Tenir un carnet de mes sorties** (activé, voir « 📔 Mon carnet ») ;
   - **💾 Mémoriser le plan dans l'app au premier chargement** (activé) ;
   - **🔐 Code d'accès local** (PIN, Face ID) : voir « 🔭 Pour aller plus loin » ;
-  - **🔒 Confidentialité & Audit** : **📋 Voir le journal réseau**, **📖 Que fait l'app sur le réseau ?** et la case **Fonds de carte** (voir « 🔴 Avertissements importants ») — l'app n'envoie aucune de tes données ; les seuls sites extérieurs qu'elle contacte sont ceux du fond de la Vue carte (OpenStreetMap, ou l'IGN), que cette case coupe, et ceux de l'outil Sous-sol (Mode Développeur seulement), qui a sa propre case, **Outil Sous-sol** ;
+  - **🔒 Confidentialité & Audit** : **📋 Voir le journal réseau**, **📖 Que fait l'app sur le réseau ?** et la case **Fonds de carte** (voir « 🔴 Avertissements importants ») — l'app n'envoie aucune de tes données ; les seuls sites extérieurs qu'elle contacte sont ceux du fond de la Vue carte (OpenStreetMap, ou l'IGN), que cette case coupe, et ceux de l'outil Sous-sol, qui a sa propre case, **Outil Sous-sol** ;
   - **📚 Plans du site** : **🚫 Ne pas charger les plans du site au démarrage**, si tu n'utilises que tes propres plans (après rechargement, ils disparaissent de la liste et des statistiques).
 - **🛠️ Système & maintenance** :
   - **🛠️ Mode Développeur** : logs détaillés à copier pour signaler un problème, et outils techniques — voir « 🔭 Pour aller plus loin » ;

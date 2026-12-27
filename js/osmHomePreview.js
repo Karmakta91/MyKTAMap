@@ -486,12 +486,35 @@
   // Vue carte coupée (carte nue, aucune tuile) et hors ligne : mount() saute alors les cas qui remplacent la carte
   // par un message. Résultats gardés par sousSolCarte.js : rouvrir ne redemande rien au réseau.
   let _sousSol = false;
+  // L'icône de l'outil : dans le bandeau de la carte, ou sous le message qui la remplace (aucun plan calé, hors ligne :
+  // l'outil marche sans plan et relit ses zones gardées). Son nom : infobulle et libellé accessible.
+  function _boutonSousSol() {
+    return '<button class="kta-osm-home-fullscreen kta-osm-home-soussol" id="ktaOsmHomeSousSolBtn" type="button" ' +
+      'data-kta-sous-sol="1" hidden title="' + _escapeHtml(window.I18n.t("soussol.btn.ouvrirTitre")) + '" ' +
+      'aria-label="' + _escapeHtml(window.I18n.t("soussol.nom")) + '">' + window.ktaIcone("m-sous-sol") + "</button>";
+  }
+  function _brancherSousSol(container) {
+    const b = container.querySelector("#ktaOsmHomeSousSolBtn");
+    if (b) b.addEventListener("click", function () { ouvrirSousSol(); });
+    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
+  }
+  function _ajouterSousSol(container) {
+    const vide = container.querySelector(".kta-osm-home-empty");
+    if (!vide) return;
+    vide.insertAdjacentHTML("beforeend", _boutonSousSol());
+    _brancherSousSol(container);
+  }
+  function _marquerSousSol(oui) {
+    const box = document.getElementById("ktaOsmHomeBox");
+    if (box) box.classList.toggle("kta-osm-soussol-ouvert", oui);
+  }
   function ouvrirSousSol() {
     const C = window.KtaSousSolCarte;
     if (!C || !window.KtaSousSol.enService()) return;
     // 🔒 Incognito : ni requête, ni zone gardée relue, comme le reste de la carte.
     if (_isIncognitoOn()) { _showHomeToast(C.texteErreur("incognito"), 4500, "warn"); return; }
     _sousSol = true;
+    _marquerSousSol(true);
     if (!_mapInstance || !_mapInstance.getContainer().isConnected) mount();
     if (!_isFullscreen) openFullScreen();
     _monterSousSol();   // carte encore à naître (50 ms après le montage du widget) : sa création monte l'outil
@@ -507,6 +530,7 @@
   function _quitterSousSol() {
     if (!_sousSol) return;
     _sousSol = false;
+    _marquerSousSol(false);
     if (window.KtaSousSolCarte) window.KtaSousSolCarte.demonter(_mapInstance);
     // Carte montée pour l'outil seul : le widget reprend son cas normal (message, ou colonne masquée).
     if (!_selectedPlanId || !_isOptedIn() || !_isOnline()) mount();
@@ -527,6 +551,7 @@
           window.I18n.t("osm_home.offline.body") +
         '</div>' +
       '</div>';
+    _ajouterSousSol(container);
   }
 
   // 🔒 Incognito : bloqué, aucune trace d'un plan géoréférencé chargé.
@@ -570,6 +595,7 @@
           window.I18n.t("osm_home." + cle + ".body") + extra +
         '</div>' +
       '</div>';
+    _ajouterSousSol(container);
   }
 
   // ── Widget complet (carte) ──────────
@@ -640,12 +666,7 @@
                 'title="' + _escapeHtml(window.I18n.t("osm.coords.btnTitle")) + '">' +
           window.ktaIcone("crosshair") +
         '</button>' +
-        // Outil Sous-sol : ici au PC, dans la fenêtre ≡ partout (au téléphone, le bandeau est plein : CSS)
-        '<button class="kta-osm-home-fullscreen kta-osm-home-soussol" id="ktaOsmHomeSousSolBtn" type="button" ' +
-                'data-kta-sous-sol="1" hidden title="' + _escapeHtml(window.I18n.t("soussol.btn.ouvrirTitre")) + '" ' +
-                'aria-label="' + _escapeHtml(window.I18n.t("soussol.nom")) + '">' +
-          window.ktaIcone("m-sous-sol") +
-        '</button>' +
+        _boutonSousSol() +
         // légende en lecture seule (≡ est déjà « Plans & filtres ») : l'icône de la Légende du mode plan
         (sel ? '<button class="kta-osm-home-fullscreen" id="ktaOsmHomeLegendeBtn" type="button" ' +
                 'title="' + _escapeHtml(window.I18n.t("osm_home.legende.btnTitle")) + '" ' +
@@ -725,9 +746,7 @@
     if (myGpsBtn) {
       myGpsBtn.addEventListener("click", _showMyGpsPositionHome);
     }
-    const sousSolBtn = container.querySelector("#ktaOsmHomeSousSolBtn");
-    if (sousSolBtn) sousSolBtn.addEventListener("click", function () { ouvrirSousSol(); });
-    if (window.KtaSousSolCarte) window.KtaSousSolCarte.majVisibilite();
+    _brancherSousSol(container);
     _majPied();
 
     // mini-carte initialisée en différé (le DOM se peint d'abord)
@@ -1521,7 +1540,9 @@
         const popupHtml = _fichePoiHtml(p, tag, layer, planIdFx, proj, isMultiLevel);
         let marker;
         if (icon) {
-          marker = L.marker(ll, Object.assign({ icon: icon, interactive: true }, optsPane));
+          // 🩸 Leaflet donne à un marqueur le z-index de sa hauteur à l'écran, négatif après un déplacement : sans
+          // décalage, les POI du haut de la carte passent sous la toile du plan.
+          marker = L.marker(ll, Object.assign({ icon: icon, interactive: true, zIndexOffset: 1000000 }, optsPane));
           nPoiWithIcon++;
         } else {
           marker = L.circleMarker(ll, Object.assign({
@@ -2053,7 +2074,7 @@
       // (translateZ + will-change), le remède au clignotement d'un calque semi-transparent.
       parent.insertBefore(pane, parent.firstChild);
       // 🩸 z-index 0 explicite : Leaflet donne 400 à TOUT pane créé (CSS .leaflet-pane), qui l'emporte sur l'ordre du
-      // DOM → tracés (z-index 200 de la toile) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
+      // DOM → tracés (z-index 100 de la toile) et POI du haut de l'écran (z-index = y à l'écran < 400) passaient SOUS les
       // tuiles, de façon variable selon le zoom.
       pane.style.zIndex = "0";
       pane.style.transform = "translateZ(0)";
@@ -2372,8 +2393,7 @@
     _ClasseToile = L.Canvas.extend({
       _initContainer: function () {
         C._initContainer.call(this);
-        this._container.style.pointerEvents = "none";
-        this._container.style.zIndex = "200";   // au-dessus du sous-calque des tuiles (0)
+        this._container.style.pointerEvents = "none";   // z-index 100 (leaflet.css) : au-dessus des tuiles, sous les POI
       },
       _destroyContainer: function () {
         const c = this._container;

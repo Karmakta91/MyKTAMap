@@ -20,8 +20,8 @@
 (function () {
   "use strict";
 
-  const S = window.KtaSousSol, F = window.KtaSousSolFiches;
-  if (!S || !F) { console.warn("[SousSolPlan] sousSolDonnees.js ou sousSolFiches.js absent : outil indisponible"); return; }
+  const S = window.KtaSousSol, F = window.KtaSousSolFiches, R = window.KtaSousSolResultats;
+  if (!S || !F || !R) { console.warn("[SousSolPlan] module de l'outil absent : outil indisponible"); return; }
 
   const PANE = "ktaSousSol";
   const RAYON_GROUPE = 44;      // px : deux points plus proches se regroupent
@@ -39,7 +39,8 @@
   let _erreur = null;           // code d'erreur de la recherche entière
   let _ignCite = false;
   let _replie = false;
-  let _groupes = null, _poses = new Map();
+  let _groupes = null, _poseur = null;   // _poseur : sousSolFiches.js > poseur
+  let _origine = null, _abaissees = null, _zLimites = null;  // maxBounds du plan, celles posées ici, et à quel zoom
   let _tour = 0;
   let _popupFermee = 0;         // heure de la dernière popup fermée : le toucher qui ferme une fiche n'en ouvre pas une autre
   const _coches = { forages: true, carrieres: true, mouvements: true, cavites: true };
@@ -71,13 +72,78 @@
     return { sud: Math.min.apply(null, lat), nord: Math.max.apply(null, lat), ouest: Math.min.apply(null, lon), est: Math.max.apply(null, lon) };
   }
   function _image() { return L.latLngBounds([[0, 0], [_hauteur(), Number(window.APP_CONFIG.imageWidth)]]); }
-  // Tout ce que la carte peut montrer (image, calques image, marge : map.js > _ktaLimitesCarte).
-  function _limites() { return _map.options.maxBounds ? L.latLngBounds(_map.options.maxBounds) : _image(); }
+  // Tout ce que la carte peut montrer (image, calques image, marge : map.js > _ktaLimitesCarte), outil fermé.
+  // 🔒 Jamais les limites abaissées ci-dessous : la zone demandée au BRGM en grandirait.
+  function _limites() {
+    const m = _map.options.maxBounds;
+    if (m !== _abaissees) _origine = m;     // reposées entre-temps (map.js > ktaRecalculerLimitesCarte)
+    return _origine ? L.latLngBounds(_origine) : _image();
+  }
+  // La bande cache le bas de la carte : la limite descend d'autant, sinon le bas du plan resterait dessous. Compté en
+  // pixels d'écran, donc refait au zoom, au changement de taille et par la veille.
+  // ⚠️ Écrit options.maxBounds sans setMaxBounds : Leaflet et mapBearing.js le relisent à chaque geste, et la carte
+  // garde son écouteur. Vue tournée : le bas de l'écran peut être n'importe quel côté du plan, tous reculent.
+  function _abaisser() {
+    if (!_map || !_bande) return;
+    const l = _limites(), r = _bande.getBoundingClientRect(), t = _map.getSize();
+    if (!_origine) return;
+    const tournee = !!window.MapBearing && Math.abs(window.MapBearing.getBearing()) > 0.01;
+    const cache = r.height ? Math.max(0, _map.getContainer().getBoundingClientRect().bottom - r.top) : 0;
+    const px = (cache + (tournee ? Math.abs(t.x - t.y) / 2 : 0)) / _map.options.crs.scale(_map.getZoom());
+    const cote = tournee ? px : 0;
+    _zLimites = _map.getZoom();
+    const n = L.latLngBounds([[l.getSouth() - px, l.getWest() - cote], [l.getNorth() + cote, l.getEast() + cote]]);
+    if (_abaissees && _map.options.maxBounds === _abaissees && n.equals(_abaissees, 0.01)) return;
+    _map.options.maxBounds = _abaissees = n;
+  }
+  // Limites changées hors d'un zoom : une vue devenue hors limites y revient tout de suite.
+  // 🩸 Pendant un pincement le zoom varie sans zoomend : ramener la vue ferait sauter la carte sous les doigts.
+  function _suivreBande() {
+    if (!_map || (_abaissees && _map.getZoom() !== _zLimites)) return;
+    const avant = _abaissees;
+    _abaisser();
+    if (_abaissees && _abaissees !== avant) _map.panInsideBounds(_abaissees, { animate: false });
+  }
+  function _rendreLimites(map) {
+    if (_abaissees && map.options.maxBounds === _abaissees) {
+      map.options.maxBounds = _origine;
+      if (map === window.map) map.panInsideBounds(_origine, { animate: false });
+    }
+    _origine = _abaissees = null;
+  }
   function _zone() { return S.zoneAutour(_boite(_limites())); }
+
+  // ── Profondeur d'un forage face aux niveaux du plan ──────────
+  // Sols des niveaux SOUS la surface (config.js > getPlanProfondeurs, négatif vers le bas), du plus haut au plus bas.
+  // 🩸 Le Générateur pré-remplit sa table (config.js > proposerProfondeurs) : une table du plan-config égale à cette
+  // proposition n'a peut-être jamais été mesurée. Elle est tenue pour inconnue, sauf validée dans les Réglages du plan
+  // (préférence) : mieux vaut ne rien dire que situer un forage sur une valeur supposée.
+  function _solsDesNiveaux() {
+    const t = (typeof window.getPlanProfondeurs === "function" && window.getPlanProfondeurs()) || {}, cles = Object.keys(t);
+    if (window.PLAN_CONFIG && window.PLAN_CONFIG.plan && window.PLAN_CONFIG.plan.niveauxProfondeur === t) {
+      const p = window.proposerProfondeurs(cles.map(Number));
+      if (cles.every(function (k) { return t[k] === p[k]; })) return [];
+    }
+    return cles.filter(function (k) { return Number.isFinite(t[k]) && t[k] < 0; })
+      .map(function (k) { return { niveau: Number(k), sol: -t[k] }; }).sort(function (a, b) { return a.sol - b.sol; });
+  }
+  // → [phrase, réserve], ou [] sans profondeur connue d'un côté ou de l'autre.
+  function _faceAuxNiveaux(o) {
+    const l = o.c === "forages" && o.prof > 0 ? _solsDesNiveaux() : [];
+    if (!l.length) return [];
+    const dire = function (x) {
+      return x && { niveau: (x.niveau > 0 ? "+" : "") + x.niveau, sol: window.formatDistance(x.sol, x.sol % 1 ? 1 : 0) };
+    };
+    const n = l.filter(function (x) { return o.prof >= x.sol; }).length, a = dire(l[n - 1]), b = dire(l[n]);
+    return [!a ? _t("soussol.niveaux.audessus", b) : !b ? _t("soussol.niveaux.audessous", a)
+      : _t("soussol.niveaux.entre", { niveau: a.niveau, sol: a.sol, niveau2: b.niveau, sol2: b.sol }), _t("soussol.niveaux.reserve")];
+  }
 
   const _vue = {
     get map() { return _map; },
+    get res() { return _res; },
     versCarte: _versCarte,
+    niveaux: _faceAuxNiveaux,
     surAltitude: function () { _ignCite = true; _majCredit(); },
     decimales: DECIMALES_ALTI,
     get noteAltitude() { return _t("soussol.plan.altiNote"); },
@@ -110,35 +176,31 @@
     if (z >= max || _map.project(b.getSouthWest(), max).distanceTo(_map.project(b.getNorthEast(), max)) < 12) { F.ouvrirListe(_vue, g); return; }
     _map.setView(b.getCenter(), Math.min(max, Math.max(z + 1, _map.getBoundsZoom(b, false, L.point(60, 60)))));
   }
+  let _dansVue = null;
   function _dessiner() {
     if (!_map || !_couche) return;
-    const z = _map.getZoom();
-    if (!_groupes || _groupes.zoom !== z) {
-      _couche.clearLayers();
-      _poses = new Map();
+    const z = _map.getZoom(), neuf = !_groupes || _groupes.zoom !== z;
+    if (neuf) {
       _groupes = { zoom: z, liste: F.grouper(_surPlan, _coches, function (o) { return _map.project(_versCarte(o), z); },
         z >= _map.getMaxZoom() ? 12 : RAYON_GROUPE) };
     }
     // Zone gardée : un cercle, pas l'écran. La vue tourne sans moveend (plan orienté) : ses coins restent dedans.
     const c = _map.project(_map.getCenter(), z), t = _map.getSize(), r = Math.hypot(t.x, t.y) * 0.65;
-    const garder = new Set();
-    _groupes.liste.forEach(function (g) {
-      if (Math.hypot(g.px - c.x, g.py - c.y) > r) return;
-      garder.add(g.cle);
-      if (_poses.has(g.cle)) return;
-      const m = F.marqueur(_vue, g, PANE);
-      m.on("click", function () { _toucher(g); });
-      m.addTo(_couche);
-      _poses.set(g.cle, m);
-    });
-    _poses.forEach(function (m, cle) { if (!garder.has(cle)) { _couche.removeLayer(m); _poses.delete(cle); } });
+    _dansVue = function (g) { return Math.hypot(g.px - c.x, g.py - c.y) <= r; };
+    _poseur.maj(_groupes.liste, neuf);
   }
   function _redessiner() { _groupes = null; _dessiner(); }
 
   // Toucher le sol du plan : coordonnées, altitude à la demande. Muet si un outil est armé, si le toucher a ouvert la
   // fiche d'un objet du plan ou s'il vient d'en fermer une.
+  // 🩸 Plan orienté : le glissé n'est pas celui de Leaflet (mapBearing.js), le navigateur l'achève par un clic.
+  let _appui = null;
+  function _surAppui(e) { _appui = e.originalEvent; }
   function _surClic(e) {
     if (!_map || _attente || Date.now() - _popupFermee < 80) return;
+    const o = e.originalEvent, a = _appui;
+    _appui = null;
+    if (a && o && Math.hypot(o.clientX - a.clientX, o.clientY - a.clientY) > 6) return;
     if (window._modeClicCarteActif && window._modeClicCarteActif()) return;
     const cible = e.originalEvent && e.originalEvent.target;
     if (cible && cible.closest && cible.closest(".leaflet-marker-icon, .leaflet-popup, .leaflet-control")) return;
@@ -153,6 +215,27 @@
     }, 0);
   }
   function _surPopupFermee() { _popupFermee = Date.now(); }
+
+  // ── Résumé et liste ──────────
+  // 🔒 Les distances partent du centre du plan : à l'écran seulement, jamais dans un fichier (`secteur`).
+  function _ctx() {
+    return { res: _res, garde: _garde, objets: _surPlan, secteur: _res.objets, coches: _coches, centre: _versGps(_image().getCenter()),
+      distances: _t("soussol.res.depuisPlan"), etatDe: _compter, montrer: _montrer, cocher: _cocher, noteFichier: _t("soussol.fichier.plan") };
+  }
+  function _montrer(o) {
+    if (!_map) return;
+    const entier = _map.getBoundsZoom(_image());      // deux crans plus près que le plan entier
+    _map.setView(_versCarte(o), Math.min(_map.getMaxZoom(), Math.max(_map.getZoom(), entier + 2)), { animate: false });
+    F.ouvrirFiche(_vue, o);
+  }
+  function _cocher(c) {
+    _coches[c] = !_coches[c];
+    if (!_bande) return;
+    const p = _bande.querySelector('.kta-soussol-puce[data-c="' + c + '"]'), r = _bande.querySelector(".kta-soussol-resume");
+    if (p) p.setAttribute("aria-pressed", String(_coches[c]));
+    if (r) r.outerHTML = R.resumeHtml(_ctx());
+    _redessiner();
+  }
 
   // ── Bande ──────────
   function _reussie() { return !_attente && !_erreur && F.reussie(_res); }
@@ -203,19 +286,17 @@
         F.bouton("replier", _replie ? "chevron-up" : "chevron-down", _replie ? "soussol.plan.deplier" : "soussol.plan.replier") +
         '<button type="button" class="kta-panneau-close" data-g="fermer" aria-label="' + esc(_t("soussol.btn.fermer")) + '">✕</button></div>' +
       (_res || _attente ? '<div class="kta-soussol-puces">' + F.puces(_coches, _compter) + "</div>" : "") +
+      (reussie ? R.resumeHtml(_ctx()) : "") +
       '<div class="kta-soussol-messages" role="status">' + _messages() + "</div>" +
       (_res || _attente ? "" : coupe
         ? '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="rallumer">' + esc(_t("soussol.btn.rallumer")) + "</button>"
         : '<button type="button" class="kta-btn kta-btn-primary kta-btn-small" data-g="chercher">' + _ico("search") + " " + esc(_t("soussol.plan.chercher")) + "</button>") +
-      F.ligneAvertissement(reussie ? _res : null, !!_garde);
+      F.ligneAvertissement(reussie ? _res : null, !!_garde, reussie && !_surPlan.length);
   }
   function _surBande(e) {
     const p = e.target.closest(".kta-soussol-puce");
     if (p) {
-      const c = p.getAttribute("data-c");
-      _coches[c] = !_coches[c];
-      p.setAttribute("aria-pressed", String(_coches[c]));
-      _redessiner();
+      _cocher(p.getAttribute("data-c"));
       return;
     }
     const g = e.target.closest("[data-g]"), quoi = g && g.getAttribute("data-g");
@@ -225,6 +306,7 @@
     else if (quoi === "fermer") fermer();
     else if (quoi === "avert") F.ouvrirAvertissement(_res, !!_garde, [_t("soussol.plan.surface"), _t("soussol.plan.calage")]);
     else if (quoi === "rallumer") S.definirAutorise(true);   // la bande redit ce qui part, « Chercher » l'envoie
+    else if (_res) R.geste(quoi, _ctx());
   }
   // Crédit dans le contrôle d'attribution de la carte du plan, à côté de celui du fond (fondsCarte.js > montrerCredits).
   function _majCredit() {
@@ -305,7 +387,9 @@
   }
   function _veiller() {
     if (_map && (_map !== window.map || _urgence())) fermer();
+    _suivreBande();
   }
+  function _surMouvement() { _suivreBande(); _dessiner(); }
   function ouvrir() {
     if (_map) return true;
     if (!S.enService()) return false;
@@ -319,8 +403,11 @@
     _map = window.map;
     _pane(_map);
     _couche = L.layerGroup().addTo(_map);
-    _groupes = null; _poses = new Map();
-    _map.on("moveend zoomend", _dessiner);
+    _groupes = null;
+    _poseur = F.poseur(_vue, _couche, function (g) { return _dansVue(g); }, _toucher, PANE);
+    _map.on("zoomend", _abaisser);          // avant moveend, où Leaflet ramène la vue dans les limites
+    _map.on("moveend", _surMouvement);      // suit aussi tout zoom : dessiner à zoomend le ferait deux fois
+    _map.on("mousedown", _surAppui);
     _map.on("click", _surClic);
     _map.on("popupclose", _surPopupFermee);
     _bande = document.createElement("section");
@@ -331,7 +418,9 @@
     document.body.appendChild(_bande);
     document.body.classList.add("kta-soussol-ouvert");
     const mesurer = function () {
-      if (_bande) document.documentElement.style.setProperty(VAR_HAUTEUR, Math.ceil(_bande.getBoundingClientRect().height) + "px");
+      if (!_bande) return;
+      document.documentElement.style.setProperty(VAR_HAUTEUR, Math.ceil(_bande.getBoundingClientRect().height) + "px");
+      _suivreBande();
     };
     if (typeof ResizeObserver === "function") { _obs = new ResizeObserver(mesurer); _obs.observe(_bande); }
     _veille = setInterval(_veiller, VEILLE_MS);
@@ -345,18 +434,22 @@
   function fermer() {
     if (!_map) return;
     if (_attente) { S.annuler(); _tour++; _attente = null; }
+    R.fermer();
     const map = _map;
-    map.off("moveend zoomend", _dessiner);
+    map.off("zoomend", _abaisser);
+    map.off("moveend", _surMouvement);
+    _rendreLimites(map);
+    map.off("mousedown", _surAppui);
     map.off("click", _surClic);
     map.off("popupclose", _surPopupFermee);
+    _poseur.vider();
     if (map === window.map) { map.closePopup(); map.removeLayer(_couche); }
     clearInterval(_veille);
     if (_obs) _obs.disconnect();
     _bande.remove();
     document.body.classList.remove("kta-soussol-ouvert");
     document.documentElement.style.removeProperty(VAR_HAUTEUR);
-    _map = _couche = _bande = _obs = _veille = _groupes = null;
-    _poses = new Map();
+    _map = _couche = _bande = _obs = _veille = _groupes = _poseur = null;
     _majCredit();
   }
   function basculer() { if (_map) fermer(); else ouvrir(); }
@@ -392,7 +485,7 @@
     calageAbsent: calageAbsent,
     // Lecture pour le harnais : jamais une voie d'écriture.
     etat: function () {
-      return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, surPlan: _surPlan.length, marqueurs: _poses.size,
+      return { res: _res, garde: _garde, attente: !!_attente, erreur: _erreur, surPlan: _surPlan.length, marqueurs: _poseur ? _poseur.n() : 0,
         zone: _map ? _zone() : null, boite: _map ? _boite(_image()) : null };
     }
   };

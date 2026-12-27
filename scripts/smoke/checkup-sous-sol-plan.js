@@ -8,15 +8,17 @@
 // checkup-sous-sol-plan.js — checkup de release de l'outil « Sous-sol » sur la carte du plan (js/sousSolPlan.js), sous
 // Chromium et WebKit. Relevé fictif calé EN MÉMOIRE en pleine mer ; réponses du BRGM et de l'IGN FABRIQUÉES ici
 // (page.route) : aucune requête ne sort. 🩸 Service worker bloqué, sinon page.route ne voit pas la page.
-// P1 Mode Développeur éteint : pas d'entrée, rien ne s'ouvre · P2 plan non calé : dit, zéro requête · P3 ouvrir n'envoie
+// P1 outil réservé, Mode Développeur éteint : pas d'entrée, rien ne s'ouvre · P2 plan non calé : dit, zéro requête · P3 ouvrir n'envoie
 //   rien et le dit ; case décochée = zéro requête ; la requête partie est élargie, sur la grille, sans aucun bord du plan · P4 points au bon
 //   endroit, compteurs, crédit, avertissement, calque décoché · P5 fiche sans requête, altitude du BRGM ou
 //   de l'IGN au toucher, arrondie, annoncée avant · P6 un
 //   outil armé, un POI ou une zone du plan touchés gardent leur geste · P7 plan orienté · P8 fond de carte : les deux
 //   crédits, l'un survit à l'autre · P9 rien dans la session ni les groupes du plan ; plan quitté = oublié · P10 zone
 //   gardée relue hors ligne, hors ligne sans zone, zone dans la liste de l'accueil · P11 calage modifié · P12 case
-//   décochée, incognito, Mode Développeur coupé en route, panne · T 390 px, paysage et PC, deux thèmes.
-// Usage : node scripts/smoke/checkup-sous-sol-plan.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; CAPTURES=<dossier>)
+//   décochée, incognito, outil réservé et Mode Développeur coupé en route, panne ·
+//   P13 résumé, liste, fichier sans rien du plan, profondeur d'un forage face aux niveaux · P14 le bas du plan passe
+//   au-dessus de la bande par un vrai glissé, limites de la carte rendues à la fermeture · T 390 px, paysage et PC, deux thèmes.
+// Usage : node scripts/smoke/checkup-sous-sol-plan.js   (SMOKE_PORT ; KTA_MOTEURS=chromium|webkit ; PARTIE=resultats ; CAPTURES=<dossier>)
 // Doc : docs/architecture/vue-osm.md (Outil Sous-sol)
 "use strict";
 
@@ -84,6 +86,13 @@ async function repondre(route, etat) {
 }
 
 // ── Pages ──────────
+// Interrupteur OUVERT_A_TOUS baissé à la volée : l'outil redevient réservé au Mode Développeur.
+async function reserver(page) {
+  await page.route(/\/js\/sousSolDonnees\.js/, async function (route) {
+    const r = await route.fetch();
+    return route.fulfill({ response: r, body: (await r.text()).replace("const OUVERT_A_TOUS = true;", "const OUVERT_A_TOUS = false;") });
+  });
+}
 async function ouvrir(navig, o) {
   o = o || {};
   const ctx = await navig.newContext({ viewport: o.taille || { width: 1280, height: 820 }, serviceWorkers: "block", hasTouch: !!o.tactile });
@@ -102,7 +111,8 @@ async function ouvrir(navig, o) {
     for (const k in ls) {
       try { if (ls[k] !== null && localStorage.getItem(k) === null) localStorage.setItem(k, ls[k]); } catch (e) { /* refusé */ }
     }
-  }, Object.assign({}, LS, { [DEV]: "1" }, o.ls || {}));
+  }, Object.assign({}, LS, o.ls || {}));
+  if (o.reserve) await reserver(page);
   await page.route(RE_BRGM, function (r) { return repondre(r, etat.reponse); });
   await page.route(RE_IGN, function (r) { return repondre(r, etat.reponse); });
   await page.route(RE_TUILE, function (r) { return r.fulfill({ status: 200, contentType: "image/png", headers: CORS, body: TUILE }); });
@@ -233,8 +243,8 @@ const CONTRASTE = function (sel) {
 
 // ── Scénarios ──────────
 async function portes(navig, fermer) {
-  console.log("— P1 : Mode Développeur éteint —");
-  let s = await ouvrir(navig, { ls: { [DEV]: null, [CLE]: "1" } }), p = s.page;
+  console.log("— P1 : outil réservé, Mode Développeur éteint —");
+  let s = await ouvrir(navig, { reserve: true, ls: { [CLE]: "1" } }), p = s.page;
   await p.click(BOUTON);
   await p.waitForTimeout(300);
   verif("panneau du fond ouvert, sans entrée Sous-sol", await vu(p, ".kta-fond-osm-panneau") && !await vu(p, ENTREE));
@@ -262,7 +272,7 @@ async function portes(navig, fermer) {
   const invite = await texte(p, BANDE);
   verif("ouvrir n'envoie rien ; la bande dit ce qui partira et à qui, l'avertissement est là", s.n() === 0 && await vu(p, BANDE) &&
     !await vu(p, ".kta-fond-osm-panneau") && /rectangle de .*km sur .*km/.test(invite) && /élargie et arrondie/.test(invite) &&
-    /geoservices\.brgm\.fr/.test(invite) && /data\.geopf\.fr/.test(invite) && /aucun danger/.test(invite), invite);
+    /geoservices\.brgm\.fr/.test(invite) && /data\.geopf\.fr/.test(invite) && /Indicatif, incomplet · En savoir plus/.test(invite), invite);
   await p.evaluate(function () { window.KtaSousSol.definirAutorise(false); });
   await p.waitForTimeout(300);
   verif("case décochée : dit, plus de bouton pour chercher", !await vu(p, BANDE + " [data-g='chercher']") &&
@@ -309,7 +319,8 @@ async function pointsEtFiches(navig, fermer) {
   verif("points du plan comptés à part de ceux du secteur", e.surPlan === SUR_PLAN && e.res.objets.length === SUR_PLAN + HORS_PLAN &&
     new RegExp(SUR_PLAN + " sur le plan").test(bande) && new RegExp("hors de ce plan : " + HORS_PLAN).test(bande), { s: e.surPlan, t: bande });
   verif("crédit BRGM sur la carte, avertissement et date sous la main", /BRGM.*Licence Ouverte 2\.0/.test(await texte(p, "#map .leaflet-control-attribution")) &&
-    await vu(p, "#map .leaflet-control-attribution") && /Reçues le/.test(await texte(p, BANDE + " .kta-soussol-avert")));
+    await vu(p, "#map .leaflet-control-attribution") && /^\s*\d\d\/\d\d \d\d:\d\d · Indicatif, incomplet/.test(await texte(p, BANDE + " .kta-soussol-avert")) &&
+    /Reçues le .*\d{4}.*aucun danger/.test(await p.getAttribute(BANDE + " .kta-soussol-avert", "aria-label")));
   await cocher(p, "carrieres");
   await p.waitForTimeout(300);
   const dA = await ecart(p, "Coin A", 0, 0), dB = await ecart(p, "Coin B", W, H);
@@ -462,6 +473,154 @@ async function pointsEtFiches(navig, fermer) {
   await fermer(s);
 }
 
+// Fichier et partage : ce que la page aurait enregistré, copié ou partagé, gardé en mémoire.
+function espionner(page) {
+  return page.evaluate(function () {
+    window.__sorties = [];
+    window.ktaEnregistrerFichier = function (blob, nom, surOk) { blob.text().then(function (x) { window.__sorties.push({ nom: nom, texte: x }); surOk(); }); };
+    window.ktaCopierTexte = function (x) { window.__sorties.push({ nom: "copie", texte: x }); return Promise.resolve(true); };
+  });
+}
+async function sortie(page) {
+  await attendre(page, function () { return window.__sorties.length > 0; }, 5000);
+  return page.evaluate(function () { return window.__sorties.shift(); });
+}
+async function resultats(navig, fermer) {
+  console.log("— P13 : résumé, liste, fichier, niveaux —");
+  const s = await ouvrir(navig, { taille: { width: 390, height: 844 }, tactile: true }), p = s.page;
+  await espionner(p);
+  const niveaux = function (t) { return p.evaluate(function (x) { window.PLAN_CONFIG.plan.niveauxProfondeur = x; }, t); };
+  await niveaux({ "0": 0, "-1": -12, "-2": -21.5 });
+  await parPanneau(p);
+  await chercher(p);
+  const cases = await p.evaluate(function () { return Array.from(document.querySelectorAll("#kta-soussol-plan .kta-soussol-case")).map(function (b) { return b.textContent; }); });
+  verif("résumé : points du plan seulement", cases.length === 3 && /profond34 m/.test(cases[1]) && /34$/.test(cases[2]), cases);
+  await capture(p, "p13-bande");
+  const h = await p.evaluate(function () { return document.querySelector("#kta-soussol-plan").getBoundingClientRect().height / window.innerHeight; });
+  verif("la bande laisse la carte : 36 % de l'écran au plus, avertissement en vue", h <= 0.361 && await vu(p, BANDE + " .kta-soussol-avert"), h);
+  // Forages de 5 à 34 m ; sols à 12 et 21,5 m sous la surface.
+  const fiche = async function (titre) {
+    await p.evaluate(function (x) {
+      window.map.closePopup();
+      const o = window.KtaSousSolPlan.etat().res.objets.find(function (q) { return q.nom === x; });
+      document.querySelector("#kta-soussol-plan .kta-soussol-case[data-g='liste']").click();
+      const l = Array.from(document.querySelectorAll(".kta-soussol-liste .kta-soussol-ligne")).find(function (q) { return q.textContent.indexOf(x + "Ouvrage") >= 0; });
+      if (o && l) l.click();
+    }, titre);
+    await p.waitForTimeout(700);
+    return texte(p, ".kta-popup-point");
+  };
+  const f = [await fiche("Point 2"), await fiche("Point 10"), await fiche("Point 29")];
+  verif("forage de 7 m : au-dessus du niveau -1 ; 15 m : entre les deux ; 34 m : plus bas que le -2", /au-dessus du niveau -1 \(sol à 12 m/.test(f[0]) &&
+    /entre le niveau -1 \(sol à 12 m\) et le niveau -2 \(sol à 21[.,]5 m\)/.test(f[1]) && /plus bas que le niveau -2 \(sol à 21[.,]5 m/.test(f[2]) && f.every(function (x) { return /ordre de grandeur/.test(x); }), f);
+  await capture(p, "p13-niveaux");
+  await p.evaluate(function () { document.querySelector("[data-soussol-copier]").click(); });
+  let x = await sortie(p);
+  verif("texte copié : rien du plan, ni ses niveaux ni leurs profondeurs", !/niveau|21[.,]5|fictif/i.test(x.texte) && /Licence Ouverte/.test(x.texte), x.texte);
+  await niveaux({ "0": 0 });
+  await p.evaluate(function () { window.PLAN_CONFIG.plan.niveauxProfondeur = window.proposerProfondeurs([0, -1, -2]); });
+  const suppose = await fiche("Point 10");
+  verif("profondeurs jamais saisies (valeurs proposées d'office) : aucune phrase", !/niveau/.test(suppose) && /Profondeur atteinte : 15 m/.test(suppose), suppose);
+  await p.evaluate(function () { window.map.closePopup(); document.querySelector("#kta-soussol-plan .kta-soussol-case[data-g='liste']").click(); });
+  await p.waitForTimeout(300);
+  await p.click("#kta-sous-sol-liste [data-l='fichier']");
+  await p.waitForTimeout(300);
+  verif("fichier : dit qu'il montre le secteur, sans rien du plan", /secteur/.test(await texte(p, "#kta-sous-sol-fichier")));
+  await p.click("[data-f='csv']");
+  x = await sortie(p);
+  // 🔒 Les seuls points du plan, ou leurs distances à son centre, le situeraient.
+  verif("tableur : tous les points du secteur, aucune distance, rien du plan", x.texte.trim().split("\r\n").length === SUR_PLAN + HORS_PLAN + 1 && !/distance|fictif|niveau/i.test(x.texte) &&
+    !/fictif/i.test(x.nom), x.texte.slice(0, 300));
+  verif("aucune requête de plus", s.n() === 4, s.n());
+  await fermer(s);
+}
+
+// Glissés vers le haut jusqu'à la butée, à la souris → bas du plan et haut de la bande à l'écran (px).
+async function buter(page) {
+  const x = Math.round(page.viewportSize().width * 0.4);
+  const centre = function () { return page.evaluate(function () { return String(window.map.getCenter()); }); };
+  let avant = null;
+  for (let i = 0; i < 30; i++) {
+    if (i % 3 === 0) { const c = await centre(); if (c === avant) break; avant = c; }
+    await page.mouse.move(x, 330);
+    await page.mouse.down();
+    for (let y = 300; y >= 90; y -= 30) await page.mouse.move(x, y);
+    await page.waitForTimeout(120);          // immobile avant de lâcher : pas d'élan
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+  }
+  await page.waitForTimeout(500);
+  return page.evaluate(function (b) {
+    const c = window.map.getContainer(), r = c.getBoundingClientRect(), e = document.querySelector(b);
+    const t = [[0, 0], [0, window.APP_CONFIG.imageWidth], [window.APP_CONFIG.imageHeight, 0],
+      [window.APP_CONFIG.imageHeight, window.APP_CONFIG.imageWidth]].map(function (q) {
+      const m = L.marker(q, { icon: L.divIcon({ className: "", iconSize: [2, 2] }) }).addTo(window.map), g = m.getElement().getBoundingClientRect();
+      window.map.removeLayer(m);
+      return g.top + 1;
+    });
+    return { bas: Math.round(Math.max.apply(null, t)), bande: Math.round(e ? e.getBoundingClientRect().top : r.bottom) };
+  }, BANDE);
+}
+async function limites(navig, fermer) {
+  console.log("— P14 : le bas du plan au-dessus de la bande —");
+  const lire = function (p) { return p.evaluate(function () { return L.latLngBounds(window.map.options.maxBounds).toBBoxString(); }); };
+  const zoomer = function (p, z) {
+    return p.evaluate(function (n) { window.map.setView([window.APP_CONFIG.imageHeight / 3, window.APP_CONFIG.imageWidth / 2], n, { animate: false }); }, z);
+  };
+  for (const t of [[390, 844], [1366, 690], [1366, 1024]]) {
+    const nom = t.join("×");
+    const s = await ouvrir(navig, { taille: { width: t[0], height: t[1] }, tactile: t[0] < 600, ls: { [CLE]: "1" } }), p = s.page;
+    const avant = await lire(p);
+    await parPanneau(p);
+    await chercher(p);
+    const mal = [];
+    const essayer = async function (etat, zooms) {
+      for (const z of zooms || [-3, -2, -1]) {
+        await zoomer(p, z);
+        const r = await buter(p);
+        if (r.bas > r.bande + 2) mal.push(etat + " z" + z + " : " + (r.bas - r.bande) + " px cachés");
+      }
+    };
+    await essayer("dépliée");
+    verif(nom + " : bande dépliée, tout le bas du plan se remonte au-dessus", !mal.length, mal);
+    await capture(p, "p14-" + nom);
+    verif(nom + " : la zone demandée ne grandit pas", await p.evaluate(function (o) {
+      const m = window.map.options.maxBounds, v = o.split(",").map(Number), z = JSON.stringify(window.KtaSousSolPlan.etat().zone);
+      window.map.options.maxBounds = L.latLngBounds([[v[1], v[0]], [v[3], v[2]]]);
+      const seule = JSON.stringify(window.KtaSousSolPlan.etat().zone);
+      window.map.options.maxBounds = m;
+      return z === seule;
+    }, avant));
+    mal.length = 0;
+    await p.click(BANDE + " [data-g='replier']");
+    await p.waitForTimeout(300);
+    await essayer("réduite");
+    verif(nom + " : bande réduite, de même", !mal.length, mal);
+    mal.length = 0;
+    await p.evaluate(function () { window.ktaRecalculerLimitesCarte(); });
+    await essayer("limites reposées", [-2]);
+    for (const a of [90, 180, 215]) {
+      await p.evaluate(function (d) { window.MapBearing.setManuel(d); }, a);
+      await essayer("tournée de " + a + "°", [-2]);
+    }
+    verif(nom + " : limites reposées par la carte, puis vue tournée, de même", !mal.length, mal);
+    verif(nom + " : glisser le plan orienté n'ouvre pas la fiche du sol", !await vu(p, "#map .leaflet-popup"));
+    await capture(p, "p14-tournee-" + nom);
+    await p.evaluate(function () { window.MapBearing.reset(); });
+    await p.waitForTimeout(300);
+    await p.click(BANDE + " [data-g='fermer']");
+    await p.waitForTimeout(300);
+    verif(nom + " : outil fermé, limites de la carte identiques à avant", await lire(p) === avant, { avant: avant, apres: await lire(p) });
+    await zoomer(p, -2);
+    const f = await buter(p), dedans = await p.evaluate(function () {
+      const c = window.map.getCenter();
+      return window.map._limitCenter(c, window.map.getZoom(), L.latLngBounds(window.map.options.maxBounds)).equals(c);
+    });
+    verif(nom + " : outil fermé, la butée d'avant", dedans, f);
+    await fermer(s);
+  }
+}
+
 async function horsLigneEtCalage(navig, fermer) {
   console.log("— P10 : zone gardée —");
   let s = await ouvrir(navig, { ls: { [CLE]: "1" } }), p = s.page;
@@ -486,7 +645,7 @@ async function horsLigneEtCalage(navig, fermer) {
   await p.waitForTimeout(500);
   let e = await lireEtat(p);
   verif("relue hors ligne : points, date de réception, zéro requête", !!e.garde && e.surPlan === SUR_PLAN && e.marqueurs > 0 && s.n() === n &&
-    /gardée hors ligne, relevée le/.test(await texte(p, BANDE + " .kta-soussol-avert")), { s: e.surPlan, t: await texte(p, BANDE) });
+    /^\s*Gardée le/.test(await texte(p, BANDE + " .kta-soussol-avert")), { s: e.surPlan, t: await texte(p, BANDE) });
   await cocher(p, "mouvements");
   await p.waitForTimeout(300);
   await p.click(".kta-soussol-pt");
@@ -546,7 +705,9 @@ async function horsLigneEtCalage(navig, fermer) {
   await p.click(BANDE + " [data-g='chercher']");
   await p.waitForTimeout(400);
   verif("case décochée : dit, zéro requête de plus", s.n() === n12 && /coupé/.test(await texte(p, BANDE)));
-  await p.evaluate(function () { window.KtaSousSol.definirAutorise(true); });
+  await fermer(s);
+  s = await ouvrir(navig, { reserve: true, ls: { [CLE]: "1", [DEV]: "1" } }); p = s.page;
+  await parPanneau(p);
   s.etat.reponse.retard = 1500;
   await p.click(BANDE + " [data-g='chercher']");
   await p.waitForTimeout(200);
@@ -555,13 +716,12 @@ async function horsLigneEtCalage(navig, fermer) {
     window.dispatchEvent(new CustomEvent("kta:modeDevChange"));
   });
   await p.waitForTimeout(300);
-  verif("Mode Développeur coupé en pleine recherche : outil fermé", !await vu(p, BANDE));
+  verif("outil réservé, Mode Développeur coupé en pleine recherche : outil fermé", !await vu(p, BANDE));
   await fermer(s);
   s = await ouvrir(navig, { ls: { [CLE]: "1" }, incognito: true }); p = s.page;
-  // Le Mode Développeur ne survit pas à l'incognito : rallumé ici, l'incognito doit suffire à fermer l'outil.
-  await p.evaluate(function () { window.DevMode.isActive = function () { return true; }; window.KtaSousSolPlan.ouvrir(); });
+  await p.evaluate(function () { window.KtaSousSolPlan.ouvrir(); });
   await p.waitForTimeout(400);
-  verif("incognito, Mode Développeur allumé : outil fermé, dit, zéro requête", s.n() === 0 && !await vu(p, BANDE) && /incognito/i.test(await toasts(p)), await toasts(p));
+  verif("incognito : outil fermé, dit, zéro requête", s.n() === 0 && !await vu(p, BANDE) && /incognito/i.test(await toasts(p)), await toasts(p));
   await fermer(s);
 }
 
@@ -614,7 +774,8 @@ async function ecrans(navig, fermer) {
 async function jouer(navig) {
   const erreurs = [];
   const fermer = async function (s) { erreurs.push.apply(erreurs, s.etat.erreurs); await s.ctx.close(); };
-  for (const partie of [portes, pointsEtFiches, horsLigneEtCalage, ecrans]) {
+  for (const partie of [portes, pointsEtFiches, horsLigneEtCalage, resultats, limites, ecrans]) {
+    if (process.env.PARTIE && process.env.PARTIE.split(",").indexOf(partie.name) < 0) continue;
     try { await partie(navig, fermer); } catch (e) { verif(partie.name + " interrompu : " + (e && e.stack || e), false); }
   }
   verif("aucune erreur de page ni clé de texte manquante", erreurs.length === 0, erreurs.slice(0, 4));
